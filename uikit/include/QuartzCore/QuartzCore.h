@@ -70,6 +70,8 @@ typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U
 @property(nonatomic) float opacity;
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) BOOL masksToBounds;
+/// The size of its bounds; a text layer gives the size of its text.
+- (CGSize)preferredFrameSize;
 /// A promise about the contents. Only layers that show OpenGL use it.
 @property(nonatomic, getter=isOpaque) BOOL opaque;
 @property(nonatomic, nullable) CGColorRef backgroundColor;
@@ -161,6 +163,41 @@ typedef NSString *CAGradientLayerType NS_TYPED_ENUM;
 CG_EXTERN CAGradientLayerType const kCAGradientLayerAxial, kCAGradientLayerRadial, kCAGradientLayerConic;
 /// Holds layers in three dimensions without flattening them, and shows nothing itself.
 @interface CATransformLayer : CALayer
+@end
+typedef NSString *CATextLayerTruncationMode NS_TYPED_ENUM;
+typedef NSString *CATextLayerAlignmentMode NS_TYPED_ENUM;
+CG_EXTERN CATextLayerTruncationMode const kCATruncationNone, kCATruncationStart, kCATruncationEnd, kCATruncationMiddle;
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentNatural, kCAAlignmentLeft, kCAAlignmentRight, kCAAlignmentCenter, kCAAlignmentJustified;
+/// Shows a text. `string` is an NSString, or an NSAttributedString, which ignores the other properties of the text's look.
+@interface CATextLayer : CALayer
+@property(nullable, nonatomic, copy) id string;
+/// A UIFont, a CGFont or the name of a font. Its size comes from `fontSize`.
+@property(nullable, nonatomic, strong) id font;
+@property(nonatomic) CGFloat fontSize;
+@property(nullable, nonatomic) CGColorRef foregroundColor;
+@property(nonatomic, getter=isWrapped) BOOL wrapped;
+@property(nonatomic, copy) CATextLayerTruncationMode truncationMode;
+@property(nonatomic, copy) CATextLayerAlignmentMode alignmentMode;
+@property(nonatomic) BOOL allowsFontSubpixelQuantization;
+@end
+typedef NSString *CAScrollLayerScrollMode NS_TYPED_ENUM;
+CG_EXTERN CAScrollLayerScrollMode const kCAScrollNone, kCAScrollVertically, kCAScrollHorizontally, kCAScrollBoth;
+@interface CAScrollLayer : CALayer
+@property(nonatomic, copy) CAScrollLayerScrollMode scrollMode;
+- (void)scrollToPoint:(CGPoint)point;
+- (void)scrollToRect:(CGRect)rect;
+@end
+@interface CALayer (CALayerScrolling)
+- (void)scrollPoint:(CGPoint)point;
+- (void)scrollRectToVisible:(CGRect)rect;
+@property(nonatomic, readonly) CGRect visibleRect;
+@end
+/// Draws itself in tiles, as they come into view and again for each step of zoom. The tiles are drawn on the main thread.
+@interface CATiledLayer : CALayer
+@property(class, nonatomic, readonly) CFTimeInterval fadeDuration;
+@property(nonatomic) size_t levelsOfDetail, levelsOfDetailBias;
+/// In pixels.
+@property(nonatomic) CGSize tileSize;
 @end
 @interface CAGradientLayer : CALayer
 /// CGColorRefs.

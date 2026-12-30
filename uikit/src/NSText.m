@@ -14,6 +14,45 @@
 - (NSUInteger)hash { return (NSUInteger)_location; }
 @end
 
+#define MARKER(name, text) NSTextListMarkerFormat const NSTextListMarker##name = @"{" text "}";
+MARKER(Box, "box") MARKER(Check, "check") MARKER(Circle, "circle") MARKER(Diamond, "diamond") MARKER(Disc, "disc") MARKER(Hyphen, "hyphen") MARKER(Square, "square") MARKER(LowercaseHexadecimal, "lower-hexadecimal")
+MARKER(UppercaseHexadecimal, "upper-hexadecimal") MARKER(Octal, "octal") MARKER(LowercaseAlpha, "lower-alpha") MARKER(UppercaseAlpha, "upper-alpha") MARKER(LowercaseLatin, "lower-latin")
+MARKER(UppercaseLatin, "upper-latin") MARKER(LowercaseRoman, "lower-roman") MARKER(UppercaseRoman, "upper-roman") MARKER(Decimal, "decimal")
+@implementation NSTextList
+- (instancetype)initWithMarkerFormat:(NSString *)f options:(NSUInteger)o { return [self initWithMarkerFormat:f options:o startingItemNumber:1]; }
+- (instancetype)initWithMarkerFormat:(NSString *)f options:(NSTextListOptions)o startingItemNumber:(NSInteger)n { if ((self = [super init])) { _markerFormat = [f copy]; _listOptions = o; _startingItemNumber = n; } return self; }
+- (id)copyWithZone:(NSZone *)z { return [[NSTextList alloc] initWithMarkerFormat:_markerFormat options:_listOptions startingItemNumber:_startingItemNumber]; }
+- (BOOL)isEqual:(NSTextList *)o { return [o isKindOfClass:[NSTextList class]] && [o.markerFormat isEqual:_markerFormat] && o.listOptions == _listOptions && o.startingItemNumber == _startingItemNumber; }
+- (NSUInteger)hash { return _markerFormat.hash; }
+static NSString *Counted(NSString *kind, NSInteger n) {
+  NSDictionary *signs = @{@"box" : @"\u25A1", @"check" : @"\u2713", @"circle" : @"\u25E6", @"diamond" : @"\u25C6", @"disc" : @"\u2022", @"hyphen" : @"\u2043", @"square" : @"\u25AA"};
+  if (signs[kind]) return signs[kind];
+  if ([kind isEqual:@"decimal"]) return [NSString stringWithFormat:@"%ld", (long)n];
+  if ([kind isEqual:@"octal"]) return [NSString stringWithFormat:@"%lo", (long)n];
+  if ([kind isEqual:@"lower-hexadecimal"]) return [NSString stringWithFormat:@"%lx", (long)n];
+  if ([kind isEqual:@"upper-hexadecimal"]) return [NSString stringWithFormat:@"%lX", (long)n];
+  BOOL letters = [kind hasSuffix:@"alpha"] || [kind hasSuffix:@"latin"], roman = [kind hasSuffix:@"roman"];
+  if (!letters && !roman) return nil;
+  if (n < 1) return [NSString stringWithFormat:@"%ld", (long)n];
+  NSMutableString *s = [NSMutableString new];
+  if (letters) for (; n > 0; n = (n - 1) / 26) [s insertString:[NSString stringWithFormat:@"%c", (char)('a' + (n - 1) % 26)] atIndex:0];
+  else {
+    static const int values[] = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
+    NSArray *names = @[ @"m", @"cm", @"d", @"cd", @"c", @"xc", @"l", @"xl", @"x", @"ix", @"v", @"iv", @"i" ];
+    for (int i = 0; i < 13; i++) for (; n >= values[i]; n -= values[i]) [s appendString:names[i]];
+  }
+  return [kind hasPrefix:@"upper"] ? s.uppercaseString : s;
+}
+// "{decimal}." is a number with a full stop.
+- (NSRange)simKind { NSRange a = [_markerFormat rangeOfString:@"{"], b = [_markerFormat rangeOfString:@"}"]; return a.length && b.length && b.location > a.location ? NSMakeRange(a.location, NSMaxRange(b) - a.location) : NSMakeRange(NSNotFound, 0); }
+- (BOOL)isOrdered { NSRange r = self.simKind; return r.length && ![Counted([_markerFormat substringWithRange:NSMakeRange(r.location + 1, r.length - 2)], 1) isEqual:Counted([_markerFormat substringWithRange:NSMakeRange(r.location + 1, r.length - 2)], 2)]; }
+- (NSString *)markerForItemNumber:(NSInteger)n {
+  NSRange r = self.simKind;
+  NSString *m = r.length ? Counted([_markerFormat substringWithRange:NSMakeRange(r.location + 1, r.length - 2)], n) : nil;
+  return m ? [_markerFormat stringByReplacingCharactersInRange:r withString:m] : _markerFormat;
+}
+@end
+
 #define STYLE_FIELDS(F) \
   F(NSTextAlignment, alignment, Alignment) F(NSLineBreakMode, lineBreakMode, LineBreakMode) F(CGFloat, lineSpacing, LineSpacing) F(CGFloat, paragraphSpacing, ParagraphSpacing) \
   F(CGFloat, lineHeightMultiple, LineHeightMultiple) F(CGFloat, minimumLineHeight, MinimumLineHeight) F(CGFloat, maximumLineHeight, MaximumLineHeight) \
@@ -25,6 +64,7 @@
 STYLE_FIELDS(GET)
 #undef GET
 - (NSArray *)tabStops { return _tabStops; }
+- (NSArray *)textLists { return _textLists ?: @[]; }
 // Without stops of its own a paragraph has one every 28 points.
 + (NSArray *)simDefaultTabs {
   static NSArray *tabs;
@@ -37,7 +77,7 @@ STYLE_FIELDS(GET)
 #define TAKE(t, n, N) _##n = p->_##n;
   STYLE_FIELDS(TAKE)
 #undef TAKE
-  _tabStops = p->_tabStops;
+  _tabStops = p->_tabStops; _textLists = p->_textLists;
 }
 - (id)copyWithZone:(NSZone *)z { if ([self class] == [NSParagraphStyle class]) return self; NSParagraphStyle *p = [NSParagraphStyle new]; [p simTake:self]; return p; }
 - (id)mutableCopyWithZone:(NSZone *)z { NSMutableParagraphStyle *p = [NSMutableParagraphStyle new]; [p simTake:self]; return p; }
@@ -47,16 +87,17 @@ STYLE_FIELDS(GET)
 #define SAME(t, n, N) if (p->_##n != _##n) return NO;
   STYLE_FIELDS(SAME)
 #undef SAME
-  return [p->_tabStops isEqual:_tabStops];
+  return [p->_tabStops isEqual:_tabStops] && [p.textLists isEqual:self.textLists];
 }
 - (NSUInteger)hash { return (NSUInteger)(_alignment * 31 + _lineSpacing * 7 + _headIndent * 3 + _lineBreakMode); }
 @end
 @implementation NSMutableParagraphStyle
 @dynamic alignment, lineBreakMode, lineSpacing, paragraphSpacing, lineHeightMultiple, minimumLineHeight, maximumLineHeight, paragraphSpacingBefore, firstLineHeadIndent,
-    headIndent, tailIndent, defaultTabInterval, baseWritingDirection, tabStops, hyphenationFactor, usesDefaultHyphenation, allowsDefaultTighteningForTruncation, lineBreakStrategy;
+    headIndent, tailIndent, defaultTabInterval, baseWritingDirection, tabStops, textLists, hyphenationFactor, usesDefaultHyphenation, allowsDefaultTighteningForTruncation, lineBreakStrategy;
 #define SET(t, n, N) - (void)set##N:(t)v { _##n = v; }
 STYLE_FIELDS(SET)
 #undef SET
+- (void)setTextLists:(NSArray *)l { _textLists = l.count ? [l copy] : nil; }
 - (void)setTabStops:(NSArray *)t { _tabStops = [t copy] ?: [NSParagraphStyle simDefaultTabs]; }
 - (void)addTabStop:(NSTextTab *)t { _tabStops = [_tabStops arrayByAddingObject:t]; }
 - (void)setParagraphStyle:(NSParagraphStyle *)p { [self simTake:p]; }

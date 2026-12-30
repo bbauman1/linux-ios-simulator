@@ -397,7 +397,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (void)drawLayer:(CALayer *)l inContext:(CGContextRef)c {
   if (l != _layer) return;
   UIGraphicsPushContext(c);
-  [self.traitCollection performAsCurrentTraitCollection:^{ [self drawRect:self.bounds]; }];
+  [self.traitCollection performAsCurrentTraitCollection:^{ [self drawRect:[l isKindOfClass:[CATiledLayer class]] ? CGContextGetClipBoundingBox(c) : self.bounds]; }];
   UIGraphicsPopContext();
 }
 - (void)setMaskView:(UIView *)v { _maskView = v; _layer.mask = v.layer; }

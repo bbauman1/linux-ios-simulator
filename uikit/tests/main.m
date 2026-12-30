@@ -4157,6 +4157,84 @@ static void TestTicksAndBadges(NSString *dir) {
   SIMHostSwipe(CGPointMake(100, 296), CGPointMake(160, 296), 0.3);
   CHECK(named.value > 0.45 && named.value < 0.6);
 }
+@interface TileView : UIView { @public int drawn; CGFloat scale; CGRect last; }
+@end
+@implementation TileView
++ (Class)layerClass { return [CATiledLayer class]; }
+- (void)drawRect:(CGRect)r {
+  drawn++; last = r; scale = CGContextGetCTM(UIGraphicsGetCurrentContext()).a;
+  [[UIColor colorWithHue:fmod((r.origin.x + 3 * r.origin.y) / 900, 1) saturation:0.4 brightness:0.95 alpha:1] setFill];
+  UIRectFill(r);
+  [[NSString stringWithFormat:@"%g,%g", r.origin.x, r.origin.y] drawAtPoint:CGPointMake(r.origin.x + 4, r.origin.y + 4) withAttributes:@{NSFontAttributeName : [UIFont systemFontOfSize:12]}];
+}
+@end
+@interface Zoomed : NSObject <UIScrollViewDelegate> { @public UIView *page; }
+@end
+@implementation Zoomed
+- (UIView *)viewForZoomingInScrollView:(UIScrollView *)s { return page; }
+@end
+static void TestLayerKinds(NSString *dir) {
+  UIView *root = FreshRoot();
+  NSArray *modes = @[ kCATruncationNone, kCATruncationEnd, kCATruncationMiddle, kCATruncationStart ];
+  for (int i = 0; i < 4; i++) {
+    CATextLayer *t = [CATextLayer layer];
+    t.frame = CGRectMake(20, 60 + 30 * i, 200, 26);
+    t.string = @"A line that does not fit in here"; t.fontSize = 18; t.foregroundColor = UIColor.blackColor.CGColor;
+    t.truncationMode = modes[i]; t.contentsScale = 3;
+    [root.layer addSublayer:t];
+  }
+  CATextLayer *wrap = [CATextLayer layer];
+  wrap.frame = CGRectMake(240, 60, 130, 110);
+  wrap.string = @"Several centred lines in bold"; wrap.font = [UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
+  wrap.alignmentMode = kCAAlignmentCenter; wrap.foregroundColor = UIColor.redColor.CGColor;
+  [root.layer addSublayer:wrap];
+  CGSize s = [wrap preferredFrameSize];
+  CHECK(s.width <= 130 && s.height > 40 && s.height < 110);
+
+  CAScrollLayer *view = [CAScrollLayer layer];
+  view.frame = CGRectMake(20, 190, 150, 60);
+  CALayer *inside = [CALayer layer];
+  inside.frame = CGRectMake(0, 0, 400, 400); inside.backgroundColor = UIColor.orangeColor.CGColor;
+  CALayer *mark = [CALayer layer];
+  mark.frame = CGRectMake(300, 100, 20, 20); mark.backgroundColor = UIColor.blackColor.CGColor;
+  [inside addSublayer:mark]; [view addSublayer:inside]; [root.layer addSublayer:view];
+  [mark scrollRectToVisible:mark.bounds];
+  CHECK(CGPointEqualToPoint(view.bounds.origin, CGPointMake(170, 60)));
+  CHECK(CGRectEqualToRect(inside.visibleRect, CGRectMake(170, 60, 150, 60)));
+
+  UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 300, 393, 400)];
+  TileView *tiles = [[TileView alloc] initWithFrame:CGRectMake(0, 0, 4000, 4000)];
+  CATiledLayer *l = (CATiledLayer *)tiles.layer;
+  l.tileSize = CGSizeMake(300, 300); l.levelsOfDetail = 3; l.levelsOfDetailBias = 1;
+  Zoomed *z = [Zoomed new];
+  z->page = tiles;
+  scroll.delegate = z; scroll.maximumZoomScale = 4; scroll.minimumZoomScale = 0.1; scroll.contentSize = tiles.bounds.size;
+  [scroll addSubview:tiles]; [root addSubview:scroll];
+  SIMHostAdvance(0.1);
+  int first = tiles->drawn;
+  CHECK(first >= 16 && first <= 25 && fabs(tiles->last.size.width - 100) < 0.01 && fabs(tiles->scale - 3) < 0.01);
+  scroll.contentOffset = CGPointMake(1000, 1000);
+  SIMHostAdvance(0.1);
+  CHECK(tiles->drawn > first && tiles->drawn <= 2 * first + 11);
+  WriteOutput(dir, @"layer-kinds");
+  scroll.zoomScale = 2;
+  SIMHostAdvance(0.1);
+  CHECK(fabs(tiles->scale - 6) < 0.01 && fabs(tiles->last.size.width - 50) < 0.01);
+  scroll.zoomScale = 0.3;
+  SIMHostAdvance(0.1);
+  CHECK(fabs(tiles->scale - 1.5) < 0.01 && fabs(tiles->last.size.width - 200) < 0.01);
+}
+static void TestTextLists(void) {
+  NSString *(^mark)(NSString *, NSInteger) = ^(NSString *f, NSInteger n) { return [[[NSTextList alloc] initWithMarkerFormat:f options:0] markerForItemNumber:n]; };
+  CHECK([mark(NSTextListMarkerDisc, 3) isEqualToString:@"\u2022"] && [mark(@"{decimal}.", 12) isEqualToString:@"12."] && [mark(NSTextListMarkerUppercaseRoman, 1994) isEqualToString:@"MCMXCIV"]);
+  CHECK([mark(NSTextListMarkerLowercaseAlpha, 26) isEqualToString:@"z"] && [mark(NSTextListMarkerLowercaseAlpha, 28) isEqualToString:@"ab"] && [mark(@"-", 2) isEqualToString:@"-"]);
+  NSTextList *l = [[NSTextList alloc] initWithMarkerFormat:NSTextListMarkerDecimal options:0];
+  CHECK(l.ordered && ![[NSTextList alloc] initWithMarkerFormat:NSTextListMarkerSquare options:0].ordered);
+  NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+  CHECK(p.textLists.count == 0);
+  p.textLists = @[ l ];
+  CHECK([[p copy] isEqual:p] && ![p isEqual:[NSParagraphStyle defaultParagraphStyle]] && [[p copy] textLists].firstObject == l);
+}
 // The smaller classes around the app: files, status bar, frame link, keyboards of the app's own.
 @interface PlainPage : UIViewController
 @end
@@ -5240,6 +5318,8 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "lines")) TestSeparators(dir);
         if (!strcmp(argv[3], "documents")) TestDocuments();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
+        if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
+        if (!strcmp(argv[3], "lists")) TestTextLists();
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -5270,6 +5350,8 @@ int main(int argc, char **argv) {
     TestSeparators(dir);
     TestDocuments();
     TestTicksAndBadges(dir);
+    TestLayerKinds(dir);
+    TestTextLists();
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);

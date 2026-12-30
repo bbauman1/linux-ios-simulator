@@ -455,6 +455,7 @@ static double Unconvert(CALayer *l, double t) {
 - (void)setValue:(id)v forUndefinedKey:(NSString *)k { if (!_extra) _extra = [NSMutableDictionary new]; [_extra setValue:v forKey:k]; }
 
 #pragma mark Layout and display
+- (CGSize)preferredFrameSize { return self.bounds.size; }
 NSUInteger SIMLayoutStamp;
 - (void)setNeedsLayout { if (!_needsLayout) SIMLayoutStamp++; _needsLayout = YES; }
 - (BOOL)needsLayout { return _needsLayout; }

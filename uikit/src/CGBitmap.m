@@ -238,7 +238,12 @@ void CGContextSetAllowsFontSubpixelQuantization(CGContextRef c, bool yes) {}
 void CGContextSetShouldSubpixelQuantizeFonts(CGContextRef c, bool yes) {}
 CGRect CGContextGetClipBoundingBox(CGContextRef c) {
   SrRect r = sr_context_get_clip_bounds(SIMContext(c));
-  return CGRectMake(r.origin.x, r.origin.y, r.size.width, r.size.height);
+  CGRect b = CGRectMake(r.origin.x, r.origin.y, r.size.width, r.size.height);
+  // The renderer adds a pixel on each side for soft edges.
+  CGAffineTransform t = CGContextGetCTM(c);
+  CGFloat x = hypot(t.a, t.b), y = hypot(t.c, t.d);
+  if (x > 0 && y > 0 && b.size.width > 2 / x && b.size.height > 2 / y) b = CGRectInset(b, 1 / x, 1 / y);
+  return b;
 }
 void CGContextStrokeLineSegments(CGContextRef c, const CGPoint *p, size_t n) {
   CGContextBeginPath(c);
