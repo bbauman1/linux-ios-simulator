@@ -28,6 +28,8 @@ public struct CompiledAssets: Codable, Equatable {
         public var role: String?
         /// The PDF or SVG file that `file` was made from, when the catalog says to keep it.
         public var vector: String?
+        /// A symbol's drawing, prepared for the symbol library.
+        public var outline: String?
     }
 
     public struct Image: Codable, Equatable {

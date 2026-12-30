@@ -644,3 +644,26 @@ def box_arrow_up_2(w, solid):
 
 def box_arrow_down_2(w, solid):
     return _box_arrow_on_square(w, solid, False)
+
+
+def triangles_to_line(w, solid):
+    left = polygon((-126, -62, 16), (-26, 0, 11), (-126, 62, 16))
+    left = shell(left, w, solid)
+    return union(left, left.transform(-1, 0, 0, 1, 256, 0), line(w, (0, -92), (0, 92)))
+
+
+def bullets_below_rectangle(w, solid):
+    r = 6 + w * 0.45
+    return union(shell(rect(-108, -104, 216, 104, 32), w, solid),
+                 *(union(disc(-94, y, r), line(w, (-52, y), (100, y))) for y in (44, 92)))
+
+
+def people_in_line(w, solid):
+    """Three people behind each other, the first at the left."""
+    drawing, cover = Path(), Path()
+    for x, y, k in ((-88, 0, 1.05), (22, 6, 0.93), (122, 12, 0.81)):
+        for part in _figure(x, y, k):
+            shape = shell(part, w, solid)
+            drawing = union(drawing, subtract(shape, cover) if x > -88 else shape)
+        cover = union(cover, *(grown(p) for p in _figure(x, y, k)))
+    return drawing

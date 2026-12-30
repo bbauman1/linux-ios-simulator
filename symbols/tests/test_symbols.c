@@ -50,6 +50,15 @@ int main(int argc, char **argv) {
     CHECK(look("star.fill", &s) == SIM_SYMBOL_MATCH && s.layer_count == 1);
     CHECK(look("star.circle.fill", &s) == SIM_SYMBOL_MATCH && s.layer_count == 2);
     CHECK(outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
+    // A badge is the front layer.
+    static const char *const badged[] = {"bell.badge", "person.crop.circle.badge.plus", "folder.fill.badge.gearshape", "text.badge.star", "calendar.badge.clock"};
+    for (size_t i = 0; i < sizeof badged / sizeof *badged; i++) {
+        CHECK(look(badged[i], &s) == SIM_SYMBOL_MATCH && s.layer_count == 2);
+        CHECK(outline(&s, 0).elements > 0 && outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
+        Box front = outline(&s, 0), back = outline(&s, 1);
+        CHECK(front.r - front.l < back.r - back.l && front.l > back.l);
+    }
+    CHECK(look("box.truck", &s) == SIM_SYMBOL_MATCH && look("truck.box", &t) == SIM_SYMBOL_MATCH && fabs(s.width - t.width) < 1e-9);
     CHECK(look("plus.circle", &s) == SIM_SYMBOL_MATCH && look("circle", &t) == SIM_SYMBOL_MATCH);
     CHECK(fabs(s.width - t.width) < 0.05);
     CHECK(look("a.circle", &s) == SIM_SYMBOL_MATCH && look("50.square.fill", &s) == SIM_SYMBOL_MATCH);

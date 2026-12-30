@@ -196,17 +196,19 @@ final class ScrollItem: UnaryItem {
             // The insets keep the content clear of the bars, so its own backgrounds don't reach under them.
             inner.safeArea = CGRect(x: context.safeArea.minX, y: context.container.minY, width: context.safeArea.width, height: context.container.height)
         }
-        let hidden = env.hiddenEdgeEffects, top = axes.contains(.vertical) && !hidden.contains(.top) ? context.fadeTop : nil, bottom = axes.contains(.vertical) && !hidden.contains(.bottom) ? context.fadeBottom : nil
+        let hidden = env.hiddenEdgeEffects, isSoftUnderTitle = isUnderTitle && env.usesGlass && env.softEdgeEffects.contains(.top) && position.y > title!.stops.last!
+        let top = axes.contains(.vertical) && !hidden.contains(.top) ? context.fadeTop ?? (isSoftUnderTitle ? title!.contentTop : nil) : nil, bottom = axes.contains(.vertical) && !hidden.contains(.bottom) ? context.fadeBottom : nil
         (inner.fadeTop, inner.fadeBottom) = (nil, nil)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
         if top != nil || bottom != nil {
             let soft = env.softEdgeEffects, ends = (top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y })
-            node.children = EdgeFade.apply(node.children, in: area, top: soft.contains(.top) ? ends.top : nil, bottom: soft.contains(.bottom) ? ends.bottom : nil, id: id)
+            node.children = EdgeFade.apply(node.children, in: area, top: soft.contains(.top) ? ends.top : nil, bottom: soft.contains(.bottom) ? ends.bottom : nil,
+                                             topFade: isSoftUnderTitle ? (begins: -32, length: 81) : nil, id: id)  // measured under the title bar of a sheet
             // Without content underneath there is nothing to veil.
             let y = start.y - area.minY, veiledTop = ends.top.flatMap { !soft.contains(.top) && y < $0 - 0.5 ? $0 : nil }
             let veiledBottom = ends.bottom.flatMap { !soft.contains(.bottom) && y + content.height > $0 + 0.5 ? $0 : nil }
             if veiledTop != nil || veiledBottom != nil {
-                node.children += EdgeFade.veils(in: area, top: veiledTop, bottom: veiledBottom, paint: Material.scrollEdge.paint(in: env), id: id)
+                node.children += EdgeFade.veils(in: area, top: veiledTop, bottom: veiledBottom, paint: Material.scrollEdge(in: env), id: id)
             }
         }
         report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
@@ -399,6 +401,8 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass ? 16 : 20
+            // On iOS 27.2 a footer at the end has no margin below it.
+            let endsLow = usesGlass && groups.last?.footers.isEmpty == false
             VStack(alignment: .leading, spacing: 0) {
                 ForEach(groups) { group in
                     let extent = SectionExtent(), isFirst = group.id == groups.first?.id
@@ -413,10 +417,10 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, startsList: isPlain && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }.environment(\.appearsWhenDrawn, true), isLazy: true)
                     .clipShape(RowsShape(radius: isInset ? (usesGlass ? 26 : 10) : nil))
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
-                    ForEach(group.footers) { $0.padding(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20)) }
+                    ForEach(group.footers) { $0.padding(EdgeInsets(top: 8, leading: 20, bottom: endsLow && group.id == groups.last?.id ? 6 : 8, trailing: 20)) }
                 }
             }
-            .padding(EdgeInsets(top: top, leading: isInset ? side : 0, bottom: isPlain ? 0 : 20, trailing: isInset ? side : 0))
+            .padding(EdgeInsets(top: top, leading: isInset ? side : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? side : 0))
         })
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .background(isBare ? Color.clear : isPlain ? Color.systemBackground : Color.groupedBackground)
@@ -449,7 +453,7 @@ final class PinnedItem: UnaryItem {
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, extent: SectionExtent, hasBar: Bool) {
         (self.extent, self.hasBar) = (extent, hasBar)
         usesGlass = env.usesGlass
-        (bar, separator, pixel) = ((usesGlass ? Material.scrollEdge : Material.bar).paint(in: env), .color((usesGlass ? Color.primary.opacity(0.1) : Color.separator).resolve(in: env)), 1 / env.displayScale)
+        (bar, separator, pixel) = (usesGlass ? Material.scrollEdge(in: env) : Material.bar.paint(in: env), .color((usesGlass ? Color.primary.opacity(0.1) : Color.separator).resolve(in: env)), 1 / env.displayScale)
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {

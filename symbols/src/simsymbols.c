@@ -20,7 +20,7 @@ typedef struct {
     int16_t baseline, inset_left, inset_right;
 } Entry;
 typedef struct { uint32_t outline[9]; } Glyph;  // ultralight to black; byte offsets
-typedef struct { int16_t left, top, right, bottom; uint16_t verb_count, value_count; } Outline;
+typedef struct { int16_t left, top, right, bottom; uint16_t verb_count, value_count, front; } Outline;  // the first `front` verbs are a badge
 // followed by int16 values[value_count], uint8 verbs[verb_count]
 
 enum { ENCLOSE_NONE = 0, ENCLOSE_CIRCLE, ENCLOSE_SQUARE, ENCLOSE_RECTANGLE, ENCLOSE_PORTRAIT, ENCLOSE_APP, ENCLOSE_FILLED = 8, FROM_FILE = 16 };
@@ -197,8 +197,8 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
         left = 128 - e.half_width; right = 128 + e.half_width;
         top = 128 - e.half_height; bottom = 128 + e.half_height;
     } else {
-        symbol.layer_count = 1;
         glyph = outline(entry->glyph, w);
+        symbol.layer_count = glyph->front ? 2 : 1;
         symbol.impl.glyph_scale = 1;
         left = glyph->left * UNIT; top = glyph->top * UNIT;
         right = glyph->right * UNIT; bottom = glyph->bottom * UNIT;
@@ -304,7 +304,9 @@ void sim_symbol_visit(const SimSymbol *symbol, int32_t layer, SimSymbolVisitor v
     const int16_t *values = (const int16_t *)(glyph + 1);
     const uint8_t *verbs = (const uint8_t *)(values + glyph->value_count);
     static const int counts[5] = {2, 2, 4, 6, 0};
+    bool split = !shape && glyph->front && layer >= 0;
     for (int i = 0; i < glyph->verb_count; i++) {
+        if (split && (i < glyph->front) != (layer == 0)) { values += counts[verbs[i]]; continue; }
         double xy[6];
         for (int j = 0; j < counts[verbs[i]]; j++)
             xy[j] = values[j] * UNIT * symbol->impl.glyph_scale + (j % 2 ? symbol->impl.glyph_y : symbol->impl.glyph_x);

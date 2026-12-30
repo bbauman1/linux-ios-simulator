@@ -157,12 +157,11 @@ struct SymbolTemplate {
         return Data(header + body)
     }
 
-    /// Writes the symbols of a catalog, changes the catalog to name the new files, and removes those of symbols that are gone.
-    static func write(_ symbols: inout [String: CompiledAssets.Image], from sources: [String: String], into output: String) throws -> (warnings: [Diagnostic], unused: Set<String>) {
-        var warnings: [Diagnostic] = [], unused: Set<String> = [], made: Set<String> = []
+    /// Writes the symbols of a catalog, names the new files in the catalog, and removes those of symbols that are gone.
+    static func write(_ symbols: inout [String: CompiledAssets.Image], from sources: [String: String], into output: String) throws -> [Diagnostic] {
+        var warnings: [Diagnostic] = [], made: Set<String> = []
         let folder = output.appending(path: "symbols")
         for (name, symbol) in symbols.sorted(by: { $0.key < $1.key }) {
-            unused.formUnion(symbol.renditions.map(\.file))
             guard var rendition = symbol.renditions.first, let source = sources[rendition.file] else { symbols[name] = nil; continue }
             guard let data = SymbolTemplate(source)?.data, !data.isEmpty else {
                 warnings.append(Diagnostic(severity: .warning, message: "cannot find a symbol's drawing in this file", path: source, line: nil))
@@ -174,13 +173,13 @@ struct SymbolTemplate {
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
             try Files.writeIfChanged(data, to: folder.appending(path: file))
             made.insert(file)
-            rendition.file = "symbols/" + file
+            rendition.outline = "symbols/" + file
             symbols[name]!.renditions = [rendition]
         }
         for old in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] where !made.contains(old) {
             try FileManager.default.removeItem(atPath: folder.appending(path: old))
         }
-        return (warnings, unused)
+        return warnings
     }
 
     // MARK: Reading SVG

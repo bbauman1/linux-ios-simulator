@@ -3,7 +3,7 @@
 Open icons for the SF Symbols names that apps already use. `Image(systemName: "star.fill")` finds a solid star, drawn by
 someone other than Apple.
 
-- 1,653 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
+- 1,663 names are listed in [`data/icons.tsv`](data/icons.tsv), each with its artwork and licence.
 - `<name>.circle`, `.square`, `.rectangle`, `.rectangle.portrait`, `.app` and their `.fill` are made on demand for every
   listed name, and for `a` to `z` and `0` to `50`.
 - 22 of the names are stand-ins: a related picture, not what the name says (`faxmachine` is a printer).
@@ -23,7 +23,7 @@ sim_symbol_draw(context, &symbol, &tint, 1);
 ```
 
 Outlines are vectors and take any colour, so draw them at the final size instead of scaling a bitmap.
-Names ending in an enclosure have two layers, for palette and hierarchical colours.
+Names ending in an enclosure and names with a badge have two layers, for palette and hierarchical colours. The badge is in front.
 
 ## Sizes
 
@@ -82,7 +82,8 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 
 - The drawings differ from Apple's on purpose. Style and size are close, details are not.
 - Solid icons without inner lines look the same at every weight.
-- Badges and slashes are part of the main layer, so they take its colour in palette mode. There is no multicolour mode.
+- Slashes are part of the main layer, so they take its colour in palette mode. A badge and the mark on it are one layer.
+  There is no multicolour mode.
 - No variable values (`speaker.wave.3` at 50%), symbol effects, or mirroring for right-to-left languages.
 - Names were checked against iOS 27.2, including shapes such as `carrot.circle`, which iOS lacks. Those count as missing here too.
-  Names that only other iOS versions have are not covered.
+  Names that only other iOS versions have are not covered. The ten newest names, such as `box.truck`, are not measured yet.
