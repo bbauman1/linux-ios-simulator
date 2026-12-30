@@ -20,7 +20,8 @@
    "branch": "xcode-build/compiled-libraries",
    "sha": "02dfd0304a991a95d6d977b4dba3320f5978973a",
    "title": "Convert compiled C and Rust libraries of packages for Linux",
-   "since": 1798650168.5945547
+   "since": 1798650168.5945547,
+   "ok": "02dfd0304a991a95d6d977b4dba3320f5978973a"
   },
   {
    "pr": 435,
@@ -120,7 +121,6 @@
    462,
    463,
    464,
-   467,
    469,
    470,
    471,
@@ -128,23 +128,11 @@
    473,
    474
   ],
-  "since": 1798652684.8384972,
-  "beat": 1798653815.9188488
+  "since": 1798652899.1931486,
+  "beat": 1798653819.995771
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "85576b8e",
-   "kind": "check",
-   "prs": [
-    467
-   ],
-   "shas": [
-    "02dfd0304a991a95d6d977b4dba3320f5978973a"
-   ],
-   "since": 1798652684.8384972,
-   "beat": 1798653792.622831
-  },
   {
    "by": "5ae24b4f",
    "kind": "check",
