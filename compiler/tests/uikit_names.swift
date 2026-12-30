@@ -178,3 +178,9 @@ check(hitLayer.hitTest(CGPoint(x: 15, y: 15)) === hitLayer && hitLayer.hitTest(C
 check(UIImage(systemName: "wifi", variableValue: 0.5, configuration: nil) != nil && UIImage(named: "none", in: nil, variableValue: 0.5, configuration: nil) == nil, "symbol values")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)
+// On iOS an action may take nothing, the sender, or the sender and the event.
+final class ActionTarget: NSObject {
+  @IBAction func none() {}
+  @IBAction func one(_ sender: Any) {}
+  @IBAction func two(_ sender: Any, event: UIEvent) {}
+}

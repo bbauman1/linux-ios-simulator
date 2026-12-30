@@ -1,3 +1,7 @@
+#include <pthread.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+#include <unistd.h>
 #import <VideoToolbox/VideoToolbox.h>
 #import <AVFoundation/AVFoundation.h>
 #import <Accelerate/Accelerate.h>
@@ -29,6 +33,22 @@ int RunRuntimeTests(void), RunWebKitTests(void);
 - (void)speechSynthesizer:(AVSpeechSynthesizer *)s didStartSpeechUtterance:(AVSpeechUtterance *)u { [_log appendFormat:@"start %@, ", u.speechString]; }
 - (void)speechSynthesizer:(AVSpeechSynthesizer *)s didFinishSpeechUtterance:(AVSpeechUtterance *)u { [_log appendFormat:@"end %@, ", u.speechString]; }
 @end
+// Listens the way the viewer does (viewer/PROTOCOL.md, "Sound"): how many frames were not silent, and how often the wave rose through zero.
+static _Atomic long earLoud, earTurns;
+static void *Hear(void *arg) {
+  const int c = accept((int)(intptr_t)arg, NULL, NULL); char path[60]; snprintf(path, sizeof path, "/tmp/media-ear-%d", getpid()); unlink(path);
+  static char body[1 << 20]; struct { int64_t time; uint32_t size, kind; } head; int16_t last = 0;
+  while (recv(c, &head, sizeof head, MSG_WAITALL) == sizeof head && head.size <= sizeof body && recv(c, body, head.size, MSG_WAITALL) == head.size) {
+    if (head.kind) continue;
+    for (size_t i = 0; i < head.size / 4; i++) { const int16_t v = ((int16_t *)body)[i * 2]; if (abs(v) > 20 || (last && abs(last) > 20)) earLoud++; if (last < 0 && v >= 0) earTurns++; last = v; }
+  }
+  return NULL;
+}
+static void Ear(void) {
+  struct sockaddr_un a = {.sun_family = AF_UNIX}; snprintf(a.sun_path, sizeof a.sun_path, "/tmp/media-ear-%d", getpid());
+  const int s = socket(AF_UNIX, SOCK_STREAM, 0); bind(s, (struct sockaddr *)&a, sizeof a); listen(s, 1); setenv("SIMLINK_SOUND", a.sun_path, 1);
+  pthread_t t; pthread_create(&t, NULL, Hear, (void *)(intptr_t)s);
+}
 int main(void) {
   @autoreleasepool {
     CHECK(!RunRuntimeTests());
@@ -344,6 +364,13 @@ int main(void) {
     CMTimebaseCreateWithSourceClock(NULL, CMClockGetHostTimeClock(), &ticking);
     CMTimebaseSetTime(ticking, CMTimeMake(5, 1));
     usleep(20000);
+    CMClockRef output = NULL; CHECK(CMAudioClockCreate(NULL, &output) == noErr && output); CFRelease(output);
+    CMTimebaseRef above = NULL; CMTimebaseCreateWithSourceTimebase(NULL, ticking, &above);
+    CFTypeRef ofTicking = CMTimebaseCopySource(ticking), ofAbove = CMTimebaseCopySource(above);
+    CHECK(ofTicking == CMClockGetHostTimeClock() && ofAbove == ticking);
+    CHECK(!CMTimebaseCopySourceTimebase(ticking) && !CMTimebaseCopySourceClock(above));
+    CMClockRef last = CMTimebaseCopyUltimateSourceClock(above); CHECK(last == CMClockGetHostTimeClock());
+    CFRelease(ofTicking), CFRelease(ofAbove), CFRelease(last), CFRelease(above);
     CHECK(CMTimebaseGetRate(ticking) == 0 && CMTimeGetSeconds(CMTimebaseGetTime(ticking)) == 5);
     CMTimebaseSetRate(ticking, 2);
     usleep(50000);
@@ -384,6 +411,30 @@ int main(void) {
     [sync setRate:1 time:kCMTimeZero];
     wait(0.4);
     CHECK(screen.contents && given > 12 && given < 40);
+    {  // Sound of a renderer is heard at its pitch while the synchronizer runs, and not after.
+      Ear();
+      AVSampleBufferAudioRenderer *speaker = [AVSampleBufferAudioRenderer new]; AVSampleBufferRenderSynchronizer *beat = [AVSampleBufferRenderSynchronizer new];
+      [beat addRenderer:speaker];
+      AudioStreamBasicDescription d = {44100, kAudioFormatLinearPCM, kAudioFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked, 2, 1, 2, 1, 16, 0};
+      CMAudioFormatDescriptionRef tone = NULL; CMAudioFormatDescriptionCreate(NULL, &d, 0, NULL, 0, NULL, NULL, &tone);
+      for (int part = 0; part < 10; part++) {
+        int16_t wave[4410]; for (int i = 0; i < 4410; i++) wave[i] = 8000 * sin(2 * M_PI * 500 * (part * 4410 + i) / 44100);
+        CMBlockBufferRef block = NULL; CMSampleBufferRef b = NULL; CMSampleTimingInfo t = {CMTimeMake(1, 44100), CMTimeMake(part * 4410, 44100), kCMTimeInvalid}; const size_t size = 2;
+        CMBlockBufferCreateWithMemoryBlock(NULL, NULL, sizeof wave, NULL, NULL, 0, sizeof wave, 0, &block);
+        CMBlockBufferReplaceDataBytes(wave, block, 0, sizeof wave);
+        CMSampleBufferCreateReady(NULL, block, tone, 4410, 1, &t, 1, &size, &b);
+        [speaker enqueueSampleBuffer:b]; CFRelease(b); CFRelease(block);
+      }
+      wait(0.2);
+      CHECK(earLoud == 0);
+      [beat setRate:1 time:kCMTimeZero]; wait(0.5); beat.rate = 0; wait(0.1);
+      const long loud = earLoud, turns = earTurns;
+      CHECK(loud > 48000 * 0.35 && loud < 48000 * 0.65);
+      CHECK(fabs(turns / (loud / 48000.0) - 500) < 25);
+      wait(0.2);
+      CHECK(earLoud == loud);
+      CFRelease(tone);
+    }
     for (int kind = 0; kind < 2; kind++) {  // Brightness and color in planes become a picture: pure red in Rec. 601 and 709.
       CVPixelBufferRef planes = NULL; CGImageRef image = NULL; uint8_t dot[4] = {0};
       CVPixelBufferCreate(NULL, 6, 4, kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, NULL, &planes);

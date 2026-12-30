@@ -93,16 +93,6 @@ extension Path {
     public func symmetricDifference(_ other: Path, eoFill: Bool = false) -> Path { Path(cgPath.symmetricDifference(other.cgPath, using: eoFill ? .evenOdd : .winding)) }
 }
 
-/// Two shapes combined into one.
-public struct _CombinedShape<A: Shape, B: Shape>: Shape {
-    var a: A, b: B
-    let combine: @Sendable (Path, Path) -> Path
-    nonisolated public func path(in rect: CGRect) -> Path { combine(a.path(in: rect), b.path(in: rect)) }
-    nonisolated public var animatableData: AnimatablePair<A.AnimatableData, B.AnimatableData> {
-        get { AnimatablePair(a.animatableData, b.animatableData) }
-        set { (a.animatableData, b.animatableData) = (newValue.first, newValue.second) }
-    }
-}
 extension Shape {
     nonisolated public func union<T: Shape>(_ other: T, eoFill: Bool = false) -> some Shape { _CombinedShape(a: self, b: other) { $0.union($1, eoFill: eoFill) } }
     nonisolated public func intersection<T: Shape>(_ other: T, eoFill: Bool = false) -> some Shape { _CombinedShape(a: self, b: other) { $0.intersection($1, eoFill: eoFill) } }
