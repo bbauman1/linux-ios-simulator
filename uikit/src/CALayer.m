@@ -164,7 +164,12 @@ CALayerContentsFilter const kCAFilterNearest = @"nearest", kCAFilterLinear = @"l
 CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFormatRGBA16Float = @"RGBAh", kCAContentsFormatGray8Uint = @"Gray8";
 CADynamicRange const CADynamicRangeAutomatic = @"automatic", CADynamicRangeStandard = @"standard", CADynamicRangeConstrainedHigh = @"constrainedHigh", CADynamicRangeHigh = @"high";
 CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = @"never", CAToneMapModeIfSupported = @"ifSupported";
-@implementation CALayer { SIM_SWIFT_HALF
+static NSHashTable<CALayer *> *gLive;  // layers with SIMLiveContents
+@interface CALayer (Live)
+- (void)simRefresh;
+- (void)simShowPicture:(id)c;
+@end
+@implementation CALayer { BOOL _live; CGRect _liveRect; uint64_t _liveSeen;  SIM_SWIFT_HALF
   SrLayer *_sr;
   NSMutableArray<CALayer *> *_subs;
   CGColorRef _background, _border, _shadow;
@@ -429,7 +434,30 @@ COLOR(shadowColor, setShadowColor, _shadow, SR_SHADOW_COLOR)
   sr_layer_set_shadow_path(_sr, SIMPath(copy));
 }
 - (void)setContents:(id)c {
+  BOOL live = [c respondsToSelector:@selector(simCopyImageIn:)];
+  if (live != _live) {
+    CGRect part = self.contentsRect;
+    _live = live;
+    if (live) {
+      static dispatch_once_t once;
+      dispatch_once(&once, ^{ gLive = [NSHashTable weakObjectsHashTable]; });
+      [gLive addObject:self];
+      sr_layer_set(_sr, SR_CONTENTS_RECT, (double[]){0, 0, 1, 1}, 4);  // the picture is only the part itself
+    } else [gLive removeObject:self];
+    self.contentsRect = part;
+  }
   _contents = c;
+  if (live) { _liveSeen = 0; return; }
+  [self simShowPicture:c];
+}
+- (void)simRefresh {
+  uint64_t now = [_contents simChanges] + 1;
+  if (now == _liveSeen) return;
+  _liveSeen = now;
+  [self simShowPicture:(__bridge_transfer id)[_contents simCopyImageIn:_liveRect]];
+}
+void SIMRefreshLiveContents(void) { for (CALayer *l in gLive.allObjects) [l simRefresh]; }
+- (void)simShowPicture:(id)c {
   SrImage *i = [c isKindOfClass:[SIMCGImage class]] ? ((SIMCGImage *)c)->_i : NULL;
   // A CGImage has no scale of its own; the layer says how many of its pixels make a point.
   if (i && _contentsScale > 0 && _contentsScale != 1 && sr_image_scale(i) == 1) {
@@ -452,8 +480,8 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   NSUInteger i = [Gravities() indexOfObject:g];
   sr_layer_set_number(_sr, SR_CONTENTS_GRAVITY, i == NSNotFound ? 0 : i);
 }
-- (CGRect)contentsRect { double v[4] = {0, 0, 1, 1}; sr_layer_get(_sr, SR_CONTENTS_RECT, v, 4); return CGRectMake(v[0], v[1], v[2], v[3]); }
-- (void)setContentsRect:(CGRect)r { double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; [self simSet:SR_CONTENTS_RECT values:v count:4]; }
+- (CGRect)contentsRect { if (_live) return _liveRect; double v[4] = {0, 0, 1, 1}; sr_layer_get(_sr, SR_CONTENTS_RECT, v, 4); return CGRectMake(v[0], v[1], v[2], v[3]); }
+- (void)setContentsRect:(CGRect)r { if (_live) { _liveRect = r; _liveSeen = 0; return; } double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; [self simSet:SR_CONTENTS_RECT values:v count:4]; }
 - (CGRect)contentsCenter { double v[4] = {0, 0, 1, 1}; sr_layer_get(_sr, SR_CONTENTS_CENTER, v, 4); return CGRectMake(v[0], v[1], v[2], v[3]); }
 - (void)setContentsCenter:(CGRect)r { double v[4] = {r.origin.x, r.origin.y, r.size.width, r.size.height}; sr_layer_set(_sr, SR_CONTENTS_CENTER, v, 4); }
 - (CALayerContentsFilter)magnificationFilter { return [self simNumber:SR_CONTENTS_FILTER] == SR_FILTER_NONE ? kCAFilterNearest : kCAFilterLinear; }
