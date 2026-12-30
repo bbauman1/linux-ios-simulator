@@ -1,34 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 353,
-   "branch": "uikit/core",
-   "sha": "9bf9442b62a4301c6c9488ac43a251dc55ca4cc7",
-   "title": "Match search, editing, page dots and empty pages, and read HTML and RTF",
-   "since": 1798624186.2778835
-  },
-  {
-   "pr": 357,
-   "branch": "viewer/cheaper-recording",
-   "sha": "0977be3846083da4c45d86b0bb746b0f2562b4c9",
-   "title": "Recording slows the app less",
-   "since": 1798625049.041313
-  },
-  {
-   "pr": 358,
-   "branch": "viewer/faster-setup",
-   "sha": "a7dcf628aebd3e2bf7fa4d42b421701874c33922",
-   "title": "Build the UIKit part of setup on all cores",
-   "since": 1798626220.203699
-  },
-  {
-   "pr": 359,
-   "branch": "mapkit/room",
-   "sha": "14ad95439dca15551c9d2d14c12727d59ac404a4",
-   "title": "Room for an app's markers on the map, and faster close-up streets",
-   "since": 1798626473.2773006
-  },
-  {
    "pr": 360,
    "branch": "glass/speed",
    "sha": "4b8870fbe038ff60a3ba0d6e5864b9a6cba1e715",
@@ -85,20 +57,10 @@
    "since": 1798627420.1896684
   }
  ],
- "refused": {},
- "test": {
-  "by": "199da171",
-  "prs": [
-   353,
-   357,
-   358,
-   359,
-   360,
-   361,
-   362
-  ],
-  "since": 1798627016.0125206,
-  "beat": 1798627481.3567061
+ "refused": {
+  "353": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "359": "GitHub refused pulls/359/merge: {\"message\":\"Pull Request has merge conflicts\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#merge-a-pull-request\",\"status\":\"405\"}gh: Pull Request has merge conflicts (HTTP 405)"
  },
+ "test": null,
  "limit": null
 }
