@@ -180,7 +180,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(seen.all, [0, 0.5], "invalidated")
     let settings = URLSessionConfiguration.default; settings.waitsForConnectivity = true; same(settings.waitsForConnectivity, false, "waitsForConnectivity can be set")
     final class Four { var a = 1, b = 2 }; same(class_getInstanceSize(Four.self), 32, "size of an instance")
-    let key: NSError.UserInfoKey = NSLocalizedDescriptionKey; same(NSError(domain: "a", code: 1, userInfo: [key: "x"]).localizedDescription, "x", "UserInfoKey")
+    let key: NSError.UserInfoKey = NSLocalizedDescriptionKey as NSString; same(NSError(domain: "a", code: 1, userInfo: [key as String: "x"]).localizedDescription, "x", "UserInfoKey")
     // A small server that sends its answer in two halves
     let server = try Slow(); let (bytes, response) = try await URLSession.shared.bytes(for: URLRequest(url: URL(string: "http://127.0.0.1:\(server.port)/")!))
     same((response as? HTTPURLResponse)?.statusCode, 200, "headers first"); same(server.sentAll, false, "before the end")
@@ -200,6 +200,14 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(["Café au lait", "cafe", "tea"].map { (try? finds.evaluate($0)) ?? false }, [true, true, false], "text search in a predicate"); same(["Café", "cafe"].map { (try? equals.evaluate($0)) ?? false }, [false, true], "comparing in a predicate")
     let sizes: NSDictionary = ["a": CGFloat(3), "b": 4]
 same(sizes["a"] as? NSNumber, 3, "CGFloat to NSNumber"); same(sizes["b"] as? CGFloat, 4, "NSNumber to CGFloat"); same(sizes["b"] as? Int, 4, "still an Int")
+let linked = AttributedString("né😀 see https://x.y ok"), place = NSRange(location: 9, length: 11), part = Range(place, in: linked)
+same(part.map { String(linked[$0].characters) }, "https://x.y", "a range of an attributed string"); same(part.map { NSRange($0, in: linked) }, place, "and back"); check(Range(NSRange(location: 90, length: 1), in: linked) == nil, "outside it")
+let session = URLSessionConfiguration.default; session.multipathServiceType = .handover; session.tlsMinimumSupportedProtocolVersion = .TLSv13
+same(session.multipathServiceType, .handover, "several paths"); same((session.copy() as! URLSessionConfiguration).tlsMinimumSupportedProtocolVersion, .TLSv13, "copied too"); same(URLSessionConfiguration.default.tlsMinimumSupportedProtocolVersion, .TLSv12, "the usual one")
+final class Tally: @unchecked Sendable { var count = 0, spin = OS_SPINLOCK_INIT, spun = 0 }
+let tally = Tally(); DispatchQueue.concurrentPerform(iterations: 8) { _ in for _ in 0..<2000 { objc_sync_enter(tally); objc_sync_enter(tally); tally.count += 1; objc_sync_exit(tally); objc_sync_exit(tally); OSSpinLockLock(&tally.spin); tally.spun += 1; OSSpinLockUnlock(&tally.spin) } }
+same(HTTPURLResponse().statusCode, 200, "an empty answer"); check(URLResponse().mimeType == nil, "an empty response"); same(tally.count, 16000, "synchronized"); same(tally.spun, 16000, "spinning"); same(objc_sync_exit(tally), -1, "not held")
+final class Named: NSObject { let title = "T" }; same(Named().value(forKey: "title") as? String, "T", "by name"); check(Named().value(forKey: "nothing") == nil, "no such name")
 finish("FoundationAdditions")
   }
 }
@@ -232,12 +240,3 @@ final class Slow: @unchecked Sendable {
 }
 
 private final class Changes: @unchecked Sendable { var count = 0 }
-  @Test func attributedStringRanges() throws {
-    let text = AttributedString("né😀 see https://x.y ok")
-    let range = NSRange(location: 9, length: 11)
-    let part = try #require(Range(range, in: text))
-    #expect(String(text[part].characters) == "https://x.y")
-    #expect(NSRange(part, in: text) == range)
-    #expect(Range(NSRange(location: 90, length: 1), in: text) == nil)
-  }
-

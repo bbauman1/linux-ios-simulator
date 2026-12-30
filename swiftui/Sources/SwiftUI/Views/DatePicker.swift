@@ -57,18 +57,19 @@ public struct DatePicker<Label: View>: View {
                 }
             }
             // Both hang from the whole control.
-            .floating(isPresented: $showsDate, width: 320, gap: -12) { CalendarPicker(selection: limited, range: range, dates: dates, isPopup: true) }
-            .floating(isPresented: $showsTime, width: 232, gap: -12) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }, isRoomy: true)
+            .floating(isPresented: $showsDate, width: 320, gap: -12, glassRadius: 28.5) { CalendarPicker(selection: limited, range: range, dates: dates, isPopup: true) }
+            .floating(isPresented: $showsTime, width: 232, gap: -12, glassRadius: 28.5) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }, isRoomy: true)
         case .graphical:
             VStack(spacing: 0) {
-                if components.contains(.date) { CalendarPicker(selection: limited, range: range, dates: dates) }
+                // On iOS 27 the calendar keeps a distance from the leading side only.
+                if components.contains(.date) { CalendarPicker(selection: limited, range: range, dates: dates).padding(.leading, usesGlass ? 8 : 0) }
                 if components.contains(.hourAndMinute) {
                     if components.contains(.date) { Divider() }
                     HStack {
                         Text(verbatim: "Time")
                         Spacer()
                         field(dates.string(selection, time: .short), $showsTime)
-                            .floating(isPresented: $showsTime, width: 232, gap: -12) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }
+                            .floating(isPresented: $showsTime, width: 232, gap: -12, glassRadius: 28.5) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }
                     }
                     .padding(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
                 }
@@ -153,12 +154,14 @@ struct CalendarPicker: View {
     /// In a pop-up the content keeps a distance from the sides.
     var isPopup = false
     /// Nil fills the space there is.
-    var height: CGFloat? = 353.33
+    var height: CGFloat? = CalendarHeight.usual
     let isSelected: (Date) -> Bool, choose: (Date) -> Void
     /// The month on show, until the first change that of `start`.
     @State private var shown: Date?
     @State private var choosesMonth = false
     @State private var movesForward = true
+    @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.colorScheme) private var colorScheme
     private var month: Date { dates.startOfMonth(shown ?? start) }
     private func moved(_ months: Int) -> Date? {
         guard let new = dates.calendar.date(byAdding: .month, value: months, to: month), let end = dates.calendar.date(byAdding: .month, value: 1, to: new) else { return nil }
@@ -166,18 +169,18 @@ struct CalendarPicker: View {
     }
     private func arrow(_ symbol: String, _ name: String, _ months: Int) -> some View {
         let target = moved(months)
-        return Button { movesForward = months > 0; withAnimation(.push) { shown = target } } label: { Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).frame(width: 43.33, height: 37.67).contentShape(Rectangle()) }
+        return Button { movesForward = months > 0; withAnimation(.push) { shown = target } } label: { Image(systemName: symbol).font(.system(size: 20, weight: .semibold)).offset(x: usesGlass ? (months > 0 ? 1.17 : -1.17) : 0).frame(width: 43.33, height: 37.67).contentShape(Rectangle()) }
             .disabled(target == nil).accessibilityLabel(Text(verbatim: name))
     }
     private func day(_ number: Int, height: CGFloat) -> some View {
         let calendar = dates.calendar, date = dates.changing(month, day: number)
         let isSelected = isSelected(date), isToday = calendar.isDateInToday(date)
         let next = calendar.date(byAdding: .day, value: 1, to: date) ?? date, isAllowed = date <= range.upperBound && next > range.lowerBound
-        let color = !isAllowed ? AnyShapeStyle(Color.tertiary) : isSelected && isToday ? AnyShapeStyle(Color.white) : isSelected || isToday ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary)
+        let color = !isAllowed ? AnyShapeStyle(usesGlass && isPopup ? Color.primary.opacity(colorScheme == .dark ? 0.17 : 0.25) : Color.quaternary) : isSelected && !isToday && usesGlass ? AnyShapeStyle(colorScheme == .dark ? Color.black : Color.white) : isSelected && isToday ? AnyShapeStyle(Color.white) : isSelected || isToday ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary)
         let side = min(height, 44)
         return Text(verbatim: dates.string(date, template: "d")).font(.system(size: 20, weight: isSelected ? .semibold : .regular)).foregroundStyle(color)
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background { if isSelected { Circle().fill(.tint).opacity(isToday ? 1 : 0.12).frame(width: side, height: side) } }
+            .background { if isSelected { Circle().fill(usesGlass && !isToday ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle())).opacity(isToday || usesGlass ? 1 : 0.12).frame(width: side, height: side) } }
             .contentShape(Rectangle())
             .interactive { $0.isEnabled = isAllowed; $0.onTap = { choose(date) } }
             .accessible {
@@ -197,13 +200,16 @@ struct CalendarPicker: View {
             }
             .accessibilityLabel(Text(verbatim: choosesMonth ? "Hide year picker" : "Show year picker"))
             Spacer(minLength: 0)
-            if !choosesMonth { arrow("chevron.backward", "Previous Month", -1); arrow("chevron.forward", "Next Month", 1) }
+            if !choosesMonth {
+                HStack(spacing: 0) { arrow("chevron.backward", "Previous Month", -1); arrow("chevron.forward", "Next Month", 1) }
+                    .transformEnvironment(\.tint) { if usesGlass, isPopup { $0 = AnyShapeStyle(Color.primary) } }
+            }
         }
         .padding(EdgeInsets(top: 0, leading: isPopup ? 16 : 8, bottom: 0, trailing: isPopup ? 2 : -6))
         .accessible { $0.element = .containChildren; $0.label = "Month"; $0.value = dates.string(month, template: "yMMMM") }
     }
     private var weekdays: some View {
-        ForEach(Array(dates.weekdays.enumerated()), id: \.offset) { Text(verbatim: $1).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color.tertiary).lineLimit(1) }
+        ForEach(Array(dates.weekdays.enumerated()), id: \.offset) { Text(verbatim: $1).font(.system(size: 13, weight: .semibold)).foregroundStyle(!usesGlass ? Color.tertiary : isPopup ? Color.primary.opacity(colorScheme == .dark ? 0.345 : 0.4) : Color.secondary).lineLimit(1) }
     }
     var body: some View {
         let month = month, first = (dates.calendar.component(.weekday, from: month) - dates.calendar.firstWeekday + 7) % 7, count = dates.days(inMonth: month)
@@ -211,14 +217,16 @@ struct CalendarPicker: View {
             header.padding(.top, 16)
             if choosesMonth {
                 DateWheels(selection: Binding(get: { month }, set: { shown = min(max($0, dates.startOfMonth(range.lowerBound)), range.upperBound) }), components: .date, dates: dates, hidesDay: true, limits: range)
-                    .padding(EdgeInsets(top: 37.83, leading: 8, bottom: 0, trailing: 8))
-                Spacer(minLength: 0)
+                    .padding(EdgeInsets(top: 0, leading: 8, bottom: 0, trailing: 8))
+                    .frame(maxHeight: .infinity).padding(.bottom, 8)  // 37.83 below the header in a calendar of the usual height
             } else {
                 GeometryReader { area in
                     // The weeks share the height, so a month with fewer of them has taller rows.
                     let weeks = (first + count + 6) / 7, inset: CGFloat = isPopup ? 10.33 : 0
-                    let column = ((area.size.width - 2 * inset) / 7 * 3).rounded(.down) / 3, below = height == nil ? area.windowBottomInset + (area.windowBottomInset > 0 ? 14 : 0) : 0, row = ((area.size.height - below - 15.67 - 2.33) / CGFloat(weeks) * 3 + 0.01).rounded(.down) / 3
-                    HStack(spacing: 0) { weekdays.frame(width: column) }.frame(height: 15.67).padding(.leading, inset).accessibilityHidden(true)
+                    let below = height == nil ? area.windowBottomInset + (area.windowBottomInset > 0 ? usesGlass ? 15.67 : 14 : 0) : 0
+                    let exact = (area.size.width - 2 * inset) / 7, column = (exact * 3).rounded(.down) / 3, row = ((area.size.height - below - 15.67 - 2.33) / CGFloat(weeks) * 3 + 0.01).rounded(.down) / 3
+                    // On iOS 27 only the days sit on whole pixels, not the names above them.
+                    HStack(spacing: 0) { weekdays.frame(width: usesGlass ? exact : column) }.frame(height: 15.67).padding(.leading, inset).accessibilityHidden(true)
                     ZStack(alignment: .topLeading) {
                         VStack(alignment: .leading, spacing: 0) {
                             ForEach(0..<weeks, id: \.self) { week in
@@ -239,14 +247,33 @@ struct CalendarPicker: View {
                 .padding(EdgeInsets(top: 16, leading: 0, bottom: isPopup ? 16 : 8, trailing: 0))
             }
         }
-        .frame(height: height)
+        .modifier(CalendarFrame(height: height))
+    }
+}
+/// A calendar in the page is as high as its width asks for.
+struct CalendarHeight: Layout {
+    static let usual: CGFloat = 353.33
+    /// Measured on iOS 18.0 and 27.2: 361 points wide is 353.33 high, 362 is 354 and 370 is 359.67.
+    static func height(width: CGFloat) -> CGFloat { ((usual + (width - 361) * 0.704) * 3).rounded() / 3 }
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 361
+        return CGSize(width: width, height: Self.height(width: max(width, 320)))
+    }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for view in subviews { view.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+    }
+}
+private struct CalendarFrame: ViewModifier {
+    let height: CGFloat?
+    @ViewBuilder func body(content: Content) -> some View {
+        if height == CalendarHeight.usual { CalendarHeight { content } } else { content.frame(height: height) }
     }
 }
 extension CalendarPicker {
     /// For one date, which keeps its time of day.
     init(selection: Binding<Date>, range: ClosedRange<Date>, dates: DateFormats, isPopup: Bool = false) {
         let current = selection.wrappedValue
-        self.init(range: range, dates: dates, start: current, isPopup: isPopup, height: isPopup ? 332 : 353.33, isSelected: { dates.calendar.isDate($0, inSameDayAs: current) }, choose: {
+        self.init(range: range, dates: dates, start: current, isPopup: isPopup, height: isPopup ? 332 : CalendarHeight.usual, isSelected: { dates.calendar.isDate($0, inSameDayAs: current) }, choose: {
             let time = dates.calendar.dateComponents([.hour, .minute], from: current)
             selection.wrappedValue = dates.changing($0, hour: time.hour, minute: time.minute)
         })
@@ -301,6 +328,7 @@ struct WheelColumn<Row: View>: View {
     @State private var turn: CGFloat = 0
     /// How far text outside the band moves to the leading side. The hours shrink that way on iOS.
     var shift: CGFloat = 0
+    @Environment(\.usesGlass) private var usesGlass
     private static var step: CGFloat { 32 }
     init(range: Range<Int>, isLooping: Bool = false, selection: Binding<Int>, alignment: Alignment = .center, shift: CGFloat = 0, isAllowed: @escaping (Int) -> Bool = { _ in true }, @ViewBuilder row: @escaping (Int) -> Row) {
         self.shift = shift
@@ -331,7 +359,7 @@ struct WheelColumn<Row: View>: View {
                     row(value).font(.system(size: isChosen ? 23.5 : 21.15)).lineLimit(1).fixedSize().padding(.trailing, isChosen ? 0 : shift)
                         .frame(maxWidth: .infinity, minHeight: Self.step, alignment: alignment).contentShape(Rectangle())
                         .onTapGesture { move(CGFloat(offset), isEnd: true) }
-                        .modifyItems { WheelRowItem($0, id: $1, env: $2, rows: distance, rowHeight: Self.step, opacity: isChosen ? 0.79 : isAllowed(value) ? 0.36 : 0.12) }
+                        .modifyItems { WheelRowItem($0, id: $1, env: $2, rows: distance, rowHeight: Self.step, opacity: isChosen ? (usesGlass ? 1 : 0.79) : isAllowed(value) ? 0.36 : 0.12) }
                 }
             }
         }
@@ -339,8 +367,16 @@ struct WheelColumn<Row: View>: View {
         .interactive { $0.settlesOnTargets = true; $0.onScroll = { move(-$0.height / Self.step, isEnd: $1) } }
     }
 }
-/// The gray bar behind the selected rows.
-struct WheelBand: View { var body: some View { RoundedRectangle(cornerRadius: 8).fill(Color.tertiaryFill.opacity(0.8)).frame(height: 34) } }
+/// The gray bar behind the selected rows. On iOS 27 it is a capsule in front of them.
+private struct WheelBand: ViewModifier {
+    let inset: CGFloat
+    @Environment(\.usesGlass) private var usesGlass
+    func body(content: Content) -> some View {
+        content.background { if !usesGlass { RoundedRectangle(cornerRadius: 8).fill(Color.tertiaryFill.opacity(0.8)).frame(height: 34).padding(.horizontal, inset) } }
+            .overlay { if usesGlass { Capsule(style: .circular).fill(Color.quaternaryFill).frame(height: 34).padding(.horizontal, inset).allowsHitTesting(false).accessibilityHidden(true) } }
+    }
+}
+extension View { func wheelBand(inset: CGFloat = 0) -> some View { modifier(WheelBand(inset: inset)) } }
 
 struct DateWheels: View {
     @Binding var selection: Date
@@ -388,6 +424,6 @@ struct DateWheels: View {
                 }
             }
         }
-        .frame(maxWidth: .infinity).frame(height: height).background { WheelBand().padding(.horizontal, 9) }.wheelPicker()
+        .frame(maxWidth: .infinity).frame(height: height).wheelBand(inset: hidesDay ? 0 : 9).wheelPicker()
     }
 }

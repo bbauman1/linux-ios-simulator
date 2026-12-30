@@ -16,6 +16,9 @@ import Foundation
 
     /// The finger that is down, and what to add to its times to get ours.
     private var finger: (id: Int64, clockOffset: Double)?
+    private var place = CGPoint.zero
+    /// The second finger of a pinch, and where both were when it came down.
+    private var second: (id: Int64, place: CGPoint, start: CGVector)?
     private var lastFrame = 0.0
 
     init(makeRootView: @escaping () -> AnyView) {
@@ -118,7 +121,9 @@ import Foundation
         case SIMLINK_APPEARANCE:
             setAppearance(isDark: appLook(isDark: event.dark != 0))
             simlink_reply_ok(link, id)
-        default: simlink_reply_error(link, id, "not supported by SwiftUI yet")
+        default:
+            var event = event
+            if simlink_serve(link, &event) == 0 { simlink_reply_error(link, id, "not supported by SwiftUI yet") }
         }
     }
     private func launch(_ event: simlink_event) {
@@ -171,13 +176,35 @@ import Foundation
     private func touch(_ event: simlink_event) {
         let point = CGPoint(x: event.x, y: event.y), sent = event.time_ms / 1000
         if event.phase == SIMLINK_BEGAN {
+            if finger != nil, second == nil {
+                second = (event.touch_id, point, CGVector(dx: point.x - place.x, dy: point.y - place.y))
+                host.pinchBegan(at: CGPoint(x: (point.x + place.x) / 2, y: (point.y + place.y) / 2), time: now())
+                return
+            }
             guard finger == nil else { return }
+            place = point
             finger = (event.touch_id, now() - sent)
             host.touchBegan(at: point, time: now())
             return
         }
-        guard let finger, finger.id == event.touch_id else { return }
+        guard let finger else { return }
         let time = sent + finger.clockOffset
+        if let pinch = second {
+            guard event.touch_id == finger.id || event.touch_id == pinch.id else { return }
+            if event.touch_id == finger.id { place = point } else { second!.place = point }
+            if event.phase == SIMLINK_MOVED {
+                let start = pinch.start, line = CGVector(dx: second!.place.x - place.x, dy: second!.place.y - place.y)
+                let turn = atan2(start.dx * line.dy - start.dy * line.dx, start.dx * line.dx + start.dy * line.dy)
+                host.pinchChanged(scale: hypot(line.dx, line.dy) / max(hypot(start.dx, start.dy), 1), rotation: .radians(turn), time: time)
+            } else {  // the other finger does nothing more, until it comes down again
+                host.pinchEnded(time: time)
+                self.finger = nil
+                second = nil
+            }
+            return
+        }
+        guard finger.id == event.touch_id else { return }
+        place = point
         switch event.phase {
         case SIMLINK_MOVED: host.touchMoved(at: point, time: time)
         case SIMLINK_ENDED: host.touchEnded(at: point, time: time)

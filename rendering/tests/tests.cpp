@@ -557,6 +557,14 @@ static void materials() {
     NEAR(far[0], m.curve[0] * 255, 3);      // too far away to see any red
     NEAR(corner[0], far[0], 1);             // and no darker at the edges
     CHECK(far[3] == 255 && middle[0] > far[0] + 30 && below[0] == 0);
+    // Under the bars of iOS 27 a color also shows far away from where it is.
+    m = sr_material_system(SR_MATERIAL_SCROLL_EDGE, true);
+    sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
+    auto away = at(70, 20), inside = at(195, 20);
+    CHECK(away[0] > m.curve[0] * 255 + 8 && away[0] < inside[0] - 30);
+    NEAR(at(5, 20)[0], m.curve[0] * 255, 4);
+    m = sr_material_system(SR_MATERIAL_BAR, true);
+    sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
     // Fading shows the scene through, even though the layer has contents of its own.
     sr_layer_set_number(bar, SR_OPACITY, 0.5);
     sr_layer_set_number(bar, SR_BORDER_WIDTH, 1);
@@ -1596,6 +1604,36 @@ static void shaders() {
     sr_release(s);
 }
 
+// What a layer's drawing clears or replaces is its own, not what is behind it.
+static void erasing() {
+    for (int how = 0; how < 3; how++) {
+        SrContext *c = sr_context_create_recording({20, 20});
+        if (how == 0) sr_context_clear_rect(c, sr_rect(0, 0, 20, 20));
+        else {
+            sr_context_set_blend_mode(c, SR_BLEND_COPY);
+            sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 0));
+            sr_context_fill_rect(c, sr_rect(0, 0, 20, 20));
+            sr_context_set_blend_mode(c, SR_BLEND_NORMAL);
+        }
+        sr_context_set_fill_color(c, sr_rgba(0, 0, 1, 1));
+        sr_context_fill_rect(c, sr_rect(0, 0, 5, 5));
+        SrPicture *p = sr_context_finish_recording(c);
+        sr_release(c);
+        if (how == 2) {  // within another drawing
+            c = sr_context_create_recording({20, 20});
+            sr_context_draw_picture(c, p);
+            sr_release(p);
+            p = sr_context_finish_recording(c);
+            sr_release(c);
+        }
+        SrLayer *root = box(sr_rect(0, 0, 20, 20), sr_rgba(1, 0, 0, 1)), *l = box(sr_rect(0, 0, 20, 20), sr_rgba(0, 0, 0, 0), root);
+        sr_layer_set_picture(l, p);
+        Pixels out = render(root, 20, 20, 1);
+        CHECK(is(out.at(2, 2), 0, 0, 255) && is(out.at(12, 12), 255, 0, 0));
+        sr_release(p); sr_release(root);
+    }
+}
+
 // A large picture is drawn in strips on several cores. It has the pixels of one drawn at once, up to rounding: layers are
 // put together in other steps.
 static void strips() {
@@ -1705,7 +1743,7 @@ static void strips() {
 }
 
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -4174,6 +4174,84 @@ static void TestTicksAndBadges(NSString *dir) {
   SIMHostSwipe(CGPointMake(100, 296), CGPointMake(160, 296), 0.3);
   CHECK(named.value > 0.45 && named.value < 0.6);
 }
+@interface TileView : UIView { @public int drawn; CGFloat scale; CGRect last; }
+@end
+@implementation TileView
++ (Class)layerClass { return [CATiledLayer class]; }
+- (void)drawRect:(CGRect)r {
+  drawn++; last = r; scale = CGContextGetCTM(UIGraphicsGetCurrentContext()).a;
+  [[UIColor colorWithHue:fmod((r.origin.x + 3 * r.origin.y) / 900, 1) saturation:0.4 brightness:0.95 alpha:1] setFill];
+  UIRectFill(r);
+  [[NSString stringWithFormat:@"%g,%g", r.origin.x, r.origin.y] drawAtPoint:CGPointMake(r.origin.x + 4, r.origin.y + 4) withAttributes:@{NSFontAttributeName : [UIFont systemFontOfSize:12]}];
+}
+@end
+@interface Zoomed : NSObject <UIScrollViewDelegate> { @public UIView *page; }
+@end
+@implementation Zoomed
+- (UIView *)viewForZoomingInScrollView:(UIScrollView *)s { return page; }
+@end
+static void TestLayerKinds(NSString *dir) {
+  UIView *root = FreshRoot();
+  NSArray *modes = @[ kCATruncationNone, kCATruncationEnd, kCATruncationMiddle, kCATruncationStart ];
+  for (int i = 0; i < 4; i++) {
+    CATextLayer *t = [CATextLayer layer];
+    t.frame = CGRectMake(20, 60 + 30 * i, 200, 26);
+    t.string = @"A line that does not fit in here"; t.fontSize = 18; t.foregroundColor = UIColor.blackColor.CGColor;
+    t.truncationMode = modes[i]; t.contentsScale = 3;
+    [root.layer addSublayer:t];
+  }
+  CATextLayer *wrap = [CATextLayer layer];
+  wrap.frame = CGRectMake(240, 60, 130, 110);
+  wrap.string = @"Several centred lines in bold"; wrap.font = [UIFont boldSystemFontOfSize:1]; wrap.fontSize = 20; wrap.wrapped = YES;
+  wrap.alignmentMode = kCAAlignmentCenter; wrap.foregroundColor = UIColor.redColor.CGColor;
+  [root.layer addSublayer:wrap];
+  CGSize s = [wrap preferredFrameSize];
+  CHECK(s.width <= 130 && s.height > 40 && s.height < 110);
+
+  CAScrollLayer *view = [CAScrollLayer layer];
+  view.frame = CGRectMake(20, 190, 150, 60);
+  CALayer *inside = [CALayer layer];
+  inside.frame = CGRectMake(0, 0, 400, 400); inside.backgroundColor = UIColor.orangeColor.CGColor;
+  CALayer *mark = [CALayer layer];
+  mark.frame = CGRectMake(300, 100, 20, 20); mark.backgroundColor = UIColor.blackColor.CGColor;
+  [inside addSublayer:mark]; [view addSublayer:inside]; [root.layer addSublayer:view];
+  [mark scrollRectToVisible:mark.bounds];
+  CHECK(CGPointEqualToPoint(view.bounds.origin, CGPointMake(170, 60)));
+  CHECK(CGRectEqualToRect(inside.visibleRect, CGRectMake(170, 60, 150, 60)));
+
+  UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 300, 393, 400)];
+  TileView *tiles = [[TileView alloc] initWithFrame:CGRectMake(0, 0, 4000, 4000)];
+  CATiledLayer *l = (CATiledLayer *)tiles.layer;
+  l.tileSize = CGSizeMake(300, 300); l.levelsOfDetail = 3; l.levelsOfDetailBias = 1;
+  Zoomed *z = [Zoomed new];
+  z->page = tiles;
+  scroll.delegate = z; scroll.maximumZoomScale = 4; scroll.minimumZoomScale = 0.1; scroll.contentSize = tiles.bounds.size;
+  [scroll addSubview:tiles]; [root addSubview:scroll];
+  SIMHostAdvance(0.1);
+  int first = tiles->drawn;
+  CHECK(first >= 16 && first <= 25 && fabs(tiles->last.size.width - 100) < 0.01 && fabs(tiles->scale - 3) < 0.01);
+  scroll.contentOffset = CGPointMake(1000, 1000);
+  SIMHostAdvance(0.1);
+  CHECK(tiles->drawn > first && tiles->drawn <= 2 * first + 11);
+  WriteOutput(dir, @"layer-kinds");
+  scroll.zoomScale = 2;
+  SIMHostAdvance(0.1);
+  CHECK(fabs(tiles->scale - 6) < 0.01 && fabs(tiles->last.size.width - 50) < 0.01);
+  scroll.zoomScale = 0.3;
+  SIMHostAdvance(0.1);
+  CHECK(fabs(tiles->scale - 1.5) < 0.01 && fabs(tiles->last.size.width - 200) < 0.01);
+}
+static void TestTextLists(void) {
+  NSString *(^mark)(NSString *, NSInteger) = ^(NSString *f, NSInteger n) { return [[[NSTextList alloc] initWithMarkerFormat:f options:0] markerForItemNumber:n]; };
+  CHECK([mark(NSTextListMarkerDisc, 3) isEqualToString:@"\u2022"] && [mark(@"{decimal}.", 12) isEqualToString:@"12."] && [mark(NSTextListMarkerUppercaseRoman, 1994) isEqualToString:@"MCMXCIV"]);
+  CHECK([mark(NSTextListMarkerLowercaseAlpha, 26) isEqualToString:@"z"] && [mark(NSTextListMarkerLowercaseAlpha, 28) isEqualToString:@"ab"] && [mark(@"-", 2) isEqualToString:@"-"]);
+  NSTextList *l = [[NSTextList alloc] initWithMarkerFormat:NSTextListMarkerDecimal options:0];
+  CHECK(l.ordered && ![[NSTextList alloc] initWithMarkerFormat:NSTextListMarkerSquare options:0].ordered);
+  NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+  CHECK(p.textLists.count == 0);
+  p.textLists = @[ l ];
+  CHECK([[p copy] isEqual:p] && ![p isEqual:[NSParagraphStyle defaultParagraphStyle]] && [[p copy] textLists].firstObject == l);
+}
 // The smaller classes around the app: files, status bar, frame link, keyboards of the app's own.
 @interface PlainPage : UIViewController
 @end
@@ -5176,6 +5254,53 @@ static void TestBarMembers(NSString *dir) {
   CHECK(!n.navigationBarHidden);
   FreshRoot();
 }
+// The bar at the bottom of a page. The places are Apple's, from test app 14.
+static void TestNewToolbar(NSString *dir) {
+  UIViewController *page = [UIViewController new];
+  page.view.backgroundColor = UIColor.systemOrangeColor;
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  UIBarButtonItem *(^symbol)(NSString *, NSString *) = ^(NSString *s, NSString *name) {
+    UIBarButtonItem *b = [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:s] style:UIBarButtonItemStylePlain target:nil action:nil];
+    b.accessibilityLabel = name;
+    return b;
+  };
+  UIBarButtonItem *(^text)(NSString *, UIBarButtonItemStyle) = ^(NSString *s, UIBarButtonItemStyle style) { return [[UIBarButtonItem alloc] initWithTitle:s style:style target:nil action:nil]; };
+  NSArray *plain = @[ symbol(@"heart", @"Like"), symbol(@"square.and.arrow.up", @"Share"), UIBarButtonItem.flexibleSpaceItem, text(@"Select", UIBarButtonItemStylePlain), [UIBarButtonItem fixedSpaceItemOfWidth:0], symbol(@"square.and.pencil", @"New") ];
+  page.toolbarItems = plain;
+  n.toolbarHidden = NO;
+  gWindow.rootViewController = n; SIMHostAdvance(0.5);
+  CGRect (^place)(NSString *) = ^CGRect(NSString *l) { NSArray *f = SIMHostFindElement(l)[@"frame"]; return f ? CGRectMake([f[0] doubleValue], [f[1] doubleValue], [f[2] doubleValue], [f[3] doubleValue]) : CGRectNull; };
+  CHECK(place(@"Like").origin.x == 28 && place(@"Like").origin.y == 798 && fabs(CGRectGetMaxX(place(@"Share")) - 135.7) < 1.5, "%@ %@", NSStringFromCGRect(place(@"Like")), NSStringFromCGRect(place(@"Share")));
+  CHECK(CGRectEqualToRect(place(@"New"), CGRectMake(326, 798, 48, 48)) && fabs(CGRectGetMaxX(place(@"Select")) - 314) < 0.01 && fabs(place(@"Select").size.width - 81.3) < 1, "%@ %@", NSStringFromCGRect(place(@"New")), NSStringFromCGRect(place(@"Select")));
+  WriteOutput(dir, @"toolbar-glass");
+  UILabel *status = [UILabel new];
+  status.text = @"2 selected";
+  [page setToolbarItems:@[ symbol(@"trash", @"Delete"), UIBarButtonItem.flexibleSpaceItem, [[UIBarButtonItem alloc] initWithCustomView:status], UIBarButtonItem.flexibleSpaceItem, text(@"Done", UIBarButtonItemStyleDone) ] animated:YES];
+  for (int i = 0; i < 4; i++) { SIMHostAdvance(0.05); WriteOutput(dir, [NSString stringWithFormat:@"toolbar-glass-%d", i]); }
+  SIMHostAdvance(1);
+  CHECK(CGRectEqualToRect(place(@"Delete"), CGRectMake(28, 798, 48, 48)) && fabs(CGRectGetMaxX(place(@"Done")) - 374) < 0.01 && fabs(CGRectGetMidX(place(@"2 selected")) - 201) < 0.5, "%@ %@ %@", NSStringFromCGRect(place(@"Delete")), NSStringFromCGRect(place(@"Done")), NSStringFromCGRect(place(@"2 selected")));
+  CHECK(CGRectIsNull(place(@"Like")) && CGRectIsNull(place(@"Select")));
+  WriteOutput(dir, @"toolbar-glass-done");
+  FreshRoot();
+}
+// The glass edit menu. The places are Apple's, from test app 12.
+static void TestNewEditMenu(NSString *dir) {
+  UIView *root = FreshRoot();
+  Bubble *b = [[Bubble alloc] initWithFrame:CGRectMake(50, 300, 200, 40)];
+  [root addSubview:b];
+  [b becomeFirstResponder];
+  UIEditMenuInteraction *i = [[UIEditMenuInteraction alloc] initWithDelegate:b];
+  [b addInteraction:i];
+  [i presentEditMenuWithConfiguration:[UIEditMenuConfiguration configurationWithIdentifier:nil sourcePoint:CGPointMake(100, 0)]]; SIMHostAdvance(0.5);
+  NSArray *copy = SIMHostFindElement(@"Copy")[@"frame"], *next = SIMHostFindElement(@"Next Page")[@"frame"];
+  CHECK(copy && [copy[3] doubleValue] == 44 && [next[2] doubleValue] == 36 && [next[3] doubleValue] == 36 && [next[1] doubleValue] == [copy[1] doubleValue] + 4, "%@ %@", copy, next);
+  WriteOutput(dir, @"edit-menu-glass");
+  for (int n = 0; n < 6 && !SIMHostFindElement(@"Action 5"); n++) { SIMHostTap(Center(@"Next Page")); SIMHostAdvance(0.2); }
+  CHECK(SIMHostFindElement(@"Action 5") && SIMHostFindElement(@"Previous Page") && !SIMHostFindElement(@"Next Page"));
+  SIMHostTap(Center(@"Action 5")); SIMHostAdvance(0.5);
+  CHECK(!SIMHostFindElement(@"Previous Page"));
+  FreshRoot();
+}
 // The iOS 27 look of search, in a tab and without tabs. The places are Apple's, from test app 14.
 static void TestNewSearch(NSString *dir) {
   UISearchController *(^search)(UIViewController *) = ^(UIViewController *c) {
@@ -5190,11 +5315,11 @@ static void TestNewSearch(NSString *dir) {
   UITabBarController *tabs = [UITabBarController new];
   UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
   UISearchTab *tab = [[UISearchTab alloc] initWithViewControllerProvider:^(UITab *t) { return n; }];
-  tab.automaticallyActivatesSearch = YES;
   tabs.tabs = @[ [[UITab alloc] initWithTitle:@"One" image:nil identifier:@"one" viewControllerProvider:^(UITab *t) { return [UIViewController new]; }], tab ];
   gWindow.rootViewController = tabs; SIMHostAdvance(0.5);
   SIMHostTap(Center(@"Search")); SIMHostAdvance(1);
-  CHECK(find.active);
+  CHECK(!find.active);
+  find.active = YES; SIMHostAdvance(1);
   CHECK(CGRectEqualToRect(place(find), CGRectMake(0, 62, 402, 44)), "%@", NSStringFromCGRect(place(find)));
   CHECK(!SIMHostFindElement(@"Cancel"));
   SIMHostTap(Center(@"Close")); SIMHostAdvance(1);
@@ -5206,6 +5331,45 @@ static void TestNewSearch(NSString *dir) {
   CHECK(find.active);  // the edge of the capsule counts too
   find.active = NO; SIMHostAdvance(1);
 
+  // A search tab that starts a search by itself has its own button, and turns the tab bar into the field.
+  tab.automaticallyActivatesSearch = YES;
+  tabs.selectedIndex = 0; SIMHostAdvance(1);
+  CHECK(fabs(Center(@"Search").x - 350) < 1 && fabs(Center(@"Search").y - 822) < 1 && fabs(Center(@"One").x - 72) < 1, "%@", NSStringFromCGPoint(Center(@"Search")));
+  WriteOutput(dir, @"search-button");
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  CHECK(find.active && tabs.selectedIndex == 1);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(88, 798, 286, 48)), "%@", NSStringFromCGRect(place(find)));
+  CHECK(fabs(Center(@"One").x - 52) < 1);
+  WriteOutput(dir, @"search-in-tab-bar");
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  CHECK(!find.active && tabs.selectedIndex == 0 && fabs(Center(@"One").x - 72) < 1);
+  SIMHostSetHardwareKeyboard(NO);
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(8, 490, 386, 48)), "%@", NSStringFromCGRect(place(find)));
+  SIMHostTap(Center(@"close")); SIMHostAdvance(1.5);
+  CHECK(!find.active && tabs.selectedIndex == 0 && fabs(Center(@"Search").x - 350) < 1);
+  SIMHostSetHardwareKeyboard(YES);
+  // The round button of the last tab goes back too, and a page without a search leaves the bar alone.
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  SIMHostTap(CGPointMake(52, 822)); SIMHostAdvance(1.5);
+  CHECK(!find.active && tabs.selectedIndex == 0);
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  [n pushViewController:[UIViewController new] animated:YES]; SIMHostAdvance(1.5);
+  CHECK(tabs.selectedIndex == 1 && fabs(Center(@"One").x - 72) < 1);
+  [n popViewControllerAnimated:YES]; SIMHostAdvance(1.5);
+  CHECK(CGRectEqualToRect(place(find), CGRectMake(88, 798, 286, 48)), "%@", NSStringFromCGRect(place(find)));
+  // Everything changes sides from right to left.
+  SIMHostTap(CGPointMake(52, 822)); SIMHostAdvance(1.5);
+  SIMHostSetRightToLeft(YES); [tabs.tabBar setNeedsLayout]; SIMHostAdvance(0.5);
+  CHECK(fabs(Center(@"Search").x - 52) < 1 && fabs(Center(@"One").x - 330) < 1, "%g %g", Center(@"Search").x, Center(@"One").x);
+  WriteOutput(dir, @"search-button-rtl");
+  SIMHostTap(CGPointMake(52, 822)); SIMHostAdvance(1.5);
+  CHECK(find.active && tabs.selectedIndex == 1 && fabs(Center(@"One").x - 350) < 1, "%g", Center(@"One").x);
+  WriteOutput(dir, @"search-in-tab-bar-rtl");
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  CHECK(!find.active && tabs.selectedIndex == 0);
+  SIMHostSetRightToLeft(NO); [tabs.tabBar setNeedsLayout]; SIMHostAdvance(0.5);
+
   find = search(alone);
   gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:alone]; SIMHostAdvance(0.5);
   CHECK(CGRectEqualToRect(place(find), CGRectMake(28, 798, 346, 48)), "%@", NSStringFromCGRect(place(find)));
@@ -5214,11 +5378,48 @@ static void TestNewSearch(NSString *dir) {
   CGRect f = [find.searchBar convertRect:find.searchBar.bounds toView:nil];
   CHECK(find.active && f.origin.x == 8 && CGRectGetMaxY(f) < 600, "%@", NSStringFromCGRect(f));
   WriteOutput(dir, @"search-over-keyboard");
+  // The keyboard of iOS 27.2: 328 points high, its keys in areas without gaps.
+  CHECK(fabs(Center(@"more").x - 54) < 0.1 && Center(@"more").y == 786, "%@", NSStringFromCGPoint(Center(@"more")));
+  CHECK(fabs(Center(@"shift").x - 30.33) < 0.1 && Center(@"shift").y == 732, "%@", NSStringFromCGPoint(Center(@"shift")));
+  // Nothing to search for yet.
+  SIMHostTap(CGPointMake(350, 786)); SIMHostAdvance(1);
+  CHECK(find.active && CGRectGetMaxY([find.searchBar convertRect:find.searchBar.bounds toView:nil]) < 600);
   SIMHostTap(Center(@"close")); SIMHostAdvance(1);
   CHECK(!find.active);
   CHECK(CGRectEqualToRect(place(find), CGRectMake(28, 798, 346, 48)), "%@", NSStringFromCGRect(place(find)));
   SIMHostSetHardwareKeyboard(YES);
   FreshRoot();
+}
+static void TestLayerContents(void) {
+  UIView *root = FreshRoot(), *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
+  [root addSubview:v];
+  UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10, 10)];
+  __block size_t width = 0, row = 0; __block void *data = NULL;
+  UIImage *image = [r imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    width = CGBitmapContextGetWidth(c.CGContext); row = CGBitmapContextGetBytesPerRow(c.CGContext); data = CGBitmapContextGetData(c.CGContext);
+    [UIColor.redColor setFill]; [c fillRect:CGRectMake(0, 0, 10, 10)];
+  }];
+  CHECK(width == 10 * UIScreen.mainScreen.scale && row >= width * 4 && data);
+  CHECK(CGRectEqualToRect(v.layer.contentsRect, CGRectMake(0, 0, 1, 1)) && CGRectEqualToRect(v.layer.contentsCenter, CGRectMake(0, 0, 1, 1)));
+  v.layer.contents = (__bridge id)image.CGImage;
+  v.layer.contentsCenter = CGRectMake(0.4, 0.4, 0.2, 0.2);
+  CHECK(CGRectEqualToRect(v.layer.contentsCenter, CGRectMake(0.4, 0.4, 0.2, 0.2)));
+  // Filters, made by name because no header has them.
+  id blur = [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:@"gaussianBlur"];
+  [blur setValue:@6 forKey:@"inputRadius"];
+  v.layer.filters = @[blur];
+  NEAR(Read(v, SR_BLUR_RADIUS), 6, 0);
+  v.layer.filters = nil;
+  NEAR(Read(v, SR_BLUR_RADIUS), 0, 0);
+  // A sublayer that a backdrop's filter takes as its input isn't drawn.
+  CALayer *backdrop = [NSClassFromString(@"CABackdropLayer") layer];
+  id variable = [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:@"variableBlur"];
+  [variable setValue:@"source" forKey:@"inputSourceSublayerName"];
+  backdrop.filters = @[variable];
+  UIView *source = [UIView new], *other = [UIView new];
+  source.layer.name = @"source";
+  [backdrop addSublayer:source.layer]; [backdrop addSublayer:other.layer];
+  NEAR(Read(source, SR_HIDDEN), 1, 0); NEAR(Read(other, SR_HIDDEN), 0, 0);
 }
 int main(int argc, char **argv) {
   @autoreleasepool {
@@ -5257,6 +5458,8 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "lines")) TestSeparators(dir);
         if (!strcmp(argv[3], "documents")) TestDocuments();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
+        if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
+        if (!strcmp(argv[3], "lists")) TestTextLists();
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -5271,7 +5474,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
@@ -5287,6 +5490,8 @@ int main(int argc, char **argv) {
     TestSeparators(dir);
     TestDocuments();
     TestTicksAndBadges(dir);
+    TestLayerKinds(dir);
+    TestTextLists();
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);
@@ -5328,8 +5533,10 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
+    TestLayerContents();
     TestGlass(dir);
-    TestNewSearch(dir);
+    TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
+    TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;

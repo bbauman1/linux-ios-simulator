@@ -228,8 +228,132 @@ private struct Resizing: View {
         #expect(host.tap(host.control(label: "Search")))
         // The title goes away, and the field moves above the keyboard.
         #expect(host.element(label: "Title") == nil && field()[1] < 600)
+        // Nothing to search for yet.
+        #expect(host.tap(host.control(label: "search")) && host.element(label: "Title") == nil)
         #expect(host.tap(host.element(label: "close")))
         #expect(host.element(label: "Title") != nil && field()[1] > 790)
+    }
+    @Test func searchTabTurnsTheBarIntoAField() {
+        struct Page: View {
+            @State private var query = ""
+            var body: some View {
+                TabView {
+                    Tab("Home", systemImage: "house") { NavigationStack { Text("Home page") } }
+                    Tab("Library", systemImage: "books.vertical") { Text("Library page") }
+                    Tab(role: .search) { NavigationStack { Text("Results for [\(query)]").navigationTitle("Everything").navigationBarTitleDisplayMode(.inline) } }
+                }
+                .searchable(text: $query, prompt: "Find").tabViewSearchActivation(.searchTabSelection)
+            }
+        }
+        let host = glassPhone(Page())
+        func place(_ label: String) -> [Double] { host.control(label: label)?.frame ?? [] }
+        var now = 1.0
+        func tap(_ x: Double) {
+            host.touchBegan(at: CGPoint(x: x, y: 822), time: now); host.touchEnded(at: CGPoint(x: x, y: 822), time: now + 0.05)
+            now += 10; host.advance(to: now); host.render(); host.advance(to: now + 5); host.render(); now += 10
+        }
+        // The places are Apple's, from test app 14.
+        func hasButton() -> Bool {
+            func has(_ e: AccessibilityElement) -> Bool { e.label == "Search" && e.frame == [319, 791, 62, 62] || e.children.contains(where: has) }
+            return has(host.accessibilityTree())
+        }
+        #expect(hasButton())
+        tap(350)
+        #expect(place("Home") == [28, 798, 48, 48] && place("Close") == [326, 798, 48, 48], "\(place("Home")) \(place("Close"))")
+        #expect(place("Search").first == 88, "\(place("Search"))")
+        #expect(host.element(label: "Everything") == nil)
+        host.type("ab", capitalizes: false)
+        #expect(host.element(label: "Results for [ab]") != nil)
+        // The close button goes back to the tab before, and ends the search.
+        tap(350)
+        #expect(host.element(label: "Home page") != nil && hasButton())
+        host.showsKeyboard = true
+        tap(350)
+        #expect(host.element(label: "Results for []") != nil)
+        let top = 874 - host.keyboardFrame.height - 56
+        #expect(place("Close").first == 346 && abs(place("Close")[1] - top) < 0.01, "\(place("Close"))")
+        // The small button of the tab before goes back too, once the keyboard is away.
+        host.showsKeyboard = false
+        tap(52)
+        #expect(host.element(label: "Home page") != nil)
+    }
+    @Test func keyboardIsGlass() {
+        struct Page: View {
+            @State private var amount = ""
+            @State private var name = ""
+            var body: some View {
+                VStack { TextField("Name", text: $name).accessibilityIdentifier("name"); TextField("Amount", text: $amount).keyboardKind(.decimal).accessibilityIdentifier("amount"); Text("[\(name)] [\(amount)]"); Spacer() }
+                    .toolbar { ToolbarItemGroup(placement: .keyboard) { if !amount.isEmpty { Spacer(); Button("Done") {} } } }
+            }
+        }
+        let host = glassPhone(Page())
+        host.showsKeyboard = true
+        host.render()
+        #expect(host.tap(host.element(identifier: "name")))
+        #expect(host.keyboardFrame.height == 328)
+        #expect(panes(host.render()).contains { $0.kind == .keyboard && $0.shapes[0].cornerRadius == 28 })
+        // Measured on iOS 27.2: areas without gaps, from 4 2/3 points.
+        let q = host.control(label: "Q")?.frame ?? [], p = host.control(label: "P")?.frame ?? []
+        #expect(q.count == 4 && abs(q[0] - 4.67) < 0.01 && q[1] == 597 && q[3] == 54 && abs(p[0] + p[2] - 399.67) < 0.01, "\(q) \(p)")
+        #expect(host.tap(host.element(identifier: "amount")))
+        #expect(host.keyboardFrame.height == 302)
+        #expect(host.tap(host.control(label: "7")))
+        // The app's own button floats above it.
+        let done = host.control(label: "Done")?.frame ?? []
+        #expect(host.element(label: "[] [7]") != nil && host.keyboardFrame.height == 350 && done.count == 4 && done[1] > 524 && done[1] < 572, "\(done)")
+    }
+    @Test func aControlGroupIsARowInAMenu() {
+        let host = glassPhone(Menu("Edit") {
+            ControlGroup { Button("Cut", systemImage: "scissors") {}; Button("Copy", systemImage: "doc.on.doc") {} }
+            Button("Select all") {}
+        })
+        host.tap(host.element(label: "Edit"))
+        // The row takes the place of the margin at the top. The menu is in the middle, like its button.
+        let menu = panes(host.render()).first?.shapes.first?.rect ?? .zero
+        #expect(menu.size == CGSize(width: 250, height: 77 + 11 + 42 + 10), "\(menu)")
+        let rows = ["Cut", "Copy", "Select all"].compactMap { name in host.labels.first { $0.hasSuffix(name) }.flatMap { host.frame(label: $0) } }
+        #expect(rows.count == 3 && rows[0][1] == rows[1][1] && rows[0][2] == 117 && rows[1][0] == rows[0][0] + 117 && rows[2][1] == rows[0][1] + 88, "\(rows)")
+        #expect(abs(rows[0][0] + 117 - 201) < 1, "\(rows)")
+    }
+    @Test func bottomBarGroupsItsButtons() {
+        struct Page: View {
+            @State private var isShown = true
+            var body: some View {
+                NavigationStack {
+                    ScrollView { Button("Toggle") { isShown.toggle() }; Color.red.frame(height: 2000) }
+                        .toolbar {
+                            ToolbarItemGroup(placement: .bottomBar) { Button("Like", systemImage: "heart") {}; Button("Share", systemImage: "square.and.arrow.up") {} }
+                            ToolbarSpacer(.flexible, placement: .bottomBar)
+                            ToolbarItem(placement: .bottomBar) { Button("Select") {} }
+                            ToolbarSpacer(.fixed, placement: .bottomBar)
+                            ToolbarItem(placement: .bottomBar) { Button("New", systemImage: "plus") {} }
+                        }
+                        .toolbar(isShown ? .automatic : .hidden, for: .bottomBar)
+                }
+            }
+        }
+        let host = glassPhone(Page())
+        func places() -> [Double] { ["Like", "Share", "Select", "New"].compactMap { host.control(label: $0)?.frame.first } }
+        // Like and Share share a piece, the space pushes the others to the end, and a fixed space keeps those two apart.
+        #expect(panes(host.render()).filter { $0.kind == .regular }.count == 3)
+        #expect(places().count == 4 && places() == places().sorted() && places()[1] < 140 && places()[2] > 200, "\(places())")
+        host.tap(host.element(label: "Toggle"))
+        #expect(places().isEmpty && !panes(host.render()).contains { $0.kind == .regular })
+    }
+    @Test func editMenuIsGlass() {
+        struct Page: View {
+            @State private var text = "some words here"
+            var body: some View { VStack { Spacer(); TextField("Words", text: $text).accessibilityIdentifier("words"); Spacer() } }
+        }
+        let host = glassPhone(Page())
+        #expect(host.tap(host.element(identifier: "words")))
+        let field = host.element(identifier: "words")!.frame, at = CGPoint(x: field[0] + 5, y: field[1] + 10)
+        for time in [5, 5.2] { host.touchBegan(at: at, time: time); host.touchEnded(at: at, time: time + 0.05) }
+        host.render()
+        let copy = host.control(label: "Copy")?.frame ?? [], next = host.control(label: "Next Page")?.frame ?? []
+        #expect(copy.count == 4 && copy[3] == 44 && next.count == 4 && next[2] == 36 && next[1] == copy[1] + 4, "\(copy) \(next)")
+        #expect(panes(host.render()).contains { $0.kind == .regular && $0.shapes[0].cornerRadius == 22 })
+        #expect(host.element(label: "Forward") == nil)
     }
     @Test func searchInATabFoldsAway() {
         let host = glassPhone(TabView { Finding().tabItem { Text("One") } })

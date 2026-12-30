@@ -43,6 +43,11 @@ UIKIT_EXTERN UITextContentType const
     UITextContentTypeBirthdateDay, UITextContentTypeBirthdateMonth, UITextContentTypeBirthdateYear, UITextContentTypeCellularEID,
     UITextContentTypeCellularIMEI;
 @class UIResponder;
+/// What a password has to have. Passwords are never suggested here.
+@interface UITextInputPasswordRules : NSObject <NSCopying>
++ (instancetype)passwordRulesWithDescriptor:(NSString *)passwordRulesDescriptor;
+@property(nonatomic, readonly) NSString *passwordRulesDescriptor;
+@end
 @protocol UITextInputTraits <NSObject>
 @optional
 @property(nonatomic) UITextAutocapitalizationType autocapitalizationType;
@@ -62,6 +67,7 @@ UIKIT_EXTERN UITextContentType const
 @property(nonatomic) BOOL enablesReturnKeyAutomatically;
 @property(nonatomic, getter=isSecureTextEntry) BOOL secureTextEntry;
 @property(null_unspecified, nonatomic, copy) UITextContentType textContentType;
+@property(nullable, nonatomic, copy) UITextInputPasswordRules *passwordRules;
 @end
 @protocol UIKeyInput <UITextInputTraits>
 @property(nonatomic, readonly) BOOL hasText;

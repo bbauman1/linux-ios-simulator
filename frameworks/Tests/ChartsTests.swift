@@ -49,5 +49,6 @@ struct Item: Identifiable { let name: String, count: Int, kind: String; var id: 
 
     let texts = draw(Chart(items) { LineMark(x: .value("Name", $0.name), y: .value("Count", $0.count)) }).nodes.compactMap { node -> String? in if case .text(let text) = node.content { text.runs.map(\.string).joined() } else { nil } }
     same(Set(["a", "b", "0", "10", "20", "30"]).isSubset(of: Set(texts)), true, "labels: \(texts)")
+    finish("Charts")
   }
 }

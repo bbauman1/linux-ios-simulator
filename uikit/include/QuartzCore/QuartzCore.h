@@ -54,6 +54,10 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 @end
 
 typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U << 0, kCALayerRightEdge = 1U << 1, kCALayerBottomEdge = 1U << 2, kCALayerTopEdge = 1U << 3 };
+typedef NSString *CALayerContentsFilter NS_TYPED_ENUM;
+CG_EXTERN CALayerContentsFilter const kCAFilterNearest, kCAFilterLinear, kCAFilterTrilinear;
+typedef NSString *CALayerContentsFormat NS_TYPED_ENUM;
+CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint, kCAContentsFormatRGBA16Float, kCAContentsFormatGray8Uint;
 @interface CALayer : NSObject <CAMediaTiming>
 + (instancetype)layer;
 - (instancetype)init;
@@ -70,6 +74,8 @@ typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U
 @property(nonatomic) float opacity;
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nonatomic) BOOL masksToBounds;
+/// The size of its bounds; a text layer gives the size of its text.
+- (CGSize)preferredFrameSize;
 /// A promise about the contents. Only layers that show OpenGL use it.
 @property(nonatomic, getter=isOpaque) BOOL opaque;
 @property(nonatomic, nullable) CGColorRef backgroundColor;
@@ -99,6 +105,14 @@ typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U
 @property(nonatomic, strong, nullable) id contents;
 @property(nonatomic, copy) CALayerContentsGravity contentsGravity;
 @property(nonatomic) CGFloat contentsScale;
+/// The part of the contents to show, and the part that stretches, in unit coordinates.
+@property(nonatomic) CGRect contentsRect, contentsCenter;
+/// Nearest shows hard pixels, anything else is smooth. The two can't differ: the last one set counts.
+@property(nonatomic, copy) CALayerContentsFilter magnificationFilter, minificationFilter;
+/// Kept, but not followed: contents have 8 bits a channel.
+@property(nonatomic, copy) CALayerContentsFormat contentsFormat;
+/// Whether a layer that is turned away still shows.
+@property(nonatomic, getter=isDoubleSided) BOOL doubleSided;
 @property(nonatomic, strong, nullable) CALayer *mask;
 @property(nonatomic, copy, nullable) NSString *name;
 @property(nonatomic, weak, nullable) id<CALayerDelegate> delegate;
@@ -142,8 +156,10 @@ CG_EXTERN NSString *const kCAOnOrderIn, *const kCAOnOrderOut, *const kCATransiti
 + (nullable id)defaultValueForKey:(NSString *)key;
 /// For subclasses: whether a change of this property needs a new picture. NO here, and only asked by apps so far.
 + (BOOL)needsDisplayForKey:(NSString *)key;
+/// Of the filters made with CAFilter, blurs and colour matrices are drawn. The rest are kept.
+@property(nullable, nonatomic, copy) NSArray *filters;
 /// Kept, but not drawn.
-@property(nullable, nonatomic, copy) NSArray *filters, *backgroundFilters;
+@property(nullable, nonatomic, copy) NSArray *backgroundFilters;
 @property(nullable, nonatomic, strong) id compositingFilter;
 @end
 @interface CALayer (CALayerAnimations)
@@ -161,6 +177,51 @@ typedef NSString *CAGradientLayerType NS_TYPED_ENUM;
 CG_EXTERN CAGradientLayerType const kCAGradientLayerAxial, kCAGradientLayerRadial, kCAGradientLayerConic;
 /// Holds layers in three dimensions without flattening them, and shows nothing itself.
 @interface CATransformLayer : CALayer
+@end
+typedef NSString *CATextLayerTruncationMode NS_TYPED_ENUM;
+typedef NSString *CATextLayerAlignmentMode NS_TYPED_ENUM;
+CG_EXTERN CATextLayerTruncationMode const kCATruncationNone NS_SWIFT_NAME(CATextLayerTruncationMode.none);
+CG_EXTERN CATextLayerTruncationMode const kCATruncationStart NS_SWIFT_NAME(CATextLayerTruncationMode.start);
+CG_EXTERN CATextLayerTruncationMode const kCATruncationEnd NS_SWIFT_NAME(CATextLayerTruncationMode.end);
+CG_EXTERN CATextLayerTruncationMode const kCATruncationMiddle NS_SWIFT_NAME(CATextLayerTruncationMode.middle);
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentNatural NS_SWIFT_NAME(CATextLayerAlignmentMode.natural);
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentLeft NS_SWIFT_NAME(CATextLayerAlignmentMode.left);
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentRight NS_SWIFT_NAME(CATextLayerAlignmentMode.right);
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentCenter NS_SWIFT_NAME(CATextLayerAlignmentMode.center);
+CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentJustified NS_SWIFT_NAME(CATextLayerAlignmentMode.justified);
+/// Shows a text. `string` is an NSString, or an NSAttributedString, which ignores the other properties of the text's look.
+@interface CATextLayer : CALayer
+@property(nullable, nonatomic, copy) id string;
+/// A UIFont, a CGFont or the name of a font. Its size comes from `fontSize`.
+@property(nullable, nonatomic, strong) id font;
+@property(nonatomic) CGFloat fontSize;
+@property(nullable, nonatomic) CGColorRef foregroundColor;
+@property(nonatomic, getter=isWrapped) BOOL wrapped;
+@property(nonatomic, copy) CATextLayerTruncationMode truncationMode;
+@property(nonatomic, copy) CATextLayerAlignmentMode alignmentMode;
+@property(nonatomic) BOOL allowsFontSubpixelQuantization;
+@end
+typedef NSString *CAScrollLayerScrollMode NS_TYPED_ENUM;
+CG_EXTERN CAScrollLayerScrollMode const kCAScrollNone NS_SWIFT_NAME(CAScrollLayerScrollMode.none);
+CG_EXTERN CAScrollLayerScrollMode const kCAScrollVertically NS_SWIFT_NAME(CAScrollLayerScrollMode.vertically);
+CG_EXTERN CAScrollLayerScrollMode const kCAScrollHorizontally NS_SWIFT_NAME(CAScrollLayerScrollMode.horizontally);
+CG_EXTERN CAScrollLayerScrollMode const kCAScrollBoth NS_SWIFT_NAME(CAScrollLayerScrollMode.both);
+@interface CAScrollLayer : CALayer
+@property(nonatomic, copy) CAScrollLayerScrollMode scrollMode;
+- (void)scrollToPoint:(CGPoint)point;
+- (void)scrollToRect:(CGRect)rect;
+@end
+@interface CALayer (CALayerScrolling)
+- (void)scrollPoint:(CGPoint)point;
+- (void)scrollRectToVisible:(CGRect)rect;
+@property(nonatomic, readonly) CGRect visibleRect;
+@end
+/// Draws itself in tiles, as they come into view and again for each step of zoom. The tiles are drawn on the main thread.
+@interface CATiledLayer : CALayer
+@property(class, nonatomic, readonly) CFTimeInterval fadeDuration;
+@property(nonatomic) size_t levelsOfDetail, levelsOfDetailBias;
+/// In pixels.
+@property(nonatomic) CGSize tileSize;
 @end
 @interface CAGradientLayer : CALayer
 /// CGColorRefs.

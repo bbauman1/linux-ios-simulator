@@ -61,6 +61,7 @@ typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEd
 @property(nonatomic) BOOL enablesReturnKeyAutomatically;
 @property(nonatomic, getter=isSecureTextEntry) BOOL secureTextEntry;
 @property(null_unspecified, nonatomic, copy) UITextContentType textContentType;
+@property(nullable, nonatomic, copy) UITextInputPasswordRules *passwordRules;
 @end
 UIKIT_EXTERN NSNotificationName const UITextFieldTextDidBeginEditingNotification;
 UIKIT_EXTERN NSNotificationName const UITextFieldTextDidEndEditingNotification;

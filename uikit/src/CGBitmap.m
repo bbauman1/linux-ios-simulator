@@ -207,6 +207,21 @@ CGContextRef CGBitmapContextCreateWithData(void *data, size_t w, size_t h, size_
   c->_format = info; c->_space = s ? Retain(s) : nil;
   return REF(CGContextRef, c);
 }
+/// UIKit's own image contexts: sRGB, 32 bits, top left origin, k pixels per point.
+SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque) {
+  static CGColorSpaceRef srgb; static dispatch_once_t once;
+  dispatch_once(&once, ^{ srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); });
+  uint32_t info = kCGBitmapByteOrder32Little | (opaque ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaPremultipliedFirst);
+  SrPixelFormat f; bool straight;
+  if (w > 32767 || h > 32767 || !Format(8, 32, srgb, info, &f, &straight)) return [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)w, (int32_t)h, k)];
+  size_t stride = (w * 4 + 63) & ~(size_t)63;
+  void *pixels = calloc(h, stride);
+  SrContext *sr = pixels ? sr_context_create_bitmap_on(pixels, (int32_t)w, (int32_t)h, (int64_t)stride, f, k) : NULL;
+  if (!sr) { free(pixels); return [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)w, (int32_t)h, k)]; }
+  SIMCGBitmapContext *c = [[SIMCGBitmapContext alloc] initTaking:sr];
+  c->_data = pixels; c->_w = w; c->_h = h; c->_stride = stride; c->_bpp = 32; c->_owned = YES; c->_format = info; c->_space = Retain(srgb);
+  return c;
+}
 CGContextRef CGBitmapContextCreate(void *data, size_t w, size_t h, size_t bpc, size_t stride, CGColorSpaceRef s, uint32_t info) {
   return CGBitmapContextCreateWithData(data, w, h, bpc, stride, s, info, NULL, NULL);
 }
@@ -238,7 +253,12 @@ void CGContextSetAllowsFontSubpixelQuantization(CGContextRef c, bool yes) {}
 void CGContextSetShouldSubpixelQuantizeFonts(CGContextRef c, bool yes) {}
 CGRect CGContextGetClipBoundingBox(CGContextRef c) {
   SrRect r = sr_context_get_clip_bounds(SIMContext(c));
-  return CGRectMake(r.origin.x, r.origin.y, r.size.width, r.size.height);
+  CGRect b = CGRectMake(r.origin.x, r.origin.y, r.size.width, r.size.height);
+  // The renderer adds a pixel on each side for soft edges.
+  CGAffineTransform t = CGContextGetCTM(c);
+  CGFloat x = hypot(t.a, t.b), y = hypot(t.c, t.d);
+  if (x > 0 && y > 0 && b.size.width > 2 / x && b.size.height > 2 / y) b = CGRectInset(b, 1 / x, 1 / y);
+  return b;
 }
 void CGContextStrokeLineSegments(CGContextRef c, const CGPoint *p, size_t n) {
   CGContextBeginPath(c);

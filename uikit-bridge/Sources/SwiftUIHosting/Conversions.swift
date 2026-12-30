@@ -108,7 +108,6 @@ extension UIContentSizeCategory {
 }
 
 extension View {
-    /// Taken for compatibility: there is no on-screen keyboard to change.
     nonisolated public func keyboardType(_ type: UIKeyboardType) -> some View {
         let kinds: [UIKeyboardType: KeyboardKind] = [.emailAddress: .email, .URL: .url, .webSearch: .url, .numberPad: .number, .asciiCapableNumberPad: .number, .decimalPad: .decimal, .phonePad: .phone]
         return keyboardKind(kinds[type] ?? .text)
