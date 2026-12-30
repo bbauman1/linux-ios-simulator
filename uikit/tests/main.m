@@ -1423,6 +1423,89 @@ static NSArray<NSString *> *LinesOf(NSLayoutManager *l) {
   }];
   return a;
 }
+@interface EdgesSource : NSObject <UICollectionViewDataSource> @property(nonatomic) NSInteger count; @end
+@implementation EdgesSource
+- (NSInteger)collectionView:(UICollectionView *)v numberOfItemsInSection:(NSInteger)s { return self.count; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *c = [v dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  c.backgroundColor = UIColor.systemBlueColor;
+  return c;
+}
+- (UICollectionReusableView *)collectionView:(UICollectionView *)v viewForSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
+  UICollectionReusableView *r = [v dequeueReusableSupplementaryViewOfKind:k withReuseIdentifier:@"s" forIndexPath:p];
+  r.backgroundColor = UIColor.systemRedColor;
+  return r;
+}
+@end
+// Space around items, anchors, headers around the whole layout, and effects while scrolling.
+static void TestLayoutEdges(void) {
+  UIView *root = FreshRoot();
+  EdgesSource *source = [EdgesSource new];
+  source.count = 2;
+  NSCollectionLayoutDimension *(^pt)(CGFloat) = ^(CGFloat v) { return [NSCollectionLayoutDimension absoluteDimension:v]; };
+  NSCollectionLayoutSize *(^size)(CGFloat, CGFloat) = ^(CGFloat w, CGFloat h) { return [NSCollectionLayoutSize sizeWithWidthDimension:pt(w) heightDimension:pt(h)]; };
+  NSCollectionLayoutSpacing *flex = [NSCollectionLayoutSpacing flexibleSpacing:0], *ten = [NSCollectionLayoutSpacing fixedSpacing:10];
+  NSCollectionLayoutSupplementaryItem *badge = [NSCollectionLayoutSupplementaryItem supplementaryItemWithLayoutSize:size(20, 20) elementKind:@"badge"
+    containerAnchor:[NSCollectionLayoutAnchor layoutAnchorWithEdges:NSDirectionalRectEdgeTop | NSDirectionalRectEdgeTrailing]
+    itemAnchor:[NSCollectionLayoutAnchor layoutAnchorWithEdges:NSDirectionalRectEdgeBottom | NSDirectionalRectEdgeLeading]];
+  NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:size(50, 40) supplementaryItems:@[ badge ]];
+  // Two items of 50 in 300: four flexible sides of 50 each. Down, 10 points above, and the rest below.
+  item.edgeSpacing = [NSCollectionLayoutEdgeSpacing spacingForLeading:flex top:ten trailing:flex bottom:nil];
+  NSCollectionLayoutGroup *g = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:size(300, 100) subitems:@[ item ]];
+  g.edgeSpacing = [NSCollectionLayoutEdgeSpacing spacingForLeading:flex top:ten trailing:flex bottom:ten];
+  UICollectionViewCompositionalLayoutConfiguration *conf = [UICollectionViewCompositionalLayoutConfiguration new];
+  NSCollectionLayoutBoundarySupplementaryItem *head = [NSCollectionLayoutBoundarySupplementaryItem boundarySupplementaryItemWithLayoutSize:size(400, 30) elementKind:@"whole" alignment:NSRectAlignmentTop];
+  head.pinToVisibleBounds = YES;
+  conf.boundarySupplementaryItems = @[ head ];
+  UICollectionViewCompositionalLayout *l = [[UICollectionViewCompositionalLayout alloc] initWithSection:[NSCollectionLayoutSection sectionWithGroup:g] configuration:conf];
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, 400, 200) collectionViewLayout:l];
+  v.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  [v registerClass:UICollectionViewCell.class forCellWithReuseIdentifier:@"c"];
+  for (NSString *k in @[ @"badge", @"whole" ]) [v registerClass:UICollectionReusableView.class forSupplementaryViewOfKind:k withReuseIdentifier:@"s"];
+  v.dataSource = source;
+  [root addSubview:v];
+  SIMHostAdvance(0.05);
+  CGRect (^at)(NSInteger) = ^(NSInteger i) { return [l layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:0]].frame; };
+  CGRect first = at(0), second = at(1);
+  CHECK(CGRectEqualToRect(first, CGRectMake(100, 50, 50, 40)), "%@", NSStringFromCGRect(first));
+  CHECK(CGRectEqualToRect(second, CGRectMake(250, 50, 50, 40)), "%@", NSStringFromCGRect(second));
+  CGRect b = [l layoutAttributesForSupplementaryViewOfKind:@"badge" atIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame;
+  CHECK(CGRectEqualToRect(b, CGRectMake(150, 30, 20, 20)), "%@", NSStringFromCGRect(b));
+  CHECK(l.collectionViewContentSize.height == 150, "%f", l.collectionViewContentSize.height);
+  source.count = 20;
+  [v reloadData];
+  v.contentOffset = CGPointMake(0, 200);
+  SIMHostAdvance(0.05);
+  UIView *top = [v supplementaryViewForElementKind:@"whole" atIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  CHECK(top && top.frame.origin.y == 200, "%@", top);
+  // A row that shrinks what is away from its middle.
+  NSCollectionLayoutGroup *card = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:size(200, 100) subitems:@[ [NSCollectionLayoutItem itemWithLayoutSize:size(200, 100)] ]];
+  NSCollectionLayoutSection *row = [NSCollectionLayoutSection sectionWithGroup:card];
+  row.orthogonalScrollingBehavior = UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous;
+  __block int calls = 0;
+  __block CGFloat offset = -1;
+  row.visibleItemsInvalidationHandler = ^(NSArray<id<NSCollectionLayoutVisibleItem>> *items, CGPoint o, id<NSCollectionLayoutEnvironment> env) {
+    calls++; offset = o.x;
+    for (id<NSCollectionLayoutVisibleItem> i in items) {
+      CGFloat far = fabs(CGRectGetMidX(i.frame) - o.x - env.container.contentSize.width / 2);
+      i.transform = CGAffineTransformMakeScale(1 - far / 1000, 1 - far / 1000);
+      i.alpha = i.indexPath.item == 1 ? 0.5 : 1;
+    }
+  };
+  [v setCollectionViewLayout:[[UICollectionViewCompositionalLayout alloc] initWithSection:row] animated:NO];
+  v.contentOffset = CGPointZero;
+  SIMHostAdvance(0.05);
+  UIView *one = [v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]], *two = [v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]];
+  NEAR(one.transform.a, 0.9, 0.001);
+  CHECK(two.alpha == 0.5 && offset == 0);
+  int was = calls;
+  UIScrollView *inner = (UIScrollView *)one.superview;
+  inner.contentOffset = CGPointMake(100, 0);
+  SIMHostAdvance(0.05);
+  CHECK(calls > was && offset == 100, "%d %f", calls - was, offset);
+  NEAR([v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].transform.a, 1, 0.001);
+  [v removeFromSuperview];
+}
 static void TestLayoutManager(void) {
   NSString *words = @"The quick brown fox jumps over the lazy dog and runs along the river until evening.\nThen it sleeps under an old tree, and nothing wakes it before the sun is up again.";
   NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
@@ -6793,7 +6876,8 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager();
+    TestLayoutEdges(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
