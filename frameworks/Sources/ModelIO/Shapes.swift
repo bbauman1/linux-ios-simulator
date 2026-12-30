@@ -4,28 +4,32 @@ import Foundation
 
 private typealias V = SIMD3<Float>
 private struct Shape {
-  var p: [SIMD4<Float>] = [], n: [SIMD4<Float>] = [], uv: [SIMD4<Float>] = [], quads: [UInt32] = [], triangles: [UInt32] = []
+  var p: [SIMD4<Float>] = [], n: [SIMD4<Float>] = [], uv: [SIMD4<Float>] = [], quads: [UInt32] = [], triangles: [UInt32] = [], lines: [UInt32] = []
   var next: UInt32 { UInt32(p.count) }
   mutating func add(_ at: V, _ normal: V, _ u: Float, _ v: Float) { p.append(SIMD4(at, 1)); n.append(SIMD4(normal, 1)); uv.append(SIMD4(u, v, 0, 1)) }
   mutating func grid(_ w: Int, _ rows: Int, _ point: (Float, Float) -> (V, V, Float, Float)) { for y in 0...rows { for x in 0...w { let a = point(Float(x) / Float(w), Float(y)); add(a.0, a.1, a.2, a.3) } } }
   /// Quads between rows of w + 1 points: the corners are the point itself, the next one, the one below it, and the one below. `cut` picks the corners of the two triangles, `quad` those of the whole.
   mutating func sheet(_ first: UInt32, _ w: Int, _ rows: Int, _ cut: [Int], _ quad: [Int] = []) {
     let row = UInt32(w + 1)
-    for y in 0..<UInt32(rows) { for x in 0..<UInt32(w) { let i = first + y * row + x, q = [i, i + 1, i + row + 1, i + row]; triangles += cut.map { q[$0] }; quads += quad.map { q[$0] } } }
+    for y in 0..<UInt32(rows) { for x in 0..<UInt32(w) { let i = first + y * row + x, q = [i, i + 1, i + row + 1, i + row]; triangles += cut.map { q[$0] }; quads += quad.map { q[$0] }; around(q) } }
   }
+  private mutating func around(_ q: [UInt32]) { for k in q.indices { lines += [q[k], q[(k + 1) % q.count]] } }
   /// Rings that are closed twice: the last point lies on the first, and there is one more quad between the two.
   mutating func tube(_ first: UInt32, _ w: Int, _ rows: Int) {
     let row = UInt32(w + 1)
-    for y in 0..<UInt32(rows) { for x in 0...UInt32(w) { let i = first + y * row, a = i + x, b = i + (x + 1) % row; triangles += [a, a + row, b + row]; triangles += [b, a, b + row] } }
+    for y in 0..<UInt32(rows) { for x in 0...UInt32(w) { let i = first + y * row, a = i + x, b = i + (x + 1) % row; around([a, b, b + row, a + row]); triangles += [a, a + row, b + row]; triangles += [b, a, b + row] } }
   }
   mutating func fan(_ center: UInt32, _ first: UInt32, _ w: Int, up: Bool, closed: Bool = true) {
-    let row = UInt32(w + 1); for x in 0..<(closed ? row : row - 1) { let a = first + x, b = first + (x + 1) % row; triangles += up ? [center, b, a] : [center, a, b] }
+    let row = UInt32(w + 1); for x in 0..<(closed ? row : row - 1) { let a = first + x, b = first + (x + 1) % row; triangles += up ? [center, b, a] : [center, a, b]; lines += [center, a, a, b] }
   }
 }
 extension MDLMesh {
   private convenience init(_ s: Shape, _ inward: Bool, _ g: MDLGeometryType, _ a: (any MDLMeshBufferAllocator)?) {
     var list = s.triangles, kind = MDLGeometryType.triangles; if g == .quads, !s.quads.isEmpty { list = s.quads; kind = .quads }
-    if g == .lines { let n = kind == .quads ? 4 : 3; var edges: [UInt32] = []; for i in list.indices { edges.append(list[i]); edges.append(list[i % n == n - 1 ? i - n + 1 : i + 1]) }; list = edges; kind = .lines }
+    if g == .lines {
+      kind = .lines
+      if s.lines.isEmpty { list = list.indices.flatMap { [list[$0], list[$0 % 3 == 2 ? $0 - 2 : $0 + 1]] } } else { list = s.lines }
+    }
     if g == .points { kind = .points; list = (0..<s.next).map { $0 } }
     self.init("", [(MDLVertexAttributePosition, .float3, s.p), (MDLVertexAttributeNormal, .float3, inward ? s.n.map { SIMD4(-$0.x, -$0.y, -$0.z, 1) } : s.n), (MDLVertexAttributeTextureCoordinate, .float2, s.uv)], [("", list, nil)], kind, a)
   }
@@ -47,6 +51,8 @@ extension MDLMesh {
       let w = n[(0..<3).first { right[$0] != 0 }!], h = n[(0..<3).first { down[$0] != 0 }!], first = s.next
       s.grid(w, h) { u, y in let v = y / Float(h); return ((out / 2 + right * (u - 0.5) + down * (v - 0.5)) * e, out, u, v) }
       s.sheet(first, w, h, inwardNormals ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2], inwardNormals ? [0, 1, 2, 3] : [0, 3, 2, 1])
+      let row = UInt32(w + 1); s.lines.removeLast(8 * w * h)  // each line once: across a row, then down from it
+      for y in 0...UInt32(h) { let i = first + y * row; for x in 0..<UInt32(w) { s.lines += [i + x, i + x + 1] }; if y < h { for x in 0..<row { s.lines += [i + x, i + x + row] } } }
     }
     self.init(s, inwardNormals, geometryType, allocator)
   }
@@ -100,7 +106,11 @@ extension MDLMesh {
     if e.z == 0 { s.grid(w, h) { u, y in (V((u - 0.5) * e.x, (y / rows - 0.5) * e.y, 0), V(0, 0, -1), u, y / rows) } }
     else if e.y == 0 { s.grid(w, h) { u, y in (V((u - 0.5) * e.x, 0, (y / rows - 0.5) * e.z), V(0, 1, 0), u, y / rows) } }
     else { s.grid(w, h) { u, y in (V(0, (u - 0.5) * e.y, (y / rows - 0.5) * e.z), V(-1, 0, 0), u, y / rows) } }
-    s.sheet(0, w, h, [1, 0, 3, 1, 3, 2], [1, 0, 3, 2]); self.init(s, false, geometryType, allocator)
+    s.sheet(0, w, h, [1, 0, 3, 1, 3, 2], [0, 3, 2, 1]); s.lines = []
+    let row = UInt32(w + 1), last = UInt32(h) * row
+    for y in 0..<UInt32(h) { for x in 0..<UInt32(w) { let i = y * row + x; s.lines += [i + 1, i, i, i + row] } }
+    for x in 0..<UInt32(w) { s.lines += [last + x, last + x + 1] }; for y in 0..<UInt32(h) { s.lines += [y * row + UInt32(w), (y + 1) * row + UInt32(w)] }
+    self.init(s, false, geometryType, allocator)
   }
   public convenience init(icosahedronWithExtent r: SIMD3<Float>, inwardNormals: Bool, geometryType: MDLGeometryType, allocator: (any MDLMeshBufferAllocator)?) {
     var s = Shape(); let y = Float(0.2).squareRoot(), out = 2 * y

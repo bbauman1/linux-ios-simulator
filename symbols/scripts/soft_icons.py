@@ -785,3 +785,279 @@ def skip_to_end(w, solid):
     behind = shell(first, t, solid)
     bar = line(w, (112, -56), (112, 56))
     return union(subtract(behind, grown(second)), shell(second, t, solid), bar)
+
+
+def _polar(r, degrees, x=0, y=0):
+    a = math.radians(degrees)
+    return x + r * math.cos(a), y + r * math.sin(a)
+
+
+def _burst(w, inner, outer, angles, x=0, y=0):
+    return union(*(line(w, _polar(inner, a, x, y), _polar(outer, a, x, y)) for a in angles))
+
+
+def rays(w, solid):
+    return _burst(w, 52, 100, range(0, 360, 45))
+
+
+def slow_motion(w, solid):
+    """A ring of ticks, long and close on one half and short on the other."""
+    t = fine(w, 22)
+    return union(_burst(t, 58, 100, range(-90, 91, 20)), _burst(t, 82, 100, range(112, 250, 20)))
+
+
+def checklist_open(w, solid):
+    t = fine(w, 23)
+    return union(*(union(own.ring(128 - 84, 128 + y, 21 + t / 2, t), line(w, (-30, y), (104, y))) for y in (-72, 0, 72)))
+
+
+def checklist_done(w, solid):
+    marks = []
+    for y in (-72, 0, 72):
+        check = line(fine(w * 0.75, 15), (-96, y + 1), (-87, y + 10), (-71, y - 9))
+        marks += [subtract(disc(-84, y, 31), check), line(w, (-30, y), (104, y))]
+    return union(*marks)
+
+
+def side_waves(w, solid):
+    """Two waves on each side of an icon."""
+    t = fine(w, 25)
+    right = [curve(t, -20, 0, r, r, -a, a) for r, a in ((96, 30), (134, 32))]
+    return union(*right, *(p.transform(-1, 0, 0, 1, 256, 0) for p in right))
+
+
+def blinds(w, solid):
+    t = fine(w, 22)
+    slats = [line(t, (-86, y + 9), (86, y - 9)) for y in (-52, -12, 28, 68)]
+    return union(line(w, (-108, -96), (108, -96)), *slats, line(t, (-56, -96), (-56, 96)), line(t, (56, -96), (56, 96)))
+
+
+def _letter_c(w, bars):
+    return union(curve(w, 4, 0, 62, 66, 48, 312), *bars)
+
+
+def cent(w, solid):
+    return _letter_c(w, [line(w, (8, -98), (8, 98))])
+
+
+def colon_currency(w, solid):
+    t = fine(w, 22)
+    return _letter_c(w, [line(t, (x + 22, -98), (x - 22, 98)) for x in (-12, 28)])
+
+
+def _letter_of_height(w, height):
+    """The letter A and the scale that gives it this height, with strokes that are w wide after scaling."""
+    k = 1
+    for _ in range(3):
+        a = own.letter_a(min(w / k, 40), False)
+        k = height / (a.bounds[3] - a.bounds[1])
+    return a, k
+
+
+def letter_and_text(w, solid):
+    """A letter with justified lines beside and below it."""
+    t = fine(w, 26)
+    a, k = _letter_of_height(w, 92)
+    l, top, _, _ = a.bounds
+    a = a.transform(k, 0, 0, k, 128 - 104 - k * l, 128 - 100 - k * top)
+    return union(a, line(t, (20, -82), (104, -82)), line(t, (20, -26), (104, -26)), line(t, (-104, 30), (104, 30)), line(t, (-104, 84), (104, 84)))
+
+
+def circle_on_line(w, solid):
+    ball = disc(0, 0, 66)
+    bar = line(w, (-122, 0), (122, 0))
+    return union(subtract(bar, grown(ball)), shell(ball, w, solid))
+
+
+def _cross(w, solid, filled):
+    spots = {"left": (-66, 0), "top": (0, -66), "right": (66, 0), "bottom": (0, 66)}
+    return union(*(shell(disc(x, y, 36), min(w, 24), solid or side == filled) for side, (x, y) in spots.items()))
+
+
+def circles_cross(w, solid):
+    return _cross(w, solid, None)
+
+
+def circles_cross_left(w, solid):
+    return _cross(w, solid, "left")
+
+
+def clear_key(w, solid):
+    """A leaning key with a cross."""
+    body = polygon((-62, -76, 30), (126, -76, 30), (62, 76, 30), (-126, 76, 30))
+    return detail(shell(body, w, solid), union(line(fine(w), (-30, -30), (30, 30)), line(fine(w), (-30, 30), (30, -30))), solid)
+
+
+def skewed(w, solid):
+    return shell(polygon((-62, -72, 24), (122, -72, 24), (62, 72, 24), (-122, 72, 24)), w, solid)
+
+
+def jump_rope(w, solid):
+    t = fine(w, 24)
+    rope = curve(fine(w, 16), 0, -4, 98, 116, -200, 20)
+    body = union(disc(0, -70, 21), line(t, (0, -30), (0, 26)), line(t, (0, 26), (-22, 58), (-14, 98)), line(t, (0, 26), (22, 58), (14, 98)),
+                 line(t, (0, -24), (-46, 10), (-88, 34)), line(t, (0, -24), (46, 10), (88, 34)))
+    return union(rope, body)
+
+
+def flower_ornament(w, solid):
+    """A leaf shaped like a heart, on a curled stem."""
+    leaf = union(disc(-34, -34, 42), disc(-34, 34, 42), polygon((-46, -76, 24), (-10, -70, 30), (70, 0, 14), (-10, 70, 30), (-46, 76, 24)))
+    stem = union(line(w, (-70, 0), (-6, 0)), curve(w, -70, 42, 42, 42, 170, 270))
+    inside = line(fine(w), (-70, 0), (6, 0))
+    leaf = subtract(leaf, grown(inside, 6)) if solid else shell(leaf, w, False)
+    return union(leaf, stem if not solid else union(inside, curve(w, -70, 42, 42, 42, 170, 270)))
+
+
+def rays_above(w, solid):
+    """Rays in the upper half, for a hand below them."""
+    return _burst(fine(w, 24), 92, 126, (-160, -125, -90, -55, -20))
+
+
+def laptop_download(w, solid):
+    t = fine(w, 25)
+    base = subtract(laptop(w, solid), grown(union(line(t, (0, -120), (0, 34)), line(t, (-32, 2), (0, 34), (32, 2)))))
+    return union(base, line(t, (0, -116), (0, 32)), line(t, (-32, 2), (0, 34), (32, 2)))
+
+
+def top_third(w, solid):
+    frame = rect(-130, -94, 260, 188, 42)
+    inner = inset(frame, w + 11)
+    return union(shell(frame, w, False), clip(inner, rect(-130, -94, 260, 68, 0.01)))
+
+
+def top_left_quarter(w, solid):
+    frame = rect(-130, -94, 260, 188, 42)
+    return union(shell(frame, w, False), clip(inset(frame, w + 11), rect(-130, -94, 128, 92, 0.01)))
+
+
+def kitchen_weight(w, solid):
+    body = polygon((-62, -44, 26), (62, -44, 26), (100, 100, 28), (-100, 100, 28))
+    knob = own.ring(128, 128 - 72, 34, fine(w, 24))
+    return union(subtract(knob, body), shell(body, w, solid))
+
+
+def _sheets(w, tops):
+    """Flat sheets above each other. tops: which of them are solid, from the top."""
+    path, cover = Path(), Path()
+    for y, full in zip((-52, 0, 52), tops):
+        sheet = polygon((0, y - 52, 14), (112, y, 12), (0, y + 52, 14), (-112, y, 12))
+        path = union(path, subtract(shell(sheet, w, full), cover))
+        cover = union(cover, grown(sheet, 10))
+    return path
+
+
+def sheets_top(w, solid):
+    return _sheets(fine(w, 22), (True, False, False))
+
+
+def sheets_dotted(w, solid):
+    """A card in front of two that are only dotted."""
+    front = polygon((-100, -52, 20), (-24, -104, 20), (-24, 58, 20), (-100, 110, 20))
+    path = shell(front, w, solid)
+    for x in (32, 92):
+        dots = [(x, y) for y in (-100, -62, -24, 14, 52)] + [(x - 26, -82), (x - 26, 74)]
+        path = union(path, *(disc(a, b, 5 + w * 0.3) for a, b in dots))
+    return path
+
+
+def _sized_letter(w, up):
+    a, k = _letter_of_height(w, 150)
+    l, top, _, _ = a.bounds
+    a = a.transform(k, 0, 0, k, 128 - 118 - k * l, 128 - 72 - k * top)
+    y = 1 if up else -1
+    t = fine(w, 27)
+    return union(a, line(t, (62, -30 + 14 * y), (90, -30 - 14 * y), (118, -30 + 14 * y)))
+
+
+def letter_larger(w, solid):
+    return _sized_letter(w, True)
+
+
+def letter_smaller(w, solid):
+    return _sized_letter(w, False)
+
+
+def _trapezoid(w, solid, degrees):
+    shape = polygon((-52, -62, 20), (52, -62, 20), (92, 62, 20), (-92, 62, 20))
+    bar = line(w, *((-128, 0), (128, 0)) if degrees else ((0, -108), (0, 108)))
+    return union(subtract(bar, grown(shape)), shell(shape, w, solid))
+
+
+def trapezoid_across(w, solid):
+    return _trapezoid(w, solid, 90)
+
+
+def trapezoid_upright(w, solid):
+    return _trapezoid(w, solid, 0)
+
+
+def rear_wiper(w, solid):
+    t = fine(w, 24)
+    glass = polygon((-88, -80, 34), (88, -80, 34), (120, 56, 34), (-120, 56, 34))
+    arm = union(line(t, (0, 96), (-34, 6)), line(t, (-70, 22), (4, -12)), disc(0, 96, 8 + t * 0.55))
+    return union(subtract(shell(glass, w, solid), grown(arm)), arm)
+
+
+def wrong_way(w, solid):
+    return detail(shell(disc(0, 0, 104), w, solid), rect(-60, -19, 120, 38, 12), solid)
+
+
+def braille(w, solid):
+    r = 9 + fine(w, 24) * 0.3
+    return union(*(disc(x, y, r) for x in (-20, 20) for y in (-40, 0, 40)))
+
+
+def handles(w, solid):
+    """Two outlines with a handle at each corner, one over the other."""
+    t = fine(w, 17)
+    def frame(x, y, s):
+        corners = [(x, y), (x + s, y), (x, y + s), (x + s, y + s)]
+        dots = [rect(a - 15, b - 15, 30, 30, 9) for a, b in corners]
+        edge = shell(rect(x - t / 2, y - t / 2, s + t, s + t, 4), t, False)
+        cover = union(rect(x - t / 2, y - t / 2, s + t, s + t, 4), *dots)
+        return union(subtract(edge, union(*dots)), *(shell(d, min(t, 10), solid) for d in dots)), cover
+    front, cover = frame(-34, -34, 130)
+    back, _ = frame(-96, -96, 130)
+    return union(subtract(back, grown(cover, 10)), front)
+
+
+def half_inverse(w, solid):
+    """A circle in a circle, each solid on the side where the other is not."""
+    big, small = disc(0, 0, 104), disc(0, 0, 54)
+    left, right = rect(-128, -128, 128, 256, 0.01), rect(0, -128, 128, 256, 0.01)
+    return union(shell(big, w, False), clip(subtract(big, small), left), clip(small, right))
+
+
+def damp(w, solid):
+    """Drops above waves."""
+    t = fine(w, 24)
+    def drop(x, y, k):
+        return polygon((x, y - 62 * k, 5), (x + 40 * k, y + 8 * k, 26 * k), (x + 22 * k, y + 44 * k, 24 * k), (x - 22 * k, y + 44 * k, 24 * k), (x - 40 * k, y + 8 * k, 26 * k))
+    drops = [shell(drop(x, y, k), t, solid) for x, y, k in ((-48, -48, 1), (48, -48, 1))]
+    def wave(y):
+        return union(*(curve(t, x, y, 26, 14, *((180, 360) if i % 2 else (0, 180))) for i, x in enumerate((-78, -26, 26, 78))))
+    return union(*drops, wave(40), wave(88))
+
+
+def nose_side(w, solid):
+    if solid:
+        return union(polygon((10, -112, 14), (30, -112, 14), (52, 24, 20), (52, 92, 20), (-20, 92, 20), (-60, 44, 24)), disc(-28, 54, 40), disc(40, 56, 38))
+    outline = union(line(w, (14, -100), (-46, 30)), curve(w, -26, 52, 32, 30, 80, 230), line(w, (-20, 82), (10, 72)), curve(w, 36, 54, 32, 30, -80, 150))
+    return outline
+
+
+def pencil_and_line(w, solid):
+    t = fine(w, 26)
+    tool = _turn(pencil(w / 0.82, solid), 0, 26, -22, 0.82)
+    trail = union(line(t, (-118, 100), (60, 100)))
+    return union(subtract(trail, grown(tool)), tool)
+
+
+def photo_over_text(w, solid):
+    frame = rect(-104, -112, 208, 128, 32)
+    hill = clip(polygon((-104, 6, 1), (-30, -52, 16), (24, -14, 12), (52, -34, 12), (104, 6, 1), (104, 40, 1), (-104, 40, 1)), frame)
+    t = fine(w, 25)
+    picture = subtract(frame, union(disc(46, -72, 14), subtract(grown(hill, 9), hill))) if solid else \
+        union(shell(frame, w, False), hill)
+    return union(picture, line(t, (-92, 56), (92, 56)), line(t, (-92, 102), (30, 102)))
