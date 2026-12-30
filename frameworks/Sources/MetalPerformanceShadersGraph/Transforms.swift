@@ -186,7 +186,7 @@ extension MPSGraph {
   open func sparseTensor(sparseTensorWithType type: MPSGraphSparseStorageType, tensors t: [MPSGraphTensor], shape: [NSNumber], dataType: MPSDataType, name: String?) -> MPSGraphTensor {
     let s = shape.map(\.intValue); return one("sparse", t, name, type: dataType) { x in
       if x.contains(where: \.ghost) { return Value(ghost: s, dataType) }; let a = x[1].ints, b = x[2].ints, w = s[s.count - 1]; var at = [Int]()
-      switch type { case .COO: at = zip(a, b).map { $1 * w + $0 }; case .CSR: for r in 0..<b.count - 1 { for k in b[r]..<b[r + 1] { at.append(r * w + a[k]) } }; case .CSC: for c in 0..<b.count - 1 { for k in b[c]..<b[c + 1] { at.append(a[k] * w + c) } } }
+      switch type { case .COO: at = zip(a, b).map { $0 * w + $1 }; case .CSR: for r in 0..<b.count - 1 { for k in b[r]..<b[r + 1] { at.append(r * w + a[k]) } }; case .CSC: for c in 0..<b.count - 1 { for k in b[c]..<b[c + 1] { at.append(a[k] * w + c) } } }
       return x[0].cast(dataType).gathered(at: at, in: s)
     }
   }

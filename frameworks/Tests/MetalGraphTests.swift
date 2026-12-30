@@ -45,7 +45,7 @@ private func slope(_ name: String, _ shapes: [[Int]], by step: Float = 1e-2, _ t
 
 @main struct MetalGraphTests {
   static func main() {
-    basics(); shapes(); images(); control(); layers(); transforms(); training(); inOrder(); finish("MPSGraph")
+    basics(); shapes(); images(); control(); layers(); transforms(); training(); inOrder(); measured(); finish("MPSGraph")
   }
 
   static func basics() {
@@ -147,16 +147,30 @@ private func slope(_ name: String, _ shapes: [[Int]], by step: Float = 1e-2, _ t
     g.run(with: queue, feeds: [:], targetOperations: nil, resultsDictionary: [g.constant(3, shape: [2, 2], dataType: .float32): d]); check(bytes.contents().load(fromByteOffset: 20, as: Float.self) == 3, "results into a buffer")
   }
 
+  static func usual(_ d: MPSGraphLSTMDescriptor) -> MPSGraphLSTMDescriptor { d.inputGateActivation = .sigmoid; d.forgetGateActivation = .sigmoid; d.outputGateActivation = .sigmoid; d.cellGateActivation = .tanh; d.activation = .tanh; return d }
+  /// The results on Apple's iOS 18.0 simulator
+  static func measured() {
+    let count = { (n: Int) in (0..<n).map { Float($0 + 1) } }, at: [Float] = [-0.5, 0.25, 0, 0, 0.5, 0.75, 1, -1, 1.25, 2, 3, 1]
+    for (normal, relative, right) in [(false, false, [1.125, 1, 5.25, 0, 12.25, 9]), (false, true, [1.125, 3, 4.375, 12, 0, 0]), (true, true, [0, 1.5, 0, 10.5, 0, 0])] as [(Bool, Bool, [Float])] {
+      let r = run([(count(20), [1, 4, 5, 1]), (at, [1, 2, 3, 2])]) { $0.sampleGrid(withSourceTensor: $1[0], coordinateTensor: $1[1], layout: .NHWC, normalizeCoordinates: normal, relativeCoordinates: relative, alignCorners: false, paddingMode: .zero, samplingMode: .bilinear, constantValue: 0, name: nil) }.v
+      check(near(r, right), "a sampling grid, normalized \(normal), relative \(relative): \(r)")
+    }
+    let d = MPSGraphImToColOpDescriptor(kernelWidth: 2, kernelHeight: 2, strideInX: 1, strideInY: 1, dilationRateInX: 1, dilationRateInY: 1, dataLayout: .NHWC)!, columns = run([(count(24), [1, 3, 4, 2])]) { $0.imToCol($1[0], descriptor: d, name: nil) }
+    check(columns.shape == [1, 8, 6] && near(Array(columns.v.prefix(12)), [1, 3, 5, 9, 11, 13, 3, 5, 7, 11, 13, 15]), "channels come before places in columns: \(columns.shape)")
+    let back = MPSGraphSingleGateRNNDescriptor(); back.reverse = true
+    let steps = run([([1, 2, 4], [3, 1, 1]), ([1], [1, 1]), ([1], [1, 1])]) { $0.singleGateRNN($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: nil, initState: nil, descriptor: back, name: nil)[0] }.v
+    check(near(steps, [4, 6, 7]), "a layer that runs backward starts with the last step, and does nothing to its numbers unless told: \(steps)")
+  }
   static func layers() {
     let s = [3, 2, 4], w = [2, 4]; let simple = MPSGraphSingleGateRNNDescriptor(); simple.activation = .tanh
     // By hand: two steps with one unit
     let one = run([([1, 2], [2, 1, 1]), ([0.5], [1, 1]), ([2], [1, 1]), ([0.1], [1])]) { $0.singleGateRNN($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: $1[3], initState: nil, descriptor: simple, name: nil)[0] }.v, h = tanhf(2.1); check(near(one, [h, tanhf(4.1 + 0.5 * h)]), "a simple recurrent layer")
     func sig(_ x: Float) -> Float { 1 / (1 + expf(-x)) }
-    let r: [Float] = [0.1, 0.2, 0.3, 0.4], i: [Float] = [1, -1, 0.5, 2], d = MPSGraphLSTMDescriptor(), long = run([([1, 2], [2, 1, 1]), (r, [4, 1]), (i, [4, 1])]) { $0.LSTM($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: nil, initState: nil, initCell: nil, descriptor: d, name: nil)[0] }.v
+    let r: [Float] = [0.1, 0.2, 0.3, 0.4], i: [Float] = [1, -1, 0.5, 2], d = usual(MPSGraphLSTMDescriptor()), long = run([([1, 2], [2, 1, 1]), (r, [4, 1]), (i, [4, 1])]) { $0.LSTM($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: nil, initState: nil, initCell: nil, descriptor: d, name: nil)[0] }.v
     var c: Float = 0, y: Float = 0; var byHand = [Float](); for x: Float in [1, 2] { let z = zip(r, i).map { $0 * y + $1 * x }; c = sig(z[1]) * c + sig(z[0]) * tanhf(z[2]); y = sig(z[3]) * tanhf(c); byHand.append(y) }; check(near(long, byHand), "an LSTM")
     slope("a simple recurrent layer", [s, [2, 2], w, [2], [2, 2]]) { $0.singleGateRNN($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: $1[3], initState: $1[4], descriptor: simple, name: nil)[0] }
     slope("an LSTM", [s, [8, 2], [8, 4], [8], [2, 2], [2, 2]]) { $0.LSTM($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: $1[3], initState: $1[4], initCell: $1[5], descriptor: d, name: nil)[0] }
-    let both = MPSGraphGRUDescriptor(); both.bidirectional = true; both.training = true; both.resetAfter = true; slope("a GRU in both directions", [s, [2, 6, 2], [12, 4], [12], [2, 4], [4]]) { $0.GRU($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: $1[3], initState: $1[4], mask: nil, secondaryBias: $1[5], descriptor: both, name: nil)[0] }
+    let both = MPSGraphGRUDescriptor(); both.updateGateActivation = .sigmoid; both.resetGateActivation = .sigmoid; both.outputGateActivation = .tanh; both.bidirectional = true; both.training = true; both.resetAfter = true; slope("a GRU in both directions", [s, [2, 6, 2], [12, 4], [12], [2, 4], [4]]) { $0.GRU($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: $1[3], initState: $1[4], mask: nil, secondaryBias: $1[5], descriptor: both, name: nil)[0] }
     let g = MPSGraph(); d.bidirectional = true; d.training = true; let x = g.placeholder(shape: n(s), name: nil), out = g.LSTM(x, recurrentWeight: g.constant(0.1, shape: [2, 8, 2], dataType: .float32), inputWeight: g.constant(0.2, shape: [16, 4], dataType: .float32), bias: nil, initState: nil, initCell: nil, descriptor: d, name: nil)
     check(out.map { $0.shape! } == [[3, 2, 4], [3, 2, 4], [3, 2, 16]], "the shapes of an LSTM in both directions"); let back = g.LSTMGradients(x, recurrentWeight: g.constant(0.1, shape: [2, 8, 2], dataType: .float32), sourceGradient: out[0], zState: out[2], cellOutputFwd: out[1], inputWeight: g.constant(0.2, shape: [16, 4], dataType: .float32), bias: nil, initState: nil, initCell: nil, descriptor: d, name: nil); check(back.map { $0.shape! } == [[3, 2, 4], [2, 8, 2], [16, 4]], "and of its gradients")
   }
