@@ -24,6 +24,12 @@
     {"args": ["-page", "edges"], "steps": [{"wait": 0.5}, {"shot": "edges"}]},
     {"args": ["-page", "grids"], "steps": [{"wait": 0.5}, {"shot": "grids"}]},
     {"args": ["-page", "spacing"], "steps": [{"wait": 0.5}, {"shot": "spacing"}]},
+<<<<<<< HEAD
+    {"args": ["-page", "spacing-inside"], "steps": [{"wait": 0.5}, {"shot": "spacing-inside"}]},
+    {"args": ["-page", "image-paint"], "steps": [{"wait": 0.5}, {"shot": "image-paint"}]},
+    {"args": ["-page", "text-renderer"], "steps": [{"wait": 0.5}, {"shot": "text-renderer"}]}
+=======
     {"args": ["-page", "spacing-inside"], "steps": [{"wait": 0.5}, {"shot": "spacing-inside"}]}
+>>>>>>> origin/main
   ]
 }
