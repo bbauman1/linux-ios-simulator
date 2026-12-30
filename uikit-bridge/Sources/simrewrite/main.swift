@@ -24,6 +24,8 @@ struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var
     var overloaded: Set<String> = []
     /// For a class: what it says it inherits from first, and where its body starts.
     var parent = "", body = 0, parentRange = 0..<0, hasInit = false
+    /// It has an `@objc init()` that overrides nothing in Swift. Objective-C's `init` still means this one.
+    var hasOwnInit = false
     /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
     var staysPrivate: Bool { isPrivate && actions.isEmpty && outlets.isEmpty }
     var needsTable: Bool { isClass && (inherits || !actions.isEmpty) } }
@@ -274,7 +276,10 @@ final class Collector: SyntaxVisitor {
         return .skipChildren
     }
     override func visit(_ n: InitializerDeclSyntax) -> SyntaxVisitorContinueKind {
-        if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause))) }
+        if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause)))
+            let isPlain = n.signature.parameterClause.parameters.isEmpty && n.signature.effectSpecifiers == nil && n.optionalMark == nil && n.genericParameterClause == nil
+            if isPlain, argument(of: n.attributes, "objc") != nil, !n.modifiers.contains(where: { $0.name.text == "override" }) { types[path.joined(separator: ".")]!.hasOwnInit = true }
+        }
         return .skipChildren
     }
 }
@@ -1141,6 +1146,10 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
         out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(t.names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
+        if t.hasOwnInit, !generic, isClass {
+            out += when(t.condition, "extension \(name) { nonisolated fileprivate static func \(f)_new() { UIKit._simInit(\(name).self) { \(name)() } } }")
+            calls.append(when(t.condition, "\(name).\(f)_new()"))
+        }
         if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit._SIMGeneric {}") }
     }
     let uikit = internalImports && out.contains(": UIKit._SIMGeneric {}") ? "\npublic import UIKit\n" : "\nimport UIKit\n"

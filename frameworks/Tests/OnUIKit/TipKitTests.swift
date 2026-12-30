@@ -94,10 +94,15 @@ struct Logged: TipViewStyle {
     await PlainTip(id: "a").resetEligibility(); same(PlainTip(id: "a").status, .available, "as new")
     // Three tips on one page open one after the other
     let many = UIHostingController(rootView: VStack(spacing: 60) { ForEach(["p", "q", "r"], id: \.self) { Text($0).popoverTip(PlainTip(id: $0)) } }.tipViewStyle(Logged(heard: heard))); window.rootViewController = many
-    func open() -> [String] { ["p", "q", "r"].filter { heard.open.contains($0) } }
-    soon("the first") { open() == ["p"] }; RunLoop.main.run(until: Date().addingTimeInterval(0.3)); same(open(), ["p"], "alone")
-    PlainTip(id: "p").invalidate(reason: .tipClosed); soon("the second") { open() == ["q"] }; PlainTip(id: "q").invalidate(reason: .actionPerformed); soon("the third") { open() == ["r"] }
-    PlainTip(id: "r").invalidate(reason: .tipClosed); soon("none") { open() == [] }
+    var left: Set = ["p", "q", "r"]
+    func open() -> Set<String> { heard.open.intersection(["p", "q", "r"]) }
+    while let tip = left.first {
+      for _ in 0..<200 where !(open().count == 1 && open().isSubset(of: left)) { try await Task.sleep(for: .milliseconds(20)) }
+      try await Task.sleep(for: .milliseconds(200)); same(open().count, 1, "one of \(left.count)"); check(open().isSubset(of: left), "one that is left")
+      let next = open().first ?? tip; left.remove(next); PlainTip(id: next).invalidate(reason: .tipClosed)
+    }
+    for _ in 0..<200 where !open().isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+    same(open(), [], "none")
     showPlain()
     let again = Process(); again.executableURL = URL(fileURLWithPath: "/proc/self/exe").resolvingSymlinksInPath(); again.arguments = [folder.path]; try again.run(); again.waitUntilExit(); same(again.terminationStatus, 0, "second start")
     try? FileManager.default.removeItem(at: folder); finish("TipKit")

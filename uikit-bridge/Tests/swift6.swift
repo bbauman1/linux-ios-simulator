@@ -18,7 +18,7 @@ final class Screen: UIViewController {
 // Constants that code outside of the main actor reads
 @MainActor struct Keys { static let name = "name"; static let count: Int = 3 }
 func elsewhere(_ f: @escaping @Sendable () -> String) -> String { f() }
-struct Opener { @MainActor var open: (URL, @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { UIApplication.shared.open($0, options: [:], completionHandler: $1) } }
+@MainActor struct Opener { var open: (URL, @escaping @MainActor @Sendable (Bool) -> Void) -> Void = { UIApplication.shared.open($0, options: [:], completionHandler: $1) } }
 
 @main final class Test: UIResponder, UIApplicationDelegate {
     func application(_ application: UIApplication, didFinishLaunchingWithOptions options: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
