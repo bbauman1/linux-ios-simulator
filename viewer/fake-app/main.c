@@ -465,6 +465,7 @@ int main(void) {
                 cr = cairo_create(surface);
                 configured = 1;
                 printf("configured %gx%g at %gx\n", W, H, scale_);
+                if (e.type == SIMLINK_CONFIGURE && getenv("FAKE_ASKS_TO_TURN")) simlink_ask_to_turn(sim, 1);
                 break;
             case SIMLINK_TOUCH: touch(&e); break;
             case SIMLINK_TEXT:

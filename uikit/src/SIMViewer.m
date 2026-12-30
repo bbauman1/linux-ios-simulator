@@ -110,13 +110,14 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
       double t0 = SIMNow();
       SIMFrame();
       double t1 = SIMNow();
+      // Straight into the memory that the viewer reads.
+      SrSurface *s = SIMScreenSurface();
+      int32_t width = sr_surface_pixel_width(s), height = sr_surface_pixel_height(s);
+      sr_surface_set_pixels(s, simlink_begin_frame(link, width, height), (int64_t)width * 4);
       BOOL drew = SIMRender();
       if (drew) {
         double t2 = SIMNow();
-        SrSurface *s = SIMScreenSurface();
-        int64_t stride;
-        const void *px = sr_surface_pixels(s, &stride);
-        simlink_send_frame(link, px, sr_surface_pixel_width(s), sr_surface_pixel_height(s), (size_t)stride, SIMLINK_RGBA8);
+        simlink_end_frame(link);
         FrameTimes(t1 - t0, t2 - t1, SIMNow() - t2);
       }
       quiet = drew || SIMFiniteAnimations > 0 || !SIMFrameWorkIsIdle() ? 0 : quiet + 1;

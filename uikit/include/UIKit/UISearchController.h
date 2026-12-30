@@ -126,7 +126,7 @@ typedef NS_ENUM(NSInteger, UISearchControllerScopeBarActivation) {
 /// A list over the results. Choosing one, typing, another scope and the end of the search empty it.
 @property(nullable, nonatomic, copy) NSArray<id<UISearchSuggestion>> *searchSuggestions;
 @property(nonatomic) BOOL ignoresSearchSuggestionsForSearchBarPlacementStacked;
-@property(nonatomic) BOOL obscuresBackgroundDuringPresentation, hidesNavigationBarDuringPresentation;
+@property(nonatomic) BOOL dimsBackgroundDuringPresentation, obscuresBackgroundDuringPresentation, hidesNavigationBarDuringPresentation;
 @property(nullable, nonatomic, readonly, strong) UIViewController *searchResultsController;
 @property(nonatomic, readonly, strong) UISearchBar *searchBar;
 @end

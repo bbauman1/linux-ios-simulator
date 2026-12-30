@@ -62,6 +62,19 @@ import Testing
         }
         #expect(log.built.count < 400)
     }
+    @Test func scrollToFindsTheOutermostOfSeveralViewsWithAnId() {
+        let log = Log(), host = phone(ScrollViewReader { proxy in
+            let _ = log.proxy = proxy
+            ScrollView { VStack(spacing: 0) {
+                ForEach(0..<3) { page in VStack(spacing: 0) { ForEach(0..<2) { Text(verbatim: "\(page).\($0)").frame(height: 300) } }.id(page) }
+            } }
+        })
+        host.update()
+        log.proxy!.scrollTo(1, anchor: .top)
+        host.update()
+        let area = host.element(label: "1.0")?.frame
+        #expect(area.map { $0[1] > 0 && $0[1] < 300 } == true, "\(String(describing: area))")
+    }
     @Test(arguments: Kind.allCases) func theEndIsTheLastRow(kind: Kind) {
         let log = Log(), host = phone(Long(kind: kind, log: log))
         host.update()

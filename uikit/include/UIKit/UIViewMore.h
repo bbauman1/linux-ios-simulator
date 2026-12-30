@@ -44,6 +44,9 @@ typedef NS_ENUM(NSUInteger, UISystemAnimation) { UISystemAnimationDelete };
 /// Kept for the app to read. State is not restored.
 @property(nullable, nonatomic, copy) NSString *restorationIdentifier;
 @end
+@interface UIWindowScene (UIWindowSceneMore)
+@property(nonatomic, strong) UITraitOverrides *traitOverrides;  // setting it does nothing; Swift needs a setter for mutating extensions
+@end
 @interface UIViewController (UIViewControllerMore)
 @property(nonatomic, strong) UITraitOverrides *traitOverrides;  // setting it does nothing; Swift needs a setter for mutating extensions
 /// The older way to change a child's traits.

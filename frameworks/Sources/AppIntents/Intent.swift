@@ -195,10 +195,14 @@ public final class AppDependencyManager: @unchecked Sendable {
 }
 @propertyWrapper public struct AppDependency<Value>: @unchecked Sendable {
   let key: AnyHashable?, fallback: (() -> Value)?
+  private var given: Value?
   public init(key: AnyHashable? = nil) { self.key = key; fallback = nil }
   public init(key: AnyHashable? = nil, default value: @autoclosure @escaping () -> Value) { self.key = key; fallback = value }
   public var wrappedValue: Value {
-    if let value: Value = AppDependencyManager.shared.get(key) ?? fallback?() { return value }
-    fatalError("No dependency of type \(Value.self) was added to AppDependencyManager.")
+    get {
+      if let value: Value = given ?? AppDependencyManager.shared.get(key) ?? fallback?() { return value }
+      fatalError("No dependency of type \(Value.self) was added to AppDependencyManager.")
+    }
+    set { given = newValue }
   }
 }

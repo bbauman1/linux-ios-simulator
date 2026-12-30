@@ -176,6 +176,18 @@ test("the device turns while the app runs, also during a recording", async () =>
   }
 });
 
+test("an app can ask to be turned before it has shown anything", async () => {
+  const { startFake } = await import("./helpers.ts");
+  const asking = await startFake("iphone-17", { FAKE_ASKS_TO_TURN: "1" });
+  try {
+    await asking.settle();
+    assert.equal(asking.state.device.width, 874);
+    assert.deepEqual([asking.framebuffer.width, asking.framebuffer.height], [2622, 1206]);
+  } finally {
+    await asking.close();
+  }
+});
+
 test("an app that only runs upright does not turn", async () => {
   const { Simulator } = await import("../src/simulator.ts");
   const { devices } = await import("../src/devices.ts");

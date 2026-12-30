@@ -32,6 +32,8 @@ public struct Animation: Hashable, Sendable {
     }
     public static var spring: Animation { spring(duration: 0.5, bounce: 0) }
     public static var smooth: Animation { spring(duration: 0.5, bounce: 0) }
+    public static var interactiveSpring: Animation { .interactiveSpring() }
+    public static var interpolatingSpring: Animation { .spring(Spring()) }
     public static var snappy: Animation { spring(duration: 0.5, bounce: 0.15) }
     public static var bouncy: Animation { spring(duration: 0.5, bounce: 0.3) }
     public func delay(_ delay: TimeInterval) -> Animation { Animation(curve: .delay(delay, curve)) }

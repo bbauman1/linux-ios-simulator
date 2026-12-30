@@ -62,7 +62,7 @@ import UIKit
   }
   private func tilesCame() {
     // They were for another map if nothing is missing here.
-    if let picture, picture.isComplete, !picture.failed, !isDrawing, let wanted, fits(wanted) { return }
+    if let picture, picture.isComplete, !picture.failed, !picture.awaitsPlaces, !isDrawing, let wanted, fits(wanted) { return }
     isStale = true; draw()
   }
   private func draw() {

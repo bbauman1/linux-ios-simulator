@@ -109,12 +109,13 @@ extension MapContent {
 
 /// On balloons without a sign of their own: a round head on a stick that gets thinner.
 struct PinGlyph: View {
+  @Environment(\.signColor) private var color
   var body: some View {
     Path { path in
       path.addEllipse(in: CGRect(x: 1, y: 0, width: 8, height: 8))
       path.move(to: CGPoint(x: 3.7, y: 7.5)); path.addLine(to: CGPoint(x: 6.3, y: 7.5)); path.addLine(to: CGPoint(x: 5.7, y: 18)); path.addLine(to: CGPoint(x: 4.3, y: 18)); path.closeSubpath()
     }
-    .fill(Color.white).frame(width: 10, height: 18)
+    .fill(color).frame(width: 10, height: 18)
   }
 }
 /// A balloon like Apple's. The tip is at the place.
@@ -122,23 +123,46 @@ struct Balloon<Glyph: View>: View {
   let glyph: Glyph
   @Environment(\.markColor) private var color
   @Environment(\.markIsSelected) private var isSelected
-  var body: some View {
+  @Environment(\.colorScheme) private var scheme
+  @ViewBuilder var body: some View { if RoundMarker.isUsed { round } else { balloon } }
+  private var signColor: Color { RoundMarker.isUsed ? Color(cgColor: RoundMarker.signColor(color == nil ? nil : .white, dark: scheme == .dark).cgColor) : .white }
+  private var sign: some View { glyph.labelStyle(.iconOnly).font(.system(size: RoundMarker.isUsed ? 13 : 14, weight: .semibold)).foregroundStyle(signColor).environment(\.signColor, signColor).lineLimit(1) }
+  private var round: some View {
+    let dark = scheme == .dark, plain = RoundMarker.colors(nil, dark: dark).map { Color(cgColor: $0.cgColor) }, box = 2 * RoundMarker.disc
+    return ZStack(alignment: .top) {
+      Path(RoundMarker.outline(tip: CGPoint(x: 16, y: 35))).fill(Color(cgColor: RoundMarker.rimColor(dark: dark).cgColor)).shadow(color: Color(cgColor: RoundMarker.shadowColor(dark: dark).cgColor), radius: 4.5, y: 5)
+      Group {
+        if let color {
+          Circle().fill(color)
+            .overlay(Circle().fill(LinearGradient(colors: [.white.opacity(0.28), .white.opacity(0)], startPoint: .top, endPoint: .bottom)))
+            .overlay(Circle().fill(LinearGradient(colors: [.black.opacity(0), .black.opacity(0.17)], startPoint: .top, endPoint: .bottom)))
+        } else { Circle().fill(LinearGradient(colors: plain, startPoint: .top, endPoint: .bottom)) }
+      }
+      .frame(width: box, height: box).overlay(sign.frame(width: 24, height: box)).offset(y: 35 + RoundMarker.middle - RoundMarker.disc)
+    }
+    .frame(width: 32, height: 35, alignment: .top)
+    .scaleEffect(isSelected ? 1.4 : 1, anchor: .bottom)
+  }
+  private var balloon: some View {
     ZStack(alignment: .top) {
       Path { path in
         path.addEllipse(in: CGRect(x: 1, y: 0, width: 28, height: 28))
         path.move(to: CGPoint(x: 22, y: 24)); path.addLine(to: CGPoint(x: 15, y: 33)); path.addLine(to: CGPoint(x: 8, y: 24)); path.closeSubpath()
       }
-      .fill(color)
-      glyph.labelStyle(.iconOnly).font(.system(size: 14, weight: .semibold)).foregroundStyle(.white).lineLimit(1).frame(width: 24, height: 28)
+      .fill(color ?? AnyShapeStyle(Color.red))
+      sign.frame(width: 24, height: 28)
     }
     .frame(width: 30, height: 33)
     .scaleEffect(isSelected ? 1.4 : 1, anchor: .bottom)
   }
 }
-private struct MarkColorKey: EnvironmentKey { static var defaultValue: AnyShapeStyle { AnyShapeStyle(Color.red) } }
+private struct MarkColorKey: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
+private struct SignColorKey: EnvironmentKey { static var defaultValue: Color { .white } }
 private struct MarkSelectedKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
-  var markColor: AnyShapeStyle { get { self[MarkColorKey.self] } set { self[MarkColorKey.self] = newValue } }
+  /// Nil for a marker without a tint.
+  var markColor: AnyShapeStyle? { get { self[MarkColorKey.self] } set { self[MarkColorKey.self] = newValue } }
+  var signColor: Color { get { self[SignColorKey.self] } set { self[SignColorKey.self] = newValue } }
   var markIsSelected: Bool { get { self[MarkSelectedKey.self] } set { self[MarkSelectedKey.self] = newValue } }
 }
 /// The key itself, which is about as long as its translation.

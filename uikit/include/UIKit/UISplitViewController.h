@@ -8,6 +8,7 @@ typedef NS_ENUM(NSInteger, UISplitViewControllerDisplayMode) {
   UISplitViewControllerDisplayModeAutomatic, UISplitViewControllerDisplayModeSecondaryOnly, UISplitViewControllerDisplayModeOneBesideSecondary,
   UISplitViewControllerDisplayModeOneOverSecondary, UISplitViewControllerDisplayModeTwoBesideSecondary, UISplitViewControllerDisplayModeTwoOverSecondary,
   UISplitViewControllerDisplayModeTwoDisplaceSecondary,
+  UISplitViewControllerDisplayModePrimaryHidden = 1, UISplitViewControllerDisplayModeAllVisible = 2, UISplitViewControllerDisplayModePrimaryOverlay = 3,  // before iOS 14
 };
 typedef NS_ENUM(NSInteger, UISplitViewControllerSplitBehavior) {
   UISplitViewControllerSplitBehaviorAutomatic, UISplitViewControllerSplitBehaviorTile, UISplitViewControllerSplitBehaviorOverlay, UISplitViewControllerSplitBehaviorDisplace,
@@ -32,6 +33,8 @@ UIKIT_EXTERN const CGFloat UISplitViewControllerAutomaticDimension;
 @property(nonatomic, readonly, getter=isCollapsed) BOOL collapsed;
 @property(nonatomic) UISplitViewControllerDisplayMode preferredDisplayMode;
 @property(nonatomic, readonly) UISplitViewControllerDisplayMode displayMode;
+/// Shows nothing and does nothing on an iPhone, where the columns are pages.
+@property(nonatomic, readonly) UIBarButtonItem *displayModeButtonItem;
 @property(nonatomic) UISplitViewControllerSplitBehavior preferredSplitBehavior;
 @property(nonatomic, readonly) UISplitViewControllerSplitBehavior splitBehavior;
 @property(nonatomic) BOOL presentsWithGesture, showsSecondaryOnlyButton;
