@@ -61,7 +61,9 @@ int main(int argc, char **argv) {
         CHECK(look(badged[i], &s) == SIM_SYMBOL_MATCH && s.layer_count == 2);
         CHECK(outline(&s, 0).elements > 0 && outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
         Box front = outline(&s, 0), back = outline(&s, 1);
-        CHECK(front.r - front.l < back.r - back.l && front.l > back.l);
+        CHECK(front.r - front.l < back.r - back.l);
+        // In the corner where iOS has it: only this one is on the left.
+        CHECK(i == 1 ? front.l < back.l : front.r > back.r);
     }
     CHECK(look("box.truck", &s) == SIM_SYMBOL_MATCH && look("truck.box", &t) == SIM_SYMBOL_MATCH && fabs(s.width - t.width) < 1e-9);
     CHECK(look("plus.circle", &s) == SIM_SYMBOL_MATCH && look("circle", &t) == SIM_SYMBOL_MATCH);

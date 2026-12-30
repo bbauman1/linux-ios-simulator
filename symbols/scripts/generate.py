@@ -32,7 +32,7 @@ BADGES = {  # name: (icon, on a disc?)
     "plus": ("plus", True), "minus": ("minus", True), "checkmark": ("check", True), "xmark": ("x", True),
     "questionmark": ("question-mark", True), "exclamationmark": ("exclamation-mark", True),
     "ellipsis": ("dots-three", True), "clock": ("clock", False), "key": ("key", False), "moon": ("moon", False),
-    "gearshape": ("gear", False), "shield.checkmark": ("shield-check", False), "mic": ("microphone", False),
+    "gearshape": ("gear", False), "gear": ("gear", False), "shield.checkmark": ("shield-check", False), "mic": ("microphone", False),
     "person.crop": ("user", False), ".": (None, True),
 }
 
@@ -251,14 +251,26 @@ def fitted(path, cx, cy, size):
     return path.transform(k, 0, 0, k, cx - k * (l + r) / 2, cy - k * (t + b) / 2)
 
 
-def badged(path, badge, weight):
+def corner_of(name):
+    """Which corner a badge is in on iOS: the alignment insets leave out the side where it sticks out."""
+    plain = name.replace(".fill", "")
+    _, _, _, top, left, bottom, right = MEASURED.get(plain) or MEASURED.get(plain.replace(".badge", ".fill.badge")) or [0] * 7
+    return ("left" if left > right + 1 else "right") + ("top" if right > left + 1 and top > bottom + 3 else "")
+
+
+def badged(path, badge, weight, corner="right"):
+    if corner == "left":  # the badge itself is not mirrored
+        whole = badged(path.transform(-1, 0, 0, 1, 256, 0), badge, weight, "low")
+        mark, rest = (part.transform(-1, 0, 0, 1, 256, 0) for part, _, _ in whole.parts)
+        l, _, rt, _ = mark.bounds
+        return own.layered(mark.transform(-1, 0, 0, 1, l + rt, 0), rest, whole.sign)
     icon, on_disc = BADGES[badge]
     if badge == ".":
         l, t, r, b = path.bounds
-        x, y = min(r - 20, 208), max(t + 20, 48)
+        x, y = min(r - 20, 208), b - 20 if corner == "low" else max(t + 20, 48)
         return own.layered(own.disc(x, y, 34), own.subtract(path, own.disc(x, y, 50)))
     l, t, r, b = path.bounds
-    x, y, radius, gap = r - 14, b - 18, 48, 13
+    x, y, radius, gap = r - 14, t + 18 if corner == "righttop" else b - 18, 48, 13
     if on_disc:
         mark = fitted(phosphor(icon, 24 + weight / 2, False), x, y, 48)
         return own.layered(own.subtract(own.disc(x, y, radius), mark), own.subtract(path, own.disc(x, y, radius + gap)), sign=True)
@@ -430,6 +442,7 @@ def source_of(text):
 # The share of the ink fits, but the parts are the wrong ones.
 WHOLE = {"list.dash", "list.triangle", "text.append", "character.text.justify", "person.2", "person.2.fill", "entry.lever.keypad",
          "switch.2", "person.and.background.dotted", "sun.haze.fill", "lightbulb.2", "sunrise", "sunset", "battery.75", "battery.75percent", "play.tv"}
+MEASURED = json.loads((ROOT / "data/measurements.json").read_text())["symbols"]
 LAYERS = json.loads((ROOT / "data/layers.json").read_text())
 
 
@@ -493,10 +506,11 @@ def read_table():
                     aliases = [f"{name}.badge.{badge}.fill"] if variant != name else []
                 if badge == ".":
                     aliases = []
-                key = f"badge({art},{badge})"
+                corner = corner_of(badge_name)
+                key = f"badge({art},{badge},{corner})"
                 extra = [BADGES[badge][0]] if BADGES[badge][0] else []
                 for made in (badge_name, *aliases):  # Apple uses both orders
-                    add(made, key, lambda w, art=art, badge=badge: badged(recipe(art, w), badge, w), key, stand_in,
+                    add(made, key, lambda w, art=art, badge=badge, corner=corner: badged(recipe(art, w), badge, w, corner), key, stand_in,
                         [art, "own:badge", *extra])
     for name, (key, fixed) in VARIABLE.items():
         for full in (name, name + ".fill"):
