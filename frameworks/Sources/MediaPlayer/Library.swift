@@ -1,10 +1,9 @@
 @_spi(Simulator) import AudioToolbox
 import Foundation
+import FoundationAdditions
 @_exported import UIKit
 
-// Access to the music library is denied. SIM_MUSIC grants it: as the name of a folder with sound files, which are then the library, or as "authorized", with an empty one.
-
-let isAllowed = SimulatorMusic.isAllowed
+var isAllowed: Bool { SimulatorMusic.isAllowed }
 
 public typealias MPMediaEntityPersistentID = UInt64
 public struct MPMediaType: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
@@ -156,16 +155,16 @@ public struct MPError: CustomNSError, Hashable, Sendable {
 }
 extension NSNotification.Name { public static let MPMediaLibraryDidChange = Self("MPMediaLibraryDidChangeNotification") }
 open class MPMediaLibrary: NSObject, @unchecked Sendable {
-  private static let shared = MPMediaLibrary(), lock = NSLock()
-  nonisolated(unsafe) private static var status = isAllowed ? MPMediaLibraryAuthorizationStatus.authorized : .notDetermined
+  private static let shared = MPMediaLibrary()
   open class func `default`() -> MPMediaLibrary { shared }
   open var lastModifiedDate: Date { .distantPast }
   open func beginGeneratingLibraryChangeNotifications() {}
   open func endGeneratingLibraryChangeNotifications() {}
-  open class func authorizationStatus() -> MPMediaLibraryAuthorizationStatus { lock.withLock { status } }
-  open class func requestAuthorization(_ handler: @escaping @Sendable (MPMediaLibraryAuthorizationStatus) -> Void) { let answer = ask(); DispatchQueue.global().async { handler(answer) } }
-  open class func requestAuthorization() async -> MPMediaLibraryAuthorizationStatus { ask() }
-  private class func ask() -> MPMediaLibraryAuthorizationStatus { lock.withLock { if status == .notDetermined { status = .denied }; return status } }
+  open class func authorizationStatus() -> MPMediaLibraryAuthorizationStatus { switch SimulatorMusic.access { case .notAsked: .notDetermined; case .refused: .denied; case .allowed: .authorized } }
+  open class func requestAuthorization(_ handler: @escaping @Sendable (MPMediaLibraryAuthorizationStatus) -> Void) {
+    SimulatorMusic.ask({ simulatorAsk(forAccessTo: "music", purposes: ["NSAppleMusicUsageDescription"], title: "“\(simulatorAppName)” Would Like to Access Apple Music, Your Music and Video Activity, and Your Media Library", answer: $0) }) { _ in DispatchQueue.global().async { handler(authorizationStatus()) } }
+  }
+  open class func requestAuthorization() async -> MPMediaLibraryAuthorizationStatus { await withCheckedContinuation { done in requestAuthorization { done.resume(returning: $0) } } }
   open func addItem(withProductID productID: String) async throws -> [MPMediaEntity] { throw MPError(.cloudServiceCapabilityMissing) }
   open func addItem(withProductID productID: String, completionHandler: (@Sendable ([MPMediaEntity], (any Error)?) -> Void)? = nil) { completionHandler?([], MPError(.cloudServiceCapabilityMissing)) }
 }

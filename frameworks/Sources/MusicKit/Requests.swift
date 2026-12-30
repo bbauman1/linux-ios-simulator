@@ -6,18 +6,13 @@ import FoundationNetworking
 // Requests go to Apple Music's real API, with the developer token that the app's own MusicTokenProvider gives.
 // The token that iOS makes by itself doesn't exist here.
 
-/// Set SIM_MUSIC=authorized to see what the app does with access and a subscription, whose songs can't be heard. As the name of a folder with sound files,
-/// it gives access to these as the user's library, without a subscription.
-let isAllowed = SimulatorMusic.isAllowed
-
 public struct MusicAuthorization {
   public enum Status: String, Codable, Hashable, Sendable, CustomStringConvertible { case notDetermined, denied, restricted, authorized; public var description: String { rawValue } }
-  private static let answer = Locked(isAllowed ? Status.authorized : .notDetermined)
-  public static var currentStatus: Status { answer.value }
-  /// Nobody is asked: the answer is no, or yes with SIM_MUSIC.
+  public static var currentStatus: Status { switch SimulatorMusic.access { case .notAsked: .notDetermined; case .refused: .denied; case .allowed: .authorized } }
+  /// Asks the user, or SIM_MUSIC answers.
   @discardableResult public static func request() async -> Status {
-    if answer.value == .notDetermined { answer.value = .denied }
-    return answer.value
+    await withCheckedContinuation { done in SimulatorMusic.ask({ simulatorAsk(forAccessTo: "music", purposes: ["NSAppleMusicUsageDescription"], title: "“\(simulatorAppName)” Would Like to Access Apple Music, Your Music and Video Activity, and Your Media Library", answer: $0) }) { _ in done.resume() } }
+    return currentStatus
   }
 }
 final class Locked<Value>: @unchecked Sendable {

@@ -1,7 +1,7 @@
 internal import SimSound
 
-// The user's music for MediaPlayer and MusicKit. SIM_MUSIC names a folder with sound files, which are then the library, or says "authorized":
-// then the library is empty, and what a subscription would play counts as played without a sound.
+// The user's music for MediaPlayer and MusicKit. An app asks the user for access, and finds an empty library then. SIM_MUSIC answers: "allow", "deny",
+// the name of a folder with sound files, which are then the library, or "authorized", for a subscription too, whose songs count as played without a sound.
 
 @_spi(Simulator) public struct SimulatorSong: Sendable {
   public let id: UInt64, albumID: UInt64, artistID: UInt64, url: URL
@@ -13,7 +13,20 @@ internal import SimSound
   private static let setting = ProcessInfo.processInfo.environment["SIM_MUSIC"] ?? ""
   public static let folder: URL? = { var isFolder = ObjCBool(false); return setting.hasPrefix("/") && FileManager.default.fileExists(atPath: setting, isDirectory: &isFolder) && isFolder.boolValue ? URL(fileURLWithPath: setting, isDirectory: true) : nil }()
   public static let hasSubscription = setting == "authorized"
-  public static let isAllowed = hasSubscription || folder != nil
+
+  public enum Access: Int, Sendable { case notAsked, refused, allowed }
+  private static let lock = NSLock(), key = "simulator.MusicAccess"
+  nonisolated(unsafe) private static var answer: Access? = hasSubscription || folder != nil || setting == "allow" ? .allowed : nil
+  public static var access: Access { lock.withLock { answer ?? (setting.isEmpty ? Access(rawValue: UserDefaults.standard.integer(forKey: key)) : nil) ?? .notAsked } }
+  public static var isAllowed: Bool { access == .allowed }
+  /// Asks with `question` if nobody has answered yet. `then` comes on any thread.
+  public static func ask(_ question: (@escaping @Sendable (Bool) -> Void) -> Void, then: @escaping @Sendable (Access) -> Void) {
+    guard access == .notAsked else { return then(access) }
+    let finish: @Sendable (Bool) -> Void = { yes in
+      let new = yes ? Access.allowed : .refused; lock.withLock { answer = new }; if setting.isEmpty { UserDefaults.standard.set(new.rawValue, forKey: key) }; then(new)
+    }
+    if setting.isEmpty { question(finish) } else { finish(false) }
+  }
   /// Sorted by title. The first use reads the tags of all files.
   public static let songs: [SimulatorSong] = {
     guard let folder, let all = FileManager.default.enumerator(at: folder, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]) else { return [] }
