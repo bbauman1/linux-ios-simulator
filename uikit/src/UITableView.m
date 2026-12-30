@@ -86,7 +86,12 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 
 @interface UITableView () <UIGestureRecognizerDelegate>
 @end
-@implementation UITableView {
+// Measured on iOS 27.2: fainter than separatorColor.
+UIColor *SIMListLine(void) {
+  if (SIMSystemVersion() < 26) return UIColor.separatorColor;
+  return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithRed:84 / 255.0 green:84 / 255.0 blue:88 / 255.0 alpha:0.5] : [UIColor colorWithWhite:0 alpha:0.09]; }];
+}
+@implementation UITableView { BOOL _simCleared;
   UIContextMenuInteraction *_held;
   NSIndexPath *_heldRow;
   NSMutableArray<SIMSection *> *_sections;  // nil: not loaded
@@ -126,6 +131,12 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   }
   return self;
 }
+// In a column over the page the list has no background of its own.
+- (void)simColumnChanged {
+  UIColor *own = _style == UITableViewStylePlain ? UIColor.systemBackgroundColor : UIColor.systemGroupedBackgroundColor;
+  if (SIMInFloatingColumn(self)) { if ([self.backgroundColor isEqual:own]) { self.backgroundColor = nil; _simCleared = YES; [self reloadData]; } }
+  else if (_simCleared) { _simCleared = NO; if (!self.backgroundColor) self.backgroundColor = own; [self reloadData]; }
+}
 - (instancetype)initWithCoder:(NSCoder *)coder {
   SEL s = @selector(initWithFrame:style:);
   self = ((id(*)(id, SEL, CGRect, UITableViewStyle))SIMSystemMethod(self, s))(self, s, SIMNibFrame(coder), [SIMNibCreationValue(coder, @"style") integerValue]);
@@ -134,7 +145,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (void)setSeparatorInset:(UIEdgeInsets)i { _separatorInset = i; _hasInset = YES; for (UITableViewCell *c in _cells.allValues) [c setNeedsLayout]; }
 - (NSValue *)simSeparatorInset { return _hasInset ? [NSValue valueWithUIEdgeInsets:_separatorInset] : nil; }
-- (UIColor *)separatorColor { return _separatorColor ?: UIColor.separatorColor; }
+- (UIColor *)separatorColor { return _separatorColor ?: SIMListLine(); }
 - (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self reloadData]; }
 - (void)setDelegate:(id<UITableViewDelegate>)d {
   [super setDelegate:d];
@@ -176,6 +187,11 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (void)registerClass:(Class)c forHeaderFooterViewReuseIdentifier:(NSString *)i { _headerClasses[i] = c; }
 - (void)registerNib:(UINib *)n forHeaderFooterViewReuseIdentifier:(NSString *)i { _headerClasses[i] = (id)n; }
 - (UITableViewCell *)dequeueReusableCellWithIdentifier:(NSString *)i {
+  UITableViewCell *c = [self simDequeue:i];
+  if (SIMIsPad()) c.simTextMargin = self.simCellMargin;  // before the app asks for the usual look
+  return c;
+}
+- (UITableViewCell *)simDequeue:(NSString *)i {
   if (_again && [_again.reuseIdentifier isEqual:i]) { UITableViewCell *a = _again; _again = nil; return a; }
   UITableViewCell *c = _spare[i].lastObject;
   if (c) { [_spare[i] removeLastObject]; [c prepareForReuse]; return c; }
@@ -224,6 +240,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   return _insetsContentViewsToSafeArea ? UIEdgeInsetsMake(0, MAX(0, s.left - a.left), 0, MAX(0, s.right - a.right)) : UIEdgeInsetsZero;
 }
 - (void)setInsetsContentViewsToSafeArea:(BOOL)i { _insetsContentViewsToSafeArea = i; [self setNeedsLayout]; }
+// Inside rows. In an iPad's narrow columns and cards it is smaller.
+- (CGFloat)simCellMargin { if (SIMIsPad() && SIMSystemVersion() >= 26) { UIEdgeInsets e = self.simEdges; return self.bounds.size.width - e.left - e.right < 414 ? 16 : 20; } return SIMSystemVersion() >= 26 ? (_style == UITableViewStyleInsetGrouped ? 20 : 16) : SIMIsPad() && (_style == UITableViewStyleInsetGrouped || self.bounds.size.width < 414) ? 16 : 20; }
 - (CGFloat)simRowWidth { UIEdgeInsets e = self.simEdges; return MAX(0, self.bounds.size.width - e.left - e.right - 2 * self.simSide); }
 - (CGFloat)simSide { return _style != UITableViewStyleInsetGrouped ? 0 : SIMSystemVersion() < 26 ? 20 : SIMSideMargin(self.bounds.size.width); }
 // On iOS 18 headers and footers of inset groups run the whole width.
@@ -285,12 +303,14 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
     if (t) {
       UITableViewHeaderFooterView *h = [[UITableViewHeaderFooterView alloc] initWithReuseIdentifier:nil];
       h.simGrouped = self.simGrouped;
-      if (_style == UITableViewStyleInsetGrouped) h.simTextMargin = 20 + self.simSide - self.simTitleSide;
+      if (_style == UITableViewStyleInsetGrouped || SIMIsPad()) h.simTextMargin = self.simCellMargin + self.simSide - self.simTitleSide;
+      // On iOS 27.2 a title beside a sidebar has no margin at all, unlike the rows below it.
+      if (SIMIsPad() && SIMSystemVersion() >= 26 && _style == UITableViewStylePlain && self.simEdges.left + self.simEdges.right > 0) h.simTextMargin = 0;
       UIListContentConfiguration *c = foot && self.simGrouped ? [UIListContentConfiguration groupedFooterConfiguration] : h.defaultContentConfiguration;
       c.text = !foot && self.simGrouped && SIMSystemVersion() < 26 ? t.uppercaseString : t;
       if (foot && h.simTextMargin > 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = h.simTextMargin; c.directionalLayoutMargins = m; }
-      // Measured on iOS 18.0: the first title is 17.33 points lower, except under a large title.
-      if (!foot && i == 0 && self.simGrouped && SIMSystemVersion() < 26 && self.simViewController.navigationController.simLargeHeight <= 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.top += 52 / 3.0; c.directionalLayoutMargins = m; }
+      // Measured on iOS 18.0, and on an iPad with iOS 27.2: the first title is 17.33 points lower, except under a large title.
+      if (!foot && i == 0 && self.simGrouped && (SIMSystemVersion() < 26 || SIMIsPad()) && self.simViewController.navigationController.simLargeHeight <= 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.top += 52 / 3.0; c.directionalLayoutMargins = m; }
       h.contentConfiguration = c;
       v = h; made = YES;
     }
@@ -386,7 +406,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 
 #pragma mark Prefetching
 - (void)setPrefetchDataSource:(id<UITableViewDataSourcePrefetching>)p { _prefetchDataSource = p; [_ahead removeAllObjects]; [self setNeedsLayout]; }
-- (void)didMoveToWindow { [super didMoveToWindow]; if (_prefetchDataSource) [self setNeedsLayout]; }
+- (void)didMoveToWindow { [super didMoveToWindow]; [self simColumnChanged]; if (_prefetchDataSource) [self setNeedsLayout]; }
 // Tells about the rows in the next screenful, on the side the table is moving to.
 - (void)simPrefetch {
   id<UITableViewDataSourcePrefetching> d = _prefetchDataSource;
@@ -441,7 +461,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   c.simEndRoom = _index ? kIndexWidth : 0;
   if ([self.simAsked respondsToSelector:@selector(tableView:indentationLevelForRowAtIndexPath:)]) c.indentationLevel = [self.simAsked tableView:self indentationLevelForRowAtIndexPath:p];
   if (_editing) [self simEditCell:c at:p animated:NO];
-  if (_style == UITableViewStyleInsetGrouped) c.simTextMargin = 20;
+  if (_style == UITableViewStyleInsetGrouped || SIMIsPad()) c.simTextMargin = self.simCellMargin;
+  if (_simCleared && [c.backgroundColor isEqual:UIColor.systemBackgroundColor]) c.backgroundColor = nil;
   if (_style != UITableViewStylePlain && [c.backgroundColor isEqual:UIColor.systemBackgroundColor]) c.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
   [c setSelected:[_selected containsObject:p] animated:NO];
   return c;

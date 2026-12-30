@@ -22,9 +22,11 @@ public enum SwiftUICore {
     public typealias EnvironmentObject = SwiftUI.EnvironmentObject
     public typealias EnvironmentValues = SwiftUI.EnvironmentValues
     public typealias Font = SwiftUI.Font
+    public typealias GeometryProxy = SwiftUI.GeometryProxy
     public typealias Gradient = SwiftUI.Gradient
     public typealias Group = SwiftUI.Group
     public typealias HStack = SwiftUI.HStack
+    public typealias HorizontalAlignment = SwiftUI.HorizontalAlignment
     public typealias Image = SwiftUI.Image
     public typealias LinearGradient = SwiftUI.LinearGradient
     public typealias LocalizedStringKey = SwiftUI.LocalizedStringKey
@@ -43,6 +45,7 @@ public enum SwiftUICore {
     public typealias Transaction = SwiftUI.Transaction
     public typealias UnitPoint = SwiftUI.UnitPoint
     public typealias VStack = SwiftUI.VStack
+    public typealias VerticalAlignment = SwiftUI.VerticalAlignment
     public typealias View = SwiftUI.View
     public typealias ViewBuilder = SwiftUI.ViewBuilder
     public typealias ViewModifier = SwiftUI.ViewModifier

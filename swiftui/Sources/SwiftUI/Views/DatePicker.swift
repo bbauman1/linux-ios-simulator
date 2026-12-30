@@ -54,7 +54,7 @@ public struct DatePicker<Label: View>: View {
                     field(dates.string(selection, date: .medium), $showsDate, name: components.contains(.hourAndMinute) ? nil : "Date Picker")
                 }
                 if components.contains(.hourAndMinute) {
-                    field(dates.string(selection, time: .short), $showsTime)
+                    field(dates.string(selection, time: .short), $showsTime, name: components.contains(.date) ? nil : "Time Picker")
                 }
             }
             // Both hang from the whole control.
@@ -69,7 +69,7 @@ public struct DatePicker<Label: View>: View {
                     HStack {
                         Text(verbatim: "Time")
                         Spacer()
-                        field(dates.string(selection, time: .short), $showsTime)
+                        field(dates.string(selection, time: .short), $showsTime, name: components.contains(.date) ? nil : "Time Picker")
                             .floating(isPresented: $showsTime, width: 232, gap: -12, glassRadius: 28.5) { DateWheels(selection: limited, components: .hourAndMinute, dates: dates, height: 172).padding(EdgeInsets(top: 16, leading: 7, bottom: 16, trailing: 7)) }
                     }
                     .padding(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))

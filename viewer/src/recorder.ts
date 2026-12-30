@@ -1,7 +1,7 @@
 // Records the screen to an MP4 file with ffmpeg.
 import { type ChildProcess, spawn } from "node:child_process";
 import { freemem } from "node:os";
-import type { Rect } from "./framebuffer.ts";
+import type { Change, Rect } from "./framebuffer.ts";
 import { ReducedImage } from "./reduced.ts";
 import { type Sound, SoundTrack } from "./sound.ts";
 import type { Simulator, Touch } from "./simulator.ts";
@@ -114,8 +114,8 @@ export class Recorder {
     this.#sim.off("frame", this.#onFrame).off("sound", this.#onSound).off("touch", this.#onTouch);
   }
 
-  readonly #onFrame = (rect: Rect) => {
-    if (this.#image.fits) this.#image.update(rect);
+  readonly #onFrame = (rect: Rect, { half }: Change) => {
+    if (this.#image.fits) this.#image.update(rect, half);
     else this.#image = new ReducedImage(this.#sim.framebuffer); // the device was turned
     this.#changed = true;
     this.#moved = performance.now();

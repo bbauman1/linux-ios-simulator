@@ -573,7 +573,6 @@ extension UUID: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { enco
 extension URL: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded(absoluteString as NSString) } }
 extension Array: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded("\(self)" as NSString) } }
 extension Set: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded("\(self)" as NSString) } }
-extension NSNumber: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded(self) } }
-extension NSDate: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded(self) } }
-extension NSArray: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded("\(self)" as NSString) } }
-extension NSSet: @retroactive CVarArg { public var _cVarArgEncoding: [Int] { encoded("\(self)" as NSString) } }
+extension NSObject: @retroactive CVarArg {
+  public var _cVarArgEncoding: [Int] { encoded(self is NSArray || self is NSSet ? "\(self)" as NSString : self) }
+}
