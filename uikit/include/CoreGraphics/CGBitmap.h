@@ -18,7 +18,7 @@ typedef NS_ENUM(int32_t, CGColorRenderingIntent) {
 };
 typedef NS_ENUM(uint32_t, CGImageAlphaInfo) {
   kCGImageAlphaNone, kCGImageAlphaPremultipliedLast, kCGImageAlphaPremultipliedFirst, kCGImageAlphaLast, kCGImageAlphaFirst,
-  kCGImageAlphaNoneSkipLast, kCGImageAlphaNoneSkipFirst, kCGImageAlphaOnly,
+  kCGImageAlphaNoneSkipLast, kCGImageAlphaNoneSkipFirst, kCGImageAlphaOnly __attribute__((swift_name("alphaOnly"))),
 };
 typedef NS_OPTIONS(uint32_t, CGBitmapInfo) {
   kCGBitmapAlphaInfoMask = 0x1F, kCGBitmapFloatInfoMask = 0xF00, kCGBitmapFloatComponents = 1 << 8,
@@ -35,6 +35,10 @@ typedef NS_OPTIONS(uint32_t, CGGradientDrawingOptions) { kCGGradientDrawsBeforeS
 CG_EXTERN NSString *const kCGColorSpaceSRGB;
 CG_EXTERN NSString *const kCGColorSpaceExtendedSRGB;
 CG_EXTERN NSString *const kCGColorSpaceDisplayP3;
+CG_EXTERN NSString *const kCGColorSpaceExtendedLinearSRGB;
+/// The same space: nothing here is brighter than white.
+CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateExtended(CGColorSpaceRef _Nullable s);
+CG_EXTERN bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef _Nullable s);
 CG_EXTERN NSString *const kCGColorSpaceGenericGrayGamma2_2;
 CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void);
 CG_EXTERN CGColorSpaceRef CGColorSpaceCreateDeviceGray(void);
@@ -82,6 +86,8 @@ CG_EXTERN CGImageRef _Nullable CGImageCreate(size_t width, size_t height, size_t
     CGColorSpaceRef _Nullable space, CGBitmapInfo info, CGDataProviderRef _Nullable provider, const CGFloat *_Nullable decode,
     bool shouldInterpolate, CGColorRenderingIntent intent);
 CG_EXTERN CGImageRef _Nullable CGImageCreateCopy(CGImageRef _Nullable i);
+/// The same picture. All spaces with as many components are treated alike.
+CG_EXTERN CGImageRef _Nullable CGImageCreateCopyWithColorSpace(CGImageRef _Nullable i, CGColorSpaceRef _Nullable space);
 /// `rect` is in pixels from the top left.
 CG_EXTERN CGImageRef _Nullable CGImageCreateWithImageInRect(CGImageRef _Nullable i, CGRect rect);
 CG_EXTERN size_t CGImageGetBitsPerComponent(CGImageRef _Nullable i);

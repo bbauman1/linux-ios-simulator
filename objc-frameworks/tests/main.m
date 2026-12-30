@@ -324,6 +324,13 @@ static void Network(void) {
   CHECK(SCNetworkReachabilityGetFlags(r, &flags));
   CFRelease(r);
 }
+static void Timers(void) {
+  __block int fired = 0;
+  NSTimer *t = [NSTimer timerWithTimeInterval:0.01 repeats:NO block:^(NSTimer *x) { fired++; }];
+  CFRunLoopAddTimer(CFRunLoopGetCurrent(), (__bridge CFRunLoopTimerRef)t, kCFRunLoopCommonModes);
+  [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+  CHECK(fired == 1);
+}
 static void Crypto(void) {
   uint8_t d[CC_SHA1_DIGEST_LENGTH], a[32] = {0}, b[32] = {0}, key[32] = {1}, out[32], back[32];
   CC_SHA1("abc", 3, d);
@@ -344,7 +351,7 @@ static void Crypto(void) {
 }
 
 int main(void) {
-  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); AttributeRuns(); Network(); Crypto(); }
+  @autoreleasepool { Bitmaps(); Core(); OpenGL(); RunLoop(); Gestures(); RuntimeMethods(); DynamicLayerProperties(); WeakTables(); AttributeRuns(); Network(); Timers(); Crypto(); }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
 }

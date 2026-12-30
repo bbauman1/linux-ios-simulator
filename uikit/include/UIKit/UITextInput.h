@@ -26,6 +26,12 @@ typedef NS_ENUM(NSInteger, UIReturnKeyType) {
 };
 typedef NS_ENUM(NSInteger, UITextInlinePredictionType) { UITextInlinePredictionTypeDefault, UITextInlinePredictionTypeNo, UITextInlinePredictionTypeYes };
 typedef NS_ENUM(NSInteger, UITextMathExpressionCompletionType) { UITextMathExpressionCompletionTypeDefault, UITextMathExpressionCompletionTypeNo, UITextMathExpressionCompletionTypeYes };
+typedef NS_ENUM(NSInteger, UITextAlternativeStyle) { UITextAlternativeStyleNone, UITextAlternativeStyleLowConfidence };
+typedef NS_OPTIONS(NSUInteger, UIWritingToolsResultOptions) { UIWritingToolsResultDefault = 0, UIWritingToolsResultPlainText = 1 << 0, UIWritingToolsResultRichText = 1 << 1, UIWritingToolsResultList = 1 << 2, UIWritingToolsResultTable = 1 << 3 };
+/// What a conversation is about, for suggested replies. Nothing suggests any here.
+@interface UIConversationContext : NSObject
+@property(nonatomic, copy) NSString *threadIdentifier;
+@end
 typedef NS_ENUM(NSInteger, UIWritingToolsBehavior) { UIWritingToolsBehaviorNone = -1, UIWritingToolsBehaviorDefault = 0, UIWritingToolsBehaviorComplete, UIWritingToolsBehaviorLimited };
 typedef NSString *UITextContentType NS_TYPED_ENUM;
 /// Kept for the app to read: there is nothing to fill in here.
