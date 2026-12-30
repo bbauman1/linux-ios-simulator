@@ -66,6 +66,10 @@ int simlink_hello(simlink *link, const char *name, const char *bundle_id);
  * Call it until it returns 0, because one read can bring several events. */
 int simlink_next(simlink *link, simlink_event *event);
 
+/* Hands SIMLINK_LOCATION and SIMLINK_PUSH to the CoreLocation and UserNotifications
+ * that the app has loaded, and replies. 0 for other events, which it leaves alone. */
+int simlink_serve(simlink *link, const simlink_event *event);
+
 int simlink_reply_ok(simlink *link, int64_t request_id);
 int simlink_reply_error(simlink *link, int64_t request_id, const char *message);
 /* `tree_json` is one root element in the accessibility tree format. */

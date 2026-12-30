@@ -76,7 +76,7 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
         }
         case SIMLINK_IDLE: [waiting addObject:@(e.request_id)]; break;
         default:
-          if (e.request_id) simlink_reply_error(link, e.request_id, "not supported by UIKit yet");
+          if (e.request_id && !simlink_serve(link, &e)) simlink_reply_error(link, e.request_id, "not supported by UIKit yet");
       }
     }
     if (more < 0) return 0;

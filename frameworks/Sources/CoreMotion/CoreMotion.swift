@@ -1,4 +1,4 @@
-import Foundation
+@_exported import Foundation
 
 // As in Apple's simulator, there are no motion sensors: everything says that it is not available, and nothing is ever delivered.
 

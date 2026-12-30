@@ -62,7 +62,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  swift_module ObjectiveC Sources/ObjectiveC -swift-version 5 && [ ! -f "$out/ObjectiveC.swiftmodule" ] || mv "$out"/ObjectiveC.swift* "$out/objectivec/include/"
  # Macros run inside the compiler, which has swift-syntax loaded already. So the plugins name no folder, and Swift can be anywhere.
  host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
- for name in SwiftData CoreData; do
+ for name in SwiftData CoreData TipKit FoundationModels; do
    [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $name "* ]] || continue
    swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -module-name ${name}Macros -emit-library -o "$out/plugins/lib${name}Macros.so" \
      -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
@@ -74,10 +74,12 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
 mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"
 (swift_module simd Sources/simd:"$objects/simd" -swift-version 6; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
+for name in AppTrackingTransparency AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork GameController; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
+swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
 for name in WidgetKit Symbols Accelerate _Testing_UIKit _Testing_CoreImage CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
-(for name in Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
+(for name in Contacts PassKit HealthKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
 for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
@@ -91,7 +93,9 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
+   swift_module EventKit Sources/EventKit -swift-version 5
    swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module
+   swift_module CoreML Sources/CoreML -swift-version 6
    swift_module Vision Sources/Vision -swift-version 6) &
 else
   echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText, ImageIO and CoreImage" >&2
@@ -104,6 +108,11 @@ for job in $(jobs -p); do wait "$job"; done
 # These need FoundationAdditions.
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
+swift_module CloudKit Sources/CloudKit -swift-version 5 &
+swift_module Intents Sources/Intents -swift-version 5 &
+swift_module FoundationModels Sources/FoundationModels -swift-version 5 &
+swift_module ActivityKit Sources/ActivityKit -swift-version 5 &
+swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swift-version 5 &
 for job in $(jobs -p); do wait "$job"; done
 swift_module AppIntents Sources/AppIntents -swift-version 5
 swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
