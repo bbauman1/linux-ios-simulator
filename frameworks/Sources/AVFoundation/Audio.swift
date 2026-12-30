@@ -223,34 +223,3 @@ extension AVSpeechSynthesizerDelegate {
   public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {}
   public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString characterRange: NSRange, utterance: AVSpeechUtterance) {}
 }
-/// Goes through the words at about the speed of speech, silently.
-open class AVSpeechSynthesizer: NSObject, @unchecked Sendable {
-  open weak var delegate: (any AVSpeechSynthesizerDelegate)?
-  open var usesApplicationAudioSession = true, mixToTelephonyUplink = false
-  private var queue: [AVSpeechUtterance] = [], words: [NSRange] = [], run = 0
-  open private(set) var isSpeaking = false
-  open private(set) var isPaused = false
-  open func speak(_ u: AVSpeechUtterance) { queue.append(u); if !isSpeaking { isSpeaking = true; begin() } }
-  private func begin() {
-    guard let u = queue.first else { isSpeaking = false; return }
-    let s = u.speechString
-    words = s.split(whereSeparator: \.isWhitespace).map { NSRange($0.startIndex..<$0.endIndex, in: s) }
-    run += 1; let mine = run
-    DispatchQueue.main.asyncAfter(deadline: .now() + u.preUtteranceDelay) { guard self.run == mine else { return }; self.delegate?.speechSynthesizer(self, didStart: u); self.word(mine) }
-  }
-  private func word(_ mine: Int) {
-    guard run == mine, !isPaused, let u = queue.first else { return }
-    guard !words.isEmpty else { queue.removeFirst(); if queue.isEmpty { isSpeaking = false }; delegate?.speechSynthesizer(self, didFinish: u); if run == mine, isSpeaking { begin() }; return }
-    let r = words.removeFirst()
-    delegate?.speechSynthesizer(self, willSpeakRangeOfSpeechString: r, utterance: u)
-    DispatchQueue.main.asyncAfter(deadline: .now() + (0.1 + 0.05 * Double(r.length)) * 0.5 / Double(max(u.rate, 0.1))) { self.word(mine) }
-  }
-  @discardableResult open func stopSpeaking(at b: AVSpeechBoundary) -> Bool {
-    guard isSpeaking else { return false }
-    let u = queue; queue = []; run += 1; isSpeaking = false; isPaused = false
-    for x in u { delegate?.speechSynthesizer(self, didCancel: x) }
-    return true
-  }
-  @discardableResult open func pauseSpeaking(at b: AVSpeechBoundary) -> Bool { guard isSpeaking, !isPaused, let u = queue.first else { return false }; isPaused = true; delegate?.speechSynthesizer(self, didPause: u); return true }
-  @discardableResult open func continueSpeaking() -> Bool { guard isPaused, let u = queue.first else { return false }; isPaused = false; delegate?.speechSynthesizer(self, didContinue: u); word(run); return true }
-}

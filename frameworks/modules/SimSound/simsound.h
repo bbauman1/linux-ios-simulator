@@ -33,6 +33,7 @@ typedef struct simsound_player simsound_player;
 simsound_player *simsound_player_open(const char *location);
 void simsound_player_close(simsound_player *player);
 /// `ended` runs each time the sound has played to its end or can't be read, on the mixer's thread. It must not wait for anything.
+/// Once this or `simsound_player_close` returns, the old `ended` isn't running and won't be called, unless it is `ended` that called them.
 void simsound_player_on_end(simsound_player *player, void (*ended)(void *context), void *context);
 /// Reads the start, so that `play` is heard at once.
 void simsound_player_prepare(simsound_player *player, double seconds);
@@ -48,6 +49,25 @@ void simsound_player_set_volume(simsound_player *player, float volume, float pan
 double simsound_length(const char *location);
 /// How loud each channel was just now, from 0 to 1.
 void simsound_player_levels(simsound_player *player, float average[2], float peak[2]);
+
+// ---- For callers that compute sound in blocks: one array for each channel, up to 8 ----
+
+/// Another sample rate. `step` is the rate of the input divided by that of the output, and may change from call to call.
+typedef struct simsound_rate simsound_rate;
+simsound_rate *simsound_rate_open(uint32_t channels);
+void simsound_rate_close(simsound_rate *rate);
+void simsound_rate_reset(simsound_rate *rate);
+/// How many frames `run` needs to make so many.
+uint32_t simsound_rate_needs(const simsound_rate *rate, double step, uint32_t frames);
+void simsound_rate_run(simsound_rate *rate, double step, const float *const *in, uint32_t count, float *const *out, uint32_t frames);
+
+/// Another speed at the same pitch, from about 1/32 to 32. It works like the functions above.
+typedef struct simsound_stretch simsound_stretch;
+simsound_stretch *simsound_stretch_open(uint32_t channels, double rate);
+void simsound_stretch_close(simsound_stretch *stretch);
+void simsound_stretch_reset(simsound_stretch *stretch);
+uint32_t simsound_stretch_needs(const simsound_stretch *stretch, double speed, uint32_t frames);
+void simsound_stretch_run(simsound_stretch *stretch, double speed, const float *const *in, uint32_t count, float *const *out, uint32_t frames);
 
 #ifdef __cplusplus
 }

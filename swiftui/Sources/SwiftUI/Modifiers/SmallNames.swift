@@ -50,3 +50,18 @@ public struct SelectionShapeStyle: PaintableStyle {
 extension ShapeStyle where Self == PlaceholderTextShapeStyle { public static var placeholder: Self { .init() } }
 extension ShapeStyle where Self == LinkShapeStyle { public static var link: Self { .init() } }
 extension ShapeStyle where Self == SelectionShapeStyle { public static var selection: Self { .init() } }
+
+/// Which of the shorter wordings of a text to show. The first and longest is always shown.
+public protocol TextVariantPreference {}
+public struct FixedTextVariant: TextVariantPreference, Sendable { nonisolated public init() {} }
+public struct SizeDependentTextVariant: TextVariantPreference, Sendable { nonisolated public init() {} }
+extension TextVariantPreference where Self == FixedTextVariant { public static var fixed: Self { .init() } }
+extension TextVariantPreference where Self == SizeDependentTextVariant { public static var sizeDependent: Self { .init() } }
+extension View { nonisolated public func textVariant<V: TextVariantPreference>(_ preference: V) -> some View { self } }
+
+public struct ScrollInputKind: Hashable, Sendable { let name: String; public static let handGestureShortcut = Self(name: "handGestureShortcut"), look = Self(name: "look") }
+public struct ScrollInputBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled") }
+extension View {
+    /// A phone has none of these inputs.
+    nonisolated public func scrollInputBehavior(_ behavior: ScrollInputBehavior, for input: ScrollInputKind) -> some View { self }
+}
