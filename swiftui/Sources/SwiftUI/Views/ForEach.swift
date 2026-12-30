@@ -8,6 +8,11 @@ public struct ForEach<Data: RandomAccessCollection, ID: Hashable, Content> {
     var move: ((IndexSet, Int) -> Void)?
     var insert: RowInsertion?
 }
+extension ForEach {
+    /// For builders of other things than views, such as the pins of a map.
+    @_spi(Builders) public init(_data data: Data, id: @escaping (Data.Element) -> ID, content: @escaping (Data.Element) -> Content) { self.init(data: data, content: content, id: id) }
+    @_spi(Builders) public func _id(of element: Data.Element) -> ID { id(element) }
+}
 extension ForEach: View where Content: View { public typealias Body = Never }
 extension ForEach where Content: View {
     public init(_ data: Data, id: KeyPath<Data.Element, ID>, @ViewBuilder content: @escaping (Data.Element) -> Content) {
