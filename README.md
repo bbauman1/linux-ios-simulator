@@ -53,7 +53,7 @@ Small apps that use common parts of SwiftUI or UIKit have the best chance. These
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
 - Apps that mix Swift with Objective-C, or that use prebuilt binary frameworks
-- Web views. Maps open, but without map pictures
+- Maps open, but without map pictures. Web pages need Chromium on the machine
 - Sound. As in Apple's simulator, there is no camera
 - Widgets and other extensions, which are skipped
 
