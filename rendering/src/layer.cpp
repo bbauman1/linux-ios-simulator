@@ -121,6 +121,7 @@ struct Renderer {
     double time;
     const Frame *frame = nullptr;  // set if the canvas is a frame's
     bool in_glass_container = false;
+    mutable int portals = 0;  // how many we are inside of; they may lead to each other
     // Opacity of the layers around that did not get a group of their own, because glass inside a group cannot see the screen.
     float fade = 1;
 
@@ -176,6 +177,11 @@ struct Renderer {
                 r.join(p.path.getBounds().makeOutset(w, w));
             }
             if (l->image) r.join(image_rect(l, p));
+            if (l->portal && portals < 3) {
+                portals++;
+                r.join(portal_place(l, p).mapRect(extent(l->portal, portal_values(l))));
+                portals--;
+            }
             each_copy(l, p, [&](int, const SkM44 &copy) { join_children(r, l, p, copy); });
             if (p.num(SR_SHADOW_OPACITY) > 0) {
                 auto &o = p.get(SR_SHADOW_OFFSET);
@@ -187,6 +193,33 @@ struct Renderer {
         }
         float blur = (float)p.num(SR_BLUR_RADIUS) * 3;
         return r.makeOutset(blur + 1, blur + 1);
+    }
+
+    // What the source of a portal looks like in it: there even if it is faded out itself.
+    Presentation portal_values(const SrLayer *l) const {
+        Presentation q(l->portal, time);
+        if (!(l->portal_flags & SR_PORTAL_MATCHES_OPACITY)) q.changed[SR_OPACITY] = {1};
+        return q;
+    }
+    // From the source's coordinates to the portal's.
+    SkMatrix portal_place(const SrLayer *l, const Presentation &p) const {
+        const SrLayer *s = l->portal;
+        if (l->portal_flags & SR_PORTAL_MATCHES_POSITION) {
+            SkMatrix back;
+            if (!to_root(l, time).invert(&back)) return SkMatrix::Scale(0, 0);
+            return back * to_root(s, time);
+        }
+        const SkRect from = Presentation(s, time).bounds(), to = p.bounds();
+        return SkMatrix::Translate(to.x() - from.x(), to.y() - from.y());
+    }
+    void draw_portal(const SrLayer *l, const Presentation &p) {
+        if (portals >= 3) return;
+        portals++;
+        canvas->save();
+        canvas->concat(portal_place(l, p));
+        draw_layer(l->portal, portal_values(l));
+        canvas->restore();
+        portals--;
     }
 
     static SkRect image_rect(const SrLayer *l, const Presentation &p) {
@@ -211,11 +244,12 @@ struct Renderer {
 
     void draw_contents(const SrLayer *l, const Presentation &p, float alpha) {
         SrColor tint = p.color(SR_CONTENTS_TINT);
+        SrColor times = p.color(SR_CONTENTS_MULTIPLY);
+        if (tint.r == 1 && tint.g == 1 && tint.b == 1 && tint.a == 1) std::swap(tint, times);  // the same in one step
         SkPaint paint;
         paint.setAntiAlias(true);
         paint.setAlphaf(alpha);
         if (!clear(tint)) paint.setColorFilter(tint_filter(sk(tint)));
-        SrColor times = p.color(SR_CONTENTS_MULTIPLY);
         bool multiplied = times.r != 1 || times.g != 1 || times.b != 1 || times.a != 1;
         if (multiplied) paint.setColorFilter(SkColorFilters::Blend(sk(times), nullptr, SkBlendMode::kModulate)->makeComposed(paint.refColorFilter()));
         if (l->picture) {
@@ -451,7 +485,7 @@ struct Renderer {
     // directly instead of rendering the layer twice.
     bool simple_shadow(const SrLayer *l, const Presentation &p, SkPath *out) {
         if (l->has_shadow_path) { *out = l->shadow_path; return true; }
-        if (p.color(SR_BACKGROUND_COLOR).a < 1 || l->kind == SR_LAYER_SHAPE || copies(p) != 1) return false;
+        if (p.color(SR_BACKGROUND_COLOR).a < 1 || l->kind == SR_LAYER_SHAPE || l->portal || copies(p) != 1) return false;
         SkRect b = p.bounds();
         if (l->image && !b.makeOutset(0.01f, 0.01f).contains(image_rect(l, p))) return false;
         for (auto &c : l->children) {
@@ -483,6 +517,7 @@ struct Renderer {
         if (l->kind == SR_LAYER_GRADIENT) draw_gradient(p, alpha);
         if (l->kind == SR_LAYER_SHAPE) draw_shape(p, alpha);
         draw_contents(l, p, alpha);
+        if (l->portal) draw_portal(l, p);
         if (!l->children.empty()) each_copy(l, p, [&](int i, const SkM44 &place) {
             if (copies(p) == 1 && p.get(SR_INSTANCE_COLOR) == defaults()[SR_INSTANCE_COLOR].value) { for (SrLayer *c : in_z_order(l, time)) draw(c, &p); return; }
             auto &color = p.get(SR_INSTANCE_COLOR), &more = p.get(SR_INSTANCE_COLOR_OFFSETS);
@@ -519,7 +554,7 @@ struct Renderer {
         int blend = (int)p.num(SR_BLEND_MODE);
         // One drawing operation can carry the opacity itself.
         int parts = !clear(p.color(SR_BACKGROUND_COLOR)) + (l->image || l->picture) + (p.num(SR_BORDER_WIDTH) > 0) +
-                    (l->kind == SR_LAYER_GRADIENT) + 2 * (l->kind == SR_LAYER_SHAPE) + 2 * !l->children.empty() + 2 * shadow;
+                    (l->kind == SR_LAYER_GRADIENT) + 2 * (l->kind == SR_LAYER_SHAPE) + 2 * (!l->children.empty() || l->portal) + 2 * shadow;
         bool group = (opacity < 1 && parts > 1) || blend != SR_BLEND_NORMAL || blur > 0 || matrix || l->mask;
         // Inside a group there is no backdrop to see, so a fade draws it first.
         bool early = group && !l->mask && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL;
@@ -593,6 +628,7 @@ struct Renderer {
     void draw(const SrLayer *l, const Presentation *parent) {
         Presentation p(l, time);
         if (p.num(SR_HIDDEN) || p.num(SR_OPACITY) <= 0) return;
+        for (SrLayer *s : l->shown_in) if (!portals && (s->portal_flags & SR_PORTAL_HIDES_SOURCE)) return;
         canvas->save();
         canvas->concat(to_parent(p, parent));
         bool visible = true;
@@ -617,6 +653,8 @@ SrLayer::SrLayer() { for (int i = 0; i < SR_LAYER_PROPERTY_COUNT; i++) props[i] 
 SrLayer::~SrLayer() {
     for (auto &c : children) c->parent = nullptr;
     if (mask && mask->masked == this) mask->masked = nullptr;
+    if (portal) std::erase(portal->shown_in, this);
+    for (SrLayer *l : shown_in) l->portal = nullptr;
 }
 
 SrLayer *sr_layer_create(SrLayerKind kind) {
@@ -663,6 +701,14 @@ void sr_layer_set_shadow_path(SrLayer *l, const SrPath *p) {
     if (!l) return;
     l->has_shadow_path = p != nullptr;
     l->shadow_path = p ? p->drawn() : SkPath();
+    g_tree_version++;
+}
+void sr_layer_set_portal(SrLayer *l, SrLayer *source, int flags) {
+    if (!l || source == l || (l->portal == source && l->portal_flags == flags)) return;
+    if (l->portal) std::erase(l->portal->shown_in, l);
+    l->portal = source;
+    l->portal_flags = flags;
+    if (source) source->shown_in.push_back(l);
     g_tree_version++;
 }
 void sr_layer_set_mask(SrLayer *l, SrLayer *mask) {

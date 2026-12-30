@@ -216,6 +216,31 @@ extension View {
             #expect(h.labels.contains("Count 1"))
         }
     }
+    @Test func pagesOfStacksAppearWithTheirTab() async throws {
+        struct Tabs: View {
+            let log: VisitLog
+            @State var tab = 0
+            func page(_ name: String) -> some View {
+                NavigationStack { List { Text("Row of \(name)") }.logged(name, log).task { log.events.append("task \(name)") } }
+            }
+            var body: some View {
+                TabView(selection: $tab) {
+                    page("first").tabItem { Text("One") }.tag(0)
+                    page("second").tabItem { Text("Two") }.tag(1)
+                }
+            }
+        }
+        let log = VisitLog(), h = phone(Tabs(log: log))
+        func choose(_ name: String) async throws { _ = h.element(label: name).map { h.tap($0) }; h.render(); h.render(); try await Task.sleep(for: .milliseconds(20)) }
+        try await choose("nothing")
+        #expect(log.take() == ["+first", "task first"])
+        for _ in 0..<2 {
+            try await choose("Two")
+            #expect(log.take().sorted() == ["+second", "-first", "task second"])
+            try await choose("One")
+            #expect(log.take().sorted() == ["+first", "-second", "task first"])
+        }
+    }
     @Test func screensAppearAgainWhenOthersClose() async throws {
         struct Stack: View {
             let log: VisitLog

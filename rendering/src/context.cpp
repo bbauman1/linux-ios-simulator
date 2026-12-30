@@ -58,6 +58,19 @@ SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stri
     if (!px || w <= 0 || h <= 0 || stride < (int64_t)w * 4) return nullptr;
     return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(rgba_info(w, h, premul), px, (size_t)stride)), scale);
 }
+static const sk_sp<SkColorSpace> &display_p3() {
+    static const sk_sp<SkColorSpace> *p3 = new sk_sp<SkColorSpace>(SkColorSpace::MakeRGB(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3));
+    return *p3;
+}
+// Images are kept in sRGB, so that drawing one again and again costs nothing extra.
+static sk_sp<SkImage> in_srgb(sk_sp<SkImage> i) {
+    if (!i || !i->colorSpace() || i->colorSpace()->isSRGB()) return i;
+    SkBitmap b;
+    if (!b.tryAllocPixels(rgba_info(i->width(), i->height()).makeAlphaType(i->isOpaque() ? kOpaque_SkAlphaType : kPremul_SkAlphaType)) || !i->readPixels(nullptr, b.pixmap(), 0, 0)) return i;
+    b.setImmutable();
+    return b.asImage();
+}
+SrImage *sr_image_copy_from_display_p3(const SrImage *i) { return i ? wrap_image(in_srgb(i->image->reinterpretColorSpace(display_p3())), i->scale) : nullptr; }
 SrImage *sr_image_copy_with_scale(const SrImage *i, double scale) { return i ? wrap_image(i->image, scale) : nullptr; }
 std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     if (!data || !length) return nullptr;
@@ -829,7 +842,8 @@ SrContext *sr_context_create_bitmap(int32_t w, int32_t h, double scale) { return
 SrContext *sr_context_create_bitmap_on(void *pixels, int32_t w, int32_t h, int64_t stride, SrPixelFormat format, double scale) {
     if (!pixels || w <= 0 || h <= 0 || w > 32767 || h > 32767) return nullptr;
     SkColorType type; SkAlphaType alpha = kPremul_SkAlphaType;
-    switch (format) {
+    const bool p3 = format & SR_PIXELS_DISPLAY_P3;
+    switch ((int)format & ~SR_PIXELS_DISPLAY_P3) {
     case SR_PIXELS_RGBA: type = kRGBA_8888_SkColorType; break;
     case SR_PIXELS_RGBX: type = kRGB_888x_SkColorType; alpha = kOpaque_SkAlphaType; break;
     // Skia has no BGRX. Marked opaque, BGRA is drawn the same way.
@@ -839,14 +853,14 @@ SrContext *sr_context_create_bitmap_on(void *pixels, int32_t w, int32_t h, int64
     case SR_PIXELS_GRAY: type = kGray_8_SkColorType; alpha = kOpaque_SkAlphaType; break;
     default: return nullptr;
     }
-    auto info = SkImageInfo::Make(w, h, type, alpha, SkColorSpace::MakeSRGB());
+    auto info = SkImageInfo::Make(w, h, type, alpha, p3 ? display_p3() : SkColorSpace::MakeSRGB());
     if (stride < (int64_t)info.minRowBytes()) return nullptr;
     SkSurfaceProps props(0, kUnknown_SkPixelGeometry, 0.0f, 1.0f);
     return context_on(SkSurfaces::WrapPixels(info, pixels, (size_t)stride, &props), scale, false);
 }
 SrImage *sr_context_copy_image(SrContext *c) {
     if (c && c->frame) c->frame->flush();
-    return c && c->surface ? wrap_image(c->surface->makeImageSnapshot(), c->scale) : nullptr;
+    return c && c->surface ? wrap_image(in_srgb(c->surface->makeImageSnapshot()), c->scale) : nullptr;
 }
 
 void sr_context_save(SrContext *c) { NEED_CANVAS(); c->canvas->save(); c->stack.push_back(SrContext::State(c->s())); }
