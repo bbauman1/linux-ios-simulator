@@ -122,6 +122,9 @@ STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", 
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
 
 METHODS = """
+UIControl beginTrackingWithTouch:withEvent: beginTracking(_:with:)
+UIControl continueTrackingWithTouch:withEvent: continueTracking(_:with:)
+UIControl endTrackingWithTouch:withEvent: endTracking(_:with:)
 UISegmentedControl insertSegmentWithAction:atIndex:animated: insertSegment(action:at:animated:)
 UISegmentedControl actionForSegmentAtIndex: actionForSegment(at:)
 UISegmentedControl segmentIndexForActionIdentifier: segmentIndex(identifiedBy:)

@@ -15,23 +15,25 @@ public struct NSKeyValueObservingOptions: OptionSet, Sendable {
 public struct NSKeyValueObservedChange<Value> {
   public let newValue: Value?, oldValue: Value?
   public let isPrior = false
+  public init(_newValue: Value?, oldValue: Value?) { newValue = _newValue; self.oldValue = oldValue }
 }
 extension NSKeyValueObservedChange: Sendable where Value: Sendable {}
 public final class NSKeyValueObservation: NSObject, @unchecked Sendable {
   private let lock = NSLock()
-  private var timer: DispatchSourceTimer?
-  init(_ timer: DispatchSourceTimer) { self.timer = timer }
+  private var stop: (() -> Void)?
+  /// Other modules make these for objects that tell their watchers themselves.
+  public init(_stop: @escaping () -> Void) { stop = _stop }
   deinit { invalidate() }
   public func invalidate() {
     lock.lock(); defer { lock.unlock() }
-    timer?.cancel(); timer = nil
+    stop?(); stop = nil
   }
 }
 extension NSObjectProtocol where Self: Progress {
   /// Nothing tells us when a Progress of Linux Foundation changes, so this looks ten times a second. Changes in between arrive as one.
   public func observe<Value: Equatable & Sendable>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
     let watch = Watch(self[keyPath: keyPath])
-    if options.contains(.initial) { changeHandler(self, NSKeyValueObservedChange(newValue: options.contains(.new) ? watch.last : nil, oldValue: nil)) }
+    if options.contains(.initial) { changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? watch.last : nil, oldValue: nil)) }
     let timer = DispatchSource.makeTimerSource(queue: .global(qos: .utility))
     nonisolated(unsafe) let keyPath = keyPath
     timer.setEventHandler { [weak self] in
@@ -39,11 +41,11 @@ extension NSObjectProtocol where Self: Progress {
       let now = self[keyPath: keyPath], old = watch.last
       guard now != old else { return }
       watch.last = now
-      changeHandler(self, NSKeyValueObservedChange(newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
+      changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
     }
     timer.schedule(deadline: .now() + 0.1, repeating: 0.1)
     timer.resume()
-    return NSKeyValueObservation(timer)
+    return NSKeyValueObservation { timer.cancel() }
   }
 }
 /// Only the timer's queue touches it.

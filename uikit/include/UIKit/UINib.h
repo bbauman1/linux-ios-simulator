@@ -21,4 +21,12 @@ UIKIT_EXTERN UINibOptionsKey const UINibExternalObjects;
 - (void)awakeFromNib;
 - (void)prepareForInterfaceBuilder;
 @end
+// Again for the classes that override them, because Swift can't reach methods that all objects share
+@interface UIView (UINibLoadingAdditions)
+- (void)awakeFromNib;
+- (void)prepareForInterfaceBuilder;
+@end
+@interface UIViewController (UINibLoadingAdditions)
+- (void)awakeFromNib;
+@end
 NS_ASSUME_NONNULL_END

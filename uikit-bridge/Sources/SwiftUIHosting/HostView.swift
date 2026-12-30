@@ -34,7 +34,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     }
 }
 
-@MainActor final class HostView: UIView, _SIMFrameClient, UIKeyInput {
+@MainActor final class HostView: UIView, _SIMFrameClient, UIKeyInput, _SIMTypedText {
     /// Made when it is first needed. By then the view is usually in its place, so it knows the SwiftUI views around it.
     private(set) lazy var host: ViewHost = makeHost()
     private var isMade = false, root: AnyView
@@ -61,8 +61,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         contentMode = .redraw
         reference.view = self
         isDark = traitCollection.userInterfaceStyle == .dark
-        _simKeepKeyboardAway(self)
+        _simUseTypedText(self)
         _SIMFrames.add(self)
+        for name in [UIResponder.keyboardWillShowNotification, UIResponder.keyboardWillChangeFrameNotification, UIResponder.keyboardWillHideNotification] {
+            NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in MainActor.assumeIsolated { self?.keyboardMoves(note) } }
+        }
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     isolated deinit { if isMade { host.close() } }
@@ -93,7 +96,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private func environmentAround() -> EnvironmentValues? {
         var inner: UIView = self
         while let outer = inner.superview {
-            if let host = outer as? HostView { return host.embedded.first { $0.value === inner }.flatMap { host.environments[$0.key] } }
+            if let host = outer as? HostView { return host.embedded.first { $0.value === (inner as? PlaceView)?.inner }.flatMap { host.environments[$0.key] } }
             inner = outer
         }
         return nil
@@ -140,7 +143,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         guard isMade || window != nil else { return }
         let i = safeAreaInsets
         host.size = bounds.size
-        host.safeAreaInsets = EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
+        let covered = keyboardTop.map { max(convert(bounds, to: nil).maxY - $0, 0) } ?? 0
+        host.safeAreaInsets = EdgeInsets(top: i.top, leading: i.left, bottom: max(i.bottom, covered), trailing: i.right)
         _frame(at: now())
     }
 
@@ -151,6 +155,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         isRendering = true
         defer { isRendering = false }
         host.advance(to: time)
+        followFocus()
         guard needsRender || host.needsUpdate || animator.isAnimating else { return }
         if needsRender || host.needsUpdate {
             needsRender = false
@@ -161,8 +166,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             onIdealSize?(probe.ideal)
         }
         let tree = animator.frame(at: time)
-        shown = tree
-        placeEmbedded(tree)
+        shown = placeEmbedded(tree)
         setNeedsDisplay()
     }
     override func draw(_ rect: CGRect) {
@@ -197,11 +201,24 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { host.touchMoved(at: point(touches), time: now()) }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
         host.touchEnded(at: point(touches), time: now())
-        if !isFirstResponder { _ = becomeFirstResponder() }
+        followFocus()
+    }
+    /// The keyboard is up while a SwiftUI text field has the focus, and only then.
+    private func followFocus() {
+        let isEditing = host.type("")
+        guard window != nil, isEditing != isFirstResponder else { return }
+        _ = isEditing ? becomeFirstResponder() : resignFirstResponder()
+    }
+    private var keyboardTop: CGFloat?
+    func keyboardMoves(_ note: Notification) {
+        guard let end = (note.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? NSValue)?.cgRectValue else { return }
+        keyboardTop = note.name == UIResponder.keyboardWillHideNotification || end.isEmpty ? nil : end.minY
+        setNeedsLayout()
     }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { host.touchCancelled() }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { true }
+    var _textBeforeCaret: String { host.textBeforeCaret }
     func insertText(_ text: String) { _ = host.type(text) }
     func deleteBackward() { _ = host.type("\u{8}") }
 
@@ -216,21 +233,37 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: UIKit views inside
 
-    private func placeEmbedded(_ tree: RenderNode) {
-        guard !embedded.isEmpty else { return }
-        var found: Set<String> = []
-        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double) {
-            let frame = node.frame.offsetBy(dx: origin.x, dy: origin.y), opacity = opacity * node.opacity
-            if let id = node.accessibility?.identifier, let view = embedded[id] {
-                found.insert(id)
-                if view.superview !== self { addSubview(view) }
-                if view.frame != frame { _simPlace(view, frame) }
-                view.alpha = opacity
-            }
-            for child in node.children { visit(child, frame.origin, opacity) }
+    private var placeViews: [String: PlaceView] = [:], layerViews: [LayerView] = [], above: [RenderNode] = []
+    /// Puts the UIKit views where their markers are, and gives back the part of the tree that lies below all of them.
+    private func placeEmbedded(_ tree: RenderNode) -> RenderNode {
+        guard !embedded.isEmpty || !placeViews.isEmpty else { return tree }
+        let ids = Set(embedded.keys), places = tree.places(of: ids), parts = places.isEmpty ? [tree] : tree.cut(at: ids)
+        for (id, view) in placeViews where !places.contains(where: { $0.id == id }) || embedded[id] !== view.inner { view.removeFromSuperview(); placeViews[id] = nil }
+        above = Array(parts.dropFirst())
+        while layerViews.count > above.count { layerViews.removeLast().removeFromSuperview() }
+        while layerViews.count < above.count { layerViews.append(LayerView(frame: .zero)) }
+        var order: [UIView] = []
+        for (i, p) in places.enumerated() {
+            let view = placeViews[p.id] ?? PlaceView(embedded[p.id]!)
+            placeViews[p.id] = view
+            view.move(to: p); order.append(view)
+            guard i < above.count else { continue }
+            let layer = layerViews[i], area = above[i].drawnArea.intersection(bounds).integral
+            layer.isHidden = area.isNull || area.isEmpty
+            guard !layer.isHidden else { layer.tree = nil; continue }
+            layer.tree = above[i]; layer.isDark = isDark
+            if layer.frame != area { layer.frame = area }
+            layer.setNeedsDisplay(); order.append(layer)
         }
-        visit(tree, .zero, 1)
-        for (id, view) in embedded where !found.contains(id) && view.superview === self { view.removeFromSuperview() }
+        let now = subviews.filter { $0 is PlaceView || $0 is LayerView }
+        if now.count != order.count || zip(now, order).contains(where: { $0 !== $1 }) { for v in now where v is LayerView { v.removeFromSuperview() }; for v in order { addSubview(v) } }
+        return parts[0]
+    }
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        guard let hit = super.hitTest(point, with: event), hit !== self else { return super.hitTest(point, with: event) }
+        // SwiftUI content above the UIKit view that was hit comes first
+        guard let i = subviews.filter({ $0 is PlaceView }).firstIndex(where: { hit.isDescendant(of: $0) }), i < above.count else { return hit }
+        return above[i...].contains { $0.hitTest(point) != nil } ? self : hit
     }
 }
 

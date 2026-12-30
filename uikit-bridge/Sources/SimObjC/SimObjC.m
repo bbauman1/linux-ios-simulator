@@ -108,8 +108,8 @@ void *so_peer_class(const char *name, void *superclass) {
 }
 void so_peer_ready(void *c) { objc_registerClassPair((Class)c); }
 // This runtime can tell methods apart by their types, so a method gets exactly the types that its callers were compiled with.
-static const char *Types(Class c, SEL s, const char *protocol, BOOL instance, const char *fallback) {
-  Method m = class_getInstanceMethod(class_getSuperclass(c), s);
+static const char *Types(Class super, SEL s, const char *protocol, BOOL instance, const char *fallback) {
+  Method m = class_getInstanceMethod(super, s);
   if (m) return method_getTypeEncoding(m);
   Protocol *p = protocol ? objc_getProtocol(protocol) : nil;
   if (p) for (int required = 0; required < 2; required++) {
@@ -119,11 +119,12 @@ static const char *Types(Class c, SEL s, const char *protocol, BOOL instance, co
   return fallback;
 }
 void so_add_method(void *c, void *s, void *imp, const char *types, const char *protocol) {
-  class_addMethod((Class)c, (SEL)s, (IMP)imp, Types((Class)c, (SEL)s, protocol, YES, types));
+  class_addMethod((Class)c, (SEL)s, (IMP)imp, Types(class_getSuperclass((Class)c), (SEL)s, protocol, YES, types));
 }
 void so_add_class_method(void *c, void *s, void *imp, const char *types) {
-  Class meta = object_getClass((id)c);
-  class_addMethod(meta, (SEL)s, (IMP)imp, Types(meta, (SEL)s, NULL, NO, types));
+  // Not class_getSuperclass(meta): it links a class that isn't registered yet into the runtime's lists, and a metaclass then gets there twice.
+  Class super = object_getClass((id)class_getSuperclass((Class)c));
+  class_addMethod(object_getClass((id)c), (SEL)s, (IMP)imp, Types(super, (SEL)s, NULL, NO, types));
 }
 void so_add_protocol(void *c, const char *n) { Protocol *p = objc_getProtocol(n); if (p) class_addProtocol((Class)c, p); }
 bool so_is_peer(void *o) { return IsPeerClass(object_getClass((id)o)); }
@@ -373,6 +374,16 @@ extern int SOPlayFlow(NSString *delegate);
 int so_application_main(int argc, char **argv, const char *principal, const char *delegate) {
   if (getenv("SIM_FLOW")) return SOPlayFlow([NSString stringWithUTF8String:delegate]);
   return UIApplicationMain(argc, argv, principal ? [NSString stringWithUTF8String:principal] : nil, delegate ? [NSString stringWithUTF8String:delegate] : nil);
+}
+
+// What an NSValue holds, as numbers: 4 for a rectangle, 3 for a size, 2 for a point, 0 for anything else.
+int so_value_geometry(void *value, double *out) {
+  NSValue *v = (id)value;
+  const char *t = v.objCType;
+  if (strstr(t, "Rect")) { CGRect r; [v getValue:&r]; out[0] = r.origin.x; out[1] = r.origin.y; out[2] = r.size.width; out[3] = r.size.height; return 4; }
+  if (strstr(t, "Size")) { CGSize z; [v getValue:&z]; out[0] = z.width; out[1] = z.height; return 3; }
+  if (strstr(t, "Point")) { CGPoint q; [v getValue:&q]; out[0] = q.x; out[1] = q.y; return 2; }
+  return 0;
 }
 
 #pragma mark Notifications

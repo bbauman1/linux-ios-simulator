@@ -329,7 +329,7 @@ extension RenderNode {
 
     /// The interactions under a point in the parent's coordinates, innermost first. Nil when
     /// nothing at the point takes touches.
-    @MainActor func hitTest(_ point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)]? {
+    @MainActor public func hitTest(_ point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)]? {
         guard allowsHitTesting, opacity > 0 else { return nil }
         let local = untransformed(point) - frame.origin
         if let clip, !clip.contains(local) { return nil }
