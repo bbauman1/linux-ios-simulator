@@ -28,7 +28,8 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nMore Metal shaders run on eight pixels at once, and blurs take half the time.\n\n**Shaders.** In the open source apps used for testing, about 120 functions ran one pixel at a time. Now it is about 35, most of them with threadgroup memory or atomics. New on eight pixels at once:\n- a place in a buffer or array that differs for each pixel, also through pointers, and pointers handed to other functions\n- `constant static int` as an array's size, `const device T &`, `device` structures in kernels\n- functions defined in another .metal file\n- `texture2d<uint>` in fragment functions\n- 16-bit and 8-bit numbers, and functions with default parameters\n\nA test shader with these is 1.3 to 2.1 times as fast (1179 x 1179 pixels, four cores). `metal_shader_tests` draws each new pattern both ways and compares the pixels.\n\n**Metal Performance Shaders.** Blurs, boxes, tents and area filters work on columns in place instead of turning the picture twice. A full screen with sigma 4 takes 105 ms instead of 216, with sigma 20 95 instead of 151. Every pixel is the same as before, checked for all edge modes, offsets and clips.\n\n**Asset names.** Names without small letters keep their spelling in Swift, as in Xcode: `.HWS`, `.IMG_7587`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798673683.5466158,
    "ok": "c241271a9973b0c08886174eb7c410eaf6a5df16",
-   "on": "677cd660285b2f64e06a3f16a83c47d4b4991bb5"
+   "on": "677cd660285b2f64e06a3f16a83c47d4b4991bb5",
+   "pull": 554
   },
   {
    "pr": 1000066,
@@ -465,7 +466,8 @@
   "1000053": 550,
   "1000055": 551,
   "1000044": 552,
-  "1000061": 553
+  "1000061": 553,
+  "1000065": 554
  },
  "clashed": [
   "uikit/core",
