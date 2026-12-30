@@ -1374,8 +1374,78 @@ static void image_files() {
     sr_release(lying); sr_release(up);
 }
 
+static void shaders() {
+    auto draw = [](double scale, auto body) {
+        SrContext *c = sr_context_create_bitmap((int)(40 * scale), (int)(20 * scale), scale);
+        body(c);
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i); sr_release(c);
+        return p;
+    };
+    auto make = [](const char *name, std::vector<SrShaderArgument> a) { return sr_shader_create(EFFECTS, name, a.data(), (int32_t)a.size()); };
+    CHECK(!make("helper", {}) && !make("nothing", {}));
+    const float one = 1, whole[4] = {0, 0, 20, 10}, by[2] = {5, 0}, two = 2, five = 5, colors[8] = {1, 0, 0, 1, 0, 0, .5f, .5f};
+    auto fill = [](SrContext *c, SrRect r) { sr_context_set_fill_color(c, sr_rgba(1, .2, 0, 1)); sr_context_fill_rect(c, r); };
+
+    SrShader *s = make("swapped", {{SR_SHADER_FLOATS, &one, 1}});
+    Pixels p = draw(2, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(30, 20), 0, 51, 255) && is(p.at(10, 20), 0, 0, 0, 0));
+    // A shader of another kind changes nothing.
+    p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(15, 10), 255, 51, 0));
+    sr_release(s);
+
+    // Positions start at the view's corner, wherever it is, also where nothing is drawn. Alpha applies after.
+    s = make("places", {{SR_SHADER_FLOATS, whole, 4}});
+    p = draw(2, [&](SrContext *c) {
+        sr_context_translate(c, 10, 5); sr_context_set_alpha(c, .5);
+        sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {20, 10}}, {0, 0}); sr_context_end_layer(c);
+    });
+    CHECK(is(p.at(20, 10), 2, 3, 0, 128) && is(p.at(59, 29), 126, 124, 0, 128) && is(p.at(19, 10), 0, 0, 0, 0) && is(p.at(60, 20), 0, 0, 0, 0));
+    sr_release(s);
+
+    // Moving what is drawn to the left by 5, beyond the view's edge as far as allowed
+    s = make("shifted", {{SR_SHADER_FLOATS, by, 2}});
+    for (int reach = 0; reach < 6; reach += 5) {
+        p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_DISTORTION, {{10, 5}, {10, 10}}, {(double)reach, 0}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
+        CHECK(is(p.at(6, 10), reach ? 255 : 0, reach ? 51 : 0, 0, reach ? 255 : 0) && is(p.at(14, 10), 255, 51, 0) && is(p.at(16, 10), 0, 0, 0, 0));
+    }
+    sr_release(s);
+
+    s = make("widest", {{SR_SHADER_FLOATS, &two, 1}});
+    p = draw(3, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_LAYER, {{10, 5}, {10, 10}}, {2, 2}); fill(c, {{10, 5}, {10, 10}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(25, 30), 255, 51, 0) && is(p.at(23, 30), 0, 0, 0, 0) && is(p.at(65, 30), 255, 51, 0) && is(p.at(30, 14), 0, 0, 0, 0));
+    sr_release(s);
+
+    // As a style: inside the clip, with an array of colors
+    s = make("stripes", {{SR_SHADER_FLOATS, &five, 1}, {SR_SHADER_COLORS, colors, 2}});
+    p = draw(1, [&](SrContext *c) { sr_context_clip_rect(c, {{0, 0}, {12, 20}}); sr_context_fill_shader(c, s); });
+    CHECK(is(p.at(4, 10), 255, 0, 0) && is(p.at(5, 10), 0, 0, 128, 128) && is(p.at(11, 10), 255, 0, 0) && is(p.at(12, 10), 0, 0, 0, 0));
+    sr_release(s);
+
+    const uint8_t table[8] = {255, 0, 0, 255, 0, 255, 0, 255};
+    const float shifts[2] = {0, .75f};
+    SrImage *image = sr_image_create_rgba(table, 2, 1, 8, true, 1);
+    s = make("looked_up", {{SR_SHADER_IMAGE, image, 0}, {SR_SHADER_FLOATS, shifts, 2}});
+    sr_release(image);
+    p = draw(1, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {40, 20}}, {0, 0}); sr_context_end_layer(c); });
+    CHECK(is(p.at(20, 10), 0, 255, 0));
+    sr_release(s);
+
+    // Derivatives count pixels, not points. Missing arguments are zero.
+    s = make("steep", {});
+    p = draw(2, [&](SrContext *c) { sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {40, 20}}, {0, 0}); fill(c, {{0, 0}, {40, 20}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(7, 7), 255, 51, 0) && is(p.at(8, 8), 255, 51, 0));
+    sr_release(s);
+    s = make("swapped", {});
+    p = draw(1, [&](SrContext *c) { sr_context_rotate(c, .3); sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {30, 20}}, {0, 0}); fill(c, {{0, 0}, {30, 20}}); sr_context_end_layer(c); });
+    CHECK(is(p.at(15, 12), 255, 51, 0));
+    sr_release(s);
+}
+
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

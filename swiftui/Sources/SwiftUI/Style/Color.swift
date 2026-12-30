@@ -155,6 +155,7 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     /// content under the bars of iOS 26 and later. The color is
     /// what it looks like without a backdrop, dark or light, and its opacity fades the material.
     case material(Int, Color.Resolved)
+    case shader(ResolvedShader, opacity: Double)
 
     public func opacity(_ value: Double) -> Paint {
         func fade(_ c: Color.Resolved) -> Color.Resolved { var c = c; c.opacity *= Float(value); return c }
@@ -165,6 +166,7 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
         case .radial(let s, let c, let a, let b): return .radial(fade(s), center: c, startRadius: a, endRadius: b)
         case .angular(let s, let c, let a, let b): return .angular(fade(s), center: c, start: a, end: b)
         case .material(let level, let c): return .material(level, fade(c))
+        case .shader(let s, let o): return .shader(s, opacity: o * value)
         }
     }
 }

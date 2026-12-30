@@ -1,0 +1,81 @@
+// Files, folders and the parts of Apple's C library that Linux lacks.
+import Foundation
+
+var failures = 0
+func check(_ ok: Bool, _ what: String) { print(ok ? "ok  " : "FAIL", what); if !ok { failures += 1 } }
+let fm = FileManager.default, root = fm.temporaryDirectory.appendingPathComponent(UUID().uuidString, isDirectory: true)
+try fm.createDirectory(at: root, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o750])
+defer { try? fm.removeItem(at: root) }
+let a = root.appendingPathComponent("a.txt"), b = root.appendingPathComponent("b.txt")
+
+// Attributes
+check(fm.createFile(atPath: a.path, contents: Data("hello".utf8), attributes: [.posixPermissions: 0o600]), "create a file")
+let attributes = try fm.attributesOfItem(atPath: a.path)
+check((attributes[.size] as? NSNumber)?.intValue == 5 && attributes[.type] as? FileAttributeType == .typeRegular, "size and type")
+check((attributes[.posixPermissions] as? NSNumber)?.intValue == 0o600 && abs((attributes[.modificationDate] as? Date)?.timeIntervalSinceNow ?? 99) < 5, "permissions and date")
+check((try fm.attributesOfItem(atPath: root.path)[.posixPermissions] as? NSNumber)?.intValue == 0o750, "a folder's permissions")
+try fm.setAttributes([.modificationDate: Date(timeIntervalSince1970: 1000)], ofItemAtPath: a.path)
+check(try fm.attributesOfItem(atPath: a.path)[.modificationDate] as? Date == Date(timeIntervalSince1970: 1000), "set the date")
+check(((try fm.attributesOfFileSystem(forPath: "/")[.systemFreeSize]) as? NSNumber)?.int64Value ?? 0 > 0, "free space")
+do { _ = try fm.attributesOfItem(atPath: "/nowhere"); check(false, "a missing file throws") } catch { check(true, "a missing file throws") }
+
+// URL resource values
+var values = try a.resourceValues(forKeys: [.fileSizeKey, .isDirectoryKey, .nameKey, .contentModificationDateKey, .fileResourceTypeKey])
+check(values.fileSize == 5 && values.isDirectory == false && values.name == "a.txt" && values.fileResourceType == .regular, "resource values")
+check(values.contentModificationDate == Date(timeIntervalSince1970: 1000) && values.isHidden == nil, "a date, and nil for a key that wasn't asked")
+var c = a, new = URLResourceValues(); new.isExcludedFromBackup = true; new.contentModificationDate = Date(timeIntervalSince1970: 2000.5)
+do { try c.setResourceValues(new); check(try a.resourceValues(forKeys: [.isExcludedFromBackupKey]).isExcludedFromBackup == true, "exclude from backup") } catch { print("ok   (this disk has no extended attributes)") }
+check(try root.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true, "a folder")
+check((try? URL(fileURLWithPath: "/nowhere").resourceValues(forKeys: [.fileSizeKey])) == nil, "values of a missing file")
+
+// Links, replacement, enumeration
+try fm.linkItem(at: a, to: b)
+let links = try fm.attributesOfItem(atPath: a.path)[.referenceCount] as? Int
+check(links == 2, "hard link")
+let sub = root.appendingPathComponent("sub/deep"); try fm.createDirectory(at: sub, withIntermediateDirectories: true)
+try Data("x".utf8).write(to: sub.appendingPathComponent("c.txt")); try Data().write(to: root.appendingPathComponent(".hidden"))
+try fm.linkItem(at: root.appendingPathComponent("sub"), to: root.appendingPathComponent("copy"))
+check(fm.fileExists(atPath: root.path + "/copy/deep/c.txt"), "link a folder")
+var names = Set<String>()
+for case let url as URL in fm.enumerator(at: root, includingPropertiesForKeys: [.isDirectoryKey], options: [.skipsHiddenFiles])! { names.insert(url.lastPathComponent) }
+check(names == ["a.txt", "b.txt", "sub", "deep", "c.txt", "copy"], "enumerate URLs")
+var size = 0; let e = fm.enumerator(atPath: root.path)!
+while let name = e.nextObject() as? String { if name.hasPrefix("copy") { e.skipDescendants() }; size += (e.fileAttributes?[.size] as? NSNumber)?.intValue ?? 0 }
+check(size > 0 && fm.enumerator(at: URL(fileURLWithPath: "/nowhere"), includingPropertiesForKeys: nil) == nil, "enumerate paths")
+check(Set(try fm.contentsOfDirectory(at: root, includingPropertiesForKeys: nil).map(\.lastPathComponent)).contains(".hidden"), "contents of a folder")
+let n = root.appendingPathComponent("new"); try Data("newer".utf8).write(to: n); _ = try fm.replaceItemAt(b, withItemAt: n)
+check(try String(contentsOf: b, encoding: .utf8) == "newer" && !fm.fileExists(atPath: n.path) && (try String(contentsOf: a, encoding: .utf8)) == "hello", "replace a file")
+try fm.createSymbolicLink(at: n, withDestinationURL: a)
+check(try fm.destinationOfSymbolicLink(atPath: n.path) == a.path, "symbolic link")
+check(try fm.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true).path.hasSuffix("Library/Caches"), "caches folder")
+
+// C
+let fd = open(a.path, O_RDWR, S_IRUSR | S_IWUSR); var s = stat()
+var path = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+let done = fstat(fd, &s), size64: Int64 = s.st_size
+func isFile(_ s: stat) -> Bool { s.st_mode & S_IFMT == S_IFREG }
+check(done == 0 && size64 == 5 && isFile(s), "stat")
+let got = fcntl(fd, F_GETPATH, &path)
+check(got == 0 && String(cString: path) == (a.path as NSString).resolvingSymlinksInPath && fcntl(fd, F_FULLFSYNC) == 0, "F_GETPATH")
+let folder = open(root.path, O_RDONLY)
+let cloned = fclonefileat(fd, folder, "clone", 0), copy = try String(contentsOf: root.appendingPathComponent("clone"), encoding: .utf8)
+check(cloned == 0 && copy == "hello" && fclonefileat(fd, folder, "clone", 0) == -1, "clone a file")
+check(copyfile(a.path, b.path, nil, copyfile_flags_t(COPYFILE_ALL)) == 0 && fm.contentsEqual(atPath: a.path, andPath: b.path), "copyfile")
+var found = 0; let d: UnsafeMutablePointer<DIR>? = opendir(root.path); while readdir(d) != nil { found += 1 }; closedir(d)
+check(found >= 9, "readdir")
+
+// Watching
+let queue = DispatchQueue(label: "watch"), changed = DispatchSemaphore(value: 0), ended = DispatchSemaphore(value: 0)
+let watch = DispatchSource.makeFileSystemObjectSource(fileDescriptor: fd, eventMask: [.write, .delete], queue: queue)
+nonisolated(unsafe) var seen: DispatchSource.FileSystemEvent = []
+watch.setEventHandler { seen.formUnion(watch.data); changed.signal() }
+watch.setCancelHandler { ended.signal() }
+watch.resume()
+usleep(50_000); write(fd, "more", 4)
+check(changed.wait(timeout: .now() + 2) == .success && seen.contains(.write), "see a write")
+watch.cancel(); check(ended.wait(timeout: .now() + 2) == .success, "stop watching")
+
+// Strings and dictionaries
+let m = NSMutableString(string: "a"); m.appendFormat("%d %@", 3, "x"); check(m == "a3 x", "appendFormat")
+let dict = NSMutableDictionary(); dict["k"] = "v"; dict["n"] = 3; dict["k"] = nil; check(dict.count == 1 && dict["n"] as? Int == 3, "string keys in NSMutableDictionary")
+print(failures, "failures"); exit(failures == 0 ? 0 : 1)

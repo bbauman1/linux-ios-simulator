@@ -200,7 +200,7 @@ extension RenderNode {
         var result = self, panes: [GlassDrawing] = []
         result.glassSpacing = nil
         func collect(_ node: inout RenderNode, _ origin: CGPoint, _ scale: CGFloat) {
-            guard node.clip == nil, node.mask == nil, node.opacity == 1, node.shadow == nil, node.blurRadius == 0 else { return }
+            guard node.clip == nil, node.mask == nil, node.opacity == 1, node.shadow == nil, node.blurRadius == 0, node.shaders.isEmpty else { return }
             var origin = CGPoint(x: origin.x + node.frame.minX * scale, y: origin.y + node.frame.minY * scale), scale = scale
             for transform in node.transforms.reversed() {
                 guard case .scale(let x, let y, let anchor) = transform, x == y else { return }

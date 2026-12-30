@@ -115,10 +115,12 @@ portable tests pass here; the other one checks how a key path is printed.
 ## Known gaps
 
 - These compile and change nothing: `matchedGeometryEffect`, zoom transitions, pointer and hover effects, keyboard shortcuts, `onKeyPress`,
-  `textSelection`, `menuOrder`, `fontWidth`, and more windows than one (`Modifiers/Hints.swift`). So do Metal shaders (`Modifiers/Shaders.swift`)
-  and accessibility actions, focus, hints and representations (`Modifiers/Accessibility.swift`).
+  `textSelection`, `menuOrder`, `fontWidth`, and more windows than one (`Modifiers/Hints.swift`). So do
+  accessibility actions, focus, hints and representations (`Modifiers/Accessibility.swift`).
 - `ShareLink` and `ColorPicker` show, and tapping them does nothing: there is no share sheet or color panel (`Views/Sharing.swift`).
 - `searchable(isPresented:)` reports when a search begins and ends, but cannot start one. `onScrollPhaseChange` reports only `idle` and `interacting`.
+- Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. They color shapes but not text, and
+  `Canvas` has no shader filters. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
 - `foregroundStyle` with two or three styles uses the first one.
 - Symbol effects move the whole symbol, not its layers, with timing that is an estimate. So are the sizes in `ContentUnavailableView`.
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
