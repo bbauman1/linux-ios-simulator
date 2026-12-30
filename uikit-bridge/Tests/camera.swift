@@ -55,6 +55,7 @@ import UIKit
         let input = try! AVCaptureDeviceInput(device: back); session.addInput(input); session.addInput(try! AVCaptureDeviceInput(device: ear))
         check(!session.canAddInput(try! AVCaptureDeviceInput(device: front)), "one camera at a time")
         let video = AVCaptureVideoDataOutput(), audio = AVCaptureAudioDataOutput(), meta = AVCaptureMetadataOutput(), photos = AVCapturePhotoOutput(), movies = AVCaptureMovieFileOutput()
+        check((video.value(forKey: "availableVideoCVPixelFormatTypes") as? [NSNumber])?.map { $0.uint32Value } == video.availableVideoPixelFormatTypes, "formats by name")
         video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
         video.setSampleBufferDelegate(eyes, queue: .main); audio.setSampleBufferDelegate(eyes, queue: .main)
         for o in [video, audio, meta, photos, movies] as [AVCaptureOutput] { check(session.canAddOutput(o), "\(o)"); session.addOutput(o) }
