@@ -802,7 +802,7 @@ static void FitCustomView(UIView *v) {
   return YES;
 }
 - (void)setSimLarge:(CGFloat)l { _simLarge = l; [self simPlaceTitles]; [self setNeedsLayout]; }
-- (void)simPlaceTitles { _content->_title.alpha = _content->_sub.alpha = self.simUnderTabs ? self.simTitleRow > 0 : _content->_titleView || _simLarge < 10 ? 1 : 0; }
+- (void)simPlaceTitles { _content->_title.alpha = _content->_sub.alpha = self.simUnderTabs ? self.simTitleRow > 0 : _content->_titleView || (_simLarge < 10 && !(self.simSearchesInline && self.simWantsLarge)) ? 1 : 0; }
 // Measured on iOS 18.0 with test-apps/06-store-uikit: a title that only repeats its tab is left out, also a large one. Another gets a row under the tabs.
 - (BOOL)simTabSaysTitle {
   UINavigationItem *i = self.topItem;
