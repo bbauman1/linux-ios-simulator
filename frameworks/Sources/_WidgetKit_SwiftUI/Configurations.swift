@@ -211,3 +211,6 @@ public struct AccessoryWidgetBackground: View {
 public enum ActivityPreviewViewKind: Sendable { public enum DynamicIslandPreviewViewState: Sendable { case compact, expanded, minimal }; case content, dynamicIsland(DynamicIslandPreviewViewState) }
 public struct WidgetPreviewContext: Sendable { let family: WidgetFamily; public init(family: WidgetFamily) { self.family = family } }
 extension View { nonisolated public func previewContext(_ context: WidgetPreviewContext) -> some View { environment(\.widgetFamily, context.family) } }
+extension ActivityAttributes {
+  @available(*, deprecated) @MainActor public func previewContext(_ state: ContentState, isStale: Bool = false, viewKind: ActivityPreviewViewKind) -> some View { EmptyView() }
+}
