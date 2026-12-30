@@ -41,9 +41,15 @@ struct Town {
     let seven = try find("Schulweg 7").first; same(seven?.name, "Schulweg 7", "a number beside its street"); check(World.distance(seven?.at ?? .zero, Town.at(2060, 1500)) < 2, "where it is"); same(seven?.number, "7", "the number")
     same(try find("7 Lindenstrasse, Berlin").first?.name, "Lindenstraße 7", "the other street, written otherwise"); same(try find("Schulweg").first?.street, "Schulweg", "a street alone")
     // Cities
-    same(try find("Portland, OR").map { "\($0.name) \($0.region) \($0.country)" }, ["Portland OR US"], "a city with its state"); same(try find("Paris").first?.country, "FR", "the largest of the name"); same(try find("München").first?.region, "Bavaria", "a name in its own language")
+    same(try find("Portland, OR").map { "\($0.name) \($0.region) \($0.country)" }, ["Portland OR US"], "a city with its state"); same(try find("Paris").first?.country, "FR", "the largest of the name"); same(try ["Paris", "Sydney", "Rome", "Leeds"].map { try find($0).first?.region }, ["Île-de-France", "New South Wales", "Lazio", "England"], "their regions"); same(try find("München").first?.region, "Bavaria", "a name in its own language")
+    // Famous places, from anywhere
+    same(try find("eiffel tower").first.map { "\($0.name), \($0.city), \($0.country), \($0.category)" }, "Eiffel Tower, Paris, FR, Landmark", "far away"); same(try find("Louvre, Paris").first?.name, "Louvre Museum", "another name, and its city"); same(try find("Louvre, Berlin").count, 0, "not in that city")
+    same(try find("SFO").first?.name, "San Francisco International Airport", "the code of an airport"); same(try find("Mont-Saint-Michel").first?.country, "FR", "off the coast"); same(try find("Uluru").first?.city, "", "far from any city")
+    same(try find("British Museum").map(\.name), ["British Museum"], "one museum, not all"); same(try find("Paris").first?.category, "", "a large city comes first"); same(try find("Eiffel Tower") { $0.excluded = ["Landmark"] }.count, 0, "a filter for them")
     // While typing
     let typed = try Places.suggestions({ var q = Places.Question(); q.text = "caf"; q.center = Town.at(2048, 1024); q.radius = 1e-4; return q }(), wantsQueries: true); check(typed.contains { $0.title == "Café Anna" }, "typed \(typed.map(\.title))")
+    let half = try Places.suggestions({ var q = Places.Question(); q.text = "eiff"; return q }(), wantsQueries: true); same(half.first.map { "\($0.title), \($0.subtitle)" }, "Eiffel Tower, Paris, Île-de-France", "half a name")
+    let only = try Places.suggestions({ var q = Places.Question(); q.text = "eiff"; q.wantsAddresses = false; return q }(), wantsQueries: false); same(only.first?.title, "Eiffel Tower", "half a name, without addresses")
     // What is here
     func here(_ x: Double, _ y: Double) throws -> Place? { let c = World.coordinate(Town.at(x, y)); return try Places.at(c.latitude, c.longitude) }
     same(try here(2055, 1505)?.name, "Schulweg 7", "a house"); same(try here(1500, 1030)?.name, "Lindenstraße", "a street"); same(try here(1500, 1030)?.city, "Berlin", "its city"); same(try Places.at(0, -150)?.ocean, "North Pacific Ocean", "a sea")

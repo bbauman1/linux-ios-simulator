@@ -105,4 +105,34 @@ import Testing
         #expect(host.labels.contains("Past") && !host.labels.contains("Top"))
         #expect(Titled.Rows.count == count)
     }
+    final class Jump { var proxy: ScrollViewProxy? }
+    private struct Sideways: View {
+        let jump: Jump
+        var body: some View {
+            ScrollViewReader { proxy in
+                let _ = jump.proxy = proxy
+                ScrollView(.horizontal) { HStack(spacing: 0) { ForEach(0..<100) { Text(verbatim: "Row \($0)").frame(width: 100) } } }
+            }
+        }
+    }
+    @Test(arguments: [LayoutDirection.leftToRight, .rightToLeft]) func scrollToWorksSideways(direction: LayoutDirection) {
+        let jump = Jump(), host = phone(Sideways(jump: jump).environment(\.layoutDirection, direction))
+        host.update()
+        func middle(_ label: String) -> CGFloat? {
+            func find(_ e: AccessibilityElement) -> CGFloat? { e.label == label ? e.frame[0] + e.frame[2] / 2 : e.children.lazy.compactMap(find).first }
+            return host.accessibilityElements().lazy.compactMap(find).first
+        }
+        for row in [50, 7, 90] {
+            jump.proxy!.scrollTo(row, anchor: .center)
+            host.update()
+            #expect(abs(middle("Row \(row)")! - 201) < 0.5)
+        }
+        // Without an anchor, only as far as it takes.
+        jump.proxy!.scrollTo(80)
+        host.update()
+        #expect(abs(middle("Row 80")! - (direction == .leftToRight ? 50 : 352)) < 0.5)
+        jump.proxy!.scrollTo(99, anchor: .center)
+        host.update()
+        #expect(abs(middle("Row 99")! - (direction == .leftToRight ? 352 : 50)) < 0.5)
+    }
 }

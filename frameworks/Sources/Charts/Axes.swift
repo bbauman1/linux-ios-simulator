@@ -27,7 +27,7 @@ public struct _AxisElement {
     /// Without a view, the value in the usual form.
     case label((@MainActor (_ChartValue, Calendar.Component?) -> AnyView)?, isCentered: Bool?)
   }
-  var kind: Kind, stroke: StrokeStyle? = nil, isCentered: Bool? = nil, style: AnyShapeStyle? = nil, font: Font? = nil, offset = CGSize.zero, anchor: UnitPoint? = nil, spacing: CGFloat? = nil
+  var kind: Kind, stroke: StrokeStyle? = nil, isCentered: Bool? = nil, style: AnyShapeStyle? = nil, font: Font? = nil, offset = CGSize.zero, anchor: UnitPoint? = nil, spacing: CGFloat? = nil, collisions = AxisValueLabelCollisionResolution.automatic
 }
 @MainActor @preconcurrency public protocol AxisMark { var _elements: [_AxisElement] { get } }
 public struct _AxisElements: AxisMark { public let _elements: [_AxisElement] }
@@ -75,24 +75,24 @@ public struct AxisValueLabelCollisionResolution: Hashable, Sendable {
 }
 public struct AxisValueLabel<Content: View>: AxisMark {
   public let _elements: [_AxisElement]
-  private init(_ make: (@MainActor (_ChartValue, Calendar.Component?) -> AnyView)?, _ centered: Bool?, _ anchor: UnitPoint?, _ spacing: CGFloat?) { _elements = [.init(kind: .label(make, isCentered: centered), isCentered: centered, anchor: anchor, spacing: spacing)] }
+  private init(_ make: (@MainActor (_ChartValue, Calendar.Component?) -> AnyView)?, _ centered: Bool?, _ anchor: UnitPoint?, _ spacing: CGFloat?, _ collisions: AxisValueLabelCollisionResolution) { _elements = [.init(kind: .label(make, isCentered: centered), isCentered: centered, anchor: anchor, spacing: spacing, collisions: collisions)] }
   public init(centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic, offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil, @ViewBuilder content: () -> Content) {
     let view = AnyView(content())
-    self.init({ _, _ in view }, centered, anchor, horizontalSpacing ?? verticalSpacing)
+    self.init({ _, _ in view }, centered, anchor, horizontalSpacing ?? verticalSpacing, collisionResolution)
   }
 }
 extension AxisValueLabel where Content == Text {
   public init(centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic, offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
-    self.init(nil, centered, anchor, horizontalSpacing ?? verticalSpacing)
+    self.init(nil, centered, anchor, horizontalSpacing ?? verticalSpacing, collisionResolution)
   }
   public init(_ title: LocalizedStringKey, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic, offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
-    self.init({ _, _ in AnyView(Text(title)) }, centered, anchor, horizontalSpacing ?? verticalSpacing)
+    self.init({ _, _ in AnyView(Text(title)) }, centered, anchor, horizontalSpacing ?? verticalSpacing, collisionResolution)
   }
   @_disfavoredOverload public init<S: StringProtocol>(_ title: S, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic, offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) {
-    self.init({ _, _ in AnyView(Text(title)) }, centered, anchor, horizontalSpacing ?? verticalSpacing)
+    self.init({ _, _ in AnyView(Text(title)) }, centered, anchor, horizontalSpacing ?? verticalSpacing, collisionResolution)
   }
   public init<F: FormatStyle>(format: F, centered: Bool? = nil, anchor: UnitPoint? = nil, multiLabelAlignment: Alignment? = nil, collisionResolution: AxisValueLabelCollisionResolution = .automatic, offsetsMarks: Bool? = nil, orientation: AxisValueLabelOrientation = .automatic, horizontalSpacing: CGFloat? = nil, verticalSpacing: CGFloat? = nil) where F.FormatInput: Plottable, F.FormatOutput == String {
-    self.init({ value, _ in AnyView(F.FormatInput(chartValue: value).map { Text(verbatim: format.format($0)) } ?? AxisText.text(value, nil)) }, centered, anchor, horizontalSpacing ?? verticalSpacing)
+    self.init({ value, _ in AnyView(F.FormatInput(chartValue: value).map { Text(verbatim: format.format($0)) } ?? AxisText.text(value, nil)) }, centered, anchor, horizontalSpacing ?? verticalSpacing, collisionResolution)
   }
 }
 enum AxisText {

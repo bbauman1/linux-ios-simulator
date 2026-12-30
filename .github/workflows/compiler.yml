@@ -6,7 +6,7 @@ on:
     inputs: { tag: { description: 'Tag of the new release, such as compiler-1', required: true } }
   push: { branches: [main], paths: [compiler/RELEASE] }
 concurrency: { group: compiler }
-permissions: { contents: write }
+permissions: { contents: write, actions: read }
 env: { CCACHE_MAXSIZE: 6G, JOBS: 4 }
 jobs:
   # One job may take six hours and Swift can need more, so the second one goes on with what the first one compiled.
@@ -34,12 +34,13 @@ jobs:
           sudo apt-get install -y -q ccache patchelf autoconf automake bison build-essential clang cmake flex git icu-devtools libavahi-client-dev libcurl4-openssl-dev \
             libedit-dev libffi-dev libgmp-dev libgnutls28-dev libicu-dev libncurses-dev libsqlite3-dev libssl-dev libtool libxml2-dev libxslt1-dev lld ninja-build \
             pkg-config python3 python3-packaging python3-six rsync tzdata uuid-dev zlib1g-dev
+      # compiler/RELEASE may name an earlier run after the tag. What that one compiled is used again.
+      - run: echo "FROM=${{ github.job == 'first' && '$(cut -s -d" " -f2 compiler/RELEASE)' || github.run_id }}" >> "$GITHUB_ENV"
       - uses: actions/download-artifact@v4
-        if: github.job != 'first'
+        if: env.FROM
         continue-on-error: true
-        with: { name: ccache, path: '${{ env.BIG }}' }
+        with: { name: ccache, path: '${{ env.BIG }}', run-id: '${{ env.FROM }}', github-token: '${{ github.token }}' }
       - name: Unpack what was compiled before
-        if: github.job != 'first'
         run: '[ ! -f "$BIG/ccache.tar" ] || { tar -C "$BIG" -xf "$BIG/ccache.tar"; rm "$BIG/ccache.tar"; }'
       - run: compiler/build-from-source.sh "$WORK" sources
       - run: compiler/build-from-source.sh "$WORK" gnustep
@@ -57,11 +58,11 @@ jobs:
         if: steps.swift.outputs.done
         with: { name: package, path: '${{ env.WORK }}/dist', retention-days: 7, compression-level: 0 }
       - name: Keep what was compiled
-        if: ${{ !cancelled() && !steps.swift.outputs.done && github.job == 'first' }}
+        if: ${{ !cancelled() && (failure() || !steps.swift.outputs.done) }}
         run: tar -C "$BIG" -cf "$BIG/ccache.tar" ccache
       - uses: actions/upload-artifact@v4
-        if: ${{ !cancelled() && !steps.swift.outputs.done && github.job == 'first' }}
-        with: { name: ccache, path: '${{ env.BIG }}/ccache.tar', retention-days: 1, compression-level: 0 }
+        if: ${{ !cancelled() && (failure() || !steps.swift.outputs.done) }}
+        with: { name: ccache, path: '${{ env.BIG }}/ccache.tar', retention-days: 3, overwrite: true, compression-level: 0 }
   second:
     needs: first
     if: ${{ !needs.first.outputs.done }}
@@ -82,7 +83,7 @@ jobs:
       - name: Publish
         env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ inputs.tag }}' }
         run: |
-          tag=${TAG:-$(cat compiler/RELEASE)}
+          tag=${TAG:-$(cut -d' ' -f1 compiler/RELEASE)}
           [[ $tag =~ ^compiler-[0-9]+$ ]]
           # GNUstep Base is LGPL, so its source goes next to the package. Our changes are in compiler/patches.
           curl -fsSL --retry 3 https://github.com/OpenSwiftProject/libs-base/archive/refs/tags/base-1_31_1.tar.gz -o dist/gnustep-base-1.31.1-source.tar.gz

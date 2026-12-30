@@ -73,13 +73,21 @@ extension GaugeStyle where Self == AccessoryLinearGaugeStyle { public static var
 extension GaugeStyle where Self == AccessoryCircularGaugeStyle { public static var accessoryCircular: Self { .init() } }
 extension GaugeStyle where Self == AccessoryCircularCapacityGaugeStyle { public static var accessoryCircularCapacity: Self { .init() } }
 
+extension AnyShapeStyle {
+    /// A tint that is a plain gradient runs along the gauge, over all of it. Measured with test app 18.
+    fileprivate func along(_ start: UnitPoint, _ end: UnitPoint) -> AnyShapeStyle { gradient.map { AnyShapeStyle(LinearGradient(gradient: $0, startPoint: start, endPoint: end)) } ?? self }
+    fileprivate func around(_ end: Angle) -> AnyShapeStyle { gradient.map { AnyShapeStyle(AngularGradient(gradient: $0, center: .center, startAngle: .zero, endAngle: end)) } ?? self }
+    private var gradient: Gradient? { style as? Gradient ?? (style as? AnyGradient)?.gradient }
+}
 private struct GaugeBar: View {
     let value: Double, height: CGFloat, track: Color
+    @Environment(\.tint) private var tint
     var body: some View {
         GeometryReader { space in
             ZStack(alignment: .leading) {
                 RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(track)
-                RoundedRectangle(cornerRadius: height / 2, style: .continuous).fill(.tint).frame(width: space.size.width * value)
+                let part = RoundedRectangle(cornerRadius: height / 2, style: .continuous)
+                Rectangle().fill((tint ?? AnyShapeStyle(.tint)).along(.leading, .trailing)).mask(alignment: .leading) { part.frame(width: space.size.width * value) }
             }
         }
         .frame(height: height)
@@ -90,11 +98,11 @@ private struct GaugeLine: View {
     let value: Double
     @Environment(\.tint) private var tint
     var body: some View {
-        let style = tint ?? AnyShapeStyle(Color.primary)
+        let style = (tint ?? AnyShapeStyle(Color.primary)).along(.leading, .trailing)
         GeometryReader { space in
             let x = 4 + value * (space.size.width - 8)
             Capsule().fill(style).mask { Rectangle().overlay { Circle().frame(width: 16, height: 16).position(x: x, y: 4).blendMode(.destinationOut) }.compositingGroup() }
-            Circle().fill(style).frame(width: 8, height: 8).position(x: x, y: 4)
+            Rectangle().fill(style).mask { Circle().frame(width: 8, height: 8).position(x: x, y: 4) }
         }
         .frame(height: 8)
     }
@@ -110,10 +118,11 @@ private struct GaugeRing: View {
         let gap = isClosed ? 0.0 : hasEnds ? 120.0 : 90.0, turn = Angle.degrees(gap / 2 + (360 - gap) * configuration.value)
         ZStack {
             if isClosed {
+                let style = style.around(.degrees(360))
                 Circle().stroke(style, style: line).opacity(0.35)
                 Circle().trim(from: 0, to: configuration.value).stroke(style, style: line).rotationEffect(.degrees(-90))
             } else {
-                Circle().trim(from: 0, to: 1 - gap / 360).stroke(style, style: line).rotationEffect(.degrees(90 + gap / 2))
+                Circle().trim(from: 0, to: 1 - gap / 360).stroke(style.around(.degrees(360 - gap)), style: line).rotationEffect(.degrees(90 + gap / 2))
                     .overlay { Circle().frame(width: 11, height: 11).offset(y: 26.25).rotationEffect(turn).blendMode(.destinationOut) }.compositingGroup()
                 Circle().fill(style).frame(width: 5.5, height: 5.5).offset(y: 26.25).rotationEffect(turn)
             }

@@ -140,6 +140,8 @@ final class Texture: NSObject, MTLTexture, @unchecked Sendable {
   var parent: (any MTLTexture)? { owner as? Texture }
   var buffer: (any MTLBuffer)? { owner as? Buffer }
   var bufferBytesPerRow: Int { buffer == nil ? 0 : cm_stride(shared, 0) }
+  var iosurface: IOSurfaceRef? { owner as? IOSurface ?? (owner as? Texture)?.iosurface }
+  var iosurfacePlane: Int { iosurface.flatMap { s in (0..<max(1, s.planeCount)).first { s.baseAddressOfPlane(at: $0) == UnsafeMutableRawPointer(cm_bytes(shared, 0)) } } ?? 0 }
   var heap: (any MTLHeap)? { owner as? Heap }
   var heapOffset: Int { 0 }
   var gpuResourceID: MTLResourceID { MTLResourceID(_impl: UInt64(UInt(bitPattern: shared))) }
