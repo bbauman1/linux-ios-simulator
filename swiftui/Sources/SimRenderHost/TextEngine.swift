@@ -238,7 +238,7 @@ final class RenderTextEngine: TextEngine {
             return part
         }
         if let rest = only(isPlain) { draw(rest, size: size, in: context, drawImage: drawImage) }
-        for paint in paints { if let part = only({ $0 == paint }) { cover(paint) { draw(part, size: size, in: context, drawImage: drawImage) } } }
+        for paint in paints { if let part = only({ $0 == paint && !isPlain($0) }) { cover(paint) { draw(part, size: size, in: context, drawImage: drawImage) } } }
     }
     private func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, drawImage: (ResolvedText.InlineImage, CGRect) -> Void) {
         let text = fitted(text, width: size.width + 0.01, height: size.height)

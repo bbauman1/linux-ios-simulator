@@ -232,6 +232,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   }
   [v simUpdateTraits];
   if (oldWindow != w) [v simSetWindow:w];
+  else if (w && SIMSystemVersion() >= 26) [v simPaintOnGlass];  // into glass, or out of it
   [v didMoveToSuperview];
   [self didAddSubview:v];
   if ([self simSubtreeUsesLayout:v]) [self simMarkLayoutDirty];
