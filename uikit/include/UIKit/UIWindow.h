@@ -16,6 +16,8 @@ UIKIT_EXTERN const UIWindowLevel UIWindowLevelNormal, UIWindowLevelAlert, UIWind
 @property(nonatomic, strong) UIScreen *screen;
 @property(nonatomic, readonly, getter=isKeyWindow) BOOL keyWindow;
 @property(nullable, nonatomic, strong) UIViewController *rootViewController;
+/// Windows that give NO never become the key window.
+@property(nonatomic, readonly) BOOL canBecomeKeyWindow;
 - (void)makeKeyWindow NS_SWIFT_NAME(makeKey());
 - (void)makeKeyAndVisible;
 - (void)becomeKeyWindow;

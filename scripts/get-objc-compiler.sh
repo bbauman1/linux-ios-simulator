@@ -52,43 +52,68 @@ if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
   "$S/setup.sh" > "$logs/objc-setup.log" 2>&1 || { cat "$logs/objc-setup.log" >&2; exit 1; }
 fi
 
-# UIKit, SwiftUI and the other modules have to be compiled by the compiler that uses them, and match the libraries in .sim.
+# Foundation comes with the compiler, but the repo's version of it can be newer. UIKit, SwiftUI and the other modules have to be compiled by the compiler that uses them, and match the libraries in .sim.
 if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
-  now=$( (cd "$root" && find uikit/include uikit-bridge swiftui/Sources frameworks compiler/overlay \( -name .build -o -name Tests \) -prune -o -type f -printf '%p %s %T@\n' | sort
+  now=$( (cd "$root" && find uikit/include uikit/src uikit-bridge swiftui/Sources frameworks compiler/overlay objc-frameworks xcode-build/runtime/os \( -name .build -o -name Tests \) -prune -o -type f -printf '%p %s %T@\n' | sort
     cat "$S/.archive") | sha256sum)
   if [ "$(cat "$to/modules.stamp" 2> /dev/null)" != "$now" ]; then
-    say "Compiling UIKit, SwiftUI and the other frameworks for it. This happens again only when they change"
+    say "Compiling Foundation, UIKit, SwiftUI and the other frameworks for it, 10 to 15 minutes on four cores. This happens again only when they change"
     rm -f "$to/toolchain.json" "$to/modules.stamp"
     export SWIFTC=$S/bin/swiftc GNUSTEP_PREFIX=$S/gnustep UIKIT_LIB=$sim/build/uikit/lib RENDERING=$sim/render SYMBOLS=$sim/symbols
-    for part in uikit.sh coredata.sh swiftui.sh frameworks.py; do
+    export ICU_INCLUDE=$sim/swift/usr/lib/swift
+    headers=(libegl-dev libgles-dev libicu-dev libssl-dev)
+    dpkg -s "${headers[@]}" > /dev/null 2>&1 || {
+      sudo=; [ "$(id -u)" = 0 ] || sudo=sudo
+      { $sudo apt-get update -q && $sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends "${headers[@]}"; } > "$logs/objc-packages.log" 2>&1 ||
+        { tail -20 "$logs/objc-packages.log" >&2; exit 1; }; }
+    build() {
+      case $1 in
+        foundation) "$root/compiler/overlay/build.sh" "$S/overlay";;
+        # The versions of Apple's frameworks that Objective-C code calls
+        objective-c) cmake -S "$root/objc-frameworks" -B "$to/frameworks" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_OBJC_COMPILER=clang \
+            -DGNUSTEP_PREFIX="$S/gnustep" -DSIMRENDER_LIBRARY="$sim/render/lib/libsimrender.so" &&
+          cmake --build "$to/frameworks" -j "$(nproc)" --target MediaFrameworks CommonCrypto CoreText MetalKit;;
+        frameworks) "$root/compiler/overlay/build-frameworks.py" "$S/overlay";;
+        *) "$root/compiler/overlay/build-$1.sh" "$S/overlay";;
+      esac > "$logs/objc-$1.log" 2>&1
+    }
+    # frameworks/ is last and long. The Objective-C part needs nothing from the others.
+    build objective-c & other=$!
+    for part in foundation uikit coredata swiftui frameworks objective-c; do
       start=$SECONDS
-      if ! "$root/compiler/overlay/build-$part" "$S/overlay" > "$logs/objc-${part%.*}.log" 2>&1; then
+      if ! { [ $part = objective-c ] && wait $other || { [ $part != objective-c ] && build $part; }; }; then
         # Most apps can do without one of the many frameworks.
-        [ "$part" = frameworks.py ] && say "Some frameworks could not be compiled, see $logs/objc-frameworks.log" ||
-          { say "Could not compile them. The end of $logs/objc-${part%.*}.log:"; tail -25 "$logs/objc-${part%.*}.log" >&2; exit 1; }
+        [ "$part" = frameworks ] && say "Some frameworks could not be compiled, see $logs/objc-frameworks.log" ||
+          { say "Could not compile them. The end of $logs/objc-$part.log:"; tail -25 "$logs/objc-$part.log" >&2; kill $other 2> /dev/null || true; exit 1; }
       fi
-      say "Built ${part%.*} in $((SECONDS - start)) s"
+      say "Built $part in $((SECONDS - start)) s"
     done
     echo "$now" > "$to/modules.stamp"
   fi
 fi
 
 [ -d "$sim/build/uikit/lib" ] && uikit=$sim/build/uikit/lib || uikit=$sim/modules/uikit
-python3 -I - "$sim" "$S" "$uikit" > "$to/toolchain.new" <<'P'
-import json, sys
-sim, s, uikit = sys.argv[1:]
+python3 -I - "$sim" "$S" "$uikit" "$root/objc-frameworks/include" > "$to/toolchain.new" <<'P'
+import json, os, sys
+sim, s, uikit, headers = sys.argv[1:]
+more = sim + '/objc/frameworks'
+extra = os.path.isdir(headers) and os.path.isdir(more)
 stock = json.load(open(sim + '/toolchain.json'))
 defines = ['-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-DGNUSTEP_RUNTIME=1', '-D_NONFRAGILE_ABI=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-fobjc-runtime=gnustep-2.0', '-fblocks']
-libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib']
+libraries = [s + '/overlay/lib', uikit, sim + '/render/lib', sim + '/symbols/lib', s + '/gnustep/lib', *([more] if extra else [])]
 out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in stock} | {
     'linuxPackages': ['swift-atomics', 'swift-log', 'swift-nio', 'swift-numerics', 'swift-system'],
     'swiftc': s + '/bin/swiftc', 'objcInterop': True, 'nativePlatformConditions': True,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-simulate-ios',
                    '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness'] for w in ('-Xcc', d))],
-    'objcFlags': [*defines, '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString'],
-    'moduleSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'], 'headerSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'],
+    'objcFlags': [*defines, '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',
+                  *(['-include', headers + '/SIMFoundation.h'] if extra else [])],
+    'moduleSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'], 'headerSearchPaths': [s + '/overlay/include', s + '/overlay/essentials', *([headers] if extra else [])],
     'librarySearchPaths': libraries, 'runtimeLibraryPaths': [s + '/usr/lib/swift/linux', *libraries],
-    'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-lUIKit', '-lgnustep-base', '-lobjc'],
+    'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-lUIKit',
+                  # Loaded only by what calls them
+                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), '-Xlinker', '--no-as-needed'] if extra else []),
+                  '-lgnustep-base', '-lobjc'],
     'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')},
     'environment': {k: v for k, v in stock.get('environment', {}).items() if k != 'SWIFTUI_HOST'}}
 json.dump(out, sys.stdout, indent=2)

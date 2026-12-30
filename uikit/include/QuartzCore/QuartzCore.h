@@ -135,6 +135,8 @@ CG_EXTERN CALayerContentsFormat const kCAContentsFormatGray8Uint NS_SWIFT_NAME(C
 - (CGRect)convertRect:(CGRect)r fromLayer:(nullable CALayer *)l;
 - (CGRect)convertRect:(CGRect)r toLayer:(nullable CALayer *)l;
 - (BOOL)containsPoint:(CGPoint)p;
+/// The deepest layer at a point of the superlayer's
+- (nullable __kindof CALayer *)hitTest:(CGPoint)p;
 /// A copy holding the values on screen now, with animations applied.
 - (nullable instancetype)presentationLayer;
 - (instancetype)modelLayer;

@@ -3,7 +3,7 @@ import UIKit
 // UIKit views and view controllers inside SwiftUI. The tree has an empty view with a marker in their place, and HostView
 // puts the UIKit view wherever the marker is drawn.
 
-@MainActor public struct UIViewRepresentableContext<Representable: UIViewRepresentable> {
+@preconcurrency @MainActor public struct UIViewRepresentableContext<Representable: UIViewRepresentable> {
     public let coordinator: Representable.Coordinator
     public internal(set) var transaction: Transaction, environment: EnvironmentValues
 }
@@ -35,7 +35,7 @@ extension UIViewRepresentable {
 }
 extension UIViewRepresentable where Coordinator == Void { public func makeCoordinator() -> Void {} }
 
-@MainActor public struct UIViewControllerRepresentableContext<Representable: UIViewControllerRepresentable> {
+@preconcurrency @MainActor public struct UIViewControllerRepresentableContext<Representable: UIViewControllerRepresentable> {
     public let coordinator: Representable.Coordinator
     public internal(set) var transaction: Transaction, environment: EnvironmentValues
 }

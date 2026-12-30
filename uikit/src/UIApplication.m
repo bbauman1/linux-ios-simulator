@@ -99,7 +99,8 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
 }
 - (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
-- (void)makeKeyWindow { [UIApplication.sharedApplication simMakeKey:self]; }
+- (BOOL)canBecomeKeyWindow { return YES; }
+- (void)makeKeyWindow { if (self.canBecomeKeyWindow) [UIApplication.sharedApplication simMakeKey:self]; }
 - (void)makeKeyAndVisible { self.hidden = NO; [self makeKeyWindow]; }
 - (void)endEditingForPresentation {
   UIResponder *f = UIApplication.sharedApplication.simFirstResponder;
