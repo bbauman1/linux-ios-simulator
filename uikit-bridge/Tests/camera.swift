@@ -1,6 +1,7 @@
 // The camera that SIM_CAMERA stands in for: preview, frames, photos, movies, codes. The film is a picture with four colors and a code.
 import AVFoundation
 import CoreImage
+import ImageIO
 import UIKit
 
 @MainActor final class Eyes: NSObject, @preconcurrency AVCaptureVideoDataOutputSampleBufferDelegate, @preconcurrency AVCaptureAudioDataOutputSampleBufferDelegate, @preconcurrency AVCaptureMetadataOutputObjectsDelegate,
