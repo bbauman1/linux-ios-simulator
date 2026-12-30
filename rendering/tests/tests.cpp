@@ -2325,6 +2325,21 @@ static void blur_masks() {
 }
 // Content that gets blurrier and fainter towards one side, next to the same content with the blur and strength of one row everywhere.
 // The surroundings of a solid picture get its shadow once, also in a frame, where they are drawn in pieces around its middle.
+static void faded_blur() {
+    for (const double opacity : {1., .25}) {
+        SrLayer *root = box({{0, 0}, {200, 200}}, {1, 1, 1, 1}), *l = box({{50, 50}, {100, 100}}, {0, 0, 0, 1}, root);
+        sr_layer_set_number(l, SR_BLUR_RADIUS, 4);
+        sr_layer_set_number(l, SR_OPACITY, opacity);
+        SrContext *c = sr_context_create_bitmap(400, 400, 2);
+        sr_layer_render(root, c, 0);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels plain = read(i), frame = render(root, 200, 200, 2);
+        const int want = (int)std::lround(255 * (1 - opacity)), at = (200 * 400 + 200) * 4;
+        CHECK(std::abs(plain.v[at] - want) <= 1);
+        CHECK(std::abs(frame.v[at] - want) <= 1);
+        sr_release(i); sr_release(c); sr_release(root);
+    }
+}
 static void shadow_around_solid() {
     auto draw = [](SrContext *c, double turn, int around) {
         sr_context_set_fill_color(c, {1, 1, 1, 1}); sr_context_fill_rect(c, {{0, 0}, {300, 400}});
@@ -2519,7 +2534,7 @@ static void anchors_in_front() {
 }
 int main() {
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); kept_layers(); blur_masks(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
+    plus_darker(); kept_layers(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

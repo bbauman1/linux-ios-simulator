@@ -412,7 +412,15 @@ private:
                 paint.setImageFilter(done);
                 c->setMatrix(SkM44());
                 const SkIRect all = done->computeFastBounds({}).roundOut();
-                auto part = [&](SkIRect r) { if (!r.intersect(all)) return; c->save(); c->clipIRect(r); c->drawRect(SkRect::Make(r), paint); c->restore(); };
+                auto part = [&](SkIRect r) {
+                    if (!r.intersect(all)) return;
+                    c->save();
+                    c->clipIRect(r);
+                    // Skia gives a rectangle's opacity to what the filter reads, and this filter doesn't read. A layer keeps it.
+                    if (const SkRect b = SkRect::Make(r); paint.getAlpha() != 255 || paint.getColorFilter()) c->saveLayer(&b, &paint), c->drawRect(b, SkPaint()), c->restore();  // recordings leave empty layers out
+                    else c->drawRect(b, paint);
+                    c->restore();
+                };
                 if (!SkIRect::Intersects(middle, all)) { part(all); return; }
                 part(SkIRect::MakeLTRB(all.left(), all.top(), all.right(), middle.top()));
                 part(SkIRect::MakeLTRB(all.left(), middle.top(), middle.left(), middle.bottom()));

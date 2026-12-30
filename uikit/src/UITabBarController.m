@@ -60,6 +60,21 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 // Measured on iOS 18.0 with the store on a phone on its side: a bar of 32 points, with each title beside its symbol.
 static BOOL Low(void) { return !Glass() && SIMSizeClass(YES) == UIUserInterfaceSizeClassCompact; }
 static CGFloat TabHeight(void) { return Low() ? 32 : 49; }
+// Symbols and titles blur as they come and go on glass.
+static void Appear(UIView *v, BOOL on) {
+  if ((v.alpha > 0) == on) return;
+  v.alpha = on ? 1 : 0;
+  NSTimeInterval d = UIView.inheritedAnimationDuration;
+  if (!Glass() || d <= 0 || !UIView.areAnimationsEnabled) return;
+  id blur = SIMFilter(@"gaussianBlur");
+  [blur setValue:@0 forKey:@"inputRadius"];
+  v.layer.filters = @[ blur ];
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"filters.gaussianBlur.inputRadius"];
+  a.fromValue = @(on ? 8 : 0); a.toValue = @(on ? 0 : 8);
+  a.duration = d;
+  a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut];
+  [v.layer addAnimation:a forKey:@"simAppear"];
+}
 @implementation _UITabBarButton { @package BOOL _folded, _gone; UITabBarItem *_item; UIImageView *_icon; UILabel *_label, *_badge; UIView *_dot; }
 - (instancetype)initWithItem:(UITabBarItem *)item {
   if ((self = [super initWithFrame:CGRectZero])) {
@@ -115,8 +130,9 @@ static CGFloat TabHeight(void) { return Low() ? 32 : 49; }
   CGSize i = _icon.intrinsicContentSize, t = _label.intrinsicContentSize;
   CGFloat mid = CGRectGetMidX(self.bounds), k = UIScreen.mainScreen.scale, y = _folded ? self.bounds.size.height / 2 : Glass() ? 20 : 18;
   // Each part fades by itself: a group with an opacity would hide the glass from the parts that blend with it.
-  _icon.alpha = _gone ? 0 : 1;
-  _label.alpha = _dot.alpha = _folded ? 0 : 1;
+  Appear(_icon, !_gone);
+  Appear(_label, !_folded);
+  _dot.alpha = _folded ? 0 : 1;
   CGFloat x = round((mid - i.width / 2) * k) / k;
   if (!_item.image) i = CGSizeZero;
   _icon.frame = UIEdgeInsetsInsetRect(CGRectMake(x, round((y - i.height / 2) * k) / k, i.width, i.height), _item.imageInsets);
