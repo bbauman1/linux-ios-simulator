@@ -17,7 +17,7 @@
   {
    "pr": 459,
    "branch": "simd/functions",
-   "sha": "5bafe900d003355019edddbbe4bb1151c43cbbba",
+   "sha": "68953988d2c044dae88866471b139525ebb61bfb",
    "title": "simd: C's math functions for vectors, and quaternions changed in place",
    "since": 1798649358.235261,
    "ok": "5bafe900d003355019edddbbe4bb1151c43cbbba"
