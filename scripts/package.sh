@@ -39,7 +39,7 @@ cp "$sim/build/simbuild/release/simbuild" "$to/.sim/build/simbuild/release/"
 
 cp -r viewer/{bin,src,web,package.json,package-lock.json} "$to/viewer/"
 (cd "$to/viewer" && npm ci --omit=dev --no-audit --no-fund --silent)
-cp tapsim LICENSE THIRD_PARTY.md "$to/"; mkdir -p "$to/xcode-build/runtime"; cp -r xcode-build/runtime/umbrella-headers "$to/xcode-build/runtime/"
+cp tapsim LICENSE THIRD_PARTY.md "$to/"; mkdir -p "$to/xcode-build/runtime"; cp -r xcode-build/runtime/{umbrella-headers,compiled-libraries} "$to/xcode-build/runtime/"
 mkdir -p "$to/objc-frameworks"; cp -r objc-frameworks/metal "$to/objc-frameworks/"
 scripts/get-xcodegen.sh "$sim"; cp -r "$sim/xcodegen" "$to/.sim/"
 cp scripts/{write-toolchain,get-objc-compiler,get-xcodegen}.sh "$to/scripts/"; cp -r licenses "$to/"
