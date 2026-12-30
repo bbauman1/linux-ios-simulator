@@ -82,7 +82,10 @@ def coremidi(): modules('CoreMIDITypes'); return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
 # compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
-OBJC = {'SafariServices', 'CoreLocation', 'CoreSpotlight', 'CoreText', 'ImageIO', 'UserNotifications', 'WebKit', 'MobileCoreServices'}
+OBJC = {'SafariServices', 'CoreLocation', 'CoreSpotlight', 'UserNotifications', 'WebKit'}
+# Modules that objc-frameworks/ has for Objective-C code. A header that Swift reads through another one gets only objc/NAME.h, because the rest are C's forms
+# of what the Swift module has.
+IN_C = {'CoreText', 'ImageIO', 'MobileCoreServices'}
 # Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
 # or can't be overridden.
 SUBCLASSED = {'WebKit': 'WKWebView'}
@@ -101,13 +104,16 @@ def constants(n, files):
     return head, body
 def objc_flags(): return ['-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblocks', '-fexceptions', '-fobjc-exceptions', '-w', '-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-isystem', E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep') + '/include']
 def header(n, files):
-    if n not in OBJC: return [], lambda: None
+    if n not in OBJC | IN_C: return [], lambda: None
     d = f'{inc}/{n}'; os.makedirs(d, exist_ok=True); has = os.path.exists(own(n)); flags = []; parts = ''
     def module(*names):
         with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}  export *\n  link "swift{n}"\n}}\n')
     old = f'{fw}/modules/{n}/module.modulemap'
     if os.path.exists(old): parts = ''.join(re.findall(r'^  module .*\n', open(old).read(), re.M))
     for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
+    if n in IN_C:
+        with open(f'{d}/{n}.h', 'w') as f: f.write('#ifdef __swift__\n' + (open(own(n)).read() if has else '#import <Foundation/Foundation.h>\n') + f'#else\n#include_next <{n}/{n}.h>\n#endif\n')
+        module(f'{n}.h'); return ['-import-underlying-module'] if has else [], lambda: None
     if has: shutil.copy(own(n), f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
     head, body = constants(n, files)
     if body:
@@ -122,9 +128,12 @@ def header(n, files):
     def finish():
         t = open(f'{d}/{n}-Swift.h').read(); c = SUBCLASSED.get(n)
         if c: t = re.sub(r'__attribute__\(\(objc_subclassing_restricted\)\) ?', '', t)
+        if has:  # C functions that the types' header declares with their real types
+            real = set(re.findall(r'\b(\w+)\(', open(f'{d}/{n}Types.h').read()))
+            t = re.sub(r'^SWIFT_EXTERN [^;\n]*?\b(\w+)\([^;\n]*;\n', lambda m: '' if m[1] in real else m[0], t, flags=re.M)
         open(f'{d}/{n}-Swift.h', 'w').write(t)
         with open(f'{d}/{n}.h', 'w') as f:
-            f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + ('#ifndef __swift__\n#import <CoreFoundation/CoreFoundation.h>\n#endif\n' if n == 'ImageIO' else '') + (f'#import <{n}/{n}Types.h>\n' if has else '') + f'#import <{n}/{n}-Swift.h>\n')
+            f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + (f'#import <{n}/{n}Types.h>\n' if has else '') + f'#import <{n}/{n}-Swift.h>\n')
             if head: f.write('#ifndef __swift__  // Swift has these from its own module.\n' + '\n'.join(head) + '\n#endif\n')
         module(f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h')
     return [*flags, '-emit-objc-header-path', f'{d}/{n}-Swift.h'], finish

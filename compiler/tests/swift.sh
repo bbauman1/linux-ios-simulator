@@ -52,3 +52,14 @@ if [ -e "$ov/include/CoreData/CoreData.h" ]; then
   quiet "$SWIFTC" "${F[@]}" -swift-version 5 -Xcc -Wno-nullability-completeness -I coredata coredata/main.swift "$O/Notes.o" -o "$O/notes"
   mkdir -p "$O/home"; HOME=$O/home "$O/notes"
 fi
+# OBJC_FRAMEWORKS: where objc-frameworks/ was built
+if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OBJC_FRAMEWORKS:-}" ]; then
+  echo "== Swift frameworks from Objective-C"
+  quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
+    -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString -fmodules -fmodules-cache-path="$O/modules2" -Wno-nullability-completeness -include ../../objc-frameworks/include/SIMFoundation.h \
+    -I"$ov/include" -I"$ov/essentials" -I../../objc-frameworks/include -c objc_frameworks.m -o "$O/objc_frameworks.o"
+  libs=$UIKIT_LIB:$OBJC_FRAMEWORKS:${RENDERING:-}/lib:${SYMBOLS:-}/lib; mkdir -p "$O/home"
+  quiet "$SWIFTC" "${F[@]}" "$O/objc_frameworks.o" -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lswiftUIKit -lswiftWebKit -lswiftCoreLocation -lswiftUserNotifications -lswiftImageIO -lswiftCoreSpotlight -lCoreFoundation \
+    -Xlinker --allow-shlib-undefined -o "$O/objc_frameworks"
+  HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/objc_frameworks"
+fi

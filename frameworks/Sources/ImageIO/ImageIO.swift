@@ -81,9 +81,11 @@ nonisolated(unsafe) public let kCGImageAuxiliaryDataInfoMetadata = text("kCGImag
 public func CGImageSourceCopyAuxiliaryDataInfoAtIndex(_ source: CGImageSource, _ index: Int, _ type: CFString) -> CFDictionary? { nil }
 nonisolated(unsafe) public let kCGImageDestinationImageMaxPixelSize = text("kCGImageDestinationImageMaxPixelSize")
 
+#if !SIM_OBJC_RUNTIME  // else in compiler/overlay/objc/ImageIO.h
 public enum CGImagePropertyOrientation: UInt32, Sendable {
     case up = 1, upMirrored, down, downMirrored, leftMirrored, right, rightMirrored, left
 }
+#endif
 public enum CGImageSourceStatus: Int32, Sendable {
     case statusUnexpectedEOF = -5, statusInvalidData, statusUnknownType, statusReadingHeader, statusIncomplete, statusComplete
 }

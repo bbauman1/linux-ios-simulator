@@ -224,6 +224,10 @@ public struct WKDataDetectorTypes: OptionSet, Sendable {
       let c = WKWebViewConfiguration()
       c.userContentController = userContentController; c.websiteDataStore = websiteDataStore; c.preferences = preferences; c.defaultWebpagePreferences = defaultWebpagePreferences; c.schemes = schemes
       c.applicationNameForUserAgent = applicationNameForUserAgent; c.allowsInlineMediaPlayback = allowsInlineMediaPlayback; c.mediaTypesRequiringUserActionForPlayback = mediaTypesRequiringUserActionForPlayback; c.dataDetectorTypes = dataDetectorTypes
+      c.processPool = processPool; c.suppressesIncrementalRendering = suppressesIncrementalRendering; c.selectionGranularity = selectionGranularity
+      c.allowsAirPlayForMediaPlayback = allowsAirPlayForMediaPlayback; c.allowsPictureInPictureMediaPlayback = allowsPictureInPictureMediaPlayback
+      c.ignoresViewportScaleLimits = ignoresViewportScaleLimits; c.limitsNavigationsToAppBoundDomains = limitsNavigationsToAppBoundDomains; c.upgradeKnownHostsToHTTPS = upgradeKnownHostsToHTTPS
+      c.supportsAdaptiveImageGlyph = supportsAdaptiveImageGlyph; c.showsSystemScreenTimeBlockingView = showsSystemScreenTimeBlockingView
       return c
     }
   }
