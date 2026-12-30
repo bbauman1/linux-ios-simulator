@@ -13,6 +13,13 @@
    "sha": "7429d68abece90feed168f54fec33800e3da7c0d",
    "title": "Run Ice Cubes from its unmodified project",
    "since": 1798615752.9379652
+  },
+  {
+   "pr": 289,
+   "branch": "viewer/turning",
+   "sha": "c0f396f21872c65d32772a1eea7d9f7bde00f5d6",
+   "title": "Turn a running device, and never miss a quick edit",
+   "since": 1798615937.0812502
   }
  ],
  "refused": {},
