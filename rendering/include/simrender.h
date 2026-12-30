@@ -414,7 +414,7 @@ typedef enum {  // = NSLineBreakMode
     SR_BREAK_TRUNCATE_HEAD = 3, SR_BREAK_TRUNCATE_TAIL = 4, SR_BREAK_TRUNCATE_MIDDLE = 5
 } SrLineBreak;
 typedef enum { SR_DIRECTION_NATURAL = 0, SR_DIRECTION_LTR = 1, SR_DIRECTION_RTL = 2 } SrTextDirection;
-enum { SR_LINE_NONE = 0, SR_LINE_SINGLE = 1, SR_LINE_DOUBLE = 2, SR_LINE_DOTTED = 3, SR_LINE_DASHED = 4 };
+enum { SR_LINE_NONE = 0, SR_LINE_SINGLE = 1, SR_LINE_DOUBLE = 2, SR_LINE_DOTTED = 3, SR_LINE_DASHED = 4, SR_LINE_DASH_DOT = 5, SR_LINE_DASH_DOT_DOT = 6 };
 
 typedef struct {
     const SrFont *font;        // NULL: system 17
@@ -636,6 +636,10 @@ typedef enum {
     SR_KEY_ROTATION_X, SR_KEY_ROTATION_Y, SR_KEY_ROTATION_Z,   // transform.rotation.*
     SR_KEY_SCALE, SR_KEY_SCALE_X, SR_KEY_SCALE_Y,              // transform.scale.*
     SR_KEY_TRANSLATION_X, SR_KEY_TRANSLATION_Y,                // transform.translation.*
+    // The same parts of sublayerTransform, in the same order
+    SR_KEY_SUBLAYERS_ROTATION_X = 124, SR_KEY_SUBLAYERS_ROTATION_Y, SR_KEY_SUBLAYERS_ROTATION_Z,
+    SR_KEY_SUBLAYERS_SCALE, SR_KEY_SUBLAYERS_SCALE_X, SR_KEY_SUBLAYERS_SCALE_Y,
+    SR_KEY_SUBLAYERS_TRANSLATION_X, SR_KEY_SUBLAYERS_TRANSLATION_Y,
     SR_KEY_PATH = 200                                          // shape path (sr_animation_add_path)
 } SrLayerProperty;
 
@@ -646,6 +650,8 @@ typedef enum {
 } SrGravity;  // top is the top of the screen
 
 SR_API SrLayer *sr_layer_create(SrLayerKind);
+// How far a transform (16 numbers) turns around x, y or z (0, 1, 2), which is what the rotation keys replace.
+SR_API double sr_transform_angle(const double *transform, int axis);
 SR_API void sr_layer_set(SrLayer *, SrLayerProperty, const double *values, int32_t count);
 // Returns the property's component count and copies up to `capacity` of them.
 SR_API int32_t sr_layer_get(const SrLayer *, SrLayerProperty, double *out, int32_t capacity);

@@ -406,6 +406,17 @@ so_ref so_cgpath_sr(void *p) { return SIMPath(p); }
 void *so_cgimage(void *i) { return [[[SIMCGImage alloc] initTaking:i] autorelease]; }
 so_ref so_cgimage_sr(void *i) { return SIMImage(i); }
 so_ref so_cgcontext_sr(void *c) { return SIMContext(c); }
+@interface SOCGContext : SIMCGContext { @public void *swift; void (*done)(void *); }
+@end
+@implementation SOCGContext
+- (void)dealloc { void *s = swift; void (*d)(void *) = done; [super dealloc]; d(s); }
+@end
+void *so_cgcontext(void *sr, double height, void *swift, void (*release)(void *)) {
+  SOCGContext *c = [[SOCGContext alloc] initTaking:sr_retain(sr)];
+  c->_flipped = height; c->swift = swift; c->done = release;
+  return [c autorelease];
+}
+so_ref so_cgcontext_swift(void *c) { return [(id)c isKindOfClass:[SOCGContext class]] ? ((SOCGContext *)c)->swift : NULL; }
 
 // Stands for the data that a PDF is written to: Swift's NSMutableData is a class of its own.
 @interface SOPDFTarget : NSObject { @public void *data; void (*done)(void *, const void *, long); }
@@ -421,13 +432,13 @@ void so_begin_pdf(void *data, void (*done)(void *data, const void *bytes, long l
 
 #pragma mark Host
 
-@interface SOFrameClient : NSObject <SIMFrameClient> { @public void (*frame)(void); }
+@interface SOFrameClient : NSObject <SIMFrameClient> { @public void (*frame)(void); bool (*busy)(void); }
 @end
 @implementation SOFrameClient
 - (BOOL)simFrameAtTime:(NSTimeInterval)now { frame(); return YES; }
-- (BOOL)simNeverSettles { return YES; }  // it runs for good, and is not a reason to wait
+- (BOOL)simNeverSettles { return !busy(); }  // it runs for good, and is not a reason to wait by itself
 @end
-void so_each_frame(void (*f)(void)) { SOFrameClient *c = [SOFrameClient new]; c->frame = f; SIMAddFrameClient(c); }
+void so_each_frame(void (*f)(void), bool (*busy)(void)) { SOFrameClient *c = [SOFrameClient new]; c->frame = f; c->busy = busy; SIMAddFrameClient(c); }
 void so_host_device(double w, double h, double s, double top, double bottom) { SIMHostSetDevice((SIMDevice){w, h, s, {top, 0, bottom, 0}}); }
 @protocol SOSafeArea - (void)simSafeAreaChanged; @end
 void so_safe_area_changed(void *view) { [(id<SOSafeArea>)view simSafeAreaChanged]; }

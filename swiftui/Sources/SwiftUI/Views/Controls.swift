@@ -290,7 +290,7 @@ struct ProgressBody: View {
     var body: some View {
         let value = configuration.fractionCompleted, text = value.map { "\(Int(($0 * 100).rounded()))%" }
         if !isCircular {
-            VStack(alignment: .leading, spacing: 8) {
+            VStack(alignment: .leading, spacing: 4) {
                 configuration.label
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
@@ -303,10 +303,10 @@ struct ProgressBody: View {
                 configuration.currentValueLabel.font(.caption).foregroundStyle(Color.secondary)
             }
         } else {
-            VStack(spacing: 8) {
+            VStack {
                 Spinner()
                     .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator"; $0.value = text }
-                configuration.label
+                configuration.label.foregroundStyle(Color.secondary)
             }
         }
     }
@@ -317,13 +317,13 @@ struct Spinner: View {
     @Environment(\.tint) private var tint
     @Environment(\.controlSize) private var controlSize
     var body: some View {
-        let isLarge = controlSize == .large || controlSize == .extraLarge, side: CGFloat = isLarge ? 37 : 20
+        let isLarge = controlSize == .large || controlSize == .extraLarge, isSmall = controlSize == .small || controlSize == .mini, side: CGFloat = isLarge ? 37 : isSmall ? 14 : 20
         // The large one is a little smaller than its frame, and not in the middle.
-        let radius: CGFloat = isLarge ? 17.5 : 10, shift: CGFloat = isLarge ? -1 : 0
+        let radius: CGFloat = isLarge ? 17.5 : side / 2, shift: CGFloat = isLarge ? -1 : 0
         ZStack {
             Color.clear
             ForEach(0..<8, id: \.self) { spoke in
-                Capsule().fill(tint ?? AnyShapeStyle(Color.gray)).frame(width: radius * 0.25, height: radius * 0.67)
+                Capsule().fill(tint ?? AnyShapeStyle(Color.adaptive(0x3C3C43, 0xEBEBF5, 0.6, 0.6))).frame(width: radius * 0.25, height: radius * 0.67)
                     .offset(y: radius * -0.665).rotationEffect(.degrees(Double(spoke) * 45)).offset(x: shift, y: shift)
                     .effect { $0.spoke = spoke; $0.opacity = Self.opacity(of: spoke) }
             }
@@ -430,11 +430,18 @@ struct TextFieldBody: View {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.prominentTint) private var alertTint
+    @Environment(\.font) private var font
+    @Environment(\.self) private var environment
+    /// What the distance between lines has more than a line's height, for the sizes of the text styles.
+    private static func leading(font size: CGFloat) -> CGFloat { size < 15 ? 7 / 3 : size < 28 ? 5 / 3 : 1 / 3 }
     var body: some View {
         // Reading the text here subscribes this view to it.
         let field = TextInputField(prompt: prompt, text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: isSecure, isMultiline: isMultiline)
-        // A text field is a little taller than its line. On iOS 27.2 it is at least 22 points, and large text gets less room.
-        let grows = usesGlass && !isMultiline, padded = field.padding(.vertical, grows ? 1 / 6 : 5 / 6).frame(minHeight: grows ? 22 : nil)
+        // A text field is a little taller than its line, but not around the dots of a password. On iOS 27.2 an empty one is at
+        // least 22 points. One that grows has the distance between lines of its text style.
+        let isEmpty = text.isEmpty, grows = usesGlass && !isMultiline && isEmpty
+        let around = grows ? 1 / 6 : isSecure && !isEmpty ? 0 : isMultiline ? Self.leading(font: (font ?? .body).resolve(in: environment).size) / 2 : 5 / 6
+        let padded = field.padding(.vertical, around).frame(minHeight: grows ? 22 : nil)
         if isInAlert, usesGlass {
             padded.padding(.horizontal, 15).frame(minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()).trait { $0.isTextInput = true }
                 .tint(alertTint.map { Color($0) })
@@ -444,7 +451,7 @@ struct TextFieldBody: View {
                 .background(Color.adaptive(0xFFFFFF, 0x1C1C1E), in: RoundedRectangle(cornerRadius: 6)).trait { $0.isTextInput = true }
                 .environment(\.fieldMargins, EdgeInsets(top: 7, leading: 7, bottom: 7, trailing: 7))
         } else if style.kind == .roundedBorder {
-            padded.padding(EdgeInsets(top: 6, leading: 7, bottom: 6, trailing: 7))
+            padded.padding(EdgeInsets(top: 6, leading: 7, bottom: 6, trailing: 7)).frame(minHeight: 34)
                 .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
                 .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: 5))
                 .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: 7, bottom: 6 + 5 / 6, trailing: 7))
