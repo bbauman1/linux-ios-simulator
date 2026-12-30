@@ -17,9 +17,11 @@ private struct Paint {
 /// format the app asked for. Once an app has seen that memory, it is brought up to date after each drawing call, and what the
 /// app writes there is picked up before the next one.
 public final class CGContext {
-    let ref: OpaquePointer
+    private(set) var ref: OpaquePointer
     private let format: PixelFormat
-    private let flip: CGAffineTransform
+    private var flip: CGAffineTransform
+    /// The document that this draws a page of, if it writes a PDF.
+    var pdf: PDFWriter?
     private var pixels: UnsafeMutableRawPointer
     private let ownsPixels: Bool
     private var isShared: Bool
@@ -64,7 +66,15 @@ public final class CGContext {
         pixels = .allocate(byteCount: 1, alignment: 1); ownsPixels = true; isShared = false; lastSeen = Data()
     }
 
+    /// Goes on with an empty page of a PDF.
+    func turnPage(_ new: OpaquePointer, _ box: CGRect) {
+        release(ref); ref = new; saved = []; paint = Paint(); text = TextState(); textMatrix = .identity; builder = CGMutablePath()
+        flip = CGAffineTransform(1, 0, 0, -1, -box.minX, box.maxY)
+        sr_context_concat(ref, sr(flip))
+        setFillColor(.black); setStrokeColor(.black)
+    }
     deinit {
+        closePDF()
         release(ref)
         if ownsPixels { pixels.deallocate() }
     }

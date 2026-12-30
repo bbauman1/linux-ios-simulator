@@ -85,9 +85,9 @@ public enum CGImageSourceStatus: Int32, Sendable {
     case statusUnexpectedEOF = -5, statusInvalidData, statusUnknownType, statusReadingHeader, statusIncomplete, statusComplete
 }
 
-/// PNG, JPEG, WebP, GIF, Windows bitmaps and icons. An animated PNG shows its first frame only.
+/// PNG, JPEG, WebP, GIF, HEIC, AVIF, Windows bitmaps and icons. An animated PNG shows its first frame only.
 public final class CGImageSource: @unchecked Sendable {
-    fileprivate static let types = [SR_IMAGE_PNG.rawValue: "public.png", SR_IMAGE_JPEG.rawValue: "public.jpeg", SR_IMAGE_WEBP.rawValue: "org.webmproject.webp", SR_IMAGE_GIF.rawValue: "com.compuserve.gif"]
+    fileprivate static let types = [SR_IMAGE_PNG.rawValue: "public.png", SR_IMAGE_JPEG.rawValue: "public.jpeg", SR_IMAGE_WEBP.rawValue: "org.webmproject.webp", SR_IMAGE_GIF.rawValue: "com.compuserve.gif", SR_IMAGE_HEIC.rawValue: "public.heic", SR_IMAGE_AVIF.rawValue: "public.avif"]
     /// An opened file, freed when nobody uses it.
     fileprivate final class File {
         let ref: OpaquePointer, isBitmap: Bool
@@ -127,14 +127,21 @@ public final class CGImageSource: @unchecked Sendable {
         }
     }
     private let lock = NSLock()
-    private var files: [File] = [], isIcon = false, isFinal = false
+    private var files: [File] = [], isIcon = false, isFinal = false, known: Facts?
     fileprivate private(set) var size = 0
+    fileprivate private(set) var data = Data()
+    /// What the file says about the picture, read when somebody asks.
+    fileprivate var facts: Facts {
+        lock.lock(); defer { lock.unlock() }
+        if let known { return known }
+        let out = isIcon ? Facts() : Container.read([UInt8](data)); known = out; return out
+    }
 
     fileprivate init() {}
     fileprivate convenience init(data: Data) { self.init(); update(data, final: true) }
     fileprivate func update(_ data: Data, final: Bool) {
         lock.lock(); defer { lock.unlock() }
-        size = data.count; isFinal = final; isIcon = data.starts(with: [0, 0, 1, 0])
+        size = data.count; self.data = data; known = nil; isFinal = final; isIcon = data.starts(with: [0, 0, 1, 0])
         guard isIcon else { files = File(data).map { [$0] } ?? []; return }
         let b = [UInt8](data)
         func number(_ at: Int, _ count: Int) -> Int { (0..<count).reduce(0) { $0 | Int(b[at + $1]) << (8 * $1) } }
@@ -185,7 +192,7 @@ public func CGImageSourceGetStatusAtIndex(_ source: CGImageSource, _ index: Int)
     return index < count || all != .statusComplete ? all : .statusInvalidData
 }
 public func CGImageSourceRemoveCacheAtIndex(_ source: CGImageSource, _ index: Int) {}
-public func CGImageSourceCopyTypeIdentifiers() -> CFArray { ["public.png", "public.jpeg", "org.webmproject.webp", "com.compuserve.gif", "com.microsoft.bmp", "com.microsoft.ico"] as NSArray }
+public func CGImageSourceCopyTypeIdentifiers() -> CFArray { ["public.png", "public.jpeg", "org.webmproject.webp", "com.compuserve.gif", "com.microsoft.bmp", "com.microsoft.ico", "public.heic", "public.avif"] as NSArray }
 public func CGImageSourceCreateImageAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CGImage? {
     guard let (file, frame) = source.frame(index) else { return nil }
     let factor = number((options as? [String: Any])?[kCGImageSourceSubsampleFactor as String]) ?? 1
@@ -200,15 +207,30 @@ public func CGImageSourceCopyProperties(_ source: CGImageSource, _ options: CFDi
     if let key = file.animation, loops >= 0 { out[key as String] = ["LoopCount": Int(loops)] as NSDictionary }
     return out as NSDictionary
 }
+public func CGImageSourceCopyMetadataAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CGImageMetadata? {
+    guard source.frame(index) != nil else { return nil }
+    let out = source.facts.metadata
+    return out.tags.isEmpty ? nil : out
+}
 public func CGImageSourceCopyPropertiesAtIndex(_ source: CGImageSource, _ index: Int, _ options: CFDictionary?) -> CFDictionary? {
     guard let (file, frame) = source.frame(index) else { return nil }
     var out: [String: Any] = ["PixelWidth": Int(sr_image_file_width(file.ref)), "PixelHeight": Int(sr_image_file_height(file.ref)), "Depth": 8, "ColorModel": file.isGray ? "Gray" : "RGB", "HasAlpha": sr_image_file_has_alpha(file.ref)]
-    if file.format == SR_IMAGE_JPEG {
-        let orientation = UInt32(sr_image_file_orientation(file.ref))
-        out["Orientation"] = orientation
-        out["{TIFF}"] = ["Orientation": orientation] as NSDictionary
-        out["{JFIF}"] = ["IsProgressive": file.isProgressive] as NSDictionary
+    var groups = source.facts.properties
+    if file.format == SR_IMAGE_JPEG { groups["{JFIF}", default: [:]]["IsProgressive"] = file.isProgressive }
+    // JPEGs always say which way is up, others only if they know.
+    let turned = Exif.double(groups["{TIFF}"]?["Orientation"]).flatMap { (1...8).contains($0) ? UInt32($0) : nil }
+    if let orientation = turned ?? (file.format == SR_IMAGE_JPEG ? UInt32(sr_image_file_orientation(file.ref)) : nil) {
+        out["Orientation"] = orientation; groups["{TIFF}", default: [:]]["Orientation"] = orientation
     }
+    if let x = Exif.double(groups["{TIFF}"]?["XResolution"]), let y = Exif.double(groups["{TIFF}"]?["YResolution"]) {
+        let factor = Exif.double(groups["{TIFF}"]?["ResolutionUnit"]) == 3 ? 2.54 : 1
+        out["DPIWidth"] = x * factor; out["DPIHeight"] = y * factor
+    } else if let unit = Exif.double(groups["{JFIF}"]?["DensityUnit"]), unit > 0, let x = Exif.double(groups["{JFIF}"]?["XDensity"]), let y = Exif.double(groups["{JFIF}"]?["YDensity"]) {
+        out["DPIWidth"] = unit == 2 ? x * 2.54 : x; out["DPIHeight"] = unit == 2 ? y * 2.54 : y
+    } else if let x = Exif.double(groups["{PNG}"]?["XPixelsPerMeter"]), let y = Exif.double(groups["{PNG}"]?["YPixelsPerMeter"]) {
+        out["DPIWidth"] = (x * 0.0254 * 1000).rounded() / 1000; out["DPIHeight"] = (y * 0.0254 * 1000).rounded() / 1000
+    }
+    for (name, values) in groups where !values.isEmpty { out[name] = values as NSDictionary }
     if let key = file.animation {
         // Files often ask for no delay at all, which every viewer plays at ten frames a second.
         let wait = sr_image_file_frame_duration(file.ref, Int32(frame))
@@ -238,11 +260,13 @@ extension CGImage {
     }
 }
 
-/// Writes PNG, JPEG or an animated GIF. Of the metadata, only the delays and the loop count of a GIF are written.
+/// Writes PNG, JPEG or an animated GIF. PNG and JPEG keep what the properties and tags say about a picture; a GIF keeps its delays and loop count.
 public final class CGImageDestination {
     fileprivate let type: String, count: Int
     fileprivate let write: (Data) -> Bool
-    fileprivate var pending: [(image: CGImage, properties: [String: Any])] = []
+    fileprivate var pending: [(image: CGImage, properties: [String: Any], tags: [CGImageMetadataTag])] = []
+    /// Finished data, when a file is copied without drawing it again.
+    fileprivate var ready: Data?
     fileprivate var properties: [String: Any] = [:]
     fileprivate init?(_ type: CFString, _ count: Int, _ write: @escaping (Data) -> Bool) {
         guard count == 1 && ["public.png", "public.jpeg"].contains(type as String) || count > 0 && type as String == "com.compuserve.gif" else { return nil }
@@ -253,23 +277,68 @@ public func CGImageDestinationCopyTypeIdentifiers() -> CFArray { ["public.png", 
 public func CGImageDestinationCreateWithData(_ data: CFMutableData, _ type: CFString, _ count: Int, _ options: CFDictionary?) -> CGImageDestination? {
     CGImageDestination(type, count) { data.append($0); return true }
 }
+public func CGImageDestinationCreateWithDataConsumer(_ consumer: CGDataConsumer, _ type: CFString, _ count: Int, _ options: CFDictionary?) -> CGImageDestination? {
+    CGImageDestination(type, count) { consumer._put($0) }
+}
 public func CGImageDestinationCreateWithURL(_ url: CFURL, _ type: CFString, _ count: Int, _ options: CFDictionary?) -> CGImageDestination? {
     CGImageDestination(type, count) { (try? $0.write(to: url as URL, options: .atomic)) != nil }
 }
 public func CGImageDestinationSetProperties(_ destination: CGImageDestination, _ properties: CFDictionary?) { destination.properties = properties as? [String: Any] ?? [:] }
 public func CGImageDestinationAddImage(_ destination: CGImageDestination, _ image: CGImage, _ properties: CFDictionary?) {
-    if destination.pending.count < destination.count { destination.pending.append((image, properties as? [String: Any] ?? [:])) }
+    if destination.pending.count < destination.count { destination.pending.append((image, properties as? [String: Any] ?? [:], [])) }
 }
+public func CGImageDestinationAddImageAndMetadata(_ destination: CGImageDestination, _ image: CGImage, _ metadata: CGImageMetadata?, _ options: CFDictionary?) {
+    if destination.pending.count < destination.count { destination.pending.append((image, options as? [String: Any] ?? [:], metadata?.tags.map { $0 } ?? [])) }
+}
+/// What the source says about the image comes along, unless `properties` says otherwise. NSNull there takes something away.
 public func CGImageDestinationAddImageFromSource(_ destination: CGImageDestination, _ source: CGImageSource, _ index: Int, _ properties: CFDictionary?) {
-    guard let image = CGImageSourceCreateImageAtIndex(source, index, nil) else { return }
-    // What the source says about the image comes along, unless `properties` says otherwise.
-    let known = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [String: Any] ?? [:]
-    CGImageDestinationAddImage(destination, image, known.merging(properties as? [String: Any] ?? [:]) { $1 } as NSDictionary)
+    guard destination.pending.count < destination.count, let image = CGImageSourceCreateImageAtIndex(source, index, nil) else { return }
+    var all = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [String: Any] ?? [:], facts = source.facts
+    all["{JFIF}"] = nil
+    for (key, value) in properties as? [String: Any] ?? [:] {
+        if value is NSNull {
+            if key == "{GPS}" { facts.removeLocation() }
+            for inner in (all[key] as? [String: Any] ?? [:]).keys { if let path = Match.path(key, inner) { facts.remove(path) } }
+            all[key] = nil
+        } else if key.hasPrefix("{"), var mine = all[key] as? [String: Any], let new = value as? [String: Any] {
+            for (inner, value) in new {
+                if value is NSNull { mine[inner] = nil; if let path = Match.path(key, inner) { facts.remove(path) } } else { mine[inner] = value }
+            }
+            all[key] = mine
+        } else { all[key] = value }
+    }
+    destination.pending.append((image, all, facts.tags))
+}
+/// Copies a JPEG, PNG or GIF without drawing it again, with other tags. Without kCGImageDestinationMergeMetadata, the given tags replace all others.
+public func CGImageDestinationCopyImageSource(_ destination: CGImageDestination, _ source: CGImageSource, _ options: CFDictionary?, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> Bool {
+    let options = options as? [String: Any] ?? [:]
+    func isOn(_ key: CFString) -> Bool { (options[key as String] as? NSNumber)?.boolValue ?? options[key as String] as? Bool ?? false }
+    guard destination.pending.isEmpty, destination.ready == nil, source.type == destination.type else { return false }
+    var facts = source.facts
+    let given = options[kCGImageDestinationMetadata as String] as? CGImageMetadata
+    if let given {
+        if !isOn(kCGImageDestinationMergeMetadata) { facts = Facts() }
+        if let given = given as? CGMutableImageMetadata { given.removed.sorted().forEach { facts.remove($0) } }
+        for tag in given.tags { facts.remove("\(tag.prefix):\(tag.name)") }
+        facts = Facts(properties: facts.groups, metadata: facts.tags + given.tags)
+    }
+    if let orientation = Exif.double(options[kCGImageDestinationOrientation as String]) { facts.remove("tiff:Orientation"); facts.groups["{TIFF}", default: [:]]["Orientation"] = Int(orientation) }
+    if let date = options[kCGImageDestinationDateTime as String] {
+        let format = DateFormatter(); format.locale = Locale(identifier: "en_US_POSIX"); format.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        if let words = date as? String ?? (date as? Date).map(format.string) { facts.groups["{TIFF}", default: [:]]["DateTime"] = words; facts.groups["{Exif}", default: [:]].merge(["DateTimeOriginal": words, "DateTimeDigitized": words]) { $1 } }
+    }
+    if isOn(kCGImageMetadataShouldExcludeGPS) { facts.removeLocation() }
+    if isOn(kCGImageMetadataShouldExcludeXMP) { facts.tags = [] }
+    let data = destination.type == "com.compuserve.gif" ? source.data : Container.rewritten(source.data, facts)
+    guard let data, destination.write(data) else { return false }
+    destination.ready = data
+    return true
 }
 public func CGImageDestinationFinalize(_ destination: CGImageDestination) -> Bool {
+    if destination.ready != nil { return true }
     guard destination.pending.count == destination.count else { return false }
     let limit = number(destination.pending[0].properties[kCGImageDestinationImageMaxPixelSize as String] ?? destination.properties[kCGImageDestinationImageMaxPixelSize as String])
-    let images = destination.pending.compactMap { limit.map($0.image.redrawn) ?? $0.image }, each = destination.pending.map(\.properties)
+    let images = destination.pending.compactMap { limit.map($0.image.redrawn) ?? $0.image }, each = destination.pending.map(\.properties), tags = destination.pending[0].tags
     destination.pending = []
     guard images.count == destination.count else { return false }
     if destination.type == "com.compuserve.gif" {
@@ -287,5 +356,16 @@ public func CGImageDestinationFinalize(_ destination: CGImageDestination) -> Boo
     }
     let image = images[0], properties = each[0].merging(destination.properties) { mine, _ in mine }
     let quality = number(properties[kCGImageDestinationLossyCompressionQuality as String]) ?? 0.8
-    return image.encoded(jpegQuality: destination.type == "public.jpeg" ? min(max(quality, 0), 1) : nil).map(destination.write) ?? false
+    guard let data = image.encoded(jpegQuality: destination.type == "public.jpeg" ? min(max(quality, 0), 1) : nil) else { return false }
+    var groups = properties.compactMapValues { $0 as? [String: Any] }
+    if let orientation = Exif.double(properties["Orientation"]) { groups["{TIFF}", default: [:]]["Orientation"] = Int(orientation) }
+    if let x = Exif.double(properties["DPIWidth"]), let y = Exif.double(properties["DPIHeight"]) {
+        if destination.type == "public.png" { groups["{PNG}", default: [:]].merge(["XPixelsPerMeter": (x / 0.0254).rounded(), "YPixelsPerMeter": (y / 0.0254).rounded()]) { $1 } }
+        else { groups["{TIFF}", default: [:]].merge(["XResolution": x, "YResolution": y, "ResolutionUnit": 2]) { $1 } }
+    }
+    if groups["{Exif}"]?["PixelXDimension"] != nil { groups["{Exif}"]?["PixelXDimension"] = image.width; groups["{Exif}"]?["PixelYDimension"] = image.height }
+    var facts = Facts(properties: groups, metadata: tags)
+    if (properties[kCGImageMetadataShouldExcludeGPS as String] as? NSNumber)?.boolValue ?? properties[kCGImageMetadataShouldExcludeGPS as String] as? Bool == true { facts.removeLocation() }
+    if (properties[kCGImageMetadataShouldExcludeXMP as String] as? NSNumber)?.boolValue ?? properties[kCGImageMetadataShouldExcludeXMP as String] as? Bool == true { facts.tags = [] }
+    return destination.write(facts.isEmpty ? data : Container.rewritten(data, facts) ?? data)
 }

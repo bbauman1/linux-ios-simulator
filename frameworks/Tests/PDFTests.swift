@@ -47,6 +47,28 @@ let sample: Data = {
         c = Canvas(200, 100); c.context.clip(to: CGRect(x: 0, y: 0, width: 20, height: 100)); c.context.drawPDFPage(first); same(c.at(10, 10), "red", "clip"); same(c.at(30, 10), "clear", "clip")
         let small = first.getDrawingTransform(.mediaBox, rect: CGRect(x: 0, y: 0, width: 100, height: 100), rotate: 0, preserveAspectRatio: true)
         same(CGPoint(x: 200, y: 100).applying(small), CGPoint(x: 100, y: 75), "fits"); same(CGPoint.zero.applying(first.getDrawingTransform(.mediaBox, rect: CGRect(x: 0, y: 0, width: 400, height: 400), rotate: 0, preserveAspectRatio: true)), CGPoint(x: 100, y: 150), "never larger")
+        // Writing
+        let out = NSMutableData()
+        do {
+            var box = CGRect(x: 0, y: 0, width: 200, height: 100)
+            let pdf = CGContext(consumer: CGDataConsumer(data: out)!, mediaBox: &box, nil)!
+            pdf.setFillColor(red: 0, green: 0, blue: 1, alpha: 1); pdf.fill(box)  // before the first page: lost
+            pdf.beginPDFPage(nil); pdf.setFillColor(red: 1, green: 0, blue: 0, alpha: 1); pdf.fill(CGRect(x: 0, y: 0, width: 50, height: 20)); pdf.scaleBy(x: 2, y: 2)
+            pdf.setURL(URL(string: "https://example.com/a")! as NSURL, for: CGRect(x: 10, y: 5, width: 20, height: 10)); pdf.endPDFPage()
+            var tall = CGRect(x: 10, y: 20, width: 60, height: 90); let size = Data(bytes: &tall, count: MemoryLayout<CGRect>.size)
+            pdf.beginPDFPage([kCGPDFContextMediaBox: size as NSData] as NSDictionary); pdf.fill(CGRect(x: 10, y: 20, width: 60, height: 45)); pdf.endPDFPage()
+            same(out.length, 0, "written at the end"); pdf.closePDF(); check(out.length > 100, "written")
+        }
+        let read = CGPDFDocument(CGDataProvider(data: out)!)!; same(read.numberOfPages, 2, "pages written"); same(read.page(at: 1)!.getBoxRect(.mediaBox).size, CGSize(width: 200, height: 100), "size"); same(read.page(at: 2)!.getBoxRect(.mediaBox).size, CGSize(width: 60, height: 90), "a size of its own")
+        func shown(_ page: Int, _ w: Int, _ h: Int, _ x: Int, _ y: Int) -> [UInt8] {
+            let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+            c.setFillColor(red: 1, green: 1, blue: 1, alpha: 1); c.fill(CGRect(x: 0, y: 0, width: w, height: h)); c.drawPDFPage(read.page(at: page)!)
+            let at = c.data!.assumingMemoryBound(to: UInt8.self) + ((h - 1 - y) * w + x) * 4; return [at[0], at[1], at[2]]
+        }
+        same(shown(1, 200, 100, 10, 10), [255, 0, 0], "drawn from the bottom"); same(shown(1, 200, 100, 100, 50), [255, 255, 255], "blank elsewhere"); same(shown(2, 60, 90, 30, 10), [0, 0, 0], "a new page starts afresh, at its own origin"); same(shown(2, 60, 90, 30, 80), [255, 255, 255], "above it")
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent("written-\(ProcessInfo.processInfo.processIdentifier).pdf")
+        do { let pdf = CGContext(file as NSURL, mediaBox: nil, nil)!; pdf.beginPage(mediaBox: nil); pdf.endPage() }
+        same(CGPDFDocument(file as NSURL)?.page(at: 1)?.getBoxRect(.mediaBox).size, CGSize(width: 612, height: 792), "closed when the context goes away; US Letter"); try? FileManager.default.removeItem(at: file)
         finish("PDF in Core Graphics")
     }
 }

@@ -18,9 +18,6 @@ extension CGContext {
   public func showTextAtPoint(x: CGFloat, y: CGFloat, string: UnsafePointer<CChar>, length: Int) { _idle() }
   public func setFlatness(_ a: CGFloat) { _idle() }
   public func setRenderingIntent(_ a: CGColorRenderingIntent) { _idle() }
-  public func addDestination(_ a: CFString, at: CGPoint) { _idle() }
-  public func setDestination(_ a: CFString, for b: CGRect) { _idle() }
-  public func setURL(_ a: CFURL, for b: CGRect) { _idle() }
   public func addDocumentMetadata(_ a: CFData?) { _idle() }
   public func draw(_ a: CGImage, in b: CGRect, by: CGToneMapping, options: CFDictionary? = nil) -> Bool { _idle(); return false }
   public func resetClip() { _idle() }
@@ -108,9 +105,6 @@ public struct CGPDFDictionaryRef: RawRepresentable, Hashable, @unchecked Sendabl
   public let rawValue: OpaquePointer
   public init(rawValue: OpaquePointer) { self.rawValue = rawValue }
   public init(_ rawValue: OpaquePointer) { self.rawValue = rawValue }
-}
-public struct CGDataConsumerCallbacks: @unchecked Sendable {
-  public init() {  }
 }
 public struct CGDataProviderSequentialCallbacks: @unchecked Sendable {
   public var version: UInt32 = 0
