@@ -14,6 +14,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <optional>
 
 namespace {
 // The loops below are compiled for several generations of CPUs, and work on one color at a time, so that they handle 8 or 16 pixels at once.
@@ -48,12 +50,41 @@ SR_CLONES void add_remapped(const uint32_t *__restrict row, int n, const float *
         }
     }
 }
-SR_CLONES void add_scaled(float *__restrict to, const float *__restrict from, float weight, int n) {
-    for (int i = 0; i < n; i++) to[i] += weight * from[i];
+SR_CLONES void mix_row(float *__restrict to, const float *__restrict a, const float *__restrict b, float t, float amount, int n) {
+    for (int x = 0; x < n; x++) to[x] = std::min(std::max((1 - amount) * to[x] + amount * (a[x] + t * (b[x] - a[x])), 0.0f), 255.0f);
 }
 SR_CLONES void widen_row(float *__restrict to, int n, const float *__restrict from, const int *__restrict at, const int *__restrict next, const float *__restrict t) {
     for (int x = 0; x < n; x++) to[x] = from[at[x]] + t[x] * (from[next[x]] - from[at[x]]);
 }
+// Rows of `count` cells of N pixels: their averages, and back to full size. With N known, the compiler can use vector instructions.
+template <int N> inline __attribute__((always_inline)) void average(float *__restrict to, const float *__restrict from, float weight, int count) {
+    for (int c = 0; c < count; c++) {
+        float sum = 0;
+        for (int k = 0; k < N; k++) sum += from[N * c + k];
+        to[c] = sum * weight;
+    }
+}
+template <int N> inline __attribute__((always_inline)) void widen_cells(float *__restrict to, const float *__restrict from, int count) {
+    for (int c = 1; c < count - 1; c++)
+        for (int k = 0; k < N; k++) {
+            const float t = (k + 0.5f) / N - 0.5f;  // from the middle of the cell
+            to[N * c + k] = from[c] + (t < 0 ? -t : t) * (from[t < 0 ? c - 1 : c + 1] - from[c]);
+        }
+}
+SR_CLONES void average_row(float *__restrict to, const float *__restrict from, int cell, float weight, int count) {
+    if (cell == 3) return average<3>(to, from, weight, count);
+    if (cell == 2) return average<2>(to, from, weight, count);
+    for (int c = 0; c < count; c++) {
+        float sum = 0;
+        for (int x = c * cell; x < (c + 1) * cell; x++) sum += from[x];
+        to[c] = sum * weight;
+    }
+}
+SR_CLONES void widen_inner(float *__restrict to, const float *__restrict from, int cell, int count) {
+    if (cell == 3) widen_cells<3>(to, from, count);
+    else widen_cells<2>(to, from, count);
+}
+SR_CLONES void add_row(float *__restrict to, const float *__restrict from, int n) { for (int x = 0; x < n; x++) to[x] += from[x]; }
 // Blends two rows, each with the three colors one after the other.
 SR_CLONES void write_row(uint32_t *__restrict to, int n, const float *__restrict a, const float *__restrict b, float t, int red, int blue) {
     for (int x = 0; x < n; x++) {
@@ -77,70 +108,117 @@ struct Planes {
     Planes(int w, int h) : w(w), h(h), data((size_t)3 * w * h) {}
     float *row(int k, int y) { return &data[((size_t)k * h + y) * w]; }
 };
-// Gaussian over the rows, with the weights that fall outside left out.
-void blur_rows(Planes &from, Planes &to, const std::vector<float> &g) {
-    const int reach = (int)g.size() - 1;
-    in_bands(from.h, (int64_t)from.data.size() * reach / 4, [&](int first, int last) { for (int y = first; y < last; y++) {
-        const int a = std::max(0, y - reach), b = std::min(from.h - 1, y + reach);
-        float total = 0;
-        for (int j = a; j <= b; j++) total += g[std::abs(y - j)];
-        for (int k = 0; k < 3; k++) {
-            std::fill_n(to.row(k, y), to.w, 0.0f);
-            for (int j = a; j <= b; j++) add_scaled(to.row(k, y), from.row(k, j), g[std::abs(y - j)] / total, from.w);
-        }
-    } });
-}
-Planes turned(Planes &p) {
-    Planes out(p.h, p.w);
-    // In columns, so that each core writes rows of its own.
-    in_bands(p.w, (int64_t)p.data.size(), [&](int first, int last) {
-        for (int k = 0; k < 3; k++) for (int y = 0; y < p.h; y++) {
-            const float *from = p.row(k, y);
-            for (int x = first; x < last; x++) out.row(k, x)[y] = from[x];
-        }
-    });
-    return out;
-}
-
-// Blurs by s of its own cells.
-void blur_planes(Planes &p, float s) {
+// A Gaussian of s cells, up to 3 s away.
+std::vector<float> gaussian(float s) {
     std::vector<float> g((size_t)std::ceil(3 * s) + 1);
     for (size_t i = 0; i < g.size(); i++) g[i] = std::exp(-0.5f * i * i / (s * s));
-    Planes side = turned(p), done(p.h, p.w);
-    blur_rows(side, done, g);
-    side = turned(done);
-    blur_rows(side, p, g);
+    return g;
 }
+// to[x] = the sum of weight[j] * rows[j][x]. With vectors spelled out, because the compiler turns the loops the wrong way around.
+typedef float Sixteen __attribute__((vector_size(64)));
+SR_CLONES void weigh(float *__restrict to, const float *const *__restrict rows, const float *__restrict weight, int count, int n) {
+    int x = 0;
+    for (; x + 64 <= n; x += 64) {
+        Sixteen a{}, b{}, c{}, d{}, v[4];
+        for (int j = 0; j < count; j++) {
+            std::memcpy(v, rows[j] + x, sizeof v);
+            const float k = weight[j];
+            a += v[0] * k, b += v[1] * k, c += v[2] * k, d += v[3] * k;
+        }
+        v[0] = a, v[1] = b, v[2] = c, v[3] = d;
+        std::memcpy(to + x, v, sizeof v);
+    }
+    for (; x < n; x += 16) {
+        const size_t bytes = (size_t)std::min(16, n - x) * sizeof(float);
+        Sixteen a{}, v{};
+        for (int j = 0; j < count; j++) {
+            if (bytes == sizeof v) std::memcpy(&v, rows[j] + x, sizeof v); else std::memcpy(&v, rows[j] + x, bytes);
+            a += v * weight[j];
+        }
+        std::memcpy(to + x, &a, bytes);
+    }
+}
+// Blurs rows along their length and columns along theirs, with the weights that fall outside left out.
+struct Blur {
+    std::vector<float> g, whole, share;  // `whole`: both sides; `share`: 1 / what falls inside, for each column
+    int reach;
+    Blur(float s, int w) : g(gaussian(s)), share((size_t)w), reach((int)g.size() - 1) {
+        for (int j = -reach; j <= reach; j++) whole.push_back(g[(size_t)std::abs(j)]);
+        for (int x = 0; x < w; x++) share[(size_t)x] = 1 / inside(x, w);
+    }
+    float inside(int at, int n) const {
+        float total = 0;
+        for (int j = std::max(0, at - reach); j <= std::min(n - 1, at + reach); j++) total += g[(size_t)std::abs(at - j)];
+        return total;
+    }
+    void along(Planes &from, Planes &to, int y) const {
+        static thread_local std::vector<float> padded;
+        static thread_local std::vector<const float *> rows;
+        padded.assign((size_t)(from.w + 2 * reach), 0);
+        rows.resize(whole.size());
+        for (size_t j = 0; j < rows.size(); j++) rows[j] = padded.data() + j;
+        for (int k = 0; k < 3; k++) {
+            std::copy_n(from.row(k, y), from.w, padded.begin() + reach);
+            float *out = to.row(k, y);
+            weigh(out, rows.data(), whole.data(), (int)rows.size(), from.w);
+            for (int x = 0; x < from.w; x++) out[x] *= share[(size_t)x];
+        }
+    }
+    void across(Planes &from, Planes &to, int y) const {
+        static thread_local std::vector<const float *> rows;
+        static thread_local std::vector<float> weights;
+        const int a = std::max(0, y - reach), b = std::min(from.h - 1, y + reach);
+        const float total = inside(y, from.h);
+        rows.resize((size_t)(b - a + 1));
+        weights.resize(rows.size());
+        for (int j = a; j <= b; j++) weights[(size_t)(j - a)] = g[(size_t)std::abs(y - j)] / total;
+        for (int k = 0; k < 3; k++) {
+            for (int j = a; j <= b; j++) rows[(size_t)(j - a)] = from.row(k, j);
+            weigh(to.row(k, y), rows.data(), weights.data(), (int)rows.size(), from.w);
+        }
+    }
+};
 // Where pixel i of a picture lies between cells of `cell` pixels.
 void place(int i, int cell, int cells, int &at, int &next, float &t) {
     float p = std::clamp((i + 0.5f) / cell - 0.5f, 0.0f, (float)(cells - 1));
     at = std::min((int)p, cells - 1), next = std::min(at + 1, cells - 1), t = p - at;
 }
+// Averages of cells along a row of w values that is a sum of `rows` rows. The last cell may be narrower.
+void average_line(float *to, const float *from, int w, int cell, int rows) {
+    const int whole = w / cell, rest = w - whole * cell;
+    average_row(to, from, cell, 1 / (float)(rows * cell), whole);
+    if (rest) average_row(to + whole, from + whole * cell, rest, 1 / (float)(rows * rest), 1);
+}
 // The average of every n by n cells.
 Planes shrunk(Planes &p, int n) {
     Planes out((p.w + n - 1) / n, (p.h + n - 1) / n);
-    for (int k = 0; k < 3; k++) for (int y = 0; y < p.h; y++) {
-        const float *from = p.row(k, y);
-        float *to = out.row(k, y / n);
-        const float rows = (float)(std::min(p.h, (y / n + 1) * n) - y / n * n);
-        for (int x = 0; x < p.w; x++) to[x / n] += from[x] / (rows * (float)(std::min(p.w, (x / n + 1) * n) - x / n * n));
+    std::vector<float> sum((size_t)p.w);
+    for (int k = 0; k < 3; k++) for (int y = 0; y < out.h; y++) {
+        const int first = y * n, last = std::min(p.h, first + n);
+        std::fill(sum.begin(), sum.end(), 0.0f);
+        for (int i = first; i < last; i++) add_row(sum.data(), p.row(k, i), p.w);
+        average_line(out.row(k, y), sum.data(), p.w, n, last - first);
     }
     return out;
 }
-void mix_in(Planes &p, Planes &wide, int cell, float amount) {
-    std::vector<int> at(p.w), next(p.w);
-    std::vector<float> t(p.w);
-    for (int x = 0; x < p.w; x++) place(x, cell, wide.w, at[x], next[x], t[x]);
-    in_bands(p.h, (int64_t)p.data.size(), [&](int first, int last) { std::vector<float> a(p.w), b(p.w); for (int k = 0; k < 3; k++) for (int y = first; y < last; y++) {
+// Blends `amount` of a wider blur, in cells of `cell`, into row y.
+struct Mixer {
+    Planes wide;  // at full width
+    int cell;
+    float amount;
+    Mixer(Planes &from, int cell, float amount, int w) : wide(w, from.h), cell(cell), amount(amount) {
+        std::vector<int> at((size_t)w), next((size_t)w);
+        std::vector<float> t((size_t)w);
+        for (int x = 0; x < w; x++) place(x, cell, from.w, at[(size_t)x], next[(size_t)x], t[(size_t)x]);
+        for (int k = 0; k < 3; k++) for (int y = 0; y < from.h; y++) widen_row(wide.row(k, y), w, from.row(k, y), at.data(), next.data(), t.data());
+    }
+    void operator()(Planes &p, int y) {
         int above, below;
-        float ty;
-        place(y, cell, wide.h, above, below, ty);
-        widen_row(a.data(), p.w, wide.row(k, above), at.data(), next.data(), t.data());
-        widen_row(b.data(), p.w, wide.row(k, below), at.data(), next.data(), t.data());
-        float *to = p.row(k, y);
-        for (int x = 0; x < p.w; x++) to[x] = std::clamp((1 - amount) * to[x] + amount * (a[x] + ty * (b[x] - a[x])), 0.0f, 255.0f);
-    } });
-}
+        float t;
+        place(y, cell, wide.h, above, below, t);
+        for (int k = 0; k < 3; k++) mix_row(p.row(k, y), wide.row(k, above), wide.row(k, below), t, amount, p.w);
+    }
+};
 
 void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint origin, SkBitmap &out, float sigma) {
     const int red = out.colorType() == kRGBA_8888_SkColorType ? 0 : 16, blue = 16 - red;
@@ -154,7 +232,10 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
         curve[i] = 255 * (float)(material.curve[n] + (x - n) * (material.curve[n + 1] - material.curve[n]));
     }
     // Remapped colors, averaged over cells. The backdrop may not cover everything; the rest counts as black.
-    Planes small(cw, ch);
+    // Averaging over cells and blending between them already blurs a little.
+    const bool blurred = sigma > 0.3f;
+    const Blur blur(blurred ? std::sqrt(sigma * sigma - (cell * cell - 1) / 4.0f) / cell : 1, cw);
+    Planes small(cw, ch), side(blurred ? cw : 0, blurred ? ch : 0);
     const int left = std::clamp(origin.x(), 0, w), right = std::clamp(origin.x() + in.width(), left, w);
     in_bands(ch, (int64_t)w * h, [&](int first, int last) { Planes sums(w, 1); std::vector<uint32_t> padded(w); for (int cy = first; cy < last; cy++) {
         std::fill(sums.data.begin(), sums.data.end(), 0.0f);
@@ -169,29 +250,28 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
             }
             add_remapped(row, w, curve, (float)material.chroma, two ? -1e6f : 0, two ? 1e6f : 255, red, blue, sums.row(0, 0), sums.row(1, 0), sums.row(2, 0));
         }
-        for (int k = 0; k < 3; k++) {
-            const float *from = sums.row(k, 0);
-            float *to = small.row(k, cy);
-            for (int cx = 0; cx < cw; cx++) {
-                const int x0 = cx * cell, x1 = std::min(w, x0 + cell);
-                float sum = 0;
-                for (int x = x0; x < x1; x++) sum += from[x];
-                to[cx] = sum / (float)((y1 - y0) * (x1 - x0));
-            }
-        }
+        for (int k = 0; k < 3; k++) average_line(small.row(k, cy), sums.row(k, 0), w, cell, y1 - y0);
+        if (blurred) blur.along(small, side, cy);
     } });
-    if (sigma > 0.3f) {
-        // Averaging over cells and blending between them already blurs a little.
-        const float s = std::sqrt(sigma * sigma - (cell * cell - 1) / 4.0f) / cell;
+    if (blurred) {
+        std::optional<Mixer> mixer;
         if (two) {
             // From an even smaller copy.
             const float reach = sigma * (float)(material.wide_radius / material.blur_radius) / cell;
             const int n = std::clamp((int)(reach / 3), 1, 32);
             Planes wide = shrunk(small, n);
-            blur_planes(wide, std::sqrt(reach * reach - (n * n - 1) / 4.0f) / n);
-            blur_planes(small, s);
-            mix_in(small, wide, n, (float)material.wide_amount);
-        } else blur_planes(small, s);
+            const Blur far(std::sqrt(reach * reach - (n * n - 1) / 4.0f) / n, wide.w);
+            Planes half(wide.w, wide.h);
+            for (int y = 0; y < wide.h; y++) far.along(wide, half, y);
+            for (int y = 0; y < wide.h; y++) far.across(half, wide, y);
+            mixer.emplace(wide, n, (float)material.wide_amount, cw);
+        }
+        in_bands(ch, (int64_t)small.data.size() * blur.reach / 4, [&](int first, int last) {
+            for (int y = first; y < last; y++) {
+                blur.across(side, small, y);
+                if (mixer) (*mixer)(small, y);
+            }
+        });
     } else if (two) for (float &v : small.data) v = std::clamp(v, 0.0f, 255.0f);
     // Back to full size.
     std::vector<int> at(w), next(w);
@@ -202,7 +282,14 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
     Planes above(w, 1), below(w, 1);
     int have_above = -1, have_below = -1;
     auto widen = [&](Planes &to, int row) {
-        for (int k = 0; k < 3; k++) widen_row(to.row(k, 0), w, small.row(k, row), at.data(), next.data(), t.data());
+        const int inner = cell == 2 || cell == 3 ? w / cell - 1 : 0;  // all but the first cell and the last
+        for (int k = 0; k < 3; k++) {
+            float *out = to.row(k, 0), *from = small.row(k, row);
+            const int done = inner > 1 ? inner * cell : 0, start = done ? cell : 0;
+            if (done) widen_inner(out, from, cell, inner + 1);
+            widen_row(out, start, from, at.data(), next.data(), t.data());
+            widen_row(out + done, w - done, from, at.data() + done, next.data() + done, t.data() + done);
+        }
     };
     for (int y = first; y < last; y++) {
         int a, b;

@@ -88,6 +88,7 @@ for another compiler.
 | CFNetwork, Accounts | The system's proxy settings; an account store that is empty, as since iOS 11 | |
 | PushKit, AdServices | Registries and attribution that never get a token, as in Apple's simulator | |
 | AVKit | `AVPlayerViewController` with simple controls, SwiftUI's `VideoPlayer`, `AVRoutePickerView` | Picture in picture, which apps are told isn't supported |
+| SceneKit | Nodes, geometry (every basic shape, `SCNText`, `SCNShape`, your own vertices), materials with textures and normal maps (Blinn, Phong, Lambert, constant, physically based), lights with shadows, fog, cameras, constraints, actions, transactions, Core Animation's basic and keyframe animations, hit tests, camera control, `SCNRenderer`, `.obj` files, SwiftUI's `SceneView`. Drawn on the CPU | `.scn` and `.dae` files, physics, particles, sound, shader modifiers, skeletons and morphing, reflections, sky boxes, depth of field and the other camera effects. Looks were written from the documentation and not compared with Apple's |
 | SpriteKit | Nodes, sprites, shapes, labels, actions, physics with contacts, joints and fields (Box2D), particles, crop and effect nodes, cameras, textures and `.atlas` folders, transitions, touches, `.sks` scenes and particle files, SwiftUI's `SpriteView`. Drawn on the CPU | Tile maps, lights, shaders and filters of effect nodes, warps, sound; actions stored in scene files |
 | MediaPlayer | An empty music library, players that keep queue, state and time without sound (they need `SIM_MUSIC=authorized`), now playing info, remote commands, `MPVolumeView` | Sound, sending remote commands |
 | CoreText | Fonts, descriptors, the font manager, lines, runs, truncation, justification, typesetters and frames, on the renderer | Vertical text, font features and variations, cascade lists. Tables, glyph counts and units per em are only known for fonts that the app brings along. Run delegates are never freed, because Linux Foundation leaks the attributes of attributed strings |
@@ -146,6 +147,7 @@ for another compiler.
 - **Speech.** `SIM_SPEECH="open the door"` is what a listener hears, one word each fifth of a second once the app sends sound.
   `SIM_SPEECH=deny` refuses permission.
 - **Calendars.** `SIM_CALENDAR=deny|write-only` changes the answer to the question for access.
+- **Health.** `SIM_HEALTH=deny` refuses what an app asks to write. As on a phone, the app isn't told what it may not read.
 - **iCloud.** `SIM_ICLOUD=1` signs in to a stand-in that keeps its records in the app's `Library/Caches/CloudKit`, and
   `SIM_ICLOUD=<folder>` keeps them there, so that they outlive the app. Without it there is no account, as in a new simulator.
 - **Devices nearby.** All apps of one user on a machine are near each other. `SIM_NEARBY=<folder>` makes a group of its own, and
@@ -167,7 +169,7 @@ for another compiler.
   `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.
 - WebKit starts the Chromium that `$SIM_BROWSER` names, or Playwright's in `/opt/pw-browsers/chromium`, or `chromium`, `chromium-browser` or `google-chrome` on the `PATH`. Without one, a web view says so and loads fail
   with `NSURLErrorResourceUnavailable`. `SIM_WEB_LOG=1` prints what the two say to each other. Its data stays in the app's own `Library/WebKit`.
-- Modules that need UIKit (WebKit, Photos and the UIKit half of PhotosUI, MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI, AVFoundation, AVKit, SpriteKit) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
+- Modules that need UIKit (WebKit, Photos and the UIKit half of PhotosUI, MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI, AVFoundation, AVKit, SpriteKit, SceneKit) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
   which `uikit-bridge/scripts/build.sh` runs at its end. `scripts/test-on-uikit.sh` with the same folder tests them.
 - **SwiftData's store** is an SQLite file with a table for each model and a column for each property, not Apple's format. A fetch
   reads the whole table and applies the predicate in memory. A model's identifier is final when it is inserted, not when it is saved.

@@ -173,11 +173,8 @@ int pthread_threadid_np(const void *thread, uint64_t *identifier);
 char *strnstr(const char *text, const char *part, size_t length);
 
 // MARK: Extended attributes. The Swift half gives these their Apple names, which glibc uses for other parameters.
-#undef XATTR_CREATE
-#undef XATTR_REPLACE
+// It also has XATTR_CREATE and XATTR_REPLACE: as macros here they would break glibc's <sys/xattr.h>, if that is read later.
 #define XATTR_NOFOLLOW 1
-#define XATTR_CREATE 2
-#define XATTR_REPLACE 4
 #define XATTR_MAXNAMELEN 127
 #define ENOATTR ENODATA
 ssize_t sim_getxattr(const char *path, int file, const char *name, void *value, size_t size, uint32_t position, int options);
