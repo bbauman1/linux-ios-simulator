@@ -1,20 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 304,
-   "branch": "telegram/compare-fixes",
-   "sha": "157f7658d6ee60771bce3f7836b56fc3738e7991",
-   "title": "Fix status bar height, corner radii, masks, blur filters, tints and wide-gamut colours found by a pixel comparison",
-   "since": 1798616750.313895
-  },
-  {
-   "pr": 308,
-   "branch": "rendering/engine",
-   "sha": "e8424be73f86f976caf6299f48d4d2d1301c0232",
-   "title": "Work out only some rows of large, soft shader effects",
-   "since": 1798617415.9439397
-  },
-  {
    "pr": 309,
    "branch": "uikit-bridge/tabs",
    "sha": "65c57117aba85a562b0fb15a3bc7dbd3ec7d6ecc",
@@ -23,14 +9,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "64d6ccee",
-  "prs": [
-   304,
-   308
-  ],
-  "since": 1798617841.958923,
-  "beat": 1798618213.0302157
- },
+ "test": null,
  "limit": null
 }
