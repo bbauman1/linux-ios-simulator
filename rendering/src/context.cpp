@@ -230,6 +230,24 @@ SkSamplingOptions sampling(int f) {
 // Images already scaled to the pixels they cover, most recently used first. Scaling a photo takes far longer than copying it,
 // and most images are drawn again at the same size in the next frame.
 namespace {
+// A part of an image scaled to `at`, on several cores where it is large. `area` counts as `at` does.
+sk_sp<SkImage> scaled_part(const SkImage *full, const SkRect &at, const SkIRect &area, const SkSamplingOptions &smp, bool solid, bool smooth) {
+    auto info = rgba_info(area.width(), area.height());
+    auto surface = SkSurfaces::Raster(solid ? info.makeAlphaType(kOpaque_SkAlphaType) : info);
+    SkPixmap all;
+    if (!surface || !surface->peekPixels(&all)) return nullptr;
+    SkPaint paint;
+    paint.setAntiAlias(smooth);
+    const int rows = (int64_t)area.width() * area.height() > 200000 ? 96 : area.height();
+    in_parallel((area.height() + rows - 1) / rows, [&](int i) {
+        SkPixmap band;
+        if (!all.extractSubset(&band, SkIRect::MakeXYWH(0, i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
+        auto s = SkSurfaces::WrapPixels(band);
+        s->getCanvas()->translate((float)-area.left(), (float)(-area.top() - i * rows));
+        s->getCanvas()->drawImageRect(full, at, smp, &paint);
+    });
+    return surface->makeImageSnapshot();
+}
 class ScaledImages {
 public:
     struct Key {
@@ -239,8 +257,10 @@ public:
         bool operator==(const Key &o) const { return image == o.image && x == o.x && y == o.y && w == o.w && h == o.h && smooth == o.smooth && all == o.all; }
     };
     // The scaled image, or null the first time, so that images which change size in every frame leave no copies.
-    // An image that moves is at another part of a pixel in every frame. It gets the nearest quarter, which changes `key`.
-    sk_sp<SkImage> find(Key &key, const SkImage *full, const SkSamplingOptions &smp) {
+    // An image that moves is at another part of a pixel in every frame. It gets the nearest quarter, which changes `key`, or for a
+    // large one the nearest pixel, which can also change `corner`, where the copy goes. Copies of those for each quarter would push
+    // each other out.
+    sk_sp<SkImage> find(Key &key, SkPoint &corner, const SkImage *full, const SkSamplingOptions &smp) {
         {
             std::lock_guard<std::mutex> hold(lock);
             const uint64_t now = frames_begun();
@@ -258,7 +278,8 @@ public:
             if (!still) {
                 auto quarter = [](float v) { return std::min(std::round(v * 4) / 4, 0.75f); };
                 const Key exactly = key;
-                key.x = quarter(key.x), key.y = quarter(key.y);
+                if (key.w * key.h > 5e5f) corner.offset(std::round(key.x), std::round(key.y)), key.x = key.y = 0;
+                else key.x = quarter(key.x), key.y = quarter(key.y);
                 const bool shifted = !(key == exactly);
                 const bool before = seen(key);
                 Entry &near = entries.front();
@@ -270,12 +291,8 @@ public:
         }
         const int w = (int)std::ceil(key.x + key.w), h = (int)std::ceil(key.y + key.h);
         const bool solid = full->isOpaque() && key.x + key.w == w && key.y + key.h == h && key.x == 0 && key.y == 0;
-        auto surface = SkSurfaces::Raster(solid ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h));
-        if (!surface) return nullptr;
-        SkPaint paint;
-        paint.setAntiAlias(key.smooth);
-        surface->getCanvas()->drawImageRect(full, SkRect::MakeXYWH(key.x, key.y, key.w, key.h), smp, &paint);
-        auto scaled = surface->makeImageSnapshot();
+        auto scaled = scaled_part(full, SkRect::MakeXYWH(key.x, key.y, key.w, key.h), SkIRect::MakeWH(w, h), smp, solid, key.smooth);
+        if (!scaled) return nullptr;
         std::lock_guard<std::mutex> hold(lock);
         for (auto &e : entries) if (e.key == key && !e.scaled) { e.scaled = scaled; bytes += size(e); break; }
         trim();
@@ -338,7 +355,7 @@ public:
             SkIRect area = want.makeOutset(160, 160);
             if (area.intersect(all) && (int64_t)area.width() * area.height() < 8000000) {
                 e.made = now;
-                e.part = {area, make(full, SkRect::MakeXYWH(x, y, e.w, e.h), area, smp)};
+                e.part = {area, scaled_part(full, SkRect::MakeXYWH(x, y, e.w, e.h), area, smp, full->isOpaque(), false)};
                 size_t bytes = 0;
                 for (auto &o : entries) if (o.part.pixels && (bytes += (size_t)o.part.area.width() * o.part.area.height() * 4) > (size_t)80 << 20) o.part = {};
             }
@@ -350,20 +367,6 @@ public:
 
 private:
     struct Entry { uint32_t id; float x, y, w, h; SkPoint place = {NAN, NAN}; uint64_t frame = 0, moved = 0, made = 0; Part part = {}; };
-    static sk_sp<SkImage> make(const SkImage *full, const SkRect &at, const SkIRect &area, const SkSamplingOptions &smp) {
-        auto surface = SkSurfaces::Raster(full->isOpaque() ? rgba_info(area.width(), area.height()).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(area.width(), area.height()));
-        SkPixmap all;
-        if (!surface || !surface->peekPixels(&all)) return nullptr;
-        constexpr int rows = 96;
-        in_parallel((area.height() + rows - 1) / rows, [&](int i) {
-            SkPixmap band;
-            if (!all.extractSubset(&band, SkIRect::MakeXYWH(0, i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
-            auto s = SkSurfaces::WrapPixels(band);
-            s->getCanvas()->translate((float)-area.left(), (float)(-area.top() - i * rows));
-            s->getCanvas()->drawImageRect(full, at, smp);
-        });
-        return surface->makeImageSnapshot();
-    }
     std::mutex lock;
     std::list<Entry> entries;
 };
@@ -521,9 +524,11 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
             }
         }
         if (resized && w >= 1 && h >= 1 && w * h < 4e6f && !canvas->quickReject(r)) {
-            const float left = std::floor(x), top = std::floor(y);
+            float left = std::floor(x), top = std::floor(y);
+            SkPoint corner = {left, top};
             ScaledImages::Key key{image->uniqueID(), x - left, y - top, w, h, paint.isAntiAlias(), smp.mipmap != SkMipmapMode::kNone};
-            if (auto scaled = cache.find(key, image, smp)) {
+            if (auto scaled = cache.find(key, corner, image, smp)) {
+                left = corner.x(), top = corner.y();
                 canvas->save();
                 canvas->setMatrix(SkMatrix::Translate(left, top));
                 SkPixmap all, part;

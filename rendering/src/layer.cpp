@@ -608,9 +608,10 @@ struct Renderer {
                 SkPaint paint;
                 paint.setAntiAlias(true);
                 paint.setColor4f(sk(c));
-                // Skia looks no more than 128 pixels past the clip, which cuts wide blurs off.
+                // Skia looks no more than 128 pixels past the clip, which cuts wide blurs off. And for large shapes its blur is slow.
                 const SkMatrix m = canvas->getLocalToDeviceAs3x3();
-                const bool wide = 3 * sigma * std::sqrt(std::fabs(m.getScaleX() * m.getScaleY() - m.getSkewX() * m.getSkewY())) > 128;
+                const float area = std::fabs(m.getScaleX() * m.getScaleY() - m.getSkewX() * m.getSkewY());
+                const bool wide = 3 * sigma * std::sqrt(area) > 128 || (sigma > 0 && area * cast.getBounds().width() * cast.getBounds().height() > 500000);
                 if (sigma > 0 && !wide) paint.setMaskFilter(SkMaskFilter::MakeBlur(kNormal_SkBlurStyle, sigma));
                 canvas->save();
                 canvas->translate((float)o[0], (float)o[1]);

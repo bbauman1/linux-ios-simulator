@@ -184,6 +184,28 @@ public:
         at.resize(n), t.resize(n);
         for (int x = 0; x < n; x++) spot(left + x, left_, x_.cell, w_, at[x], t[x]);
     }
+    // The columns of row y between which all pixels are the same, if there are many
+    std::pair<int, int> even(int y) const {
+        int cy, first = 0, last = 0;
+        float ty;
+        spot(y, top_, y_.cell, h_, cy, ty);
+        const float *a = &small_[(size_t)cy * w_];
+        for (int from = 0; from < w_;) {
+            int x = from + 1;
+            for (; x < w_; x++) {
+                bool same = true;
+                for (int k = 0; k < n_ && same; k++) {
+                    const float *b = a + (size_t)k * h_ * w_;
+                    same = std::fabs(b[x] - b[from]) < 0.004f && std::fabs(b[w_ + x] - b[w_ + from]) < 0.004f;
+                }
+                if (!same) break;
+            }
+            if (x - from > last - first) first = from, last = x;
+            from = x;
+        }
+        if ((last - first - 1) * x_.cell < 64) return {0, 0};
+        return {left_ + first * x_.cell + x_.cell, left_ + last * x_.cell - x_.cell};
+    }
     // Row y, one channel after the other: `n` pixels from the one at `first` in `at` and `t`
     void row(int y, int first, int n, const std::vector<int> &at, const std::vector<float> &t, std::vector<float> &between, float *out) const {
         int cy;
@@ -274,12 +296,28 @@ public:
         if (shadow.first < shadow.second) first = n ? std::min(first, shadow.first) : shadow.first, last = n ? std::max(last, shadow.second) : shadow.second;
         if (whole) std::fill_n(to, w, 0u);
         else std::fill(to + first, to + last, 0u);
-        auto under = [&](int x, int end) {
-            x = std::max(x, shadow.first), end = std::min(end, shadow.second);
+        std::pair<int, int> same = {0, 0};
+        if (shadow.second - shadow.first > 200) {
+            same = soft_.even(from_.top() + y);
+            same.first -= from_.left(), same.second -= from_.left();
+        }
+        auto write = [&](int x, int end) {
             if (x >= end) return;
             soft_.row(from_.top() + y, x, end - x, columns_, t_, between_, values_.data());
             if (shade_) write_shadow(to + x, values_.data(), color_.data(), end - x);
             else write_blurred(to + x, values_.data(), end - x);
+        };
+        auto under = [&](int x, int end) {
+            x = std::max(x, shadow.first), end = std::min(end, shadow.second);
+            if (x >= end) return;
+            const int l = std::max(x, same.first), r = std::min(end, same.second);
+            if (r - l > 32) {
+                // One pixel stands for all of them.
+                write(x, l + 1), write(r, end);
+                std::fill(to + l + 1, to + r, to[l]);
+            } else {
+                write(x, end);
+            }
         };
         if (a == b) {
             under(0, w);
