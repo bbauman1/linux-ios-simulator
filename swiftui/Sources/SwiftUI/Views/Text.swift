@@ -238,6 +238,8 @@ extension View {
         public var source: ImageSource, drawing: ImageDrawing
         /// Baseline is measured up from the bottom edge.
         public var size: CGSize, baseline: CGFloat
+        /// Keeps its place in the text without being drawn.
+        public var isInvisible = false
     }
     public var runs: [Run]
     /// Sets the line height when there are no runs.

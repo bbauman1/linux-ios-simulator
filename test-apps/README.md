@@ -181,3 +181,6 @@ scripts/capture.py --app 01-hello
 ```
 
 `project.yml` is the XcodeGen source for each `.xcodeproj`; `scripts/new_app.sh` writes it. Linux only needs the `.xcodeproj`.
+
+`canvas-probe` is one screen of 40 cells: text and icons painted with gradients and a shader, and most of what `Canvas` can draw.
+`scripts/capture_canvas.sh` writes `canvas-probe/reference/iphone16-ios18.0/canvas-<light|dark>.png`.
