@@ -2,26 +2,33 @@
 """Merges the current branch into main through a pull request, after testing it together with the latest main.
 
 usage: scripts/merge.sh "<title>" <file with the description>    waits until the branch is merged or refused
-       scripts/merge.sh --queue                                  shows what is waiting
+       scripts/merge.sh --queue                                  shows what is waiting and what is being tested
+       scripts/merge.sh --work                                   tests for others until nothing waits
+       scripts/merge.sh --first <number>                         moves a pull request to the front
 
-Several people merge at the same time, and a test takes minutes. So pull requests wait in a queue, and one
-machine at a time tests all of them together and merges them. If that test fails, smaller groups are tested.
-The queue is the file queue.json on the branch merge-queue. Whoever waits also does the testing when it is
-their turn, in a checkout of its own (.sim/merge), so you can go on working in yours.
+Several people merge at the same time, and a test takes minutes. So pull requests wait in a queue, and every
+machine that waits also tests, in a checkout of its own (.sim/merge), so you can go on working in yours:
+1. A check: main with one pull request, each on another machine. One that fails is refused and holds up nobody.
+2. A train: main with all that passed their check, in a fixed order. Other machines test shorter and longer trains with
+   the same start, so when one fails, the shorter ones have landed already or show which pull request is at fault.
+Main only gets what a train or a lone check has tested: see land().
+The queue is the file queue.json on the branch merge-queue.
 If this command is stopped, the pull request stays in the queue. Run it again to go on waiting.
 """
 import contextlib, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(os.environ.get("MERGE_ROOT") or pathlib.Path(__file__).resolve().parent.parent)
 TREE = ROOT / ".sim/merge"
 QUEUE = "merge-queue"
 QUICK_APPS = ("swift-2048", "clean-architecture", "ai-chat", "swiftui-kit")  # of outside-apps.txt
-POLL, BEAT, DEAD, PATIENCE = 20, 90, 300, 60  # seconds
+POLL, BEAT, DEAD = 20, 90, 300  # seconds
+LONGEST, TRAINS = 12, 4  # pull requests in a train, trains at the same time
+SHARED = "several machines"  # Versions of this script from before 2026-12-30 17:30Z see one test by this name, and wait for it
 ME = uuid.uuid4().hex[:8]
 
 
 class Refused(Exception): pass
-class Lost(Exception): """Another machine took over the test."""
+class Lost(Exception): """The test has become pointless, or this machine was silent for too long and others went on without it."""
 class Full(Exception): """This machine's disk is full, which says nothing about the pull requests. They go on waiting."""
 
 
@@ -110,11 +117,25 @@ def prepare_tree():
 
 def join(entry):
     """Merges an entry into the test checkout."""
+    if git("merge-base", "--is-ancestor", entry["sha"], "HEAD", cwd=TREE, check=False).returncode == 0: return True
     fetch(entry["sha"])
-    message = f"Merge pull request #{entry['pr']} from {repo.split('/')[0]}/{entry['branch']}"
-    if git("merge", "-q", "--no-ff", "-m", message, entry["sha"], cwd=TREE, check=False).returncode == 0: return True
+    message = f"Merge pull request #{entry['pr']} from {repo.split('/')[0]}/{entry['branch']}\n\n{entry['title']}"
+    name, mail = git("log", "-1", "--format=%an%n%ae", entry["sha"]).split("\n")
+    # With the same names and time, every machine gets the same commit for the same merge.
+    date = f"{int(entry['since'])} +0000"
+    who = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": mail, "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": mail}
+    if git("merge", "-q", "--no-ff", "-m", message, entry["sha"], cwd=TREE, check=False, env=who).returncode == 0: return True
     git("merge", "--abort", cwd=TREE, check=False)
     return False
+
+def build(entries):
+    """Checks out the newest main with these entries. Returns main's commit, those that are in, and those that conflict."""
+    fetch("main")
+    base = git("rev-parse", "origin/main")
+    git("checkout", "-q", "-f", "--detach", base, cwd=TREE)
+    joined, clashing = [], []
+    for entry in entries: (joined if join(entry) else clashing).append(entry)
+    return base, joined, clashing
 
 running = None
 def run(*command):
@@ -156,7 +177,72 @@ def test(changed_parts):
     return run("env", "TAPSIM=./tapsim", "OUTSIDE_APPS=.sim/outside-apps", "bash", "-c", 'scripts/try-outside-apps.sh "$@" || [ $? = 3 ]', "apps", *QUICK_APPS)
 
 
-# Merging
+# What to test next. These functions only look at the queue, and run inside change().
+#   waiting: pr, branch, sha, title, since; ok: the sha that passed its check
+#   runs:    what is being tested: by, kind (check or train), prs, shas, since, beat
+#   failed:  trains that failed: prs, shas, onto (what the last one was merged into), error
+
+def live(queue): return [run for run in queue.get("runs", []) if time.time() - run["beat"] < DEAD]
+
+def older_version(queue):
+    """An older version of this script is testing. It merges on its own, so only checks run meanwhile."""
+    test = queue.get("test")
+    return bool(test) and test["by"] != SHARED and time.time() - test["beat"] < DEAD
+
+def show_older(queue):
+    """Makes older versions wait."""
+    runs = live(queue)
+    if runs and not older_version(queue):
+        queue["test"] = {"by": SHARED, "prs": sorted({pr for run in runs for pr in run["prs"]}), "since": min(run["since"] for run in runs), "beat": time.time()}
+
+def still(queue, tested):
+    """What of a run or a failed train still waits, in its order. None if one of them has changed or was refused since."""
+    waiting, left = {e["pr"]: e for e in queue["waiting"]}, []
+    for pr, sha in zip(tested["prs"], tested["shas"]):
+        if pr in waiting and waiting[pr]["sha"] == sha: left.append(pr)
+        elif pr in waiting or pr not in queue.get("landed", []): return None
+    return left
+
+def failures(queue):
+    """The pull requests of which one is at fault, for each train that failed. The shortest first."""
+    return sorted(filter(None, (still(queue, f) for f in queue.get("failed", []))), key=len)
+
+def pointless(queue, run):
+    left = still(queue, run)
+    return not left or run["kind"] == "train" and any(set(bad) <= set(left) for bad in failures(queue))
+
+def choose(queue, own):
+    """The next thing for this machine to test: its kind and its entries. None if there is nothing."""
+    waiting, runs = {e["pr"]: e for e in queue["waiting"]}, live(queue)
+    checking = {pr for run in runs if run["kind"] == "check" for pr in run["prs"]}
+    unchecked = [pr for pr, e in waiting.items() if e.get("ok") != e["sha"] and pr not in checking]
+    if own in unchecked: return "check", [waiting[own]]
+    if not older_version(queue):
+        length = next_train(queue, waiting, runs, unchecked)
+        if length: return "train", [waiting[pr] for pr in length]
+    if unchecked: return "check", [waiting[unchecked[0]]]
+
+def next_train(queue, waiting, runs, unchecked):
+    trains = [left for run in runs if run["kind"] == "train" and (left := still(queue, run)) and not pointless(queue, run)]
+    if len(trains) >= TRAINS: return None
+    bad = failures(queue)
+    if bad:
+        # Halves, quarters and so on, until it is clear which one is at fault.
+        line, steps = bad[0], (2, 4, 4 / 3)
+        sizes = [max(1, int(len(line) / step)) for step in steps]
+    else:
+        line = max(trains, key=len, default=[])
+        clashing = {pr for run in runs for pr in run.get("clashing", [])}
+        ready = [pr for pr, e in waiting.items() if e.get("ok") == e["sha"] and pr not in line and pr not in clashing]
+        # With few machines, checking all of them first would take longer than testing them together.
+        unproven = not line + ready and len(unchecked) > 3 * (len(runs) + 1)
+        line = (unchecked if unproven else line + ready)[:LONGEST]
+        sizes = [len(line)] if unproven else [len(line), len(line) // 2, len(line) // 4]
+    for size in sizes:
+        if size and line[:size] not in trains: return line[:size]
+
+
+# Testing and merging
 
 def merged(entry):
     """Whether it is merged already. One that no longer is what was tested is refused."""
@@ -166,6 +252,7 @@ def merged(entry):
     return False
 
 def merge(entry):
+    """Merges one that needs no test."""
     if merged(entry): return
     for wait in (3, 5, 10, 20):
         time.sleep(wait)  # GitHub needs a moment to see that a pull request can be merged
@@ -173,125 +260,205 @@ def merge(entry):
         except RuntimeError as problem: error = problem
     raise Refused(str(error))
 
-def finish(batch, done, refused={}, limit=None):
-    """Ends the test. Entries of the batch that are neither done nor refused go on waiting."""
-    tested = {e["pr"]: e["sha"] for e in batch}
-    def edit(queue):
-        if (queue.get("test") or {}).get("by") != ME: raise Lost
-        # Somebody may have sent a newer version of a pull request during the test. That one stays, untouched by this result.
-        newer = {e["pr"] for e in queue["waiting"] if e["sha"] != tested.get(e["pr"], e["sha"])}
-        gone = ({e["pr"] for e in done} | set(refused)) - newer
-        queue["waiting"] = [e for e in queue["waiting"] if e["pr"] not in gone]
-        queue["refused"].update({str(pr): reason for pr, reason in refused.items() if pr not in newer})
-        queue["limit"] = limit
-        queue["test"] = None
-    change(edit)
+def refuse(queue, entry, reason):
+    """Unless a newer version was sent meanwhile."""
+    if any(e["pr"] == entry["pr"] and e["sha"] == entry["sha"] for e in queue["waiting"]):
+        queue["waiting"] = [e for e in queue["waiting"] if e["pr"] != entry["pr"]]
+        queue["refused"][str(entry["pr"])] = reason
 
-def lead(batch):
-    """Tests a group of waiting pull requests together and merges them. This machine holds the queue meanwhile."""
+def fault(onto, error):
+    return f"setup or the test apps fail on your branch together with main at {onto[:7]}. If main alone fails too, tell the thread that owns the part. The end of the output:\n{error}"
+
+def land(entries, tested):
+    """Puts entries that passed on main, by pushing their merges, which GitHub shows as merged pull requests. The push only works
+    if main hasn't moved. If main now has something that wasn't in the test, it may only be documents and the like.
+    Returns whether it worked."""
+    for attempt in range(5):
+        base, joined, clashing = build(entries)
+        landing = git("rev-parse", "HEAD", cwd=TREE)
+        new = parts(changed(tested, landing))
+        if clashing or new:
+            say(f"Main changed meanwhile ({', '.join(sorted(new)) or 'a conflict'}), so this is tested again")
+            return False
+        if landing == base or not git("push", "-q", "origin", f"{landing}:refs/heads/main", check=False).returncode: break
+        time.sleep(2 + attempt)
+    else: return False
+    for entry in entries:
+        for wait in (2, 3, 5, 10, 20, 40):
+            with contextlib.suppress(RuntimeError, Refused):
+                if merged(entry): break
+            time.sleep(wait)
+        say(f"Merged #{entry['pr']}")
+    def edit(queue):
+        gone = {e["pr"]: e["sha"] for e in entries}
+        # A newer version of one of them stays in the queue.
+        queue["waiting"] = [e for e in queue["waiting"] if gone.get(e["pr"]) != e["sha"]]
+        queue["landed"] = (queue.get("landed", []) + list(gone))[-200:]
+        for train in queue.get("failed", []):
+            left = still(queue, train)
+            # What failed was exactly this main with one more.
+            if left and len(left) == 1 and train["onto"] in (tested, landing):
+                refuse(queue, next(e for e in queue["waiting"] if e["pr"] == left[0]), fault(landing, train["error"]))
+    change(edit)
+    return True
+
+def work(own):
+    """Takes the next test and does it. Returns False if there is none."""
+    taken = []
+    def take(queue):
+        taken.clear()
+        queue["runs"] = [run for run in live(queue) if not pointless(queue, run)]
+        queue["failed"] = [f for f in queue.get("failed", []) if still(queue, f)]
+        chosen = choose(queue, own)
+        if not chosen: return False
+        kind, entries = chosen
+        taken.extend((kind, [dict(e) for e in entries]))
+        queue["runs"].append({"by": ME, "kind": kind, "prs": [e["pr"] for e in entries], "shas": [e["sha"] for e in entries], "since": time.time(), "beat": time.time()})
+        show_older(queue)
+    # Most of the time there is nothing, and looking is cheaper than changing.
+    if not choose(read()[0], own): return False
+    change(take)
+    if taken: do(*taken)
+    return bool(taken)
+
+def do(kind, entries):
     ended, lost = threading.Event(), threading.Event()
+    def mine_in(queue): return next((run for run in queue.get("runs", []) if run["by"] == ME), None)
     def beat():
         def edit(queue):
-            if (queue.get("test") or {}).get("by") != ME: lost.set(); stop_running(); return False
-            queue["test"]["beat"] = time.time()
-        while not ended.wait(BEAT):
-            with contextlib.suppress(RuntimeError): change(edit)
-            if lost.is_set(): return
+            run = mine_in(queue)
+            if not run: return False
+            run["beat"] = time.time(); show_older(queue)
+        last = time.time()
+        while not ended.wait(POLL):
+            with contextlib.suppress(RuntimeError):
+                queue = read()[0]
+                run = mine_in(queue)
+                if not run or pointless(queue, run): lost.set(); stop_running(); return
+                if time.time() - last > BEAT: change(edit); last = time.time()
+    def end(edit=lambda queue: None):
+        """Ends the run and notes its result, unless others have gone on without this machine."""
+        def both(queue):
+            if not mine_in(queue): raise Lost
+            queue["runs"] = [run for run in queue["runs"] if run["by"] != ME]
+            edit(queue); show_older(queue)
+        change(both)
     threading.Thread(target=beat, daemon=True).start()
+    started = time.time()
     try:
         prepare_tree()
-        for attempt in range(4):
-            fetch("main")
-            base = git("rev-parse", "origin/main")
-            git("checkout", "-q", "-f", "--detach", base, cwd=TREE)
-            joined, refused = [], {}
-            for entry in batch:
-                if git("merge-base", "--is-ancestor", entry["sha"], base, check=False).returncode == 0: joined.append(entry); continue
-                if join(entry): joined.append(entry)
-                # It may only be at odds with one of the others, so then it waits for the next round.
-                elif not joined: refused[entry["pr"]] = "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
-            candidate = git("rev-parse", "HEAD", cwd=TREE)
-            mine = parts(changed(base, candidate))
-            error = None
-            if joined and mine:
-                say(f"Testing {numbers(joined)} together with main at {base[:7]} ({', '.join(sorted(mine))}). Output: .sim/merge.log")
-                error = test(mine)
-            if lost.is_set(): raise Lost
-            if error:
-                check_room(1, error)
-                break
-            # Only something that goes around the queue can have changed main meanwhile. That matters if it touches the same part.
-            fetch("main")
-            both = mine & parts(changed(base, "origin/main"))
-            if not both: break
-            say(f"Main changed meanwhile in the same part ({', '.join(sorted(both))}), so this is tested again")
-        else: return finish(batch, [], limit=len(batch))
-        if error and len(joined) > 1:
-            say(f"The test failed. Smaller groups are tested next, to find the reason. The end of the output:\n{error[-1500:]}")
-            return finish(batch, [], refused, limit=len(joined) // 2)
+        base, joined, clashing = build(entries)
+        if kind == "check" and clashing:
+            return end(lambda queue: refuse(queue, entries[0], "it conflicts with main. Merge origin/main into your branch, commit, and run this again"))
+        if clashing:
+            if not joined: return end(lambda queue: refuse(queue, entries[0], "it conflicts with main. Merge origin/main into your branch, commit, and run this again"))
+            # They may only be at odds with one of the others, so they wait for the next round.
+            def narrow(queue):
+                run = mine_in(queue)
+                if not run: raise Lost
+                # The first one met only main itself.
+                if entries[0] in clashing: refuse(queue, entries[0], "it conflicts with main. Merge origin/main into your branch, commit, and run this again")
+                run.update(prs=[e["pr"] for e in joined], shas=[e["sha"] for e in joined], clashing=[e["pr"] for e in clashing])
+            change(narrow)
+        tested = git("rev-parse", "HEAD", cwd=TREE)
+        onto = git("rev-parse", "HEAD^1", cwd=TREE) if tested != base else base
+        mine, error = parts(changed(base, tested)), None
+        if mine:
+            say(f"{'Checking' if kind == 'check' else 'Testing'} {numbers(joined)} with main at {base[:7]} ({', '.join(sorted(mine))}). Output: .sim/merge.log")
+            error = test(mine)
+        if lost.is_set(): raise Lost
+        minutes = f"{(time.time() - started) / 60:.0f} minutes"
         if error:
-            refused[joined[0]["pr"]] = f"setup or the test apps fail on your branch together with main at {base[:7]}. If main alone fails too, tell the thread that owns the part. The end of the output:\n{error}"
-            return finish(batch, [], refused)
-        done = []
+            check_room(1, error)
+            say(f"Failed after {minutes}. The end of the output:\n{error[-1500:]}")
+            if len(joined) == 1: return end(lambda queue: refuse(queue, joined[0], fault(base, error)))
+            return end(lambda queue: queue.setdefault("failed", []).append({"prs": [e["pr"] for e in joined], "shas": [e["sha"] for e in joined], "onto": onto, "error": error}))
+        say(f"Passed after {minutes}")
+        if kind == "check":
+            alone = []
+            def passed(queue):
+                alone.clear()
+                run = mine_in(queue)
+                if not run: raise Lost
+                for e in queue["waiting"]:
+                    if e["pr"] == joined[0]["pr"] and e["sha"] == joined[0]["sha"]: e["ok"] = e["sha"]
+                # It lands at once if it is in nobody's way. Otherwise it goes with the next train.
+                if older_version(queue) or any(r["kind"] == "train" for r in live(queue)): queue["runs"].remove(run)
+                else: run["kind"] = "train"; alone.append(1)
+                show_older(queue)
+            change(passed)
+            if not alone: return
         # They were tested together, so if one of them is gone, the others need a new test without it.
         for entry in joined:
             try: merged(entry)
-            except Refused as problem: refused[entry["pr"]] = str(problem)
-        if any(entry["pr"] in refused for entry in joined): return finish(batch, [], refused)
-        for entry in joined:
-            if lost.is_set(): raise Lost
-            try: merge(entry); done.append(entry); say(f"Merged #{entry['pr']}")
-            except Refused as problem: refused[entry["pr"]] = str(problem); break
-        finish(batch, done, refused)
-    except Lost: say("Another machine has taken over this test")
+            except Refused as problem: return end(lambda queue: refuse(queue, entry, str(problem)))
+        land(joined, tested)
+        end()
+    except Lost: say("This test isn't needed any more")
     except BaseException:
-        with contextlib.suppress(BaseException): finish(batch, [], limit=len(batch))
+        with contextlib.suppress(BaseException): end()
         raise
     finally: ended.set(); stop_running()
 
-def wait_for(pr):
-    quiet, shown = None, None
+
+def renew(*arguments):
+    """Goes on with main's version of this script if that has changed."""
+    if os.environ.get("MERGE_HERE"): return
+    fetch("main")
+    newest = git("show", "origin/main:scripts/merge.py")
+    if newest == pathlib.Path(__file__).read_text().strip(): return
+    script = ROOT / ".sim/merge.py"
+    script.write_text(newest + "\n")
+    os.execve(sys.executable, [sys.executable, str(script), *map(str, arguments)], {**os.environ, "MERGE_ROOT": str(ROOT)})
+
+def describe(queue, pr):
+    waiting = [e["pr"] for e in queue["waiting"]]
+    runs = [run for run in live(queue) if pr in run["prs"]]
+    if runs: return f"#{pr} is in {'a check' if runs[-1]['kind'] == 'check' else 'a train of ' + str(len(runs[-1]['prs']))}"
+    checked = any(e["pr"] == pr and e.get("ok") == e["sha"] for e in queue["waiting"])
+    return f"#{pr} {'passed its check and ' if checked else ''}waits, number {waiting.index(pr) + 1} of {len(waiting)}"
+
+def wait_for(pr=None):
+    """Waits until this pull request is merged, or without one until nothing waits, and tests meanwhile."""
+    shown, full = None, False
     while True:
         queue, _ = read()
-        reason = queue["refused"].get(str(pr))
-        if reason:
-            change(lambda q: q["refused"].pop(str(pr), None) and None)
-            raise Refused(reason)
-        place = next((i for i, e in enumerate(queue["waiting"]) if e["pr"] == pr), None)
-        if place is None:
-            if github(f"pulls/{pr}")["merged"]: return
-            raise Refused(f"pull request #{pr} is no longer in the queue. Run this again")
-        test, now = queue.get("test"), time.time()
-        if test and now - test["beat"] < DEAD:
-            quiet, status = None, f"#{pr} waits while {', '.join(f'#{n}' for n in test['prs'])} is tested elsewhere (since {time.strftime('%H:%M', time.localtime(test['since']))})"
-        else:
-            quiet = quiet or now
-            # The first in the queue starts. If it is gone, somebody else does.
-            if place == 0 or now - quiet > PATIENCE:
-                taken = []
-                def take(queue):
-                    taken.clear()
-                    test = queue.get("test")
-                    if (test and time.time() - test["beat"] < DEAD) or not queue["waiting"]: return False
-                    taken.extend(queue["waiting"][:queue.get("limit") or 8])
-                    queue["test"] = {"by": ME, "prs": [e["pr"] for e in taken], "since": time.time(), "beat": time.time()}
-                change(take)
-                if taken: lead(taken)
-                quiet = None
-                continue
-            status = f"#{pr} is number {place + 1} in the queue"
-        if status != shown: say(status); shown = status
-        time.sleep(POLL)
+        if pr:
+            reason = queue["refused"].get(str(pr))
+            if reason:
+                change(lambda q: q["refused"].pop(str(pr), None) and None)
+                raise Refused(reason)
+            if all(e["pr"] != pr for e in queue["waiting"]):
+                if github(f"pulls/{pr}")["merged"]: return
+                raise Refused(f"pull request #{pr} is no longer in the queue. Run this again")
+            status = describe(queue, pr)
+            if status != shown: say(status); shown = status
+        elif not queue["waiting"]: return
+        try:
+            if not full and work(pr): continue
+        except Full as problem:
+            # Others can test it.
+            full = True; say(f"This machine only waits: {problem}")
+        renew(*(("--wait", pr) if pr else ("--work",)))
+        time.sleep(5 if older_version(queue) else POLL)
+
 
 def main():
     global repo
     repo = re.sub(r"\.git$", "", re.search(r"([^/:]+/[^/]+)$", git("remote", "get-url", "origin"))[1])
     if sys.argv[1:] == ["--queue"]:
         queue, _ = read()
-        test = queue.get("test")
-        for e in queue["waiting"]: print(f"#{e['pr']} {e['title']}{'  (in test)' if test and e['pr'] in test['prs'] else ''}")
+        for e in queue["waiting"]: print(f"#{e['pr']} {e['title']}{'  (passed its check)' if e.get('ok') == e['sha'] else ''}")
+        for run in live(queue): print(f"In test for {(time.time() - run['since']) / 60:.0f} minutes, {run['kind']}: {', '.join(f'#{pr}' for pr in run['prs'])}")
+        if older_version(queue): print(f"In test by an older version: {', '.join(f'#{pr}' for pr in queue['test']['prs'])}")
         if not queue["waiting"]: print("Nothing is waiting")
         return
+    if sys.argv[1:] == ["--work"]: return wait_for()
+    if len(sys.argv) == 3 and sys.argv[1] in ("--wait", "--first"):
+        pr = int(sys.argv[2])
+        if sys.argv[1] == "--first": return change(lambda queue: queue["waiting"].sort(key=lambda e: e["pr"] != pr)) and None
+        wait_for(pr)
+        return say(f"#{pr} is merged")
     if len(sys.argv) != 3 or sys.argv[1].startswith("-"): sys.exit(__doc__)
     title, body = sys.argv[1], pathlib.Path(sys.argv[2]).read_text().strip()
     branch = git("branch", "--show-current")
@@ -300,7 +467,8 @@ def main():
     if git("status", "--porcelain"): raise Refused("commit your changes first")
     fetch("main")
     if not git("diff", "--name-only", "origin/main...HEAD"): raise Refused(f"there is nothing new on {branch}")
-    if git("merge", "-q", "--no-edit", "origin/main", check=False).returncode:
+    # One that is waiting already keeps its commit, and so the result of its check.
+    if all(e["sha"] != git("rev-parse", "HEAD") for e in read()[0]["waiting"]) and git("merge", "-q", "--no-edit", "origin/main", check=False).returncode:
         git("merge", "--abort", check=False)
         raise Refused("it conflicts with main. Merge origin/main by hand, commit, and run this again")
     online("push", "-q", "-u", "origin", branch)
