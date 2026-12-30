@@ -209,6 +209,13 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 
 #pragma mark Data
 - (BOOL)simGrouped { return _style != UITableViewStylePlain; }
+// The parts of the screen beside the content of a phone on its side: rows run under them, and inset groups stop before them.
+- (UIEdgeInsets)simEdges {
+  UIEdgeInsets s = self.safeAreaInsets, a = self.adjustedContentInset;
+  return _insetsContentViewsToSafeArea ? UIEdgeInsetsMake(0, MAX(0, s.left - a.left), 0, MAX(0, s.right - a.right)) : UIEdgeInsetsZero;
+}
+- (void)setInsetsContentViewsToSafeArea:(BOOL)i { _insetsContentViewsToSafeArea = i; [self setNeedsLayout]; }
+- (CGFloat)simRowWidth { UIEdgeInsets e = self.simEdges; return MAX(0, self.bounds.size.width - e.left - e.right - 2 * self.simSide); }
 - (CGFloat)simSide { return _style != UITableViewStyleInsetGrouped ? 0 : SIMSystemVersion() < 26 ? 20 : SIMSideMargin(self.bounds.size.width); }
 // On iOS 18 headers and footers of inset groups run the whole width.
 - (CGFloat)simTitleSide { return SIMSystemVersion() < 26 ? 0 : self.simSide; }
@@ -280,7 +287,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (!foot && [d respondsToSelector:@selector(tableView:heightForHeaderInSection:)]) h = [d tableView:self heightForHeaderInSection:i];
   if (foot && [d respondsToSelector:@selector(tableView:heightForFooterInSection:)]) h = [d tableView:self heightForFooterInSection:i];
   if (h < 0) {
-    CGFloat w = MAX(0, self.bounds.size.width - 2 * self.simTitleSide);
+    UIEdgeInsets edges = self.simEdges;
+    CGFloat w = MAX(0, self.bounds.size.width - edges.left - edges.right - 2 * self.simTitleSide);
     if ([v isKindOfClass:[UITableViewHeaderFooterView class]]) h = [(UITableViewHeaderFooterView *)v simHeightForWidth:w];
     else if (v) h = v.bounds.size.height > 0 ? v.bounds.size.height : [v systemLayoutSizeFittingSize:CGSizeMake(w, 0) withHorizontalFittingPriority:1000 verticalFittingPriority:50].height;
     else if (!foot && i == 0 && self.simGrouped) {
@@ -379,14 +387,18 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 
 #pragma mark Layout
-- (CGRect)simRowRect:(SIMSection *)s row:(NSInteger)r { CGFloat x = self.simSide; return CGRectMake(x, s->rowY[r], self.bounds.size.width - 2 * x, s->height[r]); }
+- (CGRect)simRowRect:(SIMSection *)s row:(NSInteger)r {
+  if (_style != UITableViewStyleInsetGrouped) return CGRectMake(0, s->rowY[r], self.bounds.size.width, s->height[r]);
+  return CGRectMake(self.simSide + self.simEdges.left, s->rowY[r], self.simRowWidth, s->height[r]);
+}
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITableView]; }]; }
 - (void)simPlaceUITableView {
   [super layoutSubviews];
   if (self.bounds.size.width <= 0) return;
-  if (_width != self.bounds.size.width) {
+  CGFloat width = self.simRowWidth;
+  if (_width != width) {
     BOOL first = _width == 0;
-    _width = self.bounds.size.width;
+    _width = width;
     if (!first) [self simRemeasure];
   }
   [self simLoad];
@@ -440,9 +452,10 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
       UITableViewCell *c = _cells[p];
       BOOL fresh = !c;
       if (fresh) { c = [self simMakeCell:p]; _cells[p] = c; }
+      c.simEdges = _style == UITableViewStyleInsetGrouped ? UIEdgeInsetsZero : self.simEdges;
       if (!s->measured[r]) {
         s->measured[r] = YES;
-        CGFloat h = [c simHeightForWidth:v.size.width - 2 * self.simSide];
+        CGFloat h = [c simHeightForWidth:self.simRowWidth];
         if (h != s->height[r]) { s->height[r] = h; [self simPosition]; }
       }
       [keep addObject:p];
@@ -497,6 +510,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
         if (k && [d respondsToSelector:@selector(tableView:willDisplayFooterView:forSection:)]) [d tableView:self willDisplayFooterView:h forSection:number];
         [self addSubview:h];
       } else h.frame = f;
+      if ([h isKindOfClass:[UITableViewHeaderFooterView class]]) ((UITableViewHeaderFooterView *)h).simEdges = self.simEdges;
       if ([h isKindOfClass:[UITableViewHeaderFooterView class]] && !self.simGrouped && !h.layer.zPosition) h.layer.zPosition = 1;
       if (!self.simGrouped && SIMSystemVersion() < 26 && [h isKindOfClass:[UITableViewHeaderFooterView class]]) [self simBackHeader:h stuck:stuck];
     }

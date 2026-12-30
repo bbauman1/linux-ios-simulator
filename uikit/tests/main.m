@@ -5329,6 +5329,45 @@ static void TestLayerContents(void) {
   [backdrop addSublayer:source.layer]; [backdrop addSublayer:other.layer];
   NEAR(Read(source, SR_HIDDEN), 1, 0); NEAR(Read(other, SR_HIDDEN), 0, 0);
 }
+// An iPhone 16 on its side: content keeps clear of the sides, which backgrounds run under.
+@interface SidewaysTable : UITableViewController <UISearchResultsUpdating> @end
+@implementation SidewaysTable
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 20; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return @"Section"; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:nil];
+  c.textLabel.text = @"Row"; c.detailTextLabel.text = @"Value"; c.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
+  return c;
+}
+- (void)updateSearchResultsForSearchController:(UISearchController *)s {}
+@end
+static BOOL AtAbout(CGFloat a, CGFloat b) { return fabs(a - b) < 0.1; }
+static void TestSideways(NSString *dir) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 852, 393)];
+  for (int grouped = 0; grouped < 2; grouped++) {
+    SidewaysTable *t = [[SidewaysTable alloc] initWithStyle:grouped ? UITableViewStyleInsetGrouped : UITableViewStylePlain];
+    t.title = @"Sideways";
+    t.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Add" style:UIBarButtonItemStylePlain target:nil action:NULL];
+    UISearchController *sc = [[UISearchController alloc] initWithSearchResultsController:nil];
+    t.navigationItem.searchController = sc; t.navigationItem.hidesSearchBarWhenScrolling = NO;
+    UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:t];
+    n.navigationBar.prefersLargeTitles = YES;
+    w.rootViewController = n;
+    [w makeKeyAndVisible];
+    SIMHostAdvance(0.5);
+    UITableViewCell *c = [t.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:0 inSection:0]];
+    CGRect f = [c.contentView convertRect:c.contentView.bounds toView:nil], s = [sc.searchBar convertRect:sc.searchBar.bounds toView:nil], h = [((UITableViewHeaderFooterView *)[t.tableView headerViewForSection:0]).contentView convertRect:CGRectMake(0, 0, 1, 1) toView:nil];
+    CHECK(AtAbout(f.origin.x, grouped ? 79 : 59));
+    CHECK(CGRectGetMaxX(f) < 793);
+    CHECK(AtAbout(c.frame.size.width, grouped ? 694 : 852));
+    CHECK(AtAbout(h.origin.x, 59));
+    CHECK(AtAbout(s.origin.x, 59) && AtAbout(s.size.width, 734));
+    CHECK(AtAbout(n.navigationBar.bounds.size.height, 32 + 52));
+    CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:grouped ? @"sideways-grouped.png" : @"sideways-plain.png"]));
+  }
+  w.hidden = YES;
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -5337,6 +5376,13 @@ int main(int argc, char **argv) {
     // Started once more by itself, to check the launch argument.
     if (argc > 2 && !strcmp(argv[2], "-AppleLanguages")) return ![NSLocale.preferredLanguages.firstObject isEqual:@"fr"];
     CHECK(system([NSString stringWithFormat:@"'%s' /tmp -AppleLanguages '(fr)'", argv[0]].UTF8String) == 0);
+    if (argc > 2 && !strcmp(argv[2], "sideways")) {
+      SIMHostSetDevice((SIMDevice){852, 393, 3, {0, 59, 21, 59}});
+      SIMHostLaunch(@"AppDelegate");
+      TestSideways(dir);
+      printf("%d checks sideways, %d failed\n", gChecks, gFailures);
+      return gFailures > 0;
+    }
     if (argc > 2 && !strcmp(argv[2], "iphone16")) {
       SIMHostSetDevice(SIMDeviceIPhone16);
       SIMHostSetHardwareKeyboard(YES);
@@ -5400,6 +5446,7 @@ int main(int argc, char **argv) {
     TestTicksAndBadges(dir);
     TestLayerKinds(dir);
     TestTextLists();
+    CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);

@@ -439,9 +439,11 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   }
   _back.frame = self.bounds;
   _line.frame = CGRectMake(0, -1 / UIScreen.mainScreen.scale, w, 1 / UIScreen.mainScreen.scale);
+  UIEdgeInsets e = self.safeAreaInsets;
+  w -= e.left + e.right;
   CGFloat slot = n ? w / n : w;
   for (NSUInteger i = 0; i < n; i++) {
-    CGFloat a = round(slot * i + 2), b = round(slot * (i + 1) - 2);
+    CGFloat a = e.left + round(slot * i + 2), b = e.left + round(slot * (i + 1) - 2);
     _buttons[i].frame = CGRectMake(a, 1, b - a, MIN(48, h));
   }
 }

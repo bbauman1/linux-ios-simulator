@@ -12,7 +12,7 @@ UIUserInterfaceStyle SIMSystemStyle(void) { return gDark ? UIUserInterfaceStyleD
 int SIMSystemVersion(void) {
   static int chosen; static dispatch_once_t once;
   dispatch_once(&once, ^{ const char *v = getenv("SIM_IOS"); chosen = v ? atoi(v) : 0; });
-  return chosen ?: gDevice.width == 393 && gDevice.height == 852 ? 18 : 27;
+  return chosen ?: MIN(gDevice.width, gDevice.height) == 393 && MAX(gDevice.width, gDevice.height) == 852 ? 18 : 27;
 }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
 BOOL SIMIsPad(void) { return MIN(gDevice.width, gDevice.height) >= 700; }

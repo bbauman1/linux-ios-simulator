@@ -8,7 +8,9 @@
 // Heights and looks follow published descriptions of iOS 18 and iOS 26. They
 // have not been measured against Apple's simulator yet.
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
-static CGFloat BarHeight(void) { return Glass() ? 54 : 44; }
+// 32 points on a phone on its side, from memory.
+static BOOL Low(void) { return SIMSizeClass(YES) == UIUserInterfaceSizeClassCompact; }
+static CGFloat BarHeight(void) { return Glass() ? 54 : Low() ? 32 : 44; }
 static const CGFloat kFloatingSearch = 42 /* as far as the top of the field */, kPushTime = 0.35;
 // The field itself, and with the space around it.
 static CGFloat FieldHeight(void) { return SIMSystemVersion() >= 26 ? 44 : 36; }
@@ -504,8 +506,9 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   UIView *home = _simOwner.viewIfLoaded;
   if (!home || !self.simSearchFloats) return;
   // Measured on iOS 27.2: 28 points from the sides and from the bottom, on a screen with a home indicator.
+  UIEdgeInsets e = home.window ? home.safeAreaInsets : SIMScreenSafeArea();
   CGFloat safe = home.window ? home.safeAreaInsets.bottom : SIMScreenSafeArea().bottom, keys = SIMKeyboardOverlap(home), m = keys > 0 ? 8 : safe > 0 ? 28 : 16;
-  self->_search.frame = CGRectMake(m, home.bounds.size.height - keys - m - 48, home.bounds.size.width - 2 * m, 48);
+  self->_search.frame = CGRectMake(e.left + m, home.bounds.size.height - keys - m - 48, home.bounds.size.width - e.left - e.right - 2 * m, 48);
 }
 - (UINavigationItem *)topItem { return _items.lastObject; }
 - (UINavigationItem *)backItem { return _items.count > 1 ? _items[_items.count - 2] : nil; }
@@ -574,7 +577,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   _line.alpha = on ? 1 : 0;
 }
 - (BOOL)simWantsLarge {
-  if (!_prefersLargeTitles) return NO;
+  if (!_prefersLargeTitles || Low()) return NO;
   for (UINavigationItem *i in _items.reverseObjectEnumerator)  // automatic follows the item below
     if (i.largeTitleDisplayMode != UINavigationItemLargeTitleDisplayModeAutomatic) return i.largeTitleDisplayMode == UINavigationItemLargeTitleDisplayModeAlways;
   return YES;
@@ -650,7 +653,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   if (!animated) { [old removeFromSuperview]; [self setNeedsLayout]; return; }
   CGFloat dx = [self simTrailing:d * self.bounds.size.width / 3];
   [UIView performWithoutAnimation:^{
-    self->_content.frame = CGRectMake(0, self->_simPad, self.bounds.size.width, BarHeight() + self->_simLarge);
+    UIEdgeInsets e = self.safeAreaInsets;
+    self->_content.frame = CGRectMake(e.left, self->_simPad, self.bounds.size.width - e.left - e.right, BarHeight() + self->_simLarge);
     [self->_content layoutIfNeeded];
     self->_content.alpha = 0;
     self->_content->_title.transform = self->_content->_large.transform = CGAffineTransformMakeTranslation(dx, 0);
@@ -669,7 +673,10 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   _back.frame = CGRectMake(0, -top, w, top + h);
   CGFloat px = 1 / UIScreen.mainScreen.scale;
   _line.frame = CGRectMake(0, top + h - (Glass() ? px : 0), w, px);
-  _content.frame = CGRectMake(0, _simPad, w, BarHeight() + _simLarge);
+  UIEdgeInsets e = self.safeAreaInsets;  // the sides, on a phone on its side
+  CGFloat x = e.left;
+  w = MAX(0, w - e.left - e.right);
+  _content.frame = CGRectMake(x, _simPad, w, BarHeight() + _simLarge);
   BOOL searching = _search && self.simSearching;
   if (searching != _searching) { _searching = searching; _content.alpha = searching ? 0 : 1; }
   _content.userInteractionEnabled = !searching;
@@ -677,11 +684,11 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   // From memory: a field that folds away gets lower from below, and its text fades first.
   if (_simSearchFolds) {
     CGFloat tall = MAX(0, _simSearchShown - (SearchHeight() - FieldHeight()));
-    _search.frame = CGRectMake(0, _simPad + BarHeight() + _simLarge + (Glass() ? 0 : 1), w, tall);
+    _search.frame = CGRectMake(x, _simPad + BarHeight() + _simLarge + (Glass() ? 0 : 1), w, tall);
     _search.alpha = Glass() ? tall > 0 : MAX(0, MIN(1, tall / 18 - 1));
   } else if (!self.simSearchFloats) {
     CGFloat tall = FieldHeight() + _search.simScopeHeight;
-    _search.frame = CGRectMake(0, Glass() ? (searching ? 0 : h - tall - 10) : searching ? 8 : h - tall - (SearchHeight() - FieldHeight()) + 1, w, tall);
+    _search.frame = CGRectMake(x, Glass() ? (searching ? 0 : h - tall - 10) : searching ? 8 : h - tall - (SearchHeight() - FieldHeight()) + 1, w, tall);
     if (_search.alpha < 1 && !_search.simComing) _search.alpha = 1;
   }
   [_content setNeedsLayout];
@@ -1226,6 +1233,8 @@ static const CGFloat kToolbar = 44;
   CGFloat under = self.window ? MAX(0, self.window.bounds.size.height - CGRectGetMaxY([self convertRect:self.bounds toView:nil])) : 0;
   _back.frame = CGRectMake(0, 0, w, h + (under <= SIMScreenSafeArea().bottom ? under : 0));
   _line.frame = CGRectMake(0, -px, w, px);
+  UIEdgeInsets e = self.safeAreaInsets;
+  w -= e.left + e.right;
   int loose = 0;
   CGSize sizes[_views.count + 1];
   for (NSUInteger i = 0; i < _views.count; i++) {
@@ -1235,7 +1244,7 @@ static const CGFloat kToolbar = 44;
     loose += flexible;
     used += sizes[i].width + (i && !flexible ? gap : 0);
   }
-  CGFloat each = loose ? MAX(0, w - 2 * m - used) / loose : 0, x = m;
+  CGFloat each = loose ? MAX(0, w - 2 * m - used) / loose : 0, x = e.left + m;
   for (NSUInteger i = 0; i < _views.count; i++) {
     UIView *v = _views[i];
     if (v.tag == -4711 && !v.superview) { x += each; continue; }

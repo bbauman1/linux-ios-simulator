@@ -331,6 +331,7 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 @property(nonatomic, copy) NSString *simReuse;
 /// Room for the index bar.
 @property(nonatomic) CGFloat simEndRoom;
+@property(nonatomic) UIEdgeInsets simEdges;  // of a row that runs under the sides of a phone on its side
 /// Has fire:, for a segue from the cell.
 @property(nonatomic, strong) id simSelectTrigger;
 @property(nonatomic) CGFloat simTextMargin;
@@ -347,6 +348,7 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (void)simRunAt:(NSIndexPath *)path;
 @end
 @interface UITableViewHeaderFooterView ()
+@property(nonatomic) UIEdgeInsets simEdges;
 @property(nonatomic, copy) NSString *simReuse;
 @property(nonatomic) BOOL simGrouped;
 @property(nonatomic) CGFloat simTextMargin;
