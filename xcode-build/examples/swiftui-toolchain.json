@@ -8,7 +8,7 @@
   "headerSearchPaths": ["../runtime/umbrella-headers", "/mnt/project-files/frameworks/lib"],
   "swiftFlags": ["-plugin-path", "/mnt/project-files/frameworks/lib/plugins", "-Xfrontend", "-enable-cross-import-overlays"],
   "pluralStrings": false,
-  "implicitImports": ["Combine", "FoundationNetworking", "FoundationXML", "CoreFoundation", "os_lock", "FoundationAdditions", "Security"],
+  "implicitImports": ["Combine", "FoundationNetworking", "FoundationXML", "CoreFoundation", "CoreGraphics", "os_lock", "FoundationAdditions", "Security"],
   "foundationSources": ["/mnt/project-files/frameworks/lib/shadow/FoundationShadow.swift"],
   "librarySearchPaths": ["/mnt/project-files/swiftui/lib", "/mnt/project-files/xcode-build/lib", "/mnt/project-files/frameworks/lib"],
   "runtimeLibraryPaths": ["/mnt/project-files/rendering/lib", "/mnt/project-files/symbols/lib"],
