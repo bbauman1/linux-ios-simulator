@@ -119,6 +119,14 @@
    "title": "Open share extensions by themselves",
    "body": "`tapsim run --target <share extension> --background -- https://example.com` now opens an app's share extension by itself.\n\n- A page shows what is shared, and the extension opens in a sheet over it, as it does from the share button on a phone. After it completes or cancels, the page says so, and \"Share again\" opens it once more.\n- What follows `--` is shared: links, files or text.\n- Works for extensions with a principal class or a storyboard, and for action extensions with a page of their own.\n\nTested with a new test in simbuild's suite that builds and opens a share extension, and with a real app's extension: open, close, share again.",
    "since": 1798666978.4691174
+  },
+  {
+   "pr": 1000031,
+   "branch": "compiler/only-option",
+   "sha": "9a5d9300209823027a7a56527a8d65107b012798",
+   "title": "Getting the compiler for Objective-C knows its option again",
+   "body": "A merge dropped the line that sets `only` in `scripts/get-objc-compiler.sh`. Since then the script stops with \"only: unbound variable\", so apps with Objective-C code can't be built, and the queue's check for that compiler reports that it couldn't be fetched. This brings the line back. Tested with `--only-compiler`.",
+   "since": 1798667221.6578834
   }
  ],
  "refused": {
@@ -129,8 +137,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798667217.1270394,
-  "beat": 1798667217.1270394
+  "since": 1798667224.6835008,
+  "beat": 1798667224.683501
  },
  "limit": 8,
  "runs": [
@@ -418,7 +426,7 @@
   1000014,
   1000019
  ],
- "last": 1000030,
+ "last": 1000031,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
