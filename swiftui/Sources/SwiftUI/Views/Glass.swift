@@ -76,20 +76,24 @@ extension View {
     @ViewBuilder nonisolated public func glassEffectTransition(_ transition: GlassEffectTransition) -> some View { if let value = transition.value { self.transition(value) } else { self } }
 }
 
-public struct GlassButtonStyle: ButtonStyle {
+private struct GlassLook: ButtonStyle {
+    let glass: Glass, isProminent: Bool
+    func makeBody(configuration: Configuration) -> some View { GlassButtonBody(configuration: configuration, glass: glass, isProminent: isProminent) }
+}
+public struct GlassButtonStyle: PrimitiveButtonStyle {
     let glass: Glass
     public init(_ glass: Glass = .regular) { self.glass = glass }
-    public func makeBody(configuration: Configuration) -> some View { GlassButtonBody(configuration: configuration, glass: glass, isProminent: false) }
+    public func makeBody(configuration: Configuration) -> some View { PressableButton(style: GlassLook(glass: glass, isProminent: false), configuration: configuration) }
 }
-public struct GlassProminentButtonStyle: ButtonStyle {
+public struct GlassProminentButtonStyle: PrimitiveButtonStyle {
     public init() {}
-    public func makeBody(configuration: Configuration) -> some View { GlassButtonBody(configuration: configuration, glass: .regular, isProminent: true) }
+    public func makeBody(configuration: Configuration) -> some View { PressableButton(style: GlassLook(glass: .regular, isProminent: true), configuration: configuration) }
 }
-extension ButtonStyle where Self == GlassButtonStyle {
+extension PrimitiveButtonStyle where Self == GlassButtonStyle {
     public static var glass: Self { .init() }
     public static func glass(_ glass: Glass) -> Self { .init(glass) }
 }
-extension ButtonStyle where Self == GlassProminentButtonStyle { public static var glassProminent: Self { .init() } }
+extension PrimitiveButtonStyle where Self == GlassProminentButtonStyle { public static var glassProminent: Self { .init() } }
 private struct ProminentTintKey: EnvironmentKey { static var defaultValue: Color.Resolved? { nil } }
 extension EnvironmentValues { var prominentTint: Color.Resolved? { get { self[ProminentTintKey.self] } set { self[ProminentTintKey.self] = newValue } } }
 private struct GlassButtonBody: View {
@@ -107,12 +111,16 @@ private struct GlassButtonBody: View {
         case .small, .mini: (10, 5)
         }
         let shape = border.kind == .automatic || isInBar ? .capsule : border.kind == .rounded(nil) ? .roundedRectangle(radius: size == .large || size == .extraLarge ? 12 : 7) : border
-        let tint = isProminent ? Color(environment.prominentTint ?? environment.tintColor) : glass.tint
-        configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil)
-            .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
+        // A disabled prominent button is a little grayer than plain glass. Measured on iOS 27.2.
+        let off = environment.colorScheme == .dark ? Color(white: 0.59, opacity: 0.19) : Color(white: 0.65, opacity: 0.24)
+        let tint = isProminent ? (isEnabled ? Color(environment.prominentTint ?? environment.tintColor) : off) : isEnabled ? glass.tint : nil
+        // With a tint, the label of plain glass has its colour, and lets the light behind through.
+        let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil
+        configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isEnabled: hasTintedLabel)
+            .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
-            .glassEffect((isInBar && glass == .regular ? .bar : glass).tint(isEnabled ? tint : nil), in: shape)
+            .glassEffect((isInBar && glass == .regular ? .bar : glass).tint(tint), in: shape)
             .opacity(configuration.isPressed ? 0.8 : 1)
             .trait { $0.drawsOwnGlass = true }
     }
@@ -143,14 +151,15 @@ private final class GlassItem: UnaryItem {
         }
         let box = shape.path(in: node.bounds).boundingRect, half = min(box.width, box.height) / 2
         var radius: CGFloat
-        var bottomRadius: CGFloat?, cut: Path?
+        var bottomRadius: CGFloat?, cut: Path?, isEased = glass.isEased
         switch shape {
         case let shape as SheetShape: (radius, bottomRadius) = (shape.radius, shape.bottomRadius)
         case is DefaultGlassEffectShape, is Capsule, is Circle: radius = half
         case let shape as RoundedRectangle: radius = min(shape.cornerSize.width, half)
         case let shape as ButtonBorderShape:
             switch shape.kind {
-            case .capsule, .circle: radius = half
+            // The round ends of buttons ease into the sides, those of other capsules don't.
+            case .capsule, .circle: (radius, isEased) = (half, true)
             case .automatic, .rounded(nil): radius = min(7, half)
             case .rounded(let own?): radius = min(own, half)
             }
@@ -164,7 +173,7 @@ private final class GlassItem: UnaryItem {
         }
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
-        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: glass.isEased)]))
+        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: isEased)]))
         pane.clip = cut
         node.children.insert(pane, at: 0)
         return [node]

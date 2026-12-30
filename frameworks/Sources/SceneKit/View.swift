@@ -73,9 +73,9 @@ public final class _SCNCore: NSObject {
   func step(_ seconds: Double) -> Bool {
     guard let scene, let owner, !scene.isPaused else { return false }
     time += seconds; owner.delegate?.renderer(owner, updateAtTime: time)
-    let moving = scene.rootNode.step(seconds, at: CACurrentMediaTime()), more = scene.background.moving
-    if let d = owner.delegate { d.renderer(owner, didApplyAnimationsAtTime: time); d.renderer(owner, didSimulatePhysicsAtTime: time); d.renderer(owner, didApplyConstraintsAtTime: time) }
-    return moving || more
+    let moving = scene.rootNode.step(seconds, at: CACurrentMediaTime()), more = scene.background.moving; owner.delegate?.renderer(owner, didApplyAnimationsAtTime: time); let falls = scene.physicsWorld.step(seconds)
+    if let d = owner.delegate { d.renderer(owner, didSimulatePhysicsAtTime: time); d.renderer(owner, didApplyConstraintsAtTime: time) }
+    return moving || more || falls
   }
   private func matrix() -> simd_float4x4 {
     guard let scene else { return .same }

@@ -213,6 +213,13 @@ extension NSValue {
   public convenience init(scnVector4 v: SCNVector4) { self.init(rect: CGRect(x: Double(v.x), y: Double(v.y), width: Double(v.z), height: Double(v.w))) }
   public convenience init(scnVector3 v: SCNVector3) { self.init(scnVector4: SCNVector4(v.x, v.y, v.z, 0)) }
   public var scnVector4Value: SCNVector4 { let r = rectValue; return SCNVector4(r.origin.x, r.origin.y, r.size.width, r.size.height) }
+  public convenience init(scnMatrix4 m: SCNMatrix4) {
+    let c = simd_float4x4(m), f = [c.columns.0, c.columns.1, c.columns.2, c.columns.3].flatMap { [$0.x, $0.y, $0.z, $0.w] }; self.init(bytes: f, objCType: "[16f]")
+  }
+  public var scnMatrix4Value: SCNMatrix4 {
+    guard String(cString: objCType) == "[16f]" else { return SCNMatrix4Identity }
+    var f = [Float](repeating: 0, count: 16); getValue(&f); func c(_ i: Int) -> SIMD4<Float> { SIMD4(f[i], f[i + 1], f[i + 2], f[i + 3]) }; return SCNMatrix4(simd_float4x4(columns: (c(0), c(4), c(8), c(12))))
+  }
   public var scnVector3Value: SCNVector3 { let v = scnVector4Value; return SCNVector3(v.x, v.y, v.z) }
 }
 

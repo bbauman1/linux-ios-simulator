@@ -164,9 +164,22 @@ import Foundation
         }
         let kind = SrGlass(UInt32(drawing.kind.rawValue)), tint: SrColor = drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0)
         var style = SrGlassStyle(kind: kind, dark: drawing.isDark, tint: tint, spacing: Double(drawing.spacing))
-        let cache = glass[id]?.cache ?? sr_glass_cache_create()!
-        glass[id] = (cache, true)
-        sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, drawing.opacity, cache)
+        func fill(_ id: Int, _ opacity: Double) {
+            let cache = glass[id]?.cache ?? sr_glass_cache_create()!
+            glass[id] = (cache, true)
+            sr_context_fill_glass(context, shapes, Int32(shapes.count), &style, opacity, cache)
+        }
+        // A tint fades as a layer of its own, over glass that has faded already. Some plain glass below gives the same mix.
+        // Measured on iOS 27.2; in UIKit tinted glass fades as a whole.
+        if drawing.opacity < 1, style.tint.a > 0 {
+            let tint = style.tint
+            style.tint.a = 0
+            fill(id ^ (1 << 62), drawing.opacity * tint.a)
+            style.tint = tint
+            // In light mode the tint also gets darker with the glass below it.
+            if !drawing.isDark { let k = 0.79 + 0.21 * drawing.opacity; style.tint = SrColor(r: tint.r * k, g: tint.g * k, b: tint.b * k, a: tint.a) }
+        }
+        fill(id, drawing.opacity)
     }
     private static func blend(_ mode: BlendMode) -> SrBlendMode {
         switch mode {

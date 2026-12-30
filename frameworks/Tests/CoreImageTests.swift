@@ -1,7 +1,21 @@
 import CoreImage
 import Vision
 import CoreImage.CIFilterBuiltins
+import CoreImage.CIKernel
+import Accelerate.vImage
+import MetalPerformanceShaders
 import Foundation
+
+final class Halve: CIImageProcessorKernel {
+  override class var outputFormat: CIFormat { .RGBAf }
+  override class func formatForInput(at input: Int32) -> CIFormat { .RGBAf }
+  override class func process(with inputs: [any CIImageProcessorInput]?, arguments: [String: Any]?, output: any CIImageProcessorOutput) throws {
+    guard let input = inputs?.first, let by = arguments?["by"] as? Float else { return }
+    for y in 0..<Int(output.region.height) { for x in 0..<Int(output.region.width) {
+      output.baseAddress.storeBytes(of: input.baseAddress.load(fromByteOffset: y * input.bytesPerRow + x * 16, as: SIMD4<Float>.self) * by, toByteOffset: y * output.bytesPerRow + x * 16, as: SIMD4<Float>.self)
+    } }
+  }
+}
 
 /// Four pixels in a row, or any small picture, from 8-bit colors with row 0 on top
 func picture(_ width: Int, _ height: Int, _ color: (Int, Int) -> [UInt8]) -> CGImage {
@@ -110,6 +124,21 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     let pattern = picture(300, 300) { x, y in let v = UInt8(x * y & 255); return [v, v, v, 255] }
     check(CIDetector(ofType: CIDetectorTypeQRCode, context: nil)!.features(in: CIImage(cgImage: pattern)).isEmpty, "no code in a pattern")
     let long = CIFilter.qrCodeGenerator(); long.message = Data(count: 3000); check(long.outputImage == nil, "too long")
+    // Comparing pictures, as swift-snapshot-testing does
+    let raw = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
+    func value(_ image: CIImage) -> Float {
+      var small = try! vImage_Buffer(width: 1, height: 1, bitsPerPixel: 16), out = try! vImage_Buffer(width: 1, height: 1, bitsPerPixel: 32); defer { small.free(); out.free() }
+      raw.render(image, toBitmap: small.data, rowBytes: small.rowBytes, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .Rh, colorSpace: nil)
+      return vImageConvert_Planar16FtoPlanarF(&small, &out, 0) == kvImageNoError ? out.data.load(as: Float.self) : -1
+    }
+    let one = CIImage(cgImage: picture(4, 1) { x, _ in x == 0 ? [255, 255, 255, 255] : red }), two = CIImage(cgImage: picture(4, 1) { x, _ in x == 0 ? [0, 0, 0, 255] : red })
+    let delta = one.applyingFilter("CILabDeltaE", parameters: ["inputImage2": two]), whole = [kCIInputExtentKey: delta.extent]
+    check(abs(value(delta.applyingFilter("CIAreaMaximum", parameters: whole)) - 100) < 0.1, "white and black are 100 apart: \(value(delta))")
+    check(abs(value(delta.applyingFilter("CIAreaAverage", parameters: whole)) - 25) < 0.1 && value(delta.applyingFilter("CIAreaMinimum", parameters: whole)) == 0, "mean and least")
+    let near1 = CIImage(cgImage: picture(1, 1) { _, _ in [200, 100, 50, 255] }), near2 = CIImage(cgImage: picture(1, 1) { _, _ in [202, 101, 50, 255] }), little = value(near1.applyingFilter("CILabDeltaE", parameters: ["inputImage2": near2]))
+    check(little > 0.2 && little < 1, "hardly seen: \(little)")
+    let halved = try! Halve.apply(withExtent: one.extent, inputs: [one], arguments: ["by": Float(0.5)]); check(abs(value(halved) - 0.5) < 0.001, "a kernel of its own")
+    check(MTLCreateSystemDefaultDevice() == nil && !MPSSupportsMTLDevice(nil), "no graphics processor")
     let start = Date(); let big = CIImage(cgImage: picture(1000, 1000) { x, y in [UInt8(x & 255), UInt8(y & 255), 0, 255] }).applyingGaussianBlur(sigma: 8); _ = context.createCGImage(big, from: CGRect(x: 0, y: 0, width: 1000, height: 1000))
     print("1000 x 1000 blurred by 8 in \(Int(Date().timeIntervalSince(start) * 1000)) ms with the picture's own making")
     finish("CoreImage")

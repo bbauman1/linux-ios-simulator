@@ -53,8 +53,8 @@ private struct Paint {
 private struct Look {
   enum Model { case constant, lambert, blinn, phong, physical, shadow }
   var model: Model, diffuse: Paint, ambient: Paint?, specular: Paint, emission: Paint, multiply: Paint?, transparent: Paint?, glow: Paint?, normal: Paint?, metal: Paint, rough: Paint, occlusion: Paint?
-  var shine: Float, opacity: Float, rgbZero: Bool, bothSides: Bool, frontCulled: Bool, blend: SCNBlendMode, reads: Bool, writes: Bool, clear = false, mask: Int, hasSpecular = false
-  init(_ m: SCNMaterial, opacity o: Float) {
+  var shine: Float, opacity: Float, rgbZero: Bool, bothSides: Bool, frontCulled: Bool, blend: SCNBlendMode, reads: Bool, writes: Bool, clear = false, mask: Int, hasSpecular = false, around: Surround?, shimmer = SIMD3<Float>.zero, edge: Float = 0, reflecting = false
+  init(_ m: SCNMaterial, opacity o: Float, view: simd_float4x4) {
     func maybe(_ p: SCNMaterialProperty) -> Paint? { p.contents == nil ? nil : Paint(p) }
     switch m.lightingModel { case .constant: model = .constant; case .lambert: model = .lambert; case .phong: model = .phong; case .physicallyBased: model = .physical; case .shadowOnly: model = .shadow; default: model = .blinn }
     diffuse = Paint(m.diffuse); ambient = m.locksAmbientWithDiffuse ? nil : maybe(m.ambient); specular = Paint(m.specular); emission = Paint(m.emission)
@@ -63,6 +63,7 @@ private struct Look {
     glow = m.selfIllumination.color == SIMD4(0, 0, 0, 1) ? nil : maybe(m.selfIllumination)
     shine = Float(m.shininess) * 128; opacity = o * m.seenTransparency; rgbZero = m.transparencyMode == .rgbZero; bothSides = m.isDoubleSided; frontCulled = m.cullMode == .front
     blend = m.blendMode; reads = m.readsFromDepthBuffer; writes = m.writesToDepthBuffer; mask = m.colorBufferWriteMask.rawValue
+    around = m.reflective.color == nil ? Surround(m.reflective, ball: true, view: view) : nil; if around == nil, m.reflective.contents != nil { shimmer = m.reflective.seen.xyz }; edge = Float(m.fresnelExponent); reflecting = around != nil || shimmer != .zero
     hasSpecular = specular.levels != nil || simd_length_squared(specular.color.xyz) > 0
     let seeThrough = diffuse.levels != nil ? !diffuse.opaque : (diffuse.color.w < 0.999), faint = opacity < 0.999, special = blend != .alpha || model == .shadow
     clear = faint || transparent != nil || special || seeThrough
@@ -106,7 +107,7 @@ private struct Item { var node: SCNNode, geometry: SCNGeometry, world: simd_floa
 
 /// The light in a scene, as plain values.
 private struct Stage {
-  var lamps: UnsafeBufferPointer<Lamp>, ambient: SIMD3<Float>, eye: SIMD3<Float>, fogStart: Float, fogEnd: Float, fogPower: Float, fog: SIMD3<Float>
+  var lamps: UnsafeBufferPointer<Lamp>, ambient: SIMD3<Float>, eye: SIMD3<Float>, fogStart: Float, fogEnd: Float, fogPower: Float, fog: SIMD3<Float>, around: Surround?
 
   func shade(_ look: borrowing Look, _ mask: Int, _ p: SIMD3<Float>, _ given: SIMD3<Float>, _ place: SIMD2<Float>, _ tint: SIMD4<Float>, _ spread: Float, _ t: borrowing Triangle) -> SIMD4<Float> {
     var base = look.diffuse.at(place, spread) * tint, alpha = look.opacity * base.w
@@ -151,6 +152,15 @@ private struct Stage {
       let open = look.occlusion?.at(place, spread).x ?? 1
       out = base.xyz * light
       out += (look.ambient?.at(place, spread).xyz ?? base.xyz * (1 - metal)) * ambient * open
+      if physical, let around {
+        let nv = max(simd_dot(n, v), 1e-3), mirrored = 2 * simd_dot(n, v) * n - v
+        out += base.xyz * around.falling(on: n) * ((1 - metal) * open)
+        out += around.at(mirrored, blur: rough) * reflects(f0, rough, nv) * open
+      }
+      if look.reflecting {
+        let facing = max(0, simd_dot(n, v)), mirrored = 2 * simd_dot(n, v) * n - v, part = look.edge > 0 ? pow(1 - facing, look.edge) : 1
+        if let around = look.around { out += around.at(mirrored, blur: 0) * part } else { out += look.shimmer * part }
+      }
       if physical { out += shine + ambient * f0 * open } else if look.hasSpecular { out += shine * look.specular.at(place, spread).xyz }
       if let glow = look.glow { out += base.xyz * glow.at(place, spread).xyz }
       out += look.emission.at(place, spread).xyz
@@ -204,7 +214,7 @@ final class Painter {
           reach = (min(reach.0, z), max(reach.1, z)); if n.castsShadow, !(g is SCNFloor) { casters = casters.map { (simd_min($0.min, p), simd_max($0.max, p)) } ?? (p, p) }
         }
         for part in g.mesh.parts.indices {
-          items.append(Item(node: n, geometry: g, world: m, part: part, look: Look(g.material(for: part) ?? SCNMaterial(), opacity: alpha), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow))
+          items.append(Item(node: n, geometry: g, world: m, part: part, look: Look(g.material(for: part) ?? SCNMaterial(), opacity: alpha, view: view), order: n.renderingOrder, distance: distance, mask: n.categoryBitMask, casts: n.castsShadow))
         }
       }
       for c in n.childNodes { visit(c, m, alpha) }
@@ -223,7 +233,7 @@ final class Painter {
       if light.castsShadow, kind != .omni, let casters { lamp.shadow = cast(light, m, casters, outer) }
       lamps.append(lamp)
     }
-    if let c = scene.lightingEnvironment.contents, !(c is NSNull) { ambient += scene.lightingEnvironment.seen.xyz }
+    if let c = scene.lightingEnvironment.contents, !(c is NSNull), scene.lightingEnvironment.color != nil { ambient += scene.lightingEnvironment.seen.xyz }
     collect()
   }
 
@@ -334,11 +344,11 @@ final class Painter {
     let out = UnsafeMutablePointer<UInt8>.allocate(capacity: count)
     var lists = [[Int32]](repeating: [], count: bands)
     for (i, t) in triangles.enumerated() where t.bottom >= t.top { for b in Int(t.top) / rows...Int(t.bottom) / rows { lists[b].append(Int32(i)) } }
-    let back = backdrop(), fog = (scene.fogColor as? UIColor).map { linear($0.cgColor).xyz } ?? .one
+    let back = backdrop(), sky = Surround(scene.background, ball: false, view: view), fog = (scene.fogColor as? UIColor).map { linear($0.cgColor).xyz } ?? .one
     nonisolated(unsafe) let me = self, target = out, all = lists
     lamps.withUnsafeBufferPointer { lamps in
-      nonisolated(unsafe) let stage = Stage(lamps: lamps, ambient: ambient, eye: eye.columns.3.xyz, fogStart: Float(scene.fogStartDistance), fogEnd: Float(scene.fogEndDistance), fogPower: Float(max(scene.fogDensityExponent, 0.001)), fog: fog)
-      DispatchQueue.concurrentPerform(iterations: bands) { b in me.band(b * rows, min(height, (b + 1) * rows), all[b], back, stage, target) }
+      nonisolated(unsafe) let stage = Stage(lamps: lamps, ambient: ambient, eye: eye.columns.3.xyz, fogStart: Float(scene.fogStartDistance), fogEnd: Float(scene.fogEndDistance), fogPower: Float(max(scene.fogDensityExponent, 0.001)), fog: fog, around: scene.lightingEnvironment.color == nil ? Surround(scene.lightingEnvironment, ball: true, view: view, soft: true) : nil)
+      DispatchQueue.concurrentPerform(iterations: bands) { b in me.band(b * rows, min(height, (b + 1) * rows), all[b], back, sky, stage, target) }
     }
     let data = Data(bytesNoCopy: out, count: count, deallocator: .custom { p, _ in p.assumingMemoryBound(to: UInt8.self).deallocate() })
     guard let provider = CGDataProvider(data: data as CFData) else { return nil }
@@ -352,11 +362,19 @@ final class Painter {
     let c = scene.background.seen; return (nil, SIMD4(c.xyz * c.w, c.w))
   }
 
-  private func band(_ from: Int, _ to: Int, _ list: [Int32], _ back: (Paint?, SIMD4<Float>), _ stage: Stage, _ out: UnsafeMutablePointer<UInt8>) {
+  private func band(_ from: Int, _ to: Int, _ list: [Int32], _ back: (Paint?, SIMD4<Float>), _ sky: Surround?, _ stage: Stage, _ out: UnsafeMutablePointer<UInt8>) {
     let width = shot.width, spots = Painter.spots[shot.samples]!, n = spots.count, size = width * (to - from) * n
     let colors = UnsafeMutablePointer<SIMD4<Float>>.allocate(capacity: size), depths = UnsafeMutablePointer<Float>.allocate(capacity: size); defer { colors.deallocate(); depths.deallocate() }
     depths.initialize(repeating: 1, count: size); colors.initialize(repeating: back.1, count: size)
-    if let paint = back.0 {
+    if let sky {
+      // Two places on the way to a pixel give its direction, whatever the lens.
+      let back = project.inverse
+      func ahead(_ x: Float, _ y: Float) -> SIMD3<Float> { let a = back * SIMD4(x, y, 0, 1), b = back * SIMD4(x, y, 0.9, 1); return simd_normalize(b.xyz / b.w - a.xyz / a.w) }
+      for y in from..<to { for x in 0..<width {
+        let c = SIMD4(sky.at(ahead((Float(x) + 0.5) / Float(width) * 2 - 1, 1 - (Float(y) + 0.5) / Float(shot.height) * 2), blur: 0), 1)
+        for s in 0..<n { colors[((y - from) * width + x) * n + s] = c }
+      } }
+    } else if let paint = back.0 {
       for y in from..<to { for x in 0..<width {
         let c = paint.at(SIMD2((Float(x) + 0.5) / Float(width), (Float(y) + 0.5) / Float(shot.height)), 1 / Float(width)), p = SIMD4(c.xyz * c.w, c.w)
         for s in 0..<n { colors[((y - from) * width + x) * n + s] = p }
