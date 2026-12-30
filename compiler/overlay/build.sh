@@ -9,13 +9,21 @@ python3 -I "$here/make-foundation-headers.py" "$G/include" "$out/include"
 python3 -I "$here/foundation-names.py" "$out/include"
 cp "$here"/include/*.h "$here"/include/module.modulemap "$out/include/"
 "$here/flags.sh" "$out" > "$out/flags"
-mapfile -t F < "$out/flags"
+rm -rf "$out/essentials"/Dispatch.swift* # where older versions of build-essentials.sh put it
+cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/"
+mapfile -t F < <(grep -v '^-lswift' "$out/flags") # the first two modules come before those libraries
 build() { # module sources...
   local m=$1; shift
   "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} -O -parse-as-library -emit-library -emit-module -module-name "$m" -Xfrontend -disable-autolink-library -Xfrontend os \
     -module-link-name "swift$m" -emit-module-path "$out/include/$m.swiftmodule" \
     -o "$out/lib/libswift$m.so" "$@"
 }
+build ObjectiveC "$here/ObjectiveC.swift"
+# Queues are Objective-C objects, as on Apple's systems. That takes libdispatch with ../patches/libdispatch-objc-objects.patch.
+C=(); for f in "${F[@]}"; do case $f in -fblocks|-fobjc-*|-D*) C+=("$f");; esac; done
+clang -w -O2 -fPIC -fobjc-exceptions "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Dispatch/Stubs.m" -o "$out/dispatch.o"
+build Dispatch -import-underlying-module -swift-version 5 -Xcc "-I$here/Dispatch/shims" -I "$here/Dispatch/shims" "$here"/Dispatch/*.swift "$out/dispatch.o" -ldispatch -lBlocksRuntime
+rm "$out/dispatch.o"; mapfile -t F < "$out/flags"
 # Apple's Foundation comes with os_unfair_lock. Its header says to link os, which is built last because it needs Foundation.
 os=$here/../../xcode-build/runtime/os
 mkdir -p "$out/include/os"; cp "$os"/include/os/* "$out/include/os/"
@@ -37,7 +45,6 @@ build SimDarwin -import-underlying-module "$out/tmp/SimDarwin.swift" "$here"/Dar
 sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules/darwin/include/module.modulemap" > "$out/darwin/include/module.modulemap"
 : > "$out/darwin/include/empty.h"; printf '@_exported import %s\n' Darwin SimDarwin > "$out/tmp/Darwin.swift"
 "$SWIFTC" "${F[@]}" -parse-as-library -import-underlying-module -module-name Darwin -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" -I "$out/darwin/include" "$out/tmp/Darwin.swift"
-build ObjectiveC "$here/ObjectiveC.swift"
 build CoreFoundation "$here"/CoreFoundation/*.swift
 build Foundation -enable-bare-slash-regex "$here"/Foundation/{,corelibs/}*.swift \
   "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o"

@@ -19,7 +19,7 @@
 + (instancetype)bezierPathWithRoundedRect:(CGRect)r cornerRadius:(CGFloat)c { return [self bezierPathWithRoundedRect:r byRoundingCorners:UIRectCornerAllCorners cornerRadii:CGSizeMake(c, c)]; }
 + (instancetype)bezierPathWithRoundedRect:(CGRect)r byRoundingCorners:(UIRectCorner)k cornerRadii:(CGSize)c {
   UIBezierPath *b = [self new];
-  sr_path_add_corner_rect(SIMPath(b->_p), SIMRect(r), c.width, (uint32_t)(k & 15), SR_CORNER_CONTINUOUS);
+  sr_path_add_corner_rect(SIMPath(b->_p), SIMRect(r), c.width, (uint32_t)(k & 15), SR_CORNER_BEZIER_PATH);
   return b;
 }
 + (instancetype)bezierPathWithArcCenter:(CGPoint)c radius:(CGFloat)r startAngle:(CGFloat)s endAngle:(CGFloat)e clockwise:(BOOL)w {

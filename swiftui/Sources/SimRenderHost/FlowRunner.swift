@@ -16,7 +16,7 @@ public func installHost() {
 }
 
 private struct Flow: Decodable {
-    struct Scenario: Decodable { var args: [String]?; var steps: [Step] }
+    struct Scenario: Decodable { var args: [String]?, keyboard: Bool?; var steps: [Step] }
     struct Step: Decodable {
         var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
@@ -86,16 +86,18 @@ func appLook(isDark: Bool) -> Bool {
         launch()
         if let count = environment["SIM_FRAME_TIMES"].flatMap({ Int($0) }) { timeFrames(count) }
         let steps: [Flow.Step]
+        var hasKeyboard = false
         if let path = environment["SIM_FLOW"], let data = FileManager.default.contents(atPath: path) {
             do {
                 let scenarios = try JSONDecoder().decode(Flow.self, from: data).scenarios
-                steps = scenarios[Int(environment["SIM_SCENARIO"] ?? "0") ?? 0].steps
+                let scenario = scenarios[Int(environment["SIM_SCENARIO"] ?? "0") ?? 0]
+                (steps, hasKeyboard) = (scenario.steps, scenario.keyboard ?? false)
             } catch { print("Cannot read \(path): \(error)"); exit(2) }
         } else {
             steps = [Flow.Step(shot: "initial")]
         }
         // A script that uses the keyboard on the screen has it from the start.
-        host.showsKeyboard = steps.contains { $0.keys != nil }
+        host.showsKeyboard = hasKeyboard || steps.contains { $0.keys != nil }
         for step in steps { perform(step) }
         exit(failures == 0 ? 0 : 1)
     }

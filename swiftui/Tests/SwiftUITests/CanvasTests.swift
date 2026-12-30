@@ -64,4 +64,31 @@ import Testing
         #expect(node.children[0].frame.origin == CGPoint(x: 50, y: 50))
         #expect(node.children[1].children.count >= 4 && node.children[1].mask?.count == 1)
     }
+    @Test func clipsKeepTheTransformTheyWereMadeWith() {
+        let node = drawn(Canvas { c, _ in c.clip(to: box); c.translateBy(x: 5, y: 0); c.clip(to: box); c.fill(box, with: .color(.red)) }).children[0]
+        #expect([node.clip, node.children[0].clip].map { $0?.boundingRect.minX } == [10, 15])
+    }
+    @Test func textFollowsTheTransform() {
+        let node = drawn(Canvas { c, _ in
+            c.draw(Text("Four"), at: CGPoint(x: 50, y: 25))
+            c.translateBy(x: 10, y: 10); c.scaleBy(x: 2, y: 2)
+            c.draw(Text("Four"), at: CGPoint(x: 5, y: 5), anchor: .topLeading)
+        })
+        #expect(node.children[0].frame.midX == 50 && node.children[0].frame.midY == 25)
+        #expect(node.children[1].transforms.count == 1 && node.children[1].children[0].frame.origin == CGPoint(x: 5, y: 5))
+    }
+    @Test func gradientsRepeat() {
+        let gradient = Gradient(colors: [.red, .blue]).resolve(EnvironmentValues())
+        let (stops, from, to) = GraphicsContext.GradientOptions.mirror.repeated(gradient, from: -0.5, to: 1.5)
+        #expect(from == -1 && to == 2 && stops.count == 6)
+        #expect(stops[0].color == gradient[1].color && stops[2].color == gradient[0].color && stops[4].color == gradient[1].color)
+    }
+    @Test func gridsSitInTheMiddle() {
+        let h = host(100, 50, VStack {
+            LazyVGrid(columns: [GridItem(.fixed(40))]) { Box("middle", 40, 10) }
+            LazyVGrid(columns: [GridItem(.fixed(40))], alignment: .trailing) { Box("end", 40, 10) }
+        })
+        #expect(h.frame("middle")?[0] == 30)
+        #expect(h.frame("end")?[0] == 60)
+    }
 }

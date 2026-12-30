@@ -6,7 +6,7 @@ import Foundation
         enum Kind: Sendable {
             case style(AnyShapeStyle), foreground, backdrop
             // Points are in the context's own coordinates.
-            case linear(Gradient, CGPoint, CGPoint), radial(Gradient, CGPoint, CGFloat, CGFloat), conic(Gradient, CGPoint, Angle)
+            case linear(Gradient, CGPoint, CGPoint, GradientOptions), radial(Gradient, CGPoint, CGFloat, CGFloat, GradientOptions), conic(Gradient, CGPoint, Angle)
             case tiled(Image, CGPoint, CGFloat)
         }
         let kind: Kind
@@ -15,8 +15,8 @@ import Foundation
         public static func color(_ space: Color.RGBColorSpace = .sRGB, white: Double, opacity: Double = 1) -> Shading { .color(Color(space, white: white, opacity: opacity)) }
         /// Unit points of a gradient count within the shape that is drawn.
         public static func style<S: ShapeStyle>(_ style: S) -> Shading { .init(kind: .style(AnyShapeStyle(style))) }
-        public static func linearGradient(_ gradient: Gradient, startPoint: CGPoint, endPoint: CGPoint, options: GradientOptions = .init()) -> Shading { .init(kind: .linear(gradient, startPoint, endPoint)) }
-        public static func radialGradient(_ gradient: Gradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat, options: GradientOptions = .init()) -> Shading { .init(kind: .radial(gradient, center, startRadius, endRadius)) }
+        public static func linearGradient(_ gradient: Gradient, startPoint: CGPoint, endPoint: CGPoint, options: GradientOptions = .init()) -> Shading { .init(kind: .linear(gradient, startPoint, endPoint, options)) }
+        public static func radialGradient(_ gradient: Gradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat, options: GradientOptions = .init()) -> Shading { .init(kind: .radial(gradient, center, startRadius, endRadius, options)) }
         public static func conicGradient(_ gradient: Gradient, center: CGPoint, angle: Angle = Angle(), options: GradientOptions = .init()) -> Shading { .init(kind: .conic(gradient, center, angle)) }
         /// Tiles start at `origin`. A part of the image is not cut out.
         public static func tiledImage(_ image: Image, origin: CGPoint = .zero, sourceRect: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), scale: CGFloat = 1) -> Shading { .init(kind: .tiled(image, origin, scale)) }
@@ -27,7 +27,7 @@ import Foundation
         /// Draws nothing, because what is behind is not known here.
         public static var backdrop: Shading { .init(kind: .backdrop) }
     }
-    /// Gradients keep their last color at both ends and mix as sRGB, whatever the options say.
+    /// Gradients mix as sRGB, also with `linearColor`.
     public struct GradientOptions: OptionSet, Sendable {
         public let rawValue: UInt32
         public init(rawValue: UInt32) { self.rawValue = rawValue }
@@ -203,15 +203,22 @@ import Foundation
 
     /// The paint, and the box that its unit points count in.
     private func paint(_ shading: Shading, for shape: CGRect) -> (Paint, CGRect)? {
-        func unit(_ p: CGPoint) -> UnitPoint { let p = map(p); return UnitPoint(x: p.x / max(bounds.width, 0.001), y: p.y / max(bounds.height, 0.001)) }
+        func unit(_ p: CGPoint) -> UnitPoint { UnitPoint(x: p.x / max(bounds.width, 0.001), y: p.y / max(bounds.height, 0.001)) }
+        let corners = [CGPoint(x: 0, y: 0), CGPoint(x: bounds.width, y: 0), CGPoint(x: 0, y: bounds.height), CGPoint(x: bounds.width, y: bounds.height)]
         switch shading.kind {
         case .foreground: return (ForegroundStyle().paint(in: environment), shape)
         case .style(let style): return (style.paint(in: environment), shape)
-        case .linear(let g, let a, let b): return (.linear(g.resolve(environment), unit(a), unit(b)), bounds)
-        case .radial(let g, let c, let a, let b): return (.radial(g.resolve(environment), center: unit(c), startRadius: a * scale, endRadius: b * scale), bounds)
+        case .linear(let g, let a, let b, let options):
+            let a = map(a), b = map(b), dx = b.x - a.x, dy = b.y - a.y, far = corners.map { (($0.x - a.x) * dx + ($0.y - a.y) * dy) / max(dx * dx + dy * dy, 1e-6) }
+            let (stops, from, to) = options.repeated(g.resolve(environment), from: far.min()!, to: far.max()!)
+            return (.linear(stops, unit(CGPoint(x: a.x + dx * from, y: a.y + dy * from)), unit(CGPoint(x: a.x + dx * to, y: a.y + dy * to))), bounds)
+        case .radial(let g, let c, let a, let b, let options):
+            let c = map(c), start = a * scale, width = (b - a) * scale, far = corners.map { hypot($0.x - c.x, $0.y - c.y) }.max()!
+            let (stops, from, to) = options.repeated(g.resolve(environment), from: 0, to: width > 0 ? (far - start) / width : 1)
+            return (.radial(stops, center: unit(c), startRadius: start + width * from, endRadius: start + width * to), bounds)
         case .conic(let g, let c, let angle):
             let start = angle.radians + atan2(Double(matrix.b), Double(matrix.a))
-            return (.angular(g.resolve(environment), center: unit(c), start: start, end: start + 2 * .pi), bounds)
+            return (.angular(g.resolve(environment), center: unit(map(c)), start: start, end: start + 2 * .pi), bounds)
         case .tiled, .backdrop: return nil
         }
     }
@@ -252,9 +259,9 @@ import Foundation
         let engine: any TextEngine
         public var shading: Shading = .foreground { didSet { isShaded = true } }
         var isShaded = false
-        public func measure(in size: CGSize) -> CGSize { metrics(size).size }
-        public func firstBaseline(in size: CGSize) -> CGFloat { metrics(size).firstBaseline }
-        public func lastBaseline(in size: CGSize) -> CGFloat { metrics(size).lastBaseline }
+        nonisolated public func measure(in size: CGSize) -> CGSize { MainActor.assumeIsolated { metrics(size).size } }
+        nonisolated public func firstBaseline(in size: CGSize) -> CGFloat { MainActor.assumeIsolated { metrics(size).firstBaseline } }
+        nonisolated public func lastBaseline(in size: CGSize) -> CGFloat { MainActor.assumeIsolated { metrics(size).lastBaseline } }
         func metrics(_ size: CGSize) -> TextMetrics { engine.measure(text, in: ProposedViewSize(size)) }
     }
     @MainActor public struct ResolvedImage {
@@ -307,6 +314,18 @@ import Foundation
     public func draw(_ symbol: ResolvedSymbol, at point: CGPoint, anchor: UnitPoint = .center) { draw(symbol, in: frame(symbol.size, point, anchor)) }
 }
 
+extension GraphicsContext.GradientOptions {
+    /// The colors again and again, to reach from one place to another. They run from 0 to 1 at first.
+    func repeated(_ stops: [Paint.Stop], from: CGFloat, to: CGFloat) -> ([Paint.Stop], CGFloat, CGFloat) {
+        guard contains(.repeat) || contains(.mirror), from.isFinite, to.isFinite else { return (stops, 0, 1) }
+        let first = max(Int(from.rounded(.down)), -100), last = min(max(Int(to.rounded(.up)), first + 1), 100), count = CGFloat(last - first)
+        let all = (first..<last).flatMap { turn -> [Paint.Stop] in
+            let isBack = contains(.mirror) && turn % 2 != 0
+            return (isBack ? stops.reversed() : stops).map { .init(color: $0.color, location: (CGFloat(turn - first) + (isBack ? 1 - $0.location : $0.location)) / count) }
+        }
+        return (all, CGFloat(first), CGFloat(last))
+    }
+}
 public struct Canvas<Symbols: View>: View, PrimitiveView {
     public typealias Body = Never
     public var symbols: Symbols

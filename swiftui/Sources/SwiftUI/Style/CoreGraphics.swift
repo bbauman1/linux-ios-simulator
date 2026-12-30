@@ -96,7 +96,9 @@ extension GraphicsContext {
         context.concatenate(transform)
         try content(context)
         guard let pixels = PixelImage(context) else { return }
-        add(.image(.pixels(pixels, label: nil), ImageDrawing()), frame: CGRect(x: 0, y: 0, width: CGFloat(width) / scale, height: CGFloat(height) / scale))
+        var whole = self  // the bitmap has the transform already
+        whole.matrix = (1, 0, 0, 1, 0, 0)
+        whole.add(.image(.pixels(pixels, label: nil), ImageDrawing()), frame: CGRect(x: 0, y: 0, width: CGFloat(width) / scale, height: CGFloat(height) / scale))
     }
 }
 #else

@@ -56,72 +56,39 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
         let radii = RectangleCornerRadii(topLeading: cornerSize.width, bottomLeading: cornerSize.width, bottomTrailing: cornerSize.width, topTrailing: cornerSize.width)
         addCorners(r, radii, verticalScale: cornerSize.width > 0 ? cornerSize.height / cornerSize.width : 1, style: style)
     }
-    /// Corners as cubic curves.
+    /// Corners as cubic curves. The points and their order are those that iOS 18.0 gives (test-apps/path-probe): from the middle
+    /// of the right side down. Where a path starts decides what a trimmed shape, such as a progress ring, shows.
     mutating func addCorners(_ r: CGRect, _ radii: RectangleCornerRadii, verticalScale: CGFloat = 1, style: RoundedCornerStyle = .circular) {
-        if style == .continuous, verticalScale == 1, addContinuousCorners(r, radii) { return }
-        let k: CGFloat = 0.5522847498
-        func fit(_ v: CGFloat) -> (CGFloat, CGFloat) { (min(max(v, 0), r.width / 2), min(max(v * verticalScale, 0), r.height / 2)) }
-        let (tlx, tly) = fit(radii.topLeading), (trx, tryy) = fit(radii.topTrailing), (brx, bry) = fit(radii.bottomTrailing), (blx, bly) = fit(radii.bottomLeading)
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: x, y: y) }
-        move(to: p(r.minX + tlx, r.minY))
-        addLine(to: p(r.maxX - trx, r.minY))
-        addCurve(to: p(r.maxX, r.minY + tryy), control1: p(r.maxX - trx * (1 - k), r.minY), control2: p(r.maxX, r.minY + tryy * (1 - k)))
-        addLine(to: p(r.maxX, r.maxY - bry))
-        addCurve(to: p(r.maxX - brx, r.maxY), control1: p(r.maxX, r.maxY - bry * (1 - k)), control2: p(r.maxX - brx * (1 - k), r.maxY))
-        addLine(to: p(r.minX + blx, r.maxY))
-        addCurve(to: p(r.minX, r.maxY - bly), control1: p(r.minX + blx * (1 - k), r.maxY), control2: p(r.minX, r.maxY - bly * (1 - k)))
-        addLine(to: p(r.minX, r.minY + tly))
-        addCurve(to: p(r.minX + tlx, r.minY), control1: p(r.minX, r.minY + tly * (1 - k)), control2: p(r.minX + tlx * (1 - k), r.minY))
-        closeSubpath()
-    }
-    /// The widely published measurements of UIBezierPath's rounded rectangle, as offsets from the
-    /// corner in units of the radius: cubic, line, cubic, cubic. The rendering engine uses the
-    /// same numbers, including the blend towards a circle when a side is too short.
-    private static let continuousCorner: [(x: CGFloat, y: CGFloat)] = [
-        (1.52866471, 0), (1.08849323, 0), (0.86840689, 0), (0.66993427, 0.06549600), (0.63149399, 0.07491100),
-        (0.37282392, 0.16905899), (0.16906013, 0.37282401), (0.07491176, 0.63149399), (0, 0.86840701), (0, 1.08849299), (0, 1.52866483),
-    ]
-    private static let circularCorner: [(x: CGFloat, y: CGFloat)] = {
-        func at(_ a: Double) -> (x: CGFloat, y: CGFloat) { (1 - sin(a), 1 - cos(a)) }
-        func arc(_ a: Double, _ b: Double) -> [(x: CGFloat, y: CGFloat)] {
-            let k = 4.0 / 3 * tan((b - a) / 4), p = at(a), q = at(b)
-            return [(p.x - k * cos(a), p.y + k * sin(a)), (q.x + k * cos(b), q.y - k * sin(b)), q]
+        let halfWidth = r.width / 2, halfHeight = r.height / 2, half = min(halfWidth, halfHeight), isEased = style == .continuous && verticalScale == 1
+        func fit(_ v: CGFloat) -> CGSize {
+            verticalScale == 1 ? CGSize(width: min(max(v, 0), half), height: min(max(v, 0), half)) : CGSize(width: min(max(v, 0), halfWidth), height: min(max(v * verticalScale, 0), halfHeight))
         }
-        let a1 = atan2(0.33006573, 0.934504), a2 = atan2(0.36850601, 0.925089)
-        return [at(0)] + arc(0, a1) + [at(a2)] + arc(a2, .pi / 2 - a1) + arc(.pi / 2 - a1, .pi / 2)
-    }()
-    private mutating func addContinuousCorners(_ r: CGRect, _ radii: RectangleCornerRadii) -> Bool {
-        let half = min(r.width, r.height) / 2
-        let all = [radii.topTrailing, radii.bottomTrailing, radii.bottomLeading, radii.topLeading].map { min(max($0, 0), half) }
-        guard let largest = all.max(), largest > 0, half / largest > 1.0001 else { return false }
-        func corner(_ x: CGFloat, _ y: CGFloat, _ sx: CGFloat, _ sy: CGFloat, _ radius: CGFloat, fromHorizontal: Bool, first: Bool = false) {
-            guard radius > 0 else {
-                if first { move(to: CGPoint(x: x, y: y)) } else { addLine(to: CGPoint(x: x, y: y)) }
-                return
+        let topLeft = fit(radii.topLeading), topRight = fit(radii.topTrailing), bottomRight = fit(radii.bottomTrailing), bottomLeft = fit(radii.bottomLeading)
+        guard [topLeft, topRight, bottomRight, bottomLeft].contains(where: { $0.width > 0 && $0.height > 0 }) else { return addRect(r) }
+        /// How much of the easing there is space for on an edge: 0 for half circles that touch, 1 for all of it.
+        func ease(_ length: CGFloat, _ a: CGFloat, _ b: CGFloat) -> CGFloat { min(max((length / max(a + b, 1e-6) - 1) / 0.528665, 0), 1) }
+        let right = ease(r.height, topRight.height, bottomRight.height), bottom = ease(r.width, bottomRight.width, bottomLeft.width)
+        let left = ease(r.height, bottomLeft.height, topLeft.height), top = ease(r.width, topLeft.width, topRight.width)
+        /// `a` points back along the edge before the corner, `b` along the one after it.
+        func corner(_ x: CGFloat, _ y: CGFloat, _ size: CGSize, _ a: (CGFloat, CGFloat), _ b: (CGFloat, CGFloat), _ before: CGFloat, _ after: CGFloat) {
+            guard size.width > 0, size.height > 0 else { return addLine(to: CGPoint(x: x, y: y)) }
+            func at(_ u: CGFloat, _ v: CGFloat) -> CGPoint { CGPoint(x: x + (a.0 * u + b.0 * v) * size.width, y: y + (a.1 * u + b.1 * v) * size.height) }
+            guard isEased else {
+                let k: CGFloat = 1 - 0.5522847498
+                addLine(to: at(1, 0))
+                return addCurve(to: at(0, 1), control1: at(k, 0), control2: at(0, k))
             }
-            let u = min(1, (half / radius - 1) / (Self.continuousCorner[0].x - 1))
-            var p = zip(Self.circularCorner, Self.continuousCorner).map { a, b in
-                CGPoint(x: x + sx * radius * (a.x * (1 - u) + b.x * u), y: y + sy * radius * (a.y * (1 - u) + b.y * u))
-            }
-            if !fromHorizontal { p.reverse() }
-            if first { move(to: p[0]) } else { addLine(to: p[0]) }
-            if fromHorizontal {
-                addCurve(to: p[3], control1: p[1], control2: p[2])
-                addLine(to: p[4])
-                addCurve(to: p[7], control1: p[5], control2: p[6])
-            } else {
-                addCurve(to: p[3], control1: p[1], control2: p[2])
-                addCurve(to: p[6], control1: p[4], control2: p[5])
-                addLine(to: p[7])
-            }
-            addCurve(to: p[10], control1: p[8], control2: p[9])
+            addLine(to: at(1 + 0.528665 * before, 0))
+            addCurve(to: at(0.631494, 0.074911), control1: at(0.96 + 0.128493 * before, 0), control2: at(0.82 + 0.048407 * before, 0))
+            addCurve(to: at(0.074911, 0.631494), control1: at(0.372824, 0.16906), control2: at(0.16906, 0.372824))
+            addCurve(to: at(0, 1 + 0.528665 * after), control1: at(0, 0.82 + 0.048407 * after), control2: at(0, 0.96 + 0.128493 * after))
         }
-        corner(r.maxX, r.minY, -1, 1, all[0], fromHorizontal: true, first: true)
-        corner(r.maxX, r.maxY, -1, -1, all[1], fromHorizontal: false)
-        corner(r.minX, r.maxY, 1, -1, all[2], fromHorizontal: true)
-        corner(r.minX, r.minY, 1, 1, all[3], fromHorizontal: false)
+        move(to: CGPoint(x: r.maxX, y: (r.minY + topRight.height + r.maxY - bottomRight.height) / 2))
+        corner(r.maxX, r.maxY, bottomRight, (0, -1), (-1, 0), right, bottom)
+        corner(r.minX, r.maxY, bottomLeft, (1, 0), (0, -1), bottom, left)
+        corner(r.minX, r.minY, topLeft, (0, 1), (1, 0), left, top)
+        corner(r.maxX, r.minY, topRight, (-1, 0), (0, 1), top, right)
         closeSubpath()
-        return true
     }
     /// Angles grow clockwise on screen, because y points down. `clockwise` keeps Core Graphics'
     /// meaning, which is the visual opposite.
@@ -263,19 +230,50 @@ extension Path {
         let start = min(max(start, 0), 1), end = min(max(end, 0), 1)
         if start == 0, end == 1 { return self }
         guard start < end else { return Path() }
-        let lines = polygons(steps: 32)
-        let total = lines.reduce(0) { sum, line in zip(line, line.dropFirst()).reduce(sum) { $0 + hypot($1.1.x - $1.0.x, $1.1.y - $1.0.y) } }
-        let first = total * start, last = total * end
-        var result = Path(), at: CGFloat = 0
-        for line in lines {
-            var isOpen = false
-            for (a, b) in zip(line, line.dropFirst()) {
-                let length = hypot(b.x - a.x, b.y - a.y), next = at + length
-                defer { at = next }
-                guard length > 0, next > first, at < last else { continue }
-                func point(_ d: CGFloat) -> CGPoint { let t = min(max((d - at) / length, 0), 1); return CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
-                if !isOpen { result.move(to: point(first)); isOpen = true }
-                result.addLine(to: point(last))
+        // Lines and curves as their points, with the lengths up to 32 places along each.
+        var pieces: [(points: [CGPoint], lengths: [CGFloat], starts: Bool)] = [], from = CGPoint.zero, first = CGPoint.zero, starts = true
+        func at(_ p: [CGPoint], _ t: CGFloat) -> CGPoint {
+            var p = p
+            while p.count > 1 { p = zip(p, p.dropFirst()).map { CGPoint(x: $0.x + ($1.x - $0.x) * t, y: $0.y + ($1.y - $0.y) * t) } }
+            return p[0]
+        }
+        func add(_ points: [CGPoint]) {
+            let steps = points.count == 2 ? 1 : 32
+            var lengths: [CGFloat] = [0], last = points[0]
+            for step in 1...steps { let next = at(points, CGFloat(step) / CGFloat(steps)); lengths.append(lengths.last! + hypot(next.x - last.x, next.y - last.y)); last = next }
+            if lengths.last! > 0 { pieces.append((points, lengths, starts)); starts = false }
+            from = points.last!
+        }
+        for element in elements {
+            switch element {
+            case .move(let p): (from, first, starts) = (p, p, true)
+            case .line(let p): add([from, p])
+            case .quadCurve(let p, let c): add([from, c, p])
+            case .curve(let p, let a, let b): add([from, a, b, p])
+            case .closeSubpath: add([from, first]); starts = true
+            }
+        }
+        let total = pieces.reduce(0) { $0 + $1.lengths.last! }
+        var result = Path(), passed: CGFloat = 0, isOpen = false
+        for piece in pieces {
+            let length = piece.lengths.last!, a = max(total * start - passed, 0), b = min(total * end - passed, length)
+            passed += length
+            if piece.starts { isOpen = false }
+            guard a < b else { continue }
+            func place(_ d: CGFloat) -> CGFloat {
+                let index = min(max(piece.lengths.firstIndex { $0 >= d } ?? piece.lengths.count - 1, 1), piece.lengths.count - 1), low = piece.lengths[index - 1], high = piece.lengths[index]
+                return (CGFloat(index - 1) + (high > low ? (d - low) / (high - low) : 0)) / CGFloat(piece.lengths.count - 1)
+            }
+            // The part of a curve between two places is a curve of the same kind.
+            var points = piece.points
+            let from = place(a), to = place(b)
+            if to < 1 { points = points.indices.map { at(Array(points[...$0]), to) } }
+            if from > 0 { let t = from / to; points = points.indices.map { at(Array(points[$0...]), t) } }
+            if !isOpen { result.move(to: points[0]); isOpen = true }
+            switch points.count {
+            case 2: result.addLine(to: points[1])
+            case 3: result.addQuadCurve(to: points[2], control: points[1])
+            default: result.addCurve(to: points[3], control1: points[1], control2: points[2])
             }
         }
         return result
@@ -373,7 +371,7 @@ public struct UnevenRoundedRectangle: InsettableShape {
     nonisolated public init(topLeadingRadius: CGFloat = 0, bottomLeadingRadius: CGFloat = 0, bottomTrailingRadius: CGFloat = 0, topTrailingRadius: CGFloat = 0, style: RoundedCornerStyle = .continuous) {
         self.init(cornerRadii: .init(topLeading: topLeadingRadius, bottomLeading: bottomLeadingRadius, bottomTrailing: bottomTrailingRadius, topTrailing: topTrailingRadius), style: style)
     }
-    nonisolated public func path(in rect: CGRect) -> Path { Path { $0.addCorners(rect, cornerRadii) } }
+    nonisolated public func path(in rect: CGRect) -> Path { Path { $0.addCorners(rect, cornerRadii, style: style) } }
     nonisolated public func inset(by amount: CGFloat) -> _InsetShape<UnevenRoundedRectangle> { .init(base: self, amount: amount) }
 }
 public struct Circle: InsettableShape {

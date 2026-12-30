@@ -126,7 +126,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (void)simLooksChanged { [_layoutManager simStorageChanged]; }
 - (void)setTextContainerInset:(UIEdgeInsets)i { _textContainerInset = i; [self simTextChanged]; }
 - (void)setSecureTextEntry:(BOOL)s { _secureTextEntry = s; [self simLooksChanged]; }
-- (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = self.tintColor; if (_layoutManager) [self simLooksChanged]; }
+- (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = SIMCaretColor(self); if (_layoutManager) [self simLooksChanged]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simLooksChanged]; }
 - (void)setScrollEnabled:(BOOL)e { [super setScrollEnabled:e]; [self invalidateIntrinsicContentSize]; }
 // What is drawn: links in their colour, and the label colour wherever a run has none.
@@ -188,7 +188,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   [UIView performWithoutAnimation:^{
     self->_canvas.frame = CGRectMake(i.left, i.top - 1, b.width - i.left - i.right, ceil(h) + 3);  // room for the selection around the first and last line
     self->_caret.hidden = !self->_editing || self->_selection.length;
-    self->_caret.backgroundColor = self.tintColor;
+    self->_caret.backgroundColor = SIMCaretColor(self);
     self->_caret.frame = [self caretRectForPosition:SIMPosition((NSInteger)self->_selection.location)];
   }];
   [_marks update];

@@ -326,8 +326,8 @@ struct GlassTabBar: View {
     private static let inset: CGFloat = 4, height: CGFloat = 62
     /// The small bar: circles of this size, and how far they are from the edges of the screen.
     private static let small: CGFloat = 48, smallMargin: CGFloat = 28
-    /// A bar with a search tab or an accessory takes the whole width.
-    private var isWide: Bool { accessory != nil || labels.contains(where: \.isSearch) }
+    /// A bar with an accessory takes the whole width.
+    private var isWide: Bool { accessory != nil }
     private var overlap: CGFloat { isWide ? 10 : 7 + 1 / 3 }
     /// How far the lens reaches beyond the capsule, and how much it and the bar grow.
     private static let reach: CGFloat = 8.6, magnification: CGFloat = 1.15, growth: CGFloat = 1.0765
@@ -453,13 +453,13 @@ private struct PillShape: Shape {
 extension View {
     fileprivate func glassGlow() -> some View { effect { $0.glassBlend = GlassBlend(isFill: true, isDark: false, isGlow: true) } }
     /// Lets the light of the glass below through. For coloured labels, and the capsule that marks a selection.
-    func glassBlend(isFill: Bool = false, isEnabled: Bool = true) -> some View { modifier(GlassBlendModifier(isFill: isFill, isEnabled: isEnabled)) }
+    func glassBlend(isFill: Bool = false, isLabel: Bool = false, isEnabled: Bool = true) -> some View { modifier(GlassBlendModifier(isFill: isFill, isLabel: isLabel, isEnabled: isEnabled)) }
 }
 private struct GlassBlendModifier: ViewModifier {
-    let isFill: Bool, isEnabled: Bool
+    let isFill: Bool, isLabel: Bool, isEnabled: Bool
     @Environment(\.colorScheme) private var scheme
     func body(content: Content) -> some View {
-        let blend = isEnabled ? GlassBlend(isFill: isFill, isDark: scheme == .dark) : nil
+        let blend = isEnabled ? GlassBlend(isFill: isFill, isDark: scheme == .dark, isLabel: isLabel) : nil
         content.effect { $0.glassBlend = blend }
     }
 }

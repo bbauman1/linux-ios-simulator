@@ -248,10 +248,11 @@ public struct SubmitTriggers: OptionSet, Sendable {
     public init(rawValue: Int) { self.rawValue = rawValue }
     public static let text = Self(rawValue: 1), search = Self(rawValue: 2)
 }
-private struct PlaceholderKey: EnvironmentKey { static var defaultValue: Color { .placeholder } }
+/// Without a color the placeholder blends with the glass below it.
+private struct PlaceholderKey: EnvironmentKey { static var defaultValue: Color? { .placeholder } }
 private struct AutocapitalizationKey: EnvironmentKey { static var defaultValue: TextInputAutocapitalization { .sentences } }
 extension EnvironmentValues {
-    var placeholderStyle: Color { get { self[PlaceholderKey.self] } set { self[PlaceholderKey.self] = newValue } }
+    var placeholderStyle: Color? { get { self[PlaceholderKey.self] } set { self[PlaceholderKey.self] = newValue } }
     var autocapitalization: TextInputAutocapitalization { get { self[AutocapitalizationKey.self] } set { self[AutocapitalizationKey.self] = newValue } }
 }
 private struct SubmitKey: EnvironmentKey { static var defaultValue: (() -> Void)? { nil } }
@@ -340,7 +341,7 @@ final class TextInputNode: EvaluatingNode {
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
-        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle)) : AnyView(Text(verbatim: shown))
+        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView(Text(verbatim: shown))
         child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, alignment: .leading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
@@ -354,6 +355,8 @@ final class TextInputNode: EvaluatingNode {
         interaction.isEnabled = env.isEnabled
         interaction.text = input
         let isEmpty = field.text.wrappedValue.isEmpty, selection = selection, tint = env.tintColor, host = host, env = env
+        // iOS 27 has a color of its own for the cursor, unless the app chose a tint.
+        let isTinted = env.tintColor != Color.blue.resolve(in: env), caret = env.usesGlass && !isTinted ? Color.Resolved(red: 66 / 255, green: 107 / 255, blue: 242 / 255) : tint
         input.geometry.isPrompt = isEmpty
         interaction.onLongPress = { [input] in if let input { host.editing.longPress(input) } }
         let field = field, prompt = field.prompt.resolve(in: env).string, value = field.text.wrappedValue
@@ -362,7 +365,7 @@ final class TextInputNode: EvaluatingNode {
                 $0.interaction = interaction
                 $0.contentShape = Path($0.bounds)
                 input.geometry.record($0)
-                if selection != nil { $0.addSelection(host.editing.range, input.geometry, host.textEngine, tint) }
+                if selection != nil { $0.addSelection(host.editing.range, input.geometry, host.textEngine, tint, caret) }
                 let shown = value.isEmpty ? prompt : field.isSecure ? String(repeating: "•", count: value.count) : value
                 $0.accessibility = AccessibilityProperties(element: .ignoreChildren, role: field.isSecure ? "secureTextField" : "textField", value: shown, fieldMargins: env.fieldMargins)
             }, id: base.id, env: env, geometry: input.geometry)
@@ -418,7 +421,7 @@ extension TextGeometry {
 }
 extension RenderNode {
     /// The cursor, or the marked text with a handle at each end. Sizes measured on iOS 18.
-    @MainActor fileprivate mutating func addSelection(_ range: Range<Int>, _ geometry: TextGeometry, _ engine: any TextEngine, _ tint: Color.Resolved) {
+    @MainActor fileprivate mutating func addSelection(_ range: Range<Int>, _ geometry: TextGeometry, _ engine: any TextEngine, _ tint: Color.Resolved, _ caret: Color.Resolved) {
         func part(_ number: Int, _ path: Path, _ color: Color.Resolved) -> RenderNode {
             var node = RenderNode(id: -id - (number << 41), frame: bounds)
             node.content = .shape(path, .color(color), ShapeDrawing())
@@ -427,7 +430,7 @@ extension RenderNode {
         }
         guard let first = geometry.caret(range.lowerBound, engine), let last = geometry.caret(range.upperBound, engine) else { return }
         func line(_ caret: CGRect) -> CGRect { CGRect(x: caret.minX, y: caret.minY, width: 2, height: caret.height) }
-        if range.isEmpty { children.append(part(1, Path(roundedRect: line(first), cornerRadius: 1), tint)); return }
+        if range.isEmpty { children.append(part(1, Path(roundedRect: line(first), cornerRadius: 1), caret)); return }
         var marked = Path(), faded = tint
         for rect in geometry.rects(range, engine) { marked.addRect(rect) }
         faded.opacity *= 0.2
