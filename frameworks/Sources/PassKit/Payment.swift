@@ -143,6 +143,7 @@ open class PKPaymentAuthorizationController: NSObject {
   open weak var delegate: (any PKPaymentAuthorizationViewControllerDelegate)?
   let _request: PKPaymentRequest, _now: PaymentState
   private let rows = UIStackView(), pay = UIButton(type: .system), cancel = UIButton(type: .system), note = UILabel(), coupon = UITextField()
+  private lazy var couponRow: UIView = { let line = row("", "") as! UIStackView; line.arrangedSubviews.forEach { $0.removeFromSuperview() }; line.addArrangedSubview(coupon); return line }()
   private var isBusy = false, isStarted = false, isFinished = false
   private lazy var method: PKPaymentMethod = {
     let one = PKPaymentMethod(); one._name = "Simulated Instrument"; one._type = _request.merchantCapabilities.contains(.debit) && !_request.merchantCapabilities.contains(.credit) ? .debit : .credit
@@ -235,8 +236,7 @@ open class PKPaymentAuthorizationController: NSObject {
   }
   private func show() {
     guard isViewLoaded else { return }
-    for old in rows.arrangedSubviews where old !== coupon.superview { old.removeFromSuperview() }
-    rows.arrangedSubviews.forEach { rows.removeArrangedSubview($0) }
+    rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
     var all = [row("Simulated Instrument", method.network?.rawValue ?? "")]
     if let contact = _now.contact {
       let wanted = _request.requiredShippingContactFields
@@ -248,10 +248,7 @@ open class PKPaymentAuthorizationController: NSObject {
       let line = row((way === _now.chosen ? "✓ " : "") + way.label, money(way), detail: way.detail); line.tag = index; line.isAccessibilityElement = true; line.accessibilityLabel = way.label
       line.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(choose(_:)))); all.append(line)
     }
-    if _request.supportsCouponCode {
-      if coupon.superview == nil { let line = row("", ""); line.subviews.forEach { $0.removeFromSuperview() }; (line as? UIStackView)?.addArrangedSubview(coupon) }
-      if let line = coupon.superview { all.append(line) }
-    }
+    if _request.supportsCouponCode { all.append(couponRow) }
     all += _now.items.dropLast().map { row($0.label, money($0)) }
     if let total = _now.items.last { all.append(row("Pay \(total.label)", money(total), bold: true)) }
     all.forEach(rows.addArrangedSubview)
