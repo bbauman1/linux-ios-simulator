@@ -59,6 +59,10 @@ final class Receiver: NSObject, StreamDelegate, @unchecked Sendable {
     let memory = InputStream(data: Data([1])); memory.open(); check(memory.streamError == nil && (memory as Stream).streamError == nil, "no error")
     let missing = InputStream(fileAtPath: "/missing")!; missing.open(); same((missing.streamError as NSError?)?.code, 2, "an input stream's error")
     let nowhere = OutputStream(toFileAtPath: "/missing/file", append: false)!; check(nowhere.streamError == nil, "none before opening"); nowhere.open(); same((nowhere.streamError as NSError?)?.code, 2, "an output stream's error")
+    // Numbers, which are fixed the same way
+    let whole: Any = 1.0; same("\(whole as! NSNumber) \(NSNumber(value: 1.5)) \(NSNumber(value: 7)) \(NSNumber(value: true)) \(NSNumber(value: -20.0).stringValue)", "1 1.5 7 1 -20", "numbers")
+    same("\(NSDecimalNumber(string: "3.10")) \(1.0)", "3.1 1.0", "decimal numbers, and Swift's own")
+    same((try? JSONSerialization.data(withJSONObject: [2.0, 2.5])).map { String(decoding: $0, as: UTF8.self) }, "[2,2.5]", "JSON")
     finish("Streams")
   }
 }

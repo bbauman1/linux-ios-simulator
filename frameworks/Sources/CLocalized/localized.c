@@ -117,7 +117,7 @@ int32_t sim_text_breaks(bool words, const uint16_t *text, int32_t length, int32_
 
 #ifndef SIM_GNUSTEP_FOUNDATION  // DefaultsChanges.swift patches stock Swift's UserDefaults, which the custom compiler doesn't use
 extern void sim_watch_defaults(void);
-void tapsim_fix_streams(void);  // Streams.swift
-__attribute__((constructor)) static void loaded(void) { sim_watch_defaults(); tapsim_fix_streams(); }
+void tapsim_fix_methods(void);  // MethodFixes.swift
+__attribute__((constructor)) static void loaded(void) { sim_watch_defaults(); tapsim_fix_methods(); }
 int sim_quiet(int change) { static _Thread_local int depth; return depth += change; }
 #endif

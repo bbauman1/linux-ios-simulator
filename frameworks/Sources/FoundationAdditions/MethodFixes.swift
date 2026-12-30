@@ -1,0 +1,44 @@
+import Foundation
+
+// Methods of Linux Foundation's classes that behave differently from Apple's in ways that apps notice. An extension cannot
+// override them, so they are replaced in the classes' method tables when this library is loaded. Subclasses that an app
+// defines keep the original.
+
+// Reading streamError stops the program when there is no error.
+extension InputStream {
+  @_silgen_name("$s10Foundation11InputStreamC11streamErrors0E0_pSgvg") private func foundationsError() -> (any Error)?
+  @_silgen_name("tapsim_input_stream_error") public func _safeError() -> (any Error)? { streamStatus == .error ? foundationsError() : nil }
+}
+extension OutputStream {
+  @_silgen_name("$s10Foundation12OutputStreamC11streamErrors0E0_pSgvg") private func foundationsError() -> (any Error)?
+  @_silgen_name("tapsim_output_stream_error") public func _safeError() -> (any Error)? { streamStatus == .error ? foundationsError() : nil }
+}
+
+// A Double without a fraction is written as "1.0". Apple writes "1".
+extension NSNumber {
+  @_silgen_name("$s10Foundation8NSNumberC11descriptionSSvg") private func foundationsDescription() -> String
+  @_silgen_name("$s10Foundation8NSNumberC11stringValueSSvg") private func foundationsStringValue() -> String
+  @_silgen_name("tapsim_number_description") public func _wholeDescription() -> String { Self.whole(foundationsDescription()) }
+  @_silgen_name("tapsim_number_string") public func _wholeStringValue() -> String { Self.whole(foundationsStringValue()) }
+  private static func whole(_ text: String) -> String { text.hasSuffix(".0") ? String(text.dropLast(2)) : text }
+}
+
+@_cdecl("tapsim_fix_methods") func fixMethods() {
+  let methods: [(type: AnyClass, old: String, new: String)] = [
+    (InputStream.self, "$s10Foundation11InputStreamC11streamErrors0E0_pSgvg", "tapsim_input_stream_error"),
+    (OutputStream.self, "$s10Foundation12OutputStreamC11streamErrors0E0_pSgvg", "tapsim_output_stream_error"),
+    (NSNumber.self, "$s10Foundation8NSNumberC11descriptionSSvg", "tapsim_number_description"),
+    (NSNumber.self, "$s10Foundation8NSNumberC11stringValueSSvg", "tapsim_number_string"),
+  ]
+  for (type, old, new) in methods {
+    guard let old = dlsym(nil, old), let new = dlsym(nil, new) else { continue }
+    let metadata = unsafeBitCast(type, to: UnsafeMutableRawPointer.self)
+    let size = Int(metadata.load(fromByteOffset: 32, as: UInt32.self)) - Int(metadata.load(fromByteOffset: 36, as: UInt32.self))
+    guard size > 0, size < 1 << 16 else { continue }
+    for offset in stride(from: 40, to: size, by: 8) where metadata.load(fromByteOffset: offset, as: UnsafeMutableRawPointer?.self) == old {
+      let place = metadata + offset, page = UnsafeMutableRawPointer(bitPattern: Int(bitPattern: place) & ~(Int(getpagesize()) - 1))!
+      guard mprotect(page, Int(getpagesize()), PROT_READ | PROT_WRITE) == 0 else { continue }
+      place.storeBytes(of: new, as: UnsafeMutableRawPointer.self)
+    }
+  }
+}
