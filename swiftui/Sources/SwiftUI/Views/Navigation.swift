@@ -148,10 +148,11 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     var isEmphasized = false
     /// Goes behind the button with three dots.
     var isSecondary = false
+    /// Comes after the other buttons, wherever the app names it.
+    var isLast = false
     public static let secondaryAction = Self(side: .trailing, isSecondary: true), largeTitle = Self(side: .center)
     public static let automatic = Self(side: .trailing), primaryAction = Self(side: .trailing), confirmationAction = Self(side: .trailing, isEmphasized: true), topBarTrailing = Self(side: .trailing), navigationBarTrailing = Self(side: .trailing), topBarPinnedTrailing = Self(side: .trailing)
-    /// That it is on the trailing side is a guess.
-    public static let destructiveAction = Self(side: .trailing)
+    public static let destructiveAction = Self(side: .trailing, isLast: true)
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom)
 }
@@ -549,7 +550,11 @@ struct NavigationBar: View {
     @Environment(\.tintColor) private var tintColor
     @Environment(\.navigationTitleLook) private var look
     let bar: BarContent, search: TitleCollapse, isSearching: Bool, isRoot: Bool, isLarge: Bool, collapsed: CGFloat, fold: CGFloat, floats: Bool, backTitle: Text?, back: @MainActor () -> Void
-    private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side && !$0.isSpacer }.enumerated()) }
+    private func ordered(_ side: ToolbarItemPlacement.Side) -> [ToolbarEntry] {
+        let all = bar.items.filter { $0.placement.side == side }
+        return all.filter { !$0.placement.isLast } + all.filter(\.placement.isLast)
+    }
+    private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(ordered(side).filter { !$0.isSpacer }.enumerated()) }
     /// Buttons on glass: one capsule for each side, and a tinted one for the main action.
     private var glassButtons: some View {
         GlassBarLayout {
@@ -583,7 +588,7 @@ struct NavigationBar: View {
     }
     /// The buttons between two spacers share one piece of glass. A button with a glass style of its own does not take part.
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
-        let groups = bar.items.filter { $0.placement.side == side && !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
+        let groups = ordered(side).filter { !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
         return ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
             ChildrenReader(ForEach(group, id: \.offset) { $0.element.barContent.environment(\.fontWeight, .medium) }) { children in
                 ForEach(Array(children.split { $0.traits.drawsOwnGlass }.enumerated()), id: \.offset) { _, run in
@@ -606,10 +611,10 @@ struct NavigationBar: View {
                         .accessibilityLabel(backTitle ?? Text("Back"))
                         .padding(.leading, -8)
                     }
-                    ForEach(items(.leading), id: \.offset) { $0.element.content }
+                    BarButtons(isTrailing: false, content: ForEach(items(.leading), id: \.offset) { $0.element.content })
                 }
                 .modifier(BarButtonLook())
-                BarButtons(content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }).modifier(BarButtonLook())
+                BarButtons(isTrailing: true, content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }).modifier(BarButtonLook())
                 ZStack { titleView }
             }
             } }
@@ -652,15 +657,16 @@ struct SharedBarGlass: View {
 private struct BarButtonLook: ViewModifier {
     func body(content: Content) -> some View { content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large) }
 }
-/// Bar buttons next to each other without glass. Room measured on iOS 18.0 for a symbol before a text.
+/// Bar buttons next to each other without glass. Each has room on both sides, measured on iOS 18.0, except at the ends of the bar.
 private struct BarButtons<Content: View>: View {
+    let isTrailing: Bool
     let content: Content
     var body: some View {
         ChildrenReader(content) { children in
             HStack(spacing: 8) {
                 ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
-                    let isSymbol = child.traits.textLeading == nil && child.traits.isButton
-                    child.padding(EdgeInsets(top: 0, leading: index == 0 ? 0 : isSymbol ? 10.8 : 8, bottom: 0, trailing: isSymbol && index < children.count - 1 ? 10.8 : 0))
+                    let isSymbol = child.traits.textLeading == nil && child.traits.isButton, room: CGFloat = isSymbol ? 10.8 : 8
+                    child.padding(EdgeInsets(top: 0, leading: index == 0 && !(isTrailing && child.traits.isButton) ? 0 : room, bottom: 0, trailing: child.traits.isButton && !(isTrailing && index == children.count - 1) ? room : 0))
                 }
             }
         }

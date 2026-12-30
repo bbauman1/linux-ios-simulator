@@ -404,7 +404,8 @@ import Foundation
         }
         // Strokes, shadows and moved parts reach over the edge of the frame.
         let around = max(node.frame.width, node.frame.height) + 100
-        let recorder = sr_context_create_recording_rect(SrRect(CGRect(origin: .zero, size: node.frame.size).insetBy(dx: -around, dy: -around)))!
+        let area = CGRect(origin: .zero, size: node.frame.size).insetBy(dx: -around, dy: -around)
+        let recorder = sr_context_create_recording_rect(SrRect(area))!
         var plain = node
         plain.transforms = rest
         plain.frame.origin = .zero
@@ -414,10 +415,10 @@ import Foundation
         let layer = sr_layer_create(SR_LAYER_PLAIN)!, container = sr_layer_create(SR_LAYER_PLAIN)!
         defer { [picture, layer, container].forEach { sr_release(UnsafeMutableRawPointer($0)) } }
         func set(_ layer: OpaquePointer, _ property: SrLayerProperty, _ values: [Double]) { sr_layer_set(layer, property, values, Int32(values.count)) }
-        let box = [0, 0, Double(node.frame.width), Double(node.frame.height)]
-        set(container, SR_BOUNDS, box)
-        set(layer, SR_BOUNDS, box)
-        set(layer, SR_ANCHOR_POINT, [Double(anchor.x), Double(anchor.y)])
+        set(container, SR_BOUNDS, [0, 0, Double(node.frame.width), Double(node.frame.height)])
+        // A layer cuts its picture off at its bounds. The anchor stays at the same place of the frame.
+        set(layer, SR_BOUNDS, [area.minX, area.minY, area.width, area.height].map { Double($0) })
+        set(layer, SR_ANCHOR_POINT, [Double((node.frame.width * anchor.x + around) / area.width), Double((node.frame.height * anchor.y + around) / area.height)])
         set(layer, SR_POSITION, [Double(node.frame.width * anchor.x), Double(node.frame.height * anchor.y)])
         set(layer, SR_TRANSFORM, matrix)
         sr_layer_set_picture(layer, picture)

@@ -93,10 +93,12 @@ public struct BorderlessButtonStyle: PrimitiveButtonStyle {
 private struct BorderlessLook: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.appForeground) private var own
-    /// A color that the app sets around the button wins over the tint.
+    @Environment(\.isInBar) private var isInBar
+    @Environment(\.usesGlass) private var usesGlass
+    /// A color that the app sets around the button wins over the tint. In the bars of iOS 18, destructive buttons aren't red.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
+            .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive && (usesGlass || !isInBar) ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
             .opacity(configuration.isPressed ? 0.2 : 1)
     }
 }

@@ -48,6 +48,7 @@ import SwiftUI
             case "ignoring": IgnoringPage()
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
             case "underlines": UnderlinesPage()
+            case "tilted": TiltedPage()
             case "phases": PhasesPage()
             case "spaces": SpacesPage()
             case "bar-places": BarPlacesPage()
@@ -231,7 +232,6 @@ struct EdgePage: View {
             switch kind {
             case "hard": rows.scrollEdgeEffectStyle(.hard, for: .all).safeAreaBar(edge: .bottom) { bar }
             case "top": rows.safeAreaBar(edge: .top) { bar }
-            case "tilted": TiltedPage()
             default: rows.safeAreaBar(edge: .bottom) { bar }
             }
         } else { Text("Needs iOS 26") }
