@@ -117,7 +117,7 @@ for another compiler.
 - **Trust.** The authorities are the ones in this machine's `/etc/ssl/certs`, or in the file that `SSL_CERT_FILE` names.
 <a id="maps"></a>
 - **Maps.** A map of the world with countries, main roads and 34,000 cities is built in and needs no network. From about the scale of a
-  county on, detail comes from open map servers. The server sees which tiles, squares of the map, are asked for, and your IP address. It never sees the app's
+  county on, detail comes from open map servers. The server sees a generic client name, which tiles, squares of the map, are asked for, and your IP address. It never sees the app's
   name, its pins or its shapes. Tiles are kept in `~/.cache/tapsim/maps` for 30 days, up to 500 MB. `SIM_MAPS` chooses the source:
   - not set: [OpenFreeMap](https://openfreemap.org), or [Overture Maps](https://overturemaps.org) where that can't be reached. Overture publishes its tiles for looking at its data, not for heavy use, so set a source of your own for that.
   - `openfreemap` or `overture`: only that one.
