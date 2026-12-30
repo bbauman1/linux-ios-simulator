@@ -192,7 +192,12 @@ public final class NibCompiler {
                     if key == "sectionHeaderView" || key == "sectionFooterView" {
                         result[key] = object(child)
                     } else {
-                        properties[key] = .object([isFixed ? "configure" : "object": object(child)])
+                        var made = object(child)
+                        // Xcode writes 1000 x 1000 for the bar of a tab bar controller. The controller places its bars itself.
+                        if ["navigationBar", "toolbar", "tabBar"].contains(key), case .object(var node) = made, case .object(var own)? = node["properties"] {
+                            own["frame"] = nil; node["properties"] = .object(own); made = .object(node)
+                        }
+                        properties[key] = .object([isFixed ? "configure" : "object": made])
                     }
                 } else {
                     warn("<\(child.name) key=\"\(key)\"> in <\(element.name)> is not supported")
@@ -627,7 +632,7 @@ public final class NibCompiler {
         for child in element.children {
             guard let key = child.attributes["key"] else { continue }
             if let value = value(child, key: key, id: nil) {
-                result[key == "fontDescription" ? "font" : key] = value
+                result[["fontDescription", "titleFontDescription"].contains(key) ? "font" : key] = value
             } else {
                 warn("<\(child.name)> in <buttonConfiguration> is not supported")
             }

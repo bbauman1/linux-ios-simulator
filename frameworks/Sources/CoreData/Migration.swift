@@ -141,7 +141,7 @@ open class NSMigrationManager: NSObject, @unchecked Sendable {
   }
   private static func context(_ model: NSManagedObjectModel) -> NSManagedObjectContext {
     let plain = model.copy() as! NSManagedObjectModel; for entity in plain.entities { entity.managedObjectClassName = "NSManagedObject"; entity.changed() }
-    let context = NSManagedObjectContext(concurrencyType: .privateQueueConcurrencyType); context.persistentStoreCoordinator = NSPersistentStoreCoordinator(managedObjectModel: plain); return context
+    let context = NSManagedObjectContext(concurrencyType: .confinementConcurrencyType); context.persistentStoreCoordinator = NSPersistentStoreCoordinator(managedObjectModel: plain); return context
   }
   open func reset() {
     pairs = [:]; bySource = [:]; migrationProgress = 0; stop = nil

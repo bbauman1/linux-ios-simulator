@@ -64,8 +64,11 @@ open class MKUserLocation: NSObject, MKAnnotation, @unchecked Sendable {
 }
 
 open class MKMultiPoint: MKShape, @unchecked Sendable {
-  let places: [CLLocationCoordinate2D]
-  public init(coordinates: [CLLocationCoordinate2D] = []) { places = coordinates }
+  final var places: [CLLocationCoordinate2D] = []
+  /// Apps' own polylines override this one and are made with the ones below, as Apple's factory methods do it.
+  public override init() { super.init() }
+  public convenience init(coordinates: [CLLocationCoordinate2D]) { self.init(); take(coordinates) }
+  func take(_ coordinates: [CLLocationCoordinate2D]) { places = coordinates }
   public convenience init(coordinates: UnsafePointer<CLLocationCoordinate2D>, count: Int) { self.init(coordinates: Array(UnsafeBufferPointer(start: coordinates, count: count))) }
   public convenience init(points: [MKMapPoint]) { self.init(coordinates: points.map(\.coordinate)) }
   public convenience init(points: UnsafePointer<MKMapPoint>, count: Int) { self.init(points: Array(UnsafeBufferPointer(start: points, count: count))) }
@@ -87,7 +90,7 @@ open class MKMultiPoint: MKShape, @unchecked Sendable {
 open class MKPolyline: MKMultiPoint, MKOverlay, @unchecked Sendable {}
 /// Follows the shortest way around the Earth.
 open class MKGeodesicPolyline: MKPolyline, @unchecked Sendable {
-  public override init(coordinates: [CLLocationCoordinate2D] = []) { super.init(coordinates: coordinates.isEmpty ? [] : zip(coordinates, coordinates.dropFirst()).flatMap(Self.curve) + [coordinates.last!]) }
+  override func take(_ coordinates: [CLLocationCoordinate2D]) { super.take(coordinates.isEmpty ? [] : zip(coordinates, coordinates.dropFirst()).flatMap(Self.curve) + [coordinates.last!]) }
   /// From one place towards the next, without the end.
   static func curve(_ a: CLLocationCoordinate2D, _ b: CLLocationCoordinate2D) -> [CLLocationCoordinate2D] {
     func vector(_ c: CLLocationCoordinate2D) -> SIMD3<Double> {
@@ -127,6 +130,8 @@ open class MKPolygon: MKMultiPoint, MKOverlay, @unchecked Sendable {
   public convenience init(coordinates: UnsafePointer<CLLocationCoordinate2D>, count: Int, interiorPolygons: [MKPolygon]?) {
     self.init(coordinates: Array(UnsafeBufferPointer(start: coordinates, count: count)), interiorPolygons: interiorPolygons)
   }
+  public convenience init(points: [MKMapPoint], interiorPolygons: [MKPolygon]?) { self.init(coordinates: points.map(\.coordinate), interiorPolygons: interiorPolygons) }
+  public convenience init(points: UnsafePointer<MKMapPoint>, count: Int, interiorPolygons: [MKPolygon]?) { self.init(points: Array(UnsafeBufferPointer(start: points, count: count)), interiorPolygons: interiorPolygons) }
 }
 open class MKCircle: MKShape, MKOverlay, @unchecked Sendable {
   public let coordinate: CLLocationCoordinate2D, radius: CLLocationDistance

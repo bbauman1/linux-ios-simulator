@@ -311,7 +311,9 @@ FIXES = {
                              (r'^([-+] \()NSArray( \*\) availableTagSchemes)', r'\1NSArray<NSLinguisticTagScheme>\2'), (r'nonnull\) NSArray \* tagSchemes', 'nonnull) NSArray<NSLinguisticTagScheme> *tagSchemes'),
                              (r'nonnull\) NSString \* string', 'nullable) NSString *string'), (r'\bNSRangePointer\)', 'nullable NSRangePointer)'),
                              (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
-    'NSObject.h': [(r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'(?<=isEqual: \()id(?=\))', 'nullable id'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
+    **{f'NS{n}Formatter.h': [(rf'NS_OPTIONS\(NSInteger, NS{n}FormatterUnit\)', f'NS_ENUM(NSInteger, NS{n}FormatterUnit)')] for n in ['Mass', 'Length', 'Energy']},
+    'NSPredicate.h': [(r'GSBlockPredicateBlock, BOOL, id, (GS_GENERIC_CLASS\(NSDictionary,NSString\*,id\)\*)', r'GSBlockPredicateBlock, BOOL, id _Nullable, \1 _Nullable')],
+    'NSObject.h': [(r'^@property[^;]*\bclassName;', ''), (r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)'), (r'^- \(BOOL\) isEqual: \(id\).*', r'NS_ASSUME_NONNULL_END\n\g<0>\nNS_ASSUME_NONNULL_BEGIN'), (r'^([-+]) \(nullable id\)(?=\s*performSelector:)', r'\1 (null_unspecified id)')],
     'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
@@ -358,6 +360,7 @@ FIXES = {
     'NSURLCache.h': [(r'(?<=diskPath: \()(?=NSString \*\))', 'nullable ')],
     'NSScanner.h': [(r'^@property \(readonly, nonatomic, nullable\) NSCharacterSet\* charactersToBeSkipped;\n- \(void\) setCharactersToBeSkipped: [^;]*;', '@property (readwrite, nonatomic, copy, nullable) NSCharacterSet *charactersToBeSkipped;')],
     'NSURLSession.h': [
+                       (r'(?<=getAllTasksWithCompletionHandler:)([^;]*);', r'\1 __attribute__((swift_async_name("getter:allTasks()")));'),
                        (r'^@property NSInteger networkServiceType;', '@property NSInteger networkServiceType __attribute__((swift_private));'),
                        (r'^@property \([^)]*\) NSArray\s*\*\s*protocolClasses;', '@property (readwrite, nonatomic, copy, nullable) NSArray<Class> *protocolClasses;'),
                        # Nothing collects metrics or caches yet, but apps and packages pass these messages on.
@@ -405,6 +408,7 @@ def main(src, dst):
     if (k, k2) != (1, 1): sys.exit('objc_AssociationPolicy not found')
     open(p, 'w').write(t)
     p = os.path.join(dst, 'Foundation', 'Foundation.h'); t = open(p).read()
+    if '<Foundation/NSMassFormatter.h>' not in t: t = t.replace('#import <Foundation/NSLengthFormatter.h>', '#import <Foundation/NSLengthFormatter.h>\n#import <Foundation/NSMassFormatter.h>')
     t = t.replace('__has_include(<CoreFoundation/CoreFoundation.h>)', '0 // The Swift module CoreFoundation brings it')
     # Apple's Foundation brings these. Swift has its own names for them, so there they are only for headers that Swift imports.
     # AppleNames.h has what GNUstep's headers lack. It takes over __nonnull, so it comes last.

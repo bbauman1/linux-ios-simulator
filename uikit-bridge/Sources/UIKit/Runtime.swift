@@ -42,8 +42,8 @@ open class _SIMObject: NSObject, @unchecked Sendable {
     }
     /// Swift's Foundation returns the object itself from `copy()` unless its class is NSCopying in Swift too.
     open override func copy() -> Any { (self as? any NSCopying)?.copy(with: nil) ?? _frameworkCopy() }
-    public final func _frameworkCopy() -> Any {
-        let sel = so_sel("copyWithZone:")
+    public final func _frameworkCopy(mutable: Bool = false) -> Any {
+        let sel = so_sel(mutable ? "mutableCopyWithZone:" : "copyWithZone:")
         guard let p = _p, so_responds(p, sel) else { return self }
         let new = unsafeBitCast(so_lookup(p, _super, sel), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, sel, nil)
         defer { if let new { so_release(new) } }
@@ -237,6 +237,8 @@ public func _new(_ type: AnyClass) -> AnyObject {
     }
     return Unmanaged<AnyObject>.fromOpaque(so_make(_symbol("$s10Foundation8NSObjectC5UIKitE1yACyt_tcfC")!, unsafeBitCast(type, to: _P.self))).takeRetainedValue()
 }
+/// The same for a view, as `[[cls alloc] initWithFrame:frame]`.
+@MainActor public func _new(_ type: UIView.Type, frame: CGRect) -> UIView { let v = _new(type) as! UIView; v.frame = frame; return v }
 func _symbol(_ name: String) -> _P? { dlsym(nil, name) }
 
 // MARK: Classes
@@ -334,10 +336,27 @@ final class _Classes: @unchecked Sendable {
         var s: AnyClass? = _getSuperclass(t)
         while let k = s { if let list = entries[ObjectIdentifier(k)] { take(list, from: nil) }; s = _getSuperclass(k) }
         for p in conformances.candidates(t).map({ _generatedProtocols[$0] }) where p.matches(t) {
-            take(p.entries, from: p.name)
+            take(reached(p, from: t), from: p.name)
             so_add_protocol(c, p.name)
         }
+        if t is any _SIMAnswering.Type {
+            so_add_method(c, so_sel("respondsToSelector:"), _answersImp, "B@::", nil)
+            so_add_method(c, so_sel("forwardingTargetForSelector:"), _targetImp, "@@::", nil)
+        }
         addActions(own?.actions.keys.map { $0 } ?? [], to: c)
+    }
+    /// When a parent class conforms, Swift calls what that class or one above it has, and overrides of those. An optional method that only
+    /// a subclass has is out of reach, as on iOS, unless it is marked @objc with its Objective-C name.
+    private func reached(_ p: _GeneratedProtocol, from t: AnyClass) -> [_Entry] {
+        guard let mine = own(t), let parent = _getSuperclass(t), p.matches(parent) else { return p.entries }
+        var names: Set<String> = [], s: AnyClass? = parent
+        while let k = s, k != NSObject.self, bySwift[ObjectIdentifier(k)].map({ byClass[$0] == nil }) ?? true {
+            guard let m = own(k) else { return p.entries }
+            s = _getSuperclass(k)
+            if !(s.map(p.matches) ?? false) { names.formUnion(m.names) }
+        }
+        if let s, p.matches(s) { return p.entries }  // one of UIKit's own classes conforms, whose methods Objective-C calls
+        return p.entries.filter { !$0.isOptional || !mine.names.contains($0.name) || names.contains($0.name) || mine.actions[String(cString: so_sel_name(_S[$0.selector]!))] != nil }
     }
     private func addActions(_ names: [String], to c: _P) {
         for name in names { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments

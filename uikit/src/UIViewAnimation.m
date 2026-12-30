@@ -348,11 +348,18 @@ static NSMutableArray<SIMOldAnimation *> *gOld;
   double f = MAX(0, MIN(1, (SIMNow() - _started) / _length));
   return _reversed ? 1 - f : f;
 }
+// Nobody else has to keep an animator while it runs.
+- (void)simStayAlive:(BOOL)yes {
+  static NSMutableSet *running;
+  if (!running) running = [NSMutableSet new];
+  if (yes) [running addObject:self]; else [running removeObject:self];
+}
 // Puts every change at a fraction of the way, still or moving from there.
 - (void)simPlace:(double)at running:(BOOL)run delay:(double)delay {
   int generation = ++_generation;
   _fraction = at;
   _running = run;
+  [self simStayAlive:run];
   double done = _reversed ? 1 - at : at;
   _started = SIMNow() + delay - done * _length;
   UISpringTimingParameters *p = _timingParameters.springTimingParameters;
@@ -409,10 +416,13 @@ static NSMutableArray<SIMOldAnimation *> *gOld;
   [self simFinish:where];
 }
 - (void)simFinish:(UIViewAnimatingPosition)where {
+  __attribute__((objc_precise_lifetime)) UIViewPropertyAnimator *me = self;  // the set below may be its last owner
+  (void)me;
   double at = self.simFraction;
   NSArray *tracks = _tracks, *completions = _completions;
   _generation++;
   _running = NO;
+  [self simStayAlive:NO];
   _tracks = nil;
   _completions = [NSMutableArray new];
   [_blocks removeAllObjects];

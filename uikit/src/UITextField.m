@@ -314,7 +314,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)setClearButtonMode:(UITextFieldViewMode)m { _clearButtonMode = m; [self setNeedsLayout]; }
 - (CGSize)intrinsicContentSize {
   SrTextLayout *l = [self simLayoutText];
-  CGFloat w = ceil(sr_text_layout_size(l).width), i = self.simInset;
+  CGFloat w = ceil(SIMTextWidth(l, _shown.string, 0, NO)), i = self.simInset;
   sr_release(l);
   // Measured on iOS 18.0 with 17 and 33 points: 22 and 41.33, and on an iPad 22 and 41.
   CGFloat scale = UIScreen.mainScreen.scale, h = floor((SIMCeilToPixel(self.font.lineHeight) + 5.0 / 3) * scale + 0.01) / scale;
@@ -370,7 +370,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   SrTextLayout *l = [self simLayoutText];
   CGRect r = _editor.frame;
   double x = _shown.length ? sr_text_layout_caret(l, (int64_t)NSMaxRange(_selection)).origin.x : 0;
-  CGFloat was = _scroll, over = sr_text_layout_size(l).width + 2 - r.size.width;
+  CGFloat was = _scroll, over = SIMTextWidth(l, _shown.string, 0, NO) + 2 - r.size.width;
   if (!_editing || over <= 0) _scroll = 0;
   else _scroll = MAX(0, MIN(over, MAX(x + 2 - r.size.width, MIN(_scroll, x))));
   if (was != _scroll) [_editor setNeedsDisplay];

@@ -285,6 +285,14 @@ static void texts() {
     CHECK(word.location == 4 && word.length == 5);
     sr_release(l);
 
+    // A newline ends its line, also the last one, which has an empty line after it.
+    l = text("a\nb\n", st);
+    CHECK(sr_text_layout_line_count(l) == 3 && sr_text_layout_line(l, 1, &a) && sr_text_layout_line(l, 2, &b));
+    CHECK(a.range.location == 2 && a.range.length == 2 && b.range.location == 4 && b.range.length == 0);
+    NEAR(sr_text_layout_caret(l, 3).origin.y, a.rect.origin.y, 1);
+    CHECK(sr_text_layout_caret(l, 3).origin.x > 5 && sr_text_layout_caret(l, 4).origin.x == 0 && sr_text_layout_caret(l, 4).origin.y > a.rect.origin.y + 15);
+    sr_release(l);
+
     st.line_spacing = 6; st.line_height_multiple = 1.5;
     l = text(lorem, st);
     NEAR(sr_text_layout_size(l).height, n * 20.287109375 * 1.5 + (n - 1) * 6, 1e-4);
@@ -795,6 +803,22 @@ static void glass_shade() {
         CHECK(std::abs(q.at(400, 98)[1] - q.at(400, 280)[1]) <= 1);
         sr_release(root);
     }
+}
+// Along its rim, large light glass takes on what is further in where that is brighter, but not where it is darker. Dark glass doesn't.
+static void glass_rim() {
+    const auto rim = [](bool dark, double inside, double below) {  // the lower rim, compared with the glass 16 points deep
+        SrLayer *root = box(sr_rect(0, 0, 400, 300), {inside, inside, inside, 1});
+        box(sr_rect(0, 210, 400, 90), {below, below, below, 1}, root);
+        SrLayer *g = glass(sr_rect(40, 40, 320, 200), 34, SR_GLASS_REGULAR, root);
+        sr_layer_set_number(g, SR_GLASS_DARK, dark);
+        Pixels p = render(root, 400, 300, 2);
+        sr_release(root);
+        const int d = p.at(400, 472)[1] - p.at(400, 448)[1];
+        return d;
+    };
+    CHECK(rim(false, 1, 0) > 25);
+    CHECK(rim(false, 0, 1) >= 0);
+    CHECK(rim(true, 1, 0) < 10);
 }
 // The light along the edge on its own, over what lies in the glass.
 static void glass_light() {
@@ -3045,6 +3069,81 @@ static void outlined_text() {
     CHECK(count(b, 0) == 0 && count(b, 2) > 100);
     CHECK(count(c, 0) > 100 && count(c, 0) < count(a, 0) && count(c, 2) == count(b, 2));
 }
+// A long text is laid out paragraph by paragraph, and the ones that stay the same are used again. Each has to look as if it were alone.
+static void long_texts() {
+    uint32_t seed = 11;
+    auto next = [&](int n) { seed = seed * 1664525 + 1013904223; return (int)((seed >> 8) % (uint32_t)n); };
+    SrFont *fonts[] = {sr_font_create("system", 17, 400, false), sr_font_create("system", 17, 700, false), sr_font_create("system", 24, 400, true)};
+    struct Part { std::string s; SrTextAttributes a; };
+    auto part = [&] {
+        static const char *words[] = {"walk ", "orchard ", "a sandwich, ", "12:45 ", "\xF0\x9F\x98\x80 ", "better ", "\xCE\xB1\xCE\xB2\xCE\xB3 ", "\xD9\x85\xD8\xB1 ", "extraordinarily "};
+        Part p{{}, sr_text_attributes_default()};
+        for (int k = next(14); k >= 0; k--) p.s += words[next(9)];
+        p.a.font = fonts[next(5) ? next(2) : 2];
+        if (!next(4)) p.a.color = blue;
+        if (!next(5)) p.a.underline = SR_LINE_SINGLE;
+        if (!next(6)) p.a.baseline_offset = 5;
+        if (!next(6)) p.a.background = {1, 1, 0, 1};
+        if (!next(9)) p.a.stroke_width = 3;
+        return p;
+    };
+    using Paragraph = std::vector<Part>;
+    auto paragraph = [&] { Paragraph p; if (next(6)) for (int k = next(5); k >= 0; k--) p.push_back(part()); return p; };
+    std::vector<Paragraph> all;
+    for (int i = 0; i < 60; i++) all.push_back(paragraph());
+    auto lay = [&](size_t from, size_t to) {
+        SrText *t = sr_text_create();
+        for (size_t i = from; i < to; i++) {
+            for (auto &p : all[i]) sr_text_append(t, p.s.data(), p.s.size(), &p.a);
+            SrTextAttributes plain = sr_text_attributes_default();
+            plain.font = all[i].empty() ? fonts[0] : all[i].back().a.font;
+            if (i + 1 < all.size()) sr_text_append(t, "\n", 1, &plain);
+        }
+        SrParagraphStyle style = sr_paragraph_style_default();
+        style.max_width = 300;
+        SrTextLayout *l = sr_text_layout_create(t, &style);
+        sr_release(t);
+        return l;
+    };
+    for (int round = 0; round < 6; round++) {
+        SrTextLayout *whole = lay(0, all.size());
+        std::vector<SrTextLayout *> alone;
+        std::vector<double> tops;
+        int line = 0, wrong = 0;
+        int64_t start = 0;
+        for (size_t i = 0; i < all.size(); i++) {
+            SrTextLayout *l = lay(i, i + 1);
+            SrTextLine a, b;
+            int64_t end = start;
+            const int count = sr_text_layout_line_count(l) - (i + 1 < all.size());  // without the empty line after the newline
+            for (int k = 0; k < count; k++) {
+                if (!sr_text_layout_line(l, k, &a) || !sr_text_layout_line(whole, line++, &b)) { wrong++; continue; }
+                if (!k) tops.push_back(b.rect.origin.y);
+                wrong += a.range.location + start != b.range.location || a.range.length != b.range.length || std::fabs(a.rect.size.width - b.rect.size.width) > 1e-3 || std::fabs(a.rect.origin.x - b.rect.origin.x) > 1e-3 ||
+                         std::fabs(a.rect.size.height - b.rect.size.height) > 1e-6 || std::fabs(a.rect.origin.y + tops.back() - b.rect.origin.y) > 1e-6 || std::fabs(a.baseline + tops.back() - b.baseline) > 1e-6;
+                end = start + a.range.location + a.range.length;
+            }
+            if (count < 1) tops.push_back(0);
+            start = end;
+            alone.push_back(l);
+        }
+        CHECK(!wrong);
+        CHECK(line == sr_text_layout_line_count(whole));
+        auto shot = [&](const auto &draw) { SrContext *c = sr_context_create_bitmap(320, 1500, 2); sr_context_set_fill_color(c, {1, 1, 1, 1}); sr_context_fill_rect(c, {{0, 0}, {320, 1500}}); sr_context_translate(c, 5, -300 * round); draw(c); SrImage *i = sr_context_copy_image(c); Pixels p = read(i); sr_release(i); sr_release(c); return p; };
+        const Pixels one = shot([&](SrContext *c) { sr_context_draw_text(c, whole, {0, 0}); });
+        const Pixels many = shot([&](SrContext *c) { for (size_t i = 0; i < alone.size(); i++) sr_context_draw_text(c, alone[i], {0, tops[i]}); });
+        int most = 0;
+        for (size_t i = 0; i < one.v.size(); i++) most = std::max(most, std::abs(one.v[i] - many.v[i]));
+        CHECK(most <= 1);  // edges of backgrounds between two pixels
+        for (auto *l : alone) sr_release(l);
+        sr_release(whole);
+        // Somebody types, deletes a paragraph and adds one.
+        all[(size_t)next(60)] = paragraph();
+        if (auto &p = all[(size_t)next(60)]; !p.empty()) p[0].s += "e";
+        std::swap(all[(size_t)next(60)], all[(size_t)next(60)]);
+    }
+    for (auto *f : fonts) sr_release(f);
+}
 static void far_corners() {
     // Strokes with corners far outside the picture look like the same lines cut off near it.
     uint32_t seed = 7;
@@ -3396,7 +3495,6 @@ static void reading_in_round_clips() {
         int most = 0, many = 0;
         for (size_t i = 0; i < pixels[0].size(); i++) { const int d = std::abs(pixels[0][i] - pixels[1][i]); most = std::max(most, d); many += d > 2; }
         CHECK(most <= 8 && many < 200);
-        if (std::getenv("SHOW")) std::printf("round clip: at most %d, %d over 2\n", most, many);
     }
 }
 
@@ -4268,9 +4366,37 @@ static void tilted_cards() {
         }
         long sum = 0, many = 0, drawn = 0;
         for (size_t i = 0; i < pixels[0].size(); i++) { const int e = std::abs(pixels[0][i] - pixels[1][i]); sum += e, many += e > 40; if (i % 4 == 2) drawn += pixels[1][i] != 230; }
-        if (std::getenv("SHOW")) std::printf("tilted %g, eye at %g: %.3f on average, %ld over 40, %ld drawn\n", degrees, d, (double)sum / pixels[0].size(), many, drawn);
         CHECK(drawn > 100000 && sum < (long)pixels[0].size() && many < 12000);
         for (void *o : {(void *)r, (void *)p, (void *)card, (void *)layer, (void *)box}) sr_release(o);
+    }
+}
+
+// The large soft shadow of a solid card, turned and straight, next to the one that is worked out from all that the card draws.
+static void coarse_shadows() {
+    const int w = 1000, h = 1000;
+    for (double degrees : {0.0, -23.0, 71.0}) for (double radius : {6.0, 20.0}) {
+        const double a = degrees * M_PI / 180, c = 0.9 * std::cos(a), s = 0.9 * std::sin(a), turn[16] = {c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        std::vector<uint8_t> pixels[2];
+        for (int way = 0; way < 2; way++) {
+            SrLayer *card = sr_layer_create(SR_LAYER_PLAIN), *box = sr_layer_create(SR_LAYER_PLAIN);
+            const double page[4] = {0, 0, 333, 333}, bounds[4] = {0, 0, 180, 240}, middle[2] = {166, 160}, solid[4] = {1, 1, 1, way ? 1 : 0.999}, round = 24, shown = 0.5, offset[2] = {4, 9};
+            sr_layer_set(box, SR_BOUNDS, page, 4), sr_layer_set(card, SR_BOUNDS, bounds, 4), sr_layer_set(card, SR_POSITION, middle, 2), sr_layer_set(card, SR_TRANSFORM, turn, 16);
+            sr_layer_set(card, SR_BACKGROUND_COLOR, solid, 4), sr_layer_set(card, SR_CORNER_RADIUS, &round, 1);
+            sr_layer_set(card, SR_SHADOW_OPACITY, &shown, 1), sr_layer_set(card, SR_SHADOW_RADIUS, &radius, 1), sr_layer_set(card, SR_SHADOW_OFFSET, offset, 2);
+            sr_layer_insert(box, card, -1);
+            pixels[way].resize(w * h * 4);
+            SrContext *f = sr_context_create_frame_on(pixels[way].data(), w, h, w * 4, 3);
+            sr_context_set_fill_color(f, sr_rgba(0.9, 0.9, 0.8, 1));
+            sr_context_fill_rect(f, sr_rect(0, 0, w, h));
+            sr_layer_render(box, f, 0);
+            sr_context_flush(f);
+            for (void *o : {(void *)f, (void *)card, (void *)box}) sr_release(o);
+        }
+        int worst = 0;
+        long sum = 0;
+        for (size_t i = 0; i < pixels[0].size(); i++) { const int e = std::abs(pixels[0][i] - pixels[1][i]); worst = std::max(worst, e), sum += e; }
+        if (std::getenv("SHOW")) std::printf("shadow of %g, turned %g: at most %d, %.3f on average\n", radius, degrees, worst, (double)sum / pixels[0].size());
+        CHECK(worst <= 4 && sum < (long)pixels[0].size() / 2);
     }
 }
 
@@ -4315,6 +4441,7 @@ int main() {
     glass_layers();
     glass_text();
     glass_shade();
+    glass_rim();
     glass_light();
     animations();
     clocks();
@@ -4352,6 +4479,7 @@ int main() {
     shadow_around_solid();
     soft_edges();
     outlined_text();
+    long_texts();
     far_corners();
     anchors_in_front();
     own_memory();
@@ -4373,6 +4501,7 @@ int main() {
     empty_masked_layers();
     tilted_layers();
     tilted_cards();
+    coarse_shadows();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

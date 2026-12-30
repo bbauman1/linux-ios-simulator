@@ -320,7 +320,9 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   CGFloat least = Now() ? 52 : 44, cw = [self simContentWidth:w], h = 0;
   if (_content) h = SIMFitHeight(_content, cw);
   else if (_text || _detail || _image) {
-    CGFloat t = [_text sizeThatFits:CGSizeMake(cw - 2 * _simTextMargin, 0)].height, d = [_detail sizeThatFits:CGSizeMake(cw - 2 * _simTextMargin, 0)].height;
+    CGFloat picture = _image ? _image.intrinsicContentSize.width : 0;
+    CGSize room = CGSizeMake(MAX(1, cw - 2 * _simTextMargin - _indentationLevel * _indentationWidth - (picture > 0 ? picture + 16 : 0)), 0);
+    CGFloat t = [_text sizeThatFits:room].height, d = [_detail sizeThatFits:room].height;
     if (SIMAccessibilitySizes()) return MAX(least, round(t + d + 2 * [self simLargeMargin]));  // whole points on every screen, with the separator inside
     else h = (_style == UITableViewCellStyleSubtitle && d > 0 ? t + d + 3 : MAX(t, d)) + 22;
   } else if (_contentView.subviews.count) { h = SIMFitHeight(_contentView, cw); if (h > 0) least = 0; }  // an app's own views decide alone
@@ -366,6 +368,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
       _detail.frame = CGRectMake(left, y + t.height, MIN(room, d.width), d.height);
     } else if (_style == UITableViewCellStyleSubtitle) {
       if (_text.numberOfLines != 1) t = [_text sizeThatFits:CGSizeMake(room, 0)];
+      if (_detail && _detail.numberOfLines != 1) d = [_detail sizeThatFits:CGSizeMake(room, 0)];
       CGFloat block = t.height + (d.height > 0 ? d.height + 3 : 0), y = PX((h - block) / 2);
       _text.frame = CGRectMake(left, y, MIN(room, t.width), t.height);
       _detail.frame = CGRectMake(left, y + t.height + 3, MIN(room, d.width), d.height);

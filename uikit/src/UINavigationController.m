@@ -347,6 +347,16 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   return self;
 }
 - (BOOL)simBack { return _back; }
+// A back button shows the title before, or "Back" when that doesn't fit beside this page's title, or only its arrow.
+- (void)simFit:(CGFloat)space {
+  if (!_back || !_label) return;
+  NSString *back = @"Back";
+  for (NSString *t in @[ self.accessibilityLabel ?: back, back, @"" ]) {
+    _label.text = t;
+    if ([self sizeThatFits:CGSizeZero].width <= space) break;
+  }
+  [self setNeedsLayout];
+}
 - (BOOL)simShares { return !_apart && _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor && _item.sharesBackground && !_item.hidesSharedBackground; }
 - (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g || _hidesGlass || _item.hidesSharedBackground; }
 - (void)setHidesGlass:(BOOL)h { _hidesGlass = h; _glass.hidden = h || _grouped || _item.hidesSharedBackground; }
@@ -547,6 +557,12 @@ static CGSize SubSize(UIView *v, CGFloat room) {
   if (SIMHasWindowButtons()) { CGPoint at = [self convertPoint:CGPointZero toView:nil]; if (at.y < 40 && (at.x < 1 || self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft)) l = 78; }
   if (!Glass() && [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack]) l = 0;
   if (_taken > 0) r = m + _taken + kInlineGap;
+  if (l == 0) {
+    CGFloat rest = _large ? 0 : _titleView ? _titleView.bounds.size.width : _title.intrinsicContentSize.width;
+    if (rest > 0) rest += 8;
+    for (UIView *v in _rights) rest += [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero].width : v.bounds.size.width;
+    [(_UIButtonBarButton *)_lefts.firstObject simFit:MIN(w / 2, w - r - rest)];
+  }
   for (UIView *v in _lefts) {
     CGSize s = [v sizeThatFits:CGSizeMake(w / 2, 44)];
     if (![v isKindOfClass:[_UIButtonBarButton class]]) s = v.bounds.size;
@@ -799,6 +815,7 @@ static void FitCustomView(UIView *v) {
 }
 // Titles and buttons in the colours for now, which can change when content goes under the bar.
 - (void)simStyleTitles {
+  if (!_content) return;  // a bar without items, as from a storyboard
   UINavigationBarAppearance *a = self.simLook;
   __block UIColor *plain = _barStyle != UIBarStyleDefault ? UIColor.whiteColor : UIColor.labelColor;
   void (^style)(UILabel *, NSDictionary *, NSDictionary *, UIFont *) = ^(UILabel *l, NSDictionary *old, NSDictionary *new, UIFont *font) {
@@ -1125,7 +1142,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @end
 @implementation UINavigationTransitionView
 @end
-@interface UIViewControllerWrapperView : UIView { @package UIEdgeInsets _kept; }
+@interface UIViewControllerWrapperView : UIView { @package UIEdgeInsets _kept; CGSize _keptFrom; }
 @end
 @implementation UIViewControllerWrapperView
 @end
@@ -1256,8 +1273,9 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured
 - (void)simFit:(UIViewController *)c in:(UIViewControllerWrapperView *)w {
   if (!w || c.viewIfLoaded.superview != w) return;
   UIEdgeInsets kept = [self simKeptFrom:c in:w];
-  if (UIEdgeInsetsEqualToEdgeInsets(kept, w->_kept)) return;
-  w->_kept = kept;
+  // The first time can come before the window, when there is no size to take the bars from.
+  if (UIEdgeInsetsEqualToEdgeInsets(kept, w->_kept) && (UIEdgeInsetsEqualToEdgeInsets(kept, UIEdgeInsetsZero) || CGSizeEqualToSize(w->_keptFrom, w.bounds.size))) return;
+  w->_kept = kept; w->_keptFrom = w.bounds.size;
   c.view.frame = UIEdgeInsetsInsetRect(w.bounds, kept);
 }
 - (void)simShowTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
