@@ -285,6 +285,14 @@ static void texts() {
     CHECK(word.location == 4 && word.length == 5);
     sr_release(l);
 
+    // A newline ends its line, also the last one, which has an empty line after it.
+    l = text("a\nb\n", st);
+    CHECK(sr_text_layout_line_count(l) == 3 && sr_text_layout_line(l, 1, &a) && sr_text_layout_line(l, 2, &b));
+    CHECK(a.range.location == 2 && a.range.length == 2 && b.range.location == 4 && b.range.length == 0);
+    NEAR(sr_text_layout_caret(l, 3).origin.y, a.rect.origin.y, 1);
+    CHECK(sr_text_layout_caret(l, 3).origin.x > 5 && sr_text_layout_caret(l, 4).origin.x == 0 && sr_text_layout_caret(l, 4).origin.y > a.rect.origin.y + 15);
+    sr_release(l);
+
     st.line_spacing = 6; st.line_height_multiple = 1.5;
     l = text(lorem, st);
     NEAR(sr_text_layout_size(l).height, n * 20.287109375 * 1.5 + (n - 1) * 6, 1e-4);
@@ -3045,6 +3053,81 @@ static void outlined_text() {
     CHECK(count(b, 0) == 0 && count(b, 2) > 100);
     CHECK(count(c, 0) > 100 && count(c, 0) < count(a, 0) && count(c, 2) == count(b, 2));
 }
+// A long text is laid out paragraph by paragraph, and the ones that stay the same are used again. Each has to look as if it were alone.
+static void long_texts() {
+    uint32_t seed = 11;
+    auto next = [&](int n) { seed = seed * 1664525 + 1013904223; return (int)((seed >> 8) % (uint32_t)n); };
+    SrFont *fonts[] = {sr_font_create("system", 17, 400, false), sr_font_create("system", 17, 700, false), sr_font_create("system", 24, 400, true)};
+    struct Part { std::string s; SrTextAttributes a; };
+    auto part = [&] {
+        static const char *words[] = {"walk ", "orchard ", "a sandwich, ", "12:45 ", "\xF0\x9F\x98\x80 ", "better ", "\xCE\xB1\xCE\xB2\xCE\xB3 ", "\xD9\x85\xD8\xB1 ", "extraordinarily "};
+        Part p{{}, sr_text_attributes_default()};
+        for (int k = next(14); k >= 0; k--) p.s += words[next(9)];
+        p.a.font = fonts[next(5) ? next(2) : 2];
+        if (!next(4)) p.a.color = blue;
+        if (!next(5)) p.a.underline = SR_LINE_SINGLE;
+        if (!next(6)) p.a.baseline_offset = 5;
+        if (!next(6)) p.a.background = {1, 1, 0, 1};
+        if (!next(9)) p.a.stroke_width = 3;
+        return p;
+    };
+    using Paragraph = std::vector<Part>;
+    auto paragraph = [&] { Paragraph p; if (next(6)) for (int k = next(5); k >= 0; k--) p.push_back(part()); return p; };
+    std::vector<Paragraph> all;
+    for (int i = 0; i < 60; i++) all.push_back(paragraph());
+    auto lay = [&](size_t from, size_t to) {
+        SrText *t = sr_text_create();
+        for (size_t i = from; i < to; i++) {
+            for (auto &p : all[i]) sr_text_append(t, p.s.data(), p.s.size(), &p.a);
+            SrTextAttributes plain = sr_text_attributes_default();
+            plain.font = all[i].empty() ? fonts[0] : all[i].back().a.font;
+            if (i + 1 < all.size()) sr_text_append(t, "\n", 1, &plain);
+        }
+        SrParagraphStyle style = sr_paragraph_style_default();
+        style.max_width = 300;
+        SrTextLayout *l = sr_text_layout_create(t, &style);
+        sr_release(t);
+        return l;
+    };
+    for (int round = 0; round < 6; round++) {
+        SrTextLayout *whole = lay(0, all.size());
+        std::vector<SrTextLayout *> alone;
+        std::vector<double> tops;
+        int line = 0, wrong = 0;
+        int64_t start = 0;
+        for (size_t i = 0; i < all.size(); i++) {
+            SrTextLayout *l = lay(i, i + 1);
+            SrTextLine a, b;
+            int64_t end = start;
+            const int count = sr_text_layout_line_count(l) - (i + 1 < all.size());  // without the empty line after the newline
+            for (int k = 0; k < count; k++) {
+                if (!sr_text_layout_line(l, k, &a) || !sr_text_layout_line(whole, line++, &b)) { wrong++; continue; }
+                if (!k) tops.push_back(b.rect.origin.y);
+                wrong += a.range.location + start != b.range.location || a.range.length != b.range.length || std::fabs(a.rect.size.width - b.rect.size.width) > 1e-3 || std::fabs(a.rect.origin.x - b.rect.origin.x) > 1e-3 ||
+                         std::fabs(a.rect.size.height - b.rect.size.height) > 1e-6 || std::fabs(a.rect.origin.y + tops.back() - b.rect.origin.y) > 1e-6 || std::fabs(a.baseline + tops.back() - b.baseline) > 1e-6;
+                end = start + a.range.location + a.range.length;
+            }
+            if (count < 1) tops.push_back(0);
+            start = end;
+            alone.push_back(l);
+        }
+        CHECK(!wrong);
+        CHECK(line == sr_text_layout_line_count(whole));
+        auto shot = [&](const auto &draw) { SrContext *c = sr_context_create_bitmap(320, 1500, 2); sr_context_set_fill_color(c, {1, 1, 1, 1}); sr_context_fill_rect(c, {{0, 0}, {320, 1500}}); sr_context_translate(c, 5, -300 * round); draw(c); SrImage *i = sr_context_copy_image(c); Pixels p = read(i); sr_release(i); sr_release(c); return p; };
+        const Pixels one = shot([&](SrContext *c) { sr_context_draw_text(c, whole, {0, 0}); });
+        const Pixels many = shot([&](SrContext *c) { for (size_t i = 0; i < alone.size(); i++) sr_context_draw_text(c, alone[i], {0, tops[i]}); });
+        int most = 0;
+        for (size_t i = 0; i < one.v.size(); i++) most = std::max(most, std::abs(one.v[i] - many.v[i]));
+        CHECK(most <= 1);  // edges of backgrounds between two pixels
+        for (auto *l : alone) sr_release(l);
+        sr_release(whole);
+        // Somebody types, deletes a paragraph and adds one.
+        all[(size_t)next(60)] = paragraph();
+        if (auto &p = all[(size_t)next(60)]; !p.empty()) p[0].s += "e";
+        std::swap(all[(size_t)next(60)], all[(size_t)next(60)]);
+    }
+    for (auto *f : fonts) sr_release(f);
+}
 static void far_corners() {
     // Strokes with corners far outside the picture look like the same lines cut off near it.
     uint32_t seed = 7;
@@ -4356,6 +4439,7 @@ int main() {
     shadow_around_solid();
     soft_edges();
     outlined_text();
+    long_texts();
     far_corners();
     anchors_in_front();
     own_memory();
