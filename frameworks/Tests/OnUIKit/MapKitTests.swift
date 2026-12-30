@@ -1,5 +1,5 @@
 import CoreLocation
-import MapKit
+@_spi(SwiftUI) import MapKit
 import UIKit
 
 @MainActor func soon(_ what: String, seconds: Double = 8, line: Int = #line, _ test: () -> Bool) {
@@ -86,6 +86,12 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
     setenv("SIM_LOCATION", "41.9,12.5", 1); watcher.heard = []
     let manager = CLLocationManager(); manager.requestWhenInUseAuthorization(); map.setUserTrackingMode(.follow, animated: false)
     soon("follows the device") { map.userLocation.location != nil && near(map.centerCoordinate, 41.9, 12.5) }; check(watcher.heard.contains("mode 1"), "tracking"); check(map.view(for: map.userLocation) != nil, "the blue dot")
+    // Places of the map itself
+    let own = MKMapView(frame: window.bounds), ear = Watcher(); own.delegate = ear; own.setRegion(.init(center: .init(latitude: 41.9, longitude: 12.5), span: .init(latitudeDelta: 4, longitudeDelta: 4)), animated: false); window.addSubview(own); own.layoutIfNeeded()
+    soon("drawn") { ear.heard.contains("loaded") }
+    let name = own.convert(CLLocationCoordinate2D(latitude: 41.8919, longitude: 12.5113), toPointTo: own); own.tapped(at: CGPoint(x: name.x + 12, y: name.y)); same(own.selectedAnnotations.count, 0, "not asked for")
+    own.selectableMapFeatures = [.territories]; own.tapped(at: CGPoint(x: name.x + 12, y: name.y)); let rome2 = own.selectedAnnotations.first as? MKMapFeatureAnnotation; same(rome2?.title, "Rome", "a city"); same(rome2?.featureType, .territory, "its type"); check(ear.heard.contains("select Rome"), "told")
+    check(own.annotations.isEmpty && rome2.flatMap { own.view(for: $0) }?.superview === own, "a view, but no annotation"); own.layoutIfNeeded(); own.selectableMapFeatures = []; own.tapped(at: CGPoint(x: 3, y: 3)); same(own.selectedAnnotations.count, 0, "let go"); check(rome2.flatMap { own.view(for: $0) } == nil, "and its view is gone")
     finish("MapKitTests")
   }
 }

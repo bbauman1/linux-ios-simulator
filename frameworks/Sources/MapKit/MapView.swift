@@ -326,6 +326,7 @@ extension MKMapViewDelegate {
   }
   open func dequeueReusableAnnotationView(withIdentifier identifier: String, for annotation: any MKAnnotation) -> MKAnnotationView {
     let view = dequeueReusableAnnotationView(withIdentifier: identifier) ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: identifier)
+    if let feature = annotation as? MKMapFeatureAnnotation, let marker = view as? MKMarkerAnnotationView { marker.markerTintColor = feature.iconStyle?.backgroundColor; marker.glyphImage = feature.iconStyle?.image }
     view.annotation = annotation
     return view
   }
@@ -364,15 +365,25 @@ extension MKMapViewDelegate {
     callout.isHidden = true
     if let view = view(for: annotation) { view.setSelected(false, animated: animated); delegate?.mapView(self, didDeselect: view) }
     delegate?.mapView(self, didDeselect: annotation)
+    if let old = chosen, old === annotation { chosen = nil; views.removeValue(forKey: ObjectIdentifier(old))?.removeFromSuperview() }
     setNeedsLayout()
   }
   /// The view under a finger, the uppermost first.
   func annotation(at p: CGPoint) -> MKAnnotationView? {
     subviews.reversed().lazy.compactMap { $0 as? MKAnnotationView }.first { !$0.isHidden && $0.isEnabled && $0.frame.insetBy(dx: -6, dy: -6).contains(p) }
   }
-  func tapped(at p: CGPoint) {
+  /// The place of the map that is selected. It is an annotation only as long.
+  private var chosen: MKMapFeatureAnnotation?
+  open var selectableMapFeatures: MKMapFeatureOptions = []
+  @_spi(SwiftUI) public func tapped(at p: CGPoint) {
     if let annotation = annotation(at: p)?.annotation { return selectAnnotation(annotation, animated: true) }
+    let spot = feed.spot(at: p, in: projection).flatMap { selectableMapFeatures.contains(.init(rawValue: 1 << $0.kind.rawValue)) ? $0 : nil }
     for old in selectedAnnotations { deselectAnnotation(old, animated: true) }
+    guard let spot else { return }
+    let feature = MKMapFeatureAnnotation(spot)
+    chosen = feature
+    if started { show([feature]) }
+    selectAnnotation(feature, animated: true)
   }
   func change(_ view: MKAnnotationView, to state: MKAnnotationView.DragState) {
     let old = view.dragState
@@ -551,7 +562,7 @@ extension MKMapViewDelegate {
   }
   private func layOutAnnotations() {
     var visible: [MKAnnotationView] = []
-    for annotation in annotations + clusters {
+    for annotation in annotations + clusters + (chosen.map { [$0] } ?? []) {
       guard let view = views[ObjectIdentifier(annotation)] else { continue }
       if view.dragState == .dragging || view.dragState == .starting { continue }
       let p = projection.point(annotation.coordinate)
