@@ -20,6 +20,13 @@
    "sha": "8c2a4f8ce4974fc66fe6f8372b7029349f1c295a",
    "title": "Publish a release only if open source apps still build and open",
    "since": 1798636235.2737339
+  },
+  {
+   "pr": 403,
+   "branch": "metal/recurrent",
+   "sha": "b746a452c11a837c59360db8a44611c3098c3a5a",
+   "title": "Add recurrent layers, quantized arrays and denoising to Metal Performance Shaders",
+   "since": 1798636569.4835818
   }
  ],
  "refused": {},
