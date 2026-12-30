@@ -224,6 +224,8 @@ static NSArray<UIBarButtonItem *> *Flat(NSArray<UIBarButtonItemGroup *> *groups)
 - (void)simAppearanceChanged { [(id<SIMAppearanceOwner>)_simBar simAppearanceChanged]; }
 - (instancetype)initWithTitle:(NSString *)t { if ((self = [self init])) _title = [t copy]; return self; }
 - (void)simChanged { [_simBar simReload]; }
+- (void)setPreferredSearchBarPlacement:(UINavigationItemSearchBarPlacement)p { if (p != _preferredSearchBarPlacement) { _preferredSearchBarPlacement = p; [self simChanged]; } }
+- (UINavigationItemSearchBarPlacement)searchBarPlacement { return UINavigationItemSearchBarPlacementStacked; }
 SETTER(NSString *, setTitle, _title, [v copy])
 SETTER(NSString *, setBackButtonTitle, _backButtonTitle, [v copy])
 SETTER(NSString *, setPrompt, _prompt, [v copy])

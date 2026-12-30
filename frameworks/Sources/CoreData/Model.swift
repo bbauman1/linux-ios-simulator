@@ -136,7 +136,7 @@ open class NSEntityDescription: NSObject, NSCopying, @unchecked Sendable {
   /// Without Objective-C a class cannot be found by its bare name, so those that pass by are remembered.
   static func remember(_ type: NSManagedObject.Type) {
     guard type != NSManagedObject.self else { return }
-    lock.withLock { seen["\(type)"] = type }
+    lock.withLock { seen[_names(type).short] = type }
     #if !canImport(FoundationAdditions)
     type.installManagedMethods()
     #endif
@@ -233,7 +233,7 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
     NSEntityDescription.remember(type)
     var next: AnyClass? = type
     while let here = next, here != NSManagedObject.self {
-      let name = "\(here)", full = String(reflecting: here), matching = entities.filter { $0.managedObjectClassName?.split(separator: ".").last.map(String.init) == name }
+      let (name, full) = _names(here), matching = entities.filter { $0.managedObjectClassName?.split(separator: ".").last.map(String.init) == name }
       if let entity = matching.first(where: { $0.moduleName.map { "\($0).\(name)" == full } ?? false }) ?? matching.first(where: { $0.name == name }) ?? matching.first { return entity }
       next = _getSuperclass(here)
     }
@@ -400,3 +400,6 @@ extension NSAttributeDescription {
   /// The transformers whose names end like this only archive, which happens anyway.
   private var transformer: ValueTransformer? { guard let valueTransformerName, !valueTransformerName.isEmpty, !valueTransformerName.hasSuffix("UnarchiveFromData") else { return nil }; return ValueTransformer(forName: .init(valueTransformerName)) }
 }
+#if canImport(FoundationAdditions)  // Otherwise compiler/overlay/CoreData.swift has these, for classes written in Objective-C.
+func _names(_ type: AnyClass) -> (short: String, full: String) { ("\(type)", String(reflecting: type)) }
+#endif

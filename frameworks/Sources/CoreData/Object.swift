@@ -15,15 +15,13 @@ open class NSManagedObjectID: NSObject, NSCopying, _PredicateComparable, @unchec
   public var _predicateValue: AnyHashable { self }
 }
 
-#if SIM_OBJC_RUNTIME  // build-coredata.sh asks for it in the types that Apple limits to it.
-@objc public protocol NSFetchRequestResult {}
-#else
+#if !SIM_OBJC_RUNTIME  // See compiler/overlay/CoreDataRequests.h. build-coredata.sh asks for it in the types that Apple limits to it.
 public protocol NSFetchRequestResult {}
 extension Dictionary: NSFetchRequestResult where Key == String, Value == Any {}
-#endif
-extension NSManagedObjectID: NSFetchRequestResult {}
 extension NSDictionary: NSFetchRequestResult {}
 extension NSNumber: NSFetchRequestResult {}
+#endif
+extension NSManagedObjectID: NSFetchRequestResult {}
 
 /// The objects at the other end of a to-many relationship.
 struct IDList: Equatable {

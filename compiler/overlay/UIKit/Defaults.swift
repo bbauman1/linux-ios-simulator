@@ -104,6 +104,11 @@ extension UIView.AnimationOptions {
 
 extension UIAccessibilityTraits: @retroactive OptionSet {}
 
+extension UIBarButtonItemGroup {
+  public class func optionalGroup(customizationIdentifier: String, representativeItem: UIBarButtonItem? = nil, items: [UIBarButtonItem]) -> UIBarButtonItemGroup {
+    optionalGroup(customizationIdentifier: customizationIdentifier, isInDefaultCustomization: true, representativeItem: representativeItem, items: items)
+  }
+}
 extension UIBarButtonItem {
   public convenience init(title: String? = nil, image: UIImage? = nil, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
     self.init(primaryAction: primaryAction, menu: menu)

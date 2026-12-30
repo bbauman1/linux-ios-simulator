@@ -85,7 +85,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 - (instancetype)initWithBarButtonItems:(NSArray<UIBarButtonItem *> *)barButtonItems representativeItem:(nullable UIBarButtonItem *)representativeItem;
 + (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items NS_SWIFT_NAME(fixedGroup(representativeItem:items:));
 + (UIBarButtonItemGroup *)movableGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items NS_SWIFT_NAME(movableGroup(customizationIdentifier:representativeItem:items:));
-+ (UIBarButtonItemGroup *)optionalGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier inDefaultCustomization:(BOOL)inDefaultCustomization representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
++ (UIBarButtonItemGroup *)optionalGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier inDefaultCustomization:(BOOL)inDefaultCustomization representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items NS_SWIFT_NAME(optionalGroup(customizationIdentifier:isInDefaultCustomization:representativeItem:items:));
 @property(nonatomic, copy) NSArray<UIBarButtonItem *> *barButtonItems;
 @property(nullable, nonatomic, strong) UIBarButtonItem *representativeItem;
 @property(nonatomic) BOOL alwaysAvailable;
@@ -96,6 +96,10 @@ typedef NS_ENUM(NSInteger, UINavigationItemStyle) { UINavigationItemStyleNavigat
 
 typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
   UINavigationItemLargeTitleDisplayModeAutomatic, UINavigationItemLargeTitleDisplayModeAlways, UINavigationItemLargeTitleDisplayModeNever,
+};
+typedef NS_ENUM(NSInteger, UINavigationItemSearchBarPlacement) {
+  UINavigationItemSearchBarPlacementAutomatic, UINavigationItemSearchBarPlacementInline, UINavigationItemSearchBarPlacementStacked,
+  UINavigationItemSearchBarPlacementIntegrated, UINavigationItemSearchBarPlacementIntegratedCentered, UINavigationItemSearchBarPlacementIntegratedButton,
 };
 @class UIDocumentProperties, UIActivityViewController, UINavigationItem;
 @protocol UIDragSession;
@@ -135,6 +139,8 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 - (void)setHidesBackButton:(BOOL)hides animated:(BOOL)animated;
 /// How this page's title is shown on the back button of the next one.
 @property(nonatomic) UINavigationItemBackButtonDisplayMode backButtonDisplayMode;
+@property(nonatomic) UINavigationItemSearchBarPlacement preferredSearchBarPlacement;
+@property(nonatomic, readonly) UINavigationItemSearchBarPlacement searchBarPlacement;
 /// Runs in place of going back, and shows a back button on a first page too.
 @property(nullable, nonatomic, copy) UIAction *backAction;
 /// The other names of the left and right buttons, in reading order. Groups in the middle show on wide screens only, as on an iPhone.

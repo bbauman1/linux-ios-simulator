@@ -22,22 +22,24 @@ public let CLLocationDistanceMax: CLLocationDistance = .greatestFiniteMagnitude
 public let CLTimeIntervalMax: TimeInterval = .greatestFiniteMagnitude
 public let kCLErrorDomain = "kCLErrorDomain"
 
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has these.
 public struct CLLocationCoordinate2D: Sendable {
   public var latitude: CLLocationDegrees, longitude: CLLocationDegrees
   public init() { latitude = 0; longitude = 0 }
   public init(latitude: CLLocationDegrees, longitude: CLLocationDegrees) { self.latitude = latitude; self.longitude = longitude }
 }
+#endif
 public let kCLLocationCoordinate2DInvalid = CLLocationCoordinate2D(latitude: -180, longitude: -180)
 public func CLLocationCoordinate2DMake(_ latitude: CLLocationDegrees, _ longitude: CLLocationDegrees) -> CLLocationCoordinate2D { .init(latitude: latitude, longitude: longitude) }
 public func CLLocationCoordinate2DIsValid(_ coordinate: CLLocationCoordinate2D) -> Bool { abs(coordinate.latitude) <= 90 && abs(coordinate.longitude) <= 180 }
 
-public final class CLFloor: NSObject, @unchecked Sendable { public let level: Int; init(level: Int) { self.level = level } }
-public final class CLLocationSourceInformation: NSObject, @unchecked Sendable {
+/*@objc(CLFloor)*/ /*@objcMembers*/ public final class CLFloor: NSObject, @unchecked Sendable { public let level: Int; init(level: Int) { self.level = level } }
+/*@objc(CLLocationSourceInformation)*/ /*@objcMembers*/ public final class CLLocationSourceInformation: NSObject, @unchecked Sendable {
   public let isSimulatedBySoftware: Bool, isProducedByAccessory: Bool
   public init(softwareSimulationState: Bool, andExternalAccessoryState accessory: Bool) { isSimulatedBySoftware = softwareSimulationState; isProducedByAccessory = accessory }
 }
 
-open class CLLocation: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
+/*@objc(CLLocation)*/ /*@objcMembers*/ open class CLLocation: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
   public let coordinate: CLLocationCoordinate2D, altitude: CLLocationDistance, horizontalAccuracy: CLLocationAccuracy, verticalAccuracy: CLLocationAccuracy
   public let course: CLLocationDirection, courseAccuracy: CLLocationDirectionAccuracy, speed: CLLocationSpeed, speedAccuracy: CLLocationSpeedAccuracy, timestamp: Date
   public let sourceInformation: CLLocationSourceInformation?
@@ -72,7 +74,7 @@ open class CLLocation: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable 
   public func copy(with zone: NSZone? = nil) -> Any { self }
 
   /// Along the surface of the WGS 84 ellipsoid (Vincenty's formula).
-  open func distance(from location: CLLocation) -> CLLocationDistance { CoreLocation.distance(coordinate, location.coordinate) }
+  /*@objc(distanceFromLocation:)*/ open func distance(from location: CLLocation) -> CLLocationDistance { CoreLocation.distance(coordinate, location.coordinate) }
   open override var description: String {
     String(format: "<%+.8f,%+.8f> +/- %.2fm (speed %.2f mps / course %.2f) @ \(timestamp)", coordinate.latitude, coordinate.longitude, horizontalAccuracy, speed, course)
   }
@@ -101,31 +103,31 @@ func distance(_ from: CLLocationCoordinate2D, _ to: CLLocationCoordinate2D) -> C
   return 2 * 6371008.8 * asin(min(1, h.squareRoot()))
 }
 
-public final class CLHeading: NSObject, @unchecked Sendable {
+/*@objc(CLHeading)*/ /*@objcMembers*/ public final class CLHeading: NSObject, @unchecked Sendable {
   public let magneticHeading: CLLocationDirection, trueHeading: CLLocationDirection, headingAccuracy: CLLocationDirection, timestamp: Date
   public let x = 0.0, y = 0.0, z = 0.0
   init(_ heading: Double) { magneticHeading = heading; trueHeading = heading; headingAccuracy = -1; timestamp = Date() }
 }
-public final class CLVisit: NSObject, @unchecked Sendable {
+/*@objc(CLVisit)*/ /*@objcMembers*/ public final class CLVisit: NSObject, @unchecked Sendable {
   public let arrivalDate = Date.distantPast, departureDate = Date.distantFuture, coordinate = kCLLocationCoordinate2DInvalid, horizontalAccuracy: CLLocationAccuracy = -1
 }
 
-open class CLRegion: NSObject, @unchecked Sendable {
+/*@objc(CLRegion)*/ /*@objcMembers*/ open class CLRegion: NSObject, @unchecked Sendable {
   public let identifier: String
   open var notifyOnEntry = true, notifyOnExit = true
   init(identifier: String) { self.identifier = identifier }
   open override func isEqual(_ object: Any?) -> Bool { (object as? CLRegion)?.identifier == identifier }
   open override var hash: Int { identifier.hashValue }
 }
-open class CLCircularRegion: CLRegion, @unchecked Sendable {
+/*@objc(CLCircularRegion)*/ /*@objcMembers*/ open class CLCircularRegion: CLRegion, @unchecked Sendable {
   public let center: CLLocationCoordinate2D, radius: CLLocationDistance
   public init(center: CLLocationCoordinate2D, radius: CLLocationDistance, identifier: String) { self.center = center; self.radius = radius; super.init(identifier: identifier) }
-  open func contains(_ coordinate: CLLocationCoordinate2D) -> Bool { distance(center, coordinate) <= radius }
+  /*@objc(containsCoordinate:)*/ open func contains(_ coordinate: CLLocationCoordinate2D) -> Bool { distance(center, coordinate) <= radius }
 }
 public typealias CLBeaconMajorValue = UInt16
 public typealias CLBeaconMinorValue = UInt16
-public enum CLProximity: Int, Sendable { case unknown, immediate, near, far }
-open class CLBeaconRegion: CLRegion, @unchecked Sendable {
+/*@objc(CLProximity)*/ public enum CLProximity: Int, Sendable { case unknown, immediate, near, far }
+/*@objc(CLBeaconRegion)*/ /*@objcMembers*/ open class CLBeaconRegion: CLRegion, @unchecked Sendable {
   public let uuid: UUID, major: NSNumber?, minor: NSNumber?
   public init(uuid: UUID, identifier: String) { self.uuid = uuid; major = nil; minor = nil; super.init(identifier: identifier) }
   public init(uuid: UUID, major: CLBeaconMajorValue, minor: CLBeaconMinorValue, identifier: String) { self.uuid = uuid; self.major = major as NSNumber; self.minor = minor as NSNumber; super.init(identifier: identifier) }
@@ -133,8 +135,8 @@ open class CLBeaconRegion: CLRegion, @unchecked Sendable {
   public convenience init(proximityUUID: UUID, major: CLBeaconMajorValue, minor: CLBeaconMinorValue, identifier: String) { self.init(uuid: proximityUUID, major: major, minor: minor, identifier: identifier) }
   public var proximityUUID: UUID { uuid }
 }
-public final class CLBeaconIdentityConstraint: NSObject, @unchecked Sendable { public let uuid: UUID; public init(uuid: UUID) { self.uuid = uuid } }
-public final class CLBeacon: NSObject, @unchecked Sendable {
+/*@objc(CLBeaconIdentityConstraint)*/ /*@objcMembers*/ public final class CLBeaconIdentityConstraint: NSObject, @unchecked Sendable { public let uuid: UUID; public init(uuid: UUID) { self.uuid = uuid } }
+/*@objc(CLBeacon)*/ /*@objcMembers*/ public final class CLBeacon: NSObject, @unchecked Sendable {
   public let uuid: UUID, major: NSNumber, minor: NSNumber, proximity = CLProximity.unknown, accuracy: CLLocationAccuracy = -1, rssi = 0
   init(uuid: UUID, major: NSNumber, minor: NSNumber) { self.uuid = uuid; self.major = major; self.minor = minor }
 }

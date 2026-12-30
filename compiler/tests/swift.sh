@@ -45,3 +45,10 @@ if [ -e "$ov/include/CoreData.swiftmodule" ] && [ -d ../../frameworks/Tests ]; t
   quiet "$SWIFTC" "${F[@]}" -swift-version 5 -parse-as-library "$O/CoreDataTests.swift" ../../frameworks/Tests/Support/Check.swift -o "$O/coredata"
   mkdir "$O/home"; (cd ../../frameworks/Tests; HOME=$O/home "$O/coredata")
 fi
+if [ -e "$ov/include/CoreData/CoreData.h" ]; then
+  echo "== Core Data from Objective-C"
+  quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
+    -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -Wno-nullability-completeness -I"$ov/include" -I"$ov/essentials" -c coredata/Notes.m -o "$O/Notes.o"
+  quiet "$SWIFTC" "${F[@]}" -swift-version 5 -Xcc -Wno-nullability-completeness -I coredata coredata/main.swift "$O/Notes.o" -o "$O/notes"
+  mkdir -p "$O/home"; HOME=$O/home "$O/notes"
+fi

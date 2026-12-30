@@ -1,0 +1,179 @@
+#!/usr/bin/env python3
+"""Lets Objective-C use Core Data, whose source in frameworks/ is Swift.
+
+coredata-names.py SOURCE OUTPUT      gives a source file's classes and methods the names that Apple's headers have
+coredata-names.py --header FILE      fits the header that the compiler wrote to code that expects Apple's
+coredata-names.py --strings FOLDER   writes the source's constants as Objective-C's
+"""
+import pathlib, re, sys
+
+# Class: Swift declaration (up to its first bracket or type) = selector
+SELECTORS = {
+"NSManagedObjectContext": """
+var persistentStoreCoordinator = persistentStoreCoordinator
+var parent = parentContext
+init(concurrencyType = initWithConcurrencyType:
+func perform(_ block: @escaping () -> Void) = performBlock:
+func performAndWait(_ block: () -> Void) = performBlockAndWait:
+func registeredObject( = objectRegisteredForID:
+func object( = objectWithID:
+func existingObject( = existingObjectWithID:error:
+func insert( = insertObject:
+func delete( = deleteObject:
+func assign( = assignObject:toPersistentStore:
+func obtainPermanentIDs( = obtainPermanentIDsForObjects:error:
+func execute( = executeRequest:error:
+func save( = save:
+func refresh( = refreshObject:mergeChanges:
+func mergeChanges(fromContextDidSave = mergeChangesFromContextDidSaveNotification:
+func mergeChanges(fromRemoteContextSave = mergeChangesFromRemoteContextSave:intoContexts:
+""",
+"NSManagedObject": """
+init(entity = initWithEntity:insertIntoManagedObjectContext:
+init(context = initWithContext:
+func hasFault( = hasFaultForRelationshipNamed:
+func committedValues( = committedValuesForKeys:
+func primitiveValue( = primitiveValueForKey:
+func setPrimitiveValue( = setPrimitiveValue:forKey:
+func objectIDs( = objectIDsForRelationshipNamed:
+func willAccessValue( = willAccessValueForKey:
+func didAccessValue( = didAccessValueForKey:
+func validateForInsert( = validateForInsert:
+func validateForUpdate( = validateForUpdate:
+func validateForDelete( = validateForDelete:
+func mutableOrderedSetValue( = mutableOrderedSetValueForKey:
+""",
+"NSManagedObjectID": "func uriRepresentation( = URIRepresentation",
+"NSEntityDescription": """
+func entity(forEntityName = entityForName:inManagedObjectContext:
+func insertNewObject( = insertNewObjectForEntityForName:inManagedObjectContext:
+func relationships( = relationshipsWithDestinationEntity:
+func isKindOf( = isKindOfEntity:
+""",
+"NSManagedObjectModel": """
+init?(contentsOf = initWithContentsOfURL:
+init?(byMerging = modelByMergingModels:
+func mergedModel( = mergedModelFromBundles:
+func entities( = entitiesForConfiguration:
+func setEntities( = setEntities:forConfiguration:
+func isConfiguration( = isConfiguration:compatibleWithStoreMetadata:
+""",
+"NSPersistentStoreCoordinator": """
+init(managedObjectModel = initWithManagedObjectModel:
+func perform(_ block: @escaping () -> Void) = performBlock:
+func addPersistentStore(ofType = addPersistentStoreWithType:configuration:URL:options:error:
+func addPersistentStore(with = addPersistentStoreWithDescription:completionHandler:
+func remove( = removePersistentStore:error:
+func persistentStore( = persistentStoreForURL:
+func url( = URLForPersistentStore:
+func setURL( = setURL:forPersistentStore:
+func metadata( = metadataForPersistentStore:
+func setMetadata( = setMetadata:forPersistentStore:
+func metadataForPersistentStore(ofType = metadataForPersistentStoreOfType:URL:options:error:
+func destroyPersistentStore(at url: URL, ofType = destroyPersistentStoreAtURL:withType:options:error:
+func replacePersistentStore( = replacePersistentStoreAtURL:destinationOptions:withPersistentStoreFromURL:sourceOptions:storeType:error:
+func migratePersistentStore( = migratePersistentStore:toURL:options:withType:error:
+func managedObjectID( = managedObjectIDForURIRepresentation:
+""",
+"NSPersistentContainer": """
+init(name: String) = initWithName:
+init(name: String, managedObjectModel = initWithName:managedObjectModel:
+func loadPersistentStores( = loadPersistentStoresWithCompletionHandler:
+func performBackgroundTask(_ block: @escaping (NSManagedObjectContext) -> Void) = performBackgroundTask:
+""",
+"NSPersistentStoreDescription": """
+var url = URL
+init(url = initWithURL:
+func setOption( = setOption:forKey:
+func setValue( = setValue:forPragmaNamed:
+""",
+"NSMergePolicy": "init(merge = initWithMergeType:\n" + "\n".join(f"class var {n} = {n}MergePolicy" for n in "error rollback overwrite mergeByPropertyObjectTrump mergeByPropertyStoreTrump".split()),
+}
+# Swift gives each case the name of its enum and its own. Apple's differ.
+CASES = {
+"NSManagedObjectContextConcurrencyType": "NSConfinementConcurrencyType NSPrivateQueueConcurrencyType NSMainQueueConcurrencyType",
+"NSFetchedResultsChangeType": "NSFetchedResultsChangeInsert NSFetchedResultsChangeDelete NSFetchedResultsChangeMove NSFetchedResultsChangeUpdate",
+"NSMergePolicyType": "NSErrorMergePolicyType NSMergeByPropertyStoreTrumpMergePolicyType NSMergeByPropertyObjectTrumpMergePolicyType NSOverwriteMergePolicyType NSRollbackMergePolicyType",
+"NSDeleteRule": "NSNoActionDeleteRule NSNullifyDeleteRule NSCascadeDeleteRule NSDenyDeleteRule",
+}
+# Objective-C calls these where Swift has generic functions or numbers that can't be missing.
+MORE = """
+extension NSManagedObjectContext {
+  @objc(executeFetchRequest:error:) public func _execute(_ request: _NSFetchRequestBase) throws -> [Any] { try results(request) }
+  @objc(_executeInCurrent:error:) class func _executeInCurrent(_ request: _NSFetchRequestBase) throws -> [Any] {
+    guard let context = current else { throw failure(NSCoreDataError, "execute() works only inside perform of a context") }
+    return try context.results(request)
+  }
+  @objc(countForFetchRequest:error:) public func _count(_ request: _NSFetchRequestBase, _ error: NSErrorPointer) -> Int {
+    do { return try count(for: request) } catch let problem as NSError { error?.pointee = problem; return NSNotFound }
+  }
+}
+"""
+
+def cases(text):
+    for enum, names in CASES.items():
+        m = re.search(r"^public enum " + enum + r": UInt, Sendable \{ case (.*?) \}", text, re.M)
+        if not m: continue
+        one = "; ".join(f"@objc({name}) case {case.strip()}" for name, case in zip(names.split(), m[1].split(",")))
+        text = text.replace(m[0], f"@objc({enum}) public enum {enum}: UInt, Sendable {{ {one} }}")
+    return text
+
+def members(name, text):
+    """The text of one class with selectors before its members."""
+    table = [l.rsplit(" = ", 1) for l in SELECTORS[name].strip().split("\n") if l]
+    lines = text.split("\n"); used = set()
+    for i, line in enumerate(lines):
+        m = re.match(r"  ((?:@\w+ )*)((?:open|public|internal\(set\)|private\(set\)|required|convenience|override|class|weak|dynamic) )+(.*)", line)
+        if not m or line.startswith("  public static") or "@objc" in line: continue
+        if "NSSnapshotEventType" in line or "class func description()" in line: continue  # a structure in Swift, and a name that NSObject has
+        rest = line[m.start(3):]; full = ("class " if " class " in line[:m.start(3)] else "") + rest
+        selector = next((s for swift, s in table if rest.startswith(swift) or full.startswith(swift)), None)
+        if selector:
+            used.add(selector); lines[i] = f"  @objc({selector}) " + line[2:]
+        if name == "NSManagedObject":
+            # Objective-C code has subclasses of this one. They lack Swift's table of methods, so each member is either found by its
+            # Objective-C name or can't be overridden.
+            own = "<" in rest.split("(")[0] or re.match(r"(var|func) _", rest)
+            lines[i] = "  final " + line[2:] if own else ("  " if selector else "  @objc ") + "dynamic ".join(["", lines[i][2:]]) if not selector else re.sub(r"^(  @objc\([^)]*\)) ", r"\1 dynamic ", lines[i])
+    missing = [s for _, s in table if s not in used]
+    if missing: sys.exit(f"coredata-names.py: {name} lacks {missing}")
+    return "\n".join(lines)
+
+def source(text):
+    text = cases(text).replace("configuration: String?, url: URL?, isReadOnly", "configuration: String?, isReadOnly").replace("  open var type = NSSQLiteStoreType", "  open var url: URL?\n  open var type = NSSQLiteStoreType")
+    def named(m):
+        name = m[1]
+        kind = "" if name == "NSManagedObject" or name not in SELECTORS else "@objcMembers "
+        return f"@objc({name}) {kind}open class {name}:"
+    text = text.replace("  func find(", "  @nonobjc func find(").replace("  @_disfavoredOverload public class func fetchRequest()", "  @objc @_disfavoredOverload public class func fetchRequest()")
+    out = []
+    for part in re.split(r"(?=^open class )", text, flags=re.M):
+        m = re.match(r"open class (\w+):", part)
+        if m and m[1] in SELECTORS:
+            end = part.find("\n}\n"); end = len(part) if end < 0 else end
+            part = members(m[1], part[:end]) + part[end:]
+        out.append(re.sub(r"^open class (NS\w+):", named, part, flags=re.M))
+    return "".join(out)
+
+def strings(folder):
+    """The constants of the Swift source, for Objective-C."""
+    found = []
+    for path in sorted(folder.glob("*.swift")):
+        text = path.read_text()
+        for line in re.findall(r'^public let (NS\w+ = ".*)', text, re.M): found += re.findall(r'(NS\w+) = "([^"]*)"', line)
+        for line in re.findall(r"^  public static let (NS\w+ = Self\(.*)", text, re.M): found += [(n + "Notification", v) for n, v in re.findall(r'(NS\w+) = Self\("([^"]*)"\)', line)]
+        for line in re.findall(r"^public let (NS\w+ = \d.*)", text, re.M): found += re.findall(r"(NS\w+) = (\d+)", line)
+    return "\n".join(f"#define {n} {v}" if v.isdigit() else f'#define {n} @"{v}"' for n, v in found)
+
+def header(path):
+    text = path.read_text()
+    # The compiler forbids subclasses in Objective-C. Those of NSManagedObject work, because its methods are found by name.
+    text = text.replace("__attribute__((objc_subclassing_restricted)) ", "")
+    path.write_text(text)
+
+if sys.argv[1] == "--header": header(pathlib.Path(sys.argv[2]))
+elif sys.argv[1] == "--strings": print(strings(pathlib.Path(sys.argv[2])))
+else:
+    text = source(pathlib.Path(sys.argv[1]).read_text())
+    if sys.argv[1].endswith("Fetch.swift"): text += MORE
+    pathlib.Path(sys.argv[2]).write_text(text)

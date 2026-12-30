@@ -81,12 +81,65 @@ def gameplay():
 def coremidi(): modules('CoreMIDITypes'); return []
 # Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
 # is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
-OBJC = {'SafariServices'}
-def header(n):
-    if n not in OBJC: return []
-    d = f'{inc}/{n}'; os.makedirs(d, exist_ok=True)
-    with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n  header "{n}.h"\n  export *\n  link "swift{n}"\n}}\n')
-    return ['-emit-objc-header-path', f'{d}/{n}.h']
+# compiler/overlay/objc/NAME.h has what such a header can't: structures, sets of choices and delegates, for Swift too. NAME.swift is compiled along.
+OBJC = {'SafariServices', 'CoreLocation', 'CoreSpotlight', 'CoreText', 'ImageIO', 'UserNotifications', 'WebKit', 'MobileCoreServices'}
+# Classes that Objective-C code makes subclasses of. Those lack Swift's table of methods, so each method is found by its Objective-C name
+# or can't be overridden.
+SUBCLASSED = {'WebKit': 'WKWebView'}
+NOT_IN_OBJC = re.compile(r'\basync\b|Result<|any WKUIDelegate|: FullscreenState|_ javaScript: String, in frame|WKFindConfiguration|completionHandler: \(@MainActor @Sendable \(Result')
+def own(n): return f'{here}/objc/{n}.h'
+def constants(n, files):
+    """The module's strings and numbers as Objective-C's constants: declarations and definitions."""
+    head, body = [], []
+    for f in files:
+        for text in re.findall(r'^(?:nonisolated\(unsafe\) )?public let (.*(?:,\n +.*)*)', open(f).read(), re.M):
+            for name, kind, string, cf, number in re.findall(r'\b(k?[A-Z]\w+)(?:: (\w+))? = (?:("[^"\\\n]*")|text\(("[^"\\\n]*")\)|(-?\d[\d.]*))(?=\s*(?:,|$|//))', text, re.M):
+                if string: t, v = 'NSString *const', '@' + string
+                elif cf: t, v = 'const CFStringRef', '(CFStringRef)@' + cf
+                else: t, v = 'const double' if kind != 'Int' and (kind or '.' in number) else 'const NSInteger', number
+                head.append(f'extern {t} {name};'); body.append(f'{t} {name} = {v};')
+    return head, body
+def objc_flags(): return ['-O2', '-fPIC', '-fobjc-runtime=gnustep-2.0', '-fblocks', '-fexceptions', '-fobjc-exceptions', '-w', '-DGNUSTEP', '-DGNUSTEP_BASE_LIBRARY=1', '-D_NATIVE_OBJC_EXCEPTIONS', '-isystem', E.get('GNUSTEP_PREFIX', '/opt/openswift/gnustep') + '/include']
+def header(n, files):
+    if n not in OBJC: return [], lambda: None
+    d = f'{inc}/{n}'; os.makedirs(d, exist_ok=True); has = os.path.exists(own(n)); flags = []; parts = ''
+    def module(*names):
+        with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n' + ''.join(f'  header "{h}"\n' for h in names) + f'{parts}  export *\n  link "swift{n}"\n}}\n')
+    old = f'{fw}/modules/{n}/module.modulemap'
+    if os.path.exists(old): parts = ''.join(re.findall(r'^  module .*\n', open(old).read(), re.M))
+    for h in (f'{n}.h', f'{n}-Swift.h'): os.path.exists(f'{d}/{h}') and os.remove(f'{d}/{h}')
+    if has: shutil.copy(own(n), f'{d}/{n}Types.h'); module(f'{n}Types.h'); flags += ['-import-underlying-module']
+    head, body = constants(n, files)
+    if body:
+        with open(f'{tmp}/{n}/constants.m', 'w') as f: f.write('#import <Foundation/Foundation.h>\n#import <CoreFoundation/CoreFoundation.h>\n' + '\n'.join(body) + '\n')
+        subprocess.run(['clang', *objc_flags(), '-c', f'{tmp}/{n}/constants.m', '-o', f'{tmp}/{n}/constants.o'], check=True); flags += [f'{tmp}/{n}/constants.o']
+    if n in SUBCLASSED:
+        c = SUBCLASSED[n]
+        subprocess.run([*CLANG, '-c', here + '/objc/allocate.c', '-o', f'{tmp}/{n}/allocate.o'], check=True)
+        # Clang looks for a parent class under the first name, which our compiler doesn't give to classes written in Swift.
+        flags += [f'{tmp}/{n}/allocate.o', '-Xlinker', '--wrap=objc_allocWithZone', '-Xlinker', f'--defsym=._OBJC_CLASS_{c}=OBJC_CLASS_$_{c}']
+    if os.path.exists(f'{here}/objc/{n}.swift'): shutil.copy(f'{here}/objc/{n}.swift', f'{tmp}/{n}/{n}ForObjC.swift'); flags += [f'{tmp}/{n}/{n}ForObjC.swift']
+    def finish():
+        t = open(f'{d}/{n}-Swift.h').read(); c = SUBCLASSED.get(n)
+        if c: t = re.sub(r'__attribute__\(\(objc_subclassing_restricted\)\) ?', '', t)
+        open(f'{d}/{n}-Swift.h', 'w').write(t)
+        with open(f'{d}/{n}.h', 'w') as f:
+            f.write(f'// {n} for Objective-C. The classes are Swift ones.\n#import <Foundation/Foundation.h>\n' + ('#ifndef __swift__\n#import <CoreFoundation/CoreFoundation.h>\n#endif\n' if n == 'ImageIO' else '') + (f'#import <{n}/{n}Types.h>\n' if has else '') + f'#import <{n}/{n}-Swift.h>\n')
+            if head: f.write('#ifndef __swift__  // Swift has these from its own module.\n' + '\n'.join(head) + '\n#endif\n')
+        module(f'{n}.h', *([f'{n}Types.h'] if has else []), f'{n}-Swift.h')
+    return [*flags, '-emit-objc-header-path', f'{d}/{n}-Swift.h'], finish
+def subclassed(n, text):
+    """The class's open members, each with its Objective-C name or closed."""
+    c = SUBCLASSED.get(n); start = c and text.find(f' class {c}:')
+    if not c or start < 0: return text
+    end = text.find('\n}\n', start); body = text[start:end].split('\n')
+    for i, l in enumerate(body):
+        m = re.match(r'  (?! )(.*?)\b(?:open|public)\b(?! typealias| enum| struct| override| required| class func| init\?)', l)
+        if not m or 'override' in l.split('{')[0] or l.lstrip().startswith('//'): continue
+        if re.match(r'  (@objc\S* )?public (convenience )?init', l) or 'typealias' in l or ' enum ' in l.split('{')[0]: body[i] = re.sub(r'^  (@objc\([^)]*\)) public init', r'  \1 public dynamic init', l); continue
+        if NOT_IN_OBJC.search(l.split('{')[0]): body[i] = re.sub(r'\bopen ', 'final public ', re.sub(r'@objc\S* ?', '', l), count=1)
+        elif ' let ' not in l.split('=')[0]: body[i] = '  ' + ('' if '@objc' in l else '@objc ') + re.sub(r'\b(open|public)\b', r'\1 dynamic', l[2:], count=1)
+    return text[:start] + '\n'.join(body) + text[end:]
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
 SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'GameplayKit': gameplay, 'simd': simd, 'Metal': metal,
@@ -125,12 +178,17 @@ def build(n):
         t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
         t = re.sub(r'@_specialize\(where T == \w+\) ?', '', t) # The compiler stops on some of these. The optimizer makes the versions that are called by itself.
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
+        t = subclassed(n, t)
         if t != s: open(f, 'w').write(t)
+    try: objc, finish = header(n, files)
+    except subprocess.CalledProcessError as e: log.write(f'{e}: error: the constants of {n} did not compile'); return False
+    objc = [f for f in objc if f not in extra]
     r = subprocess.run([E['SWIFTC'], *flags, E.get('OPT', '-O'), '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-library', '-emit-module',
         '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-o', f'{out}/lib/libswift{n}.so', '-L', E['UIKIT_LIB'],
         '-Xfrontend', '-disable-cross-import-overlays', '-Xfrontend', '-validate-tbd-against-ir=none',   # As in release compilers: it trips over private helpers.
         '-enable-experimental-feature', 'SymbolLinkageMarkers', *(['-plugin-path', E['MACROS']] if 'MACROS' in E else []),
-        *header(n), *linked(extra), *files], stdout=log, stderr=log)
+        *linked(objc), *linked(extra), *files], stdout=log, stderr=log)
+    if r.returncode == 0: finish()
     cross = f'{fw}/modules/{n}.swiftcrossimport'
     if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)
     return r.returncode == 0
