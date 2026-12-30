@@ -418,6 +418,8 @@ struct SrContext : SrObject {
     };
     std::vector<Group> groups;
     bool live = false;  // the same for a whole recording
+    bool erases = false;  // the recording can take away what is under it, so it needs a layer of its own
+    void check_blend(int m) { if (groups.empty() && !is_glass_blend(m) && m >= SR_BLEND_CLEAR && m <= SR_BLEND_XOR && m != SR_BLEND_SOURCE_ATOP && m != SR_BLEND_DESTINATION_OVER) erases = true; }
     static bool needs_everything(const SkPaint &p) {  // changes pixels outside what is drawn
         // The only blenders without a mode are the ones for glass.
         switch (p.getBlendMode_or(SkBlendMode::kSrcOver)) {
@@ -517,6 +519,7 @@ SrPicture *sr_context_finish_recording(SrContext *c) {
     while (!c->groups.empty()) c->end_group();
     c->canvas->restoreToCount(1);
     auto *p = new SrPicture;
+    p->erases = c->erases;
     if (c->live) {
         p->live = c->recorder->finishRecordingAsDrawable();
         p->picture = p->live->makePictureSnapshot();
@@ -610,7 +613,7 @@ SETTER(line_cap, SrLineCap, s.cap = v)
 SETTER(line_join, SrLineJoin, s.join = v)
 SETTER(miter_limit, double, s.miter = v)
 SETTER(alpha, double, s.alpha = std::clamp(v, 0.0, 1.0))
-SETTER(blend_mode, SrBlendMode, s.blend = v)
+SETTER(blend_mode, SrBlendMode, s.blend = v; c->check_blend(v))
 SETTER(antialias, bool, s.aa = v)
 SETTER(image_filter, SrImageFilter, s.filter = v)
 void sr_context_set_line_dash(SrContext *c, double phase, const double *l, int32_t n) {
@@ -639,6 +642,7 @@ void sr_context_stroke_rect(SrContext *c, SrRect r) {
 }
 void sr_context_clear_rect(SrContext *c, SrRect r) {
     NEED_CANVAS();
+    c->check_blend(SR_BLEND_CLEAR);
     SkPaint p;
     p.setBlendMode(SkBlendMode::kClear);
     c->canvas->drawRect(sk(r), p);
@@ -679,6 +683,7 @@ void sr_context_draw_picture(SrContext *c, const SrPicture *p) {
     if (!p || !p->picture) return;
     if (c->plain() && c->s().alpha >= 1) {
         p->draw(c->canvas);
+        if (p->erases && c->groups.empty()) c->erases = true;
         if (p->live) (c->groups.empty() ? c->live : c->groups.back().live) = true;
         return;
     }

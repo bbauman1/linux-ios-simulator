@@ -97,10 +97,29 @@ static NSCollectionLayoutGroup *Group(NSCollectionLayoutSize *s, NSArray *items,
 + (instancetype)backgroundDecorationItemWithElementKind:(NSString *)k { NSCollectionLayoutDecorationItem *i = [self itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:MakeDimension(DimWidth, 1) heightDimension:MakeDimension(DimHeight, 1)]]; i->_elementKind = [k copy]; i->_zIndex = -1; return i; }
 - (id)copyWithZone:(NSZone *)z { NSCollectionLayoutDecorationItem *i = [super copyWithZone:z]; i->_elementKind = _elementKind; i->_zIndex = _zIndex; return i; }
 @end
+const NSDirectionalEdgeInsets UIListSeparatorAutomaticInsets = {CGFLOAT_MAX, CGFLOAT_MAX, CGFLOAT_MAX, CGFLOAT_MAX};
+@implementation UIListSeparatorConfiguration { UICollectionLayoutListAppearance _look; }
+- (instancetype)initWithListAppearance:(UICollectionLayoutListAppearance)a { if ((self = [super init])) { _look = a; _topSeparatorInsets = _bottomSeparatorInsets = UIListSeparatorAutomaticInsets; } return self; }
+- (UIColor *)color { return _color ?: UIColor.separatorColor; }
+- (UIColor *)multipleSelectionColor { return _multipleSelectionColor ?: self.color; }
+- (id)copyWithZone:(NSZone *)z {
+  UIListSeparatorConfiguration *c = [[UIListSeparatorConfiguration alloc] initWithListAppearance:_look];
+  c->_topSeparatorVisibility = _topSeparatorVisibility; c->_bottomSeparatorVisibility = _bottomSeparatorVisibility; c->_topSeparatorInsets = _topSeparatorInsets; c->_bottomSeparatorInsets = _bottomSeparatorInsets;
+  c->_color = _color; c->_multipleSelectionColor = _multipleSelectionColor;
+  return c;
+}
+@end
 @implementation UICollectionLayoutListConfiguration
+- (UIListSeparatorConfiguration *)separatorConfiguration { return _separatorConfiguration ?: [[UIListSeparatorConfiguration alloc] initWithListAppearance:_appearance]; }
+// Nil: as the list does by itself.
+- (UIListSeparatorConfiguration *)simSeparatorAt:(NSIndexPath *)p {
+  if (!_showsSeparators || (!_separatorConfiguration && !_itemSeparatorHandler)) return nil;
+  return _itemSeparatorHandler ? _itemSeparatorHandler(p, [self.separatorConfiguration copy]) : _separatorConfiguration;
+}
 - (instancetype)initWithAppearance:(UICollectionLayoutListAppearance)a { if ((self = [super init])) { _appearance = a; _showsSeparators = a < UICollectionLayoutListAppearanceSidebar; _headerTopPadding = -1; } return self; }
 - (id)copyWithZone:(NSZone *)z {
   UICollectionLayoutListConfiguration *c = [[UICollectionLayoutListConfiguration alloc] initWithAppearance:_appearance];
+  c->_separatorConfiguration = [_separatorConfiguration copy]; c.itemSeparatorHandler = _itemSeparatorHandler;
   c.showsSeparators = _showsSeparators; c.backgroundColor = _backgroundColor; c.headerMode = _headerMode; c.footerMode = _footerMode; c.headerTopPadding = _headerTopPadding;
   c.leadingSwipeActionsConfigurationProvider = _leadingSwipeActionsConfigurationProvider;
   c.trailingSwipeActionsConfigurationProvider = _trailingSwipeActionsConfigurationProvider;
@@ -436,6 +455,7 @@ static CGRect PixelRect(CGRect r) {
         s->_items[r].simRow = (SIMListRow){.on = YES, .first = r == (lead ? 1 : 0), .last = r == last, .header = lead && r == 0, .look = sec->_list.appearance,
           .separator = sec->_list.showsSeparators && !(lead && r == 0) && !(inset && r == last),
           .topSeparator = NO};
+      for (UICollectionViewLayoutAttributes *e in s->_items) e.simSeparator = [sec->_list simSeparatorAt:e.indexPath];
     }
     y = [self addEdges:NO at:y + c.bottom width:w to:s section:i];
     s->_end = y;

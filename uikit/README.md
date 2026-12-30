@@ -121,6 +121,11 @@ Each of these has a test in `tests/main.m`:
 - Dragging selected text in text fields and text views, with `UITextDragDelegate` and `UITextDropDelegate`, and spring loading for
   buttons and `UISpringLoadedInteraction`. Looks and times are from memory of iOS. `UIActivityItemsConfiguration`,
   `UIScreenshotService` and `UIEventAttribution` exist, but nothing outside the app asks for them
+- Menus and taps for links, attachments and tagged text (`UITextItem`), and list separators that the app sets per row
+- Undo: every window has an undo manager, typing is undoable, and Command-Z works. `UIDocument` opens, saves and reverts files and
+  folders and saves changes by itself (after 5 seconds, a guess). There is no `UIManagedDocument`, and shaking does nothing
+- Keys: `UIPress.key`, key commands with modifiers, and the standard editing commands. The host sends them as `cmd+shift+z`
+- Badges on bar buttons and ticks on sliders. Their looks are from memory of iOS
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
   attributes. Checked against the formulas, not against Apple's simulator. Snap speed and noise fields are guesses, and sliding
   attachments are missing

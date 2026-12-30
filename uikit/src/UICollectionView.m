@@ -320,7 +320,7 @@ static NSString *Key(NSString *kind, NSString *name) { return kind ? [NSString s
   if (a.hidden || v.simHiddenByLayout) v.hidden = v.simHiddenByLayout = a.hidden;  // apps hide views themselves too
   v.layer.zPosition = a.zIndex;
   SIMListRow r = a.simRow;
-  if (r.on) v.simRow = r;
+  if (r.on) { v.simSeparator = a.simSeparator; v.simRow = r; }
   [v applyLayoutAttributes:a];
 }
 - (void)simSizeContent {

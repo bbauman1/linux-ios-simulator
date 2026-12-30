@@ -15,6 +15,13 @@ int SIMSystemVersion(void) {
   return chosen ?: gDevice.width == 393 && gDevice.height == 852 ? 18 : 27;
 }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
+BOOL SIMIsPad(void) { return MIN(gDevice.width, gDevice.height) >= 700; }
+UIInterfaceOrientation SIMOrientation(void) { return gDevice.width > gDevice.height ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait; }
+UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical) {
+  if (SIMIsPad()) return UIUserInterfaceSizeClassRegular;
+  if (vertical) return gDevice.width > gDevice.height ? UIUserInterfaceSizeClassCompact : UIUserInterfaceSizeClassRegular;
+  return gDevice.width > 900 ? UIUserInterfaceSizeClassRegular : UIUserInterfaceSizeClassCompact;  // the largest iPhones on their side
+}
 
 UIApplicationOpenURLOptionsKey const UIApplicationOpenURLOptionsSourceApplicationKey = @"UIApplicationOpenURLOptionsSourceApplicationKey";
 UIApplicationOpenURLOptionsKey const UIApplicationOpenURLOptionsAnnotationKey = @"UIApplicationOpenURLOptionsAnnotationKey";
@@ -48,7 +55,8 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
 @implementation UIDropShadowView
 @end
 
-@implementation UIWindow { UITransitionView *_container; }
+@implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; }
+- (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _screen = UIScreen.mainScreen;
@@ -244,7 +252,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)o { if ((self = [super init])) _interfaceOrientations = o; return self; }
 @end
 @implementation UIWindowSceneGeometry
-- (UIInterfaceOrientation)interfaceOrientation { return UIInterfaceOrientationPortrait; }
+- (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
 @implementation UIScene
@@ -254,12 +262,12 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
 @end
 @implementation UIWindowScene
-- (UIInterfaceOrientation)interfaceOrientation { return UIInterfaceOrientationPortrait; }
+- (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
 - (UIWindowSceneGeometry *)effectiveGeometry { return [UIWindowSceneGeometry new]; }
 - (UITraitCollection *)traitCollection { return self.screen.traitCollection; }
 - (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)p errorHandler:(void (^)(NSError *))failed {
-  if (!failed || ![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]] || ((UIWindowSceneGeometryPreferencesIOS *)p).interfaceOrientations & UIInterfaceOrientationMaskPortrait) return;
-  dispatch_async(dispatch_get_main_queue(), ^{ failed([NSError errorWithDomain:UISceneErrorDomain code:UISceneErrorCodeGeometryRequestDenied userInfo:@{NSLocalizedDescriptionKey : @"The screen only stands upright here."}]); });
+  if (!failed || ![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]] || ((UIWindowSceneGeometryPreferencesIOS *)p).interfaceOrientations & 1 << SIMOrientation()) return;
+  dispatch_async(dispatch_get_main_queue(), ^{ failed([NSError errorWithDomain:UISceneErrorDomain code:UISceneErrorCodeGeometryRequestDenied userInfo:@{NSLocalizedDescriptionKey : @"The screen can't be turned here."}]); });
 }
 - (UIScreen *)screen { return UIScreen.mainScreen; }
 - (NSArray *)windows {
@@ -541,20 +549,50 @@ void SIMHostType(NSString *text) {
     NSRange r = [text rangeOfComposedCharacterSequenceAtIndex:i];
     NSString *c = [text substringWithRange:r];
     id f = gApp.simFirstResponder;
+    i = NSMaxRange(r);
+    if (![f conformsToProtocol:@protocol(UIKeyInput)] && SIMPressKey(c, 0)) continue;
+    if (!SIMSendPress([c isEqualToString:@"\n"] ? @"return" : c, 0)) continue;
+    f = gApp.simFirstResponder;
     if ([c isEqualToString:@"\n"] && [f respondsToSelector:@selector(simKey:)]) [f simKey:@"return"];
     else if ([f respondsToSelector:@selector(simKey:)]) [f simType:c];
     else if ([f conformsToProtocol:@protocol(UIKeyInput)]) [f insertText:c];
-    else SIMPressKey(c);
-    i = NSMaxRange(r);
   }
+}
+// "cmd+shift+z" is z with two modifier keys.
+static NSString *SplitKey(NSString *k, UIKeyModifierFlags *flags) {
+  NSDictionary *names = @{@"cmd" : @(UIKeyModifierCommand), @"command" : @(UIKeyModifierCommand), @"shift" : @(UIKeyModifierShift), @"ctrl" : @(UIKeyModifierControl), @"control" : @(UIKeyModifierControl),
+                          @"alt" : @(UIKeyModifierAlternate), @"option" : @(UIKeyModifierAlternate)};
+  for (;;) {
+    NSRange r = [k rangeOfString:@"+"];
+    NSNumber *flag = r.length && r.location && NSMaxRange(r) < k.length ? names[[k substringToIndex:r.location].lowercaseString] : nil;
+    if (!flag) return k;
+    *flags |= flag.integerValue;
+    k = [k substringFromIndex:NSMaxRange(r)];
+  }
+}
+// What a text or the undo manager does with a key and Command, when the app has no command for it.
+static BOOL StandardCommand(NSString *k, UIKeyModifierFlags flags) {
+  k = k.lowercaseString;
+  if (!(flags & UIKeyModifierCommand)) return NO;
+  UIResponder *f = gApp.simFirstResponder ?: gApp.keyWindow.rootViewController;
+  if ([k isEqualToString:@"z"]) return SIMUndo(f, flags & UIKeyModifierShift ? SIMUndoAgain : SIMUndoBack, nil, nil);
+  NSString *edit = @{@"a" : @"selectAll:", @"c" : @"copy:", @"x" : @"cut:", @"v" : @"paste:"}[k];
+  if (!edit || flags != UIKeyModifierCommand) return NO;
+  return [gApp sendAction:NSSelectorFromString(edit) to:nil from:nil forEvent:nil];
 }
 void SIMHostKey(NSString *k) {
   if ([k isEqualToString:@"keyboard"]) { SIMToggleKeyboard(); return; }
-  if ([gApp.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)]) SIMHostSetHardwareKeyboard(YES);
+  UIKeyModifierFlags flags = 0;
+  k = SplitKey(k, &flags);
   id f = gApp.simFirstResponder;
+  BOOL typing = [f conformsToProtocol:@protocol(UIKeyInput)];
+  if (typing) SIMHostSetHardwareKeyboard(YES);
+  if ((!typing || flags) && SIMPressKey(k, flags)) return;
+  if (!SIMSendPress(k, flags) || StandardCommand(k, flags) || flags & (UIKeyModifierCommand | UIKeyModifierControl)) return;
+  f = gApp.simFirstResponder;
+  if (k.length == 1 && typing) { [f respondsToSelector:@selector(simKey:)] ? [f simType:flags & UIKeyModifierShift ? k.uppercaseString : k] : [f insertText:flags & UIKeyModifierShift ? k.uppercaseString : k]; return; }
   if ([f respondsToSelector:@selector(simKey:)]) [f simKey:k];
   else if ([f conformsToProtocol:@protocol(UIKeyInput)]) { if ([k isEqualToString:@"delete"]) [f deleteBackward]; if ([k isEqualToString:@"return"]) [f insertText:@"\n"]; }
-  else SIMPressKey(k);
 }
 BOOL SIMHostWritePNG(NSString *path) { SIMRender(); return sr_surface_write_png(gSurface, path.fileSystemRepresentation); }
 

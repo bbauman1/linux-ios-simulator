@@ -117,7 +117,31 @@ static NSString *FirstText(UIView *v) {
 
 #pragma mark Slider
 
-@implementation UISlider { UIView *_low, *_high; _UILensHandle *_thumb; CGFloat _grab; NSMutableDictionary<NSNumber *, UIImage *> *_images; UIImageView *_picture, *_lowPicture, *_highPicture, *_least, *_most; }
+@implementation UISliderTick
++ (instancetype)tickWithPosition:(float)p title:(NSString *)t image:(UIImage *)i { UISliderTick *k = [self new]; k->_position = p; k.title = t; k.image = i; return k; }
+- (id)copyWithZone:(NSZone *)z { return [UISliderTick tickWithPosition:_position title:_title image:_image]; }
+- (BOOL)isEqual:(UISliderTick *)o { return [o isKindOfClass:[UISliderTick class]] && o.position == _position && (o.title == _title || [o.title isEqual:_title]) && (o.image == _image || [o.image isEqual:_image]); }
+- (NSUInteger)hash { return (NSUInteger)(_position * 1000); }
+@end
+@implementation UISliderTrackConfiguration
+- (instancetype)init { if ((self = [super init])) { _ticks = @[]; _minimumEnabledValue = -INFINITY; _maximumEnabledValue = INFINITY; _neutralValue = -INFINITY; } return self; }
++ (instancetype)configurationWithTicks:(NSArray *)t { UISliderTrackConfiguration *c = [self new]; c->_ticks = [t copy]; return c; }
++ (instancetype)configurationWithNumberOfTicks:(NSInteger)n {
+  NSMutableArray *a = [NSMutableArray new];
+  for (NSInteger i = 0; i < n; i++) [a addObject:[UISliderTick tickWithPosition:n > 1 ? (float)i / (n - 1) : 0 title:nil image:nil]];
+  return [self configurationWithTicks:a];
+}
+- (id)copyWithZone:(NSZone *)z {
+  UISliderTrackConfiguration *c = [UISliderTrackConfiguration configurationWithTicks:_ticks];
+  c.allowsTickValuesOnly = _allowsTickValuesOnly; c.neutralValue = _neutralValue; c.minimumEnabledValue = _minimumEnabledValue; c.maximumEnabledValue = _maximumEnabledValue;
+  return c;
+}
+- (BOOL)isEqual:(UISliderTrackConfiguration *)o {
+  return [o isKindOfClass:[UISliderTrackConfiguration class]] && o.allowsTickValuesOnly == _allowsTickValuesOnly && o.neutralValue == _neutralValue && o.minimumEnabledValue == _minimumEnabledValue && o.maximumEnabledValue == _maximumEnabledValue && [o.ticks isEqual:_ticks];
+}
+- (NSUInteger)hash { return _ticks.count; }
+@end
+@implementation UISlider { NSMutableArray<UIView *> *_marks; UIView *_low, *_high; _UILensHandle *_thumb; CGFloat _grab; NSMutableDictionary<NSNumber *, UIImage *> *_images; UIImageView *_picture, *_lowPicture, *_highPicture, *_least, *_most; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _maximumValue = 1;
@@ -140,6 +164,39 @@ static NSString *FirstText(UIView *v) {
 }
 - (void)setMinimumTrackTintColor:(UIColor *)c { _minimumTrackTintColor = c; [self tintColorDidChange]; }
 - (void)setMaximumTrackTintColor:(UIColor *)c { _maximumTrackTintColor = c; [self tintColorDidChange]; }
+- (void)setSliderStyle:(UISliderStyle)s { _sliderStyle = s; _thumb.hidden = s == UISliderStyleThumbless || self.currentThumbImage; [self setNeedsLayout]; }
+- (void)setTrackConfiguration:(UISliderTrackConfiguration *)c {
+  _trackConfiguration = [c copy];
+  [_marks makeObjectsPerformSelector:@selector(removeFromSuperview)];
+  _marks = [NSMutableArray new];
+  for (UISliderTick *t in c.ticks) {
+    UIView *m;
+    if (t.image) { m = [[UIImageView alloc] initWithImage:t.image]; m.tintColor = UIColor.secondaryLabelColor; }
+    else if (t.title.length) { UILabel *l = [UILabel new]; l.text = t.title; l.font = [UIFont systemFontOfSize:11]; l.textColor = UIColor.secondaryLabelColor; [l sizeToFit]; m = l; }
+    else { m = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 4, 4)]; m.layer.cornerRadius = 2; m.backgroundColor = UIColor.tertiaryLabelColor; }
+    m.isAccessibilityElement = NO;
+    m.userInteractionEnabled = NO;
+    [self insertSubview:m belowSubview:_high];
+    [_marks addObject:m];
+  }
+  if (c) self.value = [self simReachable:_value];
+  [self setNeedsLayout];
+}
+// The nearest value that a finger can choose.
+- (float)simReachable:(float)v {
+  UISliderTrackConfiguration *c = _trackConfiguration;
+  if (!c) return v;
+  float low = MAX(_minimumValue, c.minimumEnabledValue), high = MIN(_maximumValue, c.maximumEnabledValue);
+  v = MAX(low, MIN(high, v));
+  if (!c.allowsTickValuesOnly) return v;
+  float best = v, far = INFINITY;
+  for (UISliderTick *t in c.ticks) {
+    float at = _minimumValue + t.position * (_maximumValue - _minimumValue);
+    if (at < low - 1e-6f || at > high + 1e-6f) continue;
+    if (fabsf(at - v) < far) { far = fabsf(at - v); best = at; }
+  }
+  return best;
+}
 - (void)setThumbTintColor:(UIColor *)c { _thumbTintColor = c; [self tintColorDidChange]; }
 - (void)setValue:(float)v { _value = MAX(_minimumValue, MIN(_maximumValue, v)); [self setNeedsLayout]; }
 - (void)setValue:(float)v animated:(BOOL)a {
@@ -169,7 +226,7 @@ static NSString *FirstText(UIView *v) {
   _picture = [self simShow:self.currentThumbImage in:_picture above:_thumb];
   _lowPicture = [self simShow:self.currentMinimumTrackImage in:_lowPicture above:_low];
   _highPicture = [self simShow:self.currentMaximumTrackImage in:_highPicture above:_high];
-  _thumb.hidden = self.currentThumbImage != nil;
+  _thumb.hidden = self.currentThumbImage != nil || _sliderStyle == UISliderStyleThumbless;
   _low.hidden = self.currentMinimumTrackImage != nil;
   _high.hidden = self.currentMaximumTrackImage != nil;
   [self setNeedsLayout];
@@ -208,6 +265,17 @@ static NSString *FirstText(UIView *v) {
   _thumb.frame = _picture.frame = k;
   _high.frame = t;
   _low.frame = CGRectMake(t.origin.x, t.origin.y, MAX(0, CGRectGetMidX(k) - t.origin.x), t.size.height);
+  float zero = _trackConfiguration.neutralValue;
+  if (_trackConfiguration && zero > _minimumValue) {
+    // The color runs from the neutral value to the thumb.
+    CGFloat from = CGRectGetMidX([self thumbRectForBounds:b trackRect:t value:MIN(zero, _maximumValue)]), to = CGRectGetMidX(k);
+    _low.frame = CGRectMake(MIN(from, to), t.origin.y, fabs(to - from), t.size.height);
+  }
+  // The marks are under the track. Their place and look are from memory.
+  [_marks enumerateObjectsUsingBlock:^(UIView *m, NSUInteger i, BOOL *stop) {
+    float at = self->_minimumValue + self->_trackConfiguration.ticks[i].position * (self->_maximumValue - self->_minimumValue);
+    m.center = CGPointMake(CGRectGetMidX([self thumbRectForBounds:b trackRect:t value:at]), CGRectGetMaxY(t) + 6 + m.bounds.size.height / 2);
+  }];
   _low.layer.cornerRadius = _high.layer.cornerRadius = t.size.height / 2;
   // Track images keep their own height.
   CGFloat mid = CGRectGetMidY(t), l = _lowPicture.image.size.height, r = _highPicture.image.size.height;
@@ -220,7 +288,7 @@ static NSString *FirstText(UIView *v) {
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, Now() ? 34 : 33); }
 - (BOOL)beginTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
   CGPoint p = [t locationInView:self];
-  if (!CGRectContainsPoint(CGRectInset(_thumb.frame, -12, -12), p)) return NO;
+  if (_sliderStyle != UISliderStyleThumbless && !CGRectContainsPoint(CGRectInset(_thumb.frame, -12, -12), p)) return NO;
   _grab = p.x - CGRectGetMidX(_thumb.frame);
   _thumb.lifted = YES;
   return YES;
@@ -230,7 +298,7 @@ static NSString *FirstText(UIView *v) {
   CGFloat from = CGRectGetMidX([self thumbRectForBounds:self.bounds trackRect:track value:_minimumValue]), to = CGRectGetMidX([self thumbRectForBounds:self.bounds trackRect:track value:_maximumValue]);
   CGFloat f = to > from ? ([self simAcross:[t locationInView:self].x - _grab] - from) / (to - from) : 0;
   float was = _value;
-  self.value = _minimumValue + (float)MAX(0, MIN(1, f)) * (_maximumValue - _minimumValue);
+  self.value = [self simReachable:_minimumValue + (float)MAX(0, MIN(1, f)) * (_maximumValue - _minimumValue)];
   if (_continuous && was != _value) [self sendActionsForControlEvents:UIControlEventValueChanged];
   return YES;
 }

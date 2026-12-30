@@ -51,6 +51,17 @@ import Foundation
     func drew(_ node: any DrawnNode) { if drawn.drew(node) { scheduleAfterLayout { [weak node] in node?.appear() } } }
     /// Whether text fields bring up a keyboard on the screen, as on a device without a hardware keyboard.
     public var showsKeyboard: Bool { get { editing.showsKeyboard } set { editing.showsKeyboard = newValue } }
+    /// How much of the window a keyboard outside this host covers, from the bottom. The content makes room, and what
+    /// the app puts above the keyboard shows there.
+    public var outsideKeyboardHeight: CGFloat {
+        get { editing.outsideHeight.current }
+        set { if newValue != outsideKeyboardHeight { withAnimation(.keyboard) { editing.outsideHeight.set(newValue, transaction: .current) }; editing.update() } }
+    }
+    /// What the focused text field asks of such a keyboard, or nil without a focused field.
+    public var wantedKeyboard: WantedKeyboard? {
+        guard let wanted = editing.input?.traits() else { return nil }
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization)
+    }
     /// The window's part under the keyboard and the buttons above it. Empty while there is none.
     public var keyboardFrame: CGRect {
         let height = editing.coveredHeight
