@@ -233,7 +233,7 @@ same(part.map { String(linked[$0].characters) }, "https://x.y", "a range of an a
 let session = URLSessionConfiguration.default; session.multipathServiceType = .handover; session.tlsMinimumSupportedProtocolVersion = .TLSv13
 same(session.multipathServiceType, .handover, "several paths"); same((session.copy() as! URLSessionConfiguration).tlsMinimumSupportedProtocolVersion, .TLSv13, "copied too"); same(URLSessionConfiguration.default.tlsMinimumSupportedProtocolVersion, .TLSv12, "the usual one")
 let later = URLSession(configuration: .background(withIdentifier: "x")); let slowly = try Slow(); let asked = later.dataTask(with: URL(string: "http://127.0.0.1:\(slowly.port)/")!); asked.resume(); let waiting = await later.allTasks
-same(waiting, [asked], "the tasks of a session"); later.invalidateAndCancel(); slowly.finish()
+same(waiting, [asked], "the tasks of a session"); later.invalidateAndCancel()  // the server doesn't answer at the same moment, which can end the app in Linux's Foundation
 same(URL(filePath: "/tmp/x")!.path, "/tmp/x", "a path that System reads")
 #if !SIM_OBJC_RUNTIME
 check(try URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0 > 0, "free space")
@@ -303,7 +303,7 @@ final class Slow: @unchecked Sendable {
     port = UInt16(bigEndian: address.sin_port)
     Thread.detachNewThread { [gate] in
       let client = accept(listener, nil, nil); var request = [UInt8](repeating: 0, count: 4096); _ = read(client, &request, 4096)
-      func say(_ text: String) { let bytes = Array(text.utf8); _ = write(client, bytes, bytes.count) }
+      func say(_ text: String) { let bytes = Array(text.utf8); _ = send(client, bytes, bytes.count, Int32(MSG_NOSIGNAL)) }  // the other side may be gone
       say("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\none\ntv"); gate.wait(); say("å\nthree"); close(client); close(listener)
     }
   }
