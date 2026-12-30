@@ -20,6 +20,7 @@ struct ScrollContainer<Content: View>: View, PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node { ScrollNode<Content>(context) }
 }
 final class ScrollNode<Content: View>: EvaluatingNode {
+    override var isContainer: Bool { true }
     private var child: Node?
     var offset = CGPoint.zero, stretch = CGSize.zero
     private let paging = PageState(), container = ContainerSize(), memory = ScrollMemory()
@@ -200,7 +201,8 @@ final class ScrollItem: UnaryItem {
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
         if top != nil || bottom != nil {
             let soft = env.softEdgeEffects, ends = (top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y })
-            node.children = EdgeFade.apply(node.children, in: area, top: soft.contains(.top) ? ends.top : nil, bottom: soft.contains(.bottom) ? ends.bottom : nil, id: id)
+            node.children = EdgeFade.apply(node.children, in: area, top: soft.contains(.top) ? ends.top : nil, bottom: soft.contains(.bottom) ? ends.bottom : nil,
+                                             topFade: isSoftUnderTitle ? (begins: -32, length: 81) : nil, id: id)  // measured under the title bar of a sheet
             // Without content underneath there is nothing to veil.
             let y = start.y - area.minY, veiledTop = ends.top.flatMap { !soft.contains(.top) && y < $0 - 0.5 ? $0 : nil }
             let veiledBottom = ends.bottom.flatMap { !soft.contains(.bottom) && y + content.height > $0 + 0.5 ? $0 : nil }

@@ -171,19 +171,21 @@ static void Append(CGMutablePathRef p, const CGAffineTransform *m, void (^build)
 void CGPathAddRect(CGMutablePathRef p, const CGAffineTransform *m, CGRect r) { Append(p, m, ^(SrPath *q) { sr_path_add_rect(q, SIMRect(r)); }); }
 void CGPathAddEllipseInRect(CGMutablePathRef p, const CGAffineTransform *m, CGRect r) { Append(p, m, ^(SrPath *q) { sr_path_add_ellipse(q, SIMRect(r)); }); }
 void CGPathAddRoundedRect(CGMutablePathRef p, const CGAffineTransform *m, CGRect r, CGFloat w, CGFloat h) { Append(p, m, ^(SrPath *q) { sr_path_add_rounded_rect(q, SIMRect(r), w, h); }); }
-// Arcs join on to the current point, so they are built in the path's own space.
-void CGPathAddArc(CGMutablePathRef p, const CGAffineTransform *m, CGFloat x, CGFloat y, CGFloat r, CGFloat a, CGFloat b, bool cw) {
-  if (!m) { sr_path_add_arc(P(p), sr_point(x, y), r, a, b, !cw); return; }
+// Arcs join on to the current point and have a radius, so they are built in the path's own space.
+static void Join(CGMutablePathRef p, const CGAffineTransform *m, void (^build)(SrPath *)) {
+  if (!m) { build(P(p)); return; }
   SrPath *back = sr_path_copy_transformed(P(p), Affine(CGAffineTransformInvert(*m)));
-  sr_path_add_arc(back, sr_point(x, y), r, a, b, !cw);
+  build(back);
   SIMCGPath *o = (__bridge SIMCGPath *)(void *)p;
   sr_release(o->_p);
   o->_p = sr_path_copy_transformed(back, Affine(*m));
   sr_release(back);
 }
+void CGPathAddArc(CGMutablePathRef p, const CGAffineTransform *m, CGFloat x, CGFloat y, CGFloat r, CGFloat a, CGFloat b, bool cw) {
+  Join(p, m, ^(SrPath *q) { sr_path_add_arc(q, sr_point(x, y), r, a, b, !cw); });
+}
 void CGPathAddArcToPoint(CGMutablePathRef p, const CGAffineTransform *m, CGFloat x1, CGFloat y1, CGFloat x2, CGFloat y2, CGFloat r) {
-  CGPoint a = Map(m, x1, y1), b = Map(m, x2, y2);
-  sr_path_add_arc_to(P(p), SIMPoint(a), SIMPoint(b), r);
+  Join(p, m, ^(SrPath *q) { sr_path_add_arc_to(q, sr_point(x1, y1), sr_point(x2, y2), r); });
 }
 void CGPathAddPath(CGMutablePathRef p, const CGAffineTransform *m, CGPathRef o) { if (o) sr_path_add_path(P(p), P(o), Affine(m ? *m : CGAffineTransformIdentity)); }
 void CGPathCloseSubpath(CGMutablePathRef p) { sr_path_close(P(p)); }

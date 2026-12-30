@@ -333,10 +333,10 @@ export const actions: Record<string, Action> = {
 
   start_recording: action({
     description: "Start recording a video of the screen. Touches show as dots, and still periods are cut to one second",
-    input: {},
-    run: async (sim) => {
+    input: { touches: z.boolean().default(true).describe("Show touches") },
+    run: async (sim, input) => {
       await sim.settle();
-      await sim.startRecording();
+      await sim.startRecording({ touches: input.touches });
       return { text: "Recording. Use the app, then stop_recording" };
     },
   }),

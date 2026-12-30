@@ -22,7 +22,6 @@ extension View {
     nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View { self }
     /// A menu that opens from the small title of a screen.
     nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { let menu = AnyView(content()); return transformPreference(BarKey.self) { $0.titleMenu = menu } }
-    nonisolated public func persistentSystemOverlays(_ visibility: Visibility) -> some View { self }
     nonisolated public func defersSystemGestures(on edges: Edge.Set) -> some View { self }
     nonisolated public func springLoadingBehavior(_ behavior: SpringLoadingBehavior) -> some View { self }
     nonisolated public func writingToolsBehavior(_ behavior: WritingToolsBehavior) -> some View { self }

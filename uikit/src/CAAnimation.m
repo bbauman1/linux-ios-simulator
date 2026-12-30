@@ -131,6 +131,22 @@ static BOOL KeyNamed(NSString *path, SIMKey *out) {
   for (size_t i = 0; s && i < sizeof kKeys / sizeof *kKeys; i++) if (!strcmp(kKeys[i].name, s)) { *out = kKeys[i].key; return YES; }
   return NO;
 }
+// "filters.gaussianBlur.inputRadius": an input of the filter with that name.
+static id FilterAt(CALayer *l, NSString *path, NSString **input) {
+  NSArray *parts = [path componentsSeparatedByString:@"."];
+  if (parts.count != 3 || ![parts[0] isEqual:@"filters"]) return nil;
+  *input = parts[2];
+  for (id f in l.filters) if ([[f valueForKey:@"name"] isEqual:parts[1]]) return f;
+  return nil;
+}
+static BOOL FilterKey(CALayer *l, NSString *path, SIMKey *out) {
+  NSString *input = nil, *type = [FilterAt(l, path, &input) valueForKey:@"type"];
+  BOOL backdrop = [l isKindOfClass:[CABackdropLayer class]];
+  if ([type isEqual:@"gaussianBlur"] && [input isEqual:@"inputRadius"]) *out = (SIMKey){backdrop ? SR_BACKDROP_BLUR_RADIUS : SR_BLUR_RADIUS, 1, -1};
+  else if (backdrop && [type isEqual:@"colorSaturate"] && [input isEqual:@"inputAmount"]) *out = (SIMKey){SR_BACKDROP_SATURATION, 1, -1};
+  else return NO;
+  return YES;
+}
 NSString *SIMNameOfProperty(SrLayerProperty p) {
   for (size_t i = 0; i < sizeof kKeys / sizeof *kKeys; i++) if (kKeys[i].key.key == p && kKeys[i].key.part < 0) return @(kKeys[i].name);
   return nil;
@@ -281,9 +297,10 @@ static SrFillMode Fill(NSString *m) {
   return [m isEqual:kCAFillModeForwards] ? SR_FILL_FORWARDS : [m isEqual:kCAFillModeBackwards] ? SR_FILL_BACKWARDS : [m isEqual:kCAFillModeBoth] ? SR_FILL_BOTH : SR_FILL_REMOVED;
 }
 // +1, or NULL if the key path or the values aren't ones we know.
-static SrAnimation *Build(CAPropertyAnimation *p, SrLayer *l, CFTimeInterval inherited) {
+static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval inherited) {
+  SrLayer *l = layer.srLayer;
   SIMKey k;
-  if (!KeyNamed(PathOf(p), &k)) { NSLog(@"Core Animation: can't animate \"%@\"", p.keyPath); return NULL; }
+  if (!KeyNamed(PathOf(p), &k) && !FilterKey(layer, PathOf(p), &k)) { NSLog(@"Core Animation: can't animate \"%@\"", p.keyPath); return NULL; }
   CFTimeInterval d = DurationOf(p, inherited);
   double shown[kMax] = {0}, model[kMax] = {0};
   int n = 0;
@@ -376,7 +393,7 @@ static SrAnimation *Build(CAPropertyAnimation *p, SrLayer *l, CFTimeInterval inh
     int n = sr_layer_get(self.srLayer, whole, v, kMax);
     if (n < 1 || n > kMax) continue;
     sr_layer_set(spare, whole, v, n);
-    SrAnimation *a = Build(p, self.srLayer, d);
+    SrAnimation *a = Build(p, self, d);
     if (!a) continue;
     [props addObject:@(whole)];
     sr_animation_set_fill_mode(a, Fill(p.fillMode), false);
@@ -434,7 +451,7 @@ static CAPropertyAnimation *Half(CABasicAnimation *b, NSString *path, int part) 
     else {
       int i = 0;
       for (CAPropertyAnimation *p in g.animations) {
-        SrAnimation *a = Build(p, self.srLayer, g.duration);
+        SrAnimation *a = Build(p, self, g.duration);
         if (!a) continue;
         SetTiming(a, g, g.duration);
         [self simStart:a part:i++ of:r key:key begin:begin];
@@ -447,7 +464,7 @@ static CAPropertyAnimation *Half(CABasicAnimation *b, NSString *path, int part) 
       all = @[ Half((id)anim, @"transform.translation.x", 0), Half((id)anim, @"transform.translation.y", 1) ];
     int i = 0;
     for (CAPropertyAnimation *p in all) {
-      SrAnimation *a = Build(p, self.srLayer, 0);
+      SrAnimation *a = Build(p, self, 0);
       if (!a) continue;
       [self simStart:a part:i++ of:r key:key begin:begin];
       sr_release(a);
@@ -532,6 +549,9 @@ static BOOL ViewKey(CALayer *l, NSString *name, char *out, SIMKey *k) {
 // `transform.scale`, `position.x` and the like are not properties, but read and write as if they were.
 - (id)valueForKeyPath:(NSString *)p {
   SIMKey k;
+  NSString *input = nil;
+  id filter = FilterAt(self, p, &input);
+  if (filter) return [filter valueForKey:input];
   if ([p rangeOfString:@"."].length == 0 || !KeyNamed(p, &k)) return [super valueForKeyPath:p];
   double v[kMax];
   int n = Current(self.srLayer, k.key, NAN, v);
@@ -540,6 +560,10 @@ static BOOL ViewKey(CALayer *l, NSString *name, char *out, SIMKey *k) {
 }
 - (void)setValue:(id)v forKeyPath:(NSString *)p {
   SIMKey k;
+  NSString *input = nil;
+  id filter = FilterAt(self, p, &input);
+  if (filter) { [filter setValue:v forKey:input]; self.filters = self.filters; return; }
+  if ([p hasPrefix:@"filters."]) return;  // no filter of that name
   double whole[kMax], old[kMax], x[kMax];
   int c = 0;
   if ([p rangeOfString:@"."].length == 0 || !KeyNamed(p, &k)) { [super setValue:v forKeyPath:p]; return; }

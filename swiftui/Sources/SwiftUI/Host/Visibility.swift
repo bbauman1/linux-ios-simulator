@@ -41,9 +41,13 @@
             for node in around where node.leave() { wait(node) }
         }
     }
-    func wait(_ node: any DrawnNode) { if !waiting.contains(where: { $0 === node }) { waiting.append(node) } }
+    /// Waits for the part that is hidden, which can be one around this: the page of a navigation stack on another tab is itself shown.
+    func wait(_ node: any DrawnNode) {
+        if isOn, let parent, !parent.isShown { return parent.wait(node) }
+        if !waiting.contains(where: { $0 === node }) { waiting.append(node) }
+    }
     func surround(_ node: any DrawnNode) { if !around.contains(where: { $0 === node }) { around.append(node) } }
-    func forget(_ node: any DrawnNode) { waiting.removeAll { $0 === node }; around.removeAll { $0 === node } }
+    func forget(_ node: any DrawnNode) { parent?.forget(node); waiting.removeAll { $0 === node }; around.removeAll { $0 === node } }
 }
 private struct ScopeKey: EnvironmentKey { static var defaultValue: VisibilityScope? { nil } }
 extension EnvironmentValues { var visibility: VisibilityScope? { get { self[ScopeKey.self] } set { self[ScopeKey.self] = newValue } } }
@@ -55,6 +59,7 @@ private struct VisibilityView<Content: View>: View, PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node { VisibilityNode<Content>(context) }
 }
 private final class VisibilityNode<Content: View>: Node {
+    override var isExchangeable: Bool { true }
     private var child: Node?, scope: VisibilityScope?, outer: EnvironmentValues?, inner = EnvironmentValues()
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
