@@ -12,6 +12,7 @@
 		2DB125AE4645072DD1E80C76 /* SearchPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41801E9C68C0FAFE818E5128 /* SearchPage.swift */; };
 		0813350DE3868AA274E51DA0 /* ToolbarPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = BB51D4E71C86748696DC49C9 /* ToolbarPage.swift */; };
 		22480E8DE3936CE0E8CC1007 /* MergePage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 666D91320AD0C7AAEF3E9BC5 /* MergePage.swift */; };
+		FE21505ACFA99A0012AB88D3 /* LooksPages.swift in Sources */ = {isa = PBXBuildFile; fileRef = D82E51D72B3371FC9481A3F9 /* LooksPages.swift */; };
 		6451A43AE155A070EE318DAE /* GlassApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 54DD4E5687943A727ECCB442 /* GlassApp.swift */; };
 /* End PBXBuildFile section */
 
@@ -21,6 +22,7 @@
 		BB51D4E71C86748696DC49C9 /* ToolbarPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarPage.swift; sourceTree = "<group>"; };
 		54DD4E5687943A727ECCB442 /* GlassApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GlassApp.swift; sourceTree = "<group>"; };
 		666D91320AD0C7AAEF3E9BC5 /* MergePage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MergePage.swift; sourceTree = "<group>"; };
+		D82E51D72B3371FC9481A3F9 /* LooksPages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LooksPages.swift; sourceTree = "<group>"; };
 		A195DEC91486911195421D16 /* GlassSwiftUI.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GlassSwiftUI.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		C502F18157225D581631E9C7 /* ControlsPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsPage.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
@@ -51,6 +53,7 @@
 				C502F18157225D581631E9C7 /* ControlsPage.swift */,
 				54DD4E5687943A727ECCB442 /* GlassApp.swift */,
 				666D91320AD0C7AAEF3E9BC5 /* MergePage.swift */,
+				D82E51D72B3371FC9481A3F9 /* LooksPages.swift */,
 			);
 			path = Sources;
 			sourceTree = "<group>";
@@ -116,6 +119,7 @@
 				15EB979D2297D805ACA2527E /* ControlsPage.swift in Sources */,
 				6451A43AE155A070EE318DAE /* GlassApp.swift in Sources */,
 				22480E8DE3936CE0E8CC1007 /* MergePage.swift in Sources */,
+				FE21505ACFA99A0012AB88D3 /* LooksPages.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

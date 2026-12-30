@@ -3146,8 +3146,19 @@ static void TestGlass(NSString *root) {
   UIButtonConfiguration *k = [UIButtonConfiguration glassButtonConfiguration];
   k.title = @"Glass";
   UIButton *b = [UIButton buttonWithConfiguration:k primaryAction:nil];
+  b.frame = CGRectMake(40, 110, 0, 0);
   [b sizeToFit];
   CHECK(b.bounds.size.height > 30);
+  // A control made before it has a place takes the accent of where it is put.
+  UIView *accented = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
+  accented.tintColor = UIColor.redColor;
+  UISlider *late = [[UISlider alloc] initWithFrame:CGRectMake(0, 0, 200, 34)];
+  late.value = 0.5;
+  [accented addSubview:late];
+  BOOL red = NO;
+  for (UIView *part in late.subviews) red |= [part.backgroundColor isEqual:UIColor.redColor];
+  CHECK(red);
+  NEAR(b.frame.origin.x, 40, 1e-6); NEAR(b.frame.origin.y, 110, 1e-6);
   UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:[UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular]];
   v.frame = CGRectMake(0, 0, 80, 60);
   v.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:12]];
