@@ -21,6 +21,8 @@ jobs:
       - uses: actions/checkout@v4
         if: steps.new.outputs.yes
         with:
+          # Apps from elsewhere are built below, and have no business with this repo's token.
+          persist-credentials: false
           sparse-checkout-cone-mode: false
           sparse-checkout: |
             /*
@@ -52,12 +54,12 @@ jobs:
       # GNUstep Base is LGPL, so its source goes next to the package.
       - run: curl -fsSL --retry 3 https://github.com/OpenSwiftProject/libs-base/archive/refs/tags/base-1_31_1.tar.gz -o dist/gnustep-base-1.31.1-source.tar.gz
         if: steps.new.outputs.yes
-      - name: Try it on a clean Ubuntu
+      - name: Try it on a clean Ubuntu, with test apps and open source apps
         if: steps.new.outputs.yes
         run: |
           node=$(dirname "$(dirname "$(which node)")")
           docker run --rm -v "$PWD:/repo:ro" -v "$node:/node:ro" -e TAPSIM_PACKAGE=/repo/dist/tapsim-linux-x86_64.tar.zst ubuntu:24.04 \
-            bash -ec 'export PATH=/node/bin:$PATH; bash /repo/install.sh; /repo/scripts/try-package.sh /repo/test-apps/03-contacts-swiftui /repo/test-apps/03-contacts-uikit'
+            bash -ec 'export PATH=/node/bin:$PATH; bash /repo/install.sh; /repo/scripts/try-package.sh /repo/test-apps/03-contacts-swiftui /repo/test-apps/03-contacts-uikit; /repo/scripts/try-outside-apps.sh'
       - name: Publish
         if: steps.new.outputs.yes
         env: { GH_TOKEN: '${{ github.token }}' }

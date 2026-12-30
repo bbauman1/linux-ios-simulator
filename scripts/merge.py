@@ -149,7 +149,10 @@ def test(changed_parts):
         # The package also builds without frameworks/, with types of its own, which setup doesn't show.
         error = run("env", f"PATH={TREE}/.sim/swift/usr/bin:{os.environ['PATH']}", f"SIMRENDER_DIR={TREE}/.sim/render", f"SIMSYMBOLS_DIR={TREE}/.sim/symbols",
                     "swift", "build", "--package-path", "swiftui", "--scratch-path", ".sim/build/swiftui-package")
-    return error or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui")
+    error = error or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui")
+    if error or not changed_parts - {"viewer"}: return error
+    # Quick open source apps, which use names that the test apps don't. Status 3 means that no app could be downloaded.
+    return run("env", "TAPSIM=./tapsim", "OUTSIDE_APPS=.sim/outside-apps", "bash", "-c", 'scripts/try-outside-apps.sh "$@" || [ $? = 3 ]', "apps", *QUICK_APPS)
 
 
 # Merging
