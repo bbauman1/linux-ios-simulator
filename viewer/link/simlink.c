@@ -7,6 +7,9 @@
 #include <errno.h>
 #include <poll.h>
 #include <pthread.h>
+#ifdef __SSE2__
+#include <emmintrin.h>
+#endif
 #include <stdatomic.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -37,6 +40,7 @@ struct simlink {
     /* Only for the thread: what it sent last, as one hash for each row of each block of columns. */
     uint64_t *hashes, *old_hashes;
     uint32_t *packed;
+    uint64_t *bits;     /* for pack_rows */
     int width, height;
     struct { uint64_t hash; int row, block; } table[TABLE];
     area areas[MAX_RECTS], column[MAX_RECTS];
@@ -264,6 +268,7 @@ void simlink_close(simlink *l) {
     free(l->hashes);
     free(l->old_hashes);
     free(l->packed);
+    free(l->bits);
     free(l);
 }
 
@@ -506,34 +511,77 @@ static int put_areas(char *json, size_t cap, const char *name, const area *areas
     return at;
 }
 
+/* Which of the up to 64 pixels at `a` equal those at `b`, one bit each. */
+static inline uint64_t equal_bits(const uint32_t *a, const uint32_t *b, int n) {
+    uint64_t bits = 0;
+    int i = 0;
+#ifdef __SSE2__
+    for (; i + 16 <= n; i += 16) {
+        __m128i e[4];
+        for (int k = 0; k < 4; k++) e[k] = _mm_cmpeq_epi32(_mm_loadu_si128((const __m128i *)(a + i + k * 4)), _mm_loadu_si128((const __m128i *)(b + i + k * 4)));
+        __m128i all = _mm_packs_epi16(_mm_packs_epi32(e[0], e[1]), _mm_packs_epi32(e[2], e[3]));
+        bits |= (uint64_t)(uint32_t)_mm_movemask_epi8(all) << i;
+    }
+#endif
+    for (; i < n; i++) bits |= (uint64_t)(a[i] == b[i]) << i;
+    return bits;
+}
+
+/* The first bit from `x` on that is `value`, or `w`. */
+static inline int next_bit(const uint64_t *bits, int x, int w, int value) {
+    if (x >= w) return w;
+    const uint64_t flip = value ? 0 : ~(uint64_t)0;
+    int i = x >> 6, last = (w - 1) >> 6;
+    uint64_t v = (bits[i] ^ flip) >> (x & 63) << (x & 63);
+    while (!v) {
+        if (i == last) return w;
+        v = bits[++i] ^ flip;
+    }
+    int at = (i << 6) + __builtin_ctzll(v);
+    return at < w ? at : w;
+}
+
+static inline uint32_t *put_plain(uint32_t *to, const uint32_t *from, int n) {
+    if (n <= 0) return to;
+    *to++ = (uint32_t)n << 2;
+    memcpy(to, from, (size_t)n * 4);
+    return to + n;
+}
+
 /* Writes an area in short form. Each row is a list of pieces: a word with how many pixels it covers times 4, plus
  * 0 for pixels that follow as they are, 1 for one color that follows, 2 for the same as in the row above.
- * Screens are mostly plain, so this leaves far less to copy and compress on the way. */
-static uint32_t *pack_rows(const uint32_t *pixels, int stride, const area *a, uint32_t *to) {
+ * Screens are mostly plain, so this leaves far less to copy and compress on the way. A photo has hardly any repeats,
+ * so whole groups of pixels are compared at once, and the search goes straight to the next eight that repeat.
+ * Shorter repeats would make the picture a little smaller, but cost more time on both sides than they save.
+ * `bits` has room for three sets of one bit for each pixel of a row, and one more word in each. */
+static uint32_t *pack_rows(const uint32_t *pixels, int stride, const area *a, uint32_t *to, uint64_t *bits) {
+    const int w = a->w, words = (w + 63) / 64;
+    uint64_t *same = bits, *next = bits + words + 1, *start = next + words + 1;
     for (int y = a->y; y < a->y + a->h; y++) {
-        const uint32_t *row = pixels + (size_t)y * (size_t)stride + a->x, *above = y > a->y ? row - stride : NULL;
-        int w = a->w, x = 0, plain = 0; /* where pixels start that have no short form */
-        while (x < w) {
-            int run = x + 1, same = x;
-            while (run < w && row[run] == row[x]) run++;
-            if (above) while (same < w && row[same] == above[same]) same++;
-            int end = same >= run ? same : run;
-            if (end - x < 4 && end < w) { x = end; continue; }
-            if (end - x < 3) { x = end; break; }
-            if (x > plain) {
-                *to++ = (uint32_t)(x - plain) << 2;
-                memcpy(to, row + plain, (size_t)(x - plain) * 4);
-                to += x - plain;
-            }
-            *to++ = (uint32_t)(end - x) << 2 | (same >= run ? 2 : 1);
-            if (same < run) *to++ = row[x];
-            plain = x = end;
+        const uint32_t *row = pixels + (size_t)y * (size_t)stride + a->x;
+        for (int i = 0; i < words; i++) {
+            int x = i * 64, n = w - x < 64 ? w - x : 64, pairs = w - 1 - x < 64 ? w - 1 - x : 64;
+            same[i] = y > a->y ? equal_bits(row + x, row + x - stride, n) : 0;
+            next[i] = equal_bits(row + x, row + x + 1, pairs);
         }
-        if (x > plain) {
-            *to++ = (uint32_t)(x - plain) << 2;
-            memcpy(to, row + plain, (size_t)(x - plain) * 4);
-            to += x - plain;
+        same[words] = next[words] = 0;
+        /* Where eight pixels in a row are as above, or have one color. */
+        for (int i = 0; i < words; i++) {
+            uint64_t s = same[i], s1 = same[i + 1], n = next[i], n1 = next[i + 1];
+            uint64_t s2 = s & (s >> 1 | s1 << 63), s12 = s1 & s1 >> 1, n2 = n & (n >> 1 | n1 << 63), n12 = n1 & n1 >> 1;
+            uint64_t s4 = s2 & (s2 >> 2 | s12 << 62), s14 = s12 & s12 >> 2, n4 = n2 & (n2 >> 2 | n12 << 62);
+            start[i] = (s4 & (s4 >> 4 | s14 << 60)) | (n4 & (n2 >> 4 | n12 << 60) & (n >> 6 | n1 << 58));
         }
+        int plain = 0; /* where pixels start that have no short form */
+        for (int x; (x = next_bit(start, plain, w, 1)) < w;) {
+            int above = next_bit(same, x, w, 0), run = next_bit(next, x, w, 0) + 1;
+            to = put_plain(to, row + plain, x - plain);
+            int is_above = above >= run, end = is_above ? above : run;
+            *to++ = (uint32_t)(end - x) << 2 | (is_above ? 2 : 1);
+            if (!is_above) *to++ = row[x];
+            plain = end;
+        }
+        to = put_plain(to, row + plain, w - plain);
     }
     return to;
 }
@@ -547,12 +595,13 @@ static void compare_and_send(simlink *l) {
     int fresh = !l->hashes || w != l->width || h != l->height;
     size_t hashes = (size_t)BLOCKS * (size_t)h * sizeof *l->hashes;
     if (fresh) {
-        free(l->hashes); free(l->old_hashes); free(l->packed);
+        free(l->hashes); free(l->old_hashes); free(l->packed); free(l->bits);
         l->hashes = malloc(hashes);
         l->old_hashes = malloc(hashes);
         /* At worst, every row of every block has one word more than it has pixels. */
         l->packed = malloc(((size_t)w + BLOCKS) * (size_t)h * 4);
-        if (!l->hashes || !l->old_hashes || !l->packed) { l->closed = 1; return; }
+        l->bits = malloc(((size_t)w / 64 + 2) * 3 * sizeof *l->bits);
+        if (!l->hashes || !l->old_hashes || !l->packed || !l->bits) { l->closed = 1; return; }
         l->width = w;
         l->height = h;
     }
@@ -584,7 +633,7 @@ static void compare_and_send(simlink *l) {
         if (a->x + a->w > x1) x1 = a->x + a->w;
         if (a->y + a->h > y1) y1 = a->y + a->h;
         if (a->kind != NEW) continue;
-        to = pack_rows(pixels, w, a, to);
+        to = pack_rows(pixels, w, a, to, l->bits);
     }
     int at = snprintf(json, cap, "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[%d,%d,%d,%d],\"shift\":%d",
                       w, h, x0, y0, x1 - x0, y1 - y0, shift);
