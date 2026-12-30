@@ -8,6 +8,14 @@ struct SimBuild: ParsableCommand {
         commandName: "simbuild",
         abstract: "Reads Xcode projects, workspaces and Swift packages on Linux and builds them for the simulator.",
         subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Run.self, Test.self, Tool.self])
+
+    static func main() {
+        // The Swift driver starts simbuild in place of swift-autolink-extract, see ToolSteps.link.
+        if let tool = ProcessInfo.processInfo.environment[ToolSteps.autolinkVariable] {
+            do { Foundation.exit(try ToolSteps.extractAutolink(with: tool, Array(CommandLine.arguments.dropFirst()))) } catch { print(error); Foundation.exit(1) }
+        }
+        main(nil)
+    }
 }
 
 struct ProjectOptions: ParsableArguments {
@@ -223,6 +231,20 @@ struct BuildingOptions: ParsableArguments {
     @Flag(help: "Keep going after a step fails.") var keepGoing = false
     @Flag(name: .shortAndLong, help: "Print each command.") var verbose = false
 
+    /// The output of a failed build without its warnings and without the commands, which can be thousands of characters long.
+    static func failures(in output: String) -> String {
+        var isShown = true, skipsNext = false, result = ""
+        for line in output.split(separator: "\n", omittingEmptySubsequences: false) {
+            if skipsNext { skipsNext = false; continue }
+            if line.hasPrefix("FAILED: ") { skipsNext = true; isShown = true; continue }
+            if line.hasPrefix("[") || line.hasPrefix("ninja: ") { isShown = true }
+            else if line.hasPrefix("/"), line.contains(": warning: ") || line.contains(": note: ") { isShown = false }
+            else if line.contains(": error: "), !line.hasPrefix(" ") { isShown = true }
+            if isShown { result += line + "\n" }
+        }
+        return result
+    }
+
     /// `quiet` prints the build's output only if it fails.
     func build(quiet: Bool = false, tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
         let (plan, folder, toolchain) = try planning.makePlan(tests: tests)
@@ -234,7 +256,7 @@ struct BuildingOptions: ParsableArguments {
         if quiet, !verbose {
             let result = try runProcess(arguments)
             guard result.status == 0 else {
-                FileHandle.standardError.write(Data((result.output + result.errors).utf8))
+                FileHandle.standardError.write(Data(Self.failures(in: result.output + result.errors).utf8))
                 throw ExitCode(result.status)
             }
             return (plan, folder, toolchain)
@@ -286,7 +308,7 @@ struct Run: ParsableCommand {
 struct Test: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Build tests and run them.",
-        discussion: "Runs every test target, or those given with --target. Unit tests run without starting the app. UI tests start it, in the simulator of 'simview uitest -- simbuild test ...'.")
+        discussion: "Runs every test target, or those given with --target. In the simulator of 'simview uitest -- simbuild test ...' unit tests run inside their app, and UI tests start it. Otherwise unit tests run without the app and UI tests are left out.")
     /// Where simview takes requests from UI tests.
     static var driver: String? { ProcessInfo.processInfo.environment["SIMVIEW_DRIVER"].flatMap { $0.isEmpty ? nil : $0 } }
     @OptionGroup var options: BuildingOptions
@@ -330,10 +352,12 @@ struct Test: ParsableCommand {
             let app = try AppLauncher(product: run, dataFolder: "\(folder)/TestRuns/\(product.moduleName)-data", toolchain: toolchain)
             try app.prepareContainer(reset: true)
             let nothingToRun: Int32 = 69
-            let first = try app.wait(arguments: ["--simbuild-xctest"], extra: filter.map { ["SIMBUILD_TEST_FILTER": $0] } ?? [:])
+            // Tests of an app run inside it if there is a simulator. TestScan.runner looks at this.
+            let inApp = Self.driver == nil ? [] : ["--simbuild-in-app"]
+            let first = try app.wait(arguments: ["--simbuild-xctest"] + inApp, extra: filter.map { ["SIMBUILD_TEST_FILTER": $0] } ?? [:])
             let report = "\(folder)/TestRuns/\(product.moduleName).xml"
             try? FileManager.default.removeItem(atPath: report)
-            var second = try app.wait(arguments: ["--xunit-output", report]
+            var second = try app.wait(arguments: inApp + ["--xunit-output", report]
                 + (filter.map { ["--filter", NSRegularExpression.escapedPattern(for: $0)] } ?? []))
             // It also succeeds when the filter matches nothing.
             if second == 0, let text = try? String(contentsOfFile: report, encoding: .utf8), text.contains("tests=\"0\"") { second = nothingToRun }
@@ -351,7 +375,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self, ConvertLibrary.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self, Link.self, ConvertLibrary.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -451,6 +475,11 @@ struct Tool: ParsableCommand {
         func run() throws { try ToolSteps.compileSwift(outputMap: outputMap, command: command.first == "--" ? Array(command.dropFirst()) : command) }
     }
 
+    struct Link: ParsableCommand {
+        @Argument(parsing: .captureForPassthrough) var command: [String] = []
+        func run() throws { try ToolSteps.link(command.first == "--" ? Array(command.dropFirst()) : command) }
+    }
+
     struct ConvertLibrary: ParsableCommand {
         static let configuration = CommandConfiguration(commandName: "convert-library")
         @Argument var library: String
@@ -465,8 +494,9 @@ struct Tool: ParsableCommand {
         @Option var sources: String
         @Option var condition: [String] = []
         @Flag var ui = false
+        @Option var host: String?
         @Option var output: String
-        func run() throws { try ToolSteps.findTests(list: sources, conditions: condition, ui: ui, output: output) }
+        func run() throws { try ToolSteps.findTests(list: sources, conditions: condition, ui: ui, host: host, output: output) }
     }
 
     struct PrepareSources: ParsableCommand {

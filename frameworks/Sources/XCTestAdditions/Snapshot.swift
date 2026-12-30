@@ -14,6 +14,7 @@ public enum XCUIElementType: UInt, Sendable, CaseIterable {
     if let type, let known = Self.byName[type] { self = known; return }
     switch role {
     case "application": self = .application
+    case "group": self = .other
     case "heading": self = .staticText  // a title is a text with a trait
     case "checkBox", "switch": self = .switch
     case "radioButton", "popUpButton", "incrementor": self = .button
@@ -62,7 +63,7 @@ final class Snapshot: NSObject, XCUIElementSnapshot, _KeyValueReadable, @uncheck
     self.parent = parent
     let role = string("role") ?? "group", value = string("value")
     elementType = XCUIElementType(type: string("type"), role: role, value: value, parent: parent?.elementType)
-    (label, identifier, text, placeholderValue) = (string("label") ?? "", string("identifier") ?? "", value, string("placeholder"))
+    (label, identifier, text, placeholderValue) = (string("label") ?? "", string("identifier") ?? "", value ?? (elementType == .activityIndicator ? "1" : nil), string("placeholder"))
     let f = (json["frame"] as? [NSNumber] ?? []).map(\.doubleValue)
     frame = f.count == 4 ? CGRect(x: f[0], y: f[1], width: f[2], height: f[3]) : .zero
     isEnabled = json["enabled"] as? Bool ?? true
@@ -73,7 +74,27 @@ final class Snapshot: NSObject, XCUIElementSnapshot, _KeyValueReadable, @uncheck
     let p = (json["activationPoint"] as? [NSNumber] ?? []).map(\.doubleValue)
     activationPoint = p.count == 2 ? CGPoint(x: p[0], y: p[1]) : nil
     super.init()
-    parts = (json["children"] as? [[String: Any]] ?? []).map { Snapshot($0, parent: self) }
+    var inside = json["children"] as? [[String: Any]] ?? []
+    if elementType == .alert || elementType == .sheet { inside = Self.alertParts(inside) }
+    parts = inside.map { Snapshot($0, parent: self) }
+  }
+
+  /// Apple's alerts have two scroll views, for the words and for the buttons. Recorded tests go through them: `alerts["A"].scrollViews.otherElements.buttons["B"]`.
+  private static func alertParts(_ children: [[String: Any]]) -> [[String: Any]] {
+    var words: [[String: Any]] = [], buttons: [[String: Any]] = []
+    func sort(_ all: [[String: Any]]) {
+      for one in all {
+        let role = one["role"] as? String, kids = one["children"] as? [[String: Any]] ?? []
+        if role == "button" { buttons.append(one) } else if role == "group", !kids.isEmpty { sort(kids) } else if role != "group" { words.append(one) }
+      }
+    }
+    sort(children)
+    return [words, buttons].compactMap { list in
+      let frames = list.compactMap { ($0["frame"] as? [NSNumber])?.map(\.doubleValue) }.filter { $0.count == 4 }.map { CGRect(x: $0[0], y: $0[1], width: $0[2], height: $0[3]) }
+      guard let first = frames.first else { return nil }
+      let area = frames.reduce(first) { $0.union($1) }, frame = [area.minX, area.minY, area.width, area.height].map { NSNumber(value: Double($0)) }
+      return ["role": "group", "type": "scrollView", "frame": frame, "children": [["role": "group", "frame": frame, "children": list] as [String: Any]]]
+    }
   }
 
   var title: String { "" }
@@ -140,7 +161,7 @@ final class Snapshot: NSObject, XCUIElementSnapshot, _KeyValueReadable, @uncheck
     if !identifier.isEmpty { text += ", identifier: '\(identifier)'" }
     if !label.isEmpty { text += ", label: '\(label)'" }
     if let placeholderValue { text += ", placeholderValue: '\(placeholderValue)'" }
-    if let value = value as? String, !value.isEmpty { text += ", value: \(value)" }
+    if let value = value as? String, !value.isEmpty, value != placeholderValue { text += ", value: \(value)" }
     if hasFocus { text += ", Keyboard Focused" }
     if isSelected { text += ", Selected" }
     if !isEnabled { text += ", Disabled" }

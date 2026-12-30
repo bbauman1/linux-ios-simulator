@@ -346,8 +346,12 @@ void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSStr
     answer(yes);
     if (next) next();
   };
-  [a addAction:[UIAlertAction actionWithTitle:refuse style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { done(NO); }]];
-  [a addAction:[UIAlertAction actionWithTitle:allow style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { done(YES); }]];
+  UIAlertAction *no = [UIAlertAction actionWithTitle:refuse style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { done(NO); }];
+  // More than one way to allow it, on lines of their own, come before the refusal.
+  NSArray<NSString *> *ways = [allow componentsSeparatedByString:@"\n"];
+  if (ways.count == 1) [a addAction:no];
+  for (NSString *way in ways) [a addAction:[UIAlertAction actionWithTitle:way style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { done(YES); }]];
+  if (ways.count > 1) [a addAction:no];
   [gQuestions.rootViewController presentViewController:a animated:YES completion:nil];
 }
 static void (*gAnswerQuestion)(const char *, int);

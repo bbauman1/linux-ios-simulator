@@ -58,10 +58,11 @@ struct Buffers {
         used[p] = whole;
         return p;
     }
-    // New memory. The first touch of each page is slow, most of all from several cores at once, so large buffers ask for large pages.
+    // New memory. The first touch of each page is slow, most of all from several cores at once, so large buffers ask for large pages,
+    // and smaller ones get all of theirs at once.
     static void *map(size_t size) {
         const size_t extra = size >= kLargePage ? kLargePage : 0;
-        void *p = mmap(nullptr, size + extra, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS, -1, 0);
+        void *p = mmap(nullptr, size + extra, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | (extra ? 0 : MAP_POPULATE), -1, 0);
         if (p == MAP_FAILED) return nullptr;
         if (!extra) return p;
         char *from = (char *)p, *at = (char *)(((uintptr_t)p + extra - 1) / extra * extra);
