@@ -167,12 +167,27 @@ public struct MapCameraBounds: Sendable {
   }
   /// Moved by a finger or a control.
   func move(to new: Projection) {
+    player?.invalidate(); player = nil
     let new = bounds?.holding(new) ?? new
     set(new); isMoved = true
     let region = inner(new).region
     wrote = region
     write?(.init(kind: .moved(region), positionedByUser: true))
     objectWillChange.send()
+  }
+  private var player: Timer?
+  /// Moves the camera along keyframes, until a finger or a control moves the map.
+  func play(_ path: (MapCamera) -> (duration: Double, camera: (Double) -> MapCamera)) {
+    guard let from = goal else { return }
+    let steps = path(MapCamera(inner(from))), start = Date()
+    player?.invalidate()
+    player = Timer.scheduledTimer(withTimeInterval: 1 / 60, repeats: true) { [weak self] timer in MainActor.assumeIsolated {
+      guard let self, let goal = self.goal else { return timer.invalidate() }
+      let time = min(Date().timeIntervalSince(start), steps.duration), camera = steps.camera(time)
+      self.set(self.target(.camera(camera), goal.size)!); self.isMoved = true
+      if time >= steps.duration { timer.invalidate(); self.player = nil; self.write?(.camera(camera)) }
+      self.objectWillChange.send()
+    } }
   }
   /// Without what bars cover.
   func inner(_ seen: Projection) -> Projection {
@@ -212,6 +227,7 @@ public struct Map<Content: View>: View {
         MapStage(numbers: .init(goal, model.turn), size: size, insets: edges, modes: modes, marks: marks, selected: selected, select: select, takesFeatures: takesFeatures, model: model)
           .frame(width: size.width, height: size.height)
           .offset(x: -edges.leading, y: -edges.top)
+          .onChange(of: look.play?.count ?? 0) { if let play = look.play { model.play(play.path) } }
       }
     }
   }
@@ -588,8 +604,20 @@ public enum MapCameraUpdateFrequency: Sendable { case continuous, onEnd }
 
 struct MapSurroundings {
   var style = MapStyle.standard, controls = AnyView(MapCompass()), onChange: (Bool, (MapCameraUpdateContext) -> Void)?, link: MapLink?, chosen: ((MapFeature) -> [_MapMark])?
+  /// The camera's keyframes, and how often their trigger has changed.
+  var play: (count: Int, path: (MapCamera) -> (duration: Double, camera: (Double) -> MapCamera))?
 }
 private struct MapLookKey: EnvironmentKey { static var defaultValue: MapSurroundings { MainActor.assumeIsolated { .init() } } }
+private struct CameraPlay<Trigger: Equatable, Path: Keyframes<MapCamera>>: ViewModifier {
+  let trigger: Trigger, keyframes: (MapCamera) -> Path
+  @State private var count = 0
+  func body(content: Content) -> some View {
+    content.transformEnvironment(\.mapLook) {
+      $0.play = (count, { camera in let line = KeyframeTimeline(initialValue: camera, content: { keyframes(camera) }); return (line.duration, { line.value(time: $0) }) })
+    }
+    .onChange(of: trigger) { count += 1 }
+  }
+}
 extension EnvironmentValues { var mapLook: MapSurroundings { get { self[MapLookKey.self] } set { self[MapLookKey.self] = newValue } } }
 extension View {
   /// What a map shows where a place of its own is selected, in place of the balloon.
@@ -608,6 +636,10 @@ extension View {
     transformEnvironment(\.mapLook) { $0.onChange = (frequency == .continuous, action) }
   }
   public func onMapCameraChange(frequency: MapCameraUpdateFrequency = .onEnd, _ action: @escaping () -> Void) -> some View { onMapCameraChange(frequency: frequency) { _ in action() } }
+  /// Moves the camera along keyframes each time the trigger changes.
+  public func mapCameraKeyframeAnimator(trigger: some Equatable, @KeyframesBuilder<MapCamera> keyframes: @escaping (MapCamera) -> some Keyframes<MapCamera>) -> some View {
+    modifier(CameraPlay(trigger: trigger, keyframes: keyframes))
+  }
   /// Controls outside of a map find it by its scope.
   public func mapScope(_ scope: Namespace.ID) -> some View { environment(\.mapModel, MapModel.of(scope)) }
   public func lookAroundViewer(isPresented: Binding<Bool>, initialScene: MKLookAroundScene?, allowsNavigation: Bool = true, showsRoadLabels: Bool = true, pointsOfInterest: PointOfInterestCategories = .all, onDismiss: (() -> Void)? = nil) -> some View {

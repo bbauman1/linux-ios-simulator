@@ -17,6 +17,7 @@ open class MKStandardMapConfiguration: MKMapConfiguration, @unchecked Sendable {
   open var emphasisStyle = EmphasisStyle.default, pointOfInterestFilter: MKPointOfInterestFilter?, showsTraffic = false
   public override init() {}
   public init(elevationStyle: ElevationStyle, emphasisStyle: EmphasisStyle = .default) { super.init(); self.elevationStyle = elevationStyle; self.emphasisStyle = emphasisStyle }
+  public convenience init(emphasisStyle: EmphasisStyle) { self.init(elevationStyle: .flat, emphasisStyle: emphasisStyle) }
 }
 open class MKImageryMapConfiguration: MKMapConfiguration, @unchecked Sendable {
   public override init() {}
