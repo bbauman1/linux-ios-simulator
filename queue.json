@@ -1,41 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 424,
-   "branch": "ipad/test-apps",
-   "sha": "c5dd326e345502a995664bad06f7477858e2471d",
-   "title": "Match iOS 18 on an upright iPad in SwiftUI and UIKit",
-   "since": 1798639850.0786693
-  },
-  {
-   "pr": 412,
-   "branch": "xcode-build/libraries",
-   "sha": "15fd481091964eea694417fd881c668f70328502",
-   "title": "Build projects in Xcode's new format, and add what they need",
-   "since": 1798640338.1725988
-  },
-  {
-   "pr": 426,
-   "branch": "frameworks/system-modules",
-   "sha": "e6f309203d91a49fa7301b77f3801a409eb4bff8",
-   "title": "Every iOS framework has its names; widgets, CarPlay, NFC, migrations and Apple's true constants",
-   "since": 1798640651.3815863
-  },
-  {
-   "pr": 427,
-   "branch": "swiftui/merge",
-   "sha": "87560afd904f992ef108d5ff571ec236c7006893",
-   "title": "Need less stack per nested view, and measured sliders, section margins and corners",
-   "since": 1798640932.8282835
-  },
-  {
-   "pr": 428,
-   "branch": "glass/speed",
-   "sha": "b224d99a06d671afc9ccce8c3df6c01bc6b7c229",
-   "title": "On-screen keyboard in live SwiftUI apps, and alert and toolbar details",
-   "since": 1798641089.0612671
-  },
-  {
    "pr": 421,
    "branch": "metal/names",
    "sha": "5f5362003b63f037f0304047fe0eeb6e04219647",
@@ -64,18 +29,11 @@
    "since": 1798641328.5494146
   }
  ],
- "refused": {},
- "test": {
-  "by": "8e75bc33",
-  "prs": [
-   424,
-   412,
-   426,
-   427,
-   428
-  ],
-  "since": 1798641194.689761,
-  "beat": 1798641751.9876482
+ "refused": {
+  "424": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "412": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "426": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
