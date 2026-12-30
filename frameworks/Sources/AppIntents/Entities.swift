@@ -32,7 +32,7 @@ public protocol TypeDisplayRepresentable { static var typeDisplayRepresentation:
 public protocol InstanceDisplayRepresentable { var displayRepresentation: DisplayRepresentation { get } }
 public protocol DisplayRepresentable: TypeDisplayRepresentable, InstanceDisplayRepresentable {}
 
-public protocol AppEnum: RawRepresentable, CaseIterable, Hashable, Sendable, DisplayRepresentable where RawValue: LosslessStringConvertible { static var caseDisplayRepresentations: [Self: DisplayRepresentation] { get } }
+public protocol AppEnum: _IntentValue, RawRepresentable, CaseIterable, Hashable, Sendable, DisplayRepresentable where RawValue: LosslessStringConvertible { static var caseDisplayRepresentations: [Self: DisplayRepresentation] { get } }
 extension AppEnum { public var displayRepresentation: DisplayRepresentation { Self.caseDisplayRepresentations[self] ?? DisplayRepresentation(stringLiteral: "\(rawValue)") } }
 
 // MARK: Entities
@@ -41,12 +41,12 @@ extension String: EntityIdentifierConvertible { public var entityIdentifierStrin
 extension Int: EntityIdentifierConvertible { public var entityIdentifierString: String { String(self) }; public static func entityIdentifier(for text: String) -> Int? { Int(text) } }
 extension UUID: EntityIdentifierConvertible { public var entityIdentifierString: String { uuidString }; public static func entityIdentifier(for text: String) -> UUID? { UUID(uuidString: text) } }
 
-public protocol AppEntity: Identifiable, Sendable, DisplayRepresentable where ID: Sendable {
+public protocol AppEntity: _IntentValue, Identifiable, Sendable, DisplayRepresentable where ID: Sendable {
   associatedtype DefaultQuery: EntityQuery
   static var defaultQuery: DefaultQuery { get }
 }
 extension AppEntity { public typealias Property = EntityProperty }
-public protocol TransientAppEntity: Sendable, DisplayRepresentable { init() }
+public protocol TransientAppEntity: _IntentValue, Sendable, DisplayRepresentable { init() }
 public protocol IndexedEntity: AppEntity {}
 @propertyWrapper public final class EntityProperty<Value>: @unchecked Sendable {
   private var stored: Value?
@@ -88,13 +88,6 @@ extension EnumerableEntityQuery {
   public func suggestedEntities() async throws -> [Entity] { try await allEntities() }
 }
 public struct UniqueIDEntityQuery {}
-public typealias IntentItemCollection<Item> = ItemCollection<Item>
-public struct ItemCollection<Item> {
-  public struct Section { public let title: LocalizedStringResource?, items: [Item]; public init(_ title: LocalizedStringResource? = nil, items: [Item]) { self.title = title; self.items = items } }
-  public let sections: [Section]
-  public init(sections: [Section]) { self.sections = sections }
-  public init(items: [Item]) { sections = [Section(items: items)] }
-}
 
 // MARK: Summaries
 public protocol ParameterSummary: Sendable {}

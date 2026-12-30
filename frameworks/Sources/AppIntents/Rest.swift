@@ -13,7 +13,6 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension AppIntent {
-  public func continueInForeground(_ a: IntentDialog?, alwaysConfirm: Bool) async throws { throw _unavailable() }
   public func requestChoice(between: [IntentChoiceOption], dialog: IntentDialog?) async throws -> IntentChoiceOption { throw _unavailable() }
   @discardableResult public func requestChoice<Content>(between: [IntentChoiceOption], dialog: IntentDialog?, content: @escaping () -> Content) async throws -> IntentChoiceOption { throw _unavailable() }
   public func requestChoice<Content>(between: [IntentChoiceOption], dialog: IntentDialog?, view: Content) async throws -> IntentChoiceOption { throw _unavailable() }
@@ -663,21 +662,7 @@ public protocol AppUnionValue {
 public protocol AppUnionValueCasesProviding {
   associatedtype UnionValue
 }
-public struct EntityCollection: @unchecked Sendable {
-  public var count: Int = 0
-  public var isEmpty: Bool = false
-  init() {}
-}
 public protocol AppEntityCollectionValue {
-}
-public struct EntityIdentifier: Hashable, @unchecked Sendable {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }; public func hash(into h: inout Hasher) { _idle(); return h.combine(String(describing: self)) }
-  public var identifier: String = ""
-  private var _entityType: (any AppEntity.Type)?; public var entityType: any AppEntity.Type { get { _entityType ?? _missing() } set { _entityType = newValue } }
-  public static var valueMaximumLength: Int { 0 }
-  public init<Entity>(for a: Entity) {  }
-  public init?(activityIdentifier: String) {  }
-  init() {}
 }
 public struct FileEntityIdentifier: @unchecked Sendable {
   public var draftIdentifier: String? = nil
@@ -692,10 +677,6 @@ public protocol PersistentlyIdentifiable {
 }
 extension PersistentlyIdentifiable {
   public static var persistentIdentifier: String { "" }
-}
-public struct SyncableEntityIdentifier: Hashable, @unchecked Sendable {
-  public var entityIdentifierString: String = ""
-  init() {}
 }
 public struct AttributedEntityIdentifier: @unchecked Sendable {
   private var _entityType: AttributedTypeIdentifier?; public var entityType: AttributedTypeIdentifier { get { _entityType ?? AttributedTypeIdentifier() } set { _entityType = newValue } }
@@ -720,74 +701,12 @@ public protocol IndexedEntityQuery {
 extension EnumerableEntityQuery {
   public static var findIntentDescription: IntentDescription? { nil }
 }
-public protocol EntityPropertyQuery {
-  associatedtype ComparatorMappingType
-  static var findIntentDescription: IntentDescription? { get }
-}
-extension EntityPropertyQuery {
-  public static var findIntentDescription: IntentDescription? { nil }
-}
-public enum EntityQueryComparatorMode: Sendable {
-  case and
-  case or
-}
-public struct EntityQueryProperties: @unchecked Sendable {
-  init() {}
-}
-public enum EntityQueryPropertiesBuilder: Sendable {
-}
-open class EntityQueryPropertyDeclaration: NSObject, @unchecked Sendable {
-}
-open class EntityQueryProperty: NSObject, @unchecked Sendable {
-}
-public enum EntityQueryComparatorsBuilder: Sendable {
-}
-public struct AnyEntityQueryComparator: @unchecked Sendable {
-  init() {}
-}
-open class EntityQueryComparator: NSObject, @unchecked Sendable {
-}
-open class EqualToComparator: NSObject, @unchecked Sendable {
-}
-open class NotEqualToComparator: NSObject, @unchecked Sendable {
-}
-open class GreaterThanComparator: NSObject, @unchecked Sendable {
-}
-open class GreaterThanOrEqualToComparator: NSObject, @unchecked Sendable {
-}
-open class LessThanComparator: NSObject, @unchecked Sendable {
-}
-open class LessThanOrEqualToComparator: NSObject, @unchecked Sendable {
-}
-open class IsBetweenComparator: NSObject, @unchecked Sendable {
-}
-open class HasPrefixComparator: NSObject, @unchecked Sendable {
-}
-open class HasSuffixComparator: NSObject, @unchecked Sendable {
-}
 public enum StringComparisonOperator: Sendable {
   case contains
   case doesNotContain
   case hasPrefix
   case hasSuffix
 }
-open class ContainsComparator: NSObject, @unchecked Sendable {
-}
-public struct EntityQuerySortingOptions: @unchecked Sendable {
-  public init() {  }
-}
-public enum EntityQuerySortingOptionsBuilder: Sendable {
-}
-public struct EntityQuerySortableByProperty: @unchecked Sendable {
-  init() {}
-}
-public struct EntityQuerySort: @unchecked Sendable {
-  init() {}
-}
-extension EntityQuerySort { public enum Ordering: Sendable {
-  case ascending
-  case descending
-} }
 public protocol UniqueAppEntityQuery {
   associatedtype Unique
   func uniqueEntity() async throws -> Self.Unique
@@ -930,17 +849,6 @@ extension IntentPaymentMethod { public enum PaymentType: Sendable {
   case savings
   case store
   case unknown
-} }
-public struct IntentItem: @unchecked Sendable {
-  init() {}
-}
-extension IntentItem { public enum Builder: Sendable {
-} }
-public struct IntentItemSection: @unchecked Sendable {
-  public var description: DisplayRepresentation? = nil
-  init() {}
-}
-extension IntentItemSection { public enum Builder: Sendable {
 } }
 public struct IntentResponseStream: @unchecked Sendable {
   init() {}
@@ -1240,7 +1148,7 @@ public enum EntitySnippetContentBuilder: Sendable {
 }
 public struct AppEntityUIElement: @unchecked Sendable {
   public var bounds: CGRect = .zero
-  private var _identifier: EntityIdentifier?; public var identifier: EntityIdentifier { get { _identifier ?? EntityIdentifier() } set { _identifier = newValue } }
+  private var _identifier: EntityIdentifier?; public var identifier: EntityIdentifier { get { _identifier! } set { _identifier = newValue } }
   private var _state: AppEntityUIElement.State?; public var state: AppEntityUIElement.State { get { _state ?? AppEntityUIElement.State() } set { _state = newValue } }
   public var subelements: [AppEntityUIElement] = []
   public init<Entity>(_ a: Entity, bounds: CGRect, state: AppEntityUIElement.State, subelements: [AppEntityUIElement]) { self.bounds = bounds; self.state = state; self.subelements = subelements }
@@ -1502,9 +1410,6 @@ public protocol CustomAppIntentErrorConvertible {
   var appIntentError: AppIntentError { get }
 }
 public protocol AudioStartingIntent {
-}
-extension ForegroundContinuableIntent {
-  @discardableResult public func requestToContinueInForeground<ResultValue>(_ a: IntentDialog?, continuation: @escaping () async throws -> ResultValue) async throws -> ResultValue { throw _unavailable() }
 }
 public protocol LiveActivityStartingIntent {
 }

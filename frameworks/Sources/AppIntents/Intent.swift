@@ -54,7 +54,17 @@ public protocol LiveActivityIntent: SystemIntent {}
 public protocol AudioPlaybackIntent: SystemIntent {}
 public protocol AudioRecordingIntent: SystemIntent {}
 public protocol CameraCaptureIntent: SystemIntent {}
+/// The app is always in front here, so going on there needs no question.
 public protocol ForegroundContinuableIntent: SystemIntent {}
+extension ForegroundContinuableIntent {
+  @discardableResult public func requestToContinueInForeground<ResultValue: Sendable>(_ dialog: IntentDialog? = nil, continuation: @MainActor @escaping () async throws -> ResultValue) async throws -> ResultValue { try await continuation() }
+  public func requestToContinueInForeground(_ dialog: IntentDialog? = nil) async throws {}
+  public func needsToContinueInForegroundError(_ dialog: IntentDialog? = nil, continuation: (@MainActor @Sendable () async throws -> Void)? = nil) -> AppIntentError { AppIntentError(name: "needsToContinueInForeground", dialog: dialog, next: continuation) }
+}
+extension AppIntent {
+  public func continueInForeground(_ dialog: IntentDialog? = nil, alwaysConfirm: Bool = true) async throws {}
+  public func needsToContinueInForegroundError(_ dialog: IntentDialog? = nil, alwaysConfirm: Bool = true) -> AppIntentError { AppIntentError(name: "needsToContinueInForeground", dialog: dialog) }
+}
 public protocol ProgressReportingIntent: AppIntent {}
 extension ProgressReportingIntent { public var progress: Progress { Progress.current() ?? Progress(totalUnitCount: 0) } }
 public protocol DeleteIntent: SystemIntent { associatedtype Entity: AppEntity; var entities: [Entity] { get set } }
@@ -89,25 +99,40 @@ public protocol ShowsSnippetView: IntentResult {}
 public protocol ShowsSnippetIntent: IntentResult {}
 public protocol OpensIntent: IntentResult {}
 public struct IntentResultContainer<Value>: ReturnsValue, ProvidesDialog, ShowsSnippetView, ShowsSnippetIntent, OpensIntent, @unchecked Sendable {
-  public let value: Value?, dialog: IntentDialog?, opensIntent: (any AppIntent)?
+  public let value: Value?, dialog: IntentDialog?, opensIntent: (any AppIntent)?, snippetIntent: (any AppIntent)?, actionButtonIntent: (any AppIntent)?, activityIdentifier: String?
   /// A SwiftUI view, or nil.
   public let _view: Any?
-  public init(_value value: Value?, dialog: IntentDialog? = nil, opensIntent: (any AppIntent)? = nil, view: Any? = nil) { self.value = value; self.dialog = dialog; self.opensIntent = opensIntent; _view = view }
+  public init(_value value: Value?, dialog: IntentDialog? = nil, opensIntent: (any AppIntent)? = nil, view: Any? = nil, snippet: (any AppIntent)? = nil, action: (any AppIntent)? = nil, activity: String? = nil) {
+    self.value = value; self.dialog = dialog; self.opensIntent = opensIntent; _view = view; snippetIntent = snippet; actionButtonIntent = action; activityIdentifier = activity
+  }
 }
 extension IntentResult where Self == IntentResultContainer<Never> {
   public static func result() -> Self { Self(_value: nil) }
   public static func result(dialog: IntentDialog) -> Self { Self(_value: nil, dialog: dialog) }
   public static func result(opensIntent: some AppIntent) -> Self { Self(_value: nil, opensIntent: opensIntent) }
   public static func result(opensIntent: some AppIntent, dialog: IntentDialog) -> Self { Self(_value: nil, dialog: dialog, opensIntent: opensIntent) }
+  public static func result(opensIntent: some AppIntent, dialog: IntentDialog? = nil, snippetIntent: some AppIntent) -> Self { Self(_value: nil, dialog: dialog, opensIntent: opensIntent, snippet: snippetIntent) }
+  public static func result(dialog: IntentDialog? = nil, snippetIntent: some AppIntent) -> Self { Self(_value: nil, dialog: dialog, snippet: snippetIntent) }
+  public static func result(actionButtonIntent: some AppIntent, activityIdentifier: String? = nil, dialog: IntentDialog? = nil) -> Self { Self(_value: nil, dialog: dialog, action: actionButtonIntent, activity: activityIdentifier) }
 }
 extension IntentResult {
   public static func result<V>(value: V) -> Self where Self == IntentResultContainer<V> { Self(_value: value) }
   public static func result<V>(value: V, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog) }
   public static func result<V>(value: V, opensIntent: some AppIntent) -> Self where Self == IntentResultContainer<V> { Self(_value: value, opensIntent: opensIntent) }
+  public static func result<V>(value: V, opensIntent: some AppIntent, dialog: IntentDialog) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, opensIntent: opensIntent) }
+  public static func result<V>(value: V, opensIntent: some AppIntent, dialog: IntentDialog? = nil, snippetIntent: some AppIntent) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, opensIntent: opensIntent, snippet: snippetIntent) }
+  public static func result<V>(value: V, dialog: IntentDialog? = nil, snippetIntent: some AppIntent) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, snippet: snippetIntent) }
+  public static func result<V>(value: V, actionButtonIntent: some AppIntent, activityIdentifier: String? = nil, dialog: IntentDialog? = nil) -> Self where Self == IntentResultContainer<V> { Self(_value: value, dialog: dialog, action: actionButtonIntent, activity: activityIdentifier) }
 }
 
-public struct AppIntentError: Error, Sendable {
+public struct AppIntentError: Error, Sendable, CustomLocalizedStringResourceConvertible {
   let name: String
+  var dialog: IntentDialog?, next: (@MainActor @Sendable () async throws -> Void)?
+  init(name: String, dialog: IntentDialog? = nil, next: (@MainActor @Sendable () async throws -> Void)? = nil) { self.name = name; self.dialog = dialog; self.next = next }
+  public init(description: LocalizedStringResource) { self.init(name: "custom", dialog: IntentDialog(description)) }
+  public init(wrapping error: any Error) { self.init(name: "wrapped", dialog: IntentDialog(stringLiteral: error.localizedDescription)) }
+  public init(predefinedError: Unrecoverable, description: LocalizedStringResource? = nil) { self.init(name: "\(predefinedError)", dialog: description.map { IntentDialog($0) }) }
+  public var localizedStringResource: LocalizedStringResource { dialog?.full ?? LocalizedStringResource(stringLiteral: name) }
   public enum Unrecoverable: Error, Sendable { case entityNotFound, unsupportedOnDevice, featureCurrentlyRestricted, notAllowed, unknown }
   public enum UserActionRequired: Error, Sendable { case accountSetup, confirmation, signin, subscriptionToAppIsRequired }
   public enum PermissionRequired: Error, Sendable { case bluetooth, camera, location, microphone, photos, unknown }

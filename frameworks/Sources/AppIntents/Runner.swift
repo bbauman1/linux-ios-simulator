@@ -58,6 +58,8 @@ public func _appIntents() -> [any AppIntent.Type] {
   return types(conformingTo: "$s10AppIntents0A6IntentMp").compactMap { $0 as? any AppIntent.Type }.filter { $0.isDiscoverable }.sorted { "\($0)" < "\($1)" }
 }
 
+func _entityTypes() -> [any AppEntity.Type] { types(conformingTo: "$s10AppIntents0A6EntityMp").compactMap { $0 as? any AppEntity.Type } }
+
 // MARK: Filling in parameters
 /// A parameter of any type, filled in from what a person typed or said.
 protocol _FillableParameter: AnyObject {
@@ -88,11 +90,12 @@ extension Optional: AnyOptional { static var wrapped: Any.Type { Wrapped.self } 
 private protocol AnyList { static var element: Any.Type { get }; static func make(_ items: [Any]) -> Any? }
 extension Array: AnyList { static var element: Any.Type { Element.self }; static func make(_ items: [Any]) -> Any? { let typed = items.compactMap { $0 as? Element }; return typed.count == items.count ? typed : nil } }
 
+private protocol AnyItemCollection { var anyItems: [Any] { get } }
+extension IntentItemCollection: AnyItemCollection { var anyItems: [Any] { items } }
+
 private func items(in offered: Any) -> [Any] {
   if let list = offered as? [Any] { return list }
-  // An ItemCollection of any type: sections of items.
-  guard let sections = Mirror(reflecting: offered).descendant("sections") else { return [] }
-  return Mirror(reflecting: sections).children.flatMap { section in Mirror(reflecting: section.value).descendant("items").map { Mirror(reflecting: $0).children.map(\.value) } ?? [] }
+  return (offered as? any AnyItemCollection)?.anyItems ?? []
 }
 private func title(of value: Any) -> String { (value as? any InstanceDisplayRepresentable).map { String(localized: $0.displayRepresentation.title) } ?? "\(value)" }
 private func names(of value: Any) -> [String] {
@@ -203,9 +206,14 @@ public func _runShortcut(_ name: String, values: [String: String] = [:]) async t
   }
   return try await finish(intent)
 }
+private func value<R: IntentResult>(of result: R) -> Any? { result.value }
 private func finish(_ intent: some AppIntent) async throws -> (dialog: String?, value: String?) {
-  let result = try await intent.perform()
-  let said = (result as? any ProvidesDialog)?.dialog.map { String(localized: $0.full) }, value = (result.value as Any?).flatMap { $0 }.map(title(of:))
+  let result: any IntentResult
+  do { result = try await intent.perform() } catch let error as AppIntentError {
+    guard let next = error.next else { if let said = error.dialog { throw _ShortcutProblem(String(localized: said.full)) }; throw error }
+    try await next(); return (error.dialog.map { String(localized: $0.full) }, nil)
+  }
+  let said = (result as? any ProvidesDialog)?.dialog.map { String(localized: $0.full) }, value = value(of: result).map(title(of:))
   if let next = Mirror(reflecting: result).descendant("opensIntent") as? any AppIntent { let last = try await finish(next); return (last.dialog ?? said, last.value ?? value) }
   return (said, value)
 }
