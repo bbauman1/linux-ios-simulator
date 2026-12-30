@@ -27,6 +27,13 @@
    "sha": "439a5cfbee68b8482225fec8375de7c018d1d079",
    "title": "Match symbols, bars, shadows and disabled controls to iOS",
    "since": 1798614957.3718698
+  },
+  {
+   "pr": 296,
+   "branch": "glass/bottom-bar",
+   "sha": "040ad7eb09ffb96c205ce3bb14879d1ceadf0c0d",
+   "title": "Faster see-through pages and small blurs",
+   "since": 1798615412.28454
   }
  ],
  "refused": {},
