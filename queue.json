@@ -37,8 +37,8 @@
    "title": "Run an app's shortcuts from the command line",
    "body": "`tapsim shortcuts` lists what an app offers to Shortcuts and Siri, with the phrases and what each needs. `tapsim shortcut name=\"Add a note\" values='{\"text\":\"milk\"}'` runs one, by its name, title or a phrase, says what it answers and returns, and shows the new screen. Agents get both as tools too. A missing value or a wrong name is explained, with what there is to choose from.\n\nThe work is done in AppIntents (PR 426). This adds the two requests to the link between app and server. Tried with a small SwiftUI app whose intent waits a second and changes the screen, and with the tests' stand-in app.",
    "since": 1798666262.9973636,
-   "ok": "d13b9ecbf67075e4a59070a84df087fec341ff29",
-   "on": "d2b5c42935da5d28b2425e53871bc02618d2e45d"
+   "ok": "b9814c27acd9c3f0ca77a4834beff5537434b769",
+   "on": "fa90a12cb175d9d56c9d6336fcf015d4ed8f15f4"
   },
   {
    "pr": 1000024,
@@ -120,8 +120,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798668477.4908748,
-  "beat": 1798668477.4908748
+  "since": 1798668485.9090595,
+  "beat": 1798668485.9090595
  },
  "limit": 8,
  "runs": [
@@ -148,18 +148,6 @@
    ],
    "since": 1798667631.7603955,
    "beat": 1798668381.5454185
-  },
-  {
-   "by": "ef38e824",
-   "kind": "check",
-   "prs": [
-    1000023
-   ],
-   "shas": [
-    "b9814c27acd9c3f0ca77a4834beff5537434b769"
-   ],
-   "since": 1798667796.6042094,
-   "beat": 1798668460.8995905
   },
   {
    "by": "c32b4c95",
