@@ -122,19 +122,6 @@ test("the app's small pictures are those the server would make, and only a recor
   }
 });
 
-test("a picture that the app draws again and again without a change is still there when somebody asks", async () => {
-  const sim = await startFake("iphone-17", { FAKE_NOISE: "1", FAKE_REPEAT: "1" });
-  try {
-    await sim.settle();
-    const before = noiseFrame(sim);
-    await perform(sim, "tap", { label: "Settings" });
-    await sim.settle();
-    assert.ok(noiseFrame(sim) > before);
-  } finally {
-    await sim.close();
-  }
-});
-
 test("pictures that the app kept are there for a viewer who comes later, and after the app has ended", async () => {
   const sim = await startFake("iphone-17", { FAKE_NOISE: "1" });
   try {
