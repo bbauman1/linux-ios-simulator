@@ -1,4 +1,4 @@
-import SwiftUI
+@_spi(Host) import SwiftUI
 import UIKit
 
 /// A key of SwiftUI's environment that takes its value from UIKit's traits, unless a view around sets one.
