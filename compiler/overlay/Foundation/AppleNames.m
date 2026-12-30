@@ -93,6 +93,14 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 @implementation NSOutputStream (AppleNames)
 - (instancetype)initWithURL:(NSURL *)url append:(BOOL)append { return url.isFileURL ? [self initToFileAtPath:url.path append:append] : nil; }
 @end
+@implementation NSCalendar (AppleNames)
+- (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options {
+  return [self components:units fromDate:[self dateFromComponents:start] toDate:[self dateFromComponents:end] options:options];
+}
+@end
+@implementation NSURLCache (AppleNames)
+- (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)task completionHandler:(void (^)(NSCachedURLResponse *))done { done([self cachedResponseForDataTask:task]); }
+@end
 @implementation NSURLSessionDownloadTask (AppleNames)
 - (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }
 @end

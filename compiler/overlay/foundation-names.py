@@ -56,7 +56,8 @@ TYPEDEFS = {'NSExceptionName': 'NSExceptionName', 'NSKeyValueChangeKey': 'NSKeyV
   'NSTextCheckingKey': 'NSTextCheckingKey', 'NSHTTPCookiePropertyKey': 'HTTPCookiePropertyKey', 'NSProgressKind': 'ProgressKind', 'NSProgressUserInfoKey': 'ProgressUserInfoKey', 'NSProgressFileOperationKind': 'Progress.FileOperationKind', 'NSLinguisticTag': 'NSLinguisticTag', 'NSLinguisticTagScheme': 'NSLinguisticTagScheme'}
 # (The constants NSLinguisticTagWord and NSLinguisticTagSchemeLemma become .word and .lemma by themselves.)
 # Constants of a type above become its members, so these need no type name.
-GLOBALS = {'NSUserDefaultsDidChangeNotification': 'UserDefaults.didChangeNotification', 'NSBundleDidLoadNotification': 'Bundle.didLoadNotification',
+GLOBALS = {'NSURLSessionTaskPriorityDefault': 'NSURLSessionTask.defaultPriority', 'NSURLSessionTaskPriorityLow': 'NSURLSessionTask.lowPriority', 'NSURLSessionTaskPriorityHigh': 'NSURLSessionTask.highPriority',
+  'NSUserDefaultsDidChangeNotification': 'UserDefaults.didChangeNotification', 'NSBundleDidLoadNotification': 'Bundle.didLoadNotification',
   'NSPortDidBecomeInvalidNotification': 'Port.didBecomeInvalidNotification', 'NSFileHandleReadCompletionNotification': 'FileHandle.readCompletionNotification',
   'NSCurrentLocaleDidChangeNotification': 'NSLocale.currentLocaleDidChangeNotification',
   'NSUbiquitousKeyValueStoreDidChangeExternallyNotification': 'NSUbiquitousKeyValueStore.didChangeExternallyNotification',

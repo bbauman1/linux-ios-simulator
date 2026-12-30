@@ -20,7 +20,7 @@ extension URL {
 extension FileManager {
   /// A folder that an app shares with its extensions. It is in `SIMULATOR_SHARED_CONTAINERS` if that is set, so that several
   /// apps can share it, and otherwise in the app's own home. Any group is allowed, since there are no entitlements here.
-  open func containerURL(forSecurityApplicationGroupIdentifier group: String) -> URL? {
+  /*@objc(containerURLForSecurityApplicationGroupIdentifier:)*/ open func containerURL(forSecurityApplicationGroupIdentifier group: String) -> URL? {
     guard !group.isEmpty, !group.contains("/"), group != ".." else { return nil }
     let root = ProcessInfo.processInfo.environment["SIMULATOR_SHARED_CONTAINERS"].map { URL(fileURLWithPath: $0, isDirectory: true) }
       ?? URL(fileURLWithPath: NSHomeDirectory(), isDirectory: true).appendingPathComponent("Library/Group Containers", isDirectory: true)

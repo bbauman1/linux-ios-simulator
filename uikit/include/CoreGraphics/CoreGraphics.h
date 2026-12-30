@@ -2,8 +2,30 @@
 // CGFloat, CGPoint, CGSize and CGRect come from Foundation.
 #pragma once
 #import <CoreGraphics/SIMAppleMacros.h>
+#ifdef __OBJC__
 #import <Foundation/Foundation.h>
 #include <dispatch/dispatch.h>
+#else  // Plain C has no Foundation, and gets everything here but the functions with strings and data in CGBitmap.h.
+#include <stdbool.h>
+#include <stddef.h>
+#include <stdint.h>
+typedef double CGFloat;
+#define CGFLOAT_IS_DOUBLE 1
+#define CGFLOAT_MIN __DBL_MIN__
+#define CGFLOAT_MAX __DBL_MAX__
+typedef struct CGPoint { CGFloat x, y; } CGPoint;
+typedef struct CGSize { CGFloat width, height; } CGSize;
+typedef struct CGVector { CGFloat dx, dy; } CGVector;
+typedef struct CGRect { CGPoint origin; CGSize size; } CGRect;
+typedef struct CGAffineTransform { CGFloat a, b, c, d, tx, ty; } CGAffineTransform;
+#ifndef NS_ENUM
+#define NS_ENUM(type, name) type name; enum
+#endif
+#ifndef NS_ASSUME_NONNULL_BEGIN
+#define NS_ASSUME_NONNULL_BEGIN _Pragma("clang assume_nonnull begin")
+#define NS_ASSUME_NONNULL_END _Pragma("clang assume_nonnull end")
+#endif
+#endif
 #include <math.h>
 
 // Foundation macros GNUstep doesn't define.
@@ -220,4 +242,6 @@ CG_EXTERN void CGContextDrawTiledImage(CGContextRef c, CGRect r, CGImageRef _Nul
 
 #pragma clang arc_cf_code_audited end
 NS_ASSUME_NONNULL_END
+#ifdef __OBJC__
 #import <CoreGraphics/CGBitmap.h>
+#endif

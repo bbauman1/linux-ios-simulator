@@ -3,9 +3,12 @@
 #pragma once
 #include <strings.h>  // bzero
 #import <Foundation/NSArray.h>
+#import <Foundation/NSCalendar.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSDate.h>
+#import <Foundation/NSDateFormatter.h>
 #import <Foundation/NSError.h>
+#import <Foundation/NSFileManager.h>
 #import <Foundation/NSKeyedArchiver.h>
 #import <Foundation/NSStream.h>
 #import <Foundation/NSURL.h>
@@ -61,6 +64,20 @@ typedef unsigned int CFStringEncoding;
 @end
 @interface NSOutputStream (AppleNames)
 - (nullable instancetype)initWithURL:(NSURL *)url append:(BOOL)shouldAppend;
+@end
+@interface NSCalendar (AppleNames)
+- (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options __attribute__((swift_name("components(_:from:to:options:)")));
+@end
+#ifndef __swift__  // Swift code of this module has these
+@interface NSDateFormatter (AppleNames)
+- (void)setLocalizedDateFormatFromTemplate:(NSString *)dateFormatTemplate;
+@end
+@interface NSFileManager (AppleNames)
+- (nullable NSURL *)containerURLForSecurityApplicationGroupIdentifier:(NSString *)groupIdentifier;
+@end
+#endif
+@interface NSURLCache (AppleNames)
+- (void)getCachedResponseForDataTask:(NSURLSessionDataTask *)dataTask completionHandler:(void (^)(NSCachedURLResponse *_Nullable cachedResponse))completionHandler __attribute__((swift_name("getCachedResponse(for:completionHandler:)")));
 @end
 @interface NSURLSessionDownloadTask (AppleNames)
 /// There is never anything to resume from.

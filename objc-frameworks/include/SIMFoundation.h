@@ -160,6 +160,9 @@ static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid()
 #else
 #include <SimDarwin/Darwin.h>
 #endif
+// In a file with modules, glibc's macro of this name wins over the one that Foundation's AppleNames.h defines.
+#undef __nonnull
+#define __nonnull _Nonnull
 #endif
 #ifdef __cplusplus
 // Apple's C++ library brings these along with others; Linux's doesn't.

@@ -89,6 +89,7 @@
 #import <UIKit/UIDropPlaceholder.h>
 #import <UIKit/UITextItem.h>
 #import <UIKit/UIDocument.h>
+@class NSManagedObjectContext, NSManagedObjectModel, NSPersistentStoreCoordinator;  // UIManagedDocument.h names them on iOS
 #import <UIKit/UILocalNotification.h>
 #import <UIKit/NSTextExtras.h>
 #import <UIKit/NSAttributedStringDocuments.h>

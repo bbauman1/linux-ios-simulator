@@ -48,6 +48,9 @@ extension URL {
 
 extension NSURL {
   public func resourceValues(forKeys keys: [URLResourceKey]) throws -> [URLResourceKey: Any] { try (self as URL).resourceValues(forKeys: Set(keys)).allValues }
+  public func getResourceValue(_ value: AutoreleasingUnsafeMutablePointer<AnyObject?>, forKey key: URLResourceKey) throws {
+    value.pointee = try resourceValues(forKeys: [key])[key].map { $0 as AnyObject }
+  }
 }
 
 /// Files that a cloud keeps. No file here is one.

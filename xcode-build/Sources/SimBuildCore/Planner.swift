@@ -396,6 +396,11 @@ public final class Planner {
                                     layout.intermediates.appending(path: "swift.modulemap"))
                 output.objcFlags = ["-fmodule-map-file=" + map]
             }
+            // Objective-C code reads it as <App/App-Swift.h>, in the framework and in others.
+            if let header = result.header, target.kind.isFramework, target.package == nil, let wrapper = layout.wrapper {
+                let copy = planCopy(header, to: wrapper.appending(path: "Headers/\(header.lastPathComponent)"), layout, inputs: [])
+                swiftHeader = copy; output.interface.append(copy)
+            }
         }
         for source in clang {
             output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
@@ -504,7 +509,7 @@ public final class Planner {
         }
 
         // Any header in the target can be included by its name alone.
-        if settings.bool("USE_HEADERMAP", default: true), !target.headers.isEmpty {
+        if settings.bool("USE_HEADERMAP", default: true), !target.headers.isEmpty || !target.projectHeaders.isEmpty {
             var entries: [String: String] = [:]
             let hasModule = target.kind.isFramework && layout.wrapper != nil && settings.bool("DEFINES_MODULE")
             for header in target.headers {
@@ -515,12 +520,20 @@ public final class Planner {
                     if entries[name] == nil { entries[name] = "\(target.productName)/\(name)" }
                 } else {
                     if entries[name] == nil { entries[name] = header.path }
-                    if header.visibility != .project { entries["\(target.productName)/\(name)"] = header.path }
+                    entries["\(target.productName)/\(name)"] = header.path  // within the target this finds its private headers too
                 }
             }
             let path = layout.intermediates.appending(path: target.name + ".hmap")
             try Files.writeIfChanged(HeaderMap.data(entries), to: path)
             result.internal.append("-I" + path)
+            // Then those of the whole project, only for #include "Page.h".
+            var others: [String: String] = [:]
+            for path in target.projectHeaders where entries[path.lastPathComponent] == nil && others[path.lastPathComponent] == nil { others[path.lastPathComponent] = path }
+            if !others.isEmpty {
+                let path = layout.intermediates.appending(path: target.name + "-project.hmap")
+                try Files.writeIfChanged(HeaderMap.data(others), to: path)
+                result.internal.append("-iquote" + path)
+            }
         }
         if let map = target.podModuleMap {
             var text = readText(map.source) ?? ""
@@ -542,6 +555,28 @@ public final class Planner {
                                            layout, inputs: []))
         }
         result.exported = ["-F" + layout.products]
+        // A source includes "Page.h" next to it, and another header <App/Page.h> from the framework. As in Xcode, an overlay tells clang
+        // that both are the same file, or #import would bring it twice.
+        let root = settings.string("SRCROOT")
+        let originals = shared.filter { header in
+            var folder = header.path.deletingLastPathComponent
+            while folder.count > 1 {  // clang would take the header as part of the module that is described there
+                if Files.exists(folder.appending(path: "module.modulemap")) { return false }
+                if folder == root { break }
+                folder = folder.deletingLastPathComponent
+            }
+            return true
+        }
+        if !originals.isEmpty {
+            func file(_ header: HeaderFile) -> [String: Any] {
+                let folder = header.visibility == .public ? "Headers" : "PrivateHeaders"
+                return ["type": "file", "name": wrapper.appending(path: "\(folder)/\(header.path.lastPathComponent)"), "external-contents": header.path]
+            }
+            let overlay: [String: Any] = ["version": 0, "case-sensitive": "true", "roots": originals.map(file)]
+            let data = try JSONSerialization.data(withJSONObject: overlay, options: [.sortedKeys, .withoutEscapingSlashes])
+            let path = try write(String(decoding: data, as: UTF8.self), layout.intermediates.appending(path: "headers.yaml"))
+            result.exported.append("-ivfsoverlay" + path); result.internal.append("-ivfsoverlay" + path)
+        }
         guard settings.bool("DEFINES_MODULE") else { return result }
         let custom = settings.string("MODULEMAP_FILE")
         let map = wrapper.appending(path: "Modules/module.modulemap")
