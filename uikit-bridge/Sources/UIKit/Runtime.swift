@@ -39,6 +39,15 @@ open class _SIMObject: NSObject, @unchecked Sendable {
         guard let other = object as? _SIMObject else { return false }
         return self === other || (_p != nil && other._p != nil && so_equal(_o, other._o))
     }
+    /// Swift's Foundation returns the object itself from `copy()` unless its class is NSCopying in Swift too.
+    open override func copy() -> Any { (self as? any NSCopying)?.copy(with: nil) ?? _frameworkCopy() }
+    public final func _frameworkCopy() -> Any {
+        let sel = so_sel("copyWithZone:")
+        guard let p = _p, so_responds(p, sel) else { return self }
+        let new = unsafeBitCast(so_lookup(p, _super, sel), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, sel, nil)
+        defer { if let new { so_release(new) } }
+        return _wrap(new) ?? self
+    }
     open override var hash: Int { _p == nil ? 0 : Int(bitPattern: UInt(so_hash(_o))) }
     open override var description: String { _ownDescription(self) ?? _frameworkDescription }
     var _frameworkDescription: String { _p.flatMap { so_description($0) }.map(_string) ?? "" }
@@ -394,6 +403,13 @@ func _returned_any(_ o: Any?) -> _P? { _any(o).map { so_autorelease(so_retain($0
 /// The live Swift object behind an Objective-C one, for calls from Objective-C.
 @inline(__always) func _live(_ p: _P) -> AnyObject? {
     so_swift(p).map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }
+}
+/// `copyWithZone:` of an app's class, so that copies made by the framework keep what the app added.
+let _copyThunk: @convention(c) (_P, _P, _P?) -> _P? = { o, s, zone in
+    guard let v = _live(o) as? any NSCopying else { return unsafeBitCast(_framework(o, s), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(o, s, zone) }
+    // The copy must live until it is retained: nothing else holds it yet.
+    let copy = v.copy(with: nil)
+    return withExtendedLifetime(copy) { _any(copy).map { so_retain($0) } }
 }
 func _framework(_ p: _P, _ s: _P) -> _P { so_lookup(p, so_framework_class(p), s) }
 

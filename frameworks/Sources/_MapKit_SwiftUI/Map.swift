@@ -115,6 +115,8 @@ public struct MapCameraBounds: Sendable {
     isWaiting = true
     DispatchQueue.main.async { MainActor.assumeIsolated { self.isWaiting = false; self.objectWillChange.send() } }
   }
+  /// Where markers stand. Nil for those that travel over the map: each step would draw it again, so names leave them no room.
+  var places: [AnyHashable: SIMD2<Double>?] = [:]
   private func pictureCame() {
     guard let picture = feed.picture, picture !== drawn else { return }
     drawn = picture
@@ -307,7 +309,7 @@ struct MapStage: View, Animatable {
       follow(fingers, from: base)
     }.onEnded { _ in
       // A map that is almost straight snaps to north.
-      if pinched?.tilts == false, let now = model.goal, case let off = remainder(now.heading, 360), off != 0, abs(off) < 6 { withAnimation(.easeOut(duration: 0.25)) { var straight = now; straight.set(heading: 0, pitch: now.pitch); model.move(to: straight) } }
+      if modes.contains(.rotate), pinched?.tilts == false, let now = model.goal, case let off = remainder(now.heading, 360), off != 0, abs(off) < 6 { withAnimation(.easeOut(duration: 0.25)) { var straight = now; straight.set(heading: 0, pitch: now.pitch); model.move(to: straight) } }
       pinched = nil
     }, isEnabled: !modes.isDisjoint(with: [.zoom, .rotate, .pitch]))
     .onAppear { model.noticed(projection) }
@@ -360,8 +362,29 @@ struct MapStage: View, Animatable {
     let projection = numbers.projection(size), style = look.style
     model.shown = projection
     if marks.contains(where: { if case .user = $0.kind { true } else { false } }) { model.locate() }
-    model.feed.want(MKMapView.scene(projection, pixels: pixels, dark: colorScheme == .dark, type: style.type == .standard && style.isMuted ? .mutedStandard : style.type, buildings: true, places: true, filter: style.filter))
+    var scene = MKMapView.scene(projection, pixels: pixels, dark: colorScheme == .dark, type: style.type == .standard && style.isMuted ? .mutedStandard : style.type, buildings: true, places: true, filter: style.filter)
+    scene.markers = markers
+    model.feed.want(scene)
     return projection
+  }
+  /// Where names of the map leave room.
+  private var markers: [MapKit.Scene.Marker] {
+    guard marks.count <= MapKit.Scene.mostMarkers else { return [] }
+    var places: [AnyHashable: SIMD2<Double>?] = [:]
+    defer { model.places = places }
+    return marks.compactMap { mark in
+      guard case .view(let place, let anchor, _) = mark.kind else { return nil }
+      // How large an app's own view is isn't known here, so only its middle counts.
+      var box = CGRect(x: -24 * anchor.x, y: -24 * anchor.y, width: 24, height: 24)
+      if mark.title != nil {
+        if anchor == .bottom { box = CGRect(x: -14, y: -34, width: 28, height: 34) }  // both shapes
+        if !mark.hidesTitle { let room = Self.room(mark.words); box = box.union(CGRect(x: -room.width / 2, y: Self.titleGap(anchor), width: room.width, height: room.height + (anchor == .bottom ? 0 : 16))) }
+      }
+      let marker = MapKit.Scene.Marker(place, box)
+      if let before = model.places[mark.id], before != marker.at { places[mark.id] = .some(nil); return nil }
+      places[mark.id] = marker.at
+      return marker
+    }
   }
   @ViewBuilder private func layer(_ image: Image?, _ projection: Projection) -> some View {
     if let image, let old = model.drawn?.scene.projection {
@@ -399,6 +422,8 @@ struct MapStage: View, Animatable {
 
   private static var rooms: [String: CGSize] = [:]
   /// On up to two lines
+  /// Titles stand lower under the round markers.
+  private static func titleGap(_ anchor: UnitPoint) -> CGFloat { RoundMarker.isUsed && anchor == .bottom ? 2 + 1 + RoundMarker.titleGap : 2 }
   private static func room(_ words: String) -> CGSize {
     if let known = rooms[words] { return known }
     let size = NSAttributedString(string: words, attributes: [.font: UIFont.systemFont(ofSize: 11, weight: .semibold)]).boundingRect(with: CGSize(width: 120, height: 30), options: [.usesLineFragmentOrigin], context: nil).size
@@ -416,7 +441,7 @@ struct MapStage: View, Animatable {
     for i in seen.indices.sorted(by: { isChosen(seen[$0].0) != isChosen(seen[$1].0) ? isChosen(seen[$0].0) : seen[$0].1.y > seen[$1].1.y }) {
       let (pin, p) = seen[i]
       guard pin.mark.title != nil, !pin.mark.hidesTitle else { continue }
-      let room = Self.room(pin.mark.words), box = CGRect(x: p.x - room.width / 2, y: p.y + 2, width: room.width, height: room.height)
+      let room = Self.room(pin.mark.words), box = CGRect(x: p.x - room.width / 2, y: p.y + Self.titleGap(pin.anchor), width: room.width, height: room.height)
       guard isChosen(pin) || !taken.contains(where: { $0.intersects(box) }) && !balloons.indices.contains(where: { $0 != i && balloons[$0].intersects(box) }) else { continue }
       taken.append(box); result.insert(pin.id)
     }
@@ -429,12 +454,12 @@ struct MapStage: View, Animatable {
     let tag = pin.mark.tag, halo = isDark ? Color.black.opacity(0.7) : Color.white
     return Color.clear.frame(width: 0, height: 0).overlay(alignment: anchor) {
       pin.content
-        .environment(\.markColor, pin.mark.tint.map { AnyShapeStyle($0) } ?? AnyShapeStyle(Color.red))
+        .environment(\.markColor, pin.mark.tint.map { AnyShapeStyle($0) })
         .environment(\.markIsSelected, tag != nil && tag == selected)
         .overlay(alignment: .bottom) {
           if let title = pin.mark.title, hasTitle {
             title.font(.system(size: 11, weight: .semibold)).foregroundStyle(isDark ? Color.white : Color.black).shadow(color: halo, radius: 1).shadow(color: halo, radius: 1)
-              .multilineTextAlignment(.center).lineLimit(2).frame(width: pin.mark.words.isEmpty ? nil : Self.room(pin.mark.words).width + 2).fixedSize().frame(height: 0, alignment: .top).offset(y: 2).allowsHitTesting(false)
+              .multilineTextAlignment(.center).lineLimit(2).frame(width: pin.mark.words.isEmpty ? nil : Self.room(pin.mark.words).width + 2).fixedSize().frame(height: 0, alignment: .top).offset(y: Self.titleGap(pin.anchor)).allowsHitTesting(false)
           }
         }
         .fixedSize()

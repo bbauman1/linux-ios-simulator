@@ -152,10 +152,15 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - A text selection that an app reads or sets is one range. Selections in attributed text are missing.
+- An app's own symbols (`.symbolset`) have one layer, so palette and hierarchical colors draw them in the first color.
 - Symbols have at most two layers for palette and hierarchical colors, for shapes such as `.circle`. A badge has the color of the symbol it sits on, and `.multicolor` knows only a few symbols. A gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
 - Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. Swiping back
   from the edge pops the screen but does not follow the finger.
+- `reorderable` and `reorderContainer` (iOS 27) move items by dragging, also between collections. The item takes the place of the one under the finger when it is let go;
+  nothing makes room before that, and an empty collection takes no items yet.
+- `TextEditor` edits an `AttributedString` with an `AttributedTextSelection`. Formatting definitions, and the menu for bold and italic, are missing.
+- A context menu can show a preview of its own. An index at the side of a list isn't drawn (`sectionIndexLabel` does nothing).
 - Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.
 - Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links open on a tap, which here

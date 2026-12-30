@@ -53,3 +53,15 @@ extension View {
     nonisolated public func accessibilityValue(_ key: LocalizedStringKey, isEnabled: Bool) -> some View { accessibilityValue(Text(key), isEnabled: isEnabled) }
     @_disfavoredOverload nonisolated public func accessibilityValue<S: StringProtocol>(_ value: S, isEnabled: Bool) -> some View { accessibilityValue(Text(value), isEnabled: isEnabled) }
 }
+
+#if canImport(Accessibility)
+/// Describes a chart, for screen readers that play it as sound. Nothing here plays it.
+public protocol AXChartDescriptorRepresentable {
+    func makeChartDescriptor() -> AXChartDescriptor
+    func updateChartDescriptor(_ descriptor: AXChartDescriptor)
+}
+extension AXChartDescriptorRepresentable { public func updateChartDescriptor(_ descriptor: AXChartDescriptor) {} }
+extension View {
+    nonisolated public func accessibilityChartDescriptor<R: AXChartDescriptorRepresentable>(_ representable: R) -> some View { self }
+}
+#endif

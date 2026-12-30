@@ -28,5 +28,5 @@ overlay() {
     -emit-module-path "$lib/$name.swiftmodule" -o "$lib/lib$name.so" -I "$lib" -I "$ui" -L "$lib" -L "$ui" -plugin-path "$lib/plugins" \
     -Xfrontend -disable-cross-import-overlays -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath -Xlinker "$ui" Sources/$name/*.swift
 }
-for name in _CoreData_Combine _CoreData_SwiftUI _SwiftData_SwiftUI _AppIntents_SwiftUI MusicKit _MusicKit_SwiftUI _StoreKit_SwiftUI _PhotosUI_SwiftUI _Translation_SwiftUI Charts "${map[@]}"; do start $name overlay $name; done
+for name in _CoreData_Combine _CoreData_SwiftUI _SwiftData_SwiftUI _AppIntents_SwiftUI MusicKit _MusicKit_SwiftUI _StoreKit_SwiftUI _PhotosUI_SwiftUI _WidgetKit_SwiftUI _Translation_SwiftUI Charts "${map[@]}"; do start $name overlay $name; done
 finish_all

@@ -40,6 +40,16 @@ private func models() throws {
     let odds = try ask(pet, ["x": 2.0]).featureValue(for: "odds")?.dictionaryValue["dog"]?.doubleValue ?? 0
     check(abs(odds - 0.880797) < 1e-6, "its probability, \(odds)"); same(pet.modelDescription.classLabels as? [String], ["cat", "dog"], "labels")
 
+    // As scikit-learn's converter writes two classes: one against the rest, with one row
+    let rest = try load(model(in: [("x", 2)], out: [("kind", 3), ("odds", 6)], field(11, "kind") + field(12, "odds"), 400, field(1, pack(1, [1.0])) + pack(2, [0.0]) + field(4, 1) + both))
+    check(abs((try ask(rest, ["x": -2.0]).featureValue(for: "odds")?.dictionaryValue["cat"]?.doubleValue ?? 0) - 0.880797) < 1e-6, "two classes from one row")
+    // A place in a list of words, as a dictionary, and back to a row
+    let words = field(1, field(1, "red") + field(1, "blue")), place = model(in: [("color", 3)], out: [("place", 6)], [], 600, words + field(10, 1))
+    same(try ask(load(place), ["color": "blue"]).featureValue(for: "place")?.dictionaryValue, [Int64(1): 1.0], "sparse")
+    let row = model(in: [("place", 6)], out: [("row", 5)], [], 603, field(2, field(1, [0, 1])))
+    let turned = try ask(load(model(in: [("color", 3)], out: [("row", 5)], [], 202, field(1, place) + field(1, row))), ["color": "blue"]).featureValue(for: "row")?.multiArrayValue
+    same([turned?[0].doubleValue, turned?[1].doubleValue], [0, 1], "a row from it")
+
     // x <= 1 ? 5 : (y > 3 ? 7 : 9), on top of 100
     func leaf(_ id: Int, _ v: Double) -> [UInt8] { field(1, field(1, 0) + field(2, id) + field(3, 6) + field(20, field(1, 0) + field(2, v))) }
     let tree = field(1, field(2, 0) + field(3, 0) + field(10, 0) + field(11, 1.0) + field(12, 1) + field(13, 2)) + leaf(1, 5)

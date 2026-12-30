@@ -59,6 +59,7 @@ public struct ImportReport: Codable {
     /// Whether a file imports a module on iOS, without first asking if it exists or if this is another system.
     static func requires(_ module: String, _ text: String) -> Bool {
         guard text.contains(module) else { return false }
+        if module == "Darwin", ToolSteps.showDarwin(text) != nil { return true }
         // One entry for each `#if` around the line: whether its current branch is sure to be used.
         var branches: [Bool] = []
         func certain(_ line: Substring) -> Bool {

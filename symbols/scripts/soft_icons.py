@@ -767,3 +767,21 @@ def selection_pins(w, solid):
     pins = [line(w, (-44, -70), (-44, 96)), disc(-44, -84, r), line(w, (44, -96), (44, 70)), disc(44, 84, r)]
     arrows = [line(w, (-122, 0), (-78, 0)), _head(-126, 0, 180, w, 32), line(w, (122, 0), (78, 0)), _head(126, 0, 0, w, 32)]
     return union(*pins, *arrows)
+
+
+def flowchart(w, solid):
+    """One step that leads to two others."""
+    boxes = [rect(-44, -100, 88, 62, 20), rect(-122, 38, 88, 62, 20), rect(34, 38, 88, 62, 20)]
+    t = fine(w, 21)
+    links = union(line(t, (0, -38), (0, 0)), line(t, (-78, 38), (-78, 0), (78, 0), (78, 38)))
+    return union(subtract(links, union(*boxes)), *(shell(box, t, solid) for box in boxes))
+
+
+def skip_to_end(w, solid):
+    """Two triangles and a bar."""
+    first = polygon((-122, -66, 16), (-14, 0, 12), (-122, 66, 16))
+    second = polygon((-20, -66, 16), (88, 0, 12), (-20, 66, 16))
+    t = fine(w, 23)
+    behind = shell(first, t, solid)
+    bar = line(w, (112, -56), (112, 56))
+    return union(subtract(behind, grown(second)), shell(second, t, solid), bar)

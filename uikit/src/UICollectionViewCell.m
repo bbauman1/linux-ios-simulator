@@ -82,6 +82,8 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (void)simPlaceUICollectionViewCell {
   [self simUpdateConfiguration];
   [super layoutSubviews];
+  // A storyboard's content view has no autoresizing, and fills the cell all the same.
+  if (![self isKindOfClass:UICollectionViewListCell.class]) _contentView.frame = self.bounds;
   _backgroundView.frame = _selectedBackgroundView.frame = self.bounds;
   SIMPlaceBackground(_plate, _backgroundConfiguration, self.bounds);
 }

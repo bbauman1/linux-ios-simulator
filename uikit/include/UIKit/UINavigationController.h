@@ -187,6 +187,8 @@ UIKIT_EXTERN const CGFloat UINavigationControllerHideShowBarDuration;
 @property(nonatomic, getter=isToolbarHidden) BOOL toolbarHidden;
 - (void)setToolbarHidden:(BOOL)hidden animated:(BOOL)animated;
 @property(nullable, nonatomic, readonly) UIGestureRecognizer *interactivePopGestureRecognizer;
+/// Going back by a swipe that starts anywhere on the page. A swipe from the edge is the only one here, so this is that one.
+@property(nullable, nonatomic, readonly) UIGestureRecognizer *interactiveContentPopGestureRecognizer;
 /// Scrolling up hides the navigation bar and the toolbar, and scrolling down shows them.
 @property(nonatomic) BOOL hidesBarsOnSwipe;
 @property(nonatomic) BOOL hidesBarsOnTap;
