@@ -553,7 +553,7 @@ public struct ScaledPose3D: Hashable, Codable, Sendable, Translatable3D, Rotatab
   public init(position: simd_double3, rotation: simd_quatd, scale: Double) { self.init(position: Point3D(position), rotation: Rotation3D(rotation), scale: scale) }
   public init(forward: Vector3D, scale: Double = 1, up: Vector3D = .up) { self.init(rotation: .init(forward: forward, up: up), scale: scale) }
   public init(position: Point3D = .zero, target: Point3D, scale: Double = 1, up: Vector3D = .up) { self.init(position: position, rotation: .init(position: position, target: target, up: up), scale: scale) }
-  public init?(transform t: AffineTransform3D) { guard let r = t.rotation, t.isUniform(overDimensions: .all) else { return nil }; self.init(position: Point3D(t.translation), rotation: r, scale: t.scale.width) }
+  public init?(transform t: AffineTransform3D) { guard let r = t.rotation, t.isUniform(overDimensions: .all) else { return nil }; let c = t.matrix.columns; self.init(position: Point3D(t.translation), rotation: r, scale: simd_dot(simd_cross(c.0, c.1), c.2) < 0 ? -t.scale.width : t.scale.width) }
   public init?(transform t: ProjectiveTransform3D) { guard let a = AffineTransform3D(projectiveTransform: t) else { return nil }; self.init(transform: a) }
   public init?(_ m: simd_double4x4) { self.init(transform: ProjectiveTransform3D(m)) }
   public static let identity = Self()

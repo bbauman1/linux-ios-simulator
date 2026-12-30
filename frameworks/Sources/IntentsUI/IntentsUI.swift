@@ -52,40 +52,53 @@ private func phrase(of shortcut: INShortcut) -> String { shortcut.intent?.sugges
   public init(voiceShortcut: INVoiceShortcut) { old = voiceShortcut; super.init("Edit Shortcut", voiceShortcut.invocationPhrase, button: "Done", removes: true) }
   public required init?(coder: NSCoder) { fatalError("made with a shortcut") }
   override func cancelled() { delegate?.editVoiceShortcutViewControllerDidCancel(self) }
-  override func finished() { let new = INVoiceShortcut(field.text ?? "", old.shortcut); INVoiceShortcutCenter.shared.change(adding: new, removing: old); delegate?.editVoiceShortcutViewController(self, didUpdate: new, error: nil) }
+  override func finished() { let new = INVoiceShortcut(field.text ?? "", old.shortcut, identifier: old.identifier); INVoiceShortcutCenter.shared.change(adding: new, removing: old); delegate?.editVoiceShortcutViewController(self, didUpdate: new, error: nil) }
   override func removed() { INVoiceShortcutCenter.shared.change(adding: nil, removing: old); delegate?.editVoiceShortcutViewController(self, didDeleteVoiceShortcutWithIdentifier: old.identifier) }
 }
 
-public enum INUIAddVoiceShortcutButtonStyle: UInt, Sendable { case white, whiteOutline, black, blackOutline, automatic, automaticOutline }
-@preconcurrency @MainActor public protocol INUIAddVoiceShortcutButtonDelegate: NSObjectProtocol {
+extension INImage {
+  public convenience init(uiImage image: UIImage) { self.init(imageData: image.pngData() ?? Data()) }
+  public convenience init(cgImage: CGImage) { self.init(uiImage: UIImage(cgImage: cgImage)) }
+  /// Nil for a picture that has to come from the network.
+  public func fetchUIImage(completion: @escaping @Sendable (UIImage?) -> Void) {
+    let image = _name.flatMap { UIImage(named: $0) } ?? _symbol.flatMap { UIImage(systemName: $0) } ?? _data.flatMap { UIImage(data: $0) }
+    DispatchQueue.main.async { completion(image) }
+  }
+}
+/// The button that opens the sheet, once the app presents what it hands to its delegate.
+@preconcurrency @MainActor public protocol INUIAddVoiceShortcutButtonDelegate: AnyObject {
   func present(_ addVoiceShortcutViewController: INUIAddVoiceShortcutViewController, for addVoiceShortcutButton: INUIAddVoiceShortcutButton)
   func present(_ editVoiceShortcutViewController: INUIEditVoiceShortcutViewController, for addVoiceShortcutButton: INUIAddVoiceShortcutButton)
 }
-/// Opens the sheet that adds the shortcut, or the one that changes it once it was added. Without Apple's Siri picture.
+public enum INUIAddVoiceShortcutButtonStyle: UInt, Sendable { case white, whiteOutline, black, blackOutline, automatic, automaticOutline }
 @preconcurrency @MainActor open class INUIAddVoiceShortcutButton: UIButton {
-  open private(set) var style = INUIAddVoiceShortcutButtonStyle.white
+  public private(set) var style: INUIAddVoiceShortcutButtonStyle
   open weak var delegate: (any INUIAddVoiceShortcutButtonDelegate)?
-  open var shortcut: INShortcut?
   open var cornerRadius: CGFloat = 9 { didSet { layer.cornerRadius = cornerRadius } }
-  public convenience init(style: INUIAddVoiceShortcutButtonStyle) { self.init(frame: .zero); setStyle(style); setTitle("Add to Siri", for: .normal); addTarget(self, action: #selector(open), for: .touchUpInside) }
+  open var shortcut: INShortcut? { didSet { lookUp() } }
+  private var added: INVoiceShortcut?
+  public init(style: INUIAddVoiceShortcutButtonStyle) {
+    self.style = style; super.init(frame: CGRect(x: 0, y: 0, width: 160, height: 50))
+    layer.cornerRadius = cornerRadius; titleLabel?.font = .systemFont(ofSize: 17, weight: .medium); setStyle(style); lookUp()
+    addTarget(self, action: #selector(tapped), for: .touchUpInside)
+  }
+  public required init?(coder: NSCoder) { fatalError("made with a style") }
   open func setStyle(_ style: INUIAddVoiceShortcutButtonStyle) {
     self.style = style
-    let dark = style == .black || style == .blackOutline, outlined = style == .whiteOutline || style == .blackOutline || style == .automaticOutline
-    let adapts = style == .automatic || style == .automaticOutline
-    backgroundColor = adapts ? .label : dark ? .black : .white
-    setTitleColor(adapts ? .systemBackground : dark ? .white : .black, for: .normal)
-    titleLabel?.font = .systemFont(ofSize: 17, weight: .medium)
-    layer.cornerRadius = cornerRadius; layer.borderWidth = outlined ? 1 : 0; layer.borderColor = UIColor.gray.cgColor
+    let isDark = style == .black || style == .blackOutline, follows = style == .automatic || style == .automaticOutline
+    backgroundColor = follows ? .label : isDark ? .black : .white; setTitleColor(follows ? .systemBackground : isDark ? .white : .black, for: .normal)
+    layer.borderWidth = [.whiteOutline, .blackOutline, .automaticOutline].contains(style) ? 1 : 0; layer.borderColor = (isDark ? UIColor.white : .black).cgColor
   }
-  open override var intrinsicContentSize: CGSize { CGSize(width: 150, height: 50) }
-  @objc func open() {
-    guard let shortcut, let delegate else { return }
-    INVoiceShortcutCenter.shared.getAllVoiceShortcuts { [weak self] all, _ in
-      DispatchQueue.main.async {
-        guard let self else { return }
-        if let old = all?.first(where: { $0.shortcut.intent === shortcut.intent && $0.shortcut.userActivity === shortcut.userActivity }) { delegate.present(INUIEditVoiceShortcutViewController(voiceShortcut: old), for: self) }
-        else { delegate.present(INUIAddVoiceShortcutViewController(shortcut: shortcut), for: self) }
-      }
-    }
+  open override var intrinsicContentSize: CGSize { CGSize(width: 160, height: 50) }
+  /// It says so when the user has already added this shortcut.
+  private func lookUp() {
+    setTitle("Add to Siri", for: .normal)
+    INVoiceShortcutCenter.shared.getAllVoiceShortcuts { all, _ in DispatchQueue.main.async { MainActor.assumeIsolated {
+      self.added = all?.first { one in one.shortcut.intent.map { $0 == self.shortcut?.intent } ?? (one.shortcut.userActivity.map { $0.activityType == self.shortcut?.userActivity?.activityType } ?? false) }
+      if self.added != nil { self.setTitle("Added to Siri", for: .normal) }
+    } } }
+  }
+  @objc func tapped() {
+    if let added { delegate?.present(INUIEditVoiceShortcutViewController(voiceShortcut: added), for: self) } else if let shortcut { delegate?.present(INUIAddVoiceShortcutViewController(shortcut: shortcut), for: self) }
   }
 }

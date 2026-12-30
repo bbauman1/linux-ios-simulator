@@ -1,10 +1,10 @@
 // What apps use to talk to their widgets, and what a widget says about its timeline. The views and configurations, which need SwiftUI,
-// are in _WidgetKit_SwiftUI, and nothing shows a widget yet.
+// are not here, and nothing shows a widget yet.
 import Foundation
 
 public enum WidgetFamily: Int, CaseIterable, Hashable, Sendable, CustomStringConvertible, CustomDebugStringConvertible {
-    case systemSmall, systemMedium, systemLarge, systemExtraLarge
-    case accessoryCircular = 5, accessoryRectangular, accessoryInline
+    case systemSmall = 0, systemMedium = 1, systemLarge = 2, systemExtraLarge = 3
+    case accessoryCircular = 6, accessoryRectangular = 7, accessoryInline = 8
     public var description: String {
         switch self {
         case .systemSmall: "systemSmall"
@@ -40,6 +40,7 @@ extension TimelineEntry { public var relevance: TimelineEntryRelevance? { nil } 
 public struct TimelineReloadPolicy: Equatable, Sendable {
     private enum Kind: Equatable { case end, never, date(Date) }
     private let kind: Kind
+    public var _date: Date? { if case .date(let it) = kind { it } else { nil } }
     public static let atEnd = TimelineReloadPolicy(kind: .end)
     public static let never = TimelineReloadPolicy(kind: .never)
     public static func after(_ date: Date) -> TimelineReloadPolicy { TimelineReloadPolicy(kind: .date(date)) }
@@ -57,37 +58,7 @@ public final class WidgetCenter: @unchecked Sendable {
     public static let shared = WidgetCenter()
     public func getCurrentConfigurations(_ completion: @escaping @Sendable (Result<[WidgetInfo], any Error>) -> Void) { DispatchQueue.main.async { completion(.success([])) } }
     public func currentConfigurations() async throws -> [WidgetInfo] { [] }
-    public func reloadTimelines(ofKind kind: String) {}
-    public func reloadAllTimelines() {}
+    public func reloadTimelines(ofKind kind: String) { reload() }
+    public func reloadAllTimelines() { reload() }
     public func invalidateConfigurationRecommendations() {}
-}
-
-public struct WidgetRenderingMode: Hashable, Sendable, CustomStringConvertible {
-    public let description: String
-    public static let fullColor = Self(description: "fullColor"), accented = Self(description: "accented"), vibrant = Self(description: "vibrant")
-}
-public enum ActivityFamily: Int, CaseIterable, Hashable, Sendable { case small, medium }
-
-/// What a timeline is made for.
-public struct TimelineProviderContext: Sendable {
-    public let family: WidgetFamily, isPreview: Bool, displaySize: CGSize
-}
-public protocol TimelineProvider {
-    associatedtype Entry: TimelineEntry
-    typealias Context = TimelineProviderContext
-    func placeholder(in context: Context) -> Entry
-    func getSnapshot(in context: Context, completion: @escaping @Sendable (Entry) -> Void)
-    func getTimeline(in context: Context, completion: @escaping @Sendable (Timeline<Entry>) -> Void)
-}
-
-/// Controls of the app in Control Center. Nothing shows them.
-public final class ControlCenter: @unchecked Sendable {
-    public static let shared = ControlCenter()
-    public func reloadControls(ofKind kind: String) {}
-    public func reloadAllControls() {}
-    public func currentControls() async throws -> [ControlInfo] { [] }
-}
-public struct ControlInfo: Identifiable, Hashable, Sendable {
-    public let kind: String
-    public var id: Self { self }
 }

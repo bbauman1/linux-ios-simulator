@@ -27,7 +27,7 @@ macros() {
     -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import "$here/../$2/Sources/$1Macros"/*.swift
 }
 macros SwiftUI swiftui
-for m in SwiftData TipKit FoundationModels; do macros $m frameworks; done
+for m in SwiftData TipKit FoundationModels AppIntents; do macros $m frameworks; done
 for l in swiftCore swift_Concurrency swiftGlibc swift_Builtin_float swift_StringProcessing swift_RegexParser swiftSwiftOnoneSupport swiftSynchronization dispatch BlocksRuntime; do
   cp "$S/lib/swift/linux/lib$l.so" "$P/usr/lib/host-runtime/"
 done
