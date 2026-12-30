@@ -105,6 +105,17 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 #pragma mark List cell
 @implementation UICellAccessory
 @end
+#define EDITING(name) @implementation name \
+- (instancetype)init { if ((self = [super init])) self.displayedState = UICellAccessoryDisplayedStateWhenEditing; return self; } \
+@end
+EDITING(UICellAccessoryDelete)
+EDITING(UICellAccessoryInsert)
+EDITING(UICellAccessoryMultiselect)
+@implementation UICellAccessoryReorder
+- (instancetype)init { if ((self = [super init])) { self.displayedState = UICellAccessoryDisplayedStateWhenEditing; _showsVerticalSeparator = YES; } return self; }
+@end
+@implementation UICellAccessoryDetail
+@end
 @implementation UICellAccessoryDisclosureIndicator
 @end
 @implementation UICellAccessoryCheckmark
@@ -113,7 +124,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (instancetype)initWithText:(NSString *)t { if ((self = [super init])) { _text = [t copy]; _font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody]; } return self; }
 @end
 @implementation UICellAccessoryCustomView
-- (instancetype)initWithCustomView:(UIView *)v { if ((self = [super init])) _customView = v; return self; }
+- (instancetype)initWithCustomView:(UIView *)v { if ((self = [super init])) { _customView = v; _placement = UICellAccessoryPlacementTrailing; } return self; }
 @end
 
 @interface UICollectionViewListCell () <SIMSwipeCell>
@@ -139,7 +150,39 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
   return self;
 }
 @end
+// A symbol to tap or drag, in an area that is easy to hit.
+@interface SIMAccessoryButton : UIControl
+@property(nonatomic, readonly) UIImageView *image;
+@property(nonatomic, copy) void (^tapped)(void);
+@property(nonatomic, copy) void (^moved)(UITouch *touch);
+- (void)show:(NSString *)symbol tint:(UIColor *)tint label:(NSString *)label;
+@end
+@implementation SIMAccessoryButton
+- (instancetype)initWithFrame:(CGRect)f {
+  if ((self = [super initWithFrame:f])) {
+    _image = [UIImageView new];
+    _image.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:20];
+    [self addSubview:_image];
+    [self addTarget:self action:@selector(tap) forControlEvents:UIControlEventTouchUpInside];
+  }
+  return self;
+}
+- (void)show:(NSString *)n tint:(UIColor *)t label:(NSString *)l { _image.image = [UIImage systemImageNamed:n]; _image.tintColor = t; [_image sizeToFit]; self.accessibilityLabel = l; [self setNeedsLayout]; }
+- (void)tap { if (_tapped) _tapped(); }
+- (void)layoutSubviews { [super layoutSubviews]; _image.center = CGPointMake(self.bounds.size.width / 2, self.bounds.size.height / 2); }
+- (BOOL)isAccessibilityElement { return YES; }
+- (UIAccessibilityTraits)accessibilityTraits { return UIAccessibilityTraitButton; }
+#define PASS(name) - (void)name:(NSSet *)t withEvent:(UIEvent *)e { if (_moved) _moved([t anyObject]); else [super name:t withEvent:e]; }
+PASS(touchesBegan)
+PASS(touchesMoved)
+PASS(touchesEnded)
+PASS(touchesCancelled)
+@end
+static const CGFloat kLead = 38, kGrip = 42;  // as in tables
 @implementation UICollectionViewListCell {
+  NSMutableArray<UIView *> *_leads;
+  SIMAccessoryButton *_pick, *_grip;
+  CGPoint _held;  // from the finger to the middle of the cell
   UIView *_back, *_line;
   NSMutableArray<UIView *> *_extras;
   UISwipeActionPullView *_pull;
@@ -162,6 +205,7 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
   [self addSubview:_line];
   _accessories = @[];
   _extras = [NSMutableArray new];
+  _leads = [NSMutableArray new];
   _indentationWidth = 10;
   self.clipsToBounds = YES;
 }
@@ -196,11 +240,40 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
 - (void)setAccessories:(NSArray *)a animated:(BOOL)animated { self.accessories = a; }
 - (void)setAccessories:(NSArray<UICellAccessory *> *)a {
   _accessories = [a copy];
-  for (UIView *v in _extras) [v removeFromSuperview];
-  [_extras removeAllObjects];
-  _arrow = nil; _outline = nil;
+  for (UIView *v in [_extras arrayByAddingObjectsFromArray:_leads]) [v removeFromSuperview];
+  [_extras removeAllObjects]; [_leads removeAllObjects];
+  _arrow = nil; _outline = nil; _pick = _grip = nil;
+  BOOL editing = self.simCollection.editing;
+  __weak UICollectionViewListCell *me = self;
   for (UICellAccessory *x in a) {
+    if (x.displayedState != UICellAccessoryDisplayedStateAlways && editing != (x.displayedState == UICellAccessoryDisplayedStateWhenEditing)) continue;
     UIView *v;
+    BOOL plus = [x isKindOfClass:[UICellAccessoryInsert class]], minus = [x isKindOfClass:[UICellAccessoryDelete class]], pick = [x isKindOfClass:[UICellAccessoryMultiselect class]];
+    if (plus || minus || pick) {
+      SIMAccessoryButton *b = [[SIMAccessoryButton alloc] initWithFrame:CGRectMake(0, 0, 44, 44)];
+      if (pick) { _pick = b; b.userInteractionEnabled = NO; b.image.tintColor = x.tintColor; [self simShowPick]; }
+      else [b show:plus ? @"plus.circle.fill" : @"minus.circle.fill" tint:x.tintColor ?: plus ? UIColor.systemGreenColor : UIColor.systemRedColor label:plus ? @"Insert" : @"Remove"];
+      void (^act)(void) = plus ? ((UICellAccessoryInsert *)x).actionHandler : minus ? ((UICellAccessoryDelete *)x).actionHandler : nil;
+      b.tapped = act ?: minus ? ^{ [me.simCollection simOpenActionsOf:me]; } : nil;
+      b.hidden = x.hidden;
+      [_leads addObject:b];
+      [self addSubview:b];
+      continue;
+    }
+    if ([x isKindOfClass:[UICellAccessoryReorder class]]) {
+      _grip = [[SIMAccessoryButton alloc] initWithFrame:CGRectMake(0, 0, kGrip, 44)];
+      [_grip show:@"line.3.horizontal" tint:x.tintColor ?: UIColor.tertiaryLabelColor label:@"Reorder"];
+      _grip.moved = ^(UITouch *t) { [me simDrag:t]; };
+      _grip.hidden = x.hidden;
+      [self addSubview:_grip];
+      continue;
+    }
+    if ([x isKindOfClass:[UICellAccessoryDetail class]]) {
+      SIMAccessoryButton *b = [[SIMAccessoryButton alloc] initWithFrame:CGRectMake(0, 0, 24, 44)];
+      [b show:@"info.circle" tint:x.tintColor label:@"More Info"];
+      b.tapped = ((UICellAccessoryDetail *)x).actionHandler;
+      v = b;
+    } else
     if ([x isKindOfClass:[UICellAccessoryLabel class]]) {
       UILabel *l = [UILabel new];
       l.text = ((UICellAccessoryLabel *)x).text; l.font = ((UICellAccessoryLabel *)x).font; l.textColor = x.tintColor ?: UIColor.secondaryLabelColor;
@@ -223,14 +296,59 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
       v = i;
     }
     if (CGSizeEqualToSize(v.bounds.size, CGSizeZero)) [v sizeToFit];
-    [_extras addObject:v];
+    v.hidden = x.hidden;
+    BOOL lead = [x isKindOfClass:[UICellAccessoryCustomView class]] && ((UICellAccessoryCustomView *)x).placement == UICellAccessoryPlacementLeading;
+    [lead ? _leads : _extras addObject:v];
     [self addSubview:v];
   }
   [self setNeedsLayout];
 }
+- (void)simShowPick {
+  if (!_pick) return;
+  UIColor *own = nil;
+  for (UICellAccessory *x in _accessories) if ([x isKindOfClass:[UICellAccessoryMultiselect class]]) own = x.tintColor;
+  [_pick show:self.selected ? @"checkmark.circle.fill" : @"circle" tint:self.selected ? own : UIColor.tertiaryLabelColor label:self.selected ? @"Selected" : @"Not selected"];
+}
+// What comes and goes with editing fades, and the content slides.
+- (void)simEditingChanged {
+  BOOL any = NO;
+  for (UICellAccessory *x in _accessories) any |= x.displayedState != UICellAccessoryDisplayedStateAlways;
+  if (!any) return;
+  CGRect was = self.contentView.frame, line = _line.frame;
+  NSArray *old = [_extras arrayByAddingObjectsFromArray:_leads];
+  [UIView performWithoutAnimation:^{
+    self.accessories = self->_accessories;
+    [self layoutIfNeeded];
+  }];
+  CGRect is = self.contentView.frame, line2 = _line.frame;
+  NSMutableArray<UIView *> *new = [[_extras arrayByAddingObjectsFromArray:_leads] mutableCopy];
+  if (_grip) [new addObject:_grip];
+  [new removeObjectsInArray:old];  // custom views stay
+  [UIView performWithoutAnimation:^{ self.contentView.frame = was; self->_line.frame = line; for (UIView *v in new) v.alpha = 0; }];
+  [UIView animateWithDuration:0.3 animations:^{ self.contentView.frame = is; self->_line.frame = line2; for (UIView *v in new) v.alpha = 1; }];
+}
+- (void)simDrag:(UITouch *)t {
+  UICollectionView *c = self.simCollection;
+  CGPoint q = [t locationInView:c];
+  if (t.phase == UITouchPhaseBegan) {
+    CGPoint m = [c convertPoint:self.center fromView:self.superview];
+    _held = CGPointMake(m.x, m.y - q.y);  // rows only go up and down
+    NSIndexPath *p = [c indexPathForCell:self];
+    if (p) [c beginInteractiveMovementForItemAtIndexPath:p];
+  } else if (t.phase == UITouchPhaseMoved) [c updateInteractiveMovementTargetPosition:CGPointMake(_held.x, q.y + _held.y)];
+  else if (t.phase == UITouchPhaseEnded) [c endInteractiveMovement];
+  else if (t.phase == UITouchPhaseCancelled) [c cancelInteractiveMovement];
+}
+- (CGFloat)simLead {
+  CGFloat x = 0;
+  for (UIView *v in _leads) x += [v isKindOfClass:[SIMAccessoryButton class]] ? kLead : v.bounds.size.width + 12;
+  return x;
+}
 - (CGFloat)simContentWidth:(CGFloat)w {
+  w -= [self simLead];
   for (UIView *v in _extras) w -= v == _arrow ? 35 : v.bounds.size.width + 10;
-  return _extras.count ? w - 10 : w;
+  if (_grip) w -= kGrip - 2;
+  return _extras.count || _grip ? w - 10 : w;
 }
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)a {
   if (!a.simSelfHeight || a.simSelfWidth) return [super preferredLayoutAttributesFittingAttributes:a];
@@ -248,6 +366,7 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
   BOOL on = self.selected || self.highlighted;
   _back.hidden = self.backgroundConfiguration != nil;
   _back.backgroundColor = on ? UIColor.systemGray4Color : base;
+  [self simShowPick];
 }
 - (void)setSimRow:(SIMListRow)r {
   [super setSimRow:r];
@@ -265,15 +384,22 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
   CGFloat k = UIScreen.mainScreen.scale, in = _indentationLevel * _indentationWidth, dx = -_simSwipe;
 #define PX(v) (round((v) * k) / k)
   _back.frame = CGRectOffset(b, dx, 0);
-  self.contentView.frame = CGRectMake(dx + in, 0, [self simContentWidth:b.size.width] - in, b.size.height);
+  CGFloat lead = [self simLead], at = dx;
+  self.contentView.frame = CGRectMake(dx + lead + in, 0, [self simContentWidth:b.size.width] - in, b.size.height);
+  for (UIView *v in _leads) {
+    CGSize s = v.bounds.size;
+    if ([v isKindOfClass:[SIMAccessoryButton class]]) { v.frame = CGRectMake(at + 9, 0, 44, b.size.height); at += kLead; }
+    else { v.frame = CGRectMake(PX(at + 16), PX((b.size.height - s.height) / 2), s.width, s.height); at += s.width + 12; }
+  }
   CGFloat x = b.size.width - 20 + dx;
+  if (_grip) { _grip.frame = CGRectMake(b.size.width - kGrip - 8 + dx, 0, kGrip, b.size.height); x -= kGrip - 4; }
   for (UIView *v in _extras.reverseObjectEnumerator) {
     CGSize s = v.bounds.size;
     if (v == _arrow) { v.frame = CGRectMake(PX(x - 29), PX((b.size.height - 44) / 2), 44, 44); x -= 35; continue; }
     v.frame = CGRectMake(PX(x - s.width), PX((b.size.height - s.height) / 2), s.width, s.height);
     x -= s.width + 10;
   }
-  CGFloat left = ([_content isKindOfClass:[UIListContentView class]] ? ((UIListContentView *)_content).simTextLeading : 16) + in, t = Now() ? 1 : 1 / k;
+  CGFloat left = ([_content isKindOfClass:[UIListContentView class]] ? ((UIListContentView *)_content).simTextLeading : 16) + in + lead, t = Now() ? 1 : 1 / k;
   _line.frame = CGRectMake(left + dx, b.size.height - t, MAX(0, b.size.width - left - (Now() ? 16 : 0)), t);
   [_pull simPlaceIn:b swipe:_simSwipe];
 #undef PX
@@ -312,6 +438,8 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
   if ([_content isKindOfClass:[UIListContentView class]]) { for (UIView *v in _content.subviews) if (![v isKindOfClass:[UIImageView class]]) [a addObject:v]; }
   else [a addObjectsFromArray:self.contentView.subviews];
   for (UIView *v in _extras) [a insertObject:v atIndex:MIN(1, a.count)];
+  [a insertObjects:_leads atIndexes:[NSIndexSet indexSetWithIndexesInRange:NSMakeRange(0, _leads.count)]];
+  if (_grip) [a addObject:_grip];
   if (_pull) [a addObjectsFromArray:_pull.subviews];
   return a;
 }

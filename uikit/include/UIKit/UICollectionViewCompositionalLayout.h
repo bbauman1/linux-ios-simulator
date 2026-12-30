@@ -140,8 +140,30 @@ typedef NSCollectionLayoutSection *_Nullable (^UICollectionViewCompositionalLayo
 
 #pragma mark List cells
 /// Swift apps see these as the cases of one UICellAccessory struct.
+typedef NS_ENUM(NSInteger, UICellAccessoryDisplayedState) { UICellAccessoryDisplayedStateAlways, UICellAccessoryDisplayedStateWhenEditing, UICellAccessoryDisplayedStateWhenNotEditing };
+typedef NS_ENUM(NSInteger, UICellAccessoryPlacement) { UICellAccessoryPlacementLeading, UICellAccessoryPlacementTrailing };
 @interface UICellAccessory : NSObject
 @property(nullable, nonatomic, strong) UIColor *tintColor;
+@property(nonatomic) UICellAccessoryDisplayedState displayedState;
+@property(nonatomic, getter=isHidden) BOOL hidden;  // keeps its room
+@end
+/// The next four show while editing unless told otherwise.
+@interface UICellAccessoryDelete : UICellAccessory
+/// Without one, a tap opens the row's trailing swipe actions.
+@property(nullable, nonatomic, copy) void (^actionHandler)(void);
+@end
+@interface UICellAccessoryInsert : UICellAccessory
+@property(nullable, nonatomic, copy) void (^actionHandler)(void);
+@end
+/// A handle that drags the row to another place.
+@interface UICellAccessoryReorder : UICellAccessory
+@property(nonatomic) BOOL showsVerticalSeparator;
+@end
+/// A circle, ticked when the cell is selected.
+@interface UICellAccessoryMultiselect : UICellAccessory
+@end
+@interface UICellAccessoryDetail : UICellAccessory
+@property(nullable, nonatomic, copy) void (^actionHandler)(void);
 @end
 @interface UICellAccessoryDisclosureIndicator : UICellAccessory
 @end
@@ -154,6 +176,7 @@ typedef NSCollectionLayoutSection *_Nullable (^UICollectionViewCompositionalLayo
 @end
 @interface UICellAccessoryCustomView : UICellAccessory
 - (instancetype)initWithCustomView:(UIView *)view;
+@property(nonatomic) UICellAccessoryPlacement placement;  // trailing at first
 @property(nonatomic, readonly, strong) UIView *customView;
 @end
 /// Opens and closes a branch of a section snapshot.

@@ -96,5 +96,4 @@ These need the custom compiler:
 These could be added here:
 
 - `@objc` methods of generic classes, and `@objc optional` requirements in an app's own protocols.
-- Section snapshots (`NSDiffableDataSourceSectionSnapshot`) for outline lists.
 - `async` versions of methods with a completion handler.
