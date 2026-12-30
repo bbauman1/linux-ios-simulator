@@ -1,21 +1,6 @@
 {
- "waiting": [
-  {
-   "pr": 266,
-   "branch": "glass/bottom-bar",
-   "sha": "e655746d03e8fc290f9fff620a1debd5fd7967a2",
-   "title": "Test pages for more glass looks, and tint and tab bar fixes",
-   "since": 1798608611.356412
-  }
- ],
+ "waiting": [],
  "refused": {},
- "test": {
-  "by": "50d9ced5",
-  "prs": [
-   266
-  ],
-  "since": 1798608614.9084358,
-  "beat": 1798608892.7868643
- },
+ "test": null,
  "limit": null
 }
