@@ -537,6 +537,26 @@ def picked(path, spec, model):
     return own.assembled(parts) if len(parts) > 1 else path
 
 
+# iOS 26 and later fill these evenly by a variable value, see simsymbols.c: from the top, from the side, and up.
+FILLED_EVENLY = {
+    250: ["accessibility", "circle", "circle.circle", "circle.inset.filled", "largecircle.fill.circle", "record.circle",
+          "smallcircle.fill.circle", "smallcircle.filled.circle"],
+    251: ["heart", "bolt.heart"],
+    252: ["thermometer", "thermometer.low", "thermometer.medium", "thermometer.high", "thermometer.sun", "thermometer.sun.fill",
+          "thermometer.snowflake"],
+}
+
+
+def evenly(path, kind):
+    parts = list(getattr(path, "parts", None) or [(path, 0, 0)])
+    at = 0 if kind == 252 else len(parts) - 1
+    part, layer, _ = parts[at]
+    if len(list(part.contours)) != (1 if kind == 252 else 2):
+        return path  # the parts touch: only at widths that are tried and not used, which the tests check
+    parts[at] = (part, layer, kind)
+    return own.assembled(parts)
+
+
 def source_of(text):
     base = text.split("|")[0].rstrip("!")
     return ("this project", base.split(":")[1]) if base.startswith(("own:", "soft:")) else ("Phosphor Icons 2.1.1 (MIT)", base)
@@ -631,6 +651,10 @@ def read_table():
             rule = split_rule(draw(16), share)
             if rule:
                 icons[name] = (f"{art}/{rule}", lambda w, draw=draw, rule=rule, model=split(draw(16), rule): split_like(draw(w), rule, model), *rest)
+    for kind, names in FILLED_EVENLY.items():
+        for name in names:
+            art, draw, *rest = icons[name]
+            icons[name] = (f"{art}~{kind}", lambda w, draw=draw, kind=kind: evenly(draw(w), kind), *rest)
     # Names starting with "=" are only used inside .circle and .square, and for the missing-icon picture.
     for letter in own.LETTERS:
         add("=" + letter, "=" + letter, lambda w, x=letter: own.letter(x, w), "=" + letter, False, ["own:letters"])
@@ -653,8 +677,8 @@ def encode(path):
     parts = getattr(path, "parts", None) or [(path, 0, 0)]
     lengths = [sum(1 for _ in part) for part, _, _ in parts]
     assert sum(lengths) == len(verbs)
-    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), len(parts) if len(parts) > 1 else 0) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
-    if len(parts) > 1:
+    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), len(parts) if len(parts) > 1 or parts[0][2] else 0) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
+    if len(parts) > 1 or parts[0][2]:
         for i, (length, (_, layer, step)) in enumerate(zip(lengths, parts)):
             raw += struct.pack("<HBB", length, layer | (0x80 if i == 0 and path.sign else 0), step)
     return raw + b"\0" * (-len(raw) % 2)
@@ -737,6 +761,7 @@ def main():
         flags = int(stand_in)
         share = LAYERS.get(name, (1, 0, 0))
         flags |= (share[2] > share[1]) << 15  # the layer behind takes the third colour
+        flags |= name.startswith(("battery.25", "battery.50", "battery.75")) << 14  # colours the other way round before iOS 26
         plain = name.removeprefix("=")
         checked = name in measured or name.startswith("=") and enclosed
         for i, shape in enumerate(SHAPES):
