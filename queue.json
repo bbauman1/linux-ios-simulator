@@ -41,6 +41,13 @@
    "sha": "313a870d44f3f9d59261d27de5eeb7f967e4f80f",
    "title": "Move finished pictures of layers, blurs that follow a mask, outlined text",
    "since": 1798620217.3862357
+  },
+  {
+   "pr": 324,
+   "branch": "metal/compressed",
+   "sha": "1add2a7c8752b352092066694a45613c45c3fda8",
+   "title": "Compressed Metal textures, and SwiftUI animations for one closure",
+   "since": 1798620279.8689044
   }
  ],
  "refused": {},
