@@ -3,7 +3,7 @@
 # usage: scripts/build.sh <build folder>     Result: <build folder>/lib, simrewrite and selectors.json
 # Needs: Swift 6.3.3 (SWIFT_USR, default /opt/swift/usr), clang, cmake, ninja, the GNUstep runtime (GNUSTEP, made by
 # uikit/scripts/setup-runtime.sh), frameworks/ built (FRAMEWORKS), and the built renderer and symbols (RENDERING, SYMBOLS: folders with include/ and lib/).
-# Optional: a SwiftUI build (SWIFTUI), for Combine and UIHostingController.
+# Also a SwiftUI build (SWIFTUI), for Combine and UIHostingController. Its Combine has to be there; the rest is optional.
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd); root=$(dirname "$here")
 mkdir -p "$1"; build=$(realpath "$1"); gen=$build/generated; stage=$build/headers; lib=$build/lib
@@ -26,8 +26,8 @@ fi
 # CoreGraphics and the other system modules
 cp -ru "${FRAMEWORKS:-/mnt/project-files/frameworks/lib}"/* "$lib/"
 swiftui=${SWIFTUI:-/mnt/project-files/swiftui/lib}
-# ImageResource and ColorResource. The folder may have no SwiftUI yet.
-for f in DeveloperToolsSupport.swiftmodule libDeveloperToolsSupport.so; do [ ! -f "$swiftui/$f" ] || cmp -s "$swiftui/$f" "$lib/$f" || cp "$swiftui/$f" "$lib/"; done
+# ImageResource and ColorResource, and Combine. The folder may have no SwiftUI yet.
+for f in DeveloperToolsSupport.swiftmodule libDeveloperToolsSupport.so Combine.swiftmodule libCombine.so; do [ ! -f "$swiftui/$f" ] || cmp -s "$swiftui/$f" "$lib/$f" || cp "$swiftui/$f" "$lib/"; done
 
 export PATH=$swift/bin:$PATH
 cmake -S "$here" -B "$build/objc" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
