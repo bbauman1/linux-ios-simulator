@@ -3032,7 +3032,7 @@ static void pictures_by_rows() {
     uint32_t seed = 11;
     auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
     int most = 0;
-    for (int scene = 0; scene < 60; scene++) {
+    for (int scene = 0; scene < 120; scene++) {
         std::vector<uint8_t> px, pixels[2];
         seed = 104729 * (scene + 1);
         const bool clear = scene % 3 != 0;
@@ -3044,6 +3044,15 @@ static void pictures_by_rows() {
         for (int y = 0; y < 30; y++) for (int x = 10; x < 13; x++) std::memcpy(&px[(size_t)(y * 24 + x) * 4], &px[(size_t)(y * 24 + 10) * 4], 4);  // the part that stretches
         if (scene % 4 == 1) for (int y = 9; y < 12; y++) std::memset(&px[(size_t)(y * 24 + 10) * 4], 0, 12);  // nothing in the middle, as in an outline
         SrImage *i = sr_image_create_rgba(px.data(), 24, 30, 24 * 4, true, 1);
+        std::vector<uint8_t> other(px.size());
+        if (scene % 5 == 2) {  // red and blue the other way round
+            SrContext *c = sr_context_create_bitmap_on(other.data(), 24, 30, 24 * 4, SR_PIXELS_BGRA, 1);
+            sr_context_draw_image(c, i, sr_rect(0, 0, 24, 30));
+            sr_release(i);
+            i = sr_context_copy_image(c);
+            sr_release(c);
+        }
+        const bool anywhere = scene >= 60;  // between columns too, stretched, and tinted
         const uint32_t start = seed;
         for (int direct = 0; direct < 2; direct++) {
             seed = start;
@@ -3060,8 +3069,13 @@ static void pictures_by_rows() {
                     sr_release(round);
                 }
                 if (any(0, 1) < .3) sr_context_set_alpha(c, any(.2, 1));
-                const double x = std::floor(any(-20, 450)), y = any(-20, 450);
-                if (any(0, 1) < .4) sr_context_draw_image(c, i, sr_rect(x, y, 24, 30));
+                const double x = anywhere ? any(-20, 450) : std::floor(any(-20, 450)), y = any(-20, 450);
+                if (anywhere) {
+                    const double kind = any(0, 1), across = any(24, 90), down = any(30, 130);
+                    const SrRect r = kind < .3 ? sr_rect(x, y, 24, 30) : kind < .4 ? sr_rect(std::floor(x), std::floor(y), 24, 30) : sr_rect(x, y, across, down);
+                    if (step % 3) sr_context_draw_image(c, i, r);
+                    else sr_context_draw_image_tinted(c, i, r, sr_rgba(any(0, 1), any(0, 1), any(0, 1), any(.3, 1)));
+                } else if (any(0, 1) < .4) sr_context_draw_image(c, i, sr_rect(x, y, 24, 30));
                 else sr_context_draw_image_nine(c, i, 12, 10, 15, 11, sr_rect(x, y, std::floor(any(30, 200)), any(35, 120)));
                 sr_context_restore(c);
             }

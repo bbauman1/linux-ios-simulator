@@ -304,11 +304,37 @@ struct ProgressBody: View {
             }
         } else {
             VStack(spacing: 8) {
-                Circle().stroke(tint ?? AnyShapeStyle(Color.secondary), style: StrokeStyle(lineWidth: 2.5, lineCap: .round, dash: [3, 4])).frame(width: 20, height: 20)
+                Spinner()
                     .accessible { $0.element = .ignoreChildren; $0.role = "progressIndicator"; $0.value = text }
                 configuration.label
             }
         }
+    }
+}
+/// Eight spokes that light up one after the other, once around in a second. The numbers are those of UIKit's
+/// `UIActivityIndicatorView`, measured on iOS 18.
+struct Spinner: View {
+    @Environment(\.tint) private var tint
+    @Environment(\.controlSize) private var controlSize
+    var body: some View {
+        let isLarge = controlSize == .large || controlSize == .extraLarge, side: CGFloat = isLarge ? 37 : 20
+        // The large one is a little smaller than its frame, and not in the middle.
+        let radius: CGFloat = isLarge ? 17.5 : 10, shift: CGFloat = isLarge ? -1 : 0
+        ZStack {
+            Color.clear
+            ForEach(0..<8, id: \.self) { spoke in
+                Capsule().fill(tint ?? AnyShapeStyle(Color.gray)).frame(width: radius * 0.25, height: radius * 0.67)
+                    .offset(y: radius * -0.665).rotationEffect(.degrees(Double(spoke) * 45)).offset(x: shift, y: shift)
+                    .effect { $0.spoke = spoke; $0.opacity = Self.opacity(of: spoke) }
+            }
+        }
+        .frame(width: side, height: side)
+    }
+    /// The newest spoke fades until the next one lights up, down to what the oldest ones show. Without a time, as in pictures
+    /// for tests, it stands still.
+    nonisolated static func opacity(of spoke: Int, at time: Double? = nil) -> Double {
+        let turn = time.map { Int($0 * 32) & 31 } ?? 24
+        return max(0.283, 0.876 - 0.1475 * (Double((turn / 4 - spoke + 8) % 8) + Double(turn % 4) / 4))
     }
 }
 /// The progress through a range of time.
