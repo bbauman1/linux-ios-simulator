@@ -5,6 +5,8 @@ import Foundation
 private final class More: NSObject, @unchecked Sendable {
   let custom: SpaceDefinition?, icc: [UInt8]?
   init(_ custom: SpaceDefinition?, _ icc: [UInt8]?) { self.custom = custom; self.icc = icc }
+  override func isEqual(_ other: Any?) -> Bool { (other as? More).map { $0.custom == custom && $0.icc == icc } ?? false }
+  override var hash: Int { icc?.count ?? 0 }
 }
 private let wide: SpaceDefinition = { var d = SpaceDefinition.srgb; d.isExtended = true; return d }()
 private func make(_ model: CGColorSpaceModel, _ name: String?, _ definition: SpaceDefinition?, _ more: More?) -> CGColorSpace {
@@ -43,4 +45,21 @@ extension CGColorSpace {
 }
 extension _CGColorSpaceMaking where Self: CGColorSpace {
   init(_ model: CGColorSpaceModel, _ custom: SpaceDefinition?, icc: [UInt8]? = nil) { self = unsafeDowncast(make(model, nil, custom, More(custom, icc)), to: Self.self) }
+}
+extension CGColor {
+  /// As in frameworks/Sources/CoreGraphics/Color.swift. Nil only for patterns.
+  func _converted(to target: CGColorSpace) -> CGColor? {
+    guard let space = colorSpace, let values = components else { return nil }
+    if target == space { return self }
+    guard target.model != .pattern, space.model != .pattern else { return nil }
+    func made(_ numbers: [CGFloat]) -> CGColor? { CGColor(colorSpace: target, components: numbers) }
+    let plain = SpaceDefinition.srgb, c = _simComponents.enumerated().map { CGFloat($0 < 3 ? min(max($1, 0), 1) : $1) }
+    if target.model == .cmyk { let most = max(c[0], c[1], c[2]); return made(most == 0 ? [0, 0, 0, 1, c[3]] : c[0..<3].map { 1 - $0 / most } + [1 - most, c[3]]) }
+    if target.model == .monochrome, target.definition == nil { return made([c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, c[3]]) }
+    guard let to = target.definition, to.kind != plain.kind || to.curves != plain.curves || to.toXYZ != plain.toXYZ || to.isExtended else { return made(c) }
+    // Straight from the first space, so that colors which sRGB can't show stay what they are.
+    let from = space.model == .rgb || space.model == .lab || space.model == .XYZ ? space.definition : nil
+    let xyz = from?.xyz(values.map(Double.init)) ?? plain.xyz(c.map(Double.init))
+    return made(to.values(xyz).map { CGFloat($0) } + [c[3]])
+  }
 }
