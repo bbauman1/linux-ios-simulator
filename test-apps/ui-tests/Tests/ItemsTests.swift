@@ -37,7 +37,7 @@ final class ItemsTests: XCTestCase {
     }
 
     func testSwipeToDelete() {
-        app.staticTexts["Item 1"].swipeLeft()
+        app.cells.containing(.staticText, identifier: "Item 1").element.swipeLeft()
         app.buttons["Delete"].tap()
         XCTAssertTrue(app.staticTexts["Item 1"].waitForNonExistence(timeout: 3))
         XCTAssertTrue(app.staticTexts["Item 2"].exists)

@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /home/claude/tapsim/.sim/build/simbuild/x86_64-unknown-linux-gnu/release/simbuild tool compile-manifest --compiler swiftc -- "$@"

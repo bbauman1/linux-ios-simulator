@@ -842,11 +842,51 @@ static void AddDetails(NSMutableDictionary *d, UIView *v, UIWindow *w, CGRect f)
   else if ([v isKindOfClass:[UIControl class]]) selected |= ((UIControl *)v).selected;
   if (selected) d[@"selected"] = @YES;
   if (v.accessibilityTraits & UIAccessibilityTraitNotEnabled) d[@"enabled"] = @NO;
+  if (d[@"label"] == NSNull.null && v.accessibilityLabel) d[@"label"] = v.accessibilityLabel;  // it has parts of its own too
   if (!Reaches(v, w, f)) d[@"hittable"] = @NO;
+  // The rest is what Apple's simulator was seen to report to tests.
+  if ([v isKindOfClass:[UISlider class]] && [d[@"value"] isEqual:[NSString stringWithFormat:@"%g", ((UISlider *)v).value]]) {
+    UISlider *s = (id)v;
+    float room = s.maximumValue - s.minimumValue;
+    d[@"value"] = [NSString stringWithFormat:@"%d%%", room > 0 ? (int)roundf((s.value - s.minimumValue) / room * 100) : 0];
+  } else if ([v isKindOfClass:[UIActivityIndicatorView class]]) {
+    BOOL turns = ((UIActivityIndicatorView *)v).animating;
+    if (!v.accessibilityLabel) d[@"label"] = turns ? @"In progress" : @"Progress halted";
+    if (!v.accessibilityValue) d[@"value"] = turns ? @"1" : @"0";
+  } else if ([v isKindOfClass:[UITabBar class]]) d[@"label"] = v.accessibilityLabel;
+  else if ([v isKindOfClass:[UILabel class]] && v.userInteractionEnabled) {
+    for (UIGestureRecognizer *g in v.gestureRecognizers) if (g.enabled && [g isKindOfClass:[UITapGestureRecognizer class]]) d[@"type"] = @"button";
+  } else if ([v.superview isKindOfClass:[UITableViewCell class]] && [v.accessibilityLabel isEqual:@"chevron"]) d[@"enabled"] = @NO;
   if (said) {
     NSDictionary *more = [NSJSONSerialization JSONObjectWithData:[said dataUsingEncoding:NSUTF8StringEncoding] options:0 error:NULL];
     if ([more isKindOfClass:[NSDictionary class]]) [d addEntriesFromDictionary:more];
   }
+}
+static NSDictionary *Element(UIView *v, UIWindow *w);
+// An element that is not in a window, moved to where it would be.
+static NSDictionary *Moved(NSDictionary *d, CGPoint by) {
+  NSMutableDictionary *m = [d mutableCopy];
+  NSArray<NSNumber *> *f = d[@"frame"];
+  m[@"frame"] = @[ Rounded(f[0].doubleValue + by.x), Rounded(f[1].doubleValue + by.y), f[2], f[3] ];
+  m[@"hittable"] = @NO;
+  [m removeObjectForKey:@"activationPoint"];
+  NSMutableArray *kids = [NSMutableArray new];
+  for (NSDictionary *k in d[@"children"]) [kids addObject:Moved(k, by)];
+  m[@"children"] = kids;
+  return m;
+}
+// Tests see all rows of a table, not only the ones on the screen. (A collection view tells only of the cells it has.)
+static void AddRows(NSMutableArray *kids, UITableView *t, UIWindow *w) {
+  NSUInteger before = kids.count;
+  [t simEachRowElsewhere:^(UITableViewCell *c, CGRect row) {
+    CGPoint o = [t convertPoint:row.origin toView:w];
+    [kids addObject:Moved(Element(c, (UIWindow *)c), o)];
+  }];
+  if (kids.count == before) return;
+  [kids sortWithOptions:NSSortStable usingComparator:^(NSDictionary *a, NSDictionary *b) {
+    CGFloat d = [a[@"frame"][1] doubleValue] - [b[@"frame"][1] doubleValue];
+    return fabs(d) < 1 ? NSOrderedSame : d < 0 ? NSOrderedAscending : NSOrderedDescending;
+  }];
 }
 static NSDictionary *Element(UIView *v, UIWindow *w) {
   NSMutableArray *kids = [NSMutableArray new];
@@ -863,7 +903,10 @@ static NSDictionary *Element(UIView *v, UIWindow *w) {
       while (i > 0 && Before(r, [shown[i - 1] convertRect:shown[i - 1].bounds toView:w])) i--;
       [shown insertObject:s atIndex:i];
     }
-  for (UIView *s in shown) [kids addObject:Element(s, w)];
+  // The title under a tab's picture is the tab's own label, and no text for tests.
+  BOOL tab = gFull && [v isKindOfClass:NSClassFromString(@"_UITabBarButton")];
+  for (UIView *s in shown) if (!tab || ![s isKindOfClass:[UILabel class]]) [kids addObject:Element(s, w)];
+  if (gFull && [v isKindOfClass:[UITableView class]]) AddRows(kids, (UITableView *)v, w);
   CGRect f = [v convertRect:v.simAccessibilityRect toView:w];
   id none = [NSNull null];
   BOOL leaf = v.isAccessibilityElement;

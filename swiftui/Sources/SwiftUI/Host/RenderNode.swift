@@ -291,6 +291,48 @@ struct DrawingStep {
         copy.children = children.map { $0.scaled(x, y, around: c) }
         return copy
     }
+    /// The elements the way Apple's simulator was seen to report them to UI tests, where that differs from what a screen reader gets.
+    static func forTests(_ all: [Self], inRow: Bool = false) -> [Self] {
+        var result = all.map { one in
+            var one = one
+            let type = one.details?.type
+            switch one.role {
+            case "button", "link", "radioButton":
+                // Only a row's button has its texts as elements of their own.
+                one.children = inRow ? forTests(one.children, inRow: true) : []
+                return one
+            case "switch" where one.children.isEmpty:
+                // The row and the switch in it are both switches.
+                if let label = one.label { one.children = [Self(role: "staticText", label: label, frame: one.frame)] }
+                let width = min(51, one.frame[2]), height = min(31, one.frame[3])
+                var knob = Self(role: "switch", value: one.value, frame: [one.frame[0] + one.frame[2] - width, one.frame[1] + (one.frame[3] - height) / 2, width, height], enabled: one.enabled)
+                if one.details?.hittable == false { knob.cover() }
+                one.children.append(knob)
+                return one
+            case "stepper":
+                // It has the title as its label. Its buttons go by their pictures on iOS 18.
+                let texts = one.children.filter { $0.role == "staticText" }
+                if one.label == nil, !texts.isEmpty { one.label = texts.compactMap(\.label).joined(separator: ", ") }
+                one.children.removeAll { $0.role == "staticText" }
+                for index in one.children.indices where one.children[index].identifier == nil { one.children[index].identifier = ["Increment": "add", "Decrement": "remove"][one.children[index].label ?? ""] }
+            default: break
+            }
+            if type == "collectionView" {
+                // A list has no cells for rows that are out of sight.
+                let (top, bottom) = (one.frame[1], one.frame[1] + one.frame[3])
+                one.children.removeAll { $0.details?.type == "cell" && ($0.frame[1] >= bottom || $0.frame[1] + $0.frame[3] <= top) }
+            }
+            one.children = forTests(one.children, inRow: inRow || type == "cell")
+            return one
+        }
+        // A bar comes before the page under it.
+        if let bar = result.firstIndex(where: { $0.details?.type == "navigationBar" }), bar > 0 {
+            let bars = result.filter { $0.details?.type == "navigationBar" }
+            result.removeAll { $0.details?.type == "navigationBar" }
+            result.insert(contentsOf: bars, at: 0)
+        }
+        return result
+    }
     /// Something else takes the touches on it.
     mutating func cover() {
         details = details ?? .init()

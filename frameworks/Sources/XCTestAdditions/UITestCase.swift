@@ -25,6 +25,7 @@ open class XCUITestCase: XCTestCase, @unchecked Sendable {
     Activities.start = Date()
     Activities.depth = 0
     super.perform(run)
+    ExpectedFailures.endAll()
     Self.current = nil
   }
   open override func addTeardownBlock(_ block: @escaping () -> Void) {
@@ -40,6 +41,7 @@ open class XCUITestCase: XCTestCase, @unchecked Sendable {
     current.recordFailure(withDescription: words, inFile: "\(file)", atLine: Int(line), expected: true)
   }
   open override func recordFailure(withDescription words: String, inFile file: String, atLine line: Int, expected: Bool) {
+    if ExpectedFailures.take(words, file, line, expected) { return }
     let goesOn = goesOn
     self.goesOn = true  // XCTest would end the program with a crash
     super.recordFailure(withDescription: words, inFile: file, atLine: line, expected: expected)
