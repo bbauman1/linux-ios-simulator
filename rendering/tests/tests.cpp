@@ -3967,6 +3967,7 @@ static void backdrop_in_a_fade() {
     }
 }
 int main() {
+    sr_fonts_prepare();  // the first tests with text wait for it
     ios_font_names();
     display_p3();
     paths();

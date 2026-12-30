@@ -13,6 +13,7 @@ import Foundation
 /// Under the viewer, which sets SIMLINK_SOCKET, the app runs live instead. See LiveHost.swift.
 @_cdecl("swiftui_sim_host_install")
 public func installHost() {
+    sr_fonts_prepare()
     MainActor.assumeIsolated { AppHost.run = { ProcessInfo.processInfo.environment["SIMLINK_SOCKET"] == nil ? FlowRunner(makeRootView: $0).run() : LiveHost(makeRootView: $0).run() } }
 }
 

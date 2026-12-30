@@ -381,6 +381,9 @@ SR_API int32_t sr_fonts_register_directory(const char *path);  // recursive
 // draw differently, get Japanese, Korean, traditional or simplified shapes (the default). It also decides how words are hyphenated.
 SR_API void sr_fonts_set_language(const char *bcp47);
 SR_API int32_t sr_fonts_register_data(const void *data, size_t length);
+// Looks through the installed fonts on another thread, which takes about 40 ms with many of them. The first use of a font does it
+// otherwise. For hosts, as early as possible.
+SR_API void sr_fonts_prepare(void);
 SR_API bool sr_font_family_exists(const char *family);
 SR_API void sr_fonts_visit_families(void (*visit)(void *user, const char *family), void *user);
 
