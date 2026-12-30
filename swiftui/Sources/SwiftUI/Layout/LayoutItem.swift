@@ -5,6 +5,9 @@ public protocol LayoutValueKey {
     static var defaultValue: Value { get }
 }
 
+/// What the containers around an item want to know of it. Every wrapper takes these over from what it wraps, so all that few
+/// items have is in a box of its own.
+@dynamicMemberLookup
 struct ItemTraits {
     var layoutPriority = 0.0
     var zIndex = 0.0
@@ -12,11 +15,26 @@ struct ItemTraits {
     /// The ends of a stack that a spacer takes up. Like the spacer itself, they need no gap to their neighbours.
     var spacerEdges: Edge.Set = []
     var isImage = false
-    /// Set for the page of a tab: hides and shows it.
-    var visibility: VisibilityScope?
+    /// Something to press, unlike plain text, which gets tighter glass in a bar.
+    var isButton = false
     /// Set for text: its extra space between lines, which also separates stacked texts.
     var textLeading: CGFloat?
     var top: TextEdge?, bottom: TextEdge?
+
+    private final class Box { var traits: RareTraits; init(_ traits: RareTraits) { self.traits = traits } }
+    private var box: Box?
+    subscript<T>(dynamicMember path: WritableKeyPath<RareTraits, T>) -> T {
+        get { box?.traits[keyPath: path] ?? RareTraits.none[keyPath: path] }
+        _modify {
+            if box == nil { box = Box(.none) } else if !isKnownUniquelyReferenced(&box) { box = Box(box!.traits) }
+            yield &box!.traits[keyPath: path]
+        }
+    }
+}
+struct RareTraits {
+    nonisolated(unsafe) static let none = RareTraits()
+    /// Set for the page of a tab: hides and shows it.
+    var visibility: VisibilityScope?
     var tag: AnyHashable?
     var buttonRole: ButtonRole?
     var layoutValues: [ObjectIdentifier: Any] = [:]
@@ -29,8 +47,6 @@ struct ItemTraits {
     var hasNoGlass = false
     /// In a bar, the buttons before and after it are on separate pieces of glass.
     var splitsBarGlass = false
-    /// Something to press, unlike plain text, which gets tighter glass in a bar.
-    var isButton = false
     /// In a bar, its glass is hidden while its menu lies there.
     var isUnderMenu = false
     var section: SectionTrait?
@@ -106,7 +122,9 @@ struct RenderContext {
 class LayoutItem {
     let id: Int
     var traits = ItemTraits()
-    private var sizes: [ProposedViewSize: (size: CGSize, version: Int?)] = [:]
+    /// The sizes that were worked out. Most items are asked for one or two, which need no dictionary.
+    private struct Known { let proposal: ProposedViewSize, size: CGSize, version: Int? }
+    private var first: Known?, second: Known?, others: [ProposedViewSize: Known] = [:]
     /// Counts up when rows of a lazy container turn out to have other heights than assumed. Sizes that depend on them are then
     /// worked out again.
     static var rowsVersion = 0
@@ -115,12 +133,14 @@ class LayoutItem {
     init(id: Int) { self.id = id }
 
     final func size(_ proposal: ProposedViewSize) -> CGSize {
-        if let known = sizes[proposal], known.version == nil || known.version == Self.rowsVersion {
+        let known = first?.proposal == proposal ? first : second?.proposal == proposal ? second : others.isEmpty ? nil : others[proposal]
+        if let known, known.version == nil || known.version == Self.rowsVersion {
             if known.version != nil { Self.dependsOnRows = true }
             return known.size
         }
         let (size, depends) = Self.noticingRows { computeSize(proposal) }
-        sizes[proposal] = (size, depends ? Self.rowsVersion : nil)
+        let new = Known(proposal: proposal, size: size, version: depends ? Self.rowsVersion : nil)
+        if first == nil || first?.proposal == proposal { first = new } else if second == nil || second?.proposal == proposal { second = new } else { others[proposal] = new }
         return size
     }
     /// Runs `work` and tells whether it depends on rows of a lazy container.
