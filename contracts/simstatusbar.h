@@ -52,7 +52,7 @@ static inline SrPath *sim__box(double x, double y, double w, double h, double r)
     return p;
 }
 
-/// An iPad's bar, from iOS 18.0 on an 11-inch iPad Pro: time and date at the left, the dots for several windows in the middle.
+/// An iPad's bar, from iOS 18.0 on an 11-inch iPad Pro: time and date at the left, upright the dots for several windows in the middle.
 static inline bool sim_status_bar_is_pad(double width, double safe_top) { return width >= 700 && safe_top > 0 && safe_top < 40; }
 static inline void sim__status_text(SrContext *c, SrFont *font, SrColor ink, const char *text, double x, double foot) {
     SrTextAttributes a = sr_text_attributes_default();
@@ -82,7 +82,8 @@ static inline void sim__status_bar_draw_pad(SrContext *c, double width, bool lig
     sr_release(font);
 
     sr_context_set_fill_color(c, sr_rgba(v, v, v, 0.4));
-    for (int i = -1; i <= 1; i++) sim__fill(c, sim__box(width / 2 + 8 * i - 2.5, 9.5, 5, 5, 2.5));
+    // Sideways there are no dots. The widest iPad is 1032 points wide upright.
+    if (width < 1040) for (int i = -1; i <= 1; i++) sim__fill(c, sim__box(width / 2 + 8 * i - 2.5, 9.5, 5, 5, 2.5));
 
     sr_context_set_fill_color(c, ink);
     const double bars[4] = {4.5, 6, 8, 10};
@@ -188,8 +189,8 @@ static inline void sim_status_bar_draw(SrContext *c, double width, double safe_t
 /// `light` is for a dark page. Devices with a home button have a `safe_bottom` of 0, and no such bar.
 static inline void sim_home_indicator_draw(SrContext *c, double width, double height, double safe_bottom, int ios, bool light) {
     if (ios >= 27 || safe_bottom <= 0) return;
-    if (fmin(width, height) >= 700) {  // Measured upright on an 11-inch iPad Pro, where it stays black. Sideways is a guess.
-        double v = light ? 1 : 0, long_side = floor(width * 0.3275);
+    if (fmin(width, height) >= 700) {  // Measured on an 11-inch iPad Pro, where it stays black.
+        double v = light ? 1 : 0, long_side = floor(width * (width > height ? 0.26 : 0.3275));
         SrPath *bar = sr_path_create();
         sr_path_add_corner_rect(bar, sr_rect((width - long_side) / 2, height - 13, long_side, 5.5), 2.75, SR_CORNER_ALL, SR_CORNER_CIRCULAR);
         sr_context_save(c);

@@ -122,7 +122,7 @@ extension VerticalEdge {
 
 public struct MenuOrder: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), priority = Self(name: "priority"), fixed = Self(name: "fixed") }
 extension View {
-    nonisolated public func menuOrder(_ order: MenuOrder) -> some View { self }
+    nonisolated public func menuOrder(_ order: MenuOrder) -> some View { environment(\.menuOrder, order) }
     /// Every width of the system font is drawn as the standard one.
     nonisolated public func fontWidth(_ width: Font.Width?) -> some View { self }
 }

@@ -185,7 +185,7 @@ extension View {
     nonisolated public func alignmentGuide(_ guide: VerticalAlignment, computeValue: @escaping (ViewDimensions) -> CGFloat) -> some View { modifyItems { GuideItem($0, id: $1, env: $2, key: guide.key, value: computeValue) } }
     nonisolated public func layoutPriority(_ value: Double) -> some View { trait { $0.layoutPriority = value } }
     nonisolated public func zIndex(_ value: Double) -> some View { trait { $0.zIndex = value } }
-    nonisolated public func tag<V: Hashable>(_ tag: V) -> some View { trait { $0.tag = AnyHashable(tag) } }
+    nonisolated public func tag<V: Hashable>(_ tag: V) -> some View { EnvironmentModifierView(content: self, key: \EnvironmentValues.sidebarChosen, value: 0, isSame: { _ in false }, apply: { $0 = $0.choosing(tag) }).trait { $0.tag = AnyHashable(tag) } }
     nonisolated public func layoutValue<K: LayoutValueKey>(key: K.Type, value: K.Value) -> some View { trait { $0.layoutValues[ObjectIdentifier(key)] = value } }
 }
 

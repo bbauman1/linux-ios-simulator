@@ -8,26 +8,30 @@ enum TopTabsLook {
 }
 struct TopTabs<Pages: View>: View {
     let labels: [TabItemKey.Item], current: Int, isHidden: Bool, showsSidebar: Bool
+    /// Whether the sidebar lies over the page, as in a window that is higher than wide. There it closes once a tab is chosen.
+    let covers: Bool
     /// Nil without a sidebar.
     let setSidebar: (@MainActor (Bool) -> Void)?, select: @MainActor (Int) -> Void, pages: Pages
+    @State private var closed: Set<Int> = []
     @Environment(\.usesGlass) private var usesGlass
 
     var body: some View {
         ZStack(alignment: .topLeading) {
-            pages.safeAreaPadding(.top, isHidden || showsSidebar ? 0 : TopTabsLook.rowHeight)
-                .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: false) }
-                .padding(.leading, showsSidebar ? TopTabsLook.sidebarWidth : 0)
+            // The page reaches under the sidebar, and keeps the room of the row with the tabs.
+            pages.safeAreaPadding(EdgeInsets(top: isHidden ? 0 : TopTabsLook.rowHeight, leading: showsSidebar && !covers ? TopTabsLook.sidebarWidth : 0, bottom: 0, trailing: 0))
             if !isHidden, !showsSidebar {
                 bar.frame(maxWidth: .infinity).padding(.top, 5).frame(height: TopTabsLook.rowHeight, alignment: .top).transition(.opacity)
             }
+            if showsSidebar, covers { ColumnShade { setSidebar?(false) } }
             if showsSidebar {
                 sidebar.frame(width: TopTabsLook.sidebarWidth).frame(maxHeight: .infinity)
+                    .background { Rectangle().fill(Material.thick).ignoresSafeArea() }
                     .modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: true) }.transition(.move(edge: .leading))
             }
         }
     }
-    private func toggleButton(_ new: Bool) -> some View {
-        Button { setSidebar?(new) } label: { Image(systemName: "sidebar.leading").imageScale(.large).accessibilityLabel("Toggle sidebar") }.accessibilityIdentifier("ToggleSidebar")
+    private var openButton: some View {
+        Button { setSidebar?(true) } label: { Image(systemName: "sidebar.leading").imageScale(.large).accessibilityLabel("Toggle sidebar") }.accessibilityIdentifier("ToggleSidebar")
     }
     /// Those in the capsule. A section has one tab there, which opens its first page, and search comes last.
     private var shownTabs: [Int] {
@@ -37,7 +41,7 @@ struct TopTabs<Pages: View>: View {
     }
     private var bar: some View {
         HStack(spacing: 0) {
-            if setSidebar != nil { toggleButton(true).buttonStyle(.plain).frame(width: 56, height: TopTabsLook.height - 8) }
+            if setSidebar != nil { openButton.buttonStyle(.plain).frame(width: 56, height: TopTabsLook.height - 8) }
             ForEach(shownTabs, id: \.self) { offset in
                 let item = labels[offset], isChosen = offset == current || item.section.map { $0.id == labels[current].section?.id } == true
                     Button { select(offset) } label: {
@@ -60,31 +64,53 @@ struct TopTabs<Pages: View>: View {
             if let last = all.last, last.id == tab.element.section?.id ?? 0 { all[all.count - 1].rows.append(tab.offset) } else { all.append((tab.element.section?.id ?? 0, tab.element.section?.title, [tab.offset])) }
         }
         return VStack(spacing: 0) {
-            HStack { toggleButton(false); Spacer() }.foregroundStyle(TintShapeStyle()).padding(.horizontal, 16).frame(height: 44)
+            Button { setSidebar?(false) } label: {
+                TabsIcon().stroke(style: StrokeStyle(lineWidth: 1.5, lineCap: .round)).frame(width: 25, height: 19.5).frame(width: 49.5, height: 44).contentShape(Rectangle())
+            }
+            .accessibilityLabel("Hide Sidebar").foregroundStyle(TintShapeStyle())
+            .padding(.leading, 10.25).padding(.top, 3).frame(maxWidth: .infinity, alignment: .leading).frame(height: covers ? 50 : TopTabsLook.rowHeight, alignment: .top)
             ScrollView {
                 VStack(alignment: .leading, spacing: 0) {
                     ForEach(sections, id: \.id) { section in
-                        if let title = section.title { title.font(.title3.weight(.semibold)).padding(EdgeInsets(top: 20, leading: 16, bottom: 6, trailing: 16)) }
-                        ForEach(section.rows, id: \.self) { row($0) }
+                        if let title = section.title { header(title, section.id) }
+                        if !closed.contains(section.id) { ForEach(section.rows, id: \.self) { row($0) } }
                     }
                 }
                 .padding(.horizontal, 16)
             }
         }
-        .background(Color.groupedBackground)
+    }
+    private func header(_ title: AnyView, _ id: Int) -> some View {
+        Button { withAnimation(.easeInOut(duration: 0.3)) { if closed.remove(id) == nil { closed.insert(id) } } } label: {
+            HStack {
+                title.fontWeight(.medium).foregroundStyle(Color.secondary)
+                Spacer()
+                Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).rotationEffect(.degrees(closed.contains(id) ? 0 : 90)).foregroundStyle(TintShapeStyle()).frame(width: 14).accessibilityHidden(true)
+            }
+            .padding(.horizontal, 8).frame(height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).padding(.top, 10)
     }
     private func row(_ offset: Int) -> some View {
-        Button { select(offset) } label: {
-            HStack(spacing: 12) {
-                TopTabLabel(content: labels[offset].label, part: .icon).accessibilityHidden(true).frame(width: 28).foregroundStyle(offset == current ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()))
-                TopTabLabel(content: labels[offset].label, part: .title)
+        Button { select(offset); if covers { setSidebar?(false) } } label: {
+            HStack(spacing: 0) {
+                TopTabLabel(content: labels[offset].label, part: .icon).imageScale(.large).accessibilityHidden(true).frame(width: 44).foregroundStyle(TintShapeStyle())
+                TopTabLabel(content: labels[offset].label, part: .title).padding(.leading, 2).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
                 Spacer(minLength: 0)
                 labels[offset].badge?.foregroundStyle(Color.secondary).accessibilityHidden(true)
             }
-            .padding(.horizontal, 12).frame(height: 44).contentShape(Rectangle())
-            .background { if offset == current { RoundedRectangle(cornerRadius: 10).fill(Color.secondaryFill) } }
+            .padding(.trailing, 8).frame(height: 44).contentShape(Rectangle())
+            .background { if offset == current { ChosenRowBox(fill: .adaptive(0xFFFFFF, 0xFFFFFF, 1, 0.1)) } }
         }
         .buttonStyle(.plain).accessibilityValue(labels[offset].badge ?? Text(verbatim: ""))
+    }
+}
+/// A window with tabs at its top, on the button that brings them back.
+private struct TabsIcon: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path(roundedRect: rect.insetBy(dx: 0.75, dy: 0.75), cornerRadius: 2.5)
+        path.move(to: CGPoint(x: rect.midX - 4.75, y: 3.75)); path.addLine(to: CGPoint(x: rect.midX + 4.75, y: 3.75))
+        return path
     }
 }
 /// One half of a tab's label.
@@ -104,10 +130,13 @@ struct TabsPlacement: Equatable { var isAdaptable = false, start = AdaptableTabB
 private struct TabsPlacementKey: EnvironmentKey { static var defaultValue: TabsPlacement { .init() } }
 private struct TabRowKey: EnvironmentKey { static var defaultValue: CGFloat { 0 } }
 private struct TopTabsHeightKey: EnvironmentKey { static var defaultValue: CGFloat { 0 } }
+private struct TabsInSidebarKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
     var tabPlacement: TabsPlacement { get { self[TabsPlacementKey.self] } set { self[TabsPlacementKey.self] = newValue } }
     /// How much of the safe area the row with the tabs takes. A view with a bar of its own takes it back.
     var tabRow: CGFloat { get { self[TabRowKey.self] } set { self[TabRowKey.self] = newValue } }
     /// How high the row with the tabs is. The bar of a screen under it shares that row.
     var topTabsHeight: CGFloat { get { self[TopTabsHeightKey.self] } set { self[TopTabsHeightKey.self] = newValue } }
+    /// Whether a sidebar shows the tabs, so that a title fits in their row.
+    var hasTabsInSidebar: Bool { get { self[TabsInSidebarKey.self] } set { self[TabsInSidebarKey.self] = newValue } }
 }

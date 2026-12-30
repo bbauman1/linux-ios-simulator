@@ -12,9 +12,7 @@ struct CardSheet: View {
     @Environment(\.colorScheme) private var scheme
 
     var body: some View {
-        // Above a keyboard it is in the middle of all that is left, the status bar included.
-        let covered = editing?.coveredHeight ?? 0
-        GeometryReader { proxy in card(in: proxy.size).offset(y: covered > 0 ? -min(editing!.host.safeAreaInsets.top / 2, max(0, (proxy.size.height - 640) / 2)) : 0) }.avoidsKeyboard().onAppear { setFull(false) }
+        GeometryReader { proxy in card(in: proxy.size) }.onAppear { setFull(false) }
     }
     /// Nil where the content says how large it is. Measured on an 11-inch iPad with iOS 18.0: a page has the shape of A4 paper.
     private func size(in window: CGSize) -> CGSize? {
@@ -23,6 +21,12 @@ struct CardSheet: View {
         case .page: CGSize(width: min(704, window.width - 40), height: min(995.5, window.height - 40))
         default: CGSize(width: min(580, window.width - 40), height: min(640, window.height - 20))
         }
+    }
+    /// Above a keyboard it is in the middle of all that is left, the status bar included. Where it doesn't fit, it goes on behind the keyboard.
+    private func lift(_ height: CGFloat?, _ window: CGSize) -> CGFloat {
+        guard let editing, editing.coveredHeight > 0 else { return 0 }
+        let above = editing.host.size.height - editing.coveredHeight, high = height ?? 0
+        return max((above - high) / 2, 45) + high / 2 - editing.host.safeAreaInsets.top - window.height / 2
     }
     /// The heights that the card can have, from low to high. A lower card keeps its bottom edge where it is.
     private func heights(_ size: CGSize) -> [(detent: PresentationDetent, height: CGFloat)] {
@@ -45,7 +49,8 @@ struct CardSheet: View {
                 .frame(width: size?.width, height: size?.height)
                 .fixedSize(horizontal: size == nil, vertical: size == nil)
                 .overlay(alignment: .top) { if hasGrabber { Capsule().fill(Color.tertiary).frame(width: 36, height: 5).padding(.top, 5).accessibilityElement().accessibilityLabel("Sheet Grabber") } }
-                .modifyItems { CardItem($0, id: $1, env: $2, radius: radius) }
+                .modifyItems { CardItem($0, id: $1, env: $2, radius: radius, covered: editing?.coveredHeight ?? 0) }
+                .offset(y: lift(full?.height, window))
                 .offset(y: lower / 2)
                 .offset(y: isLocked ? TouchTracker.rubberBand(max(distance, 0), 300) : max(distance, 0))
                 .observePreference(PresentationSettingsKey.self) { settings = $0 }
@@ -67,13 +72,14 @@ struct CardSheet: View {
 }
 /// For what is in the card, the card is the window, and no bars of the window cover it.
 private final class CardItem: UnaryItem {
-    let radius: CGFloat
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, radius: CGFloat) { self.radius = radius; super.init(base, id: id, env: env) }
+    let radius: CGFloat, covered: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, radius: CGFloat, covered: CGFloat) { (self.radius, self.covered) = (radius, covered); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var inner = context.moved(by: rect.origin)
         let card = CGRect(origin: inner.origin, size: rect.size)
         inner.outer = context.outer ?? (context.container, context.safeArea)
         (inner.container, inner.safeArea, inner.withoutKeyboard, inner.ignoredArea) = (card, card, nil, nil)
+        if covered > 0 { inner.safeArea.size.height -= max(0, card.maxY - (context.host.size.height - covered)) }
         var node = RenderNode(id: id, frame: rect)
         node.children = [.panelShadow(id: -id, frame: node.bounds, cornerRadius: radius, strength: 0.63)] + base.render(in: node.bounds, p, inner)
         return [node]

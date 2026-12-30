@@ -48,7 +48,7 @@ struct SplitColumns: View {
         switch style {
         case .balanced: true
         case .prominentDetail: false
-        case .automatic: isSideways && !(content != nil && shown.sidebar)
+        case .automatic: isSideways
         }
     }
 
@@ -75,9 +75,7 @@ struct SplitColumns: View {
             column(openedDetail.map { AnyView($0.view.id($0.id)) } ?? detail, width: detailWidth, sizeClass: detailWidth < ColumnLook.regularWidth ? .compact : .regular, toggle: !shown.sidebar && (content == nil || !shown.content) || isCovered ? toggle : nil)
                 .padding(.leading, tiles ? taken : moves + (content != nil && shown.sidebar && isSideways ? second : 0))
             if isCovered {
-                Color.black.opacity(ColumnLook.dim).ignoresSafeArea().contentShape(Rectangle())
-                    .onTapGesture { set(content != nil && isSideways ? .doubleColumn : .detailOnly) }
-                    .accessibilityElement().accessibilityLabel("dismiss popup").transition(.opacity)
+                ColumnShade { set(content != nil && isSideways ? .doubleColumn : .detailOnly) }
             }
             if let content {
                 let place = shown.content ? (shown.sidebar ? first : 0) : -second - 1
@@ -131,6 +129,33 @@ struct SplitColumns: View {
     private func close(_ id: Int) {
         if openedDetail?.id == id { let last = openedDetail; openedDetail = nil; last?.onPop?() }
         if openedContent?.id == id { let last = openedContent; openedContent = nil; last?.onPop?() }
+    }
+}
+/// Over the page behind a column that lies on it. A tap there closes the column.
+struct ColumnShade: View {
+    let close: @MainActor () -> Void
+    var body: some View {
+        Color.black.opacity(ColumnLook.dim).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { close() }
+            .accessibilityElement().accessibilityLabel("dismiss popup").transition(.opacity)
+    }
+}
+/// Which rows of a sidebar are chosen. Their text has the tint, and is a little bolder.
+private struct SidebarChosenKey: EnvironmentKey { static var defaultValue: Set<AnyHashable>? { nil } }
+extension EnvironmentValues {
+    var sidebarChosen: Set<AnyHashable>? { get { self[SidebarChosenKey.self] } set { self[SidebarChosenKey.self] = newValue } }
+    func choosing(_ tag: @autoclosure () -> AnyHashable) -> EnvironmentValues {
+        guard let chosen = sidebarChosen, chosen.contains(tag()) else { return self }
+        var env = self
+        (env.sidebarChosen, env.foregroundStyle, env.fontWeight) = (nil, AnyShapeStyle(TintShapeStyle()), .medium)
+        return env
+    }
+}
+/// Behind the chosen row of a sidebar.
+struct ChosenRowBox: View {
+    let fill: Color
+    var body: some View {
+        RoundedRectangle(cornerRadius: 10).fill(fill)
+            .background { RoundedRectangle(cornerRadius: 9.5).fill(Color.black).padding(0.5).shadow(color: .black.opacity(0.1), radius: 12, y: 3).mask { Rectangle().padding(-30).overlay { RoundedRectangle(cornerRadius: 10).blendMode(.destinationOut) }.compositingGroup() } }
     }
 }
 extension AnyView {
@@ -232,8 +257,7 @@ struct InspectorView<Content: View, Panel: View>: View {
                 ZStack(alignment: .topLeading) {
                     content.frame(width: max(proxy.size.width - taken, 0)).frame(maxHeight: .infinity).modifyItems { ColumnItem($0, id: $1, env: $2, hasEdge: taken > 0) }
                     if shows, covers {
-                        Color.black.opacity(ColumnLook.dim).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { withAnimation(ColumnLook.motion) { isPresented.wrappedValue = false } }
-                            .accessibilityElement().accessibilityLabel("dismiss popup").transition(.opacity)
+                        ColumnShade { withAnimation(ColumnLook.motion) { isPresented.wrappedValue = false } }
                     }
                     if shows {
                         panel()

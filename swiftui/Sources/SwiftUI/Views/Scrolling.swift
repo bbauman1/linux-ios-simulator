@@ -396,7 +396,7 @@ struct ListSectionLabel<Content: View>: View {
     @Environment(\.isWideWindow) private var isWide
     var body: some View {
         if column == .sidebar, !usesGlass, style == .automatic || style == .sidebar {
-            content.font(.body).containerForeground(Color.secondary)
+            content.font(.body.weight(isHeader ? .medium : .regular)).containerForeground(Color.secondary)
         } else if usesGlass, isHeader {
             content.font(.headline).containerForeground(Color.secondary)
         } else if style == .plain {
@@ -447,7 +447,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
         let edge: CGFloat = usesGlass || !isWide ? 20 : isSidebar ? 8 : 16, look = RowLook(margin: edge, isBare: isSidebar || isMiddle, isMiddle: isMiddle, floats: columnFloats)
         let top: CGFloat = isPlain || hasSmallTitles || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         let hasTitle = title != nil, hasCards = isInset && (rowSpacing ?? 0) > 0, radius: CGFloat = usesGlass ? 26 : 10
-        ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
+        ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.sidebarChosen, isSidebar ? selection?.chosen : nil).environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass || isWide ? 16 : 20
             // On iOS 27.2 a footer at the end has no margin below it.
             let endsLow = usesGlass && groups.last?.footers.isEmpty == false
@@ -470,7 +470,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? spacing ?? 35 + 1 / 3 : spacing.map { max($0 - 17, 0) } ?? 17 + 2 / 3)
                     }
                     if isSidebar {
-                        ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11 : 21.5, leading: edge, bottom: 12.5, trailing: edge)) }
+                        ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11.75 : 22.25, leading: edge, bottom: 11.75, trailing: edge)) }
                     } else if isPlain { ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1) } else {
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20).reachingEdges(reachesEdges) : EdgeInsets(top: 17, leading: edge, bottom: 6, trailing: edge)).padding(sides) }
                     }
@@ -568,10 +568,6 @@ private struct RowsShape: Shape {
 }
 /// How rows look, apart from the list's style.
 private struct RowLook { let margin: CGFloat; /** In a column of a split view, without a background of their own. */ let isBare: Bool, isMiddle: Bool, floats: Bool }
-private struct ChosenText: ViewModifier {
-    let isOn: Bool
-    func body(content: Content) -> some View { if isOn { content.foregroundStyle(TintShapeStyle()) } else { content } }
-}
 extension EdgeInsets {
     /// Text keeps 16 points from the edge of the screen.
     fileprivate func reachingEdges(_ reaches: Bool) -> EdgeInsets { reaches ? EdgeInsets(top: top, leading: 16, bottom: bottom, trailing: 16) : self }
@@ -603,10 +599,7 @@ private struct ListRow: View {
             if deletes, asksToDelete { Text("Delete").foregroundStyle(Color.red).onTapGesture { asksToDelete = false; withAnimation { row.traits.delete?() } } }
         }
     }
-    private var chosenBox: some View {
-        RoundedRectangle(cornerRadius: 10).fill(look.floats ? Color.adaptive(0xFFFFFF, 0xFFFFFF, 0.2, 0.1) : Color.groupedCell)
-            .background { RoundedRectangle(cornerRadius: 9.5).fill(Color.black).padding(0.5).shadow(color: .black.opacity(0.1), radius: 12, y: 3).mask { Rectangle().padding(-30).overlay { RoundedRectangle(cornerRadius: 10).blendMode(.destinationOut) }.compositingGroup() } }
-    }
+    private var chosenBox: some View { ChosenRowBox(fill: look.floats ? .adaptive(0xFFFFFF, 0xFFFFFF, 0.2, 0.1) : .groupedCell) }
     var body: some View {
         let traits = row.traits
         var insets = traits.list.insets ?? (usesGlass ? EdgeInsets(top: 15, leading: isPlain ? 16 : 20, bottom: 15, trailing: isPlain ? 16 : 20) : EdgeInsets(top: 11, leading: look.margin, bottom: 11, trailing: look.margin)).reachingEdges(reachesEdges && traits.list.insets == nil)
@@ -614,7 +607,6 @@ private struct ListRow: View {
         let picks = isEditing && selection?.isMultiple == true && !traits.list.isNotSelectable, deletes = isEditing && !picks && traits.delete != nil
         let isChosen = selection.flatMap { chosen in traits.tag.map { chosen.chosen.contains($0) } } ?? false
         content(picks: picks, deletes: deletes, isChosen: isChosen)
-            .modifier(ChosenText(isOn: look.isBare && isChosen && !look.isMiddle))
             .padding(insets)
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
             .background { traits.list.background ?? AnyView(look.isBare ? Color.clear : isPlain ? Color.systemBackground : Color.groupedCell) }

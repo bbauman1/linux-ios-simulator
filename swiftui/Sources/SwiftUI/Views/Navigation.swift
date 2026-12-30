@@ -272,7 +272,8 @@ public struct NavigationStack<Data, Root: View>: View {
         let bar = store.bar(for: id), title = store.title(for: id)
         return VStack(spacing: 0) {
             NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)) ?? leave.map { _ in previousBar ?? bar }, floats: floats, back: leave ?? pop).zIndex(1)
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            // What is too high for the screen must not push the bar out of it.
+            content.frame(maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title)
                 .environment(\.outerSearch, nil)
@@ -527,6 +528,7 @@ struct NavigationBar: View {
     @Environment(\.navigationTitleLook) private var look
     @Environment(\.splitToggle) private var splitToggle
     @Environment(\.topTabsHeight) private var topTabsHeight
+    @Environment(\.hasTabsInSidebar) private var hasTabsInSidebar
     @Environment(\.isWideWindow) private var isWide
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.columnKind) private var column
@@ -562,7 +564,7 @@ struct NavigationBar: View {
     @ViewBuilder private func titleView(isTitle: Bool) -> some View {
         if let entry = items(.center).first { entry.element.content } else if isEditor, !isTitle {
             HStack(spacing: 32) { ForEach(Array(bar.items.filter(\.placement.isSecondary).enumerated()), id: \.offset) { $0.element.content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)) } }.imageScale(.large)
-        } else if topTabsHeight == 0, let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 {
+        } else if topTabsHeight == 0 || hasTabsInSidebar, let title = bar.title, !isLarge || collapsed >= TitleCollapse.height - 1 {
             let text = title.titleLook(look.title, .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
             if let menu = bar.titleMenu {
                 Menu { menu } label: {
@@ -673,6 +675,8 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @Environment(\.isInList) private var isInList
     @Environment(\.pickInList) private var pickInList
     @Environment(\.rowBadge) private var rowBadge
+    @Environment(\.columnKind) private var column
+    @Environment(\.usesGlass) private var usesGlass
     @Environment(\.navigationLinkIndicatorVisibility) private var arrow
     public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination()))) }
     public init(destination: Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination))) }
@@ -704,7 +708,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
                         ForEach(children) { $0 }
                         Spacer()
                         if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
-                        if arrow != .hidden { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
+                        if arrow != .hidden, column != .sidebar || usesGlass { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
                     }
                 }
                 .contentShape(Rectangle())
@@ -919,7 +923,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     $0.titleCollapse = nil
                     $0.tabBarEdge = nil
                     $0.outerSearch = nil
-                    ($0.splitToggle, $0.columnKind, $0.columnFloats, $0.topTabsHeight, $0.tabRow, $0.tabPlacement) = (nil, .none, false, 0, 0, .init())
+                    ($0.splitToggle, $0.columnKind, $0.columnFloats, $0.topTabsHeight, $0.tabRow, $0.tabPlacement, $0.hasTabsInSidebar) = (nil, .none, false, 0, 0, .init(), false)
                     if kind == .floating { ($0.foregroundStyle, $0.font, $0.fontWeight, $0.buttonStyle, $0.pickerStyle, $0.labelStyle, $0.labelsAreHidden) = (nil, nil, nil, nil, .automatic, AnyLabelStyle(), false); if $0.usesGlass { $0.imageScale = .medium } } else { $0.isInSheet = kind == .sheet || kind == .popover }
                     // What a bar sets for its buttons is not for the sheets that open from them.
                     if $0.isInBar { ($0.labelStyle, $0.imageScale, $0.fontWeight) = (AnyLabelStyle(), .medium, nil) }
@@ -1210,13 +1214,19 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.isWideWindow) private var isWideWindow
     @Environment(\.horizontalSizeClass) private var sizeClass
     @Environment(\.tabPlacement) private var placement
-    /// Nil until someone opens or closes the sidebar.
+    /// The sidebar is beside the page in a window that is wider than high, and at first open there. Otherwise it lies over the page.
     @State private var opensSidebar: Bool?
+    @State private var isSideways: Bool?
     private var isWide: Bool { isWideWindow && sizeClass == .regular }
-    private var showsSidebar: Bool { isWide && placement.isAdaptable && !isBarHidden && (opensSidebar ?? (placement.start == .sidebar)) }
+    private var showsSidebar: Bool { isWide && placement.isAdaptable && !isBarHidden && (opensSidebar ?? (placement.start == .sidebar || placement.start == .automatic && isSideways == true)) }
     public init(selection: Binding<SelectionValue>, @TabContentBuilder<SelectionValue> content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
-        if let pages { paged(pages) } else { tabs }
+        if let pages { paged(pages) } else if isWide, placement.isAdaptable {
+            GeometryReader { proxy in
+                let new = proxy.size.width > proxy.size.height, _ = isSideways != new ? turn(new) : ()
+                tabs
+            }
+        } else { tabs }
     }
     private func paged(_ dots: PageTabViewStyle.IndexDisplayMode) -> some View {
         let selected = selection?.wrappedValue
@@ -1228,14 +1238,15 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
             }), dots: dots)
         }
     }
+    private func turn(_ new: Bool) { (isSideways, opensSidebar) = (new, nil) }
     private var setSidebar: (@MainActor (Bool) -> Void)? {
         guard placement.isAdaptable else { return nil }
         return { new in withAnimation(.spring(response: 0.35, dampingFraction: 1)) { opensSidebar = new } }
     }
     /// What the pages know about the bar around them.
     private var tabPages: some View {
-        let row: CGFloat = isWide && !isBarHidden && !showsSidebar ? TopTabsLook.rowHeight : 0
-        return content.holdsTabs().environment(\.topTabsHeight, row).environment(\.tabRow, row).environment(\.tabPlacement, TabsPlacement())
+        let row: CGFloat = isWide && !isBarHidden ? TopTabsLook.rowHeight : 0
+        return content.holdsTabs().environment(\.topTabsHeight, row).environment(\.tabRow, row).environment(\.hasTabsInSidebar, showsSidebar).environment(\.tabPlacement, TabsPlacement())
             .environment(\.tabBarEdge, isWide ? nil : edge).environment(\.tabAccessory, nil).environment(\.tabBarMinimizeBehavior, .automatic).environment(\.tabSearchActivation, .automatic)
     }
     @ViewBuilder private var tabs: some View {
@@ -1254,7 +1265,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
                     edge.minimize(false)
                     if offset < children.count, let tag = children[offset].traits.tag?.base as? SelectionValue { selection?.wrappedValue = tag }
                 }
-                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, setSidebar: setSidebar, select: select, pages: pages) } else if isBarHidden {} else if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).zIndex(1) } else { HStack(spacing: 0) {
+                if isWide { TopTabs(labels: labels, current: current, isHidden: isBarHidden, showsSidebar: showsSidebar, covers: isSideways != true, setSidebar: setSidebar, select: select, pages: pages) } else if isBarHidden {} else if usesGlass { GlassTabBar(labels: labels, current: current, edge: edge, select: select).testContainer("tabBar", label: Text(verbatim: "Tab Bar")).zIndex(1) } else { HStack(spacing: 0) {
                     ForEach(Array(labels.enumerated()), id: \.offset) { offset, item in
                         Button { select(offset) } label: {
                             TabLabel(content: item.label).foregroundStyle(offset == current ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.gray))

@@ -72,9 +72,12 @@ import Testing
         let host = host(834, 1210, Two())
         host.showsKeyboard = true
         host.tap(host.element(identifier: "name"))
-        #expect(host.keyboardFrame.height == 337 && host.element(label: "Emoji") != nil)
+        #expect(host.keyboardFrame.height == 340 && host.element(label: "Emoji") != nil)
         host.tap(host.control(label: "H")); host.tap(host.control(label: "i"))
-        #expect(host.element(identifier: "name")?.value == "Hi")
+        // Shift is for the other sign on a key with two, and tab goes to the next field.
+        host.tap(host.control(label: ",")); host.tap(host.element(identifier: "shift")); host.tap(host.control(label: "!"))
+        host.tap(host.control(label: "Caps Lock")); host.tap(host.control(label: "A")); host.tap(host.control(label: "B")); host.tap(host.control(label: "Caps Lock"))
+        #expect(host.element(identifier: "name")?.value == "Hi,!AB")
         // It has no pad of digits, but starts with the page that has them.
         host.tap(host.element(identifier: "code"))
         host.tap(host.control(label: "7")); host.tap(host.control(label: "%"))
