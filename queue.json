@@ -41,6 +41,13 @@
    "sha": "5f5362003b63f037f0304047fe0eeb6e04219647",
    "title": "Metal tensors, typed Core Video buffers, and numbers measured on Apple's simulator",
    "since": 1798641222.1126683
+  },
+  {
+   "pr": 425,
+   "branch": "symbols/thermometers",
+   "sha": "15d2dda540e45d9d9f28c635950df6d5375d384d",
+   "title": "symbols: fill circles, hearts and thermometers by value, and follow iOS 18",
+   "since": 1798641253.5492063
   }
  ],
  "refused": {},
