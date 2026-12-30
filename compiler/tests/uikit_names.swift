@@ -170,6 +170,12 @@ actor Shrinker {
 }
 nonisolated func pixels(_ image: UIImage) -> CGFloat { image.size.width * image.scale }
 check(pixels(small.image { _ in }) == 4, "pictures off the main actor")
+let vibrant: UIVibrancyEffectStyle = .secondaryLabel
+check(UIVisualEffectView(effect: UIVibrancyEffect(blurEffect: UIBlurEffect(style: .regular), style: vibrant)).effect is UIVibrancyEffect, "vibrancy styles")
+check(!small.image { _ in }.isHighDynamicRange, "dynamic range")
+let hitLayer = CALayer(); hitLayer.frame = CGRect(x: 10, y: 10, width: 20, height: 20)
+check(hitLayer.hitTest(CGPoint(x: 15, y: 15)) === hitLayer && hitLayer.hitTest(CGPoint(x: 5, y: 5)) == nil, "layer hits")
+check(UIImage(systemName: "wifi", variableValue: 0.5, configuration: nil) != nil && UIImage(named: "none", in: nil, variableValue: 0.5, configuration: nil) == nil, "symbol values")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)
 // On iOS an action may take nothing, the sender, or the sender and the event.

@@ -148,4 +148,16 @@ typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
 - (void)drawWithRect:(CGRect)rect options:(NSStringDrawingOptions)options context:(nullable NSStringDrawingContext *)context;
 - (CGRect)boundingRectWithSize:(CGSize)size options:(NSStringDrawingOptions)options context:(nullable NSStringDrawingContext *)context;
 @end
+// Older spellings, for Objective-C only.
+typedef NSTextAlignment UITextAlignment;
+#define UITextAlignmentLeft NSTextAlignmentLeft
+#define UITextAlignmentCenter NSTextAlignmentCenter
+#define UITextAlignmentRight NSTextAlignmentRight
+typedef NSLineBreakMode UILineBreakMode;
+#define UILineBreakModeWordWrap NSLineBreakByWordWrapping
+#define UILineBreakModeCharacterWrap NSLineBreakByCharWrapping
+#define UILineBreakModeClip NSLineBreakByClipping
+#define UILineBreakModeHeadTruncation NSLineBreakByTruncatingHead
+#define UILineBreakModeTailTruncation NSLineBreakByTruncatingTail
+#define UILineBreakModeMiddleTruncation NSLineBreakByTruncatingMiddle
 NS_ASSUME_NONNULL_END
