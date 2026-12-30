@@ -8,9 +8,13 @@
 #import <ImageIO/ImageIO.h>
 NS_ASSUME_NONNULL_BEGIN
 @class UIImage, UIColor, EAGLContext;
-typedef int CIFormat;
-FOUNDATION_EXPORT CIFormat const kCIFormatRGBA8, kCIFormatBGRA8, kCIFormatARGB8;
-FOUNDATION_EXPORT NSString *const kCIContextWorkingColorSpace, *const kCIContextOutputColorSpace, *const kCIContextUseSoftwareRenderer, *const kCIInputImageKey, *const kCIInputRadiusKey, *const kCIOutputImageKey, *const kCIImageColorSpace;
+typedef int CIFormat NS_TYPED_ENUM;
+typedef NSString *CIContextOption NS_TYPED_ENUM;
+@protocol MTLDevice, MTLCommandQueue, MTLTexture, MTLCommandBuffer;
+FOUNDATION_EXPORT CIFormat const kCIFormatRGBA8 NS_SWIFT_NAME(RGBA8), kCIFormatBGRA8 NS_SWIFT_NAME(BGRA8), kCIFormatARGB8 NS_SWIFT_NAME(ARGB8);
+FOUNDATION_EXPORT CIContextOption const kCIContextWorkingColorSpace, kCIContextOutputColorSpace, kCIContextUseSoftwareRenderer, kCIContextCacheIntermediates, kCIContextPriorityRequestLow, kCIContextName, kCIContextWorkingFormat;
+FOUNDATION_EXPORT NSString *const kCIInputImageKey, *const kCIInputRadiusKey, *const kCIInputBackgroundImageKey, *const kCIInputMaskImageKey, *const kCIInputScaleKey, *const kCIInputSharpnessKey, *const kCIInputContrastKey, *const kCIInputAspectRatioKey,
+    *const kCIInputIntensityKey, *const kCIInputSaturationKey, *const kCIInputBrightnessKey, *const kCIInputCenterKey, *const kCIInputAngleKey, *const kCIInputColorKey, *const kCIInputTransformKey, *const kCIInputExtentKey, *const kCIOutputImageKey, *const kCIImageColorSpace;
 @interface CIColor : NSObject <NSCopying>
 + (instancetype)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b;
 + (instancetype)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a;
@@ -38,6 +42,8 @@ FOUNDATION_EXPORT NSString *const kCIContextWorkingColorSpace, *const kCIContext
 - (instancetype)initWithCGImage:(CGImageRef)image options:(nullable NSDictionary *)options;
 - (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)buffer;
 - (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)buffer options:(nullable NSDictionary *)options;
+- (instancetype)initWithCVImageBuffer:(CVImageBufferRef)buffer;
+- (instancetype)initWithCVImageBuffer:(CVImageBufferRef)buffer options:(nullable NSDictionary *)options;
 - (nullable instancetype)initWithData:(NSData *)data;
 - (nullable instancetype)initWithImage:(UIImage *)image;
 - (instancetype)initWithColor:(CIColor *)color;
@@ -56,15 +62,21 @@ FOUNDATION_EXPORT NSString *const kCIContextWorkingColorSpace, *const kCIContext
 @end
 @interface CIContext : NSObject
 + (instancetype)context;
-+ (instancetype)contextWithOptions:(nullable NSDictionary<NSString *, id> *)options;
++ (instancetype)contextWithOptions:(nullable NSDictionary<CIContextOption, id> *)options;
+- (instancetype)initWithOptions:(nullable NSDictionary<CIContextOption, id> *)options;
++ (CIContext *)contextWithMTLDevice:(id<MTLDevice>)device;
++ (CIContext *)contextWithMTLDevice:(id<MTLDevice>)device options:(nullable NSDictionary<CIContextOption, id> *)options;
++ (CIContext *)contextWithCGContext:(CGContextRef)context options:(nullable NSDictionary<CIContextOption, id> *)options;
+/// 8 bits per channel, premultiplied.
+- (void)render:(CIImage *)image toBitmap:(void *)data rowBytes:(ptrdiff_t)rowBytes bounds:(CGRect)bounds format:(CIFormat)format colorSpace:(nullable CGColorSpaceRef)space;
 + (instancetype)contextWithEAGLContext:(EAGLContext *)context;
-+ (instancetype)contextWithEAGLContext:(EAGLContext *)context options:(nullable NSDictionary<NSString *, id> *)options;
++ (instancetype)contextWithEAGLContext:(EAGLContext *)context options:(nullable NSDictionary<CIContextOption, id> *)options;
 - (nullable CGImageRef)createCGImage:(CIImage *)image fromRect:(CGRect)rect CF_RETURNS_RETAINED;
 - (BOOL)writeJPEGRepresentationOfImage:(CIImage *)image toURL:(NSURL *)url colorSpace:(CGColorSpaceRef)space options:(NSDictionary *)options error:(NSError *_Nullable *_Nullable)error;
 - (nullable NSData *)JPEGRepresentationOfImage:(CIImage *)image colorSpace:(CGColorSpaceRef)space options:(NSDictionary *)options;
 - (void)render:(CIImage *)image toCVPixelBuffer:(CVPixelBufferRef)buffer;
 - (void)render:(CIImage *)image toCVPixelBuffer:(CVPixelBufferRef)buffer bounds:(CGRect)bounds colorSpace:(nullable CGColorSpaceRef)space;
-/// Draws nothing: contexts have no surface of their own.
+/// Draws only into a context made from a Core Graphics context.
 - (void)drawImage:(CIImage *)image inRect:(CGRect)inRect fromRect:(CGRect)fromRect;
 - (void)clearCaches;
 @end
