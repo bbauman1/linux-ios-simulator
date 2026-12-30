@@ -104,6 +104,7 @@ extension View {
             // Keeps its size when it is empty, or the light would move while it fades out.
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .animation(.easeOut(duration: isTouched ? 0.08 : 0.45), value: isTouched)
+            .effect { $0.castsNoShadow = true }
             .allowsHitTesting(false).accessibilityHidden(true)
         }
         .animation(isTouched ? GlassReaction.press : GlassReaction.release) { inner in

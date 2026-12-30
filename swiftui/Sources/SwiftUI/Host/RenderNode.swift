@@ -116,6 +116,8 @@ struct DrawingStep {
     /// The opacity and the shadow apply to each thing drawn inside by itself, up to nodes that join what is in them, such as
     /// ones with a clip. Otherwise they apply to all of it together.
     public var spreadsEffects = false
+    /// Whether shadows from further out leave this out: light that falls on something.
+    public var castsNoShadow = false
     public var blurRadius: CGFloat = 0
     public var colors: ColorMatrix?
     public var softEdge: SoftEdge?

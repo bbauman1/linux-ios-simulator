@@ -2694,6 +2694,47 @@ static void soft_edges() {
         std::printf("glass across a soft edge, frame %d, down %d: %d %d\n", frame, down, above, below);
         CHECK(std::abs(above - below) <= 1); CHECK(above > 85);
         CHECK(is(got.at(10, down ? 590 : 10), 77, 77, 77, 255, 1));  // the page itself stays
+        // Over a page that isn't plain, only the page kept from before goes on across the line.
+        auto uneven = [&](bool keeps) {
+            const Pixels p = shot(frame, 2, [&](SrContext *c) {
+                sr_context_set_fill_color(c, {.2, .2, .2, 1}); sr_context_fill_rect(c, whole);
+                sr_context_set_fill_color(c, {.6, .6, .6, 1}); sr_context_fill_rect(c, {{0, down ? 150. : 75}, {200, 75}});
+                if (keeps) sr_context_keep_page(c, soft, down);
+                sr_context_save(c); sr_context_clip_rect(c, sharp); pane(c); sr_context_restore(c);
+                sr_context_save(c); sr_context_clip_rect(c, soft);
+                sr_context_begin_edge_layer(c, soft, down, 100, blurs, strengths, glows, 25, 2); pane(c); sr_context_end_layer(c);
+                sr_context_restore(c);
+            });
+            const Pixels one = shot(frame, 2, [&](SrContext *c) {
+                sr_context_set_fill_color(c, {.2, .2, .2, 1}); sr_context_fill_rect(c, whole);
+                sr_context_set_fill_color(c, {.6, .6, .6, 1}); sr_context_fill_rect(c, {{0, down ? 150. : 75}, {200, 75}});
+                pane(c);
+            });
+            int most = 0;
+            for (int y = 294; y < 306; y++) most = std::max(most, std::abs(p.at(200, y)[0] - one.at(200, y)[0]));
+            return most;
+        };
+        // What reaches into the edge before it begins is gone, and a material over the glass goes on across the line.
+        const Pixels both = shot(frame, 2, [&](SrContext *c) {
+            sr_context_set_fill_color(c, {.2, .2, .2, 1}); sr_context_fill_rect(c, whole);
+            sr_context_keep_page(c, soft, down);
+            const SrRect more = {{0, down ? 0. : 90}, {200, 210}};
+            const SrMaterial thin = sr_material_system(SR_MATERIAL_ULTRA_THIN, true);
+            SrPath *shape = sr_path_create();
+            sr_path_add_rounded_rect(shape, {{20, 60}, {160, 180}}, 24, 24);
+            auto card = [&] { pane(c); sr_context_fill_material(c, shape, false, &thin, 1); };
+            sr_context_save(c); sr_context_clip_rect(c, more); card(); sr_context_set_fill_color(c, red); sr_context_fill_rect(c, {{0, down ? 155. : 100}, {15, 45}}); sr_context_restore(c);
+            sr_context_save(c); sr_context_clip_rect(c, soft);
+            sr_context_begin_edge_layer(c, soft, down, 100, blurs, strengths, glows, 25, 2); card(); sr_context_end_layer(c);
+            sr_context_restore(c);
+            sr_release(shape);
+        });
+        std::printf("a material on it: %d %d\n", both.at(200, 296)[0], both.at(200, 303)[0]);
+        CHECK(std::abs(both.at(200, 296)[0] - both.at(200, 303)[0]) <= 1);
+        CHECK(is(both.at(10, down ? 380 : 220), 51, 51, 51, 255, 1));
+        const int mirrored = uneven(false), kept = uneven(true);
+        std::printf("the same over an uneven page: off by %d, with the page kept %d\n", mirrored, kept);
+        CHECK(kept <= 6); CHECK(kept < mirrored);
     }
     // A glow of the upper half: half as strong at its end, and nothing far away
     const Pixels far = shot(true, 2, [&](SrContext *c) {
