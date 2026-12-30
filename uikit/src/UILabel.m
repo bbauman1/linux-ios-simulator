@@ -18,9 +18,10 @@
 - (void)setBaselineAdjustment:(UIBaselineAdjustment)b { _baselineAdjustment = b; [self setNeedsDisplay]; }
 - (void)simChanged { [self invalidateIntrinsicContentSize]; [self setNeedsDisplay]; }
 - (NSString *)text { return _attributed ? _attributed.string : _text; }
-- (void)setText:(NSString *)t { _text = [t copy]; _attributed = nil; [self simChanged]; }
+// The same text again changes nothing. Apps set it in viewDidLayoutSubviews, which would otherwise lay out again without end.
+- (void)setText:(NSString *)t { if (!_attributed && (t == _text || [t isEqualToString:_text])) return; _text = [t copy]; _attributed = nil; [self simChanged]; }
 - (NSAttributedString *)attributedText { return _attributed ?: (_text ? [self simStyled] : nil); }
-- (void)setAttributedText:(NSAttributedString *)a { _attributed = [a copy]; _text = nil; [self simChanged]; }
+- (void)setAttributedText:(NSAttributedString *)a { if (a && [a isEqualToAttributedString:_attributed]) return; _attributed = [a copy]; _text = nil; [self simChanged]; }
 - (UIFont *)font { return _font ?: (_font = [UIFont systemFontOfSize:UIFont.labelFontSize]); }
 - (void)setFont:(UIFont *)f { _font = f; [self simChanged]; }
 - (void)simTextSizeChanged {

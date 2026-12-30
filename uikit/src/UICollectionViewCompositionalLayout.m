@@ -191,6 +191,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
     CGFloat side = c.appearance == UICollectionLayoutListAppearanceInsetGrouped ? (Now() ? SIMSideMargin(e.container.contentSize.width) : 20) : 0;
     s.contentInsets = NSDirectionalEdgeInsetsMake(c.headerMode == UICollectionLayoutListHeaderModeSupplementary ? 0 : 17.5, side, c.footerMode == UICollectionLayoutListFooterModeSupplementary ? 0 : 17.5, side);
   }
+  if (c.appearance == UICollectionLayoutListAppearanceSidebar && SIMIsPad() && !Now()) s.contentInsets = NSDirectionalEdgeInsetsMake(0, 16, 10, 16);
   return s;
 }
 - (id)copyWithZone:(NSZone *)z {

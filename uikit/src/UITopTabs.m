@@ -2,13 +2,15 @@
 #import "UIKitPrivate.h"
 
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
-static const CGFloat kHeight = 40, kInset = 4, kSidebar = 320;
-const CGFloat SIMTopTabsRow = 50;  // under the status bar; the buttons of a navigation bar share it
+static const CGFloat kHeight = 40.5, kInset = 4, kSidebar = 320, kToggle = 56;
+static const CGFloat kBar = 50;  // of a navigation bar, which has its buttons beside the tabs
+const CGFloat SIMTopTabsRow = 64;  // under the status bar; the buttons of a navigation bar share it
 
+static UIColor *Pair(UIColor *light, UIColor *dark) { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? dark : light; }]; }
 static UIButton *SidebarButton(dispatch_block_t tapped) {
   UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
   [b setImage:[UIImage systemImageNamed:@"sidebar.leading"] forState:UIControlStateNormal];
-  b.accessibilityLabel = @"Toggle Sidebar"; b.accessibilityIdentifier = @"ToggleSidebar";
+  b.accessibilityLabel = @"Toggle sidebar"; b.accessibilityIdentifier = @"ToggleSidebar";
   [b addAction:[UIAction actionWithHandler:^(UIAction *a) { tapped(); }] forControlEvents:UIControlEventTouchUpInside];
   return b;
 }
@@ -42,19 +44,23 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 - (void)tintColorDidChange { [super tintColorDidChange]; [self simLook]; }
 - (void)simLook {
   BOOL s = self.selected;
-  _label.font = [UIFont systemFontOfSize:15 weight:s ? UIFontWeightSemibold : UIFontWeightMedium];
+  _label.font = [UIFont systemFontOfSize:17 weight:s ? UIFontWeightSemibold : UIFontWeightMedium];
   _label.textColor = _image.tintColor = !self.enabled ? UIColor.tertiaryLabelColor : s ? self.tintColor : UIColor.labelColor;
-  self.backgroundColor = s ? UIColor.secondarySystemFillColor : nil;
+  if (Glass()) self.backgroundColor = s ? UIColor.secondarySystemFillColor : nil;
+  else {
+    self.backgroundColor = s ? Pair(UIColor.whiteColor, UIColor.systemGray2Color) : nil;
+    self.layer.shadowOpacity = s ? 0.08 : 0; self.layer.shadowRadius = 4; self.layer.shadowOffset = CGSizeMake(0, 2);
+  }
   [self setNeedsLayout];
 }
 // As wide as its bold name, so that choosing it moves nothing.
-- (CGFloat)simWidth { return _icon ? 48 : ceil([_item.title sizeWithAttributes:@{ NSFontAttributeName : [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold] }].width) + 32; }
+- (CGFloat)simWidth { return _icon ? 48 : ceil([_item.title sizeWithAttributes:@{ NSFontAttributeName : [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold] }].width) + 32; }
 - (void)layoutSubviews {
   [super layoutSubviews];
   _label.textAlignment = NSTextAlignmentCenter;
   _label.frame = _image.frame = self.bounds;
   CGFloat w = MAX(18, ceil([_badge sizeThatFits:CGSizeMake(100, 18)].width) + 8);
-  _badge.frame = CGRectMake(self.bounds.size.width - w + 2, -4, w, 18);
+  _badge.frame = CGRectMake(self.bounds.size.width - w + 2, -6, w, 18);
 }
 @end
 
@@ -69,12 +75,13 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 }
 - (NSString *)accessibilityLabel { return @"Tab Bar"; }
 - (NSString *)simAccessibilityRole { return @"group"; }
-- (void)simMaterial { if (!_glass) SIMSetMaterial(_plate.layer, SR_MATERIAL_REGULAR, self.traitCollection, YES); }
+- (void)simMaterial { if (!_glass) _plate.backgroundColor = UIColor.tertiarySystemFillColor; }
 - (void)didMoveToWindow { [super didMoveToWindow]; [self simMaterial]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
 - (void)showItems:(NSArray<UITabBarItem *> *)items search:(UITabBarItem *)search {
   for (UIView *v in _tabs) [v removeFromSuperview];
   NSMutableArray *a = [NSMutableArray new];
+  if (search && [items containsObject:search]) { NSMutableArray *last = [items mutableCopy]; [last removeObject:search]; [last addObject:search]; items = last; }
   for (UITabBarItem *i in items) {
     _UITopTab *t = [[_UITopTab alloc] initWithItem:i icon:i == search];
     t.selected = i == _selectedItem;
@@ -96,7 +103,7 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
 - (void)simTap:(_UITopTab *)t { if (_tapped) _tapped(t.item); }
 - (void)layoutSubviews {
   [super layoutSubviews];
-  CGFloat w = 2 * kInset + (_button ? 48 : 0), W = self.bounds.size.width, y = (self.bounds.size.height - kHeight) / 2;
+  CGFloat w = 2 * kInset + (_button ? kToggle : 0), W = self.bounds.size.width, y = 5;
   for (_UITopTab *t in _tabs) w += t.simWidth;
   CGFloat x = round((W - w) / 2);
   _plate.frame = CGRectMake(x, y, w, kHeight);
@@ -104,7 +111,7 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
   x += kInset;
   [self simMirrored:^{
     CGFloat at = x;
-    if (self->_button) { self->_button.frame = CGRectMake(at, y + kInset, 48, kHeight - 2 * kInset); at += 48; }
+    if (self->_button) { self->_button.frame = CGRectMake(at, y + kInset, kToggle, kHeight - 2 * kInset); at += kToggle; }
     for (_UITopTab *t in self->_tabs) { t.frame = CGRectMake(at, y + kInset, t.simWidth, kHeight - 2 * kInset); at += t.simWidth; }
   }];
 }
@@ -166,8 +173,8 @@ static UIButton *SidebarButton(dispatch_block_t tapped) {
   [super layoutSubviews];
   CGSize z = self.bounds.size;
   CGFloat top = self.safeAreaInsets.top, px = 1 / UIScreen.mainScreen.scale;
-  _button.frame = CGRectMake(self.simRTL ? z.width - 60 : 8, top + (SIMTopTabsRow - 44) / 2, 52, 44);
-  _list.frame = CGRectMake(0, top + SIMTopTabsRow, z.width, MAX(0, z.height - top - SIMTopTabsRow));
+  _button.frame = CGRectMake(self.simRTL ? z.width - 60 : 8, top + (kBar - 44) / 2, 52, 44);
+  _list.frame = CGRectMake(0, top + kBar, z.width, MAX(0, z.height - top - kBar));
   _line.frame = CGRectMake(self.simRTL ? 0 : z.width - px, 0, px, z.height);
 }
 @end

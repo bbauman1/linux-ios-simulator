@@ -175,6 +175,7 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   SIMAccessoryButton *_pick, *_grip;
   CGPoint _held;  // from the finger to the middle of the cell
   UIView *_back, *_line, *_topLine;
+  SIMPanelShadow *_pickShade;
   UILayoutGuide *_separatorGuide; NSLayoutConstraint *_guideStart, *_guideEnd;
   NSMutableArray<UIView *> *_extras;
   UISwipeActionPullView *_pull;
@@ -351,6 +352,16 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   if (h > 0) a.size = CGSizeMake(a.size.width, h);
   return a;
 }
+// Measured on an iPad with iOS 18.0: a light card with a shadow, and a black symbol.
+static BOOL PadSidebar(void) { return SIMIsPad() && SIMSystemVersion() < 26; }
+- (void)simPickInSidebar:(BOOL)on {
+  BOOL floats = SIMInFloatingColumn(self);
+  _back.backgroundColor = !on ? nil : floats ? [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:1 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.1 : 0.2]; }] : UIColor.secondarySystemGroupedBackgroundColor;
+  if (on && !_pickShade) { [_pickShade = [SIMPanelShadow new] small]; [self insertSubview:_pickShade atIndex:0]; }
+  _pickShade.hidden = !on;
+  if ([_content isKindOfClass:[UIListContentView class]]) ((UIListContentView *)_content).simPicked = on;
+  self.layer.masksToBounds = NO;
+}
 - (void)simShowState {
   [super simShowState];
   SIMListRow r = self.simRow;
@@ -358,7 +369,8 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   BOOL on = self.selected || self.highlighted;
   _back.hidden = self.backgroundConfiguration != nil;
   if (r.look == UICollectionLayoutListAppearanceSidebar) { _back.layer.cornerRadius = 10; _back.layer.cornerCurve = kCACornerCurveContinuous; }
-  _back.backgroundColor = on ? UIColor.systemGray4Color : base;
+  if (r.look == UICollectionLayoutListAppearanceSidebar && PadSidebar()) [self simPickInSidebar:on];
+  else _back.backgroundColor = on ? UIColor.systemGray4Color : base;
   [self simShowPick];
 }
 - (void)setSimRow:(SIMListRow)r {
@@ -382,7 +394,8 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   CGRect b = self.bounds;
   CGFloat k = UIScreen.mainScreen.scale, in = _indentationLevel * _indentationWidth, dx = -_simSwipe;
 #define PX(v) (round((v) * k) / k)
-  _back.frame = CGRectOffset(self.simRow.look == UICollectionLayoutListAppearanceSidebar ? CGRectInset(b, 8, 0) : b, dx, 0);
+  _back.frame = CGRectOffset(self.simRow.look == UICollectionLayoutListAppearanceSidebar ? CGRectInset(b, PadSidebar() ? 0 : 8, 0) : b, dx, 0);
+  if (_pickShade) [_pickShade around:[UIBezierPath bezierPathWithRoundedRect:(CGRect){CGPointZero, _back.bounds.size} cornerRadius:10] in:_back.frame];
   CGFloat lead = [self simLead], at = dx;
   self.contentView.frame = CGRectMake(dx + lead + in, 0, [self simContentWidth:b.size.width] - in, b.size.height);
   for (UIView *v in _leads) {

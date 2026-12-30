@@ -708,7 +708,10 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _top = [SIMTopTabs new];
   _top.tapped = ^(UITabBarItem *i) { [me simTap:i]; };
   [self.view addSubview:_top];
-  if (_mode != UITabBarControllerModeTabSidebar) return;
+  // Seen on iOS 18.0: automatic has the sidebar too, in an app with a group of tabs. Without one it is a guess.
+  BOOL groups = NO;
+  for (UITab *t in _tabs) groups |= [t isKindOfClass:[UITabGroup class]];
+  if (_mode == UITabBarControllerModeTabBar || (_mode != UITabBarControllerModeTabSidebar && !groups)) return;
   (void)self.sidebar;
   _side = [SIMTabSidebar new];
   _side.tapped = ^(UITab *t) { [me simPick:t]; };
@@ -737,6 +740,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _container.frame = CGRectMake(rtl ? 0 : x, 0, b.size.width - x, b.size.height);
   _top.frame = CGRectMake(0, self.view.safeAreaInsets.top, b.size.width, SIMTopTabsRow);
   _top.alpha = self.simTopShows ? 1 : 0;
+  _side.accessibilityElementsHidden = !self.simSideShows;
   _side.frame = CGRectMake(rtl ? b.size.width - x : x - w, 0, w, b.size.height);
   _side.accessibilityElementsHidden = !x;
 }

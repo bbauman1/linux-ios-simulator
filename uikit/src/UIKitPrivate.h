@@ -120,7 +120,18 @@ extern const CGFloat SIMTopTabsRow;
 @property(nonatomic, readonly) NSInteger mode, behavior;
 - (void)setChosen:(NSInteger)mode animated:(BOOL)animated;
 @end
+/// Whether the view is in a column that lies over the last one. Lists are clear there, on the column's material.
+/// Of readableContentGuide at the usual text size.
+extern CGFloat SIMReadableWidth(void);
+extern BOOL SIMInFloatingColumn(UIView *view);
+@interface SIMPanelShadow : UIView
+@property(nonatomic) CGFloat strength;  // 1 for a menu
+- (void)around:(UIBezierPath *)shape in:(CGRect)frame;
+- (void)small;  // of a chosen row
+@end
 @interface UINavigationBar (SIMToggle)
+@property(nonatomic, copy) NSString *simToggleTitle;   // the button looks like one that goes back to this page
+@property(nonatomic) CGFloat simMargin;                // of titles and buttons; 0 for the usual one
 @property(nonatomic, copy) void (^simToggle)(void);  // shows and hides the columns of a split view
 @property(nonatomic) BOOL simUnderTabs;                // tabs are in the middle of its row, instead of the title
 @end
@@ -289,6 +300,8 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
 @interface UIScrollView () <SIMFrameClient>
+/// Something inside is tied to what stays in place, such as the safe area, and is placed again on each move.
+@property(nonatomic) BOOL simHasPinned;
 /// Moves back at once when the content has become too short for the offset.
 - (void)simStayInside;
 /// A navigation bar follows this scroll view.
@@ -431,6 +444,7 @@ UIColor *SIMKeyboardColor(void);
 CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @interface UIListContentView ()
 @property(nonatomic, readonly) CGFloat simTextLeading;
+@property(nonatomic) BOOL simPicked;  // in a chosen row of a sidebar
 @end
 @interface UIContextualAction ()
 @property(nonatomic, copy) void (^simHandler)(UIContextualAction *, UIView *, void (^)(BOOL));

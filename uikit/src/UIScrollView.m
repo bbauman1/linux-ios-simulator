@@ -88,6 +88,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGFloat by = o.y - b.origin.y;
   b.origin = o;
   self.bounds = b;
+  if (_simHasPinned) [self simMarkLayoutDirty];
   [self setNeedsLayout];
   [self simPlaceBars];
   [_simBarOwner simContentScrolled:self];

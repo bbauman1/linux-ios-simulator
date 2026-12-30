@@ -16,7 +16,7 @@ static UIViewLayoutRegion *LayoutRegion(int kind) { UIViewLayoutRegion *r = [UIV
 - (UIEdgeInsets)edgeInsetsForLayoutRegion:(UIViewLayoutRegion *)r {
   if (r->_kind == 0) return self.safeAreaInsets;
   UIEdgeInsets i = self.simEffectiveMargins;
-  CGFloat more = r->_kind == 2 ? MAX(0, (self.bounds.size.width - i.left - i.right - 672) / 2) : 0;
+  CGFloat more = r->_kind == 2 ? MAX(0, (self.bounds.size.width - i.left - i.right - SIMReadableWidth()) / 2) : 0;
   return UIEdgeInsetsMake(i.top, i.left + more, i.bottom, i.right + more);
 }
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsForLayoutRegion:(UIViewLayoutRegion *)r {

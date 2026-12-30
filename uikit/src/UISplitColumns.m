@@ -1,21 +1,49 @@
 // The columns of a split view in a wide window, as on an iPad. In a narrow one UISplitViewController shows them as pages.
 #import "UIKitPrivate.h"
 
-static const CGFloat kWidth = 320;  // of a column, unless the app asks for another
-static const CGFloat kRegular = 600;  // a last column narrower than this counts as compact
+static const CGFloat kWidth = 320, kSecond = 375;  // of a column, unless the app asks for another
+static const CGFloat kRegular = 500;  // a last column narrower than this counts as compact
 
-@implementation SIMSplitColumns { __weak UISplitViewController *_owner; NSMutableDictionary<NSNumber *, UIViewController *> *_shown; UIView *_holders[3], *_lines[2]; UIControl *_dim; UIScreenEdgePanGestureRecognizer *_edge; CGSize _laid; }
+@interface UIView (SIMColumn)
+- (void)simColumnChanged;
+@end
+@interface _UISplitColumnHolder : UIView
+@property(nonatomic) BOOL floats;
+@end
+@implementation _UISplitColumnHolder
+- (void)setFloats:(BOOL)f {
+  if (f == _floats) return;
+  _floats = f;
+  [self simMaterial];
+  [self simTell:self];
+}
+// Lists in the column look for this when they get into a window, and here when it changes.
+- (void)simTell:(UIView *)v {
+  if ([v respondsToSelector:@selector(simColumnChanged)]) [(id)v simColumnChanged];
+  for (UIView *s in v.subviews) [self simTell:s];
+}
+- (void)simMaterial { SIMSetMaterial(self.layer, SR_MATERIAL_REGULAR, self.traitCollection, _floats); }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
+@end
+CGFloat SIMReadableWidth(void) { return SIMIsPad() ? 664 : 672; }  // measured on an 11-inch iPad with iOS 18.0; the other from memory
+BOOL SIMInFloatingColumn(UIView *v) {
+  if (!SIMIsPad()) return NO;
+  for (; v; v = v.superview) if ([v isKindOfClass:[_UISplitColumnHolder class]]) return ((_UISplitColumnHolder *)v).floats;
+  return NO;
+}
+
+@implementation SIMSplitColumns { __weak UISplitViewController *_owner; NSMutableDictionary<NSNumber *, UIViewController *> *_shown; _UISplitColumnHolder *_holders[3]; UIView *_lines[2]; UIControl *_dim; UIScreenEdgePanGestureRecognizer *_edge; CGSize _laid; }
 - (instancetype)initWithOwner:(UISplitViewController *)o {
   if ((self = [super initWithFrame:CGRectZero])) {
     _owner = o;
     _shown = [NSMutableDictionary new];
     _dim = [UIControl new];
-    _dim.backgroundColor = [UIColor colorWithWhite:0 alpha:0.1];
+    _dim.backgroundColor = [UIColor colorWithWhite:0 alpha:0.2];
     _dim.alpha = 0;
     _dim.accessibilityLabel = @"dismiss popup"; _dim.accessibilityIdentifier = @"PopoverDismissRegion";
     [_dim addTarget:self action:@selector(simDismiss) forControlEvents:UIControlEventTouchUpInside];
     for (int c = 2; c >= 0; c--) {
-      _holders[c] = [UIView new];
+      _holders[c] = [_UISplitColumnHolder new];
       _holders[c].clipsToBounds = YES;
       [self addSubview:_holders[c]];
       if (c == 2) { [self addSubview:_dim]; continue; }
@@ -48,6 +76,8 @@ static const CGFloat kRegular = 600;  // a last column narrower than this counts
 }
 
 #pragma mark What shows
+// Made without a style, with two view controllers: the list lies over the page without shading it.
+- (BOOL)classic { return _owner.style == UISplitViewControllerStyleUnspecified; }
 - (BOOL)three { return _shown[@1] != nil; }
 - (BOOL)sideways { return self.bounds.size.width > self.bounds.size.height; }
 - (NSInteger)behavior {
@@ -114,7 +144,7 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
   UISplitViewController *o = _owner;
   CGFloat f = o.preferredPrimaryColumnWidthFraction, all = self.bounds.size.width;
   if (c == 0) return MIN(all, Width(o.preferredPrimaryColumnWidth != UISplitViewControllerAutomaticDimension || f == UISplitViewControllerAutomaticDimension ? o.preferredPrimaryColumnWidth : f * all, o.minimumPrimaryColumnWidth, o.maximumPrimaryColumnWidth, kWidth));
-  return MIN(all, Width(o.preferredSupplementaryColumnWidth, o.minimumSupplementaryColumnWidth, o.maximumSupplementaryColumnWidth, kWidth));
+  return MIN(all, Width(o.preferredSupplementaryColumnWidth, o.minimumSupplementaryColumnWidth, o.maximumSupplementaryColumnWidth, kSecond));
 }
 - (void)simPlace {
   CGFloat W = self.bounds.size.width, H = self.bounds.size.height, a = [self widthOf:0], b = [self widthOf:1], px = 1 / UIScreen.mainScreen.scale;
@@ -123,8 +153,9 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
   BOOL over = m == UISplitViewControllerDisplayModeOneOverSecondary || m == UISplitViewControllerDisplayModeTwoOverSecondary, displaced = m == UISplitViewControllerDisplayModeTwoDisplaceSecondary;
   CGFloat taken = (first ? a : 0) + (second ? b : 0), start = over ? 0 : taken, wide = over ? W : displaced ? W - b : W - taken;
   CGRect r[3] = {CGRectMake(first ? 0 : -a, 0, a, H), CGRectMake(second ? (first ? a : 0) : -b, 0, b, H), CGRectMake(start, 0, MAX(wide, 0), H)};
-  _dim.frame = CGRectMake(over ? 0 : start, 0, W, H);
-  _dim.alpha = over || displaced ? 1 : 0;
+  _dim.frame = CGRectMake(taken, 0, W, H);  // not behind the columns, whose material would show it
+  _dim.alpha = (over && !self.classic) || displaced ? 1 : 0;
+  _dim.hidden = self.classic && !over;
   UIViewController *last = _shown[@2];
   BOOL narrow = wide < kRegular;
   if (last && narrow != ([_owner overrideTraitCollectionForChildViewController:last].horizontalSizeClass == UIUserInterfaceSizeClassCompact)) [_owner setOverrideTraitCollection:narrow ? [UITraitCollection traitCollectionWithHorizontalSizeClass:UIUserInterfaceSizeClassCompact] : nil forChildViewController:last];
@@ -133,6 +164,7 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
     if (self.simRTL) f.origin.x = W - CGRectGetMaxX(f);
     _holders[c].frame = f;
     _holders[c].accessibilityElementsHidden = ![self shows:c];
+    _holders[c].floats = c < 2 && over && !self.classic && SIMSystemVersion() < 26;
     [_holders[c] layoutIfNeeded];
     if (c < 2) { _lines[c].frame = CGRectMake(self.simRTL ? 0 : f.size.width - px, 0, px, H); [_holders[c] bringSubviewToFront:_lines[c]]; }
   }
@@ -143,16 +175,24 @@ static CGFloat Width(CGFloat wanted, CGFloat low, CGFloat high, CGFloat plain) {
   [self simPlace];
   [self simToggles];
 }
-/// The first column that shows has the button in its bar.
+/// The first column that shows has the button in its bar, but not one that lies over the page. There a touch beside it closes it,
+/// and the second column has a button back to the first.
 - (void)simToggles {
-  if (_owner.style == UISplitViewControllerStyleUnspecified) return;
-  int holder = [self shows:0] ? 0 : [self shows:1] ? 1 : 2;
+  if (self.classic) return;
+  UISplitViewControllerDisplayMode m = self.mode;
+  BOOL over = m == UISplitViewControllerDisplayModeOneOverSecondary || m == UISplitViewControllerDisplayModeTwoOverSecondary, first = [self shows:0], second = [self shows:1];
+  int holder = over ? 2 : first ? 0 : second ? 1 : 2;
   __weak SIMSplitColumns *me = self;
   for (int c = 0; c < 3; c++) {
-    UIViewController *v = _shown[@(c)];
+    UINavigationController *v = (id)_shown[@(c)];
     if (![v isKindOfClass:[UINavigationController class]]) continue;
-    UINavigationBar *bar = ((UINavigationController *)v).navigationBar;
-    BOOL has = c == holder && _owner.presentsWithGesture;
+    UINavigationBar *bar = v.navigationBar;
+    bar.simMargin = c == 0 ? 24 : c == 1 ? 16 : 0;
+    BOOL back = c == 1 && second && !first && over && _shown[@0];
+    BOOL has = back || (c == holder && _owner.presentsWithGesture);
+    UIViewController *under = _shown[@0];
+    NSString *title = !back ? nil : ([under isKindOfClass:[UINavigationController class]] ? ((UINavigationController *)under).topViewController.navigationItem.title : under.title) ?: @"Back";
+    if (title != bar.simToggleTitle && ![title isEqual:bar.simToggleTitle]) bar.simToggleTitle = title;
     if (has != (bar.simToggle != nil)) bar.simToggle = has ? ^{ [me next]; } : nil;
   }
 }

@@ -106,7 +106,7 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
       case GuideMargins: b = Inset([self box:v], v.simEffectiveMargins); break;
       case GuideReadable: {
         UIEdgeInsets i = v.simEffectiveMargins;
-        CGFloat more = MAX(0, (v.bounds.size.width - i.left - i.right - 672) / 2);  // the width at the usual text size, from memory of iOS
+        CGFloat more = MAX(0, (v.bounds.size.width - i.left - i.right - SIMReadableWidth()) / 2);
         i.left += more; i.right += more;
         b = Inset([self box:v], i);
         break;
@@ -168,6 +168,16 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
   UIView *o = ViewOf(other);
   BOOL inside = [item isKindOfClass:[UIScrollView class]] && o && (o != item || other != item) && [o isDescendantOfView:item];
   Box b = inside && !size ? [self content:item] : [self box:item];
+  // What stays in place while the content moves, such as the safe area, is somewhere else in the content after each step.
+  if ([item isKindOfClass:[UILayoutGuide class]] && !size && o) {
+    UILayoutGuide *g = item;
+    UIScrollView *s = (id)g.owningView;
+    if (g.simKind != GuidePlain && g.simKind != GuideScrollContent && [s isKindOfClass:[UIScrollView class]] && o != s && [o isDescendantOfView:s]) {
+      s.simHasPinned = YES;
+      CGPoint at = s.contentOffset;
+      b.x.c += at.x; b.y.c += at.y;
+    }
+  }
   if (a >= NSLayoutAttributeLeftMargin && [item isKindOfClass:[UIView class]]) b = Inset(b, ((UIView *)item).simEffectiveMargins);
   UIView *v = [item isKindOfClass:[UIView class]] ? item : nil;
   if (flip) switch (a) {

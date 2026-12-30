@@ -30,7 +30,7 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 }
 - (UISplitViewControllerDisplayMode)displayMode { return _wide ? _wide.mode : _preferredDisplayMode ?: UISplitViewControllerDisplayModeSecondaryOnly; }
 - (UIBarButtonItem *)displayModeButtonItem {
-  if (!_modeButton) _modeButton = self.collapsed ? [[UIBarButtonItem alloc] initWithCustomView:[UIView new]] : [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:@"sidebar.leading"] style:UIBarButtonItemStylePlain target:self action:@selector(simNextMode)];
+  if (!_modeButton) _modeButton = self.collapsed ? [[UIBarButtonItem alloc] initWithCustomView:[UIView new]] : [[UIBarButtonItem alloc] initWithImage:[UIImage systemImageNamed:_style == UISplitViewControllerStyleUnspecified ? @"chevron.backward" : @"sidebar.leading"] style:UIBarButtonItemStylePlain target:self action:@selector(simNextMode)];
   return _modeButton;
 }
 - (void)simNextMode { [_wide next]; }
@@ -51,13 +51,19 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
 // In a wide window every column has a navigation controller, also one that the app gave as a plain page.
 - (UIViewController *)simColumn:(UIViewController *)vc {
   if (!vc || _style == UISplitViewControllerStyleUnspecified || [vc isKindOfClass:[UINavigationController class]]) return vc;
-  return vc.navigationController ?: [[UINavigationController alloc] initWithRootViewController:vc];
+  if (vc.navigationController) return vc.navigationController;
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:vc];
+  objc_setAssociatedObject(n, @selector(simColumn:), @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return n;
 }
 - (void)simPutAll { for (int c = 0; c < 3; c++) [_wide put:[self simColumn:_columns[@(c)]] in:c]; }
 - (void)setViewController:(UIViewController *)vc forColumn:(UISplitViewControllerColumn)c {
   BOOL showing = [self simShowing:c];
   _columns[@(c)] = vc;
   // The app may ask for the page's navigation controller before anything shows.
+  // A plain page takes the place of the last one in the column's own navigation controller, whose settings stay.
+  UINavigationController *own = _wide ? (id)[_wide simIn:c] : nil;
+  if (vc && own && [objc_getAssociatedObject(own, @selector(simColumn:)) boolValue] && ![vc isKindOfClass:[UINavigationController class]] && !vc.navigationController) { [own setViewControllers:@[ vc ]]; return; }
   if (!self.collapsed && c != UISplitViewControllerColumnCompact) { UIViewController *n = [self simColumn:vc]; if (_wide) [_wide put:n in:c]; else if (n) objc_setAssociatedObject(vc, @selector(simColumn:), n, OBJC_ASSOCIATION_RETAIN_NONATOMIC); return; }
   if (!self.isViewLoaded) return;
   // A new secondary page replaces the one on screen, and otherwise waits until it is shown

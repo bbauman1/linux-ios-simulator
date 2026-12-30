@@ -222,7 +222,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     y += row;
   }
   if (pair) y += px + row;
-  if (self.simInPopover) { _panel.frame = CGRectMake(0, self.view.simBarInsets.top, w, y); return y; }
+  if (self.simInPopover) { _panel.frame = CGRectMake(self.view.simBarInsets.left, self.view.simBarInsets.top, w, y); return y; }
   if (sheet) {
     CGFloat end = b.size.height - MAX(8, safe.bottom);
     if (_bottom) { _bottom.frame = CGRectMake(8, end - row, w, row); end -= row + 8; }
@@ -256,7 +256,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     if (!pair || i) y += 48 + (i + 1 < _buttons.count ? 8 : 0);
   }
   y += 16;
-  if (bubble) { _panel.frame = CGRectMake(0, self.view.simBarInsets.top, w, y); return y; }
+  if (bubble) { _panel.frame = CGRectMake(self.view.simBarInsets.left, self.view.simBarInsets.top, w, y); return y; }
   CGRect b = self.view.bounds;
   UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : SIMScreenSafeArea();
   CGFloat mid = (safe.top + b.size.height - MAX(safe.bottom, SIMKeyboardOverlap(self.view))) / 2;
