@@ -123,6 +123,10 @@ public struct TabPlacement: Hashable, Sendable { let name: String; public static
 extension Tab {
     nonisolated public func tabPlacement(_ placement: TabPlacement) -> Self { self }
     nonisolated public func customizationID(_ id: String) -> Self { self }
+    /// Leaves the tab out of the bar at the bottom. There is no sidebar.
+    nonisolated public func defaultVisibility(_ visibility: Visibility, for placements: AdaptableTabBarPlacement...) -> Self {
+        placements.contains(.tabBar) || placements.contains(.automatic) ? hidden(visibility == .hidden) : self
+    }
 }
 extension View {
     nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }

@@ -7452,6 +7452,34 @@ static void TestEmptySplitColumn(void) {
   CHECK(nav.topViewController == page && [page.view isDescendantOfView:nav.view]);
   w.hidden = YES;
 }
+@interface ConstraintsController : UIViewController @end
+@implementation ConstraintsController { @public int _updates; }
+- (void)updateViewConstraints { _updates++; [super updateViewConstraints]; }
+@end
+// The heights that storyboards write into every table: titles in grouped tables get the place they need, and plain sections without a title none.
+@interface TitledTable : NSObject <UITableViewDataSource> { @public NSString *_title; } @end
+@implementation TitledTable
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 2; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 2; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return _title; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { return [UITableViewCell new]; }
+@end
+static void TestStoryboardHeights(void) {
+  UIView *root = FreshRoot();
+  TitledTable *source = [TitledTable new];
+  UITableView *plain = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) style:UITableViewStylePlain];
+  plain.sectionHeaderHeight = plain.sectionFooterHeight = 28; plain.dataSource = source; [root addSubview:plain]; [plain layoutIfNeeded];
+  CHECK([plain rectForHeaderInSection:0].size.height == 0 && [plain rectForFooterInSection:0].size.height == 0);
+  source->_title = @"Data";
+  UITableView *grouped = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) style:UITableViewStyleGrouped];
+  grouped.sectionHeaderHeight = grouped.sectionFooterHeight = 10; grouped.dataSource = source; [root addSubview:grouped]; [grouped layoutIfNeeded];
+  CHECK([grouped rectForHeaderInSection:1].size.height > 25 && [grouped rectForFooterInSection:0].size.height == 10);
+  ConstraintsController *c = [ConstraintsController new];
+  [root addSubview:c.view]; SIMHostAdvance(0.1);
+  CHECK(c->_updates == 1);
+  [c.view setNeedsUpdateConstraints]; SIMHostAdvance(0.1);
+  CHECK(c->_updates == 2);
+}
 static void TestLayerContents(void) {
   UIView *root = FreshRoot(), *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
   [root addSubview:v];
@@ -7930,7 +7958,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents(); TestOwnSymbols(); TestEmptySplitColumn();
+    TestLayerContents(); TestOwnSymbols(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);

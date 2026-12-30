@@ -75,6 +75,8 @@ class Comma: NumberFormatter {
         return super.getObjectValue(obj, for: string, errorDescription: error)
     }
 }
+final class Heading: UITableViewHeaderFooterView {}
+final class ProgressLayer: CALayer { var progress = 0.5 }
 struct Dish { var price = 1, isHot = false }
 func cheapAndHot(_ cheap: Predicate<Dish>, _ hot: Predicate<Dish>) -> Predicate<Dish> {
     #Predicate<Dish> { dish in
@@ -145,6 +147,11 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
         check(Card().isEqual(Ace()), true); check(Ace().isEqual(Card()), false)
         check((Cents() as Formatter as? any FoundationAdditions._TextReading)?._read("250") as? Double ?? 0, 2.5)
+        let table = UITableView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        table.register(Heading.self, forHeaderFooterViewReuseIdentifier: "h")
+        check(table.dequeueReusableHeaderFooterView(withIdentifier: "h") is Heading, true)
+        check(class_getInstanceMethod(UIView.self, #selector(UIView.layoutSubviews)) != nil, true); check(class_getInstanceMethod(UIView.self, Selector("noSuchThing")) == nil, true)
+        check(ProgressLayer().presentation()?.progress ?? 0, 0.5)
         check(Comma()._read("half") as? Double ?? 0, 0.5); check(Comma()._read("12") as? Int ?? 0, 12); check(Comma()._read("x") == nil, true)
         let good = cheapAndHot(#Predicate { $0.price < 5 }, #Predicate { $0.isHot })
         check([Dish(price: 1, isHot: true), Dish(price: 9, isHot: true), Dish(price: 1), Dish(price: 0)].map { (try? good.evaluate($0)) == true }, [true, false, false, true])

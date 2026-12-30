@@ -190,3 +190,10 @@ extension NotificationCenter {
         }
     }
 }
+
+/// Libraries that swap methods look them up first, often with a `!`, private ones of UIKit too. They find a method that nothing can be done with:
+/// swapping it changes nothing.
+public func class_getInstanceMethod(_ type: AnyClass?, _ name: Selector) -> Method? {
+    guard let type, name.description.hasPrefix("_") || (type as? _SIMObject.Type)?.instancesRespond(to: name) == true else { return nil }
+    return OpaquePointer(name.p)
+}

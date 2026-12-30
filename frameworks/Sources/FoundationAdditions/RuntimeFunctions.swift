@@ -1,5 +1,5 @@
 // The part of the Objective-C runtime's interface that apps use from Swift. On iOS, Foundation and UIKit bring it along.
-// Classes made in Swift have no Objective-C methods here, so looking one up finds nothing, and code that swaps methods leaves them alone.
+// Classes made in Swift have no Objective-C methods here, so looking one up finds nothing, except for those of UIKit, and code that swaps methods leaves them alone.
 import Foundation
 
 public typealias Method = OpaquePointer

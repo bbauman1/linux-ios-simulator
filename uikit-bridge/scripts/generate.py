@@ -63,6 +63,25 @@ NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer"
 # as in Apple's UIKit, so they adopt the protocol in an extension.
 ANY_THREAD = {"UIImage": {"UIAccessibilityIdentification"}}
 # Initializers inherited from the superclass that only forward to the class's own one.
+def mangled(name, module="UIKit"):
+    """Swift writes a word that came before, also in the module's name, as a letter: UITableViewHeaderFooterView is 023UITableViewHeaderFooterC0."""
+    def words(s):
+        out, start = [], 0
+        for i in range(1, len(s) + 1):
+            if i == len(s) or not s[i - 1].isupper() and s[i].isupper():
+                if i - start >= 2: out.append((start, i))
+                start = i
+        return out
+    known, text, at, substituted = [module[a:b] for a, b in words(module)], "", 0, False
+    for a, b in words(name):
+        w = name[a:b]
+        if w not in known: known.append(w); continue
+        letter = chr(65 + known.index(w))
+        if a > at: text += f"{a - at}{name[at:a]}"
+        elif substituted: text = text[:-1] + text[-1].lower()
+        text += letter; at, substituted = b, True
+    if not substituted: return f"{len(name)}{name}"
+    return "0" + text + (f"{len(name) - at}{name[at:]}" if at < len(name) else "0")
 NEVER_NIL = {"UIStackView"}  # the ones whose init(coder:) can't fail for Swift
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView", "UITextView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
@@ -539,6 +558,9 @@ class Generator:
             ps = ", ".join(p.declare(lent=True) for p in d.params)
             guard = f"guard so_responds(_o, _S[{self.sel(d.selector)}]!) else {{ {self.zero(d.ret)} }}; " if mirrored and d.optional else ""
             result = "" if d.ret.swift == "Void" else f" -> {d.ret.swift}"
+            # The layer that a layer's copy is made of has the same class
+            if d.selector == "presentationLayer": result, call = " -> Self?", f"({call}).map {{ unsafeDowncast($0, to: Self.self) }}"
+            if d.selector == "modelLayer": result, call = " -> Self", f"unsafeDowncast({call}, to: Self.self)"
             discard = ("@MainActor " if d.name in MAIN_METHODS else "") + "" if d.ret.swift == "Void" else "@discardableResult "
             self.line(f"  {discard}{lead.strip()} func {d.shown}({ps}){result} {{ {guard}return {call} }}")
 
@@ -894,7 +916,7 @@ class Generator:
             c = self.w.classes[name]["key.usr"].split(")")[-1]
             p = self.primary[name]
             a = ", ".join((f"{x.label}: " if x.label != '_' else '') + self.default(x) for x in p.params)
-            maker = f'"$s5UIKit{len(name)}{name}C1xACyt_tcfC"' if name in self.makers else "nil"
+            maker = f'"$s5UIKit{mangled(name)}C1xACyt_tcfC"' if name in self.makers else "nil"
             self.line(f'  all.append(_Generated(name: "{c}", type: {name}.self, make: _free {{ {name}({a}) }}, maker: {maker}, entries: _table{i}()))')
         self.line("  return all\n}")
         for i, (name, entries) in enumerate(self.class_tables): self.line(f"{ONCE} func _table{i}() -> [_Entry] {{ [{', '.join(entries)}] }}")

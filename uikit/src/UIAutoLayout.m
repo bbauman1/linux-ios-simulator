@@ -487,7 +487,10 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (BOOL)needsUpdateConstraints { SIMLayoutState *s = self.simLayoutIfLoaded; return s && s->_needsUpdate; }
 - (void)updateConstraintsIfNeeded {
   SIMLayoutState *s = self.simLayoutIfLoaded;
-  if (s && s->_needsUpdate) { s->_needsUpdate = NO; [self updateConstraints]; }
+  if (!s || !s->_needsUpdate) return;
+  s->_needsUpdate = NO;
+  UIViewController *c = self.simViewController;
+  if (c) [c updateViewConstraints]; else [self updateConstraints];
 }
 - (NSArray *)layoutGuides {
   return [self.simLayout->_guides filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(UILayoutGuide *g, id b) { return g.simKind == GuidePlain; }]];

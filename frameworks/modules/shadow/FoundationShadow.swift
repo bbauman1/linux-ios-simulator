@@ -29,6 +29,9 @@ extension Bundle {
   nonisolated func localizedString(forKey key: String, value: String?, table: String?) -> String { simulatorLocalizedString(key, table, self, value ?? "") }
 }
 
+// A number on Apple, a structure on Linux. For code that makes its own files with funopen.
+typealias fpos_t = Int64
+
 // Linux Foundation marks these as unavailable. Its URLSession never asks for them, so code that handles them compiles and does not run.
 @usableFromInline nonisolated let NSURLAuthenticationMethodServerTrust = "NSURLAuthenticationMethodServerTrust"
 @usableFromInline nonisolated let NSURLAuthenticationMethodClientCertificate = "NSURLAuthenticationMethodClientCertificate"
