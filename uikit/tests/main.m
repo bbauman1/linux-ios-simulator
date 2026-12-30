@@ -3993,6 +3993,12 @@ static void TestAppearing(NSString *dir) {
 }
 
 #pragma mark Search, sliders, segments and bars
+@interface CancelHeard : NSObject <UISearchBarDelegate>
+@property(nonatomic) int count;
+@end
+@implementation CancelHeard
+- (void)searchBarCancelButtonClicked:(UISearchBar *)b { _count++; }
+@end
 @interface ScopeHeard : NSObject <UISearchBarDelegate, UISearchResultsUpdating>
 @property(nonatomic) NSInteger scope, updates, books;
 @property(nonatomic) id<UISearchSuggestion> chosen;
@@ -7299,11 +7305,62 @@ static void TestSearch(NSString *dir) {
   bar.keyboardType = UIKeyboardTypeEmailAddress; bar.barTintColor = UIColor.systemYellowColor;
   bar.frame = CGRectMake(0, 100, r.bounds.size.width, [bar sizeThatFits:r.bounds.size].height);
   [r addSubview:bar]; SIMHostAdvance(0.2);
-  NEAR(bar.bounds.size.height, 118, 0.1);
+  const BOOL now = SIMSystemVersion() >= 26;
+  NEAR(bar.bounds.size.height, now ? 129 : 118, 0.1);
   CHECK(bar.searchTextField.keyboardType == UIKeyboardTypeEmailAddress);
   SIMHostTap(Center(@"Bookmarks")); SIMHostTap(Center(@"C")); SIMHostAdvance(0.3);
   CHECK(heard.books == 1 && heard.scope == 2);
+  bar.text = @"Oslo"; SIMHostAdvance(0.1);
+  CHECK(SIMHostFindElement(@"Bookmarks"));
   WriteOutput(dir, @"search-bar");
+}
+// Search bars outside of a navigation bar on iOS 27.
+static void TestLoneSearchBars(NSString *dir) {
+  UIView *r;
+  // The same as page search-bars of test app 14, to compare with Apple's pictures.
+  r = FreshRoot();
+  r.backgroundColor = UIColor.systemBackgroundColor;
+  UIView *band = [[UIView alloc] initWithFrame:CGRectMake(0, 420, 402, 400)];
+  band.backgroundColor = UIColor.systemTealColor;
+  [r addSubview:band];
+  UISearchBar *(^add)(CGFloat, NSString *, BOOL, NSString *) = ^(CGFloat y, NSString *name, BOOL minimal, NSString *typed) {
+    UISearchBar *b = [UISearchBar new];
+    b.placeholder = name; b.searchBarStyle = minimal ? UISearchBarStyleMinimal : UISearchBarStyleDefault;
+    if (typed) { b.text = typed; b.showsCancelButton = YES; }
+    b.accessibilityIdentifier = name;
+    b.frame = CGRectMake(0, y, 402, [b sizeThatFits:CGSizeMake(402, 0)].height);
+    [r addSubview:b];
+    return b;
+  };
+  UISearchBar *plain = add(80, @"Default", NO, nil);
+  add(150, @"Minimal", YES, nil);
+  UISearchBar *cancel = add(220, @"Cancel", NO, @"typed");
+  UISearchBar *scopes = add(290, @"Scopes", NO, nil);
+  scopes.scopeButtonTitles = @[ @"All", @"Some" ]; scopes.showsScopeBar = YES;
+  scopes.frame = CGRectMake(0, 290, 402, [scopes sizeThatFits:CGSizeMake(402, 0)].height);
+  add(440, @"Default on teal", NO, nil); add(510, @"Minimal on teal", YES, nil); add(580, @"Cancel on teal", YES, @"typed");
+  SIMHostAdvance(0.3);
+  Both(dir, @"search-bars");
+  NEAR(plain.bounds.size.height, 64, 0.1); NEAR(scopes.bounds.size.height, 111, 0.1);
+  CGRect f = [plain.searchTextField convertRect:plain.searchTextField.bounds toView:r];
+  NEAR(CGRectGetMidY(f), 112, 0.1); NEAR(f.origin.x, 8, 0.1); NEAR(f.size.width, 386, 0.1);
+  NEAR(cancel.searchTextField.bounds.size.width, 331, 0.1);
+  CancelHeard *ch = [CancelHeard new];
+  cancel.delegate = ch;
+  SIMHostTap(CGPointMake(372, 252)); SIMHostAdvance(0.2);
+  CHECK(ch.count == 0);  // only while someone types
+  SIMHostTap(CGPointMake(150, 252)); SIMHostAdvance(0.5);
+  CHECK(cancel.searchTextField.editing);
+  SIMHostTap(CGPointMake(372, 252)); SIMHostAdvance(0.2);
+  CHECK(ch.count == 1);
+  [cancel resignFirstResponder];
+  SIMHostTap(CGPointMake(300, 377)); SIMHostAdvance(0.4);
+  CHECK(scopes.selectedScopeButtonIndex == 1);
+  // The clear button stays after typing, in the bookmark's place.
+  plain.showsBookmarkButton = YES; SIMHostAdvance(0.1);
+  CHECK(SIMHostFindElement(@"Bookmarks"));
+  plain.text = @"Oslo"; SIMHostAdvance(0.1);
+  CHECK(!SIMHostFindElement(@"Bookmarks"));
 }
 static UIImage *Dot(CGFloat w, CGFloat h, UIColor *c) {
   return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(w, h)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [c setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, w, h)] fill]; }];
@@ -8264,7 +8321,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
