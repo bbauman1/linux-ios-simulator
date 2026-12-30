@@ -138,6 +138,10 @@ final class Listener: NSObject, AVPlayerItemOutputPullDelegate {
     var times: [Double] = []; while let s = frames.copyNextSampleBuffer() { times.append(s.presentationTimeStamp.seconds); precondition(CVPixelBufferGetPixelFormatType(s.imageBuffer!) == kCVPixelFormatType_420YpCbCr8BiPlanarFullRange) }
     precondition(times.count == 40 && abs(times[39] - 1.95) < 0.001 && reader.status == .completed, "\(times)")
 
+    // Without a composition it gives the movie as it is, here in another size.
+    let bare = try AVAssetReader(asset: asset), half = AVAssetReaderVideoCompositionOutput(videoTracks: [track], videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA, kCVPixelBufferWidthKey as String: 64, kCVPixelBufferHeightKey as String: 32])
+    bare.add(half); precondition(bare.startReading()); let small = half.copyNextSampleBuffer()!.imageBuffer!; precondition(CVPixelBufferGetWidth(small) == 64 && CVPixelBufferGetHeight(small) == 32 && CVPixelBufferGetPixelFormatType(small) == kCVPixelFormatType_32BGRA); bare.cancelReading()
+
     return (asset, own)
   }
   static func play(_ asset: AVURLAsset, _ own: AVVideoComposition) async {

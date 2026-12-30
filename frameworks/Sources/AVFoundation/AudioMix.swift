@@ -81,7 +81,7 @@ open class AVAssetReaderVideoCompositionOutput: AVAssetReaderOutput, @unchecked 
   private var composer: Composer?, process: Process?, out: FileHandle?, from = 0.0, count = 0
   private static let converter = CIContext()
   public init(videoTracks: [AVAssetTrack], videoSettings: [String: Any]?) { self.videoTracks = videoTracks; self.videoSettings = videoSettings }
-  private func made() -> (any AVVideoCompositing)? { if composer == nil, let c = videoComposition, let a = videoTracks.first?.asset { composer = Composer(c, a) }; return composer?.custom }
+  private func made() -> (any AVVideoCompositing)? { if composer == nil, let a = videoTracks.first?.asset { let c = videoComposition ?? AVVideoComposition(propertiesOf: a); composer = Composer(c, a) }; return composer?.custom }
   override func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool {
     _ = made()
     guard let c = composer else { return false }
@@ -99,11 +99,13 @@ open class AVAssetReaderVideoCompositionOutput: AVAssetReaderOutput, @unchecked 
       return try CMSampleBuffer(imageBuffer: b, formatDescription: format, sampleTiming: CMSampleTimingInfo(duration: CMTime(seconds: 1 / c.rate, preferredTimescale: 90000), presentationTimeStamp: CMTime(seconds: at, preferredTimescale: 90000), decodeTimeStamp: .invalid))
     } catch { reader.finish(.failed, error); return nil }
   }
-  /// In the format that the settings ask for
+  /// In the format and size that the settings ask for
   private func wanted(_ b: CVPixelBuffer) -> CVPixelBuffer {
-    guard let type = number(videoSettings?[kCVPixelBufferPixelFormatTypeKey as String]).map({ OSType($0) }), type != CVPixelBufferGetPixelFormatType(b), PixelKind.of(type) != nil else { return b }
+    let has = CVPixelBufferGetPixelFormatType(b), type = number(videoSettings?[kCVPixelBufferPixelFormatTypeKey as String]).map { OSType($0) }.flatMap { PixelKind.of($0) == nil ? nil : $0 } ?? has
+    let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b), toW = number(videoSettings?[kCVPixelBufferWidthKey as String]).map { Int($0) } ?? w, toH = number(videoSettings?[kCVPixelBufferHeightKey as String]).map { Int($0) } ?? h
+    guard type != has || toW != w || toH != h else { return b }
     var made: CVPixelBuffer?
-    guard CVPixelBufferCreate(nil, CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(b), type, nil, &made) == kCVReturnSuccess, let made else { return b }
-    Self.converter.render(CIImage(cvPixelBuffer: b), to: made); return made
+    guard toW > 0, toH > 0, CVPixelBufferCreate(nil, toW, toH, type, nil, &made) == kCVReturnSuccess, let made else { return b }
+    Self.converter.render(CIImage(cvPixelBuffer: b).transformed(by: CGAffineTransform(scaleX: CGFloat(toW) / CGFloat(w), y: CGFloat(toH) / CGFloat(h))), to: made); return made
   }
 }
