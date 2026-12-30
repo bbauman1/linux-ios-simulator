@@ -436,6 +436,7 @@ public struct Menu<Label: View, Content: View>: View {
     @State private var row = FloatingAnchor()
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.showSubmenu) private var showSubmenu
+    @Environment(\.menuStyle) private var style
     public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (self.content, self.label, primaryAction) = (content(), label(), nil) }
     /// A tap runs the action and a long press opens the menu.
     public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label, primaryAction: @escaping () -> Void) { (self.content, self.label, self.primaryAction) = (content(), label(), primaryAction) }
@@ -444,6 +445,8 @@ public struct Menu<Label: View, Content: View>: View {
             Button { showSubmenu?(OpenSubmenu(label: AnyView(label), content: AnyView(content), row: row)) } label: { label }
                 .modifyItems { [row] in FloatingAnchorItem($0, id: $1, env: $2, anchor: row) }
                 .trait { ($0.menu.staysOpen, $0.menu.opensSubmenu) = (true, true) }
+        } else if let style {
+            style.make(MenuStyleConfiguration(label: .init(view: AnyView(label)), content: .init(view: AnyView(content)), primaryAction: primaryAction)).environment(\.menuStyle, nil)
         } else {
             Button { if let primaryAction { primaryAction() } else { isOpen = true } } label: { label }
                 .interactive { if primaryAction != nil { $0.onLongPress = { isOpen = true } } }
@@ -503,3 +506,35 @@ extension EnvironmentValues {
 private struct ShowsMenuKey: EnvironmentKey { static var defaultValue: Bool { false } }
 /// Whether a button's own menu is open, which keeps it looking pressed.
 extension EnvironmentValues { var showsMenu: Bool { get { self[ShowsMenuKey.self] } set { self[ShowsMenuKey.self] = newValue } } }
+
+// MARK: - Styles
+
+public struct MenuStyleConfiguration {
+    public struct Label: View { let view: AnyView; public var body: some View { view } }
+    public struct Content: View { let view: AnyView; public var body: some View { view } }
+    public let label: Label, content: Content
+    let primaryAction: (() -> Void)?
+}
+@MainActor @preconcurrency public protocol MenuStyle {
+    associatedtype Body: View
+    typealias Configuration = MenuStyleConfiguration
+    @ViewBuilder func makeBody(configuration: Configuration) -> Body
+}
+extension Menu where Label == MenuStyleConfiguration.Label, Content == MenuStyleConfiguration.Content {
+    public init(_ configuration: MenuStyleConfiguration) { (label, content, primaryAction) = (configuration.label, configuration.content, configuration.primaryAction) }
+}
+/// A menu always looks like a button here, so it takes the button style around it.
+public struct DefaultMenuStyle: MenuStyle { public init() {}; public func makeBody(configuration: Configuration) -> some View { Menu(configuration) } }
+public struct ButtonMenuStyle: MenuStyle { public init() {}; public func makeBody(configuration: Configuration) -> some View { Menu(configuration) } }
+public struct BorderlessButtonMenuStyle: MenuStyle { public init() {}; public func makeBody(configuration: Configuration) -> some View { Menu(configuration).buttonStyle(.borderless) } }
+extension MenuStyle where Self == DefaultMenuStyle { public static var automatic: Self { .init() } }
+extension MenuStyle where Self == ButtonMenuStyle { public static var button: Self { .init() } }
+extension MenuStyle where Self == BorderlessButtonMenuStyle { public static var borderlessButton: Self { .init() } }
+struct MenuStyleBox { let make: @MainActor (MenuStyleConfiguration) -> AnyView }
+private struct MenuStyleKey: EnvironmentKey { static var defaultValue: MenuStyleBox? { nil } }
+extension EnvironmentValues { var menuStyle: MenuStyleBox? { get { self[MenuStyleKey.self] } set { self[MenuStyleKey.self] = newValue } } }
+extension View {
+    nonisolated public func menuStyle<S: MenuStyle>(_ style: S) -> some View {
+        environment(\.menuStyle, style is DefaultMenuStyle || style is ButtonMenuStyle ? nil : MenuStyleBox { AnyView(style.makeBody(configuration: $0)) })
+    }
+}
