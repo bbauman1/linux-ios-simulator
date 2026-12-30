@@ -137,7 +137,7 @@ final class LoadBuffer: NSObject, MTLIOCommandBuffer, @unchecked Sendable {
   func copyStatus(buffer: any MTLBuffer, offset: Int) { lock.withLock { statusTo.append((buffer, offset)) } }
   private var statusTo: [(any MTLBuffer, Int)] = [], signals: [(any MTLSharedEvent, UInt64)] = []
   func addBarrier() {}
-  func addCompletedHandler(_ block: @escaping MTLIOCommandBufferHandler) { lock.withLock { handlers.append(block) } }
+  func addCompletedHandler(_ block: @escaping MTLIOCommandBufferHandler) { if lock.withLock({ () -> Bool in if state == .pending { handlers.append(block); return false }; return true }) { block(self) } }  // completed() can ask after the end
   func enqueue() {}
   func commit() {
     precondition(!committed, "The command buffer was committed already."); committed = true
@@ -171,7 +171,9 @@ private final class Packer {
 }
 public func MTLIOCompressionContextDefaultChunkSize() -> Int { 65536 }
 public func MTLIOCreateCompressionContext(_ path: String, _ type: MTLIOCompressionMethod, _ chunkSize: Int) -> MTLIOCompressionContext? {
-  guard chunkSize > 0, FileManager.default.createFile(atPath: path, contents: nil) else { return nil }; return Unmanaged.passRetained(Packer(path, type, chunkSize)).toOpaque()
+  // LZ4, LZFSE and LZBitmap can't be written here.
+  let trial = Packer(path, type, max(1, chunkSize)); trial.pack(Data(repeating: 7, count: 64)); guard chunkSize > 0, !trial.broken, FileManager.default.createFile(atPath: path, contents: nil) else { return nil }
+  return Unmanaged.passRetained(Packer(path, type, chunkSize)).toOpaque()
 }
 public func MTLIOCompressionContextAppendData(_ context: MTLIOCompressionContext, _ data: UnsafeRawPointer, _ size: Int) {
   let p = Unmanaged<Packer>.fromOpaque(context).takeUnretainedValue(); p.waiting.append(data.assumingMemoryBound(to: UInt8.self), count: size)
