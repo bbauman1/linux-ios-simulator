@@ -91,6 +91,81 @@ float4 Combine(uint8_t how, float4 s, float4 d, float4 sf, float4 df) {
 }
 bool Fixed(uint32_t format) { return format < 25 || format == 30 || format == 31 || (format >= 40 && format <= 43) || (format >= 70 && format <= 81) || format == 90 || format == 94 || format == 110; }
 
+// Whole rows of the formats that targets mostly have, as four floats a pixel and back. The loops are plain, so that clang makes them wide.
+#if defined(__x86_64__)
+#define TM_WIDE __attribute__((target("avx2,f16c")))
+const bool Wide = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("f16c");
+#else
+#define TM_WIDE
+const bool Wide = true;
+#endif
+bool Rows(uint32_t format) { return Wide && (format == 70 || format == 80 || format == 115 || format == 65 || format == 25 || format == 125); }
+typedef float f8 __attribute__((ext_vector_type(8)));
+typedef uint8_t b8 __attribute__((ext_vector_type(8)));
+typedef uint16_t h8 __attribute__((ext_vector_type(8)));
+typedef int i8 __attribute__((ext_vector_type(8)));
+#if defined(__x86_64__)
+TM_WIDE inline h8 ToHalves(f8 v) { return (h8)__builtin_ia32_vcvtps2ph256((__attribute__((vector_size(32))) float)v, 0); }
+TM_WIDE inline f8 FromHalves(h8 v) { return (f8)__builtin_ia32_vcvtph2ps256((__attribute__((vector_size(16))) short)v); }
+#else
+inline h8 ToHalves(f8 v) { h8 o; for (int i = 0; i < 8; i++) o[i] = metal::tm_to_half(v[i]); return o; }
+inline f8 FromHalves(h8 v) { f8 o; for (int i = 0; i < 8; i++) o[i] = metal::tm_from_half(v[i]); return o; }
+#endif
+TM_WIDE void LoadRow(const uint8_t *p, uint32_t format, int n, float *out) {
+  if (format == 125) { __builtin_memcpy(out, p, n * 16); return; }
+  if (format == 70 || format == 80) {
+    int i = 0;
+    for (; i + 2 <= n; i += 2) {
+      b8 b;
+      __builtin_memcpy(&b, p + i * 4, 8);
+      if (format == 80) b = __builtin_shufflevector(b, b, 2, 1, 0, 3, 6, 5, 4, 7);
+      const f8 v = __builtin_convertvector(b, f8) * (1 / 255.f);
+      __builtin_memcpy(out + i * 4, &v, 32);
+    }
+    for (; i < n; i++) { const float4 c = metal::tm_load(p, format, i); __builtin_memcpy(out + i * 4, &c, 16); }
+    return;
+  }
+  for (int i = 0; i < n; i++) { const float4 c = metal::tm_load(p, format, i); __builtin_memcpy(out + i * 4, &c, 16); }
+}
+TM_WIDE void StoreRow(uint8_t *p, uint32_t format, int n, const float *in) {
+  int i = 0;
+  if (format == 125) { __builtin_memcpy(p, in, n * 16); return; }
+  if (format == 70 || format == 80) {
+    for (; i + 2 <= n; i += 2) {
+      f8 v;
+      __builtin_memcpy(&v, in + i * 4, 32);
+      v = __builtin_elementwise_min(__builtin_elementwise_max(v, (f8)0.f), (f8)1.f) * 255 + 0.5f;
+      const i8 whole = __builtin_convertvector(v, i8);
+      b8 b = __builtin_convertvector(whole, b8);
+      if (format == 80) b = __builtin_shufflevector(b, b, 2, 1, 0, 3, 6, 5, 4, 7);
+      __builtin_memcpy(p + i * 4, &b, 8);
+    }
+  } else if (format == 115) {
+    for (; i + 2 <= n; i += 2) {
+      f8 v;
+      __builtin_memcpy(&v, in + i * 4, 32);
+      const h8 h = ToHalves(v);
+      __builtin_memcpy(p + i * 8, &h, 16);
+    }
+  } else if (format == 65) {
+    for (; i + 4 <= n; i += 4) {
+      f8 a, b;
+      __builtin_memcpy(&a, in + i * 4, 32), __builtin_memcpy(&b, in + i * 4 + 8, 32);
+      const h8 h = ToHalves(__builtin_shufflevector(a, b, 0, 1, 4, 5, 8, 9, 12, 13));
+      __builtin_memcpy(p + i * 4, &h, 16);
+    }
+  } else if (format == 25) {
+    for (; i + 8 <= n; i += 8) {
+      f8 v;
+      for (int k = 0; k < 8; k++) v[k] = in[(i + k) * 4];
+      const h8 h = ToHalves(v);
+      __builtin_memcpy(p + i * 2, &h, 16);
+    }
+  }
+  for (; i < n; i++) { float4 c; __builtin_memcpy(&c, in + i * 4, 16); metal::tm_store(p, format, i, c); }
+}
+template <class G> void PassDepth(uint8_t *pass, const uint8_t *mask, const float *z, const float *old, int n, G g) { for (int i = 0; i < n; i++) pass[i] = mask[i] & (uint8_t)g(z[i], old[i]); }
+
 struct Raster {
   const TMDraw &d;
   int32_t left, top, right, bottom;
@@ -113,6 +188,29 @@ struct Raster {
       }
     } else color(t, x, y, n, mask, 0);
   }
+  // One row's colors with what is under them
+  void blend(const TMTarget &g, bool clamps, int n, const float *from, const float *under, float *out) const {
+    const float4 constant = {d.blend[0], d.blend[1], d.blend[2], d.blend[3]};
+    auto each = [&](auto &&how) __attribute__((always_inline)) {
+      for (int i = 0; i < n; i++) {
+        float4 c, old;
+        __builtin_memcpy(&c, from + i * 4, 16), __builtin_memcpy(&old, under + i * 4, 16);
+        if (clamps) c = metal::saturate(c);
+        c = how(c, old);
+        __builtin_memcpy(out + i * 4, &c, 16);
+      }
+    };
+    // The usual ways by themselves: over what is there, with colors that hold their alpha or don't, and adding to it
+    const bool adds = g.rgbOperation == 0 && g.alphaOperation == 0, over = adds && g.rgbDestination == 5 && g.alphaDestination == 5 && g.alphaSource == 1;
+    if (over && g.rgbSource == 1) each([](float4 c, float4 old) { return c + old * (1 - c.w); });
+    else if (over && g.rgbSource == 4) each([](float4 c, float4 old) { const float4 s = {c.x * c.w, c.y * c.w, c.z * c.w, c.w}; return s + old * (1 - c.w); });
+    else if (adds && g.rgbSource == 1 && g.alphaSource == 1 && g.rgbDestination == 1 && g.alphaDestination == 1) each([](float4 c, float4 old) { return c + old; });
+    else each([&](float4 c, float4 old) {
+      const float4 rgb = Combine(g.rgbOperation, c, old, Factor(g.rgbSource, c, old, constant, false), Factor(g.rgbDestination, c, old, constant, false));
+      const float4 a = Combine(g.alphaOperation, c, old, Factor(g.alphaSource, c, old, constant, true), Factor(g.alphaDestination, c, old, constant, true));
+      return float4{rgb.x, rgb.y, rgb.z, a.w};
+    });
+  }
   void color(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask, uint32_t sample) const {
     enum { Most = 128 };
     uint8_t live[Most], pass[Most];
@@ -120,6 +218,9 @@ struct Raster {
     const TMFunction *f = d.fragment;
     float dx = x + .5f - t.originX, dy = y + .5f - t.originY;
     bool early = f && !f->writesDepth;
+    // One sample, no stencil, and the shader leaves the depth alone: all of the row at once
+    const bool simple = d.samples == 1 && !(d.tests && d.stencil[0]) && !(f && f->writesDepth) && (!d.depth[0] || d.depthPixel == 4);
+    float z[Most];
     const TMStencil &stencil = t.front ? d.front : d.back;
     const uint32_t reference = t.front ? d.reference : d.backReference;
     auto at = [&](int i, uint32_t s) {
@@ -141,7 +242,22 @@ struct Raster {
       return Compare(d.depthCompare, z, *(const float *)p);
     };
     int any = 0;
-    for (int i = 0; i < n; i++) {
+    if (simple) {
+      const float *old = d.depth[0] ? (const float *)depth(0) + x : nullptr;
+      if (old && (d.depthCompare != 7 || d.depthWrites))
+        for (int i = 0; i < n; i++) z[i] = metal::clamp(t.z.at + t.z.x * (dx + i) + t.z.y * dy + t.bias, 0.f, 1.f);
+      switch (old ? d.depthCompare : 7) {
+        case 0: return;
+        case 1: PassDepth(pass, mask, z, old, n, [](float a, float b) { return a < b; }); break;
+        case 2: PassDepth(pass, mask, z, old, n, [](float a, float b) { return a == b; }); break;
+        case 3: PassDepth(pass, mask, z, old, n, [](float a, float b) { return a <= b; }); break;
+        case 4: PassDepth(pass, mask, z, old, n, [](float a, float b) { return a > b; }); break;
+        case 5: PassDepth(pass, mask, z, old, n, [](float a, float b) { return a != b; }); break;
+        case 6: PassDepth(pass, mask, z, old, n, [](float a, float b) { return a >= b; }); break;
+        default: __builtin_memcpy(pass, mask, n);
+      }
+      for (int i = 0; i < n; i++) any |= live[i] = pass[i];
+    } else for (int i = 0; i < n; i++) {
       pass[i] = mask[i];
       if (early && !d.tests && d.depth[0] && d.depthCompare != 7)
         for (uint32_t s = 0; s < d.samples; s++) if (pass[i] >> s & 1 && !depthPasses(i, s, at(i, s))) pass[i] &= ~(1 << s);
@@ -172,7 +288,9 @@ struct Raster {
       f->fragment(d.fragmentArguments, &span, colors, depths, live);
     }
     bool depthWrites = d.depth[0] && d.depthWrites;
-    if (d.tests || depthWrites || (f && f->writesDepth))
+    if (simple) {
+      if (depthWrites) { float *p = (float *)depth(0) + x; for (int i = 0; i < n; i++) p[i] = live[i] ? z[i] : p[i]; }
+    } else if (d.tests || depthWrites || (f && f->writesDepth))
       for (uint32_t s = 0; s < d.samples; s++) for (int i = 0; i < n; i++) {
         if (!live[i] || !(pass[i] >> s & 1)) continue;
         float z = f && f->writesDepth ? metal::clamp(depths[i], 0.f, 1.f) : at(i, s);
@@ -199,6 +317,28 @@ struct Raster {
       if (!g.planes[0].levels || !g.writes) continue;
       uint32_t format = g.planes[0].format;
       bool clamps = Fixed(format);
+      if (d.samples == 1 && Rows(format)) {
+        uint8_t *row = g.planes[0].bytes[0] + (size_t)y * g.planes[0].stride[0] + t.layer * g.planes[0].slice + (size_t)x * (format == 125 ? 16 : format == 115 ? 8 : format == 25 ? 2 : 4);
+        alignas(32) float mine[Most * 4], under[Most * 4];
+        const float *from = colors;
+        int all = 1;
+        for (int i = 0; i < n; i++) all &= live[i] != 0 && pass[i] != 0;
+        if (f->targets != 1) { for (int i = 0; i < n; i++) __builtin_memcpy(mine + i * 4, colors + (i * f->targets + k) * 4, 16); from = mine; }
+        if (all && !g.blends && g.writes == 15) { StoreRow(row, format, n, from); continue; }
+        LoadRow(row, format, n, under);
+        if (g.blends) { blend(g, clamps, n, from, under, mine); from = mine; }
+        const int32_t channels[4] = {g.writes & 8 ? -1 : 0, g.writes & 4 ? -1 : 0, g.writes & 2 ? -1 : 0, g.writes & 1 ? -1 : 0};
+        int4 writes;
+        __builtin_memcpy(&writes, channels, 16);
+        for (int i = 0; i < n; i++) {
+          int4 a, b, m = live[i] && pass[i] ? writes : (int4)0;
+          __builtin_memcpy(&a, from + i * 4, 16), __builtin_memcpy(&b, under + i * 4, 16);
+          a = (a & m) | (b & ~m);
+          __builtin_memcpy(mine + i * 4, &a, 16);
+        }
+        StoreRow(row, format, n, mine);
+        continue;
+      }
       for (uint32_t s = 0; s < d.samples; s++) {
         uint8_t *row = g.planes[s].bytes[0] + (size_t)y * g.planes[s].stride[0] + t.layer * g.planes[s].slice;
         for (int i = 0; i < n; i++) {
