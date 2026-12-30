@@ -73,6 +73,8 @@ public class CGPath: Hashable, @unchecked Sendable {
     public func contains(_ point: CGPoint, using rule: CGPathFillRule = .winding, transform: CGAffineTransform = .identity) -> Bool {
         sr_path_contains(ref, sr(point.applying(transform.inverted())), rule == .evenOdd)
     }
+    /// The older way. The function gets info.
+    public func apply(info: UnsafeMutableRawPointer?, function: (UnsafeMutableRawPointer?, UnsafePointer<CGPathElement>) -> Void) { applyWithBlock { function(info, $0) } }
     public func applyWithBlock(_ block: (UnsafePointer<CGPathElement>) -> Void) {
         withoutActuallyEscaping(block) { block in
             var box = block

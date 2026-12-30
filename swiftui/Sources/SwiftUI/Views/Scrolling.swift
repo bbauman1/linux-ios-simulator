@@ -360,7 +360,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     public var body: some View {
         let selection = selection, isEditing = editMode?.wrappedValue.isEditing == true
         let isPlain = style == .plain, isInset = style != .plain && style != .grouped
-        let top: CGFloat = isPlain || title?.isLarge.get() == true ? 0 : 20
+        let top: CGFloat = isPlain || title?.isLarge.get() == true && !(usesGlass && title?.isSearching.get() == true) ? 0 : 20
         ScrollContainer(axes: .vertical, content: ChildrenReader(content.environment(\.isInList, true).environment(\.appearsWhenDrawn, true)) { children in
             let groups = Self.groups(children), side: CGFloat = usesGlass ? 16 : 20
             VStack(alignment: .leading, spacing: 0) {
@@ -374,7 +374,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20) : EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
                     }
                     VStack(spacing: 0) {
-                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }
+                        ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, startsList: isPlain && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }
                     }
                     .clipShape(RoundedRectangle(cornerRadius: isInset ? (usesGlass ? 26 : 10) : 0))
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
@@ -440,7 +440,7 @@ final class PinnedItem: UnaryItem {
     }
 }
 private struct ListRow: View {
-    let row: ChildView, hasSeparator: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool
+    let row: ChildView, hasSeparator: Bool, startsList: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool
     @State private var asksToDelete = false
     @State private var swipe = RowSwipe()
     @Environment(\.layoutDirection) private var direction
@@ -514,7 +514,7 @@ private struct ListRow: View {
                 }
             }
             .modifyItems { [shift = swipe.shown == 0 ? 0 : edge(1) == swipe.edge ? swipe.shown : -swipe.shown] in
-                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : 0)
+                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : 0, startsList: startsList)
                 item.shift = shift
                 if !isEditing, !actions(.leading).isEmpty || !actions(.trailing).isEmpty { item.swipe = moveAside; item.canMove = { !actions(edge($0)).isEmpty || swipe.shown > 0 } }
                 return item
@@ -526,11 +526,14 @@ private struct ListRow: View {
 /// separator, which starts where the row's first text does.
 private final class RowItem: UnaryItem {
     let delete: (@MainActor () -> Void)?, choose: (@MainActor () -> Void)?, isEditing: Bool, rowDrop: RowDrop?
+    /// The first row of a plain list has a line above it too.
+    let startsList: Bool
     let separatorInset: CGFloat?, separatorEnd: CGFloat, separator: Paint, separatorID: Int, pixel: CGFloat
     /// How far the content has moved aside.
     var shift: CGFloat = 0
     var swipe: (@MainActor (CGFloat, Int, ViewHost) -> DragHandler)?, canMove: @MainActor (CGFloat) -> Bool = { _ in false }
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, rowDrop: RowDrop?, separatorInset: CGFloat?, separatorEnd: CGFloat) {
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, rowDrop: RowDrop?, separatorInset: CGFloat?, separatorEnd: CGFloat, startsList: Bool) {
+        self.startsList = startsList
         self.separatorEnd = separatorEnd
         self.rowDrop = rowDrop
         (self.delete, self.choose, self.isEditing) = (delete, choose, isEditing)
@@ -583,6 +586,10 @@ private final class RowItem: UnaryItem {
             let end = explicitGuide(HorizontalAlignment.listRowSeparatorTrailing.key, p) ?? rect.width - separatorEnd, width = max(0, end - start)
             let line = CGRect(x: isRightToLeft ? rect.width - end : start, y: rect.height - pixel, width: width, height: pixel)
             node.children.append(RenderNode(id: separatorID, frame: line, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
+            if startsList {
+                let top = line.offsetBy(dx: 0, dy: (pixel < 1 ? -pixel : 0) - line.minY)
+                node.children.append(RenderNode(id: separatorID - (1 << 41), frame: top, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
+            }
         }
         return [node]
     }

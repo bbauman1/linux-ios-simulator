@@ -71,13 +71,19 @@ static const NSCalendarUnit kAll = NSCalendarUnitEra | NSCalendarUnitYear | NSCa
 }
 @end
 
+static BOOL Now(void) { return SIMSystemVersion() >= 26; }
+// The label color at two strengths, for text on glass.
+static UIColor *Faint(CGFloat light, CGFloat dark) {
+  return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { BOOL d = t.userInterfaceStyle == UIUserInterfaceStyleDark; return [UIColor colorWithWhite:d alpha:d ? dark : light]; }];
+}
+
 #pragma mark Days
 
 @interface _UICalendarDay : UIControl
 @property(nonatomic) NSDate *date;
 @property(nonatomic) UILabel *number;
 @property(nonatomic) UIView *circle, *mark;
-@property(nonatomic) BOOL decorated, chosen, today;
+@property(nonatomic) BOOL decorated, chosen, today, onGlass;
 @property(nonatomic) NSString *said;
 @end
 @implementation _UICalendarDay
@@ -93,9 +99,10 @@ static const NSCalendarUnit kAll = NSCalendarUnitEra | NSCalendarUnitYear | NSCa
 - (void)simUpdate {
   UIColor *tint = self.tintColor;
   _number.font = [UIFont systemFontOfSize:20 weight:_chosen ? UIFontWeightSemibold : UIFontWeightRegular];
-  _number.textColor = !self.enabled ? UIColor.quaternaryLabelColor : _chosen && _today ? UIColor.whiteColor : _chosen || _today ? tint : UIColor.labelColor;
+  BOOL solid = Now() && _chosen && !_today;  // a circle in the label color
+  _number.textColor = !self.enabled ? (_onGlass ? Faint(0.25, 0.17) : UIColor.quaternaryLabelColor) : solid ? [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? UIColor.blackColor : UIColor.whiteColor; }] : _chosen && _today ? UIColor.whiteColor : _chosen || _today ? tint : UIColor.labelColor;
   _circle.hidden = !_chosen;
-  _circle.backgroundColor = _today ? tint : [tint colorWithAlphaComponent:0.12];
+  _circle.backgroundColor = solid ? UIColor.labelColor : _today ? tint : [tint colorWithAlphaComponent:0.12];
   [self setNeedsLayout];
 }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self simUpdate]; }
@@ -121,11 +128,11 @@ static const NSCalendarUnit kAll = NSCalendarUnitEra | NSCalendarUnitYear | NSCa
 @property(nonatomic) UILabel *title;
 @property(nonatomic) UIImageView *arrow;
 @property(nonatomic) NSString *said, *ident;
-@property(nonatomic) BOOL open;
+@property(nonatomic) BOOL open, plain;  // plain: an arrow in the label color
 @end
 @implementation _UICalendarHeaderButton
 - (void)simUpdate {
-  UIColor *tint = self.enabled ? self.tintColor : UIColor.tertiaryLabelColor;
+  UIColor *tint = !self.enabled ? UIColor.tertiaryLabelColor : _plain ? UIColor.labelColor : self.tintColor;
   _arrow.tintColor = tint;
   _title.textColor = _open ? tint : UIColor.labelColor;
   self.alpha = self.highlighted ? 0.3 : 1;
@@ -151,6 +158,12 @@ static const NSCalendarUnit kAll = NSCalendarUnitEra | NSCalendarUnitYear | NSCa
 @end
 
 #pragma mark Month
+
+// Measured on iOS 18.0 and 27.2: 361 points wide is 353.33 high, 362 is 354 and 370 is 359.67.
+CGFloat SIMMonthHeight(CGFloat width) {
+  if (width < 320 || width > 10000) width = 361;
+  return round((1060.0 / 3 + (width - 361) * 0.704) * 3) / 3;
+}
 
 @interface _UICalendarPart : UIView
 @property(nonatomic, copy) NSArray * (^parts)(void);
@@ -281,13 +294,18 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
     for (NSUInteger i = 0; i < names.count; i++) {
       UILabel *l = [UILabel new];
       l.font = [UIFont systemFontOfSize:13 weight:UIFontWeightSemibold];
-      l.textColor = UIColor.tertiaryLabelColor;
       l.textAlignment = NSTextAlignmentCenter;
       l.isAccessibilityElement = NO;
       [_names addSubview:l];
     }
   }
-  for (NSUInteger i = 0; i < names.count; i++) ((UILabel *)_names.subviews[i]).text = names[i];
+  BOOL onGlass = Now() && _sideInset > 0;  // in the pop-up
+  for (NSUInteger i = 0; i < names.count; i++) {
+    UILabel *l = _names.subviews[i];
+    l.text = names[i];
+    l.textColor = !Now() ? UIColor.tertiaryLabelColor : onGlass ? Faint(0.4, 0.345) : UIColor.secondaryLabelColor;
+  }
+  _header.back.plain = _header.forward.plain = onGlass;
   _header.name.title.text = [_dates string:_month template:@"yMMMM"];
   if (!_header.name.said) { _header.name.said = @"Show year picker"; _header.name.ident = @"DatePicker.Show"; }
   _header.back.enabled = [self simMonthAt:-1] != nil;
@@ -311,6 +329,7 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
     NSDate *day = [_dates add:i unit:NSCalendarUnitDay to:_month], *next = [_dates add:i + 1 unit:NSCalendarUnitDay to:_month];
     d.date = day;
     d.decorated = _decorated;
+    d.onGlass = onGlass;
     d.enabled = !After(day, _last) && !(_first && !After(next, _first)) && (!_canSelect || _canSelect(day));
     d.chosen = _isSelected && _isSelected(day);
     d.today = i + 1 == todayNumber;
@@ -341,14 +360,15 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
   CGFloat right = w + (_sideInset > 0 ? -2 : 6), aw = 130.0 / 3;
   _header.back.frame = CGRectMake(right - 2 * aw, 0, aw, 113.0 / 3);
   _header.forward.frame = CGRectMake(right - aw, 0, aw, 113.0 / 3);
-  for (_UICalendarHeaderButton *k in @[ _header.back, _header.forward ]) k.arrow.frame = CGRectOffset(k.bounds, k == _header.back ? -1 : 2.0 / 3, 0);
+  for (_UICalendarHeaderButton *k in @[ _header.back, _header.forward ]) k.arrow.frame = CGRectOffset(k.bounds, k == _header.back ? (Now() ? -7.0 / 6 : -1) : Now() ? 7.0 / 6 : 2.0 / 3, 0);
   [_header simMirrorParts:@[ n, _header.back, _header.forward ]];
   for (_UICalendarHeaderButton *k in @[ n, _header.back, _header.forward ]) [k simMirrorParts:@[ k.arrow ]];
   [n simMirrorParts:@[ n.title ]];
   CGFloat top = 16 + 113.0 / 3 + 16;
-  CGFloat column = floor((w - 2 * _sideInset) / 7 * 3 + 0.01) / 3;
+  // On iOS 27 only the days sit on whole pixels, not the names above them.
+  CGFloat exact = (w - 2 * _sideInset) / 7, column = floor(exact * 3 + 0.01) / 3, name = Now() ? exact : column;
   _names.frame = CGRectMake(0, top, w, 47.0 / 3);
-  for (NSUInteger i = 0; i < _names.subviews.count; i++) _names.subviews[i].frame = CGRectMake(_sideInset + i * column, 0, column, 47.0 / 3);
+  for (NSUInteger i = 0; i < _names.subviews.count; i++) _names.subviews[i].frame = CGRectMake(_sideInset + i * name, 0, name, 47.0 / 3);
   [_names simMirrorParts:_names.subviews];
   top += 47.0 / 3;
   CGFloat height = b.size.height - top - _bottomInset, row = floor((height - 7.0 / 3) / _weeks * 3 + 0.01) / 3;
@@ -359,7 +379,7 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
     _days[i].frame = CGRectMake(_sideInset + (at % 7) * column, 1 + (at / 7) * row, column, row);
   }
   [_page simMirrorParts:_days];
-  _wheels.frame = CGRectMake(8, 91.5, w - 16, 216);
+  _wheels.frame = CGRectMake(8, _sideInset > 0 ? 91.5 : 91.5 + (b.size.height - 1060.0 / 3) / 2, w - 16, 216);
 }
 @end
 
@@ -514,8 +534,10 @@ static NSArray<NSDateComponents *> *Selected(UICalendarSelection *s) {
   _view.first = [r valueForKey:@"startDate"]; _view.last = [r valueForKey:@"endDate"];
 }
 - (void)reloadDecorationsForDateComponents:(NSArray *)d animated:(BOOL)a { [_view refresh]; }
-- (CGSize)intrinsicContentSize { return CGSizeMake(320, _wantsDateDecorations ? 478 : 1060.0 / 3); }
-- (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
+- (CGSize)simSize:(CGFloat)w { return CGSizeMake(320, SIMMonthHeight(w) + (_wantsDateDecorations ? 374.0 / 3 : 0)); }
+- (CGSize)intrinsicContentSize { return [self simSize:self.bounds.size.width]; }
+- (CGSize)sizeThatFits:(CGSize)s { return [self simSize:s.width]; }
+- (void)setBounds:(CGRect)b { BOOL wider = b.size.width != self.bounds.size.width; [super setBounds:b]; if (wider) [self invalidateIntrinsicContentSize]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUICalendarView]; }]; }
 - (void)simPlaceUICalendarView { [super layoutSubviews]; _view.frame = self.bounds; }
 @end

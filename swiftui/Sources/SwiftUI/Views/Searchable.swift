@@ -6,21 +6,11 @@ public struct SearchFieldPlacement: Sendable {
     public static let automatic = Self(), toolbar = Self(), sidebar = Self(), navigationBarDrawer = Self(isDrawer: true)
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { Self(isDrawer: true, isAlwaysShown: displayMode == .always) }
 }
-/// A field around navigation stacks, such as one on a tab view, shows in the first screen of each.
-private struct Searchable: ViewModifier {
-    let search: SearchContent
-    @Environment(\.navigator) private var navigator
-    func body(content: Content) -> some View {
-        content.transformEnvironment(\.outerSearch) { if navigator == nil { $0 = search } }.transformPreference(BarKey.self) { $0.search = search }
-    }
-}
-private struct OuterSearchKey: EnvironmentKey { static var defaultValue: SearchContent? { nil } }
-extension EnvironmentValues { var outerSearch: SearchContent? { get { self[OuterSearchKey.self] } set { self[OuterSearchKey.self] = newValue } } }
 struct SearchContent { let text: Binding<String>, prompt: Text; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic }
 extension View {
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), placement: placement)
-        return modifier(Searchable(search: search))
+        return modifier(Searching(search: search))
     }
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey) -> some View { searchable(text: text, placement: placement, prompt: Text(prompt)) }
 }
@@ -28,10 +18,46 @@ extension View {
     @_disfavoredOverload nonisolated public func searchable<S: StringProtocol>(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { searchable(text: text, placement: placement, prompt: Text(prompt)) }
     nonisolated public func searchable(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), isPresented: isPresented, placement: placement)
-        return modifier(Searchable(search: search))
+        return modifier(Searching(search: search))
     }
     nonisolated public func searchable(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
     @_disfavoredOverload nonisolated public func searchable<S: StringProtocol>(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
+}
+/// What starts a search in a tab view with a search tab.
+public struct TabSearchActivation: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), searchTabSelection = Self(name: "searchTabSelection")
+}
+extension View {
+    /// Choosing the search tab starts a search. In the iOS 27 look, that tab gets its own button, and the tab bar turns into the field.
+    public func tabViewSearchActivation(_ activation: TabSearchActivation) -> some View { environment(\.tabSearchActivation, activation) }
+}
+/// Gives the field to the bar above, or to the stacks inside.
+private struct Searching: ViewModifier {
+    let search: SearchContent
+    @State private var outer = OuterSearch()
+    func body(content: Content) -> some View {
+        let _ = outer.content = search
+        content.environment(\.outerSearch, outer).transformPreference(BarKey.self) { [search] in $0.search = search }
+    }
+}
+/// A search that belongs to a whole tab view or stack. Always the same object, so that a new text doesn't update everything inside.
+final class OuterSearch { nonisolated(unsafe) var content: SearchContent?; nonisolated init() {} }
+/// The search of the screen that the search tab shows, while the tab bar is its field.
+@MainActor final class TabField {
+    let bar: StateLocation<BarContent>, title: TitleCollapse
+    init(bar: StateLocation<BarContent>, title: TitleCollapse) { (self.bar, self.title) = (bar, title) }
+    func start() { title.isSearching.set(true, transaction: .current); bar.current.search?.isPresented?.wrappedValue = true }
+    func end() { bar.current.search?.text.wrappedValue = ""; title.isSearching.set(false, transaction: .current); bar.current.search?.isPresented?.wrappedValue = false }
+}
+private struct OuterSearchKey: EnvironmentKey { static var defaultValue: OuterSearch? { nil } }
+private struct ActivationKey: EnvironmentKey { static var defaultValue: TabSearchActivation { .automatic } }
+private struct SearchTabKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    var outerSearch: OuterSearch? { get { self[OuterSearchKey.self] } set { self[OuterSearchKey.self] = newValue } }
+    var tabSearchActivation: TabSearchActivation { get { self[ActivationKey.self] } set { self[ActivationKey.self] = newValue } }
+    /// Inside a tab with the search role.
+    var isInSearchTab: Bool { get { self[SearchTabKey.self] } set { self[SearchTabKey.self] = newValue } }
 }
 extension View {
     /// What someone may be looking for, in a list over the screen until it is empty or the search ends.
@@ -82,14 +108,14 @@ struct SuggestionList: View {
     }
 }
 struct SearchField: View {
-    enum Look: Equatable { case bar, floating, /** Gray until someone searches, and folded by this much. */ folding(CGFloat) }
+    enum Look: Equatable { case bar, floating, /** On glass that the tab bar draws. */ tabBar, /** Gray until someone searches, and folded by this much. */ folding(CGFloat) }
     let search: SearchContent
     var look = Look.bar
     @Environment(\.usesGlass) private var usesGlass
-    var body: some View { if usesGlass { glass } else { plain } }
+    var body: some View { Group { if usesGlass { glass } else { plain } }.transformEnvironment(\.submitLabel) { if $0 == .return { $0 = .search } } }
     /// Measured on iOS 27.2 with test apps 03 and 14.
     private var glass: some View {
-        let floats = look == .floating, height: CGFloat = floats ? 48 : 44, inset = (height - 20 - 1 / 3) / 2
+        let floats = look == .floating || look == .tabBar, height: CGFloat = floats ? 48 : 44, inset = (height - 20 - 1 / 3) / 2
         var fold: CGFloat?
         if case .folding(let folded) = look { fold = folded }
         return HStack(spacing: floats ? 8 + 2 / 3 : 7 + 1 / 3) {
@@ -108,7 +134,7 @@ struct SearchField: View {
         .padding(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 14 + 1 / 3))
         .opacity(1 - min((fold ?? 0) / 9, 1))
         .frame(height: max(height - (fold ?? 0), 0))
-        .glassEffect(fold == nil ? .regular : .identity)
+        .glassEffect(fold == nil && look != .tabBar ? .regular : .identity)
         .background { if fold != nil { Capsule().fill(Color.tertiaryFill) } }
     }
     private var plain: some View {

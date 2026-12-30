@@ -1,0 +1,167 @@
+import CloudKit
+import Foundation
+import FoundationAdditions
+
+/// Runs itself again, once as an app that finds what the first run saved, and once without an account.
+@main struct Tests {
+    static let folder = ProcessInfo.processInfo.environment["SIM_ICLOUD"].map { URL(fileURLWithPath: $0) } ?? FileManager.default.temporaryDirectory.appendingPathComponent("cloud-\(UUID().uuidString)")
+    static func again(_ part: String, account: String?) throws -> Int32 {
+        let run = Process(); run.executableURL = URL(fileURLWithPath: "/proc/self/exe").resolvingSymlinksInPath(); run.arguments = [part]
+        run.environment = ProcessInfo.processInfo.environment; run.environment!["SIM_ICLOUD"] = account ?? ""
+        try run.run(); run.waitUntilExit(); return run.terminationStatus
+    }
+    static func code(_ work: () async throws -> Void) async -> CKError.Code? { do { try await work(); return nil } catch { return (error as? CKError)?.code } }
+    static func run(_ operation: CKDatabaseOperation, on database: CKDatabase) { database.add(operation); operation.waitUntilFinished() }
+
+    static func main() async throws {
+        switch CommandLine.arguments.dropFirst().first {
+        case "main": try await signedIn()
+        case "later": try await later()
+        case "nobody": try await nobody()
+        default:
+            defer { try? FileManager.default.removeItem(at: folder) }
+            for (part, account) in [("main", folder.path), ("later", folder.path), ("nobody", nil)] { same(try again(part, account: account), 0, part) }
+            try? FileManager.default.removeItem(at: folder)
+            finish("CloudKit")
+        }
+    }
+
+    static func nobody() async throws {
+        let container = CKContainer.default()
+        same(try await container.accountStatus(), .noAccount, "account")
+        same(await code { _ = try await container.userRecordID() }, .notAuthenticated, "user")
+        same(await code { try await container.privateCloudDatabase.save(CKRecord(recordType: "A")) }, .notAuthenticated, "private save")
+        same(await code { try await container.publicCloudDatabase.save(CKRecord(recordType: "A")) }, .notAuthenticated, "public save")
+        same(try await container.publicCloudDatabase.records(matching: CKQuery(recordType: "A", predicate: NSPredicate(value: true))).matchResults.count, 0, "public read")
+        let fetch = CKFetchRecordZoneChangesOperation(recordZoneIDs: [.init(zoneName: "Z")]); var why: CKError?
+        fetch.fetchRecordZoneChangesResultBlock = { why = $0.error as? CKError }
+        run(fetch, on: container.privateCloudDatabase); same(why?.code, .notAuthenticated, "changes")
+        finish("  without an account")
+    }
+
+    static func later() async throws {
+        let database = CKContainer.default().privateCloudDatabase
+        let ada = try await database.record(for: .init(recordName: "ada", zoneID: .init(zoneName: "People")))
+        same(ada["name"] as? String, "Ada", "saved in an earlier run"); same(ada["tags"] as? [String], ["x", "y"], "list"); same(ada["age"] as? Int, 37, "integer")
+        same((ada["home"] as? CLLocation)?.coordinate.latitude, 51.5, "place")
+        same(try await database.allSubscriptions().map(\.subscriptionID), ["people", "q"], "subscriptions")
+        let query = try await database.subscription(for: "q") as? CKQuerySubscription
+        check(query?.predicate.evaluate(with: ["age": 40]) == true && query?.predicate.evaluate(with: ["age": 3]) == false, "predicate of a subscription")
+        same(query?.querySubscriptionOptions, [.firesOnRecordCreation], "its options"); same(query?.notificationInfo?.alertBody, "New", "its alert")
+        finish("  a later run")
+    }
+
+    static func signedIn() async throws {
+        let container = CKContainer.default(), database = container.privateCloudDatabase, shared = container.publicCloudDatabase
+        same(try await container.accountStatus(), .available, "account"); same(database.databaseScope, .private, "scope")
+        let zone = CKRecordZone(zoneName: "People")
+        same(await code { try await database.save(CKRecord(recordType: "Person", zoneID: zone.zoneID)) }, .zoneNotFound, "no zone yet")
+        try await database.save(zone); same(try await database.allRecordZones().map(\.zoneID.zoneName), ["People", "_defaultZone"], "zones")
+        same(await code { try await shared.save(zone) }, .invalidArguments, "zones are private")
+
+        // Values
+        let ada = CKRecord(recordType: "Person", recordID: .init(recordName: "ada", zoneID: zone.zoneID))
+        let day = Date(timeIntervalSince1970: 1e9), name: String? = "Ada"
+        ada["name"] = name; ada["age"] = 36; ada["height"] = 1.7; ada["on"] = true; ada["born"] = day; ada["raw"] = Data([1, 2]); ada["tags"] = ["x", "y"]
+        ada["home"] = CLLocation(latitude: 51.5, longitude: -0.1); ada["number"] = NSNumber(value: 5); ada["old"] = "text" as CKRecordValue
+        ada.setObject("Z" as NSString, forKey: "letter"); ada["gone"] = "x"; ada["gone"] = nil as String?
+        same(ada.allKeys(), ["age", "born", "height", "home", "letter", "name", "number", "old", "on", "raw", "tags"], "keys")
+        let wide: Double? = ada["age"], narrow: Int32? = ada["age"], wrong: Int? = ada["name"]
+        check(wide == 36 && narrow == 36 && wrong == nil, "numbers in the type asked for")
+        check(ada["letter"] as? String == "Z" && ada["number"] as? Int == 5 && ada["on"] as? Bool == true, "from Foundation's classes")
+        check(ada.recordChangeTag == nil && ada.creationDate == nil, "not saved yet")
+        let saved = try await database.save(ada)
+        check(saved.recordChangeTag != nil && saved.creationDate != nil && saved.creatorUserRecordID != nil && ada.changedKeys().isEmpty, "system fields")
+        let read = try await database.record(for: ada.recordID)
+        check(read["born"] as? Date == day && read["raw"] as? Data == Data([1, 2]) && read["height"] as? Double == 1.7, "read back")
+        same(read.allKeys().count, 11, "all fields")
+
+        // Two devices
+        read["age"] = 37; try await database.save(read)
+        ada["name"] = "Other"
+        do { try await database.save(ada); check(false, "a conflict was missed") } catch let error as CKError {
+            same(error.code, .serverRecordChanged, "conflict"); same(error.serverRecord?["age"] as? Int, 37, "the server's record"); check(error.clientRecord === ada, "the app's record")
+        }
+        same((try await database.modifyRecords(saving: [ada], deleting: [], savePolicy: .changedKeys).saveResults[ada.recordID]?.get())?["age"] as? Int, 37, "changed keys only")
+        let fresh = CKRecord(recordType: "Person", recordID: ada.recordID)
+        do { try await database.save(fresh); check(false, "") } catch CKError.serverRecordChanged {} catch { check(false, "other error \(error)") }
+        ada["name"] = "Ada"; try await database.save(ada)
+
+        // Changes
+        var token: CKServerChangeToken?, changed: [String] = [], deleted: [String] = []
+        func changes(limit: Int = 0, all: Bool = true) -> Bool {
+            changed = []; deleted = []; var more = false
+            let operation = CKFetchRecordZoneChangesOperation(recordZoneIDs: [zone.zoneID], configurationsByRecordZoneID: [zone.zoneID: .init(previousServerChangeToken: token, resultsLimit: limit)])
+            operation.fetchAllChanges = all
+            operation.recordWasChangedBlock = { id, result in if result.value != nil { changed.append(id.recordName) } }
+            operation.recordWithIDWasDeletedBlock = { id, type in deleted.append(type + " " + id.recordName) }
+            operation.recordZoneFetchResultBlock = { _, result in if case .success(let (new, _, coming)) = result { token = new; more = coming } }
+            var good = false; operation.fetchRecordZoneChangesResultBlock = { good = $0.error == nil }
+            run(operation, on: database); check(good, "changes"); return more
+        }
+        _ = changes(); same(changed, ["ada"], "first changes"); _ = changes(); same(changed, [], "nothing new")
+        let people = (1...5).map { n in let one = CKRecord(recordType: "Person", recordID: .init(recordName: "p\(n)", zoneID: zone.zoneID)); one["age"] = n; one["name"] = "P\(n)"; return one }
+        let save = CKModifyRecordsOperation(recordsToSave: people); var each = 0, done: Result<Void, any Error>?
+        save.perRecordSaveBlock = { _, result in if result.value != nil { each += 1 } }; save.modifyRecordsResultBlock = { done = $0 }
+        run(save, on: database); same(each, 5, "each record"); check(done?.error == nil && done != nil, "all of them")
+        check(changes(limit: 2, all: false), "more are coming"); same(changed, ["p1", "p2"], "first page"); check(!changes(limit: 2), "all pages"); same(changed, ["p3", "p4", "p5"], "the rest")
+        let data = try NSKeyedArchiver.archivedData(withRootObject: token!, requiringSecureCoding: true)
+        same(try NSKeyedUnarchiver.unarchivedObject(ofClass: CKServerChangeToken.self, from: data), token, "a token in the defaults")
+
+        // What belongs to a record goes with it.
+        let note = CKRecord(recordType: "Note", zoneID: zone.zoneID); note["about"] = CKRecord.Reference(record: people[4], action: .deleteSelf); note["text"] = "hi"; try await database.save(note)
+        same(try await database.records(matching: CKQuery(recordType: "Note", predicate: NSPredicate(format: "about == %@", people[4].recordID))).matchResults.count, 1, "by reference")
+        same(try await database.records(matching: CKQuery(recordType: "Note", predicate: NSPredicate(format: "about == %@", CKRecord.Reference(recordID: people[3].recordID, action: .none)))).matchResults.count, 0, "by another")
+        _ = changes(); try await database.deleteRecord(withID: people[4].recordID); _ = changes(); same(deleted, ["Person p5", "Note \(note.recordID.recordName)"], "deleted together")
+        same(await code { _ = try await database.record(for: people[4].recordID) }, .unknownItem, "gone")
+
+        // All or nothing
+        let good = CKRecord(recordType: "Person", recordID: .init(recordName: "good", zoneID: zone.zoneID)), bad = CKRecord(recordType: "Person", recordID: ada.recordID)
+        let mixed = CKModifyRecordsOperation(recordsToSave: [good, bad]); var error: CKError?
+        mixed.modifyRecordsResultBlock = { error = $0.error as? CKError }; run(mixed, on: database)
+        same(error?.code, .partialFailure, "partial failure"); let parts = error?.userInfo[CKPartialErrorsByItemIDKey] as? [AnyHashable: CKError]
+        same(parts?[good.recordID]?.code, .batchRequestFailed, "the good one"); same(parts?[ada.recordID]?.code, .serverRecordChanged, "the bad one")
+        same(await code { _ = try await database.record(for: good.recordID) }, .unknownItem, "nothing was saved")
+
+        // Queries
+        let query = CKQuery(recordType: "Person", predicate: NSPredicate(format: "age > %d AND name BEGINSWITH 'P'", 1)); query.sortDescriptors = [NSSortDescriptor(key: "age", ascending: false)]
+        let first = try await database.records(matching: query, inZoneWith: zone.zoneID, desiredKeys: ["name"], resultsLimit: 2)
+        same(first.matchResults.map(\.0.recordName), ["p4", "p3"], "sorted, first page"); same(try first.matchResults[0].1.get().allKeys(), ["name"], "desired keys")
+        let second = try await database.records(continuingMatchFrom: first.queryCursor!); same(second.matchResults.map(\.0.recordName), ["p2"], "second page"); check(second.queryCursor == nil, "the end")
+        let operation = CKQueryOperation(query: query); operation.resultsLimit = 1; var names: [String] = [], cursor: CKQueryOperation.Cursor?
+        operation.recordMatchedBlock = { id, _ in names.append(id.recordName) }; operation.queryResultBlock = { cursor = $0.value ?? nil }; run(operation, on: database)
+        check(names == ["p4"] && cursor != nil, "query operation")
+        same(try await database.records(matching: CKQuery(recordType: "Person", predicate: NSPredicate(format: "creationDate > %@", Date(timeIntervalSinceNow: -100) as NSDate))).matchResults.count, 5, "by date")
+        let stopped = CKQueryOperation(query: query); var end: CKError?; stopped.queryResultBlock = { end = $0.error as? CKError }; stopped.cancel(); run(stopped, on: database)
+        same(end?.code, .operationCancelled, "cancelled")
+
+        // Files, and the older calls
+        let file = folder.appendingPathComponent("a.txt"); try "sound".write(to: file, atomically: true, encoding: .utf8)
+        let sound = CKRecord(recordType: "Sound"); sound["audio"] = CKAsset(fileURL: file)
+        let back: CKRecord? = await withCheckedContinuation { go in shared.save(sound) { record, _ in go.resume(returning: record) } }
+        try FileManager.default.removeItem(at: file)
+        same(try String(contentsOf: (back!["audio"] as! CKAsset).fileURL!, encoding: .utf8), "sound", "asset")
+        sound["audio"] = CKAsset(fileURL: file); same(await code { try await shared.save(sound) }, .assetFileNotFound, "asset without a file")
+        let all: [CKRecord]? = await withCheckedContinuation { go in shared.perform(CKQuery(recordType: "Sound", predicate: NSPredicate(value: true)), inZoneWith: nil) { found, _ in go.resume(returning: found) } }
+        same(all?.count, 1, "perform"); same(try await database.records(matching: CKQuery(recordType: "Sound", predicate: NSPredicate(value: true))).matchResults.count, 0, "databases are apart")
+
+        // Archives
+        let coder = NSKeyedArchiver(requiringSecureCoding: true); read.encodeSystemFields(with: coder); coder.finishEncoding()
+        let open = try NSKeyedUnarchiver(forReadingFrom: coder.encodedData), system = CKRecord(coder: open)
+        check(system?.recordID == read.recordID && system?.recordChangeTag == read.recordChangeTag && system?.allKeys() == [], "system fields in an archive")
+
+        // Subscriptions and notifications
+        let news = CKQuerySubscription(recordType: "Person", predicate: NSPredicate(format: "age > 10"), subscriptionID: "q", options: .firesOnRecordCreation); news.notificationInfo = .init(alertBody: "New", soundName: "default")
+        try await database.save(news); try await database.save(CKRecordZoneSubscription(zoneID: zone.zoneID, subscriptionID: "people")); try await database.save(CKDatabaseSubscription(subscriptionID: "all"))
+        try await database.deleteSubscription(withID: "all")
+        let push: [AnyHashable: Any] = ["ck": ["cid": "iCloud.x", "fet": ["zid": "People", "zoid": "_me", "sid": "people"]], "aps": ["alert": "Hi"]]
+        same(CKRecordZoneNotification(fromRemoteNotificationDictionary: push)?.recordZoneID?.zoneName, "People", "zone notification"); same(CKNotification(fromRemoteNotificationDictionary: push)?.alertBody, "Hi", "its alert")
+        check(CKQueryNotification(fromRemoteNotificationDictionary: push) == nil && CKNotification(fromRemoteNotificationDictionary: [:]) == nil, "other notifications")
+        try await Task.sleep(nanoseconds: 300_000_000)  // the file is written in the background
+        finish("  with an account")
+    }
+}
+extension Result {
+    var value: Success? { try? get() }
+    var error: Failure? { if case .failure(let error) = self { error } else { nil } }
+}

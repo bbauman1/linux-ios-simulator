@@ -119,18 +119,19 @@ public struct ControlGroup<Content: View>: View {
     public init<C: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, Text> { self.content = LabeledControlGroupContent(content: content()) }
     @_disfavoredOverload public init<C: View, S: StringProtocol>(_ title: S, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, Text> { self.content = LabeledControlGroupContent(content: content()) }
     @Environment(\.isInMenu) private var isInMenu
+    @Environment(\.usesGlass) private var usesGlass
     public var body: some View {
         if isInMenu { MenuColumns(content: content) } else {
-            // Measured on iOS 18.0 with test app 16. It is drawn a point taller than the room it takes.
+            // Measured with test app 16. On iOS 27.2 it is a capsule without lines. It is drawn a point taller than the room it takes.
             ChildrenReader(content.buttonStyle(ControlGroupButtonStyle())) { children in
                 HStack(spacing: 0) {
                     ForEach(children) { child in
-                        if child.id != children.first?.id { Color.adaptive(0xD6D6D9, 0x3D3D42).frame(width: 1, height: 18).clipShape(Capsule()) }
+                        if !usesGlass, child.id != children.first?.id { Color.adaptive(0xD6D6D9, 0x3D3D42).frame(width: 1, height: 18).clipShape(Capsule()) }
                         child
                     }
                 }
             }
-            .frame(height: 32).background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 9)).padding(.bottom, -1)
+            .frame(height: 32).background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 9)).padding(.bottom, -1)
         }
     }
 }

@@ -28,6 +28,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
   UIViewTintAdjustmentMode _tintAdjustmentMode;
   UITraitCollection *_traits;  // in effect when last checked
 }
+SIM_FOCUS(@[])
 + (Class)layerClass { return [CALayer class]; }
 - (instancetype)init { return [self initWithFrame:CGRectZero]; }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -397,7 +398,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (void)drawLayer:(CALayer *)l inContext:(CGContextRef)c {
   if (l != _layer) return;
   UIGraphicsPushContext(c);
-  [self.traitCollection performAsCurrentTraitCollection:^{ [self drawRect:self.bounds]; }];
+  [self.traitCollection performAsCurrentTraitCollection:^{ [self drawRect:[l isKindOfClass:[CATiledLayer class]] ? CGContextGetClipBoundingBox(c) : self.bounds]; }];
   UIGraphicsPopContext();
 }
 - (void)setMaskView:(UIView *)v { _maskView = v; _layer.mask = v.layer; }
