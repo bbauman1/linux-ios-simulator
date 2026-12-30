@@ -13,10 +13,6 @@ extension UISceneSession {
         set { objc_setAssociatedObject(self, &restorationKey, newValue, .OBJC_ASSOCIATION_RETAIN) }
     }
 }
-extension UIScene.ConnectionOptions {
-    /// Nothing hands work over to an app here.
-    public var userActivities: Set<NSUserActivity> { [] }
-}
 @_silgen_name("SIMIgnoreLink") func SIMIgnoreLink()
 @_silgen_name("SIMLinkWasIgnored") private func linkWasIgnored() -> Bool
 @_silgen_name("SIMAppIsSwiftUI") private func appIsSwiftUI() -> Bool
