@@ -31,17 +31,6 @@
    "on": "01eb9663e1d17d5070900dc00d88cb0b7dd54bd7"
   },
   {
-   "pr": 1000019,
-   "branch": "metal/turning",
-   "sha": "7b7b17b486d5918ee31e1a878c9b4583358441c7",
-   "title": "Turning the phone tells apps in Apple's order",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nWhen the phone turns, apps now hear of it in the order that I measured on Apple's iOS 18.0 and 27.2 simulators:\n\n- In `UIDevice.orientationDidChangeNotification` the scene's `interfaceOrientation` is already the new one, if the page is going to follow. It was the old one, so apps that set up their camera there came one turn late. An open source barcode scanner showed its camera's picture on its side.\n- `willTransition(to:with:)` is called before `viewWillTransition(to:with:)` when a size class changes. It wasn't called at all.\n- `UIScreen.bounds` is already new in both, while the window still has its old size.\n- The blocks of `animate(alongsideTransition:)` run after the layout, and the completion comes last, after the scene's own notice.\n\nNot the same: Apple turns the page in 0.3 seconds, here it turns at once, so `transitionDuration` stays 0 and the completion comes right away.\n\nTested with the UIKit tests, which now check this order.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798665120.2371156,
-   "ok": "7b7b17b486d5918ee31e1a878c9b4583358441c7",
-   "on": "b0fb1d052c326e29aa76b304422c4148d6e8f46d",
-   "pull": 526
-  },
-  {
    "pr": 482,
    "branch": "uikit/core",
    "sha": "abd90e1bd39f7cfeff733bbda2aa7a1d5b077070",
@@ -402,7 +391,16 @@
   1000018,
   1000011,
   1000012,
-  1000014
+  1000014,
+  1000006,
+  1000013,
+  506,
+  1000015,
+  1000018,
+  1000011,
+  1000012,
+  1000014,
+  1000019
  ],
  "last": 1000026,
  "pulls": {
