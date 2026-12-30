@@ -523,6 +523,7 @@ static __weak UIView *gWantsFocus;
   for (UIView *v in _subviews) if (!v->_tint) [v simTintChanged];
 }
 - (void)tintColorDidChange {}
+- (NSString *)simTestDetails { return nil; }
 - (NSString *)simActivation {
   NSValue *v = objc_getAssociatedObject(self, @selector(accessibilityActivationPoint));
   if (!v) return nil;

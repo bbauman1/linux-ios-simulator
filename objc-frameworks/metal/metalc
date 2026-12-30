@@ -23,6 +23,10 @@ SPACES = ("device", "constant", "threadgroup")
 KEEP_STAGE = {"vertex": 1, "fragment": 2, "kernel": 3, "stitchable": 4}
 
 
+# A function that another file defines has no version for eight pixels. This makes that an error here, not when linking.
+NO_BODY = '#pragma clang diagnostic error "-Wundefined-internal"\n'
+
+
 class Problem(Exception):
     pass
 
@@ -1473,8 +1477,8 @@ class Library:
             call.append(f"{{a{len(call)}}}" if m else f"a{len(call)}")
         # All in one function, so that what is the same for the whole row is worked out once.
         return ('#include "tapsim_metal_wide.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
-                "namespace tm_file {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
-                + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n"
+                + NO_BODY + "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
+                + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n}\n"
                 f'extern "C" void TM_FILE(tm_eight_{name})(const TMEffectSpan *given, volatile int *done, float *out) {{\n'
                 f"  const TMEffectSpan s = *given;\n  const f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  const F y(s.originY + (s.y + .5f) / s.scale);\n{before}"
                 "  for (int i = *done; i + 8 <= s.count; i += 8) {\n    *done = i;\n"
@@ -1576,7 +1580,7 @@ class Library:
                       + ("      for (int k = 0; k < n; k++) if (tm_gone[upper * 4 + at + k]) live[i + k] = 0;\n" if gone else "")
                       + "      *done = i += n;\n    }\n    return;\n  }\n")
         return ('#include "tapsim_metal_wide_draw.h"\n#include "tapsim_metal_describe.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
-                "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
+                + NO_BODY + "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
                 + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)
                 + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const TMSpan *given, volatile int *done, float *colors, uint8_t *live, bool quads) {{\n'
                 f"  const TMSpan s = *given;\n  const f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  constexpr int targets = {targets};\n{before}" + square +
@@ -1623,7 +1627,7 @@ class Library:
             else:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
         return (("#define TM_TOGETHER 1\n" if writes else "") + '#include "tapsim_metal_wide_draw.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
-                "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
+                + NO_BODY + "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
                 + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)
                 + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *done) {{\n{before}'
                 "  for (int i = *done; i + 8 <= count; i += 8) {\n    *done = i;\n    const U x((u8){0, 1, 2, 3, 4, 5, 6, 7} + (at[0] + i));\n"

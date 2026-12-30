@@ -2194,7 +2194,14 @@ static void TestScrollDistance(void) {
   double end = 10000 - v.bounds.size.height, most = 0;
   v.contentOffset = CGPointMake(0, end - 548);
   CaptureSwipe(CGPointMake(200, 700), CGPointMake(200, 300));
-  for (t = 0; v.decelerating && t < 4; t += 1 / 60.0) { SIMHostAdvance(1 / 60.0); most = MAX(most, v.contentOffset.y - end); }
+  double off = 0;  // from whole pixels
+  for (t = 0; v.decelerating && t < 4; t += 1 / 60.0) {
+    SIMHostAdvance(1 / 60.0);
+    most = MAX(most, v.contentOffset.y - end);
+    double y = v.contentOffset.y * UIScreen.mainScreen.scale;
+    if (v.decelerating) off = MAX(off, fabs(y - round(y)));
+  }
+  CHECK(off < 1e-6, "%g", off);
   CHECK(most > 5 && most < 13 && v.contentOffset.y == end, "%g %g", most, t);
 }
 extern int SIMSystemVersion(void);
@@ -7637,6 +7644,12 @@ static void TestLayerContents(void) {
   // A scroll view's own layers don't show up among the sublayers, so an index from there fits insertSubview:atIndex:.
   UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
   scroll.contentSize = CGSizeMake(100, 900); [scroll layoutIfNeeded]; [scroll flashScrollIndicators];
+  // Its bars are views that apps can ask for, but not subviews.
+  UIView *bar = [scroll valueForKey:@"_verticalScrollIndicator"];
+  NEAR(CGRectGetMaxX(bar.frame), 94 + 3, 0.001); NEAR(bar.alpha, 1, 0); CHECK(scroll.subviews.count == 0);
+  bar.transform = CGAffineTransformMakeScale(-1, 1); scroll.contentOffset = CGPointMake(0, 400);
+  NEAR(CGRectGetMaxX(bar.frame), 97, 0.001); CHECK(bar.frame.origin.y > 400);
+  CHECK([[scroll valueForKey:@"_horizontalScrollIndicator"] isKindOfClass:UIView.class]);
   UIView *one = [UIView new], *two = [UIView new], *between = [UIView new];
   [scroll addSubview:one]; [scroll addSubview:two];
   CHECK(scroll.layer.sublayers.count == 2 && [scroll.layer.sublayers indexOfObjectIdenticalTo:two.layer] == 1);

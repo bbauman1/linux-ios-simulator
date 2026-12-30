@@ -34,6 +34,16 @@ import UniformTypeIdentifiers
             List { ForEach(names, id: \.self) { name in Text(name).onDrag { NSItemProvider(object: name) } }.onInsert(of: [.text]) { _, _ in inserted() }.onMove { names.move(fromOffsets: $0, toOffset: $1) } }
         }
     }
+    /// The rows between the old and the new place move up to close the one gap and open the other.
+    @Test func rowsMakeRoom() {
+        let host = phone(Reorder()), ann = middle(host, "Ann"), bob = middle(host, "Bob"), cid = middle(host, "Cid"), dee = middle(host, "Dee")
+        drag(host, ann, CGPoint(x: cid.x, y: cid.y + 12), drops: false)
+        for i in 0..<60 { host.advance(to: 1 + Double(i) / 60) }
+        #expect(middle(host, "Bob").y == ann.y && middle(host, "Cid").y == bob.y && middle(host, "Dee").y == dee.y)
+        host.touchEnded(at: CGPoint(x: cid.x, y: cid.y + 12), time: 2.1)
+        #expect(host.labels.filter { $0.count == 3 } == ["Bob", "Cid", "Ann", "Dee"])
+        #expect(middle(host, "Ann").y == cid.y)
+    }
     @Test func rowsWithTheirOwnItemsStillMove() {
         var inserted = 0
         let host = phone(Both { inserted += 1 }), end = middle(host, "Cid")

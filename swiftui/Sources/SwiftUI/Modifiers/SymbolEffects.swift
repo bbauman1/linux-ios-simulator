@@ -77,6 +77,20 @@ extension View {
     }
     nonisolated public func symbolEffectsRemoved(_ isEnabled: Bool = true) -> some View { environment(\.symbolEffectsRemoved, isEnabled) }
 }
+/// Symbols that come or go. Other views don't change, but here every view in it moves.
+@MainActor @preconcurrency public struct SymbolEffectTransition: Transition {
+    let effect: SymbolEffectConfiguration
+    nonisolated public init<T: TransitionSymbolEffect & SymbolEffect>(effect: T, options: SymbolEffectOptions) { self.effect = effect.configuration }
+    public func body(content: Content, phase: TransitionPhase) -> some View { content.opacity(phase.isIdentity ? 1 : 0).scaleEffect(phase.isIdentity ? 1 : 0.5) }
+}
+extension Transition where Self == SymbolEffectTransition {
+    public static var symbolEffect: SymbolEffectTransition { .init(effect: .automatic, options: .default) }
+    public static func symbolEffect<T: TransitionSymbolEffect & SymbolEffect>(_ effect: T, options: SymbolEffectOptions = .default) -> SymbolEffectTransition { .init(effect: effect, options: options) }
+}
+extension AnyTransition {
+    @MainActor public static var symbolEffect: AnyTransition { AnyTransition(SymbolEffectTransition(effect: .automatic, options: .default)) }
+    @MainActor public static func symbolEffect<T: TransitionSymbolEffect & SymbolEffect>(_ effect: T, options: SymbolEffectOptions = .default) -> AnyTransition { AnyTransition(SymbolEffectTransition(effect: effect, options: options)) }
+}
 extension ContentTransition {
     /// The new symbol replaces the old one at once.
     public static var symbolEffect: ContentTransition { .identity }
