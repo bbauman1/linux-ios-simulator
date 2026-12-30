@@ -353,12 +353,14 @@ TM_IN f8 halves8(const uint16_t *h) { typedef short S __attribute__((ext_vector_
 #else
 TM_IN f8 halves8(const uint16_t *h) { f8 o; for (int i = 0; i < L; i++) o[i] = metal::tm_from_half(h[i]); return o; }
 #endif
-template <uint32_t Format, class P> TM_IN F4 texels(P p) {
+// Eight pixels, of which p tells the places. Together: they lie side by side.
+template <uint32_t Format, bool Together, class P> TM_IN F4 texels(P p) {
   F4 o;
   o.v[1] = o.v[2] = F(0), o.v[3] = F(1);
   if constexpr (Format == 70 || Format == 80 || Format == 71 || Format == 81) {
     i8 v;
-    for (int i = 0; i < L; i++) { int t; memcpy(&t, p(i), 4); v[i] = t; }
+    if constexpr (Together) memcpy(&v, p(0), 32);
+    else for (int i = 0; i < L; i++) { int t; memcpy(&t, p(i), 4); v[i] = t; }
     constexpr int red = Format >= 80 ? 16 : 0;
     if constexpr (Format & 1) {
       const i8 r = (v >> red) & 255, g = (v >> 8) & 255, b = (v >> (16 - red)) & 255;
@@ -374,20 +376,23 @@ template <uint32_t Format, class P> TM_IN F4 texels(P p) {
     for (int i = 0; i < L; i++) memcpy(h + i, p(i), 2);
     o.v[0] = halves8(h);
   } else if constexpr (Format == 65) {
-    alignas(32) uint32_t h[L];
-    for (int i = 0; i < L; i++) memcpy(h + i, p(i), 4);
+    i8 h;
+    if constexpr (Together) memcpy(&h, p(0), 32);
+    else for (int i = 0; i < L; i++) { int t; memcpy(&t, p(i), 4); h[i] = t; }
     typedef short S16 __attribute__((ext_vector_type(16)));
     typedef short S8 __attribute__((ext_vector_type(8)));
-    S16 v; memcpy(&v, h, 32);
+    S16 v = (S16)h;
     S8 x = __builtin_shufflevector(v, v, 0, 2, 4, 6, 8, 10, 12, 14), y = __builtin_shufflevector(v, v, 1, 3, 5, 7, 9, 11, 13, 15);
     o.v[0] = halves8((const uint16_t *)&x), o.v[1] = halves8((const uint16_t *)&y);
   } else if constexpr (Format == 115) {
-    uint64_t h[L];
-    for (int i = 0; i < L; i++) memcpy(h + i, p(i), 8);
-    typedef short S32 __attribute__((ext_vector_type(32)));
+    typedef long L4 __attribute__((ext_vector_type(4)));
+    L4 h[2];
+    if constexpr (Together) memcpy(h, p(0), 64);
+    else for (int i = 0; i < L; i++) { long t; memcpy(&t, p(i), 8); h[i / 4][i % 4] = t; }
+    typedef short S16 __attribute__((ext_vector_type(16)));
     typedef short S8 __attribute__((ext_vector_type(8)));
-    S32 v; memcpy(&v, h, 64);
-#define TM_HALVES(k) { S8 x = __builtin_shufflevector(v, v, k, k + 4, k + 8, k + 12, k + 16, k + 20, k + 24, k + 28); o.v[k] = halves8((const uint16_t *)&x); }
+    const S16 v = (S16)h[0], w = (S16)h[1];
+#define TM_HALVES(k) { S8 x = __builtin_shufflevector(v, w, k, k + 4, k + 8, k + 12, k + 16, k + 20, k + 24, k + 28); o.v[k] = halves8((const uint16_t *)&x); }
     TM_HALVES(0) TM_HALVES(1) TM_HALVES(2) TM_HALVES(3)
 #undef TM_HALVES
   } else {
@@ -399,7 +404,14 @@ template <uint32_t Format, class P> TM_IN F4 texels(P p) {
 template <uint32_t Format, int Bytes, bool Smooth> __attribute__((noinline)) static void look_up(const TMTexture *t, int level, const i8 *x, const i8 *y, const f8 *f, F4 *out) {
   const uint8_t *base = t->bytes[level];
   const size_t stride = t->stride[level];
-  auto row = [&](int a, int b) { return texels<Format>([&](int i) { return base + (size_t)y[b][i] * stride + (size_t)x[a][i] * Bytes; }); };
+  const i8 count = {0, 1, 2, 3, 4, 5, 6, 7};
+  auto row = [&](int a, int b) {
+    if (!any_of((i8)(x[a] != x[a][0] + count) | (i8)(y[b] != y[b][0]))) {  // side by side, as they mostly are
+      const uint8_t *p = base + (size_t)y[b][0] * stride + (size_t)x[a][0] * Bytes;
+      return texels<Format, true>([&](int i) { return p + i * Bytes; });
+    }
+    return texels<Format, false>([&](int i) { return base + (size_t)y[b][i] * stride + (size_t)x[a][i] * Bytes; });
+  };
   if constexpr (!Smooth) *out = row(0, 0);
   else {
     const F4 a = row(0, 0), b = row(1, 0), c = row(0, 1), d = row(1, 1);
