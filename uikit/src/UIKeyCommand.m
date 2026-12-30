@@ -18,7 +18,7 @@ UIResponder *SIMKeyResponder(void);
 - (void)performWithSender:(id)s target:(id)t {
   _sender = s;
   if (!t) t = [[s isKindOfClass:[UIResponder class]] ? s : SIMKeyResponder() targetForAction:_action withSender:self];
-  if (t && _action) SIMPerform(t, _action, self, nil);
+  if (t && _action) SIMPerform(t, _action, s ?: self, nil);
 }
 - (id)propertyList { return _propertyList; }
 - (id)copyWithZone:(NSZone *)z {

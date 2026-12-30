@@ -5021,7 +5021,9 @@ static void TestRareNames(void) {
   Runs *r = [Runs new];
   UICommand *c = [UICommand commandWithTitle:@"Go" image:nil action:@selector(go:) propertyList:nil];
   [c performWithSender:a target:r];
-  CHECK(r->got == c && c.sender == a);
+  CHECK(r->got == a && c.sender == a);
+  [c performWithSender:nil target:r];
+  CHECK(r->got == c);
   CHECK([[UILargeContentViewerInteraction alloc] initWithDelegate:nil].delegate == nil && [UIImageView new].accessibilityIdentifier == nil && !((UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject).sizeRestrictions);
 }
 @interface Paged : UIPrintPageRenderer { @public NSMutableArray *seen; } @end
