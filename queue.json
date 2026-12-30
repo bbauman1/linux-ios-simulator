@@ -1,34 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 421,
-   "branch": "metal/names",
-   "sha": "5f5362003b63f037f0304047fe0eeb6e04219647",
-   "title": "Metal tensors, typed Core Video buffers, and numbers measured on Apple's simulator",
-   "since": 1798641222.1126683
-  },
-  {
-   "pr": 425,
-   "branch": "symbols/thermometers",
-   "sha": "15d2dda540e45d9d9f28c635950df6d5375d384d",
-   "title": "symbols: fill circles, hearts and thermometers by value, and follow iOS 18",
-   "since": 1798641253.5492063
-  },
-  {
-   "pr": 429,
-   "branch": "viewer/crash-report",
-   "sha": "50d04bb48d22e7c966d9a7da1f75fba50334e814",
-   "title": "Say why an app crashed",
-   "since": 1798641299.6740704
-  },
-  {
-   "pr": 415,
-   "branch": "rendering/engine",
-   "sha": "1616a22a4cd994a8b3e8c606e4c9824a7e1f361a",
-   "title": "Draw soft Metal pictures from some of their rows, and masks only where they matter",
-   "since": 1798641328.5494146
-  },
-  {
    "pr": 412,
    "branch": "xcode-build/libraries",
    "sha": "bc8554c60eae1b57d9fe7e80b977378f12acdbeb",
@@ -58,16 +30,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "09ca5ae8",
-  "prs": [
-   421,
-   425,
-   429,
-   415
-  ],
-  "since": 1798641864.8708937,
-  "beat": 1798642698.0295246
- },
+ "test": null,
  "limit": null
 }
