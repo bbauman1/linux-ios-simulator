@@ -124,7 +124,7 @@ struct KeyboardTraits: Hashable {
     }
     /// The keyboard to show for the focused field.
     func update() {
-        let isOnPad = min(host.size.width, host.size.height) >= 700
+        let isOnPad = min(host.size.width, host.size.height) >= 700 || host.environment.horizontalSizeClass == .regular && host.environment.verticalSizeClass == .regular
         var new = showsKeyboard || showsTypingBar && isOnPad ? input?.traits() : nil
         if isOnPad { new?.padWidth = host.size.width; new?.isBarOnly = !showsKeyboard } else if let kind = new?.kind { new!.kind = kind == .web ? .url : [.punctuation, .twitter].contains(kind) ? .text : kind }
         // iOS 27.2 shows nothing while someone types on a keyboard of their own.

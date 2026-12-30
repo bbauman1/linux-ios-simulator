@@ -11,7 +11,7 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 }
 @end
 
-@implementation UISplitViewController { NSMutableDictionary<NSNumber *, UIViewController *> *_columns; UIViewController *_shown; UINavigationController *_nav; UIBarButtonItem *_modeButton; SIMSplitColumns *_wide; NSMutableDictionary<NSNumber *, UINavigationController *> *_wraps; }
+@implementation UISplitViewController { NSMutableDictionary<NSNumber *, UIViewController *> *_columns; UIViewController *_shown; UINavigationController *_nav; UIBarButtonItem *_modeButton; SIMSplitColumns *_wide; NSMutableDictionary<NSNumber *, UINavigationController *> *_wraps; NSDictionary<NSNumber *, UIViewController *> *_was; }
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b { return self = [super initWithNibName:n bundle:b] ? [self simSetUp:UISplitViewControllerStyleUnspecified] : nil; }
 - (instancetype)initWithCoder:(NSCoder *)c {
   if ((self = [super initWithCoder:c])) [self simSetUp:[SIMNibCreationValue(c, @"style") integerValue]];
@@ -172,16 +172,88 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
 - (void)viewDidLoad {
   [super viewDidLoad];
   if (self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular) {
-    _wide = [[SIMSplitColumns alloc] initWithOwner:self];
-    _wide.frame = self.view.bounds;
-    _wide.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
-    [self.view addSubview:_wide];
+    [self simMakeWide];
     [self simPutAll];
     if ([_delegate respondsToSelector:@selector(splitViewControllerDidExpand:)]) [_delegate splitViewControllerDidExpand:self];
     return;
   }
   [self simShowUpTo:[self simFirstColumn] animated:NO];
   if ([_delegate respondsToSelector:@selector(splitViewControllerDidCollapse:)]) [_delegate splitViewControllerDidCollapse:self];
+}
+- (void)simMakeWide {
+  _wide = [[SIMSplitColumns alloc] initWithOwner:self];
+  _wide.frame = self.view.bounds;
+  _wide.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+  [self.view addSubview:_wide];
+}
+
+#pragma mark While the window's width changes
+- (void)simWidthClassChanged {
+  BOOL wide = self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular;
+  if (!self.viewIfLoaded || wide == (_wide != nil)) return;
+  _modeButton.hidden = !wide;  // the pages have back buttons then
+  if (wide) [self simExpand]; else [self simCollapse];
+}
+/// The pages of all columns up to the one that the delegate wants on top go into the first column's navigation controller.
+- (void)simCollapse {
+  UISplitViewControllerColumn top = [self simFirstColumn];
+  NSMutableDictionary *was = [NSMutableDictionary new];
+  for (int c = 0; c < 3; c++) {
+    UIViewController *v = [_wide simIn:c];
+    if (!v) continue;
+    was[@(c)] = v;
+    if ([v isKindOfClass:[UINavigationController class]]) { UINavigationBar *b = ((UINavigationController *)v).navigationBar; b.simToggle = nil; b.simToggleTitle = nil; b.simMargin = 0; b.simPanel = 0; }
+    [self setOverrideTraitCollection:nil forChildViewController:v];
+    [_wide put:nil in:c];
+  }
+  [_wide removeFromSuperview];
+  _wide = nil;
+  _was = was;
+  UIViewController *first = was[@0] ?: was[@1] ?: was[@2], *compact = _columns[@(UISplitViewControllerColumnCompact)];
+  if (compact || !first) [self simPut:compact];
+  else {
+    NSMutableArray *pages = [NSMutableArray new];
+    for (int c = 0; c <= (int)top && c < 3; c++) {
+      UIViewController *v = was[@(c)];
+      if (!v) continue;
+      if (![v isKindOfClass:[UINavigationController class]]) { [pages addObject:v]; continue; }
+      (void)[self simPage:v];  // remembers it, to find the column's part again
+      [pages addObjectsFromArray:((UINavigationController *)v).viewControllers];
+      if (v != first) [(UINavigationController *)v setViewControllers:@[]];
+    }
+    _nav = [first isKindOfClass:[UINavigationController class]] ? (id)first : [UINavigationController new];
+    [_nav setViewControllers:pages];
+    [self simPut:_nav];
+  }
+  if ([_delegate respondsToSelector:@selector(splitViewControllerDidCollapse:)]) [_delegate splitViewControllerDidCollapse:self];
+}
+/// Every column takes its pages back, with those that were pushed on top of them.
+- (void)simExpand {
+  NSMutableDictionary<NSNumber *, NSMutableArray *> *parts = [NSMutableDictionary new];
+  NSArray *stack = _nav.viewControllers;
+  int at = _columns[@0] ? 0 : _columns[@1] ? 1 : 2;
+  for (UIViewController *page in stack) {
+    for (int c = at + 1; c < 3; c++) if (_columns[@(c)] && (page == _columns[@(c)] || page == [self simPage:_columns[@(c)]])) at = c;
+    if (!parts[@(at)]) parts[@(at)] = [NSMutableArray new];
+    [parts[@(at)] addObject:page];
+  }
+  UINavigationController *nav = _nav;
+  _nav = nil;
+  [self simPut:nil];
+  [nav setViewControllers:@[]];
+  [self simMakeWide];
+  for (int c = 0; c < 3; c++) {
+    UIViewController *own = _columns[@(c)];
+    if (!own) continue;
+    UIViewController *v = _was[@(c)] ?: [own isKindOfClass:[UINavigationController class]] ? own : _wraps[@(c)];
+    // Set to another page while the window was narrow.
+    BOOL known = v == own || (parts[@(c)] && [v isKindOfClass:[UINavigationController class]]) || own.navigationController == v;
+    if (!v || !known) v = [self simColumn:own];
+    if (parts[@(c)] && [v isKindOfClass:[UINavigationController class]]) [(UINavigationController *)v setViewControllers:parts[@(c)]];
+    [_wide put:v in:c];
+  }
+  _was = nil;
+  if ([_delegate respondsToSelector:@selector(splitViewControllerDidExpand:)]) [_delegate splitViewControllerDidExpand:self];
 }
 - (void)showColumn:(UISplitViewControllerColumn)c { if (_wide) [_wide show:(int)c]; else if (self.isViewLoaded) [self simShowUpTo:c animated:YES]; }
 - (void)hideColumn:(UISplitViewControllerColumn)c {
