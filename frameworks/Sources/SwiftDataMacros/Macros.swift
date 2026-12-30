@@ -96,7 +96,8 @@ public struct ModelMacro: MemberMacro, MemberAttributeMacro, ExtensionMacro {
 
   public static func expansion(of node: AttributeSyntax, attachedTo declaration: some DeclGroupSyntax, providingExtensionsOf type: some TypeSyntaxProtocol, conformingTo protocols: [TypeSyntax], in context: some MacroExpansionContext) throws -> [ExtensionDeclSyntax] {
     let wanted = protocols.map(\.trimmedDescription).filter { $0.hasSuffix("PersistentModel") || $0.hasSuffix("Observable") }
-    return try wanted.map { try ExtensionDeclSyntax("extension \(type.trimmed): \(raw: $0.hasSuffix("Observable") ? "Observation.Observable" : "SwiftData.PersistentModel") {}") }
+    // Models belong to their context's actor, also where a module gives everything else to the main actor
+    return try wanted.map { try ExtensionDeclSyntax("nonisolated extension \(type.trimmed): \(raw: $0.hasSuffix("Observable") ? "Observation.Observable" : "SwiftData.PersistentModel") {}") }
   }
 }
 

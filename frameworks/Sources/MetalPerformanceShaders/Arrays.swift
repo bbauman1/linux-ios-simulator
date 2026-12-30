@@ -43,12 +43,27 @@ private func move(_ sizes: [Int], _ from: UnsafeRawPointer, _ a: [Int], _ t: MPS
   let n = t.bytes, tight = t == u && a[0] == n && b[0] == n; nonisolated(unsafe) let from = from, to = to
   parallel(sizes.dropFirst().reduce(1, *), row) { k in
     var p = from, q = to, rest = k; for i in sizes.indices.dropFirst() { p += rest % sizes[i] * a[i]; q += rest % sizes[i] * b[i]; rest /= sizes[i] }
+    if n == 0 || u.bytes == 0 { for i in 0..<row { let v = n == 0 ? small(p, i, t) : loaded(p + i * a[0], t); if u.bytes == 0 { small(q, i, u, v) } else { store(q + i * b[0], u, v) } }; return }
     if tight { memcpy(q, p, row * n) } else if t == u { for i in 0..<row { memcpy(q + i * b[0], p + i * a[0], n) } } else { for i in 0..<row { store(q + i * b[0], u, loaded(p + i * a[0], t)) } }
   }
 }
-private func packed(_ sizes: [Int], _ element: Int, rows: Int = 1) -> [Int] {
-  var all = [element]; for i in sizes.indices.dropLast() { let n = all[i] * sizes[i]; all.append(i == 0 ? (n + rows - 1) / rows * rows : n) }
+/// Numbers of 2 or 4 bits have no stride of their own: 0 stands for it.
+private func packed(_ sizes: [Int], _ t: MPSDataType, rows: Int = 1) -> [Int] {
+  var all = [t.bytes]; for i in sizes.indices.dropLast() { all.append(i == 0 ? (t.line(sizes[0]) + rows - 1) / rows * rows : all[i] * sizes[i]) }
   return all
+}
+extension MPSDataType {
+  var bits: Int { Int(rawValue & 0xff) }
+  /// The bytes that some numbers in a row take
+  func line(_ n: Int) -> Int { (n * bits + 7) / 8 }
+}
+/// The number at an index of a row whose numbers are smaller than a byte, the first one in the lowest bits
+private func small(_ p: UnsafeRawPointer, _ i: Int, _ t: MPSDataType) -> Float {
+  let n = t.bits, v = Int(p.load(fromByteOffset: i * n / 8, as: UInt8.self)) >> (i * n % 8) & ((1 << n) - 1); return Float(t.rawValue & MPSDataType.signedBit.rawValue != 0 && v >> (n - 1) == 1 ? v - (1 << n) : v)
+}
+private func small(_ p: UnsafeMutableRawPointer, _ i: Int, _ t: MPSDataType, _ v: Float) {
+  let n = t.bits, low = t.rawValue & MPSDataType.signedBit.rawValue != 0 ? -(1 << (n - 1)) : 0, k = Int(min(max(v.isNaN ? 0 : v, Float(low)), Float(low + (1 << n) - 1))) & ((1 << n) - 1), q = p + i * n / 8, move = i * n % 8, old = Int(q.load(as: UInt8.self))
+  q.storeBytes(of: UInt8(old & ~(((1 << n) - 1) << move) | k << move), as: UInt8.self)
 }
 
 public protocol MPSNDArrayAllocator: NSObjectProtocol { func array(for cmdBuf: any MTLCommandBuffer, arrayDescriptor descriptor: MPSNDArrayDescriptor, kernel: MPSKernel) -> MPSNDArray }
@@ -69,11 +84,11 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   init(_ b: any MTLBuffer, _ offset: Int, _ t: MPSDataType, _ sizes: [Int], _ strides: [Int], _ parent: MPSNDArray?, own: Bool) { device = b.device; data = b; self.offset = offset; dataType = t; self.sizes = sizes; self.strides = strides; self.parent = parent; self.own = own }
   /// Rows start at multiples of 16 bytes, unless the descriptor asks for packed ones.
   public init(device: any MTLDevice, descriptor d: MPSNDArrayDescriptor) {
-    self.device = device; dataType = d.dataType; sizes = d.sizes.isEmpty ? [1] : d.sizes; strides = packed(sizes, dataType.bytes, rows: d.preferPackedRows ? 1 : 16); offset = 0; own = true; tight = d.preferPackedRows
-    data = device.makeBuffer(length: max(16, zip(sizes, strides).map(*).max()!), options: [])!
+    self.device = device; dataType = d.dataType; sizes = d.sizes.isEmpty ? [1] : d.sizes; strides = packed(sizes, dataType, rows: d.preferPackedRows ? 1 : 16); offset = 0; own = true; tight = d.preferPackedRows
+    data = device.makeBuffer(length: max(16, dataType.line(sizes[0]), zip(sizes, strides).map(*).max()!), options: [])!
   }
   public convenience init(device: any MTLDevice, scalar: Double) { self.init(device: device, descriptor: MPSNDArrayDescriptor(.float32, [1])); store(start, .float32, Float(scalar)) }
-  public convenience init(buffer: any MTLBuffer, offset: Int, descriptor d: MPSNDArrayDescriptor) { let s = d.sizes.isEmpty ? [1] : d.sizes; self.init(buffer, offset, d.dataType, s, packed(s, d.dataType.bytes, rows: d.preferPackedRows ? 1 : 16), nil, own: false) }
+  public convenience init(buffer: any MTLBuffer, offset: Int, descriptor d: MPSNDArrayDescriptor) { let s = d.sizes.isEmpty ? [1] : d.sizes; self.init(buffer, offset, d.dataType, s, packed(s, d.dataType, rows: d.preferPackedRows ? 1 : 16), nil, own: false) }
   open class func defaultAllocator() -> any MPSNDArrayAllocator { Allocator.lasting }
   var start: UnsafeMutableRawPointer { data.contents() + offset }
   open var dataTypeSize: Int { dataType.bytes }
@@ -81,7 +96,7 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   open func length(ofDimension i: Int) -> Int { if let view { return view.d.whole.indices.contains(i) ? view.d.whole[i] : 1 }; return size(i) }
   func size(_ i: Int) -> Int { sizes.indices.contains(i) ? sizes[i] : 1 }
   open func descriptor() -> MPSNDArrayDescriptor { (view?.d.copy() as? MPSNDArrayDescriptor) ?? MPSNDArrayDescriptor(dataType, sizes) }
-  open func resourceSize() -> Int { let n = zip(sizes, strides).map(*).max()!; return tight ? n : (n + 15) / 16 * 16 }
+  open func resourceSize() -> Int { let n = max(dataType.line(sizes[0]), zip(sizes, strides).map(*).max()!); return tight ? n : (n + 15) / 16 * 16 }
   private var tight = false
   open func userBuffer() -> (any MTLBuffer)? { own ? nil : data }
   open func synchronize(on commandBuffer: any MTLCommandBuffer) {}
@@ -93,8 +108,8 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
     if d.whole != sizes {
       let n = max(d.whole.count, sizes.count); func filled(_ a: [Int]) -> [Int] { a + Array(repeating: 1, count: n - a.count) }
       if filled(d.whole) == filled(sizes) { while steps.count < n { steps.append(steps.last! * (steps.count <= sizes.count ? sizes[steps.count - 1] : 1)) } } else {
-        guard d.whole.reduce(1, *) == sizes.reduce(1, *), strides == packed(sizes, dataTypeSize) else { return nil }
-        steps = packed(d.whole, dataTypeSize)
+        guard d.whole.reduce(1, *) == sizes.reduce(1, *), strides == packed(sizes, dataType) else { return nil }
+        steps = packed(d.whole, dataType)
       }
     }
     guard d.dataType == dataType else { return nil }
@@ -120,9 +135,11 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
     return arrayView(withDimensionCount: n.count, dimensionSizes: n, strides: t)
   }
 
-  private func steps(_ given: UnsafeMutablePointer<Int>?, _ t: MPSDataType) -> [Int] { given.map { Array(UnsafeBufferPointer(start: $0, count: sizes.count)) } ?? packed(sizes, t.bytes) }
-  open func readBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { move(sizes, start, strides, dataType, p, steps(strideBytes, dataType), dataType) }
-  open func writeBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { move(sizes, p, steps(strideBytes, dataType), dataType, start, strides, dataType) }
+  private func steps(_ given: UnsafeMutablePointer<Int>?, _ t: MPSDataType) -> [Int] { given.map { Array(UnsafeBufferPointer(start: $0, count: sizes.count)) } ?? packed(sizes, t) }
+  /// Numbers of 2 or 4 bits without strides follow each other without a gap, also from one row to the next.
+  private func loose(_ given: UnsafeMutablePointer<Int>?) -> Bool { given == nil && dataType.bytes == 0 && sizes[0] * dataType.bits % 8 != 0 }
+  open func readBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { if loose(strideBytes) { for (i, v) in numbers().enumerated() { small(p, i, dataType, v) }; return }; move(sizes, start, strides, dataType, p, steps(strideBytes, dataType), dataType) }
+  open func writeBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { if loose(strideBytes) { fill((0..<sizes.reduce(1, *)).map { small(p, $0, dataType) }); return }; move(sizes, p, steps(strideBytes, dataType), dataType, start, strides, dataType) }
   open func exportData(with b: any MTLCommandBuffer, to buffer: any MTLBuffer, destinationDataType t: MPSDataType, offset: Int, rowStrides: UnsafeMutablePointer<Int>?) { let s = steps(rowStrides, t); _simRun(b) { [self] in move(sizes, start, strides, dataType, buffer.contents() + offset, s, t) } }
   open func importData(with b: any MTLCommandBuffer, from buffer: any MTLBuffer, sourceDataType t: MPSDataType, offset: Int, rowStrides: UnsafeMutablePointer<Int>?) { let s = steps(rowStrides, t); _simRun(b) { [self] in move(sizes, buffer.contents() + offset, s, t, start, strides, dataType) } }
   /// Between images and an array of [images, height, width, channels]
@@ -146,12 +163,12 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   func copyInto(_ d: MPSNDArray, _ b: any MTLCommandBuffer) { _simRun(b) { [self] in moveInto(d) } }
   func moveInto(_ d: MPSNDArray) {
     if d.sizes == sizes { move(sizes, start, strides, dataType, d.start, d.strides, d.dataType); return }
-    let line = packed(sizes, dataTypeSize), bytes = UnsafeMutableRawPointer.allocate(byteCount: max(16, sizes.reduce(dataTypeSize, *)), alignment: 16); defer { bytes.deallocate() }
-    move(sizes, start, strides, dataType, bytes, line, dataType); move(d.sizes, bytes, packed(d.sizes, dataTypeSize), dataType, d.start, d.strides, d.dataType)
+    let line = packed(sizes, dataType), bytes = UnsafeMutableRawPointer.allocate(byteCount: max(16, sizes.reduce(max(1, dataTypeSize), *)), alignment: 16); defer { bytes.deallocate() }
+    move(sizes, start, strides, dataType, bytes, line, dataType); move(d.sizes, bytes, packed(d.sizes, dataType), dataType, d.start, d.strides, d.dataType)
   }
   /// All numbers without gaps, dimension 0 first
-  func numbers() -> [Float] { Array(unsafeUninitializedCapacity: sizes.reduce(1, *)) { p, n in move(sizes, start, strides, dataType, p.baseAddress!, packed(sizes, 4), .float32); n = sizes.reduce(1, *) } }
-  func fill(_ v: [Float]) { v.withUnsafeBytes { move(sizes, $0.baseAddress!, packed(sizes, 4), .float32, start, strides, dataType) } }
+  func numbers() -> [Float] { Array(unsafeUninitializedCapacity: sizes.reduce(1, *)) { p, n in move(sizes, start, strides, dataType, p.baseAddress!, packed(sizes, .float32), .float32); n = sizes.reduce(1, *) } }
+  func fill(_ v: [Float]) { v.withUnsafeBytes { move(sizes, $0.baseAddress!, packed(sizes, .float32), .float32, start, strides, dataType) } }
 }
 public final class MPSTemporaryNDArray: MPSNDArray, @unchecked Sendable {
   public var readCount = 1

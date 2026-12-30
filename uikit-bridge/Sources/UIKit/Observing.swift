@@ -7,7 +7,7 @@ import Foundation
 public final class _SIMWatchers: @unchecked Sendable {
     private let lock = NSRecursiveLock()
     private var looks: [Int: () -> Void] = [:], next = 0
-    fileprivate var named: [(observer: Weak, path: String, token: NSKeyValueObservation)] = []
+    fileprivate var named: [(observer: Weak, path: String, token: NSKeyValueObservation, object: Weak, id: ObjectIdentifier)] = []
     struct Weak { weak var object: NSObject? }
     public init() {}
     /// Something may have changed: everyone compares what they watch.
@@ -53,6 +53,55 @@ extension NSObjectProtocol where Self: _SIMObject {
     public func observe<Value>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
         watch(self, keyPath, options, frameWatchers, changeHandler)
     }
+    @_disfavoredOverload
+    public func publisher<Value>(for keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [.initial, .new]) -> AnyPublisher<Value, Never> {
+        changes(of: self, keyPath, options) { path, handler in self.observe(path, options: [.new]) { o, _ in handler(o) } }
+    }
+    @_disfavoredOverload
+    public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
+        watch(self, path, options, observer, context, frameWatchers) { ($0 as? _SIMObject)?.value(forKeyPath: path) }
+    }
+    @_disfavoredOverload
+    public func removeObserver(_ observer: NSObject, forKeyPath path: String, context: UnsafeMutableRawPointer? = nil) { forget(self, path, observer, frameWatchers) }
+}
+private func changes<O: NSObjectProtocol, Value>(of object: O, _ keyPath: KeyPath<O, Value>, _ options: NSKeyValueObservingOptions, _ observe: @escaping (KeyPath<O, Value>, @escaping @Sendable (O) -> Void) -> NSKeyValueObservation) -> AnyPublisher<Value, Never> {
+    nonisolated(unsafe) let path = keyPath
+    return Deferred {
+        let subject = PassthroughSubject<Value, Never>()
+        nonisolated(unsafe) let send = subject
+        let watch = observe(path) { o in send.send(o[keyPath: path]) }
+        let changes = subject.handleEvents(receiveCancel: { watch.invalidate() })
+        return options.contains(.initial) ? changes.prepend(object[keyPath: path]).eraseToAnyPublisher() : changes.eraseToAnyPublisher()
+    }.eraseToAnyPublisher()
+}
+/// The observer is one of the app's classes that derives from a UIKit class, which is where it can override observeValue.
+private func watch(_ object: NSObject, _ path: String, _ options: NSKeyValueObservingOptions, _ observer: NSObject, _ context: UnsafeMutableRawPointer?, _ watchers: _SIMWatchers, _ value: @escaping (NSObject) -> Any?) {
+    nonisolated(unsafe) let context = context
+    var last = value(object)
+    let tell = { [weak object, weak observer] (now: Any?, old: Any?) in
+        guard let object, let observer = observer as? _SIMObject else { return }
+        var change: [NSKeyValueChangeKey: Any] = [.kindKey: 1]
+        if options.contains(.new) { change[.newKey] = now ?? NSNull() }
+        if options.contains(.old) { change[.oldKey] = old ?? NSNull() }
+        observer.observeValue(forKeyPath: path, of: object, change: change, context: context)
+    }
+    if options.contains(.initial) { tell(last, nil) }
+    let token = watchers.add { [weak object] in
+        guard let object else { return }
+        let now = value(object), old = last
+        if now == nil && old == nil { return }
+        if let a = now, let b = old, same(a, b) { return }
+        last = now
+        tell(now, old)
+    }
+    // Objects that are gone can't change any more
+    watchers.named.removeAll { if $0.object.object == nil { $0.token.invalidate(); return true }; return false }
+    watchers.named.append((.init(object: observer), path, token, .init(object: object), ObjectIdentifier(object)))
+}
+/// Works in a deinit too, where nothing refers to the object weakly any more.
+private func forget(_ object: NSObject, _ path: String, _ observer: NSObject, _ watchers: _SIMWatchers) {
+    guard let i = watchers.named.lastIndex(where: { $0.path == path && $0.id == ObjectIdentifier(object) && ($0.observer.object === observer || $0.observer.object == nil) }) else { return }
+    watchers.named.remove(at: i).token.invalidate()
 }
 extension _SIMWatched {
     public func _watchedValue(_ keyPath: String) -> Any? { value(forKeyPath: keyPath) }
@@ -68,44 +117,15 @@ extension _SIMWatched {
         }
     }
     public func publisher<Value>(for keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [.initial, .new]) -> AnyPublisher<Value, Never> {
-        nonisolated(unsafe) let path = keyPath
-        return Deferred { [self] in
-            let subject = PassthroughSubject<Value, Never>()
-            nonisolated(unsafe) let send = subject
-            let watch = observe(path, options: [.new]) { o, _ in send.send(o[keyPath: path]) }
-            let changes = subject.handleEvents(receiveCancel: { watch.invalidate() })
-            return options.contains(.initial) ? changes.prepend(self[keyPath: path]).eraseToAnyPublisher() : changes.eraseToAnyPublisher()
-        }.eraseToAnyPublisher()
+        changes(of: self, keyPath, options) { path, handler in self.observe(path, options: [.new]) { o, _ in handler(o) } }
     }
-    /// The observer is one of the app's classes that derives from a UIKit class, which is where it can override observeValue.
     public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
         _addWatcher(observer, path, options, context)
     }
-    /// With a Foundation that observes by itself, the class overrides addObserver and calls this.
-    public func _addWatcher(_ observer: NSObject, _ path: String, _ options: NSKeyValueObservingOptions, _ context: UnsafeMutableRawPointer?) {
-        nonisolated(unsafe) let context = context
-        var last = _watchedValue(path)
-        let tell = { [weak self, weak observer] (now: Any?, old: Any?) in
-            guard let self, let observer = observer as? _SIMObject else { return }
-            var change: [NSKeyValueChangeKey: Any] = [.kindKey: 1]
-            if options.contains(.new) { change[.newKey] = now ?? NSNull() }
-            if options.contains(.old) { change[.oldKey] = old ?? NSNull() }
-            observer.observeValue(forKeyPath: path, of: self, change: change, context: context)
-        }
-        if options.contains(.initial) { tell(last, nil) }
-        let token = _watchers.add { [weak self] in
-            guard let self else { return }
-            let now = _watchedValue(path), old = last
-            if now == nil && old == nil { return }
-            if let a = now, let b = old, same(a, b) { return }
-            last = now
-            tell(now, old)
-        }
-        _watchers.named.append((.init(object: observer), path, token))
-    }
     public func removeObserver(_ observer: NSObject, forKeyPath path: String, context: UnsafeMutableRawPointer? = nil) { _removeWatcher(observer, path) }
-    public func _removeWatcher(_ observer: NSObject, _ path: String) {
-        guard let i = _watchers.named.lastIndex(where: { $0.observer.object === observer && $0.path == path }) else { return }
-        _watchers.named.remove(at: i).token.invalidate()
+    /// Where Foundation observes by itself, the class overrides addObserver and removeObserver to call these.
+    public func _addWatcher(_ observer: NSObject, _ path: String, _ options: NSKeyValueObservingOptions, _ context: UnsafeMutableRawPointer?) {
+        watch(self, path, options, observer, context, _watchers) { ($0 as? any _SIMWatched)?._watchedValue(path) }
     }
+    public func _removeWatcher(_ observer: NSObject, _ path: String) { forget(self, path, observer, _watchers) }
 }

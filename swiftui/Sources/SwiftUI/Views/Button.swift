@@ -55,8 +55,10 @@ struct PressableButton<S: ButtonStyle>: View {
 }
 private struct TriggerStyleBody<S: PrimitiveButtonStyle>: View {
     var box: StyleBox<S>
+    /// The style around the one that draws, which `Button(configuration)` uses.
+    let outer: AnyButtonStyle?
     let configuration: PrimitiveButtonStyleConfiguration
-    var body: some View { box.style.makeBody(configuration: configuration) }
+    var body: some View { box.style.makeBody(configuration: configuration).environment(\.buttonStyle, outer) }
 }
 extension View {
     func buttonBehavior(_ action: @escaping () -> Void, onPress: ((Bool) -> Void)? = nil) -> some View {
@@ -176,14 +178,14 @@ struct AnyButtonStyle {
     let make: @MainActor (PrimitiveButtonStyleConfiguration) -> AnyView
     /// Whether it is the grey `.bordered` style.
     var isBordered = false
-    @MainActor init<S: PrimitiveButtonStyle>(_ style: S) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), configuration: $0)) }; isBordered = style is BorderedButtonStyle }
-    @MainActor init<S: ButtonStyle>(_ style: S) { self.init(PressStyleAdapter(style: style)) }
+    @MainActor init<S: PrimitiveButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { make = { AnyView(TriggerStyleBody(box: StyleBox(style: style), outer: outer, configuration: $0)) }; isBordered = style is BorderedButtonStyle }
+    @MainActor init<S: ButtonStyle>(_ style: S, in outer: AnyButtonStyle? = nil) { self.init(PressStyleAdapter(style: style), in: outer) }
 }
 private struct ButtonStyleKey: EnvironmentKey { static var defaultValue: AnyButtonStyle? { nil } }
 extension EnvironmentValues { var buttonStyle: AnyButtonStyle? { get { self[ButtonStyleKey.self] } set { self[ButtonStyleKey.self] = newValue } } }
 extension View {
-    public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View { environment(\.buttonStyle, AnyButtonStyle(style)) }
-    public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View { environment(\.buttonStyle, AnyButtonStyle(style)) }
+    public func buttonStyle<S: ButtonStyle>(_ style: S) -> some View { transformEnvironment(\.buttonStyle) { $0 = AnyButtonStyle(style, in: $0) } }
+    public func buttonStyle<S: PrimitiveButtonStyle>(_ style: S) -> some View { transformEnvironment(\.buttonStyle) { $0 = AnyButtonStyle(style, in: $0) } }
 }
 
 private struct AlertKey: EnvironmentKey { static var defaultValue: Bool { false } }
@@ -200,21 +202,27 @@ public struct Button<Label: View>: View {
             .trait { $0.isButton = true; if let role { $0.buttonRole = role } }
     }
 }
+extension Button where Label == PrimitiveButtonStyleConfiguration.Label {
+    /// For styles that change the button they get. It looks as the style around them says.
+    public init(_ configuration: PrimitiveButtonStyleConfiguration) { self.init(role: configuration.role, action: configuration.action) { configuration.label } }
+}
 extension Button where Label == Text {
     public init(_ title: LocalizedStringKey, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, role: ButtonRole? = nil, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { Text(title) } }
 }
-/// What a button shows that only has a role: the role's name, and its sign where labels show icons, as in bars.
+/// The words and symbols that the system has for a button's role.
 public struct DefaultButtonLabel: View {
     let role: ButtonRole
-    public var body: some View {
+    @Environment(\.isInBar) private var isInBar
+    private var words: (title: LocalizedStringKey, symbol: String) {
         switch role {
-        case .destructive: Label("Delete", systemImage: "trash")
-        case .cancel: Label("Cancel", systemImage: "xmark")
-        case .confirm: Label("Done", systemImage: "checkmark")
-        default: Label("Close", systemImage: "xmark")
+        case .cancel: ("Cancel", "xmark")
+        case .close: ("Close", "xmark")
+        case .destructive: ("Delete", "trash")
+        default: ("Done", "checkmark")
         }
     }
+    public var body: some View { if isInBar { Label(words.title, systemImage: words.symbol) } else { Text(words.title) } }
 }
 extension Button where Label == DefaultButtonLabel {
     public init(role: ButtonRole, action: @escaping @MainActor () -> Void) { self.init(role: role, action: action) { DefaultButtonLabel(role: role) } }

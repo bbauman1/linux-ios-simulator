@@ -44,6 +44,21 @@ and maps. The first page has two 32-bit words, and pictures go anywhere after it
 app leaves them alone. While the second word is not 1, a viewer is connected, and the app
 should send the short form.
 
+## Sound
+
+An app that plays sound opens the Unix socket named in `SIMLINK_SOUND` and only writes to it. That is a stream of
+blocks, each with a head of 16 bytes and all numbers little endian:
+
+| Bytes | Meaning |
+| --- | --- |
+| 8 | when it is heard, in ns on Linux's monotonic clock |
+| 4 | the length of what follows the head |
+| 4 | 0 for samples, 1 for a name |
+| … | samples: 48,000 a second, left and right in turn, as signed 16-bit numbers. Or the name of a file that starts to play, in UTF-8 |
+
+Blocks that follow each other have times that do, too. Silence isn't sent. The library in
+`../frameworks/Sources/SimSound` does all of this: it mixes what the app plays and never waits for the server.
+
 ## Server to app
 
 A message with an `id` needs exactly one `reply`. One without needs none. Answer
@@ -97,3 +112,18 @@ Roles follow `test-apps/README.md`, such as `staticText`, `heading`, `button`, `
 through untouched. The server reads two of them: `enabled: false` makes an
 element refuse taps, and `activationPoint` [x, y] says where to tap when that is
 not the middle.
+
+### For UI tests
+
+An app that a UI test starts finds `SIM_TEST_TREE=1` in its environment. Its elements then have more fields, all of them optional:
+
+| Field | Meaning |
+| --- | --- |
+| `type` | The element's `XCUIElement.ElementType` by name, such as `navigationBar`, `cell`, `alert` or `key`, where `role` does not say it |
+| `selected`, `focused` | `true` for a chosen tab, segment or row, and for the field with the keyboard |
+| `placeholder` | What an empty text field shows |
+| `hittable` | `false` if a finger on it would touch something else |
+| `system` | `true` for a question that iOS asks, not the app, such as one for a permission |
+
+There are more elements too: bars, rows and the keyboard hold what is inside them, and a button holds its text. Without that
+variable the tree stays short, because agents read it.

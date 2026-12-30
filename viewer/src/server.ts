@@ -10,6 +10,7 @@ import { type WebSocket, WebSocketServer } from "ws";
 import { InputError, perform } from "./actions.ts";
 import { type Change, encodeForViewer, packFrame, type Rect, union } from "./framebuffer.ts";
 import { LiveVideo } from "./live-video.ts";
+import { RATE, type Sound } from "./sound.ts";
 import type { LogLine, Simulator, State, Touch } from "./simulator.ts";
 
 const MAX_BODY = 1 << 20;
@@ -18,6 +19,8 @@ const FRAMES_IN_FLIGHT = 3;
 const SLOW = 150;
 /** Without changes for this long, in ms, the exact screen replaces the video. */
 const STILL = 200;
+/** Bytes that wait for a slow connection before sound is left out. */
+const MAX_SOUND_WAITING = 150_000;
 
 const files: Record<string, [file: string, type: string]> = {
   "/": ["index.html", "text/html; charset=utf-8"],
@@ -266,6 +269,10 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
     still = setTimeout(() => void sendExact(), STILL);
     void pump();
   };
+  // A viewer that is far behind misses some sound, so that the rest comes in time.
+  const onSound = ({ time, samples }: Sound) => {
+    if (client.bufferedAmount < MAX_SOUND_WAITING) client.send(packFrame({ kind: "sound", time, rate: RATE }, [samples]));
+  };
   const onState = (state: State) => send({ type: "state", state });
   const onLog = (line: LogLine) => send({ type: "log", lines: [line] });
   const onAgentTouch = (touch: Touch) => send({ type: "agentTouch", ...touch });
@@ -312,7 +319,7 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
     clearTimeout(still);
     video?.close();
     sim.viewersChanged(-1);
-    sim.off("frame", onFrame).off("state", onState).off("log", onLog).off("agentTouch", onAgentTouch);
+    sim.off("frame", onFrame).off("sound", onSound).off("state", onState).off("log", onLog).off("agentTouch", onAgentTouch);
     // Don't leave a finger down when the tab closes mid-drag.
     if (sim.state.status === "running") {
       for (const touch of touches.values()) sim.touch({ ...touch, phase: "cancelled", time: performance.now() });
@@ -320,7 +327,7 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
   });
 
   sim.viewersChanged(1);
-  sim.on("frame", onFrame).on("state", onState).on("log", onLog).on("agentTouch", onAgentTouch);
+  sim.on("frame", onFrame).on("sound", onSound).on("state", onState).on("log", onLog).on("agentTouch", onAgentTouch);
   onState(sim.state);
   send({ type: "log", lines: sim.logs.slice(-500) });
   if (fb.width) {

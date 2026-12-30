@@ -153,7 +153,10 @@ static Class ClassNamed(NSString *name) {
 
 - (NSString *)text:(id)v {
   if (![v isKindOfClass:[NSDictionary class]]) return v;
-  return self.table ? [self.bundle localizedStringForKey:v[@"key"] value:v[@"string"] table:self.table] : v[@"string"];
+  if (!self.table) return v[@"string"];
+  // A bundle answers with the key when there is neither a translation nor a text
+  NSString *none = @"\u200B\uFFFC", *s = [self.bundle localizedStringForKey:v[@"key"] value:[v[@"string"] length] ? v[@"string"] : none table:self.table];
+  return [s isEqual:none] ? v[@"string"] : s;
 }
 
 /// What a value in the file stands for. NSNull means nil.

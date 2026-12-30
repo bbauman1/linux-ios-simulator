@@ -42,6 +42,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 /// From the app's asset catalog, else a file in the bundle.
 + (nullable UIImage *)imageNamed:(NSString *)name;
 + (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle withConfiguration:(nullable UIImageConfiguration *)configuration;
++ (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle variableValue:(double)value withConfiguration:(nullable UIImageConfiguration *)configuration;
 + (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
 /// Open artwork under SF Symbols names. A name without artwork gives a dashed box and a log line, not nil.
 + (nullable UIImage *)systemImageNamed:(NSString *)name;
@@ -52,6 +53,8 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (nullable UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)configuration;
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)configuration;
 @property(nonatomic, readonly, getter=isSymbolImage) BOOL symbolImage;
+/// NO: pictures are drawn in the standard range here.
+@property(nonatomic, readonly) BOOL isHighDynamicRange;
 @property(nullable, nonatomic, readonly) __kindof UIImageConfiguration *configuration;
 /// Symbols only; 0 otherwise.
 @property(nonatomic, readonly) CGFloat baselineOffsetFromBottom;

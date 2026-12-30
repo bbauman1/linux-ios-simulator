@@ -61,14 +61,25 @@ SrImage *wrap_image(sk_sp<SkImage> i, double scale) {
 
 SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stride, bool premul, double scale) {
     if (!px || w <= 0 || h <= 0 || stride < (int64_t)w * 4) return nullptr;
+    // Pictures as large as the screen can come 60 times a second, from Metal or a video. So all cores copy, into a kept buffer.
+    const size_t width = (size_t)w * 4, rows = std::max<size_t>(1, (256 << 10) / width);
+    auto *copy = (uint8_t *)sk_malloc_canfail(width, (size_t)h);
+    if (!copy) return nullptr;
     // Solid pictures are drawn faster, once it is known that they are.
-    uint32_t all = ~0u;
-    for (int y = 0; y < h && all >> 24 == 255; y++) {
-        const uint32_t *row = (const uint32_t *)((const uint8_t *)px + y * stride);
-        for (int x = 0; x < w; x++) all &= row[x];
-    }
-    const SkImageInfo info = all >> 24 == 255 ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h, premul);
-    return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(info, px, (size_t)stride)), scale);
+    std::atomic<bool> solid{true};
+    in_parallel((int)(((size_t)h + rows - 1) / rows), [&](int part) {
+        bool still = solid;
+        for (size_t y = (size_t)part * rows; y < std::min((size_t)h, ((size_t)part + 1) * rows); y++) {
+            const auto *row = (const uint32_t *)((const uint8_t *)px + (int64_t)y * stride);
+            std::memcpy(copy + y * width, row, width);
+            uint32_t all = ~0u;
+            if (still) for (int x = 0; x < w; x++) all &= row[x];
+            still = still && all >> 24 == 255;
+        }
+        if (!still) solid = false;
+    });
+    const SkImageInfo info = solid ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h, premul);
+    return wrap_image(SkImages::RasterFromPixmap(SkPixmap(info, copy, width), [](const void *p, void *) { sk_free(const_cast<void *>(p)); }, nullptr), scale);
 }
 static const sk_sp<SkColorSpace> &display_p3() {
     static const sk_sp<SkColorSpace> *p3 = new sk_sp<SkColorSpace>(SkColorSpace::MakeRGB(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3));
@@ -581,6 +592,14 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
         const SkRect d = m.mapRect(r);
         const float x = near(d.fLeft), y = near(d.fTop), w = near(d.width()), h = near(d.height());
         const bool resized = w != image->width() || h != image->height();
+        // Pixel for pixel. Skia sees that itself, but not at a place such as 350.00003, where it blends four pixels for each.
+        if (!resized && x == std::round(x) && y == std::round(y) && d != SkRect::MakeXYWH(x, y, w, h) && !canvas->quickReject(r)) {
+            canvas->save();
+            canvas->setMatrix(SkMatrix::Translate(x, y));
+            draw_pixels(canvas, image, &paint, image->isOpaque());
+            canvas->restore();
+            return;
+        }
         if (resized && w * h >= 4e6f && w < 1e5f && h < 1e5f && !canvas->quickReject(r)) {
             static ScaledParts &parts = *new ScaledParts;
             SkRect at = SkRect::MakeXYWH(x, y, w, h);
@@ -710,7 +729,21 @@ void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const do
         if (s.isEmpty() || d.isEmpty()) continue;
         // A repeated piece keeps its size along the axis that would stretch.
         float w = tiled && x == 1 ? s.width() / (float)scale : d.width(), h = tiled && y == 1 ? s.height() / (float)scale : d.height();
-        if (w == d.width() && h == d.height()) { canvas->drawImageRect(img, s, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+        if (w == d.width() && h == d.height()) {
+            // Whole pixels of the picture are drawn row by row (see draw_rows.cpp). Parts often start inside of one, so what is too much is cut off.
+            const float sx0 = std::floor(s.fLeft + 1e-3f), sx1 = std::ceil(s.fRight - 1e-3f), sy0 = std::floor(s.fTop + 1e-3f), sy1 = std::ceil(s.fBottom - 1e-3f);
+            const SkRect whole = {sx0, sy0, sx1, sy1};
+            if (whole == s || !whole.isFinite() || whole.isEmpty()) { canvas->drawImageRect(img, s, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+            SkRect to = d;
+            if (sx1 - sx0 > 1) { const float f = d.width() / s.width(); to.fLeft = d.fLeft - (s.fLeft - sx0) * f, to.fRight = d.fRight + (sx1 - s.fRight) * f; }
+            if (sy1 - sy0 > 1) { const float f = d.height() / s.height(); to.fTop = d.fTop - (s.fTop - sy0) * f, to.fBottom = d.fBottom + (sy1 - s.fBottom) * f; }
+            if (to == d) { canvas->drawImageRect(img, whole, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+            canvas->save();
+            canvas->clipRect(d, false);
+            canvas->drawImageRect(img, whole, to, smp, &p, SkCanvas::kStrict_SrcRectConstraint);
+            canvas->restore();
+            continue;
+        }
         canvas->save();
         canvas->clipRect(d, false);
         for (int j = 0; j * h < d.height(); j++) for (int i = 0; i * w < d.width(); i++)
@@ -810,6 +843,9 @@ private:
     void onDrawPath(const SkPath &path, const SkPaint &p) override { Base::onDrawPath(path, with(p)); }
     void onDrawImage2(const SkImage *i, SkScalar x, SkScalar y, const SkSamplingOptions &s, const SkPaint *p) override { const SkPaint n = with(p ? *p : SkPaint()); Base::onDrawImage2(i, x, y, s, &n); }
     void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &to, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override { const SkPaint n = with(p ? *p : SkPaint()); Base::onDrawImageRect2(i, from, to, s, &n, c); }
+    // Piece by piece, or what is in them would keep its paint.
+    void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override { SkCanvas::onDrawPicture(p, m, paint); }
+    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { SkCanvas::onDrawDrawable(d, m); }
 };
 class AsMask final : public Changed {
 public:
@@ -985,6 +1021,26 @@ struct SrContext : SrObject {
         s().blend = SR_BLEND_NORMAL;
         s().shadow = SkColors::kTransparent;
     }
+    // The rest of the content is drawn already, beside the edge. Glass in the edge would see its own other half there, and get a
+    // little brighter than that. So the page inside the edge goes on as its mirror image.
+    void mirror_page(const SkRect &area) {
+        auto work = [area](SkCanvas *c) {
+            const SkIRect edge = c->getLocalToDeviceAs3x3().mapRect(area).round();
+            SkImageInfo info;
+            size_t stride;
+            SkIPoint at;
+            char *pixels = (char *)c->accessTopLayerPixels(&info, &stride, &at);
+            if (!pixels) return;
+            const int top = std::clamp(edge.top() - at.y(), 0, info.height()), bottom = std::clamp(edge.bottom() - at.y(), top, info.height());
+            if (bottom == top) return;
+            for (int y = 0; y < info.height(); y++) {
+                if (y >= top && y < bottom) continue;
+                const int from = y < top ? std::min(2 * top - 1 - y, bottom - 1) : std::max(2 * bottom - 1 - y, top);
+                std::memcpy(pixels + y * stride, pixels + from * stride, info.width() * (size_t)info.bytesPerPixel());
+            }
+        };
+        if (!draw_live(work)) work(canvas);
+    }
     void end_group() {
         Group g = std::move(groups.back());
         groups.pop_back();
@@ -1029,7 +1085,11 @@ struct SrContext : SrObject {
         // Skia takes a blender of its own kind to change everything it can reach.
         canvas->save();
         if (!g.paint.asBlendMode()) canvas->clipRect(local);
-        canvas->saveLayer(&local, &g.paint);
+        // Glass in a soft edge shows the page behind it, so there the layer begins as a copy of that. Blurred and laid over itself,
+        // partly see-through, the copy hardly changes the page.
+        const SkRect *edge = g.live ? soft_edge_area(g.paint.getImageFilter()) : nullptr;
+        canvas->saveLayer(SkCanvas::SaveLayerRec(&local, &g.paint, edge ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
+        if (edge) mirror_page(*edge);
         canvas->setMatrix(SkM44());
         if (drawable) canvas->drawDrawable(drawable.get());
         else if (on_frame()) draw_whole(canvas, picture);

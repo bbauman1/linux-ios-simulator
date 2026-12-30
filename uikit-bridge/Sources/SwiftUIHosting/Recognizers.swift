@@ -56,11 +56,11 @@ extension View {
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool { false }
     func _acted() { act() }
 }
-/// Takes a place away when the view is gone. A class of its own, because our compiler crashes on an isolated deinit in a generic class.
+/// Takes the place away when its view goes. Not part of the generic class, because our own compiler crashes on its isolated deinit.
 @MainActor private final class PlaceRemover {
-    let place: RecognizerPlace
-    init(_ place: RecognizerPlace) { self.place = place }
+    var place: RecognizerPlace?
     isolated deinit {
+        guard let place = place else { return }
         place.act = {}
         place.host?.recognizerCount -= 1
         // The views inside belong to other gesture recognizers, which put them in their places at the next touch.
@@ -70,11 +70,10 @@ extension View {
 }
 /// Lives as long as the view is in the tree.
 @MainActor private final class RecognizerKeeper<R: UIGestureRecognizerRepresentable> {
+    private let remover = PlaceRemover()
     private var made: (place: RecognizerPlace, recognizer: R.UIGestureRecognizerType, context: R.Context)?
-    private var remover: PlaceRemover?
     func update(_ representable: R, _ host: HostView?) -> RecognizerPlace {
         let now = made ?? make(representable, host)
-        if made == nil { remover = PlaceRemover(now.place) }
         made = now
         now.place.act = { [recognizer = now.recognizer, context = now.context] in representable.handleUIGestureRecognizerAction(recognizer, context: context) }
         representable.updateUIGestureRecognizer(now.recognizer, context: now.context)
@@ -83,6 +82,7 @@ extension View {
     private func make(_ representable: R, _ host: HostView?) -> (RecognizerPlace, R.UIGestureRecognizerType, R.Context) {
         let place = RecognizerPlace(frame: .zero), converter = R.CoordinateSpaceConverter(place: place)
         place.host = host
+        remover.place = place
         let context = R.Context(coordinator: representable.makeCoordinator(converter: converter), converter: converter)
         let recognizer = representable.makeUIGestureRecognizer(context: context)
         recognizer.addTarget(place, action: Selector("simActed"))
@@ -104,8 +104,10 @@ extension HostView {
     func recognizerPlace(at point: CGPoint) -> UIView? {
         guard recognizerCount > 0 else { return nil }
         var outer: (view: UIView, origin: CGPoint) = (self, .zero)
-        for (token, frame) in host.recognizers(at: point).reversed() {
+        for (token, frame, hasTapInside) in host.recognizers(at: point).reversed() {
             guard let place = token as? RecognizerPlace else { continue }
+            // A button is pressed without the taps of the views around it
+            if hasTapInside, place.recognizer is UITapGestureRecognizer { continue }
             if place.superview !== outer.view { outer.view.addSubview(place) }
             let new = CGRect(x: frame.minX - outer.origin.x, y: frame.minY - outer.origin.y, width: frame.width, height: frame.height)
             if place.frame != new { place.frame = new }

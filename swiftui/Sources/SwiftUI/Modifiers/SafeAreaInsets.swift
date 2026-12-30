@@ -12,10 +12,11 @@ final class SafeAreaInsetNode<Content: View, Bar: View>: Node {
     override var children: [Node] { [content, bar].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let view = view as! SafeAreaInsetView<Content, Bar>
-        content = reconcile(content, view.content, env)
-        bar = reconcile(bar, view.bar, env)
+        let views: (any View, any View) = apart { let view = view as! SafeAreaInsetView<Content, Bar>; return (view.content, view.bar) }
+        content = reconcile(content, views.0, env)
+        bar = reconcile(bar, views.1, env)
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         guard let content = content?.singleItem() else { return [] }
         let view = view as! SafeAreaInsetView<Content, Bar>
@@ -54,7 +55,7 @@ final class SafeAreaInsetItem: UnaryItem {
             inner.safeArea.size.height = max(0, min(safe.maxY, end - room) - safe.minY)
             if fades {
                 inner.fadeBottom = end - room
-                inner.fadePush.bottom = max(inner.fadePush.bottom, EdgeFade.push(of: barNodes, from: inner.container.maxY - origin.y, towardsEnd: true))
+                inner.fadePush.bottom = max(inner.fadePush.bottom, EdgeFade.push(of: barNodes, in: (rect.maxY - size.height)...rect.maxY, from: inner.container.maxY - origin.y, towardsEnd: true))
             }
         } else {
             let start = origin.y + rect.minY, top = max(safe.minY, start + room)
@@ -64,7 +65,7 @@ final class SafeAreaInsetItem: UnaryItem {
                 // Bars around this one are in its safe area too, so the outermost bar says how much the status bar takes.
                 if inner.fadeTop == nil { inner.fadeSafeTop = start > safe.minY + 0.5 ? 0 : min(safe.minY - context.container.minY, context.host.safeAreaInsets.top) }
                 inner.fadeTop = start + room
-                inner.fadePush.top = max(inner.fadePush.top, EdgeFade.push(of: barNodes, from: inner.container.minY + inner.fadeSafeTop - origin.y, towardsEnd: false))
+                inner.fadePush.top = max(inner.fadePush.top, EdgeFade.push(of: barNodes, in: rect.minY...(rect.minY + size.height), from: inner.container.minY + inner.fadeSafeTop - origin.y, towardsEnd: false))
             }
         }
         return super.render(in: rect, p, inner) + barNodes
@@ -143,8 +144,9 @@ enum EdgeFade {
         let full = 120 + safeArea, scale = min((bar + 40) / full, 1)
         return Reach(length: full * scale + push, scale: scale)
     }
-    /// How far the contents of a bar push the fade. Lines and empty space don't count. The nodes lie in the coordinates of `edge`.
-    static func push(of nodes: [RenderNode], from edge: CGFloat, towardsEnd: Bool) -> CGFloat {
+    /// How far the contents of a bar push the fade. Lines and empty space don't count, nor does what reaches out of the bar towards
+    /// the page, such as a label in an overlay. The nodes lie in the coordinates of `edge` and `bar`.
+    static func push(of nodes: [RenderNode], in bar: ClosedRange<CGFloat>, from edge: CGFloat, towardsEnd: Bool) -> CGFloat {
         var most: CGFloat = 0
         func look(_ nodes: [RenderNode], _ origin: CGFloat) {
             for node in nodes where node.opacity > 0.01 {
@@ -155,7 +157,7 @@ enum EdgeFade {
                 default: true
                 }
                 let from = origin + node.frame.minY, to = from + node.frame.height
-                if counts { most = max(most, (towardsEnd ? edge - from : to - edge) - 80.5 - node.frame.height / 4) }
+                if counts, towardsEnd ? from > bar.lowerBound - 1 : to < bar.upperBound + 1 { most = max(most, (towardsEnd ? edge - from : to - edge) - 80.5 - node.frame.height / 4) }
                 look(node.children, from)
             }
         }

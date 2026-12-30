@@ -34,7 +34,7 @@ bin/simview --help                # every action and option
 ```
 
 With `run --background` the command returns once the app is on screen, and `simview stop` ends it. `simview help tap` lists
-the inputs of `tap`. Recordings need `ffmpeg`. They show touches as dots and cut still periods to one second.
+the inputs of `tap`. Recordings need `ffmpeg`. They show touches as dots, have the app's sound, and cut still and quiet periods to one second.
 
 `simview run` without an app waits for one started elsewhere, such as in a debugger.
 
@@ -63,6 +63,13 @@ says it had not settled.
 `simview play <flow.json> --out <folder> -- <app>` plays a script from `test-apps/` with real touches. It saves every
 `shot` as `<name>-<light|dark>.png` and `.json`, named like the references there. Each scenario starts with an empty home
 folder, which `{home}` in the app's command stands for. It exits with 1 if a step failed.
+
+## UI tests
+
+`simview uitest [options] -- <program>` starts a simulator without an app, and then the program. The program finds a Unix
+socket in `SIMVIEW_DRIVER`, over which it starts apps, reads their elements and touches them: one line of JSON for each request
+and one for each answer, see [`src/uitest.ts`](src/uitest.ts). `simview` ends with the program's exit code. `XCTestAdditions` in
+`frameworks/` is the other side, and `./tapsim test <app folder>` puts it all together.
 
 ## HTTP
 

@@ -88,10 +88,14 @@ UIImage *SIMAppIcon(void) {
   double w = sr_font_weight(f.srFont);
   return [self configurationWithPointSize:f.pointSize weight:MAX(1, MIN(9, (int)round(w / 100))) scale:s];
 }
-+ (instancetype)configurationWithHierarchicalColor:(UIColor *)c { return [self configurationWithPaletteColors:@[ c, [c colorWithAlphaComponent:0.5] ]]; }
++ (instancetype)configurationWithHierarchicalColor:(UIColor *)c { return [self configurationWithPaletteColors:@[ c, [c colorWithAlphaComponent:0.5], [c colorWithAlphaComponent:0.25] ]]; }  // the last for shapes behind a mark
 + (instancetype)configurationWithPaletteColors:(NSArray<UIColor *> *)a { UIImageSymbolConfiguration *c = [self new]; c->_colors = [a copy]; return c; }
 + (instancetype)configurationPreferringMulticolor { return [self new]; }
 + (instancetype)configurationPreferringMonochrome { UIImageSymbolConfiguration *c = [self new]; c->_colors = @[]; return c; }
+- (BOOL)isEqual:(UIImageSymbolConfiguration *)o {
+  return o == self || ([o isKindOfClass:[UIImageSymbolConfiguration class]] && o->_size == _size && o->_weight == _weight && o->_scale == _scale && (o->_colors == _colors || [o->_colors isEqual:_colors]));
+}
+- (NSUInteger)hash { return (NSUInteger)(_size * 100) + _weight * 7 + _scale; }
 - (instancetype)configurationByApplyingConfiguration:(UIImageConfiguration *)other {
   if (![other isKindOfClass:[UIImageSymbolConfiguration class]]) return self;
   UIImageSymbolConfiguration *o = (id)other;
@@ -166,7 +170,7 @@ static UIImage *AppIconPicture(NSDictionary *assets, NSString *name, UITraitColl
   return made;
 }
 
-@implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; BOOL _isOwnSymbol; NSString *_drawnFor; UIImageAsset *_asset; }
+@implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; BOOL _isOwnSymbol, _hasValue; double _value; NSString *_drawnFor; UIImageAsset *_asset; }
 static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOrientation
 // _i is upright and what gets drawn; CGImage has the pixels as they were stored.
 - (void)simKeep:(CGImageRef)i as:(UIImageOrientation)o { CGImageRetain(i); CGImageRelease(_cg); _cg = i; _imageOrientation = o; }
@@ -179,15 +183,29 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 - (void)dealloc { sr_release(_i); CGImageRelease(_cg); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (UIImage *)simVariant {
-  UIImage *v = [[UIImage alloc] initTaking:sr_retain(_i)];
+  UIImage *v = _i ? [[UIImage alloc] initTaking:sr_retain(_i)] : [UIImage new];  // UIImage() is empty
   [v simKeep:_cg as:_imageOrientation];
   v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode;
   v->_simResizable = _simResizable; v->_tint = _tint; v->_bundle = _bundle; v->_name = _name;
   v->_images = _images; v->_duration = _duration;
   v->_symbol = _symbol; v->_isOwnSymbol = _isOwnSymbol; v->_config = _config; v->_baselineOffsetFromBottom = _baselineOffsetFromBottom; v->_hasBaseline = _hasBaseline;
   v->_flipsForRightToLeftLayoutDirection = _flipsForRightToLeftLayoutDirection; v->_alignmentRectInsets = _alignmentRectInsets; v->_asset = _asset; v->_drawnFor = _drawnFor;
+  v->_hasValue = _hasValue; v->_value = _value;
   return v;
 }
+// Equal when they look the same everywhere: the same symbol in the same configuration, or the same pixels used in the same way.
+- (BOOL)isEqual:(UIImage *)o {
+  if (o == self) return YES;
+  if (![o isKindOfClass:[UIImage class]] || o->_renderingMode != _renderingMode || o->_imageOrientation != _imageOrientation || o->_resizingMode != _resizingMode || o->_simResizable != _simResizable) return NO;
+  if (!UIEdgeInsetsEqualToEdgeInsets(o->_capInsets, _capInsets) || !UIEdgeInsetsEqualToEdgeInsets(o->_alignmentRectInsets, _alignmentRectInsets)) return NO;
+  if (o->_flipsForRightToLeftLayoutDirection != _flipsForRightToLeftLayoutDirection || o->_hasBaseline != _hasBaseline || o->_baselineOffsetFromBottom != _baselineOffsetFromBottom || o->_duration != _duration) return NO;
+  if ((o->_tint || _tint) && ![o->_tint isEqual:_tint]) return NO;
+  if ((o->_images || _images) && ![o->_images isEqual:_images]) return NO;
+  if (!_symbol || !o->_symbol) return o->_i == _i;
+  if (o->_hasValue != _hasValue || o->_value != _value || o->_isOwnSymbol != _isOwnSymbol || (_isOwnSymbol && o->_bundle != _bundle)) return NO;
+  return [o->_symbol isEqual:_symbol] && (o->_config == _config || [o->_config isEqual:_config]) && (o->_drawnFor == _drawnFor || [o->_drawnFor isEqual:_drawnFor]);
+}
+- (NSUInteger)hash { return _symbol ? _symbol.hash : (NSUInteger)_i; }
 + (UIImage *)animatedImageWithImages:(NSArray<UIImage *> *)a duration:(NSTimeInterval)d {
   NSMutableArray *all = [NSMutableArray new];
   for (UIImage *i in a) [all addObjectsFromArray:i->_images ?: @[ i ]];
@@ -209,6 +227,12 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 + (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b withConfiguration:(UIImageConfiguration *)c {
   UIImage *i = [self imageNamed:n inBundle:b compatibleWithTraitCollection:nil];
   return c ? [i imageWithConfiguration:c] : i;
+}
+// Icons of an app have no parts that a value could turn off here; the value stays with the image.
++ (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b variableValue:(double)v withConfiguration:(UIImageConfiguration *)c {
+  UIImage *i = [[self imageNamed:n inBundle:b withConfiguration:c] simVariant];
+  if (i && i->_symbol) { i->_hasValue = YES; i->_value = MIN(1, MAX(0, v)); }
+  return i;
 }
 + (UIImage *)imageNamed:(NSString *)n inBundle:(NSBundle *)b compatibleWithTraitCollection:(UITraitCollection *)t {
   if (!n.length) return nil;
@@ -279,13 +303,18 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   return i;
 }
 - (UIImage *)simSymbolWithConfiguration:(UIImageSymbolConfiguration *)c {
-  return _isOwnSymbol ? [UIImage simOwnSymbolNamed:_symbol inBundle:_bundle withConfiguration:c] : [UIImage systemImageNamed:_symbol withConfiguration:c];
+  if (!_isOwnSymbol) return [UIImage simSymbolNamed:_symbol value:_hasValue ? &_value : NULL withConfiguration:c];
+  UIImage *i = [UIImage simOwnSymbolNamed:_symbol inBundle:_bundle withConfiguration:c];
+  if (i) { i->_hasValue = _hasValue; i->_value = _value; }
+  return i;
 }
 + (UIImage *)systemImageNamed:(NSString *)n { return [self systemImageNamed:n withConfiguration:nil]; }
 // Drawn at the screen's scale at its final size.
 + (UIImage *)systemImageNamed:(NSString *)n compatibleWithTraitCollection:(UITraitCollection *)t { return [self systemImageNamed:n withConfiguration:nil]; }
-+ (UIImage *)systemImageNamed:(NSString *)n variableValue:(double)v withConfiguration:(UIImageConfiguration *)c { return [self systemImageNamed:n withConfiguration:c]; }
-+ (UIImage *)systemImageNamed:(NSString *)n withConfiguration:(UIImageConfiguration *)c {
++ (UIImage *)systemImageNamed:(NSString *)n variableValue:(double)v withConfiguration:(UIImageConfiguration *)c { return [self simSymbolNamed:n value:&v withConfiguration:c]; }
++ (UIImage *)systemImageNamed:(NSString *)n withConfiguration:(UIImageConfiguration *)c { return [self simSymbolNamed:n value:NULL withConfiguration:c]; }
+// The value, from 0 to 1, fades the parts of symbols such as wifi that are above it.
++ (UIImage *)simSymbolNamed:(NSString *)n value:(const double *)value withConfiguration:(UIImageConfiguration *)c {
 #if SIM_HAS_SYMBOLS
   if (!n.length) return nil;
   UIImageSymbolConfiguration *k = [c isKindOfClass:[UIImageSymbolConfiguration class]] ? (id)c : nil;
@@ -305,6 +334,8 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
     if (!logged) logged = [NSMutableSet new];
     if (![logged containsObject:n]) { [logged addObject:n]; NSLog(@"[UIKit] No symbol named \"%@\"", n); }
   }
+  double v = value ? MIN(1, MAX(0, *value)) : 0;
+  if (value) sim_symbol_set_value(&s, v);
   double scale = UIScreen.mainScreen.scale;
   int32_t w = MAX(1, (int32_t)round(s.width * scale)), h = MAX(1, (int32_t)round(s.height * scale));
   SrContext *ctx = sr_context_create_bitmap(w, h, scale);
@@ -315,7 +346,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   sim_symbol_draw(ctx, &s, n_ ? paints : &black, n_ ? n_ : 1);
   UIImage *i = [[self alloc] initTaking:sr_context_copy_image(ctx)];
   sr_release(ctx);
-  i->_symbol = [n copy]; i->_config = k; i->_hasBaseline = YES;
+  i->_symbol = [n copy]; i->_config = k; i->_hasBaseline = YES; i->_hasValue = value != NULL; i->_value = v;
   if (n_) { i->_renderingMode = UIImageRenderingModeAlwaysOriginal; i->_drawnFor = SymbolLook(UITraitCollection.currentTraitCollection); }
   i->_baselineOffsetFromBottom = round(s.baseline * scale) / scale;
   return i;
@@ -326,6 +357,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 #endif
 }
 - (BOOL)isSymbolImage { return _symbol != nil; }
+- (BOOL)isHighDynamicRange { return NO; }
 - (UIImageConfiguration *)configuration { return _config; }
 - (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
   if (!_symbol) return self;
@@ -340,7 +372,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   NSString *n = _symbol && !_isOwnSymbol ? [_symbol stringByAppendingString:@".fill"] : nil;
   SimSymbol s;
   if (!n || sim_symbol_lookup(n.UTF8String, 17, 0, SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MISSING) return self;
-  UIImage *i = [UIImage systemImageNamed:n withConfiguration:_config];
+  UIImage *i = [UIImage simSymbolNamed:n value:_hasValue ? &_value : NULL withConfiguration:_config];
   i->_renderingMode = _renderingMode; i->_tint = _tint;
   return i;
 #else

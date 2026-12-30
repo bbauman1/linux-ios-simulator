@@ -28,33 +28,34 @@ import Foundation
         pixels.withUnsafeMutableBytes { _ = sr_image_read_rgba(image, $0.baseAddress, Int64(width) * 4, true) }
         return PixelImage(width: width, height: height, rgba: pixels)
     }
-    private var canvas: (context: OpaquePointer, size: CGSize, scale: CGFloat)?
+    private var memory: [UInt8] = []
     deinit {
-        if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
         for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
     }
 
+    /// A picture of one frame, drawn the way a running app draws it.
     func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor, over: ((OpaquePointer) -> Void)? = nil) -> OpaquePointer {
+        let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
         // Kept between frames, since getting this much memory from the system takes a while.
-        if canvas?.size != size || canvas?.scale != scale {
-            if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
-            canvas = (sr_context_create_bitmap(Int32((size.width * scale).rounded()), Int32((size.height * scale).rounded()), Double(scale))!, size, scale)
+        if memory.count != width * height * 4 { memory = [UInt8](repeating: 0, count: width * height * 4) }
+        return memory.withUnsafeMutableBytes { bytes in
+            draw(root, into: bytes.baseAddress!, width: width, height: height, size: size, scale: scale, background: background) { over?($0) }
+            return sr_image_create_rgba(bytes.bindMemory(to: UInt8.self).baseAddress!, Int32(width), Int32(height), Int64(width * 4), true, Double(scale))!
         }
-        let context = canvas!.context
-        sr_context_set_fill_color(context, background)
-        sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
-        draw(root, in: context)
-        over?(context)
-        return sr_context_copy_image(context)!
     }
-    /// The same on memory of the caller, red, green, blue and alpha in each row without gaps. It only notes down what to draw. The
-    /// engine draws that on a thread of its own, and calls `done` there. `sr_drawing_wait` waits for it.
-    func start(_ root: RenderNode, into pixels: UnsafeMutableRawPointer, width: Int, height: Int, size: CGSize, scale: CGFloat, background: SrColor, over: (OpaquePointer) -> Void, done: SrDone, user: UnsafeMutableRawPointer?) {
+    /// On memory of the caller, red, green, blue and alpha in each row without gaps.
+    func draw(_ root: RenderNode, into pixels: UnsafeMutableRawPointer, width: Int, height: Int, size: CGSize, scale: CGFloat, background: SrColor, over: (OpaquePointer) -> Void) {
+        start(root, into: pixels, width: width, height: height, size: size, scale: scale, background: background, over: over, done: nil, user: nil)
+        sr_drawing_wait()
+    }
+    /// The same, but it only notes down what to draw. The engine draws that on a thread of its own, and calls `done` there.
+    /// `sr_drawing_wait` waits for it.
+    func start(_ root: RenderNode, into pixels: UnsafeMutableRawPointer, width: Int, height: Int, size: CGSize, scale: CGFloat, background: SrColor, over: (OpaquePointer) -> Void, done: SrDone?, user: UnsafeMutableRawPointer?) {
         guard let context = sr_context_create_later_on(pixels, Int32(width), Int32(height), Int64(width) * 4, Double(scale)) else { return }
         defer { sr_release(UnsafeMutableRawPointer(context)) }
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
-        draw(root, in: context)
+        draw(root.withoutHidden(in: CGRect(origin: .zero, size: size)), in: context)
         over(context)
         sr_context_draw_start(context, done, user)
     }
@@ -688,7 +689,7 @@ import Foundation
             // The layer behind comes first.
             let count = drawing.layers.isEmpty ? 1 : Int(symbol.layer_count)
             for layer in (0..<count).reversed() {
-                let paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(layer, drawing.layers.count - 1)]
+                let paint = drawing.layers.isEmpty ? drawing.tint : drawing.layers[min(Int(sim_symbol_layer_level(&symbol, Int32(layer))), drawing.layers.count - 1)]
                 var color = paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1)
                 // The parts that a variable value leaves off stay visible faintly.
                 for isOff in request.value != nil && symbol.variable_steps > 0 ? [false, true] : [false] {

@@ -1,6 +1,7 @@
 import Foundation
+internal import SimSound
 
-// Sound: sessions and players that behave, without any sound.
+// Sound: sessions, the player, and speech, which has no sound yet.
 
 open class AVAudioSession: NSObject, @unchecked Sendable {
   public struct Category: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
@@ -80,50 +81,82 @@ extension AVAudioPlayerDelegate {
   public func audioPlayerDecodeErrorDidOccur(_ player: AVAudioPlayer, error: (any Error)?) {}
 }
 open class AVAudioPlayer: NSObject, @unchecked Sendable {
-  public let url: URL?, data: Data?, duration: TimeInterval, numberOfChannels: Int
-  open var settings: [String: Any] { [:] }
+  public let url: URL?, data: Data?, duration: TimeInterval, numberOfChannels: Int, settings: [String: Any], format: AVAudioFormat
   open weak var delegate: (any AVAudioPlayerDelegate)?
-  open var volume: Float = 1, pan: Float = 0, enableRate = false, numberOfLoops = 0, isMeteringEnabled = false
-  open var rate: Float = 1 { willSet { at = currentTime; since = Date() } didSet { if isPlaying { schedule() } } }
-  private var at = 0.0, since = Date(), run = 0
+  open var volume: Float = 1 { didSet { mix() } }
+  open var pan: Float = 0 { didSet { mix() } }
+  open var enableRate = false, isMeteringEnabled = false, currentDevice: String?, channelAssignments: [NSNumber]?
+  open var numberOfLoops = 0 { didSet { left = numberOfLoops; if isPlaying { at = currentTime; begin() } } }
+  open var rate: Float = 1 { willSet { at = currentTime; since = Date() } didSet { if isPlaying, enableRate { begin() } } }
+  /// Where it was at a moment, and how often it starts again after that
+  private var at = 0.0, since = Date(), left = 0, run = 0, levels = [Float](repeating: 0, count: 4)
+  private let sound: OpaquePointer, end: End, copy: URL?
   open private(set) var isPlaying = false
+  /// The mixer keeps this instead of the player, which may go at any time.
+  private final class End: @unchecked Sendable { weak var player: AVAudioPlayer?; var run = 0 }
+
   public convenience init(contentsOf url: URL) throws { try self.init(contentsOf: url, fileTypeHint: nil) }
-  public init(contentsOf url: URL, fileTypeHint: String?) throws {
-    guard url.isFileURL, let p = Media.probe(url), p.tracks.contains(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
-    self.url = url; data = nil; duration = p.duration; numberOfChannels = 2
+  public convenience init(contentsOf url: URL, fileTypeHint: String?) throws {
+    guard url.isFileURL else { throw NSError(domain: NSOSStatusErrorDomain, code: -43) }
+    try self.init(url, url: url, data: nil)
   }
   public convenience init(data: Data) throws { try self.init(data: data, fileTypeHint: nil) }
-  public init(data: Data, fileTypeHint: String?) throws {
-    let f = FileManager.default.temporaryDirectory.appendingPathComponent("sound-" + UUID().uuidString)
-    try data.write(to: f); defer { try? FileManager.default.removeItem(at: f) }
-    guard let p = Media.probe(f), p.tracks.contains(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }
-    url = nil; self.data = data; duration = p.duration; numberOfChannels = 2
+  public convenience init(data: Data, fileTypeHint: String?) throws {
+    let file = FileManager.default.temporaryDirectory.appendingPathComponent("sound-" + UUID().uuidString)
+    try data.write(to: file)
+    do { try self.init(file, url: nil, data: data) } catch { try? FileManager.default.removeItem(at: file); throw error }
   }
+  private init(_ file: URL, url: URL?, data: Data?) throws {
+    guard let info = Media.probe(file), let track = info.tracks.first(where: { $0.kind == .audio }) else { throw NSError(domain: NSOSStatusErrorDomain, code: 1954115647) }  // 'typ?'
+    self.url = url; self.data = data; duration = info.duration; numberOfChannels = max(track.channels, 1); copy = url == nil ? file : nil
+    settings = [AVSampleRateKey: track.sampleRate, AVNumberOfChannelsKey: max(track.channels, 1)]
+    format = AVAudioFormat(standardFormatWithSampleRate: track.sampleRate, channels: UInt32(max(track.channels, 1)))!
+    sound = simsound_player_open(file.path); end = End()
+    super.init(); end.player = self
+    simsound_player_on_end(sound, { context in
+      let end = Unmanaged<End>.fromOpaque(context!).takeUnretainedValue(), run = end.run
+      DispatchQueue.main.async { end.player?.finished(run) }
+    }, Unmanaged.passUnretained(end).toOpaque())
+  }
+  deinit { simsound_player_close(sound); if let copy { try? FileManager.default.removeItem(at: copy) } }
+
   private var speed: Double { enableRate ? Double(max(rate, 0.01)) : 1 }
   open var currentTime: TimeInterval {
     get { let t = isPlaying ? at - since.timeIntervalSinceNow * speed : at; return numberOfLoops != 0 && duration > 0 ? t.truncatingRemainder(dividingBy: duration) : min(t, duration) }
-    set { at = max(0, min(newValue, duration)); since = Date(); if isPlaying { schedule() } }
+    set { at = max(0, min(newValue, duration)); since = Date(); if isPlaying { begin() } }
   }
   open var deviceCurrentTime: TimeInterval { ProcessInfo.processInfo.systemUptime }
-  @discardableResult open func prepareToPlay() -> Bool { true }
-  @discardableResult open func play() -> Bool { guard !isPlaying else { return true }; since = Date(); isPlaying = true; schedule(); return true }
-  @discardableResult open func play(atTime t: TimeInterval) -> Bool { DispatchQueue.main.asyncAfter(deadline: .now() + max(0, t - deviceCurrentTime)) { self.play() }; return true }
-  open func pause() { at = currentTime; isPlaying = false; run += 1 }
-  open func stop() { pause() }
-  open func setVolume(_ v: Float, fadeDuration: TimeInterval) { volume = v }
-  open func updateMeters() {}
-  open func averagePower(forChannel c: Int) -> Float { -160 }
-  open func peakPower(forChannel c: Int) -> Float { -160 }
-  private func schedule() {
-    run += 1
-    guard numberOfLoops >= 0 else { return }
-    let mine = run, left = (duration * Double(numberOfLoops + 1) - at) / speed
-    DispatchQueue.main.asyncAfter(deadline: .now() + max(0, left)) { [weak self] in
-      guard let self, run == mine, isPlaying else { return }
-      isPlaying = false; at = 0
-      delegate?.audioPlayerDidFinishPlaying(self, successfully: true)
-    }
+  @discardableResult open func prepareToPlay() -> Bool { simsound_player_prepare(sound, at); return true }
+  @discardableResult open func play() -> Bool { guard !isPlaying else { return true }; if at >= duration { at = 0 }; isPlaying = true; begin(); return true }
+  @discardableResult open func play(atTime t: TimeInterval) -> Bool {
+    prepareToPlay(); run += 1; let mine = run
+    DispatchQueue.main.asyncAfter(deadline: .now() + max(0, t - deviceCurrentTime)) { [weak self] in if let self, run == mine { play() } }; return true
   }
+  open func pause() {
+    run += 1; guard isPlaying else { return }
+    if left > 0, duration > 0 { left -= min(left, Int((at - since.timeIntervalSinceNow * speed) / duration)) }
+    at = currentTime; isPlaying = false; simsound_player_pause(sound)
+  }
+  open func stop() { pause() }
+  open func setVolume(_ v: Float, fadeDuration: TimeInterval) { fade = fadeDuration; volume = v; fade = 0 }
+  private var fade = 0.0
+  private func mix() { simsound_player_set_volume(sound, volume, pan, fade) }
+  private func begin() {
+    run += 1; end.run = run; since = Date()
+    simsound_player_play(sound, at, speed, Int32(clamping: left))
+  }
+  private func finished(_ which: Int) {
+    guard which == run, isPlaying else { return }
+    isPlaying = false; at = 0; left = numberOfLoops
+    delegate?.audioPlayerDidFinishPlaying(self, successfully: true)
+  }
+  /// Average and peak of the left and the right channel, as they were at the last call
+  open func updateMeters() {
+    var average = [Float](repeating: 0, count: 2), peak = average; simsound_player_levels(sound, &average, &peak); levels = average + peak
+  }
+  private func power(_ channel: Int, _ first: Int) -> Float { guard isMeteringEnabled, (0..<numberOfChannels).contains(channel), levels[first + min(channel, 1)] > 0 else { return -160 }; return max(-160, 20 * log10f(levels[first + min(channel, 1)])) }
+  open func averagePower(forChannel c: Int) -> Float { power(c, 0) }
+  open func peakPower(forChannel c: Int) -> Float { power(c, 2) }
 }
 public protocol AVAudioRecorderDelegate: NSObjectProtocol {
   func audioRecorderDidFinishRecording(_ recorder: AVAudioRecorder, successfully flag: Bool)
@@ -189,35 +222,4 @@ extension AVSpeechSynthesizerDelegate {
   public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didContinue utterance: AVSpeechUtterance) {}
   public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, didCancel utterance: AVSpeechUtterance) {}
   public func speechSynthesizer(_ synthesizer: AVSpeechSynthesizer, willSpeakRangeOfSpeechString characterRange: NSRange, utterance: AVSpeechUtterance) {}
-}
-/// Goes through the words at about the speed of speech, silently.
-open class AVSpeechSynthesizer: NSObject, @unchecked Sendable {
-  open weak var delegate: (any AVSpeechSynthesizerDelegate)?
-  open var usesApplicationAudioSession = true, mixToTelephonyUplink = false
-  private var queue: [AVSpeechUtterance] = [], words: [NSRange] = [], run = 0
-  open private(set) var isSpeaking = false
-  open private(set) var isPaused = false
-  open func speak(_ u: AVSpeechUtterance) { queue.append(u); if !isSpeaking { isSpeaking = true; begin() } }
-  private func begin() {
-    guard let u = queue.first else { isSpeaking = false; return }
-    let s = u.speechString
-    words = s.split(whereSeparator: \.isWhitespace).map { NSRange($0.startIndex..<$0.endIndex, in: s) }
-    run += 1; let mine = run
-    DispatchQueue.main.asyncAfter(deadline: .now() + u.preUtteranceDelay) { guard self.run == mine else { return }; self.delegate?.speechSynthesizer(self, didStart: u); self.word(mine) }
-  }
-  private func word(_ mine: Int) {
-    guard run == mine, !isPaused, let u = queue.first else { return }
-    guard !words.isEmpty else { queue.removeFirst(); if queue.isEmpty { isSpeaking = false }; delegate?.speechSynthesizer(self, didFinish: u); if run == mine, isSpeaking { begin() }; return }
-    let r = words.removeFirst()
-    delegate?.speechSynthesizer(self, willSpeakRangeOfSpeechString: r, utterance: u)
-    DispatchQueue.main.asyncAfter(deadline: .now() + (0.1 + 0.05 * Double(r.length)) * 0.5 / Double(max(u.rate, 0.1))) { self.word(mine) }
-  }
-  @discardableResult open func stopSpeaking(at b: AVSpeechBoundary) -> Bool {
-    guard isSpeaking else { return false }
-    let u = queue; queue = []; run += 1; isSpeaking = false; isPaused = false
-    for x in u { delegate?.speechSynthesizer(self, didCancel: x) }
-    return true
-  }
-  @discardableResult open func pauseSpeaking(at b: AVSpeechBoundary) -> Bool { guard isSpeaking, !isPaused, let u = queue.first else { return false }; isPaused = true; delegate?.speechSynthesizer(self, didPause: u); return true }
-  @discardableResult open func continueSpeaking() -> Bool { guard isPaused, let u = queue.first else { return false }; isPaused = false; delegate?.speechSynthesizer(self, didContinue: u); word(run); return true }
 }

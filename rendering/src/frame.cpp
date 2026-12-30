@@ -4,6 +4,7 @@
 #include "trace.h"
 
 #include "include/core/SkBBHFactory.h"
+#include "include/core/SkBitmap.h"
 #include "include/core/SkDrawable.h"
 #include "include/core/SkImageFilter.h"
 #include "include/core/SkRRect.h"
@@ -29,13 +30,116 @@
 #define JOIN(a, b) a##b
 #define NAME(a, b) JOIN(a, b)
 extern "C" void NAME(__real_, FILL_PATH)(const SkPathRaw &, SkBlitter *, const SkIRect &, const SkIRect &, bool);
+
+namespace {
+// Rows that all look the same, because only vertical lines go through them, in a shape that isn't convex: the straight sides of
+// a round frame. Skia goes through such a shape row by row, and here every strip does so with the whole of it. So the shape is
+// filled without all of these rows but one, and what that one gets is repeated.
+struct Shorter {
+    std::vector<SkPoint> points;
+    SkPathRaw path;
+    int row = 0, more = 0;  // the one that stays, and how often it is repeated after it
+
+    bool make(const SkPathRaw &whole, const SkIRect &box) {
+        if (box.height() < 64 || box.width() <= 32 || whole.verbs().size() > 400) return false;  // narrow ones get a mask instead of rows
+        std::vector<std::pair<float, float>> busy;
+        SkPoint first = {0, 0}, last = {0, 0};
+        auto line = [&](SkPoint a, SkPoint b) {
+            // The outline of a line has sides that lean by a hundred thousandth of a pixel.
+            if (std::fabs(a.x() - b.x()) > 0.001f) busy.push_back(std::minmax(a.y(), b.y()));
+        };
+        const SkPoint *p = whole.points().data();
+        for (const SkPathVerb v : whole.verbs()) {
+            int n = 0;
+            switch (v) {
+            case SkPathVerb::kMove: line(last, first); first = last = *p++; continue;
+            case SkPathVerb::kLine: line(last, *p); last = *p++; continue;
+            case SkPathVerb::kClose: line(last, first); last = first; continue;
+            case SkPathVerb::kQuad: case SkPathVerb::kConic: n = 2; break;
+            case SkPathVerb::kCubic: n = 3; break;
+            }
+            float top = last.y(), bottom = top;
+            for (int i = 0; i < n; i++) top = std::min(top, p[i].y()), bottom = std::max(bottom, p[i].y());
+            busy.push_back({top, bottom});
+            last = p[n - 1], p += n;
+        }
+        line(last, first);
+        std::sort(busy.begin(), busy.end());
+        busy.push_back({(float)box.bottom(), (float)box.bottom()});
+        float from = 0, to = 0, end = (float)box.top();
+        for (auto &[top, bottom] : busy) {
+            if (top - end > to - from) from = end, to = top;
+            end = std::max(end, bottom);
+        }
+        row = (int)std::ceil(from) + 1, more = (int)std::floor(to) - 2 - row;
+        if (more < 24) return false;
+        points.assign(whole.points().begin(), whole.points().end());
+        for (SkPoint &q : points) q.fY = q.y() >= to ? q.y() - (float)more : std::min(q.y(), to - (float)more);
+        path = whole;
+        path.fPoints = points;
+        path.fBounds.fBottom -= (float)more;
+        return true;
+    }
+};
+class Repeating final : public SkBlitter {
+public:
+    Repeating(SkBlitter *to, const Shorter &s, const SkIRect &clip, bool in_order) : to_(to), row_(s.row), more_(s.more), top_(std::max(s.row, clip.top())), bottom_(std::min(s.row + s.more + 1, clip.bottom())), in_order_(in_order) {}
+    void blitH(int x, int y, int width) override {
+        if (y != row_) to_->blitH(x, at(y), width);
+        else if (bottom_ > top_) to_->blitRect(x, top_, width, bottom_ - top_);
+    }
+    void blitAntiH(int x, int y, const SkAlpha alpha[], const int16_t runs[]) override {
+        if (y != row_) { to_->blitAntiH(x, at(y), alpha, runs); return; }
+        if (bottom_ <= top_) return;
+        int length = 0, sides = 0;
+        for (int n; (n = runs[length]); length += n) if (alpha[length] && alpha[length] != 255) sides += n;
+        if (in_order_ || sides > 16) {
+            // A blitter that clips changes what it gets.
+            for (int i = top_; i < bottom_; i++) {
+                runs_.assign(runs, runs + length + 1), alpha_.assign(alpha, alpha + length + 1);
+                to_->blitAntiH(x, i, alpha_.data(), runs_.data());
+            }
+            return;
+        }
+        for (int i = 0, n; (n = runs[i]); i += n) {
+            if (alpha[i] == 255) to_->blitRect(x + i, top_, n, bottom_ - top_);
+            else if (alpha[i]) for (int k = 0; k < n; k++) to_->blitV(x + i + k, top_, bottom_ - top_, alpha[i]);
+        }
+    }
+    void blitV(int x, int y, int height, SkAlpha alpha) override { to_->blitV(x, at(y), at(y + height) - at(y), alpha); }
+    void blitRect(int x, int y, int width, int height) override { to_->blitRect(x, at(y), width, at(y + height) - at(y)); }
+    void blitAntiRect(int x, int y, int width, int height, SkAlpha left, SkAlpha right) override { to_->blitAntiRect(x, at(y), width, at(y + height) - at(y), left, right); }
+
+    // Where to stop, so that `bottom` is reached
+    int end(int bottom) const { return bottom <= row_ ? bottom : bottom <= row_ + more_ ? row_ + 1 : bottom - more_; }
+
+private:
+    int at(int y) const { return y > row_ ? y + more_ : y; }
+    SkBlitter *to_;
+    int row_, more_, top_, bottom_;
+    bool in_order_;
+    std::vector<int16_t> runs_;
+    std::vector<SkAlpha> alpha_;
+};
+}  // namespace
+
 extern "C" void NAME(__wrap_, FILL_PATH)(const SkPathRaw &path, SkBlitter *blitter, const SkIRect &box, const SkIRect &clip, bool rows) {
     // Beyond about 8,000 pixels, Skia's edges lose their way unless it cuts the shape.
     const SkIRect most = SkIRect::MakeLTRB(-4000, -4000, 7000, 7000);
-    if (clip.contains(box) || path.isInverseFillType() || !most.contains(box)) { NAME(__real_, FILL_PATH)(path, blitter, box, clip, rows); return; }
+    if (path.isInverseFillType() || !most.contains(box)) { NAME(__real_, FILL_PATH)(path, blitter, box, clip, rows); return; }
     SkRectClipBlitter inside;
-    inside.init(blitter, clip);
-    NAME(__real_, FILL_PATH)(path, &inside, box, box, rows);
+    if (!clip.contains(box)) inside.init(blitter, clip), blitter = &inside;
+    if (Shorter shorter; !path.isKnownToBeConvex() && shorter.make(path, box)) {
+        Repeating all(blitter, shorter, clip, rows);
+        SkIRect part = box;
+        part.fBottom = std::min(box.bottom() - shorter.more, all.end(clip.bottom()));
+        if (part.fBottom > part.fTop) NAME(__real_, FILL_PATH)(shorter.path, &all, part, part, rows);
+        return;
+    }
+    // Not on beyond the clip. Narrow ones get a mask, which would look at the size.
+    SkIRect part = box;
+    if (box.width() > 32) part.fBottom = std::min(box.bottom(), clip.bottom());
+    if (part.fBottom > part.fTop) NAME(__real_, FILL_PATH)(path, blitter, part, part, rows);
 }
 
 // ---------------------------------------------------------------- threads
@@ -255,11 +359,12 @@ public:
     // `fresh`: the pixels from before don't count.
     // `own`: the surface is new, and nobody else has it.
     // `old`: with old contents, though it should be clear. Each strip clears its rows before it draws there for the first time.
-    explicit FrameCanvas(sk_sp<SkSurface> s, bool fresh = false, bool own = false, bool old = false) : SkNWayCanvas(s->width(), s->height()), surface_(std::move(s)), fresh_(fresh), untouched_(own), old_(old ? (size_t)(surface_->height() + kStrip - 1) / kStrip : 0, true) { start(); }
-    void flush() {
+    explicit FrameCanvas(sk_sp<SkSurface> s, bool fresh = false, bool own = false, bool old = false) : SkNWayCanvas(s->width(), s->height()), surface_(std::move(s)), fresh_(fresh), untouched_(own), own_(own), old_(old ? (size_t)(surface_->height() + kStrip - 1) / kStrip : 0, true) { start(); }
+    // `whole`: not only what used() says is needed, if that is a small part.
+    void flush(bool whole = true) {
         if (layers_) return;  // comes when the layer is complete
         finish();
-        play(0, surface_->height());
+        play(0, surface_->height(), whole || !is_small(filled()));
         waiting_.clear();
         covers_.clear();
         std::fill(played_.begin(), played_.end(), 0);
@@ -268,11 +373,12 @@ public:
     bool in_layer() const { return layers_ > 0; }
     sk_sp<SkSurface> surface() const { return surface_; }
     SkIRect used() const { return used_; }  // outside, nothing was drawn
+    bool is_small(const SkIRect &r) const { return (int64_t)r.width() * r.height() * 4 < (int64_t)surface_->width() * surface_->height() * 3; }
 
 private:
     using Base = SkNWayCanvas;
-    struct Clip { SkM44 matrix; std::function<void(SkCanvas *)> apply, invert; };  // invert: leaves what this one takes away, if there is a way
-    struct Level { SkM44 matrix; size_t clips; bool layer; };
+    struct Clip { SkM44 matrix; std::function<void(SkCanvas *)> apply, erase; };  // erase: clears what this one leaves out, if there is a way
+    struct Level { SkM44 matrix; size_t clips; bool layer, fades = false; };
 
     // ---- the state, to go on with it on another canvas
     void replay(SkCanvas *to, bool levels) const {
@@ -289,7 +395,22 @@ private:
     }
     void push(bool layer) { levels_.push_back({this->getLocalToDevice(), clips_.size(), layer}); }
 
+    // Everything drawn so far is in here, if the pixels were clear at first.
+    SkIRect filled() const {
+        SkIRect r = used_;
+        for (const Part &p : waiting_) r.join(p.area);
+        return r;
+    }
+
     // ---- playing
+    class Strip final : public SkCanvas {
+    public:
+        Strip(const SkBitmap &pixels, const SkSurfaceProps &props) : SkCanvas(pixels, props) {}
+        void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &r, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override {
+            if ((c == kStrict_SrcRectConstraint || from.contains(SkRect::Make(i->bounds()))) && !this->quickReject(r) && draw_rows(this, i, from, r, s, p ? *p : SkPaint())) return;
+            SkCanvas::onDrawImageRect2(i, from, r, s, p, c);
+        }
+    };
     // Strips have fixed places, so that the number of cores can't change a pixel.
     // They are low, so that layers in them stay in a core's own memory. Without layers, two are drawn at once.
     static constexpr int kStrip = 96;
@@ -300,7 +421,7 @@ private:
         // As a drawable, because a picture would hold only the calls that a Prepared makes, not itself.
         sk_sp<SkDrawable> p = recorder_.finishRecordingAsDrawable();
         SkIRect area = drawn_.all->roundOut();
-        if (p && area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) waiting_.push_back({std::move(p), area, in_layers_});
+        if (p && area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) waiting_.push_back({std::move(p), area, in_layers_}), touched(area);
         in_layers_ = false;
     }
     // What comes next hides all pixels here, so what waits needn't be drawn there.
@@ -357,15 +478,16 @@ private:
         old_[strip] = false;
     }
     // Draws all that waits in the strips with some of these rows. Each strip knows how far it is.
-    void play(int top, int bottom) {
+    // `clear`: also strips where nothing is drawn, if they hold old contents.
+    void play(int top, int bottom, bool clear = true) {
         const int first = std::max(0, top) / kStrip, last = (std::min(bottom, surface_->height()) + kStrip - 1) / kStrip;
         played_.resize((surface_->height() + kStrip - 1) / kStrip);
         auto rows = [](int strip, int count = 1) { return SkIRect::MakeLTRB(INT_MIN / 2, strip * kStrip, INT_MAX / 2, (strip + count) * kStrip); };
-        struct Strip { int first, count; bool layers; };
-        std::vector<Strip> strips;
+        struct Rows { int first, count; bool layers; };
+        std::vector<Rows> strips;
         SkIRect all_drawn = SkIRect::MakeEmpty();
         for (int i = first; i < last; i++) {
-            bool any = is_old(i), layers = false;
+            bool any = clear && is_old(i), layers = false;
             for (size_t k = played_[i]; k < waiting_.size(); k++) if (SkIRect::Intersects(waiting_[k].area, rows(i))) any = true, layers |= waiting_[k].layers, all_drawn.join(waiting_[k].area);
             if (!any) played_[i] = waiting_.size();
             else if (i % 2 && !strips.empty() && strips.back().first == i - 1 && !layers && !strips.back().layers && played_[i - 1] == played_[i]) strips.back().count = 2;
@@ -384,8 +506,10 @@ private:
         const bool in_strips = surface_->peekPixels(&all);
         const SkSurfaceProps props = surface_->props();
         TRACE(trace, "%d strips, %d x %d", (int)strips.size(), all_drawn.width(), all_drawn.height());
-        auto draw = [&](const Strip &strip, SkCanvas *c) {
+        auto draw = [&](const Rows &strip, SkCanvas *c) {
+            const auto began = trace.on() ? Trace::Clock::now() : Trace::Clock::time_point();
             for (int i = 0; i < strip.count; i++) if (is_old(strip.first + i)) clear_strip(all, strip.first + i);
+            if (trace.on()) trace.clearing += (Trace::Clock::now() - began).count();
             for (size_t k = played_[strip.first]; k < waiting_.size(); k++) {
                 SkIRect area = waiting_[k].area;
                 if (!area.intersect(rows(strip.first, strip.count)) || (area = uncovered(area, k)).isEmpty()) continue;
@@ -394,9 +518,16 @@ private:
                 waiting_[k].calls->draw(c);
             }
             for (int i = 0; i < strip.count; i++) played_[strip.first + i] = waiting_.size();
+            if (trace.on()) trace.work += (Trace::Clock::now() - began).count();
         };
-        if (in_strips) in_parallel((int)strips.size(), [&](int n) { draw(strips[n], SkSurfaces::WrapPixels(all, &props)->getCanvas()); });
-        else for (const Strip &strip : strips) draw(strip, surface_->getCanvas());
+        if (in_strips) in_parallel((int)strips.size(), [&](int n) {
+            SkBitmap pixels;
+            pixels.installPixels(all);
+            Strip c(pixels, props);
+            draw(strips[n], &c);
+        });
+        else for (const Rows &strip : strips) draw(strip, surface_->getCanvas());
+        if (trace.on()) { char s[80]; std::snprintf(s, sizeof s, ", %.2f ms of work, %.2f to clear", trace.work / 1e6, trace.clearing / 1e6); trace.note(s); }
         if (Trace::with_calls() && trace.so_far() * 4 > Trace::limit()) for (auto &p : waiting_) trace.list_calls(p.calls.get(), surface_->width(), surface_->height());
     }
     // With the pixels in reach, and everything before it drawn. `area`: where it reads and draws, in pixels. Strips without a part of
@@ -409,7 +540,7 @@ private:
         start();
         TRACE(own, "only that");
         untouched_ = false;
-        if (SkRect all = SkRect::MakeWH(surface_->width(), surface_->height()); all.intersect(rows)) used_.join(all.roundOut());
+        if (SkRect all = SkRect::MakeWH(surface_->width(), surface_->height()); all.intersect(rows)) used_.join(all.roundOut()), touched(all.roundOut());
         SkCanvas *c = surface_->getCanvas();
         c->save();
         const int count = c->getSaveCount();
@@ -419,10 +550,54 @@ private:
         c->restore();
     }
 
+    // ---- a faded group with a backdrop further inside, which begins as a copy of what is behind it. It is drawn
+    // right over what is there, in strips like anything else, and then mixed with the pixels from before.
+    struct Fade {
+        SkIRect area, drawn;
+        sk_sp<SkData> before;
+        float opacity;
+        uint32_t *row(int x, int y) const { return (uint32_t *)before->writable_data() + (size_t)(y - area.top()) * area.width() + x - area.left(); }
+    };
+    bool begin_fade(const SaveLayerRec &rec) {
+        SkPixmap all;
+        const SkIRect area = this->getDeviceClipBounds();
+        if (layers_ || !(rec.fSaveLayerFlags & SkCanvas::kInitWithPrevious_SaveLayerFlag) || !rec.fPaint || rec.fPaint->asBlendMode() || rec.fPaint->getImageFilter()) return false;
+        if (!surface_->peekPixels(&all) || all.info().bytesPerPixel() != 4 || (all.colorType() != kRGBA_8888_SkColorType && all.colorType() != kBGRA_8888_SkColorType)) return false;
+        finish();
+        if (!area.isEmpty()) play(area.top(), area.bottom());
+        start();
+        untouched_ = false;
+        Fade f{area, SkIRect::MakeEmpty(), SkData::MakeUninitialized((size_t)area.width() * area.height() * 4), rec.fPaint->getColor4f().fR};
+        surface_->peekPixels(&all);
+        by_rows(area, [&](int y) { std::memcpy(f.row(area.left(), y), all.addr32(area.left(), y), (size_t)area.width() * 4); });
+        fades_.push_back(std::move(f));
+        return true;
+    }
+    void end_fade() {
+        finish();
+        const Fade f = std::move(fades_.back());
+        fades_.pop_back();
+        SkIRect r = f.drawn;
+        if (r.intersect(f.area)) {
+            play(r.top(), r.bottom());
+            TRACE(trace, "fade, %d x %d", r.width(), r.height());
+            SkPixmap all;
+            surface_->notifyContentWillChange(SkSurface::kRetain_ContentChangeMode);
+            surface_->peekPixels(&all);
+            by_rows(r, [&](int y) { mix_into(all.writable_addr32(r.left(), y), f.row(r.left(), y), r.width(), f.opacity); });
+        }
+        start();
+    }
+    static void by_rows(const SkIRect &r, const std::function<void(int)> &work) {
+        constexpr int rows = 64;
+        in_parallel((r.height() + rows - 1) / rows, [&](int i) { for (int y = r.top() + i * rows; y < std::min(r.bottom(), r.top() + (i + 1) * rows); y++) work(y); });
+    }
+    void touched(const SkIRect &r) { for (Fade &f : fades_) f.drawn.join(r); }
+
     // Whether a picture that fills this canvas can become its pixels, instead of being copied into them through the clip.
     bool can_take(const SkIRect &area) {
         if (!untouched_ || layers_ || (int64_t)area.width() * area.height() * 4 < (int64_t)surface_->width() * surface_->height() * 3) return false;
-        for (const Clip &c : clips_) if (!c.invert) return false;
+        for (const Clip &c : clips_) if (!c.erase) return false;
         finish();
         start();
         return waiting_.empty();
@@ -435,13 +610,10 @@ private:
         SkPictureRecorder erase;
         SkRTreeFactory bounds;
         SkCanvas *c = erase.beginRecording(SkRect::Make(used_), &bounds);
-        SkPaint clear;
-        clear.setBlendMode(SkBlendMode::kClear);
         for (const Clip &clip : clips_) {
             c->save();
             c->setMatrix(clip.matrix);
-            clip.invert(c);
-            c->drawPaint(clear);
+            clip.erase(c);
             c->restore();
         }
         finish();
@@ -465,6 +637,28 @@ private:
         auto s = surface_->makeSurface(size.width(), size.height());
         return {std::move(s), std::exchange(g_old_contents, 0) == 2};
     }
+    // Draws the contents over a copy of the pixels here, on all cores, and then the outer layer's filter of that.
+    void over_copy(SkCanvas *c, SkDrawable *content, const SkIRect &area, const SkMatrix &flat) {
+        auto own = surface_->makeSurface(area.width(), area.height());
+        SkPixmap from, to;
+        if (!own || !surface_->peekPixels(&from) || !own->peekPixels(&to)) return;
+        if (SkIRect part = area; part.intersect(from.bounds())) {
+            SkPixmap piece;
+            if (from.extractSubset(&piece, part)) piece.readPixels(to.info(), to.writable_addr(), to.rowBytes(), std::min(area.left() - part.left(), 0), std::min(area.top() - part.top(), 0));
+        }
+        FrameCanvas inside(own, false, false);
+        inside.translate(-(float)area.left(), -(float)area.top());
+        content->draw(&inside);
+        inside.flush();
+        auto image = own->makeImageSnapshot();
+        SkIPoint where;
+        auto shaded = variable_applied(outer_.paint.getImageFilter(), flat, image.get(), area.topLeft(), outer_.clip, &where);
+        if (!shaded) return;
+        SkPaint paint = outer_.paint;
+        paint.setImageFilter(nullptr);
+        c->setMatrix(SkM44());
+        c->drawImage(shaded, (float)where.x(), (float)where.y(), SkSamplingOptions(), &paint);
+    }
     void end_layer(const SkM44 &matrix, bool backdrop) {
         removeAll();
         sk_sp<SkDrawable> content = layer_.finishRecordingAsDrawable();
@@ -484,7 +678,13 @@ private:
                             outer_.paint.isSrcOver() && outer_.paint.isSrcOver() && !outer_.flags;
         // And for a blur that changes from place to place.
         const bool varies = is_variable_blur(outer_.paint.getImageFilter()) && flat.isScaleTranslate() && flat.getScaleX() > 0 && flat.getScaleY() > 0 && outer_.paint.isSrcOver() && !outer_.flags;
-        // Not for a layer that begins with the pixels behind it.
+        // A soft edge with glass in it begins with the pixels behind it.
+        if ((outer_.flags & SkCanvas::kInitWithPrevious_SaveLayerFlag) && soft_edge_area(outer_.paint.getImageFilter()) && flat.isScaleTranslate() && flat.getScaleX() > 0 && flat.getScaleY() > 0 &&
+            outer_.paint.isSrcOver() && contents_area(matrix, *contents_.all, &area, &needed, &most)) {
+            if (!area.isEmpty()) read([&](SkCanvas *c) { over_copy(c, content.get(), area, flat); }, SkRect::Make(area));
+            return;
+        }
+        // Other layers that begin like that are drawn alone.
         const bool known = !(outer_.flags & SkCanvas::kInitWithPrevious_SaveLayerFlag) && (alone_ || soft || shader || varies) && contents_area(matrix, *contents_.all, &area, &needed, &most);
         if (known) {
             if (area.isEmpty() && !shader) return;
@@ -525,11 +725,11 @@ private:
                 FrameCanvas inside(own, false, true, old);
                 inside.translate(-(float)area.left(), -(float)area.top());
                 content->draw(&inside);
-                inside.flush();
+                inside.flush(kept || take_it);
                 if (take_it) { take(inside.surface()); return; }
                 own = inside.surface();
                 image = own->makeImageSnapshot();
-                if (SkIRect used = inside.used(); !kept && (int64_t)used.width() * used.height() * 4 < (int64_t)area.width() * area.height() * 3) {
+                if (const SkIRect used = inside.used(); !kept && inside.is_small(used)) {
                     if (used.isEmpty()) return;
                     SkPixmap all, part;
                     if (image->peekPixels(&all) && all.extractSubset(&part, used)) {
@@ -644,6 +844,12 @@ private:
             main->restore();
             return;
         }
+        // A mask only takes away, so there is nothing to do where nothing is.
+        const auto mode = outer_.paint.asBlendMode();
+        const bool erases = own_ && (mode == SkBlendMode::kDstIn || mode == SkBlendMode::kDstOut);
+        if (erases) finish(), start(), main = recorder_.getRecordingCanvas();
+        const SkIRect there = erases ? filled() : SkIRect::MakeEmpty();
+        const size_t before = waiting_.size();
         SkPictureRecorder all;
         SkRTreeFactory bounds;
         draw(all.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &bounds));
@@ -651,6 +857,9 @@ private:
         main->setMatrix(SkM44());
         draw_whole(main, all.finishRecordingAsPicture());
         main->restore();
+        if (!erases) return;
+        finish(), start();
+        if (waiting_.size() > before && !waiting_.back().area.intersect(there)) waiting_.pop_back();
     }
     // The pixels that the layer needs. False if the layer isn't drawn in the pixels of the screen.
     // `needed`: exactly. `area`: a little more. `most`: also what is out of sight, as far as another screen.
@@ -679,6 +888,12 @@ private:
     // ---- what comes in
     void willSave() override { push(false); Base::willSave(); }
     SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
+        if (begin_fade(rec)) {
+            Base::willSave();
+            push(false);
+            levels_.back().fades = true;
+            return kNoLayer_SaveLayerStrategy;
+        }
         const bool outermost = layers_++ == 0;
         if (outermost) begin_layer(rec); else alone_ |= needs_all(rec) || blurs(rec);
         push(true);
@@ -689,14 +904,33 @@ private:
         const Level level = levels_.back();
         levels_.pop_back();
         clips_.resize(level.clips);
+        if (level.fades) {
+            closing_ = &level;
+            end_fade();
+            closing_ = nullptr;
+        }
         if (!level.layer || --layers_ > 0) return;
         closing_ = &level;  // the matrix here changes back only after this
         end_layer(level.matrix, outer_.backdrop);
         closing_ = nullptr;
     }
-    void add(std::function<void(SkCanvas *)> apply, std::function<void(SkCanvas *)> invert = nullptr) { clips_.push_back({this->getLocalToDevice(), std::move(apply), std::move(invert)}); }
+    void add(std::function<void(SkCanvas *)> apply, std::function<void(SkCanvas *)> erase = nullptr) { clips_.push_back({this->getLocalToDevice(), std::move(apply), std::move(erase)}); }
     template <class Shape> void add_shape(void (SkCanvas::*clip)(const Shape &, SkClipOp, bool), const Shape &shape, SkClipOp op, bool soft) {
-        add([=](SkCanvas *c) { (c->*clip)(shape, op, soft); }, [=](SkCanvas *c) { (c->*clip)(shape, op == SkClipOp::kIntersect ? SkClipOp::kDifference : SkClipOp::kIntersect, soft); });
+        add([=](SkCanvas *c) { (c->*clip)(shape, op, soft); }, [=](SkCanvas *c) {
+            SkPaint clear;
+            clear.setBlendMode(SkBlendMode::kClear);
+            if constexpr (std::is_same_v<Shape, SkRect>) {
+                c->clipRect(shape, op == SkClipOp::kIntersect ? SkClipOp::kDifference : SkClipOp::kIntersect, soft);
+                c->drawPaint(clear);
+            } else {
+                // Drawn, not clipped to: a clip would hold the whole shape again in each strip.
+                SkPath path;
+                if constexpr (std::is_same_v<Shape, SkPath>) path = shape; else path = SkPath::RRect(shape);
+                if (op == SkClipOp::kIntersect) path = path.makeToggleInverseFillType();
+                clear.setAntiAlias(soft);
+                c->drawPath(path, clear);
+            }
+        });
     }
     void onClipRect(const SkRect &r, SkClipOp op, ClipEdgeStyle e) override { add_shape(&SkCanvas::clipRect, r, op, e == kSoft_ClipEdgeStyle); Base::onClipRect(r, op, e); }
     void onClipRRect(const SkRRect &r, SkClipOp op, ClipEdgeStyle e) override { add_shape(&SkCanvas::clipRRect, r, op, e == kSoft_ClipEdgeStyle); Base::onClipRRect(r, op, e); }
@@ -774,9 +1008,11 @@ private:
     KnownBounds drawn_, contents_;  // of recorder_ and layer_
     std::vector<Clip> clips_;
     std::vector<Level> levels_;
+    std::vector<Fade> fades_;
     int layers_ = 0;
     bool fresh_;
     bool untouched_;  // the pixels are new, ours alone, and still clear
+    bool own_;        // they were at first
     std::vector<char> old_;  // for each strip, whether it still has to be cleared; empty if none has
     SkIRect used_ = SkIRect::MakeEmpty();
     bool in_layers_ = false;  // the recording has layers

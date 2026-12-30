@@ -83,8 +83,8 @@ public struct SecKeyAlgorithm: RawRepresentable, Hashable, Sendable {
     fileprivate var parts: (kind: Kind, sha: Int32, isDigest: Bool)? {
         let name = rawValue
         let sha = [512, 384, 256, 224, 1].first { name.contains("SHA\($0)") } ?? 0
-        let isDigest = name.contains(":digest")
-        if name.contains(":sign:RSA") { return (.signature(rsa: true, name.contains("PSS") ? SimPadPSS : SimPadPKCS1), Int32(sha), isDigest) }
+        let isRaw = name.hasSuffix(":raw"), isDigest = isRaw || name.contains(":digest")
+        if name.contains(":sign:RSA") { return (.signature(rsa: true, name.contains("PSS") ? SimPadPSS : isRaw ? SimPadNone : SimPadPKCS1), Int32(sha), isDigest) }
         if name.contains(":sign:ECDSA") { return (.signature(rsa: false, SimPadNone), Int32(sha), isDigest) }
         if name.contains(":encrypt:RSA") {
             return (.encryption(name.contains("OAEP") ? SimPadOAEP : name.contains("PKCS1") ? SimPadPKCS1 : SimPadNone), Int32(sha), false)
@@ -92,6 +92,10 @@ public struct SecKeyAlgorithm: RawRepresentable, Hashable, Sendable {
         return name == Self.ecdhKeyExchangeStandard.rawValue || name == Self.ecdhKeyExchangeCofactor.rawValue ? (.exchange, 0, false) : nil
     }
 
+    /// Nothing added: the data is as long as the key.
+    public static let rsaSignatureRaw = Self(rawValue: "algid:sign:RSA:raw")
+    /// For a digest that has its algorithm in front already.
+    public static let rsaSignatureDigestPKCS1v15Raw = Self(rawValue: "algid:sign:RSA:digest-PKCS1v15")
     public static let rsaSignatureMessagePKCS1v15SHA1 = Self(rawValue: "algid:sign:RSA:message-PKCS1v15:SHA1")
     public static let rsaSignatureMessagePSSSHA1 = Self(rawValue: "algid:sign:RSA:message-PSS:SHA1:SHA1:20")
     public static let ecdsaSignatureMessageX962SHA1 = Self(rawValue: "algid:sign:ECDSA:message-X962:SHA1")

@@ -20,7 +20,7 @@ public struct Text: View, Equatable, Sendable {
     indirect enum Storage: Equatable, Sendable {
         case verbatim(String), localized(LocalizedStringKey, table: String?, bundle: Bundle?), concat(Text, Text)
         case attributed(AttributedString), image(Image)
-        case date(Date, DateStyle), timer(TimerInterval)
+        case date(Date, DateStyle), timer(TimerInterval), live(LiveValue)
     }
     public enum DateStyle: Hashable, Sendable { case time, date, relative, offset, timer }
     var storage: Storage
@@ -94,6 +94,9 @@ public struct Text: View, Equatable, Sendable {
             run.image = image.inline(run.font, run.paint, env)
             return [run]
         case .timer(let timer): return run(timer.text(at: Date()), env, all)
+        case .live(let value):
+            let string = value.text(at: Date())
+            return string.runs.flatMap { run(String(string[$0.range].characters), env, all + Self.modifiers($0.attributes, env)) }
         case .date(let date, let style): return run(Self.format(date, style, env), env, all)
         }
     }
@@ -228,6 +231,7 @@ extension Text: PrimitiveView {
                 item.drawn = { [unowned item] in item.drawing(renderer, env, in: $0, $1) }
                 item.sized = { [unowned item] in renderer.sizeThatFits(proposal: $0, text: TextProxy(item: item)) }
             }
+            item.reports = env.textLayouts
             let kind = node.env.contentTransition.kind
             if kind != .identity {
                 transition.update(kind)
@@ -244,6 +248,8 @@ final class TextItem: LayoutItem {
     /// Draws the text with a `TextRenderer`.
     var drawn: ((CGRect, RenderContext) -> [RenderNode])?
     var sized: ((ProposedViewSize) -> CGSize)?
+    /// Wants to know where the words are.
+    var reports: [TextLayouts] = []
     /// Draws a block for each line instead.
     var placeholder: Paint?
     /// Offers to copy the text.
@@ -296,6 +302,7 @@ final class TextItem: LayoutItem {
     }
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         if let placeholder { return [blocks(placeholder, in: rect, proposal)] }
+        for r in reports { r.add(self, rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context.host) }
         var node = split?(self, rect) ?? RenderNode(id: id, frame: rect, content: .text(text)), number = 20
         if let drawn {
             node = RenderNode(id: id, frame: rect)

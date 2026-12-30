@@ -27,6 +27,9 @@ def commoncrypto(crypto):
     modules('CommonCrypto'); d = f'{fw}/Sources/CommonCrypto'
     subprocess.run(['clang', '-O2', '-fPIC', '-shared', '-I', f'{fw}/modules', '-I', crypto + '/include', *(f'{d}/{f}' for f in os.listdir(d) if f.endswith('.c')), '-o',
                     f'{out}/lib/libCommonCrypto.so', '-Wl,-Bsymbolic', '-Wl,--exclude-libs,ALL', crypto + '/libCCryptoBoringSSL.a', '-lstdc++', '-lpthread'], check=True)
+def simsound():
+    modules('SimSound'); d = f'{fw}/Sources/SimSound'
+    subprocess.run([*CLANG, '-shared', '-I', f'{fw}/modules', *(f'{d}/{f}' for f in os.listdir(d)), '-o', f'{out}/lib/libSimSound.so', '-lm', '-lpthread'], check=True)
 def cryptokit():
     crypto = script('crypto'); commoncrypto(crypto)
     return ['@' + crypto + '/swift-flags', *hide(), crypto + '/libCryptoSupport.a', crypto + '/libCCryptoBoringSSL.a', '-lstdc++', *swift_files(crypto + '/CryptoKit')]
@@ -99,7 +102,7 @@ elif not only: names -= with_uikit
 if not only: shutil.rmtree(tmp, ignore_errors=True)
 os.makedirs(tmp, exist_ok=True)
 if not only:   # C libraries that Swift code imports by name
-    modules('SQLite3', 'zlib')
+    modules('SQLite3', 'zlib'); simsound()
     if os.path.isdir('/usr/include/libxml2/libxml'):
         modules('libxml'); shutil.copytree('/usr/include/libxml2/libxml', f'{inc}/libxml', dirs_exist_ok=True)
 

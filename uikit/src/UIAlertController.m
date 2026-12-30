@@ -24,7 +24,18 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
   [super simStateChanged];
   // Measured on iOS 27.2, except for the look while pressed.
   SIMBlendOnGlass(_label, self.simGlass && _action.style == UIAlertActionStyleDestructive && !(self.simBright && self.traitCollection.userInterfaceStyle != UIUserInterfaceStyleDark), NO);
-  if (self.simPreferred) self.backgroundColor = [self.tintColor colorWithAlphaComponent:self.highlighted ? 0.8 : 1];
+  if (self.simPreferred) {
+    // Measured on iOS 27.2 with the blue tint: (0, 136, 255) is (0, 130, 247) here, and in dark mode (0, 145, 255) is (24, 169, 255).
+    UIColor *tint = self.tintColor;
+    CGFloat alpha = self.highlighted ? 0.8 : 1;
+    self.backgroundColor = [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
+      BOOL dark = t.userInterfaceStyle == UIUserInterfaceStyleDark;
+      CGFloat r = 0, g = 0, b = 0, a = 1;
+      [[tint resolvedColorWithTraitCollection:t] getRed:&r green:&g blue:&b alpha:&a];
+      if (dark) return [UIColor colorWithRed:MIN(r + 0.094, 1) green:MIN(g + 0.094, 1) blue:MIN(b + 0.094, 1) alpha:a * alpha];
+      return [UIColor colorWithRed:r * 0.965 green:g * 0.965 blue:b * 0.968 alpha:a * alpha];
+    }];
+  }
   else if (self.simGlass) self.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:self.highlighted ? 0.2 : 0.12];
   else self.backgroundColor = self.highlighted ? UIColor.systemFillColor : nil;
   [self tintColorDidChange];
