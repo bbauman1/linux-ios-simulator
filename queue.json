@@ -122,8 +122,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798671525.4121566,
-  "beat": 1798671525.4121568
+  "since": 1798671533.508111,
+  "beat": 1798671533.508111
  },
  "limit": 8,
  "runs": [
@@ -176,46 +176,31 @@
    "beat": 1798671493.8401797
   },
   {
-   "by": "22244103",
-   "kind": "check",
+   "by": "7c865c3b",
+   "kind": "train",
    "prs": [
-    1000054
+    1000036,
+    1000043,
+    1000044,
+    1000047,
+    1000048,
+    1000050,
+    1000051
    ],
    "shas": [
-    "dca3991371b5207e9c59a40f2a120c8430d24ab5"
+    "cd2fd060e0524f12321478d3bfaa53db45909e0d",
+    "1037b9cb5f320e9e11a2a81693e9788ef973f9f3",
+    "66fe5b933a654311be7bc346125dcb161a5b220a",
+    "afa5af8c94a1186a675f17a08af7b80bb1b81bb4",
+    "fdbec391f4e65cbdb8fd3362122396f66c9c5ae9",
+    "f652c628b47624469af87f2b1c398dfe57d8cf94",
+    "bc9a6bee3c7192972e2359ac08fae009c6956401"
    ],
-   "since": 1798671456.7146814,
-   "beat": 1798671456.7146814
+   "since": 1798671533.5081089,
+   "beat": 1798671533.508109
   }
  ],
- "failed": [
-  {
-   "prs": [
-    1000045,
-    1000046,
-    1000043
-   ],
-   "shas": [
-    "e4d6f89527b0e37cda2d95eee3f27865bb5e2720",
-    "d9a24d599599d3ee45613939fa0e7a773f86c9b5",
-    "1037b9cb5f320e9e11a2a81693e9788ef973f9f3"
-   ],
-   "onto": "1a9ccec216b02d53d3a75c3d59d5799911d40857",
-   "error": "UIKit no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n  frameworks/Sources/_MapData/Tile.swift:2:29: error: no such module 'zlib'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /home/claude/linux-ios-simulator/.sim/merge/.sim/objc/check/log"
-  },
-  {
-   "prs": [
-    1000045,
-    1000046
-   ],
-   "shas": [
-    "e4d6f89527b0e37cda2d95eee3f27865bb5e2720",
-    "d9a24d599599d3ee45613939fa0e7a773f86c9b5"
-   ],
-   "onto": "1a9ccec216b02d53d3a75c3d59d5799911d40857",
-   "error": "UIKit no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n  frameworks/Sources/_MapData/Tile.swift:2:29: error: no such module 'zlib'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /home/claude/linux-ios-simulator/.sim/merge/.sim/objc/check/log"
-  }
- ],
+ "failed": [],
  "landed": [
   468,
   431,
