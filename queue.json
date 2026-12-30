@@ -1,20 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 409,
-   "branch": "viewer/release-time",
-   "sha": "461a922562546e80e80277b1f72065bcd733a11e",
-   "title": "Give a release more time",
-   "since": 1798636951.1090117
-  },
-  {
-   "pr": 411,
-   "branch": "sound/engine",
-   "sha": "cb476edac131d202a088de7bc82eab24dc0f7f6a",
-   "title": "AVAudioEngine plays, and speech has a voice",
-   "since": 1798637120.215209
-  },
-  {
    "pr": 412,
    "branch": "xcode-build/libraries",
    "sha": "7e34e5190b1fce840cbd91d0d85b59f286a1e629",
@@ -64,18 +50,9 @@
    "since": 1798638177.2591794
   }
  ],
- "refused": {},
- "test": {
-  "by": "daacf607",
-  "prs": [
-   409,
-   411,
-   412,
-   413,
-   394
-  ],
-  "since": 1798637804.1911116,
-  "beat": 1798638266.7912672
+ "refused": {
+  "411": "GitHub refused pulls/411/merge: {\"message\":\"Pull Request has merge conflicts\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#merge-a-pull-request\",\"status\":\"405\"}gh: Pull Request has merge conflicts (HTTP 405)"
  },
+ "test": null,
  "limit": null
 }
