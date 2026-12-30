@@ -5182,6 +5182,36 @@ static void TestSliding(void) {
   NEAR(a.center.y, from.y + 120, 2);
   [m removeAllBehaviors];
 }
+static double InkOf(UIImage *i) {  // the sum of all opacity, in pixels
+  UIImage *d = [[[UIGraphicsImageRenderer alloc] initWithSize:i.size] imageWithActions:^(UIGraphicsImageRendererContext *c) { [i drawInRect:CGRectMake(0, 0, i.size.width, i.size.height)]; }];
+  size_t w = CGImageGetWidth(d.CGImage), h = CGImageGetHeight(d.CGImage);
+  NSMutableData *px = [NSMutableData dataWithLength:w * h * 4];
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(px.mutableBytes, w, h, 8, w * 4, rgb, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), d.CGImage);
+  CGContextRelease(c); CGColorSpaceRelease(rgb);
+  const uint8_t *b = px.bytes; double all = 0;
+  for (size_t x = 0; x < w * h; x++) all += b[x * 4 + 3] / 255.0;
+  return all;
+}
+static void TestSymbolValues(void) {
+  UIImageSymbolConfiguration *big = [UIImageSymbolConfiguration configurationWithPointSize:40];
+  UIImage *plain = [UIImage systemImageNamed:@"wifi" withConfiguration:big];
+  UIImage *none = [UIImage systemImageNamed:@"wifi" variableValue:0 withConfiguration:big], *half = [UIImage systemImageNamed:@"wifi" variableValue:0.5 withConfiguration:big];
+  UIImage *full = [UIImage systemImageNamed:@"wifi" variableValue:1 withConfiguration:big];
+  double p = InkOf(plain);
+  CHECK(p > 100 && fabs(InkOf(full) - p) < p * 0.01);
+  CHECK(InkOf(none) < InkOf(half) * 0.9 && InkOf(half) < p * 0.95);
+  CHECK(fabs(InkOf([UIImage systemImageNamed:@"star" variableValue:0.2 withConfiguration:big]) - InkOf([UIImage systemImageNamed:@"star" withConfiguration:big])) < 1);
+  // The value stays when the size changes, and images compare by what they show.
+  UIImage *small = [UIImage systemImageNamed:@"wifi" variableValue:0.5 withConfiguration:nil];
+  CHECK(fabs(InkOf([small imageByApplyingSymbolConfiguration:big]) - InkOf(half)) < 1);
+  CHECK([[small imageByApplyingSymbolConfiguration:big] isEqual:half] && [half hash] == [plain hash]);
+  CHECK([[UIImageSymbolConfiguration configurationWithPointSize:40] isEqual:big] && ![[UIImageSymbolConfiguration configurationWithPointSize:41] isEqual:big]);
+  CHECK(![half isEqual:plain] && ![half isEqual:none] && ![full isEqual:plain] && ![small isEqual:half]);
+  CHECK([[UIImage systemImageNamed:@"star"] isEqual:[UIImage systemImageNamed:@"star"]] && ![[UIImage systemImageNamed:@"star"] isEqual:[UIImage systemImageNamed:@"heart"]]);
+  CHECK(![[half imageWithTintColor:UIColor.redColor] isEqual:half] && [[half imageWithTintColor:UIColor.redColor] isEqual:[half imageWithTintColor:UIColor.redColor]]);
+}
 static void TestEmptyImage(void) {
   UIImage *none = [UIImage new];
   UIImage *red = [none imageWithTintColor:UIColor.redColor];
@@ -7829,6 +7859,7 @@ int main(int argc, char **argv) {
     TestRareNames();
     TestFontNames();
     TestEmptyImage();
+    TestSymbolValues();
     TestOlderNames();
     TestSliding();
     TestWeeks();
