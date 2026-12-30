@@ -1,0 +1,24 @@
+{
+  "scenarios": [
+    {"steps": [
+      {"shot": "start"},
+      {"tap": "name"},
+      {"wait": 1},
+      {"keys": "Hi"},
+      {"wait": 1},
+      {"shot": "name-typed"}
+    ]},
+    {"steps": [
+      {"tap": "amount"},
+      {"wait": 1},
+      {"shot": "decimal-pad"}
+    ]},
+    {"steps": [
+      {"tap": "editor"},
+      {"wait": 1},
+      {"longPress": "editor"},
+      {"wait": 1},
+      {"shot": "edit-menu"}
+    ]}
+  ]
+}

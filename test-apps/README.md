@@ -176,6 +176,11 @@ In `03-contacts-swiftui` the mirrored full swipe stops at the Delete button inst
 (Device > Rotate Left) and back afterwards. The apps allow only upright, so the script builds them apart with a setting that
 lets them turn. It writes `<app>/reference/<device>-landscape`, in light appearance and without clips.
 
+## On an iPad
+
+`scripts/capture.py --ipad` runs the apps that have a `flow-ipad.json`, a short tour of an app that is mostly about iPhones.
+It writes `<app>/reference/ipadpro11-ios18.0` and `-ios27.2`. `./tapsim test --ipad 18` or `--ipad 27` compares with them.
+
 ## flow.json
 
 `scenarios` each start from a fresh install, with optional launch `args`. An optional `devices` list, such as `["ios27"]`,

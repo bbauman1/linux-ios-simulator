@@ -1,0 +1,22 @@
+{
+  "scenarios": [
+    {"steps": [
+      {"shot": "list"},
+      {"tap": "toggleCities"},
+      {"wait": 1},
+      {"shot": "without-cities"}
+    ]},
+    {"steps": [
+      {"tap": "contact-barnes"},
+      {"wait": 1},
+      {"shot": "detail"}
+    ]},
+    {"steps": [
+      {"tapLabel": "Search"},
+      {"wait": 1},
+      {"type": "an"},
+      {"wait": 1},
+      {"shot": "search"}
+    ]}
+  ]
+}
