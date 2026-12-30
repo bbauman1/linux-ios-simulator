@@ -72,6 +72,22 @@ extension AVPartialAsyncProperty where Root: AVAsset {
   public static var metadata: AVAsyncProperty<Root, [AVMetadataItem]> { .init { $0.metadata } }
   public static var commonMetadata: AVAsyncProperty<Root, [AVMetadataItem]> { .init { $0.commonMetadata } }
   public static var creationDate: AVAsyncProperty<Root, AVMetadataItem?> { .init { $0.creationDate } }
+  public static var isComposable: AVAsyncProperty<Root, Bool> { .init { $0.isComposable } }
+  public static var isCompatibleWithAirPlayVideo: AVAsyncProperty<Root, Bool> { .init { $0.isCompatibleWithAirPlayVideo } }
+  public static var providesPreciseDurationAndTiming: AVAsyncProperty<Root, Bool> { .init { $0.providesPreciseDurationAndTiming } }
+  public static var preferredRate: AVAsyncProperty<Root, Float> { .init { $0.preferredRate } }
+  public static var preferredVolume: AVAsyncProperty<Root, Float> { .init { $0.preferredVolume } }
+  public static var lyrics: AVAsyncProperty<Root, String?> { .init { $0.lyrics } }
+  public static var trackGroups: AVAsyncProperty<Root, [AVAssetTrackGroup]> { .init { $0.trackGroups } }
+  public static var availableMetadataFormats: AVAsyncProperty<Root, [AVMetadataFormat]> { .init { $0.availableMetadataFormats } }
+  public static var availableChapterLocales: AVAsyncProperty<Root, [Locale]> { .init { $0.availableChapterLocales } }
+  public static var allMediaSelections: AVAsyncProperty<Root, [AVMediaSelection]> { .init { $0.allMediaSelections } }
+  public static var preferredMediaSelection: AVAsyncProperty<Root, AVMediaSelection> { .init { $0.preferredMediaSelection } }
+  public static var availableMediaCharacteristicsWithMediaSelectionOptions: AVAsyncProperty<Root, [AVMediaCharacteristic]> { .init { $0.availableMediaCharacteristicsWithMediaSelectionOptions } }
+  public static var canContainFragments: AVAsyncProperty<Root, Bool> { .init { $0.canContainFragments } }
+  public static var containsFragments: AVAsyncProperty<Root, Bool> { .init { $0.containsFragments } }
+  public static var overallDurationHint: AVAsyncProperty<Root, CMTime> { .init { $0.overallDurationHint } }
+  public static var minimumTimeOffsetFromLive: AVAsyncProperty<Root, CMTime> { .init { $0.minimumTimeOffsetFromLive } }
 }
 extension AVPartialAsyncProperty where Root: AVAssetTrack {
   public static var naturalSize: AVAsyncProperty<Root, CGSize> { .init { $0.naturalSize } }
@@ -82,6 +98,27 @@ extension AVPartialAsyncProperty where Root: AVAssetTrack {
   public static var formatDescriptions: AVAsyncProperty<Root, [CMFormatDescription]> { .init { $0.formatDescriptions as! [CMFormatDescription] } }
   public static var isPlayable: AVAsyncProperty<Root, Bool> { .init { $0.isPlayable } }
   public static var languageCode: AVAsyncProperty<Root, String?> { .init { $0.languageCode } }
+  public static var extendedLanguageTag: AVAsyncProperty<Root, String?> { .init { $0.extendedLanguageTag } }
+  public static var isEnabled: AVAsyncProperty<Root, Bool> { .init { $0.isEnabled } }
+  public static var isDecodable: AVAsyncProperty<Root, Bool> { .init { $0.isDecodable } }
+  public static var isSelfContained: AVAsyncProperty<Root, Bool> { .init { $0.isSelfContained } }
+  public static var totalSampleDataLength: AVAsyncProperty<Root, Int64> { .init { $0.totalSampleDataLength } }
+  public static var preferredVolume: AVAsyncProperty<Root, Float> { .init { $0.preferredVolume } }
+  public static var naturalTimeScale: AVAsyncProperty<Root, CMTimeScale> { .init { $0.naturalTimeScale } }
+  public static var minFrameDuration: AVAsyncProperty<Root, CMTime> { .init { $0.minFrameDuration } }
+  public static var requiresFrameReordering: AVAsyncProperty<Root, Bool> { .init { $0.requiresFrameReordering } }
+  public static var hasAudioSampleDependencies: AVAsyncProperty<Root, Bool> { .init { $0.hasAudioSampleDependencies } }
+  public static var canProvideSampleCursors: AVAsyncProperty<Root, Bool> { .init { $0.canProvideSampleCursors } }
+  public static var segments: AVAsyncProperty<Root, [AVAssetTrackSegment]> { .init { $0.segments } }
+  public static var metadata: AVAsyncProperty<Root, [AVMetadataItem]> { .init { $0.commonMetadata } }
+  public static var commonMetadata: AVAsyncProperty<Root, [AVMetadataItem]> { .init { $0.commonMetadata } }
+  public static var availableMetadataFormats: AVAsyncProperty<Root, [AVMetadataFormat]> { .init { $0.availableMetadataFormats } }
+  public static var mediaCharacteristics: AVAsyncProperty<Root, [AVMediaCharacteristic]> {
+    .init { track in [.visual, .audible, .legible].filter { track.hasMediaCharacteristic($0) } }
+  }
+}
+extension AVPartialAsyncProperty where Root: AVMetadataItem {
+  public static var extraAttributes: AVAsyncProperty<Root, [AVMetadataExtraAttributeKey: Any]?> { .init { $0.extraAttributes } }
 }
 extension AVPartialAsyncProperty where Root: AVMetadataItem {
   public static var value: AVAsyncProperty<Root, (any NSCopying & NSObjectProtocol)?> { .init { $0.value } }

@@ -27,7 +27,7 @@ open class CKDatabaseOperation: CKOperation, @unchecked Sendable {
 }
 
 /// One error for all the parts that failed.
-private func partial<K: Hashable>(_ errors: [K: any Error]) -> CKError? {
+func partial<K: Hashable>(_ errors: [K: any Error]) -> CKError? {
     errors.isEmpty ? nil : CKError(.partialFailure, "Failed to modify some records", [CKPartialErrorsByItemIDKey: Dictionary(uniqueKeysWithValues: errors.map { (AnyHashable($0.key), $0.value) })])
 }
 

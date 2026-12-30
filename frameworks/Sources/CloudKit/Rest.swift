@@ -25,17 +25,6 @@ public struct CKRecordKeyValueIterator: @unchecked Sendable {
 extension CKAsset { public struct ExportedAssetID: @unchecked Sendable {
   init() {}
 } }
-open class CKFetchRecordZonesOperation: CKDatabaseOperation, @unchecked Sendable {
-  open var recordZoneIDs: [CKRecordZone.ID]? = nil
-  open var fetchRecordZonesCompletionBlock: (([CKRecordZone.ID : CKRecordZone]?, (any Error)?) -> Void)? = nil
-  open var fetchRecordZonesResultBlock: ((Result<Void, any Error>) -> Void)? = nil
-  open var perRecordZoneResultBlock: ((CKRecordZone.ID, Result<CKRecordZone, any Error>) -> Void)? = nil
-  public convenience init(recordZoneIDs: [CKRecordZone.ID]) { self.init(); self.recordZoneIDs = recordZoneIDs }
-  public static func fetchAllRecordZonesOperation() -> Self { _missing("fetchAllRecordZonesOperation") }
-}
-extension CKFetchRecordsOperation {
-  public static func fetchCurrentUserRecordOperation() -> Self { _missing("fetchCurrentUserRecordOperation") }
-}
 open class CKLocationSortDescriptor: NSObject, @unchecked Sendable {
   private var _relativeLocation: CLLocation?; open var relativeLocation: CLLocation { get { if let it = _relativeLocation { return it }; let it: CLLocation = CLLocation(latitude: 0, longitude: 0); _relativeLocation = it; return it } set { _relativeLocation = newValue } }
   public convenience init(key: String, relativeLocation: CLLocation) { self.init(); self.relativeLocation = relativeLocation }
@@ -424,8 +413,8 @@ extension CKContainer {
   public func accept(_ a: [CKShare.Metadata]) async throws -> [CKShare.Metadata : Result<CKShare, any Error>] { throw _unavailable() }
   public func accept(_ a: [CKShare.Metadata], completionHandler: @escaping (Result<[CKShare.Metadata : Result<CKShare, any Error>], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func allUserIdentitiesFromContacts() async throws -> [CKUserIdentity] { throw _unavailable() }
-  @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: (CKContainer) throws -> R) rethrows -> R { _missing("configuredWith") }
-  @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: @escaping (CKContainer) async throws -> R) async rethrows -> R { _missing("configuredWith") }
+  @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: (CKContainer) throws -> R) rethrows -> R { try body(self) }
+  @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: (CKContainer) async throws -> R) async rethrows -> R { try await body(self) }
   public func discoverUserIdentities(forEmailAddresses: [String], completionHandler: @escaping (Result<[String : CKUserIdentity], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func discoverUserIdentities(forPhoneNumbers: [String], completionHandler: @escaping (Result<[String : CKUserIdentity], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func discoverUserIdentities(forUserRecordIDs: [CKRecord.ID], completionHandler: @escaping (Result<[CKRecord.ID : CKUserIdentity], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
@@ -461,18 +450,6 @@ extension CKContainer {
 }
 extension CKContainer { public enum Application: Sendable {
 } }
-extension CKDatabase {
-  @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: @escaping (CKDatabase) async throws -> R) async rethrows -> R { _missing("configuredWith") }
-  @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: (CKDatabase) throws -> R) rethrows -> R { _missing("configuredWith") }
-  public func records(matching: CKQuery, inZoneWith: CKRecordZone.ID? = nil) async throws -> [CKRecord] { throw _unavailable() }
-  public func modifyRecords(saving: [CKRecord], deleting: [CKRecord.ID], savePolicy: CKModifyRecordsOperation.RecordSavePolicy, atomically: Bool, completionHandler: @escaping (Result<(saveResults: [CKRecord.ID : Result<CKRecord, any Error>], deleteResults: [CKRecord.ID : Result<Void, any Error>]), any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func recordZones(for a: [CKRecordZone.ID]) async throws -> [CKRecordZone.ID : Result<CKRecordZone, any Error>] { throw _unavailable() }
-  public func fetch(withRecordZoneIDs: [CKRecordZone.ID], completionHandler: @escaping (Result<[CKRecordZone.ID : Result<CKRecordZone, any Error>], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func modifyRecordZones(saving: [CKRecordZone], deleting: [CKRecordZone.ID]) async throws -> (saveResults: [CKRecordZone.ID : Result<CKRecordZone, any Error>], deleteResults: [CKRecordZone.ID : Result<Void, any Error>]) { throw _unavailable() }
-  public func modifyRecordZones(saving: [CKRecordZone], deleting: [CKRecordZone.ID], completionHandler: @escaping (Result<(saveResults: [CKRecordZone.ID : Result<CKRecordZone, any Error>], deleteResults: [CKRecordZone.ID : Result<Void, any Error>]), any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func fetchDatabaseChanges(since: CKServerChangeToken? = nil, resultsLimit: Int? = nil, completionHandler: @escaping (Result<(modifications: [CKDatabase.DatabaseChange.Modification], deletions: [CKDatabase.DatabaseChange.Deletion], changeToken: CKServerChangeToken, moreComing: Bool), any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func perform(_ a: CKQuery, inZoneWith: CKRecordZone.ID? = nil) async throws -> [CKRecord] { throw _unavailable() }
-}
 extension CKOperationGroup { public enum TransferSize: Int, Sendable {
   case kilobytes = 1
   case megabytes = 2

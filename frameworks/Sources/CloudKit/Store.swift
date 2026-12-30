@@ -60,7 +60,10 @@ final class Store: @unchecked Sendable {
         try read { contents in
             ids.map { id in
                 guard let zone = contents.zones[id.zoneID.zoneName] else { return (id, .failure(Store.missing(id.zoneID))) }
-                guard let item = zone.items[id.recordName] else { return (id, .failure(Store.missing(id))) }
+                guard let item = zone.items[id.recordName] else {
+                    // The account's own record is always there.
+                    return (id, id.recordName == Store.user.recordName ? .success(CKRecord(recordType: CKRecord.SystemType.userRecord, recordID: id)) : .failure(Store.missing(id)))
+                }
                 return (id, .success(item.record.record.copy(keys: keys)))
             }
         }
