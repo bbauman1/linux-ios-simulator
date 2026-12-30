@@ -24,7 +24,7 @@ extension EventModifiers: Hashable {}
 extension View {
     nonisolated public func hoverEffect(_ effect: HoverEffect = .automatic) -> some View { self }
     nonisolated public func hoverEffect(_ effect: HoverEffect = .automatic, isEnabled: Bool) -> some View { self }
-    nonisolated public func hoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
+    nonisolated public func hoverEffectDisabled(_ disabled: Bool = true) -> some View { transformEnvironment(\.isHoverEffectEnabled) { $0 = $0 && !disabled } }
     nonisolated public func listRowHoverEffect(_ effect: HoverEffect?) -> some View { self }
     nonisolated public func listRowHoverEffectDisabled(_ disabled: Bool = true) -> some View { self }
     nonisolated public func onHover(perform action: @escaping (Bool) -> Void) -> some View { self }

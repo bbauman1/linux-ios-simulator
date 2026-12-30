@@ -58,9 +58,17 @@ final class Loader: NSObject, @unchecked Sendable {
     let never = Task { try await Task.sleep(nanoseconds: 60_000_000_000) }
     never.cancel()
     do { try await never.value; check(false, "cancellation") } catch { check(error is CancellationError, "cancellation") }
+    do { _ = Holder(3) }
+    try? await Task.sleep(nanoseconds: 5_000_000); check(Holder<Int>.left == 1, "isolated deinit in a generic class")
     print(failures, "failures"); exit(failures == 0 ? 0 : 1)
   }
 }
 enum DispatchQueueStandIn {
   static func run(_ f: @escaping @Sendable () -> Void) { let t = Thread(block: f); t.start() }
+}
+nonisolated(unsafe) var holdersLeft = 0
+@MainActor final class Holder<T> {
+  var value: T; static var left: Int { holdersLeft }
+  init(_ value: T) { self.value = value }
+  isolated deinit { MainActor.assertIsolated(); holdersLeft += 1 }
 }

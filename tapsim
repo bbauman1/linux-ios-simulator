@@ -59,6 +59,7 @@ read_arguments() {
       --) shift; arguments=("$@"); return ;;
       --filter) filter=("$1" "${2:?$1 needs a value}"); shift 2 ;;
       --scheme|--target|--configuration|--set) building+=("$1" "${2:?$1 needs a value}"); shift 2 ;;
+      --keep-toolchain) building+=("$1"); shift ;;
       *) options+=("$1"); shift ;;
     esac
   done

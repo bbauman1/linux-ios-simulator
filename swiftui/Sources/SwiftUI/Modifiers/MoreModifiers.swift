@@ -210,7 +210,7 @@ extension View {
     /// There is no remote or keyboard that moves the focus from group to group.
     nonisolated public func focusSection() -> some View { self }
     nonisolated public func focusScope(_ namespace: Namespace.ID) -> some View { self }
-    nonisolated public func focusEffectDisabled(_ disabled: Bool = true) -> some View { self }
+    nonisolated public func focusEffectDisabled(_ disabled: Bool = true) -> some View { transformEnvironment(\.isFocusEffectEnabled) { $0 = $0 && !disabled } }
     nonisolated public func prefersDefaultFocus(_ prefersDefaultFocus: Bool = true, in namespace: Namespace.ID) -> some View { self }
     /// Colors brighter than white are not shown.
     nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View { self }

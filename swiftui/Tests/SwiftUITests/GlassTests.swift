@@ -203,6 +203,42 @@ private struct Resizing: View {
         env.systemVersion = 27
         #expect(Color.blue.resolve(in: env).green == Float(136) / 255)
     }
+    @Test func aStackInAColumnKeepsItsSearchAndToolbarToItself() {
+        struct Split: View {
+            @State var text = ""
+            @State var top = NavigationSplitViewColumn.detail
+            var body: some View {
+                NavigationSplitView(preferredCompactColumn: $top) { Text("Side") } detail: {
+                    NavigationStack { Text("Main").navigationTitle("Orders").searchable(text: $text).toolbar { ToolbarItem(placement: .bottomBar) { Button("Below") {} } } }
+                }
+            }
+        }
+        let host = glassPhone(Split())
+        host.render()
+        #expect(host.labels.filter { $0 == "Search" }.count == 1 && host.labels.filter { $0 == "Below" }.count == 1)
+    }
+    @Test func anOldActionSheetOpensAtItsButton() {
+        struct Old: View {
+            @State var shows = false
+            @State var item: Named?
+            @State var result = ""
+            struct Named: Identifiable { let id: String }
+            var body: some View {
+                List {
+                    Button("Open") { shows = true }.actionSheet(isPresented: $shows) { ActionSheet(title: Text("Sort"), buttons: [.default(Text("Score")) { result = "score" }, .cancel()]) }
+                    Button("Item") { item = Named(id: "x") }.actionSheet(item: $item) { ActionSheet(title: Text("Named \($0.id)"), buttons: [.default(Text("Fine")) { result = "fine" }]) }
+                    Text("got \(result)")
+                }
+            }
+        }
+        let host = glassPhone(Old())
+        for (button, title, choice, result) in [("Open", "Sort", "Score", "got score"), ("Item", "Named x", "Fine", "got fine")] {
+            host.tap(host.element(label: button)); host.render()
+            #expect(host.labels.contains(title) && !panes(host.render()).isEmpty)
+            host.tap(host.element(label: choice)); host.render()
+            #expect(host.labels.contains(result) && !host.labels.contains(title))
+        }
+    }
     @Test func theSearchFieldIsGlass() {
         struct Fruit: View {
             @State private var query = ""

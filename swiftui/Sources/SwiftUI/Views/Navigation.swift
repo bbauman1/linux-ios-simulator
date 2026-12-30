@@ -292,7 +292,11 @@ public struct NavigationStack<Data, Root: View>: View {
         .environment(\.navigator, Navigator(push: push, remove: remove))
         .transformEnvironment(\.splitColumn) { $0 = $0?.inside }
         // In a column of a split view, this bar takes the place of the column's own.
-        .transformPreference(BarKey.self) { if column?.holdsStack == true { ($0.isHidden, $0.hidesBottomBar) = (true, true) } }
+        .transformPreference(BarKey.self) {
+            guard column?.holdsStack == true else { return }
+            ($0.isHidden, $0.hidesBottomBar) = (true, true)
+            ($0.search, $0.suggestions, $0.scopes, $0.items) = (nil, nil, nil, [])
+        }
         .observePreference(DestinationKey.self) { [store] in store.update($0) }
         // A stack around this one has a bar of its own, which stays empty.
         .transformPreference(BarKey.self) { [isAlone = column == nil] in if isAlone { $0 = BarContent() } }
@@ -1211,7 +1215,7 @@ private struct PopoverSource<Presented: View>: ViewModifier {
             .present(isPresented, .popover, anchor: anchor, dismiss: { isPresented = false }, content: presented)
     }
 }
-private struct DialogSource<Presented: View>: ViewModifier {
+struct DialogSource<Presented: View>: ViewModifier {
     @Binding var isPresented: Bool
     let presented: (FloatingAnchor) -> Presented
     @State private var anchor = FloatingAnchor()
