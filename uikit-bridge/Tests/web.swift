@@ -100,7 +100,7 @@ class Page: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessag
         await until { web.canGoBack }; check("can go back", web.canGoBack && !web.canGoForward, web.backForwardList.backList)
         await wait { web.goBack() }; await until { web.canGoForward }; check("back", web.title == "First" && web.canGoForward, web.title as Any)
         // A page of the app's own HTML that uses the scheme without slashes
-        await wait { web.loadHTMLString("<link rel=stylesheet href='App:Name=1.css'><p id=p>plain", baseURL: URL(string: "https://example.org/")) }
+        await wait { web.loadHTMLString("<link rel=stylesheet href='App:Name=1.css'><p id=p>plain", baseURL: URL(string: "https://plain.example/")) }
         let plain = await value("getComputedStyle(document.getElementById('p')).color")
         check("scheme without slashes", plain == "rgb(1, 2, 3)" && styles.last?.lowercased() == "app:name=1.css", (plain, styles))
         // Files next to the page

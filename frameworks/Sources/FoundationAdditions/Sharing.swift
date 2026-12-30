@@ -4,6 +4,9 @@ import UniformTypeIdentifiers
 public let NSUserActivityTypeBrowsingWeb = "NSUserActivityTypeBrowsingWeb"
 public typealias NSUserActivityPersistentIdentifier = String
 
+#if SIM_OBJC_RUNTIME  // The class is Objective-C's, in compiler/overlay/Foundation/UserActivity.h.
+extension NSUserActivity: @unchecked Sendable {}
+#else
 /// What the user is doing, for handing to another part of the system. Nothing here receives it: it is a place to keep the values.
 open class NSUserActivity: NSObject, @unchecked Sendable {
   public let activityType: String
@@ -40,6 +43,11 @@ open class NSUserActivity: NSObject, @unchecked Sendable {
   open class func deleteAllSavedUserActivities(completionHandler: @escaping @Sendable () -> Void) { completionHandler() }
   open class func deleteSavedUserActivities(withPersistentIdentifiers: [NSUserActivityPersistentIdentifier], completionHandler: @escaping @Sendable () -> Void) { completionHandler() }
 }
+public protocol NSUserActivityDelegate: NSObjectProtocol {
+  func userActivityWillSave(_ userActivity: NSUserActivity)
+  func userActivityWasContinued(_ userActivity: NSUserActivity)
+}
+#endif
 extension NSUserActivity {
   /// Keeps the value's own keys in `userInfo`, so it has to be a structure or a class.
   public func setTypedPayload<Payload: Encodable>(_ payload: Payload) throws {
@@ -53,10 +61,6 @@ extension NSUserActivity {
     guard JSONSerialization.isValidJSONObject(values) else { throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "The user activity has values that are not a payload.")) }
     return try JSONDecoder().decode(type, from: JSONSerialization.data(withJSONObject: values))
   }
-}
-public protocol NSUserActivityDelegate: NSObjectProtocol {
-  func userActivityWillSave(_ userActivity: NSUserActivity)
-  func userActivityWasContinued(_ userActivity: NSUserActivity)
 }
 extension NSUserActivityDelegate {
   public func userActivityWillSave(_ userActivity: NSUserActivity) {}

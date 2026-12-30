@@ -163,7 +163,7 @@ open class AVAudioFile: NSObject, @unchecked Sendable {
   public init(forReading fileURL: URL, commonFormat format: AVAudioCommonFormat, interleaved: Bool) throws {
     var all = try Data(contentsOf: fileURL)
     if all.prefix(4) != Data("RIFF".utf8), let (p, out) = Media.start("ffmpeg", ["-v", "error"] + Media.source(fileURL) + ["-vn", "-f", "wav", "-c:a", "pcm_f32le", "-"]) {  // MP3, AAC, AIFF and others
-      all = out.readDataToEndOfFile(); p.waitUntilExit()
+      all = out.readDataToEndOfFile(); p.finish()
     }
     guard all.count > 12, all.prefix(4) == Data("RIFF".utf8), all[8..<12] == Data("WAVE".utf8) else { throw Self.bad() }
     func number(_ at: Int, _ bytes: Int) -> Int { (0..<bytes).reduce(0) { $0 | Int(all[at + $1]) << (8 * $1) } }
