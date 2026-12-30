@@ -10,7 +10,7 @@ static NSString *AppName(void) {
 @interface _UIStatusBarLayer : CALayer { @public int _look; }  // a SimBarLook
 @end
 @implementation _UIStatusBarLayer
-- (void)drawInContext:(CGContextRef)c { sim_status_bar_draw(SIMContext(c), self.bounds.size.width, SIMScreenSafeArea().top, SIMSystemVersion(), _look, AppName().UTF8String); }
+- (void)drawInContext:(CGContextRef)c { sim_status_bar_draw(SIMContext(c), self.bounds.size.width, SIMScreenSafeArea().top, SIMSystemVersion(), _look | (SIMTurnsAllWays() ? SIM_BAR_WINDOWS : 0), AppName().UTF8String); }
 @end
 
 @interface _UIHomeIndicatorLayer : CALayer { @public BOOL _light; }

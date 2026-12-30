@@ -717,7 +717,7 @@ struct NavigationBar: View {
             if let content = bar.search, !floats, !hasInlineSearch, fold < TitleCollapse.searchHeight {
                 // Searching replaces the title and buttons until Cancel.
                 SearchRow(search: content, title: search, isSearching: isSearching, fold: fold)
-                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, TitleCollapse.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? 8 + 2 / 3 : 1, leading: 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: 16))
+                .padding(usesGlass ? EdgeInsets(top: 0, leading: 16, bottom: min(10, TitleCollapse.searchHeight - fold), trailing: 16) : EdgeInsets(top: isSearching ? isWide ? 7 : 8 + 2 / 3 : 1, leading: isWide ? margin : 16, bottom: isSearching ? 7 + 1 / 3 : 15, trailing: isWide ? margin : 16))
                 if isSearching, let scopes = bar.scopes { ScopeBar(scopes: scopes, search: content) }
             }
         }

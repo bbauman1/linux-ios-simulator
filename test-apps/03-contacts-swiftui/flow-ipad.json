@@ -11,7 +11,7 @@
       {"wait": 1},
       {"shot": "detail"}
     ]},
-    {"steps": [
+    {"keyboard": true, "steps": [
       {"tapLabel": "Search"},
       {"wait": 1},
       {"type": "an"},

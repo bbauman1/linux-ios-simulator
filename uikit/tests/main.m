@@ -9136,6 +9136,37 @@ static void TestPadWindows(void) {
   CHECK(t.tabBar.hidden && note.view.bounds.size.width < 300 && note.appears == 1);
   [t dismissViewControllerAnimated:NO completion:nil];
 
+  // A wide popover's button has no room beside it: above, if it fits.
+  WindowPage *above = [WindowPage new];
+  above.modalPresentationStyle = UIModalPresentationPopover;
+  above.preferredContentSize = CGSizeMake(200, 80);
+  above.popoverPresentationController.sourceView = home.view;
+  above.popoverPresentationController.sourceRect = CGRectMake(16, 400, 802, 44);
+  [home presentViewController:above animated:NO completion:nil];
+  SIMHostAdvance(0.1);
+  CHECK(above.popoverPresentationController.arrowDirection == UIPopoverArrowDirectionDown);
+  [t dismissViewControllerAnimated:NO completion:nil];
+
+  // Under tabs at the top, a title that repeats its tab is left out. Another gets a row of its own.
+  WindowPage *shop = [WindowPage new], *mug = [WindowPage new];
+  shop.title = @"Shop"; mug.title = @"Mug";
+  mug.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+  UINavigationController *store = [[UINavigationController alloc] initWithRootViewController:shop];
+  store.navigationBar.prefersLargeTitles = YES;
+  store.tabBarItem.title = @"Shop";
+  t.viewControllers = @[ store, home ];
+  t.selectedIndex = 0;
+  SIMHostAdvance(0.1);
+  if (SIMSystemVersion() < 26) {
+    CHECK(store.navigationBar.bounds.size.height == 64);
+    [store pushViewController:mug animated:NO];
+    SIMHostAdvance(0.1);
+    CHECK(store.navigationBar.bounds.size.height == 104.5);
+    [store popViewControllerAnimated:NO];
+    SIMHostAdvance(0.1);
+    CHECK(store.navigationBar.bounds.size.height == 64);
+  }
+
   // Grids are laid out again for the new width.
   NSCollectionLayoutItem *half = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:0.5] heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]]];
   NSCollectionLayoutGroup *row = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1] heightDimension:[NSCollectionLayoutDimension absoluteDimension:50]] subitems:@[ half ]];
