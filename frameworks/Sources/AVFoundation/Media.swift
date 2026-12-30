@@ -59,13 +59,10 @@ enum Media {
     return (max(2, Int((size.width * k / 2).rounded()) * 2), max(2, Int((size.height * k / 2).rounded()) * 2))
   }
   static func read(_ file: FileHandle, _ count: Int) -> Data? {
-    var data = Data(count: count)
-    let full = data.withUnsafeMutableBytes { b in
-      var at = 0
-      while at < count { let n = Glibc.read(file.fileDescriptor, b.baseAddress! + at, count - at); if n > 0 { at += n } else if n == 0 || errno != EINTR { return false } }
-      return true
-    }
-    return full ? data : nil
+    guard count > 0, let b = malloc(count) else { return nil }
+    var at = 0
+    while at < count { let n = Glibc.read(file.fileDescriptor, b + at, count - at); if n > 0 { at += n } else if n == 0 || errno != EINTR { free(b); return nil } }
+    return Data(bytesNoCopy: b, count: count, deallocator: .free)
   }
   static func image(_ data: Data, _ w: Int, _ h: Int) -> CGImage? {
     guard data.count == w * h * 4, let provider = CGDataProvider(data: data as NSData) else { return nil }

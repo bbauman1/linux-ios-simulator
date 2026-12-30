@@ -439,12 +439,16 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
     Thread.detachNewThread {
       defer { sending.leave() }
       while let (b, k, pipe) = made.take() {
-        var bytes = Data(count: k.bytes(CVPixelBufferGetWidth(b), CVPixelBufferGetHeight(b))); bytes.withUnsafeMutableBytes { k.copy(b, $0.baseAddress!, into: false) }
-        let ok = bytes.withUnsafeBytes { p in
+        let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b), count = k.bytes(w, h)
+        func all(_ p: UnsafeRawPointer) -> Bool {
           var at = 0
-          while at < p.count { let sent = send(pipe, p.baseAddress! + at, p.count - at, Int32(MSG_NOSIGNAL)); if sent > 0 { at += sent } else if sent == 0 || errno != EINTR { return false } }
+          while at < count { let sent = send(pipe, p + at, count - at, Int32(MSG_NOSIGNAL)); if sent > 0 { at += sent } else if sent == 0 || errno != EINTR { return false } }
           return true
         }
+        let ok: Bool
+        if !CVPixelBufferIsPlanar(b), CVPixelBufferGetBytesPerRow(b) * h == count {
+          CVPixelBufferLockBaseAddress(b, .readOnly); ok = CVPixelBufferGetBaseAddress(b).map { all($0) } ?? false; CVPixelBufferUnlockBaseAddress(b, .readOnly)
+        } else { let packed = UnsafeMutableRawPointer.allocate(byteCount: count, alignment: 64); k.copy(b, packed, into: false); ok = all(packed); packed.deallocate() }
         if !ok { made.stop() }
       }
     }

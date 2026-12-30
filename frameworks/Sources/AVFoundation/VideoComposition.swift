@@ -413,7 +413,7 @@ private final class Layering: NSObject, AVVideoCompositing, @unchecked Sendable 
       ctx.translateBy(x: 0, y: size.height); ctx.scaleBy(x: 1, y: -1)
       ctx.concatenate(r.renderContext.renderTransform)
       for l in i.layerInstructions.reversed() {
-        guard let b = r.frames[l.trackID], let picture = b._picture(copied: false) else { continue }
+        guard let b = r.frames[l.trackID], let picture = b._picture() else { continue }
         let whole = CGRect(x: 0, y: 0, width: picture.width, height: picture.height), t = r.compositionTime, opacity = l.held.opacity(at: t)
         guard opacity > 0 else { continue }
         ctx.saveGState()
@@ -447,16 +447,12 @@ extension CVPixelBuffer {
     guard let c = CGContext(data: nil, width: w, height: h, bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return picture }
     c.interpolationQuality = .high; c.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h)); return c.makeImage()
   }
-  /// Without a copy, the picture shows what is in the buffer when it is drawn, so nothing may write there until then.
-  func _picture(copied: Bool = true) -> CGImage? {
+  func _picture() -> CGImage? {
     let w = CVPixelBufferGetWidth(self), h = CVPixelBufferGetHeight(self)
     if CVPixelBufferGetPixelFormatType(self) == kCVPixelFormatType_32BGRA {
       CVPixelBufferLockBaseAddress(self, .readOnly); defer { CVPixelBufferUnlockBaseAddress(self, .readOnly) }
       guard let base = CVPixelBufferGetBaseAddress(self) else { return nil }
-      let row = CVPixelBufferGetBytesPerRow(self)
-      guard let provider = CGDataProvider(data: copied ? NSData(bytes: base, length: row * h) : NSData(bytesNoCopy: base, length: row * h, deallocator: { _, _ in _ = self })) else { return nil }
-      return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row, space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+      return CGImage._sim(bgrx: base, width: w, height: h, bytesPerRow: CVPixelBufferGetBytesPerRow(self))
     }
     return _simRGBA().flatMap { Media.image(Data($0), w, h) }
   }
