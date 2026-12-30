@@ -894,6 +894,60 @@ private:
     void change(SkPaint &p) const override { p.setAlphaf(p.getAlphaf() * alpha_); }
     float alpha_;
 };
+// Whether a recording draws nothing but one layer, usually a blurred one. A group around it that only fades and blends can leave that to
+// this layer. Large soft circles that light each other up are a common background, and a second layer around each was half of their work.
+class OneLayer final : public SkNWayCanvas {
+public:
+    static bool in(const SkPicture *p, const SkIRect &all) { OneLayer c(all); p->playback(&c); return c.layers_ == 1 && c.fits_; }
+    // The same recording, with a layer that fades and blends like `outer` too
+    static void draw(SkCanvas *to, const SkPicture *p, const SkIRect &all, const SkPaint &outer) { OneLayer c(all); c.addCanvas(c.to_ = to), c.outer_ = &outer; p->playback(&c); }
+
+private:
+    explicit OneLayer(const SkIRect &all) : SkNWayCanvas(1, 1) { this->resetCanvas(all); }
+    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
+        if (inside_) return SkNWayCanvas::getSaveLayerStrategy(rec);
+        inside_ = this->getSaveCount() + 1, layers_++;
+        fits_ &= !rec.fBackdrop && !rec.fSaveLayerFlags && (!rec.fPaint || rec.fPaint->isSrcOver());
+        if (!to_) return SkNWayCanvas::getSaveLayerStrategy(rec);
+        SkPaint paint = rec.fPaint ? *rec.fPaint : SkPaint();
+        paint.setAlphaf(paint.getAlphaf() * outer_->getAlphaf());
+        paint.setBlender(sk_ref_sp(outer_->getBlender()));
+        to_->saveLayer(SaveLayerRec(rec.fBounds, &paint, 0));
+        return kNoLayer_SaveLayerStrategy;
+    }
+    void didRestore() override { if (inside_ && this->getSaveCount() < inside_) inside_ = 0; }
+    // Anything beside the layer
+    void add() { if (!inside_) fits_ = false; }
+    using Base = SkNWayCanvas;
+    void onDrawPaint(const SkPaint &p) override { add(), Base::onDrawPaint(p); }
+    void onDrawBehind(const SkPaint &p) override { add(), Base::onDrawBehind(p); }
+    void onDrawRect(const SkRect &r, const SkPaint &p) override { add(), Base::onDrawRect(r, p); }
+    void onDrawOval(const SkRect &r, const SkPaint &p) override { add(), Base::onDrawOval(r, p); }
+    void onDrawArc(const SkRect &r, SkScalar a, SkScalar b, bool c, const SkPaint &p) override { add(), Base::onDrawArc(r, a, b, c, p); }
+    void onDrawRRect(const SkRRect &r, const SkPaint &p) override { add(), Base::onDrawRRect(r, p); }
+    void onDrawDRRect(const SkRRect &a, const SkRRect &b, const SkPaint &p) override { add(), Base::onDrawDRRect(a, b, p); }
+    void onDrawRegion(const SkRegion &r, const SkPaint &p) override { add(), Base::onDrawRegion(r, p); }
+    void onDrawPath(const SkPath &path, const SkPaint &p) override { add(), Base::onDrawPath(path, p); }
+    void onDrawPoints(PointMode m, size_t n, const SkPoint at[], const SkPaint &p) override { add(), Base::onDrawPoints(m, n, at, p); }
+    void onDrawImage2(const SkImage *i, SkScalar x, SkScalar y, const SkSamplingOptions &s, const SkPaint *p) override { add(), Base::onDrawImage2(i, x, y, s, p); }
+    void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &to, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override { add(), Base::onDrawImageRect2(i, from, to, s, p, c); }
+    void onDrawImageLattice2(const SkImage *i, const Lattice &l, const SkRect &r, SkFilterMode f, const SkPaint *p) override { add(), Base::onDrawImageLattice2(i, l, r, f, p); }
+    void onDrawAtlas2(const SkImage *i, const SkRSXform x[], const SkRect r[], const SkColor c[], int n, SkBlendMode m, const SkSamplingOptions &s, const SkRect *b, const SkPaint *p) override { add(), Base::onDrawAtlas2(i, x, r, c, n, m, s, b, p); }
+    void onDrawVerticesObject(const SkVertices *v, SkBlendMode m, const SkPaint &p) override { add(), Base::onDrawVerticesObject(v, m, p); }
+    void onDrawPatch(const SkPoint a[], const SkColor b[], const SkPoint t[], SkBlendMode m, const SkPaint &p) override { add(), Base::onDrawPatch(a, b, t, m, p); }
+    void onDrawGlyphRunList(const sktext::GlyphRunList &l, const SkPaint &p) override { add(), Base::onDrawGlyphRunList(l, p); }
+    void onDrawTextBlob(const SkTextBlob *b, SkScalar x, SkScalar y, const SkPaint &p) override { add(), Base::onDrawTextBlob(b, x, y, p); }
+    void onDrawShadowRec(const SkPath &path, const SkDrawShadowRec &r) override { add(), Base::onDrawShadowRec(path, r); }
+    void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override { add(), Base::onDrawPicture(p, m, paint); }
+    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { add(), Base::onDrawDrawable(d, m); }
+    void onDrawEdgeAAQuad(const SkRect &r, const SkPoint c[4], QuadAAFlags f, const SkColor4f &color, SkBlendMode m) override { add(), Base::onDrawEdgeAAQuad(r, c, f, color, m); }
+    void onDrawEdgeAAImageSet2(const ImageSetEntry e[], int n, const SkPoint c[], const SkMatrix m[], const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint k) override { add(), Base::onDrawEdgeAAImageSet2(e, n, c, m, s, p, k); }
+    SkCanvas *to_ = nullptr;
+    const SkPaint *outer_ = nullptr;
+    int inside_ = 0, layers_ = 0;
+    bool fits_ = true;
+};
+bool only_blends(const SkPaint &p) { return p.asBlendMode() && !p.getImageFilter() && !p.getColorFilter() && !p.getShader() && !p.getMaskFilter(); }
 bool only_alpha(const SkPaint &p) { return p.isSrcOver() && !p.getImageFilter() && !p.getColorFilter() && !p.getShader() && !p.getMaskFilter(); }
 }  // namespace
 
@@ -1075,6 +1129,13 @@ struct SrContext : SrObject {
             canvas->setMatrix(SkM44());
             Fainter fainter(canvas, g.paint.getAlphaf());
             picture->playback(&fainter);
+            canvas->restore();
+            return;
+        }
+        if (picture && picture->approximateOpCount() <= 12 && only_blends(g.paint) && OneLayer::in(picture.get(), box.roundOut().makeOutset(1, 1))) {
+            canvas->save();
+            canvas->setMatrix(SkM44());
+            OneLayer::draw(canvas, picture.get(), box.roundOut().makeOutset(1, 1), g.paint);
             canvas->restore();
             return;
         }

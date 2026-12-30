@@ -3267,6 +3267,52 @@ static void own_memory() {
     sr_release(plain);
     sr_release(root);
 }
+// Soft circles in groups that fade and blend: the blur's layer does that itself, with the same pixels as a picture of it that is blended afterwards.
+static void blended_blurs() {
+    const int w = 500, h = 1300;
+    auto circle = [](SrContext *c, int i) {
+        sr_context_begin_filter_layer(c, 24, nullptr);
+        sr_context_set_fill_color(c, {i % 2 ? 1. : .1, .3 * (i % 3), i % 2 ? .2 : 1, i % 4 ? 1 : .6});
+        SrPath *path = sr_path_create();
+        sr_path_add_ellipse(path, {{-60. + 90 * (i % 4), -40. + 110 * i}, {260, 260}});
+        sr_context_draw_path(c, path, SR_DRAW_FILL);
+        sr_release(path);
+        sr_context_end_layer(c);
+    };
+    const SrBlendMode modes[] = {SR_BLEND_SCREEN, SR_BLEND_PLUS_LIGHTER, SR_BLEND_MULTIPLY, SR_BLEND_NORMAL};
+    int most = 0;
+    for (const SrBlendMode mode : modes) for (const double alpha : {1., .4}) {
+        std::vector<uint8_t> pixels[2] = {std::vector<uint8_t>(w * h * 4), std::vector<uint8_t>(w * h * 4)};
+        for (int way = 0; way < 2; way++) {
+            SrContext *c = sr_context_create_bitmap(w, h, 1);
+            sr_context_set_fill_color(c, {.2, .5, .3, 1});
+            sr_context_fill_rect(c, {{0, 0}, {w, h * .7}});
+            for (int i = 0; i < 10; i++) {
+                sr_context_save(c);
+                sr_context_set_blend_mode(c, mode);
+                sr_context_set_alpha(c, alpha);
+                if (way) {
+                    SrContext *own = sr_context_create_bitmap(w, h, 1);
+                    circle(own, i);
+                    SrImage *image = sr_context_copy_image(own);
+                    sr_context_draw_image(c, image, {{0, 0}, {w, h}});
+                    sr_release(image), sr_release(own);
+                } else {
+                    sr_context_begin_layer(c);
+                    circle(c, i);
+                    sr_context_end_layer(c);
+                }
+                sr_context_restore(c);
+            }
+            SrImage *image = sr_context_copy_image(c);
+            sr_image_read_rgba(image, pixels[way].data(), w * 4, true);
+            sr_release(image), sr_release(c);
+        }
+        for (size_t i = 0; i < pixels[0].size(); i++) most = std::max(most, std::abs(pixels[0][i] - pixels[1][i]));
+    }
+    CHECK(most <= 5);
+    if (most > 5) std::printf("%d\n", most);
+}
 // Mesh gradients, as in SwiftUI
 static void mesh() {
     // Straight lines between the crossings, which `bend` moves
@@ -3442,6 +3488,7 @@ int main() {
     tall_frames();
     masked_parts();
     mesh();
+    blended_blurs();
     plus_darker();
     smaller_pictures();
     faint_groups();

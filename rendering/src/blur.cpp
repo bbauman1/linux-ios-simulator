@@ -65,6 +65,23 @@ SR_CLONES void blend_over(uint32_t *__restrict to, const uint32_t *__restrict to
         to[x] = s + (((d & 0xff00ff) * keep >> 8 & 0xff00ff) | ((d >> 8 & 0xff00ff) * keep & 0xff00ff00));
     }
 }
+SR_CLONES void blend_screen(uint32_t *__restrict to, const uint32_t *__restrict top, int n) {  // both lights: s + d - s * d
+    const uint8_t *s = (const uint8_t *)top;
+    uint8_t *d = (uint8_t *)to;
+    for (int i = 0; i < n * 4; i++) {
+        const uint32_t v = (uint32_t)(255 - s[i]) * (255u - d[i]) + 128;
+        d[i] = (uint8_t)(255 - ((v + (v >> 8)) >> 8));
+    }
+}
+SR_CLONES void blend_plus(uint32_t *__restrict to, const uint32_t *__restrict top, int n) {
+    const uint8_t *s = (const uint8_t *)top;
+    uint8_t *d = (uint8_t *)to;
+    for (int i = 0; i < n * 4; i++) { const int v = s[i] + d[i]; d[i] = (uint8_t)(v < 255 ? v : 255); }
+}
+SR_CLONES void fade(uint32_t *__restrict to, uint32_t alpha, int n) {
+    uint8_t *d = (uint8_t *)to;
+    for (int i = 0; i < n * 4; i++) { const uint32_t v = d[i] * alpha + 128; d[i] = (uint8_t)((v + (v >> 8)) >> 8); }
+}
 
 SR_CLONES uint32_t gather(uint32_t *__restrict columns, const uint32_t *__restrict row, int n) {
     uint32_t all = 0;
@@ -430,7 +447,10 @@ public:
           soft_(in, at, area.makeOffset(-m.offset.x(), -m.offset.y()), m.sx, m.sy, color ? 1 : 4) {}
     SkRect computeFastBounds(const SkRect &) const override { return SkRect::Make(area_); }
     // Straight into the canvas's pixels, without a layer and a picture in between. False if that isn't possible.
-    bool draw(SkCanvas *c, SkIRect r) const {
+    bool draw(SkCanvas *c, SkIRect r, const SkPaint &paint) const {
+        const auto mode = paint.asBlendMode();
+        if (paint.getColorFilter() || (mode != SkBlendMode::kSrcOver && mode != SkBlendMode::kScreen && mode != SkBlendMode::kPlus)) return false;
+        const uint32_t alpha = paint.getAlpha();
         SkImageInfo info;
         size_t stride;
         SkIPoint corner;
@@ -447,7 +467,10 @@ public:
         std::vector<uint32_t> row(r.width());
         for (int y = 0; y < r.height(); y++) {
             const auto [from, end] = rows.row(y, row.data(), false);
-            blend_over((uint32_t *)(pixels + (size_t)(r.top() + y + o.y() - corner.y()) * stride) + (r.left() + o.x() - corner.x()) + from, row.data() + from, end - from);
+            if (from >= end) continue;
+            auto *to = (uint32_t *)(pixels + (size_t)(r.top() + y + o.y() - corner.y()) * stride) + (r.left() + o.x() - corner.x()) + from;
+            if (alpha != 255) fade(row.data() + from, alpha, end - from);
+            (mode == SkBlendMode::kScreen ? blend_screen : mode == SkBlendMode::kPlus ? blend_plus : blend_over)(to, row.data() + from, end - from);
         }
         return true;
     }
@@ -884,7 +907,7 @@ sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk
     if (!seen.intersect(mapped.spread(SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height()), soft->color_.has_value()))) seen.setEmpty();
     return sk_make_sp<PreparedFilter>(std::move(image), in, at, mapped, soft->color_, seen);
 }
-bool draw_prepared(SkCanvas *c, const SkImageFilter *f, SkIRect r) { return static_cast<const PreparedFilter *>(f)->draw(c, r); }
+bool draw_prepared(SkCanvas *c, const SkImageFilter *f, SkIRect r, const SkPaint &paint) { return static_cast<const PreparedFilter *>(f)->draw(c, r, paint); }
 bool is_soft(const SkImageFilter *f) { return f && f->getTypeName() && !std::strcmp(f->getTypeName(), "SrSoftFilter") && !f->getInput(0); }
 std::array<float, 9> soft_numbers(const SkImageFilter *f) {
     auto *s = static_cast<const SoftFilter *>(f);
