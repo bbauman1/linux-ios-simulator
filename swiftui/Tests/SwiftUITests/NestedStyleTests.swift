@@ -26,6 +26,17 @@ private struct Framed: LabeledContentStyle { func makeBody(configuration: Config
         #expect(words(LabeledContent("Name", value: "Ann").labeledContentStyle(Framed())) == ["frame", "Name", "Ann"])
     }
     @Test func rolesNameButtons() { #expect(words(Button(role: .cancel) {}) == ["Cancel"]) }
+    @Test func titlesMakeRoomForButtons() throws {
+        func bar(_ trailing: String) throws -> (title: [Double], button: [Double], width: Double) {
+            let h = phone(NavigationStack { Color.red.navigationTitle("A title in the middle").navigationBarTitleDisplayMode(.inline).toolbar { Text(trailing).accessibilityIdentifier("trailing") } })
+            _ = h.render()
+            func find(_ e: AccessibilityElement) -> AccessibilityElement? { e.label == "A title in the middle" ? e : e.children.lazy.compactMap(find).first }
+            return (try #require(h.accessibilityElements().lazy.compactMap(find).first).frame, try #require(h.frame("trailing")), 402)
+        }
+        let short = try bar("ok"), long = try bar("Long text")
+        #expect(abs(short.title[0] + short.title[2] / 2 - short.width / 2) < 0.5)
+        #expect(long.title[0] + long.title[2] <= long.button[0] && long.title[0] > 0 && long.title[2] == short.title[2])
+    }
     @Test func spatialEvents() {
         var seen: [(CGPoint, SpatialEventCollection.Event.Phase)] = [], ids: Set<SpatialEventCollection.Event.ID> = []
         func note(_ events: SpatialEventCollection) { for e in events { seen.append((e.location, e.phase)); ids.insert(e.id) } }

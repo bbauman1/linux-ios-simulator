@@ -545,7 +545,7 @@ struct NavigationBar: View {
     private func items(_ side: ToolbarItemPlacement.Side) -> [(offset: Int, element: ToolbarEntry)] { Array(bar.items.filter { $0.placement.side == side && !$0.isSpacer }.enumerated()) }
     /// Buttons on glass: one capsule for each side, and a tinted one for the main action.
     private var glassButtons: some View {
-        GlassBarLayout {
+        BarLayout {
             HStack(spacing: 12) {
                 if !isRoot, !bar.hidesBack {
                     Button(action: back) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityLabel(backTitle ?? Text("Back")) }.barButtonGlass()
@@ -587,14 +587,16 @@ struct NavigationBar: View {
     }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            if !isSearching { Group { if usesGlass { glassButtons } else { HStack(spacing: 16) {
+            if !isSearching { Group { if usesGlass { glassButtons } else { BarLayout(space: 8, followsLeading: false) {
+                HStack(spacing: 16) {
                 if !isRoot, !bar.hidesBack {
                     Button(action: back) { HStack(spacing: 5) { Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true); backTitle ?? Text("Back") } }
                         .padding(.leading, -8)
                 }
                 ForEach(items(.leading), id: \.offset) { $0.element.content }
-                Spacer(minLength: 0)
-                ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }
+                }
+                HStack(spacing: 16) { ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) } }
+                ZStack { titleView }
             }
             } }
             .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
@@ -602,9 +604,6 @@ struct NavigationBar: View {
             .imageScale(.large)
             .padding(.horizontal, 16)
             .frame(height: isInSheet && !usesGlass ? 56 : 44)
-            .overlay {
-                if !usesGlass { titleView }
-            }
             .padding(EdgeInsets(top: usesGlass && isInSheet ? 16 : 0, leading: 0, bottom: usesGlass ? 10 : 0, trailing: 0))
             }
             if isLarge, collapsed < TitleCollapse.height - 1, let title = bar.title {
@@ -640,16 +639,20 @@ struct SharedBarGlass: View {
     }
 }
 /// The leading buttons, the trailing buttons and the title. The title is centred when there is room for that,
-/// and otherwise follows the leading buttons.
-struct GlassBarLayout: Layout {
+/// and otherwise follows the leading buttons or moves only as far as it has to.
+struct BarLayout: Layout {
+    var space: CGFloat = 12, followsLeading = true
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: CGSize(width: 370, height: 44)) }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         guard subviews.count == 3 else { return }
         let any = ProposedViewSize(width: nil, height: bounds.height), widths = subviews.map { $0.sizeThatFits(any).width }
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: any)
         subviews[1].place(at: CGPoint(x: bounds.maxX, y: bounds.midY), anchor: .trailing, proposal: any)
-        let start = widths[0] > 0 ? bounds.minX + widths[0] + 12 : bounds.minX, end = widths[1] > 0 ? bounds.maxX - widths[1] - 12 : bounds.maxX
-        if bounds.midX - widths[2] / 2 >= start, bounds.midX + widths[2] / 2 <= end {
+        let start = widths[0] > 0 ? bounds.minX + widths[0] + space : bounds.minX, end = widths[1] > 0 ? bounds.maxX - widths[1] - space : bounds.maxX
+        if !followsLeading {
+            let room = ProposedViewSize(width: max(end - start, 0), height: bounds.height), half = subviews[2].sizeThatFits(room).width / 2
+            subviews[2].place(at: CGPoint(x: max(min(bounds.midX, end - half), start + half), y: bounds.midY), anchor: .center, proposal: room)
+        } else if bounds.midX - widths[2] / 2 >= start, bounds.midX + widths[2] / 2 <= end {
             subviews[2].place(at: CGPoint(x: bounds.midX, y: bounds.midY), anchor: .center, proposal: any)
         } else {
             subviews[2].place(at: CGPoint(x: start, y: bounds.midY), anchor: .leading, proposal: ProposedViewSize(width: max(end - start, 0), height: bounds.height))
