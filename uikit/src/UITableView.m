@@ -317,6 +317,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
     y += s->footer;
     s->end = y;
   }
+  if (self.simGrouped && SIMSystemVersion() >= 26) y += 20;  // measured on iOS 27.2 with test app 04
   y += _tableFooterView.frame.size.height;
   CGSize z = CGSizeMake(self.bounds.size.width, y);
   if (!CGSizeEqualToSize(z, self.contentSize)) self.contentSize = z;

@@ -511,8 +511,10 @@ static CGRect PixelRect(CGRect r) {
   }
   BOOL low = f.origin.y - s->_start > (s->_end - s->_start) / 2 && s->_items.count;
   f.origin.y = low ? MAX(MIN(f.origin.y, CGRectGetMaxY(b) - f.size.height), s->_start) : MIN(MAX(f.origin.y, b.origin.y), s->_end - f.size.height);
+  BOOL moved = !CGPointEqualToPoint(f.origin, e.frame.origin);
   e = [e copy];
   e.frame = f;
+  e.simPinned = moved;
   return e;
 }
 - (NSArray *)layoutAttributesForElementsInRect:(CGRect)r {

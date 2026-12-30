@@ -22,6 +22,7 @@ const STILL = 200;
 const files: Record<string, [file: string, type: string]> = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/viewer.js": ["viewer.js", "text/javascript; charset=utf-8"],
+  "/pixels.js": ["pixels.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
 };
 
@@ -181,7 +182,7 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
     if (slow && canPlayVideo) return pumpVideo();
     if (sent.length >= FRAMES_IN_FLIGHT) return;
     encoding = true;
-    const next = changed ? [{ shift: 0, moved: [], rects: [changed], data: fb.crop(changed) }] : changes;
+    const next = changed ? [{ shift: 0, moved: [], rects: [changed], packed: false, data: fb.crop(changed) }] : changes;
     changed = null;
     changes = [];
     try {
