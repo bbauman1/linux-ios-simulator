@@ -86,7 +86,7 @@ open class MPSCNNGradientKernel: MPSCNNBinaryKernel {
   override open func encode(commandBuffer b: any MTLCommandBuffer, primaryImage g: MPSImage, secondaryImage s: MPSImage) -> MPSImage { encode(commandBuffer: b, sourceGradient: g, sourceImage: s, gradientState: MPSNNGradientState(resources: nil)) }
   override open func encode(commandBuffer b: any MTLCommandBuffer, primaryImage g: MPSImage, secondaryImage s: MPSImage, destinationImage d: MPSImage) { encode(commandBuffer: b, sourceGradient: g, sourceImage: s, gradientState: MPSNNGradientState(resources: nil), destinationGradient: d) }
 
-  private func start(_ b: any MTLCommandBuffer, _ t: MPSState) { if let f = begin(t) { _simRun(b, f) } }
+  private func start(_ b: any MTLCommandBuffer, _ t: MPSState) { if let f = begin(t) { nonisolated(unsafe) let t = t; _simRun(b) { withExtendedLifetime(t) { f() } } } }
   private func target(_ b: any MTLCommandBuffer, _ g: MPSImage, _ s: MPSImage, _ t: MPSState) -> MPSImage {
     let n = sourceSize(s, t); return destinationImageAllocator.image(for: b, imageDescriptor: MPSImageDescriptor(channelFormat: g.featureChannelFormat == .none ? .float16 : g.featureChannelFormat, width: n.0, height: n.1, featureChannels: n.2, numberOfImages: g.numberOfImages, usage: [.shaderRead, .shaderWrite]), kernel: self)
   }
