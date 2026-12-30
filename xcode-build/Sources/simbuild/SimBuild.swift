@@ -359,7 +359,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self, Link.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self, Link.self, ConvertLibrary.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -462,6 +462,16 @@ struct Tool: ParsableCommand {
     struct Link: ParsableCommand {
         @Argument(parsing: .captureForPassthrough) var command: [String] = []
         func run() throws { try ToolSteps.link(command.first == "--" ? Array(command.dropFirst()) : command) }
+    }
+
+    struct ConvertLibrary: ParsableCommand {
+        static let configuration = CommandConfiguration(commandName: "convert-library")
+        @Argument var library: String
+        @Argument var output: String
+        @Argument var support: String
+        @Argument var clang: String
+        @Argument var archiver: String
+        func run() throws { try ToolSteps.convertLibrary(library, to: output, support: support, clang: clang, archiver: archiver) }
     }
 
     struct FindTests: ParsableCommand {
