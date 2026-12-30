@@ -277,6 +277,12 @@ SR_API void sr_context_begin_filter_layer(SrContext *, double blur_radius, const
 SR_API void sr_context_begin_edge_layer(SrContext *, SrRect area, bool towards_bottom, double fade, const double *blurs, const double *strengths, const double *glows,
                                         double glow_radius, int32_t count);
 
+// Remembers the page as it is now beside the start of an edge layer that comes later with the same area. Call it before drawing
+// what continues into the edge. Glass in the edge then sees the page there without that. Otherwise it sees a mirror image of the
+// page inside the edge, which can show where the background isn't plain. What is drawn in between may reach up to 60 points into
+// the area, so that materials see their surroundings: beginning the edge layer puts the page back there.
+SR_API void sr_context_keep_page(SrContext *, SrRect area, bool towards_bottom);
+
 // SwiftUI's shader effects. The library is a default.metallib made by
 // objc-frameworks/metal/metalc. NULL if it or the function doesn't exist.
 // The arguments are those after the position, and after the color or layer
@@ -609,6 +615,9 @@ typedef enum {
     SR_INSTANCE_COLOR_OFFSETS, // 4: 0, for red, green, blue and alpha
     SR_BACKDROP_COLOR_MATRIX, // 20: identity, 4x5 row-major, on what is behind this layer's rounded bounds, after blur and saturation
     SR_ANCHOR_Z,            // 1: 0. CALayer.anchorPointZ: transforms turn around a point this far in front of the layer
+    // With 1, SR_COLOR_MATRIX changes what is behind the layer instead: it shows through the layer and its sublayers, as much as
+    // they cover, and their own colours aren't drawn. Nothing is behind the parts of a group that is faded, blurred or masked.
+    SR_COLOR_MATRIX_BEHIND, // 1: 0. Not animatable
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).

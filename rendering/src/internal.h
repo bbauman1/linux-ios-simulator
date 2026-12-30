@@ -112,6 +112,8 @@ inline SkMatrix sk(SrAffine t) {
 inline SrRect sr(const SkRect &r) { return {{r.x(), r.y()}, {r.width(), r.height()}}; }
 
 void set_blend(SkPaint &, int mode);
+/// Puts what is behind through a 4 x 5 matrix, as much as the drawing covers it.
+sk_sp<SkBlender> behind_blender(const double *matrix);
 bool is_glass_blend(int mode);
 SkSamplingOptions sampling(int filter);
 // Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again. `in_pixels` says that the canvas's
@@ -154,6 +156,8 @@ sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> inp
 // As wide as the mask's alpha says, stretched over `bounds`; no mask: the same everywhere. `behind`: for a backdrop, with a mirror at its edges.
 sk_sp<SkImageFilter> variable_blur(float sigma, sk_sp<SkImage> mask, const SkRect &bounds, bool behind, sk_sp<SkImageFilter> input = nullptr);
 bool has_variable_blur(const SkImageFilter *);
+// What is behind, through a variable_blur if there is one, and then through 4 x 5 color matrices.
+bool draw_blurred_backdrop(SkCanvas *, const SkImageFilter *blur, const std::vector<float> &matrices, const SkRect &area, float opacity);
 // Content that gets blurrier and fainter from one side of an area to the other. The values are evenly spaced over the first `fade`
 // points, with lines between them, and the last ones go on after that. A glow is a second, very wide blur added to it.
 struct SoftEdge {

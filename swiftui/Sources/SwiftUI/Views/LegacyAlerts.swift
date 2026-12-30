@@ -33,9 +33,11 @@ extension View {
         presentation(item, .alert) { let alert = content($0); AlertBody(title: alert.title, message: alert.message, actions: LegacyButtons(buttons: alert.buttons), isDialog: false) }
     }
     nonisolated public func actionSheet(isPresented: Binding<Bool>, content: @escaping () -> ActionSheet) -> some View {
-        presentation(isPresented, .dialog) { let sheet = content(); AlertBody(title: sheet.title, message: sheet.message, actions: LegacyButtons(buttons: sheet.buttons), isDialog: true) }
+        modifier(DialogSource(isPresented: isPresented) { let sheet = content(); AlertBody(title: sheet.title, message: sheet.message, actions: LegacyButtons(buttons: sheet.buttons), isDialog: true, anchor: $0) })
     }
     nonisolated public func actionSheet<Item: Identifiable>(item: Binding<Item?>, content: @escaping (Item) -> ActionSheet) -> some View {
-        presentation(item, .dialog) { let sheet = content($0); AlertBody(title: sheet.title, message: sheet.message, actions: LegacyButtons(buttons: sheet.buttons), isDialog: true) }
+        modifier(DialogSource(isPresented: Binding(get: { item.wrappedValue != nil }, set: { if !$0 { item.wrappedValue = nil } })) { anchor in
+            if let shown = item.wrappedValue { let sheet = content(shown); AlertBody(title: sheet.title, message: sheet.message, actions: LegacyButtons(buttons: sheet.buttons), isDialog: true, anchor: anchor) }
+        })
     }
 }

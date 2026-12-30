@@ -712,6 +712,21 @@ static void layers() {
     sr_layer_set(swap, SR_BACKDROP_COLOR_MATRIX, swapped, 20);
     p = render(root, 100, 100, 1);
     CHECK(is(p.at(65, 25), 255, 0, 0)); CHECK(is(p.at(85, 25), 0, 0, 255));
+    // The same through a white layer, half see-through: its own colour isn't drawn, only the shape counts.
+    sr_layer_set(swap, SR_BACKDROP_COLOR_MATRIX, (const double[20]){1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0}, 20);
+    sr_layer_set(swap, SR_COLOR_MATRIX, swapped, 20);
+    sr_layer_set_number(swap, SR_COLOR_MATRIX_BEHIND, 1);
+    p = render(root, 100, 100, 1);
+    const Pixels unseen = p;
+    CHECK(is(p.at(65, 25), 0, 0, 255));  // an empty layer covers nothing
+    sr_layer_set(swap, SR_BACKGROUND_COLOR, (const double[4]){1, 1, 1, 1}, 4);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 25), 255, 0, 0)); CHECK(is(p.at(85, 25), 0, 0, 255));
+    sr_layer_set_number(swap, SR_OPACITY, 0.5);
+    p = render(root, 100, 100, 1);
+    CHECK(std::abs(p.at(65, 25)[0] - 128) < 3 && p.at(65, 25)[1] < 3 && std::abs(p.at(65, 25)[2] - 128) < 3);
+    sr_layer_set(swap, SR_COLOR_MATRIX, (const double[20]){1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0}, 20);
+    CHECK(render(root, 100, 100, 1).v == unseen.v);
     sr_layer_remove_from_parent(swap); sr_layer_remove_from_parent(under); sr_layer_remove_from_parent(holder);
 
     // Border inside the bounds, above the sublayers.
@@ -2548,6 +2563,42 @@ static void blur_masks() {
     }
     sr_release(full); sr_release(zero); sr_release(half); sr_release(fade);
 }
+// What is behind a layer, through a saturation and a matrix, held between 0 and 1 after each, with and without a blur.
+static void recolored_backdrop() {
+    const double none[20] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0}, m[20] = {.5, .5, 0, 0, .1, 0, 2, 0, 0, 0, 0, 0, -1, 0, .9, 0, 0, 0, 1, 0};
+    const double color[3] = {.8, .4, .2};
+    for (const double opacity : {1., .5}) for (const double blur : {0., 3., 20.}) for (const double sat : {1., 3.}) for (const bool matrix : {false, true}) for (const double radius : {0., 10.}) for (const bool frame : {false, true}) {
+        SrLayer *root = box({{0, 0}, {100, 100}}, {color[0], color[1], color[2], 1}), *l = box({{10.5, 20}, {60, 50}}, {0, 0, 0, 0}, root);
+        sr_layer_set_number(l, SR_OPACITY, opacity);
+        sr_layer_set_number(l, SR_BACKDROP_BLUR_RADIUS, blur);
+        sr_layer_set_number(l, SR_BACKDROP_SATURATION, sat);
+        sr_layer_set_number(l, SR_CORNER_RADIUS, radius);
+        sr_layer_set_number(l, SR_MASKS_TO_BOUNDS, 1);
+        if (matrix) sr_layer_set(l, SR_BACKDROP_COLOR_MATRIX, m, 20);
+        Pixels p;
+        if (frame) p = render(root, 100, 100, 2);
+        else {
+            SrContext *c = sr_context_create_bitmap(200, 200, 2);
+            sr_layer_render(root, c, 0);
+            SrImage *i = sr_context_copy_image(c);
+            p = read(i);
+            sr_release(i); sr_release(c);
+        }
+        auto held = [](double v) { return std::min(std::max(v, 0.), 1.); };
+        const double gray = .2126 * color[0] + .7152 * color[1] + .0722 * color[2], *f = matrix ? m : none;
+        double c[3], to[3];
+        for (int k = 0; k < 3; k++) c[k] = held(gray + sat * (color[k] - gray));
+        for (int k = 0; k < 3; k++) to[k] = held(f[k * 5] * c[0] + f[k * 5 + 1] * c[1] + f[k * 5 + 2] * c[2] + f[k * 5 + 4]);
+        int worst = 0, outside = 0;
+        for (int k = 0; k < 3; k++) {
+            worst = std::max(worst, std::abs(p.at(80, 90)[k] - (int)std::lround(255 * (color[k] + opacity * (to[k] - color[k])))));
+            outside = std::max(outside, std::abs(p.at(10, 90)[k] - (int)std::lround(255 * color[k])));
+        }
+        CHECK(worst <= 3); CHECK(outside == 0); CHECK(p.at(80, 90)[3] == 255);
+        if (radius) CHECK(p.at(22, 41)[0] == (int)std::lround(255 * color[0]));
+        sr_release(root);
+    }
+}
 // Content that gets blurrier and fainter towards one side, next to the same content with the blur and strength of one row everywhere.
 // The surroundings of a solid picture get its shadow once, also in a frame, where they are drawn in pieces around its middle.
 static void faded_blur() {
@@ -2697,6 +2748,47 @@ static void soft_edges() {
         std::printf("glass across a soft edge, frame %d, down %d: %d %d\n", frame, down, above, below);
         CHECK(std::abs(above - below) <= 1); CHECK(above > 85);
         CHECK(is(got.at(10, down ? 590 : 10), 77, 77, 77, 255, 1));  // the page itself stays
+        // Over a page that isn't plain, only the page kept from before goes on across the line.
+        auto uneven = [&](bool keeps) {
+            const Pixels p = shot(frame, 2, [&](SrContext *c) {
+                sr_context_set_fill_color(c, {.2, .2, .2, 1}); sr_context_fill_rect(c, whole);
+                sr_context_set_fill_color(c, {.6, .6, .6, 1}); sr_context_fill_rect(c, {{0, down ? 150. : 75}, {200, 75}});
+                if (keeps) sr_context_keep_page(c, soft, down);
+                sr_context_save(c); sr_context_clip_rect(c, sharp); pane(c); sr_context_restore(c);
+                sr_context_save(c); sr_context_clip_rect(c, soft);
+                sr_context_begin_edge_layer(c, soft, down, 100, blurs, strengths, glows, 25, 2); pane(c); sr_context_end_layer(c);
+                sr_context_restore(c);
+            });
+            const Pixels one = shot(frame, 2, [&](SrContext *c) {
+                sr_context_set_fill_color(c, {.2, .2, .2, 1}); sr_context_fill_rect(c, whole);
+                sr_context_set_fill_color(c, {.6, .6, .6, 1}); sr_context_fill_rect(c, {{0, down ? 150. : 75}, {200, 75}});
+                pane(c);
+            });
+            int most = 0;
+            for (int y = 294; y < 306; y++) most = std::max(most, std::abs(p.at(200, y)[0] - one.at(200, y)[0]));
+            return most;
+        };
+        // What reaches into the edge before it begins is gone, and a material over the glass goes on across the line.
+        const Pixels both = shot(frame, 2, [&](SrContext *c) {
+            sr_context_set_fill_color(c, {.2, .2, .2, 1}); sr_context_fill_rect(c, whole);
+            sr_context_keep_page(c, soft, down);
+            const SrRect more = {{0, down ? 0. : 90}, {200, 210}};
+            const SrMaterial thin = sr_material_system(SR_MATERIAL_ULTRA_THIN, true);
+            SrPath *shape = sr_path_create();
+            sr_path_add_rounded_rect(shape, {{20, 60}, {160, 180}}, 24, 24);
+            auto card = [&] { pane(c); sr_context_fill_material(c, shape, false, &thin, 1); };
+            sr_context_save(c); sr_context_clip_rect(c, more); card(); sr_context_set_fill_color(c, red); sr_context_fill_rect(c, {{0, down ? 155. : 100}, {15, 45}}); sr_context_restore(c);
+            sr_context_save(c); sr_context_clip_rect(c, soft);
+            sr_context_begin_edge_layer(c, soft, down, 100, blurs, strengths, glows, 25, 2); card(); sr_context_end_layer(c);
+            sr_context_restore(c);
+            sr_release(shape);
+        });
+        std::printf("a material on it: %d %d\n", both.at(200, 296)[0], both.at(200, 303)[0]);
+        CHECK(std::abs(both.at(200, 296)[0] - both.at(200, 303)[0]) <= 1);
+        CHECK(is(both.at(10, down ? 380 : 220), 51, 51, 51, 255, 1));
+        const int mirrored = uneven(false), kept = uneven(true);
+        std::printf("the same over an uneven page: off by %d, with the page kept %d\n", mirrored, kept);
+        CHECK(kept <= 6); CHECK(kept < mirrored);
     }
     // A glow of the upper half: half as strong at its end, and nothing far away
     const Pixels far = shot(true, 2, [&](SrContext *c) {
@@ -2880,6 +2972,7 @@ static void pictures_by_rows() {
             px.push_back((uint8_t)a);
         }
         for (int y = 0; y < 30; y++) for (int x = 10; x < 13; x++) std::memcpy(&px[(size_t)(y * 24 + x) * 4], &px[(size_t)(y * 24 + 10) * 4], 4);  // the part that stretches
+        if (scene % 4 == 1) for (int y = 9; y < 12; y++) std::memset(&px[(size_t)(y * 24 + 10) * 4], 0, 12);  // nothing in the middle, as in an outline
         SrImage *i = sr_image_create_rgba(px.data(), 24, 30, 24 * 4, true, 1);
         const uint32_t start = seed;
         for (int direct = 0; direct < 2; direct++) {
@@ -3361,6 +3454,17 @@ static void blended_rows() {
     }
 }
 // A layer with one drawing blends without a layer around it. One with an empty sublayer goes the long way, and looks the same.
+static void empty_masked_layers() {
+    SrLayer *root = box(sr_rect(0, 0, 40, 40), none), *held = box(sr_rect(0, 0, 40, 40), none, root), *inner = box(sr_rect(0, 0, 40, 40), red, held), *mask = box(sr_rect(0, 0, 20, 40), blue);
+    sr_layer_set_mask(held, mask);
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 0, 0) && is(render(root, 40, 40, 1).at(30, 10), 255, 255, 255));
+    sr_layer_set_number(inner, SR_HIDDEN, 1);
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
+    SrLayer *deep = box(sr_rect(5, 5, 10, 10), green, box(sr_rect(0, 0, 20, 20), none, held));  // seen again as soon as anything further in draws
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 0, 255, 0));
+    (void)deep;
+    sr_release(mask); sr_release(root);
+}
 static void blending_layers() {
     std::vector<uint8_t> v(40 * 30 * 4);
     for (int i = 0; i < 40 * 30; i++) v[i * 4 + 3] = (i % 40) * 6, v[i * 4] = v[i * 4 + 3] / 2, v[i * 4 + 1] = v[i * 4 + 3] * (i / 40) / 30;
@@ -3741,6 +3845,7 @@ int main() {
     kept_layers();
     steady_shadows();
     blur_masks();
+    recolored_backdrop();
     faded_blur();
     shadow_around_solid();
     soft_edges();
@@ -3760,6 +3865,7 @@ int main() {
     simple_masks();
     blended_rows();
     blending_layers();
+    empty_masked_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
