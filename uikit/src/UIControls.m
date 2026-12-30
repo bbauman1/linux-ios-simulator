@@ -773,7 +773,7 @@ static const CGFloat kNewest = 0.876, kOldest = 0.283, kFade = 0.1475;
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
 - (void)drawRect:(CGRect)r {
   CGContextRef c = UIGraphicsGetCurrentContext();
-  CGFloat side = MIN(self.bounds.size.width, self.bounds.size.height), R = side / 2, off = 0;
+  CGFloat side = self.intrinsicContentSize.width, R = side / 2, off = 0;
   if (side == 37) { R = 17.5; off = -1; }  // the large one's picture is a little smaller, and not in the middle
   CGFloat alphas[8];
   int newest = _animating ? _turn / 4 : 6;

@@ -1300,3 +1300,24 @@ tengesign currency-kzt
 nairasign currency-ngn
 apps.ipad soft:tablet|with=squares-four!@128,120,84
 apps.ipad.landscape soft:tablet|rot=-90|with=squares-four!@120,128,84
+
+# Names that open source apps from GitHub's lists use
+point.3.connected.trianglepath.dotted own:three_points size=rectangle.3.group
+list.bullet.rectangle soft:rectangle|with=soft:bullets@128,128,112 f size=list.bullet.below.rectangle
+list.bullet.rectangle.portrait soft:portrait|with=soft:bullets@128,128,92 f size=rectangle.portrait
+filemenu.and.selection own:menu_choice size=list.bullet.below.rectangle
+cursorarrow.motionlines cursor|at=164,136,176|with=own:motion_lines size=cursorarrow.rays
+desktopcomputer.trianglebadge.exclamationmark soft:desktop|front=-warning!@204,192,96 size=display.trianglebadge.exclamationmark
+lock.rectangle soft:rectangle|with=soft:lock!@128,126,96 f size=rectangle.inset.filled
+lock.display soft:display|with=soft:lock!@128,108,84 size=lock.desktopcomputer
+arrow.right.doc.on.clipboard soft:clipboard|at=108,116,200|over=soft:doc@172,168,144|with=arrow-right@172,176,64 size=doc.on.clipboard
+arrow.up.doc.on.clipboard soft:clipboard|at=108,116,200|over=soft:doc@172,168,144|with=arrow-up@172,176,64 size=doc.on.clipboard
+arrow.down.doc.on.clipboard soft:clipboard|at=108,116,200|over=soft:doc@172,168,144|with=arrow-down@172,176,64 size=doc.on.clipboard
+bolt.badge.automatic lightning|at=112,120,208|front=-own:letter_a@196,196,84 f size=bolt.badge.a
+rectangle.leadingthird.inset.filled soft:part_left_third size=rectangle.leftthird.inset.filled
+rectangle.arrowtriangle.2.inward soft:rectangle|with=own:play!@76,128,56|with=own:play!^flipx@180,128,56 size=rectangle.inset.filled
+rectangle.portrait.arrowtriangle.2.inward soft:portrait|with=own:play!^rot=90@128,76,56|with=own:play!^rot=-90@128,180,56 size=rectangle.portrait
+align.horizontal.left align-left f size=text.alignleft
+align.horizontal.right align-right f size=text.alignleft
+align.vertical.top align-top f size=rectangle.portrait
+align.vertical.bottom align-bottom f size=rectangle.portrait

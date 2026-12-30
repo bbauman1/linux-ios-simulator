@@ -96,9 +96,15 @@ private struct BorderlessLook: ButtonStyle {
     /// A color that the app sets around the button wins over the tint.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
+            // Unlike a plain button's, its label also takes touches between its parts, unless the app gave it a shape.
+            .effect { if !$0.hasOwnShape { $0.contentShape = Path($0.bounds) } }
             .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
             .opacity(configuration.isPressed ? 0.2 : 1)
     }
+}
+private extension RenderNode {
+    /// Whether the view, inside the nodes that its modifiers add, was given a shape for touches.
+    var hasOwnShape: Bool { contentShape != nil || (children.count == 1 && children[0].hasOwnShape) }
 }
 public typealias DefaultButtonStyle = BorderlessButtonStyle
 public enum ControlSize: Hashable, CaseIterable, Sendable { case mini, small, regular, large, extraLarge }

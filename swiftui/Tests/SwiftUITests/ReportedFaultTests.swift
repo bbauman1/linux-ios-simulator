@@ -26,6 +26,30 @@ import Testing
         #expect(tree(HStack { Text("Named") }.accessibilityHidden(true).accessibilityLabel("x")).isEmpty)
         #expect(tree(Button { } label: { HStack { Image(systemName: "star").accessibilityHidden(true); Text("Star") } }).map(\.label) == ["Star"])
     }
+    @Test func aTapBetweenIconAndTextReachesTheButton() {
+        var taps: [String] = []
+        func parts() -> some View { HStack(spacing: 100) { Text("a"); Text("b") } }
+        let host = ViewHost(size: CGSize(width: 390, height: 844), rootView: VStack(spacing: 40) {
+            Button { taps.append("default") } label: { parts() }
+            Button { taps.append("plain") } label: { parts() }.buttonStyle(.plain)
+            Button { taps.append("shaped") } label: { parts().contentShape(Rectangle().size(width: 10, height: 10)) }
+        })
+        host.update()
+        for element in host.accessibilityTree().children { host.tap(at: CGPoint(x: element.frame[0] + element.frame[2] / 2, y: element.frame[1] + element.frame[3] / 2)) }
+        #expect(taps == ["default"])
+    }
+    @Test func rowInsetsCanChangeOneEdge() throws {
+        func sizes(_ row: some View) -> [CGSize] {
+            var seen: [CGSize] = []
+            _ = tree(List { row.onGeometryChange(for: CGSize.self, of: \.size) { seen.append($0) } }.listStyle(.plain))
+            return seen
+        }
+        let row = Color.red.frame(height: 80)
+        #expect(sizes(row).last?.width == 350 && sizes(row.listRowInsets(.leading, 50)).last?.width == 320)
+        func height(_ row: some View) -> Double? { tree(List { row }.listStyle(.plain)).flatMap { [$0] + $0.children }.first { $0.label == "Row" }?.frame[3] }
+        let text = Text("Row").frame(height: 80)
+        #expect(height(text) == 102 && height(text.listRowInsets(.vertical, 0)) == 80)
+    }
     @Test func lettersAfterASpaceKeepTheirPlace() throws {
         let host = ViewHost(size: CGSize(width: 390, height: 844), rootView: Text(verbatim: "12 songs").contentTransition(.numericText()))
         host.update()

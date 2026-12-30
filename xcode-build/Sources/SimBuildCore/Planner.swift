@@ -601,7 +601,7 @@ public final class Planner {
         // Otherwise a lone file is treated as a script.
         if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
         if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
-        let packageName = target.package.map { c99Identifier($0.identity) } ?? settings.string("SWIFT_PACKAGE_NAME")
+        let packageName = target.package.map { $0.namesItself ? c99Identifier($0.identity) : "" } ?? settings.string("SWIFT_PACKAGE_NAME")
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
         arguments += conditions(settings).flatMap { ["-D", $0] }
         arguments += SwiftFeatures.flags(settings)

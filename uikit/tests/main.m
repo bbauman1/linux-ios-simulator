@@ -2394,6 +2394,12 @@ static void TestControls(void) {
   UISlider *l = [[UISlider alloc] initWithFrame:CGRectMake(20, 300, 200, 33)];
   l.minimumValue = 10; l.maximumValue = 20; l.value = 50;
   NEAR(l.value, 20, 0);
+  // A spinner keeps to its size too, in the middle of a larger view.
+  UIActivityIndicatorView *turning = [[UIActivityIndicatorView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
+  [turning startAnimating]; [root addSubview:turning]; SIMHostAdvance(0);
+  NSUInteger inked = LightPixels(turning.layer, turning.bounds);
+  CHECK(inked > 0 && LightPixels(turning.layer, CGRectMake(90, 40, 20, 20)) == inked, "%zu", (size_t)inked);
+  [turning removeFromSuperview];
   // A switch keeps to its size, and Auto Layout sees it 2 points narrower.
   UISwitch *w = [[UISwitch alloc] initWithFrame:CGRectMake(5, 5, 300, 300)];
   w.translatesAutoresizingMaskIntoConstraints = NO;

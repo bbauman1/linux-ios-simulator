@@ -429,7 +429,8 @@ final class PackageLoader {
         let target = BuildTarget(id: targetID(identity, name), name: name, kind: kind, container: directory, settings: settings)
         target.systemFrameworks = frameworks
         target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
-                                           defaultLocalization: package["defaultLocalization"] as? String)
+                                           defaultLocalization: package["defaultLocalization"] as? String,
+                                           namesItself: toolsVersion.compare("5.9", options: .numeric) != .orderedAscending)
         if kind == .binary {
             if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
             graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
