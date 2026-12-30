@@ -6,7 +6,7 @@ export class ReducedImage {
   readonly reduce: number;
   readonly width: number;
   readonly height: number;
-  /** RGB, tightly packed. */
+  /** Opaque RGBA, tightly packed. */
   readonly pixels: Buffer;
   readonly #fb: Framebuffer;
   readonly #source: [width: number, height: number];
@@ -18,7 +18,7 @@ export class ReducedImage {
     // Video codecs need even sizes.
     this.width = Math.floor(fb.width / this.reduce / 2) * 2;
     this.height = Math.floor(fb.height / this.reduce / 2) * 2;
-    this.pixels = Buffer.alloc(this.width * this.height * 3);
+    this.pixels = Buffer.alloc(this.width * this.height * 4);
     this.update([0, 0, fb.width, fb.height]);
   }
 
@@ -30,27 +30,29 @@ export class ReducedImage {
   /** Brings the part of the screen inside `rect` into the reduced image. */
   update([x, y, w, h]: Rect): void {
     if (!this.fits) return;
-    const { pixels, width: sourceWidth } = this.#fb;
+    const { pixels, width: stride } = this.#fb;
+    // Whole pixels at a time are several times faster than single bytes.
+    const from = new Uint32Array(pixels.buffer, pixels.byteOffset, pixels.length / 4);
+    const to = new Uint32Array(this.pixels.buffer, this.pixels.byteOffset, this.width * this.height);
     const n = this.reduce;
     const right = Math.min(this.width, Math.ceil((x + w) / n));
     const bottom = Math.min(this.height, Math.ceil((y + h) / n));
     const left = Math.floor(x / n);
     for (let row = Math.floor(y / n); row < bottom; row++) {
-      let to = (row * this.width + left) * 3;
-      let from = (row * n * sourceWidth + left * n) * 4;
+      let out = row * this.width + left;
+      let at = row * n * stride + left * n;
+      const end = row * this.width + right;
       if (n === 1) {
-        for (let column = left; column < right; column++, from += 4) {
-          this.pixels[to++] = pixels[from]!;
-          this.pixels[to++] = pixels[from + 1]!;
-          this.pixels[to++] = pixels[from + 2]!;
-        }
-      } else {
-        const below = sourceWidth * 4;
-        for (let column = left; column < right; column++, from += 8) {
-          for (let c = 0; c < 3; c++) {
-            this.pixels[to++] = (pixels[from + c]! + pixels[from + 4 + c]! + pixels[from + below + c]! + pixels[from + below + 4 + c]! + 2) >> 2;
-          }
-        }
+        to.set(from.subarray(at, at + right - left), out);
+        continue;
+      }
+      for (; out < end; out++, at += 2) {
+        const a = from[at]!, b = from[at + 1]!, c = from[at + stride]!, d = from[at + stride + 1]!;
+        if (a === b && a === c && a === d) { to[out] = a; continue; }
+        // Red and blue are added together, with room between them for the sum.
+        const rb = (a & 0xff00ff) + (b & 0xff00ff) + (c & 0xff00ff) + (d & 0xff00ff) + 0x20002;
+        const g = (a >>> 8 & 0xff) + (b >>> 8 & 0xff) + (c >>> 8 & 0xff) + (d >>> 8 & 0xff) + 2;
+        to[out] = rb >>> 2 & 0xff00ff | g << 6 & 0xff00 | 0xff000000;
       }
     }
   }

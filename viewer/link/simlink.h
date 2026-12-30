@@ -71,9 +71,11 @@ int simlink_reply_error(simlink *link, int64_t request_id, const char *message);
 /* `tree_json` is one root element in the accessibility tree format. */
 int simlink_reply_tree(simlink *link, int64_t request_id, const char *tree_json);
 
-/* Presents a whole opaque frame. Only the rows and columns that differ from the
- * last frame are sent, and an identical frame sends nothing. Blocks while the
- * server is behind, which paces the app. `stride` is in bytes. */
+/* Presents a whole opaque frame. The pixels are copied, and a thread of the link
+ * compares them with the last frame and sends what changed, so the app can draw
+ * the next frame meanwhile. Blocks while two frames are on their way, which paces
+ * the app. A reply arrives after the frames presented before it. `stride` is in
+ * bytes. */
 int simlink_send_frame(simlink *link, const void *pixels, int width, int height,
                        size_t stride, simlink_pixel_format format);
 
