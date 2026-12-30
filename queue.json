@@ -51,17 +51,6 @@
    "on": "2d7da95180e3fd88140cfbf7707b2ad0a1f3b434"
   },
   {
-   "pr": 1000026,
-   "branch": "glass/speed",
-   "sha": "3640d71f911f262a513e48867fcccef37ccecb15",
-   "title": "Light glass and see-through tints closer to Apple's",
-   "body": "Light menus and large light glass were paler than Apple's over strong colors.\n\n- Light glass from 62 to 160 points in height gets the same kind of tone curve as large dark glass: the color of the page behind it, blurred, with some of a very wide blur. Menus, alerts and other frosted glass have their own numbers.\n- Over the colored stripes of `-page glass-menus`, light menus differ from Apple's by 2.6 to 3.7 levels on average, was 3.8 to 7.3; the large panel by 4.2, was 5.0. Alerts and menus over ordinary pages are the same or a little closer. `compare-glass.py`: 2.13, was 2.14.\n- Still off: the lowest 40 points of the large panel over a black stripe, as before.\n- White tints shine a little brighter than white in Apple's glass, and a white or black tint isn't moved by the page behind. Within 2 levels now for white at 10 and 30% and black at 20%, light and dark, was up to 16. That this ends at nearly gray tints is a guess.\n- New test page `-page tinted` in both glass apps, with Apple's captures, for see-through tints.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798666536.4155655,
-   "ok": "3640d71f911f262a513e48867fcccef37ccecb15",
-   "on": "d2b5c42935da5d28b2425e53871bc02618d2e45d",
-   "pull": 529
-  },
-  {
    "pr": 1000028,
    "branch": "swiftui/merge",
    "sha": "3ffabf94e11501a1a4683cbb457ac8135b770093",
@@ -70,17 +59,6 @@
    "since": 1798666719.6789458,
    "ok": "3ffabf94e11501a1a4683cbb457ac8135b770093",
    "on": "d2b5c42935da5d28b2425e53871bc02618d2e45d"
-  },
-  {
-   "pr": 1000029,
-   "branch": "ipad/resize-fixes",
-   "sha": "141ae23198e15f1399e1ab194ae5b67bb2892b72",
-   "title": "iPad: test apps match Apple's on iOS 18, and SwiftUI in UIKit apps gets the iPad layout",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9SiLJAcGa4xzzxkXwn6Qq6J)_\n\nTwenty iPhone test apps now have a short tour for the iPad (`flow-ipad.json`, `capture.py --ipad`, `./tapsim test --ipad 18` or `27`), with Apple's pictures from iOS 18.0 and 27.2, and six pages in a narrower window. Resizing windows, comparing with those pictures and running Apple's Food Truck sample showed these faults:\n\n**SwiftUI**\n- Apps that also use UIKit had the iPhone layout on an iPad: they didn't know their size class.\n- `NavigationView` has columns in a wide window, unless its style is `.stack`.\n- An active search field in a row of its own has the page's margins.\n\n**UIKit**\n- Under tabs at the top, a title that repeats its tab is left out, and any other gets a row of its own.\n- Collection views kept their items' old widths when their frame changed.\n- An active search field in the title bar grows and hides the large title. The buttons go back to the end of the bar when it leaves.\n- Badges that change show on the tabs at the top, and setting `preferredDisplayMode` no longer loses the old mode.\n\n**Both**\n- A popover whose button has no room beside it opens above, then below.\n- Calendars get no wider than 391 points, and stay in the middle.\n- Date buttons grow with the accessibility text sizes.\n- Behind a held view with a context menu the page only gets darker on iOS 18, without a blur.\n- The three dots in the status bar are only there for apps that support all four orientations.\n\nThe checks of an iPad's windows now run with the other UIKit tests, in both looks.\n\n**Checked**: on iOS 18.0 all shots of the tour are within 2.3% of Apple's pixels (13 were further off before, some with other content). The iOS 27.2 pictures are only added here; what they show comes next. UIKit's iPhone screens are as far from Apple's as before. 483 SwiftUI tests and 2,425 UIKit checks pass.",
-   "since": 1798666878.0737815,
-   "ok": "141ae23198e15f1399e1ab194ae5b67bb2892b72",
-   "on": "d2b5c42935da5d28b2425e53871bc02618d2e45d",
-   "pull": 530
   },
   {
    "pr": 1000030,
@@ -466,7 +444,12 @@
   1000017,
   504,
   504,
-  1000021
+  1000021,
+  1000017,
+  504,
+  1000021,
+  1000026,
+  1000029
  ],
  "last": 1000035,
  "pulls": {
