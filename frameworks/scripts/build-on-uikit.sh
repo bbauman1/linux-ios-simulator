@@ -39,6 +39,7 @@ module SpriteKit -I "$box2d/CBox2D" -L "$box2d" -lCBox2D -Xlinker --exclude-libs
 bullet=$(scripts/bullet.sh)
 clang++ -std=c++17 -O2 -DNDEBUG -fPIC -fvisibility=hidden -w -I "$bullet/src/src" -c Sources/CBullet/bridge.cpp -o "$work/bridge.o"
 module SceneKit -I Sources/CBullet "$work/bridge.o" -L "$bullet" -lBullet -lstdc++ -Xlinker --exclude-libs=ALL
+module GameplayKit
 module AuthenticationServices
 module LinkPresentation
 module MultipeerConnectivity

@@ -133,6 +133,8 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   // MARK: The tree
 
   open private(set) weak var parent: SCNNode?
+  /// The entity of GameplayKit that this node belongs to. GameplayKit adds `entity`.
+  public weak var _entity: AnyObject?
   private var children: [SCNNode] = []
   weak var owner: SCNScene?
   var scene: SCNScene? { parent.map { $0.scene } ?? owner }

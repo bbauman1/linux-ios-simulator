@@ -92,6 +92,22 @@ final class Health: GKComponent {
         let a = GKGraphNode2D(point: vector_float2(0, 0)), b = GKGraphNode2D(point: vector_float2(0, 9)), c = GKGraphNode2D(point: vector_float2(3, 0)), d = GKGraphNode2D(point: vector_float2(4, 0))
         a.addConnections(to: [b, c], bidirectional: true); d.addConnections(to: [b, c], bidirectional: true)
         check(a.findPath(to: d) == [a, c, d], "shorter of two ways")
+
+        // The first numbers of the reference implementation for the seed 5489, seen through nextInt(upperBound:) with a power of two.
+        let twister = GKMersenneTwisterRandomSource(seed: 5489)
+        same(twister.nextInt(upperBound: 1 << 32), Int(14_514_284_786_278_117_030 % (1 << 32) as UInt64), "MT19937-64")
+        same(twister.nextInt(upperBound: 1 << 32), Int(4_620_546_740_167_642_908 % (1 << 32) as UInt64), "MT19937-64, second")
+        let a = GKMersenneTwisterRandomSource(seed: 7).arrayByShufflingObjects(in: Array(0..<50)) as? [Int]
+        same(a, GKMersenneTwisterRandomSource(seed: 7).arrayByShufflingObjects(in: Array(0..<50)) as? [Int], "same seed, same order")
+        same(a?.sorted(), Array(0..<50), "nothing lost")
+        let bag = GKShuffledDistribution(lowestValue: 1, highestValue: 6)
+        same((0..<6).map { _ in bag.nextInt() }.sorted(), [1, 2, 3, 4, 5, 6], "shuffled distribution")
+        same((0..<500).allSatisfy { _ in (1...20).contains(GKRandomDistribution.d20().nextInt()) }, true, "d20")
+        final class Idle: GKState { override func isValidNextState(_ s: AnyClass) -> Bool { s == Run.self } }
+        final class Run: GKState { var from: GKState?; override func didEnter(from p: GKState?) { from = p } }
+        let machine = GKStateMachine(states: [Idle(), Run()])
+        same([machine.enter(Idle.self), machine.enter(Idle.self), machine.enter(Run.self)], [true, false, true], "states")
+        same(machine.state(forClass: Run.self)?.from is Idle, true, "previous state")
         finish("Games")
     }
 }

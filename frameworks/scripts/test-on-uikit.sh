@@ -14,7 +14,7 @@ one() {
   [ ! -f "$dir$file" ] || file=$dir$file
   swiftc -swift-version 5 -parse-as-library -suppress-warnings -enable-experimental-feature SymbolLinkageMarkers -Xfrontend -enable-cross-import-overlays -module-name Tests -I "$lib" -L "$lib" -plugin-path "$lib/plugins" -Xlinker -rpath -Xlinker "$lib" \
     -Xlinker -rpath-link -Xlinker "$gnustep/lib" -Xlinker -rpath -Xlinker "$gnustep/lib" Tests/Support/{Check,Ear}.swift "$file" -o "$dir/test" || return 1
-  [ "$1" != SpriteKitTests ] || python3 Tests/OnUIKit/make-scene.py "$dir/Small.sks" || return 1
+  [[ " SpriteKitTests GameSceneTests " != *" $1 "* ]] || python3 Tests/OnUIKit/make-scene.py "$dir/Small.sks" || return 1
   [ "$1" != SceneKitTests ] || python3 Tests/OnUIKit/make-3d-scene.py "$dir/Small.scn" || return 1
   export HOME=$dir/home CFFIXED_USER_HOME=$dir/home; "$dir/test" || return 1
   [ "$1" != SignInAndMediaTests ] || SIM_APPLE_ID=001.test SIM_MUSIC=authorized "$dir/test" || return 1
