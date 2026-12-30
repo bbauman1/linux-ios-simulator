@@ -40,6 +40,10 @@ import Foundation
 
     /// Takes the next drawing. `animation` is the host's animation for the changes in it.
     public func update(_ new: RenderNode, animation: Animation?, at time: Double) {
+        for step in new.earlier { take(step.tree, animation: step.animation, at: time) }
+        take(new, animation: animation, at: time)
+    }
+    private func take(_ new: RenderNode, animation: Animation?, at time: Double) {
         prune(time)
         guard let old = tree else {
             tree = new
