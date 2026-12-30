@@ -1250,7 +1250,7 @@ class Library:
             self.shaders[name] = (result, parameters)
             text += (f'extern "C" __attribute__((weak)) void TM_FILE(tm_eight_{name})(const TMArguments *, const TMSpan *, volatile int *, float *, uint8_t *, bool);\n'
                      f"static void tm_f_{name}(const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live) {{\n"
-                     f"  if (TM_FILE(tm_eight_{name}) && s->count >= 8) tm_fragments(TM_FILE(tm_eight_{name}), tm_one_{name}, a, s, colors, depths, live, {lazily if derived == 'always' else ' || '.join(levels) or 'false'});\n"
+                     f"  if (TM_FILE(tm_eight_{name}) && s->count >= 3) tm_fragments(TM_FILE(tm_eight_{name}), tm_one_{name}, a, s, colors, depths, live, {targets}, {lazily if derived == 'always' else ' || '.join(levels) or 'false'});\n"
                      f"  else tm_one_{name}(a, s, colors, depths, live);\n}}\n")
         return text, f'{{"{name}", TMFragment, 0, -1, -1, nullptr, {targets}, {int(bool(depth))}, tm_f_{name}, .more = &tm_more_{name}}}'
 
