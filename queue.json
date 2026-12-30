@@ -31,8 +31,7 @@
  ],
  "refused": {
   "424": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
-  "412": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
-  "426": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
+  "412": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
  "test": null,
  "limit": null
