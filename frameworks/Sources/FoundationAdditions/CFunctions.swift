@@ -22,3 +22,8 @@ import Foundation
 
 // Limits of numbers whose C macros Swift can't read
 public let INT64_MAX = Int64.max, INT64_MIN = Int64.min, UINT64_MAX = UInt64.max, INT32_MIN = Int32.min, INT_MIN = Int32.min, UINT_MAX = UInt32.max, LONG_MIN = Int.min, ULONG_MAX = UInt.max, LLONG_MIN = Int64.min, ULLONG_MAX = UInt64.max
+
+extension NSMutableString {
+  /// Stock Foundation has no init() here, and an extension can't add one. This is what `NSMutableString()` finds.
+  public convenience init(_nothing: Void = ()) { self.init(capacity: 0) }
+}

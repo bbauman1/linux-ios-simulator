@@ -977,7 +977,6 @@ nonisolated(unsafe) public let kSecTransformPreviousErrorKey: CFString = "kSecTr
 nonisolated(unsafe) public let kSecTransformAbortOriginatorKey: CFString = "kSecTransformAbortOriginatorKey"
 public let errSecDskFull: OSStatus = -34
 public let errSecCoreFoundationUnknown: OSStatus = -4960
-public let errSecInternalError: OSStatus = -67671
 public let errSecDuplicateCallback: OSStatus = -25297
 public let errSecInvalidCallback: OSStatus = -25298
 public let errSecInvalidSearchRef: OSStatus = -25305
