@@ -227,7 +227,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 }
 // The finger offset that would show this content offset; the inverse of simBand.
 - (CGPoint)simUnband:(CGPoint)o {
-  CGPoint lo = self.simMin, hi = self.simMax;
+  CGPoint lo = self.simFree, hi = self.simMax;
   CGSize s = self.bounds.size;
   CGFloat (^f)(CGFloat, CGFloat, CGFloat, CGFloat) = ^(CGFloat x, CGFloat a, CGFloat b, CGFloat d) {
     if (x >= a && x <= b) return x;
@@ -237,8 +237,10 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   };
   return CGPointMake(f(o.x, lo.x, hi.x, s.width), f(o.y, lo.y, hi.y, s.height));
 }
+// How far a finger moves the content without any resistance. The room of the refresh control counts, before it refreshes too.
+- (CGPoint)simFree { CGPoint lo = self.simMin; lo.y -= _simRefresh.simFreeRoom; return lo; }
 - (void)simDragBy:(CGPoint)t {
-  CGPoint lo = self.simMin, hi = self.simMax, o = self.contentOffset;
+  CGPoint lo = self.simFree, hi = self.simMax, o = self.contentOffset;
   CGSize s = self.bounds.size;
   if (_lock != 2 && [self simCanScroll:0]) o.x = [self simBand:_dragStart.x - t.x lo:lo.x hi:hi.x view:s.width];
   if (_lock != 1 && [self simCanScroll:1]) o.y = [self simBand:_dragStart.y - t.y lo:lo.y hi:hi.y view:s.height];
@@ -496,6 +498,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (!_bars[0]) return;
   CGRect b = self.bounds;
   UIEdgeInsets all = self.adjustedContentInset;
+  all.top -= _simRefresh.simRoom;  // beside the refresh control too
   BOOL show[2] = {_showsHorizontalScrollIndicator && _contentSize.width > b.size.width,
                   _showsVerticalScrollIndicator && _contentSize.height > b.size.height};
   [SIMAnimationState push:nil];

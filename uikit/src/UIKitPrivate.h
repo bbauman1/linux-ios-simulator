@@ -262,6 +262,7 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @end
 @interface UIRefreshControl ()
 @property(nonatomic, readonly) CGFloat simRoom;
+@property(nonatomic, readonly) CGFloat simFreeRoom;  // while it isn't refreshing
 - (void)simFollow;
 - (void)simDragged;
 @end
@@ -269,7 +270,8 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic, readonly) UIColor *simSetTint;  // nil when it comes from above
 @end
 /// `count` of 8 spokes in a circle; turning ones fade away behind the one at `turn`.
-void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int count, BOOL turning);
+/// The eight spokes of a spinner, the first pointing up, each with its own alpha.
+void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, UIColor *color, double turned, const CGFloat alphas[_Nonnull 8]);
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
 - (BOOL)simHidesTabs:(UIViewController *)c;

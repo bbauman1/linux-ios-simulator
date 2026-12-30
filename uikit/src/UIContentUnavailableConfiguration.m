@@ -120,7 +120,8 @@ static UIButton *Press(UIButtonConfiguration *c, UIContentUnavailableButtonPrope
   _back.userInteractionEnabled = NO;
   [self addSubview:_back];
   UIView *top = nil;
-  if (_c->_loading) { UIActivityIndicatorView *s = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium]; [s startAnimating]; top = s; }
+  if (_c->_loading) { UIActivityIndicatorView *s = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium]; [s startAnimating]; top = s;
+    [s.widthAnchor constraintEqualToConstant:97.0 / 3].active = [s.heightAnchor constraintEqualToConstant:97.0 / 3].active = YES; }
   else if (_c.image) {
     UIListContentImageProperties *p = _c.imageProperties;
     UIImageView *v = [[UIImageView alloc] initWithImage:_c.image];

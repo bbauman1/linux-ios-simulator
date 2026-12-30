@@ -719,20 +719,25 @@ NSString *SIMFirstText(UIView *v) {
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: [NSString stringWithFormat:@"%d%%", (int)roundf(_progress * 100)]; }
 @end
 
-void SIMDrawSpokes(CGContextRef c, CGFloat R, UIColor *color, int turn, int count, BOOL turning) {
-  CGContextSetLineWidth(c, R * 0.22);
+void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, UIColor *color, double turned, const CGFloat alphas[8]) {
+  CGContextSetLineWidth(c, width);
   CGContextSetLineCap(c, kCGLineCapRound);
-  for (int i = 0; i < count; i++) {
-    double a = i * M_PI / 4;
-    [[color colorWithAlphaComponent:turning ? 0.25 + 0.75 * ((i - turn + 15) % 8) / 7.0 : 1] setStroke];
-    CGContextMoveToPoint(c, sin(a) * R * 0.5, -cos(a) * R * 0.5);
-    CGContextAddLineToPoint(c, sin(a) * R * 0.88, -cos(a) * R * 0.88);
+  CGFloat own = 1;
+  if (![color getRed:NULL green:NULL blue:NULL alpha:&own]) own = 1;
+  for (int i = 0; i < 8; i++) {
+    if (alphas[i] <= 0) continue;
+    double a = i * M_PI / 4 + turned;
+    [[color colorWithAlphaComponent:own * alphas[i]] setStroke];
+    CGContextMoveToPoint(c, sin(a) * (inner + width / 2), -cos(a) * (inner + width / 2));
+    CGContextAddLineToPoint(c, sin(a) * (outer - width / 2), -cos(a) * (outer - width / 2));
     CGContextStrokePath(c);
   }
 }
 @interface UIActivityIndicatorView () <SIMFrameClient>
 @end
-@implementation UIActivityIndicatorView { int _turn; }
+// Measured on iOS 18: the newest spoke fades until the next one lights up, down to what the oldest four show.
+static const CGFloat kNewest = 0.876, kOldest = 0.283, kFade = 0.1475;
+@implementation UIActivityIndicatorView { int _turn; }  // in quarters of a spoke
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) { _activityIndicatorViewStyle = UIActivityIndicatorViewStyleMedium; _hidesWhenStopped = YES; self.opaque = NO; self.hidden = YES; }
   return self;
@@ -748,7 +753,7 @@ void SIMDrawSpokes(CGContextRef c, CGFloat R, UIColor *color, int turn, int coun
 - (BOOL)simNeverSettles { return YES; }
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
   if (!_animating || !self.window) return NO;
-  int t = (int)(now * 8) & 7;
+  int t = (int)(now * 32) & 31;
   if (t != _turn) { _turn = t; [self setNeedsDisplay]; }
   return YES;
 }
@@ -758,9 +763,13 @@ void SIMDrawSpokes(CGContextRef c, CGFloat R, UIColor *color, int turn, int coun
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
 - (void)drawRect:(CGRect)r {
   CGContextRef c = UIGraphicsGetCurrentContext();
-  CGFloat R = MIN(self.bounds.size.width, self.bounds.size.height) / 2;
-  CGContextTranslateCTM(c, CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
-  SIMDrawSpokes(c, R, self.color, _animating ? _turn : 7, 8, YES);
+  CGFloat side = MIN(self.bounds.size.width, self.bounds.size.height), R = side / 2, off = 0;
+  if (side == 37) { R = 17.5; off = -1; }  // the large one's picture is a little smaller, and not in the middle
+  CGFloat alphas[8];
+  int newest = _animating ? _turn / 4 : 6;
+  for (int i = 0; i < 8; i++) alphas[i] = MAX(kOldest, kNewest - kFade * ((newest - i + 8) % 8 + (_animating ? _turn % 4 / 4.0 : 0)));
+  CGContextTranslateCTM(c, CGRectGetMidX(self.bounds) + off, CGRectGetMidY(self.bounds) + off);
+  SIMDrawSpokes(c, 0.33 * R, R, 0.25 * R, self.color, 0, alphas);
 }
 @end
 

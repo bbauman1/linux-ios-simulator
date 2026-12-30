@@ -3254,14 +3254,14 @@ static void TestRefresh(NSString *root) {
     CHECK(k.n == 0 && t.contentOffset.y == rest, "%d %f", k.n, t.contentOffset.y);
     SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(200, 300)); SIMHostAdvance(0.02);
     CGFloat last = 0, jump = 0;
-    for (int i = 1; i <= 30; i++) {
+    for (int i = 1; i <= 50; i++) {
       SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, 300 + 8 * i)); SIMHostAdvance(0.016);
       if (i > 3) jump = MAX(jump, fabs(t.contentOffset.y - last));
       last = t.contentOffset.y;
-      if (i == 12) WriteOutput(root, large ? @"refresh-pulled-large" : @"refresh-pulled");
+      if (i == 28) WriteOutput(root, large ? @"refresh-pulled-large" : @"refresh-pulled");
     }
     CHECK(k.n == 1 && c.refreshing && jump < 9, "%d %f", k.n, jump);
-    SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, 540)); SIMHostAdvance(1.5);
+    SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, 700)); SIMHostAdvance(1.5);
     NEAR(t.contentOffset.y, rest - 60, 0.5);
     CHECK(!c.hidden);
     WriteOutput(root, large ? @"refresh-running-large" : @"refresh-running");
