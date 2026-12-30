@@ -150,7 +150,7 @@ public struct CLLocationUpdate: Sendable {
 open class CLPlacemark: NSObject, @unchecked Sendable {
   public let location: CLLocation?
   public init(placemark: CLPlacemark) { location = placemark.location }
-  init(location: CLLocation?) { self.location = location }
+  @_spi(MapKit) public init(location: CLLocation?) { self.location = location }
   open var region: CLRegion? { nil }
   open var timeZone: TimeZone? { nil }
   open var name: String? { nil }

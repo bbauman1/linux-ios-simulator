@@ -107,6 +107,11 @@ public struct AnyView: View, PrimitiveView {
 }
 
 public struct Group<Content> { let content: Content }
+extension Group {
+    /// For builders of other things than views, such as the pins of a map.
+    @_spi(Builders) public init(_content: Content) { content = _content }
+    @_spi(Builders) public var _content: Content { content }
+}
 extension Group: View where Content: View {
     public typealias Body = Never
     public init(@ViewBuilder content: () -> Content) { self.content = content() }

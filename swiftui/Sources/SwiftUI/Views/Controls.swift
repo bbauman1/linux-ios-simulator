@@ -80,6 +80,7 @@ extension Toggle where Label == Text {
 
 public struct Slider<Label: View>: View {
     let fraction: Binding<Double>, label: Label
+    private var ends: (low: AnyView, high: AnyView)?
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
     @State private var isPressed = false
@@ -94,7 +95,19 @@ public struct Slider<Label: View>: View {
             onEditingChanged(false)
         })
     }
+    public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, @ViewBuilder label: () -> Label, @ViewBuilder minimumValueLabel: () -> ValueLabel,
+                                                          @ViewBuilder maximumValueLabel: () -> ValueLabel, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where V.Stride: BinaryFloatingPoint {
+        self.init(value: value, in: bounds, step: step.map { V($0) }, label: label, onEditingChanged: onEditingChanged)
+        ends = (AnyView(minimumValueLabel()), AnyView(maximumValueLabel()))
+    }
+    @available(*, deprecated) public init<V: BinaryFloatingPoint, ValueLabel: View>(value: Binding<V>, in bounds: ClosedRange<V> = 0...1, step: V.Stride? = nil, onEditingChanged: @escaping (Bool) -> Void = { _ in },
+                                                          minimumValueLabel: ValueLabel, maximumValueLabel: ValueLabel, @ViewBuilder label: () -> Label) where V.Stride: BinaryFloatingPoint {
+        self.init(value: value, in: bounds, step: step, label: label, minimumValueLabel: { minimumValueLabel }, maximumValueLabel: { maximumValueLabel }, onEditingChanged: onEditingChanged)
+    }
     public var body: some View {
+        if let ends { HStack(spacing: 8) { ends.low; track; ends.high } } else { track }
+    }
+    @ViewBuilder private var track: some View {
         let fraction = fraction, current = min(max(fraction.wrappedValue, 0), 1)
         GeometryReader { proxy in
             let knob: CGFloat = usesGlass ? 37 : 27, x = current * (proxy.size.width - knob)
