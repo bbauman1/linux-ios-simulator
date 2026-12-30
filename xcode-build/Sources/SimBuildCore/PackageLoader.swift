@@ -483,14 +483,14 @@ final class PackageLoader {
         // The usual reason for a plugin in a package with Metal is to compile the shaders, which SwiftPM's command line leaves alone.
         // It needs Apple's tools, and simbuild does that by itself.
         let shaders = uses.isEmpty || kind == .binary || target.sources.contains { fileRole($0.path) == .metal } ? []
-            : Files.walk(directory, skip: { _ in false }).filter { fileRole($0) == .metal }
+            : Files.walk(root, skip: { _ in false }).filter { fileRole($0) == .metal }
         if shaders.isEmpty {
             for use in uses { pluginUses.append((target, identity, use)) }
         } else {
-            target.sources += shaders.map { SourceFile(path: directory.appending(path: $0)) }
+            target.sources += shaders.map { SourceFile(path: root.appending(path: $0)) }
             let known = Set(target.headers.map(\.path))
-            for path in Files.walk(directory, skip: { _ in false }) where fileRole(path) == .header && !known.contains(directory.appending(path: path)) {
-                target.headers.append(HeaderFile(path: directory.appending(path: path), visibility: .project))
+            for path in Files.walk(root, skip: { _ in false }) where fileRole(path) == .header && !known.contains(root.appending(path: path)) {
+                target.headers.append(HeaderFile(path: root.appending(path: path), visibility: .project))
             }
         }
         for dependency in json["dependencies"] as? [[String: Any]] ?? [] {

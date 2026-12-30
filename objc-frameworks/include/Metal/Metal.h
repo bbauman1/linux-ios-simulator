@@ -80,7 +80,10 @@ typedef NS_ENUM(NSInteger, MTLGPUFamily) {
 typedef NS_ENUM(NSUInteger, MTLFunctionType) { MTLFunctionTypeVertex = 1, MTLFunctionTypeFragment, MTLFunctionTypeKernel };
 typedef NS_ENUM(NSUInteger, MTLDataType) {
   MTLDataTypeNone = 0, MTLDataTypeFloat = 3, MTLDataTypeFloat2, MTLDataTypeFloat3, MTLDataTypeFloat4, MTLDataTypeInt = 29, MTLDataTypeInt2,
-  MTLDataTypeInt3, MTLDataTypeInt4, MTLDataTypeUInt = 33, MTLDataTypeUInt2, MTLDataTypeUInt3, MTLDataTypeUInt4, MTLDataTypeBool = 53,
+  MTLDataTypeInt3, MTLDataTypeInt4, MTLDataTypeUInt = 33, MTLDataTypeUInt2, MTLDataTypeUInt3, MTLDataTypeUInt4,
+  MTLDataTypeHalf = 16, MTLDataTypeHalf2, MTLDataTypeHalf3, MTLDataTypeHalf4, MTLDataTypeShort = 37, MTLDataTypeShort2, MTLDataTypeShort3, MTLDataTypeShort4,
+  MTLDataTypeUShort = 41, MTLDataTypeUShort2, MTLDataTypeUShort3, MTLDataTypeUShort4, MTLDataTypeChar = 45, MTLDataTypeChar2, MTLDataTypeChar3, MTLDataTypeChar4,
+  MTLDataTypeUChar = 49, MTLDataTypeUChar2, MTLDataTypeUChar3, MTLDataTypeUChar4, MTLDataTypeBool = 53, MTLDataTypeBool2, MTLDataTypeBool3, MTLDataTypeBool4,
 };
 typedef NS_OPTIONS(NSUInteger, MTLPipelineOption) {
   MTLPipelineOptionNone = 0, MTLPipelineOptionArgumentInfo = 1, MTLPipelineOptionBufferTypeInfo = 2, MTLPipelineOptionFailOnBinaryArchiveMiss = 4,
