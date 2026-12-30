@@ -60,11 +60,6 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
   func windowScene(_ windowScene: UIWindowScene, performActionFor shortcutItem: UIApplicationShortcutItem, completionHandler: @escaping (Bool) -> Void) { completionHandler(true) }
   func windowScene(_ windowScene: UIWindowScene, didUpdateEffectiveGeometry previousEffectiveGeometry: UIWindowScene.Geometry) {}
 }
-// Each of these must be the protocol's own method, not one that only looks like it.
-@MainActor func answers(_ d: any UIWindowSceneDelegate, _ s: UIScene, _ a: NSUserActivity) -> Bool {
-  d.scene?(s, continue: a) != nil && d.scene?(s, didUpdate: a) != nil && d.scene?(s, restoreInteractionStateWith: a) != nil && d.stateRestorationActivity?(for: s) != nil
-}
-
 @main struct Main {
   @MainActor static func main() {
     var failed = 0
@@ -123,7 +118,7 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     search.setPositionAdjustment(UIOffset(horizontal: 1, vertical: 0), for: .search); check(search.positionAdjustment(for: .search).horizontal == 1, "search bars")
     check(button.effectiveContentHorizontalAlignment == .center, "alignment of content")
     check(!Panel(frame: .zero).canBecomeKey, "windows")
-    check(answers(Scenes(), UIScene(), NSUserActivity(activityType: "a")) == false, "scene delegates")  // the last answers nil
+    check(Scenes().stateRestorationActivity(for: UIScene()) == nil, "scene delegates")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

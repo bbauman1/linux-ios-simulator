@@ -40,8 +40,6 @@ for name in ("UIFont", "UIColor"):  # Coding.swift has the values
         "public required convenience init?(coder: NSCoder) { guard let v = _decode%s(coder) else { return nil }; %s }"
         % (("Font", "self.init(descriptor: v.0, size: v.1)") if name == "UIFont" else
            ("Color", "let (l, d) = v; if l == d { self.init(red: l[0], green: l[1], blue: l[2], alpha: l[3]) } else { self.init(dynamicProvider: _dynamic(l, d)) }"))]
-# As Apple's: decoding a stack view can't fail.
-SWIFT_MEMBERS["UIStackView"] = ["public override init(frame: CGRect) { super.init(frame: frame) }", "public required init(coder: NSCoder) { super.init(coder: coder)! }"]
 HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColorTransformer"}
 BY_HAND = {"_UICollectionViewDiffableDataSource", "_UITableViewDiffableDataSource"}  # only their properties and initializers are generated
 NAMED = {"init": "_sel_init", "initWithCollectionView:cellProvider:": "_sel_initCollection", "initWithTableView:cellProvider:": "_sel_initTable",

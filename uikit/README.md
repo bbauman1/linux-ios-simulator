@@ -129,6 +129,10 @@ Each of these has a test in `tests/main.m`:
   buttons and `UISpringLoadedInteraction`. Looks and times are from memory of iOS. `UIActivityItemsConfiguration`,
   `UIScreenshotService` and `UIEventAttribution` exist, but nothing outside the app asks for them
 - Menus and taps for links, attachments and tagged text (`UITextItem`), and list separators that the app sets per row
+- `updateProperties`, alignment rectangles, baselines of an app's own views, `anchorWithOffset(to:)`, stack views that space from line to
+  line, layout transitions and decoration animations of an app's own collection layouts, pasteboards with several items, pictures behind
+  text fields. Kept only: `preferredElementSize` and `displayPreferences` of menus (every item is a full row), title adjustments of bar
+  buttons, pointer and orientation lock, restoration activities
 - The old `beginAnimations` and `commitAnimations`, with delegates, repeats and flips (page curls fade), and constraints with the
   system spacing of 8 points
 - Undo: every window has an undo manager, typing is undoable, and Command-Z works. `UIDocument` opens, saves and reverts files and

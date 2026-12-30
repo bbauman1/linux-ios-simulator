@@ -130,9 +130,6 @@ extension UIViewInvalidating where Self == UIView.Invalidations.IntrinsicContent
 extension UIViewInvalidating where Self == UIView.Invalidations.Configuration { public static var configuration: Self { .init() } }
 
 extension UISegmentedControl { nonisolated public static var noSegment: Int { -1 } }
-extension UIViewControllerTransitionCoordinator {
-    @discardableResult public func animate(alongsideTransition animation: ((any UIViewControllerTransitionCoordinatorContext) -> Void)?) -> Bool { animate(alongsideTransition: animation, completion: nil) }
-}
 // Objective-C may let go of its block a little after the call, which `withoutActuallyEscaping` alone takes for an error. So the block
 // only knows where the closure is, and doesn't own it.
 @MainActor private func _borrowed(_ work: () -> Void, _ body: ((() -> Void)?) -> Void) {

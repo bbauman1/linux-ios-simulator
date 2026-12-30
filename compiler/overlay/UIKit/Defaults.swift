@@ -131,3 +131,6 @@ extension NSValue {
 extension CAFrameRateRange: @retroactive Equatable {
   public static func == (a: Self, b: Self) -> Bool { a.minimum == b.minimum && a.maximum == b.maximum && a.preferred == b.preferred }
 }
+extension UIViewControllerTransitionCoordinator {
+    @discardableResult public func animate(alongsideTransition animation: ((any UIViewControllerTransitionCoordinatorContext) -> Void)?) -> Bool { animate(alongsideTransition: animation, completion: nil) }
+}
