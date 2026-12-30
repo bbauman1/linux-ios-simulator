@@ -86,7 +86,7 @@ for name in WidgetKit Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do 
 clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 (swift_module _MapData Sources/_MapData -swift-version 6 -suppress-warnings -Xcc -fmodule-map-file=Sources/_MapData/module.modulemap "$objects/mapdata.o" -lz
  for name in CoreLocation Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
-for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
+for name in StoreKit BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
 swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
@@ -122,6 +122,7 @@ swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=S
 for job in $(jobs -p); do wait "$job"; done
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(tr '\n' ' ' < "$objects/failed")" >&2; exit 1; }
 # These need FoundationAdditions.
+swift_module UserNotifications Sources/UserNotifications -swift-version 6 &
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &

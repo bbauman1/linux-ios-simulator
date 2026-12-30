@@ -37,6 +37,8 @@ extension EnvironmentValues {
 public struct Glass: Equatable, Sendable {
     enum Kind { case regular, clear, frosted, lens, keyboard, identity }
     var kind: Kind, tint: Color? = nil, isInteractive = false, isEased = false
+    /// Below 1, it fades along with the button whose glass it is.
+    var opacity = 1.0
     public static let regular = Self(kind: .regular), clear = Self(kind: .clear)
     /// The system's own bars and fields. Their round ends ease into the long sides; those of `.capsule` in an app don't.
     static let bar = Self(kind: .regular, isEased: true)
@@ -177,7 +179,7 @@ private final class GlassItem: UnaryItem {
         }
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
-        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: isEased)]))
+        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: isEased)], opacity: glass.opacity))
         pane.clip = cut
         node.children.insert(pane, at: 0)
         return [node]

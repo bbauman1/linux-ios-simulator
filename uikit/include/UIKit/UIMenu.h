@@ -35,6 +35,7 @@ UIKIT_EXTERN UIMenuIdentifier const UIMenuFont, UIMenuTextSize, UIMenuTextColor,
 @interface UIMenu : UIMenuElement
 + (instancetype)menuWithChildren:(NSArray<UIMenuElement *> *)children;
 + (instancetype)menuWithTitle:(NSString *)title children:(NSArray<UIMenuElement *> *)children;
++ (instancetype)menuWithTitle:(NSString *)title subtitle:(nullable NSString *)subtitle image:(nullable UIImage *)image identifier:(nullable UIMenuIdentifier)identifier options:(UIMenuOptions)options children:(NSArray<UIMenuElement *> *)children;
 + (instancetype)menuWithTitle:(NSString *)title image:(nullable UIImage *)image identifier:(nullable UIMenuIdentifier)identifier options:(UIMenuOptions)options children:(NSArray<UIMenuElement *> *)children;
 @property(nonatomic, readonly) UIMenuIdentifier identifier;
 @property(nonatomic, readonly) UIMenuOptions options;

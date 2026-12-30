@@ -75,6 +75,7 @@ extension View {
     /// `.automatic` looks like `.hard` on iOS 27.2.
     nonisolated public func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View {
         transformEnvironment(\.softEdgeEffects) { if style == .soft { $0.formUnion(edges) } else { $0.subtract(edges) } }
+            .transformPreference(BarKey.self) { if edges.contains(.top) { $0.hasSoftEdge = style == .soft } }
     }
 }
 
