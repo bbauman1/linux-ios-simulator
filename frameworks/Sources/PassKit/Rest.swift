@@ -513,22 +513,15 @@ public enum PKAddPaymentPassStyle: Int, Sendable {
   case access = 1
   case payment = 0
 }
-open class PKTransitPassProperties: NSObject, @unchecked Sendable {
-  open var expirationDate: Date? = nil
+open class PKTransitPassProperties: PKStoredValuePassProperties, @unchecked Sendable {
   open var isInStation: Bool = false
-  open var isBlocked: Bool = false
-  open var isBlacklisted: Bool = false
   private var _transitBalance: NSDecimalNumber?; open var transitBalance: NSDecimalNumber { get { _transitBalance ?? _missing() } set { _transitBalance = newValue } }
   open var transitBalanceCurrencyCode: String = ""
 }
-open class PKSuicaPassProperties: NSObject, @unchecked Sendable {
-  open var isBlocked: Bool = false
-  open var isBlacklisted: Bool = false
+open class PKSuicaPassProperties: PKTransitPassProperties, @unchecked Sendable {
   open var isGreenCarTicketUsed: Bool = false
   open var isInShinkansenStation: Bool = false
-  open var isInStation: Bool = false
   private var _transitBalance: NSDecimalNumber?; open var transitBalance: NSDecimalNumber { get { _transitBalance ?? _missing() } set { _transitBalance = newValue } }
-  open var transitBalanceCurrencyCode: String = ""
   open var isBalanceAllowedForCommute: Bool = false
   open var isLowBalanceGateNotificationEnabled: Bool = false
   public convenience init?(for a: PKPass) { self.init() }

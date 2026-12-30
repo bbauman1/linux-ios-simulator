@@ -59,7 +59,7 @@ open class LARightStore: NSObject, @unchecked Sendable {
   open func removeRight(forIdentifier: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeRight(forIdentifier: forIdentifier, completion: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
   open func removeAllRights() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeAllRights(completion: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
 }
-open class LAPersistedRight: NSObject, @unchecked Sendable {
+open class LAPersistedRight: LARight, @unchecked Sendable {
   private var _key: LAPrivateKey?; open var key: LAPrivateKey { get { if let it = _key { return it }; let it: LAPrivateKey = LAPrivateKey(); _key = it; return it } set { _key = newValue } }
   private var _secret: LASecret?; open var secret: LASecret { get { if let it = _secret { return it }; let it: LASecret = LASecret(); _secret = it; return it } set { _secret = newValue } }
 }

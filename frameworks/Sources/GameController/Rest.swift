@@ -12,14 +12,14 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class GCControllerLiveInput: NSObject, @unchecked Sendable {
+open class GCControllerLiveInput: GCControllerInputState, @unchecked Sendable {
   open var unmapped: GCControllerLiveInput? = nil
   open func nextInputState() -> (any GCControllerInputState & GCDevicePhysicalInputStateDiff)? { _idle(); return nil }
   open func capture() -> GCControllerInputState { _idle(); return GCControllerInputState() }
 }
 open class GCControllerInputState: NSObject, @unchecked Sendable {
 }
-open class GCMouseInput: NSObject, @unchecked Sendable {
+open class GCMouseInput: GCPhysicalInputProfile, @unchecked Sendable {
   private var _leftButton: GCControllerButtonInput?; open var leftButton: GCControllerButtonInput { get { if let it = _leftButton { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _leftButton = it; return it } set { _leftButton = newValue } }
   open var rightButton: GCControllerButtonInput? = nil
   open var middleButton: GCControllerButtonInput? = nil
@@ -29,37 +29,38 @@ open class GCMouseInput: NSObject, @unchecked Sendable {
 extension GCExtendedGamepad {
   public func saveSnapshot() -> GCExtendedGamepadSnapshot { _idle(); return GCExtendedGamepadSnapshot() }
 }
-open class GCDualShockGamepad: NSObject, @unchecked Sendable {
+open class GCDualShockGamepad: GCExtendedGamepad, @unchecked Sendable {
   open var touchpadButton: GCControllerButtonInput! = nil
   open var touchpadPrimary: GCControllerDirectionPad! = nil
   open var touchpadSecondary: GCControllerDirectionPad! = nil
 }
-open class GCXboxGamepad: NSObject, @unchecked Sendable {
+open class GCXboxGamepad: GCExtendedGamepad, @unchecked Sendable {
   open var paddleButton1: GCControllerButtonInput? = nil
   open var paddleButton2: GCControllerButtonInput? = nil
   open var paddleButton3: GCControllerButtonInput? = nil
   open var paddleButton4: GCControllerButtonInput? = nil
   open var buttonShare: GCControllerButtonInput? = nil
 }
-open class GCDualSenseGamepad: NSObject, @unchecked Sendable {
+open class GCDualSenseGamepad: GCExtendedGamepad, @unchecked Sendable {
   private var _touchpadButton: GCControllerButtonInput?; open var touchpadButton: GCControllerButtonInput { get { if let it = _touchpadButton { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _touchpadButton = it; return it } set { _touchpadButton = newValue } }
   private var _touchpadPrimary: GCControllerDirectionPad?; open var touchpadPrimary: GCControllerDirectionPad { get { if let it = _touchpadPrimary { return it }; let it: GCControllerDirectionPad = GCControllerDirectionPad(); _touchpadPrimary = it; return it } set { _touchpadPrimary = newValue } }
   private var _touchpadSecondary: GCControllerDirectionPad?; open var touchpadSecondary: GCControllerDirectionPad { get { if let it = _touchpadSecondary { return it }; let it: GCControllerDirectionPad = GCControllerDirectionPad(); _touchpadSecondary = it; return it } set { _touchpadSecondary = newValue } }
-  private var _leftTrigger: GCDualSenseAdaptiveTrigger?; open var leftTrigger: GCDualSenseAdaptiveTrigger { get { if let it = _leftTrigger { return it }; let it: GCDualSenseAdaptiveTrigger = GCDualSenseAdaptiveTrigger(); _leftTrigger = it; return it } set { _leftTrigger = newValue } }
-  private var _rightTrigger: GCDualSenseAdaptiveTrigger?; open var rightTrigger: GCDualSenseAdaptiveTrigger { get { if let it = _rightTrigger { return it }; let it: GCDualSenseAdaptiveTrigger = GCDualSenseAdaptiveTrigger(); _rightTrigger = it; return it } set { _rightTrigger = newValue } }
+  open override var leftTrigger: GCDualSenseAdaptiveTrigger { triggers.0 as! GCDualSenseAdaptiveTrigger }
+  open override var rightTrigger: GCDualSenseAdaptiveTrigger { triggers.1 as! GCDualSenseAdaptiveTrigger }
+  override class func makeTrigger() -> GCControllerButtonInput { GCDualSenseAdaptiveTrigger() }
 }
 extension GCMicroGamepad {
   public func setStateFrom(_ a: GCMicroGamepad) { _idle() }
   public func saveSnapshot() -> GCMicroGamepadSnapshot { _idle(); return GCMicroGamepadSnapshot() }
 }
-open class GCDirectionalGamepad: NSObject, @unchecked Sendable {
+open class GCDirectionalGamepad: GCMicroGamepad, @unchecked Sendable {
 }
 extension GCControllerElement { public enum SystemGestureState: Int, Sendable {
   case enabled = 0
   case alwaysReceive = 1
   case disabled = 2
 } }
-open class GCControllerTouchpad: NSObject, @unchecked Sendable {
+open class GCControllerTouchpad: GCControllerElement, @unchecked Sendable {
   private var _touchSurface: GCControllerDirectionPad?; open var touchSurface: GCControllerDirectionPad { get { if let it = _touchSurface { return it }; let it: GCControllerDirectionPad = GCControllerDirectionPad(); _touchSurface = it; return it } set { _touchSurface = newValue } }
   private var _button: GCControllerButtonInput?; open var button: GCControllerButtonInput { get { if let it = _button { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _button = it; return it } set { _button = newValue } }
   open var touchState: GCControllerTouchpad.TouchState = .up
@@ -71,9 +72,9 @@ extension GCControllerTouchpad { public enum TouchState: Int, Sendable {
   case down = 1
   case moving = 2
 } }
-open class GCDeviceCursor: NSObject, @unchecked Sendable {
+open class GCDeviceCursor: GCControllerDirectionPad, @unchecked Sendable {
 }
-open class GCDualSenseAdaptiveTrigger: NSObject, @unchecked Sendable {
+open class GCDualSenseAdaptiveTrigger: GCControllerButtonInput, @unchecked Sendable {
   open var mode: GCDualSenseAdaptiveTrigger.Mode = .off
   open var armPosition: Float = 0
   public static var discretePositionCount: Int { 0 }
@@ -516,7 +517,7 @@ extension GCPressedStateInput {
   public var pressedDidChangeHandler: ((any GCPhysicalInputElement, any GCPressedStateInput, Bool) -> Void)? { nil }
   public var sources: Set<AnyHashable> { [] }
 }
-open class GCRacingWheelInput: NSObject, @unchecked Sendable {
+open class GCRacingWheelInput: GCRacingWheelInputState, @unchecked Sendable {
   open func capture() -> GCRacingWheelInputState { _idle(); return GCRacingWheelInputState() }
   open func nextInputState() -> (any GCRacingWheelInputState & GCDevicePhysicalInputStateDiff)? { _idle(); return nil }
 }
@@ -608,7 +609,7 @@ extension GCLinearInput {
   public var sources: Set<AnyHashable> { [] }
   public var physicalExtents: (any GCPhysicalInputExtents)? { nil }
 }
-open class GCGamepad: NSObject, @unchecked Sendable {
+open class GCGamepad: GCPhysicalInputProfile, @unchecked Sendable {
   open var controller: GCController? = nil
   private var _leftShoulder: GCControllerButtonInput?; open var leftShoulder: GCControllerButtonInput { get { if let it = _leftShoulder { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _leftShoulder = it; return it } set { _leftShoulder = newValue } }
   private var _rightShoulder: GCControllerButtonInput?; open var rightShoulder: GCControllerButtonInput { get { if let it = _rightShoulder { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _rightShoulder = it; return it } set { _rightShoulder = newValue } }
@@ -619,7 +620,7 @@ open class GCGamepad: NSObject, @unchecked Sendable {
   private var _buttonY: GCControllerButtonInput?; open var buttonY: GCControllerButtonInput { get { if let it = _buttonY { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _buttonY = it; return it } set { _buttonY = newValue } }
   open func saveSnapshot() -> GCGamepadSnapshot { _idle(); return GCGamepadSnapshot() }
 }
-open class GCExtendedGamepadSnapshot: NSObject, @unchecked Sendable {
+open class GCExtendedGamepadSnapshot: GCExtendedGamepad, @unchecked Sendable {
   open var snapshotData: Data = Data()
   public convenience init(snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
   public convenience init(controller: GCController, snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
@@ -644,7 +645,7 @@ public struct GCExtendedGamepadSnapShotDataV100: @unchecked Sendable {
   public init() {  }
   public init(version: UInt16, size: UInt16, dpadX: Float, dpadY: Float, buttonA: Float, buttonB: Float, buttonX: Float, buttonY: Float, leftShoulder: Float, rightShoulder: Float, leftThumbstickX: Float, leftThumbstickY: Float, rightThumbstickX: Float, rightThumbstickY: Float, leftTrigger: Float, rightTrigger: Float) { self.version = version; self.size = size; self.dpadX = dpadX; self.dpadY = dpadY; self.buttonA = buttonA; self.buttonB = buttonB; self.buttonX = buttonX; self.buttonY = buttonY; self.leftShoulder = leftShoulder; self.rightShoulder = rightShoulder; self.leftThumbstickX = leftThumbstickX; self.leftThumbstickY = leftThumbstickY; self.rightThumbstickX = rightThumbstickX; self.rightThumbstickY = rightThumbstickY; self.leftTrigger = leftTrigger; self.rightTrigger = rightTrigger }
 }
-open class GCGamepadSnapshot: NSObject, @unchecked Sendable {
+open class GCGamepadSnapshot: GCGamepad, @unchecked Sendable {
   open var snapshotData: Data = Data()
   public convenience init(snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
   public convenience init(controller: GCController, snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
@@ -663,7 +664,7 @@ public struct GCGamepadSnapShotDataV100: @unchecked Sendable {
   public init() {  }
   public init(version: UInt16, size: UInt16, dpadX: Float, dpadY: Float, buttonA: Float, buttonB: Float, buttonX: Float, buttonY: Float, leftShoulder: Float, rightShoulder: Float) { self.version = version; self.size = size; self.dpadX = dpadX; self.dpadY = dpadY; self.buttonA = buttonA; self.buttonB = buttonB; self.buttonX = buttonX; self.buttonY = buttonY; self.leftShoulder = leftShoulder; self.rightShoulder = rightShoulder }
 }
-open class GCMicroGamepadSnapshot: NSObject, @unchecked Sendable {
+open class GCMicroGamepadSnapshot: GCMicroGamepad, @unchecked Sendable {
   open var snapshotData: Data = Data()
   public convenience init(snapshotData: Data) { self.init(); self.snapshotData = snapshotData }
   public convenience init(controller: GCController, snapshotData: Data) { self.init(); self.snapshotData = snapshotData }

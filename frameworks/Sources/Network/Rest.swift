@@ -664,7 +664,7 @@ extension NetworkChannel { public enum State: Sendable {
   case setup
   case waiting(NWError)
 } }
-open class NetworkConnection: NSObject, @unchecked Sendable {
+open class NetworkConnection: NetworkChannel, @unchecked Sendable {
   private var _applicationError: NWProtocolQUIC.ApplicationError?; open var applicationError: NWProtocolQUIC.ApplicationError { get { _applicationError ?? _missing() } set { _applicationError = newValue } }
   open var currentPath: NWPath? = nil
   open var keepalive: NWProtocolQUIC.Metadata.KeepAliveBehavior = .on

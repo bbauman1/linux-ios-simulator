@@ -657,13 +657,13 @@ extension ASExportedCredentialData { public enum FormatVersion: Sendable {
 open class ASCredentialImportManager: NSObject, @unchecked Sendable {
   open func importCredentials(token: UUID) async throws -> ASExportedCredentialData { throw _unavailable() }
 }
-open class ASAuthorizationSingleSignOnProvider: NSObject, @unchecked Sendable {
+open class ASAuthorizationSingleSignOnProvider: NSObject, ASAuthorizationProvider, @unchecked Sendable {
   open var canPerformAuthorization: Bool = false
   open var url: URL = URL(fileURLWithPath: "/")
-  public convenience init(identityProvider: URL) { self.init() }
-  open func createRequest() -> ASAuthorizationSingleSignOnRequest { ASAuthorizationSingleSignOnRequest() }
+  public convenience init(identityProvider: URL) { self.init(); url = identityProvider }
+  open func createRequest() -> ASAuthorizationSingleSignOnRequest { ASAuthorizationSingleSignOnRequest(provider: self) }
 }
-open class ASAuthorizationSingleSignOnRequest: NSObject, @unchecked Sendable {
+open class ASAuthorizationSingleSignOnRequest: ASAuthorizationOpenIDRequest, @unchecked Sendable {
   open var isUserInterfaceEnabled: Bool = false
   open var authorizationOptions: [URLQueryItem] = []
 }
@@ -914,13 +914,13 @@ open class ASAccountAuthenticationModificationController: NSObject, @unchecked S
   open weak var delegate: (any ASAccountAuthenticationModificationControllerDelegate)? = nil
   open func perform(_ a: ASAccountAuthenticationModificationRequest) {  }
 }
-open class ASAccountAuthenticationModificationReplacePasswordWithSignInWithAppleRequest: NSObject, @unchecked Sendable {
+open class ASAccountAuthenticationModificationReplacePasswordWithSignInWithAppleRequest: ASAccountAuthenticationModificationRequest, @unchecked Sendable {
   open var user: String = ""
   private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = _missing(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
   open var userInfo: [AnyHashable : Any]? = nil
   public convenience init(user: String, serviceIdentifier: ASCredentialServiceIdentifier, userInfo: [AnyHashable : Any]? = nil) { self.init(); self.user = user; self.serviceIdentifier = serviceIdentifier; self.userInfo = userInfo }
 }
-open class ASAccountAuthenticationModificationUpgradePasswordToStrongPasswordRequest: NSObject, @unchecked Sendable {
+open class ASAccountAuthenticationModificationUpgradePasswordToStrongPasswordRequest: ASAccountAuthenticationModificationRequest, @unchecked Sendable {
   open var user: String = ""
   private var _serviceIdentifier: ASCredentialServiceIdentifier?; open var serviceIdentifier: ASCredentialServiceIdentifier { get { if let it = _serviceIdentifier { return it }; let it: ASCredentialServiceIdentifier = _missing(); _serviceIdentifier = it; return it } set { _serviceIdentifier = newValue } }
   open var userInfo: [AnyHashable : Any]? = nil

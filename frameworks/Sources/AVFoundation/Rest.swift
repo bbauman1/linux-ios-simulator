@@ -135,20 +135,15 @@ extension AVAsynchronousKeyValueLoading {
 }
 open class AVAnyAsyncProperty: NSObject, @unchecked Sendable {
 }
-open class AVFragmentedAsset: NSObject, @unchecked Sendable {
+open class AVFragmentedAsset: AVURLAsset, @unchecked Sendable {
   open var tracks: [AVFragmentedAssetTrack] = []
   public convenience init(URL: URL, options: [String : Any]? = nil) { self.init() }
-  open func loadTrack(withTrackID: CMPersistentTrackID, completionHandler: @escaping (AVFragmentedAssetTrack?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   open func loadTracks(withMediaType: AVMediaType, completionHandler: @escaping ([AVFragmentedAssetTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func loadTracks(withMediaCharacteristic: AVMediaCharacteristic, completionHandler: @escaping ([AVFragmentedAssetTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   open func track(withTrackID: CMPersistentTrackID) -> AVFragmentedAssetTrack? { _idle(); return nil }
   open func tracks(withMediaType: AVMediaType) -> [AVFragmentedAssetTrack] { _idle(); return [] }
-  open func tracks(withMediaCharacteristic: AVMediaCharacteristic) -> [AVFragmentedAssetTrack] { _idle(); return [] }
-  open func loadTrack(withTrackID: CMPersistentTrackID) async throws -> AVFragmentedAssetTrack { try await withCheckedThrowingContinuation { (done: CheckedContinuation<AVFragmentedAssetTrack, any Error>) in loadTrack(withTrackID: withTrackID, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   open func loadTracks(withMediaType: AVMediaType) async throws -> [AVFragmentedAssetTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVFragmentedAssetTrack], any Error>) in loadTracks(withMediaType: withMediaType, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func loadTracks(withMediaCharacteristic: AVMediaCharacteristic) async throws -> [AVFragmentedAssetTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVFragmentedAssetTrack], any Error>) in loadTracks(withMediaCharacteristic: withMediaCharacteristic, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
-open class AVFragmentedAssetTrack: NSObject, @unchecked Sendable {
+open class AVFragmentedAssetTrack: AVAssetTrack, @unchecked Sendable {
 }
 open class AVFragmentedAssetMinder: NSObject, @unchecked Sendable {
   open var mindingInterval: TimeInterval = 0
@@ -224,7 +219,7 @@ open class AVAssetTrackPlan: NSObject, @unchecked Sendable {
   private var _assemblyTrackID: CMPersistentTrackID?; open var assemblyTrackID: CMPersistentTrackID { get { _assemblyTrackID ?? _missing() } set { _assemblyTrackID = newValue } }
   public convenience init(mediaType: AVMediaType, segmentConfigurations: [AVPlannedSegmentConfiguration], assemblyTrackID: CMPersistentTrackID) { self.init(); self.mediaType = mediaType; self.segmentConfigurations = segmentConfigurations; self.assemblyTrackID = assemblyTrackID }
 }
-open class AVAssetVideoTrackPlan: NSObject, @unchecked Sendable {
+open class AVAssetVideoTrackPlan: AVAssetTrackPlan, @unchecked Sendable {
   private var _videoCodecType: AVVideoCodecType?; open var videoCodecType: AVVideoCodecType { get { _videoCodecType ?? _missing() } set { _videoCodecType = newValue } }
   public convenience init(videoCodecType: AVVideoCodecType, encoderSpecification: [String : any Sendable]? = nil, mediaType: AVMediaType, segmentConfigurations: [AVPlannedVideoSegmentConfiguration], assemblyTrackID: CMPersistentTrackID) { self.init(); self.videoCodecType = videoCodecType }
 }
@@ -232,7 +227,7 @@ open class AVPlannedSegmentConfiguration: NSObject, @unchecked Sendable {
   open var duration: CMTime = .invalid
   public convenience init(duration: CMTime) { self.init(); self.duration = duration }
 }
-open class AVPlannedVideoSegmentConfiguration: NSObject, @unchecked Sendable {
+open class AVPlannedVideoSegmentConfiguration: AVPlannedSegmentConfiguration, @unchecked Sendable {
   open var frameCount: Int = 0
   public convenience init(numberOfFrames: Int, duration: CMTime) { self.init() }
 }
@@ -243,7 +238,7 @@ open class AVPlannedSegmentWritingRequest: NSObject, @unchecked Sendable {
   private var _assemblyTrackID: CMPersistentTrackID?; open var assemblyTrackID: CMPersistentTrackID { get { _assemblyTrackID ?? _missing() } set { _assemblyTrackID = newValue } }
   open var clientStateToRestore: Data? = nil
 }
-open class AVPlannedVideoSegmentWritingRequest: NSObject, @unchecked Sendable {
+open class AVPlannedVideoSegmentWritingRequest: AVPlannedSegmentWritingRequest, @unchecked Sendable {
   open var frameCount: Int = 0
   open func makeResumableWriterInput(for a: AVMediaType, outputSettings: [String : any Sendable]? = nil, sourceFormatHint: CMFormatDescription? = nil) throws -> AVAssetWriterInput { throw _unavailable() }
 }
@@ -273,7 +268,7 @@ extension AVAssetReaderOutput { open class RandomAccessController: NSObject, @un
 } }
 extension AVAssetReaderOutput { public protocol SupportedPayload {
 } }
-open class AVAssetReaderSampleReferenceOutput: NSObject, @unchecked Sendable {
+open class AVAssetReaderSampleReferenceOutput: AVAssetReaderOutput, @unchecked Sendable {
 }
 open class AVAssetReaderOutputMetadataAdaptor: NSObject, @unchecked Sendable {
   open func nextTimedMetadataGroup() -> AVTimedMetadataGroup? { _idle(); return nil }
@@ -405,7 +400,7 @@ open class AVAssetWriterInputTaggedPixelBufferGroupAdaptor: NSObject, @unchecked
 open class AVAssetWriterInputMetadataAdaptor: NSObject, @unchecked Sendable {
   open func append(_ a: AVTimedMetadataGroup) -> Bool { _idle(); return false }
 }
-open class AVAssetWriterInputGroup: NSObject, @unchecked Sendable {
+open class AVAssetWriterInputGroup: AVMediaSelectionGroup, @unchecked Sendable {
   open var inputs: [AVAssetWriterInput] = []
   open var defaultInput: AVAssetWriterInput? = nil
   public convenience init(inputs: [AVAssetWriterInput], defaultInput: AVAssetWriterInput? = nil) { self.init(); self.inputs = inputs; self.defaultInput = defaultInput }
@@ -479,12 +474,9 @@ extension AVCaption { public enum TextCombine: Int, Sendable {
   case threeDigits = 3
   case fourDigits = 4
 } }
-open class AVMutableCaption: NSObject, @unchecked Sendable {
-  open var text: String = ""
+open class AVMutableCaption: AVCaption, @unchecked Sendable {
   private var _timeRange: CMTimeRange?; open var timeRange: CMTimeRange { get { if let it = _timeRange { return it }; let it: CMTimeRange = CMTimeRange(start: .zero, duration: .zero); _timeRange = it; return it } set { _timeRange = newValue } }
   private var _region: AVCaptionRegion?; open var region: AVCaptionRegion { get { if let it = _region { return it }; let it: AVCaptionRegion = AVCaptionRegion(); _region = it; return it } set { _region = newValue } }
-  open var textAlignment: AVCaption.TextAlignment = .start
-  open var animation: AVCaption.Animation = .none
   open func setFontStyle(_ a: AVCaption.FontStyle, in b: NSRange) { _idle() }
   open func removeFontStyle(in a: NSRange) { _idle() }
   open func setFontWeight(_ a: AVCaption.FontWeight, in b: NSRange) { _idle() }
@@ -550,12 +542,9 @@ extension AVCaptionRegion { public enum WritingMode: Int, Sendable {
   case leftToRightAndTopToBottom = 0
   case topToBottomAndRightToLeft = 2
 } }
-open class AVMutableCaptionRegion: NSObject, @unchecked Sendable {
+open class AVMutableCaptionRegion: AVCaptionRegion, @unchecked Sendable {
   private var _origin: AVCaptionPoint?; open var origin: AVCaptionPoint { get { if let it = _origin { return it }; let it: AVCaptionPoint = AVCaptionPoint(); _origin = it; return it } set { _origin = newValue } }
   private var _size: AVCaptionSize?; open var size: AVCaptionSize { get { if let it = _size { return it }; let it: AVCaptionSize = AVCaptionSize(); _size = it; return it } set { _size = newValue } }
-  open var displayAlignment: AVCaptionRegion.DisplayAlignment = .before
-  open var scroll: AVCaptionRegion.Scroll = .none
-  open var writingMode: AVCaptionRegion.WritingMode = .leftToRightAndTopToBottom
   public convenience init(identifier: String) { self.init() }
 }
 open class AVCaptionGroup: NSObject, @unchecked Sendable {
@@ -630,7 +619,7 @@ extension AVCaptionConversionAdjustment { public struct AdjustmentType: RawRepre
   public init(rawValue: String) { self.rawValue = rawValue }
   public static let timeRange = AdjustmentType(rawValue: "AVCaptionConversionAdjustmentTypeTimeRange")
 } }
-open class AVCaptionConversionTimeRangeAdjustment: NSObject, @unchecked Sendable {
+open class AVCaptionConversionTimeRangeAdjustment: AVCaptionConversionAdjustment, @unchecked Sendable {
   open var startTimeOffset: CMTime = .invalid
   open var durationOffset: CMTime = .invalid
 }
@@ -831,7 +820,7 @@ open class AVCoordinatedPlaybackParticipant: NSObject, @unchecked Sendable {
   open var isReadyToPlay: Bool = false
   open var suspensionReasons: [AVCoordinatedPlaybackSuspension.Reason] = []
 }
-open class AVPlayerPlaybackCoordinator: NSObject, @unchecked Sendable {
+open class AVPlayerPlaybackCoordinator: AVPlaybackCoordinator, @unchecked Sendable {
   open var player: AVPlayer? = nil
   open weak var delegate: (any AVPlayerPlaybackCoordinatorDelegate)? = nil
   open var playbackCoordinationMedium: AVPlaybackCoordinationMedium? = nil
@@ -845,7 +834,7 @@ extension AVPlayerPlaybackCoordinatorDelegate {
   public func playbackCoordinator(_ a: AVPlayerPlaybackCoordinator, identifierFor: AVPlayerItem) -> String { "" }
   public func playbackCoordinator(_ a: AVPlayerPlaybackCoordinator, interstitialTimeRangesFor: AVPlayerItem) -> [NSValue] { [] }
 }
-open class AVDelegatingPlaybackCoordinator: NSObject, @unchecked Sendable {
+open class AVDelegatingPlaybackCoordinator: AVPlaybackCoordinator, @unchecked Sendable {
   open var currentItemIdentifier: String? = nil
   open var playbackControlDelegate: (any AVPlaybackCoordinatorPlaybackControlDelegate)? = nil
   public convenience init(playbackControlDelegate: any AVPlaybackCoordinatorPlaybackControlDelegate) { self.init() }
@@ -880,22 +869,22 @@ open class AVDelegatingPlaybackCoordinatorPlaybackControlCommand: NSObject, @unc
   open var expectedCurrentItemIdentifier: String = ""
   open var originator: AVCoordinatedPlaybackParticipant? = nil
 }
-open class AVDelegatingPlaybackCoordinatorPlayCommand: NSObject, @unchecked Sendable {
+open class AVDelegatingPlaybackCoordinatorPlayCommand: AVDelegatingPlaybackCoordinatorPlaybackControlCommand, @unchecked Sendable {
   open var rate: Float = 0
   open var itemTime: CMTime = .invalid
   open var hostClockTime: CMTime = .invalid
 }
-open class AVDelegatingPlaybackCoordinatorPauseCommand: NSObject, @unchecked Sendable {
+open class AVDelegatingPlaybackCoordinatorPauseCommand: AVDelegatingPlaybackCoordinatorPlaybackControlCommand, @unchecked Sendable {
   open var shouldBufferInAnticipationOfPlayback: Bool = false
   open var anticipatedPlaybackRate: Float = 0
 }
-open class AVDelegatingPlaybackCoordinatorSeekCommand: NSObject, @unchecked Sendable {
+open class AVDelegatingPlaybackCoordinatorSeekCommand: AVDelegatingPlaybackCoordinatorPlaybackControlCommand, @unchecked Sendable {
   open var shouldBufferInAnticipationOfPlayback: Bool = false
   open var anticipatedPlaybackRate: Float = 0
   open var itemTime: CMTime = .invalid
   open var completionDueDate: Date? = nil
 }
-open class AVDelegatingPlaybackCoordinatorBufferingCommand: NSObject, @unchecked Sendable {
+open class AVDelegatingPlaybackCoordinatorBufferingCommand: AVDelegatingPlaybackCoordinatorPlaybackControlCommand, @unchecked Sendable {
   open var anticipatedPlaybackRate: Float = 0
   open var completionDueDate: Date? = nil
 }
@@ -944,7 +933,7 @@ open class AVMediaSelectionOption: NSObject, @unchecked Sendable {
   open func associatedMediaSelectionOption(in a: AVMediaSelectionGroup) -> AVMediaSelectionOption? { _idle(); return nil }
   open func propertyList() -> Any { _idle(); return () }
 }
-open class AVMutableMediaSelection: NSObject, @unchecked Sendable {
+open class AVMutableMediaSelection: AVMediaSelection, @unchecked Sendable {
   open func select(_ a: AVMediaSelectionOption?, in b: AVMediaSelectionGroup) { _idle() }
 }
 open class AVPlayerMediaSelectionCriteria: NSObject, @unchecked Sendable {
@@ -1019,8 +1008,7 @@ extension AVPlayerInterstitialEvent { public enum SkippableEventState: Int, Send
   case notSkippable = 0
   case notYetEligible = 1
 } }
-open class AVPlayerInterstitialEventController: NSObject, @unchecked Sendable {
-  open var events: [AVPlayerInterstitialEvent]! = nil
+open class AVPlayerInterstitialEventController: AVPlayerInterstitialEventMonitor, @unchecked Sendable {
   open var localizedStringsBundle: Bundle? = nil
   open var localizedStringsTableName: String? = nil
   public convenience init(primaryPlayer: AVPlayer) { self.init() }
@@ -1134,11 +1122,11 @@ open class AVMetricEvent: NSObject, @unchecked Sendable {
   open var mediaTime: CMTime = .invalid
   open var sessionID: String? = nil
 }
-open class AVMetricErrorEvent: NSObject, @unchecked Sendable {
+open class AVMetricErrorEvent: AVMetricEvent, @unchecked Sendable {
   private var _error: (any Error)?; open var error: any Error { get { _error ?? _missing() } set { _error = newValue } }
   open var didRecover: Bool = false
 }
-open class AVMetricMediaResourceRequestEvent: NSObject, @unchecked Sendable {
+open class AVMetricMediaResourceRequestEvent: AVMetricEvent, @unchecked Sendable {
   open var byteRange: NSRange = NSRange()
   open var errorEvent: AVMetricErrorEvent? = nil
   open var networkTransactionMetrics: URLSessionTaskMetrics? = nil
@@ -1150,13 +1138,13 @@ open class AVMetricMediaResourceRequestEvent: NSObject, @unchecked Sendable {
   open var url: URL? = nil
   open var wasReadFromCache: Bool = false
 }
-open class AVMetricContentKeyRequestEvent: NSObject, @unchecked Sendable {
+open class AVMetricContentKeyRequestEvent: AVMetricEvent, @unchecked Sendable {
   private var _contentKeySpecifier: AVContentKeySpecifier?; open var contentKeySpecifier: AVContentKeySpecifier { get { if let it = _contentKeySpecifier { return it }; let it: AVContentKeySpecifier = AVContentKeySpecifier(); _contentKeySpecifier = it; return it } set { _contentKeySpecifier = newValue } }
   open var isClientInitiated: Bool = false
   open var mediaResourceRequestEvent: AVMetricMediaResourceRequestEvent? = nil
   private var _mediaType: AVMediaType?; open var mediaType: AVMediaType { get { _mediaType ?? _missing() } set { _mediaType = newValue } }
 }
-open class AVMetricHLSMediaSegmentRequestEvent: NSObject, @unchecked Sendable {
+open class AVMetricHLSMediaSegmentRequestEvent: AVMetricEvent, @unchecked Sendable {
   open var byteRange: NSRange = NSRange()
   open var indexFileURL: URL = URL(fileURLWithPath: "/")
   open var isMapSegment: Bool = false
@@ -1165,13 +1153,13 @@ open class AVMetricHLSMediaSegmentRequestEvent: NSObject, @unchecked Sendable {
   open var segmentDuration: TimeInterval = 0
   open var url: URL? = nil
 }
-open class AVMetricHLSPlaylistRequestEvent: NSObject, @unchecked Sendable {
+open class AVMetricHLSPlaylistRequestEvent: AVMetricEvent, @unchecked Sendable {
   open var isMultivariantPlaylist: Bool = false
   open var mediaResourceRequestEvent: AVMetricMediaResourceRequestEvent? = nil
   private var _mediaType: AVMediaType?; open var mediaType: AVMediaType { get { _mediaType ?? _missing() } set { _mediaType = newValue } }
   open var url: URL? = nil
 }
-open class AVMetricPlayerItemVariantSwitchStartEvent: NSObject, @unchecked Sendable {
+open class AVMetricPlayerItemVariantSwitchStartEvent: AVMetricEvent, @unchecked Sendable {
   open var fromVariant: AVAssetVariant? = nil
   open var loadedTimeRanges: [CMTimeRange] = []
   private var _toVariant: AVAssetVariant?; open var toVariant: AVAssetVariant { get { if let it = _toVariant { return it }; let it: AVAssetVariant = AVAssetVariant(); _toVariant = it; return it } set { _toVariant = newValue } }
@@ -1179,7 +1167,7 @@ open class AVMetricPlayerItemVariantSwitchStartEvent: NSObject, @unchecked Senda
   private var _videoRendition: AVMetricMediaRendition?; open var videoRendition: AVMetricMediaRendition { get { if let it = _videoRendition { return it }; let it: AVMetricMediaRendition = AVMetricMediaRendition(); _videoRendition = it; return it } set { _videoRendition = newValue } }
   private var _subtitleRendition: AVMetricMediaRendition?; open var subtitleRendition: AVMetricMediaRendition { get { if let it = _subtitleRendition { return it }; let it: AVMetricMediaRendition = AVMetricMediaRendition(); _subtitleRendition = it; return it } set { _subtitleRendition = newValue } }
 }
-open class AVMetricPlayerItemVariantSwitchEvent: NSObject, @unchecked Sendable {
+open class AVMetricPlayerItemVariantSwitchEvent: AVMetricEvent, @unchecked Sendable {
   open var didSucceed: Bool = false
   open var fromVariant: AVAssetVariant? = nil
   open var loadedTimeRanges: [CMTimeRange] = []
@@ -1192,19 +1180,19 @@ open class AVMetricMediaRendition: NSObject, @unchecked Sendable {
   open var stableID: String? = nil
   open var url: URL? = nil
 }
-open class AVMetricPlayerItemStallEvent: NSObject, @unchecked Sendable {
+open class AVMetricPlayerItemStallEvent: AVMetricPlayerItemRateChangeEvent, @unchecked Sendable {
 }
-open class AVMetricPlayerItemLikelyToKeepUpEvent: NSObject, @unchecked Sendable {
+open class AVMetricPlayerItemLikelyToKeepUpEvent: AVMetricEvent, @unchecked Sendable {
   open var loadedTimeRanges: [CMTimeRange] = []
   open var timeTaken: TimeInterval = 0
   open var variant: AVAssetVariant? = nil
 }
-open class AVMetricPlayerItemInitialLikelyToKeepUpEvent: NSObject, @unchecked Sendable {
+open class AVMetricPlayerItemInitialLikelyToKeepUpEvent: AVMetricPlayerItemLikelyToKeepUpEvent, @unchecked Sendable {
   open var contentKeyRequestEvents: [AVMetricContentKeyRequestEvent] = []
   open var mediaSegmentRequestEvents: [AVMetricHLSMediaSegmentRequestEvent] = []
   open var playlistRequestEvents: [AVMetricHLSPlaylistRequestEvent] = []
 }
-open class AVMetricPlayerItemPlaybackSummaryEvent: NSObject, @unchecked Sendable {
+open class AVMetricPlayerItemPlaybackSummaryEvent: AVMetricEvent, @unchecked Sendable {
   open var errorEvent: AVMetricErrorEvent? = nil
   open var mediaResourceRequestCount: Int = 0
   open var playbackDuration: Int = 0
@@ -1216,24 +1204,24 @@ open class AVMetricPlayerItemPlaybackSummaryEvent: NSObject, @unchecked Sendable
   open var timeWeightedPeakBitrate: Int = 0
   open var variantSwitchCount: Int = 0
 }
-open class AVMetricPlayerItemRateChangeEvent: NSObject, @unchecked Sendable {
+open class AVMetricPlayerItemRateChangeEvent: AVMetricEvent, @unchecked Sendable {
   open var previousRate: Double = 0
   open var rate: Double = 0
   open var variant: AVAssetVariant? = nil
 }
-open class AVMetricPlayerItemSeekDidCompleteEvent: NSObject, @unchecked Sendable {
+open class AVMetricPlayerItemSeekDidCompleteEvent: AVMetricPlayerItemRateChangeEvent, @unchecked Sendable {
   open var didSeekInBuffer: Bool = false
 }
-open class AVMetricPlayerItemSeekEvent: NSObject, @unchecked Sendable {
+open class AVMetricPlayerItemSeekEvent: AVMetricPlayerItemRateChangeEvent, @unchecked Sendable {
 }
 public enum AVMetricPlaybackMode: Int, Sendable {
   case local = 0
   case airPlayVideo = 1
 }
-open class AVMetricPlaybackModeSwitchEvent: NSObject, @unchecked Sendable {
+open class AVMetricPlaybackModeSwitchEvent: AVMetricEvent, @unchecked Sendable {
   open var mode: AVMetricPlaybackMode = .local
 }
-open class AVMetricDownloadSummaryEvent: NSObject, @unchecked Sendable {
+open class AVMetricDownloadSummaryEvent: AVMetricEvent, @unchecked Sendable {
   open var downloadDuration: TimeInterval = 0
   open var bytesDownloadedCount: Int = 0
   open var mediaResourceRequestCount: Int = 0
@@ -1246,25 +1234,20 @@ open class AVMetadataGroup: NSObject, @unchecked Sendable {
   open var uniqueID: String? = nil
   open var classifyingLabel: String? = nil
 }
-open class AVMutableTimedMetadataGroup: NSObject, @unchecked Sendable {
-  open var items: [AVMetadataItem] = []
+open class AVMutableTimedMetadataGroup: AVTimedMetadataGroup, @unchecked Sendable {
   private var _timeRange: CMTimeRange?; open var timeRange: CMTimeRange { get { if let it = _timeRange { return it }; let it: CMTimeRange = CMTimeRange(start: .zero, duration: .zero); _timeRange = it; return it } set { _timeRange = newValue } }
 }
-open class AVDateRangeMetadataGroup: NSObject, @unchecked Sendable {
-  open var items: [AVMetadataItem] = []
+open class AVDateRangeMetadataGroup: AVMetadataGroup, @unchecked Sendable {
   open var startDate: Date = Date(timeIntervalSince1970: 0)
   open var endDate: Date? = nil
   public convenience init(items: [AVMetadataItem], start: Date, end: Date? = nil) { self.init(); self.items = items }
   public convenience init(items: [AVMetadataItem], startDate: Date, endDate: Date? = nil) { self.init(); self.items = items; self.startDate = startDate; self.endDate = endDate }
 }
-open class AVMutableDateRangeMetadataGroup: NSObject, @unchecked Sendable {
-  open var items: [AVMetadataItem] = []
-  open var startDate: Date = Date(timeIntervalSince1970: 0)
-  open var endDate: Date? = nil
+open class AVMutableDateRangeMetadataGroup: AVDateRangeMetadataGroup, @unchecked Sendable {
 }
 open class AVPlayerItemMediaDataCollector: NSObject, @unchecked Sendable {
 }
-open class AVPlayerItemMetadataCollector: NSObject, @unchecked Sendable {
+open class AVPlayerItemMetadataCollector: AVPlayerItemMediaDataCollector, @unchecked Sendable {
   open weak var delegate: (any AVPlayerItemMetadataCollectorPushDelegate)? = nil
   open var delegateQueue: DispatchQueue? = nil
   public convenience init(identifiers: [String]? = nil, classifyingLabels: [String]? = nil) { self.init() }
@@ -1301,7 +1284,7 @@ open class AVVideoOutputSpecification: NSObject, @unchecked Sendable {
   open func setOutputSettings(_ a: [String : any Sendable]?, for b: [CMTag]) { _idle() }
   open func setOutputPixelBufferAttributes(_ a: [String : Any]?, for b: [CMTag]) { _idle() }
 }
-open class AVPlayerItemLegibleOutput: NSObject, @unchecked Sendable {
+open class AVPlayerItemLegibleOutput: AVPlayerItemOutput, @unchecked Sendable {
   private var _textStylingResolution: AVPlayerItemLegibleOutput.TextStylingResolution?; open var textStylingResolution: AVPlayerItemLegibleOutput.TextStylingResolution { get { _textStylingResolution ?? _missing() } set { _textStylingResolution = newValue } }
   open weak var delegate: (any AVPlayerItemLegibleOutputPushDelegate)? = nil
   open var advanceIntervalForDelegateInvocation: TimeInterval = 0
@@ -1321,7 +1304,7 @@ public protocol AVPlayerItemLegibleOutputPushDelegate: NSObjectProtocol {
 extension AVPlayerItemLegibleOutputPushDelegate {
   public func legibleOutput(_ a: AVPlayerItemLegibleOutput, didOutputAttributedStrings: [NSAttributedString], nativeSampleBuffers: [Any], forItemTime: CMTime) {  }
 }
-open class AVPlayerItemRenderedLegibleOutput: NSObject, @unchecked Sendable {
+open class AVPlayerItemRenderedLegibleOutput: AVPlayerItemOutput, @unchecked Sendable {
   open var advanceIntervalForDelegateInvocation: TimeInterval = 0
   open var videoDisplaySize: CGSize = .zero
   open weak var delegate: (any AVPlayerItemRenderedLegibleOutputPushDelegate)? = nil
@@ -1341,7 +1324,7 @@ open class AVRenderedCaptionImage: NSObject, @unchecked Sendable {
   private var _readOnlyPixelBuffer: CVReadOnlyPixelBuffer?; open var readOnlyPixelBuffer: CVReadOnlyPixelBuffer { get { _readOnlyPixelBuffer ?? _missing() } set { _readOnlyPixelBuffer = newValue } }
   open var position: CGPoint = .zero
 }
-open class AVPlayerItemSampleBufferOutput: NSObject, @unchecked Sendable {
+open class AVPlayerItemSampleBufferOutput: AVPlayerItemOutput, @unchecked Sendable {
   public convenience init(configuration: AVPlayerItemSampleBufferOutputConfiguration? = nil) { self.init() }
   open func nextAvailableSampleBuffer() -> AVPlayerItemSampleBufferOutput.SampleBufferInSequence? { _idle(); return nil }
   open func nextSampleBuffer() async -> AVPlayerItemSampleBufferOutput.SampleBufferInSequence? { _idle(); return nil }
@@ -1352,7 +1335,7 @@ extension AVPlayerItemSampleBufferOutput { public struct SampleBufferInSequence:
 } }
 open class AVPlayerItemSampleBufferOutputConfiguration: NSObject, @unchecked Sendable {
 }
-open class AVPlayerItemSampleBufferOutputAudioConfiguration: NSObject, @unchecked Sendable {
+open class AVPlayerItemSampleBufferOutputAudioConfiguration: AVPlayerItemSampleBufferOutputConfiguration, @unchecked Sendable {
   open var requestedAudioFormat: CMFormatDescription? = nil
 }
 open class AVAssetPlaybackAssistant: NSObject, @unchecked Sendable {
@@ -1472,8 +1455,7 @@ open class AVAssetDownloadStorageManagementPolicy: NSObject, @unchecked Sendable
   open var expirationDate: Date = Date(timeIntervalSince1970: 0)
   private var _priority: AVAssetDownloadedAssetEvictionPriority?; open var priority: AVAssetDownloadedAssetEvictionPriority { get { _priority ?? _missing() } set { _priority = newValue } }
 }
-open class AVMutableAssetDownloadStorageManagementPolicy: NSObject, @unchecked Sendable {
-  open var expirationDate: Date = Date(timeIntervalSince1970: 0)
+open class AVMutableAssetDownloadStorageManagementPolicy: AVAssetDownloadStorageManagementPolicy, @unchecked Sendable {
   private var _priority: AVAssetDownloadedAssetEvictionPriority?; open var priority: AVAssetDownloadedAssetEvictionPriority { get { _priority ?? _missing() } set { _priority = newValue } }
 }
 public struct AVAssetDownloadedAssetEvictionPriority: RawRepresentable, Hashable, @unchecked Sendable {
@@ -1501,7 +1483,7 @@ extension AVAssetResourceLoadingRequest {
   public func persistentContentKey(fromKeyVendorResponse: Data, options: [String : Any]? = nil) throws -> Data { throw _unavailable() }
   public func finishLoading(with: URLResponse? = nil, data: Data? = nil, redirect: URLRequest? = nil) { _idle() }
 }
-open class AVAssetResourceRenewalRequest: NSObject, @unchecked Sendable {
+open class AVAssetResourceRenewalRequest: AVAssetResourceLoadingRequest, @unchecked Sendable {
 }
 open class AVAssetResourceLoadingRequestor: NSObject, @unchecked Sendable {
   open var providesExpiredSessionReports: Bool = false
@@ -1626,7 +1608,7 @@ extension AVContentKeyRequest { public enum Status: Int, Sendable {
   case requestingResponse = 0
   case retried = 3
 } }
-open class AVPersistableContentKeyRequest: NSObject, @unchecked Sendable {
+open class AVPersistableContentKeyRequest: AVContentKeyRequest, @unchecked Sendable {
   open func persistableContentKey(fromKeyVendorResponse: Data, options: [String : Any]? = nil) throws -> Data { throw _unavailable() }
 }
 open class AVContentKeyResponse: NSObject, @unchecked Sendable {
@@ -2122,7 +2104,7 @@ extension AVCaptureVideoPreviewLayer {
   public func setSessionWithNoConnection(_ a: AVCaptureSession) { _idle() }
   public func layerRectConverted(fromMetadataOutputRect: CGRect) -> CGRect { _idle(); return .zero }
 }
-open class AVCaptureAudioPreviewOutput: NSObject, @unchecked Sendable {
+open class AVCaptureAudioPreviewOutput: AVCaptureOutput, @unchecked Sendable {
   open var volume: Float = 0
   open var outputDeviceUniqueID: String? = nil
 }
@@ -2135,15 +2117,15 @@ extension AVCaptureDeskViewApplication { open class LaunchConfiguration: NSObjec
 open class AVCaptureControl: NSObject, @unchecked Sendable {
   open var isEnabled: Bool = false
 }
-open class AVCaptureSystemZoomSlider: NSObject, @unchecked Sendable {
+open class AVCaptureSystemZoomSlider: AVCaptureControl, @unchecked Sendable {
   public convenience init(device: AVCaptureDevice) { self.init() }
   public convenience init(device: AVCaptureDevice, action: @escaping (CGFloat) -> Void) { self.init() }
 }
-open class AVCaptureSystemExposureBiasSlider: NSObject, @unchecked Sendable {
+open class AVCaptureSystemExposureBiasSlider: AVCaptureControl, @unchecked Sendable {
   public convenience init(device: AVCaptureDevice) { self.init() }
   public convenience init(device: AVCaptureDevice, action: @escaping (Float) -> Void) { self.init() }
 }
-open class AVCaptureSlider: NSObject, @unchecked Sendable {
+open class AVCaptureSlider: AVCaptureControl, @unchecked Sendable {
   open var value: Float = 0
   open var prominentValues: [Float] = []
   open var localizedValueFormat: String? = nil
@@ -2155,7 +2137,7 @@ open class AVCaptureSlider: NSObject, @unchecked Sendable {
   public convenience init(_ a: String, symbolName: String, values: [Float]) { self.init(); self.symbolName = symbolName }
   open func setActionQueue(_ a: DispatchQueue, action: @escaping (Float) -> ()) { _idle() }
 }
-open class AVCaptureIndexPicker: NSObject, @unchecked Sendable {
+open class AVCaptureIndexPicker: AVCaptureControl, @unchecked Sendable {
   open var selectedIndex: Int = 0
   open var numberOfIndexes: Int = 0
   open var accessibilityIdentifier: String? = nil
@@ -2308,7 +2290,7 @@ extension AVCapturePhotoFileDataRepresentationCustomizer {
   public func replacementSemanticSegmentationMatte(ofType: AVSemanticSegmentationMatte.MatteType, for b: AVCapturePhoto) -> AVSemanticSegmentationMatte? { nil }
   public func replacementAppleProRAWCompressionSettings(for a: AVCapturePhoto, defaultSettings: [String : Any], maximumBitDepth: Int) -> [String : Any] { [:] }
 }
-open class AVCaptureDeferredPhotoProxy: NSObject, @unchecked Sendable {
+open class AVCaptureDeferredPhotoProxy: AVCapturePhoto, @unchecked Sendable {
 }
 extension AVCapturePhotoOutput {
   public func supportedPhotoPixelFormatTypes(for a: AVFileType) -> [OSType] { _idle(); return [] }
@@ -2352,7 +2334,7 @@ public protocol AVCapturePhotoOutputReadinessCoordinatorDelegate: NSObjectProtoc
 extension AVCapturePhotoOutputReadinessCoordinatorDelegate {
   public func readinessCoordinator(_ a: AVCapturePhotoOutputReadinessCoordinator, captureReadinessDidChange: AVCapturePhotoOutput.CaptureReadiness) {  }
 }
-open class AVCaptureStillImageOutput: NSObject, @unchecked Sendable {
+open class AVCaptureStillImageOutput: AVCaptureOutput, @unchecked Sendable {
   open var isCapturingStillImage: Bool = false
   open var isStillImageStabilizationActive: Bool = false
   open var automaticallyEnablesStillImageStabilizationWhenAvailable: Bool = false
@@ -2380,7 +2362,7 @@ extension AVCapturePhotoSettings {
   public convenience init(from: AVCapturePhotoSettings) { self.init() }
   public convenience init(fromPhotoSettings: AVCapturePhotoSettings) { self.init() }
 }
-open class AVCapturePhotoBracketSettings: NSObject, @unchecked Sendable {
+open class AVCapturePhotoBracketSettings: AVCapturePhotoSettings, @unchecked Sendable {
   open var bracketedSettings: [AVCaptureBracketedStillImageSettings] = []
   open var isLensStabilizationEnabled: Bool = false
   public convenience init(rawPixelFormatType: OSType, rawFileType: AVFileType? = nil, processedFormat: [String : Any]? = nil, processedFileType: AVFileType? = nil, bracketedSettings: [AVCaptureBracketedStillImageSettings]) { self.init(); self.bracketedSettings = bracketedSettings }
@@ -2420,7 +2402,7 @@ extension AVCaptureMovieFileOutput {
   public func setRecordsVideoOrientationAndMirroringChangesAsMetadataTrack(_ a: Bool, for b: AVCaptureConnection) { _idle() }
   public func setPrimaryConstituentDeviceSwitchingBehaviorForRecording(_ a: AVCaptureDevice.PrimaryConstituentDeviceSwitchingBehavior, restrictedSwitchingBehaviorConditions: AVCaptureDevice.PrimaryConstituentDeviceRestrictedSwitchingBehaviorConditions) { _idle() }
 }
-open class AVCaptureAudioFileOutput: NSObject, @unchecked Sendable {
+open class AVCaptureAudioFileOutput: AVCaptureFileOutput, @unchecked Sendable {
   open var audioSettings: [String : Any]? = nil
   open var metadata: [AVMetadataItem] = []
   public static func availableOutputFileTypes() -> [AVFileType] { _idle(); return [] }
@@ -2451,7 +2433,7 @@ open class AVCaptureSpatialAudioMetadataSampleGenerator: NSObject, @unchecked Se
   open func newTimedMetadataSampleBufferAndResetAnalyzer() -> Unmanaged<CMSampleBuffer>? { _idle(); return nil }
   open func resetAnalyzer() { _idle() }
 }
-open class AVCaptureScreenInput: NSObject, @unchecked Sendable {
+open class AVCaptureScreenInput: AVCaptureInput, @unchecked Sendable {
   open var minFrameDuration: CMTime = .invalid
   open var cropRect: CGRect = .zero
   open var scaleFactor: CGFloat = 0
@@ -2459,7 +2441,7 @@ open class AVCaptureScreenInput: NSObject, @unchecked Sendable {
   open var capturesMouseClicks: Bool = false
   open var removesDuplicateFrames: Bool = false
 }
-open class AVCaptureBroadcastVideoOutput: NSObject, @unchecked Sendable {
+open class AVCaptureBroadcastVideoOutput: AVCaptureOutput, @unchecked Sendable {
   open weak var delegate: (any AVCaptureBroadcastVideoOutputDelegate)? = nil
   open var delegateCallbackQueue: DispatchQueue? = nil
   open var videoSettings: [String : Any]? = nil
@@ -2497,36 +2479,35 @@ public struct AVCaptureAncillaryDataUserKey: RawRepresentable, Hashable, @unchec
   public static let rdd18UDAMSetVersion = AVCaptureAncillaryDataUserKey(rawValue: "AVCaptureAncillaryDataUserKeyRDD18UDAMSetVersion")
   public static let rdd18UserItems = AVCaptureAncillaryDataUserKey(rawValue: "AVCaptureAncillaryDataUserKeyRDD18UserItems")
 }
-open class AVCaptureMetadataInput: NSObject, @unchecked Sendable {
+open class AVCaptureMetadataInput: AVCaptureInput, @unchecked Sendable {
   public convenience init(formatDescription: CMMetadataFormatDescription, clock: CMClock) { self.init() }
   open func append(_ a: AVTimedMetadataGroup) throws { throw _unavailable() }
 }
 extension AVMetadataObject.ObjectType {
 }
-open class AVMetadataFaceObject: NSObject, @unchecked Sendable {
+open class AVMetadataFaceObject: AVMetadataObject, @unchecked Sendable {
   open var faceID: Int = 0
   open var hasRollAngle: Bool = false
   open var rollAngle: CGFloat = 0
   open var hasYawAngle: Bool = false
   open var yawAngle: CGFloat = 0
 }
-open class AVMetadataCatHeadObject: NSObject, @unchecked Sendable {
+open class AVMetadataCatHeadObject: AVMetadataObject, @unchecked Sendable {
 }
-open class AVMetadataDogHeadObject: NSObject, @unchecked Sendable {
+open class AVMetadataDogHeadObject: AVMetadataObject, @unchecked Sendable {
 }
-open class AVMetadataBodyObject: NSObject, @unchecked Sendable {
+open class AVMetadataBodyObject: AVMetadataObject, @unchecked Sendable {
   open var bodyID: Int = 0
 }
-open class AVMetadataCatBodyObject: NSObject, @unchecked Sendable {
+open class AVMetadataCatBodyObject: AVMetadataBodyObject, @unchecked Sendable {
 }
-open class AVMetadataDogBodyObject: NSObject, @unchecked Sendable {
+open class AVMetadataDogBodyObject: AVMetadataBodyObject, @unchecked Sendable {
 }
-open class AVMetadataHumanBodyObject: NSObject, @unchecked Sendable {
+open class AVMetadataHumanBodyObject: AVMetadataBodyObject, @unchecked Sendable {
 }
-open class AVMetadataHumanFullBodyObject: NSObject, @unchecked Sendable {
+open class AVMetadataHumanFullBodyObject: AVMetadataBodyObject, @unchecked Sendable {
 }
-open class AVMetadataSalientObject: NSObject, @unchecked Sendable {
-  open var objectID: Int = 0
+open class AVMetadataSalientObject: AVMetadataObject, @unchecked Sendable {
 }
 extension AVCaptureDataOutputSynchronizerDelegate {
   public func dataOutputSynchronizer(_ a: AVCaptureDataOutputSynchronizer, didOutput: AVCaptureSynchronizedDataCollection) {  }
@@ -2535,7 +2516,7 @@ open class AVCompositionTrackFormatDescriptionReplacement: NSObject, @unchecked 
   private var _originalFormatDescription: CMFormatDescription?; open var originalFormatDescription: CMFormatDescription { get { _originalFormatDescription ?? _missing() } set { _originalFormatDescription = newValue } }
   private var _replacementFormatDescription: CMFormatDescription?; open var replacementFormatDescription: CMFormatDescription { get { _replacementFormatDescription ?? _missing() } set { _replacementFormatDescription = newValue } }
 }
-open class AVMovie: NSObject, @unchecked Sendable {
+open class AVMovie: AVAsset, @unchecked Sendable {
   open var canContainMovieFragments: Bool = false
   open var containsMovieFragments: Bool = false
   open var url: URL? = nil
@@ -2547,18 +2528,13 @@ open class AVMovie: NSObject, @unchecked Sendable {
   public convenience init(data: Data, options: [String : Any]? = nil) { self.init(); self.data = data }
   public convenience init(URL: URL, options: [String : Any]? = nil) { self.init() }
   public static func movieTypes() -> [AVFileType] { _idle(); return [] }
-  open func loadTrack(withTrackID: CMPersistentTrackID, completionHandler: @escaping (AVMovieTrack?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   open func loadTracks(withMediaType: AVMediaType, completionHandler: @escaping ([AVMovieTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func loadTracks(withMediaCharacteristic: AVMediaCharacteristic, completionHandler: @escaping ([AVMovieTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   open func `is`(compatibleWithFileType: AVFileType) -> Bool { _idle(); return false }
   open func makeMovieHeader(fileType: AVFileType) throws -> Data { throw _unavailable() }
   open func writeHeader(to: URL, fileType: AVFileType, options: AVMovieWritingOptions = []) throws { throw _unavailable() }
   open func track(withTrackID: CMPersistentTrackID) -> AVMovieTrack? { _idle(); return nil }
   open func tracks(withMediaType: AVMediaType) -> [AVMovieTrack] { _idle(); return [] }
-  open func tracks(withMediaCharacteristic: AVMediaCharacteristic) -> [AVMovieTrack] { _idle(); return [] }
-  open func loadTrack(withTrackID: CMPersistentTrackID) async throws -> AVMovieTrack { try await withCheckedThrowingContinuation { (done: CheckedContinuation<AVMovieTrack, any Error>) in loadTrack(withTrackID: withTrackID, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   open func loadTracks(withMediaType: AVMediaType) async throws -> [AVMovieTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVMovieTrack], any Error>) in loadTracks(withMediaType: withMediaType, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func loadTracks(withMediaCharacteristic: AVMediaCharacteristic) async throws -> [AVMovieTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVMovieTrack], any Error>) in loadTracks(withMediaCharacteristic: withMediaCharacteristic, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 public struct AVMovieWritingOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -2566,57 +2542,23 @@ public struct AVMovieWritingOptions: OptionSet, @unchecked Sendable {
   public static let addMovieHeaderToDestination = AVMovieWritingOptions(rawValue: 1 << 0)
   public static let truncateDestinationToMovieHeaderOnly = AVMovieWritingOptions(rawValue: 1 << 1)
 }
-open class AVMovieTrack: NSObject, @unchecked Sendable {
+open class AVMovieTrack: AVAssetTrack, @unchecked Sendable {
   open var alternateGroupID: Int = 0
   open var mediaDataStorage: AVMediaDataStorage? = nil
   private var _mediaDecodeTimeRange: CMTimeRange?; open var mediaDecodeTimeRange: CMTimeRange { get { if let it = _mediaDecodeTimeRange { return it }; let it: CMTimeRange = CMTimeRange(start: .zero, duration: .zero); _mediaDecodeTimeRange = it; return it } set { _mediaDecodeTimeRange = newValue } }
   private var _mediaPresentationTimeRange: CMTimeRange?; open var mediaPresentationTimeRange: CMTimeRange { get { if let it = _mediaPresentationTimeRange { return it }; let it: CMTimeRange = CMTimeRange(start: .zero, duration: .zero); _mediaPresentationTimeRange = it; return it } set { _mediaPresentationTimeRange = newValue } }
 }
-open class AVMutableMovie: NSObject, @unchecked Sendable {
+open class AVMutableMovie: AVMovie, @unchecked Sendable {
   open var isModified: Bool = false
   private var _timescale: CMTimeScale?; open var timescale: CMTimeScale { get { _timescale ?? _missing() } set { _timescale = newValue } }
   open var interleavingPeriod: CMTime = .invalid
-  open var defaultMediaDataStorage: AVMediaDataStorage? = nil
-  open var tracks: [AVMutableMovieTrack] = []
-  open var trackGroups: [AVAssetTrackGroup] = []
-  open var duration: CMTime = .invalid
-  open var providesPreciseDurationAndTiming: Bool = false
-  open var minimumTimeOffsetFromLive: CMTime = .invalid
-  open var metadata: [AVMetadataItem] = []
-  open var commonMetadata: [AVMetadataItem] = []
-  open var availableMetadataFormats: [AVMetadataFormat] = []
-  open var creationDate: AVMetadataItem? = nil
-  open var lyrics: String? = nil
-  open var isPlayable: Bool = false
-  open var isReadable: Bool = false
-  open var isExportable: Bool = false
-  open var isComposable: Bool = false
-  open var isCompatibleWithAirPlayVideo: Bool = false
-  open var isCompatibleWithSavedPhotosAlbum: Bool = false
-  open var preferredRate: Float = 0
-  open var preferredVolume: Float = 0
-  open var preferredTransform: CGAffineTransform = .identity
   private var _preferredMediaSelection: AVMediaSelection?; open var preferredMediaSelection: AVMediaSelection { get { if let it = _preferredMediaSelection { return it }; let it: AVMediaSelection = AVMediaSelection(); _preferredMediaSelection = it; return it } set { _preferredMediaSelection = newValue } }
-  open var allMediaSelections: [AVMediaSelection] = []
-  open var availableMediaCharacteristicsWithMediaSelectionOptions: [AVMediaCharacteristic] = []
-  open var availableChapterLocales: [Locale] = []
-  open var hasProtectedContent: Bool = false
-  open var canContainFragments: Bool = false
-  open var containsFragments: Bool = false
-  open var overallDurationHint: CMTime = .invalid
   public convenience init(url: URL, options: [String : Any]? = nil, error: ()) throws { self.init() }
   public convenience init(data: Data, options: [String : Any]? = nil, error: ()) throws { self.init() }
   public convenience init(settingsFrom: AVMovie? = nil, options: [String : Any]? = nil) throws { self.init() }
   public convenience init(URL: URL, options: [String : Any]? = nil, error: ()) throws { self.init() }
   public convenience init(data: Data, options: [String : Any]? = nil) { self.init() }
   public convenience init(settingsFromMovie: AVMovie? = nil, options: [String : Any]? = nil) throws { self.init() }
-  open func loadTrack(withTrackID: CMPersistentTrackID, completionHandler: @escaping (AVMutableMovieTrack?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func loadTracks(withMediaType: AVMediaType, completionHandler: @escaping ([AVMutableMovieTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func loadTracks(withMediaCharacteristic: AVMediaCharacteristic, completionHandler: @escaping ([AVMutableMovieTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func track(withTrackID: CMPersistentTrackID) -> AVMutableMovieTrack? { _idle(); return nil }
-  open func tracks(withMediaType: AVMediaType) -> [AVMutableMovieTrack] { _idle(); return [] }
-  open func tracks(withMediaCharacteristic: AVMediaCharacteristic) -> [AVMutableMovieTrack] { _idle(); return [] }
-  open func unusedTrackID() -> CMPersistentTrackID { _missing("unusedTrackID") }
   open func mutableTrack(compatibleWith: AVAssetTrack) -> AVMutableMovieTrack? { _idle(); return nil }
   open func addMutableTrack(withMediaType: AVMediaType, copySettingsFrom: AVAssetTrack? = nil, options: [String : Any]? = nil) -> AVMutableMovieTrack? { _idle(); return nil }
   open func addMutableTracksCopyingSettings(from: [AVAssetTrack], options: [String : Any]? = nil) -> [AVMutableMovieTrack] { _idle(); return [] }
@@ -2625,51 +2567,23 @@ open class AVMutableMovie: NSObject, @unchecked Sendable {
   open func insertTimeRange(_ a: CMTimeRange, of: AVAsset, at: CMTime, copySampleData: Bool) throws { throw _unavailable() }
   open func scale(_ a: CMTimeRange, toDuration: CMTime) { _idle() }
   open func removeTimeRange(_ a: CMTimeRange) { _idle() }
-  open func metadata(forFormat: AVMetadataFormat) -> [AVMetadataItem] { _idle(); return [] }
-  open func mediaSelectionGroup(forMediaCharacteristic: AVMediaCharacteristic) -> AVMediaSelectionGroup? { _idle(); return nil }
-  open func chapterMetadataGroups(bestMatchingPreferredLanguages: [String]) -> [AVTimedMetadataGroup] { _idle(); return [] }
-  open func chapterMetadataGroups(withTitleLocale: Locale, containingItemsWithCommonKeys: [AVMetadataKey]? = nil) -> [AVTimedMetadataGroup] { _idle(); return [] }
-  open func loadTrack(withTrackID: CMPersistentTrackID) async throws -> AVMutableMovieTrack { try await withCheckedThrowingContinuation { (done: CheckedContinuation<AVMutableMovieTrack, any Error>) in loadTrack(withTrackID: withTrackID, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func loadTracks(withMediaType: AVMediaType) async throws -> [AVMutableMovieTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVMutableMovieTrack], any Error>) in loadTracks(withMediaType: withMediaType, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func loadTracks(withMediaCharacteristic: AVMediaCharacteristic) async throws -> [AVMutableMovieTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVMutableMovieTrack], any Error>) in loadTracks(withMediaCharacteristic: withMediaCharacteristic, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
-open class AVMutableMovieTrack: NSObject, @unchecked Sendable {
+open class AVMutableMovieTrack: AVMovieTrack, @unchecked Sendable {
   open var preferredMediaChunkAlignment: Int = 0
   open var preferredMediaChunkDuration: CMTime = .invalid
   open var preferredMediaChunkSize: Int = 0
-  open var formatDescriptions: [Any] = []
   open var isModified: Bool = false
-  open var alternateGroupID: Int = 0
-  open var mediaDataStorage: AVMediaDataStorage? = nil
   open var sampleReferenceBaseURL: URL? = nil
-  open var isPlayable: Bool = false
-  open var isDecodable: Bool = false
-  open var isEnabled: Bool = false
-  open var isSelfContained: Bool = false
   open var hasProtectedContent: Bool = false
-  open var totalSampleDataLength: Int64 = 0
   private var _timeRange: CMTimeRange?; open var timeRange: CMTimeRange { get { if let it = _timeRange { return it }; let it: CMTimeRange = CMTimeRange(start: .zero, duration: .zero); _timeRange = it; return it } set { _timeRange = newValue } }
   private var _timescale: CMTimeScale?; open var timescale: CMTimeScale { get { _timescale ?? _missing() } set { _timescale = newValue } }
   private var _naturalTimeScale: CMTimeScale?; open var naturalTimeScale: CMTimeScale { get { _naturalTimeScale ?? _missing() } set { _naturalTimeScale = newValue } }
-  open var estimatedDataRate: Float = 0
-  open var languageCode: String? = nil
-  open var extendedLanguageTag: String? = nil
-  open var naturalSize: CGSize = .zero
-  open var preferredTransform: CGAffineTransform = .identity
   open var layer: Int = 0
   open var cleanApertureDimensions: CGSize = .zero
   open var productionApertureDimensions: CGSize = .zero
   open var encodedPixelsDimensions: CGSize = .zero
-  open var preferredVolume: Float = 0
-  open var hasAudioSampleDependencies: Bool = false
-  open var nominalFrameRate: Float = 0
-  open var minFrameDuration: CMTime = .invalid
-  open var requiresFrameReordering: Bool = false
   open var metadata: [AVMetadataItem] = []
-  open var commonMetadata: [AVMetadataItem] = []
-  open var availableMetadataFormats: [AVMetadataFormat] = []
   open var segments: [AVAssetTrackSegment] = []
-  open var canProvideSampleCursors: Bool = false
   open func insertTimeRange(_ a: CMTimeRange, of: AVAssetTrack, at: CMTime, copySampleData: Bool) throws { throw _unavailable() }
   open func insertEmptyTimeRange(_ a: CMTimeRange) { _idle() }
   open func removeTimeRange(_ a: CMTimeRange) { _idle() }
@@ -2678,27 +2592,13 @@ open class AVMutableMovieTrack: NSObject, @unchecked Sendable {
   open func insertMediaTimeRange(_ a: CMTimeRange, into: CMTimeRange) -> Bool { _idle(); return false }
   open func replaceFormatDescription(_ a: CMFormatDescription, with: CMFormatDescription) { _idle() }
   open func hasMediaCharacteristic(_ a: AVMediaCharacteristic) -> Bool { _idle(); return false }
-  open func samplePresentationTime(forTrackTime: CMTime) -> CMTime { _idle(); return .invalid }
-  open func metadata(forFormat: AVMetadataFormat) -> [AVMetadataItem] { _idle(); return [] }
-  open func segment(forTrackTime: CMTime) -> AVAssetTrackSegment? { _idle(); return nil }
 }
-open class AVFragmentedMovie: NSObject, @unchecked Sendable {
-  open var tracks: [AVFragmentedMovieTrack] = []
-  open func loadTrack(withTrackID: CMPersistentTrackID, completionHandler: @escaping (AVFragmentedMovieTrack?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func loadTracks(withMediaType: AVMediaType, completionHandler: @escaping ([AVFragmentedMovieTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func loadTracks(withMediaCharacteristic: AVMediaCharacteristic, completionHandler: @escaping ([AVFragmentedMovieTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func track(withTrackID: CMPersistentTrackID) -> AVFragmentedMovieTrack? { _idle(); return nil }
-  open func tracks(withMediaType: AVMediaType) -> [AVFragmentedMovieTrack] { _idle(); return [] }
-  open func tracks(withMediaCharacteristic: AVMediaCharacteristic) -> [AVFragmentedMovieTrack] { _idle(); return [] }
-  open func loadTrack(withTrackID: CMPersistentTrackID) async throws -> AVFragmentedMovieTrack { try await withCheckedThrowingContinuation { (done: CheckedContinuation<AVFragmentedMovieTrack, any Error>) in loadTrack(withTrackID: withTrackID, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func loadTracks(withMediaType: AVMediaType) async throws -> [AVFragmentedMovieTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVFragmentedMovieTrack], any Error>) in loadTracks(withMediaType: withMediaType, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  open func loadTracks(withMediaCharacteristic: AVMediaCharacteristic) async throws -> [AVFragmentedMovieTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVFragmentedMovieTrack], any Error>) in loadTracks(withMediaCharacteristic: withMediaCharacteristic, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
+open class AVFragmentedMovie: AVMovie, @unchecked Sendable {
 }
-open class AVFragmentedMovieTrack: NSObject, @unchecked Sendable {
+open class AVFragmentedMovieTrack: AVMovieTrack, @unchecked Sendable {
 }
-open class AVFragmentedMovieMinder: NSObject, @unchecked Sendable {
+open class AVFragmentedMovieMinder: AVFragmentedAssetMinder, @unchecked Sendable {
   open var movies: [AVFragmentedMovie] = []
-  open var mindingInterval: TimeInterval = 0
   public convenience init(movie: AVFragmentedMovie, mindingInterval: TimeInterval) { self.init(); self.mindingInterval = mindingInterval }
   open func add(_ a: AVFragmentedMovie) { _idle() }
   open func remove(_ a: AVFragmentedMovie) { _idle() }
@@ -2805,11 +2705,11 @@ extension AVError {
   public static var sessionConfigurationChanged: AVError.Code { .sessionConfigurationChanged }
   public static var sessionNotRunning: AVError.Code { .sessionNotRunning }
 }
-open class AVMetadataCinematicVideoMetadataObject: NSObject, @unchecked Sendable {
+open class AVMetadataCinematicVideoMetadataObject: AVMetadataObject, @unchecked Sendable {
   open var timedMetadataGroup: AVTimedMetadataGroup? = nil
   public static var cinematicVideoMetadataFormatDescription: CMFormatDescription? { nil }
 }
-open class AVMetadataFocusTrackedObject: NSObject, @unchecked Sendable {
+open class AVMetadataFocusTrackedObject: AVMetadataObject, @unchecked Sendable {
 }
 public let AVURLAssetAllowsConstrainedNetworkAccessKey: String = "AVURLAssetAllowsConstrainedNetworkAccessKey"
 public let AVURLAssetAllowsExpensiveNetworkAccessKey: String = "AVURLAssetAllowsExpensiveNetworkAccessKey"

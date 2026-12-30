@@ -25,7 +25,7 @@ public struct CKRecordKeyValueIterator: @unchecked Sendable {
 extension CKAsset { public struct ExportedAssetID: @unchecked Sendable {
   init() {}
 } }
-open class CKFetchRecordZonesOperation: NSObject, @unchecked Sendable {
+open class CKFetchRecordZonesOperation: CKDatabaseOperation, @unchecked Sendable {
   open var recordZoneIDs: [CKRecordZone.ID]? = nil
   open var fetchRecordZonesCompletionBlock: (([CKRecordZone.ID : CKRecordZone]?, (any Error)?) -> Void)? = nil
   open var fetchRecordZonesResultBlock: ((Result<Void, any Error>) -> Void)? = nil
@@ -46,7 +46,7 @@ extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, 
   open var previousServerChangeToken: CKServerChangeToken? = nil
   open var resultsLimit: Int = 0
 } }
-open class CKFetchSubscriptionsOperation: NSObject, @unchecked Sendable {
+open class CKFetchSubscriptionsOperation: CKDatabaseOperation, @unchecked Sendable {
   open var fetchSubscriptionsResultBlock: ((Result<Void, any Error>) -> Void)? = nil
   public static func fetchAllSubscriptionsOperation() -> Self { _missing("fetchAllSubscriptionsOperation") }
 }
@@ -365,7 +365,7 @@ open class CKSystemSharingUIObserver: NSObject, @unchecked Sendable {
   open var systemSharingUIDidStopSharingBlock: ((CKRecord.ID, Result<Void, any Error>) -> Void)? = nil
   public convenience init(container: CKContainer) { self.init() }
 }
-open class CKFetchShareMetadataOperation: NSObject, @unchecked Sendable {
+open class CKFetchShareMetadataOperation: CKOperation, @unchecked Sendable {
   open var shareURLs: [URL]? = nil
   open var shouldFetchRootRecord: Bool = false
   open var perShareMetadataBlock: ((URL, CKShare.Metadata?, (any Error)?) -> Void)? = nil
@@ -375,7 +375,7 @@ open class CKFetchShareMetadataOperation: NSObject, @unchecked Sendable {
   public convenience init(shareURLs: [URL]) { self.init(); self.shareURLs = shareURLs }
   public convenience init(share: [URL]) { self.init() }
 }
-open class CKAcceptSharesOperation: NSObject, @unchecked Sendable {
+open class CKAcceptSharesOperation: CKOperation, @unchecked Sendable {
   open var shareMetadatas: [CKShare.Metadata]? = nil
   open var perShareCompletionBlock: ((CKShare.Metadata, CKShare?, (any Error)?) -> Void)? = nil
   open var acceptSharesCompletionBlock: (((any Error)?) -> Void)? = nil
@@ -383,7 +383,7 @@ open class CKAcceptSharesOperation: NSObject, @unchecked Sendable {
   open var perShareResultBlock: ((CKShare.Metadata, Result<CKShare, any Error>) -> Void)? = nil
   public convenience init(shareMetadatas: [CKShare.Metadata]) { self.init(); self.shareMetadatas = shareMetadatas }
 }
-open class CKFetchShareParticipantsOperation: NSObject, @unchecked Sendable {
+open class CKFetchShareParticipantsOperation: CKOperation, @unchecked Sendable {
   open var userIdentityLookupInfos: [CKUserIdentity.LookupInfo]? = nil
   open var shareParticipantFetchedBlock: ((CKShare.Participant) -> Void)? = nil
   open var fetchShareParticipantsCompletionBlock: (((any Error)?) -> Void)? = nil
@@ -483,7 +483,7 @@ extension CKOperationGroup { public enum TransferSize: Int, Sendable {
   case hundredsOfGigabytes = 7
   case unknown = 0
 } }
-open class CKFetchWebAuthTokenOperation: NSObject, @unchecked Sendable {
+open class CKFetchWebAuthTokenOperation: CKDatabaseOperation, @unchecked Sendable {
   open var apiToken: String? = nil
   open var fetchWebAuthTokenCompletionBlock: ((String?, (any Error)?) -> Void)? = nil
   open var fetchWebAuthTokenResultBlock: ((Result<String, any Error>) -> Void)? = nil
@@ -493,19 +493,19 @@ open class CKFetchWebAuthTokenOperation: NSObject, @unchecked Sendable {
 extension CKError {
   public static var resultsTruncated: CKError.Code { .resultsTruncated }
 }
-open class CKDiscoverAllUserIdentitiesOperation: NSObject, @unchecked Sendable {
+open class CKDiscoverAllUserIdentitiesOperation: CKOperation, @unchecked Sendable {
   open var userIdentityDiscoveredBlock: ((CKUserIdentity) -> Void)? = nil
   open var discoverAllUserIdentitiesCompletionBlock: (((any Error)?) -> Void)? = nil
   open var discoverAllUserIdentitiesResultBlock: ((Result<Void, any Error>) -> Void)? = nil
 }
-open class CKDiscoverUserIdentitiesOperation: NSObject, @unchecked Sendable {
+open class CKDiscoverUserIdentitiesOperation: CKOperation, @unchecked Sendable {
   open var userIdentityLookupInfos: [CKUserIdentity.LookupInfo] = []
   open var userIdentityDiscoveredBlock: ((CKUserIdentity, CKUserIdentity.LookupInfo) -> Void)? = nil
   open var discoverUserIdentitiesCompletionBlock: (((any Error)?) -> Void)? = nil
   open var discoverUserIdentitiesResultBlock: ((Result<Void, any Error>) -> Void)? = nil
   public convenience init(userIdentityLookupInfos: [CKUserIdentity.LookupInfo]) { self.init(); self.userIdentityLookupInfos = userIdentityLookupInfos }
 }
-open class CKFetchRecordChangesOperation: NSObject, @unchecked Sendable {
+open class CKFetchRecordChangesOperation: CKDatabaseOperation, @unchecked Sendable {
   open var recordZoneID: CKRecordZone.ID? = nil
   open var previousServerChangeToken: CKServerChangeToken? = nil
   open var desiredKeys: [String]? = nil
@@ -516,7 +516,7 @@ open class CKFetchRecordChangesOperation: NSObject, @unchecked Sendable {
   open var fetchRecordChangesCompletionBlock: ((CKServerChangeToken?, Data?, (any Error)?) -> Void)? = nil
   public convenience init(recordZoneID: CKRecordZone.ID, previousServerChangeToken: CKServerChangeToken? = nil) { self.init(); self.recordZoneID = recordZoneID; self.previousServerChangeToken = previousServerChangeToken }
 }
-open class CKShareRequestAccessOperation: NSObject, @unchecked Sendable {
+open class CKShareRequestAccessOperation: CKOperation, @unchecked Sendable {
   open var perShareAccessRequestResultBlock: ((URL, Result<Void, any Error>) -> Void)? = nil
   open var shareAccessRequestResultBlock: ((Result<Void, any Error>) -> Void)? = nil
   open var shareURLs: [URL]? = nil

@@ -475,7 +475,7 @@ open class AVPlaybackUserInterfaceContentArtwork: NSObject, @unchecked Sendable 
   open var size: CGSize = .zero
   public static func artwork(url: URL, contentType: UTType, size: CGSize) -> AVPlaybackUserInterfaceContentURLArtwork { _idle(); return AVPlaybackUserInterfaceContentURLArtwork() }
 }
-open class AVPlaybackUserInterfaceContentURLArtwork: NSObject, @unchecked Sendable {
+open class AVPlaybackUserInterfaceContentURLArtwork: AVPlaybackUserInterfaceContentArtwork, @unchecked Sendable {
   private var _contentType: UTType?; open var contentType: UTType { get { if let it = _contentType { return it }; let it: UTType = .data; _contentType = it; return it } set { _contentType = newValue } }
   open var url: URL = URL(fileURLWithPath: "/")
 }

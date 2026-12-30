@@ -42,7 +42,7 @@ extension CMHeadphoneMotionManagerDelegate {
   public func headphoneMotionManagerDidConnect(_ a: CMHeadphoneMotionManager) {  }
   public func headphoneMotionManagerDidDisconnect(_ a: CMHeadphoneMotionManager) {  }
 }
-open class CMRecordedAccelerometerData: NSObject, @unchecked Sendable {
+open class CMRecordedAccelerometerData: CMAccelerometerData, @unchecked Sendable {
   open var startDate: Date = Date(timeIntervalSince1970: 0)
   open var identifier: UInt64 = 0
 }
@@ -55,17 +55,17 @@ open class CMSensorRecorder: NSObject, @unchecked Sendable {
 }
 open class CMSensorDataList: NSObject, @unchecked Sendable {
 }
-open class CMRotationRateData: NSObject, @unchecked Sendable {
+open class CMRotationRateData: CMLogItem, @unchecked Sendable {
   private var _rotationRate: CMRotationRate?; open var rotationRate: CMRotationRate { get { if let it = _rotationRate { return it }; let it: CMRotationRate = CMRotationRate(); _rotationRate = it; return it } set { _rotationRate = newValue } }
 }
-open class CMRecordedRotationRateData: NSObject, @unchecked Sendable {
+open class CMRecordedRotationRateData: CMRotationRateData, @unchecked Sendable {
   open var startDate: Date = Date(timeIntervalSince1970: 0)
 }
-open class CMRecordedPressureData: NSObject, @unchecked Sendable {
+open class CMRecordedPressureData: CMAmbientPressureData, @unchecked Sendable {
   open var identifier: UInt64 = 0
   open var startDate: Date = Date(timeIntervalSince1970: 0)
 }
-open class CMAmbientPressureData: NSObject, @unchecked Sendable {
+open class CMAmbientPressureData: CMLogItem, @unchecked Sendable {
   private var _pressure: Measurement<UnitPressure>?; open var pressure: Measurement<UnitPressure> { get { if let it = _pressure { return it }; let it: Measurement<UnitPressure> = Measurement(value: 0, unit: .baseUnit()); _pressure = it; return it } set { _pressure = newValue } }
   private var _temperature: Measurement<UnitTemperature>?; open var temperature: Measurement<UnitTemperature> { get { if let it = _temperature { return it }; let it: Measurement<UnitTemperature> = Measurement(value: 0, unit: .baseUnit()); _temperature = it; return it } set { _temperature = newValue } }
 }
@@ -150,7 +150,7 @@ public enum CMOdometerOriginDevice: Int, Sendable {
   case local
   case remote
 }
-open class CMHighFrequencyHeartRateData: NSObject, @unchecked Sendable {
+open class CMHighFrequencyHeartRateData: CMLogItem, @unchecked Sendable {
   open var heartRate: Double = 0
   open var confidence: CMHighFrequencyHeartRateDataConfidence = .low
   open var date: Date? = nil
@@ -230,7 +230,7 @@ extension CMBatchedSensorManager { public struct AccelerometerUpdates: @unchecke
 extension CMBatchedSensorManager.AccelerometerUpdates { public struct Iterator: @unchecked Sendable {
   init() {}
 } }
-open class CMRecordedDeviceMotion: NSObject, @unchecked Sendable {
+open class CMRecordedDeviceMotion: CMDeviceMotion, @unchecked Sendable {
   open var identifier: UInt64 = 0
   open var startDate: Date = Date(timeIntervalSince1970: 0)
 }

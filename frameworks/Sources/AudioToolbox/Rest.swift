@@ -38,7 +38,7 @@ public enum AURenderEventType: UInt8, Sendable {
   case parameterRamp = 2
   case midiEventList = 10
 }
-open class AUHeadTrackingBinauralRenderer: NSObject, @unchecked Sendable {
+open class AUHeadTrackingBinauralRenderer: AUAudioUnit, @unchecked Sendable {
   open var deviceUID: String? = nil
   open var isDisabled: Bool = false
   open var isHeadTracking: Bool = false

@@ -41,9 +41,9 @@ public final class CNContainer: NSObject, @unchecked Sendable {
     public let type = CNContainerType.local
     static let local = CNContainer()
 }
-public class CNGroup: NSObject, @unchecked Sendable {
+open class CNGroup: NSObject, @unchecked Sendable {
     public let identifier = UUID().uuidString
-    public fileprivate(set) var name = ""
+    open internal(set) var name = ""
 }
 
 public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
@@ -53,7 +53,7 @@ public final class CNContactsUserDefaults: NSObject, @unchecked Sendable {
     public var countryCode: String { (Locale.current.region?.identifier).flatMap { $0.count == 2 ? $0.lowercased() : nil } ?? "us" }
 }
 
-public class CNFetchRequest: NSObject {}
+open class CNFetchRequest: NSObject {}
 public final class CNContactFetchRequest: CNFetchRequest {
     public var predicate: NSPredicate?
     public var keysToFetch: [any CNKeyDescriptor]

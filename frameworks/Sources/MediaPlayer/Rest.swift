@@ -34,7 +34,7 @@ extension MPMediaPropertyPredicate {
 open class MPMusicPlayerControllerQueue: NSObject, @unchecked Sendable {
   open var items: [MPMediaItem] = []
 }
-open class MPMusicPlayerControllerMutableQueue: NSObject, @unchecked Sendable {
+open class MPMusicPlayerControllerMutableQueue: MPMusicPlayerControllerQueue, @unchecked Sendable {
   open func insert(_ a: MPMusicPlayerQueueDescriptor, after: MPMediaItem? = nil) { _idle() }
   open func remove(_ a: MPMediaItem) { _idle() }
 }
@@ -149,7 +149,7 @@ extension MPRemoteCommandCenter {
 extension MPRemoteCommand {
   public func removeTarget(_ a: Any?) { _idle() }
 }
-open class MPChangeLanguageOptionCommandEvent: NSObject, @unchecked Sendable {
+open class MPChangeLanguageOptionCommandEvent: MPRemoteCommandEvent, @unchecked Sendable {
   private var _languageOption: MPNowPlayingInfoLanguageOption?; open var languageOption: MPNowPlayingInfoLanguageOption { get { if let it = _languageOption { return it }; let it: MPNowPlayingInfoLanguageOption = MPNowPlayingInfoLanguageOption(); _languageOption = it; return it } set { _languageOption = newValue } }
   open var setting: MPChangeLanguageOptionSetting = .none
 }

@@ -779,7 +779,7 @@ extension CMTag { public enum Value: Sendable {
   case flags(UInt64)
   case osType(OSType)
 } }
-open class CMTypedTag: NSObject, @unchecked Sendable {
+open class CMTypedTag: CMTag, @unchecked Sendable {
 }
 extension CMTypedTag { public struct Category: @unchecked Sendable {
   init() {}

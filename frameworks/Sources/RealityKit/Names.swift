@@ -251,7 +251,7 @@ public struct RealityViewAttachments: @unchecked Sendable {
   init() {}
   public func entity(for a: some Hashable) -> ViewAttachmentEntity? { nil }
 }
-open class ViewAttachmentEntity: NSObject, @unchecked Sendable {
+open class ViewAttachmentEntity: Entity, @unchecked Sendable {
   private var _attachment: ViewAttachmentComponent?; open var attachment: ViewAttachmentComponent { get { _attachment ?? _missing() } set { _attachment = newValue } }
 }
 public struct ViewAttachmentComponent: Identifiable, @unchecked Sendable {
@@ -2618,7 +2618,7 @@ extension BodyTrackingComponent { public enum Target: Sendable, Equatable {
   case `any`
   case body(identifier: UUID)
 } }
-open class BodyTrackedEntity: NSObject, @unchecked Sendable {
+open class BodyTrackedEntity: Entity, @unchecked Sendable {
 }
 public protocol HasBodyTracking: HasTransform {
   var bodyTracking: BodyTrackingComponent { get }
@@ -2812,7 +2812,7 @@ public struct AudioGeneratorConfiguration: @unchecked Sendable {
   public init(layoutTag: AudioChannelLayoutTag, mixGroupName: String?) { self.layoutTag = layoutTag; self.mixGroupName = mixGroupName }
   init() {}
 }
-open class AudioFileResource: NSObject, @unchecked Sendable {
+open class AudioFileResource: AudioResource, @unchecked Sendable {
   private var _configuration: AudioFileResource.Configuration?; open var configuration: AudioFileResource.Configuration { get { _configuration ?? _missing() } set { _configuration = newValue } }
   private var _duration: Duration?; open var duration: Duration { get { _duration ?? _missing() } set { _duration = newValue } }
   open var name: String = ""
@@ -2842,13 +2842,13 @@ extension AudioFileResource { public enum LoadingStrategy: Sendable {
   case preload
   case stream
 } }
-open class AudioFileGroupResource: NSObject, @unchecked Sendable {
+open class AudioFileGroupResource: AudioResource, @unchecked Sendable {
   open var resources: [AudioFileResource] = []
   public convenience init(_ a: [AudioFileResource]) throws { self.init() }
   public convenience init(named: String, from: String, in c: Bundle) async throws { self.init() }
   public static func load(named: String, from: String, in c: Bundle?) throws -> AudioFileGroupResource { throw _unavailable() }
 }
-open class AudioBufferResource: NSObject, @unchecked Sendable {
+open class AudioBufferResource: AudioResource, @unchecked Sendable {
   private var _configuration: AudioBufferResource.Configuration?; open var configuration: AudioBufferResource.Configuration { get { _configuration ?? _missing() } set { _configuration = newValue } }
   private var _duration: Duration?; open var duration: Duration { get { _duration ?? _missing() } set { _duration = newValue } }
   open var shouldLoop: Bool = false
