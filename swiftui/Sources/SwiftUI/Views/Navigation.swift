@@ -1117,7 +1117,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     }
     private func paged(_ dots: PageTabViewStyle.IndexDisplayMode) -> some View {
         let selected = selection?.wrappedValue
-        return ChildrenReader(content) { children in
+        return ChildrenReader(content.environment(\.appearsWhenDrawn, true)) { children in
             let current = selected.flatMap { value in children.firstIndex { $0.traits.tag == AnyHashable(value) } } ?? index
             PagedTabs(children: Array(children), index: Binding(get: { current }, set: {
                 index = $0

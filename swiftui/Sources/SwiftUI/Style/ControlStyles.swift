@@ -371,7 +371,10 @@ struct PagedTabs: View {
         let current = index.wrappedValue
         GeometryReader { proxy in
             ScrollContainer(behavior: .paging, page: index, axes: .horizontal, content: HStack(spacing: 0) {
-                ForEach(Array(children.enumerated()), id: \.element.id) { $1.frame(width: proxy.size.width, height: proxy.size.height) }
+                ForEach(Array(children.enumerated()), id: \.element.id) {
+                    // Each page appears when it comes into view.
+                    $1.frame(width: proxy.size.width, height: proxy.size.height).modifyItems { LazyCellItem($0, id: $1, env: $2, source: nil, margin: 0) }
+                }
             }.environment(\.tabPages, nil))
         }
         .overlay(alignment: .bottom) {
