@@ -2,9 +2,9 @@
 #import <Foundation/Foundation.h>
 
 typedef struct CLLocationCoordinate2D { double latitude, longitude; } CLLocationCoordinate2D;
+typedef double CLLocationDegrees, CLLocationDistance, CLLocationAccuracy, CLLocationSpeed, CLLocationSpeedAccuracy, CLLocationDirection, CLLocationDirectionAccuracy, CLHeadingComponentValue;
 
 #ifndef __swift__  // Swift has these from its own module.
-typedef double CLLocationDegrees, CLLocationDistance, CLLocationAccuracy, CLLocationSpeed, CLLocationSpeedAccuracy, CLLocationDirection, CLLocationDirectionAccuracy, CLHeadingComponentValue;
 static const CLLocationDistance CLLocationDistanceMax = 0x1.fffffffffffffp+1023;
 static const NSTimeInterval CLTimeIntervalMax = 0x1.fffffffffffffp+1023;
 static const CLLocationCoordinate2D kCLLocationCoordinate2DInvalid = {-180, -180};

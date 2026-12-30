@@ -74,6 +74,9 @@ int main(void) {
     check(web.canGoBack && ![[[WKWebView alloc] initWithFrame:CGRectZero configuration:settings] canGoBack], @"override");
     check(![web canPerformAction:@selector(share:) withSender:nil], @"action");
     check([WKWebsiteDataTypeDiskCache isEqual:@"WKWebsiteDataTypeDiskCache"] && [WKWebsiteDataStore defaultDataStore].isPersistent, @"web data");
+    NSUserActivity *activity = [[NSUserActivity alloc] initWithActivityType:@"org.example.page"]; activity.title = @"Page"; activity.eligibleForSearch = YES;
+    activity.keywords = [NSSet setWithObject:@"one"]; activity.userInfo = @{@"a": @1}; [activity addUserInfoEntriesFromDictionary:@{@"b": @2}]; [activity becomeCurrent];
+    check([activity.activityType isEqual:@"org.example.page"] && [activity.title isEqual:@"Page"] && activity.isEligibleForSearch && activity.isEligibleForHandoff && activity.keywords.count == 1 && activity.userInfo.count == 2, @"user activity");
     if (!failed) puts("ok Swift frameworks from Objective-C");
   }
   return failed;

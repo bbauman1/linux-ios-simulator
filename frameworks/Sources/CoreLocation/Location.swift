@@ -1,5 +1,6 @@
 @_exported import Foundation
 
+#if !SIM_OBJC_RUNTIME  // else in compiler/overlay/objc/CoreLocation.h
 public typealias CLLocationDegrees = Double
 public typealias CLLocationDistance = Double
 public typealias CLLocationAccuracy = Double
@@ -8,6 +9,7 @@ public typealias CLLocationSpeedAccuracy = Double
 public typealias CLLocationDirection = Double
 public typealias CLLocationDirectionAccuracy = Double
 public typealias CLHeadingComponentValue = Double
+#endif
 
 public let kCLDistanceFilterNone: CLLocationDistance = -1
 public let kCLHeadingFilterNone: CLLocationDegrees = -1
