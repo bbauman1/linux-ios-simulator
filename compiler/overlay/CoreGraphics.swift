@@ -64,13 +64,12 @@ extension CGColorSpace: _CGColorSpaceMaking {}
 public protocol _CGColorSpaceMaking {}
 extension _CGColorSpaceMaking where Self: CGColorSpace {
   public init?(name: CFString) {
-    guard let space = CGColorSpace(name: name as String) else { return nil }
+    guard let space = CGColorSpace(name: name as String) ?? _simSpace(name as String) else { return nil }
     self = unsafeDowncast(space, to: Self.self)
   }
 }
 extension CGColorSpace {
   public static var sRGB: CFString { kCGColorSpaceSRGB as NSString }
-  // Named, but there is no such space here yet: CGColorSpace(name:) gives nil.
   public static var linearSRGB: CFString { "kCGColorSpaceLinearSRGB" as NSString }
   public static var extendedSRGB: CFString { kCGColorSpaceExtendedSRGB as NSString }
   public static var extendedLinearSRGB: CFString { kCGColorSpaceExtendedLinearSRGB as NSString }
@@ -361,4 +360,3 @@ extension CGAffineTransform: @retroactive Codable {
 @_silgen_name("sr_thread_yields") private func threadYields(_ yields: Bool)
 /// Draws in the background of a thread that draws frames: the frames get most cores. Other frameworks of ours use it.
 public func _simYielding<T>(_ draw: () -> T) -> T { threadYields(true); defer { threadYields(false) }; return draw() }
-extension CGContext { public func flush() {} }  // What was drawn is in the picture at once.
