@@ -36,7 +36,8 @@
    "body": "`tapsim shortcuts` lists what an app offers to Shortcuts and Siri, with the phrases and what each needs. `tapsim shortcut name=\"Add a note\" values='{\"text\":\"milk\"}'` runs one, by its name, title or a phrase, says what it answers and returns, and shows the new screen. Agents get both as tools too. A missing value or a wrong name is explained, with what there is to choose from.\n\nThe work is done in AppIntents (PR 426). This adds the two requests to the link between app and server. Tried with a small SwiftUI app whose intent waits a second and changes the screen, and with the tests' stand-in app.",
    "since": 1798666262.9973636,
    "ok": "b9814c27acd9c3f0ca77a4834beff5537434b769",
-   "on": "fa90a12cb175d9d56c9d6336fcf015d4ed8f15f4"
+   "on": "fa90a12cb175d9d56c9d6336fcf015d4ed8f15f4",
+   "pull": 536
   },
   {
    "pr": 1000024,
@@ -57,7 +58,8 @@
    "body": "A merge dropped the line that sets `only` in `scripts/get-objc-compiler.sh`. Since then the script stops with \"only: unbound variable\", so apps with Objective-C code can't be built, and the queue's check for that compiler reports that it couldn't be fetched. This brings the line back. Tested with `--only-compiler`.",
    "since": 1798667221.6578834,
    "ok": "9a5d9300209823027a7a56527a8d65107b012798",
-   "on": "d2b5c42935da5d28b2425e53871bc02618d2e45d"
+   "on": "d2b5c42935da5d28b2425e53871bc02618d2e45d",
+   "pull": 534
   },
   {
    "pr": 1000034,
@@ -67,7 +69,8 @@
    "body": "Two small fixes that let more open source apps build:\n\n- Build tool plugins also work when `swiftc` is a launcher, as with Swiftly. simbuild then asks it where its toolchain is.\n- `UIBarButtonItem(title:image:target:action:)` works without a menu, as in Apple's declaration, on both Swift routes.\n\nTests: `PluginTests.findsTheToolchainBehindALauncher` and a line in `member-names.swift`.\n- `/regex/` literals work in projects with Swift 5, as Xcode turns them on there. Packages still ask for them.\n- `UIControl(frame:primaryAction:)` for all controls, and value controls send `primaryActionTriggered`.\n- The guides for the safe area, margins and readable width know their frame before the first layout.\n- Core Data objects can be watched with `observe` and `publisher(for:)`, and operation queues with `observe`.\n- `CHHapticPattern` reads files and dictionaries, `QuickLook` brings `QuickLookThumbnailing` along, `EdgeInsets` can be added, and `sensoryFeedback` takes a closure without arguments.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798667436.7085032,
    "ok": "4fde094e3a26af24fcafd09120b8a450c5e3207e",
-   "on": "fa90a12cb175d9d56c9d6336fcf015d4ed8f15f4"
+   "on": "fa90a12cb175d9d56c9d6336fcf015d4ed8f15f4",
+   "pull": 535
   },
   {
    "pr": 1000035,
@@ -455,7 +458,10 @@
   "1000029": 530,
   "1000028": 531,
   "1000030": 532,
-  "1000024": 533
+  "1000024": 533,
+  "1000031": 534,
+  "1000034": 535,
+  "1000023": 536
  },
  "clashed": []
 }
