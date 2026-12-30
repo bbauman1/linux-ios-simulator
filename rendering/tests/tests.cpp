@@ -4249,6 +4249,35 @@ static void tilted_cards() {
     }
 }
 
+// The large soft shadow of a solid card, turned and straight, next to the one that is worked out from all that the card draws.
+static void coarse_shadows() {
+    const int w = 1000, h = 1000;
+    for (double degrees : {0.0, -23.0, 71.0}) for (double radius : {6.0, 20.0}) {
+        const double a = degrees * M_PI / 180, c = 0.9 * std::cos(a), s = 0.9 * std::sin(a), turn[16] = {c, s, 0, 0, -s, c, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1};
+        std::vector<uint8_t> pixels[2];
+        for (int way = 0; way < 2; way++) {
+            SrLayer *card = sr_layer_create(SR_LAYER_PLAIN), *box = sr_layer_create(SR_LAYER_PLAIN);
+            const double page[4] = {0, 0, 333, 333}, bounds[4] = {0, 0, 180, 240}, middle[2] = {166, 160}, solid[4] = {1, 1, 1, way ? 1 : 0.999}, round = 24, shown = 0.5, offset[2] = {4, 9};
+            sr_layer_set(box, SR_BOUNDS, page, 4), sr_layer_set(card, SR_BOUNDS, bounds, 4), sr_layer_set(card, SR_POSITION, middle, 2), sr_layer_set(card, SR_TRANSFORM, turn, 16);
+            sr_layer_set(card, SR_BACKGROUND_COLOR, solid, 4), sr_layer_set(card, SR_CORNER_RADIUS, &round, 1);
+            sr_layer_set(card, SR_SHADOW_OPACITY, &shown, 1), sr_layer_set(card, SR_SHADOW_RADIUS, &radius, 1), sr_layer_set(card, SR_SHADOW_OFFSET, offset, 2);
+            sr_layer_insert(box, card, -1);
+            pixels[way].resize(w * h * 4);
+            SrContext *f = sr_context_create_frame_on(pixels[way].data(), w, h, w * 4, 3);
+            sr_context_set_fill_color(f, sr_rgba(0.9, 0.9, 0.8, 1));
+            sr_context_fill_rect(f, sr_rect(0, 0, w, h));
+            sr_layer_render(box, f, 0);
+            sr_context_flush(f);
+            for (void *o : {(void *)f, (void *)card, (void *)box}) sr_release(o);
+        }
+        int worst = 0;
+        long sum = 0;
+        for (size_t i = 0; i < pixels[0].size(); i++) { const int e = std::abs(pixels[0][i] - pixels[1][i]); worst = std::max(worst, e), sum += e; }
+        if (std::getenv("SHOW")) std::printf("shadow of %g, turned %g: at most %d, %.3f on average\n", radius, degrees, worst, (double)sum / pixels[0].size());
+        CHECK(worst <= 4 && sum < (long)pixels[0].size() / 2);
+    }
+}
+
 // One pixel of 23, 52, 200. A gamma of 1 / 2.2 with the primaries of sRGB means sRGB, as on iOS. Another gamma counts.
 static void old_png_gamma() {
     static const uint8_t usual[] = {137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 4, 103, 65, 77, 65, 0, 0, 177, 143, 11, 252, 97, 5, 0, 0, 0, 32, 99, 72, 82, 77, 0, 0, 122, 38, 0, 0, 128, 132, 0, 0, 250, 0, 0, 0, 128, 232, 0, 0, 117, 48, 0, 0, 234, 96, 0, 0, 58, 152, 0, 0, 23, 112, 156, 186, 81, 60, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 16, 55, 57, 1, 0, 1, 121, 1, 20, 180, 21, 55, 82, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130};
@@ -4347,6 +4376,7 @@ int main() {
     empty_masked_layers();
     tilted_layers();
     tilted_cards();
+    coarse_shadows();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

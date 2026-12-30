@@ -1,9 +1,13 @@
 // Pictures tilted in perspective, such as cards that turn. Skia goes through a dozen steps for each pixel. Here it is one loop.
 #include "tilted_rows.h"
 #include "include/core/SkBitmap.h"
+#include "include/core/SkPath.h"
+#include "include/core/SkSurface.h"
 
 #include <algorithm>
 #include <cmath>
+#include <list>
+#include <mutex>
 #include <vector>
 
 // By feature level, as in glass.cpp.
@@ -129,4 +133,53 @@ sk_sp<SkDrawable> tilted_rows(sk_sp<SkImage> image, const SkIRect &part, const S
     d->matrix = matrix;
     d->area = matrix.mapRect(d->part).roundOut();
     return d;
+}
+
+namespace {
+struct Coarse { SkPath shape; float sigma; SkColor4f color; sk_sp<SkImage> image; };
+std::mutex coarse_lock;
+std::list<Coarse> coarse;  // the one used last comes first
+}  // namespace
+
+bool coarse_shadow(SkCanvas *canvas, const SkPath &shape, float sigma, SkColor4f color, const SkRect &hidden) {
+    const float cell = sigma / 4, pad = 3.5f * sigma;
+    const SkRect all = shape.getBounds().makeOutset(pad, pad);
+    if (!all.isFinite() || all.width() > 2000 * cell || all.height() > 2000 * cell) return false;
+    std::lock_guard<std::mutex> only(coarse_lock);
+    sk_sp<SkImage> image;
+    for (auto i = coarse.begin(); i != coarse.end(); ++i) {
+        if (i->sigma != sigma || i->color != color || i->shape != shape) continue;
+        coarse.splice(coarse.begin(), coarse, i);
+        image = i->image;
+        break;
+    }
+    if (!image) {
+        auto own = SkSurfaces::Raster(SkImageInfo::Make((int)std::ceil(all.width() / cell) + 1, (int)std::ceil(all.height() / cell) + 1, kRGBA_8888_SkColorType, kPremul_SkAlphaType, canvas->imageInfo().refColorSpace()));
+        if (!own) return false;
+        SkCanvas *c = own->getCanvas();
+        c->scale(1 / cell, 1 / cell);
+        c->translate(-all.left(), -all.top());
+        SkPaint soft, paint;
+        soft.setImageFilter(soft_blur(sigma, false));
+        paint.setAntiAlias(true);
+        paint.setColor4f(color);
+        c->saveLayer(nullptr, &soft);
+        c->drawPath(shape, paint);
+        c->restore();
+        image = own->makeImageSnapshot();
+        coarse.push_front({shape, sigma, color, image});
+        if (coarse.size() > 24) coarse.pop_back();
+    }
+    const SkMatrix to = SkMatrix::Concat(canvas->getLocalToDeviceAs3x3(), SkMatrix::Translate(all.left(), all.top()) * SkMatrix::Scale(cell, cell));
+    const SkIRect whole = image->bounds();
+    SkIRect hole = hidden.isEmpty() ? SkIRect::MakeEmpty()
+        : SkRect::MakeLTRB((hidden.left() - all.left()) / cell, (hidden.top() - all.top()) / cell, (hidden.right() - all.left()) / cell, (hidden.bottom() - all.top()) / cell).roundIn();
+    if (hole.isEmpty() || !whole.contains(hole)) hole = SkIRect::MakeLTRB(whole.right(), whole.bottom(), whole.right(), whole.bottom());
+    canvas->save();
+    canvas->resetMatrix();
+    for (const SkIRect &part : {SkIRect::MakeLTRB(0, 0, whole.right(), hole.top()), SkIRect::MakeLTRB(0, hole.top(), hole.left(), hole.bottom()),
+                                SkIRect::MakeLTRB(hole.right(), hole.top(), whole.right(), hole.bottom()), SkIRect::MakeLTRB(0, hole.bottom(), whole.right(), whole.bottom())})
+        if (!part.isEmpty()) if (auto d = tilted_rows(image, part, to)) canvas->drawDrawable(d.get());
+    canvas->restore();
+    return true;
 }
