@@ -36,6 +36,14 @@ frame. Then the new pixels go into `rects`. Without `rects`, the payload is all 
 short form that `web/pixels.js` reads and `pack_rows` in the C library writes. The C library works all of this out by
 itself, on its own thread. Replies sent after a frame arrive after it.
 
+A picture that has no short form, such as a photo or a shader effect, may come through
+shared memory. `SIMLINK_FRAMES` names a file for it, which the app opens, gives its size
+and maps. The first page has two 32-bit words, and pictures go anywhere after it. Such a
+`frame` has no payload, but `shared`, where the whole rows of `rect` begin in the file, and
+`number`. The server copies them and writes that number to the first word. Until then the
+app leaves them alone. While the second word is not 1, a viewer is connected, and the app
+should send the short form.
+
 ## Server to app
 
 A message with an `id` needs exactly one `reply`. One without needs none. Answer

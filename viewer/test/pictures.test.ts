@@ -1,0 +1,61 @@
+// Frames without a short form, such as photos: through shared memory, or through the socket while a viewer is connected.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { perform } from "../src/actions.ts";
+import type { Change } from "../src/framebuffer.ts";
+import type { Simulator } from "../src/simulator.ts";
+import { screen, startFake } from "./helpers.ts";
+
+/** The number of the frame whose noise is on the screen. Fails if any pixel of it is from another frame. */
+function noiseFrame({ framebuffer: { width, height, pixels } }: Simulator): number {
+  const quarter = Math.floor(height / 4);
+  const value = (x: number, y: number, frame: number) => Math.imul(y * 9176 + x * 40503 + frame * 7919, 2654435761) >>> 8;
+  const at = (x: number, y: number) => pixels.readUIntBE((y * width + x) * 4, 3);
+  let frame = 0;
+  while (value(0, quarter, frame) !== at(0, quarter)) if (++frame > 5000) assert.fail("no such noise");
+  for (let y = quarter; y < quarter * 3; y++) for (let x = 0; x < width; x++) if (at(x, y) !== value(x, y, frame)) assert.fail(`the pixel at ${x}, ${y} is not from frame ${frame}`);
+  return frame;
+}
+
+for (const viewer of [false, true]) test(`photos arrive whole ${viewer ? "with" : "without"} a viewer`, async () => {
+  const sim = await startFake("iphone-17", { FAKE_NOISE: "1" });
+  try {
+    if (viewer) sim.viewersChanged(1);
+    await sim.settle();
+    const before = noiseFrame(sim);
+    let packed = 0, whole = 0;
+    const count = (_: unknown, change: Change) => {
+      if (change.packed) packed++; else whole++;
+      noiseFrame(sim);
+    };
+    sim.on("frame", count);
+    await perform(sim, "swipe", { direction: "up" });
+    await perform(sim, "tap", { label: "Settings" });
+    sim.off("frame", count);
+    assert.ok(noiseFrame(sim) > before + 5);
+    assert.ok(viewer ? packed > 5 && !whole : whole > 5, `${packed} packed, ${whole} whole`);
+    // What the page or a script asks for is this picture too.
+    assert.match(await screen(sim, "tree"), /back-button/);
+  } finally {
+    await sim.close();
+  }
+});
+
+test("a picture read from shared memory is the frame's own, and a restart gets new memory", async () => {
+  const sim = await startFake("iphone-17", { FAKE_NOISE: "1" });
+  try {
+    await sim.settle();
+    const seen = new Promise<Change>((resolve) => sim.once("frame", (_, change) => { void change.data; resolve(change); }));
+    await perform(sim, "tap", { label: "Settings" });
+    const { data, rects: [rect] } = await seen;
+    assert.equal(data.length, rect![2] * rect![3] * 4);
+    assert.notDeepEqual(data, sim.framebuffer.crop(rect!));
+    await sim.restart();
+    await sim.settle();
+    noiseFrame(sim);
+    await perform(sim, "tap", { label: "Settings" });
+    noiseFrame(sim);
+  } finally {
+    await sim.close();
+  }
+});

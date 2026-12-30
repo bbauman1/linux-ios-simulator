@@ -10,6 +10,7 @@ import { createInterface } from "node:readline";
 import { type Device, isPad, turned } from "./devices.ts";
 import { type Change, Framebuffer, type Rect } from "./framebuffer.ts";
 import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
+import { SharedPictures } from "./shared.ts";
 import { Recorder } from "./recorder.ts";
 import { type Element, parseTree } from "./tree.ts";
 
@@ -58,6 +59,8 @@ export class Simulator extends EventEmitter<Events> {
   #recorder: Recorder | null = null;
   #nextId = 1;
   #nextLog = 1;
+  #pictures: SharedPictures | null = null;
+  #viewers = 0;
 
   readonly #upright: Device;
 
@@ -224,8 +227,12 @@ export class Simulator extends EventEmitter<Events> {
 
   #spawn(): void {
     const [file, ...args] = this.#command as [string, ...string[]];
+    try {
+      this.#pictures = new SharedPictures();
+      this.#pictures.welcome = !this.#viewers;
+    } catch {} // all frames come through the socket then
     const child = spawn(file, args, {
-      env: { ...process.env, ...this.#environment, SIMLINK_SOCKET: this.socketPath },
+      env: { ...process.env, ...this.#environment, SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "" },
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.#child = child;
@@ -242,6 +249,8 @@ export class Simulator extends EventEmitter<Events> {
 
   #exited(reason: string): void {
     this.#child = null;
+    this.#pictures?.close();
+    this.#pictures = null;
     this.#socket?.destroy();
     this.#socket = null;
     if (this.state.status === "exited") return;
@@ -294,6 +303,24 @@ export class Simulator extends EventEmitter<Events> {
     });
   }
 
+  /** A frame whose rows are in shared memory. */
+  #receivePicture(message: LinkMessage, rect: Rect): void {
+    const [width, height] = [message.width as number, message.height as number];
+    if (!this.#pictures || rect[0] !== 0 || rect[2] !== width) throw new Error("this frame cannot come through shared memory");
+    const { framebuffer } = this;
+    framebuffer.readRows(width, height, rect[1], rect[3], (to) => this.#pictures!.read(message.shared as number, to, message.number as number));
+    if (this.state.status === "starting") this.#update({ status: "running" });
+    let data: Buffer | undefined;
+    // Only viewers need a copy, and only right now is it this frame's.
+    this.emit("frame", rect, { shift: 0, moved: [], rects: [rect], packed: false, get data() { return data ??= framebuffer.crop(rect); } });
+  }
+
+  /** Counts the pages that show this simulator. */
+  viewersChanged(by: 1 | -1): void {
+    this.#viewers += by;
+    if (this.#pictures) this.#pictures.welcome = !this.#viewers;
+  }
+
   #receive(socket: Socket, message: LinkMessage, payload: Buffer): void {
     if (message.type === "hello") {
       if (message.protocol !== PROTOCOL_VERSION) {
@@ -308,6 +335,7 @@ export class Simulator extends EventEmitter<Events> {
     if (!this.state.app) throw new Error("the first message must be hello");
     if (message.type === "frame") {
       const rect = message.rect as Rect;
+      if (message.shared !== undefined) return this.#receivePicture(message, rect);
       // Without `rects`, the payload is all of `rect`.
       const change: Change = { shift: (message.shift ?? 0) as number, moved: (message.moved ?? []) as Rect[], rects: (message.rects ?? [rect]) as Rect[], packed: message.packed === true, data: payload };
       this.framebuffer.apply(message.width as number, message.height as number, change);

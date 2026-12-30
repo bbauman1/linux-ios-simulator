@@ -351,6 +351,17 @@ private:
 };
 }  // namespace
 
+static bool is_clear(const SkBitmap &in, SkIRect r) {
+    if (!r.intersect(SkIRect::MakeSize(in.dimensions()))) return true;
+    for (int y = r.top(); y < r.bottom(); y++) {
+        const uint32_t *p = in.getAddr32(r.left(), y);
+        uint32_t any = 0;
+        for (int x = 0; x < r.width(); x++) any |= p[x];
+        if (any) return false;
+    }
+    return true;
+}
+
 // Works on the canvas's own pixels, without the copies that a layer takes. Recordings and turned canvases have to use the filter.
 static bool draw_directly(SkCanvas *canvas, const SrMaterial &m, const SkRect &area, float opacity) {
     const SkMatrix matrix = canvas->getTotalMatrix();
@@ -367,6 +378,17 @@ static bool draw_directly(SkCanvas *canvas, const SrMaterial &m, const SkRect &a
     if (box.isEmpty() || !SkIRect::Intersects(box, clip) || !SkIRect::Intersects(box, layer)) return true;
     SkBitmap in, out;
     in.installPixels(info, pixels, stride);
+    // With nothing behind it, as in a group with a mask, it is the same color all over.
+    if (is_clear(in, SkIRect::MakeSize(box.size()).makeOffset(box.topLeft() - origin))) {
+        const float gray = std::clamp((float)m.curve[0], 0.0f, 1.0f);
+        SkPaint paint;
+        paint.setColor4f({gray, gray, gray, opacity});
+        canvas->save();
+        canvas->resetMatrix();
+        canvas->drawRect(SkRect::Make(box), paint);
+        canvas->restore();
+        return true;
+    }
     const float sigma = (float)m.blur_radius * matrix.getScaleX();
     if (opacity >= 1 && canvas->isClipRect() && clip.contains(box) && layer.contains(box)) {
         // It is done reading by the time it writes.

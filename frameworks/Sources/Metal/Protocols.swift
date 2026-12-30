@@ -89,7 +89,7 @@ extension MTLDevice {
   public var supportsFunctionPointersFromRender: Bool { false }
   public var supportsDynamicLibraries: Bool { false }
   public var supportsRenderDynamicLibraries: Bool { false }
-  public var supportsBCTextureCompression: Bool { false }
+  public var supportsBCTextureCompression: Bool { true }
   public var supportsPullModelInterpolation: Bool { false }
   public var supportsShaderBarycentricCoordinates: Bool { true }
   public var areBarycentricCoordsSupported: Bool { true }
