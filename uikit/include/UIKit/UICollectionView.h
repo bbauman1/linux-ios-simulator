@@ -274,6 +274,11 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 - (void)collectionView:(UICollectionView *)collectionView willEndContextMenuInteractionWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator NS_SWIFT_NAME(collectionView(_:willEndContextMenuInteraction:animator:));
 - (void)collectionView:(UICollectionView *)collectionView willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionCommitAnimating>)animator;
 - (void)collectionView:(UICollectionView *)collectionView didDeselectItemAtIndexPath:(NSIndexPath *)indexPath;
+/// Whether two fingers that move over the list, or one over the circles while it is edited, select items. Usually the app starts
+/// editing in the second method. The list doesn't scroll by itself meanwhile.
+- (BOOL)collectionView:(UICollectionView *)collectionView shouldBeginMultipleSelectionInteractionAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(collectionView(_:shouldBeginMultipleSelectionInteractionAt:));
+- (void)collectionView:(UICollectionView *)collectionView didBeginMultipleSelectionInteractionAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(collectionView(_:didBeginMultipleSelectionInteractionAt:));
+- (void)collectionViewDidEndMultipleSelectionInteraction:(UICollectionView *)collectionView NS_SWIFT_NAME(collectionViewDidEndMultipleSelectionInteraction(_:));
 - (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView willDisplaySupplementaryView:(UICollectionReusableView *)view forElementKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView didEndDisplayingSupplementaryView:(UICollectionReusableView *)view forElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;

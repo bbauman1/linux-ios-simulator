@@ -1,5 +1,6 @@
 #import "UICollectionViewPrivate.h"
 #import "SIMNib.h"
+#import "SIMSelectionPan.h"
 
 #define IP(i, s) [NSIndexPath indexPathForItem:i inSection:s]
 
@@ -64,9 +65,10 @@
 }
 @end
 
-@interface UICollectionView () <SIMSwipeOwner>
+@interface UICollectionView () <SIMSwipeOwner, SIMSelectsMany>
 @end
 @implementation UICollectionView {
+  SIMSelectionPan *_many;
  UITableViewIndex *_index; BOOL _indexLoaded;
   void (^_interactive)(BOOL, BOOL);
   UIContextMenuInteraction *_held;
@@ -99,6 +101,7 @@
     _classes = [NSMutableDictionary new]; _scrollers = [NSMutableDictionary new]; _selected = [NSMutableSet new];
     _allowsSelection = _prefetchingEnabled = YES;
     _selfSizingInvalidation = UICollectionViewSelfSizingInvalidationEnabled;
+    [self addGestureRecognizer:_many = [[SIMSelectionPan alloc] initWithList:self]];
     _ahead = [NSMutableSet new]; _lastAt = CGPointMake(-CGFLOAT_MAX, -CGFLOAT_MAX);
     self.backgroundColor = l.simBackground ?: UIColor.systemBackgroundColor;
     _swipe = [[SIMSwipeController alloc] initWithOwner:self];
@@ -731,13 +734,35 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
       (![d respondsToSelector:@selector(collectionView:canPerformPrimaryActionForItemAtIndexPath:)] || [d collectionView:self canPerformPrimaryActionForItemAtIndexPath:p])) [d collectionView:self performPrimaryActionForItemAtIndexPath:p];
 }
 
+#pragma mark Selecting many
+- (BOOL)simPicksMany { return self.simMulti; }
+- (BOOL)simOverCircle:(CGPoint)p {
+  if (!_editing) return NO;
+  UIEdgeInsets room = self.safeAreaInsets;
+  BOOL turned = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+  return turned ? p.x > CGRectGetMaxX(self.bounds) - room.right - 52 : p.x < CGRectGetMinX(self.bounds) + room.left + 52;
+}
+- (NSIndexPath *)simPathAt:(CGPoint)p { return [self indexPathForItemAtPoint:p]; }
+- (NSInteger)simCountIn:(NSInteger)s { return [self numberOfItemsInSection:s]; }
+- (BOOL)simPicked:(NSIndexPath *)p { return [_selected containsObject:p]; }
+// As a tap does it, so that the app hears of each one.
+- (void)simToggle:(NSIndexPath *)p {
+  id c = _cells[p];
+  if (!c) return;
+  [self simCell:c touch:UITouchPhaseBegan];
+  [self simCell:c touch:UITouchPhaseEnded];
+}
+- (BOOL)simAskBegin:(NSIndexPath *)p { id d = self.simAsked; return [d respondsToSelector:@selector(collectionView:shouldBeginMultipleSelectionInteractionAtIndexPath:)] && [d collectionView:self shouldBeginMultipleSelectionInteractionAtIndexPath:p]; }
+- (void)simBegan:(NSIndexPath *)p { id d = self.simAsked; if ([d respondsToSelector:@selector(collectionView:didBeginMultipleSelectionInteractionAtIndexPath:)]) [d collectionView:self didBeginMultipleSelectionInteractionAtIndexPath:p]; }
+- (void)simEnded { id d = self.simAsked; if ([d respondsToSelector:@selector(collectionViewDidEndMultipleSelectionInteraction:)]) [d collectionViewDidEndMultipleSelectionInteraction:self]; }
+
 #pragma mark Swipe actions
 - (UIView *)simSwipeCellAt:(CGPoint)q { UICollectionViewCell *c = _cells[[self indexPathForItemAtPoint:q] ?: IP(-1, -1)]; return [c isKindOfClass:[UICollectionViewListCell class]] ? c : nil; }
 - (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)c leading:(BOOL)leading { return [_collectionViewLayout simSwipeActionsAt:[self indexPathForCell:(UICollectionViewCell *)c] leading:leading]; }
 - (BOOL)simShowsCell:(UIView *)c { return [self indexPathForCell:(UICollectionViewCell *)c] != nil; }
 - (void)simOpenActionsOf:(UIView *)c { UISwipeActionsConfiguration *k = [self simSwipeActionsFor:c leading:NO]; if (k) [_swipe openCell:(id)c with:k]; }
 - (void)simPerform:(UIContextualAction *)a from:(UIView *)v { [_swipe perform:a from:v]; }
-- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { if (_index.tracking) return NO; if (_dragFrom && (g == self.panGestureRecognizer || g == _swipe.pan)) return NO; return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { if (_index.tracking) return NO; if (g == _many) return [_many decide]; if ((g == self.panGestureRecognizer || g == _swipe.pan) && [_many decide]) return NO; if (_dragFrom && (g == self.panGestureRecognizer || g == _swipe.pan)) return NO; return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }
 
 #pragma mark Placeholders
 - (id<UICollectionViewDataSource>)simSource { id<UICollectionViewDataSource> d = _dataSource; return _simPlaceholders ? [_simPlaceholders sourceFor:d] : d; }

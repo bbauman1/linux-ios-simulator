@@ -2357,6 +2357,42 @@ static void TestAdaptAndStorage(void) {
   CHECK([r.name isEqual:@"Links"], "rotor name"); r.name = @"Pictures";
   CHECK([r.attributedName.string isEqual:@"Pictures"], "rotor attributed name");
 }
+// Two fingers over a list, and one over its circles.
+@interface SIMManyPicker : UIViewController <UITableViewDataSource, UITableViewDelegate> @property(nonatomic) NSMutableArray *log; @property(nonatomic) UITableView *list; @end
+@implementation SIMManyPicker
+- (void)viewDidLoad { [super viewDidLoad]; _log = [NSMutableArray new]; _list = [[UITableView alloc] initWithFrame:self.view.bounds]; _list.rowHeight = 50; _list.dataSource = self; _list.delegate = self; _list.allowsMultipleSelectionDuringEditing = YES; [self.view addSubview:_list]; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 60; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; c.textLabel.text = [NSString stringWithFormat:@"%d", (int)p.row]; return c; }
+- (BOOL)tableView:(UITableView *)t shouldBeginMultipleSelectionInteractionAtIndexPath:(NSIndexPath *)p { [_log addObject:@"should"]; return YES; }
+- (void)tableView:(UITableView *)t didBeginMultipleSelectionInteractionAtIndexPath:(NSIndexPath *)p { [_log addObject:@"began"]; [t setEditing:YES animated:NO]; }
+- (void)tableViewDidEndMultipleSelectionInteraction:(UITableView *)t { [_log addObject:@"ended"]; }
+@end
+static void TestManyPicks(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  SIMManyPicker *v = [SIMManyPicker new]; w.rootViewController = v; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  UITableView *t = v.list;
+  CGFloat (^at)(int) = ^CGFloat(int row) { return CGRectGetMidY([t convertRect:[t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:0]] toView:nil]); };
+  CGFloat top = t.contentOffset.y, y = at(2);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(150, y)); SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(200, y)); SIMHostAdvance(0.02);
+  for (int i = 1; i <= 10; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(150, y + 20 * i)); SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, y + 20 * i)); SIMHostAdvance(0.02); }
+  CHECK(t.editing && t.indexPathsForSelectedRows.count == 5, "two fingers: %d rows, %s", (int)t.indexPathsForSelectedRows.count, v.log.description.UTF8String);
+  // Going back lets go of the rows below.
+  y = at(4);
+  SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(150, y)); SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, y)); SIMHostAdvance(0.02);
+  CHECK(t.indexPathsForSelectedRows.count == 3, "back: %d rows", (int)t.indexPathsForSelectedRows.count);
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(150, y)); SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, y)); SIMHostAdvance(0.1);
+  NSArray *all = @[ @"should", @"began", @"ended" ];
+  CHECK([v.log isEqual:all], "asked once: %s", v.log.description.UTF8String);
+  CHECK(t.contentOffset.y == top, "the list stays: %g", t.contentOffset.y);
+  // One finger over the circles, from a picked row, takes rows away.
+  SIMHostSwipe(CGPointMake(20, at(3)), CGPointMake(20, at(7)), 0.3); SIMHostAdvance(0.2);
+  CHECK(t.indexPathsForSelectedRows.count == 1 && t.contentOffset.y == top, "circles: %d rows, at %g", (int)t.indexPathsForSelectedRows.count, t.contentOffset.y);
+  // Elsewhere one finger scrolls.
+  SIMHostSwipe(CGPointMake(200, at(9)), CGPointMake(200, at(4)), 0.3); SIMHostAdvance(1);
+  CHECK(t.contentOffset.y > top + 50 && t.indexPathsForSelectedRows.count == 1, "one finger scrolls: %g", t.contentOffset.y);
+  w.hidden = YES; [before makeKeyAndVisible];
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -9032,7 +9068,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -9123,7 +9159,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

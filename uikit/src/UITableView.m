@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMSelectionPan.h"
 #import "SIMNib.h"
 #import "SIMSwipe.h"
 
@@ -84,9 +85,10 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (NSString *)accessibilityLabel { return @"Section index"; }
 @end
 
-@interface UITableView () <UIGestureRecognizerDelegate>
+@interface UITableView () <UIGestureRecognizerDelegate, SIMSelectsMany>
 @end
 @implementation UITableView {
+  SIMSelectionPan *_many;
   UIContextMenuInteraction *_held;
   NSIndexPath *_heldRow;
   NSMutableArray<SIMSection *> *_sections;  // nil: not loaded
@@ -119,6 +121,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
     _allowsSelection = _prefetchingEnabled = _insetsContentViewsToSafeArea = YES;
     _estimatedSectionHeaderHeight = _estimatedSectionFooterHeight = _fillerRowHeight = UITableViewAutomaticDimension;
     _selfSizingInvalidation = UITableViewSelfSizingInvalidationEnabled;
+    [self addGestureRecognizer:_many = [[SIMSelectionPan alloc] initWithList:self]];
     _ahead = [NSMutableSet new]; _lastTop = -CGFLOAT_MAX;
     self.alwaysBounceVertical = YES;
     self.backgroundColor = s == UITableViewStylePlain ? UIColor.systemBackgroundColor : UIColor.systemGroupedBackgroundColor;
@@ -694,6 +697,28 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (p && [self.simAsked respondsToSelector:@selector(tableView:accessoryButtonTappedForRowWithIndexPath:)]) [self.simAsked tableView:self accessoryButtonTappedForRowWithIndexPath:p];
 }
 
+#pragma mark Selecting many
+- (BOOL)simPicksMany { return self.simMulti; }
+- (BOOL)simOverCircle:(CGPoint)p {
+  if (!_editing) return NO;
+  UIEdgeInsets room = self.safeAreaInsets;
+  BOOL turned = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+  return turned ? p.x > CGRectGetMaxX(self.bounds) - room.right - 52 : p.x < CGRectGetMinX(self.bounds) + room.left + 52;
+}
+- (NSIndexPath *)simPathAt:(CGPoint)p { return [self indexPathForRowAtPoint:p]; }
+- (NSInteger)simCountIn:(NSInteger)s { return [self numberOfRowsInSection:s]; }
+- (BOOL)simPicked:(NSIndexPath *)p { return [_selected containsObject:p]; }
+// As a tap does it, so that the app hears of each one.
+- (void)simToggle:(NSIndexPath *)p {
+  id c = _cells[p];
+  if (!c) return;
+  [self simCell:c touch:UITouchPhaseBegan];
+  [self simCell:c touch:UITouchPhaseEnded];
+}
+- (BOOL)simAskBegin:(NSIndexPath *)p { id d = self.simAsked; return [d respondsToSelector:@selector(tableView:shouldBeginMultipleSelectionInteractionAtIndexPath:)] && [d tableView:self shouldBeginMultipleSelectionInteractionAtIndexPath:p]; }
+- (void)simBegan:(NSIndexPath *)p { id d = self.simAsked; if ([d respondsToSelector:@selector(tableView:didBeginMultipleSelectionInteractionAtIndexPath:)]) [d tableView:self didBeginMultipleSelectionInteractionAtIndexPath:p]; }
+- (void)simEnded { id d = self.simAsked; if ([d respondsToSelector:@selector(tableViewDidEndMultipleSelectionInteraction:)]) [d tableViewDidEndMultipleSelectionInteraction:self]; }
+
 #pragma mark Swipe actions
 - (UISwipeActionsConfiguration *)simActionsAt:(NSIndexPath *)p {
   id<UITableViewDelegate> d = self.simAsked;
@@ -745,7 +770,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (!open && [d respondsToSelector:@selector(tableView:didEndEditingRowAtIndexPath:)]) [d tableView:self didEndEditingRowAtIndexPath:p];
 }
 - (BOOL)simShowsCell:(UIView *)c { return [self indexPathForCell:(UITableViewCell *)c] != nil; }
-- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { if (_drag || _index.tracking) return NO; return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { if (_drag || _index.tracking) return NO; if (g == _many) return [_many decide]; if ((g == self.panGestureRecognizer || g == _swipe.pan) && [_many decide]) return NO; return g == _swipe.pan ? [_swipe shouldBegin] : [super gestureRecognizerShouldBegin:g]; }
 - (void)simPerform:(UIContextualAction *)a from:(UIView *)source { [_swipe perform:a from:source]; }
 
 #pragma mark Editing
