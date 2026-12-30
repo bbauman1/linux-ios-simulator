@@ -8,6 +8,14 @@ struct SimBuild: ParsableCommand {
         commandName: "simbuild",
         abstract: "Reads Xcode projects, workspaces and Swift packages on Linux and builds them for the simulator.",
         subcommands: [List.self, Describe.self, Settings.self, Imports.self, Plan.self, Build.self, Run.self, Test.self, Tool.self])
+
+    static func main() {
+        // The Swift driver starts simbuild in place of swift-autolink-extract, see ToolSteps.link.
+        if let tool = ProcessInfo.processInfo.environment[ToolSteps.autolinkVariable] {
+            do { Foundation.exit(try ToolSteps.extractAutolink(with: tool, Array(CommandLine.arguments.dropFirst()))) } catch { print(error); Foundation.exit(1) }
+        }
+        main(nil)
+    }
 }
 
 struct ProjectOptions: ParsableArguments {
@@ -351,7 +359,7 @@ struct Test: ParsableCommand {
 struct Tool: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Steps that a build plan calls.", shouldDisplay: false,
-        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self,
+        subcommands: [Copy.self, CopyResources.self, InfoPlist.self, Assets.self, AssetSymbolNames.self, StringSymbolNames.self, Strings.self, Nib.self, DataModel.self, DataModelClasses.self, ModelClass.self, FindTests.self, CompileManifest.self, CompileSwift.self, Link.self,
                       PrepareSources.self, RunScript.self])
 
     struct Copy: ParsableCommand {
@@ -449,6 +457,11 @@ struct Tool: ParsableCommand {
         @Option var outputMap: String
         @Argument(parsing: .captureForPassthrough) var command: [String] = []
         func run() throws { try ToolSteps.compileSwift(outputMap: outputMap, command: command.first == "--" ? Array(command.dropFirst()) : command) }
+    }
+
+    struct Link: ParsableCommand {
+        @Argument(parsing: .captureForPassthrough) var command: [String] = []
+        func run() throws { try ToolSteps.link(command.first == "--" ? Array(command.dropFirst()) : command) }
     }
 
     struct FindTests: ParsableCommand {
