@@ -104,6 +104,7 @@ import Foundation
     public var spreadsEffects = false
     public var blurRadius: CGFloat = 0
     public var colors: ColorMatrix?
+    public var softEdge: SoftEdge?
     /// The first one gets the content, and the next ones what came out of the one before.
     public var shaders: [ShaderEffect] = []
     /// How it mixes with what is behind it.
@@ -119,6 +120,8 @@ import Foundation
     /// Area that takes touches in addition to visible content.
     public var contentShape: Path?
     public var allowsHitTesting = true
+    /// Nothing inside takes touches outside of this.
+    var touchArea: CGRect?
     public var interaction: Interaction?
     public var accessibility: AccessibilityProperties?
     /// Animation to use for changes of this node and under it, from `.animation(_:value:)`.
@@ -139,6 +142,12 @@ import Foundation
     /// Draws the node's shape in states between two others.
     public var morph: ShapeMorph?
     public var children: [RenderNode] = []
+}
+
+/// Makes content blurrier and fainter from one side of an area to the other. The values are evenly spaced over the fade, and the
+/// last ones go on after it. The glows say how much of a second, wider blur is added.
+@_spi(Host) public struct SoftEdge: Hashable, Sendable {
+    public var area: CGRect, towardsEnd: Bool, fade: CGFloat, blurs: [Double], strengths: [Double], glows: [Double], glowRadius: CGFloat
 }
 
 /// What a node does with input.
@@ -379,6 +388,7 @@ extension RenderNode {
         guard allowsHitTesting, opacity > 0 else { return nil }
         let local = untransformed(point) - frame.origin
         if let clip, !clip.contains(local) { return nil }
+        if let touchArea, !touchArea.contains(local) { return nil }
         func mine() -> [(interaction: Interaction, unit: CGPoint)] {
             interaction.map { [($0, CGPoint(x: frame.width > 0 ? local.x / frame.width : 0, y: frame.height > 0 ? local.y / frame.height : 0))] } ?? []
         }

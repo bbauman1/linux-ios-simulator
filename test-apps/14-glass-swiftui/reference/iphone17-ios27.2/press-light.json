@@ -1,0 +1,201 @@
+{
+ "role": "application",
+ "label": "GlassSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "image",
+             "label": "Love",
+             "identifier": "heart",
+             "value": null,
+             "frame": [
+              40,
+              110,
+              60,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Small",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              200,
+              115,
+              160,
+              50
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Large",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              41,
+              230,
+              320,
+              160
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Button",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25,
+              450,
+              160,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Prominent",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              215,
+              450,
+              160,
+              50.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Left",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              131.167,
+              579.833,
+              29.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Right",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              236,
+              579.833,
+              40,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Plain",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              25,
+              700,
+              160,
+              50
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Clear",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              215,
+              700,
+              160,
+              50
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

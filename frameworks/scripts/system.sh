@@ -1,6 +1,6 @@
 #!/bin/bash
 # Fetches Apple's swift-system (Apache 2.0) at a pinned commit and builds it under the name that it has on iOS: System.
-# usage: scripts/system.sh <lib folder>
+# usage: scripts/system.sh <lib folder>    SYSTEM_SWIFTC=path builds it with another compiler.
 set -euo pipefail
 commit=97add3185a407c9c2a8b5a09578c49bda2706dba   # 1.9.1
 out=$(realpath "$1"); cd "$(dirname "$0")/.."; work=${FRAMEWORKS_CACHE:-$HOME/.cache/simulator-frameworks}/swift-system-$commit
@@ -21,6 +21,6 @@ rm -rf "$out/CSystemStatFSForSystem"; mkdir "$out/CSystemStatFSForSystem"; cp "$
 sed 's/module CSystemStatFS/module CSystemStatFSForSystem/' "$work/src/Sources/CSystemStatFS/module.modulemap" > "$out/CSystemStatFSForSystem/module.modulemap"
 clang -O2 -fPIC -fvisibility=hidden -w -D_GNU_SOURCE -I "$work/src/Sources/CSystem/include" -c "$work/src/Sources/CSystem/shims.c" -o "$built/shims.o"
 flags=(); for v in 0.0.1 0.0.2 0.0.3 1.1.0 1.1.1 1.2.0 1.2.1 1.3.0 1.3.1 1.3.2 1.4.0 1.7.0 1.9.0 199; do flags+=(-enable-experimental-feature "AvailabilityMacro=System $v:macOS 10.10, iOS 8.0, watchOS 2.0, tvOS 9.0, visionOS 1.0"); done
-swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -suppress-warnings -D SYSTEM_PACKAGE "${flags[@]}" -enable-experimental-feature Lifetimes \
+${SYSTEM_SWIFTC:-swiftc} ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -suppress-warnings -D SYSTEM_PACKAGE "${flags[@]}" -enable-experimental-feature Lifetimes \
   -emit-library -emit-module -module-name System -module-link-name System -emit-module-path "$out/System.swiftmodule" -o "$out/libSystem.so" -I "$out" \
-  "$built/shims.o" Sources/System/*.swift $(find "$built/System" -name '*.swift')
+  -Xlinker "$built/shims.o" Sources/System/*.swift $(find "$built/System" -name '*.swift')

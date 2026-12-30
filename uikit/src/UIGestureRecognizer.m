@@ -12,6 +12,7 @@
   NSHashTable<UIGestureRecognizer *> *_mustFail, *_dependents, *_nowFail;  // _nowFail: for this touch only
   UIGestureRecognizerState _state, _held;  // _held: recognized, waiting for others to fail
   BOOL _isHeld;
+  NSUInteger _turn;  // which one was held first
 }
 @synthesize simTouches = _simTouches;
 - (instancetype)init { return [self initWithTarget:nil action:NULL]; }
@@ -53,7 +54,7 @@
     if (![self simMayBegin]) { [self simFail]; return; }
     for (UIGestureRecognizer *g in [self simPeers])
       if (g.simBlocksDependents && [self simWaitsFor:g]) { _nowFail = _nowFail ?: [NSHashTable weakObjectsHashTable]; [_nowFail addObject:g]; [g->_dependents addObject:self]; }
-    if ([self simIsBlocked]) { _isHeld = YES; _held = s; return; }
+    if ([self simIsBlocked]) { static NSUInteger turns; _isHeld = YES; _held = s; _turn = ++turns; return; }
     [self simPreventOthers];
   }
   if (_state == UIGestureRecognizerStatePossible && s == UIGestureRecognizerStateChanged) return;
@@ -69,7 +70,9 @@
 - (void)simFail {
   _isHeld = NO;
   _state = UIGestureRecognizerStateFailed;
-  for (UIGestureRecognizer *g in _dependents.allObjects) [g simDependencyFailed];
+  // Whoever recognized first goes first and prevents the rest: that is the innermost view's, as without the wait.
+  for (UIGestureRecognizer *g in [_dependents.allObjects sortedArrayUsingComparator:^(UIGestureRecognizer *a, UIGestureRecognizer *b) { return a->_turn < b->_turn ? NSOrderedAscending : a->_turn > b->_turn ? NSOrderedDescending : NSOrderedSame; }])
+    [g simDependencyFailed];
 }
 - (BOOL)simIsBlocked {
   for (UIGestureRecognizer *g in _mustFail) if (g.simBlocksDependents) return YES;

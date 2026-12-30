@@ -60,7 +60,11 @@ import UIKit
     count += 1
     if count <= 4 { atexit { if !PictureFeed.isEnding { PictureFeed.isEnding = true; PictureFeed.queue.sync { PictureFeed.queue.suspend() } } } }
   }
-  private func tilesCame() { isStale = true; draw() }
+  private func tilesCame() {
+    // They were for another map if nothing is missing here.
+    if let picture, picture.isComplete, !picture.failed, !isDrawing, let wanted, fits(wanted) { return }
+    isStale = true; draw()
+  }
   private func draw() {
     guard !isDrawing, let scene = wanted else { return }
     if fits(scene), !isStale { settle(); return }

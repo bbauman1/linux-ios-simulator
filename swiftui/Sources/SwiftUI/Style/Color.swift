@@ -360,6 +360,7 @@ extension EnvironmentValues {
         case .palette?: return [paint, paint]
         case .multicolor?:
             if name.hasSuffix(".badge") || name.hasSuffix(".badge.fill") { return [.color(Color.red.resolve(in: self)), paint] }
+            if name.contains(".badge.minus") { return [.color(Color.red.resolve(in: self)), paint] }
             if name.contains(".badge.plus") { return [.color(Color.green.resolve(in: self)), paint] }
             if name == "checkmark.square.fill", !usesGlass { return [.color(Color.white.resolve(in: self)), .color(Color.blue.resolve(in: self))] }
             guard let own = Self.symbolColors.first(where: { name == $0.key || name.hasPrefix($0.key + ".") })?.value, !hasBadge, !name.contains(".slash") else {

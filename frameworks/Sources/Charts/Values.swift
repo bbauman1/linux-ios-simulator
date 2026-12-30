@@ -160,7 +160,12 @@ enum Ticks {
     let raw = span / Double(max(count, 1)), size = pow(10, floor(log10(raw)))
     // Whole steps are the round ones nearest to it. Below 1 there are only tenths and halves.
     if raw < 1 { return ([1, 5, 10].first { $0 * size >= raw * 0.85 } ?? 10) * size }
-    return [1, 2, 2.5, 5, 10].map { $0 * size }.filter { $0 == $0.rounded() }.min { abs($0 - raw) < abs($1 - raw) } ?? size
+    let round = [1, 2, 2.5, 5, 10].map { $0 * size }.filter { $0 == $0.rounded() }
+    let nearest = round.min { abs($0 - raw) < abs($1 - raw) } ?? size
+    // One that leaves less room at the end is better: 625 is on an axis up to 750 in steps of 250, not up to 800. Measured with test app 15.
+    func end(_ step: Double) -> Double { (span / step - 1e-9).rounded(.up) * step }
+    let others = round.filter { (3...max(Double(count), 3)).contains((span / $0 - 1e-9).rounded(.up)) }
+    return others.filter { end($0) < end(nearest) - span * 1e-9 }.min { end($0) < end($1) } ?? nearest
   }
   /// The multiples of a round step. Those just outside too, unless `isInside`.
   static func numbers(_ low: Double, _ high: Double, _ count: Int, isInside: Bool = true) -> [Double] {

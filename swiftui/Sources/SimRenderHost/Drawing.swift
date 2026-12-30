@@ -98,7 +98,7 @@ import Foundation
         /// Whether the effects apply to the node as a whole. Moving things doesn't join them, but turning or scaling does.
         static func joins(_ node: RenderNode) -> Bool {
             if case .group = node.content {} else { return true }
-            return !node.transforms.isEmpty || node.clip != nil || node.mask != nil || node.opacity < 1 || node.shadow != nil || node.blurRadius > 0 || node.colors != nil || !node.shaders.isEmpty
+            return !node.transforms.isEmpty || node.clip != nil || node.mask != nil || node.opacity < 1 || node.shadow != nil || node.blurRadius > 0 || node.colors != nil || node.softEdge != nil || !node.shaders.isEmpty
                 || node.blendMode.map { $0 != .normal } == true || node.compositing != nil || node.glassBlend != nil
         }
     }
@@ -190,6 +190,10 @@ import Foundation
             if let colors = node.colors { colors.values.withUnsafeBufferPointer { sr_context_begin_filter_layer(context, Double(node.blurRadius), $0.baseAddress) } } else { sr_context_begin_filter_layer(context, Double(node.blurRadius), nil) }
             layers += 1
         }
+        if let edge = node.softEdge {
+            sr_context_begin_edge_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs, edge.strengths, edge.glows, Double(edge.glowRadius), Int32(edge.blurs.count))
+            layers += 1
+        }
         for effect in node.shaders.reversed() {
             withShader(effect.shader, node.frame.size) {
                 let kind = switch effect.kind { case .color: SR_SHADER_COLOR; case .distortion: SR_SHADER_DISTORTION; case .layer: SR_SHADER_LAYER }
@@ -208,7 +212,10 @@ import Foundation
             sr_context_begin_layer(context)
             layers += 1
         }
-        if let clip = node.clip { withPath(clip) { sr_context_clip_path(context, $0, node.clipsEvenOdd) } }
+        if let clip = node.clip {
+            if let rect = clip.plainRect { sr_context_clip_rect(context, SrRect(rect)) }
+            else { withPath(clip) { sr_context_clip_path(context, $0, node.clipsEvenOdd) } }
+        }
         switch node.content {
         case .group: break
         case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)
@@ -302,7 +309,7 @@ import Foundation
     private static func plainShape(_ nodes: [RenderNode]) -> (RenderNode, CGPoint)? {
         var nodes = nodes, at = CGPoint.zero
         while nodes.count == 1, let node = nodes.first {
-            guard node.opacity == 1, node.transforms.isEmpty, node.clip == nil, node.mask == nil, node.shadow == nil, node.blurRadius == 0, node.colors == nil,
+            guard node.opacity == 1, node.transforms.isEmpty, node.clip == nil, node.mask == nil, node.shadow == nil, node.blurRadius == 0, node.colors == nil, node.softEdge == nil,
                   node.shaders.isEmpty, node.glassBlend == nil, node.compositing == nil, node.blendMode == nil || node.blendMode == .normal else { return nil }
             at.x += node.frame.minX
             at.y += node.frame.minY
@@ -782,5 +789,40 @@ private extension SrMaterial {
     mutating func setBackground(_ level: Double) {
         let measured = level < 0.5 ? 0.0 : 1, shift = (level - measured) * (1 - (curve.8 - curve.0))
         withUnsafeMutableBytes(of: &curve) { for (i, value) in $0.bindMemory(to: Double.self).enumerated() { $0.bindMemory(to: Double.self)[i] = value + shift } }
+    }
+}
+private extension Path {
+    /// The rectangle that this goes around once, if it does. Corners too small to see count as none: the whole window is clipped
+    /// to such a shape, and as a path that took a tenth of every frame.
+    var plainRect: CGRect? {
+        guard elements.count <= 60 else { return nil }
+        let box = boundingRect, near: CGFloat = 0.01
+        guard box.width > 1, box.height > 1 else { return nil }
+        var corners: [Int] = [], start: CGPoint?  // rounded rectangles begin in the middle of a side
+        func add(_ p: CGPoint) -> Bool {
+            let left = abs(p.x - box.minX) < near, top = abs(p.y - box.minY) < near
+            guard left || abs(p.x - box.maxX) < near, top || abs(p.y - box.maxY) < near else { return false }
+            let corner = top ? (left ? 0 : 1) : (left ? 3 : 2)
+            if corners.last != corner { corners.append(corner) }
+            return true
+        }
+        for (index, element) in elements.enumerated() {
+            switch element {
+            case .move(let p):
+                guard index == 0 else { return nil }
+                if !add(p) {
+                    guard min(abs(p.x - box.minX), abs(p.x - box.maxX), abs(p.y - box.minY), abs(p.y - box.maxY)) < near else { return nil }
+                    start = p
+                }
+            case .line(let p): guard add(p) || p == start && index >= elements.count - 2 else { return nil }
+            case .quadCurve(let p, let c): guard add(c), add(p) else { return nil }
+            case .curve(let p, let a, let b): guard add(a), add(b), add(p) else { return nil }
+            case .closeSubpath: guard index == elements.count - 1 else { return nil }
+            }
+        }
+        if corners.count == 5, corners[0] == corners[4] { corners.removeLast() }
+        guard corners.count == 4, Set(corners).count == 4 else { return nil }
+        let step = (corners[1] - corners[0] + 4) % 4
+        return step != 2 && (1..<4).allSatisfy { (corners[$0] - corners[$0 - 1] + 4) % 4 == step } ? box : nil
     }
 }

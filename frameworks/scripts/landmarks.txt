@@ -1,0 +1,216 @@
+# Famous places that a search finds from anywhere, written by hand. make-world.py puts them into places.bin.
+# Name | other names, with ; between them | kind, as in Sources/_MapData/Category.swift | latitude | longitude
+# When the map's data can be reached, a search adds the address from there.
+Golden Gate Bridge||Landmark|37.8199|-122.4783
+Alcatraz Island|Alcatraz|Landmark|37.8267|-122.4230
+Fisherman's Wharf||Landmark|37.8080|-122.4177
+Coit Tower||Landmark|37.8024|-122.4058
+Golden Gate Park||Park|37.7694|-122.4862
+Yosemite National Park|Yosemite|NationalPark|37.7456|-119.5936
+Hollywood Sign||Landmark|34.1341|-118.3215
+Griffith Observatory||Museum|34.1184|-118.3004
+Santa Monica Pier||Landmark|34.0083|-118.4988
+Disneyland|Disneyland Park|AmusementPark|33.8121|-117.9190
+Getty Center||Museum|34.0780|-118.4741
+San Diego Zoo||Zoo|32.7353|-117.1490
+Hoover Dam||Landmark|36.0161|-114.7377
+Space Needle||Landmark|47.6205|-122.3493
+Pike Place Market||FoodMarket|47.6094|-122.3422
+Grand Canyon National Park|Grand Canyon|NationalPark|36.0579|-112.1251
+Yellowstone National Park|Yellowstone|NationalPark|44.4605|-110.8281
+Old Faithful||Landmark|44.4605|-110.8281
+Mount Rushmore|Mount Rushmore National Memorial|Landmark|43.8791|-103.4591
+Gateway Arch|The Gateway Arch|Landmark|38.6247|-90.1848
+Willis Tower|Sears Tower|Landmark|41.8789|-87.6359
+Cloud Gate|The Bean|Landmark|41.8827|-87.6233
+Millennium Park||Park|41.8826|-87.6226
+Wrigley Field||Stadium|41.9484|-87.6553
+Art Institute of Chicago||Museum|41.8796|-87.6237
+The Alamo|Alamo|Landmark|29.4260|-98.4861
+Graceland||Museum|35.0477|-90.0260
+French Quarter||Landmark|29.9584|-90.0644
+Walt Disney World|Magic Kingdom;Magic Kingdom Park;Disney World|AmusementPark|28.4177|-81.5812
+Kennedy Space Center|Kennedy Space Center Visitor Complex|Museum|28.5233|-80.6819
+Statue of Liberty||Landmark|40.6892|-74.0445
+Ellis Island||Museum|40.6995|-74.0396
+Empire State Building||Landmark|40.7484|-73.9857
+Chrysler Building||Landmark|40.7516|-73.9755
+Times Square||Landmark|40.7580|-73.9855
+Central Park||Park|40.7826|-73.9656
+Brooklyn Bridge||Landmark|40.7061|-73.9969
+Grand Central Terminal|Grand Central;Grand Central Station|PublicTransport|40.7527|-73.9772
+Rockefeller Center||Landmark|40.7587|-73.9787
+One World Trade Center||Landmark|40.7127|-74.0134
+9/11 Memorial & Museum|9/11 Memorial;National September 11 Memorial & Museum|Museum|40.7115|-74.0134
+The Metropolitan Museum of Art|Metropolitan Museum of Art;The Met;Met Museum|Museum|40.7794|-73.9632
+The Museum of Modern Art|Museum of Modern Art;MoMA|Museum|40.7614|-73.9776
+Solomon R. Guggenheim Museum|Guggenheim;Guggenheim Museum|Museum|40.7830|-73.9590
+American Museum of Natural History||Museum|40.7813|-73.9740
+Madison Square Garden||Stadium|40.7505|-73.9934
+Yankee Stadium||Stadium|40.8296|-73.9262
+High Line|The High Line|Park|40.7480|-74.0048
+Fenway Park||Stadium|42.3467|-71.0972
+Faneuil Hall||Landmark|42.3600|-71.0563
+Harvard University|Harvard|University|42.3744|-71.1169
+Massachusetts Institute of Technology|MIT|University|42.3601|-71.0942
+Liberty Bell||Landmark|39.9496|-75.1503
+Independence Hall||Landmark|39.9489|-75.1500
+White House|The White House|Landmark|38.8977|-77.0365
+United States Capitol|US Capitol;U.S. Capitol|Landmark|38.8899|-77.0091
+Lincoln Memorial||Landmark|38.8893|-77.0502
+Washington Monument||Landmark|38.8895|-77.0353
+National Air and Space Museum||Museum|38.8882|-77.0199
+The Pentagon|Pentagon|Landmark|38.8719|-77.0563
+Niagara Falls||Landmark|43.0799|-79.0747
+CN Tower||Landmark|43.6426|-79.3871
+Stanley Park||Park|49.3017|-123.1417
+Notre-Dame Basilica of Montreal|Notre-Dame Basilica|Landmark|45.5045|-73.5561
+Chichen Itza|Chichén Itzá|Landmark|20.6843|-88.5678
+Palacio de Bellas Artes||Theater|19.4352|-99.1412
+Christ the Redeemer|Cristo Redentor|Landmark|-22.9519|-43.2105
+Copacabana Beach|Copacabana;Praia de Copacabana|Beach|-22.9711|-43.1823
+Sugarloaf Mountain|Pão de Açúcar|Landmark|-22.9493|-43.1546
+Machu Picchu||Landmark|-13.1631|-72.5450
+Obelisco||Landmark|-34.6037|-58.3816
+Teatro Colón||Theater|-34.6011|-58.3831
+Big Ben||Landmark|51.5007|-0.1246
+Palace of Westminster|Houses of Parliament|Landmark|51.4995|-0.1248
+Tower of London||Museum|51.5081|-0.0759
+Tower Bridge||Landmark|51.5055|-0.0754
+Buckingham Palace||Landmark|51.5014|-0.1419
+London Eye|The London Eye|Landmark|51.5033|-0.1196
+British Museum|The British Museum|Museum|51.5194|-0.1270
+Trafalgar Square||Landmark|51.5080|-0.1281
+Westminster Abbey||Landmark|51.4993|-0.1273
+St Paul's Cathedral||Landmark|51.5138|-0.0984
+Hyde Park||Park|51.5073|-0.1657
+Piccadilly Circus||Landmark|51.5101|-0.1340
+The Shard|Shard|Landmark|51.5045|-0.0865
+Tate Modern||Museum|51.5076|-0.0994
+Wembley Stadium||Stadium|51.5560|-0.2796
+Stonehenge||Landmark|51.1789|-1.8262
+Windsor Castle||Landmark|51.4839|-0.6044
+Edinburgh Castle||Landmark|55.9486|-3.1999
+Guinness Storehouse||Brewery|53.3419|-6.2867
+Trinity College Dublin||University|53.3438|-6.2546
+Eiffel Tower|Tour Eiffel|Landmark|48.8584|2.2945
+Louvre Museum|Louvre;The Louvre;Musée du Louvre|Museum|48.8606|2.3376
+Arc de Triomphe||Landmark|48.8738|2.2950
+Notre-Dame de Paris|Notre Dame;Cathédrale Notre-Dame de Paris|Landmark|48.8530|2.3499
+Sacré-Cœur|Sacre Coeur;Basilique du Sacré-Cœur de Montmartre|Landmark|48.8867|2.3431
+Musée d'Orsay||Museum|48.8600|2.3266
+Champs-Élysées|Avenue des Champs-Élysées|Landmark|48.8698|2.3078
+Moulin Rouge||Theater|48.8841|2.3323
+Palace of Versailles|Versailles;Château de Versailles|Museum|48.8049|2.1204
+Disneyland Paris|Disneyland Park Paris|AmusementPark|48.8722|2.7758
+Mont-Saint-Michel|Mont Saint Michel;Le Mont-Saint-Michel|Landmark|48.6361|-1.5115
+Brandenburg Gate|Brandenburger Tor|Landmark|52.5163|13.3777
+Reichstag|Reichstag Building;Reichstagsgebäude;Deutscher Bundestag|Landmark|52.5186|13.3762
+Berliner Fernsehturm|Fernsehturm;Berlin TV Tower|Landmark|52.5208|13.4094
+Checkpoint Charlie||Museum|52.5074|13.3904
+East Side Gallery||Museum|52.5050|13.4397
+Neuschwanstein Castle|Schloss Neuschwanstein;Neuschwanstein|Landmark|47.5576|10.7498
+Marienplatz||Landmark|48.1373|11.5755
+Cologne Cathedral|Kölner Dom|Landmark|50.9413|6.9583
+Elbphilharmonie|Elbphilharmonie Hamburg|Theater|53.5413|9.9841
+Schönbrunn Palace|Schloss Schönbrunn|Museum|48.1845|16.3122
+Stephansdom|St. Stephen's Cathedral|Landmark|48.2085|16.3735
+Prague Castle|Pražský hrad|Landmark|50.0911|14.4016
+Charles Bridge|Karlův most|Landmark|50.0865|14.4114
+Hungarian Parliament Building|Országház|Landmark|47.5071|19.0457
+Wawel Castle|Wawel;Wawel Royal Castle|Museum|50.0540|19.9354
+Matterhorn||Landmark|45.9766|7.6585
+Rijksmuseum||Museum|52.3600|4.8852
+Anne Frank House|Anne Frank Huis|Museum|52.3752|4.8840
+Van Gogh Museum||Museum|52.3584|4.8811
+Atomium||Museum|50.8949|4.3415
+Grand Place|Grand-Place;Grote Markt|Landmark|50.8467|4.3525
+Manneken Pis||Landmark|50.8450|4.3500
+The Little Mermaid|Little Mermaid;Den Lille Havfrue|Landmark|55.6929|12.5993
+Tivoli Gardens|Tivoli|AmusementPark|55.6737|12.5681
+Vasa Museum|Vasamuseet|Museum|59.3280|18.0914
+Hallgrímskirkja|Hallgrimskirkja|Landmark|64.1417|-21.9266
+Blue Lagoon||Landmark|63.8804|-22.4495
+Colosseum|Colosseo;The Colosseum|Landmark|41.8902|12.4922
+Trevi Fountain|Fontana di Trevi|Landmark|41.9009|12.4833
+Pantheon||Landmark|41.8986|12.4769
+Spanish Steps||Landmark|41.9060|12.4828
+Vatican Museums|Musei Vaticani|Museum|41.9065|12.4536
+St. Peter's Basilica|Saint Peter's Basilica;Basilica di San Pietro|Landmark|41.9022|12.4539
+Sistine Chapel|Cappella Sistina|Landmark|41.9029|12.4545
+Leaning Tower of Pisa|Tower of Pisa;Torre di Pisa|Landmark|43.7230|10.3966
+Uffizi Gallery|Uffizi;Gallerie degli Uffizi|Museum|43.7678|11.2553
+Ponte Vecchio||Landmark|43.7680|11.2531
+St. Mark's Square|Piazza San Marco|Landmark|45.4342|12.3385
+Rialto Bridge|Ponte di Rialto|Landmark|45.4380|12.3359
+Milan Cathedral|Duomo di Milano|Landmark|45.4641|9.1919
+Pompeii|Pompei|Landmark|40.7497|14.4869
+Sagrada Família|La Sagrada Familia;Basílica de la Sagrada Família|Landmark|41.4036|2.1744
+Park Güell||Park|41.4145|2.1527
+Camp Nou|Spotify Camp Nou|Stadium|41.3809|2.1228
+Prado Museum|Prado;Museo del Prado;Museo Nacional del Prado|Museum|40.4138|-3.6921
+Santiago Bernabéu Stadium|Santiago Bernabéu;Estadio Santiago Bernabéu|Stadium|40.4531|-3.6883
+Alhambra|The Alhambra;La Alhambra|Landmark|37.1761|-3.5881
+Belém Tower|Torre de Belém|Landmark|38.6916|-9.2160
+Acropolis|Acropolis of Athens|Landmark|37.9715|23.7257
+Parthenon||Landmark|37.9715|23.7267
+Acropolis Museum||Museum|37.9685|23.7285
+Hagia Sophia|Ayasofya|Landmark|41.0086|28.9802
+Blue Mosque|Sultanahmet Camii|Landmark|41.0054|28.9768
+Topkapi Palace|Topkapı Sarayı|Museum|41.0115|28.9834
+Grand Bazaar|Kapalıçarşı|Store|41.0107|28.9681
+Red Square||Landmark|55.7539|37.6208
+Hermitage Museum|State Hermitage Museum;The Hermitage|Museum|59.9398|30.3146
+Pyramids of Giza|Great Pyramid of Giza;Giza Pyramids|Landmark|29.9792|31.1342
+Great Sphinx of Giza|Sphinx;The Sphinx|Landmark|29.9753|31.1376
+Jemaa el-Fnaa||Landmark|31.6258|-7.9892
+Table Mountain||Landmark|-33.9628|18.4098
+Robben Island||Museum|-33.8067|18.3662
+Mount Kilimanjaro|Kilimanjaro|Landmark|-3.0674|37.3556
+Western Wall|Wailing Wall|Landmark|31.7767|35.2345
+Petra||Landmark|30.3285|35.4444
+Burj Khalifa||Landmark|25.1972|55.2744
+The Dubai Mall|Dubai Mall|Store|25.1975|55.2796
+Burj Al Arab||Hotel|25.1412|55.1853
+Sheikh Zayed Grand Mosque||Landmark|24.4128|54.4750
+Taj Mahal|The Taj Mahal|Landmark|27.1751|78.0421
+Red Fort|Lal Qila|Landmark|28.6562|77.2410
+India Gate||Landmark|28.6129|77.2295
+Gateway of India||Landmark|18.9220|72.8347
+Golden Temple|Harmandir Sahib|Landmark|31.6200|74.8765
+Mount Everest|Everest|Landmark|27.9881|86.9250
+Grand Palace|The Grand Palace|Landmark|13.7500|100.4913
+Wat Arun||Landmark|13.7437|100.4889
+Angkor Wat||Landmark|13.4125|103.8670
+Petronas Twin Towers|Petronas Towers|Landmark|3.1579|101.7116
+Marina Bay Sands||Hotel|1.2834|103.8607
+Gardens by the Bay||Park|1.2816|103.8636
+Merlion Park|Merlion|Park|1.2868|103.8545
+Borobudur||Landmark|-7.6079|110.2038
+Great Wall of China|Great Wall;Badaling Great Wall|Landmark|40.3598|116.0200
+Forbidden City|The Palace Museum|Museum|39.9163|116.3972
+Tiananmen Square||Landmark|39.9055|116.3976
+The Bund||Landmark|31.2400|121.4900
+Oriental Pearl Tower||Landmark|31.2397|121.4998
+Victoria Peak|The Peak|Landmark|22.2759|114.1455
+Taipei 101||Landmark|25.0340|121.5645
+Tokyo Tower|東京タワー|Landmark|35.6586|139.7454
+Tokyo Skytree|東京スカイツリー|Landmark|35.7101|139.8107
+Sensō-ji|Sensoji;Senso-ji Temple;浅草寺|Landmark|35.7148|139.7967
+Meiji Shrine|Meiji Jingu;明治神宮|Landmark|35.6764|139.6993
+Shibuya Crossing|Shibuya Scramble Crossing|Landmark|35.6595|139.7005
+Tokyo Disneyland||AmusementPark|35.6329|139.8804
+Mount Fuji|Fuji;富士山|Landmark|35.3606|138.7274
+Fushimi Inari Taisha|Fushimi Inari;Fushimi Inari Shrine|Landmark|34.9671|135.7727
+Kinkaku-ji|Golden Pavilion;金閣寺|Landmark|35.0394|135.7292
+Osaka Castle|大阪城|Museum|34.6873|135.5262
+Gyeongbokgung Palace|Gyeongbokgung;경복궁|Museum|37.5796|126.9770
+N Seoul Tower|Namsan Tower|Landmark|37.5512|126.9882
+Sydney Opera House||Theater|-33.8568|151.2153
+Sydney Harbour Bridge|Harbour Bridge|Landmark|-33.8523|151.2108
+Bondi Beach||Beach|-33.8908|151.2743
+Uluru|Ayers Rock|Landmark|-25.3444|131.0369
+Melbourne Cricket Ground|MCG|Stadium|-37.8200|144.9834
+Sky Tower||Landmark|-36.8485|174.7622
+Apple Park||Landmark|37.3349|-122.0090
+Stanford University|Stanford|University|37.4275|-122.1697

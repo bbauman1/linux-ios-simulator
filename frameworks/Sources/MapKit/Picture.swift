@@ -3,6 +3,7 @@ import CoreFoundation
 import CoreGraphics
 import CoreText
 import Foundation
+import UIKit
 
 // Draws the map itself, on a thread of its own: one picture of the ground and the roads, and one of the names, so that shapes can lie between.
 
@@ -58,7 +59,7 @@ private struct Palette {
     roads: [.motorway: (0x7A6A41, 0x33312C), .trunk: (0x635A42, 0x302F2C)], road: (0x484D55, 0x202327),
     path: 0x55524A, rail: 0x565A61, border: 0x858A93, building: 0x33373D, buildingEdge: 0x40454C, wall: 0x2B2F34,
     text: 0xE8E8EB, faint: 0xA3A6AD, halo: 0x1C1E22, onWater: 0x7DB9D4, onPark: 0x8CC58E, grid: 0x33373D)
-  /// There are no satellite pictures, so the ground only has their colors.
+  /// Where there are no pictures from above, the ground only has their colors.
   static let imagery = Palette(
     water: 0x0E2B3F, land: 0x4A5340,
     areas: [.urban: 0x6A6A62, .commercial: 0x6E6D66, .industrial: 0x6C6B66, .farmland: 0x65683F, .grass: 0x566343, .wood: 0x2F4029, .park: 0x41552F, .ice: 0xE6EBEE, .sand: 0xB3A17C, .school: 0x68675C, .hospital: 0x6E6A63,
@@ -106,7 +107,48 @@ private struct Lens {
   func shows(_ f: Feature) -> Bool { f.high.x >= low.x && f.high.y >= low.y && f.low.x <= high.x && f.low.y <= high.y }
   func flat(_ p: SIMD2<Float>) -> SIMD2<Double> { origin + across * Double(p.x) + down * Double(p.y) }
 
+  /// The parts of a line that show, or an area without its far sides. Close up, a tile is so large that the renderer can't count its pixels.
+  private func cut(_ part: [SIMD2<Float>], closed: Bool) -> [[SIMD2<Float>]] {
+    let room = (high - low) * 0.5, a = low - room, b = high + room
+    if closed {
+      var part = part
+      for axis in 0...1 {
+        for (limit, sign) in [(a[axis], Float(1)), (b[axis], -1)] {
+          guard var before = part.last else { return [] }
+          var new: [SIMD2<Float>] = []
+          for p in part {
+            let isIn = (p[axis] - limit) * sign >= 0
+            if isIn != ((before[axis] - limit) * sign >= 0) { new.append(before + (p - before) * ((limit - before[axis]) / (p[axis] - before[axis]))) }
+            if isIn { new.append(p) }
+            before = p
+          }
+          part = new
+        }
+      }
+      return part.count > 2 ? [part] : []
+    }
+    var pieces: [[SIMD2<Float>]] = [], piece: [SIMD2<Float>] = []
+    for (p, q) in zip(part, part.dropFirst()) {
+      // From where to where between the two points
+      var from: Float = 0, to: Float = 1
+      let d = q - p
+      for axis in 0...1 {
+        if d[axis] == 0 { if p[axis] < a[axis] || p[axis] > b[axis] { to = -1 }; continue }
+        let s = (a[axis] - p[axis]) / d[axis], t = (b[axis] - p[axis]) / d[axis]
+        from = max(from, min(s, t)); to = min(to, max(s, t))
+      }
+      guard from < to else { if piece.count > 1 { pieces.append(piece) }; piece = []; continue }
+      if piece.isEmpty || from > 0 { if piece.count > 1 { pieces.append(piece) }; piece = [from > 0 ? p + d * from : p] }
+      piece.append(to < 1 ? p + d * to : q)
+    }
+    if piece.count > 1 { pieces.append(piece) }
+    return pieces
+  }
   func add(_ part: [SIMD2<Float>], closed: Bool, to path: CGMutablePath) {
+    if isLarge { for piece in cut(part, closed: closed) { write(piece, closed: closed, to: path) } } else { write(part, closed: closed, to: path) }
+  }
+  private var isLarge: Bool { abs(across.x) + abs(across.y) > 3000 }
+  private func write(_ part: [SIMD2<Float>], closed: Bool, to path: CGMutablePath) {
     if projection.pitch == 0 {
       // Points that fall together are left out: tiles hold more detail than small scales show. Not at the edges of the tile, where
       // areas that were cut have sides that lie exactly on each other.
@@ -142,10 +184,87 @@ private struct Lens {
 
 private struct Layer { let tile: Tile, lens: Lens }
 
+/// A square of a picture from above.
+private struct Square {
+  let id: TileID, copy: Double
+  /// The square whose picture this is, which can be a larger one.
+  let from: TileID, image: CGImage
+
+  /// The squares that cover the view, larger ones further away.
+  static func needed(_ projection: Projection) -> [(TileID, Double)] {
+    let world = MKMapSize.world.width, bounds = projection.bounds, view = CGRect(origin: .zero, size: projection.size)
+    let low = SIMD2(bounds.minX, bounds.minY) / world, high = SIMD2(bounds.maxX, bounds.maxY) / world, middle = SIMD2(projection.center.x, projection.center.y) / world
+    var found: [(TileID, Double)] = []
+    func visit(_ id: TileID, _ copy: Double) {
+      let a = id.origin + SIMD2(copy, 0), b = a + id.side
+      guard a.x < high.x, a.y < high.y, b.x > low.x, b.y > low.y, found.count < 300 else { return }
+      let corners = [a, SIMD2(b.x, a.y), b, SIMD2(a.x, b.y)].map { projection.flat(MKMapPoint(x: $0.x * world, y: $0.y * world)) }
+      var near = corners.map(projection.magnification).max()!
+      if projection.pitch != 0 {
+        // Squares that are cut by the lower edge of the view are at least as near as that edge.
+        let nearest = projection.magnification(projection.flat(projection.mapPoint(CGPoint(x: view.midX, y: view.maxY))))
+        near = min(near, nearest)
+        let points = corners.map(projection.onScreen)
+        if points.allSatisfy({ $0.x < 0 }) || points.allSatisfy({ $0.x > view.maxX }) || points.allSatisfy({ $0.y < 0 }) || (corners.allSatisfy { $0.y < projection.nearest } && points.allSatisfy { $0.y > view.maxY }) { return }
+      }
+      if a.x <= middle.x, a.y <= middle.y, b.x >= middle.x, b.y >= middle.y { near = max(near, 1) }
+      if id.side * world / projection.scale * near > 270, id.z < 20 {
+        for i in 0..<4 { visit(TileID(z: id.z + 1, x: id.x * 2 + i & 1, y: id.y * 2 + i >> 1), copy) }
+      } else { found.append((id, copy)) }
+    }
+    for copy in Int(low.x.rounded(.down))...max(Int(low.x.rounded(.down)), Int(high.x.rounded(.down))) { visit(TileID(z: 0, x: 0, y: 0), Double(copy)) }
+    return found
+  }
+  private nonisolated(unsafe) static let images: NSCache<NSData, CGImage> = { let cache = NSCache<NSData, CGImage>(); cache.countLimit = 300; return cache }()
+  static func image(_ data: Data) -> CGImage? {
+    let key = data as NSData
+    if let known = images.object(forKey: key) { return known }
+    guard let image = UIImage(data: data)?.cgImage else { return nil }
+    images.setObject(image, forKey: key)
+    return image
+  }
+  func draw(_ context: CGContext, _ projection: Projection) {
+    let world = MKMapSize.world.width, size = CGFloat(image.width), up = id.z - from.z, share = 1 / CGFloat(1 << up), start = CGPoint(x: CGFloat(id.x - from.x << up) * share * size, y: CGFloat(id.y - from.y << up) * share * size)
+    // A picture can only be turned and stretched evenly. On a map that leans back, small pieces of it come close enough.
+    let n = projection.pitch == 0 ? 1 : 8
+    context.saveGState(); defer { context.restoreGState() }
+    context.interpolationQuality = .medium
+    for row in 0..<n {
+      for column in 0..<n {
+        func corner(_ i: Int, _ j: Int) -> (flat: SIMD2<Double>, point: CGPoint) {
+          let p = id.origin + SIMD2(Double(column + i), Double(row + j)) / Double(n) * id.side, flat = projection.flat(MKMapPoint(x: (p.x + copy) * world, y: p.y * world))
+          return (flat, projection.onScreen(flat))
+        }
+        let a = corner(0, 0), b = corner(1, 0), c = corner(0, 1), d = corner(1, 1)
+        if n > 1 {
+          let box = [b, c, d].reduce(CGRect(origin: a.point, size: .zero)) { $0.union(CGRect(origin: $1.point, size: .zero)) }
+          guard [a, b, c, d].allSatisfy({ $0.flat.y < projection.nearest }), box.maxX > 0, box.maxY > 0, box.minX < projection.size.width, box.minY < projection.size.height else { continue }
+        }
+        let cell = share * size / CGFloat(n), part = up == 0 && n == 1 ? image : image.cropping(to: CGRect(x: start.x + CGFloat(column) * cell, y: start.y + CGFloat(row) * cell, width: max(cell, 1), height: max(cell, 1)))
+        guard let part else { continue }
+        // The middle of the piece is where it belongs, and its sides are as long as the opposite ones on average.
+        let u = CGVector(dx: (b.point.x - a.point.x + d.point.x - c.point.x) / 2, dy: (b.point.y - a.point.y + d.point.y - c.point.y) / 2)
+        let v = CGVector(dx: (c.point.x - a.point.x + d.point.x - b.point.x) / 2, dy: (c.point.y - a.point.y + d.point.y - b.point.y) / 2)
+        let m = CGPoint(x: (a.point.x + b.point.x + c.point.x + d.point.x) / 4, y: (a.point.y + b.point.y + c.point.y + d.point.y) / 4)
+        let wide = hypot(u.dx, u.dy), high = hypot(v.dx, v.dy)
+        guard wide > 0.01, high > 0.01 else { continue }
+        context.saveGState()
+        context.concatenate(CGAffineTransform(a: u.dx, b: u.dy, c: -v.dx, d: -v.dy, tx: m.x, ty: m.y))
+        // Slightly larger, so that no lines show between them
+        let x = 0.5 + (n == 1 ? 0.3 : 0.6) / wide, y = 0.5 + (n == 1 ? 0.3 : 0.6) / high
+        context.draw(part, in: CGRect(x: -x, y: -y, width: 2 * x, height: 2 * y))
+        context.restoreGState()
+      }
+    }
+  }
+}
+
 struct Painter {
   private let scene: Scene, projection: Projection, zoom: Double, palette: Palette, size: CGSize
   private var world: [Layer] = [], detail: [Layer] = [], grounds: [Layer] = []
-  private let answer: Maps.Answer
+  private var answer: Maps.Answer
+  /// The squares of pictures from above, and whether they cover the ground.
+  private var squares: [Square] = [], isCovered = false, credits: [String] = []
 
   init(_ scene: Scene) {
     self.scene = scene; projection = scene.projection; size = projection.size; zoom = projection.zoom
@@ -154,18 +273,47 @@ struct Painter {
     self.palette = palette
     let box = projection.bounds, whole = MKMapSize.world.width
     let low = SIMD2(box.minX, box.minY) / whole, high = SIMD2(box.maxX, box.maxY) / whole
-    var answer = Maps.Answer()
+    var answer = Maps.Answer(), isDone = true, makers: [String] = []
+    if scene.look != .standard, Imagery.shared.isOn {
+      Imagery.shared.begin(); isCovered = true
+      for (id, copy) in Square.needed(projection) {
+        switch Imagery.shared.picture(id) {
+        case .ready(let from, let data, let isLast):
+          isDone = isDone && isLast
+          guard let image = Square.image(data) else { isCovered = false; continue }
+          var parts = [(from, image)]
+          if ![.none, .noneSkipFirst, .noneSkipLast].contains(image.alphaInfo) {
+            switch Imagery.shared.ground(id) {
+            case .ready(let below, let data, _): if let image = Square.image(data) { parts.insert((below, image), at: 0) }
+            case .loading: isDone = false
+            case .nothing: break
+            }
+          }
+          for (from, image) in parts {
+            squares.append(Square(id: id, copy: copy, from: from, image: image))
+            let maker = Imagery.shared.credit(from)
+            if !maker.isEmpty, !makers.contains(maker) { makers.append(maker) }
+          }
+        case .loading: isDone = false; isCovered = false
+        case .nothing: isCovered = false
+        }
+      }
+    }
+    let needsMap = scene.look != .imagery || !isCovered
     // The world repeats to both sides.
     for copy in Int(low.x.rounded(.down))...max(Int(low.x.rounded(.down)), Int(high.x.rounded(.down))) {
       let shift = SIMD2(Double(copy), 0), a = pointwiseMax(low - shift, SIMD2(0, 0)), b = pointwiseMin(high - shift, SIMD2(1, 1))
       guard a.x < b.x, a.y < b.y else { continue }
       func layer(_ tile: Tile) -> Layer { Layer(tile: tile, lens: Lens(scene.projection, tile.id, copy: Double(copy), visible: (low, high))) }
       world += Maps.builtIn(from: a, to: b, zoom: zoom).map(layer)
+      guard needsMap else { continue }
       let part = Maps.shared.tiles(from: a, to: b, zoom: zoom)
       answer.isComplete = answer.isComplete && part.isComplete; answer.failed = answer.failed || part.failed
       detail += part.tiles.map(layer)
       grounds += part.ground.map { layer(Tile(id: $0, features: [])) }
     }
+    answer.isComplete = answer.isComplete && isDone
+    credits = makers + (grounds.isEmpty ? [] : [Maps.shared.credit])
     self.answer = answer
   }
 
@@ -174,7 +322,7 @@ struct Painter {
     let hidden = !scene.showsNames || scene.look == .imagery
     var spots: [Spot] = []
     let names = hidden ? nil : canvas(opaque: false) { paintNames($0, &spots) }
-    return Picture(scene: scene, ground: ground, names: names, isComplete: answer.isComplete, failed: answer.failed, credit: grounds.isEmpty ? "" : Maps.shared.credit, spots: spots)
+    return Picture(scene: scene, ground: ground, names: names, isComplete: answer.isComplete, failed: answer.failed, credit: credits.joined(separator: ", "), spots: spots)
   }
   private func canvas(opaque: Bool, _ paint: (CGContext) -> Void) -> CGImage? {
     let width = Int((size.width * scene.pixels).rounded(.up)), height = Int((size.height * scene.pixels).rounded(.up))
@@ -207,6 +355,26 @@ struct Painter {
   // MARK: The ground
 
   private func paintGround(_ c: CGContext) {
+    if isCovered { for square in squares { square.draw(c, projection) } } else { paintAreas(c) }
+    if scene.look != .imagery {
+      // The ground shows through roads on pictures.
+      if isCovered { c.saveGState(); c.setAlpha(0.55); c.beginTransparencyLayer(auxiliaryInfo: nil) }
+      roads(c)
+      if isCovered { c.endTransparencyLayer(); c.restoreGState() }
+    }
+    if !isCovered, showsBlocks { blocks(c) }
+
+    if scene.look != .imagery {
+      let lines = zoom < 9 || grounds.isEmpty ? world : detail
+      if zoom > 3 { stroke(c, path(lines, .stateLine) { Double($0.rank) <= zoom + 1 }, palette.border, 0.8, alpha: 0.7, dash: [4, 3], cap: .butt) }
+      stroke(c, path(lines, .countryLine) { $0.extra.isEmpty }, palette.border, zoom < 4 ? 0.8 : 1.3)
+      stroke(c, path(lines, .countryLine) { !$0.extra.isEmpty }, palette.border, zoom < 4 ? 0.8 : 1.3, dash: [3, 3], cap: .butt)
+    }
+  }
+  /// Whether buildings stand up.
+  private var showsBlocks: Bool { scene.showsBuildings && projection.pitch > 0 && zoom >= 15 }
+  /// Land, water, parks and whatever else is flat, with those pictures from above that are there.
+  private func paintAreas(_ c: CGContext) {
     let whole = CGRect(origin: .zero, size: size), plain = palette.areas
     c.setFillColor(color(palette.water)); c.fill(whole)
     // Each polygon by itself: where two overlap, even and odd would cut a hole.
@@ -243,22 +411,13 @@ struct Painter {
     stroke(c, path(detail, .taxiway), runway, max(1, 2.5 * pow(1.8, zoom - 14)), cap: .butt)
     stroke(c, path(detail, .runway), runway, max(1.5, 7 * pow(1.8, zoom - 14)), cap: .butt)
 
-    let solid = scene.showsBuildings && projection.pitch > 0 && zoom >= 15
-    if zoom >= 14.6, !solid {
+    if zoom >= 14.6, !showsBlocks {
       let buildings = path(detail, .building)
       c.setFillColor(color(palette.building))
       for part in buildings { c.addPath(part); c.fillPath() }
       if zoom >= 15.3 { stroke(c, buildings, palette.buildingEdge, 0.7) }
     }
-    if scene.look != .imagery { roads(c) }
-    if solid { blocks(c) }
-
-    if scene.look != .imagery {
-      let lines = zoom < 9 || grounds.isEmpty ? world : detail
-      if zoom > 3 { stroke(c, path(lines, .stateLine) { Double($0.rank) <= zoom + 1 }, palette.border, 0.8, alpha: 0.7, dash: [4, 3], cap: .butt) }
-      stroke(c, path(lines, .countryLine) { $0.extra.isEmpty }, palette.border, zoom < 4 ? 0.8 : 1.3)
-      stroke(c, path(lines, .countryLine) { !$0.extra.isEmpty }, palette.border, zoom < 4 ? 0.8 : 1.3, dash: [3, 3], cap: .butt)
-    }
+    for square in squares { square.draw(c, projection) }
   }
 
   private func roads(_ c: CGContext) {
@@ -369,6 +528,7 @@ struct Painter {
         case .place:
           guard scene.showsPlaces, zoom >= 14.5, scene.categories?.contains(f.extra) ?? true, !scene.excluded.contains(f.extra) else { return nil }
           if f.extra.isEmpty, scene.categories != nil { return nil }
+          if f.rank >= 240, zoom < 17 { return nil }
           return Double(f.rank) > (zoom < 17 ? 20 : 60) && f.contact != "" ? nil : Glyphs.importance[f.extra].map { $0 + Double(min(f.rank, 100)) * 0.05 }
         case .houseNumber: return zoom >= 17.5 ? 99 : nil
         default: return nil

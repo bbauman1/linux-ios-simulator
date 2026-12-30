@@ -276,7 +276,7 @@ private:
         }
         SkPixmap all;
         // Strips have fixed places, so that the number of cores can't change a pixel.
-        constexpr int kStrip = 192;
+        constexpr int kStrip = 96;
         const int first = area.top() / kStrip, last = (area.bottom() - 1) / kStrip;
         if (first == last || !surface_->peekPixels(&all)) { surface_->getCanvas()->drawPicture(p); return; }
         const SkSurfaceProps props = surface_->props();
@@ -329,8 +329,10 @@ private:
         // And for a shader, which works on the whole layer with all cores.
         const SkMatrix flat = matrix.asM33();
         const bool shader = is_shader(outer_.paint.getImageFilter()) && flat.isScaleTranslate() && flat.getScaleX() > 0 && flat.getScaleY() > 0 &&
-                            outer_.paint.isSrcOver() && !outer_.flags;
-        const bool known = (alone_ || soft || shader) && contents_area(matrix, *contents_.all, &area, &needed, &most);
+                            outer_.paint.isSrcOver() && outer_.paint.isSrcOver() && !outer_.flags;
+        // And for a blur that changes from place to place.
+        const bool varies = is_variable_blur(outer_.paint.getImageFilter()) && flat.isScaleTranslate() && flat.getScaleX() > 0 && flat.getScaleY() > 0 && outer_.paint.isSrcOver() && !outer_.flags;
+        const bool known = (alone_ || soft || shader || varies) && contents_area(matrix, *contents_.all, &area, &needed, &most);
         if (known) {
             if (area.isEmpty() && !shader) return;
             const SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};
@@ -392,6 +394,10 @@ private:
         if (shader && known && (image || area.isEmpty())) {
             TRACE(work, "shader effect");
             if (!(shaded = shader_applied(outer_.paint.getImageFilter(), flat, image.get(), area.topLeft(), outer_.clip, &where))) return;
+        }
+        if (varies && image) {
+            TRACE(work, "blur that varies");
+            if (!(shaded = variable_applied(outer_.paint.getImageFilter(), flat, image.get(), area.topLeft(), outer_.clip, &where))) return;
         }
         auto draw = [&](SkCanvas *c) {
             if (shaded) {

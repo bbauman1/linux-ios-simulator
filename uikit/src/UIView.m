@@ -71,7 +71,7 @@ SIM_FOCUS(@[])
 - (CGRect)frame { return _layer.frame; }
 - (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; SIMMovedCorners(self); }
 - (CGRect)bounds { return _layer.bounds; }
-- (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; }
+- (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; SIMMovedCorners(self); }
 - (CGPoint)center { return _layer.position; }
 - (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; SIMMovedCorners(self); }
 - (CGAffineTransform)transform { return _layer.affineTransform; }
@@ -519,6 +519,12 @@ static __weak UIView *gWantsFocus;
   for (UIView *v in _subviews) if (!v->_tint) [v simTintChanged];
 }
 - (void)tintColorDidChange {}
+- (NSString *)simActivation {
+  NSValue *v = objc_getAssociatedObject(self, @selector(accessibilityActivationPoint));
+  if (!v) return nil;
+  CGPoint p = [self convertPoint:self.accessibilityActivationPoint fromView:nil];
+  return [NSString stringWithFormat:@"{%f, %f}", p.x, p.y];
+}
 - (NSString *)simAccessibilityRole {
   UIAccessibilityTraits t = self.accessibilityTraits;
   return t & UIAccessibilityTraitHeader ? @"heading" : t & UIAccessibilityTraitButton ? @"button" : t & UIAccessibilityTraitLink ? @"link" : t & UIAccessibilityTraitImage ? @"image" : @"view";

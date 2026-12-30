@@ -102,6 +102,8 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUICollectionViewCell]; }]; }
 - (void)simPlaceUICollectionViewCell {
   [super layoutSubviews];
+  // A storyboard's content view has no autoresizing, and fills the cell all the same.
+  if (![self isKindOfClass:UICollectionViewListCell.class]) _contentView.frame = self.bounds;
   _backgroundView.frame = _selectedBackgroundView.frame = self.bounds;
   NSDirectionalEdgeInsets i = _backgroundConfiguration.backgroundInsets;
   _plate.frame = UIEdgeInsetsInsetRect(self.bounds, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));

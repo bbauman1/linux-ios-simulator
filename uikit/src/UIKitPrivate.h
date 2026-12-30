@@ -187,6 +187,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
+@property(nonatomic, readonly) NSString *simActivation;  // where a tap works, as "{x, y}", if that is not the middle
 /// Content depends on size, so a resize must redraw.
 @property(nonatomic, readonly) BOOL simRedrawsOnResize;
 - (void)simSetWindow:(UIWindow *)window;
@@ -446,6 +447,13 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @end
 extern UIColor *SIMSelectionColor(UIView *view);
 /// Selection handles, holding to place the caret, and the edit menu of a text field or text view.
+/// The end of a selection, which a finger can drag. It sits in the window, so that nothing cuts it off.
+@interface _UITextHandle : UIView <UITextSelectionHandleView>
+@property(nonatomic) BOOL start;
+@property(nonatomic, copy) void (^moved)(_UITextHandle *handle, UITouch *touch);
+/// `caret` in the coordinates of the window.
+- (void)simShow:(CGRect)caret color:(UIColor *)color;
+@end
 @interface SIMTextSelection : NSObject
 - (instancetype)initWithView:(UIView<UITextInput> *)view;
 - (void)update;
@@ -493,7 +501,7 @@ extern UIWindow *SIMKeyboardWindow(void);
 extern void SIMReloadKeyboard(void);
 /// Notification banners: the window above everything, and what shows one. `answer` gets the identifier of a tapped one.
 extern UIWindow *SIMBannerWindow(void);
-extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
+extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *identifier, NSString *action, NSString *text));
 /// Shows the banners that UserNotifications asks for, if the app has that framework.
 /// Typed text with `looks` over it, if that has the same words.
 extern NSAttributedString *SIMStyled(NSString *s, NSDictionary *typing, NSAttributedString *_Nullable looks);

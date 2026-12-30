@@ -119,6 +119,14 @@ int main(int argc, char **argv) {
     layout = sim_symbol_layout(&s, 50);
     CHECK(layout.left == 0 && fabs(layout.ink_x - 4) < 0.01 && fabs(layout.ink_width - 32) < 0.01);
     CHECK(look("/nowhere/at/all", &s) == SIM_SYMBOL_MISSING && !s.nonzero);
+    // The sign on a badge: there for a plus, inside the badge, and not for a dot or without a badge.
+    const char *signs[] = {"person.badge.plus", "folder.fill.badge.minus", "bell.badge", "person", "plus.circle.fill", "person.badge.key"};
+    for (int i = 0; i < 6; i++) {
+        sim_symbol_lookup(signs[i], 100, 4, SIM_SYMBOL_MEDIUM, &s);
+        Box sign = outline(&s, SIM_SYMBOL_BADGE_SIGN), badge = outline(&s, 0);
+        CHECK((sign.elements > 0) == (i < 2));
+        if (i < 2) CHECK(sign.l > badge.l && sign.r < badge.r && sign.t > badge.t && sign.b < badge.b);
+    }
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }
