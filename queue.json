@@ -20,6 +20,13 @@
    "sha": "b31a8311e6ad5836201841a93f5cfbcb871cc483",
    "title": "Keep copies of pictures and gradients in recorded pages too",
    "since": 1798611388.1387243
+  },
+  {
+   "pr": 282,
+   "branch": "telegram/background-drawing",
+   "sha": "dedc21bc06ddafc8d399252db53c33c6c2694ac0",
+   "title": "Give each thread its own drawing state, and fix what a large app found",
+   "since": 1798611529.7333665
   }
  ],
  "refused": {},
