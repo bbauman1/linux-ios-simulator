@@ -55,6 +55,13 @@
    "sha": "6a2bc4711513eb0c679646d43550e2dac69b0229",
    "title": "Place cards, landmarks and maps measured like Apple's",
    "since": 1798620414.387469
+  },
+  {
+   "pr": 328,
+   "branch": "swiftui/merge",
+   "sha": "91153059757091a4d24d6fe2ff4663b1983edf8b",
+   "title": "Fix accent colors and badges, and add names that Apple's sample apps use",
+   "since": 1798620750.0460582
   }
  ],
  "refused": {},
