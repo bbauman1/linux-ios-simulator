@@ -12,7 +12,7 @@ Background: `/mnt/project-files/linux-ios-simulator-brief.md`.
 
 | Track | Thread | Needs the custom compiler? | State | Waits for |
 | --- | --- | --- | --- | --- |
-| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Works on x86_64: all 35 test apps play every step, and all 185 framework modules build with it (49 of 59 of their test programs pass). Package in /mnt/project-files/compiler. Not yet: arm64, web sockets, pattern fills | - |
+| A. Swift/Objective-C compiler | Plan the Linux iOS simulator | It makes it | Works on x86_64: all 36 test apps play every step, and all 195 framework modules build with it (79 of 83 of their test programs pass). Package in /mnt/project-files/compiler. Not yet: arm64, sockets and streams in Core Foundation | - |
 | B. Rendering engine | Build the simulator's rendering engine | No | In progress | - |
 | C. SwiftUI core | Build SwiftUI support for Linux | No, until UIKit hosting | In progress | A and E for UIHostingController / UIViewRepresentable |
 | D. Xcode project building | Build Xcode projects on Linux | For Swift UIKit apps | `simbuild` builds an Objective-C UIKit app from its project | A |

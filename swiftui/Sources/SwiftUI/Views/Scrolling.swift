@@ -1,14 +1,14 @@
 import Foundation
 
 public struct ScrollView<Content: View>: View {
-    let axes: Axis.Set, content: Content
+    let axes: Axis.Set, showsIndicators: Bool, content: Content
     @Environment(\.scrollMargins) private var margins
     @Environment(\.scrollBehavior) private var behavior
     @State private var targets = ScrollTargets()
-    public init(_ axes: Axis.Set = .vertical, showsIndicators: Bool = true, @ViewBuilder content: () -> Content) { (self.axes, self.content) = (axes, content()) }
+    public init(_ axes: Axis.Set = .vertical, showsIndicators: Bool = true, @ViewBuilder content: () -> Content) { (self.axes, self.showsIndicators, self.content) = (axes, showsIndicators, content()) }
     public var body: some View {
         let content = content.environment(\.scrollMargins, EdgeInsets()).environment(\.scrollBehavior, nil).environment(\.scrollTargets, targets)
-        ScrollContainer(behavior: behavior, targets: targets, margins: margins, axes: axes, content: axes == .horizontal ? AnyView(HStack { content }.padding(margins)) : AnyView(VStack { content }.padding(margins)))
+        ScrollContainer(behavior: behavior, targets: targets, margins: margins, showsBars: showsIndicators, axes: axes, content: axes == .horizontal ? AnyView(HStack { content }.padding(margins)) : AnyView(VStack { content }.padding(margins)))
     }
 }
 struct ScrollContainer<Content: View>: View, PrimitiveView {
@@ -16,6 +16,7 @@ struct ScrollContainer<Content: View>: View, PrimitiveView {
     var behavior: _ScrollTargetBehaviorKind? = nil, targets: ScrollTargets? = nil, margins = EdgeInsets()
     /// The page that shows, for paged tab views.
     var page: Binding<Int>? = nil
+    var showsBars = true
     let axes: Axis.Set, content: Content
     func makeNode(_ context: NodeContext) -> Node { ScrollNode<Content>(context) }
 }
@@ -81,6 +82,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
     override func makeItems() -> [LayoutItem] {
         guard let content = child?.singleItem() else { return [] }
         let view = view as! ScrollContainer<Content>
+        memory.showsBars = view.showsBars && view.page == nil
         return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in offset }, setOffset: { [unowned self] in
             guard offset != $0 else { return }
             offset = $0
@@ -227,6 +229,20 @@ final class ScrollItem: UnaryItem {
             }
         }
         report(position - CGPoint(x: stretch.width, y: stretch.height), content, rect, area, inner.viewport!, context.host)
+        let shown = context.host.scrollBars.opacity(of: id)
+        if shown > 0, memory.showsBars {
+            let seen = CGRect(x: rect.minX - area.minX, y: rect.minY - area.minY + collapsed, width: rect.width, height: rect.height - collapsed)
+            if axes.contains(.vertical), limit.y > 0, env.verticalScrollIndicatorVisibility.showsBars {
+                let whole = area.height / max(content.height + area.height - seen.height, 1)
+                let (at, length) = ScrollBars.place(position.y, limit.y, stretch.height, track: seen.height - 6, part: whole)
+                node.children.append(ScrollBars.bar(CGRect(x: isRightToLeft ? 3 : area.width - 6, y: seen.minY + 3 + at, width: 3, height: length), shown, id: id, number: 1, env))
+            }
+            if axes.contains(.horizontal), limit.x > 0, env.horizontalScrollIndicatorVisibility.showsBars {
+                let whole = area.width / max(content.width + area.width - seen.width, 1), x = isRightToLeft ? limit.x - position.x : position.x
+                let (at, length) = ScrollBars.place(x, limit.x, stretch.width, track: seen.width - 6, part: whole)
+                node.children.append(ScrollBars.bar(CGRect(x: seen.minX + 3 + at, y: seen.maxY - 6, width: length, height: 3), shown, id: id, number: 2, env))
+            }
+        }
         return [node]
     }
 }
@@ -307,7 +323,12 @@ extension ScrollItem {
 extension View {
     /// Whether lists, forms and text editors have their usual background.
     nonisolated public func scrollContentBackground(_ visibility: Visibility) -> some View { environment(\.hidesScrollBackground, visibility == .hidden) }
-    nonisolated public func scrollIndicators(_ visibility: ScrollIndicatorVisibility) -> some View { self }
+    nonisolated public func scrollIndicators(_ visibility: ScrollIndicatorVisibility, axes: Axis.Set = [.vertical, .horizontal]) -> some View {
+        transformEnvironment(\.self) {
+            if axes.contains(.horizontal) { $0.horizontalScrollIndicatorVisibility = visibility }
+            if axes.contains(.vertical) { $0.verticalScrollIndicatorVisibility = visibility }
+        }
+    }
     // Indicators aren't drawn, so there is nothing to flash.
     nonisolated public func scrollIndicatorsFlash(onAppear: Bool) -> some View { self }
     nonisolated public func scrollIndicatorsFlash(trigger value: some Equatable) -> some View { self }
