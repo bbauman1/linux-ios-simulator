@@ -48,7 +48,9 @@
    "branch": "xcode-build/link-once",
    "sha": "6d596a955cba54157396938e1a5f2da912388c81",
    "title": "Name each library once to the linker, so that apps with thousands of files link",
-   "since": 1798654675.6584592
+   "since": 1798654675.6584592,
+   "ok": "6d596a955cba54157396938e1a5f2da912388c81",
+   "on": "9e79e01b33d2f216d62f42cb079b478fcbc5d7c9"
   },
   {
    "pr": 482,
@@ -122,28 +124,15 @@
    465,
    466,
    478,
-   481,
    483,
    484,
    485
   ],
-  "since": 1798654681.3591058,
-  "beat": 1798655538.390617
+  "since": 1798655081.0497513,
+  "beat": 1798655540.2525532
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "ff4b1611",
-   "kind": "check",
-   "prs": [
-    481
-   ],
-   "shas": [
-    "6d596a955cba54157396938e1a5f2da912388c81"
-   ],
-   "since": 1798654681.3591058,
-   "beat": 1798655461.5502155
-  },
   {
    "by": "807786dd",
    "kind": "check",
