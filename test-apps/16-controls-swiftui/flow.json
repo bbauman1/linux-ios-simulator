@@ -1,0 +1,12 @@
+{
+  "scenarios": [
+    { "args": ["-page", "gauges"], "steps": [ { "wait": 0.5 }, { "shot": "gauges" } ] },
+    { "args": ["-page", "groups"], "steps": [ { "wait": 0.5 }, { "shot": "groups" }, { "tapLabel": "Edit" }, { "wait": 1 }, { "shot": "group-in-menu" } ] },
+    { "args": ["-page", "bar"], "steps": [ { "wait": 0.5 }, { "shot": "bar" }, { "swipe": [200, 650, 200, 100] }, { "wait": 1 }, { "swipe": [200, 650, 200, 100] }, { "wait": 1 }, { "swipe": [200, 650, 200, 100] }, { "wait": 2 }, { "shot": "bar-at-the-end" } ] },
+    { "args": ["-page", "bar-single"], "steps": [ { "wait": 0.5 }, { "shot": "bar-single" } ] },
+    { "args": ["-page", "bar-group"], "steps": [ { "wait": 0.5 }, { "shot": "bar-group" } ] },
+    { "args": ["-page", "bar-status"], "steps": [ { "wait": 0.5 }, { "shot": "bar-status" } ] },
+    { "args": ["-page", "title-menu"], "steps": [ { "wait": 0.5 }, { "shot": "title-menu" }, { "tapLabel": "Document" }, { "wait": 1 }, { "shot": "title-menu-open" } ] },
+    { "args": ["-page", "suggestions"], "steps": [ { "wait": 0.5 }, { "tapLabel": "Search" }, { "wait": 1.5 }, { "shot": "suggestions" }, { "tapLabel": "Apricot" }, { "wait": 1 }, { "shot": "suggestion-taken" } ] }
+  ]
+}
