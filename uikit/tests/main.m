@@ -6740,7 +6740,7 @@ static void TestLayerContents(void) {
   NEAR(Read(source, SR_HIDDEN), 1, 0); NEAR(Read(other, SR_HIDDEN), 0, 0);
   backdrop.filters = nil;
   NEAR(Read(source, SR_HIDDEN), 0, 0);
-  [backdrop setValue:@0.5 forKey:@"scale"]; backdrop.filters = @[variable];
+  [variable setValue:@8 forKey:@"inputRadius"]; [backdrop setValue:@0.5 forKey:@"scale"]; backdrop.filters = @[variable];
   NEAR(Read(other, SR_HIDDEN), 0, 0); double wide = 0; sr_layer_get(backdrop.srLayer, SR_BACKDROP_BLUR_RADIUS, &wide, 1); NEAR(wide, 16, 0);
   [backdrop setValue:@1 forKey:@"scale"]; sr_layer_get(backdrop.srLayer, SR_BACKDROP_BLUR_RADIUS, &wide, 1); NEAR(wide, 8, 0);
   backdrop.filters = nil;
