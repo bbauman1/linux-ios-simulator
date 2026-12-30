@@ -30,6 +30,11 @@ import SwiftUI
             case "grids": GridsPage()
             case "spacing": SpacingPage()
             case "spacing-inside": SpacingInsidePage()
+<<<<<<< HEAD
+            case "image-paint": ImagePaintPage()
+            case "text-renderer": TextRendererPage()
+=======
+>>>>>>> origin/main
             default: WrapPage()
             }
         }
@@ -586,3 +591,69 @@ struct SpacingInsidePage: View {
         }
     }
 }
+<<<<<<< HEAD
+
+/// Images as paint. The symbol has a frame of its own, so that the start of the tiles shows.
+struct ImagePaintPage: View {
+    private let half = CGRect(x: 0, y: 0, width: 0.5, height: 1)
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                Rectangle().fill(ImagePaint(image: Image(systemName: "star"))).frame(width: 100, height: 70).border(.blue)
+                Circle().fill(.image(Image(systemName: "star"))).frame(width: 70, height: 70).border(.blue)
+                Rectangle().fill(.image(Image(systemName: "star"), scale: 0.5)).frame(width: 100, height: 70).border(.blue)
+            }
+            HStack(spacing: 14) {
+                Rectangle().fill(.image(Image(systemName: "star"), sourceRect: half)).frame(width: 100, height: 70).border(.blue)
+                Rectangle().fill(.image(Image(systemName: "star.fill"), sourceRect: half, scale: 2)).frame(width: 100, height: 70).border(.blue)
+                Rectangle().fill(.image(Image(systemName: "star"))).font(.title).foregroundStyle(.red).frame(width: 100, height: 70).border(.blue)
+            }
+            Text("Wide").font(.system(size: 90, weight: .black)).foregroundStyle(.image(Image(systemName: "circle.fill"), scale: 0.4)).border(.blue)
+            Rectangle().stroke(.image(Image(systemName: "square.fill"), scale: 0.5), lineWidth: 16).frame(width: 200, height: 70).border(.blue)
+            RoundedRectangle(cornerRadius: 20).strokeBorder(.image(Image(systemName: "heart.fill"), scale: 0.5), lineWidth: 16).frame(width: 200, height: 70).border(.blue)
+            Color.clear.frame(width: 200, height: 40).background(.image(Image(systemName: "leaf"))).border(.blue)
+            Color.clear.frame(width: 200, height: 40).border(.image(Image(systemName: "circle.fill"), scale: 0.5), width: 10)
+            Rectangle().fill(.image(Image(systemName: "star")).opacity(0.3)).frame(width: 200, height: 40).border(.blue)
+        }
+    }
+}
+
+struct MarkedText: TextAttribute {}
+/// Shows the boxes of a text's lines, runs or letters, and moves marked letters up and down.
+struct BoxRenderer: TextRenderer {
+    enum Part { case lines, runs, letters }
+    let part: Part
+    var displayPadding: EdgeInsets { EdgeInsets(top: 10, leading: 10, bottom: 10, trailing: 10) }
+    func draw(layout: Text.Layout, in context: inout GraphicsContext) {
+        for line in layout {
+            if part == .lines { context.stroke(Path(line.typographicBounds.rect), with: .color(.red), lineWidth: 1) }
+            for run in line {
+                if part == .runs { context.stroke(Path(run.typographicBounds.rect), with: .color(.green), lineWidth: 1) }
+                guard run[MarkedText.self] != nil else { context.draw(run); continue }
+                for (index, slice) in run.enumerated() {
+                    if part == .letters { context.stroke(Path(slice.typographicBounds.rect), with: .color(.blue), lineWidth: 1) }
+                    var copy = context
+                    copy.translateBy(x: 0, y: index.isMultiple(of: 2) ? -4 : 4)
+                    copy.opacity = index.isMultiple(of: 3) ? 0.4 : 1
+                    copy.draw(slice)
+                }
+            }
+        }
+    }
+}
+struct TextRendererPage: View {
+    private var text: Text { Text("Plain words, then \(Text("marked").customAttribute(MarkedText()).foregroundStyle(.orange).bold()) ones, and enough of them for several lines.") }
+    var body: some View {
+        VStack(spacing: 24) {
+            text.border(.gray)
+            text.textRenderer(BoxRenderer(part: .lines)).border(.gray)
+            text.textRenderer(BoxRenderer(part: .runs)).border(.gray)
+            text.textRenderer(BoxRenderer(part: .letters)).border(.gray)
+            text.lineLimit(1).textRenderer(BoxRenderer(part: .runs)).border(.gray)
+            Text("Big \(Text("letters").customAttribute(MarkedText()))").font(.largeTitle).textRenderer(BoxRenderer(part: .letters)).border(.gray)
+        }
+        .frame(width: 260)
+    }
+}
+=======
+>>>>>>> origin/main
