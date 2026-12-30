@@ -12,7 +12,7 @@ NS_ASSUME_NONNULL_BEGIN
 @class UIScribbleInteraction;
 @protocol UIScribbleInteractionDelegate <NSObject>
 @optional
-- (BOOL)scribbleInteraction:(UIScribbleInteraction *)interaction shouldBeginAtLocation:(CGPoint)location;
+- (BOOL)scribbleInteraction:(UIScribbleInteraction *)interaction shouldBeginAtLocation:(CGPoint)location NS_SWIFT_NAME(scribbleInteraction(_:shouldBeginAt:));
 - (BOOL)scribbleInteractionShouldDelayFocus:(UIScribbleInteraction *)interaction;
 - (void)scribbleInteractionWillBeginWriting:(UIScribbleInteraction *)interaction;
 - (void)scribbleInteractionDidFinishWriting:(UIScribbleInteraction *)interaction;
@@ -25,8 +25,8 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 
 @interface UICanvasFeedbackGenerator : UIFeedbackGenerator
-- (void)alignmentOccurredAtLocation:(CGPoint)location;
-- (void)pathCompletedAtLocation:(CGPoint)location;
+- (void)alignmentOccurredAtLocation:(CGPoint)location NS_SWIFT_NAME(alignmentOccurred(at:));
+- (void)pathCompletedAtLocation:(CGPoint)location NS_SWIFT_NAME(pathCompleted(at:));
 @end
 
 /// Another app may not lock the device to this one here, so nothing is restricted.

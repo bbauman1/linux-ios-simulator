@@ -234,8 +234,11 @@ final class Collector: SyntaxVisitor {
                 extend(key, n, "\"\(id)\") { o, _ in return o.\(own) }")
                 types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(body) }")
             }
-            if argument(of: n.attributes, "IBOutlet") != nil || argument(of: n.attributes, "IBInspectable") != nil { types[key]!.outlets.append(id) }
-            else if n.bindingSpecifier.text == "var", isObjC(n.attributes), b.accessorBlock == nil, !n.modifiers.contains(where: { ["static", "class", "lazy", "weak", "unowned"].contains($0.name.text) }) { types[key]!.values.append(id) }
+            // Stored @objc properties can be set by their name as well: animations and key-value coding do.
+            let stored = b.accessorBlock == nil || observers(b) != nil, limited = n.modifiers.contains { ["static", "class", "override"].contains($0.name.text) || $0.detail?.detail.text == "set" }
+            let named = n.bindingSpecifier.text == "var" && argument(of: n.attributes, "objc") != nil && argument(of: n.attributes, "NSManaged") == nil && stored && !limited
+            if named { types[key]!.values.append(id) }  // read by animations of layers
+            if named || argument(of: n.attributes, "IBOutlet") != nil || argument(of: n.attributes, "IBInspectable") != nil { types[key]!.outlets.append(id) }
         }
         return .skipChildren
     }
@@ -830,7 +833,7 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         // Core Animation reads and writes the properties of an app's own layers by name while it animates them
         let values = isClass && inheritsLayer(name, all) ? t.values : []
         actions += values.map { "m[\"\($0)\"] = { o, a in return o.\($0) }\n" }
-        actions += (t.outlets + values).map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
+        actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"
         out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(t.names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
         if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit._SIMGeneric {}") }

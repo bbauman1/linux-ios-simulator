@@ -26,4 +26,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)simReset;
 - (void)simStart:(NSTimeInterval)duration alongside:(void (^)(void))alongside;
 @end
+// A push, a pop or a switch of tabs by the app's own animator. The pages' views are loose in the container meanwhile.
+@interface SIMPageTransition : SIMTransitionContext
+@property(nonatomic) UIView *container;
+@property(nonatomic) UIViewController *from, *to;
+@end
 NS_ASSUME_NONNULL_END

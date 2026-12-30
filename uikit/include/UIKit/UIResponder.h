@@ -2,6 +2,7 @@
 #import <UIKit/UIKitDefines.h>
 #import <UIKit/UITextInput.h>
 NS_ASSUME_NONNULL_BEGIN
+@class UICommand;
 typedef NS_ENUM(NSInteger, UIEventSubtype) {
   UIEventSubtypeNone = 0, UIEventSubtypeMotionShake = 1,
   UIEventSubtypeRemoteControlPlay = 100, UIEventSubtypeRemoteControlPause, UIEventSubtypeRemoteControlStop, UIEventSubtypeRemoteControlTogglePlayPause,
@@ -33,6 +34,8 @@ typedef NS_ENUM(NSInteger, UIEditingInteractionConfiguration) { UIEditingInterac
 - (void)validateCommand:(UICommand *)command NS_SWIFT_NAME(validate(_:));
 - (nullable id)targetForAction:(SEL)action withSender:(nullable id)sender;
 @property(nullable, nonatomic, readonly) NSArray<UIKeyCommand *> *keyCommands;
+/// A command is about to be shown in a menu and this responder would run it: change its title, state or attributes here.
+- (void)validateCommand:(UICommand *)command NS_SWIFT_NAME(validate(_:));
 - (void)buildMenuWithBuilder:(id<UIMenuBuilder>)builder;
 /// The nearest one up the responder chain. Every window has its own, and what is typed into text fields and text views is undone there.
 @property(nullable, nonatomic, readonly) NSUndoManager *undoManager;
