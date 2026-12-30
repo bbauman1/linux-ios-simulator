@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 433,
-   "branch": "swiftui/smaller-nodes",
-   "sha": "b8f999be069416769da20ed20fb0f160c44df508",
-   "title": "Make the values that describe a picture a quarter of the size",
-   "since": 1798642814.3398669
-  },
-  {
    "pr": 424,
    "branch": "ipad/test-apps",
    "sha": "b140da7da45aee0563a539e9e3ae1d471bb7136d",
@@ -107,14 +100,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "0537533b",
-  "prs": [
-   433,
-   424
-  ],
-  "since": 1798644906.2183368,
-  "beat": 1798645367.915189
- },
- "limit": 2
+ "test": null,
+ "limit": null
 }
