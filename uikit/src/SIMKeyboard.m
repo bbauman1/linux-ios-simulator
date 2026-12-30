@@ -582,6 +582,16 @@ static CGFloat HeightOf(UIView *v, CGFloat fallback) {
   if (h <= 0) h = [v systemLayoutSizeFittingSize:CGSizeMake(UIScreen.mainScreen.bounds.size.width, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
   return h > 0 ? h : fallback;
 }
+// A bar with a flexible height, or one laid out by constraints, is as high as its contents want at any time. Others keep their frame.
+static CGFloat HeightOfBar(UIView *v) {
+  if (v.autoresizingMask & UIViewAutoresizingFlexibleHeight || !v.translatesAutoresizingMaskIntoConstraints) {
+    CGFloat h = v.intrinsicContentSize.height;
+    if (h > 0) return h;
+    if (!v.translatesAutoresizingMaskIntoConstraints) h = [v systemLayoutSizeFittingSize:CGSizeMake(UIScreen.mainScreen.bounds.size.width, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
+    if (h > 0) return h;
+  }
+  return HeightOf(v, 44);
+}
 static void Swap(UIView *__strong *slot, UIView *v) {
   if (*slot == v && (!v || v.superview == gHost)) return;
   if ((*slot).superview == gHost) [*slot removeFromSuperview];
@@ -647,7 +657,7 @@ void SIMUpdateKeyboard(void) {
   UIKeyboardAppearance look = keys ? TRAIT(r, keyboardAppearance) : 0;
   UIUserInterfaceStyle style = look == UIKeyboardAppearanceDark ? UIUserInterfaceStyleDark : look == UIKeyboardAppearanceLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleUnspecified;
 
-  CGFloat accessoryHeight = accessory ? HeightOf(accessory, 44) : 0, inputHeight = 0;
+  CGFloat accessoryHeight = accessory ? HeightOfBar(accessory) : 0, inputHeight = 0;
   // Apps hide the keyboard but keep the caret with an empty view: only a view that may stretch gets the usual height.
   if (input) inputHeight = HeightOf(input, input.autoresizingMask & UIViewAutoresizingFlexibleHeight ? kKeysHeight : 0);
   const BOOL empty = input && inputHeight <= 0;

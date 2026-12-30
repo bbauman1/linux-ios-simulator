@@ -2514,6 +2514,12 @@ static void TestBackground(void) {
 - (void)deleteBackward {}
 - (void)setContentOffset:(CGPoint)o { [super setContentOffset:o]; _moves++; if (_floorAt > 0 && self.contentOffset.y > _floorAt) [super setContentOffset:CGPointMake(0, _floorAt)]; }
 @end
+@interface GrowingBar : UIView
+@property(nonatomic) CGFloat wanted;
+@end
+@implementation GrowingBar
+- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, _wanted); }
+@end
 @interface InputBarPage : UIViewController
 @property(nonatomic) UIView *bar;
 @end
@@ -2555,6 +2561,20 @@ static void TestAccessoryPages(void) {
   SIMHostAdvance(1);
   CHECK(!page.isFirstResponder);
   CHECK(page.bar.window == nil);
+  // A bar that grows with its contents
+  GrowingBar *growing = [[GrowingBar alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
+  growing.autoresizingMask = UIViewAutoresizingFlexibleHeight;
+  growing.wanted = 60;
+  InputBarPage *tall = [InputBarPage new];
+  tall.bar = growing;
+  [nav pushViewController:tall animated:NO];
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 60);
+  growing.wanted = 90;
+  [growing invalidateIntrinsicContentSize];
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 90);
+  [nav popViewControllerAnimated:NO];
   w.rootViewController = was;
   SIMHostAdvance(1);
 }
