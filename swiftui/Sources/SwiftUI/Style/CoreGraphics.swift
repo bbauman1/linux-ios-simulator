@@ -126,6 +126,16 @@ extension Color {
         if c.count >= 4 { self.init(red: c[0], green: c[1], blue: c[2], opacity: c[3]) } else { self.init(white: c[0], opacity: c.last ?? 1) }
     }
 }
+extension Color {
+    /// Only colors that are the same everywhere have one.
+    nonisolated public var cgColor: CGColor? {
+        switch provider {
+        case .fixed(let c): c.cgColor
+        case .opacity(let c, let opacity): c.cgColor.flatMap { $0.copy(alpha: $0.alpha * opacity) }
+        default: nil
+        }
+    }
+}
 extension Color.Resolved {
     public var cgColor: CGColor { CGColor(srgbRed: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(opacity)) }
 }

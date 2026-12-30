@@ -1,4 +1,4 @@
-import AVFoundation
+@_exported import AVFoundation
 import CoreLocation
 import FoundationAdditions
 @_exported import _PhotosCore
