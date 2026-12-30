@@ -48,7 +48,9 @@
    "branch": "glass/speed",
    "sha": "ce7649dd2e8386187d85ae9bd9fe4377eaaade62",
    "title": "System colors change with the glass below them, and a faster blur behind bars",
-   "since": 1798657613.9534633
+   "since": 1798657613.9534633,
+   "ok": "ce7649dd2e8386187d85ae9bd9fe4377eaaade62",
+   "on": "a2e5bb4d3eaa785f08d244e61672c12dc84e9d8c"
   },
   {
    "pr": 426,
@@ -83,7 +85,6 @@
    426,
    474,
    480,
-   484,
    486,
    489,
    490,
@@ -91,23 +92,11 @@
    492,
    493
   ],
-  "since": 1798657619.2827845,
-  "beat": 1798658135.953744
+  "since": 1798657648.755786,
+  "beat": 1798658140.8124096
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "0df6cc00",
-   "kind": "check",
-   "prs": [
-    484
-   ],
-   "shas": [
-    "ce7649dd2e8386187d85ae9bd9fe4377eaaade62"
-   ],
-   "since": 1798657619.2827845,
-   "beat": 1798658057.6936722
-  },
   {
    "by": "a79ca5f0",
    "kind": "train",
