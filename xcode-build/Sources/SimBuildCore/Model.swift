@@ -113,6 +113,8 @@ public final class BuildTarget {
 
     public var sources: [SourceFile] = []
     public var headers: [HeaderFile] = []
+    /// Headers that the project only shows. As in Xcode, every target finds them by name.
+    public var projectHeaders: [String] = []
     public var resources: [ResourceFile] = []
     public var copyPhases: [CopyPhase] = []
     public var scripts: [ScriptPhase] = []
@@ -169,6 +171,9 @@ public struct PackageTargetInfo: Sendable {
     public var directory: String
     public var publicHeaders: String?
     public var defaultLocalization: String?
+    /// SwiftPM tells the compiler which package a module belongs to only from tools version 5.9 on. Older packages may rely on that:
+    /// swift-syntax 600 says `@retroactive` between its own modules.
+    public var namesItself = true
 }
 
 public struct Scheme: Codable, Sendable {

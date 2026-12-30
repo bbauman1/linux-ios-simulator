@@ -20,6 +20,11 @@ func _action(_ type: AnyClass, _ name: String) -> ((AnyObject, [Any?]) -> Any?)?
     }
     return nil
 }
+/// For the empty version of an optional delegate method, see `late` in scripts/generate.py.
+func _added(_ o: Any, _ selector: Int) -> ((Any, [Any?]) -> Any?)? {
+    guard type(of: o) is AnyClass, let f = _action(o as AnyObject, String(cString: so_sel_name(_S[selector]!))) else { return nil }
+    return { f($0 as AnyObject, $1) }
+}
 func _run(_ o: AnyObject, _ name: String, _ arguments: [Any?]) -> Any? { _action(o, name)?(o, arguments) }
 
 /// `o.perform(selector, with: arguments…)` for any object, the app's or the framework's.

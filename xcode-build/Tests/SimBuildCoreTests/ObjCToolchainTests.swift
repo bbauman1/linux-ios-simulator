@@ -42,5 +42,9 @@ import Testing
         target.sources = ["a.swift", "b.c", "empty.m"].map { SourceFile(path: folder + "/" + $0) }
         target.dependencies = []
         #expect(Toolchain.objectiveC(in: loaded, roots: roots) == nil)
+        // A file with only functions, which send messages
+        try "#import <Foundation/Foundation.h>\nint d(NSString *s) { return [s intValue]; }".write(toFile: folder + "/d.m", atomically: true, encoding: .utf8)
+        target.sources.append(SourceFile(path: folder + "/d.m"))
+        #expect(Toolchain.objectiveC(in: loaded, roots: roots)?.file == folder + "/d.m")
     }
 }

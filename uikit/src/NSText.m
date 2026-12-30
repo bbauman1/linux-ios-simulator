@@ -140,6 +140,21 @@ STYLE_FIELDS(SET)
 @implementation NSStringDrawingContext
 - (instancetype)init { if ((self = [super init])) _actualScaleFactor = 1; return self; }
 @end
+double SIMTextWidth(const SrTextLayout *l, NSString *s, double limit, BOOL always) {
+  double most = SIMSystemVersion() >= 27 ? sr_text_layout_width_with_spaces(l) : sr_text_layout_size(l).width;
+  NSCharacterSet *spaces = NSCharacterSet.whitespaceCharacterSet;
+  BOOL starts = YES;  // whether the line begins a paragraph
+  SrTextLine line;
+  for (int32_t i = 0, n = sr_text_layout_line_count(l); i < n && sr_text_layout_line(l, i, &line); i++) {
+    NSUInteger from = (NSUInteger)line.range.location, to = MIN(from + (NSUInteger)line.range.length, s.length);
+    BOOL breaks = to > from && [NSCharacterSet.newlineCharacterSet characterIsMember:[s characterAtIndex:to - 1]];
+    if (breaks) to--;
+    if ((breaks || i == n - 1) && (starts || always) && to > from && [spaces characterIsMember:[s characterAtIndex:to - 1]])
+      most = MAX(most, fabs(sr_text_layout_caret(l, (int64_t)to).origin.x - sr_text_layout_caret(l, (int64_t)from).origin.x));
+    starts = breaks;
+  }
+  return limit > 0 ? MIN(limit, most) : most;
+}
 static SrTextLayout *Lay(NSAttributedString *s, CGSize size, NSStringDrawingOptions o) {
   // Strings without a font are drawn at 12 points.
   NSMutableAttributedString *m = nil;
@@ -178,6 +193,7 @@ static SrTextLayout *Lay(NSAttributedString *s, CGSize size, NSStringDrawingOpti
   if (!self.length) return CGRectZero;
   SrTextLayout *l = Lay(self, z, o);
   SrSize s = sr_text_layout_size(l);
+  s.width = SIMTextWidth(l, self.string, z.width, NO);
   SrTextLine line;
   CGFloat y = !(o & NSStringDrawingUsesLineFragmentOrigin) && sr_text_layout_line(l, 0, &line) ? -line.descent : 0;
   sr_release(l);
@@ -197,15 +213,17 @@ static SrTextLayout *Lay(NSAttributedString *s, CGSize size, NSStringDrawingOpti
 NSNotificationName const NSTextStorageWillProcessEditingNotification = @"NSTextStorageWillProcessEditingNotification";
 NSNotificationName const NSTextStorageDidProcessEditingNotification = @"NSTextStorageDidProcessEditingNotification";
 @implementation NSTextStorage { NSMutableAttributedString *_text; NSMutableArray<NSLayoutManager *> *_managers; int _nested; }
-- (instancetype)init { return [self initWithString:@"" attributes:nil]; }
-- (instancetype)initWithString:(NSString *)s { return [self initWithString:s attributes:nil]; }
-- (instancetype)initWithString:(NSString *)s attributes:(NSDictionary *)a { return [self initWithAttributedString:[[NSAttributedString alloc] initWithString:s ?: @"" attributes:a]]; }
-- (instancetype)initWithAttributedString:(NSAttributedString *)s {
-  _text = [[NSMutableAttributedString alloc] initWithAttributedString:s ?: [NSAttributedString new]];
-  _managers = [NSMutableArray new];
-  _editedRange = NSMakeRange(NSNotFound, 0);
-  return self;
+// None of these calls another one: a Swift subclass has only those that it writes itself
+static id SIMStorageStart(NSTextStorage *t, NSAttributedString *s) {
+  t->_text = [[NSMutableAttributedString alloc] initWithAttributedString:s ?: [NSAttributedString new]];
+  t->_managers = [NSMutableArray new];
+  t->_editedRange = NSMakeRange(NSNotFound, 0);
+  return t;
 }
+- (instancetype)init { return SIMStorageStart(self, nil); }
+- (instancetype)initWithString:(NSString *)s { return SIMStorageStart(self, [[NSAttributedString alloc] initWithString:s ?: @""]); }
+- (instancetype)initWithString:(NSString *)s attributes:(NSDictionary *)a { return SIMStorageStart(self, [[NSAttributedString alloc] initWithString:s ?: @"" attributes:a]); }
+- (instancetype)initWithAttributedString:(NSAttributedString *)s { return SIMStorageStart(self, s); }
 - (NSString *)string { return _text.string; }
 - (NSDictionary *)attributesAtIndex:(NSUInteger)i effectiveRange:(NSRange *)r { return [_text attributesAtIndex:i effectiveRange:r]; }
 - (void)replaceCharactersInRange:(NSRange)r withString:(NSString *)s { [_text replaceCharactersInRange:r withString:s]; [self edited:NSTextStorageEditedCharacters range:r changeInLength:(NSInteger)s.length - (NSInteger)r.length]; }

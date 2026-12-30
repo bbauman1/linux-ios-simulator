@@ -1,9 +1,13 @@
 // Pictures tilted in perspective, such as cards that turn. Skia goes through a dozen steps for each pixel. Here it is one loop.
 #include "tilted_rows.h"
 #include "include/core/SkBitmap.h"
+#include "include/core/SkPath.h"
+#include "include/core/SkSurface.h"
 
 #include <algorithm>
 #include <cmath>
+#include <list>
+#include <mutex>
 #include <vector>
 
 // By feature level, as in glass.cpp.
@@ -44,7 +48,17 @@ SR_CLONES void tilted_row(uint32_t *__restrict to, int count, const Row &row) {
     }
 }
 
+// One color, whose alpha runs evenly from `alpha` on, in 65536ths of 255
+SR_CLONES void even_row(uint32_t *__restrict to, int count, int alpha, int each, uint32_t color_rb, uint32_t color_ga) {
+    for (int x = 0; x < count; x++) {
+        const uint32_t a = (uint32_t)(alpha + each * x) >> 16, rest = 255 - a, below = to[x];
+        to[x] = of_255(color_rb * a + (below & kTwo) * rest) | of_255(color_ga * a + (below >> 8 & kTwo) * rest) << 8;
+    }
+}
+
 struct Tilted final : SkDrawable {
+    int every = 0;  // for a soft shadow: its alpha is worked out at each so many pixels, and runs evenly between them
+    uint32_t color_rb = 0, color_ga = 0;
     sk_sp<SkImage> image;
     SkPixmap pixels;
     SkRect part;
@@ -72,6 +86,23 @@ struct Tilted final : SkDrawable {
             keep(part.bottom() * g - d, part.bottom() * w - v);
             if (!(last >= first)) continue;
             const int x0 = std::max(seen.left(), (int)std::ceil(first - 0.5)), x1 = std::min(seen.right(), (int)std::floor(last - 0.5) + 1);
+            if (every) {
+                auto alpha = [&](int x) {
+                    const float px = std::clamp((float)(a * (x + 0.5) + u - 0.5), 0.f, (float)(pixels.width() - 2)), py = std::clamp((float)(d * (x + 0.5) + v - 0.5), 0.f, (float)(pixels.height() - 2));
+                    const int i = (int)px, j = (int)py;
+                    const uint32_t *at = pixels.addr32(i, j), *next = at + pixels.rowBytesAsPixels();
+                    const float across = px - (float)i, down = py - (float)j;
+                    const float top = (float)(at[0] >> 24) * (1 - across) + (float)(at[1] >> 24) * across, low = (float)(next[0] >> 24) * (1 - across) + (float)(next[1] >> 24) * across;
+                    return (int)((top * (1 - down) + low * down) * 65536 + 32768);
+                };
+                int from = x0 >= 0 ? x0 / every * every : -((-x0 + every - 1) / every * every), here = alpha(from);
+                for (int x = x0; x < x1;) {
+                    const int end = from + every, then = alpha(end), each = (then - here) / every, stop = std::min(x1, end);
+                    if (here > 65535 || then > 65535) even_row(to.writable_addr32(x - origin.x(), y - origin.y()), stop - x, here + each * (x - from), each, color_rb, color_ga);
+                    x = stop, from = end, here = then;
+                }
+                continue;
+            }
             // Short pieces, so that the numbers stay exact, at places that no strip or clip changes
             for (int x = x0; x < x1;) {
                 const int start = x & ~63, end = std::min(x1, start + 64);
@@ -129,4 +160,61 @@ sk_sp<SkDrawable> tilted_rows(sk_sp<SkImage> image, const SkIRect &part, const S
     d->matrix = matrix;
     d->area = matrix.mapRect(d->part).roundOut();
     return d;
+}
+
+namespace {
+struct Coarse { SkPath shape; float sigma; SkColor4f color; sk_sp<SkImage> image; };
+std::mutex coarse_lock;
+std::list<Coarse> coarse;  // the one used last comes first
+}  // namespace
+
+bool coarse_shadow(SkCanvas *canvas, const SkPath &shape, float sigma, SkColor4f color, const SkRect &hidden) {
+    const float cell = sigma / 4, pad = 3.5f * sigma;
+    const SkRect all = shape.getBounds().makeOutset(pad, pad);
+    if (!all.isFinite() || all.width() > 2000 * cell || all.height() > 2000 * cell) return false;
+    std::lock_guard<std::mutex> only(coarse_lock);
+    sk_sp<SkImage> image;
+    for (auto i = coarse.begin(); i != coarse.end(); ++i) {
+        if (i->sigma != sigma || i->color != color || i->shape != shape) continue;
+        coarse.splice(coarse.begin(), coarse, i);
+        image = i->image;
+        break;
+    }
+    if (!image) {
+        auto own = SkSurfaces::Raster(SkImageInfo::Make((int)std::ceil(all.width() / cell) + 1, (int)std::ceil(all.height() / cell) + 1, kRGBA_8888_SkColorType, kPremul_SkAlphaType, canvas->imageInfo().refColorSpace()));
+        if (!own) return false;
+        SkCanvas *c = own->getCanvas();
+        c->scale(1 / cell, 1 / cell);
+        c->translate(-all.left(), -all.top());
+        SkPaint soft, paint;
+        soft.setImageFilter(soft_blur(sigma, false));
+        paint.setAntiAlias(true);
+        paint.setColor4f(color);
+        c->saveLayer(nullptr, &soft);
+        c->drawPath(shape, paint);
+        c->restore();
+        image = own->makeImageSnapshot();
+        coarse.push_front({shape, sigma, color, image});
+        if (coarse.size() > 60) coarse.pop_back();
+    }
+    const SkMatrix to = SkMatrix::Concat(canvas->getLocalToDeviceAs3x3(), SkMatrix::Translate(all.left(), all.top()) * SkMatrix::Scale(cell, cell));
+    const SkIRect whole = image->bounds();
+    SkIRect hole = hidden.isEmpty() ? SkIRect::MakeEmpty()
+        : SkRect::MakeLTRB((hidden.left() - all.left()) / cell, (hidden.top() - all.top()) / cell, (hidden.right() - all.left()) / cell, (hidden.bottom() - all.top()) / cell).roundIn();
+    if (hole.isEmpty() || !whole.contains(hole)) hole = SkIRect::MakeLTRB(whole.right(), whole.bottom(), whole.right(), whole.bottom());
+    canvas->save();
+    canvas->resetMatrix();
+    for (const SkIRect &part : {SkIRect::MakeLTRB(0, 0, whole.right(), hole.top()), SkIRect::MakeLTRB(0, hole.top(), hole.left(), hole.bottom()),
+                                SkIRect::MakeLTRB(hole.right(), hole.top(), whole.right(), hole.bottom()), SkIRect::MakeLTRB(0, hole.bottom(), whole.right(), whole.bottom())})
+        if (!part.isEmpty()) if (auto d = tilted_rows(image, part, to)) {
+            if (!to.hasPerspective()) {
+                auto *soft = static_cast<Tilted *>(d.get());
+                const uint32_t c = color.toSkColor();
+                soft->every = 4 * std::sqrt(std::fabs(to.getScaleX() * to.getScaleY() - to.getSkewX() * to.getSkewY())) >= 20 ? 8 : 4;
+                soft->color_rb = SkColorGetR(c) | SkColorGetB(c) << 16, soft->color_ga = SkColorGetG(c) | 255u << 16;
+            }
+            canvas->drawDrawable(d.get());
+        }
+    canvas->restore();
+    return true;
 }

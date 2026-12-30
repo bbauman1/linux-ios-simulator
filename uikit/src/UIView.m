@@ -84,7 +84,15 @@ SIM_FOCUS(@[])
   _layer.contentsGravity = m >= 0 && m < 13 ? names[m] : kCAGravityResize;
 }
 - (CGPoint)center { return _layer.position; }
-- (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; SIMMovedCorners(self); }
+- (void)setCenter:(CGPoint)c {
+  if (gMirror) MirrorTouched(self);
+  SIMLayoutState *s = _simLayoutIfLoaded;
+  BOOL moves = !CGPointEqualToPoint(c, _layer.position), counts = moves && s && _superview && s->_translates && (s->_used || s->_crossed);
+  _layer.position = c;
+  SIMMovedCorners(self);
+  if (counts) [self simMarkLayoutDirty];
+  if (moves && _simReads) [self simInsetsMayMove];
+}
 - (CGAffineTransform)transform { return _layer.affineTransform; }
 - (CATransform3D)transform3D { return _layer.transform; }
 - (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
@@ -93,11 +101,15 @@ SIM_FOCUS(@[])
 - (void)setTransform:(CGAffineTransform)t { _layer.affineTransform = t; }
 - (void)simResize:(void (NS_NOESCAPE ^)(void))change {
   CGSize old = _layer.bounds.size;
+  CGPoint place = _layer.position;
   change();
   CGSize now = _layer.bounds.size;
   SIMLayoutState *s = _simLayoutIfLoaded;
-  if (s && (!_superview || (s->_translates && s->_used))) [self simMarkLayoutDirty];
-  if (CGSizeEqualToSize(old, now)) return;
+  // Cells place their content view in every layout. If that asked for another one, it would never end.
+  BOOL same = CGSizeEqualToSize(old, now), stays = !_superview || CGPointEqualToPoint(place, _layer.position);
+  if (s && !(same && stays) && (!_superview || (s->_translates && (s->_used || s->_crossed)))) [self simMarkLayoutDirty];
+  if (_simReads && !(same && stays)) [self simInsetsMayMove];
+  if (same) return;
   if (_autoresizesSubviews) for (UIView *v in [_subviews copy]) [v simAutoresizeFrom:old to:now];
   if (_contentMode == UIViewContentModeRedraw || self.simRedrawsOnResize) [self setNeedsDisplay];
   [self setNeedsLayout];
@@ -137,7 +149,10 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if (p) {
     if ([p isKindOfClass:[UIScrollView class]]) {  // what a scroll view already keeps clear by insetting its content
       UIEdgeInsets all = ((UIScrollView *)p).adjustedContentInset, own = ((UIScrollView *)p).contentInset;
-      s.top -= all.top - own.top; s.left -= all.left - own.left; s.bottom -= all.bottom - own.bottom; s.right -= all.right - own.right;
+      s.left -= all.left - own.left; s.right -= all.right - own.right;
+      // Before the first layout its content has no height yet, so the inset for the bars is still to come.
+      if (((UIScrollView *)p).contentInsetAdjustmentBehavior == UIScrollViewContentInsetAdjustmentNever) { s.top -= all.top - own.top; s.bottom -= all.bottom - own.bottom; }
+      else s.top = s.bottom = 0;
     }
     if (s.top > 0) s.top = MAX(0, s.top - (CGRectGetMinY(f) - CGRectGetMinY(b)));
     if (s.left > 0) s.left = MAX(0, s.left - (CGRectGetMinX(f) - CGRectGetMinX(b)));
@@ -241,16 +256,12 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   else if (w && SIMSystemVersion() >= 26) [v simPaintOnGlass];  // into glass, or out of it
   [v didMoveToSuperview];
   [self didAddSubview:v];
-  if ([self simSubtreeUsesLayout:v]) [self simMarkLayoutDirty];
+  [self simLayoutJoined:v];
   [self simSubviewsChanged];
 }
 // A layout that takes its subviews out and puts new ones in each time doesn't ask for another one with that.
 - (void)simSubviewsChanged { if (!_layer.simIsLayingOut) [self setNeedsLayout]; }
-- (BOOL)simSubtreeUsesLayout:(UIView *)v {
-  if (v->_simLayoutIfLoaded) return YES;
-  for (UIView *c in v->_subviews) if ([self simSubtreeUsesLayout:c]) return YES;
-  return NO;
-}
+- (void)setAutoresizingMask:(UIViewAutoresizing)m { if (m == _autoresizingMask) return; _autoresizingMask = m; [self simLayoutMaskChanged]; }
 // The layer may hold sublayers that aren't views, so go by neighbours.
 - (void)simPlaceLayer:(UIView *)v at:(NSUInteger)i {
   if (i > 0) [_layer insertSublayer:v.layer above:_subviews[i - 1].layer];
@@ -479,6 +490,7 @@ static __weak UIView *gWantsFocus;
     }
     [vc simWillLayout];
     [vc viewWillLayoutSubviews];
+    [self simLookAtPlace];
     [self simSolveIfNeeded];
     SIMRoundCorners(self);
     [self layoutSubviews];
