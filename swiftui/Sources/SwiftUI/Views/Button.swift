@@ -177,7 +177,7 @@ public struct Button<Label: View>: View {
     public init(role: ButtonRole? = nil, action: @escaping @MainActor () -> Void, @ViewBuilder label: () -> Label) { (self.role, self.action, self.label) = (role, action, label()) }
     public var body: some View {
         (style ?? AnyButtonStyle(BorderlessButtonStyle())).make(.init(role: role, label: StyleContent(view: isInAlert && !usesGlass && role == .cancel ? AnyView(label.fontWeight(.semibold)) : AnyView(label)), action: action))
-            .trait { if let role { $0.buttonRole = role } }
+            .trait { $0.isButton = true; if let role { $0.buttonRole = role } }
     }
 }
 extension Button where Label == Text {

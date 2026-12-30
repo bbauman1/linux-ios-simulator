@@ -12,22 +12,22 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
   dispatch_once(&once, ^{ d = [UIDevice new]; });
   return d;
 }
-- (NSString *)name { return @"iPhone"; }
-- (NSString *)model { return @"iPhone"; }
-- (NSString *)localizedModel { return @"iPhone"; }
+- (NSString *)name { return SIMIsPad() ? @"iPad" : @"iPhone"; }
+- (NSString *)model { return SIMIsPad() ? @"iPad" : @"iPhone"; }
+- (NSString *)localizedModel { return SIMIsPad() ? @"iPad" : @"iPhone"; }
 - (NSString *)systemName { return @"iOS"; }
 - (NSString *)systemVersion {
   const char *v = getenv("SIMULATOR_RUNTIME_VERSION");
   return v ? @(v) : SIMSystemVersion() >= 27 ? @"27.2" : [NSString stringWithFormat:@"%d.0", SIMSystemVersion()];
 }
-- (UIUserInterfaceIdiom)userInterfaceIdiom { return UIUserInterfaceIdiomPhone; }
+- (UIUserInterfaceIdiom)userInterfaceIdiom { return SIMIsPad() ? UIUserInterfaceIdiomPad : UIUserInterfaceIdiomPhone; }
 - (NSUUID *)identifierForVendor {
   NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
   NSString *s = [d stringForKey:@"SIMIdentifierForVendor"];
   if (!s) [d setObject:s = NSUUID.UUID.UUIDString forKey:@"SIMIdentifierForVendor"];
   return [[NSUUID alloc] initWithUUIDString:s];
 }
-- (UIDeviceOrientation)orientation { return _asked > 0 ? UIDeviceOrientationPortrait : UIDeviceOrientationUnknown; }
+- (UIDeviceOrientation)orientation { return _asked > 0 ? (UIDeviceOrientation)SIMOrientation() : UIDeviceOrientationUnknown; }
 - (BOOL)isGeneratingDeviceOrientationNotifications { return _asked > 0; }
 - (void)beginGeneratingDeviceOrientationNotifications { _asked++; }
 - (void)endGeneratingDeviceOrientationNotifications { if (_asked > 0) _asked--; }

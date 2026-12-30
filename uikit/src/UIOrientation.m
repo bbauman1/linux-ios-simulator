@@ -5,7 +5,7 @@
 - (BOOL)shouldAutorotateToInterfaceOrientation:(UIInterfaceOrientation)o { return o == UIInterfaceOrientationPortrait; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return UIInterfaceOrientationMaskAllButUpsideDown; }
 - (UIInterfaceOrientation)preferredInterfaceOrientationForPresentation { return UIInterfaceOrientationPortrait; }
-- (UIInterfaceOrientation)interfaceOrientation { return UIInterfaceOrientationPortrait; }
+- (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
 - (void)willRotateToInterfaceOrientation:(UIInterfaceOrientation)o duration:(NSTimeInterval)d {}
 - (void)willAnimateRotationToInterfaceOrientation:(UIInterfaceOrientation)o duration:(NSTimeInterval)d {}
 - (void)didRotateFromInterfaceOrientation:(UIInterfaceOrientation)o {}
@@ -36,7 +36,7 @@ NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
 @implementation UIApplication (UIOrientation)
 - (void)setStatusBarStyle:(UIStatusBarStyle)s animated:(BOOL)a {}
 - (void)setStatusBarHidden:(BOOL)h withAnimation:(UIStatusBarAnimation)a {}
-- (UIInterfaceOrientation)statusBarOrientation { return UIInterfaceOrientationPortrait; }
+- (UIInterfaceOrientation)statusBarOrientation { return SIMOrientation(); }
 - (CGRect)statusBarFrame { return CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, self.keyWindow.safeAreaInsets.top); }
 - (UIStatusBarStyle)statusBarStyle { return UIStatusBarStyleDefault; }
 - (BOOL)isStatusBarHidden { return NO; }

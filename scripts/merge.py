@@ -23,22 +23,30 @@ class Refused(Exception): pass
 class Lost(Exception): """Another machine took over the test."""
 
 
+def call(command, **more):
+    """Runs a short command. One that hangs, as a connection sometimes does, counts as failed."""
+    try: return subprocess.run(command, capture_output=True, text=True, timeout=150, **more)
+    except subprocess.TimeoutExpired: return subprocess.CompletedProcess(command, 124, "", "no answer in 150 seconds")
+
 def git(*args, cwd=ROOT, check=True, **more):
-    result = subprocess.run(["git", *map(str, args)], cwd=cwd, capture_output=True, text=True, **more)
+    result = call(["git", *map(str, args)], cwd=cwd, **more)
     if check and result.returncode: raise RuntimeError(f"git {args[0]} failed: {result.stderr.strip()[-600:]}")
     return result.stdout.strip() if check else result
 
-def fetch(*refs):
+def online(*args):
+    """A git command that needs the network, tried a few times."""
     for wait in (2, 5, 15, 0):
-        result = git("fetch", "-q", "origin", *refs, check=False)
-        if not result.returncode: return
+        result = git(*args, check=False)
+        if not result.returncode: return result.stdout.strip()
         time.sleep(wait)
-    raise RuntimeError(f"git fetch failed: {result.stderr.strip()[-600:]}")
+    raise RuntimeError(f"git {args[0]} failed: {result.stderr.strip()[-600:]}")
+
+def fetch(*refs): online("fetch", "-q", "origin", *refs)
 
 def github(path, method="GET", **fields):
     command = ["gh", "api", "-X", method, f"repos/{repo}/{path}"]
     for key, value in fields.items(): command += ["-f", f"{key}={value}"]
-    result = subprocess.run(command, capture_output=True, text=True)
+    result = call(command)
     if result.returncode: raise RuntimeError(f"GitHub refused {path}: {(result.stdout + result.stderr).strip()[-500:]}")
     return json.loads(result.stdout or "null")
 
@@ -49,7 +57,7 @@ def say(text): print(time.strftime("%H:%M:%S"), text, flush=True)
 
 def read():
     """The queue and the commit it was read from."""
-    if git("ls-remote", "origin", f"refs/heads/{QUEUE}") == "": return {"waiting": [], "refused": {}}, None
+    if online("ls-remote", "origin", f"refs/heads/{QUEUE}") == "": return {"waiting": [], "refused": {}}, None
     fetch(f"+refs/heads/{QUEUE}:refs/remotes/origin/{QUEUE}")
     commit = git("rev-parse", f"refs/remotes/origin/{QUEUE}")
     return json.loads(git("show", f"{commit}:queue.json")), commit
@@ -80,7 +88,7 @@ def parts(files):
     found = set()
     for file in files:
         top = file.split("/")[0]
-        if file.endswith(".md") or file.startswith(("test-apps/", "viewer/test/", "LICENSE", "THIRD_PARTY")): continue
+        if file.endswith(".md") or file.startswith(("test-apps/", "docs/", "viewer/test/", "LICENSE", "THIRD_PARTY")): continue
         found.add({"uikit-bridge": "uikit", "objc-frameworks": "rendering", "scripts": "setup", "contracts": "setup",
                    "tapsim": "setup", "sim": "setup", "install.sh": "setup"}.get(top, top))
     return found
@@ -262,7 +270,7 @@ def main():
     if git("merge", "-q", "--no-edit", "origin/main", check=False).returncode:
         git("merge", "--abort", check=False)
         raise Refused("it conflicts with main. Merge origin/main by hand, commit, and run this again")
-    git("push", "-q", "-u", "origin", branch)
+    online("push", "-q", "-u", "origin", branch)
     sha = git("rev-parse", "HEAD")
     pulls = github(f"pulls?state=open&base=main&head={repo.split('/')[0]}:{branch}")
     pull = github(f"pulls/{pulls[0]['number']}", "PATCH", title=title, body=body) if pulls else github("pulls", "POST", title=title, head=branch, base="main", body=body)

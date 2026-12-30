@@ -46,6 +46,21 @@ private let folder = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
         #expect(try plannedDependencies([app.id]).contains("HelloObjC/Widget") == extensions)
     }
 
+    @Test func saysThatAMacAppCannotBeBuilt() throws {
+        let output = FileManager.default.temporaryDirectory.appendingPathComponent("mac-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: output) }
+        let load = LoadOptions(context: SettingsContext(configuration: "Debug"), locations: BuildLocations(root: output))
+        let graph = try Workspace.load(folder.appendingPathComponent("Fixtures/HelloObjC").path, options: load)
+        let app = try #require(graph.targets["HelloObjC/HelloObjC"])
+        graph.add(BuildTarget(id: "HelloObjC/Mac", name: "Mac", kind: .unsupported, container: app.container, settings: app.settings))
+        func problems(_ roots: [String]) throws -> [Diagnostic.Severity] {
+            try Planner(graph: graph, load: load, options: PlanOptions(tool: "simbuild")).plan(targets: roots)
+                .diagnostics.filter { $0.message.contains("HelloObjC/Mac can't be built") }.map(\.severity)
+        }
+        #expect(try problems([app.id]) == [])
+        #expect(try problems(["HelloObjC/Mac"]) == [.error])
+    }
+
     @Test func compilesAllShadersOfATargetTogether() throws {
         let output = FileManager.default.temporaryDirectory.appendingPathComponent("metal-\(UUID().uuidString)").path
         defer { try? FileManager.default.removeItem(atPath: output) }
