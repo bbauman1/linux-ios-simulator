@@ -2773,6 +2773,7 @@ static void TestPages(NSString *root) {
   __block int done = 0;
   [c setViewControllers:@[ [maker page:2] ] direction:UIPageViewControllerNavigationDirectionForward animated:YES completion:^(BOOL f) { done++; }];
   CHECK(done == 0); SIMHostAdvance(1);
+  CHECK(((UIPageControl *)c.view.subviews.lastObject).currentPage == 2);
   CHECK(done == 1 && PAGE.number == 2 && ![gPages containsString:@"w"] && ![gPages containsString:@"d"], "%@", gPages);
   // Nothing after the last page.
   SIMHostSwipe(CGPointMake(300, 400), CGPointMake(60, 400), 0.2); SIMHostAdvance(2);
@@ -2780,6 +2781,10 @@ static void TestPages(NSString *root) {
   SIMHostSwipe(CGPointMake(60, 400), CGPointMake(300, 400), 0.2); SIMHostAdvance(2);
   CHECK(PAGE.number == 1);
   CHECK(CGRectEqualToRect([PAGE.view convertRect:PAGE.view.bounds toView:nil], CGRectMake(0, 0, c.view.bounds.size.width, c.view.bounds.size.height - 37 - c.view.safeAreaInsets.bottom)));
+  // Without a data source, fingers no longer turn pages.
+  c.dataSource = nil; SIMHostAdvance(0.1);
+  SIMHostSwipe(CGPointMake(300, 400), CGPointMake(60, 400), 0.2); SIMHostAdvance(2);
+  CHECK(PAGE.number == 1 && c.childViewControllers.count == 1);
   FreshRoot();
 }
 static void TestTextInput(void) {
@@ -3456,6 +3461,280 @@ static void TestNamesAgain(NSString *dir) {
   CHECK(!a.superview && b.superview);
   FreshRoot();
 }
+#pragma mark Editing a list
+static void TestListEditing(NSString *dir) {
+  UIView *root = FreshRoot();
+  UICollectionLayoutListConfiguration *k = [[UICollectionLayoutListConfiguration alloc] initWithAppearance:UICollectionLayoutListAppearanceInsetGrouped];
+  __block NSInteger deleted = 0;
+  k.trailingSwipeActionsConfigurationProvider = ^UISwipeActionsConfiguration *(NSIndexPath *p) {
+    return [UISwipeActionsConfiguration configurationWithActions:@[ [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:@"Delete" handler:^(UIContextualAction *a, UIView *v, void (^done)(BOOL)) { deleted++; done(NO); }] ]];
+  };
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:root.bounds collectionViewLayout:[UICollectionViewCompositionalLayout layoutWithListConfiguration:k]];
+  [root addSubview:c];
+  UICollectionViewCellRegistration *r = [UICollectionViewCellRegistration registrationWithCellClass:[UICollectionViewListCell class] configurationHandler:^(UICollectionViewListCell *cell, NSIndexPath *p, NSString *name) {
+    UIListContentConfiguration *t = cell.defaultContentConfiguration; t.text = name; cell.contentConfiguration = t;
+    UICellAccessory *lead = p.section == 0 ? [UICellAccessoryDelete new] : [UICellAccessoryMultiselect new];
+    UICellAccessoryDisclosureIndicator *more = [UICellAccessoryDisclosureIndicator new]; more.displayedState = UICellAccessoryDisplayedStateWhenNotEditing;
+    cell.accessories = @[ lead, more, [UICellAccessoryDetail new], [UICellAccessoryReorder new] ];
+  }];
+  UICollectionViewDiffableDataSource<NSString *, NSString *> *d = [[UICollectionViewDiffableDataSource alloc] initWithCollectionView:c cellProvider:^(UICollectionView *v, NSIndexPath *p, NSString *name) { return [v dequeueConfiguredReusableCellWithRegistration:r forIndexPath:p item:name]; }];
+  c.dataSource = d;
+  NSDiffableDataSourceSnapshot *s = [NSDiffableDataSourceSnapshot new];
+  [s appendSectionsWithIdentifiers:@[ @"one", @"two" ]];
+  [s appendItemsWithIdentifiers:@[ @"Apple", @"Banana", @"Cherry" ] intoSectionWithIdentifier:@"one"];
+  [s appendItemsWithIdentifiers:@[ @"Date", @"Elder" ] intoSectionWithIdentifier:@"two"];
+  [d applySnapshot:s animatingDifferences:NO]; SIMHostAdvance(0.2);
+  UICollectionViewListCell *a = (id)[c cellForItemAtIndexPath:AT(0, 0)], *b = (id)[c cellForItemAtIndexPath:AT(1, 0)];
+  CGFloat x = a.contentView.frame.origin.x;
+  c.allowsMultipleSelectionDuringEditing = YES;
+  c.editing = YES; SIMHostAdvance(0.5);
+  NEAR(a.contentView.frame.origin.x, x + 38, 0.1);
+  SIMHostTap([[c cellForItemAtIndexPath:AT(1, 1)] convertPoint:CGPointMake(100, 20) toView:nil]); SIMHostAdvance(0.2);
+  CHECK([c.indexPathsForSelectedItems isEqual:@[ AT(1, 1) ]] && SIMHostFindElement(@"Selected") && SIMHostFindElement(@"Not selected"));
+  WriteOutput(dir, @"list-editing");
+  // The minus opens the swipe actions.
+  SIMHostTap([a convertPoint:CGPointMake(31, 22) toView:nil]); SIMHostAdvance(0.6);
+  CHECK(SIMHostFindElement(@"Delete"));
+  SIMHostTap(Center(@"Delete")); SIMHostAdvance(0.6);
+  CHECK(deleted == 1);
+  // Nothing moves until the app says that it may.
+#define GRIP(cell) ([cell convertPoint:CGPointMake(cell.bounds.size.width - 29, cell.bounds.size.height / 2) toView:nil])
+  void (^drag)(CGPoint, CGFloat) = ^(CGPoint q, CGFloat dy) {
+    SIMHostTouch(UITouchPhaseBegan, 1, q); SIMHostAdvance(0.05);
+    for (int i = 1; i <= 5; i++) { SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(q.x, q.y + dy * i / 5)); SIMHostAdvance(0.05); }
+    SIMHostAdvance(0.3);
+  };
+  void (^drop)(CGPoint, CGFloat) = ^(CGPoint q, CGFloat dy) { SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(q.x, q.y + dy)); SIMHostAdvance(0.6); };
+  CGPoint q = GRIP(a);
+  drag(q, 60); drop(q, 60);
+  CHECK([[d itemIdentifierForIndexPath:AT(0, 0)] isEqual:@"Apple"]);
+  UICollectionViewDiffableDataSourceReorderingHandlers *h = [UICollectionViewDiffableDataSourceReorderingHandlers new];
+  __block NSDiffableDataSourceTransaction *seen; __block NSInteger will = 0;
+  h.canReorderItemHandler = ^(NSString *i) { return (BOOL)![i isEqual:@"Banana"]; };
+  h.willReorderHandler = ^(NSDiffableDataSourceTransaction *t) { will++; };
+  h.didReorderHandler = ^(NSDiffableDataSourceTransaction *t) { seen = t; };
+  d.reorderingHandlers = h;
+  q = GRIP(b); drag(q, -44); drop(q, -44);
+  CHECK(will == 0);
+  q = GRIP(a); drag(q, 50);
+  WriteOutput(dir, @"list-moving");
+  drop(q, 50);
+  CHECK(will == 1 && seen && [[seen.finalSnapshot itemIdentifiersInSectionWithIdentifier:@"one"] isEqual:(@[ @"Banana", @"Apple", @"Cherry" ])] && seen.sectionTransactions.count == 1);
+  CHECK([c cellForItemAtIndexPath:AT(1, 0)] == a && [[seen.initialSnapshot itemIdentifiersInSectionWithIdentifier:@"one"][0] isEqual:@"Apple"]);
+  [d applySnapshot:seen.finalSnapshot animatingDifferences:YES]; SIMHostAdvance(0.5);
+  CHECK([c cellForItemAtIndexPath:AT(1, 0)] == a);
+  c.editing = NO; SIMHostAdvance(0.5);
+  NEAR(a.contentView.frame.origin.x, x, 0.1); CHECK(!SIMHostFindElement(@"Reorder"));
+  // Into the other section, and a folder with what is in it.
+  [d collectionView:c moveItemAtIndexPath:AT(2, 0) toIndexPath:AT(2, 1)]; SIMHostAdvance(0.1);
+  CHECK([[d.snapshot itemIdentifiersInSectionWithIdentifier:@"two"] isEqual:(@[ @"Date", @"Elder", @"Cherry" ])] && seen.sectionTransactions.count == 2);
+  NSDiffableDataSourceSectionSnapshot *tree = [NSDiffableDataSourceSectionSnapshot new];
+  [tree appendItems:@[ @"Folder", @"File" ]]; [tree appendItems:@[ @"Inside" ] intoParentItem:@"Folder"];
+  [d applySnapshot:tree toSection:@"one" animatingDifferences:NO];
+  [d collectionView:c moveItemAtIndexPath:AT(0, 0) toIndexPath:AT(1, 0)]; SIMHostAdvance(0.1);
+  tree = [d snapshotForSection:@"one"];
+  CHECK([tree.rootItems isEqual:(@[ @"File", @"Folder" ])] && [[tree parentOfChildItem:@"Inside"] isEqual:@"Folder"]);
+  [tree appendItems:@[ @"Next" ] intoParentItem:@"Folder"]; [tree expandItems:@[ @"Folder" ]]; [tree appendItems:@[ @"Last" ]];
+  [d applySnapshot:tree toSection:@"one" animatingDifferences:NO];
+  [d collectionView:c moveItemAtIndexPath:AT(2, 0) toIndexPath:AT(3, 0)]; SIMHostAdvance(0.1);
+  CHECK([[d snapshotForSection:@"one"].visibleItems isEqual:(@[ @"File", @"Folder", @"Next", @"Inside", @"Last" ])] && [[[d snapshotForSection:@"one"] parentOfChildItem:@"Inside"] isEqual:@"Folder"]);
+  [d collectionView:c moveItemAtIndexPath:AT(1, 0) toIndexPath:AT(4, 0)]; SIMHostAdvance(0.5);
+  CHECK([[d.snapshot itemIdentifiersInSectionWithIdentifier:@"one"] isEqual:(@[ @"File", @"Last", @"Folder", @"Next", @"Inside" ])] && [c numberOfItemsInSection:0] == 5);
+  FreshRoot();
+}
+// A 2 x 1 GIF: red, then see-through.
+static void TestImageFiles(void) {
+  const uint8_t gif[] = {'G','I','F','8','9','a', 2,0,1,0, 0x80,0,0, 255,0,0, 0,0,255, 0x21,0xF9,4,1,0,0,1,0, 0x2C,0,0,0,0,2,0,1,0,0, 2,2,0x44,0x0A,0, 0x3B};
+  UIImage *g = [UIImage imageWithData:[NSData dataWithBytes:gif length:sizeof gif] scale:1];
+  CHECK(g && g.size.width == 2 && PixelAt(g, 0, 0, 0) == 1 && PixelAt(g, 1, 0, 3) == 0);
+  // A photo that lies on its side.
+  UIGraphicsImageRendererFormat *one = [UIGraphicsImageRendererFormat new];
+  one.scale = 1;
+  UIImage *wide = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(32, 16) format:one] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.blueColor setFill]; UIRectFill(CGRectMake(0, 0, 32, 16)); [UIColor.redColor setFill]; UIRectFill(CGRectMake(0, 0, 16, 16)); }];
+  NSMutableData *jpeg = [UIImageJPEGRepresentation(wide, 1) mutableCopy];
+  const uint8_t exif[] = {0xFF,0xE1, 0,34, 'E','x','i','f',0,0, 'M','M',0,42,0,0,0,8, 0,1, 1,0x12,0,3,0,0,0,1,0,6,0,0, 0,0,0,0};
+  [jpeg replaceBytesInRange:NSMakeRange(2, 0) withBytes:exif length:sizeof exif];
+  UIImage *p = [UIImage imageWithData:jpeg];
+  CHECK(p.imageOrientation == UIImageOrientationRight && p.size.width == 16 && p.size.height == 32 && CGImageGetWidth(p.CGImage) == 32);
+  CHECK(CGImageGetAlphaInfo(p.CGImage) == kCGImageAlphaNoneSkipLast && CGImageGetAlphaInfo(g.CGImage) == kCGImageAlphaPremultipliedLast);
+  UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:p.size format:one] imageWithActions:^(UIGraphicsImageRendererContext *x) { [p drawAtPoint:CGPointZero]; }];
+  CHECK(PixelAt(drawn, 8, 4, 0) > 0.9 && PixelAt(drawn, 8, 28, 2) > 0.9);
+  UIImage *again = [UIImage imageWithData:UIImagePNGRepresentation(p)];
+  CHECK(again.size.width == 16 && again.imageOrientation == UIImageOrientationUp && [p imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate].imageOrientation == UIImageOrientationRight);
+}
+#pragma mark Traits
+@interface ThemeTrait : NSObject <UINSIntegerTraitDefinition>
+@end
+@implementation ThemeTrait
++ (NSInteger)defaultValue { return 7; }
+@end
+static void TestTraits(void) {
+  UITraitCollection *none = [UITraitCollection new];
+  CHECK(none.displayScale == 0 && none.horizontalSizeClass == UIUserInterfaceSizeClassUnspecified && none.userInterfaceLevel == UIUserInterfaceLevelUnspecified);
+  UITraitCollection *both = [UITraitCollection traitCollectionWithTraitsFromCollections:@[ [UITraitCollection traitCollectionWithDisplayScale:2], [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark] ]];
+  CHECK(both.displayScale == 2 && both.userInterfaceStyle == UIUserInterfaceStyleDark && [both containsTraitsInCollection:[UITraitCollection traitCollectionWithDisplayScale:2]] && ![none containsTraitsInCollection:both]);
+  UIView *root = FreshRoot(), *box = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 300, 200)];
+  UILabel *big = [[UILabel alloc] initWithFrame:CGRectMake(0, 0, 300, 50)], *late = [UILabel new];
+  for (UILabel *l in @[ big, late ]) { l.font = [UIFont preferredFontForTextStyle:UIFontTextStyleBody]; l.adjustsFontForContentSizeCategory = YES; }
+  [root addSubview:box]; [box addSubview:big];
+  CHECK([root.traitCollection containsTraitsInCollection:[UITraitCollection traitCollectionWithHorizontalSizeClass:UIUserInterfaceSizeClassCompact]]);
+  __block NSInteger told = 0;
+  [big registerForTraitChanges:@[ [ThemeTrait class] ] withHandler:^(UIView *v, UITraitCollection *old) { told += [v.traitCollection valueForNSIntegerTrait:[ThemeTrait class]] * 100 + [old valueForNSIntegerTrait:[ThemeTrait class]]; }];
+  box.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryExtraExtraExtraLarge;
+  [box addSubview:late];
+  CHECK(big.font.pointSize == 23 && late.font.pointSize == 23 && told == 0);
+  [root.traitOverrides setNSIntegerValue:3 forTrait:[ThemeTrait class]];
+  CHECK(told == 307 && [late.traitCollection valueForNSIntegerTrait:[ThemeTrait class]] == 3 && late.traitCollection.displayScale == UIScreen.mainScreen.scale);
+  root.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassRegular;
+  CHECK(big.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular && [root.traitOverrides containsTrait:[UITraitHorizontalSizeClass class]] && told == 307);
+  box.traitOverrides.preferredContentSizeCategory = UIContentSizeCategoryUnspecified;
+  [root.traitOverrides removeTrait:[ThemeTrait class]];
+  CHECK(big.font.pointSize == 17 && told == 307 + 703);
+  box.minimumContentSizeCategory = UIContentSizeCategoryExtraExtraExtraLarge;
+  CHECK(big.font.pointSize == 23);
+  box.minimumContentSizeCategory = nil; box.maximumContentSizeCategory = UIContentSizeCategoryExtraSmall;
+  CHECK(big.font.pointSize == 14);
+  box.maximumContentSizeCategory = nil;
+  UIViewController *parent = [UIViewController new], *child = [UIViewController new];
+  [parent addChildViewController:child]; [parent.view addSubview:child.view];
+  [parent setOverrideTraitCollection:[UITraitCollection traitCollectionWithHorizontalSizeClass:UIUserInterfaceSizeClassRegular] forChildViewController:child];
+  CHECK(child.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular && parent.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact);
+  UITraitCollection *made = [root.traitCollection traitCollectionByModifyingTraits:^(id<UIMutableTraits> m) { m.legibilityWeight = UILegibilityWeightBold; }];
+  CHECK(made.legibilityWeight == UILegibilityWeightBold && made.displayScale == UIScreen.mainScreen.scale && ![made isEqual:root.traitCollection]);
+  FreshRoot();
+}
+// Falling, resting, stacking, bouncing, hanging, snapping and pushing.
+@interface Contacts : NSObject <UICollisionBehaviorDelegate, UIDynamicAnimatorDelegate> { @public NSMutableArray *log; int paused, resumed; }
+@end
+@implementation Contacts
+- (instancetype)init { if ((self = [super init])) log = [NSMutableArray new]; return self; }
+- (void)collisionBehavior:(UICollisionBehavior *)b beganContactForItem:(id<UIDynamicItem>)i withBoundaryIdentifier:(id<NSCopying>)n atPoint:(CGPoint)p { [log addObject:(id)n ?: @"edge"]; }
+- (void)collisionBehavior:(UICollisionBehavior *)b endedContactForItem:(id<UIDynamicItem>)i withBoundaryIdentifier:(id<NSCopying>)n { [log addObject:[NSString stringWithFormat:@"-%@", (id)n ?: @"edge"]]; }
+- (void)collisionBehavior:(UICollisionBehavior *)b beganContactForItem:(id<UIDynamicItem>)i withItem:(id<UIDynamicItem>)j atPoint:(CGPoint)p { [log addObject:@"items"]; }
+- (void)dynamicAnimatorWillResume:(UIDynamicAnimator *)a { resumed++; }
+- (void)dynamicAnimatorDidPause:(UIDynamicAnimator *)a { paused++; }
+@end
+static UIView *Block(UIView *in, CGFloat x, CGFloat y, CGFloat side) {
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(x - side / 2, y - side / 2, side, side)];
+  v.backgroundColor = UIColor.systemBlueColor;
+  [in addSubview:v];
+  return v;
+}
+static void TestDynamics(void) {
+  UIView *root = FreshRoot();
+  CGFloat floor = CGRectGetHeight(root.bounds);
+  Contacts *d = [Contacts new];
+  UIView *a = Block(root, 100, 100, 100);
+  UIDynamicAnimator *m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  m.delegate = d;
+  UIGravityBehavior *g = [[UIGravityBehavior alloc] initWithItems:@[ a ]];
+  NEAR(g.magnitude, 1, 0.001); NEAR(g.angle, M_PI_2, 0.001);
+  __block int steps = 0;
+  g.action = ^{ steps++; };
+  [m addBehavior:g];
+  CHECK(m.running && d->resumed == 1 && g.dynamicAnimator == m);
+  SIMHostAdvance(0.5);
+  NEAR(a.center.y, 225, 18);  // half of 1000 points per second squared for half a second
+  CHECK(steps > 20);
+  // It lands on the bottom edge, stays there and the animator rests.
+  UICollisionBehavior *c = [[UICollisionBehavior alloc] initWithItems:@[ a ]];
+  c.translatesReferenceBoundsIntoBoundary = YES; c.collisionDelegate = d;
+  [m addBehavior:c];
+  SIMHostAdvance(4);
+  NEAR(a.center.y, floor - 50, 1); NEAR(a.center.x, 100, 0.5); NEAR(a.transform.b, 0, 0.01);
+  CHECK([d->log.firstObject isEqual:@"edge"] && !m.running && d->paused == 1);
+  // A second one, off to the side, falls on it and turns over.
+  UIView *b = Block(root, 170, 300, 100);
+  [g addItem:b]; [c addItem:b];
+  UIDynamicItemBehavior *rough = [[UIDynamicItemBehavior alloc] initWithItems:@[ a, b ]];
+  rough.friction = 0.5;
+  [m addBehavior:rough];
+  CHECK(m.running && d->resumed == 2);
+  SIMHostAdvance(1.05);
+  CHECK([d->log containsObject:@"items"] && fabs(b.transform.b) > 0.02);
+  SIMHostAdvance(6);
+  CHECK(!m.running && b.center.y > floor - 200 && b.center.y < floor - 49 && CGRectGetMinY(b.frame) > floor - 210);
+  // Exactly above, it stays on top.
+  [m removeAllBehaviors];
+  a.transform = b.transform = CGAffineTransformIdentity;
+  a.center = CGPointMake(200, floor - 50); b.center = CGPointMake(200, floor - 250);
+  m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  g = [[UIGravityBehavior alloc] initWithItems:@[ a, b ]]; c = [[UICollisionBehavior alloc] initWithItems:@[ a, b ]];
+  c.translatesReferenceBoundsIntoBoundary = YES;
+  [m addBehavior:g]; [m addBehavior:c];
+  SIMHostAdvance(4);
+  NEAR(a.center.y, floor - 50, 1); NEAR(b.center.y, floor - 150, 1.5); NEAR(b.center.x, 200, 1);
+  [m removeAllBehaviors];
+  // A bouncing ball on a line comes back up; a line with a name reports it.
+  d = [Contacts new];
+  b.hidden = YES; a.center = CGPointMake(200, 200);
+  m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  g = [[UIGravityBehavior alloc] initWithItems:@[ a ]]; c = [[UICollisionBehavior alloc] initWithItems:@[ a ]];
+  c.collisionDelegate = d;
+  [c addBoundaryWithIdentifier:@"line" fromPoint:CGPointMake(0, 450) toPoint:CGPointMake(400, 450)];
+  CHECK([c.boundaryIdentifiers isEqual:@[ @"line" ]] && [c boundaryWithIdentifier:@"line"]);
+  UIDynamicItemBehavior *i = [[UIDynamicItemBehavior alloc] initWithItems:@[ a ]];
+  i.elasticity = 0.8; i.allowsRotation = NO;
+  UIDynamicBehavior *all = [UIDynamicBehavior new];
+  [all addChildBehavior:g]; [all addChildBehavior:c]; [all addChildBehavior:i];
+  [m addBehavior:all];
+  CHECK(all.childBehaviors.count == 3 && g.dynamicAnimator == m);
+  __block CGFloat low = 0, high = 1000; __block BOOL hit = NO;
+  all.action = ^{ if ([d->log containsObject:@"-line"]) { hit = YES; high = MIN(high, a.center.y); } low = MAX(low, a.center.y); };
+  SIMHostAdvance(1.2);
+  CHECK(hit && [d->log.firstObject isEqual:@"line"]);
+  NEAR(low, 400, 3); NEAR(high, 400 - 200 * 0.64, 14);
+  [m removeAllBehaviors];
+  CHECK(!g.dynamicAnimator);
+  // A pendulum keeps its length.
+  a.center = CGPointMake(300, 200);
+  UIAttachmentBehavior *rod = [[UIAttachmentBehavior alloc] initWithItem:a attachedToAnchor:CGPointMake(200, 200)];
+  NEAR(rod.length, 100, 0.001);
+  CHECK(rod.attachedBehaviorType == UIAttachmentBehaviorTypeAnchor);
+  [m addBehavior:rod]; [m addBehavior:[[UIGravityBehavior alloc] initWithItems:@[ a ]]];
+  __block CGFloat off = 0, left = 1000;
+  rod.action = ^{ off = MAX(off, fabs(hypot(a.center.x - 200, a.center.y - 200) - 100)); left = MIN(left, a.center.x); };
+  SIMHostAdvance(1.5);
+  CHECK(off < 3 && left < 125);
+  [m removeAllBehaviors];
+  // Snapping ends at the point, upright.
+  a.transform = CGAffineTransformMakeRotation(0.6);
+  [m updateItemUsingCurrentState:a];
+  UISnapBehavior *snap = [[UISnapBehavior alloc] initWithItem:a snapToPoint:CGPointMake(120, 500)];
+  [m addBehavior:snap];
+  SIMHostAdvance(2.5);
+  NEAR(a.center.x, 120, 0.5); NEAR(a.center.y, 500, 0.5); NEAR(a.transform.b, 0, 0.01);
+  CHECK(!m.running);
+  [m removeAllBehaviors];
+  // A push of 1 gives 100 by 100 points a speed of 100; velocity added before joining counts.
+  m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  UIPushBehavior *push = [[UIPushBehavior alloc] initWithItems:@[ a ] mode:UIPushBehaviorModeInstantaneous];
+  push.pushDirection = CGVectorMake(1, 0);
+  i = [[UIDynamicItemBehavior alloc] initWithItems:@[ a ]];
+  [i addLinearVelocity:CGPointMake(0, -50) forItem:a];
+  [m addBehavior:push]; [m addBehavior:i];
+  SIMHostAdvance(0.5);
+  CGPoint v = [i linearVelocityForItem:a];
+  NEAR(v.x, 100, 0.5); NEAR(v.y, -50, 0.5); CHECK(!push.active);
+  [m removeAllBehaviors];
+  // An animator that nobody keeps stops.
+  __weak UIDynamicAnimator *gone;
+  @autoreleasepool { UIDynamicAnimator *x = [[UIDynamicAnimator alloc] initWithReferenceView:root]; [x addBehavior:[[UIGravityBehavior alloc] initWithItems:@[ b ]]]; gone = x; SIMHostAdvance(0.1); }
+  SIMHostAdvance(0.1);
+  CHECK(!gone);
+  // A field pulls only inside its region.
+  a.center = CGPointMake(100, 300); b.hidden = NO; b.transform = CGAffineTransformIdentity; b.center = CGPointMake(100, 700);
+  m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  UIFieldBehavior *f = [UIFieldBehavior radialGravityFieldWithPosition:CGPointMake(200, 300)];
+  f.region = [[UIRegion alloc] initWithRadius:150];
+  [f addItem:a]; [f addItem:b];
+  [m addBehavior:f];
+  SIMHostAdvance(0.2);
+  CHECK(a.center.x > 110 && b.center.x == 100 && f.items.count == 2);
+  CHECK([[UIRegion.infiniteRegion regionByDifferenceFromRegion:f.region] containsPoint:CGPointMake(151, 0)] && ![f.region.inverseRegion containsPoint:CGPointZero]);
+  CHECK([[m itemsInRect:CGRectMake(50, 650, 100, 100)] isEqual:@[ b ]]);
+  [m removeAllBehaviors];
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -3601,6 +3880,11 @@ int main(int argc, char **argv) {
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
         if (!strcmp(argv[3], "names")) TestNamesAgain(dir);
+        if (!strcmp(argv[3], "files")) TestImageFiles();
+        if (!strcmp(argv[3], "traits")) TestTraits();
+        if (!strcmp(argv[3], "physics")) TestDynamics();
+        if (!strcmp(argv[3], "pages")) TestPages(dir);
+        if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
         return gFailures != 0;
@@ -3617,6 +3901,8 @@ int main(int argc, char **argv) {
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
+    TestTraits(); TestImageFiles(); TestListEditing(dir);
+    TestDynamics();
     TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;

@@ -73,9 +73,9 @@ Each of these has a test in `tests/main.m`:
 - Tables: the letters down the side, prefetching, header and footer display calls, older row actions, moving whole sections,
   filling a row again in place. The index bar's look is from memory of iOS, not measured.
 - Collection views: prefetching, dragging an item to another place, invalidation contexts and update items for custom layouts, editing.
-  Not yet: reordering with a diffable data source, and index titles
+  Lists can be edited: delete, insert, select, info and drag handle accessories, and `reorderingHandlers`. Not yet: index titles
 - Images: palette and hierarchical symbol colours, `UIImageAsset` with a light and a dark picture, flipping, thumbnails. Display P3 colours
-  become the nearest sRGB ones, and font widths are ignored. `traitOverrides` changes only the light or dark style
+  become the nearest sRGB ones, and font widths are ignored
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
   relationship, unwind), prototype and static cells, and launching from `UISceneStoryboardFile` or `UIMainStoryboardFile`.
   `tests/Board.app` is written by hand; embed segues and `UIMainStoryboardFile` have no test here
@@ -94,6 +94,10 @@ Each of these has a test in `tests/main.m`:
     little faster than Apple's, and large glass does not pick up colour from as far around it
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
   - Missing: a floating search field above a tab bar, and the search field that a search tab opens
+- Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
+- Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
+  attributes. Checked against the formulas, not against Apple's simulator. Snap speed and noise fields are guesses, and sliding
+  attachments are missing
 - `UILabel` and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every

@@ -72,6 +72,7 @@ UIPageViewControllerOptionsKey const UIPageViewControllerOptionSpineLocationKey 
 - (void)simPlace {
   if (!_scroll) return;
   _placing = YES;
+  if (!_known && !_dataSource) _before = _after = nil;  // it was taken away
   if (!_known && _now && _dataSource) {
     _known = YES;
     _before = [_dataSource pageViewController:self viewControllerBeforeViewController:_now];
@@ -101,7 +102,7 @@ UIPageViewControllerOptionsKey const UIPageViewControllerOptionSpineLocationKey 
   b = self.simUpright ? CGRectInset(b, 0, -_gap / 2) : CGRectInset(b, -_gap / 2, 0);
   BOOL resized = !CGRectEqualToRect(b, _scroll.frame);
   if (resized) _scroll.frame = b;
-  if (resized || (!_known && _dataSource && !_scroll.dragging && !_scroll.decelerating && !_programmatic)) [self simPlace];
+  if (resized || (!_known && (_dataSource || _before || _after) && !_scroll.dragging && !_scroll.decelerating && !_programmatic)) [self simPlace];
 }
 - (void)simCount {
   _dots.numberOfPages = [_dataSource presentationCountForPageViewController:self];
@@ -160,7 +161,7 @@ UIPageViewControllerOptionsKey const UIPageViewControllerOptionSpineLocationKey 
   _done = nil; _told = _programmatic = NO;
   if (moved) { _now = pages[(NSUInteger)i]; _before = _after = nil; _known = NO; }
   [self simPlace];
-  if (moved && _dots && told) _dots.currentPage += i > here ? 1 : -1;
+  if (moved && _dots) { if (told) _dots.currentPage += i > here ? 1 : -1; else [self simCount]; }
   if (done) done(YES);
   else if (told && [_delegate respondsToSelector:@selector(pageViewController:didFinishAnimating:previousViewControllers:transitionCompleted:)])
     [_delegate pageViewController:self didFinishAnimating:YES previousViewControllers:@[ from ] transitionCompleted:moved];

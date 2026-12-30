@@ -71,6 +71,7 @@ extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 /// The filled version of a symbol that has one, or the image itself.
 @property(nonatomic, readonly) UIImage *simFilled;
 @property(nonatomic, readonly) UIColor *simTint;
+@property(nonatomic, readonly) SrImage *simUpright;  // what gets drawn
 @property(nonatomic, readonly) BOOL simResizable;
 @end
 
@@ -78,6 +79,9 @@ extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 /// The image, coloured as the text around it if it is a template, and its box above the baseline.
 - (UIImage *)simImageWithFont:(UIFont *)font color:(UIColor *)color box:(CGRect *)box;
 @end
+extern BOOL SIMAnyOverrides;  // some view or controller has had trait overrides
+UITraitOverrides *SIMOverridesOf(id owner, BOOL make);
+NSString *SIMTraitKey(Class trait);
 NSInteger SIMSystemSizeIndex(void), SIMSizeIndex(UIContentSizeCategory category);
 UIContentSizeCategory SIMSizeCategoryAt(NSInteger index);
 /// Whether the person chose one of the five accessibility text sizes, where lists stack what is side by side.
@@ -142,6 +146,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 + (UITraitCollection *)simStyle:(UIUserInterfaceStyle)style elevated:(BOOL)elevated;
 /// `size` counts the categories from extra small, 0, to the largest, 11; -1 leaves it unspecified.
 + (UITraitCollection *)simStyle:(UIUserInterfaceStyle)style elevated:(BOOL)elevated size:(NSInteger)size;
+@property(nonatomic, readonly) NSDictionary<NSString *, id> *simSpecified;
+- (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
 /// The contents of a sheet.
@@ -474,4 +480,12 @@ extern void SIMApplyAppearance(id object, UIResponder *container);
 @interface UIBarItem (SIM)
 /// The item's own attributes over those of its appearance proxies.
 - (NSDictionary *)simTitleAttributesFor:(UIControlState)state in:(UIView *)bar;
+@end
+
+@interface UITraitOverrides ()
+@property(nonatomic, weak) id simOwner;
+@property(nonatomic, readonly) NSDictionary<NSString *, id> *simValues;
+@end
+@interface UIViewController (SIMTraits)
+- (void)simUpdateTraits;
 @end

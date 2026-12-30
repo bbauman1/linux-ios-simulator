@@ -68,11 +68,12 @@ static const CGFloat kRoom = 60, kPull = 80;
   [_scroll simRefreshRoomChanged:YES];
   [self simFollow];
 }
+- (void)didMoveToWindow { [super didMoveToWindow]; if (_refreshing && self.window) SIMAddFrameClient(self); }
 - (BOOL)simNeverSettles { return YES; }
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
-  if (!_refreshing) return NO;
+  if (!_refreshing || !self.window) return NO;  // the clock keeps what it calls, so a page that is gone must let go
   int t = (int)(now * 8) & 7;
-  if (t != _turn && self.window) { _turn = t; [self setNeedsDisplay]; }
+  if (t != _turn) { _turn = t; [self setNeedsDisplay]; }
   return YES;
 }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self setNeedsDisplay]; }

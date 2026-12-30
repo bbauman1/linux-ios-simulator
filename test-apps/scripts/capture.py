@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build the test apps, run each flow.json in Apple's iOS Simulator, and save reference output.
 
-Usage: scripts/capture.py [--device ios27|ios18] [--app SUBSTRING] [--no-build]
+Usage: scripts/capture.py [--device ios27|ios18] [--app SUBSTRING] [--no-build] [--shot NAME]...
+
+With --shot, only the scenarios that take one of the named shots run, and other captures are kept.
 
 Each "shot" writes <app>/reference/<device>/<shot>-<light|dark>.png and a matching .json with the
 accessibility tree: role, label, identifier, value, frame [x, y, w, h] in points, children.
@@ -156,6 +158,7 @@ def main():
     ap.add_argument("--device", choices=DEVICES, action="append")
     ap.add_argument("--app", default="")
     ap.add_argument("--no-build", action="store_true")
+    ap.add_argument("--shot", action="append", default=[])
     args = ap.parse_args()
     apps = [p.parent for p in sorted(ROOT.glob("*/flow.json")) if args.app in p.parent.name]
     if not args.no_build:
@@ -168,7 +171,8 @@ def main():
         with ThreadPoolExecutor(3) as pool: list(pool.map(build, apps))
     keys = args.device or list(DEVICES)
     if len(keys) > 1:  # one process per simulator
-        procs = [subprocess.Popen([sys.executable, __file__, "--no-build", "--app", args.app, "--device", k]) for k in keys]
+        procs = [subprocess.Popen([sys.executable, __file__, "--no-build", "--app", args.app, "--device", k,
+                                   *(a for s in args.shot for a in ("--shot", s))]) for k in keys]
         sys.exit(max(p.wait() for p in procs))
     failures = []
     for key in keys:
@@ -190,11 +194,14 @@ def main():
             flow, out = json.loads((app / "flow.json").read_text()), app / "reference" / folder
             if key not in flow.get("devices", DEVICES): continue
             out.mkdir(parents=True, exist_ok=True)
-            for old in out.iterdir(): old.unlink()
+            scenarios = [s for s in flow["scenarios"] if not args.shot or any(x.get("shot") in args.shot for x in s["steps"])]
+            if not scenarios: continue
+            if not args.shot:
+                for old in out.iterdir(): old.unlink()
             print(key, app.name, flush=True)
             for mode in ("light", "dark"):
                 r.sim("ui", r.udid, "appearance", mode)
-                for scenario in flow["scenarios"]:
+                for scenario in scenarios:
                     r.sim("uninstall", r.udid, bundle, check=False)  # fresh state every time
                     r.sim("install", r.udid, product)
                     r.launch(bundle, scenario.get("args", []))

@@ -517,7 +517,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     if (_shadowImage) { look.shadowColor = nil; look.shadowImage = _shadowImage.size.width > 0 ? _shadowImage : nil; }
     look.backgroundColor = _barTintColor;
   }
-  UITraitCollection *t = black ? [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark] : self.traitCollection;
+  UITraitCollection *t = black ? [UITraitCollection simStyle:UIUserInterfaceStyleDark elevated:NO] : self.traitCollection;
   SrMaterialKind kind = Glass() ? SR_MATERIAL_SCROLL_EDGE : SR_MATERIAL_BAR;
   SIMApplyBarLook(_back, _line, look, kind, t);
   if (look) return;

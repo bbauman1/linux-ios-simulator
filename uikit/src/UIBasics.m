@@ -164,13 +164,6 @@ const UIFontWidth UIFontWidthCompressed = -0.3, UIFontWidthCondensed = -0.2, UIF
 + (UIFont *)systemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:0 italic:false]; }
 + (UIFont *)systemFontOfSize:(CGFloat)s weight:(UIFontWeight)w { return [self family:"system" size:s weight:w italic:false]; }
 + (UIFont *)systemFontOfSize:(CGFloat)s weight:(UIFontWeight)w width:(UIFontWidth)x { return [self systemFontOfSize:s weight:w]; }
-static void AddFamily(void *a, const char *n) { [(__bridge NSMutableArray *)a addObject:@(n)]; }
-+ (NSArray<NSString *> *)familyNames {
-  NSMutableArray *a = [NSMutableArray new];
-  sr_fonts_visit_families(AddFamily, (__bridge void *)a);
-  return [a sortedArrayUsingSelector:@selector(caseInsensitiveCompare:)];
-}
-+ (NSArray<NSString *> *)fontNamesForFamilyName:(NSString *)n { UIFont *f = n && sr_font_family_exists(n.UTF8String) ? [self fontWithName:n size:12] : nil; return f ? @[ f.fontName ] : @[]; }
 + (UIFont *)boldSystemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:UIFontWeightSemibold italic:false]; }
 + (UIFont *)italicSystemFontOfSize:(CGFloat)s { return [self family:"system" size:s weight:0 italic:true]; }
 + (UIFont *)monospacedSystemFontOfSize:(CGFloat)s weight:(UIFontWeight)w { return [self family:"system-mono" size:s weight:w italic:false]; }
@@ -216,7 +209,7 @@ static void AddFamily(void *names, const char *family) { [(__bridge NSMutableArr
 + (NSArray<NSString *> *)fontNamesForFamilyName:(NSString *)family {
   // The renderer gives the closest face to a weight, so asking for all of them finds each one
   NSMutableOrderedSet *names = [NSMutableOrderedSet new];
-  if (!sr_font_family_exists(family.UTF8String)) return @[];
+  if (!family || !sr_font_family_exists(family.UTF8String)) return @[];
   for (int italic = 0; italic < 2; italic++)
     for (int weight = 100; weight <= 900; weight += 100) {
       SrFont *f = sr_font_create(family.UTF8String, 12, weight, italic);
@@ -298,7 +291,7 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
     NSTextAttachment *at = d[NSAttachmentAttributeName];
     if (at && [part characterAtIndex:0] == 0xFFFC) {
       CGRect box; UIImage *image = [at simImageWithFont:font color:fg box:&box];
-      for (NSUInteger k = 0; k < part.length; k++) sr_text_append_attachment(t, sr_rect(box.origin.x, -CGRectGetMaxY(box), box.size.width, box.size.height), image ? SIMImage(image.CGImage) : NULL);
+      for (NSUInteger k = 0; k < part.length; k++) sr_text_append_attachment(t, sr_rect(box.origin.x, -CGRectGetMaxY(box), box.size.width, box.size.height), image.simUpright);
     } else {
       NSData *utf8 = [part dataUsingEncoding:NSUTF8StringEncoding];
       sr_text_append(t, utf8.bytes, utf8.length, &a);
@@ -378,6 +371,8 @@ void SIMRunAfterLayout(void) {
 + (NSValue *)valueWithCGAffineTransform:(CGAffineTransform)v { return [NSValue valueWithBytes:&v objCType:@encode(CGAffineTransform)]; }
 - (CGAffineTransform)CGAffineTransformValue { CGAffineTransform v; [self getValue:&v]; return v; }
 + (NSValue *)valueWithUIEdgeInsets:(UIEdgeInsets)v { return [NSValue valueWithBytes:&v objCType:@encode(UIEdgeInsets)]; }
++ (NSValue *)valueWithUIOffset:(UIOffset)v { return [NSValue valueWithBytes:&v objCType:@encode(UIOffset)]; }
+- (UIOffset)UIOffsetValue { UIOffset v; [self getValue:&v]; return v; }
 - (UIEdgeInsets)UIEdgeInsetsValue { UIEdgeInsets v; [self getValue:&v]; return v; }
 + (NSValue *)valueWithDirectionalEdgeInsets:(NSDirectionalEdgeInsets)v { return [NSValue valueWithBytes:&v objCType:@encode(NSDirectionalEdgeInsets)]; }
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsValue { NSDirectionalEdgeInsets v; [self getValue:&v]; return v; }

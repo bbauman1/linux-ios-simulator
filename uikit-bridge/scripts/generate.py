@@ -13,7 +13,7 @@ from sourcekit import module_info
 
 MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
-SKIP = set("""UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast
+SKIP = set("""UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast
 UIEdgeInsets NSDirectionalEdgeInsets UIOffset NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
 UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
@@ -22,7 +22,8 @@ UIBackgroundConfiguration UICollectionLayoutListConfiguration UICellConfiguratio
 UIContentUnavailableConfiguration UIContentUnavailableConfiguration.ButtonProperties UIContentUnavailableConfigurationState""".split()
 # Types whose Swift form is written by hand in Sources/UIKit, on top of a generated class or protocol with an underscore
 HAND = """UICellAccessory UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView UICellAccessoryDelete
-UICellAccessoryReorder UICellAccessoryOutlineDisclosure NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot
+UICellAccessoryReorder UICellAccessoryInsert UICellAccessoryMultiselect UICellAccessoryDetail UICellAccessoryOutlineDisclosure NSDiffableDataSourceTransaction NSDiffableDataSourceSectionTransaction
+UICollectionViewDiffableDataSourceReorderingHandlers NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot
 UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource
 UIContentConfiguration CAFrameRateRange""".split()
 INNER = {n: "_" + n.replace(".", "") for n in STRUCT_CLASSES + HAND}
@@ -292,9 +293,12 @@ class Generator:
         self.types = []  # (kind, full name, entity, text)
         self.members = {}  # class or protocol → {usr: (entity, decl text)}
         self.supers, self.conforms, self.globals = {}, {}, {}
+        self.added = {}  # what categories add to a class
         for info in self.infos.values():
             src = info["key.sourcetext"].encode()
             for e in info["key.entities"]: self.visit(e, src, "")
+        for name, more in self.added.items():
+            if name in self.conforms: self.conforms[name] += [p for p in dict.fromkeys(more) if p in self.w.protocols and p not in self.conforms[name]]
 
     def text(self, e, src): return src[e["key.offset"]:e["key.offset"] + e["key.length"]].decode()
 
@@ -306,6 +310,7 @@ class Generator:
         if kind.startswith("extension"):
             target = re.match(r"(?:@\w+ )*extension ([\w.]+)", text)
             name = target[1] if target else name
+            self.added.setdefault(INNER.get(name, name), []).extend(INNER.get(i["key.name"], i["key.name"]) for i in e.get("key.conforms", []))
             for c in children: self.visit(c, src, name)
             return
         full = f"{outer}.{name}" if outer else name

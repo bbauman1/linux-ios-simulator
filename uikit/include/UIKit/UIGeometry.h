@@ -4,6 +4,9 @@ NS_ASSUME_NONNULL_BEGIN
 typedef struct UIEdgeInsets { CGFloat top, left, bottom, right; } UIEdgeInsets;
 typedef struct NSDirectionalEdgeInsets { CGFloat top, leading, bottom, trailing; } NSDirectionalEdgeInsets;
 typedef struct UIOffset { CGFloat horizontal, vertical; } UIOffset;
+static const UIOffset UIOffsetZero = {0, 0};
+static inline UIOffset UIOffsetMake(CGFloat h, CGFloat v) { return (UIOffset){h, v}; }
+static inline BOOL UIOffsetEqualToOffset(UIOffset a, UIOffset b) { return a.horizontal == b.horizontal && a.vertical == b.vertical; }
 typedef NS_OPTIONS(NSUInteger, UIRectEdge) {
   UIRectEdgeNone = 0, UIRectEdgeTop = 1 << 0, UIRectEdgeLeft = 1 << 1, UIRectEdgeBottom = 1 << 2,
   UIRectEdgeRight = 1 << 3, UIRectEdgeAll = 15,
@@ -37,6 +40,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (CGAffineTransform)CGAffineTransformValue;
 + (NSValue *)valueWithUIEdgeInsets:(UIEdgeInsets)v;
 - (UIEdgeInsets)UIEdgeInsetsValue;
++ (NSValue *)valueWithUIOffset:(UIOffset)v;
+- (UIOffset)UIOffsetValue;
 + (NSValue *)valueWithDirectionalEdgeInsets:(NSDirectionalEdgeInsets)v;
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsValue;
 @end

@@ -28,15 +28,8 @@ extension UIImage {
         self.init(cgImage: CIContext().createCGImage(ciImage, from: area) ?? empty(), scale: scale, orientation: orientation)
     }
     public var ciImage: CIImage? { nil }
-    // Images are decoded when they are made
-    public func preparingForDisplay() -> UIImage? { self }
-    public func prepareForDisplay(completionHandler: @escaping @Sendable (UIImage?) -> Void) { DispatchQueue.global().async { completionHandler(self) } }
+    // UIKit has the forms without async.
     public func byPreparingForDisplay() async -> UIImage? { self }
-    public func preparingThumbnail(of size: CGSize) -> UIImage? {
-        let format = UIGraphicsImageRendererFormat(); format.scale = 1
-        return UIGraphicsImageRenderer(size: size, format: format).image { _ in draw(in: CGRect(origin: .zero, size: size)) }
-    }
-    public func prepareThumbnail(of size: CGSize, completionHandler: @escaping @Sendable (UIImage?) -> Void) { DispatchQueue.global().async { completionHandler(self.preparingThumbnail(of: size)) } }
     public func byPreparingThumbnail(ofSize size: CGSize) async -> UIImage? { preparingThumbnail(of: size) }
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
     public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
@@ -66,8 +59,6 @@ public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kSty
 public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
 
 // UITableView.appearance() and the like. UIKit answers with a stand-in that records what is set on it.
-extension UIView: UIAppearance, UIAppearanceContainer {}
-extension UIBarItem: UIAppearance {}
 extension UIViewController: UIAppearanceContainer {}
 extension UIAppearance where Self: _SIMObject {
     public static func appearance() -> Self { appearance(whenContainedInInstancesOf: []) }

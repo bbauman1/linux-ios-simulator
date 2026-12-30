@@ -6,6 +6,38 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol UITraitDefinition <NSObject>
 @end
 typedef Class<UITraitDefinition> UITrait;
+/// Traits of the app's own.
+@protocol UICGFloatTraitDefinition <UITraitDefinition>
+@property(class, nonatomic, readonly) CGFloat defaultValue;
+@end
+@protocol UINSIntegerTraitDefinition <UITraitDefinition>
+@property(class, nonatomic, readonly) NSInteger defaultValue;
+@end
+@protocol UIObjectTraitDefinition <UITraitDefinition>
+@property(class, nonatomic, readonly, nullable) id defaultValue;
+@end
+@protocol UIMutableTraits <NSObject>
+@property(nonatomic) UIUserInterfaceStyle userInterfaceStyle;
+@property(nonatomic) UIUserInterfaceLevel userInterfaceLevel;
+@property(nonatomic) UIUserInterfaceIdiom userInterfaceIdiom;
+@property(nonatomic) UIUserInterfaceSizeClass horizontalSizeClass, verticalSizeClass;
+@property(nonatomic) CGFloat displayScale;
+@property(nonatomic) UITraitEnvironmentLayoutDirection layoutDirection;
+@property(nonatomic) UIAccessibilityContrast accessibilityContrast;
+@property(nonatomic) UILegibilityWeight legibilityWeight;
+@property(nonatomic, copy) UIContentSizeCategory preferredContentSizeCategory;
+- (nullable id)objectForTrait:(Class<UIObjectTraitDefinition>)trait;
+- (void)setObject:(nullable id)object forTrait:(Class<UIObjectTraitDefinition>)trait;
+- (CGFloat)valueForCGFloatTrait:(Class<UICGFloatTraitDefinition>)trait;
+- (void)setCGFloatValue:(CGFloat)value forTrait:(Class<UICGFloatTraitDefinition>)trait;
+- (NSInteger)valueForNSIntegerTrait:(Class<UINSIntegerTraitDefinition>)trait;
+- (void)setNSIntegerValue:(NSInteger)value forTrait:(Class<UINSIntegerTraitDefinition>)trait;
+@end
+@interface UITraitCollection (UITrait)
+- (nullable id)objectForTrait:(Class<UIObjectTraitDefinition>)trait;
+- (CGFloat)valueForCGFloatTrait:(Class<UICGFloatTraitDefinition>)trait;
+- (NSInteger)valueForNSIntegerTrait:(Class<UINSIntegerTraitDefinition>)trait;
+@end
 @interface UITraitUserInterfaceStyle : NSObject <UITraitDefinition>
 @end
 @interface UITraitUserInterfaceLevel : NSObject <UITraitDefinition>

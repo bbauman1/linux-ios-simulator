@@ -133,6 +133,22 @@
 - (id)sectionIdentifierForIndex:(NSInteger)i { NSArray *s = _now.sectionIdentifiers; return i >= 0 && i < (NSInteger)s.count ? s[i] : nil; } \
 - (NSInteger)indexForSectionIdentifier:(id)s { return [_now indexOfSectionIdentifier:s]; }
 
+@implementation UICollectionViewDiffableDataSourceReorderingHandlers
+- (id)copyWithZone:(NSZone *)z {
+  UICollectionViewDiffableDataSourceReorderingHandlers *h = [[self class] new];
+  h.canReorderItemHandler = _canReorderItemHandler; h.willReorderHandler = _willReorderHandler; h.didReorderHandler = _didReorderHandler;
+  return h;
+}
+@end
+@interface NSDiffableDataSourceSectionTransaction () { @package id _sectionIdentifier; NSDiffableDataSourceSectionSnapshot *_initialSnapshot, *_finalSnapshot; }
+@end
+@implementation NSDiffableDataSourceSectionTransaction
+@end
+@interface NSDiffableDataSourceTransaction () { @package NSDiffableDataSourceSnapshot *_initialSnapshot, *_finalSnapshot; NSArray *_sectionTransactions; }
+@end
+@implementation NSDiffableDataSourceTransaction
+@end
+
 @implementation UICollectionViewDiffableDataSource {
   __weak UICollectionView *_view;
   UICollectionViewCell * (^_provider)(UICollectionView *, NSIndexPath *, id);
@@ -140,7 +156,7 @@
   NSMapTable<id, NSDiffableDataSourceSectionSnapshot *> *_trees;  // of the sections that have one
 }
 - (instancetype)initWithCollectionView:(UICollectionView *)v cellProvider:(UICollectionViewCell * (^)(UICollectionView *, NSIndexPath *, id))p {
-  if ((self = [super init])) { _view = v; _provider = [p copy]; _now = [NSDiffableDataSourceSnapshot new]; _trees = [NSMapTable strongToStrongObjectsMapTable]; _sectionSnapshotHandlers = [UICollectionViewDiffableDataSourceSectionSnapshotHandlers new]; v.dataSource = self; }
+  if ((self = [super init])) { _view = v; _provider = [p copy]; _now = [NSDiffableDataSourceSnapshot new]; _trees = [NSMapTable strongToStrongObjectsMapTable]; _sectionSnapshotHandlers = [UICollectionViewDiffableDataSourceSectionSnapshotHandlers new]; _reorderingHandlers = [UICollectionViewDiffableDataSourceReorderingHandlers new]; v.dataSource = self; }
   return self;
 }
 COMMON
@@ -152,10 +168,58 @@ COMMON
   return cell;
 }
 
+#pragma mark Moving
+- (BOOL)collectionView:(UICollectionView *)c canMoveItemAtIndexPath:(NSIndexPath *)p {
+  id i = [_now itemAt:p];
+  return i && _reorderingHandlers.canReorderItemHandler && _reorderingHandlers.canReorderItemHandler(i);
+}
+- (void)collectionView:(UICollectionView *)c moveItemAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to {
+  id item = [_now itemAt:from], s1 = [self sectionIdentifierForIndex:from.section], s2 = [self sectionIdentifierForIndex:to.section];
+  NSDiffableDataSourceSnapshot *old = _now, *new = [_now copy];
+  NSDiffableDataSourceSectionSnapshot *before1 = [self snapshotForSection:s1], *before2 = [self snapshotForSection:s2], *t1 = [before1 copy], *t2 = from.section == to.section ? t1 : [before2 copy];
+  NSDiffableDataSourceSectionSnapshot *branch = [t1 snapshotOfParentItem:item includingParentItem:YES];
+  [new deleteItemsWithIdentifiers:@[ item ]];
+  [t1 deleteItems:@[ item ]];
+  // Under the last item of its own folder it stays in there.
+  id folder = [before1 parentOfChildItem:item], above = t1 == t2 && folder && to.item > 0 ? [new itemAt:IP(to.item - 1, to.section)] : nil;
+  BOOL stays = above && [[t2 parentOfChildItem:above] isEqual:folder];
+  if (stays) [t2 insertSnapshot:branch afterItem:above];
+  id next = [new itemAt:to], last = [new itemIdentifiersInSectionWithIdentifier:s2].lastObject;
+  if (next) { [new insertItemsWithIdentifiers:@[ item ] beforeItemWithIdentifier:next]; if (!stays) [t2 insertSnapshot:branch beforeItem:next]; }
+  else {
+    [new appendItemsWithIdentifiers:@[ item ] intoSectionWithIdentifier:s2];
+    if (stays) {}
+    else if (last) [t2 insertSnapshot:branch afterItem:last];
+    else { [t2 appendItems:@[ item ]]; [t2 replaceChildrenOfParentItem:item withSnapshot:[branch snapshotOfParentItem:item]]; }
+  }
+  NSDiffableDataSourceTransaction *t = [NSDiffableDataSourceTransaction new];
+  t->_initialSnapshot = [old copy]; t->_finalSnapshot = [new copy];
+  NSDiffableDataSourceSectionTransaction *(^part)(id, id, id) = ^(id s, id a, id b) {
+    NSDiffableDataSourceSectionTransaction *x = [NSDiffableDataSourceSectionTransaction new];
+    x->_sectionIdentifier = s; x->_initialSnapshot = a; x->_finalSnapshot = [b copy];
+    return x;
+  };
+  t->_sectionTransactions = t1 == t2 ? @[ part(s1, before1, t1) ] : @[ part(s1, before1, t1), part(s2, before2, t2) ];
+  UICollectionViewDiffableDataSourceReorderingHandlers *h = _reorderingHandlers;
+  if (h.willReorderHandler) h.willReorderHandler(t);
+  if ([_trees objectForKey:s1]) [_trees setObject:t1 forKey:s1];
+  if ([_trees objectForKey:s2]) [_trees setObject:t2 forKey:s2];
+  _now = new;
+  // An open folder takes along what is in it.
+  if ([_trees objectForKey:s2] && ![t2.visibleItems isEqual:[new itemIdentifiersInSectionWithIdentifier:s2]]) dispatch_async(dispatch_get_main_queue(), ^{
+    if (self->_now != new) return;
+    if (t1 != t2 && [self->_trees objectForKey:s1]) [self applySnapshot:t1 toSection:s1 animatingDifferences:YES];
+    [self applySnapshot:t2 toSection:s2 animatingDifferences:YES];
+  });
+  // Once the collection view has caught up, so that the app may apply another snapshot.
+  if (h.didReorderHandler) dispatch_async(dispatch_get_main_queue(), ^{ h.didReorderHandler(t); });
+}
+
 #pragma mark Trees
 - (NSDiffableDataSourceSectionSnapshot *)treeAt:(NSIndexPath *)p { id s = p ? [self sectionIdentifierForIndex:p.section] : nil; return s ? [_trees objectForKey:s] : nil; }
 - (void)show:(UICollectionViewCell *)c at:(NSIndexPath *)p {
   if (![c isKindOfClass:[UICollectionViewListCell class]]) return;
+  if (_simBranch) { NSInteger b = _simBranch(p); [(UICollectionViewListCell *)c simShowLevel:b < 0 ? 0 : b / 2 open:b > 0 && b % 2]; return; }
   NSDiffableDataSourceSectionSnapshot *t = [self treeAt:p];
   id i = [_now itemAt:p];
   BOOL has = t && [t containsItem:i];
@@ -176,10 +240,9 @@ COMMON
   [n appendItemsWithIdentifiers:t.visibleItems intoSectionWithIdentifier:s];
   [_trees setObject:[t copy] forKey:s];
   [self applySnapshot:n animatingDifferences:a completion:done];
-  void (^turn)(void) = ^{ for (UICollectionViewCell *c in self->_view.visibleCells) [self show:c at:[self->_view indexPathForCell:c]]; };
-  if (a) [UIView animateWithDuration:0.3 animations:turn]; else turn();
 }
 - (void)simToggleAt:(NSIndexPath *)p {
+  if (_simToggle) { _simToggle(p); return; }
   id i = [_now itemAt:p], s = [self sectionIdentifierForIndex:p.section];
   NSDiffableDataSourceSectionSnapshot *t = [[self treeAt:p] copy];
   if (!i || ![t containsItem:i]) return;
@@ -221,6 +284,9 @@ COMMON
   NSMutableArray *fill = [NSMutableArray new];
   for (id x in s.reconfiguredItemIdentifiers) { NSIndexPath *p = [paths objectForKey:x]; if (p) [fill addObject:p]; }
   if (fill.count) [v reconfigureItemsAtIndexPaths:fill];
+  if (!_trees.count && !_simBranch) return;
+  void (^turn)(void) = ^{ for (UICollectionViewCell *c in v.visibleCells) [self show:c at:[v indexPathForCell:c]]; };
+  if (a) [UIView animateWithDuration:0.3 animations:turn]; else turn();
 }
 @end
 

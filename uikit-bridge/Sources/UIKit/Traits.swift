@@ -10,7 +10,7 @@ public protocol UITraitDefinition {
 }
 extension UITraitDefinition {
     public static var name: String { "\(Self.self)" }
-    public static var identifier: String { "\(Self.self)" }
+    public static var identifier: String { String(reflecting: Self.self) }
     public static var affectsColorAppearance: Bool { false }
 }
 public typealias UITrait = any UITraitDefinition.Type
@@ -25,8 +25,80 @@ public enum UITraitDisplayScale: UITraitDefinition, _SystemTrait { public static
 public enum UITraitLegibilityWeight: UITraitDefinition, _SystemTrait { public static var defaultValue: UILegibilityWeight { .unspecified }; static var _key: String { "legibilityWeight" } }
 public enum UITraitAccessibilityContrast: UITraitDefinition, _SystemTrait { public static var defaultValue: UIAccessibilityContrast { .unspecified }; static var _key: String { "accessibilityContrast" } }
 
-/// An app's own traits never change: only the system's can be registered for with an effect.
-private func _keys(_ traits: [UITrait]) -> [String] { traits.compactMap { ($0 as? any _SystemTrait.Type)?._key } }
+private func _key(_ t: any UITraitDefinition.Type) -> String { (t as? any _SystemTrait.Type)?._key ?? t.identifier }
+private func _keys(_ traits: [UITrait]) -> [String] { traits.map(_key) }
+
+/// Objective-C keeps a number in place of the value of an app's own trait. Equal values get the same number, so that it can tell what changed.
+private enum _TraitValues {
+    nonisolated(unsafe) static var values: [Any] = [], numbers: [AnyHashable: Int] = [:]
+    static let lock = NSLock()
+    static func number(_ v: Any) -> Int {
+        lock.lock(); defer { lock.unlock() }
+        let hashable = v as? AnyHashable
+        if let hashable, let n = numbers[hashable] { return n }
+        values.append(v)
+        if let hashable { numbers[hashable] = values.count - 1 }
+        return values.count - 1
+    }
+    static func value<T>(_ n: Any?) -> T? {
+        guard let n = (n as? NSNumber)?.intValue ?? (n as? Int) else { return nil }
+        lock.lock(); defer { lock.unlock() }
+        return values[n] as? T
+    }
+}
+public protocol UIMutableTraits {
+    var userInterfaceStyle: UIUserInterfaceStyle { get set }
+    var userInterfaceLevel: UIUserInterfaceLevel { get set }
+    var userInterfaceIdiom: UIUserInterfaceIdiom { get set }
+    var horizontalSizeClass: UIUserInterfaceSizeClass { get set }
+    var verticalSizeClass: UIUserInterfaceSizeClass { get set }
+    var displayScale: CGFloat { get set }
+    var layoutDirection: UITraitEnvironmentLayoutDirection { get set }
+    var accessibilityContrast: UIAccessibilityContrast { get set }
+    var legibilityWeight: UILegibilityWeight { get set }
+    var preferredContentSizeCategory: UIContentSizeCategory { get set }
+    subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value { get set }
+}
+extension UITraitOverrides: UIMutableTraits {
+    private static let paths: [String: AnyKeyPath] = [
+        "userInterfaceStyle": \UITraitOverrides.userInterfaceStyle, "userInterfaceLevel": \UITraitOverrides.userInterfaceLevel, "horizontalSizeClass": \UITraitOverrides.horizontalSizeClass,
+        "verticalSizeClass": \UITraitOverrides.verticalSizeClass, "displayScale": \UITraitOverrides.displayScale, "layoutDirection": \UITraitOverrides.layoutDirection,
+        "accessibilityContrast": \UITraitOverrides.accessibilityContrast, "legibilityWeight": \UITraitOverrides.legibilityWeight, "preferredContentSizeCategory": \UITraitOverrides.preferredContentSizeCategory]
+    public subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value {
+        get {
+            if let s = trait as? any _SystemTrait.Type { return self[keyPath: Self.paths[s._key]!] as! T.Value }
+            return _TraitValues.value(simValue(forTrait: trait.identifier)) ?? trait.defaultValue
+        }
+        set {
+            if let s = trait as? any _SystemTrait.Type, let p = Self.paths[s._key] as? ReferenceWritableKeyPath<UITraitOverrides, T.Value> { self[keyPath: p] = newValue; return }
+            simSetValue(_TraitValues.number(newValue), forTrait: trait.identifier)
+        }
+    }
+    public func contains(_ trait: UITrait) -> Bool { simValue(forTrait: _key(trait)) != nil }
+    public func remove(_ trait: UITrait) { simSetValue(nil, forTrait: _key(trait)) }
+}
+extension UITraitCollection {
+    public convenience init(mutations: (inout any UIMutableTraits) -> Void) {
+        let o = UITraitOverrides()
+        var m: any UIMutableTraits = o
+        mutations(&m)
+        self.init(simTraits: o)
+    }
+    public func modifyingTraits(_ mutations: (inout any UIMutableTraits) -> Void) -> UITraitCollection {
+        let o = UITraitOverrides()
+        var m: any UIMutableTraits = o
+        mutations(&m)
+        return simApplying(o)
+    }
+    private static let paths: [String: AnyKeyPath] = [
+        "userInterfaceStyle": \UITraitCollection.userInterfaceStyle, "userInterfaceLevel": \UITraitCollection.userInterfaceLevel, "horizontalSizeClass": \UITraitCollection.horizontalSizeClass,
+        "verticalSizeClass": \UITraitCollection.verticalSizeClass, "displayScale": \UITraitCollection.displayScale, "layoutDirection": \UITraitCollection.layoutDirection,
+        "accessibilityContrast": \UITraitCollection.accessibilityContrast, "legibilityWeight": \UITraitCollection.legibilityWeight, "preferredContentSizeCategory": \UITraitCollection.preferredContentSizeCategory]
+    public subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value {
+        if let s = trait as? any _SystemTrait.Type { return self[keyPath: Self.paths[s._key]!] as! T.Value }
+        return _TraitValues.value(simValue(trait.identifier)) ?? trait.defaultValue
+    }
+}
 @MainActor public protocol UITraitChangeObservable {}
 extension UIView: UITraitChangeObservable {}
 extension UIViewController: UITraitChangeObservable {}
