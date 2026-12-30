@@ -28,7 +28,7 @@ export class Recorder {
   #shown = 0;
   #touches = new Map<number, { x: number; y: number; since: number; until: number }>();
 
-  constructor(sim: Simulator, file: string) {
+  constructor(sim: Simulator, file: string, touches: boolean) {
     this.#sim = sim;
     this.#image = new ReducedImage(sim.framebuffer);
     this.#size = [this.#image.width, this.#image.height];
@@ -50,7 +50,8 @@ export class Recorder {
     this.#finished.catch(() => {}); // reported by started() and stop()
 
     this.#ffmpeg.stdin!.write(matroskaHeader(this.#size));
-    sim.on("frame", this.#onFrame).on("touch", this.#onTouch);
+    sim.on("frame", this.#onFrame);
+    if (touches) sim.on("touch", this.#onTouch);
     this.#timer = setInterval(() => this.#tick(), 1000 / 60);
     this.#tick();
   }

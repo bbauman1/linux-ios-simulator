@@ -167,7 +167,10 @@ typedef enum {  // same numbering as CGBlendMode
     // The shadow of iOS 18's menus, which changes the colours behind more than black does. For a layer that holds only the
     // shadow, in black, with the panel's own area masked out. Its place and size, also measured: a shadow path of the panel's
     // rectangle grown by 44.4 points on each side, shadow opacity 0.087, radius 37.5, no offset.
-    SR_BLEND_MENU_SHADOW = 110
+    SR_BLEND_MENU_SHADOW = 110,
+    // For a layer: cuts its shape out of the siblings below it, and nothing further back (CALayer's compositingFilter
+    // "destOut"). SR_BLEND_DESTINATION_OUT cuts everything up to the next group, or the whole screen.
+    SR_BLEND_CUT_SIBLINGS = 111
 } SrBlendMode;
 typedef enum { SR_FILTER_NONE = 0, SR_FILTER_LINEAR = 1, SR_FILTER_HIGH = 2 } SrImageFilter;
 typedef enum { SR_GRADIENT_LINEAR = 0, SR_GRADIENT_RADIAL = 1, SR_GRADIENT_CONIC = 2 } SrGradientType;
@@ -575,6 +578,7 @@ typedef enum {
     SR_INSTANCE_TRANSFORM,  // 16: identity
     SR_INSTANCE_COLOR,      // 4: opaque white
     SR_INSTANCE_COLOR_OFFSETS, // 4: 0, for red, green, blue and alpha
+    SR_BACKDROP_COLOR_MATRIX, // 20: identity, 4x5 row-major, on what is behind this layer's rounded bounds, after blur and saturation
     SR_ANCHOR_Z,            // 1: 0. CALayer.anchorPointZ: transforms turn around a point this far in front of the layer
     SR_LAYER_PROPERTY_COUNT,
 

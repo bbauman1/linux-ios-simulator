@@ -208,6 +208,8 @@ arrowtriangle.down.fill	match	play	this project
 arrowtriangle.left	match	play	this project
 arrowtriangle.left.fill	match	play	this project
 arrowtriangle.right	match	play	this project
+arrowtriangle.right.and.line.vertical.and.arrowtriangle.left	match	triangles_to_line	this project
+arrowtriangle.right.and.line.vertical.and.arrowtriangle.left.fill	match	triangles_to_line	this project
 arrowtriangle.right.fill	match	play	this project
 arrowtriangle.up	match	play	this project
 arrowtriangle.up.fill	match	play	this project
@@ -284,8 +286,8 @@ birthday.cake.fill	match	cake	Phosphor Icons 2.1.1 (MIT)
 bitcoinsign	match	currency-btc	Phosphor Icons 2.1.1 (MIT)
 bold	match	text-b	Phosphor Icons 2.1.1 (MIT)
 bolt	match	lightning	Phosphor Icons 2.1.1 (MIT)
-bolt.badge.a	match	lightning-a	Phosphor Icons 2.1.1 (MIT)
-bolt.badge.a.fill	match	lightning-a	Phosphor Icons 2.1.1 (MIT)
+bolt.badge.a	match	lightning, letter_a	Phosphor Icons 2.1.1 (MIT); this project
+bolt.badge.a.fill	match	lightning, letter_a	Phosphor Icons 2.1.1 (MIT); this project
 bolt.car	match	car, lightning	Phosphor Icons 2.1.1 (MIT)
 bolt.car.fill	match	car, lightning	Phosphor Icons 2.1.1 (MIT)
 bolt.fill	match	lightning	Phosphor Icons 2.1.1 (MIT)
@@ -310,6 +312,8 @@ bookmark.slash	match	bookmark, slash	this project
 bookmark.slash.fill	match	bookmark, slash	this project
 books.vertical	match	books	Phosphor Icons 2.1.1 (MIT)
 books.vertical.fill	match	books	Phosphor Icons 2.1.1 (MIT)
+box.truck	match	truck	Phosphor Icons 2.1.1 (MIT)
+box.truck.fill	match	truck	Phosphor Icons 2.1.1 (MIT)
 brain	match	brain	Phosphor Icons 2.1.1 (MIT)
 brain.head.profile	match	head-circuit	Phosphor Icons 2.1.1 (MIT)
 brain.head.profile.fill	match	head-circuit	Phosphor Icons 2.1.1 (MIT)
@@ -610,6 +614,8 @@ dot.viewfinder	match	corners, dot	this project
 drop	match	drop	Phosphor Icons 2.1.1 (MIT)
 drop.fill	match	drop	Phosphor Icons 2.1.1 (MIT)
 drop.halffull	match	drop	Phosphor Icons 2.1.1 (MIT)
+drop.triangle	match	triangle, drop	Phosphor Icons 2.1.1 (MIT)
+drop.triangle.fill	match	triangle, drop	Phosphor Icons 2.1.1 (MIT)
 dumbbell	match	barbell	Phosphor Icons 2.1.1 (MIT)
 dumbbell.fill	match	barbell	Phosphor Icons 2.1.1 (MIT)
 ear	match	ear	Phosphor Icons 2.1.1 (MIT)
@@ -959,6 +965,7 @@ link.badge.plus	match	link, badge, plus	Phosphor Icons 2.1.1 (MIT); this project
 link.icloud	match	cloud, link	Phosphor Icons 2.1.1 (MIT)
 link.icloud.fill	match	cloud, link	Phosphor Icons 2.1.1 (MIT)
 list.bullet	match	bullets	this project
+list.bullet.below.rectangle	match	bullets_below_rectangle	this project
 list.bullet.clipboard	match	clipboard_text	this project
 list.bullet.clipboard.fill	match	clipboard_text	this project
 list.bullet.indent	match	list_indent	this project
@@ -1125,6 +1132,8 @@ person.2.slash	match	two_people, slash	this project
 person.2.slash.fill	match	two_people, slash	this project
 person.3	match	three_people	this project
 person.3.fill	match	three_people	this project
+person.3.sequence	match	people_in_line	this project
+person.3.sequence.fill	match	people_in_line	this project
 person.and.arrow.left.and.arrow.right	match	person, arrows-horizontal	this project; Phosphor Icons 2.1.1 (MIT)
 person.and.background.dotted	match	circle_dotted, person	this project
 person.badge.checkmark	match	person, badge, check	this project; Phosphor Icons 2.1.1 (MIT)
@@ -1731,3 +1740,4 @@ xmark.seal.fill	match	seal, x	Phosphor Icons 2.1.1 (MIT)
 xmark.shield	match	shield, x	Phosphor Icons 2.1.1 (MIT)
 xmark.shield.fill	match	shield, x	Phosphor Icons 2.1.1 (MIT)
 yensign	match	currency-jpy	Phosphor Icons 2.1.1 (MIT)
+zzz	match	zzz	this project

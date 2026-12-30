@@ -45,6 +45,7 @@ extension ForEach: PrimitiveView where Content: View {
     func makeNode(_ context: NodeContext) -> Node { ForEachNode<Data, ID, Content>(context) }
 }
 final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: View>: EvaluatingNode {
+    override var isExchangeable: Bool { true }
     private var nodes: [(id: AnyHashable, node: Node)] = []
     override var children: [Node] { nodes.map(\.node) }
     private struct Repeated: Hashable { let id: AnyHashable, count: Int }

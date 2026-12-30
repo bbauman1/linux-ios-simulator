@@ -1,6 +1,9 @@
+// Also part of the UIKit for our own compiler, see compiler/overlay/build-uikit.sh.
 // What drag and drop says with NSItemProvider, which is a Swift class here, so the Objective-C side only carries it.
 import Foundation
+#if canImport(FoundationAdditions)
 import FoundationAdditions
+#endif
 
 extension UIDragItem {
     public convenience init(itemProvider: NSItemProvider) {

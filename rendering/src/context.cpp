@@ -219,7 +219,7 @@ void set_blend(SkPaint &p, int m) {
     if (is_glass_blend(m)) p.setBlender(glass_blender(m));
     else if (m == SR_BLEND_MENU_SHADOW) p.setBlender(menu_shadow_blender());
     else if (m == SR_BLEND_PLUS_DARKER) p.setBlender(plus_darker_blender());
-    else p.setBlendMode(blend_mode(m));
+    else p.setBlendMode(m == SR_BLEND_CUT_SIBLINGS ? SkBlendMode::kDstOut : blend_mode(m));
 }
 SkSamplingOptions sampling(int f) {
     if (f == SR_FILTER_NONE) return SkSamplingOptions(SkFilterMode::kNearest);
