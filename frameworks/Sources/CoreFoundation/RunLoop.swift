@@ -8,7 +8,7 @@ import Foundation
 @_silgen_name("CFRunLoopStop") private func runLoopStop(_ loop: UnsafeMutableRawPointer)
 @_silgen_name("CFRunLoopWakeUp") private func runLoopWakeUp(_ loop: UnsafeMutableRawPointer)
 @_silgen_name("CFRunLoopIsWaiting") private func runLoopIsWaiting(_ loop: UnsafeMutableRawPointer) -> UInt8
-@_silgen_name("CFRunLoopPerformBlock") private func runLoopPerformBlock(_ loop: UnsafeMutableRawPointer, _ mode: UnsafeRawPointer, _ block: @convention(block) () -> Void)
+@_silgen_name("CFRunLoopPerformBlock") private func runLoopPerformBlock(_ loop: UnsafeMutableRawPointer, _ mode: UnsafeRawPointer, _ block: @escaping @convention(block) () -> Void)
 
 public final class CFRunLoop: _CFObject, @unchecked Sendable { fileprivate var loop: UnsafeMutableRawPointer { raw }; fileprivate convenience init(_ loop: UnsafeMutableRawPointer) { self.init(loop, owned: false) } }
 public struct CFRunLoopMode: RawRepresentable, Hashable, @unchecked Sendable {
