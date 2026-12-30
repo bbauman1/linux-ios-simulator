@@ -11,7 +11,7 @@ struct KeyboardTraits: Hashable {
 @MainActor final class TextGeometry {
     var text: ResolvedText?, size = CGSize.zero, origin = CGPoint.zero, isPrompt = false
     /// The field's corner in the window.
-    var window = CGPoint.zero
+    var window = CGPoint.zero, field = CGSize.zero, viewport: ScrollViewport?
     /// The host's coordinates of the text's corner.
     func rects(_ range: Range<Int>, _ engine: any TextEngine) -> [CGRect] {
         guard let text, !isPrompt else { return [] }
@@ -90,8 +90,21 @@ struct KeyboardTraits: Hashable {
         if new != keyboard.current { withAnimation(.keyboard) { keyboard.set(new, transaction: .current) } }
         refresh()
     }
+    /// Scrolls to the field, or in a tall one to the cursor, once the keyboard has taken its place.
+    private func reveal() {
+        host.scheduleAfterLayout { [weak self] in
+            guard let self, let geometry = input?.geometry, let viewport = geometry.viewport else { return }
+            var place = CGRect(origin: geometry.window, size: geometry.field)
+            if place.height > 60, let caret = geometry.caret(range.upperBound, host.textEngine) { place = caret.offsetBy(dx: geometry.window.x, dy: geometry.window.y) }
+            place = place.insetBy(dx: 0, dy: -12)
+            // Only up or down, and only when it is out of sight.
+            guard viewport.axes.contains(.vertical), place.minY < viewport.visible.minY || place.maxY > viewport.visible.maxY else { return }
+            withAnimation(.keyboard) { viewport.show(place, at: nil) }
+        }
+    }
     private func refresh() {
         guard let input else { return }
+        reveal()
         let before = String(string.prefix(range.lowerBound)), traits = input.traits()
         word.set(traits.isSecure ? "" : String(before.reversed().prefix { $0.isLetter || $0.isNumber || "'’-".contains($0) }.reversed()), transaction: .current)
         if shift.current != .locked { shift.set(startsCapital(after: before, traits) ? .on : .off, transaction: .current) }
@@ -216,7 +229,7 @@ final class FieldPlaceItem: UnaryItem {
     let geometry: TextGeometry
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, geometry: TextGeometry) { self.geometry = geometry; super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        geometry.window = context.origin + rect.origin
+        (geometry.window, geometry.field, geometry.viewport) = (context.origin + rect.origin, rect.size, context.viewport)
         return super.render(in: rect, p, context)
     }
 }

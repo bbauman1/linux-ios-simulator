@@ -4,29 +4,94 @@ import Foundation
 public struct Tab<Value: Hashable, Content: View, Label: View>: View {
     let value: Value?, content: Content, label: Label
     var role: TabRole?
-    public init(value: Value, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (self.value, self.content, self.label) = (value, content(), label()) }
+    nonisolated init(_ value: Value?, _ content: Content, _ label: Label, _ role: TabRole?) { (self.value, self.content, self.label, self.role) = (value, content, label, role) }
+    nonisolated public init(value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { self.init(value, content(), label(), role) }
+    nonisolated public init<T: Hashable>(value: T, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) where Value == T? { self.init(.some(value), content(), label(), role) }
     public var body: some View {
         let item = content.tabItem { label }.transformPreference(TabItemKey.self) { items in if role == .search { for i in items.indices { items[i].isSearch = true } } }
         if let value { item.tag(value) } else { item }
     }
 }
 extension Tab where Value == Never {
-    public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (value, self.content, self.label) = (nil, content(), label()) }
+    nonisolated public init(role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { self.init(nil, content(), label(), role) }
 }
-extension Tab where Value == Never, Label == SwiftUI.Label<Text, Image> {
-    public init(_ title: LocalizedStringKey, systemImage: String, @ViewBuilder content: () -> Content) { self.init(content: content) { SwiftUI.Label(title, systemImage: systemImage) } }
-}
-extension Tab where Label == SwiftUI.Label<Text, Image> {
-    public init(_ title: LocalizedStringKey, systemImage: String, value: Value, @ViewBuilder content: () -> Content) { self.init(value: value, content: content) { SwiftUI.Label(title, systemImage: systemImage) } }
+/// The label of a tab made from a title and an image.
+public struct DefaultTabLabel: View {
+    let title: Text, icon: Image
+    nonisolated init(_ title: Text, _ icon: Image) { (self.title, self.icon) = (title, icon) }
+    public var body: some View { Label { title } icon: { icon } }
 }
 public struct TabRole: Hashable, Sendable { let name: String; public static let search = Self(name: "search") }
-extension Tab where Value == Never, Label == SwiftUI.Label<Text, Image> {
-    public init(role: TabRole?, @ViewBuilder content: () -> Content) { self.init("Search", systemImage: "magnifyingglass", content: content); self.role = role }
-    public init(_ title: LocalizedStringKey, systemImage: String, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(title, systemImage: systemImage, content: content); self.role = role }
+extension Tab where Value == Never, Label == DefaultTabLabel {
+    nonisolated public init(role: TabRole?, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text("Search"), Image(systemName: "magnifyingglass")), role) }
 }
-extension Tab where Label == SwiftUI.Label<Text, Image> {
-    public init(value: Value, role: TabRole?, @ViewBuilder content: () -> Content) { self.init("Search", systemImage: "magnifyingglass", value: value, content: content); self.role = role }
-    public init(_ title: LocalizedStringKey, systemImage: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(title, systemImage: systemImage, value: value, content: content); self.role = role }
+extension Tab where Label == DefaultTabLabel {
+    nonisolated public init(value: Value, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text("Search"), Image(systemName: "magnifyingglass")), role) }
+    nonisolated public init<T: Hashable>(value: T, role: TabRole?, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text("Search"), Image(systemName: "magnifyingglass")), role) }
+}
+extension Tab where Value == Never, Label == DefaultTabLabel {
+    nonisolated public init(_ title: LocalizedStringKey, systemImage: String, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), nil) }
+    nonisolated public init(_ title: LocalizedStringKey, systemImage: String, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), role) }
+    nonisolated public init(_ title: LocalizedStringKey, image: String, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    nonisolated public init(_ title: LocalizedStringKey, image: String, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(image)), role) }
+    nonisolated public init(_ title: LocalizedStringKey, image: ImageResource, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    nonisolated public init(_ title: LocalizedStringKey, image: ImageResource, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(image)), role) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, systemImage: String, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), nil) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, systemImage: String, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), role) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, image: String, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, image: String, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(image)), role) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, image: ImageResource, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, image: ImageResource, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text(title), Image(image)), role) }
+}
+extension Tab where Label == DefaultTabLabel {
+    nonisolated public init(_ title: LocalizedStringKey, systemImage: String, value: Value, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), nil) }
+    nonisolated public init(_ title: LocalizedStringKey, systemImage: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), role) }
+    nonisolated public init(_ title: LocalizedStringKey, image: String, value: Value, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    nonisolated public init(_ title: LocalizedStringKey, image: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(image)), role) }
+    nonisolated public init(_ title: LocalizedStringKey, image: ImageResource, value: Value, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    nonisolated public init(_ title: LocalizedStringKey, image: ImageResource, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(image)), role) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, systemImage: String, value: Value, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), nil) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, systemImage: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), role) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, image: String, value: Value, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, image: String, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(image)), role) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, image: ImageResource, value: Value, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol>(_ title: S, image: ImageResource, value: Value, role: TabRole?, @ViewBuilder content: () -> Content) { self.init(value, content(), DefaultTabLabel(Text(title), Image(image)), role) }
+    nonisolated public init<T: Hashable>(_ title: LocalizedStringKey, systemImage: String, value: T, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), nil) }
+    nonisolated public init<T: Hashable>(_ title: LocalizedStringKey, systemImage: String, value: T, role: TabRole?, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), role) }
+    nonisolated public init<T: Hashable>(_ title: LocalizedStringKey, image: String, value: T, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    nonisolated public init<T: Hashable>(_ title: LocalizedStringKey, image: String, value: T, role: TabRole?, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), role) }
+    nonisolated public init<T: Hashable>(_ title: LocalizedStringKey, image: ImageResource, value: T, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    nonisolated public init<T: Hashable>(_ title: LocalizedStringKey, image: ImageResource, value: T, role: TabRole?, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), role) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, systemImage: String, value: T, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), nil) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, systemImage: String, value: T, role: TabRole?, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), role) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, image: String, value: T, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, image: String, value: T, role: TabRole?, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), role) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, image: ImageResource, value: T, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), nil) }
+    @_disfavoredOverload
+    nonisolated public init<S: StringProtocol, T: Hashable>(_ title: S, image: ImageResource, value: T, role: TabRole?, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(image)), role) }
+}
+/// Kept for the app to read. Tabs can't be rearranged.
+public struct TabPlacement: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), pinned = Self(name: "pinned"), sidebarOnly = Self(name: "sidebarOnly") }
+extension Tab {
+    public func tabPlacement(_ placement: TabPlacement) -> Self { self }
+    public func customizationID(_ id: String) -> Self { self }
 }
 extension View {
     public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
@@ -77,4 +142,28 @@ extension View {
     /// A view on glass above the tab bar, or between its parts while the bar is small. Only in the iOS 27 look.
     public func tabViewBottomAccessory<C: View>(@ViewBuilder content: () -> C) -> some View { environment(\.tabAccessory, AnyView(content())) }
     public func tabViewBottomAccessory<C: View>(isEnabled: Bool, @ViewBuilder content: () -> C) -> some View { environment(\.tabAccessory, isEnabled ? AnyView(content()) : nil) }
+}
+
+// MARK: - Bar backgrounds and the window's look
+
+extension View {
+    /// Only navigation bars change. Tab bars keep their own background.
+    public func toolbarBackground<S: ShapeStyle>(_ style: S, for bars: ToolbarPlacement...) -> some View {
+        let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
+        return transformPreference(BarKey.self) { if applies { $0.background = AnyShapeStyle(style) } }
+    }
+    public func toolbarBackgroundVisibility(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
+        let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
+        return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility } }
+    }
+    public func toolbarBackground(_ visibility: Visibility, for bars: ToolbarPlacement...) -> some View {
+        let applies = bars.isEmpty || bars.contains { $0.bar == .navigation || $0.bar == .automatic }
+        return transformPreference(BarKey.self) { if applies { $0.backgroundVisibility = visibility } }
+    }
+    /// Sets the look of the whole window, or of the sheet that the view is in.
+    public func preferredColorScheme(_ scheme: ColorScheme?) -> some View { preference(key: PreferredSchemeKey.self, value: scheme) }
+}
+struct PreferredSchemeKey: PreferenceKey {
+    static var defaultValue: ColorScheme? { nil }
+    static func reduce(value: inout ColorScheme?, nextValue: () -> ColorScheme?) { value = value ?? nextValue() }
 }
