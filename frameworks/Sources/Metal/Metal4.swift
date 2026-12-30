@@ -161,7 +161,9 @@ extension MTL4ComputeCommandEncoder {
 public protocol MTL4BinaryFunction: NSObjectProtocol, Sendable { var name: String? { get }; var functionType: MTLFunctionType { get } }
 public protocol MTL4Archive: NSObjectProtocol, Sendable { var label: String? { get set } }
 public protocol MTL4PipelineDataSetSerializer: NSObjectProtocol { func serializeAsPipelinesScript() throws -> Data; func serializeAsArchiveAndFlush(url: URL) throws }
-public protocol MTL4MachineLearningPipelineState: MTLAllocation, Sendable { var label: String? { get }; var device: any MTLDevice { get }; var intermediatesHeapSize: Int { get } }
+/// What a network wants, for its buffers
+public final class MTL4MachineLearningPipelineReflection: NSObject, @unchecked Sendable { public var bindings: [any MTLBinding] { [] } }
+public protocol MTL4MachineLearningPipelineState: MTLAllocation, Sendable { var reflection: MTL4MachineLearningPipelineReflection? { get }; var label: String? { get }; var device: any MTLDevice { get }; var intermediatesHeapSize: Int { get } }
 public protocol MTL4MachineLearningCommandEncoder: MTL4CommandEncoder { func setPipelineState(_ pipelineState: any MTL4MachineLearningPipelineState); func setArgumentTable(_ argumentTable: any MTL4ArgumentTable); func dispatchNetwork(intermediatesHeap: any MTLHeap) }
 public protocol MTL4Compiler: NSObjectProtocol, Sendable {
   var device: any MTLDevice { get }
@@ -181,6 +183,13 @@ extension MTL4Compiler {
   public func makeComputePipelineState(descriptor: MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: MTL4PipelineStageDynamicLinkingDescriptor?, compilerTaskOptions: MTL4CompilerTaskOptions? = nil) throws -> any MTLComputePipelineState { try _simPipeline(descriptor) }
   public nonisolated(nonsending) func makeComputePipelineState(descriptor: MTL4ComputePipelineDescriptor, compilerTaskOptions: MTL4CompilerTaskOptions? = nil) async throws -> any MTLComputePipelineState { try _simPipeline(descriptor) }
   public nonisolated(nonsending) func makeComputePipelineState(descriptor: MTL4ComputePipelineDescriptor, dynamicLinkingDescriptor: MTL4PipelineStageDynamicLinkingDescriptor?, compilerTaskOptions: MTL4CompilerTaskOptions? = nil) async throws -> any MTLComputePipelineState { try _simPipeline(descriptor) }
+  /// The functions of a pipeline with other colors, blending and masks
+  public func makeRenderPipelineStateBySpecialization(descriptor: MTL4PipelineDescriptor, pipeline: any MTLRenderPipelineState) throws -> any MTLRenderPipelineState {
+    guard let new = descriptor as? MTL4RenderPipelineDescriptor, let old = (pipeline as? RenderPipeline)?.made else { throw MTLLibraryError(.unsupported, "Only a pipeline of a Metal 4 compiler can be specialized.") }
+    let d = old.copy() as! MTL4RenderPipelineDescriptor; d.label = new.label ?? d.label
+    for (i, a) in new.colorAttachments.all { d.colorAttachments[i] = a }
+    return try _simPipeline(d)
+  }
   public func makeBinaryFunction(descriptor: MTL4BinaryFunctionDescriptor, compilerTaskOptions: MTL4CompilerTaskOptions? = nil) throws -> any MTL4BinaryFunction { throw MTLLibraryError(.unsupported, "This device has no function pointers: supportsFunctionPointers is false.") }
   public func makeDynamicLibrary(library: any MTLLibrary) throws -> any MTLDynamicLibrary { try device.makeDynamicLibrary(library: library) }
   public func makeDynamicLibrary(url: URL) throws -> any MTLDynamicLibrary { try device.makeDynamicLibrary(url: url) }
@@ -279,11 +288,12 @@ final class Compiler4: NSObject, MTL4Compiler, @unchecked Sendable {
     o.rasterSampleCount = d.rasterSampleCount; o.isAlphaToCoverageEnabled = d.alphaToCoverageState == .enabled; o.isAlphaToOneEnabled = d.alphaToOneState == .enabled; o.isRasterizationEnabled = d.isRasterizationEnabled; o.inputPrimitiveTopology = d.inputPrimitiveTopology
     o.supportIndirectCommandBuffers = d.supportIndirectCommandBuffers == .enabled
     for (i, a) in d.colorAttachments.all {
-      let c = o.colorAttachments[i]!; c.pixelFormat = a.pixelFormat; c.writeMask = a.writeMask; c.isBlendingEnabled = a.blendingState == .enabled
+      let c = o.colorAttachments[i]!; // A pipeline that leaves things open is only a start for others, so any choice will do.
+      c.pixelFormat = a.pixelFormat == .unspecialized ? .bgra8Unorm : a.pixelFormat; c.writeMask = a.writeMask == .unspecialized ? .all : a.writeMask; c.isBlendingEnabled = a.blendingState == .enabled
       (c.sourceRGBBlendFactor, c.destinationRGBBlendFactor, c.rgbBlendOperation) = (a.sourceRGBBlendFactor, a.destinationRGBBlendFactor, a.rgbBlendOperation)
       (c.sourceAlphaBlendFactor, c.destinationAlphaBlendFactor, c.alphaBlendOperation) = (a.sourceAlphaBlendFactor, a.destinationAlphaBlendFactor, a.alphaBlendOperation)
     }
-    return try device.makeRenderPipelineState(descriptor: o)
+    let p = try device.makeRenderPipelineState(descriptor: o); (p as? RenderPipeline)?.made = d.copy() as? MTL4RenderPipelineDescriptor; return p
   }
   func _simPipeline(_ d: MTL4ComputePipelineDescriptor) throws -> any MTLComputePipelineState {
     let o = MTLComputePipelineDescriptor()
@@ -452,6 +462,7 @@ final class ComputeEncoder4: Encoder4, MTL4ComputeCommandEncoder {
   private var ready: ComputeEncoder { table.apply(&e.first, e.keep); used.insert(.dispatch); return e }
   private var copying: BlitEncoder { used.insert(.blit); return blit }
   func endEncoding() { e.endEncoding(); blit.endEncoding() }
+  func add(_ body: @escaping @Sendable () -> Void) { copying.buffer.add(body) }
   func stages() -> MTLStages { used }
   func setComputePipelineState(_ s: any MTLComputePipelineState) { e.setComputePipelineState(s) }
   func setArgumentTable(_ t: (any MTL4ArgumentTable)?) { table = Binding(t as? Table4) }

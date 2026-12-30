@@ -65,6 +65,8 @@ import Foundation
     func drew(_ node: any DrawnNode) { if drawn.drew(node) { scheduleAfterLayout { [weak node] in node?.appear() } } }
     /// Whether text fields bring up a keyboard on the screen, as on a device without a hardware keyboard.
     public var showsKeyboard: Bool { get { editing.showsKeyboard } set { editing.showsKeyboard = newValue } }
+    /// Whether a text field has focus.
+    public var isEditingText: Bool { editing.input != nil }
     /// How much of the window a keyboard outside this host covers, from the bottom. The content makes room, and what
     /// the app puts above the keyboard shows there.
     public var outsideKeyboardHeight: CGFloat {
@@ -222,6 +224,13 @@ import Foundation
     func observePreferences(_ node: Node, _ check: @escaping () -> Void) {
         preferenceObservers[ObjectIdentifier(node)] = WeakObserver(node: node, check: check)
     }
+    /// How often what sets a preference has changed, come or gone. Who looks a preference up in a large tree does so again only then.
+    private var preferenceVersions: [ObjectIdentifier: Int] = [:], orderVersion = 0
+    func preferenceChanged<K: PreferenceKey>(_ key: K.Type) { preferenceVersions[ObjectIdentifier(key), default: 0] += 1 }
+    /// Children changed places, which changes how their preferences are combined.
+    func orderChanged() { orderVersion += 1 }
+    /// Nil when it also depends on something else, such as which screen shows.
+    func preferenceVersion<K: PreferenceKey>(_ key: K.Type) -> Int? { key is any ShownScreenKey.Type ? nil : preferenceVersions[ObjectIdentifier(key), default: 0] + orderVersion }
     func stopObservingPreferences(_ node: Node) { preferenceObservers[ObjectIdentifier(node)] = nil }
     private func requestUpdate() {
         guard !isUpdateRequested, !isRendering else { return }
@@ -273,7 +282,8 @@ import Foundation
             (isActing, mergesPlainChanges) = (false, false)
             if dirty.isEmpty, !needsLayout, afterLayout.isEmpty, events.isEmpty { return tree }
         }
-        print("SwiftUI: the view tree did not settle after 32 updates in one frame")
+        let changing = dirty.prefix(4).map { String(describing: Swift.type(of: $0.view ?? EmptyView())).prefix(160) }.joined(separator: "; ")
+        print("SwiftUI: the view tree did not settle after 32 updates in one frame." + (changing.isEmpty ? "" : " Still changing: \(changing)"))
         unsettledUpdates += 1
         // Try again in the next frame rather than leave views stale.
         isUpdateRequested = false
@@ -305,7 +315,9 @@ import Foundation
         guard let item = root.singleItem() else { return }
         let proposal = ProposedViewSize(safe.size), content = item.size(proposal)
         let rect = CGRect(x: safe.midX - content.width / 2, y: safe.midY - content.height / 2, width: content.width, height: content.height)
-        tree.children = item.render(in: rect, proposal, RenderContext(host: self, container: window, safeArea: safe)) + drawDrag()
+        var context = RenderContext(host: self, container: window, safeArea: safe)
+        if environment.usesGlass { context.containerShape = .screen(size) }
+        tree.children = item.render(in: rect, proposal, context) + drawDrag()
     }
     private func runAfterLayout() {
         let actions = afterLayout
@@ -468,7 +480,11 @@ import Foundation
     public func element(identifier: String) -> AccessibilityElement? { find { $0.identifier == identifier } }
     public func element(label: String) -> AccessibilityElement? { find { $0.label == label } }
     /// The element with this label, preferring controls over plain text.
-    public func control(label: String) -> AccessibilityElement? { find { $0.label == label && $0.role != "staticText" } ?? element(label: label) }
+    /// One part of a joined label is enough when nothing has exactly this one.
+    public func control(label: String) -> AccessibilityElement? {
+        find { $0.label == label && $0.role != "staticText" } ?? element(label: label)
+            ?? find { $0.role != "staticText" && $0.label?.components(separatedBy: ", ").contains(label) == true }
+    }
     private func find(_ matches: (AccessibilityElement) -> Bool) -> AccessibilityElement? {
         func search(_ elements: [AccessibilityElement]) -> AccessibilityElement? {
             for element in elements {

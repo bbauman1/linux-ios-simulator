@@ -362,11 +362,12 @@ public:
     // `fresh`: the pixels from before don't count.
     // `own`: the surface is new, and nobody else has it.
     // `old`: with old contents, though it should be clear. Each strip clears its rows before it draws there for the first time.
-    explicit FrameCanvas(sk_sp<SkSurface> s, bool fresh = false, bool own = false, bool old = false) : SkNWayCanvas(s->width(), s->height()), surface_(std::move(s)), fresh_(fresh), untouched_(own), old_(old ? (size_t)(surface_->height() + kStrip - 1) / kStrip : 0, true) { start(); }
-    void flush() {
+    explicit FrameCanvas(sk_sp<SkSurface> s, bool fresh = false, bool own = false, bool old = false) : SkNWayCanvas(s->width(), s->height()), surface_(std::move(s)), fresh_(fresh), untouched_(own), own_(own), old_(old ? (size_t)(surface_->height() + kStrip - 1) / kStrip : 0, true) { start(); }
+    // `whole`: not only what used() says is needed, if that is a small part.
+    void flush(bool whole = true) {
         if (layers_) return;  // comes when the layer is complete
         finish();
-        play(0, surface_->height());
+        play(0, surface_->height(), whole || !is_small(filled()));
         waiting_.clear();
         covers_.clear();
         std::fill(played_.begin(), played_.end(), 0);
@@ -375,6 +376,7 @@ public:
     bool in_layer() const { return layers_ > 0; }
     sk_sp<SkSurface> surface() const { return surface_; }
     SkIRect used() const { return used_; }  // outside, nothing was drawn
+    bool is_small(const SkIRect &r) const { return (int64_t)r.width() * r.height() * 4 < (int64_t)surface_->width() * surface_->height() * 3; }
 
 private:
     using Base = SkNWayCanvas;
@@ -395,6 +397,13 @@ private:
         addCanvas(c);
     }
     void push(bool layer) { levels_.push_back({this->getLocalToDevice(), clips_.size(), layer}); }
+
+    // Everything drawn so far is in here, if the pixels were clear at first.
+    SkIRect filled() const {
+        SkIRect r = used_;
+        for (const Part &p : waiting_) r.join(p.area);
+        return r;
+    }
 
     // ---- playing
     class Strip final : public SkCanvas {
@@ -472,7 +481,8 @@ private:
         old_[strip] = false;
     }
     // Draws all that waits in the strips with some of these rows. Each strip knows how far it is.
-    void play(int top, int bottom) {
+    // `clear`: also strips where nothing is drawn, if they hold old contents.
+    void play(int top, int bottom, bool clear = true) {
         const int first = std::max(0, top) / kStrip, last = (std::min(bottom, surface_->height()) + kStrip - 1) / kStrip;
         played_.resize((surface_->height() + kStrip - 1) / kStrip);
         auto rows = [](int strip, int count = 1) { return SkIRect::MakeLTRB(INT_MIN / 2, strip * kStrip, INT_MAX / 2, (strip + count) * kStrip); };
@@ -480,7 +490,7 @@ private:
         std::vector<Rows> strips;
         SkIRect all_drawn = SkIRect::MakeEmpty();
         for (int i = first; i < last; i++) {
-            bool any = is_old(i), layers = false;
+            bool any = clear && is_old(i), layers = false;
             for (size_t k = played_[i]; k < waiting_.size(); k++) if (SkIRect::Intersects(waiting_[k].area, rows(i))) any = true, layers |= waiting_[k].layers, all_drawn.join(waiting_[k].area);
             if (!any) played_[i] = waiting_.size();
             else if (i % 2 && !strips.empty() && strips.back().first == i - 1 && !layers && !strips.back().layers && played_[i - 1] == played_[i]) strips.back().count = 2;
@@ -718,11 +728,11 @@ private:
                 FrameCanvas inside(own, false, true, old);
                 inside.translate(-(float)area.left(), -(float)area.top());
                 content->draw(&inside);
-                inside.flush();
+                inside.flush(kept || take_it);
                 if (take_it) { take(inside.surface()); return; }
                 own = inside.surface();
                 image = own->makeImageSnapshot();
-                if (SkIRect used = inside.used(); !kept && (int64_t)used.width() * used.height() * 4 < (int64_t)area.width() * area.height() * 3) {
+                if (const SkIRect used = inside.used(); !kept && inside.is_small(used)) {
                     if (used.isEmpty()) return;
                     SkPixmap all, part;
                     if (image->peekPixels(&all) && all.extractSubset(&part, used)) {
@@ -837,6 +847,12 @@ private:
             main->restore();
             return;
         }
+        // A mask only takes away, so there is nothing to do where nothing is.
+        const auto mode = outer_.paint.asBlendMode();
+        const bool erases = own_ && (mode == SkBlendMode::kDstIn || mode == SkBlendMode::kDstOut);
+        if (erases) finish(), start(), main = recorder_.getRecordingCanvas();
+        const SkIRect there = erases ? filled() : SkIRect::MakeEmpty();
+        const size_t before = waiting_.size();
         SkPictureRecorder all;
         SkRTreeFactory bounds;
         draw(all.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &bounds));
@@ -844,6 +860,9 @@ private:
         main->setMatrix(SkM44());
         draw_whole(main, all.finishRecordingAsPicture());
         main->restore();
+        if (!erases) return;
+        finish(), start();
+        if (waiting_.size() > before && !waiting_.back().area.intersect(there)) waiting_.pop_back();
     }
     // The pixels that the layer needs. False if the layer isn't drawn in the pixels of the screen.
     // `needed`: exactly. `area`: a little more. `most`: also what is out of sight, as far as another screen.
@@ -996,6 +1015,7 @@ private:
     int layers_ = 0;
     bool fresh_;
     bool untouched_;  // the pixels are new, ours alone, and still clear
+    bool own_;        // they were at first
     std::vector<char> old_;  // for each strip, whether it still has to be cleared; empty if none has
     SkIRect used_ = SkIRect::MakeEmpty();
     bool in_layers_ = false;  // the recording has layers

@@ -53,7 +53,7 @@ import ExampleApps
         let volume = h.element(identifier: "volume")!.frame
         h.tap(at: CGPoint(x: volume[0] + volume[2] * 0.75, y: volume[1] + volume[3] / 2))
         #expect(h.element(identifier: "volume")?.value == "75%")
-        h.tap(h.element(label: "Increment"))
+        h.tap(h.control(label: "Increment"))
         #expect(h.element(label: "Guests: 3") != nil)
         h.tap(h.element(label: "Large"))
         let dark = h.element(identifier: "dark")!.frame

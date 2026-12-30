@@ -74,19 +74,8 @@ static inline void cm_clear(TMDraw *d, uint32_t k, const double color[4]) {
     tm_clear(&t, 0, color);
   }
 }
-static inline void cm_clear_depth(TMDraw *d, double depth) {
-  for (uint32_t s = 0; s < d->samples; s++) for (uint32_t l = 0; l < d->layers || !l; l++) for (uint32_t y = 0; y < d->height; y++) {
-    uint8_t *p = d->depth[s] + l * d->depthSlice + y * d->depthStride;
-    if (d->depthPixel == 2) { uint16_t v = (uint16_t)(depth * 65535 + .5); for (uint32_t x = 0; x < d->width; x++) ((uint16_t *)p)[x] = v; }
-    else { float v = (float)depth; for (uint32_t x = 0; x < d->width; x++, p += d->depthPixel) *(float *)p = v; }
-  }
-}
-static inline void cm_clear_stencil(TMDraw *d, uint8_t v) {
-  for (uint32_t s = 0; s < d->samples; s++) for (uint32_t l = 0; l < d->layers || !l; l++) for (uint32_t y = 0; y < d->height; y++) {
-    uint8_t *p = d->stencil[s] + l * d->stencilSlice + y * d->stencilStride + d->stencilAt;
-    for (uint32_t x = 0; x < d->width; x++, p += d->stencilPixel) *p = v;
-  }
-}
+static inline void cm_clear_depth(TMDraw *d, double depth) { tm_clear_depth(d, &depth, 0); }
+static inline void cm_clear_stencil(TMDraw *d, uint8_t v) { tm_clear_depth(d, 0, &v); }
 static inline void cm_blend(TMDraw *d, uint32_t k, uint8_t blends, uint8_t writes, uint8_t rs, uint8_t rd, uint8_t ro, uint8_t as, uint8_t ad, uint8_t ao) {
   TMTarget *t = &d->targets[k];
   t->blends = blends, t->writes = writes, t->rgbSource = rs, t->rgbDestination = rd, t->rgbOperation = ro, t->alphaSource = as, t->alphaDestination = ad, t->alphaOperation = ao;

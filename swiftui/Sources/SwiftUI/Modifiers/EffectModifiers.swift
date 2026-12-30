@@ -81,6 +81,15 @@ extension View {
     func accessible(_ change: @escaping (inout AccessibilityProperties) -> Void) -> some View {
         effect { var properties = $0.accessibility ?? .init(); change(&properties); $0.accessibility = properties }
     }
+    /// Names a control by its title when that isn't drawn.
+    @ViewBuilder nonisolated func accessibilityTitle(_ title: Text?) -> some View {
+        if let title {
+            modifyItems { base, id, env in
+                let string = title.resolve(in: env).string
+                return EffectItem(base, id: id, env: env) { $0.accessibility = AccessibilityProperties(title: string) }
+            }
+        } else { self }
+    }
     /// For UI tests, which look for bars, rows and alerts by their type.
     @ViewBuilder func testContainer(_ type: String, identifier: Text? = nil, label: Text? = nil) -> some View {
         if AccessibilityElement.isTested {
@@ -180,12 +189,16 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
         if let active, active.drawing == host.drawingCount { .use(active.animation) } else { .inherited }
     }
     override func update(_ view: any View, _ env: EnvironmentValues) {
-        let old = self.view as! AnimatedView<Content, V>?
-        super.update(view, env)
-        let view = view as! AnimatedView<Content, V>
-        if let old, old.value != view.value { active = (view.animation, host.drawingCount) }
-        child = reconcile(child, view.content, env)
+        let content: any View = apart {
+            let old = self.view as! AnimatedView<Content, V>?
+            super.update(view, env)
+            let view = view as! AnimatedView<Content, V>
+            if let old, old.value != view.value { active = (view.animation, host.drawingCount) }
+            return view.content
+        }
+        child = reconcile(child, content, env)
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         super.makeItems().map {
             EffectItem($0, id: host.itemID(id, $0.id), env: env) { [unowned self] node in

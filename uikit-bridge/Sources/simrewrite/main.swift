@@ -17,7 +17,7 @@ import SwiftSyntax
 struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = "", throwing = false }
 struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [String] = []; var condition = ""
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
-    var extended: [String] = [], replaced: Set<String> = []
+    var extended: [String] = [], replaced: Set<String> = [], replacedInExtension: Set<String> = []
     /// Methods with @objc in extensions, which Objective-C's subclasses can override.
     var added: Set<String> = []
     /// For a class: what it says it inherits from first, and where its body starts.
@@ -188,6 +188,7 @@ final class Collector: SyntaxVisitor {
         guard !path.isEmpty else { return .skipChildren }
         let key = path.joined(separator: "."), l = labels(n.signature.parameterClause), base = n.name.text.trimmingCharacters(in: ["`"])
         types[key, default: TypeInfo()].names.insert(swiftName(base, l))
+        if isOverride(n.modifiers), extensionAround(n) != nil { types[key]!.replacedInExtension.insert(swiftName(base, l)) }
         if isOverride(n.modifiers), let e = extensionAround(n) {
             let arguments = n.signature.parameterClause.parameters.map { p -> String in
                 let name = (p.secondName ?? p.firstName).text, type = p.type.trimmedDescription
@@ -222,7 +223,14 @@ final class Collector: SyntaxVisitor {
             if isOverride(n.modifiers), let e = extensionAround(n), let type = b.typeAnnotation?.trimmedDescription {
                 var settable = false
                 if case .accessors(let list)? = b.accessorBlock?.accessors { settable = list.contains { $0.accessorSpecifier.text == "set" } }
-                let own = overridden(path, id), body = settable ? "get { \(own) } set { \(own) = newValue }" : own
+                let own = overridden(path, id)
+                if let observers = observers(b) {
+                    let calls = observers.map { "\($0.accessorSpecifier.text) { \(own)_\($0.accessorSpecifier.text)(\($0.accessorSpecifier.text == "didSet" ? "oldValue" : "newValue")) }" }
+                    extend(key, n, "\"\(id)\") { o, _ in return o.\(id) }")
+                    types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(calls.joined(separator: " ")) }")
+                    continue
+                }
+                let body = settable ? "get { \(own) } set { \(own) = newValue }" : own
                 extend(key, n, "\"\(id)\") { o, _ in return o.\(own) }")
                 types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(body) }")
             }
@@ -234,6 +242,12 @@ final class Collector: SyntaxVisitor {
         if !path.isEmpty { types[path.joined(separator: "."), default: TypeInfo()].hasInit = true; types[path.joined(separator: ".")]!.names.insert(swiftName("init", labels(n.signature.parameterClause))) }
         return .skipChildren
     }
+}
+
+/// The `willSet` and `didSet` of a property that has nothing else.
+func observers(_ b: PatternBindingSyntax) -> [AccessorDeclSyntax]? {
+    guard case .accessors(let list)? = b.accessorBlock?.accessors, !list.isEmpty, list.allSatisfy({ ["willSet", "didSet"].contains($0.accessorSpecifier.text) }) else { return nil }
+    return Array(list)
 }
 
 /// Second pass: the edits to one file.
@@ -252,7 +266,12 @@ final class Rewriter: SyntaxVisitor {
         let name = n.attributeName.trimmedDescription
         if removed.contains(name) { blank(n); return .skipChildren }
         // Macros of the CoreData module in frameworks/. One macro can't serve both properties and functions.
-        if name == "NSManaged" { edits.append((range(n), n.parent?.parent?.is(FunctionDeclSyntax.self) == true ? "@_NSManagedFunction" : "@_NSManaged")) }
+        // An app's own animatable property of a layer. The layer keeps the value.
+        if name == "NSManaged", let v = n.parent?.parent?.as(VariableDeclSyntax.self), let b = v.bindings.first, let type = b.typeAnnotation?.type, isLayer {
+            blank(n)
+            let key = "\"\(b.pattern.trimmedDescription)\"", end = b.endPositionBeforeTrailingTrivia.utf8Offset
+            edits.append((end..<end, " { get { UIKit._simLayerValue(self, \(key)) as \(type.trimmedDescription) } set { UIKit._simSetLayerValue(self, newValue as \(type.trimmedDescription), \(key)) } }"))
+        } else if name == "NSManaged" { edits.append((range(n), n.parent?.parent?.is(FunctionDeclSyntax.self) == true ? "@_NSManagedFunction" : "@_NSManaged")) }
         if name == "UIApplicationMain" { edits.append((range(n), "@main")) }
         return .visitChildren
     }
@@ -260,6 +279,8 @@ final class Rewriter: SyntaxVisitor {
         if n.name.text == "dynamic" { blank(n) }
         // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), [["entity", "insertInto"], ["request", "cachedResponse", "client"]].contains(labels(i.signature.parameterClause)) { edits.append((range(n), "required")) }
+        // A class below may stop being private, and its members can use the private types next to it
+        if n.name.text == "private", n.detail == nil, !path.isEmpty, let d = n.parent?.parent, d.is(TypeAliasDeclSyntax.self) || d.is(StructDeclSyntax.self) || d.is(EnumDeclSyntax.self) || d.is(ProtocolDeclSyntax.self) { edits.append((range(n), "fileprivate")) }
         // The table at the end of the file has to name the class
         if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1, !(t.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
         return .visitChildren
@@ -284,6 +305,10 @@ final class Rewriter: SyntaxVisitor {
         }
         return out
     }
+    private var isLayer: Bool {
+        let here = path.joined(separator: "."), top = ancestors(here).last ?? here
+        return module[top]?.parent.hasPrefix("CA") == true
+    }
     /// An @objc method that the app adds in an extension of a class, UIKit's or its own, and that some of the app's own classes override: these classes,
     /// the ones furthest down first. Swift can't override it, so it asks for them itself.
     private func overriders(_ name: String) -> [String] {
@@ -293,6 +318,7 @@ final class Rewriter: SyntaxVisitor {
         return module.filter { $0.value.isClass && !$0.value.isGeneric && $0.value.replaced.contains(name) }
             .map { ($0.key, ancestors($0.key)) }.filter { c in ofUIKit || c.1.contains(where: owners.contains) }
             .sorted { ($0.1.count, $0.0) > ($1.1.count, $1.0) }.map(\.0)
+            + (ofUIKit ? module.filter { isFramework($0.key) && $0.value.replacedInExtension.contains(name) }.map(\.key).sorted() : [])
     }
     private func share(_ n: FunctionDeclSyntax) {
         guard !path.isEmpty, n.genericParameterClause == nil else { return }
@@ -304,18 +330,32 @@ final class Rewriter: SyntaxVisitor {
             edits.append((range(n.name), overridden(path, base)))
             supers.append((n.id, base, ancestors(here).first(where: classes.contains).map { overridden([$0], base) } ?? original + base))
         } else if extensionAround(n) != nil, isFramework(here) || module[here]?.added.contains(name) == true, !isOverride(n.modifiers) {
-            let arguments = n.signature.parameterClause.parameters.map { p in (p.firstName.text == "_" ? "" : p.firstName.text + ": ") + (p.secondName ?? p.firstName).text }.joined(separator: ", ")
+            // A parameter that the app leaves without a name gets one here, to pass it on
+            var signature = n.signature, arguments: [String] = []
+            signature.parameterClause.parameters = FunctionParameterListSyntax(n.signature.parameterClause.parameters.enumerated().map { i, p in
+                var named = p, inner = (p.secondName ?? p.firstName).text
+                if inner == "_" {
+                    inner = "_simValue\(i)"
+                    named.firstName = .identifier(p.firstName.text, trailingTrivia: .space)
+                    named.secondName = .identifier(inner)
+                }
+                arguments.append((p.firstName.text == "_" ? "" : p.firstName.text + ": ") + inner)
+                return named
+            })
             let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
-            let asks = classes.filter { isFramework(here) || ancestors($0).contains(here) }.map { "if let o = self as? \($0) { return o.\(overridden([$0], base))(\(arguments)) }; " }.joined()
-            edits.append((start..<start, "\(words) func \(n.name.trimmedDescription)\(n.signature.trimmedDescription.replacingOccurrences(of: "\n", with: " ")) { \(asks)return \(original)\(base)(\(arguments)) }; "))
+            let asks = classes.filter { isFramework(here) || ancestors($0).contains(here) }.map { "if let o = self as? \($0) { return o.\(overridden([$0], base))(\(arguments.joined(separator: ", "))) }; " }.joined()
+            edits.append((start..<start, "\(words) func \(n.name.trimmedDescription)\(signature.trimmedDescription.replacingOccurrences(of: "\n", with: " ")) { \(asks)return \(original)\(base)(\(arguments.joined(separator: ", "))) }; "))
             edits.append((range(n.name), original + base))
+        } else if extensionAround(n) != nil, isFramework(here), isOverride(n.modifiers), classes.contains(here) {
+            supers.append((n.id, base, original + base))  // rename() does the rest
         }
     }
     private var supers: [(SyntaxIdentifier, String, String)] = []
     override func visitPost(_ n: FunctionDeclSyntax) { if supers.last?.0 == n.id { supers.removeLast() } }
     /// An override in an extension gets another name. The class overrides the member and calls it.
     private func rename(_ name: TokenSyntax, _ modifiers: DeclModifierListSyntax, _ n: some SyntaxProtocol) {
-        guard isOverride(modifiers), extensionAround(n) != nil, module[path.joined(separator: ".")]?.isClass == true || isFramework(path.joined(separator: ".")) else { return }
+        guard isOverride(modifiers), extensionAround(n) != nil, module[path.joined(separator: ".")]?.isClass == true || isFramework(path.joined(separator: "."))
+                || ["description", "debugDescription"].contains(name.text) else { return }  // of a class of another framework, which keeps its own
         for m in modifiers where m.name.text == "override" { blank(m) }
         edits.append((range(name), overridden(path, name.text.trimmingCharacters(in: ["`"]))))
     }
@@ -359,6 +399,20 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
+        // An override in an extension that only watches the property. The class watches it and calls these.
+        if isOverride(n.modifiers), extensionAround(n) != nil, let type = b.typeAnnotation?.type, let block = b.accessorBlock, let observers = observers(b) {
+            var from = n.positionAfterSkippingLeadingTrivia.utf8Offset
+            for o in observers {
+                guard let body = o.body else { continue }
+                let kind = o.accessorSpecifier.text, value = o.parameters?.name.text ?? (kind == "didSet" ? "oldValue" : "newValue")
+                edits.append((from..<body.positionAfterSkippingLeadingTrivia.utf8Offset, "func \(overridden(path, id.text))_\(kind)(_ \(value): \(type.trimmedDescription)) "))
+                from = body.endPositionBeforeTrailingTrivia.utf8Offset
+                if o.id != observers.last?.id { edits.append((from..<from, "; ")) }
+                walk(body)
+            }
+            blank(block.rightBrace)
+            return .skipChildren
+        }
         rename(id, n.modifiers, n)
         note(b.pattern, b.typeAnnotation, b.initializer)
         guard isOptional(n.modifiers), let type = b.typeAnnotation?.trimmedDescription else { return .visitChildren }
@@ -458,7 +512,55 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
         if n.macroName.text == "Preview" { blank(n); return .skipChildren }
+        if n.macroName.text == "Predicate", let parts = combined(n) {
+            edits.append((range(n), parts)); return .skipChildren
+        }
         return macro(n.macroName.text, n.arguments, n)
+    }
+    /// `#Predicate { a.evaluate($0) && $0.isOpen }`: the macro of Swift for Linux doesn't take `evaluate`, so each part becomes a predicate of its own.
+    private func combined(_ n: MacroExpansionExprSyntax) -> String? {
+        guard let closure = n.trailingClosure, n.arguments.isEmpty, closure.statements.count == 1, let body = closure.statements.first?.item,
+              n.genericArgumentClause.map({ $0.arguments.count == 1 }) ?? true else { return nil }
+        let generic = n.genericArgumentClause?.trimmedDescription ?? "", head = closure.signature?.trimmedDescription ?? ""
+        var argument = "$0"
+        switch closure.signature?.parameterClause {
+        case .simpleInput(let names): guard names.count == 1 else { return nil }; argument = names.first!.name.text
+        case .parameterClause(let clause): guard clause.parameters.count == 1 else { return nil }; argument = clause.parameters.first!.firstName.text
+        default: break
+        }
+        var found = false
+        func leaf(_ e: ArraySlice<ExprSyntax>) -> String {
+            if e.count == 1, let one = e.first {
+                if let t = one.as(TupleExprSyntax.self), t.elements.count == 1, let inside = t.elements.first?.expression { return "(" + part(inside) + ")" }
+                if let not = one.as(PrefixOperatorExprSyntax.self), not.operator.text == "!" { return "!" + part(not.expression) }
+                if let call = one.as(FunctionCallExprSyntax.self), let m = call.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "evaluate",
+                   call.arguments.count == 1, call.arguments.first?.label == nil, call.arguments.first?.expression.trimmedDescription == argument, let base = m.base {
+                    found = true; return "FoundationAdditions._PredicatePart\(generic)(\(base.trimmedDescription))"
+                }
+            }
+            return "FoundationAdditions._PredicatePart\(generic)(#Predicate\(generic) { \(head) \(e.dropLast().map(\.description).joined())\(e.last?.trimmedDescription ?? "") })"
+        }
+        func part(_ e: ExprSyntax) -> String {
+            guard let all = e.as(SequenceExprSyntax.self).map({ Array($0.elements) }) else { return leaf([e]) }
+            // Inside `? :` the parts are not whole conditions
+            guard !all.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) }) else { return leaf(all[...]) }
+            var text = "", from = 0
+            for (i, x) in all.enumerated() {
+                guard let o = x.as(BinaryOperatorExprSyntax.self)?.operator.text, o == "&&" || o == "||" else { continue }
+                text += leaf(all[from..<i]) + " \(o) "; from = i + 1
+            }
+            return text + leaf(all[from...])
+        }
+        let expression: ExprSyntax
+        switch body {
+        case .expr(let e): expression = e
+        case .stmt(let s): guard let e = s.as(ReturnStmtSyntax.self)?.expression else { return nil }; expression = e
+        default: return nil
+        }
+        let text = part(expression)
+        guard found else { return nil }
+        if !defaults.contains("import FoundationAdditions\n") { defaults += "import FoundationAdditions\n" }
+        return "(" + text + ").predicate"
     }
     // Linux has no bridging that turns values into NSCopying. See _asNSCopying in the UIKit module.
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
@@ -483,10 +585,18 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         if !["CoreData", "SpriteKit"].contains(moduleName), ["NSClassFromString", "Foundation.NSClassFromString"].contains(n.calledExpression.trimmedDescription) { edits.append((range(n.calledExpression), "_simClass")) }
+        // Foundation for Linux keeps this to itself
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
+        // Foundation for Linux answers with NSURL
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "urls", n.arguments.map({ $0.label?.text }) == ["forResourcesWithExtension", "subdirectory"] { edits.append((range(m.declName), "_urls")) }
         // Every class of Objective-C has a description
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "description", n.arguments.isEmpty, n.trailingClosure == nil,
-           let t = m.base?.as(FunctionCallExprSyntax.self), t.calledExpression.trimmedDescription == "type", t.arguments.count == 1, t.arguments.first?.label?.text == "of" {
-            edits.append((range(n), "String(reflecting: \(t.trimmedDescription))"))
+           let t = m.base {
+            if let call = t.as(FunctionCallExprSyntax.self), call.calledExpression.trimmedDescription == "type", call.arguments.count == 1, call.arguments.first?.label?.text == "of" {
+                edits.append((range(n), "String(reflecting: \(t.trimmedDescription))"))
+            } else if let name = t.as(DeclReferenceExprSyntax.self)?.baseName.text, name.first?.isUppercase == true, module[name]?.names.contains("description()") != true {
+                edits.append((range(n), "String(reflecting: \(name).self)"))
+            }
         }
         if n.calledExpression.trimmedDescription == "ProcessInfo", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "ProcessInfo.processInfo")) }
         // The members of an unknown class, by name
@@ -601,6 +711,10 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
     for (name, t) in types.sorted(by: { $0.key < $1.key }) {
         let whole = all[name]
         let isClass = whole?.isClass ?? false
+        // An override of a method that the app itself adds: that one asks for it, so UIKit needn't know
+        let own = Set(all.filter { isFramework($0.key) }.flatMap(\.value.added))
+        var t = t
+        if !t.replacedInExtension.isDisjoint(with: own) { t.extended.removeAll { line in own.contains { line.contains("\"\($0)\") {") } } }
         if !t.extended.isEmpty, whole?.isClass != true, extends(name) {
             let f = "_simExtend_\(id)_\(calls.count)"
             let part = "extension \(name) { nonisolated fileprivate static func \(f)() {\n\(t.extended.joined())} }"
@@ -674,7 +788,7 @@ for (f, text, tree, c) in try spread(files, { f in
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits
-        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; m.added.formUnion(t.added); m.replaced.formUnion(t.replaced); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
+        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; m.added.formUnion(t.added); m.replaced.formUnion(t.replaced); m.replacedInExtension.formUnion(t.replacedInExtension); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }
 }

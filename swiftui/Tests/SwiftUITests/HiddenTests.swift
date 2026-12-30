@@ -72,6 +72,24 @@ import Testing
         #expect(isGone(shapes(card(20), sheet)[0]))
         #expect(!isGone(shapes(card(60), sheet)[0]))
     }
+    @Test func whatShowsFurtherOutStays() {
+        let sheet = solid(Path(CGRect(x: 0, y: 200, width: 402, height: 674)))
+        // The thing that throws the shadow stays, not only the group around it.
+        var group = RenderNode(id: 9_002, frame: window)
+        group.children = [solid(Path(CGRect(x: 40, y: 300, width: 200, height: 200)))]
+        group.shadow = ShadowEffect(color: Color.Resolved(red: 0, green: 0, blue: 0, opacity: 1), radius: 80, offset: .zero)
+        #expect(shapes(group, sheet)[0].children.first.map(isGone) == false)
+        group.shadow = nil
+        group.blurRadius = 150
+        #expect(shapes(group, sheet)[0].children.first.map(isGone) == false)
+        group.blurRadius = 2
+        #expect(shapes(group, sheet)[0].children.first.map(isGone) == true)
+        var alone = solid(Path(CGRect(x: 40, y: 300, width: 200, height: 200)))
+        alone.blurRadius = 150
+        #expect(!isGone(shapes(alone, sheet)[0]))
+        alone.clip = Path(CGRect(x: 40, y: 300, width: 200, height: 200))
+        #expect(!isGone(shapes(alone, sheet)[0]))
+    }
     @Test func aClippedCoverHidesOnlyInsideItsClip() {
         let bar = glass(CGRect(x: 16, y: 798, width: 370, height: 48))
         var cover = solid(Path(window))
@@ -93,5 +111,14 @@ import Testing
         bow.addLines([CGPoint(x: 0, y: 0), CGPoint(x: 400, y: 400), CGPoint(x: 400, y: 0), CGPoint(x: 0, y: 400)])
         bow.closeSubpath()
         #expect(bow.solidParts.isEmpty)
+        // Filling closes what is open: half of this is empty.
+        var open = Path()
+        open.addLines([CGPoint(x: 0, y: 0), CGPoint(x: 400, y: 0), CGPoint(x: 400, y: 400)])
+        #expect(open.solidParts.isEmpty)
+        open.move(to: .zero)
+        #expect(open.solidParts.isEmpty)
+        var square = Path()
+        square.addLines([CGPoint(x: 0, y: 0), CGPoint(x: 400, y: 0), CGPoint(x: 400, y: 400), CGPoint(x: 0, y: 400)])
+        #expect(!square.solidParts.isEmpty)
     }
 }

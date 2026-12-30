@@ -32,11 +32,11 @@ private final class Bits: NSObject, MPSCNNConvolutionDataSource {
   static func near(_ a: [Float], _ b: [Float], _ by: Float = 1e-4) -> Bool { let ok = a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) <= by }; if !ok { print("  ", a, "instead of", b) }; return ok }
 
   static func main() {
-    // 1 2 3 / 15 14 13, two to a byte, every row from a new byte
-    let four = small([3, 2], .uInt4, [0x21, 0x03, 0xef, 0x0d]); var back = [UInt8](repeating: 0, count: 4); four.readBytes(&back, strideBytes: nil); check(back == [0x21, 0x03, 0xef, 0x0d], "four bits, there and back")
+    // 1 2 3 / 15 14 13, two to a byte, without a gap between the rows
+    let four = small([3, 2], .uInt4, [0x21, 0xf3, 0xde, 0x00]); var back = [UInt8](repeating: 0, count: 4); four.readBytes(&back, strideBytes: nil); check(back == [0x21, 0xf3, 0xde, 0x00], "four bits, there and back")
     let plain = MPSNDArrayAffineQuantizationDescriptor(dataType: .uInt4, hasZeroPoint: false, hasMinValue: false), open = MPSNDArrayAffineInt4Dequantize(device: device, quantizationDescriptor: plain)
     check(read(run { open.encode(to: $0, sourceArrays: [four, array([1, 1], [0.5])]) }) == [0.5, 1, 1.5, 7.5, 7, 6.5], "one scale"); check(read(run { open.encode(to: $0, sourceArrays: [four, array([1, 2], [1, 10])]) }) == [1, 2, 3, 150, 140, 130], "a scale for each row")
-    let signed = small([3, 2], .int4, [0x21, 0x03, 0xef, 0x0d]); check(read(run { open.encode(to: $0, sourceArrays: [signed, array([1, 1], [1])]) }) == [1, 2, 3, -1, -2, -3], "four bits with a sign")
+    let signed = small([3, 2], .int4, [0x21, 0xf3, 0xde, 0x00]); check(read(run { open.encode(to: $0, sourceArrays: [signed, array([1, 1], [1])]) }) == [1, 2, 3, -1, -2, -3], "four bits with a sign")
     let whole = MPSNDArrayAffineQuantizationDescriptor(dataType: .uInt4, hasZeroPoint: true, hasMinValue: true), more = MPSNDArrayAffineInt4Dequantize(device: device, quantizationDescriptor: whole); check(read(run { more.encode(to: $0, sourceArrays: [four, array([1, 1], [2]), array([1, 2], [1, 10]), array([1, 1], [100])]) }) == [100, 102, 104, 110, 108, 106], "zero points and a smallest value")
     plain.implicitZeroPoint = true; let middle = MPSNDArrayAffineInt4Dequantize(device: device, quantizationDescriptor: plain); check(read(run { middle.encode(to: $0, sourceArrays: [four, array([1, 1], [1])]) }) == [-7, -6, -5, 7, 6, 5], "zero in the middle")
     let table = array([1, 16], (0..<16).map { Float($0 * $0) }), look = MPSNDArrayLUTDequantize(device: device); check(read(run { look.encode(to: $0, sourceArrays: [four, table]) }) == [1, 4, 9, 225, 196, 169], "a table"); check(read(run { look.encode(to: $0, sourceArrays: [four, array([16], (0..<16).map { Float($0 * $0) })]) }) == [1, 4, 9, 225, 196, 169], "a flat table")
@@ -44,10 +44,10 @@ private final class Bits: NSObject, MPSCNNConvolutionDataSource {
     let q = MPSNDArrayAffineQuantizationDescriptor(dataType: .uInt4, hasZeroPoint: false, hasMinValue: false), times = MPSNDArrayQuantizedMatrixMultiplication(device: device, leftQuantizationDescriptor: nil, rightQuantizationDescriptor: q)
     check(read(run { times.encode(to: $0, sourceArrays: [array([2, 1], [1, 10]), four, array([1, 1], [0.5])]) }) == [75.5, 71, 66.5], "a product with small weights")
 
-    // Bits: 1 1 -1 and -1 1 1
+    // Bits: 1 1 -1 and -1 1 1. The scale changes nothing, as with Apple.
     let i = image(1, 1, 3, [2, -3, 5]); func bits(_ t: MPSCNNBinaryConvolutionType, _ f: MPSCNNBinaryConvolutionFlags = .none) -> [Float] { let k = MPSCNNBinaryConvolution(device: device, convolutionData: Bits([0b011, 0b110], 1, 3, 2), scaleValue: 2, type: t, flags: f); k.destinationImageAllocator = MPSImage.defaultAllocator(); return read(run { k.encode(commandBuffer: $0, sourceImage: i) }) }
-    check(bits(.binaryWeights) == [-12, 0], "weights of one bit"); check(bits(.XNOR) == [-2, -2], "everything of one bit"); check(bits(.AND) == [2, 2], "bits that are 0 or 1"); check(near(bits(.XNOR, .useBetaScaling), [-20 / 3, -20 / 3]), "scaled with the size of the source")
-    let node = MPSCNNBinaryConvolutionNode(source: MPSNNImageNode(handle: nil), weights: Bits([0b011, 0b110], 1, 3, 2), scaleValue: 2, type: .XNOR, flags: .none), graph = MPSNNGraph(device: device, resultImage: node.resultImage, resultImageIsNeeded: true)!; graph.destinationImageAllocator = MPSImage.defaultAllocator(); check(read(run { graph.encode(to: $0, sourceImages: [i])! }) == [-2, -2], "in a network")
+    check(bits(.binaryWeights) == [-6, 0], "weights of one bit"); check(bits(.XNOR) == [-1, -1], "everything of one bit"); check(bits(.AND) == [1, 1], "bits that are 0 or 1"); check(near(bits(.XNOR, .useBetaScaling), [-10 / 3, -10 / 3]), "scaled with the size of the source")
+    let node = MPSCNNBinaryConvolutionNode(source: MPSNNImageNode(handle: nil), weights: Bits([0b011, 0b110], 1, 3, 2), scaleValue: 2, type: .XNOR, flags: .none), graph = MPSNNGraph(device: device, resultImage: node.resultImage, resultImageIsNeeded: true)!; graph.destinationImageAllocator = MPSImage.defaultAllocator(); check(read(run { graph.encode(to: $0, sourceImages: [i])! }) == [-1, -1], "in a network")
 
     // A picture against itself, moved by one
     let a = image(4, 1, 1, [1, 2, 3, 4]), b = image(4, 1, 1, [0, 1, 2, 3]), match = MPSNNLocalCorrelation(device: device, windowInX: 1, windowInY: 0, strideInX: 1, strideInY: 1); match.destinationImageAllocator = MPSImage.defaultAllocator()
@@ -70,9 +70,9 @@ private final class Bits: NSObject, MPSCNNConvolutionDataSource {
 
     // A dot that moves by three pixels, over a background that stays
     func dot(_ at: Int) -> any MTLTexture { texture(.rgba32Float, w, h) { x, y in abs(x - at) < 2 && abs(y - 12) < 2 ? .init(1, 1, 1, 1) : .init(0, 0, 0, 1) } }
-    let still = MPSTemporalAA(device: device), result = texture(.rgba16Float, w, h), motion = texture(.rg32Float, w, h); var three = [SIMD2<Float>](repeating: .init(3, 0), count: w * h); motion.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: &three, bytesPerRow: w * 8)
+    let still = MPSTemporalAA(device: device), result = texture(.rgba16Float, w, h), motion = texture(.rg32Float, w, h); var three = [SIMD2<Float>](repeating: .init(3 / Float(w), 0), count: w * h); motion.replace(region: MTLRegionMake2D(0, 0, w, h), mipmapLevel: 0, withBytes: &three, bytesPerRow: w * 8)
     run { still.encode(to: $0, sourceTexture: dot(13), previousTexture: dot(10), destinationTexture: result, motionVectorTexture: motion, depthTexture: nil) }; let r = pixels(result); check(abs(r[12 * w + 13].x - 1) < 0.01 && r[12 * w + 9].x < 0.01, "earlier frames follow the motion")
-    run { still.encode(to: $0, sourceTexture: dot(25), previousTexture: dot(10), destinationTexture: result, motionVectorTexture: nil, depthTexture: nil) }; check(pixels(result)[12 * w + 10].x < 0.01, "no ghosts")
+    run { still.encode(to: $0, sourceTexture: dot(25), previousTexture: dot(10), destinationTexture: result, motionVectorTexture: texture(.rg16Float, w, h), depthTexture: nil) }; check(pixels(result)[12 * w + 10].x < 0.01, "no ghosts")
     finish("small numbers")
   }
 }

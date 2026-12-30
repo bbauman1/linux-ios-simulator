@@ -1471,6 +1471,26 @@ static void TestPresenting(NSString *dir) {
   SIMHostAdvance(0.5);
   CHECK([typed isEqual:@"Bob"], "%@", typed);
 
+  if (SIMSystemVersion() >= 27) {
+    // The preferred action's fill isn't the plain tint. These are the colours in test app 11's prompt on iOS 27.2.
+    UIAlertController *r = [UIAlertController alertControllerWithTitle:@"New Folder" message:nil preferredStyle:UIAlertControllerStyleAlert];
+    UIAlertAction *save = [UIAlertAction actionWithTitle:@"Save" style:UIAlertActionStyleDefault handler:nil];
+    [r addAction:[UIAlertAction actionWithTitle:@"Cancel" style:UIAlertActionStyleCancel handler:nil]];
+    [r addAction:save];
+    r.preferredAction = save;
+    [a presentViewController:r animated:YES completion:nil];
+    SIMHostAdvance(0.5);
+    UIView *button = [a.view.window hitTest:Center(@"Save") withEvent:nil];
+    const CGFloat want[2][3] = {{0, 130, 247}, {24, 169, 255}};
+    for (int dark = 0; dark < 2; dark++) {
+      CGFloat c[4] = {-1, -1, -1, -1};
+      [[button.backgroundColor resolvedColorWithTraitCollection:[UITraitCollection traitCollectionWithUserInterfaceStyle:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight]] getRed:c green:c + 1 blue:c + 2 alpha:c + 3];
+      for (int i = 0; i < 3; i++) NEAR(c[i] * 255, want[dark][i], 1.5);
+    }
+    SIMHostTap(Center(@"Save"));
+    SIMHostAdvance(0.5);
+  }
+
   UIAlertController *s = [UIAlertController alertControllerWithTitle:nil message:@"Pick one" preferredStyle:UIAlertControllerStyleActionSheet];
   [s addAction:[UIAlertAction actionWithTitle:@"Delete" style:UIAlertActionStyleDestructive handler:nil]];
   __block BOOL cancelled = NO;
@@ -7381,6 +7401,9 @@ static void TestNewToolbar(NSString *dir) {
   CHECK(CGRectEqualToRect(place(@"Delete"), CGRectMake(28, 798, 48, 48)) && fabs(CGRectGetMaxX(place(@"Done")) - 374) < 0.01 && fabs(CGRectGetMidX(place(@"2 selected")) - 201) < 0.5, "%@ %@ %@", NSStringFromCGRect(place(@"Delete")), NSStringFromCGRect(place(@"Done")), NSStringFromCGRect(place(@"2 selected")));
   CHECK(CGRectIsNull(place(@"Like")) && CGRectIsNull(place(@"Select")));
   WriteOutput(dir, @"toolbar-glass-done");
+  page.toolbarItems = @[ [[UIBarButtonItem alloc] initWithTitle:@"Select" style:0 target:nil action:nil] ];
+  SIMHostAdvance(1);
+  CHECK(fabs(CGRectGetMidX(place(@"Select")) - 201) < 0.5, "%@", NSStringFromCGRect(place(@"Select")));
   FreshRoot();
 }
 // The glass edit menu. The places are Apple's, from test app 12.
@@ -7513,6 +7536,77 @@ static void TestOwnSymbols(void) {
   CHECK(PIXEL(2, 28)[3] == 0); CHECK(PIXEL(10, 28)[3] == 255 && PIXEL(10, 28)[0] != PIXEL(30, 28)[0] && PIXEL(30, 28)[3] == 255);
   CHECK(![UIImage imageNamed:@"flavors/other" inBundle:b withConfiguration:nil]);
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
+}
+// The first column of a split view can start as an empty navigation controller that gets its page later.
+// Groups in groups that start partway, as Lottie makes them, with a shape that changes and names from Swift.
+static void TestNestedAnimationGroups(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  CAShapeLayer *l = [CAShapeLayer layer]; [w.layer addSublayer:l]; [w makeKeyAndVisible];
+  CGPathRef thin = CGPathCreateWithRect(CGRectMake(0, 0, 10, 100), NULL), wide = CGPathCreateWithRect(CGRectMake(0, 0, 110, 100), NULL);
+  CABasicAnimation *path = [CABasicAnimation animationWithKeyPath:@"path"];
+  path.fromValue = (__bridge id)thin; path.toValue = (__bridge id)wide; path.duration = 10; path.timeOffset = 5;
+  CAKeyframeAnimation *up = [CAKeyframeAnimation animationWithKeyPath:@"position.x"], *down = [CAKeyframeAnimation animationWithKeyPath:@"position.x"];
+  up.values = @[@0, @40]; up.duration = 1; down.values = @[@40, @20]; down.duration = 9; down.beginTime = 1;
+  CAAnimationGroup *moves = [CAAnimationGroup animation]; moves.animations = @[up, down]; moves.duration = 10;
+  CAKeyframeAnimation *gone = [CAKeyframeAnimation animationWithKeyPath:@"isHidden"];
+  gone.values = @[@NO, @YES]; gone.keyTimes = @[@0, @0.55]; gone.calculationMode = kCAAnimationDiscrete; gone.duration = 10;
+  CAAnimationGroup *all = [CAAnimationGroup animation];
+  all.animations = @[path, moves, gone]; all.duration = 10; all.fillMode = kCAFillModeBoth; all.removedOnCompletion = NO;
+  [l addAnimation:all forKey:@"all"];
+  SIMHostAdvance(0.02);
+  UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 200)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [w drawViewHierarchyInRect:w.bounds afterScreenUpdates:NO]; }]; };
+  UIImage *i = shot();
+  int px = i.scale;
+  CHECK(PixelAt(i, 50 * px, 50 * px, 3) > 0.9 && PixelAt(i, 75 * px, 50 * px, 3) < 0.1, "a path that starts halfway: %f %f", PixelAt(i, 50 * px, 50 * px, 3), PixelAt(i, 75 * px, 50 * px, 3));
+  SIMHostAdvance(1);
+  NEAR(((CALayer *)l.presentationLayer).position.x, 40, 0.5);
+  SIMHostAdvance(4.0);
+  CHECK(!((CALayer *)l.presentationLayer).hidden);
+  NEAR(((CALayer *)l.presentationLayer).position.x, 31.1, 0.5);
+  SIMHostAdvance(1);
+  CHECK(((CALayer *)l.presentationLayer).hidden);
+  CGPathRelease(thin); CGPathRelease(wide);
+  w.hidden = YES;
+}
+static void TestEmptySplitColumn(void) {
+  UISplitViewController *split = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
+  UINavigationController *nav = [UINavigationController new];
+  [split setViewController:nav forColumn:UISplitViewControllerColumnPrimary];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
+  w.rootViewController = split; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  CHECK(nav.viewControllers.count == 0 && [nav.view isDescendantOfView:split.view]);
+  UIViewController *page = [UIViewController new];
+  nav.viewControllers = @[page]; SIMHostAdvance(0.1);
+  CHECK(nav.topViewController == page && [page.view isDescendantOfView:nav.view]);
+  w.hidden = YES;
+}
+@interface ConstraintsController : UIViewController @end
+@implementation ConstraintsController { @public int _updates; }
+- (void)updateViewConstraints { _updates++; [super updateViewConstraints]; }
+@end
+// The heights that storyboards write into every table: titles in grouped tables get the place they need, and plain sections without a title none.
+@interface TitledTable : NSObject <UITableViewDataSource> { @public NSString *_title; } @end
+@implementation TitledTable
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 2; }
+- (NSInteger)numberOfSectionsInTableView:(UITableView *)t { return 2; }
+- (NSString *)tableView:(UITableView *)t titleForHeaderInSection:(NSInteger)s { return _title; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { return [UITableViewCell new]; }
+@end
+static void TestStoryboardHeights(void) {
+  UIView *root = FreshRoot();
+  TitledTable *source = [TitledTable new];
+  UITableView *plain = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) style:UITableViewStylePlain];
+  plain.sectionHeaderHeight = plain.sectionFooterHeight = 28; plain.dataSource = source; [root addSubview:plain]; [plain layoutIfNeeded];
+  CHECK([plain rectForHeaderInSection:0].size.height == 0 && [plain rectForFooterInSection:0].size.height == 0);
+  source->_title = @"Data";
+  UITableView *grouped = [[UITableView alloc] initWithFrame:CGRectMake(0, 0, 300, 400) style:UITableViewStyleGrouped];
+  grouped.sectionHeaderHeight = grouped.sectionFooterHeight = 10; grouped.dataSource = source; [root addSubview:grouped]; [grouped layoutIfNeeded];
+  CHECK([grouped rectForHeaderInSection:1].size.height > 25 && [grouped rectForFooterInSection:0].size.height == 10);
+  ConstraintsController *c = [ConstraintsController new];
+  [root addSubview:c.view]; SIMHostAdvance(0.1);
+  CHECK(c->_updates == 1);
+  [c.view setNeedsUpdateConstraints]; SIMHostAdvance(0.1);
+  CHECK(c->_updates == 2);
 }
 static void TestLayerContents(void) {
   UIView *root = FreshRoot(), *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
@@ -8001,7 +8095,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents(); TestOwnSymbols();
+    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
