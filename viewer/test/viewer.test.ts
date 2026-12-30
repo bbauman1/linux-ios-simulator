@@ -186,5 +186,6 @@ test("a crash is shown, and the app can be restarted from the page", options, as
   await page.getByText("Fatal error: crash button tapped").waitFor();
   await page.getByRole("button", { name: "Restart app" }).click();
   await page.getByRole("treeitem", { name: "Apples" }).waitFor();
-  assert.deepEqual(problems, []);
+  // The page may ask for the elements just as the app stops. The server's answer to that is 409, which the browser logs.
+  assert.deepEqual(problems.filter((problem) => !problem.includes("409 (Conflict)")), []);
 });
