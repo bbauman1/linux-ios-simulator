@@ -103,6 +103,18 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("archived color", again(UIColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 0.5)) == UIColor(red: 0.2, green: 0.4, blue: 0.6, alpha: 0.5))
         check("archived dynamic color", again(UIColor.systemBackground)?.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)) == UIColor(red: 0, green: 0, blue: 0, alpha: 1))
         check("scaled value", UIFontMetrics(forTextStyle: .body).scaledValue(for: 10) == 10 && UIFontMetrics.default.scaledValue(for: 10, compatibleWith: nil) == 10)
+        // A color that both frameworks have is SwiftUI's
+        var both = AttributedString("Hello"); both.backgroundColor = .yellow; both.foregroundColor = .systemRed
+        check("colors of both", both.swiftUI.backgroundColor == Color.yellow && both.uiKit.foregroundColor == UIColor.systemRed)
+        let marked = NSAttributedString(string: "a", attributes: [.foregroundColor: UIColor.red])
+        check("attributes of a scope", (try? AttributedString(marked, including: \.uiKit))?.uiKit.foregroundColor == .red)
+        let names = [NSDictionary(dictionary: ["name": "b"]), NSDictionary(dictionary: ["name": "a10"]), NSDictionary(dictionary: ["name": "A9"])]
+        let byName = NSSortDescriptor(key: "name", ascending: true, selector: #selector(NSString.localizedStandardCompare(_:)))
+        check("sorted with a method", (names as NSArray).sortedArray(using: [byName]).compactMap { ($0 as? NSDictionary)?["name"] as? String } == ["A9", "a10", "b"])
+        let traits = UITraitCollection.current
+        check("no vertical bar", traits.verticalBarEdge == .unspecified && UITraitCollection.systemTraitsAffectingVerticalBarEdge.count == 1)
+        let wish = UIBarButtonItem(); wish.axisBehavior = .verticalPreferred
+        check("wish for a bar", wish.axisBehavior == .verticalPreferred && UIViewController().preferredVerticalBarBehavior == .automatic)
         print(failed == 0 ? "conversions: all passed" : "conversions: \(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }

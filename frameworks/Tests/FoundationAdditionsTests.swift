@@ -221,6 +221,12 @@ same(Named().value(forKey: "title") as? String, "T", "by name")
       func use() -> () -> Bool { let d = NSMutableData(length: 9)!; _ = d as Data; _ = Data(referencing: d); weak let seen = d; return { seen == nil } }
       let gone = autoreleasepool { use() }; check(gone(), "let go of")
     }
+    var anchor = AttributedString("a link"); anchor.link = URL(string: "https://example.com")
+    let objc = NSAttributedString(anchor)
+    check(objc.string == "a link" && AttributedString(objc).runs.first?.link == anchor.link, "attributed strings both ways, without UIKit")
+    let exception = NSException(name: .rangeException, reason: "too far", userInfo: ["at": 3])
+    check(exception.name.rawValue == "NSRangeException" && exception.description == "too far" && exception.userInfo?["at"] as? Int == 3, "exceptions")
+    check(CGRectGetMaxX(CGRectMake(1, 2, 3, 4)) == 4, "geometry functions")
 // Measurement.FormatStyle. The units per region are ICU's.
 let english = Locale(identifier: "en_US"), german = Locale(identifier: "de_DE"), warm = Measurement(value: 20, unit: UnitTemperature.celsius)
 same(warm.formatted(.measurement(width: .abbreviated).locale(english)), "68°F", "degrees in the US"); same(warm.formatted(.measurement(width: .wide).locale(german)), "20 Grad Celsius", "in words"); same(warm.formatted(.measurement(width: .abbreviated, usage: .asProvided).locale(english)), "20°C", "as it is"); same(warm.formatted(.measurement(width: .abbreviated, usage: .weather, hidesScaleName: true).locale(english)), "68°", "no scale")

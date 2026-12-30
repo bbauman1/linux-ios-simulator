@@ -115,6 +115,7 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
   if (_view) return;
   [self loadView];
   if (!_view) [NSException raise:NSInternalInconsistencyException format:@"-[%@ loadView] didn't set a view", NSStringFromClass([self class])];
+  if ([self methodForSelector:@selector(updateViewConstraints)] != [UIViewController instanceMethodForSelector:@selector(updateViewConstraints)]) [self.view setNeedsUpdateConstraints];
   [self viewDidLoad];
 }
 - (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; self.simTabItem.title = t; }
@@ -127,6 +128,7 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)viewDidDisappear:(BOOL)a {}
 - (void)viewWillLayoutSubviews {}
 - (void)viewDidLayoutSubviews {}
+- (void)updateViewConstraints { [self.view updateConstraints]; }
 - (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { for (UIViewController *v in self.childViewControllers) [v viewWillTransitionToSize:s withTransitionCoordinator:c]; }
 - (void)willTransitionToTraitCollection:(UITraitCollection *)t withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { for (UIViewController *v in self.childViewControllers) [v willTransitionToTraitCollection:t withTransitionCoordinator:c]; }

@@ -17,7 +17,7 @@ public struct PersistentIdentifier: Hashable, Comparable, Identifiable, Codable,
   }
 }
 
-public protocol PersistentModel: AnyObject, Observable, Hashable, Identifiable {
+public protocol PersistentModel: AnyObject, Observable, Hashable, Identifiable, SendableMetatype {
   init(backingData: ModelBacking)
   var persistentBackingData: ModelBacking { get set }
   static var schemaMetadata: [Schema.PropertyMetadata] { get }
