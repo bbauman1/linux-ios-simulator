@@ -564,7 +564,7 @@ import Foundation
             // Without a rim inside the view there is no sharp detail, so half the points are enough and the engine smooths the rest.
             let scale = mesh.fillsItsView ? 0.5 : 3, most = mesh.fillsItsView ? 256.0 : 1200
             let width = Int(min(max(size.width * scale, 2), most)), height = Int(min(max(size.height * scale, 2), most))
-            let image = mesh.pixels(width: width, height: height).withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(width), Int32(height), Int64(width * 4), true, 1) }
+            let image = mesh.numbers { sr_image_create_mesh($0, $1, $2, $3, $4, $5, $6, Int32(width), Int32(height)) }
             guard let image else { break }
             sr_context_draw_image(context, image, SrRect(CGRect(origin: .zero, size: size)))
             sr_release(UnsafeMutableRawPointer(image))

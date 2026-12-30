@@ -118,6 +118,10 @@ SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
 SR_API SrImage *sr_image_copy_with_scale(const SrImage *, double scale);  // shares the pixels
 SR_API SrImage *sr_image_copy_from_display_p3(const SrImage *);  // its pixels were Display P3 values: now the same colours in sRGB
+// A mesh gradient, as in SwiftUI: colours at the crossings of a grid whose lines can bend. `points` has ten numbers for each crossing, row by row:
+// its place, then the points that its lines leave it towards on the left, up, right and down, all from 0 to 1. `colors` has four numbers each,
+// red, green, blue and alpha, or Oklab's three and alpha if `perceptual`, with alpha multiplied in; so has `background`, which shows outside the mesh.
+SR_API SrImage *sr_image_create_mesh(int32_t columns, int32_t rows, const float *points, const float *colors, const float *background, bool smooth, bool perceptual, int32_t width, int32_t height);
 SR_API SrImage *sr_image_create_from_picture(const SrPicture *, SrSize size, double scale, bool opaque);
 SR_API int32_t sr_image_pixel_width(const SrImage *);
 SR_API int32_t sr_image_pixel_height(const SrImage *);

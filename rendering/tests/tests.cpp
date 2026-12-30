@@ -3267,6 +3267,44 @@ static void own_memory() {
     sr_release(plain);
     sr_release(root);
 }
+// Mesh gradients, as in SwiftUI
+static void mesh() {
+    // Straight lines between the crossings, which `bend` moves
+    auto draw = [](int side, double low, double high, double bend, const std::vector<float> &colors, const float *back, bool perceptual) {
+        std::vector<float> points;
+        const double step = (high - low) / (side - 1);
+        for (int i = 0; i < side * side; i++) {
+            const int x = i % side, y = i / side;
+            const bool inner = x > 0 && x < side - 1 && y > 0 && y < side - 1;
+            const double px = low + step * x + (inner ? bend * std::sin(i * 2.) : 0), py = low + step * y + (inner ? bend * std::cos(i * 3.) : 0);
+            for (double v : {px, py, px - step / 3, py, px, py - step / 3, px + step / 3, py, px, py + step / 3}) points.push_back((float)v);
+        }
+        std::vector<uint8_t> pixels(101 * 101 * 4);
+        SrImage *image = sr_image_create_mesh(side, side, points.data(), colors.data(), back, true, perceptual, 101, 101);
+        CHECK(image && sr_image_read_rgba(image, pixels.data(), 404, true));
+        sr_release(image);
+        return pixels;
+    };
+    const float clear[4] = {}, blue[4] = {0, 0, 1, 1};
+    const std::vector<float> across = {0, 0, 0, 1, 1, 1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 1}, half(16, .5f), oklab = {0, 0, 0, 1, 1, 0, 0, 1, 0, 0, 0, 1, 1, 0, 0, 1};
+    auto a = draw(2, 0, 1, 0, across, clear, false);
+    bool right = true;
+    for (int y = 0; y < 101; y++) for (int x = 0; x < 101; x++) for (int c = 0; c < 4; c++) right &= std::abs(a[(size_t)(y * 101 + x) * 4 + (size_t)c] - (c == 3 ? 255 : (x + .5) / 101 * 255)) < 1.1;
+    CHECK(right);
+    a = draw(2, .3, .7, 0, half, clear, false);
+    CHECK(a[(10 * 101 + 10) * 4 + 3] == 0 && a[(50 * 101 + 50) * 4] == 128 && a[(50 * 101 + 50) * 4 + 3] == 128);
+    a = draw(2, .3, .7, 0, half, blue, false);
+    CHECK(a[(10 * 101 + 10) * 4] == 0 && a[(10 * 101 + 10) * 4 + 2] == 255 && a[(10 * 101 + 10) * 4 + 3] == 255);
+    // Half of Oklab's lightness is an eighth of the light, a gray of 99.
+    a = draw(2, 0, 1, 0, oklab, clear, true);
+    CHECK(std::abs(a[(50 * 101 + 50) * 4] - 99) < 2 && a[(50 * 101 + 100) * 4] > 250 && std::abs(a[(50 * 101 + 50) * 4 + 2] - 99) < 2);
+    // No pixel falls between two pieces, however the lines bend.
+    a = draw(5, 0, 1, .12, std::vector<float>(100, 1), clear, false);
+    right = true;
+    for (uint8_t v : a) right &= v == 255;
+    CHECK(right);
+    CHECK(!sr_image_create_mesh(1, 2, across.data(), across.data(), clear, true, false, 10, 10));
+}
 // A soft mask over the whole of a page that is mostly empty: only what is there gets masked, copied and cleared.
 static void masked_parts() {
     const int w = 600, h = 1600;
@@ -3403,6 +3441,7 @@ int main() {
     caps_without_middle();
     tall_frames();
     masked_parts();
+    mesh();
     plus_darker();
     smaller_pictures();
     faint_groups();
