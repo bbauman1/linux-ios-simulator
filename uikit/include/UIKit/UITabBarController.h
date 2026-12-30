@@ -27,6 +27,11 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
 @protocol UITabBarDelegate <NSObject>
 @optional
 - (void)tabBar:(UITabBar *)tabBar didSelectItem:(UITabBarItem *)item;
+// Rearranging the items of a bar isn't there yet, so nothing calls these.
+- (void)tabBar:(UITabBar *)tabBar willBeginCustomizingItems:(NSArray<UITabBarItem *> *)items NS_SWIFT_NAME(tabBar(_:willBeginCustomizing:));
+- (void)tabBar:(UITabBar *)tabBar didBeginCustomizingItems:(NSArray<UITabBarItem *> *)items NS_SWIFT_NAME(tabBar(_:didBeginCustomizing:));
+- (void)tabBar:(UITabBar *)tabBar willEndCustomizingItems:(NSArray<UITabBarItem *> *)items changed:(BOOL)changed NS_SWIFT_NAME(tabBar(_:willEndCustomizing:changed:));
+- (void)tabBar:(UITabBar *)tabBar didEndCustomizingItems:(NSArray<UITabBarItem *> *)items changed:(BOOL)changed NS_SWIFT_NAME(tabBar(_:didEndCustomizing:changed:));
 @end
 @interface UITabBar : UIView
 @property(nullable, nonatomic, weak) id<UITabBarDelegate> delegate;
