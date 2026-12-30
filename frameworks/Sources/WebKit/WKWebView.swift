@@ -273,7 +273,7 @@ import FoundationNetworking
   private func ask(_ action: WKNavigationAction, _ then: @escaping (Bool) -> Void) {
     guard let d = navigationDelegate else { then(true); return }
     var asked = false
-    d.webView(self, decidePolicyFor: action, preferences: configuration.defaultWebpagePreferences) { policy, _ in
+    d._decide(self, action, configuration.defaultWebpagePreferences) { policy, _ in
       precondition(!asked, "Completion handler passed to -[WKNavigationDelegate webView:decidePolicyForNavigationAction:preferences:decisionHandler:] was called more than once"); asked = true
       if policy == .download { d.webView(self, navigationAction: action, didBecome: WKDownload(action.request)) }
       then(policy == .allow)
@@ -348,7 +348,7 @@ import FoundationNetworking
     case "Page.windowOpen":
       guard let u = outside(p["url"] as? String ?? "") else { return }
       let c = configuration.copy() as! WKWebViewConfiguration
-      if let new = uiDelegate?.webView(self, createWebViewWith: c, for: WKNavigationAction(source: here(), target: nil, type: .linkActivated, request: URLRequest(url: u)), windowFeatures: WKWindowFeatures()) { new.load(URLRequest(url: u)) }
+      if let new = uiDelegate?._newWindow(self, c, WKNavigationAction(source: here(), target: nil, type: .linkActivated, request: URLRequest(url: u))) { new.load(URLRequest(url: u)) }
     case "Page.javascriptDialogOpening": dialog(p)
     case "Runtime.bindingCalled": if p["name"] as? String == "_tapsimPost", let s = p["payload"] as? String, let m = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any] { posted(m) }
     case "Inspector.targetCrashed": navigationDelegate?.webViewWebContentProcessDidTerminate(self)
@@ -416,7 +416,7 @@ import FoundationNetworking
       guard isMain, isPage, !(300..<400).contains(status.intValue), let r = HTTPURLResponse(url: u, statusCode: status.intValue, httpVersion: "HTTP/1.1", headerFields: headers), let d = navigationDelegate else { send("Fetch.continueRequest", ["requestId": id]); return }
       let mime = r.mimeType ?? "text/html", canShow = mime.hasPrefix("text/") || mime.hasPrefix("image/") || mime.hasPrefix("video/") || mime.hasPrefix("audio/") || ["application/json", "application/pdf", "application/xhtml+xml", "application/xml", "application/javascript"].contains(mime)
       let response = WKNavigationResponse(isForMainFrame: true, response: r, canShow: canShow)
-      d.webView(self, decidePolicyFor: response) { [self] policy in
+      d._decide(self, response) { [self] policy in
         if policy == .allow { send("Fetch.continueRequest", ["requestId": id]); return }
         send("Fetch.failRequest", ["requestId": id, "errorReason": "Aborted"])
         if policy == .download { d.webView(self, navigationResponse: response, didBecome: WKDownload(request)) }
@@ -480,9 +480,9 @@ import FoundationNetworking
     func answer(_ ok: Bool, _ text: String? = nil) { send("Page.handleJavaScriptDialog", text.map { ["accept": ok, "promptText": $0] } ?? ["accept": ok]) }
     guard let d = uiDelegate else { answer(false); return }
     switch p["type"] as? String {
-    case "alert": d.webView(self, runJavaScriptAlertPanelWithMessage: text, initiatedByFrame: frame) { answer(true) }
-    case "confirm": d.webView(self, runJavaScriptConfirmPanelWithMessage: text, initiatedByFrame: frame) { answer($0) }
-    case "prompt": d.webView(self, runJavaScriptTextInputPanelWithPrompt: text, defaultText: p["defaultPrompt"] as? String, initiatedByFrame: frame) { answer($0 != nil, $0) }
+    case "alert": d._alert(self, text, frame) { answer(true) }
+    case "confirm": d._confirm(self, text, frame) { answer($0) }
+    case "prompt": d._prompt(self, text, p["defaultPrompt"] as? String, frame) { answer($0 != nil, $0) }
     default: answer(true)
     }
   }

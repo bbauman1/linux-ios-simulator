@@ -499,7 +499,7 @@ public final class Planner {
         }
 
         // Any header in the target can be included by its name alone.
-        if settings.bool("USE_HEADERMAP", default: true), !target.headers.isEmpty {
+        if settings.bool("USE_HEADERMAP", default: true), !target.headers.isEmpty || !target.projectHeaders.isEmpty {
             var entries: [String: String] = [:]
             let hasModule = target.kind.isFramework && layout.wrapper != nil && settings.bool("DEFINES_MODULE")
             for header in target.headers {
@@ -513,6 +513,7 @@ public final class Planner {
                     if header.visibility != .project { entries["\(target.productName)/\(name)"] = header.path }
                 }
             }
+            for path in target.projectHeaders where entries[path.lastPathComponent] == nil { entries[path.lastPathComponent] = path }
             let path = layout.intermediates.appending(path: target.name + ".hmap")
             try Files.writeIfChanged(HeaderMap.data(entries), to: path)
             result.internal.append("-I" + path)

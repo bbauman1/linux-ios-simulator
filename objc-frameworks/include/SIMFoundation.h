@@ -163,6 +163,31 @@ static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid()
 #else
 #include <SimDarwin/Darwin.h>
 #endif
+// Apple's compiler knows __nonnull as an older spelling of _Nonnull. In glibc it is a macro with another meaning, so all of its headers that use it come first.
+#include <aio.h>
+#include <dirent.h>
+#include <dlfcn.h>
+#include <execinfo.h>
+#include <fcntl.h>
+#include <ftw.h>
+#include <mqueue.h>
+#include <pwd.h>
+#include <semaphore.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <sys/resource.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/time.h>
+#include <time.h>
+#include <utime.h>
+#include <wchar.h>
+#undef __nonnull
+#define __nonnull _Nonnull
 #endif
 #ifdef __cplusplus
 // Apple's C++ library brings these along with others; Linux's doesn't.

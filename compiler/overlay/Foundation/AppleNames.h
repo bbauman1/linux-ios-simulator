@@ -212,6 +212,10 @@ NS_ASSUME_NONNULL_BEGIN
 @interface NSObject (AppleDebugDescription)
 @property(readonly, copy) NSString *debugDescription;
 @end
+@interface NSObject (NSErrorRecoveryAttempting)
+- (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex;
+- (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(nullable id)delegate didRecoverSelector:(nullable SEL)didRecoverSelector contextInfo:(nullable void *)contextInfo;
+@end
 typedef NSString *NSFileAttributeKey;
 typedef NSString *NSFileProtectionType;
 FOUNDATION_EXPORT NSFileAttributeKey const NSFileProtectionKey;

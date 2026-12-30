@@ -27,10 +27,12 @@ public struct WKError: CustomNSError, Hashable, Sendable {
 // MARK: Navigation
 
 public enum WKNavigationType: Int, Sendable { case linkActivated = 0, formSubmitted, backForward, reload, formResubmitted, other = -1 }
+#if !SIM_OBJC_RUNTIME // else in compiler/overlay/WebKit
 public enum WKNavigationActionPolicy: Int, Sendable { case cancel = 0, allow, download }
 public enum WKNavigationResponsePolicy: Int, Sendable { case cancel = 0, allow, download }
 public enum WKPermissionDecision: Int, Sendable { case prompt = 0, grant, deny }
 public enum WKMediaCaptureType: Int, Sendable { case camera = 0, microphone, cameraAndMicrophone }
+#endif
 
 @MainActor @preconcurrency public final class WKNavigation: NSObject { public var effectiveContentMode: WKWebpagePreferences.ContentMode { .mobile } }
 @MainActor @preconcurrency open class WKFrameInfo: NSObject {
@@ -68,6 +70,7 @@ public enum WKMediaCaptureType: Int, Sendable { case camera = 0, microphone, cam
 }
 
 /// Linux Foundation has no authentication that a delegate can answer here, so pages use what the system trusts.
+#if !SIM_OBJC_RUNTIME // else in compiler/overlay/WebKit, where every method is optional
 @MainActor @preconcurrency public protocol WKNavigationDelegate: NSObjectProtocol {
   func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy) -> Void)
   func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, preferences: WKWebpagePreferences, decisionHandler: @escaping @MainActor @Sendable (WKNavigationActionPolicy, WKWebpagePreferences) -> Void)
@@ -115,6 +118,7 @@ extension WKNavigationDelegate {
   public func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {}
   public func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {}
 }
+#endif
 /// Downloads don't start here: a navigation that becomes one is cancelled.
 @MainActor @preconcurrency open class WKDownload: NSObject {
   public private(set) var originalRequest: URLRequest?
@@ -137,6 +141,7 @@ extension WKDownloadDelegate {
 @MainActor @preconcurrency open class WKWindowFeatures: NSObject { public var menuBarVisibility: NSNumber?, statusBarVisibility: NSNumber?, toolbarsVisibility: NSNumber?, allowsResizing: NSNumber?, x: NSNumber?, y: NSNumber?, width: NSNumber?, height: NSNumber? }
 /// The link under a finger. Nothing here shows a page's own menus yet, so the methods about them aren't called.
 @MainActor @preconcurrency open class WKContextMenuElementInfo: NSObject { public internal(set) var linkURL: URL? }
+#if !SIM_OBJC_RUNTIME
 @MainActor @preconcurrency public protocol WKUIDelegate: NSObjectProtocol {
   func webView(_ webView: WKWebView, contextMenuConfigurationForElement elementInfo: WKContextMenuElementInfo, completionHandler: @escaping @MainActor @Sendable (UIContextMenuConfiguration?) -> Void)
   func webView(_ webView: WKWebView, contextMenuWillPresentForElement elementInfo: WKContextMenuElementInfo)
@@ -172,6 +177,55 @@ extension WKUIDelegate {
   public func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo) async -> Bool { false }
   public func webView(_ webView: WKWebView, runJavaScriptTextInputPanelWithPrompt prompt: String, defaultText: String?, initiatedByFrame frame: WKFrameInfo) async -> String? { nil }
   public func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping @MainActor @Sendable (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
+}
+#endif
+// What a web view asks its delegates, and what happens when they don't answer
+extension WKNavigationDelegate {
+  func _decide(_ web: WKWebView, _ action: WKNavigationAction, _ preferences: WKWebpagePreferences, _ then: @escaping @MainActor @Sendable (WKNavigationActionPolicy, WKWebpagePreferences) -> Void) {
+    #if SIM_OBJC_RUNTIME
+    if webView?(web, decidePolicyFor: action, preferences: preferences, decisionHandler: then) != nil { return }
+    if webView?(web, decidePolicyFor: action, decisionHandler: { then($0, preferences) }) == nil { then(.allow, preferences) }
+    #else
+    webView(web, decidePolicyFor: action, preferences: preferences, decisionHandler: then)
+    #endif
+  }
+  func _decide(_ web: WKWebView, _ response: WKNavigationResponse, _ then: @escaping @MainActor @Sendable (WKNavigationResponsePolicy) -> Void) {
+    #if SIM_OBJC_RUNTIME
+    if webView?(web, decidePolicyFor: response, decisionHandler: then) == nil { then(.allow) }
+    #else
+    webView(web, decidePolicyFor: response, decisionHandler: then)
+    #endif
+  }
+}
+extension WKUIDelegate {
+  func _alert(_ web: WKWebView, _ text: String, _ frame: WKFrameInfo, _ then: @escaping @MainActor @Sendable () -> Void) {
+    #if SIM_OBJC_RUNTIME
+    if webView?(web, runJavaScriptAlertPanelWithMessage: text, initiatedByFrame: frame, completionHandler: then) == nil { then() }
+    #else
+    webView(web, runJavaScriptAlertPanelWithMessage: text, initiatedByFrame: frame, completionHandler: then)
+    #endif
+  }
+  func _confirm(_ web: WKWebView, _ text: String, _ frame: WKFrameInfo, _ then: @escaping @MainActor @Sendable (Bool) -> Void) {
+    #if SIM_OBJC_RUNTIME
+    if webView?(web, runJavaScriptConfirmPanelWithMessage: text, initiatedByFrame: frame, completionHandler: then) == nil { then(false) }
+    #else
+    webView(web, runJavaScriptConfirmPanelWithMessage: text, initiatedByFrame: frame, completionHandler: then)
+    #endif
+  }
+  func _prompt(_ web: WKWebView, _ text: String, _ known: String?, _ frame: WKFrameInfo, _ then: @escaping @MainActor @Sendable (String?) -> Void) {
+    #if SIM_OBJC_RUNTIME
+    if webView?(web, runJavaScriptTextInputPanelWithPrompt: text, defaultText: known, initiatedByFrame: frame, completionHandler: then) == nil { then(nil) }
+    #else
+    webView(web, runJavaScriptTextInputPanelWithPrompt: text, defaultText: known, initiatedByFrame: frame, completionHandler: then)
+    #endif
+  }
+  func _newWindow(_ web: WKWebView, _ c: WKWebViewConfiguration, _ action: WKNavigationAction) -> WKWebView? {
+    #if SIM_OBJC_RUNTIME
+    webView?(web, createWebViewWith: c, for: action, windowFeatures: WKWindowFeatures()) ?? nil
+    #else
+    webView(web, createWebViewWith: c, for: action, windowFeatures: WKWindowFeatures())
+    #endif
+  }
 }
 
 // MARK: Settings
