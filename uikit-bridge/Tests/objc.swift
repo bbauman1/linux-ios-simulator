@@ -96,6 +96,31 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check((make() as NSError).code, 3)
         check(ProcessInfo().processName.isEmpty, false)
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
+        // Work on a thread of its own, from a class of the main actor
+        let page = Loader(); page.go(); for _ in 0..<100 where page.log.count < 2 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
+        check(page.log, ["background", "main 7"])
+        let reader = Reader(), activities = ActivityDelegate(), activity = NSUserActivity(activityType: "reading"); activities.screen = reader; reader.userActivity = activity
+        activities.restore(activity) { $0?.forEach { $0.restoreUserActivityState(activity) } }
+        check(reader.restored + (reader.userActivity?.activityType ?? ""), "readingreading")
         print("objc: passed")
     }
+}
+class Loader: UIViewController {
+    nonisolated(unsafe) var log: [String] = []
+    func go() { performSelector(inBackground: #selector(load), with: nil) }
+    @objc func load() { log.append(Thread.isMainThread ? "main" : "background"); performSelector(onMainThread: #selector(show(_:)), with: 7, waitUntilDone: false) }
+    @objc func show(_ n: NSNumber) { log.append((Thread.isMainThread ? "main " : "background ") + "\(n)") }
+}
+
+// Activities: the names an app delegate and a screen use
+final class Reader: UIViewController {
+    var restored = ""
+    override func restoreUserActivityState(_ activity: NSUserActivity) { super.restoreUserActivityState(activity); restored = activity.activityType }
+}
+class ActivityDelegate: UIResponder, UIApplicationDelegate {
+    var screen: Reader?
+    func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([UIUserActivityRestoring]?) -> Void) -> Bool {
+        restore(userActivity, restorationHandler); return true
+    }
+    func restore(_ activity: NSUserActivity, _ handler: ([UIUserActivityRestoring]?) -> Void) { handler(screen.map { [$0] }) }
 }
