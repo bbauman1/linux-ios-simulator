@@ -49,6 +49,7 @@ final class PageView: UIView {
 @preconcurrency @MainActor open class PDFView: UIView, UIScrollViewDelegate {
   private let scroll = UIScrollView(), content = UIView()
   private var frames: [CGRect] = [], shown: [Int: PageView] = [:], laidOut: CGSize?, lastPage = -1, observer: (any NSObjectProtocol)?, single = 0
+  var finder: NSObject?  // see Find.swift
 
   open weak var delegate: (any PDFViewDelegate)?
   open var document: PDFDocument? {
