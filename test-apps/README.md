@@ -142,6 +142,12 @@ overlay on iOS 18.0. `scripts/capture_alignment.sh` writes `alignment-probe/refe
 `shader-probe/reference/iphone16-ios18.0/shaders-<light|dark>.png`. A `colorEffect` whose shader doesn't exist leaves the
 text "Missing" as it is.
 
+## Paths
+
+`path-probe` records the points of paths that Core Graphics, UIKit and SwiftUI make on iOS 18.0, also trimmed ones. They decide
+how dashes fall and what a progress ring shows. `scripts/capture_path.sh` writes
+`path-probe/reference/iphone16-ios18.0/path-probe.json`.
+
 ## flow.json
 
 `scenarios` each start from a fresh install, with optional launch `args`. An optional `devices` list, such as `["ios27"]`,

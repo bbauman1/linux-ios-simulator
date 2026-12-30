@@ -187,7 +187,17 @@ void sr_path_close(SrPath *p) { if (p) p->b.close(); }
 void sr_path_add_rect(SrPath *p, SrRect r) { if (p) p->b.addRect(sk(r)); }
 void sr_path_add_ellipse(SrPath *p, SrRect r) { if (p) p->b.addOval(sk(r)); }
 void sr_path_add_rounded_rect(SrPath *p, SrRect r, double rx, double ry) {
-    if (p) p->b.addRRect(SkRRect::MakeRectXY(sk(r), (float)rx, (float)ry));
+    if (!p) return;
+    // From the middle of the right side, as Core Graphics does. The lines stay when they have no length. Dashes and trimming show it.
+    const SkRect k = sk(r).makeSorted();
+    const float x = std::clamp((float)rx, 0.f, k.width() / 2), y = std::clamp((float)ry, 0.f, k.height() / 2), w = SK_ScalarRoot2Over2;
+    if (!(x > 0) || !(y > 0)) { p->b.addRect(k); return; }
+    p->b.moveTo(k.fRight, k.centerY());
+    p->b.lineTo(k.fRight, k.fBottom - y).conicTo({k.fRight, k.fBottom}, {k.fRight - x, k.fBottom}, w);
+    p->b.lineTo(k.fLeft + x, k.fBottom).conicTo({k.fLeft, k.fBottom}, {k.fLeft, k.fBottom - y}, w);
+    p->b.lineTo(k.fLeft, k.fTop + y).conicTo({k.fLeft, k.fTop}, {k.fLeft + x, k.fTop}, w);
+    p->b.lineTo(k.fRight - x, k.fTop).conicTo({k.fRight, k.fTop}, {k.fRight, k.fTop + y}, w);
+    p->b.close();
 }
 void sr_path_add_corner_rect(SrPath *p, SrRect r, double radius, uint32_t mask, SrCornerCurve curve) {
     if (p) add_corner_rect(p->b, sk(r), radius, mask, curve);
