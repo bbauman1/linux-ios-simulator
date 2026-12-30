@@ -37,7 +37,7 @@ final class RenderTextEngine: TextEngine {
     /// A laid-out text, to be released by the caller.
     func layout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
         let layout = plainLayout(text, width: width, lines: lines)
-        guard text.avoidsOrphans, width != nil, sr_text_layout_line_count(layout) > 1, let moved = pushingWordsDown(text, layout) else { return layout }
+        guard text.avoidsOrphans, width != nil, sr_text_layout_line_count(layout) == 2, let moved = pushingWordsDown(text, layout) else { return layout }
         let new = plainLayout(moved, width: width, lines: lines)
         guard sr_text_layout_line_count(new) == sr_text_layout_line_count(layout) else { sr_release(UnsafeMutableRawPointer(new)); return layout }
         sr_release(UnsafeMutableRawPointer(layout))

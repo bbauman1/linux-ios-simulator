@@ -4,7 +4,7 @@ import Foundation
 @MainActor public protocol TextRenderer: Animatable {
     func draw(layout: Text.Layout, in context: inout GraphicsContext)
     func sizeThatFits(proposal: ProposedViewSize, text: TextProxy) -> CGSize
-    /// Nothing here cuts drawings off, so this changes nothing.
+    /// Nothing here cuts drawings off. On iOS 18 it moves the drawing up and to the leading side, as Apple's does.
     var displayPadding: EdgeInsets { get }
 }
 extension TextRenderer {
@@ -163,7 +163,11 @@ extension TextItem {
         renderer.draw(layout: Text.Layout(storage: .init(engine.placement(text, size: rect.size))), in: &graphics)
         var nodes = recording.nodes, count = 0
         GraphicsContext.number(&nodes) { count += 1; return context.host.itemID(self.id, count) }
-        for index in nodes.indices { nodes[index].animation = .use(nil) }
+        let padding = renderer.displayPadding
+        for index in nodes.indices {
+            nodes[index].animation = .use(nil)
+            if env.systemVersion < 26 { nodes[index].frame.origin.x -= padding.leading; nodes[index].frame.origin.y -= padding.top }
+        }
         return nodes
     }
 }

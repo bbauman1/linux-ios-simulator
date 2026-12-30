@@ -439,6 +439,13 @@ import Foundation
             }
             sr_context_save(context)
             sr_context_clip_path(context, path, drawing.evenOdd)
+            var size = size
+            if case .image = paint, stroked != nil {
+                // The first tile starts at the outer corner of a line. Measured on iOS 18.0 and 27.2.
+                let bounds = sr_path_bounds(path)
+                sr_context_translate(context, bounds.origin.x, bounds.origin.y)
+                size = CGSize(width: bounds.size.width, height: bounds.size.height)
+            }
             gradient(paint, size, context)
             sr_context_restore(context)
         }

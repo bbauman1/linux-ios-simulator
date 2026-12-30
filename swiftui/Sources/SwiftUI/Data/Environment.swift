@@ -3,10 +3,7 @@ import Foundation
 public protocol EnvironmentKey {
     associatedtype Value
     static var defaultValue: Value { get }
-    /// The value where nobody set one. Keys that follow a UIKit trait read it here.
-    static func _unsetValue(in environment: EnvironmentValues) -> Value
 }
-extension EnvironmentKey { public static func _unsetValue(in environment: EnvironmentValues) -> Value { defaultValue } }
 
 private final class EnvironmentID: @unchecked Sendable {
     static let shared = EnvironmentID()
@@ -24,7 +21,7 @@ public struct EnvironmentValues: CustomStringConvertible {
 
     public subscript<K: EnvironmentKey>(key: K.Type) -> K.Value {
         get {
-            guard let value = values[ObjectIdentifier(key)] else { return K._unsetValue(in: self) }
+            guard let value = values[ObjectIdentifier(key)] else { return K.defaultValue }
             return value as! K.Value
         }
         set {

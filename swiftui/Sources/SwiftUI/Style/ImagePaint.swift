@@ -11,9 +11,16 @@ public struct ImagePaint: ShapeStyle, PaintableStyle {
     }
     func paint(in env: EnvironmentValues) -> Paint {
         MainActor.assumeIsolated {
-            let env = env.withoutForeground
+            // The image has the color around it, unless that is made of an image itself.
+            var env = env.isPaintingImage ? env.withoutForeground : env
+            env.isPaintingImage = true
             guard let found = Text(image).resolve(in: env).runs.lazy.compactMap(\.image).first else { return .color(Color.clear.resolve(in: env)) }
-            return .image(found, part: sourceRect, scale: scale, opacity: 1)
+            var part = sourceRect
+            if case .system(let request) = found.source, let ink = env.editing?.host.symbolMetrics(request)?.outline {
+                // Symbols are tiled without the room that they otherwise have around them. Measured on iOS 18.0 and 27.2.
+                part = CGRect(x: ink.minX + part.minX * ink.width, y: ink.minY + part.minY * ink.height, width: part.width * ink.width, height: part.height * ink.height)
+            }
+            return .image(found, part: part, scale: scale, opacity: 1)
         }
     }
 }
@@ -22,3 +29,5 @@ extension ShapeStyle where Self == ImagePaint {
         ImagePaint(image: image, sourceRect: sourceRect, scale: scale)
     }
 }
+private struct PaintsImageKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { fileprivate var isPaintingImage: Bool { get { self[PaintsImageKey.self] } set { self[PaintsImageKey.self] = newValue } } }
