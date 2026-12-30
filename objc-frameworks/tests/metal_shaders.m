@@ -130,6 +130,7 @@ constant uint Kinds = 3;\n\
 constexpr sampler smooth_(filter::linear, address::repeat);\n\
 constant float2x2 turn = float2x2(0.6, -0.8, 0.8, 0.6);\n\
 enum Kind : uint { plain, dashed, dotted };\n\
+struct Own { float2 at; float F; float K; };\n\
 struct Style { packed_float3 tint; float width; float4 extra; uint kind; };\n\
 struct O { float4 position [[position]]; float2 uv; uint style [[flat]]; };\n\
 vertex O floor_(uint id [[vertex_id]], uint n [[instance_id]]) { O o; float2 p = float2(id & 1, id >> 1) * 2 - 1; float w = 1.3 + p.y; o.position = float4(p.x * (1 + 0.2 * n), p.y * 0.9 * w + 0.1 * p.x, (0.3 + 0.1 * n + 0.2 * p.x) * w, w); o.uv = p * 3.1 + float(n) * 0.3; o.style = n; return o; }\n\
@@ -143,7 +144,7 @@ static float4 work(O in, constant Style *styles, texture2d<float> t, texture2d_a
   else if (part == 2) { if (in.uv.y > 0) c.rgb *= 0.5; c.rg += shade(in.uv, d); }\n\
   else if (part == 3) { c = float4(all.sample(smooth_, in.uv, uint(in.style))) * 0.5 + sky.sample(smooth_, normalize(float3(in.uv, 0.7))) * 0.5; if (in.uv.x > 1.5) return c * 0.3; }\n\
   else { float4 p = float4(in.uv, 0, 1); float2 q = in.uv; p.xy *= turn; q *= turn; c = part == 4 ? t.sample(smooth_, p.xy) * float4(half4(half3(half4(half2(q), 1, 1)), 1)) : styles[2].extra; if (length(in.uv) < 0.4) discard_fragment(); }\n\
-  vector_float2 V = in.uv; float F = 0; int n = 0; for (float k = 0; n++ < 9 && k < V.x * 2; k++) { F += float(k++) * 0.1; if (in.uv.y > 1) F += 0.05 * --k + 0.02 * k++; if (F > 1.5) break; } c.g = fract(c.g + F);\n\
+  vector_float2 V = in.uv; float F = 0; int n = 0; for (float k = 0; n++ < 9 && k < V.x * 2; k++) { F += float(k++) * 0.1; if (in.uv.y > 1) F += 0.05 * --k + 0.02 * k++; if (F > 1.5) break; } c.g = fract(c.g + F); Own I; I.at = V * 0.1; I.F = F; I.K = in.uv.y > 0 ? 0.2 : 0.1; c.r = fract(c.r + I.at.y * I.K + I.F);\n\
   if (dim) c.rgb *= 0.5;\n\
   if (striped && fract(in.uv.y) < share) c.b = 1;\n\
   return c; }\n\

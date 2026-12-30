@@ -1866,8 +1866,8 @@ def discards(text):
     return "".join(ts)
 
 
-# Names of tapsim_metal_wide.h that shaders give to things of their own
-TAKEN = {"F", "I", "U", "B", "V", "K", "Mat", "Array", "Rows", "of", "at", "put", "make", "plain", "only", "both", "sized", "most", "ranked"}
+# Types of tapsim_metal_wide.h whose names shaders give to things of their own
+TAKEN = {"F", "I", "U", "B", "V", "K", "Mat", "Array", "Rows"}
 
 
 def eight(text):
@@ -1900,7 +1900,7 @@ def eight(text):
         elif m:
             kind = f"Mat<{m[3]}, {m[4]}>" if m[4] else f"V<{base[m[2]]}, {m[3]}>" if m[3] else base[m[2]]
             out.append(f"Array<{kind}>" if m[1] == "tm_Array_" else kind)
-        elif t in TAKEN and ts[solid(ts, i - 1, -1)] not in (".", "->"):
+        elif t in TAKEN:
             out.append(t + "_own")
         elif t == "tm_make":
             out.append("make")
