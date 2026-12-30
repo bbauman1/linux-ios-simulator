@@ -69,6 +69,8 @@ private final class Allocator: NSObject, MPSImageAllocator, @unchecked Sendable 
 open class MPSImage: NSObject {
   public let device: any MTLDevice, texture: any MTLTexture, featureChannels: Int, numberOfImages: Int, parent: MPSImage?
   open var label: String? { didSet { texture.label = label } }
+  /// The run of a dropout that made it
+  var dropped: UInt64 = 0
   open var width: Int { texture.width }
   open var height: Int { texture.height }
   open var textureType: MTLTextureType { texture.textureType }

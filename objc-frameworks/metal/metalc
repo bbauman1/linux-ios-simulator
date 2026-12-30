@@ -1781,7 +1781,7 @@ class Library:
                 + NO_BODY + "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
                 + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)
                 + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const TMSpan *given, volatile int *done, float *colors, uint8_t *live, bool quads) {{\n'
-                f"  const TMSpan s = *given;\n  const f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  constexpr int targets = {targets};\n{self.prepare(words)}{before}" + square +
+                f"  TMSpan s = *given;\n  f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  if (s.count < 8) {{ const f8 last = lane * 0.f + (float)(s.count - 1); lane = lane < last ? lane : last; s.count = 8; }}\n  constexpr int targets = {targets};\n{self.prepare(words)}{before}" + square +
                 "  for (int i = *done; i + 8 <= s.count; i += 8) {\n    *done = i;\n    uint64_t some;\n    memcpy(&some, live + i, 8);\n    if (!some) { *done = i + 8; continue; }\n"
                 + ("    tm_gone = 0;\n" if gone else "") +
                 "    const float y = s.y + .5f;\n    const f8 dx = lane + (float)i, x = lane + (float)(s.x + i) + .5f, iw = s.w + s.wX * dx, u = 1 / iw;\n"
