@@ -55,6 +55,13 @@
    "sha": "0955d9b9bd204ba21fbbb28ce4663d4acbc1b6a8",
    "title": "Say why an app crashed",
    "since": 1798641299.6740704
+  },
+  {
+   "pr": 415,
+   "branch": "rendering/engine",
+   "sha": "1616a22a4cd994a8b3e8c606e4c9824a7e1f361a",
+   "title": "Draw soft Metal pictures from some of their rows, and masks only where they matter",
+   "since": 1798641328.5494146
   }
  ],
  "refused": {},
