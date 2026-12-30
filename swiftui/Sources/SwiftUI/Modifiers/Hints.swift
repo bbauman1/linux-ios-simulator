@@ -70,7 +70,7 @@ public struct MatchedGeometryProperties: OptionSet, Sendable {
     public init(rawValue: UInt32) { self.rawValue = rawValue }
     public static let position = Self(rawValue: 1), size = Self(rawValue: 2), frame = Self(rawValue: 3)
 }
-public struct ContainerBackgroundPlacement: Hashable, Sendable { let name: String; public static let widget = Self(name: "widget"), navigation = Self(name: "navigation"), tabView = Self(name: "tabView") }
+public struct ContainerBackgroundPlacement: Hashable, Sendable { let name: String; public static let widget = Self(name: "widget"), navigation = Self(name: "navigation"), tabView = Self(name: "tabView"), subscriptionStore = Self(name: "subscriptionStore"), subscriptionStoreHeader = Self(name: "subscriptionStoreHeader"), subscriptionStoreFullHeight = Self(name: "subscriptionStoreFullHeight") }
 public struct KeyPress: Sendable {
     public enum Result: Sendable { case handled, ignored }
     public struct Phases: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let down = Self(rawValue: 1), `repeat` = Self(rawValue: 2), up = Self(rawValue: 4), all = Self(rawValue: 7) }

@@ -24,6 +24,19 @@ extension UIBarButtonItem {
 extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
 extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
 public func UIGraphicsBeginImageContext(_ size: CGSize) { UIGraphicsBeginImageContextWithOptions(size, true, 1) }
+extension UIGraphicsPDFRenderer {
+    public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: @escaping (UIGraphicsPDFRendererContext) -> Void) throws {
+        try pdfData(actions: actions).write(to: url, options: .atomic)
+    }
+}
+/// The data gets the file when the context ends.
+public func UIGraphicsBeginPDFContextToData(_ data: NSMutableData, _ bounds: CGRect, _ documentInfo: [AnyHashable: Any]?) {
+    let info = documentInfo.map { _dict($0, { _any($0.base)! }, { _any($0) ?? so_null() }) }
+    so_begin_pdf(Unmanaged.passRetained(data).toOpaque(), { data, bytes, length in
+        let target = Unmanaged<NSMutableData>.fromOpaque(data).takeRetainedValue()
+        target.setData(bytes.map { Data(bytes: $0, count: length) } ?? Data())
+    }, _c4(bounds), info)
+}
 extension UIImage {
     /// Drawn right away. `ciImage` is always nil, as for images that have a cgImage on iOS.
     public convenience init(ciImage: CIImage, scale: CGFloat = 1, orientation: UIImage.Orientation = .up) {

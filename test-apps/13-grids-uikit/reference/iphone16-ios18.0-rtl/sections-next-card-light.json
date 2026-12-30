@@ -1,0 +1,923 @@
+{
+ "role": "application",
+ "label": "GridsUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Sections",
+           "value": null,
+           "frame": [
+            0,
+            53.667,
+            393,
+            44
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "Sections",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              162,
+              65.333,
+              69.333,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "scrollView",
+                 "label": null,
+                 "identifier": "sections",
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  393,
+                  852
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    97.667,
+                    393,
+                    44.0
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "Cards",
+                     "identifier": "header-0",
+                     "value": null,
+                     "frame": [
+                      16,
+                      97.667,
+                      361,
+                      44.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "scrollView",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    149.667,
+                    361,
+                    140
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      389,
+                      149.667,
+                      280,
+                      140
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "0",
+                       "identifier": "card-0",
+                       "value": null,
+                       "frame": [
+                        389,
+                        149.667,
+                        280,
+                        140
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      97,
+                      149.667,
+                      280,
+                      140
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "1",
+                       "identifier": "card-1",
+                       "value": null,
+                       "frame": [
+                        97,
+                        149.667,
+                        280,
+                        140
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      -195,
+                      149.667,
+                      280,
+                      140
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "2",
+                       "identifier": "card-2",
+                       "value": null,
+                       "frame": [
+                        -195,
+                        149.667,
+                        280,
+                        140
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    313.667,
+                    393,
+                    44
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "Three Columns",
+                     "identifier": "header-1",
+                     "value": null,
+                     "frame": [
+                      16,
+                      313.667,
+                      361,
+                      44
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    264.667,
+                    365.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "0",
+                     "identifier": "tile-0",
+                     "value": null,
+                     "frame": [
+                      264.667,
+                      365.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    258.667,
+                    359.667,
+                    22,
+                    22
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "!",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      258.667,
+                      359.667,
+                      22,
+                      22
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    140.333,
+                    365.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "1",
+                     "identifier": "tile-1",
+                     "value": null,
+                     "frame": [
+                      140.333,
+                      365.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    365.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "2",
+                     "identifier": "tile-2",
+                     "value": null,
+                     "frame": [
+                      16,
+                      365.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    264.667,
+                    477.667,
+                    112.333,
+                    100.0
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "3",
+                     "identifier": "tile-3",
+                     "value": null,
+                     "frame": [
+                      264.667,
+                      477.667,
+                      112.333,
+                      100.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    140.333,
+                    477.667,
+                    112.333,
+                    100.0
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "4",
+                     "identifier": "tile-4",
+                     "value": null,
+                     "frame": [
+                      140.333,
+                      477.667,
+                      112.333,
+                      100.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    134.333,
+                    471.667,
+                    22,
+                    22
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "!",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      134.333,
+                      471.667,
+                      22,
+                      22
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    477.667,
+                    112.333,
+                    100.0
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "5",
+                     "identifier": "tile-5",
+                     "value": null,
+                     "frame": [
+                      16,
+                      477.667,
+                      112.333,
+                      100.0
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    264.667,
+                    589.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "6",
+                     "identifier": "tile-6",
+                     "value": null,
+                     "frame": [
+                      264.667,
+                      589.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    140.333,
+                    589.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "7",
+                     "identifier": "tile-7",
+                     "value": null,
+                     "frame": [
+                      140.333,
+                      589.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    589.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "8",
+                     "identifier": "tile-8",
+                     "value": null,
+                     "frame": [
+                      16,
+                      589.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    10,
+                    583.667,
+                    22,
+                    22
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "!",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      10,
+                      583.667,
+                      22,
+                      22
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    264.667,
+                    701.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "9",
+                     "identifier": "tile-9",
+                     "value": null,
+                     "frame": [
+                      264.667,
+                      701.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    140.333,
+                    701.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "10",
+                     "identifier": "tile-10",
+                     "value": null,
+                     "frame": [
+                      140.333,
+                      701.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    701.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "11",
+                     "identifier": "tile-11",
+                     "value": null,
+                     "frame": [
+                      16,
+                      701.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    264.667,
+                    813.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "12",
+                     "identifier": "tile-12",
+                     "value": null,
+                     "frame": [
+                      264.667,
+                      813.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    258.667,
+                    807.667,
+                    22,
+                    22
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "!",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      258.667,
+                      807.667,
+                      22,
+                      22
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    140.333,
+                    813.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "13",
+                     "identifier": "tile-13",
+                     "value": null,
+                     "frame": [
+                      140.333,
+                      813.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    16,
+                    813.667,
+                    112.333,
+                    100
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": "14",
+                     "identifier": "tile-14",
+                     "value": null,
+                     "frame": [
+                      16,
+                      813.667,
+                      112.333,
+                      100
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "scrollIndicator",
+                   "label": "Vertical scroll bar, 3 pages",
+                   "identifier": null,
+                   "value": "0%",
+                   "frame": [
+                    3,
+                    97.667,
+                    30,
+                    707.667
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      3,
+                      100.667,
+                      3,
+                      285.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "scrollIndicator",
+                   "label": "Horizontal scroll bar, 1 page",
+                   "identifier": null,
+                   "value": "100%",
+                   "frame": [
+                    49.333,
+                    819,
+                    294.333,
+                    30
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      52.333,
+                      846,
+                      288.333,
+                      3
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "scrollIndicator",
+                   "label": "Vertical scroll bar, 3 pages",
+                   "identifier": null,
+                   "value": "0%",
+                   "frame": [
+                    3,
+                    97.667,
+                    30,
+                    707.667
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      3,
+                      100.667,
+                      3,
+                      285.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "scrollIndicator",
+                   "label": "Horizontal scroll bar, 1 page",
+                   "identifier": null,
+                   "value": "100%",
+                   "frame": [
+                    49.333,
+                    819,
+                    294.333,
+                    30
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      52.333,
+                      846,
+                      288.333,
+                      3
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

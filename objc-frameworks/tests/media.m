@@ -20,6 +20,14 @@ static BOOL near(int a, int b) { return abs(a - b) <= 2; }
 static BOOL is(const uint8_t *p, int a, int b, int c, int d) { return near(p[0], a) && near(p[1], b) && near(p[2], c) && near(p[3], d); }
 
 int RunRuntimeTests(void), RunWebKitTests(void);
+@interface Listener : NSObject <AVSpeechSynthesizerDelegate>
+@property(nonatomic) NSMutableString *log;
+@end
+@implementation Listener
+- (instancetype)init { if (self = [super init]) _log = [NSMutableString new]; return self; }
+- (void)speechSynthesizer:(AVSpeechSynthesizer *)s didStartSpeechUtterance:(AVSpeechUtterance *)u { [_log appendFormat:@"start %@, ", u.speechString]; }
+- (void)speechSynthesizer:(AVSpeechSynthesizer *)s didFinishSpeechUtterance:(AVSpeechUtterance *)u { [_log appendFormat:@"end %@, ", u.speechString]; }
+@end
 int main(void) {
   @autoreleasepool {
     CHECK(!RunRuntimeTests());
@@ -85,6 +93,9 @@ int main(void) {
     CIImage *both = [blue imageByCompositingOverImage:red];
     CHECK(CGRectEqualToRect(both.extent, CGRectMake(0, 0, 5, 4)));
     CIContext *context = [CIContext contextWithOptions:nil];
+    uint8_t raw[16] = {0};
+    [context render:[[CIImage imageWithColor:[CIColor colorWithRed:1 green:0.2 blue:0]] imageByCroppingToRect:CGRectMake(0, 0, 2, 2)] toBitmap:raw rowBytes:8 bounds:CGRectMake(0, 0, 2, 2) format:kCIFormatBGRA8 colorSpace:NULL];
+    CHECK(raw[4] == 0 && raw[5] == 51 && raw[6] == 255 && raw[7] == 255);
     [context render:both toCVPixelBuffer:b];
     uint8_t *base = CVPixelBufferGetBaseAddress(b);
     size_t row = CVPixelBufferGetBytesPerRow(b);
@@ -118,6 +129,54 @@ int main(void) {
     CHECK(vImageBoxConvolve_ARGB8888(&from, &to, NULL, 0, 0, 2, 2, NULL, kvImageEdgeExtend) == kvImageInvalidKernelSize);
     int16_t swap[16] = {0, 256, 0, 0, 256, 0, 0, 0, 0, 0, 128, 0, 0, 0, 0, 256};
     CHECK(!vImageMatrixMultiply_ARGB8888(&from, &to, swap, 256, NULL, NULL, 0) && is(out + 8, 100, 200, 10, 255));
+
+    AVAudioSession *sound = AVAudioSession.sharedInstance;
+    [sound setCategory:AVAudioSessionCategoryPlayAndRecord error:NULL];
+    CHECK([sound.currentRoute.outputs[0].portType isEqual:AVAudioSessionPortBuiltInReceiver]);
+    CHECK([sound overrideOutputAudioPort:AVAudioSessionPortOverrideSpeaker error:NULL] && [sound.currentRoute.outputs[0].portType isEqual:AVAudioSessionPortBuiltInSpeaker]);
+    [sound overrideOutputAudioPort:AVAudioSessionPortOverrideNone error:NULL];
+    [sound setCategory:AVAudioSessionCategorySoloAmbient error:NULL];
+    Listener *listener = [Listener new];
+    AVSpeechSynthesizer *voice = [AVSpeechSynthesizer new];
+    voice.delegate = listener;
+    AVSpeechUtterance *quick = [AVSpeechUtterance speechUtteranceWithString:@"hi"], *slow = [AVSpeechUtterance speechUtteranceWithString:@"This one is cut off before its end."];
+    quick.voice = [AVSpeechSynthesisVoice voiceWithLanguage:@"en"];
+    [voice speakUtterance:quick]; [voice speakUtterance:slow];
+    CHECK(voice.isSpeaking && [quick.voice.language isEqual:@"en-US"]);
+    [NSRunLoop.currentRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.5]];
+    CHECK([listener.log isEqual:@"start hi, end hi, start This one is cut off before its end., "]);
+    CHECK([voice stopSpeakingAtBoundary:AVSpeechBoundaryImmediate] && !voice.isSpeaking);
+
+    uint8_t grey[9] = {0, 0, 0, 0, 90, 0, 0, 0, 0}, grey2[9], wide[36] = {0};
+    vImage_Buffer g = {grey, 3, 3, 3}, g2 = {grey2, 3, 3, 3}, chunky = {wide, 3, 3, 12};
+    CHECK(!vImageBoxConvolve_Planar8(&g, &g2, NULL, 0, 0, 3, 3, 0, kvImageEdgeExtend) && grey2[0] == 10 && grey2[4] == 10);
+    CHECK(!vImageMax_Planar8(&g, &g2, NULL, 0, 0, 1, 3, 0) && grey2[3] == 90 && grey2[5] == 90 && grey2[1] == 0);
+    CHECK(!vImagePremultiplyData_Planar8(&g, &g, &g2, 0) && grey2[4] == 32);
+    const vImage_Buffer *planes[2] = {&g, &g}; void *into[2] = {wide + 1, wide + 3};
+    CHECK(!vImageConvert_PlanarToChunky8(planes, into, 2, 4, 3, 3, 12, 0) && wide[17] == 90 && wide[19] == 90 && wide[16] == 0);
+    vImagePixelCount count[256], *counts[4] = {NULL, count, NULL, NULL};
+    CHECK(!vImageHistogramCalculation_ARGB8888(&chunky, counts, 0) && count[90] == 1 && count[0] == 8);
+    uint8_t bgra[4] = {255, 0, 132, 7}, bgra2[4]; uint16_t packed = 0;
+    vImage_Buffer b1 = {bgra, 1, 1, 4}, b2 = {bgra2, 1, 1, 4}, b16 = {&packed, 1, 1, 2};
+    CHECK(!vImageConvert_BGRA8888toRGB565(&b1, &b16, 0) && packed == (16 << 11 | 31) && !vImageConvert_RGB565toBGRA8888(200, &b16, &b2, 0) && bgra2[0] == 255 && bgra2[1] == 0 && bgra2[2] == 132 && bgra2[3] == 200);
+    vImage_Buffer made;
+    CHECK(!vImageBuffer_Init(&made, 5, 7, 32, 0) && made.rowBytes >= 28 && made.height == 5 && made.width == 7);
+    free(made.data);
+
+    float re[8], im[8], loud[8];
+    DSPSplitComplex z = {re, im};
+    DSPComplex wave[8];
+    for (int i = 0; i < 16; i++) ((float *)wave)[i] = 1 + cosf(2 * M_PI * 3 * i / 16) + (i % 2 ? -0.5 : 0.5);
+    vDSP_ctoz(wave, 2, &z, 1, 8);
+    FFTSetup fft = vDSP_create_fftsetup(5, kFFTRadix2);
+    vDSP_fft_zrip(fft, &z, 1, 4, kFFTDirection_Forward);
+    vDSP_zvabs(&z, 1, loud, 1, 8);
+    CHECK(fabsf(re[0] - 32) < 1e-3 && fabsf(im[0] - 16) < 1e-3 && fabsf(loud[3] - 16) < 1e-3 && loud[2] < 1e-3 && loud[5] < 1e-3);
+    vDSP_fft_zrip(fft, &z, 1, 4, kFFTDirection_Inverse);
+    CHECK(fabsf(re[0] / 32 - wave[0].real) < 1e-4 && fabsf(im[7] / 32 - wave[7].imag) < 1e-4);
+    vDSP_destroy_fftsetup(fft);
+    vDSP_hann_window(re, 8, vDSP_HANN_DENORM);
+    CHECK(re[0] == 0 && fabsf(re[4] - 1) < 1e-6 && fabsf(re[2] - 0.5) < 1e-6);
 
     uint8_t half[4] = {128, 100, 50, 0}, back[4];
     vImage_Buffer px = {half, 1, 1, 4}, px2 = {back, 1, 1, 4};

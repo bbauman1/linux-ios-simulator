@@ -435,6 +435,8 @@ UITextRange *SIMTextRange(NSRange r);
 @property(nonatomic, weak) NSTextStorage *simStorage;
 // In the container's coordinates
 - (CGRect)simCaretAt:(NSUInteger)index;
+/// Where the attachment at an index is shown, in its container.
+- (CGRect)simAttachmentFrame:(NSUInteger)index room:(NSTextAttachment *)attachment;
 - (NSRange)simWordAt:(NSUInteger)index;
 - (NSUInteger)simIndexAt:(CGPoint)point in:(NSTextContainer *)container;
 @end
@@ -505,4 +507,22 @@ static const CGFloat kIndexWidth = 15;
 @property(nonatomic, copy) void (^picked)(NSInteger index);
 @property(nonatomic, strong) UIColor *rest, *touched;
 - (void)remake;
+@end
+@class NSTextAttachmentViewProvider;
+/// An empty attachment that takes the place of one that a view shows.
+extern NSTextAttachment *SIMRoomForView(NSTextAttachmentViewProvider *provider, NSDictionary *attributes, NSTextContainer *_Nullable container);
+
+#pragma mark Right to left
+extern BOOL SIMAppIsRightToLeft(void);
+@interface UIView (SIMRightToLeft)
+@property(nonatomic, readonly) BOOL simRTL;
+/// For views that place their parts by hand, counting from the left. Runs `layout`, then mirrors the subviews that it placed
+/// if the view goes from right to left. Subviews that the app placed stay where they are.
+- (void)simMirrored:(void (NS_NOESCAPE ^)(void))layout;
+/// A distance to the right, turned into one towards the trailing side.
+- (CGFloat)simTrailing:(CGFloat)x;
+/// A place across the view, counted from the leading side.
+- (CGFloat)simAcross:(CGFloat)x;
+/// Mirrors parts that sit inside another part, right after they were placed. Call it on the part that holds them.
+- (void)simMirrorParts:(NSArray<UIView *> *)parts;
 @end
