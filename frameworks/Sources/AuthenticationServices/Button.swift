@@ -7,6 +7,7 @@ open class ASAuthorizationAppleIDButton: UIControl {
     public var title: String { switch self { case .signIn: "Sign in with Apple"; case .continue: "Continue with Apple"; case .signUp: "Sign up with Apple" } } }
   public enum Style: Int, Sendable { case white, whiteOutline, black }
   private let label = UILabel()
+  private var fontSize: CGFloat = 0
   open var cornerRadius: CGFloat = 6 { didSet { layer.cornerRadius = cornerRadius } }
   public convenience init() { self.init(type: .default, style: .black) }
   public convenience init(type: ButtonType, style: Style) { self.init(authorizationButtonType: type, authorizationButtonStyle: style) }
@@ -23,7 +24,9 @@ open class ASAuthorizationAppleIDButton: UIControl {
   open override var intrinsicContentSize: CGSize { CGSize(width: 210, height: 30) }
   open override func layoutSubviews() {
     super.layoutSubviews()
-    label.font = .systemFont(ofSize: min(bounds.height * 0.43, 32), weight: .medium)
+    // A new font asks for another layout, so only when the size is another.
+    let size = min(bounds.height * 0.43, 32)
+    if size != fontSize { fontSize = size; label.font = .systemFont(ofSize: size, weight: .medium) }
     label.frame = bounds
   }
   open override var isHighlighted: Bool { didSet { alpha = isHighlighted ? 0.6 : 1 } }
