@@ -92,6 +92,8 @@ import Foundation
     public var opacity = 1.0
     /// In the node's own coordinates.
     public var clip: Path?
+    /// The clip only cuts the drawing. What it hides shows elsewhere, so touches still count there.
+    var clipLetsTouchesIn = false
     /// From `matchedGeometryEffect`.
     public var match: MatchKey?
     public var clipsEvenOdd = false
@@ -168,6 +170,8 @@ import Foundation
         }
     }
     public var onPress: ((Bool) -> Void)?
+    /// Whether a finger that came down here is still on the screen. It only watches, whoever else takes the touch. Scrolling ends it.
+    var onTouch: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5
     /// Set where a drag may only follow the long press. Runs when the finger lifts without one.
@@ -387,7 +391,7 @@ extension RenderNode {
     @MainActor public func hitTest(_ point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)]? {
         guard allowsHitTesting, opacity > 0 else { return nil }
         let local = untransformed(point) - frame.origin
-        if let clip, !clip.contains(local) { return nil }
+        if let clip, !clipLetsTouchesIn, !clip.contains(local) { return nil }
         if let touchArea, !touchArea.contains(local) { return nil }
         func mine() -> [(interaction: Interaction, unit: CGPoint)] {
             interaction.map { [($0, CGPoint(x: frame.width > 0 ? local.x / frame.width : 0, y: frame.height > 0 ? local.y / frame.height : 0))] } ?? []

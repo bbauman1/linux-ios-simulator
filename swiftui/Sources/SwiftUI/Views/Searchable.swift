@@ -155,6 +155,7 @@ struct SearchField: View {
         if case .folding(let folded) = look { fold = folded }
         return HStack(spacing: floats ? 8 + 2 / 3 : 7 + 1 / 3) {
             Image(systemName: "magnifyingglass").font(.system(size: 17, weight: .semibold)).frame(width: 20 + 2 / 3).accessibilityHidden(true)
+                .opacity(look == .tabBar ? 0 : 1)  // the tab bar brings its own
             TextFieldBody(prompt: search.prompt, isSecure: false, text: search.text)
                 .accessible { $0.role = "searchField"; $0.label = "Search" }
             if !search.text.wrappedValue.isEmpty {
