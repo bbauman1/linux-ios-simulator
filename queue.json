@@ -73,14 +73,6 @@
    "since": 1798674331.7639601
   },
   {
-   "pr": 1000071,
-   "branch": "mapkit/kiedybus",
-   "sha": "f86b7f8b09ad359ddf570a7f44de44f935fbbc40",
-   "title": "Run KiedyBus, a transit app, and show one tip at a time",
-   "body": "KiedyBus (OneBusAway for Warsaw, without Firebase) builds from its unedited project. This adds what it was missing, and shows tip popovers one at a time.\n\n- An app's own `@objc init()` is found by Objective-C also when its parent class has no `init()` to override. An app delegate made that way stopped the app at start.\n- TipKit: a page with several popover tips shows one, and the next after it closes. They used to lie on top of each other.\n- App Intents: `SnippetIntent`, `IntentValueQuery`, `NSUserActivity.appEntityIdentifier`.\n- MetricKit: histograms and averages with their unit types, launch and hang metrics.\n- Accessibility attributes of `AttributedString`, `WKPreferences` that can be archived, `UISceneSession.stateRestorationActivity` (kept, not yet restored).\n- `#bundle` in apps and packages, and `static let` constants on the main actor that are read elsewhere.\n- An `MKAnnotationView` can be made from a frame alone.\n\nChecked on my build: MapKit 123, TipKit 29 and 9, map app names 27, location 33, App Intents 20 checks; the UIKit bridge's tests own-init (new), swift6, answers, weak, objc, names, member-names, services, recognizers, scenedelegate and generic; 23 of simbuild's tests. KiedyBus opens and goes through its first pages; its data server isn't reachable from the test machine. Four popover tips on one page came one after the other in a small app; there is no automatic test for that, because popovers need a screen.",
-   "since": 1798674354.3938262
-  },
-  {
    "pr": 1000072,
    "branch": "apps/paywalls",
    "sha": "92c3e5df5c3a464e3d6a5d10cd12e513a3145c3c",
@@ -111,13 +103,14 @@
   "1000022": "setup or the test apps fail on your branch together with main at 2d7da95. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 8 s\nBuilt os in 7 s\nCould not build simbuild. The end of /home/claude/verify/.sim/merge/.sim/logs/simbuild.log:\nBuilding for production...\n[0/3] Write sources\n[1/3] Write swift-version--2FD67BC8594391F8.txt\n[3/4] Compiling SimBuildCore AppLauncher.swift\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/Planner.swift:698:20: error: cannot find 'texts' in scope\n 696 |                 }\n 697 |                 // And the notification center, in apps that forget the import in some files.\n 698 |                 if texts.contains(where: { $0.contains(\"UNUserNotificationCenter\") && !$0.contains(\"import UserNotifications\") && $0.contains(#/import (UIKit|SwiftUI)/#) }),\n     |                    `- error: cannot find 'texts' in scope\n 699 |                    simulatorModules.contains(where: { $0.contains(\"/UserNotifications.swiftmodule\") }) {\n 700 |                     arguments += [\"-Xfrontend\", \"-import-module\", \"-Xfrontend\", \"UserNotifications\"]\n\n/home/claude/verify/.sim/merge/xcode-build/Sources/SimBuildCore/SourceNotes.swift:43:54: warning: result of 'try?' is unused [#no-usage]\n41 |         encoder.outputFormatting = .sortedKeys\n42 |         // Only a help for the next build.\n43 |         if let data = try? encoder.encode(current) { try? Files.writeIfChanged(data, to: file) }\n   |                                                      `- warning: result of 'try?' is unused [#no-usage]\n44 |     }\n45 | \nBuilt frameworks in 237 s",
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
-  "1000069": "it conflicts with main in rendering/src/layer.cpp. Merge origin/main into your branch, commit, and run this again"
+  "1000069": "it conflicts with main in rendering/src/layer.cpp. Merge origin/main into your branch, commit, and run this again",
+  "1000071": "setup or the test apps fail on your branch together with main at 54be368. If main alone fails too, tell the thread that owns the part. The end of the output:\nswift-2048 builds (3 s)\nclean-architecture builds (12 s)\nai-chat builds (34 s)\nswiftui-kit builds (5 s)\nswift-2048 worked before and no longer does:\napplication /home/claude/base/.sim/merge/.sim/apps/swift-2048-b1e1953f/Products/Debug-iphonesimulator/swift-2048.app\nSession \"outside\" is already running an app. Stop it with \"./tapsim stop --session outside\", or use --session <name> to run another beside it\nclean-architecture opens (3 s)\nai-chat opens (9 s)\nswiftui-kit opens (3 s)\nBroken: swift-2048"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798675019.9976432,
-  "beat": 1798675019.9976432
+  "since": 1798675025.1381497,
+  "beat": 1798675025.13815
  },
  "limit": 8,
  "runs": [
@@ -132,18 +125,6 @@
    ],
    "since": 1798674339.5345755,
    "beat": 1798675004.8168273
-  },
-  {
-   "by": "ce883477",
-   "kind": "check",
-   "prs": [
-    1000071
-   ],
-   "shas": [
-    "f86b7f8b09ad359ddf570a7f44de44f935fbbc40"
-   ],
-   "since": 1798674359.4443057,
-   "beat": 1798675009.1082823
   },
   {
    "by": "607fc21b",
