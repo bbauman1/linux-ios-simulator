@@ -129,7 +129,8 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
 }
 - (CGRect)insideOf:(UIView *)v { return (CGRect){v.bounds.origin, [self placeOf:v].size}; }
 - (UIEdgeInsets)solvedSafe:(UIView *)v {
-  if (v == _root) return v.safeAreaInsets;
+  // A class with its own answer keeps it, as the one that holds a UIKit view between SwiftUI's bars.
+  if (v == _root || [v methodForSelector:@selector(safeAreaInsets)] != [UIView instanceMethodForSelector:@selector(safeAreaInsets)]) return v.safeAreaInsets;
   return [v simSafeAreaAt:[self placeOf:v] in:[self insideOf:v.superview] with:[self solvedSafe:v.superview]];
 }
 - (UIEdgeInsets)solvedMargins:(UIView *)v {

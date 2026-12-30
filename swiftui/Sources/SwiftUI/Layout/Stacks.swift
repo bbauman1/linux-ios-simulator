@@ -35,9 +35,10 @@ struct StackSolver {
                 let flexibility = Dictionary(uniqueKeysWithValues: group.map {
                     ($0, group.count == 1 ? 0 : subviews[$0].sizeThatFits(offer(.infinity))[axis] - least[$0])
                 })
-                let order = group.sorted { (flexibility[$0]!, $0) < (flexibility[$1]!, $1) }
+                let order = group.sorted { (flexibility[$0]!, -least[$0], $0) < (flexibility[$1]!, -least[$1], $1) }
                 for (position, index) in order.enumerated() {
-                    let share = max(0, budget / CGFloat(order.count - position))
+                    // A child that can't be as small as its share is offered what it needs, so that what fills it fits (offers-list, K).
+                    let share = max(0, budget / CGFloat(order.count - position), least[index])
                     proposals[index] = offer(share)
                     let taken = subviews[index].sizeThatFits(proposals[index])[axis]
                     budget -= taken

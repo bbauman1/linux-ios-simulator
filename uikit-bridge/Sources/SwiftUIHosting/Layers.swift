@@ -82,7 +82,14 @@ private extension Path {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
     /// SwiftUI's bars count for the view inside, which UIKit doesn't know of.
     private var covered: UIEdgeInsets?
-    override var safeAreaInsets: UIEdgeInsets { covered ?? super.safeAreaInsets }
+    /// Without bars, a view that is still sliding in from outside of the screen has at most the screen's own edges.
+    override var safeAreaInsets: UIEdgeInsets {
+        if let covered { return covered }
+        let own = super.safeAreaInsets, most = window?.safeAreaInsets ?? .zero
+        return UIEdgeInsets(top: min(own.top, most.top), left: min(own.left, most.left), bottom: min(own.bottom, most.bottom), right: min(own.right, most.right))
+    }
+    /// What the view inside was last told. It changes with the place, which UIKit doesn't look at when only a superview moves.
+    private var told: UIEdgeInsets?
     func move(to p: EmbeddedPlace) {
         // Without the part that is cut off, which `safeAreaInsets` of the view inside puts back.
         let shown = p.visible.intersection(p.frame), cuts = shown != p.frame && !p.visible.contains(p.frame)
@@ -93,7 +100,9 @@ private extension Path {
                                 bottom: max(0, e.bottom - (p.frame.maxY - area.maxY)), right: max(0, (end ? e.leading : e.trailing) - (p.frame.maxX - area.maxX)))
         }
         if frame != area { _simPlace(self, area) }
-        if reach != covered { covered = reach; _simSafeAreaChanged(self) }
+        covered = reach
+        let insets = safeAreaInsets
+        if insets != told { told = insets; _simSafeAreaChanged(self) }
         let inside = p.frame.offsetBy(dx: -area.minX, dy: -area.minY)
         if inner.superview !== self { addSubview(inner) }
         if inner.frame != inside { _simPlace(inner, inside) }

@@ -436,8 +436,23 @@ static UIView *Auto(UIView *parent, UIView *v) {
   [parent addSubview:v];
   return v;
 }
+@interface OwnEdges : UIView @end
+@implementation OwnEdges
+- (UIEdgeInsets)safeAreaInsets { return UIEdgeInsetsMake(5, 0, 10, 0); }
+@end
 static void TestAutoLayout(NSString *dir) {
   UIView *root = FreshRoot();
+  // Layout guides follow what a class says about its edges, also where the view is off the screen.
+  UIView *own = [[OwnEdges alloc] initWithFrame:CGRectMake(0, 1200, 200, 300)], *in = [[UIView alloc] initWithFrame:own.bounds];
+  [root addSubview:own]; [own addSubview:in];
+  UIView *whole = Auto(in, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [whole.topAnchor constraintEqualToAnchor:in.safeAreaLayoutGuide.topAnchor], [whole.bottomAnchor constraintEqualToAnchor:in.safeAreaLayoutGuide.bottomAnchor],
+    [whole.leadingAnchor constraintEqualToAnchor:in.leadingAnchor], [whole.trailingAnchor constraintEqualToAnchor:in.trailingAnchor],
+  ]];
+  SIMHostAdvance(0);
+  FRAME(whole, 0, 5, 200, 285);
+  [own removeFromSuperview];
   UIView *a = Auto(root, [UIView new]), *b = Auto(a, [UIView new]);
   NSLayoutConstraint *h = [a.heightAnchor constraintEqualToConstant:100];
   [NSLayoutConstraint activateConstraints:@[
