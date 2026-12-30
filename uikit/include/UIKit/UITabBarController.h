@@ -70,7 +70,7 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @property(nullable, nonatomic, readonly, weak) UITabGroup *parent;
 @property(nullable, nonatomic, strong) id userInfo;
-/// For the sidebar of an iPad, which doesn't exist here.
+/// Kept.
 @property(nullable, nonatomic, copy) NSString *subtitle;
 @property(nonatomic) UITabPlacement preferredPlacement;
 @property(nonatomic) BOOL allowsHiding;
@@ -107,7 +107,7 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 /// An animation of the app's own between two tabs, as with navigation controllers; nil for none. Asked for every change of tab.
 - (nullable id<UIViewControllerAnimatedTransitioning>)tabBarController:(UITabBarController *)tabBarController animationControllerForTransitionFromViewController:(UIViewController *)fromVC toViewController:(UIViewController *)toVC NS_SWIFT_NAME(tabBarController(_:animationControllerForTransitionFrom:to:));
 - (nullable id<UIViewControllerInteractiveTransitioning>)tabBarController:(UITabBarController *)tabBarController interactionControllerForAnimationController:(id<UIViewControllerAnimatedTransitioning>)animationController NS_SWIFT_NAME(tabBarController(_:interactionControllerFor:));
-- (UIInterfaceOrientation)tabBarControllerPreferredInterfaceOrientationForPresentation:(UITabBarController *)tabBarController;
+- (UIInterfaceOrientation)tabBarControllerPreferredInterfaceOrientationForPresentation:(UITabBarController *)tabBarController NS_SWIFT_NAME(tabBarControllerPreferredInterfaceOrientationForPresentation(_:));
 - (UIInterfaceOrientationMask)tabBarControllerSupportedInterfaceOrientations:(UITabBarController *)tabBarController NS_SWIFT_NAME(tabBarControllerSupportedInterfaceOrientations(_:));
 // Nor is there a More screen in which to rearrange tabs.
 - (void)tabBarController:(UITabBarController *)tabBarController willBeginCustomizingViewControllers:(NSArray<__kindof UIViewController *> *)viewControllers NS_SWIFT_NAME(tabBarController(_:willBeginCustomizing:));
@@ -115,7 +115,7 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 - (void)tabBarController:(UITabBarController *)tabBarController didEndCustomizingViewControllers:(NSArray<__kindof UIViewController *> *)viewControllers changed:(BOOL)changed NS_SWIFT_NAME(tabBarController(_:didEndCustomizing:changed:));
 @end
 typedef NS_ENUM(NSInteger, UITabBarControllerMode) { UITabBarControllerModeAutomatic, UITabBarControllerModeTabBar, UITabBarControllerModeTabSidebar };
-/// Kept: a phone never shows it.
+/// The list of tabs beside the page, in a wide window and with `mode` `.tabSidebar`. A phone never shows it.
 @interface UITabBarControllerSidebar : NSObject
 @property(nonatomic, getter=isHidden) BOOL hidden;
 @end

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Build the test apps, run each flow.json in Apple's iOS Simulator, and save reference output.
 
-Usage: scripts/capture.py [--device ios27|ios18] [--app SUBSTRING] [--no-build] [--shot NAME]... [--rtl | --landscape]
+Usage: scripts/capture.py [--device ios27|ios18|ipad27|ipad18] [--app SUBSTRING] [--no-build] [--shot NAME]... [--light] [--rtl | --landscape]
+
+With --light, dark appearance is left out.
 
 With --shot, only the scenarios that take one of the named shots run, and other captures are kept.
 
@@ -10,6 +12,8 @@ The output goes to <app>/reference/<device>-rtl. Fixed positions are mirrored to
 
 With --landscape, the apps with a flow-landscape.json run that flow on a simulator that is already turned on its side, in
 light appearance and without clips. They are built apart, with a setting that lets them turn. Output: <device>-landscape.
+
+The iPads run only the apps whose flow asks for them under "devices". With --device ipad18, an app without such a list runs too.
 
 Each "shot" writes <app>/reference/<device>/<shot>-<light|dark>.png and a matching .json with the
 accessibility tree: role, label, identifier, value, frame [x, y, w, h] in points, children.
@@ -22,7 +26,10 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 DEVICES = {
     "ios27": ("SimRef iPhone 17 iOS 27.2", "iphone17-ios27.2"),
     "ios18": ("SimRef iPhone 16 iOS 18.0", "iphone16-ios18.0"),
+    "ipad27": ("SimRef iPad Pro 11 iOS 27.2", "ipadpro11-ios27.2"),
+    "ipad18": ("SimRef iPad Pro 11 iOS 18.0", "ipadpro11-ios18.0"),
 }
+PHONES = ["ios27", "ios18"]
 
 def run(*cmd, check=True):
     p = subprocess.run([str(c) for c in cmd], capture_output=True, text=True)
@@ -57,7 +64,7 @@ class StepFailed(Exception): pass
 RTL_ARGS = ["-AppleTextDirection", "YES", "-NSForceRightToLeftWritingDirection", "YES"]
 
 class Runner:
-    def __init__(self, udid, rtl=False, still=False): self.udid, self.clip, self.rtl, self.still = udid, None, rtl, still
+    def __init__(self, udid, rtl=False, still=False, is27=False): self.udid, self.clip, self.rtl, self.still, self.is27 = udid, None, rtl, still, is27
     def sim(self, *a, check=True): return run("xcrun", "simctl", *a, check=check)
     def axe(self, *a): return run("axe", *a, "--udid", self.udid)
 
@@ -86,7 +93,7 @@ class Runner:
             print(f"  WARNING: {path.name} never settled")
         tmp.rename(path)
         roots = [tree(n) for n in json.loads(self.axe("describe-ui"))]
-        path.with_suffix(".json").write_text(json.dumps(roots[0], indent=1, ensure_ascii=False) + "\n")
+        path.with_suffix(".json").write_text(json.dumps(roots[0], ensure_ascii=False, separators=(",", ":")) + "\n")
 
     def find(self, key, text):
         """The visible match for an identifier or label, preferring controls over plain text."""
@@ -148,7 +155,9 @@ class Runner:
             if mode == "light":
                 data = pathlib.Path(self.sim("get_app_container", self.udid, self.bundle, "data").strip())
                 (out / value).write_bytes((data / "Documents" / value).read_bytes())
-        elif kind == "tapAt": self.axe("tap", "-x", self.x(value[0]), "-y", value[1])
+        elif kind == "tapAt":
+            value = step.get("tapAt27", value) if self.is27 else value
+            if value: self.axe("tap", "-x", self.x(value[0]), "-y", value[1])
         elif kind == "type": self.axe("type", value)
         elif kind == "keys":  # taps the on-screen keyboard, which "type" would hide
             for key in value: self.tap("AXLabel", {" ": "space", "\n": "return"}.get(key, key))
@@ -171,6 +180,7 @@ def main():
     ap.add_argument("--app", default="")
     ap.add_argument("--no-build", action="store_true")
     ap.add_argument("--shot", action="append", default=[])
+    ap.add_argument("--light", action="store_true")
     turned = ap.add_mutually_exclusive_group()
     turned.add_argument("--rtl", action="store_true")
     turned.add_argument("--landscape", action="store_true")
@@ -189,16 +199,17 @@ def main():
                 "ARCHS=arm64", *turns, "build", "-quiet")
             print("built", app.name, flush=True)
         with ThreadPoolExecutor(3) as pool: list(pool.map(build, apps))
-    keys = args.device or list(DEVICES)
+    wanted = {k for a in apps for k in json.loads((a / flow_name).read_text()).get("devices", PHONES)}
+    keys = args.device or [k for k in DEVICES if k in wanted]
     if len(keys) > 1:  # one process per simulator
         procs = [subprocess.Popen([sys.executable, __file__, "--no-build", "--app", args.app, "--device", k,
-                                   *(a for s in args.shot for a in ("--shot", s)), *([f"-{variant}"] if variant else [])]) for k in keys]
+                                   *(a for s in args.shot for a in ("--shot", s)), *([f"-{variant}"] if variant else []), *(["--light"] if args.light else [])]) for k in keys]
         sys.exit(max(p.wait() for p in procs))
     failures = []
     for key in keys:
         name, folder = DEVICES[key]
         dev, rt = find_device(name)
-        r = Runner(dev["udid"], args.rtl, bool(variant))
+        r = Runner(dev["udid"], args.rtl, bool(variant), "27" in key)
         folder += variant
         if dev["state"] != "Booted": r.sim("boot", r.udid)
         r.sim("bootstatus", r.udid, "-b")
@@ -213,20 +224,20 @@ def main():
             bundle = f"dev.simref.{proj}"
             product = builds / app.name / "Build/Products/Debug-iphonesimulator" / f"{proj}.app"
             flow, out = json.loads((app / flow_name).read_text()), app / "reference" / folder
-            if key not in flow.get("devices", DEVICES): continue
+            if key not in flow.get("devices", args.device or PHONES): continue
             out.mkdir(parents=True, exist_ok=True)
             scenarios = [s for s in flow["scenarios"] if not args.shot or any(x.get("shot", x.get("record")) in args.shot for x in s["steps"])]
             if not scenarios: continue
             if not args.shot:
                 for old in out.iterdir(): old.unlink()
             print(key, app.name, flush=True)
-            for mode in ("light",) if variant else ("light", "dark"):
+            for mode in ("light",) if variant or args.light else ("light", "dark"):
                 r.sim("ui", r.udid, "appearance", mode)
                 for scenario in scenarios:
                     r.sim("uninstall", r.udid, bundle, check=False)  # fresh state every time
                     r.sim("install", r.udid, product)
                     r.launch(bundle, scenario.get("args", []))
-                    if args.landscape and r.width < 500: sys.exit("The app is upright. Turn the simulator on its side first.")
+                    if args.landscape and r.width < r.size[1]: sys.exit("The app is upright. Turn the simulator on its side first.")
                     try:
                         skip = False
                         for s in scenario["steps"]:
@@ -244,7 +255,7 @@ def main():
             xcode = run("xcodebuild", "-version").split("\n")
             (out / "device.json").write_text(json.dumps({
                 "device": dev["deviceTypeIdentifier"].split(".")[-1], "iOS": rt["version"], "iOSBuild": rt["buildversion"],
-                "xcode": xcode[0], "xcodeBuild": xcode[1].split()[-1], "sizePoints": r.size, "scale": 3,
+                "xcode": xcode[0], "xcodeBuild": xcode[1].split()[-1], "sizePoints": r.size, "scale": 2 if key.startswith("ipad") else 3,
                 "locale": "en_US", **({"launchArguments": RTL_ARGS} if args.rtl else {}), "contentSize": "large",
                 "statusBar": "9:41, wifi 3 bars, cellular 4 bars, battery 100% charged",
                 "screenshotMask": "ignored (square corners)"}, indent=2) + "\n")

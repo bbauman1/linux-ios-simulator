@@ -133,9 +133,9 @@ open class NIDiscoveryToken: NSObject, @unchecked Sendable {
   private var _deviceCapabilities: (any NIDeviceCapability)?; open var deviceCapabilities: any NIDeviceCapability { get { _deviceCapabilities ?? _missing() } set { _deviceCapabilities = newValue } }
 }
 public enum NIMotionActivityState: Int, Sendable {
-  case stationary
-  case moving
-  case unknown
+  case stationary = 1
+  case moving = 2
+  case unknown = 0
 }
 public protocol NISessionDelegate: NSObjectProtocol {
   func sessionDidStartRunning(_ a: NISession)
@@ -162,7 +162,7 @@ extension NISessionDelegate {
 public struct NIError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "NIErrorDomain" }
+  public static var errorDomain: String { "com.apple.NearbyInteraction" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var activeSessionsLimitExceeded: NIError.Code { .activeSessionsLimitExceeded }
@@ -188,4 +188,4 @@ extension NIError { public enum Code: Int, Sendable {
   case incompatiblePeerDevice
   case activeExtendedDistanceSessionsLimitExceeded
 } }
-public let NIErrorDomain: String = "NIErrorDomain"
+public let NIErrorDomain: String = "com.apple.NearbyInteraction"

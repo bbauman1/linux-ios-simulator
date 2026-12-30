@@ -12,7 +12,7 @@
 @implementation UIListContentImageProperties
 - (id)copyWithZone:(NSZone *)z {
   UIListContentImageProperties *p = [UIListContentImageProperties new];
-  p.preferredSymbolConfiguration = _preferredSymbolConfiguration; p.tintColor = _tintColor; p.cornerRadius = _cornerRadius; p.maximumSize = _maximumSize;
+  p.preferredSymbolConfiguration = _preferredSymbolConfiguration; p.tintColor = _tintColor; p.cornerRadius = _cornerRadius; p.maximumSize = _maximumSize; p.reservedLayoutSize = _reservedLayoutSize;
   return p;
 }
 @end
@@ -86,6 +86,27 @@ static UIListContentTextProperties *Text(UIFont *f, UIColor *c) {
   c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(8, 16, 8, 16);
   return c;
 }
+// The looks of sidebars are measured on an iPad with iOS 18.0 and 27.2, and otherwise from memory of iOS.
+static BOOL PadSidebar(void) { return SIMIsPad(); }
+static CGFloat SidebarSide(void) { return SIMSystemVersion() >= 26 ? 16 : 8; }
++ (instancetype)sidebarCellConfiguration {
+  UIListContentConfiguration *c = [self new];
+  if (!PadSidebar()) return c;
+  c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(11, SidebarSide(), 11, SidebarSide()); c.imageToTextPadding = 11; c.imageProperties.reservedLayoutSize = CGSizeMake(28, 0);
+  return c;
+}
++ (instancetype)sidebarSubtitleCellConfiguration { return [self subtitleCellConfiguration]; }
++ (instancetype)accompaniedSidebarCellConfiguration { return [self new]; }
++ (instancetype)accompaniedSidebarSubtitleCellConfiguration { return [self subtitleCellConfiguration]; }
++ (instancetype)sidebarHeaderConfiguration {
+  UIListContentConfiguration *c = [self new];
+  if (PadSidebar()) { c.textProperties.color = SIMSidebarHeaderColor(); CGFloat side = SIMSystemVersion() >= 26 ? 16 : 24; c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(11.75, side, 11.75, side);
+    if (SIMSystemVersion() >= 26) c.textProperties.font = [UIFont systemFontOfSize:c.textProperties.font.pointSize weight:UIFontWeightMedium];
+    return c; }
+  c.textProperties.font = [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleTitle3].pointSize weight:UIFontWeightSemibold];
+  c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(20, 16, 6, 16);
+  return c;
+}
 static UIListContentConfiguration *Large(UIListContentConfiguration *c, UIFontTextStyle style) {
   c.textProperties.font = [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:style].pointSize weight:UIFontWeightBold];
   c.textProperties.color = UIColor.labelColor;
@@ -132,7 +153,7 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
   Fill(_second, _config.secondaryText, _config.secondaryAttributedText, _config.secondaryTextProperties);
   _image.preferredSymbolConfiguration = _config.imageProperties.preferredSymbolConfiguration ?: [UIImageSymbolConfiguration configurationWithTextStyle:UIFontTextStyleBody scale:UIImageSymbolScaleLarge];
   _image.image = _config.image;
-  _image.tintColor = _config.imageProperties.tintColor;
+  [self simColorPick];
   _image.layer.cornerRadius = _config.imageProperties.cornerRadius;
   _image.clipsToBounds = _config.imageProperties.cornerRadius > 0;
   for (UIView *v in @[ _image, _text, _second ]) {
@@ -163,7 +184,7 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
   CGSize i = [self simImageSize];
   CGFloat x = m.leading, right = w - m.trailing;
   BOOL symbol = _config.image.symbolImage;
-  if (_config.image) x += (symbol ? MAX(28, i.width) : i.width) + _config.imageToTextPadding;
+  if (_config.image) x += [self simImageRoom:i.width] + _config.imageToTextPadding;
   CGFloat room = MAX(0, right - x);
   CGSize t = [_text sizeThatFits:CGSizeMake(room, 0)], s = [_second sizeThatFits:CGSizeMake(room, 0)];
   BOOL both = _text.text.length && _second.text.length;
@@ -180,7 +201,7 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
   CGFloat scale = UIScreen.mainScreen.scale;
 #define PX(v) (round((v) * scale) / scale)
   CGFloat mid = m.top + (h - m.top - m.bottom) / 2, y = mid - block / 2;
-  _image.frame = CGRectMake(PX(m.leading + (symbol ? (MAX(28, i.width) - i.width) / 2 : 0)), PX(mid - i.height / 2), i.width, i.height);
+  _image.frame = CGRectMake(PX(m.leading + ([self simImageRoom:i.width] - i.width) / 2), PX(mid - i.height / 2), i.width, i.height);
   _text.frame = CGRectMake(x, side ? PX(mid - t.height / 2) : PX(y), _text.textAlignment == NSTextAlignmentNatural ? t.width : room, t.height);
   if (side) _second.frame = CGRectMake(right - s.width, PX(mid - s.height / 2), s.width, s.height);
   else _second.frame = CGRectMake(x, PX(y + (both ? th + _config.textToSecondaryTextVerticalPadding : 0)), _second.textAlignment == NSTextAlignmentNatural ? s.width : room, s.height);
@@ -191,5 +212,13 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
 - (void)simPlaceUIListContentView { [super layoutSubviews]; [self simLayoutWidth:self.bounds.size.width height:self.bounds.size.height apply:YES]; }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, [self simLayoutWidth:s.width height:0 apply:NO]); }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, SIMCeilToPixel([self simLayoutWidth:self.bounds.size.width ?: 1e4 height:0 apply:NO])); }
-- (CGFloat)simTextLeading { return _config.image ? _config.directionalLayoutMargins.leading + MAX(28, [self simImageSize].width) + _config.imageToTextPadding : _config.directionalLayoutMargins.leading; }
+- (CGFloat)simImageRoom:(CGFloat)w { CGFloat r = _config.imageProperties.reservedLayoutSize.width; return r > 0 ? r : _config.image.symbolImage ? MAX(28, w) : w; }
+- (void)setSimPicked:(BOOL)p { if (p == _simPicked) return; _simPicked = p; [self simColorPick]; }
+- (void)simColorPick {
+  UIColor *own = _config.imageProperties.tintColor, *white = SIMSystemVersion() >= 26 && _simPicked ? UIColor.whiteColor : nil;
+  _image.tintColor = own || !_simPicked ? own : white ?: UIColor.labelColor;
+  if (!_config.attributedText) _text.textColor = white ?: _config.textProperties.color;
+  if (!_config.secondaryAttributedText) _second.textColor = white ?: _config.secondaryTextProperties.color;
+}
+- (CGFloat)simTextLeading { return _config.image ? _config.directionalLayoutMargins.leading + [self simImageRoom:[self simImageSize].width] + _config.imageToTextPadding : _config.directionalLayoutMargins.leading; }
 @end

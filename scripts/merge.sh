@@ -1,5 +1,5 @@
 #!/bin/bash
-# Merges the current branch into main through a pull request, once it passes the test together with main and
+# Merges the current branch into main once it passes the test together with main and
 # everything else that is waiting. See merge.py for how:   scripts/merge.sh "<title>" <file with the description>
 # Everybody has to follow the same rules, so main's version runs, not that of the branch. MERGE_HERE=1 runs the branch's.
 set -e

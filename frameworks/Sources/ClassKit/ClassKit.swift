@@ -63,7 +63,7 @@ open class CLSContext: NSObject, @unchecked Sendable {
   open var navigationChildContexts: [CLSContext] = []
   open var universalLinkURL: URL? = nil
   public convenience init(type: CLSContextType, identifier: String, title: String) { self.init(); self.type = type; self.identifier = identifier; self.title = title }
-  open func setType(_ a: CLSContextType) {  }
+  open func setType(_ a: CLSContextType) { type = a }
   open func addProgressReportingCapabilities(_ a: Set<CLSProgressReportingCapability>) {  }
   open func resetProgressReportingCapabilities() {  }
   open func becomeActive() {  }
@@ -81,36 +81,36 @@ open class CLSObject: NSObject, @unchecked Sendable {
   open var dateLastModified: Date = Date(timeIntervalSince1970: 0)
 }
 public enum CLSContextType: Int, Sendable {
-  case app
-  case audio
-  case book
-  case challenge
-  case chapter
-  case course
-  case custom
-  case document
-  case exercise
-  case game
-  case lesson
-  case level
-  case none
-  case page
-  case quiz
-  case section
-  case task
-  case video
+  case app = 1
+  case audio = 14
+  case book = 11
+  case challenge = 7
+  case chapter = 2
+  case course = 16
+  case custom = 17
+  case document = 13
+  case exercise = 9
+  case game = 12
+  case lesson = 10
+  case level = 4
+  case none = 0
+  case page = 5
+  case quiz = 8
+  case section = 3
+  case task = 6
+  case video = 15
 }
 public struct CLSContextTopic: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let artsAndMusic = CLSContextTopic(rawValue: "artsAndMusic")
-  public static let computerScienceAndEngineering = CLSContextTopic(rawValue: "computerScienceAndEngineering")
-  public static let healthAndFitness = CLSContextTopic(rawValue: "healthAndFitness")
-  public static let literacyAndWriting = CLSContextTopic(rawValue: "literacyAndWriting")
-  public static let math = CLSContextTopic(rawValue: "math")
-  public static let science = CLSContextTopic(rawValue: "science")
-  public static let socialScience = CLSContextTopic(rawValue: "socialScience")
-  public static let worldLanguage = CLSContextTopic(rawValue: "worldLanguage")
+  public static let artsAndMusic = CLSContextTopic(rawValue: "ArtsAndMusic")
+  public static let computerScienceAndEngineering = CLSContextTopic(rawValue: "ComputerScienceAndEngineering")
+  public static let healthAndFitness = CLSContextTopic(rawValue: "HealthAndFitness")
+  public static let literacyAndWriting = CLSContextTopic(rawValue: "LiteracyAndWriting")
+  public static let math = CLSContextTopic(rawValue: "Math")
+  public static let science = CLSContextTopic(rawValue: "Science")
+  public static let socialScience = CLSContextTopic(rawValue: "SocialScience")
+  public static let worldLanguage = CLSContextTopic(rawValue: "WorldLanguage")
 }
 open class CLSProgressReportingCapability: NSObject, @unchecked Sendable {
   open var details: String? = nil
@@ -153,10 +153,10 @@ open class CLSBinaryItem: NSObject, @unchecked Sendable {
   public convenience init(identifier: String, title: String, type: CLSBinaryValueType) { self.init() }
 }
 public enum CLSBinaryValueType: Int, Sendable {
-  case passFail
-  case trueFalse
-  case yesNo
-  case correctIncorrect
+  case passFail = 1
+  case trueFalse = 0
+  case yesNo = 2
+  case correctIncorrect = 3
 }
 open class CLSQuantityItem: NSObject, @unchecked Sendable {
   open var quantity: Double = 0
@@ -200,9 +200,9 @@ extension CLSError { public enum Code: Int, Sendable {
 public struct CLSErrorUserInfoKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let objectKey = CLSErrorUserInfoKey(rawValue: "objectKey")
-  public static let successfulObjectsKey = CLSErrorUserInfoKey(rawValue: "successfulObjectsKey")
-  public static let underlyingErrorsKey = CLSErrorUserInfoKey(rawValue: "underlyingErrorsKey")
+  public static let objectKey = CLSErrorUserInfoKey(rawValue: "CLSErrorObjectKey")
+  public static let successfulObjectsKey = CLSErrorUserInfoKey(rawValue: "CLSErrorSuccessfulObjectsKey")
+  public static let underlyingErrorsKey = CLSErrorUserInfoKey(rawValue: "CLSErrorUnderlyingErrorsKey")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
-public let CLSErrorCodeDomain: String = "CLSErrorCodeDomain"
+public let CLSErrorCodeDomain: String = "com.apple.ClassKit"

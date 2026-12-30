@@ -506,7 +506,7 @@ struct Renderer {
             auto near = [](double v) { return std::round(v * 32); };
             for (auto &g : groups[i].shapes)
                 key = live_key({near(g.rect.left() - area.left()), near(g.rect.top() - area.top()), near(g.rect.width()), near(g.rect.height()), g.radius, g.low, (double)g.turned, (double)g.eased}, key);
-            if (frame) draw_reading(canvas, area, draw, key); else draw(canvas);
+            if (frame) draw_reading(canvas, area, draw, key, kept.get()); else draw(canvas);
             canvas->restore();
         }
     }

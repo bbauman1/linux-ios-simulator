@@ -384,6 +384,16 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  resize_window: action({
+    description: "Give the app a narrower window on an iPad, as in Split View. Up to 639 points wide it is compact, as on an iPhone. " +
+      "Without a width it gets the whole screen again",
+    input: { width: z.number().min(320).optional().describe("Points. Pictures then show only the window"), settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.resizeWindow(input.width);
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
   set_location: action({
     description: "Set the device's simulated location",
     input: { latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), settle_timeout: settleTimeout },

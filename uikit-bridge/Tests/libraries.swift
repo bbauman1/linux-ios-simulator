@@ -34,6 +34,10 @@ class Badge: UIView {
     override init(frame: CGRect) { words = "made by its type"; super.init(frame: frame) }
     required init?(coder: NSCoder) { nil }
 }
+// Swift 6.4 leaves the private variables that have a value out of the initializer.
+struct Row { let title: String; private var width = 3; private var hidden = Hidden(); var both: String { "\(title) \(width)" } }
+private struct Hidden {}
+final class Chooser: UIViewController { override func validate(_ command: UICommand) { command.title = "checked"; super.validate(command) } }
 final class Stack: UIStackView {
     override init(frame: CGRect) { super.init(frame: frame) }
     required init(coder: NSCoder) { super.init(coder: coder) }
@@ -61,6 +65,7 @@ func name<T: UIView>(_: T.Type) -> String { T.description() }
         check(abs((layer.presentation()?.frameNumber ?? 0) - 3) < 0.01 && layer.frameNumber == 2.5, "an animated property that Core Animation keeps: \(layer.presentation()?.frameNumber ?? -1)")
         check(make(Badge.self).words == "made by its type" && make(Badge.self).frame.width == 5, "a view made from its type")
         check(name(Badge.self).hasSuffix(".Badge"), name(Badge.self))
+        check(Row(title: "a").both == "a 3", "a structure with private variables"); let command = UICommand(title: "plain", action: #selector(UIResponder.copy(_:))); Chooser().validate(command); check(command.title == "checked", "a command that a controller checks")
         let stack = Stack(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
         stack.axis = .vertical
         check(stack.axis == .vertical && stack.frame.width == 10, "a stack view with both initializers")
