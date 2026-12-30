@@ -92,6 +92,13 @@
    "sha": "229be0f57622de041638a1f04acef820653a797d",
    "title": "Start apps faster: look through the fonts on a second core",
    "since": 1798656113.931024
+  },
+  {
+   "pr": 474,
+   "branch": "uikit-bridge/objc-compiler",
+   "sha": "75d4964c6bb29c2d21967a6b2f98d7092b052895",
+   "title": "Apps with Objective-C from the ready-made install, and calls and names that packages need on stock Swift",
+   "since": 1798656137.473902
   }
  ],
  "refused": {
