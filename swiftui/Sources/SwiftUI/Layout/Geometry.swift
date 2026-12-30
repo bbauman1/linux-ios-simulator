@@ -121,6 +121,8 @@ private enum Guides {
     struct Leading: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { 0 } }
     struct HCenter: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { d.width / 2 } }
     struct Trailing: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { d.width } }
+    struct SeparatorLeading: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { 0 } }
+    struct SeparatorTrailing: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { d.width } }
     struct Top: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { 0 } }
     struct VCenter: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { d.height / 2 } }
     struct Bottom: AlignmentID { static func defaultValue(in d: ViewDimensions) -> CGFloat { d.height } }
@@ -132,6 +134,8 @@ public struct HorizontalAlignment: Equatable, @unchecked Sendable {
     let key: AlignmentKey
     public init(_ id: any AlignmentID.Type) { key = AlignmentKey(id: id, axis: .horizontal) }
     public static let leading = Self(Guides.Leading.self), center = Self(Guides.HCenter.self), trailing = Self(Guides.Trailing.self)
+    /// Where a row's separator starts and ends, when the row sets them.
+    public static let listRowSeparatorLeading = Self(Guides.SeparatorLeading.self), listRowSeparatorTrailing = Self(Guides.SeparatorTrailing.self)
 }
 public struct VerticalAlignment: Equatable, @unchecked Sendable {
     let key: AlignmentKey

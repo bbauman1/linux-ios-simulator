@@ -62,6 +62,52 @@ typedef NS_ENUM(int, Page) { PageLetters, PageNumbers, PageSymbols, PagePhone };
 }
 @end
 
+// The larger letter over a key that is held. Its size is from memory of iOS: no capture shows one.
+@interface _UIKBKeyPopup : UIView
+@property(nonatomic, strong) _UIKBKey *key;
+@end
+@implementation _UIKBKeyPopup { CGRect _face; }
+- (BOOL)isAccessibilityElement { return NO; }
+- (void)simOver:(_UIKBKey *)k width:(CGFloat)w {
+  _key = k;
+  CGRect f = CGRectOffset(k.face, k.frame.origin.x, k.frame.origin.y);
+  CGFloat side = 13, x = MAX(2, MIN(f.origin.x - side, w - 2 - f.size.width - 2 * side));
+  self.frame = CGRectMake(x - 4, f.origin.y - 62, f.size.width + 2 * side + 8, f.size.height + 70);
+  _face = CGRectOffset(f, -self.frame.origin.x, -self.frame.origin.y);
+  self.backgroundColor = UIColor.clearColor; self.opaque = NO; self.userInteractionEnabled = NO;
+  [self setNeedsDisplay];
+}
+- (void)drawRect:(CGRect)r {
+  BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+  CGRect top = CGRectMake(4, 4, self.bounds.size.width - 8, 52);
+  CGFloat a = CGRectGetMinX(_face), b = CGRectGetMaxX(_face), y = CGRectGetMaxY(top), z = _face.origin.y + 8, bottom = CGRectGetMaxY(_face), q = 10, c = 5;
+  UIBezierPath *p = [UIBezierPath bezierPath];
+  [p moveToPoint:CGPointMake(4, 4 + q)];
+  [p addQuadCurveToPoint:CGPointMake(4 + q, 4) controlPoint:CGPointMake(4, 4)];
+  [p addLineToPoint:CGPointMake(CGRectGetMaxX(top) - q, 4)];
+  [p addQuadCurveToPoint:CGPointMake(CGRectGetMaxX(top), 4 + q) controlPoint:CGPointMake(CGRectGetMaxX(top), 4)];
+  [p addLineToPoint:CGPointMake(CGRectGetMaxX(top), y - 6)];
+  [p addCurveToPoint:CGPointMake(b, z) controlPoint1:CGPointMake(CGRectGetMaxX(top), y + 4) controlPoint2:CGPointMake(b, y)];
+  [p addLineToPoint:CGPointMake(b, bottom - c)];
+  [p addQuadCurveToPoint:CGPointMake(b - c, bottom) controlPoint:CGPointMake(b, bottom)];
+  [p addLineToPoint:CGPointMake(a + c, bottom)];
+  [p addQuadCurveToPoint:CGPointMake(a, bottom - c) controlPoint:CGPointMake(a, bottom)];
+  [p addLineToPoint:CGPointMake(a, z)];
+  [p addCurveToPoint:CGPointMake(4, y - 6) controlPoint1:CGPointMake(a, y) controlPoint2:CGPointMake(4, y + 4)];
+  [p closePath];
+  CGContextRef g = UIGraphicsGetCurrentContext();
+  CGContextSaveGState(g);
+  CGContextSetShadowWithColor(g, CGSizeMake(0, 1), 3, [UIColor colorWithWhite:0 alpha:0.35].CGColor);
+  [(dark ? GREY(107) : UIColor.whiteColor) setFill];
+  [p fill];
+  CGContextRestoreGState(g);
+  UIFont *font = [UIFont systemFontOfSize:_key.size * 1.5 weight:UIFontWeightLight];
+  NSDictionary *t = @{NSFontAttributeName : font, NSForegroundColorAttributeName : dark ? UIColor.whiteColor : UIColor.blackColor};
+  CGFloat w = [_key.title sizeWithAttributes:t].width;
+  [_key.title drawAtPoint:CGPointMake(CGRectGetMidX(top) - w / 2, CGRectGetMidY(top) - font.lineHeight / 2) withAttributes:t];
+}
+@end
+
 static id Trait(id client, SEL s) { return [client respondsToSelector:s] ? client : nil; }
 #define TRAIT(c, name) (Trait(c, @selector(name)) ? [(id<UITextInputTraits>)(c) name] : 0)
 static BOOL Secure(id c) { return Trait(c, @selector(isSecureTextEntry)) && [(id<UITextInputTraits>)c isSecureTextEntry]; }
@@ -79,12 +125,14 @@ static BOOL IsPad(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t =
   Page _page;
   int _shift;  // 1 for one letter, 2 locked
   NSString *_built, *_context;
+  NSMapTable<_UIKBKey *, _UIKBKeyPopup *> *_popups;
   NSTimeInterval _shiftTime, _spaceTime;
   UIKeyboardType _type;
 }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _touches = [NSMapTable strongToStrongObjectsMapTable];
+    _popups = [NSMapTable strongToStrongObjectsMapTable];
     self.multipleTouchEnabled = YES;
     _keys = [UIView new];
     _keys.accessibilityIdentifier = @"UIKeyboardLayoutStar Preview";
@@ -260,10 +308,25 @@ static NSString *ReturnTitle(UIReturnKeyType t) {
     for (_UIKBKey *k in all) { k.backgroundColor = UIColor.clearColor; [k.kind == KeyPlain ? self : self->_keys addSubview:k]; }
   }];
   _all = all;
+  [self simUpdatePopups];
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; _built = nil; }
 
 #pragma mark Touches
+// Every held key that types a letter gets one, except in passwords, on number pads and where the letter is covered up already.
+- (void)simUpdatePopups {
+  NSMutableArray *held = [NSMutableArray new];
+  for (_UIKBKey *k in _touches.objectEnumerator) if (k.down && k.kind == KeyText && k.title.length == 1 && !CGRectIsEmpty(k.face)) [held addObject:k];
+  if (IsPad(_type) || Secure(_client)) [held removeAllObjects];
+  for (_UIKBKey *k in _popups.keyEnumerator.allObjects) if (![held containsObject:k]) { [[_popups objectForKey:k] removeFromSuperview]; [_popups removeObjectForKey:k]; }
+  for (_UIKBKey *k in held) {
+    if ([_popups objectForKey:k]) continue;
+    _UIKBKeyPopup *p = [_UIKBKeyPopup new];
+    [p simOver:k width:self.bounds.size.width];
+    [self addSubview:p];
+    [_popups setObject:p forKey:k];
+  }
+}
 - (_UIKBKey *)simKeyAt:(CGPoint)p {
   _UIKBKey *best = nil;
   CGFloat near = 30;
@@ -294,6 +357,7 @@ static NSString *ReturnTitle(UIReturnKeyType t) {
       SIMAddFrameClient(self);
     }
   }
+  [self simUpdatePopups];
 }
 - (BOOL)simNeverSettles { return YES; }
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
@@ -311,10 +375,12 @@ static NSString *ReturnTitle(UIReturnKeyType t) {
     was.down = NO; k.down = YES;
     [_touches setObject:k forKey:t];
   }
+  [self simUpdatePopups];
 }
 - (void)touchesEnded:(NSSet *)ts withEvent:(UIEvent *)e { for (UITouch *t in ts) [self simLift:t]; }
 - (void)touchesCancelled:(NSSet *)ts withEvent:(UIEvent *)e {
   for (UITouch *t in ts) { [_touches objectForKey:t].down = NO; [_touches removeObjectForKey:t]; }
+  [self simUpdatePopups];
   [self simStop];
 }
 - (void)simLift:(UITouch *)t {
@@ -322,6 +388,7 @@ static NSString *ReturnTitle(UIReturnKeyType t) {
   if (!k) return;
   k.down = NO;
   [_touches removeObjectForKey:t];
+  [self simUpdatePopups];
   id<UIKeyInput> c = _client;
   switch (k.kind) {
     case KeyText: [self simInsert:k.insert at:t.timestamp]; break;

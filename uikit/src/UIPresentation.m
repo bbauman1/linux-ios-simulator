@@ -234,7 +234,8 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @property(nonatomic) UIPresentationController *simController;
 @end
 
-@implementation SIMPresentation { NSMutableArray *_homes; }
+@implementation SIMPresentation { NSMutableArray *_homes; CGFloat _lift; }
+- (void)simKeyboardChanged { if (self.sheet && !_busy) [self settle]; }
 // An animator may move the screen behind into its container; afterwards it goes back.
 - (void)rememberHomes {
   _homes = [NSMutableArray new];
@@ -282,12 +283,14 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   return -1;
 }
 - (CGFloat)rest { NSArray *s = self.stops; CGFloat h = [self heightOf:self.sheet.selectedDetentIdentifier in:s]; return h >= 0 ? h : [s[0][0] doubleValue]; }
-- (BOOL)bright { return _style == UIModalPresentationPageSheet && [self heightOf:self.sheet.largestUndimmedDetentIdentifier in:self.stops] >= _height - 0.5; }
+- (BOOL)bright { return _style == UIModalPresentationPageSheet && [self heightOf:self.sheet.largestUndimmedDetentIdentifier in:self.stops] >= _height - _lift - 0.5; }
 - (void)setHeight:(CGFloat)h {
   _height = h;
+  CGFloat whole = h;
+  h -= _lift;  // what the keyboard adds changes nothing behind
   NSArray *stops = self.stops;
   CGFloat low = [stops[0][0] doubleValue], full = self.full, W = _stage.bounds.size.width, H = _stage.bounds.size.height;
-  if (!_plate) _card.frame = CGRectMake(0, H - h, W, MAX(h, low));
+  if (!_plate) _card.frame = CGRectMake(0, H - whole, W, MAX(whole, low));
   CGFloat r = self.sheet ? self.sheet.preferredCornerRadius : UISheetPresentationControllerAutomaticDimension;
   if (_plate) [self float:h low:low stops:stops radius:r == UISheetPresentationControllerAutomaticDimension ? 38 : r];
   else _card.layer.cornerRadius = r == UISheetPresentationControllerAutomaticDimension ? 10 : r;
@@ -306,10 +309,10 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   CGFloat full = self.full, W = _stage.bounds.size.width, H = _stage.bounds.size.height, before = -1;
   for (NSArray *s in stops) if ([s[0] doubleValue] < full - 0.5) before = [s[0] doubleValue];
   BOOL reaches = [[stops lastObject][0] doubleValue] >= full - 0.5;
-  CGFloat p = before < 0 ? 1 : !reaches ? 0 : MAX(0, MIN(1, (h - before) / (full - before))), k = 1 - 16 * (1 - p) / W, tall = MAX(h, low);
+  CGFloat p = before < 0 ? 1 : !reaches ? 0 : MAX(0, MIN(1, (h - before) / (full - before))), k = 1 - 16 * (1 - p) / W, tall = MAX(h + _lift, low);
   _card.bounds = CGRectMake(0, 0, W, tall);
   _card.transform = CGAffineTransformMakeScale(k, k);
-  _card.center = CGPointMake(W / 2, H - 8 * (1 - p) - k * h + k * tall / 2);
+  _card.center = CGPointMake(W / 2, H - 8 * (1 - p) - k * (h + _lift) + k * tall / 2);
   CGFloat bottom = p >= 1 ? 0 : 54 / k * MIN(1, (1 - p) * 4);
   _plate.radius = r; _plate.bottomRadius = bottom;
   _upper.layer.cornerRadius = r; _lower.layer.cornerRadius = bottom;
@@ -353,14 +356,17 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 - (void)spring:(dispatch_block_t)b { [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:b completion:^(BOOL f) { [self rested]; }]; }
 // Moves to the chosen height and gives the screen behind its look for it.
 - (void)settle {
-  self.height = self.rest;
+  // A sheet that is less than full height goes up by the keyboard's, as far as there is room.
+  CGFloat rest = self.rest;
+  _lift = MAX(0, MIN(self.full - rest, SIMKeyboardHeight()));
+  self.height = rest + _lift;
   [self updateGrabber];
   [self lookBehind:YES];
   [_card layoutIfNeeded];
 }
 - (void)lookBehind:(BOOL)open {
   UIView *v = self.behind;
-  BOOL large = open && self.sheet && _height >= self.full - 0.5;
+  BOOL large = open && self.sheet && _height - _lift >= self.full - 0.5;
   if (_style == UIModalPresentationPageSheet && ![self stacked] && !Glass()) v.simElevated = large;
   BOOL dims = open && (self.alert || _dim) && ![self bright];
   v.tintAdjustmentMode = dims ? UIViewTintAdjustmentModeDimmed : UIViewTintAdjustmentModeAutomatic;
@@ -687,6 +693,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
     [p.stage addSubview:p.card];
   }
   if (sheet) {
+    SIMFollowKeyboard(p);
     p.card.layer.cornerCurve = kCACornerCurveContinuous;
     p.card.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
     p.card.clipsToBounds = !Glass();

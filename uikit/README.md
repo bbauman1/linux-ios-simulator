@@ -53,16 +53,21 @@ Each of these has a test in `tests/main.m`:
 - `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact with
   its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
   `UIActivityIndicatorView` (does not turn, no test)
+- Table editing (delete, insert and reorder controls, picking several rows, swipe actions on both sides) and navigation controller
+  toolbars. Their look is from memory of iOS, not measured against Apple's simulator
+- `UITextInput` with tokenizer, selection rectangles and directions, and `NSParagraphStyle.hyphenationFactor`. Smart quotes, dashes and
+  spacing settings are kept but do nothing
+- `UIImagePickerController`, `UIDocumentPickerViewController` and similar exist, but have no photos or files to offer
 - Presenting, measured against test app 11 on iOS 18.0: full screen, sheets with detents, a grabber and an undimmed height, popovers
   with an arrow, `UIAlertController` as alert and action sheet, and the delegate calls when someone drags a sheet away. Apps can bring
   their own `UIPresentationController` and `UIViewControllerAnimatedTransitioning`, and `transitionCoordinator` works for these and
   for pushes. How long sheets and alerts take is an estimate, since the recordings drop frames. Interactive transitions and custom push
-  animations are not done
+  animations work too. Sheets rise with the keyboard.
 - Menus, measured against test app 09 on iOS 18.0: `UIMenu` on buttons and bar buttons with sections, inline groups, states,
   destructive and disabled rows, submenus that open over their parent, deferred elements and pop-up buttons that keep the choice;
   `UIContextMenuInteraction` with previews on any view, and the table and collection view delegate methods for it.
   Palettes show as plain rows, subtitles and the order of a menu above its button are guesses.
-- `UICollectionView`: flow and compositional layouts, lists with swipe actions, accessories and self-sizing cells, batch
+- `UICollectionView`: flow and compositional layouts (scrolling either way), lists with swipe actions, accessories and self-sizing cells, batch
   updates and moves; `UICollectionViewDiffableDataSource` its snapshots and section snapshots with outline disclosure. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
@@ -131,8 +136,8 @@ compared with Apple; spacing at the other four is scaled from it, and iOS 27 is 
 
 ## Not yet
 
-the text caret's blinking, hyphenation, collection layouts that scroll sideways as a whole, table editing mode, right-to-left
-layout, pinch and rotation, PDF and SVG images. The custom Swift compiler runs
+the text caret's blinking, right-to-left
+layout, PDF and SVG images. The custom Swift compiler runs
 only `01-hello-uikit` against it so far.
 
 ## Licences of what it links

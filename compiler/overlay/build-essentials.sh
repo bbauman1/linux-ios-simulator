@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds FoundationEssentials (Swift's own Data, Date, URL...) from swift-foundation with our compiler.
 # usage: SWIFTC=path ICU=stock-swift/usr/lib/swift MACROS=dir-with-libFoundationMacros.so overlay/build-essentials.sh SOURCES OVERLAY_DIR
-# SOURCES holds swift-foundation (release/6.3, with ../patches/swift-foundation.patch), swift-collections (1.1.4) and swift-corelibs-libdispatch.
+# SOURCES holds swift-foundation (release/6.3, with ../patches/swift-foundation.patch and ../../frameworks/patches/swift-foundation-locale.patch), swift-collections (1.1.4) and swift-corelibs-libdispatch.
 # The result doesn't depend on Foundation, so it needs building once. Run build.sh after it.
 set -euo pipefail
 src=$(realpath "$1"); mkdir -p "$2/essentials" "$2/lib" "$2/obj"; out=$(realpath "$2"); inc=$out/essentials # apart from include/, which build.sh rewrites
@@ -15,8 +15,9 @@ for s in "$f"/_FoundationCShims/*.c; do
 done
 module() { # name sources-folder flags...
   local m=$1 d=$2; shift 2
-  if [ -z "${REBUILD:-}" ] && [ "$m" != "${ONLY:-FoundationEssentials}" ] && [ -f "$out/obj/$m.o" ] && [ -f "$inc/$m.swiftmodule" ]; then objects+=("$out/obj/$m.o"); return; fi
-  mapfile -t files < <(find "$d" -name '*.swift' | sort)
+  # Whatever comes after a rebuilt module was compiled against the old one.
+  if [ -z "${REBUILD:-}${changed:-}" ] && [ "$m" != "${ONLY:-FoundationEssentials}" ] && [ -f "$out/obj/$m.o" ] && [ -f "$inc/$m.swiftmodule" ]; then objects+=("$out/obj/$m.o"); return; fi
+  changed=1; mapfile -t files < <(find "$d" -name '*.swift' | sort)
   "${S[@]}" "$@" -module-name "$m" -emit-module -emit-module-path "$inc/$m.swiftmodule" -emit-object "${files[@]}" -o "$out/obj/$m.o"
   objects+=("$out/obj/$m.o")
 }

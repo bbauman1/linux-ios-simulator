@@ -390,6 +390,7 @@ extension Animator {
                 mark(3); code(&angle)
                 node.transforms[i] = .rotation3D(radians: angle, axis: axis, anchor: anchor, anchorZ: z, perspective: perspective)
             case .wheel(var place): mark(4); code(&place.rows); node.transforms[i] = .wheel(place)
+            case .matrix(var m): mark(5); for j in m.indices { code(&m[j]) }; node.transforms[i] = .matrix(m)
             }
         }
         mark(node.clip == nil ? 0 : 1)

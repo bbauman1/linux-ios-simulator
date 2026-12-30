@@ -43,7 +43,7 @@ enum Files {
                 if skip(path) { continue }
                 if isDirectory(root.appending(path: path)), !isOpaqueDirectory(name) {
                     // A package inside a project folder is a dependency, not part of the target.
-                    if !exists(root.appending(path: path + "/Package.swift")) { visit(path) }
+                    if !isPackage(root.appending(path: path)) { visit(path) }
                 }
                 else { result.append(path) }
             }
@@ -52,9 +52,15 @@ enum Files {
         return result
     }
 
+    /// Whether a folder holds a package manifest. An ordinary source file can be called Package.swift too, as in RevenueCat.
+    static func isPackage(_ folder: String) -> Bool {
+        guard let text = try? String(contentsOfFile: folder.appending(path: "Package.swift"), encoding: .utf8) else { return false }
+        return text.contains("swift-tools-version") || text.contains("import PackageDescription")
+    }
+
     /// Folders below `root` that hold a Swift package, without looking inside those packages.
     static func packages(in root: String, depth: Int) -> [String] {
-        if exists(root.appending(path: "Package.swift")) { return [root] }
+        if isPackage(root) { return [root] }
         guard depth > 0 else { return [] }
         return ((try? FileManager.default.contentsOfDirectory(atPath: root)) ?? []).sorted()
             .filter { !$0.hasPrefix(".") && !isOpaqueDirectory($0) }

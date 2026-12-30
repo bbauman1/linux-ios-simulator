@@ -50,6 +50,8 @@ struct RenderContext {
     var spaces: [AnyHashable: CGPoint] = [:]
     /// Top of the visible part of the vertical scroll view around this, in window coordinates.
     var scrollTop: CGFloat?
+    /// The scroll view around this.
+    var viewport: ScrollViewport?
     /// Receives the frames of the next layout container's children, in window coordinates.
     var reportChild: ((CGRect) -> Void)?
     func moved(by offset: CGPoint) -> RenderContext {

@@ -27,17 +27,17 @@
   return self;
 }
 - (void)simPlaceIn:(CGRect)b swipe:(CGFloat)d {
-  CGFloat s = MAX(0, d);
-  self.frame = CGRectMake(b.size.width - s, 0, s, b.size.height);
+  CGFloat s = fabs(d);
+  self.frame = CGRectMake(d < 0 ? 0 : b.size.width - s, 0, s, b.size.height);
   NSArray<UIView *> *views = self.subviews;  // last action first
   CGFloat each = s / MAX(1, views.count);
-  [views enumerateObjectsUsingBlock:^(UIView *v, NSUInteger i, BOOL *stop) { v.frame = CGRectMake(i * each, 0, each, b.size.height); }];
+  [views enumerateObjectsUsingBlock:^(UIView *v, NSUInteger i, BOOL *stop) { v.frame = CGRectMake((d < 0 ? views.count - 1 - i : i) * each, 0, each, b.size.height); }];
 }
 @end
 
 @implementation SIMSwipeController {
   __weak UIScrollView<SIMSwipeOwner> *_owner;
-  CGFloat _width, _start;
+  CGFloat _width, _start, _side;  // 1 for the trailing side, -1 for the leading one
   BOOL _full;
 }
 - (instancetype)initWithOwner:(UIScrollView<SIMSwipeOwner> *)o {
@@ -52,11 +52,11 @@
   CGPoint v = [_pan velocityInView:nil];
   if (fabs(v.x) <= fabs(v.y)) return NO;
   if (_open) return YES;
-  if (v.x > 0) return NO;
   UIView<SIMSwipeCell> *c = [_owner simSwipeCellAt:[_pan locationInView:_owner]];
-  UISwipeActionsConfiguration *k = c ? [_owner simSwipeActionsFor:c] : nil;
+  UISwipeActionsConfiguration *k = c ? [_owner simSwipeActionsFor:c leading:v.x > 0] : nil;
   if (!k.actions.count) return NO;
   [self take:c with:k];
+  _side = v.x > 0 ? -1 : 1;
   return YES;
 }
 - (void)take:(UIView<SIMSwipeCell> *)c with:(UISwipeActionsConfiguration *)k {
@@ -64,6 +64,7 @@
   _open = c;
   _full = k.performsFirstActionWithFullSwipe;
   _width = 82 * k.actions.count;
+  _side = 1;
 }
 - (void)openCell:(UIView<SIMSwipeCell> *)c with:(UISwipeActionsConfiguration *)k {
   if (_open) [self close];
@@ -75,14 +76,14 @@
 - (void)panned:(UIPanGestureRecognizer *)g {
   if (!_open) return;
   if (g.state == UIGestureRecognizerStateBegan) _start = _open.simSwipe;
-  CGFloat x = MAX(0, _start - [g translationInView:nil].x), w = _open.bounds.size.width;
-  if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged) { _open.simSwipe = x; return; }
+  CGFloat x = MAX(0, _side * (_start - [g translationInView:nil].x)), w = _open.bounds.size.width;
+  if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged) { _open.simSwipe = _side * x; return; }
   if (g.state != UIGestureRecognizerStateEnded) { [self close]; return; }
-  CGFloat v = [g velocityInView:nil].x;
+  CGFloat v = _side * [g velocityInView:nil].x;
   if (_full && x > w * 0.55) { [self perform:_open.simActions.firstObject from:_open]; return; }
   if (v > 200 || (x < _width / 2 && v > -200)) { [self close]; return; }
   UIView<SIMSwipeCell> *c = _open;
-  CGFloat to = _width;
+  CGFloat to = _side * _width;
   [UIView animateWithDuration:0.25 animations:^{ c.simSwipe = to; }];
 }
 - (void)close {
@@ -93,7 +94,7 @@
 - (void)forget:(UIView *)c { if (c == _open) _open = nil; }
 - (void)perform:(UIContextualAction *)a from:(UIView *)source {
   UIView<SIMSwipeCell> *c = _open;
-  if (a.style == UIContextualActionStyleDestructive) [UIView animateWithDuration:0.2 animations:^{ c.simSwipe = c.bounds.size.width; }];
+  if (a.style == UIContextualActionStyleDestructive) [UIView animateWithDuration:0.2 animations:^{ c.simSwipe = self->_side * c.bounds.size.width; }];
   __weak SIMSwipeController *me = self;
   a.simHandler(a, source, ^(BOOL ok) {
     SIMSwipeController *s = me;

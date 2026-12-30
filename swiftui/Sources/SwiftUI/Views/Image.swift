@@ -13,6 +13,8 @@ public struct Image: View, Equatable, Sendable {
     var isTiled = false
     var renderingMode: TemplateRenderingMode?
     nonisolated public init(systemName: String) { source = .system(systemName) }
+    /// Draws all of the symbol, whatever the value.
+    nonisolated public init(systemName: String, variableValue: Double?) { source = .system(systemName) }
     nonisolated init(pixels: PixelImage?, scale: CGFloat, label: Text?) { source = .pixels(pixels, scale: scale, label: label) }
     nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(name) }
     nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(name) }

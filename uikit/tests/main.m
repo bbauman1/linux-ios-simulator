@@ -2406,6 +2406,11 @@ static void TestOldNames(void) {
 - (void)tableView:(UITableView *)t commitEditingStyle:(UITableViewCellEditingStyle)e forRowAtIndexPath:(NSIndexPath *)p {
   if (e == UITableViewCellEditingStyleDelete) { [_rows[p.section] removeObjectAtIndex:p.row]; [t deleteRowsAtIndexPaths:@[ p ] withRowAnimation:UITableViewRowAnimationAutomatic]; }
 }
+- (UISwipeActionsConfiguration *)tableView:(UITableView *)t leadingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)p {
+  UIContextualAction *a = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal title:@"Pin" handler:^(UIContextualAction *x, UIView *s, void (^done)(BOOL)) { UIPasteboard.generalPasteboard.string = @"pinned"; done(YES); }];
+  UIContextualAction *b = [UIContextualAction contextualActionWithStyle:UIContextualActionStyleNormal title:@"Flag" handler:^(UIContextualAction *x, UIView *s, void (^done)(BOOL)) { done(YES); }];
+  return [UISwipeActionsConfiguration configurationWithActions:@[ a, b ]];
+}
 - (void)tableView:(UITableView *)t moveRowAtIndexPath:(NSIndexPath *)a toIndexPath:(NSIndexPath *)b {
   id x = _rows[a.section][a.row];
   [_rows[a.section] removeObjectAtIndex:a.row];
@@ -2460,7 +2465,14 @@ static void TestTableEditing(NSString *root) {
   DragRow(Center(@"Reorder One"), CGPointMake(b.x, Center(@"Reorder Two").y - 5));
   SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(b.x, 160)); SIMHostAdvance(0.5);
   CHECK([v.rows[0] isEqual:(@[ @"One", @"Two", @"Three", @"Four" ])]);
+  SIMHostSwipe(Center(@"One"), CGPointMake(Center(@"One").x + 150, Center(@"One").y), 0.3); SIMHostAdvance(0.5);
+  CHECK(!SIMHostFindElement(@"Pin"));  // not while editing
   SIMHostTap(Center(@"Done")); SIMHostAdvance(0.5);
+  SIMHostSwipe(Center(@"One"), CGPointMake(Center(@"One").x + 150, Center(@"One").y), 0.3); SIMHostAdvance(0.5);
+  CHECK(SIMHostFindElement(@"Pin") && SIMHostFindElement(@"Flag") && Center(@"Pin").x < Center(@"Flag").x && Center(@"One").x > 164);
+  WriteOutput(root, @"table-leading");
+  SIMHostTap(Center(@"Pin")); SIMHostAdvance(0.5);
+  CHECK([UIPasteboard.generalPasteboard.string isEqual:@"pinned"] && !SIMHostFindElement(@"Pin"));
   CHECK(!v.tableView.editing && !SIMHostFindElement(@"Remove") && one.contentView.frame.origin.x == 0 && SIMHostFindElement(@"chevron"));
   // Circles to pick several rows with.
   v.tableView.allowsMultipleSelectionDuringEditing = YES;
@@ -2562,6 +2574,203 @@ static void TestTransitions(void) {
   CHECK(!b.view.window && !a.presentedViewController && a.view.window);
   w.rootViewController = before; SIMHostAdvance(0.1);
 }
+@interface AcrossItems : CountedItems
+@end
+@implementation AcrossItems
+- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)c { return 3; }
+- (UICollectionReusableView *)collectionView:(UICollectionView *)c viewForSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return [c dequeueReusableSupplementaryViewOfKind:k withReuseIdentifier:@"h" forIndexPath:p]; }
+@end
+// Four 100 x 100 items a section, two to a column, with a 30 point pinned header over each.
+static void TestAcross(void) {
+  UIView *root = FreshRoot();
+#define ABS(v) [NSCollectionLayoutDimension absoluteDimension:v]
+#define ALL_W [NSCollectionLayoutDimension fractionalWidthDimension:1]
+  NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:ABS(100) heightDimension:ABS(100)]];
+  NSCollectionLayoutGroup *g = [NSCollectionLayoutGroup verticalGroupWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:ABS(100) heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]] subitems:@[ item ]];
+  NSCollectionLayoutSection *sec = [NSCollectionLayoutSection sectionWithGroup:g];
+  sec.interGroupSpacing = 10; sec.contentInsets = NSDirectionalEdgeInsetsMake(5, 20, 5, 20);
+  NSCollectionLayoutBoundarySupplementaryItem *h = [NSCollectionLayoutBoundarySupplementaryItem boundarySupplementaryItemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:ABS(80) heightDimension:ABS(30)] elementKind:UICollectionElementKindSectionHeader alignment:NSRectAlignmentTopLeading];
+  h.pinToVisibleBounds = YES;
+  sec.boundarySupplementaryItems = @[ h ]; sec.supplementariesFollowContentInsets = NO;
+  UICollectionViewCompositionalLayoutConfiguration *conf = [UICollectionViewCompositionalLayoutConfiguration new];
+  conf.scrollDirection = UICollectionViewScrollDirectionHorizontal; conf.interSectionSpacing = 50;
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, 300, 250) collectionViewLayout:[[UICollectionViewCompositionalLayout alloc] initWithSection:sec configuration:conf]];
+  [v registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  [v registerClass:[UICollectionReusableView class] forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"h"];
+  AcrossItems *items = [AcrossItems new];
+  v.dataSource = items;
+  [root addSubview:v]; SIMHostAdvance(0.1);
+  CHECK(CGSizeEqualToSize(v.contentSize, CGSizeMake(3 * 250 + 2 * 50, 250)), "%s", NSStringFromCGSize(v.contentSize).UTF8String);
+#define FRAME(i, s) [v layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:s]].frame
+  CHECK(CGRectEqualToRect(FRAME(1, 0), CGRectMake(20, 135, 100, 100)) && CGRectEqualToRect(FRAME(2, 1), CGRectMake(430, 35, 100, 100)), "%s", NSStringFromCGRect(FRAME(2, 1)).UTF8String);
+  CHECK(v.visibleCells.count == 4, "%d", (int)v.visibleCells.count);
+  SIMHostSwipe(CGPointMake(250, 200), CGPointMake(50, 200), 0.3); SIMHostAdvance(3);
+  CHECK(v.contentOffset.x > 100 && v.contentOffset.y == 0, "%f", v.contentOffset.x);
+  v.contentOffset = CGPointMake(100, 0); SIMHostAdvance(0.1);
+  UICollectionReusableView *head = [v supplementaryViewForElementKind:UICollectionElementKindSectionHeader atIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  CHECK(CGRectEqualToRect(head.frame, CGRectMake(100, 0, 80, 30)), "%s", NSStringFromCGRect(head.frame).UTF8String);
+  v.contentOffset = CGPointMake(550, 0); SIMHostAdvance(0.1);
+  CHECK([v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:2]] && ![v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]]);
+}
+@interface RowsSource : NSObject <UITableViewDataSource>
+@end
+@implementation RowsSource
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 40; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+  c.textLabel.text = [NSString stringWithFormat:@"Row %d", (int)p.row];
+  return c;
+}
+@end
+static UILabel *LabelWith(UIView *in, NSString *text) {
+  for (UIView *v in in.subviews) { if ([v isKindOfClass:[UILabel class]] && [((UILabel *)v).text isEqual:text]) return (UILabel *)v; UILabel *l = LabelWith(v, text); if (l) return l; }
+  return nil;
+}
+static void TestBarAppearance(NSString *root) {
+  UITableViewController *page = [UITableViewController new];
+  RowsSource *rows = [RowsSource new];
+  page.tableView.dataSource = rows;
+  page.title = @"Inbox";
+  page.navigationItem.rightBarButtonItem = [[UIBarButtonItem alloc] initWithTitle:@"Edit" style:UIBarButtonItemStylePlain target:nil action:NULL];
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:page];
+  n.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"Mail" image:[UIImage systemImageNamed:@"envelope"] tag:0];
+  UIViewController *other = [UIViewController new];
+  other.tabBarItem = [[UITabBarItem alloc] initWithTitle:@"More" image:[UIImage systemImageNamed:@"star"] tag:1];
+  UITabBarController *t = [UITabBarController new];
+  t.viewControllers = @[ n, other ];
+  UINavigationBarAppearance *a = [UINavigationBarAppearance new];
+  [a configureWithOpaqueBackground];
+  a.backgroundColor = UIColor.systemIndigoColor;
+  a.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.whiteColor};
+  a.buttonAppearance.normal.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.yellowColor};
+  n.navigationBar.standardAppearance = a;
+  a.titleTextAttributes = @{};  // the bar has a copy
+  CHECK([n.navigationBar.standardAppearance.titleTextAttributes[NSForegroundColorAttributeName] isEqual:UIColor.whiteColor]);
+  UITabBarAppearance *b = [UITabBarAppearance new];
+  [b configureWithOpaqueBackground];
+  b.backgroundColor = UIColor.blackColor;
+  b.stackedLayoutAppearance.selected.iconColor = UIColor.systemOrangeColor;
+  b.stackedLayoutAppearance.selected.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.systemOrangeColor};
+  b.stackedLayoutAppearance.normal.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.whiteColor};
+  t.tabBar.standardAppearance = b; t.tabBar.scrollEdgeAppearance = b;
+  gWindow.rootViewController = t; SIMHostAdvance(0.5);
+  WriteOutput(root, @"appearance-top");
+  // Without a scroll edge appearance, only the background goes away at the top.
+  UILabel *title = LabelWith(n.navigationBar, @"Inbox"), *edit = LabelWith(n.navigationBar, @"Edit");
+  CHECK([title.textColor isEqual:UIColor.whiteColor] && [edit.textColor isEqual:UIColor.yellowColor]);
+  UINavigationBarAppearance *edge = [UINavigationBarAppearance new];
+  [edge configureWithTransparentBackground];
+  edge.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.redColor};
+  n.navigationBar.scrollEdgeAppearance = edge; SIMHostAdvance(0.1);
+  CHECK([LabelWith(n.navigationBar, @"Inbox").textColor isEqual:UIColor.redColor]);
+  page.tableView.contentOffset = CGPointMake(0, 200); SIMHostAdvance(0.1);
+  CHECK([LabelWith(n.navigationBar, @"Inbox").textColor isEqual:UIColor.whiteColor]);
+  WriteOutput(root, @"appearance-scrolled");
+  CHECK([LabelWith(t.tabBar, @"Mail").textColor isEqual:UIColor.systemOrangeColor] && [LabelWith(t.tabBar, @"More").textColor isEqual:UIColor.whiteColor]);
+  n.navigationBar.standardAppearance.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.greenColor}; SIMHostAdvance(0.1);
+  CHECK([LabelWith(n.navigationBar, @"Inbox").textColor isEqual:UIColor.greenColor]);
+  UINavigationBarAppearance *own = [n.navigationBar.standardAppearance copy];
+  own.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.blueColor};
+  page.navigationItem.standardAppearance = own; SIMHostAdvance(0.1);
+  CHECK([LabelWith(n.navigationBar, @"Inbox").textColor isEqual:UIColor.blueColor]);
+  FreshRoot();
+}
+static void TestTextInput(void) {
+  UIView *root = FreshRoot();
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 200, 200)];
+  v.font = [UIFont systemFontOfSize:17];
+  v.text = @"Hello there. It's one\nand a second line";
+  [root addSubview:v]; SIMHostAdvance(0.1);
+  id<UITextInputTokenizer> k = v.tokenizer;
+  UITextPosition *p = [v positionFromPosition:v.beginningOfDocument offset:7];
+  CHECK([[v textInRange:[k rangeEnclosingPosition:p withGranularity:UITextGranularityWord inDirection:UITextStorageDirectionForward]] isEqual:@"there"]);
+  CHECK([[v textInRange:[k rangeEnclosingPosition:p withGranularity:UITextGranularitySentence inDirection:UITextStorageDirectionForward]] isEqual:@"Hello there. "]);
+  CHECK([[v textInRange:[k rangeEnclosingPosition:[v positionFromPosition:p offset:7] withGranularity:UITextGranularityWord inDirection:UITextStorageDirectionForward]] isEqual:@"It's"]);
+  CHECK([v offsetFromPosition:v.beginningOfDocument toPosition:[k positionFromPosition:p toBoundary:UITextGranularityWord inDirection:UITextStorageDirectionForward]] == 11);
+  CHECK([k isPosition:v.beginningOfDocument atBoundary:UITextGranularityWord inDirection:UITextStorageDirectionBackward]);
+  NSArray<UITextSelectionRect *> *r = [v selectionRectsForRange:[v textRangeFromPosition:v.beginningOfDocument toPosition:v.endOfDocument]];
+  CHECK(r.count >= 2 && r.firstObject.containsStart && !r.firstObject.containsEnd && r.lastObject.containsEnd);
+  CHECK([v positionFromPosition:p inDirection:UITextLayoutDirectionUp offset:1] == nil);
+  CHECK([v comparePosition:[v positionFromPosition:p inDirection:UITextLayoutDirectionDown offset:1] toPosition:p] == NSOrderedDescending);
+
+  // Hyphens: a narrow label with long words needs fewer lines.
+  NSString *s = @"Characteristically extraordinary representations demonstrate internationalization responsibilities";
+  CGFloat h[2];
+  for (int i = 0; i < 2; i++) {
+    NSMutableParagraphStyle *ps = [NSMutableParagraphStyle new]; ps.hyphenationFactor = i;
+    NSAttributedString *a = [[NSAttributedString alloc] initWithString:s attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:17], NSParagraphStyleAttributeName : ps}];
+    h[i] = [a boundingRectWithSize:CGSizeMake(210, 1000) options:NSStringDrawingUsesLineFragmentOrigin context:nil].size.height;
+  }
+  CHECK(h[1] < h[0]);
+
+  UICollectionViewLayoutAttributes *at = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  at.transform3D = CATransform3DMakeRotation(1, 0, 1, 0);
+  CHECK(CATransform3DEqualToTransform(((UICollectionViewLayoutAttributes *)[at copy]).transform3D, at.transform3D));
+  at.transform = CGAffineTransformMakeScale(2, 2); at.size = CGSizeMake(10, 10);
+  NEAR(at.frame.size.width, 20, 0.01);
+  UINavigationController *n = [[UINavigationController alloc] initWithNavigationBarClass:nil toolbarClass:[UIToolbar class]];
+  CHECK(n.navigationBar != nil && n.toolbar != nil);
+}
+static void TestMoreNames(NSString *root) {
+  UIView *r = FreshRoot();
+  UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(20, 100, 200, 40)];
+  l.text = @"Shadow"; l.font = [UIFont boldSystemFontOfSize:30];
+  l.shadowColor = UIColor.redColor; l.shadowOffset = CGSizeMake(2, 2);
+  [r addSubview:l];
+  UIImage *tile = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(20, 20)] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.blueColor setFill]; UIRectFill(CGRectMake(0, 0, 20, 20));
+    [UIColor.yellowColor setFill]; UIRectFill(CGRectMake(0, 0, 10, 10));
+  }];
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(20, 160, 100, 60)];
+  v.backgroundColor = [UIColor colorWithPatternImage:tile];
+  UIView *in = [[UIView alloc] initWithFrame:CGRectMake(40, 20, 20, 20)];
+  in.backgroundColor = UIColor.greenColor;
+  [v addSubview:in];
+  [r addSubview:v];
+  const CGFloat *k = CGColorGetComponents(v.backgroundColor.CGColor);
+  CHECK(fabs(k[0] - 0.25) < 0.05 && fabs(k[2] - 0.75) < 0.05, "%g %g", k[0], k[2]);
+  UINavigationBar *bar = [[UINavigationBar alloc] initWithFrame:CGRectMake(0, 300, r.bounds.size.width, 44)];
+  [r addSubview:bar];
+  [bar pushNavigationItem:[[UINavigationItem alloc] initWithTitle:@"First"] animated:NO];
+  [bar pushNavigationItem:[[UINavigationItem alloc] initWithTitle:@"Second"] animated:NO];
+  SIMHostAdvance(0.1);
+  WriteOutput(root, @"more-names");
+  CHECK(bar.items.count == 2 && [[bar popNavigationItemAnimated:NO].title isEqual:@"Second"] && [bar.topItem.title isEqual:@"First"] && ![bar popNavigationItemAnimated:NO]);
+  CHECK([[UIKeyCommand keyCommandWithInput:@"k" modifierFlags:0 action:@selector(copy:) discoverabilityTitle:@"Keep"].discoverabilityTitle isEqual:@"Keep"]);
+  // The old popover, and pickers that can only be cancelled.
+  UIViewController *c = [UIViewController new];
+  c.contentSizeForViewInPopover = CGSizeMake(200, 100);
+  UIPopoverController *p = [[UIPopoverController alloc] initWithContentViewController:c];
+  [p presentPopoverFromRect:l.bounds inView:l permittedArrowDirections:UIPopoverArrowDirectionAny animated:YES]; SIMHostAdvance(0.5);
+  CHECK(p.popoverVisible && c.view.window && p.popoverArrowDirection == UIPopoverArrowDirectionUp);
+  [p dismissPopoverAnimated:YES]; SIMHostAdvance(0.5);
+  CHECK(!p.popoverVisible && !c.view.window);
+  UIViewController *top = r.window.rootViewController;
+  [top presentViewController:[UIImagePickerController new] animated:YES completion:nil]; SIMHostAdvance(0.7);
+  CHECK(SIMHostFindElement(@"No Photos"));
+  SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
+  CHECK(!top.presentedViewController);
+  [top presentViewController:[[UIDocumentPickerViewController alloc] initWithDocumentTypes:@[ @"public.data" ] inMode:UIDocumentPickerModeImport] animated:YES completion:nil]; SIMHostAdvance(0.7);
+  CHECK(SIMHostFindElement(@"No Files"));
+  SIMHostTap(Center(@"Cancel")); SIMHostAdvance(0.6);
+  CHECK(!top.presentedViewController);
+  // A half height sheet goes up by the keyboard's height, and back.
+  c = [UIViewController new];
+  c.sheetPresentationController.detents = @[ [UISheetPresentationControllerDetent mediumDetent] ];
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 40, 200, 30)];
+  f.accessibilityLabel = @"In a sheet";
+  [c.view addSubview:f];
+  [top presentViewController:c animated:YES completion:nil]; SIMHostAdvance(0.8);
+  CGFloat low = Center(@"In a sheet").y;
+  SIMHostSetHardwareKeyboard(NO);
+  [f becomeFirstResponder]; SIMHostAdvance(0.8);
+  CGFloat up = low - Center(@"In a sheet").y;
+  CHECK(up > 200 && up < 400, "%g", up);
+  [f resignFirstResponder]; SIMHostAdvance(0.8);
+  SIMHostSetHardwareKeyboard(YES);
+  CHECK(fabs(Center(@"In a sheet").y - low) < 0.5, "%g", Center(@"In a sheet").y - low);
+  [top dismissViewControllerAnimated:NO completion:nil]; SIMHostAdvance(0.3);
+}
 static void TestEditMenu(void) {
   UIView *root = FreshRoot();
   Bubble *b = [[Bubble alloc] initWithFrame:CGRectMake(50, 300, 200, 40)];
@@ -2586,6 +2795,11 @@ static void TestEditMenu(void) {
   CHECK(!m.menuVisible && !SIMHostFindElement(@"Translate"));
   m.menuItems = nil;
   [b resignFirstResponder];
+}
+static NSUInteger CountKind(NSArray<UIView *> *views, NSString *kind) {
+  NSUInteger n = 0;
+  for (UIView *v in views) n += [NSStringFromClass([v class]) isEqualToString:kind] + CountKind(v.subviews, kind);
+  return n;
 }
 static void TestKeyboard(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"text"];
@@ -2616,6 +2830,15 @@ static void TestKeyboard(NSString *root) {
   TapKeys(@"Hi");
   CHECK([SIMHostFindElement(@"name")[@"value"] isEqual:@"Hi"], "%@", SIMHostFindElement(@"name"));
   Both(dir, @"name-typed");
+  // Letters over held keys. They stay inside the screen, and go when the finger does.
+  NSUInteger before = CountKind([UIApplication.sharedApplication valueForKey:@"simWindows"], @"_UIKBKeyPopup");
+  SIMHostTouch(UITouchPhaseBegan, 1, Center(@"q")); SIMHostTouch(UITouchPhaseMoved, 1, Center(@"g")); SIMHostAdvance(0.05);
+  WriteOutput(dir, @"key-held-light");
+  CHECK(before == 0 && CountKind([UIApplication.sharedApplication valueForKey:@"simWindows"], @"_UIKBKeyPopup") == 1);
+  SIMHostTouch(UITouchPhaseMoved, 1, Center(@"p")); SIMHostAdvance(0.05);
+  WriteOutput(dir, @"key-held-edge-light");
+  SIMHostTouch(UITouchPhaseCancelled, 1, Center(@"p")); SIMHostAdvance(0.05);
+  CHECK(CountKind([UIApplication.sharedApplication valueForKey:@"simWindows"], @"_UIKBKeyPopup") == 0);
   SIMHostTap(Center(@"next")); SIMHostAdvance(1);
   Both(dir, @"email-keyboard");
   CHECK(end.size.height == 336);
@@ -2796,7 +3019,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions();
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;
     }

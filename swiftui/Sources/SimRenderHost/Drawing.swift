@@ -40,7 +40,7 @@ import Foundation
         sr_context_save(context)
         defer { sr_context_restore(context) }
         sr_context_translate(context, Double(node.frame.minX), Double(node.frame.minY))
-        if let index = node.transforms.lastIndex(where: { switch $0 { case .rotation3D, .wheel: true; default: false } }) {
+        if let index = node.transforms.lastIndex(where: { switch $0 { case .rotation3D, .wheel: true; case .matrix(let m): !Self.isAffine(m); default: false } }) {
             node.transforms[(index + 1)...].reversed().forEach { apply($0, node, context) }
             drawProjected(node, node.transforms[index], rest: Array(node.transforms[..<index]), context)
             return
@@ -118,6 +118,7 @@ import Foundation
         if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
     }
+    private static func isAffine(_ m: [Double]) -> Bool { m[2] == 0 && m[5] == 0 && m[8] == 1 }
     private func apply(_ transform: RenderTransform, _ node: RenderNode, _ context: OpaquePointer) {
         func around(_ anchor: UnitPoint, _ change: () -> Void) {
             let x = Double(node.frame.width * anchor.x), y = Double(node.frame.height * anchor.y)
@@ -128,6 +129,7 @@ import Foundation
         switch transform {
         case .scale(let x, let y, let anchor): around(anchor) { sr_context_scale(context, Double(x), Double(y)) }
         case .rotation(let radians, let anchor): around(anchor) { sr_context_rotate(context, radians) }
+        case .matrix(let m): sr_context_concat(context, SrAffine(a: m[0], b: m[1], c: m[3], d: m[4], tx: m[6], ty: m[7]))
         case .rotation3D, .wheel: break
         }
     }
@@ -139,6 +141,7 @@ import Foundation
             matrix = Self.rotation(radians, axis, z: Double(anchorZ), distance: Double(max(node.frame.width, node.frame.height)) / max(Double(perspective), 1e-6))
             anchor = center
         case .wheel(let place): (matrix, anchor) = (place.matrix, .center)
+        case .matrix(let m): (matrix, anchor) = ([m[0], m[1], 0, m[2], m[3], m[4], 0, m[5], 0, 0, 1, 0, m[6], m[7], 0, m[8]], .topLeading)
         default: return
         }
         let bounds = SrRect(CGRect(origin: .zero, size: node.frame.size))

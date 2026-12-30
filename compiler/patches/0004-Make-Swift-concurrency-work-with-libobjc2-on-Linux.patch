@@ -1,7 +1,7 @@
 From c840cbd80c30e6f9dbd9c6a80aeba91dfd641cc9 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 22:03:43 +0000
-Subject: [PATCH 4/4] Make Swift concurrency work with libobjc2 on Linux
+Subject: [PATCH 4/5] Make Swift concurrency work with libobjc2 on Linux
 
 libdispatch has no vouchers there, and the bridging functions for async methods were compiled out.
 ---

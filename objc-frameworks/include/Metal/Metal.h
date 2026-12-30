@@ -248,7 +248,7 @@ typedef NS_ENUM(NSUInteger, MTLStencilOperation) {
 @end
 @interface MTLRenderPipelineDescriptor : NSObject <NSCopying>
 @property(nonatomic, copy, nullable) NSString *label;
-@property(nonatomic, nullable) id<MTLFunction> vertexFunction, fragmentFunction;
+@property(nonatomic, strong, nullable) id<MTLFunction> vertexFunction, fragmentFunction;
 @property(nonatomic, copy, nullable) MTLVertexDescriptor *vertexDescriptor;
 @property(nonatomic) NSUInteger sampleCount, rasterSampleCount;
 @property(nonatomic, getter=isAlphaToCoverageEnabled) BOOL alphaToCoverageEnabled;
@@ -260,7 +260,7 @@ typedef NS_ENUM(NSUInteger, MTLStencilOperation) {
 @end
 @interface MTLComputePipelineDescriptor : NSObject <NSCopying>
 @property(nonatomic, copy, nullable) NSString *label;
-@property(nonatomic, nullable) id<MTLFunction> computeFunction;
+@property(nonatomic, strong, nullable) id<MTLFunction> computeFunction;
 @property(nonatomic) BOOL threadGroupSizeIsMultipleOfThreadExecutionWidth;
 @property(nonatomic, copy, nullable) NSArray<id<MTLBinaryArchive>> *binaryArchives;
 @end
@@ -336,7 +336,7 @@ MTL_EXTERN id<MTLDevice> _Nullable MTLCreateSystemDefaultDevice(void) NS_RETURNS
 #pragma mark Commands
 
 @interface MTLRenderPassAttachmentDescriptor : NSObject <NSCopying>
-@property(nonatomic, nullable) id<MTLTexture> texture, resolveTexture;
+@property(nonatomic, strong, nullable) id<MTLTexture> texture, resolveTexture;
 @property(nonatomic) NSUInteger level, slice, depthPlane, resolveLevel, resolveSlice;
 @property(nonatomic) MTLLoadAction loadAction;
 @property(nonatomic) MTLStoreAction storeAction;
@@ -470,7 +470,7 @@ typedef void (^MTLCommandBufferHandler)(id<MTLCommandBuffer> buffer);
 @property(nonatomic, readonly) CAMetalLayer *layer;
 @end
 @interface CAMetalLayer : CALayer
-@property(nonatomic, nullable) id<MTLDevice> device;
+@property(nonatomic, strong, nullable) id<MTLDevice> device;
 @property(nonatomic) MTLPixelFormat pixelFormat;
 @property(nonatomic) BOOL framebufferOnly, presentsWithTransaction, allowsNextDrawableTimeout, wantsExtendedDynamicRangeContent;
 /// In pixels. Follows the layer's size until it is set.

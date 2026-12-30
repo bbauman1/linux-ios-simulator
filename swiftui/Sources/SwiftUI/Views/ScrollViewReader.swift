@@ -1,0 +1,79 @@
+import Foundation
+
+/// The visible part of a scroll view, as it was last laid out, in window coordinates.
+@MainActor final class ScrollViewport {
+    let visible: CGRect, position: CGPoint, limit: CGPoint, axes: Axis.Set, move: (CGPoint) -> Void
+    init(visible: CGRect, position: CGPoint, limit: CGPoint, axes: Axis.Set, move: @escaping (CGPoint) -> Void) {
+        (self.visible, self.position, self.limit, self.axes, self.move) = (visible, position, limit, axes, move)
+    }
+    /// Scrolls until a place is where the anchor asks for, or without one, only as far as it takes to see it.
+    func show(_ rect: CGRect, at anchor: UnitPoint?) {
+        func offset(_ low: CGFloat, _ length: CGFloat, _ start: CGFloat, _ room: CGFloat, _ now: CGFloat, _ limit: CGFloat, _ anchor: CGFloat?) -> CGFloat {
+            var change: CGFloat = 0
+            if let anchor { change = low + length * anchor - start - room * anchor }
+            else if low < start || length > room { change = low - start }
+            else if low + length > start + room { change = low + length - start - room }
+            return min(max(now + change, 0), limit)
+        }
+        var new = position
+        if axes.contains(.vertical) { new.y = offset(rect.minY, rect.height, visible.minY, visible.height, position.y, limit.y, anchor?.y) }
+        if axes.contains(.horizontal) { new.x = offset(rect.minX, rect.width, visible.minX, visible.width, position.x, limit.x, anchor?.x) }
+        move(new)
+    }
+}
+/// Where the views with an id were last drawn.
+@MainActor final class ScrollPlaces {
+    var places: [AnyHashable: (rect: CGRect, viewport: ScrollViewport?)] = [:]
+    weak var host: ViewHost?
+    nonisolated init() {}
+    func scroll(to id: AnyHashable, _ anchor: UnitPoint?) {
+        let transaction = Transaction.current
+        // Rows that were added just before the call have to be laid out first.
+        host?.scheduleAfterLayout { [weak self] in
+            guard let place = self?.places[id] else { return }
+            withTransaction(transaction) { place.viewport?.show(place.rect, at: anchor) }
+        }
+    }
+}
+final class ScrollPlaceItem: UnaryItem {
+    let places: ScrollPlaces, key: AnyHashable
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, places: ScrollPlaces, key: AnyHashable) { (self.places, self.key) = (places, key); super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        places.host = context.host
+        places.places[key] = (rect.offsetBy(dx: context.origin.x, dy: context.origin.y), context.viewport)
+        return super.render(in: rect, p, context)
+    }
+}
+private struct ScrollPlacesKey: EnvironmentKey { static var defaultValue: ScrollPlaces? { nil } }
+extension EnvironmentValues { var scrollPlaces: ScrollPlaces? { get { self[ScrollPlacesKey.self] } set { self[ScrollPlacesKey.self] = newValue } } }
+
+@MainActor public struct ScrollViewProxy {
+    let places: ScrollPlaces
+    public func scrollTo<ID: Hashable>(_ id: ID, anchor: UnitPoint? = nil) { places.scroll(to: AnyHashable(id), anchor) }
+}
+public struct ScrollViewReader<Content: View>: View {
+    public var content: (ScrollViewProxy) -> Content
+    @State private var places = ScrollPlaces()
+    public init(@ViewBuilder content: @escaping (ScrollViewProxy) -> Content) { self.content = content }
+    public var body: some View { content(ScrollViewProxy(places: places)).environment(\.scrollPlaces, places) }
+}
+
+/// What happens to the keyboard when the user scrolls. All but `never` close it at once.
+public struct ScrollDismissesKeyboardMode: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), immediately = Self(name: "immediately"), interactively = Self(name: "interactively"), never = Self(name: "never")
+}
+private struct DismissKey: EnvironmentKey { static var defaultValue: ScrollDismissesKeyboardMode { .automatic } }
+private struct MinimumLinesKey: EnvironmentKey { static var defaultValue: Int { 1 } }
+private struct ClipKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    public var scrollDismissesKeyboardMode: ScrollDismissesKeyboardMode { get { self[DismissKey.self] } set { self[DismissKey.self] = newValue } }
+    var scrollDismissesKeyboard: ScrollDismissesKeyboardMode { scrollDismissesKeyboardMode }
+    /// How many lines texts keep room for.
+    var minimumLines: Int { get { self[MinimumLinesKey.self] } set { self[MinimumLinesKey.self] = newValue } }
+    var scrollClipDisabled: Bool { get { self[ClipKey.self] } set { self[ClipKey.self] = newValue } }
+}
+extension View {
+    public func scrollDismissesKeyboard(_ mode: ScrollDismissesKeyboardMode) -> some View { environment(\.scrollDismissesKeyboardMode, mode) }
+    public func scrollClipDisabled(_ disabled: Bool = true) -> some View { environment(\.scrollClipDisabled, disabled) }
+}
