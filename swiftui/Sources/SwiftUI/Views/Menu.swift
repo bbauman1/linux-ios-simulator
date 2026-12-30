@@ -22,6 +22,8 @@ final class FloatingAnchor {
 }
 final class FloatingAnchorItem: UnaryItem {
     let anchor: FloatingAnchor, isLifted: Bool
+    /// How many controls under an open menu were rendered, so that the glass around one knows of it.
+    nonisolated(unsafe) static var underMenus = 0
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, anchor: FloatingAnchor, isLifted: Bool = false) { (self.anchor, self.isLifted) = (anchor, isLifted); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
@@ -30,6 +32,7 @@ final class FloatingAnchorItem: UnaryItem {
         node.children = super.render(in: node.bounds, p, context.moved(by: rect.origin))
         anchor.preview = node.children
         node.opacity = isLifted ? 0 : 1
+        if isLifted, anchor.style == .menu { Self.underMenus += 1 }
         return [node]
     }
 }

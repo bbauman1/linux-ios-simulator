@@ -228,6 +228,8 @@ extension EnvironmentValues {
 // MARK: - Items
 
 private final class GlassItem: UnaryItem {
+    /// Whether larger glass goes away under a menu too hasn't been measured.
+    static let tallestBar: CGFloat = 80
     let glass: Glass, isDark: Bool, tint: Color.Resolved?, shape: any Shape, union: GlassUnion?
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, glass: Glass, shape: any Shape) {
         (self.glass, self.shape, isDark, tint, union) = (glass, (shape as? AnyShape)?.base ?? shape, env.colorScheme == .dark, glass.tint?.resolve(in: env), env.glassUnion)
@@ -235,7 +237,10 @@ private final class GlassItem: UnaryItem {
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var node = RenderNode(id: id, frame: rect)
+        let menus = FloatingAnchorItem.underMenus
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        // A menu grows out of the whole glass bar its button is in, so nothing of the bar shows while it is open.
+        if FloatingAnchorItem.underMenus > menus, rect.height <= Self.tallestBar { node.opacity = 0 }
         let kind: GlassDrawing.Kind
         switch glass.kind {
         case .identity: return [node]

@@ -359,6 +359,25 @@ private struct Resizing: View {
         #expect(host.tap(host.element(label: "One")))
         #expect(host.keyboardFrame.height == 328 && host.control(label: "Q") != nil)
     }
+    /// As in an app on iOS 27.2: the text field's glass, and all in it, is gone while the menu shows, and comes back.
+    @Test func aMenuTakesThePlaceOfTheGlassBarAroundIt() {
+        struct Bar: View {
+            @State private var text = ""
+            var body: some View {
+                VStack {
+                    Spacer()
+                    Text("Card").frame(width: 300, height: 60).glassEffect()
+                    HStack { Menu("More") { Button("One") {} }; TextField("Say", text: $text) }.frame(height: 50).glassEffect()
+                }
+            }
+        }
+        let host = glassPhone(Bar())
+        #expect(panes(host.render()).map(\.kind) == [.regular, .regular])
+        #expect(host.tap(host.element(label: "More")))
+        #expect(panes(host.render()).map(\.kind) == [.regular, .frosted])
+        #expect(host.tap(host.element(label: "One")))
+        #expect(panes(host.render()).map(\.kind) == [.regular, .regular])
+    }
     @Test func keyboardIsGlass() {
         struct Page: View {
             @State private var amount = ""
