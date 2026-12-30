@@ -339,7 +339,10 @@ CIImage *SIMFilteredImage(NSString *name, NSDictionary *v, BOOL *known) {
     return combined(behind ? CGRectUnion(image.extent, behind.extent) : image.extent, image, behind, mask, ^(Color a, Color b, Color m) { return mix(b, a, byAlpha ? m.a : 0.2126f * m.r + 0.7152f * m.g + 0.0722f * m.b); });
   }
   if ([name isEqual:@"CIGaussianBlur"]) return image ? blurred(image, number(@"inputRadius", 10)) : nil;
-  if ([name isEqual:@"CIAffineClamp"]) return image ? clamped(image) : nil;
+  if ([name isEqual:@"CIAffineClamp"]) {
+    NSValue *t = v[@"inputTransform"];
+    return image ? clamped([t isKindOfClass:NSValue.class] ? [image imageByApplyingTransform:t.CGAffineTransformValue] : image) : nil;
+  }
   if ([name isEqual:@"CIMorphologyMaximum"]) return image ? widest(image, number(@"inputRadius", 0)) : nil;
   if ([name isEqual:@"CILanczosScaleTransform"]) {
     double s = number(@"inputScale", 1), ratio = number(@"inputAspectRatio", 1);

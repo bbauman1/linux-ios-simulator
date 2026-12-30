@@ -13,6 +13,8 @@ open class TKSmartCardSlotManager: NSObject, @unchecked Sendable {
   open func slotNamed(_ a: String) -> TKSmartCardSlot? { nil }
   open func createNFCSlot(message: String? = nil, completion: @escaping (TKSmartCardSlotNFCSession?, (any Error)?) -> Void) { completion(nil, _unavailable()) }
   open func isNFCSupported() -> Bool { false }
+  open func getSlot(withName: String) async -> TKSmartCardSlot? { await withCheckedContinuation { (done: CheckedContinuation<TKSmartCardSlot?, Never>) in getSlot(withName: withName, reply: { x in done.resume(returning: x) }) } }
+  open func createNFCSlot(message: String? = nil) async throws -> TKSmartCardSlotNFCSession { try await withCheckedThrowingContinuation { (done: CheckedContinuation<TKSmartCardSlotNFCSession, any Error>) in createNFCSlot(message: message, completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class TKSmartCardSlot: NSObject, @unchecked Sendable {
   open var state: TKSmartCardSlot.State = .missing
@@ -64,6 +66,8 @@ open class TKSmartCard: NSObject, @unchecked Sendable {
   @discardableResult open func withSession<T>(_ a: @escaping () throws -> T) throws -> T { throw _unavailable() }
   open func send(ins: UInt8, p1: UInt8, p2: UInt8, data: Data? = nil, le: Int? = nil) throws -> (sw: UInt16, response: Data) { throw _unavailable() }
   open func send(ins: UInt8, p1: UInt8, p2: UInt8, data: Data? = nil, le: Int? = nil) async throws -> (sw: UInt16, response: Data) { throw _unavailable() }
+  @discardableResult open func beginSession() async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in beginSession(reply: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  open func transmit(_ a: Data) async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in transmit(a, reply: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 public struct TKSmartCardProtocol: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -104,6 +108,7 @@ open class TKSmartCardUserInteraction: NSObject, @unchecked Sendable {
   open var interactionTimeout: TimeInterval = 0
   open func run(reply: @escaping (Bool, (any Error)?) -> Void) { reply(false, _unavailable()) }
   open func cancel() -> Bool { false }
+  @discardableResult open func run() async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in run(reply: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 public protocol TKSmartCardUserInteractionDelegate: NSObjectProtocol {
   func characterEntered(in a: TKSmartCardUserInteraction)

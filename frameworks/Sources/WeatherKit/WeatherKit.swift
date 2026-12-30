@@ -1,515 +1,191 @@
-// The names of Apple's WeatherKit, as its public documentation lists them. Nothing here does anything by itself:
-// what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
 @_exported import Foundation
 import CoreLocation
 
-func _missing<T>(_ what: String = #function) -> T { fatalError("WeatherKit: \(what) is not available on Linux") }
-func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
+// Apple's weather service can't be asked from here. SIM_WEATHER=<condition>[:<degrees Celsius>], such as SIM_WEATHER=rain:12, makes up
+// a weather: today has that condition, the other days vary, and the same place and hour always give the same answer. Sun and moon are computed.
+// Without the setting every request throws, as on Apple's simulator for an app without the permission. The made up weather is in Model.swift.
 
-public struct Weather: @unchecked Sendable {
-  private var _availability: WeatherAvailability?; public var availability: WeatherAvailability { get { _availability ?? WeatherAvailability() } set { _availability = newValue } }
-  private var _currentWeather: CurrentWeather?; public var currentWeather: CurrentWeather { get { _currentWeather ?? CurrentWeather() } set { _currentWeather = newValue } }
-  private var _dailyForecast: Forecast<DayWeather>?; public var dailyForecast: Forecast<DayWeather> { get { _dailyForecast ?? _missing() } set { _dailyForecast = newValue } }
-  private var _hourlyForecast: Forecast<HourWeather>?; public var hourlyForecast: Forecast<HourWeather> { get { _hourlyForecast ?? _missing() } set { _hourlyForecast = newValue } }
-  public var minuteForecast: Forecast<MinuteWeather>? = nil
-  public var weatherAlerts: [WeatherAlert]? = nil
-  init() {}
+// MARK: Words
+
+/// "partlyCloudy" is "Partly Cloudy"
+func words(_ name: String) -> String { name.reduce(into: "") { text, letter in if letter.isUppercase { text += " " }; text += text.isEmpty ? letter.uppercased() : String(letter) } }
+
+public enum WeatherCondition: String, Codable, Hashable, CaseIterable, Sendable, CustomStringConvertible {
+  case blizzard, blowingDust, blowingSnow, breezy, clear, cloudy, drizzle, flurries, foggy, freezingDrizzle, freezingRain, frigid, hail, haze, heavyRain, heavySnow, hot, hurricane, isolatedThunderstorms, mostlyClear, mostlyCloudy, partlyCloudy, rain, scatteredThunderstorms, sleet, smoky, snow, strongStorms, sunFlurries, sunShowers, thunderstorms, tropicalStorm, windy, wintryMix
+  public var description: String { words(rawValue) }
+  public var accessibilityDescription: String { description }
 }
-open class WeatherService: NSObject, @unchecked Sendable {
-  public static let shared: WeatherService = WeatherService()
-  private var _attribution: WeatherAttribution?; open var attribution: WeatherAttribution { get { if let it = _attribution { return it }; let it: WeatherAttribution = WeatherAttribution(); _attribution = it; return it } set { _attribution = newValue } }
-  open func weather(for a: CLLocation) async throws -> Weather { throw _unavailable() }
-  open func weather<T1, T2>(for a: CLLocation, including: WeatherQuery<T1>, _ c: WeatherQuery<T2>) async throws -> (T1, T2) { throw _unavailable() }
-  open func weather<T1, T2, T3>(for a: CLLocation, including: WeatherQuery<T1>, _ c: WeatherQuery<T2>, _ d: WeatherQuery<T3>) async throws -> (T1, T2, T3) { throw _unavailable() }
-  open func weather<T1, T2, T3, T4>(for a: CLLocation, including: WeatherQuery<T1>, _ c: WeatherQuery<T2>, _ d: WeatherQuery<T3>, _ e: WeatherQuery<T4>) async throws -> (T1, T2, T3, T4) { throw _unavailable() }
-  open func weather<T1, T2, T3, T4, T5>(for a: CLLocation, including: WeatherQuery<T1>, _ c: WeatherQuery<T2>, _ d: WeatherQuery<T3>, _ e: WeatherQuery<T4>, _ f: WeatherQuery<T5>) async throws -> (T1, T2, T3, T4, T5) { throw _unavailable() }
-  open func weather<T1, T2, T3, T4, T5, T6>(for a: CLLocation, including: WeatherQuery<T1>, _ c: WeatherQuery<T2>, _ d: WeatherQuery<T3>, _ e: WeatherQuery<T4>, _ f: WeatherQuery<T5>, _ g: WeatherQuery<T6>) async throws -> (T1, T2, T3, T4, T5, T6) { throw _unavailable() }
-  open func dailyStatistics<each T>(for a: CLLocation, forDaysIn: DateInterval, including: repeat DailyWeatherStatisticsQuery<each T>) async throws -> (repeat DailyWeatherStatistics<each T>) { throw _unavailable() }
-  open func dailyStatistics<each T>(for a: CLLocation, including: repeat DailyWeatherStatisticsQuery<each T>) async throws -> (repeat DailyWeatherStatistics<each T>) { throw _unavailable() }
-  open func dailyStatistics<each T>(for a: CLLocation, startDay: Int, endDay: Int, including: repeat DailyWeatherStatisticsQuery<each T>) async throws -> (repeat DailyWeatherStatistics<each T>) { throw _unavailable() }
-  open func dailySummary<each T>(for a: CLLocation, forDaysIn: DateInterval, including: repeat DailyWeatherSummaryQuery<each T>) async throws -> (repeat DailyWeatherSummary<each T>) { throw _unavailable() }
-  open func dailySummary<each T>(for a: CLLocation, including: repeat DailyWeatherSummaryQuery<each T>) async throws -> (repeat DailyWeatherSummary<each T>) { throw _unavailable() }
-  open func hourlyStatistics<each T>(for a: CLLocation, forHoursIn: DateInterval, including: repeat HourlyWeatherStatisticsQuery<each T>) async throws -> (repeat HourlyWeatherStatistics<each T>) { throw _unavailable() }
-  open func hourlyStatistics<each T>(for a: CLLocation, including: repeat HourlyWeatherStatisticsQuery<each T>) async throws -> (repeat HourlyWeatherStatistics<each T>) { throw _unavailable() }
-  open func hourlyStatistics<each T>(for a: CLLocation, startHour: Int, endHour: Int, including: repeat HourlyWeatherStatisticsQuery<each T>) async throws -> (repeat HourlyWeatherStatistics<each T>) { throw _unavailable() }
-  open func monthlyStatistics<each T>(for a: CLLocation, forMonthsIn: DateInterval, including: repeat MonthlyWeatherStatisticsQuery<each T>) async throws -> (repeat MonthlyWeatherStatistics<each T>) { throw _unavailable() }
-  open func monthlyStatistics<each T>(for a: CLLocation, including: repeat MonthlyWeatherStatisticsQuery<each T>) async throws -> (repeat MonthlyWeatherStatistics<each T>) { throw _unavailable() }
-  open func monthlyStatistics<each T>(for a: CLLocation, startMonth: Int, endMonth: Int, including: repeat MonthlyWeatherStatisticsQuery<each T>) async throws -> (repeat MonthlyWeatherStatistics<each T>) { throw _unavailable() }
-  open func weather<T>(for a: CLLocation, including: WeatherQuery<T>) async throws -> T { throw _unavailable() }
-  open func weather<each T>(for a: CLLocation, including: repeat WeatherQuery<each T>) async throws -> (repeat each T) { throw _unavailable() }
+public enum WeatherSeverity: String, Codable, Hashable, CaseIterable, Sendable, CustomStringConvertible { case minor, moderate, severe, extreme, unknown; public var description: String { words(rawValue) }; public var accessibilityDescription: String { description } }
+public enum Precipitation: String, Codable, Hashable, CaseIterable, Sendable, CustomStringConvertible { case none, hail, mixed, rain, sleet, snow; public var description: String { words(rawValue) }; public var accessibilityDescription: String { description } }
+public enum PressureTrend: String, Codable, Hashable, CaseIterable, Sendable, CustomStringConvertible { case rising, falling, steady; public var description: String { words(rawValue) }; public var accessibilityDescription: String { description } }
+public enum MoonPhase: String, Codable, Hashable, CaseIterable, Sendable, CustomStringConvertible {
+  case new, waxingCrescent, firstQuarter, waxingGibbous, full, waningGibbous, lastQuarter, waningCrescent
+  public var description: String { words(rawValue) }
+  public var accessibilityDescription: String { description }
+  public var symbolName: String { ["moonphase.new.moon", "moonphase.waxing.crescent", "moonphase.first.quarter", "moonphase.waxing.gibbous", "moonphase.full.moon", "moonphase.waning.gibbous", "moonphase.last.quarter", "moonphase.waning.crescent"][Self.allCases.firstIndex(of: self)!] }
 }
-public struct WeatherQuery<T>: @unchecked Sendable {
-  public static var alerts: WeatherQuery<[WeatherAlert]?> { _missing() }
-  public static var availability: WeatherQuery<WeatherAvailability> { _missing() }
-  public static var current: WeatherQuery<CurrentWeather> { _missing() }
-  public static var daily: WeatherQuery<Forecast<DayWeather>> { _missing() }
-  public static var hourly: WeatherQuery<Forecast<HourWeather>> { _missing() }
-  public static var minute: WeatherQuery<Forecast<MinuteWeather>?> { _missing() }
-  public static var changes: WeatherQuery<WeatherChanges?> { _missing() }
-  public static var historicalComparisons: WeatherQuery<HistoricalComparisons?> { _missing() }
-  init() {}
-  public static func daily(startDate: Date, endDate: Date) -> WeatherQuery<T> { _missing("daily") }
-  public static func hourly(startDate: Date, endDate: Date) -> WeatherQuery<T> { _missing("hourly") }
-}
-public struct CurrentWeather: @unchecked Sendable {
-  private var _apparentTemperature: Measurement<UnitTemperature>?; public var apparentTemperature: Measurement<UnitTemperature> { get { _apparentTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _apparentTemperature = newValue } }
-  private var _dewPoint: Measurement<UnitTemperature>?; public var dewPoint: Measurement<UnitTemperature> { get { _dewPoint ?? Measurement(value: 0, unit: .baseUnit()) } set { _dewPoint = newValue } }
-  public var humidity: Double = 0
-  private var _temperature: Measurement<UnitTemperature>?; public var temperature: Measurement<UnitTemperature> { get { _temperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _temperature = newValue } }
-  private var _pressure: Measurement<UnitPressure>?; public var pressure: Measurement<UnitPressure> { get { _pressure ?? Measurement(value: 0, unit: .baseUnit()) } set { _pressure = newValue } }
-  public var pressureTrend: PressureTrend = .falling
-  private var _wind: Wind?; public var wind: Wind { get { _wind ?? Wind() } set { _wind = newValue } }
-  public var cloudCover: Double = 0
-  public var condition: WeatherCondition = .blowingDust
-  public var date: Date = Date(timeIntervalSince1970: 0)
-  public var isDaylight: Bool = false
-  private var _uvIndex: UVIndex?; public var uvIndex: UVIndex { get { _uvIndex ?? UVIndex() } set { _uvIndex = newValue } }
-  private var _visibility: Measurement<UnitLength>?; public var visibility: Measurement<UnitLength> { get { _visibility ?? Measurement(value: 0, unit: .baseUnit()) } set { _visibility = newValue } }
-  private var _metadata: WeatherMetadata?; public var metadata: WeatherMetadata { get { _metadata ?? WeatherMetadata() } set { _metadata = newValue } }
-  public var symbolName: String = ""
-  private var _cloudCoverByAltitude: CloudCoverByAltitude?; public var cloudCoverByAltitude: CloudCoverByAltitude { get { _cloudCoverByAltitude ?? CloudCoverByAltitude() } set { _cloudCoverByAltitude = newValue } }
-  private var _precipitationIntensity: Measurement<UnitSpeed>?; public var precipitationIntensity: Measurement<UnitSpeed> { get { _precipitationIntensity ?? Measurement(value: 0, unit: .baseUnit()) } set { _precipitationIntensity = newValue } }
-  init() {}
-}
-public struct WeatherAttribution: @unchecked Sendable {
-  public var combinedMarkDarkURL: URL = URL(fileURLWithPath: "/")
-  public var combinedMarkLightURL: URL = URL(fileURLWithPath: "/")
-  public var legalPageURL: URL = URL(fileURLWithPath: "/")
-  public var serviceName: String = ""
-  public var squareMarkURL: URL = URL(fileURLWithPath: "/")
-  public var legalAttributionText: String = ""
-  init() {}
-}
-public struct WeatherMetadata: @unchecked Sendable {
-  public var date: Date = Date(timeIntervalSince1970: 0)
-  public var expirationDate: Date = Date(timeIntervalSince1970: 0)
-  private var _location: CLLocation?; public var location: CLLocation { get { _location ?? CLLocation(latitude: 0, longitude: 0) } set { _location = newValue } }
-  init() {}
-}
-public enum WeatherSeverity: Sendable {
-  case minor
-  case moderate
-  case severe
-  case extreme
-  case unknown
-  public var accessibilityDescription: String { "" }
-}
-public enum Precipitation: Sendable {
-  case hail
-  case mixed
-  case rain
-  case sleet
-  case snow
-  case none
-  public var accessibilityDescription: String { "" }
-}
-public enum PressureTrend: Sendable {
-  case falling
-  case rising
-  case steady
-  public var accessibilityDescription: String { "" }
-}
-public struct UVIndex: @unchecked Sendable {
-  public var category: UVIndex.ExposureCategory = .extreme
-  public var value: Int = 0
-  init() {}
-}
-extension UVIndex { public enum ExposureCategory: Sendable {
-  case extreme
-  case high
-  case low
-  case moderate
-  case veryHigh
-  public var accessibilityDescription: String { "" }
-  public var rangeValue: ClosedRange<Int> { _missing() }
-} }
-public struct Wind: @unchecked Sendable {
-  public var compassDirection: Wind.CompassDirection = .east
-  private var _direction: Measurement<UnitAngle>?; public var direction: Measurement<UnitAngle> { get { _direction ?? Measurement(value: 0, unit: .baseUnit()) } set { _direction = newValue } }
-  public var gust: Measurement<UnitSpeed>? = nil
-  private var _speed: Measurement<UnitSpeed>?; public var speed: Measurement<UnitSpeed> { get { _speed ?? Measurement(value: 0, unit: .baseUnit()) } set { _speed = newValue } }
-  init() {}
-}
-extension Wind { public enum CompassDirection: Sendable {
-  case east
-  case eastNortheast
-  case eastSoutheast
-  case north
-  case northNortheast
-  case northNorthwest
-  case northeast
-  case northwest
-  case south
-  case southSoutheast
-  case southSouthwest
-  case southeast
-  case southwest
-  case west
-  case westNorthwest
-  case westSouthwest
-  public var abbreviation: String { "" }
-  public var accessibilityDescription: String { "" }
-} }
-public enum WeatherCondition: Sendable, CaseIterable {
-  case blowingDust
-  case clear
-  case cloudy
-  case foggy
-  case haze
-  case mostlyClear
-  case mostlyCloudy
-  case partlyCloudy
-  case smoky
-  case breezy
-  case windy
-  case drizzle
-  case heavyRain
-  case isolatedThunderstorms
-  case rain
-  case sunShowers
-  case scatteredThunderstorms
-  case strongStorms
-  case thunderstorms
-  case frigid
-  case hail
-  case hot
-  case flurries
-  case sleet
-  case snow
-  case sunFlurries
-  case wintryMix
-  case blizzard
-  case blowingSnow
-  case freezingDrizzle
-  case freezingRain
-  case heavySnow
-  case hurricane
-  case tropicalStorm
-  public var accessibilityDescription: String { "" }
-}
-public struct WeatherAlert: @unchecked Sendable {
-  private var _metadata: WeatherMetadata?; public var metadata: WeatherMetadata { get { _metadata ?? WeatherMetadata() } set { _metadata = newValue } }
-  public var region: String? = nil
-  public var severity: WeatherSeverity = .unknown
-  public var summary: String = ""
-  public var detailsURL: URL = URL(fileURLWithPath: "/")
-  public var source: String = ""
-  init() {}
-}
-public struct WeatherAvailability: @unchecked Sendable {
-  public var alertAvailability: WeatherAvailability.AvailabilityKind = .unknown
-  public var minuteAvailability: WeatherAvailability.AvailabilityKind = .unknown
-  init() {}
-}
-extension WeatherAvailability { public enum AvailabilityKind: Sendable {
-  case available
-  case temporarilyUnavailable
-  case unknown
-  case unsupported
-} }
-public struct Forecast<Element: Decodable & Encodable & Equatable & Sendable>: Equatable, Codable, @unchecked Sendable {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }
-  public init(from d: any Decoder) throws { throw _unavailable() }; public func encode(to e: any Encoder) throws { throw _unavailable() }
-  public var endIndex: Int { forecast.count }
-  public var forecast: [Element] = []
-  private var _metadata: WeatherMetadata?; public var metadata: WeatherMetadata { get { _metadata ?? WeatherMetadata() } set { _metadata = newValue } }
-  public var startIndex: Int { 0 }
-  public var summary: String = ""
-  init() {}
-}
-public struct MinuteWeather: @unchecked Sendable, Codable, Equatable {
-  public init(from d: any Decoder) throws { throw _unavailable() }; public func encode(to e: any Encoder) throws { throw _unavailable() }
-  public var precipitation: Precipitation = .none
-  public var precipitationChance: Double = 0
-  private var _precipitationIntensity: Measurement<UnitSpeed>?; public var precipitationIntensity: Measurement<UnitSpeed> { get { _precipitationIntensity ?? Measurement(value: 0, unit: .baseUnit()) } set { _precipitationIntensity = newValue } }
-  public var date: Date = Date(timeIntervalSince1970: 0)
-  init() {}
-}
-public struct HourWeather: @unchecked Sendable, Codable, Equatable {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }
-  public init(from d: any Decoder) throws { throw _unavailable() }; public func encode(to e: any Encoder) throws { throw _unavailable() }
-  private var _apparentTemperature: Measurement<UnitTemperature>?; public var apparentTemperature: Measurement<UnitTemperature> { get { _apparentTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _apparentTemperature = newValue } }
-  public var humidity: Double = 0
-  private var _temperature: Measurement<UnitTemperature>?; public var temperature: Measurement<UnitTemperature> { get { _temperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _temperature = newValue } }
-  private var _dewPoint: Measurement<UnitTemperature>?; public var dewPoint: Measurement<UnitTemperature> { get { _dewPoint ?? Measurement(value: 0, unit: .baseUnit()) } set { _dewPoint = newValue } }
-  private var _pressure: Measurement<UnitPressure>?; public var pressure: Measurement<UnitPressure> { get { _pressure ?? Measurement(value: 0, unit: .baseUnit()) } set { _pressure = newValue } }
-  public var pressureTrend: PressureTrend = .falling
-  public var cloudCover: Double = 0
-  public var condition: WeatherCondition = .blowingDust
-  public var isDaylight: Bool = false
-  private var _visibility: Measurement<UnitLength>?; public var visibility: Measurement<UnitLength> { get { _visibility ?? Measurement(value: 0, unit: .baseUnit()) } set { _visibility = newValue } }
-  private var _uvIndex: UVIndex?; public var uvIndex: UVIndex { get { _uvIndex ?? UVIndex() } set { _uvIndex = newValue } }
-  private var _wind: Wind?; public var wind: Wind { get { _wind ?? Wind() } set { _wind = newValue } }
-  public var date: Date = Date(timeIntervalSince1970: 0)
-  public var precipitation: Precipitation = .none
-  public var precipitationChance: Double = 0
-  public var symbolName: String = ""
-  private var _cloudCoverByAltitude: CloudCoverByAltitude?; public var cloudCoverByAltitude: CloudCoverByAltitude { get { _cloudCoverByAltitude ?? CloudCoverByAltitude() } set { _cloudCoverByAltitude = newValue } }
-  private var _precipitationAmount: Measurement<UnitLength>?; public var precipitationAmount: Measurement<UnitLength> { get { _precipitationAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _precipitationAmount = newValue } }
-  private var _snowfallAmount: Measurement<UnitLength>?; public var snowfallAmount: Measurement<UnitLength> { get { _snowfallAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _snowfallAmount = newValue } }
-  init() {}
-}
-public struct DayWeather: @unchecked Sendable, Codable, Equatable {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }
-  public init(from d: any Decoder) throws { throw _unavailable() }; public func encode(to e: any Encoder) throws { throw _unavailable() }
-  private var _highTemperature: Measurement<UnitTemperature>?; public var highTemperature: Measurement<UnitTemperature> { get { _highTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _highTemperature = newValue } }
-  private var _lowTemperature: Measurement<UnitTemperature>?; public var lowTemperature: Measurement<UnitTemperature> { get { _lowTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _lowTemperature = newValue } }
-  public var precipitation: Precipitation = .none
-  public var precipitationChance: Double = 0
-  private var _rainfallAmount: Measurement<UnitLength>?; public var rainfallAmount: Measurement<UnitLength> { get { _rainfallAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _rainfallAmount = newValue } }
-  private var _snowfallAmount: Measurement<UnitLength>?; public var snowfallAmount: Measurement<UnitLength> { get { _snowfallAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _snowfallAmount = newValue } }
-  private var _moon: MoonEvents?; public var moon: MoonEvents { get { _moon ?? MoonEvents() } set { _moon = newValue } }
-  private var _sun: SunEvents?; public var sun: SunEvents { get { _sun ?? SunEvents() } set { _sun = newValue } }
-  private var _wind: Wind?; public var wind: Wind { get { _wind ?? Wind() } set { _wind = newValue } }
-  public var date: Date = Date(timeIntervalSince1970: 0)
-  public var condition: WeatherCondition = .blowingDust
-  private var _uvIndex: UVIndex?; public var uvIndex: UVIndex { get { _uvIndex ?? UVIndex() } set { _uvIndex = newValue } }
-  public var symbolName: String = ""
-  private var _daytimeForecast: DayPartForecast?; public var daytimeForecast: DayPartForecast { get { _daytimeForecast ?? DayPartForecast() } set { _daytimeForecast = newValue } }
-  public var highTemperatureTime: Date? = nil
-  public var highWindSpeed: Measurement<UnitSpeed>? = nil
-  public var lowTemperatureTime: Date? = nil
-  public var maximumHumidity: Double = 0
-  public var maximumVisibility: Double = 0
-  public var minimumHumidity: Double = 0
-  public var minimumVisibility: Double = 0
-  private var _overnightForecast: DayPartForecast?; public var overnightForecast: DayPartForecast { get { _overnightForecast ?? DayPartForecast() } set { _overnightForecast = newValue } }
-  private var _precipitationAmount: Measurement<UnitLength>?; public var precipitationAmount: Measurement<UnitLength> { get { _precipitationAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _precipitationAmount = newValue } }
-  private var _precipitationAmountByType: PrecipitationAmountByType?; public var precipitationAmountByType: PrecipitationAmountByType { get { _precipitationAmountByType ?? PrecipitationAmountByType() } set { _precipitationAmountByType = newValue } }
-  public var restOfDayForecast: DayPartForecast? = nil
-  init() {}
-}
-public struct SunEvents: @unchecked Sendable {
-  public var astronomicalDawn: Date? = nil
-  public var astronomicalDusk: Date? = nil
-  public var civilDawn: Date? = nil
-  public var civilDusk: Date? = nil
-  public var nauticalDawn: Date? = nil
-  public var nauticalDusk: Date? = nil
-  public var solarMidnight: Date? = nil
-  public var solarNoon: Date? = nil
-  public var sunrise: Date? = nil
-  public var sunset: Date? = nil
-  init() {}
-}
-public struct MoonEvents: @unchecked Sendable {
-  public var moonrise: Date? = nil
-  public var moonset: Date? = nil
-  public var phase: MoonPhase = .firstQuarter
-  init() {}
-}
-public enum MoonPhase: Sendable {
-  case firstQuarter
-  case full
-  case lastQuarter
-  case new
-  case waningCrescent
-  case waningGibbous
-  case waxingCrescent
-  case waxingGibbous
-  public var accessibilityDescription: String { "" }
-  public var symbolName: String { "" }
-}
-public enum WeatherError: Swift.Error, Sendable {
-  case permissionDenied
-  case unknown
-  public var errorDescription: String? { nil }
-  public var failureReason: String? { nil }
+public enum Deviation: String, Codable, Hashable, CaseIterable, Sendable { case muchHigher, higher, normal, lower, muchLower }
+public enum WeatherError: LocalizedError, Sendable {
+  case permissionDenied, unknown
+  public var errorDescription: String? { self == .permissionDenied ? "The app can't use the weather service." : "The weather service failed." }
+  public var failureReason: String? { self == .permissionDenied ? "The weather service is not available here. SIM_WEATHER, such as rain:12, makes up a weather." : nil }
   public var helpAnchor: String? { nil }
   public var recoverySuggestion: String? { nil }
 }
-public struct CloudCoverByAltitude: @unchecked Sendable {
-  public var high: Double = 0
-  public var low: Double = 0
-  public var medium: Double = 0
-  init() {}
+public struct UVIndex: Codable, Hashable, Sendable {
+  public enum ExposureCategory: String, Codable, Hashable, CaseIterable, Comparable, Sendable, CustomStringConvertible {
+    case low, moderate, high, veryHigh, extreme
+    public var description: String { words(rawValue) }
+    public var accessibilityDescription: String { description }
+    public var rangeValue: ClosedRange<Int> { switch self { case .low: 0...2; case .moderate: 3...5; case .high: 6...7; case .veryHigh: 8...10; case .extreme: 11...Int.max } }
+    public static func < (a: Self, b: Self) -> Bool { a.rangeValue.lowerBound < b.rangeValue.lowerBound }
+  }
+  public var value: Int
+  public var category: ExposureCategory { get { ExposureCategory.allCases.last { value >= $0.rangeValue.lowerBound } ?? .low } set {} }
 }
-public struct DailyWeatherStatistics<T: Decodable & Encodable & Equatable & Sendable>: @unchecked Sendable {
-  public var baselineStartDate: Date = Date(timeIntervalSince1970: 0)
-  public var days: [T] = []
-  public var endIndex: Int = 0
-  private var _metadata: WeatherMetadata?; public var metadata: WeatherMetadata { get { _metadata ?? WeatherMetadata() } set { _metadata = newValue } }
-  public var startIndex: Int = 0
-  init() {}
+public struct Wind: Codable, Hashable, @unchecked Sendable {
+  public enum CompassDirection: String, Codable, Hashable, CaseIterable, Sendable, CustomStringConvertible {
+    case north, northNortheast, northeast, eastNortheast, east, eastSoutheast, southeast, southSoutheast, south, southSouthwest, southwest, westSouthwest, west, westNorthwest, northwest, northNorthwest
+    public var description: String { words(rawValue) }
+    public var accessibilityDescription: String { description }
+    public var abbreviation: String { ["N", "NNE", "NE", "ENE", "E", "ESE", "SE", "SSE", "S", "SSW", "SW", "WSW", "W", "WNW", "NW", "NNW"][Self.allCases.firstIndex(of: self)!] }
+  }
+  public var direction: Measurement<UnitAngle>, speed: Measurement<UnitSpeed>, gust: Measurement<UnitSpeed>?
+  public var compassDirection: CompassDirection { get { CompassDirection.allCases[Int((direction.converted(to: .degrees).value / 22.5).rounded()) & 15] } set {} }
 }
+
+// MARK: Weather
+
+public struct WeatherMetadata: Codable, Equatable, @unchecked Sendable {
+  public var date: Date, expirationDate: Date, location: CLLocation
+  init(_ model: Model) { date = model.now; expirationDate = model.now.addingTimeInterval(900); location = model.place }
+  enum Key: CodingKey { case date, expirationDate, latitude, longitude }
+  public init(from decoder: any Decoder) throws { let box = try decoder.container(keyedBy: Key.self); date = try box.decode(Date.self, forKey: .date); expirationDate = try box.decode(Date.self, forKey: .expirationDate); location = CLLocation(latitude: try box.decode(Double.self, forKey: .latitude), longitude: try box.decode(Double.self, forKey: .longitude)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.container(keyedBy: Key.self); try box.encode(date, forKey: .date); try box.encode(expirationDate, forKey: .expirationDate); try box.encode(location.coordinate.latitude, forKey: .latitude); try box.encode(location.coordinate.longitude, forKey: .longitude) }
+  public static func == (a: Self, b: Self) -> Bool { a.date == b.date && a.expirationDate == b.expirationDate && a.location.coordinate.latitude == b.location.coordinate.latitude && a.location.coordinate.longitude == b.location.coordinate.longitude }
+}
+public struct CloudCoverByAltitude: Codable, Equatable, Sendable { public var low: Double, medium: Double, high: Double }
+public struct SnowfallAmount: Codable, Equatable, @unchecked Sendable { public var amount: Measurement<UnitLength>, amountLiquidEquivalent: Measurement<UnitLength>, minimum: Measurement<UnitLength>, maximum: Measurement<UnitLength>, minimumLiquidEquivalent: Measurement<UnitLength>, maximumLiquidEquivalent: Measurement<UnitLength> }
+public struct PrecipitationAmountByType: Codable, Equatable, @unchecked Sendable { public var precipitation: Measurement<UnitLength>, rainfall: Measurement<UnitLength>, hail: Measurement<UnitLength>, mixed: Measurement<UnitLength>, sleet: Measurement<UnitLength>, snowfallAmount: SnowfallAmount }
+public struct SunEvents: Codable, Equatable, Sendable { public var astronomicalDawn: Date?, nauticalDawn: Date?, civilDawn: Date?, sunrise: Date?, solarNoon: Date?, sunset: Date?, civilDusk: Date?, nauticalDusk: Date?, astronomicalDusk: Date?, solarMidnight: Date? }
+public struct MoonEvents: Codable, Equatable, Sendable { public var phase: MoonPhase, moonrise: Date?, moonset: Date? }
+
+public struct CurrentWeather: Codable, Equatable, @unchecked Sendable {
+  public var date: Date, cloudCover: Double, cloudCoverByAltitude: CloudCoverByAltitude, condition: WeatherCondition, symbolName: String, dewPoint: Measurement<UnitTemperature>, humidity: Double, precipitationIntensity: Measurement<UnitSpeed>, pressure: Measurement<UnitPressure>, pressureTrend: PressureTrend
+  public var isDaylight: Bool, temperature: Measurement<UnitTemperature>, apparentTemperature: Measurement<UnitTemperature>, uvIndex: UVIndex, visibility: Measurement<UnitLength>, wind: Wind, metadata: WeatherMetadata
+}
+public struct MinuteWeather: Codable, Equatable, @unchecked Sendable { public var date: Date, precipitation: Precipitation, precipitationChance: Double, precipitationIntensity: Measurement<UnitSpeed> }
+public struct HourWeather: Codable, Equatable, @unchecked Sendable {
+  public var date: Date, cloudCover: Double, cloudCoverByAltitude: CloudCoverByAltitude, condition: WeatherCondition, symbolName: String, dewPoint: Measurement<UnitTemperature>, humidity: Double, isDaylight: Bool, precipitation: Precipitation, precipitationChance: Double, precipitationAmount: Measurement<UnitLength>, snowfallAmount: Measurement<UnitLength>
+  public var pressure: Measurement<UnitPressure>, pressureTrend: PressureTrend, temperature: Measurement<UnitTemperature>, apparentTemperature: Measurement<UnitTemperature>, uvIndex: UVIndex, visibility: Measurement<UnitLength>, wind: Wind
+}
+public struct DayPartForecast: Codable, Equatable, @unchecked Sendable {
+  public var cloudCover: Double, cloudCoverByAltitude: CloudCoverByAltitude, condition: WeatherCondition, highTemperature: Measurement<UnitTemperature>, lowTemperature: Measurement<UnitTemperature>, precipitation: Precipitation, precipitationAmountByType: PrecipitationAmountByType, precipitationChance: Double
+  public var maximumHumidity: Double, minimumHumidity: Double, maximumVisibility: Measurement<UnitLength>, minimumVisibility: Measurement<UnitLength>, wind: Wind, highWindSpeed: Measurement<UnitSpeed>
+}
+public struct DayWeather: Codable, Equatable, @unchecked Sendable {
+  public var date: Date, condition: WeatherCondition, symbolName: String, highTemperature: Measurement<UnitTemperature>, highTemperatureTime: Date?, lowTemperature: Measurement<UnitTemperature>, lowTemperatureTime: Date?, precipitation: Precipitation, precipitationChance: Double, precipitationAmount: Measurement<UnitLength>, rainfallAmount: Measurement<UnitLength>, snowfallAmount: Measurement<UnitLength>, precipitationAmountByType: PrecipitationAmountByType
+  public var sun: SunEvents, moon: MoonEvents, uvIndex: UVIndex, wind: Wind, highWindSpeed: Measurement<UnitSpeed>?, maximumHumidity: Double, minimumHumidity: Double, maximumVisibility: Measurement<UnitLength>, minimumVisibility: Measurement<UnitLength>, daytimeForecast: DayPartForecast, overnightForecast: DayPartForecast, restOfDayForecast: DayPartForecast?
+}
+public struct Forecast<Element: Codable & Equatable & Sendable>: RandomAccessCollection, Codable, Equatable, Sendable {
+  public var forecast: [Element], metadata: WeatherMetadata, summary = ""
+  public var startIndex: Int { 0 }
+  public var endIndex: Int { forecast.count }
+  public subscript(position: Int) -> Element { forecast[position] }
+}
+extension Forecast where Element == MinuteWeather { init(_ model: Model) { forecast = model.minutes; metadata = WeatherMetadata(model); summary = model.minuteSummary } }
+public struct WeatherAlert: Codable, Equatable, Sendable { public var detailsURL: URL, source: String, summary: String, region: String?, severity: WeatherSeverity, metadata: WeatherMetadata }
+public struct WeatherAvailability: Codable, Equatable, Sendable {
+  public enum AvailabilityKind: String, Codable, Hashable, CaseIterable, Sendable { case available, temporarilyUnavailable, unsupported, unknown }
+  public var alertAvailability: AvailabilityKind, minuteAvailability: AvailabilityKind
+}
+public struct WeatherAttribution: Codable, Equatable, Sendable { public var serviceName: String, legalPageURL: URL, squareMarkURL: URL, combinedMarkDarkURL: URL, combinedMarkLightURL: URL, legalAttributionText: String }
+public struct Weather: Codable, Equatable, Sendable { public var currentWeather: CurrentWeather, minuteForecast: Forecast<MinuteWeather>?, hourlyForecast: Forecast<HourWeather>, dailyForecast: Forecast<DayWeather>, weatherAlerts: [WeatherAlert]?, availability: WeatherAvailability }
+
+// MARK: Changes and averages
+
+public struct Percentiles<Dimension: Unit>: Codable, Equatable, @unchecked Sendable { public var p10: Measurement<Dimension>, p50: Measurement<Dimension>, p90: Measurement<Dimension> }
+public struct TrendBaseline<Dimension: Unit>: Codable, Equatable, @unchecked Sendable { public enum Kind: String, Codable, Hashable, Sendable { case mean }; public var kind: Kind, value: Measurement<Dimension>, startDate: Date }
+public struct Trend<Dimension: Unit>: Codable, Equatable, @unchecked Sendable { public var baseline: TrendBaseline<Dimension>, currentValue: Measurement<Dimension>, deviation: Deviation }
+public enum HistoricalComparison: Codable, Equatable, Sendable { case highTemperature(Trend<UnitTemperature>), lowTemperature(Trend<UnitTemperature>), precipitationAmount(Trend<UnitLength>), snowfallAmount(Trend<UnitLength>) }
+public struct WeatherChange: Codable, Equatable, Sendable { public enum Direction: String, Codable, Hashable, CaseIterable, Sendable { case increase, decrease, steady }; public var date: Date, highTemperature: Direction, lowTemperature: Direction, dayPrecipitationAmount: Direction, nightPrecipitationAmount: Direction }
+public struct WeatherChanges: RandomAccessCollection, Codable, Equatable, Sendable { public var changes: [WeatherChange], metadata: WeatherMetadata; public var startIndex: Int { 0 }; public var endIndex: Int { changes.count }; public subscript(position: Int) -> WeatherChange { changes[position] } }
+public struct HistoricalComparisons: RandomAccessCollection, Codable, Equatable, Sendable { public var comparisons: [HistoricalComparison], metadata: WeatherMetadata; public var startIndex: Int { 0 }; public var endIndex: Int { comparisons.count }; public subscript(position: Int) -> HistoricalComparison { comparisons[position] } }
+public struct DayTemperatureStatistics: Codable, Equatable, @unchecked Sendable { public var day: Int, averageHighTemperature: Measurement<UnitTemperature>, averageLowTemperature: Measurement<UnitTemperature> }
+public struct DayPrecipitationStatistics: Codable, Equatable, @unchecked Sendable { public var day: Int, averagePrecipitationAmount: Measurement<UnitLength>, averageSnowfallAmount: Measurement<UnitLength>, averagePrecipitationProbability: Double }
+public struct DayTemperatureSummary: Codable, Equatable, @unchecked Sendable { public var date: Date, highTemperature: Measurement<UnitTemperature>, lowTemperature: Measurement<UnitTemperature> }
+public struct DayPrecipitationSummary: Codable, Equatable, @unchecked Sendable { public var date: Date, precipitationAmount: Measurement<UnitLength>, snowfallAmount: Measurement<UnitLength> }
+public struct HourTemperatureStatistics: Codable, Equatable, @unchecked Sendable { public var hour: Int, percentiles: Percentiles<UnitTemperature> }
+public struct MonthTemperatureStatistics: Codable, Equatable, @unchecked Sendable { public var month: Int, averageHighTemperature: Measurement<UnitTemperature>, averageLowTemperature: Measurement<UnitTemperature> }
+public struct MonthPrecipitationStatistics: Codable, Equatable, @unchecked Sendable { public var month: Int, averagePrecipitationAmount: Measurement<UnitLength>, averageSnowfallAmount: Measurement<UnitLength>, averagePrecipitationProbability: Double }
+public struct DailyWeatherStatistics<T: Codable & Equatable & Sendable>: RandomAccessCollection, Codable, Equatable, Sendable { public var days: [T], baselineStartDate: Date, metadata: WeatherMetadata; public var startIndex: Int { 0 }; public var endIndex: Int { days.count }; public subscript(position: Int) -> T { days[position] } }
+public struct DailyWeatherSummary<T: Codable & Equatable & Sendable>: RandomAccessCollection, Codable, Equatable, Sendable { public var days: [T], metadata: WeatherMetadata; public var startIndex: Int { 0 }; public var endIndex: Int { days.count }; public subscript(position: Int) -> T { days[position] } }
+public struct HourlyWeatherStatistics<T: Codable & Equatable & Sendable>: RandomAccessCollection, Codable, Equatable, Sendable { public var hours: [T], baselineStartDate: Date, metadata: WeatherMetadata; public var startIndex: Int { 0 }; public var endIndex: Int { hours.count }; public subscript(position: Int) -> T { hours[position] } }
+public struct MonthlyWeatherStatistics<T: Codable & Equatable & Sendable>: RandomAccessCollection, Codable, Equatable, Sendable { public var months: [T], baselineStartDate: Date, metadata: WeatherMetadata; public var startIndex: Int { 0 }; public var endIndex: Int { months.count }; public subscript(position: Int) -> T { months[position] } }
+
+// MARK: Asking
+
+public struct WeatherQuery<T>: @unchecked Sendable {
+  let get: (Model) -> T
+  public static var current: WeatherQuery<CurrentWeather> { .init(get: \.current) }
+  public static var minute: WeatherQuery<Forecast<MinuteWeather>?> { .init { Forecast($0) } }
+  public static var hourly: WeatherQuery<Forecast<HourWeather>> { .init { Forecast(forecast: $0.hours($0.thisHour, count: 243), metadata: WeatherMetadata($0)) } }
+  public static var daily: WeatherQuery<Forecast<DayWeather>> { .init { Forecast(forecast: $0.days($0.today, count: 10), metadata: WeatherMetadata($0)) } }
+  public static var alerts: WeatherQuery<[WeatherAlert]?> { .init(get: \.alerts) }
+  public static var availability: WeatherQuery<WeatherAvailability> { .init { _ in WeatherAvailability(alertAvailability: .available, minuteAvailability: .available) } }
+  public static var changes: WeatherQuery<WeatherChanges?> { .init(get: \.changes) }
+  public static var historicalComparisons: WeatherQuery<HistoricalComparisons?> { .init(get: \.comparisons) }
+}
+extension WeatherQuery where T == Forecast<HourWeather> { public static func hourly(startDate: Date, endDate: Date) -> WeatherQuery<Forecast<HourWeather>> { .init { let first = $0.hour(startDate); return Forecast(forecast: $0.hours(first, count: min(240, max(0, Int((endDate.timeIntervalSince(first) / 3600).rounded(.up))))), metadata: WeatherMetadata($0)) } } }
+extension WeatherQuery where T == Forecast<DayWeather> { public static func daily(startDate: Date, endDate: Date) -> WeatherQuery<Forecast<DayWeather>> { .init { let first = $0.calendar.startOfDay(for: startDate); return Forecast(forecast: $0.days(first, count: min(10, max(0, $0.dayCount(first, endDate)))), metadata: WeatherMetadata($0)) } } }
+
 public struct DailyWeatherStatisticsQuery<T>: @unchecked Sendable {
-  public static var precipitation: DailyWeatherStatisticsQuery<DayPrecipitationStatistics> { _missing() }
-  public static var temperature: DailyWeatherStatisticsQuery<DayTemperatureStatistics> { _missing() }
-  init() {}
-}
-public struct DailyWeatherSummary<T: Decodable & Encodable & Equatable & Sendable>: @unchecked Sendable {
-  public var days: [T] = []
-  public var endIndex: Int = 0
-  private var _metadata: WeatherMetadata?; public var metadata: WeatherMetadata { get { _metadata ?? WeatherMetadata() } set { _metadata = newValue } }
-  public var startIndex: Int = 0
-  init() {}
+  let get: (Model, Int) -> T
+  public static var temperature: DailyWeatherStatisticsQuery<DayTemperatureStatistics> { .init { let (low, high) = $0.usual($1); return DayTemperatureStatistics(day: $1, averageHighTemperature: celsius(high), averageLowTemperature: celsius(low)) } }
+  public static var precipitation: DailyWeatherStatisticsQuery<DayPrecipitationStatistics> { .init { let (rain, snow) = $0.usualRain($1); return DayPrecipitationStatistics(day: $1, averagePrecipitationAmount: millimeters(rain), averageSnowfallAmount: millimeters(snow), averagePrecipitationProbability: 0.3) } }
 }
 public struct DailyWeatherSummaryQuery<T>: @unchecked Sendable {
-  public static var precipitation: DailyWeatherSummaryQuery<DayPrecipitationSummary> { _missing() }
-  public static var temperature: DailyWeatherSummaryQuery<DayTemperatureSummary> { _missing() }
-  init() {}
-}
-public struct DayPartForecast: @unchecked Sendable {
-  public var cloudCover: Double = 0
-  private var _cloudCoverByAltitude: CloudCoverByAltitude?; public var cloudCoverByAltitude: CloudCoverByAltitude { get { _cloudCoverByAltitude ?? CloudCoverByAltitude() } set { _cloudCoverByAltitude = newValue } }
-  public var condition: WeatherCondition = .blowingDust
-  private var _highTemperature: Measurement<UnitTemperature>?; public var highTemperature: Measurement<UnitTemperature> { get { _highTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _highTemperature = newValue } }
-  private var _highWindSpeed: Measurement<UnitSpeed>?; public var highWindSpeed: Measurement<UnitSpeed> { get { _highWindSpeed ?? Measurement(value: 0, unit: .baseUnit()) } set { _highWindSpeed = newValue } }
-  private var _lowTemperature: Measurement<UnitTemperature>?; public var lowTemperature: Measurement<UnitTemperature> { get { _lowTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _lowTemperature = newValue } }
-  public var maximumHumidity: Double = 0
-  private var _maximumVisibility: Measurement<UnitLength>?; public var maximumVisibility: Measurement<UnitLength> { get { _maximumVisibility ?? Measurement(value: 0, unit: .baseUnit()) } set { _maximumVisibility = newValue } }
-  public var minimumHumidity: Double = 0
-  private var _minimumVisibility: Measurement<UnitLength>?; public var minimumVisibility: Measurement<UnitLength> { get { _minimumVisibility ?? Measurement(value: 0, unit: .baseUnit()) } set { _minimumVisibility = newValue } }
-  public var precipitation: Precipitation = .none
-  private var _precipitationAmountByType: PrecipitationAmountByType?; public var precipitationAmountByType: PrecipitationAmountByType { get { _precipitationAmountByType ?? PrecipitationAmountByType() } set { _precipitationAmountByType = newValue } }
-  public var precipitationChance: Double = 0
-  private var _wind: Wind?; public var wind: Wind { get { _wind ?? Wind() } set { _wind = newValue } }
-  init() {}
-}
-public struct DayPrecipitationStatistics: @unchecked Sendable {
-  private var _averagePrecipitationAmount: Measurement<UnitLength>?; public var averagePrecipitationAmount: Measurement<UnitLength> { get { _averagePrecipitationAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _averagePrecipitationAmount = newValue } }
-  public var averagePrecipitationProbability: Double = 0
-  private var _averageSnowfallAmount: Measurement<UnitLength>?; public var averageSnowfallAmount: Measurement<UnitLength> { get { _averageSnowfallAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _averageSnowfallAmount = newValue } }
-  public var day: Int = 0
-  init() {}
-}
-public struct DayPrecipitationSummary: @unchecked Sendable {
-  public var date: Date = Date(timeIntervalSince1970: 0)
-  private var _precipitationAmount: Measurement<UnitLength>?; public var precipitationAmount: Measurement<UnitLength> { get { _precipitationAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _precipitationAmount = newValue } }
-  private var _snowfallAmount: Measurement<UnitLength>?; public var snowfallAmount: Measurement<UnitLength> { get { _snowfallAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _snowfallAmount = newValue } }
-  init() {}
-}
-public struct DayTemperatureStatistics: @unchecked Sendable {
-  private var _averageHighTemperature: Measurement<UnitTemperature>?; public var averageHighTemperature: Measurement<UnitTemperature> { get { _averageHighTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _averageHighTemperature = newValue } }
-  private var _averageLowTemperature: Measurement<UnitTemperature>?; public var averageLowTemperature: Measurement<UnitTemperature> { get { _averageLowTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _averageLowTemperature = newValue } }
-  public var day: Int = 0
-  init() {}
-}
-public struct DayTemperatureSummary: @unchecked Sendable {
-  public var date: Date = Date(timeIntervalSince1970: 0)
-  private var _highTemperature: Measurement<UnitTemperature>?; public var highTemperature: Measurement<UnitTemperature> { get { _highTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _highTemperature = newValue } }
-  private var _lowTemperature: Measurement<UnitTemperature>?; public var lowTemperature: Measurement<UnitTemperature> { get { _lowTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _lowTemperature = newValue } }
-  init() {}
-}
-public struct HistoricalComparisons: @unchecked Sendable {
-  public var comparisons: [HistoricalComparison] = []
-  public var endIndex: Int = 0
-  private var _metadata: WeatherMetadata?; public var metadata: WeatherMetadata { get { _metadata ?? WeatherMetadata() } set { _metadata = newValue } }
-  public var startIndex: Int = 0
-  init() {}
-}
-public struct HourTemperatureStatistics: @unchecked Sendable {
-  public var hour: Int = 0
-  private var _percentiles: Percentiles<UnitTemperature>?; public var percentiles: Percentiles<UnitTemperature> { get { _percentiles ?? _missing() } set { _percentiles = newValue } }
-  init() {}
-}
-public struct HourlyWeatherStatistics<T: Decodable & Encodable & Equatable & Sendable>: @unchecked Sendable {
-  public var baselineStartDate: Date = Date(timeIntervalSince1970: 0)
-  public var endIndex: Int = 0
-  public var hours: [T] = []
-  private var _metadata: WeatherMetadata?; public var metadata: WeatherMetadata { get { _metadata ?? WeatherMetadata() } set { _metadata = newValue } }
-  public var startIndex: Int = 0
-  init() {}
+  let get: (DayWeather) -> T
+  public static var temperature: DailyWeatherSummaryQuery<DayTemperatureSummary> { .init { DayTemperatureSummary(date: $0.date, highTemperature: $0.highTemperature, lowTemperature: $0.lowTemperature) } }
+  public static var precipitation: DailyWeatherSummaryQuery<DayPrecipitationSummary> { .init { DayPrecipitationSummary(date: $0.date, precipitationAmount: $0.precipitationAmount, snowfallAmount: $0.snowfallAmount) } }
 }
 public struct HourlyWeatherStatisticsQuery<T>: @unchecked Sendable {
-  public static var temperature: HourlyWeatherStatisticsQuery<HourTemperatureStatistics> { _missing() }
-  init() {}
-}
-public struct MonthPrecipitationStatistics: @unchecked Sendable {
-  private var _averagePrecipitationAmount: Measurement<UnitLength>?; public var averagePrecipitationAmount: Measurement<UnitLength> { get { _averagePrecipitationAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _averagePrecipitationAmount = newValue } }
-  public var averagePrecipitationProbability: Double = 0
-  private var _averageSnowfallAmount: Measurement<UnitLength>?; public var averageSnowfallAmount: Measurement<UnitLength> { get { _averageSnowfallAmount ?? Measurement(value: 0, unit: .baseUnit()) } set { _averageSnowfallAmount = newValue } }
-  public var month: Int = 0
-  init() {}
-}
-public struct MonthTemperatureStatistics: @unchecked Sendable {
-  private var _averageHighTemperature: Measurement<UnitTemperature>?; public var averageHighTemperature: Measurement<UnitTemperature> { get { _averageHighTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _averageHighTemperature = newValue } }
-  private var _averageLowTemperature: Measurement<UnitTemperature>?; public var averageLowTemperature: Measurement<UnitTemperature> { get { _averageLowTemperature ?? Measurement(value: 0, unit: .baseUnit()) } set { _averageLowTemperature = newValue } }
-  public var month: Int = 0
-  init() {}
-}
-public struct MonthlyWeatherStatistics<T: Decodable & Encodable & Equatable & Sendable>: @unchecked Sendable {
-  public var baselineStartDate: Date = Date(timeIntervalSince1970: 0)
-  public var endIndex: Int = 0
-  private var _metadata: WeatherMetadata?; public var metadata: WeatherMetadata { get { _metadata ?? WeatherMetadata() } set { _metadata = newValue } }
-  public var months: [T] = []
-  public var startIndex: Int = 0
-  init() {}
+  let get: (Model, Int) -> T
+  /// Hours count from the start of the year
+  public static var temperature: HourlyWeatherStatisticsQuery<HourTemperatureStatistics> { .init { let (low, high) = $0.usual(($1 - 1) / 24 + 1), middle = (low + high) / 2 + (high - low) / 2 * Model.warmth(Double(($1 - 1) % 24)); return HourTemperatureStatistics(hour: $1, percentiles: Percentiles(p10: celsius(middle - 5), p50: celsius(middle), p90: celsius(middle + 5))) } }
 }
 public struct MonthlyWeatherStatisticsQuery<T>: @unchecked Sendable {
-  public static var precipitation: MonthlyWeatherStatisticsQuery<MonthPrecipitationStatistics> { _missing() }
-  public static var temperature: MonthlyWeatherStatisticsQuery<MonthTemperatureStatistics> { _missing() }
-  init() {}
+  let get: (Model, Int) -> T
+  public static var temperature: MonthlyWeatherStatisticsQuery<MonthTemperatureStatistics> { .init { let (low, high) = $0.usual($1 * 30 - 15); return MonthTemperatureStatistics(month: $1, averageHighTemperature: celsius(high), averageLowTemperature: celsius(low)) } }
+  public static var precipitation: MonthlyWeatherStatisticsQuery<MonthPrecipitationStatistics> { .init { let (rain, snow) = $0.usualRain($1 * 30 - 15); return MonthPrecipitationStatistics(month: $1, averagePrecipitationAmount: millimeters(rain * 30), averageSnowfallAmount: millimeters(snow * 30), averagePrecipitationProbability: 0.3) } }
 }
-public struct Percentiles<Dimension: Unit>: @unchecked Sendable {
-  private var _p10: Measurement<Dimension>?; public var p10: Measurement<Dimension> { get { _p10 ?? _missing() } set { _p10 = newValue } }
-  private var _p50: Measurement<Dimension>?; public var p50: Measurement<Dimension> { get { _p50 ?? _missing() } set { _p50 = newValue } }
-  private var _p90: Measurement<Dimension>?; public var p90: Measurement<Dimension> { get { _p90 ?? _missing() } set { _p90 = newValue } }
-  init() {}
+
+open class WeatherService: @unchecked Sendable {
+  public static let shared = WeatherService()
+  public init() {}
+  /// The marks are pictures on Apple's server, so an app shows them only where it can reach that
+  open var attribution: WeatherAttribution { get async throws {
+    let base = "https://weatherkit.apple.com/assets/branding/en/"
+    return WeatherAttribution(serviceName: "Weather", legalPageURL: URL(string: "https://weatherkit.apple.com/legal-attribution.html")!, squareMarkURL: URL(string: base + "square-mark.png")!, combinedMarkDarkURL: URL(string: base + "combined-mark-dark.png")!, combinedMarkLightURL: URL(string: base + "combined-mark-light.png")!, legalAttributionText: "Weather")
+  } }
+  open func weather(for location: CLLocation) async throws -> Weather {
+    let model = try Model(location), about = WeatherMetadata(model)
+    return Weather(currentWeather: model.current, minuteForecast: Forecast(model), hourlyForecast: Forecast(forecast: model.hours(model.thisHour, count: 243), metadata: about), dailyForecast: Forecast(forecast: model.days(model.today, count: 10), metadata: about), weatherAlerts: model.alerts, availability: WeatherAvailability(alertAvailability: .available, minuteAvailability: .available))
+  }
+  open func weather<T>(for location: CLLocation, including dataSet: WeatherQuery<T>) async throws -> T { dataSet.get(try Model(location)) }
+  open func weather<each T>(for location: CLLocation, including dataSet: repeat WeatherQuery<each T>) async throws -> (repeat each T) { let model = try Model(location); return (repeat (each dataSet).get(model)) }
+
+  open func dailyStatistics<each T>(for location: CLLocation, including query: repeat DailyWeatherStatisticsQuery<each T>) async throws -> (repeat DailyWeatherStatistics<each T>) { try await dailyStatistics(for: location, startDay: 1, endDay: 366, including: repeat each query) }
+  open func dailyStatistics<each T>(for location: CLLocation, forDaysIn interval: DateInterval, including query: repeat DailyWeatherStatisticsQuery<each T>) async throws -> (repeat DailyWeatherStatistics<each T>) { let model = try Model(location); return try await dailyStatistics(for: location, startDay: model.dayOfYear(interval.start), endDay: model.dayOfYear(interval.end), including: repeat each query) }
+  open func dailyStatistics<each T>(for location: CLLocation, startDay: Int, endDay: Int, including query: repeat DailyWeatherStatisticsQuery<each T>) async throws -> (repeat DailyWeatherStatistics<each T>) { let model = try Model(location), days = around(startDay, endDay, 366); return (repeat DailyWeatherStatistics(days: days.map { [query = each query] in query.get(model, $0) }, baselineStartDate: model.baseline, metadata: WeatherMetadata(model))) }
+  open func dailySummary<each T>(for location: CLLocation, including query: repeat DailyWeatherSummaryQuery<each T>) async throws -> (repeat DailyWeatherSummary<each T>) { let model = try Model(location); return try await dailySummary(for: location, forDaysIn: DateInterval(start: model.today.addingTimeInterval(-30 * 86400), end: model.today), including: repeat each query) }
+  open func dailySummary<each T>(for location: CLLocation, forDaysIn interval: DateInterval, including query: repeat DailyWeatherSummaryQuery<each T>) async throws -> (repeat DailyWeatherSummary<each T>) { let model = try Model(location), first = model.calendar.startOfDay(for: interval.start), days = model.days(first, count: min(366, max(1, model.dayCount(first, interval.end)))); return (repeat DailyWeatherSummary(days: days.map((each query).get), metadata: WeatherMetadata(model))) }
+  open func hourlyStatistics<each T>(for location: CLLocation, including query: repeat HourlyWeatherStatisticsQuery<each T>) async throws -> (repeat HourlyWeatherStatistics<each T>) { let model = try Model(location), first = (model.dayOfYear(model.now) - 1) * 24 + 1; return try await hourlyStatistics(for: location, startHour: first, endHour: first + 23, including: repeat each query) }
+  open func hourlyStatistics<each T>(for location: CLLocation, forHoursIn interval: DateInterval, including query: repeat HourlyWeatherStatisticsQuery<each T>) async throws -> (repeat HourlyWeatherStatistics<each T>) { let model = try Model(location), hour = { (date: Date) in (model.dayOfYear(date) - 1) * 24 + model.calendar.component(.hour, from: date) + 1 }; return try await hourlyStatistics(for: location, startHour: hour(interval.start), endHour: hour(interval.end), including: repeat each query) }
+  open func hourlyStatistics<each T>(for location: CLLocation, startHour: Int, endHour: Int, including query: repeat HourlyWeatherStatisticsQuery<each T>) async throws -> (repeat HourlyWeatherStatistics<each T>) { let model = try Model(location), hours = around(startHour, endHour, 8784); return (repeat HourlyWeatherStatistics(hours: hours.map { [query = each query] in query.get(model, $0) }, baselineStartDate: model.baseline, metadata: WeatherMetadata(model))) }
+  open func monthlyStatistics<each T>(for location: CLLocation, including query: repeat MonthlyWeatherStatisticsQuery<each T>) async throws -> (repeat MonthlyWeatherStatistics<each T>) { try await monthlyStatistics(for: location, startMonth: 1, endMonth: 12, including: repeat each query) }
+  open func monthlyStatistics<each T>(for location: CLLocation, forMonthsIn interval: DateInterval, including query: repeat MonthlyWeatherStatisticsQuery<each T>) async throws -> (repeat MonthlyWeatherStatistics<each T>) { let model = try Model(location); return try await monthlyStatistics(for: location, startMonth: model.calendar.component(.month, from: interval.start), endMonth: model.calendar.component(.month, from: interval.end), including: repeat each query) }
+  open func monthlyStatistics<each T>(for location: CLLocation, startMonth: Int, endMonth: Int, including query: repeat MonthlyWeatherStatisticsQuery<each T>) async throws -> (repeat MonthlyWeatherStatistics<each T>) { let model = try Model(location), months = around(startMonth, endMonth, 12); return (repeat MonthlyWeatherStatistics(months: months.map { [query = each query] in query.get(model, $0) }, baselineStartDate: model.baseline, metadata: WeatherMetadata(model))) }
 }
-public struct PrecipitationAmountByType: @unchecked Sendable {
-  private var _hail: Measurement<UnitLength>?; public var hail: Measurement<UnitLength> { get { _hail ?? Measurement(value: 0, unit: .baseUnit()) } set { _hail = newValue } }
-  private var _mixed: Measurement<UnitLength>?; public var mixed: Measurement<UnitLength> { get { _mixed ?? Measurement(value: 0, unit: .baseUnit()) } set { _mixed = newValue } }
-  private var _precipitation: Measurement<UnitLength>?; public var precipitation: Measurement<UnitLength> { get { _precipitation ?? Measurement(value: 0, unit: .baseUnit()) } set { _precipitation = newValue } }
-  private var _rainfall: Measurement<UnitLength>?; public var rainfall: Measurement<UnitLength> { get { _rainfall ?? Measurement(value: 0, unit: .baseUnit()) } set { _rainfall = newValue } }
-  private var _sleet: Measurement<UnitLength>?; public var sleet: Measurement<UnitLength> { get { _sleet ?? Measurement(value: 0, unit: .baseUnit()) } set { _sleet = newValue } }
-  private var _snowfallAmount: SnowfallAmount?; public var snowfallAmount: SnowfallAmount { get { _snowfallAmount ?? SnowfallAmount() } set { _snowfallAmount = newValue } }
-  init() {}
-}
-public struct SnowfallAmount: @unchecked Sendable {
-  private var _amount: Measurement<UnitLength>?; public var amount: Measurement<UnitLength> { get { _amount ?? Measurement(value: 0, unit: .baseUnit()) } set { _amount = newValue } }
-  private var _amountLiquidEquivalent: Measurement<UnitLength>?; public var amountLiquidEquivalent: Measurement<UnitLength> { get { _amountLiquidEquivalent ?? Measurement(value: 0, unit: .baseUnit()) } set { _amountLiquidEquivalent = newValue } }
-  private var _maximum: Measurement<UnitLength>?; public var maximum: Measurement<UnitLength> { get { _maximum ?? Measurement(value: 0, unit: .baseUnit()) } set { _maximum = newValue } }
-  private var _maximumLiquidEquivalent: Measurement<UnitLength>?; public var maximumLiquidEquivalent: Measurement<UnitLength> { get { _maximumLiquidEquivalent ?? Measurement(value: 0, unit: .baseUnit()) } set { _maximumLiquidEquivalent = newValue } }
-  private var _minimum: Measurement<UnitLength>?; public var minimum: Measurement<UnitLength> { get { _minimum ?? Measurement(value: 0, unit: .baseUnit()) } set { _minimum = newValue } }
-  private var _minimumLiquidEquivalent: Measurement<UnitLength>?; public var minimumLiquidEquivalent: Measurement<UnitLength> { get { _minimumLiquidEquivalent ?? Measurement(value: 0, unit: .baseUnit()) } set { _minimumLiquidEquivalent = newValue } }
-  init() {}
-}
-public struct Trend<Dimension: Unit>: @unchecked Sendable {
-  private var _baseline: TrendBaseline<Dimension>?; public var baseline: TrendBaseline<Dimension> { get { _baseline ?? _missing() } set { _baseline = newValue } }
-  private var _currentValue: Measurement<Dimension>?; public var currentValue: Measurement<Dimension> { get { _currentValue ?? _missing() } set { _currentValue = newValue } }
-  public var deviation: Deviation = .higher
-  init() {}
-}
-public struct TrendBaseline<Dimension: Unit>: @unchecked Sendable {
-  private var _kind: TrendBaseline<Dimension>.Kind?; public var kind: TrendBaseline<Dimension>.Kind { get { _kind ?? _missing() } set { _kind = newValue } }
-  public var startDate: Date = Date(timeIntervalSince1970: 0)
-  private var _value: Measurement<Dimension>?; public var value: Measurement<Dimension> { get { _value ?? _missing() } set { _value = newValue } }
-  init() {}
-}
-extension TrendBaseline { public enum Kind: Sendable {
-  case mean
-} }
-public struct WeatherChange: @unchecked Sendable {
-  public var date: Date = Date(timeIntervalSince1970: 0)
-  public var dayPrecipitationAmount: WeatherChange.Direction = .decrease
-  public var highTemperature: WeatherChange.Direction = .decrease
-  public var lowTemperature: WeatherChange.Direction = .decrease
-  public var nightPrecipitationAmount: WeatherChange.Direction = .decrease
-  init() {}
-}
-extension WeatherChange { public enum Direction: Sendable {
-  case decrease
-  case increase
-  case steady
-} }
-public struct WeatherChanges: @unchecked Sendable {
-  public var changes: [WeatherChange] = []
-  public var endIndex: Int = 0
-  private var _metadata: WeatherMetadata?; public var metadata: WeatherMetadata { get { _metadata ?? WeatherMetadata() } set { _metadata = newValue } }
-  public var startIndex: Int = 0
-  init() {}
-}
-public enum Deviation: Sendable {
-  case higher
-  case lower
-  case muchHigher
-  case muchLower
-  case normal
-}
-public enum HistoricalComparison: Sendable {
-  case highTemperature(Trend<UnitTemperature>)
-  case lowTemperature(Trend<UnitTemperature>)
-  case precipitationAmount(Trend<UnitLength>)
-  case snowfallAmount(Trend<UnitLength>)
-}
+/// From one to the other, over the end of the year if needed
+private func around(_ first: Int, _ last: Int, _ count: Int) -> [Int] { let a = min(max(first, 1), count), b = min(max(last, 1), count); return a <= b ? Array(a...b) : Array(a...count) + Array(1...b) }

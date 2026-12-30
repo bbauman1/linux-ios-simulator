@@ -18,6 +18,9 @@ import SwiftUI
             case "edge-hard": EdgePage(kind: "hard")
             case "edge-top": EdgePage(kind: "top")
             case "edge-soft": EdgeSoftPage()
+            case "edge-chips": EdgeChipsPage()
+            case "glass-off": GlassOffPage()
+            case "edge-heights": EdgeHeightsPage(height: UserDefaults.standard.double(forKey: "bar"))
             case "limits": LimitsPage()
             case "order": OrderPage()
             case "behind": BehindPage(kind: "fixed")
@@ -228,6 +231,107 @@ struct EdgeSoftPage: View {
             .safeAreaBar(edge: .bottom) { bar }
             .safeAreaBar(edge: .top) { bar }
             .background(.black)
+        } else { Text("Needs iOS 26") }
+    }
+}
+
+/// Soft edges under bars of any height, `-bar <points>`. The even column shows how strong the content still is, the lines how blurred.
+struct EdgeHeightsPage: View {
+    let height: CGFloat
+    private var bar: some View { Color.clear.frame(width: 60, height: height).border(Color.red) }
+    var body: some View {
+        if #available(iOS 26, *) {
+            ScrollView {
+                HStack(spacing: 0) {
+                    Color.white.frame(width: 100)
+                    Color.clear.frame(width: 100)
+                    VStack(spacing: 0) {
+                        ForEach(0..<360, id: \.self) { Color.white.opacity($0.isMultiple(of: 2) ? 1 : 0).frame(height: 4) }
+                    }
+                    .frame(width: 80)
+                    VStack(spacing: 0) {
+                        ForEach(0..<48, id: \.self) { Text("Row \($0)").font(.system(size: 17, weight: .semibold)).foregroundStyle(.white).frame(maxWidth: .infinity).frame(height: 30) }
+                    }
+                }
+                .frame(height: 1440)
+            }
+            .scrollEdgeEffectStyle(.soft, for: .all)
+            .safeAreaBar(edge: .bottom) { bar }
+            .safeAreaBar(edge: .top) { bar }
+            .background(.black)
+        } else { Text("Needs iOS 26") }
+    }
+}
+
+/// Gray capsules that run under a soft bottom bar, with a disabled glass button. A tap on a capsule fills the bar with a row above the
+/// button and enables it.
+struct EdgeChipsPage: View {
+    @State private var chosen = false
+    private func chip(_ text: String, _ color: Color, _ ink: Color) -> some View {
+        Text(text).font(.system(size: 17, weight: .semibold)).foregroundStyle(ink).padding(.horizontal, 18).frame(height: 38).background(color, in: Capsule())
+    }
+    @ViewBuilder private var bar: some View {
+        if #available(iOS 26, *) {
+            VStack(spacing: 12) {
+                if chosen {
+                    HStack(spacing: 8) { chip("First", .white, .black); chip("Second", .white, .black); Spacer() }
+                }
+                Button { } label: { Text("Next").frame(maxWidth: .infinity) }
+                    .buttonStyle(.glassProminent).tint(.red).buttonBorderShape(.capsule).controlSize(.large)
+                    .font(.system(size: 17, weight: .semibold))
+                    .disabled(!chosen)
+            }
+            .padding(.horizontal).padding(.top, 12).padding(.bottom, 8)
+        }
+    }
+    var body: some View {
+        if #available(iOS 26, *) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 8) {
+                    ForEach(0..<30, id: \.self) { row in
+                        HStack(spacing: 8) { ForEach(["Grey", "Longer grey", "Row \(row)"], id: \.self) { chip($0, Color(white: 0.16), .white) } }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal)
+                .contentShape(Rectangle()).onTapGesture { chosen = true }
+            }
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
+            .safeAreaBar(edge: .bottom) { bar }
+            .background(.black)
+            .environment(\.colorScheme, .dark)
+        } else { Text("Needs iOS 26") }
+    }
+}
+
+/// Disabled prominent glass buttons with several tints over black, gray and white, and two in a bar. The last column is plain glass.
+struct GlassOffPage: View {
+    private let tints: [Color?] = [nil, .red, .green, .yellow, .white, .black]
+    var body: some View {
+        if #available(iOS 26, *) {
+            VStack(spacing: 0) {
+                ForEach([0.0, 0.25, 0.5, 1.0], id: \.self) { white in
+                    VStack(spacing: 20) {
+                        HStack(spacing: 8) {
+                            ForEach(0..<6, id: \.self) { i in Button { } label: { Text(" ").frame(width: 26) }.buttonStyle(.glassProminent).tint(tints[i]) }
+                        }
+                        HStack(spacing: 8) {
+                            Button { } label: { Text(" ").frame(width: 26) }.buttonStyle(.glass)
+                            Button { } label: { Text(" ").frame(width: 260) }.buttonStyle(.glassProminent).tint(.red)
+                        }
+                    }
+                    .frame(maxWidth: .infinity).frame(height: 160).background(Color(white: white))
+                }
+                Color.black
+            }
+            .ignoresSafeArea()
+            .safeAreaBar(edge: .bottom) {
+                HStack {
+                    Button { } label: { Text(" ").frame(maxWidth: .infinity) }.buttonStyle(.glassProminent)
+                    Button { } label: { Text(" ").frame(maxWidth: .infinity) }.buttonStyle(.glassProminent).tint(.red)
+                }
+                .controlSize(.large).padding(.horizontal)
+            }
+            .disabled(true)
         } else { Text("Needs iOS 26") }
     }
 }

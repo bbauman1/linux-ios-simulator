@@ -494,7 +494,24 @@ SrFont *sr_font_create_postscript(const char *ps, double size) {
         auto &f = r.faces[i];
         if (f.postscript == ps) return make(i, f.family, size > 0 ? size : 17, f.weight, f.italic);
     }
-    return nullptr;
+    // A font that iOS has and this machine doesn't: "Menlo-BoldItalic", "HelveticaNeue-Light", "TimesNewRomanPSMT"
+    static const std::map<std::string, const char *> known = {
+        {"menlo", "menlo"}, {"helveticaneue", "helvetica neue"}, {"helvetica", "helvetica"}, {"arial", "arial"}, {"timesnewroman", "times new roman"},
+        {"georgia", "georgia"}, {"couriernew", "courier new"}, {"courier", "courier"}, {"verdana", "verdana"},
+    };
+    const std::string whole = lower(ps ? ps : "");
+    const size_t dash = whole.find('-');
+    std::string name = whole.substr(0, dash), style = dash == std::string::npos ? "" : whole.substr(dash + 1);
+    for (const char *end : {"mt", "ps"}) if (name.size() > 2 && !name.compare(name.size() - 2, 2, end)) name.resize(name.size() - 2);
+    auto it = known.find(name);
+    const std::string real = it == known.end() ? "" : r.resolve(it->second);
+    if (real.empty()) return nullptr;
+    auto has = [&](const char *s) { return style.find(s) != std::string::npos; };
+    const double weight = has("ultralight") ? 100 : has("thin") ? 200 : has("light") ? 300 : has("medium") ? 500 : has("semibold") ? 600 : has("bold") ? 700 : has("black") ? 900 : 400;
+    const bool italic = has("italic") || has("oblique");
+    SrFont *f = make(r.match(real, weight, italic), it->second, size > 0 ? size : 17, weight, italic);
+    f->asked = ps;
+    return f;
 }
 SrFont *sr_font_copy_monospaced_digits(const SrFont *f) {
     if (!f) return nullptr;
@@ -530,7 +547,7 @@ size_t sr_font_family_name(const SrFont *f, char *buf, size_t cap) {
 }
 size_t sr_font_postscript_name(const SrFont *f, char *buf, size_t cap) {
     Lock l(text_mutex());
-    return copy_name(f && f->face >= 0 ? registry().faces[f->face].postscript : "", buf, cap);
+    return copy_name(f && !f->asked.empty() ? f->asked : f && f->face >= 0 ? registry().faces[f->face].postscript : "", buf, cap);
 }
 bool sr_font_glyphs(const SrFont *f, const uint16_t *u, uint16_t *g, int32_t n) {
     if (!f || !u || !g) return false;
