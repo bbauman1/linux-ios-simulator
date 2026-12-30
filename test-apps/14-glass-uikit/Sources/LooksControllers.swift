@@ -297,3 +297,26 @@ final class SolidController: UIViewController {
         return view
     }
 }
+
+/// See-through tints. The page is green on the left and gray on the right.
+final class TintedController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(red: 0.25, green: 0.6, blue: 0.4, alpha: 1)
+        let gray = UIView(frame: CGRect(x: 201, y: 0, width: 201, height: 874))
+        gray.backgroundColor = UIColor(white: 0.75, alpha: 1)
+        view.addSubview(gray)
+        let purple = UIColor(red: 0.5, green: 0.2, blue: 0.8, alpha: 1)
+        let tints: [(String, UIColor?)] = [
+            ("No tint", nil), ("White 10%", UIColor(white: 1, alpha: 0.1)), ("White 30%", UIColor(white: 1, alpha: 0.3)),
+            ("Black 20%", UIColor(white: 0, alpha: 0.2)), ("Red 20%", UIColor(red: 0.9, green: 0.2, blue: 0.25, alpha: 0.2)),
+            ("Purple 50%", purple.withAlphaComponent(0.5)), ("Purple", purple),
+        ]
+        for (index, (title, tint)) in tints.enumerated() {
+            view.addSubview(makeGlass(title, CGRect(x: 16, y: 62 + CGFloat(index) * 60, width: 370, height: 48), tint: tint, radius: 24))
+        }
+        for index in 0..<2 {
+            view.addSubview(makeGlass(tints[index].0, CGRect(x: 16, y: 486 + CGFloat(index) * 180, width: 370, height: 165), tint: tints[index].1, radius: 34))
+        }
+    }
+}

@@ -1,4 +1,0 @@
-module WebKit [system] {
-  header "WebKitDelegates.h"
-  export *
-}

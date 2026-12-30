@@ -3,7 +3,7 @@ import FoundationNetworking
 @_exported import UIKit
 
 /// A web page. Chromium loads, draws and scrolls it, and sends pictures; touches and typed text go the other way.
-@preconcurrency @MainActor open class WKWebView: UIView, UIKeyInput, _SIMWatched {
+/*@objc(WKWebView)*/ @preconcurrency @MainActor open class WKWebView: UIView, UIKeyInput, _SIMWatched {
   open private(set) var configuration: WKWebViewConfiguration
   open weak var navigationDelegate: (any WKNavigationDelegate)?
   open weak var uiDelegate: (any WKUIDelegate)?
@@ -61,7 +61,7 @@ import FoundationNetworking
   private var page: String?, target: String?, mainFrame = "", waiting: [() -> Void] = []
   private var hasFrame = false, obscured = UIEdgeInsets.zero
 
-  public init(frame: CGRect, configuration: WKWebViewConfiguration) {
+  /*@objc(initWithFrame:configuration:)*/ public init(frame: CGRect, configuration: WKWebViewConfiguration) {
     self.configuration = configuration.copy() as! WKWebViewConfiguration
     super.init(frame: frame)
     setUp()
@@ -181,11 +181,11 @@ import FoundationNetworking
   private var current: WKNavigation?, isCommitted = false, isAllowed = false, pending: URLRequest?, pages: [String: (Data, String)] = [:], folders: [String: URL] = [:], count = 0
   private var kind = WKNavigationType.other, loader: String?
 
-  @discardableResult open func load(_ request: URLRequest) -> WKNavigation? {
+  /*@objc(loadRequest:)*/ @discardableResult open func load(_ request: URLRequest) -> WKNavigation? {
     guard let u = request.url else { return nil }
     return begin(request, .other) { self.navigate(u) }
   }
-  @discardableResult open func load(_ data: Data, mimeType: String, characterEncodingName: String, baseURL: URL) -> WKNavigation? {
+  /*@objc(loadData:MIMEType:characterEncodingName:baseURL:)*/ @discardableResult open func load(_ data: Data, mimeType: String, characterEncodingName: String, baseURL: URL) -> WKNavigation? {
     count += 1
     // The page needs an address of its own that can answer. Files next to it come from the folder of baseURL.
     var u = baseURL
@@ -198,8 +198,8 @@ import FoundationNetworking
     pages[u.absoluteString] = (data, "\(mimeType); charset=\(characterEncodingName.isEmpty ? "utf-8" : characterEncodingName)")
     return begin(URLRequest(url: baseURL), .other) { self.navigate(u) }
   }
-  @discardableResult open func loadHTMLString(_ string: String, baseURL: URL?) -> WKNavigation? { load(Data(inside(string).utf8), mimeType: "text/html", characterEncodingName: "utf-8", baseURL: baseURL ?? URL(string: "about:blank")!) }
-  @discardableResult open func loadFileURL(_ URL: URL, allowingReadAccessTo readAccessURL: URL) -> WKNavigation? { load(URLRequest(url: URL)) }
+  /*@objc(loadHTMLString:baseURL:)*/ @discardableResult open func loadHTMLString(_ string: String, baseURL: URL?) -> WKNavigation? { load(Data(inside(string, page: baseURL?.scheme ?? "about").utf8), mimeType: "text/html", characterEncodingName: "utf-8", baseURL: baseURL ?? URL(string: "about:blank")!) }
+  /*@objc(loadFileURL:allowingReadAccessToURL:)*/ @discardableResult open func loadFileURL(_ URL: URL, allowingReadAccessTo readAccessURL: URL) -> WKNavigation? { load(URLRequest(url: URL)) }
   @discardableResult open func loadFileRequest(_ request: URLRequest, allowingReadAccessTo readAccessURL: URL) -> WKNavigation { load(request) ?? WKNavigation() }
   @discardableResult open func loadSimulatedRequest(_ request: URLRequest, responseHTML string: String) -> WKNavigation { loadHTMLString(string, baseURL: request.url) ?? WKNavigation() }
   @discardableResult open func loadSimulatedRequest(_ request: URLRequest, response: URLResponse, responseData data: Data) -> WKNavigation {
@@ -209,7 +209,7 @@ import FoundationNetworking
   @discardableResult open func reloadFromOrigin() -> WKNavigation? { url == nil ? nil : begin(URLRequest(url: url!), .reload) { self.send("Page.reload", ["ignoreCache": true]) } }
   @discardableResult open func goBack() -> WKNavigation? { backForwardList.backItem.flatMap { go(to: $0) } }
   @discardableResult open func goForward() -> WKNavigation? { backForwardList.forwardItem.flatMap { go(to: $0) } }
-  @discardableResult open func go(to item: WKBackForwardListItem) -> WKNavigation? { begin(URLRequest(url: item.url), .backForward) { self.send("Page.navigateToHistoryEntry", ["entryId": item.id]) } }
+  /*@objc(goToBackForwardListItem:)*/ @discardableResult open func go(to item: WKBackForwardListItem) -> WKNavigation? { begin(URLRequest(url: item.url), .backForward) { self.send("Page.navigateToHistoryEntry", ["entryId": item.id]) } }
   open func stopLoading() {
     send("Page.stopLoading")
     if isLoading { fail(NSError(domain: NSURLErrorDomain, code: NSURLErrorCancelled, userInfo: [NSLocalizedDescriptionKey: "cancelled"])) }
@@ -225,12 +225,14 @@ import FoundationNetworking
     return URL(string: scheme.hasSuffix(".plain") ? scheme.dropLast(".plain".count) + ":" + rest.dropFirst() : scheme + ":/" + rest)
   }
   /// The same for addresses in what the app gives the page: `app://host/path`, and `app:name`, which has a host of its own.
-  private func inside(_ text: String) -> String {
-    configuration.schemes.keys.reduce(text) { text, s in
+  /// A page whose own address is https gets https ones: Chromium keeps others out of it.
+  private func inside(_ text: String, page: String? = nil) -> String {
+    let web = (page ?? url?.scheme) == "https" ? "https" : "http"
+    return configuration.schemes.keys.reduce(text) { text, s in
       guard text.range(of: s + ":", options: .caseInsensitive) != nil else { return text }
       let name = NSRegularExpression.escapedPattern(for: s), from = "(?i)(?<![a-z0-9+.-])" + name
-      return text.replacingOccurrences(of: from + "://", with: "http://\(s).scheme.tapsim.invalid/", options: .regularExpression)
-        .replacingOccurrences(of: "(?i)(?<=[\"'(=])" + name + ":(?=[^\\s\"'/])", with: "http://\(s).plain.scheme.tapsim.invalid/", options: .regularExpression)
+      return text.replacingOccurrences(of: from + "://", with: "\(web)://\(s).scheme.tapsim.invalid/", options: .regularExpression)
+        .replacingOccurrences(of: "(?i)(?<=[\"'(=])" + name + ":(?=[^\\s\"'/])", with: "\(web)://\(s).plain.scheme.tapsim.invalid/", options: .regularExpression)
     }
   }
   /// `app://host/path` becomes an address that Chromium takes, and that a WKURLSchemeHandler answers.
@@ -273,7 +275,7 @@ import FoundationNetworking
   private func ask(_ action: WKNavigationAction, _ then: @escaping (Bool) -> Void) {
     guard let d = navigationDelegate else { then(true); return }
     var asked = false
-    d._decide(self, action, configuration.defaultWebpagePreferences) { policy, _ in
+    d.webView(self, decidePolicyFor: action, preferences: configuration.defaultWebpagePreferences) { policy, _ in
       precondition(!asked, "Completion handler passed to -[WKNavigationDelegate webView:decidePolicyForNavigationAction:preferences:decisionHandler:] was called more than once"); asked = true
       if policy == .download { d.webView(self, navigationAction: action, didBecome: WKDownload(action.request)) }
       then(policy == .allow)
@@ -348,7 +350,7 @@ import FoundationNetworking
     case "Page.windowOpen":
       guard let u = outside(p["url"] as? String ?? "") else { return }
       let c = configuration.copy() as! WKWebViewConfiguration
-      if let new = uiDelegate?._newWindow(self, c, WKNavigationAction(source: here(), target: nil, type: .linkActivated, request: URLRequest(url: u))) { new.load(URLRequest(url: u)) }
+      if let new = uiDelegate?.webView(self, createWebViewWith: c, for: WKNavigationAction(source: here(), target: nil, type: .linkActivated, request: URLRequest(url: u)), windowFeatures: WKWindowFeatures()) { new.load(URLRequest(url: u)) }
     case "Page.javascriptDialogOpening": dialog(p)
     case "Runtime.bindingCalled": if p["name"] as? String == "_tapsimPost", let s = p["payload"] as? String, let m = try? JSONSerialization.jsonObject(with: Data(s.utf8)) as? [String: Any] { posted(m) }
     case "Inspector.targetCrashed": navigationDelegate?.webViewWebContentProcessDidTerminate(self)
@@ -416,7 +418,7 @@ import FoundationNetworking
       guard isMain, isPage, !(300..<400).contains(status.intValue), let r = HTTPURLResponse(url: u, statusCode: status.intValue, httpVersion: "HTTP/1.1", headerFields: headers), let d = navigationDelegate else { send("Fetch.continueRequest", ["requestId": id]); return }
       let mime = r.mimeType ?? "text/html", canShow = mime.hasPrefix("text/") || mime.hasPrefix("image/") || mime.hasPrefix("video/") || mime.hasPrefix("audio/") || ["application/json", "application/pdf", "application/xhtml+xml", "application/xml", "application/javascript"].contains(mime)
       let response = WKNavigationResponse(isForMainFrame: true, response: r, canShow: canShow)
-      d._decide(self, response) { [self] policy in
+      d.webView(self, decidePolicyFor: response) { [self] policy in
         if policy == .allow { send("Fetch.continueRequest", ["requestId": id]); return }
         send("Fetch.failRequest", ["requestId": id, "errorReason": "Aborted"])
         if policy == .download { d.webView(self, navigationResponse: response, didBecome: WKDownload(request)) }
@@ -480,9 +482,9 @@ import FoundationNetworking
     func answer(_ ok: Bool, _ text: String? = nil) { send("Page.handleJavaScriptDialog", text.map { ["accept": ok, "promptText": $0] } ?? ["accept": ok]) }
     guard let d = uiDelegate else { answer(false); return }
     switch p["type"] as? String {
-    case "alert": d._alert(self, text, frame) { answer(true) }
-    case "confirm": d._confirm(self, text, frame) { answer($0) }
-    case "prompt": d._prompt(self, text, p["defaultPrompt"] as? String, frame) { answer($0 != nil, $0) }
+    case "alert": d.webView(self, runJavaScriptAlertPanelWithMessage: text, initiatedByFrame: frame) { answer(true) }
+    case "confirm": d.webView(self, runJavaScriptConfirmPanelWithMessage: text, initiatedByFrame: frame) { answer($0) }
+    case "prompt": d.webView(self, runJavaScriptTextInputPanelWithPrompt: text, defaultText: p["defaultPrompt"] as? String, initiatedByFrame: frame) { answer($0 != nil, $0) }
     default: answer(true)
     }
   }
@@ -566,7 +568,7 @@ import FoundationNetworking
       }
     }
   }
-  open func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) { evaluate(javaScriptString, waits: false, completionHandler) }
+  /*@objc(evaluateJavaScript:completionHandler:)*/ open func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) { evaluate(javaScriptString, waits: false, completionHandler) }
   open func evaluateJavaScript(_ javaScript: String, in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
     evaluate(javaScript, waits: false) { v, e in completionHandler?(e.map { .failure($0) } ?? .success(v ?? NSNull())) }
   }
@@ -590,7 +592,7 @@ import FoundationNetworking
 
   // MARK: Pictures and finding
 
-  open func takeSnapshot(with configuration: WKSnapshotConfiguration?, completionHandler: @escaping @MainActor @Sendable (UIImage?, (any Error)?) -> Void) {
+  /*@objc(takeSnapshotWithConfiguration:completionHandler:)*/ open func takeSnapshot(with configuration: WKSnapshotConfiguration?, completionHandler: @escaping @MainActor @Sendable (UIImage?, (any Error)?) -> Void) {
     ready { [self] in
       let r = (configuration?.rect).flatMap { $0.isNull ? nil : $0 } ?? CGRect(origin: .zero, size: viewport.size), scale = (configuration?.snapshotWidth).map { $0.doubleValue / r.width } ?? 1
       let at = scroller.pageOffset

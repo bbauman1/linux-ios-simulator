@@ -2,7 +2,7 @@
 # Gets the Swift compiler that knows Objective-C, for apps that contain Objective-C, and writes <.sim folder>/objc/toolchain.json.
 # simbuild runs it when a build needs that compiler. Setup doesn't, because it is large. Once all is there it only checks that.
 #   scripts/get-objc-compiler.sh [--only-compiler] [.sim folder]
-# With --only-compiler it stops before the frameworks and writes no toolchain.json.
+# With --only-compiler it stops before the frameworks and writes no toolchain.json. Status 3 means that the download failed.
 # In the ready-made tapsim it comes with UIKit, SwiftUI and the other frameworks compiled for it. In the repo they are compiled here.
 # TAPSIM_OBJC_COMPILER=<sim-swift-x86_64.tar.xz, or tapsim-objc-linux-x86_64.tar.zst for the ready-made one> uses a file instead of downloading.
 set -euo pipefail
@@ -60,7 +60,7 @@ else
   have=$(cat "$to/sim-swift/.archive" 2> /dev/null || true)
   if [ -n "$want" ] && [ "$have" != "$want" ]; then
     work=$(mktemp -d "$to/new.XXXXXX"); package=${local:-$work/$file}
-    [ -n "$local" ] || { fetch "$releases/$version/$file" "$package" || exit 1; check "$package" "$want"; }
+    [ -n "$local" ] || { fetch "$releases/$version/$file" "$package" || exit 3; check "$package" "$want"; }
     say "Unpacking the compiler for Objective-C"
     tar -C "$work" -xf "$package"
     echo "$want" > "$work/sim-swift/.archive"
@@ -105,7 +105,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
         foundation) "$root/compiler/overlay/build.sh" "$S/overlay";;
         # The versions of Apple's frameworks that Objective-C code calls
         objective-c) cmake -S "$root/objc-frameworks" -B "$to/frameworks" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$(command -v clang)" -DCMAKE_CXX_COMPILER="$(command -v clang++)" -DCMAKE_OBJC_COMPILER="$(command -v clang)" \
-            -DGNUSTEP_PREFIX="$S/gnustep" -DSIMRENDER_LIBRARY="$sim/render/lib/libsimrender.so" &&
+            -DGNUSTEP_PREFIX="$S/gnustep" -DSIMRENDER_LIBRARY="$sim/render/lib/libsimrender.so" -DOBJC_WEBKIT=OFF &&
           cmake --build "$to/frameworks" -j "$(nproc)" --target MediaFrameworks CommonCrypto CoreText MetalKit;;
         frameworks) "$root/compiler/overlay/build-frameworks.py" "$S/overlay";;
         # For libraries that work only on Apple's systems, such as Firebase Analytics

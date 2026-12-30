@@ -1,5 +1,7 @@
 #include "frame.h"
 #include "gradient_rows.h"
+#include "tilted_rows.h"
+#include "src/core/SkAAClip.h"
 #include "kept.h"
 #include "trace.h"
 
@@ -231,6 +233,14 @@ extern "C" void NAME(__wrap_, FILL_PATH)(const SkPathRaw &path, SkBlitter *blitt
 }
 
 // ---------------------------------------------------------------- threads
+// Skia finds out where a smooth clip comes to a plain rectangle, which is much faster, but by mistake only if that begins in the
+// first row: it takes the last row's place in the clip for one in the picture. The linker sends its calls here (--wrap).
+extern "C" bool __real__ZNK8SkAAClip6isRectEv(const SkAAClip *);
+extern "C" bool __wrap__ZNK8SkAAClip6isRectEv(const SkAAClip *clip) {
+    SkAAClip at_top;
+    return clip->translate(0, -clip->getBounds().top(), &at_top) && __real__ZNK8SkAAClip6isRectEv(&at_top);
+}
+
 namespace {
 class Pool {
 public:
@@ -272,22 +282,27 @@ public:
     void run(Steps &steps) {
         auto &all = steps.all;
         for (int i = (int)all.size() - 1; i >= 0; i--) for (int n : all[i].next) all[i].rank = std::max(all[i].rank, all[n].rank + 1);
-        if (all.size() < 2 || threads_ == 0 || inside) {
+        if (all.size() < 2 || threads_ == 0 || (inside && !splits)) {
             for (auto &s : all) s.work();
             return;
         }
-        Graph g{&all, {}, 0, 0, yields ? std::max(1, threads_ / 3) : threads_};
+        Graph g{&all, {}, 0, 0, yields ? std::max(1, threads_ / 3) : threads_, splits};
         for (int i = 0; i < (int)all.size(); i++) if (!all[i].waits) g.ready.push_back(i);
         std::stable_sort(g.ready.begin(), g.ready.end(), [&](int a, int b) { return all[a].rank < all[b].rank; });
         std::unique_lock<std::mutex> hold(lock_);
-        graphs_.push_back(&g);
+        // Others wait for the step that this is in.
+        if (g.of) graphs_.insert(graphs_.begin(), &g); else graphs_.push_back(&g);
         wake_.notify_all();
         for (;;) {
             if (!g.ready.empty()) { step(g, hold); continue; }
             if (g.done == (int)all.size()) break;
+            // Then parts of its steps
             Job *part = nullptr;
-            for (Job *j : jobs_) if (j->of == &g && open(*j)) { part = j; break; }
-            if (part) join(*part, hold); else wake_.wait(hold);
+            for (Job *j : jobs_) if (within(j->of, g) && open(*j)) { part = j; break; }
+            if (part) { join(*part, hold); continue; }
+            Graph *inner = nullptr;
+            for (Graph *o : graphs_) if (o != &g && within(o, g) && !o->ready.empty()) { inner = o; break; }
+            if (inner) take_step(*inner, hold); else wake_.wait(hold);
         }
         std::erase(graphs_, &g);
         done_.wait(hold, [&] { return g.joined == 0; });
@@ -298,6 +313,7 @@ private:
         std::vector<Steps::Step> *all;
         std::vector<int> ready;  // the last is next
         int done, joined, most;
+        Graph *of;  // whose step this is a part of
     };
     struct Job {
         const std::function<void(int)> *work;
@@ -307,6 +323,13 @@ private:
         std::atomic<int> next{0};
     };
     static bool open(const Job &j) { return j.next < j.count && j.joined < j.most; }
+    static bool within(const Graph *part, const Graph &g) { for (; part; part = part->of) if (part == &g) return true; return false; }
+    // For those that don't wait for this graph itself.
+    void take_step(Graph &g, std::unique_lock<std::mutex> &hold) {
+        g.joined++;
+        step(g, hold);
+        if (--g.joined == 0) done_.notify_all();
+    }
     void step(Graph &g, std::unique_lock<std::mutex> &hold) {
         auto &all = *g.all;
         const int i = g.ready.back();
@@ -349,9 +372,7 @@ private:
                         return false;
                     });
                     if (job) { join(*job, hold); continue; }
-                    graph->joined++;
-                    step(*graph, hold);
-                    if (--graph->joined == 0) done_.notify_all();
+                    take_step(*graph, hold);
                 }
             }).detach();
             threads_++;
@@ -385,6 +406,29 @@ struct Whole final : SkDrawable {
     sk_sp<SkPicture> onMakePictureSnapshot() override { return picture; }
 };
 bool is_whole(SkDrawable *d) { return d->getTypeName() && !std::strcmp(d->getTypeName(), "SrWhole"); }
+// Where a round clip, or one with edges between pixels, cuts off only the sides of what is drawn, the middle can go the fast ways, which
+// need a rectangle. False if there is no such middle. `r` is in pixels.
+template <class Draw> bool with_middle(SkCanvas *c, SkIRect r, const Draw &draw) {
+    if (c->isClipRect() || !r.intersect(c->getDeviceClipBounds()) || r.width() < 64) return false;
+    const SkM44 matrix = c->getLocalToDevice();
+    auto part = [&](SkIRect p, bool middle) {
+        SkAutoCanvasRestore back(c, true);
+        c->resetMatrix();
+        c->clipIRect(p);
+        c->setMatrix(matrix);
+        if (middle && !c->isClipRect()) return false;
+        if (!c->isClipEmpty()) draw(middle);
+        return true;
+    };
+    for (int side : {2, 24, 140}) {
+        if (r.width() < side * 6) break;
+        if (!part(r.makeInset(side, 0), true)) continue;
+        part(SkIRect::MakeLTRB(r.left(), r.top(), r.left() + side, r.bottom()), false);
+        part(SkIRect::MakeLTRB(r.right() - side, r.top(), r.right(), r.bottom()), false);
+        return true;
+    }
+    return false;
+}
 // Something soft that is worked out already
 struct Prepared final : SkDrawable {
     sk_sp<SkImageFilter> filter;
@@ -394,6 +438,10 @@ struct Prepared final : SkDrawable {
     SkRect onGetBounds() override { return SkRect::Make(area); }
     void onDraw(SkCanvas *c) override {
         if (draw_prepared(c, filter.get(), area, paint)) return;
+        const SkRect place = c->getTotalMatrix().mapRect(SkRect::Make(area));
+        if (!with_middle(c, place.roundOut(), [&](bool middle) { if (!middle || !draw_prepared(c, filter.get(), area, paint)) slowly(c); })) slowly(c);
+    }
+    void slowly(SkCanvas *c) const {
         // The filter gives all that it has, whatever the rectangle.
         c->save();
         c->clipIRect(area);
@@ -452,7 +500,8 @@ struct Soon final : SkDrawable {
         if (!middle.isEmpty()) middle.offset(area.topLeft());
     }
 };
-bool is_prepared(SkDrawable *d) { return (d->getTypeName() && !std::strcmp(d->getTypeName(), "SrPrepared")) || is_rows(d); }
+bool is_tilted(SkDrawable *d) { return d->getTypeName() && !std::strcmp(d->getTypeName(), "SrTilted"); }
+bool is_prepared(SkDrawable *d) { return (d->getTypeName() && !std::strcmp(d->getTypeName(), "SrPrepared")) || is_rows(d) || is_tilted(d); }
 
 // The filter for shaders uses all cores itself, and works on the whole area at once.
 bool has_shader(const SkImageFilter *f) {
@@ -472,10 +521,11 @@ class Search final : public SkNWayCanvas {
 public:
     Search() : SkNWayCanvas(1 << 20, 1 << 20) { this->translate(1 << 19, 1 << 19); }
     bool found = false, images = false;  // `images`: or large gradients, which may have a copy
+    bool layers = false;
     static bool in(const SkPicture *p) { Search s; p->playback(&s); return s.found; }
 
 private:
-    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { found |= needs_all(rec) || blurs(rec); return SkNWayCanvas::getSaveLayerStrategy(rec); }
+    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { layers = true, found |= needs_all(rec) || blurs(rec); return SkNWayCanvas::getSaveLayerStrategy(rec); }
     void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { if (is_whole(d)) found |= in(((Whole *)d)->picture.get()); else found |= !is_prepared(d); }
     void onDrawPicture(const SkPicture *p, const SkMatrix *, const SkPaint *) override { p->playback(this); }
     void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &, const SkSamplingOptions &s, const SkPaint *, SrcRectConstraint c) override { images |= is_whole_image(i, from, s) || c == kFast_SrcRectConstraint; }
@@ -513,6 +563,17 @@ private:
     }
     void onDrawRect(const SkRect &r, const SkPaint &p) override { if (!kept_gradient(this, r, p, screen_)) SkNWayCanvas::onDrawRect(r, p); }
     SkIRect screen_;
+};
+
+// Records what the pictures in it hold, so that its bounds are those of what is drawn, not of a picture's paper.
+class Unpacked final : public SkNWayCanvas {
+public:
+    explicit Unpacked(SkCanvas *to) : SkNWayCanvas(1, 1) { this->resetCanvas(SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000)), this->addCanvas(to); }
+    void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override { SkCanvas::onDrawPicture(p, m, paint); }
+    void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override {
+        if (d->getTypeName() && !std::strcmp(d->getTypeName(), "SkRecordedDrawable")) d->draw(this, m);
+        else SkNWayCanvas::onDrawDrawable(d, m);
+    }
 };
 }  // namespace
 
@@ -610,9 +671,9 @@ void draw_clipped(SkCanvas *canvas, const SkImage *image, SkIPoint at, const SkP
     }
     in_parallel(count, [&](int i) {
         SkCanvas c(now->pixels, canvas->getBaseProps());
+        // First, so that shapes are only worked out here, and in a way that lasts when one of the clips resets the others.
+        c.androidFramework_setDeviceClipRestriction(SkIRect::MakeLTRB(r.left(), (first + i) * kRows, r.right(), (first + i + 1) * kRows));
         for (const Clip &clip : *now->clips) c.setMatrix(clip.matrix), clip.apply(&c);
-        c.resetMatrix();
-        c.clipIRect(SkIRect::MakeLTRB(r.left(), (first + i) * kRows, r.right(), (first + i + 1) * kRows));  // last, as one of them can reset the clip
         draw(&c);
     });
 }
@@ -670,8 +731,12 @@ private:
     public:
         Strip(const SkBitmap &pixels, const SkSurfaceProps &props) : SkCanvas(pixels, props) {}
         void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &r, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override {
-            if ((c == kStrict_SrcRectConstraint || from.contains(SkRect::Make(i->bounds()))) && !this->quickReject(r) && draw_rows(this, i, from, r, s, p ? *p : SkPaint())) return;
-            SkCanvas::onDrawImageRect2(i, from, r, s, p, c);
+            const auto draw = [&](bool) {
+                if ((c == kStrict_SrcRectConstraint || from.contains(SkRect::Make(i->bounds()))) && !this->quickReject(r) && draw_rows(this, i, from, r, s, p ? *p : SkPaint())) return;
+                SkCanvas::onDrawImageRect2(i, from, r, s, p, c);
+            };
+            // draw_rows() ends in a drawing without a scale, which comes back here
+            if (this->isClipRect() || this->quickReject(r) || !this->getTotalMatrix().isScaleTranslate() || !with_middle(this, this->getTotalMatrix().mapRect(r).roundOut(), draw)) draw(false);
         }
     };
     // Strips have fixed places, so that the number of cores can't change a pixel.
@@ -933,14 +998,23 @@ private:
         SkIRect area = SkIRect::MakeWH(surface_->width(), surface_->height());
         if (!outer.intersects(SkRect::Make(area)) || !area.intersect(outer.roundOut())) return;
         finish();
-        Reader r{std::move(what), area, clips_, matrix, 0};
-        // As early as it can be: after the last recording that draws there, and after others that read there.
-        for (const Reader &o : readers_) if (r.meets(o)) r.at = std::max(r.at, o.at);
-        for (size_t k = waiting_.size(); k > r.at; k--) if (waiting_[k - 1].touches(area)) { r.at = k; break; }
-        readers_.push_back(std::move(r));
-        untouched_ = false;
+        read_later({std::move(what), area, clips_, matrix, 0});
         used_.join(area), touched(area);
         start();
+    }
+    void read_later(Reader r) {
+        // As early as it can be: after the last recording that draws there, and after others that read there.
+        for (const Reader &o : readers_) if (r.meets(o)) r.at = std::max(r.at, o.at);
+        for (size_t k = waiting_.size(); k > r.at; k--) if (waiting_[k - 1].touches(r.area)) { r.at = k; break; }
+        readers_.push_back(std::move(r));
+        untouched_ = false;
+    }
+    // The same for what works on the pixels themselves, without the clips here.
+    void work_later(const SkIRect &area, std::function<void(const SkBitmap &)> work) {
+        auto d = sk_make_sp<LiveDrawable>();
+        d->draw = [work = std::move(work)](SkCanvas *) { work(g_reading->pixels); };
+        d->area = d->whole = SkRect::Make(area);
+        read_later({std::move(d), area, {}, SkM44(), 0});
     }
 
     // ---- a faded group with a backdrop further inside, which begins as a copy of what is behind it. It is drawn
@@ -949,6 +1023,7 @@ private:
         SkIRect area, drawn;
         sk_sp<SkData> before;
         float opacity;
+        bool ended = false;  // then nothing outside of `drawn` is needed
         uint32_t *row(int x, int y) const { return (uint32_t *)before->writable_data() + (size_t)(y - area.top()) * area.width() + x - area.left(); }
     };
     bool begin_fade(const SaveLayerRec &rec) {
@@ -957,35 +1032,33 @@ private:
         if (layers_ || !(rec.fSaveLayerFlags & SkCanvas::kInitWithPrevious_SaveLayerFlag) || !rec.fPaint || rec.fPaint->asBlendMode() || rec.fPaint->getImageFilter()) return false;
         if (!surface_->peekPixels(&all) || all.info().bytesPerPixel() != 4 || (all.colorType() != kRGBA_8888_SkColorType && all.colorType() != kBGRA_8888_SkColorType)) return false;
         finish();
-        if (!area.isEmpty()) play(area.top(), area.bottom());
+        auto f = std::make_shared<Fade>(Fade{area, SkIRect::MakeEmpty(), SkData::MakeUninitialized((size_t)area.width() * area.height() * 4), rec.fPaint->getColor4f().fR});
+        if (!area.isEmpty()) work_later(area, [f](const SkBitmap &all) {
+            SkIRect r = f->area;
+            if (f->ended && !r.intersect(f->drawn)) return;
+            by_rows(r, [&](int y) { std::memcpy(f->row(r.left(), y), all.getAddr32(r.left(), y), (size_t)r.width() * 4); });
+        });
         start();
-        untouched_ = false;
-        Fade f{area, SkIRect::MakeEmpty(), SkData::MakeUninitialized((size_t)area.width() * area.height() * 4), rec.fPaint->getColor4f().fR};
-        surface_->peekPixels(&all);
-        by_rows(area, [&](int y) { std::memcpy(f.row(area.left(), y), all.addr32(area.left(), y), (size_t)area.width() * 4); });
         fades_.push_back(std::move(f));
         return true;
     }
     void end_fade() {
         finish();
-        const Fade f = std::move(fades_.back());
+        const std::shared_ptr<Fade> f = std::move(fades_.back());
         fades_.pop_back();
-        SkIRect r = f.drawn;
-        if (r.intersect(f.area)) {
-            play(r.top(), r.bottom());
+        f->ended = true;
+        SkIRect r = f->drawn;
+        if (r.intersect(f->area)) work_later(r, [f, r](const SkBitmap &all) {
             TRACE(trace, "fade, %d x %d", r.width(), r.height());
-            SkPixmap all;
-            surface_->notifyContentWillChange(SkSurface::kRetain_ContentChangeMode);
-            surface_->peekPixels(&all);
-            by_rows(r, [&](int y) { mix_into(all.writable_addr32(r.left(), y), f.row(r.left(), y), r.width(), f.opacity); });
-        }
+            by_rows(r, [&](int y) { mix_into(all.getAddr32(r.left(), y), f->row(r.left(), y), r.width(), f->opacity); });
+        });
         start();
     }
     static void by_rows(const SkIRect &r, const std::function<void(int)> &work) {
         constexpr int rows = 64;
         in_parallel((r.height() + rows - 1) / rows, [&](int i) { for (int y = r.top() + i * rows; y < std::min(r.bottom(), r.top() + (i + 1) * rows); y++) work(y); });
     }
-    void touched(const SkIRect &r) { for (Fade &f : fades_) f.drawn.join(r); }
+    void touched(const SkIRect &r) { for (auto &f : fades_) f->drawn.join(r); }
 
     // Whether a picture that fills this canvas can become its pixels, instead of being copied into them through the clip.
     bool can_take(const SkIRect &area) {
@@ -1144,6 +1217,28 @@ private:
             const bool take_it = !image && !kept && !soft && !shader && !varies && !area.isEmpty() && outer_.paint.isSrcOver() && outer_.paint.getAlpha() == 255 &&
                                  !outer_.paint.getColorFilter() && !outer_.paint.getImageFilter() && !outer_.flags && can_take(area);
             if (take_it) area = SkIRect::MakeWH(surface_->width(), surface_->height());
+            // A small one that isn't kept is drawn beside the page, before the strips that show it.
+            if (SkPixmap here; alone_ && !image && !kept && !take_it && !soft && !shader && !varies && !area.isEmpty() && outer_.paint.isSrcOver() && !outer_.paint.getImageFilter() && !outer_.flags && surface_->peekPixels(&here)) {
+                if (auto [own, old] = uncleared_surface(area.size()); own) {
+                    auto inside = std::make_shared<FrameCanvas>(own, false, true, old);
+                    inside->translate(-(float)area.left(), -(float)area.top());
+                    content->draw(inside.get());
+                    auto d = sk_make_sp<LiveDrawable>();
+                    d->area = d->whole = SkRect::Make(area);
+                    d->draw = [inside, area, paint = outer_.paint](SkCanvas *c) {
+                        TRACE(trace, "own picture beside the page, %d x %d", area.width(), area.height());
+                        inside->flush();
+                        auto image = inside->surface()->makeImageSnapshot();
+                        const SkIRect used = inside->used();
+                        if (!inside->is_small(used)) { draw_clipped(c, image.get(), area.topLeft(), &paint); return; }
+                        SkPixmap all, part;
+                        if (used.isEmpty() || !image->peekPixels(&all) || !all.extractSubset(&part, used)) return;
+                        draw_clipped(c, SkImages::RasterFromPixmap(part, nullptr, nullptr).get(), area.topLeft() + used.topLeft(), &paint);
+                    };
+                    read_later(std::move(d), SkM44(), SkRect::Make(area));
+                    return;
+                }
+            }
             main = recorder_.getRecordingCanvas();
             if (image) {}
             else if (auto [own, old] = area.isEmpty() ? std::pair<sk_sp<SkSurface>, bool>() : uncleared_surface(area.size()); own) {
@@ -1290,6 +1385,68 @@ private:
         return true;
     }
 
+    // ---- a page or a card with layers in it, tilted in perspective. It gets a picture of its own that lies flat, where all the
+    // fast ways work, about as large as it comes out. Only that is tilted. Layers in perspective would be worked out on one core.
+    bool tilted(const std::function<void(SkCanvas *)> &draw) {
+        const SkMatrix m = this->getTotalMatrix();
+        const auto back = m.invert();
+        if (!back) return false;
+        Search search;
+        draw(&search);
+        if (!search.layers && !search.found) return false;
+        KnownBounds known;
+        SkPictureRecorder recorder;
+        {
+            Unpacked all(recorder.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &known));
+            draw(&all);
+        }
+        const sk_sp<SkDrawable> content = recorder.finishRecordingAsDrawable();
+        const SkIRect clip = this->getDeviceClipBounds();
+        SkRect all = *known.all;
+        const auto depth = [](const SkMatrix &m, SkPoint p) { return m.getPerspX() * p.x() + m.getPerspY() * p.y() + m.get(SkMatrix::kMPersp2); };
+        // What the clip shows of its plane, unless the horizon is in sight
+        SkPoint corners[4];
+        SkRect::Make(clip.makeOutset(2, 2)).copyToQuad(corners);
+        const bool in_front = depth(*back, corners[0]) > 0;
+        if (std::all_of(corners, corners + 4, [&](SkPoint p) { return (depth(*back, p) > 0) == in_front && std::fabs(depth(*back, p)) > 1e-6f; }) && !all.intersect(back->mapRect(SkRect::Make(clip.makeOutset(2, 2))))) return true;
+        if (all.isEmpty() || this->quickReject(all)) return true;
+        // How large it comes out at its corners and in the middle
+        all.copyToQuad(corners);
+        float wide = 0, high = 0;
+        for (int i = 0; i < 5; i++) {
+            const SkPoint p = i < 4 ? corners[i] : all.center();
+            if (depth(m, p) < 0.05f) return false;
+            const SkPoint at = m.mapPoint(p);
+            wide = std::max(wide, SkPoint::Distance(at, m.mapPoint({p.x() + 0.01f, p.y()})) * 100), high = std::max(high, SkPoint::Distance(at, m.mapPoint({p.x(), p.y() + 0.01f})) * 100);
+        }
+        // In steps, so that text and photos in it keep their copies while it turns
+        const auto step = [](float v) { const float by = v > 1 ? 4 : v > 0.25f ? 16 : 64; return std::ceil(v * by - 0.01f) / by; };
+        wide = step(wide), high = step(high);
+        const float most = 2.f * surface_->width() * surface_->height(), size = all.width() * wide * all.height() * high;
+        if (!(size > 0) || !std::isfinite(size)) return size == 0;
+        if (size > most) wide *= std::sqrt(most / size), high *= std::sqrt(most / size);
+        if (std::max(all.width() * wide, all.height() * high) > 8000) return false;
+        const SkIPoint corner = {(int)std::floor(all.left() * wide) - 2, (int)std::floor(all.top() * high) - 2};
+        const auto [own, old] = uncleared_surface({(int)std::ceil(all.right() * wide) + 2 - corner.x(), (int)std::ceil(all.bottom() * high) + 2 - corner.y()});
+        if (!own) return false;
+        TRACE(trace, "tilted, %d x %d", own->width(), own->height());
+        FrameCanvas inside(own, false, true, old);
+        inside.translate(-(float)corner.x(), -(float)corner.y());
+        inside.scale(wide, high);
+        content->draw(&inside);
+        inside.flush();
+        SkIRect part = inside.used().makeOutset(1, 1);
+        if (!part.intersect(SkIRect::MakeWH(own->width(), own->height()))) return true;
+        const SkMatrix flat = SkMatrix::Concat(SkMatrix::Scale(1 / wide, 1 / high), SkMatrix::Translate((float)corner.x(), (float)corner.y()));
+        const auto drawing = tilted_rows(own->makeImageSnapshot(), part, SkMatrix::Concat(m, flat));
+        if (!drawing) return false;
+        this->save();
+        this->resetMatrix();
+        this->drawDrawable(drawing.get());
+        this->restore();
+        return true;
+    }
+
     // ---- what comes in
     void willSave() override { push(false); Base::willSave(); }
     SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
@@ -1350,7 +1507,11 @@ private:
 
     void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override {
         // Unpacked, so that what reads pixels is found. In a layer the clip here can be tighter than the real one.
-        if (!layers_) { SkCanvas::onDrawPicture(p, m, paint); return; }
+        if (!layers_) {
+            if (!paint && this->getTotalMatrix().hasPerspective() && tilted([&](SkCanvas *c) { if (m) c->concat(*m); c->drawPicture(p); })) return;
+            SkCanvas::onDrawPicture(p, m, paint);
+            return;
+        }
         Search search;
         p->playback(&search);
         alone_ |= search.found;
@@ -1394,7 +1555,8 @@ private:
         } else if (is_prepared(d)) {
             Base::onDrawDrawable(d, m);
         } else if (!layers_ && d->getTypeName() && !std::strcmp(d->getTypeName(), "SkRecordedDrawable")) {
-            d->draw(this, m);  // a recording with something that reads pixels in it
+            // a recording with something that reads pixels in it
+            if (!this->getTotalMatrix().hasPerspective() || !tilted([&](SkCanvas *c) { d->draw(c, m); })) d->draw(this, m);
         } else if (layers_) {
             alone_ = true;
             Base::onDrawDrawable(d, m);
@@ -1423,7 +1585,7 @@ private:
     KnownBounds drawn_, contents_;  // of recorder_ and layer_
     std::vector<Clip> clips_;
     std::vector<Level> levels_;
-    std::vector<Fade> fades_;
+    std::vector<std::shared_ptr<Fade>> fades_;
     std::vector<sk_sp<Soon>> soon_;
     int layers_ = 0;
     bool fresh_;

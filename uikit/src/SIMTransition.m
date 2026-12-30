@@ -73,8 +73,8 @@ static SIMCapture *gCapture;
 - (UIView *)containerView { return _container; }
 - (UIViewController *)viewControllerForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewControllerKey] ? _from : [k isEqual:UITransitionContextToViewControllerKey] ? _to : nil; }
 - (UIView *)viewForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewKey] ? _from.view : [k isEqual:UITransitionContextToViewKey] ? _to.view : nil; }
-- (CGRect)initialFrameForViewController:(UIViewController *)vc { return vc == _from ? _container.bounds : CGRectZero; }
-- (CGRect)finalFrameForViewController:(UIViewController *)vc { return vc == _to ? _container.bounds : CGRectZero; }
+- (CGRect)initialFrameForViewController:(UIViewController *)vc { return vc == _from ? UIEdgeInsetsInsetRect(_container.bounds, self.fromKept) : CGRectZero; }
+- (CGRect)finalFrameForViewController:(UIViewController *)vc { return vc == _to ? UIEdgeInsetsInsetRect(_container.bounds, self.toKept) : CGRectZero; }
 @end
 
 

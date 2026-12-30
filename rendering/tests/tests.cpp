@@ -2149,6 +2149,39 @@ static void backdrop_places() {
     CHECK(at(25, 120) == 0 || at(25, 120) == 255); CHECK(at(125, 40) == 0 || at(125, 40) == 255);
     sr_release(root);
 }
+// A page slides with its wallpaper, a small picture stretched over the screen, which also shows in other parts of the page. One copy
+// of it serves all frames, on whole pixels, so every frame shows the same wallpaper.
+static void sliding_wallpaper() {
+    std::vector<uint8_t> rgba(18 * 40 * 4);
+    for (int y = 0; y < 40; y++) for (int x = 0; x < 18; x++) {
+        uint8_t *p = &rgba[(y * 18 + x) * 4];
+        p[0] = (uint8_t)(x * 14), p[1] = (uint8_t)(y * 6), p[2] = (uint8_t)((x * 7 + y * 5) % 256), p[3] = 255;
+    }
+    SrImage *i = sr_image_create_rgba(rgba.data(), 18, 40, 18 * 4, true, 1);
+    SrLayer *root = box({{0, 0}, {400, 800}}, {1, 1, 1, 1}), *page = box({{0, 0}, {400, 800}}, none, root);
+    for (int k = 0; k < 2; k++) {
+        SrLayer *part = box({{0, k * 400.}, {400, 400}}, none, page), *l = box({{0, k * -400.}, {400, 800}}, none, part);
+        sr_layer_set_number(part, SR_MASKS_TO_BOUNDS, 1);
+        sr_layer_set_image(l, i);
+    }
+    SrSurface *s = sr_surface_create(400, 800, 2);
+    // The offset in pixels of a frame is never a whole number. The picture must be that of the nearest one.
+    auto frame = [&](int k, double pixels) {
+        const double at[2] = {200 + pixels / 2, 400};
+        sr_layer_set(page, SR_POSITION, at, 2);
+        sr_surface_render(s, root, k, {1, 1, 1, 1});
+        SrImage *copy = sr_surface_copy_image(s);
+        Pixels p = read(copy);
+        sr_release(copy);
+        return p;
+    };
+    for (int k = 0; k < 4; k++) frame(k, 90.3 - k * 10.17);
+    const Pixels a = frame(4, 40.31), b = frame(5, 20.27);
+    int off = 0;
+    for (int y = 0; y < 1600; y += 7) for (int x = 60; x < 700; x += 3) for (int c = 0; c < 3; c++) off += a.at(x + 20, y)[c] != b.at(x, y)[c];
+    CHECK(off == 0);
+    sr_release(s); sr_release(root); sr_release(i);
+}
 static void moving_photos() {
     // While a photo moves, copies at quarters of a pixel are drawn. Once it rests, it looks as if it had never moved.
     std::vector<uint8_t> rgba(512 * 512 * 4);
@@ -3372,6 +3405,7 @@ static void reading_together() {
     int differ = 0;
     for (int scene = 0; scene < (std::getenv("SCENES") ? std::atoi(std::getenv("SCENES")) : 25); scene++) {
         std::vector<uint8_t> pixels[2];
+        bool groups = false;
         for (int one_by_one = 0; one_by_one < 2; one_by_one++) {
             uint32_t seed = 100 + (uint32_t)scene;
             auto any = [&](int n) { seed = seed * 1664525 + 1013904223; return (int)((seed >> 8) % (uint32_t)n); };
@@ -3395,7 +3429,23 @@ static void reading_together() {
                 int layers = 0;
                 for (int step = 0; step < 40; step++) {
                     const SrRect r = sr_rect(any(w) - 20, any(h) - 20, 20 + any(120), 20 + any(60));
-                    switch (any(10)) {
+                    switch (any(11)) {
+                        case 10: {  // a group with a picture of its own, and in it a material that reads that
+                            SrMaterial m = sr_material_system(SR_MATERIAL_REGULAR, any(2));
+                            groups = true;
+                            sr_context_save(c);
+                            sr_context_set_alpha(c, any(2) ? 1 : 0.6);
+                            sr_context_begin_layer(c);
+                            for (int i = 0; i < 4; i++) fill(sr_rect(r.origin.x + any(60), r.origin.y + any(60), 10 + any(60), 10 + any(60)), any(2) ? 1 : 0.4);
+                            SrPath *path = sr_path_create();
+                            sr_path_add_rect(path, r);
+                            sr_context_fill_material(c, path, false, &m, 1);
+                            sr_release(path);
+                            fill(sr_rect(r.origin.x + any(60), r.origin.y + any(60), 20, 20), 1);
+                            sr_context_end_layer(c);
+                            sr_context_restore(c);
+                            break;
+                        }
                         case 0: case 1: case 2: case 3: {
                             const SrGlassShape shape = {r, 10 + any(12) + 0.5 * any(2)};
                             const SrGlassStyle style = {any(3) ? SR_GLASS_REGULAR : SR_GLASS_CLEAR, any(3) == 0, {1, 0, 0, any(4) ? 0 : 0.5}, 0};
@@ -3428,6 +3478,7 @@ static void reading_together() {
         if (pixels[0] != pixels[1]) {
             int most = 0, many = 0;
             for (size_t i = 0; i < pixels[0].size(); i++) if (int d = std::abs(pixels[0][i] - pixels[1][i])) most = std::max(most, d), many++;
+            if (groups && most <= 8) continue;  // a group's picture, and the cells of blurs in it, begin elsewhere
             std::printf("reading together: scene %d differs in %d values, by up to %d\n", scene, many, most);
             differ++;
         }
@@ -4158,6 +4209,46 @@ static void tilted_layers() {
     }
 }
 
+// A card with a shadow and a round clip that turns: frames draw it flat first, which has to come out as if drawn in place.
+static void tilted_cards() {
+    const int w = 900, h = 900;
+    for (double degrees : {-55.0, -12.0, 30.0}) for (int close = 0; close < 2; close++) {
+        const double a = degrees * M_PI / 180, c = std::cos(a), s = std::sin(a), d = close ? 420 : 1500;
+        const double turn[16] = {c, 0, -s, s / d, 0, 1, 0, 0, s, 0, c, -c / d, 0, 0, 0, 1};
+        SrContext *r = sr_context_create_recording_rect(sr_rect(-100, -100, 500, 500));
+        sr_context_save(r);
+        sr_context_set_shadow(r, {0, 6}, 12, sr_rgba(0, 0, 0, 0.5));
+        sr_context_begin_layer(r);
+        SrPath *card = sr_path_create();
+        sr_path_add_rounded_rect(card, sr_rect(20, 20, 260, 260), 30, 30);
+        sr_context_clip_path(r, card, false);
+        for (int i = 0; i < 40; i++) sr_context_set_fill_color(r, sr_rgba(i % 3 / 2.0, i % 4 / 3.0, i % 5 / 4.0, 1)), sr_context_fill_rect(r, sr_rect(i * 37 % 300, i * 61 % 300, 80, 60));
+        sr_context_end_layer(r);
+        sr_context_restore(r);
+        SrPicture *p = sr_context_finish_recording(r);
+        SrLayer *layer = sr_layer_create(SR_LAYER_PLAIN), *box = sr_layer_create(SR_LAYER_PLAIN);
+        const double bounds[4] = {0, 0, 300, 300}, inside[4] = {-100, -100, 500, 500}, middle[2] = {150, 150};
+        sr_layer_set(box, SR_BOUNDS, bounds, 4), sr_layer_set(layer, SR_BOUNDS, inside, 4);
+        sr_layer_set(layer, SR_POSITION, middle, 2), sr_layer_set(layer, SR_TRANSFORM, turn, 16);
+        sr_layer_set_picture(layer, p), sr_layer_insert(box, layer, -1);
+        std::vector<uint8_t> pixels[2];
+        for (int frame = 0; frame < 2; frame++) {
+            pixels[frame].resize(w * h * 4);
+            SrContext *f = frame ? sr_context_create_frame_on(pixels[1].data(), w, h, w * 4, 3) : sr_context_create_bitmap_on(pixels[0].data(), w, h, w * 4, SR_PIXELS_RGBA, 3);
+            sr_context_set_fill_color(f, sr_rgba(1, 1, 0.9, 1));
+            sr_context_fill_rect(f, sr_rect(0, 0, w, h));
+            sr_layer_render(box, f, 0);
+            sr_context_flush(f);
+            sr_release(f);
+        }
+        long sum = 0, many = 0, drawn = 0;
+        for (size_t i = 0; i < pixels[0].size(); i++) { const int e = std::abs(pixels[0][i] - pixels[1][i]); sum += e, many += e > 40; if (i % 4 == 2) drawn += pixels[1][i] != 230; }
+        if (std::getenv("SHOW")) std::printf("tilted %g, eye at %g: %.3f on average, %ld over 40, %ld drawn\n", degrees, d, (double)sum / pixels[0].size(), many, drawn);
+        CHECK(drawn > 100000 && sum < (long)pixels[0].size() && many < 12000);
+        for (void *o : {(void *)r, (void *)p, (void *)card, (void *)layer, (void *)box}) sr_release(o);
+    }
+}
+
 // One pixel of 23, 52, 200. A gamma of 1 / 2.2 with the primaries of sRGB means sRGB, as on iOS. Another gamma counts.
 static void old_png_gamma() {
     static const uint8_t usual[] = {137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 4, 103, 65, 77, 65, 0, 0, 177, 143, 11, 252, 97, 5, 0, 0, 0, 32, 99, 72, 82, 77, 0, 0, 122, 38, 0, 0, 128, 132, 0, 0, 250, 0, 0, 0, 128, 232, 0, 0, 117, 48, 0, 0, 234, 96, 0, 0, 58, 152, 0, 0, 23, 112, 156, 186, 81, 60, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 16, 55, 57, 1, 0, 1, 121, 1, 20, 180, 21, 55, 82, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130};
@@ -4210,6 +4301,7 @@ int main() {
     erasing();
     backdrop_places();
     moving_photos();
+    sliding_wallpaper();
     rounded_font();
     still_gradients();
     copies_of_layers();
@@ -4254,6 +4346,7 @@ int main() {
     blending_layers();
     empty_masked_layers();
     tilted_layers();
+    tilted_cards();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

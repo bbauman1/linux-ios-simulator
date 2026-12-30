@@ -2,11 +2,6 @@
 # usage: coregraphics-shared.py OUT_DIR. Writes the parts of frameworks/Sources/CoreGraphics that fit Objective-C's Core Graphics too.
 import pathlib, re, sys
 here = pathlib.Path(__file__).resolve().parent; source = here / '../../frameworks/Sources/CoreGraphics'; out = pathlib.Path(sys.argv[1])
-def cut(text, start, end=None):
-    a = text.index(start); return text[:a] + (text[text.index(end, a):] if end else '')
-
-# Its writer needs the insides of the other route's CGContext.
-(out / 'DataConsumer.swift').write_text(cut((source / 'PDFWriting.swift').read_text(), '/// A PDF that a context writes.').replace('@_implementationOnly import CPDF\n@_implementationOnly import SimRender\n', ''))
 
 # Only an extension of a protocol can add an initializer to one of Core Graphics' types, and it can't hold constants.
 s = (source / 'Spaces.swift').read_text(); a = s.index('extension CGColorSpace {\n  var definition'); b = s.index('/// Colors of one space in another')

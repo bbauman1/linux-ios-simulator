@@ -17,7 +17,7 @@
 /// already in the picture. Measured in glass apps on iOS 27.2:
 /// it turns light at gray 0.3 on the way down, is still light at 0.6 on the way up and dark at 0.8. There the time and the
 /// icons at the right each go by the page near them. iOS 18 isn't measured, and gets one look for both.
-typedef enum { SIM_BAR_DARK = 0, SIM_BAR_TIME_LIGHT = 1, SIM_BAR_ICONS_LIGHT = 2, SIM_BAR_LIGHT = 3 } SimBarLook;
+typedef enum { SIM_BAR_DARK = 0, SIM_BAR_TIME_LIGHT = 1, SIM_BAR_ICONS_LIGHT = 2, SIM_BAR_LIGHT = 3, SIM_BAR_WINDOWS = 4 /* on an iPad, when drawing only: the app can be beside others, so it has the dots */ } SimBarLook;
 static inline int sim_status_bar_wants_light(const void *pixels, int64_t bytes_per_row, double scale, double width, double safe_top, int ios, int was) {
     const double spots[6] = {0.03, 0.08, 0.28, 0.33, 0.62, 0.67};
     double sum[2] = {0, 0};
@@ -59,7 +59,7 @@ static inline SrPath *sim__box(double x, double y, double w, double h, double r)
     return p;
 }
 
-/// An iPad's bar, from iOS 18.0 on an 11-inch iPad Pro: time and date at the left, upright the dots for several windows in the middle.
+/// An iPad's bar, from iOS 18.0 on an 11-inch iPad Pro: time and date at the left, upright the dots for several windows in the middle. Apple leaves them out for apps that don't support all four orientations.
 static inline bool sim_status_bar_is_pad(double safe_top) { return safe_top > 20 && safe_top < 40; }
 static inline double sim__status_text(SrContext *c, SrFont *font, SrColor ink, const char *text, double x, double foot) {
     SrTextAttributes a = sr_text_attributes_default();
@@ -92,7 +92,7 @@ static inline void sim__status_bar_draw_pad(SrContext *c, double width, int look
 
     sr_context_set_fill_color(c, sr_rgba(v, v, v, 0.4));
     // Sideways there are no dots. The widest iPad is 1032 points wide upright.
-    if (width < 1040) for (int i = -1; i <= 1; i++) sim__fill(c, sim__box(width / 2 + 8 * i - 2.5, 9.5, 5, 5, 2.5));
+    if (look & SIM_BAR_WINDOWS && width < 1040) for (int i = -1; i <= 1; i++) sim__fill(c, sim__box(width / 2 + 8 * i - 2.5, 9.5, 5, 5, 2.5));
 
     sr_context_set_fill_color(c, ink);
     const double bars[4] = {4.5, 6, 8, 10};

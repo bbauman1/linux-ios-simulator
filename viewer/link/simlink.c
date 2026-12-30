@@ -676,11 +676,7 @@ static void send_picture(simlink *l, int y0, int y1) {
 /* Leaves the picture where it is, and says that rows `y0` to `y1` of it are new. */
 static void leave_picture(simlink *l, int y0, int y1, int half) {
     int w = l->current.width, h = l->current.height;
-    uint32_t number = ++l->number;
-    _Atomic uint32_t *at = place(l, l->current.at);
-    atomic_store(at + 1, (uint32_t)w);
-    atomic_store(at + 2, (uint32_t)h);
-    atomic_store(at, number);
+    uint32_t number = l->number;
     if (half) l->half = number;
     l->left = 1;
     snprintf(l->frame_json, sizeof l->frame_json, "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[0,%d,%d,%d],\"left\":true,\"number\":%u,\"half\":%zu}",
@@ -763,7 +759,7 @@ static void compare_and_send(simlink *l) {
     }
     if (fresh) n = -1;
     else {
-        if (!memcmp(l->hashes, l->old_hashes, hashes)) return;
+        if (!l->left && !memcmp(l->hashes, l->old_hashes, hashes)) return;
         shift = find_shift(l, h);
         n = l->left ? -1 : split_frame(l, w, h, shift);
     }
@@ -804,6 +800,13 @@ static void *send_frames(void *link) {
         __typeof__(l->next) taken = l->next;
         l->next = l->current;
         l->current = taken;
+        if (l->current.at) {
+            /* Before the app may draw where the last one is, so there is always a picture for the server to read, also when this one turns out to look the same. */
+            _Atomic uint32_t *at = place(l, l->current.at);
+            atomic_store(at + 1, (uint32_t)l->current.width);
+            atomic_store(at + 2, (uint32_t)l->current.height);
+            atomic_store(at, ++l->number);
+        }
         l->waiting = 0;
         l->sending = 1;
         pthread_cond_broadcast(&l->moved);
