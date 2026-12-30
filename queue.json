@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 286,
-   "branch": "glass/bottom-bar",
-   "sha": "3533c198834864a9b3e1b481b481f2798ce0f552",
-   "title": "Bottom toolbar glass flows into its new shape in SwiftUI",
-   "since": 1798613017.7712302
-  },
-  {
    "pr": 284,
    "branch": "xcode-build/spritekit",
    "sha": "f2eb80f08566ab178ce1d87c5c791fa9de6b0d3b",
@@ -30,13 +23,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "27c42f88",
-  "prs": [
-   286
-  ],
-  "since": 1798613021.5502748,
-  "beat": 1798613393.4180188
- },
+ "test": null,
  "limit": null
 }
