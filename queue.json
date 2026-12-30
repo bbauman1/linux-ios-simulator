@@ -69,6 +69,13 @@
    "sha": "cc88ea705eebdaa14907710a426a99611bc036f3",
    "title": "Animate layers as Lottie does, and add names that open source apps use",
    "since": 1798644482.8376343
+  },
+  {
+   "pr": 442,
+   "branch": "telegram/bubbles",
+   "sha": "7fa3d2b6cfcad00ece3263d9c76f0300f52bc75c",
+   "title": "Draw message bubbles faster",
+   "since": 1798644677.90318
   }
  ],
  "refused": {},
