@@ -18,6 +18,18 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 | [OpenCombine](https://github.com/OpenCombine/OpenCombine), as one module | `swiftui/Sources/Combine/` | MIT, [text](swiftui/Sources/Combine/LICENSE-OpenCombine) |
 | Lines of [swift-foundation](https://github.com/swiftlang/swift-foundation), inside a patch that changes them | `frameworks/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | Files that [CocoaPods](https://github.com/CocoaPods/CocoaPods) generates in a project, as a test fixture | `xcode-build/Tests/SimBuildCoreTests/Fixtures/Pods/` | MIT |
+| Coastlines, countries, states, lakes, rivers and main roads of [Natural Earth](https://www.naturalearthdata.com), simplified by `frameworks/scripts/make-world.py` | `frameworks/Sources/_MapData/world.bin` | Public domain |
+| Names, places and populations of cities from [GeoNames](https://www.geonames.org), by way of [geonamescache](https://github.com/yaph/geonamescache) | `frameworks/Sources/_MapData/places.bin` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), data of GeoNames shortened and converted |
+
+## Downloaded while an app shows a map
+
+MapKit draws streets from these when the machine is online, and shows their credit on the map. Nothing of them is stored in this repository.
+
+| What | License |
+| --- | --- |
+| Map data by [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors | ODbL 1.0 |
+| Its tiles by [OpenFreeMap](https://openfreemap.org), in the layout of [OpenMapTiles](https://openmaptiles.org) | Data ODbL 1.0, layout CC BY 4.0 |
+| Tiles of the [Overture Maps Foundation](https://docs.overturemaps.org/attribution/) | ODbL 1.0; places CDLA Permissive 2.0 and Apache 2.0 |
 
 ## Downloaded by `./tapsim setup`
 
