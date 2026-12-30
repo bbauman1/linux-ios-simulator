@@ -175,7 +175,7 @@ public enum ToolSteps {
     ///
     /// The compiler only compiles files again that changed on disk, and does not see that the copy of another one did, as
     /// rewriting one file can depend on others. So the object file of each source with a new copy is deleted.
-    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false,
+    public static func prepareSources(list: String, folder: String, overlay: String, outputMap: String = "", keepConditions: Bool = false, separateNetworking: Bool = false, hasUIKit: Bool = false, hideDarwin: Bool = false,
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
@@ -184,7 +184,7 @@ public enum ToolSteps {
         DispatchQueue.concurrentPerform(iterations: keepConditions ? 0 : paths.count) { index in
             let path = paths[index]
             guard let text = readText(path) else { return }
-            let shown = showDarwin(text)
+            let shown = showDarwin(text) ?? (hideDarwin ? Self.hideDarwin(text) : nil)
             let conditions = rewritePlatformConditions(shown ?? text) ?? shown
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let networking = (separateNetworking ? qualifyNetworking(imports ?? text) : nil) ?? imports
@@ -297,6 +297,12 @@ public enum ToolSteps {
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+    }
+
+    /// One file of a module that needs Darwin makes it visible to the others, whose questions have to get the usual answer.
+    static func hideDarwin(_ text: String) -> String? {
+        guard text.contains("canImport(Darwin)"), !text.contains("import Darwin") else { return nil }
+        return text.replacingOccurrences(of: "canImport(Darwin)", with: "false            ")
     }
 
     /// On Linux `#available(iOS 26, *)` is always true. Checks for versions after the oldest one that tapsim shows also ask which
