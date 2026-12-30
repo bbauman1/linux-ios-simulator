@@ -54,15 +54,17 @@ final class SafeAreaInsetItem: UnaryItem {
             inner.safeArea.size.height = max(0, min(safe.maxY, end - room) - safe.minY)
             if fades {
                 inner.fadeBottom = end - room
-                inner.fadePush.bottom = max(inner.fadePush.bottom, EdgeFade.push(of: barNodes, from: context.container.maxY - origin.y, towardsEnd: true))
+                inner.fadePush.bottom = max(inner.fadePush.bottom, EdgeFade.push(of: barNodes, from: inner.container.maxY - origin.y, towardsEnd: true))
             }
         } else {
             let start = origin.y + rect.minY, top = max(safe.minY, start + room)
             if start > safe.minY + 0.5 { inner.container = CGRect(x: inner.container.minX, y: start, width: inner.container.width, height: max(0, inner.container.maxY - start)) }
             inner.safeArea = CGRect(x: safe.minX, y: top, width: safe.width, height: max(0, safe.maxY - top))
             if fades {
+                // Bars around this one are in its safe area too, so the outermost bar says how much the status bar takes.
+                if inner.fadeTop == nil { inner.fadeSafeTop = start > safe.minY + 0.5 ? 0 : min(safe.minY - context.container.minY, context.host.safeAreaInsets.top) }
                 inner.fadeTop = start + room
-                inner.fadePush.top = max(inner.fadePush.top, EdgeFade.push(of: barNodes, from: context.container.minY + min(safe.minY - context.container.minY, 62) - origin.y, towardsEnd: false))
+                inner.fadePush.top = max(inner.fadePush.top, EdgeFade.push(of: barNodes, from: inner.container.minY + inner.fadeSafeTop - origin.y, towardsEnd: false))
             }
         }
         return super.render(in: rect, p, inner) + barNodes

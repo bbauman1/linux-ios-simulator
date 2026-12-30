@@ -76,6 +76,8 @@ struct RenderContext {
     var fadeTop: CGFloat?, fadeBottom: CGFloat?
     /// How much further in the fades begin because of what is in the bars.
     var fadePush: (top: CGFloat, bottom: CGFloat) = (0, 0)
+    /// How much of the top bar lies under the status bar.
+    var fadeSafeTop: CGFloat = 0
     /// The scroll view around this.
     var viewport: ScrollViewport?
     /// Belongs to the screen around this.

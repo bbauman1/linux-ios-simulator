@@ -45,6 +45,18 @@ import Testing
         #expect(try begins(Color.clear.frame(width: 60, height: 20)) == 94)
         #expect(try abs(begins(VStack(spacing: 12) { Capsule().frame(width: 80, height: 38); Capsule().frame(height: 50) }.padding(.bottom, 8)) - 172) <= 1)
     }
+    @Test func fadesOfScrollViewsInsideAPage() throws {
+        // Between two boxes neither the status bar nor the rest of the screen counts.
+        let rows = ScrollView { VStack(spacing: 0) { ForEach(0..<40) { Text("row \($0)").frame(height: 50) } } }
+        func edges(_ view: some View) -> [SoftEdge] { all(phone(view.scrollEdgeEffectStyle(.soft, for: .all).environment(\.systemVersion, 27)).render()).compactMap(\.softEdge) }
+        let button = Capsule().frame(height: 50)
+        let low = edges(VStack(spacing: 0) { rows.safeAreaBar(edge: .bottom) { button }; Color.red.frame(height: 400) })
+        #expect(low.map(\.area.height) == [90])
+        let high = edges(VStack(spacing: 0) { Color.red.frame(height: 200); rows.safeAreaBar(edge: .top) { Color.clear.frame(height: 130) } })
+        #expect(high.map(\.area.height) == [120])
+        // A bar inside a bar: the status bar still takes 62 points, and the fade is at its full length.
+        #expect(edges(rows.safeAreaBar(edge: .top) { Color.clear.frame(height: 80) }.safeAreaBar(edge: .top) { Color.clear.frame(height: 80) }).map(\.area.height) == [182])
+    }
     @Test func onlyRectanglesClipAsRectangles() {
         let box = CGRect(x: 0, y: 0, width: 100, height: 100)
         #expect(Path(box).plainRect == box)

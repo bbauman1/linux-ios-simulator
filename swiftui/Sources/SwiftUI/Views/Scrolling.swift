@@ -198,12 +198,12 @@ final class ScrollItem: UnaryItem {
         }
         let hidden = env.hiddenEdgeEffects, isSoftUnderTitle = isUnderTitle && env.usesGlass && env.softEdgeEffects.contains(.top) && position.y > title!.stops.last!
         let top = axes.contains(.vertical) && !hidden.contains(.top) ? context.fadeTop ?? (isSoftUnderTitle ? title!.contentTop : nil) : nil, bottom = axes.contains(.vertical) && !hidden.contains(.bottom) ? context.fadeBottom : nil
-        (inner.fadeTop, inner.fadeBottom, inner.fadePush) = (nil, nil, (0, 0))
+        (inner.fadeTop, inner.fadeBottom, inner.fadePush, inner.fadeSafeTop) = (nil, nil, (0, 0), 0)
         node.children = base.render(in: CGRect(origin: start - area.origin, size: content), childProposal(p), inner)
         if top != nil || bottom != nil {
             let soft = env.softEdgeEffects, ends = (top: top.map { $0 - inner.origin.y }, bottom: bottom.map { $0 - inner.origin.y })
             // Under the title bar of a sheet the fade was measured to begin 39 points below the bar.
-            let above = soft.contains(.top) ? ends.top.flatMap { isSoftUnderTitle ? EdgeFade.Reach(length: $0 + 39) : EdgeFade.reach(under: $0, safeArea: min(context.barArea.minY - context.container.minY, 62), push: context.fadePush.top) } : nil
+            let above = soft.contains(.top) ? ends.top.flatMap { isSoftUnderTitle ? EdgeFade.Reach(length: $0 + 39) : EdgeFade.reach(under: $0, safeArea: context.fadeSafeTop, push: context.fadePush.top) } : nil
             let below = soft.contains(.bottom) ? ends.bottom.flatMap { EdgeFade.reach(under: area.height - $0, safeArea: 0, push: context.fadePush.bottom) } : nil
             node.children = EdgeFade.apply(node.children, in: area, top: above, bottom: below, id: id)
             // Without content underneath there is nothing to veil.
