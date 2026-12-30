@@ -1,0 +1,353 @@
+import SwiftUI
+
+/// What looks or works differently on an iPad. The page comes from the launch argument `-page <name>`.
+/// The small gray lines say how large a column or card is, what of it is covered, and its size classes.
+@main struct PadApp: App {
+    var body: some Scene {
+        WindowGroup {
+            switch UserDefaults.standard.string(forKey: "page") ?? "split" {
+            case "split-three": ThreeColumns()
+            case "split-balanced": TwoColumns(style: .balanced)
+            case "split-prominent": TwoColumns(style: .prominentDetail)
+            case "tabs": Tabs(isAdaptable: false)
+            case "tabs-sidebar": Tabs(isAdaptable: true)
+            case "sheets": Sheets()
+            case "inspector": InspectorPage()
+            case "lists": Lists(isPlain: false)
+            case "lists-plain": Lists(isPlain: true)
+            case "form": FormPage()
+            case "bars": Bars()
+            default: TwoColumns(style: .automatic)
+            }
+        }
+    }
+}
+
+struct Metrics: View {
+    @Environment(\.horizontalSizeClass) private var horizontal
+    @Environment(\.verticalSizeClass) private var vertical
+    let name: String
+
+    var body: some View {
+        GeometryReader { proxy in
+            let safe = proxy.safeAreaInsets, place = proxy.frame(in: .global)
+            Text("\(name): \(number(proxy.size.width)) x \(number(proxy.size.height)) at \(number(place.minX)), \(number(place.minY)), safe \(number(safe.top)) \(number(safe.leading)) \(number(safe.bottom)) \(number(safe.trailing)), \(horizontal == .regular ? "regular" : "compact") x \(vertical == .regular ? "regular" : "compact")")
+                .font(.system(size: 11))
+                .foregroundStyle(.gray)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottom)
+                .accessibilityIdentifier("metrics-\(name)")
+        }
+    }
+    private func number(_ value: CGFloat) -> String { String(format: "%g", (Double(value) * 100).rounded() / 100) }
+}
+
+enum Folder: String, CaseIterable, Identifiable {
+    case inbox = "Inbox", drafts = "Drafts", sent = "Sent", archive = "Archive", trash = "Trash"
+    var id: Self { self }
+    var symbol: String {
+        switch self {
+        case .inbox: "tray"
+        case .drafts: "doc"
+        case .sent: "paperplane"
+        case .archive: "archivebox"
+        case .trash: "trash"
+        }
+    }
+}
+
+struct FolderList: View {
+    @Binding var folder: Folder?
+
+    var body: some View {
+        List(selection: $folder) {
+            Section("Mail") {
+                ForEach(Folder.allCases.prefix(3)) { Label($0.rawValue, systemImage: $0.symbol) }
+            }
+            Section("Other") {
+                ForEach(Folder.allCases.suffix(2)) { Label($0.rawValue, systemImage: $0.symbol) }
+            }
+        }
+        .navigationTitle("Folders")
+        .toolbar { ToolbarItem(placement: .primaryAction) { Button("Edit") {} } }
+        .overlay { Metrics(name: "sidebar") }
+    }
+}
+
+struct Page: View {
+    let title: String
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Image(systemName: "envelope").font(.largeTitle)
+            Text("Content of \(title)")
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .overlay { Metrics(name: "detail") }
+        .navigationTitle(title)
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) { Button("Reply", systemImage: "arrowshape.turn.up.left") {} }
+        }
+    }
+}
+
+struct TwoColumns<Style: NavigationSplitViewStyle>: View {
+    let style: Style
+    @State private var folder: Folder? = .inbox
+    @State private var visibility = NavigationSplitViewVisibility.automatic
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $visibility) {
+            FolderList(folder: $folder)
+        } detail: {
+            NavigationStack {
+                Page(title: folder?.rawValue ?? "Nothing")
+                    .toolbar {
+                        ToolbarItem(placement: .secondaryAction) { Button("All") { withAnimation { visibility = .all } } }
+                        ToolbarItem(placement: .bottomBar) { Button("Only detail") { withAnimation { visibility = .detailOnly } } }
+                    }
+            }
+        }
+        .navigationSplitViewStyle(style)
+    }
+}
+
+struct ThreeColumns: View {
+    @State private var folder: Folder? = .inbox
+    @State private var message: Int?
+    @State private var visibility = NavigationSplitViewVisibility.automatic
+
+    var body: some View {
+        NavigationSplitView(columnVisibility: $visibility) {
+            FolderList(folder: $folder)
+        } content: {
+            List(1..<13, id: \.self, selection: $message) { number in
+                VStack(alignment: .leading) {
+                    Text("Message \(number)").font(.headline)
+                    Text("The first line of this message").foregroundStyle(.secondary)
+                }
+            }
+            .navigationTitle(folder?.rawValue ?? "Nothing")
+            .overlay { Metrics(name: "content") }
+        } detail: {
+            Page(title: message.map { "Message \($0)" } ?? "No Message")
+                .toolbar { ToolbarItem(placement: .bottomBar) { Button("All columns") { withAnimation { visibility = .all } } } }
+        }
+    }
+}
+
+struct Tabs: View {
+    let isAdaptable: Bool
+    @State private var tab = "home"
+
+    var body: some View {
+        if isAdaptable { tabs.tabViewStyle(.sidebarAdaptable) } else { tabs }
+    }
+    private var tabs: some View {
+        TabView(selection: $tab) {
+            Tab("Home", systemImage: "house", value: "home") { TabPage(title: "Home") }
+            Tab("Library", systemImage: "books.vertical", value: "library") { TabPage(title: "Library") }
+                .badge(3)
+            Tab("Radio", systemImage: "dot.radiowaves.left.and.right", value: "radio") { TabPage(title: "Radio") }
+            Tab(value: "search", role: .search) { TabPage(title: "Search") }
+            TabSection("Playlists") {
+                Tab("Road Trip", systemImage: "car", value: "trip") { TabPage(title: "Road Trip") }
+                Tab("Dinner", systemImage: "fork.knife", value: "dinner") { TabPage(title: "Dinner") }
+            }
+        }
+    }
+}
+
+struct TabPage: View {
+    let title: String
+
+    var body: some View {
+        NavigationStack {
+            List(1..<31, id: \.self) { NavigationLink("\(title) \($0)", value: $0) }
+                .navigationDestination(for: Int.self) { Page(title: "\(title) \($0)") }
+                .navigationTitle(title)
+                .toolbar { ToolbarItem(placement: .primaryAction) { Button("Add", systemImage: "plus") {} } }
+                .overlay { Metrics(name: "tab") }
+        }
+    }
+}
+
+struct Sheets: View {
+    @State private var shown: String?
+    @State private var showsChoices = false
+    @State private var showsAlert = false
+    @State private var showsNote = false
+    @State private var showsBarNote = false
+
+    private func shows(_ name: String) -> Binding<Bool> { Binding(get: { shown == name }, set: { shown = $0 ? name : nil }) }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: 12) {
+                button("Sheet", "sheet").sheet(isPresented: shows("sheet")) { SheetPage(title: "Sheet") }
+                button("Page", "page").sheet(isPresented: shows("page")) { SheetPage(title: "Page").presentationSizing(.page) }
+                button("Form", "form").sheet(isPresented: shows("form")) { SheetPage(title: "Form").presentationSizing(.form) }
+                button("Fitted", "fitted").sheet(isPresented: shows("fitted")) {
+                    Text("As large as this").padding(60).presentationSizing(.fitted)
+                }
+                button("Medium height", "medium").sheet(isPresented: shows("medium")) { SheetPage(title: "Medium").presentationDetents([.medium, .large]) }
+                button("Cover", "cover").fullScreenCover(isPresented: shows("cover")) { SheetPage(title: "Cover") }
+                Button("Popover") { showsNote = true }.accessibilityIdentifier("popover")
+                    .popover(isPresented: $showsNote) { Text("A small note").frame(width: 200, height: 80).accessibilityIdentifier("note") }
+                Button("Popover to the side") { shown = "side" }.accessibilityIdentifier("side")
+                    .popover(isPresented: shows("side"), arrowEdge: .leading) { Text("A small note").frame(width: 200, height: 80) }
+                Button("Popover with a list") { shown = "list" }.accessibilityIdentifier("list")
+                    .popover(isPresented: shows("list")) {
+                        List(1..<20, id: \.self) { Text("Row \($0)") }.frame(minWidth: 300, minHeight: 400).overlay { Metrics(name: "list") }
+                    }
+                Button("Alert") { showsAlert = true }.accessibilityIdentifier("alert")
+                    .alert("Delete photo?", isPresented: $showsAlert) {
+                        Button("Cancel", role: .cancel) {}
+                        Button("Delete", role: .destructive) {}
+                    } message: { Text("This cannot be undone.") }
+                Button("Choices") { showsChoices = true }.accessibilityIdentifier("choices")
+                    .confirmationDialog("Photo", isPresented: $showsChoices, titleVisibility: .visible) {
+                        Button("Save") {}
+                        Button("Share") {}
+                        Button("Delete", role: .destructive) {}
+                    } message: { Text("Choose an action.") }
+                Menu("Menu") {
+                    Button("Copy", systemImage: "doc.on.doc") {}
+                    Button("Share", systemImage: "square.and.arrow.up") {}
+                    Button("Delete", systemImage: "trash", role: .destructive) {}
+                }
+                .accessibilityIdentifier("menu")
+                Spacer()
+            }
+            .padding(40)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .overlay { Metrics(name: "page").allowsHitTesting(false) }
+            .navigationTitle("Sheets")
+            .toolbar {
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Info", systemImage: "info.circle") { showsBarNote = true }.accessibilityIdentifier("info")
+                        .popover(isPresented: $showsBarNote) { Text("Below its button").padding(30) }
+                }
+            }
+        }
+    }
+    private func button(_ title: String, _ name: String) -> some View {
+        Button(title) { shown = name }.accessibilityIdentifier(name)
+    }
+}
+
+struct SheetPage: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var text = ""
+    let title: String
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                TextField("Name", text: $text).accessibilityIdentifier("name")
+                Toggle("Notify me", isOn: .constant(true))
+            }
+            .overlay { Metrics(name: "sheet").allowsHitTesting(false) }
+            .navigationTitle(title)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+        }
+    }
+}
+
+struct InspectorPage: View {
+    @State private var showsInspector = true
+
+    var body: some View {
+        NavigationStack {
+            Page(title: "Drawing")
+                .toolbar { ToolbarItem(placement: .primaryAction) { Button("Inspector", systemImage: "sidebar.trailing") { withAnimation { showsInspector.toggle() } }.accessibilityIdentifier("toggle") } }
+        }
+        .inspector(isPresented: $showsInspector) {
+            Form {
+                LabeledContent("Width", value: "120")
+                LabeledContent("Height", value: "80")
+                Toggle("Locked", isOn: .constant(false))
+            }
+            .overlay { Metrics(name: "inspector").allowsHitTesting(false) }
+        }
+    }
+}
+
+struct Lists: View {
+    let isPlain: Bool
+    @State private var search = ""
+
+    var body: some View {
+        NavigationStack {
+            if isPlain { rows.listStyle(.plain) } else { rows }
+        }
+    }
+    private var rows: some View {
+        List {
+            Section("Fruit") { ForEach(["Apple", "Banana", "Cherry"], id: \.self) { NavigationLink($0, value: $0) } }
+            Section {
+                ForEach(["Carrot", "Leek"], id: \.self) { Text($0).badge(4) }
+                Text("A long text that shows how wide a row is on a large screen, and whether it goes on over the whole width or stops where lines would become hard to read.")
+            } header: { Text("Vegetables") } footer: { Text("A footer under the rows.") }
+        }
+        .navigationTitle("Lists")
+        .searchable(text: $search)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) { EditButton() }
+            ToolbarItem(placement: .topBarTrailing) { Button("Sort", systemImage: "arrow.up.arrow.down") {} }
+        }
+        .overlay { Metrics(name: "list").allowsHitTesting(false) }
+    }
+}
+
+struct FormPage: View {
+    @State private var name = ""
+    @State private var isOn = true
+    @State private var size = "Medium"
+    @State private var day = Date(timeIntervalSince1970: 1_741_600_000)
+    @State private var volume = 0.4
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("Profile") {
+                    TextField("Name", text: $name).accessibilityIdentifier("name")
+                    Toggle("Notify me", isOn: $isOn)
+                    Picker("Size", selection: $size) { ForEach(["Small", "Medium", "Large"], id: \.self) { Text($0) } }.accessibilityIdentifier("size")
+                }
+                Section {
+                    DatePicker("Day", selection: $day, displayedComponents: .date).accessibilityIdentifier("day")
+                    Slider(value: $volume)
+                    Picker("Size", selection: $size) { ForEach(["Small", "Medium", "Large"], id: \.self) { Text($0) } }.pickerStyle(.segmented)
+                }
+                Button("Sign Out", role: .destructive) {}
+            }
+            .navigationTitle("Form")
+        }
+    }
+}
+
+/// What a wide bar does with its title, its menu and actions that aren't important.
+struct Bars: View {
+    @State private var name = "Report"
+
+    var body: some View {
+        NavigationStack {
+            Page(title: "Bars")
+                .navigationTitle($name)
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbarRole(.editor)
+                .toolbar {
+                    ToolbarItemGroup(placement: .secondaryAction) {
+                        Button("Bold", systemImage: "bold") {}
+                        Button("Italic", systemImage: "italic") {}
+                        Button("Underline", systemImage: "underline") {}
+                    }
+                    ToolbarItem(placement: .bottomBar) { Button("Export") {} }
+                }
+        }
+    }
+}

@@ -12,15 +12,17 @@ from PIL import Image, ImageChops
 root = pathlib.Path(__file__).resolve().parent.parent
 sim = root / ".sim"
 # By the names that flow.json uses under "devices": our device, whose look to use, and Apple's screenshots.
-DEVICES = {"ios18": ("iphone-16", "18", "reference/iphone16-ios18.0"), "ios27": ("iphone-17", "27", "reference/iphone17-ios27.2")}
+DEVICES = {"ios18": ("iphone-16", "18", "reference/iphone16-ios18.0"), "ios27": ("iphone-17", "27", "reference/iphone17-ios27.2"),
+           "ipad18": ("ipad-pro-11", "18", "reference/ipadpro11-ios18.0"), "ipad27": ("ipad-pro-11", "27", "reference/ipadpro11-ios27.2")}
 
 def difference(mine, theirs):
     """Percent of pixels that differ by more than 16 of 255, without the home indicator."""
     a, b = Image.open(mine).convert("RGB"), Image.open(theirs).convert("RGB")
     if a.size != b.size: return 100.0
-    off = ImageChops.difference(a, b).convert("L").crop((0, 0, a.width, a.height - 34 * 3))
+    isPad = min(a.size) > 1400
+    off = ImageChops.difference(a, b).convert("L").crop((0, 0, a.width, a.height - (20 * 2 if isPad else 34 * 3)))
     # Under Apple's clock there can be a link back to the app that was open before.
-    off.paste(0, (0, 40 * 3, 130 * 3, 59 * 3))
+    if not isPad: off.paste(0, (0, 40 * 3, 130 * 3, 59 * 3))
     counts = off.histogram()
     return sum(counts[17:]) / sum(counts) * 100
 

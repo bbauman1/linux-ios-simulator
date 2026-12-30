@@ -19,6 +19,7 @@ export const devices: Record<string, Device> = {
   "iphone-16": { name: "iPhone 16", width: 393, height: 852, scale: 3, safeTop: 59, safeBottom: 34, sideways: [0, 59, 21], cornerRadius: 55 },
   "iphone-se": { name: "iPhone SE", width: 375, height: 667, scale: 2, safeTop: 20, safeBottom: 0, sideways: [0, 0, 0], cornerRadius: 0 },
   "ipad-11": { name: "iPad 11-inch", width: 820, height: 1180, scale: 2, safeTop: 24, safeBottom: 20, sideways: [24, 0, 20], cornerRadius: 18 },
+  "ipad-pro-11": { name: "iPad Pro 11-inch", width: 834, height: 1210, scale: 2, safeTop: 24, safeBottom: 20, sideways: [24, 0, 20], cornerRadius: 30 },
 };
 
 /** The device on its side. */

@@ -28,6 +28,7 @@ Apple's iOS Simulator.
 | 21 | `21-metal-uikit` | Metal, one `-page` each: `cube` (an `MTKView` with textures, light and depth), `layer` (a `CAMetalLayer` of the app's own), `compute` (a kernel fills a texture), `particles` (points that add up). `-time 1.5` stops the clock |
 | 22 | `22-metal-swiftui` | Metal inside SwiftUI: `-page waves` (an `MTKView` that follows a slider and a switch, and a color effect from the same shader file) and `ring` (a see-through view that draws only when asked) |
 | 23 | `23-metal4-uikit` | A small game that draws and computes with Metal 4 only: argument tables, command allocators, `MTL4Compiler`, barriers. It plays itself until a finger moves the paddle; `-time 12` stops after that many seconds. Needs iOS 26. No reference pictures, because Apple's simulator has no Metal 4 |
+| 24 | `24-pad-swiftui`, `24-pad-uikit` | iPad only, one `-page` each: split views with two and three columns, tabs at the top and in a sidebar, sheets of every size, popovers, an inspector, margins, lists, forms and wide bars. The small gray lines say how large each column or card is, what of it is covered and its size classes, so the numbers are in the trees too. The top left button is tapped by position, because its label differs |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
@@ -50,10 +51,11 @@ Simulator, arm64), from `scripts/dump_build_settings.py`. Personal paths and nam
 `symbols/scripts/measure.swift`. It contains no artwork. `symbols` lists width, height, baseline from the bottom and the four
 alignment insets of the `UIImage`; `swiftUI` lists width, height and baseline from the top of `Image(systemName:)`.
 
-Two devices, because iOS 26 and later draw system controls in a different style:
+The devices, two of each kind because iOS 26 and later draw system controls in a different style:
 
 - `iphone17-ios27.2`: 402 x 874 points at 3x
 - `iphone16-ios18.0`: 393 x 852 points at 3x
+- `ipadpro11-ios27.2` and `ipadpro11-ios18.0`: 834 x 1210 points at 2x, only for apps that ask for `ipad27` and `ipad18` in their `flow.json`
 
 Comparing against Linux output:
 
@@ -202,6 +204,8 @@ Needs Xcode 27.2, [XcodeGen](https://github.com/yonaskolb/XcodeGen) and [AXe](ht
 ```sh
 xcrun simctl create "SimRef iPhone 17 iOS 27.2" com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-2
 xcrun simctl create "SimRef iPhone 16 iOS 18.0" com.apple.CoreSimulator.SimDeviceType.iPhone-16 com.apple.CoreSimulator.SimRuntime.iOS-18-0
+xcrun simctl create "SimRef iPad Pro 11 iOS 27.2" "iPad Pro 11-inch (M5)" com.apple.CoreSimulator.SimRuntime.iOS-27-2
+xcrun simctl create "SimRef iPad Pro 11 iOS 18.0" "iPad Pro 11-inch (M4)" com.apple.CoreSimulator.SimRuntime.iOS-18-0
 scripts/capture.py --app 01-hello
 ```
 

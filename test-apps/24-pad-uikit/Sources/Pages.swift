@@ -1,0 +1,394 @@
+import UIKit
+
+/// What looks or works differently on an iPad. The page comes from the launch argument `-page <name>`.
+/// The small gray lines say how large a column or card is, what of it is covered, its margins and its size classes.
+@MainActor func makePage(_ name: String) -> UIViewController {
+    switch name {
+    case "split-three": return SplitPage(style: .tripleColumn)
+    case "split-overlay": return SplitPage(style: .doubleColumn, behavior: .overlay)
+    case "split-displace": return SplitPage(style: .doubleColumn, behavior: .displace)
+    case "split-classic": return classicSplit()
+    case "tabs": return tabs(hasSidebar: false)
+    case "tabs-sidebar": return tabs(hasSidebar: true)
+    case "sheets": return UINavigationController(rootViewController: SheetsPage())
+    case "margins": return UINavigationController(rootViewController: MarginsPage())
+    case "lists": return UINavigationController(rootViewController: TablePage(style: .insetGrouped))
+    case "lists-plain": return UINavigationController(rootViewController: TablePage(style: .plain))
+    case "bars": return UINavigationController(rootViewController: BarsPage())
+    default: return SplitPage(style: .doubleColumn)
+    }
+}
+
+// MARK: - Measuring
+
+final class MetricsLabel: UILabel {
+    private let name: String
+
+    init(_ name: String, in view: UIView) {
+        self.name = name
+        super.init(frame: .zero)
+        accessibilityIdentifier = "metrics-\(name)"
+        font = .systemFont(ofSize: 11)
+        textColor = .gray
+        textAlignment = .center
+        numberOfLines = 0
+        translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(self)
+        NSLayoutConstraint.activate([
+            bottomAnchor.constraint(equalTo: view.safeAreaLayoutGuide.bottomAnchor),
+            leadingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.leadingAnchor),
+            trailingAnchor.constraint(equalTo: view.safeAreaLayoutGuide.trailingAnchor),
+        ])
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    func update() {
+        guard let view = superview else { return }
+        func text(_ value: CGFloat) -> String { String(format: "%g", (Double(value) * 100).rounded() / 100) }
+        let place = view.convert(view.bounds, to: nil), safe = view.safeAreaInsets, margins = view.layoutMargins
+        let readable = view.readableContentGuide.layoutFrame, traits = view.traitCollection
+        self.text = "\(name): \(text(place.width)) x \(text(place.height)) at \(text(place.minX)), \(text(place.minY)), "
+            + "safe \(text(safe.top)) \(text(safe.left)) \(text(safe.bottom)) \(text(safe.right)), "
+            + "margins \(text(margins.left)) \(text(margins.right)), readable \(text(readable.minX)) \(text(readable.width)), "
+            + "\(traits.horizontalSizeClass == .regular ? "regular" : "compact") x \(traits.verticalSizeClass == .regular ? "regular" : "compact")"
+    }
+}
+
+class MeasuredPage: UIViewController {
+    private var metrics: MetricsLabel?
+    var metricsName: String { "page" }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = .systemBackground
+        metrics = MetricsLabel(metricsName, in: view)
+    }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        metrics?.update()
+    }
+}
+
+final class ContentPage: MeasuredPage {
+    private let name: String
+    init(_ title: String, name: String = "detail") {
+        self.name = name
+        super.init(nibName: nil, bundle: nil)
+        self.title = title
+    }
+    required init?(coder: NSCoder) { fatalError() }
+    override var metricsName: String { name }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        let label = UILabel()
+        label.text = "Content of \(title ?? "")"
+        label.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
+        ])
+        navigationItem.rightBarButtonItem = UIBarButtonItem(image: UIImage(systemName: "arrowshape.turn.up.left"), style: .plain, target: nil, action: nil)
+    }
+}
+
+// MARK: - Split views
+
+let folders = [("Inbox", "tray"), ("Drafts", "doc"), ("Sent", "paperplane"), ("Archive", "archivebox"), ("Trash", "trash")]
+
+final class FolderPage: UICollectionViewController {
+    private var source: UICollectionViewDiffableDataSource<String, String>!
+    private var metrics: MetricsLabel?
+    var picked: ((String) -> Void)?
+
+    init() {
+        var list = UICollectionLayoutListConfiguration(appearance: .sidebar)
+        list.headerMode = .supplementary
+        super.init(collectionViewLayout: UICollectionViewCompositionalLayout.list(using: list))
+        title = "Folders"
+    }
+    required init?(coder: NSCoder) { fatalError() }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        navigationController?.navigationBar.prefersLargeTitles = true
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .edit)
+        let row = UICollectionView.CellRegistration<UICollectionViewListCell, String> { cell, _, name in
+            var content = UIListContentConfiguration.sidebarCell()
+            content.text = name
+            content.image = folders.first { $0.0 == name }.flatMap { UIImage(systemName: $0.1) }
+            cell.contentConfiguration = content
+            cell.accessibilityIdentifier = name
+        }
+        source = UICollectionViewDiffableDataSource(collectionView: collectionView) { list, path, name in
+            list.dequeueConfiguredReusableCell(using: row, for: path, item: name)
+        }
+        let header = UICollectionView.SupplementaryRegistration<UICollectionViewListCell>(elementKind: UICollectionView.elementKindSectionHeader) { cell, _, path in
+            var content = UIListContentConfiguration.sidebarHeader()
+            content.text = path.section == 0 ? "Mail" : "Other"
+            cell.contentConfiguration = content
+        }
+        source.supplementaryViewProvider = { list, _, path in list.dequeueConfiguredReusableSupplementary(using: header, for: path) }
+        var rows = NSDiffableDataSourceSnapshot<String, String>()
+        rows.appendSections(["Mail", "Other"])
+        rows.appendItems(folders.prefix(3).map(\.0), toSection: "Mail")
+        rows.appendItems(folders.suffix(2).map(\.0), toSection: "Other")
+        source.apply(rows, animatingDifferences: false)
+        collectionView.selectItem(at: IndexPath(item: 0, section: 0), animated: false, scrollPosition: [])
+        metrics = MetricsLabel("sidebar", in: view)
+    }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        metrics?.update()
+    }
+    override func collectionView(_ collectionView: UICollectionView, didSelectItemAt path: IndexPath) {
+        if let name = source.itemIdentifier(for: path) { picked?(name) }
+    }
+}
+
+final class TablePage: UITableViewController {
+    private var metrics: MetricsLabel?
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = title ?? "List"
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "row")
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .add)
+        metrics = MetricsLabel("list", in: view)
+    }
+    override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        metrics?.update()
+    }
+    override func numberOfSections(in tableView: UITableView) -> Int { 2 }
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int { section == 0 ? 3 : 8 }
+    override func tableView(_ tableView: UITableView, titleForHeaderInSection section: Int) -> String? { "Section \(section + 1)" }
+    override func tableView(_ tableView: UITableView, cellForRowAt path: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "row", for: path)
+        var content = cell.defaultContentConfiguration()
+        content.text = "Row \(path.section + 1).\(path.row + 1)"
+        content.secondaryText = "The first line of this row"
+        cell.contentConfiguration = content
+        cell.accessoryType = .disclosureIndicator
+        return cell
+    }
+    override func tableView(_ tableView: UITableView, didSelectRowAt path: IndexPath) {
+        show(ContentPage("Row \(path.section + 1).\(path.row + 1)"), sender: self)
+    }
+}
+
+final class SplitPage: UISplitViewController {
+    init(style: UISplitViewController.Style, behavior: UISplitViewController.SplitBehavior = .automatic) {
+        super.init(style: style)
+        preferredSplitBehavior = behavior
+        let sidebar = FolderPage()
+        sidebar.picked = { [weak self] in self?.setViewController(ContentPage($0), for: .secondary) }
+        setViewController(sidebar, for: .primary)
+        if style == .tripleColumn { setViewController(TablePage(style: .plain), for: .supplementary) }
+        let detail = ContentPage("Inbox")
+        detail.toolbarItems = [
+            UIBarButtonItem(title: "All columns", primaryAction: UIAction(title: "All columns") { [weak self] _ in self?.show(.primary) }),
+            UIBarButtonItem(title: "Only detail", primaryAction: UIAction(title: "Only detail") { [weak self] _ in
+                guard let self else { return }
+                UIView.animate(withDuration: 0.3) { self.preferredDisplayMode = .secondaryOnly }
+            }),
+        ]
+        setViewController(detail, for: .secondary)
+        detail.navigationController?.isToolbarHidden = false
+    }
+    required init?(coder: NSCoder) { fatalError() }
+}
+
+/// The older way, with two view controllers and a button of the split view's own.
+@MainActor func classicSplit() -> UISplitViewController {
+    let split = UISplitViewController()
+    let detail = ContentPage("Detail")
+    detail.navigationItem.leftBarButtonItem = split.displayModeButtonItem
+    split.viewControllers = [UINavigationController(rootViewController: TablePage(style: .plain)), UINavigationController(rootViewController: detail)]
+    return split
+}
+
+// MARK: - Tabs
+
+@MainActor func tabs(hasSidebar: Bool) -> UITabBarController {
+    func page(_ title: String) -> UIViewController {
+        let page = TablePage(style: .plain)
+        page.title = title
+        return UINavigationController(rootViewController: page)
+    }
+    let tabs = UITabBarController()
+    let library = UITab(title: "Library", image: UIImage(systemName: "books.vertical"), identifier: "library") { _ in page("Library") }
+    library.badgeValue = "3"
+    let playlists = UITabGroup(title: "Playlists", image: UIImage(systemName: "music.note.list"), identifier: "playlists", children: [
+        UITab(title: "Road Trip", image: UIImage(systemName: "car"), identifier: "trip") { _ in page("Road Trip") },
+        UITab(title: "Dinner", image: UIImage(systemName: "fork.knife"), identifier: "dinner") { _ in page("Dinner") },
+    ]) { _ in page("Playlists") }
+    tabs.tabs = [
+        UITab(title: "Home", image: UIImage(systemName: "house"), identifier: "home") { _ in page("Home") },
+        library,
+        UITab(title: "Radio", image: UIImage(systemName: "dot.radiowaves.left.and.right"), identifier: "radio") { _ in page("Radio") },
+        UISearchTab { _ in page("Search") },
+        playlists,
+    ]
+    if hasSidebar { tabs.mode = .tabSidebar }
+    return tabs
+}
+
+// MARK: - Sheets
+
+final class SheetPage: MeasuredPage {
+    private let field = UITextField()
+    override var metricsName: String { "sheet" }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Sheet"
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak self] _ in self?.dismiss(animated: true) })
+        field.placeholder = "Name"
+        field.borderStyle = .roundedRect
+        field.accessibilityIdentifier = "name"
+        field.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(field)
+        NSLayoutConstraint.activate([
+            field.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 20),
+            field.leadingAnchor.constraint(equalTo: view.layoutMarginsGuide.leadingAnchor),
+            field.trailingAnchor.constraint(equalTo: view.layoutMarginsGuide.trailingAnchor),
+        ])
+    }
+}
+
+final class NotePage: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        preferredContentSize = CGSize(width: 200, height: 80)
+        let label = UILabel()
+        label.text = "A small note"
+        label.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(label)
+        NSLayoutConstraint.activate([
+            label.centerXAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerXAnchor),
+            label.centerYAnchor.constraint(equalTo: view.safeAreaLayoutGuide.centerYAnchor),
+        ])
+    }
+}
+
+final class SheetsPage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Sheets"
+        let stack = UIStackView()
+        stack.axis = .vertical
+        stack.alignment = .leading
+        stack.spacing = 12
+        func add(_ title: String, _ id: String, _ action: @escaping (UIButton) -> Void) {
+            let button = UIButton(type: .system)
+            button.setTitle(title, for: .normal)
+            button.accessibilityIdentifier = id
+            button.addAction(UIAction { action($0.sender as! UIButton) }, for: .touchUpInside)
+            stack.addArrangedSubview(button)
+        }
+        func sheet(_ style: UIModalPresentationStyle, size: CGSize? = nil, change: ((UIViewController) -> Void)? = nil) -> (UIButton) -> Void {
+            { [weak self] _ in
+                let page = UINavigationController(rootViewController: SheetPage())
+                page.modalPresentationStyle = style
+                if let size { page.preferredContentSize = size }
+                change?(page)
+                self?.present(page, animated: true)
+            }
+        }
+        add("Automatic", "sheet", sheet(.automatic))
+        add("Page sheet", "page", sheet(.pageSheet))
+        add("Form sheet", "form", sheet(.formSheet))
+        add("Form sheet of its own size", "sized", sheet(.formSheet, size: CGSize(width: 400, height: 300)))
+        add("Medium height", "medium", sheet(.pageSheet) { $0.sheetPresentationController?.detents = [.medium(), .large()] })
+        add("Attached to the edge", "edge", sheet(.pageSheet) {
+            $0.sheetPresentationController?.detents = [.medium(), .large()]
+            $0.sheetPresentationController?.prefersEdgeAttachedInCompactHeight = true
+            $0.sheetPresentationController?.prefersGrabberVisible = true
+        })
+        func popover(_ directions: UIPopoverArrowDirection) -> (UIButton) -> Void {
+            { [weak self] button in
+                let note = NotePage()
+                note.modalPresentationStyle = .popover
+                note.popoverPresentationController?.sourceView = button
+                note.popoverPresentationController?.permittedArrowDirections = directions
+                self?.present(note, animated: true)
+            }
+        }
+        add("Popover", "popover", popover(.any))
+        add("Popover to the side", "side", popover(.left))
+        add("Alert", "alert") { [weak self] _ in
+            let alert = UIAlertController(title: "Delete photo?", message: "This cannot be undone.", preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+            alert.addAction(UIAlertAction(title: "Delete", style: .destructive))
+            self?.present(alert, animated: true)
+        }
+        add("Choices", "choices") { [weak self] button in
+            let choices = UIAlertController(title: "Photo", message: "Choose an action.", preferredStyle: .actionSheet)
+            choices.addAction(UIAlertAction(title: "Save", style: .default))
+            choices.addAction(UIAlertAction(title: "Share", style: .default))
+            choices.addAction(UIAlertAction(title: "Delete", style: .destructive))
+            choices.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+            choices.popoverPresentationController?.sourceView = button
+            self?.present(choices, animated: true)
+        }
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(stack)
+        NSLayoutConstraint.activate([
+            stack.topAnchor.constraint(equalTo: view.safeAreaLayoutGuide.topAnchor, constant: 40),
+            stack.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 40),
+        ])
+        let info = UIBarButtonItem(image: UIImage(systemName: "info.circle"), primaryAction: UIAction { [weak self] in
+            let note = NotePage()
+            note.modalPresentationStyle = .popover
+            note.popoverPresentationController?.barButtonItem = $0.sender as? UIBarButtonItem
+            self?.present(note, animated: true)
+        })
+        info.accessibilityIdentifier = "info"
+        navigationItem.rightBarButtonItem = info
+    }
+}
+
+// MARK: - Margins and bars
+
+/// Texts that keep to the view's margins and to the width that is good for reading.
+final class MarginsPage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Margins"
+        navigationController?.navigationBar.prefersLargeTitles = true
+        let words = "A text that is long enough to need several lines, so that its width can be seen well. It says nothing else. "
+        var top = view.safeAreaLayoutGuide.topAnchor
+        for guide in [view.layoutMarginsGuide, view.readableContentGuide] {
+            let label = UILabel()
+            label.text = words + words + words
+            label.numberOfLines = 0
+            label.backgroundColor = .secondarySystemBackground
+            label.translatesAutoresizingMaskIntoConstraints = false
+            view.addSubview(label)
+            NSLayoutConstraint.activate([
+                label.topAnchor.constraint(equalTo: top, constant: 20),
+                label.leadingAnchor.constraint(equalTo: guide.leadingAnchor),
+                label.trailingAnchor.constraint(equalTo: guide.trailingAnchor),
+            ])
+            top = label.bottomAnchor
+        }
+    }
+}
+
+final class BarsPage: MeasuredPage {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        title = "Bars"
+        navigationItem.style = .editor
+        navigationItem.customizationIdentifier = "bars"
+        navigationItem.centerItemGroups = ["bold", "italic", "underline"].map {
+            UIBarButtonItem(title: $0.capitalized, image: UIImage(systemName: $0)).creatingFixedGroup()
+        }
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .action)
+        navigationItem.searchController = UISearchController()
+        toolbarItems = [UIBarButtonItem(title: "Export"), .flexibleSpace(), UIBarButtonItem(systemItem: .trash)]
+        navigationController?.isToolbarHidden = false
+    }
+}

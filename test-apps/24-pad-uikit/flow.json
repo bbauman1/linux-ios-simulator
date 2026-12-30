@@ -1,0 +1,30 @@
+{
+  "devices": ["ipad18", "ipad27"],
+  "scenarios": [
+    {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"record": "split-toggle"}, {"tapAt": [32, 46]}, {"wait": 1.5}, {"tapAt": [700, 700]}, {"wait": 1.5}, {"stopRecord": true}, {"shot": "split-closed"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tap": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
+    {"args": ["-page", "split-overlay"], "steps": [{"shot": "overlay"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "overlay-sidebar"}]},
+    {"args": ["-page", "split-displace"], "steps": [{"shot": "displace"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "displace-sidebar"}]},
+    {"args": ["-page", "split-classic"], "steps": [{"shot": "classic"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "classic-sidebar"}]},
+    {"args": ["-page", "split-three"], "steps": [{"shot": "three"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "three-content"}]},
+    {"args": ["-page", "split-three"], "steps": [{"tapLabel": "All columns"}, {"wait": 1.2}, {"shot": "three-all"}]},
+    {"args": ["-page", "tabs"], "steps": [{"shot": "tabs"}, {"tapLabel": "Library"}, {"wait": 1.2}, {"shot": "tabs-second"}, {"swipe": [400, 900, 400, 500]}, {"wait": 1.2}, {"shot": "tabs-scrolled"}]},
+    {"args": ["-page", "tabs-sidebar"], "steps": [{"shot": "adaptable"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "adaptable-sidebar"}, {"tapLabel": "Dinner"}, {"wait": 1.2}, {"shot": "adaptable-picked"}]},
+    {"args": ["-page", "sheets"], "steps": [{"shot": "sheets"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "sheet"}, {"wait": 1.2}, {"shot": "open-sheet"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "page"}, {"wait": 1.2}, {"shot": "open-page"}]},
+    {"args": ["-page", "sheets"], "steps": [{"record": "open-form"}, {"tap": "form"}, {"wait": 1.5}, {"tapAt": [800, 1150]}, {"wait": 1.5}, {"stopRecord": true}, {"tap": "form"}, {"wait": 1.2}, {"shot": "open-form"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "sized"}, {"wait": 1.2}, {"shot": "open-sized"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "medium"}, {"wait": 1.2}, {"shot": "open-medium"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "edge"}, {"wait": 1.2}, {"shot": "open-edge"}]},
+    {"args": ["-page", "sheets"], "steps": [{"record": "open-popover"}, {"tap": "popover"}, {"wait": 1.5}, {"tapAt": [800, 1150]}, {"wait": 1.5}, {"stopRecord": true}, {"tap": "popover"}, {"wait": 1.2}, {"shot": "open-popover"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "side"}, {"wait": 1.2}, {"shot": "open-side"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "alert"}, {"wait": 1.2}, {"shot": "open-alert"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "choices"}, {"wait": 1.2}, {"shot": "open-choices"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "info"}, {"wait": 1.2}, {"shot": "open-info"}]},
+    {"args": ["-page", "margins"], "steps": [{"shot": "margins"}]},
+    {"args": ["-page", "lists"], "steps": [{"shot": "lists"}]},
+    {"args": ["-page", "lists-plain"], "steps": [{"shot": "lists-plain"}]},
+    {"args": ["-page", "bars"], "steps": [{"shot": "bars"}]},
+    {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-keyboard"}], "keyboard": true}
+  ]
+}
