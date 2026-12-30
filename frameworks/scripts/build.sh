@@ -21,6 +21,7 @@ c_module() {  # name, extra flags
   local name=$1; shift
   clang -O2 -fPIC -shared -Wall -Wextra -Werror -fvisibility=default -I modules Sources/"$name"/*.c -o "$out/lib$name.so" "$@"
 }
+c_module SimSound -lm -lpthread  # what AudioToolbox, AVFoundation and the game frameworks play sound with
 # Symbols of static archives stay hidden, so an app with its own copy of BoringSSL does not clash with ours.
 hidden="-Wl,-Bsymbolic -Wl,--exclude-libs,ALL"
 c_module CommonCrypto -I "$crypto/include" $hidden "$crypto/libCCryptoBoringSSL.a" -lstdc++ -lpthread &
