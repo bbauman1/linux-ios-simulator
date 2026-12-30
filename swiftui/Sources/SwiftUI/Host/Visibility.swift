@@ -41,9 +41,13 @@
             for node in around where node.leave() { wait(node) }
         }
     }
-    func wait(_ node: any DrawnNode) { if !waiting.contains(where: { $0 === node }) { waiting.append(node) } }
+    /// Waits for the part that is hidden, which can be one around this: the page of a navigation stack on another tab is itself shown.
+    func wait(_ node: any DrawnNode) {
+        if isOn, let parent, !parent.isShown { return parent.wait(node) }
+        if !waiting.contains(where: { $0 === node }) { waiting.append(node) }
+    }
     func surround(_ node: any DrawnNode) { if !around.contains(where: { $0 === node }) { around.append(node) } }
-    func forget(_ node: any DrawnNode) { waiting.removeAll { $0 === node }; around.removeAll { $0 === node } }
+    func forget(_ node: any DrawnNode) { parent?.forget(node); waiting.removeAll { $0 === node }; around.removeAll { $0 === node } }
 }
 private struct ScopeKey: EnvironmentKey { static var defaultValue: VisibilityScope? { nil } }
 extension EnvironmentValues { var visibility: VisibilityScope? { get { self[ScopeKey.self] } set { self[ScopeKey.self] = newValue } } }
