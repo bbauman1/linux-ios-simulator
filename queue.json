@@ -1,15 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 485,
-   "branch": "viewer/queue-suspect",
-   "sha": "cca6391f23261893afb5431ff4ca03948da06346",
-   "title": "Keep the merge queue from getting stuck on the last suspect of a failed group",
-   "since": 1798655322.7752156,
-   "ok": "cca6391f23261893afb5431ff4ca03948da06346",
-   "on": "e7abd1262e06a7fe36d07949c1f1bb6a3a619814"
-  },
-  {
    "pr": 475,
    "branch": "apps/untried-swiftui",
    "sha": "45f72857c8973a6a32c8916f41e71307a408690b",
@@ -265,6 +256,10 @@
   483,
   446,
   453,
-  481
+  481,
+  446,
+  453,
+  481,
+  485
  ]
 }
