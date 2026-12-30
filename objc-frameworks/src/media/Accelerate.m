@@ -404,3 +404,57 @@ void vDSP_hann_window(float *c, unsigned long n, int flags) {
   double scale = flags & vDSP_HANN_NORM ? 0.8165 : 0.5;  // the scale Apple documents for a window that keeps the signal's power
   for (unsigned long i = 0, m = flags & vDSP_HALF_WINDOW ? (n + 1) / 2 : n; i < m; i++) c[i] = scale * (1 - cos(2 * M_PI * i / n));
 }
+
+vImage_Error vImageTableLookUp_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, const Pixel_8 *table, vImage_Flags flags) {
+  if (!src || !dst || !src->data || !dst->data || !table) return kvImageNullPointerArgument;
+  if (dst->width > src->width || dst->height > src->height) return kvImageRoiLargerThanInputBuffer;
+  for (size_t y = 0; y < dst->height; y++) {
+    const uint8_t *s = (const uint8_t *)src->data + y * src->rowBytes; uint8_t *d = (uint8_t *)dst->data + y * dst->rowBytes;
+    for (size_t x = 0; x < dst->width; x++) d[x] = table[s[x]];
+  }
+  return kvImageNoError;
+}
+vImage_Error vImageCopyBuffer(const vImage_Buffer *src, const vImage_Buffer *dst, size_t size, vImage_Flags flags) {
+  if (!src || !dst || !src->data || !dst->data) return kvImageNullPointerArgument;
+  if (dst->width > src->width || dst->height > src->height) return kvImageRoiLargerThanInputBuffer;
+  for (size_t y = 0; y < dst->height; y++) memmove((uint8_t *)dst->data + y * dst->rowBytes, (const uint8_t *)src->data + y * src->rowBytes, dst->width * size);
+  return kvImageNoError;
+}
+vImage_Error vImageConvolve_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x0, vImagePixelCount y0, const int16_t *kernel, uint32_t kh, uint32_t kw, int32_t divisor, Pixel_8 background, vImage_Flags flags) {
+  if (!src || !dst || !src->data || !dst->data || !kernel) return kvImageNullPointerArgument;
+  if (kh % 2 == 0 || kw % 2 == 0) return kvImageInvalidKernelSize;
+  if (x0 + dst->width > src->width || y0 + dst->height > src->height) return kvImageRoiLargerThanInputBuffer;
+  if (!divisor) divisor = 1;
+  const long w = src->width, h = src->height;
+  for (size_t y = 0; y < dst->height; y++) for (size_t x = 0; x < dst->width; x++) {
+    int64_t sum = 0;
+    for (uint32_t j = 0; j < kh; j++) {
+      const long sy = MAX(0, MIN(h - 1, (long)(y + y0 + j) - (long)(kh / 2)));
+      const uint8_t *row = (const uint8_t *)src->data + sy * src->rowBytes;
+      for (uint32_t i = 0; i < kw; i++) sum += (int64_t)kernel[j * kw + i] * row[MAX(0, MIN(w - 1, (long)(x + x0 + i) - (long)(kw / 2)))];
+    }
+    sum = (sum + (sum < 0 ? -divisor / 2 : divisor / 2)) / divisor;
+    ((uint8_t *)dst->data)[y * dst->rowBytes + x] = (uint8_t)MAX(0, MIN(255, sum));
+  }
+  return kvImageNoError;
+}
+vImage_Error vImageFloodFill_Planar8(const vImage_Buffer *b, void *temp, vImagePixelCount seedX, vImagePixelCount seedY, Pixel_8 to, int connectivity, vImage_Flags flags) {
+  if (!b || !b->data) return kvImageNullPointerArgument;
+  if ((connectivity != 4 && connectivity != 8) || seedX >= b->width || seedY >= b->height) return kvImageInvalidParameter;
+  uint8_t *p = b->data; const size_t w = b->width, h = b->height, stride = b->rowBytes; const uint8_t from = p[seedY * stride + seedX];
+  if (from == to) return kvImageNoError;
+  size_t *stack = malloc(w * h * sizeof(size_t)), n = 0;
+  if (!stack) return kvImageMemoryAllocationError;
+  p[seedY * stride + seedX] = to; stack[n++] = seedY * w + seedX;
+  while (n) {
+    const long at = stack[--n], x = at % w, y = at / w;
+    for (int dy = -1; dy <= 1; dy++) for (int dx = -1; dx <= 1; dx++) {
+      if ((!dx && !dy) || (connectivity == 4 && dx && dy)) continue;
+      const long nx = x + dx, ny = y + dy;
+      if (nx < 0 || ny < 0 || nx >= (long)w || ny >= (long)h || p[ny * stride + nx] != from) continue;
+      p[ny * stride + nx] = to; stack[n++] = ny * w + nx;
+    }
+  }
+  free(stack);
+  return kvImageNoError;
+}

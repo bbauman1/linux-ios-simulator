@@ -1,4 +1,5 @@
 #pragma once
+#import <UIKit/UIScene.h>
 #import <UIKit/UIWindow.h>
 NS_ASSUME_NONNULL_BEGIN
 @protocol UICoordinateSpace <NSObject>
@@ -19,5 +20,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (CGPoint)convertPoint:(CGPoint)point fromWindow:(nullable UIWindow *)window;
 - (CGRect)convertRect:(CGRect)rect toWindow:(nullable UIWindow *)window;
 - (CGRect)convertRect:(CGRect)rect fromWindow:(nullable UIWindow *)window;
+@end
+@interface UIWindowScene (UICoordinateSpace)
+/// The screen's, as a scene here fills it.
+@property(nonatomic, readonly) id<UICoordinateSpace> coordinateSpace;
 @end
 NS_ASSUME_NONNULL_END

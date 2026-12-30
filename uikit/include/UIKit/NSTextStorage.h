@@ -16,12 +16,15 @@ enum { NSAttachmentCharacter = 0xFFFC };
 @property(nonatomic) CGRect bounds;
 @property(nonatomic) CGFloat lineLayoutPadding;
 @property(nullable, nonatomic, copy) NSString *accessibilityLabel;
+/// Subclasses may say where they go and what they show. Views that lay out text pass no container and an empty line.
+- (CGRect)attachmentBoundsForTextContainer:(nullable NSTextContainer *)textContainer proposedLineFragment:(CGRect)lineFrag glyphPosition:(CGPoint)position characterIndex:(NSUInteger)charIndex;
+- (nullable UIImage *)imageForBounds:(CGRect)imageBounds textContainer:(nullable NSTextContainer *)textContainer characterIndex:(NSUInteger)charIndex;
 @end
 @interface NSAttributedString (NSAttributedStringAttachmentConveniences)
 + (NSAttributedString *)attributedStringWithAttachment:(NSTextAttachment *)attachment;
 @end
 
-typedef NS_OPTIONS(NSUInteger, NSTextStorageEditActions) { NSTextStorageEditedAttributes = 1 << 0, NSTextStorageEditedCharacters = 1 << 1 };
+typedef NS_OPTIONS(NSUInteger, NSTextStorageEditActions) { NSTextStorageEditedAttributes = 1 << 0, NSTextStorageEditedCharacters = 1 << 1 } NS_SWIFT_NAME(NSTextStorage.EditActions);
 @protocol NSTextStorageDelegate <NSObject>
 @optional
 - (void)textStorage:(NSTextStorage *)textStorage willProcessEditing:(NSTextStorageEditActions)editedMask range:(NSRange)editedRange changeInLength:(NSInteger)delta;
@@ -114,6 +117,8 @@ typedef NS_OPTIONS(NSInteger, NSControlCharacterAction) {
 - (CGGlyph)CGGlyphAtIndex:(NSUInteger)glyphIndex isValidIndex:(nullable BOOL *)isValidIndex;
 - (CGGlyph)CGGlyphAtIndex:(NSUInteger)glyphIndex;
 - (BOOL)isValidGlyphIndex:(NSUInteger)glyphIndex;
+/// Subclasses may hide glyphs.
+- (BOOL)notShownAttributeForGlyphAtIndex:(NSUInteger)glyphIndex NS_SWIFT_NAME(notShownAttribute(forGlyphAt:));
 - (NSGlyphProperty)propertyForGlyphAtIndex:(NSUInteger)glyphIndex;
 - (NSUInteger)getGlyphsInRange:(NSRange)glyphRange glyphs:(nullable CGGlyph *)glyphBuffer properties:(nullable NSGlyphProperty *)props characterIndexes:(nullable NSUInteger *)charIndexBuffer bidiLevels:(nullable unsigned char *)bidiLevelBuffer;
 - (nullable NSTextContainer *)textContainerForGlyphAtIndex:(NSUInteger)glyphIndex effectiveRange:(nullable NSRange *)effectiveGlyphRange;

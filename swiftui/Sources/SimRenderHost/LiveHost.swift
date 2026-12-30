@@ -14,6 +14,7 @@ import Foundation
     private var pixels: [UInt8] = []
     private var needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
     private var needsSettling = false
+    private var statusBar: StatusBar!
 
     /// The finger that is down, and what to add to its times to get ours.
     private var finger: (id: Int64, clockOffset: Double)?
@@ -70,6 +71,7 @@ import Foundation
             if needsRender || host.needsUpdate {
                 needsRender = false
                 let tree = host.render(at: time)
+                statusBar.update(host.statusBar)
                 animator.update(tree, animation: host.animation, at: time)
             }
             let moved = sr_moved_picture_count()
@@ -90,12 +92,17 @@ import Foundation
     }
     private func present(_ tree: RenderNode) {
         let gray = isDark ? 0.0 : 1.0
-        let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1))
+        let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw)
         defer { sr_release(UnsafeMutableRawPointer(image)) }
         let width = Int(sr_image_pixel_width(image)), height = Int(sr_image_pixel_height(image))
         if pixels.count != width * height * 4 { pixels = [UInt8](repeating: 0, count: width * height * 4) }
         pixels.withUnsafeMutableBytes { buffer in
             _ = sr_image_read_rgba(image, buffer.baseAddress, Int64(width * 4), true)
+            if statusBar.changes(with: buffer.baseAddress!, bytesPerRow: width * 4, scale: scale) {
+                let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw)
+                _ = sr_image_read_rgba(image, buffer.baseAddress, Int64(width * 4), true)
+                sr_release(UnsafeMutableRawPointer(image))
+            }
             _ = simlink_send_frame(link, buffer.baseAddress, Int32(width), Int32(height), width * 4, SIMLINK_RGBA8)
         }
     }
@@ -136,6 +143,7 @@ import Foundation
             host.size = size
             host.safeAreaInsets = insets(event)
             host.updateEnvironment { [size] in Self.setSizeClasses(&$0, size) }
+            statusBar = StatusBar(size: size, safeTop: event.safe_top, version: host.environment.systemVersion, isDark: isDark)
             needsRender = true
             simlink_reply_ok(link, id)
         case SIMLINK_APPEARANCE:
@@ -157,6 +165,7 @@ import Foundation
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }
         var values = launchValues(isDark: isDark)
         Self.setSizeClasses(&values, size)
+        statusBar = StatusBar(size: size, safeTop: event.safe_top, version: values.systemVersion, isDark: isDark)
         host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true

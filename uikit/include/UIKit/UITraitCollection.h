@@ -61,7 +61,7 @@ UIKIT_EXTERN NSString *const UIContentSizeCategoryNewValueKey;
 @property(nonatomic, readonly) UIAccessibilityContrast accessibilityContrast;
 @property(nonatomic, readonly) UILegibilityWeight legibilityWeight;
 @property(nonatomic, readonly) UIContentSizeCategory preferredContentSizeCategory;
-- (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(nullable UITraitCollection *)other;
+- (BOOL)hasDifferentColorAppearanceComparedToTraitCollection:(nullable UITraitCollection *)other NS_SWIFT_NAME(hasDifferentColorAppearance(comparedTo:));
 @end
 /// Anything that can follow the text size setting while the app runs.
 @protocol UIContentSizeCategoryAdjusting <NSObject>

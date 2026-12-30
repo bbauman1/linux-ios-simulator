@@ -14,6 +14,8 @@ final class FloatingAnchor {
     nonisolated(unsafe) var barMargin: CGFloat = 0
     /// What a held view looks like, drawn above the blurred screen while its menu is open.
     nonisolated(unsafe) var preview: [RenderNode] = [], previewShape: Path?
+    /// What the app shows in place of the held view.
+    nonisolated(unsafe) var ownPreview: RenderNode?
     /// What closing without a choice does.
     nonisolated(unsafe) var cancel: (() -> Void)?
     nonisolated init() {}
@@ -88,9 +90,14 @@ final class FloatingItem: UnaryItem {
         // A menu on glass may lie over a bar button, right below the safe area.
         if usesGlass, anchor.style == .menu { area.origin.y -= 8; area.size.height += 8 }
         // A held view grows, as far as the screen has room for it.
-        let lift = isPreview && anchor.frame.width > 0 ? max(1, min(1.13, area.width / anchor.frame.width)) : 1
-        let from = isPreview ? anchor.frame.insetBy(dx: anchor.frame.width * (1 - lift) / 2, dy: anchor.frame.height * (1 - lift) / 2) : anchor.frame.insetBy(dx: -anchor.barMargin, dy: min(0, (anchor.frame.height - anchor.minHeight) / 2)), gap = isPreview ? 16 : anchor.gap
+        let lift = isPreview && anchor.ownPreview == nil && anchor.frame.width > 0 ? max(1, min(1.13, area.width / anchor.frame.width)) : 1
+        var from = isPreview ? anchor.frame.insetBy(dx: anchor.frame.width * (1 - lift) / 2, dy: anchor.frame.height * (1 - lift) / 2) : anchor.frame.insetBy(dx: -anchor.barMargin, dy: min(0, (anchor.frame.height - anchor.minHeight) / 2)), gap = isPreview ? 16 : anchor.gap
         let proposal = ProposedViewSize(width: area.width, height: area.height), size = base.size(proposal)
+        if isPreview, let own = anchor.ownPreview {
+            from = CGRect(origin: CGPoint(x: anchor.frame.midX - own.frame.width / 2, y: anchor.frame.midY - own.frame.height / 2), size: own.frame.size)
+            from.origin.x = max(min(from.minX, area.maxX - from.width), area.minX)
+            from.origin.y = max(min(from.minY, area.maxY - from.height - gap - size.height), area.minY)
+        }
         var x: CGFloat
         // On glass a menu lies over its button, with the top or bottom in the same place, and in the middle or with one side aligned.
         let covers = usesGlass && anchor.style == .menu
@@ -125,7 +132,14 @@ final class FloatingItem: UnaryItem {
         held.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: usesGlass ? 0.3 : 0.36), radius: usesGlass ? 20 : 13, offset: .zero)
         held.allowsHitTesting = false
         held.accessibility = AccessibilityProperties(isHidden: true)
-        let settle = [TransitionPart.scale(x: 1 / lift, y: 1 / lift, anchor: .center)]
+        var settle = [TransitionPart.scale(x: 1 / lift, y: 1 / lift, anchor: .center)]
+        if let own = anchor.ownPreview {
+            held.frame = from.offsetBy(dx: -context.origin.x, dy: -context.origin.y)
+            held.children = [own]
+            held.clip = RoundedRectangle(cornerRadius: usesGlass ? FloatingMetrics.glassRadius : FloatingMetrics.cornerRadius).path(in: held.bounds)
+            let start = from.width > 0 ? min(anchor.frame.width / from.width, 1) : 1
+            settle = [.scale(x: start, y: start, anchor: .center), .opacity]
+        }
         held.transition = NodeTransition(insertion: settle, removal: settle)
         return [held, node]
     }
@@ -279,7 +293,7 @@ struct MenuRows<Content: View>: View {
     @ViewBuilder var body: some View { if usesGlass { glass } else { opaque } }
     /// Icons and check marks come before the titles, which all start at the same place. Lines separate only groups.
     private var glass: some View {
-        ChildrenReader(content.environment(\.isInMenu, true).environment(\.isInList, false).environment(\.menuIndent, indent).buttonStyle(MenuRowStyle())) { all in
+        ChildrenReader(content.environment(\.isInMenu, true).environment(\.imageScale, .medium).environment(\.isInList, false).environment(\.menuIndent, indent).buttonStyle(MenuRowStyle())) { all in
             let children = all.filter { !$0.traits.menu.isDivider }, dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
             let hasIcons = children.contains { $0.traits.menu.hasIcon }, hasMarks = children.contains { $0.traits.menu.isChecked == true }
             // Icons beside check marks are a guess.
@@ -289,7 +303,7 @@ struct MenuRows<Content: View>: View {
             let arrow = { (name: String) in Image(systemName: name).font(.system(size: 12.5, weight: .semibold)).accessibilityHidden(true).frame(width: 30).padding(.trailing, 16) }
             let rows = VStack(spacing: 0) {
                 if let header, let close {
-                    ChildrenReader(Button(action: close) { header.fontWeight(.semibold) }.buttonStyle(MenuRowStyle()).environment(\.isInMenu, true)) { parts in
+                    ChildrenReader(Button(action: close) { header.fontWeight(.semibold) }.buttonStyle(MenuRowStyle()).environment(\.isInMenu, true).environment(\.imageScale, .medium)) { parts in
                         ForEach(parts) { part in part.padding(.leading, part.traits.menu.hasIcon ? 64 : 24) }
                     }
                     .overlay(alignment: .trailing) { arrow("chevron.down") }
@@ -312,12 +326,12 @@ struct MenuRows<Content: View>: View {
         }
     }
     private var opaque: some View {
-        ChildrenReader(content.environment(\.isInMenu, true).environment(\.isInList, false).buttonStyle(MenuRowStyle())) { all in
+        ChildrenReader(content.environment(\.isInMenu, true).environment(\.imageScale, .medium).environment(\.isInList, false).buttonStyle(MenuRowStyle())) { all in
             let children = all.filter { !$0.traits.menu.isDivider }, dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
             let hasMarks = header != nil || children.contains { $0.traits.menu.isChecked != nil || $0.traits.menu.opensSubmenu }
             let rows = VStack(spacing: 0) {
                 if let header, let close {
-                    Button(action: close) { header.fontWeight(.semibold).padding(.leading, 16) }.buttonStyle(MenuRowStyle()).environment(\.isInMenu, true)
+                    Button(action: close) { header.fontWeight(.semibold).padding(.leading, 16) }.buttonStyle(MenuRowStyle()).environment(\.isInMenu, true).environment(\.imageScale, .medium)
                         .overlay(alignment: .leading) { mark("chevron.down") }
                     Rectangle().fill(line).frame(height: 1 / 3)
                 }
@@ -473,15 +487,31 @@ struct PreviewShape: Equatable {
 }
 private struct ContextMenu<Items: View>: ViewModifier {
     let items: Items
+    var preview: AnyView?
+    @State private var anchor = FloatingAnchor()
     @State private var isOpen = false
     @State private var shape: PreviewShape?
     func body(content: Content) -> some View {
-        content.onPreferenceChange(PreviewShapeKey.self) { shape = $0 }.interactive { $0.onLongPress = { isOpen = true } }.accessible { $0.givesFrameToContent = true }.menu(isPresented: $isOpen, isPreview: true, previewShape: shape?.path) { items }
+        content.onPreferenceChange(PreviewShapeKey.self) { shape = $0 }.modifyItems { [anchor, preview] base, id, env in
+            let interaction = Interaction()
+            interaction.isEnabled = env.isEnabled
+            interaction.onLongPress = { [unowned host = env.editing!.host] in
+                // The preview is a picture from this moment, so it doesn't load anything itself.
+                let room = ProposedViewSize(width: host.size.width - 32, height: host.size.height * 0.55)
+                anchor.ownPreview = preview.flatMap { host.draw($0.background(Color.systemBackground), in: env, room).first }
+                isOpen = true
+            }
+            return EffectItem(base, id: id, env: env) { $0.interaction = interaction }
+        }.accessible { $0.givesFrameToContent = true }.menu(isPresented: $isOpen, anchor: anchor, isPreview: true, previewShape: shape?.path) { items }
     }
 }
 extension View {
     /// Opens on a long press, next to an enlarged copy of the view.
     nonisolated public func contextMenu<Items: View>(@ViewBuilder menuItems: () -> Items) -> some View { modifier(ContextMenu(items: menuItems())) }
+    /// Shows `preview` instead of the view itself, as it looks when the menu opens.
+    nonisolated public func contextMenu<Items: View, Preview: View>(@ViewBuilder menuItems: () -> Items, @ViewBuilder preview: () -> Preview) -> some View {
+        modifier(ContextMenu(items: menuItems(), preview: AnyView(preview())))
+    }
 }
 public struct ContentShapeKinds: OptionSet, Sendable {
     public let rawValue: Int
