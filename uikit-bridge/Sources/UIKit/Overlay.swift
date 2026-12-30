@@ -105,6 +105,7 @@ func _start(principal: AnyClass?, delegate: AnyClass?) -> Int32 {
     so_each_frame({ MainActor.assumeIsolated { _SIMFrames.run() }; _classes.purge(); _ = RunLoop.main.limitDate(forMode: .default) }, { MainActor.assumeIsolated { _SIMFrames.isBusy } })
     _classes.makeAll()
     _useSwiftUndo()
+    _ = _takesWebLinks
     return so_application_main(CommandLine.argc, CommandLine.unsafeArgv, principal.map { _string(so_string(so_class_name(_class($0)), strlen(so_class_name(_class($0))))) }, delegate.map { String(cString: so_class_name(_classes.anyClass($0))) })
 }
 extension UIApplicationDelegate {
@@ -195,6 +196,15 @@ extension UIOffset: Codable {
 extension RunLoop.Mode { public static var tracking: RunLoop.Mode { UITrackingRunLoopMode } }
 public let MAXFLOAT: Float = .greatestFiniteMagnitude
 extension UIPointerStyle { public convenience init(effect: UIPointerEffect) { self.init(effect: effect, shape: nil) } }
+extension UIPointerStyle { public convenience init(shape: UIPointerShape) { self.init(shape: shape, constrainedAxes: []) } }
+// An enum at Apple. Made the same way, but `switch` can't take it apart.
+extension UIPointerShape {
+    public static let defaultCornerRadius: CGFloat = 8
+    public static func path(_ path: UIBezierPath) -> UIPointerShape { UIPointerShape(path: path) }
+    public static func roundedRect(_ rect: CGRect, radius: CGFloat = UIPointerShape.defaultCornerRadius) -> UIPointerShape { UIPointerShape(roundedRect: rect, cornerRadius: radius) }
+    public static func verticalBeam(length: CGFloat) -> UIPointerShape { .beam(withPreferredLength: length, axis: .vertical) }
+    public static func horizontalBeam(length: CGFloat) -> UIPointerShape { .beam(withPreferredLength: length, axis: .horizontal) }
+}
 extension UIPointerEffect {
     public typealias TintMode = UIPointerEffectTintMode
     public static func highlight(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerHighlightEffect(preview: preview) }

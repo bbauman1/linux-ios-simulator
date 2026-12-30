@@ -42,8 +42,8 @@ open class _SIMObject: NSObject, @unchecked Sendable {
     }
     /// Swift's Foundation returns the object itself from `copy()` unless its class is NSCopying in Swift too.
     open override func copy() -> Any { (self as? any NSCopying)?.copy(with: nil) ?? _frameworkCopy() }
-    public final func _frameworkCopy() -> Any {
-        let sel = so_sel("copyWithZone:")
+    public final func _frameworkCopy(mutable: Bool = false) -> Any {
+        let sel = so_sel(mutable ? "mutableCopyWithZone:" : "copyWithZone:")
         guard let p = _p, so_responds(p, sel) else { return self }
         let new = unsafeBitCast(so_lookup(p, _super, sel), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, sel, nil)
         defer { if let new { so_release(new) } }
@@ -237,6 +237,8 @@ public func _new(_ type: AnyClass) -> AnyObject {
     }
     return Unmanaged<AnyObject>.fromOpaque(so_make(_symbol("$s10Foundation8NSObjectC5UIKitE1yACyt_tcfC")!, unsafeBitCast(type, to: _P.self))).takeRetainedValue()
 }
+/// The same for a view, as `[[cls alloc] initWithFrame:frame]`.
+@MainActor public func _new(_ type: UIView.Type, frame: CGRect) -> UIView { let v = _new(type) as! UIView; v.frame = frame; return v }
 func _symbol(_ name: String) -> _P? { dlsym(nil, name) }
 
 // MARK: Classes
@@ -299,7 +301,7 @@ final class _Classes: @unchecked Sendable {
         guard let parent = _getSuperclass(t) else { return so_class("NSObject")! }
         let above = objc(for: parent)
         loadMembers()
-        let c = so_peer_class(String(reflecting: t), above)
+        let c = so_peer_class(_typeName(t), above)
         bySwift[ObjectIdentifier(t)] = c
         types[c] = t
         add(to: c, t)
@@ -337,7 +339,15 @@ final class _Classes: @unchecked Sendable {
             take(p.entries, from: p.name)
             so_add_protocol(c, p.name)
         }
-        for name in (own?.actions ?? [:]).keys { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments
+        addActions(own?.actions.keys.map { $0 } ?? [], to: c)
+    }
+    private func addActions(_ names: [String], to c: _P) {
+        for name in names { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments
+    }
+    /// What an app adds to one of UIKit's own classes in an extension: Objective-C has to find it as well, as it would find a category.
+    func extend(_ t: AnyClass, _ names: [String]) {
+        lock.lock(); defer { lock.unlock() }
+        if let c = bySwift[ObjectIdentifier(t)], byClass[c] != nil { addActions(names, to: c) }
     }
 
     // MARK: Swift objects that aren't UIKit's, such as a data source
@@ -359,7 +369,7 @@ final class _Classes: @unchecked Sendable {
         var parent = so_class("NSObject")!
         if let s = _getSuperclass(t), s != NSObject.self { parent = boxClass(s) }
         loadMembers()
-        let c = so_peer_class(String(reflecting: t), parent)
+        let c = so_peer_class(_typeName(t), parent)
         boxes[ObjectIdentifier(t)] = c
         types[c] = t
         add(to: c, t)

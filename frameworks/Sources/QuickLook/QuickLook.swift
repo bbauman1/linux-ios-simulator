@@ -1,3 +1,4 @@
+@_exported import QuickLookThumbnailing
 import Foundation
 @_exported import UIKit
 // Looking at a file. Images and plain text are shown, other files by their name and size.
