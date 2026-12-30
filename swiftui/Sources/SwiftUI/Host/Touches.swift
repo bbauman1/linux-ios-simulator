@@ -16,6 +16,8 @@ enum Deceleration {
         case pending
         case dragging(DragHandler, origin: CGPoint)
         case scrolling(node: Int), sliding(node: Int), swiping(node: Int)
+        /// Something is being dragged to another view.
+        case carrying
         /// Does nothing until the finger lifts.
         case spent
     }
@@ -82,7 +84,7 @@ extension ViewHost {
         if touch.samples.count > 60 { touch.samples.removeFirst(30) }
         var step = CGSize(width: point.x - previous.x, height: point.y - previous.y)
         if case .pending = touch.phase {
-            decide(touch)
+            decide(touch, time)
             // The movement that decided it counts too.
             step = touch.translation
         }
@@ -90,6 +92,7 @@ extension ViewHost {
         case .pending, .spent, .swiping: break
         case .dragging(let handler, let origin): handler.changed(dragPoint(touch, time), origin)
         case .scrolling(let id): scroll(touch, id, step)
+        case .carrying: carry(to: point)
         case .sliding(let id): slide(id, point)
         }
         settleTree()
@@ -145,6 +148,7 @@ extension ViewHost {
         case .swiping(let id):
             if let found = node(where: { $0.id == id }), -touch.translation.width > found.node.frame.width / 2 { withAnimation { found.node.interaction?.onDelete?() } }
         case .sliding: release(touch, at: time)
+        case .carrying: drop()
         case .spent: break
         }
         settleTree()
@@ -156,6 +160,7 @@ extension ViewHost {
         if case .pending = touch.phase { touch.held?.endOfPress?() }
         if case .dragging(let handler, _) = touch.phase { handler.cancelled() }
         if case .scrolling(let id) = touch.phase { settle(id, .zero) }
+        if case .carrying = touch.phase { cancelDrag() }
         settleTree()
     }
     /// Moves long presses, highlights and coasting scroll views on. Call it before each frame.
@@ -197,11 +202,12 @@ extension ViewHost {
                 }
             }
         }
+        scrollWhileCarrying(at: time)
         advanceValues(to: time)
         settleTree()
     }
     /// Whether `advance` has something to do as time passes, even when no more input comes.
-    public var isAdvancing: Bool { coasting != nil || releasing != nil || pendingLongPress || isPlayingValues }
+    public var isAdvancing: Bool { coasting != nil || dragSession != nil || releasing != nil || pendingLongPress || isPlayingValues }
     private var pendingLongPress: Bool {
         guard let touch, case .pending = touch.phase else { return false }
         return touch.pressed == nil || (touch.held == nil && touch.targets.contains { $0.interaction.onLongPress != nil })
@@ -227,13 +233,14 @@ extension ViewHost {
         releasing = (pressed, time)
     }
     /// The finger has moved: works out what it is doing.
-    private func decide(_ touch: TouchTracker) {
+    private func decide(_ touch: TouchTracker, _ time: Double) {
         let moved = touch.translation, distance = hypot(moved.width, moved.height), isHorizontal = abs(moved.width) > abs(moved.height)
         func choose(_ phase: TouchTracker.Phase) {
             touch.phase = phase
             touch.pressed?.onPress?(false)
             touch.pressed = nil
         }
+        if distance > Self.slop, touch.held == nil, lift(touch, at: time) { return choose(.carrying) }
         for (interaction, id) in touch.targets where interaction.isEnabled {
             if let held = touch.held, held !== interaction { continue }
             if let drag = interaction.drag, distance >= drag.minimumDistance, interaction.endOfPress == nil || touch.held === interaction {
@@ -288,6 +295,8 @@ extension ViewHost {
         }
     }
     func place(of interaction: Interaction) -> CGPoint? { node(where: { $0.interaction === interaction })?.origin }
+    func place(ofNode id: Int) -> (node: RenderNode, origin: CGPoint)? { node(where: { $0.id == id }) }
+    func place(where matches: (RenderNode) -> Bool) -> (node: RenderNode, origin: CGPoint)? { node(where: matches) }
     /// The first node that matches, and its place in the window. Ignores rotation and scaling.
     private func node(where matches: (RenderNode) -> Bool) -> (node: RenderNode, origin: CGPoint)? {
         func search(_ node: RenderNode, _ origin: CGPoint) -> (RenderNode, CGPoint)? {
