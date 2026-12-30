@@ -97,6 +97,14 @@
    "since": 1798671839.6805,
    "ok": "4eb7a21794267cf194e942c19e21358d551c4b12",
    "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495"
+  },
+  {
+   "pr": 1000060,
+   "branch": "glass/speed",
+   "sha": "5c17197363d571c4a0539b744f9e0fb450b4f17b",
+   "title": "SwiftUI: glass flows between the pieces of a container, and glassEffectID works",
+   "body": "In a `GlassEffectContainer`, glass now flows the way it does on iOS 27.2. Until now a row of buttons that opened simply faded in.\n\n- **Rows that open**: new glass comes out of the piece next to it, stays joined to it by a neck, lets go and overshoots a little. It goes back the same way. The piece it comes out of swells for a moment.\n- **`glassEffectID`**: a view that takes the place of another with the same ID in the same namespace turns into it, as one shape. What was on it moves along and blurs away. Before, the ID did nothing.\n- **Pieces further away than the container's spacing** fade in where they stand.\n- Glass inside a `clipShape` that cuts nothing off can merge with its neighbours.\n- With the default animation, glass moves on Apple's livelier spring. An animation that the app chooses is used as it is.\n- **Search field**: the gray field that folds away while scrolling is 42 points tall until someone searches, and 44 afterwards. Ours was always 44, so everything below sat 2 points too low.\n\nThe new page `-page flow` in `14-glass-swiftui` shows all four cases, with captures of Apple's simulator. The clip was compared frame by frame. The stills differ in 1.0 and 1.5% of the pixels, and the pages with search went from over 5% to about 1.3%. Drawing a frame takes 7 to 13 ms while the glass flows (iPhone 17, four cores, release build).\n\nKnown differences: in a row of `.glass` buttons, Apple's second button leaves the first one a little later than ours, and a symbol that changes on a button changes at once.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
+   "since": 1798672926.438161
   }
  ],
  "refused": {
@@ -108,8 +116,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798672890.4088292,
-  "beat": 1798672890.4088292
+  "since": 1798672929.2051332,
+  "beat": 1798672929.2051337
  },
  "limit": 8,
  "runs": [
@@ -420,7 +428,7 @@
   1000051,
   1000052
  ],
- "last": 1000059,
+ "last": 1000060,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
