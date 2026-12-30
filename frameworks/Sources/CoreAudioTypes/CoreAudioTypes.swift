@@ -3,7 +3,7 @@
 public typealias AudioFormatID = UInt32
 public typealias AudioFormatFlags = UInt32
 public typealias AudioChannelLayoutTag = UInt32
-public let kAudioFormatLinearPCM: AudioFormatID = 0x6C70636D, kAudioFormatMPEG4AAC: AudioFormatID = 0x61616320, kAudioFormatAPAC: AudioFormatID = 0x61706163, kAudioFormatAppleLossless: AudioFormatID = 0x616C6163, kAudioFormatMPEGLayer3: AudioFormatID = 0x2E6D7033
+public let kAudioFormatLinearPCM: AudioFormatID = 0x6C70636D, kAudioFormatMPEG4AAC: AudioFormatID = 0x61616320, kAudioFormatAppleLossless: AudioFormatID = 0x616C6163, kAudioFormatMPEGLayer3: AudioFormatID = 0x2E6D7033
 public let kAudioFormatOpus: AudioFormatID = 0x6F707573, kAudioFormatFLAC: AudioFormatID = 0x666C6163, kAudioFormatULaw: AudioFormatID = 0x756C6177, kAudioFormatALaw: AudioFormatID = 0x616C6177, kAudioFormatMPEG4AAC_HE: AudioFormatID = 0x61616368
 public let kAudioFormatFlagIsFloat: AudioFormatFlags = 1, kAudioFormatFlagIsBigEndian: AudioFormatFlags = 2, kAudioFormatFlagIsSignedInteger: AudioFormatFlags = 4, kAudioFormatFlagIsPacked: AudioFormatFlags = 8
 public let kAudioFormatFlagIsNonInterleaved: AudioFormatFlags = 32, kAudioFormatFlagsNativeEndian: AudioFormatFlags = 0, kAudioFormatFlagsNativeFloatPacked: AudioFormatFlags = 9

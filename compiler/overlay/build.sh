@@ -55,7 +55,7 @@ done
 # On Apple's systems, Foundation brings Core Foundation's types and functions along. Its run
 # loops are in Foundation/CFRunLoop.swift.
 for f in "$A"/CoreFoundation/[!R]*.swift; do
-  case $f in */ObjectiveCPointer.swift) continue;; esac # The compiler has the real one.
+  case $f in */ObjectiveCPointer.swift|*/Calendars.swift) continue;; esac # The compiler has the real pointer. The calendar functions use what only stock Swift's NSCalendar has.
   sed -E '/^(@_exported )?import (Foundation|CoreFoundation)$/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/CF$(basename "$f")"
 done
 clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/AppleNames.m" -o "$out/names.o"
