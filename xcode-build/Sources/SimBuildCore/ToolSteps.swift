@@ -343,6 +343,10 @@ public enum ToolSteps {
         if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info", "mach_timebase_info"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
+        // Apple's AVFoundation brings the log.
+        if text.contains("OSLog."), text.contains("import AVFoundation"), !text.contains(#/import (?:os|OSLog)\b/#) {
+            return text.replacing("import AVFoundation", with: "import AVFoundation; import os", maxReplacements: 1)
+        }
         // The same goes for the parts of swift-crypto that stand in for CryptoKit: the package only builds what they need for Linux.
         guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("CCryptoBoringSSL") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
