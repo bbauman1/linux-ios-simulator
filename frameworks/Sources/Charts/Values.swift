@@ -158,8 +158,8 @@ public struct DateBins {
 enum Ticks {
   static func step(_ span: Double, _ count: Int) -> Double {
     let raw = span / Double(max(count, 1)), size = pow(10, floor(log10(raw)))
-    // Whole steps are the round ones nearest to it. Below 1 there are only tenths and halves.
-    if raw < 1 { return ([1, 5, 10].first { $0 * size >= raw * 0.85 } ?? 10) * size }
+    // Whole steps are the round ones nearest to it. Below 1 there are no quarters.
+    if raw < 1 { return ([1, 2, 5, 10].first { $0 * size >= raw * 0.85 } ?? 10) * size }
     let round = [1, 2, 2.5, 5, 10].map { $0 * size }.filter { $0 == $0.rounded() }
     let nearest = round.min { abs($0 - raw) < abs($1 - raw) } ?? size
     // One that leaves less room at the end is better: 625 is on an axis up to 750 in steps of 250, not up to 800. Measured with test app 15.
