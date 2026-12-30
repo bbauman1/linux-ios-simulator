@@ -271,9 +271,12 @@ final class Returns: SyntaxVisitor {
 
 /// Second pass: the edits to one file.
 final class PrivateTypes: SyntaxVisitor {
-    var names: Set<String> = []
+    var names: Set<String> = [], nested: Set<String> = []
     private func add(_ m: DeclModifierListSyntax, _ name: TokenSyntax) -> SyntaxVisitorContinueKind {
-        if m.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) { names.insert(name.text) }
+        if m.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) {
+            names.insert(name.text)
+            if name.parent?.parent?.is(MemberBlockItemSyntax.self) == true { nested.insert(name.text) }
+        }
         return .visitChildren
     }
     override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind { add(n.modifiers, n.name) }
@@ -308,31 +311,37 @@ final class Rewriter: SyntaxVisitor {
         return .visitChildren
     }
     /// Swift 6.4 leaves private variables that have a value out of the initializer that a structure gets by itself. Before, one of them made
-    /// that initializer private. So such a variable loses the word, unless its type may be private too.
-    private func hidesInitializer(_ v: VariableDeclSyntax) -> Bool {
+    /// that initializer private. So such a variable loses the word, or becomes fileprivate when its type is private to the file.
+    /// Gives what to write in its place.
+    private func insteadOfPrivate(_ v: VariableDeclSyntax) -> String? {
         guard v.bindingSpecifier.text == "var", v.attributes.isEmpty, v.modifiers.count == 1, let members = v.parent?.parent?.as(MemberBlockItemListSyntax.self) ?? v.parent?.as(MemberBlockItemSyntax.self)?.parent?.as(MemberBlockItemListSyntax.self),
               members.parent?.parent?.is(StructDeclSyntax.self) == true, !members.contains(where: { $0.decl.is(InitializerDeclSyntax.self) }),
-              v.bindings.allSatisfy({ $0.initializer != nil && $0.accessorBlock == nil }) else { return false }
+              v.bindings.allSatisfy({ $0.initializer != nil && $0.accessorBlock == nil }) else { return nil }
         // Only a structure that takes values from outside is made by its own initializer
         let takes = members.contains { m in
             guard let o = m.decl.as(VariableDeclSyntax.self), !o.modifiers.contains(where: { ["private", "fileprivate", "static", "lazy"].contains($0.name.text) }), !["Environment", "EnvironmentObject", "State", "Query"].contains(where: { argument(of: o.attributes, $0) != nil }) else { return false }
             return o.bindings.contains { $0.accessorBlock == nil && !(o.bindingSpecifier.text == "let" && $0.initializer != nil) }
         }
-        guard takes else { return false }
+        guard takes else { return nil }
         let words = Set(v.bindings.tokens(viewMode: .sourceAccurate).map(\.text))
         let calls = v.bindings.contains { b in guard let f = b.initializer?.value.as(FunctionCallExprSyntax.self)?.calledExpression.trimmedDescription else { return false }; return f.first?.isLowercase == true }
-        return !calls && words.isDisjoint(with: privateTypes(v))
+        let hidden = words.intersection(privateTypes(v))
+        if calls { return nil }
+        return hidden.isEmpty ? "" : hidden.isDisjoint(with: nestedTypes) ? "fileprivate" : nil
     }
-    private var hiddenTypes: Set<String>?
+    private var hiddenTypes: Set<String>?, nestedTypes: Set<String> = []
     private func privateTypes(_ n: some SyntaxProtocol) -> Set<String> {
         if let hiddenTypes { return hiddenTypes }
         let finder = PrivateTypes(viewMode: .sourceAccurate)
         finder.walk(n.root)
-        hiddenTypes = finder.names
+        hiddenTypes = finder.names; nestedTypes = finder.nested
         return finder.names
     }
     override func visit(_ n: DeclModifierSyntax) -> SyntaxVisitorContinueKind {
-        if n.name.text == "private", n.detail == nil, let v = n.parent?.parent?.as(VariableDeclSyntax.self), hidesInitializer(v) { blank(n); return .visitChildren }
+        if n.name.text == "private", n.detail == nil, let v = n.parent?.parent?.as(VariableDeclSyntax.self), let other = insteadOfPrivate(v) {
+            if other.isEmpty { blank(n) } else { edits.append((range(n.name), other)) }
+            return .visitChildren
+        }
         if n.name.text == "dynamic" { blank(n) }
         // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), [["entity", "insertInto"], ["request", "cachedResponse", "client"]].contains(labels(i.signature.parameterClause)) { edits.append((range(n), "required")) }
