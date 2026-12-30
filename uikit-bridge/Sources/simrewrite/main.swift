@@ -167,7 +167,7 @@ final class Collector: SyntaxVisitor {
     }
     private func leave() { path.removeLast(); objcMembers.removeLast() }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
-        enter(n, n.name.text, n.attributes, isClass: true, generic: n.genericParameterClause != nil, inherits: n.inheritanceClause?.inheritedTypes.contains { !valueProtocols.contains($0.type.trimmedDescription.replacingOccurrences(of: "@unchecked ", with: "")) } ?? false)
+        enter(n, n.name.text, n.attributes, isClass: true, generic: n.genericParameterClause != nil, inherits: !isUnavailable(n) && n.inheritanceClause?.inheritedTypes.contains { !valueProtocols.contains($0.type.trimmedDescription.replacingOccurrences(of: "@unchecked ", with: "")) } ?? false)
     }
     override func visitPost(_ n: ClassDeclSyntax) { leave() }
     override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind { enter(n, n.name.text, n.attributes, generic: n.genericParameterClause != nil) }
