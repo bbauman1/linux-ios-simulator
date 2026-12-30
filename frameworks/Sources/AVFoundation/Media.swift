@@ -129,3 +129,27 @@ final class Frames<Picture>: @unchecked Sendable {
   func hasNew(_ t: Double) -> Bool { lock.lock(); defer { lock.unlock() }; return ready.first.map { $0.at <= t + 0.001 } ?? false }
   var hasAny: Bool { lock.lock(); defer { lock.unlock() }; return !ready.isEmpty || ended }
 }
+
+/// Hands things from one thread to another, in order, and holds up the first one while `most` of them wait.
+final class Belt<T>: @unchecked Sendable {
+  private let lock = NSCondition(), most: Int
+  private var waiting: [T] = [], over = false, off = false
+  init(_ most: Int) { self.most = most }
+  var stopped: Bool { lock.withLock { off } }
+  /// False once nobody takes anything any more
+  func put(_ x: T) -> Bool {
+    lock.lock(); defer { lock.unlock() }
+    while waiting.count >= most, !off { lock.wait() }
+    guard !off else { return false }
+    waiting.append(x); lock.broadcast(); return true
+  }
+  /// Waits for the next one; nil after the last
+  func take() -> T? {
+    lock.lock(); defer { lock.unlock() }
+    while waiting.isEmpty, !over, !off { lock.wait() }
+    guard !off, !waiting.isEmpty else { return nil }
+    let x = waiting.removeFirst(); lock.broadcast(); return x
+  }
+  func end() { lock.withLock { over = true; lock.broadcast() } }
+  func stop() { lock.withLock { off = true; waiting = []; lock.broadcast() } }
+}
