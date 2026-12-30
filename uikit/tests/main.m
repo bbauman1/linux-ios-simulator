@@ -45,10 +45,13 @@ static void WriteOutput(NSString *dir, NSString *name) {
 // The status bar over the app: its colour follows the page, or what the page asks for.
 extern NSString *SIMHostStatusBar(void);
 extern BOOL SIMRender(void);
-@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides; @property(nonatomic) int asked; @end
+extern SrSurface *SIMScreenSurface(void);
+extern int SIMSystemVersion(void);
+@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides, hidesHome; @property(nonatomic) int asked; @end
 @implementation BarPage
 - (UIStatusBarStyle)preferredStatusBarStyle { self.asked++; return self.style; }
 - (BOOL)prefersStatusBarHidden { return self.hides; }
+- (BOOL)prefersHomeIndicatorAutoHidden { return self.hidesHome; }
 @end
 static NSString *BarNow(void) { SIMHostAdvance(0.05); SIMRender(); return SIMHostStatusBar(); }
 static void TestStatusBar(NSString *dir) {
@@ -64,6 +67,16 @@ static void TestStatusBar(NSString *dir) {
   page.view.backgroundColor = UIColor.blackColor;
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
   WriteOutput(dir, @"status-light");
+  // The home indicator, which a page can hide.
+  __auto_type low = ^{ SIMHostAdvance(0.05); SIMRender(); int64_t row; const uint8_t *p = sr_surface_pixels(SIMScreenSurface(), &row); return (int)p[(852 * 3 - 32) * row + 590 * 4]; };
+  if (SIMSystemVersion() < 27) {
+    int shown = low();
+    CHECK(abs(shown - 46) < 4, "%d", shown);
+    page.hidesHome = YES; [page setNeedsUpdateOfHomeIndicatorAutoHidden];
+    CHECK(low() == 0);
+    page.hidesHome = NO; [page setNeedsUpdateOfHomeIndicatorAutoHidden];
+    CHECK(low() == shown);
+  }
   // It changes over later on the way back than on the way there.
   page.view.backgroundColor = [UIColor colorWithWhite:0.6 alpha:1];
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
@@ -119,6 +132,9 @@ static void TestStatusBar(NSString *dir) {
   inner.hides = YES;
   [inner setNeedsStatusBarAppearanceUpdate];
   CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  // A window without a page
+  gWindow.rootViewController = nil;
+  SIMHostAdvance(0.05);
   FreshRoot();
   CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
 }
@@ -439,6 +455,29 @@ static void TestAutoLayout(NSString *dir) {
   SIMHostWritePNG([dir stringByAppendingPathComponent:@"autolayout.png"]);
 }
 
+static NSUInteger LightPixels(CALayer *l, CGRect in) {
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = 1;
+  UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithSize:l.bounds.size format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) { [l renderInContext:c.CGContext]; }];
+  size_t w = CGImageGetWidth(i.CGImage), h = CGImageGetHeight(i.CGImage);
+  uint8_t *px = calloc(w * h, 4); CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(px, w, h, 8, w * 4, space, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), i.CGImage);
+  NSUInteger n = 0;
+  for (int y = CGRectGetMinY(in); y < CGRectGetMaxY(in); y++) for (int x = CGRectGetMinX(in); x < CGRectGetMaxX(in); x++) n += px[(y * w + x) * 4 + 3] > 128;
+  CGContextRelease(c); CGColorSpaceRelease(space); free(px);
+  return n;
+}
+static void TestReplicator(void) {
+  CAReplicatorLayer *many = [CAReplicatorLayer layer];
+  many.frame = CGRectMake(0, 0, 100, 20);
+  CALayer *mark = [CALayer layer]; mark.frame = CGRectMake(0, 0, 2, 20); mark.backgroundColor = UIColor.redColor.CGColor;
+  [many addSublayer:mark];
+  CHECK(many.instanceCount == 1 && LightPixels(many, many.bounds) == 40);
+  many.instanceCount = 10; many.instanceTransform = CATransform3DMakeTranslation(10, 0, 0);
+  CHECK(LightPixels(many, many.bounds) == 400 && LightPixels(many, CGRectMake(90, 0, 2, 20)) == 40);
+  many.instanceAlphaOffset = -0.2;
+  CHECK(LightPixels(many, many.bounds) == 120 && fabs(many.instanceAlphaOffset + 0.2) < 1e-6 && many.instanceRedOffset == 0, "%lu", (unsigned long)LightPixels(many, many.bounds));
+}
 static void TestLooseColumn(void) {
   UIView *root = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 300, 600)];
   UIView *before = nil, *first = nil;
@@ -6051,7 +6090,7 @@ int main(int argc, char **argv) {
     TestControlsAndGestures();
     TestScroll(dir);
     TestAnimation();
-    TestAutoLayout(dir); TestLooseColumn();
+    TestAutoLayout(dir); TestLooseColumn(); TestReplicator();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
     TestDarkMode();

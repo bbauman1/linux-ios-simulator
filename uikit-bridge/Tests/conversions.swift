@@ -15,6 +15,14 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
             var env = EnvironmentValues(); env.colorScheme = scheme
             let r = c.resolve(in: env); return [r.red, r.green, r.blue, r.opacity].map { Int(($0 * 255).rounded()) }
         }
+        // A closure that doesn't escape can be used in one that UIKit only borrows
+        func drawn(_ f: (CGRect) -> UIColor) -> UIImage { UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { c in f(c.format.bounds).setFill(); c.fill(c.format.bounds) } }
+        var asked = 0
+        check("borrowed closure", drawn { asked += Int($0.width); return .red }.size.width == 2 && asked == 2)
+        let shrunk = CALayer(); shrunk.minificationFilter = .trilinear; shrunk.contentsFormat = .RGBA16Float
+        check("layer filters", shrunk.minificationFilter == .trilinear && shrunk.magnificationFilter == .linear && shrunk.contentsFormat == .RGBA16Float)
+        let centred = NSMutableParagraphStyle(); centred.alignment = .center
+        check("attributes from a dictionary", AttributeContainer([.paragraphStyle: centred, .foregroundColor: UIColor.red]).paragraphStyle?.alignment == .center)
         check("plain color", rgb(Color(UIColor(red: 1, green: 0, blue: 0.2, alpha: 0.6)), .light) == [255, 0, 51, 153])
         check("dynamic color, light", rgb(Color(.systemGray6), .light) == [242, 242, 247, 255])
         check("dynamic color, dark", rgb(Color(uiColor: .systemGray6), .dark) == [28, 28, 30, 255])
@@ -72,6 +80,20 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("UIKit's red and underline in a Text, \(most) of \(drawn?.width ?? 0)", most * 10 > (drawn?.width ?? 1) * 8)
         check("text sizes", DynamicTypeSize(UIContentSizeCategory.accessibilityLarge) == .accessibility2 && UIContentSizeCategory(DynamicTypeSize.small) == .small)
         check("color scheme", ColorScheme(UIUserInterfaceStyle.dark) == .dark && ColorScheme(.unspecified) == nil && UIUserInterfaceStyle(ColorScheme.light) == .light)
+        let copies = CAReplicatorLayer()
+        copies.instanceCount = 3; copies.instanceTransform = CATransform3DMakeTranslation(5, 0, 0); copies.instanceColor = UIColor.red.cgColor
+        check("replicator", copies.instanceCount == 3 && copies.instanceTransform.m41 == 5 && copies.instanceDelay == 0)
+        check("orientations", UIInterfaceOrientation.landscapeLeft.isLandscape && !UIInterfaceOrientation.portrait.isLandscape && UIDeviceOrientation.faceUp.isFlat && !UIDeviceOrientation.unknown.isValidInterfaceOrientation)
+        check("equalTo", CGRect.zero.equalTo(.zero) && !CGPoint.zero.equalTo(CGPoint(x: 1, y: 0)))
+        let steps = Steps(), undo = UndoManager()
+        undo.registerUndo(withTarget: steps, selector: #selector(Steps.back), object: nil)
+        undo.registerUndo(withTarget: steps, selector: #selector(Steps.add(_:)), object: NSNumber(value: 4))
+        undo.undo()
+        check("undo by selector", steps.total == 5)
+        let dial = Dial(); dial.accessibilityIncrement(); (dial as UIView).accessibilityIncrement()
+        check("accessibilityIncrement", dial.turns == 2)
+        let pictures = UIImageView(); pictures.preferredImageDynamicRange = .high
+        check("dynamic range", pictures.preferredImageDynamicRange == .high && pictures.imageDynamicRange == .unspecified)
         // What the user chose, kept in an archive
         func again<T: NSObject & NSSecureCoding>(_ v: T) -> T? { (try? NSKeyedArchiver.archivedData(withRootObject: v, requiringSecureCoding: true)).flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: T.self, from: $0) } }
         for font in [UIFont.systemFont(ofSize: 15), .systemFont(ofSize: 21, weight: .heavy), .italicSystemFont(ofSize: 12), .monospacedSystemFont(ofSize: 14, weight: .regular), UIFont(name: "Georgia", size: 18) ?? .boldSystemFont(ofSize: 9)] {
@@ -84,4 +106,14 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         print(failed == 0 ? "conversions: all passed" : "conversions: \(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }
+}
+
+final class Steps: NSObject {
+    var total = 0
+    @objc func back() { total += 1 }
+    @objc func add(_ n: NSNumber) { total += n.intValue }
+}
+final class Dial: UIView {
+    var turns = 0
+    override func accessibilityIncrement() { turns += 1 }
 }

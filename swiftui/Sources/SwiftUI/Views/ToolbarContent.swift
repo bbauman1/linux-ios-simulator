@@ -22,6 +22,13 @@ extension ToolbarContent where Body == Never {
 /// Content that people can rearrange on a Mac or iPad. A phone shows it as it is.
 public protocol CustomizableToolbarContent: ToolbarContent {}
 extension ToolbarItem: CustomizableToolbarContent {}
+extension View {
+    nonisolated public func toolbar<C: CustomizableToolbarContent>(id: String, @ToolbarContentBuilder content: () -> C) -> some View { toolbar(content: content) }
+}
+extension ToolbarItem {
+    /// An item that people could move in a bar they can customize. Bars here can't be customized, so the name isn't used.
+    public init(id: String, placement: ToolbarItemPlacement = .automatic, showsByDefault: Bool = true, @ViewBuilder content: () -> Content) { self.init(placement: placement, content: content) }
+}
 extension ToolbarItemGroup: CustomizableToolbarContent {}
 extension ToolbarSpacer: CustomizableToolbarContent {}
 extension _ToolbarList: CustomizableToolbarContent {}

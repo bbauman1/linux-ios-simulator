@@ -75,7 +75,13 @@ final class AssetCatalogCompiler {
     private(set) var files: [String: String] = [:]
     private(set) var warnings: [Diagnostic] = []
 
-    func add(_ catalog: String) { visit(catalog, namespace: "") }
+    /// Icon Composer files by name.
+    private(set) var composedIcons: [String: String] = [:]
+
+    func add(_ catalog: String) {
+        if catalog.pathExtension == "icon" { composedIcons[catalog.lastPathComponent.deletingPathExtension] = catalog }
+        else { visit(catalog, namespace: "") }
+    }
 
     private func warn(_ message: String, _ path: String) {
         warnings.append(Diagnostic(severity: .warning, message: message, path: path, line: nil))

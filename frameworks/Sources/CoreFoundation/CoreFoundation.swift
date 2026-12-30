@@ -34,6 +34,8 @@ public typealias CFAbsoluteTime = Double
 public final class CFAllocator: Sendable {}
 // Swift code only ever passes these on, so nil (the default allocator) is enough.
 public let kCFAllocatorDefault: CFAllocator? = nil
+/// The one that means "leave this memory alone"; the others all allocate as usual.
+public let kCFAllocatorNull: CFAllocator? = CFAllocator(), kCFAllocatorMalloc: CFAllocator? = CFAllocator(), kCFAllocatorMallocZone: CFAllocator? = CFAllocator(), kCFAllocatorSystemDefault: CFAllocator? = CFAllocator()
 
 public let kCFBooleanTrue: CFBoolean! = NSNumber(value: true)
 public let kCFBooleanFalse: CFBoolean! = NSNumber(value: false)
