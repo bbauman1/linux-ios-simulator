@@ -530,6 +530,8 @@ UITextRange *SIMTextRange(NSRange r);
 @property(nonatomic, readonly) BOOL simShapesLines;  // a subclass chooses where lines go
 @end
 @interface NSLayoutManager ()
+/// Text views show the bullets and numbers of NSTextList; plain TextKit 1 leaves them to the app.
+@property(nonatomic) BOOL simDrawsLists;
 - (void)simStorageChanged;
 @property(nonatomic, weak) NSTextStorage *simStorage;
 // In the container's coordinates

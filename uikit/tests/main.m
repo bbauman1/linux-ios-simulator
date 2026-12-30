@@ -4538,6 +4538,41 @@ static void TestLayerKinds(NSString *dir) {
   SIMHostAdvance(0.1);
   CHECK(fabs(tiles->scale - 1.5) < 0.01 && fabs(tiles->last.size.width - 200) < 0.01);
 }
+static void TestListMarkers(NSString *dir) {
+  UIView *root = FreshRoot();
+  root.backgroundColor = UIColor.whiteColor;
+  NSTextList *dots = [[NSTextList alloc] initWithMarkerFormat:NSTextListMarkerDisc options:0], *numbers = [[NSTextList alloc] initWithMarkerFormat:@"{decimal}." options:0 startingItemNumber:9];
+  NSMutableAttributedString *s = [NSMutableAttributedString new];
+  void (^add)(NSString *, NSArray *) = ^(NSString *t, NSArray *lists) {
+    NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+    p.textLists = lists;
+    [s appendAttributedString:[[NSAttributedString alloc] initWithString:t attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:17], NSParagraphStyleAttributeName : p}]];
+  };
+  add(@"Shopping\n", @[]);
+  add(@"Bread\n", @[ dots ]);
+  add(@"Cheese, the soft kind that is sold at the market on Saturdays\n", @[ dots ]);
+  add(@"Nine\n", @[ dots, numbers ]);
+  add(@"Ten\n", @[ dots, numbers ]);
+  add(@"Milk\n", @[ dots ]);
+  add(@"Done", @[]);
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 60, 340, 300)];
+  v.attributedText = s;
+  [root addSubview:v];
+  SIMHostAdvance(0.1);
+  CGFloat (^x)(NSString *) = ^(NSString *t) { return [v caretRectForPosition:[v positionFromPosition:v.beginningOfDocument offset:(NSInteger)[v.text rangeOfString:t].location]].origin.x; };
+  CGFloat plain = x(@"Shopping");
+  CHECK(fabs(x(@"Bread") - plain - 36) < 1);
+  CHECK(fabs(x(@"Ten") - plain - 72) < 1);
+  CHECK(fabs(x(@"Done") - plain) < 1);
+  // The app's text stays as it was.
+  CHECK([[v.textStorage attribute:NSParagraphStyleAttributeName atIndex:10 effectiveRange:NULL] headIndent] == 0);
+  CHECK([v.text isEqualToString:s.string]);
+  NSDictionary *marks = [v.layoutManager valueForKey:@"markers"];
+  NSMutableArray *said = [NSMutableArray new];
+  for (NSNumber *k in [marks.allKeys sortedArrayUsingSelector:@selector(compare:)]) [said addObject:[marks[k] string]];
+  CHECK([[said componentsJoinedByString:@" "] isEqualToString:@"\u2022 \u2022 9. 10. \u2022"]);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"list-markers.png"]);
+}
 static void TestTextLists(void) {
   NSString *(^mark)(NSString *, NSInteger) = ^(NSString *f, NSInteger n) { return [[[NSTextList alloc] initWithMarkerFormat:f options:0] markerForItemNumber:n]; };
   CHECK([mark(NSTextListMarkerDisc, 3) isEqualToString:@"\u2022"] && [mark(@"{decimal}.", 12) isEqualToString:@"12."] && [mark(NSTextListMarkerUppercaseRoman, 1994) isEqualToString:@"MCMXCIV"]);
@@ -5806,7 +5841,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
         if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestPromptAndBubble(dir); }
-        if (!strcmp(argv[3], "lists")) TestTextLists();
+        if (!strcmp(argv[3], "lists")) { TestTextLists(); TestListMarkers(dir); }
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
@@ -5843,6 +5878,7 @@ int main(int argc, char **argv) {
     TestLayerKinds(dir);
     TestBanners(dir); TestPromptAndBubble(dir);
     TestTextLists();
+    TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
     TestMoreTabs(dir);
     TestFinding(dir);
