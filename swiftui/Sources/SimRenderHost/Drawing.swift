@@ -553,6 +553,7 @@ import Foundation
             }
         }
         func show(_ image: OpaquePointer) {
+            sr_context_set_image_filter(context, SR_FILTER_BILINEAR)
             if let tint = drawing.tint {
                 sr_context_draw_image_tinted(context, image, SrRect(rect), tint.averageColor)
             } else if drawing.capInsets != nil || drawing.isTiled {

@@ -224,7 +224,7 @@ void set_blend(SkPaint &p, int m) {
 }
 SkSamplingOptions sampling(int f) {
     if (f == SR_FILTER_NONE) return SkSamplingOptions(SkFilterMode::kNearest);
-    return SkSamplingOptions(SkFilterMode::kLinear, SkMipmapMode::kLinear);
+    return SkSamplingOptions(SkFilterMode::kLinear, f == SR_FILTER_BILINEAR ? SkMipmapMode::kNone : SkMipmapMode::kLinear);
 }
 
 // Images already scaled to the pixels they cover, most recently used first. Scaling a photo takes far longer than copying it,
@@ -235,8 +235,8 @@ public:
     struct Key {
         uint32_t image;
         float x, y, w, h;  // the part of a pixel it is moved by, and its size in pixels
-        bool smooth;
-        bool operator==(const Key &o) const { return image == o.image && x == o.x && y == o.y && w == o.w && h == o.h && smooth == o.smooth; }
+        bool smooth, all;  // `all`: looks at all pixels
+        bool operator==(const Key &o) const { return image == o.image && x == o.x && y == o.y && w == o.w && h == o.h && smooth == o.smooth && all == o.all; }
     };
     // The scaled image, or null the first time, so that images which change size in every frame leave no copies.
     // An image that moves is at another part of a pixel in every frame. It gets the nearest quarter, which changes `key`.
@@ -522,7 +522,7 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
         }
         if (resized && w >= 1 && h >= 1 && w * h < 4e6f && !canvas->quickReject(r)) {
             const float left = std::floor(x), top = std::floor(y);
-            ScaledImages::Key key{image->uniqueID(), x - left, y - top, w, h, paint.isAntiAlias()};
+            ScaledImages::Key key{image->uniqueID(), x - left, y - top, w, h, paint.isAntiAlias(), smp.mipmap != SkMipmapMode::kNone};
             if (auto scaled = cache.find(key, image, smp)) {
                 canvas->save();
                 canvas->setMatrix(SkMatrix::Translate(left, top));

@@ -2210,6 +2210,24 @@ static void plus_darker() {
     CHECK(is(p.at(15, 20), 142, 0, 0)); CHECK(is(p.at(25, 20), 127, 59, 48)); CHECK(is(p.at(5, 20), 255, 59, 48));
     sr_release(root);
 }
+static void smaller_pictures() {
+    // iOS shows a layer's contents a quarter as large by looking at the four middle pixels of each 4 x 4, and not at all of them.
+    std::vector<uint8_t> px(200 * 200 * 4, 255);
+    for (int y = 0; y < 200; y++) for (int x = 0; x < 200; x++) if (x % 4 == 1 || x % 4 == 2) std::fill_n(&px[(size_t)(y * 200 + x) * 4], 3, 0);
+    SrImage *image = sr_image_create_rgba(px.data(), 200, 200, 800, true, 1);
+    for (const int filter : {SR_FILTER_LINEAR, SR_FILTER_HIGH}) {
+        SrLayer *root = box({{0, 0}, {50, 50}}, {1, 1, 1, 1}), *l = box({{0, 0}, {50, 50}}, none, root);
+        sr_layer_set_image(l, image);
+        sr_layer_set_number(l, SR_CONTENTS_FILTER, filter);
+        SrSurface *s = sr_surface_create(50, 50, 1);
+        for (int k = 0; k < 3; k++) sr_layer_set_number(root, SR_CORNER_RADIUS, k * .001), sr_surface_render(s, root, k, {1, 1, 1, 1});  // later ones use a kept copy
+        SrImage *copy = sr_surface_copy_image(s);
+        const Pixels p = read(copy);
+        CHECK(filter == SR_FILTER_LINEAR ? p.at(20, 20)[0] < 3 : std::abs(p.at(20, 20)[0] - 128) < 4);
+        sr_release(copy); sr_release(s); sr_release(root);
+    }
+    sr_release(image);
+}
 static void faint_groups() {
     // The opacity of a group with one drawing goes into that drawing. A second one that shows nothing makes it a layer again.
     for (int kind = 0; kind < 4; kind++) {
@@ -2453,7 +2471,7 @@ static void anchors_in_front() {
 }
 int main() {
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); faint_groups(); direct_shadows(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

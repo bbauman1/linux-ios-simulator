@@ -271,7 +271,8 @@ struct Renderer {
         float w = (float)img->width(), h = (float)img->height();
         SkRect src = SkRect::MakeXYWH((float)cr[0] * w, (float)cr[1] * h, (float)cr[2] * w, (float)cr[3] * h);
         SkRect dst = image_rect(l, p);
-        auto smp = sampling((int)p.num(SR_CONTENTS_FILTER));
+        const int filter = (int)p.num(SR_CONTENTS_FILTER);
+        auto smp = sampling(filter == SR_FILTER_LINEAR ? SR_FILTER_BILINEAR : filter);
         if (cc != kUnit) {
             double pw = src.width() / l->image->scale, ph = src.height() / l->image->scale;
             double caps[4] = {cc[0] * pw, cc[1] * ph, (1 - cc[0] - cc[2]) * pw, (1 - cc[1] - cc[3]) * ph};
