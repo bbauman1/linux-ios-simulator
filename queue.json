@@ -62,6 +62,13 @@
    "sha": "a2be7946267161ca6dd1683f9a1d66b226b3592e",
    "title": "Symbol effects move the parts of an icon, timed like iOS",
    "since": 1798647457.324744
+  },
+  {
+   "pr": 435,
+   "branch": "metal/measured",
+   "sha": "cbbaf6e7ca3864475444071e8aecdf9400091a53",
+   "title": "Metal: run Memola and ImmersiveMap, texture sets, faster shaders with derivatives",
+   "since": 1798647590.9887338
   }
  ],
  "refused": {
