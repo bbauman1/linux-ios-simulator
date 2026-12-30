@@ -85,6 +85,8 @@ extension View {
   public func subscriptionStatusTask(for groupID: String, priority: TaskPriority = .medium, action: @escaping @MainActor @Sendable (EntitlementTaskState<[Product.SubscriptionInfo.Status]>) async -> Void) -> some View {
     task(id: groupID, priority: priority) {
       func tell() async { do { await action(.success(try await Product.SubscriptionInfo.status(for: groupID))) } catch { await action(.failure(error)) } }
+      // Apps rely on `onAppear` of the views around this one having run before, also where tasks start at once.
+      await Task.yield()
       await action(.loading); await tell()
       for await change in StoreKit.Transaction.updates where change.unsafePayloadValue.subscriptionGroupID == groupID { await tell() }
     }
@@ -245,6 +247,7 @@ public struct SubscriptionStoreView<Content: View>: View {
   public var body: some View {
     VStack(spacing: 0) {
       ScrollView { content.frame(maxWidth: .infinity).padding() }
+        ._showsContainerBackgrounds(for: [.subscriptionStoreHeader, .subscriptionStore])
       VStack(spacing: 12) {
         if let products {
           if products.isEmpty { Text("Subscription Unavailable").font(.headline); Text("The subscription is unavailable in the current storefront.").font(.subheadline).foregroundStyle(.secondary) }
@@ -266,6 +269,7 @@ public struct SubscriptionStoreView<Content: View>: View {
       }
       .padding()
     }
+    ._showsContainerBackgrounds(for: [.subscriptionStoreFullHeight])
     .task(id: source) {
       if products == nil {
         switch source {
