@@ -121,6 +121,8 @@ CAFrameRateRange CAFrameRateRangeMake(float a, float b, float c) { return (CAFra
   return l;
 }
 - (CFTimeInterval)duration { return 1 / 60.0; }
+- (NSInteger)frameInterval { return _preferredFramesPerSecond ? MAX(1, 60 / _preferredFramesPerSecond) : 1; }
+- (void)setFrameInterval:(NSInteger)n { _preferredFramesPerSecond = 60 / MAX(1, n); }
 - (void)addToRunLoop:(NSRunLoop *)r forMode:(NSRunLoopMode)m { if (!_target) return; _added = YES; SIMAddFrameClient(self); }
 - (void)removeFromRunLoop:(NSRunLoop *)r forMode:(NSRunLoopMode)m { _added = NO; }
 - (void)invalidate { _added = NO; _target = nil; }

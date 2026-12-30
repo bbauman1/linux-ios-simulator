@@ -45,3 +45,6 @@ NSString *const NSKeyedArchiveRootObjectKey = @"root";
 @implementation NSURLCredential (AppleNames)
 + (NSURLCredential *)credentialForTrust:(SecTrustRef)trust { return [NSURLCredential credentialWithUser:@"" password:@"" persistence:NSURLCredentialPersistenceNone]; }
 @end
+@implementation NSURLSessionDownloadTask (AppleNames)
+- (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }
+@end

@@ -127,6 +127,16 @@ typedef struct vm_statistics64 vm_statistics64_data_t;
 #define HOST_VM_INFO64_COUNT ((mach_msg_type_number_t)(sizeof(vm_statistics64_data_t) / sizeof(integer_t)))
 // Only HOST_VM_INFO64, and of its fields only the page counts.
 kern_return_t host_statistics64(host_t host, host_flavor_t flavor, host_info64_t info, mach_msg_type_number_t *count);
+// The older form, with 32 bits for everything.
+#define HOST_VM_INFO 2
+typedef integer_t *host_info_t;
+struct vm_statistics {
+  natural_t free_count, active_count, inactive_count, wire_count, zero_fill_count, reactivations, pageins, pageouts, faults, cow_faults, lookups, hits,
+    purgeable_count, purges, speculative_count;
+};
+typedef struct vm_statistics vm_statistics_data_t;
+#define HOST_VM_INFO_COUNT ((mach_msg_type_number_t)(sizeof(vm_statistics_data_t) / sizeof(integer_t)))
+kern_return_t host_statistics(host_t host, host_flavor_t flavor, host_info_t info, mach_msg_type_number_t *count);
 
 // MARK: sysctl
 #define CTL_KERN 1

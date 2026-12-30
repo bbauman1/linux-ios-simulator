@@ -120,7 +120,8 @@ def convert(text):
                     pname = name
                     if re.match(r'is[A-Z]', name) and t == 'BOOL':
                         short = name[2:] if name[2:4].isupper() else name[2].lower() + name[3:]
-                        if setters.get((sign, short)) == t:
+                        # Objective-C synthesizes `finished`, not `isFinished`. Swift calls the property by its getter.
+                        if setters.get((sign, short)) == t or not re.search(r'^[-+]\s*\([^)]*\)\s*' + short + r'\s*;', '\n'.join(block), re.M):
                             pname = short
                             attrs.append('getter=' + name)
                     st = setters.get((sign, pname)) or setters.get((sign, name))

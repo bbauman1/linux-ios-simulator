@@ -141,6 +141,8 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 #define MAXFLOAT 3.402823466e+38F
 #endif
 #include <CoreImage/CoreImage.h>  // Apple's UIKit brings it
+#include <CoreGraphics/CGDetails.h>
+#include <sys/SIMXattr.h>
 enum { kCGImageByteOrder32Little = kCGBitmapByteOrder32Little, kCGImageByteOrder32Big = kCGBitmapByteOrder32Big };  // newer names
 #include <CoreText/SFNTLayoutTypes.h>
 #include <pthread.h>

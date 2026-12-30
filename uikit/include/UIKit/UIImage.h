@@ -161,4 +161,23 @@ typedef NS_ENUM(NSInteger, UIGraphicsImageRendererFormatRange) { UIGraphicsImage
 @interface UIImage (UIImageRendererFormat)
 @property(nonatomic, readonly) UIGraphicsImageRendererFormat *imageRendererFormat;
 @end
+#ifndef __swift__  // Swift has these in its own way or doesn't need them.
+@class CIImage;
+typedef void (^UIGraphicsImageDrawingActions)(UIGraphicsImageRendererContext *context);
+@interface UIGraphicsImageRendererFormat (UIImageOlderNames)
+@property(nonatomic) BOOL prefersExtendedRange;
+@end
+@interface UIImage (UIImageForObjectiveC) <NSSecureCoding>
+/// Always nil: every image has its pixels.
+@property(nullable, nonatomic, readonly) CIImage *CIImage;
+@property(nonatomic, readonly) BOOL isHighDynamicRange;
+@end
+@interface UIImage (UIImageFromCoreImage)
+/// In objc-frameworks/, with Core Image. Drawn at once, unlike Apple's, which waits until the image is shown.
++ (nullable UIImage *)imageWithCIImage:(CIImage *)image;
++ (nullable UIImage *)imageWithCIImage:(CIImage *)image scale:(CGFloat)scale orientation:(UIImageOrientation)orientation;
+- (nullable instancetype)initWithCIImage:(CIImage *)image;
+- (nullable instancetype)initWithCIImage:(CIImage *)image scale:(CGFloat)scale orientation:(UIImageOrientation)orientation;
+@end
+#endif
 NS_ASSUME_NONNULL_END

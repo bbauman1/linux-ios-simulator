@@ -6,14 +6,19 @@
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
+#if __has_include(<SimDarwin/Darwin.h>)
+#include <SimDarwin/Darwin.h>
+#endif
 typedef int kern_return_t;
 typedef unsigned int mach_port_t, vm_map_t, task_t;
 typedef int vm_prot_t;
 typedef uintptr_t vm_address_t, vm_size_t, mach_vm_address_t, mach_vm_size_t;
+enum { VM_PROT_NONE = 0, VM_PROT_READ = 1, VM_PROT_WRITE = 2, VM_PROT_EXECUTE = 4, VM_FLAGS_ANYWHERE = 1 };
+#if !__has_include(<SimDarwin/Darwin.h>)
 typedef struct { uint32_t numer, denom; } mach_timebase_info_data_t, *mach_timebase_info_t;
 enum { KERN_SUCCESS = 0, KERN_NO_SPACE = 3, KERN_FAILURE = 5 };
-enum { VM_PROT_NONE = 0, VM_PROT_READ = 1, VM_PROT_WRITE = 2, VM_PROT_EXECUTE = 4, VM_FLAGS_ANYWHERE = 1 };
 static inline mach_port_t mach_task_self(void) { return 1; }
+#endif
 static inline kern_return_t vm_allocate(vm_map_t t, vm_address_t *at, vm_size_t size, int flags) {
   void *p = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
   if (p == MAP_FAILED) return KERN_NO_SPACE;
@@ -52,6 +57,10 @@ static inline kern_return_t vm_protect(vm_map_t t, vm_address_t at, vm_size_t si
 // Tags name memory in Apple's tools. They stand where mmap takes a file, so here they mean none.
 #define VM_MEMORY_COREGRAPHICS_DATA 54
 #define VM_MAKE_TAG(tag) (-1)
+#if __has_include(<SimDarwin/Darwin.h>)
+// The custom Swift compiler has its own copy of the rest, as with <libkern/OSAtomic.h>.
+#include <SimDarwin/Darwin.h>
+#else
 /// Nanoseconds.
 static inline uint64_t mach_absolute_time(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec * 1000000000ull + t.tv_nsec; }
 static inline kern_return_t mach_timebase_info(mach_timebase_info_t i) { i->numer = i->denom = 1; return KERN_SUCCESS; }
@@ -79,3 +88,4 @@ static inline kern_return_t task_info(task_t t, unsigned flavor, task_info_t out
   return KERN_SUCCESS;
 }
 static inline const char *mach_error_string(kern_return_t e) { return e == KERN_SUCCESS ? "(os/kern) successful" : "(os/kern) failure"; }
+#endif

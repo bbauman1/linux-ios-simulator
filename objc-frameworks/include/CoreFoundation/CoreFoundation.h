@@ -39,7 +39,9 @@ typedef double Float64;
 
 typedef signed long CFIndex;
 typedef unsigned long CFTypeID, CFHashCode, CFOptionFlags;
-#ifdef __swift__
+#if __has_include(<MacTypes.h>)
+#include <MacTypes.h>  // the custom Swift compiler's
+#elif defined(__swift__)
 typedef bool Boolean;  // Swift sees Apple's Boolean as Bool
 #else
 typedef unsigned char Boolean;
@@ -131,6 +133,7 @@ CF_EXPORT CFDataRef CFDataCreate(CFAllocatorRef a, const UInt8 *bytes, CFIndex n
 CF_EXPORT CFMutableDataRef CFDataCreateMutable(CFAllocatorRef a, CFIndex capacity) CF_RETURNS_RETAINED;
 CF_EXPORT CFIndex CFDataGetLength(CFDataRef d);
 CF_EXPORT const UInt8 *CFDataGetBytePtr(CFDataRef d);
+CF_EXPORT void CFDataGetBytes(CFDataRef d, CFRange range, UInt8 *buffer);
 CF_EXPORT UInt8 *CFDataGetMutableBytePtr(CFMutableDataRef d);
 CF_EXPORT void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *bytes, CFIndex n);
 

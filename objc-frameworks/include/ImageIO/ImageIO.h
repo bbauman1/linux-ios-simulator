@@ -54,6 +54,9 @@ IMAGEIO_EXTERN CFTypeID CGImageSourceGetTypeID(void);
 #pragma mark Writing
 IMAGEIO_EXTERN const CFStringRef kCGImageDestinationLossyCompressionQuality, kCGImageDestinationBackgroundColor,
     kCGImageDestinationImageMaxPixelSize, kCGImageDestinationEmbedThumbnail;
+// Images are always standard range, so these change nothing.
+IMAGEIO_EXTERN const CFStringRef kCGImageDestinationEncodeRequest, kCGImageDestinationEncodeToSDR, kCGImageDestinationEncodeToISOHDR, kCGImageDestinationEncodeToISOGainmap,
+    kCGImageSourceDecodeRequest, kCGImageSourceDecodeToSDR, kCGImageSourceDecodeToHDR;
 
 IMAGEIO_EXTERN CGImageDestinationRef _Nullable CGImageDestinationCreateWithData(CFMutableDataRef data, CFStringRef type, size_t count, CFDictionaryRef _Nullable options) CF_RETURNS_RETAINED;
 IMAGEIO_EXTERN CGImageDestinationRef _Nullable CGImageDestinationCreateWithURL(CFURLRef url, CFStringRef type, size_t count, CFDictionaryRef _Nullable options) CF_RETURNS_RETAINED;
