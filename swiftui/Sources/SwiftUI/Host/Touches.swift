@@ -315,9 +315,12 @@ extension ViewHost {
             touch.pressed = nil
         }
         if distance > Self.slop, touch.held == nil, lift(touch, at: time) { return choose(.carrying) }
-        for (interaction, id) in touch.targets where interaction.isEnabled {
+        for (index, (interaction, id)) in touch.targets.enumerated() where interaction.isEnabled {
             if let held = touch.held, held !== interaction { continue }
-            if let drag = interaction.drag, distance >= drag.minimumDistance, interaction.endOfPress == nil || touch.held === interaction {
+            // A scroll view around it starts earlier than a drag that waits for more, however large the steps of the finger are.
+            let comesLate = interaction.drag.map { $0.minimumDistance > Self.slop } == true && touch.held == nil && touch.targets[(index + 1)...].contains {
+                $0.interaction.isEnabled && $0.interaction.onScroll != nil && $0.interaction.scrollAxes.contains(isHorizontal ? .horizontal : .vertical) }
+            if let drag = interaction.drag, !comesLate, distance >= drag.minimumDistance, interaction.endOfPress == nil || touch.held === interaction {
                 return choose(.dragging(drag, origin: node(where: { $0.id == id })?.origin ?? .zero))
             }
             guard distance > Self.slop, touch.held == nil else { continue }
