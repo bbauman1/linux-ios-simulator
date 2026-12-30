@@ -480,7 +480,7 @@ typedef NS_ENUM(NSInteger, AVQueuedSampleBufferRenderingStatus) { AVQueuedSample
 @end
 FOUNDATION_EXPORT NSNotificationName const AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification, AVSampleBufferDisplayLayerFailedToDecodeNotification,
     AVSampleBufferDisplayLayerRequiresFlushToResumeDecodingDidChangeNotification, AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification;
-/// Takes sound at the pace it would play, without playing it.
+/// Plays decoded sound (PCM) in time with its synchronizer. Compressed sound is taken at the same pace, but isn't heard.
 @interface AVSampleBufferAudioRenderer : NSObject <AVQueuedSampleBufferRendering>
 @property(nonatomic, readonly) AVQueuedSampleBufferRenderingStatus status;
 @property(nonatomic, readonly, nullable) NSError *error;
