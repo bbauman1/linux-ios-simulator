@@ -9,14 +9,6 @@
    "ok": "af60ab293410b20fccc00e6f7659a3ed03375e32"
   },
   {
-   "pr": 466,
-   "branch": "mixed-apps/netnewswire",
-   "sha": "cf7d6518da49b57d6b271d531c9096f437260e62",
-   "title": "Open NetNewsWire: storyboards, web pages, settings and names for large Swift and Objective-C apps",
-   "since": 1798650087.7874675,
-   "ok": "cf7d6518da49b57d6b271d531c9096f437260e62"
-  },
-  {
    "pr": 453,
    "branch": "rendering/engine",
    "sha": "8627ef1e5a9037232e644b8b34a83eb537b08d0f",
@@ -89,16 +81,14 @@
  ],
  "refused": {
   "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed.",
-  "459": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
+  "459": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "466": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "several machines",
   "prs": [
    426,
-   446,
    453,
-   460,
-   462,
    465,
    466,
    474,
@@ -107,7 +97,7 @@
    478
   ],
   "since": 1798654113.5699778,
-  "beat": 1798654368.4252963
+  "beat": 1798654373.0480936
  },
  "limit": 8,
  "runs": [
@@ -170,28 +160,6 @@
    ],
    "since": 1798654306.319407,
    "beat": 1798654306.3194075
-  },
-  {
-   "by": "94577980",
-   "kind": "train",
-   "prs": [
-    466,
-    453,
-    474,
-    446,
-    462,
-    460
-   ],
-   "shas": [
-    "cf7d6518da49b57d6b271d531c9096f437260e62",
-    "8627ef1e5a9037232e644b8b34a83eb537b08d0f",
-    "014c118a078872d4110b1a227277bc3bf336bd35",
-    "a3c8f11c3fd232b8f2aef728b39ef8e9dc44bdba",
-    "1f502f8fb228ce54a2d22eed8c97702725043dcf",
-    "d71cf6d7d64e23b125314df31100aeb126861f8a"
-   ],
-   "since": 1798654360.376855,
-   "beat": 1798654360.3768551
   },
   {
    "by": "59c3efae",
