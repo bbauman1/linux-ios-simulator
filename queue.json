@@ -10,8 +10,8 @@
   {
    "pr": 310,
    "branch": "telegram/layer-effects",
-   "sha": "bc28678f86cd9fb409f767d3a13161efa3b1443a",
-   "title": "Draw layers' compositing filters and recolouring backdrops",
+   "sha": "bfb020bf3dd508db7742bb25a5bb32e59fec2f1c",
+   "title": "Draw layers' compositing filters and recolouring backdrops, and follow TZ in dates",
    "since": 1798618305.066516
   }
  ],
