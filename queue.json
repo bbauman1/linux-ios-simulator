@@ -82,6 +82,13 @@
    "sha": "7c5df3d7c92e8dd5722a27db75aebd7cae4d7b42",
    "title": "Build tool plugins of packages, XcodeGen and CocoaPods modules, and what more open source apps need",
    "since": 1798654841.0802162
+  },
+  {
+   "pr": 483,
+   "branch": "viewer/list-merges",
+   "sha": "fbe4390072888cd6279faaa30731d04c55808a49",
+   "title": "Join tables and lists of documents by themselves, and name the files of a conflict",
+   "since": 1798654921.6870844
   }
  ],
  "refused": {
