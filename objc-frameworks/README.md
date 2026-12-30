@@ -22,7 +22,9 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 | Photos, PhotosUI | An empty library that can be read but not changed |
 | UniformTypeIdentifiers | 25 common types |
 | Core Motion, Core Telephony, Vision, MediaPlayer, QuickLook, VideoToolbox | The names apps use most. No sensors, nothing found, empty views |
-| WebKit | Type names only |
+| WebKit | Settings, scripts, cookies and delegates. There is no web engine: loading a page asks the delegate as usual and then reports an error, and so does running a script |
+| CloudKit | Containers, databases and records. Every request reports that no iCloud account is signed in |
+| LinkPresentation | A link view with title and host. Nothing is fetched: a request for a page's details ends with an error |
 
 Build and test, after `./tapsim setup` and `apt-get install libssl-dev libicu-dev libegl-dev libgles-dev libegl-mesa0 libgl1-mesa-dri libgbm1`:
 
@@ -30,7 +32,7 @@ Build and test, after `./tapsim setup` and `apt-get install libssl-dev libicu-de
       -DGNUSTEP_PREFIX=$PWD/.sim/gnustep -DSIMRENDER_LIBRARY=$PWD/.sim/render/lib/libsimrender.so
     ninja -C build && build/objc_frameworks_tests && build/xctest_tests && build/coretext_tests && build/imageio_tests && build/media_tests && build/metal_tests && build/metal_shader_tests
 
-The rows from Core Media and Core Video down to VideoToolbox, except ImageIO, are in one library, `MediaFrameworks`.
+The rows from Core Media and Core Video down to LinkPresentation, except ImageIO, are in one library, `MediaFrameworks`.
 
 Compile an app with `-include SIMFoundation.h` and `-I build/include` first, which has GNUstep's dictionary headers with Apple's key types. It brings what Apple's `<Foundation/Foundation.h>` brings and GNUstep's
 doesn't. Nothing in `setup` builds this folder yet.
