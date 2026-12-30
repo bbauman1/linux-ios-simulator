@@ -141,6 +141,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (!_held && [d respondsToSelector:@selector(tableView:contextMenuConfigurationForRowAtIndexPath:point:)]) [self addInteraction:_held = [[UIContextMenuInteraction alloc] initWithDelegate:(id)self]];
   [self reloadData];
 }
+- (UIContextMenuInteraction *)contextMenuInteraction { return _held; }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
   id<UITableViewDelegate> d = self.simAsked;
   _heldRow = [self indexPathForRowAtPoint:p];
@@ -151,6 +152,14 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   UITargetedPreview *p = [d respondsToSelector:@selector(tableView:previewForHighlightingContextMenuWithConfiguration:)] ? [d tableView:self previewForHighlightingContextMenuWithConfiguration:c] : nil;
   UIView *cell = [self cellForRowAtIndexPath:_heldRow];
   return p ?: cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UITableViewDelegate> d = self.simAsked;
+  if ([d respondsToSelector:@selector(tableView:willDisplayContextMenuWithConfiguration:animator:)]) [d tableView:self willDisplayContextMenuWithConfiguration:c animator:a];
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willEndForConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UITableViewDelegate> d = self.simAsked;
+  if ([d respondsToSelector:@selector(tableView:willEndContextMenuInteractionWithConfiguration:animator:)]) [d tableView:self willEndContextMenuInteractionWithConfiguration:c animator:a];
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
   id<UITableViewDelegate> d = self.simAsked;
@@ -580,7 +589,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   return a;
 }
 - (UITableViewHeaderFooterView *)footerViewForSection:(NSInteger)s {
-  UIView *v = s < (NSInteger)_sections.count ? _sections[s]->footerView : nil;
+  UIView *v = s >= 0 && s < (NSInteger)_sections.count ? _sections[s]->footerView : nil;
   return v.superview && [v isKindOfClass:[UITableViewHeaderFooterView class]] ? (UITableViewHeaderFooterView *)v : nil;  // others have it from their delegate
 }
 - (void)scrollToNearestSelectedRowAtScrollPosition:(UITableViewScrollPosition)at animated:(BOOL)a {
@@ -600,7 +609,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (NSIndexPath *)indexPathForCell:(UITableViewCell *)c { return [_cells allKeysForObject:c].firstObject; }
 - (UITableViewCell *)cellForRowAtIndexPath:(NSIndexPath *)p { return _cells[p]; }
 - (UITableViewHeaderFooterView *)headerViewForSection:(NSInteger)s {
-  UIView *v = s < (NSInteger)_sections.count ? _sections[s]->headerView : nil;
+  UIView *v = s >= 0 && s < (NSInteger)_sections.count ? _sections[s]->headerView : nil;
   return v.superview && [v isKindOfClass:[UITableViewHeaderFooterView class]] ? (UITableViewHeaderFooterView *)v : nil;  // others have it from their delegate
 }
 - (NSArray *)indexPathsForVisibleRows { return [_cells.allKeys sortedArrayUsingSelector:@selector(compare:)]; }
@@ -668,6 +677,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
       UITableViewCell *picked = [self cellForRowAtIndexPath:to];
       [picked.simSelectTrigger performSelector:@selector(fire:) withObject:picked];
       if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)]) [d tableView:self didSelectRowAtIndexPath:to];
+      if (!self.editing && [d respondsToSelector:@selector(tableView:performPrimaryActionForRowAtIndexPath:)] &&
+          (![d respondsToSelector:@selector(tableView:canPerformPrimaryActionForRowAtIndexPath:)] || [d tableView:self canPerformPrimaryActionForRowAtIndexPath:to])) [d tableView:self performPrimaryActionForRowAtIndexPath:to];
       return;
     }
   }

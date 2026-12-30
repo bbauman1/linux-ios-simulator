@@ -87,7 +87,7 @@ typedef NSDictionary<NSAttributedStringKey, id> *_Nonnull (^UITextAttributesConv
 @class NSItemProvider;
 @protocol UISearchTextFieldDelegate <UITextFieldDelegate>
 @optional
-- (NSItemProvider *)searchTextField:(UISearchTextField *)searchTextField itemProviderForCopyingToken:(UISearchToken *)token;
+- (NSItemProvider *)searchTextField:(UISearchTextField *)searchTextField itemProviderForCopyingToken:(UISearchToken *)token NS_SWIFT_NAME(searchTextField(_:itemProviderForCopying:));
 - (void)searchTextField:(UISearchTextField *)searchTextField didSelectSuggestion:(id<UISearchSuggestion>)suggestion;
 @end
 

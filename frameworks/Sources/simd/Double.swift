@@ -706,3 +706,17 @@ public func fdim<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(
 public func fmin<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Double.minimum($0, $1) } }
 public func fmax<V: SIMD>(_ x: V, _ y: V) -> V where V.Scalar == Double { _each(x, y) { Double.maximum($0, $1) } }
 public func fma<V: SIMD>(_ x: V, _ y: V, _ z: V) -> V where V.Scalar == Double { z.addingProduct(x, y) }
+
+// Single numbers, as in simd's C header
+@inlinable public func simd_abs(_ a: Double) -> Double { Swift.abs(a) }
+@inlinable public func simd_sign(_ a: Double) -> Double { a > 0 ? 1 : a < 0 ? -1 : 0 }
+@inlinable public func simd_min(_ a: Double, _ b: Double) -> Double { b < a ? b : a }
+@inlinable public func simd_max(_ a: Double, _ b: Double) -> Double { b > a ? b : a }
+@inlinable public func simd_clamp(_ a: Double, _ low: Double, _ high: Double) -> Double { simd_min(simd_max(a, low), high) }
+@inlinable public func simd_mix(_ a: Double, _ b: Double, _ t: Double) -> Double { a + (b - a) * t }
+@inlinable public func simd_smoothstep(_ low: Double, _ high: Double, _ a: Double) -> Double { let t = simd_clamp((a - low) / (high - low), 0, 1); return t * t * (3 - 2 * t) }
+@inlinable public func simd_step(_ edge: Double, _ a: Double) -> Double { a < edge ? 0 : 1 }
+@inlinable public func simd_fract(_ a: Double) -> Double { a - a.rounded(.down) }
+@inlinable public func simd_recip(_ a: Double) -> Double { 1 / a }
+@inlinable public func simd_rsqrt(_ a: Double) -> Double { 1 / a.squareRoot() }
+@inlinable public func simd_muladd(_ a: Double, _ b: Double, _ c: Double) -> Double { a * b + c }

@@ -997,6 +997,7 @@ gauge.with.dots.needle.0percent own:needle_0
 gauge.with.dots.needle.33percent own:needle_33
 gauge.with.dots.needle.100percent own:needle_100
 text.page soft:page_text f s
+text.pad.header soft:writing_pad
 houses soft:house|at=88,96,144|over=soft:house@160,160,160 f
 line.diagonal.arrow arrow-up-right
 lock.rotation.open own:skip|flipx|with=lock-simple-open!@128,136,88

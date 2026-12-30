@@ -1,9 +1,10 @@
 @_exported import _Metal_UIKit
 @_exported import ModelIO
 
+/// The methods are tied to the main actor and the protocol isn't, so classes of both kinds can be delegates, also in Swift 6.
 public protocol MTKViewDelegate: NSObjectProtocol {
-  func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize)
-  func draw(in view: MTKView)
+  @preconcurrency @MainActor func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize)
+  @preconcurrency @MainActor func draw(in view: MTKView)
 }
 
 /// Draws once a frame through its delegate, or through draw(_:) in a subclass.
