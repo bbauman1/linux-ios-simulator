@@ -41,6 +41,17 @@ def machine(home, number, few):
     try: m.wait_for(number); print(f"RESULT {number} merged", flush=True)
     except m.Refused as problem: print(f"RESULT {number} refused: {str(problem)[:60]} … {str(problem)[-40:]}", flush=True)
 
+def last_suspect():
+    """A short train landed before the longer one reported its failure: the one that is left gets tested alone."""
+    spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    now = time.time()
+    entry = lambda pr: {"pr": pr, "sha": f"s{pr}", "ok": f"s{pr}", "since": pr}
+    run = lambda by, *prs: {"by": by, "kind": "train", "prs": list(prs), "shas": [f"s{pr}" for pr in prs], "since": now, "beat": now}
+    queue = {"waiting": [entry(9), entry(10)], "landed": [6, 7, 8], "runs": [], "failed": [{"prs": [6, 7, 8, 9], "shas": ["s6", "s7", "s8", "s9"], "onto": "x", "error": "e"}]}
+    kind, chosen = m.choose(queue, 10)
+    assert (kind, [e["pr"] for e in chosen]) == ("train", [9]), (kind, chosen)
+    assert not m.pointless(queue, run("a", 9)) and m.pointless(queue, run("b", 9, 10)), "the last suspect must be tested, and nothing longer with it"
+
 def main(few):
     count = 14
     with tempfile.TemporaryDirectory() as folder:
@@ -86,4 +97,5 @@ def main(few):
 
 if sys.argv[1:2] == ["machine"]: machine(pathlib.Path(sys.argv[2]), int(sys.argv[3]), len(sys.argv) > 4)
 else:
+    last_suspect()
     for few in (False, True): main(few)
