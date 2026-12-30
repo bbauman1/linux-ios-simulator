@@ -61,7 +61,7 @@ We checked most of them only on their first screen. The weather and sign-in in F
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
 - Apps that mix Swift with Objective-C, or that use prebuilt binary frameworks
-- Sound that an app computes with `AVAudioEngine`, and speech. As in Apple's simulator, there is no camera
+- A camera, as in Apple's simulator
 - Widgets and other extensions, which are skipped
 
 Web views need Chromium on your machine. Maps have a world map built in and load closer views from open map servers, which see
@@ -153,7 +153,6 @@ Everything below was drawn by tapsim on Linux.
 
 - [ ] Larger open source apps
 - [ ] Apps that mix Swift with Objective-C
-- [ ] Sound from `AVAudioEngine`
 - [ ] Speed: full-screen shaders and heavy Metal scenes
 - [ ] React Native
 

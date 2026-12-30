@@ -16,7 +16,13 @@ struct KeyboardTraits: Hashable {
     var usesGlass = false
     /// While a menu is open on iOS 27, the suggestions are gone, the keyboard is lower and the letters are small.
     var isUnderMenu = false
-    var hasPad: Bool { [.number, .decimal, .phone].contains(kind) }
+    /// On an iPad, how wide the keyboard is.
+    var padWidth: CGFloat?
+    /// Only the small bar that an iPad shows while someone types on a keyboard of their own.
+    var isBarOnly = false
+    /// Whether it is a pad of digits. An iPad shows the page of numbers instead.
+    var hasPad: Bool { padWidth == nil && isNumeric }
+    var isNumeric: Bool { [.number, .decimal, .phone].contains(kind) }
 }
 /// Where the text of a field was last drawn. Offsets count characters.
 @MainActor final class TextGeometry {
@@ -77,6 +83,8 @@ struct KeyboardTraits: Hashable {
     /// The buttons above the keyboard, and whether they show anything.
     let bar = StateLocation<[ToolbarEntry]>([]), hasBar = StateLocation(false)
     var showsKeyboard = false { didSet { update() } }
+    /// Whether an iPad shows a small bar without the keyboard.
+    var showsTypingBar = false { didSet { update() } }
     /// The menus that are open, by the anchors they belong to.
     var openMenus: Set<ObjectIdentifier> = [] { didSet { if openMenus.isEmpty != oldValue.isEmpty { update() } } }
     /// Used for cut, copy and paste.
@@ -114,7 +122,9 @@ struct KeyboardTraits: Hashable {
     }
     /// The keyboard to show for the focused field.
     func update() {
-        var new = showsKeyboard ? input?.traits() : nil
+        let isOnPad = min(host.size.width, host.size.height) >= 700
+        var new = showsKeyboard || showsTypingBar && isOnPad ? input?.traits() : nil
+        if isOnPad { new?.padWidth = host.size.width; new?.isBarOnly = !showsKeyboard }
         if new?.usesGlass == true { new!.isUnderMenu = !openMenus.isEmpty }
         if new != keyboard.current { withAnimation(.keyboard) { keyboard.set(new, transaction: .current) } }
         refresh()

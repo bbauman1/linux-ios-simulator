@@ -52,9 +52,11 @@ export class Simulator extends EventEmitter<Events> {
   readonly socketPath: string;
   state: State;
 
-  readonly #command: string[];
+  #command: string[];
   readonly #directory: string;
   readonly #environment: Record<string, string>;
+  /** Of the app that a test started. Nothing else is passed on to it. */
+  #appEnvironment: Record<string, string> | null = null;
   #server: Server | null = null;
   #child: ChildProcess | null = null;
   #socket: Socket | null = null;
@@ -120,6 +122,17 @@ export class Simulator extends EventEmitter<Events> {
     await this.start();
     await this.waitUntilRunning();
   }
+
+  /** Ends the app that is running, if any, and starts this one in its place. Recording goes on. */
+  async launch(command: string[], environment: Record<string, string>): Promise<void> {
+    await this.#stopApp();
+    this.#command = command;
+    this.#appEnvironment = environment;
+    await this.start();
+    await this.waitUntilRunning();
+  }
+
+  async terminate(): Promise<void> { await this.#stopApp(); }
 
   /** Recording goes on when the app restarts. */
   async startRecording(options: { touches?: boolean } = {}): Promise<void> {
@@ -189,6 +202,9 @@ export class Simulator extends EventEmitter<Events> {
     return parseTree((await this.request("tree")).tree);
   }
 
+  /** Everything a UI test can ask for, as the app wrote it. See PROTOCOL.md. */
+  async fullTree(): Promise<unknown> { return (await this.request("tree")).tree; }
+
   /** False when the app was still busy at the timeout, for example showing a spinner. */
   async settle(timeout = 5000): Promise<boolean> {
     try {
@@ -250,7 +266,7 @@ export class Simulator extends EventEmitter<Events> {
       this.#pictures.welcome = !this.#viewers;
     } catch {} // all frames come through the socket then
     const child = spawn(file, args, {
-      env: { ...process.env, ...this.#environment, SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
+      env: { ...(this.#appEnvironment ?? process.env), ...this.#environment, SIMLINK_SOCKET: this.socketPath, SIMLINK_FRAMES: this.#pictures?.path ?? "", SIMLINK_SOUND: join(this.#directory, "sound.sock") },
       stdio: ["ignore", "pipe", "pipe"],
     });
     this.#child = child;

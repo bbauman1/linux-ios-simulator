@@ -114,6 +114,7 @@ private func isRightToLeft() -> Bool {
             steps = [Flow.Step(shot: "initial")]
         }
         // A script that uses the keyboard on the screen has it from the start.
+        host.showsTypingBar = true
         host.showsKeyboard = hasKeyboard || steps.contains { $0.keys != nil }
         for step in steps { perform(step) }
         exit(failures == 0 ? 0 : 1)
@@ -131,7 +132,7 @@ private func isRightToLeft() -> Bool {
     }
     /// Scrolls the middle of the screen up and down and prints how long each part of a frame takes, as the live host does them.
     private func timeFrames(_ count: Int) -> Never {
-        var times: [(String, [Double])] = [("views and layout", []), ("drawing", []), ("reading pixels", [])], total: [Double] = []
+        var times: [(String, [Double])] = [("views and layout", []), ("drawing", [])], total: [Double] = []
         var pixels = [UInt8](repeating: 0, count: Int(size.width * scale) * Int(size.height * scale) * 4)
         host.playsAnimatedValues = true
         for frame in 0..<count + 10 {
@@ -143,14 +144,12 @@ private func isRightToLeft() -> Bool {
             animator.update(host.render(at: time), animation: host.animation, at: time)
             let tree = animator.frame(at: time)
             mark()
-            let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1), over: statusBar.draw)
-            mark()
-            pixels.withUnsafeMutableBytes { _ = sr_image_read_rgba(image, $0.baseAddress, Int64(sr_image_pixel_width(image)) * 4, true) }
-            sr_release(UnsafeMutableRawPointer(image))
+            // Into memory, as LiveHost does for a running app.
+            pixels.withUnsafeMutableBytes { drawing.draw(tree, into: $0.baseAddress!, width: Int(size.width * scale), height: Int(size.height * scale), size: size, scale: scale, background: SrColor(r: 1, g: 1, b: 1, a: 1), over: statusBar.draw) }
             mark()
             if frame < 10 { continue }
-            for part in 0..<3 { times[part].1.append((marks[part + 1] - marks[part]) * 1000) }
-            total.append((marks[3] - marks[0]) * 1000)
+            for part in 0..<2 { times[part].1.append((marks[part + 1] - marks[part]) * 1000) }
+            total.append((marks[2] - marks[0]) * 1000)
         }
         for (name, values) in times + [("whole frame", total)] {
             let sorted = values.sorted()

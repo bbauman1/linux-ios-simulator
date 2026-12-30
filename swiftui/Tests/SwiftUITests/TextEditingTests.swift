@@ -64,6 +64,29 @@ import Testing
         host.tap(host.control(label: "Hide"))
         #expect(has(host, "[one two three\n8] no field") && host.keyboardFrame.height == 0 && host.element(label: "bottom")!.frame[1] == bottom)
     }
+    @Test func anIPadHasItsOwnKeys() {
+        struct Two: View {
+            @State var name = ""; @State var code = ""
+            var body: some View { VStack { TextField("a", text: $name).accessibilityIdentifier("name"); TextField("b", text: $code).keyboardKind(.number).accessibilityIdentifier("code"); Spacer() } }
+        }
+        let host = host(834, 1210, Two())
+        host.showsKeyboard = true
+        host.tap(host.element(identifier: "name"))
+        #expect(host.keyboardFrame.height == 337 && host.element(label: "Emoji") != nil)
+        host.tap(host.control(label: "H")); host.tap(host.control(label: "i"))
+        #expect(host.element(identifier: "name")?.value == "Hi")
+        // It has no pad of digits, but starts with the page that has them.
+        host.tap(host.element(identifier: "code"))
+        host.tap(host.control(label: "7")); host.tap(host.control(label: "%"))
+        #expect(host.element(identifier: "code")?.value == "7%")
+        host.tap(host.control(label: "Hide keyboard"))
+        #expect(host.keyboardFrame.height == 0)
+        // With a keyboard on the desk there is only a small bar.
+        host.showsKeyboard = false
+        host.showsTypingBar = true
+        host.tap(host.element(identifier: "name"))
+        #expect(host.element(label: "Dictation") != nil && host.element(label: "Emoji") == nil)
+    }
     @Test func returnEndsTheEditing() {
         struct One: View { @State var text = ""; @FocusState var isOn: Bool; var body: some View { VStack { TextField("a", text: $text).focused($isOn).accessibilityIdentifier("a"); Text(isOn ? "on" : "off") } } }
         let host = phone(One())

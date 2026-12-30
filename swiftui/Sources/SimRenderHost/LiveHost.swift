@@ -178,6 +178,7 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
+        host.showsTypingBar = true
         host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_KEYBOARD"] == "1"
         needsRender = true
     }
@@ -215,6 +216,13 @@ private func present(_ link: UnsafeMutableRawPointer?) { _ = simlink_end_frame(O
         result["value"] = element.value
         result["enabled"] = element.enabled
         result["activationPoint"] = element.activationPoint.map { [Double($0.x), Double($0.y)] }
+        if let details = element.details {
+            result["type"] = details.type
+            result["placeholder"] = details.placeholder
+            result["selected"] = details.selected
+            result["focused"] = details.focused
+            result["hittable"] = details.hittable
+        }
         return result
     }
 
