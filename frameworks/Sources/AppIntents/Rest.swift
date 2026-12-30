@@ -31,13 +31,6 @@ public struct IntentExecutionTargets: @unchecked Sendable {
   public static var widgetKitExtension: IntentExecutionTargets { var it = IntentExecutionTargets(); it._which = "widgetKitExtension"; return it }
   init() {}
 }
-public struct IntentModes: @unchecked Sendable {
-  private var _which = ""
-  public static var background: IntentModes { var it = IntentModes(); it._which = "background"; return it }
-  public static var foreground: IntentModes { var it = IntentModes(); it._which = "foreground"; return it }
-  init() {}
-  public static func foreground(_ a: IntentModes.ForegroundMode) -> IntentModes { _idle(); return IntentModes() }
-}
 extension IntentModes { public struct Current: @unchecked Sendable {
   private var _which = ""
   public var canContinueInForeground: Bool = false
@@ -587,24 +580,12 @@ public enum HasValueComparisonOperator: Sendable {
 public enum OneOfComparisonOperator: Sendable {
   case oneOf
 }
-public struct ParameterSummarySwitchCondition: @unchecked Sendable {
-  init() {}
-}
-public enum ParameterSummaryCaseBuilder: Sendable {
-  public static func buildExpression<C0>(_ a: C0) -> C0 { _missing("buildExpression") }
-}
 public struct ParameterSummaryTupleCaseCondition: @unchecked Sendable {
   init() {}
 }
 extension ParameterSummarySwitchCondition { public enum WidgetFamily: Sendable {
   case widgetFamily
 } }
-public struct ParameterSummaryCaseCondition: @unchecked Sendable {
-  init() {}
-}
-public struct ParameterSummaryDefaultCaseCondition: @unchecked Sendable {
-  init() {}
-}
 public struct IntentSystemContext: @unchecked Sendable {
   private var _currentMode: IntentModes.Current?; public var currentMode: IntentModes.Current { get { _currentMode ?? IntentModes.Current() } set { _currentMode = newValue } }
   public var isVoiceOnly: Bool = false

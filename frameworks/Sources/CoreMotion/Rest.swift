@@ -141,14 +141,6 @@ extension CMHeadphoneActivityManager { public enum Status: Int, Sendable {
 extension CMPedometer {
   public func stopEventUpdates() { _idle() }
 }
-open class CMPedometerEvent: NSObject, @unchecked Sendable {
-  open var date: Date = Date(timeIntervalSince1970: 0)
-  open var type: CMPedometerEventType = .pause
-}
-public enum CMPedometerEventType: Int, Sendable {
-  case pause
-  case resume
-}
 open class CMStepCounter: NSObject, @unchecked Sendable {
   public static func isStepCountingAvailable() -> Bool { _idle(); return false }
   open func stopStepCountingUpdates() { _idle() }
@@ -214,10 +206,6 @@ public protocol CMFallDetectionDelegate: NSObjectProtocol {
 extension CMFallDetectionDelegate {
   public func fallDetectionManager(_ a: CMFallDetectionManager, didDetect: CMFallDetectionEvent, completionHandler: @escaping () -> Void) { completionHandler() }
   public func fallDetectionManagerDidChangeAuthorization(_ a: CMFallDetectionManager) {  }
-}
-open class CMFallDetectionEvent: NSObject, @unchecked Sendable {
-  open var resolution: CMFallDetectionEvent.UserResolution = .confirmed
-  open var date: Date = Date(timeIntervalSince1970: 0)
 }
 extension CMFallDetectionEvent { public enum UserResolution: Int, Sendable {
   case confirmed
