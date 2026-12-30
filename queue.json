@@ -41,6 +41,13 @@
    "sha": "2c8df9d4f0d0432d1209add0a851655a653fea74",
    "title": "Open landscape-only apps sideways",
    "since": 1798603161.6465204
+  },
+  {
+   "pr": 234,
+   "branch": "telegram/layer-pictures",
+   "sha": "e133a3b2efe028c86950d815f2834ea5f74f43be",
+   "title": "Let layers erase, stretch and filter pictures as large apps expect",
+   "since": 1798603626.8173606
   }
  ],
  "refused": {},
