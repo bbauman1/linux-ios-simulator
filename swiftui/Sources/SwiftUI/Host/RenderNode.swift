@@ -38,6 +38,8 @@ import Foundation
     public var name: String, font: ResolvedFont
     /// 1 small, 2 medium, 3 large.
     public var scale: Int
+    /// From 0 to 1, how many parts of the symbol are on. The others are drawn faintly.
+    public var value: Double? = nil
 }
 @_spi(Host) public struct SymbolMetrics: Hashable, Sendable {
     /// Baseline is measured up from the bottom edge.
