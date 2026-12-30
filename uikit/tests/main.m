@@ -30,6 +30,8 @@ static UIView *FreshRoot(void) {
   SIMHostAdvance(0);
   return vc.view;
 }
+static CGRect FrameOf(NSString *ident) { NSArray<NSNumber *> *f = SIMHostFindElement(ident)[@"frame"]; return f ? CGRectMake(f[0].doubleValue, f[1].doubleValue, f[2].doubleValue, f[3].doubleValue) : CGRectNull; }
+static BOOL Near(CGRect a, CGFloat x, CGFloat y, CGFloat w, CGFloat h) { return fabs(a.origin.x - x) < 0.5 && fabs(a.origin.y - y) < 0.5 && fabs(a.size.width - w) < 0.5 && fabs(a.size.height - h) < 0.5; }
 static CGPoint Center(NSString *ident) {
   NSArray *f = SIMHostFindElement(ident)[@"frame"];
   return CGPointMake([f[0] doubleValue] + [f[2] doubleValue] / 2, [f[1] doubleValue] + [f[3] doubleValue] / 2);
@@ -1498,6 +1500,8 @@ static void TestSheets(NSString *root) {
   Both(dir, @"after-sheet");
   TAP(@"sheet");
   Both(dir, @"sheet");
+  const BOOL glass = UIDevice.currentDevice.systemVersion.intValue >= 26;
+  if (glass) CHECK(Near(FrameOf(@"content"), 147.67, 156, 107, 20.33));
   SIMHostSwipe(CGPointMake(200, 100), CGPointMake(200, 700), 0.5); SIMHostAdvance(1);
   CHECK(!page.presentedViewController);
   Both(dir, @"sheet-dragged-away");
@@ -1505,6 +1509,11 @@ static void TestSheets(NSString *root) {
   OPEN_SHEETS;
   TAP(@"detents");
   Both(dir, @"detent-medium");
+  if (glass) {  // smaller, and 8 points from the edges
+    CGRect card = [page.presentedViewController.view convertRect:page.presentedViewController.view.bounds toView:nil];
+    CHECK(Near(card, 8, 415.03, 386, 450.97), "%@", NSStringFromCGRect(card));
+    CHECK(Near(FrameOf(@"content"), 136.03, 505.29, 130.27, 19.52));
+  }
   SIMHostSwipe(CGPointMake(200, 445), CGPointMake(200, 100), 0.6); SIMHostAdvance(1);
   Both(dir, @"detent-large");
   UISheetPresentationController *s = page.presentedViewController.sheetPresentationController;
@@ -1543,10 +1552,15 @@ static void TestSheets(NSString *root) {
   RESULT("Share");
   TAP(@"choices");
   Both(dir, @"choices");
-  TAP(@"Cancel");
+  if (glass) {  // beside its button, and without a Cancel of its own
+    CHECK(!SIMHostFindElement(@"Cancel") && Near(FrameOf(@"Save"), 97, 255.33, 208, 48) && Near(FrameOf(@"Delete"), 97, 367.33, 208, 48));
+    SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
+    RESULT("Cancel");
+  } else { TAP(@"Cancel"); }
   OPEN_SHEETS;
   TAP(@"popover");
   Both(dir, @"popover");
+  if (glass) CHECK(Near(FrameOf(@"note"), 101, 407.33, 200, 80));
   SIMHostTap(CGPointMake(200, 700)); SIMHostAdvance(1);
   CHECK(!page.presentedViewController);
 }
@@ -1856,6 +1870,8 @@ static void TestMenus(NSString *root) {
   Both(dir, @"start");
   SIMHostTap(Center(@"options")); SIMHostAdvance(1);
   Both(dir, @"pull-down");
+  const BOOL glass = UIDevice.currentDevice.systemVersion.intValue >= 26;
+  if (glass) CHECK(Near(FrameOf(@"Rename"), 16, 186.33, 250, 42) && Near(FrameOf(@"Sort By"), 16, 333.33, 250, 42) && Near(FrameOf(@"Delete"), 16, 396.33, 250, 42));
   SIMHostTap(Center(@"Move")); SIMHostAdvance(1);
   CHECK(SIMHostFindElement(@"Rename"));  // disabled
   SIMHostTap(CGPointMake(200, 760)); SIMHostAdvance(1);
@@ -1867,7 +1883,7 @@ static void TestMenus(NSString *root) {
   STATUS("Duplicate");
   // A finger can slide from the button to a row.
   CGPoint p = Center(@"options");
-  SIMHostSwipe(p, CGPointMake(p.x + 40, p.y + 45), 0.5); SIMHostAdvance(1);
+  SIMHostSwipe(p, CGPointMake(p.x + 40, p.y + (UIDevice.currentDevice.systemVersion.intValue >= 26 ? 20 : 45)), 0.5); SIMHostAdvance(1);  // on glass the menu covers the button
   STATUS("Rename");
 
   OPEN_MENUS;
@@ -1882,6 +1898,7 @@ static void TestMenus(NSString *root) {
   SIMHostTap(Center(@"options")); SIMHostAdvance(1);
   SIMHostTap(Center(@"Sort By")); SIMHostAdvance(1);
   Both(dir, @"submenu");
+  if (glass) CHECK(Near(FrameOf(@"Name"), 16, 388.62, 250, 42) && Near(FrameOf(@"Size"), 16, 472.62, 250, 42));
 
   OPEN_MENUS;
   SIMHostTap(Center(@"size")); SIMHostAdvance(1);
@@ -2994,8 +3011,6 @@ static void TestKeyboard(NSString *root) {
   SIMHostSetHardwareKeyboard(YES);
 }
 
-static CGRect FrameOf(NSString *ident) { NSArray<NSNumber *> *f = SIMHostFindElement(ident)[@"frame"]; return f ? CGRectMake(f[0].doubleValue, f[1].doubleValue, f[2].doubleValue, f[3].doubleValue) : CGRectNull; }
-static BOOL Near(CGRect a, CGFloat x, CGFloat y, CGFloat w, CGFloat h) { return fabs(a.origin.x - x) < 0.5 && fabs(a.origin.y - y) < 0.5 && fabs(a.size.width - w) < 0.5 && fabs(a.size.height - h) < 0.5; }
 // The controls of test-apps/14-glass-uikit; frames are those of iOS 27.2.
 static void TestGlass(NSString *root) {
   UITabBarController *tabs = [UITabBarController new];

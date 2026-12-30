@@ -269,7 +269,14 @@ SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd,
 typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                SR_GLASS_FROSTED = 3, /* alerts: like regular glass, but nothing behind it stays sharp */
                SR_GLASS_LENS = 4     /* the lifted lens while a tab is dragged: bends its surroundings into the rim, with colour fringes */ } SrGlass;
-typedef struct { SrRect rect; double corner_radius; } SrGlassShape;
+typedef struct {
+    SrRect rect;
+    double corner_radius;
+    // Zeros in the rest give a plain rounded rectangle.
+    double bottom_radius;  // of the bottom corners, when they differ. For square ones use a tiny number.
+    int32_t arrow_side;    // a popover's arrow: 1 above, 2 below, 4 left, 8 right of the rectangle
+    double arrow_at, arrow_height;  // its middle along that side, in the rectangle's coordinates, and how far it sticks out
+} SrGlassShape;
 typedef struct {
     SrGlass kind;
     bool dark;       // dark appearance (regular and frosted glass)
@@ -515,6 +522,11 @@ typedef enum {
     SR_SPEED,               // 1: 1
     SR_TIME_OFFSET,         // 1: 0
     SR_BEGIN_TIME,          // 1: 0
+    // Glass that is not a plain rounded rectangle.
+    SR_GLASS_BOTTOM_RADIUS, // 1: -1 (as the others). Radius of the two bottom corners: sheets of iOS 26 and later
+    // A popover's arrow, outside the layer's bounds: side (as UIPopoverArrowDirection: 1 up, 2 down, 4 left, 8 right; 0 for
+    // none), where along that side its tip is, in the layer's coordinates, and how far it sticks out.
+    SR_GLASS_ARROW,         // 3: 0, 0, 0
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
