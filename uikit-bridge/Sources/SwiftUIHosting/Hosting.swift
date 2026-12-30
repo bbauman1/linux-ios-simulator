@@ -36,6 +36,24 @@ open class UIHostingController<Content: View>: UIViewController {
     public var _disableSafeArea: Bool { get { safeAreaRegions.isEmpty } set { safeAreaRegions = newValue ? [] : .all } }
 }
 
+/// The view inside a hosting controller, which some libraries make on their own.
+@preconcurrency @MainActor
+open class _UIHostingView<Content: View>: UIView {
+    let content: HostView
+    public var rootView: Content { didSet { content.setRoot(AnyView(rootView)) } }
+    public required init(rootView: Content) {
+        self.rootView = rootView
+        content = HostView(root: AnyView(rootView))
+        content.sizesContent = true
+        super.init(frame: .zero)
+        addSubview(content)
+    }
+    public required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+    open override func layoutSubviews() { super.layoutSubviews(); content.frame = bounds }
+    open override func sizeThatFits(_ size: CGSize) -> CGSize { content.sizeThatFits(size) }
+    open override var intrinsicContentSize: CGSize { content.intrinsicContentSize }
+}
+
 /// SwiftUI content for cells and other views that take a content configuration.
 public struct UIHostingConfiguration<Content: View, Background: View>: UIContentConfiguration {
     var content: Content, background: Background

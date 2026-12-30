@@ -66,10 +66,12 @@ void so_safe_area_changed(void *view);
 void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *));
 // The view takes typed text, but does without UIKit's keyboard on the screen.
 void so_keep_keyboard_away(void *view);
-/// The numbers in an NSValue: 4 for a rectangle, 3 for a size, 2 for a point, 0 for anything else
+/// The numbers in an NSValue: 16 and 6 for transforms, 4 for a rectangle, 3 for a size, 2 for a point, 0 for anything else
 int so_value_geometry(void *value, double *out);
-void *so_transform_value(const double *transform);  // an NSValue with the 16 numbers
-bool so_value_transform(void *value, double *out);
+void *so_value(const double *numbers, int count);
+/// One object from so_box that lives as long as its owner
+void so_attach(void *owner, void *_Nullable box);
+void *_Nullable so_attached(void *owner);
 bool so_share(void *object, void *swift);
 bool so_is_shared(void *object);
 void *_Nullable so_shared_swift(void *object);
@@ -144,8 +146,7 @@ void *so_attributed_string(void *attributed);
 void *so_attributed_at(void *attributed, long i, SORange *range);
 void *so_box(void *context, void (*release)(void *context));
 void *so_box_context(void *box);
-/// An NSValue with a rectangle (4), a size (3) or a point (2), and the same for a box, which then works as one too
-void *so_geometry_value(int kind, const double *numbers);
+/// A box with a rectangle, size, point or transform works as an NSValue too
 void so_box_set_geometry(void *box, int kind, const double *numbers);
 void *so_null(void);
 void *so_error(void *domain, long code, so_ref message);

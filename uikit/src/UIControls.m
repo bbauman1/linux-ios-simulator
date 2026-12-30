@@ -694,6 +694,19 @@ NSString *SIMFirstText(UIView *v) {
 }
 - (void)setProgressTintColor:(UIColor *)c { _progressTintColor = c; [self tintColorDidChange]; }
 - (void)setTrackTintColor:(UIColor *)c { _trackTintColor = c; [self tintColorDidChange]; }
+- (void)setObservedProgress:(NSProgress *)p {
+  if (p == _observedProgress) return;
+  [_observedProgress removeObserver:self forKeyPath:@"fractionCompleted"];
+  _observedProgress = p;
+  [p addObserver:self forKeyPath:@"fractionCompleted" options:NSKeyValueObservingOptionInitial context:&_observedProgress];
+}
+- (void)observeValueForKeyPath:(NSString *)path ofObject:(id)o change:(NSDictionary *)change context:(void *)context {
+  if (context != &_observedProgress) { [super observeValueForKeyPath:path ofObject:o change:change context:context]; return; }
+  double done = [o fractionCompleted];
+  if (NSThread.isMainThread) self.progress = done;
+  else dispatch_async(dispatch_get_main_queue(), ^{ if (o == self->_observedProgress) self.progress = done; });
+}
+- (void)dealloc { [_observedProgress removeObserver:self forKeyPath:@"fractionCompleted"]; }
 - (void)setProgress:(float)p { [self setProgress:p animated:NO]; }
 - (void)setProgress:(float)p animated:(BOOL)a {
   _progress = MAX(0, MIN(1, p));

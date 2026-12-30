@@ -1,6 +1,7 @@
 // The part of the Objective-C runtime's interface that apps use from Swift. On iOS, Foundation and UIKit bring it along.
 // Classes made in Swift have no Objective-C methods here, so looking one up finds nothing, except for those of UIKit, and code that swaps methods leaves them alone.
 import Foundation
+import Synchronization
 
 public typealias Method = OpaquePointer
 /// The implementation of a method. It can only be called through a closure type of one of the shapes in UIKit's `unsafeBitCast`.
@@ -21,15 +22,21 @@ public func class_getName(_ type: AnyClass?) -> UnsafePointer<CChar> {
 public func class_getSuperclass(_ type: AnyClass?) -> AnyClass? { type.flatMap { _getSuperclass($0) } }
 
 // Generic, because Selector belongs to the UIKit module.
-public func class_getInstanceMethod<S>(_ type: AnyClass?, _ name: S) -> Method? { nil }
-public func class_getClassMethod<S>(_ type: AnyClass?, _ name: S) -> Method? { nil }
+public func class_getInstanceMethod<S>(_ type: AnyClass?, _ name: S) -> Method? { noMethods(type, name); return nil }
+public func class_getClassMethod<S>(_ type: AnyClass?, _ name: S) -> Method? { noMethods(type, name); return nil }
 public func class_getMethodImplementation<S>(_ type: AnyClass?, _ name: S) -> IMP? { nil }
-@discardableResult public func class_addMethod<S>(_ type: AnyClass?, _ name: S, _ implementation: IMP, _ types: UnsafePointer<CChar>?) -> Bool { false }
+@discardableResult public func class_addMethod<S>(_ type: AnyClass?, _ name: S, _ implementation: IMP, _ types: UnsafePointer<CChar>?) -> Bool { noMethods(type, name); return false }
 @discardableResult public func class_replaceMethod<S>(_ type: AnyClass?, _ name: S, _ implementation: IMP, _ types: UnsafePointer<CChar>?) -> IMP? { nil }
 public func class_getProperty(_ type: AnyClass?, _ name: UnsafePointer<CChar>) -> objc_property_t? { nil }
 public func class_copyPropertyList(_ type: AnyClass?, _ count: UnsafeMutablePointer<UInt32>?) -> UnsafeMutablePointer<objc_property_t>? { count?.pointee = 0; return nil }
 public func class_copyMethodList(_ type: AnyClass?, _ count: UnsafeMutablePointer<UInt32>?) -> UnsafeMutablePointer<Method>? { count?.pointee = 0; return nil }
 
+/// Says once why an app's own trick with methods has no effect.
+private func noMethods<S>(_ type: AnyClass?, _ name: S) {
+    guard !(said.withLock { before in defer { before = true }; return before }) else { return }
+    FileHandle.standardError.write(Data("tapsim: this app looks up \(type.map { "\($0)" } ?? "nil").\(name) to add or swap methods while it runs. Swift on Linux can't do that, so such methods stay as they are.\n".utf8))
+}
+private let said = Mutex(false)
 // Nobody can have a method to pass to these.
 public func method_getImplementation(_ method: Method) -> IMP { IMP(object: NSNull(), name: "") }
 public func method_getTypeEncoding(_ method: Method) -> UnsafePointer<CChar>? { nil }

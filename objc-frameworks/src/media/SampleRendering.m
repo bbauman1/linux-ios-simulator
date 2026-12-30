@@ -289,9 +289,17 @@ static void Follow(id r, CMTimebaseRef t) { if ([r isKindOfClass:AVSampleBufferA
   __weak AVSampleBufferRenderSynchronizer *weak = self;
   dispatch_source_set_event_handler(t, ^{ AVSampleBufferRenderSynchronizer *me = weak; if (me.rate != 0) b(me.currentTime); });
   dispatch_resume(t);
+#if OS_OBJECT_USE_OBJC  // the custom Swift compiler's libdispatch
+  return t;
+#else
   return (__bridge_transfer id)(void *)t;
+#endif
 }
+#if OS_OBJECT_USE_OBJC
+- (void)removeTimeObserver:(id)o { dispatch_source_cancel(o); }
+#else
 - (void)removeTimeObserver:(id)o { dispatch_source_cancel((__bridge dispatch_source_t)o); }
+#endif
 @end
 
 Boolean VTIsHardwareDecodeSupported(CMVideoCodecType c) { return false; }

@@ -324,3 +324,16 @@ CGImageRef SIMPixelBufferImage(CVPixelBufferRef b) {
 - (NSArray *)featuresInImage:(CIImage *)i { return @[]; }
 - (NSArray *)featuresInImage:(CIImage *)i options:(NSDictionary *)o { return @[]; }
 @end
+
+@implementation UIImage (UIImageFromCoreImage)
++ (UIImage *)imageWithCIImage:(CIImage *)i { return [self imageWithCIImage:i scale:1 orientation:UIImageOrientationUp]; }
++ (UIImage *)imageWithCIImage:(CIImage *)i scale:(CGFloat)s orientation:(UIImageOrientation)o {
+  CGImageRef drawn = i ? [[CIContext context] createCGImage:i fromRect:i.extent] : NULL;
+  if (!drawn) return nil;
+  UIImage *made = [UIImage imageWithCGImage:drawn scale:s orientation:o];
+  CGImageRelease(drawn);
+  return made;
+}
+- (instancetype)initWithCIImage:(CIImage *)i { return (id)[UIImage imageWithCIImage:i]; }
+- (instancetype)initWithCIImage:(CIImage *)i scale:(CGFloat)s orientation:(UIImageOrientation)o { return (id)[UIImage imageWithCIImage:i scale:s orientation:o]; }
+@end

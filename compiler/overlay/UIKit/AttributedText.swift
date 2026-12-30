@@ -38,6 +38,7 @@ func _dictionary(_ c: AttributeContainer) -> [NSAttributedString.Key: Any] {
     d[.baselineOffset] = c[_U.BaselineOffsetAttribute.self]
     d[.paragraphStyle] = c[_U.ParagraphStyleAttribute.self]
     d[_link] = c[AttributeScopes.FoundationAttributes.LinkAttribute.self]
+    d[.languageIdentifier] = c[AttributeScopes.FoundationAttributes.LanguageIdentifierAttribute.self]
     return d
 }
 func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
@@ -53,6 +54,7 @@ func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
     c[_U.BaselineOffsetAttribute.self] = number(.baselineOffset)
     c[_U.ParagraphStyleAttribute.self] = d[.paragraphStyle] as? NSParagraphStyle
     c[AttributeScopes.FoundationAttributes.LinkAttribute.self] = d[_link] as? URL
+    c[AttributeScopes.FoundationAttributes.LanguageIdentifierAttribute.self] = d[.languageIdentifier] as? String
     return c
 }
 // Foundation's AttributedStrings.swift looks these up when an app has UIKit.

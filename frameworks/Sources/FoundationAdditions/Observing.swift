@@ -17,6 +17,7 @@ public struct NSKeyValueChangeKey: RawRepresentable, Hashable, Sendable {
   public init(rawValue: String) { self.rawValue = rawValue }
   public static let kindKey = Self(rawValue: "kind"), newKey = Self(rawValue: "new"), oldKey = Self(rawValue: "old"), indexesKey = Self(rawValue: "indexes"), notificationIsPriorKey = Self(rawValue: "notificationIsPrior")
 }
+public enum NSKeyValueChange: UInt, Sendable { case setting = 1, insertion, removal, replacement }
 public struct NSKeyValueObservedChange<Value> {
   public let newValue: Value?, oldValue: Value?
   public let isPrior = false

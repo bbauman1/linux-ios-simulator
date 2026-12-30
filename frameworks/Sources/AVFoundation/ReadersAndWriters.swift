@@ -84,7 +84,10 @@ open class AVAssetReaderOutput: NSObject, @unchecked Sendable {
 open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
   public let track: AVAssetTrack, outputSettings: [String: Any]?
   open var audioTimePitchAlgorithm = AVAudioTimePitchAlgorithm.spectral
-  private let kind: Kind, size: (Int, Int), sound: AudioStreamBasicDescription
+  private let kind: Kind, sound: AudioStreamBasicDescription
+  private var size: (Int, Int)
+  // What the composition outputs below ask for
+  fileprivate var composition: AVVideoComposition?, mix: AVAudioMix?, others: [AVAssetTrack] = []
   private var process: Process?, out: FileHandle?, times: [Double] = [], next = 0, from = 0.0
   private let lock = NSLock()
   override open var mediaType: AVMediaType { track.mediaType }
@@ -110,10 +113,26 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     if video {
       times = Self.frameTimes(url, index).filter { $0 >= start - 1e-6 && $0 < end - 1e-6 }
       let scale = "scale=\(size.0):\(size.1):out_range=" + (kind.full ? "full" : "limited")
-      a += ["-vf", ((range.isEmpty ? [] : ["trim=" + range.joined(separator: ":")]) + [scale]).joined(separator: ","), "-fps_mode", "passthrough", "-pix_fmt", kind.name] + ["-f", "rawvideo", "pipe:1"]
+      var steps: [String] = [], filter = scale
+      if let composition {
+        if outputSettings?[kCVPixelBufferWidthKey as String] == nil { size = (Int(composition.renderSize.width), Int(composition.renderSize.height)); filter = "scale=\(size.0):\(size.1):out_range=" + (kind.full ? "full" : "limited") }
+        steps = composition.filters(track)
+        // Frames come at a steady rate then, which frame() counts from the first.
+        if composition.frameDuration.isNumeric, composition.frameDuration.value > 0 { times = Array(times.prefix(1)) }
+      }
+      a += ["-vf", ((range.isEmpty ? [] : ["trim=" + range.joined(separator: ":")]) + steps + [filter]).joined(separator: ","), "-fps_mode", "passthrough", "-pix_fmt", kind.name] + ["-f", "rawvideo", "pipe:1"]
     } else {
       guard mediaType == .audio else { return false }
-      if !range.isEmpty { a += ["-af", "atrim=" + range.joined(separator: ":")] }
+      func steps(_ t: AVAssetTrack) -> String {
+        ((range.isEmpty ? [] : ["atrim=" + range.joined(separator: ":")]) + (mix?.inputParameters.first { $0.trackID == t.trackID }?.expression.map { ["volume='\($0)':eval=frame"] } ?? [])).joined(separator: ",")
+      }
+      if others.isEmpty {
+        if !steps(track).isEmpty { a += ["-af", steps(track)] }
+      } else {
+        let all = [track] + others, parts = all.enumerated().map { i, t in "[0:\(t.trackID - 1)]" + (steps(t).isEmpty ? "anull" : steps(t)) + "[s\(i)]" }
+        a.removeLast(2)
+        a += ["-filter_complex", parts.joined(separator: ";") + ";" + all.indices.map { "[s\($0)]" }.joined() + "amix=inputs=\(all.count):normalize=0[mixed]", "-map", "[mixed]"]
+      }
       let float = sound.mFormatFlags & kAudioFormatFlagIsFloat != 0
       a += ["-ac", String(sound.mChannelsPerFrame), "-ar", String(Int(sound.mSampleRate)), "-f", float ? "f32le" : "s\(sound.mBitsPerChannel)le", "pipe:1"]
     }
@@ -135,7 +154,7 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     var made: CVPixelBuffer?
     guard CVPixelBufferCreate(nil, size.0, size.1, kind.type, nil, &made) == kCVReturnSuccess, let b = made else { return nil }
     data.withUnsafeMutableBytes { kind.copy(b, $0.baseAddress!, into: true) }
-    let step = track.nominalFrameRate > 0 ? 1 / Double(track.nominalFrameRate) : 1 / 30.0
+    let steady = composition?.frameDuration, step = steady.map { $0.isNumeric && $0.value > 0 } == true ? steady!.seconds : track.nominalFrameRate > 0 ? 1 / Double(track.nominalFrameRate) : 1 / 30.0
     let at = next < times.count ? times[next] : (times.last ?? from) + Double(next - max(0, times.count - 1)) * step
     let length = next + 1 < times.count ? times[next + 1] - at : step
     next += 1
@@ -158,6 +177,43 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     next += have
     return try? CMSampleBuffer(dataBuffer: block, formatDescription: format, numSamples: have, sampleTimings: [CMSampleTimingInfo(duration: CMTime(value: 1, timescale: rate), presentationTimeStamp: at, decodeTimeStamp: .invalid)], sampleSizes: [size])
   }
+}
+
+/// The video tracks as a composition arranges them. Only the first track is drawn, and without a composition it is upright.
+open class AVAssetReaderVideoCompositionOutput: AVAssetReaderOutput, @unchecked Sendable {
+  public let videoTracks: [AVAssetTrack], videoSettings: [String: Any]?
+  open var videoComposition: AVVideoComposition?
+  private let inner: AVAssetReaderTrackOutput
+  public init(videoTracks: [AVAssetTrack], videoSettings: [String: Any]?) {
+    precondition(!videoTracks.isEmpty, "AVAssetReaderVideoCompositionOutput needs a video track")
+    self.videoTracks = videoTracks; self.videoSettings = videoSettings; inner = AVAssetReaderTrackOutput(track: videoTracks[0], outputSettings: videoSettings)
+  }
+  override fileprivate var isDone: Bool { get { inner.isDone } set {} }
+  override fileprivate func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool {
+    inner.reader = reader
+    inner.composition = videoComposition ?? videoTracks[0].asset.map { AVVideoComposition(propertiesOf: $0) }
+    return inner.begin(url, start, end)
+  }
+  override fileprivate func stop() { inner.stop() }
+  override open func copyNextSampleBuffer() -> CMSampleBuffer? { inner.copyNextSampleBuffer() }
+}
+/// The sound of all tracks together, with the volumes of a mix
+open class AVAssetReaderAudioMixOutput: AVAssetReaderOutput, @unchecked Sendable {
+  public let audioTracks: [AVAssetTrack], audioSettings: [String: Any]?
+  open var audioMix: AVAudioMix?, audioTimePitchAlgorithm = AVAudioTimePitchAlgorithm.spectral
+  private let inner: AVAssetReaderTrackOutput
+  override open var mediaType: AVMediaType { .audio }
+  public init(audioTracks: [AVAssetTrack], audioSettings: [String: Any]?) {
+    precondition(!audioTracks.isEmpty, "AVAssetReaderAudioMixOutput needs an audio track")
+    self.audioTracks = audioTracks; self.audioSettings = audioSettings; inner = AVAssetReaderTrackOutput(track: audioTracks[0], outputSettings: audioSettings)
+  }
+  override fileprivate var isDone: Bool { get { inner.isDone } set {} }
+  override fileprivate func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool {
+    inner.reader = reader; inner.mix = audioMix; inner.others = Array(audioTracks.dropFirst())
+    return inner.begin(url, start, end)
+  }
+  override fileprivate func stop() { inner.stop() }
+  override open func copyNextSampleBuffer() -> CMSampleBuffer? { inner.copyNextSampleBuffer() }
 }
 
 // MARK: Writing

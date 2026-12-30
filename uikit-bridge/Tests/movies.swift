@@ -57,6 +57,26 @@ import UIKit
     let part = try AVAssetReader(asset: asset), some = AVAssetReaderTrackOutput(track: tracks[0], outputSettings: nil); part.timeRange = CMTimeRange(start: CMTime(seconds: 0.5, preferredTimescale: 600), duration: CMTime(seconds: 0.25, preferredTimescale: 600)); part.add(some); precondition(part.startReading())
     let first = some.copyNextSampleBuffer()!; var n = 1; while some.copyNextSampleBuffer() != nil { n += 1 }
     precondition(n == 5 && abs(first.presentationTimeStamp.seconds - 0.5) < 0.002 && CVPixelBufferGetPixelFormatType(first.imageBuffer!) == kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, "\(n) \(first.presentationTimeStamp.seconds)")
+    // Turned upright at ten frames a second, and the sound at half its volume, then twice the track at a quarter
+    let arranged = try AVAssetReader(asset: asset), upright = AVAssetReaderVideoCompositionOutput(videoTracks: [tracks[0]], videoSettings: [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA])
+    let composition = AVMutableVideoComposition(), all = AVMutableVideoCompositionInstruction(), layer = AVMutableVideoCompositionLayerInstruction(assetTrack: tracks[0])
+    composition.renderSize = CGSize(width: 100, height: 128); composition.frameDuration = CMTime(value: 1, timescale: 10)
+    layer.setTransform(CGAffineTransform(rotationAngle: .pi / 2).concatenating(CGAffineTransform(translationX: 96, y: 0)), at: .zero)
+    all.timeRange = CMTimeRange(start: .zero, duration: asset.duration); all.layerInstructions = [layer]; composition.instructions = [all]; upright.videoComposition = composition
+    let params = AVMutableAudioMixInputParameters(track: tracks[1]), quiet = AVMutableAudioMix(); params.setVolume(0.5, at: .zero); quiet.inputParameters = [params]
+    let mixed = AVAssetReaderAudioMixOutput(audioTracks: [tracks[1], tracks[1]], audioSettings: nil); mixed.audioMix = quiet
+    arranged.add(upright); arranged.add(mixed); precondition(arranged.startReading())
+    var shown: [Double] = []
+    while let s = upright.copyNextSampleBuffer() {
+      shown.append(s.presentationTimeStamp.seconds); let b = s.imageBuffer!; precondition(CVPixelBufferGetWidth(b) == 100 && CVPixelBufferGetHeight(b) == 128)
+      CVPixelBufferLockBaseAddress(b, .readOnly); defer { CVPixelBufferUnlockBaseAddress(b, .readOnly) }
+      let p = CVPixelBufferGetBaseAddress(b)!.assumingMemoryBound(to: UInt8.self), row = CVPixelBufferGetBytesPerRow(b)
+      precondition(p[100 * row + 48 * 4 + 2] > 240 && p[30 * row + 48 * 4 + 2] < 15 && p[100 * row + 98 * 4 + 2] < 15, "red below, black at the right")
+    }
+    precondition((12...14).contains(shown.count) && zip(shown, shown.dropFirst()).allSatisfy { abs($1 - $0 - 0.1) < 0.002 }, "\(shown)")
+    var peak = 0
+    while let s = mixed.copyNextSampleBuffer() { let b = s.dataBuffer!; var v = [Int16](repeating: 0, count: b.dataLength / 2); _ = CMBlockBufferCopyDataBytes(b, atOffset: 0, dataLength: b.dataLength, destination: &v); peak = max(peak, v.map { abs(Int($0)) }.max() ?? 0) }
+    precondition(abs(Double(peak) / 32768 - 0.5) < 0.1 && arranged.status == .completed, "\(peak)")
     // Errors
     let again = try AVAssetWriter(outputURL: url, fileType: .mov); precondition(!again.startWriting() && again.status == .failed && (again.error as? AVError)?.code == .fileAlreadyExists)
     let stopped = FileManager.default.temporaryDirectory.appendingPathComponent("stopped.mp4"), third = try AVAssetWriter(url: stopped, fileType: .mp4), input = AVAssetWriterInput(mediaType: .video, outputSettings: nil); third.add(input); _ = third.startWriting(); third.startSession(atSourceTime: .zero); third.cancelWriting()

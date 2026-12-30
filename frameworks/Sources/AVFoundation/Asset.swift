@@ -352,6 +352,8 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
   public enum Status: Int, Sendable { case unknown, waiting, exporting, completed, failed, cancelled }
   public let asset: AVAsset, presetName: String
   open var outputURL: URL?, outputFileType: AVFileType?, shouldOptimizeForNetworkUse = false, timeRange = CMTimeRange(start: .zero, duration: .positiveInfinity), metadata: [AVMetadataItem]?, fileLengthLimit: Int64 = 0
+  /// Kept, but not followed.
+  open var videoComposition: AVVideoComposition?, audioMix: AVAudioMix?
   open private(set) var status = Status.unknown { didSet { changed() } }
   open private(set) var progress: Float = 0
   open private(set) var error: (any Error)?

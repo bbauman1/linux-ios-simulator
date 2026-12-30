@@ -87,6 +87,7 @@ CFDataRef CFDataCreate(CFAllocatorRef a, const UInt8 *b, CFIndex n) { return (CF
 CFMutableDataRef CFDataCreateMutable(CFAllocatorRef a, CFIndex n) { return (CFMutableDataRef)[[NSMutableData alloc] init]; }
 CFIndex CFDataGetLength(CFDataRef d) { return [(NSData *)d length]; }
 const UInt8 *CFDataGetBytePtr(CFDataRef d) { return [(NSData *)d bytes]; }
+void CFDataGetBytes(CFDataRef d, CFRange r, UInt8 *to) { [(NSData *)d getBytes:to range:NSMakeRange(r.location, r.length)]; }
 UInt8 *CFDataGetMutableBytePtr(CFMutableDataRef d) { return [(NSMutableData *)d mutableBytes]; }
 void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *b, CFIndex n) { [(NSMutableData *)d appendBytes:b length:n]; }
 

@@ -51,6 +51,10 @@ public struct URLError: Error, CustomNSError, Hashable, _ObjectiveCBridgeableErr
 extension URLError.Code {
   public static var unknown: Self { Self(rawValue: -1) }
   public static var cancelled: Self { Self(rawValue: -999) }
+  public static var backgroundSessionRequiresSharedContainer: Self { Self(rawValue: -995) }
+  public static var backgroundSessionInUseByAnotherProcess: Self { Self(rawValue: -996) }
+  public static var backgroundSessionWasDisconnected: Self { Self(rawValue: -997) }
+  public static var appTransportSecurityRequiresSecureConnection: Self { Self(rawValue: -1022) }
   public static var badURL: Self { Self(rawValue: -1000) }
   public static var timedOut: Self { Self(rawValue: -1001) }
   public static var unsupportedURL: Self { Self(rawValue: -1002) }
@@ -97,6 +101,10 @@ extension URLError.Code {
 extension URLError {
   public static var unknown: Code { .unknown }
   public static var cancelled: Code { .cancelled }
+  public static var backgroundSessionRequiresSharedContainer: Code { .backgroundSessionRequiresSharedContainer }
+  public static var backgroundSessionInUseByAnotherProcess: Code { .backgroundSessionInUseByAnotherProcess }
+  public static var backgroundSessionWasDisconnected: Code { .backgroundSessionWasDisconnected }
+  public static var appTransportSecurityRequiresSecureConnection: Code { .appTransportSecurityRequiresSecureConnection }
   public static var badURL: Code { .badURL }
   public static var timedOut: Code { .timedOut }
   public static var unsupportedURL: Code { .unsupportedURL }

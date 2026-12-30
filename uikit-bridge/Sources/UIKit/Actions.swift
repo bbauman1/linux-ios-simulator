@@ -67,6 +67,7 @@ extension NSObject {
 extension UIApplication {
     /// Libraries that may be part of an app extension ask for the shared application by name.
     public static func value(forKey key: String) -> Any? { ["sharedApplication", "shared"].contains(key) ? shared : nil }
+    public static func value(forKeyPath key: String) -> Any? { value(forKey: key) }
 }
 /// The source rewriter turns function pointer types that take an object and a selector into closures.
 public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {

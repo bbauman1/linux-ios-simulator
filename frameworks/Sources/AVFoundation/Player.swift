@@ -3,10 +3,10 @@ internal import SimSound
 
 // A player with a clock of its own. It shows frames in its layers and plays the sound that belongs to them.
 
-/// Volumes per track. Nothing sets them here.
-open class AVAudioMix: NSObject, @unchecked Sendable {}
 open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   public enum Status: Int, Sendable { case unknown, readyToPlay, failed }
+  /// Kept, but the player doesn't follow them.
+  open var videoComposition: AVVideoComposition?, audioMix: AVAudioMix?
   public static let didPlayToEndTimeNotification = Notification.Name("AVPlayerItemDidPlayToEndTimeNotification")
   public static let failedToPlayToEndTimeNotification = Notification.Name("AVPlayerItemFailedToPlayToEndTimeNotification")
   public static let playbackStalledNotification = Notification.Name("AVPlayerItemPlaybackStalledNotification")

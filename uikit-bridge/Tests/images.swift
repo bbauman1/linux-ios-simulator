@@ -9,6 +9,10 @@ struct Badge: View { var body: some View { Color.red.frame(width: 40, height: 40
         return Array(data[at..<at + 4])
     }
     @MainActor static func main() {
+        // default() and preferred() give the class that they are called on
+        let format = UIGraphicsImageRendererFormat.default(); format.scale = 1
+        let page = UIGraphicsPDFRendererFormat.preferred(); page.documentInfo = ["Title": "Badge"]
+        guard UIGraphicsImageRenderer(size: CGSize(width: 7, height: 7), format: format).image(actions: { _ in }).cgImage!.width == 7 else { fatalError("The renderer ignores its format") }
         for way in ["hierarchy", "layer", "layer, measured", "layer, laid out"] {
             let view = UIHostingController(rootView: Badge()).view!
             view.backgroundColor = .clear

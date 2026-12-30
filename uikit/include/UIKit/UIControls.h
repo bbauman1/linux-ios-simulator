@@ -93,6 +93,8 @@ typedef NS_ENUM(NSInteger, UIProgressViewStyle) { UIProgressViewStyleDefault, UI
 - (void)setProgress:(float)progress animated:(BOOL)animated;
 @property(nonatomic) UIProgressViewStyle progressViewStyle;
 @property(nullable, nonatomic, strong) UIColor *progressTintColor, *trackTintColor;
+/// The bar follows it.
+@property(nullable, nonatomic, strong) NSProgress *observedProgress;
 @end
 typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorViewStyleMedium = 100, UIActivityIndicatorViewStyleLarge = 101,
   UIActivityIndicatorViewStyleWhiteLarge = 0, UIActivityIndicatorViewStyleWhite, UIActivityIndicatorViewStyleGray };  // the older ones

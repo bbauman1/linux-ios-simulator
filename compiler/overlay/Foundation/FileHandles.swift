@@ -21,6 +21,8 @@ extension FileHandle {
     }
     return data.isEmpty && count > 0 ? nil : data
   }
+  /// GNUstep's takes an unsigned int.
+  public func readData(ofLength count: Int) -> Data { readData(ofLength: UInt32(clamping: count)) }
   public func readToEnd() throws -> Data? { try read(upToCount: .max) }
   public func write<T: DataProtocol>(contentsOf data: T) throws {
     for region in data.regions {

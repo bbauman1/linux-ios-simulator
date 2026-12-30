@@ -2,10 +2,12 @@
 @_exported import UIKit
 @_exported import Foundation
 @_exported import CoreGraphics
-@_exported import CoreImage
+#if canImport(CoreText)
 @_exported import CoreText
-@_exported import UniformTypeIdentifiers
+@_exported import CoreImage
 @_exported import UserNotifications
+#endif
+@_exported import UniformTypeIdentifiers
 import Glibc
 
 extension UIApplicationDelegate {

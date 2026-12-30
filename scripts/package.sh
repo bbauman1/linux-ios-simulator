@@ -1,6 +1,7 @@
 #!/bin/bash
 # Packs what `./tapsim setup` built into <out folder>/tapsim-linux-x86_64.tar.zst, which install.sh downloads.
 # The package has the same layout as the repo, with only the files that building and running an app needs.
+# If scripts/get-objc-compiler.sh has run, a second package holds the compiler for Objective-C and all that was built for it.
 #   scripts/package.sh [out folder] [version]
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -40,34 +41,46 @@ cp "$sim/build/simbuild/release/simbuild" "$to/.sim/build/simbuild/release/"
 cp -r viewer/{bin,src,web,package.json,package-lock.json} "$to/viewer/"
 (cd "$to/viewer" && npm ci --omit=dev --no-audit --no-fund --silent)
 cp tapsim LICENSE THIRD_PARTY.md "$to/"; mkdir -p "$to/xcode-build/runtime"; cp -r xcode-build/runtime/umbrella-headers "$to/xcode-build/runtime/"
-mkdir -p "$to/objc-frameworks"; cp -r objc-frameworks/metal "$to/objc-frameworks/"
+mkdir -p "$to/objc-frameworks"; cp -r objc-frameworks/{metal,include} "$to/objc-frameworks/"
 cp scripts/{write-toolchain,get-objc-compiler}.sh "$to/scripts/"; cp -r licenses "$to/"
 gzip -9c "$(frameworks/scripts/pdfium.sh)/licenses/rust-library.html" > "$to/licenses/pdfium-rust.html.gz"  # 2.6 MB, so not in the repo
 cp /usr/share/doc/libxml2/copyright "$to/licenses/libxml2.txt"  # its headers are in modules/uikit/libxml
 echo "$version" > "$to/VERSION"
 
 # Find libraries from where each file is, instead of from where they were built. Drop debug information.
-find "$to/.sim" -type f \( -name '*.so*' -o -perm -u+x \) | while read -r file; do
-  [ "$(head -c 4 "$file" | tail -c 3)" = ELF ] || continue
-  old=$(patchelf --print-rpath "$file") new=
-  if [[ $old == *"$sim"* ]]; then
-    IFS=: read -ra folders <<< "$old"
-    for folder in "${folders[@]}"; do
-      case $folder in
-        ''|"$sim/build/uikit"*|"$sim/modules/.new-"*) continue ;;
-        "$sim/modules/frameworks") folder=$to/.sim/modules/uikit ;;
-        "$sim"*) folder=$to/.sim${folder#"$sim"} ;;
-      esac
-      [[ $folder == '$ORIGIN'* ]] || folder="\$ORIGIN/$(realpath -m --relative-to="$(dirname "$file")" "$folder")"
-      [[ :$new: == *":$folder:"* ]] || new=${new:+$new:}$folder
-    done
-    patchelf --set-rpath "$new" "$file"
-  fi
-  strip --strip-unneeded "$file"
-done
-
-name=tapsim-linux-x86_64.tar.zst
-tar -C "$work" --owner=0 --group=0 --sort=name -c tapsim | zstd -q -T0 "-${ZSTD_LEVEL:-19}" --long=27 -f -o "$out/$name"
+tidy() { # folder, which stands for .sim or a folder in it, and that folder
+  find "$1" -type f \( -name '*.so*' -o -perm -u+x \) | while read -r file; do
+    [ "$(head -c 4 "$file" | tail -c 3)" = ELF ] || continue
+    old=$(patchelf --print-rpath "$file") new= at=$2${file#"$1"}
+    if [[ $old == *"$sim"* ]]; then
+      IFS=: read -ra folders <<< "$old"
+      for folder in "${folders[@]}"; do
+        case $folder in
+          "$sim/build/uikit/lib") [ "$2" = "$sim" ] && continue || folder=$sim/modules/uikit ;;
+          ''|"$sim/build/uikit"*|"$sim/modules/.new-"*) continue ;;
+          "$sim/modules/frameworks") folder=$sim/modules/uikit ;;
+        esac
+        [[ $folder == '$ORIGIN'* ]] || folder="\$ORIGIN/$(realpath -m -s --relative-to="$(dirname "$at")" "$folder")"
+        [[ :$new: == *":$folder:"* ]] || new=${new:+$new:}$folder
+      done
+      patchelf --set-rpath "$new" "$file"
+    fi
+    strip --strip-unneeded "$file"
+  done
+}
+pack() { # name of the package, folder in $work
+  tar -C "$work" --owner=0 --group=0 --sort=name -c "$2" | zstd -q -T0 "-${ZSTD_LEVEL:-19}" --long=27 -f -o "$out/$1"
+  (cd "$out" && sha256sum "$1" > "$1.sha256")
+  echo "$out/$1: $(du -m "$out/$1" | cut -f1) MB, $(du -sm "$work/$2" | cut -f1) MB unpacked"
+}
+tidy "$to/.sim" "$sim"
+pack tapsim-linux-x86_64.tar.zst tapsim
 cp install.sh "$out/"
-(cd "$out" && sha256sum "$name" > "$name.sha256")
-echo "$out/$name: $(du -m "$out/$name" | cut -f1) MB, $(du -sm "$to" | cut -f1) MB unpacked"
+
+[ -f "$sim/objc/toolchain.json" ] || exit 0
+objc=$work/objc; mkdir -p "$objc/frameworks"
+tar -C "$sim/objc" --exclude=sim-swift/overlay/tmp --exclude='*.swiftsourceinfo' --exclude='*.swiftdoc' -c sim-swift | tar -C "$objc" -x
+cp "$sim"/objc/frameworks/*.so "$objc/frameworks/"
+echo "$version" > "$objc/VERSION"
+tidy "$objc" "$sim/objc"
+pack tapsim-objc-linux-x86_64.tar.zst objc

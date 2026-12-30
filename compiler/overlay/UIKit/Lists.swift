@@ -30,6 +30,32 @@ extension UICollectionView {
 
 // MARK: Diffable data
 
+/// `snapshot as NSDiffableDataSourceSnapshot<String, NSManagedObjectID>`, for what a fetched results controller gives its delegate
+extension NSDiffableDataSourceSnapshot: _ObjectiveCBridgeable {
+    public func _bridgeToObjectiveC() -> NSDiffableDataSourceSnapshotReference {
+        let made = NSDiffableDataSourceSnapshotReference(); made.appendSections(withIdentifiers: sectionIdentifiers)
+        for s in sections { made.appendItems(withIdentifiers: s.items, intoSectionWithIdentifier: s.id) }
+        made.reloadSections(withIdentifiers: reloadedSectionIdentifiers); made.reloadItems(withIdentifiers: reloadedItemIdentifiers)
+        made.reconfigureItems(withIdentifiers: reconfiguredItemIdentifiers); return made
+    }
+    public static func _conditionallyBridgeFromObjectiveC(_ source: NSDiffableDataSourceSnapshotReference, result: inout Self?) -> Bool {
+        var made = Self()
+        for id in source.sectionIdentifiers {
+            guard let s = id as? SectionIdentifierType, let items = source.itemIdentifiersInSection(withIdentifier: id) as? [ItemIdentifierType] else { return false }
+            made.appendSections([s]); made.appendItems(items, toSection: s)
+        }
+        guard let sections = source.reloadedSectionIdentifiers as? [SectionIdentifierType], let items = source.reloadedItemIdentifiers as? [ItemIdentifierType],
+              let changed = source.reconfiguredItemIdentifiers as? [ItemIdentifierType] else { return false }
+        made.reloadSections(sections); made.reloadItems(items); made.reconfigureItems(changed); result = made; return true
+    }
+    public static func _forceBridgeFromObjectiveC(_ source: NSDiffableDataSourceSnapshotReference, result: inout Self?) {
+        guard _conditionallyBridgeFromObjectiveC(source, result: &result) else { fatalError("The snapshot has identifiers of other types than \(Self.self)") }
+    }
+    public static func _unconditionallyBridgeFromObjectiveC(_ source: NSDiffableDataSourceSnapshotReference?) -> Self {
+        var result: Self?; source.map { _forceBridgeFromObjectiveC($0, result: &result) }; return result ?? Self()
+    }
+}
+
 public struct NSDiffableDataSourceSnapshot<SectionIdentifierType: Hashable, ItemIdentifierType: Hashable> {
     typealias S = SectionIdentifierType
     typealias I = ItemIdentifierType
