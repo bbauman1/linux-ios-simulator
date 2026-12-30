@@ -63,7 +63,7 @@ export async function play(file: string, out: string, app: string[], device: Dev
         if (dark) continue; // the rest is only for light mode
         if (s.record) {
           clip = s.record;
-          await sim.startRecording();
+          await sim.startRecording({ touches: false }); // as in clips of Apple's simulator
         }
         if (s.stopRecord) writeFileSync(join(out, `${clip}.mp4`), (await sim.stopRecording()).video);
         if (s.copyFile) copyFileSync(join(home, "data", "Documents", s.copyFile), join(out, s.copyFile));
