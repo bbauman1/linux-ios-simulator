@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 412,
-   "branch": "xcode-build/libraries",
-   "sha": "95a5766712930102004e3f8565bddcc1ae25611f",
-   "title": "Build projects in Xcode's new format, and add what they need",
-   "since": 1798637376.2638297
-  },
-  {
    "pr": 413,
    "branch": "glass/speed",
    "sha": "423f8720f8bc2088a6566f5d952de2086a0a7f20",
@@ -85,14 +78,9 @@
    "since": 1798639850.0786693
   }
  ],
- "refused": {},
- "test": {
-  "by": "702456e0",
-  "prs": [
-   412
-  ],
-  "since": 1798640026.557964,
-  "beat": 1798640026.557964
+ "refused": {
+  "412": "setup or the test apps fail on your branch together with main at 79836b3. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 41 s\nCould not build swiftui. The end of /home/claude/lib-wt/.sim/merge/.sim/logs/swiftui.log:\n24 |     public static func buildExpression<C: AccessibilityRotorContent>(_ content: C) -> C { content }\n25 |     public static func buildBlock<C: AccessibilityRotorContent>(_ content: C) -> C { content }\n\nSwiftUI/Modifiers/AccessibilityRotors.swift:131:63: error: 'AccessibilityRotorContentBuilder' is ambiguous for type lookup in this context\n 74 | extension ForEach: AccessibilityRotorContent where Content: AccessibilityRotorContent { public var body: Never { fatalError(\"ForEach has no body\") } }\n 75 | extension Optional: AccessibilityRotorContent where Wrapped: AccessibilityRotorContent { public var body: Never { fatalError(\"Optional has no body\") } }\n 76 | @resultBuilder public struct AccessibilityRotorContentBuilder {\n    |                              `- note: found this candidate\n 77 |     public static func buildExpression<C: AccessibilityRotorContent>(_ content: C) -> C { content }\n 78 |     public static func buildBlock() -> _RotorContents { .init() }\n    :\n129 | extension ForEach where Content: AccessibilityRotorContent {\n130 |     public init(_ data: Data, @AccessibilityRotorContentBuilder content: @escaping (Data.Element) -> Content) where Data.Element: Identifiable, ID == Data.Element.ID { self.init(data: data, content: content, id: { $0.id }) }\n131 |     public init(_ data: Data, id: KeyPath<Data.Element, ID>, @AccessibilityRotorContentBuilder content: @escaping (Data.Element) -> Content) { self.init(data: data, content: content, id: { $0[keyPath: id] }) }\n    |                                                               `- error: 'AccessibilityRotorContentBuilder' is ambiguous for type lookup in this context\n132 | }\n133 | \n\nSwiftUI/Modifiers/Rotors.swift:23:30: note: found this candidate\n21 | extension ForEach: AccessibilityRotorContent where Content: AccessibilityRotorContent { public typealias Body = Never }\n22 | public struct _RotorContent: AccessibilityRotorContent { public typealias Body = Never }\n23 | @resultBuilder public struct AccessibilityRotorContentBuilder {\n   |                              `- note: found this candidate\n24 |     public static func buildExpression<C: AccessibilityRotorContent>(_ content: C) -> C { content }\n25 |     public static func buildBlock<C: AccessibilityRotorContent>(_ content: C) -> C { content }"
  },
- "limit": 1
+ "test": null,
+ "limit": null
 }
