@@ -41,6 +41,7 @@ HarfBuzz, FreeType, ICU, libpng, libjpeg-turbo, libwebp, zlib, Expat, libxml2, S
 JetBrains Mono, Liberation, DejaVu, Noto and Noto Color Emoji. Each package has its license in `/usr/share/doc/<package>/copyright`.
 `objc-frameworks/` draws OpenGL ES with [Mesa](https://www.mesa3d.org) (MIT) and links [OpenSSL](https://www.openssl.org) 3 (Apache 2.0) for
 its CommonCrypto. `setup` does not install Mesa yet.
+`frameworks/` loads the system's OpenSSL 3 for connections with TLS in Network, and Brotli (MIT) and liblzma (public domain) in Compression, if they are installed.
 The English hyphenation patterns (`hyphen-en-us`) are read from their own file while an app runs.
 
 ## In a ready-made package
