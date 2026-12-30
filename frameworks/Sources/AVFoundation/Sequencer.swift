@@ -207,8 +207,9 @@ open class AVAudioSequencer: NSObject, @unchecked Sendable {
   open private(set) lazy var tempoTrack: AVMusicTrack = { var t: MusicTrack?; _ = MusicSequenceGetTempoTrack(sequence, &t); return AVMusicTrack(t!, self) }()
   var instrument: AVAudioUnit? { engine?.attachedNodes.lazy.compactMap { $0 as? AVAudioUnitMIDIInstrument }.first }
 
-  public override init() { var s: MusicSequence?, p: MusicPlayer?; _ = NewMusicSequence(&s); _ = NewMusicPlayer(&p); sequence = s!; player = p!; super.init(); _ = MusicPlayerSetSequence(player, sequence) }
-  public convenience init(audioEngine engine: AVAudioEngine) { self.init(); self.engine = engine }
+  public override init() { (sequence, player) = Self.make(); super.init(); _ = MusicPlayerSetSequence(player, sequence) }
+  public init(audioEngine engine: AVAudioEngine) { (sequence, player) = Self.make(); self.engine = engine; super.init(); _ = MusicPlayerSetSequence(player, sequence) }
+  private static func make() -> (MusicSequence, MusicPlayer) { var s: MusicSequence?, p: MusicPlayer?; _ = NewMusicSequence(&s); _ = NewMusicPlayer(&p); return (s!, p!) }
   deinit { _ = DisposeMusicPlayer(player); _ = DisposeMusicSequence(sequence) }
 
   open var tracks: [AVMusicTrack] {

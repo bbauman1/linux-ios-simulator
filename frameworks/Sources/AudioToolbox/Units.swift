@@ -39,10 +39,16 @@ public struct ScheduledAudioFileRegion {
   }
 }
 
-private final class Component: @unchecked Sendable {
-  let about: AudioComponentDescription, name: String
-  init(_ type: OSType, _ subtype: OSType, _ name: String) { about = .init(componentType: type, componentSubType: subtype, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 2, componentFlagsMask: 0); self.name = "Apple: " + name }
-  static let all: [Component] = [
+final class Component: @unchecked Sendable {
+  let about: AudioComponentDescription, name: String, isBuiltIn: Bool
+  init(_ type: OSType, _ subtype: OSType, _ name: String) { about = .init(componentType: type, componentSubType: subtype, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 2, componentFlagsMask: 0); self.name = "Apple: " + name; isBuiltIn = true }
+  /// An app's own audio unit, from AUAudioUnit.registerSubclass
+  init(_ about: AudioComponentDescription, _ name: String) { self.about = about; self.name = name; isBuiltIn = false }
+  nonisolated(unsafe) private static var registered: [Component] = []
+  private static let guarded = NSLock()
+  static func add(_ one: Component) { guarded.withLock { registered.removeAll { $0.about.componentSubType == one.about.componentSubType && $0.about.componentType == one.about.componentType && $0.about.componentManufacturer == one.about.componentManufacturer }; registered.append(one) } }
+  static var all: [Component] { builtIn + guarded.withLock { registered } }
+  private static let builtIn: [Component] = [
     .init(kAudioUnitType_Output, kAudioUnitSubType_RemoteIO, "AURemoteIO"), .init(kAudioUnitType_Output, kAudioUnitSubType_VoiceProcessingIO, "AUVoiceProcessor"), .init(kAudioUnitType_Output, kAudioUnitSubType_GenericOutput, "GenericOutput"),
     .init(kAudioUnitType_Mixer, kAudioUnitSubType_MultiChannelMixer, "AUMultiChannelMixer"), .init(kAudioUnitType_Mixer, kAudioUnitSubType_MatrixMixer, "AUMatrixMixer"), .init(kAudioUnitType_Mixer, kAudioUnitSubType_SpatialMixer, "AUSpatialMixer"),
     .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_AUConverter, "AUConverter"), .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_Varispeed, "AUVarispeed"), .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_NewTimePitch, "AUNewPitch"), .init(kAudioUnitType_FormatConverter, kAudioUnitSubType_AUiPodTimeOther, "AUTimePitch"),

@@ -13,67 +13,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class AUAudioUnit: NSObject, @unchecked Sendable {
-  private var _inputBusses: AUAudioUnitBusArray?; open var inputBusses: AUAudioUnitBusArray { get { if let it = _inputBusses { return it }; let it: AUAudioUnitBusArray = AUAudioUnitBusArray(); _inputBusses = it; return it } set { _inputBusses = newValue } }
-  private var _outputBusses: AUAudioUnitBusArray?; open var outputBusses: AUAudioUnitBusArray { get { if let it = _outputBusses { return it }; let it: AUAudioUnitBusArray = AUAudioUnitBusArray(); _outputBusses = it; return it } set { _outputBusses = newValue } }
-  open var midiOutputBufferSizeHint: Int = 0
-  open var parameterTree: AUParameterTree? = nil
-  open var allParameterValues: Bool = false
-  open var contextName: String? = nil
-  open var supportsMPE: Bool = false
-  open var isMusicDeviceOrEffect: Bool = false
-  open var virtualMIDICableCount: Int = 0
-  open var midiOutputNames: [String] = []
-  open var fullState: [String : Any]? = nil
-  open var fullStateForDocument: [String : Any]? = nil
-  open var factoryPresets: [AUAudioUnitPreset]? = nil
-  open var currentPreset: AUAudioUnitPreset? = nil
-  open var supportsUserPresets: Bool = false
-  open var userPresets: [AUAudioUnitPreset] = []
-  open var renderResourcesAllocated: Bool = false
-  open var latency: TimeInterval = 0
-  open var tailTime: TimeInterval = 0
-  open var renderQuality: Int = 0
-  open var shouldBypassEffect: Bool = false
-  open var canProcessInPlace: Bool = false
-  open var isRenderingOffline: Bool = false
-  private var _componentDescription: AudioComponentDescription?; open var componentDescription: AudioComponentDescription { get { if let it = _componentDescription { return it }; let it: AudioComponentDescription = AudioComponentDescription(); _componentDescription = it; return it } set { _componentDescription = newValue } }
-  open var componentName: String? = nil
-  open var componentVersion: UInt32 = 0
-  open var audioUnitName: String? = nil
-  open var audioUnitShortName: String? = nil
-  open var manufacturerName: String? = nil
-  open var channelCapabilities: [NSNumber]? = nil
-  open var channelMap: [NSNumber]? = nil
-  open var canPerformInput: Bool = false
-  open var canPerformOutput: Bool = false
-  open var isInputEnabled: Bool = false
-  open var isOutputEnabled: Bool = false
-  open var deviceInputLatency: TimeInterval = 0
-  open var deviceOutputLatency: TimeInterval = 0
-  open var providesUserInterface: Bool = false
-  open var isRunning: Bool = false
-  open var isLoadedInProcess: Bool = false
-  open var migrateFromPlugin: [Any] = []
-  private var _intendedSpatialExperience: (any SpatialAudioExperience)?; open var intendedSpatialExperience: any SpatialAudioExperience { get { _intendedSpatialExperience ?? _missing() } set { _intendedSpatialExperience = newValue } }
-  public convenience init(componentDescription: AudioComponentDescription) throws { self.init(); self.componentDescription = componentDescription }
-  public convenience init(componentDescription: AudioComponentDescription, options: AudioComponentInstantiationOptions = []) throws { self.init(); self.componentDescription = componentDescription }
-  public static func instantiate(with: AudioComponentDescription, options: AudioComponentInstantiationOptions = [], completionHandler: @escaping (AUAudioUnit?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public static func registerSubclass(_ a: AnyClass, as b: AudioComponentDescription, name: String, version: UInt32) { _idle() }
-  open func setRenderResourcesAllocated(_ a: Bool) { _idle() }
-  open func parametersForOverview(withCount: Int) -> [NSNumber] { _idle(); return [] }
-  open func saveUserPreset(_ a: AUAudioUnitPreset) throws { throw _unavailable() }
-  open func deleteUserPreset(_ a: AUAudioUnitPreset) throws { throw _unavailable() }
-  open func presetState(for a: AUAudioUnitPreset) throws -> [String : Any] { throw _unavailable() }
-  open func allocateRenderResources() throws { throw _unavailable() }
-  open func deallocateRenderResources() { _idle() }
-  open func reset() { _idle() }
-  open func removeRenderObserver(_ a: Int) { _idle() }
-  open func messageChannel(for a: String) -> any AUMessageChannel { _missing("messageChannel") }
-  open func startHardware() throws { throw _unavailable() }
-  open func stopHardware() { _idle() }
-  public static func instantiate(with: AudioComponentDescription, options: AudioComponentInstantiationOptions = []) async throws -> AUAudioUnit { try await withCheckedThrowingContinuation { (done: CheckedContinuation<AUAudioUnit, any Error>) in instantiate(with: with, options: options, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-}
 public protocol AUMessageChannel {
   func callAudioUnit(_ a: [AnyHashable : Any]) -> [AnyHashable : Any]
 }
@@ -98,34 +37,6 @@ public enum AURenderEventType: UInt8, Sendable {
   case parameter = 1
   case parameterRamp = 2
   case midiEventList = 10
-}
-open class AUAudioUnitBus: NSObject, @unchecked Sendable {
-  open var isEnabled: Bool = false
-  open var name: String? = nil
-  open var index: Int = 0
-  open var busType: AUAudioUnitBusType = .input
-  private var _ownerAudioUnit: AUAudioUnit?; open var ownerAudioUnit: AUAudioUnit { get { if let it = _ownerAudioUnit { return it }; let it: AUAudioUnit = AUAudioUnit(); _ownerAudioUnit = it; return it } set { _ownerAudioUnit = newValue } }
-  open var supportedChannelLayoutTags: [NSNumber]? = nil
-  open var contextPresentationLatency: TimeInterval = 0
-  open var shouldAllocateBuffer: Bool = false
-  open var supportedChannelCounts: [NSNumber]? = nil
-}
-open class AUAudioUnitBusArray: NSObject, @unchecked Sendable {
-  open var count: Int = 0
-  open var isCountChangeable: Bool = false
-  private var _ownerAudioUnit: AUAudioUnit?; open var ownerAudioUnit: AUAudioUnit { get { if let it = _ownerAudioUnit { return it }; let it: AUAudioUnit = AUAudioUnit(); _ownerAudioUnit = it; return it } set { _ownerAudioUnit = newValue } }
-  open var busType: AUAudioUnitBusType = .input
-  public convenience init(audioUnit: AUAudioUnit, busType: AUAudioUnitBusType) { self.init(); self.busType = busType }
-  public convenience init(audioUnit: AUAudioUnit, busType: AUAudioUnitBusType, busses: [AUAudioUnitBus]) { self.init(); self.busType = busType }
-  open func setBusCount(_ a: Int) throws { throw _unavailable() }
-  open func removeObserver(fromAllBusses: NSObject, forKeyPath: String, context: UnsafeMutableRawPointer? = nil) { _idle() }
-  open func replaceBusses(_ a: [AUAudioUnitBus]) { _idle() }
-}
-open class AUAudioUnitPreset: NSObject, @unchecked Sendable {
-  open var name: String = ""
-  open var number: Int = 0
-}
-open class AUAudioUnitV2Bridge: NSObject, @unchecked Sendable {
 }
 open class AUHeadTrackingBinauralRenderer: NSObject, @unchecked Sendable {
   open var deviceUID: String? = nil
@@ -506,15 +417,6 @@ public struct AUInputSamplesInOutputCallbackStruct: @unchecked Sendable {
   public var userData: UnsafeMutableRawPointer? = nil
   init() {}
 }
-public struct AUMIDIEvent: @unchecked Sendable {
-  public var cable: UInt8 = 0
-  private var _data: (UInt8, UInt8, UInt8)?; public var data: (UInt8, UInt8, UInt8) { get { _data ?? _missing() } set { _data = newValue } }
-  public var eventType: AURenderEventType = .MIDI
-  public var length: UInt16 = 0
-  public var next: UnsafeMutablePointer<AURenderEvent>? = nil
-  public var reserved: UInt8 = 0
-  public init() {  }
-}
 public struct AUMIDIOutputCallbackStruct: @unchecked Sendable {
   public var userData: UnsafeMutableRawPointer? = nil
   init() {}
@@ -531,12 +433,6 @@ public struct AUParameterAutomationEvent: @unchecked Sendable {
   public var hostTime: UInt64 = 0, address: AUParameterAddress = 0, value: AUValue = 0
   public var eventType: AUParameterAutomationEventType = .release
   public var reserved: UInt64 = 0
-  public init() {  }
-}
-public struct AUParameterEvent: @unchecked Sendable {
-  public var eventType: AURenderEventType = .MIDI
-  public var next: UnsafeMutablePointer<AURenderEvent>? = nil
-  private var _reserved: (UInt8, UInt8, UInt8)?; public var reserved: (UInt8, UInt8, UInt8) { get { _reserved ?? _missing() } set { _reserved = newValue } }
   public init() {  }
 }
 public struct AUParameterMIDIMapping: @unchecked Sendable {
@@ -556,23 +452,6 @@ public struct AUPreset: @unchecked Sendable {
 }
 public struct AURecordedParameterEvent: @unchecked Sendable {
   public var hostTime: UInt64 = 0, address: AUParameterAddress = 0, value: AUValue = 0
-  public init() {  }
-}
-public struct AURenderEvent: @unchecked Sendable {
-  private var _MIDI: AUMIDIEvent?; public var MIDI: AUMIDIEvent { get { _MIDI ?? AUMIDIEvent() } set { _MIDI = newValue } }
-  private var _head: AURenderEventHeader?; public var head: AURenderEventHeader { get { _head ?? AURenderEventHeader() } set { _head = newValue } }
-  private var _parameter: AUParameterEvent?; public var parameter: AUParameterEvent { get { _parameter ?? AUParameterEvent() } set { _parameter = newValue } }
-  private var _MIDIEventsList: AUMIDIEventList?; public var MIDIEventsList: AUMIDIEventList { get { _MIDIEventsList ?? AUMIDIEventList() } set { _MIDIEventsList = newValue } }
-  public init() {  }
-  public init(MIDI: AUMIDIEvent) { self.MIDI = MIDI }
-  public init(MIDIEventsList: AUMIDIEventList) { self.MIDIEventsList = MIDIEventsList }
-  public init(head: AURenderEventHeader) { self.head = head }
-  public init(parameter: AUParameterEvent) { self.parameter = parameter }
-}
-public struct AURenderEventHeader: @unchecked Sendable {
-  public var eventType: AURenderEventType = .MIDI
-  public var next: UnsafeMutablePointer<AURenderEvent>? = nil
-  public var reserved: UInt8 = 0
   public init() {  }
 }
 public struct AUSamplerBankPresetData: @unchecked Sendable {
@@ -1013,13 +892,6 @@ public struct AUNodeInteraction: @unchecked Sendable {
 }
 public struct AUNodeRenderCallback: @unchecked Sendable {
   private var _cback: AURenderCallbackStruct?; public var cback: AURenderCallbackStruct { get { _cback ?? AURenderCallbackStruct() } set { _cback = newValue } }
-  public init() {  }
-}
-public struct AUMIDIEventList: @unchecked Sendable {
-  public var cable: UInt8 = 0
-  public var eventType: AURenderEventType = .MIDI
-  public var next: UnsafeMutablePointer<AURenderEvent>? = nil
-  public var reserved: UInt8 = 0
   public init() {  }
 }
 public enum AUSpatialMixerPersonalizedHRTFMode: UInt32, Sendable {
