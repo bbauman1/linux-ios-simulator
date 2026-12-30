@@ -899,6 +899,26 @@ static void glass_layers() {
     CHECK(near4(on_grey(10 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 6, 151, 255));
     CHECK(near4(on_grey(130 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 78, 223, 255));
     CHECK(near4(on_grey(235 / 255.0, {0, 136 / 255.0, 1, 1}, SR_BLEND_GLASS_TINT_LIGHT), 0, 130, 249));
+    const SrColor system_red = {1, 56 / 255.0, 60 / 255.0, 1}, dark_red = {1, 66 / 255.0, 69 / 255.0, 1}, gray = {142 / 255.0, 142 / 255.0, 147 / 255.0, 1};
+    CHECK(near4(on_grey(158 / 255.0, system_red, SR_BLEND_GLASS_TINT_LIGHT), 215, 27, 31));
+    CHECK(near4(on_grey(158 / 255.0, gray, SR_BLEND_GLASS_TINT_LIGHT), 93, 93, 99));
+    CHECK(near4(on_grey(79 / 255.0, dark_red, SR_BLEND_GLASS_TINT_DARK), 255, 115, 118));
+    CHECK(near4(on_grey(79 / 255.0, gray, SR_BLEND_GLASS_TINT_DARK), 183, 183, 188));
+    // A layer's background can do that alone. What lies on it, and a layer that fades, keep their colours.
+    {
+        const double d = 158 / 255.0;
+        SrLayer *r = box(sr_rect(0, 0, 60, 60), {d, d, d, 1}), *fill = box(sr_rect(10, 10, 40, 40), system_red, r);
+        box(sr_rect(20, 20, 10, 10), dark_red, fill);
+        sr_layer_set_number(fill, SR_BACKGROUND_BLEND_MODE, SR_BLEND_GLASS_TINT_LIGHT);
+        sr_layer_set_number(fill, SR_CORNER_RADIUS, 8);
+        Pixels q = render(r, 60, 60, 1);
+        CHECK(is(q.at(5, 5), 158, 158, 158) && is(q.at(35, 35), 255, 66, 69));
+        CHECK(std::abs(q.at(45, 30)[0] - 215) < 4 && std::abs(q.at(45, 30)[1] - 27) < 3);
+        sr_layer_set_number(fill, SR_OPACITY, 0.5);
+        q = render(r, 60, 60, 1);
+        CHECK(std::abs(q.at(45, 30)[0] - (255 + 158) / 2) < 3 && std::abs(q.at(45, 30)[1] - (56 + 158) / 2) < 3);
+        sr_release(r);
+    }
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
     CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
     CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));
@@ -1730,6 +1750,40 @@ static void two_lines_of_a_run() {
     for (int y = 1; y < 100; y++) red += near(x, y, 255, 0), blue += near(x, y, 0, 255) && !near(x, y - 1, 0, 255);
     CHECK(red > 0 && blue == 2);
     sr_release(l), sr_release(t);
+}
+static void line_patterns() {
+    // Black lines under and through letters that can't be seen, at 4 pixels a point. Lengths of dashes and gaps in points.
+    struct { int kind; std::vector<double> lengths; } kinds[] = {{SR_LINE_DOTTED, {3, 3}}, {SR_LINE_DASHED, {10, 5}}, {SR_LINE_DASH_DOT, {10, 3, 3, 3}}, {SR_LINE_DASH_DOT_DOT, {10, 3, 3, 3, 3, 3}}};
+    for (auto &k : kinds) for (bool under : {true, false}) {
+        SrText *t = sr_text_create();
+        SrTextAttributes a = sr_text_attributes_default();
+        a.color = {1, 1, 1, 0.004f};
+        (under ? a.underline : a.strikethrough) = k.kind, (under ? a.underline_color : a.strikethrough_color) = {0, 0, 0, 1};
+        SrFont *f = sr_font_create("system", 17, 400, false);
+        a.font = f;
+        // The digits have a style of their own, but the pattern goes on.
+        sr_text_append(t, "nnnn 1234 nnnn nnnn", 19, &a);
+        const SrParagraphStyle style = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &style);
+        SrContext *c = sr_context_create_bitmap(800, 120, 4);
+        sr_context_draw_text(c, l, {0, 0});
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i), sr_release(c);
+        int row = 0, most = 0;
+        for (int y = 0; y < 120; y++) { int n = 0; for (int x = 0; x < 600; x++) n += p.at(x, y)[3] > 200; if (n > most) most = n, row = y; }
+        std::vector<int> lengths;
+        for (int x = 0, last = 0; x < 600; x++) if (x && (p.at(x, row)[3] > 127) != (p.at(x - 1, row)[3] > 127)) lengths.push_back(x - last), last = x;
+        CHECK(lengths.size() > 8);
+        double unit = 0;
+        for (size_t n = 0; n < std::min<size_t>(8, lengths.size()); n++) {
+            const double want = k.lengths[n % k.lengths.size()];
+            if (!n) unit = lengths[0] / want;
+            CHECK(unit > 2.5 && unit < 5.5 && std::abs(lengths[n] - want * unit) <= 1.5 + 0.1 * want);
+        }
+        if (getenv("SHOW_LINES")) { std::printf("kind %d row %d:", k.kind, row); for (int n : lengths) std::printf(" %d", n); std::printf("\n"); }
+        sr_release(l), sr_release(t), sr_release(f);
+    }
 }
 static void heic_files() {
     auto near = [](const Pixels &p, int x, int y, int r, int g, int b, int a) {
@@ -4011,6 +4065,7 @@ int main() {
     heic_files();
     rounded_rect_order();
     two_lines_of_a_run();
+    line_patterns();
     wheels();
     paragraph_formats();
     apple_details();

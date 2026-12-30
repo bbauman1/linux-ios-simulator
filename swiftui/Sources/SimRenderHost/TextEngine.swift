@@ -222,9 +222,10 @@ final class RenderTextEngine: TextEngine {
     }
     /// `drawImage` gets the images inside the text, with their places. `cover` calls its last argument for the shape to draw,
     /// and puts the paint on that.
-    func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, cover: (Paint, () -> Void) -> Void, drawImage: @escaping (ResolvedText.InlineImage, CGRect) -> Void) {
+    func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, onGlass: Bool = false, cover: (Paint, () -> Void) -> Void, drawImage: @escaping (ResolvedText.InlineImage, CGRect) -> Void) {
         var paints: [Paint] = []
-        for run in text.runs { if let paint = run.shownPaint, !paint.isSolid, !paints.contains(paint) { paints.append(paint) } }
+        func isPlain(_ paint: Paint?) -> Bool { paint.map { $0.isSolid && !(onGlass && $0.followsGlass) } ?? true }
+        for run in text.runs { if let paint = run.shownPaint, !isPlain(paint), !paints.contains(paint) { paints.append(paint) } }
         guard !paints.isEmpty else { return draw(text, size: size, in: context, drawImage: drawImage) }
         // Emoji keep their own colors.
         let runs = text.runs.flatMap(\.withoutEmoji)
@@ -244,8 +245,8 @@ final class RenderTextEngine: TextEngine {
             }
             return part
         }
-        if let rest = only({ $0?.isSolid ?? true }) { draw(rest, size: size, in: context, drawImage: drawImage) }
-        for paint in paints { if let part = only({ $0 == paint }) { cover(paint) { draw(part, size: size, in: context, drawImage: drawImage) } } }
+        if let rest = only(isPlain) { draw(rest, size: size, in: context, drawImage: drawImage) }
+        for paint in paints { if let part = only({ $0 == paint && !isPlain($0) }) { cover(paint) { draw(part, size: size, in: context, drawImage: drawImage) } } }
     }
     private func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, drawImage: (ResolvedText.InlineImage, CGRect) -> Void) {
         let text = fitted(text, width: size.width + 0.01, height: size.height)
@@ -264,7 +265,7 @@ final class RenderTextEngine: TextEngine {
 extension CGRect { init(_ r: SrRect) { self.init(x: r.origin.x, y: r.origin.y, width: r.size.width, height: r.size.height) } }
 private extension ResolvedText.Run.Line {
     /// The engine has no lines of dashes and dots together.
-    var engineStyle: Int32 { switch pattern { case .solid: 1; case .dot: 3; case .dash, .dashDot, .dashDotDot: 4 } }
+    var engineStyle: Int32 { switch pattern { case .solid: 1; case .dot: 3; case .dash: 4; case .dashDot: 5; case .dashDotDot: 6 } }
 }
 extension SrColor {
     init(_ c: SwiftUI.Color.Resolved) { self.init(r: Double(c.red), g: Double(c.green), b: Double(c.blue), a: Double(c.opacity)) }
@@ -287,7 +288,7 @@ private extension ResolvedText {
         return text
     }
 }
-private extension ResolvedText.Run {
+extension ResolvedText.Run {
     /// Nil for a picture in its own colors.
     var shownPaint: Paint? { image == nil ? paint : image!.drawing.tint }
     var withoutEmoji: [ResolvedText.Run] {
