@@ -1,7 +1,7 @@
 import Foundation
 
 /// The keys a text field asks for.
-@_spi(Host) public enum KeyboardKind: Hashable, Sendable { case text, email, url, number, decimal, phone }
+@_spi(Host) public enum KeyboardKind: Hashable, Sendable { case text, email, url, number, decimal, phone, punctuation, twitter, web }
 /// What the focused field asks of a keyboard outside this host.
 @_spi(Host) public struct WantedKeyboard: Hashable, Sendable {
     public let kind: KeyboardKind
@@ -13,7 +13,7 @@ import Foundation
 }
 struct KeyboardTraits: Hashable {
     var kind = KeyboardKind.text, returnKey = SubmitLabel.return, capitalization = TextInputAutocapitalization.sentences
-    var isSecure = false, isMultiline = false
+    var isSecure = false, isMultiline = false, needsText = false
     /// The look of iOS 26 and later.
     var usesGlass = false
     /// While a menu is open on iOS 27, the suggestions are gone, the keyboard is lower and the letters are small.
@@ -126,7 +126,7 @@ struct KeyboardTraits: Hashable {
     func update() {
         let isOnPad = min(host.size.width, host.size.height) >= 700
         var new = showsKeyboard || showsTypingBar && isOnPad ? input?.traits() : nil
-        if isOnPad { new?.padWidth = host.size.width; new?.isBarOnly = !showsKeyboard }
+        if isOnPad { new?.padWidth = host.size.width; new?.isBarOnly = !showsKeyboard } else if let kind = new?.kind { new!.kind = kind == .web ? .url : [.punctuation, .twitter].contains(kind) ? .text : kind }
         // iOS 27.2 shows nothing while someone types on a keyboard of their own.
         if let bar = new, bar.isBarOnly, bar.usesGlass { new = nil }
         if new?.usesGlass == true { new!.isUnderMenu = !openMenus.isEmpty }
@@ -160,7 +160,7 @@ struct KeyboardTraits: Hashable {
         if shift.current != .locked { shift.set(startsCapital(after: before, traits) ? .on : .off, transaction: .current) }
     }
     private func startsCapital(after before: String, _ traits: KeyboardTraits) -> Bool {
-        if traits.isSecure || traits.kind != .text || keyboard.current?.isUnderMenu == true { return false }
+        if traits.isSecure || keyboard.current?.isUnderMenu == true { return false }
         switch traits.capitalization {
         case .never: return false
         case .characters: return true

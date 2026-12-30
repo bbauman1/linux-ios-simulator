@@ -388,7 +388,7 @@ import Foundation
         return false
     }
     @discardableResult public func longPress(at point: CGPoint) -> Bool {
-        guard let action = interactions(at: point).lazy.compactMap({ $0.interaction.isEnabled ? $0.interaction.onLongPress : nil }).first else { return false }
+        guard let action = interactions(at: point).lazy.compactMap({ $0.interaction.isEnabled ? $0.interaction.onLongPress : nil }).first else { return tap(at: point) }  // a button held down acts when the finger lifts
         action()
         update()
         return true

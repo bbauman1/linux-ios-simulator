@@ -881,7 +881,7 @@ void SIMUpdateKeyboard(void) {
     gHost->_back.frame = CGRectMake(0, accessoryHeight, screen.width, MAX(height, gHeight) - accessoryHeight);
     if (Glass()) {
       SIMGlassView *glass = (SIMGlassView *)gHost->_back;
-      glass.radius = 28; glass.bottomRadius = safe > 0 ? 62.5 : 0.01;
+      glass.radius = 28; glass.bottomRadius = safe <= 0 ? 0.01 : SIMIsPad() ? 28 : 62.5;
       glass.hidden = !keys && (!input || empty);
     } else gHost->_back.backgroundColor = !keys && (!input || empty) ? UIColor.clearColor : SIMKeyboardColor();
     if (keys && !gHost->_keyboard) { gHost->_keyboard = [_UIKBKeyboard new]; gHost->_bar = [_UIKBSuggestions new]; [gHost addSubview:gHost->_bar]; [gHost addSubview:gHost->_keyboard]; }

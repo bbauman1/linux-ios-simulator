@@ -23,7 +23,7 @@ struct KeyboardKey: Identifiable {
     var symbol: String?, text = "", fontSize: CGFloat = 25, small = ""
     var identifier: String?
     /// On an iPad: the sign above the letter, and the lower corner that the text of a special key is in: -1 for the left one.
-    var hint = "", corner = 0, hasTwoSigns = false, pad: PadKeyboard.Look?
+    var hint = "", corner = 0, hasTwoSigns = false, isFaint = false, pad: PadKeyboard.Look?
     /// From the top of the key to the text, on glass.
     var baseline: CGFloat = 27
     var id: String { "\(label) \(Int(cell.minX)) \(Int(cell.minY))" }
@@ -176,11 +176,11 @@ private struct KeyboardView: View {
     @State private var chosenPage: Int?
     /// Whether someone tapped shift, instead of a sentence beginning.
     @State private var isShifted = false
-    private var page: Int { chosenPage ?? (traits.padWidth != nil && traits.isNumeric ? 1 : 0) }
+    private var page: Int { chosenPage ?? (traits.padWidth != nil && (traits.isNumeric || traits.kind == .punctuation) ? 1 : 0) }
     @Environment(\.colorScheme) private var scheme
     var body: some View {
         let isDark = scheme == .dark, inset = editing.host.safeAreaInsets.bottom, shift = editing.shift.get(), width = editing.host.size.width
-        let keys = KeyboardKeys(traits: traits, page: page, isCapital: shift != .off, isLocked: shift == .locked, isShifted: isShifted && shift != .off, canSubmit: traits.returnKey != .search || editing.hasText.get(), width: width), usesGlass = traits.usesGlass
+        let keys = KeyboardKeys(traits: traits, page: page, isCapital: shift != .off, isLocked: shift == .locked, isShifted: isShifted && shift != .off, canSubmit: !traits.needsText || editing.hasText.get(), width: width), usesGlass = traits.usesGlass
         VStack(spacing: 0) {
             Spacer(minLength: 0)
             KeyboardBar(editing: editing, traits: traits)
@@ -188,7 +188,7 @@ private struct KeyboardView: View {
                 if traits.padWidth != nil { PadBar(editing: editing, traits: traits).frame(height: PadKeyboard.barHeight) } else if !traits.hasPad, !traits.isUnderMenu { Suggestions(editing: editing, offersPasswords: traits.isSecure || traits.kind == .email, usesGlass: usesGlass).frame(height: KeyboardMetrics.topHeight(traits)) } else { Color.clear.frame(height: KeyboardMetrics.topHeight(traits)) }
                 ZStack(alignment: .topLeading) {
                     Color.clear
-                    if usesGlass { KeyPlates(faces: keys.all.filter { $0.look == .light || $0.look == .dark }.map(\.face)) }
+                    if usesGlass { KeyPlates(faces: keys.all.filter { $0.look == .light || $0.look == .dark }.map(\.face), radius: traits.padWidth != nil ? 10 : 8) }
                     ForEach(keys.all) { key in
                         KeyView(key: key, usesGlass: usesGlass) { press(key) }.offset(x: key.cell.minX, y: key.cell.minY)
                     }
@@ -207,7 +207,7 @@ private struct KeyboardView: View {
             // The keys of an English keyboard stay in their order.
             .environment(\.layoutDirection, .leftToRight)
             .background {
-                if usesGlass { Color.clear.glassEffect(.keyboard, in: SheetShape(radius: 28, bottomRadius: inset > 0 ? 62.5 : 0, extra: 0)) } else { Color.adaptive(traits.padWidth != nil ? 0xD0D3DA : 0xD1D4D9, 0x2B2B2B) }
+                if usesGlass { Color.clear.glassEffect(.keyboard, in: SheetShape(radius: 28, bottomRadius: inset <= 0 ? 0 : traits.padWidth == nil ? 62.5 : 28, extra: 0)) } else { Color.adaptive(traits.padWidth != nil ? 0xD0D3DA : 0xD1D4D9, 0x2B2B2B) }
             }
             // Taps between the keys do not reach what is behind.
             .contentShape(Rectangle()).interactive { $0.onTap = {} }
@@ -240,10 +240,10 @@ private struct KeyboardView: View {
 }
 /// The keys that are lighter glass, in one piece because each piece needs a drawing layer of its own.
 private struct KeyPlates: View {
-    let faces: [CGRect]
+    let faces: [CGRect], radius: CGFloat
     @Environment(\.colorScheme) private var scheme
     var body: some View {
-        let path = Path { path in for face in faces { path.addRoundedRect(in: face, cornerSize: CGSize(width: 8, height: 8)) } }
+        let path = Path { path in for face in faces { path.addRoundedRect(in: face, cornerSize: CGSize(width: radius, height: radius)) } }
         if scheme == .dark { path.fill(Color(white: 0.72).opacity(0.245)) } else { path.fill(Color(white: 0.19)).blendMode(.plusLighter) }
     }
 }
