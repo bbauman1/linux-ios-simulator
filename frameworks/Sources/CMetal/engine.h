@@ -1,6 +1,7 @@
 // What the Metal module calls in the engine of objc-frameworks/. The long C arrays in its structs are clumsy in Swift, so these fill them.
 #pragma once
 #include "../../../objc-frameworks/src/MetalDraw.h"
+#include "../../../objc-frameworks/src/MetalBlocks.h"
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>

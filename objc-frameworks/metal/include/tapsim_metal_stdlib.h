@@ -20,6 +20,7 @@ typedef float2 half2; typedef float3 half3; typedef float4 half4;
 typedef int2 bool2; typedef int3 bool3; typedef int4 bool4;  // what comparing vectors gives
 #define TM_SIMD(N) typedef N##2 vector_##N##2; typedef N##3 vector_##N##3; typedef N##4 vector_##N##4; typedef N##2 simd_##N##2; typedef N##3 simd_##N##3; typedef N##4 simd_##N##4; typedef N simd_##N##1;
 TM_SIMD(float) TM_SIMD(int) TM_SIMD(uint) TM_SIMD(short) TM_SIMD(ushort) TM_SIMD(char) TM_SIMD(uchar)
+#define METAL_FUNC inline __attribute__((always_inline))
 #define M_PI_F 3.14159265358979323846f
 #define M_PI_2_F 1.57079632679489661923f
 #define M_PI_4_F 0.78539816339744830962f

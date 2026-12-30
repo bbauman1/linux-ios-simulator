@@ -111,11 +111,11 @@ part objc-runtime uikit/scripts/setup-runtime.sh objc_runtime & d=$!
 finish $a $b $c $d
 export PATH=$sim/swift/usr/bin:$PATH
 part os xcode-build/runtime/os os_modules & a=$!
-part frameworks "frameworks rendering/include objc-frameworks/src/MetalDraw.cpp objc-frameworks/src/MetalDraw.h objc-frameworks/metal" frameworks & b=$!
+part frameworks "frameworks rendering/include objc-frameworks/src/MetalDraw.cpp objc-frameworks/src/MetalDraw.h objc-frameworks/src/MetalBlocks.cpp objc-frameworks/src/MetalBlocks.h objc-frameworks/src/third_party objc-frameworks/metal" frameworks & b=$!
 part simbuild "xcode-build/Sources xcode-build/Package.swift xcode-build/Package.resolved" simbuild & c=$!
 part foundation "frameworks/patches frameworks/scripts/build-foundation.sh" foundation & d=$!
 finish $a $b $c $d
-under_swiftui="frameworks objc-frameworks/src/MetalDraw.cpp objc-frameworks/src/MetalDraw.h objc-frameworks/metal rendering/include symbols/include viewer/link swiftui"
+under_swiftui="frameworks objc-frameworks/src/MetalDraw.cpp objc-frameworks/src/MetalDraw.h objc-frameworks/src/MetalBlocks.cpp objc-frameworks/src/MetalBlocks.h objc-frameworks/src/third_party objc-frameworks/metal rendering/include symbols/include viewer/link swiftui"
 part swiftui "$under_swiftui" swiftui & a=$!
 finish $a
 part uikit "$under_swiftui uikit/include uikit/src uikit/CMakeLists.txt uikit-bridge" uikit & a=$!

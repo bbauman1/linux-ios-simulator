@@ -62,14 +62,15 @@ final class Texture: NSObject, MTLTexture, @unchecked Sendable {
   var label: String?
   let about: MTLTextureDescriptor
   let shared: UnsafeMutablePointer<TMTexture>  // what shaders see. Argument buffers hold this pointer
-  let pixel: Int
+  let pixel: Int                               // bytes of one, unpacked
+  let blocks: Blocks?                          // for compressed formats
   let owner: AnyObject?                        // whose memory it is, or nil for its own
   let bufferOffset: Int, parentRelativeLevel: Int, parentRelativeSlice: Int
   var isFramebufferOnly = false
 
   /// `memory` belongs to `owner`. Without it, the texture makes its own.
   init?(_ d: MTLTextureDescriptor, memory: UnsafeMutableRawPointer? = nil, stride: Int = 0, owner: AnyObject? = nil, offset: Int = 0) {
-    let bpp = d.pixelFormat.bytes, flat = d.textureType == .type2D || d.textureType == .typeTextureBuffer
+    let bpp = d.pixelFormat.stored.bytes, flat = d.textureType == .type2D || d.textureType == .typeTextureBuffer
     let samples = d.textureType == .type2DMultisample || d.textureType == .type2DMultisampleArray ? max(1, d.sampleCount) : 1
     let faces = d.textureType == .typeCube || d.textureType == .typeCubeArray ? 6 : 1
     guard bpp > 0 else {
@@ -89,10 +90,10 @@ final class Texture: NSObject, MTLTexture, @unchecked Sendable {
     shared = .allocate(capacity: 1)
     shared.initialize(to: TMTexture())
     for (l, p) in places.enumerated() { cm_level(shared, UInt32(l), (base + p.at).assumingMemoryBound(to: UInt8.self), UInt32(p.width), UInt32(p.height), p.stride) }
-    shared.pointee.levels = UInt32(d.mipmapLevelCount); shared.pointee.format = UInt32(d.pixelFormat.rawValue)
+    shared.pointee.levels = UInt32(d.mipmapLevelCount); shared.pointee.format = UInt32(d.pixelFormat.stored.rawValue)
     shared.pointee.slices = UInt32(slices); shared.pointee.samples = UInt32(samples); shared.pointee.depth = UInt32(d.textureType == .type3D ? d.depth : 1)
     shared.pointee.slice = size; shared.pointee.volume = d.textureType == .type3D ? 1 : 0
-    about = d.copy() as! MTLTextureDescriptor; pixel = bpp; self.owner = owner; bufferOffset = offset; parentRelativeLevel = 0; parentRelativeSlice = 0
+    about = d.copy() as! MTLTextureDescriptor; pixel = bpp; blocks = Blocks(d.pixelFormat); self.owner = owner; bufferOffset = offset; parentRelativeLevel = 0; parentRelativeSlice = 0
     super.init()
     swizzled(d.swizzle)
     if memory == nil { Device.shared.count(size * slices) }
@@ -107,9 +108,9 @@ final class Texture: NSObject, MTLTexture, @unchecked Sendable {
     shared = .allocate(capacity: 1)
     shared.initialize(to: from.pointee)
     for l in levels { cm_level(shared, UInt32(l - levels.lowerBound), cm_bytes(from, UInt32(l)) + slices.lowerBound * samples * from.pointee.slice, cm_width(from, UInt32(l)), cm_height(from, UInt32(l)), cm_stride(from, UInt32(l))) }
-    shared.pointee.levels = UInt32(levels.count); shared.pointee.format = UInt32(format.rawValue); shared.pointee.slices = UInt32(slices.count * samples)
+    shared.pointee.levels = UInt32(levels.count); shared.pointee.format = UInt32(format.stored.rawValue); shared.pointee.slices = UInt32(slices.count * samples)
     shared.pointee.depth = UInt32(d.textureType == .type3D ? d.depth : 1)
-    about = d; pixel = t.pixel; owner = t; bufferOffset = t.bufferOffset; parentRelativeLevel = levels.lowerBound; parentRelativeSlice = slices.lowerBound
+    about = d; pixel = t.pixel; blocks = Blocks(format); owner = t; bufferOffset = t.bufferOffset; parentRelativeLevel = levels.lowerBound; parentRelativeSlice = slices.lowerBound
     super.init()
     swizzled(swizzle)
   }
@@ -155,6 +156,8 @@ final class Texture: NSObject, MTLTexture, @unchecked Sendable {
     let l = UInt32(level), stride = cm_stride(shared, l)
     return UnsafeMutableRawPointer(cm_bytes(shared, l)!) + slice * shared.pointee.slice + (o.z * Int(cm_height(shared, l)) + o.y) * stride + o.x * pixel
   }
+  /// The blocks of a compressed texture aren't kept.
+  func packed() -> Bool { if blocks != nil { NSLog("tapsim: a compressed texture can't be read back") }; return blocks != nil }
   /// Between a part of the texture and other memory
   func move(_ theirs: UnsafeMutableRawPointer, stride: Int, image: Int, _ o: MTLOrigin, _ n: MTLSize, level: Int, slice: Int, in into: Bool) {
     guard holds(o, n, level: level, slice: slice) else { return NSLog("tapsim: Metal copy outside a texture of %ld x %ld", width, height) }
@@ -165,17 +168,17 @@ final class Texture: NSObject, MTLTexture, @unchecked Sendable {
       for y in 0..<n.height { if into { memmove(mine + y * own, other + y * stride, row) } else { memmove(other + y * stride, mine + y * own, row) } }
     }
   }
-  func getBytes(_ p: UnsafeMutableRawPointer, bytesPerRow: Int, bytesPerImage: Int, from r: MTLRegion, mipmapLevel l: Int, slice: Int) { move(p, stride: bytesPerRow, image: bytesPerImage, r.origin, r.size, level: l, slice: slice, in: false) }
-  func getBytes(_ p: UnsafeMutableRawPointer, bytesPerRow: Int, from r: MTLRegion, mipmapLevel l: Int) { move(p, stride: bytesPerRow, image: 0, r.origin, r.size, level: l, slice: 0, in: false) }
+  func getBytes(_ p: UnsafeMutableRawPointer, bytesPerRow: Int, bytesPerImage: Int, from r: MTLRegion, mipmapLevel l: Int, slice: Int) { if packed() { return }; move(p, stride: bytesPerRow, image: bytesPerImage, r.origin, r.size, level: l, slice: slice, in: false) }
+  func getBytes(_ p: UnsafeMutableRawPointer, bytesPerRow: Int, from r: MTLRegion, mipmapLevel l: Int) { if packed() { return }; move(p, stride: bytesPerRow, image: 0, r.origin, r.size, level: l, slice: 0, in: false) }
   func replace(region r: MTLRegion, mipmapLevel l: Int, slice: Int, withBytes p: UnsafeRawPointer, bytesPerRow: Int, bytesPerImage: Int) {
-    move(UnsafeMutableRawPointer(mutating: p), stride: bytesPerRow, image: bytesPerImage, r.origin, r.size, level: l, slice: slice, in: true)
+    fill(p, stride: bytesPerRow, image: bytesPerImage, r.origin, r.size, level: l, slice: slice)
   }
   func replace(region r: MTLRegion, mipmapLevel l: Int, withBytes p: UnsafeRawPointer, bytesPerRow: Int) { replace(region: r, mipmapLevel: l, slice: 0, withBytes: p, bytesPerRow: bytesPerRow, bytesPerImage: 0) }
 
   func makeTextureView(pixelFormat f: MTLPixelFormat) -> (any MTLTexture)? { makeTextureView(pixelFormat: f, textureType: textureType, levels: 0..<mipmapLevelCount, slices: 0..<Int(shared.pointee.slices) / sampleCount) }
   func makeTextureView(pixelFormat f: MTLPixelFormat, textureType: MTLTextureType, levels: Range<Int>, slices: Range<Int>) -> (any MTLTexture)? { makeTextureView(pixelFormat: f, textureType: textureType, levels: levels, slices: slices, swizzle: swizzle) }
   func makeTextureView(pixelFormat f: MTLPixelFormat, textureType: MTLTextureType, levels: Range<Int>, slices: Range<Int>, swizzle: MTLTextureSwizzleChannels) -> (any MTLTexture)? {
-    guard f.bytes == pixel, !levels.isEmpty, !slices.isEmpty, levels.lowerBound >= 0, levels.upperBound <= mipmapLevelCount, slices.lowerBound >= 0, slices.upperBound <= Int(shared.pointee.slices) / sampleCount else { return nil }
+    guard f.stored.bytes == pixel, (Blocks(f) == nil) == (blocks == nil), !levels.isEmpty, !slices.isEmpty, levels.lowerBound >= 0, levels.upperBound <= mipmapLevelCount, slices.lowerBound >= 0, slices.upperBound <= Int(shared.pointee.slices) / sampleCount else { return nil }
     return Texture(of: self, f, textureType, levels, slices, swizzle)
   }
   func newTextureView(with d: MTLTextureViewDescriptor) -> (any MTLTexture)? { makeTextureView(pixelFormat: d.pixelFormat, textureType: d.textureType, levels: d.levelRange, slices: d.sliceRange, swizzle: d.swizzle) }
