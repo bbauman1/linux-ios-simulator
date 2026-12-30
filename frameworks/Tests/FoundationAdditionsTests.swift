@@ -68,6 +68,13 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(text("\(1) in \(2)"), "1 item in 2 boxes", "two plurals"); same(text("\("Ann") has \(1)"), "Ann has 1 item, 100%", "positions in a plural")
     same(text("100% sure"), "100% sure", "percent alone"); same(text("100% of \(4)"), "100% of 4", "percent with a value")
     same(LocalizedStringResource("Hi \("Ann")").key, "Hi %@", "key of a resource")
+    let elsewhere: Bundle? = nil
+    same(LocalizedStringResource(.init("Hi"), table: nil, bundle: elsewhere ?? .main, comment: nil).key, "Hi", "resource in a bundle")
+    same(String(localized: "\(UInt64(7), specifier: "%03llu") \(Float(1.5), specifier: "%.2f")"), "007 1.50", "numbers with a format of their own")
+    same(URLError(URLError.Code(rawValue: NSURLErrorTimedOut)).code, .timedOut, "code from a number"); same(URLError.Code(rawValue: 7), .unknown, "unknown code")
+    var before: NSString?
+    check(Scanner(string: "ab<c").scanUpTo("<", into: &before), "scan up to"); same(before, "ab", "text before")
+    let object: NSObject = NSString(string: "text"); same(String(format: "%@ %@", object, NSNumber(value: 3)), "text 3", "objects in a format")
     let bold = AttributedString(localized: "bold", bundle: bundle)
     same(String(bold.characters), "Bold move", "Markdown in a translation"); same(bold.runs.first?.inlinePresentationIntent, .stronglyEmphasized, "bold")
   }

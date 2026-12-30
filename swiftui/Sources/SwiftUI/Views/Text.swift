@@ -182,6 +182,33 @@ public struct Text: View, Equatable, Sendable {
         text.minimumLines = env.minimumLines
         return text
     }
+    /// The words alone. Libraries that turn a Text back into a string call it, although Apple doesn't document it.
+    public func _resolveText(in environment: EnvironmentValues) -> String { resolve(in: environment).runs.map(\.string).joined() }
+}
+/// Apple's SwiftUI is two modules, and some code names the lower one, as in `SwiftUICore.EnvironmentValues`.
+public enum SwiftUICore {
+    public typealias View = SwiftUI.View
+    public typealias ViewModifier = SwiftUI.ViewModifier
+    public typealias EnvironmentValues = SwiftUI.EnvironmentValues
+    public typealias EnvironmentKey = SwiftUI.EnvironmentKey
+    public typealias Environment = SwiftUI.Environment
+    public typealias Binding = SwiftUI.Binding
+    public typealias State = SwiftUI.State
+    public typealias Text = SwiftUI.Text
+    public typealias Image = SwiftUI.Image
+    public typealias Font = SwiftUI.Font
+    public typealias Color = SwiftUI.Color
+    public typealias Shape = SwiftUI.Shape
+    public typealias ShapeStyle = SwiftUI.ShapeStyle
+    public typealias Alignment = SwiftUI.Alignment
+    public typealias HorizontalAlignment = SwiftUI.HorizontalAlignment
+    public typealias VerticalAlignment = SwiftUI.VerticalAlignment
+    public typealias EdgeInsets = SwiftUI.EdgeInsets
+    public typealias Edge = SwiftUI.Edge
+    public typealias Animation = SwiftUI.Animation
+    public typealias Transaction = SwiftUI.Transaction
+    public typealias GeometryProxy = SwiftUI.GeometryProxy
+    public typealias ColorScheme = SwiftUI.ColorScheme
 }
 private struct TextModifiersKey: EnvironmentKey { static var defaultValue: [Text.Modifier] { [] } }
 extension EnvironmentValues { var textModifiers: [Text.Modifier] { get { self[TextModifiersKey.self] } set { self[TextModifiersKey.self] = newValue } } }

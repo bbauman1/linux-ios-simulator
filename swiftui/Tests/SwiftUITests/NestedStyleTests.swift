@@ -25,6 +25,9 @@ private struct Framed: LabeledContentStyle { func makeBody(configuration: Config
         #expect(words(LabeledContent("Name", value: "Ann").labeledContentStyle(Framed()).labeledContentStyle(Above())) == ["frame", "Ann", "Name"])
         #expect(words(LabeledContent("Name", value: "Ann").labeledContentStyle(Framed())) == ["frame", "Name", "Ann"])
     }
+    @Test func textsTurnBackIntoStrings() {
+        #expect((Text("One ") + Text(2.formatted())).bold()._resolveText(in: SwiftUICore.EnvironmentValues()) == "One 2")
+    }
     @Test func rolesNameButtons() { #expect(words(Button(role: .cancel) {}) == ["Cancel"]) }
     @Test func titlesMakeRoomForButtons() throws {
         func bar(_ trailing: String) throws -> (title: [Double], button: [Double], width: Double) {

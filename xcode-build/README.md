@@ -61,6 +61,10 @@ in the folder that the last line names, beside the attachments that the tests ad
 SwiftPM fetches packages and reads their manifests. Manifests are compiled as if on macOS, where Xcode runs them, because some
 refuse to work on Linux or describe other targets there. One that only compiles as Linux is read that way.
 
+Build tool plugins of package targets run as they do with SwiftPM: the plugin is compiled for this machine and asked for its
+commands while the build is planned, and the programs that it uses are built first. Like macros, they are the package's own
+code, and nothing keeps them inside a sandbox. Prebuild commands run before every build.
+
 ## CocoaPods
 
 Run `pod install`, then build the `.xcworkspace` as usual. CocoaPods works on Linux; it needs Ruby, git and rsync.
@@ -208,7 +212,7 @@ the build. These modules are compiled whole after a change, because one file's r
 
 These are reported as warnings when a project uses them: Core Data mapping
 models, generated Objective-C classes for Core Data,
-custom build rules, build tool plugins, `.embedInCode` resources and binary-only frameworks.
+custom build rules, build tool plugins of an Xcode target or with a binary tool, `.embedInCode` resources and binary-only frameworks.
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
 script and `--scripts none` runs none.

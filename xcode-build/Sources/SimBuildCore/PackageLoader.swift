@@ -48,6 +48,9 @@ final class PackageLoader {
     private var products: [String: [Product]] = [:]
     private var pending: [(target: BuildTarget, package: String, dependency: [String: Any])] = []
     private var identityByName: [String: String] = [:]
+    private var pluginProducts: [String: [Product]] = [:]
+    private var pluginTools: [(plugin: String, package: String, dependency: [String: Any])] = []
+    private var pluginUses: [(target: BuildTarget, package: String, use: [String: Any])] = []
 
     init(graph: BuildGraph, options: LoadOptions) {
         self.graph = graph
@@ -90,6 +93,8 @@ final class PackageLoader {
             addPackage(manifest.identity, at: manifest.path, manifest.json, includeTests: own.contains(manifest.path))
         }
         for entry in pending { connect(entry.target, package: entry.package, entry.dependency) }
+        for entry in pluginTools { connectTool(entry.plugin, package: entry.package, entry.dependency) }
+        for entry in pluginUses { connectPlugin(entry.target, package: entry.package, entry.use) }
     }
 
     /// Targets behind a product, for a project that uses it.
@@ -307,13 +312,17 @@ final class PackageLoader {
         for product in json["products"] as? [[String: Any]] ?? [] {
             guard let name = product["name"] as? String else { continue }
             let kind = (product["type"] as? [String: Any])?.keys.first ?? "library"
-            if kind == "plugin" { continue }
             let targets = (product["targets"] as? [String] ?? []).map { targetID(identity, $0) }
-            products[name, default: []].append(Product(package: identity, kind: kind, targets: targets))
+            let entry = Product(package: identity, kind: kind, targets: targets)
+            if kind == "plugin" { pluginProducts[name, default: []].append(entry) } else { products[name, default: []].append(entry) }
         }
         for target in json["targets"] as? [[String: Any]] ?? [] where includeTests || target["type"] as? String != "test" {
-            addTarget(target, identity: identity, packageName: packageName, directory: directory, package: json, traits: traits)
+            if target["type"] as? String == "plugin" { addPlugin(target, identity: identity, directory: directory, package: json) }
+            else { addTarget(target, identity: identity, packageName: packageName, directory: directory, package: json, traits: traits) }
         }
+        let own = Set((json["targets"] as? [[String: Any]] ?? []).compactMap { $0["name"] as? String }.map { targetID(identity, $0) })
+        graph.packages[identity] = PackageSummary(identity: identity, name: packageName, directory: directory, toolsVersion: Self.toolsVersion(json),
+                                                  targets: graph.order.filter(own.contains))
     }
 
     private func enabledTraits(_ json: [String: Any]) -> Set<String> {
@@ -357,7 +366,7 @@ final class PackageLoader {
         default: return
         }
 
-        let toolsVersion = (package["toolsVersion"] as? [String: Any])?["_version"] as? String ?? "5.0"
+        let toolsVersion = Self.toolsVersion(package)
         let languages = package["swiftLanguageVersions"] as? [String] ?? []
         let major = Int(toolsVersion.split(separator: ".").first ?? "5") ?? 5
         let language = languages.filter { ["4", "4.2", "5", "6"].contains($0) }.max() ?? (major >= 6 ? "6" : "5")
@@ -437,13 +446,26 @@ final class PackageLoader {
             addFiles(json, root: root, toolsVersion: toolsVersion, to: target)
         }
         graph.add(target)
-        if !(json["pluginUsages"] as? [Any] ?? []).isEmpty {
-            graph.diagnostics.warn("package target '\(name)' uses a build tool plugin, which is not run", path: directory)
-        }
+        for use in json["pluginUsages"] as? [[String: Any]] ?? [] { pluginUses.append((target, identity, use)) }
         for dependency in json["dependencies"] as? [[String: Any]] ?? [] {
             guard let list = dependency.values.first as? [Any], applies(list.last, to: identity, traits: traits) else { continue }
             pending.append((target, identity, dependency))
         }
+    }
+
+    private static func toolsVersion(_ package: [String: Any]) -> String {
+        (package["toolsVersion"] as? [String: Any])?["_version"] as? String ?? "5.0"
+    }
+
+    private func addPlugin(_ json: [String: Any], identity: String, directory: String, package: [String: Any]) {
+        guard let name = json["name"] as? String, (json["pluginCapability"] as? [String: Any])?.keys.contains("buildTool") == true else { return }
+        let root = absolute(json["path"] as? String ?? "Plugins/" + name, relativeTo: directory)
+        let excluded = (json["exclude"] as? [String] ?? []).map(standardize)
+        let sources = Files.walk(root, skip: { path in excluded.contains { path == $0 || path.hasPrefix($0 + "/") } }).filter { $0.pathExtension == "swift" }
+        guard !sources.isEmpty else { return }
+        let id = targetID(identity, name)
+        graph.plugins[id] = BuildToolPlugin(id: id, name: name, sources: sources.map { root.appending(path: $0) }, toolsVersion: Self.toolsVersion(package))
+        for dependency in json["dependencies"] as? [[String: Any]] ?? [] { pluginTools.append((id, identity, dependency)) }
     }
 
     private func settingQuote(_ word: String) -> String {
@@ -497,6 +519,9 @@ final class PackageLoader {
         var publicFiles: [String] = []
         for path in Files.walk(root, skip: { path in excluded.contains { inside(path, $0) } }) {
             let full = root.appending(path: path)
+            defer {
+                if ![target.sources.last?.path, target.headers.last?.path, target.resources.last?.path].contains(full) { target.otherFiles.append(full) }
+            }
             let role = fileRole(path)
             let rule = rules.filter { inside(path, $0.path) }.max { $0.path.count < $1.path.count }
             if rule?.copy == true { continue }
@@ -534,14 +559,48 @@ final class PackageLoader {
             if graph.targets[ownTarget] != nil { target.addDependency(ownTarget, link: true) }
             return
         }
-        let wanted = key == "product" && list.count > 1 ? (list[1] as? String)?.lowercased() : nil
-        guard let candidates = products[name] else {
+        guard let product = find(name, in: products, package: key == "product" && list.count > 1 ? list[1] as? String : nil) else {
             graph.diagnostics.warn("\(target.id) needs package product '\(name)', which was not found")
             return
         }
-        let identity = wanted.flatMap { identityByName[$0] } ?? wanted
-        let product = candidates.first { $0.package == identity } ?? candidates[0]
         for id in product.targets where graph.targets[id] != nil { target.addDependency(id, link: true) }
+    }
+
+    private func find(_ name: String, in products: [String: [Product]], package: String?) -> Product? {
+        let wanted = package?.lowercased()
+        let identity = wanted.flatMap { identityByName[$0] } ?? wanted
+        return products[name].map { list in list.first { $0.package == identity } ?? list[0] }
+    }
+
+    /// Notes a program that a plugin can ask for.
+    private func connectTool(_ plugin: String, package: String, _ dependency: [String: Any]) {
+        guard let (key, value) = dependency.first, let list = value as? [Any], let name = list.first as? String else { return }
+        let own = targetID(package, name)
+        let target = key != "product" && graph.targets[own] != nil ? own
+            : find(name, in: products, package: key == "product" && list.count > 1 ? list[1] as? String : nil)?.targets
+                .first { [.commandLineTool, .binary].contains(graph.targets[$0]?.kind) }
+        if let target { graph.plugins[plugin]?.tools.append((name, target)) }
+    }
+
+    private func connectPlugin(_ target: BuildTarget, package: String, _ use: [String: Any]) {
+        guard let (_, value) = use.first, let list = value as? [Any], let name = list.first as? String else { return }
+        let from = list.count > 1 ? list[1] as? String : nil
+        let ids = from == nil ? [targetID(package, name)] : find(name, in: pluginProducts, package: from)?.targets ?? []
+        func skipped(_ reason: String) {
+            graph.diagnostics.warn("package target '\(target.name)' uses a build tool plugin, which is not run: \(reason)", path: target.container)
+        }
+        guard !ids.isEmpty else { return skipped("\(name) was not found") }
+        for id in ids {
+            guard let plugin = graph.plugins[id] else { skipped("\(name) was not found"); continue }
+            if let binary = plugin.tools.first(where: { graph.targets[$0.target]?.kind == .binary }) {
+                skipped("\(name) needs \(binary.name), which is only available as a binary")
+                continue
+            }
+            target.plugins.append(id)
+            for tool in plugin.tools where !target.dependencies.contains(where: { $0.id == tool.target && $0.host }) && tool.target != target.id {
+                target.dependencies.append(TargetDependency(id: tool.target, link: false, host: true))
+            }
+        }
     }
 }
 

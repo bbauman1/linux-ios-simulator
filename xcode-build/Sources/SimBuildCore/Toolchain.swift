@@ -135,18 +135,19 @@ public struct Toolchain: Codable, Sendable {
 
 public struct ProcessResult {
     public var status: Int32
+    public var data: Data
     public var output: String
     public var errors: String
 }
 
 @discardableResult
-public func runProcess(_ arguments: [String], directory: String? = nil) throws -> ProcessResult {
+public func runProcess(_ arguments: [String], directory: String? = nil, input: String? = nil) throws -> ProcessResult {
     let process = Process()
     process.executableURL = URL(fileURLWithPath: "/usr/bin/env")
     process.arguments = arguments
     if let directory { process.currentDirectoryURL = URL(fileURLWithPath: directory) }
     let output = Pipe(), errors = Pipe()
-    process.standardInput = FileHandle.nullDevice
+    process.standardInput = input.flatMap(FileHandle.init(forReadingAtPath:)) ?? FileHandle.nullDevice
     process.standardOutput = output
     process.standardError = errors
     try process.run()
@@ -162,6 +163,6 @@ public func runProcess(_ arguments: [String], directory: String? = nil) throws -
     let outputData = output.fileHandleForReading.readDataToEndOfFile()
     group.wait()
     process.waitUntilExit()
-    return ProcessResult(status: process.terminationStatus, output: String(decoding: outputData, as: UTF8.self),
+    return ProcessResult(status: process.terminationStatus, data: outputData, output: String(decoding: outputData, as: UTF8.self),
                          errors: String(decoding: errorData, as: UTF8.self))
 }

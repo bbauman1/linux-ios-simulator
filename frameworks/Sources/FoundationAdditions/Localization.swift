@@ -51,6 +51,10 @@ extension String {
       }
       public mutating func appendInterpolation(_ value: Int, specifier: String) { add(specifier, .int(Int64(value))) }
       public mutating func appendInterpolation(_ value: Double, specifier: String) { add(specifier, .double(value)) }
+      public mutating func appendInterpolation<T: SignedInteger>(_ value: T, specifier: String) { add(specifier, .int(Int64(truncatingIfNeeded: value))) }
+      public mutating func appendInterpolation<T: UnsignedInteger>(_ value: T, specifier: String) { add(specifier, .unsigned(UInt64(truncatingIfNeeded: value))) }
+      public mutating func appendInterpolation<T: BinaryFloatingPoint>(_ value: T, specifier: String) { add(specifier, .double(Double(value))) }
+      public mutating func appendInterpolation(_ value: String, specifier: String) { add(specifier, .text(value)) }
       @_disfavoredOverload
       public mutating func appendInterpolation<T>(_ value: T) { add("%@", .text(String(describing: value))) }
     }
@@ -71,6 +75,7 @@ public struct LocalizedStringResource: ExpressibleByStringInterpolation, Equatab
   public enum BundleDescription: Equatable, Codable, Sendable {
     case main, atURL(URL)
     public static func forClass(_ type: AnyClass) -> Self { .atURL(Bundle(for: type).bundleURL) }
+    init(_ bundle: Bundle?) { self = bundle.map { $0 == .main ? .main : .atURL($0.bundleURL) } ?? .main }
     var bundle: Bundle { switch self { case .main: .main; case .atURL(let url): Bundle(url: url) ?? .main } }
   }
   public let key: String
@@ -84,6 +89,14 @@ public struct LocalizedStringResource: ExpressibleByStringInterpolation, Equatab
   }
   public init(_ key: StaticString, defaultValue: String.LocalizationValue, table: String? = nil, locale: Locale = .current, bundle: BundleDescription = .main, comment: StaticString? = nil) {
     self.key = "\(key)"; self.defaultValue = defaultValue; self.table = table; self.locale = locale; self.bundle = bundle
+  }
+  @_disfavoredOverload
+  public init(_ keyAndValue: String.LocalizationValue, table: String? = nil, locale: Locale = .current, bundle: Bundle?, comment: StaticString? = nil) {
+    self.init(keyAndValue, table: table, locale: locale, bundle: BundleDescription(bundle), comment: comment)
+  }
+  @_disfavoredOverload
+  public init(_ key: StaticString, defaultValue: String.LocalizationValue, table: String? = nil, locale: Locale = .current, bundle: Bundle?, comment: StaticString? = nil) {
+    self.init(key, defaultValue: defaultValue, table: table, locale: locale, bundle: BundleDescription(bundle), comment: comment)
   }
   public init(stringLiteral value: String) { self.init(String.LocalizationValue(value)) }
   public init(stringInterpolation: String.LocalizationValue.StringInterpolation) { self.init(String.LocalizationValue(stringInterpolation: stringInterpolation)) }

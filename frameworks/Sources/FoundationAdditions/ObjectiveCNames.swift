@@ -25,6 +25,29 @@ extension URLError {
   public var networkUnavailableReason: NetworkUnavailableReason? { nil }
 }
 
+extension URLError.Code {
+  /// Every number makes a code on Apple's systems. Foundation for Linux knows only some, and gives nil for others.
+  public init(rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
+}
+
+extension Scanner {
+  /// Swift for Linux has this only for a String.
+  @available(*, deprecated, renamed: "scanUpToString(_:)")
+  @discardableResult
+  public func scanUpTo(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanUpToString(string) else { return false }
+    result?.pointee = NSString(string: text)
+    return true
+  }
+  @available(*, deprecated, renamed: "scanString(_:)")
+  @discardableResult
+  public func scanString(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanString(string) else { return false }
+    result?.pointee = NSString(string: text)
+    return true
+  }
+}
+
 extension CGFloat {
   // Foundation for Linux has only a static one, which hides the free function in an app's extension of CGFloat.
   public func abs(_ x: CGFloat) -> CGFloat { Swift.abs(x) }

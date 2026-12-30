@@ -48,11 +48,11 @@ enum StringSymbols {
     }
 
     /// "Alert.PhotoAccess" is `alertPhotoAccess`, "TITLE" is `title`, "ISOSpeedRatings" is `isospeedRatings` and "Len35mmFilm %lld" is `len35MmFilm`:
-    /// a word starts after anything that is no letter, after a digit, and at a capital after a small letter.
+    /// "You've" is `youve`, and otherwise a word starts after anything that is no letter, after a digit, and at a capital after a small letter.
     static func symbol(_ key: String) -> String {
         let plain = key.replacing(placeholder) { $0.0 == "%%" ? "%%" : " " }
         var words: [String] = [], last: Character = " "
-        for c in plain {
+        for c in plain where c != "'" && c != "’" {
             defer { last = c }
             guard c.isLetter || c.isNumber else { continue }
             let starts = !(last.isLetter || last.isNumber) || (last.isNumber != c.isNumber) || (last.isLowercase && c.isUppercase)
