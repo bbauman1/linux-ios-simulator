@@ -52,7 +52,7 @@ extension NSURLRequest {
 }
 extension URLSessionConfiguration {
   public var networkServiceType: NSURLRequest.NetworkServiceType {
-    get { NSURLRequest.NetworkServiceType(rawValue: UInt(__simNetworkServiceType)) ?? .default }
-    set { __simNetworkServiceType = Int(newValue.rawValue) }
+    get { NSURLRequest.NetworkServiceType(rawValue: UInt(__networkServiceType)) ?? .default }
+    set { __networkServiceType = Int(newValue.rawValue) }
   }
 }
