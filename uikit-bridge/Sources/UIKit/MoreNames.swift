@@ -8,6 +8,10 @@ private func numbers(_ s: String, _ n: Int) -> [CGFloat] {
     let found = s.split { "{}[], \t\n".contains($0) }.prefix(n).map { Double($0) }
     return found.count == n && !found.contains(nil) ? found.map { CGFloat($0!) } : [CGFloat](repeating: 0, count: n)
 }
+extension NSTextAttachment {
+    /// Stands for an attachment in a string.
+    nonisolated public class var character: Int { 0xFFFC }
+}
 extension NSCoder {
     public class func string(for point: CGPoint) -> String { text([point.x, point.y]) }
     public class func string(for vector: CGVector) -> String { text([vector.dx, vector.dy]) }

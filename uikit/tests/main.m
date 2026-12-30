@@ -5230,6 +5230,30 @@ static void TestTextPlaceholder(void) {
   [v removeTextPlaceholder:p];
   CHECK(v.text.length == 16 && UITextAlignmentCenter == NSTextAlignmentCenter);
 }
+static void TestLayerHits(void) {
+  CALayer *root = [CALayer layer], *a = [CALayer layer], *b = [CALayer layer], *deep = [CALayer layer];
+  root.frame = CGRectMake(10, 10, 200, 200); a.frame = CGRectMake(20, 20, 100, 100); b.frame = CGRectMake(60, 60, 100, 100); deep.frame = CGRectMake(90, 90, 40, 40);
+  [FreshRoot().layer addSublayer:root];
+  [root addSublayer:a]; [root addSublayer:b]; [a addSublayer:deep];
+  CHECK([root hitTest:CGPointMake(35, 35)] == a && [root hitTest:CGPointMake(75, 75)] == b && [root hitTest:CGPointMake(15, 15)] == root && ![root hitTest:CGPointMake(5, 5)]);
+  a.zPosition = 1;
+  CHECK([root hitTest:CGPointMake(75, 75)] == a && [root hitTest:CGPointMake(125, 125)] == deep);
+  CHECK([root hitTest:CGPointMake(145, 145)] == deep);  // outside of its superlayer
+  a.masksToBounds = YES;
+  CHECK([root hitTest:CGPointMake(145, 145)] == b);
+  a.hidden = YES;
+  CHECK([root hitTest:CGPointMake(35, 35)] == root);
+  a.hidden = NO;
+  // Where a moving layer is now, not where it ends.
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 300, 40, 40)];
+  [FreshRoot() addSubview:v];
+  SIMHostAdvance(0.05);
+  [UIView animateWithDuration:1 delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ v.frame = CGRectMake(200, 300, 40, 40); } completion:nil];
+  SIMHostAdvance(0.5);
+  CHECK([v.layer.presentationLayer hitTest:CGPointMake(120, 320)] && ![v.layer.presentationLayer hitTest:CGPointMake(220, 320)] && [v.layer hitTest:CGPointMake(220, 320)] == v.layer);
+  SIMHostAdvance(1);
+  CHECK(![UIImage systemImageNamed:@"star"].isHighDynamicRange);
+}
 static void TestEmptyImage(void) {
   UIImage *none = [UIImage new];
   UIImage *red = [none imageWithTintColor:UIColor.redColor];
@@ -7877,6 +7901,7 @@ int main(int argc, char **argv) {
     TestRareNames();
     TestFontNames();
     TestEmptyImage();
+    TestLayerHits();
     TestTextPlaceholder();
     TestSymbolValues();
     TestOlderNames();

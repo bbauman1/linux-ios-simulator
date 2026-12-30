@@ -135,6 +135,8 @@ CG_EXTERN CALayerContentsFormat const kCAContentsFormatGray8Uint NS_SWIFT_NAME(C
 - (CGRect)convertRect:(CGRect)r fromLayer:(nullable CALayer *)l;
 - (CGRect)convertRect:(CGRect)r toLayer:(nullable CALayer *)l;
 - (BOOL)containsPoint:(CGPoint)p;
+/// The deepest visible layer at a point, which is in the superlayer's coordinates. What presentationLayer gives finds layers where they are now.
+- (nullable __kindof CALayer *)hitTest:(CGPoint)p;
 /// A copy holding the values on screen now, with animations applied.
 - (nullable instancetype)presentationLayer;
 - (instancetype)modelLayer;

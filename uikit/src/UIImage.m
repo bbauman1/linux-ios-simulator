@@ -357,6 +357,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 #endif
 }
 - (BOOL)isSymbolImage { return _symbol != nil; }
+- (BOOL)isHighDynamicRange { return NO; }
 - (UIImageConfiguration *)configuration { return _config; }
 - (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
   if (!_symbol) return self;
