@@ -198,7 +198,8 @@ accessory and input views, `UIToolbar`, the keyboard notifications and `keyboard
 handles that drag, and holding to place the caret; the menu leaves out Apple's AutoFill, Look Up and Translate, and there is no
 magnifier. The emoji and dictation keys do nothing, the suggestion
 bar suggests nothing, letters don't pop up under the finger. On iOS 27 it is a piece of glass; how a held key looks there is a guess. Typing on a hardware keyboard
-hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches.
+hides it, as in Apple's simulator, and the host key `keyboard` or `SIM_HARDWARE_KEYBOARD=1` switches. An iPad has keys of its own, whose sizes
+are estimates, and shows a small bar while a hardware keyboard is used.
 
 `06-store-uikit` runs whole: tabs, carousel, grid, product page, cart. On iOS 18.0 at most 1.6% of a page's pixels differ
 visibly, mostly in text and in the tab icons, which are not Apple's drawings.

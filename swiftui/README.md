@@ -107,6 +107,8 @@ Tests with it need the renderer's `lib` folder in `LD_LIBRARY_PATH`.
 selects a word, and the edit menu cuts, copies and pastes. Keys come from a hardware keyboard through `ViewHost.type`, or from the
 keyboard drawn by `Views/Keyboard.swift` when `ViewHost.showsKeyboard` is on: in live runs with `SIM_KEYBOARD=1`, and in a
 `flow.json` scenario that has a `keys` step. The page makes room for `ViewHost.keyboardFrame`.
+An iPad has keys of its own (`Views/PadKeyboard.swift`; their sizes are estimates), and without the on-screen keyboard a small bar at the
+bottom, as Apple's simulator shows with a hardware keyboard (measured).
 
 ## Clean-room rule
 
