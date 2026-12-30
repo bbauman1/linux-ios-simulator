@@ -26,7 +26,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
 @property(nonatomic) CGFloat band;  // height of the band before it, negative if that is below it now
 @property(nonatomic, weak) UIView *bandView;
 @end
-@implementation _UIContextMenuCell { UILabel *_label, *_sub; UIImageView *_mark, *_icon; UIView *_lit; }
+@implementation _UIContextMenuCell { UILabel *_label, *_sub; UIImageView *_mark, *_icon; UIView *_lit; BOOL _red; }
 - (instancetype)initWithElement:(UIMenuElement *)e header:(BOOL)header indent:(CGFloat)indent {
   if ((self = [super initWithFrame:CGRectZero])) {
     _element = e; _header = header; _indent = indent;
@@ -57,6 +57,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
     else if (mark) _mark = [self image:[UIImage systemImageNamed:mark] tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:glass ? 12.5 : 14 weight:PadGlass() ? UIImageSymbolWeightBold : UIImageSymbolWeightSemibold]];
     UIImage *own = [e isKindOfClass:[UIAction class]] && ((UIAction *)e).state == UIMenuElementStateOn && ((UIAction *)e).selectedImage ? ((UIAction *)e).selectedImage : e.image;
     if (own) _icon = [self image:own tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:body.pointSize weight:header ? UIImageSymbolWeightSemibold : UIImageSymbolWeightRegular]];
+    _red = glass && red && !off;
   }
   return self;
 }
@@ -102,7 +103,12 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   if (Glass()) return CGSizeMake(s.width, MAX(kGlassRow, h + 65.0 / 3));
   return CGSizeMake(s.width, MAX(SIMIsPad() ? 43.5 : kRow, h + 70.0 / 3));
 }
-- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIContextMenuCell]; }]; }
+- (void)layoutSubviews {
+  [self simMirrored:^{ [self simPlaceUIContextMenuCell]; }];
+  // Red changes with what is behind the glass.
+  if (_red) { SIMBlendOnGlass(_label, YES, NO); SIMBlendOnGlass(_icon, YES, NO); SIMBlendOnGlass(_mark, YES, NO); }
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; if (_red) [self setNeedsLayout]; }
 - (void)simPlaceUIContextMenuCell {
   [super layoutSubviews];
   CGSize b = self.bounds.size;
