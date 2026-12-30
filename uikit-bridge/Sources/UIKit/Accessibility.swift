@@ -4,6 +4,8 @@ public enum UIAccessibility {
     public typealias AssistiveTechnologyIdentifier = UIAccessibilityAssistiveTechnologyIdentifier
     public static func post(notification: Notification, argument: Any?) { UIAccessibilityPostNotification(notification, argument) }
     public static func focusedElement(using technology: AssistiveTechnologyIdentifier?) -> Any? { UIAccessibilityFocusedElement(technology) }
+    public static func convertToScreenCoordinates(_ rect: CGRect, in view: UIView) -> CGRect { UIAccessibilityConvertFrameToScreenCoordinates(rect, view) }
+    public static func convertToScreenCoordinates(_ path: UIBezierPath, in view: UIView) -> UIBezierPath { UIAccessibilityConvertPathToScreenCoordinates(path, view) }
     public static var isVoiceOverRunning: Bool { UIAccessibilityIsVoiceOverRunning() }
     public static var isSwitchControlRunning: Bool { UIAccessibilityIsSwitchControlRunning() }
     public static var isAssistiveTouchRunning: Bool { UIAccessibilityIsAssistiveTouchRunning() }

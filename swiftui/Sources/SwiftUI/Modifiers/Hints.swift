@@ -63,10 +63,6 @@ extension AccessibilityTraits {
 
 public struct TextSelectability: Sendable { public static var enabled: Self { Self() }; public static var disabled: Self { Self() } }
 public struct FormStyleKind: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), grouped = Self(name: "grouped"), columns = Self(name: "columns") }
-public struct NavigationTransitionKind: Sendable {
-    public static var automatic: Self { Self() }
-    public static func zoom(sourceID: some Hashable, in namespace: Namespace.ID) -> Self { Self() }
-}
 public struct PresentationSizingKind: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), page = Self(name: "page"), form = Self(name: "form"), fitted = Self(name: "fitted") }
 public struct ScrollEdgeEffectStyle: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), hard = Self(name: "hard"), soft = Self(name: "soft") }
 public struct MatchedGeometryProperties: OptionSet, Sendable {
@@ -74,7 +70,7 @@ public struct MatchedGeometryProperties: OptionSet, Sendable {
     public init(rawValue: UInt32) { self.rawValue = rawValue }
     public static let position = Self(rawValue: 1), size = Self(rawValue: 2), frame = Self(rawValue: 3)
 }
-public struct ContainerBackgroundPlacement: Hashable, Sendable { let name: String; public static let widget = Self(name: "widget"), navigation = Self(name: "navigation"), tabView = Self(name: "tabView") }
+public struct ContainerBackgroundPlacement: Hashable, Sendable { let name: String; public static let widget = Self(name: "widget"), navigation = Self(name: "navigation"), tabView = Self(name: "tabView"), subscriptionStore = Self(name: "subscriptionStore"), subscriptionStoreHeader = Self(name: "subscriptionStoreHeader"), subscriptionStoreFullHeight = Self(name: "subscriptionStoreFullHeight") }
 public struct KeyPress: Sendable {
     public enum Result: Sendable { case handled, ignored }
     public struct Phases: OptionSet, Sendable { public let rawValue: Int; public init(rawValue: Int) { self.rawValue = rawValue }; public static let down = Self(rawValue: 1), `repeat` = Self(rawValue: 2), up = Self(rawValue: 4), all = Self(rawValue: 7) }
@@ -83,8 +79,6 @@ public struct KeyPress: Sendable {
 extension View {
     public func textSelection(_ selectability: TextSelectability) -> some View { self }
     public func formStyle(_ style: FormStyleKind) -> some View { self }
-    public func matchedTransitionSource(id: some Hashable, in namespace: Namespace.ID) -> some View { self }
-    public func navigationTransition(_ transition: NavigationTransitionKind) -> some View { self }
     public func presentationSizing(_ sizing: PresentationSizingKind) -> some View { self }
     public func scrollEdgeEffectStyle(_ style: ScrollEdgeEffectStyle?, for edges: Edge.Set) -> some View { self }
     public func scrollEdgeEffectHidden(_ hidden: Bool = true, for edges: Edge.Set = .all) -> some View { self }

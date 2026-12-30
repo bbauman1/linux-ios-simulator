@@ -44,8 +44,8 @@ extension View {
         effect { $0.transforms.append(.rotation3D(radians: angle.radians, axis: [axis.x, axis.y, axis.z].map { Double($0) }, anchor: anchor, anchorZ: anchorZ, perspective: perspective)) }
     }
     /// Effects already apply to a view as a whole here, so this only adds a group.
-    public func compositingGroup() -> some View { effect { _ in } }
-    public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View { effect { _ in } }
+    public func compositingGroup() -> some View { effect { $0.compositing = .group } }
+    public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View { effect { $0.compositing = .group } }
     public func mask<Mask: View>(alignment: Alignment = .center, @ViewBuilder _ mask: () -> Mask) -> some View {
         MaskView(content: self, mask: mask().frame(maxWidth: .infinity, maxHeight: .infinity, alignment: alignment))
     }
@@ -62,6 +62,8 @@ extension View {
         }
     }
     public func onTapGesture(count: Int = 1, perform action: @escaping () -> Void) -> some View { interactive { $0.onTap = action; $0.tapCount = count } }
+    public func onTapGesture(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol = .local, perform action: @escaping (CGPoint) -> Void) -> some View { gesture(SpatialTapGesture(count: count, coordinateSpace: coordinateSpace).onEnded { action($0.location) }) }
+    @_disfavoredOverload public func onTapGesture(count: Int = 1, coordinateSpace: CoordinateSpace, perform action: @escaping (CGPoint) -> Void) -> some View { gesture(SpatialTapGesture(count: count, coordinateSpace: coordinateSpace).onEnded { action($0.location) }) }
     public func onLongPressGesture(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10, perform action: @escaping () -> Void, onPressingChanged: ((Bool) -> Void)? = nil) -> some View { interactive { $0.onLongPress = action; $0.longPressDuration = minimumDuration; $0.onPress = onPressingChanged } }
     public func coordinateSpace<T: Hashable>(name: T) -> some View { modifyItems { EffectItem($0, id: $1, env: $2, space: AnyHashable(name)) { _ in } } }
     public func coordinateSpace(_ name: NamedCoordinateSpace) -> some View { modifyItems { EffectItem($0, id: $1, env: $2, space: name.name) { _ in } } }

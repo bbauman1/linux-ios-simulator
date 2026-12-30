@@ -4239,6 +4239,414 @@ static void TestFinding(NSString *dir) {
   SIMHostAdvance(0.3);
 }
 
+// A view that lays out its own text, one line of ten-point-wide letters, with positions of its own.
+@interface OwnPosition : UITextPosition
+@property(nonatomic) NSInteger i;
+@end
+@implementation OwnPosition
+@end
+@interface OwnRange : UITextRange
+@property(nonatomic) NSInteger a, b;
+@end
+static OwnPosition *At(NSInteger i) { OwnPosition *p = [OwnPosition new]; p.i = i; return p; }
+@implementation OwnRange
+- (UITextPosition *)start { return At(_a); }
+- (UITextPosition *)end { return At(_b); }
+- (BOOL)isEmpty { return _a == _b; }
+@end
+static OwnRange *Span(NSInteger a, NSInteger b) { OwnRange *r = [OwnRange new]; r.a = MIN(a, b); r.b = MAX(a, b); return r; }
+@interface OwnRect : UITextSelectionRect { @public CGRect at; }
+@end
+@implementation OwnRect
+- (CGRect)rect { return at; }
+@end
+@interface OwnText : UIView <UITextInput>
+@property(nonatomic, strong) NSMutableString *text;
+@end
+@implementation OwnText { UITextInputStringTokenizer *_tokenizer; }
+@synthesize selectedTextRange = _selectedTextRange, markedTextStyle, inputDelegate;
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (BOOL)hasText { return _text.length > 0; }
+- (void)insertText:(NSString *)t { OwnRange *r = (OwnRange *)self.selectedTextRange; [_text replaceCharactersInRange:NSMakeRange(r.a, r.b - r.a) withString:t]; self.selectedTextRange = Span(r.a + t.length, r.a + t.length); }
+- (void)deleteBackward {}
+- (UITextPosition *)beginningOfDocument { return At(0); }
+- (UITextPosition *)endOfDocument { return At(_text.length); }
+- (NSString *)textInRange:(UITextRange *)r { OwnRange *o = (OwnRange *)r; return [_text substringWithRange:NSMakeRange(o.a, o.b - o.a)]; }
+- (void)replaceRange:(UITextRange *)r withText:(NSString *)t {}
+- (UITextRange *)textRangeFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return Span([(OwnPosition *)a i], [(OwnPosition *)b i]); }
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p offset:(NSInteger)o { NSInteger i = [(OwnPosition *)p i] + o; return i < 0 || i > (NSInteger)_text.length ? nil : At(i); }
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p inDirection:(UITextLayoutDirection)d offset:(NSInteger)o { return [self positionFromPosition:p offset:d == UITextLayoutDirectionLeft ? -o : o]; }
+- (NSComparisonResult)comparePosition:(UITextPosition *)a toPosition:(UITextPosition *)b { NSInteger x = [(OwnPosition *)a i], y = [(OwnPosition *)b i]; return x < y ? NSOrderedAscending : x > y ? NSOrderedDescending : NSOrderedSame; }
+- (NSInteger)offsetFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return [(OwnPosition *)b i] - [(OwnPosition *)a i]; }
+- (UITextRange *)markedTextRange { return nil; }
+- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r {}
+- (void)unmarkText {}
+- (CGRect)caretRectForPosition:(UITextPosition *)p { return CGRectMake([(OwnPosition *)p i] * 10, 0, 2, 20); }
+- (CGRect)firstRectForRange:(UITextRange *)r { OwnRange *o = (OwnRange *)r; return CGRectMake(o.a * 10, 0, (o.b - o.a) * 10, 20); }
+- (NSArray *)selectionRectsForRange:(UITextRange *)r { OwnRect *o = [OwnRect new]; o->at = [self firstRectForRange:r]; return @[ o ]; }
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p { return At(MAX(0, MIN((NSInteger)_text.length, (NSInteger)round(p.x / 10)))); }
+- (UITextPosition *)closestPositionToPoint:(CGPoint)p withinRange:(UITextRange *)r { return [self closestPositionToPoint:p]; }
+- (UITextRange *)characterRangeAtPoint:(CGPoint)p { return nil; }
+- (id<UITextInputTokenizer>)tokenizer { if (!_tokenizer) _tokenizer = [[UITextInputStringTokenizer alloc] initWithTextInput:self]; return _tokenizer; }
+@end
+@interface BrowserWatcher : NSObject <UIDocumentBrowserViewControllerDelegate, UITextInteractionDelegate>
+@property(nonatomic) NSURL *picked, *made, *landed;
+@property(nonatomic) NSInteger begun, ended;
+@end
+@implementation BrowserWatcher
+- (void)documentBrowser:(UIDocumentBrowserViewController *)c didPickDocumentsAtURLs:(NSArray<NSURL *> *)u { _picked = u.firstObject; }
+- (void)documentBrowser:(UIDocumentBrowserViewController *)c didRequestDocumentCreationWithHandler:(void (^)(NSURL *, UIDocumentBrowserImportMode))h { h(_made, UIDocumentBrowserImportModeMove); }
+- (void)documentBrowser:(UIDocumentBrowserViewController *)c didImportDocumentAtURL:(NSURL *)a toDestinationURL:(NSURL *)b { _landed = b; }
+- (void)interactionWillBegin:(UITextInteraction *)i { _begun++; }
+- (void)interactionDidEnd:(UITextInteraction *)i { _ended++; }
+@end
+static void TestOwnText(NSString *dir) {
+  UIViewController *was = gWindow.rootViewController, *c = [UIViewController new];
+  c.view.backgroundColor = UIColor.systemBackgroundColor;
+  gWindow.rootViewController = c;
+  BrowserWatcher *w = [BrowserWatcher new];
+  OwnText *t = [[OwnText alloc] initWithFrame:CGRectMake(40, 200, 300, 20)];
+  t.text = [@"hello brave world" mutableCopy];
+  [c.view addSubview:t];
+  UITextInteraction *i = [UITextInteraction textInteractionForMode:UITextInteractionModeEditable];
+  i.textInput = t;
+  i.delegate = w;
+  [t addInteraction:i];
+  SIMHostAdvance(0.3);
+  CHECK(t.subviews.count == 0 && i.gesturesForFailureRequirements.count > 0);
+  SIMHostTap(CGPointMake(40 + 71, 210));
+  SIMHostAdvance(0.8);
+  OwnRange *r = (OwnRange *)t.selectedTextRange;
+  CHECK(t.isFirstResponder && r.a == 7 && r.b == 7 && w.begun == 1 && w.ended == 1);
+  CHECK(t.subviews.count == 1);
+  NEAR(t.subviews.firstObject.frame.origin.x, 70, 0.1);
+  SIMHostType(@"xy");
+  SIMHostAdvance(0.3);
+  CHECK([t.text isEqualToString:@"hello bxyrave world"]);
+  NEAR(t.subviews.firstObject.frame.origin.x, 90, 0.1);
+  SIMHostTap(CGPointMake(40 + 81, 210));
+  SIMHostTap(CGPointMake(40 + 81, 210));
+  SIMHostAdvance(0.5);
+  r = (OwnRange *)t.selectedTextRange;
+  CHECK(r.a == 6 && r.b == 13 && t.subviews.count == 1);
+  NEAR(t.subviews.firstObject.subviews.firstObject.frame.size.width, 70, 0.1);
+  WriteOutput(dir, @"own-text");
+  [t removeInteraction:i];
+  [t resignFirstResponder];
+  [t removeFromSuperview];
+  SIMHostAdvance(0.8);
+
+  NSFileManager *m = NSFileManager.defaultManager;
+  w.made = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"Fresh note.txt"]];
+  [@"hi" writeToURL:w.made atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  UIDocumentBrowserViewController *b = [[UIDocumentBrowserViewController alloc] initForOpeningContentTypes:nil];
+  b.delegate = w;
+  gWindow.rootViewController = b;
+  SIMHostAdvance(0.5);
+  SIMHostTap(CGPointMake(365, 81));
+  SIMHostAdvance(0.5);
+  CHECK(w.landed && [m fileExistsAtPath:w.landed.path] && ![m fileExistsAtPath:w.made.path] && SIMHostFindElement(@"Fresh note"));
+  WriteOutput(dir, @"document-browser");
+  [m removeItemAtURL:w.landed error:NULL];
+  UIView *v = [UIView new];
+  v.hoverStyle = [UIHoverStyle styleWithShape:UIShape.capsuleShape];
+  CHECK(v.hoverStyle.shape && v.hoverStyle.enabled);
+  gWindow.rootViewController = was;
+  SIMHostAdvance(0.3);
+}
+
+// An animation of a name that only the app knows moves nothing, and still ends.
+@interface EndWatcher : NSObject <CAAnimationDelegate>
+@property(nonatomic) int begun, ended, finished;
+@end
+@implementation EndWatcher
+- (void)animationDidStart:(CAAnimation *)a { _begun++; }
+- (void)animationDidStop:(CAAnimation *)a finished:(BOOL)f { _ended++; _finished += f; }
+@end
+static void TestOwnAnimationName(void) {
+  UIView *v = Block(gWindow.rootViewController.view, 100, 100, 50);
+  EndWatcher *w = [EndWatcher new];
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"myOwnThing"];
+  a.fromValue = @0; a.toValue = @1; a.duration = 0.4; a.delegate = w;
+  [v.layer addAnimation:a forKey:@"own"];
+  SIMHostAdvance(0.2);
+  CHECK(w.begun == 1 && w.ended == 0 && [v.layer animationForKey:@"own"] && v.layer.presentationLayer.opacity == 1);
+  SIMHostAdvance(0.4);
+  CHECK(w.ended == 1 && w.finished == 1 && ![v.layer animationForKey:@"own"]);
+  [v.layer addAnimation:a forKey:@"own"];
+  SIMHostAdvance(0.1);
+  [v.layer removeAnimationForKey:@"own"];
+  SIMHostAdvance(0.1);
+  CHECK(w.ended == 2 && w.finished == 1);
+  [v removeFromSuperview];
+}
+
+// PDF files: pages of their own sizes, colours, a link and a destination. pdftoppm and pdfinfo can check the file by hand.
+static void TestPDF(NSString *dir) {
+  UIGraphicsPDFRendererFormat *f = [UIGraphicsPDFRendererFormat new];
+  f.documentInfo = @{@"kCGPDFContextTitle" : @"Café plan", @"kCGPDFContextAuthor" : @"A"};
+  UIGraphicsPDFRenderer *r = [[UIGraphicsPDFRenderer alloc] initWithBounds:CGRectMake(0, 0, 200, 300) format:f];
+  CGContextRef before = UIGraphicsGetCurrentContext();
+  __block CGRect second = CGRectZero;
+  NSData *d = [r PDFDataWithActions:^(UIGraphicsPDFRendererContext *c) {
+    [c beginPage];
+    [UIColor.redColor setFill];
+    [c fillRect:CGRectMake(0, 0, 100, 50)];
+    [@"Hello" drawAtPoint:CGPointMake(20, 100) withAttributes:@{NSFontAttributeName : [UIFont systemFontOfSize:30]}];
+    [c setURL:[NSURL URLWithString:@"https://example.com/a?b=(1)"] forRect:CGRectMake(20, 100, 80, 40)];
+    [c setDestinationWithName:@"end" forRect:CGRectMake(0, 0, 100, 50)];
+    [c beginPageWithBounds:CGRectMake(10, 10, 400, 100) pageInfo:@{}];
+    second = c.pdfContextBounds;
+    [UIColor.blueColor setFill];
+    [c fillRect:CGRectMake(10, 10, 40, 40)];
+    [c addDestinationWithName:@"end" atPoint:CGPointMake(10, 60)];
+  }];
+  CHECK(UIGraphicsGetCurrentContext() == before && CGRectEqualToRect(second, CGRectMake(10, 10, 400, 100)));
+  NSString *text = [[NSString alloc] initWithData:d encoding:NSISOLatin1StringEncoding];
+  CHECK([text hasPrefix:@"%PDF-1.4"] && [text hasSuffix:@"%%EOF\n"] && [text containsString:@"/Count 2"] && [text containsString:@"/FlateDecode"]);
+  CHECK([text containsString:@"/MediaBox [0 0 200.000 300.000]"] && [text containsString:@"/MediaBox [0 0 400.000 100.000]"]);
+  CHECK([text containsString:@"/Rect [20.000 160.000 100.000 200.000]"] && [text containsString:@"/XYZ 0.000 50.000 null"]);
+  [d writeToFile:[dir stringByAppendingPathComponent:@"pages.pdf"] atomically:YES];
+  // The table at the end says where each object is.
+  NSUInteger table = [text substringFromIndex:[text rangeOfString:@"startxref\n"].location + 10].integerValue;
+  CHECK([[text substringFromIndex:table] hasPrefix:@"xref\n0 10\n"]);
+  for (int n = 1; n < 10; n++) {
+    NSUInteger at = [text substringWithRange:NSMakeRange(table + 10 + 20 * n, 10)].integerValue;
+    CHECK(([[text substringFromIndex:at] hasPrefix:[NSString stringWithFormat:@"%d 0 obj", n]]));
+  }
+  // The functions, with the default page size.
+  NSMutableData *m = [NSMutableData new];
+  UIGraphicsBeginPDFContextToData(m, CGRectZero, nil);
+  UIGraphicsBeginPDFPageWithInfo(CGRectMake(0, 0, 50, 50), nil);
+  UIRectFill(CGRectMake(0, 0, 10, 10));
+  UIGraphicsBeginPDFPage();
+  CHECK(CGRectEqualToRect(UIGraphicsGetPDFContextBounds(), CGRectMake(0, 0, 612, 792)));
+  UIGraphicsEndPDFContext();
+  CHECK(m.length > 500 && UIGraphicsGetCurrentContext() == before);
+  UIGraphicsEndPDFContext();
+}
+
+// TextKit 2: ranges, paragraphs, fragments, lines, segments, moves of the selection, and views in the text.
+@interface TK2Fragment : NSTextLayoutFragment
+@end
+@implementation TK2Fragment
+@end
+@interface TK2Provider : NSTextAttachmentViewProvider
+@end
+@implementation TK2Provider
+- (void)loadView { UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 30)]; v.backgroundColor = UIColor.greenColor; self.view = v; }
+@end
+@interface TK2Delegate : NSObject <NSTextLayoutManagerDelegate, NSTextContentStorageDelegate, NSTextViewportLayoutControllerDelegate>
+@property(nonatomic) int surfaces;
+@property(nonatomic) BOOL red;
+@end
+@implementation TK2Delegate
+- (NSTextLayoutFragment *)textLayoutManager:(NSTextLayoutManager *)m textLayoutFragmentForLocation:(id<NSTextLocation>)l inTextElement:(NSTextElement *)e { return [[TK2Fragment alloc] initWithTextElement:e range:e.elementRange]; }
+- (NSTextParagraph *)textContentStorage:(NSTextContentStorage *)s textParagraphWithRange:(NSRange)r {
+  if (!_red || r.location) return nil;
+  NSMutableAttributedString *t = [[s.textStorage attributedSubstringFromRange:r] mutableCopy];
+  [t addAttribute:NSFontAttributeName value:[UIFont systemFontOfSize:40] range:NSMakeRange(0, r.length)];
+  return [[NSTextParagraph alloc] initWithAttributedString:t];
+}
+- (CGRect)viewportBoundsForTextViewportLayoutController:(NSTextViewportLayoutController *)c { return CGRectMake(0, 0, 200, 25); }
+- (void)textViewportLayoutController:(NSTextViewportLayoutController *)c configureRenderingSurfaceForTextLayoutFragment:(NSTextLayoutFragment *)f { _surfaces++; }
+@end
+static void TestTextKit2(NSString *dir) {
+  NSTextContentStorage *content = [NSTextContentStorage new];
+  NSTextLayoutManager *m = [NSTextLayoutManager new];
+  NSTextContainer *box = [[NSTextContainer alloc] initWithSize:CGSizeMake(200, 0)];
+  m.textContainer = box;
+  [content addTextLayoutManager:m];
+  CHECK(m.textContentManager == content && box.textLayoutManager == m && content.primaryTextLayoutManager == m);
+  NSDictionary *font = @{NSFontAttributeName : [UIFont systemFontOfSize:17]};
+  content.attributedString = [[NSAttributedString alloc] initWithString:@"One two.\nThis paragraph is long enough to need several lines here.\nLast" attributes:font];
+  NSUInteger n = content.textStorage.length;
+  CHECK([content offsetFromLocation:content.documentRange.location toLocation:content.documentRange.endLocation] == (NSInteger)n);
+  NSMutableArray<NSTextLayoutFragment *> *all = [NSMutableArray new];
+  [m enumerateTextLayoutFragmentsFromLocation:nil options:NSTextLayoutFragmentEnumerationOptionsEnsuresLayout usingBlock:^(NSTextLayoutFragment *f) { [all addObject:f]; return YES; }];
+  CHECK(all.count == 3 && all[0].textLineFragments.count == 1 && all[1].textLineFragments.count >= 2 && all[2].textLineFragments.count == 1);
+  NEAR(CGRectGetMaxY(all[0].layoutFragmentFrame), all[1].layoutFragmentFrame.origin.y, 0.01);
+  NEAR(all[1].textLineFragments[1].typographicBounds.origin.y, CGRectGetMaxY(all[1].textLineFragments[0].typographicBounds), 1);
+  NEAR(all[0].layoutFragmentFrame.origin.x, 5, 0.01);
+  NEAR(m.usageBoundsForTextContainer.size.height, CGRectGetMaxY(all[2].layoutFragmentFrame), 0.01);
+  NSTextParagraph *first = (NSTextParagraph *)all[0].textElement;
+  CHECK([first.attributedString.string isEqualToString:@"One two.\n"] && [content offsetFromLocation:first.paragraphContentRange.location toLocation:first.paragraphContentRange.endLocation] == 8);
+  CHECK([m textLayoutFragmentForPosition:CGPointMake(10, all[1].layoutFragmentFrame.origin.y + 3)] == all[1]);
+  NSTextLineFragment *line = all[1].textLineFragments[1];
+  NSInteger start = (NSInteger)line.characterRange.location;
+  NEAR([line locationForCharacterAtIndex:start].x, 0, 0.01);
+  CGPoint third = [line locationForCharacterAtIndex:start + 3];
+  CHECK(third.x > 5 && [line characterIndexForPoint:CGPointMake(third.x + 1, 5)] == start + 3);
+  // Segments: one for each line that a range touches.
+  id<NSTextLocation> doc = content.documentRange.location;
+  NSTextRange *(^range)(NSInteger, NSInteger) = ^(NSInteger a, NSInteger b) { return [[NSTextRange alloc] initWithLocation:[content locationFromLocation:doc withOffset:a] endLocation:[content locationFromLocation:doc withOffset:b]]; };
+  CHECK(range(5, 2) == nil && [range(2, 5) containsLocation:range(4, 4).location] && ![range(2, 5) containsLocation:range(5, 5).location]);
+  CHECK([[range(2, 5) textRangeByIntersectingWithTextRange:range(4, 9)] isEqual:range(4, 5)] && [[range(2, 5) textRangeByFormingUnionWithTextRange:range(4, 9)] isEqual:range(2, 9)]);
+  __block int segments = 0;
+  __block CGRect wide = CGRectZero;
+  [m enumerateTextSegmentsInRange:range(4, 12) type:NSTextLayoutManagerSegmentTypeSelection options:0 usingBlock:^(NSTextRange *r, CGRect f, CGFloat base, NSTextContainer *c) { if (!segments++) wide = f; return YES; }];
+  CHECK(segments == 2);
+  NEAR(CGRectGetMaxX(wide), 195, 0.01);
+  // The selection moves by characters, words, lines and paragraphs.
+  NSTextSelectionNavigation *go = m.textSelectionNavigation;
+  NSTextSelection *at = [[NSTextSelection alloc] initWithLocation:doc affinity:NSTextSelectionAffinityDownstream];
+  NSTextSelection *(^move)(NSTextSelection *, NSTextSelectionNavigationDirection, NSTextSelectionNavigationDestination, BOOL) = ^(NSTextSelection *s, NSTextSelectionNavigationDirection d, NSTextSelectionNavigationDestination to, BOOL e) { return [go destinationSelectionForTextSelection:s direction:d destination:to extending:e confined:NO]; };
+  at = move(at, NSTextSelectionNavigationDirectionForward, NSTextSelectionNavigationDestinationWord, YES);
+  CHECK([at.textRanges[0] isEqual:range(0, 3)]);
+  at = move(at, NSTextSelectionNavigationDirectionForward, NSTextSelectionNavigationDestinationCharacter, NO);
+  CHECK([at.textRanges[0] isEqual:range(3, 3)]);
+  at = move(at, NSTextSelectionNavigationDirectionForward, NSTextSelectionNavigationDestinationLine, NO);
+  CHECK([at.textRanges[0] isEqual:range(8, 8)]);
+  at = move(at, NSTextSelectionNavigationDirectionBackward, NSTextSelectionNavigationDestinationCharacter, YES);
+  at = move(at, NSTextSelectionNavigationDirectionBackward, NSTextSelectionNavigationDestinationCharacter, YES);
+  CHECK([at.textRanges[0] isEqual:range(6, 8)]);
+  at = move(at, NSTextSelectionNavigationDirectionForward, NSTextSelectionNavigationDestinationCharacter, YES);
+  CHECK([at.textRanges[0] isEqual:range(7, 8)]);
+  at = move([[NSTextSelection alloc] initWithLocation:doc affinity:NSTextSelectionAffinityDownstream], NSTextSelectionNavigationDirectionDown, NSTextSelectionNavigationDestinationCharacter, NO);
+  CHECK([at.textRanges[0] isEqual:range(9, 9)]);
+  CHECK(([[go deletionRangesForTextSelection:at direction:NSTextSelectionNavigationDirectionBackward destination:NSTextSelectionNavigationDestinationCharacter allowsDecomposition:NO] isEqual:@[ range(8, 9) ]]));
+  NSTextSelection *word = [go textSelectionForSelectionGranularity:NSTextSelectionGranularityWord enclosingPoint:CGPointMake(50, 5) inContainerAtLocation:doc];
+  CHECK([word.textRanges[0] isEqual:range(4, 7)]);
+  // Delegates: another class of fragment, another look for a paragraph, and only what is in the viewport.
+  TK2Delegate *d = [TK2Delegate new];
+  m.delegate = d; content.delegate = d; d.red = YES;
+  m.textViewportLayoutController.delegate = d;
+  double was = m.usageBoundsForTextContainer.size.height;
+  __block int edits = 0;
+  [content performEditingTransactionUsingBlock:^{ edits++; CHECK(content.hasEditingTransaction); [content.textStorage replaceCharactersInRange:NSMakeRange(n, 0) withString:@"!"]; }];
+  CHECK(edits == 1 && m.usageBoundsForTextContainer.size.height > was + 15 && [[m textLayoutFragmentForLocation:doc] isKindOfClass:TK2Fragment.class]);
+  [m.textViewportLayoutController layoutViewport];
+  CHECK(d.surfaces == 1 && [m.textViewportLayoutController.viewportRange isEqual:range(0, 9)]);
+  d.red = NO;
+  [m invalidateLayoutForRange:content.documentRange];
+  // Drawing, with a colour that only this layout has, and an attachment that is a view.
+  [NSTextAttachment registerTextAttachmentViewProviderClass:TK2Provider.class forFileType:@"test.box"];
+  NSTextAttachment *a = [[NSTextAttachment alloc] initWithData:nil ofType:@"test.box"];
+  [content performEditingTransactionUsingBlock:^{ [content.textStorage appendAttributedString:[NSAttributedString attributedStringWithAttachment:a]]; }];
+  [m addRenderingAttribute:NSForegroundColorAttributeName value:UIColor.redColor forTextRange:range(4, 7)];
+  CHECK(![content.textStorage attribute:NSForegroundColorAttributeName atIndex:4 effectiveRange:NULL]);
+  NSTextLayoutFragment *last = [m textLayoutFragmentForLocation:range((NSInteger)n + 1, (NSInteger)n + 1).location];
+  CHECK(last.textAttachmentViewProviders.count == 1 && last.textAttachmentViewProviders[0].view.bounds.size.width == 40);
+  CGRect place = [last frameForTextAttachmentAtLocation:range((NSInteger)n + 1, (NSInteger)n + 1).location];
+  CHECK(place.size.width == 40 && place.size.height == 30 && place.origin.x > 20);
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new];
+  f.scale = 2;
+  UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 160) format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.whiteColor setFill]; [c fillRect:CGRectMake(0, 0, 200, 160)];
+    [m enumerateTextLayoutFragmentsFromLocation:nil options:0 usingBlock:^(NSTextLayoutFragment *x) {
+      [x drawAtPoint:x.layoutFragmentFrame.origin inContext:c.CGContext];
+      return YES;
+    }];
+    [UIColor.greenColor setFill]; [c fillRect:CGRectOffset(place, last.layoutFragmentFrame.origin.x, last.layoutFragmentFrame.origin.y)];
+  }];
+  [UIImagePNGRepresentation(i) writeToFile:[dir stringByAppendingPathComponent:@"textkit2.png"] atomically:YES];
+  // A text view shows the same kind of attachment, and takes the view away with it.
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(20, 100, 300, 200)];
+  NSMutableAttributedString *t = [[NSMutableAttributedString alloc] initWithString:@"A box: " attributes:font];
+  [t appendAttributedString:[NSAttributedString attributedStringWithAttachment:a]];
+  v.attributedText = t;
+  [gWindow.rootViewController.view addSubview:v];
+  SIMHostAdvance(0.1);
+  UIView *(^green)(void) = ^UIView * { for (UIView *x in v.subviews) if ([x.backgroundColor isEqual:UIColor.greenColor]) return x; return nil; };
+  CHECK(green() && green().frame.size.width == 40 && green().frame.origin.x > 40 && v.contentSize.height > 45);
+  double x = green().frame.origin.x;
+  WriteOutput(dir, @"textkit2-view");
+  [v.textStorage replaceCharactersInRange:NSMakeRange(0, 2) withString:@""];
+  SIMHostAdvance(0.1);
+  CHECK(green().frame.origin.x < x - 5);
+  v.text = @"None";
+  SIMHostAdvance(0.1);
+  CHECK(!green());
+  [v removeFromSuperview];
+}
+
+// Right to left: the direction itself, then whole screens to look at.
+@interface Shelf : NSObject <UICollectionViewDataSource>
+@end
+@implementation Shelf
+- (NSInteger)collectionView:(UICollectionView *)v numberOfItemsInSection:(NSInteger)s { return 6; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *c = [v dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  c.backgroundColor = UIColor.systemBlueColor;
+  return c;
+}
+@end
+static void TestRightToLeft(NSString *dir) {
+  SIMHostSetRightToLeft(YES);
+  UIView *root = FreshRoot();
+  UIView *box = [[UIView alloc] initWithFrame:CGRectMake(50, 100, 200, 100)];
+  [root addSubview:box];
+  UIView *a = [UIView new], *b = [UIView new];
+  for (UIView *v in @[ a, b ]) { v.translatesAutoresizingMaskIntoConstraints = NO; [box addSubview:v]; }
+  [NSLayoutConstraint activateConstraints:@[
+    [a.leadingAnchor constraintEqualToAnchor:box.leadingAnchor constant:10], [a.widthAnchor constraintEqualToConstant:30], [a.heightAnchor constraintEqualToConstant:20], [a.topAnchor constraintEqualToAnchor:box.topAnchor],
+    [b.leadingAnchor constraintEqualToAnchor:a.trailingAnchor constant:8], [b.trailingAnchor constraintLessThanOrEqualToAnchor:box.trailingAnchor], [b.widthAnchor constraintEqualToConstant:40], [b.heightAnchor constraintEqualToConstant:20], [b.leftAnchor constraintGreaterThanOrEqualToAnchor:box.leftAnchor], [b.topAnchor constraintEqualToAnchor:box.topAnchor],
+  ]];
+  SIMHostAdvance(0.1);
+  CHECK(CGRectEqualToRect(a.frame, CGRectMake(160, 0, 30, 20)) && CGRectEqualToRect(b.frame, CGRectMake(112, 0, 40, 20)), "%@ %@", NSStringFromCGRect(a.frame), NSStringFromCGRect(b.frame));
+  box.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
+  SIMHostAdvance(0.1);
+  CHECK(a.frame.origin.x == 10 && b.frame.origin.x == 48);
+  box.semanticContentAttribute = UISemanticContentAttributeUnspecified;
+  UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ [UILabel new], [UILabel new] ]];
+  ((UILabel *)stack.arrangedSubviews[0]).text = @"One"; ((UILabel *)stack.arrangedSubviews[1]).text = @"Two";
+  stack.frame = CGRectMake(50, 300, 200, 30); [root addSubview:stack];
+  SIMHostAdvance(0.1);
+  CHECK(stack.arrangedSubviews[0].frame.origin.x > stack.arrangedSubviews[1].frame.origin.x);
+  box.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(1, 2, 3, 4);
+  CHECK(box.layoutMargins.right == 2 && box.layoutMargins.left == 4 && box.directionalLayoutMargins.leading == 2);
+  // Controls follow the finger from the right.
+  UISlider *slider = [[UISlider alloc] initWithFrame:CGRectMake(50, 350, 200, 34)];
+  slider.value = 0.25; [root addSubview:slider];
+  UISegmentedControl *parts = [[UISegmentedControl alloc] initWithItems:@[ @"A", @"B", @"C" ]];
+  parts.frame = CGRectMake(50, 400, 210, 32); parts.selectedSegmentIndex = 1; [root addSubview:parts];
+  UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(50, 450, 200, 30)];
+  field.placeholder = @"Name"; [root addSubview:field];
+  UICollectionViewCompositionalLayout *shelf = [[UICollectionViewCompositionalLayout alloc] initWithSectionProvider:^NSCollectionLayoutSection *(NSInteger i, id e) {
+    NSCollectionLayoutSize *all = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1] heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]];
+    NSCollectionLayoutSize *one = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension absoluteDimension:80] heightDimension:[NSCollectionLayoutDimension absoluteDimension:40]];
+    NSCollectionLayoutGroup *g = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:one subitems:@[ [NSCollectionLayoutItem itemWithLayoutSize:all] ]];
+    NSCollectionLayoutSection *s = [NSCollectionLayoutSection sectionWithGroup:g];
+    s.orthogonalScrollingBehavior = UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous;
+    return s;
+  }];
+  UICollectionView *grid = [[UICollectionView alloc] initWithFrame:CGRectMake(50, 500, 200, 60) collectionViewLayout:shelf];
+  Shelf *shelfItems = [Shelf new];
+  grid.dataSource = shelfItems; [grid registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"]; [root addSubview:grid];
+  SIMHostAdvance(0.2);
+  CGFloat thumb = 250 - 13.5 - 0.25 * (200 - 27);
+  SIMHostSwipe(CGPointMake(thumb, 367), CGPointMake(thumb - 60, 367), 0.4); SIMHostAdvance(0.3);
+  CHECK(slider.value > 0.5 && slider.value < 0.75, "%f", slider.value);
+  SIMHostTap(CGPointMake(80, 416)); SIMHostAdvance(0.4);
+  CHECK(parts.selectedSegmentIndex == 2, "%ld", (long)parts.selectedSegmentIndex);
+  UIView *first = [grid cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  NEAR([first convertRect:first.bounds toView:root].origin.x, 170, 0.5);
+  SIMHostSwipe(CGPointMake(100, 520), CGPointMake(200, 520), 0.5); SIMHostAdvance(1);
+  UIView *third = [grid cellForItemAtIndexPath:[NSIndexPath indexPathForItem:3 inSection:0]];
+  CHECK(third && [third convertRect:third.bounds toView:root].origin.x > 50, "%@", third);
+  NSString *out = [dir stringByAppendingPathComponent:@"rtl"];
+  [NSFileManager.defaultManager createDirectoryAtPath:out withIntermediateDirectories:YES attributes:nil error:NULL];
+  UIViewController *(^nav)(UIViewController *) = ^UIViewController *(UIViewController *v) { return [[UINavigationController alloc] initWithRootViewController:v]; };
+  gWindow.rootViewController = nav([ContactList new]); SIMHostAdvance(0.5);
+  WriteOutput(out, @"contacts");
+  SIMHostTap(CGPointMake(200, 300)); SIMHostAdvance(0.12); WriteOutput(out, @"contacts-push"); SIMHostAdvance(1);
+  WriteOutput(out, @"contact");
+  UINavigationController *bar = (UINavigationController *)gWindow.rootViewController;
+  CHECK(bar.viewControllers.count == 2);
+  SIMHostSwipe(CGPointMake(gWindow.bounds.size.width - 4, 500), CGPointMake(60, 500), 0.4); SIMHostAdvance(1);
+  CHECK(bar.viewControllers.count == 1, "swiped back from the right");
+  gWindow.rootViewController = nav([SettingsList new]); SIMHostAdvance(0.5);
+  WriteOutput(out, @"settings");
+  gWindow.rootViewController = nav([TextViewController new]); SIMHostAdvance(0.5);
+  WriteOutput(out, @"text");
+  NSString *file = [NSBundle.mainBundle.executablePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"products.json"];
+  gWindow.rootViewController = [[StoreTabs alloc] initWithFile:file]; SIMHostAdvance(0.8);
+  WriteOutput(out, @"store");
+  gWindow.rootViewController = [[CalendarPage alloc] initWithPage:@"inline"]; SIMHostAdvance(0.5);
+  WriteOutput(out, @"calendar");
+  SIMHostSetRightToLeft(NO);
+  FreshRoot();
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -4434,6 +4842,11 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "pages")) TestPages(dir);
         if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
+        if (!strcmp(argv[3], "pdf")) TestPDF(dir);
+        if (!strcmp(argv[3], "rtl")) TestRightToLeft(dir);
+        if (!strcmp(argv[3], "textkit2")) TestTextKit2(dir);
+        if (!strcmp(argv[3], "ownname")) TestOwnAnimationName();
+        if (!strcmp(argv[3], "owntext")) TestOwnText(dir);
         if (!strcmp(argv[3], "finding")) TestFinding(dir);
         if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
@@ -4454,11 +4867,16 @@ int main(int argc, char **argv) {
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
+    TestRightToLeft(dir);
+    TestPDF(dir);
+    TestTextKit2(dir);
+    TestOwnAnimationName();
     TestTraits(); TestImageFiles(); TestListEditing(dir);
     TestDynamics();
     TestDragging(dir);
     TestMoreTabs(dir);
     TestFinding(dir);
+    TestOwnText(dir);
     TestServices(dir);
     TestZoomPages(dir);
     TestTextInput(); TestMoreNames(dir);

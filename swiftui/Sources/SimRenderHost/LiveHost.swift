@@ -110,7 +110,7 @@ import Foundation
             } else { simlink_reply_error(link, id, "cannot write the accessibility tree") }
         case SIMLINK_IDLE: waitingForIdle.append(id)
         case SIMLINK_APPEARANCE:
-            setAppearance(isDark: event.dark != 0)
+            setAppearance(isDark: appLook(isDark: event.dark != 0))
             simlink_reply_ok(link, id)
         default: simlink_reply_error(link, id, "not supported by SwiftUI yet")
         }
@@ -120,7 +120,7 @@ import Foundation
         prepareProcess()
         size = CGSize(width: event.width, height: event.height)
         scale = CGFloat(event.scale)
-        isDark = event.dark != 0
+        isDark = appLook(isDark: event.dark != 0)
         let text = RenderTextEngine(scale: scale)
         loadAssets(text)
         SwiftUI.Color.lookUp = { [weak self] name, isDark in MainActor.assumeIsolated { self?.assets.color(name, isDark: isDark) } }

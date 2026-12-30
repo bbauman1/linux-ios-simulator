@@ -18,7 +18,7 @@ if [ -f "$lib/UIKit.swiftmodule" ]; then
     -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath-link -Xlinker "${GNUSTEP:-/opt/openswift/gnustep}/lib" "${files[@]}"
   map=(_MapKit_SwiftUI)
 fi
-for name in _CoreData_Combine _CoreData_SwiftUI _SwiftData_SwiftUI _AppIntents_SwiftUI MusicKit _MusicKit_SwiftUI _StoreKit_SwiftUI "${map[@]}"; do
+for name in _CoreData_Combine _CoreData_SwiftUI _SwiftData_SwiftUI _AppIntents_SwiftUI MusicKit _MusicKit_SwiftUI _StoreKit_SwiftUI _PhotosUI_SwiftUI Charts "${map[@]}"; do
 swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name $name -module-link-name $name \
   -emit-module-path "$lib/$name.swiftmodule" -o "$lib/lib$name.so" -I "$lib" -I "$ui" -L "$lib" -L "$ui" -plugin-path "$lib/plugins" \
   -Xfrontend -disable-cross-import-overlays -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath -Xlinker "$ui" Sources/$name/*.swift

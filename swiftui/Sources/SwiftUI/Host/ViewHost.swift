@@ -64,6 +64,8 @@ import Foundation
     var openRow: (node: Int, close: () -> Void)?
     var coasting: Coasting?
     var matchedFrames = MatchedFrames()
+    /// Where the views are that a screen can grow out of, and their corners.
+    var zoomSources: [MatchKey: (place: CGRect, radius: CGFloat)] = [:]
     var releasing: (interaction: Interaction, end: Double)?
     var lastTap: (node: Int, time: Double, count: Int)?
     /// Whether something changed that the next `render()` will show.
@@ -283,6 +285,8 @@ import Foundation
         }
         return true
     }
+    /// The focused text field's text up to the cursor, for a keyboard outside this host.
+    public var textBeforeCaret: String { editing.textBeforeCaret }
     /// Moves the cursor in the focused text field.
     @discardableResult public func moveCaret(by step: Int) -> Bool {
         guard editing.input != nil else { return false }

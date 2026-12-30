@@ -63,6 +63,8 @@ import Foundation
     /// The shadow of a floating panel, which changes the colours behind it more than black does.
     public var isPanelShadow = false
 }
+/// How a node mixes with the layer below it. `group` draws it as one piece first.
+@_spi(Host) public enum Compositing: Hashable, Sendable { case group, clear, copy, sourceIn, sourceOut, destinationIn, destinationAtop, xor }
 @_spi(Host) public struct RenderNode {
     /// Stable while the view keeps its identity, so a renderer can match nodes between frames.
     public internal(set) var id: Int
@@ -84,6 +86,8 @@ import Foundation
     public var shaders: [ShaderEffect] = []
     /// How it mixes with what is behind it.
     public var blendMode: BlendMode?
+    /// The ways that only drawings in a canvas can ask for.
+    public var compositing: Compositing?
     /// How it mixes with the glass it sits on.
     public var glassBlend: GlassBlend?
     /// Draws the glass of everything inside as one piece below the rest. Pieces closer than about half of this flow together.
@@ -117,6 +121,8 @@ import Foundation
 @_spi(Host) @MainActor public final class Interaction {
     public var isEnabled = true
     public var onTap: (() -> Void)?
+    /// Where the finger is while `onTap` runs, in the window and in the view. Nil when something else than a finger set it off.
+    var tapPlace: (window: CGPoint, view: CGPoint)?
     public var tapCount = 1
     public var onPress: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
@@ -210,7 +216,7 @@ extension RenderNode {
             AccessibilityElement(role: role, label: label, identifier: nil, value: value, frame: [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) })
         }
         let properties = accessibility
-        if properties?.isHidden == true { return [] }
+        if properties?.isHidden == true || opacity <= 0 { return [] }
         var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
@@ -325,7 +331,7 @@ extension RenderNode {
 
     /// The interactions under a point in the parent's coordinates, innermost first. Nil when
     /// nothing at the point takes touches.
-    @MainActor func hitTest(_ point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)]? {
+    @MainActor public func hitTest(_ point: CGPoint) -> [(interaction: Interaction, unit: CGPoint)]? {
         guard allowsHitTesting, opacity > 0 else { return nil }
         let local = untransformed(point) - frame.origin
         if let clip, !clip.contains(local) { return nil }

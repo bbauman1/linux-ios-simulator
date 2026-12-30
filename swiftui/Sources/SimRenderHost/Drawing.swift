@@ -82,6 +82,11 @@ import Foundation
             sr_context_begin_layer(context)
             layers += 1
         }
+        if let mode = node.compositing {
+            sr_context_set_blend_mode(context, Self.blend(mode))
+            sr_context_begin_layer(context)
+            layers += 1
+        }
         if node.blurRadius > 0 || node.colors != nil {
             if let colors = node.colors { colors.values.withUnsafeBufferPointer { sr_context_begin_filter_layer(context, Double(node.blurRadius), $0.baseAddress) } } else { sr_context_begin_filter_layer(context, Double(node.blurRadius), nil) }
             layers += 1
@@ -153,6 +158,18 @@ import Foundation
         case .destinationOut: SR_BLEND_DESTINATION_OUT
         case .plusDarker: SR_BLEND_PLUS_DARKER
         case .plusLighter: SR_BLEND_PLUS_LIGHTER
+        }
+    }
+    private static func blend(_ mode: Compositing) -> SrBlendMode {
+        switch mode {
+        case .group: SR_BLEND_NORMAL
+        case .clear: SR_BLEND_CLEAR
+        case .copy: SR_BLEND_COPY
+        case .sourceIn: SR_BLEND_SOURCE_IN
+        case .sourceOut: SR_BLEND_SOURCE_OUT
+        case .destinationIn: SR_BLEND_DESTINATION_IN
+        case .destinationAtop: SR_BLEND_DESTINATION_ATOP
+        case .xor: SR_BLEND_XOR
         }
     }
     private func hasMaterial(_ node: RenderNode) -> Bool {

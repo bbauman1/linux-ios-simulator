@@ -73,6 +73,21 @@ public struct TapGesture: Gesture {
         target.interaction.onTap = { actions.ended(()); actions.finished() }
     }
 }
+/// A tap that says where it was. Named spaces count from the view for now.
+public struct SpatialTapGesture: Gesture {
+    public struct Value: Equatable, Sendable { public var location: CGPoint }
+    public var count: Int, coordinateSpace: CoordinateSpace
+    nonisolated public init(count: Int = 1, coordinateSpace: CoordinateSpace = .local) { (self.count, self.coordinateSpace) = (count, coordinateSpace) }
+    nonisolated public init(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol) { self.init(count: count, coordinateSpace: coordinateSpace.coordinateSpace) }
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        let isGlobal = coordinateSpace == .global
+        target.interaction.tapCount = count
+        target.interaction.onTap = { [weak interaction = target.interaction] in
+            let place = interaction?.tapPlace
+            actions.ended(Value(location: (isGlobal ? place?.window : place?.view) ?? .zero)); actions.finished()
+        }
+    }
+}
 public struct LongPressGesture: Gesture {
     public typealias Value = Bool
     public var minimumDuration: Double, maximumDistance: CGFloat
@@ -145,6 +160,22 @@ extension Gesture {
     public func sequenced<Other: Gesture>(before other: Other) -> SequenceGesture<Self, Other> { SequenceGesture(self, other) }
     public func simultaneously<Other: Gesture>(with other: Other) -> SimultaneousGesture<Self, Other> { SimultaneousGesture(self, other) }
     public func exclusively<Other: Gesture>(before other: Other) -> ExclusiveGesture<Self, Other> { ExclusiveGesture(self, other) }
+}
+/// A gesture that gives other values than the one it is made from.
+public struct _MapGesture<Base: Gesture, Value>: Gesture {
+    let base: Base, transform: (Base.Value) -> Value
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        base._install(target, .init(changed: { actions.changed(transform($0)) }, ended: { actions.ended(transform($0)) }, finished: actions.finished))
+    }
+}
+/// A gesture whose type is hidden.
+public struct AnyGesture<Value>: Gesture {
+    private let install: (_GestureTarget, _GestureActions<Value>) -> Void
+    public init<G: Gesture>(_ gesture: G) where G.Value == Value { install = { gesture._install($0, $1) } }
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) { install(target, actions) }
+}
+extension Gesture {
+    public func map<New>(_ transform: @escaping (Value) -> New) -> _MapGesture<Self, New> { _MapGesture(base: self, transform: transform) }
 }
 public struct GestureMask: OptionSet, Sendable {
     public let rawValue: UInt32

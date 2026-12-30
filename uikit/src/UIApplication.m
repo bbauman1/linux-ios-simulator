@@ -162,6 +162,29 @@ UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSe
 @end
 @implementation UISceneOpenURLOptions
 @end
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsURLKey = @"UIApplicationLaunchOptionsURLKey";
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsSourceApplicationKey = @"UIApplicationLaunchOptionsSourceApplicationKey";
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsAnnotationKey = @"UIApplicationLaunchOptionsAnnotationKey";
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsRemoteNotificationKey = @"UIApplicationLaunchOptionsRemoteNotificationKey";
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsLocalNotificationKey = @"UIApplicationLaunchOptionsLocalNotificationKey";
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsLocationKey = @"UIApplicationLaunchOptionsLocationKey";
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsUserActivityDictionaryKey = @"UIApplicationLaunchOptionsUserActivityDictionaryKey";
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsUserActivityTypeKey = @"UIApplicationLaunchOptionsUserActivityTypeKey";
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsBluetoothCentralsKey = @"UIApplicationLaunchOptionsBluetoothCentralsKey";
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsBluetoothPeripheralsKey = @"UIApplicationLaunchOptionsBluetoothPeripheralsKey";
+UIApplicationLaunchOptionsKey const UIApplicationLaunchOptionsShortcutItemKey = @"UIApplicationLaunchOptionsShortcutItemKey";
+static int gRightToLeft = -1;  // not known yet
+void SIMHostSetRightToLeft(BOOL r) { gRightToLeft = r; }
+BOOL SIMAppIsRightToLeft(void) {
+  if (gRightToLeft < 0) {
+    NSUserDefaults *d = NSUserDefaults.standardUserDefaults;
+    NSString *l = [NSBundle.mainBundle.preferredLocalizations.firstObject componentsSeparatedByString:@"-"].firstObject;
+    // The two arguments are Xcode's "right-to-left pseudolanguage".
+    gRightToLeft = ([d boolForKey:@"AppleTextDirection"] && [d boolForKey:@"NSForceRightToLeftWritingDirection"])
+        || [@[ @"ar", @"he", @"fa", @"ur", @"ps", @"yi", @"dv", @"ug", @"ckb" ] containsObject:l ?: @""];
+  }
+  return gRightToLeft;
+}
 @implementation UIApplication (UIRemoteNotifications)
 - (BOOL)isRegisteredForRemoteNotifications { return NO; }
 - (void)registerForRemoteNotifications {
@@ -299,10 +322,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (void)requestSceneSessionDestruction:(UISceneSession *)s options:(UISceneDestructionRequestOptions *)o errorHandler:(void (^)(NSError *))h { if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(OneScene()); }); }
 - (void)requestSceneSessionRefresh:(UISceneSession *)s {}
 - (NSSet *)openSessions { NSMutableSet *a = [NSMutableSet new]; for (UIScene *s in self.connectedScenes) if (s.session) [a addObject:s.session]; return a; }
-- (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirection {
-  NSString *l = [NSBundle.mainBundle.preferredLocalizations.firstObject componentsSeparatedByString:@"-"].firstObject;
-  return [@[ @"ar", @"he", @"fa", @"ur", @"ps", @"yi", @"dv", @"ug", @"ckb" ] containsObject:l ?: @""] ? UIUserInterfaceLayoutDirectionRightToLeft : UIUserInterfaceLayoutDirectionLeftToRight;
-}
+- (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirection { return SIMAppIsRightToLeft() ? UIUserInterfaceLayoutDirectionRightToLeft : UIUserInterfaceLayoutDirectionLeftToRight; }
 - (BOOL)isProtectedDataAvailable { return YES; }
 - (UIBackgroundRefreshStatus)backgroundRefreshStatus { return UIBackgroundRefreshStatusAvailable; }
 - (BOOL)supportsMultipleScenes { return NO; }
@@ -362,7 +382,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidFinishLaunchingNotification object:self];
   [w makeKeyAndVisible];
-  if (scenes) [self simConnectScene:d];
+  // An app that starts with SwiftUI's App always has a scene, also without the key in its Info.plist.
+  if (scenes || gLaunched) [self simConnectScene:d];
   if (gLaunched) { gLaunched(); gLaunched = nil; }
   self.applicationState = UIApplicationStateActive;
   if (_session) {

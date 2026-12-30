@@ -20,6 +20,7 @@ Apple's iOS Simulator.
 | 12 | `12-text-uikit`, `12-text-swiftui` | Name, email, password and number keyboards, Return moving to the next field, a Done bar above the keyboard, text selection and edit menu, an editor that grows |
 | 13 | `13-grids-uikit`, `13-grids-swiftui` | `-page sections`: cards that snap sideways, grids, badges, pinned headers. `-page waterfall`: a custom layout. `-page outline`: a list with folders that open and close |
 | 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so. `-page search`: search in an ordinary tab and in a search tab. `-page find`: search without a tab bar. `-page expand`: a search tab whose field belongs to the whole tab view (SwiftUI) or that starts the search itself (UIKit). In UIKit the field in a tab shows only after pulling down, as in `search-tab-field`. `find-keyboard` and `expand-keyboard` need the on-screen keyboard, which typing in an earlier scenario hides, so capture them by themselves with `--shot`; the others need it hidden. In `-page expand` a tap turns the UIKit tab bar into a search field. The SwiftUI page does that only with `.tabViewSearchActivation(.searchTabSelection)` after `.searchable`; captures of that, with the UIKit app's taps, are in `reference-data/14-glass-search-activation` |
+| 15 | `15-charts-swiftui` | Swift Charts, `-page 0` to `4`: bars, lines, stacked and grouped bars, sectors, areas, a rule with a note, points, sideways scrolling, selection by touch, a grid of colors, months, percent labels. No UIKit pair, because Swift Charts is SwiftUI only. Captured on iOS 18.0 in a US time zone, where March 10, 2024 has 23 hours, so that day's marks are a little narrower |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
@@ -147,6 +148,12 @@ text "Missing" as it is.
 `path-probe` records the points of paths that Core Graphics, UIKit and SwiftUI make on iOS 18.0, also trimmed ones. They decide
 how dashes fall and what a progress ring shows. `scripts/capture_path.sh` writes
 `path-probe/reference/iphone16-ios18.0/path-probe.json`.
+
+## Right to left
+
+`scripts/capture.py --rtl` runs the same flows mirrored, with the launch arguments `-AppleTextDirection YES
+-NSForceRightToLeftWritingDirection YES`. The texts stay English. It writes `<app>/reference/<device>-rtl`, in light
+appearance and without clips. Fixed positions in `flow.json` are mirrored too.
 
 ## flow.json
 

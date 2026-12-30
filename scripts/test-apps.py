@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Builds the test apps from their Xcode projects, plays their scripts live with real touches, and
-compares every shot with Apple's iOS 18.0 simulator. Run it through `./tapsim test`.
+compares every shot with Apple's simulator: iOS 18.0, or iOS 27.2 for apps whose flow.json asks for it. Run it through `./tapsim test`.
 
 usage: ./tapsim test [app ...] [--dark] [--write]
 
@@ -11,7 +11,8 @@ from PIL import Image, ImageChops
 
 root = pathlib.Path(__file__).resolve().parent.parent
 sim = root / ".sim"
-REFERENCE = "reference/iphone16-ios18.0"
+# By the names that flow.json uses under "devices": our device, whose look to use, and Apple's screenshots.
+DEVICES = {"ios18": ("iphone-16", "18", "reference/iphone16-ios18.0"), "ios27": ("iphone-17", "27", "reference/iphone17-ios27.2")}
 
 def difference(mine, theirs):
     """Percent of pixels that differ by more than 16 of 255, without the status bar and home indicator."""
@@ -34,7 +35,9 @@ def test(app, scheme):
         error = next((l for l in errors if re.search(r":\d+:\d+: ", l)), (errors or lines or ["no output"])[0])
         return "does not build", re.sub(r"^.*?error: ", "", error)[:110]
     build[1] = "run"
-    play = [root / "viewer/bin/simview", "play", folder / "flow.json", "--out", out, "--device", "iphone-16", *(["--dark"] if scheme == "dark" else []),
+    names = json.loads((folder / "flow.json").read_text()).get("devices") or ["ios18"]
+    device, ios, reference = DEVICES["ios18" if "ios18" in names else names[0]]
+    play = [root / "viewer/bin/simview", "play", folder / "flow.json", "--out", out, "--device", device, "--ios", ios, *(["--dark"] if scheme == "dark" else []),
             "--", *build, "--data", "{home}/data", "--"]
     try:
         result = subprocess.run(play, capture_output=True, text=True, timeout=300)
@@ -42,7 +45,7 @@ def test(app, scheme):
         return "stops", "The script did not finish in 5 minutes"
     (out / "play.log").write_text(result.stdout + result.stderr)
     if result.returncode: return "stops", (result.stderr.strip().splitlines() or ["no output"])[0][:160]
-    shots = {p.stem: difference(out / p.name, p) for p in sorted((folder / REFERENCE).glob(f"*-{scheme}.png")) if (out / p.name).exists()}
+    shots = {p.stem: difference(out / p.name, p) for p in sorted((folder / reference).glob(f"*-{scheme}.png")) if (out / p.name).exists()}
     if not shots: return "runs", "No Apple screenshots to compare with"
     worst = max(shots, key=shots.get)
     return "works", f"{statistics.median(shots.values()):.1f}% of pixels differ in the middle one of {len(shots)} shots, {shots[worst]:.1f}% in the worst ({worst})"

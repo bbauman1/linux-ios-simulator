@@ -199,7 +199,17 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   if (!n.length) return nil;
   UIImageSymbolConfiguration *k = [c isKindOfClass:[UIImageSymbolConfiguration class]] ? (id)c : nil;
   SimSymbol s;
-  if (sim_symbol_lookup(n.UTF8String, k && k->_size > 0 ? k->_size : 17, k ? (int)k->_weight : 0, k && k->_scale > 0 ? (SimSymbolScale)k->_scale : SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MISSING) {
+  NSString *asked = n;
+  // Arrows named after a direction of reading turn around with it.
+  if (SIMAppIsRightToLeft() && ([n hasPrefix:@"chevron."] || [n hasPrefix:@"arrow"])) {
+    NSMutableArray *parts = [[n componentsSeparatedByString:@"."] mutableCopy];
+    for (NSUInteger i = 0; i < parts.count; i++) {
+      if ([parts[i] isEqual:@"forward"]) parts[i] = @"backward";
+      else if ([parts[i] isEqual:@"backward"]) parts[i] = @"forward";
+    }
+    asked = [parts componentsJoinedByString:@"."];
+  }
+  if (sim_symbol_lookup(asked.UTF8String, k && k->_size > 0 ? k->_size : 17, k ? (int)k->_weight : 0, k && k->_scale > 0 ? (SimSymbolScale)k->_scale : SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MISSING) {
     static NSMutableSet *logged;
     if (!logged) logged = [NSMutableSet new];
     if (![logged containsObject:n]) { [logged addObject:n]; NSLog(@"[UIKit] No symbol named \"%@\"", n); }
@@ -503,7 +513,13 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   UIImage *i = [[self simConfigured:_running && _frame ? _frame : _highlighted && _highlightedImage ? _highlightedImage : _image] simImageForTraits:t];
   CALayer *l = self.layer;
   SrLayer *s = l.srLayer;
-  l.contents = i.imageOrientation == UIImageOrientationUp ? (__bridge id)i.CGImage : (id)[[SIMCGImage alloc] initTaking:sr_retain(i.simUpright)];
+  UIImage *seen = i;
+  if (i.flipsForRightToLeftLayoutDirection && self.simRTL) {
+    static const UIImageOrientation other[] = {UIImageOrientationUpMirrored, UIImageOrientationDownMirrored, UIImageOrientationRightMirrored, UIImageOrientationLeftMirrored,
+                                               UIImageOrientationUp, UIImageOrientationDown, UIImageOrientationRight, UIImageOrientationLeft};
+    seen = [UIImage imageWithCGImage:i.CGImage scale:i.scale orientation:other[i.imageOrientation]];
+  }
+  l.contents = seen.imageOrientation == UIImageOrientationUp ? (__bridge id)seen.CGImage : (id)[[SIMCGImage alloc] initTaking:sr_retain(seen.simUpright)];
   UIViewContentMode m = self.contentMode;  // SrGravity is the same list without Redraw
   sr_layer_set_number(s, SR_CONTENTS_GRAVITY, m < UIViewContentModeRedraw ? (int)m : m == UIViewContentModeRedraw ? 0 : (int)m - 1);
   BOOL template = i.renderingMode == UIImageRenderingModeAlwaysTemplate || (i.symbolImage && i.renderingMode == UIImageRenderingModeAutomatic);

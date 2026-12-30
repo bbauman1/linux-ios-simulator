@@ -1,0 +1,120 @@
+import Foundation
+import Glibc
+
+// Reads media files with ffmpeg, which the setup installs. Without it, assets fail to load as unreadable files do.
+
+struct Probe: Sendable {
+  struct Track: Sendable { let id: Int32, kind: AVMediaType, codec: String, size: CGSize, turned: Int, rate: Double, bits: Double, duration: Double, language: String? }
+  var duration = 0.0, tracks: [Track] = [], isLive = false, tags: [String: String] = [:]
+  var video: Track? { tracks.first { $0.kind == .video } }
+  /// The size as shown, with the camera's turn applied
+  var shown: CGSize { video.map { $0.turned % 180 == 0 ? $0.size : CGSize(width: $0.size.height, height: $0.size.width) } ?? .zero }
+}
+enum Media {
+  static func tool(_ name: String) -> String? {
+    (ProcessInfo.processInfo.environment["PATH"] ?? "").split(separator: ":").map(String.init).appending(["/usr/local/bin", "/usr/bin", "/opt/homebrew/bin"])
+      .map { $0 + "/" + name }.first { FileManager.default.isExecutableFile(atPath: $0) }
+  }
+  /// Only files and the web, whatever a playlist in a downloaded file names. Certificates are checked, which ffmpeg leaves out by default.
+  static func source(_ url: URL) -> [String] {
+    let certificates = ProcessInfo.processInfo.environment["SSL_CERT_FILE"] ?? "/etc/ssl/certs/ca-certificates.crt"
+    if url.isFileURL { return ["-protocol_whitelist", "file", "-i", "file:" + url.path] }
+    guard ["http", "https"].contains(url.scheme?.lowercased()) else { return ["-i", "/dev/null"] }
+    return ["-protocol_whitelist", "http,https,tcp,tls,crypto,httpproxy"] + (url.scheme?.lowercased() == "https" ? ["-tls_verify", "1", "-ca_file", certificates] : []) + ["-i", url.absoluteString]
+  }
+  static func start(_ name: String, _ arguments: [String], errors: Pipe? = nil) -> (Process, FileHandle)? {
+    guard let path = tool(name) else { return nil }
+    let p = Process(), out = Pipe()
+    p.executableURL = URL(fileURLWithPath: path); p.arguments = arguments
+    p.standardInput = FileHandle.nullDevice; p.standardError = errors ?? FileHandle.nullDevice; p.standardOutput = out
+    do { try p.run() } catch { return nil }
+    return (p, out.fileHandleForReading)
+  }
+  static func probe(_ url: URL) -> Probe? {
+    guard let (p, out) = start("ffprobe", ["-v", "error", "-of", "json", "-show_format", "-show_streams"] + source(url)) else { return nil }
+    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    guard p.terminationStatus == 0, let all = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let streams = all["streams"] as? [[String: Any]] else { return nil }
+    func number(_ v: Any?) -> Double { (v as? String).flatMap(Double.init) ?? (v as? NSNumber)?.doubleValue ?? 0 }
+    var r = Probe()
+    let format = all["format"] as? [String: Any]
+    r.duration = number(format?["duration"]); r.isLive = r.duration == 0
+    r.tags = (format?["tags"] as? [String: String]) ?? [:]
+    r.tracks = streams.compactMap { s in
+      let kind: AVMediaType
+      switch s["codec_type"] as? String { case "video": kind = .video; case "audio": kind = .audio; case "subtitle": kind = .text; default: return nil }
+      if (s["disposition"] as? [String: Any]).map({ number($0["attached_pic"]) == 1 }) == true { return nil }  // an album cover
+      let turn = (s["side_data_list"] as? [[String: Any]])?.lazy.compactMap { $0["rotation"] }.first.map { Int(number($0)) } ?? 0
+      let rate = (s["avg_frame_rate"] as? String)?.split(separator: "/").compactMap { Double($0) } ?? []
+      return Probe.Track(id: Int32(number(s["index"])) + 1, kind: kind, codec: s["codec_name"] as? String ?? "", size: CGSize(width: number(s["width"]), height: number(s["height"])),
+        turned: ((-turn % 360) + 360) % 360, rate: rate.count == 2 && rate[1] > 0 ? rate[0] / rate[1] : 0, bits: number(s["bit_rate"]),
+        duration: number(s["duration"]) > 0 ? number(s["duration"]) : r.duration, language: (s["tags"] as? [String: String])?["language"])
+    }
+    return r.tracks.isEmpty ? nil : r
+  }
+  /// The size to decode at: no more pixels than fit in `limit`, and even numbers.
+  static func fit(_ size: CGSize, _ limit: CGSize) -> (Int, Int) {
+    var k = 1.0
+    if limit.width > 0, size.width > 0 { k = min(k, limit.width / size.width) }
+    if limit.height > 0, size.height > 0 { k = min(k, limit.height / size.height) }
+    return (max(2, Int((size.width * k / 2).rounded()) * 2), max(2, Int((size.height * k / 2).rounded()) * 2))
+  }
+  static func read(_ file: FileHandle, _ count: Int) -> Data? {
+    var data = Data(count: count)
+    let full = data.withUnsafeMutableBytes { b in
+      var at = 0
+      while at < count { let n = Glibc.read(file.fileDescriptor, b.baseAddress! + at, count - at); if n > 0 { at += n } else if n == 0 || errno != EINTR { return false } }
+      return true
+    }
+    return full ? data : nil
+  }
+  static func image(_ data: Data, _ w: Int, _ h: Int) -> CGImage? {
+    guard data.count == w * h * 4, let provider = CGDataProvider(data: data as NSData) else { return nil }
+    return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+      bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+  }
+  static func frame(_ url: URL, at seconds: Double, _ w: Int, _ h: Int) -> CGImage? {
+    guard let (p, out) = start("ffmpeg", ["-v", "error", "-ss", String(max(0, seconds))] + source(url) + ["-frames:v", "1", "-an", "-vf", "scale=\(w):\(h)", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { return nil }
+    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    return image(data, w, h)
+  }
+}
+extension Array { fileprivate func appending(_ more: [Element]) -> [Element] { self + more } }
+
+/// Decodes a video from some time on, a few frames ahead of what is shown. ffmpeg waits while nobody takes frames.
+final class Frames: @unchecked Sendable {
+  static let rate = 30.0
+  private let lock = NSCondition(), start: Double, w: Int, h: Int
+  private var process: Process?, ready: [(Double, CGImage)] = [], stopped = false
+  private(set) var ended = false, shown = false
+  init(_ url: URL, from start: Double, _ w: Int, _ h: Int) {
+    self.start = start; self.w = w; self.h = h
+    Thread.detachNewThread { [weak self] in
+      guard let (p, out) = Media.start("ffmpeg", ["-v", "error", "-ss", String(max(0, start))] + Media.source(url) + ["-an", "-vf", "fps=\(Int(Frames.rate)),scale=\(w):\(h)", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { self?.end(); return }
+      guard self?.began(p) == true else { p.terminate(); return }
+      var n = 0
+      while true {
+        guard let data = Media.read(out, w * h * 4), let image = Media.image(data, w, h), self?.add(start + Double(n) / Frames.rate, image) == true else { break }
+        n += 1
+      }
+      p.terminate(); self?.end()
+    }
+  }
+  deinit { stop() }
+  private func began(_ p: Process) -> Bool { lock.lock(); defer { lock.unlock() }; process = p; return !stopped }
+  private func end() { lock.lock(); ended = true; lock.unlock() }
+  private func add(_ t: Double, _ image: CGImage) -> Bool {
+    lock.lock(); defer { lock.unlock() }
+    while ready.count >= 8, !stopped { lock.wait() }
+    ready.append((t, image))
+    return !stopped
+  }
+  func stop() { lock.lock(); stopped = true; process?.terminate(); lock.broadcast(); lock.unlock() }
+  /// The newest frame due at a time, or nil if the last one still stands.
+  func take(_ t: Double) -> CGImage? {
+    lock.lock(); defer { lock.unlock() }
+    var image: CGImage?
+    while let f = ready.first, f.0 <= t + 0.001 { image = f.1; ready.removeFirst() }
+    if image != nil { shown = true; lock.signal() }
+    return image
+  }
+}

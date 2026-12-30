@@ -21,7 +21,8 @@ typedef NSString *AVCaptureDeviceType NS_TYPED_ENUM;
 typedef NSString *AVMetadataObjectType NS_TYPED_ENUM;
 typedef NSString *AVAudioTimePitchAlgorithm NS_TYPED_ENUM;
 FOUNDATION_EXPORT AVMediaType const AVMediaTypeVideo, AVMediaTypeAudio, AVMediaTypeText, AVMediaTypeMetadata;
-FOUNDATION_EXPORT AVFileType const AVFileTypeMPEG4, AVFileTypeQuickTimeMovie, AVFileTypeAppleM4A, AVFileTypeAppleM4V, AVFileTypeWAVE, AVFileTypeMPEGLayer3, AVFileTypeJPEG, AVFileTypeHEIC;
+FOUNDATION_EXPORT AVFileType const AVFileTypeMPEG4, AVFileTypeQuickTimeMovie, AVFileTypeAppleM4A, AVFileTypeAppleM4V, AVFileTypeWAVE, AVFileTypeMPEGLayer3;
+FOUNDATION_EXPORT AVFileType const AVFileTypeJPEG NS_SWIFT_NAME(jpg), AVFileTypeHEIC NS_SWIFT_NAME(heic);
 FOUNDATION_EXPORT AVLayerVideoGravity const AVLayerVideoGravityResize, AVLayerVideoGravityResizeAspect, AVLayerVideoGravityResizeAspectFill;
 FOUNDATION_EXPORT AVVideoCodecType const AVVideoCodecTypeH264, AVVideoCodecTypeHEVC, AVVideoCodecTypeJPEG, AVVideoCodecTypeHEVCWithAlpha;
 FOUNDATION_EXPORT NSString *const AVVideoCodecKey, *const AVVideoWidthKey, *const AVVideoHeightKey, *const AVVideoCompressionPropertiesKey, *const AVVideoAverageBitRateKey, *const AVVideoProfileLevelKey, *const AVVideoScalingModeKey,
@@ -395,15 +396,45 @@ typedef NS_ENUM(NSInteger, AVQueuedSampleBufferRenderingStatus) { AVQueuedSample
 @end
 
 // MARK: Sound
-typedef NSString *AVAudioSessionCategory NS_TYPED_ENUM;
-typedef NSString *AVAudioSessionMode NS_TYPED_ENUM;
-FOUNDATION_EXPORT AVAudioSessionCategory const AVAudioSessionCategoryAmbient, AVAudioSessionCategorySoloAmbient, AVAudioSessionCategoryPlayback, AVAudioSessionCategoryRecord, AVAudioSessionCategoryPlayAndRecord;
-FOUNDATION_EXPORT AVAudioSessionMode const AVAudioSessionModeDefault, AVAudioSessionModeVoiceChat, AVAudioSessionModeVideoRecording, AVAudioSessionModeMoviePlayback;
-FOUNDATION_EXPORT NSString *const AVAudioSessionInterruptionNotification, *const AVAudioSessionRouteChangeNotification, *const AVAudioSessionInterruptionTypeKey, *const AVAudioSessionRouteChangeReasonKey;
+@class AVAudioSession;
+typedef NSString *AVAudioSessionCategory NS_TYPED_ENUM NS_SWIFT_NAME(AVAudioSession.Category);
+typedef NSString *AVAudioSessionMode NS_TYPED_ENUM NS_SWIFT_NAME(AVAudioSession.Mode);
+typedef NSString *AVAudioSessionPort NS_TYPED_ENUM NS_SWIFT_NAME(AVAudioSession.Port);
+FOUNDATION_EXPORT AVAudioSessionCategory const AVAudioSessionCategoryAmbient, AVAudioSessionCategorySoloAmbient, AVAudioSessionCategoryPlayback, AVAudioSessionCategoryRecord, AVAudioSessionCategoryPlayAndRecord, AVAudioSessionCategoryMultiRoute;
+FOUNDATION_EXPORT AVAudioSessionMode const AVAudioSessionModeDefault, AVAudioSessionModeVoiceChat, AVAudioSessionModeVideoChat, AVAudioSessionModeVideoRecording, AVAudioSessionModeMoviePlayback, AVAudioSessionModeGameChat, AVAudioSessionModeMeasurement, AVAudioSessionModeSpokenAudio, AVAudioSessionModeVoicePrompt;
+FOUNDATION_EXPORT AVAudioSessionPort const AVAudioSessionPortBuiltInMic, AVAudioSessionPortBuiltInSpeaker, AVAudioSessionPortBuiltInReceiver, AVAudioSessionPortHeadphones, AVAudioSessionPortHeadsetMic, AVAudioSessionPortLineIn, AVAudioSessionPortLineOut,
+    AVAudioSessionPortBluetoothA2DP, AVAudioSessionPortBluetoothHFP, AVAudioSessionPortBluetoothLE, AVAudioSessionPortUSBAudio, AVAudioSessionPortCarAudio, AVAudioSessionPortAirPlay, AVAudioSessionPortHDMI;
+FOUNDATION_EXPORT NSNotificationName const AVAudioSessionInterruptionNotification NS_SWIFT_NAME(AVAudioSession.interruptionNotification);
+FOUNDATION_EXPORT NSNotificationName const AVAudioSessionRouteChangeNotification NS_SWIFT_NAME(AVAudioSession.routeChangeNotification);
+FOUNDATION_EXPORT NSNotificationName const AVAudioSessionMediaServicesWereLostNotification NS_SWIFT_NAME(AVAudioSession.mediaServicesWereLostNotification);
+FOUNDATION_EXPORT NSNotificationName const AVAudioSessionMediaServicesWereResetNotification NS_SWIFT_NAME(AVAudioSession.mediaServicesWereResetNotification);
+FOUNDATION_EXPORT NSNotificationName const AVAudioSessionSilenceSecondaryAudioHintNotification NS_SWIFT_NAME(AVAudioSession.silenceSecondaryAudioHintNotification);
+FOUNDATION_EXPORT NSString *const AVAudioSessionInterruptionTypeKey, *const AVAudioSessionInterruptionOptionKey, *const AVAudioSessionRouteChangeReasonKey, *const AVAudioSessionRouteChangePreviousRouteKey;
 typedef NS_OPTIONS(NSUInteger, AVAudioSessionCategoryOptions) { AVAudioSessionCategoryOptionMixWithOthers = 1, AVAudioSessionCategoryOptionDuckOthers = 2, AVAudioSessionCategoryOptionAllowBluetooth = 4,
-  AVAudioSessionCategoryOptionDefaultToSpeaker = 8, AVAudioSessionCategoryOptionInterruptSpokenAudioAndMixWithOthers = 17, AVAudioSessionCategoryOptionAllowBluetoothA2DP = 32, AVAudioSessionCategoryOptionAllowAirPlay = 64 };
-typedef NS_OPTIONS(NSUInteger, AVAudioSessionSetActiveOptions) { AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation = 1 };
-typedef NS_ENUM(NSUInteger, AVAudioSessionRecordPermission) { AVAudioSessionRecordPermissionUndetermined = 'undt', AVAudioSessionRecordPermissionDenied = 'deny', AVAudioSessionRecordPermissionGranted = 'grnt' };
+  AVAudioSessionCategoryOptionDefaultToSpeaker = 8, AVAudioSessionCategoryOptionInterruptSpokenAudioAndMixWithOthers = 17, AVAudioSessionCategoryOptionAllowBluetoothA2DP = 32, AVAudioSessionCategoryOptionAllowAirPlay = 64,
+  AVAudioSessionCategoryOptionAllowBluetoothHFP = 4 } NS_SWIFT_NAME(AVAudioSession.CategoryOptions);
+typedef NS_OPTIONS(NSUInteger, AVAudioSessionSetActiveOptions) { AVAudioSessionSetActiveOptionNotifyOthersOnDeactivation = 1 } NS_SWIFT_NAME(AVAudioSession.SetActiveOptions);
+typedef NS_ENUM(NSUInteger, AVAudioSessionRecordPermission) { AVAudioSessionRecordPermissionUndetermined = 'undt', AVAudioSessionRecordPermissionDenied = 'deny', AVAudioSessionRecordPermissionGranted = 'grnt' } NS_SWIFT_NAME(AVAudioSession.RecordPermission);
+typedef NS_ENUM(NSUInteger, AVAudioSessionPortOverride) { AVAudioSessionPortOverrideNone = 0, AVAudioSessionPortOverrideSpeaker = 'spkr' } NS_SWIFT_NAME(AVAudioSession.PortOverride);
+typedef NS_ENUM(NSUInteger, AVAudioSessionInterruptionType) { AVAudioSessionInterruptionTypeEnded = 0, AVAudioSessionInterruptionTypeBegan = 1 } NS_SWIFT_NAME(AVAudioSession.InterruptionType);
+typedef NS_OPTIONS(NSUInteger, AVAudioSessionInterruptionOptions) { AVAudioSessionInterruptionOptionShouldResume = 1 } NS_SWIFT_NAME(AVAudioSession.InterruptionOptions);
+typedef NS_ENUM(NSUInteger, AVAudioSessionRouteChangeReason) { AVAudioSessionRouteChangeReasonUnknown, AVAudioSessionRouteChangeReasonNewDeviceAvailable, AVAudioSessionRouteChangeReasonOldDeviceUnavailable, AVAudioSessionRouteChangeReasonCategoryChange,
+  AVAudioSessionRouteChangeReasonOverride, AVAudioSessionRouteChangeReasonWakeFromSleep = 6, AVAudioSessionRouteChangeReasonNoSuitableRouteForCategory, AVAudioSessionRouteChangeReasonRouteConfigurationChange } NS_SWIFT_NAME(AVAudioSession.RouteChangeReason);
+@interface AVAudioSessionDataSourceDescription : NSObject
+@property(readonly) NSNumber *dataSourceID;
+@property(readonly) NSString *dataSourceName;
+@end
+@interface AVAudioSessionPortDescription : NSObject
+@property(readonly) AVAudioSessionPort portType;
+@property(readonly) NSString *portName, *UID;
+@property(readonly, nullable) NSArray<AVAudioSessionDataSourceDescription *> *dataSources;
+@property(readonly, nullable) AVAudioSessionDataSourceDescription *selectedDataSource;
+@property(readonly, nullable) AVAudioSessionDataSourceDescription *preferredDataSource;
+- (BOOL)setPreferredDataSource:(nullable AVAudioSessionDataSourceDescription *)dataSource error:(NSError *_Nullable *_Nullable)outError;
+@end
+@interface AVAudioSessionRouteDescription : NSObject
+@property(readonly) NSArray<AVAudioSessionPortDescription *> *inputs, *outputs;
+@end
 @interface AVAudioSession : NSObject
 + (AVAudioSession *)sharedInstance;
 @property(readonly) AVAudioSessionCategory category;
@@ -414,14 +445,59 @@ typedef NS_ENUM(NSUInteger, AVAudioSessionRecordPermission) { AVAudioSessionReco
 @property(readonly, getter=isOtherAudioPlaying) BOOL otherAudioPlaying;
 @property(readonly, getter=isInputAvailable) BOOL inputAvailable;
 - (BOOL)setCategory:(AVAudioSessionCategory)category error:(NSError *_Nullable *_Nullable)outError;
-- (BOOL)setCategory:(AVAudioSessionCategory)category withOptions:(AVAudioSessionCategoryOptions)options error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setCategory:(AVAudioSessionCategory)category withOptions:(AVAudioSessionCategoryOptions)options error:(NSError *_Nullable *_Nullable)outError NS_SWIFT_NAME(setCategory(_:options:));
 - (BOOL)setCategory:(AVAudioSessionCategory)category mode:(AVAudioSessionMode)mode options:(AVAudioSessionCategoryOptions)options error:(NSError *_Nullable *_Nullable)outError;
 - (BOOL)setMode:(AVAudioSessionMode)mode error:(NSError *_Nullable *_Nullable)outError;
 - (BOOL)setActive:(BOOL)active error:(NSError *_Nullable *_Nullable)outError;
-- (BOOL)setActive:(BOOL)active withOptions:(AVAudioSessionSetActiveOptions)options error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setActive:(BOOL)active withOptions:(AVAudioSessionSetActiveOptions)options error:(NSError *_Nullable *_Nullable)outError NS_SWIFT_NAME(setActive(_:options:));
 @property(readonly) AVAudioSessionRecordPermission recordPermission;
 /// There is no microphone: the answer is NO.
 - (void)requestRecordPermission:(void (^)(BOOL granted))response;
+/// Sound goes to the speaker, or to the receiver at the ear while the category is play and record. No input is connected.
+@property(readonly) AVAudioSessionRouteDescription *currentRoute;
+@property(readonly, nullable) NSArray<AVAudioSessionPortDescription *> *availableInputs;
+@property(readonly, nullable) AVAudioSessionPortDescription *preferredInput;
+@property(readonly) BOOL secondaryAudioShouldBeSilencedHint;
+@property(readonly) NSTimeInterval IOBufferDuration, preferredIOBufferDuration, outputLatency, inputLatency;
+@property(readonly) double preferredSampleRate;
+@property(readonly) NSInteger inputNumberOfChannels, outputNumberOfChannels;
+- (BOOL)overrideOutputAudioPort:(AVAudioSessionPortOverride)portOverride error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setPreferredInput:(nullable AVAudioSessionPortDescription *)inPort error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setInputDataSource:(nullable AVAudioSessionDataSourceDescription *)dataSource error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setPreferredSampleRate:(double)sampleRate error:(NSError *_Nullable *_Nullable)outError;
+- (BOOL)setPreferredIOBufferDuration:(NSTimeInterval)duration error:(NSError *_Nullable *_Nullable)outError;
+@end
+
+// MARK: Speech. Nothing is heard: an utterance takes about as long as reading it aloud, then the delegate is told.
+typedef NS_ENUM(NSInteger, AVSpeechBoundary) { AVSpeechBoundaryImmediate, AVSpeechBoundaryWord };
+FOUNDATION_EXPORT const float AVSpeechUtteranceMinimumSpeechRate, AVSpeechUtteranceMaximumSpeechRate, AVSpeechUtteranceDefaultSpeechRate;
+@interface AVSpeechSynthesisVoice : NSObject
++ (NSArray<AVSpeechSynthesisVoice *> *)speechVoices;
++ (NSString *)currentLanguageCode;
++ (nullable AVSpeechSynthesisVoice *)voiceWithLanguage:(nullable NSString *)languageCode;
+@property(nonatomic, readonly) NSString *language, *identifier, *name;
+@end
+@interface AVSpeechUtterance : NSObject
++ (instancetype)speechUtteranceWithString:(NSString *)string;
+- (instancetype)initWithString:(NSString *)string;
+@property(nonatomic, readonly) NSString *speechString;
+@property(nonatomic, retain, nullable) AVSpeechSynthesisVoice *voice;
+@property(nonatomic) float rate, pitchMultiplier, volume;
+@property(nonatomic) NSTimeInterval preUtteranceDelay, postUtteranceDelay;
+@end
+@class AVSpeechSynthesizer;
+@protocol AVSpeechSynthesizerDelegate <NSObject>
+@optional
+- (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didStartSpeechUtterance:(AVSpeechUtterance *)utterance NS_SWIFT_NAME(speechSynthesizer(_:didStart:));
+- (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didFinishSpeechUtterance:(AVSpeechUtterance *)utterance NS_SWIFT_NAME(speechSynthesizer(_:didFinish:));
+- (void)speechSynthesizer:(AVSpeechSynthesizer *)synthesizer didCancelSpeechUtterance:(AVSpeechUtterance *)utterance NS_SWIFT_NAME(speechSynthesizer(_:didCancel:));
+@end
+@interface AVSpeechSynthesizer : NSObject
+@property(nonatomic, weak, nullable) id<AVSpeechSynthesizerDelegate> delegate;
+@property(nonatomic, readonly, getter=isSpeaking) BOOL speaking;
+@property(nonatomic, readonly, getter=isPaused) BOOL paused;
+- (void)speakUtterance:(AVSpeechUtterance *)utterance NS_SWIFT_NAME(speak(_:));
+- (BOOL)stopSpeakingAtBoundary:(AVSpeechBoundary)boundary NS_SWIFT_NAME(stopSpeaking(at:));
 @end
 
 // MARK: Camera. There is none: no devices are found, and access is denied.
@@ -463,8 +539,8 @@ FOUNDATION_EXPORT NSString *const AVCaptureSessionRuntimeErrorNotification, *con
 + (NSArray<AVCaptureDevice *> *)devicesWithMediaType:(AVMediaType)mediaType;
 + (nullable AVCaptureDevice *)defaultDeviceWithMediaType:(AVMediaType)mediaType;
 + (nullable AVCaptureDevice *)defaultDeviceWithDeviceType:(AVCaptureDeviceType)deviceType mediaType:(nullable AVMediaType)mediaType position:(AVCaptureDevicePosition)position;
-+ (AVAuthorizationStatus)authorizationStatusForMediaType:(AVMediaType)mediaType;
-+ (void)requestAccessForMediaType:(AVMediaType)mediaType completionHandler:(void (^)(BOOL granted))handler;
++ (AVAuthorizationStatus)authorizationStatusForMediaType:(AVMediaType)mediaType NS_SWIFT_NAME(authorizationStatus(for:));
++ (void)requestAccessForMediaType:(AVMediaType)mediaType completionHandler:(void (^)(BOOL granted))handler NS_SWIFT_NAME(requestAccess(for:completionHandler:));
 @property(nonatomic, readonly) NSString *uniqueID, *localizedName;
 @property(nonatomic, readonly) AVCaptureDevicePosition position;
 @property(nonatomic, readonly) AVCaptureDeviceType deviceType;

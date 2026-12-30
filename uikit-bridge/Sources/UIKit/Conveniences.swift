@@ -10,6 +10,10 @@ extension UIAction {
     }
 }
 extension UIBarButtonItem {
+    public convenience init(systemItem: SystemItem, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
+        self.init(barButtonSystemItem: systemItem, menu: menu)
+        self.primaryAction = primaryAction
+    }
     public convenience init(title: String? = nil, image: UIImage? = nil, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
         self.init(primaryAction: primaryAction, menu: menu)
         if let title { self.title = title }
@@ -20,6 +24,19 @@ extension UIBarButtonItem {
 extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
 extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
 public func UIGraphicsBeginImageContext(_ size: CGSize) { UIGraphicsBeginImageContextWithOptions(size, true, 1) }
+extension UIGraphicsPDFRenderer {
+    public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: @escaping (UIGraphicsPDFRendererContext) -> Void) throws {
+        try pdfData(actions: actions).write(to: url, options: .atomic)
+    }
+}
+/// The data gets the file when the context ends.
+public func UIGraphicsBeginPDFContextToData(_ data: NSMutableData, _ bounds: CGRect, _ documentInfo: [AnyHashable: Any]?) {
+    let info = documentInfo.map { _dict($0, { _any($0.base)! }, { _any($0) ?? so_null() }) }
+    so_begin_pdf(Unmanaged.passRetained(data).toOpaque(), { data, bytes, length in
+        let target = Unmanaged<NSMutableData>.fromOpaque(data).takeRetainedValue()
+        target.setData(bytes.map { Data(bytes: $0, count: length) } ?? Data())
+    }, _c4(bounds), info)
+}
 extension UIImage {
     /// Drawn right away. `ciImage` is always nil, as for images that have a cgImage on iOS.
     public convenience init(ciImage: CIImage, scale: CGFloat = 1, orientation: UIImage.Orientation = .up) {
@@ -33,11 +50,6 @@ extension UIImage {
     public func byPreparingThumbnail(ofSize size: CGSize) async -> UIImage? { preparingThumbnail(of: size) }
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
     public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
-}
-extension UIApplication.LaunchOptionsKey {
-    public static let url = Self(rawValue: "UIApplicationLaunchOptionsURLKey"), sourceApplication = Self(rawValue: "UIApplicationLaunchOptionsSourceApplicationKey")
-    public static let remoteNotification = Self(rawValue: "UIApplicationLaunchOptionsRemoteNotificationKey"), location = Self(rawValue: "UIApplicationLaunchOptionsLocationKey")
-    public static let userActivityDictionary = Self(rawValue: "UIApplicationLaunchOptionsUserActivityDictionaryKey"), shortcutItem = Self(rawValue: "UIApplicationLaunchOptionsShortcutItemKey")
 }
 extension UICalendarView.Decoration {
     public static func customView(_ provider: @escaping () -> UIView) -> UICalendarView.Decoration { .init(customViewProvider: provider) }
