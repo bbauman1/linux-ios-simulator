@@ -399,6 +399,17 @@ so_ref so_cgpath_sr(void *p) { return SIMPath(p); }
 void *so_cgimage(void *i) { return [[[SIMCGImage alloc] initTaking:i] autorelease]; }
 so_ref so_cgimage_sr(void *i) { return SIMImage(i); }
 so_ref so_cgcontext_sr(void *c) { return SIMContext(c); }
+@interface SOCGContext : SIMCGContext { @public void *swift; void (*done)(void *); }
+@end
+@implementation SOCGContext
+- (void)dealloc { void *s = swift; void (*d)(void *) = done; [super dealloc]; d(s); }
+@end
+void *so_cgcontext(void *sr, double height, void *swift, void (*release)(void *)) {
+  SOCGContext *c = [[SOCGContext alloc] initTaking:sr_retain(sr)];
+  c->_flipped = height; c->swift = swift; c->done = release;
+  return [c autorelease];
+}
+so_ref so_cgcontext_swift(void *c) { return [(id)c isKindOfClass:[SOCGContext class]] ? ((SOCGContext *)c)->swift : NULL; }
 
 // Stands for the data that a PDF is written to: Swift's NSMutableData is a class of its own.
 @interface SOPDFTarget : NSObject { @public void *data; void (*done)(void *, const void *, long); }

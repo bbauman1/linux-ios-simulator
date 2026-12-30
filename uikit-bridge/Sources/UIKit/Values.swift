@@ -116,8 +116,16 @@ func _ns(_ c: CGPath) -> _P { so_cgpath(c._simCopy) }
 func _cgPath(_ p: _P) -> CGPath { CGPath._sim(copying: so_cgpath_sr(p)!) }
 func _ns(_ i: CGImage) -> _P { so_cgimage(i._simRetained) }
 func _cgImage(_ p: _P) -> CGImage { CGImage._sim(retaining: so_cgimage_sr(p)!) }
-func _ns(_ c: CGContext) -> _P { c._simOwner! }
-func _cgContext(_ p: _P) -> CGContext { _contexts.swift(for: p) }
+func _ns(_ c: CGContext) -> _P {
+    if let owner = c._simOwner { return owner }
+    // A bitmap that the app made itself. UIKit's object for it keeps it alive.
+    c._simDrawnElsewhere = true
+    return so_cgcontext(c._simLive, Double(c.height), Unmanaged.passRetained(c).toOpaque()) { Unmanaged<CGContext>.fromOpaque($0!).release() }
+}
+func _cgContext(_ p: _P) -> CGContext {
+    if let own = so_cgcontext_swift(p) { return Unmanaged<CGContext>.fromOpaque(own).takeUnretainedValue() }
+    return _contexts.swift(for: p)
+}
 /// Apps write `renderer.cgContext.addRect(r)` and then `renderer.cgContext.fillPath()`. The path is kept in the Swift object, so both calls need the same one.
 final class _Contexts: @unchecked Sendable {
     private let lock = NSLock()

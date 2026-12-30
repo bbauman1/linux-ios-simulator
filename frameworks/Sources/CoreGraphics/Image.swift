@@ -52,6 +52,13 @@ struct PixelFormat {
         if let bitsPerPixel, bitsPerPixel != bytes * 8 { return nil }
     }
 
+    /// The renderer's name for this format, if it can draw on such pixels itself.
+    var direct: SrPixelFormat? {
+        if alpha == .alphaOnly { return SR_PIXELS_ALPHA }
+        if isGray { return alpha == .none ? SR_PIXELS_GRAY : nil }
+        guard bytes == 4, isPremultiplied, offsets.g == 1, offsets.a == 3 else { return nil }
+        return offsets.r == 0 ? (isOpaque ? SR_PIXELS_RGBX : SR_PIXELS_RGBA) : (isOpaque ? SR_PIXELS_BGRX : SR_PIXELS_BGRA)
+    }
     var isOpaque: Bool { [.none, .noneSkipFirst, .noneSkipLast].contains(alpha) }
     private var isPremultiplied: Bool { alpha != .first && alpha != .last }
 
