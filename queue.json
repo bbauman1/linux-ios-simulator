@@ -83,6 +83,13 @@
    "sha": "694a83689f38e7ac821d9fd58f8e3be8ee4a820d",
    "title": "Run unit tests inside their app, and fix what open source UI tests found",
    "since": 1798645204.115825
+  },
+  {
+   "pr": 424,
+   "branch": "ipad/test-apps",
+   "sha": "7f0f60af100a0b8ecc58c46ef5bcabac349236d5",
+   "title": "Match iOS 18 on an iPad in SwiftUI and UIKit",
+   "since": 1798646417.7673502
   }
  ],
  "refused": {
