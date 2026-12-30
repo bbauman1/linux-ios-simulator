@@ -63,6 +63,13 @@
    "sha": "ee0e1a0b7659fe709da01097df8f2c5e643b9deb",
    "title": "Keep UIKit's animations going while an app is busy",
    "since": 1798657330.5513563
+  },
+  {
+   "pr": 484,
+   "branch": "glass/speed",
+   "sha": "ce7649dd2e8386187d85ae9bd9fe4377eaaade62",
+   "title": "System colors change with the glass below them, and a faster blur behind bars",
+   "since": 1798657613.9534633
   }
  ],
  "refused": {
