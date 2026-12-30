@@ -3323,6 +3323,43 @@ static void blended_blurs() {
     CHECK(most <= 5);
     if (most > 5) std::printf("%d\n", most);
 }
+// A gradient that fills what a group holds, also where recordings begin left of 0: the shape's edges stay, and what is around it does too.
+static void filled_with_gradient() {
+    for (const double fade : {1., .5}) for (const bool recorded : {false, true}) {
+        SrContext *c = recorded ? sr_context_create_recording_rect({{-5, -5}, {130, 130}}) : sr_context_create_bitmap(120, 120, 1);
+        sr_context_set_fill_color(c, {0, 0, 1, 1});
+        sr_context_fill_rect(c, {{-5, -5}, {130, 130}});
+        sr_context_begin_layer(c);
+        sr_context_set_fill_color(c, {0, 0, 0, 1});
+        sr_context_fill_rect(c, {{20.5, 20}, {40, 60}});
+        sr_context_save(c);
+        sr_context_set_blend_mode(c, SR_BLEND_SOURCE_IN);
+        sr_context_begin_layer(c);
+        const SrColor colors[2] = {{1, 0, 0, fade}, {0, 1, 0, fade}};
+        const double at[2] = {0, 1};
+        sr_context_draw_gradient(c, SR_GRADIENT_LINEAR, colors, at, 2, {0, 0}, 0, {0, 100}, 0, SR_GRADIENT_DRAW_BEFORE | SR_GRADIENT_DRAW_AFTER);
+        sr_context_end_layer(c);
+        sr_context_restore(c);
+        sr_context_end_layer(c);
+        if (recorded) {
+            SrPicture *picture = sr_context_finish_recording(c);
+            sr_release(c);
+            c = sr_context_create_bitmap(120, 120, 1);
+            sr_context_draw_picture(c, picture);
+            sr_release(picture);
+        }
+        std::vector<uint8_t> p(120 * 120 * 4);
+        SrImage *image = sr_context_copy_image(c);
+        sr_image_read_rgba(image, p.data(), 480, true);
+        sr_release(image), sr_release(c);
+        auto near = [&](int x, int y, double r, double g, double b) {
+            const uint8_t *v = &p[(size_t)(y * 120 + x) * 4];
+            return std::abs(v[0] - r * 255) < 3 && std::abs(v[1] - g * 255) < 3 && std::abs(v[2] - b * 255) < 3 && v[3] == 255;
+        };
+        CHECK(near(5, 50, 0, 0, 1) && near(40, 100, 0, 0, 1) && near(19, 50, 0, 0, 1));
+        CHECK(near(40, 50, .495 * fade, .505 * fade, 1 - fade) && near(20, 50, .2475 * fade, .2525 * fade, 1 - fade / 2));
+    }
+}
 // Mesh gradients, as in SwiftUI
 static void mesh() {
     // Straight lines between the crossings, which `bend` moves
@@ -3499,6 +3536,7 @@ int main() {
     masked_parts();
     mesh();
     blended_blurs();
+    filled_with_gradient();
     plus_darker();
     smaller_pictures();
     faint_groups();
