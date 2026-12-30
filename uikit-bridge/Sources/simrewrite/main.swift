@@ -376,7 +376,6 @@ final class Rewriter: SyntaxVisitor {
     }
     /// UIKit's classes that others derive from, which are asked last.
     private let general = ["UIScrollView", "UIControl", "UIView", "UIViewController", "UIResponder"]
-    /// The same as `share` below, for a computed property.
     private func share(_ n: FunctionDeclSyntax) {
         guard !path.isEmpty, n.genericParameterClause == nil else { return }
         let base = n.name.text.trimmingCharacters(in: ["`"]), name = swiftName(base, labels(n.signature.parameterClause)), here = path.joined(separator: ".")
