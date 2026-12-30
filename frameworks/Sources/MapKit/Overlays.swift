@@ -489,6 +489,9 @@ private final class Halo: UIView {
     tint.resolvedColor(with: UITraitCollection(userInterfaceStyle: dark ? .dark : .light)).getRed(&r, green: &g, blue: &b, alpha: &a)
     return [UIColor(red: r * 0.72 + 0.28, green: g * 0.72 + 0.28, blue: b * 0.72 + 0.28, alpha: a), UIColor(red: r * 0.83, green: g * 0.83, blue: b * 0.83, alpha: a)]
   }
+  @MainActor public static func shadowColor(dark: Bool) -> UIColor { dark ? UIColor(white: 0, alpha: 0.35) : UIColor(red: 0.3, green: 0.1, blue: 0.1, alpha: 0.4) }
+  /// The sign, unless the app chooses a color. Only markers without a tint have a dark one in dark mode.
+  @MainActor public static func signColor(_ tint: UIColor?, dark: Bool) -> UIColor { dark && tint == nil ? UIColor(red: 0.24, green: 0.11, blue: 0.12, alpha: 1) : .white }
   @MainActor public static func rimColor(dark: Bool) -> UIColor { dark ? UIColor(red: 0.15, green: 0.18, blue: 0.23, alpha: 1) : .white }
 }
 @MainActor open class MKMarkerAnnotationView: MKAnnotationView {
@@ -553,7 +556,7 @@ private final class Halo: UIView {
     func disc(_ radius: Double, _ y: Double) -> CGRect { CGRect(x: tip.x - radius, y: tip.y + y - radius, width: 2 * radius, height: 2 * radius) }
     if isDot { rim.setFill(); UIBezierPath(ovalIn: disc(5, 0)).fill(); colors[1].setFill(); UIBezierPath(ovalIn: disc(3, 0)).fill(); return }
     context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: 5), blur: 9, color: UIColor(red: 0.3, green: 0.1, blue: 0.1, alpha: 0.4).cgColor)
+    context.setShadow(offset: CGSize(width: 0, height: 5), blur: 9, color: RoundMarker.shadowColor(dark: dark).cgColor)
     context.setFillColor(rim.cgColor); context.addPath(RoundMarker.outline(tip: tip)); context.fillPath()
     context.restoreGState()
     let box = disc(RoundMarker.disc, RoundMarker.middle)
@@ -595,7 +598,7 @@ private final class Halo: UIView {
     drawGlyph(middle: CGPoint(x: 16, y: 14), pin: CGRect(x: 11, y: 4, width: 10, height: 20))
   }
   private func drawGlyph(middle: CGPoint, pin: CGRect) {
-    let tint = glyphTintColor ?? .white
+    let tint = glyphTintColor ?? (RoundMarker.isUsed ? RoundMarker.signColor(markerTintColor, dark: traitCollection.userInterfaceStyle == .dark) : .white)
     let glyphText = glyphText ?? (glyphImage == nil ? (annotation as? MKClusterAnnotation).map { "\($0.memberAnnotations.count)" } : nil)
     if let glyphText {
       let text = NSAttributedString(string: glyphText, attributes: [.font: UIFont.systemFont(ofSize: 14, weight: .semibold), .foregroundColor: tint]), size = text.size()

@@ -109,12 +109,13 @@ extension MapContent {
 
 /// On balloons without a sign of their own: a round head on a stick that gets thinner.
 struct PinGlyph: View {
+  @Environment(\.signColor) private var color
   var body: some View {
     Path { path in
       path.addEllipse(in: CGRect(x: 1, y: 0, width: 8, height: 8))
       path.move(to: CGPoint(x: 3.7, y: 7.5)); path.addLine(to: CGPoint(x: 6.3, y: 7.5)); path.addLine(to: CGPoint(x: 5.7, y: 18)); path.addLine(to: CGPoint(x: 4.3, y: 18)); path.closeSubpath()
     }
-    .fill(Color.white).frame(width: 10, height: 18)
+    .fill(color).frame(width: 10, height: 18)
   }
 }
 /// A balloon like Apple's. The tip is at the place.
@@ -124,11 +125,12 @@ struct Balloon<Glyph: View>: View {
   @Environment(\.markIsSelected) private var isSelected
   @Environment(\.colorScheme) private var scheme
   @ViewBuilder var body: some View { if RoundMarker.isUsed { round } else { balloon } }
-  private var sign: some View { glyph.labelStyle(.iconOnly).font(.system(size: RoundMarker.isUsed ? 13 : 14, weight: .semibold)).foregroundStyle(.white).lineLimit(1) }
+  private var signColor: Color { RoundMarker.isUsed ? Color(cgColor: RoundMarker.signColor(color == nil ? nil : .white, dark: scheme == .dark).cgColor) : .white }
+  private var sign: some View { glyph.labelStyle(.iconOnly).font(.system(size: RoundMarker.isUsed ? 13 : 14, weight: .semibold)).foregroundStyle(signColor).environment(\.signColor, signColor).lineLimit(1) }
   private var round: some View {
     let dark = scheme == .dark, plain = RoundMarker.colors(nil, dark: dark).map { Color(cgColor: $0.cgColor) }, box = 2 * RoundMarker.disc
     return ZStack(alignment: .top) {
-      Path(RoundMarker.outline(tip: CGPoint(x: 16, y: 35))).fill(Color(cgColor: RoundMarker.rimColor(dark: dark).cgColor)).shadow(color: Color(red: 0.3, green: 0.1, blue: 0.1).opacity(0.4), radius: 4.5, y: 5)
+      Path(RoundMarker.outline(tip: CGPoint(x: 16, y: 35))).fill(Color(cgColor: RoundMarker.rimColor(dark: dark).cgColor)).shadow(color: Color(cgColor: RoundMarker.shadowColor(dark: dark).cgColor), radius: 4.5, y: 5)
       Group {
         if let color {
           Circle().fill(color)
@@ -155,10 +157,12 @@ struct Balloon<Glyph: View>: View {
   }
 }
 private struct MarkColorKey: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
+private struct SignColorKey: EnvironmentKey { static var defaultValue: Color { .white } }
 private struct MarkSelectedKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
   /// Nil for a marker without a tint.
   var markColor: AnyShapeStyle? { get { self[MarkColorKey.self] } set { self[MarkColorKey.self] = newValue } }
+  var signColor: Color { get { self[SignColorKey.self] } set { self[SignColorKey.self] = newValue } }
   var markIsSelected: Bool { get { self[MarkSelectedKey.self] } set { self[MarkSelectedKey.self] = newValue } }
 }
 /// The key itself, which is about as long as its translation.
