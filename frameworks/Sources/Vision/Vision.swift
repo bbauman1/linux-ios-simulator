@@ -1,4 +1,5 @@
 import CoreML
+@_exported import CoreMedia
 import CoreGraphics
 import CoreImage
 @_exported import Foundation
@@ -126,6 +127,10 @@ open class VNImageRequestHandler: NSObject, @unchecked Sendable {
   private init(_ image: CIImage?, _ orientation: CGImagePropertyOrientation?) { self.image = orientation.flatMap { image?.oriented($0) } ?? image }
   public convenience init(cgImage: CGImage, options: [VNImageOption: Any] = [:]) { self.init(CIImage(cgImage: cgImage), nil) }
   public convenience init(cgImage: CGImage, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) { self.init(CIImage(cgImage: cgImage), orientation) }
+  public convenience init(cvPixelBuffer: CVPixelBuffer, options: [VNImageOption: Any] = [:]) { self.init(CIImage(cvPixelBuffer: cvPixelBuffer), nil) }
+  public convenience init(cvPixelBuffer: CVPixelBuffer, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) { self.init(CIImage(cvPixelBuffer: cvPixelBuffer), orientation) }
+  public convenience init(cmSampleBuffer: CMSampleBuffer, options: [VNImageOption: Any] = [:]) { self.init(cmSampleBuffer.imageBuffer.map { CIImage(cvPixelBuffer: $0) }, nil) }
+  public convenience init(cmSampleBuffer: CMSampleBuffer, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) { self.init(cmSampleBuffer.imageBuffer.map { CIImage(cvPixelBuffer: $0) }, orientation) }
   public convenience init(ciImage: CIImage, options: [VNImageOption: Any] = [:]) { self.init(ciImage, nil) }
   public convenience init(ciImage: CIImage, orientation: CGImagePropertyOrientation, options: [VNImageOption: Any] = [:]) { self.init(ciImage, orientation) }
   public convenience init(url: URL, options: [VNImageOption: Any] = [:]) { self.init(CIImage(contentsOf: url), nil) }
@@ -138,6 +143,9 @@ open class VNSequenceRequestHandler: NSObject, @unchecked Sendable {
   public override init() {}
   open func perform(_ requests: [VNRequest], on image: CGImage) throws { Vision.perform(requests, on: CIImage(cgImage: image)) }
   open func perform(_ requests: [VNRequest], on image: CGImage, orientation: CGImagePropertyOrientation) throws { Vision.perform(requests, on: CIImage(cgImage: image).oriented(orientation)) }
+  open func perform(_ requests: [VNRequest], on b: CVPixelBuffer) throws { Vision.perform(requests, on: CIImage(cvPixelBuffer: b)) }
+  open func perform(_ requests: [VNRequest], on b: CVPixelBuffer, orientation: CGImagePropertyOrientation) throws { Vision.perform(requests, on: CIImage(cvPixelBuffer: b).oriented(orientation)) }
+  open func perform(_ requests: [VNRequest], on b: CMSampleBuffer) throws { Vision.perform(requests, on: b.imageBuffer.map { CIImage(cvPixelBuffer: $0) }) }
   open func perform(_ requests: [VNRequest], on image: CIImage) throws { Vision.perform(requests, on: image) }
   open func perform(_ requests: [VNRequest], onImageData data: Data) throws { Vision.perform(requests, on: CIImage(data: data)) }
 }
