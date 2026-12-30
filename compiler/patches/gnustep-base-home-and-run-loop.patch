@@ -185,6 +185,23 @@ index 4570a20..2928be8 100644
  + (NSNull*) null;
  @end
  
+diff --git a/Headers/Foundation/NSNumberFormatter.h b/Headers/Foundation/NSNumberFormatter.h
+index 27144af..e403366 100644
+--- a/Headers/Foundation/NSNumberFormatter.h
++++ b/Headers/Foundation/NSNumberFormatter.h
+@@ -47,7 +47,11 @@ enum
+   NSNumberFormatterCurrencyStyle = 2,
+   NSNumberFormatterPercentStyle = 3,
+   NSNumberFormatterScientificStyle = 4,
+-  NSNumberFormatterSpellOutStyle = 5
++  NSNumberFormatterSpellOutStyle = 5,
++  NSNumberFormatterOrdinalStyle = 6,
++  NSNumberFormatterCurrencyISOCodeStyle = 8,
++  NSNumberFormatterCurrencyPluralStyle = 9,
++  NSNumberFormatterCurrencyAccountingStyle = 10
+ };
+ typedef NSUInteger NSNumberFormatterStyle;
+ 
 diff --git a/Headers/Foundation/NSOrderedSet.h b/Headers/Foundation/NSOrderedSet.h
 index 0230e3a..e4aaa01 100644
 --- a/Headers/Foundation/NSOrderedSet.h
@@ -1049,6 +1066,175 @@ index 1507267..653ffa6 100644
  }
  
  + (id) JSONObjectWithData: (NSData *)data
+diff --git a/Source/NSLocale.m b/Source/NSLocale.m
+index 5c2744b..74223ff 100644
+--- a/Source/NSLocale.m
++++ b/Source/NSLocale.m
+@@ -408,8 +408,20 @@ static NSRecursiveLock *classLock = nil;
+       [classLock unlock];
+       
+       localeId =
+-        [[NSUserDefaults standardUserDefaults] objectForKey: @"Locale"];
+-      
++        [[NSUserDefaults standardUserDefaults] stringForKey: @"AppleLocale"];
++      if (nil == localeId)
++        {
++          localeId = [[NSUserDefaults standardUserDefaults]
++            stringForKey: @"Locale"];
++          /* A machine without language settings acts like a new iPhone. */
++          if (nil == localeId || [localeId isEqualToString: @"C"]
++            || [localeId hasPrefix: @"C."] || [localeId hasPrefix: @"POSIX"]
++            || [localeId hasPrefix: @"en_US_POSIX"])
++            {
++              localeId = @"en_US";
++            }
++        }
++
+       [classLock lock];
+       if (currentLocale == nil)
+         currentLocale = [[NSLocale alloc] initWithLocaleIdentifier: localeId];
+diff --git a/Source/NSNumberFormatter.m b/Source/NSNumberFormatter.m
+index 74130b1..327ce91 100644
+--- a/Source/NSNumberFormatter.m
++++ b/Source/NSNumberFormatter.m
+@@ -45,6 +45,7 @@
+   int		_attributes[MAX_ATTRIBUTES]
+ 
+ #import "common.h"
++#include <math.h>
+ #define	EXPOSE_NSNumberFormatter_IVARS	1
+ #import "Foundation/NSAttributedString.h"
+ #import "Foundation/NSDecimalNumber.h"
+@@ -95,6 +96,18 @@ NSToICUFormatStyle (NSNumberFormatterStyle style)
+       case NSNumberFormatterSpellOutStyle:
+         result = UNUM_SPELLOUT;
+         break;
++      case NSNumberFormatterOrdinalStyle:
++        result = UNUM_ORDINAL;
++        break;
++      case NSNumberFormatterCurrencyISOCodeStyle:
++        result = UNUM_CURRENCY_ISO;
++        break;
++      case NSNumberFormatterCurrencyPluralStyle:
++        result = UNUM_CURRENCY_PLURAL;
++        break;
++      case NSNumberFormatterCurrencyAccountingStyle:
++        result = UNUM_CURRENCY_ACCOUNTING;
++        break;
+       case NSNumberFormatterNoStyle:
+       default:
+         result = UNUM_IGNORE;
+@@ -297,9 +310,10 @@ GS_PRIVATE_INTERNAL(NSNumberFormatter)
+     && key < sizeof(_attributes) / sizeof(*_attributes),
+     NSInvalidArgumentException);
+ #if GS_USE_ICU == 1
+-  if (_attributes[key] <= 0)
++  /* Only what the app has set is kept: the rest belongs to the style. */
++  if (_attributes[key] < 0)
+     {
+-      _attributes[key] = unum_getAttribute (_formatter, key);
++      return unum_getAttribute (_formatter, key);
+     }
+ #endif
+   return _attributes[key];
+@@ -758,8 +772,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+     }
+ #endif
+   
+-  [self setMaximumFractionDigits: 0];
+-  
+   return self;
+ }
+ 
+@@ -1415,7 +1427,6 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+ 
+   if (length > 0)
+     {
+-      NSRange 		range;
+       UErrorCode 	err = U_ZERO_ERROR;
+       int64_t 		intNum;
+       double 		doubleNum;
+@@ -1423,38 +1434,27 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+   
+       [string getCharacters: ustring range: NSMakeRange(0, length)];
+   
+-      // FIXME: Not sure if this is correct....
+-      range = [string rangeOfString: @"."];
+-      if (range.location == NSNotFound)
+-	{
+-	  intNum = unum_parseInt64(internal->_formatter,
+-	    ustring, length, NULL, &err);
+-	  if (!U_FAILURE(err))
+-	    {
+-	      if (intNum == 0 || intNum == 1)
+-		{
+-		  result = [NSNumber numberWithBool: (BOOL) intNum];
+-		}
+-	      else if (intNum < INT_MAX && intNum > INT_MIN)
+-		{
+-		  result = [NSNumber numberWithInt: (int32_t)intNum];
+-		}
+-	      else
+-		{
+-		  result = [NSNumber numberWithLongLong: intNum];
+-		}
+-	    }
+-	}
+-      else
+-	{
+-	  doubleNum = unum_parseDouble(internal->_formatter,
+-	    ustring, length, NULL, &err);
+-	  if (!U_FAILURE(err))
+-	    {
+-	      result = [NSNumber numberWithDouble: doubleNum];
+-	    }
+-	}
+-      
++      int32_t           end = 0;
++
++      doubleNum = unum_parseDouble (internal->_formatter,
++        ustring, length, &end, &err);
++      /* All of the text has to be a number. */
++      if (!U_FAILURE(err) && end == (int32_t)length)
++        {
++          UErrorCode    intErr = U_ZERO_ERROR;
++
++          intNum = unum_parseInt64 (internal->_formatter,
++            ustring, length, NULL, &intErr);
++          if (!U_FAILURE(intErr) && (double)intNum == doubleNum
++            && fabs (doubleNum) < 9.2e18)
++            {
++              result = [NSNumber numberWithLongLong: intNum];
++            }
++          else
++            {
++              result = [NSNumber numberWithDouble: doubleNum];
++            }
++        }
+       GS_ENDITEMBUF()
+     }
+ #endif
+@@ -1712,7 +1712,7 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+ 
+ - (void) setCurrencyCode: (NSString *) string
+ {
+-  [internal setSymbol: string forKey: UNUM_CURRENCY_CODE];
++  [internal setTextAttribute: string forKey: UNUM_CURRENCY_CODE];
+ }
+ 
+ - (NSString *) currencyCode
+@@ -2152,6 +2152,11 @@ static NSUInteger _defaultBehavior = NSNumberFormatterBehavior10_4;
+     {
+       internal->_formatter = NULL;
+      } 
++  // Without a style, numbers are whole unless the app asks otherwise.
++  if (internal->_formatter && NSNumberFormatterNoStyle == internal->_style)
++    {
++      unum_setAttribute (internal->_formatter, UNUM_MAX_FRACTION_DIGITS, 0);
++    }
+   // Reset all properties
+   for (idx = 0; idx < MAX_SYMBOLS; ++idx)
+     {
 diff --git a/Source/NSObjCRuntime.m b/Source/NSObjCRuntime.m
 index 96ded4d..d650c5a 100644
 --- a/Source/NSObjCRuntime.m

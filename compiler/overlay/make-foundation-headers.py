@@ -256,6 +256,9 @@ NOT_SWIFT = r'#ifndef __swift__\n\g<0>\n#endif'  # Objective-C code keeps these.
 # GNUstep's are empty. Foundation takes the ones in frameworks/Sources/FoundationAdditions/Sharing.swift.
 SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRequestHandling.h', 'NSItemProvider.h', 'NSItemProviderReadingWriting.h', 'NSUserActivity.h'}
 FIXES = {
+    'NSNumberFormatter.h': [(r'\(NSString \*\)(?= stringFromNumber:)', '(nullable NSString *)')],
+    'NSDateComponentsFormatter.h': [(r'\(NSString \*\)(?= stringFrom)', '(nullable NSString *)')],
+    'NSDateIntervalFormatter.h': [(r'\(NSString \*\)(?=stringFromDateInterval)', '(nullable NSString *)')],
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
     'NSUbiquitousKeyValueStore.h': [(r'^- \(void\) synchronize;', '- (void) synchronize __attribute__((swift_private));'), (r'(?<=setObject: \()id(?=\))', 'nullable id'),
                                     (r'(?<=: \()(?=NS(?:Array|Data|Dictionary|String) \*\)(?!key))', 'nullable ')],

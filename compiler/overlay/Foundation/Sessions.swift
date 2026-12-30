@@ -75,3 +75,19 @@ extension Progress.FileOperationKind {
 extension NSExpression {
   public convenience init(format: String, _ arguments: any CVarArg...) { self.init(format: format, argumentArray: arguments) }
 }
+
+extension UserDefaults {
+  /// As on Apple's systems, a file is kept as its path and any other address as an archive.
+  public func set(_ url: URL?, forKey key: String) {
+    guard let url else { return removeObject(forKey: key) }
+    if url.isFileURL { return set((url.path as NSString).abbreviatingWithTildeInPath, forKey: key) }
+    set(try? NSKeyedArchiver.archivedData(withRootObject: url as NSURL, requiringSecureCoding: true), forKey: key)
+  }
+  public func url(forKey key: String) -> URL? {
+    switch object(forKey: key) {
+    case let path as String: URL(fileURLWithPath: (path as NSString).expandingTildeInPath)
+    case let data as Data: (try? NSKeyedUnarchiver.unarchivedObject(ofClass: NSURL.self, from: data)) as URL?
+    default: nil
+    }
+  }
+}
