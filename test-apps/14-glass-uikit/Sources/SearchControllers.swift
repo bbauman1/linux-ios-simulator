@@ -2,14 +2,26 @@ import UIKit
 
 /// Search in an ordinary tab, and the field that a search tab opens.
 final class SearchTabsController: UITabBarController {
+    private let activatesSearch: Bool
+
+    /// With `activatesSearch`, choosing the search tab also starts a search, which may turn the tab bar into the field.
+    init(activatesSearch: Bool = false) {
+        self.activatesSearch = activatesSearch
+        super.init(nibName: nil, bundle: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
     override func viewDidLoad() {
         super.viewDidLoad()
+        let search = UISearchTab { _ in Self.page("Everything") }
+        search.automaticallyActivatesSearch = activatesSearch
         tabs = [
             UITab(title: "Home", image: UIImage(systemName: "house"), identifier: "home") { _ in Self.page("Home") },
             UITab(title: "Library", image: UIImage(systemName: "books.vertical"), identifier: "library") { _ in
                 UINavigationController(rootViewController: StripesViewController(title: "Library"))
             },
-            UISearchTab { _ in Self.page("Everything") },
+            search,
         ]
     }
 

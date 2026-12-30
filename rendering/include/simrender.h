@@ -161,6 +161,8 @@ typedef enum {  // same numbering as CGBlendMode
     // For what sits on Liquid Glass and lets the light behind through, measured on the tab bar and alerts of iOS 27.2:
     // coloured labels, and the capsule that marks a selection (any opaque colour; only its shape counts).
     SR_BLEND_GLASS_TINT_LIGHT = 100, SR_BLEND_GLASS_TINT_DARK, SR_BLEND_GLASS_FILL_LIGHT, SR_BLEND_GLASS_FILL_DARK,
+    // The placeholder of a search field on glass: black in light, white in dark.
+    SR_BLEND_GLASS_LABEL_LIGHT, SR_BLEND_GLASS_LABEL_DARK,
     // The shadow of iOS 18's menus, which changes the colours behind more than black does. For a layer that holds only the
     // shadow, in black, with the panel's own area masked out. Its place and size, also measured: a shadow path of the panel's
     // rectangle grown by 44.4 points on each side, shadow opacity 0.087, radius 37.5, no offset.

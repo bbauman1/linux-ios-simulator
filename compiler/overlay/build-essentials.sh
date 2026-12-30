@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds FoundationEssentials (Swift's own Data, Date, URL...) from swift-foundation with our compiler.
 # usage: SWIFTC=path ICU=stock-swift/usr/lib/swift MACROS=dir-with-libFoundationMacros.so overlay/build-essentials.sh SOURCES OVERLAY_DIR
-# SOURCES holds swift-foundation (release/6.3, with ../patches/swift-foundation.patch and ../../frameworks/patches/swift-foundation-locale.patch), swift-collections (1.1.4) and swift-corelibs-libdispatch.
+# SOURCES holds swift-foundation (release/6.3, with ../patches/swift-foundation.patch and ../../frameworks/patches/swift-foundation-locale.patch) and swift-collections (1.1.4).
 # The result doesn't depend on Foundation, so it needs building once. Run build.sh after it.
 set -euo pipefail
 src=$(realpath "$1"); mkdir -p "$2/essentials" "$2/lib" "$2/obj"; out=$(realpath "$2"); inc=$out/essentials # apart from include/, which build.sh rewrites
@@ -48,10 +48,3 @@ objects=()
 module FoundationInternationalization "$f/FoundationInternationalization" "${A[@]}" -plugin-path "$MACROS" -package-name SwiftFoundation \
   -enable-upcoming-feature InferSendableFromCaptures -enable-upcoming-feature MemberImportVisibility "${E[@]}"
 link FoundationInternationalization "${objects[@]}" -lswiftFoundationEssentials -l_FoundationICU
-
-# Dispatch. Its shims assume that queues are Objective-C objects whenever the language is Objective-C, which isn't so on Linux.
-d=$src/swift-corelibs-libdispatch/src/swift
-rm -rf "$out/obj/shims"; cp -r "$d/shims" "$out/obj/shims"; sed -i 's/^#ifdef __OBJC__/#if 0/' "$out/obj/shims/DispatchOverlayShims.h"
-"$SWIFTC" -Xfrontend -enable-objc-interop -O -wmo -parse-as-library -swift-version 5 -emit-library -emit-module -module-name Dispatch \
-  -module-link-name swiftDispatch -emit-module-path "$inc/Dispatch.swiftmodule" -o "$out/lib/libswiftDispatch.so" \
-  -I "$G/include" -Xcc -fblocks -I "$out/obj/shims" "$d"/*.swift -L "$G/lib" -Xlinker -rpath -Xlinker "$G/lib" -ldispatch -lBlocksRuntime

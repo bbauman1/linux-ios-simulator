@@ -169,8 +169,8 @@ final class ScrollItem: UnaryItem {
                     if index != page.index { page.set(index) }
                 }
             }
-            // A large title ends up fully open or fully closed.
-            if isEnd, isUnderTitle, title?.isLarge.current == true, y > 0, y < TitleCollapse.height { y = y < TitleCollapse.height / 2 ? 0 : TitleCollapse.height }
+            // A large title and a search field end up fully open or fully closed.
+            if isEnd, isUnderTitle, let stops = title?.stops, y > 0, y < stops.last! { y = stops.min { abs($0 - y) < abs($1 - y) }! }
             bar?.scrolled(by: min(max(y, 0), limit.y) - position.y)
             setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
             if !memory.isDragged, let geometry = memory.geometry { observer?.report(.idle, .interacting, geometry) }

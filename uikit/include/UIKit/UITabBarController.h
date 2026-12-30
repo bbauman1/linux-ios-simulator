@@ -53,6 +53,8 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 /// Keeps its own button when the bar shrinks. Has a title and an image by itself.
 @interface UISearchTab : UITab
 - (instancetype)initWithViewControllerProvider:(nullable UITabViewControllerProvider)provider;
+/// Choosing the tab also starts a search. The tab bar stays; it does not turn into the field yet.
+@property(nonatomic) BOOL automaticallyActivatesSearch;
 @end
 /// A view above the tab bar, or inside it while the bar is small. Shown on iOS 26 and later.
 @interface UITabAccessory : NSObject
