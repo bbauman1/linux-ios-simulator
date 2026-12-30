@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 326,
-   "branch": "mapkit/more",
-   "sha": "6a2bc4711513eb0c679646d43550e2dac69b0229",
-   "title": "Place cards, landmarks and maps measured like Apple's",
-   "since": 1798620414.387469
-  },
-  {
    "pr": 329,
    "branch": "glass/speed",
    "sha": "88afdaf03886e9a50d805508170bb66896cd82a7",
@@ -20,13 +13,6 @@
    "sha": "4753c629fd5186e683b766fa342190eac8448d9f",
    "title": "Banner pictures and actions, selection ends, and a status bar that fades",
    "since": 1798621093.4090977
-  },
-  {
-   "pr": 332,
-   "branch": "metal/networks",
-   "sha": "7e350a78381c1c67c447325c8d2fe67a4e783731",
-   "title": "Neural network layers in Metal Performance Shaders",
-   "since": 1798621227.9142697
   },
   {
    "pr": 335,
@@ -64,19 +50,10 @@
    "since": 1798622060.3421898
   }
  ],
- "refused": {},
- "test": {
-  "by": "07074c8f",
-  "prs": [
-   326,
-   329,
-   331,
-   332,
-   335,
-   318
-  ],
-  "since": 1798621821.2286806,
-  "beat": 1798622285.854257
+ "refused": {
+  "326": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "332": "the pull request was closed or changed while it waited. Run this again"
  },
+ "test": null,
  "limit": null
 }
