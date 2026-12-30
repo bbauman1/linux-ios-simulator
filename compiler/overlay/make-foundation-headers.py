@@ -289,6 +289,7 @@ FIXES = {
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
                              (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
     # FoundationEssentials uses these options too.
+    'NSObject.h': [(r'(?<=isEqual: \()id(?=\))', 'nullable id')],
     'NSUserDefaults.h': [(r'(?<=setObject: \()id(?=\)value forKey: )', 'nullable id'), (r'^- \([^()]*\)( ?initWithSuiteName: \()(?:nullable )?', r'- (nullable instancetype)\1nullable '), (r'^- \(([^()]*)\)(?= ?stringArrayForKey:)', r'- (nullable \1)'), (r'nullable NSDictionary\s*\*\)(?= ?dictionaryForKey:)', 'nullable NSDictionary<NSString *, id> *)'),
                            (r'^- \((?:nullable )?NSDictionary\s*\*\)(?= persistentDomainForName:)', '- (nullable NSDictionary<NSString *, id> *)'),
                            (r'^- \(NSDictionary\s*\*\)(?= volatileDomainForName:)', '- (NSDictionary<NSString *, id> *)'), (r'^@property \([^)]*\) NSDictionary\* dictionaryRepresentation;', '- (NSDictionary<NSString *, id> *) dictionaryRepresentation;'),
@@ -352,7 +353,7 @@ FIXES = {
                        # Nothing collects metrics or caches yet, but apps and packages pass these messages on.
                        (r'^@class NSHTTPURLResponse;', '@class NSHTTPURLResponse, NSURLSessionTaskMetrics, NSCachedURLResponse;'),
                        (r'(?<=needNewBodyStream: )(\(void \(\^\)\(NSInputStream[^;]*;)', r'\1\n- (void) URLSession: (NSURLSession *)session task: (NSURLSessionTask *)task didFinishCollectingMetrics: (NSURLSessionTaskMetrics *)metrics;'),
-                       (r'(?<=didReceiveData: \(NSData \*\)data;)', '\n- (void) URLSession: (NSURLSession *)session dataTask: (NSURLSessionDataTask *)dataTask willCacheResponse: (NSCachedURLResponse *)proposedResponse completionHandler: (void (^)(NSCachedURLResponse *_Nullable cachedResponse))completionHandler;'),
+                       (r'(?<=didReceiveData: \(NSData \*\)data;)', '\n- (void) URLSession: (NSURLSession *)session dataTask: (NSURLSessionDataTask *)dataTask willCacheResponse: (NSCachedURLResponse *)proposedResponse completionHandler: (void (^)(NSCachedURLResponse *_Nullable cachedResponse))completionHandler;\n- (void) URLSession: (NSURLSession *)session dataTask: (NSURLSessionDataTask *)dataTask didBecomeDownloadTask: (NSURLSessionDownloadTask *)downloadTask;'),
                        (r'NSURLCredential\s*\*(?=\s*credential\))', 'NSURLCredential *_Nullable '), (r'\(\^\)\(NSURLRequest \*\)', '(^)(NSURLRequest *_Nullable)'), (r'NSInputStream \*(?=bodyStream\))', 'NSInputStream *_Nullable '), (r'^NS_ASSUME_NONNULL_(BEGIN|END)$', '')],
     'NSURLRequest.h': [(r'^- \(void\) set(?!Debug|Assumes|Value)([A-Z]\w*): \(([^)]*?)\s*\)\w+;',
                         lambda m: f"@property (readwrite, nonatomic{', copy, nullable' if '*' in m[2] else ''}) {m[2]} {m[1] if m[1][1].isupper() else m[1][0].lower() + m[1][1:]};"),
@@ -385,6 +386,8 @@ def main(src, dst):
     # AppleNames.h has what GNUstep's headers lack. It takes over __nonnull, so it comes last.
     open(p, 'w').write('#include <MacTypes.h>\n#include <TargetConditionals.h>\n' + t + '\n#import <Foundation/AppleNames.h>\n')
     shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'Foundation', 'AppleNames.h'), os.path.join(dst, 'Foundation'))
+    here = os.path.dirname(os.path.abspath(__file__))
+    shutil.copy(os.path.join(here, '../../uikit/include/CoreGraphics/SIMAppleMacros.h'), os.path.join(dst, 'Foundation'))
     p = os.path.join(dst, 'Foundation', 'NSObjCRuntime.h'); t = open(p).read()
     t, k = re.subn(r'\bSEL(\s+)NSSelectorFromString', r'SEL _Nonnull\1NSSelectorFromString', t)
     if not k: sys.exit('NSSelectorFromString not found')
@@ -393,7 +396,7 @@ def main(src, dst):
     n = 0
     for name in sorted(os.listdir(f)):
         p = os.path.join(f, name)
-        if not name.endswith('.h') or name in ('Foundation.h', 'AppleNames.h'): continue
+        if not name.endswith('.h') or name in ('Foundation.h', 'AppleNames.h', 'SIMAppleMacros.h'): continue
         s = open(p, encoding='utf-8', errors='replace').read()
         t = elements(enums(convert(s)))
         # C functions that return a string or array never return nil.

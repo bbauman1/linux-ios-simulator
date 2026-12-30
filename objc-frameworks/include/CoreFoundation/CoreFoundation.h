@@ -154,6 +154,7 @@ CF_EXPORT CFIndex CFDataGetLength(CFDataRef d);
 CF_EXPORT const UInt8 *CFDataGetBytePtr(CFDataRef d);
 CF_EXPORT void CFDataGetBytes(CFDataRef d, CFRange range, UInt8 *buffer);
 CF_EXPORT UInt8 *CFDataGetMutableBytePtr(CFMutableDataRef d);
+CF_EXPORT void CFDataSetLength(CFMutableDataRef d, CFIndex length);
 CF_EXPORT void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *bytes, CFIndex n);
 
 typedef const void *(*CFAllocatorRetainCallBack)(const void *);
@@ -164,6 +165,8 @@ typedef struct {
 } CFAllocatorContext;
 /// Allocators can be told apart, but memory always comes from malloc.
 CF_EXPORT CFAllocatorRef CFAllocatorCreate(CFAllocatorRef a, CFAllocatorContext *c) CF_RETURNS_RETAINED;
+CF_EXPORT CFAllocatorRef CFAllocatorGetDefault(void);
+CF_EXPORT CFIndex CFErrorGetCode(CFErrorRef e);
 CF_EXPORT void CFAllocatorGetContext(CFAllocatorRef a, CFAllocatorContext *c);
 
 /// Members must be objects. A CFArray's own `retain` callback is used when it is created. The other callbacks are ignored: collections

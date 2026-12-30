@@ -89,7 +89,11 @@ CFIndex CFDataGetLength(CFDataRef d) { return [(NSData *)d length]; }
 const UInt8 *CFDataGetBytePtr(CFDataRef d) { return [(NSData *)d bytes]; }
 void CFDataGetBytes(CFDataRef d, CFRange r, UInt8 *to) { [(NSData *)d getBytes:to range:NSMakeRange(r.location, r.length)]; }
 UInt8 *CFDataGetMutableBytePtr(CFMutableDataRef d) { return [(NSMutableData *)d mutableBytes]; }
+void CFDataSetLength(CFMutableDataRef d, CFIndex n) { ((NSMutableData *)d).length = n; }
 void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *b, CFIndex n) { [(NSMutableData *)d appendBytes:b length:n]; }
+
+CFAllocatorRef CFAllocatorGetDefault(void) { return kCFAllocatorDefault; }
+CFIndex CFErrorGetCode(CFErrorRef e) { return ((NSError *)e).code; }
 
 #pragma mark Collections
 

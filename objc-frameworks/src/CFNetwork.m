@@ -252,7 +252,7 @@ int SecRandomCopyBytes(SecRandomRef rnd, size_t count, void *bytes) {
   return errSecSuccess;
 }
 NAME(kSecClass) NAME(kSecClassKey) NAME(kSecClassGenericPassword) NAME(kSecClassInternetPassword) NAME(kSecClassCertificate) NAME(kSecClassIdentity)
-NAME(kSecAttrAccount) NAME(kSecAttrSynchronizable) NAME(kSecAttrService) NAME(kSecAttrServer) NAME(kSecAttrAccessGroup) NAME(kSecAttrLabel) NAME(kSecAttrApplicationTag) NAME(kSecAttrAccessible)
+NAME(kSecUseDataProtectionKeychain) NAME(kSecAttrAccount) NAME(kSecAttrSynchronizable) NAME(kSecAttrService) NAME(kSecAttrServer) NAME(kSecAttrAccessGroup) NAME(kSecAttrLabel) NAME(kSecAttrApplicationTag) NAME(kSecAttrAccessible)
 NAME(kSecAttrKeyType) NAME(kSecAttrKeyTypeRSA) NAME(kSecAttrKeyClass) NAME(kSecAttrKeyClassPublic) NAME(kSecAttrKeyClassPrivate) NAME(kSecAttrKeySizeInBits)
 NAME(kSecAttrAccessibleWhenUnlocked) NAME(kSecAttrAccessibleAfterFirstUnlock) NAME(kSecAttrAccessibleWhenUnlockedThisDeviceOnly) NAME(kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly)
 NAME(kSecValueData) NAME(kSecValueRef) NAME(kSecReturnData) NAME(kSecReturnAttributes) NAME(kSecReturnRef) NAME(kSecReturnPersistentRef) NAME(kSecMatchLimit) NAME(kSecMatchLimitOne) NAME(kSecMatchLimitAll)
@@ -261,6 +261,10 @@ OSStatus SecItemCopyMatching(CFDictionaryRef q, CFTypeRef *r) { return errSecUni
 OSStatus SecItemUpdate(CFDictionaryRef q, CFDictionaryRef c) { return errSecUnimplemented; }
 OSStatus SecItemDelete(CFDictionaryRef q) { return errSecUnimplemented; }
 size_t SecKeyGetBlockSize(SecKeyRef k) { return 0; }
+bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef *error) {
+  if (error) *error = (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSOSStatusErrorDomain code:errSecUnimplemented userInfo:nil];
+  return false;
+}
 OSStatus SecKeyEncrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, uint8_t *out, size_t *m) { return errSecUnimplemented; }
 OSStatus SecKeyDecrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, uint8_t *out, size_t *m) { return errSecUnimplemented; }
 

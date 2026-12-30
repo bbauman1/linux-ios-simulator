@@ -98,3 +98,26 @@ extension NSURL {
   @nonobjc public func startAccessingSecurityScopedResource() -> Bool { true }
   @nonobjc public func stopAccessingSecurityScopedResource() {}
 }
+
+// These are in Apple's enums. FoundationEssentials has no DateFormatter, so it leaves them out.
+extension JSONDecoder.DateDecodingStrategy {
+  public static func formatted(_ formatter: DateFormatter) -> Self {
+    nonisolated(unsafe) let formatter = formatter
+    return .custom { decoder in
+      let container = try decoder.singleValueContainer(), text = try container.decode(String.self)
+      guard let date = formatter.date(from: text) else {
+        throw DecodingError.dataCorruptedError(in: container, debugDescription: "Date string does not match format expected by formatter.")
+      }
+      return date
+    }
+  }
+}
+extension JSONEncoder.DateEncodingStrategy {
+  public static func formatted(_ formatter: DateFormatter) -> Self {
+    nonisolated(unsafe) let formatter = formatter
+    return .custom { date, encoder in
+      var container = encoder.singleValueContainer()
+      try container.encode(formatter.string(from: date))
+    }
+  }
+}

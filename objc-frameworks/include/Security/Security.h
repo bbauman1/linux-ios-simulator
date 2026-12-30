@@ -4,7 +4,7 @@
 #include <Security/SecRandom.h>
 #include <Security/SecureTransport.h>
 CF_EXPORT const CFStringRef kSecClass, kSecClassKey, kSecClassGenericPassword, kSecClassInternetPassword, kSecClassCertificate, kSecClassIdentity;
-CF_EXPORT const CFStringRef kSecAttrAccount, kSecAttrSynchronizable, kSecAttrService, kSecAttrServer, kSecAttrAccessGroup, kSecAttrLabel, kSecAttrApplicationTag, kSecAttrAccessible,
+CF_EXPORT const CFStringRef kSecUseDataProtectionKeychain, kSecAttrAccount, kSecAttrSynchronizable, kSecAttrService, kSecAttrServer, kSecAttrAccessGroup, kSecAttrLabel, kSecAttrApplicationTag, kSecAttrAccessible,
     kSecAttrKeyType, kSecAttrKeyTypeRSA, kSecAttrKeyClass, kSecAttrKeyClassPublic, kSecAttrKeyClassPrivate, kSecAttrKeySizeInBits;
 CF_EXPORT const CFStringRef kSecAttrAccessibleWhenUnlocked, kSecAttrAccessibleAfterFirstUnlock, kSecAttrAccessibleWhenUnlockedThisDeviceOnly, kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly;
 CF_EXPORT const CFStringRef kSecValueData, kSecValueRef, kSecReturnData, kSecReturnAttributes, kSecReturnRef, kSecReturnPersistentRef, kSecMatchLimit, kSecMatchLimitOne, kSecMatchLimitAll;
@@ -12,6 +12,8 @@ CF_EXPORT OSStatus SecItemAdd(CFDictionaryRef attributes, CFTypeRef CF_RETURNS_R
 CF_EXPORT OSStatus SecItemCopyMatching(CFDictionaryRef query, CFTypeRef CF_RETURNS_RETAINED *result);
 CF_EXPORT OSStatus SecItemUpdate(CFDictionaryRef query, CFDictionaryRef changes);
 CF_EXPORT OSStatus SecItemDelete(CFDictionaryRef query);
+/// The system's library checks a server before an app is asked, and there is no trust object then. Without one the answer is no.
+CF_EXPORT bool SecTrustEvaluateWithError(SecTrustRef trust, CFErrorRef CF_RETURNS_RETAINED *error);
 typedef CF_ENUM(uint32_t, SecPadding) { kSecPaddingNone = 0, kSecPaddingPKCS1 = 1, kSecPaddingOAEP = 2 };
 CF_EXPORT size_t SecKeyGetBlockSize(SecKeyRef key);
 CF_EXPORT OSStatus SecKeyEncrypt(SecKeyRef key, SecPadding padding, const uint8_t *in, size_t inLength, uint8_t *out, size_t *outLength);

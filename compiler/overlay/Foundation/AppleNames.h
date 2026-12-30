@@ -1,6 +1,8 @@
 // What Apple's Foundation declares and GNUstep's headers don't, for Objective-C code and for Swift that imports such code.
 // Written from Apple's public documentation. AppleNames.m has the implementations.
 #pragma once
+#include <strings.h>  // bzero
+#import <Foundation/SIMAppleMacros.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSDate.h>
@@ -13,6 +15,17 @@
 #import <Foundation/NSURLRequest.h>
 #import <Foundation/NSURLResponse.h>
 #import <Foundation/NSURLSession.h>
+#import <Foundation/NSBundle.h>
+#import <Foundation/NSProcessInfo.h>
+#import <Foundation/NSTimer.h>
+
+#ifndef FOUNDATION_EXTERN
+#define FOUNDATION_EXTERN FOUNDATION_EXPORT
+#endif
+#ifndef __PRAGMA_PUSH_NO_EXTRA_ARG_WARNINGS
+#define __PRAGMA_PUSH_NO_EXTRA_ARG_WARNINGS _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wformat-extra-args\"")
+#define __PRAGMA_POP_NO_EXTRA_ARG_WARNINGS _Pragma("clang diagnostic pop")
+#endif
 
 #pragma clang assume_nonnull begin
 typedef NSString *NSErrorUserInfoKey;
@@ -40,12 +53,6 @@ typedef unsigned int CFStringEncoding;
 #define CF_RETURNS_NOT_RETAINED __attribute__((cf_returns_not_retained))
 #endif
 @class CIImage, CIFilter, CIColor, CIContext;
-#endif
-#ifndef NS_ERROR_ENUM
-#define SIM_ERROR_ENUM_1(domain) enum __attribute__((ns_error_domain(domain)))
-#define SIM_ERROR_ENUM_2(domain, name) enum name : NSInteger name; enum __attribute__((ns_error_domain(domain))) name : NSInteger
-#define SIM_ERROR_ENUM_PICK(a, b, pick, ...) pick
-#define NS_ERROR_ENUM(...) SIM_ERROR_ENUM_PICK(__VA_ARGS__, SIM_ERROR_ENUM_2, SIM_ERROR_ENUM_1)(__VA_ARGS__)
 #endif
 @interface NSOutputStream (AppleNames)
 - (nullable instancetype)initWithURL:(NSURL *)url append:(BOOL)shouldAppend;
@@ -88,9 +95,39 @@ enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x
 - (nullable id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)error;
 @end
 FOUNDATION_EXPORT NSString *const NSKeyedArchiveRootObjectKey;
+typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperatingSystemVersion;
+@interface NSProcessInfo (AppleNames)
+/// The iOS version that UIKit shows apps, or 18.0 without UIKit.
+@property(readonly) NSOperatingSystemVersion operatingSystemVersion;
+- (BOOL)isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion)version;
+@property(readonly, getter=isiOSAppOnMac) BOOL iOSAppOnMac;
+@property(readonly, getter=isMacCatalystApp) BOOL macCatalystApp;
+@property(readonly, getter=isLowPowerModeEnabled) BOOL lowPowerModeEnabled;
+@end
+@interface NSBundle (AppleNames)
+/// Where the App Store would put a receipt. There is never one.
+@property(readonly, copy, nullable) NSURL *appStoreReceiptURL;
+@end
+@interface NSTimer (AppleNames)
+/// Kept, and otherwise ignored: timers fire on time.
+@property NSTimeInterval tolerance;
+@end
+@interface NSURLRequest (AppleNames)
+@property(readonly) BOOL allowsCellularAccess, allowsExpensiveNetworkAccess, allowsConstrainedNetworkAccess;
+@end
+FOUNDATION_EXPORT NSString *const NSURLSessionDownloadTaskResumeData;
+typedef enum __attribute__((enum_extensibility(open))) tls_protocol_version_t : uint16_t {
+  tls_protocol_version_TLSv10 = 0x0301, tls_protocol_version_TLSv11 = 0x0302, tls_protocol_version_TLSv12 = 0x0303, tls_protocol_version_TLSv13 = 0x0304
+} tls_protocol_version_t;
+@interface NSURLSessionConfiguration (AppleNames)
+/// Kept, and otherwise ignored: the system's library asks for TLS 1.2 or later.
+@property tls_protocol_version_t TLSMinimumSupportedProtocolVersion, TLSMaximumSupportedProtocolVersion;
+@end
 @interface NSMutableURLRequest (AppleNames)
 /// Kept for source compatibility: every request has a connection of its own turn.
 @property BOOL HTTPShouldUsePipelining;
+/// Kept, and otherwise ignored: the simulated device is on Wi-Fi.
+@property BOOL allowsCellularAccess, allowsExpensiveNetworkAccess, allowsConstrainedNetworkAccess;
 @end
 /// Certificates are checked by the system's library before an app is asked, so there is never one to look at.
 typedef struct __attribute__((objc_bridge(id))) __SecTrust *SecTrustRef;
@@ -139,6 +176,17 @@ typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #include <unistd.h>
 #include <utime.h>
 #include <wchar.h>
+#include <dlfcn.h>
+#include <ftw.h>
+#include <nl_types.h>
+#include <aio.h>
+#include <mqueue.h>
+#include <execinfo.h>
+#include <sys/timex.h>
+#include <sys/statfs.h>
+#include <sys/signalfd.h>
+#include <sys/epoll.h>
+#include <sys/resource.h>
 // For Swift, get-objc-compiler.sh gives glibc's macro on the command line, so that no module but this one exports it.
 #undef __nonnull
 #define __nonnull _Nonnull
