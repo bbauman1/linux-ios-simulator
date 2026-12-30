@@ -4209,6 +4209,46 @@ static void tilted_layers() {
     }
 }
 
+// A card with a shadow and a round clip that turns: frames draw it flat first, which has to come out as if drawn in place.
+static void tilted_cards() {
+    const int w = 900, h = 900;
+    for (double degrees : {-55.0, -12.0, 30.0}) for (int close = 0; close < 2; close++) {
+        const double a = degrees * M_PI / 180, c = std::cos(a), s = std::sin(a), d = close ? 420 : 1500;
+        const double turn[16] = {c, 0, -s, s / d, 0, 1, 0, 0, s, 0, c, -c / d, 0, 0, 0, 1};
+        SrContext *r = sr_context_create_recording_rect(sr_rect(-100, -100, 500, 500));
+        sr_context_save(r);
+        sr_context_set_shadow(r, {0, 6}, 12, sr_rgba(0, 0, 0, 0.5));
+        sr_context_begin_layer(r);
+        SrPath *card = sr_path_create();
+        sr_path_add_rounded_rect(card, sr_rect(20, 20, 260, 260), 30, 30);
+        sr_context_clip_path(r, card, false);
+        for (int i = 0; i < 40; i++) sr_context_set_fill_color(r, sr_rgba(i % 3 / 2.0, i % 4 / 3.0, i % 5 / 4.0, 1)), sr_context_fill_rect(r, sr_rect(i * 37 % 300, i * 61 % 300, 80, 60));
+        sr_context_end_layer(r);
+        sr_context_restore(r);
+        SrPicture *p = sr_context_finish_recording(r);
+        SrLayer *layer = sr_layer_create(SR_LAYER_PLAIN), *box = sr_layer_create(SR_LAYER_PLAIN);
+        const double bounds[4] = {0, 0, 300, 300}, inside[4] = {-100, -100, 500, 500}, middle[2] = {150, 150};
+        sr_layer_set(box, SR_BOUNDS, bounds, 4), sr_layer_set(layer, SR_BOUNDS, inside, 4);
+        sr_layer_set(layer, SR_POSITION, middle, 2), sr_layer_set(layer, SR_TRANSFORM, turn, 16);
+        sr_layer_set_picture(layer, p), sr_layer_insert(box, layer, -1);
+        std::vector<uint8_t> pixels[2];
+        for (int frame = 0; frame < 2; frame++) {
+            pixels[frame].resize(w * h * 4);
+            SrContext *f = frame ? sr_context_create_frame_on(pixels[1].data(), w, h, w * 4, 3) : sr_context_create_bitmap_on(pixels[0].data(), w, h, w * 4, SR_PIXELS_RGBA, 3);
+            sr_context_set_fill_color(f, sr_rgba(1, 1, 0.9, 1));
+            sr_context_fill_rect(f, sr_rect(0, 0, w, h));
+            sr_layer_render(box, f, 0);
+            sr_context_flush(f);
+            sr_release(f);
+        }
+        long sum = 0, many = 0, drawn = 0;
+        for (size_t i = 0; i < pixels[0].size(); i++) { const int e = std::abs(pixels[0][i] - pixels[1][i]); sum += e, many += e > 40; if (i % 4 == 2) drawn += pixels[1][i] != 230; }
+        if (std::getenv("SHOW")) std::printf("tilted %g, eye at %g: %.3f on average, %ld over 40, %ld drawn\n", degrees, d, (double)sum / pixels[0].size(), many, drawn);
+        CHECK(drawn > 100000 && sum < (long)pixels[0].size() && many < 12000);
+        for (void *o : {(void *)r, (void *)p, (void *)card, (void *)layer, (void *)box}) sr_release(o);
+    }
+}
+
 // One pixel of 23, 52, 200. A gamma of 1 / 2.2 with the primaries of sRGB means sRGB, as on iOS. Another gamma counts.
 static void old_png_gamma() {
     static const uint8_t usual[] = {137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 2, 0, 0, 0, 144, 119, 83, 222, 0, 0, 0, 4, 103, 65, 77, 65, 0, 0, 177, 143, 11, 252, 97, 5, 0, 0, 0, 32, 99, 72, 82, 77, 0, 0, 122, 38, 0, 0, 128, 132, 0, 0, 250, 0, 0, 0, 128, 232, 0, 0, 117, 48, 0, 0, 234, 96, 0, 0, 58, 152, 0, 0, 23, 112, 156, 186, 81, 60, 0, 0, 0, 12, 73, 68, 65, 84, 120, 156, 99, 16, 55, 57, 1, 0, 1, 121, 1, 20, 180, 21, 55, 82, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130};
@@ -4306,6 +4346,7 @@ int main() {
     blending_layers();
     empty_masked_layers();
     tilted_layers();
+    tilted_cards();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
