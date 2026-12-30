@@ -147,6 +147,7 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     let key = UIKeyCommand(title: "Bold", image: nil, action: #selector(UIResponderStandardEditActions.copy(_:)), input: "b", modifierFlags: .command, propertyList: nil,
                            alternates: [UICommandAlternate(title: "Italic", action: #selector(UIResponderStandardEditActions.cut(_:)), modifierFlags: .alternate)], state: .on)
     check(key.alternates.first?.title == "Italic" && key.state == .on && UICommand(title: "C", action: #selector(UIResponderStandardEditActions.copy(_:))).alternates.isEmpty, "commands")
+    check(UIBarButtonItem(title: "T", image: UIImage(), target: nil, action: nil).menu == nil)
     let both = UIBarButtonItem(title: "T", image: UIImage(), target: nil, action: nil, menu: menu); both.identifier = "i"; both.hidesSharedBackground = true; both.sharesBackground = false
     check(both.image != nil && both.menu != nil && !both.sharesBackground, "more bar buttons")
     let kind: UITabBarItem.SystemItem = .search; let system = UITabBarItem(tabBarSystemItem: kind, tag: 1); system.titlePositionAdjustment = UIOffset(horizontal: 0, vertical: 2)

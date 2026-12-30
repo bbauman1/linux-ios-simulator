@@ -673,14 +673,19 @@ static void send_picture(simlink *l, int y0, int y1) {
     wait_for_server(l, number);
 }
 
+/* The place of this picture is complete and holds picture `number`. */
+static void name_place(simlink *l, uint32_t number) {
+    _Atomic uint32_t *at = place(l, l->current.at);
+    atomic_store(at + 1, (uint32_t)l->current.width);
+    atomic_store(at + 2, (uint32_t)l->current.height);
+    atomic_store(at, number);
+}
+
 /* Leaves the picture where it is, and says that rows `y0` to `y1` of it are new. */
 static void leave_picture(simlink *l, int y0, int y1, int half) {
     int w = l->current.width, h = l->current.height;
     uint32_t number = ++l->number;
-    _Atomic uint32_t *at = place(l, l->current.at);
-    atomic_store(at + 1, (uint32_t)w);
-    atomic_store(at + 2, (uint32_t)h);
-    atomic_store(at, number);
+    name_place(l, number);
     if (half) l->half = number;
     l->left = 1;
     snprintf(l->frame_json, sizeof l->frame_json, "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[0,%d,%d,%d],\"left\":true,\"number\":%u,\"half\":%zu}",
@@ -754,7 +759,11 @@ static void compare_and_send(simlink *l) {
             const uint64_t *now = l->hashes, *old = l->old_hashes;
             #define SAME_ROW(y) ({ int same = 1; for (int b = 0; b < BLOCKS && same; b++) same = now[(size_t)b * (size_t)h + (size_t)(y)] == old[(size_t)b * (size_t)h + (size_t)(y)]; same; })
             while (first < h && SAME_ROW(first)) first++;
-            if (first == h) return;
+            if (first == h) {
+                /* Nobody needs to hear of it, but it is what the last one shows, and that one's place is drawn into soon. */
+                name_place(l, l->number);
+                return;
+            }
             while (SAME_ROW(last - 1)) last--;
             #undef SAME_ROW
         }

@@ -316,10 +316,12 @@ static void draw(cairo_surface_t *surface) {
         frames++;
         cairo_surface_mark_dirty(surface);
     }
-    simlink_send_frame(sim, cairo_image_surface_get_data(surface),
-                       cairo_image_surface_get_width(surface),
-                       cairo_image_surface_get_height(surface),
-                       (size_t)cairo_image_surface_get_stride(surface), SIMLINK_BGRA8);
+    /* FAKE_REPEAT: like an animation that draws in every frame and shows nothing new. */
+    for (int i = getenv("FAKE_REPEAT") ? 4 : 1; i > 0; i--)
+        simlink_send_frame(sim, cairo_image_surface_get_data(surface),
+                           cairo_image_surface_get_width(surface),
+                           cairo_image_surface_get_height(surface),
+                           (size_t)cairo_image_surface_get_stride(surface), SIMLINK_BGRA8);
 }
 
 /* ---- Behaviour ---- */

@@ -110,6 +110,10 @@ extension UIBarButtonItem {
     if let title { self.title = title }
     if let image { self.image = image }
   }
+  // Apple's has a menu that may be left out.
+  public convenience init(title: String?, image: UIImage?, target: AnyObject?, action: Selector?) {
+    self.init(title: title, image: image, target: target, action: action, menu: nil)
+  }
   public convenience init(systemItem: SystemItem, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
     self.init(barButtonSystemItem: systemItem, primaryAction: primaryAction)
     if let menu { self.menu = menu }
