@@ -68,9 +68,9 @@ final class SwipeActionsNode<Content: View, Actions: View>: Node {
     override var children: [Node] { [content, actions].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let view = view as! SwipeActionsView<Content, Actions>
-        content = reconcile(content, view.content, env)
-        actions = reconcile(actions, view.actions, env)
+        let views: (any View, any View) = apart { let view = view as! SwipeActionsView<Content, Actions>; return (view.content, view.actions) }
+        content = reconcile(content, views.0, env)
+        actions = reconcile(actions, views.1, env)
     }
     override func makeItems() -> [LayoutItem] {
         let view = view as! SwipeActionsView<Content, Actions>

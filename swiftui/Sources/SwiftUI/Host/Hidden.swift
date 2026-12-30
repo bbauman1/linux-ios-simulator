@@ -18,25 +18,27 @@ extension RenderNode {
         let origin = CGPoint(x: origin.x + frame.minX, y: origin.y + frame.minY)
         var place = place
         if !isDrawnAsIs { place.canCover = false }
+        let reach = shadow.map { $0.radius * 3 + max(abs($0.offset.width), abs($0.offset.height)) } ?? 0
+        if shadow != nil, let area = drawnArea {
+            if covers.hide(area.insetBy(dx: -reach, dy: -reach).offsetBy(dx: origin.x, dy: origin.y), in: place, margin: true) { (children, content) = ([], .group); return }
+        }
+        // What is in here shows further out than it lies.
+        place.reach += reach + (blurRadius < 0.03 ? 0 : blurRadius * 3) + (shaders.isEmpty ? 0 : 10_000)
         if let clip {
-            place.window = place.window.intersection(clip.boundingRect.offsetBy(dx: origin.x, dy: origin.y))
+            if place.reach == 0 { place.window = place.window.intersection(clip.boundingRect.offsetBy(dx: origin.x, dy: origin.y)) }
             if place.canCover {
                 let parts = clip.solidParts.map { $0.offsetBy(dx: origin.x, dy: origin.y) }
                 place.clips = place.clips.map { old in old.flatMap { a in parts.map { a.intersection($0) } }.filter { $0.width >= Covers.least && $0.height >= Covers.least } } ?? parts
             }
         }
-        if let shadow, let area = drawnArea {
-            let reach = shadow.radius * 3 + max(abs(shadow.offset.width), abs(shadow.offset.height))
-            if covers.hide(area.insetBy(dx: -reach, dy: -reach).offsetBy(dx: origin.x, dy: origin.y), in: place.window, margin: true) { (children, content) = ([], .group); return }
-        }
         for index in children.indices.reversed() { children[index].leaveOutHidden(&covers, origin, place) }
-        if let area = softEdge?.area, covers.hide(area.offsetBy(dx: origin.x, dy: origin.y), in: place.window) { softEdge = nil }
+        if let area = softEdge?.area, covers.hide(area.offsetBy(dx: origin.x, dy: origin.y), in: place) { softEdge = nil }
         switch content {
         case .glass(let glass):
             // Its shadow and what it bends reach a little further.
             let area = glass.shapes.reduce(CGRect.null) { $0.union($1.rect) }.insetBy(dx: -40, dy: -40)
-            if covers.hide(area.offsetBy(dx: origin.x, dy: origin.y), in: place.window) { content = .group }
-        case .shape(let path, .material, _): if covers.hide(path.boundingRect.offsetBy(dx: origin.x, dy: origin.y), in: place.window) { content = .group }
+            if covers.hide(area.offsetBy(dx: origin.x, dy: origin.y), in: place) { content = .group }
+        case .shape(let path, .material, _): if covers.hide(path.boundingRect.offsetBy(dx: origin.x, dy: origin.y), in: place) { content = .group }
         case .shape(let path, .color(let color), let drawing) where place.canCover && color.opacity == 1 && drawing.stroke == nil:
             let box = path.boundingRect
             trim(box, covers, origin, place)  // first, or it would hide itself
@@ -48,7 +50,7 @@ extension RenderNode {
     }
     /// Leaves out a shape or picture, or cuts off the part that doesn't show.
     private mutating func trim(_ area: CGRect, _ covers: Covers, _ origin: CGPoint, _ place: Covers.Place) {
-        guard area.width >= Covers.least, area.height >= Covers.least, shadow == nil, let left = covers.rest(of: area.offsetBy(dx: origin.x, dy: origin.y), in: place.window) else { return }
+        guard area.width >= Covers.least, area.height >= Covers.least, let left = covers.rest(of: area.offsetBy(dx: origin.x, dy: origin.y), in: place) else { return }
         if left.isEmpty { content = .group } else if children.isEmpty, clip == nil, isDrawnAsIs { clip = Path(left.offsetBy(dx: -origin.x, dy: -origin.y)) }
     }
     /// Where the node and those in it draw, in its own coordinates. Nil where that isn't simple.
@@ -85,6 +87,8 @@ private struct Covers {
         var window: CGRect
         /// Where everything shows that lies in one of these. Nil: everywhere.
         var clips: [CGRect]?
+        /// How far around itself something here shows, through a shadow, blur or shader of its own or of what holds it.
+        var reach: CGFloat = 0
         /// Whether what is drawn here ends up on the screen as it is.
         var canCover = true
     }
@@ -99,14 +103,16 @@ private struct Covers {
     }
     /// Glass and blurs beside a cover read a little of what is under its edge. So plain things count as hidden from this far inside.
     private static let margin: CGFloat = 60
-    func hide(_ area: CGRect, in window: CGRect, margin: Bool = false) -> Bool {
+    func hide(_ area: CGRect, in place: Place, margin: Bool = false) -> Bool {
         guard !areas.isEmpty else { return false }
-        let near = margin ? Self.margin : 0, seen = area.insetBy(dx: -near, dy: -near).intersection(window)
+        let near = place.reach + (margin ? Self.margin : 0), seen = area.insetBy(dx: -near, dy: -near).intersection(place.window)
         return seen.isEmpty || areas.contains { Self.holds($0, seen) }
     }
     /// What still shows of the area if a cover takes all of it above or below some height. Nil if nothing changes.
-    func rest(of area: CGRect, in window: CGRect) -> CGRect? {
-        if hide(area, in: window, margin: true) { return .zero }
+    func rest(of area: CGRect, in place: Place) -> CGRect? {
+        if hide(area, in: place, margin: true) { return .zero }
+        guard place.reach == 0 else { return nil }
+        let window = place.window
         let seen = area.intersection(window), wide = area.insetBy(dx: -Self.margin, dy: 0).intersection(window)
         for cover in areas where cover.minX < wide.minX + 0.001 && cover.maxX > wide.maxX - 0.001 {
             let top = cover.minY + Self.margin, bottom = cover.maxY - Self.margin
@@ -131,13 +137,16 @@ extension Path {
         }
         for element in elements {
             switch element {
-            case .move(let p): (last, start) = (p, p)
+            case .move(let p):
+                if last != start { piece(start) }  // filling closes what is open
+                (last, start) = (p, p)
             case .line(let p): piece(p)
             case .quadCurve(let p, let c): piece(c, p)
             case .curve(let p, let a, let b): piece(a, b, p)
             case .closeSubpath: piece(start)
             }
         }
+        if last != start { piece(start) }
         // Along each direction, as far as the corners reach.
         let near: CGFloat = 0.01, across = box.insetBy(dx: near, dy: near)
         let corners = pieces.filter { $0.width > near && $0.height > near }

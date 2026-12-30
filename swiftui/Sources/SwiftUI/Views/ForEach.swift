@@ -60,7 +60,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
             return
         }
         if env.appearsWhenDrawn { return updateRows(view) }
-        let contents = evaluate { view.data.map { (AnyHashable(view.id($0)), view.content($0)) } }
+        let contents: [(AnyHashable, any View)] = apart { evaluate { view.data.map { (AnyHashable(view.id($0)), view.content($0)) } } }
         var known = Dictionary(nodes.map { ($0.id, $0.node) }, uniquingKeysWith: { a, _ in a })
         var seen: [AnyHashable: Int] = [:]
         nodes = contents.map { id, content in
@@ -176,13 +176,16 @@ final class SectionNode<Parent: View, Content: View, Footer: View>: Node {
     override var children: [Node] { [header, content, footer].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        let view = view as! Section<Parent, Content, Footer>
         func label(_ content: some View, isHeader: Bool) -> AnyView {
             env.isInList ? AnyView(ListSectionLabel(content: content, isHeader: isHeader)) : AnyView(content)
         }
-        header = reconcile(header, label(view.header, isHeader: true), env)
-        content = reconcile(content, view.content, env)
-        footer = reconcile(footer, label(view.footer, isHeader: false), env)
+        let views: (AnyView, any View, AnyView) = apart {
+            let view = view as! Section<Parent, Content, Footer>
+            return (label(view.header, isHeader: true), view.content, label(view.footer, isHeader: false))
+        }
+        header = reconcile(header, views.0, env)
+        content = reconcile(content, views.1, env)
+        footer = reconcile(footer, views.2, env)
     }
     override func makeItems() -> [LayoutItem] {
         func mark(_ node: Node?, _ role: SectionTrait.Role) -> [LayoutItem] {
@@ -219,12 +222,12 @@ final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
     override var children: [Node] { [content, result].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        content = reconcile(content, (view as! ChildrenReader<Content, Result>).content, env)
+        content = reconcile(content, apart { (view as! ChildrenReader<Content, Result>).content as any View }, env)
         reevaluate()
     }
     override func reevaluate() {
         let children = (content?.items ?? []).map(ChildView.init)
-        let view = evaluate { (self.view as! ChildrenReader<Content, Result>).build(children) }
+        let view: any View = apart { evaluate { (self.view as! ChildrenReader<Content, Result>).build(children) } }
         result = reconcile(result, view, env)
     }
     override func makeItems() -> [LayoutItem] {
