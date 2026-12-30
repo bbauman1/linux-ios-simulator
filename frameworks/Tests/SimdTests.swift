@@ -28,6 +28,14 @@ import simd
     let x = simd_float4(-1, 0.5, 3, 2), y = simd_float4(1, 2, 2, 4)
     check([simd_min(x, y), simd_max(x, y), simd_clamp(x, .zero, y), simd_abs(x), simd_mix(x, y, simd_float4(repeating: 1)), simd_sign(x), simd_reflect(x, y), simd_normalize(y), .init(repeating: simd_dot(x, y)), .init(repeating: simd_distance(x, y))] == generic(x, y), "functions for one type")
     same(simd_clamp(x, .zero, .one), simd_float4(0, 0.5, 1, 1), "clamp"); same(simd_mix(simd_double2(0, 2), simd_double2(4, 4), 0.5), simd_double2(2, 3), "mix")
+    // C's math functions, number by number
+    let sixteen = simd_float16((0..<16).map { Float($0) * 0.3 - 2 }), waves = sin(sixteen), powers = pow(simd_float3(1, 2, 3), .init(2, 3, 0.5))
+    check((0..<16).allSatisfy { waves[$0] == sin(sixteen[$0]) }, "sine of 16"); check(powers == simd_float3(1, 8, Float(3).squareRoot()), "powers \(powers)")
+    same(exp(simd_double2(0, 1)), simd_double2(1, M_E), "exp"); same(floor(simd_float4(-0.5, 0.5, 1, 2.9)), simd_float4(-1, 0, 1, 2), "floor"); same(atan2(simd_double2(1, 0), .init(0, -1)), simd_double2(.pi / 2, .pi), "atan2")
+    same(sinpi(simd_double8(0, 0.5, 1, 1.5, 2, -0.5, 101, 0.25)), simd_double8(0, 1, 0, -1, 0, -1, 0, sin(.pi / 4)), "sinpi"); same(cospi(simd_double4(0, 0.5, 1, -1)), simd_double4(1, 0, -1, -1), "cospi")
+    same(fmin(simd_float2(.nan, 1), .init(2, 0)), simd_float2(2, 0), "fmin")
+    var turned = q; turned *= 2; same(turned.vector, q.vector * 2, "scaled in place"); turned /= 2; same(turned, q, "divided in place"); turned -= q; same(turned.vector, .zero, "taken away"); turned = q; turned /= q; check(near(turned.act(a), a), "divided by itself")
+    var small = simd_quatf(ix: 0, iy: 0, iz: 1, r: 0); small *= 0.5; same(small.imag.z, 0.5, "float in place")
     finish("simd")
   }
 }
