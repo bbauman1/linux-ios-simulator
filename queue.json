@@ -57,7 +57,9 @@
    "branch": "uikit/core",
    "sha": "f91bbabb95be5143e8174ac6eefce6ed8641aec7",
    "title": "Settings that survive, apps that leave and come back, picking many rows, and names for SwiftTerm",
-   "since": 1798654712.2952042
+   "since": 1798654712.2952042,
+   "ok": "f91bbabb95be5143e8174ac6eefce6ed8641aec7",
+   "on": "9e79e01b33d2f216d62f42cb079b478fcbc5d7c9"
   },
   {
    "pr": 453,
@@ -120,12 +122,11 @@
    466,
    478,
    481,
-   482,
    483,
    484
   ],
   "since": 1798654681.3591058,
-  "beat": 1798655314.00333
+  "beat": 1798655318.5088968
  },
  "limit": 8,
  "runs": [
@@ -140,18 +141,6 @@
    ],
    "since": 1798654681.3591058,
    "beat": 1798655238.856601
-  },
-  {
-   "by": "d1dfdb79",
-   "kind": "check",
-   "prs": [
-    482
-   ],
-   "shas": [
-    "f91bbabb95be5143e8174ac6eefce6ed8641aec7"
-   ],
-   "since": 1798654718.652301,
-   "beat": 1798655278.1991203
   },
   {
    "by": "96724260",
