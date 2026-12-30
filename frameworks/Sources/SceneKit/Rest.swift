@@ -93,7 +93,6 @@ open class SCNLayer: NSObject, @unchecked Sendable {
   open var scene: SCNScene? = nil
 }
 extension SCNRenderer {
-  public func render(atTime: CFTimeInterval, viewport: CGRect, commandBuffer: any MTLCommandBuffer, passDescriptor: MTLRenderPassDescriptor) { _idle() }
   public func render() { _idle() }
   public func render(atTime: CFTimeInterval) { _idle() }
   public func render(withViewport: CGRect, commandBuffer: any MTLCommandBuffer, passDescriptor: MTLRenderPassDescriptor) { _idle() }

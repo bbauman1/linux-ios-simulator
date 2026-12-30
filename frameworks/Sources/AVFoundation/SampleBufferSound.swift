@@ -83,7 +83,8 @@ private final class Waiting: @unchecked Sendable {
     lock.lock(); defer { lock.unlock(); again() }
     guard let clock, let voice, clock.rate > 0 else { return }
     let speed = clock.rate, ahead = heard > 0 ? (Double(heard) - Double(DispatchTime.now().uptimeNanoseconds)) / 1e9 : 0, now = clock.time.seconds + max(0, min(ahead, 1)) * speed
-    if abs(now - place) > 0.04 { place = now; if let stretch { simsound_stretch_reset(stretch.does) } }
+    // Stretching looks ahead, so it is that much further in the sound.
+    if abs(now - place) > (speed == 1 || varies ? 0.04 : 0.3) { place = now; if let stretch { simsound_stretch_reset(stretch.does) } }
     while let first = parts.first, first.end <= place { parts.removeFirst() }
     guard let first = parts.first else { place += Double(wanted) * speed / 48000; return }
     let rate = first.rate, channels = first.sound.count, loud = muted ? 0 : max(0, volume)
