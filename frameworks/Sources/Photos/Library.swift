@@ -86,10 +86,10 @@ extension PHPhotoLibrary {
     for step in s.steps ?? [] { try step(&notes) }
     try notes.write()
   }
-  public func performChanges(_ changeBlock: @escaping @Sendable () -> Void, completionHandler: (@Sendable (Bool, (any Error)?) -> Void)? = nil) {
+  @preconcurrency public func performChanges(_ changeBlock: @escaping @Sendable () -> Void, completionHandler: (@Sendable (Bool, (any Error)?) -> Void)? = nil) {
     State.shared.queue.async { do { try self.performChangesAndWait(changeBlock); completionHandler?(true, nil) } catch { completionHandler?(false, error) } }
   }
-  public func performChanges(_ changeBlock: @escaping @Sendable () -> Void) async throws {
+  @preconcurrency public func performChanges(_ changeBlock: @escaping @Sendable () -> Void) async throws {
     try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in performChanges(changeBlock) { _, e in if let e { c.resume(throwing: e) } else { c.resume() } } }
   }
 }

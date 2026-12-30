@@ -7,13 +7,15 @@ import Foundation
     @CommandsBuilder var body: Body { get }
 }
 extension Never: Commands {}
+extension Optional: Commands where Wrapped: Commands { public var body: Never { fatalError() } }
 public struct EmptyCommands: Commands { nonisolated public init() {}; public var body: Never { fatalError() } }
 @resultBuilder public struct CommandsBuilder {
     public static func buildExpression<C: Commands>(_ content: C) -> C { content }
     public static func buildBlock() -> EmptyCommands { EmptyCommands() }
     public static func buildPartialBlock<C: Commands>(first: C) -> C { first }
     public static func buildPartialBlock<A: Commands, B: Commands>(accumulated: A, next: B) -> EmptyCommands { EmptyCommands() }
-    public static func buildOptional<C: Commands>(_ content: C?) -> EmptyCommands { EmptyCommands() }
+    /// Its `if` has no `else`; the content alone doesn't say which commands would be there without it.
+    public static func buildIf<C: Commands>(_ content: C?) -> C? { content }
     public static func buildEither<C: Commands>(first: C) -> EmptyCommands { EmptyCommands() }
     public static func buildEither<C: Commands>(second: C) -> EmptyCommands { EmptyCommands() }
 }

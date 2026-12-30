@@ -14,7 +14,6 @@ public macro Preview(_ name: String? = nil, traits: PreviewTrait<Preview.ViewTra
 /// Lets a preview have `@State` of its own.
 @attached(peer) public macro Previewable() = #externalMacro(module: "SwiftUIMacros", type: "PreviewableMacro")
 
-public struct Preview { public struct ViewTraits: Sendable {} }
 public struct PreviewTrait<T>: Sendable {
     public static func fixedLayout(width: CGFloat, height: CGFloat) -> Self { .init() }
 }

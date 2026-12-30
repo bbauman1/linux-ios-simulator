@@ -41,3 +41,12 @@ extension AttributedString {
     }
   }
 }
+// With the attributes of one scope, such as \.uiKit. The others stay too, since the scopes' keys can't be listed here.
+extension AttributedString {
+  public init<S: AttributeScope>(_ text: NSAttributedString, including scope: KeyPath<AttributeScopes, S.Type>) throws { self.init(text) }
+  public init<S: AttributeScope>(_ text: NSAttributedString, including scope: S.Type) throws { self.init(text) }
+}
+extension NSAttributedString {
+  public convenience init<S: AttributeScope>(_ text: AttributedString, including scope: KeyPath<AttributeScopes, S.Type>) throws { self.init(text) }
+  public convenience init<S: AttributeScope>(_ text: AttributedString, including scope: S.Type) throws { self.init(text) }
+}
