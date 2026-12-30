@@ -1,4 +1,8 @@
 // Only so that "import CoreImage.CIFilterBuiltins" compiles. Any part brings the whole Swift module.
 module CoreImage [system] {
   module CIFilterBuiltins {}
+  module CIKernel {}
+  module CIFilter {}
+  module CIImage {}
+  module CIContext {}
 }

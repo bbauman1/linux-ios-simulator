@@ -300,6 +300,28 @@ let recipes: [String: Recipe] = {
     }
   }
 
+  // Measures
+  all["CILabDeltaE"] = Recipe(images: [kCIInputImageKey, "inputImage2"]) { f in
+    guard let one = f.image(), let two = f.image("inputImage2") else { return f.image() }
+    return one.blended(with: two) { let d = $0 == $1 ? 0 : labDifference(lab($0), lab($1)); return .init(d, d, d, 1) }
+  }
+  func area(_ start: SIMD4<Float>, _ add: @escaping (SIMD4<Float>, SIMD4<Float>) -> SIMD4<Float>, mean: Bool = false) -> Recipe {
+    Recipe([kCIInputExtentKey: CIVector(x: 0, y: 0, z: 640, w: 80)]) { f in
+      guard let image = f.image() else { return nil }
+      let rect = (f.value(forKey: kCIInputExtentKey) as? CGRect ?? f.vector(kCIInputExtentKey).cgRectValue).intersection(image.extent), render = image.render
+      let value = Cache { () -> SIMD4<Float> in
+        let part = Area(rect); if part.width == 0 || part.height == 0 { return .zero }
+        let all = render(part); if !mean { return all.data.reduce(start, add) }
+        // In Double, or small numbers get lost in the big sum
+        var sum = SIMD4<Double>.zero; for one in all.data { sum += SIMD4<Double>(one) }
+        return SIMD4<Float>(sum / Double(all.data.count))
+      }
+      return CIImage(CGRect(x: 0, y: 0, width: 1, height: 1)) { let one = value.value; return Pixels($0) { x, y in x == 0 && y == 0 ? one : .zero } }
+    }
+  }
+  all["CIAreaAverage"] = area(.zero, { $0 + $1 }, mean: true)
+  all["CIAreaMaximum"] = area(.init(repeating: -.infinity)) { pointwiseMax($0, $1) }
+  all["CIAreaMinimum"] = area(.init(repeating: .infinity)) { pointwiseMin($0, $1) }
   // Pictures from nothing
   all["CIConstantColorGenerator"] = Recipe([kCIInputColorKey: CIColor.red], images: []) { CIImage(color: $0.color(kCIInputColorKey)) }
   all["CILinearGradient"] = Recipe(["inputPoint0": CIVector(x: 0, y: 0), "inputPoint1": CIVector(x: 200, y: 200), "inputColor0": CIColor.white, "inputColor1": CIColor.black], images: []) { f in
@@ -325,3 +347,15 @@ let recipes: [String: Recipe] = {
   }
   return all
 }()
+
+private func lab(_ v: SIMD4<Float>) -> SIMD3<Float> {
+  func f(_ t: Float) -> Float { t > 216 / 24389 ? cbrtf(t) : (24389 / 27 * t + 16) / 116 }
+  let x = f((0.4124564 * v.x + 0.3575761 * v.y + 0.1804375 * v.z) / 0.95047), y = f(0.2126729 * v.x + 0.7151522 * v.y + 0.0721750 * v.z), z = f((0.0193339 * v.x + 0.1191920 * v.y + 0.9503041 * v.z) / 1.08883)
+  return .init(116 * y - 16, 500 * (x - y), 200 * (y - z))
+}
+/// CIE 1994, as for graphic arts. 2 is about what an eye just notices.
+private func labDifference(_ p: SIMD3<Float>, _ q: SIMD3<Float>) -> Float {
+  let c = hypotf(p.y, p.z), d = hypotf(q.y, q.z), l = p.x - q.x, chroma = c - d, a = p.y - q.y, b = p.z - q.z
+  let hue = max(a * a + b * b - chroma * chroma, 0), sc = 1 + 0.045 * c, sh = 1 + 0.015 * c
+  return min((l * l + chroma * chroma / (sc * sc) + hue / (sh * sh)).squareRoot(), 100)
+}

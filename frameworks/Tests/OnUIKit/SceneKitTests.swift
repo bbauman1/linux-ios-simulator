@@ -106,6 +106,73 @@ final class Watcher: NSObject, SCNSceneRendererDelegate {
     let cart = SCNNode(), rider = SCNNode(); cart.addChildNode(rider); stage.rootNode.addChildNode(cart); rider.position.y = 1
     SCNTransaction.begin(); SCNTransaction.animationDuration = 1; cart.position.x = 4; SCNTransaction.commit(); wait(0.5); near(rider.presentation.worldPosition.x, 2, "on a moving parent", 0.4); near(rider.worldPosition.x, 4, "where it goes")
 
+    // A .scn file, from make-3d-scene.py
+    let small = URL(fileURLWithPath: CommandLine.arguments[0]).deletingLastPathComponent().appendingPathComponent("Small.scn")
+    do {
+      let file = try SCNScene(url: small), box = file.rootNode.childNode(withName: "box", recursively: false), triangle = file.rootNode.childNode(withName: "triangle", recursively: true), lamp = file.rootNode.childNode(withName: "lamp", recursively: true)?.light, eye = file.rootNode.childNode(withName: "eye", recursively: true)
+      near(triangle?.worldPosition ?? SCNVector3Zero, SCNVector3(1, 3, 0), "places in a file"); check((box?.geometry as? SCNBox)?.width == 2, "a box"); same(triangle?.geometry?.sources.first?.vectorCount, 3, "vertices"); same(box?.geometry?.firstMaterial?.name, "red", "material")
+      check(lamp?.type == .spot && lamp?.intensity == 500 && lamp?.castsShadow == true && lamp?.spotOuterAngle == 60, "light"); same((lamp?.color as? UIColor)?.cgColor.components?.prefix(3).map { Double($0) }, [1, 1, 0], "the light's color"); near(Float(eye?.camera?.fieldOfView ?? 0), 40, "lens"); same(box?.actionKeys, ["spin"], "actions")
+      let r = SCNRenderer(device: nil, options: nil); r.scene = file; r.pointOfView = eye; box?.removeAllActions(); let look = pixels(r.snapshot(atTime: 0, with: CGSize(width: 100, height: 100), antialiasingMode: .none))
+      close(look(60, 50), [255, 0, 0, 255], "the box"); close(look(63, 8), [0, 0, 255, 255], "the triangle"); close(look(10, 50), [0, 255, 0, 255], "behind")
+    } catch { check(false, "a .scn file: \(error)") }
+    check((try? SCNScene(url: URL(fileURLWithPath: "/nowhere.scn"))) == nil, "no file")
+
+    // Six sides around: right, left, top, bottom, front, back
+    let sides: [[Int]] = [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 0, 255], [0, 255, 255, 255], [255, 0, 255, 255]]
+    func plain(_ c: [Int], _ w: Int = 32) -> UIImage { UIGraphicsImageRenderer(size: CGSize(width: w, height: 32)).image { x in UIColor(red: CGFloat(c[0]) / 255, green: CGFloat(c[1]) / 255, blue: CGFloat(c[2]) / 255, alpha: 1).setFill(); x.fill(CGRect(x: 0, y: 0, width: w, height: 32)) } }
+    let sky = SCNScene(), guest = SCNNode(), mirror = SCNNode(geometry: SCNSphere(radius: 1)); guest.camera = SCNCamera(); sky.rootNode.addChildNode(guest); sky.background.contents = sides.map { plain($0) }
+    let watch = SCNRenderer(device: nil, options: nil); watch.scene = sky; watch.pointOfView = guest
+    func middle() -> [Int] { pixels(watch.snapshot(atTime: 0, with: CGSize(width: 40, height: 40), antialiasingMode: .none))(20, 20) }
+    for (i, turn) in [SCNVector3(0, -Float.pi / 2, 0), SCNVector3(0, Float.pi / 2, 0), SCNVector3(Float.pi / 2, 0, 0), SCNVector3(-Float.pi / 2, 0, 0), SCNVector3(0, 0, 0), SCNVector3(0, Float.pi, 0)].enumerated() { guest.eulerAngles = turn; close(middle(), sides[i], "side \(i) of the sky") }
+    guest.eulerAngles = SCNVector3Zero; guest.position = SCNVector3(0, 0, 5); sky.background.contents = UIColor.black; sky.rootNode.addChildNode(mirror)
+    mirror.geometry?.firstMaterial?.diffuse.contents = UIColor.black; mirror.geometry?.firstMaterial?.lightingModel = .lambert; mirror.geometry?.firstMaterial?.reflective.contents = sides.map { plain($0) }; close(middle(), sides[5], "a mirror shows what is behind the camera", 6)
+    mirror.geometry?.firstMaterial?.reflective.contents = nil; mirror.geometry?.firstMaterial?.lightingModel = .physicallyBased; mirror.geometry?.firstMaterial?.diffuse.contents = UIColor.white; mirror.geometry?.firstMaterial?.roughness.contents = 1.0; mirror.geometry?.firstMaterial?.metalness.contents = 0.0
+    sky.lightingEnvironment.contents = plain([188, 188, 188], 64); watch.autoenablesDefaultLighting = false; close(middle(), [188, 188, 188, 255], "lit evenly from all around", 8)
+
+    // Physics
+    final class Referee: NSObject, SCNPhysicsContactDelegate {
+      var log: [String] = [], last: SCNPhysicsContact?
+      func physicsWorld(_ world: SCNPhysicsWorld, didBegin contact: SCNPhysicsContact) { log.append("begin"); last = contact }
+      func physicsWorld(_ world: SCNPhysicsWorld, didUpdate contact: SCNPhysicsContact) { if log.last != "update" { log.append("update") } }
+      func physicsWorld(_ world: SCNPhysicsWorld, didEnd contact: SCNPhysicsContact) { log.append("end") }
+    }
+    let yard = SCNScene(), referee = Referee(), game = SCNRenderer(device: nil, options: nil); game.scene = yard; yard.physicsWorld.contactDelegate = referee; var clockTime = 0.0
+    func play(_ seconds: Double) { for _ in 0..<Int((seconds * 60).rounded()) { clockTime += 1.0 / 60; game.update(atTime: clockTime) } }
+    func body(_ g: SCNGeometry, _ p: SCNVector3, _ b: SCNPhysicsBody?) -> SCNNode { let n = SCNNode(geometry: g); n.position = p; n.physicsBody = b; yard.rootNode.addChildNode(n); return n }
+    play(0.1)
+    let ground = body(SCNFloor(), SCNVector3Zero, .static()), ball = body(SCNSphere(radius: 0.5), SCNVector3(0, 5, 0), .dynamic()); ball.physicsBody!.damping = 0; ball.physicsBody!.contactTestBitMask = -1
+    play(0.5); near(ball.presentation.position.y, 5 - 9.8 * 0.125, "falls", 0.1); near(ball.position.y, 5, "its own place stays"); near(ball.physicsBody!.velocity.y, -4.9, "speed", 0.05); check(referee.log.isEmpty, "nothing touched")
+    play(0.7); check(referee.log.first == "begin" && referee.last?.nodeA !== referee.last?.nodeB && [referee.last?.nodeA, referee.last?.nodeB].contains { $0 === ground } && referee.last!.collisionImpulse > 0, "touched the floor"); check(ball.physicsBody!.velocity.y > 0, "bounces")
+    play(8); near(ball.presentation.position.y, 0.5, "lies on the floor", 0.02); check(ball.physicsBody!.isResting, "rests")
+    ball.position = SCNVector3(3, 2, 0); near(ball.presentation.position, SCNVector3(3, 2, 0), "moved by the app"); play(0.1); check(ball.presentation.position.x == 3 && ball.presentation.position.y < 2, "and falls from there")
+    ball.physicsBody!.isAffectedByGravity = false; ball.physicsBody!.velocity = SCNVector3Zero; ball.position = SCNVector3(0, 9, 0); play(0.5); near(ball.presentation.position.y, 9, "without gravity")
+    ball.physicsBody!.applyForce(SCNVector3(2, 0, 0), asImpulse: true); play(1); near(ball.presentation.position.x, 2, "pushed", 0.05); near(ball.physicsBody!.velocity.x, 2, "keeps going")
+    ball.physicsBody!.velocity = SCNVector3Zero; ball.physicsBody!.velocityFactor = SCNVector3(0, 1, 1); ball.physicsBody!.applyForce(SCNVector3(9, 0, 0), asImpulse: true); play(0.5); near(ball.presentation.position.x, 2, "may not move that way", 0.1)
+    // Boxes on boxes, and what doesn't collide
+    let stack = (0..<4).map { body(SCNBox(width: 1, height: 1, length: 1, chamferRadius: 0), SCNVector3(10, 0.5 + 1.01 * Float($0), 0), .dynamic()) }
+    let ghost = body(SCNSphere(radius: 0.5), SCNVector3(20, 3, 0), .dynamic()), wall = body(SCNBox(width: 4, height: 1, length: 4, chamferRadius: 0), SCNVector3(20, 1, 0), .static()); ghost.physicsBody!.categoryBitMask = 4; wall.physicsBody!.collisionBitMask = 1; ghost.physicsBody!.collisionBitMask = 8; wall.physicsBody!.contactTestBitMask = 4; referee.log = []
+    play(2); near(stack[3].presentation.position, SCNVector3(10, 3.5, 0), "a stack stands", 0.05); same(referee.log, ["begin", "update", "end"], "goes through, and tells"); check(ghost.presentation.position.y < -5, "no floor for it: \(ghost.presentation.position.y)")
+    // Moved by an action
+    let lift = body(SCNBox(width: 2, height: 0.2, length: 2, chamferRadius: 0), SCNVector3(30, 1, 0), .kinematic()), rider2 = body(SCNBox(width: 0.5, height: 0.5, length: 0.5, chamferRadius: 0), SCNVector3(30, 1.36, 0), .dynamic())
+    lift.runAction(.moveBy(x: 0, y: 3, z: 0, duration: 2)); play(2.5); near(rider2.presentation.position.y, 4.35, "carried up", 0.05)
+    // Rays, tests, shapes
+    let hit = yard.physicsWorld.rayTestWithSegment(from: SCNVector3(20, 9, 0), to: SCNVector3(20, -9, 0)); check(hit.first?.node === wall, "ray"); near(hit.first?.worldCoordinates ?? SCNVector3Zero, SCNVector3(20, 1.5, 0), "where", 0.01); near(hit.first?.worldNormal ?? SCNVector3Zero, SCNVector3(0, 1, 0), "normal")
+    same(yard.physicsWorld.rayTestWithSegment(from: SCNVector3(10, 9, 0), to: SCNVector3(10, -9, 0), options: [.searchMode: SCNPhysicsWorld.TestSearchMode.all]).count, 5, "all on the way")
+    check(yard.physicsWorld.contactTest(with: stack[0].physicsBody!).contains { $0.nodeA === stack[1] || $0.nodeB === stack[1] }, "contact test"); check(yard.physicsWorld.contactTestBetween(stack[0].physicsBody!, stack[2].physicsBody!).isEmpty, "apart")
+    let swept = yard.physicsWorld.convexSweepTest(with: SCNPhysicsShape(geometry: SCNSphere(radius: 0.5)), from: SCNMatrix4MakeTranslation(20, 5, 0), to: SCNMatrix4MakeTranslation(20, -5, 0)); near(Float(swept.first?.sweepTestFraction ?? 0), 0.3, "sweep", 0.01)
+    let bowl = SCNTorus(ringRadius: 2, pipeRadius: 0.5), hole = body(bowl, SCNVector3(40, 2, 0), .init(type: .static, shape: SCNPhysicsShape(geometry: bowl, options: [.type: SCNPhysicsShape.ShapeType.concavePolyhedron]))), pearl = body(SCNSphere(radius: 0.4), SCNVector3(40, 5, 0), .dynamic()); play(1.5); check(pearl.presentation.position.y < 1, "through the hole"); _ = hole
+    // Joints and fields
+    let bob = body(SCNSphere(radius: 0.2), SCNVector3(52, 10, 0), .dynamic()); bob.physicsBody!.damping = 0; yard.physicsWorld.addBehavior(SCNPhysicsHingeJoint(body: bob.physicsBody!, axis: SCNVector3(0, 0, 1), anchor: SCNVector3(-2, 0, 0)))
+    var low: Float = 99; for _ in 0..<120 { play(1.0 / 60); let p = bob.presentation.position; low = min(low, p.y); check(abs(hypot(p.x - 50, p.y - 10) - 2) < 0.05, "on its rod") }; near(low, 8, "swings through the bottom", 0.05)
+    let magnet = SCNNode(); magnet.position = SCNVector3(60, 10, 0); magnet.physicsField = .radialGravity(); magnet.physicsField!.strength = 20; magnet.physicsField!.halfExtent = SCNVector3(5, 5, 5); yard.rootNode.addChildNode(magnet)
+    let nail = body(SCNSphere(radius: 0.2), SCNVector3(63, 10, 0), .dynamic()); nail.physicsBody!.isAffectedByGravity = false; play(0.4); near(nail.presentation.position.x, 61.4, "pulled", 0.15)
+    // A car on four wheels
+    let car = body(SCNBox(width: 2, height: 0.6, length: 4, chamferRadius: 0), SCNVector3(0, 1.5, 60), .dynamic()); car.physicsBody!.mass = 80; car.physicsBody!.allowsResting = false
+    let tires = [(-1, 1.4), (1, 1.4), (-1, -1.4), (1, -1.4)].map { p -> SCNPhysicsVehicleWheel in let w = SCNNode(geometry: SCNCylinder(radius: 0.4, height: 0.2)); w.position = SCNVector3(Float(p.0), -0.2, Float(p.1)); car.addChildNode(w); let t = SCNPhysicsVehicleWheel(node: w); t.radius = 0.4; t.suspensionRestLength = 0.5; t.suspensionStiffness = 20; t.connectionPosition = SCNVector3(Float(p.0), 0, Float(p.1)); return t }
+    let vehicle = SCNPhysicsVehicle(chassisBody: car.physicsBody!, wheels: tires); yard.physicsWorld.addBehavior(vehicle); play(2); let rest = car.presentation.position; near(rest.y, 0.8, "stands on its wheels", 0.25)
+    vehicle.applyEngineForce(200, forWheelAt: 2); vehicle.applyEngineForce(200, forWheelAt: 3); play(1); check(abs(car.presentation.position.z - rest.z) > 1 && abs(vehicle.speedInKilometersPerHour) > 5, "drives: \(car.presentation.position.z - rest.z)")
+    ball.removeFromParentNode(); play(0.1); check(ball.presentation.position.y == 9, "gone from the world")
+
     if let folder = ProcessInfo.processInfo.environment["SCENE_PICTURES"] { show(folder) }
     finish("SceneKit")
   }

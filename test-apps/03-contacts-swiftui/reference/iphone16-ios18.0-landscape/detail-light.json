@@ -1,0 +1,272 @@
+{
+ "role": "application",
+ "label": "ContactsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  852,
+  393
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    852,
+    393
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      852,
+      393
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        852,
+        393
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          852,
+          393
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            852,
+            393
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              852,
+              393
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Bea Barnes",
+               "value": null,
+               "frame": [
+                0,
+                0,
+                852,
+                44
+               ],
+               "children": [
+                {
+                 "role": "button",
+                 "label": "Contacts",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  158.333,
+                  44
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "heading",
+                 "label": "Bea Barnes",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  381,
+                  11.667,
+                  90,
+                  20.333
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                852,
+                393
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  852,
+                  393
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    852,
+                    393
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      852,
+                      393
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "BB",
+                       "identifier": "initials",
+                       "value": null,
+                       "frame": [
+                        376,
+                        68,
+                        100,
+                        100
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "Bea Barnes",
+                       "identifier": "name",
+                       "value": null,
+                       "frame": [
+                        357.667,
+                        184,
+                        136.667,
+                        33.667
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "Phone",
+                       "identifier": "phone-title",
+                       "value": null,
+                       "frame": [
+                        91,
+                        253.667,
+                        48.333,
+                        20.333
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "555-0112",
+                       "identifier": "phone-value",
+                       "value": null,
+                       "frame": [
+                        688,
+                        253.667,
+                        73,
+                        20.333
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "City",
+                       "identifier": "city-title",
+                       "value": null,
+                       "frame": [
+                        91,
+                        298.333,
+                        30.333,
+                        20.333
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "staticText",
+                       "label": "Boston",
+                       "identifier": "city-value",
+                       "value": null,
+                       "frame": [
+                        707.333,
+                        298.333,
+                        53.667,
+                        20.333
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

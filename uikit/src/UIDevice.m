@@ -28,7 +28,7 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
   if (!s) [d setObject:s = NSUUID.UUID.UUIDString forKey:@"SIMIdentifierForVendor"];
   return [[NSUUID alloc] initWithUUIDString:s];
 }
-- (UIDeviceOrientation)orientation { return _asked > 0 ? (UIDeviceOrientation)SIMOrientation() : UIDeviceOrientationUnknown; }
+- (UIDeviceOrientation)orientation { return _asked > 0 ? SIMHeldSideways() ? UIDeviceOrientationLandscapeLeft : UIDeviceOrientationPortrait : UIDeviceOrientationUnknown; }
 - (BOOL)isGeneratingDeviceOrientationNotifications { return _asked > 0; }
 - (void)beginGeneratingDeviceOrientationNotifications { _asked++; }
 - (void)endGeneratingDeviceOrientationNotifications { if (_asked > 0) _asked--; }

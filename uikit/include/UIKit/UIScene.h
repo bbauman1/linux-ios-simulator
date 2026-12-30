@@ -2,7 +2,8 @@
 #import <UIKit/UIResponder.h>
 #import <UIKit/UIOrientation.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
+@protocol UICoordinateSpace;
+@class UITraitCollection, UIWindowScene, UIStoryboard, UIWindow, UIScreen, UIScene, UISceneConfiguration;
 typedef NSString *UISceneSessionRole NS_TYPED_ENUM;
 UIKIT_EXTERN UISceneSessionRole const UIWindowSceneSessionRoleApplication;
 typedef NS_ENUM(NSInteger, UISceneActivationState) {
@@ -62,6 +63,7 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @protocol UIWindowSceneDelegate <UISceneDelegate>
 @optional
 @property(nullable, nonatomic, strong) UIWindow *window;
+- (void)windowScene:(UIWindowScene *)windowScene didUpdateCoordinateSpace:(id<UICoordinateSpace>)previousCoordinateSpace interfaceOrientation:(UIInterfaceOrientation)previousInterfaceOrientation traitCollection:(UITraitCollection *)previousTraitCollection;
 @end
 /// What an app asks its window's shape to be.
 @interface UIWindowSceneGeometryPreferences : NSObject
