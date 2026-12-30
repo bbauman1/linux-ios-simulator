@@ -55,6 +55,7 @@ final class Owner: NSObject { @objc func stopped() {} }
     UINavigationController(rootViewController: UIViewController()).toolbar?.isTranslucent = true
     let h: UITableViewHeaderFooterView? = UITableView().headerView(forSection: 0); check(h == nil, "headerView")
     let b = Batches(); var own = 0; b.now { own += 1 }; check(own == 1 && b.ran == 2 && b.asked == 4, "batches \(own) \(b.ran) \(b.asked)")
+    let field: any UITextInput = UITextField(); check(field.textInputView?.isHidden != true, "a text input's view can be treated as optional")
     check(List().index(ofAccessibilityElement: 1) == 5, "index")
     print(failed == 0 ? "library names: passed" : "library names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
