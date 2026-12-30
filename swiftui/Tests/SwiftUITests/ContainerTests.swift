@@ -85,6 +85,28 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         let labels = phone(Page()).labels
         for wanted in ["Number 1", "Choice 6", "Entry 2"] { #expect(labels.contains(wanted)) }
     }
+    @Test func keyboardsOutsideTheHost() {
+        struct Page: View {
+            @State var amount = ""
+            var body: some View {
+                NavigationStack {
+                    VStack { TextField("Amount", text: $amount).submitLabel(.next).accessibilityIdentifier("amount"); Spacer(); Text("Below") }
+                        .toolbar { ToolbarItemGroup(placement: .keyboard) { Button("Finish") {} } }
+                }
+            }
+        }
+        let h = phone(Page())
+        #expect(h.wantedKeyboard == nil && !h.labels.contains("Finish"))
+        h.tap(h.element(identifier: "amount"))
+        #expect(h.wantedKeyboard?.returnKey == "next" && h.wantedKeyboard?.isSecure == false)
+        h.outsideKeyboardHeight = 300
+        h.advance(to: 100); h.advance(to: 102)
+        #expect((h.element(label: "Finish")?.frame[1] ?? 0) > 500 && (h.element(label: "Finish")?.frame[1] ?? 999) < 574)
+        #expect((h.element(label: "Below")?.frame[1] ?? 999) < 540)
+        h.outsideKeyboardHeight = 0
+        h.advance(to: 103); h.advance(to: 105)
+        #expect(!h.labels.contains("Finish") && (h.element(label: "Below")?.frame[1] ?? 0) > 700)
+    }
     @Test func buttonsInTheBottomBar() {
         struct Page: View {
             @State var isHidden = false
