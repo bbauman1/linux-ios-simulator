@@ -154,9 +154,14 @@ import Foundation
         for _ in 0..<layers { sr_context_end_layer(context) }
     }
     private func draw(_ drawing: GlassDrawing, id: Int, _ context: OpaquePointer) {
-        let shapes = drawing.shapes.map { SrGlassShape(rect: SrRect($0.rect), corner_radius: Double($0.cornerRadius), bottom_radius: $0.bottomRadius.map { max(Double($0), 0.01) } ?? 0,
-                                                       arrow_side: $0.arrow.map { $0.pointsUp ? 1 : 2 } ?? 0, arrow_at: Double($0.arrow?.x ?? 0), arrow_height: Double($0.arrow?.height ?? 0),
-                                                       corner_curve: $0.isEased ? SR_CORNER_CONTINUOUS : SR_CORNER_CIRCULAR) }
+        // Typed step by step, because the compiler gives up on one long expression.
+        let shapes = drawing.shapes.map { shape -> SrGlassShape in
+            let bottom: Double = shape.bottomRadius.map { max(Double($0), 0.01) } ?? 0
+            let at = Double(shape.arrow?.x ?? 0), height = Double(shape.arrow?.height ?? 0)
+            return SrGlassShape(rect: SrRect(shape.rect), corner_radius: Double(shape.cornerRadius), bottom_radius: bottom,
+                                arrow_side: shape.arrow.map { $0.pointsUp ? 1 : 2 } ?? 0, arrow_at: at, arrow_height: height,
+                                corner_curve: shape.isEased ? SR_CORNER_CONTINUOUS : SR_CORNER_CIRCULAR)
+        }
         var style = SrGlassStyle(kind: SrGlass(UInt32(drawing.kind.rawValue)), dark: drawing.isDark, tint: drawing.tint.map { SrColor($0) } ?? SrColor(r: 0, g: 0, b: 0, a: 0), spacing: Double(drawing.spacing))
         let cache = glass[id]?.cache ?? sr_glass_cache_create()!
         glass[id] = (cache, true)

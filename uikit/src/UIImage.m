@@ -112,6 +112,42 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
 @end
 static NSString *SymbolLook(UITraitCollection *t) { return [NSString stringWithFormat:@"%d %d", (int)(t.userInterfaceStyle == UIUserInterfaceStyleDark), (int)t.userInterfaceLevel]; }
 
+// The app's icon, asked for by its name or as "AppIcon60x60", which is what Info.plist lists. Xcode puts it at two pixels per point in the app.
+static UIImage *AppIconPicture(NSDictionary *assets, NSString *name) {
+  NSDictionary *icons = assets[@"appIcons"];
+  if (!icons.count) return nil;
+  double side = 60;
+  NSDictionary *icon = icons[name];
+  if (!icon) {
+    NSRange r = [name rangeOfString:@"[0-9.]+x[0-9.]+$" options:NSRegularExpressionSearch];
+    if (r.location == NSNotFound) return nil;
+    icon = icons[[name substringToIndex:r.location]];
+    side = [[name substringFromIndex:r.location] doubleValue];
+  }
+  if (!icon || side <= 0) return nil;
+  static NSCache *cache;
+  if (!cache) cache = [NSCache new];
+  NSString *key = [NSString stringWithFormat:@"%@/%@", assets[@"root"], name];
+  UIImage *made = [cache objectForKey:key];
+  if (made) return made;
+  NSDictionary *best;
+  double bestSide = 0;
+  for (NSDictionary *r in icon[@"renditions"]) {
+    if (r[@"traits"][@"luminosity"]) continue;  // the dark and tinted icons
+    double pixels = [[r[@"size"] firstObject] doubleValue] * ([r[@"scale"] doubleValue] ?: 1);
+    BOOL fits = pixels >= side * 2, better = bestSide >= side * 2 ? fits && pixels < bestSide : pixels > bestSide;
+    if (!best || better) { best = r; bestSide = pixels; }
+  }
+  UIImage *whole = best ? [UIImage imageWithContentsOfFile:[assets[@"root"] stringByAppendingPathComponent:best[@"file"]]] : nil;
+  if (!whole) return nil;
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat preferredFormat];
+  f.scale = 2;
+  CGRect all = CGRectMake(0, 0, side, side);
+  made = [[[UIGraphicsImageRenderer alloc] initWithSize:all.size format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) { [whole drawInRect:all]; }];
+  if (made) [cache setObject:made forKey:key];
+  return made;
+}
+
 @implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; NSString *_drawnFor; UIImageAsset *_asset; }
 static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOrientation
 // _i is upright and what gets drawn; CGImage has the pixels as they were stored.
@@ -180,6 +216,8 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
     [cache setObject:i forKey:path];
     return i;
   }
+  UIImage *icon = AppIconPicture(assets, n);
+  if (icon) return icon;
   NSString *ext = n.pathExtension.length ? n.pathExtension : @"png", *base = n.pathExtension.length ? n.stringByDeletingPathExtension : n;
   static NSCache *files;
   if (!files) files = [NSCache new];

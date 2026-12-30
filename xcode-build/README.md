@@ -175,6 +175,8 @@ the build. These modules are compiled whole after a change, because one file's r
 ## Resources
 
 - Asset catalogs become `Assets.simassets`, described in [`contracts/compiled-assets.md`](../contracts/compiled-assets.md).
+  App icons get the Info.plist keys that Xcode writes, so an app can show its own icon. Icon Composer files are drawn flat,
+  without glass edges and shadows, which needs `rsvg-convert`.
   The Swift names for assets, such as `Image(.logo)`, are generated when the frameworks include `DeveloperToolsSupport`.
 - Storyboards and XIBs become JSON, described in [`contracts/compiled-nibs.md`](../contracts/compiled-nibs.md).
   UIKit loads them. All 148 iOS files in the seven open source apps used for testing compile. What they use that is

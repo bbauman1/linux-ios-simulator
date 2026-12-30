@@ -39,11 +39,15 @@ public enum ToolSteps {
     public static func assets(spec: String, output: String) throws {
         let compiler = AssetCatalogCompiler.compile(spec: try JSONDecoder().decode(AssetSpec.self, from: read(spec)))
         let vectors = VectorImages.render(&compiler.assets.images, from: compiler.files, into: output)
-        for warning in compiler.warnings + vectors.warnings { print(warning.description) }
+        let icons = VectorImages.render(compiler.composedIcons, into: output)
+        for (name, file) in icons.made {
+            compiler.assets.appIcons[name] = .init(preservesVector: false, renditions: [.init(file: file, scale: 1, size: [1024, 1024], traits: .init())])
+        }
+        for warning in compiler.warnings + vectors.warnings + icons.warnings { print(warning.description) }
         let files = compiler.files.filter { !vectors.unused.contains($0.key) }
         let folder = output.appending(path: "files")
         for name in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []
-        where files["files/" + name] == nil && !vectors.made.contains("files/" + name) {
+        where files["files/" + name] == nil && !vectors.made.contains("files/" + name) && !icons.made.values.contains("files/" + name) {
             try FileManager.default.removeItem(atPath: folder.appending(path: name))
         }
         for (name, source) in files { try sync(source, output.appending(path: name)) }

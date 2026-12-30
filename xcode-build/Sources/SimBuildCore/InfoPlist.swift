@@ -27,7 +27,7 @@ public struct InfoPlistSpec: Codable {
     private static let lists: Set<String> = ["UISupportedInterfaceOrientations", "UISupportedInterfaceOrientations~iphone",
                                              "UISupportedInterfaceOrientations~ipad", "UIRequiredDeviceCapabilities"]
 
-    init(target: BuildTarget) {
+    init(target: BuildTarget, catalogs: [String] = []) {
         let scope = target.settings
         let file = scope.string("INFOPLIST_FILE")
         source = file.isEmpty ? nil : Files.onDisk(absolute(file, relativeTo: scope.string("SRCROOT")))
@@ -67,11 +67,45 @@ public struct InfoPlistSpec: Codable {
             let families = scope.string("TARGETED_DEVICE_FAMILY").split(whereSeparator: { ", ".contains($0) }).compactMap { Int($0) }
             build["UIDeviceFamily"] = .dictionary(Dictionary(uniqueKeysWithValues: families.map { (String($0), .int($0)) }))
         }
+        if target.kind == .application {
+            build.merge(Self.iconKeys(in: catalogs, main: scope.string("ASSETCATALOG_COMPILER_APPICON_NAME"),
+                                      others: scope.bool("ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS") ? nil
+                                          : scope.list("ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES"))) { $1 }
+        }
 
         settings = [:]
         if let source, let text = readText(source) {
             for name in Self.references(in: text) { settings[name] = scope.expand("$(\(name))") }
         }
+    }
+
+    /// What Xcode's asset compiler adds to Info.plist. `others` names the icons an app can change to, or is nil for all.
+    static func iconKeys(in catalogs: [String], main: String, others: [String]?) -> [String: InfoValue] {
+        let icons = icons(in: catalogs), others = others.map(icons.intersection) ?? icons.subtracting([main])
+        var result: [String: InfoValue] = [:]
+        for (key, sizes) in [("CFBundleIcons", ["60x60"]), ("CFBundleIcons~ipad", ["60x60", "76x76"])] {
+            func entry(_ icon: String) -> InfoValue {
+                .dictionary(["CFBundleIconName": .string(icon), "CFBundleIconFiles": .strings(sizes.map { icon + $0 })])
+            }
+            var value: [String: InfoValue] = [:]
+            if icons.contains(main) { value["CFBundlePrimaryIcon"] = entry(main) }
+            if !others.isEmpty { value["CFBundleAlternateIcons"] = .dictionary(Dictionary(uniqueKeysWithValues: others.map { ($0, entry($0)) })) }
+            if !value.isEmpty { result[key] = .dictionary(value) }
+        }
+        return result
+    }
+
+    /// The names of the app icons that have a picture.
+    private static func icons(in catalogs: [String]) -> Set<String> {
+        var result: Set<String> = []
+        for file in catalogs.flatMap(Files.allFiles) {
+            let folder = file.deletingLastPathComponent
+            if folder.pathExtension == "appiconset", file.lastPathComponent != "Contents.json" {
+                result.insert(folder.lastPathComponent.deletingPathExtension)
+            }
+        }
+        for path in catalogs where path.pathExtension == "icon" { result.insert(path.lastPathComponent.deletingPathExtension) }
+        return result
     }
 
     /// Every `X` in `$(X)` and `${X}`.
@@ -100,6 +134,8 @@ public struct InfoPlistSpec: Codable {
         for (key, value) in build {
             if key == "UIDeviceFamily", case .dictionary(let families) = value {
                 result[key] = families.keys.compactMap { Int($0) }.sorted()
+            } else if key.hasPrefix("CFBundleIcons"), let new = value.plist as? [String: Any], let old = result[key] as? [String: Any] {
+                result[key] = old.merging(new) { $1 }
             } else { result[key] = value.plist }
         }
         try Files.writeIfChanged(try PropertyListSerialization.data(fromPropertyList: result, format: .xml, options: 0), to: path)

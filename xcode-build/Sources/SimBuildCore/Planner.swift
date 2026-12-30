@@ -602,6 +602,10 @@ public final class Planner {
                         arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_\(name)_SwiftUI"]
                     }
                 }
+                // What Linux's XCTest lacks, such as XCTAttachment
+                if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), texts.contains(where: { ImportReport.imports("XCTest", $0) }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "XCTestAdditions"]
+                }
                 // Apple's XCTest brings UIKit along.
                 if target.kind.isTest, simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
@@ -913,7 +917,7 @@ public final class Planner {
                 continue
             }
             let type = path.pathExtension
-            if type == "xcassets", !resource.verbatim {
+            if type == "xcassets" || type == "icon", !resource.verbatim {
                 catalogs.append(path)
                 continue
             }
@@ -972,7 +976,7 @@ public final class Planner {
             stamps.append(stamp)
         }
         if infoPlist {
-            let spec = InfoPlistSpec(target: target)
+            let spec = InfoPlistSpec(target: target, catalogs: catalogs)
             let specPath = try write(jsonText(spec) + "\n", layout.intermediates.appending(path: "info-plist.json"))
             let destination = folder.appending(path: "Info.plist")
             if let source = spec.source, !Files.exists(source) {
