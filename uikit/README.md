@@ -62,14 +62,18 @@ Each of these has a test in `tests/main.m`:
   with an arrow, `UIAlertController` as alert and action sheet, and the delegate calls when someone drags a sheet away. Apps can bring
   their own `UIPresentationController` and `UIViewControllerAnimatedTransitioning`, and `transitionCoordinator` works for these and
   for pushes. How long sheets and alerts take is an estimate, since the recordings drop frames. Interactive transitions and custom push
-  animations work too. Sheets rise with the keyboard. iOS 27's inset sheets and popover action sheets are not done
+  animations work too. Sheets rise with the keyboard.
 - Menus, measured against test app 09 on iOS 18.0: `UIMenu` on buttons and bar buttons with sections, inline groups, states,
   destructive and disabled rows, submenus that open over their parent, deferred elements and pop-up buttons that keep the choice;
   `UIContextMenuInteraction` with previews on any view, and the table and collection view delegate methods for it.
-  Palettes show as plain rows, subtitles and the order of a menu above its button are guesses, and iOS 27 glass menus are not done.
+  Palettes show as plain rows, subtitles and the order of a menu above its button are guesses.
 - `UICollectionView`: flow and compositional layouts (scrolling either way), lists with swipe actions, accessories and self-sizing cells, batch
   updates and moves; `UICollectionViewDiffableDataSource` its snapshots and section snapshots with outline disclosure. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
+- Tables: the letters down the side, prefetching, header and footer display calls, older row actions, moving whole sections,
+  filling a row again in place. The index bar's look is from memory of iOS, not measured.
+- Collection views: prefetching, dragging an item to another place, invalidation contexts and update items for custom layouts, editing.
+  Not yet: reordering with a diffable data source, and index titles
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
   relationship, unwind), prototype and static cells, and launching from `UISceneStoryboardFile` or `UIMainStoryboardFile`.
   `tests/Board.app` is written by hand; embed segues and `UIMainStoryboardFile` have no test here
@@ -83,8 +87,11 @@ Each of these has a test in `tests/main.m`:
   - Glass tab bar with the lens that lifts under a finger, `UITab`, `UISearchTab`, `bottomAccessory` and `tabBarMinimizeBehavior`
   - Bar buttons that share a piece of glass, alerts, and the search field
   - Glass button configurations; switches, sliders and segmented controls whose handles turn into a lens
+  - Menus that grow out of their button, submenus, context menus, sheets that float until they reach full height, action sheets
+    that open as a popover from their button, popovers and alert text fields, measured against test apps 09 and 11. Menus open a
+    little faster than Apple's, and large glass does not pick up colour from as far around it
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
-  - Missing: glass sheets, action sheets and menus, a floating search field above a tab bar, and the search field that a search tab opens
+  - Missing: a floating search field above a tab bar, and the search field that a search tab opens
 - `UILabel` and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every

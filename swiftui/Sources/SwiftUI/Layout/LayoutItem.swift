@@ -16,6 +16,8 @@ struct ItemTraits {
     var layoutValues: [ObjectIdentifier: Any] = [:]
     /// In a bar, it does not share the glass of its neighbours.
     var drawsOwnGlass = false
+    /// In a bar, its glass is hidden while its menu lies there.
+    var isUnderMenu = false
     var section: SectionTrait?
     /// Removes the row, from `ForEach.onDelete`.
     var delete: (@MainActor () -> Void)?

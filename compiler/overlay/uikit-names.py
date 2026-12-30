@@ -18,6 +18,8 @@ CGColorSpaceCreateWithName CGColorSpace.init(name:)
 CGDataProviderCreateWithNSData CGDataProvider.init(data:)
 CGImageCreate CGImage.init(width:height:bitsPerComponent:bitsPerPixel:bytesPerRow:space:bitmapInfo:provider:decode:shouldInterpolate:intent:)
 CGBitmapContextCreate CGContext.init(data:width:height:bitsPerComponent:bytesPerRow:space:bitmapInfo:)
+CGDataProviderCreateWithData CGDataProvider.init(dataInfo:data:size:releaseData:)
+CGBitmapContextCreateWithData CGContext.init(data:width:height:bitsPerComponent:bytesPerRow:space:bitmapInfo:releaseCallback:releaseInfo:)
 CGGradientCreateWithColors CGGradient.init(colorsSpace:colors:locations:)
 CGGradientCreateWithColorComponents CGGradient.init(colorSpace:colorComponents:locations:count:)
 """
@@ -33,7 +35,7 @@ UICellAccessory UICellAccessory
 # Written again in Swift, on top of the original.
 HIDDEN = """UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView
 UIListContentTextProperties UIListContentImageProperties NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot UICellAccessoryOutlineDisclosure
-UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource
+UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource UIPointerEffect UIPointerHighlightEffect UIPointerLiftEffect UIPointerHoverEffect UIPointerShape
 UIContentConfiguration UIContentView""".split()
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
 DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:"}
@@ -44,7 +46,14 @@ UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStor
 UICollectionViewDiffableDataSource UITableViewDiffableDataSource""".split())
 FREE = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment"}
 REFINED = ["menuWithTitle:[^;]* image:", "buttonWithType:[^;]* primaryAction:", "buttonWithConfiguration:", "configurationWithIdentifier:[^;]* previewProvider:"]
-refined = set()
+refined, named = set(), set()
+# Methods and functions whose Swift name isn't what the compiler works out.
+NAMED = {
+  "beginTrackingWithTouch:": "beginTracking(_:with:)", "continueTrackingWithTouch:": "continueTracking(_:with:)", "endTrackingWithTouch:": "endTracking(_:with:)",
+  "cancelTrackingWithEvent:": "cancelTracking(with:)", "touchesShouldBegin:": "touchesShouldBegin(_:with:in:)", "touchesShouldCancelInContentView:": "touchesShouldCancel(in:)",
+  "sendEvent:": "sendEvent(_:)", "scrollViewShouldScrollToTop:": "scrollViewShouldScrollToTop(_:)", "scrollViewDidScrollToTop:": "scrollViewDidScrollToTop(_:)",
+  "styleWithEffect:": "init(__effect:shape:)", "styleWithShape:": "init(__shape:constrainedAxes:)",
+}
 inc = pathlib.Path(sys.argv[1])
 with open(inc / "CoreGraphics.apinotes", "w") as f:
     f.write("# Written by uikit-names.py.\nName: CoreGraphics\nFunctions:\n")
@@ -94,6 +103,11 @@ for path in (inc / "UIKit").glob("*.h"):
     for cls, start in DESIGNATED.items():
         first = start.split(":")[0]
         text = re.sub(r"(^@interface " + cls + r"\b(?:(?!^@end).)*?^- \([^)]*\)" + first + r":[^;]*?)(\s*NS_DESIGNATED_INITIALIZER)?;", r"\1 NS_DESIGNATED_INITIALIZER;", text, flags=re.M | re.S)
+    for start, swift in NAMED.items():
+        text, k = re.subn(r"(^[-+] \([^()]*\)" + start + r"[^;]*);", rf'\1 __attribute__((swift_name("{swift}")));', text, flags=re.M)
+        named.update([start] * k)
+    text = re.sub(r"^- \((\w+)\)((?:CG|UI|directional)\w+Value);", r"@property(nonatomic, readonly) \1 \2;", text, flags=re.M)
+    text = text.replace("@interface UIScrollView : UIView <UIGestureRecognizerDelegate>", "@interface UIScrollView : UIView")
     path.write_text(text)
     # Defaults.swift declares these again with default arguments.
     for start in REFINED:
@@ -102,6 +116,7 @@ for path in (inc / "UIKit").glob("*.h"):
     path.write_text(text)
 assert not left, left
 assert refined == set(REFINED), refined
+assert named == set(NAMED), named
 text = notes.read_text()
 text = re.sub(r"^- Name: (\w+)\n  SwiftName: [^\n]*\n", lambda m: f"- Name: {m[1]}\n" if m[1] in hidden else m[0], text, flags=re.M)
 text, k = re.subn(r"'animate\(springDuration:bounce:initial", "'__animate(springDuration:bounce:initial", text)

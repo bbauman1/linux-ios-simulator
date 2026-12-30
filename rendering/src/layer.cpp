@@ -45,6 +45,8 @@ const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
         set(SR_EDGE_ANTIALIASING, {1});
         set(SR_MATERIAL, Values(sizeof(SrMaterial) / sizeof(double), 0));
         set(SR_GLASS_TINT, kClear);
+        set(SR_GLASS_BOTTOM_RADIUS, {-1});
+        set(SR_GLASS_ARROW, {0, 0, 0});
         for (int p : {SR_GRADIENT_COLORS, SR_GRADIENT_LOCATIONS, SR_LINE_DASH_PATTERN}) (*d)[p] = {0, {}};
         return d;
     }();
@@ -325,7 +327,11 @@ struct Renderer {
         Glass *g = nullptr;
         for (auto &x : groups) if (x.style == s && x.alpha == alpha) g = &x;
         if (!g) { groups.push_back({s, alpha, {}, {}}); g = &groups.back(); }
-        g->shapes.push_back({r, (float)p.num(SR_CORNER_RADIUS) * scale});
+        const float radius = (float)p.num(SR_CORNER_RADIUS) * scale, low = (float)p.num(SR_GLASS_BOTTOM_RADIUS) * scale;
+        g->shapes.push_back({r, radius, low < 0 ? radius : low});
+        if (auto &a = p.get(SR_GLASS_ARROW); a[0] > 0 && a[2] > 0) {
+            g->shapes.push_back(glass_arrow(r, (int)a[0], m.mapPoint({(float)a[1], (float)a[1]}), (float)a[2], scale));
+        }
     }
     void collect_glass(std::vector<Glass> &groups, const SrLayer *l, const Presentation &p, const SkMatrix &m, float spacing) {
         for (auto &c : l->children) {

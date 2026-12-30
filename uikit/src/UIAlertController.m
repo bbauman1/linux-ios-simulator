@@ -16,17 +16,21 @@ static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicP
 @property(nonatomic) UILabel *label;
 @property(nonatomic) UIAlertAction *action;
 @property(nonatomic) BOOL simGlass;  // the look of iOS 26 and later
+@property(nonatomic) BOOL simPreferred;
+@property(nonatomic) BOOL simBright;  // in a popover, where nothing behind is dimmed
 @end
 @implementation _UIAlertButton
 - (void)simStateChanged {
   [super simStateChanged];
   // Measured on iOS 27.2, except for the look while pressed.
-  SIMBlendOnGlass(_label, self.simGlass && _action.style == UIAlertActionStyleDestructive, NO);
-  if (self.simGlass) self.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:self.highlighted ? 0.2 : 0.12];
+  SIMBlendOnGlass(_label, self.simGlass && _action.style == UIAlertActionStyleDestructive && !(self.simBright && self.traitCollection.userInterfaceStyle != UIUserInterfaceStyleDark), NO);
+  if (self.simPreferred) self.backgroundColor = [self.tintColor colorWithAlphaComponent:self.highlighted ? 0.8 : 1];
+  else if (self.simGlass) self.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:self.highlighted ? 0.2 : 0.12];
   else self.backgroundColor = self.highlighted ? UIColor.systemFillColor : nil;
   [self tintColorDidChange];
 }
-- (void)tintColorDidChange { _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : _action.style == UIAlertActionStyleDestructive ? UIColor.systemRedColor : self.simGlass ? UIColor.labelColor : self.tintColor; }
+- (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simStateChanged]; }
+- (void)tintColorDidChange { _label.textColor = self.simPreferred && self.enabled ? UIColor.whiteColor : !self.enabled ? UIColor.tertiaryLabelColor : _action.style == UIAlertActionStyleDestructive ? UIColor.systemRedColor : self.simGlass ? UIColor.labelColor : self.tintColor; }
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGSize s = _label.intrinsicContentSize, b = self.bounds.size;
@@ -84,20 +88,26 @@ static UIView *Panel(UIView *into, CGFloat radius) {
 - (void)addTextFieldWithConfigurationHandler:(void (^)(UITextField *))h {
   if (_preferredStyle != UIAlertControllerStyleAlert) [NSException raise:NSInternalInconsistencyException format:@"Text fields can only be added to an alert controller of style UIAlertControllerStyleAlert"];
   UITextField *f = [UITextField new];
-  f.font = [UIFont systemFontOfSize:13];
+  f.font = [UIFont systemFontOfSize:SIMSystemVersion() >= 26 ? 17 : 13];
   f.simInAlert = YES;
   f.borderStyle = UITextBorderStyleRoundedRect;
   [_fields addObject:f];
   if (h) h(f);
 }
-// The look of action sheets on iOS 27 has not been measured; they keep the older layout, on glass.
-- (BOOL)simGlass { return SIMSystemVersion() >= 26 && _preferredStyle == UIAlertControllerStyleAlert; }
+// On iOS 27 an action sheet is a popover beside its source. Without a source it stands in the middle, like an alert; that is a guess.
+- (BOOL)simGlass { return SIMSystemVersion() >= 26; }
+- (BOOL)simInPopover { return self.simGlass && _preferredStyle == UIAlertControllerStyleActionSheet && SIMHasSource(self.popoverPresentationController); }
+- (CGSize)preferredContentSize {
+  if (!self.simInPopover) return [super preferredContentSize];
+  [self loadViewIfNeeded];
+  return CGSizeMake(240, [self simLayoutGlass]);
+}
 - (UILabel *)simLabel:(NSString *)t size:(CGFloat)z weight:(UIFontWeight)w {
   UILabel *l = [UILabel new];
   l.numberOfLines = 0;
   l.textAlignment = self.simGlass ? NSTextAlignmentNatural : NSTextAlignmentCenter;
   l.font = [UIFont systemFontOfSize:z weight:w];
-  if (_preferredStyle == UIAlertControllerStyleActionSheet) l.textColor = UIColor.secondaryLabelColor;
+  if (_preferredStyle == UIAlertControllerStyleActionSheet && !self.simGlass) l.textColor = UIColor.secondaryLabelColor;
   l.text = t;
   [_panel addSubview:l];
   return l;
@@ -106,8 +116,8 @@ static UIView *Panel(UIView *into, CGFloat radius) {
   _UIAlertControllerView *v = [[_UIAlertControllerView alloc] initWithFrame:UIScreen.mainScreen.bounds];
   v.owner = self;
   self.view = v;
-  BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet;
-  _panel = Panel(v, sheet ? 13 : 14);
+  BOOL sheet = _preferredStyle == UIAlertControllerStyleActionSheet && !self.simGlass, bubble = self.simInPopover;
+  if (bubble) [v addSubview:_panel = [UIView new]]; else _panel = Panel(v, sheet ? 13 : 14);
   _titleLabel = [self simLabel:self.title size:sheet ? 13 : 17 weight:UIFontWeightSemibold];
   _messageLabel = [self simLabel:_message size:self.simGlass ? 15 : 13 weight:UIFontWeightRegular];
   if (self.simGlass && _message) {
@@ -126,6 +136,7 @@ static UIView *Panel(UIView *into, CGFloat radius) {
   NSMutableArray<UIAlertAction *> *order = [_actions mutableCopy];
   UIAlertAction *cancel = nil;
   for (UIAlertAction *a in _actions) if (a.style == UIAlertActionStyleCancel) cancel = a;
+  if (cancel && bubble) { [order removeObject:cancel]; cancel = nil; }  // touching outside does that
   if (cancel) { [order removeObject:cancel]; [order insertObject:cancel atIndex:!sheet && _actions.count == 2 ? 0 : order.count]; }
   for (UIAlertAction *a in order) {
     _UIAlertButton *b = [_UIAlertButton new];
@@ -134,6 +145,8 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     b.label.text = a.title;
     b.label.font = [UIFont systemFontOfSize:sheet ? 20 : 17 weight:self.simGlass ? UIFontWeightMedium : a == (_preferredAction ?: cancel) ? UIFontWeightSemibold : UIFontWeightRegular];
     b.simGlass = self.simGlass;
+    b.simBright = bubble;
+    b.simPreferred = self.simGlass && a == _preferredAction && a.style != UIAlertActionStyleDestructive;
     [b addSubview:b.label];
     a->_button = b;
     b.enabled = a.enabled;
@@ -155,7 +168,9 @@ static UIView *Panel(UIView *into, CGFloat radius) {
 }
 - (void)simTappedOutside {
   if (_preferredStyle != UIAlertControllerStyleActionSheet) return;
-  for (_UIAlertButton *b in _buttons) if (b.action.style == UIAlertActionStyleCancel) { [self simChoose:b]; return; }
+  UIAlertAction *cancel = nil;
+  for (UIAlertAction *a in _actions) if (a.style == UIAlertActionStyleCancel) cancel = a;
+  if (cancel || self.simInPopover) [self dismissViewControllerAnimated:YES completion:^{ if (cancel && cancel->_handler) cancel->_handler(cancel); }];
 }
 - (void)viewDidLayoutSubviews {
   if (_fields.count) SIMFollowKeyboard(self.view);
@@ -202,17 +217,18 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     _panel.frame = CGRectMake(ceil((b.size.width - w) / 2 / px) * px, floor((mid - y / 2) / px) * px, w, y);
   }
 }
-// Measured on iOS 27.2 with test-apps/04-settings-uikit. Text fields are a guess.
-- (void)simLayoutGlass {
-  CGFloat px = 1 / UIScreen.mainScreen.scale, w = 320, m = 30, y = 22;
+// Measured on iOS 27.2 with test-apps/04-settings-uikit and 11-sheets-uikit. Returns the height.
+- (CGFloat)simLayoutGlass {
+  BOOL bubble = self.simInPopover;
+  CGFloat px = 1 / UIScreen.mainScreen.scale, w = bubble ? 240 : 320, m = 30, y = 22;
   CGSize t = _titleLabel.text.length ? [_titleLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero, s = _messageLabel.text.length ? [_messageLabel sizeThatFits:CGSizeMake(w - 2 * m, 0)] : CGSizeZero;
   _titleLabel.frame = CGRectMake(m, y, w - 2 * m, t.height);
   y += t.height + (t.height && s.height ? 22 * px : 0);
   _messageLabel.frame = CGRectMake(m, y, w - 2 * m, s.height);
   y += s.height;
-  for (UITextField *f in _fields) { y += f == _fields.firstObject ? 16 : 8; f.frame = CGRectMake(16, y, w - 32, 36); y += 36; }
-  y = t.height || s.height || _fields.count ? round((y + 61 * px) / px) * px : 16;
-  BOOL pair = _buttons.count == 2;
+  for (UITextField *f in _fields) { y += f == _fields.firstObject ? 16 : 8; f.frame = CGRectMake(15, y, w - 30, 48); y += 48; }
+  y = _fields.count ? y + 20 : t.height || s.height ? round((y + 61 * px) / px) * px : 16;
+  BOOL pair = _buttons.count == 2 && !bubble;
   for (_UIAlertButton *q in _buttons) pair = pair && q.label.intrinsicContentSize.width <= 140 - 24;
   for (UIView *l in _lines) l.hidden = YES;
   for (NSUInteger i = 0; i < _buttons.count; i++) {
@@ -223,10 +239,12 @@ static UIView *Panel(UIView *into, CGFloat radius) {
     if (!pair || i) y += 48 + (i + 1 < _buttons.count ? 8 : 0);
   }
   y += 16;
+  if (bubble) { _panel.frame = CGRectMake(0, self.view.simBarInsets.top, w, y); return y; }
   CGRect b = self.view.bounds;
   UIEdgeInsets safe = self.view.window ? self.view.window.safeAreaInsets : SIMScreenSafeArea();
   CGFloat mid = (safe.top + b.size.height - MAX(safe.bottom, SIMKeyboardOverlap(self.view))) / 2;
   _panel.frame = CGRectMake((b.size.width - w) / 2, floor((mid - y / 2) / px + 0.5) * px, w, y);
+  return y;
 }
 - (NSArray<UIView *> *)simParts { NSMutableArray *a = [NSMutableArray arrayWithObject:_panel]; if (_bottom) [a addObject:_bottom]; return a; }
 @end
