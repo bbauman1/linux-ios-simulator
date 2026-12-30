@@ -200,8 +200,7 @@ the build. These modules are compiled whole after a change, because one file's r
 
 ## Not done yet
 
-These are reported as warnings when a project uses them: Core Data mapping
-models, generated Objective-C classes for Core Data,
+These are reported as warnings when a project uses them: generated Objective-C classes for Core Data,
 custom build rules, build tool plugins, `.embedInCode` resources and binary-only frameworks.
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
