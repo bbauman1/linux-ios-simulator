@@ -1350,6 +1350,9 @@ class Library:
                 words |= set(re.findall(r"[A-Za-z_]\w*", everything[k][1]))
         self.entry_name, self.single = name, set()
         texts = [self.followed(everything[k][1]) for k in sorted(wanted)]
+        ahead = {m[1] for t in texts for m in [re.match(r"[^={}();]*?(\w+)\s*\([^{}]*\)\s*;\s*$", t.strip())] if m}
+        for missing in ahead - {m[1] for t in texts for m in re.finditer(r"(\w+)\s*\([^{};]*\)\s*(?:const\s*)?\{", t)}:
+            raise Problem(f"{missing} is defined in another file")
         if branches:
             texts = self.branching(texts)
         body = "".join(texts)

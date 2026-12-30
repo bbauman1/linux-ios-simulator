@@ -229,6 +229,12 @@ same(Measurement(value: 1500, unit: UnitLength.meters).formatted(.measurement(wi
 same(["b10", "b2", "a"].sorted(using: String.StandardComparator.localizedStandard), ["a", "b2", "b10"], "numbers by value")
 struct Bird { var name: String }
 same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDescriptor(\Bird.name, comparator: .localizedStandard, order: .reverse)).count, 3, "accents don't stop the app")
+    // Bookmarks: found where they were, and after they were renamed
+    let shelf = FileManager.default.temporaryDirectory.appendingPathComponent("bookmarks-\(UUID().uuidString)"); try FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
+    let book = shelf.appendingPathComponent("a.txt"), renamed = shelf.appendingPathComponent("b.txt"); try Data("x".utf8).write(to: book); let mark = try book.bookmarkData(options: .minimalBookmark)
+    var moved = true; check(try URL(resolvingBookmarkData: mark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &moved).lastPathComponent == "a.txt" && !moved, "bookmark")
+    try FileManager.default.moveItem(at: book, to: renamed); check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved).lastPathComponent == "b.txt" && moved, "bookmark of a renamed file")
+    try FileManager.default.removeItem(at: shelf); check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved)) == nil, "bookmark of nothing")
 finish("FoundationAdditions")
   }
 }
