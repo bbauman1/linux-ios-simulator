@@ -2877,6 +2877,14 @@ static void TestSmallNames(void) {
   SIMHostAdvance(1.0 / 60);
   UIImage *two = shot();
   CHECK(green(two, CGRectMake(10, 90, 80, 40)) > 10 && green(two, CGRectMake(290, 590, 80, 40)) > 10 && !green(two, CGRectMake(120, 300, 150, 200)));
+  // Far more colors than are kept exactly: none of them has any blue, though the picture does.
+  c.view.backgroundColor = UIColor.blackColor;
+  cell.color = [UIColor colorWithRed:0.5 green:0.5 blue:0 alpha:1].CGColor; cell.redRange = cell.greenRange = 1; cell.birthRate = 8000;
+  for (int i = 0; i < 40; i++) SIMHostAdvance(1.0 / 60);
+  UIImage *many = shot(); int blue = 0, lit = 0;
+  for (int y = 100; y < 120; y++) for (int x = 20; x < 80; x++) { blue += PixelAt(many, x * px, y * px, 2) > 0.1; lit += PixelAt(many, x * px, y * px, 0) > 0.3; }
+  CHECK(born() > 3000 && !blue && lit > 100, "%d of %d", blue, lit);
+  c.view.backgroundColor = nil; cell.color = UIColor.greenColor.CGColor; cell.redRange = cell.greenRange = 0;
   e.birthRate = 0; for (int i = 0; i < 80; i++) SIMHostAdvance(1.0 / 60);
   CHECK(!born() && !green(shot(), c.view.bounds), "%ld left", born());
 }
@@ -3508,6 +3516,64 @@ static void TestReplacedAnimations(void) {
   [l removeFromSuperlayer];
   SIMHostAdvance(0.1);
   CHECK(!l.animationKeys.count && [log.lastObject isEqual:@"moved cut"], "%@", log);
+  w.hidden = YES;
+}
+@interface OrderedLayer : CALayer @property NSMutableArray *log; @end
+@implementation OrderedLayer
+- (id<CAAction>)actionForKey:(NSString *)e { if ([e hasPrefix:@"onOrder"]) [_log addObject:self.name ? [NSString stringWithFormat:@"%@ %@", self.name, e] : e]; return [super actionForKey:e]; }
+@end
+@interface OrderedView : UIView @property NSMutableArray *log; @end
+@implementation OrderedView
+- (id<CAAction>)actionForLayer:(CALayer *)l forKey:(NSString *)e {
+  if ([e hasPrefix:@"onOrder"]) [_log addObject:[NSString stringWithFormat:@"%@ %d", e, self.window != nil]];
+  return [super actionForLayer:l forKey:e];
+}
+@end
+// Layers hear when they come on the screen and when they leave it, also as part of a tree.
+static void TestOrderActions(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  OrderedLayer *l = [OrderedLayer layer]; l.log = [NSMutableArray new];
+  CALayer *holder = [CALayer layer]; [holder addSublayer:l];
+  UIView *v = [UIView new]; [v.layer addSublayer:holder];
+  [w addSubview:v];
+  CHECK(!l.log.count, "%@", l.log);
+  w.hidden = NO;
+  CHECK([l.log isEqual:@[ kCAOnOrderIn ]], "%@", l.log);
+  [v removeFromSuperview];
+  CHECK(([l.log isEqual:@[ kCAOnOrderIn, kCAOnOrderOut ]]), "%@", l.log);
+  [holder removeFromSuperlayer]; [holder addSublayer:l];
+  CHECK(l.log.count == 2, "%@", l.log);
+  // Children first, out and then in for a move, and nothing while actions are off.
+  OrderedLayer *top = [OrderedLayer layer], *low = [OrderedLayer layer]; NSMutableArray *log = top.log = low.log = [NSMutableArray new];
+  top.name = @"top"; low.name = @"low"; [top addSublayer:low];
+  top.hidden = YES;
+  [w.layer addSublayer:top];
+  CHECK(([log isEqual:@[ @"low onOrderIn", @"top onOrderIn" ]]), "%@", log);
+  [log removeAllObjects];
+  CALayer *other = [CALayer layer]; [w.layer addSublayer:other]; [other addSublayer:top];
+  CHECK(([log isEqual:@[ @"low onOrderOut", @"top onOrderOut", @"low onOrderIn", @"top onOrderIn" ]]), "%@", log);
+  [top removeFromSuperlayer]; [log removeAllObjects];
+  [CATransaction begin]; [CATransaction setDisableActions:YES]; [other addSublayer:top]; [CATransaction commit];
+  CHECK(!log.count, "%@", log);
+  [top removeFromSuperlayer];
+  CHECK(([log isEqual:@[ @"low onOrderOut", @"top onOrderOut" ]]), "%@", log);
+  // A view is told out while it still has its window, and in before it has one.
+  OrderedView *ordered = [OrderedView new]; ordered.log = [NSMutableArray new];
+  [w addSubview:ordered]; [ordered removeFromSuperview];
+  CHECK(([ordered.log isEqual:@[ @"onOrderIn 0", @"onOrderOut 1" ]]), "%@", ordered.log);
+  // The action it gets runs.
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"]; a.fromValue = @0; a.duration = 0.3;
+  l.actions = @{kCAOnOrderIn : a};
+  [w.layer addSublayer:holder];
+  CHECK([l.animationKeys isEqual:@[ kCAOnOrderIn ]], "%@", l.animationKeys);
+  SIMHostAdvance(0.1);
+  // Taken out of a tree that has just left: its animation ends all the same.
+  FadeListener *f = [FadeListener new]; f.log = [NSMutableArray new]; f.name = @"left"; a.delegate = f;
+  [l addAnimation:a forKey:@"k"];
+  SIMHostAdvance(0.1);
+  [holder removeFromSuperlayer]; [l removeFromSuperlayer];
+  SIMHostAdvance(0.1);
+  CHECK(!l.animationKeys.count && [f.log.lastObject isEqual:@"left cut"], "%@ %@", l.animationKeys, f.log);
   w.hidden = YES;
 }
 static void TestMotion(NSString *root) {
@@ -9049,6 +9115,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
+      TestOrderActions();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();

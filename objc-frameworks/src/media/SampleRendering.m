@@ -176,6 +176,7 @@ static CMTimebaseRef NewTimebase(void) { CMTimebaseRef t = NULL; CMTimebaseCreat
   CMBlockBufferRef block = CMSampleBufferGetDataBuffer(b); const CMTime at = CMSampleBufferGetPresentationTimeStamp(b);
   if (!d || !block || d->mFormatID != kAudioFormatLinearPCM || d->mSampleRate <= 0 || !CMTIME_IS_NUMERIC(at)) return nil;
   const BOOL isFloat = d->mFormatFlags & kAudioFormatFlagIsFloat, apart = d->mFormatFlags & kAudioFormatFlagIsNonInterleaved;
+  const BOOL swapped = d->mFormatFlags & kAudioFormatFlagIsBigEndian, isSigned = d->mFormatFlags & kAudioFormatFlagIsSignedInteger;
   const NSUInteger channels = MAX(d->mChannelsPerFrame, 1), bytes = d->mBitsPerChannel / 8;
   if (!(isFloat ? bytes == 4 : bytes == 2 || bytes == 4)) return nil;
   NSMutableData *raw = [NSMutableData dataWithLength:CMBlockBufferGetDataLength(block)];
@@ -188,7 +189,10 @@ static CMTimebaseRef NewTimebase(void) { CMTimebaseRef t = NULL; CMTimebaseCreat
   for (NSUInteger i = 0; i < p->count; i++)
     for (NSUInteger side = 0; side < 2; side++) {
       const NSUInteger c = MIN(side, channels - 1), k = apart ? c * plane + i : i * channels + c;
-      out[i * 2 + side] = isFloat ? ((const float *)in)[k] : bytes == 2 ? ((const int16_t *)in)[k] / 32768.f : ((const int32_t *)in)[k] / 2147483648.f;
+      uint32_t v = bytes == 2 ? (uint32_t)((const uint16_t *)in)[k] << 16 : ((const uint32_t *)in)[k];
+      if (swapped) v = bytes == 2 ? (uint32_t)__builtin_bswap16((uint16_t)(v >> 16)) << 16 : __builtin_bswap32(v);
+      if (isFloat) memcpy(&out[i * 2 + side], &v, 4);
+      else out[i * 2 + side] = (int32_t)(isSigned ? v : v ^ 0x80000000u) / 2147483648.f;
     }
   return p;
 }
