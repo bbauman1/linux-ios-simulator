@@ -695,7 +695,7 @@ public final class Planner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CoreText"]
                 }
                 // And the notification center, in apps that forget the import in some files.
-                if texts.contains(where: { $0.contains("UNUserNotificationCenter") && !$0.contains("import UserNotifications") && $0.contains(#/import (UIKit|SwiftUI)/#) }),
+                if sources.contains(where: { notes.isTrue("needs UserNotifications", about: $0) { $0.contains("UNUserNotificationCenter") && !$0.contains("import UserNotifications") && $0.contains(#/import (UIKit|SwiftUI)/#) } }),
                    simulatorModules.contains(where: { $0.contains("/UserNotifications.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UserNotifications"]
                 }
