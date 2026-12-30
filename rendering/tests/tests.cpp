@@ -3299,8 +3299,20 @@ static void empty_masked_layers() {
     CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
     SrLayer *deep = box(sr_rect(5, 5, 10, 10), green, box(sr_rect(0, 0, 20, 20), none, held));  // seen again as soon as anything further in draws
     CHECK(is(render(root, 40, 40, 1).at(10, 10), 0, 255, 0));
-    (void)deep;
-    sr_release(mask); sr_release(root);
+    // A shadow with a path of its own, as menus have it, needs nothing else in the layer.
+    sr_layer_set_number(deep, SR_HIDDEN, 1);
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
+    SrPath *cast = sr_path_create();
+    sr_path_add_rect(cast, sr_rect(0, 0, 40, 40));
+    for (SrLayer *l : {held, inner}) {
+        sr_layer_set_number(l, SR_HIDDEN, 0), sr_layer_set_color(l, SR_BACKGROUND_COLOR, none);
+        sr_layer_set_shadow_path(l, cast), sr_layer_set_color(l, SR_SHADOW_COLOR, blue);
+        sr_layer_set_number(l, SR_SHADOW_RADIUS, 0), sr_layer_set_point(l, SR_SHADOW_OFFSET, 0, 0), sr_layer_set_number(l, SR_SHADOW_OPACITY, 1);
+        CHECK(is(render(root, 40, 40, 1).at(10, 10), 0, 0, 255) && is(render(root, 40, 40, 1).at(30, 10), 255, 255, 255));
+        sr_layer_set_number(l, SR_SHADOW_OPACITY, 0);
+        CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
+    }
+    sr_release(cast); sr_release(mask); sr_release(root);
 }
 static void blending_layers() {
     std::vector<uint8_t> v(40 * 30 * 4);
