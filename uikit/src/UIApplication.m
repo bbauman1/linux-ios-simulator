@@ -55,6 +55,10 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
 @implementation UIDropShadowView
 @end
 
+NSNotificationName const UIWindowDidBecomeVisibleNotification = @"UIWindowDidBecomeVisibleNotification";
+NSNotificationName const UIWindowDidBecomeHiddenNotification = @"UIWindowDidBecomeHiddenNotification";
+NSNotificationName const UIWindowDidBecomeKeyNotification = @"UIWindowDidBecomeKeyNotification";
+NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignKeyNotification";
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:UIScreen.mainScreen.bounds]; }
@@ -123,6 +127,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
       for (UIGestureRecognizer *g in v.gestureRecognizers) {
         id<UIGestureRecognizerDelegate> d = g.delegate;
         if (!g.enabled || ![g.allowedTouchTypes containsObject:@(t.type)]) continue;
+        if (![g shouldReceiveEvent:e] || ([d respondsToSelector:@selector(gestureRecognizer:shouldReceiveEvent:)] && ![d gestureRecognizer:g shouldReceiveEvent:e])) continue;
         if ([d respondsToSelector:@selector(gestureRecognizer:shouldReceiveTouch:)] && ![d gestureRecognizer:g shouldReceiveTouch:t]) continue;
         [gs addObject:g];
       }
@@ -167,7 +172,16 @@ UISceneSessionRole const UIWindowSceneSessionRoleApplication = @"UIWindowSceneSe
 @property(nonatomic, copy) UISceneConfiguration *configuration;
 @property(nonatomic) UIScene *scene;
 @end
-@implementation UISceneSession
+@implementation UISceneSession { NSString *_name; }
+- (NSString *)persistentIdentifier {
+  if (_name) return _name;
+  NSString *key = @"SIMSceneSession";
+  // A second window of the app gets a name of its own, which isn't kept.
+  for (UISceneSession *s in UIApplication.sharedApplication.openSessions) if (s != self && s->_name) return _name = NSUUID.UUID.UUIDString;
+  _name = [NSUserDefaults.standardUserDefaults stringForKey:key];
+  if (!_name) { _name = NSUUID.UUID.UUIDString; [NSUserDefaults.standardUserDefaults setObject:_name forKey:key]; }
+  return _name;
+}
 @end
 @implementation UIOpenURLContext
 @end
@@ -265,19 +279,25 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (instancetype)init { return [self initWithInterfaceOrientations:UIInterfaceOrientationMaskAllButUpsideDown]; }
 - (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)o { if ((self = [super init])) _interfaceOrientations = o; return self; }
 @end
-@implementation UIWindowSceneGeometry
-- (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
+@implementation UIWindowSceneGeometry { @package UIInterfaceOrientation _was; }
+- (UIInterfaceOrientation)interfaceOrientation { return _was ?: SIMOrientation(); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
+@implementation UISceneOpenExternalURLOptions
+@end
 @implementation UIScene
+- (void)openURL:(NSURL *)u options:(UISceneOpenExternalURLOptions *)o completionHandler:(void (^)(BOOL))done {
+  [UIApplication.sharedApplication openURL:u options:o.universalLinksOnly ? @{ UIApplicationOpenURLOptionUniversalLinksOnly : @YES } : @{} completionHandler:done];
+}
 - (NSString *)title { return _title ?: @""; }
 - (NSString *)subtitle { return _subtitle ?: @""; }
 - (UISceneSession *)session { return self.simSession; }
 - (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
 @end
 @implementation UIWindowScene
+- (BOOL)isFullScreen { return YES; }
 - (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
-- (UIWindowSceneGeometry *)effectiveGeometry { return [UIWindowSceneGeometry new]; }
+- (UIWindowSceneGeometry *)effectiveGeometry { UIWindowSceneGeometry *g = [UIWindowSceneGeometry new]; g->_was = SIMOrientation(); return g; }
 - (UITraitCollection *)traitCollection {
   UITraitCollection *t = self.screen.traitCollection;
   return SIMAnyOverrides ? [t simWith:SIMOverridesOf(self, NO).simValues] : t;
@@ -359,6 +379,9 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (void)requestSceneSessionDestruction:(UISceneSession *)s options:(UISceneDestructionRequestOptions *)o errorHandler:(void (^)(NSError *))h { if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(OneScene()); }); }
 - (void)requestSceneSessionRefresh:(UISceneSession *)s {}
 - (NSSet *)openSessions { NSMutableSet *a = [NSMutableSet new]; for (UIScene *s in self.connectedScenes) if (s.session) [a addObject:s.session]; return a; }
+- (void)beginReceivingRemoteControlEvents {}
+- (void)endReceivingRemoteControlEvents {}
+- (void)setMinimumBackgroundFetchInterval:(NSTimeInterval)i {}
 - (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirection { return SIMAppIsRightToLeft() ? UIUserInterfaceLayoutDirectionRightToLeft : UIUserInterfaceLayoutDirectionLeftToRight; }
 - (BOOL)isProtectedDataAvailable { return YES; }
 - (UIBackgroundRefreshStatus)backgroundRefreshStatus { return UIBackgroundRefreshStatusAvailable; }
@@ -376,7 +399,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   } else {
     [w.layer removeFromSuperlayer];
     [_visible removeObjectIdenticalTo:w];
-    if (_key == w) _key = nil;
+    if (_key == w) [self simMakeKey:nil];
   }
 }
 - (void)simMakeKey:(UIWindow *)w {
@@ -550,6 +573,7 @@ static void Turn(SIMDevice d) {
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:gApp.keyWindow from:nil to:nil animated:NO duration:0];
   for (UIViewController *vc in screens) {
     [vc willRotateToInterfaceOrientation:after duration:0];
+    if (vc.presentingViewController) [vc.presentationController viewWillTransitionToSize:size withTransitionCoordinator:k];
     [vc viewWillTransitionToSize:size withTransitionCoordinator:k];
   }
   // What rests at its top rests there afterwards too, also under a large title that was away.
@@ -575,6 +599,10 @@ static void Turn(SIMDevice d) {
   [center postNotificationName:UIApplicationDidChangeStatusBarOrientationNotification object:gApp userInfo:@{UIApplicationStatusBarOrientationUserInfoKey : @(before)}];
   for (UIScene *s in gApp.connectedScenes) if ([s isKindOfClass:[UIWindowScene class]] && [s.delegate respondsToSelector:@selector(windowScene:didUpdateCoordinateSpace:interfaceOrientation:traitCollection:)])
     [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateCoordinateSpace:[[UIView alloc] initWithFrame:whole] interfaceOrientation:before traitCollection:traits];
+  UIWindowSceneGeometry *old = [UIWindowSceneGeometry new];
+  old->_was = before;
+  for (UIScene *s in gApp.connectedScenes) if ([s isKindOfClass:[UIWindowScene class]] && [s.delegate respondsToSelector:@selector(windowScene:didUpdateEffectiveGeometry:)])
+    [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateEffectiveGeometry:old];
 }
 static BOOL Allows(UIInterfaceOrientationMask m, BOOL sideways) { return (m & (sideways ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait)) != 0; }
 NSString *SIMHostTurn(SIMDevice d, BOOL byApp) {
@@ -947,3 +975,5 @@ __attribute__((constructor)) void SIMReadTimeZone(void) {
     [NSTimeZone resetSystemTimeZone];
   }
 }
+
+const NSTimeInterval UIApplicationBackgroundFetchIntervalMinimum = 0, UIApplicationBackgroundFetchIntervalNever = DBL_MAX;

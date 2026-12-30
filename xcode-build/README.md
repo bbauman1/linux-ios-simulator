@@ -61,6 +61,13 @@ in the folder that the last line names, beside the attachments that the tests ad
 SwiftPM fetches packages and reads their manifests. Manifests are compiled as if on macOS, where Xcode runs them, because some
 refuse to work on Linux or describe other targets there. One that only compiles as Linux is read that way.
 
+Some packages come with a library that is already compiled (`.binaryTarget`, an `.xcframework`). simbuild converts the part for
+Intel simulators to Linux's format during the build, on your machine, if it is a static library written in C or Rust. The machine
+code stays the same. Functions of Apple's system that take other values than Linux's go through
+`runtime/compiled-libraries/support.c`; `same-on-linux.txt` lists those that are called directly. If the library calls a system
+function that is in neither, the app stops and says which. Still missing, with a warning that says why: dynamic libraries,
+libraries with Objective-C or Swift in them, C++ that needs Apple's standard library, networking, and ARM processors.
+
 ## CocoaPods
 
 Run `pod install`, then build the `.xcworkspace` as usual. CocoaPods works on Linux; it needs Ruby, git and rsync.
@@ -73,8 +80,9 @@ simbuild run App.xcworkspace
 
 Pods can be static libraries or frameworks (`use_frameworks!`). CocoaPods copies frameworks and resources into the app with
 scripts that need a Mac, so simbuild does that itself from the lists that belong to those scripts. Pods that come as
-`.xcframework` files cannot run on Linux. Two parts of Firebase come that way: Firestore, for which simbuild asks Firebase's manifest for
-the source instead (it sets `FIREBASE_SOURCE_FIRESTORE`), and Analytics, for which the compiler for Objective-C has a stand-in that sends nothing. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
+`.xcframework` files are not converted yet. Two parts of Firebase come that way: Firestore, for which simbuild asks Firebase's manifest for
+the source instead (it sets `FIREBASE_SOURCE_FIRESTORE`), and Analytics, for which the compiler for Objective-C has a stand-in that sends
+nothing. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
 Masonry works once our UIKit has the few names that it lacks.
 Swift that uses Objective-C pods, or the other way round, also needs a compiler with interop, see below.
 

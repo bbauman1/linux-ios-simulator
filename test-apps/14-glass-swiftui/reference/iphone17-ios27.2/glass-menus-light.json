@@ -1,0 +1,454 @@
+{
+ "role": "application",
+ "label": "GlassSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "  Stripe 0",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              16.833,
+              90.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 1",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              76.833,
+              87,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "popUpButton",
+             "label": "Bar",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              28,
+              125.333,
+              26,
+              20.333
+             ],
+             "children": [
+              {
+               "role": "button",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                28,
+                125.333,
+                26,
+                20.333
+               ],
+               "children": [
+                {
+                 "role": "staticText",
+                 "label": "Bar",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  28,
+                  125.333,
+                  26,
+                  20.333
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Message",
+             "frame": [
+              62,
+              124.667,
+              287.333,
+              22.0
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Up",
+             "identifier": "arrow.up",
+             "value": null,
+             "frame": [
+              359.333,
+              127.667,
+              12.667,
+              16
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 2",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              136.833,
+              89.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 3",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              196.833,
+              90.333,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 4",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              256.833,
+              90.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 5",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              316.833,
+              90.333,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "popUpButton",
+             "label": "Card",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              36,
+              365.333,
+              36.667,
+              20.333
+             ],
+             "children": [
+              {
+               "role": "button",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                36,
+                365.333,
+                36.667,
+                20.333
+               ],
+               "children": [
+                {
+                 "role": "staticText",
+                 "label": "Card",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  36,
+                  365.333,
+                  36.667,
+                  20.333
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "staticText",
+             "label": "Beside it",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              300.333,
+              365.333,
+              65.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 6",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              376.833,
+              90.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 7",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              436.833,
+              89,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 8",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              496.833,
+              90.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 9",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              556.833,
+              90.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "popUpButton",
+             "label": "Panel",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              180,
+              580,
+              42,
+              20.333
+             ],
+             "children": [
+              {
+               "role": "button",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                180,
+                580,
+                42,
+                20.333
+               ],
+               "children": [
+                {
+                 "role": "staticText",
+                 "label": "Panel",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  180.167,
+                  580,
+                  41.667,
+                  20.333
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 10",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              616.833,
+              101.333,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 11",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              676.833,
+              97.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 12",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              736.833,
+              100.333,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Below it",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              171,
+              759.667,
+              60,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 13",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              796.833,
+              101,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  Stripe 14",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              856.833,
+              101.333,
+              26.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

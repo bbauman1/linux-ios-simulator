@@ -127,11 +127,7 @@ extension NSObjectProtocol where Self: NSObject {
         guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(key)\" by its name here") }
         _perform(self, Selector("setValue:forKey:"), [value, key])
     }
-    public func value(forKey key: String) -> Any? {
-        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
-        let s = Selector("valueForKey:"), p = _object(self)
-        return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key))))
-    }
+    /// Layers know paths into their values, such as `transform.scale`.
     public func setValue(_ value: Any?, forKeyPath path: String) {
         guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(path)\" by its name here") }
         _perform(self, Selector("setValue:forKeyPath:"), [value, path])
@@ -140,6 +136,11 @@ extension NSObjectProtocol where Self: NSObject {
         guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(path)\" by its name here") }
         let s = Selector("valueForKeyPath:"), p = _object(self)
         return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(path))))
+    }
+    public func value(forKey key: String) -> Any? {
+        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
+        let s = Selector("valueForKey:"), p = _object(self)
+        return _number(_fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key))))
     }
 }
 extension NSObject {

@@ -433,16 +433,32 @@ final class PackageLoader {
         target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
                                            defaultLocalization: package["defaultLocalization"] as? String)
         if kind == .binary {
-            if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
-            if options.toolchain.modulePathsWhenImported[name] == nil {
-                graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
+            // Some have a stand-in among the toolchain's modules.
+            if options.toolchain.modulePathsWhenImported[name] != nil {}
+            else if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
+            else {
+                // SwiftPM puts what it downloads beside the folder with the packages.
+                let folder = directory.deletingLastPathComponent.deletingLastPathComponent
+                    .appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
+                let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
+                target.prebuiltLibraries = names.filter { $0.pathExtension == "xcframework" }.prefix(1).map { folder.appending(path: $0) }
             }
         } else if kind != .systemLibrary {
             addFiles(json, root: root, toolsVersion: toolsVersion, to: target)
         }
         graph.add(target)
         if !(json["pluginUsages"] as? [Any] ?? []).isEmpty {
-            graph.diagnostics.warn("package target '\(name)' uses a build tool plugin, which is not run", path: directory)
+            // The usual one compiles the target's shaders, which SwiftPM's command line leaves alone. simbuild does that by itself.
+            let shaders = target.sources.contains { fileRole($0.path) == .metal } ? [] : Files.walk(directory, skip: { _ in false }).filter { fileRole($0) == .metal }
+            if shaders.isEmpty || kind == .binary {
+                graph.diagnostics.warn("package target '\(name)' uses a build tool plugin, which is not run", path: directory)
+            } else {
+                target.sources += shaders.map { SourceFile(path: directory.appending(path: $0)) }
+                let known = Set(target.headers.map(\.path))
+                for path in Files.walk(directory, skip: { _ in false }) where fileRole(path) == .header && !known.contains(directory.appending(path: path)) {
+                    target.headers.append(HeaderFile(path: directory.appending(path: path), visibility: .project))
+                }
+            }
         }
         for dependency in json["dependencies"] as? [[String: Any]] ?? [] {
             guard let list = dependency.values.first as? [Any], applies(list.last, to: identity, traits: traits) else { continue }

@@ -20,6 +20,9 @@ typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearc
 - (void)replaceTextualPortionOfRange:(UITextRange *)textRange withToken:(UISearchToken *)token atIndex:(NSUInteger)tokenIndex;
 /// The text, without the tokens before it.
 @property(nonatomic, readonly) UITextRange *textualRange;
+/// Tokens have no place among the letters here: all are at the start of the text.
+- (UITextPosition *)positionOfTokenAtIndex:(NSInteger)tokenIndex NS_SWIFT_NAME(positionOfToken(at:));
+- (NSArray<UISearchToken *> *)tokensInRange:(UITextRange *)textRange NS_SWIFT_NAME(tokens(in:));
 @property(null_resettable, nonatomic, strong) UIColor *tokenBackgroundColor;
 /// Deleting before the first letter takes the last token away.
 @property(nonatomic) BOOL allowsDeletingTokens;
@@ -61,6 +64,18 @@ typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearc
 @property(nullable, nonatomic, strong) UIColor *barTintColor;
 @property(nullable, nonatomic, strong) UIImage *backgroundImage;
 @property(nonatomic, getter=isEnabled) BOOL enabled;
+/// How the choices under the field look, as on a segmented control. They count for choices set later too.
+- (void)setScopeBarButtonTitleTextAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes forState:(UIControlState)state;
+- (nullable NSDictionary<NSAttributedStringKey, id> *)scopeBarButtonTitleTextAttributesForState:(UIControlState)state;
+- (void)setScopeBarButtonBackgroundImage:(nullable UIImage *)backgroundImage forState:(UIControlState)state;
+- (nullable UIImage *)scopeBarButtonBackgroundImageForState:(UIControlState)state;
+/// A picture in place of the field's own shape.
+- (void)setSearchFieldBackgroundImage:(nullable UIImage *)backgroundImage forState:(UIControlState)state;
+- (nullable UIImage *)searchFieldBackgroundImageForState:(UIControlState)state;
+/// Kept only.
+- (void)setPositionAdjustment:(UIOffset)adjustment forSearchBarIcon:(UISearchBarIcon)icon;
+- (UIOffset)positionAdjustmentForSearchBarIcon:(UISearchBarIcon)icon;
+@property(nullable, nonatomic, strong) UIImage *scopeBarBackgroundImage;
 /// Kept for the app; they change nothing.
 @property(nonatomic) UIBarStyle barStyle;
 @property(nonatomic) UISearchBarStyle searchBarStyle;

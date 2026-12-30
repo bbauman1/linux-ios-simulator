@@ -74,6 +74,16 @@ func _ns(_ n: NSNumber) -> _P {
     default: return so_number_int(n.int64Value)
     }
 }
+func _ns(_ v: NSValue) -> _P { _any(v) ?? so_null() }
+func _value(_ p: _P) -> NSValue {
+    switch _fromAny(p) {
+    case let v as NSValue: return v
+    case let v as CGRect: return NSValue(rect: v)
+    case let v as CGSize: return NSValue(size: v)
+    case let v as CGPoint: return NSValue(point: v)
+    default: return NSNumber(value: 0)
+    }
+}
 func _ns(_ e: Error) -> _P { let n = e as NSError; return so_error(_ns(n.domain), n.code, _ns(n.localizedDescription)) }
 func _error(_ p: _P) -> Error { NSError(domain: _string(so_error_domain(p)), code: so_error_code(p), userInfo: [NSLocalizedDescriptionKey: _string(so_error_message(p))]) }
 
@@ -163,6 +173,11 @@ func _any(_ v: Any?) -> _P? {
     case let v as CGSize: return _geometry(v, 3, [v.width, v.height])
     case let v as CGPoint: return _geometry(v, 2, [v.x, v.y])
     case let v as NSValue where !(v is NSNumber):
+        let type = String(cString: v.objCType)
+        if type.contains("Range") { return so_geometry_value(5, [Double(v.rangeValue.location), Double(v.rangeValue.length)]) }
+        if type.contains("Rect") { return so_geometry_value(4, [v.rectValue.origin.x, v.rectValue.origin.y, v.rectValue.width, v.rectValue.height]) }
+        if type.contains("Size") { return so_geometry_value(3, [v.sizeValue.width, v.sizeValue.height]) }
+        if type.contains("Point") { return so_geometry_value(2, [v.pointValue.x, v.pointValue.y]) }
         return _classes.box(v)
     case let v as [Any]: return _list(v) { _any($0) ?? so_null() }
     case let v as [AnyHashable: Any]: return _dict(v, { _any($0.base)! }, { _any($0) ?? so_null() })
@@ -215,6 +230,7 @@ func _fromAny(_ p: _P?) -> Any? {
     case SO_VALUE:
         var n = [Double](repeating: 0, count: 16)
         switch so_value_geometry(p, &n) {
+        case 5: return NSValue(range: NSRange(location: Int(n[0]), length: Int(n[1])))
         case 4: return NSValue(rect: CGRect(x: n[0], y: n[1], width: n[2], height: n[3]))
         case 3: return NSValue(size: CGSize(width: n[0], height: n[1]))
         case 2: return NSValue(point: CGPoint(x: n[0], y: n[1]))
