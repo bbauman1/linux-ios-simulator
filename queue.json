@@ -84,7 +84,9 @@
    "branch": "mixed-apps/netnewswire",
    "sha": "ba0f504891de5e47b00d7ca8e09780060911183a",
    "title": "Open NetNewsWire: storyboards, web pages, settings and names for large Swift and Objective-C apps",
-   "since": 1798655299.3114858
+   "since": 1798655299.3114858,
+   "ok": "ba0f504891de5e47b00d7ca8e09780060911183a",
+   "on": "c53624b650d107d21755f32ac45d7f1962595b53"
   }
  ],
  "refused": {
@@ -95,29 +97,16 @@
   "prs": [
    446,
    453,
-   466,
    481,
    483,
    484,
    485
   ],
-  "since": 1798655302.7927966,
-  "beat": 1798655942.747424
+  "since": 1798655552.7707112,
+  "beat": 1798655948.5775325
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "68d6c69f",
-   "kind": "check",
-   "prs": [
-    466
-   ],
-   "shas": [
-    "ba0f504891de5e47b00d7ca8e09780060911183a"
-   ],
-   "since": 1798655302.7927966,
-   "beat": 1798655942.7473817
-  },
   {
    "by": "a999036d",
    "kind": "train",
