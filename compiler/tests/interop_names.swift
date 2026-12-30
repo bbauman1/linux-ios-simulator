@@ -148,4 +148,31 @@ NSFileCoordinator().coordinate(readingItemAt: note, options: [], error: nil) { n
 check(noted == "hi" && trouble == nil, "coordinated files")
 let later = Timer(fireAt: Date() + 100, interval: 0, target: ticker, selector: #selector(Ticker.tick(_:)), userInfo: nil, repeats: false)
 check(later.isValid && later.fireDate > Date() + 90, "a timer for a time")
+// An operation of an app's own that says itself when it's ready and done, by key path or by name
+final class Late: Operation, @unchecked Sendable {
+  let named: Bool; var go = false, done = false, busy = false
+  init(named: Bool) { self.named = named }
+  override var isReady: Bool { super.isReady && go }
+  override var isFinished: Bool { done }
+  override var isExecuting: Bool { busy }
+  override var isAsynchronous: Bool { true }
+  override func start() { busy = true; note("late") }
+  func ready() {
+    if named { willChangeValue(forKey: "isReady"); go = true; didChangeValue(forKey: "isReady") }
+    else { willChangeValue(for: \.isReady); go = true; didChangeValue(for: \.isReady) }
+  }
+  func finish() {
+    if named { willChangeValue(forKey: "isFinished"); done = true; didChangeValue(forKey: "isFinished") }
+    else { willChangeValue(for: \.isFinished); done = true; didChangeValue(for: \.isFinished) }
+  }
+}
+for named in [false, true] {
+  order = []; let one = OperationQueue(); one.maxConcurrentOperationCount = 1; let late = Late(named: named)
+  nonisolated(unsafe) var seen = false
+  let watch = late.observe(\.isFinished) { _, _ in seen = true }
+  one.addOperation(late); let after = BlockOperation { note("after") }; after.addDependency(late); one.addOperation(after)
+  usleep(50_000); check(order == [], "waits until it's ready: \(order)")
+  late.ready(); usleep(100_000); check(order == ["late"], "starts then, named \(named): \(order)")
+  late.finish(); usleep(100_000); check(order == ["late", "after"] && seen, "the next one follows, named \(named): \(order) \(seen)"); watch.invalidate()
+}
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)
