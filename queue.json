@@ -32,7 +32,9 @@
    "branch": "uikit/core",
    "sha": "3277725a3bfaaa9cbce3ab74a686f6fe6f4bcb51",
    "title": "Settings that survive, apps that leave and come back, picking many rows, terminals, and what libraries' example apps needed",
-   "since": 1798661517.5788283
+   "since": 1798661517.5788283,
+   "ok": "3277725a3bfaaa9cbce3ab74a686f6fe6f4bcb51",
+   "on": "afea60d8c084df38004cc030f9d7e82d0642974f"
   },
   {
    "pr": 505,
@@ -80,7 +82,6 @@
   "prs": [
    426,
    462,
-   482,
    500,
    502,
    503,
@@ -88,23 +89,11 @@
    506,
    507
   ],
-  "since": 1798661523.4649727,
-  "beat": 1798662070.1562655
+  "since": 1798661589.6765223,
+  "beat": 1798662073.0641372
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "47858168",
-   "kind": "check",
-   "prs": [
-    482
-   ],
-   "shas": [
-    "3277725a3bfaaa9cbce3ab74a686f6fe6f4bcb51"
-   ],
-   "since": 1798661523.4649727,
-   "beat": 1798662070.1562486
-  },
   {
    "by": "e4a991e6",
    "kind": "train",
