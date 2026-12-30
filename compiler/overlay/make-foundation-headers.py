@@ -253,6 +253,7 @@ def elements(text):
 
 # Corrections to what the general rules above give, by header.
 FIXES = {
+    'NSItemProvider.h': [(r'^(DEFINE_BLOCK_TYPE\(GSProvider\w*CompletionHandler, void, NS(?:Data|URL)\*)(, BOOL)?, NSError\*\*\)', r'\1 _Nullable\2, NSError *_Nullable)')],
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
     'NSUbiquitousKeyValueStore.h': [(r'^- \(void\) synchronize;', '- (void) synchronize __attribute__((swift_private));'), (r'(?<=setObject: \()id(?=\))', 'nullable id'),
                                     (r'(?<=: \()(?=NS(?:Array|Data|Dictionary|String) \*\)(?!key))', 'nullable ')],
@@ -318,6 +319,8 @@ def main(src, dst):
     t, k2 = re.subn(r'^typedef\s+uintptr_t\s+objc_AssociationPolicy;', 'typedef enum objc_AssociationPolicy objc_AssociationPolicy;', t, flags=re.M)
     if (k, k2) != (1, 1): sys.exit('objc_AssociationPolicy not found')
     open(p, 'w').write(t)
+    p = os.path.join(dst, 'Foundation', 'Foundation.h'); t = open(p).read()
+    open(p, 'w').write(t.replace('__has_include(<CoreFoundation/CoreFoundation.h>)', '0 // The Swift module CoreFoundation brings it'))
     p = os.path.join(dst, 'Foundation', 'NSObjCRuntime.h'); t = open(p).read()
     t, k = re.subn(r'\bSEL(\s+)NSSelectorFromString', r'SEL _Nonnull\1NSSelectorFromString', t)
     if not k: sys.exit('NSSelectorFromString not found')
