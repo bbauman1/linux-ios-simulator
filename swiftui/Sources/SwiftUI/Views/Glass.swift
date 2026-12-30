@@ -133,6 +133,10 @@ private final class GlassItem: UnaryItem {
         case let shape as SheetShape: (radius, bottomRadius) = (shape.radius, shape.bottomRadius)
         case is DefaultGlassEffectShape, is Capsule, is Circle: radius = half
         case let shape as RoundedRectangle: radius = min(shape.cornerSize.width, half)
+        case let shape as UnevenRoundedRectangle:
+            // The engine tells top from bottom only, so the larger of left and right counts.
+            let r = shape.cornerRadii
+            (radius, bottomRadius) = (min(max(r.topLeading, r.topTrailing), half), min(max(r.bottomLeading, r.bottomTrailing), half))
         default: radius = 0
         }
         // The glass is a node of its own below the content, so that a container can collect it.

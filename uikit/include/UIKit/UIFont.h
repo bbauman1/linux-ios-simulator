@@ -52,9 +52,9 @@ UIKIT_EXTERN UIFontDescriptorTraitKey const UIFontSymbolicTrait, UIFontWeightTra
 + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)style compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
 /// The widths other than standard draw as standard.
 + (UIFont *)systemFontOfSize:(CGFloat)size weight:(UIFontWeight)weight width:(UIFontWidth)width;
-+ (nullable UIFont *)fontWithName:(NSString *)name size:(CGFloat)size;
 @property(class, nonatomic, readonly) NSArray<NSString *> *familyNames;
 + (NSArray<NSString *> *)fontNamesForFamilyName:(NSString *)familyName;
++ (nullable UIFont *)fontWithName:(NSString *)name size:(CGFloat)size;
 + (UIFont *)monospacedDigitSystemFontOfSize:(CGFloat)size weight:(UIFontWeight)weight;
 /// `size` 0 keeps the descriptor's size.
 + (UIFont *)fontWithDescriptor:(UIFontDescriptor *)descriptor size:(CGFloat)size;

@@ -28,7 +28,7 @@ extension UIImage {
         self.init(cgImage: CIContext().createCGImage(ciImage, from: area) ?? empty(), scale: scale, orientation: orientation)
     }
     public var ciImage: CIImage? { nil }
-    // Images are decoded when they are made
+    // UIKit has the forms without async.
     public func byPreparingForDisplay() async -> UIImage? { self }
     public func byPreparingThumbnail(ofSize size: CGSize) async -> UIImage? { preparingThumbnail(of: size) }
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
