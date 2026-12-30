@@ -6,6 +6,13 @@
    "sha": "524de6f311218d7b481a10957754bd9066bb72c3",
    "title": "Objective-C classes with a superclass in Swift",
    "since": 1798659699.7326133
+  },
+  {
+   "pr": 500,
+   "branch": "viewer/late-pulls",
+   "sha": "78aae6ad444949f6934a80aaa6aa561ff94c2b79",
+   "title": "Open pull requests only when they land",
+   "since": 1798659863.4346921
   }
  ],
  "refused": {
