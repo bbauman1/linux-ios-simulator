@@ -27,12 +27,12 @@ extension PreviewTrait where T == Preview.ViewTraits {
     public static var landscapeRight: Self { .init() }
     public static func modifier<M: PreviewModifier>(_ modifier: M) -> Self { .init() }
 }
-@MainActor @preconcurrency public protocol PreviewModifier {
+public protocol PreviewModifier {
     associatedtype Context = Void
     associatedtype Body: View
     typealias Content = AnyView
-    static func makeSharedContext() async throws -> Context
-    @ViewBuilder func body(content: Content, context: Context) -> Body
+    @MainActor @preconcurrency static func makeSharedContext() async throws -> Context
+    @ViewBuilder @MainActor @preconcurrency func body(content: Content, context: Context) -> Body
 }
 extension PreviewModifier where Context == Void { public static func makeSharedContext() async throws {} }
 

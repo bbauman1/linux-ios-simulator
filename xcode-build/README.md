@@ -214,6 +214,8 @@ architecture, the SDK path, spacing, the order of `SUPPORTED_PLATFORMS`, and cod
 
 - `project.pbxproj` is read directly rather than through a typed library, because XcodeProj 9.9.0 drops fields that
   matter, such as an xcconfig file inside a synchronized folder.
+- `project.xcproj`, the JSON form that Xcode writes since 27.2, is turned into the same objects as `project.pbxproj`, so
+  everything after reading works the same for both. The test compares the two forms of one project.
 - Apple's open source [swift-build](https://github.com/swiftlang/swift-build) was the reference for how settings combine
   and which compiler flags they produce. It is not used as the engine: its Apple platform support produces Mach-O through
   Apple's own tools.
