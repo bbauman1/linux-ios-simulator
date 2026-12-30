@@ -7,7 +7,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
-import type { Device } from "./devices.ts";
+import { type Device, isPad, turned } from "./devices.ts";
 import { type Change, Framebuffer, type Rect } from "./framebuffer.ts";
 import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
 import { Recorder } from "./recorder.ts";
@@ -59,10 +59,13 @@ export class Simulator extends EventEmitter<Events> {
   #nextId = 1;
   #nextLog = 1;
 
+  readonly #upright: Device;
+
   /** With an empty command the app is started by someone else, such as a debugger. */
   constructor(command: string[], device: Device, dark = false, environment: Record<string, string> = {}) {
     super();
     this.#command = command;
+    this.#upright = device;
     this.#environment = environment;
     this.#directory = mkdtempSync(join(tmpdir(), "simview-"));
     this.socketPath = join(this.#directory, "app.sock");
@@ -289,10 +292,12 @@ export class Simulator extends EventEmitter<Events> {
       if (message.protocol !== PROTOCOL_VERSION) {
         throw new Error(`the app uses link protocol ${message.protocol}, this server uses ${PROTOCOL_VERSION}`);
       }
-      this.#update({ app: { name: String(message.name), bundleId: String(message.bundleId) } });
-      const { width, height, scale, safeTop, safeBottom } = this.state.device;
+      const sideways = isPad(this.#upright) ? message.landscapePad : message.landscapePhone;
+      const device = sideways === true ? turned(this.#upright) : this.#upright;
+      this.#update({ app: { name: String(message.name), bundleId: String(message.bundleId) }, device });
+      const { width, height, scale, safeTop, safeBottom, safeLeft = 0, safeRight = 0 } = device;
       socket.write(encodeMessage({
-        type: "configure", width, height, scale, safeTop, safeBottom, dark: this.state.dark,
+        type: "configure", width, height, scale, safeTop, safeBottom, safeLeft, safeRight, dark: this.state.dark,
       }));
       return;
     }
