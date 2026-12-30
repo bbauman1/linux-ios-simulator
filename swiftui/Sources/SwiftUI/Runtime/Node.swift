@@ -108,9 +108,13 @@ class Node {
 
     // MARK: Preferences
 
+    /// The keys that this node or one below it sets, as bits.
+    private var preferencesBelow: UInt64 = 0
+
     func preference<K: PreferenceKey>(_ key: K.Type) -> K.Value? {
         var result: K.Value?
-        for child in children {
+        let bit = preferenceBit(key)
+        for child in children where child.preferencesBelow & bit != 0 {
             guard let next = child.preference(key) else { continue }
             if var value = result {
                 K.reduce(value: &value) { next }
@@ -122,7 +126,27 @@ class Node {
         return result
     }
     /// Identifies the versions of everything that contributes to a preference.
-    func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] { children.flatMap { $0.preferenceRevisions(key) } }
+    func preferenceRevisions<K: PreferenceKey>(_ key: K.Type) -> [Int] {
+        let bit = preferenceBit(key)
+        var result: [Int] = []
+        for child in children where child.preferencesBelow & bit != 0 { result += child.preferenceRevisions(key) }
+        return result
+    }
+    /// This node sets the preference. Nodes above remember it, so that lookups go only where they can find something. That
+    /// it stays noted after the node is gone does no harm.
+    final func setsPreference<K: PreferenceKey>(_ key: K.Type) {
+        let bit = preferenceBit(key)
+        var node: Node? = self
+        while let current = node, current.preferencesBelow & bit == 0 {
+            current.preferencesBelow |= bit
+            node = current.parent
+        }
+    }
+}
+
+/// One of 64 bits for a key. Two keys can share one, which only makes lookups visit more nodes.
+private func preferenceBit<K: PreferenceKey>(_ key: K.Type) -> UInt64 {
+    1 << ((UInt64(UInt(bitPattern: ObjectIdentifier(key)) >> 3) &* 0x9E37_79B9_7F4A_7C15) >> 58)
 }
 
 /// Works out a view in a stack frame of its own. A view value holds all the views in it and can take many kilobytes, and a node
