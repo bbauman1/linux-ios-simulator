@@ -12,7 +12,7 @@ module() {  # name, extra flags
   mkdir -p "$work/$name"
   "$build/simrewrite" --selectors "$build/selectors.json" --module "$name" --output "$work/$name" "$dir"/*.swift
   for f in "$dir"/*.swift; do [ ! -f "$work/$name$f" ] || f=$work/$name$f; files+=("$f"); done
-  swiftc ${UIKIT_OPT:--O} -wmo -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
+  swiftc ${UIKIT_OPT:-${SWIFT_OPT:--O}} -wmo -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
     -emit-module-path "$lib/$name.swiftmodule" -o "$lib/lib$name.so" -I "$lib" -L "$lib" -plugin-path "$lib/plugins" -Xlinker -rpath -Xlinker '$ORIGIN' \
     -Xlinker -rpath-link -Xlinker "${GNUSTEP:-/opt/openswift/gnustep}/lib" -enable-experimental-feature SymbolLinkageMarkers \
     -Xfrontend -disable-cross-import-overlays "$@" "${files[@]}"
