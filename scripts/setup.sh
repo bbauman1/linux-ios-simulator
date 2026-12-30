@@ -14,6 +14,7 @@ packages=(ffmpeg poppler-utils librsvg2-bin clang cmake lld ninja-build generate
   libcurl4-openssl-dev libxml2-dev libncurses-dev libsqlite3-dev libstdc++-13-dev libedit2 python3-pil
   hyphen-en-us autoconf automake build-essential libffi-dev libgnutls28-dev libxslt1-dev libssl-dev tzdata uuid-dev
   fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji fonts-noto-core fonts-noto-cjk)
+[ -z "${SIM_QUICK_BUILD:-}" ] || packages+=(ccache)  # see below
 if ! dpkg -s "${packages[@]}" > /dev/null 2>&1; then
   echo "Installing Ubuntu packages"
   sudo=; [ "$(id -u)" = 0 ] || sudo=sudo
@@ -23,12 +24,19 @@ fi
 node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 22 || (a == 22 && b >= 18) ? 0 : 1)' 2> /dev/null \
   || { echo "Node.js 22.18 or later is needed. See https://nodejs.org/en/download"; exit 1; }
 
+# For merge.py, which only needs to know whether everything builds and starts: modules without optimizing, and
+# C files that were compiled before from a cache.
+if [ -n "${SIM_QUICK_BUILD:-}" ]; then
+  export SWIFT_OPT=-Onone CCACHE_MAXSIZE=2G
+  for l in C CXX OBJC OBJCXX; do export CMAKE_${l}_COMPILER_LAUNCHER=ccache; done
+fi
+
 # part <name> "<source folders>" <function>: runs the function unless these sources were built before.
 part() {
   local name=$1 sources=$2 build=$3 now start=$SECONDS
   now=$( { declare -f "$build"; git ls-files -co --exclude-standard -- $sources | sort | while read -r f; do [ ! -f "$f" ] || sha256sum "$f"; done
     # Everything else depends on the compiler, which must not depend on itself.
-    [ "$name" = swift ] || cat "$stamps/swift"; } | sha256sum)
+    [ "$name" = swift ] || { cat "$stamps/swift"; echo -n "${SIM_QUICK_BUILD:+quick}"; }; } | sha256sum)
   if [ "$(cat "$stamps/$name" 2> /dev/null)" = "$now" ]; then return; fi
   # Not inside an `if`, where bash would ignore set -e.
   set +e; ( set -e; "$build" ) > "$logs/$name.log" 2>&1; local status=$?; set -e

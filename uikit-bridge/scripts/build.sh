@@ -38,14 +38,14 @@ ninja -C "$build/objc" SimObjC > "$build/objc.log" 2>&1 || { grep -v GSConfig "$
 # The tool that rewrites copies of an app's sources
 host=$swift/lib/swift/host
 if [ ! "$build/simrewrite" -nt "$here/Sources/simrewrite/main.swift" ]; then
-  swiftc -O -swift-version 5 -I "$host" -L "$host" -lSwiftSyntax -lSwiftParser -Xlinker -rpath -Xlinker "$host" "$here/Sources/simrewrite/main.swift" -o "$build/simrewrite" &
+  swiftc ${SWIFT_OPT:--O} -swift-version 5 -I "$host" -L "$host" -lSwiftSyntax -lSwiftParser -Xlinker -rpath -Xlinker "$host" "$here/Sources/simrewrite/main.swift" -o "$build/simrewrite" &
   rewriter=$!
 fi
 cp "$gen/selectors.json" "$build/"
 
 mkdir -p "$lib/SimObjC" && cp "$here"/Sources/SimObjC/include/* "$lib/SimObjC/"
 flags=(-parse-as-library -swift-version 5 -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker '$ORIGIN' -suppress-warnings)
-swiftc ${UIKIT_OPT:--O} -wmo -num-threads 4 -emit-library -emit-module -module-name UIKit -module-link-name UIKit -emit-module-path "$lib/UIKit.swiftmodule" \
+swiftc ${UIKIT_OPT:-${SWIFT_OPT:--O}} -wmo -num-threads 4 -emit-library -emit-module -module-name UIKit -module-link-name UIKit -emit-module-path "$lib/UIKit.swiftmodule" \
   -o "$lib/libUIKit.so" "${flags[@]}" -lSimObjC -Xlinker -rpath-link -Xlinker "$gnustep/lib" "$here"/Sources/UIKit/*.swift "$gen/Generated.swift"
 [ -z "${rewriter:-}" ] || wait $rewriter
 

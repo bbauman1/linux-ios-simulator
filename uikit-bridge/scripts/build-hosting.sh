@@ -21,7 +21,7 @@ for f in Drawing TextEngine; do
 done
 "$build/simrewrite" --selectors "$build/selectors.json" --module _SwiftUI_UIKit --output "$host/rewritten" "$host"/{Host,Representable}*.swift
 mapfile -t sources < <(find "$host/rewritten" -name '*.swift'; for f in "$host"/*.swift; do [ -f "$host/rewritten$f" ] || echo "$f"; done)
-swiftc ${UIKIT_OPT:--O} -wmo -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name _SwiftUI_UIKit -module-link-name _SwiftUI_UIKit \
+swiftc ${UIKIT_OPT:-${SWIFT_OPT:--O}} -wmo -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name _SwiftUI_UIKit -module-link-name _SwiftUI_UIKit \
   -emit-module-path "$lib/_SwiftUI_UIKit.swiftmodule" -o "$lib/lib_SwiftUI_UIKit.so" -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker '$ORIGIN' \
   -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers \
   -Xcc -fmodule-map-file="$rendering/include/module.modulemap" -Xcc -fmodule-map-file="$symbols/include/module.modulemap" \
