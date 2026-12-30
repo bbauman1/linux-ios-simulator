@@ -6,6 +6,9 @@ open class SKSpriteNode: SKNode {
   open var color = UIColor.white, colorBlendFactor: CGFloat = 0, blendMode = SKBlendMode.alpha
   open var anchorPoint = CGPoint(x: 0.5, y: 0.5), centerRect = CGRect(x: 0, y: 0, width: 1, height: 1)
   open var normalTexture: SKTexture?, shader: SKShader?, lightingBitMask: UInt32 = 0, shadowCastBitMask: UInt32 = 0, shadowedBitMask: UInt32 = 0
+  /// Changes only what is seen, not the place or the physics body. The triangles of the grid are drawn as they are, whatever `subdivisionLevels` says.
+  open var warpGeometry: SKWarpGeometry?, subdivisionLevels = 0
+  private var isWarping = false
   /// Before scaling. SpriteKit's `size` includes the scale.
   private var base = CGSize.zero
   open var size: CGSize {
@@ -18,7 +21,7 @@ open class SKSpriteNode: SKNode {
   public convenience init(texture: SKTexture?, size: CGSize) { self.init(texture: texture, color: .white, size: size) }
   public convenience init(imageNamed name: String) { self.init(texture: SKTexture(imageNamed: name)) }
   public convenience init(color: UIColor, size: CGSize) { self.init(texture: nil, color: color, size: size) }
-  public convenience override init() { self.init(texture: nil, color: .white, size: .zero) }
+  @MainActor public convenience override init() { self.init(texture: nil, color: .white, size: .zero) }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   open func scale(to size: CGSize) { if base.width > 0, base.height > 0 { xScale = size.width / base.width; yScale = size.height / base.height } }
 
@@ -35,12 +38,16 @@ open class SKSpriteNode: SKNode {
     super.take(other)
     guard let other = other as? SKSpriteNode else { return }
     (colorBlendFactor, blendMode, anchorPoint, centerRect, base) = (other.colorBlendFactor, other.blendMode, other.anchorPoint, other.centerRect, other.base)
+    (warpGeometry, subdivisionLevels) = (other.warpGeometry, other.subdivisionLevels)
   }
 
   override var contentBounds: CGRect { CGRect(x: -anchorPoint.x * base.width, y: -anchorPoint.y * base.height, width: base.width, height: base.height) }
   override func draw(_ context: CGContext, alpha: CGFloat) {
     let bounds = contentBounds
     guard bounds.width > 0, bounds.height > 0 else { return }
+    if !isWarping, let grid = warpGeometry as? SKWarpGeometryGrid, !grid.changesNothing {
+      isWarping = true; defer { isWarping = false }; return grid.draw(bounds, in: context) { draw($0, alpha: alpha) }
+    }
     context.setBlendMode(blendMode.cg)
     guard let texture else {
       context.setAlpha(alpha); context.setFillColor(color.cgColor); context.fill(bounds)
@@ -78,7 +85,7 @@ open class SKShapeNode: SKNode {
   open var fillTexture: SKTexture?, strokeTexture: SKTexture?, fillShader: SKShader?, strokeShader: SKShader?
   open var lineLength: CGFloat { path.map { Track($0).length } ?? 0 }
 
-  public override init() { super.init() }
+  @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public convenience init(path: CGPath) { self.init(); self.path = path }
   public convenience init(path: CGPath, centered: Bool) {
@@ -152,7 +159,7 @@ open class SKLabelNode: SKNode {
   open var color: UIColor?, colorBlendFactor: CGFloat = 0, blendMode = SKBlendMode.alpha
   private var picture: (image: CGImage?, size: CGSize, baseline: CGFloat)?
 
-  public override init() { super.init() }
+  @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   public convenience init(text: String?) { self.init(); self.text = text }
   public convenience init(fontNamed name: String?) { self.init(); fontName = name }

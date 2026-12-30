@@ -21,7 +21,7 @@ public struct ArtworkImage: View {
     }
     .task(id: url) {
       image = nil
-      guard let url, let data = try? await URLSession.shared.data(from: url).0, let source = CGImageSourceCreateWithData(data as NSData, nil) else { return }
+      guard let url, let data = url.isFileURL ? try? Data(contentsOf: url) : try? await URLSession.shared.data(from: url).0, let source = CGImageSourceCreateWithData(data as NSData, nil) else { return }
       image = CGImageSourceCreateImageAtIndex(source, 0, nil)
     }
     .frame(width: w, height: h).clipped()
