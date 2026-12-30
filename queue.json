@@ -61,17 +61,6 @@
    "since": 1798662277.39447
   },
   {
-   "pr": 1000002,
-   "branch": "viewer/objc-reason",
-   "sha": "44a4f5c2fe25c7099ff3280cbf00ef18350531af",
-   "title": "Say why a release has no compiler for Objective-C",
-   "body": "Release 2026.12.30-bdeea00 came out without its second package, the one for apps with Objective-C, and nothing said why. Two changes:\n\n- The workflow's warning now holds the end of the failed step's output, which can be read without access to the log.\n- `tapsim build` told people with the newest release to install the newest release. It now says that this release lacks the compiler and that a later one may have it again. Tried with that release on a clean machine.",
-   "since": 1798662287.627176,
-   "ok": "44a4f5c2fe25c7099ff3280cbf00ef18350531af",
-   "on": "5960ee61637bbcbd3dd6cadaa5312f1760ac0bbd",
-   "pull": 509
-  },
-  {
    "pr": 1000003,
    "branch": "ipad/windows",
    "sha": "4f2e70f33bbd8805fbba7ecbceff8356c68a6002",
@@ -291,7 +280,9 @@
   505,
   462,
   505,
-  507
+  507,
+  507,
+  1000002
  ],
  "last": 1000003,
  "pulls": {
