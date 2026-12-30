@@ -33,7 +33,9 @@
    "branch": "glass/speed",
    "sha": "a0816abb10f8d42ccf6d3cb918bbc8206ce1824b",
    "title": "Draw glass, blur and the rest of a page side by side",
-   "since": 1798661295.2057242
+   "since": 1798661295.2057242,
+   "ok": "a0816abb10f8d42ccf6d3cb918bbc8206ce1824b",
+   "on": "d7450ede49ed2937b2ad5d2e3da740d03cb4dd81"
   },
   {
    "pr": 482,
@@ -57,7 +59,7 @@
    504
   ],
   "since": 1798661120.256082,
-  "beat": 1798661558.2163057
+  "beat": 1798661562.9144704
  },
  "limit": 8,
  "runs": [
@@ -111,7 +113,7 @@
   },
   {
    "by": "3e9fcae5",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     503
    ],
