@@ -94,7 +94,7 @@
   {
    "pr": 456,
    "branch": "compiler/interop",
-   "sha": "8502ee8a7d6bf5c63f4c8cc59a1919ee3f6203a1",
+   "sha": "6b23e996706864c7e6844e64eb8c30374acfef24",
    "title": "Build main with our own compiler again: number casts, exception names and color spaces",
    "since": 1798648207.5506907
   }
