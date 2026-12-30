@@ -339,7 +339,7 @@ final class _Classes: @unchecked Sendable {
             take(p.entries, from: p.name)
             so_add_protocol(c, p.name)
         }
-        addActions(own?.actions.keys.map { $0 } ?? [], to: c)
+        addActions(own?.actions.keys.filter { !$0.hasPrefix("?") } ?? [], to: c)
     }
     private func addActions(_ names: [String], to c: _P) {
         for name in names { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments

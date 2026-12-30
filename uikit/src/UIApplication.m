@@ -337,6 +337,7 @@ NOTE(DidFinishLaunchingNotification) NOTE(DidBecomeActiveNotification) NOTE(Will
 NOTE(WillEnterForegroundNotification) NOTE(WillTerminateNotification) NOTE(DidReceiveMemoryWarningNotification) NOTE(SignificantTimeChangeNotification)
 NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNotification) NOTE(ProtectedDataWillBecomeUnavailable) NOTE(ProtectedDataDidBecomeAvailable)
 
+static void Layout(void);
 @implementation UIApplication {
   NSUInteger _lastTask;
   NSMutableIndexSet *_tasks;  // begun and not ended
@@ -471,6 +472,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   if (scenes || gLaunched) [self simConnectScene:d];
   if (gLaunched) { gLaunched(); gLaunched = nil; }
   [self simSetActive:YES];
+  // As at Apple, the first layout comes before anything that a timer or a queue does.
+  Layout();
 }
 - (void)simSetActive:(BOOL)active {
   UIApplicationState state = active ? UIApplicationStateActive : UIApplicationStateInactive;

@@ -53,7 +53,8 @@ public func _simMembers<T>(_ type: T.Type, _ names: [String], _ actions: [String
         m.actions[name] = { o, a in f(o as! T, _SIMArguments(a: a)) }
     }
     if _classes.members.updateValue(m, forKey: ObjectIdentifier(c)) == nil { _classes.registered.append(c) }
-    if !actions.isEmpty { _classes.extend(c, actions.keys.map { $0 }) }
+    let sent = actions.keys.filter { !$0.hasPrefix("?") }  // The others are methods of protocols, for `_action` alone
+    if !sent.isEmpty { _classes.extend(c, sent) }
 }
 public struct _SIMArguments {
     var a: [Any?]
