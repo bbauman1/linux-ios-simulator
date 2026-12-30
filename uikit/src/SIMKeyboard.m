@@ -1,6 +1,10 @@
 // The on-screen keyboard. It lives in its own window and follows the first responder, which it looks at once per frame.
 #import "UIKitPrivate.h"
 #import "SIMHostPrivate.h"
+UIColor *SIMKeyboardColor(void) {
+  return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) {
+      return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:43 / 255.0 alpha:1] : [UIColor colorWithRed:209 / 255.0 green:212 / 255.0 blue:217 / 255.0 alpha:1]; }];
+}
 
 #define NOTE(n) NSNotificationName const UIKeyboard##n##Notification = @"UIKeyboard" #n "Notification";
 NOTE(WillShow) NOTE(DidShow) NOTE(WillHide) NOTE(DidHide) NOTE(WillChangeFrame) NOTE(DidChangeFrame)
@@ -537,8 +541,7 @@ void SIMUpdateKeyboard(void) {
     else if (gHost.frame.size.height != height) gHost.frame = CGRectMake(0, screen.height - gHeight, screen.width, MAX(height, gHeight));
     if (gWindow.overrideUserInterfaceStyle != style) gWindow.overrideUserInterfaceStyle = style;
     gHost->_back.frame = CGRectMake(0, accessoryHeight, screen.width, MAX(height, gHeight) - accessoryHeight);
-    gHost->_back.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) {
-      return t.userInterfaceStyle == UIUserInterfaceStyleDark ? GREY(43) : [UIColor colorWithRed:209 / 255.0 green:212 / 255.0 blue:217 / 255.0 alpha:1]; }];
+    gHost->_back.backgroundColor = SIMKeyboardColor();
     if (!keys && !input) gHost->_back.backgroundColor = UIColor.clearColor;
     if (keys && !gHost->_keyboard) { gHost->_keyboard = [_UIKBKeyboard new]; gHost->_bar = [_UIKBSuggestions new]; [gHost addSubview:gHost->_bar]; [gHost addSubview:gHost->_keyboard]; }
     Swap(&gHost->_accessory, accessory);

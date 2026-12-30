@@ -240,6 +240,7 @@ void so_block_release(void *b) { _Block_release(b); }
 @end
 @implementation SOBox
 - (void)dealloc { free(context); [super dealloc]; }
+- (BOOL)simIsBoxedValue { return YES; }  // for UIControl
 @end
 
 SOKind so_kind(void *p) {

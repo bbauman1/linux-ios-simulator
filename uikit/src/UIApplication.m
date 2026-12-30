@@ -289,6 +289,16 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   if (SIMKeyboardWindow()) [a removeObjectIdenticalTo:SIMKeyboardWindow()];
   return a;
 }
+- (BOOL)supportsAlternateIcons { return YES; }
+- (void)setAlternateIconName:(NSString *)n completionHandler:(void (^)(NSError *))h { _alternateIconName = [n copy]; if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(nil); }); }
+static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorDomain" code:0 userInfo:@{NSLocalizedDescriptionKey : @"This app has one scene"}]; }
+- (void)requestSceneSessionActivation:(UISceneSession *)s userActivity:(id)a options:(UISceneActivationRequestOptions *)o errorHandler:(void (^)(NSError *))h {
+  if (s && [self.openSessions containsObject:s]) return;  // already in front
+  if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(OneScene()); });
+}
+- (void)requestSceneSessionDestruction:(UISceneSession *)s options:(UISceneDestructionRequestOptions *)o errorHandler:(void (^)(NSError *))h { if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(OneScene()); }); }
+- (void)requestSceneSessionRefresh:(UISceneSession *)s {}
+- (NSSet *)openSessions { NSMutableSet *a = [NSMutableSet new]; for (UIScene *s in self.connectedScenes) if (s.session) [a addObject:s.session]; return a; }
 - (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirection {
   NSString *l = [NSBundle.mainBundle.preferredLocalizations.firstObject componentsSeparatedByString:@"-"].firstObject;
   return [@[ @"ar", @"he", @"fa", @"ur", @"ps", @"yi", @"dv", @"ug", @"ckb" ] containsObject:l ?: @""] ? UIUserInterfaceLayoutDirectionRightToLeft : UIUserInterfaceLayoutDirectionLeftToRight;
@@ -329,8 +339,8 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
 }
 - (BOOL)sendAction:(SEL)a to:(id)t from:(id)s forEvent:(UIEvent *)e {
   if (!t) {
-    UIResponder *start = self.simFirstResponder ?: ([s isKindOfClass:[UIResponder class]] ? s : self);
-    t = [start targetForAction:a withSender:s];
+    t = [self.simFirstResponder targetForAction:a withSender:s];
+    if (!t) t = [[s isKindOfClass:[UIResponder class]] ? s : self targetForAction:a withSender:s];
   }
   if (![t respondsToSelector:a]) {
     if (t) [t doesNotRecognizeSelector:a];

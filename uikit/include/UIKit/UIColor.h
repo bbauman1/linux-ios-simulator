@@ -3,6 +3,9 @@
 NS_ASSUME_NONNULL_BEGIN
 @class UIImage;
 @interface UIColor : NSObject <NSCopying>
+/// Turned into the nearest sRGB colour, because that is what the renderer draws.
++ (UIColor *)colorWithDisplayP3Red:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue alpha:(CGFloat)alpha;
+- (UIColor *)initWithDisplayP3Red:(CGFloat)red green:(CGFloat)green blue:(CGFloat)blue alpha:(CGFloat)alpha;
 + (UIColor *)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a;
 + (UIColor *)colorWithWhite:(CGFloat)w alpha:(CGFloat)a;
 + (UIColor *)colorWithHue:(CGFloat)h saturation:(CGFloat)s brightness:(CGFloat)b alpha:(CGFloat)a;

@@ -313,6 +313,10 @@ static CGAffineTransform Turn(BOOL open) { return CGAffineTransformTranslate(CGA
   else [a addObjectsFromArray:self.contentView.subviews];
   for (UIView *v in _extras) [a insertObject:v atIndex:MIN(1, a.count)];
   if (_pull) [a addObjectsFromArray:_pull.subviews];
+  if ([self isMemberOfClass:[UICollectionViewListCell class]]) return a;
+  // Many apps add their views to the cell itself
+  for (UIView *v in self.subviews)
+    if (v.isAccessibilityElement && v != self.contentView && v != self.backgroundView && v != self.selectedBackgroundView && v != _plate && v != _pull && ![a containsObject:v]) [a addObject:v];
   return a;
 }
 @end
