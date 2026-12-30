@@ -324,20 +324,6 @@ open class CIImageAccumulator: NSObject, @unchecked Sendable {
   open func setImage(_ a: CIImage, dirtyRect: CGRect) { _idle() }
   open func clear() { _idle() }
 }
-extension CIQRCodeDescriptor { public enum ErrorCorrectionLevel: Int, Sendable {
-  case levelH = 72
-  case levelL = 76
-  case levelM = 77
-  case levelQ = 81
-} }
-extension CIDataMatrixCodeDescriptor { public enum ECCVersion: Int, Sendable {
-  case v000 = 0
-  case v050 = 50
-  case v080 = 80
-  case v100 = 100
-  case v140 = 140
-  case v200 = 200
-} }
 open class CIPlugIn: NSObject, @unchecked Sendable {
   public static func loadNonExecutablePlugIns() { _idle() }
   public static func loadNonExecutablePlugIn(_ a: URL!) { _idle() }

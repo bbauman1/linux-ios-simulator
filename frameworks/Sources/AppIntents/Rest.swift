@@ -38,13 +38,6 @@ extension IntentModes { public struct Current: @unchecked Sendable {
   public static var foreground: IntentModes.Current { var it = Current(); it._which = "foreground"; return it }
   init() {}
 } }
-extension IntentModes { public struct ForegroundMode: @unchecked Sendable {
-  private var _which = ""
-  public static var deferred: IntentModes.ForegroundMode { var it = ForegroundMode(); it._which = "deferred"; return it }
-  public static var dynamic: IntentModes.ForegroundMode { var it = ForegroundMode(); it._which = "dynamic"; return it }
-  public static var immediate: IntentModes.ForegroundMode { var it = ForegroundMode(); it._which = "immediate"; return it }
-  init() {}
-} }
 public struct OpenURLIntent: @unchecked Sendable {
   public var url: URL = URL(fileURLWithPath: "/")
   public init(_ a: URL) {  }

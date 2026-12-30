@@ -43,10 +43,6 @@ extension PrivateCloudComputeLanguageModel { public enum Availability: Sendable 
   case available
   case unavailable(PrivateCloudComputeLanguageModel.Availability.UnavailableReason)
 } }
-extension PrivateCloudComputeLanguageModel.Availability { public enum UnavailableReason: Sendable {
-  case deviceNotEligible
-  case systemNotReady
-} }
 extension PrivateCloudComputeLanguageModel { public struct QuotaUsage: @unchecked Sendable {
   public var isLimitReached: Bool = false
   public var limitIncreaseSuggestion: PrivateCloudComputeLanguageModel.QuotaUsage.LimitIncreaseSuggestion? = nil
@@ -264,23 +260,6 @@ extension ContextOptions { public enum ReasoningLevel: Sendable {
 extension GenerationSchema { public struct Property: @unchecked Sendable {
   init() {}
 } }
-extension GenerationSchema { public enum SchemaError: Swift.Error, Sendable {
-  case duplicateProperty(schema: String, property: String, context: GenerationSchema.SchemaError.Context)
-  case duplicateType(schema: String?, type: String, context: GenerationSchema.SchemaError.Context)
-  case emptyTypeChoices(schema: String, context: GenerationSchema.SchemaError.Context)
-  case undefinedReferences(schema: String?, references: [String], context: GenerationSchema.SchemaError.Context)
-  public var errorDescription: String? { nil }
-  public var recoverySuggestion: String? { nil }
-} }
-extension GenerationSchema.SchemaError { public struct Context: @unchecked Sendable {
-  public var debugDescription: String = ""
-  public init(debugDescription: String) { self.debugDescription = debugDescription }
-  init() {}
-} }
-extension DynamicGenerationSchema { public struct Property: @unchecked Sendable {
-  public init(name: String, description: String? = nil, schema: DynamicGenerationSchema, isOptional: Bool) {  }
-  init() {}
-} }
 extension GeneratedContent { public enum Kind: Sendable {
   case array([GeneratedContent])
   case bool(Bool)
@@ -364,7 +343,7 @@ extension Transcript { public struct ImageAttachment: @unchecked Sendable {
 } }
 extension Transcript { public struct ToolDefinition: @unchecked Sendable {
   public var name: String = ""
-  private var _parameters: GenerationSchema?; public var parameters: GenerationSchema { get { _parameters ?? GenerationSchema() } set { _parameters = newValue } }
+  private var _parameters: GenerationSchema?; public var parameters: GenerationSchema { get { _parameters! } set { _parameters = newValue } }
   public init(name: String, description: String, parameters: GenerationSchema) { self.name = name; self.parameters = parameters }
   public init(tool: some Tool) {  }
   init() {}
@@ -620,4 +599,8 @@ extension LanguageModelError { public struct UnsupportedLanguageOrLocale: @unche
   private var _languageCode: Locale.LanguageCode?; public var languageCode: Locale.LanguageCode { get { _languageCode ?? _missing() } set { _languageCode = newValue } }
   public init(languageCode: Locale.LanguageCode, debugDescription: String, metadata: [String : any Sendable]) { self.languageCode = languageCode; self.metadata = metadata }
   init() {}
+} }
+extension PrivateCloudComputeLanguageModel.Availability { public enum UnavailableReason: Sendable {
+  case deviceNotEligible
+  case systemNotReady
 } }
