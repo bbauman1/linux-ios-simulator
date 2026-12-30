@@ -333,6 +333,9 @@ private struct Resizing: View {
         host.render()
         let first = host.control(label: "First")?.frame ?? []
         #expect(first.first == 16, "\(first)")
+        // It ends 8 points above the keyboard, as in an app on iOS 27.2.
+        let second = host.control(label: "Second")?.frame ?? []
+        #expect(second.count == 4 && abs(second[1] + second[3] + 10 - (874 - host.keyboardFrame.height - 8)) < 1, "\(second)")
         #expect(keyboards([host.accessibilityTree()]) == 1)
         host.tap(host.control(label: "First"))
         host.render()
