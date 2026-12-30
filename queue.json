@@ -27,6 +27,13 @@
    "sha": "0406811b885a4fa61333d3549f8d784484a51b7d",
    "title": "Icons: variable values, slash layers and softer corners",
    "since": 1798633969.50307
+  },
+  {
+   "pr": 379,
+   "branch": "uikit/core",
+   "sha": "1ff4a957fc99bdc7a5d7b359193eceb875e48668",
+   "title": "UIImage on any thread again in Swift, whole weeks in calendars, sliding physics and margins",
+   "since": 1798634027.5885317
   }
  ],
  "refused": {},
