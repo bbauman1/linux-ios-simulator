@@ -60,6 +60,8 @@ import Foundation
     var touch: TouchTracker?
     /// What the finger carries. See Dragging.swift.
     var dragSession: DragSession?
+    /// The list row that has moved aside to show its buttons.
+    var openRow: (node: Int, close: () -> Void)?
     var coasting: Coasting?
     var releasing: (interaction: Interaction, end: Double)?
     var lastTap: (node: Int, time: Double, count: Int)?
@@ -237,6 +239,7 @@ import Foundation
             update()
             interaction.onPress?(false)
             interaction.onTap?()
+            if interaction.isSwipeButton { openRow = nil }
             update()
             return true
         }
