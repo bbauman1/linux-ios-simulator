@@ -52,7 +52,7 @@
   {
    "pr": 429,
    "branch": "viewer/crash-report",
-   "sha": "0955d9b9bd204ba21fbbb28ce4663d4acbc1b6a8",
+   "sha": "50d04bb48d22e7c966d9a7da1f75fba50334e814",
    "title": "Say why an app crashed",
    "since": 1798641299.6740704
   },
