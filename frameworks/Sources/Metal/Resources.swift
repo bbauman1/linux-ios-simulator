@@ -118,7 +118,7 @@ final class Texture: NSObject, MTLTexture, @unchecked Sendable {
     shared.pointee.swizzle = (s.red.rawValue, s.green.rawValue, s.blue.rawValue, s.alpha.rawValue); shared.pointee.swizzled = s.plain ? 0 : 1
   }
   deinit {
-    if owner == nil || owner is Heap { free(cm_bytes(shared, 0)); Device.shared.count(-allocatedSize) }
+    if owner == nil || owner is Heap { free(cm_bytes(shared, 0)); Device.shared.count(-allocatedSize); (owner as? Heap)?.give(back: Device.shared.heapTextureSizeAndAlign(descriptor: about).size) }
     shared.deinitialize(count: 1); shared.deallocate()
   }
 
@@ -212,6 +212,7 @@ final class Heap: NSObject, MTLHeap, @unchecked Sendable {
   private func take<T>(_ n: Int, _ make: () -> T?) -> T? {
     lock.withLock { guard type == .placement || used + n <= size, let made = make() else { return nil }; used += n; return made }
   }
+  func give(back n: Int) { lock.withLock { used -= n } }
   func makeBuffer(length: Int, options: MTLResourceOptions) -> (any MTLBuffer)? {
     take(length) {
       guard let p = calloc(1, length + 1024) else { return nil }
