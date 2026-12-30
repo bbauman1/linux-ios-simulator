@@ -62,6 +62,13 @@
    "sha": "0df406cfaa5deca2ebaa3d7772fe8dc23e955242",
    "title": "Shadows around UIKit views in SwiftUI, and taps that land on the switch",
    "since": 1798622602.001095
+  },
+  {
+   "pr": 341,
+   "branch": "compiler/interop",
+   "sha": "20208e2999bbff6fdf9e15af24accf4702d73400",
+   "title": "Build every framework replacement with our own compiler, and fix class layout, overrides and predicates",
+   "since": 1798622850.3466442
   }
  ],
  "refused": {},
