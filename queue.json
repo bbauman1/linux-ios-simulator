@@ -20,6 +20,13 @@
    "sha": "5caba61e4df74bd8332c7b4e9bc85bdb0b802827",
    "title": "Match symbols, bars, shadows and disabled controls to iOS",
    "since": 1798613261.125067
+  },
+  {
+   "pr": 289,
+   "branch": "viewer/turning",
+   "sha": "1b54530d4e17c52fd52029006c59af57310ea138",
+   "title": "Turn a running device, and never miss a quick edit",
+   "since": 1798613558.468329
   }
  ],
  "refused": {},
