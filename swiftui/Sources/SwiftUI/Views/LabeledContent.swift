@@ -4,7 +4,7 @@ public struct LabeledContent<Label: View, Content: View>: View {
     let label: Label, content: Content
     public init(@ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { (self.content, self.label) = (content(), label()) }
     public var body: some View {
-        LabeledRow(title: label, control: content.foregroundStyle(Color.secondary), stacksLargeText: true).accessible { $0.element = .combineChildren; $0.role = "staticText" }
+        LabeledRow(title: label, control: content.containerForeground(Color.secondary), stacksLargeText: true).accessible { $0.element = .combineChildren; $0.role = "staticText" }
     }
 }
 extension LabeledContent where Label == Text {

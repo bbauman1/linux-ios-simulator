@@ -178,10 +178,12 @@ import Testing
     @Test func timelineAndLinks() async throws {
         final class Log { var dates: [Date] = [], urls: [URL] = [] }
         let log = Log(), start = Date()
-        let host = host(300, 200, TimelineView(.periodic(from: start, by: 0.05)) { context in let _ = log.dates.append(context.date); Text("now") }.onOpenURL { log.urls.append($0) })
+        let host = host(300, 200, TimelineView(.periodic(from: start, by: 0.05)) { context in let _ = log.dates.append(context.date); Text("now") })
         for _ in 0..<20 { try await Task.sleep(nanoseconds: 20_000_000); _ = host.render() }
         #expect(log.dates.count > 3)
-        #expect(ViewHost.open(URL(string: "app://page")!) && log.urls.count == 1)
+        // Tests that run at the same time share the handlers, so nothing may wait between these two.
+        let links = SwiftUITests.host(300, 200, Text("links").onOpenURL { log.urls.append($0) })
+        #expect(links.labels == ["links"] && ViewHost.open(URL(string: "app://page")!) && log.urls.count == 1)
     }
     @Test func asyncImageReportsFailure() async throws {
         let host = host(300, 200, AsyncImage(url: URL(fileURLWithPath: "/nothing/here.png")) { phase in Text(phase.error != nil ? "failed" : "loading") })
