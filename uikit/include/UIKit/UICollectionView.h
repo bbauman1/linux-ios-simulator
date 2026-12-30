@@ -169,6 +169,9 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 - (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
 - (BOOL)collectionView:(UICollectionView *)collectionView canMoveItemAtIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView moveItemAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to;
+/// Letters down the right side, and the item each one goes to.
+- (nullable NSArray<NSString *> *)indexTitlesForCollectionView:(UICollectionView *)collectionView NS_SWIFT_NAME(indexTitles(for:));
+- (NSIndexPath *)collectionView:(UICollectionView *)collectionView indexPathForIndexTitle:(NSString *)title atIndex:(NSInteger)index;
 @end
 /// Hears about items a screen before they are shown.
 @protocol UICollectionViewDataSourcePrefetching <NSObject>

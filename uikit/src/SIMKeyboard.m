@@ -511,8 +511,16 @@ static void Swap(UIView *__strong *slot, UIView *v) {
 void SIMUpdateKeyboard(void) {
   UIResponder *r = UIApplication.sharedApplication.simFirstResponder;
   if (!r && !gHeight) return;
-  UIView *input = r.inputView, *accessory = nil;
-  for (UIResponder *n = r; n && !accessory; n = n.nextResponder) accessory = n.inputAccessoryView;
+  static UIInputViewController *shown;
+  UIInputViewController *keysOwner = r.inputView ? nil : r.inputViewController;
+  if (keysOwner != shown) {
+    UIInputViewController *old = shown;
+    shown = keysOwner;
+    if (old) { [old beginAppearanceTransition:NO animated:YES]; [old endAppearanceTransition]; }
+    if (keysOwner) { (void)keysOwner.view; [keysOwner beginAppearanceTransition:YES animated:YES]; [keysOwner endAppearanceTransition]; }
+  }
+  UIView *input = r.inputView ?: keysOwner.view, *accessory = nil;
+  for (UIResponder *n = r; n && !accessory; n = n.nextResponder) accessory = n.inputAccessoryView ?: n.inputAccessoryViewController.view;
   BOOL types = [r conformsToProtocol:@protocol(UIKeyInput)] && (![r respondsToSelector:@selector(simWantsKeyboard)] || [(id)r simWantsKeyboard]);
   if ([r respondsToSelector:@selector(simWantsKeyboard)] && !types) input = nil;
   BOOL keys = types && !input && !Hardware();
