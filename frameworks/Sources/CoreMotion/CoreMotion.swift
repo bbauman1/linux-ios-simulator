@@ -1,6 +1,7 @@
 @_exported import Foundation
 
-// As in Apple's simulator, there are no motion sensors: everything says that it is not available, and nothing is ever delivered.
+// As in Apple's simulator, there are no motion sensors: everything says that it is not available, and nothing is ever delivered. SIM_MOTION
+// gives an app an accelerometer, a gyroscope and device motion: see Held.swift. Steps, activities, height and the compass stay missing.
 
 public let CMErrorDomain = "CMErrorDomain"
 public struct CMError: RawRepresentable, Error, Hashable, Sendable { public let rawValue: UInt32; public init(_ value: UInt32) { rawValue = value }; public init(rawValue: UInt32) { self.rawValue = rawValue } }
@@ -20,19 +21,42 @@ public struct CMAttitudeReferenceFrame: OptionSet, Sendable {
 }
 public enum CMAuthorizationStatus: Int, Sendable { case notDetermined, restricted, denied, authorized }
 
-open class CMLogItem: NSObject { open var timestamp: TimeInterval { 0 } }
-open class CMAccelerometerData: CMLogItem { open var acceleration: CMAcceleration { .init() } }
-open class CMGyroData: CMLogItem { open var rotationRate: CMRotationRate { .init() } }
+open class CMLogItem: NSObject { var time = 0.0; open var timestamp: TimeInterval { time } }
+open class CMAccelerometerData: CMLogItem { var value = CMAcceleration(); open var acceleration: CMAcceleration { value } }
+open class CMGyroData: CMLogItem { var value = CMRotationRate(); open var rotationRate: CMRotationRate { value } }
 open class CMMagnetometerData: CMLogItem { open var magneticField: CMMagneticField { .init() } }
+/// How the phone stands against a frame whose z axis points up. The quaternion takes the phone's axes to the frame's; the matrix goes the other way.
 open class CMAttitude: NSObject, NSCopying {
-  open var roll: Double { 0 }; open var pitch: Double { 0 }; open var yaw: Double { 0 }
-  open var rotationMatrix: CMRotationMatrix { .init() }; open var quaternion: CMQuaternion { .init() }
-  open func multiply(byInverseOf attitude: CMAttitude) {}
-  open func copy(with zone: NSZone? = nil) -> Any { CMAttitude() }
+  var q = CMQuaternion()
+  private var turned: CMRotationMatrix { rotationMatrix }
+  open var roll: Double { let m = turned; return atan2(-m.m13, m.m33) }
+  open var pitch: Double { asin(max(-1, min(1, turned.m23))) }
+  open var yaw: Double { let m = turned; return atan2(-m.m21, m.m22) }
+  open var rotationMatrix: CMRotationMatrix {
+    let (x, y, z, w) = (q.x, q.y, q.z, q.w)
+    var m = CMRotationMatrix()
+    m.m11 = 1 - 2 * (y * y + z * z); m.m21 = 2 * (x * y - z * w); m.m31 = 2 * (x * z + y * w)
+    m.m12 = 2 * (x * y + z * w); m.m22 = 1 - 2 * (x * x + z * z); m.m32 = 2 * (y * z - x * w)
+    m.m13 = 2 * (x * z - y * w); m.m23 = 2 * (y * z + x * w); m.m33 = 1 - 2 * (x * x + y * y)
+    return m
+  }
+  open var quaternion: CMQuaternion { q }
+  open func multiply(byInverseOf attitude: CMAttitude) {
+    let a = attitude.quaternion, b = q, (x, y, z, w) = (-a.x, -a.y, -a.z, a.w)
+    q = CMQuaternion(x: w * b.x + x * b.w + y * b.z - z * b.y, y: w * b.y - x * b.z + y * b.w + z * b.x, z: w * b.z + x * b.y - y * b.x + z * b.w, w: w * b.w - x * b.x - y * b.y - z * b.z)
+  }
+  open func copy(with zone: NSZone? = nil) -> Any { let c = CMAttitude(); c.q = q; return c }
+  /// The phone's pitch and roll follow from where down is. Nothing tells its yaw, which stays 0.
+  static func of(_ g: SIMD3<Double>) -> CMAttitude {
+    let pitch = asin(max(-1, min(1, -g.y))) / 2, roll = (g.x * g.x + g.z * g.z < 1e-12 ? 0 : atan2(g.x, -g.z)) / 2, a = CMAttitude()
+    a.q = CMQuaternion(x: sin(pitch) * cos(roll), y: cos(pitch) * sin(roll), z: sin(pitch) * sin(roll), w: cos(pitch) * cos(roll))
+    return a
+  }
 }
 open class CMDeviceMotion: CMLogItem {
   public enum SensorLocation: Int, Sendable { case `default`, headphoneLeft, headphoneRight }
-  open var attitude: CMAttitude { CMAttitude() }; open var rotationRate: CMRotationRate { .init() }; open var gravity: CMAcceleration { .init(x: 0, y: 0, z: -1) }
+  var down = SIMD3<Double>(0, 0, -1), rate = CMRotationRate(); private lazy var stands = CMAttitude.of(down)
+  open var attitude: CMAttitude { stands }; open var rotationRate: CMRotationRate { rate }; open var gravity: CMAcceleration { .init(x: down.x, y: down.y, z: down.z) }
   open var userAcceleration: CMAcceleration { .init() }; open var magneticField: CMCalibratedMagneticField { .init() }; open var heading: Double { -1 }; open var sensorLocation: SensorLocation { .default }
 }
 public typealias CMAccelerometerHandler = (CMAccelerometerData?, (any Error)?) -> Void
@@ -42,17 +66,34 @@ public typealias CMMagnetometerHandler = (CMMagnetometerData?, (any Error)?) -> 
 
 open class CMMotionManager: NSObject, @unchecked Sendable {
   open var accelerometerUpdateInterval = 0.01, gyroUpdateInterval = 0.01, magnetometerUpdateInterval = 0.01, deviceMotionUpdateInterval = 0.01, showsDeviceMovementDisplay = false
-  open var isAccelerometerAvailable: Bool { false }; open var isGyroAvailable: Bool { false }; open var isMagnetometerAvailable: Bool { false }; open var isDeviceMotionAvailable: Bool { false }
-  open var isAccelerometerActive: Bool { false }; open var isGyroActive: Bool { false }; open var isMagnetometerActive: Bool { false }; open var isDeviceMotionActive: Bool { false }
-  open var accelerometerData: CMAccelerometerData? { nil }; open var gyroData: CMGyroData? { nil }; open var magnetometerData: CMMagnetometerData? { nil }; open var deviceMotion: CMDeviceMotion? { nil }
+  private let shake = Beat(), spin = Beat(), motion = Beat()
+  open var isAccelerometerAvailable: Bool { Held.shared != nil }; open var isGyroAvailable: Bool { Held.shared != nil }; open var isMagnetometerAvailable: Bool { false }; open var isDeviceMotionAvailable: Bool { Held.shared != nil }
+  open var isAccelerometerActive: Bool { shake.active }; open var isGyroActive: Bool { spin.active }; open var isMagnetometerActive: Bool { false }; open var isDeviceMotionActive: Bool { motion.active }
+  open var accelerometerData: CMAccelerometerData? {
+    guard shake.active, let now = Held.shared?.now() else { return nil }
+    let d = CMAccelerometerData(); d.time = now.time; d.value = .init(x: now.gravity.x, y: now.gravity.y, z: now.gravity.z); return d
+  }
+  open var gyroData: CMGyroData? {
+    guard spin.active, let now = Held.shared?.now() else { return nil }
+    let d = CMGyroData(); d.time = now.time; d.value = .init(x: now.turn.x, y: now.turn.y, z: now.turn.z); return d
+  }
+  open var magnetometerData: CMMagnetometerData? { nil }
+  open var deviceMotion: CMDeviceMotion? {
+    guard motion.active, let now = Held.shared?.now() else { return nil }
+    let d = CMDeviceMotion(); d.time = now.time; d.down = now.gravity; d.rate = .init(x: now.turn.x, y: now.turn.y, z: now.turn.z); return d
+  }
   open var attitudeReferenceFrame: CMAttitudeReferenceFrame { .xArbitraryZVertical }
-  open class func availableAttitudeReferenceFrames() -> CMAttitudeReferenceFrame { [] }
+  open class func availableAttitudeReferenceFrames() -> CMAttitudeReferenceFrame { Held.shared == nil ? [] : [.xArbitraryZVertical, .xArbitraryCorrectedZVertical] }
   public override init() { super.init() }
-  open func startAccelerometerUpdates() {}; open func startAccelerometerUpdates(to queue: OperationQueue, withHandler handler: @escaping CMAccelerometerHandler) {}; open func stopAccelerometerUpdates() {}
-  open func startGyroUpdates() {}; open func startGyroUpdates(to queue: OperationQueue, withHandler handler: @escaping CMGyroHandler) {}; open func stopGyroUpdates() {}
+  open func startAccelerometerUpdates() { shake.start(nil, every: 1) {} }; open func stopAccelerometerUpdates() { shake.stop() }
+  open func startAccelerometerUpdates(to queue: OperationQueue, withHandler handler: @escaping CMAccelerometerHandler) { shake.start(queue, every: accelerometerUpdateInterval) { [weak self] in if let d = self?.accelerometerData { handler(d, nil) } } }
+  open func startGyroUpdates() { spin.start(nil, every: 1) {} }; open func stopGyroUpdates() { spin.stop() }
+  open func startGyroUpdates(to queue: OperationQueue, withHandler handler: @escaping CMGyroHandler) { spin.start(queue, every: gyroUpdateInterval) { [weak self] in if let d = self?.gyroData { handler(d, nil) } } }
   open func startMagnetometerUpdates() {}; open func startMagnetometerUpdates(to queue: OperationQueue, withHandler handler: @escaping CMMagnetometerHandler) {}; open func stopMagnetometerUpdates() {}
-  open func startDeviceMotionUpdates() {}; open func startDeviceMotionUpdates(to queue: OperationQueue, withHandler handler: @escaping CMDeviceMotionHandler) {}
-  open func startDeviceMotionUpdates(using frame: CMAttitudeReferenceFrame) {}; open func startDeviceMotionUpdates(using frame: CMAttitudeReferenceFrame, to queue: OperationQueue, withHandler handler: @escaping CMDeviceMotionHandler) {}; open func stopDeviceMotionUpdates() {}
+  open func startDeviceMotionUpdates() { motion.start(nil, every: 1) {} }; open func stopDeviceMotionUpdates() { motion.stop() }
+  open func startDeviceMotionUpdates(to queue: OperationQueue, withHandler handler: @escaping CMDeviceMotionHandler) { motion.start(queue, every: deviceMotionUpdateInterval) { [weak self] in if let d = self?.deviceMotion { handler(d, nil) } } }
+  open func startDeviceMotionUpdates(using frame: CMAttitudeReferenceFrame) { startDeviceMotionUpdates() }
+  open func startDeviceMotionUpdates(using frame: CMAttitudeReferenceFrame, to queue: OperationQueue, withHandler handler: @escaping CMDeviceMotionHandler) { startDeviceMotionUpdates(to: queue, withHandler: handler) }
 }
 
 open class CMPedometerData: NSObject, @unchecked Sendable {

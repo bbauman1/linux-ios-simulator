@@ -23,7 +23,7 @@ for another compiler.
 | LinkPresentation | `LPMetadataProvider` (title, picture and icon of a page), `LPLinkMetadata`, `LPLinkView` in one layout | Layouts for videos and music |
 | CoreSpotlight | The index is kept in the app's folder, `CSSearchQuery` finds an app's own items with simple queries | A search page that shows them |
 | CoreMotion | Every type. As in Apple's simulator, no sensor is available | |
-| Vision | The older `VN` types. Barcode requests read QR codes; the others end without results, and standard error says so | Recognizing anything else, the newer Swift API |
+| Vision | The older `VN` types. Barcode requests read QR codes, EAN, UPC-E, Code 128, Code 39 and Interleaved 2 of 5; the others end without results, and standard error says so | Recognizing anything else, the newer Swift API |
 | Network | `NWPathMonitor`, `NWPath`, endpoints and addresses, `NWConnection` and `NWListener` over TCP, UDP and Unix sockets, TLS for connections through the system's OpenSSL 3 | Proxies (`ProxyConfiguration` is kept, not used), TLS for listeners and UDP (such a connection fails, it never sends in the clear), client certificates, Bonjour, WebSocket and custom framers, choosing an interface, TCP fast open |
 | System | All of Apple's open source swift-system but `io_uring`, and the conversions between `FilePath` and `URL` | Mach ports |
 | SystemConfiguration | `SCNetworkReachability` | Everything else |
@@ -202,6 +202,14 @@ for another compiler.
   the system's question appears, with the reason from the app's Info.plist. The answer stays until the app is removed. The settings here answer
   without a question; `SIM_LOCATION` with a place means yes and `SIM_LOCATION=deny` no, and `SIM_CAMERA=allow|deny` answers for the camera.
   Apps made only of SwiftUI can't show the question yet, and there the answer is yes.
+- **Camera.** As in Apple's simulator there is none, unless `SIM_CAMERA=/path/to/file` names a picture or a video. A back and a front camera then
+  see it, a video over and over: preview layers, frames, photos, movies, QR codes and barcodes (`AVCaptureMetadataOutput`, and VisionKit's `DataScannerViewController`) work with it. The file is what
+  an upright phone sees, so 9:16 fits best; one of a very different shape is shown whole, on gray. Zoom works, and `tapsim rotate` turns the camera with the phone; light and focus change nothing.
+  Set it while building too: files that use a camera are then built as for a device, because many apps leave theirs out of simulators.
+- **Motion.** As in Apple's simulator there are no sensors, unless `SIM_MOTION=x,y,z` says which way is down, seen from the phone (`0,-1,0` is
+  upright, `0,0,-1` flat on a table). It can also name a file with these three numbers, which is read again when it changes, so an app can be
+  tilted while it runs. Accelerometer, gyroscope and device motion follow; there is no compass. With a `SIM_CAMERA` they work too, and follow
+  `tapsim rotate`; `SIM_MOTION=none` turns that off.
 - **Microphone.** `SIM_MICROPHONE=allow|deny` answers the question. The microphone then hears silence. `SIM_MICROPHONE=/path/to/file` says yes
   and lets apps hear that sound file, from its start each time something begins to listen, and silence after it.
 - **Music.** `SIM_MUSIC=allow|deny` answers the question for the music library, which is empty. `SIM_MUSIC=/path/to/folder` gives access to the user's music, which is then the sound files in that folder, with the titles, artists,
