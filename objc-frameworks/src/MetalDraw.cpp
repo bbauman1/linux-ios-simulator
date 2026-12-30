@@ -29,7 +29,8 @@ struct Triangle {
   Plane weight[3], z, w;
   bool front;
   float pointX, pointY, pointSize;
-  uint32_t primitive;
+  uint32_t primitive, layer;
+  float bias;
 };
 // Metal's standard places for samples, in 1/256 pixels
 const int16_t Places[4][8][2] = {
@@ -88,7 +89,7 @@ float4 Combine(uint8_t how, float4 s, float4 d, float4 sf, float4 df) {
     default: return metal::max(s, d);
   }
 }
-bool Fixed(uint32_t format) { return format < 25 || format == 30 || (format >= 70 && format <= 81); }
+bool Fixed(uint32_t format) { return format < 25 || format == 30 || format == 31 || (format >= 40 && format <= 43) || (format >= 70 && format <= 81) || format == 90 || format == 94 || format == 110; }
 
 struct Raster {
   const TMDraw &d;
@@ -102,6 +103,17 @@ struct Raster {
 
   // Colours, tests and shading of `n` pixels from x on. Bit s of mask[i] says that sample s of the pixel is inside.
   void shade(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask) const {
+    const TMReflection *more = d.fragment ? d.fragment->more : nullptr;
+    if (more && more->perSample && d.samples > 1) {  // the function runs once for each sample
+      uint8_t only[128];
+      for (uint32_t s = 0; s < d.samples; s++) {
+        int any = 0;
+        for (int i = 0; i < n; i++) any |= only[i] = mask[i] & 1 << s;
+        if (any) color(t, x, y, n, only, s);
+      }
+    } else color(t, x, y, n, mask, 0);
+  }
+  void color(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask, uint32_t sample) const {
     enum { Most = 128 };
     uint8_t live[Most], pass[Most];
     alignas(16) float colors[Most * 4 * TMTargets], depths[Most];
@@ -109,17 +121,18 @@ struct Raster {
     float dx = x + .5f - t.originX, dy = y + .5f - t.originY;
     bool early = f && !f->writesDepth;
     const TMStencil &stencil = t.front ? d.front : d.back;
+    const uint32_t reference = t.front ? d.reference : d.backReference;
     auto at = [&](int i, uint32_t s) {
       float ox = 0, oy = 0;
       if (d.samples > 1) { const int16_t *p = Places[__builtin_ctz(d.samples)][s]; ox = p[0] / 256.f - .5f, oy = p[1] / 256.f - .5f; }
-      return metal::clamp(t.z.at + t.z.x * (dx + i + ox) + t.z.y * (dy + oy), 0.f, 1.f);
+      return metal::clamp(t.z.at + t.z.x * (dx + i + ox) + t.z.y * (dy + oy) + t.bias, 0.f, 1.f);
     };
-    auto depth = [&](uint32_t s) { return d.depth[s] + (size_t)y * d.depthStride; };
-    auto stencils = [&](uint32_t s) { return d.stencil[s] + (size_t)y * d.stencilStride + d.stencilAt; };
+    auto depth = [&](uint32_t s) { return d.depth[s] + (size_t)y * d.depthStride + t.layer * d.depthSlice; };
+    auto stencils = [&](uint32_t s) { return d.stencil[s] + (size_t)y * d.stencilStride + d.stencilAt + t.layer * d.stencilSlice; };
     auto stencilPasses = [&](int i, uint32_t s) {
       if (!d.tests || !d.stencil[s]) return true;
       uint8_t old = stencils(s)[(x + i) * d.stencilPixel];
-      return Compare(stencil.compare, d.reference & stencil.read, old & stencil.read);
+      return Compare(stencil.compare, reference & stencil.read, old & stencil.read);
     };
     auto depthPasses = [&](int i, uint32_t s, float z) {
       if (!d.depth[s] || d.depthCompare == 7) return true;
@@ -147,6 +160,15 @@ struct Raster {
       span.w = t.w.at + t.w.x * dx + t.w.y * dy, span.wX = t.w.x, span.wY = t.w.y;
       span.x = x, span.y = y, span.count = n, span.front = t.front, span.primitive = t.primitive;
       span.pointX = t.pointX, span.pointY = t.pointY, span.pointSize = t.pointSize;
+      span.sample = sample, span.layer = t.layer, span.before = nullptr;
+      alignas(16) float before[Most * 4 * TMTargets];
+      if (f->more && f->more->readsTargets) {
+        for (uint32_t k = 0; k < TMTargets; k++) {
+          const TMTexture &p = d.targets[k].planes[sample];
+          if (p.levels) for (int i = 0; i < n; i++) { float4 c = metal::tm_load(p.bytes[0] + (size_t)y * p.stride[0] + t.layer * p.slice, p.format, x + i); memcpy(before + (i * TMTargets + k) * 4, &c, 16); }
+        }
+        span.before = before;
+      }
       f->fragment(d.fragmentArguments, &span, colors, depths, live);
     }
     bool depthWrites = d.depth[0] && d.depthWrites;
@@ -156,7 +178,7 @@ struct Raster {
         float z = f && f->writesDepth ? metal::clamp(depths[i], 0.f, 1.f) : at(i, s);
         bool one = stencilPasses(i, s), two = one && depthPasses(i, s, z);
         if (d.tests && d.stencil[s]) {
-          uint8_t *p = stencils(s) + (x + i) * d.stencilPixel, now = Operate(!one ? stencil.fail : !two ? stencil.depthFail : stencil.pass, *p, (uint8_t)d.reference);
+          uint8_t *p = stencils(s) + (x + i) * d.stencilPixel, now = Operate(!one ? stencil.fail : !two ? stencil.depthFail : stencil.pass, *p, (uint8_t)reference);
           *p = (uint8_t)((*p & ~stencil.write) | (now & stencil.write));
         }
         if (!two) { pass[i] &= ~(1 << s); continue; }
@@ -165,6 +187,11 @@ struct Raster {
           if (d.depthPixel == 2) *(uint16_t *)p = (uint16_t)__builtin_roundf(z * 65535); else *(float *)p = z;
         }
       }
+    if (d.visible) {
+      uint64_t count = 0;
+      for (int i = 0; i < n; i++) if (live[i]) count += __builtin_popcount(pass[i]);
+      __atomic_fetch_add(d.visible, count, __ATOMIC_RELAXED);
+    }
     if (!f) return;
     float4 constant = {d.blend[0], d.blend[1], d.blend[2], d.blend[3]};
     for (uint32_t k = 0; k < f->targets && k < TMTargets; k++) {
@@ -173,7 +200,7 @@ struct Raster {
       uint32_t format = g.planes[0].format;
       bool clamps = Fixed(format);
       for (uint32_t s = 0; s < d.samples; s++) {
-        uint8_t *row = g.planes[s].bytes[0] + (size_t)y * g.planes[s].stride[0];
+        uint8_t *row = g.planes[s].bytes[0] + (size_t)y * g.planes[s].stride[0] + t.layer * g.planes[s].slice;
         for (int i = 0; i < n; i++) {
           if (!live[i] || !(pass[i] >> s & 1)) continue;
           float4 c;
@@ -257,7 +284,7 @@ struct Assembler {
     return {(float)(v[0] + (p.x * iw + 1) * v[2] / 2), (float)(v[1] + (1 - p.y * iw) * v[3] / 2), (float)(v[4] + p.z * iw * (v[5] - v[4])), iw};
   }
   // Corners in clip space. `b` are the shares of the triangle's three vertices.
-  void add(const uint8_t *const v[3], const Corner &c0, const Corner &c1, const Corner &c2, bool front, uint32_t primitive) {
+  void add(const uint8_t *const v[3], const Corner &c0, const Corner &c1, const Corner &c2, bool front, uint32_t primitive, bool biased = false) {
     if (n == Most) flush();
     Triangle &t = list[n];
     float4 p[3] = {screen(c0.p), screen(c1.p), screen(c2.p)};
@@ -289,6 +316,17 @@ struct Assembler {
     };
     for (int k = 0; k < 3; k++) t.weight[k] = plane(c[0]->b[k] * p[0].w, c[1]->b[k] * p[1].w, c[2]->b[k] * p[2].w), t.vertices[k] = v[k];
     t.z = plane(p[0].z, p[1].z, p[2].z), t.w = plane(p[0].w, p[1].w, p[2].w);
+    t.bias = 0;
+    if (biased && (r.d.bias || r.d.slopeScale)) {
+      float steepest = metal::max(__builtin_fabsf(t.z.x), __builtin_fabsf(t.z.y)), unit = 0x1p-16f;
+      if (r.d.depthPixel != 2) { int e; __builtin_frexpf(metal::max(metal::max(p[0].z, p[1].z), p[2].z), &e); unit = __builtin_ldexpf(1, e - 24); }
+      t.bias = r.d.bias * unit + r.d.slopeScale * steepest;
+      if (r.d.biasClamp > 0) t.bias = metal::min(t.bias, r.d.biasClamp); else if (r.d.biasClamp < 0) t.bias = metal::max(t.bias, r.d.biasClamp);
+    }
+    const TMReflection *more = r.d.vertex->more;
+    t.layer = 0;
+    if (more && more->layer >= 0) memcpy(&t.layer, v[0] + more->layer, 4);
+    if (t.layer >= metal::max(r.d.layers, 1u)) return;
     t.front = front, t.primitive = primitive, t.pointX = t.pointY = 0, t.pointSize = 1;
     n++;
   }
@@ -306,7 +344,8 @@ struct Assembler {
     if (turn == 0) return;
     bool clockwise = turn < 0, front = clockwise == (d.winding == 0);
     if (d.cull == (front ? 1 : 2)) return;
-    auto away = [](float4 at, int side) { return side == 0 ? at.w - 1e-6f : side == 1 ? at.z : side == 2 ? at.w - at.z : side == 3 ? at.w * 64 + at.x : side == 4 ? at.w * 64 - at.x : side == 5 ? at.w * 64 + at.y : at.w * 64 - at.y; };
+    const bool clamps = d.clamps;
+    auto away = [clamps](float4 at, int side) { return side == 0 ? at.w - 1e-6f : clamps && side < 3 ? 1.f : side == 1 ? at.z : side == 2 ? at.w - at.z : side == 3 ? at.w * 64 + at.x : side == 4 ? at.w * 64 - at.x : side == 5 ? at.w * 64 + at.y : at.w * 64 - at.y; };
     for (int side = 0; side < 7 && count; side++) {
       bool cut = false;
       for (int k = 0; k < count; k++) cut |= !(away(poly[k].p, side) >= 0);
@@ -326,7 +365,26 @@ struct Assembler {
       count = m;
       for (int k = 0; k < count; k++) poly[k] = next[k];
     }
-    for (int k = 2; k < count; k++) add(v, poly[0], poly[k - 1], poly[k], front, primitive);
+    if (d.lines) {
+      for (int k = 0; k < count; k++) {
+        const Corner &one = poly[k], &two = poly[(k + 1) % count];
+        edge(v, one, two, front, primitive);
+      }
+      return;
+    }
+    for (int k = 2; k < count; k++) add(v, poly[0], poly[k - 1], poly[k], front, primitive, true);
+  }
+  // One side of a triangle that is drawn as an outline
+  void edge(const uint8_t *const v[3], const Corner &a, const Corner &b, bool front, uint32_t primitive) {
+    float2 s = screen(a.p).xy, e = screen(b.p).xy, way = e - s;
+    float2 side = __builtin_fabsf(way.x) > __builtin_fabsf(way.y) ? float2{0, .5f} : float2{.5f, 0};
+    Corner c[4] = {a, a, b, b};
+    for (int k = 0; k < 4; k++) {
+      float2 at = (k < 2 ? s : e) + (k & 1 ? side : -side);
+      const double *view = r.d.viewport;
+      c[k].p.x = (float)((at.x - view[0]) * 2 / view[2] - 1) * c[k].p.w, c[k].p.y = (float)(1 - (at.y - view[1]) * 2 / view[3]) * c[k].p.w;
+    }
+    add(v, c[0], c[1], c[2], front, primitive, true), add(v, c[2], c[1], c[3], front, primitive, true);
   }
   // Points and lines are two triangles in screen space.
   void box(const uint8_t *a, const uint8_t *b, const float2 at[4], const float4 &pa, const float4 &pb, float size, uint32_t primitive) {
@@ -361,16 +419,58 @@ struct Assembler {
   }
 };
 
+}  // namespace
+void tm_attribute_value(uint32_t format, const uint8_t *p, float out[4]) {
+  int32_t *whole = (int32_t *)out;
+  out[0] = out[1] = out[2] = 0, out[3] = 1;
+  auto get = [&](auto zero, int n, float most) {
+    typedef decltype(zero) T;
+    T t[4];
+    memcpy(t, p, sizeof(T) * n);
+    if (most) for (int i = 0; i < n; i++) out[i] = metal::max((float)t[i] / most, -1.f);
+    else { whole[3] = 1; for (int i = 0; i < n; i++) whole[i] = (int32_t)t[i]; }
+  };
+  uint32_t v;
+  switch (format) {
+    case 1: case 2: case 3: return get(uint8_t(), format + 1, 0);
+    case 4: case 5: case 6: return get(int8_t(), format - 2, 0);
+    case 7: case 8: case 9: return get(uint8_t(), format - 5, 255);
+    case 10: case 11: case 12: return get(int8_t(), format - 8, 127);
+    case 13: case 14: case 15: return get(uint16_t(), format - 11, 0);
+    case 16: case 17: case 18: return get(int16_t(), format - 14, 0);
+    case 19: case 20: case 21: return get(uint16_t(), format - 17, 65535);
+    case 22: case 23: case 24: return get(int16_t(), format - 20, 32767);
+    case 25: case 26: case 27: { uint16_t h[4]; memcpy(h, p, (format - 23) * 2); for (uint32_t i = 0; i < format - 23; i++) out[i] = metal::tm_from_half(h[i]); return; }
+    case 28: case 29: case 30: case 31: memcpy(out, p, (format - 27) * 4); return;
+    case 32: case 33: case 34: case 35: return get(int32_t(), format - 31, 0);
+    case 36: case 37: case 38: case 39: return get(uint32_t(), format - 35, 0);
+    case 40: memcpy(&v, p, 4); for (int i = 0; i < 4; i++) { int bits = i == 3 ? 2 : 10; int32_t n = (int32_t)(v << (32 - i * 10 - bits)) >> (32 - bits); out[i] = metal::max(n / (i == 3 ? 1.f : 511.f), -1.f); } return;
+    case 41: memcpy(&v, p, 4); for (int i = 0; i < 4; i++) out[i] = i == 3 ? (v >> 30) / 3.f : (v >> i * 10 & 1023) / 1023.f; return;
+    case 42: for (int i = 0; i < 4; i++) out[i == 3 ? 3 : 2 - i] = p[i] / 255.f; return;
+    case 45: return get(uint8_t(), 1, 0);
+    case 46: return get(int8_t(), 1, 0);
+    case 47: return get(uint8_t(), 1, 255);
+    case 48: return get(int8_t(), 1, 127);
+    case 49: return get(uint16_t(), 1, 0);
+    case 50: return get(int16_t(), 1, 0);
+    case 51: return get(uint16_t(), 1, 65535);
+    case 52: return get(int16_t(), 1, 32767);
+    case 53: { uint16_t h; memcpy(&h, p, 2); out[0] = metal::tm_from_half(h); return; }
+    case 54: case 55: { float4 c = metal::tm_load(p, format == 54 ? 92 : 93, 0); memcpy(out, &c, 16); return; }
+  }
+}
+namespace {
 void Attributes(const TMDraw *d, TMArguments &a, uint32_t vertex, uint32_t instance, float (*out)[4]) {
   for (int i = 0; i < TMBuffers; i++) {
     const auto &at = d->attributes[i];
     if (!at.used) continue;
-    out[i][0] = out[i][1] = out[i][2] = 0, out[i][3] = 1;
     a.vertices[i] = out[i];
+    out[i][0] = out[i][1] = out[i][2] = 0, out[i][3] = 1;
     const uint8_t *p = (const uint8_t *)a.buffers[at.buffer];
     if (!p) continue;
-    uint32_t n = at.step == 0 ? 0 : at.step == 2 ? instance / Max(at.rate, 1u) : vertex;
-    memcpy(out[i], p + (size_t)n * at.stride + at.offset, at.floats * 4);
+    uint32_t n = at.step == 0 ? 0 : at.step == 2 ? d->instanceStart + instance / Max(at.rate, 1u) : vertex;
+    p += (size_t)n * at.stride + at.offset;
+    if (at.format >= 28 && at.format <= 31) memcpy(out[i], p, (at.format - 27) * 4); else tm_attribute_value(at.format, p, out[i]);
   }
 }
 
@@ -407,7 +507,7 @@ void RunFibers(void (*body)(void *, uint32_t), void *context, uint32_t count) {
 }  // namespace
 
 void tm_draw(const TMDraw *d, const uint32_t *indices, uint32_t start, uint32_t count, uint32_t instances) {
-  if (!count || !d->vertex || d->vertex->position < 0 || !d->samples || d->samples > TMSamples) return;
+  if (!count || !d->vertex || !d->samples || d->samples > TMSamples) return;
   uint32_t first = start, n = count, size = Max(d->vertex->resultSize, 16u);
   if (indices) {
     uint32_t lo = UINT32_MAX, hi = 0;
@@ -425,12 +525,14 @@ void tm_draw(const TMDraw *d, const uint32_t *indices, uint32_t start, uint32_t 
     Parallel(n > 1024 ? (n + piece - 1) / piece : 1, [&](uint32_t k) {
       uint32_t a = n > 1024 ? k * piece : 0, b = n > 1024 ? Min(n, a + piece) : n;
       TMArguments given = *d->vertexArguments;
+      given.vertexBase = d->vertexStart, given.instanceBase = d->instanceStart;
       float set[TMBuffers][4];
       for (uint32_t i = a; i < b; i++) {
         Attributes(d, given, first + i, instance, set);
-        d->vertex->vertex(&given, first + i, instance, results + (size_t)size * i);
+        d->vertex->vertex(&given, first + i, d->instanceStart + instance, results + (size_t)size * i);
       }
     });
+    if (d->vertex->position < 0) continue;  // it only writes to buffers
     auto v = [&](uint32_t i) { return results + (size_t)size * (indices ? indices[i] - first : i); };
     switch (d->primitive) {
       case 0: for (uint32_t i = 0; i < count; i++) all.point(v(i), i); break;
@@ -464,15 +566,30 @@ void tm_dispatch(const TMFunction *f, TMArguments *a, const uint32_t groups[3], 
   });
 }
 
+void tm_row(const TMTexture *t, uint32_t l, uint32_t x, uint32_t y, float *rgba, uint32_t n, int write) {
+  uint8_t *row = t->bytes[l] + (size_t)y * t->stride[l]; float4 c;
+  if (write) for (uint32_t i = 0; i < n; i++) memcpy(&c, rgba + i * 4, 16), metal::tm_store(row, t->format, x + i, c);
+  else for (uint32_t i = 0; i < n; i++) c = metal::tm_load(row, t->format, x + i), memcpy(rgba + i * 4, &c, 16);
+}
+
 void tm_mipmap(const TMTexture *t, uint32_t l) {
-  Parallel((t->height[l + 1] + 15) / 16, [&](uint32_t band) {
-    for (uint32_t y = band * 16; y < Min(band * 16 + 16, t->height[l + 1]); y++) for (uint32_t x = 0; x < t->width[l + 1]; x++) {
-      uint32_t x0 = Min(x * 2, t->width[l] - 1), x1 = Min(x * 2 + 1, t->width[l] - 1), y0 = Min(y * 2, t->height[l] - 1), y1 = Min(y * 2 + 1, t->height[l] - 1);
-      const uint8_t *a = t->bytes[l] + y0 * t->stride[l], *b = t->bytes[l] + y1 * t->stride[l];
-      float4 c = metal::tm_load(a, t->format, x0) + metal::tm_load(a, t->format, x1) + metal::tm_load(b, t->format, x0) + metal::tm_load(b, t->format, x1);
-      metal::tm_store(t->bytes[l + 1] + y * t->stride[l + 1], t->format, x, c * .25f);
-    }
-  });
+  const uint32_t w = t->width[l], h = t->height[l], deep = t->volume ? Max(1u, t->depth >> l) : 1, planes = t->volume ? Max(1u, t->depth >> (l + 1)) : 1;
+  for (uint32_t z = 0; z < planes; z++) {
+    const uint8_t *from[2] = {t->bytes[l] + (size_t)Min(z * 2, deep - 1) * h * t->stride[l], t->bytes[l] + (size_t)Min(z * 2 + 1, deep - 1) * h * t->stride[l]};
+    uint8_t *to = t->bytes[l + 1] + (size_t)z * t->height[l + 1] * t->stride[l + 1];
+    const int both = deep > 1 ? 2 : 1;
+    Parallel((t->height[l + 1] + 15) / 16, [&](uint32_t band) {
+      for (uint32_t y = band * 16; y < Min(band * 16 + 16, t->height[l + 1]); y++) for (uint32_t x = 0; x < t->width[l + 1]; x++) {
+        uint32_t x0 = Min(x * 2, w - 1), x1 = Min(x * 2 + 1, w - 1), y0 = Min(y * 2, h - 1), y1 = Min(y * 2 + 1, h - 1);
+        float4 c = 0;
+        for (int k = 0; k < both; k++) {
+          const uint8_t *a = from[k] + y0 * t->stride[l], *b = from[k] + y1 * t->stride[l];
+          c += metal::tm_load(a, t->format, x0) + metal::tm_load(a, t->format, x1) + metal::tm_load(b, t->format, x0) + metal::tm_load(b, t->format, x1);
+        }
+        metal::tm_store(to + y * t->stride[l + 1], t->format, x, c * (.25f / both));
+      }
+    });
+  }
 }
 void tm_resolve(const TMTexture *planes, uint32_t samples, const TMTexture *out, uint32_t l) {
   uint32_t w = Min(planes->width[0], out->width[l]), h = Min(planes->height[0], out->height[l]);

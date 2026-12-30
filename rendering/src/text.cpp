@@ -263,6 +263,7 @@ static bool is_rtl(const std::u16string &text, int64_t from, int64_t to, SrTextD
 // for that direction, not because its letters are Arabic or Hebrew.
 static SrTextAlign aligned(SrTextAlign a, SrTextDirection d) { return a == SR_ALIGN_NATURAL && d == SR_DIRECTION_NATURAL ? SR_ALIGN_LEFT : a; }
 
+constexpr float kOutlined = 1000;
 Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl, int max_lines, const std::map<int64_t, double> &tabs, Tail tail) const {
     Piece piece;
     piece.start = from; piece.end = to; piece.rtl = rtl;
@@ -276,7 +277,8 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
     if (max_lines > 0) ps.setMaxLines(max_lines);
 
     std::vector<tl::TextStyle> styles;
-    for (auto &r : runs) {
+    for (size_t i = 0; i < runs.size(); i++) {
+        const Run &r = runs[i];
         tl::TextStyle s;
         s.setFontFamilies({fonts::exact_family(r.font->face)});
         s.setFontStyle(r.font->typeface->fontStyle());
@@ -290,6 +292,8 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
         fg.setAntiAlias(true);
         fg.setColor4f(sk(r.a.color));
         s.setColor(sk(r.a.color).toSkColor());
+        // Filled letters don't use the miter limit, so it tells the painter which run has an outline.
+        if (r.a.stroke_width) fg.setStrokeMiter(kOutlined + (float)i);
         s.setForegroundPaint(fg);
         if (r.a.background.a > 0) { SkPaint bg; bg.setColor4f(sk(r.a.background)); s.setBackgroundPaint(bg); }
         if (r.a.underline || r.a.strikethrough) {
@@ -935,7 +939,17 @@ class Painter : public tl::ParagraphPainter {
 public:
     Painter(SkCanvas *c, const SrTextLayout *l, const Piece &p, float alpha) : c_(c), l_(l), p_(p), alpha_(alpha) {}
     void drawTextBlob(const sk_sp<SkTextBlob> &b, float x, float y, const SkPaintOrID &p) override {
-        c_->drawTextBlob(b, x, baseline(y) + lowered(*b), faded(std::get<SkPaint>(p)));
+        SkPaint paint = std::get<SkPaint>(p);
+        const float at = baseline(y) + lowered(*b);
+        const size_t run = (size_t)std::max(0.f, paint.getStrokeMiter() - kOutlined);
+        if (paint.getStrokeMiter() < kOutlined || run >= l_->runs.size()) { c_->drawTextBlob(b, x, at, faded(paint)); return; }
+        const Run &r = l_->runs[run];
+        paint.setStrokeMiter(10);
+        if (r.a.stroke_width < 0) c_->drawTextBlob(b, x, at, faded(paint));
+        paint.setStroke(true);
+        paint.setStrokeWidth((float)(std::fabs(r.a.stroke_width) / 100 * r.font->size));
+        if (r.a.stroke_color.a > 0) paint.setColor4f(sk(r.a.stroke_color));
+        c_->drawTextBlob(b, x, at, faded(paint));
     }
     void drawTextShadow(const sk_sp<SkTextBlob> &b, float x, float y, SkColor color, float sigma) override {
         SkPaint p;

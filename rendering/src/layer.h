@@ -44,6 +44,7 @@ struct SrLayer : SrObject {
     SkPath path, shadow_path;
     bool has_shadow_path = false;
     Ref<SrLayer> mask;
+    Ref<SrImage> blur_mask;  // how wide the layer's blurs are
     SrLayer *portal = nullptr;  // a layer drawn again inside this one; not kept alive
     int portal_flags = 0;
     std::vector<SrLayer *> shown_in;  // the layers this one is the portal of

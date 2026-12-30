@@ -430,7 +430,6 @@ struct EdgesPage: View {
         VStack(spacing: 10) {
             box("scene", .red).scenePadding(.horizontal)
             box("scene minimum", .orange).scenePadding(.minimum, edges: .horizontal)
-            box("scene bar", .yellow).scenePadding(.navigationBar, edges: .horizontal)
             box("scene vertical", .green).scenePadding(.vertical).background(.gray.opacity(0.2))
             box("padding", .blue).padding(.horizontal)
             box("safe area", .purple).safeAreaPadding(.horizontal)
