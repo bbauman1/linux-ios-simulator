@@ -1,3 +1,4 @@
+import FoundationAdditions
 import SwiftUI
 import UIKit
 
@@ -36,6 +37,16 @@ final class Full: NSObject, Watcher {
 }
 final class Empty: NSObject, Watcher { func needed() {} }
 
+// A private class in a generic type stays private: its initializer takes another private type
+struct Pipe<Value> {
+    final class Stage<Next> {
+        private typealias Made = (Value) -> Next
+        private final class Inner: NSObject { let made: Made; init(made: @escaping Made) { self.made = made } }
+        private final class Other<T>: NSObject { let made: Made; init(made: @escaping Made) { self.made = made } }
+        func run(_ v: Value, _ f: @escaping (Value) -> Next) -> [Next] { [Inner(made: f).made(v), Other<Int>(made: f).made(v)] }
+    }
+}
+
 class Card: UIView { let id = 4 }
 extension Card {
     override var description: String { "card \(id) " + (super.description.isEmpty ? "" : "ok") }
@@ -43,6 +54,29 @@ extension Card {
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { point.x > 5 ? nil : super.hitTest(point, with: event) }
     override var intrinsicContentSize: CGSize { CGSize(width: 9, height: 9) }
     override class var layerClass: AnyClass { CAGradientLayer.self }
+}
+final class Ace: Card {}
+extension Ace {
+    override func isEqual(_ object: Any?) -> Bool { object is Ace }
+#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+    override func touchesBegan(with event: NSEvent) {}
+#endif
+}
+#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+extension Ace { override func touchesEnded(with event: NSEvent) {} }
+#endif
+// Formatters that read text their own way
+class Cents: NumberFormatter {
+    override func getObjectValue(_ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String, range rangep: UnsafeMutablePointer<NSRange>?) throws { obj?.pointee = NSNumber(value: (Double(string) ?? 0) / 100) }
+}
+class Yes: Formatter {
+    override func string(for obj: Any?) -> String? { obj as? Bool == true ? "yes" : "no" }
+    override func getObjectValue(_ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String, errorDescription error: AutoreleasingUnsafeMutablePointer<NSString?>?) -> Bool { obj?.pointee = NSNumber(value: string == "yes"); return !string.isEmpty }
+}
+// Prepared for a container, as chart libraries do
+class Slice: UIAccessibilityElement {
+    weak var chart: UIView?
+    override init(accessibilityContainer container: Any) { chart = container as? UIView; super.init(accessibilityContainer: container) }
 }
 public class Info: NSObject {}
 public extension Info { override var debugDescription: String { "info!" } }
@@ -96,6 +130,13 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check((make() as NSError).code, 3)
         check(ProcessInfo().processName.isEmpty, false)
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
+        check(Card().isEqual(Ace()), true); check(Ace().isEqual(Card()), false)
+        check((Cents() as Formatter as? any FoundationAdditions._TextReading)?._read("250") as? Double ?? 0, 2.5)
+        check((Yes() as Formatter as? any FoundationAdditions._TextReading)?._read("yes") as? Bool ?? false, true); check(Yes()._read("") == nil, true)
+        let card = Card(); check(Slice(accessibilityContainer: card).chart === card, true)
+        let still = CALayer(); still.actions = ["position": NSNull()]; check(still.actions?["position"] is NSNull, true)
+        check(CATransform3DIsIdentity(CATransform3D(m11: 1, m12: 0, m13: 0, m14: 0, m21: 0, m22: 1, m23: 0, m24: 0, m31: 0, m32: 0, m33: 1, m34: 0, m41: 0, m42: 0, m43: 0, m44: 1)), true)
+        check(Pipe<Int>.Stage<String>().run(4) { "\($0)" }, ["4", "4"])
         // Work on a thread of its own, from a class of the main actor
         let page = Loader(); page.go(); for _ in 0..<100 where page.log.count < 2 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
         check(page.log, ["background", "main 7"])

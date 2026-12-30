@@ -52,7 +52,7 @@ for another compiler.
 | GameplayKit | Random sources and distributions, state machines, minmax and Monte Carlo opponents, graphs with path finding, entities and components | Agents, obstacle graphs, rule systems, decision trees, noise. A seed gives the same numbers in every run, but not Apple's |
 | CloudKit | Containers, records, assets, zones, queries, changes with tokens, the operations, conflicts and partial errors, on a store in a file. See `SIM_ICLOUD` below | Sharing, `CKSyncEngine`, pushes for subscriptions, syncing between machines, searching a record's text (`self CONTAINS`), distances in queries |
 | MultipeerConnectivity | Apps on one machine find each other, connect in groups, and send messages and files. `MCBrowserViewController` and `MCAdvertiserAssistant` | Streams between peers, encryption, certificates, other machines |
-| CoreML | `MLMultiArray`, feature values and providers | Models: loading one throws. `VNCoreMLRequest` in Vision is there in name |
+| CoreML | `MLMultiArray`, feature values and providers. Models made of linear and logistic regressions, trees, scalers, encoders and pipelines run | Neural networks and models that take pictures: loading one throws. `VNCoreMLRequest` in Vision is there in name |
 | TipKit | Tips with rules, parameters and events, how often and how long they show, what a store on disk remembers, `TipView`, `.popoverTip`, `TipGroup`, `TipUIPopoverViewController`, `TipUIView` | Sharing between devices. `MiniTipViewStyle`'s look is from memory |
 | ActivityKit | Starting, changing and ending Live Activities, their updates | Showing them, pushes |
 | CallKit | Providers, transactions, call observers and the audio session's turns | The system's call screen: nothing rings, the app answers from its own screen |
@@ -78,11 +78,16 @@ for another compiler.
 | WebKit | `WKWebView` on headless Chromium: loading pages, HTML, data and files, both delegates, scripts and messages both ways, scheme handlers, cookies, history, observing, snapshots, PDF, find, touches, scrolling and typing | Downloads, content rules, menus of `<select>`, link previews, content worlds of their own, SwiftUI's `WebView`. Pages look as Chromium draws them, not as Safari does |
 | QuickLook | `QLPreviewController` and `.quickLookPreview` for images and plain text; other files show name and size | PDF and Office files, editing |
 | MessageUI | `canSendMail()` and `canSendText()` are false, as on a new simulator. Shown anyway, the pages list the draft and can be cancelled | Sending |
-| CoreMedia | `CMTime`, `CMTimeRange` and their functions, names of formats | Sample buffers |
+| CoreMedia | `CMTime`, `CMTimeRange` and their functions, block buffers, sample buffers, format descriptions of sound, pictures and H.264, attachments | Synchronizing clocks, buffer queues |
+| CoreVideo, VideoToolbox | Pixel buffers in memory (BGRA, RGBA, ARGB, 4:2:0, gray and more), pools, attachments; pictures from buffers, scaling, turning and changing the format. Core Image, Vision and Core ML take them | Textures for Metal. Compressing and decompressing video: only JPEG works |
 | AVFoundation | Players, queues and loopers that show real frames in `AVPlayerLayer`, assets with tracks and metadata, resource loaders, thumbnails, export, audio sessions, audio players that keep time, speech that goes through the words. Files are read with `ffmpeg` | Sound, cameras and microphones (as in Apple's simulator, apps find no camera), compositions, `AVAudioEngine`, readers and writers |
 | AVFAudio, CoreAudioTypes | The audio engine: formats, buffers, conversion, WAV files, player nodes that keep time without sound, taps. The microphone hears silence | Sound, effects, other files, offline rendering |
 | Speech | `SFSpeechRecognizer` and iOS 26's `SpeechAnalyzer` hear `SIM_SPEECH`, word by word | Understanding speech: without `SIM_SPEECH` it is not available |
 | EventKit | Calendars, events with repetition, reminders, saving in batches, access levels, in a file of the app | Sharing between apps, attendees, moving single days of a repeating event inside its row, EventKitUI |
+| EventKitUI | An event's page, the form that adds and changes one, with repeating, alerts and calendars, and the list of calendars to choose from | People to invite, time zones, custom repeating |
+| CoreLocationUI | `CLLocationButton` and SwiftUI's `LocationButton`; a tap asks as CoreLocation does | Access that ends when the app is left |
+| QuickLookThumbnailing | Pictures of images, PDFs and text, and a sheet of paper with the extension for all others | Films, and thumbnail extensions |
+| Spatial | Points, sizes, boxes, rays, rotations, affine and projective transforms and poses, for `Double` and `Float` | `CoordinateSpace3D` and conversions between views |
 | HealthKit | Units, samples, workouts and their builder, permissions, every kind of query with updates, statistics by interval, the async queries, in a file of the app | Characteristics (nothing is set), activity summaries, routes, clinical records, live workouts, waking the app |
 | JavaScriptCore | Contexts, values, Swift functions as JavaScript functions, promises, exceptions, on [QuickJS](https://github.com/quickjs-ng/quickjs) | `JSExport` members, the C API, `Intl`, Safari's exact error texts, blocks cast to `AnyObject` |
 | GameController | Controllers made by the app, and their events; no hardware is connected | Real controllers, keyboards and mice |
@@ -99,6 +104,7 @@ for another compiler.
 | Symbols | Every SF Symbols effect and its options, as values | Playing them, which is up to SwiftUI and UIKit: read `configuration` |
 | ObjectiveC | Associated objects, names and parents of classes | Methods: looking one up finds nothing, so apps that swap methods leave them alone |
 | MachO | The list of loaded images | Everything about the Mach-O file format |
+| The 77 frameworks in `scripts/services.txt` that this table doesn't name | Their names, so that apps build. See [Frameworks for things that are not here](#frameworks-for-things-that-are-not-here) | What they do on a device |
 | SQLite3, zlib, libxml2 | The system's libraries under Apple's module names. libxml2 needs `libxml2-dev` when these are built | |
 
 ## Worth knowing
@@ -208,3 +214,14 @@ for another compiler.
 [swift-crypto](https://github.com/apple/swift-crypto) 5.4.0 (Apache 2.0), which contains BoringSSL (Apache 2.0 and others, see its
 LICENSE) and XKCP. `scripts/crypto.sh` fetches it at a pinned commit. CryptoKit is swift-crypto's own source, compiled under
 that name. CommonCrypto and Security link BoringSSL for ciphers, certificates and keys, with its symbols hidden.
+
+## Frameworks for things that are not here
+
+NFC, augmented reality, HomeKit, CarPlay, Screen Time, WeatherKit and others need a sensor, a service of Apple or another device. `scripts/services.txt` lists them. Their files were made from the names in Apple's public documentation, and then changed by hand where an app waits for an answer. They follow these rules:
+
+- `isSupported`, `isAvailable` and the like are false, lists are empty, and permissions are not determined.
+- A function that throws, or that ends with an error, does so with `CocoaError(.featureUnsupported)`, or with the framework's own error where an app looks for it: an `ARSession` fails with `unsupportedConfiguration`, an NFC session with `readerErrorUnsupportedFeature`.
+- Homes and rooms in HomeKit, and VPN settings in NetworkExtension, are kept while the app runs.
+- A few functions have nothing to give back. They stop the app and say which one it was.
+
+Some details are guesses, because the documentation doesn't say them: the raw values of enumerations and options follow the order in which it lists the cases, and the values of string constants are their names. A new framework goes on a line of `scripts/services.txt`. The modules of one line build at the same time and may use those of the lines before.

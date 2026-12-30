@@ -1,0 +1,5 @@
+{
+  "scenarios": [
+    { "steps": [{ "shot": "shop" }, { "swipe": [400, 320, 400, 80] }, { "wait": 2 }, { "shot": "grid-scrolled" }] }
+  ]
+}

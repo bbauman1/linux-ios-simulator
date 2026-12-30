@@ -86,6 +86,36 @@ import Testing
         }
     }
 
+    /// An app finds its own icon through Info.plist, also when it was made in Icon Composer.
+    @Test func appIconsAreListedAndDrawn() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("icon-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged(#"{"images": [{"idiom": "universal", "platform": "ios", "size": "1024x1024", "filename": "a.png"}]}"#,
+                                 to: folder + "/A.xcassets/Blue.appiconset/Contents.json")
+        try Files.writeIfChanged("", to: folder + "/A.xcassets/Blue.appiconset/a.png")
+        try Files.writeIfChanged(#"{"images": [{"idiom": "universal", "platform": "ios", "size": "1024x1024"}]}"#,
+                                 to: folder + "/A.xcassets/Empty.appiconset/Contents.json")
+        try Files.writeIfChanged(#"{"fill": {"solid": "srgb:1.0,0.0,0.0,1.0"}, "groups": [{"layers": [{"image-name": "dot.svg"}]}]}"#,
+                                 to: folder + "/App.icon/icon.json")
+        try Files.writeIfChanged(#"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 20"><rect width="10" height="20"/></svg>"#,
+                                 to: folder + "/App.icon/Assets/dot.svg")
+        let catalogs = [folder + "/A.xcassets", folder + "/App.icon"]
+        func icons(_ main: String, _ others: [String]?) throws -> [String: Any] {
+            try #require(InfoPlistSpec.iconKeys(in: catalogs, main: main, others: others)["CFBundleIcons"]?.plist as? [String: Any])
+        }
+        let entry = try #require(icons("App", [])["CFBundlePrimaryIcon"] as? [String: Any])
+        #expect(entry["CFBundleIconFiles"] as? [String] == ["App60x60"] && entry["CFBundleIconName"] as? String == "App")
+        #expect(try (icons("App", nil)["CFBundleAlternateIcons"] as? [String: Any])?.keys.sorted() == ["Blue"])
+        #expect(InfoPlistSpec.iconKeys(in: catalogs, main: "Empty", others: []).isEmpty)
+
+        try Files.writeIfChanged(jsonText(AssetSpec(catalogs: catalogs)), to: folder + "/spec.json")
+        try ToolSteps.assets(spec: folder + "/spec.json", output: folder + "/out")
+        let index = try #require(FileManager.default.contents(atPath: folder + "/out/index.json"))
+        let icon = try #require(JSONDecoder().decode(CompiledAssets.self, from: index).appIcons["App"]?.renditions.first)
+        let png = try #require(FileManager.default.contents(atPath: folder + "/out/" + icon.file))
+        #expect(png[16...23].elementsEqual([0, 0, 4, 0, 0, 0, 4, 0]))  // width and height
+    }
+
     @Test func importsAreRecognised() {
         #expect(ImportReport.swiftImport("@testable import UIKit.UIApplication // x") == "UIKit")
         #expect(ImportReport.swiftImport("public import struct Foundation.URL") == "Foundation")
