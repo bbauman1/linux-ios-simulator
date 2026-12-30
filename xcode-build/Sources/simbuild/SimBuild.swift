@@ -199,7 +199,7 @@ struct PlanningOptions: ParsableArguments {
             }
             return try (found.launchTarget.map { [$0] } ?? found.buildTargets).map { try graph.target(named: $0).id }
         }
-        let applications = graph.allTargets.filter { $0.kind == .application }
+        let applications = graph.startingApps
         if applications.count == 1 { return [applications[0].id] }
         // The app named like its project, as with a second one for a car's screen beside it.
         func plain(_ s: String) -> String { String(s.lowercased().filter { $0.isLetter || $0.isNumber }) }
@@ -298,7 +298,7 @@ struct Run: ParsableCommand {
 
     func run() throws {
         let (plan, folder, toolchain) = try options.build(quiet: true)
-        var apps = plan.products.filter { $0.kind == .application }
+        var apps = plan.startingApps
         // --target can name an app's widgets or share extension. They run with the app's home folder: its identifier is the first part of theirs.
         if apps.isEmpty {
             apps = plan.products.filter { $0.kind == .appExtension && $0.showsItself == true }.map {

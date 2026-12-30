@@ -21,6 +21,11 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
   @MainActor static func formatters() {
     let us = Locale(identifier: "en_US")
     var calendar = Calendar(identifier: .gregorian); calendar.locale = us; calendar.timeZone = TimeZone(identifier: "UTC")!
+    // The rewriter gives apps this under Apple's name, Date.ComponentsFormatStyle
+    let begin = Date(timeIntervalSinceReferenceDate: 0), later = begin ..< begin + 7800
+    same(Date._ComponentsFormatStyle(style: .narrow, locale: us, fields: [.minute]).format(begin ..< begin + 480), "8m", "minutes")
+    same(Date._ComponentsFormatStyle(style: .wide, locale: us).format(later), "2 hours, 10 minutes", "wide"); same(Date._ComponentsFormatStyle(style: .abbreviated, locale: us).format(later), "2 hr, 10 min", "abbreviated")
+    same(UnitTemperature(forLocale: us).symbol + UnitTemperature(forLocale: Locale(identifier: "de_DE")).symbol, "°F°C", "a place's unit")
     func duration(_ seconds: TimeInterval, _ style: DateComponentsFormatter.UnitsStyle, _ units: NSCalendar.Unit = [.hour, .minute, .second], _ change: (DateComponentsFormatter) -> Void = { _ in }) -> String? {
       let formatter = DateComponentsFormatter(); formatter.calendar = calendar; formatter.unitsStyle = style; formatter.allowedUnits = units; change(formatter)
       return formatter.string(from: seconds)
@@ -71,7 +76,10 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     let elsewhere: Bundle? = nil
     same(LocalizedStringResource(.init("Hi"), table: nil, bundle: elsewhere ?? .main, comment: nil).key, "Hi", "resource in a bundle")
     same(String(localized: "\(UInt64(7), specifier: "%03llu") \(Float(1.5), specifier: "%.2f")"), "007 1.50", "numbers with a format of their own")
-    same(URLError(URLError.Code(rawValue: NSURLErrorTimedOut)).code, .timedOut, "code from a number"); same(URLError.Code(rawValue: 7), .unknown, "unknown code")
+    same(URLError(URLError.Code(rawValue: NSURLErrorTimedOut)).code, .timedOut, "code from a number")
+    #if !SIM_OBJC_RUNTIME  // Swift for Linux has a list of codes. Apple's keep any number.
+    same(URLError.Code(rawValue: 7), .unknown, "unknown code")
+    #endif
     var before: NSString?
     check(Scanner(string: "ab<c").scanUpTo("<", into: &before), "scan up to"); same(before, "ab", "text before")
     let object: NSObject = NSString(string: "text"); same(String(format: "%@ %@", object, NSNumber(value: 3)), "text 3", "objects in a format")
