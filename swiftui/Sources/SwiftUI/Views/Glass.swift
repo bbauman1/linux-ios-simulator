@@ -456,14 +456,14 @@ struct GlassTabBar: View {
     /// The search tab, if it has its own button.
     private var searchButton: Int? { edge.activatesSearch ? labels.firstIndex(where: \.isSearch) : nil }
     private func searchIcon(_ index: Int, isShown: Bool) -> some View {
-        ZStack { labels[index].label }.environment(\.isTabLabel, true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).font(.system(size: 18, weight: .medium)).imageScale(.large)
+        TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
             .foregroundStyle(Color.primary).opacity(isShown ? 1 : 0)
     }
     private var hasSmallSearch: Bool { labels.indices.contains { labels[$0].isSearch && $0 != current } }
     /// What is left of a tab in the small bar.
     @ViewBuilder private func circle(_ index: Int, isSelected: Bool, isSmall: Bool, hasGlass: Bool, action: @escaping @MainActor () -> Void) -> some View {
         if labels.indices.contains(index) {
-            ZStack { labels[index].label }.environment(\.isTabLabel, true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).font(.system(size: 18, weight: isSelected ? .semibold : .medium)).imageScale(.large)
+            TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).fontWeight(isSelected ? .semibold : nil)
                 .blur(radius: isSmall ? 0 : 8).opacity(isSmall ? 1 : 0)
                 .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
                 .frame(width: Self.small, height: Self.small).contentShape(Circle())

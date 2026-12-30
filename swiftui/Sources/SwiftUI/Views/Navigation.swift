@@ -1044,8 +1044,8 @@ struct TabItemKey: PreferenceKey {
 }
 extension View {
     nonisolated public func tabItem<V: View>(@ViewBuilder _ label: () -> V) -> some View {
-        let label = AnyView(label())
-        return Single(content: self).preference(key: TabItemKey.self, value: [.init(label: label)])
+        let label = label(), content = (label as? any StackedContent)?.stacked ?? AnyView(label)
+        return Single(content: self).preference(key: TabItemKey.self, value: [.init(label: content)])
     }
 }
 public struct TabView<SelectionValue: Hashable, Content: View>: View {
@@ -1151,8 +1151,27 @@ private struct TabBarEdgeKey: EnvironmentKey { static var defaultValue: TabBarEd
 extension EnvironmentValues { var tabBarEdge: TabBarEdge? { get { self[TabBarEdgeKey.self] } set { self[TabBarEdgeKey.self] = newValue } } }
 struct TabLabel: View {
     let content: AnyView
-    var body: some View { ZStack(alignment: .top) { content }.environment(\.isTabLabel, true).font(.system(size: 10, weight: .medium)) }
+    var iconOnly = false
+    @Environment(\.usesGlass) private var usesGlass
+    var body: some View {
+        // A picture and a text on their own go where those of a `Label` go, whatever their order.
+        ChildrenReader(content) { children in
+            if children.count > 1, let icon = children.first(where: \.traits.isImage) {
+                if iconOnly { icon } else {
+                    ZStack(alignment: .top) {
+                        icon.frame(height: usesGlass ? 48 : 38).accessibilityHidden(true)
+                        if let title = children.first(where: { !$0.traits.isImage }) { title.padding(.top, usesGlass ? 39 + 1 / 3 : 36) }
+                    }
+                }
+            } else { ZStack(alignment: iconOnly ? .center : .top) { ForEach(children) { $0 } } }
+        }
+        .environment(\.isTabLabel, true).font(iconOnly ? .system(size: 18, weight: .medium) : .system(size: 10, weight: .medium))
+    }
 }
+/// The items of a tab are read one by one, also from inside a stack.
+private protocol StackedContent { var stacked: AnyView { get } }
+extension VStack: StackedContent { nonisolated fileprivate var stacked: AnyView { AnyView(content) } }
+extension HStack: StackedContent { nonisolated fileprivate var stacked: AnyView { AnyView(content) } }
 private struct TabLabelKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isTabLabel: Bool { get { self[TabLabelKey.self] } set { self[TabLabelKey.self] = newValue } } }
 
