@@ -51,6 +51,14 @@
    "title": "Build more open source apps unedited",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95vVtcJjeHBU3dA7Jdg8QvL)_\n\nOpen source apps that nobody had tried here before were built unedited, and what stopped them is fixed.\n\n- **Core ML.** `MLTensor` and `MLShapedArray` calculate on the CPU, and a model can take and give tensors.\n- **What Apple's modules bring along.** Files that import only SwiftUI, or nothing, see UIKit's names where they would on Apple's systems. `<stdint.h>` brings `size_t` and `NULL`. Packages that ask `canImport(Darwin)` get the same answer in all files, which GRDB needs.\n- **Colors and views.** Named colors are equal to themselves, and a view that is replaced while on screen appears properly.\n- **Swift 5 apps.** Blocks of timers, notifications, operation queues and run loops that touch the main actor are warnings, as with Apple's Foundation, not errors.\n- **Vision's Swift requests**, such as `RecognizeTextRequest` and `DetectBarcodesRequest`.\n- **SwiftUI.** `reservedRegions` (always empty here), `toolbar(removing: .title)`, toolbar items with ids, row insets by edge, `lineHeight` (its sizes are guesses) and menus with a symbol.\n- **Language.** Apps start in the phone's language. Linux's Foundation always takes the first one in the bundle, so apps made in Japanese or Chinese came up in that, or without texts.\n- **Build settings.** Regular expressions between slashes work as in Xcode, `anyAppleOS` is known in version checks, and long expressions get more steps before the compiler gives up.\n- **App start.** A window counts as the key window while its first pages load, and scenes can keep activities to restore.\n- **Shapes** and drawn images can be made off the main thread.\n- **C++.** Projects that set `SWIFT_OBJC_INTEROP_MODE = objcxx` build with C++ interoperability.\n- **Names** in Foundation (searches by metadata, interface flags, error codes from numbers), file versions, class functions of the Objective-C runtime (which make nothing), MusicKit, FinanceKit, Core Haptics, AVKit, Security, UIKit and string catalogs.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r2GvZLYRi5JvbZWe6",
    "since": 1798673682.6007533
+  },
+  {
+   "pr": 1000068,
+   "branch": "telegram/live-pictures",
+   "sha": "2d45dec1e99e41e11a1b3645f2264ad9fcad4818",
+   "title": "Libraries built from source, pictures in shared memory, and a glass crash",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFound by using two large messaging apps that mix Swift and Objective-C.\n\n- **Libraries built from source** (`xcode-build`): some Swift packages offer a part only as a compiled `.xcframework` to download. If the download is blocked, or can't be converted, but the source is public, it can be built for Linux instead: `SIM_LIBRARIES` names a folder with `<target>/`, holding a static library and, where needed, `include/` with headers and a module map.\n- **Pictures in shared memory**: a layer shows an `IOSurface` as its contents and follows what Metal draws into it. Such layers stayed empty.\n- **Glass that goes away under a finger** no longer crashes: a touch that outlives its glass view is ignored.\n- **Microphone permission for Objective-C apps** follows `SIM_MICROPHONE`, as it does for Swift apps.\n\nTested with new unit tests for the library folder and the pictures in shared memory, beside the existing ones of `uikit` and `objc-frameworks`. In the app, a voice message can be recorded and sent.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
+   "since": 1798674044.377568
   }
  ],
  "refused": {
@@ -63,8 +71,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798674027.906602,
-  "beat": 1798674027.906602
+  "since": 1798674047.532581,
+  "beat": 1798674047.532581
  },
  "limit": 8,
  "runs": [
@@ -346,7 +354,7 @@
   1000055,
   1000044
  ],
- "last": 1000067,
+ "last": 1000068,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
