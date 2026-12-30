@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 341,
-   "branch": "compiler/interop",
-   "sha": "2fa5aa61de98fcc53794a1e3e94519b2a663d5cd",
-   "title": "Build every framework replacement with our own compiler, and fix class layout, overrides and predicates",
-   "since": 1798622850.3466442
-  },
-  {
    "pr": 342,
    "branch": "uikit-bridge/media",
    "sha": "fb372a0386dfbc81b0f6029ff66c0aae0e04c53a",
@@ -86,13 +79,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "cf1f49e1",
-  "prs": [
-   341
-  ],
-  "since": 1798625581.5726225,
-  "beat": 1798626045.8286965
- },
- "limit": 1
+ "test": null,
+ "limit": null
 }
