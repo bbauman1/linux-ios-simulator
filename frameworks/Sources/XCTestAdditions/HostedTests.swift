@@ -82,6 +82,7 @@ public enum XCTestHost {
       fflush(stdout)
       return nil
     }
+    if end == nil, let range = problem?.range(of: "exited with code [0-9]+", options: .regularExpression) { end = problem.map { String($0[range]) } }
     if let code = end?.split(separator: " ").last.flatMap({ Int32($0) }) { return code }
     print("error: The app \(end ?? "was lost: \(problem ?? "")") while its tests ran")
     fflush(stdout)

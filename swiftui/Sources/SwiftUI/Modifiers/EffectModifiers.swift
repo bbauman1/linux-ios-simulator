@@ -110,7 +110,7 @@ extension View {
         } else { self }
     }
     func testDetails(_ details: AccessibilityElement.Details) -> some View { accessible { $0.details = details } }
-    nonisolated public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> some View { accessible { $0.element = children.element } }
+    nonisolated public func accessibilityElement(children: AccessibilityChildBehavior = .ignore) -> some View { accessible { $0.element = children.element; $0.showsPartsToTests = true } }
     nonisolated public func accessibilityLabel(_ label: Text) -> some View { modifyItems { base, id, env in
         let string = label.resolve(in: env).string
         return EffectItem(base, id: id, env: env) { $0.accessibility = AccessibilityProperties(label: string) }

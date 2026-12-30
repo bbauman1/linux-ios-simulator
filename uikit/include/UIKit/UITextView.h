@@ -34,7 +34,6 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 - (BOOL)textView:(UITextView *)textView shouldInteractWithTextAttachment:(NSTextAttachment *)textAttachment inRange:(NSRange)characterRange interaction:(UITextItemInteraction)interaction;
 @end
 @interface UITextView : UIScrollView <UITextInput, UIContentSizeCategoryAdjusting>
-- (instancetype)initWithFrame:(CGRect)frame;
 - (instancetype)initWithFrame:(CGRect)frame textContainer:(nullable NSTextContainer *)textContainer;
 + (instancetype)textViewUsingTextLayoutManager:(BOOL)usingTextLayoutManager;
 @property(nullable, nonatomic, weak) id<UITextViewDelegate> delegate;

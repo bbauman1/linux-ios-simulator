@@ -1,7 +1,7 @@
 /// What Apple's simulator calls symbols without a label of their own. Read from its accessibility trees, except "Back" and "Remove", which are guesses.
 enum SpokenSymbols {
     private static let names: [String: String] = [
-        "arrow.up": "Up", "chevron.right": "Forward", "chevron.forward": "Forward", "chevron.left": "Back", "chevron.backward": "Back",
+        "arrow.up": "Up", "arrow.right": "Right", "list.bullet": "List", "square.and.pencil": "compose", "chevron.right": "Forward", "chevron.forward": "Forward", "chevron.left": "Back", "chevron.backward": "Back",
         "checkmark": "Selected", "ellipsis": "More", "magnifyingglass": "Search", "plus": "Add", "minus": "Remove", "xmark": "Close",
         "heart": "Love", "star": "Favorite", "square": "Square", "circle": "Circle", "trash": "Trash", "pencil": "Edit", "photo": "Photo",
         "gear": "Settings", "gearshape": "Settings", "bell": "Notifications", "person.crop.circle": "Account", "folder": "Move",

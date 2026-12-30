@@ -266,6 +266,8 @@ struct DrawingStep {
     var givesFrameToContent = false
     /// Where the app says that activating the element taps, for a view of a size.
     var activation: ((CGSize) -> CGPoint)?
+    /// UI tests see what an element was made of, also when the app joined or replaced it.
+    var showsPartsToTests = false
     /// The title of a control whose title isn't drawn. It goes in front of the names of the buttons inside.
     var title: String?
     /// Text fields: how much larger than the text the field looks. Nil reports what is drawn.
@@ -293,6 +295,8 @@ struct DrawingStep {
     public var activationPoint: CGPoint?
     /// A picture that the app gave no label. A button with a text is called only by the text.
     var isUnnamedImage = false
+    /// The identifier comes from something inside or from a symbol. One that the app gives to the whole wins.
+    var hasBorrowedIdentifier = false
     private enum CodingKeys: String, CodingKey { case role, label, identifier, value, frame, enabled, children }
     func scaled(_ x: Double, _ y: Double, around c: CGPoint) -> Self {
         var copy = self
@@ -308,8 +312,9 @@ struct DrawingStep {
             let type = one.details?.type
             switch one.role {
             case "button", "link", "radioButton":
-                // Only a row's button has its texts as elements of their own.
-                one.children = inRow ? forTests(withoutButtons(one.children), inRow: true) : []
+                // Outside of a row, a button with nothing but one text or picture is listed alone.
+                let parts = one.children.contains { !$0.children.isEmpty } || one.children.count > 1 || inRow ? one.children : []
+                one.children = forTests(withoutButtons(parts), inRow: inRow)
                 return one
             case "switch" where one.children.isEmpty:
                 // The row and the switch in it are both switches.
@@ -381,6 +386,8 @@ extension RenderNode {
             var image = element("image", label: drawing.label ?? drawing.spokenName ?? BundledName.split(symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name).name)
             if let part = drawing.outline { image.frame = [image.frame[0] + image.frame[2] * part.minX, image.frame[1] + image.frame[3] * part.minY, image.frame[2] * part.width, image.frame[3] * part.height] }
             image.isUnnamedImage = drawing.label == nil
+            // UI tests find a symbol by its own name too, and so a button that shows one.
+            if AccessibilityElement.isTested, drawing.label == nil { image.hasBorrowedIdentifier = true; image.identifier = symbol.name.hasPrefix(CustomSymbol.prefix) ? String(symbol.name.dropFirst()) : symbol.name }
             if drawing.label != "" { result.insert(image, at: 0) }
         case .image(.named(let name), let drawing): 
             var image = element("image", label: drawing.label ?? BundledName.split(name).name)
@@ -402,7 +409,7 @@ extension RenderNode {
             result[0].frame = [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) }
         }
         func joinedLabel() -> String? {
-            let named = properties.role == "button" ? result.filter { !$0.isUnnamedImage && $0.label != nil } : []
+            let named = properties.role == "button" || properties.showsPartsToTests ? result.filter { !$0.isUnnamedImage && $0.label != nil } : []
             let labels = (named.isEmpty ? result : named).compactMap(\.label)
             return labels.isEmpty ? nil : labels.joined(separator: ", ")
         }
@@ -415,13 +422,15 @@ extension RenderNode {
             var single = element(properties.role ?? "genericElement")
             if let m = properties.fieldMargins { area = CGRect(x: rect.minX - m.leading, y: rect.minY - m.top, width: rect.width + m.width, height: rect.height + m.height) }
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
+            if AccessibilityElement.isTested, properties.showsPartsToTests { single.children = result }
             result = [single]
         case .combineChildren:
-            let identifier = result.compactMap(\.identifier).first, parts = result
-            result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
-            if properties.identifier == nil { result[0].identifier = identifier }
+            let given = result.filter { !$0.isUnnamedImage }.compactMap(\.identifier), parts = result
+            let isText = AccessibilityElement.isTested && properties.showsPartsToTests && result.contains { $0.role == "staticText" }
+            result = [element(properties.role ?? (isText ? "staticText" : "genericElement"), label: joinedLabel(), value: result.compactMap(\.value).first)]
+            if properties.identifier == nil { result[0].identifier = given.isEmpty ? parts.compactMap(\.identifier).first : given.joined(separator: "-"); result[0].hasBorrowedIdentifier = true }
             // A test finds a button by the text in it too.
-            if AccessibilityElement.isTested, properties.role == "button" || properties.role == "link" { result[0].children = parts }
+            if AccessibilityElement.isTested, properties.showsPartsToTests || properties.role == "button" || properties.role == "link" { result[0].children = parts }
             // Apple counts what the content covers, before clipping.
             let drawn = contentFrame.offsetBy(dx: origin.x, dy: origin.y).union(rect)
             result[0].frame = [drawn.minX, drawn.minY, drawn.width, drawn.height].map { Double($0) }
@@ -448,8 +457,8 @@ extension RenderNode {
             if properties.element == .inherit, let role = properties.role { result[index].role = role }
             if let label = properties.label { result[index].label = label; result[index].isUnnamedImage = false }
             if let value = properties.value { result[index].value = value }
-            if let identifier = properties.identifier, result[index].identifier == nil {
-                result[index].identifier = identifier
+            if let identifier = properties.identifier, result[index].identifier == nil || result[index].hasBorrowedIdentifier {
+                result[index].identifier = identifier; result[index].hasBorrowedIdentifier = false
                 if result[index].role == "stepper", !AccessibilityElement.isTested { for j in result[index].children.indices { result[index].children[j].identifier = result[index].children[j].identifier.map { "\(identifier)-\($0)" } } }
             }
             if properties.isDisabled { result[index].enabled = false }
