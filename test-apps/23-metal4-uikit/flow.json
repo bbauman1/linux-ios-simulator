@@ -1,0 +1,6 @@
+{
+  "scenarios": [
+    { "args": ["-time", "0.5"], "steps": [{ "wait": 1 }, { "shot": "start" }] },
+    { "args": ["-time", "12"], "steps": [{ "wait": 1 }, { "shot": "playing" }] }
+  ]
+}

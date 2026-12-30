@@ -27,7 +27,7 @@ private final class Name: NSObject, MPSHandle {}
     let columns = one(MPSNNReduceColumnMax(device: device)); check(columns.width == 3 && columns.height == 1 && read(columns) == [4, 4, 2, 5, 8, 6], "most of each column"); check(read(one(MPSNNReduceColumnSum(device: device))) == [5, 3, 2, 7, 11, 6] && read(one(MPSNNReduceColumnMean(device: device))) == [2.5, 1.5, 1, 3.5, 5.5, 3] && read(one(MPSNNReduceColumnMin(device: device))) == [1, -1, 0, 2, 3, 0], "sum, mean and least of each column")
     let sum = MPSNNReduceFeatureChannelsSum(device: device); sum.weight = 2; check(read(one(sum)) == [0, 14, 6, 16, 4, 28] && one(sum).featureChannels == 1, "sum of the channels, with a weight")
     check(read(one(MPSNNReduceFeatureChannelsArgumentMax(device: device))) == [0, 1, 0, 0, 1, 0] && read(one(MPSNNReduceFeatureChannelsArgumentMin(device: device))) == [1, 0, 1, 0, 0, 1], "which channel is most and least")
-    let part = MPSNNReduceRowSum(device: device); part.clipRectSource = MTLRegion(origin: MTLOrigin(x: 1, y: 1, z: 0), size: MTLSize(width: 2, height: 1, depth: 1)); check(read(one(part)) == [8, 8], "only a part of the source")
+    let part = MPSNNReduceRowSum(device: device); part.clipRectSource = MTLRegion(origin: MTLOrigin(x: 1, y: 1, z: 0), size: MTLSize(width: 2, height: 1, depth: 1)); check(read(one(part)) == [8, 8, 0, 0], "only a part of the source")
 
     // Moving numbers
     let pad = MPSNNPad(device: device, paddingSizeBefore: .init(x: 1, y: 0, channel: 0), paddingSizeAfter: .init(x: 0, y: 1, channel: 1)); pad.edgeMode = .constant; pad.fillValue = 9
@@ -36,7 +36,7 @@ private final class Name: NSObject, MPSHandle {}
     let shaped = run { MPSNNReshape(device: device).encode(commandBuffer: $0, sourceImage: s, reshapedWidth: 1, reshapedHeight: 3, reshapedFeatureChannels: 4) }; check(shaped.width == 1 && shaped.height == 3 && shaped.featureChannels == 4 && read(shaped) == v, "another shape keeps the order")
     let slice = MPSNNSlice(device: device); slice.sourceFeatureChannelOffset = 1; slice.offset = MPSOffset(x: 1, y: 0, z: 0); let cut = image(2, 2, 1, [0, 0, 0, 0]); run { slice.encode(commandBuffer: $0, sourceImage: s, destinationImage: cut) }; check(read(cut) == [5, 0, 2, 6], "a slice")
     let wide = image(3, 1, 1, [0, 1, 2]); check(near(read(run { MPSNNResizeBilinear(device: device, resizeWidth: 5, resizeHeight: 1, alignCorners: true).encode(commandBuffer: $0, sourceImage: wide) }), [0, 0.5, 1, 1.5, 2]), "resized, corners aligned")
-    check(near(read(run { MPSNNResizeBilinear(device: device, resizeWidth: 6, resizeHeight: 1, alignCorners: false).encode(commandBuffer: $0, sourceImage: wide) }), [0, 0.5, 1, 1.5, 2, 2]), "resized")
+    check(near(read(run { MPSNNResizeBilinear(device: device, resizeWidth: 6, resizeHeight: 1, alignCorners: false).encode(commandBuffer: $0, sourceImage: wide) }), [0, 0.5, 1, 1.5, 2, 1]), "resized, with nothing beyond the edge")
     let regions = [MPSRegion(origin: MPSOrigin(x: 0, y: 0, z: 0), size: MPSSize(width: 1, height: 1, depth: 1)), MPSRegion(origin: MPSOrigin(x: 0.5, y: 0, z: 0), size: MPSSize(width: 0.5, height: 0, depth: 1))]
     let crops = run { MPSNNCropAndResizeBilinear(device: device, resizeWidth: 3, resizeHeight: 1, numberOfRegions: 2, regions: regions).encode(commandBuffer: $0, sourceImage: wide) }; check(crops.numberOfImages == 2 && near(read(crops), [0, 1, 2]) && near(read(crops, 1), [1, 1.5, 2]), "two regions, resized")
     let compare = MPSNNCompare(device: device); func against(_ t: MPSNNComparisonType) -> [Float] { compare.comparisonType = t; return read(run { compare.encode(commandBuffer: $0, primaryImage: wide, secondaryImage: image(3, 1, 1, [1, 1, 1])) }) }
@@ -44,6 +44,8 @@ private final class Name: NSObject, MPSHandle {}
     let gram = one(MPSNNGramMatrixCalculation(device: device, alpha: 0.5)); check(near(read(gram), [47, 36.5, 36.5, 41]), "gram matrix \(read(gram))")
     let four = image(2, 1, 4, [1, 3, 10, 20, 5, 7, 30, 40]), grouped = read(run { MPSCNNGroupNormalization(device: device, dataSource: Groups()).encode(commandBuffer: $0, sourceImage: four) }), a = Float(5).squareRoot(), b = Float(125).squareRoot()
     check(near(grouped, [1 - 6 / a, 1 - 2 / a, 1 - 30 / b, 1 - 10 / b, 1 + 2 / a, 1 + 6 / a, 1 + 10 / b, 1 + 30 / b]), "group normalization \(grouped)")
+    let square = image(4, 3, 1, [0, 1, 4, 9, 10, 11, 14, 19, 20, 21, 24, 29]), sample = MPSNNGridSample(device: device); func sampled(_ whole: Bool, _ v: Float) -> [Float] { sample.useGridValueAsInputCoordinate = whole; return read(run { sample.encode(commandBuffer: $0, primaryImage: square, secondaryImage: image(4, 3, 2, .init(repeating: v, count: 24))) }) }
+    check(near(Array(sampled(false, 0.5)[0..<4]), [5.5, 7.5, 11.5, 7]) && near(sampled(true, 0.5), .init(repeating: 24, count: 12)), "reading where a grid says")
     let ones = image(100, 100, 1, .init(repeating: 1, count: 10000)), dropped = read(run { MPSCNNDropout(device: device, keepProbability: 0.8, seed: 7, maskStrideInPixels: MTLSize(width: 1, height: 1, depth: 1)).encode(commandBuffer: $0, sourceImage: ones) }), kept = dropped.filter { $0 != 0 }
     check(kept.allSatisfy { abs($0 - 1.25) < 1e-5 } && (7800...8200).contains(kept.count), "leaving out by chance: \(kept.count)")
 
@@ -59,15 +61,15 @@ private final class Name: NSObject, MPSHandle {}
       switch t { case .float32: var v = v; a.writeBytes(&v, strideBytes: nil); case .int32: var i = v.map { Int32($0) }; a.writeBytes(&i, strideBytes: nil); default: fatalError() }
       return a
     }
-    func read(_ a: MPSNDArray) -> [Float] { var v = [Float](repeating: 0, count: (0..<a.numberOfDimensions).reduce(1) { $0 * a.length(ofDimension: $1) }); a.readBytes(&v, strideBytes: nil); return v }
     func shape(_ a: MPSNDArray) -> [Int] { a.descriptor().getShape().map(\.intValue) }
+    func read(_ a: MPSNDArray) -> [Float] { var v = [Float](repeating: 0, count: shape(a).reduce(1, *)); a.readBytes(&v, strideBytes: nil); return v }
     let count = array([2, 3], [1, 2, 3, 4, 5, 6]); check(count.length(ofDimension: 0) == 3 && count.length(ofDimension: 1) == 2 && count.length(ofDimension: 5) == 1 && shape(count) == [2, 3] && read(count) == [1, 2, 3, 4, 5, 6], "a shape, and numbers in and out")
     check(read(MPSNDArray(device: device, scalar: 2.5)) == [2.5], "a single number")
-    let d = count.descriptor(); d.transposeDimension(0, withDimension: 1); let turned = count.arrayView(with: d)!; check(shape(turned) == [3, 2] && read(turned) == [1, 4, 2, 5, 3, 6] && turned.parent === count, "turned without a copy")
+    let d = count.descriptor(); d.transposeDimension(0, withDimension: 1); let turned = count.arrayView(with: d)!; check(shape(turned) == [3, 2] && read(turned) == [1, 4, 2, 5, 3, 6] && turned.parent === count && turned.length(ofDimension: 0) == 3, "turned without a copy")
     let e = count.descriptor(); e.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 2)); let sliced = count.arrayView(with: e)!; check(read(sliced) == [2, 3, 5, 6], "cut without a copy")
     e.transposeDimension(0, withDimension: 1); check(read(count.arrayView(with: e)!) == [2, 5, 3, 6] && e.dimensionOrder()[0] == 1, "cut and turned")
     let r = MPSNDArrayDescriptor(dataType: .float32, shape: [3, 2]); check(count.arrayView(with: r) == nil, "rows with gaps can't take another shape"); check(read(run { count.arrayView(with: $0, descriptor: r, aliasing: [])! }) == [1, 2, 3, 4, 5, 6], "but a copy can")
-    check(read(run { MPSNDArrayIdentity(device: device).reshape(with: $0, sourceArray: turned, shape: [6], destinationArray: nil)! }) == [1, 4, 2, 5, 3, 6], "another shape for a turned one")
+    let line = array([6], .init(repeating: 0, count: 6)); run { check(MPSNDArrayIdentity(device: device).reshape(with: $0, sourceArray: turned, shape: [6], destinationArray: nil) == nil && MPSNDArrayIdentity(device: device).reshape(with: $0, sourceArray: turned, shape: [6], destinationArray: line) === line, "reshaping needs a place for a copy") }; check(read(line) == [1, 4, 2, 5, 3, 6], "another shape for a turned one")
     let half = device.makeBuffer(length: 12)!; run { count.exportData(with: $0, to: half, destinationDataType: .float16, offset: 0, rowStrides: nil) }; let back = array([2, 3], .init(repeating: 0, count: 6)); run { back.importData(with: $0, from: half, sourceDataType: .float16, offset: 0, rowStrides: nil) }
     check(half.contents().load(as: UInt16.self) == 0x3c00 && read(back) == [1, 2, 3, 4, 5, 6], "out and in as half numbers")
     let steps = MPSNDArrayStridedSlice(device: device); steps.strides.dimensions.0 = 2; check(read(run { steps.encode(to: $0, sourceArray: count) }) == [1, 3, 4, 6], "every second number")

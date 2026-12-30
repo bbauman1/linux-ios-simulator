@@ -67,7 +67,7 @@ public final class MPSNNGramMatrixCalculationNode: MPSNNFilterNode {
 public final class MPSCNNDropoutNode: MPSNNFilterNode {
   public let keepProbability: Float, seed: Int, maskStrideInPixels: MTLSize
   public init(source: MPSNNImageNode, keepProbability: Float, seed: Int, maskStrideInPixels: MTLSize) { self.keepProbability = keepProbability; self.seed = seed; self.maskStrideInPixels = maskStrideInPixels; super.init(sources: [source]) }
-  public convenience init(source: MPSNNImageNode, keepProbability: Float) { self.init(source: source, keepProbability: keepProbability, seed: 0, maskStrideInPixels: MTLSize(width: 1, height: 1, depth: 1)) }
+  public convenience init(source: MPSNNImageNode, keepProbability: Float) { self.init(source: source, keepProbability: keepProbability, seed: Int(UInt32.random(in: 0...(.max))), maskStrideInPixels: MTLSize(width: 1, height: 1, depth: 1)) }
   public convenience init(source: MPSNNImageNode) { self.init(source: source, keepProbability: 0.5) }
   override func step(_ d: any MTLDevice) -> Step { kernel(MPSNNSlice(device: d)) }
 }
@@ -79,13 +79,13 @@ public final class MPSCNNGroupNormalizationNode: MPSNNFilterNode {
 public final class MPSCNNSpatialNormalizationNode: MPSCNNNormalizationNode {
   public var kernelWidth: Int, kernelHeight: Int
   public init(source: MPSNNImageNode, kernelSize: Int) { kernelWidth = kernelSize; kernelHeight = kernelSize; super.init(source: source) }
-  override public convenience init(source: MPSNNImageNode) { self.init(source: source, kernelSize: 5) }
+  override public convenience init(source: MPSNNImageNode) { self.init(source: source, kernelSize: 3) }
   override func step(_ d: any MTLDevice) -> Step { let k = MPSCNNSpatialNormalization(device: d, kernelWidth: kernelWidth, kernelHeight: kernelHeight); (k.alpha, k.beta, k.delta) = (alpha, beta, delta); return kernel(k) }
 }
 public final class MPSCNNLocalContrastNormalizationNode: MPSCNNNormalizationNode {
   public var kernelWidth: Int, kernelHeight: Int, p0: Float = 1, pm: Float = 0, ps: Float = 1
-  public init(source: MPSNNImageNode, kernelSize: Int) { kernelWidth = kernelSize; kernelHeight = kernelSize; super.init(source: source); (alpha, beta, delta) = (0, 0.5, 1 / 1024) }
-  override public convenience init(source: MPSNNImageNode) { self.init(source: source, kernelSize: 5) }
+  public init(source: MPSNNImageNode, kernelSize: Int) { kernelWidth = kernelSize; kernelHeight = kernelSize; super.init(source: source); (alpha, beta, delta) = (1, 0.5, 1 / 1024) }
+  override public convenience init(source: MPSNNImageNode) { self.init(source: source, kernelSize: 3) }
   override func step(_ d: any MTLDevice) -> Step { let k = MPSCNNLocalContrastNormalization(device: d, kernelWidth: kernelWidth, kernelHeight: kernelHeight); (k.alpha, k.beta, k.delta, k.p0, k.pm, k.ps) = (alpha, beta, delta, p0, pm, ps); return kernel(k) }
 }
 public final class MPSCNNDilatedPoolingMaxNode: MPSNNFilterNode {
@@ -93,7 +93,7 @@ public final class MPSCNNDilatedPoolingMaxNode: MPSNNFilterNode {
   let size: (Int, Int, Int, Int)
   public init(source: MPSNNImageNode, kernelWidth: Int, kernelHeight: Int, strideInPixelsX: Int, strideInPixelsY: Int, dilationRateX: Int, dilationRateY: Int) { self.dilationRateX = dilationRateX; self.dilationRateY = dilationRateY; size = (kernelWidth, kernelHeight, strideInPixelsX, strideInPixelsY); super.init(sources: [source]) }
   public convenience init(source: MPSNNImageNode, filterSize n: Int, stride: Int, dilationRate r: Int) { self.init(source: source, kernelWidth: n, kernelHeight: n, strideInPixelsX: stride, strideInPixelsY: stride, dilationRateX: r, dilationRateY: r) }
-  public convenience init(source: MPSNNImageNode, filterSize n: Int) { self.init(source: source, filterSize: n, stride: 1, dilationRate: 1) }
+  public convenience init(source: MPSNNImageNode, filterSize n: Int) { self.init(source: source, filterSize: n, stride: n, dilationRate: n) }
   override func step(_ d: any MTLDevice) -> Step { kernel(MPSCNNDilatedPoolingMax(device: d, kernelWidth: size.0, kernelHeight: size.1, dilationRateX: dilationRateX, dilationRateY: dilationRateY, strideInPixelsX: size.2, strideInPixelsY: size.3)) }
 }
 public final class MPSCNNNeuronExponentialNode: MPSCNNNeuronNode { public init(source: MPSNNImageNode, a: Float = 1, b: Float = 0, c: Float = -1) { super.init(source: source, descriptor: .init(.exponential, a, b, c)) } }

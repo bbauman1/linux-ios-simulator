@@ -370,7 +370,7 @@ func reshaping() -> Section {
 }
 func resizing() -> Section {
     var out = Section(); let from = image(4, 3) { x, y, _ in Float(x * x + y * 10) }
-    for align in [false, true] { for (w, h) in [(8, 6), (7, 5), (2, 2), (3, 7), (1, 1)] {
+    for align in [false, true] { for (w, h) in [(8, 6), (7, 5), (2, 2), (3, 7), (1, 1)] where !align || w > 1 {  // Apple's one pixel with aligned corners is not a number
         let k = MPSNNResizeBilinear(device: device, resizeWidth: w, resizeHeight: h, alignCorners: align); k.destinationImageAllocator = MPSImage.defaultAllocator()
         out["\(w) x \(h), corners \(align)"] = result { k.encode(commandBuffer: $0, sourceImage: from) }; save(out)
     } }
@@ -484,15 +484,15 @@ func arrayBuffer() -> Section {
     return out
 }
 func arrayMath() -> Section {
-    var out = Section(); let a = array([2, 3]), b = array([3, 2]), m = MPSNDArrayMatrixMultiplication(device: device, sourceCount: 2)
+    var out = Section(); let a = array([2, 3]), b = array([3, 2]), m = MPSNDArrayMatrixMultiplication(device: device, sourceCount: 2); m.destinationArrayAllocator = MPSNDArray.defaultAllocator()
     func add(_ name: String, _ body: (any MTLCommandBuffer) -> MPSNDArray) { var r: MPSNDArray!; run { r = body($0) }; out[name] = numbers(r); save(out) }
     add("matrices") { m.encode(to: $0, sourceArrays: [a, b]) }; add("several") { m.encode(to: $0, sourceArrays: [array([2, 2, 3]), array([2, 3, 2])]) }; add("one repeated") { m.encode(to: $0, sourceArrays: [array([2, 2, 3]), b]) }
-    let s = MPSNDArrayStridedSlice(device: device); s.strides.dimensions = (2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1); add("every second") { s.encode(to: $0, sourceArray: array([2, 5])) }
-    let g = MPSNDArrayGather(device: device); for axis in [0, 1] { g.axis = axis; add("gather, axis \(axis)") { g.encode(to: $0, primarySourceArray: array([2, 3, 4]), secondarySourceArray: array([2], .int32) { 1 - $0 }) } }
+    let s = MPSNDArrayStridedSlice(device: device); s.destinationArrayAllocator = MPSNDArray.defaultAllocator(); s.strides.dimensions = (2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1); add("every second") { s.encode(to: $0, sourceArray: array([2, 5])) }
+    let g = MPSNDArrayGather(device: device); g.destinationArrayAllocator = MPSNDArray.defaultAllocator(); for axis in [0, 1] { g.axis = axis; add("gather, axis \(axis)") { g.encode(to: $0, primarySourceArray: array([2, 3, 4]), secondarySourceArray: array([2], .int32) { 1 - $0 }) } }
     return out
 }
 func arraySums() -> Section {
-    let m = MPSNDArrayMatrixMultiplication(device: device, sourceCount: 3); m.alpha = 2; m.beta = 10; var r: MPSNDArray!
+    let m = MPSNDArrayMatrixMultiplication(device: device, sourceCount: 3); m.destinationArrayAllocator = MPSNDArray.defaultAllocator(); m.alpha = 2; m.beta = 10; var r: MPSNDArray!
     run { r = m.encode(to: $0, sourceArrays: [array([2, 3]), array([3, 2]), array([2, 2])]) }; return ["and a third": numbers(r)]
 }
 

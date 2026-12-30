@@ -42,7 +42,7 @@ final class Queue: NSObject, MTLCommandQueue, @unchecked Sendable {
 final class CommandBuffer: NSObject, MTLCommandBuffer, @unchecked Sendable {
   enum Step { case work(() -> Void), wait(Event, UInt64) }
   var label: String?
-  let queue: Queue
+  var queue: Queue
   var errorOptions: MTLCommandBufferErrorOption = [], retainedReferences = true
   private let lock = NSLock(), group = DispatchGroup()
   private var state = MTLCommandBufferStatus.notEnqueued, steps: [Step] = [], next = 0
@@ -339,10 +339,10 @@ struct Draw {
 }
 
 final class RenderEncoder: Encoder, MTLRenderCommandEncoder {
-  let pass: Pass, part: Bool
-  private let keep: Keeper
+  let pass: Pass, part: Bool, keep: Keeper
   var work: [(Pass) -> Void] = []
-  private var state = DrawState(), first = Stage(), second = Stage()
+  private var state = DrawState()
+  var first = Stage(), second = Stage()
   init(_ b: CommandBuffer, _ p: Pass, part: Bool = false) {
     pass = p; self.part = part; keep = part ? Keeper() : p.keep
     super.init(b)
@@ -403,7 +403,7 @@ final class RenderEncoder: Encoder, MTLRenderCommandEncoder {
   func setFragmentSamplerState(_ s: (any MTLSamplerState)?, lodMinClamp: Float, lodMaxClamp: Float, index: Int) { second.set((s as? Sampler)?.clamped(lodMinClamp, lodMaxClamp), index, keep) }
   func setFragmentSamplerStates(_ s: [(any MTLSamplerState)?], range: Range<Int>) { for (k, i) in range.enumerated() { second.set(s[k], i, keep) } }
   func setFragmentSamplerStates(_ s: [(any MTLSamplerState)?], lodMinClamps: [Float], lodMaxClamps: [Float], range: Range<Int>) { for (k, i) in range.enumerated() { setFragmentSamplerState(s[k], lodMinClamp: lodMinClamps[k], lodMaxClamp: lodMaxClamps[k], index: i) } }
-  private func add(_ d: Draw) {
+  func add(_ d: Draw) {
     guard state.pipeline != nil else { return NSLog("tapsim: a draw without a render pipeline state") }
     let v = first.keep(), f = second.keep(), state = state, strides = first.strides
     work.append { d.run($0, state, strides, v, f) }
@@ -433,7 +433,7 @@ final class RenderEncoder: Encoder, MTLRenderCommandEncoder {
   func memoryBarrier(resources: [any MTLResource], after: MTLRenderStages, before: MTLRenderStages) {}
   func executeCommandsInBuffer(_ b: any MTLIndirectCommandBuffer, range: Range<Int>) { execute(b) { range } }
   func executeCommandsInBuffer(_ b: any MTLIndirectCommandBuffer, indirectBuffer: any MTLBuffer, offset: Int) { keep.add(indirectBuffer); execute(b) { IndirectBuffer.range(indirectBuffer, offset) } }
-  private func execute(_ b: any MTLIndirectCommandBuffer, _ range: @escaping () -> Range<Int>) {
+  func execute(_ b: any MTLIndirectCommandBuffer, _ range: @escaping () -> Range<Int>) {
     guard let b = b as? IndirectBuffer else { return }
     let v = first.keep(), f = second.keep(), state = state, strides = first.strides
     work.append { p in for c in b.commands[range().clamped(to: 0..<b.size)] { c.draw(p, state, strides, v, f, b.about) } }
@@ -442,8 +442,9 @@ final class RenderEncoder: Encoder, MTLRenderCommandEncoder {
 
 final class ComputeEncoder: Encoder, MTLComputeCommandEncoder {
   let dispatchType: MTLDispatchType
-  private let keep = Keeper()
-  private var first = Stage(), pipeline: ComputePipeline?
+  let keep = Keeper()
+  var first = Stage()
+  private var pipeline: ComputePipeline?
   init(_ b: CommandBuffer, _ t: MTLDispatchType) { dispatchType = t; super.init(b); let keep = keep; b.add { _ = keep } }
   func setComputePipelineState(_ s: any MTLComputePipelineState) { pipeline = s as? ComputePipeline }
   func setBuffer(_ b: (any MTLBuffer)?, offset: Int, index: Int) { first.set(b, offset, index, keep) }
@@ -466,7 +467,13 @@ final class ComputeEncoder: Encoder, MTLComputeCommandEncoder {
     cm_constants(a.shared, p.function.constants)
     cm_dispatch(p.function.code, a.shared, UInt32(g.width), UInt32(g.height), UInt32(g.depth), UInt32(size.width), UInt32(size.height), UInt32(size.depth), UInt32(all.width), UInt32(all.height), UInt32(all.depth))
   }
-  private func add(_ size: MTLSize, _ groups: @escaping () -> MTLSize, _ threads: MTLSize?) {
+  /// Threads whose number is known only when they run
+  func addThreads(_ sizes: @escaping () -> (MTLSize, MTLSize)) {
+    guard let pipeline else { return NSLog("tapsim: a dispatch without a compute pipeline state") }
+    let a = first.keep(), keep = keep
+    buffer.add { withExtendedLifetime(keep) { let (all, size) = sizes(); ComputeEncoder.run(pipeline, a, all, size, all) } }
+  }
+  func add(_ size: MTLSize, _ groups: @escaping () -> MTLSize, _ threads: MTLSize?) {
     guard let pipeline else { return NSLog("tapsim: a dispatch without a compute pipeline state") }
     let a = first.keep(), keep = keep
     buffer.add { withExtendedLifetime(keep) { ComputeEncoder.run(pipeline, a, groups(), size, threads) } }
@@ -487,7 +494,7 @@ final class ComputeEncoder: Encoder, MTLComputeCommandEncoder {
   func memoryBarrier(resources: [any MTLResource]) {}
   func executeCommandsInBuffer(_ b: any MTLIndirectCommandBuffer, range: Range<Int>) { execute(b) { range } }
   func executeCommandsInBuffer(_ b: any MTLIndirectCommandBuffer, indirectBuffer: any MTLBuffer, offset: Int) { execute(b) { IndirectBuffer.range(indirectBuffer, offset) } }
-  private func execute(_ b: any MTLIndirectCommandBuffer, _ range: @escaping () -> Range<Int>) {
+  func execute(_ b: any MTLIndirectCommandBuffer, _ range: @escaping () -> Range<Int>) {
     guard let b = b as? IndirectBuffer else { return }
     let a = first.keep(), pipeline = pipeline, keep = keep
     buffer.add { withExtendedLifetime(keep) { for c in b.commands[range().clamped(to: 0..<b.size)] { c.dispatch(pipeline, a, b.about) } } }
@@ -563,8 +570,9 @@ final class IndirectBuffer: NSObject, MTLIndirectCommandBuffer, @unchecked Senda
   func reset(_ range: Range<Int>) { commands[range].forEach { $0.reset() } }
   func indirectRenderCommandAt(_ i: Int) -> any MTLIndirectRenderCommand { commands[i] }
   func indirectComputeCommandAt(_ i: Int) -> any MTLIndirectComputeCommand { commands[i] }
-  static func range(_ b: any MTLBuffer, _ offset: Int) -> Range<Int> {
-    let r = (b.contents() + offset).loadUnaligned(as: MTLIndirectCommandBufferExecutionRange.self)
+  static func range(_ b: any MTLBuffer, _ offset: Int) -> Range<Int> { range(b.contents() + offset) }
+  static func range(_ p: UnsafeRawPointer) -> Range<Int> {
+    let r = p.loadUnaligned(as: MTLIndirectCommandBufferExecutionRange.self)
     return Int(r.location)..<Int(r.location) + Int(r.length)
   }
 }

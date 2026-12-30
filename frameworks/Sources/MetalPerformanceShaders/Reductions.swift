@@ -26,18 +26,14 @@ extension Fold {
   }
 }
 open class MPSNNReduceUnary: MPSCNNKernel {
-  /// The part of the source that counts
+  /// The part of the source that counts. Results begin at the first pixel, and the picture made for them is as large as without this.
   open var clipRectSource = MPSRectNoClip
   var way: (Fold, Direction) { (.sum, .row) }
   var factor: Float { 1 }
   override func resultChannels(_ source: Int) -> Int { way.1 == .channels ? 1 : source }
-  private func part(_ w: Int, _ h: Int) -> (x: Range<Int>, y: Range<Int>) {
-    let r = clipRectSource, x = min(max(0, r.origin.x), w), y = min(max(0, r.origin.y), h)
-    return (x..<x + min(r.size.width, w - x), y..<y + min(r.size.height, h - y))
-  }
   override open func destinationImageDescriptor(sourceImages all: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor {
-    let d = super.destinationImageDescriptor(sourceImages: all, sourceStates: sourceStates), p = part(all[0].width, all[0].height)
-    d.width = way.1 == .row ? 1 : p.x.count; d.height = way.1 == .column ? 1 : p.y.count; return d
+    let d = super.destinationImageDescriptor(sourceImages: all, sourceStates: sourceStates)
+    d.width = way.1 == .row ? 1 : all[0].width; d.height = way.1 == .column ? 1 : all[0].height; return d
   }
   override var layer: Layer {
     let (fold, direction) = way, factor = factor; let r = clipRectSource
@@ -121,10 +117,15 @@ public final class MPSNNReshape: MPSCNNKernel {
   }
 }
 
-/// Between the four pixels around a place, all channels. Beyond the edge the last pixel counts.
-private func between(_ s: Tensor, _ u: Float, _ v: Float, _ to: UnsafeMutablePointer<Float>) {
-  let u = min(max(0, u), Float(s.width - 1)), v = min(max(0, v), Float(s.height - 1)), i = Int(u), j = Int(v), i1 = min(i + 1, s.width - 1), j1 = min(j + 1, s.height - 1), p = u - Float(i), q = v - Float(j)
-  for c in 0..<s.channels { let a = s[i, j, c] * (1 - p) + s[i1, j, c] * p, b = s[i, j1, c] * (1 - p) + s[i1, j1, c] * p; to[c] = a * (1 - q) + b * q }
+/// Between the four pixels around a place, all channels. Beyond the edge there are zeros, or what the edge mode says.
+private func between(_ s: Tensor, _ u: Float, _ v: Float, _ edge: MPSImageEdgeMode, _ to: UnsafeMutablePointer<Float>) {
+  guard abs(u) < 1e6, abs(v) < 1e6 else { return }
+  let x = u.rounded(.down), y = v.rounded(.down), i = Int(x), j = Int(y), p = u - x, q = v - y, n = s.channels
+  for (a, b, w) in [(i, j, (1 - p) * (1 - q)), (i + 1, j, p * (1 - q)), (i, j + 1, (1 - p) * q), (i + 1, j + 1, p * q)] where w > 0 {
+    var a = a, b = b
+    if !s.inside(a, b) { if edge == .zero || edge == .constant { continue }; a = place(a, s.width, edge); b = place(b, s.height, edge) }
+    for c in 0..<n { to[c] += w * s[a, b, c] }
+  }
 }
 public final class MPSNNResizeBilinear: MPSCNNKernel {
   public let resizeWidth: Int, resizeHeight: Int, alignCorners: Bool
@@ -135,7 +136,7 @@ public final class MPSNNResizeBilinear: MPSCNNKernel {
     return { s, f in
       func step(_ from: Int, _ to: Int) -> Float { align && to > 1 ? Float(from - 1) / Float(to - 1) : Float(from) / Float(to) }
       let a = step(s.width, w), b = step(s.height, h)
-      return Tensor(f.width, f.height, s.channels, cost: 4) { y, to in for x in 0..<f.width { between(s, Float(x + f.x) * a, Float(y + f.y) * b, to + x * s.channels) } }
+      return Tensor(f.width, f.height, s.channels, cost: 4) { y, to in for x in 0..<f.width { between(s, Float(x + f.x) * a, Float(y + f.y) * b, f.edge, to + x * s.channels) } }
     }
   }
 }
@@ -149,12 +150,12 @@ public final class MPSNNCropAndResizeBilinear: MPSCNNKernel {
   deinit { regions.deallocate() }
   override public func destinationImageDescriptor(sourceImages all: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor { let d = super.destinationImageDescriptor(sourceImages: all, sourceStates: sourceStates); d.width = resizeWidth; d.height = resizeHeight; d.numberOfImages = numberOfRegions; return d }
   override public func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, destinationImage d: MPSImage) {
-    let all = Array(UnsafeBufferPointer(start: regions, count: numberOfRegions)), w = resizeWidth, h = resizeHeight, z = offset.z; nonisolated(unsafe) let s = s, d = d
+    let all = Array(UnsafeBufferPointer(start: regions, count: numberOfRegions)), w = resizeWidth, h = resizeHeight, z = offset.z, edge = edgeMode; nonisolated(unsafe) let s = s, d = d
     _simRun(b) {
       let t = Tensor(s, z)
       for (i, r) in all.enumerated() where i < d.numberOfImages {
         @Sendable func at(_ k: Int, _ n: Int, _ start: Double, _ size: Double, _ whole: Int) -> Float { Float((start + (n > 1 ? size * Double(k) / Double(n - 1) : size / 2)) * Double(whole - 1)) }
-        Tensor(w, h, t.channels, cost: 4) { y, to in for x in 0..<w { between(t, at(x, w, r.origin.x, r.size.width, t.width), at(y, h, r.origin.y, r.size.height, t.height), to + x * t.channels) } }.write(d, i, 0, 0, 0)
+        Tensor(w, h, t.channels, cost: 4) { y, to in for x in 0..<w { between(t, at(x, w, r.origin.x, r.size.width, t.width), at(y, h, r.origin.y, r.size.height, t.height), edge, to + x * t.channels) } }.write(d, i, 0, 0, 0)
       }
     }
   }
@@ -176,15 +177,15 @@ public final class MPSNNCompare: MPSCNNArithmetic {
     }
   }
 }
-/// How much each channel is like each other one: the picture is one pixel wide, with a row for each channel.
+/// How much each channel is like each other one: the picture is one pixel high, with a column for each channel.
 public final class MPSNNGramMatrixCalculation: MPSCNNKernel {
   public var alpha: Float
   public init(device: any MTLDevice, alpha: Float) { self.alpha = alpha; super.init(device: device) }
   override public convenience init(device: any MTLDevice) { self.init(device: device, alpha: 1) }
-  override public func destinationImageDescriptor(sourceImages all: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor { let d = super.destinationImageDescriptor(sourceImages: all, sourceStates: sourceStates); d.width = 1; d.height = all[0].featureChannels; d.featureChannels = all[0].featureChannels; return d }
+  override public func destinationImageDescriptor(sourceImages all: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor { let d = super.destinationImageDescriptor(sourceImages: all, sourceStates: sourceStates); d.width = all[0].featureChannels; d.height = 1; d.featureChannels = all[0].featureChannels; return d }
   override var layer: Layer {
     let alpha = alpha
-    return { s, _ in let n = s.channels, count = s.width * s.height; return Tensor(1, n, n, cost: count) { a, to in for b in 0..<n { var sum: Float = 0; for i in 0..<count { sum += s.data[i * n + a] * s.data[i * n + b] }; to[b] = alpha * sum } } }
+    return { s, _ in let n = s.channels, count = s.width * s.height; return Tensor(n, 1, n, cost: count * n) { _, to in for a in 0..<n { for b in 0..<n { var sum: Float = 0; for i in 0..<count { sum += s.data[i * n + a] * s.data[i * n + b] }; to[a * n + b] = alpha * sum } } } }
   }
 }
 /// Leaves out numbers by chance, and makes the others larger to match. Every run leaves out others; which ones differs from Apple's.
@@ -257,15 +258,15 @@ public final class MPSNNReduceFeatureChannelsAndWeightsSum: MPSNNReduceBinary {
   override public convenience init(device: any MTLDevice) { self.init(device: device, doWeightedSumByNonZeroWeights: false) }
   override func finish(_ sum: Float, _ weights: Int, _ all: Int) -> Float { doWeightedSumByNonZeroWeights ? sum / Float(max(1, weights)) : sum }
 }
-/// Reads the primary picture where the secondary one says: channel 0 is x, 1 is y, in pixels, counted from the pixel's own place unless `useGridValueAsInputCoordinate` is on.
+/// Reads the primary picture where the secondary one says: channel 0 is x, 1 is y. They count in pixels from the pixel's own place, or with `useGridValueAsInputCoordinate` from -1 to 1 over the whole picture.
 public final class MPSNNGridSample: MPSCNNBinaryKernel {
   public var useGridValueAsInputCoordinate = false
   override public func destinationImageDescriptor(forSourceImages all: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor { let d = super.destinationImageDescriptor(forSourceImages: all, sourceStates: sourceStates); d.width = all[1].width; d.height = all[1].height; d.featureChannels = all[0].featureChannels; return d }
   override public func encode(commandBuffer b: any MTLCommandBuffer, primaryImage p: MPSImage, secondaryImage s: MPSImage, destinationImage d: MPSImage) {
-    nonisolated(unsafe) let p = p, s = s, d = d; let whole = useGridValueAsInputCoordinate
+    nonisolated(unsafe) let p = p, s = s, d = d; let whole = useGridValueAsInputCoordinate, edge = primaryEdgeMode
     _simRun(b) { for i in 0..<min(p.numberOfImages, d.numberOfImages) {
       let a = Tensor(p, i), g = Tensor(s, min(i, s.numberOfImages - 1)); guard g.channels > 1 else { return }
-      Tensor(min(d.width, g.width), min(d.height, g.height), a.channels, cost: 4) { y, to in for x in 0..<min(d.width, g.width) { between(a, g[x, y, 0] + (whole ? 0 : Float(x)), g[x, y, 1] + (whole ? 0 : Float(y)), to + x * a.channels) } }.write(d, i, 0, 0, 0)
+      Tensor(min(d.width, g.width), min(d.height, g.height), a.channels, cost: 4) { y, to in for x in 0..<min(d.width, g.width) { between(a, whole ? ((g[x, y, 0] + 1) * Float(a.width) - 1) / 2 : g[x, y, 0] + Float(x), whole ? ((g[x, y, 1] + 1) * Float(a.height) - 1) / 2 : g[x, y, 1] + Float(y), edge, to + x * a.channels) } }.write(d, i, 0, 0, 0)
     } }
   }
 }
