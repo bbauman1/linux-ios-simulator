@@ -473,7 +473,7 @@ final class TextInputNode: EvaluatingNode {
             input = .init(id: id, get: { [unowned self] in field.text.wrappedValue }, set: { [unowned self] in field.text.wrappedValue = $0 },
                           submit: { [unowned self] in self.env.fieldEvents.commit?(); self.env.submit?() },
                           focusChanged: { [unowned self] in self.env.focusBinding?.wrappedValue = $0; self.env.fieldEvents.editingChanged?($0) },
-                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, usesGlass: self.env.usesGlass) }, geometry: TextGeometry())
+                          traits: { [unowned self] in KeyboardTraits(kind: self.env.keyboardKind, returnKey: self.env.submitLabel, capitalization: self.env.autocapitalization, isSecure: field.isSecure, isMultiline: field.isMultiline, needsText: self.env.submitNeedsText, usesGlass: self.env.usesGlass) }, geometry: TextGeometry())
             input.isInAlert = env.isInAlert
             input.keyHandlers = { [unowned self] in self.env.keyHandlers }
             // The first field of an alert is ready for typing.
@@ -669,6 +669,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
     @Environment(\.areControlsDimmed) private var areControlsDimmed
+    @Environment(\.isInBar) private var isInBar
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.buttonStyle) private var buttonStyle
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -690,6 +691,8 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
             ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
         }
     }
+    /// Outside of lists and bars it has the margins of a bordered button also without a border.
+    private var standsBare: Bool { !isInList && !isInBar && buttonStyle?.isBordered != true }
     /// Next to glass, a grey button with the choice has black text.
     private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @ViewBuilder private var control: some View {
@@ -747,9 +750,10 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                             Image(systemName: "chevron.up.chevron.down").fontWeight(usesGlass ? .medium : nil).imageScale(.small).foregroundStyle(menuColor).accessibilityHidden(true)
                         }
                         // With very large text the control sets the height of its row.
-                        .padding(.vertical, isInList && typeSize.isAccessibilitySize ? 14 : 0)
+                        .padding(.vertical, isInList ? (typeSize.isAccessibilitySize ? 14 : 0) : standsBare ? 7 : 0).padding(.horizontal, standsBare ? 12 : 0)
+                        .opacity(isOpen && standsBare ? 0.5 : 1)
                     }
-                    .environment(\.showsMenu, isOpen)
+                    .environment(\.showsMenu, isOpen && !standsBare)
                     .accessibilityTitle(isInList && !labelsAreHidden ? nil : label as? Text)
                     .menu(isPresented: $isOpen, anchor: anchor) { options }.menuOrder(.fixed))
             }

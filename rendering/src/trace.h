@@ -17,7 +17,7 @@ struct Trace {
     double so_far() const;
     void note(const std::string &s) { if (on_) what_ += s; }
     bool on() const { return on_; }
-    std::atomic<int64_t> work = 0, clearing = 0;  // of all cores, in nanoseconds
+    std::atomic<int64_t> work = 0, clearing = 0, reading = 0;  // of all cores, in nanoseconds
     void list_calls(SkDrawable *, int width, int height);
 
 private:
