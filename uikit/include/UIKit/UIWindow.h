@@ -18,6 +18,8 @@ UIKIT_EXTERN const UIWindowLevel UIWindowLevelNormal, UIWindowLevelAlert, UIWind
 @property(nullable, nonatomic, strong) UIViewController *rootViewController;
 - (void)makeKeyWindow NS_SWIFT_NAME(makeKey());
 - (void)makeKeyAndVisible;
+/// For subclasses to override. NO keeps the window from becoming the key window.
+@property(nonatomic, readonly) BOOL canBecomeKeyWindow NS_SWIFT_NAME(canBecomeKey);
 - (void)becomeKeyWindow;
 - (void)resignKeyWindow;
 - (void)sendEvent:(UIEvent *)event;

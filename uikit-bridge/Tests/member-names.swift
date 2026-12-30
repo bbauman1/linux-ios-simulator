@@ -1,0 +1,104 @@
+import UIKit
+// Members of common classes, as apps override and call them.
+final class Turning: UICollectionViewFlowLayout {
+  var log: [String] = []
+  override func prepareForTransition(to newLayout: UICollectionViewLayout) { super.prepareForTransition(to: newLayout); log.append("to") }
+  override func prepareForTransition(from oldLayout: UICollectionViewLayout) { super.prepareForTransition(from: oldLayout); log.append("from") }
+  override func finalizeLayoutTransition() { super.finalizeLayoutTransition(); log.append("end") }
+  override func prepare(forAnimatedBoundsChange oldBounds: CGRect) { super.prepare(forAnimatedBoundsChange: oldBounds) }
+  override func finalizeAnimatedBoundsChange() { super.finalizeAnimatedBoundsChange() }
+  override func initialLayoutAttributesForAppearingDecorationElement(ofKind kind: String, at path: IndexPath) -> UICollectionViewLayoutAttributes? { super.initialLayoutAttributesForAppearingDecorationElement(ofKind: kind, at: path) }
+  override func finalLayoutAttributesForDisappearingDecorationElement(ofKind kind: String, at path: IndexPath) -> UICollectionViewLayoutAttributes? { nil }
+  override func indexPathsToDeleteForDecorationView(ofKind kind: String) -> [IndexPath] { super.indexPathsToDeleteForDecorationView(ofKind: kind) }
+  override func indexPathsToInsertForSupplementaryView(ofKind kind: String) -> [IndexPath] { super.indexPathsToInsertForSupplementaryView(ofKind: kind) }
+  override var developmentLayoutDirection: UIUserInterfaceLayoutDirection { .leftToRight }
+  override func invalidationContext(forInteractivelyMovingItems targets: [IndexPath], withTargetPosition position: CGPoint, previousIndexPaths: [IndexPath], previousPosition: CGPoint) -> UICollectionViewLayoutInvalidationContext {
+    super.invalidationContext(forInteractivelyMovingItems: targets, withTargetPosition: position, previousIndexPaths: previousIndexPaths, previousPosition: previousPosition)
+  }
+  override func invalidationContextForEndingInteractiveMovementOfItems(toFinalIndexPaths paths: [IndexPath], previousIndexPaths: [IndexPath], movementCancelled: Bool) -> UICollectionViewLayoutInvalidationContext {
+    super.invalidationContextForEndingInteractiveMovementOfItems(toFinalIndexPaths: paths, previousIndexPaths: previousIndexPaths, movementCancelled: movementCancelled)
+  }
+}
+final class Tile: UICollectionViewCell {
+  override func willTransition(from oldLayout: UICollectionViewLayout, to newLayout: UICollectionViewLayout) { super.willTransition(from: oldLayout, to: newLayout) }
+  override func didTransition(from oldLayout: UICollectionViewLayout, to newLayout: UICollectionViewLayout) {}
+}
+final class Row: UITableViewCell {
+  var log: [UInt] = []
+  override func willTransition(to state: UITableViewCell.StateMask) { super.willTransition(to: state); log.append(state.rawValue) }
+  override func didTransition(to state: UITableViewCell.StateMask) { super.didTransition(to: state) }
+  override func dragStateDidChange(_ dragState: UITableViewCell.DragState) {}
+}
+final class Card: UIView {
+  var set = 0
+  let title = UILabel()
+  override class var requiresConstraintBasedLayout: Bool { true }
+  override func updateProperties() { super.updateProperties(); set += 1 }
+  override var forFirstBaselineLayout: UIView { title }
+  override var forLastBaselineLayout: UIView { title }
+  override func alignmentRect(forFrame frame: CGRect) -> CGRect { super.alignmentRect(forFrame: frame).insetBy(dx: 1, dy: 1) }
+}
+final class Page: UIViewController {
+  override func updateProperties() { super.updateProperties() }
+  override var prefersPointerLocked: Bool { true }
+  override var childViewControllerForPointerLock: UIViewController? { nil }
+  override var prefersInterfaceOrientationLocked: Bool { true }
+  override func size(forChildContentContainer container: any UIContentContainer, withParentContainerSize parentSize: CGSize) -> CGSize { super.size(forChildContentContainer: container, withParentContainerSize: parentSize) }
+  override func toggleBoldface(_ sender: Any?) {}
+  override func increaseSize(_ sender: Any?) {}
+}
+final class Panel: UIWindow { override var canBecomeKey: Bool { false } }
+
+@main struct Main {
+  @MainActor static func main() {
+    var failed = 0
+    func check(_ ok: Bool, _ what: String) { if !ok { failed += 1; print("FAILED: \(what)") } }
+    let a = Turning(), b = Turning()
+    a.sectionInsetReference = .fromSafeArea
+    let grid = UICollectionView(frame: CGRect(x: 0, y: 0, width: 300, height: 300), collectionViewLayout: a)
+    grid.setCollectionViewLayout(b, animated: false)
+    check(a.log == ["to", "end"] && b.log == ["from", "end"], "layouts told \(a.log) \(b.log)")
+    let row = Row(style: .default, reuseIdentifier: nil)
+    row.setEditing(true, animated: false); check(row.log == [1] && !row.showingDeleteConfirmation, "cell state")
+    row.multipleSelectionBackgroundView = UIView(); row.focusStyle = .custom
+    let card = Card(frame: CGRect(x: 0, y: 0, width: 10, height: 10))
+    card.setNeedsUpdateProperties(); card.updatePropertiesIfNeeded(); check(card.set == 1, "properties")
+    check(card.alignmentRect(forFrame: card.frame).width == 8 && card.frame(forAlignmentRect: card.frame) == card.frame, "alignment")
+    let object: NSObject = card
+    object.accessibilityLabel = "Card"; check(card.accessibilityLabel == "Card", "a view held as an object")
+    card.accessibilityIdentifier = "card"; check(object.accessibilityIdentifier == "card", "and read as one")
+    let page = Page(); page.view.addSubview(card)
+    page.setContentScrollView(grid, for: .top); check(page.contentScrollView(for: .top) === grid && page.contentScrollView(for: .bottom) == nil, "content scroll view")
+    page.addKeyCommand(UIKeyCommand(input: "k", modifierFlags: .command, action: #selector(Page.toggleBoldface(_:)))); check(page.keyCommands?.count == 1, "key commands")
+    check(page.activePresentationController == nil, "presentation")
+    let x = UIView(), y = UIView(); page.view.addSubview(x); page.view.addSubview(y)
+    let gap: NSLayoutDimension = x.trailingAnchor.anchorWithOffset(to: y.leadingAnchor)
+    gap.constraint(equalToConstant: 12).isActive = true
+    let board = UIPasteboard.withUniqueName()
+    board.urls = [URL(string: "https://example.com/1")!, URL(string: "https://example.com/2")!]
+    board.addItems([["public.utf8-plain-text": "three"]])
+    check(board.urls?.count == 2 && board.numberOfItems == 3 && board.images == nil, "pasteboard")
+    check(board.itemSet(withPasteboardTypes: ["public.url"]) == IndexSet([0, 1]), "items of a type")
+    check(board.types(forItemSet: IndexSet(integer: 2))?.first == ["public.utf8-plain-text"], "types of items")
+    check(board.data(forPasteboardType: "public.url", inItemSet: nil)?.count == 2, "data of items")
+    UIPasteboard.remove(withName: board.name)
+    let action = UIAction(title: "On", subtitle: "Below", image: nil, discoverabilityTitle: "Turns it on", state: .on) { _ in }
+    check(action.subtitle == "Below" && action.discoverabilityTitle == "Turns it on", "actions")
+    let menu = UIMenu(preferredElementSize: .medium, children: [action]); menu.preferredElementSize = .small
+    let preferences = UIMenuDisplayPreferences(); preferences.maximumNumberOfTitleLines = 3; menu.displayPreferences = preferences
+    check(menu.preferredElementSize == .small && menu.displayPreferences?.maximumNumberOfTitleLines == 3, "menus")
+    let item = UIBarButtonItem(title: "A", style: .plain, target: nil, action: nil)
+    item.setTitlePositionAdjustment(UIOffset(horizontal: 2, vertical: 3), for: .default); check(item.titlePositionAdjustment(for: .default).vertical == 3, "bar buttons")
+    item.setBackgroundImage(UIImage(), for: .normal, barMetrics: .default); item.setBackButtonTitlePositionAdjustment(.zero, for: .default)
+    check(item.creatingFixedGroup().barButtonItems.count == 1 && item.creatingOptionalGroup(customizationIdentifier: "o", isInDefaultCustomization: true).barButtonItems.first === item, "groups")
+    let stepper = UIStepper(); stepper.setIncrementImage(UIImage(), for: .normal); stepper.setDecrementImage(nil, for: .normal)
+    let bar = UIProgressView(progressViewStyle: .default); bar.progressImage = UIImage(); bar.trackImage = nil
+    let button = UIButton(type: .custom); button.setTitleShadowColor(.red, for: .normal); check(button.currentTitleShadowColor == .red, "title shadow")
+    let line: NSUnderlineStyle = [.single, .patternDashDot, .byWord]; check(line.contains(.byWord), "underlines")
+    UIApplication.shared.beginReceivingRemoteControlEvents()
+    UIApplication.shared.setMinimumBackgroundFetchInterval(UIApplication.backgroundFetchIntervalMinimum)
+    let touch: ((UITouch) -> UITouch.Properties) = { $0.estimatedPropertiesExpectingUpdates }; _ = touch
+    check(!Panel(frame: .zero).canBecomeKey, "windows")
+    print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
+  }
+}

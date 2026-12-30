@@ -634,7 +634,9 @@ void SIMTransitionLayer(CALayer *layer, SIMTransitionKind kind, SIMAnimationStat
     // Outside the tree that apps see, above the layer's siblings.
     sr_layer_insert(parent.srLayer, stage.srLayer, -1);
 
-    SrAnimation *gone = sr_animation_create(SR_OPACITY, state.duration);
+    // Until a delay is over, the picture before stands still.
+    double wait = MAX(0, state.delay), all = wait + state.duration;
+    SrAnimation *gone = sr_animation_create(SR_OPACITY, all);
     double zero = 0;
     sr_animation_add_keyframe(gone, 0, &zero, 1); sr_animation_add_keyframe(gone, 1, &zero, 1);
     [layer simRun:gone key:"transition" begin:sr_layer_convert_time(layer.srLayer, SIMNow()) finite:YES states:@[ state ] done:^(BOOL f) {
@@ -671,9 +673,11 @@ void SIMTransitionLayer(CALayer *layer, SIMTransitionKind kind, SIMAnimationStat
       BOOL across = kind == SIMTransitionFlipFromLeft || kind == SIMTransitionFlipFromRight;
       double turn = kind == SIMTransitionFlipFromLeft || kind == SIMTransitionFlipFromBottom ? M_PI : -M_PI;
       for (CALayer *l in @[ old, new ]) {
-        SrAnimation *a = sr_animation_create(across ? SR_KEY_ROTATION_Y : SR_KEY_ROTATION_X, state.duration);
+        SrAnimation *a = sr_animation_create(across ? SR_KEY_ROTATION_Y : SR_KEY_ROTATION_X, all);
         double v0 = l == old ? 0 : -turn, v1 = l == old ? turn : 0;
-        sr_animation_add_keyframe(a, 0, &v0, 1); sr_animation_add_keyframe(a, 1, &v1, 1);
+        sr_animation_add_keyframe(a, 0, &v0, 1);
+        if (wait > 0) sr_animation_add_keyframe(a, wait / all, &v0, 1);
+        sr_animation_add_keyframe(a, 1, &v1, 1);
         sr_animation_set_timing(a, -1, state.c1x, state.c1y, state.c2x, state.c2y);
         [l simRun:a key:"flip" begin:sr_layer_convert_time(l.srLayer, SIMNow()) finite:YES states:@[] done:nil];
         sr_release(a);

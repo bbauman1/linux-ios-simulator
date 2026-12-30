@@ -332,7 +332,11 @@ NSString *SIMFirstText(UIView *v) {
   self.backgroundColor = self.highlighted ? UIColor.tertiarySystemFillColor : nil;
 }
 @end
-@implementation UIStepper { _UIStepperButton *_minus, *_plus; UIView *_line; NSTimer *_repeat; }
+@implementation UIStepper { _UIStepperButton *_minus, *_plus; UIView *_line; NSTimer *_repeat; NSMutableDictionary<NSNumber *, UIImage *> *_ups, *_downs; }
+- (void)setIncrementImage:(UIImage *)i forState:(UIControlState)s { if (!_ups) _ups = [NSMutableDictionary new]; _ups[@(s)] = i; [self simUpdate]; }
+- (void)setDecrementImage:(UIImage *)i forState:(UIControlState)s { if (!_downs) _downs = [NSMutableDictionary new]; _downs[@(s)] = i; [self simUpdate]; }
+- (UIImage *)incrementImageForState:(UIControlState)s { return _ups[@(s)] ?: s ? _ups[@0] : nil; }
+- (UIImage *)decrementImageForState:(UIControlState)s { return _downs[@(s)] ?: s ? _downs[@0] : nil; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:CGRectMake(f.origin.x, f.origin.y, 94, 32)])) {
     _maximumValue = 100; _stepValue = 1; _continuous = _autorepeat = YES;
@@ -363,7 +367,10 @@ NSString *SIMFirstText(UIView *v) {
   _plus.accessibilityIdentifier = i ? [i stringByAppendingString:@"-Increment"] : nil;
 }
 // All of it fades when it is off, and the sides keep the looks of their limits.
-- (void)simUpdate { self.alpha = self.enabled ? 1 : 0.5; _minus.enabled = (_wraps || _value > _minimumValue); _plus.enabled = (_wraps || _value < _maximumValue); [_minus simStateChanged]; [_plus simStateChanged]; }
+- (void)simUpdate { self.alpha = self.enabled ? 1 : 0.5; _minus.enabled = (_wraps || _value > _minimumValue); _plus.enabled = (_wraps || _value < _maximumValue); [_minus simStateChanged]; [_plus simStateChanged];
+  if (_ups) _plus.glyph.image = [self incrementImageForState:_plus.state] ?: [UIImage systemImageNamed:@"plus"];
+  if (_downs) _minus.glyph.image = [self decrementImageForState:_minus.state] ?: [UIImage systemImageNamed:@"minus"];
+}
 - (void)simStateChanged { [super simStateChanged]; [self simUpdate]; }
 - (void)setValue:(double)v { _value = MAX(_minimumValue, MIN(_maximumValue, v)); [self simUpdate]; }
 - (void)setMinimumValue:(double)v { _minimumValue = v; _maximumValue = MAX(v, _maximumValue); self.value = _value; }
@@ -677,11 +684,15 @@ NSString *SIMFirstText(UIView *v) {
 
 #pragma mark Progress
 
-@implementation UIProgressView { UIView *_track, *_fill; }
+@implementation UIProgressView { UIImageView *_track, *_fill; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
-    _track = Plain(self, 2, nil);
-    _fill = Plain(self, 2, nil);
+    for (int i = 0; i < 2; i++) {
+      UIImageView *v = [UIImageView new];
+      v.layer.cornerRadius = 2; v.userInteractionEnabled = NO; v.isAccessibilityElement = NO;
+      [self addSubview:v];
+      if (i) _fill = v; else _track = v;
+    }
     [self tintColorDidChange];
   }
   return self;
@@ -689,8 +700,15 @@ NSString *SIMFirstText(UIView *v) {
 - (instancetype)initWithProgressViewStyle:(UIProgressViewStyle)s { if ((self = [self initWithFrame:CGRectMake(0, 0, 150, 4)])) self.progressViewStyle = s; return self; }
 - (void)tintColorDidChange {
   [super tintColorDidChange];
-  _track.backgroundColor = _trackTintColor ?: Now() ? Pair([UIColor colorWithWhite:0 alpha:0.1], [UIColor colorWithWhite:1 alpha:0.1]) : UIColor.systemFillColor;
-  _fill.backgroundColor = _progressTintColor ?: self.tintColor;
+  _track.backgroundColor = _trackImage ? nil : _trackTintColor ?: Now() ? Pair([UIColor colorWithWhite:0 alpha:0.1], [UIColor colorWithWhite:1 alpha:0.1]) : UIColor.systemFillColor;
+  _fill.backgroundColor = _progressImage ? nil : _progressTintColor ?: self.tintColor;
+}
+- (void)setProgressImage:(UIImage *)i { _progressImage = i; [self simShowImages]; }
+- (void)setTrackImage:(UIImage *)i { _trackImage = i; [self simShowImages]; }
+- (void)simShowImages {
+  _fill.image = _progressImage; _track.image = _trackImage;
+  _fill.layer.cornerRadius = _progressImage ? 0 : 2; _track.layer.cornerRadius = _trackImage ? 0 : 2;
+  [self tintColorDidChange];
 }
 - (void)setProgressTintColor:(UIColor *)c { _progressTintColor = c; [self tintColorDidChange]; }
 - (void)setTrackTintColor:(UIColor *)c { _trackTintColor = c; [self tintColorDidChange]; }

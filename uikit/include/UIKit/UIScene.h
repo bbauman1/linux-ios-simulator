@@ -14,6 +14,10 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 @property(nonatomic, readonly) UISceneSessionRole role;
 @property(nonatomic, readonly, copy) UISceneConfiguration *configuration;
 @property(nullable, nonatomic, readonly) UIScene *scene;
+/// The same on every launch, as long as the app has one window.
+@property(nonatomic, readonly) NSString *persistentIdentifier;
+@property(nullable, nonatomic, strong) NSUserActivity *stateRestorationActivity;
+@property(nullable, nonatomic, copy) NSDictionary<NSString *, id> *userInfo;
 @end
 @interface UISceneConfiguration : NSObject <NSCopying>
 + (instancetype)configurationWithName:(nullable NSString *)name sessionRole:(UISceneSessionRole)role;

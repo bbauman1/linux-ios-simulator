@@ -144,3 +144,20 @@ extension UICollectionView {
         withoutActuallyEscaping(updates) { (all: @escaping () -> Void) in let some: (() -> Void)? = all; performBatchUpdates(some, completion: completion) }
     }
 }
+// The longer initializers of menu items. The shorter ones have default arguments in the two routes' own files.
+extension UIAction {
+    public convenience init(title: String = "", subtitle: String?, image: UIImage? = nil, selectedImage: UIImage? = nil, identifier: UIAction.Identifier? = nil,
+                            discoverabilityTitle: String? = nil, attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping UIAction.Handler) {
+        self.init(title: title, image: image, identifier: identifier, discoverabilityTitle: discoverabilityTitle, attributes: attributes, state: state, handler: handler)
+        self.subtitle = subtitle
+        self.selectedImage = selectedImage
+    }
+}
+extension UIMenu {
+    public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, identifier: UIMenu.Identifier? = nil, options: UIMenu.Options = [],
+                            preferredElementSize: UIMenu.ElementSize, children: [UIMenuElement] = []) {
+        self.init(title: title, image: image, identifier: identifier, options: options, children: children)
+        self.subtitle = subtitle
+        self.preferredElementSize = preferredElementSize
+    }
+}

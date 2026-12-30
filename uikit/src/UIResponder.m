@@ -92,6 +92,10 @@ void SIMEndTypingSteps(void) { gSaves++; }
 
 @implementation UITouch
 - (UITouchType)type { return UITouchTypeDirect; }
+- (NSNumber *)estimationUpdateIndex { return nil; }
+- (UITouchProperties)estimatedProperties { return 0; }
+- (UITouchProperties)estimatedPropertiesExpectingUpdates { return 0; }
+- (CGFloat)rollAngle { return 0; }
 - (CGFloat)majorRadius { return 20; }
 - (CGFloat)majorRadiusTolerance { return 0; }
 - (CGFloat)force { return 0; }

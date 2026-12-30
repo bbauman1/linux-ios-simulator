@@ -55,6 +55,7 @@ extern void SIMEndTypingSteps(void);
 @property(nonatomic) BOOL used;
 - (instancetype)initWithText:(UIResponder<SIMUndoableText> *)text;
 - (void)willReplace:(NSRange)range with:(NSString *)string;
+- (void)keep:(NSString *)name;  // makes a step out of the text as it is now
 - (void)forget;  // the app set another text
 @end
 extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
@@ -188,6 +189,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
+/// Whether `updateProperties` has run since it was last asked for.
+@property(nonatomic) BOOL simPropertiesSet;
 /// The contents of a sheet.
 @property(nonatomic) BOOL simElevated;
 /// How much of the background colour is left out, 0 to 1: a sheet that is not at full height shows its glass instead.

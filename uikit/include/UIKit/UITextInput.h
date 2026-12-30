@@ -170,5 +170,29 @@ UIKIT_EXTERN UITextContentType const
 /// Text from the camera: there is none here, so nothing offers it.
 - (void)captureTextFromCamera:(nullable id)sender;
 - (void)print:(nullable id)sender NS_SWIFT_NAME(printContent(_:));
+/// For keyboard commands and menus. Text views that allow editing attributes have the first three.
+- (void)toggleBoldface:(nullable id)sender;
+- (void)toggleItalics:(nullable id)sender;
+- (void)toggleUnderline:(nullable id)sender;
+- (void)increaseSize:(nullable id)sender;
+- (void)decreaseSize:(nullable id)sender;
+- (void)alignLeft:(nullable id)sender;
+- (void)alignCenter:(nullable id)sender;
+- (void)alignJustified:(nullable id)sender;
+- (void)alignRight:(nullable id)sender;
+- (void)makeTextWritingDirectionLeftToRight:(nullable id)sender;
+- (void)makeTextWritingDirectionRightToLeft:(nullable id)sender;
+- (void)pasteAndMatchStyle:(nullable id)sender;
+- (void)pasteAndGo:(nullable id)sender;
+- (void)pasteAndSearch:(nullable id)sender;
+- (void)find:(nullable id)sender;
+- (void)findAndReplace:(nullable id)sender;
+- (void)findNext:(nullable id)sender;
+- (void)findPrevious:(nullable id)sender;
+- (void)useSelectionForFind:(nullable id)sender;
+- (void)performClose:(nullable id)sender;
+- (void)newFromPasteboard:(nullable id)sender;
+- (void)toggleSidebar:(nullable id)sender;
+- (void)toggleInspector:(nullable id)sender;
 @end
 NS_ASSUME_NONNULL_END

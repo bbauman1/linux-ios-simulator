@@ -8,9 +8,13 @@ typedef NS_ENUM(NSInteger, UIModalPresentationStyle) {
 typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCoverVertical, UIModalTransitionStyleFlipHorizontal, UIModalTransitionStyleCrossDissolve, UIModalTransitionStylePartialCurl };
 @protocol UIViewControllerTransitionCoordinator;
 @class UIBarButtonItem, UITraitCollection;
+@class UIKeyCommand, UIPresentationController, UIScrollView;
 @protocol UIContentContainer <NSObject>
 @property(nonatomic, readonly) CGSize preferredContentSize;
 - (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)container;
+/// For containers that size their children themselves. Only the app's own code calls these.
+- (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)container withParentContainerSize:(CGSize)parentSize NS_SWIFT_NAME(size(forChildContentContainer:withParentContainerSize:));
+- (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)container NS_SWIFT_NAME(systemLayoutFittingSizeDidChange(forChildContentContainer:));
 /// Nothing turns or resizes the screen yet, so only the app's own code calls these.
 - (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
 - (void)willTransitionToTraitCollection:(UITraitCollection *)newCollection withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
@@ -76,6 +80,27 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 - (void)removeFromParentViewController;
 /// Both must be children already. `animations` runs with the new view in place.
 - (void)transitionFromViewController:(UIViewController *)from toViewController:(UIViewController *)to duration:(NSTimeInterval)duration options:(UIViewAnimationOptions)options animations:(void (^_Nullable)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
+/// Set colors and texts here. Runs before layout, once at first and then after `setNeedsUpdateProperties`.
+- (void)updateProperties;
+- (void)setNeedsUpdateProperties;
+- (void)updatePropertiesIfNeeded;
+/// More commands for the keyboard, next to those of `keyCommands`.
+- (void)addKeyCommand:(UIKeyCommand *)keyCommand;
+- (void)removeKeyCommand:(UIKeyCommand *)keyCommand;
+/// The presentation that shows this controller now, or nil.
+@property(nullable, nonatomic, readonly) UIPresentationController *activePresentationController;
+/// For subclasses to override. A phone has no pointer to lock, and turns no focus or restoring on.
+@property(nonatomic, readonly) BOOL prefersPointerLocked;
+@property(nullable, nonatomic, readonly) UIViewController *childViewControllerForPointerLock;
+- (void)setNeedsUpdateOfPrefersPointerLocked;
+@property(nonatomic, readonly) BOOL prefersInterfaceOrientationLocked;
+@property(nullable, nonatomic, readonly) UIViewController *childViewControllerForInterfaceOrientationLock NS_SWIFT_NAME(childForInterfaceOrientationLock);
+- (void)setNeedsUpdateOfPrefersInterfaceOrientationLocked;
+@property(nonatomic) BOOL restoresFocusAfterTransition, performsActionsWhilePresentingModally;
+/// The scroll view that a bar at an edge follows. Kept: bars find the page's scroll view themselves.
+- (void)setContentScrollView:(nullable UIScrollView *)scrollView;
+- (void)setContentScrollView:(nullable UIScrollView *)scrollView forEdge:(NSDirectionalRectEdge)edge NS_SWIFT_NAME(setContentScrollView(_:for:));
+- (nullable UIScrollView *)contentScrollViewForEdge:(NSDirectionalRectEdge)edge NS_SWIFT_NAME(contentScrollView(for:));
 @property(nullable, nonatomic, readonly) UIViewController *childViewControllerForStatusBarStyle, *childViewControllerForStatusBarHidden,
     *childViewControllerForHomeIndicatorAutoHidden, *childViewControllerForScreenEdgesDeferringSystemGestures;
 - (void)willMoveToParentViewController:(nullable UIViewController *)parent;

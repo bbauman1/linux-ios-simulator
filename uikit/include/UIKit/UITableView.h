@@ -34,7 +34,20 @@ typedef NS_ENUM(NSInteger, UITableViewRowAnimation) {
 };
 UIKIT_EXTERN const CGFloat UITableViewAutomaticDimension;
 
+typedef NS_OPTIONS(NSUInteger, UITableViewCellStateMask) { UITableViewCellStateDefaultMask = 0, UITableViewCellStateShowingEditControlMask = 1 << 0, UITableViewCellStateShowingDeleteConfirmationMask = 1 << 1 };
+typedef NS_ENUM(NSInteger, UITableViewCellFocusStyle) { UITableViewCellFocusStyleDefault, UITableViewCellFocusStyleCustom };
+typedef NS_ENUM(NSInteger, UITableViewCellDragState) { UITableViewCellDragStateNone, UITableViewCellDragStateLifting, UITableViewCellDragStateDragging };
 @interface UITableViewCell : UIView
+/// Behind a row picked while several can be, in place of `selectedBackgroundView`.
+@property(nullable, nonatomic, strong) UIView *multipleSelectionBackgroundView;
+@property(nonatomic, readonly) BOOL showingDeleteConfirmation;
+/// Around editing, and around the buttons that a swipe shows.
+- (void)willTransitionToState:(UITableViewCellStateMask)state NS_SWIFT_NAME(willTransition(to:));
+- (void)didTransitionToState:(UITableViewCellStateMask)state NS_SWIFT_NAME(didTransition(to:));
+/// Kept, but nothing uses them: there is no focus on a phone, and nothing calls `dragStateDidChange:` yet.
+@property(nonatomic) UITableViewCellFocusStyle focusStyle;
+@property(nonatomic) BOOL userInteractionEnabledWhileDragging;
+- (void)dragStateDidChange:(UITableViewCellDragState)dragState;
 - (instancetype)initWithStyle:(UITableViewCellStyle)style reuseIdentifier:(nullable NSString *)identifier NS_DESIGNATED_INITIALIZER;
 @property(nonatomic, readonly, strong) UIView *contentView;
 @property(nullable, nonatomic, readonly, strong) UILabel *textLabel, *detailTextLabel;

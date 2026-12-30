@@ -87,6 +87,10 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 - (void)setAttributedTitle:(nullable NSAttributedString *)title forState:(UIControlState)state;
 - (void)setTitleColor:(nullable UIColor *)color forState:(UIControlState)state;
 - (void)setImage:(nullable UIImage *)image forState:(UIControlState)state;
+/// The title label's `shadowOffset` says where the shadow falls.
+- (void)setTitleShadowColor:(nullable UIColor *)color forState:(UIControlState)state;
+- (nullable UIColor *)titleShadowColorForState:(UIControlState)state;
+@property(nullable, nonatomic, readonly) UIColor *currentTitleShadowColor;
 - (void)setBackgroundImage:(nullable UIImage *)image forState:(UIControlState)state;
 - (void)setPreferredSymbolConfiguration:(nullable UIImageSymbolConfiguration *)configuration forImageInState:(UIControlState)state;
 - (nullable NSString *)titleForState:(UIControlState)state;

@@ -518,7 +518,43 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (void)paste:(id)s { NSString *t = UIPasteboard.generalPasteboard.string; if (t.length && _editing) [self insertText:t]; }
 - (void)selectAll:(id)s { self.selectedRange = NSMakeRange(0, _storage.length); if ([s isKindOfClass:[UICommand class]]) [_marks showMenu]; }
 - (void)select:(id)s { self.selectedRange = [self simWordRangeAt:_selection.location]; if ([s isKindOfClass:[UICommand class]]) [_marks showMenu]; }
+#pragma mark Styles
+// Each part of the selection keeps the rest of its look. With nothing selected, it is for what is typed next.
+- (void)simStyle:(NSString *)name with:(void (^)(NSMutableDictionary *))change {
+  if (!_selection.length) { change(_typing); return; }
+  if (!_undo) _undo = [[SIMTextUndo alloc] initWithText:(id)self];
+  _undo.used = YES;
+  [_undo keep:name];
+  NSRange all = _selection;
+  [_storage beginEditing];
+  [_storage enumerateAttributesInRange:all options:0 usingBlock:^(NSDictionary *a, NSRange r, BOOL *stop) {
+    NSMutableDictionary *b = [a mutableCopy];
+    change(b);
+    [self->_storage setAttributes:b range:r];
+  }];
+  [_storage endEditing];
+  _selection = all;
+  if ([(id)self.delegate respondsToSelector:@selector(textViewDidChange:)]) [(id)self.delegate textViewDidChange:self];
+  [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
+}
+- (NSDictionary *)simStyleNow { return _selection.length ? [_storage attributesAtIndex:_selection.location effectiveRange:NULL] : _typing; }
+- (void)simToggle:(UIFontDescriptorSymbolicTraits)t name:(NSString *)name {
+  BOOL on = !(((UIFont *)self.simStyleNow[NSFontAttributeName]).fontDescriptor.symbolicTraits & t);
+  [self simStyle:name with:^(NSMutableDictionary *a) {
+    UIFont *f = a[NSFontAttributeName] ?: [UIFont systemFontOfSize:12];
+    UIFontDescriptorSymbolicTraits now = f.fontDescriptor.symbolicTraits;
+    UIFontDescriptor *d = [f.fontDescriptor fontDescriptorWithSymbolicTraits:on ? now | t : now & ~t];
+    if (d) a[NSFontAttributeName] = [UIFont fontWithDescriptor:d size:f.pointSize];
+  }];
+}
+- (void)toggleBoldface:(id)s { [self simToggle:UIFontDescriptorTraitBold name:@"Bold"]; }
+- (void)toggleItalics:(id)s { [self simToggle:UIFontDescriptorTraitItalic name:@"Italic"]; }
+- (void)toggleUnderline:(id)s {
+  BOOL on = ![self.simStyleNow[NSUnderlineStyleAttributeName] integerValue];
+  [self simStyle:@"Underline" with:^(NSMutableDictionary *a) { if (on) a[NSUnderlineStyleAttributeName] = @(NSUnderlineStyleSingle); else [a removeObjectForKey:NSUnderlineStyleAttributeName]; }];
+}
 - (BOOL)canPerformAction:(SEL)a withSender:(id)s {
+  if (sel_isEqual(a, @selector(toggleBoldface:)) || sel_isEqual(a, @selector(toggleItalics:)) || sel_isEqual(a, @selector(toggleUnderline:))) return _editing && self.allowsEditingTextAttributes;
   if (sel_isEqual(a, @selector(copy:))) return _selection.length > 0 && !_secureTextEntry;
   if (sel_isEqual(a, @selector(cut:))) return _editing && _selection.length > 0 && !_secureTextEntry;
   if (sel_isEqual(a, @selector(paste:))) return _editing && UIPasteboard.generalPasteboard.hasStrings;

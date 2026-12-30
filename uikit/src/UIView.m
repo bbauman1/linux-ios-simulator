@@ -356,6 +356,22 @@ static __weak UIView *gWantsFocus;
 
 #pragma mark Layout and drawing
 - (void)setNeedsLayout { [_layer setNeedsLayout]; }
+- (void)updateProperties {}
+- (void)setNeedsUpdateProperties { _simPropertiesSet = NO; [_layer setNeedsLayout]; }
+- (void)updatePropertiesIfNeeded {
+  for (int i = 0; i < 10 && !_simPropertiesSet; i++) {
+    _simPropertiesSet = YES;
+    [self.simViewController updateProperties];
+    [self updateProperties];
+  }
+  for (UIView *v in self.subviews) [v updatePropertiesIfNeeded];
+}
+- (void)updateTraitsIfNeeded {}
+- (CGRect)alignmentRectForFrame:(CGRect)f { return UIEdgeInsetsInsetRect(f, self.alignmentRectInsets); }
+- (CGRect)frameForAlignmentRect:(CGRect)r { UIEdgeInsets i = self.alignmentRectInsets; return UIEdgeInsetsInsetRect(r, UIEdgeInsetsMake(-i.top, -i.left, -i.bottom, -i.right)); }
+- (UIView *)viewForFirstBaselineLayout { return self; }
+- (UIView *)viewForLastBaselineLayout { return self; }
++ (BOOL)requiresConstraintBasedLayout { return NO; }
 // Layout can dirty more layout (a constraint changed in viewDidLayoutSubviews),
 // so repeat until it settles, within reason.
 - (void)layoutIfNeeded {
@@ -432,6 +448,11 @@ static __weak UIView *gWantsFocus;
   if (l != _layer) return;
   UIViewController *vc = self.simViewController;
   [self.traitCollection performAsCurrentTraitCollection:^{
+    for (int i = 0; i < 10 && !self->_simPropertiesSet; i++) {
+      self->_simPropertiesSet = YES;
+      [vc updateProperties];
+      [self updateProperties];
+    }
     [vc simWillLayout];
     [vc viewWillLayoutSubviews];
     [self simSolveIfNeeded];

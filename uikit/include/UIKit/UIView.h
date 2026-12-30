@@ -131,6 +131,21 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 - (void)setNeedsLayout;
 - (void)layoutIfNeeded;
 - (void)layoutSubviews;
+/// For subclasses, to set colors and texts. Runs before layout, once at first and then after `setNeedsUpdateProperties`.
+/// It doesn't follow observed objects by itself yet.
+- (void)updateProperties;
+- (void)setNeedsUpdateProperties;
+- (void)updatePropertiesIfNeeded;
+/// Traits are always up to date, so this does nothing.
+- (void)updateTraitsIfNeeded;
+/// For views that lay themselves out with constraints. Nothing asks: constraints work without it.
+@property(class, nonatomic, readonly) BOOL requiresConstraintBasedLayout;
+/// The frame without `alignmentRectInsets`, and back. Layout itself goes by the insets.
+- (CGRect)alignmentRectForFrame:(CGRect)frame;
+- (CGRect)frameForAlignmentRect:(CGRect)alignmentRect;
+/// The view inside this one whose text the baselines follow. This view itself unless a subclass says otherwise.
+@property(nonatomic, readonly, strong) UIView *viewForFirstBaselineLayout NS_SWIFT_NAME(forFirstBaselineLayout);
+@property(nonatomic, readonly, strong) UIView *viewForLastBaselineLayout NS_SWIFT_NAME(forLastBaselineLayout);
 - (void)drawRect:(CGRect)rect;
 - (void)setNeedsDisplay;
 - (void)setNeedsDisplayInRect:(CGRect)rect;

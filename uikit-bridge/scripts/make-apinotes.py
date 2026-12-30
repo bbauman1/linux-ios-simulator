@@ -9,6 +9,8 @@ import pathlib, sys
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
 UIVibrancyEffectStyle UIVibrancyEffectStyle
+UIMenuElementSize UIMenu.ElementSize
+UIMenuDisplayPreferences UIMenuDisplayPreferences
 UIContextMenuConfigurationElementOrder UIContextMenuConfiguration.ElementOrder
 UIImageReaderConfiguration UIImageReader.Configuration
 UISearchBarIcon UISearchBar.Icon
@@ -364,6 +366,8 @@ UIStoryboardSegue sourceViewController source
 UIStoryboardSegue destinationViewController destination
 """
 GLOBALS = """
+UIApplicationBackgroundFetchIntervalMinimum UIApplication.backgroundFetchIntervalMinimum
+UIApplicationBackgroundFetchIntervalNever UIApplication.backgroundFetchIntervalNever
 UIPageViewControllerOptionSpineLocationKey UIPageViewController.OptionsKey.spineLocation
 UIPageViewControllerOptionInterPageSpacingKey UIPageViewController.OptionsKey.interPageSpacing
 UITransitionContextFromViewControllerKey UITransitionContextViewControllerKey.from

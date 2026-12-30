@@ -93,12 +93,34 @@ typedef NS_ENUM(NSInteger, UICollectionUpdateAction) { UICollectionUpdateActionI
 - (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)preferred withOriginalAttributes:(UICollectionViewLayoutAttributes *)original;
 - (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)proposed withScrollingVelocity:(CGPoint)velocity;
 - (void)registerClass:(nullable Class)viewClass forDecorationViewOfKind:(NSString *)kind;
+- (nullable UICollectionViewLayoutAttributes *)initialLayoutAttributesForAppearingDecorationElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
+- (nullable UICollectionViewLayoutAttributes *)finalLayoutAttributesForDisappearingDecorationElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
+/// Around a change of the view's size, with the old bounds; the second runs inside the animation if there is one.
+- (void)prepareForAnimatedBoundsChange:(CGRect)oldBounds;
+- (void)finalizeAnimatedBoundsChange;
+/// Around a change from one layout to another.
+- (void)prepareForTransitionToLayout:(UICollectionViewLayout *)newLayout NS_SWIFT_NAME(prepareForTransition(to:));
+- (void)prepareForTransitionFromLayout:(UICollectionViewLayout *)oldLayout NS_SWIFT_NAME(prepareForTransition(from:));
+- (void)finalizeLayoutTransition;
+/// While an item is dragged, and when it is put down.
+- (UICollectionViewLayoutInvalidationContext *)invalidationContextForInteractivelyMovingItems:(NSArray<NSIndexPath *> *)targetIndexPaths withTargetPosition:(CGPoint)targetPosition previousIndexPaths:(NSArray<NSIndexPath *> *)previousIndexPaths previousPosition:(CGPoint)previousPosition;
+- (UICollectionViewLayoutInvalidationContext *)invalidationContextForEndingInteractiveMovementOfItemsToFinalIndexPaths:(NSArray<NSIndexPath *> *)indexPaths previousIndexPaths:(NSArray<NSIndexPath *> *)previousIndexPaths movementCancelled:(BOOL)movementCancelled;
+/// For layouts to override. Nothing asks them: the views follow what `layoutAttributesForElementsInRect:` gives.
+- (NSArray<NSIndexPath *> *)indexPathsToDeleteForSupplementaryViewOfKind:(NSString *)kind;
+- (NSArray<NSIndexPath *> *)indexPathsToDeleteForDecorationViewOfKind:(NSString *)kind;
+- (NSArray<NSIndexPath *> *)indexPathsToInsertForSupplementaryViewOfKind:(NSString *)kind;
+- (NSArray<NSIndexPath *> *)indexPathsToInsertForDecorationViewOfKind:(NSString *)kind;
+/// The direction the layout was written in: the device's.
+@property(nonatomic, readonly) UIUserInterfaceLayoutDirection developmentLayoutDirection;
 @end
+typedef NS_ENUM(NSInteger, UICollectionViewFlowLayoutSectionInsetReference) { UICollectionViewFlowLayoutSectionInsetFromContentInset, UICollectionViewFlowLayoutSectionInsetFromSafeArea, UICollectionViewFlowLayoutSectionInsetFromLayoutMargins };
 
 @interface UICollectionViewFlowLayout : UICollectionViewLayout
 @property(nonatomic) CGFloat minimumLineSpacing, minimumInteritemSpacing;
 @property(nonatomic) CGSize itemSize, estimatedItemSize, headerReferenceSize, footerReferenceSize;
 @property(nonatomic) UIEdgeInsets sectionInset;
+/// What the sides of `sectionInset` are measured from.
+@property(nonatomic) UICollectionViewFlowLayoutSectionInsetReference sectionInsetReference;
 @property(nonatomic) UICollectionViewScrollDirection scrollDirection;
 @property(nonatomic) BOOL sectionHeadersPinToVisibleBounds, sectionFootersPinToVisibleBounds;
 @end
@@ -118,6 +140,9 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 @property(nullable, nonatomic, readonly, copy) NSString *reuseIdentifier;
 - (void)prepareForReuse;
 - (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)attributes;
+/// Around a change of the collection view's layout.
+- (void)willTransitionFromLayout:(UICollectionViewLayout *)oldLayout toLayout:(UICollectionViewLayout *)newLayout NS_SWIFT_NAME(willTransition(from:to:));
+- (void)didTransitionFromLayout:(UICollectionViewLayout *)oldLayout toLayout:(UICollectionViewLayout *)newLayout NS_SWIFT_NAME(didTransition(from:to:));
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes;
 @end
 

@@ -1945,6 +1945,141 @@ static void TestLabelsKeepTheirText(void) {
   return cell;
 }
 @end
+#pragma mark Members apps use now and then
+@interface _TurningLayout : UICollectionViewFlowLayout
+@property(nonatomic) NSMutableArray *log;
+@end
+@implementation _TurningLayout
+- (void)prepareForTransitionToLayout:(UICollectionViewLayout *)l { [_log addObject:@"to"]; }
+- (void)prepareForTransitionFromLayout:(UICollectionViewLayout *)l { [_log addObject:@"from"]; }
+- (void)finalizeLayoutTransition { [_log addObject:@"end"]; }
+- (void)prepareForAnimatedBoundsChange:(CGRect)b { [_log addObject:[NSString stringWithFormat:@"was %g", b.size.width]]; }
+- (void)finalizeAnimatedBoundsChange { [_log addObject:@"resized"]; }
+@end
+@interface _PropertyView : UIView { @public int set, laid; UILabel *label; }
+@end
+@implementation _PropertyView
+- (void)updateProperties { [super updateProperties]; if (!set++) CHECK(!laid, "properties before layout"); }
+- (void)layoutSubviews { [super layoutSubviews]; laid++; }
+- (UIView *)viewForFirstBaselineLayout { return label ?: self; }
+@end
+@interface _PropertyPage : UIViewController { @public int set; }
+@end
+@implementation _PropertyPage
+- (void)updateProperties { [super updateProperties]; set++; }
+@end
+@interface _StateCell : UITableViewCell { @public NSMutableArray *log; }
+@end
+@implementation _StateCell
+- (void)willTransitionToState:(UITableViewCellStateMask)s { [super willTransitionToState:s]; [log addObject:@(s)]; }
+- (void)didTransitionToState:(UITableViewCellStateMask)s { [super didTransitionToState:s]; [log addObject:@(s + 10)]; }
+@end
+static void TestMemberNames(void) {
+  _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+  cell->log = [NSMutableArray new];
+  [cell setEditing:YES animated:NO]; [cell setEditing:YES animated:NO];
+  SIMHostAdvance(0.1);
+  CHECK([cell->log isEqual:(@[ @1, @11 ])], "cell states: %s", cell->log.description.UTF8String);
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  _PropertyPage *page = [_PropertyPage new];
+  w.rootViewController = page;
+  [w makeKeyAndVisible];
+  _PropertyView *v = [[_PropertyView alloc] initWithFrame:CGRectMake(0, 100, 200, 100)];
+  [page.view addSubview:v];
+  SIMHostAdvance(0.1);
+  CHECK(page->set == 1 && v->set == 1, "properties once: %d %d", page->set, v->set);
+  [v setNeedsLayout]; SIMHostAdvance(0.1);
+  CHECK(v->set == 1 && v->laid == 2, "not with every layout: %d %d", v->set, v->laid);
+  [v setNeedsUpdateProperties]; [page setNeedsUpdateProperties]; [page updatePropertiesIfNeeded];
+  CHECK(v->set == 2 && page->set == 2, "properties when asked");
+  UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(0, 30, 200, 20)];
+  l.font = [UIFont systemFontOfSize:17];
+  [v addSubview:l]; v->label = l;
+  UILabel *beside = [UILabel new];
+  beside.text = @"Beside"; beside.font = l.font; beside.translatesAutoresizingMaskIntoConstraints = NO;
+  [page.view addSubview:beside];
+  [NSLayoutConstraint activateConstraints:@[ [beside.firstBaselineAnchor constraintEqualToAnchor:v.firstBaselineAnchor], [beside.leadingAnchor constraintEqualToAnchor:v.trailingAnchor] ]];
+  SIMHostAdvance(0.1);
+  CHECK(fabs(beside.frame.origin.y - 130) < 0.5, "a view's baseline is its label's: %g", beside.frame.origin.y);
+  UISwitch *s = [UISwitch new];
+  CGRect r = [s alignmentRectForFrame:CGRectMake(0, 0, 51, 31)], back = [s frameForAlignmentRect:r];
+  CHECK(r.size.width == 49 && back.size.width == 51, "alignment rectangles");
+  UIImage *red = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(4, 4)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.redColor setFill]; UIRectFill(CGRectMake(0, 0, 4, 4)); }];
+  UIProgressView *p = [UIProgressView new];
+  p.progressImage = red;
+  CHECK(((UIImageView *)p.subviews.lastObject).image == red, "progress image");
+  UIStepper *st = [UIStepper new];
+  [st setIncrementImage:red forState:UIControlStateNormal];
+  CHECK([st incrementImageForState:UIControlStateHighlighted] == red && ![st decrementImageForState:UIControlStateNormal], "stepper images");
+
+  _TurningLayout *a = [_TurningLayout new], *b = [_TurningLayout new];
+  a.log = b.log = [NSMutableArray new];
+  UICollectionView *grid = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 300, 300, 200) collectionViewLayout:a];
+  [page.view addSubview:grid];
+  SIMHostAdvance(0.1);
+  [grid setCollectionViewLayout:b animated:NO];
+  CHECK([[a.log componentsJoinedByString:@" "] isEqual:@"to from end end"], "layouts told: %s", [a.log componentsJoinedByString:@" "].UTF8String);
+  [a.log removeAllObjects];
+  grid.frame = CGRectMake(0, 300, 250, 200);
+  [grid layoutIfNeeded];
+  CHECK([[a.log componentsJoinedByString:@" "] isEqual:@"was 300 resized"], "size told: %s", [a.log componentsJoinedByString:@" "].UTF8String);
+
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 500, 300, 100)];
+  t.allowsEditingTextAttributes = YES;
+  t.font = [UIFont systemFontOfSize:17]; t.text = @"some bold words";
+  [page.view addSubview:t];
+  [t becomeFirstResponder];
+  t.selectedRange = NSMakeRange(5, 4);
+  CHECK([t canPerformAction:@selector(toggleBoldface:) withSender:nil], "styles offered");
+  [t toggleBoldface:nil]; [t toggleUnderline:nil];
+  UIFont *(^at)(NSUInteger) = ^UIFont *(NSUInteger i) { return [t.attributedText attribute:NSFontAttributeName atIndex:i effectiveRange:NULL]; };
+  CHECK((at(5).fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold) && !(at(4).fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold) && at(5).pointSize == 17, "bold");
+  CHECK([[t.attributedText attribute:NSUnderlineStyleAttributeName atIndex:6 effectiveRange:NULL] integerValue] == 1, "underlined");
+  [t.undoManager undo];
+  CHECK(![[t.attributedText attribute:NSUnderlineStyleAttributeName atIndex:6 effectiveRange:NULL] integerValue], "underline undone");
+  // Both were done at once, so they are one step.
+  CHECK(!(at(5).fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold), "bold undone");
+  [t toggleBoldface:nil]; [t toggleBoldface:nil];
+  CHECK(!(at(5).fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold), "not bold again");
+  [t resignFirstResponder];
+
+  UIKeyCommand *c = [UIKeyCommand keyCommandWithInput:@"k" modifierFlags:UIKeyModifierCommand action:@selector(description)];
+  [page addKeyCommand:c];
+  CHECK(page.keyCommands.firstObject == c, "added command");
+  [page removeKeyCommand:c];
+  CHECK(!page.keyCommands.count, "removed command");
+  UIView *one = [UIView new], *two = [UIView new], *three = [UIView new];
+  for (UIView *x in @[ one, two, three ]) { x.translatesAutoresizingMaskIntoConstraints = NO; [page.view addSubview:x]; [x.widthAnchor constraintEqualToConstant:50].active = YES; [x.topAnchor constraintEqualToAnchor:page.view.topAnchor].active = YES; [x.heightAnchor constraintEqualToConstant:10].active = YES; }
+  [NSLayoutConstraint activateConstraints:@[ [one.leftAnchor constraintEqualToAnchor:page.view.leftAnchor], [three.rightAnchor constraintEqualToAnchor:page.view.leftAnchor constant:300],
+    [[one.rightAnchor anchorWithOffsetToAnchor:two.leftAnchor] constraintEqualToAnchor:[two.rightAnchor anchorWithOffsetToAnchor:three.leftAnchor] multiplier:2] ]];
+  SIMHostAdvance(0.1);
+  CHECK(fabs(two.frame.origin.x - 150) < 0.5, "twice the gap before as after: %g", two.frame.origin.x);
+  CHECK(!page.view.layoutGuides.count, "the guides between are ours: %d", (int)page.view.layoutGuides.count);
+  UIButton *shady = [UIButton buttonWithType:UIButtonTypeCustom];
+  [shady setTitle:@"Shadow" forState:UIControlStateNormal];
+  [shady setTitleShadowColor:UIColor.redColor forState:UIControlStateNormal];
+  CHECK([shady.titleLabel.shadowColor isEqual:UIColor.redColor], "title shadow");
+
+  UIPasteboard *pb = [UIPasteboard pasteboardWithUniqueName];
+  pb.images = @[ red, red ];
+  [pb addItems:@[ @{@"public.url" : [NSURL URLWithString:@"https://example.com/a"]} ]];
+  CHECK(pb.images.count == 2 && pb.numberOfItems == 3 && pb.URLs.count == 1, "pasteboard items: %d %d %d", (int)pb.images.count, (int)pb.numberOfItems, (int)pb.URLs.count);
+  CHECK([[pb itemSetWithPasteboardTypes:@[ @"public.url" ]] isEqual:[NSIndexSet indexSetWithIndex:2]], "items of a type");
+  CHECK(![pb containsPasteboardTypes:@[ @"public.png" ] inItemSet:nil] && [pb containsPasteboardTypes:@[ @"public.png" ] inItemSet:[NSIndexSet indexSetWithIndex:1]], "types in items");
+  CHECK([pb dataForPasteboardType:@"public.png" inItemSet:nil].count == 2 && !pb.colors, "data of items");
+  NSString *board = pb.name;
+  [UIPasteboard removePasteboardWithName:board];
+  CHECK(![UIPasteboard pasteboardWithName:board create:NO], "pasteboard removed");
+
+  UIViewController *up = [UIViewController new];
+  CHECK(!up.activePresentationController, "not presented");
+  [page presentViewController:up animated:NO completion:nil];
+  CHECK(up.activePresentationController == up.presentationController, "presented");
+  [page dismissViewControllerAnimated:NO completion:nil];
+  w.hidden = YES;
+  [before makeKeyAndVisible];
+}
 static void TestSizesForOwnLayouts(void) {
   UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 40) collectionViewLayout:[AskingLayout new]];
   AskingSource *s = [AskingSource new];
@@ -1956,6 +2091,7 @@ static void TestSizesForOwnLayouts(void) {
   CHECK(CGRectEqualToRect([c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].frame, CGRectMake(90, 0, 140, 40)));
   CHECK([UIFontTextStyleLargeTitle isEqual:@"UICTFontTextStyleTitle0"] && [UIFont preferredFontForTextStyle:@"UICTFontTextStyleTitle0"].pointSize == 34);
 }
+static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 static void TestOldAnimations(void) {
   UIWindow *was = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   w.rootViewController = [UIViewController new];
@@ -1988,6 +2124,28 @@ static void TestOldAnimations(void) {
   [UIView commitAnimations];
   SIMHostAdvance(0.5);
   CHECK(!v.layer.hidden && [v.backgroundColor isEqual:UIColor.redColor]);
+  // A delay holds the picture before, and only then does it turn or fade.
+  for (int k = 0; k < 2; k++) {
+    v.frame = CGRectMake(100, 100, 40, 40); v.backgroundColor = UIColor.redColor;
+    SIMHostAdvance(0.1);
+    [UIView beginAnimations:nil context:nil];
+    [UIView setAnimationDuration:0.4]; [UIView setAnimationDelay:1];
+    if (k) [UIView setAnimationTransition:UIViewAnimationTransitionCurlUp forView:v cache:YES]; else [UIView setAnimationTransition:UIViewAnimationTransitionFlipFromLeft forView:v cache:YES];
+    v.backgroundColor = UIColor.blueColor;
+    [UIView commitAnimations];
+    int red[3], blue[3];
+    for (int i = 0; i < 3; i++) {
+      SIMHostAdvance(i == 0 ? 0.8 : i == 1 ? 0.5 : 0.3);
+      NSString *shot = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"delay-%d.png", getpid()]];
+      SIMHostWritePNG(shot);
+      UIImage *seen = [UIImage imageWithData:[NSData dataWithContentsOfFile:shot]];
+      [NSFileManager.defaultManager removeItemAtPath:shot error:NULL];
+      int px = CGImageGetWidth(seen.CGImage) / w.bounds.size.width;
+      red[i] = 255 * PixelAt(seen, 120 * px, 120 * px, 0); blue[i] = 255 * PixelAt(seen, 120 * px, 120 * px, 2);
+    }
+    CHECK(red[0] > 200 && blue[0] < 80, "still the picture before: %d %d", red[0], blue[0]);
+    CHECK(blue[2] > 200 && red[2] < 80, "and then the one after: %d %d", red[2], blue[2]);
+  }
 
   UIView *a = [UIView new], *b = [UIView new];
   a.translatesAutoresizingMaskIntoConstraints = b.translatesAutoresizingMaskIntoConstraints = NO;
@@ -8076,7 +8234,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();

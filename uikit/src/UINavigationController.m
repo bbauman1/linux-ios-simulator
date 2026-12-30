@@ -152,6 +152,26 @@ SETTER(BOOL, setHidden, _hidden, v)
 SETTER(CGFloat, setWidth, _width, v)
 SETTER(UIColor *, setTintColor, _tintColor, v)
 - (void)setAccessibilityIdentifier:(NSString *)i { [super setAccessibilityIdentifier:i]; [self simChanged]; }
+#define LOOK(name) [NSString stringWithFormat:@name " %d %d", (int)s, (int)m]
+- (void)simKeep:(id)v as:(NSString *)k {
+  NSMutableDictionary *d = objc_getAssociatedObject(self, @selector(simKeep:as:));
+  if (!d) objc_setAssociatedObject(self, @selector(simKeep:as:), d = [NSMutableDictionary new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  d[k] = v;
+}
+- (id)simKept:(NSString *)k { return ((NSDictionary *)objc_getAssociatedObject(self, @selector(simKeep:as:)))[k]; }
+- (void)setBackgroundImage:(UIImage *)i forState:(UIControlState)s barMetrics:(UIBarMetrics)m { [self simKeep:i as:LOOK("back")]; }
+- (UIImage *)backgroundImageForState:(UIControlState)s barMetrics:(UIBarMetrics)m { return [self simKept:LOOK("back")]; }
+- (void)setBackButtonBackgroundImage:(UIImage *)i forState:(UIControlState)s barMetrics:(UIBarMetrics)m { [self simKeep:i as:LOOK("button")]; }
+- (UIImage *)backButtonBackgroundImageForState:(UIControlState)s barMetrics:(UIBarMetrics)m { return [self simKept:LOOK("button")]; }
+- (void)setTitlePositionAdjustment:(UIOffset)o forBarMetrics:(UIBarMetrics)m { int s = 0; [self simKeep:[NSValue valueWithUIOffset:o] as:LOOK("title")]; }
+- (UIOffset)titlePositionAdjustmentForBarMetrics:(UIBarMetrics)m { int s = 0; return [[self simKept:LOOK("title")] UIOffsetValue]; }
+- (void)setBackButtonTitlePositionAdjustment:(UIOffset)o forBarMetrics:(UIBarMetrics)m { int s = 0; [self simKeep:[NSValue valueWithUIOffset:o] as:LOOK("backtitle")]; }
+- (UIOffset)backButtonTitlePositionAdjustmentForBarMetrics:(UIBarMetrics)m { int s = 0; return [[self simKept:LOOK("backtitle")] UIOffsetValue]; }
+- (void)setBackgroundVerticalPositionAdjustment:(CGFloat)a forBarMetrics:(UIBarMetrics)m { int s = 0; [self simKeep:@(a) as:LOOK("rise")]; }
+- (CGFloat)backgroundVerticalPositionAdjustmentForBarMetrics:(UIBarMetrics)m { int s = 0; return [[self simKept:LOOK("rise")] doubleValue]; }
+- (UIBarButtonItemGroup *)creatingFixedGroup { return [UIBarButtonItemGroup fixedGroupWithRepresentativeItem:nil items:@[ self ]]; }
+- (UIBarButtonItemGroup *)creatingMovableGroupWithCustomizationIdentifier:(NSString *)n { return [UIBarButtonItemGroup movableGroupWithCustomizationIdentifier:n representativeItem:nil items:@[ self ]]; }
+- (UIBarButtonItemGroup *)creatingOptionalGroupWithCustomizationIdentifier:(NSString *)n inDefaultCustomization:(BOOL)d { return [UIBarButtonItemGroup optionalGroupWithCustomizationIdentifier:n inDefaultCustomization:d representativeItem:nil items:@[ self ]]; }
 @end
 
 const CGFloat UINavigationControllerHideShowBarDuration = 0.2;

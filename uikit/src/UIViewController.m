@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import <objc/runtime.h>
 #import "SIMNib.h"
 
 typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
@@ -167,4 +168,46 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)willMoveToParentViewController:(UIViewController *)p {}
 - (void)didMoveToParentViewController:(UIViewController *)p {}
 - (UIResponder *)nextResponder { return _view.superview; }
+
+#pragma mark Names that apps use now and then
+- (void)updateProperties {}
+- (void)setNeedsUpdateProperties { [self.viewIfLoaded setNeedsUpdateProperties]; }
+- (void)updatePropertiesIfNeeded { [self.viewIfLoaded updatePropertiesIfNeeded]; }
+- (NSMutableArray<UIKeyCommand *> *)simAddedCommands:(BOOL)make {
+  static char key;
+  NSMutableArray *a = objc_getAssociatedObject(self, &key);
+  if (!a && make) objc_setAssociatedObject(self, &key, a = [NSMutableArray new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return a;
+}
+- (void)addKeyCommand:(UIKeyCommand *)c { [[self simAddedCommands:YES] addObject:c]; }
+- (void)removeKeyCommand:(UIKeyCommand *)c { [[self simAddedCommands:NO] removeObject:c]; }
+- (NSArray<UIKeyCommand *> *)keyCommands { return [[self simAddedCommands:NO] copy]; }
+- (UIPresentationController *)activePresentationController {
+  UIViewController *v = self;
+  while (v.parentViewController) v = v.parentViewController;
+  return v.presentingViewController ? v.presentationController : nil;
+}
+- (BOOL)prefersPointerLocked { return NO; }
+- (UIViewController *)childViewControllerForPointerLock { return nil; }
+- (void)setNeedsUpdateOfPrefersPointerLocked {}
+- (BOOL)prefersInterfaceOrientationLocked { return NO; }
+- (UIViewController *)childViewControllerForInterfaceOrientationLock { return nil; }
+- (void)setNeedsUpdateOfPrefersInterfaceOrientationLocked {}
+- (BOOL)restoresFocusAfterTransition { NSNumber *n = objc_getAssociatedObject(self, @selector(restoresFocusAfterTransition)); return n ? n.boolValue : YES; }
+- (void)setRestoresFocusAfterTransition:(BOOL)v { objc_setAssociatedObject(self, @selector(restoresFocusAfterTransition), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (BOOL)performsActionsWhilePresentingModally { NSNumber *n = objc_getAssociatedObject(self, @selector(performsActionsWhilePresentingModally)); return n ? n.boolValue : YES; }
+- (void)setPerformsActionsWhilePresentingModally:(BOOL)v { objc_setAssociatedObject(self, @selector(performsActionsWhilePresentingModally), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)setContentScrollView:(UIScrollView *)s { [self setContentScrollView:s forEdge:NSDirectionalRectEdgeAll]; }
+- (void)setContentScrollView:(UIScrollView *)s forEdge:(NSDirectionalRectEdge)e {
+  NSMutableDictionary *all = [objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:)) mutableCopy] ?: [NSMutableDictionary new];
+  for (NSUInteger bit = 1; bit < 16; bit <<= 1) if (e & bit) all[@(bit)] = s;
+  objc_setAssociatedObject(self, @selector(contentScrollViewForEdge:), all, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (UIScrollView *)contentScrollViewForEdge:(NSDirectionalRectEdge)e {
+  NSDictionary *all = objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:));
+  for (NSUInteger bit = 1; bit < 16; bit <<= 1) if (e & bit) return all[@(bit)];
+  return nil;
+}
+- (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)c withParentContainerSize:(CGSize)s { return s; }
+- (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
 @end

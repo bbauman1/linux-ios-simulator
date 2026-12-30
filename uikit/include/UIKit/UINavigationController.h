@@ -5,6 +5,7 @@
 #import <UIKit/UIBarItem.h>
 #import <UIKit/UIOrientation.h>
 NS_ASSUME_NONNULL_BEGIN
+@class UIBarButtonItemGroup;
 typedef NS_ENUM(NSInteger, UIBarButtonItemStyle) { UIBarButtonItemStylePlain = 0, UIBarButtonItemStyleDone = 2, UIBarButtonItemStyleProminent = 2 };
 typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
   UIBarButtonSystemItemDone, UIBarButtonSystemItemCancel, UIBarButtonSystemItemEdit, UIBarButtonSystemItemSave, UIBarButtonSystemItemAdd,
@@ -54,6 +55,23 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @property(nullable, nonatomic, copy) NSSet<NSString *> *possibleTitles;
 @property(nullable, nonatomic, copy) UIBarButtonItemBadge *badge;
 @property(nonatomic) UIContextMenuConfigurationElementOrder preferredMenuElementOrder;
+/// Kept for the app. Since iOS 7 the images are the app's business, and buttons stay where the bar puts them.
+- (void)setBackgroundImage:(nullable UIImage *)backgroundImage forState:(UIControlState)state barMetrics:(UIBarMetrics)barMetrics;
+- (nullable UIImage *)backgroundImageForState:(UIControlState)state barMetrics:(UIBarMetrics)barMetrics;
+- (void)setBackButtonBackgroundImage:(nullable UIImage *)backgroundImage forState:(UIControlState)state barMetrics:(UIBarMetrics)barMetrics;
+- (nullable UIImage *)backButtonBackgroundImageForState:(UIControlState)state barMetrics:(UIBarMetrics)barMetrics;
+- (void)setTitlePositionAdjustment:(UIOffset)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setTitlePositionAdjustment(_:for:));
+- (UIOffset)titlePositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(titlePositionAdjustment(for:));
+- (void)setBackButtonTitlePositionAdjustment:(UIOffset)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setBackButtonTitlePositionAdjustment(_:for:));
+- (UIOffset)backButtonTitlePositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(backButtonTitlePositionAdjustment(for:));
+- (void)setBackgroundVerticalPositionAdjustment:(CGFloat)adjustment forBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(setBackgroundVerticalPositionAdjustment(_:for:));
+- (CGFloat)backgroundVerticalPositionAdjustmentForBarMetrics:(UIBarMetrics)barMetrics NS_SWIFT_NAME(backgroundVerticalPositionAdjustment(for:));
+/// A group with only this button in it.
+- (UIBarButtonItemGroup *)creatingFixedGroup;
+- (UIBarButtonItemGroup *)creatingMovableGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier NS_SWIFT_NAME(creatingMovableGroup(customizationIdentifier:));
+- (UIBarButtonItemGroup *)creatingOptionalGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier inDefaultCustomization:(BOOL)inDefaultCustomization NS_SWIFT_NAME(creatingOptionalGroup(customizationIdentifier:isInDefaultCustomization:));
+/// What stands for the button in a menu.
+@property(nullable, nonatomic, copy) UIMenuElement *menuRepresentation;
 @end
 /// Buttons that belong together.
 @interface UIBarButtonItemGroup : NSObject
