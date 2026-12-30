@@ -188,7 +188,6 @@ open class NSSaveChangesRequest: NSPersistentStoreRequest, @unchecked Sendable {
   public convenience init(insertedObjects: Set<NSManagedObject>? = nil, updatedObjects: Set<NSManagedObject>? = nil, deletedObjects: Set<NSManagedObject>? = nil, lockedObjects: Set<NSManagedObject>? = nil) { self.init(); self.insertedObjects = insertedObjects; self.updatedObjects = updatedObjects; self.deletedObjects = deletedObjects; self.lockedObjects = lockedObjects }
 }
 open class NSAtomicStore: NSPersistentStore, @unchecked Sendable {
-  public convenience init(persistentStoreCoordinator: NSPersistentStoreCoordinator? = nil, configurationName: String? = nil, at: URL, options: [AnyHashable : Any]? = nil) { self.init() }
   open func load() throws { throw _unavailable() }
   open func addCacheNodes(_ a: Set<NSAtomicStoreCacheNode>) { _idle() }
   open func newCacheNode(for a: NSManagedObject) -> NSAtomicStoreCacheNode { _idle(); return NSAtomicStoreCacheNode() }
