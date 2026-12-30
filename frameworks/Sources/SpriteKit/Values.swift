@@ -157,3 +157,5 @@ open class SKShader: NSObject {
   open func uniformNamed(_ name: String) -> SKUniform? { uniforms.first { $0.name == name } }
   open func removeUniformNamed(_ name: String) { uniforms.removeAll { $0.name == name } }
 }
+
+public typealias SKColor = UIColor
