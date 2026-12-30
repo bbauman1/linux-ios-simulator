@@ -83,9 +83,10 @@ if [ "${SIMRENDER_DIR:-}" ]; then
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
-     -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender) &
+     -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
+   swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module) &
 else
-  echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText and ImageIO" >&2
+  echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText, ImageIO and CoreImage" >&2
 fi
 (swift_module Network Sources/Network -swift-version 6 -Xcc -fmodule-map-file=Sources/CNetwork/module.modulemap "$objects/network.o"; swift_module SystemConfiguration Sources/SystemConfiguration -swift-version 6) &
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$crypto/include" -c Sources/CSecurity/security.c -o "$objects/security.o"

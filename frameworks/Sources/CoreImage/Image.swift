@@ -22,8 +22,9 @@ struct Pixels {
   init(_ area: Area) { self.area = area; data = .init(repeating: .zero, count: area.width * area.height) }
   init(_ area: Area, _ color: (Int, Int) -> SIMD4<Float>) {
     self.init(area)
-    var i = 0
-    for y in area.y..<(area.y + area.height) { for x in area.x..<(area.x + area.width) { data[i] = color(x, y); i += 1 } }
+    data.withUnsafeMutableBufferPointer { data in
+      rows(area.height, area.width) { row in var i = row * area.width; for x in area.x..<(area.x + area.width) { data[i] = color(x, area.y + row); i += 1 } }
+    }
   }
   func at(_ x: Int, _ y: Int) -> SIMD4<Float> {
     let i = x - area.x, j = y - area.y
@@ -186,19 +187,33 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   }
   public override var description: String { "<CIImage extent [\(extent.minX) \(extent.minY) \(extent.width) \(extent.height)]>" }
 }
+/// Rows of a big picture, shared out among the processors
+func rows(_ count: Int, _ width: Int, _ work: (Int) -> Void) {
+  if count * width < 20_000 { for y in 0..<count { work(y) }; return }
+  let part = max(count / 32, 1)
+  DispatchQueue.concurrentPerform(iterations: (count + part - 1) / part) { for y in ($0 * part)..<min(($0 + 1) * part, count) { work(y) } }
+}
 /// Across and then up. `all` reaches over `area` by half of the kernel on each side.
 func convolved(_ all: Pixels, _ kernel: [Float], _ area: Area) -> Pixels {
   let n = kernel.count, w = all.area.width
   var across = [SIMD4<Float>](repeating: .zero, count: area.width * all.area.height), out = Pixels(area)
-  all.data.withUnsafeBufferPointer { source in for y in 0..<all.area.height { for x in 0..<area.width {
-    var sum = SIMD4<Float>.zero; let start = y * w + x
-    for k in 0..<n { sum += source[start + k] * kernel[k] }
-    across[y * area.width + x] = sum
-  } } }
-  across.withUnsafeBufferPointer { source in for y in 0..<area.height { for k in 0..<n {
-    let weight = kernel[k], from = (y + k) * area.width, to = y * area.width
-    for x in 0..<area.width { out.data[to + x] += source[from + x] * weight }
-  } } }
+  kernel.withUnsafeBufferPointer { kernel in
+    all.data.withUnsafeBufferPointer { source in across.withUnsafeMutableBufferPointer { to in
+      rows(all.area.height, area.width) { y in
+        for x in 0..<area.width {
+          var sum = SIMD4<Float>.zero; let start = y * w + x
+          for k in 0..<n { sum += source[start + k] * kernel[k] }
+          to[y * area.width + x] = sum
+        }
+      }
+    } }
+    across.withUnsafeBufferPointer { source in out.data.withUnsafeMutableBufferPointer { out in
+      rows(area.height, area.width) { y in
+        let to = y * area.width
+        for k in 0..<n { let weight = kernel[k], from = (y + k) * area.width; for x in 0..<area.width { out[to + x] += source[from + x] * weight } }
+      }
+    } }
+  }
   return out
 }
 final class Cache<Value>: @unchecked Sendable {
@@ -258,12 +273,12 @@ public final class CIContext: NSObject, @unchecked Sendable {
     guard area.width > 0, area.height > 0, area.width <= 32768, area.height <= 32768 else { return nil }
     let all = image.render(area)
     var bytes = [UInt8](repeating: 0, count: all.data.count * 4)
-    for y in 0..<area.height { for x in 0..<area.width {
+    bytes.withUnsafeMutableBufferPointer { bytes in rows(area.height, area.width) { y in for x in 0..<area.width {
       let one = all.data[(area.height - 1 - y) * area.width + x], i = (y * area.width + x) * 4, a = min(max(one.w, 0), 1)
       if a == 0 { continue }
       for c in 0..<3 { bytes[i + c] = UInt8((encoded(min(max(one[c] / a, 0), 1)) * a * 255).rounded()) }
       bytes[i + 3] = UInt8((a * 255).rounded())
-    } }
+    } } }
     guard let provider = CGDataProvider(data: Data(bytes) as NSData) else { return nil }
     return CGImage(width: area.width, height: area.height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: area.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
   }
