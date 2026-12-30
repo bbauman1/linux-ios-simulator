@@ -48,8 +48,9 @@ extension SymbolEffectConfiguration {
             delay = behavior.delay ?? (behavior.isPeriodic || kind == .rotate ? -1 : 0)
         }
         if options.repeats == false { count = 1 }
-        return [way, scope, angle, max(options.speed, 0.01), count, delay, style == .plain ? 1 : 0, style == .cumulative ? 1 : 0,
-                reverses == true ? 1 : 0, hidesInactive == true ? 1 : 0].map { (x: Double) in NSNumber(value: x) }
+        let flags = [style == .plain, style == .cumulative, reverses == true, hidesInactive == true].map { $0 ? 1.0 : 0 }
+        let values: [Double] = [Double(way), Double(scope), angle, max(options.speed, 0.01), Double(count), delay] + flags
+        return values.map { NSNumber(value: $0) }
     }
 }
 

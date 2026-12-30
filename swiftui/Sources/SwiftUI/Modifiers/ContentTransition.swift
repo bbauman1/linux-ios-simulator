@@ -2,8 +2,9 @@ import Foundation
 
 /// How the content of a text changes when that happens in an animation.
 public struct ContentTransition: Hashable, Sendable {
-    enum Kind: Hashable { case identity, opacity, interpolate, numeric(countsDown: Bool), numericValue(Double) }
+    enum Kind: Hashable { case identity, opacity, interpolate, numeric(countsDown: Bool), numericValue(Double), symbol(SymbolSwap) }
     let kind: Kind
+    var swap: SymbolSwap? { if case .symbol(let swap) = kind { swap } else { nil } }
     public static let identity = Self(kind: .identity), opacity = Self(kind: .opacity), interpolate = Self(kind: .interpolate)
     public static func numericText(countsDown: Bool = false) -> Self { .init(kind: .numeric(countsDown: countsDown)) }
     public static func numericText(value: Double) -> Self { .init(kind: .numericValue(value)) }
@@ -12,6 +13,14 @@ private struct ContentTransitionKey: EnvironmentKey { static var defaultValue: C
 extension EnvironmentValues { public var contentTransition: ContentTransition { get { self[ContentTransitionKey.self] } set { self[ContentTransitionKey.self] = newValue } } }
 extension View {
     nonisolated public func contentTransition(_ transition: ContentTransition) -> some View { environment(\.contentTransition, transition) }
+}
+
+private struct SymbolPlaysKey: EnvironmentKey { static var defaultValue: [SymbolPlay] { [] } }
+private struct EffectsRemovedKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    /// The effects on the symbols inside, which change only when one starts or stops.
+    var symbolPlays: [SymbolPlay] { get { self[SymbolPlaysKey.self] } set { self[SymbolPlaysKey.self] = newValue } }
+    var symbolEffectsRemoved: Bool { get { self[EffectsRemovedKey.self] } set { self[EffectsRemovedKey.self] = newValue } }
 }
 
 /// Keeps what the previous text was, to know which way numbers roll.
