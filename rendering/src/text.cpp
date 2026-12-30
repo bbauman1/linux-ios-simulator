@@ -7,9 +7,9 @@
 #include "include/core/SkColorFilter.h"
 #include "include/core/SkPicture.h"
 #include "include/core/SkMaskFilter.h"
+#include "include/effects/SkDashPathEffect.h"
 #include "modules/skparagraph/include/ParagraphBuilder.h"
 #include "modules/skparagraph/include/ParagraphPainter.h"
-#include "modules/skunicode/include/SkUnicode_icu.h"
 
 #include <unicode/ubidi.h>
 #include <unicode/ubrk.h>
@@ -162,10 +162,6 @@ struct Piece {
     double x = 0;
     bool rtl = false;
 };
-sk_sp<SkUnicode> unicode() {
-    static auto *u = new sk_sp<SkUnicode>(SkUnicodes::ICU::Make());
-    return *u;
-}
 }  // namespace
 
 struct SrText : SrObject {
@@ -297,7 +293,7 @@ Piece SrTextLayout::build(int64_t from, int64_t to, SrTextAlign align, bool rtl,
         s.setForegroundPaint(fg);
         if (r.a.background.a > 0) { SkPaint bg; bg.setColor4f(sk(r.a.background)); s.setBackgroundPaint(bg); }
         if (r.a.underline || r.a.strikethrough) {
-            s.setDecoration((tl::TextDecoration)((r.a.underline ? tl::kUnderline : 0) | (r.a.strikethrough ? tl::kLineThrough : 0)));
+            s.setDecoration(r.a.underline ? tl::kUnderline : tl::kLineThrough);  // with both, draw_strikethrough does the second
             s.setDecorationMode(tl::kGaps);
             int kind = r.a.underline ? r.a.underline : r.a.strikethrough;
             s.setDecorationStyle(kind == SR_LINE_DOUBLE ? tl::kDouble : kind == SR_LINE_DOTTED ? tl::kDotted : kind == SR_LINE_DASHED ? tl::kDashed : tl::kSolid);
@@ -529,7 +525,8 @@ void SrTextLayout::stack(int index, const SrParagraphFormat &f, int64_t end, dou
 }
 
 void SrTextLayout::arrange(int max_lines, double max_width) {
-    if (!formats.empty() || !hyphens.empty() || text.find(kSoftHyphen) != text.npos || style.line_break == SR_BREAK_CHAR_WRAP || text.find(u'\t') != text.npos) {
+    if (!formats.empty() || !hyphens.empty() || text.find(kSoftHyphen) != text.npos || style.line_break == SR_BREAK_CHAR_WRAP || text.find(u'\t') != text.npos ||
+        (style.align == SR_ALIGN_JUSTIFIED && style.direction == SR_DIRECTION_NATURAL && is_rtl(text, 0, (int64_t)text.size(), style.direction))) {
         if (std::isfinite(max_width)) return arrange_paragraphs(max_lines, max_width + 0.01, false);
         // Alignment needs a real width.
         arrange_paragraphs(max_lines, 1e5, true);
@@ -578,12 +575,14 @@ void SrTextLayout::arrange_paragraphs(int max_lines, double max_width, bool natu
         const Format *own = format_at(start < n ? start : std::max((int64_t)0, n - 1));
         const SrParagraphFormat f = own ? own->f : defaults();
         const bool rtl = is_rtl(text, start, stop, f.direction);
+        // Without a direction of its own, justified right-to-left text ends at the left, where iOS puts natural text.
+        const bool ends_left = !natural && rtl && f.align == SR_ALIGN_JUSTIFIED && f.direction == SR_DIRECTION_NATURAL;
         const SrTextAlign align = natural ? rtl ? SR_ALIGN_RIGHT : SR_ALIGN_LEFT : aligned(f.align, f.direction);
         const double trailing = f.tail_indent > 0 ? std::min(f.tail_indent, max_width) : max_width + f.tail_indent;
         if (start > 0) y += f.paragraph_spacing_before;
         auto put = [&](int64_t a, int64_t b, double indent, int limit, Tail tail = {}) -> Piece & {
             const double room = std::max(0.01, trailing - indent);
-            Piece p = build(a, b, align, rtl, limit, tab_widths(a, b, f, rtl, indent, room), tail);
+            Piece p = build(a, b, ends_left && b == stop && limit == 1 ? SR_ALIGN_LEFT : align, rtl, limit, tab_widths(a, b, f, rtl, indent, room), tail);
             p.para->layout((float)room);
             p.x = rtl ? max_width - trailing : indent;
             pieces.push_back(std::move(p));
@@ -637,6 +636,21 @@ void SrTextLayout::arrange_paragraphs(int max_lines, double max_width, bool natu
             if (left == 1) { exceeded = true; return; }
             first_line = lines.size();
             put(rest, stop, f.head_indent, left ? left - 1 : 0);
+        }
+        if (ends_left && !pieces.back().para->didExceedMaxLines()) {
+            const int64_t from = pieces.back().start;
+            const double indent = rest < stop ? f.head_indent : f.first_line_indent;
+            pieces.back().para->getLineMetrics(ms);
+            const int count = (int)ms.size();
+            const int64_t last = count > 1 ? from + (int64_t)ms.back().fStartIndex : from;
+            pieces.pop_back();
+            if (last > from) {
+                put(from, last, indent, count - 1, {false, true});
+                stack((int)pieces.size() - 1, f, last, y);
+                measure(indent, first_line);
+                first_line = lines.size();
+            }
+            put(last, stop, last > start ? f.head_indent : indent, 1);
         }
         stack((int)pieces.size() - 1, f, std::min(end, n), y);
         measure(rest < stop ? f.head_indent : f.first_line_indent, first_line);
@@ -989,6 +1003,36 @@ private:
 };
 }  // namespace
 
+// SkParagraph has one style for all lines of a run. This is for runs that are underlined too.
+static void draw_strikethrough(SkCanvas *c, const SrTextLayout *l, const Run &r, int64_t from, float alpha) {
+    SkFontMetrics m;
+    SkFont(r.font->typeface, (float)(r.font->size * r.font->draw_scale)).getMetrics(&m);
+    SkScalar thick, at;
+    if (!m.hasStrikeoutThickness(&thick) || !(thick > 0)) thick = (float)r.font->size / 14;
+    if (!m.hasStrikeoutPosition(&at)) at = -m.fXHeight / 2;
+    SkPaint p;
+    p.setAntiAlias(true);
+    p.setColor4f(sk(r.a.strikethrough_color.a > 0 ? r.a.strikethrough_color : r.a.color));
+    p.setAlphaf(p.getAlphaf() * alpha);
+    const int kind = r.a.strikethrough;
+    if (kind == SR_LINE_DASHED || kind == SR_LINE_DOTTED) {
+        const float unit = (float)r.font->size / 14, dash = kind == SR_LINE_DASHED ? 4 * unit : unit, gap = kind == SR_LINE_DASHED ? 2 * unit : 1.5f * unit;
+        p.setPathEffect(SkDashPathEffect::Make(SkSpan<const SkScalar>({dash, gap}), 0));
+        p.setStroke(true), p.setStrokeWidth(thick);
+    }
+    for (auto &line : l->lines) {
+        const int64_t a = std::max(from, line.start), b = std::min(from + (int64_t)r.text.size(), line.end);
+        const float y = (float)(line.baseline - r.a.baseline_offset) + at;
+        for (auto &box : l->boxes(l->piece(line), a, b)) {
+            const SkRect d = SkRect::MakeLTRB(box.rect.fLeft, y, box.rect.fRight, y + thick);
+            if (d.isEmpty()) continue;
+            if (p.getPathEffect()) { c->drawLine(d.fLeft, y, d.fRight, y, p); continue; }
+            c->drawRect(d, p);
+            if (kind == SR_LINE_DOUBLE) c->drawRect(d.makeOffset(0, 3), p);
+        }
+    }
+}
+
 void draw_text(SkCanvas *c, const SrTextLayout *l, SkPoint origin, float alpha) {
     if (!l || !l->original_length) return;
     Lock lock(text_mutex());
@@ -1004,6 +1048,7 @@ void draw_text(SkCanvas *c, const SrTextLayout *l, SkPoint origin, float alpha) 
     }
     int64_t at = 0;
     for (auto &r : l->runs) {
+        if (r.a.underline && r.a.strikethrough) draw_strikethrough(c, l, r, at, alpha);
         if (r.attachment && (r.image || r.picture)) {
             const Line *line = l->line_of(at);
             auto boxes = l->boxes(l->piece(*line), at, at + 1);
@@ -1117,4 +1162,6 @@ void sr_text_break_flags(const uint16_t *s, int32_t n, uint8_t *flags) {
         }
         ubrk_close(it);
     }
+    for (int32_t i = 1; i + 1 < n; i++)
+        if (breaks_at_quote(s[i - 1], s[i], s[i + 1])) flags[s[i] == 0x201C || s[i] == 0x2018 ? i : i + 1] |= SR_BREAK_BEFORE_LINE;
 }
