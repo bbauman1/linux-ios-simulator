@@ -112,7 +112,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   UITableViewCell *_again;  // being filled again in place
   BOOL _hasInset;
   NSMutableDictionary<NSNumber *, NSNumber *> *_movesS;
-  UITableViewCell *_drag; NSIndexPath *_dragFrom, *_dragTo; CGFloat _dragGrip, _dragAt, _dragLast;  // the row being moved
+  UITableViewCell *_drag; NSIndexPath *_dragFrom, *_dragTo; CGFloat _dragGrip, _dragAt, _dragLast; BOOL _gapOnly;  // the row being moved
 }
 @dynamic delegate;
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithFrame:f style:UITableViewStylePlain]; }
@@ -807,9 +807,25 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   } else [UIView animateWithDuration:0.25 animations:^{ [self simPlace]; }];
   [UIView animateWithDuration:0.25 animations:^{ c.layer.shadowOpacity = 0; c.alpha = 1; } completion:^(BOOL f) { if (c != self->_drag) { c.layer.zPosition = 0; c.clipsToBounds = YES; } }];
 }
+// The others make way, while the row itself is carried by a drag.
+- (BOOL)simGapFrom:(NSIndexPath *)p {
+  UITableViewCell *c = _cells[p];
+  if (_drag || !c) return NO;
+  if (_swipe.open) [_swipe close];
+  _drag = c; _dragFrom = _dragTo = p; _dragGrip = 0; _gapOnly = YES;
+  c.alpha = 0;
+  return YES;
+}
+- (NSIndexPath *)simGapTo:(CGPoint)q { [self simDragTo:q.y]; return _dragTo; }
+- (void)simGapClose {
+  if (!_gapOnly) return;
+  _drag.alpha = 1;
+  _drag = nil; _dragFrom = _dragTo = nil; _gapOnly = NO;
+  [UIView animateWithDuration:0.25 animations:^{ [self simPlace]; }];
+}
 // Held near the top or bottom, the row scrolls the table.
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
-  if (!_drag) return [super simFrameAtTime:now];
+  if (!_drag || _gapOnly) return [super simFrameAtTime:now];
   CGFloat dt = _dragLast > 0 ? MIN(0.05, now - _dragLast) : 0, y = _dragAt - [self convertPoint:self.bounds.origin toView:nil].y;
   _dragLast = now;
   UIEdgeInsets i = self.adjustedContentInset;
