@@ -15,6 +15,13 @@ int SIMSystemVersion(void) {
   return chosen ?: gDevice.width == 393 && gDevice.height == 852 ? 18 : 27;
 }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
+BOOL SIMIsPad(void) { return MIN(gDevice.width, gDevice.height) >= 700; }
+UIInterfaceOrientation SIMOrientation(void) { return gDevice.width > gDevice.height ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait; }
+UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical) {
+  if (SIMIsPad()) return UIUserInterfaceSizeClassRegular;
+  if (vertical) return gDevice.width > gDevice.height ? UIUserInterfaceSizeClassCompact : UIUserInterfaceSizeClassRegular;
+  return gDevice.width > 900 ? UIUserInterfaceSizeClassRegular : UIUserInterfaceSizeClassCompact;  // the largest iPhones on their side
+}
 
 UIApplicationOpenURLOptionsKey const UIApplicationOpenURLOptionsSourceApplicationKey = @"UIApplicationOpenURLOptionsSourceApplicationKey";
 UIApplicationOpenURLOptionsKey const UIApplicationOpenURLOptionsAnnotationKey = @"UIApplicationOpenURLOptionsAnnotationKey";
@@ -245,7 +252,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)o { if ((self = [super init])) _interfaceOrientations = o; return self; }
 @end
 @implementation UIWindowSceneGeometry
-- (UIInterfaceOrientation)interfaceOrientation { return UIInterfaceOrientationPortrait; }
+- (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
 @implementation UIScene
@@ -255,12 +262,12 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
 @end
 @implementation UIWindowScene
-- (UIInterfaceOrientation)interfaceOrientation { return UIInterfaceOrientationPortrait; }
+- (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
 - (UIWindowSceneGeometry *)effectiveGeometry { return [UIWindowSceneGeometry new]; }
 - (UITraitCollection *)traitCollection { return self.screen.traitCollection; }
 - (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)p errorHandler:(void (^)(NSError *))failed {
-  if (!failed || ![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]] || ((UIWindowSceneGeometryPreferencesIOS *)p).interfaceOrientations & UIInterfaceOrientationMaskPortrait) return;
-  dispatch_async(dispatch_get_main_queue(), ^{ failed([NSError errorWithDomain:UISceneErrorDomain code:UISceneErrorCodeGeometryRequestDenied userInfo:@{NSLocalizedDescriptionKey : @"The screen only stands upright here."}]); });
+  if (!failed || ![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]] || ((UIWindowSceneGeometryPreferencesIOS *)p).interfaceOrientations & 1 << SIMOrientation()) return;
+  dispatch_async(dispatch_get_main_queue(), ^{ failed([NSError errorWithDomain:UISceneErrorDomain code:UISceneErrorCodeGeometryRequestDenied userInfo:@{NSLocalizedDescriptionKey : @"The screen can't be turned here."}]); });
 }
 - (UIScreen *)screen { return UIScreen.mainScreen; }
 - (NSArray *)windows {

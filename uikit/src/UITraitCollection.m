@@ -94,9 +94,9 @@ ONLY(traitCollectionWithLegibilityWeight, UILegibilityWeight, legibilityWeight, 
 }
 - (id)copyWithZone:(NSZone *)z { return self; }
 #define GET(type, name, number, system, none) - (type)name { NSNumber *v = _set[@#name]; return v ? (type)v.number : _full ? system : none; }
-GET(UIUserInterfaceIdiom, userInterfaceIdiom, integerValue, UIUserInterfaceIdiomPhone, UIUserInterfaceIdiomUnspecified)
-GET(UIUserInterfaceSizeClass, horizontalSizeClass, integerValue, UIUserInterfaceSizeClassCompact, UIUserInterfaceSizeClassUnspecified)
-GET(UIUserInterfaceSizeClass, verticalSizeClass, integerValue, UIUserInterfaceSizeClassRegular, UIUserInterfaceSizeClassUnspecified)
+GET(UIUserInterfaceIdiom, userInterfaceIdiom, integerValue, UIDevice.currentDevice.userInterfaceIdiom, UIUserInterfaceIdiomUnspecified)
+GET(UIUserInterfaceSizeClass, horizontalSizeClass, integerValue, SIMSizeClass(NO), UIUserInterfaceSizeClassUnspecified)
+GET(UIUserInterfaceSizeClass, verticalSizeClass, integerValue, SIMSizeClass(YES), UIUserInterfaceSizeClassUnspecified)
 GET(CGFloat, displayScale, doubleValue, UIScreen.mainScreen.scale, 0)
 GET(UITraitEnvironmentLayoutDirection, layoutDirection, integerValue, (UITraitEnvironmentLayoutDirection)UIApplication.sharedApplication.userInterfaceLayoutDirection, UITraitEnvironmentLayoutDirectionUnspecified)
 GET(UIDisplayGamut, displayGamut, integerValue, UIDisplayGamutSRGB, UIDisplayGamutUnspecified)

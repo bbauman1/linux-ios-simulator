@@ -548,6 +548,9 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @end
 
 extern UIEdgeInsets SIMScreenSafeArea(void);
+extern BOOL SIMIsPad(void);
+extern UIInterfaceOrientation SIMOrientation(void);
+extern UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical);
 
 @interface UIView (SIMAnimate)
 + (void)simAnimate:(SIMAnimationState *)state duration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)options

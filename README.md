@@ -3,7 +3,7 @@
 Run iOS apps on Linux, from source, without a Mac. Your app is built from its Xcode project into a native Linux program,
 against independently written versions of SwiftUI, UIKit and Apple's other frameworks. Use it in a browser, or let a coding agent drive it.
 
-**Early days.** Our own test apps run. Third-party apps don't yet.
+**Early days.** Our own test apps run, and so do some small open source apps. Larger apps usually don't build yet.
 
 <p align="center"><img src="docs/images/demo.gif" width="300" alt="Scrolling a SwiftUI shop app, opening a product and adding it to the cart"></p>
 
@@ -44,10 +44,20 @@ The install downloads about 230 MB and usually takes about a minute. Run the sam
 
 ### Will my app run?
 
-Some do. We tried nine open source apps without changing them, and five build and open. A small app that uses common parts of
-SwiftUI or UIKit has the best chance. If something is missing, the build lists it, and you can leave that code out for tapsim only.
-Apps that mix Swift with Objective-C, or that use WebKit, maps, the camera or prebuilt binary frameworks, don't work.
-Widgets and other extensions are skipped. [What works](#what-works) has more.
+Small apps that use common parts of SwiftUI or UIKit have the best chance. These open source apps build and open without changes:
+[MovieSwiftUI](https://github.com/Dimillian/MovieSwiftUI), [SwiftUI-Kit](https://github.com/jordansinger/SwiftUI-Kit),
+[TrelloClone](https://github.com/alfianlosari/SwiftUI-TrelloClone), [Skailer](https://github.com/sameersyd/Skailer),
+[Wiggles](https://github.com/sameersyd/Wiggles-iOS), [SwiggyClone](https://github.com/dheerajghub/SwiggyClone),
+[swift-2048](https://github.com/austinzheng/swift-2048) and five more. We checked most of them only on their first screen.
+
+If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
+
+- Apps that mix Swift with Objective-C, or that use prebuilt binary frameworks
+- Web views. Maps open, but without map pictures
+- Sound. As in Apple's simulator, there is no camera
+- Widgets and other extensions, which are skipped
+
+The install gives you the latest release. Releases come out a few times a day, so the newest features here can take some hours to reach you.
 
 ## Use
 
@@ -68,17 +78,19 @@ Apps look like iOS 18. Add `--ios 27` to `tapsim run` for Liquid Glass. Coding a
 
 | | Status |
 | --- | --- |
-| SwiftUI apps | ✅ 13 of our 14 test apps build and open: lists, forms, navigation, tabs, menus, sheets, popovers, grids, date pickers, animations, saved data |
-| UIKit apps | ✅ 12 of our 14 test apps build and open: tables, collection views, tabs, Auto Layout, navigation, controls, menus, sheets, popovers, calendars |
+| SwiftUI apps | ✅ All 15 test apps build, and 13 play their whole script: lists, forms, navigation, tabs, menus, sheets, grids, date pickers, charts, animations, saved data |
+| UIKit apps | ✅ All 14 test apps build and play their whole script: tables, collection views, tabs, Auto Layout, navigation, controls, menus, sheets, text editing, calendars |
 | SwiftUI and UIKit in one app | ✅ Works in both directions |
 | Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
-| System frameworks | 🟡 SwiftData, Core Data, StoreKit, UserNotifications, CryptoKit, Security, CoreGraphics and others, [in part](frameworks) |
+| System frameworks | 🟡 Swift Charts, SwiftData, Core Data, StoreKit, MapKit, AVFoundation, CryptoKit, Core Image and about 40 others, [in part](frameworks) |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
-| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, buttons, controls, alerts, menus, sheets and shapes that merge, in SwiftUI and UIKit. Not in every search field yet |
-| Third-party apps | 🟡 Five of the nine open source apps we tried build and open, such as [swift-2048](https://github.com/austinzheng/swift-2048) and [SwiftUI-2048](https://github.com/unixzii/SwiftUI-2048) |
+| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, buttons, controls, alerts, menus, sheets, search and shapes that merge, in SwiftUI and UIKit |
+| Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
+| Third-party apps | 🟡 12 small open source apps open, [listed above](#will-my-app-run). No large app runs yet |
 
-[STATUS.md](STATUS.md) shows how closely each test app matches Apple's simulator, from a slightly older run. Text uses the open font Inter in place of Apple's San Francisco.
+[STATUS.md](STATUS.md) shows how closely each test app matches Apple's simulator.
+Text uses the open font Inter in place of Apple's San Francisco.
 Widths are within 0.3% of Apple's on average.
 
 ## Pictures
@@ -95,18 +107,22 @@ Widths are within 0.3% of Apple's on average.
 
 ![Shop, task list, contact page, calendar and settings](docs/images/uikit.png)
 
+**Swift Charts**, in a SwiftUI test app:
+
+![Bar, line, point, area and ring charts](docs/images/charts.png)
+
 **In the browser**, with the element tree that agents use:
 
 ![The shop app in the browser viewer, with its element tree beside it](docs/images/viewer.png)
 
 ## To do
 
-- [ ] Text editing options, and outline lists in UIKit
-- [ ] Liquid Glass: search tabs, and search fields in SwiftUI
-- [ ] SwiftUI: pinch and rotate, `matchedGeometryEffect`, swipe buttons
-- [ ] UIKit: right-to-left layout
-- [ ] More open source apps, and larger ones
+- [ ] Larger open source apps
 - [ ] Apps that mix Swift with Objective-C
+- [ ] Web views, map pictures and sound
+- [ ] Pinch and rotate in SwiftUI
+- [ ] Long SwiftUI lists that open quickly
+- [ ] Liquid Glass: bottom toolbars in SwiftUI
 - [ ] React Native
 
 ## Build from source and contribute

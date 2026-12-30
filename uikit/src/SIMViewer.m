@@ -30,11 +30,22 @@ static void FrameTimes(double layout, double draw, double send) {
   fprintf(stderr, "%d frames, ms: layout %.1f, draw %.1f, send %.1f, whole %.1f, 95%% %.1f, slowest %.1f\n", n, t[0][n / 2], t[1][n / 2], t[2][n / 2], t[3][n / 2], t[3][n * 95 / 100], t[3][n - 1]);
   n = 0;
 }
+// Whether Info.plist lists orientations for such a device, and only sideways ones.
+static BOOL LandscapeOnly(NSString *device) {
+  NSDictionary *info = NSBundle.mainBundle.infoDictionary;
+  NSString *key = @"UISupportedInterfaceOrientations";
+  NSArray *all = info[[NSString stringWithFormat:@"%@~%@", key, device]] ?: info[key];
+  if (![all isKindOfClass:[NSArray class]] || !all.count) return NO;
+  for (NSString *o in all) if (![o containsString:@"Landscape"]) return NO;
+  return YES;
+}
+
 int SIMRunWithViewer(NSString *principal, NSString *delegate) {
   simlink *link = simlink_connect(NULL);
   if (!link) { fprintf(stderr, "Could not connect to the viewer.\n"); return 1; }
   NSString *name = NSProcessInfo.processInfo.processName;
-  simlink_hello(link, name.UTF8String, (NSBundle.mainBundle.bundleIdentifier ?: name).UTF8String);
+  simlink_hello(link, name.UTF8String, (NSBundle.mainBundle.bundleIdentifier ?: name).UTF8String,
+                (LandscapeOnly(@"iphone") ? SIMLINK_LANDSCAPE_PHONE : 0) | (LandscapeOnly(@"ipad") ? SIMLINK_LANDSCAPE_PAD : 0));
   NSMutableArray<NSNumber *> *waiting = [NSMutableArray new];
   BOOL started = NO;
   double clockOffset = NAN;  // from the viewer's touch clock to ours
@@ -46,7 +57,7 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
       switch (e.type) {
         case SIMLINK_CONFIGURE:
           if (started) break;
-          SIMHostSetDevice((SIMDevice){e.width, e.height, e.scale, {e.safe_top, 0, e.safe_bottom, 0}});
+          SIMHostSetDevice((SIMDevice){e.width, e.height, e.scale, {e.safe_top, e.safe_left, e.safe_bottom, e.safe_right}});
           SIMHostSetDarkMode(e.dark != 0);
           SIMStartApp(principal, delegate);
           started = YES;
