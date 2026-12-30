@@ -76,6 +76,13 @@
    "sha": "24bc38312437de4568c4e6e6eb886a2235f67e66",
    "title": "Faster moving pages: fewer layers and copies, and pictures scaled as iOS does",
    "since": 1798627272.943243
+  },
+  {
+   "pr": 349,
+   "branch": "telegram/blur-emitters",
+   "sha": "7a0562b43f6e59c872a2278714c0e5788c520b44",
+   "title": "Add variable blurs, emitter behaviors, video decoding and iOS font names",
+   "since": 1798627420.1896684
   }
  ],
  "refused": {},
