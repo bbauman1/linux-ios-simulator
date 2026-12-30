@@ -7538,6 +7538,21 @@ static void TestOwnSymbols(void) {
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
 }
 // The first column of a split view can start as an empty navigation controller that gets its page later.
+static void TestGraphicsValuesByName(void) {
+  CAShapeLayer *l = [CAShapeLayer layer];
+  l.fillColor = NULL;
+  CHECK([l valueForKey:@"fillColor"] == nil);
+  CGPathRef box = CGPathCreateWithRect(CGRectMake(0, 0, 5, 6), NULL);
+  [l setValue:(__bridge id)UIColor.redColor.CGColor forKeyPath:@"fillColor"];
+  [l setValue:(__bridge id)box forKey:@"path"];
+  CHECK(CGColorEqualToColor(l.fillColor, UIColor.redColor.CGColor) && [l valueForKey:@"fillColor"] == (__bridge id)l.fillColor);
+  CHECK(CGPathGetBoundingBox(l.path).size.height == 6);
+  [l setValue:nil forKey:@"path"];
+  CHECK(l.path == NULL);
+  [l setValue:@"mine" forKey:@"note"];
+  CHECK([[l valueForKey:@"note"] isEqual:@"mine"]);
+  CGPathRelease(box);
+}
 // A property of the app's own that the layer draws from, animated by hand, by an action and inside a group.
 @interface GaugeLayer : CALayer @property(nonatomic) CGFloat level; @property(nonatomic) CGPoint tip; @end
 @implementation GaugeLayer
@@ -8135,7 +8150,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
