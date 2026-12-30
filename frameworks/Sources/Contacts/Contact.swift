@@ -20,7 +20,7 @@ extension NSString { func _bridgeToSwift() -> String { String(describing: self) 
 
 public let CNContactIdentifierKey = "identifier"
 public let CNContactTypeKey = "contactType"
-public let CNContactPropertyAttribute = "CNContactPropertyAttribute"
+public let CNContactPropertyAttribute = "contactProperty"
 public let CNContactNamePrefixKey = "namePrefix"
 public let CNContactGivenNameKey = "givenName"
 public let CNContactMiddleNameKey = "middleName"
@@ -58,7 +58,7 @@ public let CNLabelEmailiCloud = "iCloud"
 public let CNLabelURLAddressHomePage = "_$!<HomePage>!$_"
 public let CNLabelDateAnniversary = "_$!<Anniversary>!$_"
 public let CNLabelPhoneNumberiPhone = "iPhone"
-public let CNLabelPhoneNumberAppleWatch = "APPLEWATCH"
+public let CNLabelPhoneNumberAppleWatch = "Apple Watch"
 public let CNLabelPhoneNumberMobile = "_$!<Mobile>!$_"
 public let CNLabelPhoneNumberMain = "_$!<Main>!$_"
 public let CNLabelPhoneNumberHomeFax = "_$!<HomeFAX>!$_"
@@ -70,9 +70,12 @@ public enum CNContactType: Int, Sendable { case person, organization }
 
 public enum CNContactSortOrder: Int, Sendable { case none, userDefault, givenName, familyName }
 
-public final class CNPhoneNumber: NSObject, NSCopying, @unchecked Sendable {
+public final class CNPhoneNumber: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
     public let stringValue: String
     public init(stringValue: String) { self.stringValue = stringValue }
+    public static var supportsSecureCoding: Bool { true }
+    public func encode(with coder: NSCoder) { coder.encode([stringValue].map { $0 as NSString } as NSArray, forKey: "parts") }
+    public convenience init?(coder: NSCoder) { guard let parts = coder.decodeObject(of: [NSArray.self, NSString.self], forKey: "parts") as? [String], parts.count == 1 else { return nil }; self.init(stringValue: parts[0]) }
     public func copy(with zone: NSZone? = nil) -> Any { self }
     public override func isEqual(_ object: Any?) -> Bool { (object as? CNPhoneNumber)?.stringValue == stringValue }
     public override var hash: Int { stringValue.hashValue }
@@ -80,10 +83,16 @@ public final class CNPhoneNumber: NSObject, NSCopying, @unchecked Sendable {
     var digits: String { stringValue.filter(\.isNumber) }
 }
 
-public class CNPostalAddress: NSObject, NSCopying, NSMutableCopying, @unchecked Sendable {
+public class CNPostalAddress: NSObject, NSCopying, NSMutableCopying, NSSecureCoding, @unchecked Sendable {
     fileprivate(set) var fields: [String: String] = [:]
     public override init() {}
     fileprivate init(fields: [String: String]) { self.fields = fields }
+    public static var supportsSecureCoding: Bool { true }
+    public func encode(with coder: NSCoder) { coder.encode(fields.flatMap { [$0.key, $0.value] }.map { $0 as NSString } as NSArray, forKey: "parts") }
+    public required init?(coder: NSCoder) {
+        guard let parts = coder.decodeObject(of: [NSArray.self, NSString.self], forKey: "parts") as? [String], parts.count % 2 == 0 else { return nil }
+        for i in stride(from: 0, to: parts.count, by: 2) { fields[parts[i]] = parts[i + 1] }
+    }
 
     public var street: String { fields[CNPostalAddressStreetKey] ?? "" }
     public var subLocality: String { fields[CNPostalAddressSubLocalityKey] ?? "" }
@@ -126,19 +135,25 @@ public let CNPostalAddressPostalCodeKey = "postalCode"
 public let CNPostalAddressCountryKey = "country"
 public let CNPostalAddressISOCountryCodeKey = "ISOCountryCode"
 
-public final class CNContactRelation: NSObject, NSCopying, @unchecked Sendable {
+public final class CNContactRelation: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
     public let name: String
     public init(name: String) { self.name = name }
+    public static var supportsSecureCoding: Bool { true }
+    public func encode(with coder: NSCoder) { coder.encode([name].map { $0 as NSString } as NSArray, forKey: "parts") }
+    public convenience init?(coder: NSCoder) { guard let parts = coder.decodeObject(of: [NSArray.self, NSString.self], forKey: "parts") as? [String], parts.count == 1 else { return nil }; self.init(name: parts[0]) }
     public func copy(with zone: NSZone? = nil) -> Any { self }
     public override func isEqual(_ object: Any?) -> Bool { (object as? CNContactRelation)?.name == name }
     public override var hash: Int { name.hashValue }
 }
 
-public final class CNSocialProfile: NSObject, NSCopying, @unchecked Sendable {
+public final class CNSocialProfile: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
     public let urlString, username, userIdentifier, service: String
     public init(urlString: String?, username: String?, userIdentifier: String?, service: String?) {
         self.urlString = urlString ?? ""; self.username = username ?? ""; self.userIdentifier = userIdentifier ?? ""; self.service = service ?? ""
     }
+    public static var supportsSecureCoding: Bool { true }
+    public func encode(with coder: NSCoder) { coder.encode([urlString, username, userIdentifier, service].map { $0 as NSString } as NSArray, forKey: "parts") }
+    public convenience init?(coder: NSCoder) { guard let parts = coder.decodeObject(of: [NSArray.self, NSString.self], forKey: "parts") as? [String], parts.count == 4 else { return nil }; self.init(urlString: parts[0], username: parts[1], userIdentifier: parts[2], service: parts[3]) }
     public func copy(with zone: NSZone? = nil) -> Any { self }
     public override func isEqual(_ object: Any?) -> Bool {
         (object as? CNSocialProfile).map { ($0.urlString, $0.username, $0.userIdentifier, $0.service) == (urlString, username, userIdentifier, service) } ?? false
@@ -146,9 +161,12 @@ public final class CNSocialProfile: NSObject, NSCopying, @unchecked Sendable {
     public override var hash: Int { username.hashValue }
 }
 
-public final class CNInstantMessageAddress: NSObject, NSCopying, @unchecked Sendable {
+public final class CNInstantMessageAddress: NSObject, NSCopying, NSSecureCoding, @unchecked Sendable {
     public let username, service: String
     public init(username: String, service: String) { self.username = username; self.service = service }
+    public static var supportsSecureCoding: Bool { true }
+    public func encode(with coder: NSCoder) { coder.encode([username, service].map { $0 as NSString } as NSArray, forKey: "parts") }
+    public convenience init?(coder: NSCoder) { guard let parts = coder.decodeObject(of: [NSArray.self, NSString.self], forKey: "parts") as? [String], parts.count == 2 else { return nil }; self.init(username: parts[0], service: parts[1]) }
     public func copy(with zone: NSZone? = nil) -> Any { self }
     public override func isEqual(_ object: Any?) -> Bool { (object as? CNInstantMessageAddress).map { ($0.username, $0.service) == (username, service) } ?? false }
     public override var hash: Int { username.hashValue }
@@ -159,7 +177,7 @@ public final class CNLabeledValue<ValueType: NSCopying>: NSObject, NSCopying, @u
     public let label: String?
     public let value: ValueType
     public init(label: String?, value: ValueType) { identifier = UUID().uuidString; self.label = label; self.value = value }
-    private init(identifier: String, label: String?, value: ValueType) { self.identifier = identifier; self.label = label; self.value = value }
+    fileprivate init(identifier: String, label: String?, value: ValueType) { self.identifier = identifier; self.label = label; self.value = value }
 
     public func settingLabel(_ label: String?) -> Self { Self(identifier: identifier, label: label, value: value) }
     public func settingValue(_ value: ValueType) -> Self { Self(identifier: identifier, label: label, value: value) }
@@ -178,7 +196,7 @@ public final class CNLabeledValue<ValueType: NSCopying>: NSObject, NSCopying, @u
     public override var hash: Int { (value as? NSObject)?.hash ?? 0 }
 }
 
-public class CNContact: NSObject, NSCopying, NSMutableCopying, @unchecked Sendable {
+public class CNContact: NSObject, NSCopying, NSMutableCopying, NSSecureCoding, @unchecked Sendable {
     /// What is set, by property name. Properties that were never set have their empty value.
     fileprivate(set) var values: [String: Any]
     /// The properties that were fetched, or nil for all of them.
@@ -186,6 +204,12 @@ public class CNContact: NSObject, NSCopying, NSMutableCopying, @unchecked Sendab
 
     public override convenience init() { self.init(values: [CNContactIdentifierKey: UUID().uuidString], fetched: nil) }
     required init(values: [String: Any], fetched: Set<String>?) { self.values = values; self.fetched = fetched }
+    public static var supportsSecureCoding: Bool { true }
+    public func encode(with coder: NSCoder) { if let data = try? packed(self) { coder.encode(data as NSData, forKey: "contact") } }
+    public required init?(coder: NSCoder) {
+        guard let data = coder.decodeObject(of: NSData.self, forKey: "contact"), let (values, fetched) = unpacked(data as Data) else { return nil }
+        self.values = values; self.fetched = fetched
+    }
 
     func field<T>(_ key: String, _ empty: T) -> T {
         // Apple raises CNPropertyNotFetchedException, which Swift code can't catch either.
@@ -343,4 +367,50 @@ extension CNContact {
         for key in other.fetched ?? Set(values.keys).union(other.values.keys) { result[key] = other.values[key] }
         return CNContact(values: result, fetched: nil)
     }
+}
+
+// MARK: In archives
+/// The values of a contact as a property list. Labeled values are generic classes, whose names an archive on Linux can't look up.
+private struct Packed: Codable {
+    struct Item: Codable { var id: String, label: String?, kind: String, parts: [String], date: DateComponents? }
+    var fetched: [String]?, texts: [String: String] = [:], data: [String: Data] = [:], dates: [String: DateComponents] = [:], type: Int?, lists: [String: [Item]] = [:]
+}
+private func packed(_ contact: CNContact) throws -> Data {
+    var p = Packed(fetched: contact.fetched.map { $0.sorted() })
+    func add<T>(_ key: String, _ all: [CNLabeledValue<T>], _ kind: String, _ parts: (T) -> [String], _ date: (T) -> DateComponents? = { _ in nil }) { p.lists[key] = all.map { .init(id: $0.identifier, label: $0.label, kind: kind, parts: parts($0.value), date: date($0.value)) } }
+    for (key, value) in contact.values {
+        switch value {
+        case let v as String: p.texts[key] = v
+        case let v as Data: p.data[key] = v
+        case let v as DateComponents: p.dates[key] = v
+        case let v as CNContactType: p.type = v.rawValue
+        case let v as [CNLabeledValue<NSString>]: add(key, v, "text", { [$0 as String] })
+        case let v as [CNLabeledValue<CNPhoneNumber>]: add(key, v, "phone", { [$0.stringValue] })
+        case let v as [CNLabeledValue<CNPostalAddress>]: add(key, v, "address", { $0.fields.flatMap { [$0.key, $0.value] } })
+        case let v as [CNLabeledValue<CNContactRelation>]: add(key, v, "relation", { [$0.name] })
+        case let v as [CNLabeledValue<CNSocialProfile>]: add(key, v, "social", { [$0.urlString, $0.username, $0.userIdentifier, $0.service] })
+        case let v as [CNLabeledValue<CNInstantMessageAddress>]: add(key, v, "message", { [$0.username, $0.service] })
+        case let v as [CNLabeledValue<NSDateComponents>]: add(key, v, "date", { _ in [] }, { $0 as DateComponents })
+        default: break
+        }
+    }
+    let encoder = PropertyListEncoder(); encoder.outputFormat = .binary; return try encoder.encode(p)
+}
+private func unpacked(_ data: Data) -> ([String: Any], Set<String>?)? {
+    guard let p = try? PropertyListDecoder().decode(Packed.self, from: data) else { return nil }; var values: [String: Any] = [:]
+    values.merge(p.texts) { $1 }; values.merge(p.data) { $1 }; values.merge(p.dates) { $1 }; if let type = p.type.flatMap(CNContactType.init) { values[CNContactTypeKey] = type }
+    for (key, items) in p.lists {
+        func list<T>(_ count: Int, _ make: (Packed.Item) -> T?) -> [CNLabeledValue<T>] { items.compactMap { item in item.parts.count < count ? nil : make(item).map { CNLabeledValue(identifier: item.id, label: item.label, value: $0) } } }
+        switch items.first?.kind {
+        case "text": values[key] = list(1) { $0.parts[0] as NSString }
+        case "phone": values[key] = list(1) { CNPhoneNumber(stringValue: $0.parts[0]) }
+        case "address": values[key] = list(0) { item in CNPostalAddress(fields: Dictionary(stride(from: 0, to: item.parts.count - 1, by: 2).map { (item.parts[$0], item.parts[$0 + 1]) }) { $1 }) }
+        case "relation": values[key] = list(1) { CNContactRelation(name: $0.parts[0]) }
+        case "social": values[key] = list(4) { CNSocialProfile(urlString: $0.parts[0], username: $0.parts[1], userIdentifier: $0.parts[2], service: $0.parts[3]) }
+        case "message": values[key] = list(2) { CNInstantMessageAddress(username: $0.parts[0], service: $0.parts[1]) }
+        case "date": values[key] = list(0) { $0.date.map { $0 as NSDateComponents } }
+        default: break   // an empty list, which is what a missing one reads as
+        }
+    }
+    return (values, p.fetched.map(Set.init))
 }

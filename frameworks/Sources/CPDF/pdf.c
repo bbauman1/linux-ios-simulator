@@ -27,7 +27,7 @@
   X(FPDFPage_GetAnnot) X(FPDFPage_CreateAnnot) X(FPDFPage_CloseAnnot) X(FPDFPage_RemoveAnnot) X(FPDFAnnot_GetSubtype) \
   X(FPDFAnnot_GetRect) X(FPDFAnnot_SetRect) X(FPDFAnnot_GetColor) X(FPDFAnnot_SetColor) X(FPDFAnnot_GetStringValue) \
   X(FPDFAnnot_SetStringValue) X(FPDFAnnot_CountAttachmentPoints) X(FPDFAnnot_GetAttachmentPoints) X(FPDFAnnot_AppendAttachmentPoints) \
-  X(FPDFAnnot_AddInkStroke) X(FPDFAnnot_SetBorder) X(FPDFAnnot_GetBorder) X(FPDFAnnot_GetLink) X(FPDFAnnot_SetURI) X(FPDFLink_GetDest) \
+  X(FPDFAnnot_AddInkStroke) X(FPDFAnnot_GetInkListCount) X(FPDFAnnot_GetInkListPath) X(FPDFAnnot_SetBorder) X(FPDFAnnot_GetBorder) X(FPDFAnnot_GetLink) X(FPDFAnnot_SetURI) X(FPDFLink_GetDest) \
   X(FPDFLink_GetAction) X(FPDFAction_GetURIPath) X(FPDFAction_GetDest) X(FPDFDest_GetDestPageIndex) X(FPDFDest_GetLocationInPage) \
   X(FPDFBookmark_GetFirstChild) X(FPDFBookmark_GetNextSibling) X(FPDFBookmark_GetTitle) X(FPDFBookmark_GetDest) X(FPDFBookmark_GetAction)
 static struct {
@@ -249,6 +249,17 @@ void sim_pdf_annot_add_stroke(sim_pdf_annot *a, const double *xy, int points) {
   for (int i = 0; i < points; i++) { list[i].x = xy[2 * i]; list[i].y = xy[2 * i + 1]; }
   f.FPDFAnnot_AddInkStroke(a->ref, list, (size_t)points);
   free(list);
+}
+int sim_pdf_annot_strokes(sim_pdf_annot *a) { WORK(0); return (int)f.FPDFAnnot_GetInkListCount(a->ref); }
+int sim_pdf_annot_stroke(sim_pdf_annot *a, int index, double *xy, int room) {
+  WORK(0);
+  int count = (int)f.FPDFAnnot_GetInkListPath(a->ref, (unsigned long)index, NULL, 0);
+  if (!xy || count > room || count <= 0) return count;
+  FS_POINTF *list = calloc((size_t)count, sizeof *list);
+  f.FPDFAnnot_GetInkListPath(a->ref, (unsigned long)index, list, (unsigned long)count);
+  for (int i = 0; i < count; i++) { xy[2 * i] = list[i].x; xy[2 * i + 1] = list[i].y; }
+  free(list);
+  return count;
 }
 void sim_pdf_annot_set_width(sim_pdf_annot *a, double width) { WORK(); f.FPDFAnnot_SetBorder(a->ref, 0, 0, width); }
 double sim_pdf_annot_width(sim_pdf_annot *a) { WORK(1); float x, y, w; return f.FPDFAnnot_GetBorder(a->ref, &x, &y, &w) ? w : 1; }

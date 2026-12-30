@@ -151,7 +151,7 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
     from.addAction(UIAction { [weak self] _ in guard let self else { return }; let length = event.endDate.timeIntervalSince(event.startDate); event.startDate = from.date; event.endDate = from.date.addingTimeInterval(max(length, 0)); to.date = event.endDate; check() }, for: .valueChanged)
     to.addAction(UIAction { [weak self] _ in guard let self else { return }; event.endDate = to.date; check() }, for: .valueChanged)
     allDay.addAction(UIAction { [weak self] _ in guard let self else { return }; event.isAllDay = allDay.isOn; setMode(); check() }, for: .valueChanged)
-    until.addAction(UIAction { [weak self] _ in guard let self, let rule = event.recurrenceRules?.first else { return }; event.recurrenceRules = [EKRecurrenceRule(recurrenceWith: rule.frequency, interval: rule.interval, end: EKRecurrenceEnd(end: until.date))] }, for: .valueChanged)
+    until.addAction(UIAction { [weak self] _ in guard let self, let rule = event.recurrenceRules?.first else { return }; event.recurrenceRules = [EKRecurrenceRule(recurrenceWith: rule.frequency, interval: rule.interval, daysOfTheWeek: rule.daysOfTheWeek, daysOfTheMonth: rule.daysOfTheMonth, monthsOfTheYear: rule.monthsOfTheYear, weeksOfTheYear: nil, daysOfTheYear: nil, setPositions: rule.setPositions, end: EKRecurrenceEnd(end: until.date))] }, for: .valueChanged)
     notes.font = .preferredFont(forTextStyle: .body); notes.backgroundColor = .clear; notes.text = event.notes; notes.delegate = self; hint.text = "Notes"; hint.font = notes.font; hint.textColor = .placeholderText; hint.isHidden = event.hasNotes
     table.dataSource = self; table.delegate = self; table.keyboardDismissMode = .interactive; view.addSubview(table); check()
   }

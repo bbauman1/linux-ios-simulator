@@ -121,7 +121,7 @@ open class AVMutableMetadataItem: AVMetadataItem, @unchecked Sendable {
 }
 
 public struct AVMediaCharacteristic: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
-  public static let visual = Self(rawValue: "AVMediaCharacteristicVisual"), audible = Self(rawValue: "AVMediaCharacteristicAudible"), legible = Self(rawValue: "AVMediaCharacteristicLegible"), containsHDRVideo = Self(rawValue: "AVMediaCharacteristicContainsHDRVideo") }
+  public static let visual = Self(rawValue: "AVMediaCharacteristicVisual"), audible = Self(rawValue: "AVMediaCharacteristicAudible"), legible = Self(rawValue: "AVMediaCharacteristicLegible"), containsHDRVideo = Self(rawValue: "public.contains-hdr-video") }
 
 open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable {
   let track: Probe.Track

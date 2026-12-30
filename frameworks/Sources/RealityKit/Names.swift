@@ -998,13 +998,13 @@ public struct AnimationState: @unchecked Sendable {
 public struct ActionEventType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let started = ActionEventType(rawValue: 0)
-  public static let ended = ActionEventType(rawValue: 1)
-  public static let paused = ActionEventType(rawValue: 2)
-  public static let resumed = ActionEventType(rawValue: 3)
-  public static let updated = ActionEventType(rawValue: 4)
-  public static let skipped = ActionEventType(rawValue: 5)
-  public static let terminated = ActionEventType(rawValue: 6)
+  public static let started = ActionEventType(rawValue: 1)
+  public static let ended = ActionEventType(rawValue: 4)
+  public static let paused = ActionEventType(rawValue: 16)
+  public static let resumed = ActionEventType(rawValue: 32)
+  public static let updated = ActionEventType(rawValue: 2)
+  public static let skipped = ActionEventType(rawValue: 8)
+  public static let terminated = ActionEventType(rawValue: 64)
 }
 public struct ActionEventDefinition: @unchecked Sendable {
   public var duration: TimeInterval = 0
@@ -4065,12 +4065,6 @@ extension PhysicsSimulationComponent { public struct SolverIterations: @unchecke
   public init(positionIterations: Int, velocityIterations: Int) { self.positionIterations = positionIterations; self.velocityIterations = velocityIterations }
   init() {}
 } }
-extension PhysicsBodyComponent {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }
-}
-extension PhysicsMassProperties {
-  public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }
-}
 public struct ParticleEmitterComponent: @unchecked Sendable {
   public var birthDirection: ParticleEmitterComponent.BirthDirection = .local
   public var birthLocation: ParticleEmitterComponent.BirthLocation = .surface
@@ -4391,18 +4385,17 @@ public protocol ForceEffectProtocol {
 extension ForceEffectProtocol {
   public var forceMode: ForceMode { .acceleration }
   public var parameterTypes: PhysicsBodyParameterTypes { [] }
-  public func update(parameters: inout ForceEffectParameters) {  }
 }
 public struct PhysicsBodyParameterTypes: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let angularVelocity = PhysicsBodyParameterTypes(rawValue: 1 << 0)
-  public static let distance = PhysicsBodyParameterTypes(rawValue: 1 << 1)
-  public static let inertiaTensor = PhysicsBodyParameterTypes(rawValue: 1 << 2)
-  public static let mass = PhysicsBodyParameterTypes(rawValue: 1 << 3)
-  public static let orientation = PhysicsBodyParameterTypes(rawValue: 1 << 4)
-  public static let position = PhysicsBodyParameterTypes(rawValue: 1 << 5)
-  public static let velocity = PhysicsBodyParameterTypes(rawValue: 1 << 6)
+  public static let angularVelocity = PhysicsBodyParameterTypes(rawValue: 8)
+  public static let distance = PhysicsBodyParameterTypes(rawValue: 16)
+  public static let inertiaTensor = PhysicsBodyParameterTypes(rawValue: 64)
+  public static let mass = PhysicsBodyParameterTypes(rawValue: 32)
+  public static let orientation = PhysicsBodyParameterTypes(rawValue: 2)
+  public static let position = PhysicsBodyParameterTypes(rawValue: 1)
+  public static let velocity = PhysicsBodyParameterTypes(rawValue: 4)
 }
 public struct ForceEffectParameters: @unchecked Sendable {
   public var elapsedTime: TimeInterval = 0
@@ -4775,9 +4768,9 @@ public struct ClothCollisionFilter: @unchecked Sendable {
 public struct ClothCollisionGroupSet: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let all = ClothCollisionGroupSet(rawValue: 1 << 0)
-  public static let defaultBodies = ClothCollisionGroupSet(rawValue: 1 << 1)
-  public static let defaultColliders = ClothCollisionGroupSet(rawValue: 1 << 2)
+  public static let all = ClothCollisionGroupSet(rawValue: 4294967295)
+  public static let defaultBodies = ClothCollisionGroupSet(rawValue: 1)
+  public static let defaultColliders = ClothCollisionGroupSet(rawValue: 2)
 }
 public enum ClothSimulationEvents: Sendable {
 }

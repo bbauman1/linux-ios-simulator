@@ -42,7 +42,7 @@ public enum ILMessageFilterAction: Int, Sendable {
 public struct ILMessageFilterError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "ILMessageFilterErrorDomain" }
+  public static var errorDomain: String { "com.apple.IdentityLookup.error.messagefilter" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var invalidNetworkURL: ILMessageFilterError.Code { .invalidNetworkURL }
@@ -83,10 +83,10 @@ open class ILClassificationResponse: NSObject, @unchecked Sendable {
   public convenience init(classificationAction: ILClassificationAction) { self.init() }
 }
 public enum ILClassificationAction: Int, Sendable {
-  case none
-  case reportJunk
-  case reportJunkAndBlockSender
-  case reportNotJunk
+  case none = 0
+  case reportJunk = 2
+  case reportJunkAndBlockSender = 3
+  case reportNotJunk = 1
 }
 open class ILMessageFilterCapabilitiesQueryRequest: NSObject, @unchecked Sendable {
 }
@@ -101,19 +101,19 @@ open class ILMessageFilterCapabilitiesQueryResponse: NSObject, @unchecked Sendab
   open var transactionalSubActions: [ILMessageFilterSubAction] = []
 }
 public enum ILMessageFilterSubAction: Int, Sendable {
-  case none
-  case transactionalOthers
-  case transactionalFinance
-  case transactionalOrders
-  case transactionalReminders
-  case transactionalHealth
-  case transactionalWeather
-  case transactionalCarrier
-  case transactionalRewards
-  case transactionalPublicServices
-  case promotionalOthers
-  case promotionalOffers
-  case promotionalCoupons
+  case none = 0
+  case transactionalOthers = 10000
+  case transactionalFinance = 10001
+  case transactionalOrders = 10002
+  case transactionalReminders = 10003
+  case transactionalHealth = 10004
+  case transactionalWeather = 10005
+  case transactionalCarrier = 10006
+  case transactionalRewards = 10007
+  case transactionalPublicServices = 10008
+  case promotionalOthers = 20000
+  case promotionalOffers = 20001
+  case promotionalCoupons = 20002
 }
 public protocol LiveCallerIDLookupProtocol {
   var context: LiveCallerIDLookupExtensionContext { get }
@@ -144,5 +144,5 @@ open class LiveCallerIDLookupManager: NSObject, @unchecked Sendable {
 // typealias LiveLookupDBExtensionCoreDataPropertiesSet
 // typealias LiveLookupStoreCoreDataFrameworkManagedObject
 // typealias LiveLookupStoreFoundationFrameworkSet
-public let ILMessageFilterErrorDomain: String = "ILMessageFilterErrorDomain"
-public let extensionPointName: String = "extensionPointName"
+public let ILMessageFilterErrorDomain: String = "com.apple.IdentityLookup.error.messagefilter"
+public let extensionPointName: String = "com.apple.live-lookup"

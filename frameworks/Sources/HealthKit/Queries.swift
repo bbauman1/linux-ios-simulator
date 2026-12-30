@@ -106,12 +106,17 @@ open class HKSourceQuery: HKQuery, @unchecked Sendable {
   override func first() { do { handler(self, Set(try found().map(\.source)), nil) } catch { handler(self, nil, error) } }
 }
 public typealias HKAnchoredObjectHandler = @Sendable (HKAnchoredObjectQuery, [HKSample]?, [HKDeletedObject]?, HKQueryAnchor?, (any Error)?) -> Void
-func anchored(_ type: HKSampleType, _ predicate: NSPredicate?, _ anchor: Int, _ limit: Int) throws -> (added: [HKSample], deleted: [HKDeletedObject], anchor: HKQueryAnchor) {
+func anchored(_ parts: [(type: HKSampleType, predicate: NSPredicate?)], _ anchor: Int, _ limit: Int) throws -> (added: [HKSample], deleted: [HKDeletedObject], anchor: HKQueryAnchor) {
   let database = Database.shared
   return try database.lock.withLock {
-    let all = try database.find(type, predicate, after: anchor), added = limit > 0 ? Array(all.prefix(limit)) : all
-    let end = added.count < all.count ? database.samples.first { $0.sample.uuid == added.last!.uuid }!.number : database.last
-    return (added, database.deleted.filter { $0.number > anchor && $0.number <= end && $0.type == type }.map { HKDeletedObject($0.id) }, HKQueryAnchor(end))
+    var numbers: [UUID: Int] = [:]
+    for one in database.samples where one.number > anchor { numbers[one.sample.uuid] = one.number }
+    // Several questions share one order and one limit. A sample that answers two of them comes once.
+    var seen = Set<UUID>()
+    let all = try parts.flatMap { try database.find($0.type, $0.predicate, after: anchor) }.filter { seen.insert($0.uuid).inserted }.sorted { numbers[$0.uuid]! < numbers[$1.uuid]! }
+    let added = limit > 0 ? Array(all.prefix(limit)) : all, end = added.count < all.count ? numbers[added.last!.uuid]! : database.last
+    let types = Set(parts.map(\.type))
+    return (added, database.deleted.filter { $0.number > anchor && $0.number <= end && types.contains($0.type) }.map { HKDeletedObject($0.id) }, HKQueryAnchor(end))
   }
 }
 open class HKAnchoredObjectQuery: HKQuery, @unchecked Sendable {
@@ -119,7 +124,7 @@ open class HKAnchoredObjectQuery: HKQuery, @unchecked Sendable {
   open var updateHandler: HKAnchoredObjectHandler?
   public init(type: HKSampleType, predicate: NSPredicate?, anchor: HKQueryAnchor?, limit: Int, resultsHandler: @escaping HKAnchoredObjectHandler) { self.limit = limit; number = anchor?.number ?? 0; handler = resultsHandler; super.init([type], predicate) }
   private func send(_ handler: HKAnchoredObjectHandler) {
-    do { let found = try anchored(types[0], predicate, number, limit); number = found.anchor.number; handler(self, found.added, found.deleted, found.anchor, nil) } catch { handler(self, nil, nil, nil, error) }
+    do { let found = try anchored([(types[0], predicate)], number, limit); number = found.anchor.number; handler(self, found.added, found.deleted, found.anchor, nil) } catch { handler(self, nil, nil, nil, error) }
   }
   override func first() { send(handler) }
   override var update: (() -> Void)? { updateHandler.map { handler in { [weak self] in self?.send(handler) } } }
@@ -246,8 +251,8 @@ public struct HKAnchoredObjectQueryDescriptor<Sample: HKSample>: @unchecked Send
   public var predicates: [HKSamplePredicate<Sample>], anchor: HKQueryAnchor?, limit: Int?
   public init(predicates: [HKSamplePredicate<Sample>], anchor: HKQueryAnchor?, limit: Int? = nil) { self.predicates = predicates; self.anchor = anchor; self.limit = limit }
   private func result(after number: Int) throws -> Result {
-    let parts = try predicates.map { try anchored($0.type, $0.predicate, number, limit ?? 0) }
-    return Result(addedSamples: parts.flatMap(\.added).compactMap { $0 as? Sample }, deletedObjects: parts.flatMap(\.deleted), newAnchor: parts.map(\.anchor).min { $0.number < $1.number } ?? HKQueryAnchor(number))
+    let found = try anchored(predicates.map { ($0.type, $0.predicate) }, number, limit ?? 0)
+    return Result(addedSamples: found.added.compactMap { $0 as? Sample }, deletedObjects: found.deleted, newAnchor: found.anchor)
   }
   public func result(for store: HKHealthStore) async throws -> Result { try result(after: anchor?.number ?? 0) }
   public func results(for store: HKHealthStore) -> HKUpdates<Result> {

@@ -37,10 +37,10 @@ public typealias ENActivityHandler = (ENActivityFlags) -> Void
 public struct ENActivityFlags: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
-  public static let periodicRun = ENActivityFlags(rawValue: 1 << 0)
-  public static let preAuthorizedKeyReleaseNotificationTapped = ENActivityFlags(rawValue: 1 << 1)
-  public static let reserved1 = ENActivityFlags(rawValue: 1 << 2)
-  public static let reserved2 = ENActivityFlags(rawValue: 1 << 3)
+  public static let periodicRun = ENActivityFlags(rawValue: 4)
+  public static let preAuthorizedKeyReleaseNotificationTapped = ENActivityFlags(rawValue: 8)
+  public static let reserved1 = ENActivityFlags(rawValue: 1)
+  public static let reserved2 = ENActivityFlags(rawValue: 2)
 }
 public typealias ENDetectExposuresHandler = (ENExposureDetectionSummary?, (any Error)?) -> Void
 public typealias ENGetExposureWindowsHandler = ([ENExposureWindow]?, (any Error)?) -> Void
@@ -107,11 +107,11 @@ open class ENExposureWindow: NSObject, @unchecked Sendable {
   open var variantOfConcernType: ENVariantOfConcernType = .type1
 }
 public enum ENVariantOfConcernType: UInt32, Sendable {
-  case type1
-  case type2
-  case type3
-  case type4
-  case typeUnknown
+  case type1 = 1
+  case type2 = 2
+  case type3 = 3
+  case type4 = 4
+  case typeUnknown = 0
 }
 open class ENScanInstance: NSObject, @unchecked Sendable {
   open var minimumAttenuation: ENAttenuation = 0
@@ -119,23 +119,23 @@ open class ENScanInstance: NSObject, @unchecked Sendable {
   open var typicalAttenuation: ENAttenuation = 0
 }
 public enum ENCalibrationConfidence: UInt8, Sendable {
-  case high
-  case medium
-  case low
-  case lowest
+  case high = 3
+  case medium = 2
+  case low = 1
+  case lowest = 0
 }
 public enum ENDiagnosisReportType: UInt32, Sendable {
-  case confirmedClinicalDiagnosis
-  case confirmedTest
-  case recursive
-  case revoked
-  case selfReported
-  case unknown
+  case confirmedClinicalDiagnosis = 2
+  case confirmedTest = 1
+  case recursive = 4
+  case revoked = 5
+  case selfReported = 3
+  case unknown = 0
 }
 public enum ENInfectiousness: UInt32, Sendable {
-  case high
-  case none
-  case standard
+  case high = 2
+  case none = 0
+  case standard = 1
 }
 open class ENExposureDetectionSummary: NSObject, @unchecked Sendable {
   open var attenuationDurations: [NSNumber] = []
@@ -161,19 +161,19 @@ open class ENExposureSummaryItem: NSObject, @unchecked Sendable {
   open var weightedDurationSum: TimeInterval = 0
 }
 public enum ENAuthorizationStatus: Int, Sendable {
-  case authorized
-  case notAuthorized
-  case restricted
-  case unknown
+  case authorized = 3
+  case notAuthorized = 2
+  case restricted = 1
+  case unknown = 0
 }
 public enum ENStatus: Int, Sendable {
-  case active
-  case bluetoothOff
-  case disabled
-  case restricted
-  case unknown
-  case paused
-  case unauthorized
+  case active = 1
+  case bluetoothOff = 3
+  case disabled = 2
+  case restricted = 4
+  case unknown = 0
+  case paused = 5
+  case unauthorized = 6
 }
 public struct ENError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
@@ -220,19 +220,19 @@ extension ENError { public enum Code: Int, Sendable {
 } }
 public typealias ENErrorHandler = ((any Error)?) -> Void
 public typealias ENErrorOutType = UnsafeMutablePointer<NSError?>
-public let ENDaysSinceOnsetOfSymptomsUnknown: Int = 0
-public let ENAttenuationMax: Int = 0
+public let ENDaysSinceOnsetOfSymptomsUnknown: Int = 9223372036854775807
+public let ENAttenuationMax: Int = 255
 public let ENAttenuationMin: Int = 0
 public let ENRiskLevelMin: Int = 0
-public let ENRiskLevelMax: Int = 0
+public let ENRiskLevelMax: Int = 7
 public let ENRiskLevelValueMin: Int = 0
-public let ENRiskLevelValueMax: Int = 0
+public let ENRiskLevelValueMax: Int = 8
 public let ENRiskScoreMin: Int = 0
-public let ENRiskScoreMax: Int = 0
+public let ENRiskScoreMax: Int = 255
 public let ENRiskWeightMin: Int = 0
-public let ENRiskWeightMax: Int = 0
-public let ENRiskWeightDefault: Int = 0
+public let ENRiskWeightMax: Int = 100
+public let ENRiskWeightDefault: Int = 1
 public let ENErrorDomain: String = "ENErrorDomain"
-public let ENRiskWeightDefaultV2: Int = 0
-public let ENRiskWeightMaxV2: Int = 0
-public let EN_FEATURE_GENERAL: Int32 = 0
+public let ENRiskWeightDefaultV2: Int = 100
+public let ENRiskWeightMaxV2: Int = 250
+public let EN_FEATURE_GENERAL: Int32 = 1

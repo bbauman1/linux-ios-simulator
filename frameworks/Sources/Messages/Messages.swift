@@ -66,8 +66,8 @@ public enum MSMessagesAppPresentationStyle: UInt, Sendable {
   case transcript
 }
 public enum MSMessagesAppPresentationContext: UInt, Sendable {
-  case media
-  case messages
+  case media = 1
+  case messages = 0
 }
 public protocol MSMessagesAppTranscriptPresentation: NSObjectProtocol {
   func contentSizeThatFits(_ a: CGSize) -> CGSize
@@ -161,18 +161,18 @@ public enum MSCriticalMessagingAuthorizationStatus: Sendable {
   case approved
 }
 public enum MSMessageErrorCode: Int, Sendable {
-  case fileNotFound
-  case fileUnreadable
-  case improperFileType
-  case improperFileURL
-  case stickerFileImproperFileAttributes
-  case stickerFileImproperFileSize
-  case stickerFileImproperFileFormat
-  case urlExceedsMaxSize
-  case sendWhileNotVisible
-  case sendWithoutRecentInteraction
-  case apiUnavailableInPresentationContext
-  case unknown
+  case fileNotFound = 1
+  case fileUnreadable = 2
+  case improperFileType = 3
+  case improperFileURL = 4
+  case stickerFileImproperFileAttributes = 5
+  case stickerFileImproperFileSize = 6
+  case stickerFileImproperFileFormat = 7
+  case urlExceedsMaxSize = 8
+  case sendWhileNotVisible = 10
+  case sendWithoutRecentInteraction = 9
+  case apiUnavailableInPresentationContext = 11
+  case unknown = -1
 }
 public enum MSCriticalMessagingError: Swift.Error, Sendable {
   case unknown
@@ -188,5 +188,5 @@ open class MSUPIRequest: NSObject, @unchecked Sendable {
   open func send(completionHandler: @escaping (Bool) -> Void) { completionHandler(false) }
   @discardableResult open func send() async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in send(completionHandler: { x in done.resume(returning: x) }) } }
 }
-public let MSStickersErrorDomain: String = "MSStickersErrorDomain"
-public let MSMessagesErrorDomain: String = "MSMessagesErrorDomain"
+public let MSStickersErrorDomain: String = "com.apple.messages.stickers-error"
+public let MSMessagesErrorDomain: String = "com.apple.messages.messagesapp-error"

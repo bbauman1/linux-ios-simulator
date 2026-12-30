@@ -83,6 +83,8 @@ open class BGTaskScheduler: NSObject, @unchecked Sendable {
       requests.append(request)
     }
   }
+  open func submitTaskRequest(_ taskRequest: BGTaskRequest, completionHandler: @escaping @Sendable ((any Swift.Error)?) -> Void) { var problem: (any Swift.Error)?; do { try submit(taskRequest) } catch { problem = error }; DispatchQueue.global().async { [problem] in completionHandler(problem) } }
+  open func submitTaskRequest(_ taskRequest: BGTaskRequest) async throws { try submit(taskRequest) }
   open func cancel(taskRequestWithIdentifier identifier: String) { lock.withLock { requests.removeAll { $0.identifier == identifier } } }
   open func cancelAllTaskRequests() { lock.withLock { requests = [] } }
   open func getPendingTaskRequests(completionHandler: @escaping @Sendable ([BGTaskRequest]) -> Void) { let all = lock.withLock { requests }; DispatchQueue.global().async { completionHandler(all) } }

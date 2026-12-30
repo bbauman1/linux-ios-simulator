@@ -156,7 +156,7 @@ public func CFStringCreateWithFormatAndArguments(_ allocator: CFAllocator!, _ op
 public func CFStringAppendFormatAndArguments(_ string: CFMutableString!, _ options: CFDictionary!, _ format: CFString!, _ arguments: CVaListPointer) { string.append(NSString(format: format as String, arguments: arguments) as String) }
 
 public let kCFAbsoluteTimeIntervalSince1970: CFTimeInterval = 978_307_200, kCFAbsoluteTimeIntervalSince1904: CFTimeInterval = 3_061_152_000
-public let kCFCoreFoundationVersionNumber: Double = 4000
+public let kCFCoreFoundationVersionNumber: Double = 5027.1
 public let kCFNumberNaN: CFNumber! = NSNumber(value: Double.nan), kCFNumberNegativeInfinity: CFNumber! = NSNumber(value: -Double.infinity), kCFNumberPositiveInfinity: CFNumber! = NSNumber(value: Double.infinity)
 public let kCFCalendarComponentsWrap: CFOptionFlags = 1
 public var kCFPropertyListReadCorruptError: CFIndex { 3840 }

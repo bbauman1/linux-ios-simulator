@@ -246,7 +246,7 @@ public final class Planner {
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
         let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
-        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "mlmodel", "mlpackage"].contains($0.pathExtension) }
+        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "xcmappingmodel", "mlmodel", "mlpackage"].contains($0.pathExtension) }
         var shaders = sources.map(\.path).filter { fileRole($0) == .metal }
         if !shaders.isEmpty, toolchain.metalCompiler.isEmpty {
             diagnostics.warn("\(target.id): the toolchain file names no \"metalCompiler\", so Metal shaders are left out", path: shaders[0])
@@ -416,6 +416,7 @@ public final class Planner {
                 executable: output.objects.isEmpty ? nil : layout.binary,
                 infoPlist: layout.wrapper?.appending(path: "Info.plist"),
                 bundleIdentifier: settings.string("PRODUCT_BUNDLE_IDENTIFIER"), moduleName: target.moduleName))
+            if target.kind == .appExtension, InfoPlistSpec(target: target).isForWidgets { plan.products[plan.products.count - 1].isForWidgets = true }
             if isTestProgram { plan.products[plan.products.count - 1].hostApp = hostApps(of: target).lazy.compactMap { host in
                 self.plan.products.first { $0.target == host.id }?.path
             }.first }
@@ -858,8 +859,8 @@ public final class Planner {
         for library in target.prebuiltLibraries {
             diagnostics.warn("\(target.id) links a prebuilt library that cannot run on Linux", path: library)
         }
-        // Extensions and tests are loaded by a host process, so they are libraries here.
-        let isLibrary = target.kind.isDynamicCode || (target.kind.isTest && !isTestProgram) || target.kind == .appExtension
+        // Extensions and tests are loaded by a host process, so they are libraries here. Widgets show themselves: see WidgetKit in frameworks/README.md.
+        let isLibrary = target.kind.isDynamicCode || (target.kind.isTest && !isTestProgram) || (target.kind == .appExtension && !InfoPlistSpec(target: target).isForWidgets)
         var arguments = ["-o", layout.binary, "-g"]
         if isLibrary { arguments += ["-emit-library", "-Xlinker", "-soname=" + settings.string("EXECUTABLE_NAME")] }
         if isTestProgram {
@@ -969,6 +970,11 @@ public final class Planner {
                 inputs: Files.allFiles(path), outputs: [stamp])
             stamps.append(stamp)
         }
+        for path in models + target.resources.filter({ !$0.verbatim }).map({ settings.expand($0.path) }) where path.pathExtension == "xcmappingmodel" {
+            let output = folder.appending(path: MappingModel.resourceName(path))
+            add("Compile \(path.lastPathComponent)", tool("mapping-model", ["--module", target.moduleName, "--output", output, path]), inputs: Files.allFiles(path), outputs: [output])
+            stamps.append(output)
+        }
         for resource in target.resources {
             let path = settings.expand(resource.path)
             guard Files.exists(path) else {
@@ -976,7 +982,7 @@ public final class Planner {
                 continue
             }
             let type = path.pathExtension
-            if type == "mlmodel" || type == "mlpackage", !resource.verbatim { continue }
+            if type == "mlmodel" || type == "mlpackage" || type == "xcmappingmodel", !resource.verbatim { continue }
             if type == "xcassets" || type == "icon", !resource.verbatim {
                 catalogs.append(path)
                 continue

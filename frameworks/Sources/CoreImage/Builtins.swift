@@ -1,6 +1,6 @@
 import Foundation
 
-// The typed filters of CIFilterBuiltins. Made by a script from the list in Filters.swift; change both together.
+// The typed filters of CIFilterBuiltins. Made by a script from the list in Filters.swift; change both together. MoreBuiltins.swift has the others.
 
 public protocol CIFilterProtocol: AnyObject { var outputImage: CIImage? { get } }
 extension CIFilter: CIFilterProtocol {}
@@ -44,9 +44,9 @@ public final class CITypedFilter: CIFilter, @unchecked Sendable {
   public var width: Float { get { number("inputWidth") } set { set(newValue, "inputWidth") } }
   public var message: Data { get { value(forKey: "inputMessage") as? Data ?? Data() } set { set(newValue, "inputMessage") } }
   public var correctionLevel: String { get { value(forKey: "inputCorrectionLevel") as? String ?? "" } set { set(newValue, "inputCorrectionLevel") } }
-  public override func copy(with zone: NSZone? = nil) -> Any { let other = CITypedFilter(name: name, recipe: recipes[name]!); for key in inputKeys + ["inputMessage"] { other.setValue(value(forKey: key), forKey: key) }; return other }
+  public override func copy(with zone: NSZone? = nil) -> Any { let other = CITypedFilter(name: name, recipe: recipes[name]!); for key in inputKeys { other.setValue(value(forKey: key), forKey: key) }; return other }
 }
-private func typed(_ name: String) -> CITypedFilter { CITypedFilter(name: name, recipe: recipes[name]!) }
+func typed(_ name: String) -> CITypedFilter { CITypedFilter(name: name, recipe: recipes[name]!) }
 
 public protocol CIGaussianBlur: CIFilterProtocol { var inputImage: CIImage? { get set }; var radius: Float { get set } }
 public protocol CIBoxBlur: CIFilterProtocol { var inputImage: CIImage? { get set }; var radius: Float { get set } }

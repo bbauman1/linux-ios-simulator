@@ -40,6 +40,7 @@ import Spatial
     // Float, and saving
     check(simd_distance(Point3DFloat(p).applying(AffineTransform3DFloat(t)).vector, simd_float3(4, 2, 12)) < 1e-5, "Float types"); same(Point3D(simd_float3(1, 2, 3)), p, "from Float")
     same(try JSONDecoder().decode(Pose3D.self, from: JSONEncoder().encode(a)), a, "saved and read"); same(Set([p, p, .zero]).count, 2, "in a set")
+    let mirror = ScaledPose3D(position: p, rotation: quarter, scale: -2); same(ScaledPose3D(transform: AffineTransform3D(scaledPose: mirror))?.scale, -2, "negative scale"); check(ScaledPose3D(mirror.matrix)?.isApproximatelyEqual(to: mirror) == true, "mirrored and back")
     finish("Spatial")
   }
 }

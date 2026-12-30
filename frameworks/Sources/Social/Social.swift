@@ -66,8 +66,8 @@ public enum SLRequestMethod: Int, Sendable {
   case DELETE
   case PUT
 }
-public let SLServiceTypeFacebook: String = "SLServiceTypeFacebook"
-public let SLServiceTypeTwitter: String = "SLServiceTypeTwitter"
-public let SLServiceTypeSinaWeibo: String = "SLServiceTypeSinaWeibo"
-public let SLServiceTypeLinkedIn: String = "SLServiceTypeLinkedIn"
-public let SLServiceTypeTencentWeibo: String = "SLServiceTypeTencentWeibo"
+public let SLServiceTypeFacebook: String = "com.apple.social.facebook"
+public let SLServiceTypeTwitter: String = "com.apple.social.twitter"
+public let SLServiceTypeSinaWeibo: String = "com.apple.social.sinaweibo"
+public let SLServiceTypeLinkedIn: String = "com.apple.social.linkedin"
+public let SLServiceTypeTencentWeibo: String = "com.apple.social.tencentweibo"

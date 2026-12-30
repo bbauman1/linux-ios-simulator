@@ -16,7 +16,10 @@ final class XMLTree {
     }
 
     static func read(_ path: String) -> XMLTree? {
-        guard let data = FileManager.default.contents(atPath: path) else { return nil }
+        FileManager.default.contents(atPath: path).flatMap(parse)
+    }
+
+    static func parse(_ data: Data) -> XMLTree? {
         let builder = Builder()
         let parser = XMLParser(data: data)
         parser.shouldResolveExternalEntities = false

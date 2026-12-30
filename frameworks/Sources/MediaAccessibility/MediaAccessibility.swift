@@ -1,5 +1,4 @@
-// The names of Apple's MediaAccessibility, as its public documentation lists them. Nothing here does anything by itself:
-// what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
+// Caption settings are in Captions.swift. The rest are names that do nothing, or that say no.
 @_exported import Foundation
 @_exported import CoreGraphics
 import CoreFoundation
@@ -67,33 +66,12 @@ public struct MAMusicHaptics: @unchecked Sendable {
 }
 nonisolated(unsafe) public let kMACaptionAppearanceSettingsChangedNotification: CFString = "kMACaptionAppearanceSettingsChangedNotification"
 public func MACaptionAppearanceDidDisplayCaptions(_ a: CFArray) {  }
-public func MACaptionAppearanceCopyPreferredCaptioningMediaCharacteristics(_ a: MACaptionAppearanceDomain) -> Unmanaged<CFArray> { .passRetained(NSArray()) }
-public func MACaptionAppearanceGetDisplayType(_ a: MACaptionAppearanceDomain) -> MACaptionAppearanceDisplayType { .forcedOnly }
-public func MACaptionAppearanceSetDisplayType(_ a: MACaptionAppearanceDomain, _ b: MACaptionAppearanceDisplayType) {  }
-public func MACaptionAppearanceAddSelectedLanguage(_ a: MACaptionAppearanceDomain, _ b: CFString) -> Bool { false }
-public func MACaptionAppearanceCopySelectedLanguages(_ a: MACaptionAppearanceDomain) -> Unmanaged<CFArray> { .passRetained(NSArray()) }
-public func MACaptionAppearanceCopyForegroundColor(_ a: MACaptionAppearanceDomain, _ b: UnsafeMutablePointer<MACaptionAppearanceBehavior>?) -> Unmanaged<CGColor> { .passRetained(CGColor(red: 1, green: 1, blue: 1, alpha: 1)) }
-public func MACaptionAppearanceGetForegroundOpacity(_ a: MACaptionAppearanceDomain, _ b: UnsafeMutablePointer<MACaptionAppearanceBehavior>?) -> CGFloat { 1 }
-public func MACaptionAppearanceGetRelativeCharacterSize(_ a: MACaptionAppearanceDomain, _ b: UnsafeMutablePointer<MACaptionAppearanceBehavior>?) -> CGFloat { 1 }
-public func MACaptionAppearanceGetTextEdgeStyle(_ a: MACaptionAppearanceDomain, _ b: UnsafeMutablePointer<MACaptionAppearanceBehavior>?) -> MACaptionAppearanceTextEdgeStyle { .none }
-public func MACaptionAppearanceCopyBackgroundColor(_ a: MACaptionAppearanceDomain, _ b: UnsafeMutablePointer<MACaptionAppearanceBehavior>?) -> Unmanaged<CGColor> { .passRetained(CGColor(red: 0, green: 0, blue: 0, alpha: 1)) }
-public func MACaptionAppearanceGetBackgroundOpacity(_ a: MACaptionAppearanceDomain, _ b: UnsafeMutablePointer<MACaptionAppearanceBehavior>?) -> CGFloat { 1 }
-public func MACaptionAppearanceCopyWindowColor(_ a: MACaptionAppearanceDomain, _ b: UnsafeMutablePointer<MACaptionAppearanceBehavior>?) -> Unmanaged<CGColor> { .passRetained(CGColor(red: 1, green: 1, blue: 1, alpha: 1)) }
-public func MACaptionAppearanceGetWindowOpacity(_ a: MACaptionAppearanceDomain, _ b: UnsafeMutablePointer<MACaptionAppearanceBehavior>?) -> CGFloat { 0 }
-public func MACaptionAppearanceGetWindowRoundedCornerRadius(_ a: MACaptionAppearanceDomain, _ b: UnsafeMutablePointer<MACaptionAppearanceBehavior>?) -> CGFloat { 0 }
 public func MAImageCaptioningCopyCaption(_ a: CFURL, _ b: UnsafeMutablePointer<CFError?>?) -> CFString? { nil }
 public func MAImageCaptioningSetCaption(_ a: CFURL, _ b: CFString?, _ c: UnsafeMutablePointer<CFError?>?) -> Bool { false }
 public func MAImageCaptioningCopyMetadataTagPath() -> CFString { "MAImageCaptioningCopyMetadataTagPath" as NSString }
 nonisolated(unsafe) public let kMAAudibleMediaSettingsChangedNotification: CFString = "kMAAudibleMediaSettingsChangedNotification"
-public func MAAudibleMediaCopyPreferredCharacteristics() -> Unmanaged<CFArray> { .passRetained(NSArray()) }
 nonisolated(unsafe) public let MAMediaCharacteristicDescribesVideoForAccessibility: CFString = "MAMediaCharacteristicDescribesVideoForAccessibility"
 nonisolated(unsafe) public let MAMediaCharacteristicDescribesMusicAndSoundForAccessibility: CFString = "MAMediaCharacteristicDescribesMusicAndSoundForAccessibility"
 nonisolated(unsafe) public let MAMediaCharacteristicTranscribesSpokenDialogForAccessibility: CFString = "MAMediaCharacteristicTranscribesSpokenDialogForAccessibility"
-public func MACaptionAppearanceCopyProfileIDs() -> CFArray { NSArray() }
-public func MACaptionAppearanceSetActiveProfileID(_ a: CFString) {  }
-public func MACaptionAppearanceCopyActiveProfileID() -> CFString { "MACaptionAppearanceCopyActiveProfileID" as NSString }
-public func MACaptionAppearanceCopyProfileName(_ a: CFString) -> CFString { "MACaptionAppearanceCopyProfileName" as NSString }
-public func MACaptionAppearanceExecuteBlockForProfileID(_ a: CFString, _ b: @escaping () -> Void) { b() }
-public func MACaptionAppearanceIsCustomized(_ a: MACaptionAppearanceDomain) -> Bool { false }
 public func MADimFlashingLightsEnabled() -> Bool { false }
 nonisolated(unsafe) public let kMADimFlashingLightsChangedNotification: CFString = "kMADimFlashingLightsChangedNotification"

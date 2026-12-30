@@ -14,9 +14,9 @@ open class SACrashDetectionManager: NSObject, @unchecked Sendable {
   open func requestAuthorization() async throws -> SAAuthorizationStatus { try await withCheckedThrowingContinuation { (done: CheckedContinuation<SAAuthorizationStatus, any Error>) in requestAuthorization(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 public enum SAAuthorizationStatus: Int, Sendable {
-  case authorized
-  case denied
-  case notDetermined
+  case authorized = 2
+  case denied = 1
+  case notDetermined = 0
 }
 open class SACrashDetectionEvent: NSObject, @unchecked Sendable {
   open var date: Date = Date(timeIntervalSince1970: 0)

@@ -63,10 +63,10 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   var pose: Pose { Pose(position: place, orientation: facing, scale: size, opacity: clear) }
   /// With what is animated right now.
   func seen(at time: Double) -> Pose {
-    if let simulated { return Pose(position: simulated.position, orientation: simulated.turn, scale: size, opacity: clear) }
-    guard !tweens.isEmpty || !playing.isEmpty else { return pose }
+    guard !tweens.isEmpty || !playing.isEmpty else { return simulated.map { Pose(position: $0.position, orientation: $0.turn, scale: size, opacity: clear) } ?? pose }
     var p = Pose(position: tweens.seen("p", SIMD4(place, 0), at: time).xyz, orientation: simd_quatf(vector: tweens.seen("o", facing.vector, at: time)), scale: tweens.seen("s", SIMD4(size, 0), at: time).xyz, opacity: tweens.seen("a", SIMD4(repeating: clear), at: time).x)
     for a in playing { a.apply(to: &p, at: time) }
+    if let simulated { p.position = simulated.position; p.orientation = simulated.turn }
     return p
   }
   /// From this node to its parent, as drawn.
@@ -133,6 +133,8 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   // MARK: The tree
 
   open private(set) weak var parent: SCNNode?
+  /// The entity of GameplayKit that this node belongs to. GameplayKit adds `entity`.
+  public weak var _entity: AnyObject?
   private var children: [SCNNode] = []
   weak var owner: SCNScene?
   var scene: SCNScene? { parent.map { $0.scene } ?? owner }
@@ -210,7 +212,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open func runAction(_ action: SCNAction, forKey key: String?) { runAction(action, forKey: key, completionHandler: nil) }
   open func runAction(_ action: SCNAction, forKey key: String?, completionHandler block: (() -> Void)?) {
     if let key { removeAction(forKey: key) }
-    actions.append((key, action, Running(action, self), block)); Changes.note()
+    actions.append((key, action, Running(action), block)); Changes.note()
   }
   open func action(forKey key: String) -> SCNAction? { actions.first { $0.key == key }?.action }
   open func removeAction(forKey key: String) { actions.removeAll { $0.key == key } }
@@ -222,7 +224,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
     var moving = !actions.isEmpty
     if moving {
       SCNTransaction.begin(); SCNTransaction.disableActions = true; SCNTransaction.animationDuration = 0
-      for one in actions where actions.contains(where: { $0.run === one.run }) && one.run.step(seconds) != nil {
+      for one in actions where actions.contains(where: { $0.run === one.run }) && one.run.step(seconds, self) != nil {
         actions.removeAll { $0.run === one.run }; one.done?()
       }
       SCNTransaction.commit()
@@ -323,7 +325,7 @@ public struct SCNHitTestOption: RawRepresentable, Hashable, Sendable {
   public init(rawValue: String) { self.rawValue = rawValue }
   public static let firstFoundOnly = Self(rawValue: "kHitTestFirstFoundOnly"), sortResults = Self(rawValue: "kHitTestSortResults"), clipToZRange = Self(rawValue: "kHitTestClipToZRange"), backFaceCulling = Self(rawValue: "kHitTestBackFaceCulling")
   public static let boundingBoxOnly = Self(rawValue: "kHitTestBoundingBoxOnly"), ignoreChildNodes = Self(rawValue: "kHitTestIgnoreChildNodes"), rootNode = Self(rawValue: "kHitTestRootNode"), ignoreHiddenNodes = Self(rawValue: "kHitTestSkipHiddenNode")
-  public static let categoryBitMask = Self(rawValue: "kHitTestCategoryBitMask"), searchMode = Self(rawValue: "kHitTestSearchMode"), ignoreLightArea = Self(rawValue: "kHitTestIgnoreLightArea")
+  public static let categoryBitMask = Self(rawValue: "kHitTestCategoryBitMask"), searchMode = Self(rawValue: "kHitTestSearchMode"), ignoreLightArea = Self(rawValue: "kHitTestResultIgnoreLightArea")
 }
 public enum SCNHitTestSearchMode: Int, Sendable { case closest, all, any }
 open class SCNHitTestResult: NSObject {

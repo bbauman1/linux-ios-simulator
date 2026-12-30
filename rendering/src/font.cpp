@@ -571,7 +571,7 @@ SrFont *sr_font_create_postscript(const char *ps, double size) {
         auto &f = r.faces[i];
         if (f.postscript == ps) return make(i, f.family, size > 0 ? size : 17, f.weight, f.italic);
     }
-    SrFont *f = ps ? ios_font(ps, size) : nullptr;
+    SrFont *f = ps ? ios_font(ps, size > 0 ? size : 17) : nullptr;
     if (f) f->asked = ps;
     return f;
 }

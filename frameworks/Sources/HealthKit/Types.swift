@@ -111,7 +111,7 @@ extension HKSampleType {
     if identifier.hasPrefix("HKQuantity") { return HKQuantityType(.init(rawValue: identifier)) }
     if identifier.hasPrefix("HKCategory") { return HKCategoryType(.init(rawValue: identifier)) }
     if identifier.hasPrefix("HKCorrelation") { return HKCorrelationType(.init(rawValue: identifier)) }
-    return HKObjectType.workoutType()
+    return HKObjectType.seriesType(forIdentifier: identifier) ?? HKObjectType.workoutType()
   }
 }
 
@@ -119,10 +119,6 @@ public enum HKBiologicalSex: Int, Sendable { case notSet, female, male, other }
 public enum HKBloodType: Int, Sendable { case notSet, aPositive, aNegative, bPositive, bNegative, abPositive, abNegative, oPositive, oNegative }
 public enum HKFitzpatrickSkinType: Int, Sendable { case notSet, I, II, III, IV, V, VI }
 public enum HKWheelchairUse: Int, Sendable { case notSet, no, yes }
-open class HKBiologicalSexObject: NSObject, @unchecked Sendable { open var biologicalSex: HKBiologicalSex { .notSet } }
-open class HKBloodTypeObject: NSObject, @unchecked Sendable { open var bloodType: HKBloodType { .notSet } }
-open class HKFitzpatrickSkinTypeObject: NSObject, @unchecked Sendable { open var skinType: HKFitzpatrickSkinType { .notSet } }
-open class HKWheelchairUseObject: NSObject, @unchecked Sendable { open var wheelchairUse: HKWheelchairUse { .notSet } }
 
 public enum HKCategoryValue: Int, Sendable { case notApplicable }
 public enum HKCategoryValueSleepAnalysis: Int, CaseIterable, Sendable {

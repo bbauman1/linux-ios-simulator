@@ -20,7 +20,7 @@ open class NSPropertyDescription: NSObject, NSCopying, @unchecked Sendable {
   func take(_ other: NSPropertyDescription) {
     name = other.name; isOptional = other.isOptional; isTransient = other.isTransient; userInfo = other.userInfo; renamingIdentifier = other.renamingIdentifier; versionHashModifier = other.versionHashModifier
   }
-  open var versionHash: Data { Data(fingerprint.utf8) }
+  open var versionHash: Data { sha256(Data(fingerprint.utf8)) }
   var fingerprint: String { "\(name)|\(isOptional)|\(isTransient)|\(versionHashModifier ?? "")" }
 }
 
@@ -114,7 +114,7 @@ open class NSEntityDescription: NSObject, NSCopying, @unchecked Sendable {
   open func relationships(forDestination entity: NSEntityDescription) -> [NSRelationshipDescription] { relationshipsByName.values.filter { $0.destinationEntity === entity } }
   open var subentitiesByName: [String: NSEntityDescription] { Dictionary(subentities.map { ($0.name ?? "", $0) }) { $1 } }
   open func isKindOf(entity: NSEntityDescription) -> Bool { var next: NSEntityDescription? = self; while let here = next { if here === entity || here.name == entity.name { return true }; next = here.superentity }; return false }
-  open var versionHash: Data { Data(((name ?? "") + properties.map(\.fingerprint).sorted().joined(separator: ";")).utf8) }
+  open var versionHash: Data { sha256(Data(((name ?? "") + properties.map(\.fingerprint).sorted().joined(separator: ";")).utf8)) }
   open func copy(with zone: NSZone? = nil) -> Any {
     let new = NSEntityDescription(); new.name = name; new.managedObjectClassName = managedObjectClassName; new.moduleName = moduleName; new.isAbstract = isAbstract; new.renamingIdentifier = renamingIdentifier
     new.versionHashModifier = versionHashModifier; new.userInfo = userInfo; new.uniquenessConstraints = uniquenessConstraints
@@ -153,6 +153,10 @@ open class NSEntityDescription: NSObject, NSCopying, @unchecked Sendable {
     #endif
     for name in names { if let type = NSClassFromString(name) as? NSManagedObject.Type { foundClass = type; return type } }
     if let type = Self.lock.withLock({ Self.seen[bare] }) { foundClass = type; return type }
+    #if canImport(FoundationAdditions)
+    // Classes in a package's library, whose module the model doesn't name.
+    if let type = _classes(named: bare).lazy.compactMap({ $0 as? NSManagedObject.Type }).first { foundClass = type; return type }
+    #endif
     FileHandle.standardError.write(Data("CoreData: warning: there is no class \(name) for the entity \(self.name ?? ""), using NSManagedObject\n".utf8))
     return NSManagedObject.self
   }
@@ -170,6 +174,8 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
   open var configurations: [String] { configured.keys.sorted() }
   private var configured: [String: [String]] = [:], templates: [String: NSFetchRequest<any NSFetchRequestResult>] = [:]
   open var localizationDictionary: [String: String]?
+  /// The name of the version that this was read from
+  var folder: URL?, fileName: String?
   /// The models that a coordinator uses, for `Book.entity()`.
   struct Weak { weak var model: NSManagedObjectModel? }
   nonisolated(unsafe) static var used: [Weak] = []
@@ -189,13 +195,15 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
     guard let json = (try? JSONSerialization.jsonObject(with: data)) as? [String: Any] else {
       FileHandle.standardError.write(Data("CoreData: \(file.path) is not a model that this simulator's build made\n".utf8)); return nil
     }
-    read(json)
+    read(json); fileName = file.deletingPathExtension().lastPathComponent
+    folder = file.absoluteURL.standardizedFileURL.deletingLastPathComponent(); if folder?.pathExtension == "momd" { folder = folder?.deletingLastPathComponent() }
   }
   public convenience init?(byMerging models: [NSManagedObjectModel]?) {
     guard let models, !models.isEmpty else { return nil }
     self.init()
     entities = models.flatMap { ($0.copy() as! NSManagedObjectModel).entities }
     for model in models { configured.merge(model.configured) { $0 + $1 }; templates.merge(model.templates) { $1 }; versionIdentifiers.formUnion(model.versionIdentifiers) }
+    if models.count == 1 { fileName = models[0].fileName; folder = models[0].folder }
   }
   open class func mergedModel(from bundles: [Bundle]?) -> NSManagedObjectModel? {
     var urls: [URL] = []
@@ -203,7 +211,7 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
     return NSManagedObjectModel(byMerging: urls.compactMap(NSManagedObjectModel.init(contentsOf:)))
   }
   open func copy(with zone: NSZone? = nil) -> Any {
-    let new = NSManagedObjectModel(); new.configured = configured; new.templates = templates; new.versionIdentifiers = versionIdentifiers
+    let new = NSManagedObjectModel(); new.configured = configured; new.templates = templates; new.versionIdentifiers = versionIdentifiers; new.fileName = fileName; new.folder = folder
     let roots = entities.filter { $0.superentity == nil }.map { $0.copy() as! NSEntityDescription }, all = Dictionary(roots.flatMap(\.family).map { ($0.name ?? "", $0) }) { $1 }
     new.entities = entities.compactMap { all[$0.name ?? ""] }
     withExtendedLifetime(roots) {}
@@ -221,6 +229,12 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
     guard let request = templates[name]?.copy() as? NSFetchRequest<any NSFetchRequestResult> else { return nil }
     request.predicate = request.predicate?.withSubstitutionVariables(variables); return request
   }
+  /// Models are equal when they say the same, wherever they were read.
+  open override func isEqual(_ object: Any?) -> Bool {
+    guard let other = object as? NSManagedObjectModel else { return false }
+    return other === self || other.versionIdentifiers == versionIdentifiers && other.entityVersionHashesByName == entityVersionHashesByName
+  }
+  open override var hash: Int { entities.count }
   open func isConfiguration(withName name: String?, compatibleWithStoreMetadata metadata: [String: Any]) -> Bool {
     guard let hashes = metadata[NSStoreModelVersionHashesKey] as? [String: Data], let entities = entities(forConfigurationName: name) else { return false }
     return hashes == Dictionary(entities.map { ($0.name ?? "", $0.versionHash) }) { $1 }

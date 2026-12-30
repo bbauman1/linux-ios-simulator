@@ -77,20 +77,20 @@ extension ASAccessory { public enum AccessoryState: Int, Sendable {
   case authorized
 } }
 public enum ASAccessoryEventType: Int, Sendable {
-  case accessoryAdded
-  case accessoryChanged
-  case accessoryRemoved
-  case activated
-  case invalidated
-  case accessoryDiscovered
-  case pickerDidPresent
-  case pickerDidDismiss
-  case pickerSetupBridging
-  case pickerSetupPairing
-  case pickerSetupFailed
-  case pickerSetupRename
-  case migrationComplete
-  case unknown
+  case accessoryAdded = 30
+  case accessoryChanged = 32
+  case accessoryRemoved = 31
+  case activated = 10
+  case invalidated = 11
+  case accessoryDiscovered = 33
+  case pickerDidPresent = 40
+  case pickerDidDismiss = 50
+  case pickerSetupBridging = 60
+  case pickerSetupPairing = 80
+  case pickerSetupFailed = 70
+  case pickerSetupRename = 90
+  case migrationComplete = 20
+  case unknown = 0
 }
 open class ASDiscoveryDescriptor: NSObject, @unchecked Sendable {
   private var _bluetoothCompanyIdentifier: ASBluetoothCompanyIdentifier?; open var bluetoothCompanyIdentifier: ASBluetoothCompanyIdentifier { get { _bluetoothCompanyIdentifier ?? _missing() } set { _bluetoothCompanyIdentifier = newValue } }

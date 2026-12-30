@@ -29,8 +29,8 @@ public struct HMHomeManagerAuthorizationStatus: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let determined = HMHomeManagerAuthorizationStatus(rawValue: 1 << 0)
-  public static let authorized = HMHomeManagerAuthorizationStatus(rawValue: 1 << 1)
-  public static let restricted = HMHomeManagerAuthorizationStatus(rawValue: 1 << 2)
+  public static let authorized = HMHomeManagerAuthorizationStatus(rawValue: 4)
+  public static let restricted = HMHomeManagerAuthorizationStatus(rawValue: 2)
 }
 open class HMHome: NSObject, @unchecked Sendable {
   open weak var delegate: (any HMHomeDelegate)? = nil
@@ -167,9 +167,9 @@ extension HMHomeDelegate {
   public func home(_ a: HMHome, didUnblockAccessory: HMAccessory) {  }
 }
 public enum HMHomeHubState: UInt, Sendable {
-  case connected
-  case disconnected
-  case notAvailable
+  case connected = 1
+  case disconnected = 2
+  case notAvailable = 0
 }
 open class HMRoom: NSObject, @unchecked Sendable {
   open var name: String = ""
@@ -304,19 +304,19 @@ open class HMCameraStreamControl: HMCameraControl, @unchecked Sendable {
 open class HMCameraStream: HMCameraSource, @unchecked Sendable {
   open var audioStreamSetting: HMCameraAudioStreamSetting = .muted
   open func updateAudioStreamSetting(_ a: HMCameraAudioStreamSetting, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func setAudioStreamSetting(_ a: HMCameraAudioStreamSetting) {  }
+  open func setAudioStreamSetting(_ a: HMCameraAudioStreamSetting) { audioStreamSetting = a }
   open func updateAudioStreamSetting(_ a: HMCameraAudioStreamSetting) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in updateAudioStreamSetting(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum HMCameraAudioStreamSetting: UInt, Sendable {
-  case muted
-  case incomingAudioAllowed
-  case bidirectionalAudioAllowed
+  case muted = 1
+  case incomingAudioAllowed = 2
+  case bidirectionalAudioAllowed = 3
 }
 public enum HMCameraStreamState: UInt, Sendable {
-  case notStreaming
-  case starting
-  case stopping
-  case streaming
+  case notStreaming = 4
+  case starting = 1
+  case stopping = 3
+  case streaming = 2
 }
 public protocol HMCameraStreamControlDelegate: NSObjectProtocol {
   func cameraStreamControlDidStartStream(_ a: HMCameraStreamControl)
@@ -406,8 +406,8 @@ public enum HMCharacteristicValueInputEvent: Int, Sendable {
   case longPress
 }
 public enum HMCharacteristicValuePowerModeSelection: Int, Sendable {
-  case hide
-  case show
+  case hide = 1
+  case show = 0
 }
 public enum HMCharacteristicValueTemperatureUnit: Int, Sendable {
   case celsius
@@ -420,9 +420,9 @@ public enum HMCharacteristicValueHeatingCooling: Int, Sendable {
   case auto
 }
 public enum HMCharacteristicValueCurrentHeatingCooling: Int, Sendable {
-  case cool
-  case heat
-  case off
+  case cool = 2
+  case heat = 1
+  case off = 0
 }
 public enum HMCharacteristicValueTargetHeaterCoolerState: Int, Sendable {
   case automatic
@@ -518,8 +518,8 @@ public enum HMCharacteristicValueDoorState: Int, Sendable {
   case stopped
 }
 public enum HMCharacteristicValueTargetDoorState: Int, Sendable {
-  case closed
-  case open
+  case closed = 1
+  case open = 0
 }
 public enum HMCharacteristicValuePositionState: Int, Sendable {
   case closing
@@ -540,17 +540,17 @@ public enum HMCharacteristicValueCurrentSlatState: Int, Sendable {
   case oscillating
 }
 public enum HMCharacteristicValueLockMechanismLastKnownAction: Int, Sendable {
-  case securedRemotely
-  case securedUsingPhysicalMovement
-  case securedUsingPhysicalMovementExterior
-  case securedUsingPhysicalMovementInterior
-  case securedWithAutomaticSecureTimeout
-  case securedWithKeypad
-  case unsecuredRemotely
-  case unsecuredUsingPhysicalMovement
-  case unsecuredUsingPhysicalMovementExterior
-  case unsecuredUsingPhysicalMovementInterior
-  case unsecuredWithKeypad
+  case securedRemotely = 6
+  case securedUsingPhysicalMovement = 9
+  case securedUsingPhysicalMovementExterior = 2
+  case securedUsingPhysicalMovementInterior = 0
+  case securedWithAutomaticSecureTimeout = 8
+  case securedWithKeypad = 4
+  case unsecuredRemotely = 7
+  case unsecuredUsingPhysicalMovement = 10
+  case unsecuredUsingPhysicalMovementExterior = 3
+  case unsecuredUsingPhysicalMovementInterior = 1
+  case unsecuredWithKeypad = 5
 }
 public enum HMCharacteristicValueLockPhysicalControlsState: Int, Sendable {
   case notLocked
@@ -563,27 +563,27 @@ public enum HMCharacteristicValueLockMechanismState: Int, Sendable {
   case unknown
 }
 public enum HMCharacteristicValueTargetLockMechanismState: Int, Sendable {
-  case secured
-  case unsecured
+  case secured = 1
+  case unsecured = 0
 }
 public enum HMCharacteristicValueRemoteKey: Int, Sendable {
-  case arrowDown
-  case arrowLeft
-  case arrowRight
-  case arrowUp
-  case back
-  case exit
-  case fastForward
-  case home
-  case info
-  case menu
-  case nextTrack
-  case pause
-  case play
-  case playPause
-  case previousTrack
-  case rewind
-  case select
+  case arrowDown = 5
+  case arrowLeft = 6
+  case arrowRight = 7
+  case arrowUp = 4
+  case back = 9
+  case exit = 10
+  case fastForward = 1
+  case home = 16
+  case info = 15
+  case menu = 14
+  case nextTrack = 2
+  case pause = 13
+  case play = 12
+  case playPause = 11
+  case previousTrack = 3
+  case rewind = 0
+  case select = 8
 }
 public enum HMCharacteristicValueCurrentSecuritySystemState: Int, Sendable {
   case stayArm
@@ -607,34 +607,34 @@ public enum HMCharacteristicValueSecuritySystemAlarmType: Int, Sendable {
   case unknown
 }
 public enum HMCharacteristicValueVolumeSelector: Int, Sendable {
-  case volumeDecrement
-  case volumeIncrement
+  case volumeDecrement = 1
+  case volumeIncrement = 0
 }
 public enum HMCharacteristicValueVolumeControlType: Int, Sendable {
-  case absolute
-  case none
-  case relative
-  case relativeWithCurrent
+  case absolute = 3
+  case none = 0
+  case relative = 1
+  case relativeWithCurrent = 2
 }
 public enum HMCharacteristicValueClosedCaptions: Int, Sendable {
   case disabled
   case enabled
 }
 public enum HMCharacteristicValuePictureMode: Int, Sendable {
-  case bright
-  case calibrated
-  case computer
-  case custom1
-  case custom2
-  case custom3
-  case dark
-  case game
-  case movie
-  case night
-  case photo
-  case sport
-  case standard
-  case vivid
+  case bright = 7
+  case calibrated = 10
+  case computer = 8
+  case custom1 = 11
+  case custom2 = 12
+  case custom3 = 13
+  case dark = 6
+  case game = 3
+  case movie = 1
+  case night = 9
+  case photo = 4
+  case sport = 2
+  case standard = 0
+  case vivid = 5
 }
 public enum HMCharacteristicValueActivationState: Int, Sendable {
   case inactive
@@ -657,67 +657,67 @@ public enum HMCharacteristicValueConfigurationState: Int, Sendable {
   case configured
 }
 public enum HMCharacteristicValueProgramMode: Int, Sendable {
-  case notScheduled
-  case scheduleOverriddenToManual
-  case scheduled
+  case notScheduled = 0
+  case scheduleOverriddenToManual = 2
+  case scheduled = 1
 }
 public enum HMCharacteristicValueWiFiSatelliteStatus: Int, Sendable {
-  case connected
-  case notConnected
-  case unknown
+  case connected = 1
+  case notConnected = 2
+  case unknown = 0
 }
 public enum HMCharacteristicValueTargetMediaState: Int, Sendable {
-  case pause
-  case play
-  case stop
+  case pause = 1
+  case play = 0
+  case stop = 2
 }
 public enum HMCharacteristicValueRouterStatus: Int, Sendable {
-  case notReady
-  case ready
+  case notReady = 1
+  case ready = 0
 }
 public enum HMCharacteristicValueCurrentMediaState: Int, Sendable {
-  case interrupted
-  case loading
-  case paused
-  case playing
-  case stopped
-  case unknown
+  case interrupted = 5
+  case loading = 4
+  case paused = 1
+  case playing = 0
+  case stopped = 2
+  case unknown = 3
 }
 public enum HMCharacteristicValueCurrentVisibilityState: Int, Sendable {
-  case alwaysShown
-  case connected
-  case hidden
-  case shown
+  case alwaysShown = 3
+  case connected = 2
+  case hidden = 1
+  case shown = 0
 }
 public enum HMCharacteristicValueTargetVisibilityState: Int, Sendable {
-  case hide
-  case show
+  case hide = 1
+  case show = 0
 }
 public enum HMCharacteristicValueLabelNamespace: Int, Sendable {
   case dot
   case numeral
 }
 public enum HMCharacteristicValueInputDeviceType: Int, Sendable {
-  case audioSystem
-  case none
-  case other
-  case playback
-  case recording
-  case tuner
-  case tv
+  case audioSystem = 5
+  case none = 6
+  case other = 0
+  case playback = 4
+  case recording = 2
+  case tuner = 3
+  case tv = 1
 }
 public enum HMCharacteristicValueInputSourceType: Int, Sendable {
-  case airPlay
-  case application
-  case componentVideo
-  case compositeVideo
-  case dvi
-  case hdmi
-  case homeScreen
-  case other
-  case sVideo
-  case tuner
-  case usb
+  case airPlay = 8
+  case application = 10
+  case componentVideo = 6
+  case compositeVideo = 4
+  case dvi = 7
+  case hdmi = 3
+  case homeScreen = 1
+  case other = 0
+  case sVideo = 5
+  case tuner = 2
+  case usb = 9
 }
 open class HMCharacteristicMetadata: NSObject, @unchecked Sendable {
   open var manufacturerDescription: String? = nil
@@ -812,7 +812,7 @@ open class HMEventTrigger: HMTrigger, @unchecked Sendable {
   open var predicate: NSPredicate? = nil
   public convenience init(name: String, events: [HMEvent], predicate: NSPredicate? = nil) { self.init(); self.events = events; self.predicate = predicate }
   public convenience init(name: String, events: [HMEvent], end: [HMEvent]? = nil, recurrences: [DateComponents]? = nil, predicate: NSPredicate? = nil) { self.init(); self.events = events; self.recurrences = recurrences; self.predicate = predicate }
-  public convenience init(name: String, events: [HMEvent], endEvents: [HMEvent]? = nil, recurrences: [DateComponents]? = nil, predicate: NSPredicate? = nil) { self.init(); self.events = events; self.recurrences = recurrences; self.predicate = predicate }
+  public convenience init(name: String, events: [HMEvent], endEvents: [HMEvent]? = nil, recurrences: [DateComponents]? = nil, predicate: NSPredicate? = nil) { self.init(); self.events = events; self.recurrences = recurrences; self.predicate = predicate; if let endEvents { self.endEvents = endEvents } }
   open func updateEvents(_ a: [HMEvent], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func updateEndEvents(_ a: [HMEvent], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func updateRecurrences(_ a: [DateComponents]?, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
@@ -839,11 +839,11 @@ open class HMEventTrigger: HMTrigger, @unchecked Sendable {
   open func removeEvent(_ a: HMEvent) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in removeEvent(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum HMEventTriggerActivationState: UInt, Sendable {
-  case disabled
-  case disabledNoCompatibleHomeHub
-  case disabledNoHomeHub
-  case disabledNoLocationServicesAuthorization
-  case enabled
+  case disabled = 0
+  case disabledNoCompatibleHomeHub = 2
+  case disabledNoHomeHub = 1
+  case disabledNoLocationServicesAuthorization = 3
+  case enabled = 4
 }
 open class HMLocationEvent: HMEvent, @unchecked Sendable {
   open var region: CLRegion? = nil
@@ -907,17 +907,17 @@ open class HMPresenceEvent: HMEvent, @unchecked Sendable {
 open class HMMutablePresenceEvent: HMPresenceEvent, @unchecked Sendable {
 }
 public enum HMPresenceEventType: UInt, Sendable {
-  case everyEntry
-  case everyExit
-  case firstEntry
-  case lastExit
+  case everyEntry = 1
+  case everyExit = 2
+  case firstEntry = 3
+  case lastExit = 4
   public static var atHome: HMPresenceEventType { .everyEntry }
   public static var notAtHome: HMPresenceEventType { .everyEntry }
 }
 public enum HMPresenceEventUserType: UInt, Sendable {
-  case currentUser
-  case homeUsers
-  case customUsers
+  case currentUser = 1
+  case homeUsers = 2
+  case customUsers = 3
 }
 open class HMEvent: NSObject, @unchecked Sendable {
   open var uniqueIdentifier: UUID = UUID()
@@ -1271,256 +1271,256 @@ extension HMError { public enum Code: Int, Sendable {
   public static var incompatibleHomeHub: HMError.Code { .accessoryIsBlocked }
 } }
 public typealias HMErrorBlock = ((any Error)?) -> Void
-public let HMAccessoryCategoryTypeLightbulb: String = "HMAccessoryCategoryTypeLightbulb"
-public let HMAccessoryCategoryTypeOutlet: String = "HMAccessoryCategoryTypeOutlet"
-public let HMAccessoryCategoryTypeProgrammableSwitch: String = "HMAccessoryCategoryTypeProgrammableSwitch"
-public let HMAccessoryCategoryTypeSwitch: String = "HMAccessoryCategoryTypeSwitch"
-public let HMAccessoryCategoryTypeFan: String = "HMAccessoryCategoryTypeFan"
-public let HMAccessoryCategoryTypeAirPurifier: String = "HMAccessoryCategoryTypeAirPurifier"
-public let HMAccessoryCategoryTypeThermostat: String = "HMAccessoryCategoryTypeThermostat"
-public let HMAccessoryCategoryTypeAirConditioner: String = "HMAccessoryCategoryTypeAirConditioner"
-public let HMAccessoryCategoryTypeAirDehumidifier: String = "HMAccessoryCategoryTypeAirDehumidifier"
-public let HMAccessoryCategoryTypeAirHeater: String = "HMAccessoryCategoryTypeAirHeater"
-public let HMAccessoryCategoryTypeAirHumidifier: String = "HMAccessoryCategoryTypeAirHumidifier"
-public let HMAccessoryCategoryTypeWindow: String = "HMAccessoryCategoryTypeWindow"
-public let HMAccessoryCategoryTypeWindowCovering: String = "HMAccessoryCategoryTypeWindowCovering"
-public let HMAccessoryCategoryTypeDoor: String = "HMAccessoryCategoryTypeDoor"
-public let HMAccessoryCategoryTypeDoorLock: String = "HMAccessoryCategoryTypeDoorLock"
-public let HMAccessoryCategoryTypeGarageDoorOpener: String = "HMAccessoryCategoryTypeGarageDoorOpener"
-public let HMAccessoryCategoryTypeVideoDoorbell: String = "HMAccessoryCategoryTypeVideoDoorbell"
-public let HMAccessoryCategoryTypeSensor: String = "HMAccessoryCategoryTypeSensor"
-public let HMAccessoryCategoryTypeSecuritySystem: String = "HMAccessoryCategoryTypeSecuritySystem"
-public let HMAccessoryCategoryTypeIPCamera: String = "HMAccessoryCategoryTypeIPCamera"
-public let HMAccessoryCategoryTypeSprinkler: String = "HMAccessoryCategoryTypeSprinkler"
-public let HMAccessoryCategoryTypeFaucet: String = "HMAccessoryCategoryTypeFaucet"
-public let HMAccessoryCategoryTypeShowerHead: String = "HMAccessoryCategoryTypeShowerHead"
-public let HMAccessoryCategoryTypeBridge: String = "HMAccessoryCategoryTypeBridge"
-public let HMAccessoryCategoryTypeRangeExtender: String = "HMAccessoryCategoryTypeRangeExtender"
-public let HMAccessoryCategoryTypeAirPort: String = "HMAccessoryCategoryTypeAirPort"
-public let HMAccessoryCategoryTypeWiFiRouter: String = "HMAccessoryCategoryTypeWiFiRouter"
-public let HMAccessoryCategoryTypeAudioReceiver: String = "HMAccessoryCategoryTypeAudioReceiver"
-public let HMAccessoryCategoryTypeSpeaker: String = "HMAccessoryCategoryTypeSpeaker"
-public let HMAccessoryCategoryTypeTelevision: String = "HMAccessoryCategoryTypeTelevision"
-public let HMAccessoryCategoryTypeTelevisionSetTopBox: String = "HMAccessoryCategoryTypeTelevisionSetTopBox"
-public let HMAccessoryCategoryTypeTelevisionStreamingStick: String = "HMAccessoryCategoryTypeTelevisionStreamingStick"
-public let HMAccessoryCategoryTypeOther: String = "HMAccessoryCategoryTypeOther"
+public let HMAccessoryCategoryTypeLightbulb: String = "57D56F4D-3302-41F7-AB34-5365AA180E81"
+public let HMAccessoryCategoryTypeOutlet: String = "730F40D4-6D0E-4903-B09E-520A08AFB78C"
+public let HMAccessoryCategoryTypeProgrammableSwitch: String = "3F9B944B-B8DF-4570-BAF5-CD31A8B321A7"
+public let HMAccessoryCategoryTypeSwitch: String = "2F4C3164-8DE4-4A4F-93BA-DD1D5068DF0B"
+public let HMAccessoryCategoryTypeFan: String = "151CB559-0DF9-40AA-8A67-12AF06C4449D"
+public let HMAccessoryCategoryTypeAirPurifier: String = "5510B997-D711-4636-870F-82BB61092B15"
+public let HMAccessoryCategoryTypeThermostat: String = "79668DCF-89FB-450D-94B5-AEE70B7B09F1"
+public let HMAccessoryCategoryTypeAirConditioner: String = "18DDD63A-27F9-4341-B59B-759D3D114586"
+public let HMAccessoryCategoryTypeAirDehumidifier: String = "1E15B639-DC98-41D4-A394-2E4A1D54AA3A"
+public let HMAccessoryCategoryTypeAirHeater: String = "BF7036FD-93CF-49B5-954F-CD2B760D11DA"
+public let HMAccessoryCategoryTypeAirHumidifier: String = "3FEB9075-C9AF-4629-ADBC-A853259C645A"
+public let HMAccessoryCategoryTypeWindow: String = "1C501511-408E-4C1E-816B-3FC011FFD5B1"
+public let HMAccessoryCategoryTypeWindowCovering: String = "2FB9EE1F-1C21-4D0B-9383-9B65F64DBF0E"
+public let HMAccessoryCategoryTypeDoor: String = "DD4DE411-8F01-44EE-866A-1F96144DC1B6"
+public let HMAccessoryCategoryTypeDoorLock: String = "C25D5FCE-52EC-4599-A815-1192C5F08C7F"
+public let HMAccessoryCategoryTypeGarageDoorOpener: String = "604B6E52-2C87-4596-B4C9-D15077C0C07F"
+public let HMAccessoryCategoryTypeVideoDoorbell: String = "957A52E0-BE03-490C-8305-7B20C1CC17BA"
+public let HMAccessoryCategoryTypeSensor: String = "772AFB8E-8D2F-455E-90E5-9852E6C4DD31"
+public let HMAccessoryCategoryTypeSecuritySystem: String = "14D8FE28-2998-49E3-AC95-E3969BE2957C"
+public let HMAccessoryCategoryTypeIPCamera: String = "C9EE63DB-2FF7-4514-826A-2FC2F0D4C9F0"
+public let HMAccessoryCategoryTypeSprinkler: String = "94D3FBD5-0A74-4EE4-BE1A-C97E82ADFA33"
+public let HMAccessoryCategoryTypeFaucet: String = "43CE6F7E-F7E8-44B4-80CE-5786F6E6CD47"
+public let HMAccessoryCategoryTypeShowerHead: String = "39D2A5B4-F9A6-43F6-90E7-0019F0C0E99F"
+public let HMAccessoryCategoryTypeBridge: String = "61102194-9993-48BF-A1EF-6C7DC50F0C01"
+public let HMAccessoryCategoryTypeRangeExtender: String = "8E33483E-2102-4BFE-9295-0A187D114188"
+public let HMAccessoryCategoryTypeAirPort: String = "8BFB739C-1E09-4F7B-ABB8-DD7BADD0E8A9"
+public let HMAccessoryCategoryTypeWiFiRouter: String = "337635B4-552A-48AD-A38D-DD2D5E826C9A"
+public let HMAccessoryCategoryTypeAudioReceiver: String = "BE15659C-3CE6-4FD0-B152-BCDB488446C6"
+public let HMAccessoryCategoryTypeSpeaker: String = "C0F5EDC5-4003-464A-9E5D-0DB36677BC35"
+public let HMAccessoryCategoryTypeTelevision: String = "830C0952-7CD8-44FB-B0C0-DA4EDB0F32A9"
+public let HMAccessoryCategoryTypeTelevisionSetTopBox: String = "FB953A08-6CDD-44E0-B011-CFAC559A3CFB"
+public let HMAccessoryCategoryTypeTelevisionStreamingStick: String = "B0C866C4-3E25-4F6A-8476-A8A3B579A86E"
+public let HMAccessoryCategoryTypeOther: String = "0FBA259B-05AC-46F2-875F-204ABB6D9FE7"
 public let HMCharacteristicPropertyReadable: String = "HMCharacteristicPropertyReadable"
 public let HMCharacteristicPropertyWritable: String = "HMCharacteristicPropertyWritable"
 public let HMCharacteristicPropertyHidden: String = "HMCharacteristicPropertyHidden"
-public let HMCharacteristicTypeCurrentLightLevel: String = "HMCharacteristicTypeCurrentLightLevel"
-public let HMCharacteristicTypeHue: String = "HMCharacteristicTypeHue"
-public let HMCharacteristicTypeBrightness: String = "HMCharacteristicTypeBrightness"
-public let HMCharacteristicTypeSaturation: String = "HMCharacteristicTypeSaturation"
-public let HMCharacteristicTypeColorTemperature: String = "HMCharacteristicTypeColorTemperature"
-public let HMCharacteristicTypeBatteryLevel: String = "HMCharacteristicTypeBatteryLevel"
-public let HMCharacteristicTypeChargingState: String = "HMCharacteristicTypeChargingState"
-public let HMCharacteristicTypeContactState: String = "HMCharacteristicTypeContactState"
-public let HMCharacteristicTypeOutletInUse: String = "HMCharacteristicTypeOutletInUse"
-public let HMCharacteristicTypePowerState: String = "HMCharacteristicTypePowerState"
-public let HMCharacteristicTypeStatusLowBattery: String = "HMCharacteristicTypeStatusLowBattery"
-public let HMCharacteristicTypeOutputState: String = "HMCharacteristicTypeOutputState"
-public let HMCharacteristicTypeInputEvent: String = "HMCharacteristicTypeInputEvent"
-public let HMCharacteristicTypePowerModeSelection: String = "HMCharacteristicTypePowerModeSelection"
-public let HMCharacteristicTypeCurrentTemperature: String = "HMCharacteristicTypeCurrentTemperature"
-public let HMCharacteristicTypeTargetTemperature: String = "HMCharacteristicTypeTargetTemperature"
-public let HMCharacteristicTypeTemperatureUnits: String = "HMCharacteristicTypeTemperatureUnits"
-public let HMCharacteristicTypeTargetHeatingCooling: String = "HMCharacteristicTypeTargetHeatingCooling"
-public let HMCharacteristicTypeCurrentHeatingCooling: String = "HMCharacteristicTypeCurrentHeatingCooling"
-public let HMCharacteristicTypeTargetHeaterCoolerState: String = "HMCharacteristicTypeTargetHeaterCoolerState"
-public let HMCharacteristicTypeCurrentHeaterCoolerState: String = "HMCharacteristicTypeCurrentHeaterCoolerState"
-public let HMCharacteristicTypeCoolingThreshold: String = "HMCharacteristicTypeCoolingThreshold"
-public let HMCharacteristicTypeHeatingThreshold: String = "HMCharacteristicTypeHeatingThreshold"
-public let HMCharacteristicTypeCurrentRelativeHumidity: String = "HMCharacteristicTypeCurrentRelativeHumidity"
-public let HMCharacteristicTypeTargetRelativeHumidity: String = "HMCharacteristicTypeTargetRelativeHumidity"
-public let HMCharacteristicTypeCurrentHumidifierDehumidifierState: String = "HMCharacteristicTypeCurrentHumidifierDehumidifierState"
-public let HMCharacteristicTypeTargetHumidifierDehumidifierState: String = "HMCharacteristicTypeTargetHumidifierDehumidifierState"
-public let HMCharacteristicTypeHumidifierThreshold: String = "HMCharacteristicTypeHumidifierThreshold"
-public let HMCharacteristicTypeDehumidifierThreshold: String = "HMCharacteristicTypeDehumidifierThreshold"
-public let HMCharacteristicTypeAirQuality: String = "HMCharacteristicTypeAirQuality"
-public let HMCharacteristicTypeAirParticulateDensity: String = "HMCharacteristicTypeAirParticulateDensity"
-public let HMCharacteristicTypeAirParticulateSize: String = "HMCharacteristicTypeAirParticulateSize"
-public let HMCharacteristicTypeSmokeDetected: String = "HMCharacteristicTypeSmokeDetected"
-public let HMCharacteristicTypeCarbonDioxideDetected: String = "HMCharacteristicTypeCarbonDioxideDetected"
-public let HMCharacteristicTypeCarbonDioxideLevel: String = "HMCharacteristicTypeCarbonDioxideLevel"
-public let HMCharacteristicTypeCarbonDioxidePeakLevel: String = "HMCharacteristicTypeCarbonDioxidePeakLevel"
-public let HMCharacteristicTypeCarbonMonoxideDetected: String = "HMCharacteristicTypeCarbonMonoxideDetected"
-public let HMCharacteristicTypeCarbonMonoxideLevel: String = "HMCharacteristicTypeCarbonMonoxideLevel"
-public let HMCharacteristicTypeCarbonMonoxidePeakLevel: String = "HMCharacteristicTypeCarbonMonoxidePeakLevel"
-public let HMCharacteristicTypeNitrogenDioxideDensity: String = "HMCharacteristicTypeNitrogenDioxideDensity"
-public let HMCharacteristicTypeOzoneDensity: String = "HMCharacteristicTypeOzoneDensity"
-public let HMCharacteristicTypePM10Density: String = "HMCharacteristicTypePM10Density"
-public let HMCharacteristicTypePM2_5Density: String = "HMCharacteristicTypePM2_5Density"
-public let HMCharacteristicTypeSulphurDioxideDensity: String = "HMCharacteristicTypeSulphurDioxideDensity"
-public let HMCharacteristicTypeVolatileOrganicCompoundDensity: String = "HMCharacteristicTypeVolatileOrganicCompoundDensity"
-public let HMCharacteristicTypeCurrentFanState: String = "HMCharacteristicTypeCurrentFanState"
-public let HMCharacteristicTypeTargetFanState: String = "HMCharacteristicTypeTargetFanState"
-public let HMCharacteristicTypeRotationDirection: String = "HMCharacteristicTypeRotationDirection"
-public let HMCharacteristicTypeRotationSpeed: String = "HMCharacteristicTypeRotationSpeed"
-public let HMCharacteristicTypeSwingMode: String = "HMCharacteristicTypeSwingMode"
-public let HMCharacteristicTypeCurrentAirPurifierState: String = "HMCharacteristicTypeCurrentAirPurifierState"
-public let HMCharacteristicTypeTargetAirPurifierState: String = "HMCharacteristicTypeTargetAirPurifierState"
-public let HMCharacteristicTypeFilterLifeLevel: String = "HMCharacteristicTypeFilterLifeLevel"
-public let HMCharacteristicTypeFilterChangeIndication: String = "HMCharacteristicTypeFilterChangeIndication"
-public let HMCharacteristicTypeFilterResetChangeIndication: String = "HMCharacteristicTypeFilterResetChangeIndication"
-public let HMCharacteristicTypeWaterLevel: String = "HMCharacteristicTypeWaterLevel"
-public let HMCharacteristicTypeValveType: String = "HMCharacteristicTypeValveType"
-public let HMCharacteristicTypeLeakDetected: String = "HMCharacteristicTypeLeakDetected"
-public let HMCharacteristicTypeCurrentDoorState: String = "HMCharacteristicTypeCurrentDoorState"
-public let HMCharacteristicTypeTargetDoorState: String = "HMCharacteristicTypeTargetDoorState"
-public let HMCharacteristicTypeCurrentPosition: String = "HMCharacteristicTypeCurrentPosition"
-public let HMCharacteristicTypeTargetPosition: String = "HMCharacteristicTypeTargetPosition"
-public let HMCharacteristicTypePositionState: String = "HMCharacteristicTypePositionState"
-public let HMCharacteristicTypeStatusJammed: String = "HMCharacteristicTypeStatusJammed"
-public let HMCharacteristicTypeHoldPosition: String = "HMCharacteristicTypeHoldPosition"
-public let HMCharacteristicTypeSlatType: String = "HMCharacteristicTypeSlatType"
-public let HMCharacteristicTypeCurrentSlatState: String = "HMCharacteristicTypeCurrentSlatState"
-public let HMCharacteristicTypeCurrentHorizontalTilt: String = "HMCharacteristicTypeCurrentHorizontalTilt"
-public let HMCharacteristicTypeTargetHorizontalTilt: String = "HMCharacteristicTypeTargetHorizontalTilt"
-public let HMCharacteristicTypeCurrentVerticalTilt: String = "HMCharacteristicTypeCurrentVerticalTilt"
-public let HMCharacteristicTypeTargetVerticalTilt: String = "HMCharacteristicTypeTargetVerticalTilt"
-public let HMCharacteristicTypeCurrentTilt: String = "HMCharacteristicTypeCurrentTilt"
-public let HMCharacteristicTypeTargetTilt: String = "HMCharacteristicTypeTargetTilt"
-public let HMCharacteristicTypeLockManagementAutoSecureTimeout: String = "HMCharacteristicTypeLockManagementAutoSecureTimeout"
-public let HMCharacteristicTypeLockManagementControlPoint: String = "HMCharacteristicTypeLockManagementControlPoint"
-public let HMCharacteristicTypeLockMechanismLastKnownAction: String = "HMCharacteristicTypeLockMechanismLastKnownAction"
-public let HMCharacteristicTypeLockPhysicalControls: String = "HMCharacteristicTypeLockPhysicalControls"
-public let HMCharacteristicTypeMotionDetected: String = "HMCharacteristicTypeMotionDetected"
-public let HMCharacteristicTypeCurrentLockMechanismState: String = "HMCharacteristicTypeCurrentLockMechanismState"
-public let HMCharacteristicTypeTargetLockMechanismState: String = "HMCharacteristicTypeTargetLockMechanismState"
-public let HMCharacteristicTypeRemoteKey: String = "HMCharacteristicTypeRemoteKey"
-public let HMCharacteristicTypeCurrentSecuritySystemState: String = "HMCharacteristicTypeCurrentSecuritySystemState"
-public let HMCharacteristicTypeTargetSecuritySystemState: String = "HMCharacteristicTypeTargetSecuritySystemState"
-public let HMCharacteristicTypeObstructionDetected: String = "HMCharacteristicTypeObstructionDetected"
-public let HMCharacteristicTypeOccupancyDetected: String = "HMCharacteristicTypeOccupancyDetected"
-public let HMCharacteristicTypeSecuritySystemAlarmType: String = "HMCharacteristicTypeSecuritySystemAlarmType"
+public let HMCharacteristicTypeCurrentLightLevel: String = "0000006B-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeHue: String = "00000013-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeBrightness: String = "00000008-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSaturation: String = "0000002F-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeColorTemperature: String = "000000CE-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeBatteryLevel: String = "00000068-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeChargingState: String = "0000008F-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeContactState: String = "0000006A-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeOutletInUse: String = "00000026-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypePowerState: String = "00000025-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeStatusLowBattery: String = "00000079-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeOutputState: String = "00000074-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeInputEvent: String = "00000073-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypePowerModeSelection: String = "000000DF-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentTemperature: String = "00000011-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetTemperature: String = "00000035-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTemperatureUnits: String = "00000036-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetHeatingCooling: String = "00000033-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentHeatingCooling: String = "0000000F-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetHeaterCoolerState: String = "000000B2-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentHeaterCoolerState: String = "000000B1-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCoolingThreshold: String = "0000000D-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeHeatingThreshold: String = "00000012-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentRelativeHumidity: String = "00000010-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetRelativeHumidity: String = "00000034-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentHumidifierDehumidifierState: String = "000000B3-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetHumidifierDehumidifierState: String = "000000B4-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeHumidifierThreshold: String = "000000CA-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeDehumidifierThreshold: String = "000000C9-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeAirQuality: String = "00000095-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeAirParticulateDensity: String = "00000064-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeAirParticulateSize: String = "00000065-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSmokeDetected: String = "00000076-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCarbonDioxideDetected: String = "00000092-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCarbonDioxideLevel: String = "00000093-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCarbonDioxidePeakLevel: String = "00000094-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCarbonMonoxideDetected: String = "00000069-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCarbonMonoxideLevel: String = "00000090-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCarbonMonoxidePeakLevel: String = "00000091-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeNitrogenDioxideDensity: String = "000000C4-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeOzoneDensity: String = "000000C3-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypePM10Density: String = "000000C7-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypePM2_5Density: String = "000000C6-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSulphurDioxideDensity: String = "000000C5-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeVolatileOrganicCompoundDensity: String = "000000C8-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentFanState: String = "000000AF-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetFanState: String = "000000BF-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeRotationDirection: String = "00000028-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeRotationSpeed: String = "00000029-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSwingMode: String = "000000B6-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentAirPurifierState: String = "000000A9-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetAirPurifierState: String = "000000A8-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeFilterLifeLevel: String = "000000AB-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeFilterChangeIndication: String = "000000AC-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeFilterResetChangeIndication: String = "000000AD-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeWaterLevel: String = "000000B5-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeValveType: String = "000000D5-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeLeakDetected: String = "00000070-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentDoorState: String = "0000000E-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetDoorState: String = "00000032-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentPosition: String = "0000006D-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetPosition: String = "0000007C-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypePositionState: String = "00000072-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeStatusJammed: String = "00000078-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeHoldPosition: String = "0000006F-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSlatType: String = "000000C0-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentSlatState: String = "000000AA-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentHorizontalTilt: String = "0000006C-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetHorizontalTilt: String = "0000007B-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentVerticalTilt: String = "0000006E-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetVerticalTilt: String = "0000007D-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentTilt: String = "000000C1-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetTilt: String = "000000C2-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeLockManagementAutoSecureTimeout: String = "0000001A-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeLockManagementControlPoint: String = "00000019-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeLockMechanismLastKnownAction: String = "0000001C-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeLockPhysicalControls: String = "000000A7-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeMotionDetected: String = "00000022-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentLockMechanismState: String = "0000001D-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetLockMechanismState: String = "0000001E-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeRemoteKey: String = "000000E1-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentSecuritySystemState: String = "00000066-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetSecuritySystemState: String = "00000067-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeObstructionDetected: String = "00000024-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeOccupancyDetected: String = "00000071-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSecuritySystemAlarmType: String = "0000008E-0000-1000-8000-0026BB765291"
 public let HMCharacteristicPropertyRequiresAuthorizationData: String = "HMCharacteristicPropertyRequiresAuthorizationData"
-public let HMCharacteristicTypeSupportedRTPConfiguration: String = "HMCharacteristicTypeSupportedRTPConfiguration"
-public let HMCharacteristicTypeDigitalZoom: String = "HMCharacteristicTypeDigitalZoom"
-public let HMCharacteristicTypeOpticalZoom: String = "HMCharacteristicTypeOpticalZoom"
-public let HMCharacteristicTypeImageMirroring: String = "HMCharacteristicTypeImageMirroring"
-public let HMCharacteristicTypeImageRotation: String = "HMCharacteristicTypeImageRotation"
-public let HMCharacteristicTypeNightVision: String = "HMCharacteristicTypeNightVision"
-public let HMCharacteristicTypeStreamingStatus: String = "HMCharacteristicTypeStreamingStatus"
-public let HMCharacteristicTypeSupportedVideoStreamConfiguration: String = "HMCharacteristicTypeSupportedVideoStreamConfiguration"
-public let HMCharacteristicTypeSupportedAudioStreamConfiguration: String = "HMCharacteristicTypeSupportedAudioStreamConfiguration"
-public let HMCharacteristicTypeSelectedStreamConfiguration: String = "HMCharacteristicTypeSelectedStreamConfiguration"
-public let HMCharacteristicTypeSetupStreamEndpoint: String = "HMCharacteristicTypeSetupStreamEndpoint"
-public let HMCharacteristicTypeAudioFeedback: String = "HMCharacteristicTypeAudioFeedback"
-public let HMCharacteristicTypeVolume: String = "HMCharacteristicTypeVolume"
-public let HMCharacteristicTypeMute: String = "HMCharacteristicTypeMute"
-public let HMCharacteristicTypeVolumeSelector: String = "HMCharacteristicTypeVolumeSelector"
-public let HMCharacteristicTypeVolumeControlType: String = "HMCharacteristicTypeVolumeControlType"
-public let HMCharacteristicTypeClosedCaptions: String = "HMCharacteristicTypeClosedCaptions"
-public let HMCharacteristicTypePictureMode: String = "HMCharacteristicTypePictureMode"
-public let HMCharacteristicTypeActive: String = "HMCharacteristicTypeActive"
-public let HMCharacteristicTypeStatusTampered: String = "HMCharacteristicTypeStatusTampered"
-public let HMCharacteristicTypeStatusFault: String = "HMCharacteristicTypeStatusFault"
-public let HMCharacteristicTypeStatusActive: String = "HMCharacteristicTypeStatusActive"
-public let HMCharacteristicTypeInUse: String = "HMCharacteristicTypeInUse"
-public let HMCharacteristicTypeIsConfigured: String = "HMCharacteristicTypeIsConfigured"
-public let HMCharacteristicTypeRemainingDuration: String = "HMCharacteristicTypeRemainingDuration"
-public let HMCharacteristicTypeSetDuration: String = "HMCharacteristicTypeSetDuration"
-public let HMCharacteristicTypeProgramMode: String = "HMCharacteristicTypeProgramMode"
-public let HMCharacteristicTypeWiFiSatelliteStatus: String = "HMCharacteristicTypeWiFiSatelliteStatus"
-public let HMCharacteristicTypeWANStatusList: String = "HMCharacteristicTypeWANStatusList"
-public let HMCharacteristicTypeTargetMediaState: String = "HMCharacteristicTypeTargetMediaState"
-public let HMCharacteristicTypeRouterStatus: String = "HMCharacteristicTypeRouterStatus"
-public let HMCharacteristicTypeCurrentMediaState: String = "HMCharacteristicTypeCurrentMediaState"
-public let HMCharacteristicTypeCurrentVisibilityState: String = "HMCharacteristicTypeCurrentVisibilityState"
-public let HMCharacteristicTypeTargetVisibilityState: String = "HMCharacteristicTypeTargetVisibilityState"
+public let HMCharacteristicTypeSupportedRTPConfiguration: String = "00000116-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeDigitalZoom: String = "0000011D-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeOpticalZoom: String = "0000011C-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeImageMirroring: String = "0000011F-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeImageRotation: String = "0000011E-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeNightVision: String = "0000011B-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeStreamingStatus: String = "00000120-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSupportedVideoStreamConfiguration: String = "00000114-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSupportedAudioStreamConfiguration: String = "00000115-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSelectedStreamConfiguration: String = "00000117-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSetupStreamEndpoint: String = "00000118-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeAudioFeedback: String = "00000005-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeVolume: String = "00000119-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeMute: String = "0000011A-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeVolumeSelector: String = "000000EA-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeVolumeControlType: String = "000000E9-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeClosedCaptions: String = "000000DD-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypePictureMode: String = "000000E2-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeActive: String = "000000B0-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeStatusTampered: String = "0000007A-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeStatusFault: String = "00000077-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeStatusActive: String = "00000075-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeInUse: String = "000000D2-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeIsConfigured: String = "000000D6-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeRemainingDuration: String = "000000D4-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSetDuration: String = "000000D3-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeProgramMode: String = "000000D1-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeWiFiSatelliteStatus: String = "0000021E-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeWANStatusList: String = "00000212-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetMediaState: String = "00000137-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeRouterStatus: String = "0000020E-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentMediaState: String = "000000E0-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeCurrentVisibilityState: String = "00000135-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeTargetVisibilityState: String = "00000134-0000-1000-8000-0026BB765291"
 public let HMCharacteristicPropertySupportsEventNotification: String = "HMCharacteristicPropertySupportsEventNotification"
-public let HMCharacteristicTypeName: String = "HMCharacteristicTypeName"
-public let HMCharacteristicTypeIdentify: String = "HMCharacteristicTypeIdentify"
-public let HMCharacteristicTypeVersion: String = "HMCharacteristicTypeVersion"
-public let HMCharacteristicTypeLogs: String = "HMCharacteristicTypeLogs"
-public let HMCharacteristicTypeAdminOnlyAccess: String = "HMCharacteristicTypeAdminOnlyAccess"
-public let HMCharacteristicTypeHardwareVersion: String = "HMCharacteristicTypeHardwareVersion"
-public let HMCharacteristicTypeSoftwareVersion: String = "HMCharacteristicTypeSoftwareVersion"
-public let HMCharacteristicTypeLabelIndex: String = "HMCharacteristicTypeLabelIndex"
-public let HMCharacteristicTypeLabelNamespace: String = "HMCharacteristicTypeLabelNamespace"
-public let HMCharacteristicTypeActiveIdentifier: String = "HMCharacteristicTypeActiveIdentifier"
-public let HMCharacteristicTypeIdentifier: String = "HMCharacteristicTypeIdentifier"
-public let HMCharacteristicTypeInputDeviceType: String = "HMCharacteristicTypeInputDeviceType"
-public let HMCharacteristicTypeInputSourceType: String = "HMCharacteristicTypeInputSourceType"
-public let HMCharacteristicTypeConfiguredName: String = "HMCharacteristicTypeConfiguredName"
-public let HMCharacteristicTypeManufacturer: String = "HMCharacteristicTypeManufacturer"
-public let HMCharacteristicTypeModel: String = "HMCharacteristicTypeModel"
-public let HMCharacteristicTypeFirmwareVersion: String = "HMCharacteristicTypeFirmwareVersion"
-public let HMCharacteristicTypeSerialNumber: String = "HMCharacteristicTypeSerialNumber"
-public let HMCharacteristicMetadataFormatBool: String = "HMCharacteristicMetadataFormatBool"
-public let HMCharacteristicMetadataFormatString: String = "HMCharacteristicMetadataFormatString"
-public let HMCharacteristicMetadataFormatInt: String = "HMCharacteristicMetadataFormatInt"
-public let HMCharacteristicMetadataFormatFloat: String = "HMCharacteristicMetadataFormatFloat"
-public let HMCharacteristicMetadataFormatUInt8: String = "HMCharacteristicMetadataFormatUInt8"
-public let HMCharacteristicMetadataFormatUInt16: String = "HMCharacteristicMetadataFormatUInt16"
-public let HMCharacteristicMetadataFormatUInt32: String = "HMCharacteristicMetadataFormatUInt32"
-public let HMCharacteristicMetadataFormatUInt64: String = "HMCharacteristicMetadataFormatUInt64"
-public let HMCharacteristicMetadataFormatData: String = "HMCharacteristicMetadataFormatData"
-public let HMCharacteristicMetadataFormatTLV8: String = "HMCharacteristicMetadataFormatTLV8"
-public let HMCharacteristicMetadataFormatArray: String = "HMCharacteristicMetadataFormatArray"
-public let HMCharacteristicMetadataFormatDictionary: String = "HMCharacteristicMetadataFormatDictionary"
-public let HMCharacteristicMetadataUnitsPercentage: String = "HMCharacteristicMetadataUnitsPercentage"
-public let HMCharacteristicMetadataUnitsPartsPerMillion: String = "HMCharacteristicMetadataUnitsPartsPerMillion"
-public let HMCharacteristicMetadataUnitsCelsius: String = "HMCharacteristicMetadataUnitsCelsius"
-public let HMCharacteristicMetadataUnitsFahrenheit: String = "HMCharacteristicMetadataUnitsFahrenheit"
-public let HMCharacteristicMetadataUnitsSeconds: String = "HMCharacteristicMetadataUnitsSeconds"
-public let HMCharacteristicMetadataUnitsLux: String = "HMCharacteristicMetadataUnitsLux"
-public let HMCharacteristicMetadataUnitsMicrogramsPerCubicMeter: String = "HMCharacteristicMetadataUnitsMicrogramsPerCubicMeter"
-public let HMCharacteristicMetadataUnitsArcDegree: String = "HMCharacteristicMetadataUnitsArcDegree"
-public let HMServiceTypeLightbulb: String = "HMServiceTypeLightbulb"
-public let HMServiceTypeLightSensor: String = "HMServiceTypeLightSensor"
-public let HMServiceTypeSwitch: String = "HMServiceTypeSwitch"
-public let HMServiceTypeBattery: String = "HMServiceTypeBattery"
-public let HMServiceTypeOutlet: String = "HMServiceTypeOutlet"
-public let HMServiceTypeStatefulProgrammableSwitch: String = "HMServiceTypeStatefulProgrammableSwitch"
-public let HMServiceTypeStatelessProgrammableSwitch: String = "HMServiceTypeStatelessProgrammableSwitch"
-public let HMServiceTypeAirPurifier: String = "HMServiceTypeAirPurifier"
-public let HMServiceTypeAirQualitySensor: String = "HMServiceTypeAirQualitySensor"
-public let HMServiceTypeCarbonDioxideSensor: String = "HMServiceTypeCarbonDioxideSensor"
-public let HMServiceTypeCarbonMonoxideSensor: String = "HMServiceTypeCarbonMonoxideSensor"
-public let HMServiceTypeSmokeSensor: String = "HMServiceTypeSmokeSensor"
-public let HMServiceTypeHeaterCooler: String = "HMServiceTypeHeaterCooler"
-public let HMServiceTypeTemperatureSensor: String = "HMServiceTypeTemperatureSensor"
-public let HMServiceTypeThermostat: String = "HMServiceTypeThermostat"
-public let HMServiceTypeFan: String = "HMServiceTypeFan"
-public let HMServiceTypeFilterMaintenance: String = "HMServiceTypeFilterMaintenance"
-public let HMServiceTypeHumidifierDehumidifier: String = "HMServiceTypeHumidifierDehumidifier"
-public let HMServiceTypeHumiditySensor: String = "HMServiceTypeHumiditySensor"
-public let HMServiceTypeVentilationFan: String = "HMServiceTypeVentilationFan"
-public let HMServiceTypeWindow: String = "HMServiceTypeWindow"
-public let HMServiceTypeWindowCovering: String = "HMServiceTypeWindowCovering"
-public let HMServiceTypeSlats: String = "HMServiceTypeSlats"
-public let HMServiceTypeFaucet: String = "HMServiceTypeFaucet"
-public let HMServiceTypeValve: String = "HMServiceTypeValve"
-public let HMServiceTypeIrrigationSystem: String = "HMServiceTypeIrrigationSystem"
-public let HMServiceTypeLeakSensor: String = "HMServiceTypeLeakSensor"
-public let HMServiceTypeDoor: String = "HMServiceTypeDoor"
-public let HMServiceTypeDoorbell: String = "HMServiceTypeDoorbell"
-public let HMServiceTypeGarageDoorOpener: String = "HMServiceTypeGarageDoorOpener"
-public let HMServiceTypeLockManagement: String = "HMServiceTypeLockManagement"
-public let HMServiceTypeLockMechanism: String = "HMServiceTypeLockMechanism"
-public let HMServiceTypeMotionSensor: String = "HMServiceTypeMotionSensor"
-public let HMServiceTypeOccupancySensor: String = "HMServiceTypeOccupancySensor"
-public let HMServiceTypeSecuritySystem: String = "HMServiceTypeSecuritySystem"
-public let HMServiceTypeContactSensor: String = "HMServiceTypeContactSensor"
-public let HMServiceTypeCameraControl: String = "HMServiceTypeCameraControl"
-public let HMServiceTypeCameraRTPStreamManagement: String = "HMServiceTypeCameraRTPStreamManagement"
-public let HMServiceTypeMicrophone: String = "HMServiceTypeMicrophone"
-public let HMServiceTypeSpeaker: String = "HMServiceTypeSpeaker"
-public let HMServiceTypeInputSource: String = "HMServiceTypeInputSource"
-public let HMServiceTypeTelevision: String = "HMServiceTypeTelevision"
-public let HMServiceTypeWiFiRouter: String = "HMServiceTypeWiFiRouter"
-public let HMServiceTypeWiFiSatellite: String = "HMServiceTypeWiFiSatellite"
-public let HMServiceTypeLabel: String = "HMServiceTypeLabel"
-public let HMServiceTypeAccessoryInformation: String = "HMServiceTypeAccessoryInformation"
+public let HMCharacteristicTypeName: String = "00000023-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeIdentify: String = "00000014-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeVersion: String = "00000037-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeLogs: String = "0000001F-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeAdminOnlyAccess: String = "00000001-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeHardwareVersion: String = "00000053-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSoftwareVersion: String = "00000054-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeLabelIndex: String = "000000CB-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeLabelNamespace: String = "000000CD-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeActiveIdentifier: String = "000000E7-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeIdentifier: String = "000000E6-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeInputDeviceType: String = "000000DC-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeInputSourceType: String = "000000DB-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeConfiguredName: String = "000000E3-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeManufacturer: String = "00000020-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeModel: String = "00000021-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeFirmwareVersion: String = "00000052-0000-1000-8000-0026BB765291"
+public let HMCharacteristicTypeSerialNumber: String = "00000030-0000-1000-8000-0026BB765291"
+public let HMCharacteristicMetadataFormatBool: String = "bool"
+public let HMCharacteristicMetadataFormatString: String = "string"
+public let HMCharacteristicMetadataFormatInt: String = "int"
+public let HMCharacteristicMetadataFormatFloat: String = "float"
+public let HMCharacteristicMetadataFormatUInt8: String = "uint8"
+public let HMCharacteristicMetadataFormatUInt16: String = "uint16"
+public let HMCharacteristicMetadataFormatUInt32: String = "uint32"
+public let HMCharacteristicMetadataFormatUInt64: String = "uint64"
+public let HMCharacteristicMetadataFormatData: String = "data"
+public let HMCharacteristicMetadataFormatTLV8: String = "tlv8"
+public let HMCharacteristicMetadataFormatArray: String = "array"
+public let HMCharacteristicMetadataFormatDictionary: String = "dict"
+public let HMCharacteristicMetadataUnitsPercentage: String = "percentage"
+public let HMCharacteristicMetadataUnitsPartsPerMillion: String = "ppm"
+public let HMCharacteristicMetadataUnitsCelsius: String = "celsius"
+public let HMCharacteristicMetadataUnitsFahrenheit: String = "fahrenheit"
+public let HMCharacteristicMetadataUnitsSeconds: String = "seconds"
+public let HMCharacteristicMetadataUnitsLux: String = "lux"
+public let HMCharacteristicMetadataUnitsMicrogramsPerCubicMeter: String = "micrograms/m^3"
+public let HMCharacteristicMetadataUnitsArcDegree: String = "arcdegrees"
+public let HMServiceTypeLightbulb: String = "00000043-0000-1000-8000-0026BB765291"
+public let HMServiceTypeLightSensor: String = "00000084-0000-1000-8000-0026BB765291"
+public let HMServiceTypeSwitch: String = "00000049-0000-1000-8000-0026BB765291"
+public let HMServiceTypeBattery: String = "00000096-0000-1000-8000-0026BB765291"
+public let HMServiceTypeOutlet: String = "00000047-0000-1000-8000-0026BB765291"
+public let HMServiceTypeStatefulProgrammableSwitch: String = "00000088-0000-1000-8000-0026BB765291"
+public let HMServiceTypeStatelessProgrammableSwitch: String = "00000089-0000-1000-8000-0026BB765291"
+public let HMServiceTypeAirPurifier: String = "000000BB-0000-1000-8000-0026BB765291"
+public let HMServiceTypeAirQualitySensor: String = "0000008D-0000-1000-8000-0026BB765291"
+public let HMServiceTypeCarbonDioxideSensor: String = "00000097-0000-1000-8000-0026BB765291"
+public let HMServiceTypeCarbonMonoxideSensor: String = "0000007F-0000-1000-8000-0026BB765291"
+public let HMServiceTypeSmokeSensor: String = "00000087-0000-1000-8000-0026BB765291"
+public let HMServiceTypeHeaterCooler: String = "000000BC-0000-1000-8000-0026BB765291"
+public let HMServiceTypeTemperatureSensor: String = "0000008A-0000-1000-8000-0026BB765291"
+public let HMServiceTypeThermostat: String = "0000004A-0000-1000-8000-0026BB765291"
+public let HMServiceTypeFan: String = "00000040-0000-1000-8000-0026BB765291"
+public let HMServiceTypeFilterMaintenance: String = "000000BA-0000-1000-8000-0026BB765291"
+public let HMServiceTypeHumidifierDehumidifier: String = "000000BD-0000-1000-8000-0026BB765291"
+public let HMServiceTypeHumiditySensor: String = "00000082-0000-1000-8000-0026BB765291"
+public let HMServiceTypeVentilationFan: String = "000000B7-0000-1000-8000-0026BB765291"
+public let HMServiceTypeWindow: String = "0000008B-0000-1000-8000-0026BB765291"
+public let HMServiceTypeWindowCovering: String = "0000008C-0000-1000-8000-0026BB765291"
+public let HMServiceTypeSlats: String = "000000B9-0000-1000-8000-0026BB765291"
+public let HMServiceTypeFaucet: String = "000000D7-0000-1000-8000-0026BB765291"
+public let HMServiceTypeValve: String = "000000D0-0000-1000-8000-0026BB765291"
+public let HMServiceTypeIrrigationSystem: String = "000000CF-0000-1000-8000-0026BB765291"
+public let HMServiceTypeLeakSensor: String = "00000083-0000-1000-8000-0026BB765291"
+public let HMServiceTypeDoor: String = "00000081-0000-1000-8000-0026BB765291"
+public let HMServiceTypeDoorbell: String = "00000121-0000-1000-8000-0026BB765291"
+public let HMServiceTypeGarageDoorOpener: String = "00000041-0000-1000-8000-0026BB765291"
+public let HMServiceTypeLockManagement: String = "00000044-0000-1000-8000-0026BB765291"
+public let HMServiceTypeLockMechanism: String = "00000045-0000-1000-8000-0026BB765291"
+public let HMServiceTypeMotionSensor: String = "00000085-0000-1000-8000-0026BB765291"
+public let HMServiceTypeOccupancySensor: String = "00000086-0000-1000-8000-0026BB765291"
+public let HMServiceTypeSecuritySystem: String = "0000007E-0000-1000-8000-0026BB765291"
+public let HMServiceTypeContactSensor: String = "00000080-0000-1000-8000-0026BB765291"
+public let HMServiceTypeCameraControl: String = "00000111-0000-1000-8000-0026BB765291"
+public let HMServiceTypeCameraRTPStreamManagement: String = "00000110-0000-1000-8000-0026BB765291"
+public let HMServiceTypeMicrophone: String = "00000112-0000-1000-8000-0026BB765291"
+public let HMServiceTypeSpeaker: String = "00000113-0000-1000-8000-0026BB765291"
+public let HMServiceTypeInputSource: String = "000000D9-0000-1000-8000-0026BB765291"
+public let HMServiceTypeTelevision: String = "000000D8-0000-1000-8000-0026BB765291"
+public let HMServiceTypeWiFiRouter: String = "0000020A-0000-1000-8000-0026BB765291"
+public let HMServiceTypeWiFiSatellite: String = "0000020F-0000-1000-8000-0026BB765291"
+public let HMServiceTypeLabel: String = "000000CC-0000-1000-8000-0026BB765291"
+public let HMServiceTypeAccessoryInformation: String = "0000003E-0000-1000-8000-0026BB765291"
 public let HMActionSetTypeHomeArrival: String = "HMActionSetTypeHomeArrival"
 public let HMActionSetTypeHomeDeparture: String = "HMActionSetTypeHomeDeparture"
 public let HMActionSetTypeSleep: String = "HMActionSetTypeSleep"
 public let HMActionSetTypeWakeUp: String = "HMActionSetTypeWakeUp"
 public let HMActionSetTypeUserDefined: String = "HMActionSetTypeUserDefined"
 public let HMActionSetTypeTriggerOwned: String = "HMActionSetTypeTriggerOwned"
-public let HMCharacteristicKeyPath: String = "HMCharacteristicKeyPath"
-public let HMCharacteristicValueKeyPath: String = "HMCharacteristicValueKeyPath"
-public let HMPresenceKeyPath: String = "HMPresenceKeyPath"
+public let HMCharacteristicKeyPath: String = "characteristic"
+public let HMCharacteristicValueKeyPath: String = "characteristicValue"
+public let HMPresenceKeyPath: String = "presence"
 public let HMUserFailedAccessoriesKey: String = "HMUserFailedAccessoriesKey"
 public let HMErrorDomain: String = "HMErrorDomain"

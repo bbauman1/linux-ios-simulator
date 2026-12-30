@@ -252,17 +252,24 @@ private func sums(_ value: @escaping @Sendable (SIMD4<Float>) -> SIMD4<Float>) -
 public final class MPSImageConversion: MPSUnaryImageKernel {
   public let sourceAlpha: MPSAlphaType, destinationAlpha: MPSAlphaType
   private let back: SIMD4<Float>
-  /// Colors are taken as they are; conversions between color spaces are left out.
-  public init(device: any MTLDevice, srcAlpha: MPSAlphaType, destAlpha: MPSAlphaType, backgroundColor: UnsafeMutablePointer<CGFloat>?, conversionInfo: AnyObject?) {
-    sourceAlpha = srcAlpha; destinationAlpha = destAlpha; back = backgroundColor.map { SIMD4(Float($0[0]), Float($0[1]), Float($0[2]), 1) } ?? SIMD4(0, 0, 0, 1); super.init(device: device)
+  private let colors: _SimColorMapping?
+  public init(device: any MTLDevice, srcAlpha: MPSAlphaType, destAlpha: MPSAlphaType, backgroundColor: UnsafeMutablePointer<CGFloat>?, conversionInfo: CGColorConversionInfo?) {
+    colors = conversionInfo.flatMap { _SimColorMapping($0.source, $0.destination) }.flatMap { $0.isIdentity ? nil : $0 }; sourceAlpha = srcAlpha; destinationAlpha = destAlpha; back = backgroundColor.map { SIMD4(Float($0[0]), Float($0[1]), Float($0[2]), 1) } ?? SIMD4(0, 0, 0, 1); super.init(device: device)
   }
   /// Copies, also between kinds of pixels
   public override convenience init(device: any MTLDevice) { self.init(device: device, srcAlpha: .nonPremultiplied, destAlpha: .nonPremultiplied, backgroundColor: nil, conversionInfo: nil) }
   override var work: Work {
-    let from = sourceAlpha, to = destinationAlpha, back = back; if from == to { return { s, j in Pixels(j.width, j.height) { s.at($0 + j.x, $1 + j.y, j.edge) } } }
+    let from = sourceAlpha, to = destinationAlpha, back = back, colors = colors
+    if from == to, colors == nil { return { s, j in Pixels(j.width, j.height) { s.at($0 + j.x, $1 + j.y, j.edge) } } }
     return { s, j in Pixels(j.width, j.height) {
-      var c = s.at($0 + j.x, $1 + j.y, j.edge); let a = from == .alphaIsOne ? 1 : c.w; c.w = 1
-      var full = from == .nonPremultiplied ? c * a : c; full.w = a  // premultiplied
+      var c = s.at($0 + j.x, $1 + j.y, j.edge); let a = from == .alphaIsOne ? 1 : c.w
+      if let colors {  // curves apply to colors before the alpha is multiplied in
+        if from == .premultiplied { c = a == 0 ? .zero : c / a }
+        let m = colors.map(SIMD4(1, c.x, c.y, c.z)); c = SIMD4(m.y, m.z, m.w, 1)
+        if from == .premultiplied { c *= a }
+      }
+      if from == to { c.w = a; return c }
+      c.w = 1; var full = from == .nonPremultiplied ? c * a : c; full.w = a  // premultiplied
       switch to {
       case .premultiplied: return full
       case .alphaIsOne: var r = full + back * (1 - a); r.w = 1; return r

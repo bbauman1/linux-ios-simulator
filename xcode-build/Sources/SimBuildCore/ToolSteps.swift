@@ -359,8 +359,20 @@ public enum ToolSteps {
     static func rewriteSubmoduleImports(_ text: String) -> String? {
         guard text.contains("import ") else { return nil }
         let pattern = #/^((?:\s*@\w+(?:\([^)]*\))?)*\s*(?:(?:public|package|internal|fileprivate|private)\s+)?import\s+(\w+))((?:\.\w+)+)/#
-        let modules: Set = ["Accelerate", "AVFoundation", "Combine", "CoreGraphics", "CoreImage", "CoreLocationUI", "CoreText", "Foundation",
-                            "ImageIO", "ObjectiveC", "QuartzCore", "Security", "SwiftUI", "UIKit", "UniformTypeIdentifiers", "WebKit"]
+        let modules: Set = ["Accelerate", "Accounts", "AddressBook", "ARKit", "AudioToolbox", "AuthenticationServices",
+                            "AVFAudio", "AVFoundation", "AVKit", "BackgroundTasks", "CallKit", "CarPlay", "CloudKit",
+                            "Combine", "CommonCrypto", "Contacts", "ContactsUI", "CoreBluetooth", "CoreData", "CoreFoundation",
+                            "CoreGraphics", "CoreHaptics", "CoreImage", "CoreLocation", "CoreLocationUI", "CoreMedia",
+                            "CoreMIDI", "CoreML", "CoreMotion", "CoreSpotlight", "CoreTelephony", "CoreText", "CoreVideo",
+                            "EventKit", "EventKitUI", "Foundation", "GameController", "GameKit", "GameplayKit", "GLKit",
+                            "HealthKit", "HealthKitUI", "HomeKit", "ImageIO", "Intents", "IntentsUI", "JavaScriptCore",
+                            "LinkPresentation", "LocalAuthentication", "MapKit", "MediaPlayer", "MessageUI", "Metal",
+                            "MetalKit", "MetalPerformanceShaders", "MobileCoreServices", "ModelIO", "MultipeerConnectivity",
+                            "NaturalLanguage", "NetworkExtension", "ObjectiveC", "PassKit", "PDFKit", "PencilKit", "Photos",
+                            "PhotosUI", "PushKit", "QuartzCore", "QuickLook", "QuickLookThumbnailing", "ReplayKit",
+                            "SafariServices", "SceneKit", "Security", "Speech", "SpriteKit", "StoreKit", "SwiftUI",
+                            "SystemConfiguration", "UIKit", "UniformTypeIdentifiers", "UserNotifications",
+                            "UserNotificationsUI", "VideoToolbox", "Vision", "VisionKit", "WatchConnectivity", "WebKit"]
         var changed = false
         let lines = text.split(separator: "\n", omittingEmptySubsequences: false).map { line -> String in
             guard line.contains("import "), line.contains("."), let match = line.firstMatch(of: pattern),

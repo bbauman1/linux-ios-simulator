@@ -68,7 +68,8 @@ extension View {
 }
 private struct PreferenceDecoration<Content: View, K: PreferenceKey, V: View>: View {
     let content: Content, alignment: Alignment, isBehind: Bool, make: (K.Value) -> V
-    @State private var value = K.defaultValue
+    // Only the decoration follows the value. Drawing the content again could change the preference again, and never end.
+    @State private var value = PreferenceValue(K.defaultValue)
     @State private var layouts = TextLayouts()
     @State private var revision = 0
     @ViewBuilder var body: some View {
@@ -76,6 +77,12 @@ private struct PreferenceDecoration<Content: View, K: PreferenceKey, V: View>: V
             let _ = revision
             let _ = layouts.onChange = { revision += 1 }
             DecorationView(content: content.transformEnvironment(\.textLayouts) { [layouts] in $0.append(layouts) }, decoration: make(layouts.value as! K.Value), alignment: alignment, isBehind: isBehind, layouts: layouts)
-        } else { DecorationView(content: content.observePreference(K.self) { value = $0 }, decoration: make(value), alignment: alignment, isBehind: isBehind) }
+        } else { DecorationView(content: content.observePreference(K.self) { [value] in value.now = $0 }, decoration: PreferenceReader(value: value, make: make), alignment: alignment, isBehind: isBehind) }
     }
+}
+private final class PreferenceValue<Value>: ObservableObject { @Published var now: Value; init(_ value: Value) { now = value } }
+private struct PreferenceReader<Value, V: View>: View {
+    @ObservedObject var value: PreferenceValue<Value>
+    let make: (Value) -> V
+    var body: some View { make(value.now) }
 }
