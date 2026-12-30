@@ -47,7 +47,7 @@ int main(int argc, char **argv) {
             if (cell == 7) e.direction = SIM_EFFECT_UP;
             if (cell == 8) e.scope = SIM_EFFECT_WHOLE_SYMBOL;
         } else {
-            static const char *const names[] = {"square", "wifi", "wifi", "wifi", "square", "square", "wifi", "wifi", "checkmark.circle", "arrow.right", "heart.fill", "wifi", "plus", "arrow.up", "arrow.up.right", "chevron.right", "arrow.left", "arrow.down.left", "arrow.uturn.left"};
+            static const char *const names[] = {"square", "wifi", "wifi", "wifi", "square", "square", "wifi", "wifi", "checkmark.circle", "arrow.right", "heart.fill", "wifi", "plus", "arrow.up", "arrow.up.right", "chevron.right", "arrow.left", "arrow.down.left", "arrow.uturn.left", "arrow.clockwise", "arrow.counterclockwise", "arrow.turn.down.right", "arrow.uturn.right.circle", "arrow.triangle.turn.up.right.diamond", "arrowshape.turn.up.left", "arrow.2.circlepath", "arrow.up.to.line", "arrow.right.circle", "checkmark", "xmark", "return", "arrow.up.left.and.arrow.down.right", "lasso", "scribble"};
             name = names[cell];
             e.kind = cell < 4 || (cell > 7 && cell != 11) ? SIM_EFFECT_DRAW_ON : SIM_EFFECT_DRAW_OFF;
             e.scope = cell == 2 || cell == 11 ? SIM_EFFECT_ONE_BY_ONE : cell == 3 || cell == 7 ? SIM_EFFECT_WHOLE_SYMBOL : SIM_EFFECT_BY_LAYER;

@@ -109,7 +109,6 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 - Sizes and colours follow iOS 27.2. For iOS 18 only the general rules are there (see `sim_symbols_set_ios_version`): about 25 icons
   that Apple redrew in between, such as `gear` and `hammer`, keep their newer size.
 - No mirroring for right-to-left languages.
-- In effects that draw a symbol, bent arrows such as `arrow.uturn.left` and crossed shapes such as `plus` are uncovered by a straight cut
-  instead of following the pen, and Apple's parts of a symbol are sometimes other ones than ours.
+- In effects that draw a symbol, crossed shapes such as `plus` are uncovered by a straight cut instead of following the pen, and Apple's parts of a symbol are sometimes other ones than ours.
 - Names were checked against iOS 27.2, including shapes such as `carrot.circle`, which iOS lacks. Those count as missing here too.
   Names that only other iOS versions have are not covered.

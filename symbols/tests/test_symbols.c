@@ -257,6 +257,12 @@ int main(int argc, char **argv) {
         for (int k = 0; k < sim_symbol_piece_count(&s, false); k++) CHECK(n[k].opacity == 1 && n[k].drawn == 1);
     }
 
+    {   // A bent arrow is drawn along its shaft, which is longer than the arrow is wide.
+        SimSymbol turn, straight;
+        sim_symbol_lookup("arrow.uturn.left", 100, 4, 2, &turn);
+        sim_symbol_lookup("arrow.right", 100, 4, 2, &straight);
+        CHECK(sim_symbol_line_length(&turn, false, 0) > 1.3 * sim_symbol_line_length(&straight, false, 0));
+    }
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }

@@ -737,19 +737,6 @@ static int kind_of(Shape *shape, Line *line) {
     return inside && length > 0 && (outer - inner) / length < 0.12 * length ? RING : NOT_A_LINE;
 }
 
-double sim_symbol_line_length(const SimSymbol *symbol, bool colored, int32_t index) {
-    static _Thread_local Shape shape;
-    static _Thread_local Line line;
-    shape.count = 0;
-    if (symbol->nonzero) return 0;
-    sim_symbol_visit_piece(symbol, colored, index, collect, &shape);
-    int kind = kind_of(&shape, &line);
-    double size = symbol->impl.size > 0 ? symbol->impl.size : 1;
-    if (kind == RING) return around(&shape.at[0]) / size;
-    if (kind == BRANCHED) return hypot(line.side[0][HALF].x - line.side[0][0].x, line.side[0][HALF].y - line.side[0][0].y) / size;
-    return kind == OPEN_LINE ? around(&shape.at[0]) / 2 / size * (line.from_middle ? 0.5 : 1) : 0;
-}
-
 typedef struct { const SimSymbolMotion *motion; SimSymbolVisitor visit; void *user; } Mover;
 static void move(void *user, int32_t element, const SimSymbolPoint *p) {
     static const int counts[5] = {1, 1, 2, 3, 0};
@@ -824,6 +811,86 @@ static bool move_arrow(Mover *mover, const Polygon *p, Point a, Point b, double 
     move_polygon(mover, &out, false, 0);
     return true;
 }
+// The point of an edge that is closest to `p`, near sample `about`.
+static double beside(const Point *side, Point p, int about) {
+    double best = INFINITY, at = about;
+    for (int i = about - 14 < 0 ? 0 : about - 14; i < HALF && i < about + 14; i++) {
+        double dx = side[i + 1].x - side[i].x, dy = side[i + 1].y - side[i].y, length = dx * dx + dy * dy;
+        double t = length > 0 ? fmin(1, fmax(0, ((p.x - side[i].x) * dx + (p.y - side[i].y) * dy) / length)) : 0;
+        double away = hypot(side[i].x + t * dx - p.x, side[i].y + t * dy - p.y);
+        if (away < best) { best = away; at = i + t; }
+    }
+    return at;
+}
+
+// Draws an arrow along its shaft, straight or bent. The head travels in front and turns with it. Returns how long the shaft is, and
+// 0 if it isn't an arrow. Without a mover it only measures.
+static double move_along_shaft(Mover *mover, const Line *line, bool reversed, double drawn, bool from_end) {
+    static _Thread_local Polygon out;
+    Point side[2][HALF + 1], middle[HALF + 1];
+    double other[HALF + 1];
+    for (int j = 0; j <= HALF; j++)
+        for (int k = 0; k < 2; k++) side[k][j] = line->side[k][reversed ? HALF - j : j];
+    double wide = 0;
+    int neck = 0;  // the last place before the edges run apart
+    for (int j = 0; j <= HALF; j++) {
+        other[j] = beside(side[1], side[0][j], j ? (int)other[j - 1] + 1 : 0);
+        Point q = along(side[1], other[j]);
+        double w = hypot(q.x - side[0][j].x, q.y - side[0][j].y);
+        middle[j] = (Point){(q.x + side[0][j].x) / 2, (q.y + side[0][j].y) / 2};
+        if (j == HALF / 8) wide = w;
+        if (j > HALF / 8 && w > 1.25 * wide) break;
+        neck = j;
+    }
+    neck--;
+    if (neck < HALF / 4 || neck > HALF - 6) return 0;
+    // The head ends soon after the neck, and sticks out on both sides. Other branched shapes go on.
+    const Point at = middle[neck], before = middle[neck - 2];
+    const double length = hypot(at.x - before.x, at.y - before.y);
+    if (!(length > 0)) return 0;
+    const Point d = {(at.x - before.x) / length, (at.y - before.y) / length};
+    double ahead = 0, out_of[2] = {0, 0};
+    for (int k = 0; k < 2; k++)
+        for (int j = k ? (int)ceil(other[neck]) : neck; j <= HALF; j++) {
+            Point p = {side[k][j].x - at.x, side[k][j].y - at.y};
+            double off = d.x * p.y - d.y * p.x;
+            ahead = fmax(ahead, p.x * d.x + p.y * d.y);
+            out_of[0] = fmax(out_of[0], off); out_of[1] = fmax(out_of[1], -off);
+        }
+    if (ahead > 3.5 * wide || out_of[0] < 1.2 * wide || out_of[1] < 1.2 * wide) return 0;
+
+    double shaft = 0;
+    for (int j = 1; j <= neck; j++) shaft += hypot(middle[j].x - middle[j - 1].x, middle[j].y - middle[j - 1].y);
+    if (!mover) return shaft;
+    out.count = 0;
+    if (from_end) {
+        const double x = (1 - drawn) * neck;
+        const Point a = along(side[0], x), b = along(side[1], beside(side[1], a, (int)other[(int)x])), c = along(middle, x), e = along(middle, fmin(neck, x + 2));
+        for (int j = (int)floor(x) + 1; j <= HALF; j++) add(&out, side[0][j].x, side[0][j].y);
+        for (int j = HALF; j > beside(side[1], a, (int)other[(int)x]); j--) add(&out, side[1][j].x, side[1][j].y);
+        add(&out, b.x, b.y);
+        if (x > 0) add_cap(&out, b, a, (Point){c.x - e.x, c.y - e.y});
+        add(&out, a.x, a.y);
+        move_polygon(mover, &out, false, 0);
+        return shaft;
+    }
+    const double x = fmax(1, drawn * neck), y = beside(side[1], along(side[0], x), (int)other[(int)x]);
+    const double round_end = fmin(neck / 2.0, 1 + wide / shaft * neck);
+    const Point pen = along(middle, x), last = along(middle, fmax(round_end, x - 2)), next = along(middle, fmin(neck, fmax(x, round_end + 3)));
+    // The first samples lie on the rounded end, where the edges don't show a direction.
+    const double run = hypot(next.x - last.x, next.y - last.y);
+    const Point way = run > 0 ? (Point){(next.x - last.x) / run, (next.y - last.y) / run} : d;
+    const double turn = d.x * way.x + d.y * way.y, lean = d.x * way.y - d.y * way.x;
+    for (int j = 0; j < x; j++) add(&out, side[0][j].x, side[0][j].y);
+    for (int k = 0; k < 2; k++)
+        for (int j = k ? HALF : neck; k ? j >= other[neck] : j <= HALF; j += k ? -1 : 1) {
+            Point p = {side[k][j].x - at.x, side[k][j].y - at.y};
+            add(&out, pen.x + turn * p.x - lean * p.y, pen.y + lean * p.x + turn * p.y);
+        }
+    for (int j = (int)ceil(y) - 1; j > 0; j--) add(&out, side[1][j].x, side[1][j].y);
+    move_polygon(mover, &out, false, 0);
+    return shaft;
+}
 // A branched shape on its way. Arrows keep their head; others show up to a cut across the way.
 static void sweep(Mover *mover, const Polygon *p, const Line *line, double drawn, bool from_end) {
     static _Thread_local Polygon out;
@@ -851,6 +918,23 @@ static void sweep(Mover *mover, const Polygon *p, const Line *line, double drawn
     move_polygon(mover, &out, false, 0);
 }
 
+double sim_symbol_line_length(const SimSymbol *symbol, bool colored, int32_t index) {
+    static _Thread_local Shape shape;
+    static _Thread_local Line line;
+    shape.count = 0;
+    if (symbol->nonzero) return 0;
+    sim_symbol_visit_piece(symbol, colored, index, collect, &shape);
+    int kind = kind_of(&shape, &line);
+    double size = symbol->impl.size > 0 ? symbol->impl.size : 1;
+    if (kind == RING) return around(&shape.at[0]) / size;
+    if (kind == OPEN_LINE || kind == BRANCHED) {
+        double shaft = fmax(move_along_shaft(NULL, &line, false, 1, false), move_along_shaft(NULL, &line, true, 1, false));
+        if (shaft > 0) return shaft / size;
+    }
+    if (kind == BRANCHED) return hypot(line.side[0][HALF].x - line.side[0][0].x, line.side[0][HALF].y - line.side[0][0].y) / size;
+    return kind == OPEN_LINE ? around(&shape.at[0]) / 2 / size * (line.from_middle ? 0.5 : 1) : 0;
+}
+
 void sim_symbol_visit_moving(const SimSymbol *symbol, bool colored, int32_t index, const SimSymbolMotion *motion, SimSymbolVisitor visitor, void *user) {
     Mover mover = {motion, visitor, user};
     if (motion->drawn <= 0) return;
@@ -862,6 +946,8 @@ void sim_symbol_visit_moving(const SimSymbol *symbol, bool colored, int32_t inde
         sim_symbol_visit_piece(symbol, colored, index, collect, &shape);
         kind = kind_of(&shape, &line);
     }
+    if ((kind == OPEN_LINE || kind == BRANCHED) && (move_along_shaft(&mover, &line, false, motion->drawn, motion->from_end) > 0
+                                                    || move_along_shaft(&mover, &line, true, motion->drawn, motion->from_end) > 0)) return;
     if (kind == OPEN_LINE) {
         double part = motion->drawn * HALF;
         if (line.from_middle && motion->from_end) {
