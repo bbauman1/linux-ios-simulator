@@ -124,7 +124,7 @@ Values mix_transform(const Values &a, const Values &b, double u) {
     return Values(m.begin(), m.end());
 }
 
-bool is_transform(int p) { return p == SR_TRANSFORM || p == SR_SUBLAYER_TRANSFORM; }
+bool is_transform(int p) { return p == SR_TRANSFORM || p == SR_SUBLAYER_TRANSFORM || p == SR_INSTANCE_TRANSFORM; }
 bool is_discrete(int p) {
     switch (p) {
         case SR_HIDDEN: case SR_MASKS_TO_BOUNDS: case SR_DOUBLE_SIDED: case SR_CORNER_MASK: case SR_CORNER_CURVE:

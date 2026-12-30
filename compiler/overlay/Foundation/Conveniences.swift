@@ -27,10 +27,22 @@ extension RunLoop {
   /// Runs a block on the loop's next pass.
   public func perform(_ block: @escaping () -> Void) { perform(inModes: [.common], block: block) }
   public func perform(inModes modes: [RunLoop.Mode], block: @escaping () -> Void) {
+    // Handing it to the main thread wakes that thread up, which adding a timer doesn't.
+    if self === RunLoop.main { return _perform(on: .main, inModes: modes, block) }
     // One timer in several modes still fires once.
     let timer = Timer(timeInterval: 0, repeats: false) { _ in block() }
     for mode in modes { add(timer, forMode: mode) }
   }
+}
+private final class BlockCall: NSObject {
+  let block: () -> Void
+  init(_ block: @escaping () -> Void) { self.block = block }
+  @objc func run() { block() }
+}
+/// Runs a block on the next pass of another thread's run loop, and wakes it.
+func _perform(on thread: Thread, inModes modes: [RunLoop.Mode], _ block: @escaping () -> Void) {
+  let names = modes.flatMap { $0 == .common ? [RunLoop.Mode.default.rawValue, RunLoop.Mode.common.rawValue, "UITrackingRunLoopMode"] : [$0.rawValue] }
+  BlockCall(block).perform(#selector(BlockCall.run), on: thread, with: nil, waitUntilDone: false, modes: names)
 }
 extension Timer {
   private static let toleranceKey = UnsafeRawPointer(UnsafeMutableRawPointer.allocate(byteCount: 1, alignment: 1))
