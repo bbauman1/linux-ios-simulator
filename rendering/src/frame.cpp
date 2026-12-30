@@ -155,7 +155,7 @@ private:
     SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { found |= needs_all(rec) || blurs(rec); return SkNWayCanvas::getSaveLayerStrategy(rec); }
     void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { if (is_whole(d)) found |= in(((Whole *)d)->picture.get()); else found |= !is_prepared(d); }
     void onDrawPicture(const SkPicture *p, const SkMatrix *, const SkPaint *) override { p->playback(this); }
-    void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &, const SkSamplingOptions &s, const SkPaint *, SrcRectConstraint) override { images |= is_whole_image(i, from, s); }
+    void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &, const SkSamplingOptions &s, const SkPaint *, SrcRectConstraint c) override { images |= is_whole_image(i, from, s) || c == kFast_SrcRectConstraint; }
     void onDrawRect(const SkRect &r, const SkPaint &p) override { images |= (is_large_gradient(p, SkRect::MakeWH(1e4f, 1e4f)) || is_row_gradient(p)) && !r.isEmpty(); }
 };
 
@@ -185,6 +185,7 @@ private:
     void onDrawPicture(const SkPicture *p, const SkMatrix *m, const SkPaint *paint) override { SkCanvas::onDrawPicture(p, m, paint); }
     void onDrawImageRect2(const SkImage *i, const SkRect &from, const SkRect &r, const SkSamplingOptions &s, const SkPaint *p, SrcRectConstraint c) override {
         if (!in_draw_image && is_whole_image(i, from, s)) draw_image(this, i, r, s, p ? *p : SkPaint(), true, &screen_);
+        else if (!in_draw_image && c == kFast_SrcRectConstraint) draw_image_part(this, i, from, r, s, p ? *p : SkPaint(), true, &screen_);
         else SkNWayCanvas::onDrawImageRect2(i, from, r, s, p, c);
     }
     void onDrawRect(const SkRect &r, const SkPaint &p) override { if (!kept_gradient(this, r, p, screen_)) SkNWayCanvas::onDrawRect(r, p); }
@@ -719,6 +720,7 @@ private:
         // While it moves, an image can be drawn up to a pixel away.
         if (!in_draw_image && i->isOpaque()) cover(this->getLocalToDeviceAs3x3().isScaleTranslate() ? inset_pixels(r) : SkRect::MakeEmpty(), p ? *p : SkPaint());
         if (!in_draw_image && is_whole_image(i, from, s)) draw_image(this, i, r, s, p ? *p : SkPaint(), true, &screen);
+        else if (!in_draw_image && c == kFast_SrcRectConstraint) draw_image_part(this, i, from, r, s, p ? *p : SkPaint(), true, &screen);
         else Base::onDrawImageRect2(i, from, r, s, p, c);
     }
     void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override {

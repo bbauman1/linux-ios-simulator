@@ -282,8 +282,17 @@ struct Renderer {
         } else if (src == SkRect::Make(img->bounds())) {
             draw_image(canvas, img, dst, smp, paint, frame && !frame->records());
         } else {
-            canvas->drawImageRect(img, src, dst, smp, &paint, SkCanvas::kStrict_SrcRectConstraint);
+            draw_image_part(canvas, img, src, dst, smp, paint, frame && !frame->records());
         }
+    }
+    // Half a turn and half a turn back leave a slant of 1e-16, and nothing that looks for upright pictures would find one.
+    static void straighten(SkCanvas *canvas) {
+        SkM44 m = canvas->getLocalToDevice();
+        float most = 0;
+        for (int i = 0; i < 4; i++) most = std::max(most, std::fabs(m.rc(i / 2, i % 2)));
+        bool any = false;
+        for (int i = 0; i < 4; i++) if (float v = std::fabs(m.rc(i / 2, i % 2)); v > 0 && v < most * 1e-6f) m.setRC(i / 2, i % 2, 0), any = true;
+        if (any) canvas->setMatrix(m);
     }
     void draw_gradient(const Presentation &p, float alpha) {
         auto &c = p.get(SR_GRADIENT_COLORS), &loc = p.get(SR_GRADIENT_LOCATIONS), &a = p.get(SR_GRADIENT_START), &b = p.get(SR_GRADIENT_END);
@@ -672,6 +681,7 @@ struct Renderer {
         for (SrLayer *s : l->shown_in) if (!portals && (s->portal_flags & SR_PORTAL_HIDES_SOURCE)) return;
         canvas->save();
         canvas->concat(to_parent(p, parent));
+        straighten(canvas);
         bool visible = true;
         if (!p.num(SR_DOUBLE_SIDED)) {
             SkMatrix m = canvas->getLocalToDeviceAs3x3();

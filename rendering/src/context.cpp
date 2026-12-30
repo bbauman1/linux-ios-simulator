@@ -564,6 +564,11 @@ void draw_pixels(SkCanvas *canvas, const SkImage *image, const SkPaint *paint, b
         canvas->drawImage(piece, (float)r.left(), (float)r.top(), SkSamplingOptions(), paint);
     }
 }
+// Whether a pixel that the picture covers in part can be drawn as a fainter pixel, which is how a copy holds it.
+static bool blends_edges(const SkPaint &paint) {
+    const auto mode = paint.asBlendMode();
+    return mode && (*mode == SkBlendMode::kSrcOver || *mode == SkBlendMode::kPlus || *mode == SkBlendMode::kScreen || (*mode >= SkBlendMode::kOverlay && *mode <= SkBlendMode::kMultiply));
+}
 void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels, const SkIRect *screen) {
     struct Inside { bool before = std::exchange(in_draw_image, true); ~Inside() { in_draw_image = before; } } inside;
     static ScaledImages &cache = *new ScaledImages;
@@ -571,7 +576,7 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
     const bool upright = m.isScaleTranslate() && m.getScaleX() > 0 && m.getScaleY() > 0;
     // A recording can be drawn at any size later, so its own matrix says nothing about pixels.
     in_pixels = in_pixels || canvas->imageInfo().colorType() != kUnknown_SkColorType;
-    if (in_pixels && upright && smp.filter == SkFilterMode::kLinear && paint.asBlendMode() == SkBlendMode::kSrcOver && !paint.getMaskFilter() && !paint.getImageFilter()) {
+    if (in_pixels && upright && smp.filter == SkFilterMode::kLinear && blends_edges(paint) && !paint.getMaskFilter() && !paint.getImageFilter()) {
         // To 1/256 of a pixel, since the same place comes out slightly different at another scroll position.
         auto near = [](float v) { return std::round(v * 256) / 256; };
         const SkRect d = m.mapRect(r);
@@ -622,6 +627,26 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
     }
     const SkSamplingOptions how = in_pixels && upright && !canvas->quickReject(r) ? ready_to_scale(image, m.mapRect(r), smp) : smp;
     canvas->drawImageRect(image, r, how, &paint);
+}
+void draw_image_part(SkCanvas *canvas, const SkImage *image, const SkRect &src, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels, const SkIRect *screen) {
+    const SkMatrix m = canvas->getTotalMatrix();
+    const float sx = r.width() / src.width(), sy = r.height() / src.height();
+    const float px = sx * m.getScaleX(), py = sy * m.getScaleY();  // pixels of the canvas for one of the image
+    in_pixels = in_pixels || canvas->imageInfo().colorType() != kUnknown_SkColorType;
+    // A small image that is stretched over the screen, of which each view shows the part behind it. All of them can share one copy.
+    // Others stay as they are: this would keep all of a sheet of symbols for the sake of one.
+    const bool stretched = m.isScaleTranslate() && px >= 1.2f && py >= 1.2f && smp.filter == SkFilterMode::kLinear && !smp.useCubic && !smp.isAniso() &&
+        SkRect::Make(image->bounds()).makeOutset(.01f, .01f).contains(src);
+    if (!in_pixels || !stretched) { canvas->drawImageRect(image, src, r, smp, &paint, in_pixels ? SkCanvas::kStrict_SrcRectConstraint : SkCanvas::kFast_SrcRectConstraint); return; }
+    SkRect all = m.mapRect(SkRect::MakeXYWH(r.x() - src.x() * sx, r.y() - src.y() * sy, image->width() * sx, image->height() * sy));
+    // Each view's numbers are rounded a little differently. This moves the image by no more than 1/32 of its own pixels.
+    auto snap = [](float v, float scale) { const float n = scale >= 16 ? 1 : scale >= 2 ? 8 : 64; return std::round(v * n) / n; };
+    all = {snap(all.fLeft, px), snap(all.fTop, py), snap(all.fRight, px), snap(all.fBottom, py)};
+    canvas->save();
+    canvas->clipRect(r, paint.isAntiAlias());
+    canvas->setMatrix(SkMatrix::I());
+    draw_image(canvas, image, all, smp, paint, true, screen);
+    canvas->restore();
 }
 sk_sp<SkColorFilter> tint_filter(SkColor4f c) { return SkColorFilters::Blend(c, SkColorSpace::MakeSRGB(), SkBlendMode::kSrcIn); }
 sk_sp<SkColorFilter> matrix_filter(const double *m) {

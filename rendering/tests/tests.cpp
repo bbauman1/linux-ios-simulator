@@ -2921,6 +2921,55 @@ static void sliding_glass() {
     CHECK(read(a).v == read(b).v);
     for (void *o : {(void *)a, (void *)b, (void *)slides, (void *)rests, (void *)root[0], (void *)root[1]}) sr_release(o);
 }
+// Views that each show the part of a small stretched picture that is behind them look like one picture through holes, also in a list
+// that is turned by half and its rows turned back. A pattern in soft light over it all looks the same from a copy.
+static void shared_backgrounds() {
+    const SrColor white = sr_rgba(1, 1, 1, 1);
+    std::vector<uint8_t> small(12 * 20 * 4), dots(200 * 260 * 4);
+    for (int i = 0; i < 12 * 20; i++) small[i * 4] = i % 12 * 20, small[i * 4 + 1] = i / 12 * 12, small[i * 4 + 2] = 90, small[i * 4 + 3] = 255;
+    for (int i = 0; i < 200 * 260; i++) dots[i * 4 + 3] = i % 7 < 3 && i / 200 % 9 < 4 ? 130 : 0;
+    SrImage *back = sr_image_create_rgba(small.data(), 12, 20, 48, true, 1), *pattern = sr_image_create_rgba(dots.data(), 200, 260, 800, true, 1);
+    const double w = 240, h = 400;
+    SrLayer *root[2], *list = nullptr, *rows[5], *holes[5], *behind[5];
+    const SrAffine half = {std::cos(M_PI), std::sin(M_PI), -std::sin(M_PI), std::cos(M_PI), 0, 0};
+    for (int k = 0; k < 2; k++) {
+        root[k] = box(sr_rect(0, 0, w, h), white);
+        SrLayer *in = root[k];
+        if (k == 0) list = in = box(sr_rect(0, 0, w, h), sr_rgba(0, 0, 0, 0), in), sr_layer_set_affine_transform(list, half);
+        for (int i = 0; i < 5; i++) {
+            SrLayer *l = box(sr_rect(0, 0, 100, 50), sr_rgba(0, 0, 0, 0), in);
+            sr_layer_set_number(l, SR_EDGE_ANTIALIASING, 0);
+            if (k == 0) sr_layer_set_affine_transform(l, half), sr_layer_set_image(l, back), rows[i] = l;
+            else {
+                sr_layer_set_number(l, SR_MASKS_TO_BOUNDS, 1);
+                behind[i] = box(sr_rect(0, 0, w, h), white, holes[i] = l);
+                sr_layer_set_image(behind[i], back);
+            }
+        }
+        SrLayer *over = box(sr_rect(0, 0, w, h), sr_rgba(0, 0, 0, 0), root[k]);
+        sr_layer_set_image(over, pattern);
+        sr_layer_set_number(over, SR_BLEND_MODE, SR_BLEND_SOFT_LIGHT);
+    }
+    SrSurface *s[2] = {sr_surface_create(w, h, 3), sr_surface_create(w, h, 3)};
+    for (int f = 0; f < 5; f++) {
+        for (int i = 0; i < 5; i++) {
+            const double x = 10 + i * 25, y = 20 + i * 70 + f * 4, part[4] = {x / w, y / h, 100 / w, 50 / h};
+            sr_layer_set_point(rows[i], SR_POSITION, w - x - 50, h - y - 25);
+            sr_layer_set(rows[i], SR_CONTENTS_RECT, part, 4);
+            sr_layer_set_frame(holes[i], sr_rect(x, y, 100, 50));
+            sr_layer_set_frame(behind[i], sr_rect(-x, -y, w, h));
+        }
+        SrImage *a[2];
+        for (int k = 0; k < 2; k++) sr_surface_render(s[k], root[k], 0, white), a[k] = sr_surface_copy_image(s[k]);
+        const auto p = read(a[0]).v, q = read(a[1]).v;
+        int most = 0;
+        for (size_t i = 0; i < p.size(); i++) most = std::max(most, std::abs(p[i] - q[i]));
+        CHECK(most <= 2);
+        if (most > 2) std::printf("shared_backgrounds: frame %d differs by %d\n", f, most);
+        sr_release(a[0]), sr_release(a[1]);
+    }
+    for (void *o : {(void *)s[0], (void *)s[1], (void *)root[0], (void *)root[1], (void *)back, (void *)pattern}) sr_release(o);
+}
 static void own_memory() {
     const SrColor white = sr_rgba(1, 1, 1, 1);
     const int w = 600, h = 800, stride = w * 4 + 64;
@@ -2996,7 +3045,7 @@ static void backdrop_in_a_fade() {
 int main() {
     display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
