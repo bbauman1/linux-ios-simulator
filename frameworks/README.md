@@ -78,6 +78,11 @@ for another compiler.
   `NSDataDetector`; `NSItemProvider`; `NSUserActivity`; `NSFileCoordinator`; shared app folders; weak collections; associated objects;
   memory pressure and more. Import it in every file with `-Xfrontend -import-module -Xfrontend FoundationAdditions`, so that code that only
   says `import Foundation` compiles. It uses public Foundation API and ICU only.
+- **Changed methods.** `FoundationAdditions/MethodFixes.swift` replaces a few methods of Linux Foundation's classes when it is loaded:
+  reading `streamError` without an error and setting `Progress.totalUnitCount` back to 0 stopped the program, and whole numbers in
+  `NSNumber` were written as "1.0". Subclasses that an app defines keep the original methods.
+- **URLSession** is Linux Foundation's. It doesn't report metrics or resume data, doesn't ask the app about a server's certificate, and
+  asks for a new body stream on the wrong queue. Alamofire's tests against its own server show these gaps and few others.
 - **Predicates.** `NSPredicate(format:)`, `NSExpression` and `NSSortDescriptor(key:ascending:)` work on dictionaries, on managed
   objects, and on Swift objects by the names of their stored properties, computed properties excepted. Linux Foundation does not show
   the format of a predicate, so use `_format` where Apple's code reads `predicateFormat`.

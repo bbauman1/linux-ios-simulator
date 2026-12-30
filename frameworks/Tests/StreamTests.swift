@@ -63,6 +63,12 @@ final class Receiver: NSObject, StreamDelegate, @unchecked Sendable {
     let whole: Any = 1.0; same("\(whole as! NSNumber) \(NSNumber(value: 1.5)) \(NSNumber(value: 7)) \(NSNumber(value: true)) \(NSNumber(value: -20.0).stringValue)", "1 1.5 7 1 -20", "numbers")
     same("\(NSDecimalNumber(string: "3.10")) \(1.0)", "3.1 1.0", "decimal numbers, and Swift's own")
     same((try? JSONSerialization.data(withJSONObject: [2.0, 2.5])).map { String(decoding: $0, as: UTF8.self) }, "[2,2.5]", "JSON")
-    finish("Streams")
+
+    let progress = Progress(totalUnitCount: 10), parent = Progress(totalUnitCount: 2); parent.addChild(progress, withPendingUnitCount: 1)
+    progress.completedUnitCount = 5; same(parent.fractionCompleted, 0.25, "half of a half")
+    progress.totalUnitCount = 0; progress.completedUnitCount = 0; same(progress.totalUnitCount, 0, "started again"); same(progress.fractionCompleted, 0, "nothing done")
+    progress.totalUnitCount = 4; progress.completedUnitCount = 1; same(progress.fractionCompleted, 0.25, "a new total"); same(parent.fractionCompleted, 0.125, "the parent follows")
+    progress.completedUnitCount = 4; check(progress.isFinished, "finished")
+    finish("Streams, and changed methods")
   }
 }

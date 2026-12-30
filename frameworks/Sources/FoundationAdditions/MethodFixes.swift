@@ -23,12 +23,23 @@ extension NSNumber {
   private static func whole(_ text: String) -> String { text.hasSuffix(".0") ? String(text.dropLast(2)) : text }
 }
 
+// Setting totalUnitCount back to 0 divides by zero, which stopped every request that Alamofire tried again. Foundation skips
+// that step for a total that is not positive.
+extension Progress {
+  @_silgen_name("$s10Foundation8ProgressC14totalUnitCounts5Int64Vvs") private func foundationsSetTotal(_ value: Int64)
+  @_silgen_name("tapsim_progress_total") public func _setTotal(_ value: Int64) {
+    if value == 0, totalUnitCount > 0 { foundationsSetTotal(-1) }
+    foundationsSetTotal(value)
+  }
+}
+
 @_cdecl("tapsim_fix_methods") func fixMethods() {
   let methods: [(type: AnyClass, old: String, new: String)] = [
     (InputStream.self, "$s10Foundation11InputStreamC11streamErrors0E0_pSgvg", "tapsim_input_stream_error"),
     (OutputStream.self, "$s10Foundation12OutputStreamC11streamErrors0E0_pSgvg", "tapsim_output_stream_error"),
     (NSNumber.self, "$s10Foundation8NSNumberC11descriptionSSvg", "tapsim_number_description"),
     (NSNumber.self, "$s10Foundation8NSNumberC11stringValueSSvg", "tapsim_number_string"),
+    (Progress.self, "$s10Foundation8ProgressC14totalUnitCounts5Int64Vvs", "tapsim_progress_total"),
   ]
   for (type, old, new) in methods {
     guard let old = dlsym(nil, old), let new = dlsym(nil, new) else { continue }
