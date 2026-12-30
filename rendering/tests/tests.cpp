@@ -775,6 +775,22 @@ static SrLayer *glass(SrRect f, double radius, int kind, SrLayer *parent) {
     sr_layer_set_number(l, SR_GLASS, kind);
     return l;
 }
+// Over one gray, glass is a little darker along its upper edge and its sides than in the middle, but not along its lower edge.
+static void glass_shade() {
+    for (bool dark : {false, true}) {
+        SrLayer *root = box(sr_rect(0, 0, 400, 300), {0.8, 0.8, 0.8, 1}), *g = glass(sr_rect(40, 40, 320, 200), 34, SR_GLASS_REGULAR, root);
+        sr_layer_set_number(g, SR_GLASS_DARK, dark);
+        Pixels p = render(root, 400, 300, 2);
+        const int middle = p.at(400, 280)[1], top = p.at(400, 98)[1], side = p.at(94, 280)[1], bottom = p.at(400, 460)[1];
+        CHECK(top <= middle - 2 && top >= middle - 6 && side <= middle - 2 && side >= middle - 6 && std::abs(bottom - middle) <= 1);
+        // Tinted dark glass is even.
+        const SrColor tint = {0, 0.4, 1, 1};
+        sr_layer_set_color(g, SR_GLASS_TINT, tint);
+        Pixels q = render(root, 400, 300, 2);
+        CHECK(dark ? std::abs(q.at(400, 98)[1] - q.at(400, 280)[1]) <= 1 : q.at(400, 98)[1] < q.at(400, 280)[1]);
+        sr_release(root);
+    }
+}
 // Text far from its surroundings in brightness: it keeps its side of them through regular glass, and doesn't turn inside out.
 static void glass_text() {
     for (bool dark : {false, true}) {
@@ -3663,6 +3679,7 @@ int main() {
     layers();
     glass_layers();
     glass_text();
+    glass_shade();
     animations();
     clocks();
     repeated_images();
