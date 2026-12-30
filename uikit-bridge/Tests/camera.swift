@@ -43,7 +43,9 @@ import UIKit
         setenv("SIM_CAMERA", film.path, 1); setenv("SIM_MICROPHONE", "allow", 1)
 
         // Devices
+        var early = false; DispatchQueue.main.async { early = true }
         let back = AVCaptureDevice.default(for: .video), front = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .front), ear = AVCaptureDevice.default(for: .audio)
+        check(!early, "looking for cameras runs nothing else on the main thread")
         check(back?.position == .back && front?.position == .front && ear != nil, "a back and a front camera, and a microphone")
         check(AVCaptureDevice.DiscoverySession(deviceTypes: [.builtInWideAngleCamera], mediaType: .video, position: .unspecified).devices.count == 2, "found by looking")
         guard let back, let front, let ear else { print("camera: FAILED"); exit(1) }

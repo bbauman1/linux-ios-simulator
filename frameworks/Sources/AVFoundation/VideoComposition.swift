@@ -513,7 +513,7 @@ final class Composer: @unchecked Sendable {
   /// One frame's bytes
   func data(_ url: URL, at seconds: Double) -> Data? {
     guard let (p, out) = Media.start("ffmpeg", arguments(url, from: seconds, frames: 1)) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    let data = out.readDataToEndOfFile(); p.finish()
     return data.count == bytes ? data : nil
   }
   private func sources(_ data: Data, _ t: Double) -> [CMPersistentTrackID: CVPixelBuffer] {

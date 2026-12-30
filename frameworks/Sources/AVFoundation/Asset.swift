@@ -422,7 +422,7 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
       if shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
       a += ["-f", type == .mov ? "mov" : "mp4", "file:" + to.path]
       guard let (p, out) = Media.start("ffmpeg", a) else { throw AVError(.encoderNotFound) }
-      process = p; _ = out.readDataToEndOfFile(); p.waitUntilExit()
+      process = p; _ = out.readDataToEndOfFile(); p.finish()
       if status == .cancelled { try? FileManager.default.removeItem(at: to); throw AVError(.operationCancelled) }
       guard p.terminationStatus == 0 else { try? FileManager.default.removeItem(at: to); throw AVError(.exportFailed) }
       progress = 1; status = .completed

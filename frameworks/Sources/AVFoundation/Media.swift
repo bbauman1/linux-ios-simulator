@@ -32,7 +32,7 @@ enum Media {
   }
   static func probe(_ url: URL) -> Probe? {
     guard let (p, out) = start("ffprobe", ["-v", "error", "-of", "json", "-show_format", "-show_streams"] + source(url)) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    let data = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0, let all = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let streams = all["streams"] as? [[String: Any]] else { return nil }
     func number(_ v: Any?) -> Double { (v as? String).flatMap(Double.init) ?? (v as? NSNumber)?.doubleValue ?? 0 }
     var r = Probe()
