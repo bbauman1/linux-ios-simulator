@@ -39,7 +39,7 @@ open class MPMusicPlayerControllerMutableQueue: MPMusicPlayerControllerQueue, @u
   open func remove(_ a: MPMediaItem) { _idle() }
 }
 extension MPMusicPlayerApplicationController {
-  public func perform(queueTransaction: @escaping (MPMusicPlayerControllerMutableQueue) -> Void, completionHandler: @escaping (MPMusicPlayerControllerQueue, (any Error)?) -> Void) { _idle() }
+  public func perform(queueTransaction: @escaping (MPMusicPlayerControllerMutableQueue) -> Void, completionHandler: @escaping (MPMusicPlayerControllerQueue, (any Error)?) -> Void) { _idle(); completionHandler(MPMusicPlayerControllerQueue(), _unavailable()) }
   public func perform(queueTransaction: @escaping (MPMusicPlayerControllerMutableQueue) -> Void) async throws -> MPMusicPlayerControllerQueue { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MPMusicPlayerControllerQueue, any Error>) in perform(queueTransaction: queueTransaction, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 extension MPMusicPlayerMediaItemQueueDescriptor {

@@ -269,7 +269,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open func removeAllAnimations() { playing = []; players = [:]; Changes.note() }
   /// It is there, and starts with `play()` or by itself unless it is paused.
   open func addAnimationPlayer(_ player: SCNAnimationPlayer, forKey key: String?) { let key = key ?? UUID().uuidString; (player.node, player.key) = (self, key); players[key] = player; if !player.paused { player.play() } }
-  open func animationPlayer(forKey key: String) -> SCNAnimationPlayer? { players[key] ?? playing.first { $0.key == key }.map { let p = SCNAnimationPlayer(animation: SCNAnimation(caAnimation: $0.animation)); (p.node, p.key) = (self, key); players[key] = p; return p } }
+  open func animationPlayer(forKey key: String) -> SCNAnimationPlayer? { players[key] ?? playing.first { $0.key == key }.map { let p = SCNAnimationPlayer(animation: SCNAnimation(caAnimation: $0.animation)); (p.node, p.key) = (self, key); p.began(at: $0.start); players[key] = p; return p } }
   func removeRunning(_ key: String) { playing.removeAll { $0.key == key }; Changes.note() }
   func run(_ player: SCNAnimationPlayer, from: Double) {
     let a = player.animation.source.copy() as! CAAnimation, s = player.animation; a.duration = s.duration; a.repeatCount = Float(s.repeatCount); a.autoreverses = s.autoreverses; a.isRemovedOnCompletion = s.isRemovedOnCompletion; a.speed = Float(player.speed)

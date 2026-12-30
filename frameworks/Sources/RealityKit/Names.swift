@@ -3513,7 +3513,6 @@ extension BindPath { public enum Part: Sendable, Equatable {
 extension BindTarget { public struct ScenePath: @unchecked Sendable {
   public var `self`: BindTarget = .jointTransforms
   init() {}
-  public func anchorEntity(_ a: String) -> BindTarget.EntityPath { _missing("anchorEntity") }
 } }
 extension BindTarget.EntityPath {
   public func blendShapeWeights() -> BindTarget { .jointTransforms }

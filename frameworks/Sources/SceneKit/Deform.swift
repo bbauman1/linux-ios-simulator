@@ -159,6 +159,8 @@ open class SCNAnimationPlayer: NSObject, SCNAnimatable {
     was = Double(speed); since = paused || since == nil ? nil : now; if paused { node?.halt(key, at: reached) } else { node?.run(self, from: reached); since = now }
   }
   private var was = 1.0
+  /// For an animation that already runs without a player
+  func began(at time: Double) { since = time }
   open func play() { paused = false; reached = 0; was = Double(speed); since = CACurrentMediaTime(); node?.run(self, from: 0) }
   open func stop() { since = nil; reached = 0; node?.removeRunning(key) }
   open func stop(withBlendOutDuration seconds: TimeInterval) { stop() }

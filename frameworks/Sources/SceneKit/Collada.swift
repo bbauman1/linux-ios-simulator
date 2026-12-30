@@ -93,7 +93,7 @@ final class Collada {
   static func fits(_ data: Data) -> Bool { String(decoding: data.prefix(4096), as: UTF8.self).contains("COLLADA") }
   init(_ data: Data, folder: URL) throws {
     let reader = TagReader(), parser = XMLParser(data: data); parser.delegate = reader
-    guard parser.parse(), let root = reader.root, root.name == "COLLADA" else {
+    guard parser.parse(), reader.open.isEmpty, let root = reader.root, root.name == "COLLADA" else {
       throw NSError(domain: "SCNKitErrorDomain", code: 1, userInfo: [NSLocalizedDescriptionKey: "The COLLADA file is damaged at line \(parser.lineNumber)."])
     }
     (self.folder, self.root) = (folder, root)

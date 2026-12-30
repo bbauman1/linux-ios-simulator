@@ -12,7 +12,6 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension DataFrame {
-  public func grouped(by: String) -> any RowGroupingProtocol { _missing("grouped") }
 }
 extension GroupSummaries {
   public func description(options: FormattingOptions) -> String { "" }
@@ -21,24 +20,6 @@ public struct ShapedData: @unchecked Sendable {
   public var shape: [Int] = []
   public var strides: [Int] = []
   init() {}
-}
-extension Column {
-  public func argmin() -> Int? { _idle(); return nil }
-  public func argmax() -> Int? { _idle(); return nil }
-  public func mean() -> Double? { _idle(); return nil }
-  public func standardDeviation(deltaDegreesOfFreedom: Int) -> Double? { _idle(); return nil }
-}
-extension ColumnSlice {
-  public func argmin() -> Int? { _idle(); return nil }
-  public func argmax() -> Int? { _idle(); return nil }
-  public func mean() -> Double? { _idle(); return nil }
-  public func standardDeviation(deltaDegreesOfFreedom: Int) -> Double? { _idle(); return nil }
-}
-extension DiscontiguousColumnSlice {
-  public func argmin() -> Int? { _idle(); return nil }
-  public func argmax() -> Int? { _idle(); return nil }
-  public func mean() -> Double? { _idle(); return nil }
-  public func standardDeviation(deltaDegreesOfFreedom: Int) -> Double? { _idle(); return nil }
 }
 extension ColumnProtocol {
   public var name: String { "" }

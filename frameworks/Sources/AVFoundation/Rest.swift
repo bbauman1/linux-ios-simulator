@@ -21,27 +21,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension AVAsset {
-  public convenience init(URL: URL) { self.init() }
-  public func loadTrack(withTrackID: CMPersistentTrackID, completionHandler: @escaping (AVAssetTrack?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func loadTracks(withMediaCharacteristic: AVMediaCharacteristic, completionHandler: @escaping ([AVAssetTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func findUnusedTrackID(completionHandler: @escaping (CMPersistentTrackID, (any Error)?) -> Void) { _idle() }
-  public func loadMetadata(for a: AVMetadataFormat, completionHandler: @escaping ([AVMetadataItem]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func loadMediaSelectionGroup(for a: AVMediaCharacteristic, completionHandler: @escaping (AVMediaSelectionGroup?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func loadChapterMetadataGroups(withTitleLocale: Locale, containingItemsWithCommonKeys: [AVMetadataKey]) async throws -> [AVTimedMetadataGroup] { throw _unavailable() }
-  public func loadChapterMetadataGroups(bestMatchingPreferredLanguages: [String], completionHandler: @escaping ([AVTimedMetadataGroup]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func tracks(withMediaCharacteristic: AVMediaCharacteristic) -> [AVAssetTrack] { _idle(); return [] }
-  public func metadata(forFormat: AVMetadataFormat) -> [AVMetadataItem] { _idle(); return [] }
-  public func mediaSelectionGroup(forMediaCharacteristic: AVMediaCharacteristic) -> AVMediaSelectionGroup? { _idle(); return nil }
-  public func chapterMetadataGroups(withTitleLocale: Locale, containingItemsWithCommonKeys: [AVMetadataKey]? = nil) -> [AVTimedMetadataGroup] { _idle(); return [] }
-  public func chapterMetadataGroups(bestMatchingPreferredLanguages: [String]) -> [AVTimedMetadataGroup] { _idle(); return [] }
-  public func loadTrack(withTrackID: CMPersistentTrackID) async throws -> AVAssetTrack { try await withCheckedThrowingContinuation { (done: CheckedContinuation<AVAssetTrack, any Error>) in loadTrack(withTrackID: withTrackID, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  public func loadTracks(withMediaCharacteristic: AVMediaCharacteristic) async throws -> [AVAssetTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVAssetTrack], any Error>) in loadTracks(withMediaCharacteristic: withMediaCharacteristic, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  public func findUnusedTrackID() async throws -> CMPersistentTrackID { try await withCheckedThrowingContinuation { (done: CheckedContinuation<CMPersistentTrackID, any Error>) in findUnusedTrackID(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  public func loadMetadata(for a: AVMetadataFormat) async throws -> [AVMetadataItem] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVMetadataItem], any Error>) in loadMetadata(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  public func loadMediaSelectionGroup(for a: AVMediaCharacteristic) async throws -> AVMediaSelectionGroup { try await withCheckedThrowingContinuation { (done: CheckedContinuation<AVMediaSelectionGroup, any Error>) in loadMediaSelectionGroup(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  public func loadChapterMetadataGroups(bestMatchingPreferredLanguages: [String]) async throws -> [AVTimedMetadataGroup] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVTimedMetadataGroup], any Error>) in loadChapterMetadataGroups(bestMatchingPreferredLanguages: bestMatchingPreferredLanguages, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-}
 open class AVDisplayCriteria: NSObject, @unchecked Sendable {
   public convenience init(refreshRate: Float, formatDescription: CMFormatDescription) { self.init() }
 }
@@ -77,7 +56,6 @@ extension AVAssetTrack {
   public func makeSampleCursorAtFirstSampleInDecodeOrder() -> AVSampleCursor? { _idle(); return nil }
   public func makeSampleCursorAtLastSampleInDecodeOrder() -> AVSampleCursor? { _idle(); return nil }
   public func metadata(forFormat: AVMetadataFormat) -> [AVMetadataItem] { _idle(); return [] }
-  public func segment(forTrackTime: CMTime) -> AVAssetTrackSegment? { _idle(); return nil }
   public func samplePresentationTime(forTrackTime: CMTime) -> CMTime { _idle(); return .invalid }
   public func loadMetadata(for a: AVMetadataFormat) async throws -> [AVMetadataItem] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVMetadataItem], any Error>) in loadMetadata(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   public func loadSegment(forTrackTime: CMTime) async throws -> AVAssetTrackSegment { try await withCheckedThrowingContinuation { (done: CheckedContinuation<AVAssetTrackSegment, any Error>) in loadSegment(forTrackTime: forTrackTime, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
@@ -138,10 +116,6 @@ open class AVAnyAsyncProperty: NSObject, @unchecked Sendable {
 open class AVFragmentedAsset: AVURLAsset, @unchecked Sendable {
   open var tracks: [AVFragmentedAssetTrack] = []
   public convenience init(URL: URL, options: [String : Any]? = nil) { self.init(url: URL, options: options) }
-  open func loadTracks(withMediaType: AVMediaType, completionHandler: @escaping ([AVFragmentedAssetTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  open func track(withTrackID: CMPersistentTrackID) -> AVFragmentedAssetTrack? { _idle(); return nil }
-  open func tracks(withMediaType: AVMediaType) -> [AVFragmentedAssetTrack] { _idle(); return [] }
-  open func loadTracks(withMediaType: AVMediaType) async throws -> [AVFragmentedAssetTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVFragmentedAssetTrack], any Error>) in loadTracks(withMediaType: withMediaType, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 open class AVFragmentedAssetTrack: AVAssetTrack, @unchecked Sendable {
 }
@@ -1682,7 +1656,6 @@ extension AVSampleBufferVideoRenderer { public enum PresentationTimeExpectation:
 } }
 extension AVSampleBufferVideoRenderer { open class Receiver: NSObject, @unchecked Sendable {
   public var renderingEventsAfterFinishedEnqueuing: some Sendable & AsyncSequence<AVSampleBufferVideoRenderer.Receiver.RenderingEvent, Never> { AsyncStream<AVSampleBufferVideoRenderer.Receiver.RenderingEvent> { $0.finish() } }
-  open func flush() { _idle() }
   open func flush(removingDisplayedImage: Bool) async { _idle() }
 } }
 extension AVSampleBufferVideoRenderer.Receiver { public enum EnqueueResult: Sendable {
@@ -2522,13 +2495,9 @@ open class AVMovie: AVAsset, @unchecked Sendable {
   public convenience init(data: Data, options: [String : Any]? = nil) { self.init(); self.data = data }
   public convenience init(URL: URL, options: [String : Any]? = nil) { self.init() }
   public static func movieTypes() -> [AVFileType] { _idle(); return [] }
-  open func loadTracks(withMediaType: AVMediaType, completionHandler: @escaping ([AVMovieTrack]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   open func `is`(compatibleWithFileType: AVFileType) -> Bool { _idle(); return false }
   open func makeMovieHeader(fileType: AVFileType) throws -> Data { throw _unavailable() }
   open func writeHeader(to: URL, fileType: AVFileType, options: AVMovieWritingOptions = []) throws { throw _unavailable() }
-  open func track(withTrackID: CMPersistentTrackID) -> AVMovieTrack? { _idle(); return nil }
-  open func tracks(withMediaType: AVMediaType) -> [AVMovieTrack] { _idle(); return [] }
-  open func loadTracks(withMediaType: AVMediaType) async throws -> [AVMovieTrack] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[AVMovieTrack], any Error>) in loadTracks(withMediaType: withMediaType, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 public struct AVMovieWritingOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt

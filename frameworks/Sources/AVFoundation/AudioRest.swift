@@ -15,8 +15,6 @@ import ImageIO
 extension AVAudioSession {
   public func activate(options: AVAudioSessionActivationOptions, completionHandler: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completionHandler(false, _unavailable()) }
   public func setActive(_ a: Bool, withFlags: Int) throws { throw _unavailable() }
-  public func requestRecordPermission(_ a: @escaping (Bool) -> Void) { _idle(); return a(false) }
-  @discardableResult public func activate(options: AVAudioSessionActivationOptions) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in activate(options: options, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
 public protocol AVAudioSessionSpatialExperience {
   static func fixed(soundStageSize: AVAudioSession.SoundStageSize) -> Self
@@ -171,7 +169,6 @@ extension AVAudioSessionDelegate {
   public func inputIsAvailableChanged(_ a: Bool) {  }
 }
 extension AVAudioApplication {
-  public static func requestRecordPermission(completionHandler: @escaping (Bool) -> Void) { _idle(); return completionHandler(false) }
 }
 extension AVAudioApplication { public enum MicrophoneInjectionPermission: Int, Sendable {
   case serviceDisabled

@@ -18,7 +18,6 @@ extension AVAsset {
   public var referenceRestrictions: AVAssetReferenceRestrictions { get { _simKept(self, "referenceRestrictions") ?? [] } set { _simKeep(self, "referenceRestrictions", newValue) } }
   public var minimumTimeOffsetFromLive: CMTime { get { _simKept(self, "minimumTimeOffsetFromLive") ?? .invalid } set { _simKeep(self, "minimumTimeOffsetFromLive", newValue) } }
   public var trackGroups: [AVAssetTrackGroup] { get { _simKept(self, "trackGroups") ?? [] } set { _simKeep(self, "trackGroups", newValue) } }
-  public var availableMetadataFormats: [AVMetadataFormat] { get { _simKept(self, "availableMetadataFormats") ?? [] } set { _simKeep(self, "availableMetadataFormats", newValue) } }
   public var lyrics: String? { get { _simKept(self, "lyrics") ?? nil } set { _simKeep(self, "lyrics", newValue) } }
   public var isCompatibleWithAirPlayVideo: Bool { get { _simKept(self, "isCompatibleWithAirPlayVideo") ?? false } set { _simKeep(self, "isCompatibleWithAirPlayVideo", newValue) } }
   public var isCompatibleWithSavedPhotosAlbum: Bool { get { _simKept(self, "isCompatibleWithSavedPhotosAlbum") ?? false } set { _simKeep(self, "isCompatibleWithSavedPhotosAlbum", newValue) } }

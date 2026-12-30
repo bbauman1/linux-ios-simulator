@@ -17,7 +17,7 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 open class VTFrameProcessor: NSObject, @unchecked Sendable {
   open func startSession(configuration: any VTFrameProcessorConfiguration) throws { throw _unavailable() }
   open func process(parameters: any VTFrameProcessorParameters) -> some AsyncSequence<VTFrameProcessorFrame.ReadOnlyFrame, any Error> { AsyncThrowingStream<VTFrameProcessorFrame.ReadOnlyFrame, any Error> { _idle(); return $0.finish() } }
-  open func process(parameters: any VTFrameProcessorParameters, completionHandler: @escaping (any VTFrameProcessorParameters, (any Error)?) -> Void) { _idle() }
+  open func process(parameters: any VTFrameProcessorParameters, completionHandler: @escaping (any VTFrameProcessorParameters, (any Error)?) -> Void) { _idle(); completionHandler(parameters, _unavailable()) }
   open func endSession() { _idle() }
   open func process(parameters: any VTFrameProcessorParameters) async throws -> any VTFrameProcessorParameters { try await withCheckedThrowingContinuation { (done: CheckedContinuation<any VTFrameProcessorParameters, any Error>) in process(parameters: parameters, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
 }
