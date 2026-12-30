@@ -28,7 +28,7 @@ class Model: NSObject {
 class Watcher: NSObject {
   var seen: [String] = []
   override func observeValue(forKeyPath keyPath: String?, of object: Any?,
-                             change: [AnyHashable: Any]?, context: UnsafeMutableRawPointer?) {
+                             change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
     seen.append(keyPath ?? "?")
   }
 }

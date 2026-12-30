@@ -1,0 +1,63 @@
+diff --git a/Source/NSPathUtilities.m b/Source/NSPathUtilities.m
+index 77f84ad..5dce813 100644
+--- a/Source/NSPathUtilities.m
++++ b/Source/NSPathUtilities.m
+@@ -1742,2 +1742,8 @@ NSHomeDirectoryForUser(NSString *loginName)
+ #elif !defined(_WIN32)
++  /* An app's home folder is its own, not the one of the user who runs it. */
++  const char *own = getenv("HOME");
++  if (own != 0 && own[0] == '/' && [loginName isEqual: NSUserName()])
++    {
++      return [[NSFileManager defaultManager] stringWithFileSystemRepresentation: own length: strlen(own)];
++    }
+ #if     defined(HAVE_GETPWNAM_R)
+diff --git a/Source/NSRunLoop.m b/Source/NSRunLoop.m
+index 9b13b56..04394ed 100644
+--- a/Source/NSRunLoop.m
++++ b/Source/NSRunLoop.m
+@@ -78,2 +78,9 @@ NSRunLoopMode const NSRunLoopCommonModes = @"NSRunLoopCommonModes";
+ 
++/* Everything here runs in the default mode, so that is what the common modes stand for. */
++static inline NSString *
++realMode(NSString *mode)
++{
++  return [mode isEqualToString: NSRunLoopCommonModes] ? NSDefaultRunLoopMode : mode;
++}
++
+ static NSDate	*theFuture = nil;
+@@ -424,2 +431,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ {
++  mode = realMode(mode);
+ #if HAVE_DISPATCH_MAIN_QUEUE_DRAIN_NP
+@@ -465,2 +473,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ {
++  mode = realMode(mode);
+   GSRunLoopCtxt	*context;
+@@ -569,2 +578,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ {
++  mode = realMode(mode);
+   GSRunLoopCtxt	*context;
+@@ -626,2 +636,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ {
++  mode = realMode(mode);
+   GSRunLoopCtxt	*context;
+@@ -667,2 +678,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ {
++  mode = realMode(mode);
+   GSRunLoopWatcher	*info;
+@@ -705,2 +717,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ {
++  mode = realMode(mode);
+   if (mode == nil)
+@@ -888,2 +901,3 @@ static inline BOOL timerInvalidated(NSTimer *t)
+ {
++  mode = realMode(mode);
+   GSRunLoopCtxt	*context;
+@@ -1398,2 +1412,3 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+ {
++  mode = realMode(mode);
+   [self addEvent: (void*)port
+@@ -1592,2 +1607,3 @@ updateTimer(NSTimer *t, NSDate *d, NSTimeInterval now)
+ {
++  mode = realMode(mode);
+   [self removeEvent: (void*)port type: ET_RPORT forMode: mode all: NO];
