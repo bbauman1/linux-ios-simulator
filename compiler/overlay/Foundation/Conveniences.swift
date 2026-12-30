@@ -92,6 +92,8 @@ extension Process { // macOS only, and what tools for it use
   }
 }
 
+extension OperationQueue { public class var defaultMaxConcurrentOperationCount: Int { -1 } }
+
 extension NSURL {
   @nonobjc public func startAccessingSecurityScopedResource() -> Bool { true }
   @nonobjc public func stopAccessingSecurityScopedResource() {}
