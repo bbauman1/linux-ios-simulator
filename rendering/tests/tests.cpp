@@ -1731,6 +1731,40 @@ static void two_lines_of_a_run() {
     CHECK(red > 0 && blue == 2);
     sr_release(l), sr_release(t);
 }
+static void line_patterns() {
+    // Black lines under and through letters that can't be seen, at 4 pixels a point. Lengths of dashes and gaps in points.
+    struct { int kind; std::vector<double> lengths; } kinds[] = {{SR_LINE_DOTTED, {3, 3}}, {SR_LINE_DASHED, {10, 5}}, {SR_LINE_DASH_DOT, {10, 3, 3, 3}}, {SR_LINE_DASH_DOT_DOT, {10, 3, 3, 3, 3, 3}}};
+    for (auto &k : kinds) for (bool under : {true, false}) {
+        SrText *t = sr_text_create();
+        SrTextAttributes a = sr_text_attributes_default();
+        a.color = {1, 1, 1, 0.004f};
+        (under ? a.underline : a.strikethrough) = k.kind, (under ? a.underline_color : a.strikethrough_color) = {0, 0, 0, 1};
+        SrFont *f = sr_font_create("system", 17, 400, false);
+        a.font = f;
+        // The digits have a style of their own, but the pattern goes on.
+        sr_text_append(t, "nnnn 1234 nnnn nnnn", 19, &a);
+        const SrParagraphStyle style = sr_paragraph_style_default();
+        SrTextLayout *l = sr_text_layout_create(t, &style);
+        SrContext *c = sr_context_create_bitmap(800, 120, 4);
+        sr_context_draw_text(c, l, {0, 0});
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i), sr_release(c);
+        int row = 0, most = 0;
+        for (int y = 0; y < 120; y++) { int n = 0; for (int x = 0; x < 600; x++) n += p.at(x, y)[3] > 200; if (n > most) most = n, row = y; }
+        std::vector<int> lengths;
+        for (int x = 0, last = 0; x < 600; x++) if (x && (p.at(x, row)[3] > 127) != (p.at(x - 1, row)[3] > 127)) lengths.push_back(x - last), last = x;
+        CHECK(lengths.size() > 8);
+        double unit = 0;
+        for (size_t n = 0; n < std::min<size_t>(8, lengths.size()); n++) {
+            const double want = k.lengths[n % k.lengths.size()];
+            if (!n) unit = lengths[0] / want;
+            CHECK(unit > 2.5 && unit < 5.5 && std::abs(lengths[n] - want * unit) <= 1.5 + 0.1 * want);
+        }
+        if (getenv("SHOW_LINES")) { std::printf("kind %d row %d:", k.kind, row); for (int n : lengths) std::printf(" %d", n); std::printf("\n"); }
+        sr_release(l), sr_release(t), sr_release(f);
+    }
+}
 static void heic_files() {
     auto near = [](const Pixels &p, int x, int y, int r, int g, int b, int a) {
         const uint8_t *c = p.at(x, y);
@@ -3986,6 +4020,7 @@ int main() {
     heic_files();
     rounded_rect_order();
     two_lines_of_a_run();
+    line_patterns();
     wheels();
     paragraph_formats();
     apple_details();

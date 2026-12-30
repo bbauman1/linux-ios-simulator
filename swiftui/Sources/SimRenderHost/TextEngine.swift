@@ -256,7 +256,7 @@ final class RenderTextEngine: TextEngine {
 extension CGRect { init(_ r: SrRect) { self.init(x: r.origin.x, y: r.origin.y, width: r.size.width, height: r.size.height) } }
 private extension ResolvedText.Run.Line {
     /// The engine has no lines of dashes and dots together.
-    var engineStyle: Int32 { switch pattern { case .solid: 1; case .dot: 3; case .dash, .dashDot, .dashDotDot: 4 } }
+    var engineStyle: Int32 { switch pattern { case .solid: 1; case .dot: 3; case .dash: 4; case .dashDot: 5; case .dashDotDot: 6 } }
 }
 extension SrColor {
     init(_ c: SwiftUI.Color.Resolved) { self.init(r: Double(c.red), g: Double(c.green), b: Double(c.blue), a: Double(c.opacity)) }

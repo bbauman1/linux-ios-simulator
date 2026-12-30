@@ -414,7 +414,7 @@ typedef enum {  // = NSLineBreakMode
     SR_BREAK_TRUNCATE_HEAD = 3, SR_BREAK_TRUNCATE_TAIL = 4, SR_BREAK_TRUNCATE_MIDDLE = 5
 } SrLineBreak;
 typedef enum { SR_DIRECTION_NATURAL = 0, SR_DIRECTION_LTR = 1, SR_DIRECTION_RTL = 2 } SrTextDirection;
-enum { SR_LINE_NONE = 0, SR_LINE_SINGLE = 1, SR_LINE_DOUBLE = 2, SR_LINE_DOTTED = 3, SR_LINE_DASHED = 4 };
+enum { SR_LINE_NONE = 0, SR_LINE_SINGLE = 1, SR_LINE_DOUBLE = 2, SR_LINE_DOTTED = 3, SR_LINE_DASHED = 4, SR_LINE_DASH_DOT = 5, SR_LINE_DASH_DOT_DOT = 6 };
 
 typedef struct {
     const SrFont *font;        // NULL: system 17
