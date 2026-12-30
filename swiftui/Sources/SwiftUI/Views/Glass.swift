@@ -7,7 +7,14 @@ import Foundation
 /// Glass over whatever is drawn before it, in the node's own coordinates.
 @_spi(Host) public struct GlassDrawing: Hashable, Sendable {
     public enum Kind: Int, Sendable { case regular = 1, clear, frosted, lens }
-    public struct Shape: Hashable, Sendable { public var rect: CGRect, cornerRadius: CGFloat }
+    /// Of a popover. Its middle, from the left edge of the glass.
+    public struct Arrow: Hashable, Sendable { public var x: CGFloat, height: CGFloat, pointsUp: Bool }
+    public struct Shape: Hashable, Sendable {
+        public var rect: CGRect, cornerRadius: CGFloat
+        /// Nil for the same as at the top.
+        public var bottomRadius: CGFloat? = nil
+        public var arrow: Arrow? = nil
+    }
     public var kind: Kind, isDark: Bool
     public var tint: Color.Resolved?
     /// Shapes closer than about half of this flow together.
@@ -121,14 +128,16 @@ private final class GlassItem: UnaryItem {
         case .lens: kind = .lens
         }
         let box = shape.path(in: node.bounds).boundingRect, half = min(box.width, box.height) / 2, radius: CGFloat
+        var bottomRadius: CGFloat?
         switch shape {
+        case let shape as SheetShape: (radius, bottomRadius) = (shape.radius, shape.bottomRadius)
         case is DefaultGlassEffectShape, is Capsule, is Circle: radius = half
         case let shape as RoundedRectangle: radius = min(shape.cornerSize.width, half)
         default: radius = 0
         }
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
-        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius)]))
+        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius)]))
         node.children.insert(pane, at: 0)
         return [node]
     }
@@ -202,7 +211,7 @@ extension RenderNode {
             // A lens lies on top of what it magnifies.
             if case .glass(let glass) = node.content, glass.kind != .lens {
                 node.content = .group
-                let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale) }
+                let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }) }
                 var look = glass
                 (look.shapes, look.spacing) = ([], glassSpacing)
                 if let index = panes.firstIndex(where: { var other = $0; other.shapes = []; return other == look }) { panes[index].shapes += shapes } else { look.shapes = shapes; panes.append(look) }

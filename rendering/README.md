@@ -64,7 +64,9 @@ shadow. Nothing else is needed on that layer; contents and sublayers go on top.
 |---|---|
 | `UIGlassEffect(style: .regular)`, `.glassEffect(.regular)`, bars, buttons, search fields | `SR_GLASS_REGULAR` |
 | `.clear` | `SR_GLASS_CLEAR` |
-| Alerts | `SR_GLASS_FROSTED` |
+| Alerts, menus, sheets, popovers | `SR_GLASS_FROSTED` |
+| A sheet's rounder bottom corners | `SR_GLASS_BOTTOM_RADIUS` |
+| A popover's arrow | `SR_GLASS_ARROW` |
 | What the selected tab turns into under a finger | `SR_GLASS_LENS` |
 | `tintColor`, `.tint()` | `SR_GLASS_TINT` |
 | Dark appearance | `SR_GLASS_DARK` |
@@ -95,6 +97,8 @@ everything can take a quarter longer from run to run):
 | Tab bar, changing size every frame | 3.1 ms |
 | Tab bar, nothing behind it moves | 0.2 ms |
 | Tab bar with the lens being dragged | 5.3 ms |
+| Sheet, 386 x 420 points | 7.7 ms |
+| Sheet, changing height every frame | 15.2 ms |
 
 A whole frame of a real app, `test-apps/06-store-swiftui`, takes 17 ms while its photos scroll behind a glass tab bar and a
 blurred navigation bar, or 15 ms with the iOS 18 bars: 4 ms for views and layout, 10 to 12 for drawing and 1.6 to read the

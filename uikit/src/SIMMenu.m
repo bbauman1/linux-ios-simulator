@@ -2,21 +2,32 @@
 
 // Every number here is measured from test-apps/09-menus-uikit on iOS 18.0, unless a comment says otherwise.
 static const CGFloat kWidth = 250, kRow = 43 + 2.0 / 3, kGroupGap = 8, kRadius = 13, kEdge = 8, kButtonGap = 16.0 / 3, kPreviewGap = 16, kLift = 1.13;
+// The look of iOS 27, measured from the same app on iOS 27.2.
+static const CGFloat kGlassRow = 42, kGlassGap = 21, kGlassEnd = 10, kGlassRadius = 34;
+static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
+static CGFloat Radius(void) { return Glass() ? kGlassRadius : kRadius; }
 static CGFloat PX(CGFloat v) { CGFloat k = UIScreen.mainScreen.scale; return round(v * k) / k; }
+
+static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
+  return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
+    return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:whiteInDark ? 1 : 0 alpha:dark] : [UIColor colorWithWhite:0 alpha:light];
+  }];
+}
 
 @interface _UIContextMenuCell : UIControl
 @property(nonatomic) UIMenuElement *element;
 @property(nonatomic) BOOL header;
 @property(nonatomic) CGFloat indent;
 @end
-@implementation _UIContextMenuCell { UILabel *_label, *_sub; UIImageView *_mark, *_icon; }
+@implementation _UIContextMenuCell { UILabel *_label, *_sub; UIImageView *_mark, *_icon; UIView *_lit; }
 - (instancetype)initWithElement:(UIMenuElement *)e header:(BOOL)header indent:(CGFloat)indent {
   if ((self = [super initWithFrame:CGRectZero])) {
     _element = e; _header = header; _indent = indent;
     UIAction *a = [e isKindOfClass:[UIAction class]] ? (UIAction *)e : nil;
     UIMenu *m = [e isKindOfClass:[UIMenu class]] ? (UIMenu *)e : nil;
     BOOL off = a.attributes & UIMenuElementAttributesDisabled, red = a.attributes & UIMenuElementAttributesDestructive || m.options & UIMenuOptionsDestructive;
-    UIColor *tint = off ? UIColor.secondaryLabelColor : red ? UIColor.systemRedColor : UIColor.labelColor;
+    BOOL glass = Glass();
+    UIColor *tint = glass ? (off ? Shade(0.31, 0.23, YES) : red ? UIColor.systemRedColor : Shade(0.96, 0.96, YES)) : off ? UIColor.secondaryLabelColor : red ? UIColor.systemRedColor : UIColor.labelColor;
     self.enabled = !off;
     UIFont *body = [UIFont preferredFontForTextStyle:UIFontTextStyleBody];
     _label = [UILabel new];
@@ -34,7 +45,8 @@ static CGFloat PX(CGFloat v) { CGFloat k = UIScreen.mainScreen.scale; return rou
       [self addSubview:_sub];
     }
     NSString *mark = m ? (header ? @"chevron.down" : @"chevron.forward") : a.state == UIMenuElementStateOn ? @"checkmark" : a.state == UIMenuElementStateMixed ? @"minus" : nil;
-    if (mark) _mark = [self image:[UIImage systemImageNamed:mark] tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:14 weight:UIImageSymbolWeightSemibold]];
+    if (glass && [mark isEqual:@"checkmark"]) _mark = [self image:[UIImage systemImageNamed:mark] tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:12 weight:UIImageSymbolWeightBlack]];
+    else if (mark) _mark = [self image:[UIImage systemImageNamed:mark] tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:glass ? 12.5 : 14 weight:UIImageSymbolWeightSemibold]];
     if (e.image) _icon = [self image:e.image tint:tint config:[UIImageSymbolConfiguration configurationWithPointSize:body.pointSize weight:header ? UIImageSymbolWeightSemibold : UIImageSymbolWeightRegular]];
   }
   return self;
@@ -47,10 +59,29 @@ static CGFloat PX(CGFloat v) { CGFloat k = UIScreen.mainScreen.scale; return rou
   [self addSubview:v];
   return v;
 }
-- (void)simStateChanged { [super simStateChanged]; self.backgroundColor = self.highlighted ? UIColor.systemFillColor : nil; }
-- (CGFloat)room:(CGFloat)w { return MAX(0, w - _indent - (_icon ? 48 : 16)); }
+- (void)simStateChanged {
+  [super simStateChanged];
+  if (Glass()) {  // a capsule inside the card; not measured, a tap doesn't show it
+    if (!_lit && self.highlighted) {
+      _lit = [UIView new];
+      _lit.userInteractionEnabled = NO;
+      _lit.layer.cornerCurve = kCACornerCurveContinuous;
+      _lit.backgroundColor = Shade(0.08, 0.12, YES);
+      [self insertSubview:_lit atIndex:0];
+      [self setNeedsLayout];
+    }
+    _lit.hidden = !self.highlighted;
+    return;
+  }
+  self.backgroundColor = self.highlighted ? UIColor.systemFillColor : nil;
+}
+- (CGFloat)room:(CGFloat)w {
+  if (Glass()) return MAX(0, w - _indent - (_mark && [_element isKindOfClass:[UIMenu class]] ? 48 : 24));
+  return MAX(0, w - _indent - (_icon ? 48 : 16));
+}
 - (CGSize)sizeThatFits:(CGSize)s {
   CGFloat r = [self room:s.width], h = [_label sizeThatFits:CGSizeMake(r, 0)].height + (_sub ? [_sub sizeThatFits:CGSizeMake(r, 0)].height : 0);
+  if (Glass()) return CGSizeMake(s.width, MAX(kGlassRow, h + 65.0 / 3));
   return CGSizeMake(s.width, MAX(kRow, h + 70.0 / 3));
 }
 - (void)layoutSubviews {
@@ -58,9 +89,16 @@ static CGFloat PX(CGFloat v) { CGFloat k = UIScreen.mainScreen.scale; return rou
   CGSize b = self.bounds.size;
   CGFloat r = [self room:b.width];
   CGSize t = [_label sizeThatFits:CGSizeMake(r, 0)], u = _sub ? [_sub sizeThatFits:CGSizeMake(r, 0)] : CGSizeZero;
-  CGFloat y = PX((b.height - t.height - u.height) / 2);
+  CGFloat y = PX((b.height - t.height - u.height) / 2 - (Glass() ? 1 / 3.0 : 0));
   _label.frame = CGRectMake(_indent, y, r, t.height);
   _sub.frame = CGRectMake(_indent, y + t.height, r, u.height);
+  _lit.frame = CGRectInset(self.bounds, 10, 0);
+  _lit.layer.cornerRadius = MIN(21, b.height / 2);
+  if (Glass()) {  // a submenu's arrow is at the far end, everything else before the text
+    [self place:_mark at:[_element isKindOfClass:[UIMenu class]] ? b.width - 31 : 27.67];
+    [self place:_icon at:_indent - 24];
+    return;
+  }
   [self place:_mark at:18.75];
   [self place:_icon at:b.width - 27.83];
 }
@@ -82,10 +120,13 @@ static CGFloat PX(CGFloat v) { CGFloat k = UIScreen.mainScreen.scale; return rou
 @property(nonatomic, readonly) NSArray<_UIContextMenuCell *> *cells;
 @property(nonatomic, readonly) CGFloat wanted;  // height of all rows
 @property(nonatomic) BOOL shaded;
+@property(nonatomic) CGFloat full;  // height once open; the rows keep their place in a card that is still growing
+@property(nonatomic) BOOL centred;  // they grow from the middle, and not from the top
+@property(nonatomic) CGFloat radius;
 @property(nonatomic) _UIContextMenuCell *opened;  // the row whose submenu is open
 @property(nonatomic, copy) void (^late)(void);  // a deferred element has got its rows
 @end
-@implementation _UIContextMenuView { UIView *_shadow; CAShapeLayer *_hole; UIMenu *_menu; BOOL _isSub, _reversed; }
+@implementation _UIContextMenuView { SIMGlassView *_glass; UIView *_shadow; CAShapeLayer *_hole; UIMenu *_menu; BOOL _isSub, _reversed; }
 - (instancetype)initWithMenu:(UIMenu *)m submenu:(BOOL)sub reversed:(BOOL)reversed late:(void (^)(void))late {
   if ((self = [super initWithFrame:CGRectZero])) {
     _menu = m; _isSub = sub; _reversed = reversed; _late = [late copy];
@@ -104,7 +145,11 @@ static CGFloat PX(CGFloat v) { CGFloat k = UIScreen.mainScreen.scale; return rou
     _list = [UIScrollView new];
     _list.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
     [_card addSubview:_list];
-    [self addSubview:_shadow];
+    _radius = Radius();
+    if (Glass()) {
+      _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_FROSTED];
+      [self addSubview:_glass];
+    } else [self addSubview:_shadow];
     [self addSubview:_card];
     [self simFill];
   }
@@ -115,13 +160,8 @@ static CGFloat PX(CGFloat v) { CGFloat k = UIScreen.mainScreen.scale; return rou
 // Disabled rows and gaps take touches and do nothing.
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e {}
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e {}
-- (void)simMaterial { SIMSetMaterial(_card.layer, SR_MATERIAL_REGULAR, self.traitCollection, YES); }
+- (void)simMaterial { if (!_glass)  SIMSetMaterial(_card.layer, SR_MATERIAL_REGULAR, self.traitCollection, YES); }
 - (void)setShaded:(BOOL)s { _shaded = s; _shadow.hidden = !s; }
-static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
-  return [UIColor colorWithDynamicProvider:^UIColor *(UITraitCollection *t) {
-    return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithWhite:whiteInDark ? 1 : 0 alpha:dark] : [UIColor colorWithWhite:0 alpha:light];
-  }];
-}
 - (void)collect:(UIMenu *)m into:(NSMutableArray<NSMutableArray *> *)groups {
   for (UIMenuElement *e in m.children) {
     NSArray *es = @[ e ];
@@ -153,9 +193,14 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   if (_menu.title.length && !_isSub) [groups.lastObject addObject:_menu.title];
   [self collect:_menu into:groups];
   [groups filterUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSArray *g, NSDictionary *x) { return g.count > 0; }]];
-  BOOL marks = _isSub;
+  const BOOL glass = Glass();
+  BOOL marks = _isSub, icons = NO, checks = NO;
   for (NSArray *g in groups)
-    for (id e in g) marks |= [e isKindOfClass:[UIMenu class]] || ([e isKindOfClass:[UIAction class]] && ((UIAction *)e).state != UIMenuElementStateOff);
+    for (id e in g) {
+      icons |= [e isKindOfClass:[UIMenuElement class]] && ((UIMenuElement *)e).image;
+      checks |= [e isKindOfClass:[UIAction class]] && ((UIAction *)e).state != UIMenuElementStateOff;
+      marks |= [e isKindOfClass:[UIMenu class]] || ([e isKindOfClass:[UIAction class]] && ((UIAction *)e).state != UIMenuElementStateOff);
+    }
   if (_reversed) {
     groups = [[groups.reverseObjectEnumerator allObjects] mutableCopy];
     for (NSUInteger i = 0; i < groups.count; i++) {  // a title stays above its rows
@@ -165,28 +210,33 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
     }
   }
   NSMutableArray *cells = [NSMutableArray new];
-  CGFloat y = 0, indent = marks ? 32 : 16;
+  CGFloat y = 0, indent = marks ? 32 : 16, side = 16;
+  if (glass) { y = kGlassEnd; side = 24; indent = icons ? (checks ? 82 : 64) : checks ? 43 : 24; }  // icons beside check marks are a guess
   const CGFloat hair = 1 / UIScreen.mainScreen.scale;
   UIColor *line = Shade(0.26, 0.29, YES), *gap = Shade(0.08, 0.16, NO);
 #define BAND(h, c) { UIView *l = [UIView new]; l.userInteractionEnabled = NO; l.backgroundColor = c; l.frame = CGRectMake(0, y, kWidth, h); [_list addSubview:l]; y += h; }
+  // A thin line with space around it takes the place of the bands on glass.
+#define INSET { UIView *l = [UIView new]; l.userInteractionEnabled = NO; l.backgroundColor = Shade(0.08, 0.08, YES); l.frame = CGRectMake(24, y + 10, kWidth - 48, 1); [_list addSubview:l]; y += kGlassGap; }
   if (_isSub) {
-    _UIContextMenuCell *c = [[_UIContextMenuCell alloc] initWithElement:_menu header:YES indent:indent];
-    c.frame = CGRectMake(0, 0, kWidth, [c sizeThatFits:CGSizeMake(kWidth, 0)].height);
+    _UIContextMenuCell *c = [[_UIContextMenuCell alloc] initWithElement:_menu header:YES indent:glass ? (_menu.image ? 64 : 24) : indent];
+    c.frame = CGRectMake(0, y, kWidth, [c sizeThatFits:CGSizeMake(kWidth, 0)].height);
     [_list addSubview:c]; [cells addObject:c];
-    y = c.frame.size.height;
-    if (groups.count) BAND(hair, line)
+    y = CGRectGetMaxY(c.frame);
+    if (glass) { INSET y -= 1; }
+    else if (groups.count) BAND(hair, line)
   }
   for (NSArray *g in groups) {
-    if (g != groups.firstObject) BAND(kGroupGap, gap)
+    if (g != groups.firstObject && glass) INSET
+    else if (g != groups.firstObject) BAND(kGroupGap, gap)
     BOOL first = YES;
     for (id e in g) {
-      if (!first) BAND(hair, line)
+      if (!first && !glass) BAND(hair, line)
       first = NO;
       if ([e isKindOfClass:[NSString class]]) {  // a guess
         UILabel *t = [UILabel new];
         t.text = e; t.font = [UIFont preferredFontForTextStyle:UIFontTextStyleCaption1]; t.textColor = UIColor.secondaryLabelColor; t.numberOfLines = 0;
-        CGFloat h = [t sizeThatFits:CGSizeMake(kWidth - 32, 0)].height;
-        t.frame = CGRectMake(16, y + 8, kWidth - 32, h);
+        CGFloat h = [t sizeThatFits:CGSizeMake(kWidth - 2 * side, 0)].height;
+        t.frame = CGRectMake(side, y + 8, kWidth - 2 * side, h);
         [_list addSubview:t];
         y += h + 16;
         continue;
@@ -199,6 +249,8 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
     }
   }
 #undef BAND
+#undef INSET
+  if (glass) y += kGlassEnd;
   _cells = cells;
   _wanted = y;
   _list.contentSize = CGSizeMake(kWidth, y);
@@ -207,8 +259,15 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   [super layoutSubviews];
   CGRect b = self.bounds;
   _shadow.frame = _card.frame = b;
-  _list.frame = CGRectMake(0, 0, kWidth, b.size.height);
-  _list.scrollEnabled = _wanted > b.size.height + 0.5;
+  CGFloat h = _full > 0 ? _full : b.size.height;
+  _list.frame = _centred ? CGRectMake((b.size.width - kWidth) / 2, (b.size.height - h) / 2, kWidth, h) : CGRectMake(0, 0, kWidth, h);
+  _list.scrollEnabled = _wanted > h + 0.5;
+  if (_glass) {
+    _glass.frame = b;
+    _glass.radius = _card.layer.cornerRadius = MIN(_radius, MIN(b.size.width, b.size.height) / 2);
+    [_glass layoutIfNeeded];
+    return;
+  }
   UIBezierPath *shape = [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:kRadius], *hole = [UIBezierPath bezierPathWithRect:CGRectInset(b, -400, -400)];
   _shadow.layer.shadowPath = [UIBezierPath bezierPathWithRect:CGRectInset(b, -44.4, -44.4)].CGPath;
   [hole appendPath:shape];
@@ -221,7 +280,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   CGPoint _origin;       // of the main menu
   CGPoint _firstTouch;
   BOOL _tracking, _moved, _shut, _reversed;
-  UIView *_backdrop, *_dim, *_held, *_copyOf;
+  UIView *_backdrop, *_dim, *_held, *_copyOf, *_covered;  // _covered: what the menu grew out of and lies over
   CGRect _anchor;
 }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -264,7 +323,8 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
   CGRect a = self.area, f = v.frame;
   CGFloat h = MIN(v.wanted, a.size.height), bottom = CGRectGetMaxY(f);
   f.size.height = h;
-  f.origin.y = v.layer.anchorPoint.y > 0.5 ? bottom - h : MAX(CGRectGetMinY(a), MIN(f.origin.y, CGRectGetMaxY(a) - h));
+  v.full = 0;
+  f.origin.y = (Glass() ? _reversed : v.layer.anchorPoint.y > 0.5) ? bottom - h : MAX(CGRectGetMinY(a), MIN(f.origin.y, CGRectGetMaxY(a) - h));
   v.frame = f;
 }
 - (void)setMenu:(UIMenu *)m {
@@ -302,11 +362,43 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   Spring(^{ v.transform = CGAffineTransformIdentity; }, nil);
   [UIView animateWithDuration:0.12 animations:^{ v.card.alpha = 1; }];
 }
+// On glass a card grows out of a small round drop in what it covers, drifts a little too far and settles.
+- (void)grow:(_UIContextMenuView *)v frame:(CGRect)f from:(CGRect)r {
+  CGFloat d = MIN(MIN(r.size.width, r.size.height), 44);
+  [UIView performWithoutAnimation:^{
+    v.full = f.size.height; v.centred = YES;
+    v.frame = CGRectMake(CGRectGetMidX(r) - d / 2, CGRectGetMidY(r) - d / 2, d, d);
+    [self addSubview:v];
+    [self->_open addObject:v];
+    [v layoutIfNeeded];
+    v.list.alpha = 0;
+    self->_covered.alpha = 0;
+  }];
+  UISpringTimingParameters *p = [[UISpringTimingParameters alloc] initWithMass:1 stiffness:320 damping:27 initialVelocity:CGVectorMake(0, 0)];
+  UIViewPropertyAnimator *a = [[UIViewPropertyAnimator alloc] initWithDuration:0 timingParameters:p];
+  [a addAnimations:^{ v.frame = f; [v layoutIfNeeded]; }];
+  [a startAnimation];
+  [UIView animateWithDuration:0.18 delay:0.04 options:0 animations:^{ v.list.alpha = 1; } completion:nil];
+}
+// The card lies over the control, with one side and the top or bottom in the same place.
+- (void)openOver:(UIView *)control reversible:(BOOL)reversible {
+  CGRect r = [control convertRect:control.bounds toView:self.window], a = self.area;
+  _UIContextMenuView *v = [self make:_menu submenu:NO];
+  CGFloat below = CGRectGetMaxY(a) - CGRectGetMinY(r), above = CGRectGetMaxY(r) - CGRectGetMinY(a);
+  BOOL down = v.wanted <= below || below >= above;
+  if (!down && reversible) { _reversed = YES; v = [self make:_menu submenu:NO]; }
+  CGFloat h = MIN(v.wanted, down ? below : above), x = CGRectGetMidX(r) > CGRectGetMidX(a) ? CGRectGetMaxX(r) - kWidth : CGRectGetMinX(r);
+  x = MAX(CGRectGetMinX(a), MIN(x, CGRectGetMaxX(a) - kWidth));
+  _anchor = r;
+  _covered = control;
+  [self grow:v frame:CGRectMake(PX(x), PX(down ? CGRectGetMinY(r) : CGRectGetMaxY(r) - h), kWidth, h) from:r];
+}
 - (void)openFrom:(UIView *)control title:(CGRect)title gap:(CGFloat)gap reversible:(BOOL)reversible {
   UIWindow *w = control.window;
   _source = control;
   self.frame = w.bounds;
   [w addSubview:self];
+  if (Glass()) { [self openOver:control reversible:reversible]; return; }
   CGRect r = [control convertRect:control.bounds toView:w], a = self.area;
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMaxY(r) - gap, above = CGRectGetMinY(r) - gap - CGRectGetMinY(a);
@@ -342,14 +434,14 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
     if (path && copy) { CAShapeLayer *m = [CAShapeLayer new]; m.path = path.CGPath; copy.layer.mask = m; }
     CALayer *l = self->_held.layer;
     l.shadowPath = (p.parameters.shadowPath ?: path ?: [UIBezierPath bezierPathWithRoundedRect:self->_held.bounds cornerRadius:radius]).CGPath;
-    l.shadowRadius = 13; l.shadowOffset = CGSizeZero; l.shadowOpacity = 0;
+    l.shadowRadius = Glass() ? 20 : 13; l.shadowOffset = CGSizeZero; l.shadowOpacity = 0;
     from.alpha = 0;
     self->_backdrop = [[UIView alloc] initWithFrame:w.bounds];
     self->_backdrop.backgroundColor = UIColor.systemBackgroundColor;
     UIView *still = [w snapshotViewAfterScreenUpdates:YES];
     [self->_backdrop addSubview:still];
     self->_dim = [[UIView alloc] initWithFrame:w.bounds];
-    self->_dim.backgroundColor = [UIColor colorWithRed:24 / 255.0 green:19 / 255.0 blue:42 / 255.0 alpha:0.212];
+    self->_dim.backgroundColor = Glass() ? [UIColor colorWithWhite:0 alpha:0.2] : [UIColor colorWithRed:24 / 255.0 green:19 / 255.0 blue:42 / 255.0 alpha:0.212];
     self->_dim.alpha = 0;
     self->_backdrop.userInteractionEnabled = self->_dim.userInteractionEnabled = self->_held.userInteractionEnabled = NO;
     [self addSubview:self->_backdrop];
@@ -381,9 +473,11 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   _anchor = r;
   [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
     self->_dim.alpha = 1;
-    self->_backdrop.subviews.firstObject.transform = CGAffineTransformMakeScale(0.955, 0.955);
-    sr_layer_set_number(self->_backdrop.subviews.firstObject.layer.srLayer, SR_BLUR_RADIUS, 10);
-    self->_held.layer.shadowOpacity = 0.36;
+    if (!Glass()) {  // on iOS 27 the screen behind only gets darker
+      self->_backdrop.subviews.firstObject.transform = CGAffineTransformMakeScale(0.955, 0.955);
+      sr_layer_set_number(self->_backdrop.subviews.firstObject.layer.srLayer, SR_BLUR_RADIUS, 10);
+    }
+    self->_held.layer.shadowOpacity = Glass() ? 0.3 : 0.36;
   } completion:nil];
   [UIView animateWithDuration:0.25 delay:0 options:UIViewAnimationOptionCurveEaseOut animations:^{
     self->_held.center = CGPointMake(cx, cy);
@@ -392,6 +486,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   } completion:nil];
   if (!v) return;
   CGFloat x = MAX(CGRectGetMinX(a), MIN(cx - kWidth / 2, CGRectGetMaxX(a) - kWidth)), y = down ? cy + ph / 2 + kPreviewGap : cy - ph / 2 - kPreviewGap - mh;
+  if (Glass()) { [self grow:v frame:CGRectMake(PX(x), PX(y), kWidth, mh) from:CGRectMake(cx - 22, down ? cy + ph / 2 - 44 : cy - ph / 2, 44, 44)]; return; }
   [self show:v frame:CGRectMake(PX(x), PX(y), kWidth, mh) from:CGPointMake(cx, down ? y : CGRectGetMaxY(self.bounds))];
 }
 
@@ -399,17 +494,18 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
 - (void)openSubmenu:(_UIContextMenuCell *)c {
   _UIContextMenuView *under = _open.lastObject, *v = [self make:(UIMenu *)c.element submenu:YES];
   CGRect a = CGRectInset(self.area, 0, kEdge), row = [c convertRect:c.bounds toView:self];
-  CGFloat h = MIN(v.wanted, a.size.height), y = MAX(CGRectGetMinY(a), MIN(row.origin.y - 16.2, CGRectGetMaxY(a) - h));
+  CGFloat h = MIN(v.wanted, a.size.height), y = MAX(CGRectGetMinY(a), MIN(row.origin.y - (Glass() ? 50 / 3.0 : 16.2), CGRectGetMaxY(a) - h));
   v.shaded = YES;
   under.opened = c;
   [_open addObject:v];
+  if (Glass()) v.full = h;
   [UIView performWithoutAnimation:^{ v.frame = row; [self addSubview:v]; [v layoutIfNeeded]; }];
   under.userInteractionEnabled = NO;
   Spring(^{
     v.frame = CGRectMake(row.origin.x, y, kWidth, h);
     [v layoutIfNeeded];
     under.list.alpha = 0.5;
-    [self sink:under to:0.967];
+    [self sink:under to:Glass() ? 0.97 : 0.967];
   }, nil);
 }
 // Shrinks towards the top left corner, whichever point the card grew out of.
@@ -471,9 +567,19 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
     if (self.closed) self.closed();
     self.chosen = nil; self.closing = nil; self.closed = nil; self.previewTapped = nil;
   };
+  if (_covered) {  // back into the control, which shows again half way
+    UIView *under = _covered;
+    CGFloat d = MIN(MIN(_anchor.size.width, _anchor.size.height), 44);
+    CGRect to = CGRectMake(CGRectGetMidX(_anchor) - d / 2, CGRectGetMidY(_anchor) - d / 2, d, d);
+    [UIView animateWithDuration:0.1 animations:^{ for (_UIContextMenuView *v in self->_open) v.list.alpha = 0; }];
+    [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
+      for (_UIContextMenuView *v in self->_open) { v.transform = CGAffineTransformIdentity; v.centred = YES; v.frame = to; [v layoutIfNeeded]; }
+    } completion:^(BOOL f) { under.alpha = 1; gone(); }];
+    return;
+  }
   // The card falls back into where it came from in 0.15 s; a held view takes 0.25 s.
   [UIView animateWithDuration:0.17 delay:0 options:UIViewAnimationOptionCurveEaseIn animations:^{
-    for (_UIContextMenuView *v in self->_open) { v.transform = CGAffineTransformMakeScale(0.35, 0.35); v.card.alpha = 0; v.alpha = 0; }
+    for (_UIContextMenuView *v in self->_open) { v.transform = CGAffineTransformMakeScale(0.35, 0.35); v.card.alpha = 0; if (!Glass()) v.alpha = 0; }
   } completion:^(BOOL f) { if (!self->_held) gone(); }];
   if (!_held) return;
   [UIView animateWithDuration:0.12 animations:^{
