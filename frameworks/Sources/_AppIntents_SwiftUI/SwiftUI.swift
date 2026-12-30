@@ -43,3 +43,9 @@ extension EnvironmentValues { public var siriTipViewStyle: SiriTipViewStyle { ge
 extension View { public func siriTipViewStyle(_ style: SiriTipViewStyle) -> some View { environment(\.siriTipViewStyle, style) } }
 /// Opens the app's page in Shortcuts, which isn't here
 public struct ShortcutsLink: View { let action: () -> Void; public init(action: @escaping () -> Void = {}) { self.action = action }; public var body: some View { Button(action: action) { Label("Shortcuts", systemImage: "square.2.layers.3d") }.buttonStyle(.bordered) } }
+public struct ShortcutsLinkStyle: Hashable, Sendable {
+  let name: String
+  public static let automatic = Self(name: "automatic"), automaticOutline = Self(name: "automaticOutline"), light = Self(name: "light"), lightOutline = Self(name: "lightOutline"), dark = Self(name: "dark"), darkOutline = Self(name: "darkOutline")
+}
+/// Accepted, but the button keeps its look.
+extension View { public func shortcutsLinkStyle(_ style: ShortcutsLinkStyle) -> some View { self } }

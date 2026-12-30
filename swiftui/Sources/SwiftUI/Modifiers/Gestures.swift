@@ -252,9 +252,15 @@ extension View {
     @_spi(Host) public func _recognizer(_ token: AnyObject, isEnabled: Bool) -> some View { interactive { if isEnabled, $0.isEnabled { $0.recognizer = token } } }
 }
 extension ViewHost {
-    /// The gesture recognizers whose views are under a finger, inner ones first, with the frames of these views.
-    @_spi(Host) public func recognizers(at point: CGPoint) -> [(token: AnyObject, frame: CGRect)] {
-        (update().hitTest(point) ?? []).compactMap { hit in hit.interaction.recognizer.flatMap { token in place(ofRecognizer: token).map { (token, $0) } } }
+    /// The gesture recognizers whose views are under a finger, inner ones first, with the frames of these views, and whether a view further
+    /// inside, such as a button, takes taps.
+    @_spi(Host) public func recognizers(at point: CGPoint) -> [(token: AnyObject, frame: CGRect, hasTapInside: Bool)] {
+        var hasTapInside = false
+        return (update().hitTest(point) ?? []).compactMap { hit in
+            let inside = hasTapInside
+            if hit.interaction.isEnabled, hit.interaction.onTap != nil { hasTapInside = true }
+            return hit.interaction.recognizer.flatMap { token in place(ofRecognizer: token).map { (token, $0, inside) } }
+        }
     }
     /// Where the view of a gesture recognizer is now, in the window.
     @_spi(Host) public func place(ofRecognizer token: AnyObject) -> CGRect? {

@@ -238,6 +238,20 @@ private struct Resizing: View {
         #expect(host.tap(host.element(label: "close")))
         #expect(host.element(label: "Title") != nil && field()[1] > 790)
     }
+    @Test func hiddenTabsAreLeftOut() {
+        struct Page: View {
+            @State private var tab = 2
+            @Environment(\.appearsActive) private var isActive
+            var body: some View {
+                TabView(selection: $tab) {
+                    Tab("Home", systemImage: "house", value: 1) { Text("Home page") }.hidden()
+                    Tab("Library", systemImage: "books.vertical", value: 2) { Text(isActive ? "Library page" : "Asleep") }.hidden(false).customizationID("library")
+                }
+            }
+        }
+        let host = glassPhone(Page())
+        #expect(host.control(label: "Home") == nil && host.control(label: "Library") != nil && host.element(label: "Library page") != nil)
+    }
     @Test func searchTabTurnsTheBarIntoAField() {
         struct Page: View {
             @State private var query = ""

@@ -372,6 +372,7 @@ enum AssetSymbols {
         }
         var result = words.joined()
         if let first = result.first, first.isNumber { result = "_" + result }
-        return reserved.contains(result) ? "`\(result)`" : result
+        return quoted(result)
     }
+    static func quoted(_ name: String) -> String { reserved.contains(name) ? "`\(name)`" : name }
 }

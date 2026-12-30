@@ -222,8 +222,7 @@ extension AttributeScopes {
     }
 }
 extension AttributeDynamicLookup {
-    // UIKit has attributes of the same names, which win where both are imported and the type doesn't tell.
-    @_disfavoredOverload
+    // UIKit has attributes of the same names. These win where both are visible and the type doesn't tell.
     public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.SwiftUIAttributes, T>) -> T { self[T.self] }
 }
 extension Text {

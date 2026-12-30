@@ -33,3 +33,16 @@ extension CGFloat {
 /// A formatter of the app that reads text its own way. Foundation for Linux has no getObjectValue(_:for:…) to override, so
 /// simrewrite turns that override into this.
 public protocol _TextReading: Formatter { func _read(_ text: String) -> Any? }
+extension Formatter {
+  /// What `super.getObjectValue(…)` does in such an override.
+  @discardableResult
+  public func _readAsSuper(_ object: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for text: String, errorDescription: AutoreleasingUnsafeMutablePointer<NSString?>?) -> Bool {
+    let value: AnyObject? = (self as? NumberFormatter)?.number(from: text) ?? (self as? DateFormatter)?.date(from: text).map { $0 as NSDate }
+    guard let value else { errorDescription?.pointee = "The value is invalid."; return false }
+    object?.pointee = value; return true
+  }
+  public func _readAsSuper(_ object: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for text: String, range: UnsafeMutablePointer<NSRange>?) throws {
+    guard _readAsSuper(object, for: text, errorDescription: nil) else { throw CocoaError(.formatting) }
+    range?.pointee = NSRange(location: 0, length: text.utf16.count)
+  }
+}
