@@ -22,6 +22,7 @@ extension Split {
     override var label: String { "split, " + super.label }
     override func greet(_ name: String) -> String { super.greet(name) + "?" }
     override var preferredStatusBarStyle: UIStatusBarStyle { .lightContent }
+    override func shouldPerformSegue(withIdentifier _: String, sender _: Any?) -> Bool { false }
 }
 
 @main struct Test {
@@ -33,6 +34,7 @@ extension Split {
         precondition(all.map { $0.greet("x") } == ["hello x", "hello x!", "hello x"])
         let split = Split(), any: UIViewController = split
         precondition(any.label == "split, base, controller" && any.greet("x") == "hello x?" && any.preferredStatusBarStyle == .lightContent)
+        precondition(!any.shouldPerformSegue(withIdentifier: "a", sender: nil) && other.shouldPerformSegue(withIdentifier: "a", sender: nil))
         print("extension-overrides: all passed")
     }
 }

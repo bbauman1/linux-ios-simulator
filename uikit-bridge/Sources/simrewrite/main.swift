@@ -213,12 +213,20 @@ final class Collector: SyntaxVisitor {
         if !types[key, default: TypeInfo()].names.insert(swiftName(base, l)).inserted { types[key]!.overloaded.insert(swiftName(base, l)) }
         if isOverride(n.modifiers), extensionAround(n) != nil { types[key]!.replacedInExtension.insert(swiftName(base, l)) }
         if isOverride(n.modifiers), let e = extensionAround(n) {
-            let arguments = n.signature.parameterClause.parameters.map { p -> String in
+            // A parameter that the app leaves nameless gets a name here, as it's passed on.
+            var signature = n.signature
+            signature.parameterClause.parameters = FunctionParameterListSyntax(signature.parameterClause.parameters.enumerated().map { i, p in
+                guard (p.secondName ?? p.firstName).text == "_" else { return p }
+                var named = p
+                named.firstName = .identifier(p.firstName.text, trailingTrivia: .space); named.secondName = .identifier("_sim\(i)")
+                return named
+            })
+            let arguments = signature.parameterClause.parameters.map { p -> String in
                 let name = (p.secondName ?? p.firstName).text, type = p.type.trimmedDescription
                 return (p.firstName.text == "_" ? "" : p.firstName.text + ": ") + (type.hasPrefix("inout ") ? "&" : "") + name + (type.contains("@autoclosure") ? "()" : "")
             }
             let effects = n.signature.effectSpecifiers, call = (effects?.throwsClause != nil ? "try " : "") + (effects?.asyncSpecifier != nil ? "await " : "")
-            let head = n.name.trimmedDescription + (n.genericParameterClause?.trimmedDescription ?? "") + n.signature.trimmedDescription + " " + (n.genericWhereClause?.trimmedDescription ?? "")
+            let head = n.name.trimmedDescription + (n.genericParameterClause?.trimmedDescription ?? "") + signature.trimmedDescription + " " + (n.genericWhereClause?.trimmedDescription ?? "")
             if effects?.asyncSpecifier == nil, effects?.throwsClause == nil {
                 let given = arguments.enumerated().map { i, a in a.contains(": ") ? a.components(separatedBy: ": ")[0] + ": a(\(i))" : "a(\(i))" }.joined(separator: ", ")
                 let r = n.signature.returnClause?.type.trimmedDescription ?? "Void", returns = r != "Void" && r != "()"

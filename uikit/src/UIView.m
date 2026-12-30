@@ -395,6 +395,7 @@ static __weak UIView *gWantsFocus;
 - (CGRect)alignmentRectForFrame:(CGRect)f { return UIEdgeInsetsInsetRect(f, self.alignmentRectInsets); }
 - (CGRect)frameForAlignmentRect:(CGRect)r { UIEdgeInsets i = self.alignmentRectInsets; return UIEdgeInsetsInsetRect(r, UIEdgeInsetsMake(-i.top, -i.left, -i.bottom, -i.right)); }
 - (UIView *)viewForFirstBaselineLayout { return self; }
+- (UIView *)viewForBaselineLayout { return self.viewForLastBaselineLayout; }
 - (UIView *)viewForLastBaselineLayout { return self; }
 // Layout can dirty more layout (a constraint changed in viewDidLayoutSubviews),
 // so repeat until it settles, within reason.

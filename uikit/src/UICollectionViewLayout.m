@@ -152,6 +152,7 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
 - (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)p withOriginalAttributes:(UICollectionViewLayoutAttributes *)o { return NO; }
 - (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)p withScrollingVelocity:(CGPoint)v { return p; }
 - (void)registerClass:(Class)c forDecorationViewOfKind:(NSString *)k { _simDecorations[k] = c; }
+- (void)registerNib:(UINib *)n forDecorationViewOfKind:(NSString *)k { _simDecorations[k] = n; }
 - (NSDictionary *)simSideways { return nil; }
 - (BOOL)simTake:(UICollectionViewLayoutAttributes *)p for:(UICollectionViewLayoutAttributes *)o {
   if (![self shouldInvalidateLayoutForPreferredLayoutAttributes:p withOriginalAttributes:o]) return NO;

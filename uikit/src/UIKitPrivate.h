@@ -8,6 +8,7 @@
 // Nothing has focus, so a view or view controller only says what it would like.
 #define SIM_FOCUS(empty) \
   - (NSArray *)preferredFocusEnvironments { return empty; } \
+  - (UIView *)preferredFocusedView { id first = self.preferredFocusEnvironments.firstObject; return [first isKindOfClass:[UIView class]] ? first : nil; } \
   - (void)setNeedsFocusUpdate {} \
   - (void)updateFocusIfNeeded {} \
   - (BOOL)shouldUpdateFocusInContext:(UIFocusUpdateContext *)c { return YES; } \

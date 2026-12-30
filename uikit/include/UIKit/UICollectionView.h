@@ -93,6 +93,7 @@ typedef NS_ENUM(NSInteger, UICollectionUpdateAction) { UICollectionUpdateActionI
 - (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)preferred withOriginalAttributes:(UICollectionViewLayoutAttributes *)original;
 - (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)proposed withScrollingVelocity:(CGPoint)velocity;
 - (void)registerClass:(nullable Class)viewClass forDecorationViewOfKind:(NSString *)kind;
+- (void)registerNib:(nullable UINib *)nib forDecorationViewOfKind:(NSString *)kind;
 - (nullable UICollectionViewLayoutAttributes *)initialLayoutAttributesForAppearingDecorationElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
 - (nullable UICollectionViewLayoutAttributes *)finalLayoutAttributesForDisappearingDecorationElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
 /// Around a change of the view's size, with the old bounds; the second runs inside the animation if there is one.

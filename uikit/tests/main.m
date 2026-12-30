@@ -2927,6 +2927,15 @@ static void TestBackTitles(void) {
   if (_asks > 0) { _asks--; [self setNeedsLayout]; }
 }
 @end
+// A storyboard gives a bar its colours before the bar has any titles.
+static void TestEarlyBarLook(void) {
+  UINavigationBar *bar = [UINavigationBar new];
+  bar.titleTextAttributes = @{NSForegroundColorAttributeName : UIColor.redColor};
+  bar.largeTitleTextAttributes = bar.titleTextAttributes;
+  bar.items = @[ [[UINavigationItem alloc] initWithTitle:@"Early"] ];
+  CHECK([bar.titleTextAttributes[NSForegroundColorAttributeName] isEqual:UIColor.redColor]);
+  CHECK(bar.preferredFocusedView == nil && [bar viewForBaselineLayout] == bar);
+}
 static void TestRefilling(void) {
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
   w.hidden = NO;
@@ -2980,6 +2989,7 @@ static void TestLongSubtitles(void) {
 static void TestLinks(void) {
   TestLongSubtitles();
     TestMovingMasks();
+    TestEarlyBarLook();
     TestRefilling();
     TestBackTitles();
   TestTimedPaths();
