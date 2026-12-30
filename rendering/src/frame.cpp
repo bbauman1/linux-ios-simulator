@@ -156,11 +156,14 @@ void draw_whole(SkCanvas *canvas, sk_sp<SkPicture> p) {
 // ----------------------------------------------------------------- canvas
 class FrameCanvas final : public SkNWayCanvas {
 public:
-    explicit FrameCanvas(sk_sp<SkSurface> s) : SkNWayCanvas(s->width(), s->height()), surface_(std::move(s)) { start(); }
+    // `fresh`: the pixels from before don't count.
+    explicit FrameCanvas(sk_sp<SkSurface> s, bool fresh = false) : SkNWayCanvas(s->width(), s->height()), surface_(std::move(s)), fresh_(fresh) { start(); }
     void flush() {
         if (layers_) return;  // comes when the layer is complete
         removeAll();
-        if (auto p = recorder_.finishRecordingAsPicture()) play(p);
+        sk_sp<SkPicture> p;
+        { TRACE(finish, "finish the recording"); p = recorder_.finishRecordingAsPicture(); }
+        if (p) play(p);
         start();
     }
     bool in_layer() const { return layers_ > 0; }
@@ -190,7 +193,12 @@ private:
     void play(const sk_sp<SkPicture> &p) {
         SkIRect area = p->cullRect().roundOut();
         if (!area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) return;
-        surface_->notifyContentWillChange(SkSurface::kRetain_ContentChangeMode);  // images taken before keep their pixels
+        {
+        TRACE(pixels, "new pixels");
+        // Images taken before keep their pixels, and the surface gets others.
+        surface_->notifyContentWillChange(fresh_ ? SkSurface::kDiscard_ContentChangeMode : SkSurface::kRetain_ContentChangeMode);
+        fresh_ = false;
+        }
         SkPixmap all;
         // Strips have fixed places, so that the number of cores can't change a pixel.
         constexpr int kStrip = 192;
@@ -352,21 +360,24 @@ private:
     std::vector<Clip> clips_;
     std::vector<Level> levels_;
     int layers_ = 0;
+    bool fresh_;
     bool alone_ = false;  // something in the layer reads pixels
     struct { std::optional<SkRect> bounds; SkPaint paint; uint32_t flags = 0; bool needs_all = false, backdrop = false; SkIRect clip = SkIRect::MakeEmpty(); } outer_;  // `clip`: before it began
     const Level *closing_ = nullptr;
 };
 
 // ------------------------------------------------------------------ frame
-Frame::Frame(sk_sp<SkSurface> s) : canvas_(std::make_unique<FrameCanvas>(std::move(s))) {}
+Frame::Frame(sk_sp<SkSurface> s, bool fresh) : canvas_(std::make_unique<FrameCanvas>(std::move(s), fresh)) {}
 Frame::~Frame() = default;
-std::unique_ptr<Frame> Frame::make(sk_sp<SkSurface> s) { return s ? std::unique_ptr<Frame>(new Frame(std::move(s))) : nullptr; }
+static std::atomic<uint64_t> begun{1};
+std::unique_ptr<Frame> Frame::make(sk_sp<SkSurface> s, bool fresh) { begun++; return s ? std::unique_ptr<Frame>(new Frame(std::move(s), fresh)) : nullptr; }
 std::shared_ptr<void> trace_frame(int width, int height) {
     if (Trace::limit() < 0) return nullptr;
     auto t = std::make_shared<Trace>();
     t->begin("frame, %d x %d", width, height);
     return t;
 }
+uint64_t frames_begun() { return begun; }
 SkCanvas *Frame::canvas() const { return canvas_.get(); }
 void Frame::flush() { drawn_ = 0; canvas_->flush(); }
 void Frame::count() { if (++drawn_ > 50000) flush(); }

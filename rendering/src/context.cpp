@@ -195,17 +195,31 @@ public:
         bool operator==(const Key &o) const { return image == o.image && x == o.x && y == o.y && w == o.w && h == o.h && smooth == o.smooth; }
     };
     // The scaled image, or null the first time, so that images which change size in every frame leave no copies.
-    sk_sp<SkImage> find(const Key &key, const SkImage *full, const SkSamplingOptions &smp) {
+    // An image that moves is at another part of a pixel in every frame. It gets the nearest quarter, which changes `key`.
+    sk_sp<SkImage> find(Key &key, const SkImage *full, const SkSamplingOptions &smp) {
         {
             std::lock_guard<std::mutex> hold(lock);
-            auto e = std::find_if(entries.begin(), entries.end(), [&](const Entry &e) { return e.key == key; });
-            if (e == entries.end()) {
-                entries.push_front({key, nullptr});
-                trim();
-                return nullptr;
+            const uint64_t now = frames_begun();
+            auto seen = [&](const Key &k) {
+                auto e = std::find_if(entries.begin(), entries.end(), [&](const Entry &e) { return e.key == k; });
+                const bool found = e != entries.end();
+                if (found) entries.splice(entries.begin(), entries, e); else entries.push_front({k, nullptr, 0});
+                return found;
+            };
+            const bool known = seen(key);
+            Entry &exact = entries.front();
+            const bool still = known && exact.frame + 3 >= now;  // some screens draw a few pictures of their own per frame
+            exact.frame = now;
+            if (exact.scaled) return exact.scaled;
+            if (!still) {
+                auto quarter = [](float v) { return std::min(std::round(v * 4) / 4, 0.75f); };
+                key.x = quarter(key.x), key.y = quarter(key.y);
+                const bool before = seen(key);
+                Entry &near = entries.front();
+                near.frame = now;
+                if (near.scaled) return near.scaled;
+                if (!before) { trim(); return nullptr; }
             }
-            entries.splice(entries.begin(), entries, e);
-            if (e->scaled) return e->scaled;
         }
         const int w = (int)std::ceil(key.x + key.w), h = (int)std::ceil(key.y + key.h);
         const bool solid = full->isOpaque() && key.x + key.w == w && key.y + key.h == h && key.x == 0 && key.y == 0;
@@ -222,7 +236,7 @@ public:
     }
 
 private:
-    struct Entry { Key key; sk_sp<SkImage> scaled; };
+    struct Entry { Key key; sk_sp<SkImage> scaled; uint64_t frame; };  // the last one it was in
     static size_t size(const Entry &e) { return e.scaled ? (size_t)4 * e.scaled->width() * e.scaled->height() : 0; }
     void trim() {
         while (entries.size() > 500 || (bytes > ((size_t)64 << 20) && entries.size() > 1)) {
@@ -250,7 +264,8 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
         const bool resized = w != image->width() || h != image->height();
         if (resized && w >= 1 && h >= 1 && w * h < 4e6f && !canvas->quickReject(r)) {
             const float left = std::floor(x), top = std::floor(y);
-            if (auto scaled = cache.find({image->uniqueID(), x - left, y - top, w, h, paint.isAntiAlias()}, image, smp)) {
+            ScaledImages::Key key{image->uniqueID(), x - left, y - top, w, h, paint.isAntiAlias()};
+            if (auto scaled = cache.find(key, image, smp)) {
                 canvas->save();
                 canvas->setMatrix(SkMatrix::Translate(left, top));
                 SkPixmap all, part;
