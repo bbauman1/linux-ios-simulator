@@ -62,6 +62,13 @@
    "sha": "e0a7e2b411fcaa96c5e834f8994103b92f11250f",
    "title": "Glass in shadows and across bar edges, touch light by tint, and filters that recolor what is behind",
    "since": 1798643675.8443644
+  },
+  {
+   "pr": 439,
+   "branch": "telegram/sound",
+   "sha": "567d87db54c555e12e6a2e5cf5f6a079f1f60969",
+   "title": "Play the sound of AVSampleBufferAudioRenderer",
+   "since": 1798643741.9536834
   }
  ],
  "refused": {},
