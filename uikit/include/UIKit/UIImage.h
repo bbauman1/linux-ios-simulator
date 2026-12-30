@@ -149,6 +149,8 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 @property(nonatomic, readonly) BOOL allowsImageOutput;
 @end
 @interface UIGraphicsImageRendererFormat : UIGraphicsRendererFormat
++ (instancetype)defaultFormat; // Again, because the Swift version of a class method returns the class that declares it.
++ (instancetype)preferredFormat;
 @property(nonatomic) CGFloat scale;
 @property(nonatomic) BOOL opaque;
 @end

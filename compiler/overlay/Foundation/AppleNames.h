@@ -18,9 +18,8 @@
 typedef NSString *NSErrorUserInfoKey;
 typedef NSString *NSURLResourceKey;
 
-/// The times of one request. Nothing measures them yet: a task's metrics are empty.
-__attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 #if defined(__swift__) && !defined(SIM_C_CORE_FOUNDATION)
+#define SIM_SWIFT_CORE_FOUNDATION 1
 // Headers of an app's Objective-C packages mention Core Foundation's types. Swift sees the Foundation classes that they are.
 typedef NSString *CFStringRef;
 typedef NSMutableString *CFMutableStringRef;
@@ -46,6 +45,9 @@ typedef unsigned int CFStringEncoding;
 /// There is never anything to resume from.
 - (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
 @end
+
+/// The times of one request. Nothing measures them yet: a task's metrics are empty.
+__attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
 @interface NSURLSessionTaskTransactionMetrics : NSObject
 @property(copy, readonly) NSURLRequest *request;
 @property(copy, readonly, nullable) NSURLResponse *response;

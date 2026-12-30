@@ -16,6 +16,8 @@ UIKIT_EXTERN void UIGraphicsAddPDFContextDestinationAtPoint(NSString *name, CGPo
 UIKIT_EXTERN void UIGraphicsSetPDFContextDestinationForRect(NSString *name, CGRect rect);
 
 @interface UIGraphicsPDFRendererFormat : UIGraphicsRendererFormat
++ (instancetype)defaultFormat; // Again, because the Swift version of a class method returns the class that declares it.
++ (instancetype)preferredFormat;
 /// Title, Author, Subject, Keywords and Creator are written; passwords and permissions are not.
 @property(nonatomic, copy) NSDictionary<NSString *, id> *documentInfo;
 @end

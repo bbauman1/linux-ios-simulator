@@ -56,10 +56,29 @@ typedef int32_t SInt32, OSStatus;
 typedef int64_t SInt64;
 typedef double CFTimeInterval, CFAbsoluteTime;
 enum { kCFNotFound = -1 };
+#ifdef SIM_SWIFT_CORE_FOUNDATION
+typedef struct { CFIndex location, length; } CFRange __attribute__((swift_private));  // Swift has its own
+#else
 typedef struct { CFIndex location, length; } CFRange;
+#endif
 CF_INLINE CFRange CFRangeMake(CFIndex l, CFIndex n) { CFRange r = {l, n}; return r; }
 typedef CF_ENUM(CFIndex, CFComparisonResult) { kCFCompareLessThan = -1L, kCFCompareEqualTo = 0, kCFCompareGreaterThan = 1 };
 
+#ifdef SIM_SWIFT_CORE_FOUNDATION
+// Swift reads an app's header. The compiler's Foundation has declared the common types as the Foundation classes that they are
+// (compiler/overlay/Foundation/AppleNames.h), and its functions and constants come from Swift. Only the other types are missing.
+typedef const struct __CFAllocator *CFAllocatorRef;
+typedef NSMutableData *CFMutableDataRef;
+typedef NSMutableArray *CFMutableArrayRef;
+typedef NSMutableDictionary *CFMutableDictionaryRef;
+typedef NSSet *CFSetRef;
+typedef NSMutableSet *CFMutableSetRef;
+typedef NSNull *CFNullRef;
+typedef NSAttributedString *CFAttributedStringRef;
+typedef NSMutableAttributedString *CFMutableAttributedStringRef;
+typedef NSUUID *CFUUIDRef;
+typedef NSLocale *CFLocaleRef;
+#else
 // Functions here follow the naming rules, so ARC converts what goes in and out without bridging casts.
 #pragma clang arc_cf_code_audited begin
 typedef const void SIM_CF(id) *CFTypeRef;
@@ -313,3 +332,4 @@ CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CF
 #include <libkern/OSByteOrder.h>
 #include <CoreFoundation/CFSocket.h>
 #include <CoreFoundation/CFStream.h>
+#endif  // SIM_SWIFT_CORE_FOUNDATION
