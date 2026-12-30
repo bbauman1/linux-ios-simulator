@@ -34,6 +34,13 @@
    "sha": "46c3b2837ecc37af35bc234e123a7adf3f0ed539",
    "title": "Make the values that describe a picture a quarter of the size",
    "since": 1798642814.3398669
+  },
+  {
+   "pr": 424,
+   "branch": "ipad/test-apps",
+   "sha": "b140da7da45aee0563a539e9e3ae1d471bb7136d",
+   "title": "Match iOS 18 on an iPad in SwiftUI and UIKit",
+   "since": 1798643169.771547
   }
  ],
  "refused": {},
