@@ -384,6 +384,11 @@ static void TestScroll(NSString *dir) {
   CHECK(s.contentOffset.y > 500 && s.contentOffset.y < 2160);
   SIMHostAdvance(0.3);
   NEAR(s.contentOffset.y, 500, 0);
+  // Off screen there is no animation to wait for.
+  UIScrollView *early = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  early.contentSize = CGSizeMake(100, 900);
+  [early setContentOffset:CGPointMake(0, 300) animated:YES];
+  NEAR(early.contentOffset.y, 300, 0);
   // Paging.
   UIView *root2 = FreshRoot();
   UIScrollView *pager = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 100, 402, 300)];
