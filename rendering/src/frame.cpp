@@ -575,6 +575,47 @@ sk_sp<SkImage> solid_part(const sk_sp<SkImage> &image, const SkIRect &r) {
 }  // namespace
 
 // ----------------------------------------------------------------- canvas
+namespace {
+// erase: clears what this one leaves out, if there is a way. leaves: whether all of a rectangle in its coordinates stays, if that is known.
+struct Clip { SkM44 matrix; std::function<void(SkCanvas *)> apply, erase; std::function<bool(const SkRect &)> leaves; };
+// What a LiveDrawable draws on right now, as long as nothing has been saved or clipped since.
+struct Reading { const SkCanvas *canvas = nullptr; int saves = 0; const std::vector<Clip> *clips = nullptr; SkBitmap pixels; };
+thread_local const Reading *g_reading = nullptr;
+const Reading *reading(const SkCanvas *c) { return g_reading && g_reading->canvas == c && g_reading->saves == c->getSaveCount() ? g_reading : nullptr; }
+}  // namespace
+bool clip_leaves(SkCanvas *canvas, const SkIRect &r) {
+    const Reading *now = reading(canvas);
+    if (!now || !canvas->getDeviceClipBounds().contains(r)) return false;
+    for (const Clip &c : *now->clips) {
+        const SkMatrix m = c.matrix.asM33();
+        const auto back = m.invert();
+        if (!c.leaves || !m.isScaleTranslate() || !back || !c.leaves(back->mapRect(SkRect::Make(r.makeOutset(1, 1))))) return false;
+    }
+    return true;
+}
+void draw_clipped(SkCanvas *canvas, const SkImage *image, SkIPoint at, const SkPaint *paint) {
+    const auto draw = [&](SkCanvas *c) {
+        c->resetMatrix();
+        c->drawImage(image, (float)at.x(), (float)at.y(), SkSamplingOptions(), paint);
+    };
+    const Reading *now = reading(canvas);
+    SkIRect r = SkIRect::MakePtSize(at, image->dimensions());
+    if (!r.intersect(canvas->getDeviceClipBounds())) return;
+    constexpr int kRows = 64;
+    const int first = r.top() / kRows, count = (r.bottom() + kRows - 1) / kRows - first;
+    if (!now || count < 2 || (int64_t)r.width() * r.height() < 20000) {
+        SkAutoCanvasRestore back(canvas, true);
+        draw(canvas);
+        return;
+    }
+    in_parallel(count, [&](int i) {
+        SkCanvas c(now->pixels, canvas->getBaseProps());
+        c.clipIRect(SkIRect::MakeLTRB(r.left(), (first + i) * kRows, r.right(), (first + i + 1) * kRows));
+        for (const Clip &clip : *now->clips) c.setMatrix(clip.matrix), clip.apply(&c);
+        draw(&c);
+    });
+}
+
 class FrameCanvas final : public SkNWayCanvas {
 public:
     // `fresh`: the pixels from before don't count.
@@ -598,7 +639,6 @@ public:
 
 private:
     using Base = SkNWayCanvas;
-    struct Clip { SkM44 matrix; std::function<void(SkCanvas *)> apply, erase; };  // erase: clears what this one leaves out, if there is a way
     struct Level { SkM44 matrix; size_t clips; bool layer, fades = false; };
 
     // ---- the state, to go on with it on another canvas
@@ -834,7 +874,9 @@ private:
             SkCanvas c(pixels, props);
             for (const Clip &clip : r.clips) c.setMatrix(clip.matrix), clip.apply(&c);
             c.setMatrix(r.matrix);
+            const Reading here{&c, c.getSaveCount(), &r.clips, pixels}, *before = std::exchange(g_reading, &here);
             r.what->draw(&c);
+            g_reading = before;
             g_exact_pictures = was;
             if (trace.on()) trace.reading += (Trace::Clock::now() - began).count();
         };
@@ -994,7 +1036,14 @@ private:
         if (!own || !surface_->peekPixels(&from) || !own->peekPixels(&to)) return;
         if (SkIRect part = area; part.intersect(from.bounds())) {
             SkPixmap piece;
-            if (from.extractSubset(&piece, part)) piece.readPixels(to.info(), to.writable_addr(), to.rowBytes(), std::min(area.left() - part.left(), 0), std::min(area.top() - part.top(), 0));
+            if (from.extractSubset(&piece, part) && to.extractSubset(&to, part.makeOffset(-area.topLeft()))) {
+                constexpr int kRows = 64;
+                in_parallel((part.height() + kRows - 1) / kRows, [&](int i) {
+                    SkPixmap a, b;
+                    const SkIRect rows = SkIRect::MakeLTRB(0, i * kRows, part.width(), std::min(part.height(), (i + 1) * kRows));
+                    if (piece.extractSubset(&a, rows) && to.extractSubset(&b, rows)) a.readPixels(b);
+                });
+            }
         }
         FrameCanvas inside(own, false, false);
         inside.translate(-(float)area.left(), -(float)area.top());
@@ -1006,8 +1055,11 @@ private:
         if (!shaded) return;
         SkPaint paint = outer_.paint;
         paint.setImageFilter(nullptr);
-        c->setMatrix(SkM44());
-        c->drawImage(shaded, (float)where.x(), (float)where.y(), SkSamplingOptions(), &paint);
+        SkBitmap pixels;
+        pixels.installPixels(from);
+        const Reading here{c, c->getSaveCount(), &clips_, pixels}, *before = std::exchange(g_reading, &here);
+        draw_clipped(c, shaded.get(), where, &paint);
+        g_reading = before;
     }
     void end_layer(const SkM44 &matrix, bool backdrop) {
         removeAll();
@@ -1266,7 +1318,7 @@ private:
         end_layer(level.matrix, outer_.backdrop);
         closing_ = nullptr;
     }
-    void add(std::function<void(SkCanvas *)> apply, std::function<void(SkCanvas *)> erase = nullptr) { clips_.push_back({this->getLocalToDevice(), std::move(apply), std::move(erase)}); }
+    void add(std::function<void(SkCanvas *)> apply, std::function<void(SkCanvas *)> erase = nullptr, std::function<bool(const SkRect &)> leaves = nullptr) { clips_.push_back({this->getLocalToDevice(), std::move(apply), std::move(erase), std::move(leaves)}); }
     template <class Shape> void add_shape(void (SkCanvas::*clip)(const Shape &, SkClipOp, bool), const Shape &shape, SkClipOp op, bool soft) {
         add([=](SkCanvas *c) { (c->*clip)(shape, op, soft); }, [=](SkCanvas *c) {
             SkPaint clear;
@@ -1282,6 +1334,10 @@ private:
                 clear.setAntiAlias(soft);
                 c->drawPath(path, clear);
             }
+        }, [=](const SkRect &r) {
+            if (op != SkClipOp::kIntersect) return false;
+            if constexpr (std::is_same_v<Shape, SkPath>) return !shape.isInverseFillType() && shape.conservativelyContainsRect(r);
+            else return shape.contains(r);
         });
     }
     void onClipRect(const SkRect &r, SkClipOp op, ClipEdgeStyle e) override { add_shape(&SkCanvas::clipRect, r, op, e == kSoft_ClipEdgeStyle); Base::onClipRect(r, op, e); }
