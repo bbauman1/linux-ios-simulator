@@ -57,6 +57,9 @@ public final class Planner {
     private var closures: [Key: [Key]] = [:]
     private var plan: BuildPlan
     private var claimedOutputs: Set<String> = []
+    /// Targets that others depend on, such as an app with its unit tests.
+    private var usedTargets: Set<String> = []
+    private let notes: SourceNotes
     private var diagnostics: Diagnostics { graph.diagnostics }
 
     public init(graph: BuildGraph, load: LoadOptions, options: PlanOptions) {
@@ -66,6 +69,7 @@ public final class Planner {
         simulatorModules = Self.swiftModules(in: load.toolchain.moduleSearchPaths)
         locations = load.locations
         configuration = load.context.configuration
+        notes = SourceNotes(file: load.locations.intermediates.appending(path: "source-notes.json"), reader: options.tool)
         plan = BuildPlan(configuration: configuration, productsDirectory: load.locations.products(configuration))
     }
 
@@ -78,10 +82,13 @@ public final class Planner {
             if foreign.count == roots.count { diagnostics.error(message) } else { diagnostics.warn(message) }
         }
         let roots = roots.filter { !foreign.contains($0) }
-        for target in try graph.closure(of: roots) {
+        let targets = try graph.closure(of: roots)
+        usedTargets = Set(targets.flatMap { $0.dependencies.map(\.id) })
+        for target in targets {
             if target.kind == .macro || target.kind == .unsupported { continue }
             try planOnce(target, host: false)
         }
+        notes.save()
         plan.diagnostics = diagnostics.all
         // A newer simbuild may write something else, so its own steps run again.
         for index in plan.tasks.indices where plan.tasks[index].command.first == options.tool {
@@ -300,7 +307,7 @@ public final class Planner {
         let dependencyKeys = closure(of: key)
         if !key.host {
             output.extraModules = dependencyKeys.reduce(into: []) { $0.formUnion(outputs[$1]?.extraModules ?? []) }
-            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { readText($0).map { ImportReport.requires(name, $0) } ?? false }) {
+            for name in toolchain.modulePathsWhenImported.keys where !isLinuxPackage(target) && swift.contains(where: { notes.isTrue("requires " + name, about: $0) { ImportReport.requires(name, $0) } }) {
                 output.extraModules.insert(name)
             }
         }
@@ -328,7 +335,7 @@ public final class Planner {
             let result = try planSwift(target, layout, host: key.host, extraModules: output.extraModules, sources: swift, inputs: interface,
                                        clangFlags: clangFlags, macros: macros, hasClang: !clang.isEmpty, hasModule: headers.hasModule)
             output.objects += result.objects
-            output.interface.append(result.module)
+            if let module = result.module { output.interface.append(module) }
             swiftHeader = result.header
         }
         for source in clang {
@@ -533,7 +540,7 @@ public final class Planner {
 
     private func planSwift(_ target: BuildTarget, _ layout: Layout, host: Bool, extraModules: Set<String>, sources: [String], inputs: [String],
                            clangFlags: [String], macros: [(executable: String, module: String)],
-                           hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String, header: String?) {
+                           hasClang: Bool, hasModule: Bool) throws -> (objects: [String], module: String?, header: String?) {
         let settings = target.settings
         let folder = layout.intermediates.appending(path: "Swift")
         let module = layout.modules.appending(path: target.moduleName + ".swiftmodule")
@@ -560,15 +567,20 @@ public final class Planner {
         let outputMap = try write(jsonText(map) + "\n", folder.appending(path: "output-file-map.json"))
         let list = try responseFile(sources, folder.appending(path: "sources.rsp"))
 
+        // Writing the module means checking the interfaces of all files again, which takes most of the time after a small change to a
+        // large app. Nobody imports an app, except its tests. With full debug information the compiler would still write one.
+        let needsModule = ![.application, .appExtension, .unitTestBundle, .uiTestBundle].contains(target.kind)
+            || usedTargets.contains(target.id) || (toolchain.objcInterop && !host)
         var arguments = [
-            "-module-name", target.moduleName, "-c", "-emit-module", "-emit-module-path", module,
+            "-module-name", target.moduleName, "-c",
             "-output-file-map", outputMap, "-swift-version", swiftLanguageMode(settings.string("SWIFT_VERSION")),
-            optimization, "-g", "-j", "4",
+            optimization, needsModule ? "-g" : "-gline-tables-only", "-j", "4",
         ]
+        if needsModule { arguments += ["-emit-module", "-emit-module-path", module] }
         let simulated = !host && !isLinuxPackage(target)
         // Generated files are left out: on a first build they don't exist yet, and the answer must not change on the next one.
         let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
-            !$0.hasPrefix(layout.derived + "/") && ToolSteps.needsRewriter(readText($0) ?? "")
+            !$0.hasPrefix(layout.derived + "/") && notes.isTrue("needs rewriter", about: $0, ToolSteps.needsRewriter)
         }
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
@@ -644,7 +656,7 @@ public final class Planner {
             arguments.append("-import-underlying-module")
         }
         var header: String?
-        var outputs = [module] + objects
+        var outputs = (needsModule ? [module] : []) + objects
         if toolchain.objcInterop, !host {
             let path = layout.derived.appending(path: settings.string("SWIFT_OBJC_INTERFACE_HEADER_NAME"))
             arguments += ["-emit-objc-header", "-emit-objc-header-path", path]
@@ -659,7 +671,7 @@ public final class Planner {
         add("Compile Swift module \(target.moduleName)" + (host ? " (macro)" : ""),
             [host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + list],
             inputs: sources + [argumentFile, list, outputMap] + prepared + bridgingInputs + inputs + (simulated ? simulatorModules : []), outputs: outputs)
-        return (objects, module, header)
+        return (objects, needsModule ? module : nil, header)
     }
 
     /// Whether a target imports Foundation, itself or through one of Apple's frameworks. The modules that stand in for parts
@@ -669,11 +681,10 @@ public final class Planner {
         let provided = Set(graph.allTargets.map(\.moduleName))
         return sources.contains { path in
             // Generated files do not exist yet.
-            guard let text = readText(path) else { return false }
-            return text.split(separator: "\n").contains { line in
-                guard line.contains("import"), let name = ImportReport.swiftImport(line) else { return false }
-                return !name.hasPrefix("_") && !independent.contains(name) && !provided.contains(name)
+            let imports = notes.answer("imports", about: path) { text in
+                Set(text.split(separator: "\n").compactMap { $0.contains("import") ? ImportReport.swiftImport($0) : nil }).sorted().joined(separator: " ")
             }
+            return imports?.split(separator: " ").map(String.init).contains { !$0.hasPrefix("_") && !independent.contains($0) && !provided.contains($0) } ?? false
         }
     }
 

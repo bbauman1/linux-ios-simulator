@@ -46,6 +46,9 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         try #require(FileManager.default.isExecutableFile(atPath: tool), "build the simbuild product first")
         let plan = try Planner(graph: graph, load: load, options: PlanOptions(tool: tool)).plan(targets: ["Sampler/Sampler"])
         #expect(!plan.diagnostics.contains { $0.severity == .error })
+        let writesModule = { (plan: BuildPlan) in plan.tasks.contains { $0.outputs.contains { $0.hasSuffix("/Sampler.swiftmodule") } } }
+        #expect(!writesModule(plan), "nothing imports the app, and its module takes long to write")
+        #expect(writesModule(try Planner(graph: graph, load: load, options: PlanOptions(tool: tool)).plan(targets: ["Sampler/SamplerTests"])), "its tests do")
         try Files.writeIfChanged(plan.ninjaFile(), to: output + "/build.ninja")
 
         let build = try runProcess(["ninja", "-C", output])
