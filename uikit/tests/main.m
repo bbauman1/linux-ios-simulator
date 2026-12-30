@@ -1289,6 +1289,12 @@ static void TestEffects(void) {
   SIMHostAdvance(0.05);
   CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == onDark && Read(word, SR_BLEND_MODE) == onDark);
   gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+  SIMHostAdvance(0.05);
+  // Also when a view moves out of the glass and back within a window
+  [v.superview addSubview:fill];
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL && Read(inner, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL && Read(word, SR_BLEND_MODE) == SR_BLEND_NORMAL);
+  [v.contentView addSubview:fill];
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == on && Read(inner, SR_BACKGROUND_BLEND_MODE) == on && Read(word, SR_BLEND_MODE) == on);
   fill.backgroundColor = [UIColor.systemRedColor colorWithAlphaComponent:0.95]; word.textColor = UIColor.redColor;
   CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL && Read(word, SR_BLEND_MODE) == SR_BLEND_NORMAL);
   v.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial];
