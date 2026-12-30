@@ -472,7 +472,9 @@ func _flow(_ first: _Picture, _ second: _Picture) -> (x: _Plane, y: _Plane) {
     }
     gx[x, y] = (Float(at.0) + part((at.0 - 1, at.1), (at.0 + 1, at.1))) / Float(a.width); gy[x, y] = (Float(at.1) + part((at.0, at.1 - 1), (at.0, at.1 + 1))) / Float(a.height)
   } }
-  return (gx, gy)
+  // Even areas say little about where they went: the middle one of nine neighbors counts
+  func middle(_ p: _Plane) -> _Plane { var out = p; for y in 0..<p.height { for x in 0..<p.width { out[x, y] = (0..<9).map { p[x + $0 % 3 - 1, y + $0 / 3 - 1] }.sorted()[4] } }; return out }
+  return (middle(gx), middle(gy))
 }
 
 /// Remembers how something looks and finds it again in the next picture
