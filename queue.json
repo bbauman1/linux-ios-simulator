@@ -104,6 +104,13 @@
    "sha": "cb45ee10257985c82c5b1be75c31641c0e407553",
    "title": "Build tool plugins of packages, CocoaPods modules, and what Clendar, Zeitgeist and MoeMemos need",
    "since": 1798649521.2654827
+  },
+  {
+   "pr": 461,
+   "branch": "telegram/lost-shadows",
+   "sha": "9154e6fe73f50312590daac21d587f93e6a06e68",
+   "title": "Draw the shadows of menus, banners and popovers again",
+   "since": 1798649630.095895
   }
  ],
  "refused": {
