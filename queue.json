@@ -114,8 +114,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798670626.3210058,
-  "beat": 1798670626.3210058
+  "since": 1798670630.2385614,
+  "beat": 1798670630.2385614
  },
  "limit": 8,
  "runs": [
@@ -136,24 +136,6 @@
    ],
    "since": 1798669872.8992157,
    "beat": 1798670526.9020212
-  },
-  {
-   "by": "dc0be8da",
-   "kind": "train",
-   "prs": [
-    1000045,
-    1000020
-   ],
-   "shas": [
-    "e4d6f89527b0e37cda2d95eee3f27865bb5e2720",
-    "1d7bc432a9caf5c7b1fddaaeeec3b44440a5a99b"
-   ],
-   "since": 1798670055.5192387,
-   "beat": 1798670600.487697,
-   "clashing": [
-    1000036,
-    1000044
-   ]
   },
   {
    "by": "554ec941",
@@ -226,7 +208,20 @@
    "beat": 1798670611.7539408
   }
  ],
- "failed": [],
+ "failed": [
+  {
+   "prs": [
+    1000045,
+    1000020
+   ],
+   "shas": [
+    "e4d6f89527b0e37cda2d95eee3f27865bb5e2720",
+    "1d7bc432a9caf5c7b1fddaaeeec3b44440a5a99b"
+   ],
+   "onto": "1a9ccec216b02d53d3a75c3d59d5799911d40857",
+   "error": "Foundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need."
+  }
+ ],
  "landed": [
   468,
   431,
