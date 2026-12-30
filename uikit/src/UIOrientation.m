@@ -9,8 +9,8 @@
 - (void)willRotateToInterfaceOrientation:(UIInterfaceOrientation)o duration:(NSTimeInterval)d {}
 - (void)willAnimateRotationToInterfaceOrientation:(UIInterfaceOrientation)o duration:(NSTimeInterval)d {}
 - (void)didRotateFromInterfaceOrientation:(UIInterfaceOrientation)o {}
-+ (void)attemptRotationToDeviceOrientation {}
-- (void)setNeedsUpdateOfSupportedInterfaceOrientations {}
++ (void)attemptRotationToDeviceOrientation { SIMTurnIfNeeded(); }
+- (void)setNeedsUpdateOfSupportedInterfaceOrientations { SIMTurnIfNeeded(); }
 - (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleDefault; }
 - (BOOL)prefersStatusBarHidden { return NO; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return NO; }

@@ -3683,6 +3683,24 @@ static void TestDrawingState(void) {
   [l setValue:NSNull.null forKey:@"contentsMultiplyColor"];
   CHECK(PixelAt(shown(), 5, 10, 1) == 1);
 
+  // Display P3: pixels an app writes itself are converted for the screen, and colours it draws come out as they were.
+  CGColorSpaceRef p3 = CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3);
+  uint32_t raw[4];
+  CGContextRef own = CGBitmapContextCreate(raw, 2, 2, 8, 8, p3, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+  for (int i = 0; i < 4; i++) raw[i] = 0xffc86432;  // 200, 100, 50
+  CGImageRef written = CGBitmapContextCreateImage(own);
+  UIImage *look = [UIImage imageWithCGImage:written];
+  NEAR(PixelAt(look, 0, 0, 0), 215 / 255.0, 0.01); NEAR(PixelAt(look, 0, 0, 1), 93 / 255.0, 0.01); NEAR(PixelAt(look, 0, 0, 2), 31 / 255.0, 0.01);
+  CGContextSetFillColorWithColor(own, [UIColor colorWithRed:0 green:0.5 blue:1 alpha:1].CGColor);
+  CGContextFillRect(own, CGRectMake(0, 0, 2, 2));
+  CHECK((raw[0] & 0xff) < 255 && (raw[0] >> 16 & 0xff) > 0);  // P3 values in memory
+  CGImageRef painted = CGBitmapContextCreateImage(own);
+  look = [UIImage imageWithCGImage:painted];
+  NEAR(PixelAt(look, 0, 0, 0), 0, 0.02); NEAR(PixelAt(look, 0, 0, 1), 0.5, 0.01); NEAR(PixelAt(look, 0, 0, 2), 1, 0.01);
+  CGFloat ones[] = {1, 1, 1, 1};
+  CGColorRef white = CGColorCreate(p3, ones);
+  NEAR(CGColorGetComponents(white)[0], 1, 0.001); NEAR(CGColorGetComponents(white)[2], 1, 0.001);
+  CGColorRelease(white); CGImageRelease(written); CGImageRelease(painted); CGContextRelease(own); CGColorSpaceRelease(p3);
   // The tint of a picture is that same value, so setting it again changes nothing.
   UIImageView *tinted = [[UIImageView alloc] initWithImage:[draw(^(CGContextRef c) { CGContextFillRect(c, CGRectMake(0, 0, 20, 20)); }) imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
   tinted.tintColor = [UIColor colorWithRed:0 green:0.5 blue:1 alpha:1];
@@ -6172,6 +6190,94 @@ static void TestSideways(NSString *dir) {
   w.hidden = YES;
 }
 
+static UIInterfaceOrientationMask gTurns = UIInterfaceOrientationMaskAllButUpsideDown;
+static int gAsked = -1;
+static void Asked(BOOL landscape) { gAsked = landscape; }
+@interface AppDelegate (Turning)
+@end
+@implementation AppDelegate (Turning)
+- (UIInterfaceOrientationMask)application:(UIApplication *)a supportedInterfaceOrientationsForWindow:(UIWindow *)w { return gTurns; }
+@end
+@interface TurningTable : UITableViewController
+@property(nonatomic) CGSize told;
+@property(nonatomic) UIInterfaceOrientationMask only;
+@end
+@implementation TurningTable
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 30; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)i { UITableViewCell *c = [UITableViewCell new]; c.textLabel.text = @"Row"; return c; }
+- (UIInterfaceOrientationMask)supportedInterfaceOrientations { return _only ?: UIInterfaceOrientationMaskAllButUpsideDown; }
+- (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { [super viewWillTransitionToSize:s withTransitionCoordinator:c]; _told = s; }
+@end
+static void TestTurning(NSString *dir) {
+  SIMDevice up = SIMDeviceIPhone17, side = {874, 402, 3, {20, 62, 20, 62}};
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  TurningTable *t = [TurningTable new];
+  t.title = @"Turning";
+  UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:t];
+  n.navigationBar.prefersLargeTitles = YES;
+  w.rootViewController = n;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  CGFloat tall = n.navigationBar.bounds.size.height;
+  __block int turned = 0;
+  [UIDevice.currentDevice beginGeneratingDeviceOrientationNotifications];
+  id seen = [NSNotificationCenter.defaultCenter addObserverForName:UIDeviceOrientationDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *_) { turned++; }];
+  CHECK(!SIMHostTurn(side, NO));
+  CHECK(w.bounds.size.width == 874 && t.view.bounds.size.width == 874 && t.told.width == 874);
+  CHECK(((UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject).interfaceOrientation == UIInterfaceOrientationLandscapeRight && UIDevice.currentDevice.orientation == UIDeviceOrientationLandscapeLeft);
+  SIMHostAdvance(0.1);
+  CHECK([SIMHostStatusBar() isEqual:@"hidden"]);
+  CHECK(t.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact && n.navigationBar.bounds.size.height < tall && w.safeAreaInsets.left == 62);
+  CHECK(!SIMHostTurn(up, NO));
+  // Back at the top, with the large title.
+  CHECK(w.bounds.size.width == 402 && n.navigationBar.bounds.size.height == tall && turned == 2);
+  SIMHostAdvance(0.1);
+  CHECK([SIMHostStatusBar() isEqual:@"dark"]);
+  // Sent away by the app: the device is held sideways, the screen stays.
+  gTurns = UIInterfaceOrientationMaskPortrait;
+  CHECK(SIMHostTurn(side, NO) != nil && w.bounds.size.width == 402 && UIDevice.currentDevice.orientation == UIDeviceOrientationLandscapeLeft);
+  gTurns = UIInterfaceOrientationMaskAllButUpsideDown;
+  [UIViewController attemptRotationToDeviceOrientation];
+  CHECK(gAsked < 0);  // nobody listens
+  SIMAskToTurn = Asked;
+  [UIViewController attemptRotationToDeviceOrientation];
+  CHECK(gAsked == 1);
+  CHECK(!SIMHostTurn(up, NO));
+  // A full screen page that only runs sideways, and back.
+  TurningTable *film = [TurningTable new];
+  film.only = UIInterfaceOrientationMaskLandscape;
+  film.modalPresentationStyle = UIModalPresentationFullScreen;
+  gAsked = -1;
+  [n presentViewController:film animated:YES completion:nil];
+  SIMHostAdvance(1);
+  CHECK(gAsked == 1);
+  CHECK(!SIMHostTurn(side, YES) && film.view.bounds.size.width == 874);
+  gAsked = -1;
+  [n dismissViewControllerAnimated:YES completion:nil];
+  SIMHostAdvance(1);
+  CHECK(gAsked == 0);
+  CHECK(!SIMHostTurn(up, YES) && t.view.bounds.size.width == 402);
+  // A sheet follows too.
+  TurningTable *sheet = [TurningTable new];
+  [n presentViewController:sheet animated:NO completion:nil];
+  SIMHostAdvance(0.5);
+  CGRect before = [sheet.view convertRect:sheet.view.bounds toView:nil];
+  CHECK(!SIMHostTurn(side, NO));
+  SIMHostAdvance(0.1);
+  CGRect now = [sheet.view convertRect:sheet.view.bounds toView:nil];
+  CHECK(AtAbout(CGRectGetMidX(now), 437) && CGRectGetMaxY(now) >= 401 && now.origin.y >= 0 && now.origin.y < 60, "%s", NSStringFromCGRect(now).UTF8String);
+  CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"turned-sheet.png"]));
+  CHECK(!SIMHostTurn(up, NO));
+  SIMHostAdvance(0.1);
+  CHECK(CGRectEqualToRect([sheet.view convertRect:sheet.view.bounds toView:nil], before));
+  [n dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(0.1);
+  CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"turned-back.png"]));
+  SIMAskToTurn = NULL;
+  [NSNotificationCenter.defaultCenter removeObserver:seen];
+  w.hidden = YES;
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -6185,6 +6291,12 @@ int main(int argc, char **argv) {
       SIMHostLaunch(@"AppDelegate");
       TestSideways(dir);
       printf("%d checks sideways, %d failed\n", gChecks, gFailures);
+      return gFailures > 0;
+    }
+    if (argc > 2 && !strcmp(argv[2], "turning")) {
+      SIMHostLaunch(@"AppDelegate");
+      TestTurning(dir);
+      printf("%d checks while turning, %d failed\n", gChecks, gFailures);
       return gFailures > 0;
     }
     if (argc > 2 && !strcmp(argv[2], "iphone16")) {

@@ -30,6 +30,8 @@ typedef enum {
     SIMLINK_LOCATION,      /* latitude, longitude */
     SIMLINK_PUSH,          /* text: the APNs payload as JSON */
     SIMLINK_OPEN_URL,      /* text: the URL */
+    SIMLINK_TURN,          /* the device was turned: width, height, safe_*, by_app. Answer with simlink_reply_ok
+                              if the app turned too, else with simlink_reply_error and why not */
     SIMLINK_UNKNOWN        /* a newer request: answer with simlink_reply_error */
 } simlink_event_type;
 
@@ -47,6 +49,7 @@ typedef struct {
     double x, y;
     double time_ms; /* use this, not arrival time, to work out velocity */
     double latitude, longitude;
+    int by_app;       /* the turn is an answer to simlink_ask_to_turn */
     const char *text; /* UTF-8, valid until the next simlink_next call */
 } simlink_event;
 
@@ -64,6 +67,9 @@ int simlink_fd(const simlink *link);
  * turned before `configure`. */
 enum { SIMLINK_LANDSCAPE_PHONE = 1, SIMLINK_LANDSCAPE_PAD = 2 };
 int simlink_hello(simlink *link, const char *name, const char *bundle_id, int landscape);
+
+/* The app wants to be sideways or upright by itself, for example for a video. SIMLINK_TURN follows. */
+int simlink_ask_to_turn(simlink *link, int landscape);
 
 /* Never blocks. 1: *event was filled. 0: nothing waiting. -1: closed.
  * Call it until it returns 0, because one read can bring several events. */
