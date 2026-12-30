@@ -1,41 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 446,
-   "branch": "uitests/apps",
-   "sha": "694a83689f38e7ac821d9fd58f8e3be8ee4a820d",
-   "title": "Run unit tests inside their app, and fix what open source UI tests found",
-   "since": 1798645204.115825
-  },
-  {
-   "pr": 424,
-   "branch": "ipad/test-apps",
-   "sha": "7f0f60af100a0b8ecc58c46ef5bcabac349236d5",
-   "title": "Match iOS 18 on an iPad in SwiftUI and UIKit",
-   "since": 1798646417.7673502
-  },
-  {
-   "pr": 447,
-   "branch": "mapkit/speed",
-   "sha": "07006eedb5b22d15a0f848a9bd2dc896d0cbcfd7",
-   "title": "Faster maps, and six open source map apps run",
-   "since": 1798646891.0858395
-  },
-  {
-   "pr": 448,
-   "branch": "viewer/print-lines",
-   "sha": "636cf807d871d09d4a5d1346909fddd04c706020",
-   "title": "What an app prints appears in the log at once",
-   "since": 1798647168.663686
-  },
-  {
-   "pr": 449,
-   "branch": "telegram/between-pixels",
-   "sha": "a5c5d173ac4a3e94bec638c5eb5729cdf0348c18",
-   "title": "Draw pictures between pixels and tinted ones faster",
-   "since": 1798647335.5633013
-  },
-  {
    "pr": 451,
    "branch": "symbols/effects",
    "sha": "8a8ea3832c9cd062640eed07c8a8f594a2e22f09",
@@ -156,22 +121,11 @@
   }
  ],
  "refused": {
-  "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed."
+  "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed.",
+  "446": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "424": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "449": "GitHub refused pulls/449/merge: {\"message\":\"Pull Request has merge conflicts\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#merge-a-pull-request\",\"status\":\"405\"}gh: Pull Request has merge conflicts (HTTP 405)"
  },
- "test": {
-  "by": "f007e18c",
-  "prs": [
-   446,
-   424,
-   447,
-   448,
-   449,
-   451,
-   435,
-   452
-  ],
-  "since": 1798649459.2276251,
-  "beat": 1798650111.174021
- },
+ "test": null,
  "limit": null
 }
