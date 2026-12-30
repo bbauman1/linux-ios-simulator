@@ -27,6 +27,13 @@ func _run(_ o: AnyObject, _ name: String, _ arguments: [Any?]) -> Any? { _action
 func _perform(_ o: AnyObject, _ s: Selector, _ arguments: [Any?]) -> Any? {
     if let f = _action(o, s.description) { return f(o, arguments) }
     let p = _object(o)
+    var s = s
+    // Swift's isHidden is set by setHidden:, which #selector(setter: view.isHidden) can't know when the source is rewritten.
+    if !so_responds(p, s.p), s.description.hasPrefix("setIs") { s = Selector("set" + s.description.dropFirst(5)) }
+    if arguments.count == 1, so_takes_bool(p, s.p) {
+        unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, Bool) -> Void).self)(p, s.p, (arguments[0] as? Bool) ?? (arguments[0] as? NSNumber)?.boolValue ?? (arguments[0] != nil))
+        return nil
+    }
     guard so_responds(p, s.p) else { fatalError("\(type(of: o)) has no method \(s) that can be called by name. Is it marked @objc?") }
     let a = arguments.map(_any) + [nil, nil]
     let r = unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?, _P?) -> Void).self)
@@ -102,7 +109,7 @@ extension NSObjectProtocol where Self: NSObject {
         nonisolated(unsafe) let me = self, a = a
         if wait, Thread.isMainThread { _ = _perform(me, s, [a]) } else if wait { DispatchQueue.main.sync { _ = _perform(me, s, [a]) } } else { DispatchQueue.main.async { _ = _perform(me, s, [a]) } }
     }
-    public func responds(to s: Selector!) -> Bool { _action(self, s.description) != nil || so_responds(_object(self), s.p) }
+    public func responds(to s: Selector!) -> Bool { _action(self, s.description) != nil || so_responds(_object(self), s.p) || s.description.hasPrefix("setIs") && so_responds(_object(self), Selector("set" + s.description.dropFirst(5)).p) }
 }
 extension _SIMObject {
     /// The class's own methods without arguments that return an object, such as `sharedApplication`.

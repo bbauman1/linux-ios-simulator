@@ -30,6 +30,13 @@ void *so_lookup(void *o, so_ref c, void *s) {
   void *f = (void *)class_getMethodImplementation(c ? (Class)c : object_getClass((id)o), (SEL)s);
   return f ?: (void *)objc_msg_lookup((id)o, (SEL)s);  // a proxy, which has to be asked itself
 }
+bool so_takes_bool(void *o, void *s) {
+  Method m = class_getInstanceMethod(object_getClass((id)o), (SEL)s);
+  if (!m || method_getNumberOfArguments(m) != 3) return false;
+  char t[8] = "";
+  method_getArgumentType(m, 2, t, sizeof t);
+  return t[0] == 'B' || t[0] == 'c' || t[0] == 'C';
+}
 void *so_class_lookup(void *c, void *s) {
   [(Class)c class];  // a class that was never sent a message has no method table yet
   return (void *)class_getMethodImplementation(object_getClass((id)c), (SEL)s);

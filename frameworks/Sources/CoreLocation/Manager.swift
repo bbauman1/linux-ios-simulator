@@ -33,7 +33,7 @@ enum Device {
     if let fixed { return answered(fixed == "deny" ? .denied : wanted, keep: false) }
     let always = ["NSLocationAlwaysAndWhenInUseUsageDescription", "NSLocationAlwaysUsageDescription"], used = "NSLocationWhenInUseUsageDescription"
     if before == .notDetermined {
-      simulatorAsk(forAccessTo: "location", purposes: wanted == .authorizedAlways ? always + [used] : [used], title: "Allow “\(simulatorAppName)” to use your location?", allow: "Allow While Using App") { answered($0 ? wanted : .denied, keep: true) }
+      simulatorAsk(forAccessTo: "location", purposes: wanted == .authorizedAlways ? always + [used] : [used], title: "Allow “\(simulatorAppName)” to use your location?", allow: "Allow Once\nAllow While Using App") { answered($0 ? wanted : .denied, keep: true) }
     } else {
       simulatorAsk(forAccessTo: "location-always", purposes: always, title: "Allow “\(simulatorAppName)” to also use your location even when you are not using the app?", refuse: "Keep Only While Using", allow: "Change to Always Allow") { if $0 { answered(wanted, keep: true) } }
     }

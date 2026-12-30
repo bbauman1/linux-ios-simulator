@@ -77,11 +77,35 @@ extension XCTestCase {
 
 // MARK: Measuring. Only time is measured, whatever is asked for.
 
-public protocol XCTMetric: NSObjectProtocol {}
+public struct XCTPerformanceMeasurementTimestamp: Sendable {
+  public let absoluteTime: UInt64, date: Date
+  public init(absoluteTime: UInt64, date: Date) { self.absoluteTime = absoluteTime; self.date = date }
+  public init() { self.init(absoluteTime: DispatchTime.now().uptimeNanoseconds, date: Date()) }
+}
+public struct XCTPerformanceMeasurement {
+  public enum Polarity: Int, Sendable { case prefersSmaller = -1, unspecified = 0, prefersLarger = 1 }
+  public let identifier: String, displayName: String, value: Measurement<Unit>, doubleValue: Double, unitSymbol: String, polarity: Polarity
+  public init(identifier: String, displayName: String, value: Measurement<Unit>, polarity: Polarity = .prefersSmaller) {
+    (self.identifier, self.displayName, self.value, doubleValue, unitSymbol, self.polarity) = (identifier, displayName, value, value.value, value.unit.symbol, polarity)
+  }
+  public init(identifier: String, displayName: String, doubleValue: Double, unitSymbol: String, polarity: Polarity = .prefersSmaller) {
+    self.init(identifier: identifier, displayName: displayName, value: Measurement(value: doubleValue, unit: Unit(symbol: unitSymbol)), polarity: polarity)
+  }
+}
+public protocol XCTMetric: NSObjectProtocol {
+  func reportMeasurements(from startTime: XCTPerformanceMeasurementTimestamp, to endTime: XCTPerformanceMeasurementTimestamp) throws -> [XCTPerformanceMeasurement]
+  func willBeginMeasuring()
+  func didStopMeasuring()
+}
+extension XCTMetric {
+  public func reportMeasurements(from startTime: XCTPerformanceMeasurementTimestamp, to endTime: XCTPerformanceMeasurementTimestamp) throws -> [XCTPerformanceMeasurement] { [] }
+  public func willBeginMeasuring() {}
+  public func didStopMeasuring() {}
+}
 open class XCTClockMetric: NSObject, XCTMetric { public override init() { super.init() } }
-open class XCTCPUMetric: NSObject, XCTMetric { public override init() { super.init() }; public init(limitingToCurrentThread: Bool) { super.init() } }
-open class XCTMemoryMetric: NSObject, XCTMetric { public override init() { super.init() } }
-open class XCTStorageMetric: NSObject, XCTMetric { public override init() { super.init() } }
+open class XCTCPUMetric: NSObject, XCTMetric { public override init() { super.init() }; public init(limitingToCurrentThread: Bool) { super.init() }; public init(application: XCUIApplication) { super.init() } }
+open class XCTMemoryMetric: NSObject, XCTMetric { public override init() { super.init() }; public init(application: XCUIApplication) { super.init() } }
+open class XCTStorageMetric: NSObject, XCTMetric { public override init() { super.init() }; public init(application: XCUIApplication) { super.init() } }
 open class XCTMeasureOptions: NSObject {
   public struct InvocationOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let manuallyStart = Self(rawValue: 1), manuallyStop = Self(rawValue: 2) }
   open var iterationCount = 5, invocationOptions: InvocationOptions = []
@@ -94,6 +118,16 @@ extension XCTestCase {
   public func measure(metrics: [any XCTMetric], block: () -> Void) { measure(metrics: metrics, options: .default, block: block) }
   public func measure(options: XCTMeasureOptions, block: () -> Void) { measure(metrics: Self.defaultMetrics, options: options, block: block) }
   public func measure(metrics: [any XCTMetric], options: XCTMeasureOptions, block: () -> Void) {
+    // XCTest keeps the times. A metric of the test's own gets its calls and has its results printed.
+    let own = metrics.filter { !"\(type(of: $0))".hasPrefix("XCT") }
+    let block = own.isEmpty ? block : {
+      let start = XCTPerformanceMeasurementTimestamp()
+      own.forEach { $0.willBeginMeasuring() }
+      block()
+      own.forEach { $0.didStopMeasuring() }
+      let end = XCTPerformanceMeasurementTimestamp()
+      for one in own { for found in (try? one.reportMeasurements(from: start, to: end)) ?? [] { print("\(found.displayName): \(found.doubleValue) \(found.unitSymbol)") } }
+    }
     if options.invocationOptions.isEmpty { return measure(block: block) }
     measureMetrics(Self.defaultPerformanceMetrics, automaticallyStartMeasuring: !options.invocationOptions.contains(.manuallyStart), for: block)
   }
