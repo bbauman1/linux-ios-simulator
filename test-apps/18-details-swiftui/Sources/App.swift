@@ -19,6 +19,7 @@ import SwiftUI
             case "edge-top": EdgePage(kind: "top")
             case "edge-soft": EdgeSoftPage()
             case "edge-chips": EdgeChipsPage()
+            case "glass-off": GlassOffPage()
             case "edge-heights": EdgeHeightsPage(height: UserDefaults.standard.double(forKey: "bar"))
             case "limits": LimitsPage()
             case "order": OrderPage()
@@ -298,6 +299,39 @@ struct EdgeChipsPage: View {
             .safeAreaBar(edge: .bottom) { bar }
             .background(.black)
             .environment(\.colorScheme, .dark)
+        } else { Text("Needs iOS 26") }
+    }
+}
+
+/// Disabled prominent glass buttons with several tints over black, gray and white, and two in a bar. The last column is plain glass.
+struct GlassOffPage: View {
+    private let tints: [Color?] = [nil, .red, .green, .yellow, .white, .black]
+    var body: some View {
+        if #available(iOS 26, *) {
+            VStack(spacing: 0) {
+                ForEach([0.0, 0.25, 0.5, 1.0], id: \.self) { white in
+                    VStack(spacing: 20) {
+                        HStack(spacing: 8) {
+                            ForEach(0..<6, id: \.self) { i in Button { } label: { Text(" ").frame(width: 26) }.buttonStyle(.glassProminent).tint(tints[i]) }
+                        }
+                        HStack(spacing: 8) {
+                            Button { } label: { Text(" ").frame(width: 26) }.buttonStyle(.glass)
+                            Button { } label: { Text(" ").frame(width: 260) }.buttonStyle(.glassProminent).tint(.red)
+                        }
+                    }
+                    .frame(maxWidth: .infinity).frame(height: 160).background(Color(white: white))
+                }
+                Color.black
+            }
+            .ignoresSafeArea()
+            .safeAreaBar(edge: .bottom) {
+                HStack {
+                    Button { } label: { Text(" ").frame(maxWidth: .infinity) }.buttonStyle(.glassProminent)
+                    Button { } label: { Text(" ").frame(maxWidth: .infinity) }.buttonStyle(.glassProminent).tint(.red)
+                }
+                .controlSize(.large).padding(.horizontal)
+            }
+            .disabled(true)
         } else { Text("Needs iOS 26") }
     }
 }

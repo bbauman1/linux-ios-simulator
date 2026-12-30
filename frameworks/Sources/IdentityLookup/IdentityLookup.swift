@@ -8,6 +8,7 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 open class ILMessageFilterExtensionContext: NSObject, @unchecked Sendable {
   open func deferQueryRequestToNetwork(completion: @escaping (ILNetworkResponse?, (any Error)?) -> Void) { completion(nil, _unavailable()) }
+  open func deferQueryRequestToNetwork() async throws -> ILNetworkResponse { try await withCheckedThrowingContinuation { (done: CheckedContinuation<ILNetworkResponse, any Error>) in deferQueryRequestToNetwork(completion: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class ILMessageFilterExtension: NSObject, @unchecked Sendable {
 }

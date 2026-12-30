@@ -13,6 +13,8 @@ open class SCSensitivityAnalyzer: NSObject, @unchecked Sendable {
   open func analyzeImage(_ a: CGImage, completionHandler: @escaping (SCSensitivityAnalysis?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func analyzeImage(at: URL, completionHandler: @escaping (SCSensitivityAnalysis?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func videoAnalysis(forFileAt: URL) -> SCSensitivityAnalyzer.VideoAnalysisHandler { SCSensitivityAnalyzer.VideoAnalysisHandler() }
+  open func analyzeImage(_ a: CGImage) async throws -> SCSensitivityAnalysis { try await withCheckedThrowingContinuation { (done: CheckedContinuation<SCSensitivityAnalysis, any Error>) in analyzeImage(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func analyzeImage(at: URL) async throws -> SCSensitivityAnalysis { try await withCheckedThrowingContinuation { (done: CheckedContinuation<SCSensitivityAnalysis, any Error>) in analyzeImage(at: at, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 extension SCSensitivityAnalyzer { open class VideoAnalysisHandler: NSObject, @unchecked Sendable {
   private var _progress: Progress?; open var progress: Progress { get { if let it = _progress { return it }; let it: Progress = Progress(totalUnitCount: 0); _progress = it; return it } set { _progress = newValue } }

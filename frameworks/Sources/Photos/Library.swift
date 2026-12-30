@@ -1,8 +1,9 @@
 import AVFoundation
 import CoreLocation
+import FoundationAdditions
 @_exported import _PhotosCore
 import UIKit
-// Permission, changes, and who hears about them. SIM_PHOTOS_ACCESS=deny|limited|ask answers the question for access.
+// Permission, changes, and who hears about them. The user is asked once; with SIM_PHOTOS_ACCESS=allow|deny|limited that is the answer, without a question.
 
 public enum PHAuthorizationStatus: Int, Sendable { case notDetermined, restricted, denied, authorized, limited }
 public enum PHAccessLevel: Int, Sendable { case addOnly = 1, readWrite }
@@ -48,14 +49,22 @@ private final class State: @unchecked Sendable {
 extension PHPhotoLibrary {
   private static var setting: String { ProcessInfo.processInfo.environment["SIM_PHOTOS_ACCESS"] ?? "" }
   static var isReadable: Bool { [.authorized, .limited].contains(authorizationStatus(for: .readWrite)) }
-  /// Not determined until the app asks. The answer is yes, unless SIM_PHOTOS_ACCESS says otherwise.
   public class func authorizationStatus(for accessLevel: PHAccessLevel) -> PHAuthorizationStatus {
-    switch setting { case "deny": .denied; case "limited": accessLevel == .addOnly ? .authorized : .limited; default: State.shared.asked || UserDefaults.standard.bool(forKey: "SimulatorPhotosAsked") ? .authorized : .notDetermined }
+    switch setting { case "deny": .denied; case "limited": accessLevel == .addOnly ? .authorized : .limited; case "allow" where State.shared.asked: .authorized; default: kept(accessLevel) }
   }
   public class func authorizationStatus() -> PHAuthorizationStatus { let s = authorizationStatus(for: .readWrite); return s == .limited ? .authorized : s }
   public class func requestAuthorization(for accessLevel: PHAccessLevel, handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) {
-    State.shared.asked = true; UserDefaults.standard.set(true, forKey: "SimulatorPhotosAsked")
-    State.shared.queue.async { handler(authorizationStatus(for: accessLevel)) }
+    let finish: @Sendable () -> Void = { State.shared.asked = true; State.shared.queue.async { handler(authorizationStatus(for: accessLevel)) } }
+    guard setting.isEmpty, authorizationStatus(for: accessLevel) == .notDetermined else { return finish() }
+    let isAdding = accessLevel == .addOnly
+    simulatorAsk(forAccessTo: isAdding ? "photos-adding" : "photos", purposes: isAdding ? ["NSPhotoLibraryAddUsageDescription"] : ["NSPhotoLibraryUsageDescription"],
+                 title: "“\(simulatorAppName)” Would Like to \(isAdding ? "Add to your Photos" : "Access Your Photo Library")", allow: isAdding ? "Allow" : "Allow Full Access") { UserDefaults.standard.set($0, forKey: key(accessLevel)); finish() }
+  }
+  private class func key(_ level: PHAccessLevel) -> String { "SimulatorPhotosAccess\(level.rawValue)" }
+  /// Who may read may also add.
+  private class func kept(_ level: PHAccessLevel) -> PHAuthorizationStatus {
+    if UserDefaults.standard.bool(forKey: key(.readWrite)) { return .authorized }
+    return (UserDefaults.standard.object(forKey: key(level)) as? Bool).map { $0 ? .authorized : .denied } ?? .notDetermined
   }
   public class func requestAuthorization(for accessLevel: PHAccessLevel) async -> PHAuthorizationStatus { await withCheckedContinuation { c in requestAuthorization(for: accessLevel) { c.resume(returning: $0) } } }
   public class func requestAuthorization(_ handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) { requestAuthorization(for: .readWrite) { _ in handler(authorizationStatus()) } }
