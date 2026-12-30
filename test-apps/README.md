@@ -149,6 +149,12 @@ text "Missing" as it is.
 how dashes fall and what a progress ring shows. `scripts/capture_path.sh` writes
 `path-probe/reference/iphone16-ios18.0/path-probe.json`.
 
+## Right to left
+
+`scripts/capture.py --rtl` runs the same flows mirrored, with the launch arguments `-AppleTextDirection YES
+-NSForceRightToLeftWritingDirection YES`. The texts stay English. It writes `<app>/reference/<device>-rtl`, in light
+appearance and without clips. Fixed positions in `flow.json` are mirrored too.
+
 ## flow.json
 
 `scenarios` each start from a fresh install, with optional launch `args`. An optional `devices` list, such as `["ios27"]`,
