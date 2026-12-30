@@ -7,6 +7,10 @@ typedef struct { CGFloat width, height, scale; UIEdgeInsets safeArea; } SIMDevic
 UIKIT_EXTERN const SIMDevice SIMDeviceIPhone17, SIMDeviceIPhone16;
 /// Call before launching. Defaults to iPhone 17.
 UIKIT_EXTERN void SIMHostSetDevice(SIMDevice device);
+/// Turns the running app. Answers why not if the app doesn't turn that way. `byApp`: the app asked, so it isn't asked again.
+UIKIT_EXTERN NSString *_Nullable SIMHostTurn(SIMDevice turned, BOOL byApp);
+/// Called when the app wants to be sideways or upright. SIMHostTurn should follow, after this returns.
+UIKIT_EXTERN void (*_Nullable SIMAskToTurn)(BOOL landscape);
 /// Works before and after launching.
 UIKIT_EXTERN void SIMHostSetDarkMode(BOOL dark);
 /// The text size setting. Works before and after launching; -UIPreferredContentSizeCategoryName as a launch argument does the same.

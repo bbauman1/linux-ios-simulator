@@ -72,7 +72,7 @@ public struct Query<Element: PersistentModel, Result: Collection>: DynamicProper
   public var fetchError: (any Error)? { current().error }
   public var wrappedValue: Result { current().items as! Result }
 
-  /// Not in the extension below: only then does Swift leave a private `@Query var items: [Item]` out of a view's initializer.
+  /// In the type itself, not in the extension below, so that a memberwise initializer finds it: `@Query var items: [Item]` needs no argument there.
   public init() { self.init(FetchDescriptor<Element>()) }
   init(_ descriptor: FetchDescriptor<Element>) {
     self.descriptor = descriptor

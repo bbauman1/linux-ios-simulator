@@ -42,6 +42,12 @@ import UIKit
     moved.projection.center = old.projection.center
     return moved == old && (scene.projection.pitch == 0 ? max(abs(c.x - size.width / 2), abs(c.y - size.height / 2)) < Self.margin * 0.7 : moved.projection.center == wanted?.projection.center)
   }
+  /// The name of the map under a finger.
+  public func spot(at p: CGPoint, in projection: Projection) -> Spot? {
+    guard let picture, projection.zoom - picture.scene.projection.zoom < 1.5, picture.scene.projection.zoom - projection.zoom < 1.5 else { return nil }
+    let q = picture.scene.projection.point(projection.coordinate(p))
+    return picture.spots.first { $0.box.insetBy(dx: -6, dy: -8).contains(q) }
+  }
   private func settle() {
     let was = isSettled
     isSettled = picture?.isComplete == true

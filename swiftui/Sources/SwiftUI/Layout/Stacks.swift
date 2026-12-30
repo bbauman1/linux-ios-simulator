@@ -165,9 +165,9 @@ public struct LazyVStack<Content: View>: View {
         let alignment = Alignment(horizontal: layout.alignment, vertical: .center)
         if pinsHeaders {
             ChildrenReader(content.environment(\.appearsWhenDrawn, true)) { children in
-                LayoutView(layout: layout, content: PinnedSections(children: children)).frame(maxWidth: .infinity, alignment: alignment)
+                LayoutView(layout: layout, content: PinnedSections(children: children), isLazy: true).frame(maxWidth: .infinity, alignment: alignment)
             }
-        } else { LayoutView(layout: layout, content: content.lazyCells()).frame(maxWidth: .infinity, alignment: alignment) }
+        } else { LayoutView(layout: layout, content: content.lazyCells(), isLazy: true).frame(maxWidth: .infinity, alignment: alignment) }
     }
 }
 /// Keeps each header at the top of the scroll view until its section has gone by. Headers lie over
@@ -175,9 +175,9 @@ public struct LazyVStack<Content: View>: View {
 private struct PinnedSections: View {
     let children: [ChildView]
     var body: some View {
-        let extents = Dictionary(uniqueKeysWithValues: Set(children.compactMap { $0.traits.section?.id }).map { ($0, SectionExtent()) })
+        let extents = Dictionary(uniqueKeysWithValues: Set(children.compactMap { $0.section?.id }).map { ($0, SectionExtent()) })
         ForEach(children) { child in
-            if let section = child.traits.section, let extent = extents[section.id] {
+            if let section = child.section, let extent = extents[section.id] {
                 let isHeader = section.role == .header
                 child.lazyCells(if: !isHeader).modifyItems { isHeader ? PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: false) : SectionExtentItem($0, id: $1, env: $2, extent: extent) }.zIndex(isHeader ? 1 : 0)
             } else { child.lazyCells(if: true) }
@@ -208,7 +208,7 @@ public struct GridItem: Sendable {
     public var size: Size, spacing: CGFloat?, alignment: Alignment?
     public init(_ size: Size = .flexible(), spacing: CGFloat? = nil, alignment: Alignment? = nil) { (self.size, self.spacing, self.alignment) = (size, spacing, alignment) }
 }
-struct GridLayout: Layout {
+struct GridLayout: Layout, LineLayout {
     let axis: Axis  // the scrolling axis: lines fill the other one
     let tracks: [GridItem]
     let alignment: Alignment
@@ -288,6 +288,14 @@ struct GridLayout: Layout {
         return (size, cells)
     }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { solve(proposal, subviews).size }
+    func columns(in width: CGFloat) -> Int { resolve(width).count }
+    func idealWidth(_ items: [LayoutItem]) -> CGFloat { 0 }
+    var lineSpacing: CGFloat? { spacing ?? 8 }
+    func line(_ items: [LayoutItem], in width: CGFloat) -> (size: CGSize, cells: [(origin: CGPoint, proposal: ProposedViewSize)]) {
+        let recorder = LayoutSubview.Recorder(), subviews = LayoutSubviews(elements: items.enumerated().map { LayoutSubview(item: $1, index: $0, recorder: recorder) }, layoutDirection: .leftToRight)
+        let line = solve(ProposedViewSize(width: width, height: nil), subviews)
+        return (line.size, line.cells.map { ($0.0, $0.1) })
+    }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
         for (subview, cell) in zip(subviews, solve(proposal, subviews).cells) { subview.place(at: bounds.origin + cell.0, proposal: cell.1) }
     }
@@ -298,7 +306,7 @@ public struct LazyVGrid<Content: View>: View {
         layout = GridLayout(axis: .vertical, tracks: columns, alignment: Alignment(horizontal: alignment, vertical: .center), spacing: spacing)
         self.content = content()
     }
-    public var body: some View { LayoutView(layout: layout, content: content.lazyCells()) }
+    public var body: some View { LayoutView(layout: layout, content: content.lazyCells(), isLazy: true) }
 }
 public struct LazyHGrid<Content: View>: View {
     let layout: GridLayout, content: Content

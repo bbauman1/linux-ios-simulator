@@ -142,6 +142,8 @@ Each of these has a test in `tests/main.m`:
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.
   The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored
+- Turning the running device, without an animation: the orientations in Info.plist, the app delegate and the front view controller decide,
+  and `requestGeometryUpdate`, `setNeedsUpdateOfSupportedInterfaceOrientations` and full-screen pages can ask for a turn
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
   attributes. Checked against the formulas, not against Apple's simulator. Snap speed and noise fields are guesses, and sliding
   attachments are missing

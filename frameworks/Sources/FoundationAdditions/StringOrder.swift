@@ -30,6 +30,13 @@ extension SortDescriptor {
   // Descriptors take any comparable value, so the comparator becomes part of the path.
   public init(_ keyPath: KeyPath<Compared, String>, comparator: LocalizedStringOrder) { self.init(keyPath, comparator: comparator, order: comparator.order) }
   public init(_ keyPath: KeyPath<Compared, String>, comparator: LocalizedStringOrder, order: SortOrder) {
-    if comparator.isStandard { self.init(keyPath.appending(path: \._localizedStandardText), order: order) } else { self.init(keyPath.appending(path: \._localizedText), order: order) }
+    // Swift can't tell that a path made from two paths is safe to share. It is, as nothing in it changes.
+    if comparator.isStandard {
+      nonisolated(unsafe) let path = keyPath.appending(path: \._localizedStandardText)
+      self.init(unsafeBitCast(path, to: (KeyPath<Compared, _LocalizedStandardText> & Sendable).self), order: order)
+    } else {
+      nonisolated(unsafe) let path = keyPath.appending(path: \._localizedText)
+      self.init(unsafeBitCast(path, to: (KeyPath<Compared, _LocalizedText> & Sendable).self), order: order)
+    }
   }
 }

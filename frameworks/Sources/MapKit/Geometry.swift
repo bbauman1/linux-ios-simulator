@@ -106,7 +106,8 @@ public struct MKMapRect: Hashable, Sendable {
     let points = places.map(MKMapPoint.init)
     guard let first = points.first else { return .null }
     let rect = points.reduce(MKMapRect(origin: first, size: .init())) { $0.union(.init(origin: $1, size: .init())) }
-    let room = max(max(rect.width, rect.height) * 0.25, 1000 * MKMapPointsPerMeterAtLatitude(first.coordinate.latitude))
+    let extent = max(rect.width, rect.height), least = (places.count > 1 ? 600 : 2000) * MKMapPointsPerMeterAtLatitude(first.coordinate.latitude)
+    let room = max(extent * 0.25, (least - extent) / 2)
     return rect.insetBy(dx: -room, dy: -room)
   }
 }

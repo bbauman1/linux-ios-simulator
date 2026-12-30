@@ -77,7 +77,8 @@ test("the command line runs an app in the background and records it", async () =
     const { stdout } = await run("ffprobe", ["-v", "error", "-count_frames", "-show_entries", "stream=width,height,codec_name,nb_read_frames", "-of", "json", file]);
     const [video] = JSON.parse(stdout).streams;
     assert.deepEqual([video.codec_name, video.width, video.height], ["h264", 602, 1310]);
-    assert.ok(Number(video.nb_read_frames) > 30, `${video.nb_read_frames} frames`);
+    // Only new pictures, those of the page sliding in.
+    assert.ok(Number(video.nb_read_frames) > 8, `${video.nb_read_frames} frames`);
     assert.match((await simview("help", "tap")).stdout, /identifier=<string>/);
     assert.match((await simview("stop")).stdout, /Stopped/);
     await assert.rejects(simview("tree"), /No app is running/);

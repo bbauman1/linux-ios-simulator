@@ -216,9 +216,14 @@ import FoundationNetworking
     let rest = u.absoluteString.dropFirst(s.count + 1)
     return "http://\(s).scheme.tapsim.invalid/" + rest.drop { $0 == "/" }
   }
+  /// The page asked for a scheme that Chromium leaves to other programs. Chromium still goes through with that for a moment,
+  /// which cancels a page that the app loads right after its answer.
+  private var isLeaving = false
   private func navigate(_ u: URL) {
+    let n = current
     send("Page.navigate", ["url": inside(u)]) { [weak self] r, error in
-      if let text = r["errorText"] as? String ?? error { self?.fail(Self.error(text, u)) }
+      guard let self, let text = r["errorText"] as? String ?? error else { return }
+      if isLeaving, text.contains("ABORTED"), current === n { isLeaving = false; navigate(u) } else { fail(Self.error(text, u)) }
     }
   }
   /// Asks the app, tells it that a navigation starts, and starts it.
@@ -284,6 +289,7 @@ import FoundationNetworking
       // Chromium leaves schemes that it doesn't know to other programs. The app may want them, for example to end signing in.
       if !["http", "https", "file", "about", "data", "blob", "javascript"].contains(u.scheme?.lowercased() ?? "") {
         let r = URLRequest(url: u), from = here()
+        isLeaving = true
         ask(WKNavigationAction(source: from, target: from, type: kind, request: r)) { allowed in
           guard allowed else { return }
           if self.configuration.schemes[u.scheme!.lowercased()] != nil { self.isAllowed = true; self.start(WKNavigation()); self.navigate(u) } else { self.start(WKNavigation()); self.fail(Self.error("UNKNOWN_URL", u)) }
@@ -293,7 +299,7 @@ import FoundationNetworking
     case "Page.frameNavigated":
       guard let f = p["frame"] as? [String: Any], f["parentId"] == nil else { return }
       if f["unreachableUrl"] != nil { hidesPicture = true; return }  // Chromium's own page about the error
-      hidesPicture = false; isAllowed = false; isCommitted = true
+      hidesPicture = false; isAllowed = false; isCommitted = true; isLeaving = false
       if current == nil { start(WKNavigation()); isCommitted = true }
       loader = f["loaderId"] as? String
       url = outside((f["url"] as? String ?? "") + (f["urlFragment"] as? String ?? ""))

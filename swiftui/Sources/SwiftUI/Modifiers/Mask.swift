@@ -16,7 +16,7 @@ final class MaskNode<Content: View, Mask: View>: Node {
     }
     override func makeItems() -> [LayoutItem] {
         let mask = mask?.singleItem()
-        return (content?.items ?? []).map { MaskItem($0, id: host.itemID(id, $0.id), env: env, mask: mask) }
+        return (content?.items ?? []).wrapped { [host, id, env] in MaskItem($0, id: host.itemID(id, $0.id), env: env, mask: mask) }
     }
 }
 /// The content decides the size, and the mask is laid out in it.

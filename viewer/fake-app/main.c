@@ -442,6 +442,11 @@ int main(void) {
             if (dirty && configured) { draw(surface); dirty = 0; }
             if (e.type != SIMLINK_TREE && e.type != SIMLINK_IDLE) dirty = 1;
             switch (e.type) {
+            case SIMLINK_TURN:
+                if (getenv("FAKE_UPRIGHT") && e.width > e.height) { simlink_reply_error(sim, e.request_id, "this app only runs upright"); break; }
+                simlink_reply_ok(sim, e.request_id);
+                e.dark = dark;
+                /* fall through */
             case SIMLINK_CONFIGURE:
                 W = e.width; H = e.height; scale_ = e.scale;
                 top = e.safe_top; bottom = e.safe_bottom; dark = e.dark;
