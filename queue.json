@@ -20,6 +20,13 @@
    "sha": "385b9ba3a8f0f131f24880558bb067504d12f89f",
    "title": "Home indicator, and the status bar in comparisons",
    "since": 1798613138.5834482
+  },
+  {
+   "pr": 283,
+   "branch": "swiftui/merge",
+   "sha": "92df737ca8b5b9ed1d60f094741247144b74d4b1",
+   "title": "Match symbols, bars, shadows and disabled controls to iOS",
+   "since": 1798613261.125067
   }
  ],
  "refused": {},
