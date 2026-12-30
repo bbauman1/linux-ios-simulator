@@ -51,6 +51,13 @@ UIKIT_EXTERN const CGFloat UITableViewAutomaticDimension;
 @property(nonatomic, getter=isHighlighted) BOOL highlighted;
 - (void)setSelected:(BOOL)selected animated:(BOOL)animated;
 - (void)setHighlighted:(BOOL)highlighted animated:(BOOL)animated;
+/// Set by the table: the delete, insert or selection control, and the reorder handle.
+@property(nonatomic, getter=isEditing) BOOL editing;
+- (void)setEditing:(BOOL)editing animated:(BOOL)animated;
+@property(nonatomic, readonly) UITableViewCellEditingStyle editingStyle;
+@property(nonatomic) BOOL showsReorderControl, shouldIndentWhileEditing;
+@property(nonatomic) UITableViewCellAccessoryType editingAccessoryType;
+@property(nullable, nonatomic, strong) UIView *editingAccessoryView;
 @end
 @interface UITableViewHeaderFooterView : UIView
 - (instancetype)initWithReuseIdentifier:(nullable NSString *)identifier;
@@ -86,6 +93,8 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 - (nullable NSString *)tableView:(UITableView *)tableView titleForFooterInSection:(NSInteger)section;
 - (BOOL)tableView:(UITableView *)tableView canEditRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)tableView:(UITableView *)tableView commitEditingStyle:(UITableViewCellEditingStyle)style forRowAtIndexPath:(NSIndexPath *)indexPath;
+- (BOOL)tableView:(UITableView *)tableView canMoveRowAtIndexPath:(NSIndexPath *)indexPath;
+- (void)tableView:(UITableView *)tableView moveRowAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to;
 @end
 @protocol UITableViewDelegate <UIScrollViewDelegate>
 @optional
@@ -106,6 +115,9 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 - (void)tableView:(UITableView *)tableView willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionCommitAnimating>)animator;
 - (void)tableView:(UITableView *)tableView didDeselectRowAtIndexPath:(NSIndexPath *)indexPath;
 - (void)tableView:(UITableView *)tableView accessoryButtonTappedForRowWithIndexPath:(NSIndexPath *)indexPath;
+- (UITableViewCellEditingStyle)tableView:(UITableView *)tableView editingStyleForRowAtIndexPath:(NSIndexPath *)indexPath;
+- (BOOL)tableView:(UITableView *)tableView shouldIndentWhileEditingRowAtIndexPath:(NSIndexPath *)indexPath;
+- (NSIndexPath *)tableView:(UITableView *)tableView targetIndexPathForMoveFromRowAtIndexPath:(NSIndexPath *)from toProposedIndexPath:(NSIndexPath *)proposed;
 - (nullable NSString *)tableView:(UITableView *)tableView titleForDeleteConfirmationButtonForRowAtIndexPath:(NSIndexPath *)indexPath;
 - (nullable UISwipeActionsConfiguration *)tableView:(UITableView *)tableView trailingSwipeActionsConfigurationForRowAtIndexPath:(NSIndexPath *)indexPath;
 @end
@@ -120,7 +132,9 @@ typedef NS_ENUM(NSInteger, UIContextualActionStyle) { UIContextualActionStyleNor
 @property(nonatomic) UITableViewCellSeparatorStyle separatorStyle;
 @property(null_resettable, nonatomic, strong) UIColor *separatorColor;
 @property(nonatomic) UIEdgeInsets separatorInset;
-@property(nonatomic) BOOL allowsSelection, allowsMultipleSelection;
+@property(nonatomic) BOOL allowsSelection, allowsMultipleSelection, allowsSelectionDuringEditing, allowsMultipleSelectionDuringEditing;
+@property(nonatomic, getter=isEditing) BOOL editing;
+- (void)setEditing:(BOOL)editing animated:(BOOL)animated;
 - (void)registerNib:(nullable UINib *)nib forCellReuseIdentifier:(NSString *)identifier;
 - (void)registerClass:(nullable Class)cellClass forCellReuseIdentifier:(NSString *)identifier;
 - (void)registerClass:(nullable Class)viewClass forHeaderFooterViewReuseIdentifier:(NSString *)identifier;

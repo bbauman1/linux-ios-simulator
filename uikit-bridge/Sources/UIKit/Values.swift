@@ -90,7 +90,7 @@ func _attributed(_ p: _P) -> NSAttributedString {
 }
 
 func _ns(_ c: CGColor) -> _P { let v = c._simComponents; return so_cgcolor(v[0], v[1], v[2], v[3]) }
-func _cgColor(_ p: _P) -> CGColor {
+func _colorFrom(_ p: _P) -> CGColor {
     var v = [Double](repeating: 0, count: 4)
     so_cgcolor_get(p, &v)
     return CGColor(red: CGFloat(v[0]), green: CGFloat(v[1]), blue: CGFloat(v[2]), alpha: CGFloat(v[3]))
@@ -176,7 +176,7 @@ func _fromAny(_ p: _P?) -> Any? {
     case SO_LOCALE: return _locale(p)
     case SO_CALENDAR: return _calendar(p)
     case SO_BUNDLE: return _bundle(p)
-    case SO_CGCOLOR: return _cgColor(p)
+    case SO_CGCOLOR: return _colorFrom(p)
     case SO_CGPATH: return _cgPath(p)
     case SO_CGIMAGE: return _cgImage(p)
     case SO_CLASS: return _classes.swift(for: p)

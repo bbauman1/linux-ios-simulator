@@ -231,6 +231,9 @@ Boolean SCNetworkReachabilitySetDispatchQueue(SCNetworkReachabilityRef ref, disp
   }
   return true;
 }
+/// Changes arrive on the main queue, whichever run loop is given.
+Boolean SCNetworkReachabilityScheduleWithRunLoop(SCNetworkReachabilityRef r, CFRunLoopRef loop, CFStringRef mode) { return SCNetworkReachabilitySetDispatchQueue(r, dispatch_get_main_queue()); }
+Boolean SCNetworkReachabilityUnscheduleFromRunLoop(SCNetworkReachabilityRef r, CFRunLoopRef loop, CFStringRef mode) { return SCNetworkReachabilitySetDispatchQueue(r, NULL); }
 
 #pragma mark Security
 const SecRandomRef kSecRandomDefault = NULL;
@@ -257,6 +260,19 @@ OSStatus SecKeyEncrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, u
 OSStatus SecKeyDecrypt(SecKeyRef k, SecPadding p, const uint8_t *in, size_t n, uint8_t *out, size_t *m) { return errSecUnimplemented; }
 
 SSLContextRef SSLCreateContext(CFAllocatorRef a, SSLProtocolSide side, SSLConnectionType type) { return NULL; }
+#define SECURE(name) const CFStringRef name = (__bridge CFStringRef) @ #name;
+SECURE(kSecAttrKeyTypeEC) SECURE(kSecAttrKeyTypeECSECPrimeRandom) SECURE(kSecAttrTokenID) SECURE(kSecAttrTokenIDSecureEnclave) SECURE(kSecPrivateKeyAttrs) SECURE(kSecPublicKeyAttrs) SECURE(kSecAttrIsPermanent) SECURE(kSecAttrAccessControl) SECURE(kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly) SECURE(kSecUseOperationPrompt) SECURE(kSecUseAuthenticationContext) SECURE(kSecKeyAlgorithmECIESEncryptionCofactorX963SHA256AESGCM)
+static void *NoKey(CFErrorRef *e) {
+  if (e) *e = (__bridge_retained CFErrorRef)[NSError errorWithDomain:NSOSStatusErrorDomain code:errSecUnimplemented userInfo:nil];
+  return NULL;
+}
+SecAccessControlRef SecAccessControlCreateWithFlags(CFAllocatorRef a, CFTypeRef p, SecAccessControlCreateFlags f, CFErrorRef *e) { return NoKey(e); }
+SecKeyRef SecKeyCreateRandomKey(CFDictionaryRef p, CFErrorRef *e) { return NoKey(e); }
+SecKeyRef SecKeyCopyPublicKey(SecKeyRef k) { return NULL; }
+CFDataRef SecKeyCopyExternalRepresentation(SecKeyRef k, CFErrorRef *e) { return NoKey(e); }
+CFDataRef SecKeyCreateEncryptedData(SecKeyRef k, SecKeyAlgorithm a, CFDataRef d, CFErrorRef *e) { return NoKey(e); }
+CFDataRef SecKeyCreateDecryptedData(SecKeyRef k, SecKeyAlgorithm a, CFDataRef d, CFErrorRef *e) { return NoKey(e); }
+Boolean SecKeyIsAlgorithmSupported(SecKeyRef k, CFIndex o, SecKeyAlgorithm a) { return false; }
 #define SSL(name, ...) OSStatus name(SSLContextRef c, ##__VA_ARGS__) { return errSecUnimplemented; }
 SSL(SSLSetIOFuncs, SSLReadFunc r, SSLWriteFunc w) SSL(SSLSetConnection, SSLConnectionRef x) SSL(SSLSetPeerDomainName, const char *n, size_t l)
 SSL(SSLSetCertificate, CFArrayRef a) SSL(SSLSetProtocolVersionMin, SSLProtocol v) SSL(SSLSetProtocolVersionMax, SSLProtocol v)
