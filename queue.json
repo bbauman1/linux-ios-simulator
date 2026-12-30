@@ -76,6 +76,13 @@
    "sha": "c5dd326e345502a995664bad06f7477858e2471d",
    "title": "Match iOS 18 on an upright iPad in SwiftUI and UIKit",
    "since": 1798639850.0786693
+  },
+  {
+   "pr": 425,
+   "branch": "symbols/thermometers",
+   "sha": "e3afe357a327ad8344e257e7d6a9f481fffae3a5",
+   "title": "symbols: fill circles, hearts and thermometers by value, and follow iOS 18",
+   "since": 1798640135.659137
   }
  ],
  "refused": {},
