@@ -635,7 +635,14 @@ private final class RowItem: UnaryItem {
         if let cardRadius { node.clip = RoundedRectangle(cornerRadius: cardRadius).path(in: node.bounds) } else if shift != 0 { node.clip = Path(node.bounds) }
         if let rowDrop {
             interaction.drop = rowDrop.target
-            if rowDrop.move != nil {
+            if let move = rowDrop.move {
+                interaction.moveRow = move
+                if let gap = context.host.dragSession?.gap, gap.source == rowDrop.source {
+                    interaction.rowShift = gap.shift(of: rowDrop.index)
+                    node.frame.origin.y += interaction.rowShift
+                    // The finger carries it.
+                    if gap.old == rowDrop.index { node.opacity = 0 }
+                }
                 interaction.row = (rowDrop.source, rowDrop.index)
                 interaction.lift = { DragPayload(row: (rowDrop.source, rowDrop.index)) }
             }
