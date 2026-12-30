@@ -64,6 +64,15 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         var used: [Argument] = [], text = ""
         // Arguments stay out of the way of Markdown as characters that no text uses.
         func add(_ argument: Argument, _ specifier: String) {
+            // A word that changes with its number has to be part of the text.
+            if let mark = text.range(of: "^[", options: .backwards), !text[mark.upperBound...].contains("]") {
+                let word: String? = switch argument {
+                case .string(let string): string
+                case .text(let text): text.resolve(in: env).runs.map(\.string).joined()
+                default: nil
+                }
+                if let word, word.contains(where: \.isLetter), !word.contains(where: { "[]()".contains($0) }) { text += word; return }
+            }
             text.unicodeScalars.append(Unicode.Scalar(0xF0000 + UInt32(used.count % 60000))!)
             if case .text = argument { used.append(argument) } else { used.append(.string(Self.format(argument, specifier, env.locale))) }
         }
