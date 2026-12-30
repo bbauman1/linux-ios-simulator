@@ -31,6 +31,12 @@ final class Owner: NSObject { @objc func stopped() {} }
 protocol Watching: AnyObject {}
 final class Watcher: Watching {}
 final class Spinner: UIView { var kind = ""; @available(*, unavailable, message: "For Interface Builder") @IBInspectable var kindName: String { get { kind } set { kind = newValue } } }
+nonisolated(unsafe) var inks: [String] = []
+extension UILabel { @IBInspectable var inkName: String { get { "" } set { inks.append(newValue) } }; @IBInspectable var inkDepth: CGFloat { get { 0 } set { inks.append("\(newValue)") } } }
+extension UIView { @objc var partNames: [String] { ["view"] } }
+extension UIScrollView { override var partNames: [String] { ["scroll"] } }
+extension UITableView { override var partNames: [String] { ["table"] } }
+class PartCard: UIView { override var partNames: [String] { super.partNames + ["card"] } }
 final class Log: UIScrollView { var moves = 0; override var contentOffset: CGPoint { didSet { moves += 1 } } }
 func width(_ font: CTFont) -> CGFloat { CTFontGetSize(font) }
 struct Line: Hashable { let text: NSAttributedString }
@@ -79,6 +85,10 @@ typealias Face = UIFont
     UIPasteboard.general.string = "a"; check(!UIPasteboard.general.types.isEmpty, "pasteboard types")
     v.accessibilityTextualContext = .console; check(v.accessibilityTextualContext == .console, "textual context")
     let spinner = Spinner(); spinner.setValue("dots", forKey: "kindName"); check(spinner.kind == "dots", "a property for Interface Builder")
+    let parts: [UIView] = [UIView(), UILabel(), UIScrollView(), UITableView(), PartCard()]
+    let partNames = parts.map { $0.partNames.joined(separator: "+") }.joined(separator: " ")
+    check(partNames == "view view scroll table view+card", "a property of an extension that others override: \(partNames)")
+    let inked = UILabel(); inked.setValue("blue", forKey: "inkName"); inked.setValue(2.5, forKey: "inkDepth"); check(inks == ["blue", "2.5"], "properties for Interface Builder in an extension")
     check(UIApplication.value(forKeyPath: #keyPath(UIApplication.shared)) != nil && UIImage.add.isSymbolImage && UIImage.checkmark.isSymbolImage && UIImage.actions.isSymbolImage, "shared application and icons")
     let still = UIScrollView(); still.bouncesVertically = false; still.stopScrollingAndZooming(); check(still.bouncesHorizontally && !still.isScrollAnimating && !still.isZoomAnimating, "scrolling")
     let log = Log(); log.contentOffset = CGPoint(x: 0, y: 5); check(log.moves == 1 && !v.hasAmbiguousLayout, "offset")

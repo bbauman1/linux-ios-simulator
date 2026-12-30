@@ -2488,6 +2488,50 @@ static void TestBackground(void) {
 - (void)deleteBackward {}
 - (void)setContentOffset:(CGPoint)o { [super setContentOffset:o]; _moves++; if (_floorAt > 0 && self.contentOffset.y > _floorAt) [super setContentOffset:CGPointMake(0, _floorAt)]; }
 @end
+@interface InputBarPage : UIViewController
+@property(nonatomic) UIView *bar;
+@end
+@implementation InputBarPage
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (UIView *)inputAccessoryView { if (!_bar) { _bar = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 50)]; _bar.backgroundColor = UIColor.redColor; } return _bar; }
+@end
+static void TestAccessoryPages(void) {
+  printf("pages with a bar above the keyboard\n");
+  UIWindow *w = UIApplication.sharedApplication.windows.firstObject;
+  UIViewController *was = w.rootViewController, *first = [UIViewController new];
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:first];
+  w.rootViewController = nav;
+  SIMHostAdvance(1);
+  CHECK(!first.isFirstResponder);
+  InputBarPage *page = [InputBarPage new], *next = [InputBarPage new];
+  [nav pushViewController:page animated:YES];
+  SIMHostAdvance(1);
+  CHECK(page.isFirstResponder);
+  CHECK(page.bar.window != nil);
+  UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(10, 5, 80, 40)];
+  [page.bar addSubview:field];
+  CHECK([field becomeFirstResponder]);
+  SIMHostAdvance(1);
+  CHECK(field.isFirstResponder && page.bar.window);
+  [field resignFirstResponder];
+  SIMHostAdvance(1);
+  CHECK(page.isFirstResponder && page.bar.window);
+  [field becomeFirstResponder];
+  SIMHostAdvance(.5);
+  [nav pushViewController:next animated:YES];
+  SIMHostAdvance(1);
+  CHECK(next.isFirstResponder && !page.isFirstResponder);
+  CHECK(page.bar.window == nil);
+  [nav popViewControllerAnimated:YES];
+  SIMHostAdvance(1);
+  CHECK(page.isFirstResponder);
+  [nav popViewControllerAnimated:YES];
+  SIMHostAdvance(1);
+  CHECK(!page.isFirstResponder);
+  CHECK(page.bar.window == nil);
+  w.rootViewController = was;
+  SIMHostAdvance(1);
+}
 static void TestTerminal(void) {
   SIMHostSetHardwareKeyboard(NO);
   UIViewController *page = [UIViewController new];
@@ -9192,7 +9236,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -9283,7 +9327,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal();
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

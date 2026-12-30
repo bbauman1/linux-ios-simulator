@@ -539,6 +539,7 @@ extern void SIMFollowKeyboard(id view);
 extern UIWindow *SIMKeyboardWindow(void);
 /// The first responder wants another keyboard than before.
 extern void SIMReloadKeyboard(void);
+extern void SIMDropBarOf(UIResponder *owner);  // its page leaves
 /// Notification banners: the window above everything, and what shows one. `answer` gets the identifier of a tapped one.
 extern UIWindow *SIMBannerWindow(void);
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *identifier, NSString *action, NSString *text));

@@ -336,7 +336,15 @@ final class _Classes: @unchecked Sendable {
             take(p.entries, from: p.name)
             so_add_protocol(c, p.name)
         }
-        for name in (own?.actions ?? [:]).keys { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments
+        addActions(own?.actions.keys.map { $0 } ?? [], to: c)
+    }
+    private func addActions(_ names: [String], to c: _P) {
+        for name in names { so_add_method(c, so_sel(name), _actionImp, "@@:" + String(repeating: "@", count: name.filter { $0 == ":" }.count), nil) }  // storyboards count an outlet's arguments
+    }
+    /// What an app adds to one of UIKit's own classes in an extension: Objective-C has to find it as well, as it would find a category.
+    func extend(_ t: AnyClass, _ names: [String]) {
+        lock.lock(); defer { lock.unlock() }
+        if let c = bySwift[ObjectIdentifier(t)], byClass[c] != nil { addActions(names, to: c) }
     }
 
     // MARK: Swift objects that aren't UIKit's, such as a data source

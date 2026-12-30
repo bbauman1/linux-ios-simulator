@@ -224,6 +224,9 @@ final class Collector: SyntaxVisitor {
         for b in n.bindings {
             guard let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier.text else { continue }
             types[key, default: TypeInfo()].names.insert(id)
+            if isOverride(n.modifiers) {
+                if extensionAround(n) != nil { types[key]!.replacedInExtension.insert(id) } else { types[key]!.replaced.insert(id) }
+            } else if extensionAround(n) != nil, isObjC(n.attributes), b.typeAnnotation != nil, b.accessorBlock != nil { types[key]!.added.insert(id) }
             if isOverride(n.modifiers), let e = extensionAround(n), let type = b.typeAnnotation?.trimmedDescription {
                 var settable = false
                 if case .accessors(let list)? = b.accessorBlock?.accessors { settable = list.contains { $0.accessorSpecifier.text == "set" } }
@@ -333,8 +336,34 @@ final class Rewriter: SyntaxVisitor {
         return module.filter { $0.value.isClass && !$0.value.isGeneric && $0.value.replaced.contains(name) }
             .map { ($0.key, ancestors($0.key)) }.filter { c in ofUIKit || c.1.contains(where: owners.contains) }
             .sorted { ($0.1.count, $0.0) > ($1.1.count, $1.0) }.map(\.0)
-            + (ofUIKit ? module.filter { isFramework($0.key) && $0.value.replacedInExtension.contains(name) }.map(\.key).sorted() : [])
+            + (ofUIKit ? module.filter { isFramework($0.key) && $0.value.replacedInExtension.contains(name) }.map(\.key).sorted { (general.firstIndex(of: $0) ?? -1, $0) < (general.firstIndex(of: $1) ?? -1, $1) } : [])
     }
+    /// UIKit's classes that others derive from, which are asked last.
+    private let general = ["UIScrollView", "UIControl", "UIView", "UIViewController", "UIResponder"]
+    /// The same as `share` below, for a computed property.
+    private func share(_ n: VariableDeclSyntax, _ id: TokenSyntax, _ b: PatternBindingSyntax) {
+        guard !path.isEmpty, n.bindings.count == 1, let type = b.typeAnnotation?.type.trimmedDescription, let block = b.accessorBlock else { return }
+        let base = id.text.trimmingCharacters(in: ["`"]), here = path.joined(separator: ".")
+        let classes = overriders(base)
+        guard !classes.isEmpty else { return }
+        if extensionAround(n) == nil, isOverride(n.modifiers), classes.contains(here) {
+            for m in n.modifiers where m.name.text == "override" { blank(m) }
+            edits.append((range(id), overridden(path, base)))
+            supers.append((n.id, base, ancestors(here).first(where: classes.contains).map { overridden([$0], base) } ?? original + base))
+        } else if extensionAround(n) != nil, isFramework(here) || module[here]?.added.contains(base) == true, !isOverride(n.modifiers) {
+            var settable = false
+            if case .accessors(let list) = block.accessors { settable = list.contains { $0.accessorSpecifier.text == "set" } }
+            let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
+            let asked = classes.filter { isFramework(here) || ancestors($0).contains(here) }
+            let get = asked.map { "if let o = self as? \($0) { return o.\(overridden([$0], base)) }; " }.joined() + "return \(original)\(base)"
+            // Not every override can be set, and one that only reads leaves setting to the original.
+            edits.append((start..<start, "\(words) var \(id.trimmedDescription): \(type) { get { \(get) }\(settable ? " set { \(original)\(base) = newValue }" : "") }; "))
+            edits.append((range(id), original + base))
+        } else if extensionAround(n) != nil, isFramework(here), isOverride(n.modifiers), classes.contains(here) {
+            supers.append((n.id, base, original + base))
+        }
+    }
+    override func visitPost(_ n: VariableDeclSyntax) { if supers.last?.0 == n.id { supers.removeLast() } }
     private func share(_ n: FunctionDeclSyntax) {
         guard !path.isEmpty, n.genericParameterClause == nil else { return }
         let base = n.name.text.trimmingCharacters(in: ["`"]), name = swiftName(base, labels(n.signature.parameterClause)), here = path.joined(separator: ".")
@@ -452,6 +481,7 @@ final class Rewriter: SyntaxVisitor {
             return .skipChildren
         }
         rename(id, n.modifiers, n)
+        share(n, id, b)
         note(b.pattern, b.typeAnnotation, b.initializer)
         guard isOptional(n.modifiers), let type = b.typeAnnotation?.trimmedDescription else { return .visitChildren }
         let settable = b.accessorBlock?.trimmedDescription.contains("set") ?? false
@@ -792,8 +822,8 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
             calls.append(t.condition.isEmpty ? "\(name).\(f)()\n" : "#if \(t.condition)\n\(name).\(f)()\n#endif\n")
         }
         let generic = isGeneric(name, all), kind = tables(name, all)
-        if generic, kind == .none || !t.isClass && (t.actions.isEmpty || !t.condition.isEmpty) { continue }
-        guard isClass && (whole!.inherits || !t.actions.isEmpty) || (!isClass && (whole?.names == t.names || extends(name)) && !t.actions.isEmpty && whole?.isClass != true) else { continue }
+        if generic, kind == .none || !t.isClass && (t.actions.isEmpty && t.outlets.isEmpty || !t.condition.isEmpty) { continue }
+        guard isClass && (whole!.inherits || !t.actions.isEmpty) || (!isClass && (whole?.names == t.names || extends(name)) && !(t.actions.isEmpty && t.outlets.isEmpty) && whole?.isClass != true) else { continue }
         let f = generic ? tableName(name, id) : "_simObjC_\(id)_\(calls.count)", type = generic ? "Self" : name
         func when(_ condition: String, _ line: String) -> String { condition.isEmpty ? line + "\n" : "#if \(condition)\n\(line)\n#endif\n" }
         // One statement for each method: the compiler takes too long over a long list of closures

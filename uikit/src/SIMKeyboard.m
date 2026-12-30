@@ -601,9 +601,22 @@ static void Follow(void) {
     else { [v simMarkLayoutDirty]; [v setNeedsLayout]; UIView *top = [v window] ?: v; [top layoutIfNeeded]; }
   }
 }
+// Whose bar is shown. A text view inside the bar has the focus in between; the page gets it back afterwards, so the bar stays.
+static __weak UIResponder *gBarOwner;
+static BOOL InBar(UIResponder *r) { return gBarOwner && gHost->_accessory && [r isKindOfClass:[UIView class]] && [(UIView *)r isDescendantOfView:gHost->_accessory]; }
+void SIMDropBarOf(UIResponder *owner) {
+  if (!gHost || gBarOwner != owner) return;
+  UIResponder *r = UIApplication.sharedApplication.simFirstResponder;
+  BOOL inside = InBar(r);
+  gBarOwner = nil;
+  if (inside) [r resignFirstResponder];
+}
 // Called every frame: the first responder may have changed, or its text.
 void SIMUpdateKeyboard(void) {
   UIResponder *r = UIApplication.sharedApplication.simFirstResponder;
+  static BOOL typedInBar;
+  if (!r && typedInBar && gBarOwner.canBecomeFirstResponder) { [gBarOwner becomeFirstResponder]; r = UIApplication.sharedApplication.simFirstResponder; }
+  typedInBar = r && gHost && InBar(r);
   if (!r && !gHeight) return;
   static UIInputViewController *shown;
   UIInputViewController *keysOwner = r.inputView ? nil : r.inputViewController;
@@ -614,7 +627,8 @@ void SIMUpdateKeyboard(void) {
     if (keysOwner) { (void)keysOwner.view; [keysOwner beginAppearanceTransition:YES animated:YES]; [keysOwner endAppearanceTransition]; }
   }
   UIView *input = r.inputView ?: keysOwner.view, *accessory = nil;
-  for (UIResponder *n = r; n && !accessory; n = n.nextResponder) accessory = n.inputAccessoryView ?: n.inputAccessoryViewController.view;
+  for (UIResponder *n = r; n && !accessory; n = n.nextResponder) if ((accessory = n.inputAccessoryView ?: n.inputAccessoryViewController.view)) gBarOwner = n;
+  if (!accessory && typedInBar) accessory = gHost->_accessory;
   BOOL types = [r conformsToProtocol:@protocol(UIKeyInput)] && (![r respondsToSelector:@selector(simWantsKeyboard)] || [(id)r simWantsKeyboard]);
   if ([r respondsToSelector:@selector(simWantsKeyboard)] && !types) input = nil;
   BOOL keys = types && !input && !Hardware();
