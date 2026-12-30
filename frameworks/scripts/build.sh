@@ -103,6 +103,7 @@ for job in $(jobs -p); do wait "$job"; done
 # These need FoundationAdditions.
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
+swift_module CloudKit Sources/CloudKit -swift-version 5 &
 for job in $(jobs -p); do wait "$job"; done
 swift_module AppIntents Sources/AppIntents -swift-version 5
 swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
