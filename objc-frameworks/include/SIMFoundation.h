@@ -145,7 +145,11 @@ enum { kCGImageByteOrder32Little = kCGBitmapByteOrder32Little, kCGImageByteOrder
 #include <sys/syscall.h>
 #include <unistd.h>
 /// Whether this is the main thread. Apple's <pthread.h> has it.
+#if !__has_include(<SimDarwin/Darwin.h>)  // the custom Swift compiler has its own
 static inline int pthread_main_np(void) { return syscall(SYS_gettid) == getpid(); }
+#else
+#include <SimDarwin/Darwin.h>
+#endif
 #endif
 #ifdef __cplusplus
 // Apple's C++ library brings these along with others; Linux's doesn't.

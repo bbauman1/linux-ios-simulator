@@ -11,8 +11,6 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)initWithTextLineRects:(NSArray<NSValue *> *)textLineRects;
 @end
 @interface UIDragPreviewTarget : UIPreviewTarget
-- (instancetype)initWithContainer:(UIView *)container center:(CGPoint)center transform:(CGAffineTransform)transform;
-@property(nonatomic, readonly) CGAffineTransform transform;
 @end
 @interface UIDragPreview : NSObject <NSCopying>
 - (instancetype)initWithView:(UIView *)view parameters:(UIDragPreviewParameters *)parameters;

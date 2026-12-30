@@ -70,12 +70,14 @@ static const CMTimeRange kCMTimeRangeZero = {{0, 1, kCMTimeFlags_Valid, 0}, {0, 
 #define CMTIMERANGE_IS_INVALID(r) (!CMTIMERANGE_IS_VALID(r))
 typedef struct { CMTimeRange source, target; } CMTimeMapping;
 typedef CFIndex CMItemCount;
+typedef CFIndex CMItemIndex;
 typedef int32_t CMPersistentTrackID;
-enum { kCMPersistentTrackID_Invalid = 0 };
+static const int32_t kCMPersistentTrackID_Invalid = 0;
 typedef FourCharCode CMMediaType, CMVideoCodecType;
 static const CMMediaType kCMMediaType_Video = 'vide', kCMMediaType_Audio = 'soun', kCMMediaType_Text = 'text', kCMMediaType_Metadata = 'meta';
 static const CMVideoCodecType kCMVideoCodecType_H264 = 'avc1', kCMVideoCodecType_HEVC = 'hvc1', kCMVideoCodecType_HEVCWithAlpha = 'muxa', kCMVideoCodecType_MPEG4Video = 'mp4v', kCMVideoCodecType_AV1 = 'av01', kCMVideoCodecType_VP9 = 'vp09', kCMVideoCodecType_JPEG = 'jpeg';
-enum { kCMSampleBufferError_AllocationFailed = -12730, kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment = 1 };
+enum { kCMSampleBufferError_AllocationFailed = -12730 };
+static const uint32_t kCMSampleBufferFlag_AudioBufferList_Assure16ByteAlignment = 1;
 typedef struct SIM_CF(id) opaqueCMSampleBuffer *CMSampleBufferRef;
 typedef const struct SIM_CF(id) opaqueCMFormatDescription *CMFormatDescriptionRef;
 typedef CMFormatDescriptionRef CMVideoFormatDescriptionRef, CMAudioFormatDescriptionRef;
@@ -112,9 +114,13 @@ CF_EXPORT CMTime CMSampleBufferGetOutputPresentationTimeStamp(CMSampleBufferRef 
 CF_EXPORT CMTime CMSampleBufferGetDuration(CMSampleBufferRef b);
 CF_EXPORT CMItemCount CMSampleBufferGetNumSamples(CMSampleBufferRef b);
 CF_EXPORT Boolean CMSampleBufferDataIsReady(CMSampleBufferRef b);
+CF_EXPORT OSStatus CMSampleBufferGetSampleTimingInfo(CMSampleBufferRef b, CMItemIndex at, CMSampleTimingInfo *out) CF_SWIFT_NAME(CMSampleBufferGetSampleTimingInfo(_:at:timingInfoOut:));
 CF_EXPORT OSStatus CMSampleBufferGetSampleTimingInfoArray(CMSampleBufferRef b, CMItemCount n, CMSampleTimingInfo *_Nullable out, CMItemCount *_Nullable needed)
     CF_SWIFT_NAME(CMSampleBufferGetSampleTimingInfoArray(_:entryCount:arrayToFill:entriesNeededOut:));
-CF_EXPORT OSStatus CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(CMSampleBufferRef b, size_t *needed, AudioBufferList *out, size_t size, CFAllocatorRef x, CFAllocatorRef y, uint32_t flags, CMBlockBufferRef *block);
+CF_EXPORT OSStatus CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(CMSampleBufferRef b, size_t *needed, AudioBufferList *out, size_t size, CFAllocatorRef x, CFAllocatorRef y, uint32_t flags, CF_RETURNS_RETAINED CMBlockBufferRef _Nullable *_Nullable block)
+    CF_SWIFT_NAME(CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(_:bufferListSizeNeededOut:bufferListOut:bufferListSize:blockBufferAllocator:blockBufferMemoryAllocator:flags:blockBufferOut:));
+/// Copies samples out, for a list whose buffers have room for them.
+CF_EXPORT OSStatus CMSampleBufferCopyPCMDataIntoAudioBufferList(CMSampleBufferRef b, int32_t frameOffset, int32_t frames, AudioBufferList *list) CF_SWIFT_NAME(CMSampleBufferCopyPCMDataIntoAudioBufferList(_:at:frameCount:into:));
 typedef uint32_t CMAttachmentMode;
 static const CMAttachmentMode kCMAttachmentMode_ShouldNotPropagate = 0, kCMAttachmentMode_ShouldPropagate = 1;
 CF_EXPORT CF_RETURNS_NOT_RETAINED CFTypeRef _Nullable CMGetAttachment(CFTypeRef target, CFStringRef key, CMAttachmentMode *_Nullable mode) CF_SWIFT_NAME(CMGetAttachment(_:key:attachmentModeOut:));
@@ -131,6 +137,11 @@ CF_EXPORT OSStatus CMVideoFormatDescriptionCreate(CFAllocatorRef _Nullable a, CM
 CF_SWIFT_NAME(CMAudioFormatDescriptionCreate(allocator:asbd:layoutSize:layout:magicCookieSize:magicCookie:extensions:formatDescriptionOut:))
 CF_EXPORT OSStatus CMAudioFormatDescriptionCreate(CFAllocatorRef _Nullable a, const AudioStreamBasicDescription *_Nonnull d, size_t layoutSize, const AudioChannelLayout *_Nullable layout, size_t cookieSize, const void *_Nullable cookie,
     CFDictionaryRef _Nullable extensions, CF_RETURNS_RETAINED CMAudioFormatDescriptionRef _Nullable *_Nonnull out);
+/// The layout is NULL when the format was made without one.
+CF_EXPORT const AudioChannelLayout *_Nullable CMAudioFormatDescriptionGetChannelLayout(CMAudioFormatDescriptionRef _Nonnull d, size_t *_Nullable size) CF_SWIFT_NAME(CMAudioFormatDescriptionGetChannelLayout(_:sizeOut:));
+CF_EXPORT Boolean CMFormatDescriptionEqual(CMFormatDescriptionRef _Nullable a, CMFormatDescriptionRef _Nullable b) CF_SWIFT_NAME(CMFormatDescriptionEqual(_:otherFormatDescription:));
+CF_EXPORT const CFStringRef _Nonnull kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms;
+CF_EXPORT CF_RETURNS_NOT_RETAINED CFTypeRef _Nullable CMFormatDescriptionGetExtension(CMFormatDescriptionRef _Nonnull d, CFStringRef _Nonnull key) CF_SWIFT_NAME(CMFormatDescriptionGetExtension(_:extensionKey:));
 CF_EXPORT CF_RETURNS_NOT_RETAINED CFDictionaryRef _Nullable CMFormatDescriptionGetExtensions(CMFormatDescriptionRef _Nonnull d);
 typedef uint32_t CMBlockBufferFlags;
 enum { kCMBlockBufferNoErr = 0, kCMBlockBufferBadLengthParameterErr = -12704, kCMBlockBufferBadOffsetParameterErr = -12703, kCMBlockBufferAssureMemoryNowFlag = 1 };
@@ -171,6 +182,9 @@ CF_EXPORT Boolean CMSampleBufferIsValid(CMSampleBufferRef _Nonnull b);
 typedef struct SIM_CF(id) OpaqueCMClock *CMClockRef;
 typedef struct SIM_CF(id) OpaqueCMTimebase *CMTimebaseRef;
 CF_EXPORT CF_RETURNS_NOT_RETAINED CMClockRef _Nonnull CMClockGetHostTimeClock(void);
+/// The units of mach_absolute_time, which are nanoseconds here.
+CF_EXPORT CMTime CMClockMakeHostTimeFromSystemUnits(uint64_t hostTime);
+CF_EXPORT uint64_t CMClockConvertHostTimeToSystemUnits(CMTime hostTime);
 CF_EXPORT CMTime CMClockGetTime(CMClockRef _Nonnull c);
 CF_SWIFT_NAME(CMTimebaseCreateWithSourceClock(allocator:sourceClock:timebaseOut:))
 CF_EXPORT OSStatus CMTimebaseCreateWithSourceClock(CFAllocatorRef _Nullable a, CMClockRef _Nonnull clock, CF_RETURNS_RETAINED CMTimebaseRef _Nullable *_Nonnull out);

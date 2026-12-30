@@ -9,6 +9,7 @@ static char kAttachments;  // a dictionary of values, and one of modes under NSN
   FourCharCode kind;
   AudioStreamBasicDescription sound;
   NSDictionary *extensions;
+  NSData *layout;
 }
 @end
 @implementation SIMFormatDescription
@@ -68,6 +69,11 @@ CMTime CMSampleBufferGetOutputPresentationTimeStamp(CMSampleBufferRef b) { retur
 CMTime CMSampleBufferGetDuration(CMSampleBufferRef b) { return !b ? kCMTimeInvalid : sample(b)->count == 1 ? sample(b)->timing.duration : CMTimeMake(sample(b)->timing.duration.value * sample(b)->count, sample(b)->timing.duration.timescale); }
 CMItemCount CMSampleBufferGetNumSamples(CMSampleBufferRef b) { return b ? sample(b)->count : 0; }
 Boolean CMSampleBufferDataIsReady(CMSampleBufferRef b) { return b != NULL; }
+OSStatus CMSampleBufferGetSampleTimingInfo(CMSampleBufferRef b, CMItemIndex at, CMSampleTimingInfo *out) {
+  if (!b || !out || at < 0) return kCMSampleBufferError_AllocationFailed;
+  *out = sample(b)->timing;
+  return noErr;
+}
 OSStatus CMSampleBufferGetSampleTimingInfoArray(CMSampleBufferRef b, CMItemCount n, CMSampleTimingInfo *out, CMItemCount *needed) {
   if (!b) return kCMSampleBufferError_AllocationFailed;
   if (needed) *needed = 1;
@@ -120,8 +126,24 @@ OSStatus CMVideoFormatDescriptionCreate(CFAllocatorRef a, CMVideoCodecType codec
 OSStatus CMAudioFormatDescriptionCreate(CFAllocatorRef a, const AudioStreamBasicDescription *sound, size_t ls, const AudioChannelLayout *layout, size_t cs, const void *cookie, CFDictionaryRef extensions, CMAudioFormatDescriptionRef *out) {
   SIMFormatDescription *d = [SIMFormatDescription new];
   d->media = kCMMediaType_Audio; d->kind = sound->mFormatID; d->sound = *sound; d->extensions = [(__bridge NSDictionary *)extensions copy];
+  if (layout && ls) d->layout = [NSData dataWithBytes:layout length:ls];
   *out = (__bridge_retained CMAudioFormatDescriptionRef)d;
   return noErr;
+}
+const AudioChannelLayout *CMAudioFormatDescriptionGetChannelLayout(CMAudioFormatDescriptionRef d, size_t *size) {
+  NSData *l = d ? format(d)->layout : nil;
+  if (size) *size = l.length;
+  return l.bytes;
+}
+Boolean CMFormatDescriptionEqual(CMFormatDescriptionRef a, CMFormatDescriptionRef b) {
+  if (a == b) return true;
+  if (!a || !b) return false;
+  SIMFormatDescription *x = format(a), *y = format(b);
+  AudioStreamBasicDescription p = x->sound, q = y->sound;
+  return x->media == y->media && x->kind == y->kind && x->size.width == y->size.width && x->size.height == y->size.height && p.mSampleRate == q.mSampleRate && p.mFormatID == q.mFormatID &&
+         p.mFormatFlags == q.mFormatFlags && p.mBytesPerPacket == q.mBytesPerPacket && p.mFramesPerPacket == q.mFramesPerPacket && p.mBytesPerFrame == q.mBytesPerFrame &&
+         p.mChannelsPerFrame == q.mChannelsPerFrame && p.mBitsPerChannel == q.mBitsPerChannel && (x->layout == y->layout || [x->layout isEqual:y->layout]) &&
+         (x->extensions == y->extensions || [x->extensions isEqual:y->extensions]);
 }
 CFDictionaryRef CMFormatDescriptionGetExtensions(CMFormatDescriptionRef d) { return (__bridge CFDictionaryRef)format(d)->extensions; }
 @interface SIMBlockBuffer : NSObject {
@@ -215,3 +237,20 @@ OSStatus CMTimebaseSetRateAndAnchorTime(CMTimebaseRef b, double rate, CMTime tim
 }
 OSStatus CMTimebaseSetTime(CMTimebaseRef t, CMTime time) { return CMTimebaseSetRateAndAnchorTime(t, CMTimebaseGetRate(t), time, kCMTimeInvalid); }
 OSStatus CMTimebaseSetRate(CMTimebaseRef b, double rate) { SIMTimebase *t = (__bridge SIMTimebase *)b; @synchronized(t) { [t setRate:rate time:[t seconds] at:[t->source seconds]]; } return noErr; }
+
+CMTime CMClockMakeHostTimeFromSystemUnits(uint64_t t) { return CMTimeMake((int64_t)t, 1000000000); }
+uint64_t CMClockConvertHostTimeToSystemUnits(CMTime t) { return (uint64_t)CMTimeConvertScale(t, 1000000000, kCMTimeRoundingMethod_RoundHalfAwayFromZero).value; }
+const CFStringRef kCMFormatDescriptionExtension_SampleDescriptionExtensionAtoms = (__bridge CFStringRef)@"SampleDescriptionExtensionAtoms";
+CFTypeRef CMFormatDescriptionGetExtension(CMFormatDescriptionRef d, CFStringRef k) { return (__bridge CFTypeRef)format(d)->extensions[(__bridge NSString *)k]; }
+OSStatus CMSampleBufferCopyPCMDataIntoAudioBufferList(CMSampleBufferRef b, int32_t at, int32_t n, AudioBufferList *list) {
+  const AudioStreamBasicDescription *d = CMAudioFormatDescriptionGetStreamBasicDescription(CMSampleBufferGetFormatDescription(b));
+  CMBlockBufferRef data = CMSampleBufferGetDataBuffer(b);
+  if (!d || !data || !list || at < 0 || n < 0 || at + n > CMSampleBufferGetNumSamples(b)) return kCMSampleBufferError_AllocationFailed;
+  size_t frame = d->mBytesPerFrame, plane = frame * CMSampleBufferGetNumSamples(b);  // with one plane for each channel, one after the other
+  for (UInt32 i = 0; i < list->mNumberBuffers; i++) {
+    if (list->mBuffers[i].mDataByteSize < n * frame) return kCMSampleBufferError_AllocationFailed;
+    OSStatus s = CMBlockBufferCopyDataBytes(data, i * plane + at * frame, n * frame, list->mBuffers[i].mData);
+    if (s) return s;
+  }
+  return noErr;
+}

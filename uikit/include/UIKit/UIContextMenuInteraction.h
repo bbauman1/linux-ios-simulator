@@ -10,6 +10,8 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 @interface UIPreviewTarget : NSObject <NSCopying>
 - (instancetype)initWithContainer:(UIView *)container center:(CGPoint)center;
+- (instancetype)initWithContainer:(UIView *)container center:(CGPoint)center transform:(CGAffineTransform)transform;
+@property(nonatomic, readonly) CGAffineTransform transform;
 @property(nonatomic, readonly) UIView *container;
 @property(nonatomic, readonly) CGPoint center;
 @end
@@ -18,6 +20,7 @@ NS_ASSUME_NONNULL_BEGIN
 /// The view must be in a window.
 - (instancetype)initWithView:(UIView *)view parameters:(UIPreviewParameters *)parameters;
 - (instancetype)initWithView:(UIView *)view;
+- (UITargetedPreview *)retargetedPreviewWithTarget:(UIPreviewTarget *)newTarget;
 @property(nonatomic, readonly) UIView *view;
 @property(nonatomic, readonly) UIPreviewTarget *target;
 @property(nonatomic, readonly, copy) UIPreviewParameters *parameters;

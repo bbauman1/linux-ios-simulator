@@ -3,7 +3,13 @@
 NSNotificationName const UIPasteboardChangedNotification = @"UIPasteboardChangedNotification";
 static NSString *const kText = @"public.utf8-plain-text", *const kURL = @"public.url", *const kImage = @"public.png", *const kColor = @"com.apple.uikit.color";
 
+UIPasteboardOption const UIPasteboardOptionExpirationDate = @"UIPasteboardOptionExpirationDate", UIPasteboardOptionLocalOnly = @"UIPasteboardOptionLocalOnly";
 @implementation UIPasteboard
+- (void)setItems:(NSArray *)items options:(NSDictionary *)options { self.items = items; }
+- (BOOL)containsPasteboardTypes:(NSArray<NSString *> *)types {
+  for (NSDictionary *i in self.items) for (NSString *t in types) if (i[t]) return YES;
+  return NO;
+}
 static NSMutableDictionary<NSString *, UIPasteboard *> *Boards(void) {
   static NSMutableDictionary *d;
   static dispatch_once_t once;

@@ -28,6 +28,7 @@ typedef NS_ENUM(NSInteger, UIDeviceBatteryState) { UIDeviceBatteryStateUnknown, 
 UIKIT_EXTERN NSNotificationName const UIDeviceOrientationDidChangeNotification, UIDeviceBatteryStateDidChangeNotification,
     UIDeviceBatteryLevelDidChangeNotification, UIDeviceProximityStateDidChangeNotification;
 
+UIKIT_EXTERN NSNotificationName const UIScreenCapturedDidChangeNotification;
 @interface UIScreen (UIScreenDetails)
 @property(nonatomic, readonly) UITraitCollection *traitCollection;
 /// In pixels.
@@ -35,5 +36,7 @@ UIKIT_EXTERN NSNotificationName const UIDeviceOrientationDidChangeNotification, 
 @property(nonatomic, readonly) CGFloat nativeScale;
 @property(nonatomic, readonly) NSInteger maximumFramesPerSecond;
 @property(nonatomic) CGFloat brightness;
+/// Nothing records or mirrors the screen in a way that apps are told about.
+@property(nonatomic, readonly, getter=isCaptured) BOOL captured;
 @end
 NS_ASSUME_NONNULL_END

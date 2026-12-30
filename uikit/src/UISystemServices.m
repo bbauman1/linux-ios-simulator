@@ -114,6 +114,17 @@
 @end
 
 #pragma mark Paste
+@implementation UITextInputPasswordRules
++ (BOOL)supportsSecureCoding { return YES; }
++ (instancetype)passwordRulesWithDescriptor:(NSString *)d { UITextInputPasswordRules *r = [self new]; r->_passwordRulesDescriptor = [d copy]; return r; }
+- (id)copyWithZone:(NSZone *)z { return self; }
+- (void)encodeWithCoder:(NSCoder *)c { [c encodeObject:_passwordRulesDescriptor forKey:@"descriptor"]; }
+- (instancetype)initWithCoder:(NSCoder *)c { return [UITextInputPasswordRules passwordRulesWithDescriptor:[c decodeObjectForKey:@"descriptor"] ?: @""]; }
+@end
+@implementation UIDictationPhrase
+@end
+@implementation UIConversationContext
+@end
 @implementation UIPasteConfiguration
 - (instancetype)init { return [self initWithAcceptableTypeIdentifiers:@[]]; }
 - (instancetype)initWithAcceptableTypeIdentifiers:(NSArray *)a { if ((self = [super init])) _acceptableTypeIdentifiers = [a copy]; return self; }

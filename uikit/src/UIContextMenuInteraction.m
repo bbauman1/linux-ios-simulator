@@ -10,7 +10,8 @@
 }
 @end
 @implementation UIPreviewTarget
-- (instancetype)initWithContainer:(UIView *)v center:(CGPoint)c { if ((self = [super init])) { _container = v; _center = c; } return self; }
+- (instancetype)initWithContainer:(UIView *)v center:(CGPoint)c { return [self initWithContainer:v center:c transform:CGAffineTransformIdentity]; }
+- (instancetype)initWithContainer:(UIView *)v center:(CGPoint)c transform:(CGAffineTransform)t { if ((self = [super init])) { _container = v; _center = c; _transform = t; } return self; }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
 @implementation UITargetedPreview
@@ -24,6 +25,7 @@
   return [self initWithView:v parameters:p target:[[UIPreviewTarget alloc] initWithContainer:in center:v.center]];
 }
 - (instancetype)initWithView:(UIView *)v { return [self initWithView:v parameters:[UIPreviewParameters new]]; }
+- (UITargetedPreview *)retargetedPreviewWithTarget:(UIPreviewTarget *)t { return [[UITargetedPreview alloc] initWithView:_view parameters:_parameters target:t]; }
 - (CGSize)size { return _view.bounds.size; }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end

@@ -55,9 +55,9 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 
 typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U << 0, kCALayerRightEdge = 1U << 1, kCALayerBottomEdge = 1U << 2, kCALayerTopEdge = 1U << 3 };
 typedef NSString *CALayerContentsFilter NS_TYPED_ENUM;
-CG_EXTERN CALayerContentsFilter const kCAFilterNearest, kCAFilterLinear, kCAFilterTrilinear;
+CG_EXTERN CALayerContentsFilter const kCAFilterNearest NS_SWIFT_NAME(nearest), kCAFilterLinear NS_SWIFT_NAME(linear), kCAFilterTrilinear NS_SWIFT_NAME(trilinear);
 typedef NSString *CALayerContentsFormat NS_TYPED_ENUM;
-CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint, kCAContentsFormatRGBA16Float, kCAContentsFormatGray8Uint;
+CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint NS_SWIFT_NAME(RGBA8Uint), kCAContentsFormatRGBA16Float NS_SWIFT_NAME(RGBA16Float), kCAContentsFormatGray8Uint NS_SWIFT_NAME(gray8Uint);
 @interface CALayer : NSObject <CAMediaTiming>
 + (instancetype)layer;
 - (instancetype)init;
@@ -121,6 +121,7 @@ CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint, kCAContentsFor
 - (void)insertSublayer:(CALayer *)layer atIndex:(unsigned)idx;
 - (void)insertSublayer:(CALayer *)layer below:(nullable CALayer *)sibling;
 - (void)insertSublayer:(CALayer *)layer above:(nullable CALayer *)sibling;
+- (void)replaceSublayer:(CALayer *)oldLayer with:(CALayer *)newLayer;
 - (void)removeFromSuperlayer;
 
 - (CGPoint)convertPoint:(CGPoint)p fromLayer:(nullable CALayer *)l;

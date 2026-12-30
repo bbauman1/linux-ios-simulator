@@ -56,6 +56,7 @@ extension CGColor: Equatable, Hashable {
 extension CGColorSpace {
   public static var sRGB: String { kCGColorSpaceSRGB }
   public static var extendedSRGB: String { kCGColorSpaceExtendedSRGB }
+  public static var extendedLinearSRGB: String { kCGColorSpaceExtendedLinearSRGB }
   public static var displayP3: String { kCGColorSpaceDisplayP3 }
   public static var genericGrayGamma2_2: String { kCGColorSpaceGenericGrayGamma2_2 }
   public var numberOfComponents: Int { CGColorSpaceGetNumberOfComponents(self) }
@@ -127,6 +128,8 @@ extension CGImage {
   public var bitmapInfo: CGBitmapInfo { CGImageGetBitmapInfo(self) }
   public var colorSpace: CGColorSpace? { CGImageGetColorSpace(self) }
   public var dataProvider: CGDataProvider? { CGImageGetDataProvider(self) }
+  public func copy() -> CGImage? { CGImageCreateCopy(self) }
+  public func copy(colorSpace: CGColorSpace) -> CGImage? { CGImageCreateCopyWithColorSpace(self, colorSpace) }
   public func cropping(to rect: CGRect) -> CGImage? { CGImageCreateWithImageInRect(self, rect) }
 }
 extension CGDataProvider { public var data: Data? { CGDataProviderCopyNSData(self) } }

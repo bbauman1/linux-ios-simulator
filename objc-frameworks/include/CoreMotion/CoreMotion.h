@@ -11,7 +11,9 @@ typedef struct { double x, y, z; } CMRotationRate;
 @property(readonly, nonatomic) CMAcceleration acceleration;
 @end
 typedef NS_OPTIONS(NSUInteger, CMAttitudeReferenceFrame) { CMAttitudeReferenceFrameXArbitraryZVertical = 1, CMAttitudeReferenceFrameXArbitraryCorrectedZVertical = 2, CMAttitudeReferenceFrameXMagneticNorthZVertical = 4, CMAttitudeReferenceFrameXTrueNorthZVertical = 8 };
+typedef struct { double x, y, z, w; } CMQuaternion;
 @interface CMAttitude : NSObject
+@property(readonly, nonatomic) CMQuaternion quaternion;
 @property(readonly, nonatomic) double roll, pitch, yaw;
 @end
 @interface CMDeviceMotion : CMLogItem
@@ -33,6 +35,7 @@ typedef void (^CMDeviceMotionHandler)(CMDeviceMotion *_Nullable motion, NSError 
 - (void)startAccelerometerUpdatesToQueue:(NSOperationQueue *)queue withHandler:(CMAccelerometerHandler)handler;
 - (void)stopAccelerometerUpdates;
 - (void)startDeviceMotionUpdates;
+- (void)startDeviceMotionUpdatesUsingReferenceFrame:(CMAttitudeReferenceFrame)frame NS_SWIFT_NAME(startDeviceMotionUpdates(using:));
 - (void)startDeviceMotionUpdatesToQueue:(NSOperationQueue *)queue withHandler:(CMDeviceMotionHandler)handler;
 - (void)startDeviceMotionUpdatesUsingReferenceFrame:(CMAttitudeReferenceFrame)frame toQueue:(NSOperationQueue *)queue withHandler:(CMDeviceMotionHandler)handler;
 - (void)stopDeviceMotionUpdates;

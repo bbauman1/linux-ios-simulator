@@ -13,7 +13,7 @@ static void Release(const void *p) { if (p) { id o = (__bridge_transfer id)p; (v
 SIM_TYPE_ID(SIMTypeColorSpace)
 @end
 static CGColorSpaceRef Space(CGColorSpaceModel m) { SIMCGColorSpace *s = [SIMCGColorSpace new]; s->_model = m; return REF(CGColorSpaceRef, s); }
-NSString *const kCGColorSpaceSRGB = @"kCGColorSpaceSRGB", *const kCGColorSpaceExtendedSRGB = @"kCGColorSpaceExtendedSRGB",
+NSString *const kCGColorSpaceSRGB = @"kCGColorSpaceSRGB", *const kCGColorSpaceExtendedSRGB = @"kCGColorSpaceExtendedSRGB", *const kCGColorSpaceExtendedLinearSRGB = @"kCGColorSpaceExtendedLinearSRGB",
          *const kCGColorSpaceDisplayP3 = @"kCGColorSpaceDisplayP3", *const kCGColorSpaceGenericGrayGamma2_2 = @"kCGColorSpaceGenericGrayGamma2_2";
 CGColorSpaceRef CGColorSpaceCreateDeviceRGB(void) { return Space(kCGColorSpaceModelRGB); }
 CGColorSpaceRef CGColorSpaceCreateDeviceGray(void) { return Space(kCGColorSpaceModelMonochrome); }
@@ -139,6 +139,9 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX || f == SR_PIXELS_GRAY;
   return i;
 }
+CGColorSpaceRef CGColorSpaceCreateExtended(CGColorSpaceRef s) { return CGColorSpaceRetain(s); }
+bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef s) { return false; }
+CGImageRef CGImageCreateCopyWithColorSpace(CGImageRef i, CGColorSpaceRef s) { return i && s && CGColorSpaceGetModel(CGImageGetColorSpace(i)) == CGColorSpaceGetModel(s) ? CGImageRetain(i) : NULL; }
 CGImageRef CGImageCreateCopy(CGImageRef i) { return CGImageRetain(i); }  // images don't change
 CGImageRef CGImageCreateWithImageInRect(CGImageRef i, CGRect r) {
   if (!i) return NULL;

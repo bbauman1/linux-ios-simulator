@@ -395,6 +395,12 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   NSUInteger i = s ? [_subs indexOfObjectIdenticalTo:s] : 0;
   [self simInsert:l at:i == NSNotFound ? 0 : i];
 }
+- (void)replaceSublayer:(CALayer *)old with:(CALayer *)l {
+  NSUInteger i = [_subs indexOfObjectIdenticalTo:old];
+  if (i == NSNotFound || old == l) return;
+  [old removeFromSuperlayer];
+  if (l) [self simInsert:l at:i];
+}
 - (void)insertSublayer:(CALayer *)l above:(CALayer *)s {
   NSUInteger i = s ? [_subs indexOfObjectIdenticalTo:s] : NSNotFound;
   [self simInsert:l at:i == NSNotFound ? _subs.count : i + 1];

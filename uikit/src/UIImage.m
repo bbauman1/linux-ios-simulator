@@ -464,6 +464,7 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
 @end
 
 static NSMutableArray<UIGraphicsImageRendererContext *> *gImageContexts;
+void UIGraphicsBeginImageContext(CGSize size) { UIGraphicsBeginImageContextWithOptions(size, NO, 1); }
 void UIGraphicsBeginImageContextWithOptions(CGSize size, BOOL opaque, CGFloat scale) {
   if (!gImageContexts) gImageContexts = [NSMutableArray new];
   UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new];
