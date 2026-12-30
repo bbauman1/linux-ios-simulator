@@ -91,6 +91,10 @@ extension UIInterfaceOrientation {
     public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
     public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
 }
+extension UITextInput {
+    /// Apple's protocol doesn't ask for it, so code may treat it as optional.
+    @_disfavoredOverload public var textInputView: UIView? { let view: UIView = textInputView; return view }
+}
 extension UIDevice { public typealias BatteryState = UIDeviceBatteryState }
 extension UIDeviceOrientation {
     public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }

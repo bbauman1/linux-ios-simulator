@@ -158,3 +158,21 @@ extension MLFeatureValue {
   public convenience init(shapedArray: MLShapedArray<some MLShapedArrayScalar>) { self.init(multiArray: MLMultiArray(shapedArray)) }
   public func shapedArrayValue<Scalar: MLShapedArrayScalar>(of type: Scalar.Type) -> MLShapedArray<Scalar>? { multiArrayValue.map { MLShapedArray($0) } }
 }
+
+// MARK: Models with tensors
+extension MLModel {
+  public func prediction(from inputs: [String: MLTensor]) async throws -> [String: MLTensor] {
+    var given: [String: Any] = [:]
+    for (name, tensor) in inputs { given[name] = MLFeatureValue(multiArray: await tensor._multiArray()) }
+    let once: (any MLFeatureProvider) throws -> any MLFeatureProvider = prediction(from:), out = try once(MLDictionaryFeatureProvider(dictionary: given))
+    var result: [String: MLTensor] = [:]
+    for name in out.featureNames { if let array = out.featureValue(for: name)?.multiArrayValue { result[name] = array.dataType == .int32 ? MLTensor(MLShapedArray<Int32>(array)) : MLTensor(MLShapedArray<Float>(converting: array)) } }
+    return result
+  }
+  public func prediction(from inputs: [String: MLTensor], using state: MLState) async throws -> [String: MLTensor] { try await prediction(from: inputs) }
+}
+extension MLTensor {
+  func _multiArray() async -> MLMultiArray {
+    scalarType == Int32.self ? MLMultiArray(await shapedArray(of: Int32.self)) : MLMultiArray(await shapedArray(of: Float.self))
+  }
+}

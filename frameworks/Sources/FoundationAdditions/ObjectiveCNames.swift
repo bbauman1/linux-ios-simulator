@@ -19,6 +19,10 @@ extension Progress {
   public convenience init(_simulator: Void = ()) { self.init(parent: nil, userInfo: nil) }
 }
 
+extension URLError.Code {
+  /// Apple's codes are any number. Here they are a list, so a number that isn't in it becomes `unknown`.
+  @_disfavoredOverload public init(rawValue: Int) { let known: Self? = Self(rawValue: rawValue); self = known ?? .unknown }
+}
 extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
   /// The simulator's network has no limits, so no request fails for this reason.

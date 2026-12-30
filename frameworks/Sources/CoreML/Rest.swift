@@ -48,16 +48,6 @@ open class MLImageSize: NSObject, @unchecked Sendable {
 open class MLDictionaryConstraint: NSObject, @unchecked Sendable {
   open var keyType: MLFeatureType = .int64
 }
-open class MLMultiArrayConstraint: NSObject, @unchecked Sendable {
-  open var shape: [NSNumber] = []
-  open var dataType: MLMultiArrayDataType = .int8
-  private var _shapeConstraint: MLMultiArrayShapeConstraint?; open var shapeConstraint: MLMultiArrayShapeConstraint { get { if let it = _shapeConstraint { return it }; let it: MLMultiArrayShapeConstraint = MLMultiArrayShapeConstraint(); _shapeConstraint = it; return it } set { _shapeConstraint = newValue } }
-}
-open class MLMultiArrayShapeConstraint: NSObject, @unchecked Sendable {
-  open var enumeratedShapes: [[NSNumber]] = []
-  open var sizeRangeForDimension: [NSValue] = []
-  open var type: MLMultiArrayShapeConstraintType = .enumerated
-}
 public enum MLMultiArrayShapeConstraintType: Int, Sendable {
   case enumerated = 2
   case range = 3

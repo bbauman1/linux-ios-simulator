@@ -641,7 +641,7 @@ public final class Planner {
                 }
                 // SwiftUI brings UIKit along, and Swift finds members through the imports of a module's other files. So files without
                 // either import can use these.
-                if texts.contains(where: { $0.contains(#/\bui(Color|Image):|\bNSAttributedString\.DocumentType\b/#) && !ImportReport.imports("UIKit", $0) }),
+                if texts.contains(where: { $0.contains(#/(?<![A-Za-z])ui(Color|Image):|NSAttributedString\.DocumentType/#) && !ImportReport.imports("UIKit", $0) }),
                    texts.contains(where: { ImportReport.imports("SwiftUI", $0) }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }

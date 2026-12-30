@@ -21,11 +21,16 @@ public class MusicPlayer: @unchecked Sendable {
 
   public class Queue: ObservableObject, ExpressibleByArrayLiteral, @unchecked Sendable {
     public struct Entry: Identifiable, Hashable, Sendable, CustomStringConvertible {
-      public enum Item: Hashable, Sendable { case song(Song), musicVideo(MusicVideo) }
+      public enum Item: Hashable, Identifiable, Sendable {
+        case song(Song), musicVideo(MusicVideo)
+        public var id: MusicItemID { switch self { case .song(let song): song.id; case .musicVideo(let video): video.id } }
+      }
       public let id: String
       public let item: Item?
       public let title: String, subtitle: String?, artwork: Artwork?
       public var isTransient: Bool { item == nil }
+      /// What an entry stands for until its songs are known.
+      public let transientItem: (any PlayableMusicItem)?
       let duration: TimeInterval?
       public var startTime: TimeInterval?, endTime: TimeInterval?
       public init(_ playableMusicItem: some PlayableMusicItem, startTime: TimeInterval? = nil, endTime: TimeInterval? = nil) {

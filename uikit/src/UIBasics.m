@@ -193,6 +193,7 @@ static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char 
 + (CGFloat)labelFontSize { return 17; }
 + (CGFloat)buttonFontSize { return 18; }
 + (CGFloat)systemFontSize { return 14; }
++ (CGFloat)smallSystemFontSize { return 12; }
 - (CGFloat)pointSize { return _m.size; }
 - (CGFloat)ascender { return _m.ascent; }
 - (CGFloat)descender { return -_m.descent; }

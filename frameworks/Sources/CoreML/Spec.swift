@@ -58,13 +58,13 @@ struct Message {
 /// Create ML makes such models from tables. Neural networks aren't run.
 final class Runner: @unchecked Sendable {
     typealias Values = [String: MLFeatureValue]
-    let inputs: [MLFeatureDescription], outputs: [MLFeatureDescription], predicted: String, probabilities: String, metadata: Message
+    let inputs: [MLFeatureDescription], outputs: [MLFeatureDescription], states: [MLFeatureDescription], predicted: String, probabilities: String, metadata: Message
     private(set) var labels: [Any]?
     private var run: (Values) throws -> Values = { $0 }
 
     init(_ model: Message) throws {
         let about = try model.message(2)
-        inputs = try about.messages(1).map(MLFeatureDescription.init); outputs = try about.messages(10).map(MLFeatureDescription.init)
+        inputs = try about.messages(1).map(MLFeatureDescription.init); outputs = try about.messages(10).map(MLFeatureDescription.init); states = try about.messages(13).map(MLFeatureDescription.init)
         predicted = about.text(11); probabilities = about.text(12); metadata = try about.message(100)
         let result = predicted.isEmpty ? outputs.first?.name ?? "" : predicted
 
@@ -243,6 +243,7 @@ final class Runner: @unchecked Sendable {
 extension MLFeatureDescription {
     convenience init(_ m: Message) throws {
         let type = try m.message(3), kinds: [(Int, MLFeatureType)] = [(1, .int64), (2, .double), (3, .string), (4, .image), (5, .multiArray), (6, .dictionary), (7, .sequence), (8, .state)]
-        self.init(name: m.text(1), type: kinds.first { type.has($0.0) }?.1 ?? .invalid, isOptional: type.int(1000) != 0)
+        self.init(name: m.text(1), type: kinds.first { type.has($0.0) }?.1 ?? .invalid, isOptional: type.int(1000) != 0,
+                  array: try type.has(5) ? MLMultiArrayConstraint(type.message(5)) : nil)
     }
 }
