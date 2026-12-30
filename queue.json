@@ -71,7 +71,8 @@
    "branch": "telegram/between-pixels",
    "sha": "d09b085e0544b7b92132c05c487508519a17562f",
    "title": "Draw pictures between pixels and tinted ones faster",
-   "since": 1798650324.8650465
+   "since": 1798650324.8650465,
+   "ok": "d09b085e0544b7b92132c05c487508519a17562f"
   },
   {
    "pr": 446,
@@ -154,7 +155,7 @@
    474
   ],
   "since": 1798652496.754339,
-  "beat": 1798653116.0062804
+  "beat": 1798653118.3181171
  },
  "limit": 8,
  "runs": [
@@ -280,7 +281,7 @@
   },
   {
    "by": "ce25bdff",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     449
    ],
