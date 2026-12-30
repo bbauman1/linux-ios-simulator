@@ -2970,6 +2970,53 @@ static void shared_backgrounds() {
     }
     for (void *o : {(void *)s[0], (void *)s[1], (void *)root[0], (void *)root[1], (void *)back, (void *)pattern}) sr_release(o);
 }
+// Simple masks are drawn without a layer. A mask with an empty layer in it isn't simple, and looks the same.
+static void simple_masks() {
+    const SrColor white = sr_rgba(1, 1, 1, 1), black = sr_rgba(0, 0, 0, 1);
+    std::vector<uint8_t> v(40 * 30 * 4);
+    for (int i = 0; i < 40 * 30; i++) v[i * 4 + 3] = (i % 40) * 6;
+    SrImage *soft = sr_image_create_rgba(v.data(), 40, 30, 160, true, 1);
+    for (int kind = 0; kind < 6; kind++) for (int turned = 0; turned < 2; turned++) for (int single = 0; single < 2; single++) for (double fade : {1.0, 0.5}) {
+        SrImage *a[2];
+        for (int k = 0; k < 2; k++) {
+            SrLayer *root = box(sr_rect(0, 0, 200, 200), white), *card = box(sr_rect(20, 30, 150, 120), red, root);
+            if (!single) box(sr_rect(0, 0, 60, 200), blue, card), box(sr_rect(50, 50, 120, 20), sr_rgba(0, 1, 0, .5), card);
+            sr_layer_set_number(card, SR_OPACITY, fade);
+            SrLayer *mask;
+            if (kind == 2 || kind == 3) {
+                mask = sr_layer_create(SR_LAYER_SHAPE);
+                sr_layer_set_frame(mask, sr_rect(10, 0, 100, 100));
+                SrPath *p = sr_path_create();
+                sr_path_add_ellipse(p, sr_rect(0, 0, 100, 100)), sr_path_add_rect(p, sr_rect(40, 40, 90, 30));
+                sr_layer_set_path(mask, p);
+                sr_layer_set_number(mask, SR_FILL_EVEN_ODD, kind == 3);
+                sr_release(p);
+            } else if (kind == 4) {
+                mask = sr_layer_create(SR_LAYER_GRADIENT);
+                sr_layer_set_frame(mask, sr_rect(0, 10, 140, 90));
+                const double c[8] = {0, 0, 0, 1, 0, 0, 0, 0};
+                sr_layer_set(mask, SR_GRADIENT_COLORS, c, 8);
+            } else if (kind == 5) mask = box(sr_rect(10, 10, 120, 90), none), sr_layer_set_image(mask, soft);
+            else mask = box(kind ? sr_rect(10.4, 5.2, 90, 80) : sr_rect(10, 5, 90, 80.5), black), sr_layer_set_number(mask, SR_CORNER_RADIUS, kind * 20);
+            if (turned) sr_layer_set_affine_transform(mask, {std::cos(.3), std::sin(.3), -std::sin(.3), std::cos(.3), 0, 0});
+            if (k) box(sr_rect(0, 0, 0, 0), none, mask);
+            sr_layer_set_mask(card, mask);
+            SrSurface *s = sr_surface_create(200, 200, 2);
+            sr_surface_render(s, root, 0, white);
+            a[k] = sr_surface_copy_image(s);
+            for (void *o : {(void *)mask, (void *)root, (void *)s}) sr_release(o);
+        }
+        const auto p = read(a[0]).v, q = read(a[1]).v;
+        int most = 0;
+        size_t off = 0;
+        for (size_t i = 0; i < p.size(); i++) { const int d = std::abs(p[i] - q[i]); most = std::max(most, d); off += d > 8; }
+        const bool clips = single && kind >= 1 && kind <= 3;  // a clip rounds the coverage of its edges a little differently
+        CHECK(clips ? off < 40 && most <= 50 : most <= 3);
+        if (!clips && most > 3) std::printf("simple_masks: kind %d turned %d single %d fade %g: %d\n", kind, turned, single, fade, most);
+        sr_release(a[0]), sr_release(a[1]);
+    }
+    sr_release(soft);
+}
 static void own_memory() {
     const SrColor white = sr_rgba(1, 1, 1, 1);
     const int w = 600, h = 800, stride = w * 4 + 64;
@@ -3045,7 +3092,7 @@ static void backdrop_in_a_fade() {
 int main() {
     display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
