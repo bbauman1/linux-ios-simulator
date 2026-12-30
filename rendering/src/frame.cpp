@@ -17,6 +17,7 @@
 #include <algorithm>
 #include <condition_variable>
 #include <cstring>
+#include <deque>
 #include <optional>
 #include <thread>
 
@@ -42,59 +43,60 @@ class Pool {
 public:
     static thread_local bool inside;
     static Pool &shared() { static Pool &p = *new Pool; return p; }
+    // Several threads can each have a job at a time. From inside a job, `work` is done alone.
     void run(int count, const std::function<void(int)> &work) {
-        // One job at a time. Whoever comes second, or from inside a job, does its work alone.
-        std::unique_lock<std::mutex> mine(busy_, std::try_to_lock);
-        if (count < 2 || threads_ == 0 || inside || !mine) { for (int i = 0; i < count; i++) work(i); return; }
+        if (count < 2 || threads_ == 0 || inside) { for (int i = 0; i < count; i++) work(i); return; }
+        Job job{&work, count};
         {
             std::lock_guard<std::mutex> hold(lock_);
-            work_ = &work, count_ = count, next_ = 0;
-            round_++;
+            jobs_.push_back(&job);
         }
         wake_.notify_all();
-        help(work, count);
+        help(job);
         // Only for those who joined. After a fork() there are none.
         std::unique_lock<std::mutex> hold(lock_);
-        work_ = nullptr;
-        done_.wait(hold, [&] { return joined_ == 0; });
+        std::erase(jobs_, &job);
+        done_.wait(hold, [&] { return job.joined == 0; });
     }
 
 private:
+    struct Job {
+        const std::function<void(int)> *work;
+        int count, joined = 0;
+        std::atomic<int> next{0};
+    };
     Pool() {
         const int most = std::clamp((int)std::thread::hardware_concurrency(), 1, 8);
         for (int i = 1; i < most; i++) {
             std::thread([this] {
                 inside = true;
-                uint64_t seen = 0;
                 std::unique_lock<std::mutex> hold(lock_);
                 for (;;) {
-                    wake_.wait(hold, [&] { return work_ && round_ != seen; });
-                    seen = round_;
-                    joined_++;
-                    // The caller waits for those who joined, but clears the job before that.
-                    const auto &work = *work_;
-                    const int count = count_;
+                    Job *job = nullptr;
+                    wake_.wait(hold, [&] {
+                        for (Job *j : jobs_) if (j->next < j->count) { job = j; return true; }
+                        return false;
+                    });
+                    job->joined++;
                     hold.unlock();
-                    help(work, count);
+                    help(*job);
                     hold.lock();
-                    if (--joined_ == 0) done_.notify_all();
+                    if (--job->joined == 0) done_.notify_all();
                 }
             }).detach();
             threads_++;
         }
     }
-    void help(const std::function<void(int)> &work, int count) {
+    static void help(Job &job) {
         const bool was = inside;
         inside = true;
-        for (int i; (i = next_.fetch_add(1)) < count;) work(i);
+        for (int i; (i = job.next.fetch_add(1)) < job.count;) (*job.work)(i);
         inside = was;
     }
-    std::mutex busy_, lock_;
+    std::mutex lock_;
     std::condition_variable wake_, done_;
-    const std::function<void(int)> *work_ = nullptr;
-    int count_ = 0, joined_ = 0, threads_ = 0;
-    uint64_t round_ = 0;
-    std::atomic<int> next_{0};
+    std::vector<Job *> jobs_;
+    int threads_ = 0;
 };
 thread_local bool Pool::inside = false;
 
@@ -754,7 +756,6 @@ private:
 
 // ------------------------------------------------------------------ frame
 Frame::Frame(sk_sp<SkSurface> s, bool fresh) : canvas_(std::make_unique<FrameCanvas>(std::move(s), fresh)) {}
-Frame::~Frame() = default;
 static std::atomic<uint64_t> begun{1};
 std::unique_ptr<Frame> Frame::make(sk_sp<SkSurface> s, bool fresh) {
     begun++;
@@ -768,7 +769,93 @@ std::shared_ptr<void> trace_frame(int width, int height) {
     return t;
 }
 uint64_t frames_begun() { return begun; }
-SkCanvas *Frame::canvas() const { return canvas_.get(); }
-void Frame::flush() { drawn_ = 0; canvas_->flush(); }
-void Frame::count() { if (++drawn_ > 50000) flush(); }
-bool Frame::rejects(const SkRect &r) const { return !canvas_->in_layer() && canvas_->quickReject(r); }
+void Frame::flush() { drawn_ = 0; if (canvas_) canvas_->flush(); }
+void Frame::count() { if (canvas_ && ++drawn_ > 50000) flush(); }
+// Passes everything on, and counts layers.
+struct Frame::Recording {
+    struct Canvas final : SkNWayCanvas {
+        using SkNWayCanvas::SkNWayCanvas;
+        int layers = 0;
+        std::vector<bool> levels;
+        void willSave() override { levels.push_back(false); SkNWayCanvas::willSave(); }
+        SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { levels.push_back(true); layers++; return SkNWayCanvas::getSaveLayerStrategy(rec); }
+        void willRestore() override { layers -= levels.back(); levels.pop_back(); SkNWayCanvas::willRestore(); }
+    } canvas;
+    SkPictureRecorder recorder;
+    Recording(int w, int h) : canvas(w, h) { canvas.addCanvas(recorder.beginRecording(SkRect::MakeIWH(w, h))); }
+};
+Frame::Frame() = default;
+Frame::~Frame() = default;
+SkCanvas *Frame::canvas() const { return recording_ ? &recording_->canvas : (SkCanvas *)canvas_.get(); }
+std::unique_ptr<Frame> Frame::make_recording(int width, int height) {
+    auto f = std::unique_ptr<Frame>(new Frame);
+    f->recording_ = std::make_unique<Recording>(width, height);
+    return f;
+}
+sk_sp<SkDrawable> Frame::finish_recording() {
+    recording_->canvas.removeAll();
+    return recording_->recorder.finishRecordingAsDrawable();
+}
+
+// The thread that draws recorded frames, one after the other
+namespace {
+class Later {
+public:
+    static Later &shared() { static Later &l = *new Later; return l; }
+    void add(std::function<void()> job) {
+        std::lock_guard<std::mutex> hold(lock_);
+        if (!runs_) std::thread([this] { run(); }).detach();
+        runs_ = true;
+        jobs_.push_back(std::move(job));
+        changed_.notify_all();
+    }
+    void wait() {
+        if (on_it) return;
+        std::vector<std::function<void()>> old;  // freed here, where whatever they hold was made
+        std::unique_lock<std::mutex> hold(lock_);
+        changed_.wait(hold, [&] { return jobs_.empty(); });
+        old.swap(done_);
+    }
+    static thread_local bool on_it;
+
+private:
+    void run() {
+        on_it = true;
+        std::unique_lock<std::mutex> hold(lock_);
+        for (;;) {
+            changed_.wait(hold, [&] { return !jobs_.empty(); });
+            auto &job = jobs_.front();  // stays at its place while others are added
+            hold.unlock();
+            job();
+            hold.lock();
+            done_.push_back(std::move(job));
+            jobs_.pop_front();
+            changed_.notify_all();
+        }
+    }
+    std::mutex lock_;
+    std::condition_variable changed_;
+    std::deque<std::function<void()>> jobs_;
+    std::vector<std::function<void()>> done_;
+    bool runs_ = false;
+};
+thread_local bool Later::on_it = false;
+}  // namespace
+void draw_later(sk_sp<SkSurface> surface, sk_sp<SkDrawable> calls, bool fresh, std::shared_ptr<bool> moved, SrDone done, void *user) {
+    Later::shared().add([=] {
+        {
+            auto trace = trace_frame(surface->width(), surface->height());
+            const uint64_t before = g_moved_pictures;
+            auto frame = Frame::make(surface, fresh);
+            calls->draw(frame->canvas());
+            frame->flush();
+            if (moved) *moved = g_moved_pictures != before;
+        }
+        if (done) done(user);
+    });
+}
+void sr_drawing_wait(void) { Later::shared().wait(); }
+bool Frame::rejects(const SkRect &r) const {
+    if (recording_) return recording_->canvas.layers == 0 && recording_->canvas.quickReject(r);
+    return !canvas_->in_layer() && canvas_->quickReject(r);
+}

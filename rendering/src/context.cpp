@@ -803,6 +803,7 @@ struct SrContext : SrObject {
         float sigma = (float)st.shadow_blur / 2 * k;
         return soft_shadow(off, sigma, st.shadow, turns());
     }
+    bool knows_pixels() const { return !recorder && !(frame && frame->records()); }
     bool on_frame() const { return frame && canvas == frame->canvas(); }
     SkPaint paint(bool stroke = false) {
         if (on_frame()) frame->count();
@@ -996,9 +997,35 @@ SrContext *sr_context_create_frame_on(void *pixels, int32_t w, int32_t h, int64_
     if (c) c->canvas->clear(SK_ColorTRANSPARENT);
     return c;
 }
-void sr_context_flush(SrContext *c) { if (c && c->frame) c->frame->flush(); }
+SrContext *sr_context_create_later_on(void *pixels, int32_t w, int32_t h, int64_t stride, double scale) {
+    auto s = surface_on(pixels, w, h, stride);
+    if (!s || !(scale > 0)) return nullptr;
+    auto *c = new SrContext;
+    c->surface = std::move(s);
+    c->frame = Frame::make_recording(w, h);
+    c->canvas = c->frame->canvas();
+    c->scale = scale;
+    c->canvas->clear(SK_ColorTRANSPARENT);
+    c->canvas->scale((float)scale, (float)scale);
+    return c;
+}
+void sr_context_draw_start(SrContext *c, SrDone done, void *user) {
+    NEED_CANVAS();
+    if (!c->frame || !c->frame->records()) return;
+    sr_drawing_wait();
+    while (!c->groups.empty()) c->end_group();
+    c->canvas->restoreToCount(1);
+    c->canvas = nullptr;
+    draw_later(c->surface, c->frame->finish_recording(), true, nullptr, done, user);
+}
+void sr_context_flush(SrContext *c) {
+    if (!c || !c->frame) return;
+    if (!c->frame->records()) { c->frame->flush(); return; }
+    sr_context_draw_start(c, nullptr, nullptr);
+    sr_drawing_wait();
+}
 SrImage *sr_context_copy_image(SrContext *c) {
-    if (c && c->frame) c->frame->flush();
+    sr_context_flush(c);
     return c && c->surface ? wrap_image(in_srgb(c->surface->makeImageSnapshot()), c->scale) : nullptr;
 }
 
@@ -1103,26 +1130,26 @@ void sr_context_draw_image(SrContext *c, const SrImage *i, SrRect r) {
         if ((float)i->image->width() * (float)i->image->height() <= 1.5f * on.width() * on.height())
             if (auto made = convert(i->image.get(), true)) return draw_image(c->canvas, made.get(), sk(r), sampling(c->s().filter), p, false);
     }
-    draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, !c->recorder);
+    draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, c->knows_pixels());
 }
 void sr_context_draw_image_tinted(SrContext *c, const SrImage *i, SrRect r, SrColor tint) {
     NEED_CANVAS();
     if (!i) return;
     SkPaint p = c->image_paint();
     p.setColorFilter(tint_filter(sk(tint)));
-    draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, !c->recorder);
+    draw_image(c->canvas, i->image.get(), sk(r), sampling(c->s().filter), p, c->knows_pixels());
 }
 void sr_context_draw_image_nine(SrContext *c, const SrImage *i, double top, double left, double bottom, double right, SrRect r) {
     NEED_CANVAS();
     if (!i) return;
     double caps[4] = {left, top, right, bottom};
-    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), false, !c->recorder);
+    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), false, c->knows_pixels());
 }
 void sr_context_draw_image_nine_tiled(SrContext *c, const SrImage *i, double top, double left, double bottom, double right, SrRect r) {
     NEED_CANVAS();
     if (!i) return;
     double caps[4] = {left, top, right, bottom};
-    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), true, !c->recorder);
+    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), true, c->knows_pixels());
 }
 void sr_context_draw_picture(SrContext *c, const SrPicture *p) {
     NEED_CANVAS();
@@ -1172,7 +1199,7 @@ void sr_context_draw_glyphs(SrContext *c, const SrFont *f, const uint16_t *g, co
 }
 struct SrGlassCache : SrObject { GlassCache cache; };
 SrGlassCache *sr_glass_cache_create(void) { return new SrGlassCache; }
-double sr_glass_cache_luminance(const SrGlassCache *k) { return k ? k->cache.luminance : -1; }
+double sr_glass_cache_luminance(const SrGlassCache *k) { return k ? k->cache.luminance.load() : -1; }
 void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t count, const SrGlassStyle *style, double opacity, SrGlassCache *kept) {
     NEED_CANVAS();
     const float alpha = (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha);
