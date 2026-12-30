@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 349,
-   "branch": "telegram/blur-emitters",
-   "sha": "e81a776448d2e321c1050b8013e8870da9fab260",
-   "title": "Add variable blurs, emitter behaviors, video decoding and iOS font names",
-   "since": 1798628305.0053024
-  },
-  {
    "pr": 366,
    "branch": "viewer/lazy-notes",
    "sha": "4b6ab8228cdd375bfb86151a5d3a33089ddb0413",
@@ -37,13 +30,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "a5d949df",
-  "prs": [
-   349
-  ],
-  "since": 1798628309.6588676,
-  "beat": 1798628589.3309064
- },
+ "test": null,
  "limit": null
 }
