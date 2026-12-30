@@ -255,8 +255,9 @@ extension View {
     @_disfavoredOverload
     nonisolated public func background<V: View>(_ background: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: background, alignment: alignment, isBehind: true) }
     nonisolated public func background(ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View { background(BackgroundStyle(), ignoresSafeAreaEdges: edges) }
+    // Inside `containerShape` it takes that shape, which Apple's sample apps rely on. Elsewhere it is a rectangle.
     nonisolated public func background<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
-        DecorationView(content: self, decoration: StyledShape(shape: Rectangle(), style: style, fill: FillStyle()), alignment: .center, isBehind: true, ignoredEdges: edges)
+        DecorationView(content: self, decoration: StyledShape(shape: ContainerRelativeShape(), style: style, fill: FillStyle()), alignment: .center, isBehind: true, ignoredEdges: edges)
     }
     nonisolated public func background<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
         DecorationView(content: self, decoration: StyledShape(shape: shape, style: style, fill: fillStyle), alignment: .center, isBehind: true)
@@ -266,7 +267,7 @@ extension View {
     @_disfavoredOverload
     nonisolated public func overlay<V: View>(_ overlay: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: overlay, alignment: alignment, isBehind: false) }
     nonisolated public func overlay<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
-        DecorationView(content: self, decoration: StyledShape(shape: Rectangle(), style: style, fill: FillStyle()), alignment: .center, isBehind: false, ignoredEdges: edges)
+        DecorationView(content: self, decoration: StyledShape(shape: ContainerRelativeShape(), style: style, fill: FillStyle()), alignment: .center, isBehind: false, ignoredEdges: edges)
     }
     nonisolated public func overlay<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
         DecorationView(content: self, decoration: StyledShape(shape: shape, style: style, fill: fillStyle), alignment: .center, isBehind: false)
@@ -281,6 +282,15 @@ public struct SafeAreaRegions: OptionSet, Sendable {
     public init(rawValue: UInt) { self.rawValue = rawValue }
     public static let container = Self(rawValue: 1), keyboard = Self(rawValue: 2), all = Self(rawValue: .max)
 }
+/// A container that is a view of UIKit on iOS. It takes no touches outside its own area, however far things inside stick out.
+final class TouchAreaItem: UnaryItem {
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        var node = RenderNode(id: id, frame: rect)
+        node.touchArea = context.extended(rect, edges: .all).offsetBy(dx: -rect.minX, dy: -rect.minY)
+        node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        return [node]
+    }
+}
 final class IgnoresSafeAreaItem: UnaryItem {
     let edges: Edge.Set, regions: SafeAreaRegions
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, edges: Edge.Set, regions: SafeAreaRegions) {
@@ -288,9 +298,8 @@ final class IgnoresSafeAreaItem: UnaryItem {
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        // Compare the space on offer, not the child's size, with the safe area.
-        let offered = p.replacingUnspecifiedDimensions(by: rect.size)
-        let space = CGRect(x: rect.midX - offered.width / 2, y: rect.midY - offered.height / 2, width: offered.width, height: offered.height)
+        // Measured on iOS 18.0 and 27.2: the view is first placed as if it respected the safe area. Where it then reaches an edge of
+        // that, it gets the room beyond too, from which it is laid out again.
         var edges = edges, outer = context
         // The bottom edge belongs to the keyboard while there is one. Ignoring only that stops at the bars again.
         if !regions.contains(.keyboard), context.withoutKeyboard != nil { edges.remove(.bottom) }
@@ -298,7 +307,7 @@ final class IgnoresSafeAreaItem: UnaryItem {
             guard let free = context.withoutKeyboard, edges.contains(.bottom) else { return super.render(in: rect, p, context) }
             (edges, outer.container) = (.bottom, free)
         }
-        let area = outer.extended(space, edges: edges, beyond: context.barArea), offer = ProposedViewSize(area.size), size = base.size(offer)
+        let area = outer.extended(rect, edges: edges, beyond: context.barArea), offer = ProposedViewSize(area.size), size = base.size(offer)
         var inner = context
         inner.safeArea = context.safeArea.union(area.offsetBy(dx: context.origin.x, dy: context.origin.y))
         inner.barArea = context.barArea

@@ -32,7 +32,8 @@ typedef struct {
     double width, height;    // UIImage.size, before rounding to whole pixels
     double baseline;         // from the bottom edge up to the text baseline; UIImage.baselineOffsetFromBottom
     SimSymbolMatch match;
-    int32_t layer_count;     // 1, or 2 for names ending in .circle, .square, .rectangle and their .fill
+    int32_t layer_count;     // 2 for names ending in .circle, .square and so on (the shape is behind) and for names with a
+                             // badge (the badge is in front), otherwise 1
     struct {                 // private
         const void *glyph;
         double glyph_scale, glyph_x, glyph_y;
@@ -53,6 +54,9 @@ typedef void (*SimSymbolVisitor)(void *user, int32_t element, const SimSymbolPoi
 
 // Layer -1 is the whole icon, for drawing in one colour.
 // For hierarchical and palette colours draw layer_count - 1 (the back) first, down to 0 (the primary, in front).
+// SIM_SYMBOL_BADGE_SIGN is only the sign on a badge, such as the plus: a hole in layer 0, which multicolour icons fill
+// with white. Nothing is visited for a badge without a sign, such as a dot or a key, or without a badge.
+enum { SIM_SYMBOL_BADGE_SIGN = -2 };
 SIM_SYMBOL_API void sim_symbol_visit(const SimSymbol *, int32_t layer, SimSymbolVisitor, void *user);
 
 typedef struct {

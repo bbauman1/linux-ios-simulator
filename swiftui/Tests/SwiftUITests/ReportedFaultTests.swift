@@ -55,3 +55,89 @@ import Testing
         #expect(side.2?.contains(CGPoint(x: 99, y: 1)) == false && side.2?.contains(CGPoint(x: 1, y: 1)) == true)
     }
 }
+@MainActor @Test func picturesKnowTheirBundle() {
+    let bundle = Bundle(for: ViewHost.self) == .main ? Bundle(path: "/tmp") : Bundle(path: "/usr")
+    let h = phone(Image("dough/plain", bundle: bundle).resizable().frame(width: 40, height: 40))
+    #expect(h.labels == ["dough/plain"])
+    #expect(BundledName.split(BundledName.join("a", .main)).folder == nil)
+    #expect(BundledName.split(BundledName.join("a", bundle)).folder == bundle?.bundlePath)
+}
+@MainActor @Test func appsBringSymbolsOfTheirOwn() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("own-symbols-\(UUID().uuidString)"), assets = folder.appendingPathComponent("Assets.simassets")
+    try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try Data(#"{"version": 1, "symbols": {"flavors/box": {"renditions": [{"file": "box.svg"}]}}}"#.utf8).write(to: assets.appendingPathComponent("index.json"))
+    try Data("""
+    <svg><g id="Guides"><line id="Baseline-M" x1="0" x2="900" y1="500" y2="500"/>
+      <line id="left-margin-Regular-M" x1="190" x2="190" y1="0" y2="9"/><line id="right-margin-Regular-M" x1="310" x2="310" y1="0" y2="9"/></g>
+     <g id="Symbols"><g id="Regular-M" transform="matrix(1 0 0 1 190 500)">
+      <path class="hierarchical-0:secondary" d="M10-80h100v100H10Z"/><path class="hierarchical-1:primary" d="M20-70L40-70 40-50z"/></g></g></svg>
+    """.utf8).write(to: assets.appendingPathComponent("box.svg"))
+    let name = CustomSymbol.prefix + BundledName.join("flavors/box", Bundle(path: folder.path)), font = ResolvedFont(size: 20)
+    let (symbol, times) = try #require(CustomSymbol.variant(SymbolRequest(name: name, font: font, scale: 2)))
+    #expect(symbol.parts.map(\.level) == [1, 0] && symbol.width == 120 && symbol.ink == CGRect(x: 10, y: -80, width: 100, height: 100) && times == 0.2)
+    let metrics = try #require(CustomSymbol.metrics(SymbolRequest(name: name, font: font, scale: 2), scale: 5))
+    #expect(metrics.size == CGSize(width: 24, height: 22.4) && abs(metrics.baseline - 5.2) < 0.01)
+    let h = phone(Image("flavors/box", bundle: Bundle(path: folder.path)))
+    #expect(h.labels == ["flavors/box"])
+}
+
+@MainActor @Suite struct SampleAppTests {
+    @Test func proxiesKnowTheScrollViewAroundThem() {
+        var seen: CGRect?, named: CGRect?, none: CGRect? = .zero
+        let h = host(200, 300, ScrollView {
+            Color.red.frame(height: 50)
+            GeometryReader { space in
+                let _ = (seen, none, named) = (space.bounds(of: .scrollView), space.bounds(of: .named("other")), space.bounds(of: .named("page")))
+                Color.blue
+            }
+            .frame(height: 100)
+        }.coordinateSpace(.named("page")))
+        _ = h.render()
+        #expect(seen?.size == CGSize(width: 200, height: 300) && (seen?.minY ?? 0) < -49 && named?.size == seen?.size && none == nil)
+    }
+    @Test func scenePaddingAndSmallStyles() {
+        let h = host(200, 100, Rectangle().fill(Gradient(colors: [.red, .blue])).clipShape(.containerRelative).accessibilityElement().accessibilityLabel("bar").frame(height: 20).scenePadding(.horizontal))
+        #expect(h.element(label: "bar")?.frame == [16, 40, 168, 20])
+    }
+    @Test func transitionsOfEitherKindCombine() {
+        let old: AnyTransition = .scale(scale: 0.5, anchor: .top).combined(with: .opacity)
+        #expect(AnyTransition(.scale(0.5, anchor: .top).combined(with: .opacity)).value == old.value)
+        #expect(AnyTransition(AsymmetricTransition(insertion: .move(edge: .top), removal: .opacity)).value == AnyTransition.asymmetric(insertion: .move(edge: .top), removal: .opacity).value)
+        // Every form that apps write has one meaning.
+        _ = VStack {
+            Text("a").transition(.opacity); Text("b").transition(.scale(0.5).combined(with: .opacity)); Text("c").transition(.move(edge: .top).combined(with: .opacity))
+            Text("d").transition(.blurReplace); Text("e").transition(.scale); Text("f").transition(.asymmetric(insertion: .push(from: .top), removal: .slide)); Text("g").transition(.opacity.animation(.easeIn))
+            Text("h").transition(.scale(scale: 0.5).combined(with: .opacity).animation(.default)); Text("i").transition(.blurReplace(.upUp)); Text("j").transition(.identity)
+        }
+    }
+    @Test func stacksTakeNoTouchesOutsideOfThemselves() {
+        struct Page: View {
+            let isInStack: Bool
+            @State private var count = 0
+            var body: some View {
+                ZStack(alignment: .leading) {
+                    Button("Tapped \(count)") { count += 1 }.frame(width: 300, height: 60)
+                    let page = Text("Page").frame(maxWidth: .infinity, maxHeight: .infinity).background { Color.gray.frame(width: 1458, height: 1458).ignoresSafeArea() }
+                    if isInStack { NavigationStack { page }.mask { Rectangle().ignoresSafeArea() }.offset(x: 330) } else { page.offset(x: 330) }
+                }
+            }
+        }
+        for isInStack in [true, false] {
+            let h = phone(Page(isInStack: isInStack))
+            _ = h.tap(at: CGPoint(x: 150, y: 451))
+            #expect(h.labels.contains(isInStack ? "Tapped 1" : "Tapped 0"))
+        }
+    }
+    @Test func aColumnWiderThanTheScreenIsMadeToFit() {
+        func frame(_ item: GridItem) -> [Double]? { host(200, 100, LazyVGrid(columns: [item]) { Color.red.frame(height: 20).accessibilityElement().accessibilityLabel("cell") }).element(label: "cell")?.frame }
+        #expect(frame(.init(.adaptive(minimum: 400)))?[2] == 200 && frame(.init(.adaptive(minimum: 90)))?[2] == 96)
+    }
+    @Test func backgroundsTakeTheShapeOfTheContainer() {
+        func all(_ node: RenderNode) -> [RenderNode] { [node] + node.children.flatMap(all) }
+        func shapes(_ view: some View) -> [Path] { all(host(100, 100, view).render()).compactMap { if case .shape(let path, _, _) = $0.content { path } else { nil } } }
+        let box = Color.clear.frame(width: 60, height: 40)
+        #expect(shapes(box.background(.red).containerShape(.rect(cornerRadius: 10))) == shapes(box.background(.red, in: .rect(cornerRadius: 10))))
+        #expect(shapes(box.background(.red)) == shapes(box.background(.red, in: .rect)))
+    }
+}

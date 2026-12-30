@@ -173,7 +173,7 @@ NSString *SIMFirstText(UIView *v) {
     UIView *m;
     if (t.image) { m = [[UIImageView alloc] initWithImage:t.image]; m.tintColor = UIColor.secondaryLabelColor; }
     else if (t.title.length) { UILabel *l = [UILabel new]; l.text = t.title; l.font = [UIFont systemFontOfSize:11]; l.textColor = UIColor.secondaryLabelColor; [l sizeToFit]; m = l; }
-    else { m = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 4, 4)]; m.layer.cornerRadius = 2; m.backgroundColor = UIColor.tertiaryLabelColor; }
+    else { m = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 3, 3)]; m.layer.cornerRadius = 1.5; m.backgroundColor = UIColor.tertiaryLabelColor; }
     m.isAccessibilityElement = NO;
     m.userInteractionEnabled = NO;
     [self insertSubview:m belowSubview:_high];
@@ -271,10 +271,10 @@ NSString *SIMFirstText(UIView *v) {
     CGFloat from = CGRectGetMidX([self thumbRectForBounds:b trackRect:t value:MIN(zero, _maximumValue)]), to = CGRectGetMidX(k);
     _low.frame = CGRectMake(MIN(from, to), t.origin.y, fabs(to - from), t.size.height);
   }
-  // The marks are under the track. Their place and look are from memory.
+  // The marks are under the track. Dots are measured on iOS 27.2; titles and images are from memory.
   [_marks enumerateObjectsUsingBlock:^(UIView *m, NSUInteger i, BOOL *stop) {
     float at = self->_minimumValue + self->_trackConfiguration.ticks[i].position * (self->_maximumValue - self->_minimumValue);
-    m.center = CGPointMake(CGRectGetMidX([self thumbRectForBounds:b trackRect:t value:at]), CGRectGetMaxY(t) + 6 + m.bounds.size.height / 2);
+    m.center = CGPointMake(CGRectGetMidX([self thumbRectForBounds:b trackRect:t value:at]), CGRectGetMaxY(t) + (self->_trackConfiguration.ticks[i].image || self->_trackConfiguration.ticks[i].title.length ? 6 : 4) + m.bounds.size.height / 2);
   }];
   _low.layer.cornerRadius = _high.layer.cornerRadius = t.size.height / 2;
   // Track images keep their own height.

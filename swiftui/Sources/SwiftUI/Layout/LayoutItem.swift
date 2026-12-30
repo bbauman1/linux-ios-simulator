@@ -24,6 +24,8 @@ struct ItemTraits {
     var drawsOwnGlass = false
     /// The glass that a button wants from the bar that it is in.
     var barGlass: Glass?
+    /// A bar item without any glass, neither the bar's nor its own.
+    var hasNoGlass = false
     /// In a bar, the buttons before and after it are on separate pieces of glass.
     var splitsBarGlass = false
     /// Something to press, unlike plain text, which gets tighter glass in a bar.
@@ -64,6 +66,7 @@ struct RenderContext {
     /// The safe area as it was before the keyboard took part of it.
     var withoutKeyboard: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
+    var spaceSizes: [AnyHashable: CGSize] = [:]
     /// For `ContainerRelativeShape`.
     var containerShape: ContainerArea?
     /// Top of the visible part of the vertical scroll view around this, in window coordinates.

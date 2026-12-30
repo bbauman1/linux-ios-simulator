@@ -1,0 +1,8 @@
+{
+  "scenarios": [
+    { "args": ["-page", "cube", "-time", "1.5"], "steps": [{ "wait": 1 }, { "shot": "cube" }] },
+    { "args": ["-page", "layer", "-time", "0.3"], "steps": [{ "wait": 1 }, { "shot": "layer" }] },
+    { "args": ["-page", "compute", "-time", "1.5"], "steps": [{ "wait": 1 }, { "shot": "compute" }] },
+    { "args": ["-page", "particles", "-time", "1.5"], "steps": [{ "wait": 1 }, { "shot": "particles" }] }
+  ]
+}

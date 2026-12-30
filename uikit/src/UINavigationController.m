@@ -522,7 +522,13 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
 
 void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, BOOL on) {
   SrMaterial m = {0};
-  if (on) m = sr_material_system(kind, t.userInterfaceStyle == UIUserInterfaceStyleDark);
+  BOOL dark = t.userInterfaceStyle == UIUserInterfaceStyleDark;
+  if (on) m = sr_material_system(kind, dark);
+  // The veil under bars was measured over black. It adds its share of the screen's background, which is gray in a sheet.
+  if (on && kind == SR_MATERIAL_SCROLL_EDGE && dark && t.userInterfaceLevel == UIUserInterfaceLevelElevated) {
+    double share = 1 - (m.curve[8] - m.curve[0]);
+    for (int i = 0; i < 9; i++) m.curve[i] += share * 28 / 255;
+  }
   sr_layer_set(layer.srLayer, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
 }
 @implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; }
@@ -906,7 +912,7 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @end
 
 static const CGFloat kToolbar = 44;
-@implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results;  // of a search, over the page
+@implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
   NSMutableArray<UIViewController *> *_stack;
   UINavigationTransitionView *_container;
@@ -1196,8 +1202,12 @@ static const CGFloat kToolbar = 44;
   UIViewController *results = search.searchResultsController;
   BOOL on = search.active && search == _shown.navigationItem.searchController, some = search.searchBar.text.length > 0;
   BOOL show = on && results && (search.showsSearchResultsController || (some && search.automaticallyShowsSearchResultsController));
+  UIViewController *list = on ? search.simSuggestions : nil;
+  if (_results && _shownResults != (list ?: show ? results : nil)) [_shownResults.viewIfLoaded removeFromSuperview];
+  _shownResults = nil;
+  if (list) { results = list; show = YES; }
+  if (show) _shownResults = results;
   BOOL dim = on && !show && search.obscuresBackgroundDuringPresentation;
-  if (!show && results.viewIfLoaded.superview && results.view.superview == _results) { [results.view removeFromSuperview]; }
   if (!show && !dim) {
     UIView *old = _results;
     _results = nil;

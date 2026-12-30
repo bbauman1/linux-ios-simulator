@@ -38,6 +38,9 @@ constexpr float kResponse[2][3][11] = {
     {{0.1299f, -0.2971f, -0.0163f, 0.0864f, -0.3156f, 0.0300f, 0.6095f, 0.7015f, -0.4521f, -0.1819f, 0.4321f},
      {0.1298f, -0.2202f, -0.0791f, 0.0576f, -0.2568f, -0.0153f, 0.5779f, 0.7221f, -0.4234f, -0.1815f, 0.4150f},
      {0.1481f, -0.1022f, -0.1310f, 0.1505f, -0.1403f, -0.3151f, 0.2922f, 0.8463f, -0.1711f, -0.1765f, 0.0787f}}};
+// The fit holds while S is this close to W, as it is on either side of an edge. Text differs more, and Apple's glass shows it
+// hardly stronger than that; past it the fit would turn back and make black letters white.
+constexpr float kFarthest = 0.5f;
 // Clear glass and the on-screen keyboard's (light, dark) only read S: base for red, green and blue, then the slopes of
 // luminance and of what differs from it, colour. The keyboard's is nearly gray.
 constexpr float kPlain[3][5] = {{0.1248f, 0.1248f, 0.1248f, 0.9561f, 1.0605f}, {0.754f, 0.757f, 0.776f, 0.134f, 0.215f}, {0.1255f, 0.1255f, 0.1255f, 0.09f, 0.313f}};
@@ -84,7 +87,7 @@ constexpr int kBand = 48;
 int bands(int rows) { return (rows + kBand - 1) / kBand; }
 template <class Work> void in_bands(int rows, int width, const Work &work) {
     auto band = [&](int i) { work(i * kBand, std::min(rows, (i + 1) * kBand)); };
-    if ((int64_t)rows * width < 100000) for (int i = 0; i < bands(rows); i++) band(i);
+    if ((int64_t)rows * width < 30000) for (int i = 0; i < bands(rows); i++) band(i);
     else in_parallel(bands(rows), band);
 }
 
@@ -701,6 +704,7 @@ struct Run {
     alignas(64) uint32_t s[kRun];
     alignas(64) float rim[kRun], cover[kRun], ink[kRun];
     const float *knots;  // kPlanes rows, `stride` apart
+    const float *wide;   // the wide blur there, in three such rows
     int stride;
 };
 SR_CLONES void widen_bytes(const uint8_t *in, float scale, float *out) { for (int i = 0; i < kRun; i++) out[i] = (float)(int)in[i] * scale; }
@@ -709,6 +713,16 @@ SR_CLONES void widen_bytes(const uint8_t *in, float scale, float *out) { for (in
 SR_CLONES void shade(const Shade &f, const Run &q, bool solid, uint32_t *out) {
     alignas(64) float s[3][kRun], c[3][kRun], a[kRun], light[kRun];
     for (int ch = 0; ch < 3; ch++) for (int i = 0; i < kRun; i++) s[ch][i] = (float)(int)((q.s[i] >> (8 * ch)) & 255) * (1 / 255.f);
+    if (!f.clear) {
+        for (int ch = 0; ch < 3; ch++) {
+            const float *k = q.wide + ch * q.stride;
+            for (int j = 0; j < kRun / kKnot; j++) {
+                const Eight v = k[j] + (k[j + 1] - k[j]) * kRamp;
+                std::memcpy(&a[j * kKnot], &v, sizeof v);
+            }
+            for (int i = 0; i < kRun; i++) s[ch][i] = std::min(std::max(s[ch][i], a[i] - kFarthest), a[i] + kFarthest);
+        }
+    }
     for (int i = 0; i < kRun; i++) a[i] = 0.2126f * s[0][i] + 0.7152f * s[1][i] + 0.0722f * s[2][i];
     if (f.clear) {
         const float t = f.tint[3], rest = 1 - t, chroma = f.plain[4], luma = f.plain[3] - chroma;
@@ -980,6 +994,7 @@ static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int 
         if (!f.clear) {
             q.knots = &l.knots[(size_t)(x / kKnot)];
             q.stride = d.knots;
+            q.wide = &l.wide_knots[(size_t)(x / kKnot)];
         }
         if (y % 8 == 0)
             for (int i = 0; i < kRun; i += 8)
@@ -988,8 +1003,12 @@ static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int 
     }
 }
 
-bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const GlassStyle &style, float alpha, GlassCache &cache) {
-    if (shapes.empty()) return true;
+bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache) {
+    if (given.empty()) return true;
+    std::vector<GlassShape> shapes = given;
+    // A keyboard slides in with the same shape. On whole pixels it keeps its map, which is the largest part of drawing it.
+    if (style.kind == SR_GLASS_KEYBOARD) for (auto &s : shapes)
+        s.rect = SkRect::MakeXYWH(std::round(s.rect.fLeft), std::round(s.rect.fTop), std::round(s.rect.width()), std::round(s.rect.height()));
     SkImageInfo info;
     size_t stride = 0;
     SkIPoint origin{};
@@ -1006,7 +1025,9 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
     auto &d = *cache.data;
 
     // Keep the map when the glass only moved by whole pixels.
-    bool same = d.style == style && d.shapes.size() == shapes.size();
+    GlassStyle plain = style;
+    plain.tint = d.style.tint;  // the map has no colours in it
+    bool same = d.style == plain && d.shapes.size() == shapes.size();
     float mx = 0, my = 0;
     if (same) {
         mx = std::round(shapes[0].rect.fLeft - d.shapes[0].rect.fLeft);
@@ -1017,11 +1038,12 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
                    std::fabs(a.fRight - b.fRight) < 0.02f && std::fabs(a.fBottom - b.fBottom) < 0.02f;
         }
     }
-    bool fresh = !same || d.alpha != alpha;
+    bool fresh = !same || d.alpha != alpha || !(d.style == style);
     if (same) {
         d.map.box.offset((int)mx, (int)my);
         d.map.shadow_box.offset((int)mx, (int)my);
         for (auto &s : d.shapes) s.rect.offset(mx, my);
+        d.style = style;
     } else {
         d.shapes = shapes;
         d.style = style;

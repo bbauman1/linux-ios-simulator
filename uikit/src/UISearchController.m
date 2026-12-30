@@ -387,7 +387,76 @@
 - (BOOL)resignFirstResponder { return [_searchTextField resignFirstResponder]; }
 @end
 
-@implementation UISearchController
+@implementation UISearchSuggestionItem { NSAttributedString *_attributed; }
+@synthesize localizedSuggestion = _localizedSuggestion, localizedDescription = _localizedDescription, iconImage = _iconImage, representedObject = _representedObject;
+- (instancetype)initText:(NSString *)t attributed:(NSAttributedString *)a description:(NSString *)d icon:(UIImage *)i {
+  if ((self = [super init])) { _localizedSuggestion = [t copy]; _attributed = [a copy]; _localizedDescription = [d copy]; _iconImage = i; }
+  return self;
+}
+- (NSAttributedString *)localizedAttributedSuggestion { return _attributed ?: _localizedSuggestion ? [[NSAttributedString alloc] initWithString:_localizedSuggestion] : nil; }
+- (instancetype)initWithLocalizedSuggestion:(NSString *)s { return [self initText:s attributed:nil description:nil icon:nil]; }
+- (instancetype)initWithLocalizedSuggestion:(NSString *)s localizedDescription:(NSString *)d { return [self initText:s attributed:nil description:d icon:nil]; }
+- (instancetype)initWithLocalizedSuggestion:(NSString *)s localizedDescription:(NSString *)d iconImage:(UIImage *)i { return [self initText:s attributed:nil description:d icon:i]; }
+- (instancetype)initWithLocalizedAttributedSuggestion:(NSAttributedString *)s { return [self initText:s.string attributed:s description:nil icon:nil]; }
+- (instancetype)initWithLocalizedAttributedSuggestion:(NSAttributedString *)s localizedDescription:(NSString *)d { return [self initText:s.string attributed:s description:d icon:nil]; }
+- (instancetype)initWithLocalizedAttributedSuggestion:(NSAttributedString *)s localizedDescription:(NSString *)d iconImage:(UIImage *)i { return [self initText:s.string attributed:s description:d icon:i]; }
++ (instancetype)suggestionWithLocalizedSuggestion:(NSString *)s { return [[self alloc] initWithLocalizedSuggestion:s]; }
++ (instancetype)suggestionWithLocalizedSuggestion:(NSString *)s descriptionString:(NSString *)d { return [[self alloc] initWithLocalizedSuggestion:s localizedDescription:d]; }
++ (instancetype)suggestionWithLocalizedSuggestion:(NSString *)s descriptionString:(NSString *)d iconImage:(UIImage *)i { return [[self alloc] initWithLocalizedSuggestion:s localizedDescription:d iconImage:i]; }
++ (instancetype)suggestionWithLocalizedAttributedSuggestion:(NSAttributedString *)s { return [[self alloc] initWithLocalizedAttributedSuggestion:s]; }
++ (instancetype)suggestionWithLocalizedAttributedSuggestion:(NSAttributedString *)s descriptionString:(NSString *)d { return [[self alloc] initWithLocalizedAttributedSuggestion:s localizedDescription:d]; }
++ (instancetype)suggestionWithLocalizedAttributedSuggestion:(NSAttributedString *)s descriptionString:(NSString *)d iconImage:(UIImage *)i { return [[self alloc] initWithLocalizedAttributedSuggestion:s localizedDescription:d iconImage:i]; }
+@end
+
+// The list of suggestions. Its look is from memory of iOS, not measured.
+@interface _UISearchSuggestionsController : UITableViewController
+@property(nonatomic, copy) NSArray<id<UISearchSuggestion>> *suggestions;
+@property(nonatomic, copy) void (^chosen)(id<UISearchSuggestion>);
+@end
+@implementation _UISearchSuggestionsController
+- (void)setSuggestions:(NSArray *)s { _suggestions = [s copy]; if (self.viewLoaded) [self.tableView reloadData]; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return (NSInteger)_suggestions.count; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p {
+  UITableViewCell *c = [t dequeueReusableCellWithIdentifier:@"s"] ?: [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:@"s"];
+  id<UISearchSuggestion> s = _suggestions[(NSUInteger)p.row];
+  UIListContentConfiguration *l = [UIListContentConfiguration cellConfiguration];
+  NSAttributedString *a = [s respondsToSelector:@selector(localizedAttributedSuggestion)] ? s.localizedAttributedSuggestion : nil;
+  if (a && s.localizedSuggestion.length == 0) l.attributedText = a;
+  else if (a.length && [a attributesAtIndex:0 effectiveRange:NULL].count) l.attributedText = a;
+  else l.text = s.localizedSuggestion;
+  l.image = s.iconImage;
+  c.contentConfiguration = l;
+  c.accessibilityHint = s.localizedDescription;
+  return c;
+}
+- (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p {
+  [t deselectRowAtIndexPath:p animated:NO];
+  if (_chosen) _chosen(_suggestions[(NSUInteger)p.row]);
+}
+@end
+
+@implementation UISearchController { _UISearchSuggestionsController *_list; }
+- (void)setSearchSuggestions:(NSArray *)s { _searchSuggestions = [s copy]; [self simSuggest]; }
+- (void)setIgnoresSearchSuggestionsForSearchBarPlacementStacked:(BOOL)i { _ignoresSearchSuggestionsForSearchBarPlacementStacked = i; [self simSuggest]; }
+- (void)simSuggest { _list.suggestions = _searchSuggestions; [_simNav simUpdateResults:self]; }
+// The list, if it is to be on screen.
+- (UIViewController *)simSuggestions {
+  if (!_active || !_searchSuggestions.count || _ignoresSearchSuggestionsForSearchBarPlacementStacked) return nil;
+  if (!_list) {
+    _list = [[_UISearchSuggestionsController alloc] initWithStyle:UITableViewStylePlain];
+    __weak UISearchController *me = self;
+    _list.chosen = ^(id<UISearchSuggestion> s) {
+      UISearchController *c = me;
+      c.searchSuggestions = nil;
+      id<UISearchResultsUpdating> u = c.searchResultsUpdater;
+      if ([u respondsToSelector:@selector(updateSearchResultsForSearchController:selectingSearchSuggestion:)]) [u updateSearchResultsForSearchController:c selectingSearchSuggestion:s];
+    };
+    _list.suggestions = _searchSuggestions;
+    [self addChildViewController:_list];
+    [_list didMoveToParentViewController:self];
+  }
+  return _list;
+}
 - (instancetype)init { return [self initWithSearchResultsController:nil]; }
 - (instancetype)initWithSearchResultsController:(UIViewController *)c {
   if ((self = [super init])) {
@@ -400,7 +469,7 @@
     __weak UISearchController *me = self;
     _searchBar.simEvent = ^(int e) {
       if (e == 0) me.active = YES;
-      if (e == 1) { [me simUpdateScope]; [me.searchResultsUpdater updateSearchResultsForSearchController:me]; [me.simNav simUpdateResults:me]; }
+      if (e == 1) { me.searchSuggestions = nil; [me simUpdateScope]; [me.searchResultsUpdater updateSearchResultsForSearchController:me]; [me.simNav simUpdateResults:me]; }
       if (e == 3) [me.simNav.viewIfLoaded setNeedsLayout];
       if (e == 2) { me.active = NO; if (me.simClosed) me.simClosed(); }
     };
@@ -423,6 +492,7 @@
   if (on) { if ([d respondsToSelector:@selector(willPresentSearchController:)]) [d willPresentSearchController:self]; [_searchBar.searchTextField becomeFirstResponder]; }
   else {
     if ([d respondsToSelector:@selector(willDismissSearchController:)]) [d willDismissSearchController:self];
+    self.searchSuggestions = nil;
     _searchBar.text = nil;
     [_searchBar.searchTextField resignFirstResponder];
   }

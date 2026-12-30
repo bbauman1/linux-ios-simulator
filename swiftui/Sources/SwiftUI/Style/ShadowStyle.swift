@@ -50,7 +50,7 @@ struct StyleEffects {
             item.traits = traits
         }
         for shadow in inner { add { Self.addInner(shadow, to: &$0) } }
-        for shadow in drops { add { $0.shadow = shadow; $0.spreadsEffects = true } }
+        for shadow in drops { add { [isPlain = inner.isEmpty] in $0.shadow = shadow; $0.spreadsEffects = isPlain } }  // inner ones cast no shadow of their own
         if let blendMode { add { $0.blendMode = blendMode } }
         return item
     }

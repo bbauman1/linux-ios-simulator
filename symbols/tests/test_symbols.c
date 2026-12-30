@@ -50,6 +50,15 @@ int main(void) {
     CHECK(look("star.fill", &s) == SIM_SYMBOL_MATCH && s.layer_count == 1);
     CHECK(look("star.circle.fill", &s) == SIM_SYMBOL_MATCH && s.layer_count == 2);
     CHECK(outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
+    // A badge is the front layer.
+    static const char *const badged[] = {"bell.badge", "person.crop.circle.badge.plus", "folder.fill.badge.gearshape", "text.badge.star", "calendar.badge.clock"};
+    for (size_t i = 0; i < sizeof badged / sizeof *badged; i++) {
+        CHECK(look(badged[i], &s) == SIM_SYMBOL_MATCH && s.layer_count == 2);
+        CHECK(outline(&s, 0).elements > 0 && outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
+        Box front = outline(&s, 0), back = outline(&s, 1);
+        CHECK(front.r - front.l < back.r - back.l && front.l > back.l);
+    }
+    CHECK(look("box.truck", &s) == SIM_SYMBOL_MATCH && look("truck.box", &t) == SIM_SYMBOL_MATCH && fabs(s.width - t.width) < 1e-9);
     CHECK(look("plus.circle", &s) == SIM_SYMBOL_MATCH && look("circle", &t) == SIM_SYMBOL_MATCH);
     CHECK(fabs(s.width - t.width) < 0.05);
     CHECK(look("a.circle", &s) == SIM_SYMBOL_MATCH && look("50.square.fill", &s) == SIM_SYMBOL_MATCH);
@@ -58,7 +67,7 @@ int main(void) {
     CHECK(look("51.circle", &s) == SIM_SYMBOL_MISSING);
     CHECK(look("a", &s) == SIM_SYMBOL_MISSING && look("=a", &s) == SIM_SYMBOL_MISSING);
     CHECK(look("wifi.fill", &s) == SIM_SYMBOL_STAND_IN);
-    CHECK(look("character.ar", &s) == SIM_SYMBOL_MATCH && look("faxmachine", &s) == SIM_SYMBOL_STAND_IN);
+    CHECK(look("character.ar", &s) == SIM_SYMBOL_MATCH && look("humidity", &s) == SIM_SYMBOL_STAND_IN);
     CHECK(look("star.sla", &s) == SIM_SYMBOL_MISSING);  // a prefix is not a match
     CHECK(look("carrot.slash", &s) == SIM_SYMBOL_MISSING);  // never drop a slash: it reverses the meaning
     CHECK(look("", &s) == SIM_SYMBOL_MISSING && look(NULL, &s) == SIM_SYMBOL_MISSING);
@@ -93,6 +102,14 @@ int main(void) {
     sim_symbol_lookup("circle", 17, 4, SIM_SYMBOL_LARGE, &s);
     layout = sim_symbol_layout(&s, 17);
     CHECK(fabs(layout.ink_width - 21.67) < 0.5 && fabs(layout.ink_x - 2) < 0.3 && fabs(layout.ink_y - 2) < 0.3);
+    // The sign on a badge: there for a plus, inside the badge, and not for a dot or without a badge.
+    const char *signs[] = {"person.badge.plus", "folder.fill.badge.minus", "bell.badge", "person", "plus.circle.fill", "person.badge.key"};
+    for (int i = 0; i < 6; i++) {
+        sim_symbol_lookup(signs[i], 100, 4, SIM_SYMBOL_MEDIUM, &s);
+        Box sign = outline(&s, SIM_SYMBOL_BADGE_SIGN), badge = outline(&s, 0);
+        CHECK((sign.elements > 0) == (i < 2));
+        if (i < 2) CHECK(sign.l > badge.l && sign.r < badge.r && sign.t > badge.t && sign.b < badge.b);
+    }
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }

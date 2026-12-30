@@ -40,7 +40,7 @@ public struct Color: Hashable, Sendable {
         self.init(red: r + m, green: g + m, blue: b + m, opacity: opacity)
     }
     /// A color from the asset catalog. The host looks the name up.
-    public init(_ name: String, bundle: Bundle? = nil) { provider = .named(name) }
+    public init(_ name: String, bundle: Bundle? = nil) { provider = .named(BundledName.join(name, bundle)) }
     /// Finds a color of the app's asset catalog, by name and whether the appearance is dark. The host sets this.
     @_spi(Host) nonisolated(unsafe) public static var lookUp: (String, Bool) -> Resolved? = { _, _ in nil }
     /// What to look up for the accent color of the app's asset catalog, whatever the app calls it.
@@ -79,7 +79,7 @@ public struct Color: Hashable, Sendable {
     static let separator = adaptive(0x3C3C43, 0x545458, 0.29, 0.6)
     static let systemBackground = surface(0xFFFFFF, 0x000000, 0x1C1C1E)
     static let groupedBackground = surface(0xF2F2F7, 0x000000, 0x1C1C1E), groupedCell = surface(0xFFFFFF, 0x1C1C1E, 0x2C2C2E)
-    private static func surface(_ light: UInt32, _ dark: UInt32, _ elevated: UInt32) -> Color {
+    fileprivate static func surface(_ light: UInt32, _ dark: UInt32, _ elevated: UInt32) -> Color {
         guard case .adaptive(let l, let d) = adaptive(light, dark).provider, case .adaptive(_, let e) = adaptive(light, elevated).provider else { fatalError() }
         return Color(.surface(light: l, dark: d, elevated: e))
     }
@@ -92,13 +92,15 @@ public struct Color: Hashable, Sendable {
     public struct SystemColor: Sendable {
         let color: Color
         public static let label = Self(color: .primary), secondaryLabel = Self(color: .secondary), tertiaryLabel = Self(color: .tertiary), quaternaryLabel = Self(color: .quaternary)
-        public static let systemBackground = Self(color: .systemBackground), secondarySystemBackground = Self(color: adaptive(0xF2F2F7, 0x1C1C1E)), tertiarySystemBackground = Self(color: adaptive(0xFFFFFF, 0x2C2C2E))
-        public static let systemGroupedBackground = Self(color: .groupedBackground), secondarySystemGroupedBackground = Self(color: .groupedCell), tertiarySystemGroupedBackground = Self(color: adaptive(0xF2F2F7, 0x2C2C2E))
+        public static let systemBackground = Self(color: .systemBackground), secondarySystemBackground = Self(color: surface(0xF2F2F7, 0x1C1C1E, 0x2C2C2E)), tertiarySystemBackground = Self(color: surface(0xFFFFFF, 0x2C2C2E, 0x3A3A3C))
+        public static let systemGroupedBackground = Self(color: .groupedBackground), secondarySystemGroupedBackground = Self(color: .groupedCell), tertiarySystemGroupedBackground = Self(color: surface(0xF2F2F7, 0x2C2C2E, 0x3A3A3C))
         public static let separator = Self(color: .separator), systemFill = Self(color: .fill), secondarySystemFill = Self(color: .secondaryFill)
         public static let systemGray = Self(color: .gray), systemGray2 = Self(color: adaptive(0xAEAEB2, 0x636366)), systemGray3 = Self(color: adaptive(0xC7C7CC, 0x48484A))
         public static let systemGray4 = Self(color: adaptive(0xD1D1D6, 0x3A3A3C)), systemGray5 = Self(color: adaptive(0xE5E5EA, 0x2C2C2E)), systemGray6 = Self(color: adaptive(0xF2F2F7, 0x1C1C1E))
         public static let systemBlue = Self(color: .blue), systemRed = Self(color: .red), systemGreen = Self(color: .green), systemOrange = Self(color: .orange), systemYellow = Self(color: .yellow)
     }
+    /// A color with a value for light screens, one for dark ones, and one for what lies above a dark screen, such as a sheet.
+    @_spi(Host) public init(light: Resolved, dark: Resolved, elevated: Resolved) { self.init(.surface(light: light, dark: dark, elevated: elevated)) }
     // For files without UIKit. The extra parameter ranks it below UIKit's `Color(UIColor)`, which ranks below the app's own colors.
     @_disfavoredOverload public init(_ color: SystemColor, _rank: Void = ()) { self = color.color }
 
@@ -112,7 +114,8 @@ public struct Color: Hashable, Sendable {
         case .versioned(let old, let new): return (env.usesGlass ? new : old).resolve(in: env)
         case .surface(let light, let dark, let elevated): return env.colorScheme == .dark ? (env.isInSheet ? elevated : dark) : light
         case .accent:
-            if let tint = env.tint, case .color(let color) = tint.paint(in: env.withoutTint) { return color }
+            // `tint` leaves it alone, measured with test app 18.
+            if let accent = env.accent { return accent.resolve(in: env.withoutTint) }
             return Color.lookUp(Color.accentName, env.colorScheme == .dark) ?? Color.blue.resolve(in: env)
         case .hierarchical(let level): return [Color.primary, .secondary, .tertiary, .quaternary][min(level, 3)].resolve(in: env)
         case .opacity(let base, let opacity):
@@ -125,7 +128,7 @@ public struct Color: Hashable, Sendable {
     }
 }
 extension EnvironmentValues {
-    var withoutTint: EnvironmentValues { var copy = self; copy.tint = nil; return copy }
+    var withoutTint: EnvironmentValues { var copy = self; copy.tint = nil; copy.accent = nil; return copy }
     /// For the style around a view, which must not refer to itself, as in `.foregroundStyle(.primary.opacity(0.5))`.
     var withoutForeground: EnvironmentValues { var copy = self; copy.foregroundStyle = nil; return copy }
     var withoutBackground: EnvironmentValues { var copy = self; copy.backgroundStyle = nil; return copy }
@@ -348,15 +351,17 @@ extension EnvironmentValues {
     /// The colors for the layers of a symbol, front first. Empty for a single color. Measured on iOS 27.2 with test app 18.
     func symbolLayers(_ mode: SymbolRenderingMode?, _ name: String) -> [Paint] {
         let style = foregroundStyle?.style, paint = ForegroundStyle().paint(in: self), mode = mode ?? symbolRenderingMode
-        // A filled shape is the third layer, even where there are only two. A badge is in front of the rest, but our icons have it
-        // in the same layer, which takes the color of the larger part.
+        // A filled shape is the third layer, even where there are only two. A badge is in front of the rest.
         let isFilled = [".circle.fill", ".square.fill", ".rectangle.fill"].contains(where: name.hasSuffix), hasBadge = !isFilled && name.contains(".badge")
-        func layers(_ colors: [Paint]) -> [Paint] { hasBadge ? [colors[min(1, colors.count - 1)]] : [colors[0], colors[min(isFilled ? 2 : 1, colors.count - 1)]] }
+        func layers(_ colors: [Paint]) -> [Paint] { [colors[0], colors[min(isFilled ? 2 : 1, colors.count - 1)]] }
         if let leveled = style as? LeveledStyles, mode ?? .palette == .palette { return layers(leveled.styles.map { $0.paint(in: self) }) }
         switch mode {
         case .hierarchical?: return layers([paint, paint.opacity(0.5), paint.opacity(0.25)])
         case .palette?: return [paint, paint]
         case .multicolor?:
+            if name.hasSuffix(".badge") || name.hasSuffix(".badge.fill") { return [.color(Color.red.resolve(in: self)), paint] }
+            if name.contains(".badge.plus") { return [.color(Color.green.resolve(in: self)), paint] }
+            if name == "checkmark.square.fill", !usesGlass { return [.color(Color.white.resolve(in: self)), .color(Color.blue.resolve(in: self))] }
             guard let own = Self.symbolColors.first(where: { name == $0.key || name.hasPrefix($0.key + ".") })?.value, !hasBadge, !name.contains(".slash") else {
                 return isFilled ? [.color(Color.white.resolve(in: self)), paint] : []
             }
@@ -403,7 +408,10 @@ public struct Material: PaintableStyle {
     let level: Int
     public static let ultraThin = Self(level: 0), thin = Self(level: 1), regular = Self(level: 2), thick = Self(level: 3), ultraThick = Self(level: 4)
     public static let bar = Self(level: 5)
-    static let scrollEdge = Self(level: 6)
+    /// The veil over what scrolls under a bar on iOS 27. It is made of the screen's own background, which its color carries.
+    static func scrollEdge(in env: EnvironmentValues, isGrouped: Bool = false) -> Paint {
+        .material(6, (isGrouped ? Color.groupedBackground : Color.systemBackground).resolve(in: env))
+    }
     func paint(in env: EnvironmentValues) -> Paint {
         .material(level, Color(white: env.colorScheme == .dark ? 0.15 : 0.97).resolve(in: env))
     }
@@ -439,6 +447,7 @@ public struct AnyGradient: PaintableStyle, Hashable {
     public init(_ gradient: Gradient) { self.gradient = gradient }
     func paint(in env: EnvironmentValues) -> Paint { .linear(gradient.resolve(env), .top, .bottom) }
 }
+extension Gradient: PaintableStyle { func paint(in env: EnvironmentValues) -> Paint { AnyGradient(self).paint(in: env) } }
 public struct LinearGradient: PaintableStyle, View, PrimitiveView {
     public typealias Body = Never
     let gradient: Gradient, startPoint: UnitPoint, endPoint: UnitPoint

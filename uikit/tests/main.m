@@ -3,6 +3,7 @@
 #import <SIMHost.h>
 #import "../src/CALayerPrivate.h"
 #include <sys/stat.h>
+#include <objc/message.h>
 
 static int gFailures, gChecks;
 #define CHECK(cond, ...) do { gChecks++; if (!(cond)) { gFailures++; \
@@ -1044,6 +1045,84 @@ static void TestTasks(NSString *root) {
 }
 
 // The steps of test-apps/06-store-uikit/flow.json.
+// A bar that an app draws itself and moves the system's lens over, found by name.
+static void TestLiquidLens(NSString *root) {
+  if (SIMSystemVersion() < 26) return;
+  NSString *dir = [root stringByAppendingPathComponent:@"glass"];
+  [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
+  UIViewController *page = [UIViewController new];
+  gWindow.rootViewController = page;
+  page.view.backgroundColor = UIColor.whiteColor;
+  for (int i = 0; i < 12; i++) { UIView *stripe = [[UIView alloc] initWithFrame:CGRectMake(0, 640 + 20 * i, 402, 10)]; stripe.backgroundColor = [UIColor colorWithHue:i / 12.0 saturation:0.5 brightness:1 alpha:1]; [page.view addSubview:stripe]; }
+  UIVisualEffectView *bar = [[UIVisualEffectView alloc] initWithEffect:[UIGlassEffect effectWithStyle:UIGlassEffectStyleRegular]];
+  bar.frame = CGRectMake(21, 740, 360, 62);
+  bar.layer.cornerRadius = 31;
+  [page.view addSubview:bar];
+  UIView *holder = [[UIView alloc] initWithFrame:bar.bounds], *chosen = [[UIView alloc] initWithFrame:bar.bounds], *items = [[UIView alloc] initWithFrame:bar.bounds];
+  [bar.contentView addSubview:holder];
+  UIView *pill = [[UIView alloc] initWithFrame:bar.bounds];
+  pill.backgroundColor = [UIColor colorWithWhite:0.85 alpha:1];
+  [chosen addSubview:pill];
+  for (int i = 0; i < 4; i++) for (UIView *into in @[ chosen, items ]) {
+    UILabel *l = [[UILabel alloc] initWithFrame:CGRectMake(4 + 88 * i, 0, 88, 62)];
+    l.text = [NSString stringWithFormat:@"Tab %d", i]; l.textAlignment = NSTextAlignmentCenter; l.textColor = into == chosen ? UIColor.redColor : UIColor.blackColor;
+    [into addSubview:l];
+  }
+  [holder addSubview:chosen];
+  UIView *lens = ((UIView * (*)(id, SEL, UIView *))objc_msgSend)([NSClassFromString(@"_UILiquidLensView") alloc], NSSelectorFromString(@"initWithRestingBackground:"), [UIView new]);
+  ((void (*)(id, SEL, UIView *))objc_msgSend)(lens, NSSelectorFromString(@"setLiftedContainerView:"), page.view);
+  ((void (*)(id, SEL, UIView *))objc_msgSend)(lens, NSSelectorFromString(@"setLiftedContentView:"), chosen);
+  ((void (*)(id, SEL, int))objc_msgSend)(lens, NSSelectorFromString(@"setLiftedContentMode:"), 1);
+  ((void (*)(id, SEL, int))objc_msgSend)(lens, NSSelectorFromString(@"setStyle:"), 1);
+  ((void (*)(id, SEL, BOOL))objc_msgSend)(lens, NSSelectorFromString(@"setWarpsContentBelow:"), YES);
+  lens.layer.zPosition = 10;
+  [holder addSubview:lens];
+  [holder addSubview:items];
+  UIView *cut = [UIView new];
+  cut.backgroundColor = UIColor.blackColor;
+  cut.layer.compositingFilter = @"destOut";
+  [holder addSubview:cut];
+  void (^place)(CGFloat, CGFloat) = ^(CGFloat x, CGFloat grow) {
+    for (UIView *v in @[ lens, cut ]) { v.bounds = CGRectMake(0, 0, 88 + 2 * grow, 54 + 2 * grow); v.center = CGPointMake(x, 31); }
+    cut.layer.cornerRadius = 27 + grow;
+  };
+  __block int done = 0;
+  void (^lift)(BOOL, BOOL) = ^(BOOL up, BOOL animated) {
+    ((void (*)(id, SEL, BOOL, BOOL, id, id))objc_msgSend)(lens, NSSelectorFromString(@"setLifted:animated:alongsideAnimations:completion:"), up, animated, nil, ^{ done++; });
+    pill.hidden = up;
+  };
+  BOOL (^lifted)(void) = ^{ return ((BOOL (*)(id, SEL))objc_msgSend)(lens, NSSelectorFromString(@"_lifted")); };
+  // Where the content is on screen, though the lens moves.
+  CGFloat (^still)(void) = ^{ return [chosen.layer.presentationLayer convertPoint:CGPointZero toLayer:holder.layer.presentationLayer].x; };
+  place(48, 0);
+  SIMHostAdvance(0.1);
+  CHECK(!lifted() && fabs(still()) < 0.01);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-rest.png"]);
+  lift(NO, NO);
+  CHECK(done == 1);
+  lift(YES, YES);
+  CHECK(lifted() && done == 1);
+  [UIView animateWithDuration:0.25 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:0 animations:^{ place(48 + 176, 4); } completion:nil];
+  SIMHostAdvance(0.06);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-moving.png"]);
+  CGFloat x = lens.layer.presentationLayer.position.x;
+  CHECK(x > 60 && x < 220);
+  SIMHostAdvance(1);
+  CHECK(done == 2);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-lifted.png"]);
+  lift(NO, YES); place(48 + 176, 0);
+  SIMHostAdvance(0.05);
+  CHECK(done == 2);
+  SIMHostAdvance(0.1);
+  CHECK(done == 3);  // the glass has faded, so the app's capsule takes over
+  SIMHostAdvance(1);
+  CHECK(done == 3 && !lifted() && fabs(still()) < 0.01);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"lens-landed.png"]);
+  // Taken away while it moves, it still reports back.
+  lift(YES, YES);
+  [lens removeFromSuperview];
+  CHECK(done == 4);
+}
 static void TestStore(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"store"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -1416,6 +1495,10 @@ static void CaptureSwipe(CGPoint a, CGPoint b) {
 @implementation PlainShape
 - (CGRect)lineFragmentRectForProposedRect:(CGRect)r atIndex:(NSUInteger)i writingDirection:(NSWritingDirection)d remainingRect:(CGRect *)rest { return [super lineFragmentRectForProposedRect:r atIndex:i writingDirection:d remainingRect:rest]; }
 @end
+@interface MovedLines : NSTextContainer @end
+@implementation MovedLines
+- (CGRect)lineFragmentRectForProposedRect:(CGRect)r atIndex:(NSUInteger)i writingDirection:(NSWritingDirection)d remainingRect:(CGRect *)rest { return CGRectOffset([super lineFragmentRectForProposedRect:r atIndex:i writingDirection:d remainingRect:rest], -5, 0); }
+@end
 static NSArray<NSString *> *LinesOf(NSLayoutManager *l) {
   NSMutableArray *a = [NSMutableArray new];
   [l enumerateLineFragmentsForGlyphRange:NSMakeRange(0, l.numberOfGlyphs) usingBlock:^(CGRect f, CGRect u, NSTextContainer *c, NSRange r, BOOL *stop) {
@@ -1733,6 +1816,27 @@ static void TestZoom(void) {
   SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(150, 240)); SIMHostAdvance(2);
   [f becomeFirstResponder];
   CHECK([c.view endEditing:YES] && !f.isFirstResponder);
+  // Asked before they are in a window, views take the keyboard once they get there, unless they are told to let go again.
+  UIView *page = [UIView new];
+  UITextField *early = [[UITextField alloc] initWithFrame:CGRectMake(0, 80, 200, 30)];
+  UITextView *text = [[UITextView alloc] initWithFrame:CGRectMake(0, 120, 200, 30)];
+  [page addSubview:early]; [page addSubview:text];
+  CHECK(![early becomeFirstResponder] && !early.isFirstResponder);
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(early.isFirstResponder && early.isEditing);
+  [page removeFromSuperview];
+  CHECK(!early.isFirstResponder);
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(!early.isFirstResponder, "only once");
+  [page removeFromSuperview];
+  [text becomeFirstResponder]; [text resignFirstResponder];
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(!text.isFirstResponder);
+  [page removeFromSuperview];
+  [text becomeFirstResponder];
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(text.isFirstResponder);
+  [page removeFromSuperview];
 }
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;
@@ -3604,12 +3708,14 @@ static void TestAppearing(NSString *dir) {
 #pragma mark Search, sliders, segments and bars
 @interface ScopeHeard : NSObject <UISearchBarDelegate, UISearchResultsUpdating>
 @property(nonatomic) NSInteger scope, updates, books;
+@property(nonatomic) id<UISearchSuggestion> chosen;
 @end
 @implementation ScopeHeard
 - (void)searchBar:(UISearchBar *)b selectedScopeButtonIndexDidChange:(NSInteger)i { _scope = i; }
 - (void)searchBarBookmarkButtonClicked:(UISearchBar *)b { _books++; }
 - (BOOL)searchBar:(UISearchBar *)b shouldChangeTextInRange:(NSRange)r replacementText:(NSString *)t { return ![t isEqual:@"x"]; }
 - (void)updateSearchResultsForSearchController:(UISearchController *)c { _updates++; }
+- (void)updateSearchResultsForSearchController:(UISearchController *)c selectingSearchSuggestion:(id<UISearchSuggestion>)x { _chosen = x; }
 @end
 static UITableViewController *RowsPage(NSString *title, RowsSource *rows) {
   UITableViewController *t = [[UITableViewController alloc] initWithStyle:UITableViewStylePlain];
@@ -3810,6 +3916,58 @@ static void TestCollectionMembers(NSString *dir) {
 @implementation NamedThing
 @end
 extern void SIMReadTimeZone(void);
+// A quick swipe on a row inside a scrolling page: both pans wait for the same press to fail, and the row's wins.
+static void TestInnerPanGoesFirst(void) {
+  for (int i = 0; i < 12; i++) {
+    UIView *root = FreshRoot(), *row = [[UIView alloc] initWithFrame:CGRectMake(0, 300, 400, 100)];
+    [root addSubview:row];
+    UILongPressGestureRecognizer *press = [[UILongPressGestureRecognizer alloc] initWithTarget:nil action:NULL];
+    UIPanGestureRecognizer *a = [[UIPanGestureRecognizer alloc] initWithTarget:nil action:NULL], *b = [[UIPanGestureRecognizer alloc] initWithTarget:nil action:NULL], *page = i % 2 ? a : b, *mine = i % 2 ? b : a;
+    for (UIGestureRecognizer *g in i % 4 < 2 ? @[ page, mine ] : @[ mine, page ]) [g requireGestureRecognizerToFail:press];
+    [root addGestureRecognizer:page]; [root addGestureRecognizer:press]; [row addGestureRecognizer:mine];
+    SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(300, 350)); SIMHostAdvance(0.02);
+    SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(270, 350)); SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(240, 350));
+    CHECK(mine.state == UIGestureRecognizerStateChanged && page.state != UIGestureRecognizerStateChanged, "%d: %d %d", i, (int)mine.state, (int)page.state);
+    SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(240, 350)); SIMHostAdvance(0.02);
+  }
+}
+static void TestInsetKeepsPossibleOffset(void) {
+  // A sheet: room above for all of it, so it rests at the bottom of its view.
+  UIScrollView *s = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  s.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  s.contentSize = CGSizeMake(400, 600);
+  s.contentInset = UIEdgeInsetsMake(800, 0, 0, 0);
+  CHECK(s.contentOffset.y == -200, "%g", s.contentOffset.y);
+  // Room for a keyboard, and back
+  s = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  s.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  s.contentSize = CGSizeMake(400, 1000);
+  s.contentInset = UIEdgeInsetsMake(0, 0, 300, 0);
+  CHECK(s.contentOffset.y == 0);
+  s.contentOffset = CGPointMake(0, 500);
+  s.contentInset = UIEdgeInsetsZero;
+  CHECK(s.contentOffset.y == 200, "%g", s.contentOffset.y);
+  // Set before there is content
+  s = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 400, 800)];
+  s.contentInset = UIEdgeInsetsMake(20, 0, 0, 0);
+  CHECK(s.contentOffset.y == -20, "%g", s.contentOffset.y);
+}
+static void TestLooseCoordinateSpaces(void) {
+  UIView *top = [[UIView alloc] initWithFrame:CGRectMake(5, 5, 100, 100)], *mid = [[UIView alloc] initWithFrame:CGRectMake(16, 8, 60, 60)], *low = [[UIView alloc] initWithFrame:CGRectMake(1, 2, 10, 10)];
+  [top addSubview:mid]; [mid addSubview:low];
+  CHECK(CGRectEqualToRect([low convertRect:low.bounds toCoordinateSpace:top], CGRectMake(17, 10, 10, 10)));
+  CHECK(CGPointEqualToPoint([low convertPoint:CGPointMake(17, 10) fromCoordinateSpace:top], CGPointZero));
+}
+static void TestMovedCaret(void) {
+  // An empty text has its caret where the container puts its first line.
+  NSTextStorage *t = [NSTextStorage new]; NSLayoutManager *l = [NSLayoutManager new]; [t addLayoutManager:l];
+  MovedLines *c = [[MovedLines alloc] initWithSize:CGSizeMake(200, 1000)]; [l addTextContainer:c];
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, 200, 40) textContainer:c];
+  v.textContainerInset = UIEdgeInsetsZero;
+  CGFloat empty = [v caretRectForPosition:v.beginningOfDocument].origin.x;
+  v.text = @"a";
+  CHECK(empty == 0 && [v caretRectForPosition:v.beginningOfDocument].origin.x == 0);
+}
 static void TestTimeZone(void) {
   const char *was = getenv("TZ");
   NSString *before = was ? @(was) : nil;
@@ -5022,6 +5180,7 @@ static void TestPromptAndBubble(NSString *dir) {
   w.rootViewController = was;
   SIMHostAdvance(0.1);
 }
+extern UIWindow *SIMBannerWindow(void);
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *identifier, NSString *action, NSString *text));
 static void TestBanners(NSString *dir) {
   UIView *root = FreshRoot();
@@ -5098,6 +5257,7 @@ static void TestBanners(NSString *dir) {
   SIMHostAdvance(1);
   SIMHostTap(Center(@"Reply"));
   SIMHostAdvance(1);
+  CHECK(SIMBannerWindow().windowLevel < 10000);  // under the keyboard
   SIMHostType(@"yes");
   SIMHostTap(Center(@"Send"));
   SIMHostAdvance(1);
@@ -6435,6 +6595,25 @@ static void TestSearch(NSString *dir) {
   CHECK(find.searchBar.showsScopeBar && find.automaticallyShowsScopeBar);
   find.active = NO; SIMHostAdvance(1);
   CHECK(!find.searchBar.showsScopeBar);
+  // Suggestions lie over the results until one is chosen.
+  find.active = YES;
+  UISearchSuggestionItem *pear = [UISearchSuggestionItem suggestionWithLocalizedSuggestion:@"Pears" descriptionString:@"A fruit" iconImage:[UIImage systemImageNamed:@"leaf"]];
+  pear.representedObject = @7;
+  find.searchSuggestions = @[ pear, [[UISearchSuggestionItem alloc] initWithLocalizedSuggestion:@"Plums"] ];
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Pears") && SIMHostFindElement(@"Plums"));
+  WriteOutput(dir, @"search-suggestions");
+  SIMHostTap(Center(@"Pears")); SIMHostAdvance(1);
+  CHECK(!find.searchSuggestions && !SIMHostFindElement(@"Plums") && find.active);
+  CHECK([[heard.chosen representedObject] isEqual:@7]);
+  find.searchSuggestions = @[ pear ]; SIMHostAdvance(0.5);
+  SIMHostType(@"p"); SIMHostAdvance(0.5);
+  CHECK(!find.searchSuggestions && !SIMHostFindElement(@"Pears") && results.view.window);
+  find.ignoresSearchSuggestionsForSearchBarPlacementStacked = YES;
+  find.searchSuggestions = @[ pear ]; SIMHostAdvance(0.5);
+  CHECK(!SIMHostFindElement(@"Pears"));
+  find.active = NO; SIMHostAdvance(1);
+  CHECK(!find.searchSuggestions);
   find.automaticallyShowsScopeBar = NO;
   CHECK(find.scopeBarActivation == UISearchControllerScopeBarActivationManual);
   page.navigationItem.hidesSearchBarWhenScrolling = NO; SIMHostAdvance(0.3);
@@ -6781,7 +6960,7 @@ static void Asked(BOOL landscape) { gAsked = landscape; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return _only ?: UIInterfaceOrientationMaskAllButUpsideDown; }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { [super viewWillTransitionToSize:s withTransitionCoordinator:c]; _told = s; }
 @end
-extern UIWindow *SIMKeyboardWindow(void), *SIMBannerWindow(void);
+extern UIWindow *SIMKeyboardWindow(void);
 static void TestTurning(NSString *dir) {
   SIMDevice up = SIMDeviceIPhone17, side = {874, 402, 3, {20, 62, 20, 62}};
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -6966,10 +7145,9 @@ int main(int argc, char **argv) {
       TestSettings(dir);
       TestTextSizes(dir);
       TestTasks(dir);
-      TestStore(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager();
-    TestLayoutEdges();
-    TestDocumentFormats(); TestZoom(); TestSmallNames();
+      TestStore(dir); TestLiquidLens(dir);
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
+      TestLayoutEdges(); TestDocumentFormats();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
@@ -6985,6 +7163,10 @@ int main(int argc, char **argv) {
     TestPlaceholders(dir);
     TestTextItems(dir);
     TestTimeZone();
+    TestMovedCaret();
+    TestLooseCoordinateSpaces();
+    TestInsetKeepsPossibleOffset();
+    TestInnerPanGoesFirst();
     TestDrawingState();
     TestSeparators(dir);
     TestDocuments();
@@ -7028,7 +7210,7 @@ int main(int argc, char **argv) {
     TestSettings(dir);
     TestTextSizes(dir);
     TestTasks(dir);
-    TestStore(dir);
+    TestStore(dir); TestLiquidLens(dir);
     TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
     TestCoreAnimation();
     TestAnimator();

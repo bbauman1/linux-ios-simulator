@@ -144,7 +144,7 @@ public enum ToolSteps {
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
         ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue("].contains { text.contains($0) }
-            || text.contains(#/\b(UI|CI)[A-Z]|\.(keyboardType|textContentType)\(/#)
+            || text.contains(#/\b(UI|CI|UN)[A-Z]|\.(keyboardType|textContentType)\(/#)
             // Foundation for Linux refuses this in async functions
             || text.contains("Timer.scheduledTimer(")
             // A type of a package with a name that Foundation or Combine has too. The rewriter has the full list.
@@ -152,7 +152,7 @@ public enum ToolSteps {
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // These bring UIKit along, and their delegates need it.
-            || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
+            || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|MetalKit|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }
 
     /// Writes copies of the files that ask about the platform, lets a rewriter change them further, and writes an overlay that

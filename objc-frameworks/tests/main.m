@@ -75,6 +75,21 @@ static void Core(void) {
   CHECK(CFNumberGetValue(n, kCFNumberCGFloatType, &out) && out == 2.5);
   CHECK(kCFNull == (__bridge CFNullRef)NSNull.null);
   CFRelease(s); CFRelease(d); CFRelease(n);
+  // Keys are kept, not copied, so any object will do. Without callbacks they are bare pointers.
+  NSObject *key = [NSObject new];
+  CFMutableDictionaryRef m = CFDictionaryCreateMutable(NULL, 0, &kCFTypeDictionaryKeyCallBacks, &kCFTypeDictionaryValueCallBacks);
+  CFDictionarySetValue(m, (__bridge void *)key, kCFBooleanTrue);
+  CFDictionarySetValue(m, CFSTR("b"), kCFBooleanFalse);
+  CHECK(CFDictionaryGetValue(m, (__bridge void *)key) == kCFBooleanTrue && CFDictionaryGetCount(m) == 2 && [((__bridge NSDictionary *)m).allKeys containsObject:key]);
+  CHECK(CFGetRetainCount((__bridge void *)key) > 1 && [((__bridge NSDictionary *)m)[@"b"] isEqual:@NO]);
+  CFDictionaryRemoveValue(m, (__bridge void *)key);
+  CHECK(CFDictionaryGetCount(m) == 1 && !CFDictionaryContainsKey(m, (__bridge void *)key));
+  CFRelease(m);
+  int bare[2];
+  m = CFDictionaryCreateMutable(NULL, 0, NULL, NULL);
+  CFDictionarySetValue(m, &bare[0], &bare[1]);
+  CHECK(CFDictionaryGetValue(m, &bare[0]) == &bare[1] && !CFDictionaryGetValue(m, &bare[1]));
+  CFRelease(m);
   int one;
   CFMutableSetRef set = CFSetCreateMutable(NULL, 0, NULL);
   CFSetAddValue(set, &one); CFSetAddValue(set, &one);
@@ -322,6 +337,10 @@ static void Network(void) {
   SCNetworkReachabilityFlags flags;
   SCNetworkReachabilityRef r = SCNetworkReachabilityCreateWithName(NULL, "example.com");
   CHECK(SCNetworkReachabilityGetFlags(r, &flags));
+  setenv("SIM_NETWORK", "none", 1); CHECK(SCNetworkReachabilityGetFlags(r, &flags) && flags == 0);
+  setenv("SIM_NETWORK", "wifi", 1); CHECK(SCNetworkReachabilityGetFlags(r, &flags) && flags == kSCNetworkReachabilityFlagsReachable);
+  setenv("SIM_NETWORK", "cellular", 1); CHECK(SCNetworkReachabilityGetFlags(r, &flags) && (flags & kSCNetworkReachabilityFlagsIsWWAN));
+  unsetenv("SIM_NETWORK");
   CFRelease(r);
 }
 static void Timers(void) {

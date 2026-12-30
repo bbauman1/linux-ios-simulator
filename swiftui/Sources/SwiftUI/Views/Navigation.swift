@@ -52,9 +52,11 @@ struct BarContent {
     var hasPinnedHeaders = false
     /// The content is a grouped list, whose background continues under the bar.
     var isGrouped = false
+    /// Whether the content fades out under the bar, instead of being veiled by it.
+    var hasSoftEdge: Bool?
     var background: AnyShapeStyle?, backgroundVisibility = Visibility.automatic
     var scheme: ColorScheme?, bottomScheme: ColorScheme?
-    func showsLargeTitle(isRoot: Bool) -> Bool { title != nil && (mode == .large || (mode == .automatic && isRoot)) }
+    func showsLargeTitle(isRoot: Bool) -> Bool { title?.isBlank == false && (mode == .large || (mode == .automatic && isRoot)) }
 }
 struct BarKey: PreferenceKey {
     static var defaultValue: BarContent { BarContent() }
@@ -74,6 +76,7 @@ struct BarKey: PreferenceKey {
         value.scopes = value.scopes ?? next.scopes
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
+        value.hasSoftEdge = value.hasSoftEdge ?? next.hasSoftEdge
         value.background = value.background ?? next.background
         if value.backgroundVisibility == .automatic { value.backgroundVisibility = next.backgroundVisibility }
         value.scheme = value.scheme ?? next.scheme
@@ -113,7 +116,24 @@ public struct ToolbarItemPlacement: Equatable, Sendable {
     public static let cancellationAction = Self(side: .leading), topBarLeading = Self(side: .leading), navigationBarLeading = Self(side: .leading), navigation = Self(side: .leading)
     public static let principal = Self(side: .center), bottomBar = Self(side: .bottom), keyboard = Self(side: .keyboard), status = Self(side: .bottom)
 }
-struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false }
+struct ToolbarEntry { let placement: ToolbarItemPlacement, content: AnyView; var isSpacer = false, isFlexible = false, isCustom = false, sharesGlass = true }
+extension ToolbarEntry {
+    /// The content, with a note if it goes without the bar's glass.
+    @MainActor var barContent: some View { content.trait { [sharesGlass] in if !sharesGlass { $0.drawsOwnGlass = true; $0.hasNoGlass = $0.barGlass == nil } } }
+}
+extension [ChildView] {
+    /// Neighbors that share the bar's glass, and those that don't, in order.
+    func split(isOwn: (ChildView) -> Bool) -> [(isOwn: Bool, children: [ChildView])] {
+        reduce(into: []) { runs, child in
+            let own = isOwn(child)
+            if runs.last?.isOwn == own { runs[runs.count - 1].children.append(child) } else { runs.append((own, [child])) }
+        }
+    }
+}
+private struct ScrollEdgeStyle: PaintableStyle {
+    let isGrouped: Bool
+    func paint(in env: EnvironmentValues) -> Paint { Material.scrollEdge(in: env, isGrouped: isGrouped) }
+}
 public struct _ToolbarEntries { let list: [ToolbarEntry] }
 public struct ToolbarItem<Content: View>: ToolbarContent {
     public typealias Body = Never
@@ -208,6 +228,7 @@ public struct NavigationStack<Data, Root: View>: View {
         }
         .coversInPlace()
         .animation(.push, value: screens.map(\.id))
+        .modifyItems { TouchAreaItem($0, id: $1, env: $2) }
         .modifier(TabFieldReport(edge: fillsTabBar ? tabBarEdge : nil, screen: screens.last?.id ?? 0, store: store))
         .environment(\.navigator, Navigator(push: push, remove: remove))
         .transformEnvironment(\.splitColumn) { $0 = $0?.inside }
@@ -361,7 +382,7 @@ private struct TitleCollapseKey: EnvironmentKey { static var defaultValue: Title
 private struct SheetKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
     var titleCollapse: TitleCollapse? { get { self[TitleCollapseKey.self] } set { self[TitleCollapseKey.self] = newValue } }
-    var isInSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
+    @_spi(Host) public var isInSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
 }
 private final class ContentTopItem: UnaryItem {
     let title: TitleCollapse
@@ -380,6 +401,7 @@ private struct DestinationView: View {
     var body: some View { destination.get()?.make(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill")) }
 }
 private struct NavigationBarHost: View {
+    @Environment(\.softEdgeEffects) private var softEdges
     let bar: StateLocation<BarContent>, title: TitleCollapse, previous: StateLocation<BarContent>?, floats: (SearchContent) -> Bool, back: @MainActor () -> Void
     @Environment(\.isInSheet) private var isInSheet
     @Environment(\.usesGlass) private var usesGlass
@@ -388,10 +410,11 @@ private struct NavigationBarHost: View {
         let content = bar.get(), offset = title.offset.get(), isSearching = title.isSearching.get() && content.search != nil, isLarge = title.isLarge.get() && !hasSmallTitles && !isSearching && !(usesGlass && content.search?.placement.isAlwaysShown == true)
         let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), TitleCollapse.searchHeight) : 0, floats = content.search.map(floats) ?? false
         if !content.isHidden, !(floats && isSearching) {
+            let isSoft = usesGlass && (content.hasSoftEdge ?? softEdges.contains(.top))
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0))
             NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), TitleCollapse.height) : 0, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
-                .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Material.scrollEdge) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
-                .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
+                .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders || isSoft ? AnyShapeStyle(Color.clear) : AnyShapeStyle(ScrollEdgeStyle(isGrouped: content.isGrouped)) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
+                .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders, !isSoft { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
                 .barScheme(isOverContent ? content.scheme : nil)
                 .transformPreference(StatusBarKey.self) { if isOverContent, let scheme = content.scheme { $0.scheme = scheme } }
                 // On iPhones with a Dynamic Island the bar starts a little above the safe area.
@@ -506,10 +529,10 @@ struct NavigationBar: View {
     private func glassGroups(_ side: ToolbarItemPlacement.Side) -> some View {
         let groups = bar.items.filter { $0.placement.side == side && !$0.placement.isEmphasized }.split(whereSeparator: \.isSpacer).map { Array($0.enumerated()) }
         return ForEach(Array(groups.enumerated()), id: \.offset) { _, group in
-            ChildrenReader(ForEach(group, id: \.offset) { $0.element.content.environment(\.fontWeight, .medium) }) { children in
-                let shared = children.filter { !$0.traits.drawsOwnGlass }
-                if !shared.isEmpty { SharedBarGlass(children: shared) }
-                ForEach(children.filter { $0.traits.drawsOwnGlass }, id: \.id) { $0 }
+            ChildrenReader(ForEach(group, id: \.offset) { $0.element.barContent.environment(\.fontWeight, .medium) }) { children in
+                ForEach(Array(children.split { $0.traits.drawsOwnGlass }.enumerated()), id: \.offset) { _, run in
+                    if run.isOwn { ForEach(run.children, id: \.id) { $0 } } else { SharedBarGlass(children: run.children) }
+                }
             }
         }
     }
@@ -1241,13 +1264,15 @@ extension View {
     nonisolated public func navigationBarBackButtonHidden(_ hidesBackButton: Bool = true) -> some View { transformPreference(BarKey.self) { $0.hidesBack = hidesBackButton } }
 }
 extension ToolbarContent {
-    /// The iOS 18 look has no shared background, and the newer one keeps it.
-    public func sharedBackgroundVisibility(_ visibility: Visibility) -> some ToolbarContent { self }
+    /// Hidden, the items stand on their own in the iOS 27 look, without the bar's glass. Items of an app's own `ToolbarContent` type need the modifier inside.
+    public func sharedBackgroundVisibility(_ visibility: Visibility) -> some ToolbarContent {
+        _ToolbarList(_entries: .init(list: _entries.list.map { var entry = $0; if visibility == .hidden { entry.sharesGlass = false }; return entry }))
+    }
     /// A screen can grow out of these items. Items of an app's own `ToolbarContent` type need the modifier inside.
     public func matchedTransitionSource<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some ToolbarContent {
         _ToolbarList(_entries: .init(list: _entries.list.map { entry in
             if entry.isSpacer || entry.isCustom { return entry }
-            return ToolbarEntry(placement: entry.placement, content: AnyView(entry.content.matchedTransitionSource(id: id, in: namespace)))
+            return ToolbarEntry(placement: entry.placement, content: AnyView(entry.content.matchedTransitionSource(id: id, in: namespace)), sharesGlass: entry.sharesGlass)
         }))
     }
 }

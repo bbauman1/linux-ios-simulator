@@ -181,14 +181,15 @@ def recipe(text, weight):
         if key == "at":
             path = fitted(path, *map(float, value.split(",")))
             continue
-        if key == "over":
+        if key in ("over", "front"):
             icon, _, place = value.partition("@")
             # Solid icons get a solid second icon, unless it is marked "-".
             icon = icon[1:] if icon.startswith("-") else icon.replace("^", "!^", 1) if solid and "^" in icon else \
                 icon + "!" if solid else icon
             mark = placed(icon, place, weight)
             shape = silhouette(mark)
-            path = own.union(own.subtract(own.subtract(path, shape), own.stroke(shape, 24)), mark)
+            path = own.subtract(own.subtract(path, shape), own.stroke(shape, 24))
+            path = own.layered(mark, path, sign=icon.startswith(("own:back_badge", "own:warning_badge"))) if key == "front" else own.union(path, mark)
             continue
         if key == "with":
             icon, _, place = value.partition("@")
@@ -252,14 +253,14 @@ def badged(path, badge, weight):
     if badge == ".":
         l, t, r, b = path.bounds
         x, y = min(r - 20, 208), max(t + 20, 48)
-        return own.union(own.subtract(path, own.disc(x, y, 50)), own.disc(x, y, 34))
+        return own.layered(own.disc(x, y, 34), own.subtract(path, own.disc(x, y, 50)))
     l, t, r, b = path.bounds
     x, y, radius, gap = r - 14, b - 18, 48, 13
     if on_disc:
         mark = fitted(phosphor(icon, 24 + weight / 2, False), x, y, 48)
-        return own.union(own.subtract(path, own.disc(x, y, radius + gap)), own.subtract(own.disc(x, y, radius), mark))
+        return own.layered(own.subtract(own.disc(x, y, radius), mark), own.subtract(path, own.disc(x, y, radius + gap)), sign=True)
     mark = fitted(soft.person(weight, True) if icon == "user" else phosphor(icon, weight, True), x, y, 88)
-    return own.union(own.subtract(own.subtract(path, mark), own.stroke(mark, 2 * gap)), mark)
+    return own.layered(mark, own.subtract(own.subtract(path, mark), own.stroke(mark, 2 * gap)), sign=badge in ("clock", "shield.checkmark"))
 
 
 def source_of(text):
@@ -269,7 +270,7 @@ def source_of(text):
 
 def read_table():
     """name -> (key, draw(weight), inner key, stand-in?, sources). Keys identify equal drawings."""
-    icons = {}
+    icons, sizes = {}, {}
 
     def add(name, key, draw, inner, stand_in, sources, listed=False):
         if name in icons and not listed:
@@ -282,7 +283,7 @@ def read_table():
         if not line or line.startswith("#"):
             continue
         name, text, *flags = line.split()
-        row = {"name": name, "text": text, "f": None, "s": False, "b": [], "in": None, "~": False}
+        row = {"name": name, "text": text, "f": None, "s": False, "b": [], "in": None, "~": False, "size": None}
         for flag in flags:
             key, _, value = flag.partition("=")
             if key == "f":
@@ -290,8 +291,8 @@ def read_table():
                 row["f"] = value or "|".join([base + "!"] + changes)
             elif key == "b":
                 row["b"] = value.split(",")
-            elif key == "in":
-                row["in"] = value
+            elif key in ("in", "size"):
+                row[key] = value
             elif flag in ("s", "~"):
                 row[flag] = True
             else:
@@ -300,6 +301,9 @@ def read_table():
             sys.exit(f"symbols.txt:{number}: {name} is listed twice")
         rows.append(row)
 
+    for row in rows:
+        if row["size"]:
+            sizes[row["name"]] = sizes[row["name"] + ".fill"] = row["size"]
     simple = lambda text: (lambda weight: recipe(text, weight))
     for row in rows:
         inner = row["in"] or row["f"] or row["text"]
@@ -335,7 +339,7 @@ def read_table():
     for value in range(51):
         add(f"={value}", f"={value}", lambda w, x=value: own.number(x, w), f"={value}", False, ["own:digits"])
     add("=fallback", "=fallback", lambda w: own.fallback(w, False), "=fallback", False, ["own:fallback"])
-    return icons
+    return icons, sizes
 
 
 def encode(path):
@@ -348,7 +352,7 @@ def encode(path):
     assert points, "empty path"
     assert all(-32768 <= v <= 32767 for v in points)
     bounds = [round(v * UNITS) for v in path.bounds]
-    raw = struct.pack("<4hHH", *bounds, len(verbs), len(points)) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
+    raw = struct.pack("<4hHHH", *bounds, len(verbs), len(points), getattr(path, "front", 0) | getattr(path, "sign", False) << 15) + struct.pack(f"<{len(points)}h", *points) + bytes(verbs)
     return raw + b"\0" * (-len(raw) % 2)
 
 
@@ -381,7 +385,7 @@ def strokes_inside(draw):
 
 
 def main():
-    icons = read_table()
+    icons, sizes = read_table()
     glyphs, glyph_ids, blob, offsets = [], {}, bytearray(), {}
     draws, drawn = {}, {}
     for key, draw, *_ in icons.values():
@@ -423,7 +427,7 @@ def main():
     ordered = sorted(icons.items(), key=lambda item: item[0].encode())
     for name, (key, _, inner, stand_in, _) in ordered:
         # At 100 pt, medium scale, regular weight. Solid and outlined versions have nearly the same size.
-        size = measured.get(name) or measured.get(name.removesuffix(".fill")) or (0, 0, 0, 0, 0, 0, 0)
+        size = measured.get(name) or measured.get(name.removesuffix(".fill")) or measured.get(sizes.get(name)) or (0, 0, 0, 0, 0, 0, 0)
         width, height, baseline, _, left, _, right = size
         # Bit 0: stand-in. Then two bits per shape: does iOS have <name>.<shape>, and with .fill?
         flags = int(stand_in)
@@ -440,13 +444,13 @@ def main():
         names += name.encode() + b"\0"
     names += b"\0" * (-len(names) % 4)
     glyph_table = b"".join(struct.pack("<9I", *entry) for entry in glyphs)
-    header = struct.pack("<4sIII", b"SYM2", len(ordered), len(glyphs), len(names))
+    header = struct.pack("<4sIII", b"SYM3", len(ordered), len(glyphs), len(names))
     (ROOT / "data/symbols.bin").write_bytes(header + table + glyph_table + names + blob)
 
     with open(ROOT / "data/icons.tsv", "w") as out:
         out.write("name\tmatch\tartwork\tlicense\n")
         for name, (_, _, _, stand_in, sources) in ordered:
-            extra = [i.lstrip("-").split("^")[0] for s in sources for i in re.findall(r"\|(?:with|over)=([^|@]+)", s)
+            extra = [i.lstrip("-").split("^")[0] for s in sources for i in re.findall(r"\|(?:with|over|front)=([^|@]+)", s)
                      if not i.isdigit()]
             extra += ["own:digits" for s in sources if re.search(r"\|with=\d", s)]
             extra += [BADGES[b][0] for s in sources for b in re.findall(r"\|badge=([^|]+)", s)]

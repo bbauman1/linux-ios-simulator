@@ -17,7 +17,8 @@ typedef struct {
     int16_t baseline, inset_left, inset_right;
 } Entry;
 typedef struct { uint32_t outline[9]; } Glyph;  // ultralight to black; byte offsets
-typedef struct { int16_t left, top, right, bottom; uint16_t verb_count, value_count; } Outline;
+typedef struct { int16_t left, top, right, bottom; uint16_t verb_count, value_count, front : 15, sign : 1; } Outline;
+// The first `front` verbs are a badge. With `sign`, the holes in it are a sign, such as a plus.
 // followed by int16 values[value_count], uint8 verbs[verb_count]
 
 enum { ENCLOSE_NONE = 0, ENCLOSE_CIRCLE, ENCLOSE_SQUARE, ENCLOSE_RECTANGLE, ENCLOSE_PORTRAIT, ENCLOSE_APP, ENCLOSE_FILLED = 8 };
@@ -130,8 +131,8 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
         left = 128 - e.half_width; right = 128 + e.half_width;
         top = 128 - e.half_height; bottom = 128 + e.half_height;
     } else {
-        symbol.layer_count = 1;
         glyph = outline(entry->glyph, w);
+        symbol.layer_count = glyph->front ? 2 : 1;
         symbol.impl.glyph_scale = 1;
         left = glyph->left * UNIT; top = glyph->top * UNIT;
         right = glyph->right * UNIT; bottom = glyph->bottom * UNIT;
@@ -222,9 +223,25 @@ static void emit_round_rect(Pen pen, double half_width, double half_height, doub
     emit(pen, 4, NULL);
 }
 
+// The first and last verb of the widest contour among the first `end` verbs: the outside of a badge.
+static void find_outside(const int16_t *values, const uint8_t *verbs, int end, const int *counts, int *from, int *to) {
+    int widest = -1, low = 0, high = 0, start = 0;
+    for (int i = 0; i < end; i++) {
+        if (verbs[i] == 0) { start = i; low = INT16_MAX; high = INT16_MIN; }
+        for (int j = 0; j < counts[verbs[i]]; j += 2) {
+            if (values[j] < low) low = values[j];
+            if (values[j] > high) high = values[j];
+        }
+        values += counts[verbs[i]];
+        if ((i + 1 == end || verbs[i + 1] == 0) && high - low > widest) { widest = high - low; *from = start; *to = i; }
+    }
+}
+
 void sim_symbol_visit(const SimSymbol *symbol, int32_t layer, SimSymbolVisitor visit, void *user) {
     Pen pen = {symbol, visit, user};
     int32_t shape = symbol->impl.enclosure & 7;
+    bool sign = layer == SIM_SYMBOL_BADGE_SIGN;
+    if (sign && (shape || !((const Outline *)symbol->impl.glyph)->sign)) return;
     if (shape && layer != 0) {
         const Enclosure e = kEnclosures[shape];
         double s = symbol->impl.stroke;
@@ -237,7 +254,12 @@ void sim_symbol_visit(const SimSymbol *symbol, int32_t layer, SimSymbolVisitor v
     const int16_t *values = (const int16_t *)(glyph + 1);
     const uint8_t *verbs = (const uint8_t *)(values + glyph->value_count);
     static const int counts[5] = {2, 2, 4, 6, 0};
-    for (int i = 0; i < glyph->verb_count; i++) {
+    bool split = !shape && glyph->front && layer >= 0;
+    int from = 0, to = -1;
+    if (sign) find_outside(values, verbs, glyph->front, counts, &from, &to);
+    for (int i = 0; i < (sign ? glyph->front : glyph->verb_count); i++) {
+        if (sign && i >= from && i <= to) { values += counts[verbs[i]]; continue; }
+        if (split && (i < glyph->front) != (layer == 0)) { values += counts[verbs[i]]; continue; }
         double xy[6];
         for (int j = 0; j < counts[verbs[i]]; j++)
             xy[j] = values[j] * UNIT * symbol->impl.glyph_scale + (j % 2 ? symbol->impl.glyph_y : symbol->impl.glyph_x);

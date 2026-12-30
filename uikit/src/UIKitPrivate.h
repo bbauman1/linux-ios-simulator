@@ -190,6 +190,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 /// Content depends on size, so a resize must redraw.
 @property(nonatomic, readonly) BOOL simRedrawsOnResize;
 - (void)simSetWindow:(UIWindow *)window;
+- (BOOL)simFocusInWindow;  // takes the keyboard once it is in a window, and returns NO
 /// Notices a new light or dark setting, here and below.
 - (void)simUpdateTraits;
 /// Space that bars over this view take from its safe area.
@@ -580,6 +581,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 @interface UISearchController ()
 /// The round close button of a field in the tab bar.
 @property(nonatomic, copy) void (^simClosed)(void);
+- (nullable UIViewController *)simSuggestions;
 @property(nonatomic, weak) UINavigationController *simNav;
 @end
 @interface UINavigationController (SIMSearch)

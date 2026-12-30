@@ -6,7 +6,7 @@ NS_ASSUME_NONNULL_BEGIN
 @class UISearchBar, UISearchController;
 typedef NS_ENUM(NSInteger, UISearchBarIcon) { UISearchBarIconSearch, UISearchBarIconClear, UISearchBarIconBookmark, UISearchBarIconResultsList };
 typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearchBarStyleProminent, UISearchBarStyleMinimal };
-/// A chip before the text, for a filter the search is limited to. How it looks is a guess.
+/// A chip before the text, for a filter the search is limited to.
 @interface UISearchToken : NSObject
 - (instancetype)init NS_UNAVAILABLE;
 + (UISearchToken *)tokenWithIcon:(nullable UIImage *)icon text:(NSString *)text;
@@ -68,8 +68,38 @@ typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearc
 @property(nonatomic) UIOffset searchFieldBackgroundPositionAdjustment, searchTextPositionAdjustment;
 @property(nullable, nonatomic, strong) UIView *inputAccessoryView;
 @end
+/// Something to search for that the app proposes.
+@protocol UISearchSuggestion <NSObject>
+@property(nullable, nonatomic, readonly) NSString *localizedSuggestion;
+@property(nullable, nonatomic, readonly) NSString *localizedDescription;
+@property(nullable, nonatomic, readonly) UIImage *iconImage;
+@property(nullable, nonatomic, strong) id representedObject;
+@optional
+@property(nullable, nonatomic, readonly) NSAttributedString *localizedAttributedSuggestion;
+@end
+@interface UISearchSuggestionItem : NSObject <UISearchSuggestion>
++ (instancetype)suggestionWithLocalizedSuggestion:(NSString *)suggestion;
++ (instancetype)suggestionWithLocalizedSuggestion:(NSString *)suggestion descriptionString:(nullable NSString *)description;
++ (instancetype)suggestionWithLocalizedSuggestion:(NSString *)suggestion descriptionString:(nullable NSString *)description iconImage:(nullable UIImage *)iconImage;
++ (instancetype)suggestionWithLocalizedAttributedSuggestion:(NSAttributedString *)suggestion;
++ (instancetype)suggestionWithLocalizedAttributedSuggestion:(NSAttributedString *)suggestion descriptionString:(nullable NSString *)description;
++ (instancetype)suggestionWithLocalizedAttributedSuggestion:(NSAttributedString *)suggestion descriptionString:(nullable NSString *)description iconImage:(nullable UIImage *)iconImage;
+- (instancetype)initWithLocalizedSuggestion:(NSString *)suggestion;
+- (instancetype)initWithLocalizedSuggestion:(NSString *)suggestion localizedDescription:(nullable NSString *)description;
+- (instancetype)initWithLocalizedSuggestion:(NSString *)suggestion localizedDescription:(nullable NSString *)description iconImage:(nullable UIImage *)iconImage;
+- (instancetype)initWithLocalizedAttributedSuggestion:(NSAttributedString *)suggestion;
+- (instancetype)initWithLocalizedAttributedSuggestion:(NSAttributedString *)suggestion localizedDescription:(nullable NSString *)description;
+- (instancetype)initWithLocalizedAttributedSuggestion:(NSAttributedString *)suggestion localizedDescription:(nullable NSString *)description iconImage:(nullable UIImage *)iconImage;
+@property(nullable, nonatomic, readonly) NSString *localizedSuggestion;
+@property(nullable, nonatomic, readonly) NSAttributedString *localizedAttributedSuggestion;
+@property(nullable, nonatomic, readonly) NSString *localizedDescription;
+@property(nullable, nonatomic, readonly) UIImage *iconImage;
+@property(nullable, nonatomic, strong) id representedObject;
+@end
 @protocol UISearchResultsUpdating <NSObject>
 - (void)updateSearchResultsForSearchController:(UISearchController *)searchController;
+@optional
+- (void)updateSearchResultsForSearchController:(UISearchController *)searchController selectingSearchSuggestion:(id<UISearchSuggestion>)searchSuggestion;
 @end
 @protocol UISearchControllerDelegate <NSObject>
 @optional
@@ -93,6 +123,9 @@ typedef NS_ENUM(NSInteger, UISearchControllerScopeBarActivation) {
 @property(nonatomic) BOOL showsSearchResultsController;
 @property(nonatomic) BOOL automaticallyShowsSearchResultsController, automaticallyShowsCancelButton, automaticallyShowsScopeBar;
 @property(nonatomic) UISearchControllerScopeBarActivation scopeBarActivation;
+/// A list over the results. Choosing one, typing, another scope and the end of the search empty it.
+@property(nullable, nonatomic, copy) NSArray<id<UISearchSuggestion>> *searchSuggestions;
+@property(nonatomic) BOOL ignoresSearchSuggestionsForSearchBarPlacementStacked;
 @property(nonatomic) BOOL obscuresBackgroundDuringPresentation, hidesNavigationBarDuringPresentation;
 @property(nullable, nonatomic, readonly, strong) UIViewController *searchResultsController;
 @property(nonatomic, readonly, strong) UISearchBar *searchBar;

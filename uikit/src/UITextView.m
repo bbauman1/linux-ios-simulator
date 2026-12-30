@@ -267,6 +267,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (BOOL)becomeFirstResponder {
   if (_editing) return YES;
   id<UITextViewDelegate> d = self.delegate;
+  if (!self.window && (_editable || _selectable)) return [self simFocusInWindow];
   if (!self.canBecomeFirstResponder) return NO;
   if (!_editable) return [super becomeFirstResponder];
   if ([d respondsToSelector:@selector(textViewShouldBeginEditing:)] && ![d textViewShouldBeginEditing:self]) return NO;
@@ -429,6 +430,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   CGFloat x = _textContainerInset.left + pad, y = _textContainerInset.top - 1;  // measured on iOS 18.0: a point above the line, and two thirds below
   if (!_storage.length) {
     CGFloat room = self.bounds.size.width - _textContainerInset.left - _textContainerInset.right - 2 * pad;
+    x += _layoutManager.extraLineFragmentRect.origin.x;  // a container can move its lines
     if (_textAlignment == NSTextAlignmentCenter) x += room / 2; else if (_textAlignment == NSTextAlignmentRight) x += room - 2;
     return CGRectMake(x, y, 2, h + 5.0 / 3);
   }

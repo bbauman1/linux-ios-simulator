@@ -29,7 +29,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if let d = drawings[isDark] { return d }
         let d = Drawing(text: text, assets: AssetCatalog(folder: nil, scale: UIScreen.main.scale, isDark: isDark))
         drawings[isDark] = d
-        _ = DynamicColor.install
+        _ = NamedColors.install
         return d
     }
 }
@@ -96,6 +96,15 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: SwiftUI around UIKit around SwiftUI
 
+    /// The views in `embedded` that `focused` gives or takes the keyboard, once they are on screen
+    var focusing: [String: Bool] = [:]
+    private func moveFocus() {
+        for (id, isWanted) in focusing {
+            guard let view = embedded[id], view.window != nil else { continue }
+            focusing[id] = nil
+            if isWanted { if view._firstResponder == nil { _ = view._focusable?.becomeFirstResponder() } } else { _ = view._firstResponder?.resignFirstResponder() }
+        }
+    }
     /// The environments of the views in `embedded`
     var environments: [String: EnvironmentValues] = [:]
     private func environmentAround() -> EnvironmentValues? {
@@ -120,6 +129,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     private func fill(_ values: inout EnvironmentValues) {
         values.colorScheme = isDark ? .dark : .light
+        // UIKit's sheets, whose backgrounds are lighter in dark mode and whose navigation bars are lower
+        if surrounding == nil, environmentAround() == nil { values.isInSheet = traitCollection.userInterfaceLevel == .elevated }
         // SwiftUI and UIKit imitate the same version of iOS.
         if let version = Int(UIDevice.current.systemVersion.prefix { $0 != "." }) { values.systemVersion = version }
         let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
@@ -175,6 +186,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         let tree = animator.frame(at: time)
         shown = placeEmbedded(tree)
         setNeedsDisplay()
+        if !focusing.isEmpty { moveFocus() }
     }
     override func draw(_ rect: CGRect) {
         // Outside a window only an image that the app makes asks for this, so the content is made now
