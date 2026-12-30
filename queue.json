@@ -34,6 +34,13 @@
    "sha": "a07c7e3bd935ac3d386bd0e2391d9abe63715c9b",
    "title": "Apply changes with different animations one after the other",
    "since": 1798630257.9898765
+  },
+  {
+   "pr": 375,
+   "branch": "viewer/draw-in-place",
+   "sha": "bec15c1358982fd91219a0f8d5d041f2b9a84d29",
+   "title": "Draw frames straight into the memory that the viewer reads",
+   "since": 1798630657.0089865
   }
  ],
  "refused": {},
