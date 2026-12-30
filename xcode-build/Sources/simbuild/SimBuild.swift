@@ -223,6 +223,20 @@ struct BuildingOptions: ParsableArguments {
     @Flag(help: "Keep going after a step fails.") var keepGoing = false
     @Flag(name: .shortAndLong, help: "Print each command.") var verbose = false
 
+    /// The output of a failed build without its warnings and without the commands, which can be thousands of characters long.
+    static func failures(in output: String) -> String {
+        var isShown = true, skipsNext = false, result = ""
+        for line in output.split(separator: "\n", omittingEmptySubsequences: false) {
+            if skipsNext { skipsNext = false; continue }
+            if line.hasPrefix("FAILED: ") { skipsNext = true; isShown = true; continue }
+            if line.hasPrefix("[") || line.hasPrefix("ninja: ") { isShown = true }
+            else if line.hasPrefix("/"), line.contains(": warning: ") || line.contains(": note: ") { isShown = false }
+            else if line.contains(": error: "), !line.hasPrefix(" ") { isShown = true }
+            if isShown { result += line + "\n" }
+        }
+        return result
+    }
+
     /// `quiet` prints the build's output only if it fails.
     func build(quiet: Bool = false, tests: Bool = false) throws -> (plan: BuildPlan, folder: String, toolchain: Toolchain) {
         let (plan, folder, toolchain) = try planning.makePlan(tests: tests)
@@ -234,7 +248,7 @@ struct BuildingOptions: ParsableArguments {
         if quiet, !verbose {
             let result = try runProcess(arguments)
             guard result.status == 0 else {
-                FileHandle.standardError.write(Data((result.output + result.errors).utf8))
+                FileHandle.standardError.write(Data(Self.failures(in: result.output + result.errors).utf8))
                 throw ExitCode(result.status)
             }
             return (plan, folder, toolchain)
@@ -286,7 +300,7 @@ struct Run: ParsableCommand {
 struct Test: ParsableCommand {
     static let configuration = CommandConfiguration(
         abstract: "Build tests and run them.",
-        discussion: "Runs every test target, or those given with --target. Unit tests run without starting the app. UI tests start it, in the simulator of 'simview uitest -- simbuild test ...'.")
+        discussion: "Runs every test target, or those given with --target. In the simulator of 'simview uitest -- simbuild test ...' unit tests run inside their app, and UI tests start it. Otherwise unit tests run without the app and UI tests are left out.")
     /// Where simview takes requests from UI tests.
     static var driver: String? { ProcessInfo.processInfo.environment["SIMVIEW_DRIVER"].flatMap { $0.isEmpty ? nil : $0 } }
     @OptionGroup var options: BuildingOptions
@@ -330,10 +344,12 @@ struct Test: ParsableCommand {
             let app = try AppLauncher(product: run, dataFolder: "\(folder)/TestRuns/\(product.moduleName)-data", toolchain: toolchain)
             try app.prepareContainer(reset: true)
             let nothingToRun: Int32 = 69
-            let first = try app.wait(arguments: ["--simbuild-xctest"], extra: filter.map { ["SIMBUILD_TEST_FILTER": $0] } ?? [:])
+            // Tests of an app run inside it if there is a simulator. TestScan.runner looks at this.
+            let inApp = Self.driver == nil ? [] : ["--simbuild-in-app"]
+            let first = try app.wait(arguments: ["--simbuild-xctest"] + inApp, extra: filter.map { ["SIMBUILD_TEST_FILTER": $0] } ?? [:])
             let report = "\(folder)/TestRuns/\(product.moduleName).xml"
             try? FileManager.default.removeItem(atPath: report)
-            var second = try app.wait(arguments: ["--xunit-output", report]
+            var second = try app.wait(arguments: inApp + ["--xunit-output", report]
                 + (filter.map { ["--filter", NSRegularExpression.escapedPattern(for: $0)] } ?? []))
             // It also succeeds when the filter matches nothing.
             if second == 0, let text = try? String(contentsOfFile: report, encoding: .utf8), text.contains("tests=\"0\"") { second = nothingToRun }
@@ -465,8 +481,9 @@ struct Tool: ParsableCommand {
         @Option var sources: String
         @Option var condition: [String] = []
         @Flag var ui = false
+        @Option var host: String?
         @Option var output: String
-        func run() throws { try ToolSteps.findTests(list: sources, conditions: condition, ui: ui, output: output) }
+        func run() throws { try ToolSteps.findTests(list: sources, conditions: condition, ui: ui, host: host, output: output) }
     }
 
     struct PrepareSources: ParsableCommand {

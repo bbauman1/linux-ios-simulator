@@ -127,13 +127,20 @@ static double Mixed(const Rule *r, int part, double t) {
   }
   return CGPointMake(_emitterPosition.x + x, _emitterPosition.y + y);
 }
+// The way that a longitude of 0 points. From a point it is to the right. From a line it is away from it, so up, and .pi is down: snow and confetti
+// that fall from the upper edge of a view are written like that. From the rim of a circle it is outwards, as in bursts around a button.
+- (double)directionAt:(CGPoint)at {
+  if ([_emitterShape isEqual:kCAEmitterLayerLine]) return -M_PI_2;
+  const BOOL rim = [_emitterMode isEqual:kCAEmitterLayerOutline] || [_emitterMode isEqual:kCAEmitterLayerSurface], round = [_emitterShape isEqual:kCAEmitterLayerCircle] || [_emitterShape isEqual:kCAEmitterLayerSphere];
+  return rim && round && _emitterSize.width > 0 ? atan2(at.y - _emitterPosition.y, at.x - _emitterPosition.x) : 0;
+}
 - (void)bear:(CAEmitterCell *)c number:(NSUInteger)number at:(double)now {
   if (_count >= kMostParticles) return;
   Particle p = {.cell = number, .born = now};
   p.life = MAX(0, c.lifetime + [self spread:2 * c.lifetimeRange]) * _lifetime;
   if (p.life <= 0) return;
   CGPoint at = [self somewhere];
-  double angle = c.emissionLongitude + [self spread:2 * c.emissionRange], v = (c.velocity + [self spread:2 * c.velocityRange]) * _velocity;
+  double angle = [self directionAt:at] + c.emissionLongitude + [self spread:2 * c.emissionRange], v = (c.velocity + [self spread:2 * c.velocityRange]) * _velocity;
   p.x = at.x; p.y = at.y; p.vx = v * cos(angle) * cos(c.emissionLatitude); p.vy = v * sin(angle) * cos(c.emissionLatitude);
   p.scale = (c.scale + [self spread:2 * c.scaleRange]) * _scale;
   p.spin = (c.spin + [self spread:2 * c.spinRange]) * _spin;

@@ -113,14 +113,14 @@ public enum ToolSteps {
         try Data((jsonText(compiled ?? .object(["version": .int(1)])) + "\n").utf8).write(to: URL(fileURLWithPath: output))
     }
 
-    public static func findTests(list: String, conditions: [String], ui: Bool = false, output: String) throws {
+    public static func findTests(list: String, conditions: [String], ui: Bool = false, host: String? = nil, output: String) throws {
         var scan = TestScan(conditions: Set(conditions))
         for path in splitWords(readText(list) ?? "") {
             guard let text = readText(path) else { continue }
             scan.add(rewritePlatformConditions(text) ?? text)
         }
         try FileManager.default.createDirectory(atPath: output.deletingLastPathComponent, withIntermediateDirectories: true)
-        try Data(TestScan.runner(scan.cases, usesSwiftTesting: scan.usesSwiftTesting && !ui, ui: ui).utf8).write(to: URL(fileURLWithPath: output))
+        try Data(TestScan.runner(scan.cases, usesSwiftTesting: scan.usesSwiftTesting && !ui, ui: ui, host: host).utf8).write(to: URL(fileURLWithPath: output))
     }
 
     public static func infoPlist(spec: String, output: String) throws {

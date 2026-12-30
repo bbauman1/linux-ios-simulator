@@ -350,6 +350,7 @@ NSString *SIMFirstText(UIView *v) {
       b.glyph.contentMode = UIViewContentModeCenter;
       [b addSubview:b.glyph];
       b.accessibilityLabel = i ? @"Increment" : @"Decrement";
+      b.accessibilityIdentifier = i ? @"add" : @"remove";  // their labels in UI tests on iOS 18
       [b addTarget:self action:i ? @selector(simUp) : @selector(simDown) forControlEvents:UIControlEventTouchDown];
       [b addTarget:self action:@selector(simStopRepeat) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel];
       [self addSubview:b];
