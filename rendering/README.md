@@ -143,6 +143,9 @@ or glyph data is used. The average error is 0.31%, or about 0.4 to 0.5% on strin
 only just fits can still wrap differently.
 The adjusted copy of Inter exists only in memory; asking for "Inter" gives the original.
 
+`"system-rounded"` is Inter with rounded stroke ends. `scripts/make-rounded-fonts.py` makes those files, which are kept in `fonts/`,
+and `scripts/fit-font-widths.py` fits their widths to `test-apps/reference-data/system-font-widths-rounded.json` in the same way.
+
 ## Glyphs of a layout
 
 `sr_text_layout_visit_glyphs` hands out each line's glyphs with their font, places, widths and characters, for code that

@@ -1910,6 +1910,26 @@ static void moving_photos() {
         sr_release(big[0]); sr_release(big[1]);
     }
 }
+static void rounded_font() {
+    // Widths on iOS 18.0, from test-apps/reference-data/system-font-widths-rounded.json.
+    auto width = [](const char *family, double size, double weight, const char *text) {
+        SrTextAttributes a = sr_text_attributes_default();
+        SrFont *f = sr_font_create(family, size, weight, false);
+        a.font = f;
+        SrText *t = sr_text_create();
+        sr_text_append(t, text, std::strlen(text), &a);
+        SrTextLayout *l = sr_text_layout_create(t, nullptr);
+        const double w = sr_text_layout_size(l).width;
+        sr_release(l); sr_release(t); sr_release(f);
+        return w;
+    };
+    NEAR(width("system-rounded", 11, 400, "Privacy & Security") / 93.26, 1, .015);
+    NEAR(width("system-rounded", 15, 500, "Airplane Mode") / 99.58, 1, .015);
+    NEAR(width("system-rounded", 17, 600, "Control Center") / 115.26, 1, .015);
+    NEAR(width("system-rounded", 28, 700, "Notifications") / 167.80, 1, .015);
+    NEAR(width("system-rounded", 34, 800, "Personal Hotspot") / 285.63, 1, .015);
+    CHECK(std::fabs(width("system-rounded", 11, 400, "Privacy & Security") - width("system", 11, 400, "Privacy & Security")) > .5);  // a font of its own
+}
 static void copies_of_layers() {
     SrLayer *root = box({{0, 0}, {100, 100}}, {1, 1, 1, 1});
     SrLayer *many = box({{0, 0}, {100, 100}}, {0, 0, 0, 0}, root);
@@ -1958,7 +1978,7 @@ static void copies_of_layers() {
     sr_release(root);
 }
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); copies_of_layers();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); copies_of_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
