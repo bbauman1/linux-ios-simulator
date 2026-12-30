@@ -31,6 +31,9 @@ open class UIHostingController<Content: View>: UIViewController {
         didSet { content.sizesContent = sizingOptions.contains(.intrinsicContentSize); content.invalidateIntrinsicContentSize() }
     }
     open func sizeThatFits(in size: CGSize) -> CGSize { content.sizeThatFits(size) }
+    /// Which parts of the screen's covered edges the content keeps clear of. Empty: none.
+    public var safeAreaRegions: SafeAreaRegions = .all { didSet { content.safeAreaRegions = safeAreaRegions } }
+    public var _disableSafeArea: Bool { get { safeAreaRegions.isEmpty } set { safeAreaRegions = newValue ? [] : .all } }
 }
 
 /// The view inside a hosting controller, which some libraries make on their own.

@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-// The layers of a network, for using one that is trained. Training (gradients) isn't here.
+// The layers of a network. Training.swift has the way back.
 
 /// What a layer knows when it runs. `x` and `y` are the place in the source that belongs to the first pixel of the result.
 struct Frame: Sendable {
@@ -15,7 +15,7 @@ typealias Layer = @Sendable (Tensor, Frame) -> Tensor
 open class MPSCNNKernel: MPSKernel {
   open var offset = MPSOffset(), clipRect = MPSRectNoClip, edgeMode = MPSImageEdgeMode.zero, destinationFeatureChannelOffset = 0, sourceFeatureChannelOffset = 0, sourceFeatureChannelMaxCount = Int.max
   open var padding: any MPSNNPadding = MPSNNDefaultPadding(method: .sizeSame), destinationImageAllocator: any MPSImageAllocator = MPSTemporaryImage.defaultAllocator()
-  open fileprivate(set) var kernelWidth = 1, kernelHeight = 1, strideInPixelsX = 1, strideInPixelsY = 1, dilationRateX = 1, dilationRateY = 1
+  open internal(set) var kernelWidth = 1, kernelHeight = 1, strideInPixelsX = 1, strideInPixelsY = 1, dilationRateX = 1, dilationRateY = 1
   open var isBackwards: Bool { false }
   open var isStateModified: Bool { false }
   /// The layer with today's settings
@@ -52,9 +52,33 @@ open class MPSCNNKernel: MPSKernel {
   open func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, destinationImage d: MPSImage) {
     let x = max(0, clipRect.origin.x), y = max(0, clipRect.origin.y), w = min(clipRect.size.width, d.width - x), h = min(clipRect.size.height, d.height - y), first = clipRect.origin.z; guard w > 0, h > 0 else { return }
     let count = min(clipRect.size.depth, d.numberOfImages - first, s.numberOfImages - offset.z), z = offset.z, to = destinationFeatureChannelOffset, from = sourceFeatureChannelOffset, most = min(sourceFeatureChannelMaxCount, s.featureChannels - from)
-    let frame = Frame(x: offset.x, y: offset.y, width: w, height: h, stepX: strideInPixelsX, stepY: strideInPixelsY, windowX: kernelWidth, windowY: kernelHeight, spreadX: dilationRateX, spreadY: dilationRateY, edge: edgeMode, wholeWidth: d.width, wholeHeight: d.height), layer = layer
+    let frame = frame(d), layer = layer
     nonisolated(unsafe) let source = s, result = d
     _simRun(b) { for i in 0..<max(0, count) { layer(Tensor(source, z + i).channels(from, most), frame).write(result, first + i, x, y, to) } }
+  }
+  func frame(_ d: MPSImage) -> Frame {
+    Frame(x: offset.x, y: offset.y, width: min(clipRect.size.width, d.width - max(0, clipRect.origin.x)), height: min(clipRect.size.height, d.height - max(0, clipRect.origin.y)), stepX: strideInPixelsX, stepY: strideInPixelsY, windowX: kernelWidth, windowY: kernelHeight, spreadX: dilationRateX, spreadY: dilationRateY, edge: edgeMode, wholeWidth: d.width, wholeHeight: d.height)
+  }
+  /// What the way back needs to know about a run: where the result lay in the source, and how large the source was
+  open func resultState(sourceImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSState? { let t = newState(); note(t, s, d); return t }
+  open func resultStateBatch(sourceImage s: [MPSImage], sourceStates: [[MPSState]]?, destinationImage d: [MPSImage]) -> [MPSState]? { stateBatch(s, sourceStates, d) }
+  open func temporaryResultState(commandBuffer: any MTLCommandBuffer, sourceImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSState? { let t = resultState(sourceImage: s, sourceStates: sourceStates, destinationImage: d); t?.isTemporary = true; return t }
+  open func temporaryResultStateBatch(commandBuffer: any MTLCommandBuffer, sourceImage s: [MPSImage], sourceStates: [[MPSState]]?, destinationImage d: [MPSImage]) -> [MPSState]? { let t = stateBatch(s, sourceStates, d); t?.forEach { $0.isTemporary = true }; return t }
+  open func isResultStateReusedAcrossBatch() -> Bool { false }
+  open func appendBatchBarrier() -> Bool { false }
+  open func encodingStorageSize(sourceImage: MPSImage, sourceStates: [MPSState]?, destinationImage: MPSImage?) -> Int { 0 }
+  open func batchEncodingStorageSize(sourceImage: [MPSImage], sourceStates: [[MPSState]]?, destinationImage: [MPSImage]?) -> Int { 0 }
+  func newState() -> MPSNNGradientState { MPSNNGradientState(resources: nil) }
+  func note(_ t: MPSNNGradientState, _ s: MPSImage, _ d: MPSImage) { t.frame = frame(d); t.source = (s.width, s.height, s.featureChannels); t.images = [s] }
+  final func stateBatch(_ s: [MPSImage], _ from: [[MPSState]]?, _ d: [MPSImage]) -> [MPSState]? {
+    if isResultStateReusedAcrossBatch(), let s0 = s.first, let d0 = d.first { return resultState(sourceImage: s0, sourceStates: from?.compactMap(\.first), destinationImage: d0).map { t in s.map { _ in t } } }
+    let all = zip(s, d).enumerated().compactMap { i, p in resultState(sourceImage: p.0, sourceStates: from?.compactMap { $0.indices.contains(i) ? $0[i] : nil }, destinationImage: p.1) }; return all.isEmpty ? nil : all
+  }
+  open func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, destinationState t: MPSState, destinationImage d: MPSImage) { encode(commandBuffer: b, sourceImage: s, destinationImage: d); if let t = t as? MPSNNGradientState { note(t, s, d) } }
+  open func encode(commandBuffer b: any MTLCommandBuffer, sourceImage s: MPSImage, destinationState out: UnsafeMutablePointer<MPSState?>, destinationStateIsTemporary temporary: Bool) -> MPSImage { let d = encode(commandBuffer: b, sourceImage: s); out.pointee = resultState(sourceImage: s, sourceStates: nil, destinationImage: d); out.pointee?.isTemporary = temporary; return d }
+  open func encodeBatch(commandBuffer b: any MTLCommandBuffer, sourceImages s: [MPSImage], destinationStates t: [MPSState]?, destinationImages d: [MPSImage]) { for i in s.indices { if let t { encode(commandBuffer: b, sourceImage: s[i], destinationState: t[i], destinationImage: d[i]) } else { encode(commandBuffer: b, sourceImage: s[i], destinationImage: d[i]) } } }
+  open func encodeBatch(commandBuffer b: any MTLCommandBuffer, sourceImages s: [MPSImage], destinationStates out: UnsafeMutablePointer<NSArray?>, destinationStateIsTemporary temporary: Bool) -> [MPSImage] {
+    let d = encodeBatch(commandBuffer: b, sourceImages: s), t = resultStateBatch(sourceImage: s, sourceStates: nil, destinationImage: d); t?.forEach { $0.isTemporary = temporary }; out.pointee = t.map { NSArray(array: $0) }; return d
   }
   open func encodeBatch(commandBuffer b: any MTLCommandBuffer, sourceImages: [MPSImage]) -> [MPSImage] { sourceImages.map { encode(commandBuffer: b, sourceImage: $0) } }
   open func encodeBatch(commandBuffer b: any MTLCommandBuffer, sourceImages: [MPSImage], destinationImages: [MPSImage]) { for (s, d) in zip(sourceImages, destinationImages) { encode(commandBuffer: b, sourceImage: s, destinationImage: d) } }
@@ -69,7 +93,7 @@ extension Tensor {
   }
 }
 /// A layer that looks at one pixel at a time: `offset` moves the picture.
-private func moved(_ s: Tensor, _ f: Frame) -> Tensor {
+func moved(_ s: Tensor, _ f: Frame) -> Tensor {
   if f.x == 0, f.y == 0, f.stepX == 1, f.stepY == 1, s.width == f.width, s.height == f.height { return s }
   return Tensor(f.width, f.height, s.channels) { y, to in
     for x in 0..<f.width {
@@ -192,15 +216,21 @@ public protocol MPSCNNConvolutionDataSource: NSCopying, NSObjectProtocol {
   func weightsQuantizationType() -> MPSCNNWeightsQuantizationType
   func weightsLayout() -> MPSCNNConvolutionWeightsLayout
   func kernelWeightsDataType() -> MPSDataType
+  func update(with gradientState: MPSCNNConvolutionGradientState, sourceState: MPSCNNConvolutionWeightsAndBiasesState) -> Bool
+  func update(with commandBuffer: any MTLCommandBuffer, gradientState: MPSCNNConvolutionGradientState, sourceState: MPSCNNConvolutionWeightsAndBiasesState) -> MPSCNNConvolutionWeightsAndBiasesState?
 }
 extension MPSCNNConvolutionDataSource {
+  public func update(with gradientState: MPSCNNConvolutionGradientState, sourceState: MPSCNNConvolutionWeightsAndBiasesState) -> Bool { false }
+  public func update(with commandBuffer: any MTLCommandBuffer, gradientState: MPSCNNConvolutionGradientState, sourceState: MPSCNNConvolutionWeightsAndBiasesState) -> MPSCNNConvolutionWeightsAndBiasesState? { nil }
   public func rangesForUInt8Kernel() -> UnsafeMutablePointer<SIMD2<Float>> { fatalError("the weights are bytes, so \(Self.self) needs rangesForUInt8Kernel") }
   public func lookupTableForUInt8Kernel() -> UnsafeMutablePointer<Float> { fatalError("the weights are bytes, so \(Self.self) needs lookupTableForUInt8Kernel") }
   public func weightsQuantizationType() -> MPSCNNWeightsQuantizationType { dataType() == .uInt8 ? .linear : .none }
   public func weightsLayout() -> MPSCNNConvolutionWeightsLayout { .OHWI }
   public func kernelWeightsDataType() -> MPSDataType { dataType() }
 }
-private struct Weights: @unchecked Sendable {
+/// The weights of a layer. A command buffer can change them, so a run reads them when it starts.
+final class WeightBox: @unchecked Sendable { var now: Weights; init(_ w: Weights) { now = w } }
+struct Weights: @unchecked Sendable {
   var kernel: [Float], bias: [Float]?
   init(_ p: UnsafePointer<Float>, _ b: UnsafePointer<Float>?, _ d: MPSCNNConvolutionDescriptor) {
     kernel = Array(UnsafeBufferPointer(start: p, count: Self.count(d))); bias = b.map { Array(UnsafeBufferPointer(start: $0, count: d.outputFeatureChannels)) }
@@ -219,15 +249,10 @@ private struct Weights: @unchecked Sendable {
     bias = s.biasTerms().map { Array(UnsafeBufferPointer(start: $0, count: d.outputFeatureChannels)) }; s.purge()
   }
 }
-@inline(__always) private func dot(_ a: UnsafePointer<Float>, _ b: UnsafePointer<Float>, _ n: Int) -> Float {
-  var sum = SIMD8<Float>.zero, i = 0; let p = UnsafeRawPointer(a), q = UnsafeRawPointer(b)
-  while i + 8 <= n { sum += p.loadUnaligned(fromByteOffset: i * 4, as: SIMD8<Float>.self) * q.loadUnaligned(fromByteOffset: i * 4, as: SIMD8<Float>.self); i += 8 }
-  var rest = sum.sum(); while i < n { rest += a[i] * b[i]; i += 1 }
-  return rest
-}
+@inline(__always) func dot(_ a: UnsafePointer<Float>, _ b: UnsafePointer<Float>, _ n: Int) -> Float { _simDot(a, b, n) }
 open class MPSCNNConvolution: MPSCNNKernel {
   let descriptor: MPSCNNConvolutionDescriptor
-  private var weights: Weights
+  var weights: WeightBox
   public private(set) var dataSource: (any MPSCNNConvolutionDataSource)!
   open var accumulatorPrecisionOption = MPSNNConvolutionAccumulatorPrecisionOption.float
   open var inputFeatureChannels: Int { descriptor.inputFeatureChannels }
@@ -242,19 +267,27 @@ open class MPSCNNConvolution: MPSCNNKernel {
   open var neuronParameterB: Float { descriptor.neuronParameterB() }
   open var neuronParameterC: Float { descriptor.fusedNeuronDescriptor.c }
 
-  public init(device: any MTLDevice, weights s: any MPSCNNConvolutionDataSource) { descriptor = s.descriptor().copy() as! MPSCNNConvolutionDescriptor; weights = Weights(s, descriptor); dataSource = s; super.init(device: device); settle() }
-  public init(device: any MTLDevice, convolutionDescriptor d: MPSCNNConvolutionDescriptor, kernelWeights: UnsafePointer<Float>, biasTerms: UnsafePointer<Float>?, flags: MPSCNNConvolutionFlags) { descriptor = d.copy() as! MPSCNNConvolutionDescriptor; weights = Weights(kernelWeights, biasTerms, descriptor); super.init(device: device); settle() }
+  public init(device: any MTLDevice, weights s: any MPSCNNConvolutionDataSource) { descriptor = s.descriptor().copy() as! MPSCNNConvolutionDescriptor; weights = WeightBox(Weights(s, descriptor)); dataSource = s; super.init(device: device); settle() }
+  public init(device: any MTLDevice, convolutionDescriptor d: MPSCNNConvolutionDescriptor, kernelWeights: UnsafePointer<Float>, biasTerms: UnsafePointer<Float>?, flags: MPSCNNConvolutionFlags) { descriptor = d.copy() as! MPSCNNConvolutionDescriptor; weights = WeightBox(Weights(kernelWeights, biasTerms, descriptor)); super.init(device: device); settle() }
   func settle() { (kernelWidth, kernelHeight, strideInPixelsX, strideInPixelsY, dilationRateX, dilationRateY) = (descriptor.kernelWidth, descriptor.kernelHeight, descriptor.strideInPixelsX, descriptor.strideInPixelsY, descriptor.dilationRateX, descriptor.dilationRateY) }
-  open func reloadWeightsAndBiasesFromDataSource() { if let dataSource { weights = Weights(dataSource, descriptor) } }
-  open func reloadWeightsAndBiases(with s: any MPSCNNConvolutionDataSource) { dataSource = s; weights = Weights(s, descriptor) }
+  open func reloadWeightsAndBiasesFromDataSource() { if let dataSource { weights = WeightBox(Weights(dataSource, descriptor)) } }
+  open func reloadWeightsAndBiases(with s: any MPSCNNConvolutionDataSource) { dataSource = s; weights = WeightBox(Weights(s, descriptor)) }
+  open func reloadWeightsAndBiases(with b: any MTLCommandBuffer, state: MPSCNNConvolutionWeightsAndBiasesState) { state.load(b, weights, descriptor) }
+  open func reloadWeightsAndBiases(with state: MPSCNNConvolutionWeightsAndBiasesState) { weights = WeightBox(weights.now); state.load(into: weights, descriptor) }
+  open func exportWeightsAndBiases(with b: any MTLCommandBuffer, resultStateCanBeTemporary: Bool) -> MPSCNNConvolutionWeightsAndBiasesState { MPSCNNConvolutionWeightsAndBiasesState(b, weights, descriptor) }
+  override open func isResultStateReusedAcrossBatch() -> Bool { true }
+  override func newState() -> MPSNNGradientState { MPSCNNConvolutionGradientState(self) }
+  override open func resultState(sourceImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSCNNConvolutionGradientState? { super.resultState(sourceImage: s, sourceStates: sourceStates, destinationImage: d) as? MPSCNNConvolutionGradientState }
+  override open func temporaryResultState(commandBuffer: any MTLCommandBuffer, sourceImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSCNNConvolutionGradientState? { super.temporaryResultState(commandBuffer: commandBuffer, sourceImage: s, sourceStates: sourceStates, destinationImage: d) as? MPSCNNConvolutionGradientState }
   override func resultChannels(_ source: Int) -> Int { outputFeatureChannels / (subPixelScaleFactor * subPixelScaleFactor) }
   override var growth: (Int, Int) { (subPixelScaleFactor, subPixelScaleFactor) }
 
-  override var layer: Layer {
-    let w = weights, out = outputFeatureChannels, split = descriptor.split, each = inputFeatureChannels / split, made = out / split, f = descriptor.neuronType() == .none ? nil : descriptor.fusedNeuronDescriptor.function, block = subPixelScaleFactor
+  override var layer: Layer { convolve(neuron: true) }
+  final func convolve(neuron: Bool) -> Layer {
+    let box = weights, out = outputFeatureChannels, split = descriptor.split, each = inputFeatureChannels / split, made = out / split, f = descriptor.neuronType() == .none || !neuron ? nil : descriptor.fusedNeuronDescriptor.function, block = subPixelScaleFactor
     nonisolated(unsafe) let normal = descriptor.normal
     return { s, frame in
-      var frame = frame; if block > 1 { frame.width = (frame.width + block - 1) / block; frame.height = (frame.height + block - 1) / block }
+      let w = box.now; var frame = frame; if block > 1 { frame.width = (frame.width + block - 1) / block; frame.height = (frame.height + block - 1) / block }
       let f0 = frame, n = f0.windowX * f0.windowY * each, all = s.channels
       let r = s.data.withUnsafeBufferPointer { from in w.kernel.withUnsafeBufferPointer { kernel in
         nonisolated(unsafe) let from = from, kernel = kernel
@@ -294,12 +327,10 @@ open class MPSCNNFullyConnected: MPSCNNConvolution {
   override func settle() { super.settle(); offset = MPSOffset(x: kernelWidth / 2, y: kernelHeight / 2, z: 0); padding = MPSNNDefaultPadding(method: .validOnly) }
 }
 
-/// Training isn't here, so nobody can have one of these. Layers take nil.
-open class MPSCNNConvolutionGradientState: MPSState {}
 /// The way back of a convolution: every source pixel adds its kernel, times its value, to the result. The kernels lie as in MPSCNNConvolution, but turned by half a circle.
 open class MPSCNNConvolutionTranspose: MPSCNNKernel {
   let descriptor: MPSCNNConvolutionDescriptor
-  private var weights: Weights
+  var weights: WeightBox
   public let dataSource: any MPSCNNConvolutionDataSource
   open var accumulatorPrecisionOption = MPSNNConvolutionAccumulatorPrecisionOption.float
   /// 0 puts the middle of the kernel, at (width - 1) / 2, on the source pixel. More moves the result to the left.
@@ -308,10 +339,16 @@ open class MPSCNNConvolutionTranspose: MPSCNNKernel {
   open var outputFeatureChannels: Int { descriptor.outputFeatureChannels }
   open var groups: Int { descriptor.groups }
   public init(device: any MTLDevice, weights s: any MPSCNNConvolutionDataSource) {
-    descriptor = s.descriptor().copy() as! MPSCNNConvolutionDescriptor; weights = Weights(s, descriptor); dataSource = s; super.init(device: device)
+    descriptor = s.descriptor().copy() as! MPSCNNConvolutionDescriptor; weights = WeightBox(Weights(s, descriptor)); dataSource = s; super.init(device: device)
     (kernelWidth, kernelHeight, strideInPixelsX, strideInPixelsY, dilationRateX, dilationRateY) = (descriptor.kernelWidth, descriptor.kernelHeight, descriptor.strideInPixelsX, descriptor.strideInPixelsY, descriptor.dilationRateX, descriptor.dilationRateY)
   }
-  open func reloadWeightsAndBiasesFromDataSource() { weights = Weights(dataSource, descriptor) }
+  open func reloadWeightsAndBiasesFromDataSource() { weights = WeightBox(Weights(dataSource, descriptor)) }
+  open func reloadWeightsAndBiases(with b: any MTLCommandBuffer, state: MPSCNNConvolutionWeightsAndBiasesState) { state.load(b, weights, descriptor) }
+  open func exportWeightsAndBiases(with b: any MTLCommandBuffer, resultStateCanBeTemporary: Bool) -> MPSCNNConvolutionWeightsAndBiasesState { MPSCNNConvolutionWeightsAndBiasesState(b, weights, descriptor) }
+  override open func isResultStateReusedAcrossBatch() -> Bool { true }
+  override func newState() -> MPSNNGradientState { MPSCNNConvolutionTransposeGradientState(self) }
+  /// The offset inside a pixel goes with the state too.
+  override func note(_ t: MPSNNGradientState, _ s: MPSImage, _ d: MPSImage) { super.note(t, s, d); t.shift = (kernelOffsetX, kernelOffsetY) }
   override func resultChannels(_ source: Int) -> Int { outputFeatureChannels }
   override open func destinationImageDescriptor(sourceImages all: [MPSImage], sourceStates: [MPSState]?) -> MPSImageDescriptor {
     let s = all[0], m = padding.paddingMethod()
@@ -328,10 +365,12 @@ open class MPSCNNConvolutionTranspose: MPSCNNKernel {
   open func encodeBatch(commandBuffer b: any MTLCommandBuffer, sourceImages: [MPSImage], convolutionGradientStates: [MPSCNNConvolutionGradientState]?) -> [MPSImage] { encodeBatch(commandBuffer: b, sourceImages: sourceImages) }
   open func encodeBatch(commandBuffer b: any MTLCommandBuffer, sourceImages: [MPSImage], convolutionGradientStates: [MPSCNNConvolutionGradientState]?, destinationImages: [MPSImage]) { encodeBatch(commandBuffer: b, sourceImages: sourceImages, destinationImages: destinationImages) }
 
-  override var layer: Layer {
-    let w = weights, out = outputFeatureChannels, split = descriptor.split, each = inputFeatureChannels / split, made = out / split, f = descriptor.neuronType() == .none ? nil : descriptor.fusedNeuronDescriptor.function
+  override var layer: Layer { convolve(neuron: true) }
+  final func convolve(neuron: Bool) -> Layer {
+    let box = weights, out = outputFeatureChannels, split = descriptor.split, each = inputFeatureChannels / split, made = out / split, f = descriptor.neuronType() == .none || !neuron ? nil : descriptor.fusedNeuronDescriptor.function
     let across = (kernelWidth - 1) * dilationRateX + 1, down = (kernelHeight - 1) * dilationRateY + 1, x0 = kernelOffsetX + (across - 1) / 2, y0 = kernelOffsetY + (down - 1) / 2
     return { s, q in
+      let w = box.now
       let n = q.windowX * q.windowY * each
       return s.data.withUnsafeBufferPointer { from in w.kernel.withUnsafeBufferPointer { kernel in
         nonisolated(unsafe) let from = from, kernel = kernel
@@ -393,7 +432,7 @@ public final class MPSCNNPoolingL2Norm: MPSCNNPooling { override var layer: Laye
 
 public final class MPSCNNSoftMax: MPSCNNKernel { override var layer: Layer { { soft(moved($0, $1), log: false) } } }
 public final class MPSCNNLogSoftMax: MPSCNNKernel { override var layer: Layer { { soft(moved($0, $1), log: true) } } }
-private func soft(_ s: Tensor, log logs: Bool) -> Tensor {
+func soft(_ s: Tensor, log logs: Bool) -> Tensor {
   let n = s.channels
   return Tensor(s.width, s.height, n) { y, to in
     for x in 0..<s.width {
@@ -452,22 +491,45 @@ public protocol MPSCNNBatchNormalizationDataSource: NSObjectProtocol {
   func purge()
   func label() -> String?
   func epsilon() -> Float
+  func updateGammaAndBeta(with batchNormalizationState: MPSCNNBatchNormalizationState) -> Bool
+  func updateMeanAndVariance(with batchNormalizationState: MPSCNNBatchNormalizationState) -> Bool
+  func updateGammaAndBeta(with commandBuffer: any MTLCommandBuffer, batchNormalizationState: MPSCNNBatchNormalizationState) -> MPSCNNNormalizationGammaAndBetaState?
+  func updateMeanAndVariance(with commandBuffer: any MTLCommandBuffer, batchNormalizationState: MPSCNNBatchNormalizationState) -> MPSCNNNormalizationMeanAndVarianceState?
 }
-extension MPSCNNBatchNormalizationDataSource { public func epsilon() -> Float { .ulpOfOne } }
-private func numbers(_ p: UnsafeMutablePointer<Float>?, _ n: Int, _ other: Float) -> [Float] { p.map { Array(UnsafeBufferPointer(start: $0, count: n)) } ?? Array(repeating: other, count: n) }
+extension MPSCNNBatchNormalizationDataSource {
+  public func epsilon() -> Float { .ulpOfOne }
+  public func updateGammaAndBeta(with batchNormalizationState: MPSCNNBatchNormalizationState) -> Bool { false }
+  public func updateMeanAndVariance(with batchNormalizationState: MPSCNNBatchNormalizationState) -> Bool { false }
+  public func updateGammaAndBeta(with commandBuffer: any MTLCommandBuffer, batchNormalizationState: MPSCNNBatchNormalizationState) -> MPSCNNNormalizationGammaAndBetaState? { nil }
+  public func updateMeanAndVariance(with commandBuffer: any MTLCommandBuffer, batchNormalizationState: MPSCNNBatchNormalizationState) -> MPSCNNNormalizationMeanAndVarianceState? { nil }
+}
+/// The numbers of a normalization. A command buffer can change them, so a run reads them when it starts.
+final class NormalBox: @unchecked Sendable { var mean: [Float] = [], variance: [Float] = [], gamma: [Float] = [], beta: [Float] = [] }
+func numbers(_ p: UnsafeMutablePointer<Float>?, _ n: Int, _ other: Float) -> [Float] { p.map { Array(UnsafeBufferPointer(start: $0, count: n)) } ?? Array(repeating: other, count: n) }
 open class MPSCNNBatchNormalization: MPSCNNKernel {
   public let numberOfFeatureChannels: Int
   open var epsilon: Float
   public private(set) var dataSource: any MPSCNNBatchNormalizationDataSource
-  private var mean: [Float] = [], variance: [Float] = [], gamma: [Float] = [], beta: [Float] = [], neuron: MPSNNNeuronDescriptor?
+  let box = NormalBox(), neuron: MPSNNNeuronDescriptor?
   public init(device: any MTLDevice, dataSource s: any MPSCNNBatchNormalizationDataSource, fusedNeuronDescriptor: MPSNNNeuronDescriptor?) { dataSource = s; numberOfFeatureChannels = s.numberOfFeatureChannels(); epsilon = s.epsilon(); neuron = fusedNeuronDescriptor; super.init(device: device); reloadDataSource(s) }
   public convenience init(device: any MTLDevice, dataSource: any MPSCNNBatchNormalizationDataSource) { self.init(device: device, dataSource: dataSource, fusedNeuronDescriptor: nil) }
   open func reloadDataSource(_ s: any MPSCNNBatchNormalizationDataSource) { dataSource = s; reloadMeanAndVarianceFromDataSource(); reloadGammaAndBetaFromDataSource() }
-  open func reloadMeanAndVarianceFromDataSource() { let s = dataSource, n = numberOfFeatureChannels; guard s.load() else { return }; mean = numbers(s.mean(), n, 0); variance = numbers(s.variance(), n, 1); s.purge() }
-  open func reloadGammaAndBetaFromDataSource() { let s = dataSource, n = numberOfFeatureChannels; guard s.load() else { return }; gamma = numbers(s.gamma(), n, 1); beta = numbers(s.beta(), n, 0); s.purge() }
+  open func reloadMeanAndVarianceFromDataSource() { let s = dataSource, n = numberOfFeatureChannels; guard s.load() else { return }; box.mean = numbers(s.mean(), n, 0); box.variance = numbers(s.variance(), n, 1); s.purge() }
+  open func reloadGammaAndBetaFromDataSource() { let s = dataSource, n = numberOfFeatureChannels; guard s.load() else { return }; box.gamma = numbers(s.gamma(), n, 1); box.beta = numbers(s.beta(), n, 0); s.purge() }
+  open func reloadGammaAndBeta(with b: any MTLCommandBuffer, gammaAndBetaState t: MPSCNNNormalizationGammaAndBetaState) { t.load(b, box) }
+  open func reloadMeanAndVariance(with b: any MTLCommandBuffer, meanAndVarianceState t: MPSCNNNormalizationMeanAndVarianceState) { t.load(b, box) }
+  override open func isResultStateReusedAcrossBatch() -> Bool { true }
+  override func newState() -> MPSNNGradientState { MPSCNNBatchNormalizationState(self) }
+  override open func resultState(sourceImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSCNNBatchNormalizationState? { super.resultState(sourceImage: s, sourceStates: sourceStates, destinationImage: d) as? MPSCNNBatchNormalizationState }
+  override open func temporaryResultState(commandBuffer: any MTLCommandBuffer, sourceImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSCNNBatchNormalizationState? { super.temporaryResultState(commandBuffer: commandBuffer, sourceImage: s, sourceStates: sourceStates, destinationImage: d) as? MPSCNNBatchNormalizationState }
+  /// Uses the state's mean and variance, which MPSCNNBatchNormalizationStatistics worked out for a batch.
+  open func encode(to b: any MTLCommandBuffer, sourceImage s: MPSImage, batchNormalizationState t: MPSCNNBatchNormalizationState, destinationImage d: MPSImage) { using = t; encode(commandBuffer: b, sourceImage: s, destinationImage: d); using = nil; note(t, s, d) }
+  open func encodeBatch(to b: any MTLCommandBuffer, sourceImages s: [MPSImage], batchNormalizationState t: MPSCNNBatchNormalizationState, destinationImages d: [MPSImage]) { for i in s.indices { encode(to: b, sourceImage: s[i], batchNormalizationState: t, destinationImage: d[i]) } }
+  private var using: MPSCNNBatchNormalizationState?
   override var layer: Layer {
-    let m = mean, g = gamma, b = beta, f = neuron?.function, e = epsilon, scale = variance.map { 1 / ($0 + e).squareRoot() }
-    return { s, frame in moved(s, frame).map { v, c in let r = (v - m[c]) * scale[c] * g[c] + b[c]; return f.map { $0(r, c) } ?? r } }
+    let box = box, f = neuron?.function, e = epsilon; nonisolated(unsafe) let using = using
+    return { s, frame in let (m, v) = using?.spread ?? (box.mean, box.variance), g = box.gamma, b = box.beta, scale = v.map { 1 / ($0 + e).squareRoot() }
+      return moved(s, frame).map { v, c in let r = (v - m[c]) * scale[c] * g[c] + b[c]; return f.map { $0(r, c) } ?? r } }
   }
 }
 public protocol MPSCNNInstanceNormalizationDataSource: NSObjectProtocol {
@@ -478,17 +540,27 @@ public protocol MPSCNNInstanceNormalizationDataSource: NSObjectProtocol {
   func epsilon() -> Float
   func load() -> Bool
   func purge()
+  func updateGammaAndBeta(withInstanceNormalizationStateBatch batch: [MPSCNNInstanceNormalizationGradientState]) -> Bool
+  func updateGammaAndBeta(with commandBuffer: any MTLCommandBuffer, instanceNormalizationStateBatch: [MPSCNNInstanceNormalizationGradientState]) -> MPSCNNNormalizationGammaAndBetaState?
+}
+extension MPSCNNInstanceNormalizationDataSource {
+  public func updateGammaAndBeta(withInstanceNormalizationStateBatch batch: [MPSCNNInstanceNormalizationGradientState]) -> Bool { false }
+  public func updateGammaAndBeta(with commandBuffer: any MTLCommandBuffer, instanceNormalizationStateBatch: [MPSCNNInstanceNormalizationGradientState]) -> MPSCNNNormalizationGammaAndBetaState? { nil }
 }
 extension MPSCNNInstanceNormalizationDataSource { public func epsilon() -> Float { .ulpOfOne }; public func load() -> Bool { true }; public func purge() {} }
 open class MPSCNNInstanceNormalization: MPSCNNKernel {
   public private(set) var dataSource: any MPSCNNInstanceNormalizationDataSource
   open var epsilon: Float
-  private var gamma: [Float] = [], beta: [Float] = []
+  let box = NormalBox()
   public init(device: any MTLDevice, dataSource s: any MPSCNNInstanceNormalizationDataSource) { dataSource = s; epsilon = s.epsilon(); super.init(device: device); reloadGammaAndBetaFromDataSource() }
-  open func reloadGammaAndBetaFromDataSource() { let s = dataSource, n = s.numberOfFeatureChannels; guard s.load() else { return }; gamma = numbers(s.gamma(), n, 1); beta = numbers(s.beta(), n, 0); s.purge() }
+  open func reloadGammaAndBetaFromDataSource() { let s = dataSource, n = s.numberOfFeatureChannels; guard s.load() else { return }; box.gamma = numbers(s.gamma(), n, 1); box.beta = numbers(s.beta(), n, 0); s.purge() }
+  open func reloadGammaAndBeta(with b: any MTLCommandBuffer, gammaAndBetaState t: MPSCNNNormalizationGammaAndBetaState) { t.load(b, box) }
+  override func newState() -> MPSNNGradientState { MPSCNNInstanceNormalizationGradientState(self) }
+  override open func resultState(sourceImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSCNNInstanceNormalizationGradientState? { super.resultState(sourceImage: s, sourceStates: sourceStates, destinationImage: d) as? MPSCNNInstanceNormalizationGradientState }
+  override open func temporaryResultState(commandBuffer: any MTLCommandBuffer, sourceImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSCNNInstanceNormalizationGradientState? { super.temporaryResultState(commandBuffer: commandBuffer, sourceImage: s, sourceStates: sourceStates, destinationImage: d) as? MPSCNNInstanceNormalizationGradientState }
   override var layer: Layer {
-    let g = gamma, b = beta, e = epsilon
-    return { s, f in
+    let box = box, e = epsilon
+    return { s, f in let g = box.gamma, b = box.beta
       let n = s.channels, count = Float(max(1, s.width * s.height)); var mean = [Float](repeating: 0, count: n), spread = mean
       for i in 0..<s.width * s.height { for c in 0..<n { mean[c] += s.data[i * n + c] / count } }
       for i in 0..<s.width * s.height { for c in 0..<n { let d = s.data[i * n + c] - mean[c]; spread[c] += d * d / count } }
@@ -539,6 +611,37 @@ open class MPSCNNBinaryKernel: MPSKernel {
     let a = all[0], b = all[1], d = MPSImageDescriptor(channelFormat: a.featureChannelFormat, width: (a.width + primaryStrideInPixelsX - 1) / max(1, primaryStrideInPixelsX), height: (a.height + primaryStrideInPixelsY - 1) / max(1, primaryStrideInPixelsY), featureChannels: max(a.featureChannels, b.featureChannels), numberOfImages: a.numberOfImages, usage: [.shaderRead, .shaderWrite])
     if primaryStrideInPixelsX == 1, secondaryStrideInPixelsX == 1 { d.width = max(a.width, b.width) }; if primaryStrideInPixelsY == 1, secondaryStrideInPixelsY == 1 { d.height = max(a.height, b.height) }
     return padding.destinationImageDescriptor(forSourceImages: all, sourceStates: sourceStates, for: self, suggestedDescriptor: d)
+  }
+  open var primarySourceFeatureChannelOffset = 0, secondarySourceFeatureChannelOffset = 0, primarySourceFeatureChannelMaxCount = Int.max, secondarySourceFeatureChannelMaxCount = Int.max
+  var shape = Frame()
+  open var primaryKernelWidth: Int { shape.windowX }
+  open var primaryKernelHeight: Int { shape.windowY }
+  open var secondaryKernelWidth: Int { shape.windowX }
+  open var secondaryKernelHeight: Int { shape.windowY }
+  open var primaryDilationRateX: Int { shape.spreadX }
+  open var primaryDilationRateY: Int { shape.spreadY }
+  open var secondaryDilationRateX: Int { shape.spreadX }
+  open var secondaryDilationRateY: Int { shape.spreadY }
+  open var isBackwards: Bool { false }
+  open var isStateModified: Bool { false }
+  open func isResultStateReusedAcrossBatch() -> Bool { false }
+  open func appendBatchBarrier() -> Bool { false }
+  open func encodingStorageSize(primaryImage: MPSImage, secondaryImage: MPSImage, sourceStates: [MPSState]?, destinationImage: MPSImage?) -> Int { 0 }
+  open func batchEncodingStorageSize(primaryImage: [MPSImage], secondaryImage: [MPSImage], sourceStates: [[MPSState]]?, destinationImage: [MPSImage]?) -> Int { 0 }
+  func newState() -> MPSNNGradientState { MPSNNBinaryGradientState(resources: nil) }
+  open func resultState(primaryImage p: MPSImage, secondaryImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSState? {
+    let t = newState(); t.source = (p.width, p.height, p.featureChannels); t.images = [p, s]; t.offsets = [primaryOffset, secondaryOffset]; return t
+  }
+  open func resultStateBatch(primaryImage p: [MPSImage], secondaryImage s: [MPSImage], sourceStates: [[MPSState]]?, destinationImage d: [MPSImage]) -> [MPSState]? { p.indices.compactMap { resultState(primaryImage: p[$0], secondaryImage: s[$0], sourceStates: nil, destinationImage: d[$0]) } }
+  open func temporaryResultState(commandBuffer: any MTLCommandBuffer, primaryImage p: MPSImage, secondaryImage s: MPSImage, sourceStates: [MPSState]?, destinationImage d: MPSImage) -> MPSState? { let t = resultState(primaryImage: p, secondaryImage: s, sourceStates: sourceStates, destinationImage: d); t?.isTemporary = true; return t }
+  open func temporaryResultStateBatch(commandBuffer: any MTLCommandBuffer, primaryImage p: [MPSImage], secondaryImage s: [MPSImage], sourceStates: [[MPSState]]?, destinationImage d: [MPSImage]) -> [MPSState]? { let t = resultStateBatch(primaryImage: p, secondaryImage: s, sourceStates: sourceStates, destinationImage: d); t?.forEach { $0.isTemporary = true }; return t }
+  open func encode(commandBuffer b: any MTLCommandBuffer, primaryImage p: MPSImage, secondaryImage s: MPSImage, destinationState out: UnsafeMutablePointer<MPSState?>, destinationStateIsTemporary temporary: Bool) -> MPSImage {
+    let d = encode(commandBuffer: b, primaryImage: p, secondaryImage: s); out.pointee = resultState(primaryImage: p, secondaryImage: s, sourceStates: nil, destinationImage: d); out.pointee?.isTemporary = temporary; return d
+  }
+  open func encodeBatch(commandBuffer b: any MTLCommandBuffer, primaryImages p: [MPSImage], secondaryImages s: [MPSImage]) -> [MPSImage] { p.indices.map { encode(commandBuffer: b, primaryImage: p[$0], secondaryImage: s[$0]) } }
+  open func encodeBatch(commandBuffer b: any MTLCommandBuffer, primaryImages p: [MPSImage], secondaryImages s: [MPSImage], destinationImages d: [MPSImage]) { for i in p.indices { encode(commandBuffer: b, primaryImage: p[i], secondaryImage: s[i], destinationImage: d[i]) } }
+  open func encodeBatch(commandBuffer b: any MTLCommandBuffer, primaryImages p: [MPSImage], secondaryImages s: [MPSImage], destinationStates out: UnsafeMutablePointer<NSArray?>, destinationStateIsTemporary temporary: Bool) -> [MPSImage] {
+    let d = encodeBatch(commandBuffer: b, primaryImages: p, secondaryImages: s), t = resultStateBatch(primaryImage: p, secondaryImage: s, sourceStates: nil, destinationImage: d); t?.forEach { $0.isTemporary = temporary }; out.pointee = t.map { NSArray(array: $0) }; return d
   }
   open func encode(commandBuffer b: any MTLCommandBuffer, primaryImage p: MPSImage, secondaryImage s: MPSImage) -> MPSImage {
     let to = destinationImageAllocator.image(for: b, imageDescriptor: destinationImageDescriptor(forSourceImages: [p, s], sourceStates: nil), kernel: self)

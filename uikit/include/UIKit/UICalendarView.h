@@ -42,6 +42,20 @@ typedef NS_ENUM(NSInteger, UICalendarViewDecorationSize) { UICalendarViewDecorat
 - (void)setSelectedDates:(NSArray<NSDateComponents *> *)selectedDates animated:(BOOL)animated;
 @end
 
+@class UICalendarSelectionWeekOfYear;
+@protocol UICalendarSelectionWeekOfYearDelegate <NSObject>
+- (void)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)selection didSelectWeekOfYear:(nullable NSDateComponents *)weekOfYearComponents;
+@optional
+- (BOOL)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)selection canSelectWeekOfYear:(nullable NSDateComponents *)weekOfYearComponents;
+@end
+/// Whole weeks, as yearForWeekOfYear and weekOfYear. Each day of the week gets its own circle.
+@interface UICalendarSelectionWeekOfYear : UICalendarSelection
+- (instancetype)initWithDelegate:(nullable id<UICalendarSelectionWeekOfYearDelegate>)delegate;
+@property(nullable, nonatomic, readonly, weak) id<UICalendarSelectionWeekOfYearDelegate> delegate;
+@property(nullable, nonatomic, copy) NSDateComponents *selectedWeekOfYear;
+- (void)setSelectedWeekOfYear:(nullable NSDateComponents *)selectedWeekOfYear animated:(BOOL)animated;
+@end
+
 @protocol UICalendarViewDelegate <NSObject>
 @optional
 - (nullable UICalendarViewDecoration *)calendarView:(UICalendarView *)calendarView decorationForDateComponents:(NSDateComponents *)dateComponents;

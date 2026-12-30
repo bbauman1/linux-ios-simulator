@@ -97,6 +97,9 @@ open class MPSUnaryImageKernel: MPSKernel {
     nonisolated(unsafe) let from = sourceTexture, to = destinationTexture
     _simRun(commandBuffer) { work(Pixels(from), job).write(to, x, y) }
   }
+  open func encode(commandBuffer: any MTLCommandBuffer, sourceImage s: MPSImage, destinationImage d: MPSImage) {
+    for k in 0..<min(s.numberOfImages, d.numberOfImages) { for (a, b) in zip(Tensor.slices(s, k, 0, s.slices), Tensor.slices(d, k, 0, d.slices)) { encode(commandBuffer: commandBuffer, sourceTexture: a, destinationTexture: b) } }
+  }
   /// Reads all of the texture before it writes, so any filter can work in place.
   @discardableResult open func encode(commandBuffer: any MTLCommandBuffer, inPlaceTexture: UnsafeMutablePointer<any MTLTexture>, fallbackCopyAllocator: MPSCopyAllocator? = nil) -> Bool {
     encode(commandBuffer: commandBuffer, sourceTexture: inPlaceTexture.pointee, destinationTexture: inPlaceTexture.pointee); return true
@@ -123,6 +126,9 @@ open class MPSBinaryImageKernel: MPSKernel {
       let a = Pixels(first), b = Pixels(second)
       Pixels(w, h) { pixel(a.at(($0 + x) * ps.width + p.x, ($1 + y) * ps.height + p.y, pe), b.at(($0 + x) * ss.width + s.x, ($1 + y) * ss.height + s.y, se)) }.write(to, x, y)
     }
+  }
+  open func encode(commandBuffer: any MTLCommandBuffer, primaryImage a: MPSImage, secondaryImage b: MPSImage, destinationImage d: MPSImage) {
+    for k in 0..<min(a.numberOfImages, b.numberOfImages, d.numberOfImages) { let p = Tensor.slices(a, k, 0, a.slices), q = Tensor.slices(b, k, 0, b.slices), r = Tensor.slices(d, k, 0, d.slices); for i in 0..<min(p.count, q.count, r.count) { encode(commandBuffer: commandBuffer, primaryTexture: p[i], secondaryTexture: q[i], destinationTexture: r[i]) } }
   }
   @discardableResult open func encode(commandBuffer: any MTLCommandBuffer, primaryTexture: any MTLTexture, inPlaceSecondaryTexture: UnsafeMutablePointer<any MTLTexture>, fallbackCopyAllocator: MPSCopyAllocator? = nil) -> Bool {
     encode(commandBuffer: commandBuffer, primaryTexture: primaryTexture, secondaryTexture: inPlaceSecondaryTexture.pointee, destinationTexture: inPlaceSecondaryTexture.pointee); return true

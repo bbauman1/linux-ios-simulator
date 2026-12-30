@@ -25,11 +25,18 @@ import Foundation
 }
 
 // The shared Core Graphics types come from frameworks/. The core also builds without them, because
-// they need the rendering engine. Then it has only the two names that its own interface uses.
+// they need the rendering engine. Then it has only the few names that its own interface uses.
 #if canImport(CoreGraphics)
 @_exported import CoreGraphics
 
 extension Path {
+    /// Rounds the corner at `tangent1End`, on the way from the current point to `tangent2End`.
+    public mutating func addArc(tangent1End: CGPoint, tangent2End: CGPoint, radius: CGFloat, transform: CGAffineTransform = .identity) {
+        var path = cgPath.mutableCopy() ?? CGMutablePath()
+        if path.isEmpty { path = CGMutablePath(); path.move(to: tangent1End) }
+        path.addArc(tangent1End: tangent1End, tangent2End: tangent2End, radius: radius, transform: transform)
+        self = Path(path)
+    }
     public init(_ path: CGPath) {
         self.init()
         path.applyWithBlock {
@@ -147,4 +154,5 @@ extension GraphicsContext {
 public enum CGLineCap: Int32, Sendable { case butt, round, square }
 public enum CGLineJoin: Int32, Sendable { case miter, round, bevel }
 public typealias CFTimeInterval = Double
+public struct CGVector: Hashable, Sendable { public var dx: CGFloat, dy: CGFloat; public init(dx: CGFloat, dy: CGFloat) { (self.dx, self.dy) = (dx, dy) } }
 #endif

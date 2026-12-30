@@ -51,6 +51,13 @@ open class NSPersistentContainer: NSObject, @unchecked Sendable {
 /// Works like its parent class. Nothing goes to iCloud.
 open class NSPersistentCloudKitContainer: NSPersistentContainer, @unchecked Sendable {
   open func initializeCloudKitSchema(options: Int = 0) throws {}
+  public enum EventType: Int, Sendable { case setup, `import`, export }
+  /// One exchange with iCloud. None ever happens here, so the notification is never posted.
+  open class Event: NSObject, @unchecked Sendable {
+    public let identifier = UUID(), storeIdentifier = "", type = EventType.setup, startDate = Date(), endDate: Date? = nil, succeeded = false, error: (any Error)? = nil
+  }
+  public static let eventChangedNotification = Notification.Name("NSPersistentCloudKitContainerEventChangedNotification")
+  public static let eventNotificationUserInfoKey = "NSPersistentCloudKitContainerEventNotificationUserInfoKey"
 }
 
 // MARK: Results that follow changes

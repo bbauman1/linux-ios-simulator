@@ -51,8 +51,8 @@ static UIFontWeight PublicWeight(double w) {
 + (UIFont *)family:(const char *)f size:(CGFloat)s weight:(UIFontWeight)w italic:(bool)i;
 @end
 
-// _more holds the attributes that _family, _weight and _italic don't.
-@implementation UIFontDescriptor { @package NSString *_family; double _weight; BOOL _italic; NSDictionary *_more; }
+// _more holds the attributes that _family, _weight and _italic don't. _name is what an app asked for, such as "Menlo-Bold", until the look changes.
+@implementation UIFontDescriptor { @package NSString *_family, *_name; double _weight; BOOL _italic; NSDictionary *_more; }
 static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weight, BOOL italic) {
   UIFontDescriptor *d = [UIFontDescriptor new];
   d->_family = family; d->_pointSize = size; d->_weight = weight; d->_italic = italic;
@@ -76,7 +76,11 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   return [self simCopy:Descriptor(f, _pointSize, _weight, _italic)];
 }
 - (UIFontDescriptor *)fontDescriptorWithSize:(CGFloat)s { return [self simCopy:Descriptor(_family, s, _weight, _italic)]; }
-- (UIFontDescriptor *)simCopy:(UIFontDescriptor *)d { d->_more = _more; return d; }
+- (UIFontDescriptor *)simCopy:(UIFontDescriptor *)d {
+  d->_more = _more;
+  if (d->_weight == _weight && d->_italic == _italic && [d->_family isEqual:_family]) d->_name = _name;
+  return d;
+}
 - (UIFontDescriptor *)fontDescriptorWithFamily:(NSString *)f { return [self fontDescriptorByAddingAttributes:@{UIFontDescriptorFamilyAttribute : f}]; }
 + (UIFontDescriptor *)fontDescriptorWithFontAttributes:(NSDictionary *)a { return [Descriptor(@"system", 12, 400, NO) fontDescriptorByAddingAttributes:a]; }
 + (UIFontDescriptor *)fontDescriptorWithName:(NSString *)n size:(CGFloat)s {
@@ -90,7 +94,8 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
   if (size) d->_pointSize = size.doubleValue;
   NSString *name = a[UIFontDescriptorNameAttribute], *family = a[UIFontDescriptorFamilyAttribute];
   UIFont *named = name ? [UIFont fontWithName:name size:MAX(d->_pointSize, 1)] : nil;
-  if (named) { UIFontDescriptor *n = named.fontDescriptor; d->_family = n->_family; d->_weight = n->_weight; d->_italic = n->_italic; }
+  if (name || family || a[UIFontDescriptorTraitsAttribute]) d->_name = nil;
+  if (named) { UIFontDescriptor *n = named.fontDescriptor; d->_name = n->_name; d->_family = n->_family; d->_weight = n->_weight; d->_italic = n->_italic; }
   else if (family) d->_family = family;
   NSDictionary *traits = a[UIFontDescriptorTraitsAttribute];
   NSNumber *symbolic = traits[UIFontSymbolicTrait], *weight = traits[UIFontWeightTrait], *slant = traits[UIFontSlantTrait];
@@ -98,22 +103,21 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
     if (symbolic.unsignedIntValue & UIFontDescriptorTraitBold) d->_weight = MAX(d->_weight, 600);
     d->_italic = (symbolic.unsignedIntValue & UIFontDescriptorTraitItalic) != 0;
   }
-  if (weight) d->_weight = RendererWeight(weight.doubleValue);
+  if (weight && !d->_name) d->_weight = RendererWeight(weight.doubleValue);
   if (slant) d->_italic = slant.doubleValue > 0;
-  [more removeObjectsForKeys:@[ UIFontDescriptorSizeAttribute, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute ]];
-  // The name goes when another family, weight or slant is asked for.
-  if ((name && !named) || (!name && (family || traits))) [more removeObjectForKey:UIFontDescriptorNameAttribute];
+  [more removeObjectsForKeys:@[ UIFontDescriptorSizeAttribute, UIFontDescriptorNameAttribute, UIFontDescriptorFamilyAttribute, UIFontDescriptorTraitsAttribute ]];
   d->_more = more.count ? more : nil;
   return d;
 }
-- (UIFont *)simFont { return [UIFont family:_family.UTF8String size:_pointSize weight:PublicWeight(_weight) italic:_italic]; }
-- (NSString *)postscriptName { return [UIFont fontWithDescriptor:self size:MAX(_pointSize, 1)].fontName; }
+- (UIFont *)simFont { return _name ? [UIFont fontWithDescriptor:self size:0] : [UIFont family:_family.UTF8String size:_pointSize weight:PublicWeight(_weight) italic:_italic]; }
+- (NSString *)postscriptName { return self.simFont.fontName; }
 - (NSDictionary *)fontAttributes {
   NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:_more ?: @{}];
   [a addEntriesFromDictionary:@{
     UIFontDescriptorSizeAttribute : @(_pointSize), UIFontDescriptorFamilyAttribute : self.simFont.familyName,
     UIFontDescriptorTraitsAttribute : @{UIFontWeightTrait : @(PublicWeight(_weight)), UIFontSymbolicTrait : @(self.symbolicTraits)},
   }];
+  if (_name) a[UIFontDescriptorNameAttribute] = _name;
   return a;
 }
 - (id)objectForKey:(UIFontDescriptorAttributeName)k { return [k isEqual:UIFontDescriptorNameAttribute] ? self.postscriptName : self.fontAttributes[k]; }
@@ -126,7 +130,7 @@ static UIFontDescriptor *Descriptor(NSString *family, CGFloat size, double weigh
 @end
 
 const UIFontWidth UIFontWidthCompressed = -0.3, UIFontWidthCondensed = -0.2, UIFontWidthStandard = 0, UIFontWidthExpanded = 0.2;
-@implementation UIFont { SrFont *_font; SrFontMetrics _m; NSString *_family; NSDictionary *_more; }
+@implementation UIFont { SrFont *_font; SrFontMetrics _m; NSString *_family, *_name; NSDictionary *_more; }
 // Takes over the caller's reference.
 - (instancetype)initWithRenderer:(SrFont *)f {
   if ((self = [super init])) { _font = f; _m = sr_font_metrics(f); }
@@ -149,15 +153,14 @@ const UIFontWidth UIFontWidthCompressed = -0.3, UIFontWidthCondensed = -0.2, UIF
 }
 - (UIFontDescriptor *)fontDescriptor {
   UIFontDescriptor *d = Descriptor(_family ?: self.familyName, _m.size, sr_font_weight(_font), sr_font_is_italic(_font));
-  d->_more = _more;
+  d->_more = _more; d->_name = _name;
   return d;
 }
 + (UIFont *)fontWithDescriptor:(UIFontDescriptor *)d size:(CGFloat)s {
-  UIFont *f = [[self alloc] initWithRenderer:sr_font_create(d->_family.UTF8String, s > 0 ? s : d.pointSize, d->_weight, d->_italic)];
-  NSString *name = d->_more[UIFontDescriptorNameAttribute];
-  SrFont *named = name ? sr_font_create_postscript(name.UTF8String, s > 0 ? s : d.pointSize) : NULL;
-  if (named && sr_font_weight(named) == sr_font_weight(f.srFont) && sr_font_is_italic(named) == sr_font_is_italic(f.srFont)) f = [[self alloc] initWithRenderer:named];
-  else if (named) sr_release(named);
+  CGFloat size = s > 0 ? s : d.pointSize;
+  SrFont *named = d->_name ? sr_font_create_postscript(d->_name.UTF8String, size) : NULL;
+  UIFont *f = [[self alloc] initWithRenderer:named ?: sr_font_create(d->_family.UTF8String, size, d->_weight, d->_italic)];
+  if (named) f->_name = d->_name;
   if (d.simEvenDigits) f = [[self alloc] initWithRenderer:sr_font_copy_monospaced_digits(f.srFont)];
   f->_family = d->_family;
   f->_more = d->_more;
@@ -172,11 +175,9 @@ const UIFontWidth UIFontWidthCompressed = -0.3, UIFontWidthCondensed = -0.2, UIF
 + (UIFont *)fontWithName:(NSString *)name size:(CGFloat)s {
   SrFont *f = sr_font_create_postscript(name.UTF8String, s);
   if (!f && sr_font_family_exists(name.UTF8String)) f = sr_font_create(name.UTF8String, s, 400, false);
-  if (!f) return nil;
-  UIFont *made = [[self alloc] initWithRenderer:f];
-  // A stand-in for a font that isn't here keeps the name it was asked by, also in descriptors and archives.
-  made->_more = @{UIFontDescriptorNameAttribute : made.fontName};
-  return made;
+  UIFont *font = f ? [[self alloc] initWithRenderer:f] : nil;
+  if (f && [font.fontName isEqual:name]) font->_name = [name copy];
+  return font;
 }
 + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s { return SIMPreferredFont(s, nil); }
 + (UIFont *)preferredFontForTextStyle:(UIFontTextStyle)s compatibleWithTraitCollection:(UITraitCollection *)t { return SIMPreferredFont(s, t); }
@@ -263,9 +264,16 @@ static SrParagraphFormat Format(NSParagraphStyle *p, NSTextAlignment align, CGFl
   f.tabs = tabs;
   return f;
 }
+__unsafe_unretained NSTextContainer *SIMLaidOutContainer;
+NSUInteger SIMLaidOutFrom;
 SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger lines, NSTextAlignment align, NSLineBreakMode lineBreak) {
   static dispatch_once_t once;
   dispatch_once(&once, ^{ NSString *l = [NSLocale preferredLanguages].firstObject; if (l.length) sr_fonts_set_language(l.UTF8String); });  // for hyphens, and for characters that differ by language
+  // Taken here, because a picture may lay out other text while it works out its size.
+  NSTextContainer *container = SIMLaidOutContainer;
+  NSUInteger start = SIMLaidOutFrom;
+  SIMLaidOutContainer = nil;
+  CGFloat width = limit.width > 0 && container ? limit.width + 2 * container.lineFragmentPadding : limit.width;
   SrText *t = sr_text_create();
   NSParagraphStyle *para = nil;
   CGFloat gap = 0;
@@ -300,8 +308,10 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
     NSString *part = [s.string substringWithRange:run];
     NSTextAttachment *at = d[NSAttachmentAttributeName];
     if (at && [part characterAtIndex:0] == 0xFFFC) {
-      CGRect box; UIImage *image = [at simImageWithFont:font color:fg box:&box];
-      for (NSUInteger k = 0; k < part.length; k++) sr_text_append_attachment(t, sr_rect(box.origin.x, -CGRectGetMaxY(box), box.size.width, box.size.height), image.simUpright);
+      for (NSUInteger k = 0; k < part.length; k++) {
+        CGRect box; UIImage *image = [at simImageWithFont:font color:fg width:width in:container at:start + i + k box:&box];
+        sr_text_append_attachment(t, sr_rect(box.origin.x, -CGRectGetMaxY(box), box.size.width, box.size.height), image.simUpright);
+      }
     } else {
       NSData *utf8 = [part dataUsingEncoding:NSUTF8StringEncoding];
       sr_text_append(t, utf8.bytes, utf8.length, &a);
@@ -332,6 +342,7 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
   if (p.align == SR_ALIGN_NATURAL && SIMAppIsRightToLeft()) p.align = SR_ALIGN_RIGHT;
   SrTextLayout *l = sr_text_layout_create(t, &p);
   sr_release(t);
+  SIMLaidOutContainer = container;
   return l;
 }
 

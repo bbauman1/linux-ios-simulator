@@ -149,7 +149,8 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 @property(nonatomic, readonly) BOOL allowsImageOutput;
 @end
 @interface UIGraphicsImageRendererFormat : UIGraphicsRendererFormat
-+ (instancetype)defaultFormat; // Again, because the Swift version of a class method returns the class that declares it.
+// Again, so that Swift knows them as formats of images
++ (instancetype)defaultFormat;
 + (instancetype)preferredFormat;
 @property(nonatomic) CGFloat scale;
 @property(nonatomic) BOOL opaque;
@@ -164,6 +165,7 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 - (BOOL)runDrawingActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))drawingActions completionActions:(nullable void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))completionActions error:(NSError *_Nullable *_Nullable)error;
 - (UIImage *)imageWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
 - (NSData *)PNGDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
+- (NSData *)JPEGDataWithCompressionQuality:(CGFloat)compressionQuality actions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
 @end
 typedef NS_ENUM(NSInteger, UIGraphicsImageRendererFormatRange) { UIGraphicsImageRendererFormatRangeUnspecified = -1, UIGraphicsImageRendererFormatRangeAutomatic, UIGraphicsImageRendererFormatRangeExtended, UIGraphicsImageRendererFormatRangeStandard };
 @interface UIGraphicsImageRendererFormat (UIImageRange)
@@ -173,23 +175,4 @@ typedef NS_ENUM(NSInteger, UIGraphicsImageRendererFormatRange) { UIGraphicsImage
 @interface UIImage (UIImageRendererFormat)
 @property(nonatomic, readonly) UIGraphicsImageRendererFormat *imageRendererFormat;
 @end
-#ifndef __swift__  // Swift has these in its own way or doesn't need them.
-@class CIImage;
-typedef void (^UIGraphicsImageDrawingActions)(UIGraphicsImageRendererContext *context);
-@interface UIGraphicsImageRendererFormat (UIImageOlderNames)
-@property(nonatomic) BOOL prefersExtendedRange;
-@end
-@interface UIImage (UIImageForObjectiveC) <NSSecureCoding>
-/// Always nil: every image has its pixels.
-@property(nullable, nonatomic, readonly) CIImage *CIImage;
-@property(nonatomic, readonly) BOOL isHighDynamicRange;
-@end
-@interface UIImage (UIImageFromCoreImage)
-/// In objc-frameworks/, with Core Image. Drawn at once, unlike Apple's, which waits until the image is shown.
-+ (nullable UIImage *)imageWithCIImage:(CIImage *)image;
-+ (nullable UIImage *)imageWithCIImage:(CIImage *)image scale:(CGFloat)scale orientation:(UIImageOrientation)orientation;
-- (nullable instancetype)initWithCIImage:(CIImage *)image;
-- (nullable instancetype)initWithCIImage:(CIImage *)image scale:(CGFloat)scale orientation:(UIImageOrientation)orientation;
-@end
-#endif
 NS_ASSUME_NONNULL_END

@@ -39,6 +39,12 @@ readers never have to open them. Where the catalog says to preserve vector data,
 - `vector`: beside `file`, the PDF or SVG that it was made from. App icons and symbols keep their source files as `file`.
 - `appIcons` also holds Icon Composer files (`AppIcon.icon`), drawn flat as one picture of 1024 pixels.
 - `rendering`: `original`, `template` or absent for automatic.
+- `symbols`: `file` is the SVG template, and `outline` the same drawing prepared for `symbols/include/simsymbols.h`, which
+  draws it when given its path as the name. The outline file has "SYM1", then 27 pairs (small, medium and large, each from ultralight to black) of the
+  outline's offset in the file and the width with margins, then the outlines: the left, top, right and bottom edges, the
+  number of commands and of coordinates, a zero, the coordinates, and the commands (0 move, 1 line, 2 quad, 3 cubic, 4 close).
+  Offsets and widths have 32 bits, commands 8, the rest 16, all little-endian. Lengths are 64ths of a point at a font size of
+  100, from the left margin and the baseline, with y down. Fill it with the nonzero rule.
 - `renditions`: `scale` is absent for a single-scale file. App icons have `size` in points. Stretchable images have
   `capInsets` (`left`, `right`, `top`, `bottom`, in pixels) and `centerMode`.
 - `components`: red, green, blue and alpha. `space` is the name in the catalog, such as `srgb`, `display-p3` or

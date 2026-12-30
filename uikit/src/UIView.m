@@ -51,6 +51,8 @@ SIM_FOCUS(@[])
   }
   return self;
 }
+- (void)setInsetsLayoutMarginsFromSafeArea:(BOOL)i { if (i != _insetsLayoutMarginsFromSafeArea) { _insetsLayoutMarginsFromSafeArea = i; [self simMarkLayoutDirty]; } }
+- (void)setPreservesSuperviewLayoutMargins:(BOOL)p { if (p != _preservesSuperviewLayoutMargins) { _preservesSuperviewLayoutMargins = p; [self simMarkLayoutDirty]; } }
 // From a storyboard or XIB. An app's initWithFrame: doesn't run then.
 - (instancetype)initWithCoder:(NSCoder *)coder {
   SEL s = @selector(initWithFrame:);
@@ -543,6 +545,11 @@ static __weak UIView *gWantsFocus;
     }
     if (!s && !more[@"userInterfaceStyle"]) s = v->_overrideUserInterfaceStyle ?: v.simViewController.overrideUserInterfaceStyle;
     up |= v->_simElevated;
+  }
+  if (SIMAnyOverrides) {
+    NSDictionary *d = SIMOverridesOf(self.window.windowScene, NO).simValues;
+    if (!more && d.count) more = [NSMutableDictionary new];
+    for (NSString *k in d) if (!more[k] && !(s && [k isEqual:@"userInterfaceStyle"])) more[k] = d[k];
   }
   UITraitCollection *t = [UITraitCollection simStyle:s ?: SIMSystemStyle() elevated:up];
   if (SIMAnyOverrides) {

@@ -127,7 +127,7 @@ UIImage *SIMAppIcon(void) {
 static NSString *SymbolLook(UITraitCollection *t) { return [NSString stringWithFormat:@"%d %d", (int)(t.userInterfaceStyle == UIUserInterfaceStyleDark), (int)t.userInterfaceLevel]; }
 
 // The app's icon, asked for by its name or as "AppIcon60x60", which is what Info.plist lists. Xcode puts it at two pixels per point in the app.
-static UIImage *AppIconPicture(NSDictionary *assets, NSString *name) {
+static UIImage *AppIconPicture(NSDictionary *assets, NSString *name, UITraitCollection *t) {
   NSDictionary *icons = assets[@"appIcons"];
   if (!icons.count) return nil;
   double side = 60;
@@ -141,13 +141,17 @@ static UIImage *AppIconPicture(NSDictionary *assets, NSString *name) {
   if (!icon || side <= 0) return nil;
   static NSCache *cache;
   if (!cache) cache = [NSCache new];
-  NSString *key = [NSString stringWithFormat:@"%@/%@", assets[@"root"], name];
+  BOOL dark = NO;  // An icon can have a picture for dark mode.
+  if (t.userInterfaceStyle == UIUserInterfaceStyleDark)
+    for (NSDictionary *r in icon[@"renditions"]) dark |= [r[@"traits"][@"luminosity"] isEqual:@"dark"];
+  NSString *key = [NSString stringWithFormat:@"%@/%@/%d", assets[@"root"], name, dark];
   UIImage *made = [cache objectForKey:key];
   if (made) return made;
   NSDictionary *best;
   double bestSide = 0;
   for (NSDictionary *r in icon[@"renditions"]) {
-    if (r[@"traits"][@"luminosity"]) continue;  // the dark and tinted icons
+    NSString *look = r[@"traits"][@"luminosity"];
+    if (dark ? ![look isEqual:@"dark"] : look != nil) continue;  // tinted icons have one too
     double pixels = [[r[@"size"] firstObject] doubleValue] * ([r[@"scale"] doubleValue] ?: 1);
     BOOL fits = pixels >= side * 2, better = bestSide >= side * 2 ? fits && pixels < bestSide : pixels > bestSide;
     if (!best || better) { best = r; bestSide = pixels; }
@@ -236,7 +240,7 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   }
   UIImage *symbol = [self simOwnSymbolNamed:n inBundle:b withConfiguration:nil];
   if (symbol) return symbol;
-  UIImage *icon = AppIconPicture(assets, n);
+  UIImage *icon = AppIconPicture(assets, n, t);
   if (icon) return icon;
   NSString *ext = n.pathExtension.length ? n.pathExtension : @"png", *base = n.pathExtension.length ? n.stringByDeletingPathExtension : n;
   static NSCache *files;
@@ -583,6 +587,7 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
   @try { actions(c); } @finally { UIGraphicsPopContext(); }
   return c.currentImage;
 }
+- (NSData *)JPEGDataWithCompressionQuality:(CGFloat)q actions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions { return UIImageJPEGRepresentation([self imageWithActions:actions], q); }
 - (NSData *)PNGDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions { return UIImagePNGRepresentation([self imageWithActions:actions]); }
 @end
 
@@ -709,22 +714,4 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 @end
 @implementation UIImage (UIImageRendererFormat)
 - (UIGraphicsImageRendererFormat *)imageRendererFormat { UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = self.scale; return f; }
-@end
-
-@implementation UIGraphicsImageRendererFormat (UIImageOlderNames)
-- (BOOL)prefersExtendedRange { return self.preferredRange == UIGraphicsImageRendererFormatRangeExtended; }
-- (void)setPrefersExtendedRange:(BOOL)on { self.preferredRange = on ? UIGraphicsImageRendererFormatRangeExtended : UIGraphicsImageRendererFormatRangeStandard; }
-@end
-@implementation UIImage (UIImageForObjectiveC)
-- (CIImage *)CIImage { return nil; }
-- (BOOL)isHighDynamicRange { return NO; }
-+ (BOOL)supportsSecureCoding { return YES; }
-- (instancetype)initWithCoder:(NSCoder *)c {
-  NSData *data = [c decodeObjectOfClass:[NSData class] forKey:@"SIMImageData"];
-  return data ? [self initWithData:data scale:[c decodeDoubleForKey:@"SIMImageScale"] ?: 1] : nil;
-}
-- (void)encodeWithCoder:(NSCoder *)c {
-  [c encodeObject:UIImagePNGRepresentation(self) forKey:@"SIMImageData"];
-  [c encodeDouble:self.scale forKey:@"SIMImageScale"];
-}
 @end

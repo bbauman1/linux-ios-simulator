@@ -2,6 +2,7 @@
 #import <UIKit/UIResponder.h>
 #import <UIKit/UIDevice.h>
 NS_ASSUME_NONNULL_BEGIN
+@class UIUserNotificationSettings;
 @class UILocalNotification;
 @class UISceneSessionActivationRequest, UISceneActivationRequestOptions, UISceneDestructionRequestOptions, UIWindow, UIApplication, UIScene, UISceneSession, UISceneConfiguration, UISceneConnectionOptions;
 typedef NS_ENUM(NSInteger, UIApplicationState) { UIApplicationStateActive, UIApplicationStateInactive, UIApplicationStateBackground };
@@ -40,6 +41,7 @@ typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) {
 - (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options;
 - (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken;
 - (void)application:(UIApplication *)application didFailToRegisterForRemoteNotificationsWithError:(NSError *)error;
+- (void)application:(UIApplication *)application didRegisterUserNotificationSettings:(UIUserNotificationSettings *)notificationSettings;
 - (void)application:(UIApplication *)application didReceiveLocalNotification:(UILocalNotification *)notification;
 - (void)application:(UIApplication *)application didReceiveRemoteNotification:(NSDictionary *)userInfo fetchCompletionHandler:(void (^)(UIBackgroundFetchResult result))completionHandler;
 - (void)application:(UIApplication *)application performFetchWithCompletionHandler:(void (^)(UIBackgroundFetchResult result))completionHandler;
@@ -63,6 +65,11 @@ typedef NS_ENUM(NSInteger, UIBackgroundRefreshStatus) { UIBackgroundRefreshStatu
 /// Follows the language. Views are laid out from left to right all the same.
 @property(nonatomic, readonly) UIUserInterfaceLayoutDirection userInterfaceLayoutDirection;
 @property(nonatomic, getter=isIdleTimerDisabled) BOOL idleTimerDisabled;
+@property(nonatomic, getter=isNetworkActivityIndicatorVisible) BOOL networkActivityIndicatorVisible;  // iPhones without a home button showed it
+/// Between these, touches are thrown away. Calls nest.
+- (void)beginIgnoringInteractionEvents;
+- (void)endIgnoringInteractionEvents;
+@property(nonatomic, readonly, getter=isIgnoringInteractionEvents) BOOL ignoringInteractionEvents;
 @property(nonatomic) NSInteger applicationIconBadgeNumber;
 @property(nonatomic, readonly, getter=isProtectedDataAvailable) BOOL protectedDataAvailable;
 @property(nonatomic, readonly) UIBackgroundRefreshStatus backgroundRefreshStatus;

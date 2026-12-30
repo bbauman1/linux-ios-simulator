@@ -64,7 +64,8 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     let dot = CIImage(cgImage: picture(41, 41) { x, y in x == 20 && y == 20 ? [255, 255, 255, 255] : [0, 0, 0, 255] })
     let blur = CIFilter(name: "CIGaussianBlur", parameters: [kCIInputRadiusKey: 2.0])!; blur.setValue(dot, forKey: kCIInputImageKey)
     var floats = [SIMD4<Float>](repeating: .zero, count: 41 * 41)
-    floats.withUnsafeMutableBytes { context.render(blur.outputImage!, toBitmap: $0.baseAddress!, rowBytes: 41 * 16, bounds: dot.extent, format: .RGBAf, colorSpace: nil) }
+    let light = CIContext(options: [.outputColorSpace: NSNull()])
+    floats.withUnsafeMutableBytes { light.render(blur.outputImage!, toBitmap: $0.baseAddress!, rowBytes: 41 * 16, bounds: dot.extent, format: .RGBAf, colorSpace: nil) }
     check(abs(floats.reduce(0) { $0 + $1.x } - 1) < 0.001, "a blur keeps the light")
     check(abs(floats[20 * 41 + 20].x - 1 / (2 * .pi * 4)) < 0.001, "the middle of a Gauss curve \(floats[20 * 41 + 20].x)")
     var spread: Float = 0; for y in 0..<41 { for x in 0..<41 { spread += Float((x - 20) * (x - 20)) * floats[y * 41 + x].x } }
@@ -134,6 +135,12 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     let pattern = picture(300, 300) { x, y in let v = UInt8(x * y & 255); return [v, v, v, 255] }
     check(CIDetector(ofType: CIDetectorTypeQRCode, context: nil)!.features(in: CIImage(cgImage: pattern)).isEmpty, "no code in a pattern")
     let long = CIFilter.qrCodeGenerator(); long.message = Data(count: 3000); check(long.outputImage == nil, "too long")
+    // The usual way to find a picture's average color: numbers stay as they are
+    let duo = CIImage(cgImage: picture(2, 1) { x, _ in x == 0 ? [200, 100, 0, 255] : [100, 100, 50, 255] }), mean = duo.applyingFilter("CIAreaAverage", parameters: [kCIInputExtentKey: CIVector(cgRect: duo.extent)])
+    func corner(_ options: [CIContextOption: Any], _ image: CIImage) -> [UInt8] { var p = [UInt8](repeating: 0, count: 4); CIContext(options: options).render(image, toBitmap: &p, rowBytes: 4, bounds: CGRect(x: 0, y: 0, width: 1, height: 1), format: .RGBA8, colorSpace: nil); return p }
+    check(corner([.workingColorSpace: NSNull()], mean) == [150, 100, 25, 255], "an average without color spaces: \(corner([.workingColorSpace: NSNull()], mean))")
+    check(corner([:], duo) == [200, 100, 0, 255], "a bitmap without a color space takes the context's: \(corner([:], duo))")
+    check(corner([.workingColorSpace: NSNull()], CIImage(color: CIColor(red: 0.2, green: 0.4, blue: 0.6))) == [51, 102, 153, 255], "a color without a working space")
     // Comparing pictures, as swift-snapshot-testing does
     let raw = CIContext(options: [.workingColorSpace: NSNull(), .outputColorSpace: NSNull()])
     func value(_ image: CIImage) -> Float {

@@ -119,6 +119,19 @@ UIColor *SIMAccentColor(void) {
   if (a) *a = k[3];
   return YES;
 }
+- (NSString *)accessibilityName {
+  CGFloat h, s, v, a;
+  [self getHue:&h saturation:&s brightness:&v alpha:&a];
+  if (a == 0) return @"transparent";
+  if (v < 0.08) return @"black";
+  if (s < 0.08) return v > 0.95 ? @"white" : v > 0.7 ? @"light gray" : v < 0.35 ? @"dark gray" : @"gray";
+  static NSString *const names[] = { @"red", @"orange", @"yellow", @"green", @"cyan", @"blue", @"purple", @"pink" };
+  static const CGFloat ends[] = { 15, 45, 70, 165, 200, 255, 290, 345 };
+  int i = 0; while (i < 8 && h * 360 >= ends[i]) i++;
+  NSString *name = names[i % 8];
+  if (v < 0.5) return [@"dark " stringByAppendingString:name];
+  return s < 0.4 ? [@"light " stringByAppendingString:name] : name;
+}
 - (BOOL)getRed:(CGFloat *)r green:(CGFloat *)g blue:(CGFloat *)b alpha:(CGFloat *)a {
   const CGFloat *k = CGColorGetComponents(self.CGColor);
   if (r) *r = k[0]; if (g) *g = k[1]; if (b) *b = k[2]; if (a) *a = k[3];

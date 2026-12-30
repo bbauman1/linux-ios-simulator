@@ -118,6 +118,18 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
     let name = own.convert(CLLocationCoordinate2D(latitude: 41.8919, longitude: 12.5113), toPointTo: own); own.tapped(at: CGPoint(x: name.x + 12, y: name.y)); same(own.selectedAnnotations.count, 0, "not asked for")
     own.selectableMapFeatures = [.territories]; own.tapped(at: CGPoint(x: name.x + 12, y: name.y)); let rome2 = own.selectedAnnotations.first as? MKMapFeatureAnnotation; same(rome2?.title, "Rome", "a city"); same(rome2?.featureType, .territory, "its type"); check(ear.heard.contains("select Rome"), "told")
     check(own.annotations.isEmpty && rome2.flatMap { own.view(for: $0) }?.superview === own, "a view, but no annotation"); own.layoutIfNeeded(); own.selectableMapFeatures = []; own.tapped(at: CGPoint(x: 3, y: 3)); same(own.selectedAnnotations.count, 0, "let go"); check(rome2.flatMap { own.view(for: $0) } == nil, "and its view is gone")
+    // Names of the map leave room for an app's markers.
+    own.selectableMapFeatures = [.territories]; let spot = CGPoint(x: name.x + 12, y: name.y), pin = MKPointAnnotation(); pin.coordinate = .init(latitude: 41.8919, longitude: 12.5113); pin.title = "Office"
+    func hasRome() -> Bool { own.tapped(at: spot); defer { own.tapped(at: CGPoint(x: 3, y: 3)) }; return own.selectedAnnotations.first is MKMapFeatureAnnotation }
+    own.isUserInteractionEnabled = false; check(hasRome(), "there before"); own.addAnnotation(pin)
+    own.delegate = nil; soon("room for the marker") { own.layoutIfNeeded(); own.view(for: pin)?.isHidden = true; return !hasRome() }
+    let before = own.view(for: pin)!.center.x; pin.coordinate.longitude += 0.05; check(own.view(for: pin)!.center.x > before + 3, "the marker moves along"); pin.coordinate.longitude -= 0.0499
+    soon("not for one that travels") { own.layoutIfNeeded(); own.view(for: pin)?.isHidden = true; return hasRome() }
+    if let marker = own.view(for: pin) as? MKMarkerAnnotationView {
+      check(RoundMarker.isUsed == (UIDevice.current.systemVersion.hasPrefix("2")), "round since iOS 26"); same(marker.bounds.height, RoundMarker.isUsed ? 35 : 33, "its height"); same(marker.centerOffset.y, -marker.bounds.height / 2, "the place is at its point")
+      let colors = RoundMarker.colors(.init(red: 0.5, green: 0.5, blue: 0.5, alpha: 1), dark: false); check(pixel(UIGraphicsImageRenderer(size: CGSize(width: 40, height: 40)).image { _ in colors[0].setFill(); UIRectFill(CGRect(x: 0, y: 0, width: 40, height: 40)) }, 5, 5)[0] > 140, "lighter at the top")
+    }
+    own.removeAnnotation(pin); soon("and back again") { own.layoutIfNeeded(); return hasRome() }
     finish("MapKitTests")
   }
 }

@@ -19,8 +19,10 @@ class StateLocationBase: @unchecked Sendable {
 
     func recordRead() {
         guard MainQueue.isCurrent else { return }
-        MainActor.assumeIsolated { StateTracking.current?.addDependency(self) }
+        MainActor.assumeIsolated { StateLocationBase.reads &+= 1; StateTracking.current?.addDependency(self) }
     }
+    /// How often state was read, to notice whether something reads any.
+    @MainActor static var reads = 0
 }
 
 final class StateLocation<Value>: StateLocationBase, @unchecked Sendable {
@@ -298,13 +300,16 @@ extension EnvironmentObject: ViewValueComparable {
 @propertyWrapper
 public struct AppStorage<Value>: DynamicProperty {
     private let key: String
-    private let store: UserDefaults
+    /// The one it was made with. Without it, `defaultAppStorage` chooses.
+    private let given: UserDefaults?
+    private var store: UserDefaults
     private let read: (UserDefaults, String) -> Value
     private let write: (UserDefaults, String, Value) -> Void
     private var location: StateLocation<Int>?
 
     init(key: String, store: UserDefaults?, read: @escaping (UserDefaults, String) -> Value, write: @escaping (UserDefaults, String, Value) -> Void) {
         self.key = key
+        given = store
         self.store = store ?? .standard
         self.read = read
         self.write = write
@@ -325,12 +330,21 @@ public struct AppStorage<Value>: DynamicProperty {
     }
 }
 extension AppStorage: ViewValueComparable {
-    func isSameViewValue(as other: Any) -> Bool { (other as? AppStorage<Value>).map { $0.key == key && $0.store === store } ?? false }
+    func isSameViewValue(as other: Any) -> Bool { (other as? AppStorage<Value>).map { $0.key == key && $0.given === given } ?? false }
 }
 extension AppStorage: StoredProperty {
     mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
+        store = given ?? env.defaultAppStorage ?? .standard
         location = AppStorageLocations.shared.location(key, store)
     }
+}
+private struct DefaultAppStorageKey: EnvironmentKey { static var defaultValue: UserDefaults? { nil } }
+extension EnvironmentValues {
+    var defaultAppStorage: UserDefaults? { get { self[DefaultAppStorageKey.self] } set { self[DefaultAppStorageKey.self] = newValue } }
+}
+extension View {
+    /// The settings that `AppStorage` in this view uses if it names none.
+    nonisolated public func defaultAppStorage(_ store: UserDefaults) -> some View { environment(\.defaultAppStorage, store) }
 }
 /// One location per key, so every view that shows the key updates together.
 final class AppStorageLocations: @unchecked Sendable {

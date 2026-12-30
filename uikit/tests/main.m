@@ -2032,10 +2032,36 @@ static void TestZoom(void) {
   [page removeFromSuperview];
 }
 static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
+// A menu above the keyboard opens upwards and ends 8 points above it, instead of going on below it.
+static void TestMenuAboveKeyboard(void) {
+  UIViewController *c = [UIViewController new];
+  gWindow.rootViewController = c;
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(80, 100, 200, 44)];
+  __block CGFloat top = 0;
+  id o = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardDidShowNotification object:nil queue:nil usingBlock:^(NSNotification *n) { top = [n.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue].origin.y; }];
+  SIMHostSetHardwareKeyboard(NO);
+  [c.view addSubview:f]; [f becomeFirstResponder]; SIMHostAdvance(1);
+  [NSNotificationCenter.defaultCenter removeObserver:o];
+  CHECK(top > 300 && top < 700, "%g", top);
+  UIButton *b = [UIButton buttonWithType:UIButtonTypeSystem];
+  [b setTitle:@"Open" forState:UIControlStateNormal];
+  b.frame = CGRectMake(16, top - 52, 80, 44);
+  NSMutableArray *rows = [NSMutableArray new];
+  for (NSString *t in @[ @"One", @"Two", @"Three" ]) [rows addObject:[UIAction actionWithTitle:t image:nil identifier:nil handler:^(UIAction *a) {}]];
+  b.menu = [UIMenu menuWithTitle:@"" children:rows];
+  b.showsMenuAsPrimaryAction = YES;
+  [c.view addSubview:b]; SIMHostAdvance(0.1);
+  SIMHostTap(b.center); SIMHostAdvance(1);
+  for (NSString *t in @[ @"One", @"Two", @"Three" ]) CHECK(Center(t).y > 0 && Center(t).y < top - 8, "%s %g", t.UTF8String, Center(t).y);
+  SIMHostTap(Center(@"Two")); SIMHostAdvance(1);
+  CHECK(!SIMHostFindElement(@"Two"));
+  [f resignFirstResponder]; SIMHostAdvance(1);
+}
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;
   [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
   NEAR(h, 0.7, 0.001); NEAR(s, 0.4, 0.001); NEAR(b, 0.8, 0.001); NEAR(a, 0.5, 0.001);
+  CHECK([UIColor.redColor.accessibilityName isEqual:@"red"] && [UIColor.whiteColor.accessibilityName isEqual:@"white"] && [[UIColor colorWithRed:0 green:0 blue:0.4 alpha:1].accessibilityName isEqual:@"dark blue"]);
   UIImage *dot = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(9, 9)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.whiteColor setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, 9, 9)] fill]; }];
   UIImage *wide = [dot stretchableImageWithLeftCapWidth:4 topCapHeight:4];
   CHECK(UIEdgeInsetsEqualToEdgeInsets(wide.capInsets, UIEdgeInsetsMake(4, 4, 4, 4)) && wide.leftCapWidth == 4 && wide.resizingMode == UIImageResizingModeStretch);
@@ -2349,6 +2375,22 @@ static void TestControls(void) {
   SIMHostAdvance(0);
   NEAR(CGRectGetMaxX(w.frame), 202, 1e-6); NEAR(w.frame.origin.y, 400, 1e-6);
   NEAR(w.bounds.size.width, w.intrinsicContentSize.width + 2, 1e-6);
+  // layoutIfNeeded goes up as long as the views above need layout, and leaves alone what waits beyond one that doesn't.
+  UIView *far = [UIView new], *near = [UIView new], *own = [UIView new]; [far addSubview:near]; [near addSubview:own]; [far layoutIfNeeded];
+  [far setNeedsLayout]; [own setNeedsLayout]; [own layoutIfNeeded];
+  CHECK(far.layer.needsLayout && !own.layer.needsLayout);
+  [near setNeedsLayout]; [own layoutIfNeeded];
+  CHECK(!far.layer.needsLayout && !near.layer.needsLayout);
+  // A view that no constraint mentions keeps its frame, though it takes part in Auto Layout.
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(30, 450, 200, 60)];
+  t.translatesAutoresizingMaskIntoConstraints = NO;
+  UIView *holder = [[UIView alloc] initWithFrame:CGRectMake(0, 20, 300, 600)]; [holder addSubview:t]; [root addSubview:holder];
+  SIMHostAdvance(0);
+  CHECK(CGRectEqualToRect(t.frame, CGRectMake(30, 450, 200, 60)));
+  [t.widthAnchor constraintEqualToConstant:120].active = YES;
+  SIMHostAdvance(0);
+  NEAR(t.bounds.size.width, 120, 1e-6);
+  [holder removeFromSuperview];
 }
 
 // The steps of test-apps/08-motion-uikit/flow.json, and its curves against the recording from Apple's simulator.
@@ -3052,6 +3094,11 @@ static void TestOldNames(void) {
   t.transitionProgress = 0.5;
   [c layoutIfNeeded];
   CHECK([c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame.size.width == 75, "%f", [c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame.size.width);
+  UICollectionViewCell *stored = [[UICollectionViewCell alloc] initWithFrame:CGRectMake(0, 0, 50, 50)];
+  stored.contentView.autoresizingMask = UIViewAutoresizingNone;  // as storyboards have it
+  stored.frame = CGRectMake(0, 0, 80, 120);
+  [stored layoutIfNeeded];
+  CHECK(stored.contentView.frame.size.height == 120);
 }
 @interface Bubble : UIView <UIEditMenuInteractionDelegate>
 @end
@@ -4079,6 +4126,10 @@ static void TestTableMembers(NSString *dir) {
 #define AT(i, s) [NSIndexPath indexPathForItem:i inSection:s]
 static NSString *TileText(UICollectionView *c, NSIndexPath *p) { return ((UILabel *)[c cellForItemAtIndexPath:p].contentView.subviews.firstObject).text; }
 static void TestCollectionMembers(NSString *dir) {
+  UICollectionViewController *bare = [[UICollectionViewController alloc] initWithNibName:nil bundle:nil];
+  UICollectionView *own = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 100, 200) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  bare.view = own;  // as a storyboard does it
+  CHECK(bare.collectionView == own && own.superview == bare.view && own.dataSource == bare);
   UpdatesLayout *l = [UpdatesLayout new];
   l.itemSize = CGSizeMake(90, 60); l.headerReferenceSize = CGSizeMake(0, 30); l.sectionInset = UIEdgeInsetsMake(10, 10, 10, 10);
   TilesPage *page = [[TilesPage alloc] initWithCollectionViewLayout:l];
@@ -4560,6 +4611,15 @@ static void TestTraits(void) {
   CHECK(child.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular && parent.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact);
   UITraitCollection *made = [root.traitCollection traitCollectionByModifyingTraits:^(id<UIMutableTraits> m) { m.legibilityWeight = UILegibilityWeightBold; }];
   CHECK(made.legibilityWeight == UILegibilityWeightBold && made.displayScale == UIScreen.mainScreen.scale && ![made isEqual:root.traitCollection]);
+  // A scene's overrides reach its windows, where nothing nearer has its own.
+  UIWindowScene *scene = [UIWindowScene new];
+  UIWindowScene *before = root.window.windowScene;
+  root.window.windowScene = scene;
+  scene.traitOverrides.verticalSizeClass = UIUserInterfaceSizeClassCompact;
+  scene.traitOverrides.horizontalSizeClass = UIUserInterfaceSizeClassCompact;
+  CHECK(scene.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact && root.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact);
+  CHECK(root.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
+  root.window.windowScene = before;
   FreshRoot();
 }
 // Falling, resting, stacking, bouncing, hanging, snapping and pushing.
@@ -5041,6 +5101,146 @@ static BOOL Finishes(void (^start)(void (^)(BOOL))) {
 @implementation Runs
 - (void)go:(id)s { got = s; }
 @end
+@interface UICalendarView (Test)
+- (void)simTap:(NSDate *)d;
+- (BOOL)simCan:(NSDate *)d;
+- (NSDateComponents *)simFind:(NSDate *)d;
+@end
+@interface Weeks : NSObject <UICalendarSelectionWeekOfYearDelegate> { @public NSDateComponents *got; int calls; } @end
+@implementation Weeks
+- (void)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)s didSelectWeekOfYear:(NSDateComponents *)w { got = w; calls++; }
+- (BOOL)weekOfYearSelection:(UICalendarSelectionWeekOfYear *)s canSelectWeekOfYear:(NSDateComponents *)w { return w.weekOfYear != 2; }
+@end
+@interface OldSheets : NSObject <UIActionSheetDelegate>
+@end
+@implementation OldSheets { @public NSInteger clicked, gone; }
+- (void)actionSheet:(UIActionSheet *)s clickedButtonAtIndex:(NSInteger)i { clicked = i; }
+- (void)actionSheet:(UIActionSheet *)s didDismissWithButtonIndex:(NSInteger)i { gone = i; }
+@end
+static void TestOlderNames(void) {
+  UIView *root = FreshRoot();
+  OldSheets *d = [OldSheets new];
+  d->clicked = d->gone = -1;
+  UIActionSheet *s = [[UIActionSheet alloc] initWithTitle:@"Photo" delegate:d cancelButtonTitle:@"Cancel" destructiveButtonTitle:@"Delete" otherButtonTitles:@"Share", @"Copy", nil];
+  CHECK(s.numberOfButtons == 4 && s.destructiveButtonIndex == 0 && s.firstOtherButtonIndex == 1 && s.cancelButtonIndex == 3);
+  [s showInView:root];
+  SIMHostAdvance(1);
+  CHECK(s.visible);
+  SIMHostTap(Center(@"Copy"));
+  SIMHostAdvance(1);
+  CHECK(d->clicked == 2 && d->gone == 2 && !s.visible);
+  UIMutableUserNotificationAction *a = [UIMutableUserNotificationAction new];
+  a.identifier = @"yes"; a.title = @"Yes"; a.destructive = YES;
+  UIMutableUserNotificationCategory *c = [UIMutableUserNotificationCategory new];
+  c.identifier = @"ask"; [c setActions:@[ a ] forContext:UIUserNotificationActionContextDefault];
+  a.title = @"No";  // the category has its own copy
+  [UIApplication.sharedApplication registerUserNotificationSettings:[UIUserNotificationSettings settingsForTypes:UIUserNotificationTypeAlert categories:[NSSet setWithObject:c]]];
+  UIUserNotificationSettings *now = UIApplication.sharedApplication.currentUserNotificationSettings;
+  UIUserNotificationAction *kept = [now.categories.anyObject actionsForContext:UIUserNotificationActionContextDefault].firstObject;
+  CHECK(now.types == UIUserNotificationTypeAlert && [kept.title isEqual:@"Yes"] && kept.destructive);
+  UIButton *b = [UIButton new];
+  b.toolTip = @"Help";
+  CHECK([b.toolTipInteraction.defaultToolTip isEqual:@"Help"] && b.interactions.count == 1);
+  b.toolTip = nil;
+  CHECK(!b.toolTipInteraction);
+  // Wide views keep their text readable.
+  UIView *wide = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 1000, 100)], *in = [UIView new];
+  wide.insetsLayoutMarginsFromSafeArea = NO; wide.layoutMargins = UIEdgeInsetsMake(8, 20, 8, 20);
+  [root addSubview:wide]; [wide addSubview:in];
+  in.translatesAutoresizingMaskIntoConstraints = NO;
+  UILayoutGuide *g = [wide layoutGuideForLayoutRegion:[UIViewLayoutRegion readableContentLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisNone]];
+  CHECK(g == wide.readableContentGuide);
+  [NSLayoutConstraint activateConstraints:@[ [in.leadingAnchor constraintEqualToAnchor:g.leadingAnchor], [in.trailingAnchor constraintEqualToAnchor:g.trailingAnchor], [in.topAnchor constraintEqualToAnchor:g.topAnchor], [in.bottomAnchor constraintEqualToAnchor:g.bottomAnchor] ]];
+  [wide layoutIfNeeded];
+  NEAR(in.frame.origin.x, 164, 0.01); NEAR(in.frame.size.width, 672, 0.01); NEAR(in.frame.size.height, 84, 0.01);
+  NEAR([wide edgeInsetsForLayoutRegion:[UIViewLayoutRegion marginsLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisNone]].left, 20, 0.001);
+  // A view that reaches into its superview's margins can keep them.
+  UIView *inner = [[UIView alloc] initWithFrame:CGRectMake(5, 0, 995, 100)];
+  inner.insetsLayoutMarginsFromSafeArea = NO; inner.layoutMargins = UIEdgeInsetsZero;
+  [wide addSubview:inner];
+  UIViewLayoutRegion *margins = [UIViewLayoutRegion marginsLayoutRegionWithCornerAdaptation:UIViewLayoutRegionAdaptivityAxisNone];
+  NEAR([inner edgeInsetsForLayoutRegion:margins].left, 0, 0.001);
+  inner.preservesSuperviewLayoutMargins = YES;
+  CHECK(UIEdgeInsetsEqualToEdgeInsets([inner edgeInsetsForLayoutRegion:margins], UIEdgeInsetsMake(8, 15, 8, 20)));
+}
+static void TestSliding(void) {
+  UIView *root = FreshRoot(), *a = Block(root, 100, 100, 100);
+  UIDynamicAnimator *m = [[UIDynamicAnimator alloc] initWithReferenceView:root];
+  UIAttachmentBehavior *rail = [UIAttachmentBehavior slidingAttachmentWithItem:a attachmentAnchor:a.center axisOfTranslation:CGVectorMake(0, 2)];
+  CHECK(rail.attachedBehaviorType == UIAttachmentBehaviorTypeAnchor && UIFloatRangeIsInfinite(rail.attachmentRange));
+  CGPoint from = a.center;
+  rail.attachmentRange = UIFloatRangeMake(-50, 120);
+  UIPushBehavior *side = [[UIPushBehavior alloc] initWithItems:@[ a ] mode:UIPushBehaviorModeContinuous];
+  side.pushDirection = CGVectorMake(3, 0); [side setTargetOffsetFromCenter:UIOffsetMake(0, 20) forItem:a];
+  __block CGFloat off = 0, turned = 0;
+  rail.action = ^{ off = MAX(off, fabs(a.center.x - from.x)); turned = MAX(turned, fabs(atan2(a.transform.b, a.transform.a))); };
+  [m addBehavior:rail]; [m addBehavior:side]; [m addBehavior:[[UIGravityBehavior alloc] initWithItems:@[ a ]]];
+  SIMHostAdvance(0.3);
+  CHECK(a.center.y > from.y + 20);  // it falls along the rail
+  SIMHostAdvance(2);
+  CHECK(off < 2 && turned < 0.05);
+  NEAR(a.center.y, from.y + 120, 2);
+  [m removeAllBehaviors];
+}
+// Fonts that iOS has and this machine doesn't keep the name they were asked for.
+static void TestFontNames(void) {
+  UIFont *g = [UIFont fontWithName:@"Georgia" size:18];
+  CHECK([g.fontName isEqual:@"Georgia"]);
+  CHECK([[g fontWithSize:20].fontName isEqual:@"Georgia"] && [g fontWithSize:20].pointSize == 20);
+  CHECK([[UIFont fontWithDescriptor:g.fontDescriptor size:0].fontName isEqual:@"Georgia"]);
+  CHECK([[UIFontDescriptor fontDescriptorWithName:@"Georgia" size:9].postscriptName isEqual:@"Georgia"]);
+  UIFont *bold = [UIFont fontWithDescriptor:[g.fontDescriptor fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitBold] size:0];
+  CHECK((bold.fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold) && ![bold.fontName isEqual:@"Georgia"]);
+  UIFont *other = [UIFont fontWithDescriptor:[g.fontDescriptor fontDescriptorWithFamily:@"Menlo"] size:0];
+  CHECK(![other.fontName isEqual:@"Georgia"]);
+}
+static void TestWeeks(void) {
+  UICalendarView *v = [[UICalendarView alloc] initWithFrame:CGRectMake(0, 0, 320, 400)];
+  NSCalendar *c = [[NSCalendar alloc] initWithCalendarIdentifier:NSCalendarIdentifierGregorian];
+  c.timeZone = [NSTimeZone timeZoneForSecondsFromGMT:0]; c.firstWeekday = 2; c.minimumDaysInFirstWeek = 4;
+  v.calendar = c; v.timeZone = c.timeZone;
+  Weeks *w = [Weeks new];
+  UICalendarSelectionWeekOfYear *s = [[UICalendarSelectionWeekOfYear alloc] initWithDelegate:w];
+  v.selectionBehavior = s;
+  NSDate *(^day)(NSInteger, NSInteger, NSInteger) = ^NSDate *(NSInteger y, NSInteger m, NSInteger d) { NSDateComponents *p = [NSDateComponents new]; p.year = y; p.month = m; p.day = d; return [c dateFromComponents:p]; };
+  [v simTap:day(2025, 12, 30)];  // week 1 of 2026 runs from 29 December to 4 January
+  CHECK(w->calls == 1 && w->got.weekOfYear == 1 && w->got.yearForWeekOfYear == 2026, "%@", w->got);
+  CHECK([v simFind:day(2025, 12, 29)] && [v simFind:day(2026, 1, 4)] && ![v simFind:day(2025, 12, 28)] && ![v simFind:day(2026, 1, 5)]);
+  [v simTap:day(2026, 1, 2)];
+  CHECK(w->calls == 1 && ![v simCan:day(2026, 1, 6)] && [v simCan:day(2026, 1, 13)]);
+  s.selectedWeekOfYear = nil;
+  CHECK(![v simFind:day(2026, 1, 1)]);
+}
+// The usual way to make a picture as wide as its text.
+@interface WidePicture : NSTextAttachment { @public CGRect line; NSUInteger index; __weak NSTextContainer *box; } @end
+@implementation WidePicture
+- (CGRect)attachmentBoundsForTextContainer:(NSTextContainer *)c proposedLineFragment:(CGRect)r glyphPosition:(CGPoint)p characterIndex:(NSUInteger)i {
+  line = r; index = i; box = c;
+  return CGRectMake(0, 0, r.size.width - 2 * c.lineFragmentPadding, (r.size.width - 2 * c.lineFragmentPadding) / 2);
+}
+@end
+static void TestWidePictures(void) {
+  WidePicture *a = [WidePicture new];
+  a.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(400, 200)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.redColor setFill]; [c fillRect:CGRectMake(0, 0, 400, 200)]; }];
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithString:@"ab\n" attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:17]}];
+  [s appendAttributedString:[NSAttributedString attributedStringWithAttachment:a]];
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, 210, 400)];
+  t.attributedText = s;
+  [t layoutIfNeeded];
+  CGRect r = [t.layoutManager boundingRectForGlyphRange:NSMakeRange(3, 1) inTextContainer:t.textContainer];
+  CHECK(a->line.size.width == 210 && a->index == 3 && a->box == t.textContainer && fabs(r.size.width - 200) < 0.5 && r.size.height >= 100, "%@ %@ %lu", NSStringFromCGRect(a->line), NSStringFromCGRect(r), (unsigned long)a->index);
+  t.frame = CGRectMake(0, 0, 110, 400);
+  [t layoutIfNeeded];
+  r = [t.layoutManager boundingRectForGlyphRange:NSMakeRange(3, 1) inTextContainer:t.textContainer];
+  CHECK(fabs(r.size.width - 100) < 0.5, "%@", NSStringFromCGRect(r));
+  UILabel *l = [UILabel new];
+  l.numberOfLines = 0; l.attributedText = s;
+  CGSize z = [l sizeThatFits:CGSizeMake(120, 1000)];
+  CHECK(a->line.size.width == 120 && z.height > 75 && z.height < 95 && z.width <= 120.5, "%@", NSStringFromCGSize(z));
+  t.textContainer.exclusionPaths = @[ [UIBezierPath bezierPathWithRect:CGRectMake(80, 0, 30, 10)] ];  // lines one by one
+  [t.layoutManager ensureLayoutForTextContainer:t.textContainer];
+  CHECK(a->index == 3 && a->box == t.textContainer, "%lu", (unsigned long)a->index);
+}
 static void TestRareNames(void) {
   UIMutableApplicationShortcutItem *m = [[UIMutableApplicationShortcutItem alloc] initWithType:@"new" localizedTitle:@"New"];
   UIApplicationShortcutItem *was = [m copy];
@@ -6787,6 +6987,13 @@ static void TestRightToLeft(NSString *dir) {
   WriteOutput(out, @"store");
   gWindow.rootViewController = [[CalendarPage alloc] initWithPage:@"inline"]; SIMHostAdvance(0.5);
   WriteOutput(out, @"calendar");
+  // The Cancel button moves to the left, and the field makes room for it there.
+  UISearchBar *seeker = [[UISearchBar alloc] initWithFrame:CGRectMake(0, 100, 390, 56)];
+  [FreshRoot() addSubview:seeker];
+  seeker.showsCancelButton = YES; SIMHostAdvance(0.5);
+  UITextField *inner = seeker.searchTextField;
+  CGRect at = [inner convertRect:inner.bounds toView:seeker];
+  CHECK(fabs(CGRectGetMaxX(at) - 382) < 0.5 && at.origin.x > 60, "%@", NSStringFromCGRect(at));
   SIMHostSetRightToLeft(NO);
   FreshRoot();
 }
@@ -7256,6 +7463,10 @@ static void TestLayerContents(void) {
   CHECK(scroll.layer.sublayers[1] == bare && scroll.layer.sublayers[2] == between.layer);
   // Fonts of iOS that other fonts stand in for are found by their exact names.
   UIFont *menlo = [UIFont fontWithName:@"Menlo-Bold" size:14];
+  CHECK([[menlo fontWithSize:20].fontName isEqual:@"Menlo-Bold"] && [[menlo fontWithSize:14] isEqual:menlo]);
+  UIFontDescriptor *slanted = [menlo.fontDescriptor fontDescriptorWithSymbolicTraits:UIFontDescriptorTraitItalic];
+  CHECK(![[UIFont fontWithDescriptor:slanted size:0].fontName isEqual:@"Menlo-Bold"] && !([UIFont fontWithDescriptor:slanted size:0].fontDescriptor.symbolicTraits & UIFontDescriptorTraitBold));
+  CHECK([[UIFont fontWithDescriptor:[UIFontDescriptor fontDescriptorWithFontAttributes:menlo.fontDescriptor.fontAttributes] size:0] isEqual:menlo]);
   CHECK([menlo.fontName isEqual:@"Menlo-Bold"] && [@"iiii" sizeWithAttributes:@{NSFontAttributeName : menlo}].width == [@"WWWW" sizeWithAttributes:@{NSFontAttributeName : menlo}].width);
   CHECK([UIFont fontWithName:@"HelveticaNeue-Light" size:14] && [UIFont fontWithName:@"TimesNewRomanPSMT" size:14] && ![UIFont fontWithName:@"NoSuchFont-Bold" size:14]);
   // A variable blur is as wide as the alpha of a named sublayer says: stripes stay sharp on the left and go grey on the right.
@@ -7561,7 +7772,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -7587,6 +7798,11 @@ int main(int argc, char **argv) {
     TestDrawingState();
     TestSeparators(dir);
     TestRareNames();
+    TestFontNames();
+    TestOlderNames();
+    TestSliding();
+    TestWeeks();
+    TestWidePictures();
     TestPrinting();
     TestDocuments();
     TestTicksAndBadges(dir);

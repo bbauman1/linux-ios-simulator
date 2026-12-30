@@ -35,6 +35,27 @@ extension NSDirectionalEdgeInsets: @retroactive Equatable, @retroactive Hashable
   public static func == (a: Self, b: Self) -> Bool { a.top == b.top && a.leading == b.leading && a.bottom == b.bottom && a.trailing == b.trailing }
   public func hash(into h: inout Hasher) { for v in [top, leading, bottom, trailing] { h.combine(v) } }
 }
+extension UIFloatRange: @retroactive Equatable, @retroactive Hashable {
+  public static var zero: UIFloatRange { UIFloatRange() }
+  public static var infinite: UIFloatRange { UIFloatRange(minimum: -.infinity, maximum: .infinity) }
+  public var isInfinite: Bool { self == .infinite }
+  public static func == (a: UIFloatRange, b: UIFloatRange) -> Bool { a.minimum == b.minimum && a.maximum == b.maximum }
+  public func hash(into h: inout Hasher) { h.combine(minimum); h.combine(maximum) }
+}
+extension UIPointerAccessory { public typealias Position = UIPointerAccessoryPosition }
+extension UIPointerAccessoryPosition: @retroactive Equatable, @retroactive Hashable {
+  init(turns: CGFloat) { self.init(offset: 21, angle: turns * .pi / 4) }
+  public static var top: Self { Self(turns: 0) }
+  public static var topRight: Self { Self(turns: 1) }
+  public static var right: Self { Self(turns: 2) }
+  public static var bottomRight: Self { Self(turns: 3) }
+  public static var bottom: Self { Self(turns: 4) }
+  public static var bottomLeft: Self { Self(turns: 5) }
+  public static var left: Self { Self(turns: 6) }
+  public static var topLeft: Self { Self(turns: 7) }
+  public static func == (a: Self, b: Self) -> Bool { a.offset == b.offset && a.angle == b.angle }
+  public func hash(into h: inout Hasher) { h.combine(offset); h.combine(angle) }
+}
 extension UIOffset: @retroactive Equatable, @retroactive Hashable {
   public static var zero: UIOffset { UIOffset() }
   public static func == (a: Self, b: Self) -> Bool { a.horizontal == b.horizontal && a.vertical == b.vertical }

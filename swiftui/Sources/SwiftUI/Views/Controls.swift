@@ -78,6 +78,7 @@ private struct Switch: View {
             .overlay(alignment: isOn ? .trailing : .leading) { GlassKnob(isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: 37, height: 24).padding(2) }
             .animation(.control, value: isOn)
             .dimmedAsOne(!isEnabled)
+            .padding(.trailing, isInList ? -2 : 0)
     }
     private var plain: some View {
         Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.secondaryFill))
@@ -129,7 +130,7 @@ public struct Slider<Label: View>: View {
             if usesGlass {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Color.primary.opacity(0.1)).frame(height: 6)
-                    Capsule().fill(.tint).frame(width: x + knob / 2, height: 6)
+                    Capsule().fill(ControlTintShapeStyle()).frame(width: x + knob / 2, height: 6)
                     GlassKnob(hasShadow: true, isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: knob, height: 24).offset(x: x)
                 }
                 .frame(height: proxy.size.height)
@@ -200,11 +201,14 @@ extension Stepper where Label == Text {
 
 public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
     let value: Double?, label: Label, currentValueLabel: CurrentValueLabel
-    var progress: Progress?
+    var progress: Progress?, timer: (range: ClosedRange<Date>, countsDown: Bool)?
     @Environment(\.progressViewStyle) private var style
     init(value: Double?, total: Double, label: Label, currentValueLabel: CurrentValueLabel) { (self.value, self.label, self.currentValueLabel) = (value.map { min(max($0 / total, 0), 1) }, label, currentValueLabel) }
     public init<V: BinaryFloatingPoint>(value: V?, total: V = 1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) { self.init(value: value.map { Double($0) }, total: Double(total), label: label(), currentValueLabel: currentValueLabel()) }
     public var body: some View {
+        if let timer { TimedProgress(range: timer.range, countsDown: timer.countsDown) { shown($0) } } else { shown(value) }
+    }
+    @ViewBuilder private func shown(_ value: Double?) -> some View {
         let configuration = ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
                                                            currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : StyleContent(view: AnyView(currentValueLabel)))
         if let progress { FollowedProgress(progress: progress) } else if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
@@ -221,7 +225,7 @@ struct ProgressBody: View {
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
                         Capsule().fill(Color.fill)
-                        Capsule().fill(.tint).frame(width: proxy.size.width * (value ?? 0))
+                        Capsule().fill(ControlTintShapeStyle()).frame(width: proxy.size.width * (value ?? 0))
                     }
                 }
                 .frame(height: 4)
@@ -235,6 +239,34 @@ struct ProgressBody: View {
                 configuration.label
             }
         }
+    }
+}
+/// The progress through a range of time.
+struct TimedProgress<Content: View>: View {
+    let range: ClosedRange<Date>, countsDown: Bool, content: (Double) -> Content
+    var body: some View {
+        TimelineView(.periodic(from: range.lowerBound, by: 0.25)) { context in
+            let whole = range.upperBound.timeIntervalSince(range.lowerBound), done = whole > 0 ? min(max(context.date.timeIntervalSince(range.lowerBound) / whole, 0), 1) : 1
+            content(countsDown ? 1 - done : done)
+        }
+    }
+}
+extension ProgressView where Label == EmptyView, CurrentValueLabel == EmptyView {
+    public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true) {
+        self.init(value: 0, total: 1, label: EmptyView(), currentValueLabel: EmptyView())
+        timer = (timerInterval, countsDown)
+    }
+}
+extension ProgressView where CurrentValueLabel == EmptyView {
+    public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true, @ViewBuilder label: () -> Label) {
+        self.init(value: 0, total: 1, label: label(), currentValueLabel: EmptyView())
+        timer = (timerInterval, countsDown)
+    }
+}
+extension ProgressView {
+    public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) {
+        self.init(value: 0, total: 1, label: label(), currentValueLabel: currentValueLabel())
+        timer = (timerInterval, countsDown)
     }
 }
 extension ProgressView where CurrentValueLabel == EmptyView {
@@ -287,6 +319,10 @@ public enum _TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder
 struct TextInputField: View, PrimitiveView {
     typealias Body = Never
     let prompt: Text, text: Binding<String>, isSecure: Bool, isMultiline: Bool
+    /// How the text looks, for editors of attributed text.
+    var styled: AttributedString?
+    /// An editor takes taps in all of its height.
+    var minHeight: CGFloat?
     func makeNode(_ context: NodeContext) -> Node { TextInputNode(context) }
 }
 struct TextFieldBody: View {
@@ -363,8 +399,8 @@ final class TextInputNode: EvaluatingNode {
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
-        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView(Text(verbatim: shown).environment(\.avoidsOrphans, false))
-        child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, alignment: .leading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
+        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView((field.styled.map { Text(shown == string ? $0 : $0 + AttributedString("\u{200B}")) } ?? Text(verbatim: shown)).environment(\.avoidsOrphans, false))
+        child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: .topLeading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
                 guard let self, isMounted, env.focusBinding?.wrappedValue == wantsFocus else { return }
@@ -440,11 +476,15 @@ extension TextField {
 public struct TextEditor: View {
     @Binding var text: String
     @Environment(\.hidesScrollBackground) private var isBare
-    var selection: Binding<TextSelection?>?
+    var selection: Binding<TextSelection?>?, styled: AttributedString?
     public init(text: Binding<String>) { _text = text }
+    public init(text: Binding<AttributedString>, selection: Binding<AttributedTextSelection>? = nil) {
+        let memory = StyledEditing(text: text, selection: selection)
+        (_text, self.selection, styled) = (memory.string, memory.range, text.wrappedValue)
+    }
     public init(text: Binding<String>, selection: Binding<TextSelection?>) { _text = text; self.selection = selection }
     public var body: some View {
-        ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: false, isMultiline: true).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) }
+        GeometryReader { proxy in ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: false, isMultiline: true, styled: styled, minHeight: max(0, proxy.size.height - 16)).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) } }
             .background(isBare ? Color.clear : Color.systemBackground)
             .environment(\.fieldSelection, selection)
     }
@@ -501,7 +541,7 @@ extension SecureField where Label == Text {
 
 // MARK: - Picker
 
-public enum _PickerStyleKind: Sendable { case automatic, menu, segmented, inline, wheel }
+public enum _PickerStyleKind: Sendable { case automatic, menu, segmented, inline, wheel, navigationLink, palette }
 private struct PickerStyleKey: EnvironmentKey { static var defaultValue: _PickerStyleKind { .automatic } }
 extension EnvironmentValues { var pickerStyle: _PickerStyleKind { get { self[PickerStyleKey.self] } set { self[PickerStyleKey.self] = newValue } } }
 
@@ -513,6 +553,7 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
     private var isDark: Bool { scheme == .dark }
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
+    @Environment(\.areControlsDimmed) private var areControlsDimmed
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.buttonStyle) private var buttonStyle
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -525,28 +566,28 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
         if let value = child.traits.tag?.base as? Selection { selection = value }
     }
     public var body: some View {
-        if isInMenu { options } else { control }
+        if isInMenu, style == .palette { MenuColumns(content: options) } else if isInMenu { options } else { control }
     }
     /// The choices as menu rows.
-    private var options: some View {
+    fileprivate var options: some View {
         let selection = selection
         return ChildrenReader(content) { children in
             ForEach(children) { child in Button { choose(child) } label: { child }.trait { $0.menu.isChecked = child.traits.tag == AnyHashable(selection) || child.traits.tag == AnyHashable(Optional(selection)) } }
         }
     }
     /// Next to glass, a grey button with the choice has black text.
-    private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
+    private var menuColor: AnyShapeStyle { isInList ? AnyShapeStyle(usesGlass && areControlsDimmed ? Color.tertiary : Color.secondary) : usesGlass && buttonStyle?.isBordered == true ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()) }
     @ViewBuilder private var control: some View {
         let selection = selection
         // Segments keep one text size at every Dynamic Type setting.
-        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
+        ChildrenReader(content.transformEnvironment(\.font) { if style == .segmented || style == .palette { $0 = usesGlass ? .system(size: 13, weight: .medium) : .system(size: 13) } }
             .foregroundStyle(style == .automatic || style == .menu ? menuColor : AnyShapeStyle(Color.primary))) { children in
             switch style {
-            case .segmented where usesGlass:
+            case .segmented where usesGlass, .palette where usesGlass:
                 GlassSegments(children: Array(children), current: children.firstIndex(where: matches)) { choose(children[$0]) }
                     .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
                     .padding(.vertical, isInList ? -0.5 : 0)
-            case .segmented:
+            case .segmented, .palette:
                 ChildrenReader(content.environment(\.font, .system(size: 13, weight: .semibold))) { selectedForms in
                 let current = children.firstIndex { $0.traits.tag == AnyHashable(selection) }
                 HStack(spacing: 1) {
@@ -577,6 +618,10 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
             case .wheel:
                 WheelColumn(range: 0..<children.count, selection: Binding(get: { children.firstIndex(where: matches) ?? 0 }, set: { if children.indices.contains($0) { choose(children[$0]) } })) { children[$0] }
                     .frame(maxWidth: .infinity).wheelBand().wheelPicker()
+            case .navigationLink:
+                NavigationLink { PickerScreen(selection: $selection, title: label, content: content) } label: {
+                    LabeledRow(title: label, control: ForEach(children.filter(matches)) { $0 }.foregroundStyle(Color.secondary))
+                }
             case .automatic, .menu:
                     // Outside lists the button stands alone.
                     LabeledRow(title: label, hidesTitle: !isInList, control: Button { isOpen = true } label: {
@@ -591,6 +636,29 @@ public struct Picker<Label: View, Selection: Hashable, Content: View>: View {
                     .menu(isPresented: $isOpen, anchor: anchor) { options })
             }
         }
+    }
+}
+/// The choices of a picker with the navigation link style.
+private struct PickerScreen<Label: View, Selection: Hashable, Content: View>: View {
+    @Binding var selection: Selection
+    let title: Label, content: Content
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        let selected = selection
+        List {
+            ChildrenReader(content) { children in
+                ForEach(children) { child in
+                    let isChosen = child.traits.tag == AnyHashable(selected) || child.traits.tag == AnyHashable(Optional(selected))
+                    Button { if let value = child.traits.tag?.base as? Selection { selection = value }; dismiss() } label: {
+                        HStack { child; Spacer(); if isChosen { Image(systemName: "checkmark").fontWeight(.semibold).foregroundStyle(.tint).accessibilityHidden(true) } }.contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(isChosen ? .isSelected : [])
+                }
+            }
+        }
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { ToolbarItem(placement: .principal) { title.font(.headline) } }
     }
 }
 extension Picker where Label == Text {

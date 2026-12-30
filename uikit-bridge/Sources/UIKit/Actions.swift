@@ -114,7 +114,24 @@ extension _SIMObject {
     public class func responds(to s: Selector!) -> Bool { so_responds(_class(self), s.p) }
     public class func instancesRespond(to s: Selector!) -> Bool { so_instances_respond(_class(self), s.p) }
 }
+extension NSObjectProtocol where Self: NSObject {
+    /// For UIKit's objects, such as layers, which keep any value under any name. The app's own classes can't look up a property by name.
+    public func setValue(_ value: Any?, forKey key: String) {
+        guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(key)\" by its name here") }
+        _perform(self, Selector("setValue:forKey:"), [value, key])
+    }
+    public func value(forKey key: String) -> Any? {
+        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
+        let s = Selector("valueForKey:"), p = _object(self)
+        return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key)))
+    }
+}
 extension NSObject {
+    /// The app's own classes have no table of their class methods, so only UIKit's can be called like this.
+    @discardableResult public class func perform(_ s: Selector!, with a: Any!) -> Unmanaged<AnyObject>! {
+        guard let type = self as? _SIMObject.Type, type.responds(to: s) else { fatalError("\(self) has no class method \(s.description) that can be called by name") }
+        return _result(_fromAny(unsafeBitCast(_metaFramework(_class(type), s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(_class(type), s.p, _any(a))))
+    }
     public class func cancelPreviousPerformRequests(withTarget target: Any) { _Delayed.cancel { $0.target === target as AnyObject } }
     public class func cancelPreviousPerformRequests(withTarget target: Any, selector: Selector, object: Any?) { _Delayed.cancel { $0.target === target as AnyObject && $0.selector == selector } }
 }
