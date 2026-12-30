@@ -26,6 +26,9 @@ public enum UITraitUserInterfaceIdiom: UITraitDefinition, _SystemTrait { public 
 public enum UITraitDisplayGamut: UITraitDefinition, _SystemTrait { public static var defaultValue: UIDisplayGamut { .unspecified }; static var _key: String { "displayGamut" } }
 public enum UITraitLegibilityWeight: UITraitDefinition, _SystemTrait { public static var defaultValue: UILegibilityWeight { .unspecified }; static var _key: String { "legibilityWeight" } }
 public enum UITraitAccessibilityContrast: UITraitDefinition, _SystemTrait { public static var defaultValue: UIAccessibilityContrast { .unspecified }; static var _key: String { "accessibilityContrast" } }
+public enum UITraitForceTouchCapability: UITraitDefinition, _SystemTrait { public static var defaultValue: UIForceTouchCapability { .unknown }; static var _key: String { "forceTouchCapability" } }
+public enum UITraitActiveAppearance: UITraitDefinition, _SystemTrait { public static var defaultValue: UIUserInterfaceActiveAppearance { .unspecified }; static var _key: String { "activeAppearance" } }
+public enum UITraitSceneCaptureState: UITraitDefinition, _SystemTrait { public static var defaultValue: UISceneCaptureState { .unspecified }; static var _key: String { "sceneCaptureState" } }
 
 private func _key(_ t: any UITraitDefinition.Type) -> String { (t as? any _SystemTrait.Type)?._key ?? t.identifier }
 private func _keys(_ traits: [UITrait]) -> [String] { traits.map(_key) }
@@ -95,7 +98,9 @@ extension UITraitCollection {
     private static let paths: [String: AnyKeyPath] = [
         "userInterfaceStyle": \UITraitCollection.userInterfaceStyle, "userInterfaceLevel": \UITraitCollection.userInterfaceLevel, "horizontalSizeClass": \UITraitCollection.horizontalSizeClass,
         "verticalSizeClass": \UITraitCollection.verticalSizeClass, "displayScale": \UITraitCollection.displayScale, "layoutDirection": \UITraitCollection.layoutDirection,
-        "accessibilityContrast": \UITraitCollection.accessibilityContrast, "legibilityWeight": \UITraitCollection.legibilityWeight, "preferredContentSizeCategory": \UITraitCollection.preferredContentSizeCategory]
+        "accessibilityContrast": \UITraitCollection.accessibilityContrast, "legibilityWeight": \UITraitCollection.legibilityWeight, "preferredContentSizeCategory": \UITraitCollection.preferredContentSizeCategory,
+        "userInterfaceIdiom": \UITraitCollection.userInterfaceIdiom, "displayGamut": \UITraitCollection.displayGamut, "forceTouchCapability": \UITraitCollection.forceTouchCapability,
+        "activeAppearance": \UITraitCollection.activeAppearance, "sceneCaptureState": \UITraitCollection.sceneCaptureState]
     public subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value {
         if let s = trait as? any _SystemTrait.Type { return self[keyPath: Self.paths[s._key]!] as! T.Value }
         return _TraitValues.value(simValue(trait.identifier)) ?? trait.defaultValue

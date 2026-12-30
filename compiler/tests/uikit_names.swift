@@ -40,6 +40,11 @@ final class FollowingView: UIView, UIContentView {
   init(_ c: Following) { configuration = c; super.init(frame: .zero) }
   required init?(coder: NSCoder) { nil }
 }
+final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
+  func searchTextField(_ searchTextField: UISearchTextField, didSelect suggestion: any UISearchSuggestion) {}
+  func tableView(_ tableView: UITableView, didUpdateFocusIn context: UITableViewFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) { _ = context.nextFocusedIndexPath }
+}
+@MainActor func paint(_ r: UIGraphicsRenderer) -> CGFloat { r.format.bounds.width }
 final class Box { var n = 0 }
 let item = UIDragItem(itemProvider: NSItemProvider(object: "hi" as NSString))
 check(item.itemProvider.canLoadObject(ofClass: NSString.self), "provider")
@@ -94,5 +99,13 @@ head.configurationUpdateHandler = { view, state in calls += state.isPinned ? 0 :
 head.layoutIfNeeded(); check(calls == 1, "header updates")
 var tinted = UIBackgroundConfiguration.clear(); tinted.backgroundColorTransformer = .init { _ in .green }
 check(tinted.resolvedBackgroundColor(for: .red) == .green, "background transformer")
+check(MainActor.assumeIsolated { paint(UIGraphicsImageRenderer(bounds: CGRect(x: 0, y: 0, width: 4, height: 4))) } >= 0 && UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).allowsImageOutput, "common names")
+let marks: [NSAttributedString.Key: Any] = [.textHighlightStyle: NSAttributedString.TextHighlightStyle.default, .textHighlightColorScheme: NSAttributedString.TextHighlightColorScheme.pink]
+let page = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 20)).image { c in
+  c.fill(CGRect(x: 0, y: 0, width: 1, height: 1), blendMode: .normal); NSAttributedString(string: "     x", attributes: marks).draw(at: .zero)
+}
+check(page.size.width == 40 && UITraitCollection.current.activeAppearance == .active, "common names")
+let grows = UIImageView(); grows.adjustsImageSizeForAccessibilityContentSizeCategory = true
+check(grows.adjustsImageSizeForAccessibilityContentSizeCategory, "common names")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)

@@ -25,6 +25,11 @@ final class FollowingView: UIView, UIContentView {
   init(_ c: Following) { configuration = c; super.init(frame: .zero) }
   required init?(coder: NSCoder) { nil }
 }
+final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
+  func searchTextField(_ searchTextField: UISearchTextField, didSelect suggestion: any UISearchSuggestion) {}
+  func tableView(_ tableView: UITableView, didUpdateFocusIn context: UITableViewFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) { _ = context.nextFocusedIndexPath }
+}
+@MainActor func paint(_ r: UIGraphicsRenderer) -> CGFloat { r.format.bounds.width }
 @main struct Main {
   @MainActor static func main() {
     var bad = 0
@@ -95,6 +100,15 @@ final class FollowingView: UIView, UIContentView {
     head.layoutIfNeeded(); check(calls == 1)
     var tinted = UIBackgroundConfiguration.clear(); tinted.backgroundColorTransformer = .init { _ in .green }
     check(tinted.resolvedBackgroundColor(for: .red) == .green)
+    check(paint(UIGraphicsImageRenderer(bounds: CGRect(x: 0, y: 0, width: 4, height: 4))) >= 0 && UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).allowsImageOutput)
+    let marks: [NSAttributedString.Key: Any] = [.textHighlightStyle: NSAttributedString.TextHighlightStyle.default, .textHighlightColorScheme: NSAttributedString.TextHighlightColorScheme.pink]
+    let page = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 20)).image { c in
+      c.fill(CGRect(x: 0, y: 0, width: 1, height: 1), blendMode: .normal); NSAttributedString(string: "     x", attributes: marks).draw(at: .zero)
+    }
+    check(page.size.width == 40 && UITraitCollection.current.activeAppearance == .active)
+    let grows = UIImageView(); grows.adjustsImageSizeForAccessibilityContentSizeCategory = true
+    check(grows.adjustsImageSizeForAccessibilityContentSizeCategory)
+    check(UITraitCollection.current[UITraitActiveAppearance.self] == .active)
     print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
     exit(bad == 0 ? 0 : 1)
   }

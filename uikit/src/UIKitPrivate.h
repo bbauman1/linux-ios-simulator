@@ -369,6 +369,16 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (CGFloat)simHeightForWidth:(CGFloat)w;
 @end
 /// Fills `into` with whatever the configuration makes, reusing `old` when it can.
+@interface UIGraphicsRendererFormat ()
+@property(nonatomic) CGRect bounds;
+@end
+@interface UIGraphicsRendererContext ()
+@property(nonatomic) UIGraphicsRendererFormat *format;
+@end
+@interface UIGraphicsRenderer ()
+@property(nonatomic) UIGraphicsRendererFormat *format;
+@end
+UIColor *SIMHighlightColor(NSDictionary *attributes);
 /// The content for a cell's state, for content that follows it.
 id SIMUpdatedContent(id configuration, id state);
 /// The view that draws a cell's background, nil for no configuration. Goes behind everything else in `into`.

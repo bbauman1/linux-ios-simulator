@@ -1676,6 +1676,34 @@ static void TestCellStates(NSString *dir) {
   [root addSubview:h]; SIMHostAdvance(0.05);
   CHECK(heads == 1 && h.backgroundConfiguration, "%d", heads);
 }
+// Base classes of renderers, highlighted text, and pictures that grow with the text.
+@interface Seeker : NSObject <UISearchTextFieldDelegate>
+@end
+@implementation Seeker
+@end
+static void TestCommonNames(void) {
+  UIGraphicsRenderer *r = [[UIGraphicsImageRenderer alloc] initWithBounds:CGRectMake(5, 5, 4, 4)];
+  CHECK(r.allowsImageOutput && [r.format isKindOfClass:[UIGraphicsRendererFormat class]]);
+  UIImage *i = [(UIGraphicsImageRenderer *)r imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.redColor setFill]; [c fillRect:c.format.bounds];
+    [UIColor.whiteColor setFill]; [c fillRect:CGRectMake(5, 5, 2, 2) blendMode:kCGBlendModeClear];
+  }];
+  CHECK(PixelAt(i, 1, 1, 3) == 0 && PixelAt(i, 10, 10, 0) == 1 && PixelAt(i, 10, 10, 3) == 1);
+  UIGraphicsPDFRenderer *pdf = [[UIGraphicsPDFRenderer alloc] initWithBounds:CGRectMake(0, 0, 50, 60)];
+  __block CGRect page = CGRectZero;
+  NSData *d = [pdf PDFDataWithActions:^(UIGraphicsPDFRendererContext *c) { [c beginPage]; [c fillRect:CGRectMake(0, 0, 9, 9)]; page = c.format.bounds; }];
+  CHECK(d.length > 100 && page.size.height == 60 && !pdf.allowsImageOutput);
+  UIImage *(^draw)(NSDictionary *) = ^(NSDictionary *a) {
+    return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 20)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [@"     x" drawAtPoint:CGPointZero withAttributes:a]; }];
+  };
+  UIImage *plain = draw(@{}), *marked = draw(@{ NSTextHighlightStyleAttributeName: NSTextHighlightStyleDefault, NSTextHighlightColorSchemeAttributeName: NSTextHighlightColorSchemePink });
+  CHECK(PixelAt(plain, 6, 15, 3) == 0 && PixelAt(marked, 6, 15, 3) > 0.2 && PixelAt(marked, 6, 15, 0) > PixelAt(marked, 6, 15, 1));
+  CHECK(UITraitCollection.currentTraitCollection.activeAppearance == UIUserInterfaceActiveAppearanceActive);
+  UIImageView *v = [[UIImageView alloc] initWithImage:i];
+  CGFloat was = v.intrinsicContentSize.width;
+  v.adjustsImageSizeForAccessibilityContentSizeCategory = YES;
+  NEAR(v.intrinsicContentSize.width, was, 0.01);  // only at the accessibility sizes
+}
 static void TestGeometryText(void) {
   CHECK(CGRectEqualToRect(CGRectFromString(NSStringFromCGRect(CGRectMake(1, 2.5, -3, 4))), CGRectMake(1, 2.5, -3, 4)));
   CHECK(CGPointEqualToPoint(CGPointFromString(@"{7,8}"), CGPointMake(7, 8)) && CGSizeEqualToSize(CGSizeFromString(@"nonsense"), CGSizeZero));
@@ -7273,6 +7301,7 @@ int main(int argc, char **argv) {
       TestStore(dir); TestLiquidLens(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
+    TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);

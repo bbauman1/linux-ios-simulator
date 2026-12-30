@@ -1,6 +1,7 @@
 // Small names that apps use now and then.
 #import "UIKitPrivate.h"
 #import <UIKit/UIMoreNames.h>
+#import <objc/runtime.h>
 extern NSString *SIMPhotosFolder(void);
 
 NSString *NSStringFromCGVector(CGVector v) { return [NSString stringWithFormat:@"{%.17g, %.17g}", v.dx, v.dy]; }
@@ -121,3 +122,33 @@ void UISaveVideoAtPathToSavedPhotosAlbum(NSString *from, id target, SEL done, vo
   if (!target || !done) return;
   dispatch_async(dispatch_get_main_queue(), ^{ ((void (*)(id, SEL, NSString *, NSError *, void *))[target methodForSelector:done])(target, done, from, error, context); });
 }
+
+#pragma mark Highlighted text
+NSTextHighlightStyle const NSTextHighlightStyleDefault = @"NSTextHighlightStyleDefault";
+NSTextHighlightColorScheme const NSTextHighlightColorSchemeDefault = @"NSTextHighlightColorSchemeDefault", NSTextHighlightColorSchemePurple = @"NSTextHighlightColorSchemePurple",
+    NSTextHighlightColorSchemePink = @"NSTextHighlightColorSchemePink", NSTextHighlightColorSchemeOrange = @"NSTextHighlightColorSchemeOrange",
+    NSTextHighlightColorSchemeMint = @"NSTextHighlightColorSchemeMint", NSTextHighlightColorSchemeBlue = @"NSTextHighlightColorSchemeBlue";
+NSAttributedStringKey const NSTextHighlightStyleAttributeName = @"NSTextHighlightStyle", NSTextHighlightColorSchemeAttributeName = @"NSTextHighlightColorScheme";
+UIColor *SIMHighlightColor(NSDictionary *a) {
+  if (!a[NSTextHighlightStyleAttributeName]) return nil;
+  NSString *s = a[NSTextHighlightColorSchemeAttributeName];
+  UIColor *c = [s isEqual:NSTextHighlightColorSchemePurple] ? UIColor.systemPurpleColor : [s isEqual:NSTextHighlightColorSchemePink] ? UIColor.systemPinkColor
+      : [s isEqual:NSTextHighlightColorSchemeOrange] ? UIColor.systemOrangeColor : [s isEqual:NSTextHighlightColorSchemeMint] ? UIColor.systemMintColor
+      : [s isEqual:NSTextHighlightColorSchemeBlue] ? UIColor.systemBlueColor : UIApplication.sharedApplication.keyWindow.tintColor ?: UIColor.systemBlueColor;
+  return [[c resolvedColorWithTraitCollection:UITraitCollection.currentTraitCollection] colorWithAlphaComponent:0.25];
+}
+
+#pragma mark Traits, focus, large text
+@implementation UITraitCollection (UIMoreTraits)
+- (UIUserInterfaceActiveAppearance)activeAppearance { return UIUserInterfaceActiveAppearanceActive; }
+- (UISceneCaptureState)sceneCaptureState { return UISceneCaptureStateInactive; }
+@end
+@implementation UITableViewFocusUpdateContext
+@end
+@implementation UICollectionViewFocusUpdateContext
+@end
+@implementation UIImageView (UIAccessibilityContentSizeCategoryImageAdjusting)
+static char kGrows;
+- (BOOL)adjustsImageSizeForAccessibilityContentSizeCategory { return [objc_getAssociatedObject(self, &kGrows) boolValue]; }
+- (void)setAdjustsImageSizeForAccessibilityContentSizeCategory:(BOOL)a { objc_setAssociatedObject(self, &kGrows, @(a), OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self invalidateIntrinsicContentSize]; }
+@end

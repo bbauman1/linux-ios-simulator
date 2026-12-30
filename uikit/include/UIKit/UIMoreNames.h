@@ -1,5 +1,6 @@
 #pragma once
 #import <UIKit/UIActivityViewController.h>
+#import <UIKit/UIFocus.h>
 #import <UIKit/UIGeometry.h>
 #import <UIKit/UIOrientation.h>
 #import <UIKit/UISearchController.h>
@@ -71,12 +72,72 @@ typedef NSString *NSTextEffectStyle NS_TYPED_ENUM;
 UIKIT_EXTERN NSTextEffectStyle const NSTextEffectLetterpressStyle;
 typedef NS_ENUM(NSInteger, NSWritingDirectionFormatType) { NSWritingDirectionEmbedding = 0 << 1, NSWritingDirectionOverride = 1 << 1 };
 
+/// Marked text. The scheme chooses the colour, the app's tint without one. The looks are from memory of iOS.
+typedef NSString *NSTextHighlightStyle NS_TYPED_ENUM;
+UIKIT_EXTERN NSTextHighlightStyle const NSTextHighlightStyleDefault;
+typedef NSString *NSTextHighlightColorScheme NS_TYPED_ENUM;
+UIKIT_EXTERN NSTextHighlightColorScheme const NSTextHighlightColorSchemeDefault, NSTextHighlightColorSchemePurple, NSTextHighlightColorSchemePink,
+    NSTextHighlightColorSchemeOrange, NSTextHighlightColorSchemeMint, NSTextHighlightColorSchemeBlue;
+UIKIT_EXTERN NSAttributedStringKey const NSTextHighlightStyleAttributeName;
+UIKIT_EXTERN NSAttributedStringKey const NSTextHighlightColorSchemeAttributeName;
+typedef NSString *NSDataAssetName;
+typedef NSDictionary<NSAttributedStringKey, id> *_Nonnull (^UITextAttributesConversionHandler)(NSDictionary<NSAttributedStringKey, id> *_Nonnull);
+
+#pragma mark Search fields
+@class NSItemProvider;
+@protocol UISearchTextFieldDelegate <UITextFieldDelegate>
+@optional
+- (NSItemProvider *)searchTextField:(UISearchTextField *)searchTextField itemProviderForCopyingToken:(UISearchToken *)token;
+- (void)searchTextField:(UISearchTextField *)searchTextField didSelectSuggestion:(id<UISearchSuggestion>)suggestion;
+@end
+
+#pragma mark Traits
+typedef void (^UITraitMutations)(id<UIMutableTraits> mutableTraits) NS_SWIFT_UNAVAILABLE("Swift closures take an inout value");
+typedef NS_ENUM(NSInteger, UIUserInterfaceActiveAppearance) { UIUserInterfaceActiveAppearanceUnspecified = -1, UIUserInterfaceActiveAppearanceInactive, UIUserInterfaceActiveAppearanceActive };
+typedef NS_ENUM(NSInteger, UISceneCaptureState) { UISceneCaptureStateUnspecified = -1, UISceneCaptureStateInactive, UISceneCaptureStateActive };
+@interface UITraitCollection (UIMoreTraits)
+/// Always active, and never captured.
+@property(nonatomic, readonly) UIUserInterfaceActiveAppearance activeAppearance;
+@property(nonatomic, readonly) UISceneCaptureState sceneCaptureState;
+@end
+@interface UITraitForceTouchCapability : NSObject <UITraitDefinition>
+@end
+@interface UITraitActiveAppearance : NSObject <UITraitDefinition>
+@end
+@interface UITraitSceneCaptureState : NSObject <UITraitDefinition>
+@end
+
+#pragma mark Focus
+/// On a phone without a keyboard nothing has focus, so none of these are asked.
+@protocol UIFocusItem <UIFocusEnvironment>
+@property(nonatomic, readonly) BOOL canBecomeFocused;
+@property(nonatomic, readonly) CGRect frame;
+@optional
+@property(nonatomic, readonly) BOOL isTransparentFocusItem;
+@end
+@interface UITableViewFocusUpdateContext : UIFocusUpdateContext
+@property(nonatomic, strong, readonly, nullable) NSIndexPath *previouslyFocusedIndexPath, *nextFocusedIndexPath;
+@end
+@interface UICollectionViewFocusUpdateContext : UIFocusUpdateContext
+@property(nonatomic, strong, readonly, nullable) NSIndexPath *previouslyFocusedIndexPath, *nextFocusedIndexPath;
+@end
+
+#pragma mark Large text
+/// Pictures that grow with the text once it has one of the accessibility sizes.
+@protocol UIAccessibilityContentSizeCategoryImageAdjusting <NSObject>
+@property(nonatomic) BOOL adjustsImageSizeForAccessibilityContentSizeCategory;
+@end
+@interface UIImageView (UIAccessibilityContentSizeCategoryImageAdjusting) <UIAccessibilityContentSizeCategoryImageAdjusting>
+@property(nonatomic) BOOL adjustsImageSizeForAccessibilityContentSizeCategory;
+@end
+
 #pragma mark Colours of configurations
 /// Gray, the tint colour in place of any colour, and a colour as it is for a configuration that is not selected.
 UIKIT_EXTERN UIConfigurationColorTransformer const UIConfigurationColorTransformerGrayscale NS_REFINED_FOR_SWIFT;
 UIKIT_EXTERN UIConfigurationColorTransformer const UIConfigurationColorTransformerPreferredTint NS_REFINED_FOR_SWIFT;
 UIKIT_EXTERN UIConfigurationColorTransformer const UIConfigurationColorTransformerMonochromeTint NS_REFINED_FOR_SWIFT;
 typedef void (^UICollectionViewCellConfigurationUpdateHandler)(__kindof UICollectionViewCell *cell, UICellConfigurationState *state);
+typedef void (^UITableViewHeaderFooterViewConfigurationUpdateHandler)(__kindof UITableViewHeaderFooterView *headerFooterView, UIViewConfigurationState *state);
 typedef void (^UITableViewCellConfigurationUpdateHandler)(__kindof UITableViewCell *cell, UICellConfigurationState *state);
 
 #pragma mark Videos

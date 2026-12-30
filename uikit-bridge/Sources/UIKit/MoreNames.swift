@@ -45,6 +45,24 @@ extension NSAttributedString {
         public init(_ rawValue: String) { self.rawValue = rawValue }
         public static let letterpressStyle = TextEffectStyle("_UIKitNewLetterpressStyle")
     }
+    /// Text on a coloured ground. The values are for `.textHighlightStyle` and `.textHighlightColorScheme`.
+    public struct TextHighlightStyle: RawRepresentable, Hashable, Sendable {
+        public let rawValue: String
+        public init(rawValue: String) { self.rawValue = rawValue }
+        public init(_ rawValue: String) { self.rawValue = rawValue }
+        public static let `default` = TextHighlightStyle("NSTextHighlightStyleDefault")
+    }
+    public struct TextHighlightColorScheme: RawRepresentable, Hashable, Sendable {
+        public let rawValue: String
+        public init(rawValue: String) { self.rawValue = rawValue }
+        public init(_ rawValue: String) { self.rawValue = rawValue }
+        public static let `default` = TextHighlightColorScheme("NSTextHighlightColorSchemeDefault")
+        public static let purple = TextHighlightColorScheme("NSTextHighlightColorSchemePurple")
+        public static let pink = TextHighlightColorScheme("NSTextHighlightColorSchemePink")
+        public static let orange = TextHighlightColorScheme("NSTextHighlightColorSchemeOrange")
+        public static let mint = TextHighlightColorScheme("NSTextHighlightColorSchemeMint")
+        public static let blue = TextHighlightColorScheme("NSTextHighlightColorSchemeBlue")
+    }
 }
 extension UIConfigurationColorTransformer {
     public static let grayscale = UIConfigurationColorTransformer { color in

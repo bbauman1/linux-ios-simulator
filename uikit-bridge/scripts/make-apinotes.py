@@ -72,6 +72,7 @@ UISystemAnimation UIView.SystemAnimation
 UIFontWidth UIFont.Width
 UITextContentType UITextContentType
 UIGraphicsImageRendererContext UIGraphicsImageRendererContext
+UISceneCaptureState UISceneCaptureState
 UINibOptionsKey UINib.OptionsKey
 UIImageSymbolConfiguration UIImage.SymbolConfiguration
 UIImageConfiguration UIImage.Configuration

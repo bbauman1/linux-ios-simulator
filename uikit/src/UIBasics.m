@@ -267,7 +267,7 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
     UIFont *font = d[NSFontAttributeName];
     if (font) a.font = font.srFont;
     if (!i) gap = font.simLineGap;
-    UIColor *fg = d[NSForegroundColorAttributeName], *bg = d[NSBackgroundColorAttributeName];
+    UIColor *fg = d[NSForegroundColorAttributeName], *bg = d[NSBackgroundColorAttributeName] ?: SIMHighlightColor(d);
     if (fg) a.color = SIMColor(fg.CGColor);
     if (bg) a.background = SIMColor(bg.CGColor);
     a.kern = [d[NSKernAttributeName] ?: d[NSTrackingAttributeName] doubleValue];
