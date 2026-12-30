@@ -55,7 +55,7 @@ struct Film: Sendable {
   func picture(_ v: View, at t: Double) -> CGImage? {
     let (w, h) = v.size
     guard let (p, out) = Media.start("ffmpeg", arguments(v, at: t) + ["-frames:v", "1", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    let data = out.readDataToEndOfFile(); p.finish()
     return Media.image(data, w, h)
   }
 }

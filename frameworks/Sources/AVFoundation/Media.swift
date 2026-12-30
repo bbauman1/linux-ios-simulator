@@ -35,7 +35,7 @@ enum Media {
   }
   static func probe(_ url: URL) -> Probe? {
     guard let (p, out) = start("ffprobe", ["-v", "error", "-of", "json", "-show_format", "-show_streams"] + source(url)) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    let data = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0, let all = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let streams = all["streams"] as? [[String: Any]] else { return nil }
     func number(_ v: Any?) -> Double { (v as? String).flatMap(Double.init) ?? (v as? NSNumber)?.doubleValue ?? 0 }
     var r = Probe()
@@ -75,7 +75,7 @@ enum Media {
   /// One frame as a picture in sRGB
   static func frame(_ url: URL, at seconds: Double, _ w: Int, _ h: Int, _ colors: VideoColors) -> CGImage? {
     guard let (p, out) = start("ffmpeg", ["-v", "error", "-ss", String(max(0, seconds))] + source(url) + ["-frames:v", "1", "-an", "-vf", "scale=\(w):\(h)" + colors.scale(), "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { return nil }
-    var data = out.readDataToEndOfFile(); p.waitUntilExit()
+    var data = out.readDataToEndOfFile(); p.finish()
     guard data.count == w * h * 4 else { return nil }
     data.withUnsafeMutableBytes { colors.toSRGB($0.baseAddress!.assumingMemoryBound(to: UInt8.self), count: w * h, red: 0, blue: 2) }
     return image(data, w, h)
@@ -155,4 +155,13 @@ final class Belt<T>: @unchecked Sendable {
   }
   func end() { lock.withLock { over = true; lock.broadcast() } }
   func stop() { lock.withLock { off = true; waiting = []; lock.broadcast() } }
+}
+
+extension Process {
+  // Waits for the end without running this thread's run loop. Foundation's waitUntilExit() runs it,
+  // so on the main thread a page could be laid out again in the middle of its own layout.
+  func finish() {
+    var pause: UInt32 = 100
+    while isRunning { usleep(pause); pause = min(pause * 2, 4000) }
+  }
 }

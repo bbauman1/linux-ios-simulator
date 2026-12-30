@@ -422,7 +422,7 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
       if shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
       a += ["-f", type == .mov ? "mov" : "mp4", "file:" + to.path]
       guard let (p, out) = Media.start("ffmpeg", a) else { throw AVError(.encoderNotFound) }
-      process = p; _ = out.readDataToEndOfFile(); p.waitUntilExit()
+      process = p; _ = out.readDataToEndOfFile(); p.finish()
       if status == .cancelled { try? FileManager.default.removeItem(at: to); throw AVError(.operationCancelled) }
       guard p.terminationStatus == 0 else { try? FileManager.default.removeItem(at: to); throw AVError(.exportFailed) }
       progress = 1; status = .completed
@@ -493,13 +493,13 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
       if status == .cancelled { made.stop() } else { made.end() }
       if pipe >= 0 { if status == .cancelled { shutdown(pipe, Int32(SHUT_RDWR)) }; sending.wait(); shutdown(pipe, Int32(SHUT_WR)) }
       ok = ok && !made.stopped
-      if let (p, out) = encoder { _ = out.readDataToEndOfFile(); p.waitUntilExit(); ok = ok && p.terminationStatus == 0 } else { ok = false }
+      if let (p, out) = encoder { _ = out.readDataToEndOfFile(); p.finish(); ok = ok && p.terminationStatus == 0 } else { ok = false }
       if status == .cancelled { throw AVError(.operationCancelled) }
       guard ok else { throw AVError(.exportFailed) }
       progress = 1; status = .completed
     } catch {
       made.stop(); if pipe >= 0 { shutdown(pipe, Int32(SHUT_RDWR)); sending.wait(); close(pipe); pipe = -1 }
-      encoder?.0.terminate(); encoder?.0.waitUntilExit()
+      encoder?.0.terminate(); encoder?.0.finish()
       if encoder != nil { try? FileManager.default.removeItem(at: to) }  // begun here: it didn't exist before
       throw error
     }

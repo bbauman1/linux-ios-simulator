@@ -110,7 +110,7 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
   /// When each frame is shown, in order
   private static func frameTimes(_ url: URL, _ index: Int) -> [Double] {
     guard let (p, out) = Media.start("ffprobe", ["-v", "error", "-select_streams", String(index), "-show_entries", "packet=pts_time,flags", "-of", "csv=p=0"] + Media.source(url)) else { return [] }
-    let text = String(decoding: out.readDataToEndOfFile(), as: UTF8.self); p.waitUntilExit()
+    let text = String(decoding: out.readDataToEndOfFile(), as: UTF8.self); p.finish()
     return text.split(separator: "\n").compactMap { line in let parts = line.split(separator: ","); return parts.count > 1 && parts[1].contains("D") ? nil : parts.first.flatMap { Double($0) } }.sorted()
   }
   override func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool {
@@ -143,7 +143,7 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     lock.lock()
     guard !isDone, let out, let reader, reader.status == .reading else { lock.unlock(); return nil }
     let sample = mediaType == .video ? frame(out) : samples(out)
-    if sample == nil { isDone = true; process?.waitUntilExit() }
+    if sample == nil { isDone = true; process?.finish() }
     let broken = sample == nil && process.map { $0.terminationReason == .exit && $0.terminationStatus != 0 } ?? false
     lock.unlock()
     if broken { reader.broke() } else if sample == nil { reader.ended() }
@@ -260,7 +260,7 @@ open class AVAssetWriter: _AVObject, @unchecked Sendable {
     if ["mov", "mp4", "ipod"].contains(form), shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
     a += ["-f", form, "file:" + outputURL.path]
     guard let (p, out) = Media.start("ffmpeg", a) else { return fail(AVError(.encoderNotFound)) }
-    _ = out.readDataToEndOfFile(); p.waitUntilExit()
+    _ = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0 else { try? FileManager.default.removeItem(at: outputURL); return fail(AVError(.exportFailed)) }
     lock.withLock { if state == .writing { state = .completed } }; changed()
   }
@@ -399,7 +399,7 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
   fileprivate func close() -> URL? {
     lock.lock(); while running { lock.wait() }; let p = process, f = file, open = pipe; pipe = -1; lock.unlock()
     guard let p, let f else { return nil }
-    p.waitUntilExit(); if open >= 0 { Glibc.close(open) }
+    p.finish(); if open >= 0 { Glibc.close(open) }
     guard p.terminationStatus == 0 else { writer?.fail(AVError(.exportFailed)); return nil }
     return f
   }
