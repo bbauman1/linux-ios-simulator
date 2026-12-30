@@ -51,6 +51,7 @@ import Foundation
         func collect(_ node: RenderNode) { ids.insert(node.id); if let removal = node.childRemoval { removals[node.id] = removal }; glassRemovals.merge(node.glassRemovals) { $1 }; node.children.forEach(collect); node.mask?.forEach(collect) }
         collect(new)
         let known = Set(records.keys)
+        let twins = Twins(old: old, new: new, ids: ids, known: known)
         var childAnimations: [Int: Animation?] = [:]
 
         func visit(_ node: RenderNode, inherited: Animation?, isInPlace: Bool) {
@@ -90,7 +91,22 @@ import Foundation
                 if let parts = node.covered { record.presence = Presence(target: 1, parts: parts) }
                 record.isLeftOut = node.isLeftOut
                 childrenInPlace = !isAllNew
-                records[node.id] = record
+                if let animation = current, let start = twins.starts[node.id] {
+                    // The same content goes on from how the old view looks. Other content grows out of its place.
+                    record.presence = Presence()
+                    switch start {
+                    case .same(let twin, let shift):
+                        var look = present(twin, time, applyingPresence: false)
+                        look.frame.origin = CGPoint(x: look.frame.minX + shift.width, y: look.frame.minY + shift.height)
+                        let from = NodeNumbers.read(look).0
+                        if from.count == numbers.count { record.motions = [Motion(delta: zip(from, numbers).map { $0 - $1 }, animation: animation, start: time)] }
+                    case .other(let parts):
+                        record.presence.parts = parts
+                        record.presence.move(to: 0, from: 1, animation, time)
+                    case .around: break
+                    }
+                    records[node.id] = record
+                } else { records[node.id] = record }
             }
             for child in node.children { visit(child, inherited: inner, isInPlace: childrenInPlace) }
             for child in node.mask ?? [] { visit(child, inherited: inner, isInPlace: false) }
@@ -107,6 +123,7 @@ import Foundation
                 var transition = Self.transition(of: child)!
                 if !glassRemovals.isEmpty, let parts = Self.glassPiece(in: child, where: { glassRemovals[$0.id] != nil }).flatMap({ glassRemovals[$0.id] }), !parts.isEmpty { transition.removal = parts }
                 if let removal = removals[node.id] { transition.removal = removal }
+                if let twin = twins.ends[child.id] { transition.removal = twin }
                 leaving.append((node.id, Ghost(node: look, after: previous, presence: presence), transition))
             }
         }
@@ -134,6 +151,60 @@ import Foundation
     public var end: Double {
         let motions = records.values.flatMap { $0.motions + $0.presence.motions } + ghosts.values.joined().flatMap(\.presence.motions)
         return motions.filter { !$0.isForever }.map { $0.start + $0.animation.duration }.max() ?? 0
+    }
+
+    /// Views that take over from one that goes, because both have the same `matchedGeometryEffect`.
+    @MainActor private struct Twins {
+        enum Start {
+            /// Has the same content as an old node. Its parent has moved by this much.
+            case same(RenderNode, CGSize)
+            case other([TransitionPart])
+            /// Lies around a view that has the same content, so it appears at once.
+            case around
+        }
+        var starts: [Int: Start] = [:]
+        /// How the old ones leave. Nothing means at once.
+        var ends: [Int: [TransitionPart]] = [:]
+
+        init(old: RenderNode, new: RenderNode, ids: Set<Int>, known: Set<Int>) {
+            typealias Place = (node: RenderNode, origin: CGPoint, tops: [RenderNode])
+            /// Finds named views in parts of the tree that only one of the two drawings has.
+            func find(_ node: RenderNode, _ origin: CGPoint, _ tops: [RenderNode], _ others: Set<Int>, _ found: inout [MatchKey: Place]) {
+                let place = CGPoint(x: origin.x + node.frame.minX, y: origin.y + node.frame.minY), isOnly = !others.contains(node.id), tops = isOnly ? tops + [node] : []
+                if isOnly, let key = node.match, found[key] == nil { found[key] = (node, origin, tops) }
+                for child in node.children { find(child, place, tops, others, &found) }
+            }
+            guard Self.hasMatches(new), Self.hasMatches(old) else { return }
+            var before: [MatchKey: Place] = [:], after: [MatchKey: Place] = [:]
+            find(old, .zero, [], ids, &before)
+            find(new, .zero, [], known, &after)
+            for (key, new) in after {
+                guard let old = before[key] else { continue }
+                let shift = CGSize(width: old.origin.x - new.origin.x, height: old.origin.y - new.origin.y)
+                func isChain(_ tops: [RenderNode]) -> Bool { tops.dropLast().allSatisfy { $0.children.count == 1 } }
+                if isChain(old.tops), isChain(new.tops), Self.isAlike(old.node, new.node) {
+                    for top in new.tops { starts[top.id] = .around }
+                    pair(old.node, new.node, shift)
+                    ends[old.tops[0].id] = []
+                } else {
+                    let a = old.node.frame.size, b = new.node.frame.size
+                    let way = CGSize(width: new.node.frame.midX - old.node.frame.midX - shift.width, height: new.node.frame.midY - old.node.frame.midY - shift.height)
+                    func parts(_ own: CGSize, _ other: CGSize, _ sign: CGFloat) -> [TransitionPart] {
+                        [.scale(x: other.width / max(own.width, 1), y: other.height / max(own.height, 1), anchor: .center), .offset(CGSize(width: way.width * sign, height: way.height * sign)), .opacity]
+                    }
+                    starts[new.node.id] = .other(parts(b, a, -1))
+                    if isChain(old.tops) { ends[old.tops[0].id] = parts(a, b, 1) }
+                }
+            }
+        }
+        private static func hasMatches(_ node: RenderNode) -> Bool { node.match != nil || node.children.contains(where: hasMatches) }
+        private static func isAlike(_ a: RenderNode, _ b: RenderNode) -> Bool {
+            a.children.count == b.children.count && NodeNumbers.read(a).1 == NodeNumbers.read(b).1 && zip(a.children, b.children).allSatisfy(isAlike)
+        }
+        private mutating func pair(_ old: RenderNode, _ new: RenderNode, _ shift: CGSize) {
+            starts[new.id] = .same(old, shift)
+            for (a, b) in zip(old.children, new.children) { pair(a, b, .zero) }
+        }
     }
 
     // MARK: Bookkeeping

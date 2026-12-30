@@ -15,7 +15,7 @@ enum Deceleration {
         /// Not decided yet between a tap, a long press and a drag.
         case pending
         case dragging(DragHandler, origin: CGPoint)
-        case scrolling(node: Int), sliding(node: Int), swiping(node: Int)
+        case scrolling(node: Int), sliding(node: Int)
         /// Something is being dragged to another view.
         case carrying
         /// Does nothing until the finger lifts.
@@ -74,6 +74,14 @@ extension ViewHost {
         var stopped = false
         if let coasting, targets.contains(where: { $0.node == coasting.node }) { self.coasting = nil; stopped = true; settle(coasting.node, .zero) }
         touch = TouchTracker(point, time, targets, stoppedScrolling: stopped)
+        if let open = openRow, place(ofNode: open.node) == nil { openRow = nil }
+        if let open = openRow, !targets.contains(where: { $0.interaction.isSwipeButton }) {
+            // The row itself can still be moved on. Any other touch only closes it.
+            if targets.contains(where: { $0.node == open.node }) { return }
+            touch?.phase = .spent
+            closeRow()
+            return settleTree()
+        }
         if !targets.contains(where: { $0.interaction.onScroll != nil }) { showPress() }
     }
     public func touchMoved(at point: CGPoint, time: Double) {
@@ -89,7 +97,7 @@ extension ViewHost {
             step = touch.translation
         }
         switch touch.phase {
-        case .pending, .spent, .swiping: break
+        case .pending, .spent: break
         case .dragging(let handler, let origin): handler.changed(dragPoint(touch, time), origin)
         case .scrolling(let id): scroll(touch, id, step)
         case .carrying: carry(to: point)
@@ -133,6 +141,7 @@ extension ViewHost {
         case .pending:
             if let held = touch.held { held.endOfPress?(); release(touch, at: time); break }
             if touch.stoppedScrolling { release(touch, at: time); break }
+            if openRow != nil, !touch.targets.contains(where: { $0.interaction.isSwipeButton }) { closeRow(); release(touch, at: time); break }
             if touch.pressed == nil { showPress(of: touch) }
             tap(touch, time)
             release(touch, at: time + (time - touch.startTime < 0.1 ? 0.1 : 0))
@@ -145,8 +154,6 @@ extension ViewHost {
             if target.settlesOnTargets || !isFast {
                 settle(id, isFast ? CGSize(width: Deceleration.distance(velocity.width), height: Deceleration.distance(velocity.height)) : .zero)
             } else { coasting = Coasting(node: id, velocity: velocity, start: time) }
-        case .swiping(let id):
-            if let found = node(where: { $0.id == id }), -touch.translation.width > found.node.frame.width / 2 { withAnimation { found.node.interaction?.onDelete?() } }
         case .sliding: release(touch, at: time)
         case .carrying: drop()
         case .spent: break
@@ -213,6 +220,12 @@ extension ViewHost {
         return touch.pressed == nil || (touch.held == nil && touch.targets.contains { $0.interaction.onLongPress != nil })
     }
 
+    func closeRow() {
+        let row = openRow
+        openRow = nil
+        row?.close()
+    }
+
     // MARK: Steps
 
     private func settleTree() { update() }
@@ -255,9 +268,10 @@ extension ViewHost {
             if interaction.onSlide != nil { touch.phase = .sliding(node: id); return }
             if interaction.onScroll != nil, interaction.scrollAxes.contains(isHorizontal ? .horizontal : .vertical) {
                 if interaction.dismissesKeyboard { editing.focus(nil) }
+                closeRow()
                 return choose(.scrolling(node: id))
             }
-            if interaction.onDelete != nil, isHorizontal, moved.width < 0 { return choose(.swiping(node: id)) }
+            if let swipe = interaction.swipe, isHorizontal, swipe.canMove(moved.width < 0 ? -1 : 1) { return choose(.dragging(swipe.handler, origin: .zero)) }
         }
     }
     private func slide(_ id: Int, _ point: CGPoint) {
@@ -291,6 +305,7 @@ extension ViewHost {
             }
             if interaction.onSlide != nil { slide(id, touch.location) }
             interaction.onTap?()
+            if interaction.isSwipeButton { openRow = nil }
             return
         }
     }

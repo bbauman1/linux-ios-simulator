@@ -17,6 +17,8 @@ TRAIT(UITraitDisplayScale, displayScale)
 TRAIT(UITraitLegibilityWeight, legibilityWeight)
 TRAIT(UITraitAccessibilityContrast, accessibilityContrast)
 
+NSString *SIMTraitKey(Class t) { return [t respondsToSelector:@selector(simTraitKey)] ? [(id)t simTraitKey] : NSStringFromClass(t); }
+
 @interface SIMTraitRegistration : NSObject <UITraitChangeRegistration> {
  @public
   NSArray<NSString *> *_keys;
@@ -45,8 +47,8 @@ static SIMTraitRegistration *Register(id who, NSArray *traits) {
   NSMutableArray *all = objc_getAssociatedObject(who, &kRegistrations);
   if (!all) objc_setAssociatedObject(who, &kRegistrations, all = [NSMutableArray new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   SIMTraitRegistration *r = [SIMTraitRegistration new];
-  NSMutableArray *keys = [NSMutableArray new];  // the app's own traits never change
-  for (id t in traits) if ([t isKindOfClass:[NSString class]]) [keys addObject:t]; else if ([t respondsToSelector:@selector(simTraitKey)]) [keys addObject:[t simTraitKey]];
+  NSMutableArray *keys = [NSMutableArray new];
+  for (id t in traits) [keys addObject:[t isKindOfClass:[NSString class]] ? t : SIMTraitKey(t)];
   r->_keys = keys;
   [all addObject:r];
   return r;
@@ -54,7 +56,8 @@ static SIMTraitRegistration *Register(id who, NSArray *traits) {
 void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITraitCollection *now) {
   for (SIMTraitRegistration *r in [objc_getAssociatedObject(who, &kRegistrations) copy])
     for (NSString *key in r->_keys) {
-      if ([[old valueForKey:key] isEqual:[now valueForKey:key]]) continue;
+      id a = [old simValue:key], b = [now simValue:key];
+      if (a == b || [a isEqual:b]) continue;
       [r tell:who from:old];
       break;
     }

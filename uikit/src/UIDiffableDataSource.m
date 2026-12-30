@@ -205,6 +205,12 @@ COMMON
   if ([_trees objectForKey:s1]) [_trees setObject:t1 forKey:s1];
   if ([_trees objectForKey:s2]) [_trees setObject:t2 forKey:s2];
   _now = new;
+  // An open folder takes along what is in it.
+  if ([_trees objectForKey:s2] && ![t2.visibleItems isEqual:[new itemIdentifiersInSectionWithIdentifier:s2]]) dispatch_async(dispatch_get_main_queue(), ^{
+    if (self->_now != new) return;
+    if (t1 != t2 && [self->_trees objectForKey:s1]) [self applySnapshot:t1 toSection:s1 animatingDifferences:YES];
+    [self applySnapshot:t2 toSection:s2 animatingDifferences:YES];
+  });
   // Once the collection view has caught up, so that the app may apply another snapshot.
   if (h.didReorderHandler) dispatch_async(dispatch_get_main_queue(), ^{ h.didReorderHandler(t); });
 }

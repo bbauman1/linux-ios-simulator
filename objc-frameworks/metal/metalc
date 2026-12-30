@@ -98,7 +98,7 @@ def join(ts):
 
 class Library:
     def __init__(self):
-        self.structs, self.functions, self.constants = {}, [], []
+        self.structs, self.functions, self.constants, self.effects = {}, [], [], {}
 
     def rewrite(self, text, name):
         ts = tokens(text)
@@ -434,7 +434,9 @@ class Library:
                 return "", None
             pointer = None
             k += 1
-        text = (f"static void tm_e_{name}(const TMEffectSpan *s, float *out) {{\n  auto run = [&](int X, int Y) __attribute__((always_inline)) {{\n"
+        if not derived:
+            self.effects[name] = (result, args)
+        text = (f"static void {'tm_e_' if derived else 'tm_one_'}{name}(const TMEffectSpan *s, float *out) {{\n  auto run = [&](int X, int Y) __attribute__((always_inline)) {{\n"
                 f"    float2 at = {{s->originX + (X + .5f) / s->scale, s->originY + (Y + .5f) / s->scale}};\n    return {name}({', '.join(args)});\n  }};\n")
         if derived:
             text += ("  for (int i = 0, quad = -1; i < s->count; i++) {\n    int X = s->x + i, Y = s->y, left = X & ~1, top = Y & ~1;\n"
@@ -444,7 +446,92 @@ class Library:
         else:
             text += "  for (int i = 0; i < s->count; i++) {\n    int X = s->x + i, Y = s->y;\n"
         text += "    float4 c = tm_color(run(X, Y));\n    memcpy(out + i * 4, &c, 16);\n  }\n}\n"
+        if not derived:
+            text += (f'extern "C" __attribute__((weak)) void TM_FILE(tm_eight_{name})(const TMEffectSpan *, volatile int *, float *);\n'
+                     f"static void tm_e_{name}(const TMEffectSpan *s, float *out) {{\n"
+                     f"  if (TM_FILE(tm_eight_{name})) tm_rows(TM_FILE(tm_eight_{name}), tm_one_{name}, s, out);\n  else tm_one_{name}(s, out);\n}}\n")
         return text, (f'{{"{name}", TMEffect, 0, -1, -1, nullptr, 0, 0, nullptr, nullptr, {k}, {int(layer)}, {int(color)}, {int(result in ("float2", "half2"))}, tm_e_{name}}}')
+
+    # The second version of an effect, with eight pixels in every number (tapsim_metal_wide.h)
+
+    def pieces(self, text):
+        """What a file declares: [(names, text)]. Names are None for what every piece may need."""
+        ts, out, start, i = tokens(text), [], 0, 0
+        while i < len(ts):
+            if ts[i] in ("(", "{", "[", "[["):
+                opened = ts[i]
+                i = closing(ts, i)
+                if opened == "{" and ts[solid(ts, i + 1)] if i + 1 < len(ts) and solid(ts, i + 1) < len(ts) else opened == "{":
+                    head = [t for t in ts[start:i] if not blank(t)]
+                    if not ({"struct", "enum", "class", "union", "typedef", "="} & set(head[:head.index("{")])):
+                        out.append(self.piece(ts[start:i + 1]))
+                        start = i + 1
+            elif ts[i] == ";":
+                out.append(self.piece(ts[start:i + 1]))
+                start = i + 1
+            i += 1
+        return out
+
+    def piece(self, ts):
+        text = "".join(ts)
+        words = attributes(ts)[1]
+        if not words or words[0] == "using":
+            return None, text
+        kinds = {"struct", "enum", "class", "union"} & set(words[:4])
+        if kinds or words[0] == "typedef":
+            names = {t for t in words[1:3] if re.match(r"[A-Za-z_]", t)}
+            if words[0] == "typedef" or "}" in words:
+                names |= {t for t in words[-3:] if re.match(r"[A-Za-z_]", t)}
+            return names, text
+        if "enum" in kinds:
+            names |= set(words)
+        end = min((words.index(t) for t in ("(", "=", "[", ";") if t in words), default=1)
+        return {words[end - 1]}, text
+
+    def wide(self, text, name):
+        """C++ for one effect and all it needs, or None if it can't be written with eight pixels at a time."""
+        result, args = self.effects[name]
+        everything, wanted, words = self.pieces(text), set(), {name}
+        while True:
+            more = {k for k, (names, _) in enumerate(everything) if k not in wanted and (names is None or names & words)}
+            if not more:
+                break
+            wanted |= more
+            for k in more:
+                words |= set(re.findall(r"[A-Za-z_]\w*", everything[k][1]))
+        body = "".join(everything[k][1] for k in sorted(wanted))
+        # Arrays that the shader is given hold plain numbers.
+        kinds = "|".join(f"{t}[234]?" for t in ("float", "half", "int", "uint"))
+        body = re.sub(rf"\b(device|constant)\s+(?:const\s+)?({kinds})\s*(?:const\s*)?\*\s*(?:const\b\s*)?(\w+)", r"tm_Array_\2 \3", body)
+        body = re.sub(rf"\b(device|constant)\s+(?:const\s+)?({kinds})\s+(\w+)\s*\[\s*\]", r"tm_Array_\2 \3", body)
+        body = eight(Library().rewrite(body, name))
+        body = re.sub(r"\bfor\s*\(", '_Pragma("clang loop unroll(full)") for (', body)
+        call, before = [], ""
+        for a in args[1:]:
+            m = re.fullmatch(r"tm_pointer\{\(void \*\)(s->values\[\d+\])\.data\}", a)
+            if a.startswith("s->colors"):
+                call.append("s.colors ? wide::colors(s.colors + i * 4) : fixed")
+                before += "  const auto fixed = wide::value<wide::F4>(s.values[0]);\n"
+                continue
+            if a.startswith("SwiftUI::Layer"):
+                a = f"wide::Layer{{{a}}}"
+            elif m:
+                a = f"(const int *){m[1]}.data"
+            elif a.startswith("tm_texture_argument"):
+                a = a[len("tm_texture_argument{"):-1]
+            elif a.startswith("tm_value<"):
+                a = "wide::value<" + eight(a[len("tm_value<"):a.index(">")]) + ">" + a[a.index(">") + 1:]
+            before += f"  const auto a{len(call)} = {a.replace('s->', 's.')};\n"
+            call.append(f"{{a{len(call)}}}" if m else f"a{len(call)}")
+        # All in one function, so that what is the same for the whole row is worked out once.
+        return ('#include "tapsim_metal_wide.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
+                "namespace tm_file {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
+                + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n"
+                f'extern "C" void TM_FILE(tm_eight_{name})(const TMEffectSpan *given, volatile int *done, float *out) {{\n'
+                f"  const TMEffectSpan s = *given;\n  const f8 lane = {{0, 1, 2, 3, 4, 5, 6, 7}};\n  const F y(s.originY + (s.y + .5f) / s.scale);\n{before}"
+                "  for (int i = *done; i + 8 <= s.count; i += 8) {\n    *done = i;\n"
+                "    const V<F, 2> at(F(s.originX + ((float)(s.x + i) + .5f + lane) / s.scale), y);\n"
+                f"    wide::store(out + i * 4, {name}({', '.join(['at'] + call)}));\n    *done = i + 8;\n  }}\n}}\n}}\n")
 
     def find_bodies(self, text):
         """Every function with a body, by name."""
@@ -465,7 +552,41 @@ class Library:
             i += 1
 
 
+def eight(text):
+    """The names of plain types become those of tapsim_metal_wide.h, and v.xy a call."""
+    base = {"float": "F", "half": "F", "int": "I", "uint": "U", "bool": "B"}
+    ts, out, i = tokens(text), [], 0
+    while i < len(ts):
+        t = ts[i]
+        m = re.fullmatch(r"(tm_Array_)?(float|half|int|uint|bool)([234])?(?:x([234]))?", t)
+        after = solid(ts, i + 1)
+        if t == "unsigned":
+            out.append("U")
+            if after < len(ts) and ts[after] == "int":
+                i = after
+        elif m:
+            kind = f"Mat<{m[3]}, {m[4]}>" if m[4] else f"V<{base[m[2]]}, {m[3]}>" if m[3] else base[m[2]]
+            out.append(f"Array<{kind}>" if m[1] else kind)
+        elif t == "tm_make":
+            out.append("make")
+        elif t == "metal":
+            out.append("wide")
+        elif t == "SwiftUI" and after < len(ts) and ts[after] == "::":
+            out.append("wide")
+        elif t == "." and after < len(ts) and re.fullmatch(r"[xyzw]{2,4}|[rgba]{2,4}", ts[after]) and (solid(ts, after + 1) >= len(ts) or ts[solid(ts, after + 1)] != "("):
+            then = solid(ts, after + 1)
+            changes = then < len(ts) and ts[then] in ("=", "+=", "-=", "*=", "/=")
+            places = ", ".join(str("xyzw".find(c) if c in "xyzw" else "rgba".find(c)) for c in ts[after])
+            out.append(f".{'tm_ref' if changes else 'tm_s'}<{places}>()")
+            i = after
+        else:
+            out.append(t)
+        i += 1
+    return "".join(out)
+
+
 def machine():
+    """What nearly every processor since 2015 has. Nothing newer: the result may move to another machine."""
     try:
         flags = open("/proc/cpuinfo").read()
         if all(f" {f} " in flags for f in ("avx2", "fma", "f16c", "bmi2")):
@@ -487,7 +608,13 @@ def compile_file(path, args, folder, index):
     text = library.rewrite(pre.stdout, path)
     body = ('#include "tapsim_metal_runtime.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
             "namespace tm_file {\nusing namespace metal;\n" + text + "\nusing namespace metal;\n" + (library.wrappers() if library.functions else "") + "}\n")
-    return library, body
+    eights = {}
+    for name in library.effects:
+        try:
+            eights[name] = library.wide(pre.stdout, name)
+        except (Problem, ValueError, IndexError):
+            pass
+    return library, body, eights
 
 
 def main():
@@ -497,11 +624,12 @@ def main():
     p.add_argument("-I", action="append", default=[])
     p.add_argument("-D", action="append", default=[])
     p.add_argument("--keep", help="also write the C++ here, for debugging")
+    p.add_argument("--verbose", action="store_true", help="say which of SwiftUI's effects run one pixel at a time, and why")
     args = p.parse_args()
     with tempfile.TemporaryDirectory() as folder:
-        objects = []
+        objects, eights = [], []
         for n, path in enumerate(args.files):
-            library, body = compile_file(path, args, folder, n)
+            library, body, wide = compile_file(path, args, folder, n)
             # Each file keeps its own names. The last file asks all of them.
             body = body.replace("tapsim_metal_functions(uint32_t version", f"tapsim_metal_functions_{n}(uint32_t version").replace('__attribute__((visibility("default"))) const TMFunction', "const TMFunction")
             source = os.path.join(folder, f"{n}.cpp")
@@ -509,24 +637,37 @@ def main():
                 with open(target, "a" if target == args.keep and n else "w") as f:
                     f.write(body)
             objects.append((n, source, path, bool(library.functions)))
+            for k, (name, text) in enumerate(wide.items()):
+                source = os.path.join(folder, f"{n}.{k}.cpp")
+                for target in [source] + ([f"{args.keep}.{name}.cpp"] if args.keep else []):
+                    with open(target, "w") as f:
+                        f.write(text)
+                eights.append((name, source, n))
         with open(os.path.join(folder, "all.cpp"), "w") as f:
-            f.write('#include "tapsim_shader.h"\n' + "".join(f'extern "C" const TMFunction *tapsim_metal_functions_{n}(uint32_t, uint32_t *);\n' for n, _, _, some in objects if some)
+            f.write('#include "tapsim_metal_eight.h"\n' + "".join(f'extern "C" const TMFunction *tapsim_metal_functions_{n}(uint32_t, uint32_t *);\n' for n, _, _, some in objects if some)
                     + 'extern "C" __attribute__((visibility("default"))) const TMFunction *tapsim_metal_functions(uint32_t version, uint32_t *count) {\n  static TMFunction all[4096];\n  uint32_t n = 0, c;\n  const TMFunction *f;\n'
                     + "".join(f"  f = tapsim_metal_functions_{n}(version, &c); for (uint32_t i = 0; i < c && n < 4096; i++) all[n++] = f[i];\n" for n, _, _, some in objects if some)
                     + "  *count = n;\n  return all;\n}\n")
         clang = os.environ.get("CLANGXX", "clang++")
-        flags = ["-std=c++17", "-O2", "-ffast-math", "-fno-exceptions", "-fno-rtti", "-fno-lax-vector-conversions", "-fPIC", "-fvisibility=hidden", "-Wno-everything", f"-I{INCLUDE}"] + machine()
-        jobs = [(path, source + ".o", subprocess.Popen([clang, *flags, "-c", source, "-o", source + ".o"], stderr=subprocess.PIPE, text=True))
-                for path, source in [(p, s) for _, s, p, _ in objects] + [("", os.path.join(folder, "all.cpp"))]]
+        flags = ["-std=c++17", "-O2", "-ffast-math", "-mrecip=none", "-fno-exceptions", "-fno-rtti", "-fno-lax-vector-conversions", "-fPIC", "-fvisibility=hidden", "-Wno-everything", f"-I{INCLUDE}"] + machine()
+        def start(path, source, n):
+            return path, source + ".o", subprocess.Popen([clang, *flags, f"-DTM_FILE(name)=name##_{n}", "-c", source, "-o", source + ".o"], stderr=subprocess.PIPE, text=True)
+        jobs = [start(p, s, n) for n, s, p, _ in objects] + [start("", os.path.join(folder, "all.cpp"), 0)]
+        extra = [start(name, source, n) for name, source, n in eights]
         failed = False
         for path, _, job in jobs:
             _, err = job.communicate()
             if job.returncode:
                 failed = True
                 sys.stderr.write(f"{path}: could not be compiled\n{err}")
+        # An effect that can't be compiled for eight pixels at a time runs one at a time.
+        for name, _, job in extra:
+            _, err = job.communicate()
+            if job.returncode and args.verbose:
+                sys.stderr.write(f"{name} will run one pixel at a time:\n{err}")
         if failed:
             return 1
-        link = subprocess.run([clang, "-shared", "-Wl,-Bsymbolic,--no-undefined", "-o", args.o] + [o for _, o, _ in jobs] + ["-lm"], stderr=subprocess.PIPE, text=True)
+        link = subprocess.run([clang, "-shared", "-Wl,-Bsymbolic,--no-undefined", "-o", args.o] + [o for _, o, _ in jobs] + [o for _, o, job in extra if job.returncode == 0] + ["-lm"], stderr=subprocess.PIPE, text=True)
         sys.stderr.write(link.stderr)
         return link.returncode
 
