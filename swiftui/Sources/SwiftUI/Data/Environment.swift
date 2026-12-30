@@ -47,6 +47,8 @@ public struct EnvironmentValues: CustomStringConvertible {
 public struct Environment<Value>: DynamicProperty {
     private let read: (EnvironmentValues) -> Value
     private var value: Value?
+    /// Set when the value comes from state, as for `isSearching`: each body then reads it again, so that it updates with the state.
+    private var live: EnvironmentValues?
     private let source: AnyHashable
     public init(_ keyPath: KeyPath<EnvironmentValues, Value>) {
         read = { $0[keyPath: keyPath] }
@@ -65,14 +67,15 @@ public struct Environment<Value>: DynamicProperty {
         read = { $0.object(type) }
         source = ObjectIdentifier(type)
     }
-    public var wrappedValue: Value { value ?? read(EnvironmentValues()) }
+    public var wrappedValue: Value { live.map(read) ?? value ?? read(EnvironmentValues()) }
 }
 // Its closures only read through key paths and types.
 extension Environment: @unchecked Sendable where Value: Sendable {}
 extension Environment: StoredProperty {
     mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) {
-        let current = read(env)
+        let reads = StateLocationBase.reads, current = read(env)
         value = current
+        live = StateLocationBase.reads == reads ? nil : env
         let read = read
         slot.environmentIsCurrent = { valuesMatch(read($0), current) }
     }

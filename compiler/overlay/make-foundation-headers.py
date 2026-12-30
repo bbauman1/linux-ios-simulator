@@ -273,13 +273,17 @@ FIXES = {
     'NSKeyedArchiver.h': [(r'^\+ \([^)]*\) unarchivedObjectOfClasses: \(GS_GENERIC_CLASS\(NSSet,Class\)\*\)', '+ (nullable id) unarchivedObjectOfClasses: (id)')],  # A Swift Set can't hold classes.
     'NSOrderedSet.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\) \*)\) array;', r'@property (readonly, nonatomic, copy) \1 array;')],
     'NSExpression.h': [(r'^- \(id\)(?= expressionValueWithObject:)', '- (nullable id)'), (r'(?<=expressionValueWithObject: \()id(?=\)object)', 'nullable id'), (r'NSArray<NSString \*>(?= \*arguments;)', 'NSArray<NSExpression *>'), (r'(?<=arguments: \()NSArray<NSString \*> \*', 'NSArray *')],
-    'NSKeyValueCoding.h': [(r'^- \(NSDictionary\*\)(?= dictionaryWithValuesForKeys: )\s*dictionaryWithValuesForKeys: \(NSArray\*\)', '- (NSDictionary<NSString *, id> *) dictionaryWithValuesForKeys: (NSArray<NSString *> *)'),
+    'NSKeyValueCoding.h': [(r'^(- \(void\) setValue: \()id\)', r'\1nullable id)'), (r'^- \(NSDictionary\*\)(?= dictionaryWithValuesForKeys: )\s*dictionaryWithValuesForKeys: \(NSArray\*\)', '- (NSDictionary<NSString *, id> *) dictionaryWithValuesForKeys: (NSArray<NSString *> *)'),
                            (r'(?<=setValuesForKeysWithDictionary: \()NSDictionary\*\)\s*aDictionary;', 'NSDictionary<NSString *, id> *)aDictionary __attribute__((swift_name("setValuesForKeys(_:)")));')],
     'NSComparisonPredicate.h': [(r'NSUInteger(?=\s+options;)', 'NSComparisonPredicateOptions'), (r'(?<=options: \()NSUInteger(?=\))', 'NSComparisonPredicateOptions')],
     'NSUUID.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
-    'NSCalendar.h': [(r'options: \(NSUInteger\) ?(?=opts;)', 'options: (NSCalendarOptions)'), (r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)')],
+    'NSCalendar.h': [(r'options: \(NSUInteger\) ?(?=opts;)', 'options: (NSCalendarOptions)'), (r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)'), (r'(NSTimeZone associated with the receiver\.\n \*/\n@property \([^)]*)nullable', r'\1nonnull'),
+        (r'(\* calendarIdentifier);', r'\1 __attribute__((swift_private));'), (r'(minimumRangeofUnit: \(NSCalendarUnit\) unit);', r'\1 __attribute__((unavailable));'),
+        (r'(isDateIn(?:Today|Yesterday|Tomorrow|Weekend)): (\(NSDate \*\) ?date);', r'\1: \2 __attribute__((swift_name("\1(_:)")));'),
+        (r'(nanosecond: \(NSInteger\) nanosecond);', r'\1 __attribute__((swift_name("date(era:year:month:day:hour:minute:second:nanosecond:)")));'),
+        (r'(BOOL \*stop\)\) ?block);', r'\1 __attribute__((swift_name("enumerateDates(startingAfter:matching:options:using:)")));')],
     'NSTimeZone.h': [(r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSString *name;')],
-    'NSNotification.h': [(r'^- \(id\)(?=\s*addObserverForName)', '- (id<NSObject>)'), (r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;'), (r'(?<=ForName: \()NSNotificationName', 'nullable NSNotificationName')],
+    'NSNotification.h': [(r'nonnull\) NSDictionary\s*\*\s*userInfo;', 'nullable) NSDictionary *userInfo;'), (r'^- \(id\)(?=\s*addObserverForName)', '- (id<NSObject>)'), (r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;'), (r'(?<=ForName: \()NSNotificationName', 'nullable NSNotificationName')],
     'NSAttributedString.h': [(r'(?<=setAttributes: \()(?=NSDictionary)', 'nullable '), (r'(ffectiveRange: \()NSRange ?\*', r'\1nullable NSRange *'), (r'NSDictionary\s*\*\)', 'NSDictionary<NSAttributedStringKey, id> *)'), (r'(?<=[aA]ttribute: \()NSString\s*\*', 'NSAttributedStringKey'),
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
                              (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
@@ -297,7 +301,7 @@ FIXES = {
                              (r'nonnull\) NSString \* string', 'nullable) NSString *string'), (r'\bNSRangePointer\)', 'nullable NSRangePointer)'),
                              (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
     'NSObject.h': [(r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)')],
-    'NSString.h': [(r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
+    'NSString.h': [(r'GSNSStringEnumerationBlock, void, NSString\*', 'GSNSStringEnumerationBlock, void, NSString* _Nullable'), (r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
                    (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
                    (r'^(- )\(instancetype\)(?= initWith(?:Bytes|BytesNoCopy|UTF8String|Data):)', r'\1(nullable instancetype)'), (r'nullable NSDictionary\*\)locale', 'nullable id)locale'),
@@ -319,7 +323,7 @@ FIXES = {
                         (r'(?<=headerFields: \()NSDictionary\*', 'nullable NSDictionary<NSString *, NSString *> *'), (r'(?<=MIMEType: \()(?=NSString \*\)MIME)', 'nullable '),
                         (r'(?<=textEncodingName: \()(?=NSString)', 'nullable ')],
     'NSTask.h': [(r'^@property \(readonly, nonatomic, nonnull\) NSURL \* currentDirectoryURL;', ''), (r'^@property \(readonly, nonatomic, nullable\) NSURL \* executableURL;', '')],
-    'NSHTTPCookie.h': [(r'^(?=GS_EXPORT NSString \* const NSHTTPCookieComment;)', 'typedef NSString *NSHTTPCookiePropertyKey;\n'),
+    'NSHTTPCookie.h': [(r'^\+ \(NSDictionary \*\) (?=requestHeaderFieldsWithCookies)', '+ (NSDictionary<NSString *, NSString *> *) '), (r'(?<=cookiesWithResponseHeaderFields: )\(NSDictionary \*\)', '(NSDictionary<NSString *, NSString *> *)'), (r'^(?=GS_EXPORT NSString \* const NSHTTPCookieComment;)', 'typedef NSString *NSHTTPCookiePropertyKey;\n'),
                        (r'^GS_EXPORT NSString \* const (?=NSHTTPCookie(?:\w+);)', 'GS_EXPORT NSHTTPCookiePropertyKey const '),
                        (r'^- \(id\) initWithProperties: \(NSDictionary \*\)', '- (nullable instancetype) initWithProperties: (NSDictionary<NSHTTPCookiePropertyKey, id> *)'),
                        (r'^\+ \(id\) cookieWithProperties: \(NSDictionary \*\)', '+ (nullable instancetype) cookieWithProperties: (NSDictionary<NSHTTPCookiePropertyKey, id> *)'),
@@ -328,7 +332,8 @@ FIXES = {
                                (r'nonnull\) NSDictionary\* addressComponents', 'nullable) NSDictionary<NSTextCheckingKey, NSString *> *addressComponents'), (r'nonnull\)(?= NSString\* phoneNumber)', 'nullable)'),
                                (r'^@property\(readonly\) NSDictionary \*addressComponents', '@property(readonly, nullable) NSDictionary<NSTextCheckingKey, NSString *> *addressComponents'),
                                (r'^@property\(readonly\)(?= NS\w+ \*)', '@property(readonly, nullable)')],
-    'NSOperation.h': [(r'nonnull\) id mainQueue;', 'nonnull) NSOperationQueue *mainQueue;')],
+    'NSHTTPCookieStorage.h': [(r'^(\s+forURL: \()(?=NSURL)', r'\1nullable '), (r'mainDocumentURL: \(NSURL', 'mainDocumentURL: (nullable NSURL'), (r'nonnull\) (?=NSArray<NSHTTPCookie \*> \*cookies;)', 'nullable) '), (r'^- \(NSArray<NSHTTPCookie \*> \*\) cookiesForURL', '- (nullable NSArray<NSHTTPCookie *> *) cookiesForURL')],
+    'NSOperation.h': [(r'nonnull\) id mainQueue;', 'nonnull) NSOperationQueue *mainQueue;'), (r'nonatomic\) (?=GSOperationCompletionBlock completionBlock)', 'nonatomic, copy, nullable) ')],
     'NSFileHandle.h': [(r'^\+ \((?:id|instancetype)\) fileHandleWith(Standard\w+|NullDevice);', r'@property (class, readonly, nonnull) NSFileHandle *fileHandleWith\1;'),
                        (r'^\+ \(instancetype\)(?= fileHandleFor\w+AtPath)', '+ (nullable instancetype)')],
     'NSIndexSet.h': [(r'^\+ \(id\)', '+ (instancetype)'), (r'^- \(id\)(?= init)', '- (instancetype)')],
@@ -338,7 +343,9 @@ FIXES = {
     'NSURLRequest.h': [(r'^- \(void\) set(?!Debug|Assumes|Value)([A-Z]\w*): \(([^)]*?)\s*\)\w+;',
                         lambda m: f"@property (readwrite, nonatomic{', copy, nullable' if '*' in m[2] else ''}) {m[2]} {m[1] if m[1][1].isupper() else m[1][0].lower() + m[1][1:]};"),
                        (r'^- \(NSString \*\)(?= valueForHTTPHeaderField)', '- (nullable NSString *)'), (r'(?<=setValue: \()NSString', 'nullable NSString')],
-    'NSData.h': [(r'- \(id\) initWithLength: \(NSUInteger\)length;', '- (nullable instancetype) initWithLength: (NSUInteger)length;'), (r'nonnull\) const void\s*\*\s*bytes;', 'nullable) const void *bytes;')],
+    'NSError.h': [(r'^@class NSArray, NSDictionary, NSString;', '#import <Foundation/NSDictionary.h>\n@class NSArray, NSString;'), (r'NSDictionary\s*\*(?=\s*(\)aDictionary|userInfo;))', 'NSDictionary<NSString *, id> *')],
+    'NSData.h': [(r'- \(id\) initWithLength: \(NSUInteger\)length;', '- (nullable instancetype) initWithLength: (NSUInteger)length;'), (r'^- \(void\) setLength: \(NSUInteger\)size;', '@property (readwrite, nonatomic) NSUInteger length;'),
+        (r'(- \(void\) appendBytes: )\(const void\*\)(aBuffer\s+length: \(NSUInteger\)bufferSize);', r'\1(nullable const void *)\2 __attribute__((swift_name("append(_:length:)")));'), (r'(withBytes: )\(const void\*\)(?=bytes\s+length)', r'\1(nullable const void *)')],
 }
 
 def nonnull(m):
@@ -388,6 +395,9 @@ def main(src, dst):
             t, k = re.subn(a, b, t, flags=re.M)
             if not k: sys.exit(f'{name}: nothing matches {a}')
         if name == 'NSValue.h': t = numbers(t)
+        # A pointer into the object: with this, Swift keeps the object while the pointer is used.
+        t = re.sub(r'(?m)^(@property [^\n;]*[ *](?:bytes|mutableBytes|UTF8String|fileSystemRepresentation|objCType|methodReturnType));', r'\1 __attribute__((objc_returns_inner_pointer));', t)
+        t = re.sub(r'(cStringUsingEncoding: \(NSStringEncoding\) ?encoding);', r'\1 __attribute__((objc_returns_inner_pointer));', t)
         t = re.sub(r'(?<=opyWithZone: \()(?=NSZone)', 'nullable ', t)
         if name in SWIFT_HAS_ITS_OWN: t = '#ifndef __swift__\n' + t + '\n#endif\n'
         if name == 'NSObjCRuntime.h':
@@ -396,6 +406,9 @@ def main(src, dst):
             # FoundationEssentials uses this type too, so it lives in a header of its own.
             t, k = re.subn(r'typedef NS_ENUM\(NSInteger, NSComparisonResult\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>', t)
             assert k == 1, 'NSComparisonResult not found'
+            # The API notes of Foundation don't reach this header, which is part of the module ObjectiveC.
+            t, k = re.subn(r'(typedef NS_ENUM\(NSInteger, NSQualityOfService\)\s*\{[^}]*\});', r'\1 __attribute__((swift_name("QualityOfService")));', t)
+            assert k == 1, 'NSQualityOfService not found'
         n += t.count('@property') - s.count('@property')
         # Regions may not span #if, so open one per declaration block instead.
         t = re.sub(r'^@(?:interface|protocol)\b(?![^\n]*;[^\S\n]*$).*?^@end\b[^\n]*$|^DEFINE_BLOCK_TYPE[^\n;]*;', nonnull, t, flags=re.M | re.S)

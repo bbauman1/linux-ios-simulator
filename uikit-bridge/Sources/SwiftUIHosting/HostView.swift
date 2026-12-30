@@ -48,6 +48,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     var sizesContent = false
     /// UIKit views inside the SwiftUI tree, by the identifier that marks their place.
     var embedded: [String: UIView] = [:]
+    /// How many of UIKit's gesture recognizers are on views in the SwiftUI tree
+    var recognizerCount = 0
     var onIdealSize: ((CGSize) -> Void)?
 
     /// The environment of the representable that is making or updating its view right now
@@ -324,10 +326,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         return parts[0]
     }
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
-        guard let hit = super.hitTest(point, with: event), hit !== self else { return super.hitTest(point, with: event) }
+        guard let hit = super.hitTest(point, with: event) else { return nil }
+        guard hit !== self else { return recognizerPlace(at: point) ?? self }
         // SwiftUI content above the UIKit view that was hit comes first
         guard let i = subviews.filter({ $0 is PlaceView }).firstIndex(where: { hit.isDescendant(of: $0) }), i < above.count else { return hit }
-        return above[i...].contains { $0.hitTest(point) != nil } ? self : hit
+        return above[i...].contains { $0.hitTest(point) != nil } ? recognizerPlace(at: point) ?? self : hit
     }
 }
 

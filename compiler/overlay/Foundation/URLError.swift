@@ -15,7 +15,7 @@ public func _bridgeNSErrorToError<T: _ObjectiveCBridgeableError>(_ error: NSErro
 extension CocoaError: _ObjectiveCBridgeableError {
   public init?(_bridgedNSError error: __shared NSError) {
     guard error.domain == NSCocoaErrorDomain else { return nil }
-    self.init(Code(rawValue: Int(error.code)), userInfo: error.userInfo as? [String: Any] ?? [:])
+    self.init(Code(rawValue: Int(error.code)), userInfo: error.userInfo)
   }
 }
 extension POSIXError: _ObjectiveCBridgeableError {
@@ -37,7 +37,7 @@ public struct URLError: Error, CustomNSError, Hashable, _ObjectiveCBridgeableErr
   public init(_ code: Code, userInfo: [String: Any] = [:]) { self.code = code; self.userInfo = userInfo }
   public init?(_bridgedNSError error: __shared NSError) {
     guard error.domain == NSURLErrorDomain else { return nil }
-    self.init(Code(rawValue: Int(error.code)), userInfo: error.userInfo as? [String: Any] ?? [:])
+    self.init(Code(rawValue: Int(error.code)), userInfo: error.userInfo)
   }
   public static var errorDomain: String { NSURLErrorDomain }
   public var errorCode: Int { code.rawValue }

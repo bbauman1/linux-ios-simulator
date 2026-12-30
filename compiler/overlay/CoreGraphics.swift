@@ -294,3 +294,47 @@ extension _CGGradientMaking where Self: CGGradient {
     self = unsafeDowncast(made, to: Self.self)
   }
 }
+
+// MARK: Patterns and layers
+extension CGContext {
+  public func setFillColorSpace(_ space: CGColorSpace) { CGContextSetFillColorSpace(self, space) }
+  public func setStrokeColorSpace(_ space: CGColorSpace) { CGContextSetStrokeColorSpace(self, space) }
+  public func setFillColor(_ components: UnsafePointer<CGFloat>) { CGContextSetFillColor(self, components) }
+  public func setStrokeColor(_ components: UnsafePointer<CGFloat>) { CGContextSetStrokeColor(self, components) }
+  public func setFillPattern(_ pattern: CGPattern, colorComponents: UnsafePointer<CGFloat>) { CGContextSetFillPattern(self, pattern, colorComponents) }
+  public func setStrokePattern(_ pattern: CGPattern, colorComponents: UnsafePointer<CGFloat>) { CGContextSetStrokePattern(self, pattern, colorComponents) }
+  public func setPatternPhase(_ phase: CGSize) { CGContextSetPatternPhase(self, phase) }
+  public func draw(_ layer: CGLayer, at point: CGPoint) { CGContextDrawLayerAtPoint(self, point, layer) }
+  public func draw(_ layer: CGLayer, in rect: CGRect) { CGContextDrawLayerInRect(self, rect, layer) }
+}
+extension CGLayer {
+  public class var typeID: UInt { CGLayerGetTypeID() }
+  public var size: CGSize { CGLayerGetSize(self) }
+  public var context: CGContext? { CGLayerGetContext(self) }
+}
+extension CGPattern { public class var typeID: UInt { CGPatternGetTypeID() } }
+extension CGColorSpace { public var baseColorSpace: CGColorSpace? { CGColorSpaceGetBaseColorSpace(self) } }
+extension CGContext: CustomStringConvertible {
+  public var description: String { "<CGContext 0x\(String(UInt(bitPattern: Unmanaged.passUnretained(self).toOpaque()), radix: 16))> (\(width > 0 ? "kCGContextTypeBitmap" : "kCGContextTypeUnknown"))" }
+}
+
+extension CGImage {
+  public var renderingIntent: CGColorRenderingIntent { .defaultIntent }
+  public var shouldInterpolate: Bool { true }
+}
+
+// Lists of numbers, as Apple writes them
+extension CGVector: @retroactive Codable {
+  public init(from decoder: any Decoder) throws {
+    var list = try decoder.unkeyedContainer()
+    self.init(dx: try list.decode(CGFloat.self), dy: try list.decode(CGFloat.self))
+  }
+  public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(dx); try list.encode(dy) }
+}
+extension CGAffineTransform: @retroactive Codable {
+  public init(from decoder: any Decoder) throws {
+    var list = try decoder.unkeyedContainer()
+    self.init(a: try list.decode(CGFloat.self), b: try list.decode(CGFloat.self), c: try list.decode(CGFloat.self), d: try list.decode(CGFloat.self), tx: try list.decode(CGFloat.self), ty: try list.decode(CGFloat.self))
+  }
+  public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(a); try list.encode(b); try list.encode(c); try list.encode(d); try list.encode(tx); try list.encode(ty) }
+}
