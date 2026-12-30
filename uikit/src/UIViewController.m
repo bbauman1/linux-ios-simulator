@@ -19,12 +19,13 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
   return _editItem;
 }
 - (void)simToggleEditing { [self setEditing:!self.editing animated:YES]; }
+BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or back
 - (void)simBeginAppear:(BOOL)a {
   BOOL told = _appearance == Appearing || _appearance == Shown;
   if (told && !_byHand) return;
   if (!told) {
-    _appearance = Appearing; _animated = a; _tellAppearing = YES; _byHand = NO;
-    [self viewWillAppear:a];
+    _appearance = Appearing; _animated = a; _tellAppearing = !SIMAppearsQuietly; _byHand = NO;
+    if (!SIMAppearsQuietly) [self viewWillAppear:a];
   }
   for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simBeginAppear:a];
   SIMAfterLayout(^{ [self simIsAppearing]; });  // when nothing in it needs a new layout
@@ -45,7 +46,7 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)simClearMoves { _beingPresented = _beingDismissed = _movingToParentViewController = _movingFromParentViewController = NO; }
 - (void)simEndAppear {
   if (_appearance == Appearing || (_appearance == Shown && _byHand)) {
-    if (_appearance == Appearing) { [self simIsAppearing]; _appearance = Shown; [self viewDidAppear:_animated]; }
+    if (_appearance == Appearing) { [self simIsAppearing]; _appearance = Shown; if (!SIMAppearsQuietly) [self viewDidAppear:_animated]; }
     _byHand = NO;
     for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simEndAppear];
   }
@@ -54,10 +55,10 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)simBeginDisappear:(BOOL)a {
   if (_appearance == Disappearing || _appearance == Gone) return;
   _appearance = Disappearing; _animated = a;
-  [self viewWillDisappear:a];
+  if (!SIMAppearsQuietly) [self viewWillDisappear:a];
   for (UIViewController *c in [self simForwarded]) [c simBeginDisappear:a];
 }
-- (void)simEndDisappear { if (_appearance == Disappearing) { _appearance = Gone; [self viewDidDisappear:_animated]; for (UIViewController *c in [self simForwarded]) [c simEndDisappear]; } [self simClearMoves]; }
+- (void)simEndDisappear { if (_appearance == Disappearing) { _appearance = Gone; if (!SIMAppearsQuietly) [self viewDidDisappear:_animated]; for (UIViewController *c in [self simForwarded]) [c simEndDisappear]; } [self simClearMoves]; }
 - (BOOL)shouldAutomaticallyForwardAppearanceMethods { return YES; }
 - (void)beginAppearanceTransition:(BOOL)in animated:(BOOL)a { if (in) [self simBeginAppear:a]; else [self simBeginDisappear:a]; }
 - (void)endAppearanceTransition { if (_appearance == Appearing) [self simEndAppear]; else [self simEndDisappear]; }

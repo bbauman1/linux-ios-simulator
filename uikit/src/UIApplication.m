@@ -593,10 +593,12 @@ static void Turn(SIMDevice d) {
   if (gSurface) { sr_release(gSurface); gSurface = NULL; }
   pthread_mutex_unlock(&gSurfaceLock);
   [UIView performWithoutAnimation:^{
+    for (UIWindow *w in gApp.simWindows) SIMUnshrink(w.rootViewController);
     gApp.simScreenLayer.bounds = SIMWindowBounds();
     for (UIWindow *w in gApp.simWindows) if (CGRectEqualToRect(w.frame, whole) || CGRectEqualToRect(w.frame, screen)) w.frame = SIMWindowBounds();
     SIMSceneTraitsChanged();
     for (UIWindow *w in gApp.simWindows) { [w simUpdateTraits]; [w simSafeAreaChanged]; }
+    if (SIMOnPad()) for (UIWindow *w in gApp.simWindows) SIMAdaptPresentations(w.rootViewController);
     for (UIViewController *vc in screens) if (turns) [vc willAnimateRotationToInterfaceOrientation:after duration:0];
     [k run];
     Layout();

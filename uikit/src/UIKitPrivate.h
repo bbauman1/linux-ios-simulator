@@ -737,6 +737,9 @@ extern BOOL SIMIsPad(void);
 extern BOOL SIMOnPad(void);
 /// What the app has of the screen. Its windows start in the corner of it.
 extern CGRect SIMWindowBounds(void);
+/// After the window became wide or narrow: what is presented over this page takes the form that fits, such as a sheet for a popover.
+extern void SIMAdaptPresentations(UIViewController *_Nullable below);
+extern void SIMUnshrink(UIViewController *_Nullable below);
 extern UIInterfaceOrientation SIMOrientation(void);
 extern UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical);
 
