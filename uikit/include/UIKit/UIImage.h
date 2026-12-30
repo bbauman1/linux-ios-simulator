@@ -53,6 +53,8 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (nullable UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)configuration;
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)configuration;
 @property(nonatomic, readonly, getter=isSymbolImage) BOOL symbolImage;
+/// NO: pictures are drawn in the standard range here.
+@property(nonatomic, readonly) BOOL isHighDynamicRange;
 @property(nullable, nonatomic, readonly) __kindof UIImageConfiguration *configuration;
 /// Symbols only; 0 otherwise.
 @property(nonatomic, readonly) CGFloat baselineOffsetFromBottom;
