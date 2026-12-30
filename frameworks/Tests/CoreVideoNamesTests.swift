@@ -7,7 +7,9 @@ import Foundation
 func made(_ w: Int, _ h: Int, _ f: OSType, _ more: [CFString: Any] = [:]) -> CVPixelBuffer { let d = NSMutableDictionary(); for (k, v) in more { d[k] = v }; var b: CVPixelBuffer?; same(CVPixelBufferCreate(nil, w, h, f, d, &b), kCVReturnSuccess, "make \(f)"); return b! }
 
 @main struct CoreVideoNamesTests {
-  static func main() throws {
+  // Apart from `finish`, which never returns: optimized code of Swift 6.3 lets go of a value with one owner too early in a function that ends that way.
+  static func main() throws { try run(); finish("Core Video names") }
+  static func run() throws {
     // Padding: room around the picture that repeats its edge
     let p = made(4, 3, kCVPixelFormatType_32BGRA, [kCVPixelBufferExtendedPixelsLeftKey: 2, kCVPixelBufferExtendedPixelsRightKey: 3, kCVPixelBufferExtendedPixelsTopKey: 1, kCVPixelBufferExtendedPixelsBottomKey: 2])
     var l = 0, r = 0, t = 0, u = 0; CVPixelBufferGetExtendedPixels(p, &l, &r, &t, &u); check(l >= 2 && r >= 3 && t >= 1 && u >= 2, "room on all sides")
@@ -67,6 +69,5 @@ func made(_ w: Int, _ h: Int, _ f: OSType, _ more: [CFString: Any] = [:]) -> CVP
     raw.proResRawMetadata = .init(blackLevel: 256, whiteLevel: 4095, whiteBalanceRedFactor: 2, whiteBalanceBlueFactor: 1.5, colorMatrix: [1, 0, 0, 0, 1, 0, 0, 0, 1], gainFactor: 1.25)
     raw.senselArrayPattern = .bayerGBRG
     same(raw.proResRawMetadata?.whiteLevel, 4095, "white"); same(raw.proResRawMetadata?.colorMatrix[4], 1, "matrix"); check(raw.proResRawMetadata?.whiteBalanceCCT == nil, "not given"); same(raw.senselArrayPattern, .bayerGBRG, "pattern")
-    finish("Core Video names")
   }
 }
