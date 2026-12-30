@@ -173,7 +173,9 @@ final class Collector: SyntaxVisitor {
         return .skipChildren
     }
     override func visit(_ n: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind {
-        if path.isEmpty { declared.insert(n.name.text); aliases[n.name.text, default: []].append(n.initializer.value.trimmedDescription) }
+        // `typealias UIImage = NSImage` is for Macs
+        let isForMacs = n.name.text.hasPrefix("UI") && n.initializer.value.trimmedDescription.hasPrefix("NS")
+        if path.isEmpty, !isForMacs { declared.insert(n.name.text); aliases[n.name.text, default: []].append(n.initializer.value.trimmedDescription) }
         return .skipChildren
     }
     override func visit(_ n: CodeBlockSyntax) -> SyntaxVisitorContinueKind { .skipChildren }

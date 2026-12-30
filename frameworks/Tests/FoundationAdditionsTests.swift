@@ -234,6 +234,7 @@ let session = URLSessionConfiguration.default; session.multipathServiceType = .h
 same(session.multipathServiceType, .handover, "several paths"); same((session.copy() as! URLSessionConfiguration).tlsMinimumSupportedProtocolVersion, .TLSv13, "copied too"); same(URLSessionConfiguration.default.tlsMinimumSupportedProtocolVersion, .TLSv12, "the usual one")
 let later = URLSession(configuration: .background(withIdentifier: "x")); let slowly = try Slow(); let asked = later.dataTask(with: URL(string: "http://127.0.0.1:\(slowly.port)/")!); asked.resume(); let waiting = await later.allTasks
 same(waiting, [asked], "the tasks of a session"); later.invalidateAndCancel(); slowly.finish()
+same(URL(filePath: "/tmp/x")!.path, "/tmp/x", "a path that System reads")
 #if !SIM_OBJC_RUNTIME
 check(try URL(fileURLWithPath: "/tmp").resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey]).volumeAvailableCapacityForImportantUsage ?? 0 > 0, "free space")
 #endif

@@ -81,3 +81,7 @@ extension StringProtocol {
   @_disfavoredOverload public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { String(self).applyingTransform(transform, reverse: reverse) }
 }
 extension DispatchWorkItemFlags: @retroactive @unchecked Sendable {}
+
+/// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
+public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }
+extension URL { @_disfavoredOverload public init?(filePath path: _FilePathText, directoryHint: DirectoryHint = .inferFromPath) { self.init(filePath: path.text, directoryHint: directoryHint) } }
