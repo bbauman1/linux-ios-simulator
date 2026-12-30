@@ -41,6 +41,13 @@
    "sha": "4f16f2a4623cbb786334fc0cc0ce6ad76f0d1148",
    "title": "Audio Toolbox, Core Foundation, Accelerate, RealityKit, GameKit, permission questions and more",
    "since": 1798621816.6937318
+  },
+  {
+   "pr": 336,
+   "branch": "telegram/gestures-sheets",
+   "sha": "3fb20bd5b384ad67d2ddcd7e610fefb1fd18283a",
+   "title": "Fix quick swipes on rows and bottom sheets, and add Core Image filters and QR codes for Objective-C",
+   "since": 1798621932.4948952
   }
  ],
  "refused": {},
