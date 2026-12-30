@@ -139,6 +139,8 @@ Each of these has a test in `tests/main.m`:
 - `prompt` above a page's title, its height from memory, and popover bubbles that apps draw with `UIPopoverBackgroundView`
 - `NSTextList` gives markers, but text views don't draw them. The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored
+- Turning the running device, without an animation: the orientations in Info.plist, the app delegate and the front view controller decide,
+  and `requestGeometryUpdate`, `setNeedsUpdateOfSupportedInterfaceOrientations` and full-screen pages can ask for a turn
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
   attributes. Checked against the formulas, not against Apple's simulator. Snap speed and noise fields are guesses, and sliding
   attachments are missing
