@@ -61,14 +61,25 @@ SrImage *wrap_image(sk_sp<SkImage> i, double scale) {
 
 SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stride, bool premul, double scale) {
     if (!px || w <= 0 || h <= 0 || stride < (int64_t)w * 4) return nullptr;
+    // Pictures as large as the screen can come 60 times a second, from Metal or a video. So all cores copy, into a kept buffer.
+    const size_t width = (size_t)w * 4, rows = std::max<size_t>(1, (256 << 10) / width);
+    auto *copy = (uint8_t *)sk_malloc_canfail(width, (size_t)h);
+    if (!copy) return nullptr;
     // Solid pictures are drawn faster, once it is known that they are.
-    uint32_t all = ~0u;
-    for (int y = 0; y < h && all >> 24 == 255; y++) {
-        const uint32_t *row = (const uint32_t *)((const uint8_t *)px + y * stride);
-        for (int x = 0; x < w; x++) all &= row[x];
-    }
-    const SkImageInfo info = all >> 24 == 255 ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h, premul);
-    return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(info, px, (size_t)stride)), scale);
+    std::atomic<bool> solid{true};
+    in_parallel((int)(((size_t)h + rows - 1) / rows), [&](int part) {
+        bool still = solid;
+        for (size_t y = (size_t)part * rows; y < std::min((size_t)h, ((size_t)part + 1) * rows); y++) {
+            const auto *row = (const uint32_t *)((const uint8_t *)px + (int64_t)y * stride);
+            std::memcpy(copy + y * width, row, width);
+            uint32_t all = ~0u;
+            if (still) for (int x = 0; x < w; x++) all &= row[x];
+            still = still && all >> 24 == 255;
+        }
+        if (!still) solid = false;
+    });
+    const SkImageInfo info = solid ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h, premul);
+    return wrap_image(SkImages::RasterFromPixmap(SkPixmap(info, copy, width), [](const void *p, void *) { sk_free(const_cast<void *>(p)); }, nullptr), scale);
 }
 static const sk_sp<SkColorSpace> &display_p3() {
     static const sk_sp<SkColorSpace> *p3 = new sk_sp<SkColorSpace>(SkColorSpace::MakeRGB(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3));
@@ -581,6 +592,14 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
         const SkRect d = m.mapRect(r);
         const float x = near(d.fLeft), y = near(d.fTop), w = near(d.width()), h = near(d.height());
         const bool resized = w != image->width() || h != image->height();
+        // Pixel for pixel. Skia sees that itself, but not at a place such as 350.00003, where it blends four pixels for each.
+        if (!resized && x == std::round(x) && y == std::round(y) && d != SkRect::MakeXYWH(x, y, w, h) && !canvas->quickReject(r)) {
+            canvas->save();
+            canvas->setMatrix(SkMatrix::Translate(x, y));
+            draw_pixels(canvas, image, &paint, image->isOpaque());
+            canvas->restore();
+            return;
+        }
         if (resized && w * h >= 4e6f && w < 1e5f && h < 1e5f && !canvas->quickReject(r)) {
             static ScaledParts &parts = *new ScaledParts;
             SkRect at = SkRect::MakeXYWH(x, y, w, h);

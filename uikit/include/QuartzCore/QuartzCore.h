@@ -62,6 +62,15 @@ typedef NSString *CALayerContentsFormat NS_TYPED_ENUM;
 CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint NS_SWIFT_NAME(CALayerContentsFormat.RGBA8Uint);
 CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA16Float NS_SWIFT_NAME(CALayerContentsFormat.RGBA16Float);
 CG_EXTERN CALayerContentsFormat const kCAContentsFormatGray8Uint NS_SWIFT_NAME(CALayerContentsFormat.gray8Uint);
+typedef NSString *CADynamicRange NS_TYPED_ENUM NS_SWIFT_NAME(CALayer.DynamicRange);
+CG_EXTERN CADynamicRange const CADynamicRangeAutomatic NS_SWIFT_NAME(CADynamicRange.automatic);
+CG_EXTERN CADynamicRange const CADynamicRangeStandard NS_SWIFT_NAME(CADynamicRange.standard);
+CG_EXTERN CADynamicRange const CADynamicRangeConstrainedHigh NS_SWIFT_NAME(CADynamicRange.constrainedHigh);
+CG_EXTERN CADynamicRange const CADynamicRangeHigh NS_SWIFT_NAME(CADynamicRange.high);
+typedef NSString *CAToneMapMode NS_TYPED_ENUM NS_SWIFT_NAME(CALayer.ToneMapMode);
+CG_EXTERN CAToneMapMode const CAToneMapModeAutomatic NS_SWIFT_NAME(CAToneMapMode.automatic);
+CG_EXTERN CAToneMapMode const CAToneMapModeNever NS_SWIFT_NAME(CAToneMapMode.never);
+CG_EXTERN CAToneMapMode const CAToneMapModeIfSupported NS_SWIFT_NAME(CAToneMapMode.ifSupported);
 @interface CALayer : NSObject <CAMediaTiming>
 + (instancetype)layer;
 - (instancetype)init;
@@ -115,6 +124,10 @@ CG_EXTERN CALayerContentsFormat const kCAContentsFormatGray8Uint NS_SWIFT_NAME(C
 @property(nonatomic, copy) CALayerContentsFilter magnificationFilter, minificationFilter;
 /// Kept, but not followed: contents have 8 bits a channel.
 @property(nonatomic, copy) CALayerContentsFormat contentsFormat;
+/// Kept, but not followed: the screen here shows nothing brighter than white.
+@property(nonatomic, copy) CADynamicRange preferredDynamicRange;
+@property(nonatomic, copy) CAToneMapMode toneMapMode;
+@property(nonatomic) CGFloat contentsHeadroom;
 /// Whether a layer that is turned away still shows.
 @property(nonatomic, getter=isDoubleSided) BOOL doubleSided;
 @property(nonatomic, strong, nullable) CALayer *mask;

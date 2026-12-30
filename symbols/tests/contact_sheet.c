@@ -23,6 +23,8 @@ int main(int argc, char **argv) {
         double x = (i % columns) * cell_w, y = (i / columns) * cell_h;
         SimSymbol s;
         SimSymbolMatch match = sim_symbol_lookup(names[i], 30, atoi(argv[3]), SIM_SYMBOL_MEDIUM, &s);
+        if (getenv("SIM_IOS")) sim_symbols_set_ios_version(atoi(getenv("SIM_IOS")));
+        sim_symbol_lookup(names[i], 30, atoi(argv[3]), SIM_SYMBOL_MEDIUM, &s);
         bool valued = argv[4][0] >= '0' && argv[4][0] <= '9';
         if (valued) sim_symbol_set_value(&s, atof(argv[4]));
         SrColor blue = sr_rgba(0, 0.45, 1, 1), ink = sr_rgba(0.1, 0.1, 0.12, 1), red = sr_rgba(0.9, 0.2, 0.2, 1);
