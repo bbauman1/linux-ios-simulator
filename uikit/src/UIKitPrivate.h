@@ -5,6 +5,14 @@
 #pragma clang diagnostic ignored "-Wnullability-completeness"
 #pragma clang diagnostic ignored "-Wobjc-property-implicit-mismatch"
 
+// Nothing has focus, so a view or view controller only says what it would like.
+#define SIM_FOCUS(empty) \
+  - (NSArray *)preferredFocusEnvironments { return empty; } \
+  - (void)setNeedsFocusUpdate {} \
+  - (void)updateFocusIfNeeded {} \
+  - (BOOL)shouldUpdateFocusInContext:(UIFocusUpdateContext *)c { return YES; } \
+  - (void)didUpdateFocusInContext:(UIFocusUpdateContext *)c withAnimationCoordinator:(UIFocusAnimationCoordinator *)a {}
+
 /// Something that needs a call every frame while it is registered.
 @protocol SIMFrameClient <NSObject>
 /// Return NO to be unregistered.
@@ -274,6 +282,9 @@ void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int
 - (void)simCarryBar:(UIView *)page;
 - (void)simSettleBar;
 - (void)simUpdateBackground;
+/// The page has another search controller, or none.
+- (void)simUpdateField;
+- (BOOL)simFieldIn:(UINavigationController *)n;
 - (void)simScrolled:(UIScrollView *)scrollView by:(CGFloat)distance;  // under a finger, or by its own speed after that
 @end
 @interface UIViewController ()
@@ -474,6 +485,12 @@ static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboa
 @interface UISearchBar ()
 /// Looks like a piece of glass at the bottom of the screen, as on iOS 26 and later.
 @property(nonatomic) BOOL simFloats;
+/// In a tab bar that turns into the field (iOS 27): narrower space before the close button above the keyboard.
+@property(nonatomic) BOOL simTight;
+/// The round search button the field grows out of and shrinks back into, in its coordinates. CGRectNull once it is a field.
+@property(nonatomic) CGRect simButton;
+/// The tab bar controller moves it back into the button; the navigation bar leaves it alone.
+@property(nonatomic) BOOL simLeaving;
 /// Fading in with its page.
 @property(nonatomic) BOOL simComing;
 /// Room for the scope buttons, 0 without.
@@ -516,6 +533,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)simChanged;
 @end
 @interface UISearchController ()
+/// The round close button of a field in the tab bar.
+@property(nonatomic, copy) void (^simClosed)(void);
 @property(nonatomic, weak) UINavigationController *simNav;
 @end
 @interface UINavigationController (SIMSearch)

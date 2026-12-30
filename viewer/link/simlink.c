@@ -1,5 +1,9 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE /* RTLD_DEFAULT */
+#endif
 #include "simlink.h"
 
+#include <dlfcn.h>
 #include <errno.h>
 #include <poll.h>
 #include <pthread.h>
@@ -646,4 +650,25 @@ int simlink_send_frame(simlink *l, const void *pixels, int w, int h, size_t stri
     pthread_cond_broadcast(&l->moved);
     pthread_mutex_unlock(&l->lock);
     return l->closed ? -1 : 0;
+}
+
+int simlink_serve(simlink *l, const simlink_event *e) {
+    if (e->type == SIMLINK_LOCATION) {
+        void (*set)(double, double);
+        *(void **)&set = dlsym(RTLD_DEFAULT, "tapsim_set_location");
+        if (!set) simlink_reply_error(l, e->request_id, "the app does not use CoreLocation");
+        else { set(e->latitude, e->longitude); simlink_reply_ok(l, e->request_id); }
+        return 1;
+    }
+    if (e->type == SIMLINK_PUSH) {
+        char *(*receive)(const char *);
+        *(void **)&receive = dlsym(RTLD_DEFAULT, "tapsim_receive_push");
+        char *problem = receive ? receive(e->text) : NULL;
+        if (!receive) simlink_reply_error(l, e->request_id, "the app does not use UserNotifications");
+        else if (problem) simlink_reply_error(l, e->request_id, problem);
+        else simlink_reply_ok(l, e->request_id);
+        free(problem);
+        return 1;
+    }
+    return 0;
 }

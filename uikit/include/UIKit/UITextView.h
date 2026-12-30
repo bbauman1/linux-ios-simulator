@@ -72,6 +72,7 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 @property(nonatomic) BOOL enablesReturnKeyAutomatically;
 @property(nonatomic, getter=isSecureTextEntry) BOOL secureTextEntry;
 @property(null_unspecified, nonatomic, copy) UITextContentType textContentType;
+@property(nullable, nonatomic, copy) UITextInputPasswordRules *passwordRules;
 - (void)scrollRangeToVisible:(NSRange)range;
 @end
 UIKIT_EXTERN NSNotificationName const UITextViewTextDidBeginEditingNotification;

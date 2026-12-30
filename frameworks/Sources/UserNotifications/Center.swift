@@ -1,5 +1,5 @@
 import Dispatch
-import Foundation
+@_exported import Foundation
 
 open class UNNotificationSettings: NSObject, @unchecked Sendable {
   public let authorizationStatus: UNAuthorizationStatus
@@ -120,11 +120,28 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
       guard !options.isEmpty else { return }
       if !options.isDisjoint(with: [.list, .alert]) { self.lock.withLock { self.delivered.removeAll { $0.request.identifier == request.identifier }; self.delivered.append(notification) } }
       if options.contains(.badge), let badge = request.content.badge { UserDefaults.standard.set(badge.intValue, forKey: "simulator.badge") }
-      if !options.isDisjoint(with: [.banner, .alert]) { NotificationCenter.default.post(name: .init("SimulatorNotificationPresented"), object: notification) }
+      if !options.isDisjoint(with: [.banner, .alert]) { NotificationCenter.default.post(name: .init("SimulatorNotificationPresented"), object: notification); Banner.show(notification) }
     }
     DispatchQueue.main.async { self.delegate?.userNotificationCenter(self, willPresent: notification, withCompletionHandler: show) }
   }
-  private func tap(_ id: String, _ action: String, _ text: String?) {
+  /// A push from the viewer. Returns why it can't be shown.
+  func receive(_ payload: [String: Any]) -> String? {
+    guard let system = payload["aps"] as? [String: Any] else { return "the payload has no aps dictionary" }
+    let content = UNMutableNotificationContent(), alert = system["alert"] as? [String: Any]
+    content.userInfo = payload
+    content.title = alert?["title"] as? String ?? ""; content.subtitle = alert?["subtitle"] as? String ?? ""
+    content.body = system["alert"] as? String ?? alert?["body"] as? String ?? ""
+    content.badge = (system["badge"] as? Int).map { NSNumber(value: $0) }
+    content.sound = (system["sound"] as? String).map { $0 == "default" ? .default : UNNotificationSound(named: .init($0)) }
+    content.categoryIdentifier = system["category"] as? String ?? ""; content.threadIdentifier = system["thread-id"] as? String ?? ""
+    if content.title.isEmpty, content.body.isEmpty, content.badge == nil, content.sound == nil { return "a push without an alert, a badge or a sound is not supported yet" }
+    switch settings.authorizationStatus {
+    case .notDetermined: return "the app has not asked to show notifications"
+    case .denied: return "the app may not show notifications"
+    default: deliver(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: UNPushNotificationTrigger(repeats: false))); return nil
+    }
+  }
+  func tap(_ id: String, _ action: String, _ text: String?) {
     guard let notification = lock.withLock({ () -> UNNotification? in delivered.firstIndex { $0.request.identifier == id }.map { delivered.remove(at: $0) } }) else { return }
     if action == UNNotificationDismissActionIdentifier {
       let wanted = lock.withLock { categories.first { $0.identifier == notification.request.content.categoryIdentifier }?.options.contains(.customDismissAction) ?? false }
@@ -149,4 +166,25 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
     UserDefaults.standard.set(count, forKey: "simulator.badge"); queue.async { completionHandler?(count < 0 ? UNError(.badgeInputInvalid) : nil) }
   }
   open func setBadgeCount(_ count: Int) async throws { if count < 0 { throw UNError(.badgeInputInvalid) }; UserDefaults.standard.set(count, forKey: "simulator.badge") }
+}
+
+/// For the program that runs the app: the viewer's requests come through here. The answer is nil or an error for the caller to free.
+@_cdecl("tapsim_receive_push") public func receivePush(_ json: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
+  guard let payload = try? JSONSerialization.jsonObject(with: Data(String(cString: json).utf8)) as? [String: Any] else { return strdup("the payload is not a JSON object") }
+  return UNUserNotificationCenter.current().receive(payload).flatMap { strdup($0) }
+}
+
+/// Banners are drawn by the program that runs the app, on the main thread. It gives a function that gets identifier, title, subtitle and body.
+enum Banner {
+  typealias Handler = @convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void
+  nonisolated(unsafe) static var handler: Handler?
+  static func show(_ notification: UNNotification) {
+    let request = notification.request
+    DispatchQueue.main.async { handler?(request.identifier, request.content.title, request.content.subtitle, request.content.body) }
+  }
+}
+@_cdecl("tapsim_on_banner") public func onBanner(_ handler: (@convention(c) (UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>, UnsafePointer<CChar>) -> Void)?) { Banner.handler = handler }
+/// `action` is nil for a plain tap.
+@_cdecl("tapsim_answer_banner") public func answerBanner(_ identifier: UnsafePointer<CChar>, _ action: UnsafePointer<CChar>?) {
+  UNUserNotificationCenter.current().tap(String(cString: identifier), action.map { String(cString: $0) } ?? UNNotificationDefaultActionIdentifier, nil)
 }

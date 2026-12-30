@@ -1,3 +1,4 @@
+@_exported import CoreAudioTypes
 @_exported import CoreFoundation
 @_exported import CoreGraphics
 import Foundation

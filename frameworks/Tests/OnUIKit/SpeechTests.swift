@@ -1,0 +1,41 @@
+import AVFAudio
+import Speech
+
+final class Heard: @unchecked Sendable { let lock = NSLock(); var texts: [String] = [], frames = 0, ends = 0, code = 0; func change(_ body: (Heard) -> Void) { lock.withLock { body(self) } } }
+@main struct SpeechTests {
+  static func until(_ test: () -> Bool) async { for _ in 0..<200 where !test() { try? await Task.sleep(for: .milliseconds(25)) } }
+  static func main() async throws {
+    let float = AVAudioFormat(standardFormatWithSampleRate: 48000, channels: 2)!, int = AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true)!
+    same(float.streamDescription.pointee.mBytesPerFrame, 4, "one channel at a time"); check(AVAudioFormat(streamDescription: int.streamDescription) == int && AVAudioFormat(settings: float.settings) == float, "there and back")
+    let tone = AVAudioPCMBuffer(pcmFormat: float, frameCapacity: 4800)!; tone.frameLength = 4800
+    for i in 0..<4800 { tone.floatChannelData![0][i] = Float(sin(Double(i) * 0.05)); tone.floatChannelData![1][i] = tone.floatChannelData![0][i] }
+    same(tone.audioBufferList.pointee.mNumberBuffers, 2, "buffers"); same(tone.audioBufferList.pointee.mBuffers.mDataByteSize, 19200, "bytes")
+    let converter = AVAudioConverter(from: float, to: int)!, out = AVAudioPCMBuffer(pcmFormat: int, frameCapacity: 1600)!; var given = false, problem: NSError?
+    let status = converter.convert(to: out, error: &problem) { _, status in if given { status.pointee = .endOfStream; return nil }; given = true; status.pointee = .haveData; return tone }
+    check(status == .haveData && problem == nil && out.frameLength == 1600, "a third as many"); check((0..<1600).allSatisfy { abs(Double(out.int16ChannelData![0][$0]) / 32768 - sin(Double($0 * 3) * 0.05)) < 0.001 }, "the same tone")
+
+    let url = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("tone-\(UUID()).wav"); let file = try AVAudioFile(forWriting: url, settings: float.settings); try file.write(from: tone)
+    let back = try AVAudioFile(forReading: url), again = AVAudioPCMBuffer(pcmFormat: back.processingFormat, frameCapacity: 9000)!; try back.read(into: again); same(again.frameLength, 4800, "length"); same(again.floatChannelData![1][777], tone.floatChannelData![1][777], "samples")
+    check((try? AVAudioFile(forReading: URL(fileURLWithPath: "/proc/self/exe"))) == nil, "not sound"); try FileManager.default.removeItem(at: url)
+
+    let engine = AVAudioEngine(), player = AVAudioPlayerNode(), heard = Heard(); engine.attach(player); engine.connect(player, to: engine.mainMixerNode, format: float)
+    engine.inputNode.installTap(onBus: 0, bufferSize: 4096, format: nil) { buffer, _ in heard.change { $0.frames += Int(buffer.frameLength) } }
+    engine.prepare(); try engine.start(); let begin = Date(); player.scheduleBuffer(tone) { heard.change { $0.ends += 1 } }; player.scheduleBuffer(tone) { heard.change { $0.ends += 1 } }; player.play()
+    await until { heard.lock.withLock { heard.ends } == 2 }; let took = Date().timeIntervalSince(begin); check(took > 0.18 && took < 0.6, "two tenths of a second, was \(took)"); check(player.isPlaying, "still on")
+    await until { heard.lock.withLock { heard.frames } >= 9600 }; check(heard.frames >= 9600, "silence from the microphone"); engine.inputNode.removeTap(onBus: 0); player.scheduleBuffer(tone, at: nil, options: .loops) { heard.change { $0.ends += 1 } }; player.stop(); same(heard.ends, 3, "stopped"); engine.stop(); check(!engine.isRunning, "off")
+
+    unsetenv("SIM_SPEECH"); check(!SFSpeechRecognizer()!.isAvailable && !SpeechTranscriber.isAvailable, "nothing to hear")
+    let deaf = SFSpeechRecognizer()!; deaf.queue = OperationQueue(); _ = deaf.recognitionTask(with: SFSpeechAudioBufferRecognitionRequest()) { _, error in heard.change { $0.code = (error as NSError?)?.code ?? 0 } }; await until { heard.lock.withLock { heard.code } != 0 }; same(heard.code, 201, "says so")
+    setenv("SIM_SPEECH", "open the garden door", 1); same(SFSpeechRecognizer.authorizationStatus(), .notDetermined, "not asked"); let answer = await withCheckedContinuation { done in SFSpeechRecognizer.requestAuthorization { done.resume(returning: $0) } }; same(answer, .authorized, "allowed")
+    let recognizer = SFSpeechRecognizer(locale: Locale(identifier: "en-US"))!, request = SFSpeechAudioBufferRecognitionRequest(); recognizer.queue = OperationQueue(); recognizer.queue.maxConcurrentOperationCount = 1
+    let task = recognizer.recognitionTask(with: request) { result, _ in if let result { heard.change { $0.texts.append(result.bestTranscription.formattedString + (result.isFinal ? "." : "")) } } }
+    try await Task.sleep(for: .milliseconds(100)); same(heard.lock.withLock { heard.texts }, [], "waits for sound"); request.append(tone); await until { heard.lock.withLock { heard.texts.count } == 4 }; request.endAudio(); await until { task.state == .completed }
+    same(heard.texts, ["open", "open the", "open the garden", "open the garden door", "open the garden door."], "word by word")
+    let gone = recognizer.recognitionTask(with: SFSpeechAudioBufferRecognitionRequest()) { _, error in heard.change { $0.code = (error as NSError?)?.code ?? 0 } }; gone.cancel(); await until { heard.lock.withLock { heard.code } == 301 }; same(heard.code, 301, "cancelled")
+
+    let transcriber = SpeechTranscriber(locale: Locale(identifier: "en-US"), preset: .progressiveTranscription), analyzer = SpeechAnalyzer(modules: [transcriber]), (stream, input) = AsyncStream<AnalyzerInput>.makeStream()
+    try await analyzer.start(inputSequence: stream); for _ in 0..<3 { input.yield(AnalyzerInput(buffer: out)) }; input.finish(); try await analyzer.finalizeAndFinishThroughEndOfInput()
+    var texts: [String] = []; for try await result in transcriber.results { texts.append(String(result.text.characters) + (result.isFinal ? "." : "")) }; same(texts, ["open", "open the", "open the garden", "open the garden door."], "transcriber")
+    finish("Speech and the audio engine")
+  }
+}

@@ -1,0 +1,57 @@
+@_spi(IntentsUI) @_exported import Intents
+@_exported import UIKit
+
+public protocol INUIAddVoiceShortcutViewControllerDelegate: NSObjectProtocol {
+  func addVoiceShortcutViewController(_ controller: INUIAddVoiceShortcutViewController, didFinishWith voiceShortcut: INVoiceShortcut?, error: (any Error)?)
+  func addVoiceShortcutViewControllerDidCancel(_ controller: INUIAddVoiceShortcutViewController)
+}
+public protocol INUIEditVoiceShortcutViewControllerDelegate: NSObjectProtocol {
+  func editVoiceShortcutViewController(_ controller: INUIEditVoiceShortcutViewController, didUpdate voiceShortcut: INVoiceShortcut?, error: (any Error)?)
+  func editVoiceShortcutViewController(_ controller: INUIEditVoiceShortcutViewController, didDeleteVoiceShortcutWithIdentifier deletedVoiceShortcutIdentifier: UUID)
+  func editVoiceShortcutViewControllerDidCancel(_ controller: INUIEditVoiceShortcutViewController)
+}
+private func phrase(of shortcut: INShortcut) -> String { shortcut.intent?.suggestedInvocationPhrase ?? shortcut.userActivity?.suggestedInvocationPhrase ?? shortcut.userActivity?.title ?? "" }
+
+/// A sheet with a title, the phrase to say, and buttons at its foot.
+@MainActor open class _PhraseSheet: UIViewController {
+  let field = UITextField(), close = UIButton(type: .system), done = UIButton(type: .system), remove = UIButton(type: .system), heading = UILabel(), note = UILabel()
+  init(_ title: String, _ phrase: String, button: String, removes: Bool) {
+    super.init(nibName: nil, bundle: nil)
+    heading.text = title; field.text = phrase; done.setTitle(button, for: .normal); remove.isHidden = !removes
+  }
+  public required init?(coder: NSCoder) { fatalError("made with a shortcut") }
+  open override func viewDidLoad() {
+    super.viewDidLoad(); view.backgroundColor = .systemBackground
+    heading.font = .preferredFont(forTextStyle: .title2); heading.textAlignment = .center; note.text = "When I run:"; note.textColor = .secondaryLabel; note.font = .preferredFont(forTextStyle: .subheadline)
+    field.borderStyle = .roundedRect; close.setTitle("Cancel", for: .normal); remove.setTitle("Delete Shortcut", for: .normal); remove.setTitleColor(.systemRed, for: .normal)
+    done.backgroundColor = .systemBlue; done.setTitleColor(.white, for: .normal); done.layer.cornerRadius = 12
+    for one in [heading, note, field, close, done, remove] { view.addSubview(one) }
+    close.addTarget(self, action: #selector(cancelled), for: .touchUpInside); done.addTarget(self, action: #selector(finished), for: .touchUpInside); remove.addTarget(self, action: #selector(removed), for: .touchUpInside)
+  }
+  open override func viewDidLayoutSubviews() {
+    super.viewDidLayoutSubviews(); let area = view.bounds.inset(by: view.safeAreaInsets).insetBy(dx: 20, dy: 12)
+    close.frame = CGRect(x: area.minX, y: area.minY, width: 70, height: 32); heading.frame = CGRect(x: area.minX, y: area.minY + 60, width: area.width, height: 32)
+    note.frame = CGRect(x: area.minX, y: area.minY + 120, width: area.width, height: 20); field.frame = CGRect(x: area.minX, y: area.minY + 146, width: area.width, height: 44)
+    done.frame = CGRect(x: area.minX, y: area.maxY - 50, width: area.width, height: 50); remove.frame = CGRect(x: area.minX, y: area.maxY - 100, width: area.width, height: 40)
+  }
+  @objc func cancelled() {}
+  @objc func finished() {}
+  @objc func removed() {}
+}
+@MainActor open class INUIAddVoiceShortcutViewController: _PhraseSheet {
+  open weak var delegate: (any INUIAddVoiceShortcutViewControllerDelegate)?
+  private let shortcut: INShortcut
+  public init(shortcut: INShortcut) { self.shortcut = shortcut; super.init("Add to Siri", phrase(of: shortcut), button: "Add to Siri", removes: false) }
+  public required init?(coder: NSCoder) { fatalError("made with a shortcut") }
+  override func cancelled() { delegate?.addVoiceShortcutViewControllerDidCancel(self) }
+  override func finished() { let new = INVoiceShortcut(field.text ?? "", shortcut); INVoiceShortcutCenter.shared.change(adding: new, removing: nil); delegate?.addVoiceShortcutViewController(self, didFinishWith: new, error: nil) }
+}
+@MainActor open class INUIEditVoiceShortcutViewController: _PhraseSheet {
+  open weak var delegate: (any INUIEditVoiceShortcutViewControllerDelegate)?
+  private let old: INVoiceShortcut
+  public init(voiceShortcut: INVoiceShortcut) { old = voiceShortcut; super.init("Edit Shortcut", voiceShortcut.invocationPhrase, button: "Done", removes: true) }
+  public required init?(coder: NSCoder) { fatalError("made with a shortcut") }
+  override func cancelled() { delegate?.editVoiceShortcutViewControllerDidCancel(self) }
+  override func finished() { let new = INVoiceShortcut(field.text ?? "", old.shortcut); INVoiceShortcutCenter.shared.change(adding: new, removing: old); delegate?.editVoiceShortcutViewController(self, didUpdate: new, error: nil) }
+  override func removed() { INVoiceShortcutCenter.shared.change(adding: nil, removing: old); delegate?.editVoiceShortcutViewController(self, didDeleteVoiceShortcutWithIdentifier: old.identifier) }
+}

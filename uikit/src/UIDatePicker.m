@@ -135,6 +135,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
 
 @interface _UIDatePickerOverlay : UIView
 @property(nonatomic) UIView *panel;
+@property(nonatomic) UIView *face;  // what fades: glass can't
 @property(nonatomic) CGPoint from;  // in the panel, where it grows from
 @property(nonatomic, copy) void (^closed)(void);
 @end
@@ -165,15 +166,16 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
 }
 - (void)open {
   _panel.transform = self.small;
-  _panel.alpha = 0;
+  UIView *fades = _face ?: _panel;
+  fades.alpha = 0;
   [self layoutIfNeeded];
-  [UIView animateWithSpringDuration:0.35 bounce:0.15 initialSpringVelocity:0 delay:0 options:0 animations:^{ self->_panel.transform = CGAffineTransformIdentity; self->_panel.alpha = 1; } completion:nil];
+  [UIView animateWithSpringDuration:0.35 bounce:0.15 initialSpringVelocity:0 delay:0 options:0 animations:^{ self->_panel.transform = CGAffineTransformIdentity; fades.alpha = 1; } completion:nil];
 }
 - (void)close {
   if (!self.userInteractionEnabled) return;
   self.userInteractionEnabled = NO;
   if (_closed) _closed();
-  [UIView animateWithDuration:0.25 animations:^{ self->_panel.transform = self.small; self->_panel.alpha = 0; } completion:^(BOOL f) { [self removeFromSuperview]; }];
+  [UIView animateWithDuration:0.25 animations:^{ self->_panel.transform = self.small; (self->_face ?: self->_panel).alpha = 0; } completion:^(BOOL f) { [self removeFromSuperview]; }];
 }
 @end
 
@@ -350,13 +352,14 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   BOOL d = !_compact.day.hidden, t = !_compact.time.hidden;
   return (d ? _compact.day.wanted : 0) + (t ? _compact.time.wanted : 0) + (d && t ? 4 : 0);
 }
-- (CGSize)simSize:(CGFloat)field {
+- (CGSize)simSize:(CGFloat)field width:(CGFloat)w {
   if (_wheels) return CGSizeMake(320, 216);
-  if (_month) return CGSizeMake(320, _compact ? 1060.0 / 3 + 52 : 1060.0 / 3);
+  if (_month) return CGSizeMake(320, SIMMonthHeight(w) + (_compact ? 52 : 0));
   return CGSizeMake(self.simCompactWidth, field);
 }
-- (CGSize)intrinsicContentSize { return [self simSize:_compact.day.hidden || _compact.time.hidden ? 103.0 / 3 : 36]; }  // both heights are measured
-- (CGSize)sizeThatFits:(CGSize)s { return [self simSize:103.0 / 3]; }
+- (CGSize)intrinsicContentSize { return [self simSize:_compact.day.hidden || _compact.time.hidden ? 103.0 / 3 : 36 width:self.bounds.size.width]; }  // both heights are measured
+- (CGSize)sizeThatFits:(CGSize)s { return [self simSize:103.0 / 3 width:s.width]; }
+- (void)setBounds:(CGRect)b { BOOL wider = b.size.width != self.bounds.size.width; [super setBounds:b]; if (wider && _month) [self invalidateIntrinsicContentSize]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIDatePicker]; }]; }
 - (void)simPlaceUIDatePicker {
   [super layoutSubviews];
@@ -395,16 +398,22 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   CGFloat x = MAX(16, MIN(w.bounds.size.width - 16 - size.width, self.simRTL ? CGRectGetMaxX(at) - size.width : at.origin.x)), y = CGRectGetMaxY(at) - 12;
   if (y + size.height > w.bounds.size.height - safe.bottom - 8 && at.origin.y + 12 - size.height > safe.top) y = at.origin.y + 12 - size.height;
   UIView *p = [[UIView alloc] initWithFrame:(CGRect){{x, y}, size}], *face = [[UIView alloc] initWithFrame:(CGRect){CGPointZero, size}];
-  p.layer.shadowOpacity = 0.165; p.layer.shadowRadius = 56; p.layer.shadowOffset = CGSizeZero;
-  face.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) {
+  if (Now()) {
+    SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_FROSTED];
+    g.frame = p.bounds; g.radius = 28.5;
+    [p addSubview:g];
+    o.face = face;
+  } else { p.layer.shadowOpacity = 0.165; p.layer.shadowRadius = 56; p.layer.shadowOffset = CGSizeZero; }
+  if (!Now()) face.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) {
     return t.userInterfaceStyle == UIUserInterfaceStyleDark ? [UIColor colorWithRed:31 / 255.0 green:31 / 255.0 blue:31 / 255.0 alpha:1] : [UIColor colorWithRed:245 / 255.0 green:246 / 255.0 blue:245 / 255.0 alpha:1]; }];
-  face.layer.cornerRadius = 13; face.layer.cornerCurve = kCACornerCurveContinuous;
+  face.layer.cornerRadius = Now() ? 28.5 : 13; face.layer.cornerCurve = kCACornerCurveContinuous;
   face.clipsToBounds = YES;
   [p addSubview:face]; [o addSubview:p];
   if (month) {
     SIMMonthView *m = [self simMonth];
     m.sideInset = 31.0 / 3; m.bottomInset = 16;
     m.frame = face.bounds;
+    [m refresh];  // its colors depend on the inset
     [face addSubview:m];
     _openMonth = m;
   } else {

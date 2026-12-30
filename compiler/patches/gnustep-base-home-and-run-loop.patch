@@ -302,6 +302,24 @@ index 5451ca7..7dbb185 100644
  {
    @private
    gsuuid_t uuid;
+diff --git a/Headers/Foundation/NSUserDefaults.h b/Headers/Foundation/NSUserDefaults.h
+index 9478463..1d0951a 100644
+--- a/Headers/Foundation/NSUserDefaults.h
++++ b/Headers/Foundation/NSUserDefaults.h
+@@ -343,6 +343,13 @@ GS_EXPORT_CLASS
+  */
+ - (id) initWithUser: (NSString*)userName;
+ 
++/** Defaults apart from the standard ones. One object stands for all uses of
++ * a suite in a process, so each sees the others' changes at once. Processes
++ * with other names don't see them. Without a name, these are the standard
++ * defaults.
++ */
++- (id) initWithSuiteName: (NSString*)suiteName;
++
+ /**
+  * Looks up a value for a specified default using -objectForKey:
+  * and returns its integer value or 0 if it is not representable
 diff --git a/Headers/Foundation/NSValue.h b/Headers/Foundation/NSValue.h
 index 36ce47a..6619729 100644
 --- a/Headers/Foundation/NSValue.h
@@ -1467,3 +1485,60 @@ index 5d06cc0..15f9751 100644
    return self;
  }
  
+diff --git a/Source/NSUserDefaults.m b/Source/NSUserDefaults.m
+index fe1daca..d100c19 100644
+--- a/Source/NSUserDefaults.m
++++ b/Source/NSUserDefaults.m
+@@ -1353,6 +1353,52 @@ newLanguages(NSArray *oldNames)
+   return [self initWithContentsOfFile: path];
+ }
+ 
++- (id) initWithSuiteName: (NSString*)suiteName
++{
++  static NSMutableDictionary	*suites = nil;
++  NSUserDefaults		*found;
++
++  if (nil == suiteName)
++    {
++      found = RETAIN([NSUserDefaults standardUserDefaults]);
++      RELEASE(self);
++      return found;
++    }
++  [classLock lock];
++  found = RETAIN([suites objectForKey: suiteName]);
++  if (nil == found)
++    {
++      NSString	*path = GSDefaultsRootForUser(NSUserName());
++
++      /* The files of a suite have a folder of their own. */
++      path = [path stringByAppendingPathComponent: @"Suites"];
++      path = [path stringByAppendingPathComponent:
++	[suiteName stringByReplacingOccurrencesOfString: @"/" withString: @"_"]];
++      [[NSFileManager defaultManager] createDirectoryAtPath: path
++				withIntermediateDirectories: YES
++						 attributes: nil
++						      error: NULL];
++      self = [self initWithContentsOfFile:
++	[path stringByAppendingPathComponent: defaultsFile]];
++      [self synchronize];
++      [self setSearchList: [NSArray arrayWithObjects: NSArgumentDomain,
++	processName, NSGlobalDomain, NSRegistrationDomain, nil]];
++      if (nil == suites)
++	{
++	  suites = [NSMutableDictionary new];
++	}
++      if (nil != self)
++	{
++	  [suites setObject: self forKey: suiteName];
++	}
++      [classLock unlock];
++      return self;
++    }
++  [classLock unlock];
++  RELEASE(self);
++  return found;
++}
++
+ - (void) dealloc
+ {
+   [[NSNotificationCenter defaultCenter] removeObserver: self];

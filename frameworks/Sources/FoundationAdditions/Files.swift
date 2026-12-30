@@ -160,3 +160,11 @@ open class NSUbiquitousKeyValueStore: NSObject, @unchecked Sendable {
   open var dictionaryRepresentation: [String: Any] { UserDefaults.standard.persistentDomain(forName: Self.name) ?? [:] }
   @discardableResult open func synchronize() -> Bool { defaults.synchronize() }
 }
+
+/// Older names, which Apple still has.
+extension Data.WritingOptions { public static var atomicWrite: Self { .atomic } }
+extension Data.ReadingOptions {
+  public static var dataReadingMapped: Self { .mappedIfSafe }
+  public static var mappedRead: Self { .mappedIfSafe }
+  public static var uncachedRead: Self { .uncached }
+}

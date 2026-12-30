@@ -1,4 +1,4 @@
-import Foundation
+@_exported import Foundation
 
 /// The products of a .storekit file, as Xcode writes it, and what this app has bought.
 final class Store: @unchecked Sendable {

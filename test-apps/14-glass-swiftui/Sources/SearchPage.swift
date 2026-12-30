@@ -36,6 +36,7 @@ struct ExpandPage: View {
             }
         }
         .searchable(text: $query, prompt: "Find a stripe")
+        .tabViewSearchActivation(.searchTabSelection)
     }
 }
 

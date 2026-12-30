@@ -41,8 +41,8 @@ in either look. The glass itself is drawn by SimRender, described in `rendering/
 Measured on test apps 06 and 14 against iOS 27.2 in light and dark. In a tab bar, the selection lifts
 into a lens that follows the finger, and so do the handles of sliders, switches and segmented controls. Pieces of glass in a
 `GlassEffectContainer` flow out of their neighbours and back into them (`GlassContainerItem`; `RenderNode.collectingGlass` joins
-the panes after each step of an animation). `ToolbarSpacer` splits bar buttons, and `tabBarMinimizeBehavior`,
-`tabViewBottomAccessory` and `Tab(role: .search)` give the tab bar that shrinks. Not done yet: `searchable` around a whole `TabView`, which turns the tab bar into a field, the glass keyboard, and the effects of `glassEffectID` beyond a view's own identity.
+the panes after each step of an animation). `ToolbarSpacer` splits bar buttons, also in the bar at the bottom of a page (`.bottomBar`), and `tabBarMinimizeBehavior`,
+`tabViewBottomAccessory` and `Tab(role: .search)` give the tab bar that shrinks. With `tabViewSearchActivation(.searchTabSelection)`, the search tab gets its own button and the tab bar turns into the field. Not done yet: the effects of `glassEffectID` beyond a view's own identity.
 
 Menus, context menus, sheets, detents, confirmation dialogs, popovers and alert text fields are measured on test apps 09 and 11:
 at most 2% of a screen's pixels differ visibly from iOS 27.2. Lists and forms have the roomier rows and sentence-case headers of iOS 26, and `searchable` a glass field:
@@ -143,7 +143,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - Popovers point at the whole view, whatever attachment anchor they ask for.
 - In right-to-left layouts, only the arrow symbols turn around, not others such as lists and text symbols. The keyboard stays English.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
-- The keyboard is US English, suggests only the word as typed, and has no emoji page or dictation.
+- The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.

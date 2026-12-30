@@ -8,7 +8,8 @@
 class FrameCanvas;
 struct Frame {
     // Draws into `surface`, whose own canvas must have no clip or matrix.
-    static std::unique_ptr<Frame> make(sk_sp<SkSurface> surface);
+    // `fresh` promises that the first thing drawn covers all of it.
+    static std::unique_ptr<Frame> make(sk_sp<SkSurface> surface, bool fresh = false);
     ~Frame();
     SkCanvas *canvas() const;
     void flush();  // until then the pixels are old
@@ -16,11 +17,13 @@ struct Frame {
     // Whether a rect, in the canvas's coordinates, is surely out of sight. In a layer, a blur may still bring it back.
     bool rejects(const SkRect &) const;
 private:
-    explicit Frame(sk_sp<SkSurface>);
+    Frame(sk_sp<SkSurface>, bool fresh);
     std::unique_ptr<FrameCanvas> canvas_;
     int drawn_ = 0;
 };
 
+// Counts frames, to tell what is drawn again right away from what comes back later.
+uint64_t frames_begun();
 // Times a frame for SIMRENDER_TRACE until it is let go.
 std::shared_ptr<void> trace_frame(int width, int height);
 // Remembers where the contents of a recording are.

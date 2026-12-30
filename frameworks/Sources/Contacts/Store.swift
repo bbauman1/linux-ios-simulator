@@ -120,6 +120,8 @@ open class CNContactStore: NSObject, @unchecked Sendable {
     }
 
     /// A call before anybody asked for access asks for it, as Apple's does.
+    /// For the system's own picker, which needs no permission.
+    @_spi(ContactsUI) public static func everyone() -> [CNContact] { Book.lock.withLock { Book.read() } }
     private func contacts() throws -> [CNContact] {
         if Book.status == .notDetermined { requestAccess(for: .contacts) { _, _ in } }
         guard Book.status != .denied else { throw CNError(.authorizationDenied) }
