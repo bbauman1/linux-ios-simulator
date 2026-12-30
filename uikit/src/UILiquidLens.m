@@ -3,7 +3,7 @@
 #import "UIKitPrivate.h"
 
 typedef struct { CGFloat at, speed; } Spring;
-static const CGFloat kSpeed = 32, kGrow = 1.15;  // as in UITabBar's lens
+static const CGFloat kSpeed = 32;  // as in UITabBar's lens
 
 @interface _UILiquidLensLayer : CALayer
 @property(nonatomic, copy) void (^simMoved)(void);
@@ -16,7 +16,7 @@ static const CGFloat kSpeed = 32, kGrow = 1.15;  // as in UITabBar's lens
 @end
 @implementation _UILiquidLensView {
   UIView *_resting, *_clip, *_still, *_content;
-  SIMGlassView *_glass;
+  SIMGlassView *_glass, *_below;
   Spring _lift;
   BOOL _up;
   CADisplayLink *_link;
@@ -32,8 +32,10 @@ static const CGFloat kSpeed = 32, kGrow = 1.15;  // as in UITabBar's lens
     _clip.clipsToBounds = YES;
     _still = [UIView new];
     _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_LENS];
-    _glass.hidden = YES;
+    _below = [[SIMGlassView alloc] initWithKind:SR_GLASS_LENS_BELOW];
+    _glass.hidden = _below.hidden = YES;
     if (resting) [self addSubview:resting];
+    [self addSubview:_below];
     [self addSubview:_clip];
     [_clip addSubview:_still];
     [self addSubview:_glass];
@@ -52,7 +54,8 @@ static const CGFloat kSpeed = 32, kGrow = 1.15;  // as in UITabBar's lens
 - (void)setStyle:(int)s {}
 - (void)setWarpsContentBelow:(BOOL)w {}
 
-// The content is laid out like the whole bar. It stays where it is, and only the part under the lens shows.
+// The content is laid out like the whole bar. It stays where it is, and only the part under the lens shows. The app makes it
+// larger itself.
 - (void)setLiftedContentView:(UIView *)v {
   if (v == _content) return;
   if (_content.superview == _still) [_content removeFromSuperview];
@@ -115,18 +118,18 @@ static const CGFloat kSpeed = 32, kGrow = 1.15;  // as in UITabBar's lens
   CGRect b = now.bounds;
   if (CGRectIsEmpty(b)) return;
   CGPoint at = now.position;
-  CGFloat up = MIN(MAX(_lift.at, 0), 1), clear = [self simClear], g = 1 + (kGrow - 1) * up;
+  CGFloat clear = [self simClear];
   [UIView performWithoutAnimation:^{
     // Bounds that change don't move the middle of a layer, but its children are placed from its corner.
-    self->_resting.frame = self->_clip.frame = self->_glass.frame = b;
+    self->_resting.frame = self->_clip.frame = self->_glass.frame = self->_below.frame = b;
     self->_clip.layer.cornerRadius = MIN(b.size.width, b.size.height) / 2;
     self->_still.bounds = CGRectMake(at.x, at.y, 0, 0);  // the lens's middle, in the bar
     self->_still.center = CGPointMake(b.size.width / 2, b.size.height / 2);
     // The app may also stretch the lens while it moves. That changes its shape, but not what it shows.
     CGAffineTransform t = now.affineTransform;
-    self->_still.transform = CGAffineTransformConcat(CGAffineTransformMakeScale(g, g), fabs(t.a * t.d - t.b * t.c) > 1e-4 ? CGAffineTransformInvert(CGAffineTransformMake(t.a, t.b, t.c, t.d, 0, 0)) : CGAffineTransformIdentity);
+    self->_still.transform = fabs(t.a * t.d - t.b * t.c) > 1e-4 ? CGAffineTransformInvert(CGAffineTransformMake(t.a, t.b, t.c, t.d, 0, 0)) : CGAffineTransformIdentity;
     self->_glass.alpha = clear;
-    self->_glass.hidden = clear <= 0;
+    self->_glass.hidden = self->_below.hidden = clear <= 0;
     self->_resting.alpha = 1 - clear;
     [self->_glass layoutIfNeeded];
   }];

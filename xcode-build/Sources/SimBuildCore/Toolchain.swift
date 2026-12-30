@@ -54,6 +54,12 @@ public struct Toolchain: Codable, Sendable {
     /// false, a rewritten copy of the affected files is given to the compiler instead.
     public var nativePlatformConditions = false
 
+    /// The toolchain file of a compiler that knows Objective-C. It is used instead of this one when something that is built contains
+    /// Objective-C. `$(TOOLCHAIN_FILE_DIR)` stands for the folder this file is in.
+    public var objcToolchain = ""
+    /// A program, and arguments for it, that makes that file when it isn't there.
+    public var fetchObjcToolchain: [String] = []
+
     /// Foundation can read `.stringsdict` files. When false, plural strings are built with only their "other" form, and
     /// the rules go into `.plurals` files instead.
     public var pluralStrings = true
@@ -78,6 +84,7 @@ public struct Toolchain: Codable, Sendable {
         try read(.moduleSearchPaths, \.moduleSearchPaths); try read(.frameworkSearchPaths, \.frameworkSearchPaths)
         try read(.headerSearchPaths, \.headerSearchPaths); try read(.librarySearchPaths, \.librarySearchPaths)
         try read(.runtimeLibraryPaths, \.runtimeLibraryPaths); try read(.environment, \.environment)
+        try read(.objcToolchain, \.objcToolchain); try read(.fetchObjcToolchain, \.fetchObjcToolchain)
         try read(.objcInterop, \.objcInterop); try read(.nativePlatformConditions, \.nativePlatformConditions)
     }
 
@@ -106,6 +113,9 @@ public struct Toolchain: Codable, Sendable {
         toolchain.hostSwift = tool(toolchain.hostSwift)
         toolchain.hostSwiftc = tool(toolchain.hostSwiftc)
         toolchain.moduleSearchPaths = toolchain.moduleSearchPaths.map { absolute($0, relativeTo: base) }
+        func located(_ value: String) -> String { value.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base) }
+        toolchain.objcToolchain = located(toolchain.objcToolchain)
+        toolchain.fetchObjcToolchain = toolchain.fetchObjcToolchain.map(located)
         toolchain.sourceRewriter = toolchain.sourceRewriter.map {
             $0.replacingOccurrences(of: "$(TOOLCHAIN_FILE_DIR)", with: base)
         }

@@ -69,6 +69,7 @@ shadow. Nothing else is needed on that layer; contents and sublayers go on top.
 | A sheet's rounder bottom corners | `SR_GLASS_BOTTOM_RADIUS` |
 | A popover's arrow | `SR_GLASS_ARROW` |
 | What the selected tab turns into under a finger | `SR_GLASS_LENS` |
+| Right below what lies in that lens, with the same shape, so that it stretches to the rim | `SR_GLASS_LENS_BELOW` |
 | `tintColor`, `.tint()` | `SR_GLASS_TINT` |
 | Dark appearance | `SR_GLASS_DARK` |
 | `UIGlassContainerEffect`, `GlassEffectContainer(spacing:)` | `SR_GLASS_SPACING` on the layer around the pieces |
@@ -97,7 +98,7 @@ everything can take a quarter longer from run to run):
 | Six pieces: tab bar, search field, buttons | 3.2 ms | 5.9 ms |
 | Tab bar, changing size every frame | 1.2 ms | 3.1 ms |
 | Tab bar, nothing behind it moves | 0.2 ms | 0.6 ms |
-| Tab bar with the lens being dragged | 2.4 ms | 5.9 ms |
+| Tab bar with the lens being dragged | 2.7 ms | 6.5 ms |
 | Sheet, 386 x 420 points | 1.8 ms | 5.0 ms |
 | Sheet, changing height every frame | 2.9 ms | 7.9 ms |
 | On-screen keyboard, 402 x 328 points | 1.9 ms | 5.6 ms |

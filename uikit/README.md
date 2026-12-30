@@ -84,7 +84,8 @@ Each of these has a test in `tests/main.m`:
 - `UIButton` with titles and images per state, or a `UIButtonConfiguration`. The looks of regular and large bordered buttons
   are measured, those of small, tinted, pressed and disabled ones are not
 - `UIVisualEffectView` with `UIGlassEffect`, `UIGlassContainerEffect` and `UIBlurEffect`. `UIVibrancyEffect` colours the
-  content like the label or fill it stands for, without mixing it with what is behind, and `interactive` glass does not react to touches yet
+  content like the label or fill it stands for, without mixing it with what is behind. `interactive` glass and
+  glass buttons grow and light up under a finger, but don't stretch towards a finger that moves away
 - The iOS 27 look, measured on 27.2 and the default on the iPhone 17. `SIM_IOS=18` or `SIM_IOS=27` chooses for any device.
   - Glass tab bar with the lens that lifts under a finger, `UITab`, `UISearchTab`, `bottomAccessory` and `tabBarMinimizeBehavior`
   - Bar buttons that share a piece of glass, alerts, and the search field: under the title above a tab bar, otherwise at the bottom of the screen or above the keyboard
