@@ -1,25 +1,11 @@
 {
  "waiting": [
   {
-   "pr": 281,
-   "branch": "rendering/engine",
-   "sha": "b31a8311e6ad5836201841a93f5cfbcb871cc483",
-   "title": "Keep copies of pictures and gradients in recorded pages too",
-   "since": 1798611388.1387243
-  },
-  {
    "pr": 282,
    "branch": "telegram/background-drawing",
    "sha": "dedc21bc06ddafc8d399252db53c33c6c2694ac0",
    "title": "Give each thread its own drawing state, and fix what a large app found",
    "since": 1798611529.7333665
-  },
-  {
-   "pr": 276,
-   "branch": "glass/bottom-bar",
-   "sha": "959ab9dc069dd52a6fffb9acc0bf220544394604",
-   "title": "Closer glass buttons: edge light, fading, tints, system styles",
-   "since": 1798611547.8801758
   },
   {
    "pr": 283,
@@ -37,17 +23,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "bb2b312f",
-  "prs": [
-   281,
-   282,
-   276,
-   283,
-   284
-  ],
-  "since": 1798612645.388821,
-  "beat": 1798612924.1608474
- },
+ "test": null,
  "limit": null
 }
