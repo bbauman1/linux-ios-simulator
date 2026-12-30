@@ -55,3 +55,29 @@ import Testing
         #expect(side.2?.contains(CGPoint(x: 99, y: 1)) == false && side.2?.contains(CGPoint(x: 1, y: 1)) == true)
     }
 }
+@MainActor @Test func picturesKnowTheirBundle() {
+    let bundle = Bundle(for: ViewHost.self) == .main ? Bundle(path: "/tmp") : Bundle(path: "/usr")
+    let h = phone(Image("dough/plain", bundle: bundle).resizable().frame(width: 40, height: 40))
+    #expect(h.labels == ["dough/plain"])
+    #expect(BundledName.split(BundledName.join("a", .main)).folder == nil)
+    #expect(BundledName.split(BundledName.join("a", bundle)).folder == bundle?.bundlePath)
+}
+@MainActor @Test func appsBringSymbolsOfTheirOwn() throws {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("own-symbols-\(UUID().uuidString)"), assets = folder.appendingPathComponent("Assets.simassets")
+    try FileManager.default.createDirectory(at: assets, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    try Data(#"{"version": 1, "symbols": {"flavors/box": {"renditions": [{"file": "box.svg"}]}}}"#.utf8).write(to: assets.appendingPathComponent("index.json"))
+    try Data("""
+    <svg><g id="Guides"><line id="Baseline-M" x1="0" x2="900" y1="500" y2="500"/>
+      <line id="left-margin-Regular-M" x1="190" x2="190" y1="0" y2="9"/><line id="right-margin-Regular-M" x1="310" x2="310" y1="0" y2="9"/></g>
+     <g id="Symbols"><g id="Regular-M" transform="matrix(1 0 0 1 190 500)">
+      <path class="hierarchical-0:secondary" d="M10-80h100v100H10Z"/><path class="hierarchical-1:primary" d="M20-70L40-70 40-50z"/></g></g></svg>
+    """.utf8).write(to: assets.appendingPathComponent("box.svg"))
+    let name = CustomSymbol.prefix + BundledName.join("flavors/box", Bundle(path: folder.path)), font = ResolvedFont(size: 20)
+    let (symbol, times) = try #require(CustomSymbol.variant(SymbolRequest(name: name, font: font, scale: 2)))
+    #expect(symbol.parts.map(\.level) == [1, 0] && symbol.width == 120 && symbol.ink == CGRect(x: 10, y: -80, width: 100, height: 100) && times == 0.2)
+    let metrics = try #require(CustomSymbol.metrics(SymbolRequest(name: name, font: font, scale: 2), scale: 5))
+    #expect(metrics.size == CGSize(width: 24, height: 22.4) && abs(metrics.baseline - 5.2) < 0.01)
+    let h = phone(Image("flavors/box", bundle: Bundle(path: folder.path)))
+    #expect(h.labels == ["flavors/box"])
+}
