@@ -1584,6 +1584,7 @@ static void TestZoom(void) {
   CHECK(text.isFirstResponder);
   [page removeFromSuperview];
 }
+static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;
   [[UIColor colorWithHue:0.7 saturation:0.4 brightness:0.8 alpha:0.5] getHue:&h saturation:&s brightness:&b alpha:&a];
@@ -1623,10 +1624,29 @@ static void TestSmallNames(void) {
   e.emitterPosition = CGPointMake(200, 400); e.emitterCells = @[cell];
   [c.view.layer addSublayer:e];
   for (int i = 0; i < 120; i++) SIMHostAdvance(1.0 / 60);
-  CHECK(labs((long)e.sublayers.count - 50) <= 3, "%lu particles", (unsigned long)e.sublayers.count);
-  CHECK(((CALayer *)e.sublayers.firstObject).position.y != ((CALayer *)e.sublayers.lastObject).position.y);
+  long (^born)(void) = ^{ return [[e valueForKey:@"simParticleCount"] longValue]; };
+  CHECK(labs(born() - 50) <= 3, "%ld particles", born());
+  UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithBounds:c.view.bounds] imageWithActions:^(UIGraphicsImageRendererContext *x) { [c.view.layer renderInContext:x.CGContext]; }]; };
+  const int px = UIScreen.mainScreen.scale;
+  int (^green)(UIImage *, CGRect) = ^(UIImage *i, CGRect r) { int n = 0; for (int y = CGRectGetMinY(r); y < CGRectGetMaxY(r); y += 2) for (int x = CGRectGetMinX(r); x < CGRectGetMaxX(r); x += 2) n += PixelAt(i, x * px, y * px, 1) > 0.3 && PixelAt(i, x * px, y * px, 0) < 0.2 && PixelAt(i, x * px, y * px, 3) > 0.3; return n; };
+  CHECK(green(shot(), CGRectMake(120, 320, 160, 200)) > 10);
+  // By name: a cell's value, and particles that fade in over their life, between two rectangles
+  cell.name = @"dust"; [e setValue:@400 forKeyPath:@"emitterCells.dust.birthRate"]; CHECK(cell.birthRate == 400);
+  [cell setValue:@"point" forKey:@"particleType"]; CHECK([[cell valueForKey:@"particleType"] isEqual:@"point"]);
+  id fade = [NSClassFromString(@"CAEmitterBehavior") performSelector:NSSelectorFromString(@"behaviorWithType:") withObject:@"valueOverLife"];
+  [fade setValue:@"fade" forKey:@"name"]; [fade setValue:@"color.alpha" forKey:@"keyPath"]; [fade setValue:@[@0, @0] forKey:@"values"];
+  cell.velocity = 0; cell.yAcceleration = 0; cell.lifetime = 0.5;
+  e.emitterShape = @"rectangles";
+  [e setValue:@[[NSValue valueWithCGRect:CGRectMake(20, 100, 60, 20)], [NSValue valueWithCGRect:CGRectMake(300, 600, 60, 20)]] forKey:@"emitterRects"];
+  [e setValue:@[fade] forKey:@"emitterBehaviors"];
+  for (int i = 0; i < 80; i++) SIMHostAdvance(1.0 / 60);
+  CHECK(born() > 150 && !green(shot(), c.view.bounds));
+  [e setValue:@NO forKeyPath:@"emitterBehaviors.fade.enabled"];
+  SIMHostAdvance(1.0 / 60);
+  UIImage *two = shot();
+  CHECK(green(two, CGRectMake(10, 90, 80, 40)) > 10 && green(two, CGRectMake(290, 590, 80, 40)) > 10 && !green(two, CGRectMake(120, 300, 150, 200)));
   e.birthRate = 0; for (int i = 0; i < 80; i++) SIMHostAdvance(1.0 / 60);
-  CHECK(!e.sublayers.count, "%lu left", (unsigned long)e.sublayers.count);
+  CHECK(!born() && !green(shot(), c.view.bounds), "%ld left", born());
 }
 static void TestScrollDistance(void) {
   UIViewController *c = [UIViewController new];
