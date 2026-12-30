@@ -285,6 +285,8 @@ final class TextItem: LayoutItem {
     private func measure(_ proposal: ProposedViewSize) -> TextMetrics {
         if let known = metrics[proposal] { return known }
         var result = engine.measure(text, in: proposal)
+        // A text without a character takes no room, on iOS too.
+        if text.runs.isEmpty { result = TextMetrics(size: .zero, firstBaseline: 0, lastBaseline: 0) }
         if text.minimumLines > 1 {
             var room = text
             room.lineLimit = nil
