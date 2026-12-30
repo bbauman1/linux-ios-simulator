@@ -125,14 +125,15 @@ portable tests pass here; the other one checks how a key path is printed.
 - `foregroundStyle` with two or three styles uses the first one.
 - Symbol effects move the whole symbol, not its layers, with timing that is an estimate. So are the sizes in `ContentUnavailableView`.
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
-- Animations play through `Animator`, which also handles transitions. Still missing:
-  `PhaseAnimator`, `KeyframeAnimator`, and bar titles that move
-  separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
+- Animations play through `Animator`, which also handles transitions. Views with the same `matchedGeometryEffect` turn into each
+  other if they hold the same kind of content, and otherwise scale and fade across. Phase animations wait on the system clock, so
+  each step can start a frame late. Still missing: bar titles that move separately from their screen. How long pushes, sheets and
+  menus take is an estimate, not measured on iOS.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
 - Lists, lazy stacks and lazy grids draw only the children near the screen, but build and measure all of them, so thousands of rows open slowly. Footers do not stay at the bottom, and grids do not pin headers.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
-- Swipe buttons are not drawn.
+- Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
 - The keyboard is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
