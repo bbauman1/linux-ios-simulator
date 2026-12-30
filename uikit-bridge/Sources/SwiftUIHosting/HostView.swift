@@ -120,6 +120,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     private func fill(_ values: inout EnvironmentValues) {
         values.colorScheme = isDark ? .dark : .light
+        // UIKit's sheets, whose backgrounds are lighter in dark mode and whose navigation bars are lower
+        if surrounding == nil, environmentAround() == nil { values.isInSheet = traitCollection.userInterfaceLevel == .elevated }
         // SwiftUI and UIKit imitate the same version of iOS.
         if let version = Int(UIDevice.current.systemVersion.prefix { $0 != "." }) { values.systemVersion = version }
         let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]

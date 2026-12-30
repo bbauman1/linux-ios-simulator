@@ -381,7 +381,7 @@ private struct TitleCollapseKey: EnvironmentKey { static var defaultValue: Title
 private struct SheetKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues {
     var titleCollapse: TitleCollapse? { get { self[TitleCollapseKey.self] } set { self[TitleCollapseKey.self] = newValue } }
-    var isInSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
+    @_spi(Host) public var isInSheet: Bool { get { self[SheetKey.self] } set { self[SheetKey.self] = newValue } }
 }
 private final class ContentTopItem: UnaryItem {
     let title: TitleCollapse

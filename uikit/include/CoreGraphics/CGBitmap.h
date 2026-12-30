@@ -88,6 +88,15 @@ CG_EXTERN CGImageRef _Nullable CGImageCreate(size_t width, size_t height, size_t
 CG_EXTERN CGImageRef _Nullable CGImageCreateCopy(CGImageRef _Nullable i);
 /// The same picture. All spaces with as many components are treated alike.
 CG_EXTERN CGImageRef _Nullable CGImageCreateCopyWithColorSpace(CGImageRef _Nullable i, CGColorSpaceRef _Nullable space);
+/// From a file in that format. `decode`, `shouldInterpolate` and `intent` have no effect.
+CG_EXTERN CGImageRef _Nullable CGImageCreateWithJPEGDataProvider(CGDataProviderRef _Nullable source, const CGFloat *_Nullable decode, bool shouldInterpolate, CGColorRenderingIntent intent);
+CG_EXTERN CGImageRef _Nullable CGImageCreateWithPNGDataProvider(CGDataProviderRef _Nullable source, const CGFloat *_Nullable decode, bool shouldInterpolate, CGColorRenderingIntent intent);
+/// 1 or 8 bits for each pixel: 0 is where it paints, unless `decode` is {1, 0}. Drawing it fills that part with the fill color.
+CG_EXTERN CGImageRef _Nullable CGImageMaskCreate(size_t width, size_t height, size_t bitsPerComponent, size_t bitsPerPixel, size_t bytesPerRow,
+    CGDataProviderRef _Nullable provider, const CGFloat *_Nullable decode, bool shouldInterpolate);
+CG_EXTERN bool CGImageIsMask(CGImageRef _Nullable i);
+/// `mask` is an image mask, or a gray image whose white parts show.
+CG_EXTERN CGImageRef _Nullable CGImageCreateWithMask(CGImageRef _Nullable i, CGImageRef _Nullable mask);
 /// `rect` is in pixels from the top left.
 CG_EXTERN CGImageRef _Nullable CGImageCreateWithImageInRect(CGImageRef _Nullable i, CGRect rect);
 CG_EXTERN size_t CGImageGetBitsPerComponent(CGImageRef _Nullable i);

@@ -48,7 +48,7 @@ UIKIT_EXTERN UITextContentType const
     UITextContentTypeDateTime, UITextContentTypeFlightNumber, UITextContentTypeShipmentTrackingNumber, UITextContentTypeBirthdate,
     UITextContentTypeBirthdateDay, UITextContentTypeBirthdateMonth, UITextContentTypeBirthdateYear, UITextContentTypeCellularEID,
     UITextContentTypeCellularIMEI;
-@class UIResponder;
+@class UIResponder, UIView;
 /// What a password has to have. Passwords are never suggested here.
 @interface UITextInputPasswordRules : NSObject <NSCopying>
 + (instancetype)passwordRulesWithDescriptor:(NSString *)passwordRulesDescriptor;
@@ -137,6 +137,14 @@ UIKIT_EXTERN UITextContentType const
 - (void)setBaseWritingDirection:(NSWritingDirection)writingDirection forRange:(UITextRange *)range;
 @property(nullable, nonatomic, weak) id<UITextInputDelegate> inputDelegate;
 @property(nonatomic, readonly) id<UITextInputTokenizer> tokenizer;
+@optional
+/// The font and colors of the text there.
+- (nullable NSDictionary<NSAttributedStringKey, id> *)textStylingAtPosition:(UITextPosition *)position inDirection:(UITextStorageDirection)direction;
+- (void)setAttributedMarkedText:(nullable NSAttributedString *)markedText selectedRange:(NSRange)selectedRange;
+/// Kept: a caret at the end of a wrapped line is always shown at the start of the next.
+@property(nonatomic) UITextStorageDirection selectionAffinity;
+/// The view that the positions' rectangles are in.
+@property(nonatomic, readonly) UIView *textInputView;
 @end
 /// Editing actions. The host sends copy, cut, paste and selectAll as key names.
 @protocol UIResponderStandardEditActions <NSObject>
@@ -152,6 +160,8 @@ UIKIT_EXTERN UITextContentType const
 - (void)move:(nullable id)sender;
 - (void)rename:(nullable id)sender;
 - (void)export:(nullable id)sender;
+/// Text from the camera: there is none here, so nothing offers it.
+- (void)captureTextFromCamera:(nullable id)sender;
 - (void)print:(nullable id)sender NS_SWIFT_NAME(printContent(_:));
 @end
 NS_ASSUME_NONNULL_END

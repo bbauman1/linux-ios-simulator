@@ -12,11 +12,12 @@ id simCFNull __asm__("kCFNull"), simCFTrue __asm__("kCFBooleanTrue"), simCFFalse
 const CFTimeInterval kCFAbsoluteTimeIntervalSince1970 = 978307200.0, kCFAbsoluteTimeIntervalSince1904 = 3061152000.0;
 const CFRunLoopMode kCFRunLoopDefaultMode = (CFRunLoopMode)@"kCFRunLoopDefaultMode", kCFRunLoopCommonModes = (CFRunLoopMode)@"kCFRunLoopCommonModes";
 static const void *RetainMember(CFAllocatorRef a, const void *o) { return CFRetain(o); }
+static const void *CopyMember(CFAllocatorRef a, const void *o) { return [(id)o copy]; }
 static void ReleaseMember(CFAllocatorRef a, const void *o) { CFRelease(o); }
 const CFArrayCallBacks kCFTypeArrayCallBacks = {0, RetainMember, ReleaseMember, CFCopyDescription, CFEqual};
 const CFSetCallBacks kCFTypeSetCallBacks = {0, RetainMember, ReleaseMember, CFCopyDescription, CFEqual, CFHash};
 const CFDictionaryKeyCallBacks kCFTypeDictionaryKeyCallBacks = {0, RetainMember, ReleaseMember, CFCopyDescription, CFEqual, CFHash},
-  kCFCopyStringDictionaryKeyCallBacks = {0, RetainMember, ReleaseMember, CFCopyDescription, CFEqual, CFHash};
+  kCFCopyStringDictionaryKeyCallBacks = {0, CopyMember, ReleaseMember, CFCopyDescription, CFEqual, CFHash};
 const CFDictionaryValueCallBacks kCFTypeDictionaryValueCallBacks = {0, RetainMember, ReleaseMember, CFCopyDescription, CFEqual};
 
 @interface SIMAllocator : NSObject { @public CFAllocatorContext _c; } @end
@@ -110,11 +111,35 @@ Boolean CFSetContainsValue(CFSetRef s, const void *v) { return [(NSSet *)s conta
 void CFSetAddValue(CFMutableSetRef s, const void *v) { [(NSMutableSet *)s addObject:(id)v]; }
 void CFSetRemoveValue(CFMutableSetRef s, const void *v) { [(NSMutableSet *)s removeObject:(id)v]; }
 void CFSetRemoveAllValues(CFMutableSetRef s) { [(NSMutableSet *)s removeAllObjects]; }
+// NSDictionary copies its keys. A CFDictionary keeps the very objects, or without callbacks just the pointers.
+@interface SIMCFDictionary : NSMutableDictionary { NSMapTable *_table; } @end
+@implementation SIMCFDictionary
+- (instancetype)initWithKeys:(const CFDictionaryKeyCallBacks *)k values:(const CFDictionaryValueCallBacks *)v {
+  if (!(self = [super init])) return nil;
+  NSPointerFunctionsOptions keys = k && k->retain ? NSPointerFunctionsStrongMemory : NSPointerFunctionsOpaqueMemory;
+  // Only the usual comparison asks the objects. Any other is taken to compare pointers, which is what they are used for.
+  keys |= k && k->equal == CFEqual ? NSPointerFunctionsObjectPersonality : k && k->retain ? NSPointerFunctionsObjectPointerPersonality : NSPointerFunctionsOpaquePersonality;
+  NSPointerFunctionsOptions values = v && v->retain ? NSPointerFunctionsStrongMemory : NSPointerFunctionsOpaqueMemory | NSPointerFunctionsOpaquePersonality;
+  _table = [[NSMapTable alloc] initWithKeyOptions:keys valueOptions:values capacity:0];
+  return self;
+}
+- (void)dealloc { [_table release]; [super dealloc]; }
+- (NSUInteger)count { return _table.count; }
+- (id)objectForKey:(id)k { return k ? [_table objectForKey:k] : nil; }
+- (NSEnumerator *)keyEnumerator { return [_table keyEnumerator]; }
+- (NSEnumerator *)objectEnumerator { return [_table objectEnumerator]; }
+- (void)setObject:(id)o forKey:(id)k { [_table setObject:o forKey:k]; }
+- (void)removeObjectForKey:(id)k { [_table removeObjectForKey:k]; }
+- (void)removeAllObjects { [_table removeAllObjects]; }
+@end
 CFDictionaryRef CFDictionaryCreate(CFAllocatorRef a, const void **k, const void **v, CFIndex n, const CFDictionaryKeyCallBacks *kc, const CFDictionaryValueCallBacks *vc) {
-  return (CFDictionaryRef)[[NSDictionary alloc] initWithObjects:(const id *)v forKeys:(const id *)k count:n];
+  if (kc && kc->retain == CopyMember) return (CFDictionaryRef)[[NSDictionary alloc] initWithObjects:(const id *)v forKeys:(const id *)k count:n];
+  SIMCFDictionary *d = [[SIMCFDictionary alloc] initWithKeys:kc values:vc];
+  for (CFIndex i = 0; i < n; i++) if (![d objectForKey:(id)k[i]]) [d setObject:(id)v[i] forKey:(id)k[i]];
+  return (CFDictionaryRef)d;
 }
 CFMutableDictionaryRef CFDictionaryCreateMutable(CFAllocatorRef a, CFIndex n, const CFDictionaryKeyCallBacks *k, const CFDictionaryValueCallBacks *v) {
-  return (CFMutableDictionaryRef)[[NSMutableDictionary alloc] init];
+  return (CFMutableDictionaryRef)(k && k->retain == CopyMember ? [[NSMutableDictionary alloc] init] : [[SIMCFDictionary alloc] initWithKeys:k values:v]);
 }
 CFIndex CFDictionaryGetCount(CFDictionaryRef d) { return [(NSDictionary *)d count]; }
 const void *CFDictionaryGetValue(CFDictionaryRef d, const void *k) { return [(NSDictionary *)d objectForKey:(id)k]; }

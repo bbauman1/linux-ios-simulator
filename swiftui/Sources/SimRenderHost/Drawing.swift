@@ -575,6 +575,27 @@ import Foundation
         case .named(let name):
             guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
             show(image)
+        case .system(let request) where CustomSymbol.variant(request) != nil:
+            let (symbol, times) = CustomSymbol.variant(request)!, ink = symbol.ink
+            if drawing.fillsFrame, ink.width > 0, ink.height > 0 {
+                sr_context_scale(context, Double(rect.width / ink.width), Double(rect.height / ink.height))
+                sr_context_translate(context, Double(-ink.minX), Double(-ink.minY))
+            } else {
+                let height = ink.height * times + 2 * request.font.size * CustomSymbol.roomAround
+                if symbol.width > 0, height > 0 { sr_context_scale(context, Double(rect.width / (symbol.width * times)), Double(rect.height / height)) }
+                sr_context_translate(context, 0, Double(ink.height == 0 ? 0 : height / 2 - ink.midY * times))
+                sr_context_scale(context, Double(times), Double(times))
+            }
+            // In one colour the parts are one shape, so that nothing shows where they overlap.
+            func draw(_ path: Path, _ paint: Paint?) {
+                sr_context_set_fill_color(context, paint?.averageColor ?? SrColor(r: 0, g: 0, b: 0, a: 1))
+                withPath(path) { sr_context_draw_path(context, $0, UInt32(SR_DRAW_FILL)) }
+            }
+            if drawing.layers.isEmpty {
+                var all = Path()
+                for part in symbol.parts { all.addPath(part.path) }
+                draw(all, drawing.tint)
+            } else { for part in symbol.parts { draw(part.path, drawing.layers[min(part.level, drawing.layers.count - 1)]) } }
         case .system(let request):
             var symbol = Symbols.lookup(request)
             func outline(_ layer: Int32) -> OpaquePointer {
@@ -641,9 +662,13 @@ extension SrRect {
         var images: [String: ImageEntry]?, colors: [String: [ColorEntry]]?, accentColor: String?
     }
     private let compiled: Compiled?, compiledFolder: URL, isDark: Bool
-    init(folder: URL?, scale: CGFloat, isDark: Bool) {
+    /// The catalogs of packages and frameworks, by the folder of their bundle.
+    private var others: [String: AssetCatalog] = [:]
+    private let bundle: URL
+    init(folder: URL?, scale: CGFloat, isDark: Bool, bundle: URL = Bundle.main.resourceURL ?? Bundle.main.bundleURL) {
+        self.bundle = bundle
         (self.folder, self.scale, self.isDark) = (folder, scale, isDark)
-        compiledFolder = Bundle.main.bundleURL.appendingPathComponent("Assets.simassets")
+        compiledFolder = bundle.appendingPathComponent("Assets.simassets")
         let index = compiledFolder.appendingPathComponent("index.json")
         if let data = try? Data(contentsOf: index) {
             do { compiled = try JSONDecoder().decode(Compiled.self, from: data) } catch { print("Cannot read \(index.path): \(error)"); compiled = nil }
@@ -677,7 +702,14 @@ extension SrRect {
         guard let data = try? Data(contentsOf: compiledFolder.appendingPathComponent(best.file)) else { return nil }
         return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.scale ?? 1) }
     }
+    private func other(_ folder: String) -> AssetCatalog {
+        if let known = others[folder] { return known }
+        let made = AssetCatalog(folder: nil, scale: scale, isDark: isDark, bundle: URL(fileURLWithPath: folder))
+        others[folder] = made
+        return made
+    }
     func color(_ name: String, isDark: Bool) -> SwiftUI.Color.Resolved? {
+        if case (let name, let folder?) = BundledName.split(name) { return other(folder).color(name, isDark: isDark) }
         let name = name == SwiftUI.Color.accentName ? compiled?.accentColor ?? "" : name
         let choices = (compiled?.colors?[name] ?? []).compactMap { c in rank(c.traits, isDark: isDark).map { (c, $0) } }
         guard let entry = choices.max(by: { $0.1 < $1.1 })?.0, let c = entry.components, c.count == 4 else { return nil }
@@ -695,8 +727,20 @@ extension SrRect {
         cache[name] = image
         return image
     }
+    /// A picture that lies in the bundle as a file of its own
+    private func file(_ name: String) -> OpaquePointer? {
+        let type = (name as NSString).pathExtension, stem = type.isEmpty ? name : (name as NSString).deletingPathExtension
+        for (suffix, times) in [("@\(Int(scale))x", Double(scale)), ("@3x", 3), ("@2x", 2), ("", 1)] {
+            for type in type.isEmpty ? ["png", "jpg", "jpeg"] : [type] {
+                guard let data = try? Data(contentsOf: bundle.appendingPathComponent("\(stem)\(suffix).\(type)")) else { continue }
+                return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, times) }
+            }
+        }
+        return nil
+    }
     private func load(_ name: String) -> OpaquePointer? {
-        if let image = compiledImage(name) { return image }
+        if case (let name, let folder?) = BundledName.split(name) { return other(folder).image(name) }
+        if let image = compiledImage(name) ?? file(name) { return image }
         guard let set = folder?.appendingPathComponent(name + ".imageset"),
               let json = try? Data(contentsOf: set.appendingPathComponent("Contents.json")),
               let contents = try? JSONDecoder().decode(Contents.self, from: json) else { return nil }
@@ -726,6 +770,7 @@ extension SrRect {
         return sim_symbol_lookup(name, 17, 4, SimSymbolScale(2), &symbol) == SIM_SYMBOL_MATCH
     }
     static func metrics(_ request: SymbolRequest, scale: CGFloat) -> SymbolMetrics {
+        if let own = CustomSymbol.metrics(request, scale: scale) { return own }
         var symbol = lookup(request)
         let room = sim_symbol_layout(&symbol, Double(request.font.size)), width = symbol.width - room.left - room.right
         func round(_ v: Double) -> CGFloat { (CGFloat(v) * scale).rounded() / scale }
