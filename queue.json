@@ -27,16 +27,6 @@
    "since": 1798673200.8911827
   },
   {
-   "pr": 1000057,
-   "branch": "frameworks/system-modules",
-   "sha": "4eb7a21794267cf194e942c19e21358d551c4b12",
-   "title": "Vision, Apple Pay and Wallet, health records, 3D files and particles, and true constants",
-   "body": "**New behaviour**\n- **Vision**: rectangles, documents, contours, text areas, horizon, saliency, foreground and person masks, registration, optical flow, tracking, trajectories and feature prints, in the `VN` classes and in the newer Swift API. It is classic image processing of our own. Requests that still need Apple's trained models give no results and say so.\n- **PassKit**: a payment sheet with a made-up card, passes from `.pkpass` files, their view and library, and the buttons.\n- **HealthKit**: electrocardiograms, hearing tests, prescriptions, moods, questionnaires, documents, workout sessions and their live builder.\n- **SceneKit**: Collada files, particles, constraints, bones and morphing, animations of materials, lights and cameras.\n- **UserNotifications**: triggers by place.\n- **Intents**: the classes of an app's `.intentdefinition` files, which simbuild now generates.\n- **Sound**: the sequencer, audio units of an app's own, and what AudioKit needs.\n- **Natural Language**: an app's own word lists and vectors, and a simple mood score.\n- **CloudKit** zones by operation, **Photos** history since a change token, loading more properties of films, network connections with TLS as a server, reading and writing geometry with `NSCoder`.\n- True values for about 1,600 constants, and Apple's parents for about 170 classes and 180 protocols.\n\n**Fixes**\n- `scripts/get-objc-compiler.sh` had lost the line that reads `--only-compiler` in a merge, and stopped with \"unbound variable\".\n- Generated names that do nothing had hidden working ones, for example the identifiers of MusicKit's items.\n- A SceneKit constraint that looks for obstacles no longer runs into itself.\n\n**Limits**: `frameworks/README.md` lists what is missing in each module.\n\n**Tests**: 52 test programs on UIKit and the tests of the changed modules without UIKit pass, as do simbuild's 104.\n\n**Also**\n- Vision reads printed text with Tesseract, if it is installed.\n- simd: `abs`, `min` and `max` of vectors are second choice for the compiler, so that comparisons of plain numbers type-check quickly.\n- Names for ClassKitUI and SecureElementCredential; `CKQueryNotification.recordFields`.\n- Vision and `CIDetector` find faces with their eyes, nose and mouth, with libfacedetection (BSD, half a megabyte of source in `frameworks/Sources/CoreImage/faces/`).\n- HomeExtensions, every Core Data error code, more `AVError` codes, keys of metadata items, channel layouts of sound descriptions, `Scanner`'s older character methods. MediaPlayer brings AVFoundation along, as on iOS.\n- `frameworks/COVERAGE.md` counts 262 frameworks now.\n- The compiler for Objective-C gets the C modules that notifications with places need.",
-   "since": 1798671839.6805,
-   "ok": "4eb7a21794267cf194e942c19e21358d551c4b12",
-   "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495"
-  },
-  {
    "pr": 1000060,
    "branch": "glass/speed",
    "sha": "5c17197363d571c4a0539b744f9e0fb450b4f17b",
@@ -68,13 +58,14 @@
   "1000041": "it conflicts with main in frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again",
   "1000059": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
   "1000047": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift, uikit/src/UITableViewCell.m, uikit/tests/main.m. Merge origin/main into your branch, commit, and run this again",
-  "1000056": "it conflicts with main in uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again"
+  "1000056": "it conflicts with main in uikit/src/UINavigationController.m. Merge origin/main into your branch, commit, and run this again",
+  "1000057": "it conflicts with main in compiler/overlay/build.sh, frameworks/Sources/AVFoundation/Asset.swift, frameworks/Sources/Security/Rest.swift, frameworks/Sources/Vision/Vision.swift, frameworks/Tests/OnUIKit/GameControllerTests.swift, xcode-build/Sources/SimBuildCore/ToolSteps.swift. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798673524.5720942,
-  "beat": 1798673524.5720942
+  "since": 1798673527.1499326,
+  "beat": 1798673527.1499326
  },
  "limit": 8,
  "runs": [
@@ -149,18 +140,6 @@
    ],
    "since": 1798673256.8669171,
    "beat": 1798673479.928094
-  },
-  {
-   "by": "f65f816c",
-   "kind": "train",
-   "prs": [
-    1000057
-   ],
-   "shas": [
-    "4eb7a21794267cf194e942c19e21358d551c4b12"
-   ],
-   "since": 1798673524.572092,
-   "beat": 1798673524.572092
   }
  ],
  "failed": [],
@@ -411,6 +390,7 @@
  },
  "clashed": [
   "ipad/look-27",
-  "uikit/core"
+  "uikit/core",
+  "frameworks/system-modules"
  ]
 }
