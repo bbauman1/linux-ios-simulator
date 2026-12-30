@@ -552,9 +552,7 @@ public final class Planner {
         let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
             !$0.hasPrefix(layout.derived + "/") && ToolSteps.needsRewriter(readText($0) ?? "")
         }
-        // Rewriting one file can depend on another, which the compiler would not notice when it only looks for changed files.
-        arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"]
-            : (rewrites ? [] : ["-incremental"]) + ["-enable-batch-mode"]
+        arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
         if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
         if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
@@ -583,10 +581,10 @@ public final class Planner {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
                     tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),
-                                             "--overlay", overlay]
+                                             "--overlay", overlay, "--output-map", outputMap]
                                             + (toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
                                             + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter : [])),
-                    inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, options.tool]
+                    inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool]
                         + (rewrites ? toolchain.sourceRewriter.filter { $0.hasPrefix("/") && Files.exists($0) } : []), outputs: [overlay])
                 arguments += ["-vfsoverlay", overlay]
                 prepared.append(overlay)
