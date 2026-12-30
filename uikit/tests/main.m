@@ -2822,6 +2822,8 @@ static void TestTimedPaths(void) {
   [l addAnimation:k forKey:@"a"];
   SIMHostAdvance(0.05);
   CGPoint late = l.presentationLayer.position;
+  CALayer *shown = l.presentationLayer;
+  CHECK([shown animationForKey:@"a"] && [shown.animationKeys isEqual:@[ @"a" ]] && shown.presentationLayer == shown && ![shown animationForKey:@"b"], "%s", shown.animationKeys.description.UTF8String);
   CHECK(half.x > 28 && half.x < 34 && fabs(half.y) < 0.01 && fabs(late.x - 100) < 0.01 && fabs(late.y - 25) < 0.1, "%g %g / %g %g", half.x, half.y, late.x, late.y);
   w.hidden = YES;
 }

@@ -787,6 +787,7 @@ static BOOL ViewKey(CALayer *l, NSString *name, char *out, SIMKey *k) {
   return sr_layer_has_animation(l.srLayer, out);
 }
 - (CAAnimation *)animationForKey:(NSString *)key {
+  if (self.modelLayer != self) return [self.modelLayer animationForKey:key];  // what is shown moves as its layer does
   SIMRecord *r = self.simRecords[key];
   if (r) return r->_animation;
   char view[16]; SIMKey k;
@@ -794,6 +795,7 @@ static BOOL ViewKey(CALayer *l, NSString *name, char *out, SIMKey *k) {
   return [CABasicAnimation animationWithKeyPath:key];
 }
 - (NSArray *)animationKeys {
+  if (self.modelLayer != self) return self.modelLayer.animationKeys;
   NSMutableArray *a = [NSMutableArray new];
   [self.simRecords enumerateKeysAndObjectsUsingBlock:^(id k, id v, BOOL *stop) { SIMRecord *r = v; if (r->_named) [a addObject:k]; }];
   for (size_t i = 0; i < sizeof kKeys / sizeof *kKeys; i++) {

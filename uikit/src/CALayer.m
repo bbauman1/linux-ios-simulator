@@ -586,6 +586,7 @@ static id OwnInit(CALayer *l) {
   return self;
 }
 - (instancetype)presentationLayer {
+  if (_model) return self;
   CALayer *copy = [[[self class] alloc] initWithLayer:self];
   double v[64], now = SIMNow();
   for (int p = 0; p < SR_LAYER_PROPERTY_COUNT; p++) {
