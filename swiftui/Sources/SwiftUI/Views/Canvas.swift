@@ -407,6 +407,7 @@ final class CanvasItem: LayoutItem {
             var count = 0
             GraphicsContext.number(&node.children) { count += 1; return context.host.itemID(id, count) }
         }
+        node.contentShape = Path(node.bounds)  // takes touches where nothing is drawn too
         node.animation = .use(nil)
         // Blend modes see only what the canvas has drawn itself.
         if recording.blends { node.compositing = .group }

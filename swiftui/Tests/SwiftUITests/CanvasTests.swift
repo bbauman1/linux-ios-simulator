@@ -44,6 +44,12 @@ import Testing
         if let more = h.element(label: "More") { h.tap(more); h.tap(more) }
         #expect(shapes(h.render()) == 4 && log.count == 1)
     }
+    @Test func emptyCanvasTakesTouches() {
+        var touches = 0
+        let h = phone(Canvas { _, _ in }.gesture(DragGesture(minimumDistance: 0).onChanged { _ in touches += 1 }))
+        h.touchBegan(at: CGPoint(x: 200, y: 400), time: 1); h.touchEnded(at: CGPoint(x: 200, y: 400), time: 1.1)
+        #expect(touches == 1)
+    }
     @Test func drawingCodeMayChangeWhatItReads() {
         struct Counter: View {
             @State private var frames = 0

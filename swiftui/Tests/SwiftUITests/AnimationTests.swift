@@ -52,6 +52,35 @@ import Testing
         #expect(!player.animator.isAnimating && player.color(12)[0].frame.width == 50)
     }
 
+    /// Something new that is changed in an animation at once starts from what it was made with.
+    @Test func newThingsMoveFromTheirFirstValues() throws {
+        struct Ring: Identifiable { let id = UUID(); var opacity = 1.0, scale: CGFloat = 0 }
+        struct Page: View {
+            let color: Color
+            @State private var rings: [Ring] = []
+            var body: some View {
+                ZStack {
+                    Color.black
+                    ForEach(rings) { ring in
+                        Circle().stroke(color, lineWidth: 2).frame(width: 100 * ring.scale, height: 100 * ring.scale).position(x: 200, y: 200)
+                            .opacity(ring.opacity).animation(.linear(duration: 1), value: ring.scale)
+                    }
+                }
+                .gesture(DragGesture(minimumDistance: 0).onChanged { _ in
+                    guard rings.isEmpty else { return }
+                    rings.append(Ring())
+                    withAnimation(.linear(duration: 1)) { rings[0].scale = 1; rings[0].opacity = 0 }
+                })
+            }
+        }
+        let player = Player(phone(Page(color: .red)))
+        player.commit(at: 9)
+        player.host.touchBegan(at: CGPoint(x: 200, y: 400), time: 10)
+        player.commit(at: 10)
+        let half = try #require(player.color(10.5).first)
+        #expect(abs(half.opacity - 0.5) < 0.01 && abs(half.frame.width - 50) < 1)
+    }
+
     @Test func interruptionContinuesFromTheCurrentPlace() {
         let model = Model()
         struct Content: View { let model: Model; var body: some View { Color.red.frame(width: 10, height: 10).offset(x: model.other) } }
