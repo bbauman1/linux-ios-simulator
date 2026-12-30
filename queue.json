@@ -8,15 +8,6 @@
    "since": 1798661010.9152026
   },
   {
-   "pr": 499,
-   "branch": "compiler/interop",
-   "sha": "6d47d41396072ee7bf6fbd3b4d60ce04d1f5175e",
-   "title": "Objective-C classes with a superclass in Swift, and repair a test on main",
-   "since": 1798660522.8496156,
-   "ok": "6d47d41396072ee7bf6fbd3b4d60ce04d1f5175e",
-   "on": "56d15d7d18ee31f3789ad0570f0e75b2a4880931"
-  },
-  {
    "pr": 482,
    "branch": "uikit/core",
    "sha": "31567728d762ba8962a3ad1fcba3574c1f8a4d50",
@@ -212,6 +203,7 @@
   474,
   494,
   495,
-  497
+  497,
+  499
  ]
 }
