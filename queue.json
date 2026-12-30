@@ -35,15 +35,6 @@
    "on": "3a3d706f59a38ae4db186ea0eaeed99372aec99c"
   },
   {
-   "pr": 459,
-   "branch": "simd/functions",
-   "sha": "09ca95ba3d4d4adc765d130c975abccd5d7fd435",
-   "title": "simd: C's math functions for vectors, and quaternions changed in place",
-   "since": 1798654549.5830784,
-   "ok": "09ca95ba3d4d4adc765d130c975abccd5d7fd435",
-   "on": "3a3d706f59a38ae4db186ea0eaeed99372aec99c"
-  },
-  {
    "pr": 480,
    "branch": "swiftui/merge",
    "sha": "8c3a7c8fe1e563a84484b3b0c420ab6c4b3c2cb2",
@@ -312,6 +303,9 @@
   479,
   476,
   465,
-  478
+  478,
+  465,
+  478,
+  459
  ]
 }
