@@ -10,8 +10,8 @@
   {
    "pr": 304,
    "branch": "telegram/compare-fixes",
-   "sha": "42a68ce3a1b913e47f5cee59f9531e8c89a8a682",
-   "title": "Fix status bar height, corner radii, masks, blur filters and tints found by a pixel comparison",
+   "sha": "157f7658d6ee60771bce3f7836b56fc3738e7991",
+   "title": "Fix status bar height, corner radii, masks, blur filters, tints and wide-gamut colours found by a pixel comparison",
    "since": 1798616750.313895
   },
   {
