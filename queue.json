@@ -1,53 +1,11 @@
 {
  "waiting": [
   {
-   "pr": 413,
-   "branch": "glass/speed",
-   "sha": "423f8720f8bc2088a6566f5d952de2086a0a7f20",
-   "title": "Glass under soft bar edges, the light under a finger, and faster sheets",
-   "since": 1798637468.9756176
-  },
-  {
-   "pr": 394,
-   "branch": "telegram/rows",
-   "sha": "f2abf2921207afe728c9ac3087df39c62996e169",
-   "title": "Draw chat bubbles, in-between pictures and faded groups faster, and scroll by whole pixels",
-   "since": 1798637644.5570366
-  },
-  {
-   "pr": 414,
-   "branch": "swiftui/merge",
-   "sha": "0d4ceed1fec60fad5f522349dd2d851f98954407",
-   "title": "Make room for moved rows, and reach shortcuts in closed menus",
-   "since": 1798637844.6174154
-  },
-  {
    "pr": 415,
    "branch": "rendering/engine",
    "sha": "b4d0487db451a9d3df314545e7e7c29a8be4e4e5",
    "title": "Draw soft Metal pictures from some of their rows, and masks only where they matter",
    "since": 1798638073.2970407
-  },
-  {
-   "pr": 416,
-   "branch": "sound/web",
-   "sha": "c5cf89798a5d76abeea1489d4e602053dcd1b566",
-   "title": "Web pages in apps are heard",
-   "since": 1798638086.0867572
-  },
-  {
-   "pr": 417,
-   "branch": "uitests/first",
-   "sha": "e6ff0f937b535b74319cabb3239d97aad91e82b7",
-   "title": "Run an app's own Xcode UI tests",
-   "since": 1798638177.2591794
-  },
-  {
-   "pr": 418,
-   "branch": "symbols/smooth-fills",
-   "sha": "966df6d84318fd6d64d629ed19f57014dbcbd3e1",
-   "title": "symbols: colour layers for 260 more icons",
-   "since": 1798638497.060964
   },
   {
    "pr": 421,
@@ -100,20 +58,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "a8ce5159",
-  "prs": [
-   413,
-   394,
-   414,
-   415,
-   416,
-   417,
-   418,
-   421
-  ],
-  "since": 1798640126.8340437,
-  "beat": 1798640591.208461
- },
+ "test": null,
  "limit": null
 }
