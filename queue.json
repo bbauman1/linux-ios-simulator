@@ -33,7 +33,7 @@
   {
    "pr": 482,
    "branch": "uikit/core",
-   "sha": "abd90e1bd39f7cfeff733bbda2aa7a1d5b077070",
+   "sha": "f2e21b58b6d53ac0df8fb848bda1c1f92776a625",
    "title": "Settings that survive, apps that leave and come back, picking many rows, terminals, and what libraries' example apps needed",
    "body": "- Fix: what a Swift app wrote to `UserDefaults` was lost when it ended, because Swift's Foundation for Linux only writes it to disk when an app calls `synchronize()`. It is now saved about 0.1 s after each change, and before the app ends.\n- `tapsim stop` and relaunching first send a UIKit app to the background, as leaving it does on iOS, and wait up to a second for its background tasks. The keys `background` and `foreground` do it without ending the app. `beginBackgroundTask` and `backgroundTimeRemaining` follow.\n- Lists and collection views: pick many rows by dragging two fingers, or one over the circles while editing, with the delegate methods for it.\n- Controls that apps make themselves: menus on touch down, `menuAttachmentPoint(for:)`, previews, `.menuActionTriggered`.\n- Fix: `contextMenuInteraction(_:previewForHighlightingMenuWithConfiguration:)` had a wrong name in Swift, so an app's own preview was never asked for.\n- Members of segmented controls, switches, search bars, sheets, tab bar looks and navigation items. Some are only kept, as uikit/README.md says.\n- For SwiftTerm: the rest of `UIKeyboardHIDUsage`, `.roundedRect`, `UIPointerRegionRequest.modifiers`, `UIPointerStyle(shape:)`, and `as CTFont` and `as UIFont` between the two kinds of font, also through a typealias. The font's weight is kept.\n- For terminals (SwiftTerm draws, scrolls, takes keys and follows the keyboard): fonts and attributes read back from laid out text, scroll views that tell an app's own `contentOffset`, and pages tied to `keyboardLayoutGuide` that resize with nothing else changing.\n- Fix: two attributed texts with the same content had different hashes in Swift, which crashed dictionaries that use them as keys. The same for ordered sets, regular expressions and three more classes.\n- `@IBInspectable` properties and `@objc` methods in an extension of a UIKit class are now found by storyboards and by name, and an `@objc` property that an app adds to UIView can be overridden in its other extensions (SkeletonView).\n- A page with an `inputAccessoryView` that can be first responder becomes it by itself, as on iOS. Its bar stays while a text view inside it has the focus, and grows with its contents (InputBarAccessoryView).\n- Standard icons such as `UIImage.checkmark`, `bouncesVertically`, `stopScrollingAndZooming()` and other members of scroll views.\n- From the review: picking many rows starts at the row where the fingers came down, and a control's menu keeps the configuration that the control gave.\n\nChecked before the last merge of main, whose conflicts (stop signal, rewriter rule for properties in extensions, test lists) were solved afterwards: all UIKit tests on iOS 18 and 27, 48 of the 49 Swift tests (web.swift hangs on main too: its delegate refuses the address that its last step loads), the names tests with stock Swift, a small app that saves a counter when it is stopped, and the example apps of SwiftTerm, SkeletonView, InputBarAccessoryView, PanModal, Parchment and SwiftMessages.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
    "since": 1798665340.62667,
@@ -130,8 +130,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798667244.546945,
-  "beat": 1798667244.5469453
+  "since": 1798667253.7379172,
+  "beat": 1798667253.7379174
  },
  "limit": 8,
  "runs": [
