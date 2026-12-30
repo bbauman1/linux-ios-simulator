@@ -612,6 +612,10 @@ static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboa
 @property(nonatomic, readonly) UIColor *simPlaceholderColor, *simClearColor;
 @property(nonatomic, readonly) UIView *simEditor;  // draws the text
 @end
+@interface UISegmentedControl ()
+/// In a piece of glass that its owner draws, with the selection blended into it (iOS 27).
+@property(nonatomic) BOOL simOnGlass;
+@end
 @interface UISearchBar ()
 /// Looks like a piece of glass at the bottom of the screen, as on iOS 26 and later.
 @property(nonatomic) BOOL simFloats;
