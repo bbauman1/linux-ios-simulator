@@ -28,9 +28,11 @@
 - (id)mutableCopyWithZone:(NSZone *)z { return [self copyWithZone:z]; }
 @end
 
+void SIMApplyFilters(CALayer *layer, NSArray *filters);
 /// Its filters change what is behind it, not itself.
 @implementation CABackdropLayer
 - (instancetype)init { if ((self = [super init])) _scale = 1; return self; }
+- (void)setScale:(CGFloat)s { if (s != _scale) { _scale = s; if (_simOwnFilters) SIMApplyFilters(self, self.filters); } }
 - (void)simOfferFilters {
   CAFilter *blur = [CAFilter filterWithType:@"gaussianBlur"], *saturate = [CAFilter filterWithType:@"colorSaturate"];
   [blur setValue:@30 forKey:@"inputRadius"]; [saturate setValue:@1.8 forKey:@"inputAmount"];
@@ -102,7 +104,8 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters) {
     if (source) { if (!sources) sources = [NSMutableSet new]; [sources addObject:source]; }
     if ([f.type isEqualToString:@"gaussianBlur"]) blur = [[f valueForKey:@"inputRadius"] doubleValue];
     else if ([f.type isEqualToString:@"variableBlur"]) {
-      blur = [[f valueForKey:@"inputRadius"] doubleValue];
+      // A backdrop is blurred after it was made smaller by its scale: measured in iOS 27.2, 0.5 doubles the width.
+      blur = [[f valueForKey:@"inputRadius"] doubleValue] / (backdrop ? MAX(((CABackdropLayer *)layer).scale, 0.05) : 1);
       id image = [f valueForKey:@"inputMaskImage"];
       if ([image isKindOfClass:[SIMCGImage class]]) mask = SIMImage((__bridge CGImageRef)image);
       else if (!source) blur = 0;  // nothing says where

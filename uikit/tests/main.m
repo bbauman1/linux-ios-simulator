@@ -6740,6 +6740,20 @@ static void TestLayerContents(void) {
   NEAR(Read(source, SR_HIDDEN), 1, 0); NEAR(Read(other, SR_HIDDEN), 0, 0);
   backdrop.filters = nil;
   NEAR(Read(source, SR_HIDDEN), 0, 0);
+  [backdrop setValue:@0.5 forKey:@"scale"]; backdrop.filters = @[variable];
+  NEAR(Read(other, SR_HIDDEN), 0, 0); double wide = 0; sr_layer_get(backdrop.srLayer, SR_BACKDROP_BLUR_RADIUS, &wide, 1); NEAR(wide, 16, 0);
+  [backdrop setValue:@1 forKey:@"scale"]; sr_layer_get(backdrop.srLayer, SR_BACKDROP_BLUR_RADIUS, &wide, 1); NEAR(wide, 8, 0);
+  backdrop.filters = nil;
+  // A scroll view's own layers don't show up among the sublayers, so an index from there fits insertSubview:atIndex:.
+  UIScrollView *scroll = [[UIScrollView alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  scroll.contentSize = CGSizeMake(100, 900); [scroll layoutIfNeeded]; [scroll flashScrollIndicators];
+  UIView *one = [UIView new], *two = [UIView new], *between = [UIView new];
+  [scroll addSubview:one]; [scroll addSubview:two];
+  CHECK(scroll.layer.sublayers.count == 2 && [scroll.layer.sublayers indexOfObjectIdenticalTo:two.layer] == 1);
+  [scroll insertSubview:between atIndex:1];
+  NSArray *order = @[ one, between, two ]; CHECK([scroll.subviews isEqual:order] && scroll.layer.sublayers[1] == between.layer);
+  CALayer *bare = [CALayer layer]; [scroll.layer insertSublayer:bare atIndex:1];
+  CHECK(scroll.layer.sublayers[1] == bare && scroll.layer.sublayers[2] == between.layer);
   // Fonts of iOS that other fonts stand in for are found by their exact names.
   UIFont *menlo = [UIFont fontWithName:@"Menlo-Bold" size:14];
   CHECK([menlo.fontName isEqual:@"Menlo-Bold"] && [@"iiii" sizeWithAttributes:@{NSFontAttributeName : menlo}].width == [@"WWWW" sizeWithAttributes:@{NSFontAttributeName : menlo}].width);
