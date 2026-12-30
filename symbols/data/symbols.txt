@@ -13,6 +13,7 @@
 #           over=<icon>@<centre x>,<centre y>,<size>             put a second icon in front, with a gap around it. It is
 #                                                                solid if the first one is; "-" before its name prevents that
 #                                                                (inside with= and over=, write changes with "^", not "|")
+#           front=<icon>@<centre x>,<centre y>,<size>            the same, and it becomes the front layer, like a badge
 #           half=<left|right|top|bottom>                         fill that half
 #           badge=<x>                                            as flag b
 # flags   f         also make <name>.fill from the solid version
@@ -20,6 +21,7 @@
 #         s         also make <name>.slash (and <name>.slash.fill with f)
 #         b=<list>  also make <name>.badge.<x> (and <name>.fill.badge.<x> with f); "." makes a plain dot, <name>.badge
 #         in=<icon> what to draw inside <name>.circle, .square and so on (default: solid version if f)
+#         size=<x>  not measured yet: give it the size of <x>
 #         ~         a stand-in: recognisable, but a different picture from what the name says
 #
 # <name>.circle, .circle.fill, .square and .square.fill are made by the library for every name here,
@@ -403,7 +405,7 @@ mappin map-pin-simple s
 mappin.and.ellipse map-pin-line
 bolt lightning f s
 bolt.horizontal lightning|rot=90 f
-bolt.badge.a lightning-a f
+bolt.badge.a lightning|at=112,120,208|front=-own:letter_a@196,196,84 f
 bolt.heart heart|with=lightning!@128,120,84 f
 bolt.car car|at=108,152,192|over=lightning@204,60,104 f
 flame fire f
@@ -625,7 +627,7 @@ arrow.triangle.2.circlepath.camera camera-rotate f
 camera.metering.center.weighted own:metering
 camera.filters intersect-three
 camera.aperture aperture
-video.badge.waveform soft:video|over=-waveform@204,192,96 f
+video.badge.waveform soft:video|front=-waveform@204,192,96 f
 play.rectangle own:play_rectangle f
 play.rectangle.on.rectangle soft:rectangle|at=108,96,184|over=own:play_rectangle@148,160,192 f
 play.tv monitor-play f
@@ -703,7 +705,7 @@ screwdriver screwdriver f
 magnifyingglass magnifying-glass
 plus.magnifyingglass magnifying-glass-plus
 minus.magnifyingglass magnifying-glass-minus
-text.page.badge.magnifyingglass soft:page_text|over=-magnifying-glass@184,188,104
+text.page.badge.magnifyingglass soft:page_text|front=-magnifying-glass@184,188,104
 briefcase soft:briefcase f
 suitcase soft:suitcase f
 suitcase.rolling suitcase-rolling f
@@ -904,7 +906,7 @@ leaf leaf f
 tree tree f
 camera.macro flower-tulip
 laurel.leading own:laurel
-globe.badge.chevron.backward globe|over=-own:back_badge!@200,196,92
+globe.badge.chevron.backward globe|front=-own:back_badge!@200,196,92
 pawprint paw-print f
 dog dog f
 cat cat f
@@ -1001,7 +1003,7 @@ person.2.crop.square.stack soft:square_stack|with=soft:two_people!@128,162,108 f
 rectangle.fill.on.rectangle.angled.fill soft:rectangle!|at=112,96,184|rot=10|over=soft:rectangle^rot=-6@148,156,184
 rectangle.portrait.on.rectangle.portrait.angled soft:rectangle|rot=90|at=92,112,184|rot=-10|over=soft:rectangle^rot=96@164,144,184 f
 text.badge.xmark list|badge=xmark
-text.badge.star list|over=-star!@196,192,104
+text.badge.star list|front=-star!@196,192,104
 badge.plus.radiowaves.right own:plus_waves
 badge.plus.radiowaves.forward own:plus_waves
 bolt.shield shield|with=lightning!@128,124,100 f
@@ -1010,7 +1012,7 @@ bubble soft:bubble f
 circlebadge own:small_circle f
 app.gift own:app|with=gift@128,128,112 f
 flag.pattern.checkered flag-checkered
-laptopcomputer.trianglebadge.exclamationmark soft:laptop|over=-own:warning_badge!@200,184,96
+laptopcomputer.trianglebadge.exclamationmark soft:laptop|front=-own:warning_badge!@200,184,96
 medal.star medal|with=star!@128,96,64 f
 pencil.and.scribble pencil-simple|at=152,104,176|over=-scribble-loop@88,200,120
 pencil.and.list.clipboard clipboard-text|at=108,128,208|over=pencil-simple@180,164,136
@@ -1024,6 +1026,12 @@ triangle.inset.filled own:triangle_inset
 widget.small own:app|with=squares-four!@128,128,104 b=plus ~
 
 laurel.trailing own:laurel|flipx
-square.and.arrow.up.trianglebadge.exclamationmark soft:box_arrow_up|over=-own:warning_badge!@200,200,104
+square.and.arrow.up.trianglebadge.exclamationmark soft:box_arrow_up|front=-own:warning_badge!@200,200,104
 
 # Letters and numbers for enclosures are drawn in own_icons.py: a.circle ... z.circle, 0.circle ... 50.circle
+box.truck truck f size=truck.box
+arrowtriangle.right.and.line.vertical.and.arrowtriangle.left soft:triangles_to_line f
+drop.triangle triangle|with=drop!@128,146,84 f size=exclamationmark.triangle
+list.bullet.below.rectangle soft:bullets_below_rectangle
+person.3.sequence soft:people_in_line f size=person.3
+zzz own:zzz
