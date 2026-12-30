@@ -24,7 +24,7 @@ private func run(_ f: (any MTLCommandBuffer) -> Void) { let b = queue.makeComman
     check(near(descend(.init(device: device, momentumScale: 0, useNesterovMomentum: false, optimizerDescriptor: clipped)), [0.925, 2.1, -3.05]), "a gradient with limits")
     check(near(descend(.init(device: device, momentumScale: 0, useNesterovMomentum: false, optimizerDescriptor: plain(.L2, 0.5))), [0.85, 2.1, -2.9]), "L2")
     check(near(descend(.init(device: device, momentumScale: 0, useNesterovMomentum: false, optimizerDescriptor: plain(.L1, 0.5))), [0.85, 2.15, -3]), "L1")
-    let m = vector([0, 0, 0]); check(near(descend(.init(device: device, momentumScale: 0.5, useNesterovMomentum: false, optimizerDescriptor: plain()), momentum: m, steps: 2), [0.75, 2.5, -3.125]) && near(list(m.data), [1.5, -3, 0.75]), "momentum")
+    let m = vector([0, 0, 0]); check(near(descend(.init(device: device, momentumScale: 0.5, useNesterovMomentum: false, optimizerDescriptor: plain()), momentum: m, steps: 2), [0.75, 2.5, -3.125]) && near(list(m.data), [0.15, -0.3, 0.075]), "momentum")
 
     let a = matrix(v, 3), slope = matrix(g, 3), squares = matrix([0, 0, 0], 3); let root = MPSNNOptimizerRMSProp(device: device, decay: 0.75, epsilon: 0, optimizerDescriptor: plain())
     run { root.encode(commandBuffer: $0, inputGradientMatrix: slope, inputValuesMatrix: a, inputSumOfSquaresMatrix: squares, resultValuesMatrix: a) }
