@@ -194,6 +194,14 @@ SR_API SrImage *sr_context_copy_image(SrContext *);  // bitmap contexts only
 // alpha, premultiplied. Starts transparent, whatever is in the memory. Unlike sr_context_create_bitmap_on, it draws on several
 // cores and only when asked: the pixels are there after sr_context_flush. The memory must outlive the context.
 SR_API SrContext *sr_context_create_frame_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, double scale);
+// Called when a drawing that was started is done, on the engine's own thread. Everything that waits, waits for this call too, so it
+// should be short, and must not draw. It can be NULL.
+typedef void (*SrDone)(void *user);
+// The same, but it only notes down what is drawn. sr_context_draw_start then draws it on the engine's own thread, while the app
+// goes on with the next frame. Nothing more can be drawn in the context after that, and it may be released at once. The memory
+// must stay until the drawing is done: see sr_drawing_wait.
+SR_API SrContext *sr_context_create_later_on(void *pixels, int32_t pixel_width, int32_t pixel_height, int64_t bytes_per_row, double scale);
+SR_API void sr_context_draw_start(SrContext *, SrDone done, void *user);
 SR_API void sr_context_flush(SrContext *);  // bitmap contexts only; does nothing for the others
 // The same over the caller's pixels, which it draws on at once and which must outlive it: CGBitmapContextCreate.
 typedef enum { SR_PIXELS_RGBA = 0, SR_PIXELS_RGBX, SR_PIXELS_BGRA, SR_PIXELS_BGRX, SR_PIXELS_ALPHA, SR_PIXELS_GRAY,
@@ -721,9 +729,16 @@ SR_API SrSurface *sr_surface_create(double width, double height, double scale);
 // Draws the tree and returns true, or returns false and leaves the pixels when
 // nothing has changed since the last frame. `root` is positioned in points.
 SR_API bool sr_surface_render(SrSurface *, SrLayer *root, double time, SrColor background);
+// The same, but returns as soon as it is known what to draw. The layers can then change for the next frame, while the engine's own
+// thread draws this one. If it returns false there is nothing to draw, and `done` isn't called. Functions that look at the
+// surface's pixels, and the next call for the same surface, wait until it is done.
+SR_API bool sr_surface_render_start(SrSurface *, SrLayer *root, double time, SrColor background, SrDone done, void *user);
+// Waits until everything that was started is drawn, and frees what that held. Call it on the thread that owns the layers.
+SR_API void sr_drawing_wait(void);
 // Pictures that move are drawn at the nearest quarter of a pixel, or whole pixel if they are enlarged a lot. This counts how
 // often that happened. If it went up while drawing the last frame before things come to rest, draw that frame once more, for
-// the exact places. sr_surface_render does so by itself, so keep calling it.
+// the exact places. sr_surface_render does so by itself, so keep calling it. For drawings that were started, ask after
+// sr_drawing_wait, or in `done`.
 SR_API uint64_t sr_moved_picture_count(void);
 // From the next frame that sr_surface_render really draws, the pixels go to this memory instead of the surface's own: red,
 // green, blue, alpha. It must outlive the surface, or the frame that follows the next call. Until then, and as long as
