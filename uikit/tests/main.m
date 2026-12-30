@@ -2771,6 +2771,39 @@ static void TestReplacedAnimations(void) {
   CHECK(!l.animationKeys.count && [log.lastObject isEqual:@"moved cut"], "%@", log);
   w.hidden = YES;
 }
+@interface OrderedLayer : CALayer @property NSMutableArray *log; @end
+@implementation OrderedLayer
+- (id<CAAction>)actionForKey:(NSString *)e { if ([e hasPrefix:@"onOrder"]) [_log addObject:e]; return [super actionForKey:e]; }
+@end
+// Layers hear when they come on the screen and when they leave it, also as part of a tree.
+static void TestOrderActions(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  OrderedLayer *l = [OrderedLayer layer]; l.log = [NSMutableArray new];
+  CALayer *holder = [CALayer layer]; [holder addSublayer:l];
+  UIView *v = [UIView new]; [v.layer addSublayer:holder];
+  [w addSubview:v];
+  CHECK(!l.log.count, "%@", l.log);
+  w.hidden = NO;
+  CHECK([l.log isEqual:@[ kCAOnOrderIn ]], "%@", l.log);
+  [v removeFromSuperview];
+  CHECK(([l.log isEqual:@[ kCAOnOrderIn, kCAOnOrderOut ]]), "%@", l.log);
+  [holder removeFromSuperlayer]; [holder addSublayer:l];
+  CHECK(l.log.count == 2, "%@", l.log);
+  // The action it gets runs.
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"]; a.fromValue = @0; a.duration = 0.3;
+  l.actions = @{kCAOnOrderIn : a};
+  [w.layer addSublayer:holder];
+  CHECK([l.animationKeys isEqual:@[ kCAOnOrderIn ]], "%@", l.animationKeys);
+  SIMHostAdvance(0.1);
+  // Taken out of a tree that has just left: its animation ends all the same.
+  FadeListener *f = [FadeListener new]; f.log = [NSMutableArray new]; f.name = @"left"; a.delegate = f;
+  [l addAnimation:a forKey:@"k"];
+  SIMHostAdvance(0.1);
+  [holder removeFromSuperlayer]; [l removeFromSuperlayer];
+  SIMHostAdvance(0.1);
+  CHECK(!l.animationKeys.count && [f.log.lastObject isEqual:@"left cut"], "%@ %@", l.animationKeys, f.log);
+  w.hidden = YES;
+}
 static void TestMotion(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"motion"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -8134,6 +8167,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
+      TestOrderActions();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
