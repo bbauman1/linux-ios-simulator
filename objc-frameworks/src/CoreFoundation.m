@@ -81,6 +81,36 @@ UniChar CFStringGetCharacterAtIndex(CFStringRef s, CFIndex i) { return [(NSStrin
 Boolean CFStringGetCString(CFStringRef s, char *out, CFIndex size, CFStringEncoding e) {
   return [(NSString *)s getCString:out maxLength:size encoding:CFStringConvertEncodingToNSStringEncoding(e)];
 }
+CFIndex CFStringGetBytes(CFStringRef s, CFRange range, CFStringEncoding e, UInt8 loss, Boolean external, UInt8 *buffer, CFIndex size, CFIndex *used) {
+  NSStringEncoding encoding = CFStringConvertEncodingToNSStringEncoding(e);
+  if (encoding == NSUTF16StringEncoding && !external) encoding = NSUTF16LittleEndianStringEncoding;  // without a mark for the byte order
+  CFIndex done = 0, bytes = 0, end = range.location + range.length;
+  @autoreleasepool {
+    NSData *all = [[(NSString *)s substringWithRange:NSMakeRange(range.location, range.length)] dataUsingEncoding:encoding allowLossyConversion:NO];
+    if (all && (!buffer || (CFIndex)[all length] <= size)) {
+      if (buffer) memcpy(buffer, [all bytes], [all length]);
+      bytes = [all length]; done = range.length;
+    }
+    // Whole characters at a time, so that a pair or an accent isn't torn
+    while (range.location + done < end) {
+      NSRange one = [(NSString *)s rangeOfComposedCharacterSequenceAtIndex:range.location + done];
+      CFIndex stop = MIN((CFIndex)NSMaxRange(one), end), from = range.location + done;
+      NSData *data = [[(NSString *)s substringWithRange:NSMakeRange(from, stop - from)] dataUsingEncoding:encoding allowLossyConversion:NO];
+      if (!data) {
+        if (!loss) break;
+        data = [NSData dataWithBytes:&loss length:1];
+      }
+      CFIndex length = [data length];
+      if (buffer) {
+        if (bytes + length > size) break;
+        memcpy(buffer + bytes, [data bytes], length);
+      }
+      bytes += length; done = stop - range.location;
+    }
+  }
+  if (used) *used = bytes;
+  return done;
+}
 CFComparisonResult CFStringCompare(CFStringRef a, CFStringRef b, CFStringCompareFlags f) { return (CFComparisonResult)[(NSString *)a compare:(NSString *)b options:(NSStringCompareOptions)f]; }
 
 CFDataRef CFDataCreate(CFAllocatorRef a, const UInt8 *b, CFIndex n) { return (CFDataRef)[[NSData alloc] initWithBytes:b length:n]; }

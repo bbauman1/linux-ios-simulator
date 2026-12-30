@@ -96,3 +96,11 @@ static BOOL Write(id list, NSURL *url, NSError **error) {
 @implementation NSURLSessionDownloadTask (AppleNames)
 - (void)cancelByProducingResumeData:(void (^)(NSData *))done { [self cancel]; done(nil); }
 @end
+
+@implementation NSObject (AppleDebugDescription)
+- (NSString *)debugDescription { return [self description]; }
+@end
+@implementation NSObject (NSErrorRecoveryAttempting)
+- (BOOL)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex { return NO; }
+- (void)attemptRecoveryFromError:(NSError *)error optionIndex:(NSUInteger)recoveryOptionIndex delegate:(id)delegate didRecoverSelector:(SEL)didRecoverSelector contextInfo:(void *)contextInfo {}
+@end

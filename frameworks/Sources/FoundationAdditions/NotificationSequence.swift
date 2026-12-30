@@ -23,5 +23,6 @@ extension NotificationCenter {
       return Iterator(inner: stream.makeAsyncIterator())
     }
   }
-  public func notifications(named name: Notification.Name, object: (any AnyObject & Sendable)? = nil) -> Notifications { Notifications(self, name, object) }
+  /// Apple's asks for a sendable object. Here a class on the main actor that inherits from NSObject doesn't count as one.
+  public func notifications(named name: Notification.Name, object: AnyObject? = nil) -> Notifications { Notifications(self, name, object) }
 }

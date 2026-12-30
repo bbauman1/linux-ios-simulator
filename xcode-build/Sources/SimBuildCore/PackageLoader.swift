@@ -393,6 +393,8 @@ final class PackageLoader {
         case "test": kind = .unitTestBundle
         default: return
         }
+        // Firebase Crashlytics has its source, but works only with Apple's kernel. Its stand-in replaces it like that of a compiled library.
+        if kind == .packageModule, name.hasPrefix("Firebase"), options.toolchain.modulePathsWhenImported[name] != nil { kind = .binary }
 
         let toolsVersion = Self.toolsVersion(package)
         let languages = package["swiftLanguageVersions"] as? [String] ?? []
@@ -509,6 +511,7 @@ final class PackageLoader {
 
     /// Where a binary target's xcframework or artifact bundle is.
     private func compiledLibrary(_ name: String, _ json: [String: Any], directory: String) -> String? {
+        if let own = OwnLibrary.path(for: name) { return own }
         if let path = json["path"] as? String { return absolute(path, relativeTo: directory) }
         // SwiftPM puts what it downloads beside the folder with the packages.
         let folder = directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
