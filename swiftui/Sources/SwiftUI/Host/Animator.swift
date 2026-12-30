@@ -479,7 +479,10 @@ extension Animator {
         case .image(let source, var drawing):
             mark(2)
             mark(source.hashValue)
-            if var tint = drawing.tint { code(&tint); drawing.tint = tint; node.content = .image(source, drawing) }
+            if var tint = drawing.tint { code(&tint); drawing.tint = tint }
+            mark(drawing.layers.count)
+            for index in drawing.layers.indices { code(&drawing.layers[index]) }
+            node.content = .image(source, drawing)
         case .glass(var glass):
             mark(4); mark(glass.kind.rawValue); mark(glass.isDark ? 1 : 0); mark(glass.tint == nil ? 0 : 1); mark(glass.shapes.count)
             if var tint = glass.tint { code(&tint); glass.tint = tint }

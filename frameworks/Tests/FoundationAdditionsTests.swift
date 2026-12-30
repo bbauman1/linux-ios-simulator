@@ -208,6 +208,14 @@ final class Tally: @unchecked Sendable { var count = 0, spin = OS_SPINLOCK_INIT,
 let tally = Tally(); DispatchQueue.concurrentPerform(iterations: 8) { _ in for _ in 0..<2000 { objc_sync_enter(tally); objc_sync_enter(tally); tally.count += 1; objc_sync_exit(tally); objc_sync_exit(tally); OSSpinLockLock(&tally.spin); tally.spun += 1; OSSpinLockUnlock(&tally.spin) } }
 same(HTTPURLResponse().statusCode, 200, "an empty answer"); check(URLResponse().mimeType == nil, "an empty response"); same(tally.count, 16000, "synchronized"); same(tally.spun, 16000, "spinning"); same(objc_sync_exit(tally), -1, "not held")
 final class Named: NSObject { let title = "T" }; same(Named().value(forKey: "title") as? String, "T", "by name"); check(Named().value(forKey: "nothing") == nil, "no such name")
+    // NSData to Data: as a whole, and nobody keeps it
+    do {
+      let bytes = (0..<3_000_000).map { UInt8(truncatingIfNeeded: $0) }, big = NSData(bytes: bytes, length: bytes.count), start = Date(), whole = [big as Data, Data(referencing: big), (big as Any) as? Data ?? Data()], took = Date().timeIntervalSince(start)
+      check(whole.allSatisfy { $0 == Data(bytes) }, "the same bytes"); check(took < 0.1, "in one go: \(took)")
+      same((NSData() as Data).count, 0, "nothing"); same((NSMutableData(length: 5)! as NSData as Data).count, 5, "mutable")
+      func use() -> () -> Bool { let d = NSMutableData(length: 9)!; _ = d as Data; _ = Data(referencing: d); weak let seen = d; return { seen == nil } }
+      check(use()(), "let go of")
+    }
 finish("FoundationAdditions")
   }
 }

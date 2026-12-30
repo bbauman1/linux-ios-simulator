@@ -4,7 +4,11 @@ import WebKit
 
 // Real pages in Chromium. Without a browser on the computer, only the messages about that are checked.
 @main struct Test {
-    @MainActor static func main() { UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(App.self)) }
+    @MainActor static func main() {
+        // As in an app with a long name in a folder far down
+        let long = NSTemporaryDirectory() + "/" + String(repeating: "folder/", count: 15); try? FileManager.default.createDirectory(atPath: long, withIntermediateDirectories: true); setenv("TMPDIR", long, 1)
+        UIApplicationMain(CommandLine.argc, CommandLine.unsafeArgv, nil, NSStringFromClass(App.self))
+    }
 }
 class App: UIResponder, UIApplicationDelegate {
     var window: UIWindow?

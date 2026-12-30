@@ -32,6 +32,7 @@ module PhotosUI
 module MediaPlayer
 box2d=$(scripts/box2d.sh)
 module SpriteKit -I "$box2d/CBox2D" -L "$box2d" -lCBox2D -Xlinker --exclude-libs=ALL
+module SceneKit
 module AuthenticationServices
 module LinkPresentation
 module MultipeerConnectivity
@@ -46,4 +47,5 @@ if [ -f "$lib/libSwiftUI.so" ]; then
   module _AVKit_SwiftUI
   module TipKit
   module _SpriteKit_SwiftUI
+  module _SceneKit_SwiftUI
 fi
