@@ -384,6 +384,24 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  background: action({
+    description: "Leave the app, as with the home gesture. It keeps running, and the screen keeps its last picture until foreground",
+    input: { settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.setAway(true);
+      return { text: "The app is in the background", settled: await sim.settle(input.settle_timeout) };
+    },
+  }),
+
+  foreground: action({
+    description: "Come back to the app after background",
+    input: { settle_timeout: settleTimeout },
+    run: async (sim, input) => {
+      await sim.setAway(false);
+      return afterwards(sim, input.settle_timeout);
+    },
+  }),
+
   set_location: action({
     description: "Set the device's simulated location",
     input: { latitude: z.number().min(-90).max(90), longitude: z.number().min(-180).max(180), settle_timeout: settleTimeout },
@@ -409,6 +427,7 @@ export const actions: Record<string, Action> = {
     description: "Open a deep link or universal link in the app",
     input: { url: z.string().min(1), settle_timeout: settleTimeout },
     run: async (sim, input) => {
+      await sim.setAway(false); // iOS opens the app for a link
       await sim.request("openURL", { url: input.url });
       return afterwards(sim, input.settle_timeout);
     },
@@ -437,6 +456,8 @@ export const actions: Record<string, Action> = {
   }),
 };
 
+const NEEDS_SCREEN = new Set(["tap", "long_press", "swipe", "pinch", "scroll_to", "type_text", "press_key"]);
+
 const queues = new WeakMap<Simulator, Promise<unknown>>();
 
 /** Checks the input and runs the action. Actions that change the app take turns. */
@@ -446,7 +467,10 @@ export async function perform(sim: Simulator, name: string, input: unknown): Pro
   const parsed = z.strictObject(chosen.input).safeParse(input ?? {});
   if (!parsed.success) throw new InputError(z.prettifyError(parsed.error));
   if (chosen.readOnly) return chosen.run(sim, parsed.data);
-  const turn = (queues.get(sim) ?? Promise.resolve()).then(() => chosen.run(sim, parsed.data));
+  const turn = (queues.get(sim) ?? Promise.resolve()).then(() => {
+    if (sim.state.away && NEEDS_SCREEN.has(name)) throw new Error("The app is in the background. Bring it back with foreground");
+    return chosen.run(sim, parsed.data);
+  });
   queues.set(sim, turn.catch(() => {}));
   return turn;
 }

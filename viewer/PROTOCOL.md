@@ -69,7 +69,7 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `configure` | no | `width`, `height` (points), `scale`, `safeTop`, `safeBottom`, `safeLeft`, `safeRight`, `dark`. Width and height are already swapped for an app that only runs sideways. Follows `hello`; draw nothing before it. |
 | `touch` | no | `phase` (`began`, `moved`, `ended`, `cancelled`), `touchId`, `x`, `y`, `time` in ms |
 | `text` | yes | `text` to insert. Error if nothing has keyboard focus. |
-| `key` | yes | `key`: `return`, `delete`, `tab`, `escape`, `up`, `down`, `left`, `right` |
+| `key` | yes | `key`: `return`, `delete`, `tab`, `escape`, `up`, `down`, `left`, `right`. Also `background` and `foreground`, when someone leaves the app or comes back. |
 | `tree` | yes | none |
 | `idle` | yes | none |
 | `appearance` | yes | `dark` |

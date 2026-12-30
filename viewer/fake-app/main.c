@@ -430,6 +430,12 @@ static void delete_character(void) {
 }
 
 static void key(const simlink_event *e) {
+    if (!strcmp(e->text, "background") || !strcmp(e->text, "foreground")) {
+        printf("Now in the %s\n", e->text);
+        fflush(stdout);
+        simlink_reply_ok(sim, e->request_id);
+        return;
+    }
     if (!focused) { simlink_reply_error(sim, e->request_id, "no text field has focus"); return; }
     if (!strcmp(e->text, "return")) add_item();
     else if (!strcmp(e->text, "delete")) delete_character();

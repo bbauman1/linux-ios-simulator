@@ -177,6 +177,27 @@ test("the device turns while the app runs, also during a recording", async () =>
   }
 });
 
+test("an app can be left and opened again", async () => {
+  const { startFake } = await import("./helpers.ts");
+  const left = await startFake();
+  try {
+    await perform(left, "background", {});
+    assert.equal(left.state.away, true);
+    await assert.rejects(perform(left, "tap", { x: 10, y: 10 }), /in the background/);
+    assert.ok((await perform(left, "screenshot", {})).image);
+    await perform(left, "foreground", {});
+    assert.match((await perform(left, "logs", {})).text!, /Now in the background[^]*Now in the foreground/);
+    await perform(left, "background", {});
+    await perform(left, "open_url", { url: "fake://item" });
+    assert.equal(left.state.away, false);
+    await perform(left, "background", {});
+    await perform(left, "restart", {});
+    assert.equal(left.state.away, false);
+  } finally {
+    await left.close();
+  }
+});
+
 test("an app can ask to be turned before it has shown anything", async () => {
   const { startFake } = await import("./helpers.ts");
   const asking = await startFake("iphone-17", { FAKE_ASKS_TO_TURN: "1" });
