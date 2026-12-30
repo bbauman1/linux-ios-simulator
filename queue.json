@@ -27,6 +27,13 @@
    "sha": "ff5e621f6bfeea8045f88be134754977fe15fc9b",
    "title": "Repeat layers, and fix backdrop blurs and moving photos",
    "since": 1798605063.1690655
+  },
+  {
+   "pr": 249,
+   "branch": "compiler/interop",
+   "sha": "c1cd3241aeb75435e791dc3a8cc57822f9d3fdfb",
+   "title": "Add suite defaults, Core Foundation types and run loops for our compiler",
+   "since": 1798605093.6990068
   }
  ],
  "refused": {},
