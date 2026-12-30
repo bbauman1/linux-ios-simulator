@@ -52,15 +52,19 @@ def main(base, ours, theirs):
     merged = subprocess.run(["git", "merge-file", "-p", "--zdiff3", ours, base, theirs], capture_output=True)
     if merged.returncode < 0 or merged.returncode > 127: return 1
     text = merged.stdout.decode("utf-8", "surrogateescape")
-    failed = 0
+    solved, code = 0, re.compile(r"^\s*(?:```|~~~)", re.M)
     def solve(match):
-        nonlocal failed
+        nonlocal solved
+        # Code in a document isn't a list, even if its lines start like one.
+        inside = len(code.findall(text[:match.start()])) % 2 or code.search(match[0])
         parts = [part.splitlines(True) for part in match.groups()]
-        lines = merge_part(parts[1], parts[0], parts[2])
-        if lines is None: failed = 1; return match[0]
+        lines = None if inside else merge_part(parts[1], parts[0], parts[2])
+        if lines is None: return match[0]
+        solved += 1
         return "".join(lines)
-    text = re.sub(r"^<<<<<<<[^\n]*\n(.*?)^\|\|\|\|\|\|\|[^\n]*\n(.*?)^=======\n(.*?)^>>>>>>>[^\n]*\n", solve, text, flags=re.S | re.M)
-    with open(ours, "w", encoding="utf-8", errors="surrogateescape", newline="") as file: file.write(text)
-    return failed
+    result = re.sub(r"^<<<<<<<[^\n]*\n(.*?)^\|\|\|\|\|\|\|[^\n]*\n(.*?)^=======\r?\n(.*?)^>>>>>>>[^\n]*(?:\n|\Z)", solve, text, flags=re.S | re.M)
+    with open(ours, "w", encoding="utf-8", errors="surrogateescape", newline="") as file: file.write(result)
+    # git's number of conflicts. Anything that wasn't recognized above counts as one that is left.
+    return 0 if solved == merged.returncode else 1
 
 if __name__ == "__main__": sys.exit(main(*sys.argv[1:4]))

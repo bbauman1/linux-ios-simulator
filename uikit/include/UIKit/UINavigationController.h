@@ -127,6 +127,8 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @property(nullable, nonatomic, copy) NSAttributedString *attributedTitle NS_SWIFT_NAME(_attributedTitle);
 @property(nullable, nonatomic, copy) NSAttributedString *attributedSubtitle NS_SWIFT_NAME(_attributedSubtitle);
 @property(nullable, nonatomic, copy) NSAttributedString *largeAttributedSubtitle NS_SWIFT_NAME(_largeAttributedSubtitle);
+/// Where the search field goes in a toolbar. The field takes all the room that the other buttons leave.
+@property(nonatomic, readonly) UIBarButtonItem *searchBarPlacementBarButtonItem;
 @property(nullable, nonatomic, strong) UIBarButtonItem *backBarButtonItem, *leftBarButtonItem, *rightBarButtonItem;
 @property(nullable, nonatomic, copy) NSArray<UIBarButtonItem *> *leftBarButtonItems, *rightBarButtonItems;
 @property(nonatomic) BOOL hidesBackButton, leftItemsSupplementBackButton;

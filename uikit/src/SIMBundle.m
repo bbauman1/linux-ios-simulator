@@ -1,0 +1,39 @@
+// What Apple's NSBundle accepts and GNUstep's doesn't: a resource type with its dot, as in ".html", and tables of translations
+// that are property lists. simbuild makes those from string catalogs.
+#import <Foundation/Foundation.h>
+#import <objc/runtime.h>
+
+static NSString *Type(NSString *type) { return type.length > 1 && [type hasPrefix:@"."] ? [type substringFromIndex:1] : type; }
+static void Wrap(Class c, SEL s, id (^make)(IMP original)) {
+  Method m = class_getInstanceMethod(c, s);
+  if (m) method_setImplementation(m, imp_implementationWithBlock(make(method_getImplementation(m))));
+}
+
+@interface SIMBundle : NSObject
+@end
+@implementation SIMBundle
++ (void)load {
+  SEL s = @selector(pathForResource:ofType:inDirectory:);
+  Wrap(NSBundle.class, s, ^id(IMP old) {
+    return ^(NSBundle *b, NSString *name, NSString *type, NSString *folder) { return ((id (*)(id, SEL, id, id, id))old)(b, s, name, Type(type), folder); };
+  });
+  SEL l = @selector(pathForResource:ofType:inDirectory:forLocalization:);
+  Wrap(NSBundle.class, l, ^id(IMP old) {
+    return ^(NSBundle *b, NSString *name, NSString *type, NSString *folder, NSString *language) {
+      return ((id (*)(id, SEL, id, id, id, id))old)(b, l, name, Type(type), folder, language);
+    };
+  });
+  SEL a = @selector(pathsForResourcesOfType:inDirectory:);
+  Wrap(NSBundle.class, a, ^id(IMP old) {
+    return ^(NSBundle *b, NSString *type, NSString *folder) { return ((id (*)(id, SEL, id, id))old)(b, a, Type(type), folder); };
+  });
+  SEL p = @selector(propertyListFromStringsFileFormat);
+  Wrap(NSString.class, p, ^id(IMP old) {
+    return ^id(NSString *text) {
+      if (![text hasPrefix:@"<?xml"]) return ((id (*)(id, SEL))old)(text, p);
+      id table = [NSPropertyListSerialization propertyListWithData:[text dataUsingEncoding:NSUTF8StringEncoding] options:0 format:NULL error:NULL];
+      return [table isKindOfClass:NSDictionary.class] ? table : nil;
+    };
+  });
+}
+@end
