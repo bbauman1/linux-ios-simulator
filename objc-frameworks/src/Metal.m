@@ -1,6 +1,12 @@
-// The stand-in for Metal: textures and buffers in ordinary memory. A command buffer's work runs when it is committed, in order.
+// Metal on the processor: textures and buffers in ordinary memory. A command buffer's work runs when it is committed, in order.
+// Shaders run if the library was compiled by metal/metalc. MetalDraw.cpp does the drawing.
 #import <Metal/Metal.h>
 #import "SIMBridge.h"
+#import "MetalDraw.h"
+#include <dlfcn.h>
+#include <spawn.h>
+#include <sys/wait.h>
+#include <unistd.h>
 
 #pragma mark IOSurface
 
@@ -98,11 +104,20 @@ CFTypeID IOSurfaceGetTypeID(void) { return TypeSurface; }
   return d;
 }
 @end
+@interface MTLFunctionConstantValues () { @public NSMutableDictionary<NSNumber *, NSData *> *_values; }
+@end
 @implementation MTLFunctionConstantValues
-- (void)setConstantValue:(const void *)v type:(MTLDataType)t atIndex:(NSUInteger)i {}
-- (void)setConstantValue:(const void *)v type:(MTLDataType)t withName:(NSString *)n {}
-- (void)reset {}
-- (id)copyWithZone:(NSZone *)z { return [MTLFunctionConstantValues new]; }
+- (void)setConstantValue:(const void *)v type:(MTLDataType)t atIndex:(NSUInteger)i {
+  uint8_t copy[16] = {0};
+  NSUInteger first = t >= MTLDataTypeUInt ? MTLDataTypeUInt : t >= MTLDataTypeInt ? MTLDataTypeInt : MTLDataTypeFloat;
+  size_t n = t == MTLDataTypeBool ? 1 : MIN(16, (t - first + 1) * 4);
+  memcpy(copy, v, n);
+  if (!_values) _values = [NSMutableDictionary dictionary];
+  _values[@(i)] = [NSData dataWithBytes:copy length:sizeof copy];
+}
+- (void)setConstantValue:(const void *)v type:(MTLDataType)t withName:(NSString *)n { NSLog(@"tapsim: Metal function constants are set by index only, so %@ is ignored", n); }
+- (void)reset { _values = nil; }
+- (id)copyWithZone:(NSZone *)z { MTLFunctionConstantValues *v = [MTLFunctionConstantValues new]; v->_values = [_values mutableCopy]; return v; }
 @end
 @implementation MTLCompileOptions
 - (id)copyWithZone:(NSZone *)z { MTLCompileOptions *o = [MTLCompileOptions new]; o->_fastMathEnabled = _fastMathEnabled; o->_preprocessorMacros = _preprocessorMacros; return o; }
@@ -258,7 +273,7 @@ RESOURCE
 - (BOOL)isFramebufferOnly { return _framebufferOnly; }
 - (IOSurfaceRef)iosurface { return [_owner isKindOfClass:SIMSurface.class] ? (__bridge IOSurfaceRef)_owner : NULL; }
 - (id<MTLBuffer>)buffer { return [_owner isKindOfClass:SIMMTLBuffer.class] ? _owner : nil; }
-- (NSUInteger)slices { return _d.arrayLength * (_d.textureType == MTLTextureTypeCube || _d.textureType == MTLTextureTypeCubeArray ? 6 : 1); }
+- (NSUInteger)slices { return _d.arrayLength * MAX(1, _d.sampleCount) * (_d.textureType == MTLTextureTypeCube || _d.textureType == MTLTextureTypeCubeArray ? 6 : 1); }
 - (MTLSize)sizeAt:(NSUInteger)level { return MTLSizeMake(MAX(1, _d.width >> level), MAX(1, _d.height >> level), MAX(1, _d.depth >> level)); }
 - (size_t)strideAt:(NSUInteger)level { return level ? [self sizeAt:level].width * _bpp : _stride0; }
 - (size_t)sliceSize {
@@ -276,6 +291,16 @@ RESOURCE
 }
 static BOOL Fits(MTLOrigin o, MTLSize n, MTLSize all) {
   return o.x <= all.width && n.width <= all.width - o.x && o.y <= all.height && n.height <= all.height - o.y && o.z <= all.depth && n.depth <= all.depth - o.z;
+}
+// What shaders see. With `one`, only that level, as level 0.
+- (TMTexture)shared:(NSUInteger)slice level:(NSUInteger)level one:(BOOL)one {
+  TMTexture t = {.format = (uint32_t)_d.pixelFormat};
+  for (NSUInteger l = level; l < _d.mipmapLevelCount && t.levels < (one ? 1 : TMLevels); l++, t.levels++) {
+    MTLSize s = [self sizeAt:l];
+    t.bytes[t.levels] = [self at:MTLOriginMake(0, 0, 0) level:l slice:slice];
+    t.width[t.levels] = (uint32_t)s.width; t.height[t.levels] = (uint32_t)s.height; t.stride[t.levels] = [self strideAt:l];
+  }
+  return t;
 }
 // Between a rectangle of the texture and memory, in either direction.
 - (void)move:(uint8_t *)bytes stride:(size_t)stride image:(size_t)image region:(MTLRegion)r level:(NSUInteger)level slice:(NSUInteger)slice in:(BOOL)in {
@@ -334,8 +359,15 @@ static SIMMTLBuffer *Buffer(uint8_t *bytes, NSUInteger n, MTLResourceOptions o, 
 
 #pragma mark States
 
-// Samplers, depth states, pipelines, functions, libraries and archives have nothing to do but be there.
-@interface SIMMTLState : NSObject <MTLSamplerState, MTLDepthStencilState, MTLRenderPipelineState, MTLComputePipelineState>
+@class SIMMTLLibrary;
+@interface SIMMTLFunction : NSObject <MTLFunction> { @public const TMFunction *_f; MTLFunctionConstantValues *_constants; SIMMTLLibrary *_library; }  // _f is NULL in a library without code
+@property(nonatomic) NSString *name;
+@end
+@implementation SIMMTLFunction
+RESOURCE
+@end
+// Samplers, depth states and pipelines: the descriptor they were made from.
+@interface SIMMTLState : NSObject <MTLSamplerState, MTLDepthStencilState, MTLRenderPipelineState, MTLComputePipelineState> { @public id _d; TMSampler _sampler; }
 @property(nonatomic) NSString *label;
 @end
 @implementation SIMMTLState
@@ -344,20 +376,42 @@ static SIMMTLBuffer *Buffer(uint8_t *bytes, NSUInteger n, MTLResourceOptions o, 
 - (NSUInteger)threadExecutionWidth { return 32; }
 - (NSUInteger)staticThreadgroupMemoryLength { return 0; }
 @end
-static SIMMTLState *State(NSString *label) { SIMMTLState *s = [SIMMTLState new]; s.label = label; return s; }
+static SIMMTLState *State(NSString *label, id d) { SIMMTLState *s = [SIMMTLState new]; s.label = label; s->_d = [d copy]; return s; }
 
-@interface SIMMTLFunction : NSObject <MTLFunction>
-@property(nonatomic) NSString *name;
-@end
-@implementation SIMMTLFunction
-RESOURCE
-@end
-@interface SIMMTLLibrary : NSObject <MTLLibrary>
+static NSError *Missing(NSString *what) { return [NSError errorWithDomain:@"MTLLibraryErrorDomain" code:3 userInfo:@{NSLocalizedDescriptionKey : what}]; }
+// `_code` is what metalc made. Without it, any name gives a function that draws nothing.
+@interface SIMMTLLibrary : NSObject <MTLLibrary> { @public void *_code; NSDictionary<NSString *, NSValue *> *_functions; }
 @end
 @implementation SIMMTLLibrary
 RESOURCE
-- (id<MTLFunction>)newFunctionWithName:(NSString *)name { if (!name.length) return nil; SIMMTLFunction *f = [SIMMTLFunction new]; f.name = name; return f; }
-- (id<MTLFunction>)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)v error:(NSError **)e { return [self newFunctionWithName:name]; }
++ (SIMMTLLibrary *)libraryAt:(NSString *)path {
+  SIMMTLLibrary *l = [SIMMTLLibrary new];
+  void *code = path ? dlopen([NSFileManager.defaultManager fileSystemRepresentationWithPath:path], RTLD_NOW | RTLD_LOCAL) : NULL;
+  TMFunctions ask = code ? (TMFunctions)dlsym(code, "tapsim_metal_functions") : NULL;
+  if (!ask) {
+    if (path) NSLog(@"tapsim: %@ holds no shaders for this machine, so what they draw stays blank. Compile them with metalc. (%s)", path, code ? "not made by metalc" : dlerror());
+    return l;
+  }
+  uint32_t n = 0;
+  const TMFunction *all = ask(TMVersion, &n);
+  if (!n) { NSLog(@"tapsim: %@ was compiled by another version of metalc. Compile it again.", path); return l; }
+  NSMutableDictionary *d = [NSMutableDictionary dictionary];
+  for (uint32_t i = 0; i < n; i++) d[@(all[i].name)] = [NSValue valueWithPointer:&all[i]];
+  l->_code = code; l->_functions = d;
+  return l;
+}
+- (NSArray<NSString *> *)functionNames { return _functions.allKeys ?: @[]; }
+- (id<MTLFunction>)newFunctionWithName:(NSString *)name {
+  if (!name.length || (_functions && !_functions[name])) return nil;
+  SIMMTLFunction *f = [SIMMTLFunction new];
+  f.name = name; f->_f = _functions[name].pointerValue; f->_library = self;
+  return f;
+}
+- (id<MTLFunction>)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)v error:(NSError **)e {
+  SIMMTLFunction *f = (SIMMTLFunction *)[self newFunctionWithName:name];
+  if (f) f->_constants = [v copy]; else if (e) *e = Missing([NSString stringWithFormat:@"There is no function named %@.", name]);
+  return f;
+}
 @end
 @interface SIMMTLArchive : NSObject <MTLBinaryArchive>
 @end
@@ -370,47 +424,6 @@ RESOURCE
 
 #pragma mark Commands
 
-// Half a float: only what clearing needs, so no infinities.
-static uint16_t Half(double v) {
-  uint16_t sign = v < 0 ? 0x8000 : 0;
-  v = fmin(fabs(v), 65504);
-  if (v < 0x1p-14) return sign | (uint16_t)lrint(v * 0x1p24);
-  int e; double m = frexp(v, &e);  // m in 0.5 ..< 1
-  return sign | (uint16_t)(((e + 14) << 10) + lrint((m * 2 - 1) * 1024));
-}
-static size_t PixelFor(MTLPixelFormat f, MTLClearColor c, uint8_t out[16]) {
-  double v[4] = {c.red, c.green, c.blue, c.alpha};
-  bool swap = f == MTLPixelFormatBGRA8Unorm || f == MTLPixelFormatBGRA8Unorm_sRGB;
-  if (swap) { v[0] = c.blue; v[2] = c.red; }
-  bool srgb = f == MTLPixelFormatRGBA8Unorm_sRGB || f == MTLPixelFormatBGRA8Unorm_sRGB || f == MTLPixelFormatR8Unorm_sRGB;
-  size_t size = PixelSize(f);
-  memset(out, 0, 16);
-  switch (f) {
-    case MTLPixelFormatA8Unorm: v[0] = c.alpha;
-    case MTLPixelFormatR8Unorm: case MTLPixelFormatR8Unorm_sRGB: case MTLPixelFormatRG8Unorm: case MTLPixelFormatRGBA8Unorm: case MTLPixelFormatRGBA8Unorm_sRGB:
-    case MTLPixelFormatBGRA8Unorm: case MTLPixelFormatBGRA8Unorm_sRGB:
-      for (size_t i = 0; i < size; i++) {
-        double k = fmin(fmax(v[i], 0), 1);
-        if (srgb && i < 3) k = k <= 0.0031308 ? k * 12.92 : 1.055 * pow(k, 1 / 2.4) - 0.055;
-        out[i] = (uint8_t)lrint(k * 255);
-      }
-      return size;
-    case MTLPixelFormatR16Float: case MTLPixelFormatRG16Float: case MTLPixelFormatRGBA16Float:
-      for (size_t i = 0; i < size / 2; i++) ((uint16_t *)out)[i] = Half(v[i]);
-      return size;
-    case MTLPixelFormatR32Float: case MTLPixelFormatRG32Float: case MTLPixelFormatRGBA32Float:
-      for (size_t i = 0; i < size / 4; i++) ((float *)out)[i] = (float)v[i];
-      return size;
-    default: return size;  // zeros
-  }
-}
-static void Clear(SIMMTLTexture *t, NSUInteger level, NSUInteger slice, MTLClearColor c) {
-  uint8_t *p = [t at:MTLOriginMake(0, 0, 0) level:level slice:slice], px[16];
-  if (!p) return;
-  size_t n = PixelFor(t.pixelFormat, c, px), stride = [t strideAt:level];
-  MTLSize s = [t sizeAt:level];
-  for (NSUInteger y = 0; y < s.height; y++) for (NSUInteger x = 0; x < s.width; x++) memcpy(p + y * stride + x * n, px, n);
-}
 static void Copy(SIMMTLTexture *a, NSUInteger as, NSUInteger al, MTLOrigin ao, MTLSize n, SIMMTLTexture *b, NSUInteger bs, NSUInteger bl, MTLOrigin bo) {
   if (!a || !b || a->_bpp != b->_bpp || !Fits(ao, n, [a sizeAt:al])) return;
   uint8_t *p = [a at:ao level:al slice:as];
@@ -420,48 +433,222 @@ static void Copy(SIMMTLTexture *a, NSUInteger as, NSUInteger al, MTLOrigin ao, M
 @interface SIMMTLCommandBuffer : NSObject <MTLCommandBuffer> { @public id<MTLCommandQueue> _queue; NSMutableArray<dispatch_block_t> *_work; NSMutableArray *_scheduled, *_completed; MTLCommandBufferStatus _status; dispatch_group_t _group; CFTimeInterval _start, _end; }
 @end
 
-@interface SIMMTLEncoder : NSObject <MTLRenderCommandEncoder, MTLComputeCommandEncoder, MTLBlitCommandEncoder> { @public SIMMTLCommandBuffer *_buffer; }
+// What a stage's arguments are set to. A draw keeps it, and the next change is made to a copy.
+@interface SIMMTLArguments : NSObject { @public id<MTLBuffer> _buffers[TMBuffers]; NSUInteger _offsets[TMBuffers], _memory[TMBuffers]; SIMMTLTexture *_textures[TMTextures]; SIMMTLState *_samplers[TMSamplers]; BOOL _kept; }
+@end
+@implementation SIMMTLArguments
+- (SIMMTLArguments *)changing {
+  if (!_kept) return self;
+  SIMMTLArguments *a = [SIMMTLArguments new];
+  for (int i = 0; i < TMBuffers; i++) { a->_buffers[i] = _buffers[i]; a->_offsets[i] = _offsets[i]; a->_memory[i] = _memory[i]; }
+  for (int i = 0; i < TMTextures; i++) a->_textures[i] = _textures[i];
+  for (int i = 0; i < TMSamplers; i++) a->_samplers[i] = _samplers[i];
+  return a;
+}
+// `room` holds the textures while the shader runs.
+- (void)fill:(TMArguments *)a function:(SIMMTLFunction *)f room:(TMTexture *)room {
+  memset(a, 0, sizeof *a);
+  for (int i = 0; i < TMBuffers; i++) {
+    if (_buffers[i]) a->buffers[i] = (uint8_t *)_buffers[i].contents + _offsets[i];
+    a->threadgroup[i] = _memory[i];
+  }
+  for (int i = 0; i < TMTextures; i++) if (_textures[i]) { room[i] = [_textures[i] shared:0 level:0 one:NO]; a->textures[i] = &room[i]; }
+  for (int i = 0; i < TMSamplers; i++) if (_samplers[i]) a->samplers[i] = &_samplers[i]->_sampler;
+  if (f && f->_constants) [f->_constants->_values enumerateKeysAndObjectsUsingBlock:^(NSNumber *k, NSData *v, BOOL *stop) { if (k.unsignedIntegerValue < TMConstants) a->constants[k.unsignedIntegerValue] = v.bytes; }];
+}
+@end
+
+@interface SIMMTLEncoder : NSObject <MTLRenderCommandEncoder, MTLComputeCommandEncoder, MTLBlitCommandEncoder> {
+@public
+  SIMMTLCommandBuffer *_buffer;
+  MTLRenderPassDescriptor *_pass;
+  SIMMTLArguments *_first, *_second;  // vertex and fragment. A compute encoder uses the first.
+  SIMMTLState *_state, *_depth;
+  TMDraw _draw;
+}
 @end
 static void Drew(void) {
   static dispatch_once_t once;
-  dispatch_once(&once, ^{ NSLog(@"tapsim: this app draws with Metal shaders, which don't run yet. What they draw stays blank."); });
+  dispatch_once(&once, ^{ NSLog(@"tapsim: this app draws with Metal shaders that weren't compiled by metalc. What they draw stays blank."); });
+}
+static TMStencil Stencil(MTLStencilDescriptor *s) {
+  return (TMStencil){s.stencilCompareFunction, s.stencilFailureOperation, s.depthFailureOperation, s.depthStencilPassOperation, (uint8_t)s.readMask, (uint8_t)s.writeMask};
 }
 @implementation SIMMTLEncoder
 RESOURCE
-- (void)endEncoding {}
+- (instancetype)init {
+  if ((self = [super init])) { _first = [SIMMTLArguments new]; _second = [SIMMTLArguments new]; }
+  return self;
+}
+- (void)begin:(MTLRenderPassDescriptor *)d {
+  _pass = [d copy];
+  _draw.samples = 1; _draw.depthCompare = 7;
+  uint32_t w = (uint32_t)d.renderTargetWidth ?: UINT32_MAX, h = (uint32_t)d.renderTargetHeight ?: UINT32_MAX;
+  NSMutableArray *attached = [NSMutableArray array];
+  for (NSNumber *k in [d.colorAttachments used]) if (_pass.colorAttachments[k.unsignedIntegerValue].texture) [attached addObject:_pass.colorAttachments[k.unsignedIntegerValue]];
+  if (_pass.depthAttachment.texture) [attached addObject:_pass.depthAttachment];
+  if (_pass.stencilAttachment.texture) [attached addObject:_pass.stencilAttachment];
+  for (MTLRenderPassAttachmentDescriptor *a in attached) {
+    MTLSize s = [(SIMMTLTexture *)a.texture sizeAt:a.level];
+    w = MIN(w, (uint32_t)s.width); h = MIN(h, (uint32_t)s.height);
+    _draw.samples = (uint32_t)MIN(MAX(1, a.texture.sampleCount), TMSamples);
+  }
+  _draw.width = w == UINT32_MAX ? 0 : w; _draw.height = h == UINT32_MAX ? 0 : h;
+  _draw.viewport[2] = _draw.scissor[2] = _draw.width; _draw.viewport[3] = _draw.scissor[3] = _draw.height; _draw.viewport[5] = 1;
+}
+// The memory of the attachments, which is known when the work runs
+- (void)attach:(TMDraw *)d {
+  for (NSNumber *k in [_pass.colorAttachments used]) {
+    MTLRenderPassColorAttachmentDescriptor *a = _pass.colorAttachments[k.unsignedIntegerValue];
+    if (!a.texture || k.unsignedIntegerValue >= TMTargets) continue;
+    for (uint32_t s = 0; s < d->samples; s++) d->targets[k.unsignedIntegerValue].planes[s] = [(SIMMTLTexture *)a.texture shared:a.slice * d->samples + s level:a.level one:YES];
+  }
+  SIMMTLTexture *z = (SIMMTLTexture *)_pass.depthAttachment.texture, *st = (SIMMTLTexture *)_pass.stencilAttachment.texture;
+  for (uint32_t s = 0; s < d->samples; s++) {
+    if (z) { TMTexture t = [z shared:_pass.depthAttachment.slice * d->samples + s level:_pass.depthAttachment.level one:YES]; d->depth[s] = t.bytes[0]; d->depthStride = t.stride[0]; d->depthPixel = z->_bpp; }
+    if (st) { TMTexture t = [st shared:_pass.stencilAttachment.slice * d->samples + s level:_pass.stencilAttachment.level one:YES]; d->stencil[s] = t.bytes[0]; d->stencilStride = t.stride[0]; d->stencilPixel = st->_bpp; d->stencilAt = st->_bpp == 8 ? 4 : 0; }
+  }
+}
+- (void)load {
+  TMDraw d = _draw;
+  [self attach:&d];
+  for (NSNumber *k in [_pass.colorAttachments used]) {
+    MTLRenderPassColorAttachmentDescriptor *a = _pass.colorAttachments[k.unsignedIntegerValue];
+    if (!a.texture || a.loadAction != MTLLoadActionClear) continue;
+    const double c[4] = {a.clearColor.red, a.clearColor.green, a.clearColor.blue, a.clearColor.alpha};
+    for (uint32_t s = 0; s < d.samples; s++) { TMTexture t = [(SIMMTLTexture *)a.texture shared:a.slice * d.samples + s level:a.level one:YES]; tm_clear(&t, 0, c); }
+  }
+  for (uint32_t s = 0; s < d.samples; s++) for (uint32_t y = 0; y < d.height; y++) {
+    if (d.depth[s] && _pass.depthAttachment.loadAction == MTLLoadActionClear) {
+      uint8_t *p = d.depth[s] + y * d.depthStride;
+      for (uint32_t x = 0; x < d.width; x++, p += d.depthPixel) if (d.depthPixel == 2) *(uint16_t *)p = (uint16_t)lrint(_pass.depthAttachment.clearDepth * 65535); else *(float *)p = (float)_pass.depthAttachment.clearDepth;
+    }
+    if (d.stencil[s] && _pass.stencilAttachment.loadAction == MTLLoadActionClear) {
+      uint8_t *p = d.stencil[s] + y * d.stencilStride + d.stencilAt;
+      for (uint32_t x = 0; x < d.width; x++, p += d.stencilPixel) *p = (uint8_t)_pass.stencilAttachment.clearStencil;
+    }
+  }
+}
+- (void)store {
+  for (NSNumber *k in [_pass.colorAttachments used]) {
+    MTLRenderPassColorAttachmentDescriptor *a = _pass.colorAttachments[k.unsignedIntegerValue];
+    if (!a.texture || !a.resolveTexture || (a.storeAction != MTLStoreActionMultisampleResolve && a.storeAction != MTLStoreActionStoreAndMultisampleResolve)) continue;
+    TMTexture planes[TMSamples], out = [(SIMMTLTexture *)a.resolveTexture shared:a.resolveSlice level:a.resolveLevel one:YES];
+    for (uint32_t s = 0; s < _draw.samples; s++) planes[s] = [(SIMMTLTexture *)a.texture shared:a.slice * _draw.samples + s level:a.level one:YES];
+    if (out.levels) tm_resolve(planes, _draw.samples, &out, 0);
+  }
+}
+- (void)endEncoding {
+  if (!_pass || !_buffer) return;
+  SIMMTLEncoder *me = self;
+  [_buffer->_work addObject:^{ [me store]; }];
+  _buffer = nil;
+}
 - (void)pushDebugGroup:(NSString *)s {}
 - (void)popDebugGroup {}
 - (void)insertDebugSignpost:(NSString *)s {}
-- (void)setRenderPipelineState:(id<MTLRenderPipelineState>)s {}
-- (void)setDepthStencilState:(id<MTLDepthStencilState>)s {}
-- (void)setStencilReferenceValue:(uint32_t)v {}
-- (void)setViewport:(MTLViewport)v {}
-- (void)setScissorRect:(MTLScissorRect)r {}
-- (void)setCullMode:(MTLCullMode)m {}
-- (void)setFrontFacingWinding:(MTLWinding)w {}
-- (void)setBlendColorRed:(float)r green:(float)g blue:(float)b alpha:(float)a {}
-- (void)setVertexBytes:(const void *)b length:(NSUInteger)n atIndex:(NSUInteger)i {}
-- (void)setVertexBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i {}
-- (void)setVertexBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i {}
-- (void)setVertexTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i {}
-- (void)setVertexSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i {}
-- (void)setFragmentBytes:(const void *)b length:(NSUInteger)n atIndex:(NSUInteger)i {}
-- (void)setFragmentBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i {}
-- (void)setFragmentBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i {}
-- (void)setFragmentTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i {}
-- (void)setFragmentSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i {}
-- (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n { Drew(); }
-- (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)k { Drew(); }
-- (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o { Drew(); }
-- (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o instanceCount:(NSUInteger)k { Drew(); }
-- (void)setComputePipelineState:(id<MTLComputePipelineState>)s {}
-- (void)setBytes:(const void *)b length:(NSUInteger)n atIndex:(NSUInteger)i {}
-- (void)setBuffer:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i {}
-- (void)setTexture:(id<MTLTexture>)t atIndex:(NSUInteger)i {}
-- (void)setSamplerState:(id<MTLSamplerState>)s atIndex:(NSUInteger)i {}
-- (void)setThreadgroupMemoryLength:(NSUInteger)n atIndex:(NSUInteger)i {}
-- (void)dispatchThreadgroups:(MTLSize)g threadsPerThreadgroup:(MTLSize)s { Drew(); }
-- (void)dispatchThreads:(MTLSize)t threadsPerThreadgroup:(MTLSize)s { Drew(); }
+
+- (void)setRenderPipelineState:(id<MTLRenderPipelineState>)s {
+  _state = (SIMMTLState *)s;
+  MTLRenderPipelineDescriptor *d = _state->_d;
+  _draw.vertex = ((SIMMTLFunction *)d.vertexFunction)->_f;
+  _draw.fragment = d.fragmentFunction && d.rasterizationEnabled ? ((SIMMTLFunction *)d.fragmentFunction)->_f : NULL;
+  for (int i = 0; i < TMTargets; i++) {
+    MTLRenderPipelineColorAttachmentDescriptor *c = d.colorAttachments[i];
+    TMTarget *t = &_draw.targets[i];
+    t->blends = c.blendingEnabled; t->writes = c.writeMask;
+    t->rgbSource = c.sourceRGBBlendFactor; t->rgbDestination = c.destinationRGBBlendFactor; t->rgbOperation = c.rgbBlendOperation;
+    t->alphaSource = c.sourceAlphaBlendFactor; t->alphaDestination = c.destinationAlphaBlendFactor; t->alphaOperation = c.alphaBlendOperation;
+  }
+  memset(_draw.attributes, 0, sizeof _draw.attributes);
+  for (NSNumber *k in d.vertexDescriptor ? [d.vertexDescriptor.attributes used] : @[]) {
+    NSUInteger i = k.unsignedIntegerValue;
+    MTLVertexAttributeDescriptor *a = d.vertexDescriptor.attributes[i];
+    if (i >= TMBuffers || a.bufferIndex >= TMBuffers || a.format < MTLVertexFormatFloat) continue;
+    MTLVertexBufferLayoutDescriptor *l = d.vertexDescriptor.layouts[a.bufferIndex];
+    _draw.attributes[i].used = 1; _draw.attributes[i].buffer = a.bufferIndex; _draw.attributes[i].floats = a.format - MTLVertexFormatFloat + 1;
+    _draw.attributes[i].offset = (uint32_t)a.offset; _draw.attributes[i].stride = (uint32_t)l.stride; _draw.attributes[i].step = l.stepFunction; _draw.attributes[i].rate = (uint32_t)l.stepRate;
+  }
+}
+- (void)setDepthStencilState:(id<MTLDepthStencilState>)s {
+  _depth = (SIMMTLState *)s;
+  MTLDepthStencilDescriptor *d = _depth->_d;
+  _draw.depthCompare = d ? d.depthCompareFunction : 7; _draw.depthWrites = d.depthWriteEnabled; _draw.tests = d != nil;
+  if (d) { _draw.front = Stencil(d.frontFaceStencil); _draw.back = Stencil(d.backFaceStencil); }
+}
+- (void)setStencilReferenceValue:(uint32_t)v { _draw.reference = v; }
+- (void)setViewport:(MTLViewport)v { double n[6] = {v.originX, v.originY, v.width, v.height, v.znear, v.zfar}; memcpy(_draw.viewport, n, sizeof n); }
+- (void)setScissorRect:(MTLScissorRect)r { uint32_t n[4] = {(uint32_t)r.x, (uint32_t)r.y, (uint32_t)r.width, (uint32_t)r.height}; memcpy(_draw.scissor, n, sizeof n); }
+- (void)setCullMode:(MTLCullMode)m { _draw.cull = m; }
+- (void)setFrontFacingWinding:(MTLWinding)w { _draw.winding = w; }
+- (void)setBlendColorRed:(float)r green:(float)g blue:(float)b alpha:(float)a { float n[4] = {r, g, b, a}; memcpy(_draw.blend, n, sizeof n); }
+
+// setBytes copies, as the caller may change the bytes at once.
+#define STAGE(Stage, held, bytes_, buffer_, offset_, texture_, sampler_) \
+  - (void)bytes_:(const void *)b length:(NSUInteger)n atIndex:(NSUInteger)i { [self buffer_:[Device() newBufferWithBytes:b length:n options:0] offset:0 atIndex:i]; } \
+  - (void)buffer_:(id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i { if (i >= TMBuffers) return; held = [held changing]; held->_buffers[i] = b; held->_offsets[i] = o; } \
+  - (void)offset_:(NSUInteger)o atIndex:(NSUInteger)i { if (i >= TMBuffers) return; held = [held changing]; held->_offsets[i] = o; } \
+  - (void)texture_:(id<MTLTexture>)t atIndex:(NSUInteger)i { if (i >= TMTextures) return; held = [held changing]; held->_textures[i] = (SIMMTLTexture *)t; } \
+  - (void)sampler_:(id<MTLSamplerState>)s atIndex:(NSUInteger)i { if (i >= TMSamplers) return; held = [held changing]; held->_samplers[i] = (SIMMTLState *)s; }
+STAGE(Vertex, _first, setVertexBytes, setVertexBuffer, setVertexBufferOffset, setVertexTexture, setVertexSamplerState)
+STAGE(Fragment, _second, setFragmentBytes, setFragmentBuffer, setFragmentBufferOffset, setFragmentTexture, setFragmentSamplerState)
+STAGE(Kernel, _first, setBytes, setBuffer, setBufferOffset, setTexture, setSamplerState)
+- (void)setThreadgroupMemoryLength:(NSUInteger)n atIndex:(NSUInteger)i { if (i >= TMBuffers) return; _first = [_first changing]; _first->_memory[i] = n; }
+
+- (void)draw:(MTLPrimitiveType)type start:(NSUInteger)start count:(NSUInteger)count index:(MTLIndexType)it buffer:(id<MTLBuffer>)ib offset:(NSUInteger)o instances:(NSUInteger)k {
+  if (!_state || !_buffer) return;
+  MTLRenderPipelineDescriptor *d = _state->_d;
+  if (!_draw.vertex || (d.fragmentFunction && d.rasterizationEnabled && !_draw.fragment)) return Drew();
+  NSUInteger each = it == MTLIndexTypeUInt16 ? 2 : 4;
+  if (ib && (o > ib.length || count > (ib.length - o) / each)) return;
+  SIMMTLArguments *first = _first, *second = _second;
+  first->_kept = second->_kept = YES;
+  SIMMTLEncoder *me = self;
+  NSData *held = [NSData dataWithBytes:&_draw length:sizeof _draw];
+  [_buffer->_work addObject:^{
+    NSMutableData *room = [NSMutableData dataWithLength:sizeof(TMTexture) * TMTextures * 2];
+    TMTexture *textures = room.mutableBytes;
+    TMDraw t;
+    TMArguments va, fa;
+    memcpy(&t, held.bytes, sizeof t);
+    [me attach:&t];
+    [first fill:&va function:(SIMMTLFunction *)d.vertexFunction room:textures];
+    [second fill:&fa function:(SIMMTLFunction *)d.fragmentFunction room:textures + TMTextures];
+    t.vertexArguments = &va; t.fragmentArguments = &fa; t.primitive = type;
+    uint32_t *indices = NULL;
+    if (ib) {
+      const uint8_t *from = (const uint8_t *)ib.contents + o;
+      indices = malloc(count * 4);
+      for (NSUInteger i = 0; i < count; i++) indices[i] = each == 4 ? ((const uint32_t *)from)[i] : ((const uint16_t *)from)[i] == 0xffff ? UINT32_MAX : ((const uint16_t *)from)[i];
+    }
+    tm_draw(&t, indices, (uint32_t)start, (uint32_t)count, (uint32_t)k);
+    free(indices);
+  }];
+}
+- (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n { [self draw:t start:s count:n index:0 buffer:nil offset:0 instances:1]; }
+- (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)k { [self draw:t start:s count:n index:0 buffer:nil offset:0 instances:k]; }
+- (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o { [self draw:t start:0 count:n index:it buffer:b offset:o instances:1]; }
+- (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o instanceCount:(NSUInteger)k { [self draw:t start:0 count:n index:it buffer:b offset:o instances:k]; }
+
+- (void)setComputePipelineState:(id<MTLComputePipelineState>)s { _state = (SIMMTLState *)s; }
+- (void)dispatch:(MTLSize)g size:(MTLSize)s threads:(MTLSize)t {
+  if (!_state || !_buffer) return;
+  SIMMTLFunction *f = (SIMMTLFunction *)((MTLComputePipelineDescriptor *)_state->_d).computeFunction;
+  if (!f->_f) return Drew();
+  SIMMTLArguments *first = _first;
+  first->_kept = YES;
+  [_buffer->_work addObject:^{
+    NSMutableData *room = [NSMutableData dataWithLength:sizeof(TMTexture) * TMTextures];
+    TMArguments a;
+    [first fill:&a function:f room:room.mutableBytes];
+    uint32_t groups[3] = {(uint32_t)g.width, (uint32_t)g.height, (uint32_t)g.depth}, size[3] = {(uint32_t)s.width, (uint32_t)s.height, (uint32_t)s.depth}, threads[3] = {(uint32_t)t.width, (uint32_t)t.height, (uint32_t)t.depth};
+    tm_dispatch(f->_f, &a, groups, size, threads);
+  }];
+}
+- (void)dispatchThreadgroups:(MTLSize)g threadsPerThreadgroup:(MTLSize)s { [self dispatch:g size:s threads:MTLSizeMake(g.width * s.width, g.height * s.height, g.depth * s.depth)]; }
+- (void)dispatchThreads:(MTLSize)t threadsPerThreadgroup:(MTLSize)s {
+  if (s.width && s.height && s.depth) [self dispatch:MTLSizeMake((t.width + s.width - 1) / s.width, (t.height + s.height - 1) / s.height, (t.depth + s.depth - 1) / s.depth) size:s threads:t];
+}
 
 - (void)copyFromTexture:(id<MTLTexture>)a sourceSlice:(NSUInteger)as sourceLevel:(NSUInteger)al sourceOrigin:(MTLOrigin)ao sourceSize:(MTLSize)n
               toTexture:(id<MTLTexture>)b destinationSlice:(NSUInteger)bs destinationLevel:(NSUInteger)bl destinationOrigin:(MTLOrigin)bo {
@@ -497,7 +684,10 @@ static BOOL Holds(id<MTLBuffer> b, NSUInteger o, NSUInteger stride, NSUInteger i
   if (r.location > b.length || r.length > b.length - r.location) return;
   [_buffer->_work addObject:^{ memset((uint8_t *)b.contents + r.location, v, r.length); }];
 }
-- (void)generateMipmapsForTexture:(id<MTLTexture>)t {}
+- (void)generateMipmapsForTexture:(id<MTLTexture>)x {
+  SIMMTLTexture *t = (SIMMTLTexture *)x;
+  [_buffer->_work addObject:^{ for (NSUInteger s = 0; s < [t slices]; s++) { TMTexture v = [t shared:s level:0 one:NO]; for (uint32_t l = 0; l + 1 < v.levels; l++) tm_mipmap(&v, l); } }];
+}
 @end
 
 @implementation SIMMTLCommandBuffer
@@ -544,16 +734,10 @@ RESOURCE
 - (void)waitUntilCompleted { dispatch_group_wait(_group, DISPATCH_TIME_FOREVER); }
 - (SIMMTLEncoder *)encoder { if (!_work) return nil; SIMMTLEncoder *e = [SIMMTLEncoder new]; e->_buffer = self; return e; }
 - (id<MTLRenderCommandEncoder>)renderCommandEncoderWithDescriptor:(MTLRenderPassDescriptor *)d {
-  for (NSNumber *k in [d.colorAttachments used]) {
-    MTLRenderPassColorAttachmentDescriptor *a = [d.colorAttachments[k.unsignedIntegerValue] copy];
-    if (!a.texture) continue;
-    [_work addObject:^{
-      if (a.loadAction == MTLLoadActionClear) Clear((SIMMTLTexture *)a.texture, a.level, a.slice, a.clearColor);
-      bool resolve = a.storeAction == MTLStoreActionMultisampleResolve || a.storeAction == MTLStoreActionStoreAndMultisampleResolve;
-      if (resolve) Copy((SIMMTLTexture *)a.texture, a.slice, a.level, MTLOriginMake(0, 0, 0), [(SIMMTLTexture *)a.texture sizeAt:a.level], (SIMMTLTexture *)a.resolveTexture, a.resolveSlice, a.resolveLevel, MTLOriginMake(0, 0, 0));
-    }];
-  }
-  return [self encoder];
+  SIMMTLEncoder *e = [self encoder];
+  [e begin:d];
+  if (e) [_work addObject:^{ [e load]; }];
+  return e;
 }
 - (id<MTLComputeCommandEncoder>)computeCommandEncoder { return [self encoder]; }
 - (id<MTLBlitCommandEncoder>)blitCommandEncoder { return [self encoder]; }
@@ -601,15 +785,43 @@ RESOURCE
   if (!s || plane || PixelSize(d.pixelFormat) != s->_bpp || d.width > s->_w || d.height > s->_h || d.mipmapLevelCount != 1 || d.depth != 1 || d.arrayLength != 1) return nil;
   return Texture(d, s->_bytes, s->_stride, s);
 }
-- (id<MTLSamplerState>)newSamplerStateWithDescriptor:(MTLSamplerDescriptor *)d { return State(d.label); }
-- (id<MTLDepthStencilState>)newDepthStencilStateWithDescriptor:(MTLDepthStencilDescriptor *)d { return State(d.label); }
-- (id<MTLLibrary>)newDefaultLibrary { return [SIMMTLLibrary new]; }
-- (id<MTLLibrary>)newDefaultLibraryWithBundle:(NSBundle *)b error:(NSError **)e { return [SIMMTLLibrary new]; }
-- (id<MTLLibrary>)newLibraryWithURL:(NSURL *)u error:(NSError **)e { return [SIMMTLLibrary new]; }
-- (id<MTLLibrary>)newLibraryWithSource:(NSString *)s options:(MTLCompileOptions *)o error:(NSError **)e { return [SIMMTLLibrary new]; }
-static NSError *Missing(NSString *what) { return [NSError errorWithDomain:@"MTLLibraryErrorDomain" code:3 userInfo:@{NSLocalizedDescriptionKey : what}]; }
+- (id<MTLSamplerState>)newSamplerStateWithDescriptor:(MTLSamplerDescriptor *)d {
+  SIMMTLState *s = State(d.label, d);
+  s->_sampler = (TMSampler){.s = d.sAddressMode, .t = d.tAddressMode, .mag = d.magFilter, .min = d.minFilter, .mip = d.mipFilter, .pixels = !d.normalizedCoordinates};
+  return s;
+}
+- (id<MTLDepthStencilState>)newDepthStencilStateWithDescriptor:(MTLDepthStencilDescriptor *)d { return State(d.label, d); }
+- (id<MTLLibrary>)newDefaultLibrary { return [self newDefaultLibraryWithBundle:NSBundle.mainBundle error:NULL]; }
+- (id<MTLLibrary>)newDefaultLibraryWithBundle:(NSBundle *)b error:(NSError **)e { return [SIMMTLLibrary libraryAt:[b pathForResource:@"default" ofType:@"metallib"]]; }
+- (id<MTLLibrary>)newLibraryWithURL:(NSURL *)u error:(NSError **)e { return [SIMMTLLibrary libraryAt:u.path]; }
+// Compiled now, by metalc
+- (id<MTLLibrary>)newLibraryWithSource:(NSString *)source options:(MTLCompileOptions *)o error:(NSError **)e {
+  const char *metalc = getenv("TAPSIM_METALC") ?: METALC;
+  if (access(metalc, X_OK)) return [SIMMTLLibrary new];
+  char folder[] = "/tmp/tapsim-metal-XXXXXX";
+  if (!mkdtemp(folder)) return [SIMMTLLibrary new];
+  NSString *in = [@(folder) stringByAppendingPathComponent:@"source.metal"], *out = [@(folder) stringByAppendingPathComponent:@"out.metallib"], *said = [@(folder) stringByAppendingPathComponent:@"said"];
+  [source writeToFile:in atomically:NO encoding:NSUTF8StringEncoding error:NULL];
+  posix_spawn_file_actions_t files;
+  posix_spawn_file_actions_init(&files);
+  posix_spawn_file_actions_addopen(&files, 2, said.UTF8String, O_WRONLY | O_CREAT | O_TRUNC, 0600);
+  NSMutableArray<NSString *> *all = [NSMutableArray arrayWithObjects:@(metalc), in, @"-o", out, nil];
+  [o.preprocessorMacros enumerateKeysAndObjectsUsingBlock:^(NSString *k, id v, BOOL *stop) { [all addObject:[NSString stringWithFormat:@"-D%@=%@", k, v]]; }];
+  char **words = calloc(all.count + 1, sizeof *words);
+  for (NSUInteger i = 0; i < all.count; i++) words[i] = (char *)all[i].UTF8String;
+  extern char **environ;
+  pid_t child;
+  int status = -1;
+  if (!posix_spawn(&child, metalc, &files, NULL, words, environ)) waitpid(child, &status, 0);
+  posix_spawn_file_actions_destroy(&files);
+  free(words);
+  SIMMTLLibrary *l = status ? nil : [SIMMTLLibrary libraryAt:out];
+  if (!l && e) *e = Missing([NSString stringWithContentsOfFile:said encoding:NSUTF8StringEncoding error:NULL] ?: @"The shaders could not be compiled.");
+  [NSFileManager.defaultManager removeItemAtPath:@(folder) error:NULL];
+  return l;
+}
 - (id<MTLRenderPipelineState>)newRenderPipelineStateWithDescriptor:(MTLRenderPipelineDescriptor *)d error:(NSError **)e {
-  if (d.vertexFunction) return State(d.label);
+  if (d.vertexFunction) return State(d.label, d);
   if (e) *e = Missing(@"A render pipeline needs a vertex function.");
   return nil;
 }
@@ -619,7 +831,9 @@ static NSError *Missing(NSString *what) { return [NSError errorWithDomain:@"MTLL
   return [self newRenderPipelineStateWithDescriptor:d error:e];
 }
 - (id<MTLComputePipelineState>)newComputePipelineStateWithFunction:(id<MTLFunction>)f error:(NSError **)e {
-  if (f) return State(f.label);
+  MTLComputePipelineDescriptor *d = [MTLComputePipelineDescriptor new];
+  d.computeFunction = f;
+  if (f) return State(f.label, d);
   if (e) *e = Missing(@"A compute pipeline needs a function.");
   return nil;
 }
