@@ -285,8 +285,9 @@ SR_API SrMaterial sr_material_system(SrMaterialKind, bool dark);
 SR_API void sr_context_fill_material(SrContext *, const SrPath *, bool even_odd, const SrMaterial *, double opacity);
 
 // Liquid Glass (UIGlassEffect, glassEffect(_:in:)): the shapes, over what is already drawn, with rim light, outline and
-// shadow. Draw contents on top. As with materials, pass `opacity` for fades instead of using a layer. Under rotation or in
-// a recorded context it falls back to a plain translucent fill. The layer tree has the same as SR_GLASS.
+// shadow. Draw contents on top. As with materials, pass `opacity` for fades instead of using a layer. In a recording it waits
+// for the pixels that the picture is drawn on. Under rotation, or when that picture is faded or tinted, it is a plain
+// translucent fill. The layer tree has the same as SR_GLASS.
 typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                SR_GLASS_FROSTED = 3, /* alerts: like regular glass, but nothing behind it stays sharp */
                SR_GLASS_LENS = 4     /* the lifted lens while a tab is dragged: bends its surroundings into the rim, with colour fringes */ } SrGlass;

@@ -799,6 +799,49 @@ static void glass_layers() {
         sr_release(image);
     }
     CHECK(sr_glass_cache_luminance(cache) > 0.1 && sr_glass_cache_luminance(cache) < 0.9);
+    // Recorded, also in a group and in a recording within a recording, and drawn somewhere else: the same again.
+    for (int way = 0; way < 4; way++) {
+        SrContext *inner = sr_context_create_recording({200, 200});
+        const SrGlassShape moved = {sr_rect(10, 20, 120, 60), 30};
+        if (way == 1) sr_context_begin_layer(inner);
+        sr_context_fill_glass(inner, &moved, 1, &style, 1, nullptr);
+        if (way == 1) sr_context_end_layer(inner);
+        SrPicture *picture = sr_context_finish_recording(inner);
+        if (way == 2) {
+            SrContext *outer = sr_context_create_recording({200, 200});
+            sr_context_draw_picture(outer, picture);
+            sr_release(picture); sr_release(inner);
+            picture = sr_context_finish_recording(outer);
+            inner = outer;
+        }
+        Pixels p;
+        if (way == 3) {
+            SrLayer *tree = box(sr_rect(0, 0, 200, 200), white), *holder;
+            box(sr_rect(0, 100, 200, 100), black, tree);
+            holder = box(sr_rect(30, 50, 170, 150), none, tree);
+            sr_layer_set_picture(holder, picture);
+            p = render(tree, 200, 200, 2);
+            sr_release(tree);
+        } else {
+            sr_context_set_fill_color(context, white);
+            sr_context_fill_rect(context, sr_rect(0, 0, 200, 200));
+            sr_context_set_fill_color(context, black);
+            sr_context_fill_rect(context, sr_rect(0, 100, 200, 100));
+            sr_context_save(context);
+            sr_context_translate(context, 30, 50);
+            sr_context_draw_picture(context, picture);
+            sr_context_restore(context);
+            SrImage *image = sr_context_copy_image(context);
+            p = read(image);
+            sr_release(image);
+        }
+        if (way == 1) {
+            // Glass in a group can't see the screen and is plain, but in its place: x 80 to 320 and y 140 to 260.
+            auto plain = [&](int x, int y) { return p.at(x, y)[0] == (y < 200 ? 255 : 0); };
+            CHECK(plain(76, 210) && !plain(84, 210) && !plain(316, 210) && plain(324, 210) && !plain(200, 256) && plain(200, 264));
+        } else CHECK(p.v == render(root, 200, 200, 2).v);
+        sr_release(picture); sr_release(inner);
+    }
     sr_context_fill_glass(context, nullptr, 1, &style, 1, cache);
     sr_context_fill_glass(context, &shape, 0, &style, 1, cache);
     sr_release(cache);
