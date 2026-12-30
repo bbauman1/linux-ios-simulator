@@ -43,7 +43,18 @@ NSString *SIMTraitKey(Class t) { return [t respondsToSelector:@selector(simTrait
 }
 @end
 static char kRegistrations;
+static char kSceneTraits;
+// A scene has the screen's traits, and nothing of its own changes them.
+void SIMSceneTraitsChanged(void) {
+  for (UIWindowScene *s in UIApplication.sharedApplication.connectedScenes) {
+    UITraitCollection *old = objc_getAssociatedObject(s, &kSceneTraits), *now = s.traitCollection;
+    if (!old) continue;
+    objc_setAssociatedObject(s, &kSceneTraits, now, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    SIMTraitsChanged((id)s, old, now);
+  }
+}
 static SIMTraitRegistration *Register(id who, NSArray *traits) {
+  if ([who isKindOfClass:[UIWindowScene class]] && !objc_getAssociatedObject(who, &kSceneTraits)) objc_setAssociatedObject(who, &kSceneTraits, [(UIWindowScene *)who traitCollection], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   NSMutableArray *all = objc_getAssociatedObject(who, &kRegistrations);
   if (!all) objc_setAssociatedObject(who, &kRegistrations, all = [NSMutableArray new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
   SIMTraitRegistration *r = [SIMTraitRegistration new];
@@ -75,4 +86,5 @@ void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITrai
   -(void)simUnregisterTraits : (id<UITraitChangeRegistration>)r { [self unregisterForTraitChanges:r]; } \
   @end
 OBSERVABLE(UIView)
+OBSERVABLE(UIWindowScene)
 OBSERVABLE(UIViewController)

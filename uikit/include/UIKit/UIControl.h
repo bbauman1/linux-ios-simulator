@@ -1,4 +1,5 @@
 #pragma once
+#import <UIKit/UIContextMenuInteraction.h>
 #import <UIKit/UIMenu.h>
 #import <UIKit/UIView.h>
 #import <UIKit/UITouch.h>
@@ -23,7 +24,7 @@ typedef NS_ENUM(NSInteger, UIControlContentHorizontalAlignment) {
 typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
   UIControlContentVerticalAlignmentCenter, UIControlContentVerticalAlignmentTop, UIControlContentVerticalAlignmentBottom, UIControlContentVerticalAlignmentFill,
 };
-@interface UIControl : UIView
+@interface UIControl : UIView <UIContextMenuInteractionDelegate>
 @property(nonatomic, getter=isEnabled) BOOL enabled;
 @property(nonatomic, getter=isSelected) BOOL selected;
 @property(nonatomic, getter=isHighlighted) BOOL highlighted;
@@ -41,6 +42,12 @@ typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
 - (void)removeTarget:(nullable id)target action:(nullable SEL)action forControlEvents:(UIControlEvents)events;
 /// The menu opens on touch down when it is the primary action. Only buttons have one so far.
 @property(nonatomic) BOOL showsMenuAsPrimaryAction;
+/// On for a button with a menu. Another control that turns it on answers for the menu itself, by overriding the methods below.
+@property(nonatomic, getter=isContextMenuInteractionEnabled) BOOL contextMenuInteractionEnabled;
+@property(nullable, nonatomic, readonly, strong) UIContextMenuInteraction *contextMenuInteraction;
+- (nullable UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configurationForMenuAtLocation:(CGPoint)location;
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator;
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willEndForConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator;
 - (void)addAction:(UIAction *)action forControlEvents:(UIControlEvents)events;
 /// By identity or by the action's identifier.
 - (void)removeAction:(UIAction *)action forControlEvents:(UIControlEvents)events;

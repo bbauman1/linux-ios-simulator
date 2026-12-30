@@ -92,4 +92,18 @@ typedef NS_ENUM(NSInteger, UISceneErrorCode) { UISceneErrorCodeMultipleScenesNot
 @end
 @interface UIWindowSceneActivationRequestOptions : UISceneActivationRequestOptions
 @end
+typedef NS_ENUM(NSInteger, UIWindowSceneDismissalAnimation) { UIWindowSceneDismissalAnimationStandard = 1, UIWindowSceneDismissalAnimationCommit, UIWindowSceneDismissalAnimationDecline };
+@interface UIWindowSceneDestructionRequestOptions : UISceneDestructionRequestOptions
+@property(nonatomic) UIWindowSceneDismissalAnimation windowDismissalAnimation;
+@end
+/// Asks for another window, which a phone never gives: see UIApplication.
+@interface UISceneSessionActivationRequest : NSObject <NSCopying>
++ (instancetype)request;
++ (instancetype)requestWithRole:(UISceneSessionRole)role;
++ (instancetype)requestWithSession:(UISceneSession *)session;
+@property(nonatomic, readonly) UISceneSessionRole role;
+@property(nullable, nonatomic, readonly) UISceneSession *session;
+@property(nullable, nonatomic, strong) id userActivity;
+@property(nullable, nonatomic, strong) UISceneActivationRequestOptions *options;
+@end
 NS_ASSUME_NONNULL_END
