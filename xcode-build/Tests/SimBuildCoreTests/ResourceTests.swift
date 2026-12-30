@@ -165,8 +165,8 @@ import Testing
         """#.utf8).write(to: file)
         let source = try StringSymbols.swiftSource([file.path], isPackage: false)
         #expect(source.contains("enum Discover {"))
-        #expect(source.contains(#"static func subtitle(name arg1: String, friends arg2: Int) -> Foundation.LocalizedStringResource { Foundation.LocalizedStringResource("SUBTITLE", defaultValue: "\(arg1) \(arg2)", table: "Discover""#))
-        #expect(source.contains(#"static var `default`: Foundation.LocalizedStringResource { Foundation.LocalizedStringResource("default", defaultValue: "default""#))
+        #expect(source.contains(#"static func subtitle(name arg1: String, friends arg2: Int) -> LocalizedStringResource { LocalizedStringResource("SUBTITLE", defaultValue: "\(arg1) \(arg2)", table: "Discover""#))
+        #expect(source.contains(#"static var `default`: LocalizedStringResource { LocalizedStringResource("default", defaultValue: "default""#))
         #expect(source.contains("static func birds(_ arg1: Int)") && !source.contains("sameKey") && !source.contains("fromCode"))
         let texts = try StringCatalog.compile(file.path)["en.lproj/Discover.strings"].map { try PropertyListSerialization.propertyList(from: $0, format: nil) as? [String: String] }
         #expect(texts??["SUBTITLE"] == "%2$lld of 100%% by %1$@")

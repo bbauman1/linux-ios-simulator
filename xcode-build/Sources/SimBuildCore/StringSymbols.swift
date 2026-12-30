@@ -32,17 +32,17 @@ enum StringSymbols {
                 let parameters = zip(arguments, names).map { argument, inner in "\(argument.label.map { AssetSymbols.quoted($0) } ?? "_") \(inner): \(argument.type)" }
                 // The catalog always has the text in its own language, so the default only carries the values, in their order.
                 let fallback = names.isEmpty ? literal(entry.flatMap(StringCatalog.text) ?? key) : "\"" + names.map { "\\(\($0))" }.joined(separator: " ") + "\""
-                let made = "Foundation.LocalizedStringResource(\(literal(key)), defaultValue: \(fallback), table: \(literal(table)), bundle: .atURL(resourceBundle.bundleURL))"
+                let made = "LocalizedStringResource(\(literal(key)), defaultValue: \(fallback), table: \(literal(table)), bundle: .atURL(resourceBundle.bundleURL))"
                 let signature = "\(name)(\(arguments.map { ($0.label ?? "_") + ":" + $0.type }.joined()))"
-                found.append((signature, arguments.isEmpty ? "static var \(AssetSymbols.quoted(name)): Foundation.LocalizedStringResource { \(made) }"
-                    : "static func \(AssetSymbols.quoted(name))(\(parameters.joined(separator: ", "))) -> Foundation.LocalizedStringResource { \(made) }"))
+                found.append((signature, arguments.isEmpty ? "static var \(AssetSymbols.quoted(name)): LocalizedStringResource { \(made) }"
+                    : "static func \(AssetSymbols.quoted(name))(\(parameters.joined(separator: ", "))) -> LocalizedStringResource { \(made) }"))
             }
             // When two keys would get the same name, neither does.
             let count = Dictionary(grouping: found, by: \.name)
             let lines = found.filter { count[$0.name]?.count == 1 }.map(\.line)
             guard !lines.isEmpty else { continue }
             let body = table == "Localizable" ? lines : ["enum \(AssetSymbols.identifier(table, upper: true)) {"] + lines.map { "    " + $0 } + ["}"]
-            text += "extension Foundation.LocalizedStringResource {\n" + body.map { "    " + $0 }.joined(separator: "\n") + "\n}\n\n"
+            text += "extension LocalizedStringResource {\n" + body.map { "    " + $0 }.joined(separator: "\n") + "\n}\n\n"
         }
         return text
     }
