@@ -1,8 +1,14 @@
+@_exported import AudioToolbox
+import CoreMedia
 import Foundation
 
 // As in Apple's simulator, there is no camera: apps find no device, and their sessions run empty. There is no microphone either, and asking for one is declined.
 
 public enum AVAuthorizationStatus: Int, Sendable { case notDetermined, restricted, denied, authorized }
+open class AVFrameRateRange: NSObject, @unchecked Sendable {
+  public let minFrameRate: Float64, maxFrameRate: Float64
+  init(_ a: Float64, _ b: Float64) { minFrameRate = a; maxFrameRate = b }
+}
 open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   public struct DeviceType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
     public static let builtInWideAngleCamera = Self(rawValue: "WideAngle"), builtInUltraWideCamera = Self(rawValue: "UltraWide"), builtInTelephotoCamera = Self(rawValue: "Telephoto"), builtInDualCamera = Self(rawValue: "Dual"), builtInDualWideCamera = Self(rawValue: "DualWide"), builtInTripleCamera = Self(rawValue: "Triple"), builtInTrueDepthCamera = Self(rawValue: "TrueDepth"), builtInLiDARDepthCamera = Self(rawValue: "LiDAR"), microphone = Self(rawValue: "Microphone"), external = Self(rawValue: "External") }
@@ -39,6 +45,18 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   open var isFocusPointOfInterestSupported: Bool { false }
   open var isExposurePointOfInterestSupported: Bool { false }
   open var minAvailableVideoZoomFactor: CGFloat { 1 }
+  /// In millimeters; -1 when unknown
+  open var minimumFocusDistance: Int { -1 }
+  open class Format: NSObject, @unchecked Sendable {
+    open var formatDescription: CMFormatDescription { CMFormatDescription(_mediaType: .video, subType: .h264, dimensions: CMVideoDimensions(width: 1920, height: 1080)) }
+    open var videoFieldOfView: Float { 0 }
+    open var videoMaxZoomFactor: CGFloat { 1 }
+    open var videoSupportedFrameRateRanges: [AVFrameRateRange] { [] }
+    open var minISO: Float { 0 }
+    open var maxISO: Float { 0 }
+  }
+  open var formats: [Format] { [] }
+  open var activeFormat = Format(), activeVideoMinFrameDuration = CMTime.invalid, activeVideoMaxFrameDuration = CMTime.invalid
   open var maxAvailableVideoZoomFactor: CGFloat { 1 }
   open func isTorchModeSupported(_ m: TorchMode) -> Bool { false }
   open func isFocusModeSupported(_ m: FocusMode) -> Bool { false }

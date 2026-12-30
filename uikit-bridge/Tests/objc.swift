@@ -96,6 +96,15 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check((make() as NSError).code, 3)
         check(ProcessInfo().processName.isEmpty, false)
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
+        // Work on a thread of its own, from a class of the main actor
+        let page = Loader(); page.go(); for _ in 0..<100 where page.log.count < 2 { RunLoop.main.run(until: Date(timeIntervalSinceNow: 0.02)) }
+        check(page.log, ["background", "main 7"])
         print("objc: passed")
     }
+}
+class Loader: UIViewController {
+    nonisolated(unsafe) var log: [String] = []
+    func go() { performSelector(inBackground: #selector(load), with: nil) }
+    @objc func load() { log.append(Thread.isMainThread ? "main" : "background"); performSelector(onMainThread: #selector(show(_:)), with: 7, waitUntilDone: false) }
+    @objc func show(_ n: NSNumber) { log.append((Thread.isMainThread ? "main " : "background ") + "\(n)") }
 }

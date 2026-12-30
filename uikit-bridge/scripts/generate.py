@@ -302,6 +302,11 @@ class Generator:
         for info in self.infos.values():
             src = info["key.sourcetext"].encode()
             for e in info["key.entities"]: self.visit(e, src, "")
+        # Swift takes a property that only repeats the superclass's for a method, and the superclass of this one is Foundation's
+        usr = "c:objc(cs)NSTextStorage(py)string"
+        if storage := self.members.get("NSTextStorage"):
+            for other in [u for u, m in storage.items() if m[0]["key.name"] == "string()"]: del storage[other]
+            storage[usr] = ({"key.name": "string", "key.usr": usr, "key.kind": "source.lang.swift.decl.var.instance"}, "var string: NSString { get }", "string")
         for name, more in self.added.items():
             if name in self.conforms: self.conforms[name] += [p for p in dict.fromkeys(more) if p in self.w.protocols and p not in self.conforms[name]]
 
