@@ -16,3 +16,17 @@ typedef CF_ENUM(uint32_t, SecPadding) { kSecPaddingNone = 0, kSecPaddingPKCS1 = 
 CF_EXPORT size_t SecKeyGetBlockSize(SecKeyRef key);
 CF_EXPORT OSStatus SecKeyEncrypt(SecKeyRef key, SecPadding padding, const uint8_t *in, size_t inLength, uint8_t *out, size_t *outLength);
 CF_EXPORT OSStatus SecKeyDecrypt(SecKeyRef key, SecPadding padding, const uint8_t *in, size_t inLength, uint8_t *out, size_t *outLength);
+
+// Keys that never leave the device need its secure chip, so none can be made: these return NULL and an error.
+typedef struct SIM_CF(id) __SecAccessControl *SecAccessControlRef;
+typedef CF_OPTIONS(CFOptionFlags, SecAccessControlCreateFlags) { kSecAccessControlUserPresence = 1u << 0, kSecAccessControlBiometryAny = 1u << 1, kSecAccessControlBiometryCurrentSet = 1u << 3, kSecAccessControlDevicePasscode = 1u << 4, kSecAccessControlPrivateKeyUsage = 1u << 30 };
+typedef CFStringRef SecKeyAlgorithm;
+CF_EXPORT const CFStringRef kSecAttrKeyTypeEC, kSecAttrKeyTypeECSECPrimeRandom, kSecAttrTokenID, kSecAttrTokenIDSecureEnclave, kSecPrivateKeyAttrs, kSecPublicKeyAttrs, kSecAttrIsPermanent, kSecAttrAccessControl, kSecAttrAccessibleWhenPasscodeSetThisDeviceOnly, kSecUseOperationPrompt, kSecUseAuthenticationContext;
+CF_EXPORT const SecKeyAlgorithm kSecKeyAlgorithmECIESEncryptionCofactorX963SHA256AESGCM;
+CF_EXPORT SecAccessControlRef SecAccessControlCreateWithFlags(CFAllocatorRef a, CFTypeRef protection, SecAccessControlCreateFlags flags, CFErrorRef *error) CF_RETURNS_RETAINED;
+CF_EXPORT SecKeyRef SecKeyCreateRandomKey(CFDictionaryRef parameters, CFErrorRef *error) CF_RETURNS_RETAINED;
+CF_EXPORT SecKeyRef SecKeyCopyPublicKey(SecKeyRef key) CF_RETURNS_RETAINED;
+CF_EXPORT CFDataRef SecKeyCopyExternalRepresentation(SecKeyRef key, CFErrorRef *error) CF_RETURNS_RETAINED;
+CF_EXPORT CFDataRef SecKeyCreateEncryptedData(SecKeyRef key, SecKeyAlgorithm algorithm, CFDataRef data, CFErrorRef *error) CF_RETURNS_RETAINED;
+CF_EXPORT CFDataRef SecKeyCreateDecryptedData(SecKeyRef key, SecKeyAlgorithm algorithm, CFDataRef data, CFErrorRef *error) CF_RETURNS_RETAINED;
+CF_EXPORT Boolean SecKeyIsAlgorithmSupported(SecKeyRef key, CFIndex operation, SecKeyAlgorithm algorithm);

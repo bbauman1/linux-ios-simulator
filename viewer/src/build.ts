@@ -9,10 +9,12 @@ import { basename, join, relative } from "node:path";
 import { createInterface } from "node:readline";
 
 export interface Problem { message: string; places: string[] }
-export interface Report { frameworks: Problem[]; names: Problem[]; other: Problem[] }
+export interface Report { packages: Problem[]; frameworks: Problem[]; names: Problem[]; other: Problem[] }
 
 const MISSING_MODULE = /^(?:no such module '([\w.]+)'|unable to resolve module dependency: '([\w.]+)')/;
 const MISSING_NAME = /^(cannot find |cannot infer contextual base|value of type .* has no (dynamic )?member|type '.*' has no member|no macro named|unknown attribute|no exact matches in call to)/;
+
+const PACKAGE = "package: ";
 
 /** Groups the errors in compiler output. Each error counts once per place, although compilers repeat them. */
 export function report(output: string, base: string): Report {
@@ -27,14 +29,25 @@ export function report(output: string, base: string): Report {
     if (found) { add(found[3]!, `${shorten(found[1]!, base)}:${found[2]}`); continue; }
     // Without a place: errors of simbuild and the linker. The compiler's summaries say nothing new.
     const plain = /^(?:\S+: )?error: (.*)$/i.exec(line) ?? /(undefined (?:symbol|reference).*)$/.exec(line);
-    if (plain && !/^(emit-module command|fatalError|linker? command failed)/i.test(plain[1]!)) add(plain[1]!, "");
+    if (/package resolution failed|cannot read manifest|could not read package/.test(line)) { add(`${PACKAGE}${line.replace(/^simbuild: error: /, "").slice(0, 300)}`, ""); continue; }
+    if (plain && !/^(emit-module command|fatalError|linker? command failed|invalid manifests|link command failed)/i.test(plain[1]!)) add(plain[1]!, "");
   }
-  const result: Report = { frameworks: [], names: [], other: [] };
+  const result: Report = { packages: [], frameworks: [], names: [], other: [] };
+  const products = new Set<string>();
   for (const [message, set] of all) {
+    const product = /needs package product '([^']+)', which was not found/.exec(message);
+    if (product || message.startsWith(PACKAGE)) {
+      if (product) products.add(product[1]!);
+      else result.packages.push({ message: message.slice(PACKAGE.length), places: [] });
+      continue;
+    }
     const module = MISSING_MODULE.exec(message);
     const problem = { message: module ? (module[1] ?? module[2])! : message, places: [...set] };
     (module ? result.frameworks : MISSING_NAME.test(message) ? result.names : result.other).push(problem);
   }
+  // A module of a package that could not be read is missing for that reason only.
+  result.frameworks = result.frameworks.filter((problem) => !products.has(problem.message));
+  if (products.size) result.packages.unshift({ message: `Not available: ${[...products].join(", ")}`, places: [] });
   for (const list of [result.frameworks, result.names, result.other]) list.sort((a, b) => b.places.length - a.places.length);
   return result;
 }
@@ -52,6 +65,7 @@ export function text(found: Report, log: string): string {
     }
     if (problems.length > limit) lines.push(`  and ${problems.length - limit} more, in the log`);
   };
+  section("Swift packages of the app that could not be read. Fix this first, because the rest may follow from it:", found.packages, 10);
   section("Frameworks that tapsim does not have:", found.frameworks, 40);
   section("Names that tapsim does not know. They may belong to a framework above, or be missing here, or be mistakes in the app:", found.names, 60);
   section("Other errors:", found.other, 30);
@@ -136,10 +150,11 @@ async function main() {
   if (found.frameworks.length && steps.length) {
     const again = steps.map(checkAgain).join("\n");
     file.write(`\nChecked again, with empty modules in place of missing frameworks:\n${again}`);
-    found = report(again, base);
+    // What has no place in a source file, such as a package that could not be read, is only in the first output.
+    found = report(output.split("\n").filter((line) => !line.startsWith("/") || /cannot read manifest/.test(line)).join("\n") + "\n" + again, base);
   }
   file.end();
-  if (found.frameworks.length + found.names.length + found.other.length === 0) console.log(output.split("\n").slice(-30).join("\n"));
+  if (found.packages.length + found.frameworks.length + found.names.length + found.other.length === 0) console.log(output.split("\n").slice(-30).join("\n"));
   console.log(`\nThe app did not build.\n${text(found, log)}`);
   process.exitCode = code;
 }

@@ -217,7 +217,11 @@ extension View {
                                 apply: { transform(&$0[keyPath: keyPath]) })
     }
     public func font(_ font: Font?) -> some View { environment(\.font, font) }
-    public func lineLimit(_ number: Int?) -> some View { environment(\.lineLimit, number) }
+    public func lineLimit(_ number: Int?) -> some View { environment(\.lineLimit, number).environment(\.minimumLines, 1) }
+    public func lineLimit(_ limit: Int, reservesSpace: Bool) -> some View { environment(\.lineLimit, limit).environment(\.minimumLines, reservesSpace ? limit : 1) }
+    public func lineLimit(_ limit: ClosedRange<Int>) -> some View { environment(\.lineLimit, limit.upperBound).environment(\.minimumLines, limit.lowerBound) }
+    public func lineLimit(_ limit: PartialRangeFrom<Int>) -> some View { environment(\.lineLimit, nil).environment(\.minimumLines, limit.lowerBound) }
+    public func lineLimit(_ limit: PartialRangeThrough<Int>) -> some View { environment(\.lineLimit, limit.upperBound).environment(\.minimumLines, 1) }
     public func lineSpacing(_ spacing: CGFloat) -> some View { environment(\.lineSpacing, spacing) }
     public func minimumScaleFactor(_ factor: CGFloat) -> some View { environment(\.minimumScaleFactor, factor) }
     public func multilineTextAlignment(_ alignment: TextAlignment) -> some View { environment(\.multilineTextAlignment, alignment) }
