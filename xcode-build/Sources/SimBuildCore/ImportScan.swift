@@ -53,6 +53,9 @@ public struct ImportReport: Codable {
         return name.allSatisfy { $0.isLetter || $0.isNumber || $0 == "_" } && !name.isEmpty ? String(name) : nil
     }
 
+    static func imports(_ module: String, _ text: String) -> Bool {
+        text.contains(module) && text.split(separator: "\n").contains { swiftImport($0) == module || clangImport($0) == module }
+    }
     /// Whether a file imports a module on iOS, without first asking if it exists or if this is another system.
     static func requires(_ module: String, _ text: String) -> Bool {
         guard text.contains(module) else { return false }

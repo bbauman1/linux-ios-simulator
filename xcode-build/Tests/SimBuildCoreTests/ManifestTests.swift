@@ -82,6 +82,18 @@ import Testing
         #expect(ToolSteps.rewriteSubmoduleImports(text)
             == "import UIKit         // image\n@preconcurrency import Foundation      \nimport struct Foundation.URL\nimport Darwin.C\nimport os.log\nlet a = UIKit.UIImage()")
         #expect(ToolSteps.rewriteSubmoduleImports("import UIKit\n") == nil)
+        #expect(ToolSteps.qualifyNetworking("let a: Foundation.URLRequest, b: Foundation.URL") == "let a: FoundationNetworking.URLRequest, b: Foundation.URL")
+        #expect(ToolSteps.qualifyNetworking("import Foundation") == nil)
+        #expect(ToolSteps.importUIKit("import Foundation\n@preconcurrency import StoreKit // shop") == "import Foundation\n@preconcurrency import StoreKit; import UIKit // shop")
+        #expect(ToolSteps.importUIKit("import StoreKit\nimport UIKit") == nil)
+        #expect(ToolSteps.importUIKit("import StoreKitTest") == nil)
+    }
+
+    @Test func readsManifestsForNewerTools() {
+        let manifest = "// Copyright\n\n// swift-tools-version: 6.4\nimport PackageDescription"
+        #expect(PackageLoader.toolsVersion(manifest) == .init(major: 6, minor: 4))
+        #expect(PackageLoader.toolsVersion("// swift-tools-version:5.10.1") == .init(major: 5, minor: 10))
+        #expect(PackageLoader.withToolsVersion(.init(major: 6, minor: 3), manifest) == "// Copyright\n\n// swift-tools-version:6.3\nimport PackageDescription")
     }
 }
 
