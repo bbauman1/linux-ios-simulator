@@ -1,6 +1,15 @@
 {
  "waiting": [
   {
+   "pr": 462,
+   "branch": "ipad/ios27",
+   "sha": "a37971ae77d8dd885293f1becdf8511cda989608",
+   "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
+   "since": 1798658248.660612,
+   "ok": "a37971ae77d8dd885293f1becdf8511cda989608",
+   "on": "df01bd883753fd230b960462754c38df71db5fbf"
+  },
+  {
    "pr": 426,
    "branch": "frameworks/system-modules",
    "sha": "3092f8ec6af535ba78048df11530f0026a2d671e",
@@ -44,15 +53,6 @@
    "since": 1798657330.5513563,
    "ok": "7662bd95c871274c7ae315347234c3283fad7d89",
    "on": "a2e5bb4d3eaa785f08d244e61672c12dc84e9d8c"
-  },
-  {
-   "pr": 462,
-   "branch": "ipad/ios27",
-   "sha": "a37971ae77d8dd885293f1becdf8511cda989608",
-   "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
-   "since": 1798658248.660612,
-   "ok": "a37971ae77d8dd885293f1becdf8511cda989608",
-   "on": "df01bd883753fd230b960462754c38df71db5fbf"
   },
   {
    "pr": 494,
