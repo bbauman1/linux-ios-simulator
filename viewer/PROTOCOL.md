@@ -44,6 +44,21 @@ and maps. The first page has two 32-bit words, and pictures go anywhere after it
 app leaves them alone. While the second word is not 1, a viewer is connected, and the app
 should send the short form.
 
+## Sound
+
+An app that plays sound opens the Unix socket named in `SIMLINK_SOUND` and only writes to it. That is a stream of
+blocks, each with a head of 16 bytes and all numbers little endian:
+
+| Bytes | Meaning |
+| --- | --- |
+| 8 | when it is heard, in ns on Linux's monotonic clock |
+| 4 | the length of what follows the head |
+| 4 | 0 for samples, 1 for a name |
+| … | samples: 48,000 a second, left and right in turn, as signed 16-bit numbers. Or the name of a file that starts to play, in UTF-8 |
+
+Blocks that follow each other have times that do, too. Silence isn't sent. The library in
+`../frameworks/Sources/SimSound` does all of this: it mixes what the app plays and never waits for the server.
+
 ## Server to app
 
 A message with an `id` needs exactly one `reply`. One without needs none. Answer

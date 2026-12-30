@@ -1,0 +1,45 @@
+{
+  "cross entropy, mean" : [
+    1.4427847862243652
+  ],
+  "cross entropy, mean, shape" : [
+    1,
+    1,
+    1
+  ],
+  "cross entropy, none" : [
+    0.8629601001739502,
+    1.3673970699310303,
+    2.2473971843719482,
+    1.4829599857330322,
+    1.3711245059967041,
+    1.3248701095581055
+  ],
+  "cross entropy, none, shape" : [
+    2,
+    3,
+    1
+  ],
+  "cross entropy, sum" : [
+    8.6567096710205078
+  ],
+  "cross entropy, sum, shape" : [
+    1,
+    1,
+    1
+  ],
+  "largest of all" : [
+    6
+  ],
+  "largest of all, shape" : [
+    1,
+    1
+  ],
+  "sum of all" : [
+    21
+  ],
+  "sum of all, shape" : [
+    1,
+    1
+  ]
+}

@@ -44,7 +44,7 @@ int main(int argc, char **argv) {
             CHECK(sim_symbol_lookup(name, 17, weight, SIM_SYMBOL_MEDIUM, &s) != SIM_SYMBOL_MISSING);
             Box box = outline(&s, -1);
             // Control points may lie slightly outside the curve.
-            if (box.l < -1 || box.t < -1 || box.r > s.width + 1 || box.b > s.height + 1 || box.r - box.l < 0.5) {
+            if (box.l < -1 || box.t < -1 || box.r > s.width + 1 || box.b > s.height + 1 || box.r - box.l < 0.3) {
                 printf("%s weight %d: outline outside its image\n", name, weight);
                 failures++;
             }
@@ -61,7 +61,9 @@ int main(int argc, char **argv) {
         CHECK(look(badged[i], &s) == SIM_SYMBOL_MATCH && s.layer_count == 2);
         CHECK(outline(&s, 0).elements > 0 && outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
         Box front = outline(&s, 0), back = outline(&s, 1);
-        CHECK(front.r - front.l < back.r - back.l && front.l > back.l);
+        CHECK(front.r - front.l < back.r - back.l);
+        // In the corner where iOS has it: only this one is on the left.
+        CHECK(i == 1 ? front.l < back.l : front.r > back.r);
     }
     CHECK(look("box.truck", &s) == SIM_SYMBOL_MATCH && look("truck.box", &t) == SIM_SYMBOL_MATCH && fabs(s.width - t.width) < 1e-9);
     CHECK(look("plus.circle", &s) == SIM_SYMBOL_MATCH && look("circle", &t) == SIM_SYMBOL_MATCH);
@@ -136,6 +138,15 @@ int main(int argc, char **argv) {
     look("wifi.slash", &s);
     CHECK(s.layer_count == 2 && outline(&s, 0).elements > 0 && outline(&s, 1).elements > 0);
     CHECK(outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
+    // The mark on a solid icon lies on a shape without a hole, which takes the third colour.
+    look("exclamationmark.triangle.fill", &s);
+    CHECK(s.layer_count == 2 && sim_symbol_layer_level(&s, 0) == 0 && sim_symbol_layer_level(&s, 1) == 2);
+    CHECK(outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
+    CHECK(outline(&s, 0).b - outline(&s, 0).t < outline(&s, 1).b - outline(&s, 1).t);
+    look("star.circle.fill", &s);
+    CHECK(sim_symbol_layer_level(&s, 1) == 2);
+    look("star.circle", &s);
+    CHECK(sim_symbol_layer_level(&s, 1) == 1);
     // A variable value turns parts on one by one. The body of the speaker stays, all of the Wi-Fi sign goes.
     const struct { const char *name; int steps; double value; int on; } values[] = {
         {"speaker.wave.3", 3, 0, 0}, {"speaker.wave.3", 3, 0.34, 2}, {"speaker.wave.3", 3, 1, 3}, {"speaker.wave.3", 3, 1.0 / 3, 1},

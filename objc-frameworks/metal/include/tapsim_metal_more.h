@@ -133,6 +133,7 @@ struct tm_half {
   tm_half &operator*=(float f) { return *this = *this * f; }
   tm_half &operator/=(float f) { return *this = *this / f; }
 };
+template <> struct tm_element<tm_half> { typedef float type; };
 #define TM_P1(NAME, I) __declspec(property(get = tm_g##I, put = tm_p##I)) float NAME;
 #define TM_G1(I) float tm_g##I() const { return v[I]; } void tm_p##I(float f) { v[I] = f; }
 #define TM_P2(NAME, I, J) float2 tm_g_##NAME() const { return {(float)v[I], (float)v[J]}; } void tm_p_##NAME(float2 f) { v[I] = f.x, v[J] = f.y; } __declspec(property(get = tm_g_##NAME, put = tm_p_##NAME)) float2 NAME;

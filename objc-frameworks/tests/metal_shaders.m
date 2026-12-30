@@ -54,7 +54,12 @@ kernel void gaps(device float *o [[buffer(0)]]) {\n\
   o[0] = (table * float4(1, 0, 0, 1)).y; o[1] = small[2].x; o[2] = flat[1].y; o[3] = twice(float3(1, 2, 3)).z; o[4] = twice(half3(1, 2, 3)).y;\n\
   o[5] = lib::grow(1.0, 2.0); o[6] = lib::pre(float4(1, 2, 3, 0.5)).z; o[7] = lib::pre(half4(1, 2, 3, 0.5h)).y; o[8] = lib::total(int3(1, 2, 3)); lib::Op op = {3}; o[9] = op.run(2.0) + op.run(4);\n\
   vec<float, 2> size(6, 7), other(1, 2); o[10] = size.x * size.y; float2 p(1, 2), q(3, 4); ulong far = ulong(3) << 40; o[13] = metal::precise::divide(q.y, p.y) + fast::divide(6.0, 2.0); o[14] = float(max(far, ulong(5)) >> 40) + other.y; matrix<float, 2, 2> m = { { 1, 2 }, { 3, 4 } }; o[11] = m[1][0]; o[12] = lib::zero(5.0) + lib::zero(5);\n\
-}\n";
+  short2 low = select(short2(1, 2), short2(3, 4), bool2(true, false)); ushort3 mid = select(ushort3(5), ushort3(6), ushort3(1, 2, 3) > ushort3(2)); o[15] = low.x * 10 + low.y; o[16] = mid.x * 100 + mid.y * 10 + mid.z; float4 rest = float4(p, 8.0f); o[17] = rest.z * 10 + rest.w;\n\
+}\n\
+template <typename T> static vec<T, 2> sorted(T a, T b) { const bool swap = b < a; const bool2 way = bool2(swap, !swap); const vec<T, 2> v = select(vec<T, 2>(b), vec<T, 2>(a), !way); return v; }\n\
+template <typename T> kernel void order(device T *d [[buffer(0)]]) { const auto v = sorted(d[0], d[1]); d[0] = v.x; d[1] = v.y; }\n\
+template [[host_name(\"order_half\")]] kernel void order<half>(device half *d [[buffer(0)]]);\n\
+template [[host_name(\"order_short\")]] kernel void order<short>(device short *d [[buffer(0)]]);\n";
 
 // Color functions run on eight pixels at once. One that asks for the triangle's number runs one pixel at a time.
 static NSString *const Pairs = @"\
@@ -96,6 +101,7 @@ struct Set { float2 size; float k; int most; };\n\
 kernel void reads(texture2d<float> a [[texture(0)]], texture2d<float, access::write> to [[texture(1)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]]) { float4 c = a.read(at); float4 l = a.read(uint2(max(int(at.x) - 1, 0), at.y)), r = a.read(at + uint2(1, 0)); to.write(c * 0.5 + (l - r) * s.k + 0.25, at); }\n\
 kernel void ways(texture2d<float, access::sample> a [[texture(0)]], texture2d<float, access::write> to [[texture(1)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]]) { constexpr sampler m(filter::linear, address::repeat); if (at.x % 5 == 3) return; float2 p = (float2(at) + 0.37) / s.size; if (at.y > 9) { to.write(float4(p, 0.1, 1), at); return; } float v = 0; for (int i = 0; i < s.most; i++) { v += a.sample(m, p * float(i + 1), level(0)).x; if (v > 1.51) break; } if (p.x > 0.5) to.write(float4(v * 0.25), uint2(at.x, at.y)); else to.write(float4(1 - v * 0.25, p.x, p.y, 0.5), at); }\n\
 kernel void numbers(device float *f [[buffer(0)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]], uint2 all [[threads_per_grid]]) { uint i = at.y * all.x + at.x; if (i % 3 == 1) f[i] = sin(float(i) * 0.1) * s.k; else if (i % 7 == 2) return; f[i] += float(i); if (at.x > 40) f[i] *= 2; }\n\
+kernel void corners(texture2d<float> a [[texture(0)]], texture2d<float, access::write> to [[texture(1)]], uint2 at [[thread_position_in_grid]]) { constexpr sampler m(coord::pixel, address::clamp_to_edge, filter::nearest); float2 p = float2(at) + 1; to.write(float4(a.gather(m, p, 0, component::y).xy, a.gather(m, p).zw), at); }\n\
 kernel void pairs_(device float2 *f [[buffer(0)]], uint2 at [[thread_position_in_grid]]) { f[at.y * 97 + at.x] = float2(at) * 0.5 + f[at.y * 97 + at.x].yx; }\n";
 
 static NSString *const Slopes = @"\
@@ -327,10 +333,20 @@ int main(void) {
     [e setComputePipelineState:[device newComputePipelineStateWithFunction:[more newFunctionWithName:@"gaps"] error:NULL]];
     [e setBuffer:numbers offset:0 atIndex:0]; [e dispatchThreadgroups:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
     [e endEncoding]; [b commit];
-    const float want[15] = {1.5f, 7, 2, 6, 4, 3, 1.5f, 1, 6, 10, 42, 3, 5, 5, 5}, *r = numbers.contents;
+    const float want[18] = {1.5f, 7, 2, 6, 4, 3, 1.5f, 1, 6, 10, 42, 3, 5, 5, 5, 32, 556, 80}, *r = numbers.contents;
     int wrong = 0;
-    for (int i = 0; i < 15; i++) if (!Near(r[i], want[i], 1e-4)) { printf("gaps %d: %g, not %g\n", i, r[i], want[i]); wrong++; }
+    for (int i = 0; i < 18; i++) if (!Near(r[i], want[i], 1e-4)) { printf("gaps %d: %g, not %g\n", i, r[i], want[i]); wrong++; }
     CHECK(wrong == 0);
+    for (NSString *name in @[@"order_half", @"order_short"]) {  // 2 and 1 in 16 bits each
+      const uint16_t two = [name isEqual:@"order_half"] ? 0x4000 : 2, one = [name isEqual:@"order_half"] ? 0x3c00 : 1;
+      uint16_t *d = numbers.contents;
+      d[0] = two; d[1] = one; d[2] = 77;
+      b = [queue commandBuffer]; e = [b computeCommandEncoder];
+      [e setComputePipelineState:[device newComputePipelineStateWithFunction:[more newFunctionWithName:name] error:NULL]];
+      [e setBuffer:numbers offset:0 atIndex:0]; [e dispatchThreadgroups:MTLSizeMake(1, 1, 1) threadsPerThreadgroup:MTLSizeMake(1, 1, 1)];
+      [e endEncoding]; [b commit];
+      CHECK(d[0] == one && d[1] == two && d[2] == 77);
+    }
   }
   @autoreleasepool {
     id<MTLLibrary> ways = [device newLibraryWithSource:Ways options:nil error:NULL];
@@ -367,7 +383,7 @@ int main(void) {
     struct { float size[2], k; int most; } set = {{W, H}, .3f, 4};
     int wrong = 0;
     const MTLPixelFormat formats[] = {MTLPixelFormatRGBA32Float, MTLPixelFormatRGBA8Unorm, MTLPixelFormatBGRA8Unorm, MTLPixelFormatRGBA16Float, MTLPixelFormatR32Float, MTLPixelFormatRGBA8Unorm_sRGB};
-    for (NSString *name in @[@"reads", @"ways", @"numbers", @"pairs_"]) for (int f = 0; f < 6; f++) {
+    for (NSString *name in @[@"reads", @"ways", @"corners", @"numbers", @"pairs_"]) for (int f = 0; f < 6; f++) {
       static uint8_t px[2][W * H * 16];
       static float of[2][W * H * 2];
       id<MTLTexture> from = Target(formats[f], W, H, 1);

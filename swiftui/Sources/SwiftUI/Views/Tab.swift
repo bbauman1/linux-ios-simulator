@@ -29,11 +29,11 @@ public struct TabContentBuilder<TabValue: Hashable> {
     public static func buildBlock() -> EmptyView { EmptyView() }
     public static func buildBlock<Content: View>(_ content: Content) -> Content { content }
     @_disfavoredOverload
-    public static func buildBlock<each Content: View>(_ content: repeat each Content) -> TupleView<(repeat each Content)> { ViewBuilder.buildBlock(repeat each content) }
+    public static func buildBlock<each Content: View>(_ content: repeat each Content) -> _TabList<TabValue, TupleView<(repeat each Content)>> { _TabList(ViewBuilder.buildBlock(repeat each content)) }
     public static func buildIf<Content: View>(_ content: Content?) -> Content? { content }
     public static func buildEither<T: View, F: View>(first: T) -> _ConditionalContent<T, F> { ViewBuilder.buildEither(first: first) }
     public static func buildEither<T: View, F: View>(second: F) -> _ConditionalContent<T, F> { ViewBuilder.buildEither(second: second) }
-    public static func buildLimitedAvailability<Content: View>(_ content: Content) -> AnyView { AnyView(content) }
+    public static func buildLimitedAvailability<Content: TabContent>(_ content: Content) -> AnyTabContent<TabValue> where Content.TabValue == TabValue { AnyTabContent(content) }
 }
 /// The label of a tab made from a title and an image.
 public struct DefaultTabLabel: View {
@@ -41,7 +41,7 @@ public struct DefaultTabLabel: View {
     nonisolated init(_ title: Text, _ icon: Image) { (self.title, self.icon) = (title, icon) }
     public var body: some View { Label { title } icon: { icon } }
 }
-public struct TabRole: Hashable, Sendable { let name: String; public static let search = Self(name: "search") }
+public struct TabRole: Hashable, Sendable { let name: String; public static let search = Self(name: "search"), prominent = Self(name: "prominent") }
 extension Tab where Value == Never, Label == DefaultTabLabel {
     nonisolated public init(role: TabRole?, @ViewBuilder content: () -> Content) { self.init(nil, content(), DefaultTabLabel(Text("Search"), Image(systemName: "magnifyingglass")), role) }
 }
@@ -125,8 +125,28 @@ extension Tab {
 extension View {
     nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
     nonisolated public func badge(_ label: LocalizedStringKey?) -> some View { badge(label.map { Text($0) }) }
-    /// Shown on tabs. List rows do not show theirs yet.
-    nonisolated public func badge(_ label: Text?) -> some View { transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].badge = label } } }
+    @_disfavoredOverload nonisolated public func badge<S: StringProtocol>(_ label: S?) -> some View { badge(label.map { Text($0) }) }
+    /// Shown on tabs, and at the end of list rows.
+    nonisolated public func badge(_ label: Text?) -> some View { modifier(RowBadge(label: label)).transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].badge = label } } }
+    /// Changes nothing.
+    nonisolated public func badgeProminence(_ prominence: BadgeProminence) -> some View { self }
+}
+public struct BadgeProminence: Hashable, Sendable { let name: String; public static let decreased = Self(name: "decreased"), standard = Self(name: "standard"), increased = Self(name: "increased") }
+private struct RowBadgeKey: EnvironmentKey { static var defaultValue: Text? { nil } }
+extension EnvironmentValues {
+    /// For navigation links, which show it before their arrow.
+    var rowBadge: Text? { get { self[RowBadgeKey.self] } set { self[RowBadgeKey.self] = newValue } }
+}
+private struct RowBadge: ViewModifier {
+    let label: Text?
+    @Environment(\.isInList) private var isInList
+    func body(content: Content) -> some View {
+        content.transformEnvironment(\.rowBadge) { if isInList { $0 = label } }.trait { $0.list.badge = label }
+    }
+}
+struct RowBadgeLabel: View {
+    let label: Text
+    var body: some View { label.foregroundStyle(Color.secondary).lineLimit(1).layoutPriority(1) }
 }
 
 // MARK: - Bar visibility

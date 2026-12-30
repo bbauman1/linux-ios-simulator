@@ -105,7 +105,7 @@ arrow.up.forward arrow-up-right
 arrow.up.backward arrow-up-left
 arrow.down.forward arrow-down-right
 arrow.down.backward arrow-down-left
-arrow.up.arrow.down arrows-down-up
+arrow.up.arrow.down arrows-down-up|flipx
 arrow.left.arrow.right arrows-left-right
 arrow.up.and.down arrows-vertical
 arrow.left.and.right arrows-horizontal
@@ -234,7 +234,7 @@ character.book.closed book|with=own:letter_a@136,96,72 f
 menucard soft:page|with=fork-knife@128,128,104 f
 magazine soft:magazine f
 bookmark soft:bookmark f s
-folder soft:folder f b=plus,minus,person.crop,gearshape,questionmark
+folder soft:folder f b=plus,minus,person.crop,gearshape,questionmark,gear
 tray soft:tray f
 tray.2 soft:two_trays f
 tray.full soft:tray_full f
@@ -319,7 +319,7 @@ square.2.layers.3d stack-simple f=stack-simple!
 square.on.square soft:two_squares f
 rectangle.on.rectangle cards|round=32 f s
 square.on.circle circle|at=96,96,152|over=soft:square@164,164,144 f
-plus.square.on.square soft:two_squares|with=plus@91,157,76 f
+plus.square.on.square soft:two_squares|with=plus@165,157,76 f
 rectangle.3.group own:rects3 f
 rectangle.3.group.bubble soft:bubble|with=own:rects3!@128,109,120 f
 rectangle.portrait.on.rectangle.portrait cards|round=32 f
@@ -342,7 +342,7 @@ square soft:square f s
 square.dashed selection
 square.lefthalf.filled soft:square|half=left
 square.righthalf.filled soft:square|half=right
-rectangle soft:rectangle f s
+rectangle soft:rectangle f s b=checkmark,xmark,plus,minus,person.crop
 rectangle.dashed rectangle-dashed
 rectangle.portrait soft:portrait f
 rectangle.inset.filled own:rectangle_inset
@@ -361,10 +361,10 @@ seal seal f
 rhombus diamond f
 app own:app f b=.
 app.dashed own:app_dashed
-square.fill.on.square.fill soft:square!|at=156,100,152|over=soft:square!@100,156,152
+square.fill.on.square.fill soft:square!|at=100,100,152|over=soft:square!@156,156,152
 star star f s
 star.leadinghalf.filled star|half=left
-star.square.on.square soft:two_squares|with=star!@91,156,84 f
+star.square.on.square soft:two_squares|with=star!@165,156,84 f
 heart heart f s
 heart.text.square soft:square|with=heart!@128,100,72|with=own:two_lines@128,172,100 f
 suit.heart heart f
@@ -536,7 +536,7 @@ waveform waveform s b=plus,mic
 waveform.path own:wave_path
 waveform.path.ecg pulse
 wifi wifi-high s
-wifi.exclamationmark wifi-high|badge=exclamationmark
+wifi.exclamationmark soft:wifi_warning
 wifi.router own:router f
 network globe-simple s
 personalhotspot link-simple-horizontal
@@ -685,7 +685,7 @@ chart.line.downtrend.xyaxis chart-line-down
 chart.xyaxis.line chart-line
 chart.dots.scatter chart-scatter
 chart.bar.doc.horizontal soft:page|with=chart-bar-horizontal@128,128,104 f
-gauge gauge
+gauge gauge b=plus,minus
 gauge.with.needle gauge f
 gauge.with.dots.needle.50percent own:needle_50
 gauge.with.dots.needle.67percent own:needle_67
@@ -780,7 +780,7 @@ macbook soft:laptop
 macbook.and.iphone devices|round=26
 desktopcomputer soft:desktop
 display soft:display
-macwindow app-window|round=38
+macwindow app-window|round=38 b=plus
 macwindow.on.rectangle browsers|round=32
 server.rack soft:server
 cpu cpu|round=28 f
@@ -1122,3 +1122,181 @@ wand.and.stars.inverse magic-wand!
 windshield.rear.and.wiper soft:rear_wiper
 wrongwaysign soft:wrong_way f
 x.squareroot radical|with=x@152,152,60
+
+# --- older names and devices, all checked against iOS 27.2 by measuring
+rectangle.3.offgrid own:rects3 f
+rectangle.3.offgrid.bubble.left soft:bubble|with=own:rects3!@128,109,120 f
+rectangle.3.group.bubble.left soft:bubble|with=own:rects3!@128,109,120 f
+character.textbox soft:letter_cursor_box
+textbox textbox
+rectangle.split.3x3 soft:rectangle_split_3x3 f
+squareshape soft:shape_square f
+squareshape.split.2x2 soft:shape_split_2x2
+squareshape.split.3x3 soft:shape_split_3x3
+square.and.line.vertical.and.square soft:grid_cross_split f
+uiwindow.split.2x1 soft:rectangle_split_x
+tuningfork soft:fork
+menubar.rectangle soft:screen_menu
+dock.rectangle soft:screen_dock
+menubar.dock.rectangle soft:screen_menu_dock
+smoke soft:smoke_drift f
+wind.snow soft:wind_flakes
+tropicalstorm soft:storm
+cloud.hail cloud|at=128,96,200|with=soft:hail@128,216,120 f=cloud!|at=128,96,200|over=-soft:hail@128,216,120
+cloud.sleet cloud|at=128,96,200|with=soft:sleet@128,216,120 f=cloud!|at=128,96,200|over=-soft:sleet@128,216,120
+sun.dust soft:sun_dots f
+pano soft:panorama f
+move.3d soft:axes_arrows
+scale.3d soft:axes_boxes
+view.2d soft:view_flat
+studentdesk soft:reader
+mount soft:eject_dock f
+dot.square soft:square|with=own:dot@128,128,64 f
+helm soft:wheel
+gyroscope soft:gyro
+barometer soft:pressure
+livephoto.play soft:live_photo_play
+plus.viewfinder own:corners|with=plus@128,128,96
+location.viewfinder own:corners|with=navigation-arrow!@128,128,100
+person.fill.viewfinder own:corners|with=soft:person!@128,128,112
+teletype soft:old_phone f
+candybarphone soft:candy_bar
+mustache soft:moustache f
+eyebrow soft:brow
+comb soft:comb_teeth f
+display.2 soft:two_displays
+macmini soft:small_computer f
+appletv soft:set_top_box f
+homepod soft:round_speaker f
+homepod.2 soft:two_round_speakers f
+hifispeaker.2 soft:two_box_speakers f
+ipod soft:music_player
+ipodtouch soft:phone_button
+pc soft:monitor_old
+macpro.gen1 soft:tower f
+macpro.gen3 soft:tower f
+airpodspro soft:earbuds_with_tips
+airpods.gen3 own:earbuds
+airpodsmax soft:headset_round
+beats.headphones headphones
+earpods soft:earphones_wired
+applewatch.watchface watch|with=own:clock_hands@128,128,56
+printer.dotmatrix soft:dot_printer f
+dpad soft:direction_pad f
+l.joystick soft:joystick_left f
+r.joystick soft:joystick_right f
+recordingtape soft:tape
+poweron soft:power_on
+poweroff soft:power_off
+togglepower soft:power_toggle
+powersleep soft:moon_power
+wake soft:sun_half
+sleep soft:moon_power
+a.magnify soft:magnify_letter
+characters.uppercase soft:letters_upper
+textformat.123 soft:digits_123
+f.cursive soft:f_cursive
+lineweight soft:line_weights
+bold.underline soft:bold_underline
+arrow.right.to.line.alt soft:arrow_to_line
+arrow.left.to.line.alt soft:arrow_to_line|rot=180
+arrow.up.to.line.alt soft:arrow_to_line|rot=-90
+arrow.down.to.line.alt soft:arrow_to_line|rot=90
+arrow.branch soft:arrow_branching
+arrow.merge soft:arrow_merging
+arrow.up.heart heart|with=arrow-up@128,120,88 f
+arrow.down.heart heart|with=arrow-down@128,120,88 f
+arrow.up.right.video soft:video|with=arrow-up-right@94,128,80 f
+questionmark.video soft:video|with=question-mark@94,128,88 f
+arrowtriangle.left.and.line.vertical.and.arrowtriangle.right soft:line_with_hands f
+hourglass.badge.plus hourglass|badge=plus
+gear.badge gear|badge=.
+gear.badge.checkmark gear|badge=checkmark
+gear.badge.questionmark gear|badge=questionmark
+lasso.and.sparkles lasso|over=-star-four!@200,190,84
+lasso.sparkles lasso|over=-star-four!@200,190,84
+display.trianglebadge.exclamationmark soft:display|front=-warning!@204,192,96
+phone.bubble.left soft:bubble|with=phone!@128,109,84 f
+video.bubble.left soft:bubble|with=soft:video!@128,109,100 f
+photo.badge.arrow.down soft:photo|front=-arrow-circle-down!@204,192,92 f
+rectangle.and.paperclip soft:rectangle|at=112,140,200|over=-paperclip@204,92,104 f
+rectangle.and.text.magnifyingglass soft:rectangle|with=own:two_lines@106,104,100|over=-magnifying-glass@188,176,110
+rectangle.lefthalf.inset.fill soft:part_left
+rectangle.righthalf.inset.fill soft:part_right
+rectangle.leftthird.inset.fill soft:part_left_third
+rectangle.rightthird.inset.fill soft:part_right_third
+rectangle.bottomthird.inset.fill soft:part_bottom_third
+rectangle.center.inset.fill soft:part_center
+rectangle.inset.fill own:rectangle_inset
+rectangle.lefthalf.inset.filled soft:part_left
+rectangle.righthalf.inset.filled soft:part_right
+rectangle.leftthird.inset.filled soft:part_left_third
+rectangle.rightthird.inset.filled soft:part_right_third
+rectangle.bottomthird.inset.filled soft:part_bottom_third
+rectangle.center.inset.filled soft:part_center
+rectangle.tophalf.inset.filled soft:part_top
+rectangle.bottomhalf.inset.filled soft:part_bottom
+rectangle.inset.topright.fill soft:part_top_right
+rectangle.inset.bottomleft.fill soft:part_bottom_left
+rectangle.inset.bottomright.fill soft:part_bottom_right
+rectangle.inset.topright.filled soft:part_top_right
+rectangle.inset.bottomleft.filled soft:part_bottom_left
+rectangle.inset.bottomright.filled soft:part_bottom_right
+inset.filled.rectangle own:rectangle_inset
+inset.filled.lefthalf.rectangle soft:part_left
+inset.filled.righthalf.rectangle soft:part_right
+inset.filled.leftthird.rectangle soft:part_left_third
+inset.filled.rightthird.rectangle soft:part_right_third
+inset.filled.topthird.rectangle soft:top_third
+inset.filled.bottomthird.rectangle soft:part_bottom_third
+inset.filled.center.rectangle soft:part_center
+inset.filled.tophalf.rectangle soft:part_top
+inset.filled.bottomhalf.rectangle soft:part_bottom
+rectangle.tophalf.filled soft:rectangle|half=top
+rectangle.bottomhalf.filled soft:rectangle|half=bottom
+rectangle.lefthalf.fill soft:rectangle|half=left
+rectangle.righthalf.fill soft:rectangle|half=right
+square.lefthalf.fill soft:square|half=left
+square.righthalf.fill soft:square|half=right
+square.tophalf.fill soft:square|half=top
+square.bottomhalf.fill soft:square|half=bottom
+circle.tophalf.fill circle|half=top
+circle.bottomhalf.fill circle|half=bottom
+circle.grid.cross.left.fill soft:circles_cross_left
+smallcircle.fill.circle own:circle_inset f=circle!|with=own:dot@128,128,96
+shield.lefthalf.fill shield|half=left
+shield.checkerboard shield-checkered
+triangle.lefthalf.filled triangle|half=left
+triangle.righthalf.filled triangle|half=right
+triangle.lefthalf.fill triangle|half=left
+square.3.stack.3d stack f=stack!
+square.2.stack.3d stack-simple f
+square.3.stack.3d.top.fill soft:sheets_top
+square.stack.3d.down.dottedline soft:sheets_dotted
+lock.rectangle.stack soft:rect_stack|with=soft:lock!@128,158,84 f
+lock.iphone soft:phone|with=soft:lock!@128,132,64
+lock.laptopcomputer soft:laptop|with=soft:lock!@128,114,76
+lock.desktopcomputer soft:display|with=soft:lock!@128,108,84
+simcard.2 sim-card|round=26|at=100,112,168|over=sim-card^round=26@164,152,160 f
+cylinder soft:drum f
+cylinder.split.1x2 soft:drum_split f
+pyramid soft:solid_pyramid f
+cone soft:solid_cone f
+righttriangle soft:right_triangle f
+greetingcard cardholder f
+bin.xmark trash-simple|with=x@128,144,56 f
+plus.rectangle.on.rectangle cards|round=32|with=plus@112,152,80 f
+plus.rectangle.on.folder soft:folder|at=112,104,200|over=soft:rectangle^with=plus@128,128,100@172,176,144 f
+plus.square.fill.on.square.fill soft:two_squares!|with=plus@165,157,76
+tablecells.badge.ellipsis table|round=34|badge=ellipsis f
+ear.badge.checkmark ear|badge=checkmark
+flag.badge.ellipsis flag|badge=ellipsis f
+paperclip.badge.ellipsis paperclip|badge=ellipsis
+building.2.crop.circle circle|with=buildings!@128,128,112 f
+mail.stack soft:square_stack|with=soft:envelope!@128,158,100 f
+mail.and.text.magnifyingglass soft:envelope|over=-magnifying-glass@188,176,110
+rublesign currency-rub
+tengesign currency-kzt
+nairasign currency-ngn
+apps.ipad soft:tablet|with=squares-four!@128,120,84
+apps.ipad.landscape soft:tablet|rot=-90|with=squares-four!@120,128,84

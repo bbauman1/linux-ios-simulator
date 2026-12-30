@@ -331,8 +331,23 @@ export const actions: Record<string, Action> = {
     },
   }),
 
+  sounds: action({
+    description: "When the app could be heard lately, how loud, and which files it played",
+    input: { seconds: z.number().min(1).max(3600).default(60).describe("How far to look back") },
+    readOnly: true,
+    run: async (sim, input) => {
+      const now = performance.now();
+      const seconds = (ms: number) => Math.round(ms / 10) / 100;
+      const data = sim.heard.filter((h) => h.end > now - input.seconds * 1000).map(({ start, end, peak, names }) => ({
+        startedAgo: seconds(now - start), length: seconds(end - start), decibels: Math.round(20 * Math.log10(peak)), names,
+      }));
+      return { data, text: data.map((h) => `${h.startedAgo} s ago, for ${h.length} s, up to ${h.decibels} dB${h.names.length ? `: ${h.names.join(", ")}` : ""}`).join("\n")
+        || "Nothing was heard" };
+    },
+  }),
+
   start_recording: action({
-    description: "Start recording a video of the screen. Touches show as dots, and still periods are cut to one second",
+    description: "Start recording a video of the screen, with the app's sound. Touches show as dots, and still periods without sound are cut to one second",
     input: { touches: z.boolean().default(true).describe("Show touches") },
     run: async (sim, input) => {
       await sim.settle();

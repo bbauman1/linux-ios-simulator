@@ -45,7 +45,7 @@ private func slope(_ name: String, _ shapes: [[Int]], by step: Float = 1e-2, _ t
 
 @main struct MetalGraphTests {
   static func main() {
-    basics(); shapes(); images(); control(); layers(); transforms(); training(); inOrder(); finish("MPSGraph")
+    basics(); shapes(); images(); control(); layers(); transforms(); training(); inOrder(); measured(); finish("MPSGraph")
   }
 
   static func basics() {
@@ -147,16 +147,30 @@ private func slope(_ name: String, _ shapes: [[Int]], by step: Float = 1e-2, _ t
     g.run(with: queue, feeds: [:], targetOperations: nil, resultsDictionary: [g.constant(3, shape: [2, 2], dataType: .float32): d]); check(bytes.contents().load(fromByteOffset: 20, as: Float.self) == 3, "results into a buffer")
   }
 
+  static func usual(_ d: MPSGraphLSTMDescriptor) -> MPSGraphLSTMDescriptor { d.inputGateActivation = .sigmoid; d.forgetGateActivation = .sigmoid; d.outputGateActivation = .sigmoid; d.cellGateActivation = .tanh; d.activation = .tanh; return d }
+  /// The results on Apple's iOS 18.0 simulator
+  static func measured() {
+    let count = { (n: Int) in (0..<n).map { Float($0 + 1) } }, at: [Float] = [-0.5, 0.25, 0, 0, 0.5, 0.75, 1, -1, 1.25, 2, 3, 1]
+    for (normal, relative, right) in [(false, false, [1.125, 1, 5.25, 0, 12.25, 9]), (false, true, [1.125, 3, 4.375, 12, 0, 0]), (true, true, [0, 1.5, 0, 10.5, 0, 0])] as [(Bool, Bool, [Float])] {
+      let r = run([(count(20), [1, 4, 5, 1]), (at, [1, 2, 3, 2])]) { $0.sampleGrid(withSourceTensor: $1[0], coordinateTensor: $1[1], layout: .NHWC, normalizeCoordinates: normal, relativeCoordinates: relative, alignCorners: false, paddingMode: .zero, samplingMode: .bilinear, constantValue: 0, name: nil) }.v
+      check(near(r, right), "a sampling grid, normalized \(normal), relative \(relative): \(r)")
+    }
+    let d = MPSGraphImToColOpDescriptor(kernelWidth: 2, kernelHeight: 2, strideInX: 1, strideInY: 1, dilationRateInX: 1, dilationRateInY: 1, dataLayout: .NHWC)!, columns = run([(count(24), [1, 3, 4, 2])]) { $0.imToCol($1[0], descriptor: d, name: nil) }
+    check(columns.shape == [1, 8, 6] && near(Array(columns.v.prefix(12)), [1, 3, 5, 9, 11, 13, 3, 5, 7, 11, 13, 15]), "channels come before places in columns: \(columns.shape)")
+    let back = MPSGraphSingleGateRNNDescriptor(); back.reverse = true
+    let steps = run([([1, 2, 4], [3, 1, 1]), ([1], [1, 1]), ([1], [1, 1])]) { $0.singleGateRNN($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: nil, initState: nil, descriptor: back, name: nil)[0] }.v
+    check(near(steps, [4, 6, 7]), "a layer that runs backward starts with the last step, and does nothing to its numbers unless told: \(steps)")
+  }
   static func layers() {
     let s = [3, 2, 4], w = [2, 4]; let simple = MPSGraphSingleGateRNNDescriptor(); simple.activation = .tanh
     // By hand: two steps with one unit
     let one = run([([1, 2], [2, 1, 1]), ([0.5], [1, 1]), ([2], [1, 1]), ([0.1], [1])]) { $0.singleGateRNN($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: $1[3], initState: nil, descriptor: simple, name: nil)[0] }.v, h = tanhf(2.1); check(near(one, [h, tanhf(4.1 + 0.5 * h)]), "a simple recurrent layer")
     func sig(_ x: Float) -> Float { 1 / (1 + expf(-x)) }
-    let r: [Float] = [0.1, 0.2, 0.3, 0.4], i: [Float] = [1, -1, 0.5, 2], d = MPSGraphLSTMDescriptor(), long = run([([1, 2], [2, 1, 1]), (r, [4, 1]), (i, [4, 1])]) { $0.LSTM($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: nil, initState: nil, initCell: nil, descriptor: d, name: nil)[0] }.v
+    let r: [Float] = [0.1, 0.2, 0.3, 0.4], i: [Float] = [1, -1, 0.5, 2], d = usual(MPSGraphLSTMDescriptor()), long = run([([1, 2], [2, 1, 1]), (r, [4, 1]), (i, [4, 1])]) { $0.LSTM($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: nil, initState: nil, initCell: nil, descriptor: d, name: nil)[0] }.v
     var c: Float = 0, y: Float = 0; var byHand = [Float](); for x: Float in [1, 2] { let z = zip(r, i).map { $0 * y + $1 * x }; c = sig(z[1]) * c + sig(z[0]) * tanhf(z[2]); y = sig(z[3]) * tanhf(c); byHand.append(y) }; check(near(long, byHand), "an LSTM")
     slope("a simple recurrent layer", [s, [2, 2], w, [2], [2, 2]]) { $0.singleGateRNN($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: $1[3], initState: $1[4], descriptor: simple, name: nil)[0] }
     slope("an LSTM", [s, [8, 2], [8, 4], [8], [2, 2], [2, 2]]) { $0.LSTM($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: $1[3], initState: $1[4], initCell: $1[5], descriptor: d, name: nil)[0] }
-    let both = MPSGraphGRUDescriptor(); both.bidirectional = true; both.training = true; both.resetAfter = true; slope("a GRU in both directions", [s, [2, 6, 2], [12, 4], [12], [2, 4], [4]]) { $0.GRU($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: $1[3], initState: $1[4], mask: nil, secondaryBias: $1[5], descriptor: both, name: nil)[0] }
+    let both = MPSGraphGRUDescriptor(); both.updateGateActivation = .sigmoid; both.resetGateActivation = .sigmoid; both.outputGateActivation = .tanh; both.bidirectional = true; both.training = true; both.resetAfter = true; slope("a GRU in both directions", [s, [2, 6, 2], [12, 4], [12], [2, 4], [4]]) { $0.GRU($1[0], recurrentWeight: $1[1], inputWeight: $1[2], bias: $1[3], initState: $1[4], mask: nil, secondaryBias: $1[5], descriptor: both, name: nil)[0] }
     let g = MPSGraph(); d.bidirectional = true; d.training = true; let x = g.placeholder(shape: n(s), name: nil), out = g.LSTM(x, recurrentWeight: g.constant(0.1, shape: [2, 8, 2], dataType: .float32), inputWeight: g.constant(0.2, shape: [16, 4], dataType: .float32), bias: nil, initState: nil, initCell: nil, descriptor: d, name: nil)
     check(out.map { $0.shape! } == [[3, 2, 4], [3, 2, 4], [3, 2, 16]], "the shapes of an LSTM in both directions"); let back = g.LSTMGradients(x, recurrentWeight: g.constant(0.1, shape: [2, 8, 2], dataType: .float32), sourceGradient: out[0], zState: out[2], cellOutputFwd: out[1], inputWeight: g.constant(0.2, shape: [16, 4], dataType: .float32), bias: nil, initState: nil, initCell: nil, descriptor: d, name: nil); check(back.map { $0.shape! } == [[3, 2, 4], [2, 8, 2], [16, 4]], "and of its gradients")
   }
@@ -171,10 +185,20 @@ private func slope(_ name: String, _ shapes: [[Int]], by step: Float = 1e-2, _ t
 
     // The published test values of Philox 4x32-10
     let known = MPSGraph(), state = known.randomPhiloxStateTensor(withCounterLow: 0, counterHigh: 0, key: 0, name: nil), all = MPSGraphRandomOpDescriptor(distribution: .uniform, dataType: .float32)!, u = known.randomTensor(withShape: [4], descriptor: all, stateTensor: state, name: nil)
-    check(near(floats(known.run(feeds: [:], targetTensors: [u[0]], targetOperations: nil)[u[0]]!), [0x6627_e8d5, 0xe169_c58d, 0xbc57_ac4c, 0x9b00_dbd8].map { Float(Double($0 as UInt64) / 4294967296) }, 1e-6), "random numbers after Philox")
+    check(near(floats(known.run(feeds: [:], targetTensors: [u[0]], targetOperations: nil)[u[0]]!), [0x6627_e8d5, 0xe169_c58d, 0xbc57_ac4c, 0x9b00_dbd8].map { Float(Double(($0 as UInt64) & 0x7f_ffff) / 8388608) }, 1e-6), "random numbers after Philox")
+    // Measured on Apple's simulator, from the state 1 to 7
+    func drawn(_ how: MPSGraphRandomDistribution, _ type: MPSDataType = .float32, box: Bool = false) -> (v: [Float], state: [Float]) {
+      let g = MPSGraph(), d = MPSGraphRandomOpDescriptor(distribution: how, dataType: type)!, s = g.placeholder(shape: [7], dataType: .int32, name: nil); if box { d.samplingMethod = .boxMuller }; if how == .truncatedNormal { d.min = -1; d.max = 1 }; if type == .int32 { d.minInteger = 0; d.maxInteger = 1000 }
+      let o = g.randomTensor(withShape: [11], descriptor: d, stateTensor: s, name: nil), f = o.map { g.cast($0, to: .float32, name: nil) }, words: [Int32] = [1, 2, 3, 4, 5, 6, 7]
+      let r = g.run(feeds: [s: MPSGraphTensorData(device: MPSGraphDevice(mtlDevice: device), data: words.withUnsafeBytes { Data($0) }, shape: [7], dataType: .int32)], targetTensors: f, targetOperations: nil); return (floats(r[f[0]]!), floats(r[f[1]]!))
+    }
+    check(drawn(.uniform, .int32).v == [638, 988, 130, 245, 134, 587, 224, 68, 855, 307, 356] && drawn(.uniform).state == [1, 2818, 3, 4, 5, 6, 7], "whole random numbers as Apple draws them")
+    check(near(Array(drawn(.normal).v.prefix(4)), [-0.66866, -0.195345, -0.617506, 0.252048], 1e-4) && near(Array(drawn(.normal, box: true).v.prefix(4)), [0.776505, -1.46794, -0.949116, -1.31505], 1e-4), "normal numbers as Apple draws them")
+    check(near(Array(drawn(.truncatedNormal).v.suffix(3)), [-0.108422, -0.467168, 0.921145], 1e-4) && near(Array(drawn(.truncatedNormal, box: true).v.suffix(3)), [0.10812, 0.207227, 0.126561], 1e-4), "cut off normal numbers as Apple draws them")
+    let left = run([([Float](repeating: 1, count: 1000), [1000])]) { $0.dropout($1[0], rate: 0.25, name: nil) }.v; check(Set(left) == [0, 4] && (180...320).contains(left.filter { $0 == 4 }.count), "dropout keeps the given share")
     let normal = MPSGraphRandomOpDescriptor(distribution: .normal, dataType: .float32)!; normal.mean = 3; normal.standardDeviation = 2; let v = run([([], [0])]) { g, _ in g.randomTensor(withShape: [40_000], descriptor: normal, seed: 5, name: nil) }.v, m = v.reduce(0, +) / 40_000, sd = (v.reduce(0) { $0 + ($1 - m) * ($1 - m) } / 40_000).squareRoot(); check(abs(m - 3) < 0.05 && abs(sd - 2) < 0.05, "a normal distribution")
     let cut = MPSGraphRandomOpDescriptor(distribution: .truncatedNormal, dataType: .float32)!; cut.min = -1; cut.max = 0.5; let t = run([([], [0])]) { g, _ in g.randomTensor(withShape: [1000], descriptor: cut, seed: 5, name: nil) }.v; check(t.min()! >= -1 && t.max()! <= 0.5 && t.min()! < -0.9, "a cut normal distribution")
-    let dice = MPSGraphRandomOpDescriptor(distribution: .uniform, dataType: .int32)!; dice.minInteger = 1; dice.maxInteger = 7; check(Set(run([([], [0])]) { g, _ in g.randomTensor(withShape: [200], descriptor: dice, name: nil) }.v) == [1, 2, 3, 4, 5, 6], "whole random numbers")
+    let dice = MPSGraphRandomOpDescriptor(distribution: .uniform, dataType: .int32)!; dice.minInteger = 1; dice.maxInteger = 6; check(Set(run([([], [0])]) { g, _ in g.randomTensor(withShape: [200], descriptor: dice, name: nil) }.v) == [1, 2, 3, 4, 5, 6], "whole random numbers")
     check(run([([1, 2.6, -200], [3])]) { $0.quantize($1[0], scale: 0.5, zeroPoint: 3, dataType: .int8, name: nil) }.v == [5, 8, -128], "quantizing"); check(run([([1, 2, 3, 4], [2, 2]), ([10, 100], [2])]) { g, x in g.dequantize(g.cast(x[0], to: .int8, name: nil), scaleTensor: x[1], zeroPoint: 1, dataType: .float32, axis: 0, name: nil) }.v == [0, 10, 200, 300], "and back")
     check(run([([5, 6, 7], [3])]) { g, x in func i(_ v: [Int32]) -> T { g.constant(v.withUnsafeBytes { Data($0) }, shape: [NSNumber(value: v.count)], dataType: .int32) }; return g.sparseTensor(sparseTensorWithType: .CSR, tensors: [x[0], i([1, 0, 2]), i([0, 1, 3])], shape: [2, 3], dataType: .float32, name: nil) }.v == [0, 5, 0, 6, 0, 7], "a sparse matrix")
     check(run([([0, 0, 10, 10, 1, 1, 10, 10, 20, 20, 30, 30], [1, 3, 4]), ([0.8, 0.9, 0.5], [1, 3, 1])]) { $0.nonMaximumSuppression(withBoxesTensor: $1[0], scoresTensor: $1[1], iouThreshold: 0.5, scoreThreshold: 0.1, perClassSuppression: false, coordinateMode: .cornersHeightFirst, name: nil) }.v == [0, 0, 1, 0, 0, 2], "boxes that overlap")
