@@ -801,6 +801,8 @@ public final class Planner {
         if toolchain.objcInterop, !host {
             let path = layout.derived.appending(path: settings.string("SWIFT_OBJC_INTERFACE_HEADER_NAME"))
             moduleArguments += ["-emit-objc-header", "-emit-objc-header-path", path]
+            // As Apple's compiler does with -application-extension, for frameworks that extensions use too
+            if settings.bool("APPLICATION_EXTENSION_API_ONLY") { moduleArguments += ["-Xfrontend", "-emit-clang-header-min-access", "-Xfrontend", "internal"] }
             moduleOutputs.append(path)
             header = path
         } else if hasClang, target.package == nil {

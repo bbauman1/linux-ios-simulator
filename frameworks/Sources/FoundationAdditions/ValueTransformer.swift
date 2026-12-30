@@ -28,8 +28,8 @@ open class ValueTransformer: NSObject, _RegisteredTransformer {
   open func reverseTransformedValue(_ value: Any?) -> Any? { transformedValue(value) }
 }
 private final class Simple: ValueTransformer { let work: (Any?) -> Bool; init(_ work: @escaping (Any?) -> Bool) { self.work = work; super.init() }; override func transformedValue(_ value: Any?) -> Any? { NSNumber(value: work(value)) } }
-open class NSSecureUnarchiveFromDataTransformer: ValueTransformer {
-  open class var allowedTopLevelClasses: [AnyClass] { [NSArray.self, NSDictionary.self, NSSet.self, NSString.self, NSNumber.self, NSDate.self, NSData.self, NSURL.self, NSUUID.self, NSNull.self] }
+/*@objc(NSSecureUnarchiveFromDataTransformer)*/ open class NSSecureUnarchiveFromDataTransformer: ValueTransformer {
+  /*@objc(allowedTopLevelClasses)*/ open class var allowedTopLevelClasses: [AnyClass] { [NSArray.self, NSDictionary.self, NSSet.self, NSString.self, NSNumber.self, NSDate.self, NSData.self, NSURL.self, NSUUID.self, NSNull.self] }
   open override class func allowsReverseTransformation() -> Bool { true }
   open override func transformedValue(_ value: Any?) -> Any? { (value as? Data).flatMap { try? NSKeyedUnarchiver.unarchiveTopLevelObjectWithData($0) } }
   open override func reverseTransformedValue(_ value: Any?) -> Any? { value.flatMap { try? NSKeyedArchiver.archivedData(withRootObject: $0, requiringSecureCoding: false) } }

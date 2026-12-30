@@ -77,3 +77,29 @@ private func relationship(_ type: AnyClass, _ name: String) {
 
 /// What frameworks/ calls an object that answers for many. GNUstep's expressions only need its value(forKey:).
 protocol _KeyValueGroup { var _members: [Any] { get } }
+
+/// What NSFetchedResultsController in CoreDataRequests.m asks of the class that does its work
+extension Results {
+  @objc(initWithRequest:context:path:controller:) convenience init(_ request: _NSFetchRequestBase, _ context: NSManagedObjectContext, _ path: String?, _ controller: NSFetchedResultsController<any NSFetchRequestResult>) {
+    self.init(request, context, path); kept = controller
+  }
+  @objc var shownSections: [Section]? { sections }
+  @objc(perform:) func _perform() throws { try perform() }
+}
+
+@objc public protocol NSFetchedResultsControllerDelegate: NSObjectProtocol {
+  @objc optional func controllerWillChangeContent(_ controller: NSFetchedResultsController<any NSFetchRequestResult>)
+  @objc optional func controllerDidChangeContent(_ controller: NSFetchedResultsController<any NSFetchRequestResult>)
+  @objc(controller:didChangeObject:atIndexPath:forChangeType:newIndexPath:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange anObject: Any, at indexPath: IndexPath?, for type: NSFetchedResultsChangeType, newIndexPath: IndexPath?)
+  @objc(controller:didChangeSection:atIndex:forChangeType:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChange sectionInfo: any NSFetchedResultsSectionInfo, atSectionIndex sectionIndex: Int, for type: NSFetchedResultsChangeType)
+  @objc(controller:sectionIndexTitleForSectionName:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, sectionIndexTitleForSectionName sectionName: String) -> String?
+  @objc(controller:didChangeContentWithSnapshot:) optional func controller(_ controller: NSFetchedResultsController<any NSFetchRequestResult>, didChangeContentWith snapshot: NSDiffableDataSourceSnapshotReference)
+}
+
+// Swift sees the convenience initializers that a class in Objective-C inherits from one in Swift, but not the designated ones. A protocol's reach it.
+@_silgen_name("SIMMakeManagedObject") private func make(_ type: AnyObject, _ entity: NSEntityDescription, _ context: NSManagedObjectContext?) -> Unmanaged<AnyObject>
+public protocol _NSManagedObjectMaking {}
+extension NSManagedObject: _NSManagedObjectMaking {}
+extension _NSManagedObjectMaking {
+  public init(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?) { self = make(Self.self as AnyObject, entity, context).takeRetainedValue() as! Self }
+}

@@ -1,7 +1,7 @@
 // Fetch requests are Objective-C classes, as Apple's are: only such a class can have a type in angle brackets in both languages.
 #import <Foundation/Foundation.h>
 NS_ASSUME_NONNULL_BEGIN
-@class NSEntityDescription, NSPersistentStore;
+@class NSEntityDescription, NSPersistentStore, NSManagedObjectContext, NSManagedObjectID;
 
 @protocol NSFetchRequestResult <NSObject>
 @end
@@ -36,5 +36,31 @@ typedef NS_OPTIONS(NSUInteger, NSFetchRequestResultType) { NSManagedObjectResult
 - (instancetype)initWithEntityName:(NSString *)entityName;
 /// Runs in the context whose block is running.
 - (nullable NSArray<ResultType> *)execute:(NSError **)error;
+@end
+
+typedef NS_ENUM(NSUInteger, NSFetchedResultsChangeType) { NSFetchedResultsChangeInsert = 1, NSFetchedResultsChangeDelete, NSFetchedResultsChangeMove, NSFetchedResultsChangeUpdate };
+@protocol NSFetchedResultsSectionInfo
+@property (nonatomic, readonly) NSString *name;
+@property (nullable, nonatomic, readonly) NSString *indexTitle;
+@property (nonatomic, readonly) NSUInteger numberOfObjects;
+@property (nullable, nonatomic, readonly) NSArray *objects;
+@end
+@protocol NSFetchedResultsControllerDelegate;  // in CoreData.swift, because it mentions a Swift class
+/// The work is done by Results in frameworks/Sources/CoreData/Container.swift.
+@interface NSFetchedResultsController<ResultType : id<NSFetchRequestResult>> : NSObject
+- (instancetype)initWithFetchRequest:(NSFetchRequest<ResultType> *)fetchRequest managedObjectContext:(NSManagedObjectContext *)context sectionNameKeyPath:(nullable NSString *)sectionNameKeyPath cacheName:(nullable NSString *)name;
+@property (nonatomic, readonly) NSFetchRequest<ResultType> *fetchRequest;
+@property (nonatomic, readonly) NSManagedObjectContext *managedObjectContext;
+@property (nullable, nonatomic, readonly) NSString *sectionNameKeyPath, *cacheName;
+@property (nullable, nonatomic, weak) id<NSFetchedResultsControllerDelegate> delegate;
+@property (nullable, nonatomic, readonly) NSArray<ResultType> *fetchedObjects;
+@property (nullable, nonatomic, readonly) NSArray<id<NSFetchedResultsSectionInfo>> *sections;
+@property (nonatomic, readonly) NSArray<NSString *> *sectionIndexTitles;
++ (void)deleteCacheWithName:(nullable NSString *)name;
+- (BOOL)performFetch:(NSError **)error;
+- (ResultType)objectAtIndexPath:(NSIndexPath *)indexPath;
+- (nullable NSIndexPath *)indexPathForObject:(ResultType)object;
+- (nullable NSString *)sectionIndexTitleForSectionName:(NSString *)sectionName;
+- (NSInteger)sectionForSectionIndexTitle:(NSString *)title atIndex:(NSInteger)sectionIndex;
 @end
 NS_ASSUME_NONNULL_END

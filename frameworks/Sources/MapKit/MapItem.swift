@@ -6,7 +6,7 @@ import _MapData
 
 // Places with their names and addresses.
 
-open class MKPlacemark: CLPlacemark, MKAnnotation, @unchecked Sendable {
+/*@objc(MKPlacemark)*/ open class MKPlacemark: CLPlacemark, MKAnnotation, @unchecked Sendable {
   public let coordinate: CLLocationCoordinate2D
   open var countryCode: String? { isoCountryCode }
   open var title: String? { name }

@@ -3,7 +3,7 @@ extension NSString { public typealias CompareOptions = String.CompareOptions }
 
 extension NSString {
   private var everything: NSRange { NSRange(location: 0, length: Int(length)) }
-  public func localizedStandardCompare(_ other: String) -> ComparisonResult {
+  @objc(localizedStandardCompare:) public func localizedStandardCompare(_ other: String) -> ComparisonResult {
     compare(other, options: [.caseInsensitive, .numeric, .widthInsensitive], range: everything, locale: Locale.current as NSLocale)
   }
   public func localizedStandardRange(of other: String) -> NSRange {
@@ -67,4 +67,7 @@ extension NSString {
   public class func localizedStringWithFormat(_ format: NSString, _ arguments: any CVarArg...) -> Self { self.init(string: withVaList(arguments) { NSString(format: format as String, locale: Locale.current, arguments: $0) as String }) }
   public var localizedUppercase: String { (self as String).uppercased(with: .current) }
   public var localizedLowercase: String { (self as String).lowercased(with: .current) }
+  @objc(uppercaseStringWithLocale:) public func uppercased(with locale: Locale?) -> String { (self as String).uppercased(with: locale) }
+  @objc(lowercaseStringWithLocale:) public func lowercased(with locale: Locale?) -> String { (self as String).lowercased(with: locale) }
+  @objc(capitalizedStringWithLocale:) public func capitalized(with locale: Locale?) -> String { (self as String).capitalized(with: locale) }
 }

@@ -95,11 +95,11 @@ extension UNUserNotificationCenterDelegate {
   /*@nonobjc*/ open func requestAuthorization(options: UNAuthorizationOptions = []) async throws -> Bool {
     try await withCheckedThrowingContinuation { continuation in requestAuthorization(options: options) { granted, error in if let error { continuation.resume(throwing: error) } else { continuation.resume(returning: granted) } } }
   }
-  /*@nonobjc*/ open func getNotificationSettings(completionHandler: @escaping @Sendable (UNNotificationSettings) -> Void) { queue.async { completionHandler(self.settings) } }
+  open func getNotificationSettings(completionHandler: @escaping @Sendable (UNNotificationSettings) -> Void) { queue.async { completionHandler(self.settings) } }
   /*@nonobjc*/ open func notificationSettings() async -> UNNotificationSettings { settings }
 
   open func setNotificationCategories(_ categories: Set<UNNotificationCategory>) { lock.withLock { self.categories = categories } }
-  /*@nonobjc*/ open func getNotificationCategories(completionHandler: @escaping @Sendable (Set<UNNotificationCategory>) -> Void) { queue.async { completionHandler(self.lock.withLock { self.categories }) } }
+  open func getNotificationCategories(completionHandler: @escaping @Sendable (Set<UNNotificationCategory>) -> Void) { queue.async { completionHandler(self.lock.withLock { self.categories }) } }
   /*@nonobjc*/ open func notificationCategories() async -> Set<UNNotificationCategory> { lock.withLock { categories } }
 
   // MARK: Scheduling
@@ -185,13 +185,13 @@ extension UNUserNotificationCenterDelegate {
   }
 
   // MARK: Lists
-  /*@nonobjc*/ open func getPendingNotificationRequests(completionHandler: @escaping @Sendable ([UNNotificationRequest]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.pending.map(\.request) }) } }
+  open func getPendingNotificationRequests(completionHandler: @escaping @Sendable ([UNNotificationRequest]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.pending.map(\.request) }) } }
   /*@nonobjc*/ open func pendingNotificationRequests() async -> [UNNotificationRequest] { lock.withLock { pending.map(\.request) } }
   open func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
     lock.withLock { pending.removeAll { item in let gone = identifiers.contains(item.request.identifier); if gone { item.timer.cancel() }; return gone } }
   }
   open func removeAllPendingNotificationRequests() { lock.withLock { pending.forEach { $0.timer.cancel() }; pending = [] } }
-  /*@nonobjc*/ open func getDeliveredNotifications(completionHandler: @escaping @Sendable ([UNNotification]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.delivered }) } }
+  open func getDeliveredNotifications(completionHandler: @escaping @Sendable ([UNNotification]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.delivered }) } }
   /*@nonobjc*/ open func deliveredNotifications() async -> [UNNotification] { lock.withLock { delivered } }
   open func removeDeliveredNotifications(withIdentifiers identifiers: [String]) { lock.withLock { delivered.removeAll { identifiers.contains($0.request.identifier) } } }
   open func removeAllDeliveredNotifications() { lock.withLock { delivered = [] } }

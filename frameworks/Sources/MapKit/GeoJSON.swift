@@ -9,7 +9,7 @@ public final class MKGeoJSONFeature: NSObject, MKGeoJSONObject, @unchecked Senda
   init(identifier: String?, properties: Data?, geometry: [any MKShape & MKGeoJSONObject]) { self.identifier = identifier; self.properties = properties; self.geometry = geometry }
 }
 /// Several points as one shape.
-open class MKMultiPointShape: MKMultiPoint, MKAnnotation, @unchecked Sendable {}
+/*@objc(MKMultiPointShape)*/ open class MKMultiPointShape: MKMultiPoint, MKAnnotation, @unchecked Sendable {}
 
 public final class MKGeoJSONDecoder: NSObject {
   public override init() {}

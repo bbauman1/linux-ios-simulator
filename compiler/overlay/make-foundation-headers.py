@@ -427,6 +427,7 @@ def main(src, dst):
     # They return an object and never return. The compiler can't import that.
     p = os.path.join(dst, 'GNUstepBase', 'NSObject+GNUstepBase.h'); t, k = re.subn(r'^(- \(id\) \w+: \(SEL\)aSel) GS_NORETURN_METHOD;', r'\1;', open(p).read(), flags=re.M)
     if k != 3: sys.exit(f'NSObject+GNUstepBase.h: {k} methods that never return, not 3')
+    t = t.replace('- (NSComparisonResult) compare: (id)anObject;\n', '')  # Not Apple's, and an app may have a compare(_:) of its own
     open(p, 'w').write(t)
     f = os.path.join(dst, 'Foundation')
     n = 0

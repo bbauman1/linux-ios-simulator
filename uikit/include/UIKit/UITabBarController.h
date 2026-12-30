@@ -18,8 +18,6 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
 @property(nullable, nonatomic, copy) UIColor *badgeColor;
 - (void)setBadgeTextAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)textAttributes forState:(UIControlState)state;
 - (nullable NSDictionary<NSAttributedStringKey, id> *)badgeTextAttributesForState:(UIControlState)state;
-/// Moves the image: positive values move an edge inwards.
-@property(nonatomic) UIEdgeInsets imageInsets;
 /// Moves the title.
 @property(nonatomic) UIOffset titlePositionAdjustment;
 @end

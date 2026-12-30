@@ -23,10 +23,14 @@
   return note;
 }
 @end
-@interface Listener : NSObject { @public NSInteger saves; NSUInteger inserted; }
+@interface Listener : NSObject <NSFetchedResultsControllerDelegate> { @public NSInteger saves; NSUInteger inserted; NSMutableArray *changes; }
 @end
 @implementation Listener
 - (void)saved:(NSNotification *)n { saves++; inserted += [n.userInfo[NSInsertedObjectsKey] count]; }
+- (void)controllerWillChangeContent:(NSFetchedResultsController *)controller { changes = [NSMutableArray new]; }
+- (void)controller:(NSFetchedResultsController *)controller didChangeObject:(id)object atIndexPath:(NSIndexPath *)from forChangeType:(NSFetchedResultsChangeType)type newIndexPath:(NSIndexPath *)to {
+  [changes addObject:[NSString stringWithFormat:@"%d %@ %d %d", (int)type, [object title], from ? (int)[from indexAtPosition:1] : -1, to ? (int)[to indexAtPosition:1] : -1]];
+}
 @end
 #define CHECK(x) if (!(x)) return @"FAILED: " #x
 NSString *TryNotes(NSManagedObjectContext *context) {
@@ -41,10 +45,17 @@ NSString *TryNotes(NSManagedObjectContext *context) {
   b = [context noteTitled:@"b" error:&error];
   CHECK(b.views == 8 && b.awakened == 2 && [[b objectID] URIRepresentation].absoluteString.length);
   CHECK([context countForFetchRequest:[Note fetchRequest] error:nil] == 2 && ![context noteTitled:@"c" error:nil]);
+  NSFetchRequest *sorted = [Note fetchRequest]; sorted.sortDescriptors = @[[NSSortDescriptor sortDescriptorWithKey:@"title" ascending:YES]];
+  NSFetchedResultsController<Note *> *results = [[NSFetchedResultsController alloc] initWithFetchRequest:sorted managedObjectContext:context sectionNameKeyPath:nil cacheName:nil];
+  results.delegate = listener;
+  CHECK(!results.sections && [results performFetch:&error] && results.sections.count == 1 && results.sections[0].numberOfObjects == 2 && results.fetchedObjects.count == 2);
+  CHECK([[results indexPathForObject:b] indexAtPosition:1] == 1 && [results objectAtIndexPath:[results indexPathForObject:b]] == b);
   __block NSInteger ran = 0;
   [context performBlockAndWait:^{ ran++; }];
   [context deleteObject:b];
   CHECK([context save:nil] && ran == 1 && [context countForFetchRequest:[Note fetchRequest] error:nil] == 1);
+  CHECK([listener->changes isEqual:@[@"2 b 1 -1"]] && results.fetchedObjects.count == 1);
+  results.delegate = nil;
   [[NSNotificationCenter defaultCenter] removeObserver:listener];
   return @"ok Core Data from Objective-C";
 }

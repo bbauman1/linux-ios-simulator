@@ -17,6 +17,7 @@
 #import <Foundation/NSURLRequest.h>
 #import <Foundation/NSURLResponse.h>
 #import <Foundation/NSURLSession.h>
+#import <Foundation/NSValueTransformer.h>
 #import <Foundation/NSBundle.h>
 #import <Foundation/NSProcessInfo.h>
 #import <Foundation/NSTimer.h>
@@ -68,7 +69,28 @@ typedef unsigned int CFStringEncoding;
 @interface NSCalendar (AppleNames)
 - (NSDateComponents *)components:(NSCalendarUnit)units fromDateComponents:(NSDateComponents *)start toDateComponents:(NSDateComponents *)end options:(NSCalendarOptions)options __attribute__((swift_name("components(_:from:to:options:)")));
 @end
+// A Swift class. Swift finds the original through this attribute when it reads an app's header that mentions it.
+// Its parent is Swift's ValueTransformer, not GNUstep's.
+__attribute__((external_source_symbol(language="Swift", defined_in="Foundation", generated_declaration)))
+@interface NSSecureUnarchiveFromDataTransformer : NSValueTransformer
+@property (class, readonly, copy) NSArray<Class> *allowedTopLevelClasses;
+@end
 #ifndef __swift__  // Swift code of this module has these
+#define SIM_FOUNDATION_ENUMERATES_ATTRIBUTES 1  // UIKit has the code.
+typedef NS_OPTIONS(NSUInteger, NSAttributedStringEnumerationOptions) {
+  NSAttributedStringEnumerationReverse = 1 << 1, NSAttributedStringEnumerationLongestEffectiveRangeNotRequired = 1 << 20,
+};
+@interface NSAttributedString (SIMEnumeration)
+/// The block may change the string's attributes, or its characters after the current range.
+- (void)enumerateAttributesInRange:(NSRange)range options:(NSAttributedStringEnumerationOptions)options usingBlock:(void(NS_NOESCAPE ^)(NSDictionary<NSString *, id> *attributes, NSRange range, BOOL *stop))block;
+- (void)enumerateAttribute:(NSString *)name inRange:(NSRange)range options:(NSAttributedStringEnumerationOptions)options usingBlock:(void(NS_NOESCAPE ^)(id _Nullable value, NSRange range, BOOL *stop))block;
+@end
+@interface NSString (AppleNames)
+- (NSComparisonResult)localizedStandardCompare:(NSString *)string;
+- (NSString *)uppercaseStringWithLocale:(nullable NSLocale *)locale;
+- (NSString *)lowercaseStringWithLocale:(nullable NSLocale *)locale;
+- (NSString *)capitalizedStringWithLocale:(nullable NSLocale *)locale;
+@end
 @interface NSDateFormatter (AppleNames)
 - (void)setLocalizedDateFormatFromTemplate:(NSString *)dateFormatTemplate;
 @end
