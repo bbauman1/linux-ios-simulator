@@ -34,6 +34,13 @@
    "sha": "040ad7eb09ffb96c205ce3bb14879d1ceadf0c0d",
    "title": "Faster see-through pages and small blurs",
    "since": 1798615412.28454
+  },
+  {
+   "pr": 297,
+   "branch": "rendering/engine",
+   "sha": "269775b7042a4023eb351ebb2354451bb0283a5b",
+   "title": "Draw full-screen shader effects faster",
+   "since": 1798615710.3263247
   }
  ],
  "refused": {},
