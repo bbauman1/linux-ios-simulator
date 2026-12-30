@@ -14,7 +14,7 @@ static inline SrColor SIMColor(CGColorRef _Nullable c) {
 
 // The objects behind CGPathRef, CGImageRef and CGContextRef.
 // What CFGetTypeID (objc-frameworks) asks objects that aren't Foundation's for. Core Foundation's own numbers are below 100.
-enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMTypeContext };
+enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMTypeContext, SIMTypePattern, SIMTypeLayer };
 #define SIM_TYPE_ID(n) - (unsigned long)sim_cfTypeID { return n; }
 
 @interface SIMCGColor : NSObject { @public CGFloat c[4]; }
@@ -25,10 +25,17 @@ enum { SIMTypeColor = 100, SIMTypeColorSpace, SIMTypePath, SIMTypeImage, SIMType
 @interface SIMCGImage : NSObject { @public SrImage *_i; BOOL _opaque; /* made without an alpha channel */ BOOL _mask; /* from CGImageMaskCreate; white is where it paints */ }
 - (instancetype)initTaking:(SrImage *)i;
 @end
-@interface SIMCGContext : NSObject { @public SrContext *_c; SIMCGPath *_path; CGAffineTransform _text; NSMutableArray<NSNumber *> *_textModes; /* one for each saved state */ CGFloat _flipped; /* a bitmap's height: its y axis points up */ }
+@class SIMPatternPaint;
+/// What the renderer's own state doesn't hold: the patterns and color spaces to fill [0] and stroke [1] with. Copied before each change.
+@interface SIMPaints : NSObject <NSCopying> { @public SIMPatternPaint *_paint[2]; id _space[2]; CGSize _phase; CGFloat _alpha; }
+@end
+@interface SIMCGContext : NSObject { @public SIMPaints *_paints; /* nil if nothing was set */ NSMutableDictionary<NSNumber *, SIMPaints *> *_savedPaints; /* by the depth of the saved state */ SrContext *_c; SIMCGPath *_path; CGAffineTransform _text; NSMutableArray<NSNumber *> *_textModes; /* one for each saved state */ CGFloat _flipped; /* a bitmap's height: its y axis points up */ }
 - (instancetype)initTaking:(SrContext *)c;
 @property(nonatomic, readonly) CGContextRef ref;
 @end
+extern void SIMForgetPattern(CGContextRef _Nullable c, int i);
+extern void SIMPaintsAlpha(CGContextRef _Nonnull c, CGFloat a);
+extern uint32_t SIMDrawPatterns(CGContextRef _Nonnull c, SrPath *_Nonnull path, uint32_t mode);
 extern SrPath *_Nullable SIMPath(CGPathRef _Nullable p);
 extern SrImage *_Nullable SIMImage(CGImageRef _Nullable i);
 extern SrContext *_Nullable SIMContext(CGContextRef _Nullable c);
