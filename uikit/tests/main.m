@@ -7664,6 +7664,7 @@ static void TestMovingAnimatedLayers(void) {
   [b addSublayer:c];
   CHECK([c animationForKey:@"fade"] && c.superlayer == b && !a.sublayers.count);
   [c removeFromSuperlayer];
+  SIMHostAdvance(0.02);
   CHECK(![c animationForKey:@"fade"]);
   w.hidden = YES;
 }

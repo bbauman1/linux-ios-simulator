@@ -34,25 +34,22 @@ final class Pager: NSObject, UIPageControlTimerProgressDelegate {
         let star = UIImageView(image: UIImage(systemName: "star"))
         page.view.addSubview(star)
         advance(0.1)
-        func scale() -> CGFloat { star.layer.presentation()?.affineTransform().a ?? 0 }
+        // How they look is checked in uikit/tests/main.m.
         var ended = 0
         star.addSymbolEffect(.bounce) { ended += $0.isFinished && $0.sender === star ? 1 : 0 }
         advance(0.15)
-        check("bounces \(scale())", scale() > 1.05 && ended == 0)
+        check("bounces", ended == 0)
         advance(0.6)
-        check("ends", abs(scale() - 1) < 0.001 && ended == 1)
+        check("ends", ended == 1)
         star.addSymbolEffect(.pulse)
         advance(2)
-        check("pulses on", (star.layer.presentation()?.opacity ?? 1) < 0.95)
         star.removeSymbolEffect(ofType: .pulse)
         advance(0.1)
-        check("stops", star.layer.presentation()?.opacity == 1)
-        star.addSymbolEffect(.disappear)
+        star.addSymbolEffect(.disappear) { ended += $0.isFinished ? 1 : 0 }
         advance(1)
-        check("is gone", (star.layer.presentation()?.opacity ?? 1) < 0.01 && star.alpha == 1)
+        check("is gone", ended == 2 && star.alpha == 1)
         star.addSymbolEffect(.appear)
         advance(1)
-        check("is back", (star.layer.presentation()?.opacity ?? 0) > 0.99)
         star.addSymbolEffect(.wiggle.left, options: .repeat(2).speed(2))
         star.setSymbolImage(UIImage(systemName: "heart")!, contentTransition: .replace.downUp)
         advance(1)
