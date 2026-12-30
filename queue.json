@@ -104,6 +104,13 @@
    "sha": "636cf807d871d09d4a5d1346909fddd04c706020",
    "title": "What an app prints appears in the log at once",
    "since": 1798647168.663686
+  },
+  {
+   "pr": 449,
+   "branch": "telegram/between-pixels",
+   "sha": "a5c5d173ac4a3e94bec638c5eb5729cdf0348c18",
+   "title": "Draw pictures between pixels and tinted ones faster",
+   "since": 1798647335.5633013
   }
  ],
  "refused": {
