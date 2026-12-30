@@ -117,8 +117,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798666886.933671,
-  "beat": 1798666886.933671
+  "since": 1798666890.7205312,
+  "beat": 1798666890.7205312
  },
  "limit": 8,
  "runs": [
@@ -201,22 +201,6 @@
    "beat": 1798666869.1903334
   },
   {
-   "by": "b14f669a",
-   "kind": "train",
-   "prs": [
-    1000017,
-    504,
-    482
-   ],
-   "shas": [
-    "257fdad110b179f29a59af23368324d4af22e763",
-    "0167cc33f6dcbea6748da7085c546ff2909c62b5",
-    "abd90e1bd39f7cfeff733bbda2aa7a1d5b077070"
-   ],
-   "since": 1798666561.104771,
-   "beat": 1798666777.8410208
-  },
-  {
    "by": "1bef7f4e",
    "kind": "check",
    "prs": [
@@ -267,6 +251,20 @@
    ],
    "onto": "c8fb021eeb772fc9a82f077c9eac3ee5811bc60a",
    "error": "Built renderer in 19 s\nBuilt simbuild in 126 s\nBuilt frameworks in 142 s\nBuilt swiftui in 54 s\nCould not build uikit. The end of /home/claude/linux-ios-simulator/.sim/merge/.sim/logs/uikit.log:\n#import \"UIKit/UIKit.h\"\n        ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIKit.h:9:9: note: in file included from /home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIKit.h:9\n#import <UIKit/UIImage.h>\n        ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:61:6: error: property has a previous declaration\n    *checkmarkImage NS_SWIFT_NAME(checkmark), *strokedCheckmarkImage NS_SWIFT_NAME(strokedCheckmark);\n     ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:49:81: note: property declared here\n@property(class, nonatomic, readonly, strong) UIImage *addImage, *removeImage, *checkmarkImage, *strokedCheckmarkImage, *actionsImage;\n                                                                                ^\n<module-includes>:1:9: note: in file included from <module-includes>:1:\n#import \"UIKit/UIKit.h\"\n        ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIKit.h:9:9: note: in file included from /home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIKit.h:9\n#import <UIKit/UIImage.h>\n        ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:61:48: error: property has a previous declaration\n    *checkmarkImage NS_SWIFT_NAME(checkmark), *strokedCheckmarkImage NS_SWIFT_NAME(strokedCheckmark);\n                                               ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:49:98: note: property declared here\n@property(class, nonatomic, readonly, strong) UIImage *addImage, *removeImage, *checkmarkImage, *strokedCheckmarkImage, *actionsImage;\n                                                                                                 ^\n<unknown>:0: error: could not build Objective-C module 'UIKit'\nsourcekitd: error response (Request Failed): Error occurred\nThe first errors in it:\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:60:48: error: property has a previous declaration\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:60:78: error: property has a previous declaration\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:60:114: error: property has a previous declaration\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:61:6: error: property has a previous declaration\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:61:48: error: property has a previous declaration\n<unknown>:0: error: could not build Objective-C module 'UIKit'"
+  },
+  {
+   "prs": [
+    1000017,
+    504,
+    482
+   ],
+   "shas": [
+    "257fdad110b179f29a59af23368324d4af22e763",
+    "0167cc33f6dcbea6748da7085c546ff2909c62b5",
+    "abd90e1bd39f7cfeff733bbda2aa7a1d5b077070"
+   ],
+   "onto": "0dfc13501d31921da4c2b45460eda1fc1a80c6b8",
+   "error": "Built simbuild in 189 s\nBuilt frameworks in 210 s\nBuilt swiftui in 84 s\nCould not build uikit. The end of /home/claude/linux-ios-simulator/.sim/merge/.sim/logs/uikit.log:\n#import \"UIKit/UIKit.h\"\n        ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIKit.h:9:9: note: in file included from /home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIKit.h:9\n#import <UIKit/UIImage.h>\n        ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:61:6: error: property has a previous declaration\n    *checkmarkImage NS_SWIFT_NAME(checkmark), *strokedCheckmarkImage NS_SWIFT_NAME(strokedCheckmark);\n     ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:49:81: note: property declared here\n@property(class, nonatomic, readonly, strong) UIImage *addImage, *removeImage, *checkmarkImage, *strokedCheckmarkImage, *actionsImage;\n                                                                                ^\n<module-includes>:1:9: note: in file included from <module-includes>:1:\n#import \"UIKit/UIKit.h\"\n        ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIKit.h:9:9: note: in file included from /home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIKit.h:9\n#import <UIKit/UIImage.h>\n        ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:61:48: error: property has a previous declaration\n    *checkmarkImage NS_SWIFT_NAME(checkmark), *strokedCheckmarkImage NS_SWIFT_NAME(strokedCheckmark);\n                                               ^\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:49:98: note: property declared here\n@property(class, nonatomic, readonly, strong) UIImage *addImage, *removeImage, *checkmarkImage, *strokedCheckmarkImage, *actionsImage;\n                                                                                                 ^\n<unknown>:0: error: could not build Objective-C module 'UIKit'\nsourcekitd: error response (Request Failed): Error occurred\nThe first errors in it:\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:60:48: error: property has a previous declaration\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:60:78: error: property has a previous declaration\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:60:114: error: property has a previous declaration\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:61:6: error: property has a previous declaration\n/home/claude/linux-ios-simulator/.sim/merge/.sim/build/uikit/headers/UIKit/UIImage.h:61:48: error: property has a previous declaration\n<unknown>:0: error: could not build Objective-C module 'UIKit'"
   }
  ],
  "landed": [
