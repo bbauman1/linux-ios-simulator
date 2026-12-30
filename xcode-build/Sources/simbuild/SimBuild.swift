@@ -152,8 +152,12 @@ struct PlanningOptions: ParsableArguments {
             graph = try Workspace.load(project.path, options: options)
         }
         let planner = Planner(graph: graph, load: options, options: PlanOptions(tool: toolPath(), scripts: scripts, runsTests: tests, extensions: extensions))
-        let plan: BuildPlan
-        do { plan = try planner.plan(targets: try tests ? testTargets(graph) : roots(graph)) } catch {
+        var plan: BuildPlan
+        do {
+            let roots = try tests ? testTargets(graph) : roots(graph)
+            plan = try planner.plan(targets: roots)
+            if !tests, let app = roots.first { plan.launch = graph.launchSettings(scheme: scheme, target: app) }
+        } catch {
             report(graph.diagnostics)
             throw error
         }
@@ -310,7 +314,7 @@ struct Run: ParsableCommand {
         let home = data.map { $0.hasPrefix("/") ? $0 : current + "/" + $0 } ?? "\(folder)/Data/\(name)"
         let launcher = try AppLauncher(product: app, dataFolder: home, toolchain: toolchain)
         try launcher.prepareContainer(reset: reset)
-        try launcher.start(arguments: arguments)
+        try launcher.start(arguments: plan.launch.arguments + arguments, scheme: plan.launch)
     }
 }
 

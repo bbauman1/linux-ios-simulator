@@ -37,6 +37,9 @@ Each app gets its own home folder, `out/Data/<bundle identifier>`, with `Documen
 runs. `--reset` empties it, and `--data` uses another folder. Two keys of the toolchain file apply here: `runtimeLibraryPaths`,
 for libraries that the simulator's own libraries load, and `environment`. Variables that are already set win over `environment`.
 
+A scheme gives the app its arguments, environment variables and `.storekit` file, as in Xcode. It is the one that `--scheme` names,
+or else the target's own, which has the same name. Variables that are already set win, and arguments after `--` come last.
+
 Fonts that `UIAppFonts` in Info.plist lists are loaded before the app starts. Other fonts in the app are not, as on iOS.
 
 This is not a sandbox. The app can still read and write anything that you can.
