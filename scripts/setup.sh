@@ -14,6 +14,7 @@ packages=(ffmpeg poppler-utils librsvg2-bin clang cmake lld ninja-build generate
   libcurl4-openssl-dev libxml2-dev libncurses-dev libsqlite3-dev libstdc++-13-dev libedit2 python3-pil
   hyphen-en-us autoconf automake build-essential libffi-dev libgnutls28-dev libxslt1-dev libssl-dev tzdata uuid-dev
   fonts-inter fonts-jetbrains-mono fonts-liberation fonts-dejavu-core fonts-noto-color-emoji fonts-noto-core fonts-noto-cjk)
+[ -z "${SIM_QUICK_BUILD:-}" ] || packages+=(ccache)  # see below
 if ! dpkg -s "${packages[@]}" > /dev/null 2>&1; then
   echo "Installing Ubuntu packages"
   sudo=; [ "$(id -u)" = 0 ] || sudo=sudo
@@ -27,7 +28,7 @@ node -e 'const [a, b] = process.versions.node.split("."); process.exit(a > 22 ||
 # C files that were compiled before from a cache.
 if [ -n "${SIM_QUICK_BUILD:-}" ]; then
   export SWIFT_OPT=-Onone CCACHE_MAXSIZE=2G
-  if command -v ccache > /dev/null; then for l in C CXX OBJC OBJCXX; do export CMAKE_${l}_COMPILER_LAUNCHER=ccache; done; fi
+  for l in C CXX OBJC OBJCXX; do export CMAKE_${l}_COMPILER_LAUNCHER=ccache; done
 fi
 
 # part <name> "<source folders>" <function>: runs the function unless these sources were built before.
