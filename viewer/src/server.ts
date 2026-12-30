@@ -2,14 +2,16 @@
 //   POST /api/<action>   JSON in, JSON out (PNG for screenshot, MP4 for stop_recording)
 //   GET  /               the browser viewer
 //   GET  /live           WebSocket used by the viewer
+//   POST /share, /unshare   a link for browsers elsewhere, see share.ts
 import { randomBytes, timingSafeEqual } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { type WebSocket, WebSocketServer } from "ws";
+import { WebSocketServer } from "ws";
 import { InputError, perform } from "./actions.ts";
 import { encodeForViewer, packFrame, type Rect, union } from "./framebuffer.ts";
 import { LiveVideo } from "./live-video.ts";
+import { type Share, share } from "./share.ts";
 import type { LogLine, Simulator, State, Touch } from "./simulator.ts";
 
 const MAX_BODY = 1 << 20;
@@ -25,6 +27,11 @@ const files: Record<string, [file: string, type: string]> = {
   "/style.css": ["style.css", "text/css; charset=utf-8"],
 };
 
+interface Sharing {
+  start(options: { relay: string; key?: string; control?: boolean }): Promise<{ url: string; control: boolean }>;
+  stop(): Promise<boolean>;
+}
+
 export interface RunningServer { url: string; token: string; viewerUrl: string; close(): Promise<void> }
 
 export async function serve(sim: Simulator, options: { host?: string; port?: number } = {}): Promise<RunningServer> {
@@ -35,8 +42,18 @@ export async function serve(sim: Simulator, options: { host?: string; port?: num
     return a.length === b.length && timingSafeEqual(a, b);
   };
 
+  let shared: Share | null = null;
+  const sharing: Sharing = {
+    start: async (options) => {
+      const next = await share(sim, options);
+      await shared?.stop(); // only one link works at a time
+      shared = next;
+      return { url: next.url, control: next.control };
+    },
+    stop: async () => { const was = shared; shared = null; await was?.stop(); return was !== null; },
+  };
   const http = createServer((request, response) => {
-    handle(sim, allowed, request, response).catch((error: Error) => {
+    handle(sim, allowed, sharing, request, response).catch((error: Error) => {
       if (response.headersSent) response.destroy();
       else sendJson(response, error instanceof InputError ? 400 : 409, { error: error.message });
     });
@@ -64,6 +81,7 @@ export async function serve(sim: Simulator, options: { host?: string; port?: num
     // After "#" the browser keeps the token to itself, out of server and proxy logs.
     viewerUrl: `${url}/#token=${token}`,
     close: async () => {
+      await sharing.stop();
       for (const client of live.clients) client.terminate();
       http.closeAllConnections();
       await new Promise((resolve) => http.close(resolve));
@@ -95,6 +113,7 @@ async function readBody(request: IncomingMessage): Promise<unknown> {
 async function handle(
   sim: Simulator,
   allowed: (token: string | undefined) => boolean,
+  sharing: Sharing,
   request: IncomingMessage,
   response: ServerResponse,
 ): Promise<void> {
@@ -112,12 +131,19 @@ async function handle(
     response.end(body);
     return;
   }
-  if (!pathname.startsWith("/api/")) return sendJson(response, 404, { error: "Not found" });
+  const isShare = pathname === "/share" || pathname === "/unshare";
+  if (!isShare && !pathname.startsWith("/api/")) return sendJson(response, 404, { error: "Not found" });
   if (!allowed(request.headers.authorization?.replace(/^Bearer /, ""))) {
     return sendJson(response, 401, { error: "Missing or wrong token" });
   }
   if (request.method !== "POST") return sendJson(response, 405, { error: "Use POST" });
 
+  if (isShare) {
+    const { relay, key, control } = await readBody(request) as Record<string, unknown>;
+    if (pathname === "/unshare") return sendJson(response, 200, { stopped: await sharing.stop() });
+    if (typeof relay !== "string") throw new InputError("Name the relay's address");
+    return sendJson(response, 200, await sharing.start({ relay, control: control === true, ...(typeof key === "string" && key ? { key } : {}) }));
+  }
   const result = await perform(sim, pathname.slice("/api/".length), await readBody(request));
   const media = result.image ?? result.video;
   if (media) {
@@ -142,7 +168,17 @@ type FromViewer =
 
 let nextViewer = 1;
 
-function connectViewer(sim: Simulator, client: WebSocket): void {
+/** What a viewer's connection has to offer: a WebSocket, or a viewer that comes through a relay. */
+export interface ViewerClient {
+  readonly OPEN: number;
+  readonly readyState: number;
+  send(data: string | Buffer): void;
+  terminate(): void;
+  on(event: "message", listener: (raw: unknown) => void): unknown;
+  on(event: "error" | "close", listener: () => void): unknown;
+}
+
+export function connectViewer(sim: Simulator, client: ViewerClient, { control = true } = {}): void {
   const viewer = nextViewer++;
   const touches = new Map<number, Touch>();
   let changed: Rect | null = null;
@@ -282,6 +318,7 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
       canPlayVideo = true;
       return;
     }
+    if (!control) return;
     if (sim.state.status !== "running") {
       touches.clear();
       return;

@@ -1,0 +1,8 @@
+{
+  "name": "tapsim-live",
+  "private": true,
+  "description": "Passes the encrypted live view of a tapsim simulator from a cloud session to a browser",
+  "scripts": { "deploy": "wrangler deploy" },
+  "devDependencies": { "wrangler": "^4.177.0" },
+  "cloudflare": { "bindings": { "RELAY_KEY": { "description": "A long random password, from `openssl rand -hex 32`. Keep a copy for the cloud environment." } } }
+}

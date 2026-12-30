@@ -44,6 +44,29 @@ UIKit apps join by themselves when `uikit/` is built with `-DSIMLINK_DIR=<this f
 from the `rendering/` track in `build/simrender/`, run `make build/render-app`, and start it the
 same way. Its main loop is the pattern for UIKit to follow.
 
+## Watch from elsewhere
+
+A cloud session takes no connections from outside, so its viewer can't be opened from another computer. A small relay solves that: the simulator sends the picture to it, and your browser gets it there.
+
+```
+tapsim share             # prints a link to watch the running app
+tapsim share --control   # whoever has the link can also use the app
+tapsim unshare           # ends the link, as does tapsim stop
+```
+
+It is off until you run `share`. The picture, touches and app output are encrypted between the simulator and the browser. The key is in the link after `#`, which browsers don't send to the relay. Whoever has the whole link can watch, so treat it like a password. Each `share` makes a new link and ends the last one.
+
+Set up the relay once. It runs on Cloudflare's free plan, which allows about 100,000 requests a day. A moving screen takes roughly one per picture, so expect a few hours of motion a day.
+
+1. Make a password with `openssl rand -hex 32` and keep it.
+2. [Deploy the relay](https://deploy.workers.cloudflare.com/?url=https://github.com/bbauman1/tapsim/tree/main/viewer/relay) and paste the password as `RELAY_KEY`. Or run `npx wrangler deploy` and `npx wrangler secret put RELAY_KEY` in `viewer/relay`. Cloudflare then shows its address, such as `https://tapsim-live.example.workers.dev`.
+3. In your cloud environment's settings, add that address without `https://` to the allowed domains, and set two environment variables: `TAPSIM_RELAY` to the address and `TAPSIM_RELAY_KEY` to the password.
+4. Start a new session, run an app with `tapsim run --background`, and then `tapsim share`.
+
+Anyone who can use that environment can read the password. All it allows is passing data through your relay.
+
+To test the relay on your own machine: `WRANGLER=<path to wrangler> node --test test/share.test.ts`.
+
 ## Agents over MCP
 
 ```json

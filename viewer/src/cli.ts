@@ -31,6 +31,8 @@ const usage = `Usage:
   simview run [options] -- <app> [args]   Run an app and serve its API and viewer
   simview run [options]                   Wait for an app started elsewhere, such as in a debugger
   simview stop                            Stop the app and its server
+  simview share [--control]               A link to watch the app from another computer. See "Watch from elsewhere" in viewer/README.md
+  simview unshare                         End that link. It also ends when the app is stopped
   simview mcp [options] [-- <app>]        MCP server on stdio, for a running session or a new app
   simview play <flow.json> --out <folder> [options] -- <app>
                                           Play a test app's flow.json and save its screenshots and trees
@@ -41,6 +43,7 @@ Options:
   --session <name>   Name this session, to run several (default: "default")
   --device <id>      ${Object.keys(devices).join(", ")}
   --out <folder>     Where play saves its results
+  --control          With share: whoever has the link can also use the app, not only watch
   --dark             Start in dark mode
   --ios <version>    Whose look to use: 18 (default), or 27 with Liquid Glass
   --port <n>         Port for the API and viewer (default: any free one)
@@ -76,6 +79,7 @@ async function main(): Promise<void> {
       port: { type: "string", default: "0" },
       out: { type: "string" },
       host: { type: "string", default: "127.0.0.1" },
+      control: { type: "boolean", default: false },
       background: { type: "boolean", default: false },
       help: { type: "boolean", short: "h", default: false },
     },
@@ -140,6 +144,24 @@ async function main(): Promise<void> {
     process.kill(pid, "SIGTERM");
     for (let i = 0; i < 100 && alive(pid); i++) await sleep(50);
     console.log("Stopped");
+    return;
+  }
+
+  if (command === "share" || command === "unshare") {
+    const session = current(), relay = process.env.TAPSIM_RELAY;
+    if (command === "share" && !relay) throw new Error(`Watching from another computer goes through a small relay that you set up once.
+Its address belongs in the environment variable TAPSIM_RELAY, and its key in TAPSIM_RELAY_KEY.
+The steps: https://github.com/bbauman1/tapsim/blob/main/viewer/README.md#watch-from-elsewhere
+Without one, use "${me} screenshot" and "${me} start_recording".`);
+    const response = await fetch(`${session.url}/${command}`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${session.token}` },
+      body: JSON.stringify({ relay, key: process.env.TAPSIM_RELAY_KEY, control: options.control }),
+    });
+    const answer = await response.json() as { error?: string; url?: string; stopped?: boolean };
+    if (!response.ok) throw new Error(answer.error);
+    if (command === "unshare") console.log(answer.stopped ? "The link no longer works" : "There was no link");
+    else console.log(`${answer.url}\n${options.control ? "Whoever has this link can see and use the app" : "Whoever has this link can see the app and its output, but not use it"}, until "${me} unshare" or "${me} stop".`);
     return;
   }
 

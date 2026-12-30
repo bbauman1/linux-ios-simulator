@@ -1,0 +1,2 @@
+# A long random password that the simulator shows to the relay. Make one with: openssl rand -hex 32
+RELAY_KEY=

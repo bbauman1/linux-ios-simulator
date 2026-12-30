@@ -1,0 +1,72 @@
+// Runs in the browser: opens the encrypted connection, then loads the viewer that the simulator sends through it.
+const secret = new URLSearchParams(location.hash.slice(1)).get("key") ?? "";
+const say = (text) => { const at = document.getElementById("link-status"); if (at) at.textContent = text; };
+const text = new TextEncoder();
+const bytes = (base64url) => Uint8Array.from(atob(base64url.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0));
+
+/** One key for each direction and connection. The number of a message is its nonce, so none can be repeated or moved. */
+async function cipher(mine, theirs) {
+  const master = await crypto.subtle.importKey("raw", bytes(secret), "HKDF", false, ["deriveKey"]);
+  const salt = new Uint8Array([...mine, ...theirs]);
+  const key = (info, use) => crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt, info: text.encode(info) }, master, { name: "AES-GCM", length: 256 }, false, [use]);
+  const [up, down] = await Promise.all([key("tapsim to simulator", "encrypt"), key("tapsim to viewer", "decrypt")]);
+  let sent = 0, received = 0;
+  const nonce = (n) => { const iv = new Uint8Array(12); new DataView(iv.buffer).setUint32(8, n); return iv; };
+  return {
+    seal: (data) => crypto.subtle.encrypt({ name: "AES-GCM", iv: nonce(sent++) }, up, data),
+    open: (data) => crypto.subtle.decrypt({ name: "AES-GCM", iv: nonce(received++) }, down, data),
+  };
+}
+
+function start() {
+  const url = new URL(location.href.replace("/live/", "/view/"));
+  url.protocol = url.protocol === "https:" ? "wss:" : "ws:"; url.hash = "";
+  const socket = new WebSocket(url);
+  socket.binaryType = "arraybuffer";
+  const mine = crypto.getRandomValues(new Uint8Array(16));
+  let box, incoming = Promise.resolve(), outgoing = Promise.resolve(), waiting = [], page = null, calls = new Map(), nextCall = 1;
+  // What the viewer uses in place of its own WebSocket and requests.
+  const link = globalThis.tapsimLink = {
+    readyState: 0, control: false, onmessage: null, onclose: null,
+    send(message) { outgoing = outgoing.then(async () => socket.send(await box.seal(text.encode(message)))).catch(() => socket.close()); },
+    call(name, input) {
+      return new Promise((resolve, reject) => { const id = nextCall++; calls.set(id, { resolve, reject }); link.send(JSON.stringify({ type: "call", id, name, input })); });
+    },
+    begin() { link.readyState = 1; for (const data of waiting.splice(0)) link.onmessage({ data }); },
+  };
+  const deliver = (data) => link.onmessage ? link.onmessage({ data }) : waiting.push(data);
+
+  socket.onopen = () => socket.send(mine);
+  socket.onmessage = ({ data }) => {
+    incoming = incoming.then(async () => {
+      if (!box) { box = await cipher(mine, new Uint8Array(data)); link.send(JSON.stringify({ type: "hello" })); return; }
+      const plain = await box.open(data);
+      const kind = new Uint8Array(plain, 0, 1)[0], rest = plain.slice(1);
+      if (kind === 1) return deliver(rest);
+      const string = new TextDecoder().decode(rest);
+      if (kind === 0) return deliver(string);
+      const message = JSON.parse(string);
+      if (message.type === "page") {
+        link.control = message.control;
+        page = new DOMParser().parseFromString(message.html, "text/html");
+        const style = document.createElement("link");
+        style.rel = "stylesheet"; style.href = URL.createObjectURL(new Blob([message.css], { type: "text/css" }));
+        document.head.append(style);
+        document.body.replaceChildren(...page.body.childNodes);
+        await import(URL.createObjectURL(new Blob([message.js], { type: "text/javascript" })));
+      } else if (message.type === "result") {
+        const { resolve, reject } = calls.get(message.id) ?? {};
+        calls.delete(message.id);
+        if (message.error) reject?.(new Error(message.error)); else resolve?.(message.result);
+      }
+    }).catch((error) => { console.error(error); socket.close(); });
+  };
+  socket.onclose = ({ code, reason }) => {
+    link.readyState = 3;
+    const over = code === 4404, why = over ? `${reason && reason !== "Not live" ? reason : "This simulator is not live"}. If it was started again, ask for a new link.` : "Lost the connection to the simulator. Trying again.";
+    if (page) link.onclose?.(why); else say(why);
+    setTimeout(() => page ? location.reload() : start(), over ? 10_000 : 2000);
+  };
+}
+if (bytes(secret).length === 32) start();
+else say("This link is not complete. Copy all of it, with the part after #.");

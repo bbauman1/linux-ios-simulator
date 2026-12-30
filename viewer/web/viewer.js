@@ -1,5 +1,7 @@
 const $ = (id) => document.getElementById(id);
 const token = new URLSearchParams(location.hash.slice(1)).get("token");
+/** Set when this page came through a relay, see relay/link.txt. It stands in for the WebSocket and the requests. */
+const link = globalThis.tapsimLink;
 const canvas = $("canvas");
 const context = canvas.getContext("2d", { alpha: false });
 const screen = $("screen");
@@ -20,6 +22,7 @@ function notice(text, forMs = 5000) {
 }
 
 async function act(name, input = {}) {
+  if (link) { const result = await link.call(name, input); return { json: async () => result }; }
   const response = await fetch(`api/${name}`, {
     method: "POST",
     headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
@@ -32,7 +35,41 @@ async function act(name, input = {}) {
 const attempt = (name, input) => act(name, input).catch((error) => notice(error.message));
 
 function send(message) {
+  if (link && !link.control && !["ack", "canPlayVideo"].includes(message.type)) return;
   if (socket?.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+}
+
+function receive(connection) {
+  let drawing = Promise.resolve();
+  connection.onmessage = ({ data }) => {
+    if (typeof data !== "string") {
+      drawing = drawing.then(() => drawFrame(data)).catch(console.error).then(() => {
+        if (connection === socket) send({ type: "ack" });
+      });
+      return;
+    }
+    const message = JSON.parse(data);
+    if (message.type === "state") showState(message.state);
+    else if (message.type === "log") addLogs(message.lines);
+    else if (message.type === "agentTouch") showAgentTouch(message);
+  };
+}
+
+function offerVideo(connection) {
+  // Browsers only decode video for pages from this computer or over HTTPS.
+  globalThis.VideoDecoder?.isConfigSupported(videoConfig).then(({ supported }) => {
+    if (supported && connection === socket) send({ type: "canPlayVideo" });
+  }, () => {});
+}
+
+function connectLink() {
+  socket = link;
+  for (const id of ["screenshot", "record", ...link.control ? [] : ["appearance", "simulate", "restart", "restart-stopped"]]) $(id).hidden = true;
+  if (!link.control) screen.setAttribute("aria-label", "App screen, for watching only");
+  link.onclose = (why) => { setStatus("Not connected", true); notice(why, 0); };
+  receive(link);
+  link.begin();
+  offerVideo(link);
 }
 
 function connect(delay = 500) {
@@ -42,27 +79,12 @@ function connect(delay = 500) {
   url.hash = "";
   const current = socket = new WebSocket(url);
   current.binaryType = "arraybuffer";
-  let drawing = Promise.resolve();
+  receive(current);
   current.onopen = () => {
     delay = 500;
     $("notice").hidden = true;
     $("logs").replaceChildren();
-    // Browsers only decode video for pages from this computer or over HTTPS.
-    globalThis.VideoDecoder?.isConfigSupported(videoConfig).then(({ supported }) => {
-      if (supported && current === socket) send({ type: "canPlayVideo" });
-    }, () => {});
-  };
-  current.onmessage = ({ data }) => {
-    if (typeof data !== "string") {
-      drawing = drawing.then(() => drawFrame(data)).catch(console.error).then(() => {
-        if (current === socket) send({ type: "ack" });
-      });
-      return;
-    }
-    const message = JSON.parse(data);
-    if (message.type === "state") showState(message.state);
-    else if (message.type === "log") addLogs(message.lines);
-    else if (message.type === "agentTouch") showAgentTouch(message);
+    offerVideo(current);
   };
   current.onclose = () => {
     setStatus("Not connected", true);
@@ -412,7 +434,8 @@ $("record").addEventListener("click", () => {
 });
 for (const id of ["restart", "restart-stopped"]) $(id).addEventListener("click", () => attempt("restart"));
 
-if (token) connect();
+if (link) connectLink();
+else if (token) connect();
 else {
   setStatus("Not connected", true);
   notice('This link has no access token. Open the full link that "simview run" printed.', 0);
