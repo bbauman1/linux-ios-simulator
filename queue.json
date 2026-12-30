@@ -50,9 +50,7 @@
    "since": 1798622060.3421898
   }
  ],
- "refused": {
-  "332": "the pull request was closed or changed while it waited. Run this again"
- },
+ "refused": {},
  "test": null,
  "limit": null
 }
