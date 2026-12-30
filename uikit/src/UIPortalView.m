@@ -3,8 +3,8 @@
 
 @interface _UIPortalView : UIView
 @property (nonatomic, weak) UIView *sourceView;
-@property (nonatomic) BOOL matchesPosition, matchesTransform, matchesAlpha, hidesSourceView;
-@property (nonatomic) BOOL allowsHitTesting, allowsBackdropGroups, forwardsClientHitTestingToSourceView;
+@property (nonatomic) bool matchesPosition, matchesTransform, matchesAlpha, hidesSourceView;
+@property (nonatomic) bool allowsHitTesting, allowsBackdropGroups, forwardsClientHitTestingToSourceView;
 @end
 
 @implementation _UIPortalView
@@ -19,9 +19,9 @@
   [self.layer setNeedsLayout];  // asks for a frame
 }
 - (void)setSourceView:(UIView *)v { _sourceView = v; [self simUpdate]; }
-- (void)setMatchesPosition:(BOOL)y { _matchesPosition = y; [self simUpdate]; }
-- (void)setMatchesAlpha:(BOOL)y { _matchesAlpha = y; [self simUpdate]; }
-- (void)setHidesSourceView:(BOOL)y { _hidesSourceView = y; [self simUpdate]; }
+- (void)setMatchesPosition:(bool)y { _matchesPosition = y; [self simUpdate]; }
+- (void)setMatchesAlpha:(bool)y { _matchesAlpha = y; [self simUpdate]; }
+- (void)setHidesSourceView:(bool)y { _hidesSourceView = y; [self simUpdate]; }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e {
   if (!_allowsHitTesting) return nil;
   UIView *source = _sourceView, *hit = [super hitTest:p withEvent:e];

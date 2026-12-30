@@ -1091,6 +1091,24 @@ static void TestEffects(void) {
   UIVisualEffectView *v = [[UIVisualEffectView alloc] initWithEffect:glass];
   glass.tintColor = nil;  // the view has its own copy
   CHECK(((UIGlassEffect *)v.effect).tintColor != nil && v.contentView.superview == v);
+  // An app can keep some of the filters of a blur, and then nothing else of it is drawn.
+  UIVisualEffectView *soft = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleLight]];
+  CALayer *behind = soft.layer.sublayers[0];
+  UIView *behindView = (UIView *)behind.delegate;
+  CHECK([[behind.filters valueForKey:@"description"] isEqual:(@[ @"colorSaturate", @"gaussianBlur" ])] && Read(behindView, SR_MATERIAL) != 0);
+  behind.filters = [behind.filters filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(id f, NSDictionary *d) { return [[f description] isEqual:@"gaussianBlur"]; }]];
+  NEAR(Read(behindView, SR_MATERIAL), 0, 0); NEAR(Read(behindView, SR_BACKDROP_BLUR_RADIUS), 30, 0); NEAR(Read(behindView, SR_BACKDROP_SATURATION), 1, 0);
+  [behind setValue:@12 forKeyPath:@"filters.gaussianBlur.inputRadius"];
+  NEAR(Read(behindView, SR_BACKDROP_BLUR_RADIUS), 12, 0); CHECK([[behind valueForKeyPath:@"filters.gaussianBlur.inputRadius"] isEqual:@12]);
+  CABasicAnimation *sharpen = [CABasicAnimation animationWithKeyPath:@"filters.gaussianBlur.inputRadius"];
+  sharpen.fromValue = @20; sharpen.toValue = @0; sharpen.duration = 1;
+  [behind addAnimation:sharpen forKey:@"sharpen"];
+  CHECK([behind animationForKey:@"sharpen"] != nil && sr_layer_has_animation(behind.srLayer, "sharpen"));
+  [behind removeAllAnimations];
+  [soft traitCollectionDidChange:nil];
+  NEAR(Read(behindView, SR_MATERIAL), 0, 0);
+  soft.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleDark];
+  CHECK(Read(behindView, SR_MATERIAL) != 0 && Read(behindView, SR_BACKDROP_BLUR_RADIUS) == 0 && behind.filters.count == 2);
   UIGlassContainerEffect *group = [UIGlassContainerEffect new];
   group.spacing = 12;
   UIVisualEffectView *all = [[UIVisualEffectView alloc] initWithEffect:group];
@@ -1545,6 +1563,13 @@ static void TestSmallNames(void) {
   __block NSTimeInterval d = 0;
   [UIView animateWithDuration:0.7 animations:^{ d = UIView.inheritedAnimationDuration; }];
   NEAR(d, 0.7, 0.001); CHECK(UIView.inheritedAnimationDuration == 0 && v.layer.mask == m.layer);
+  // A mask is outside the tree, but its views are laid out all the same.
+  UIView *inner = [UIView new];
+  inner.autoresizingMask = UIViewAutoresizingNone; inner.translatesAutoresizingMaskIntoConstraints = NO;
+  [m addSubview:inner];
+  [NSLayoutConstraint activateConstraints:@[ [inner.widthAnchor constraintEqualToAnchor:m.widthAnchor], [inner.heightAnchor constraintEqualToConstant:20], [inner.topAnchor constraintEqualToAnchor:m.topAnchor], [inner.leftAnchor constraintEqualToAnchor:m.leftAnchor] ]];
+  [c.view layoutIfNeeded];
+  NEAR(inner.frame.size.width, 50, 0.01); NEAR(inner.frame.size.height, 20, 0.01);
   UIPointerInteraction *p = [[UIPointerInteraction alloc] initWithDelegate:nil];
   [v addInteraction:p];
   CHECK(p.view == v && [[UIPointerRegion regionWithRect:v.bounds identifier:@"a"] isEqual:[UIPointerRegion regionWithRect:v.bounds identifier:@"a"]]);
@@ -3655,6 +3680,15 @@ static void TestDrawingState(void) {
   [l setValue:(id)UIColor.redColor.CGColor forKey:@"contentsMultiplyColor"];
   [l setValue:NSNull.null forKey:@"contentsMultiplyColor"];
   CHECK(PixelAt(shown(), 5, 10, 1) == 1);
+
+  // The tint of a picture is that same value, so setting it again changes nothing.
+  UIImageView *tinted = [[UIImageView alloc] initWithImage:[draw(^(CGContextRef c) { CGContextFillRect(c, CGRectMake(0, 0, 20, 20)); }) imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
+  tinted.tintColor = [UIColor colorWithRed:0 green:0.5 blue:1 alpha:1];
+  UIImage *(^tint)(void) = ^{ return draw(^(CGContextRef c) { [tinted.layer renderInContext:c]; }); };
+  NEAR(PixelAt(tint(), 5, 10, 1), 0.5, 0.01);
+  CHECK(CGColorEqualToColor((__bridge CGColorRef)[tinted.layer valueForKey:@"contentsMultiplyColor"], tinted.tintColor.CGColor));
+  [tinted.layer setValue:(id)tinted.tintColor.CGColor forKey:@"contentsMultiplyColor"];
+  NEAR(PixelAt(tint(), 5, 10, 1), 0.5, 0.01);
 
   // Every thread has its own current context, image context, traits and transactions.
   __block int wrong = 0;

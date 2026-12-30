@@ -244,11 +244,12 @@ struct Renderer {
 
     void draw_contents(const SrLayer *l, const Presentation &p, float alpha) {
         SrColor tint = p.color(SR_CONTENTS_TINT);
+        SrColor times = p.color(SR_CONTENTS_MULTIPLY);
+        if (tint.r == 1 && tint.g == 1 && tint.b == 1 && tint.a == 1) std::swap(tint, times);  // the same in one step
         SkPaint paint;
         paint.setAntiAlias(true);
         paint.setAlphaf(alpha);
         if (!clear(tint)) paint.setColorFilter(tint_filter(sk(tint)));
-        SrColor times = p.color(SR_CONTENTS_MULTIPLY);
         bool multiplied = times.r != 1 || times.g != 1 || times.b != 1 || times.a != 1;
         if (multiplied) paint.setColorFilter(SkColorFilters::Blend(sk(times), nullptr, SkBlendMode::kModulate)->makeComposed(paint.refColorFilter()));
         if (l->picture) {
