@@ -106,7 +106,8 @@
    "branch": "swiftui/merge",
    "sha": "9588ec3737eceff1577f385fe99a23d815ceb9b2",
    "title": "Loading spinners that turn, colored lines under text, and sources that watch files",
-   "since": 1798652247.2694595
+   "since": 1798652247.2694595,
+   "ok": "9588ec3737eceff1577f385fe99a23d815ceb9b2"
   },
   {
    "pr": 473,
@@ -155,7 +156,7 @@
    474
   ],
   "since": 1798652496.754339,
-  "beat": 1798653094.6359746
+  "beat": 1798653097.1560097
  },
  "limit": 8,
  "runs": [
@@ -185,7 +186,7 @@
   },
   {
    "by": "2b6b9ca4",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     472
    ],
