@@ -44,7 +44,10 @@ part() {
     echo "$now" > "$stamps/$name"
     echo "Built $name in $((SECONDS - start)) s"
   else
-    echo "Could not build $name. The end of $logs/$name.log:"; tail -25 "$logs/$name.log"
+    echo "Could not build $name. The end of $logs/$name.log:"; tail -25 "$logs/$name.log" | cut -c1-200
+    # The end is often only warnings, as several files are compiled at once. These go last, because the merge test passes on the end.
+    local errors; errors=$(grep -E 'error: |did not build|undefined (reference|symbol)' "$logs/$name.log" | grep -v '^ *|' | awk '!seen[$0]++' | head -12 | cut -c1-250) || true
+    [ -z "$errors" ] || printf 'The first errors in it:\n%s\n' "$errors"
     return 1
   fi
 }

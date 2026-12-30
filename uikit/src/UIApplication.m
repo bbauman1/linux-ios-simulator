@@ -23,6 +23,10 @@ CGRect SIMWindowBounds(void) { return CGRectMake(0, 0, gDevice.width, gDevice.he
 BOOL SIMOnPad(void) { CGSize s = Screen(gDevice); return MIN(s.width, s.height) >= 700; }
 // By Apple's table of sizes in the Human Interface Guidelines, windows of up to 639 points are compact and those from 678 on regular.
 BOOL SIMIsPad(void) { return SIMOnPad() && gDevice.width >= 660; }
+// While the device turns, the scene and the screen are ahead of the windows. Measured on iOS 18.0 and 27.2.
+static UIInterfaceOrientation gSceneNext, gGeometryNow;
+static const SIMDevice *gScreenNext;
+UIInterfaceOrientation SIMSceneOrientation(void) { return gSceneNext ?: SIMOrientation(); }
 UIInterfaceOrientation SIMOrientation(void) { return Sideways(gDevice) ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait; }
 UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical) {
   if (SIMOnPad()) return vertical || SIMIsPad() ? UIUserInterfaceSizeClassRegular : UIUserInterfaceSizeClassCompact;
@@ -42,7 +46,7 @@ static void (^gLaunched)(void);
   dispatch_once(&once, ^{ s = [UIScreen new]; });
   return s;
 }
-- (CGRect)bounds { return (CGRect){CGPointZero, Screen(gDevice)}; }
+- (CGRect)bounds { return (CGRect){CGPointZero, Screen(gScreenNext ? *gScreenNext : gDevice)}; }
 - (CGFloat)scale { return gDevice.scale; }
 @end
 
@@ -283,7 +287,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)o { if ((self = [super init])) _interfaceOrientations = o; return self; }
 @end
 @implementation UIWindowSceneGeometry { @package UIInterfaceOrientation _was; }
-- (UIInterfaceOrientation)interfaceOrientation { return _was ?: SIMOrientation(); }
+- (UIInterfaceOrientation)interfaceOrientation { return _was ?: gGeometryNow ?: SIMOrientation(); }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
 @implementation UISceneOpenExternalURLOptions
@@ -299,7 +303,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 @end
 @implementation UIWindowScene
 - (BOOL)isFullScreen { return YES; }
-- (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
+- (UIInterfaceOrientation)interfaceOrientation { return SIMSceneOrientation(); }
 - (UIWindowSceneGeometry *)effectiveGeometry { UIWindowSceneGeometry *g = [UIWindowSceneGeometry new]; g->_was = SIMOrientation(); return g; }
 - (UITraitCollection *)traitCollection {
   UITraitCollection *t = self.screen.traitCollection;
@@ -605,7 +609,18 @@ static void Turn(SIMDevice d) {
   NSMutableArray<UIViewController *> *screens = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) for (UIViewController *vc = w.rootViewController; vc; vc = vc.presentedViewController) [screens addObject:vc];
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:gApp.keyWindow from:nil to:nil animated:NO duration:0];
+  gSceneNext = after; gScreenNext = &d; gGeometryNow = SIMSystemVersion() >= 26 ? after : before;
   for (UIViewController *vc in screens) {
+    if (vc.viewIfLoaded) {
+      UITraitCollection *now = vc.view.traitCollection;
+      const SIMDevice old = gDevice; gDevice = d;
+      UITraitCollection *next = vc.view.traitCollection;
+      gDevice = old;
+      if (next.horizontalSizeClass != now.horizontalSizeClass || next.verticalSizeClass != now.verticalSizeClass) {
+        if (vc.presentingViewController) [vc.presentationController willTransitionToTraitCollection:next withTransitionCoordinator:k];
+        [vc willTransitionToTraitCollection:next withTransitionCoordinator:k];
+      }
+    }
     if (turns) [vc willRotateToInterfaceOrientation:after duration:0];
     if (vc.presentingViewController) [vc.presentationController viewWillTransitionToSize:size withTransitionCoordinator:k];
     [vc viewWillTransitionToSize:size withTransitionCoordinator:k];
@@ -613,7 +628,7 @@ static void Turn(SIMDevice d) {
   // What rests at its top rests there afterwards too, also under a large title that was away.
   NSMutableArray<UIScrollView *> *resting = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) CollectResting(w, resting);
-  gDevice = d;
+  gDevice = d; gSceneNext = 0; gScreenNext = NULL;
   pthread_mutex_lock(&gSurfaceLock);
   sr_drawing_wait();
   gHasNewPixels = NO;
@@ -627,13 +642,12 @@ static void Turn(SIMDevice d) {
     for (UIWindow *w in gApp.simWindows) { [w simUpdateTraits]; [w simSafeAreaChanged]; }
     if (SIMOnPad()) for (UIWindow *w in gApp.simWindows) SIMAdaptPresentations(w.rootViewController);
     for (UIViewController *vc in screens) if (turns) [vc willAnimateRotationToInterfaceOrientation:after duration:0];
-    [k run];
     Layout();
+    [k run];
     for (UIScrollView *s in resting) if (s.simTopSlack > 0) s.contentOffset = CGPointMake(s.contentOffset.x, -s.adjustedContentInset.top - s.simTopSlack);
     Layout();
   }];
-  [k end];
-  for (UIViewController *vc in screens) if (turns) [vc didRotateFromInterfaceOrientation:before];
+  gGeometryNow = 0;
   if (turns) [center postNotificationName:UIApplicationDidChangeStatusBarOrientationNotification object:gApp userInfo:@{UIApplicationStatusBarOrientationUserInfoKey : @(before)}];
   for (UIScene *s in gApp.connectedScenes) if ([s isKindOfClass:[UIWindowScene class]] && [s.delegate respondsToSelector:@selector(windowScene:didUpdateCoordinateSpace:interfaceOrientation:traitCollection:)])
     [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateCoordinateSpace:[[UIView alloc] initWithFrame:whole] interfaceOrientation:before traitCollection:traits];
@@ -641,6 +655,8 @@ static void Turn(SIMDevice d) {
   old->_was = before;
   for (UIScene *s in gApp.connectedScenes) if ([s isKindOfClass:[UIWindowScene class]] && [s.delegate respondsToSelector:@selector(windowScene:didUpdateEffectiveGeometry:)])
     [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateEffectiveGeometry:old];
+  for (UIViewController *vc in screens) if (turns) [vc didRotateFromInterfaceOrientation:before];
+  [k end];
 }
 static BOOL Allows(UIInterfaceOrientationMask m, BOOL sideways) { return (m & (sideways ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait)) != 0; }
 NSString *SIMHostTurn(SIMDevice d, BOOL byApp) {
@@ -649,8 +665,10 @@ NSString *SIMHostTurn(SIMDevice d, BOOL byApp) {
   if (byApp) { Turn(d); return nil; }
   BOOL changed = SIMHeldSideways() != sideways;
   gHeldSideways = sideways;
+  if (changed && sideways != Sideways(gDevice) && Allows(Allowed(), sideways)) gSceneNext = sideways ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait;  // the page will follow
   if (changed && UIDevice.currentDevice.isGeneratingDeviceOrientationNotifications)
     [NSNotificationCenter.defaultCenter postNotificationName:UIDeviceOrientationDidChangeNotification object:UIDevice.currentDevice];
+  gSceneNext = 0;
   if (!Allows(Allowed(), sideways)) return sideways ? @"this screen only runs upright, by UISupportedInterfaceOrientations in Info.plist or supportedInterfaceOrientations" : @"this screen only runs sideways, by UISupportedInterfaceOrientations in Info.plist or supportedInterfaceOrientations";
   Turn(d);
   return nil;

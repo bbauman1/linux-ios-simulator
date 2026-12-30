@@ -2,7 +2,7 @@ import SimObjC
 // The parts of UIKit that Swift sees differently from its headers.
 
 struct _Generated { var name: String; var type: AnyClass; var make: () -> AnyObject; var maker: String?; var entries: [_Entry] }
-struct _GeneratedProtocol { var name: String; var matches: (AnyClass) -> Bool; var entries: [_Entry] }
+struct _GeneratedProtocol { var name: String; var type: Any.Type; var matches: (AnyClass) -> Bool; var entries: [_Entry] }
 nonisolated(unsafe) let _generatedProtocols = _generatedProtocolList()
 func _free(_ f: @escaping @MainActor () -> AnyObject) -> () -> AnyObject { unsafeBitCast(f, to: (() -> AnyObject).self) }
 func _enum<E: RawRepresentable>(_: E.Type, _ v: E.RawValue) -> E where E.RawValue: BinaryInteger { E(rawValue: v) ?? E(rawValue: 0)! }

@@ -23,7 +23,7 @@ extension AttributeScopes {
     }
 }
 extension AttributeDynamicLookup {
-    public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.UIKitAttributes, T>) -> T { self[T.self] }
+    @_disfavoredOverload public subscript<T: AttributedStringKey>(dynamicMember keyPath: KeyPath<AttributeScopes.UIKitAttributes, T>) -> T { self[T.self] }
 }
 private typealias _U = AttributeScopes.UIKitAttributes
 private let _link = NSAttributedString.Key(rawValue: "NSLink")
@@ -57,7 +57,12 @@ func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
     c[AttributeScopes.FoundationAttributes.LanguageIdentifierAttribute.self] = d[.languageIdentifier] as? String
     return c
 }
-extension AttributeContainer { public init(_ attributes: [NSAttributedString.Key: Any]) { self = _container(attributes) } }
+extension AttributeContainer {
+    public init(_ attributes: [NSAttributedString.Key: Any]) { self = _container(attributes) }
+    /// Takes every attribute that UIKit knows, whichever scope is named.
+    public init<S: AttributeScope>(_ attributes: [NSAttributedString.Key: Any], including scope: KeyPath<AttributeScopes, S.Type>) throws { self = _container(attributes) }
+    public init<S: AttributeScope>(_ attributes: [NSAttributedString.Key: Any], including scope: S.Type) throws { self = _container(attributes) }
+}
 extension NSAttributedString.Key { public static let languageIdentifier = Self(rawValue: "NSLanguage") }
 // Foundation's AttributedStrings.swift looks these up when an app has UIKit.
 @_cdecl("tapsim_attributes_to_objc") public func _attributesToObjC(_ from: UnsafeRawPointer, _ to: UnsafeMutableRawPointer) {

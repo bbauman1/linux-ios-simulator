@@ -310,11 +310,6 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   if (i) { i->_hasValue = _hasValue; i->_value = _value; }
   return i;
 }
-+ (UIImage *)addImage { return [self systemImageNamed:@"plus.circle"]; }
-+ (UIImage *)removeImage { return [self systemImageNamed:@"minus.circle"]; }
-+ (UIImage *)checkmarkImage { return [self systemImageNamed:@"checkmark"]; }
-+ (UIImage *)strokedCheckmarkImage { return [self systemImageNamed:@"checkmark.circle"]; }
-+ (UIImage *)actionsImage { return [self systemImageNamed:@"ellipsis.circle"]; }
 + (UIImage *)systemImageNamed:(NSString *)n { return [self systemImageNamed:n withConfiguration:nil]; }
 // Drawn at the screen's scale at its final size.
 + (UIImage *)systemImageNamed:(NSString *)n compatibleWithTraitCollection:(UITraitCollection *)t { return [self systemImageNamed:n withConfiguration:nil]; }
@@ -385,6 +380,11 @@ static SimSymbolMatch Find(NSString *n, double size, NSInteger weight, NSInteger
 }
 #endif
 - (BOOL)isHighDynamicRange { return NO; }
++ (UIImage *)addImage { return [self systemImageNamed:@"plus.circle"]; }
++ (UIImage *)removeImage { return [self systemImageNamed:@"minus.circle"]; }
++ (UIImage *)actionsImage { return [self systemImageNamed:@"ellipsis.circle"]; }
++ (UIImage *)checkmarkImage { return [self systemImageNamed:@"checkmark"]; }
++ (UIImage *)strokedCheckmarkImage { return [self systemImageNamed:@"checkmark.circle"]; }
 - (UIImageConfiguration *)configuration { return _config; }
 - (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
   if (!_symbol) return self;

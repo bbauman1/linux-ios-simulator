@@ -40,6 +40,13 @@ public struct EnvironmentValues: CustomStringConvertible {
         get { object(type) }
         set { setObject(newValue) }
     }
+    func holdsSame(as other: EnvironmentValues) -> Bool {
+        guard id != other.id else { return true }
+        return values.count == other.values.count && values.allSatisfy { key, value in
+            func matches<T>(_ value: T) -> Bool { (other.values[key] as? T).map { valuesMatch(value, $0) } ?? false }
+            return _openExistential(value, do: matches)
+        }
+    }
     public var description: String { "EnvironmentValues(\(values.count) values)" }
 }
 
@@ -127,7 +134,38 @@ public struct OpenURLAction {
 }
 public struct DismissAction {
     let action: @MainActor () -> Void
+    var latest: LatestAction?
     @MainActor public func callAsFunction() { action() }
+}
+/// An action that is made anew with every update, for environment values that should stay the same meanwhile.
+final class LatestAction {
+    @MainActor var action: @MainActor () -> Void = {}
+    nonisolated init() {}
+    @MainActor func dismissal(_ action: @escaping @MainActor () -> Void) -> DismissAction {
+        self.action = action
+        return DismissAction(action: { self.action() }, latest: self)
+    }
+}
+/// Puts an action in the environment that stays the same there while the view that gives it runs again and gives a new one.
+struct SteadyAction<Action, Value>: ViewModifier {
+    @MainActor final class Latest {
+        var action: Action?
+        var value: Value?
+        nonisolated init() {}
+    }
+    let keyPath: WritableKeyPath<EnvironmentValues, Value?>, action: Action
+    /// Makes the value for the environment, which asks for the newest action whenever it is used.
+    let make: @MainActor (_ newest: @escaping @MainActor () -> Action) -> Value
+    @State private var latest = Latest()
+    @State private var newest = Latest()
+    func body(content: Content) -> some View {
+        newest.action = action
+        if latest.value == nil { latest.value = make { [newest] in newest.action! } }
+        return content.changeEnvironment(keyPath, by: ObjectIdentifier(latest)) { [value = latest.value] in $0 = value }
+    }
+}
+extension DismissAction: ViewValueComparable {
+    func isSameViewValue(as other: Any) -> Bool { latest != nil && (other as? Self)?.latest === latest }
 }
 
 /// Key types for the built-in environment values.
@@ -212,8 +250,10 @@ struct EnvironmentModifierView<Content: View>: View, PrimitiveView {
     /// Whether this modifier writes the same thing as an earlier one with this key and value.
     let isSame: (Any) -> Bool
     let apply: (inout EnvironmentValues) -> Void
-    nonisolated init(content: Content, key: AnyHashable, value: Any, isSame: @escaping (Any) -> Bool, apply: @escaping (inout EnvironmentValues) -> Void) {
-        (self.content, self.key, self.value, self.isSame, self.apply) = (content, key, value, isSame, apply)
+    /// Whether two environments agree on what this modifier writes, for one that only knows after it has written.
+    let agrees: ((EnvironmentValues, EnvironmentValues) -> Bool)?
+    nonisolated init(content: Content, key: AnyHashable, value: Any, isSame: @escaping (Any) -> Bool, apply: @escaping (inout EnvironmentValues) -> Void, agrees: ((EnvironmentValues, EnvironmentValues) -> Bool)? = nil) {
+        (self.content, self.key, self.value, self.isSame, self.apply, self.agrees) = (content, key, value, isSame, apply, agrees)
     }
     func makeNode(_ context: NodeContext) -> Node { EnvironmentNode<Content>(context) }
 }
@@ -234,6 +274,7 @@ final class EnvironmentNode<Content: View>: Node {
         if derived == nil || env.id != oldID || !isSame {
             var next = env
             new.apply(&next)
+            if let derived, env.id == oldID, old?.key == new.key, new.agrees?(derived, next) == true { return new.content }
             derived = next
         }
         return new.content
@@ -254,6 +295,16 @@ extension View {
     }
     nonisolated public func transformEnvironment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, transform: @escaping (inout V) -> Void) -> some View {
         EnvironmentModifierView(content: self, key: keyPath, value: 0, isSame: { _ in false },
+                                apply: { transform(&$0[keyPath: keyPath]) }, agrees: { a, b in
+                                    let (a, b) = (a[keyPath: keyPath], b[keyPath: keyPath])
+                                    if let a = a as? EnvironmentValues, let b = b as? EnvironmentValues { return a.holdsSame(as: b) }
+                                    return valuesMatch(a, b)
+                                })
+    }
+    /// For a change that depends on nothing but `value` and what was there. While both stay the same, nothing inside updates.
+    /// Styles need this, because what they become in the environment are closures, which can't be compared.
+    nonisolated func changeEnvironment<V, W>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, by value: W, transform: @escaping (inout V) -> Void) -> some View {
+        EnvironmentModifierView(content: self, key: keyPath, value: value, isSame: { ($0 as? W).map { valuesMatch($0, value) } ?? false },
                                 apply: { transform(&$0[keyPath: keyPath]) })
     }
     nonisolated public func font(_ font: Font?) -> some View { environment(\.font, font) }

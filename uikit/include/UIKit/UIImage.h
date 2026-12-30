@@ -45,8 +45,6 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 + (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle variableValue:(double)value withConfiguration:(nullable UIImageConfiguration *)configuration;
 + (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
 /// Open artwork under SF Symbols names. A name without artwork gives a dashed box and a log line, not nil.
-/// The standard icons: a plus and a minus in a circle, a tick, a tick in a circle and an ellipsis in a circle.
-@property(class, nonatomic, readonly, strong) UIImage *addImage, *removeImage, *checkmarkImage, *strokedCheckmarkImage, *actionsImage;
 + (nullable UIImage *)systemImageNamed:(NSString *)name;
 + (nullable UIImage *)systemImageNamed:(NSString *)name withConfiguration:(nullable UIImageConfiguration *)configuration;
 + (nullable UIImage *)systemImageNamed:(NSString *)name compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
@@ -55,6 +53,9 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (nullable UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)configuration;
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)configuration;
 @property(nonatomic, readonly, getter=isSymbolImage) BOOL symbolImage;
+/// Pictures that the system has ready
+@property(class, nonatomic, readonly) UIImage *addImage NS_SWIFT_NAME(add), *removeImage NS_SWIFT_NAME(remove), *actionsImage NS_SWIFT_NAME(actions),
+    *checkmarkImage NS_SWIFT_NAME(checkmark), *strokedCheckmarkImage NS_SWIFT_NAME(strokedCheckmark);
 /// NO: pictures are drawn in the standard range here.
 @property(nonatomic, readonly) BOOL isHighDynamicRange;
 @property(nullable, nonatomic, readonly) __kindof UIImageConfiguration *configuration;

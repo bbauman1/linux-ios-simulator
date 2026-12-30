@@ -6,7 +6,7 @@ struct GridCell {
     var span = 1, anchor: UnitPoint?, column: HorizontalAlignment?, unsized: Axis.Set = []
 }
 private struct GridCellKey: LayoutValueKey { static var defaultValue: GridCell { GridCell() } }
-extension ItemTraits { fileprivate var grid: GridCell { get { layoutValues[ObjectIdentifier(GridCellKey.self)] as? GridCell ?? GridCell() } set { layoutValues[ObjectIdentifier(GridCellKey.self)] = newValue } } }
+extension ItemTraits { fileprivate var grid: GridCell { get { self.layoutValues[ObjectIdentifier(GridCellKey.self)] as? GridCell ?? GridCell() } set { self.layoutValues[ObjectIdentifier(GridCellKey.self)] = newValue } } }
 
 /// Rows and columns that line up. Every column is as wide as its widest cell.
 public struct Grid<Content: View>: View {
