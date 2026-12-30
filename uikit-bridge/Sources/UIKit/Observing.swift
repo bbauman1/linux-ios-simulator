@@ -41,7 +41,7 @@ private func watch<O: _SIMObject, Value>(_ o: O, _ keyPath: KeyPath<O, Value>, _
     return watchers.add { [weak o] in
         guard let o else { return }
         let now = o[keyPath: keyPath], old = last
-        guard !same(now, old) else { return }
+        guard !_same(now, old) else { return }
         last = now
         changeHandler(o, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
     }
