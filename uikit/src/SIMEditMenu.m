@@ -444,6 +444,18 @@ UIColor *SIMSelectionColor(UIView *v) {
 @implementation UIEditMenuConfiguration
 + (instancetype)configurationWithIdentifier:(id<NSCopying>)i sourcePoint:(CGPoint)p { UIEditMenuConfiguration *c = [self new]; c->_identifier = i ? [(id)i copy] : NSUUID.UUID; c->_sourcePoint = p; return c; }
 @end
+@interface SIMEditMenuAnimator : NSObject <UIEditMenuInteractionAnimating>
+@end
+@implementation SIMEditMenuAnimator { NSMutableArray<void (^)(void)> *_during, *_after; }
+- (instancetype)init { if ((self = [super init])) _during = [NSMutableArray new], _after = [NSMutableArray new]; return self; }
+- (void)addAnimations:(void (^)(void))a { [_during addObject:[a copy]]; }
+- (void)addCompletion:(void (^)(void))c { [_after addObject:[c copy]]; }
+- (void)run {
+  NSArray<void (^)(void)> *during = _during, *after = _after;
+  if (!during.count && !after.count) return;
+  [UIView animateWithDuration:0.2 animations:^{ for (void (^a)(void) in during) a(); } completion:^(BOOL done) { for (void (^c)(void) in after) c(); }];
+}
+@end
 @implementation UIEditMenuInteraction { __weak SIMEditMenu *_menu; UIEditMenuConfiguration *_shown; }
 @synthesize view = _view;
 - (instancetype)initWithDelegate:(id<UIEditMenuInteractionDelegate>)d { if ((self = [super init])) _delegate = d; return self; }
@@ -464,7 +476,20 @@ UIColor *SIMSelectionColor(UIView *v) {
     UIMenu *m = [_delegate editMenuInteraction:self menuForConfiguration:c suggestedActions:suggested];
     if (m) suggested = m.children;
   }
-  _menu = [SIMEditMenu showElements:suggested at:self.simTarget in:v arrow:c.preferredArrowDirection closed:nil];
+  if ([_delegate respondsToSelector:@selector(editMenuInteraction:willPresentMenuForConfiguration:animator:)]) {
+    SIMEditMenuAnimator *a = [SIMEditMenuAnimator new];
+    [_delegate editMenuInteraction:self willPresentMenuForConfiguration:c animator:a];
+    [a run];
+  }
+  __weak UIEditMenuInteraction *weakSelf = self;
+  _menu = [SIMEditMenu showElements:suggested at:self.simTarget in:v arrow:c.preferredArrowDirection closed:^{
+    UIEditMenuInteraction *me = weakSelf;
+    id<UIEditMenuInteractionDelegate> d = me.delegate;
+    if (![d respondsToSelector:@selector(editMenuInteraction:willDismissMenuForConfiguration:animator:)]) return;
+    SIMEditMenuAnimator *a = [SIMEditMenuAnimator new];
+    [d editMenuInteraction:me willDismissMenuForConfiguration:c animator:a];
+    [a run];
+  }];
 }
 - (void)dismissMenu { [_menu close]; _menu = nil; }
 - (void)reloadVisibleMenu { if (_menu) [self presentEditMenuWithConfiguration:_shown]; }

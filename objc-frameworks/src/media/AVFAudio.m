@@ -8,6 +8,7 @@ enum { kUnsupportedFile = 1954115647, kNoFile = 2003334207, kBadFormat = 1718449
 
 // MARK: Formats
 @implementation AVAudioFormat { AudioStreamBasicDescription _d; }
+- (instancetype)initWithCMAudioFormatDescription:(CMAudioFormatDescriptionRef)f { return [self initWithStreamDescription:CMAudioFormatDescriptionGetStreamBasicDescription(f)]; }
 static UInt32 Bytes(AVAudioCommonFormat f) { return f == AVAudioPCMFormatInt16 ? 2 : f == AVAudioPCMFormatFloat64 ? 8 : 4; }
 - (instancetype)initWithCommonFormat:(AVAudioCommonFormat)f sampleRate:(double)r channels:(AVAudioChannelCount)n interleaved:(BOOL)i {
   if (!(self = [super init]) || f == AVAudioOtherFormat || f > AVAudioPCMFormatInt32 || !n || r <= 0) return nil;
@@ -90,6 +91,7 @@ static UInt32 Bytes(AVAudioCommonFormat f) { return f == AVAudioPCMFormatInt16 ?
 - (int32_t *const *)int32ChannelData { return self.format.commonFormat == AVAudioPCMFormatInt32 ? (int32_t *const *)_channels : NULL; }
 @end
 @implementation AVAudioCompressedBuffer
+- (AudioStreamPacketDescription *)packetDescriptions { return NULL; }
 - (instancetype)initWithFormat:(AVAudioFormat *)f packetCapacity:(AVAudioPacketCount)n maximumPacketSize:(NSInteger)size {
   if (self = [super initWithFormat:f buffers:1 channels:f.channelCount bytes:n * size]) _packetCapacity = n, _maximumPacketSize = size, _byteCapacity = (uint32_t)(n * size), self.byteLength = 0;
   return self;
@@ -123,6 +125,7 @@ static void Put(AVAudioPCMBuffer *b, UInt32 c, UInt32 i, float v) {
   double _at;               // where the next output frame lies in them
   BOOL _ended;
 }
+- (NSInteger)maximumOutputPacketSize { return _outputFormat.streamDescription->mBytesPerPacket; }
 - (instancetype)initFromFormat:(AVAudioFormat *)a toFormat:(AVAudioFormat *)b {
   if (!(self = [super init]) || !a.commonFormat || !b.commonFormat) return nil;
   _inputFormat = a; _outputFormat = b; _sampleRateConverterQuality = 64;

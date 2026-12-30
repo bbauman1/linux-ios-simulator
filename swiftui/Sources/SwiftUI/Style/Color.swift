@@ -254,6 +254,8 @@ extension Color.Resolved: PaintableStyle { func paint(in env: EnvironmentValues)
 
 public struct AnyShapeStyle: PaintableStyle {
     let style: any ShapeStyle
+    /// Set by a container for its texts, such as a list header. Buttons inside keep their tint.
+    var isContainers = false
     public init<S: ShapeStyle>(_ style: S) { self.style = (style as? AnyShapeStyle)?.style ?? style }
     func paint(in env: EnvironmentValues) -> Paint {
         func open<S: ShapeStyle>(_ style: S) -> Paint {
@@ -265,6 +267,7 @@ public struct AnyShapeStyle: PaintableStyle {
 }
 extension AnyShapeStyle: ViewValueComparable {
     func isSameViewValue(as other: Any) -> Bool {
+        if (other as? AnyShapeStyle)?.isContainers != isContainers { return false }
         func open<S: ShapeStyle>(_ mine: S) -> Bool { ((other as? AnyShapeStyle)?.style as? S).map { valuesMatch(mine, $0) } ?? false }
         return open(style)
     }
@@ -308,22 +311,44 @@ struct LeveledStyles: PaintableStyle, ViewValueComparable {
         return zip(styles, other.styles).allSatisfy { $0.isSameViewValue(as: $1) }
     }
 }
+/// The label of a disabled button. What the label itself draws in `.secondary` stays the usual gray.
+struct DisabledLabelStyle: PaintableStyle {
+    func paint(in env: EnvironmentValues) -> Paint { .color(Color.tertiary.resolve(in: env)) }
+}
 extension AnyShapeStyle {
     /// Nil where the system's label colors apply.
     func level(_ level: Int) -> AnyShapeStyle? {
-        if style is HierarchicalShapeStyle || (style as? Color) == .primary { return nil }
+        if style is HierarchicalShapeStyle || (style as? Color) == .primary || style is DisabledLabelStyle && level > 0 { return nil }
         if let leveled = style as? LeveledStyles, level < leveled.styles.count { return leveled.styles[level] }
         return level == 0 ? self : AnyShapeStyle(_LevelShapeStyle(base: self, level: level))
     }
 }
 extension EnvironmentValues {
-    /// The colors for the layers of a symbol, front first. Empty for a single color.
-    func symbolLayers(_ mode: SymbolRenderingMode?) -> [Paint] {
-        let style = foregroundStyle?.style, paint = ForegroundStyle().paint(in: self)
-        if let leveled = style as? LeveledStyles, mode ?? symbolRenderingMode ?? .palette == .palette { return leveled.styles.map { $0.paint(in: self) } }
-        guard let mode = mode ?? symbolRenderingMode, mode == .hierarchical || mode == .palette else { return [] }
-        return [paint, paint.opacity(0.5), paint.opacity(0.25)]
+    /// The colors for the layers of a symbol, front first. Empty for a single color. Measured on iOS 27.2 with test app 18.
+    func symbolLayers(_ mode: SymbolRenderingMode?, _ name: String) -> [Paint] {
+        let style = foregroundStyle?.style, paint = ForegroundStyle().paint(in: self), mode = mode ?? symbolRenderingMode
+        // A filled shape is the third layer, even where there are only two. A badge is in front of the rest, but our icons have it
+        // in the same layer, which takes the color of the larger part.
+        let isFilled = [".circle.fill", ".square.fill", ".rectangle.fill"].contains(where: name.hasSuffix), hasBadge = !isFilled && name.contains(".badge")
+        func layers(_ colors: [Paint]) -> [Paint] { hasBadge ? [colors[min(1, colors.count - 1)]] : [colors[0], colors[min(isFilled ? 2 : 1, colors.count - 1)]] }
+        if let leveled = style as? LeveledStyles, mode ?? .palette == .palette { return layers(leveled.styles.map { $0.paint(in: self) }) }
+        switch mode {
+        case .hierarchical?: return layers([paint, paint.opacity(0.5), paint.opacity(0.25)])
+        case .palette?: return [paint, paint]
+        case .multicolor?:
+            guard let own = Self.symbolColors.first(where: { name == $0.key || name.hasPrefix($0.key + ".") })?.value, !hasBadge, !name.contains(".slash") else {
+                return isFilled ? [.color(Color.white.resolve(in: self)), paint] : []
+            }
+            let color = Paint.color(own.resolve(in: self))
+            return isFilled ? [.color(Color.white.resolve(in: self)), color] : [color, color]
+        default: return []
+        }
     }
+    /// The symbols with colors of their own. `star.circle.fill`, `xmark.circle.fill` and `plus.circle` are measured, the others from memory.
+    private static let symbolColors: [String: Color] = [
+        "star.fill": .yellow, "star.circle": .yellow, "xmark.circle": .red, "minus.circle": .red, "plus.circle": .green, "checkmark.circle": .green,
+        "heart.fill": .red, "heart.circle": .red, "exclamationmark.triangle.fill": .yellow, "trash": .red, "xmark.octagon.fill": .red,
+    ]
 }
 /// The gray of controls, which lets a little of the background through.
 public struct FillShapeStyle: PaintableStyle {

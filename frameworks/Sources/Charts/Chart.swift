@@ -367,8 +367,17 @@ private struct PlotView: View {
     let base = view.accessibilityElement().accessibilityLabel(label).accessibilityValue(value).accessibilityHidden(mark.isHidden)
     return mark.identifier.map { AnyView(base.accessibilityIdentifier($0)) } ?? AnyView(base)
   }
-  private func effects(_ mark: _ChartMark, _ rect: CGRect, _ view: some View) -> AnyView {
+  private func effects(_ mark: _ChartMark, _ size: CGSize, _ rect: CGRect, _ view: some View) -> AnyView {
     var result = AnyView(view)
+    for marks in mark.masks {
+      // The mask has the scales of the whole chart.
+      var model = model
+      model.marks = ChartModel(marks, model.options).marks
+      let items = PlotView(model: model, xParts: [], yParts: []).items(size)
+      result = AnyView(result.mask(alignment: .topLeading) {
+        ZStack(alignment: .topLeading) { ForEach(items) { item in item.view.frame(width: item.rect.width, height: item.rect.height).offset(x: item.rect.minX - rect.minX, y: item.rect.minY - rect.minY) } }.frame(width: rect.width, height: rect.height, alignment: .topLeading)
+      })
+    }
     if let clip = mark.clip { result = AnyView(result.clipShape(PathShape(make: clip))) }
     if mark.blur > 0 { result = AnyView(result.blur(radius: mark.blur)) }
     if let shadow = mark.shadow { result = AnyView(result.shadow(color: shadow.0, radius: shadow.1, x: shadow.2, y: shadow.3)) }
@@ -402,16 +411,16 @@ private struct PlotView: View {
         let shape = SectorShape(start: placed.turn.0, end: placed.turn.1, inner: mark.innerRadius, outer: mark.outerRadius, inset: mark.angularInset, corner: mark.corners?.topLeading ?? 0)
         let view = shape.fill(model.style(of: mark)).accessibilityHidden(true), box = shape.path(in: CGRect(origin: .zero, size: size)).boundingRect
         let spoken = described(mark, Color.clear.frame(width: box.width, height: box.height).allowsHitTesting(false)).offset(x: box.minX, y: box.minY)
-        result.append(.init(id: mark.id, zIndex: mark.zIndex, rect: CGRect(origin: .zero, size: size), mark: mark, view: effects(mark, .zero, view.contentShape(shape).overlay(alignment: .topLeading) { spoken })))
+        result.append(.init(id: mark.id, zIndex: mark.zIndex, rect: CGRect(origin: .zero, size: size), mark: mark, view: effects(mark, size, .zero, view.contentShape(shape).overlay(alignment: .topLeading) { spoken })))
       case .bar, .rectangle:
         guard let rect = model.rect(placed, in: size) else { continue }
         let radii = mark.kind == .bar ? Self.corners(placed, rect, isReversed: (placed.isHorizontal ? placed.x : placed.y).map { ($0.1.number ?? 0) < ($0.0.number ?? 0) } ?? false) : mark.corners ?? .init()
         let shape = UnevenRoundedRectangle(cornerRadii: radii, style: mark.corners == nil ? .circular : .continuous)
-        result.append(.init(id: mark.id, zIndex: mark.zIndex, rect: rect, mark: mark, view: effects(mark, rect, described(mark, shape.fill(model.style(of: mark))))))
+        result.append(.init(id: mark.id, zIndex: mark.zIndex, rect: rect, mark: mark, view: effects(mark, size, rect, described(mark, shape.fill(model.style(of: mark))))))
       case .rule:
         guard let rect = model.rect(placed, in: size) else { continue }
         let isUpright = rect.width < 0.01, stroke = model.stroke(of: mark, width: 1)
-        result.append(.init(id: mark.id, zIndex: mark.zIndex, rect: rect, mark: mark, view: effects(mark, rect, described(mark, RuleShape(isUpright: isUpright).stroke(model.style(of: mark), style: stroke)))))
+        result.append(.init(id: mark.id, zIndex: mark.zIndex, rect: rect, mark: mark, view: effects(mark, size, rect, described(mark, RuleShape(isUpright: isUpright).stroke(model.style(of: mark), style: stroke)))))
       case .point:
         if let item = symbol(placed, size, id: mark.id, isPoint: true) { result.append(item) }
       }
@@ -425,7 +434,7 @@ private struct PlotView: View {
     case .shape(let shape): view = AnyView(shape.fill(model.style(of: mark)))
     case .view(let own): view = AnyView(own.fixedSize())
     }
-    return .init(id: id, zIndex: mark.zIndex, rect: rect, mark: mark, view: effects(mark, rect, isPoint ? described(mark, view) : AnyView(view.accessibilityHidden(true))))
+    return .init(id: id, zIndex: mark.zIndex, rect: rect, mark: mark, view: effects(mark, size, rect, isPoint ? described(mark, view) : AnyView(view.accessibilityHidden(true))))
   }
   private func series(_ members: [ChartModel.Placed], _ key: SeriesKey, _ size: CGSize) -> [Item] {
     let found = members.compactMap { placed in model.point(placed, in: size).map { (placed, $0) } }
@@ -447,7 +456,7 @@ private struct PlotView: View {
       }
     }.compositingGroup())
     let name = first.label ?? (first.series ?? first.styleBy).map { AxisText.text($0.value, nil) } ?? first.y?.label ?? Text(verbatim: "")
-    var items = [Item(id: AnyHashable(key), zIndex: first.zIndex, rect: rect, mark: first, view: effects(first, rect, view.accessibilityHidden(true)))]
+    var items = [Item(id: AnyHashable(key), zIndex: first.zIndex, rect: rect, mark: first, view: effects(first, size, rect, view.accessibilityHidden(true)))]
     if !key.isArea { for (placed, _) in found where placed.mark.symbol != nil { if let item = symbol(placed, size, id: AnyHashable([AnyHashable("symbol"), placed.mark.id]), isPoint: false) { items.append(item) } } }
     return items
   }

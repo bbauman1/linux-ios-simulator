@@ -116,14 +116,18 @@ private struct GlassButtonBody: View {
         let tint = isProminent ? (isEnabled ? Color(environment.prominentTint ?? environment.tintColor) : off) : isEnabled ? glass.tint : nil
         // With a tint, the label of plain glass has its colour, and lets the light behind through.
         let hasTintedLabel = isEnabled && !isProminent && !isInBar && environment.tint != nil
-        configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isEnabled: hasTintedLabel)
-            .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
+        configuration.label.fontWeight(isInBar && isProminent ? .semibold : nil).glassBlend(isLabel: !isEnabled, isEnabled: hasTintedLabel || !isEnabled)
+            .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
-            .glassEffect((isInBar && glass == .regular ? .bar : glass).tint(tint), in: shape)
+            .modifier(ButtonGlass(glass: (isInBar && glass == .regular ? .bar : glass).tint(tint), shape: shape, isLeftToBar: isInBar && environment.leavesGlassToBar))
             .opacity(configuration.isPressed ? 0.8 : 1)
             .trait { $0.drawsOwnGlass = true }
     }
+}
+private struct ButtonGlass: ViewModifier {
+    let glass: Glass, shape: ButtonBorderShape, isLeftToBar: Bool
+    func body(content: Content) -> some View { if isLeftToBar { content.trait { $0.barGlass = glass } } else { content.glassEffect(glass, in: shape) } }
 }
 extension EnvironmentValues {
     var tintColor: Color.Resolved { if case .color(let c) = TintShapeStyle().paint(in: self) { return c } else { return Color.accentColor.resolve(in: self) } }
@@ -465,14 +469,14 @@ struct GlassTabBar: View {
     /// The search tab, if it has its own button.
     private var searchButton: Int? { edge.activatesSearch ? labels.firstIndex(where: \.isSearch) : nil }
     private func searchIcon(_ index: Int, isShown: Bool) -> some View {
-        ZStack { labels[index].label }.environment(\.isTabLabel, true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).font(.system(size: 18, weight: .medium)).imageScale(.large)
+        TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
             .foregroundStyle(Color.primary).opacity(isShown ? 1 : 0)
     }
     private var hasSmallSearch: Bool { labels.indices.contains { labels[$0].isSearch && $0 != current } }
     /// What is left of a tab in the small bar.
     @ViewBuilder private func circle(_ index: Int, isSelected: Bool, isSmall: Bool, hasGlass: Bool, action: @escaping @MainActor () -> Void) -> some View {
         if labels.indices.contains(index) {
-            ZStack { labels[index].label }.environment(\.isTabLabel, true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).font(.system(size: 18, weight: isSelected ? .semibold : .medium)).imageScale(.large)
+            TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).fontWeight(isSelected ? .semibold : nil)
                 .blur(radius: isSmall ? 0 : 8).opacity(isSmall ? 1 : 0)
                 .glassBlend(isEnabled: isSelected).foregroundStyle(isSelected ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
                 .frame(width: Self.small, height: Self.small).contentShape(Circle())

@@ -52,7 +52,7 @@ for another compiler.
 | GameplayKit | Random sources and distributions, state machines, minmax and Monte Carlo opponents, graphs with path finding, entities and components | Agents, obstacle graphs, rule systems, decision trees, noise. A seed gives the same numbers in every run, but not Apple's |
 | CloudKit | Containers, records, assets, zones, queries, changes with tokens, the operations, conflicts and partial errors, on a store in a file. See `SIM_ICLOUD` below | Sharing, `CKSyncEngine`, pushes for subscriptions, syncing between machines, searching a record's text (`self CONTAINS`), distances in queries |
 | MultipeerConnectivity | Apps on one machine find each other, connect in groups, and send messages and files. `MCBrowserViewController` and `MCAdvertiserAssistant` | Streams between peers, encryption, certificates, other machines |
-| CoreML | `MLMultiArray`, feature values and providers | Models: loading one throws. `VNCoreMLRequest` in Vision is there in name |
+| CoreML | `MLMultiArray`, feature values and providers. Models made of linear and logistic regressions, trees, scalers, encoders and pipelines run | Neural networks and models that take pictures: loading one throws. `VNCoreMLRequest` in Vision is there in name |
 | TipKit | Tips with rules, parameters and events, how often and how long they show, what a store on disk remembers, `TipView`, `.popoverTip`, `TipGroup`, `TipUIPopoverViewController`, `TipUIView` | Sharing between devices. `MiniTipViewStyle`'s look is from memory |
 | ActivityKit | Starting, changing and ending Live Activities, their updates | Showing them, pushes |
 | CallKit | Providers, transactions, call observers and the audio session's turns | The system's call screen: nothing rings, the app answers from its own screen |
@@ -69,7 +69,7 @@ for another compiler.
 | Accelerate | The common vector arithmetic of vDSP, box and tent blur, channel order and half floats of vImage. Plain loops, not tuned for speed | Everything else: FFT, BLAS, vForce, image scaling and conversion |
 | MusicKit | Songs, albums, artists, playlists and the rest from the JSON of Apple Music's API, `with(_:)`, search, suggestions, charts, recommendations, recently played and lookups with the app's own developer token, `ArtworkImage`. Access is denied and there is no subscription; `SIM_MUSIC=authorized` turns both on | Sound: a player keeps its queue, state and time, silently. The library is empty, filters are ignored |
 | CoreLocation | The device is at `SIM_LOCATION=<latitude>,<longitude>` until `tapsim set_location` moves it; without a place, access is denied when the app asks. Entering and leaving round regions. Distances follow the shape of the Earth | Finding addresses and places, headings, beacons, speed and course |
-| MapKit | `MKMapView` with annotations, shapes, selection and panning; SwiftUI's `Map`, `Marker`, `Annotation`, shapes and camera positions, and the forms before iOS 17; map points and regions. Built with UIKit, by `scripts/build-overlays.sh` | Map pictures: lines of latitude and longitude show instead. Searches, directions and Look Around answer as without a network. Clusters, pinching, turning, tiles, the compass and the scale |
+| MapKit | Real maps, drawn here from open data in light, dark, muted, satellite-like and tilted styles, see [below](#maps). `MKMapView` with annotations, clusters, callouts, dragging, shapes, geodesic lines, gradients, tile overlays, gestures, cameras, limits, tracking, compass and scale; `MKMapSnapshotter`; `MKGeoJSONDecoder`; SwiftUI's `Map` with markers, shapes, camera positions, styles, controls and scopes, and the forms before iOS 17. Built with UIKit, by `scripts/build-overlays.sh` | Satellite pictures (plain colors show instead), Look Around, traffic. Searches and directions answer as without a network. Tapping places that the map itself shows. SwiftUI's `Map` tilts with its button but not with two fingers |
 | simd | Vectors, matrices and quaternions of `Float` and `Double` | Half precision, noise and packed types |
 | CoreHaptics | Says that the device has no haptics, as the iOS simulator does; making an engine throws | Playing anything |
 | CoreImage | About 70 filters: blurs, color, blending, compositing, gradients, scaling, area averages, Lab difference, QR codes; an app's own `CIImageProcessorKernel`; the typed names of `CIFilterBuiltins`, `CIContext`. `CIDetector` reads QR codes. Drawn on the processor | The other filters, kernels in Metal or Core Image's language, detectors of other things, raw photos. The photo effects (`CIPhotoEffect…`) only resemble Apple's |
@@ -121,6 +121,16 @@ for another compiler.
 - **Keychain.** Items are in `Library/Keychains/simulator-keychain.plist` in the app's home folder. The file is not encrypted.
   Access groups and accessibility are stored and matched, but never cause a refusal.
 - **Trust.** The authorities are the ones in this machine's `/etc/ssl/certs`, or in the file that `SSL_CERT_FILE` names.
+<a id="maps"></a>
+- **Maps.** A map of the world with countries, main roads and 34,000 cities is built in and needs no network. From about the scale of a
+  county on, detail comes from open map servers. The server sees which tiles, squares of the map, are asked for, and your IP address. It never sees the app's
+  name, its pins or its shapes. Tiles are kept in `~/.cache/tapsim/maps` for 30 days, up to 500 MB. `SIM_MAPS` chooses the source:
+  - not set: [OpenFreeMap](https://openfreemap.org), or [Overture Maps](https://overturemaps.org) where that can't be reached. Overture publishes its tiles for looking at its data, not for heavy use, so set a source of your own for that.
+  - `openfreemap` or `overture`: only that one.
+  - `none`: only the built-in map, and no requests. `SIM_NETWORK=none` does the same.
+  - `https://…`: your own server, as a TileJSON, an address with `{z}`, `{x}` and `{y}`, or a `.pmtiles` file. It must send vector tiles in the
+    OpenMapTiles or Protomaps layout. Keys go into the address.
+  - `/path/city.pmtiles`, or `file:///path/{z}/{x}/{y}.pbf`: files on this machine.
 - **Network state.** `SIM_NETWORK=none`, `wifi`, `cellular` or `ethernet` makes an app see that kind of connection. It does not
   block traffic.
 - **Dynamic types.** The identifier of a type for an unknown extension looks different from the one an iPhone makes.

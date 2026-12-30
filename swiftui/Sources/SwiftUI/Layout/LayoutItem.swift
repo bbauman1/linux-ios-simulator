@@ -9,6 +9,11 @@ struct ItemTraits {
     var layoutPriority = 0.0
     var zIndex = 0.0
     var isSpacer = false
+    /// The ends of a stack that a spacer takes up. Like the spacer itself, they need no gap to their neighbours.
+    var spacerEdges: Edge.Set = []
+    var isImage = false
+    /// Set for the page of a tab: hides and shows it.
+    var visibility: VisibilityScope?
     /// Set for text: its extra space between lines, which also separates stacked texts.
     var textLeading: CGFloat?
     var tag: AnyHashable?
@@ -17,6 +22,8 @@ struct ItemTraits {
     var container = ContainerValues()
     /// In a bar, it does not share the glass of its neighbours.
     var drawsOwnGlass = false
+    /// The glass that a button wants from the bar that it is in.
+    var barGlass: Glass?
     /// In a bar, the buttons before and after it are on separate pieces of glass.
     var splitsBarGlass = false
     /// Something to press, unlike plain text, which gets tighter glass in a bar.

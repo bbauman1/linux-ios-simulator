@@ -52,6 +52,24 @@ UIKIT_EXTERN UIGuidedAccessRestrictionState UIGuidedAccessRestrictionStateForIde
 @property(nonatomic) BOOL automaticallyPlacesContentView;
 @end
 
+/// Marks views that lie over the edge of a scroll view, for the soft edge of the iOS 27 look. Kept, without an effect of its own.
+@interface UIScrollEdgeElementContainerInteraction : NSObject <UIInteraction>
+@property(nullable, nonatomic, weak) UIScrollView *scrollView;
+@property(nonatomic) UIRectEdge edge;
+@end
+
+/// Selects with a pointer that is dragged across items. The simulator has fingers only, so it never begins.
+typedef NS_ENUM(NSInteger, UIBandSelectionInteractionState) { UIBandSelectionInteractionStatePossible, UIBandSelectionInteractionStateBegan, UIBandSelectionInteractionStateSelecting, UIBandSelectionInteractionStateEnded };
+@interface UIBandSelectionInteraction : NSObject <UIInteraction>
+- (instancetype)initWithSelectionHandler:(void (^)(UIBandSelectionInteraction *interaction))selectionHandler NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
+@property(nonatomic, getter=isEnabled) BOOL enabled;
+@property(nonatomic, readonly) UIBandSelectionInteractionState state;
+@property(nonatomic, readonly) CGRect selectionRect;
+@property(nonatomic, readonly) UIKeyModifierFlags initialModifierFlags;
+@property(nullable, nonatomic, copy) BOOL (^shouldBeginHandler)(UIBandSelectionInteraction *interaction, CGPoint point);
+@end
+
 /// Lists the files that apps share, like the document picker. Creating a document calls the delegate.
 @class UIDocumentBrowserViewController;
 typedef NS_ENUM(NSUInteger, UIDocumentBrowserImportMode) { UIDocumentBrowserImportModeNone, UIDocumentBrowserImportModeCopy, UIDocumentBrowserImportModeMove };

@@ -55,9 +55,13 @@ typedef NS_OPTIONS(NSUInteger, CACornerMask) {
 
 typedef NS_OPTIONS(unsigned int, CAEdgeAntialiasingMask) { kCALayerLeftEdge = 1U << 0, kCALayerRightEdge = 1U << 1, kCALayerBottomEdge = 1U << 2, kCALayerTopEdge = 1U << 3 };
 typedef NSString *CALayerContentsFilter NS_TYPED_ENUM;
-CG_EXTERN CALayerContentsFilter const kCAFilterNearest, kCAFilterLinear, kCAFilterTrilinear;
+CG_EXTERN CALayerContentsFilter const kCAFilterNearest NS_SWIFT_NAME(CALayerContentsFilter.nearest);
+CG_EXTERN CALayerContentsFilter const kCAFilterLinear NS_SWIFT_NAME(CALayerContentsFilter.linear);
+CG_EXTERN CALayerContentsFilter const kCAFilterTrilinear NS_SWIFT_NAME(CALayerContentsFilter.trilinear);
 typedef NSString *CALayerContentsFormat NS_TYPED_ENUM;
-CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint, kCAContentsFormatRGBA16Float, kCAContentsFormatGray8Uint;
+CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint NS_SWIFT_NAME(CALayerContentsFormat.RGBA8Uint);
+CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA16Float NS_SWIFT_NAME(CALayerContentsFormat.RGBA16Float);
+CG_EXTERN CALayerContentsFormat const kCAContentsFormatGray8Uint NS_SWIFT_NAME(CALayerContentsFormat.gray8Uint);
 @interface CALayer : NSObject <CAMediaTiming>
 + (instancetype)layer;
 - (instancetype)init;
@@ -123,6 +127,7 @@ CG_EXTERN CALayerContentsFormat const kCAContentsFormatRGBA8Uint, kCAContentsFor
 - (void)insertSublayer:(CALayer *)layer atIndex:(unsigned)idx;
 - (void)insertSublayer:(CALayer *)layer below:(nullable CALayer *)sibling;
 - (void)insertSublayer:(CALayer *)layer above:(nullable CALayer *)sibling;
+- (void)replaceSublayer:(CALayer *)oldLayer with:(CALayer *)newLayer;
 - (void)removeFromSuperlayer;
 
 - (CGPoint)convertPoint:(CGPoint)p fromLayer:(nullable CALayer *)l;
@@ -156,7 +161,7 @@ CG_EXTERN NSString *const kCAOnOrderIn, *const kCAOnOrderOut, *const kCATransiti
 + (nullable id)defaultValueForKey:(NSString *)key;
 /// For subclasses: whether a change of this property needs a new picture. NO here, and only asked by apps so far.
 + (BOOL)needsDisplayForKey:(NSString *)key;
-/// Of the filters made with CAFilter, blurs and colour matrices are drawn. The rest are kept.
+/// Of the filters made with CAFilter, gaussianBlur, colorMatrix, colorSaturate, colorInvert and luminanceToAlpha are drawn. The rest are kept.
 @property(nullable, nonatomic, copy) NSArray *filters;
 /// Kept, but not drawn.
 @property(nullable, nonatomic, copy) NSArray *backgroundFilters;
@@ -229,6 +234,17 @@ CG_EXTERN CAScrollLayerScrollMode const kCAScrollBoth NS_SWIFT_NAME(CAScrollLaye
 @property(nonatomic, copy, nullable) NSArray<NSNumber *> *locations;
 @property(nonatomic) CGPoint startPoint, endPoint;
 @property(nonatomic, copy) CAGradientLayerType type;
+@end
+
+/// Shows its sublayers several times, each copy changed a little from the one before.
+@interface CAReplicatorLayer : CALayer
+@property(nonatomic) NSInteger instanceCount;
+@property(nonatomic) BOOL preservesDepth;
+@property(nonatomic) CFTimeInterval instanceDelay;
+/// About the middle of the layer.
+@property(nonatomic) CATransform3D instanceTransform;
+@property(nonatomic, nullable) CGColorRef instanceColor;
+@property(nonatomic) float instanceRedOffset, instanceGreenOffset, instanceBlueOffset, instanceAlphaOffset;
 @end
 
 typedef NSString *CAShapeLayerFillRule NS_TYPED_ENUM;

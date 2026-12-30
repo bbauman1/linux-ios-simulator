@@ -23,7 +23,7 @@ private struct OpenURLModifier: ViewModifier {
     @State private var owner = Owner()
     final class Owner { nonisolated init() {} }
     func body(content: Content) -> some View {
-        content.onAppear { OpenURLHandlers.shared.set(owner, action) }.onDisappear { OpenURLHandlers.shared.set(owner, nil) }
+        content.onMount { OpenURLHandlers.shared.set(owner, action) } onRemoval: { OpenURLHandlers.shared.set(owner, nil) }
     }
 }
 extension View { nonisolated public func onOpenURL(perform action: @escaping (URL) -> Void) -> some View { modifier(OpenURLModifier(action: action)) } }

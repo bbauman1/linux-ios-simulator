@@ -181,3 +181,77 @@ import Testing
     }
 }
 @MainActor func host(_ view: some View) -> ViewHost { host(300, 400, view) }
+@MainActor private final class VisitLog { var events: [String] = []; func take() -> [String] { defer { events = [] }; return events } }
+extension View {
+    fileprivate func logged(_ name: String, _ log: VisitLog) -> some View { onAppear { log.events.append("+" + name) }.onDisappear { log.events.append("-" + name) } }
+}
+@MainActor @Suite struct VisitTests {
+    @Test func tabsAppearWhenChosen() {
+        struct Tabs: View {
+            let log: VisitLog
+            @State var tab = 0
+            @State var count = 0
+            var body: some View {
+                TabView(selection: $tab) {
+                    Button("Count \(count)") { count += 1 }.logged("inside", log).tabItem { Text("One") }.tag(0).logged("around", log)
+                    VStack { Text("Second").logged("text", log) }.tabItem { Text("Two") }.tag(1)
+                    Text("Third").logged("third", log).tag(2)
+                }
+            }
+        }
+        for ios in [18, 27] {
+            let log = VisitLog(), h = phone(Tabs(log: log), ios: ios)
+            func choose(_ name: String) { _ = h.element(label: name).map { h.tap($0) }; h.render(); h.render() }
+            h.render()
+            #expect(log.take().filter { $0 != "+third" }.sorted() == ["+around", "+inside"])
+            choose("Two")
+            let left = log.take()
+            #expect(left.first == "+text" && left.dropFirst().sorted() == ["-around", "-inside"])
+            choose("One")
+            let back = log.take()
+            #expect(back.prefix(2).sorted() == ["+around", "+inside"] && back.dropFirst(2) == ["-text"])
+            _ = h.element(label: "Count 0").map { h.tap($0) }
+            choose("Two")
+            choose("One")
+            #expect(h.labels.contains("Count 1"))
+        }
+    }
+    @Test func screensAppearAgainWhenOthersClose() async throws {
+        struct Stack: View {
+            let log: VisitLog
+            @State var path: [Int] = []
+            var body: some View {
+                NavigationStack(path: $path) {
+                    VStack { Button("Open") { path = [1] }; if path.isEmpty { Text("Alone") } }.logged("root", log)
+                        .task { log.events.append("task") }
+                        .navigationDestination(for: Int.self) { n in VStack { Button("More") { path.append(2) }; Button("Close") { path.removeLast() } }.logged("screen \(n)", log) }
+                }
+            }
+        }
+        let log = VisitLog(), h = phone(Stack(log: log))
+        func press(_ name: String) async throws { _ = h.element(label: name).map { h.tap($0) }; h.render(); h.render(); try await Task.sleep(for: .milliseconds(20)) }
+        try await press("nothing")
+        #expect(log.take() == ["+root", "task"])
+        try await press("Open")
+        #expect(log.take() == ["+screen 1", "-root"])
+        try await press("More")
+        #expect(log.take() == ["+screen 2", "-screen 1"])
+        try await press("Close")
+        #expect(log.take().sorted() == ["+screen 1", "-screen 2"])
+        try await press("Close")
+        #expect(log.take().sorted() == ["+root", "-screen 1", "task"])
+    }
+    @Test func linksReachTheFirstScreenUnderAnother() {
+        struct Stack: View {
+            @State var path = [1]
+            var body: some View {
+                NavigationStack(path: $path) { Text("Root").onOpenURL { _ in path = [7] }.navigationDestination(for: Int.self) { Text("Screen \($0)") } }
+            }
+        }
+        let h = phone(Stack())
+        h.render(); h.render()
+        #expect(ViewHost.open(URL(string: "app://seven")!))
+        h.render()
+        #expect(h.labels.contains("Screen 7"))
+    }
+}

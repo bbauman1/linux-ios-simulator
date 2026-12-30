@@ -15,10 +15,13 @@ sim = root / ".sim"
 DEVICES = {"ios18": ("iphone-16", "18", "reference/iphone16-ios18.0"), "ios27": ("iphone-17", "27", "reference/iphone17-ios27.2")}
 
 def difference(mine, theirs):
-    """Percent of pixels that differ by more than 16 of 255, without the status bar and home indicator."""
+    """Percent of pixels that differ by more than 16 of 255, without the home indicator."""
     a, b = Image.open(mine).convert("RGB"), Image.open(theirs).convert("RGB")
     if a.size != b.size: return 100.0
-    counts = ImageChops.difference(a, b).convert("L").crop((0, 62 * 3, a.width, a.height - 34 * 3)).histogram()
+    off = ImageChops.difference(a, b).convert("L").crop((0, 0, a.width, a.height - 34 * 3))
+    # Under Apple's clock there can be a link back to the app that was open before.
+    off.paste(0, (0, 40 * 3, 130 * 3, 59 * 3))
+    counts = off.histogram()
     return sum(counts[17:]) / sum(counts) * 100
 
 def test(app, scheme):

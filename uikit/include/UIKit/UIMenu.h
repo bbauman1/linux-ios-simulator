@@ -29,7 +29,7 @@ typedef NSString *UIMenuIdentifier NS_TYPED_EXTENSIBLE_ENUM;
 /// The menus of an app's menu bar; see UIMenuBuilder.
 UIKIT_EXTERN UIMenuIdentifier const UIMenuApplication, UIMenuFile, UIMenuEdit, UIMenuView, UIMenuWindow, UIMenuHelp, UIMenuFormat;
 UIKIT_EXTERN UIMenuIdentifier const UIMenuAbout, UIMenuPreferences, UIMenuServices, UIMenuHide, UIMenuQuit, UIMenuNewScene, UIMenuOpen, UIMenuOpenRecent, UIMenuClose, UIMenuPrint, UIMenuDocument;
-UIKIT_EXTERN UIMenuIdentifier const UIMenuUndoRedo, UIMenuStandardEdit, UIMenuFind, UIMenuReplace, UIMenuShare, UIMenuTextStyle, UIMenuSpelling, UIMenuSubstitutions, UIMenuTransformations, UIMenuSpeech, UIMenuLookup, UIMenuLearn;
+UIKIT_EXTERN UIMenuIdentifier const UIMenuUndoRedo, UIMenuStandardEdit, UIMenuFind, UIMenuReplace, UIMenuShare, UIMenuTextStyle, UIMenuSpelling, UIMenuSubstitutions, UIMenuTransformations, UIMenuSpeech, UIMenuLookup, UIMenuLearn, UIMenuAutoFill;
 UIKIT_EXTERN UIMenuIdentifier const UIMenuFont, UIMenuTextSize, UIMenuTextColor, UIMenuAlignment, UIMenuToolbar, UIMenuSidebar, UIMenuFullscreen, UIMenuMinimizeAndZoom, UIMenuBringAllToFront, UIMenuRoot;
 /// Palettes are shown as ordinary rows for now.
 @interface UIMenu : UIMenuElement

@@ -116,6 +116,14 @@ static void later(void (^block)(void)) { if (block) dispatch_async(dispatch_get_
 @implementation WKWebsiteDataStore
 - (instancetype)initPersistent:(BOOL)persistent { if ((self = [super init])) { _persistent = persistent; _httpCookieStore = [WKHTTPCookieStore new]; } return self; }
 + (WKWebsiteDataStore *)defaultDataStore { static WKWebsiteDataStore *s; static dispatch_once_t o; dispatch_once(&o, ^{ s = [[self alloc] initPersistent:YES]; }); return s; }
++ (WKWebsiteDataStore *)dataStoreForIdentifier:(NSUUID *)identifier {
+  static NSMutableDictionary *all; static dispatch_once_t o; dispatch_once(&o, ^{ all = [NSMutableDictionary new]; });
+  @synchronized(all) {
+    WKWebsiteDataStore *s = all[identifier];
+    if (!s) { s = [[self alloc] initPersistent:YES]; s->_identifier = [identifier copy]; all[identifier] = s; }
+    return s;
+  }
+}
 + (WKWebsiteDataStore *)nonPersistentDataStore { return [[self alloc] initPersistent:NO]; }
 + (NSSet<NSString *> *)allWebsiteDataTypes {
     return [NSSet setWithObjects:WKWebsiteDataTypeFetchCache, WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache, WKWebsiteDataTypeOfflineWebApplicationCache, WKWebsiteDataTypeCookies,
@@ -198,6 +206,8 @@ EMPTY(WKNavigationResponse) EMPTY(WKWindowFeatures) EMPTY(WKOpenPanelParameters)
 - (NSArray *)forwardList { return @[]; }
 @end
 @implementation WKDownload
+@synthesize progress = _progress;
+- (NSProgress *)progress { return _progress ?: (_progress = [NSProgress progressWithTotalUnitCount:-1]); }
 - (void)cancel:(void (^)(NSData *))handler { later(^{ if (handler) handler(nil); }); }
 @end
 @implementation WKSnapshotConfiguration

@@ -76,6 +76,20 @@ import Testing
         host.tap(host.element(label: "Rename"))
         #expect(host.labels == ["Renamed"])
     }
+    @Test func contextMenuShowsAPreviewOfTheAppsOwn() {
+        let host = phone(Text("Hold").contextMenu { Button("Rename") {} } preview: { Color.red.frame(width: 200, height: 120) })
+        let frame = host.frame(label: "Hold")!
+        #expect(host.longPress(at: CGPoint(x: frame[0] + 5, y: frame[1] + 5)))
+        func reds(_ node: RenderNode, _ origin: CGPoint) -> [CGRect] {
+            let at = CGPoint(x: origin.x + node.frame.minX, y: origin.y + node.frame.minY)
+            var own: [CGRect] = []
+            if case .shape(_, .color(let color), _) = node.content, color.red > 0.9, color.green < 0.4 { own = [CGRect(origin: at, size: node.frame.size)] }
+            return node.children.reduce(own) { $0 + reds($1, at) }
+        }
+        let found = reds(host.render(), .zero), row = host.frame(label: "Rename")!
+        #expect(found.count == 1 && found[0].size == CGSize(width: 200, height: 120) && abs(found[0].midX - 201) < 1)
+        #expect(row[1] >= Double(found[0].maxY) || row[1] + row[3] <= Double(found[0].minY))
+    }
 }
 
 extension ViewHost {
