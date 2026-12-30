@@ -184,55 +184,6 @@ open class MLUpdateProgressHandlers: NSObject, @unchecked Sendable {
 extension MLFeatureValue.ImageOption {
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
-public struct MLShapedArray: Codable, @unchecked Sendable {
-  public init<S>(scalars: S, shape: [Int]) {  }
-  public init(mutating: CVPixelBuffer, shape: [Int]) {  }
-  public init(_ a: MLMultiArray) {  }
-  public init<S>(concatenating: S, alongAxis: Int) {  }
-  public init(data: Data, shape: [Int]) {  }
-  public init(data: Data, shape: [Int], strides: [Int]) {  }
-  init() {}
-  @discardableResult public func withMutablePixelBufferIfAvailable<R>(_ a: @escaping (CVPixelBuffer) throws -> R) rethrows -> R? { _idle(); return nil }
-  @discardableResult public func withPixelBufferIfAvailable<R>(_ a: @escaping (CVPixelBuffer) throws -> R) rethrows -> R? { _idle(); return nil }
-}
-public protocol MLShapedArrayProtocol {
-  var shape: [Int] { get }
-  var strides: [Int] { get }
-  var count: Int { get }
-  var isScalar: Bool { get }
-  var scalarCount: Int { get }
-  var scalar: Self.Scalar? { get }
-  var scalars: [Self.Scalar] { get }
-  @discardableResult func withUnsafeShapedBufferPointer<R>(_ a: @escaping (UnsafeBufferPointer<Self.Scalar>, [Int], [Int]) throws -> R) rethrows -> R
-  @discardableResult func withUnsafeMutableShapedBufferPointer<R>(_ a: @escaping (inout UnsafeMutableBufferPointer<Self.Scalar>, [Int], [Int]) throws -> R) rethrows -> R
-  associatedtype Scalar
-}
-extension MLShapedArrayProtocol {
-  public var shape: [Int] { [] }
-  public var strides: [Int] { [] }
-  public var isScalar: Bool { false }
-  public var scalarCount: Int { 0 }
-  public var scalar: Self.Scalar? { nil }
-  public var scalars: [Self.Scalar] { [] }
-}
-public struct MLShapedArraySlice: Codable, @unchecked Sendable {
-  public init<S>(scalars: S, shape: [Int]) {  }
-  public init(mutating: CVPixelBuffer, shape: [Int]) {  }
-  public init(_ a: MLMultiArray) {  }
-  public init<S>(concatenating: S, alongAxis: Int) {  }
-  public init(data: Data, shape: [Int]) {  }
-  public init(data: Data, shape: [Int], strides: [Int]) {  }
-  init() {}
-}
-public protocol MLShapedArrayScalar {
-  static var multiArrayDataType: MLMultiArrayDataType { get }
-}
-extension MLShapedArrayScalar {
-  public static var multiArrayDataType: MLMultiArrayDataType { .int8 }
-}
-public protocol MLShapedArrayRangeExpression {
-  func relative(toShapedArrayAxis: Range<Int>) -> Range<Int>
-}
 extension MLMultiArray {
   public func transfer(to: MLMultiArray) { _idle() }
   @discardableResult public func withUnsafeBufferPointer<S, R>(ofType: S.Type, _ b: @escaping (UnsafeBufferPointer<S>) throws -> R) rethrows -> R { _missing("withUnsafeBufferPointer") }
@@ -389,109 +340,6 @@ open class MLStateConstraint: NSObject, @unchecked Sendable {
   open var bufferShape: [Int] = []
   open var dataType: MLMultiArrayDataType = .int8
 }
-public struct MLTensor: @unchecked Sendable {
-  public var isScalar: Bool = false
-  public var rank: Int = 0
-  public var scalarCount: Int = 0
-  private var _scalarType: (any MLTensorScalar.Type)?; public var scalarType: any MLTensorScalar.Type { get { _scalarType ?? _missing() } set { _scalarType = newValue } }
-  public var shape: [Int] = []
-  private var _customMirror: Mirror?; public var customMirror: Mirror { get { _customMirror ?? _missing() } set { _customMirror = newValue } }
-  public init(_ a: some Collection<MLTensor>, alongAxis: Int) {  }
-  public init(bytesNoCopy: UnsafeRawBufferPointer, shape: [Int], scalarType: any MLTensorScalar.Type, deallocator: Data.Deallocator) { self.shape = shape; self.scalarType = scalarType }
-  public init(concatenating: some Collection<MLTensor>, alongAxis: Int) {  }
-  public init(linearSpaceFrom: Float, through: Float, count: Int) {  }
-  public init<Scalar>(linearSpaceFrom: Scalar, through: Scalar, count: Int, scalarType: Scalar.Type) {  }
-  public init<Scalar>(randomNormal: [Int], mean: Scalar, standardDeviation: Scalar, seed: UInt64? = nil, scalarType: Scalar.Type) {  }
-  public init(rangeFrom: Float, to: Float, by: Float.Stride) {  }
-  public init(repeating: Float, shape: [Int]) { self.shape = shape }
-  public init<Scalar>(repeating: Scalar, shape: [Int], scalarType: Scalar.Type) { self.shape = shape }
-  public init(shape: [Int], data: Data, scalarType: any MLTensorScalar.Type) { self.shape = shape; self.scalarType = scalarType }
-  public init(shape: [Int], scalars: some Collection<Float>) { self.shape = shape }
-  public init<Scalar>(shape: [Int], scalars: some Collection, scalarType: Scalar.Type) { self.shape = shape }
-  public init(stacking: some Collection<MLTensor>, alongAxis: Int) {  }
-  public init(unsafeUninitializedShape: [Int], scalarType: any MLTensorScalar.Type, initializingWith: @escaping (UnsafeMutableRawBufferPointer) throws -> Void) rethrows { self.scalarType = scalarType }
-  init() {}
-  public func sum(keepRank: Bool) -> MLTensor { _idle(); return MLTensor() }
-  public func all(keepRank: Bool) -> MLTensor { _idle(); return MLTensor() }
-  public func `any`(keepRank: Bool) -> MLTensor { _idle(); return MLTensor() }
-  public func argmax() -> MLTensor { _idle(); return MLTensor() }
-  public func argmax(alongAxis: Int, keepRank: Bool) -> MLTensor { _idle(); return MLTensor() }
-  public func argmin() -> MLTensor { _idle(); return MLTensor() }
-  public func argmin(alongAxis: Int, keepRank: Bool) -> MLTensor { _idle(); return MLTensor() }
-  public func argsort(alongAxis: Int, descendingOrder: Bool) -> MLTensor { _idle(); return MLTensor() }
-  public func cast(like: MLTensor) -> MLTensor { _idle(); return MLTensor() }
-  public func cast<Scalar>(to: Scalar.Type) -> MLTensor { _idle(); return MLTensor() }
-  public func abs() -> MLTensor { _idle(); return MLTensor() }
-  public func ceil() -> MLTensor { _idle(); return MLTensor() }
-  public func floor() -> MLTensor { _idle(); return MLTensor() }
-  public func cos() -> MLTensor { _idle(); return MLTensor() }
-  public func cosh() -> MLTensor { _idle(); return MLTensor() }
-  public func acos() -> MLTensor { _idle(); return MLTensor() }
-  public func acosh() -> MLTensor { _idle(); return MLTensor() }
-  public func sin() -> MLTensor { _idle(); return MLTensor() }
-  public func sinh() -> MLTensor { _idle(); return MLTensor() }
-  public func asin() -> MLTensor { _idle(); return MLTensor() }
-  public func asinh() -> MLTensor { _idle(); return MLTensor() }
-  public func tan() -> MLTensor { _idle(); return MLTensor() }
-  public func tanh() -> MLTensor { _idle(); return MLTensor() }
-  public func atan() -> MLTensor { _idle(); return MLTensor() }
-  public func atanh() -> MLTensor { _idle(); return MLTensor() }
-  public func min(keepRank: Bool) -> MLTensor { _idle(); return MLTensor() }
-  public func max(keepRank: Bool) -> MLTensor { _idle(); return MLTensor() }
-  public func mean(keepRank: Bool) -> MLTensor { _idle(); return MLTensor() }
-  public func split(count: Int, alongAxis: Int) -> [MLTensor] { _idle(); return [] }
-  public func split(sizes: [Int], alongAxis: Int) -> [MLTensor] { _idle(); return [] }
-  public func resized(to: (newHeight: Int, newWidth: Int), method: MLTensor.ResizeMethod) -> MLTensor { _idle(); return MLTensor() }
-  public func padded(forSizes: [(before: Int, after: Int)], mode: MLTensor.PaddingMode) -> MLTensor { _idle(); return MLTensor() }
-  public func padded(forSizes: [(before: Int, after: Int)], with: Float) -> MLTensor { _idle(); return MLTensor() }
-  public func replacing(atIndices: MLTensor, with: some MLTensorScalar, alongAxis: Int) -> MLTensor { _idle(); return MLTensor() }
-  public func replacing(with: MLTensor, atIndices: MLTensor, alongAxis: Int) -> MLTensor { _idle(); return MLTensor() }
-  public func gathering(atIndices: MLTensor) -> MLTensor { _idle(); return MLTensor() }
-  public func gathering(atIndices: MLTensor, alongAxis: Int) -> MLTensor { _idle(); return MLTensor() }
-  public func transposed() -> MLTensor { _idle(); return MLTensor() }
-  public func unstacked(alongAxis: Int) -> [MLTensor] { _idle(); return [] }
-  public func squeezingShape() -> MLTensor { _idle(); return MLTensor() }
-  public func product(keepRank: Bool) -> MLTensor { _idle(); return MLTensor() }
-  public func topK(_ a: Int) -> (values: MLTensor, indices: MLTensor) { _missing("topK") }
-  public func concatenated(with: MLTensor, alongAxis: Int) -> MLTensor { _idle(); return MLTensor() }
-  public func cumulativeProduct(alongAxis: Int) -> MLTensor { _idle(); return MLTensor() }
-  public func cumulativeSum(alongAxis: Int) -> MLTensor { _idle(); return MLTensor() }
-  public func exp() -> MLTensor { _idle(); return MLTensor() }
-  public func exp2() -> MLTensor { _idle(); return MLTensor() }
-  public func rsqrt() -> MLTensor { _idle(); return MLTensor() }
-  public func squared() -> MLTensor { _idle(); return MLTensor() }
-  public func squareRoot() -> MLTensor { _idle(); return MLTensor() }
-  public func log() -> MLTensor { _idle(); return MLTensor() }
-  public func round() -> MLTensor { _idle(); return MLTensor() }
-  public func matmul(_ a: MLTensor) -> MLTensor { _idle(); return MLTensor() }
-  public func bandPart(lowerBandCount: Int, upperBandCount: Int) -> MLTensor { _idle(); return MLTensor() }
-  public func tiled(multiples: [Int]) -> MLTensor { _idle(); return MLTensor() }
-  public func sign() -> MLTensor { _idle(); return MLTensor() }
-  public func reciprocal() -> MLTensor { _idle(); return MLTensor() }
-  public func flattened() -> MLTensor { _idle(); return MLTensor() }
-  public func reshaped(to: [Int]) -> MLTensor { _idle(); return MLTensor() }
-  public func softmax(alongAxis: Int) -> MLTensor { _idle(); return MLTensor() }
-}
-extension MLTensor { public enum ResizeMethod: Sendable {
-  case bilinear(alignCorners: Bool)
-  case nearestNeighbor
-} }
-extension MLTensor { public enum PaddingMode: Sendable {
-  case constant(Float)
-  case reflection
-  case symmetric
-} }
-public protocol MLTensorScalar {
-}
-public protocol MLTensorRangeExpression {
-  static var newAxis: any MLTensorRangeExpression { get }
-  static var squeezeAxis: any MLTensorRangeExpression { get }
-  static var fillAll: any MLTensorRangeExpression { get }
-  static func closedRange(_ a: ClosedRange<Int>, stride: Int) -> any MLTensorRangeExpression
-  static func index(_ a: Int) -> any MLTensorRangeExpression
-  static func partialRangeFrom(_ a: PartialRangeFrom<Int>, stride: Int) -> any MLTensorRangeExpression
-  static func range(_ a: Range<Int>, stride: Int) -> any MLTensorRangeExpression
-}
 extension MLModelError {
   public static var parameters: MLModelError.Code { .parameters }
   public static var modelCollection: MLModelError.Code { .modelCollection }
@@ -517,5 +365,3 @@ public enum MLShapedArrayBufferLayout: Sendable {
   case lastMajorContiguous
   case strides([Int])
 }
-@discardableResult public func withMLTensorComputePolicy<R>(_ a: MLComputePolicy, _ b: @escaping () async throws -> R) async rethrows -> R { _missing("withMLTensorComputePolicy") }
-@discardableResult public func withMLTensorComputePolicy<Result>(_ a: MLComputePolicy, _ b: @escaping () throws -> Result) rethrows -> Result { _missing("withMLTensorComputePolicy") }

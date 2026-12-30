@@ -21,4 +21,4 @@ import Foundation
 /// Seconds between 1970 and 2001, where Apple's own time starts.
 
 // Limits of numbers whose C macros Swift can't read
-public let INT64_MAX = Int64.max, INT64_MIN = Int64.min, UINT64_MAX = UInt64.max, INT32_MIN = Int32.min, INT_MIN = Int32.min, UINT_MAX = UInt32.max, LONG_MIN = Int.min, ULONG_MAX = UInt.max, LLONG_MIN = Int64.min, ULLONG_MAX = UInt64.max
+public let INT_MIN = Int32.min, UINT_MAX = UInt32.max, LONG_MIN = Int.min, ULONG_MAX = UInt.max, LLONG_MIN = Int64.min, ULLONG_MAX = UInt64.max

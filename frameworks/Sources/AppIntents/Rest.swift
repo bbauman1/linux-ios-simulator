@@ -38,13 +38,6 @@ extension IntentModes { public struct Current: @unchecked Sendable {
   public static var foreground: IntentModes.Current { var it = Current(); it._which = "foreground"; return it }
   init() {}
 } }
-public struct OpenURLIntent: @unchecked Sendable {
-  public var url: URL = URL(fileURLWithPath: "/")
-  public init(_ a: URL) {  }
-  public init(urlRepresentable: some URLRepresentableEnum) throws {  }
-  public init(urlRepresentable: some URLRepresentableEntity) async throws {  }
-  init() {}
-}
 public protocol DeprecatedAppIntent {
   associatedtype ReplacementIntent
 }
@@ -1408,16 +1401,6 @@ public struct AppShortcutParameterPresentationTitle: @unchecked Sendable {
 }
 public struct AppShortcutParameterPresentationTitleString: @unchecked Sendable {
   public init(_ a: String) {  }
-  init() {}
-}
-public struct ShortcutsLinkStyle: @unchecked Sendable {
-  private var _which = ""
-  public static var automatic: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "automatic"; return it }
-  public static var automaticOutline: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "automaticOutline"; return it }
-  public static var dark: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "dark"; return it }
-  public static var darkOutline: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "darkOutline"; return it }
-  public static var light: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "light"; return it }
-  public static var lightOutline: ShortcutsLinkStyle { var it = ShortcutsLinkStyle(); it._which = "lightOutline"; return it }
   init() {}
 }
 public struct ConfirmationActionName: @unchecked Sendable {

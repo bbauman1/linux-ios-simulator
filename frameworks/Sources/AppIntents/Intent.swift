@@ -94,6 +94,8 @@ public struct OpenURLIntent: AppIntent {
   public var url: URL
   public init() { url = URL(string: "about:blank")! }
   public init(_ url: URL) { self.url = url }
+  public init(urlRepresentable: some URLRepresentableEnum) throws { self.init() }
+  public init(urlRepresentable: some URLRepresentableEntity) async throws { self.init() }
   public func perform() async throws -> some IntentResult { await Self._open?(url); return .result() }
   /// Set by what knows how to open links.
   nonisolated(unsafe) public static var _open: (@MainActor @Sendable (URL) -> Void)?
