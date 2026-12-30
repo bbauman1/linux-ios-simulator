@@ -3,7 +3,7 @@
   {
    "pr": 341,
    "branch": "compiler/interop",
-   "sha": "20208e2999bbff6fdf9e15af24accf4702d73400",
+   "sha": "2fa5aa61de98fcc53794a1e3e94519b2a663d5cd",
    "title": "Build every framework replacement with our own compiler, and fix class layout, overrides and predicates",
    "since": 1798622850.3466442
   },
