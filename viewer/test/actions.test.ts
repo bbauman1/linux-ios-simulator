@@ -158,6 +158,39 @@ test("an app that only runs sideways gets a turned device", async () => {
   }
 });
 
+test("the device turns while the app runs, also during a recording", async () => {
+  const { startFake } = await import("./helpers.ts");
+  const turning = await startFake();
+  try {
+    await turning.startRecording();
+    await perform(turning, "rotate", { orientation: "landscape" });
+    const { width, height, safeLeft } = turning.state.device;
+    assert.deepEqual([width, height, safeLeft], [874, 402, 62]);
+    assert.deepEqual([turning.framebuffer.width, turning.framebuffer.height], [2622, 1206]);
+    assert.match(await screen(turning, "tree"), /\[0, 0, 874, 402\]/);
+    assert.ok((await turning.stopRecording()).video.length > 1000);
+    await perform(turning, "rotate", { orientation: "portrait" });
+    assert.deepEqual([turning.framebuffer.width, turning.framebuffer.height], [1206, 2622]);
+  } finally {
+    await turning.close();
+  }
+});
+
+test("an app that only runs upright does not turn", async () => {
+  const { Simulator } = await import("../src/simulator.ts");
+  const { devices } = await import("../src/devices.ts");
+  const { fakeApp } = await import("./helpers.ts");
+  const upright = new Simulator([fakeApp], devices["iphone-17"]!, false, { FAKE_UPRIGHT: "1" });
+  try {
+    await upright.start();
+    await upright.waitUntilRunning();
+    await assert.rejects(perform(upright, "rotate", { orientation: "landscape" }), /only runs upright/);
+    assert.equal(upright.state.device.width, 402);
+  } finally {
+    await upright.close();
+  }
+});
+
 test("a pinch is two fingers that end as far apart as asked", async () => {
   const fingers: Record<number, [number, number][]> = {};
   const note = ({ touchId, x, y }: { touchId: number; x: number; y: number }) => { (fingers[touchId] ??= []).push([x, y]); };

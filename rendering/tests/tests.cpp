@@ -1655,6 +1655,54 @@ static void shaders() {
 }
 
 // What a layer's drawing clears or replaces is its own, not what is behind it.
+// Clips that cut nothing off where a strip is, and blurs of something small in a large layer.
+static void wide_clips() {
+    constexpr int w = 200, h = 1000;
+    auto draw = [&](auto &&with) {
+        SrContext *c = sr_context_create_bitmap(w, h, 1);
+        sr_context_set_fill_color(c, {1, 1, 1, 1});
+        sr_context_fill_rect(c, {{0, 0}, {w, h}});
+        with(c);
+        SrImage *i = sr_context_copy_image(c);
+        Pixels p = read(i);
+        sr_release(i); sr_release(c);
+        return p;
+    };
+    auto fade = [](SrContext *c) {
+        sr_context_set_alpha(c, .5);
+        sr_context_begin_layer(c);
+        sr_context_set_fill_color(c, blue);
+        sr_context_fill_rect(c, {{0, 0}, {w, h}});
+        sr_context_end_layer(c);
+    };
+    SrPath *page = sr_path_create(), *ring = sr_path_create();
+    sr_path_add_rounded_rect(page, {{0, 0}, {w, h}}, 40, 40);
+    sr_path_add_rect(ring, {{0, 0}, {w, h}});
+    sr_path_add_rounded_rect(ring, {{-10, 150}, {w + 20, 700}}, 5, 5);
+    Pixels p = draw([&](SrContext *c) { sr_context_clip_path(c, page, false); fade(c); });
+    for (int y : {100, 500, 900}) for (int x : {0, 100, 199}) CHECK(is(p.at(x, y), 128, 128, 255));
+    for (int y : {1, 998}) { CHECK(is(p.at(1, y), 255, 255, 255)); CHECK(is(p.at(100, y), 128, 128, 255)); }
+    p = draw([&](SrContext *c) { sr_context_clip_path(c, ring, true); fade(c); });
+    for (int x : {0, 100, 199}) { CHECK(is(p.at(x, 500), 255, 255, 255)); CHECK(is(p.at(x, 80), 128, 128, 255)); CHECK(is(p.at(x, 940), 128, 128, 255)); }
+    p = draw([&](SrContext *c) {  // the parts outside are clipped away one after the other
+        sr_context_clip_path(c, page, false); sr_context_clip_rect(c, {{20, 0}, {100, h}}); sr_context_clip_path(c, ring, true); fade(c);
+    });
+    CHECK(is(p.at(10, 80), 255, 255, 255)); CHECK(is(p.at(60, 80), 128, 128, 255)); CHECK(is(p.at(60, 500), 255, 255, 255)); CHECK(is(p.at(130, 80), 255, 255, 255));
+
+    auto dot = [](SrContext *c) {
+        sr_context_begin_filter_layer(c, 7, nullptr);
+        sr_context_set_fill_color(c, red);
+        sr_context_fill_rect(c, {{83, 461}, {31, 23}});
+        sr_context_end_layer(c);
+    };
+    const Pixels far = draw(dot), close = draw([&](SrContext *c) { sr_context_clip_rect(c, {{55, 430}, {90, 90}}); dot(c); });
+    int most = 0;
+    for (int y = 430; y < 520; y++) for (int x = 55; x < 145; x++) for (int k = 0; k < 3; k++) most = std::max(most, std::abs(far.at(x, y)[k] - close.at(x, y)[k]));
+    CHECK(most <= 1);
+    CHECK(far.at(98, 472)[1] < 150); CHECK(is(far.at(98, 600), 255, 255, 255));
+    CHECK(is(draw([](SrContext *c) { sr_context_begin_filter_layer(c, 7, nullptr); sr_context_end_layer(c); }).at(98, 472), 255, 255, 255));
+    sr_release(page); sr_release(ring);
+}
 static void erasing() {
     for (int how = 0; how < 3; how++) {
         SrContext *c = sr_context_create_recording({20, 20});
@@ -2060,7 +2108,7 @@ static void copies_of_layers() {
     sr_release(root);
 }
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

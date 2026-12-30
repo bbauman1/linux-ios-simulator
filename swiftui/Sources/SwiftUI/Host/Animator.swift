@@ -79,6 +79,13 @@ import Foundation
                 if wasCovered || node.covered != nil || record.isLeftOut { childrenInPlace = false }
                 record.isLeftOut = node.isLeftOut
                 records[node.id] = record
+            } else if let start = node.cameFrom {
+                var before = numbers
+                (before[0], before[1]) = (Double(start.x), Double(start.y))
+                var record = Record(numbers: before, shape: shape)
+                change(&record, numbers, shape, current, time)
+                records[node.id] = record
+                childrenInPlace = false
             } else {
                 var record = Record(numbers: numbers, shape: shape)
                 let isAllNew = !contains(node, anyOf: known)

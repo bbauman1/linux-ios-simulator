@@ -109,11 +109,14 @@ struct LayoutView<L: Layout, Content: View>: View, PrimitiveView {
     typealias Body = Never
     let layout: L
     let content: Content
+    /// Whether it places its children from the top down, and builds only those near the screen.
+    var isLazy = false
     func makeNode(_ context: NodeContext) -> Node { LayoutNode<L, Content>(context) }
 }
 final class LayoutNode<L: Layout, Content: View>: Node {
     override var isContainer: Bool { true }
     private var child: Node?
+    private lazy var memory = LazyMemory()
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
@@ -130,7 +133,12 @@ final class LayoutNode<L: Layout, Content: View>: Node {
     }
     private var childEnvironment: (parent: Int, axis: Axis?, env: EnvironmentValues)?
     override func makeItems() -> [LayoutItem] {
-        [LayoutContainerItem(id: host.itemID(id, 0), layout: (view as! LayoutView<L, Content>).layout, items: super.makeItems(), env: env)]
+        let view = view as! LayoutView<L, Content>, items = super.makeItems(), id = host.itemID(id, 0), env = env
+        func complete() -> LayoutItem { LayoutContainerItem(id: id, layout: view.layout, items: items, env: env) }
+        if view.isLazy, let layout = view.layout as? any LineLayout, items.contains(where: { $0 is DeferredItem }) {
+            return [LazyLinesItem(id: id, layout: layout, items: items, env: env, memory: memory, complete: complete)]
+        }
+        return [complete()]
     }
 }
 
@@ -161,12 +169,25 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
         }
     }
 
+    /// The version of the rows inside that the caches are for.
+    private var rowsVersion: Int?
+    private func noticingRows<T>(_ work: () -> T) -> T {
+        if let rowsVersion, rowsVersion != LayoutItem.rowsVersion {
+            cache = layout.makeCache(subviews: subviews)
+            (placed, self.rowsVersion) = (nil, nil)
+        }
+        let (result, depends) = LayoutItem.noticingRows(work)
+        if depends { rowsVersion = LayoutItem.rowsVersion }
+        return result
+    }
+
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize {
-        layout.sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache)
+        noticingRows { layout.sizeThatFits(proposal: proposal, subviews: subviews, cache: &cache) }
     }
 
     /// Child frames relative to the container, before any right-to-left mirroring.
-    private func frames(_ proposal: ProposedViewSize) -> [(rect: CGRect, proposal: ProposedViewSize)] {
+    private func frames(_ proposal: ProposedViewSize) -> [(rect: CGRect, proposal: ProposedViewSize)] { noticingRows { findFrames(proposal) } }
+    private func findFrames(_ proposal: ProposedViewSize) -> [(rect: CGRect, proposal: ProposedViewSize)] {
         if let placed, placed.proposal == proposal { return placed.frames }
         let bounds = CGRect(origin: .zero, size: size(proposal))
         recorder.placements = [:]

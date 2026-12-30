@@ -269,8 +269,12 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (UITraitCollection *)traitCollection { return self.screen.traitCollection; }
 - (id<UICoordinateSpace>)coordinateSpace { return self.screen.coordinateSpace; }
 - (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)p errorHandler:(void (^)(NSError *))failed {
-  if (!failed || ![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]] || ((UIWindowSceneGeometryPreferencesIOS *)p).interfaceOrientations & 1 << SIMOrientation()) return;
-  dispatch_async(dispatch_get_main_queue(), ^{ failed([NSError errorWithDomain:UISceneErrorDomain code:UISceneErrorCodeGeometryRequestDenied userInfo:@{NSLocalizedDescriptionKey : @"The screen can't be turned here."}]); });
+  if (![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]]) return;
+  UIInterfaceOrientationMask m = ((UIWindowSceneGeometryPreferencesIOS *)p).interfaceOrientations;
+  if (m & (SIMOrientation() == UIInterfaceOrientationPortrait ? UIInterfaceOrientationMaskPortrait : UIInterfaceOrientationMaskLandscape)) return;
+  if (SIMAskToTurnTo(m)) return;
+  if (!failed) return;
+  dispatch_async(dispatch_get_main_queue(), ^{ failed([NSError errorWithDomain:UISceneErrorDomain code:UISceneErrorCodeGeometryRequestDenied userInfo:@{NSLocalizedDescriptionKey : @"None of the requested orientations are supported by the view controller."}]); });
 }
 - (UIScreen *)screen { return UIScreen.mainScreen; }
 - (NSArray *)windows {
@@ -448,13 +452,114 @@ static NSMutableDictionary<NSNumber *, UITouch *> *gTouches;
 
 void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before launching"); gDevice = d; }
 
+void (*SIMAskToTurn)(BOOL landscape);
+static BOOL gHeldSideways, gHeldKnown;
+BOOL SIMHeldSideways(void) { return gHeldKnown ? gHeldSideways : gDevice.width > gDevice.height; }
+
+static void Layout(void) { for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
+
+static UIInterfaceOrientationMask FromInfo(void) {
+  NSDictionary *info = NSBundle.mainBundle.infoDictionary;
+  NSString *key = @"UISupportedInterfaceOrientations";
+  NSArray *all = info[[key stringByAppendingString:SIMIsPad() ? @"~ipad" : @"~iphone"]] ?: info[key];
+  UIInterfaceOrientationMask m = 0;
+  if ([all isKindOfClass:[NSArray class]]) for (NSString *o in all)
+    m |= [o hasSuffix:@"LandscapeLeft"] ? UIInterfaceOrientationMaskLandscapeLeft : [o hasSuffix:@"LandscapeRight"] ? UIInterfaceOrientationMaskLandscapeRight
+       : [o hasSuffix:@"UpsideDown"] ? UIInterfaceOrientationMaskPortraitUpsideDown : UIInterfaceOrientationMaskPortrait;
+  return m ?: UIInterfaceOrientationMaskPortrait;
+}
+// What the app allows, by its delegate or Info.plist, and the screen in front.
+static UIInterfaceOrientationMask Allowed(void) {
+  UIWindow *w = gApp.keyWindow ?: gApp.windows.firstObject;
+  id<UIApplicationDelegate> d = gApp.delegate;
+  UIInterfaceOrientationMask m = [d respondsToSelector:@selector(application:supportedInterfaceOrientationsForWindow:)] ? [d application:gApp supportedInterfaceOrientationsForWindow:w] : FromInfo();
+  UIViewController *vc = w.rootViewController;
+  while (vc.presentedViewController && !vc.presentedViewController.isBeingDismissed) {
+    UIViewController *next = vc.presentedViewController;
+    // Only a screen that covers everything decides.
+    if (next.modalPresentationStyle != UIModalPresentationFullScreen && next.modalPresentationStyle != UIModalPresentationOverFullScreen) break;
+    vc = next;
+  }
+  if (!vc) return m;
+  if (!vc.shouldAutorotate) return m & 1 << SIMOrientation() ?: m;
+  return m & vc.supportedInterfaceOrientations ?: m;
+}
+static void CollectResting(UIView *v, NSMutableArray<UIScrollView *> *found) {
+  UIScrollView *s = [v isKindOfClass:[UIScrollView class]] ? (UIScrollView *)v : nil;
+  if (s && s.contentOffset.y <= -s.adjustedContentInset.top - s.simTopSlack + 0.5) [found addObject:s];
+  for (UIView *sub in v.subviews) CollectResting(sub, found);
+}
+static void Turn(SIMDevice d) {
+  if (d.width == gDevice.width && d.height == gDevice.height) return;
+  UIInterfaceOrientation before = SIMOrientation(), after = d.width > d.height ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait;
+  NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
+  CGSize size = CGSizeMake(d.width, d.height);
+  CGRect whole = UIScreen.mainScreen.bounds;
+  UITraitCollection *traits = gApp.keyWindow.traitCollection;
+  [center postNotificationName:UIApplicationWillChangeStatusBarOrientationNotification object:gApp userInfo:@{UIApplicationStatusBarOrientationUserInfoKey : @(after)}];
+  NSMutableArray<UIViewController *> *screens = [NSMutableArray new];
+  for (UIWindow *w in gApp.simWindows) for (UIViewController *vc = w.rootViewController; vc; vc = vc.presentedViewController) [screens addObject:vc];
+  SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:gApp.keyWindow from:nil to:nil animated:NO duration:0];
+  for (UIViewController *vc in screens) {
+    [vc willRotateToInterfaceOrientation:after duration:0];
+    [vc viewWillTransitionToSize:size withTransitionCoordinator:k];
+  }
+  // What rests at its top rests there afterwards too, also under a large title that was away.
+  NSMutableArray<UIScrollView *> *resting = [NSMutableArray new];
+  for (UIWindow *w in gApp.simWindows) CollectResting(w, resting);
+  gDevice = d;
+  if (gSurface) { sr_release(gSurface); gSurface = NULL; }
+  [UIView performWithoutAnimation:^{
+    gApp.simScreenLayer.bounds = UIScreen.mainScreen.bounds;
+    for (UIWindow *w in gApp.simWindows) if (CGRectEqualToRect(w.frame, whole)) w.frame = UIScreen.mainScreen.bounds;
+    SIMSceneTraitsChanged();
+    for (UIWindow *w in gApp.simWindows) { [w simUpdateTraits]; [w simSafeAreaChanged]; }
+    for (UIViewController *vc in screens) [vc willAnimateRotationToInterfaceOrientation:after duration:0];
+    [k run];
+    Layout();
+    for (UIScrollView *s in resting) if (s.simTopSlack > 0) s.contentOffset = CGPointMake(s.contentOffset.x, -s.adjustedContentInset.top - s.simTopSlack);
+    Layout();
+  }];
+  [k end];
+  for (UIViewController *vc in screens) [vc didRotateFromInterfaceOrientation:before];
+  [center postNotificationName:UIApplicationDidChangeStatusBarOrientationNotification object:gApp userInfo:@{UIApplicationStatusBarOrientationUserInfoKey : @(before)}];
+  for (UIScene *s in gApp.connectedScenes) if ([s isKindOfClass:[UIWindowScene class]] && [s.delegate respondsToSelector:@selector(windowScene:didUpdateCoordinateSpace:interfaceOrientation:traitCollection:)])
+    [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateCoordinateSpace:[[UIView alloc] initWithFrame:whole] interfaceOrientation:before traitCollection:traits];
+}
+static BOOL Allows(UIInterfaceOrientationMask m, BOOL sideways) { return (m & (sideways ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait)) != 0; }
+NSString *SIMHostTurn(SIMDevice d, BOOL byApp) {
+  BOOL sideways = d.width > d.height;
+  if (!gHeldKnown) { gHeldSideways = gDevice.width > gDevice.height; gHeldKnown = YES; }
+  if (byApp) { Turn(d); return nil; }
+  BOOL changed = SIMHeldSideways() != sideways;
+  gHeldSideways = sideways;
+  if (changed && UIDevice.currentDevice.isGeneratingDeviceOrientationNotifications)
+    [NSNotificationCenter.defaultCenter postNotificationName:UIDeviceOrientationDidChangeNotification object:UIDevice.currentDevice];
+  if (!Allows(Allowed(), sideways)) return sideways ? @"this screen only runs upright, by UISupportedInterfaceOrientations in Info.plist or supportedInterfaceOrientations" : @"this screen only runs sideways, by UISupportedInterfaceOrientations in Info.plist or supportedInterfaceOrientations";
+  Turn(d);
+  return nil;
+}
+BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m) {
+  m &= Allowed();
+  BOOL sideways = !Allows(m, NO);
+  if (!SIMAskToTurn || !Allows(m, sideways)) return NO;
+  SIMAskToTurn(sideways);
+  return YES;
+}
+// After the front screen or what it allows has changed: turns to how the device is held, if that is allowed now.
+void SIMTurnIfNeeded(void) {
+  if (!SIMAskToTurn || !gApp) return;
+  UIInterfaceOrientationMask m = Allowed();
+  BOOL now = gDevice.width > gDevice.height, held = SIMHeldSideways(), wanted = Allows(m, held) ? held : Allows(m, now) ? now : !now;
+  if (wanted != now) SIMAskToTurn(wanted);
+}
+
 void SIMHostSetDarkMode(BOOL dark) {
   gDark = dark;
   SIMSceneTraitsChanged();
   for (UIWindow *w in gApp.simWindows) [w simUpdateTraits];
 }
 
-static void Layout(void) { for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
 // GNUstep's run loop doesn't serve libdispatch's main queue; libdispatch offers this to run loops that do.
 extern void _dispatch_main_queue_callback_4CF(void *message);
 void SIMFrame(void) {
