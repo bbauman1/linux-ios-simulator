@@ -1,32 +1,11 @@
 {
  "waiting": [
   {
-   "pr": 398,
-   "branch": "swiftui/merge",
-   "sha": "f10e0d33af1e6e98d8f3e10c7c188ba75a595ece",
-   "title": "Document apps, UIKit's gesture recognizers and symbols that show a level",
-   "since": 1798635596.114632
-  },
-  {
    "pr": 394,
    "branch": "telegram/rows",
    "sha": "346e59d300adfcad68c7b534e8d690edc50c50d0",
    "title": "Draw stretched and in-between pictures row by row, and scroll by whole pixels",
    "since": 1798635646.628552
-  },
-  {
-   "pr": 399,
-   "branch": "compiler/interop",
-   "sha": "0dcb7c48ed238c66a55b86ff44acd6504be039c8",
-   "title": "Core Foundation functions, NSCalendar, units and async main on our own compiler",
-   "since": 1798635755.2187083
-  },
-  {
-   "pr": 400,
-   "branch": "metal/training-nodes",
-   "sha": "aca82f0860d1af1bd3908b93938bce3aaea1fccf",
-   "title": "Train networks with Metal Performance Shaders",
-   "since": 1798635869.6131048
   },
   {
    "pr": 401,
@@ -44,16 +23,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "447e78e4",
-  "prs": [
-   398,
-   394,
-   399,
-   400
-  ],
-  "since": 1798635975.2613294,
-  "beat": 1798636346.4253995
- },
+ "test": null,
  "limit": null
 }
