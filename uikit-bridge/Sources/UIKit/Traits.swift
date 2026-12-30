@@ -22,6 +22,8 @@ public enum UITraitHorizontalSizeClass: UITraitDefinition, _SystemTrait { public
 public enum UITraitVerticalSizeClass: UITraitDefinition, _SystemTrait { public static var defaultValue: UIUserInterfaceSizeClass { .unspecified }; static var _key: String { "verticalSizeClass" } }
 public enum UITraitLayoutDirection: UITraitDefinition, _SystemTrait { public static var defaultValue: UITraitEnvironmentLayoutDirection { .unspecified }; static var _key: String { "layoutDirection" } }
 public enum UITraitDisplayScale: UITraitDefinition, _SystemTrait { public static var defaultValue: CGFloat { 0 }; static var _key: String { "displayScale" } }
+public enum UITraitUserInterfaceIdiom: UITraitDefinition, _SystemTrait { public static var defaultValue: UIUserInterfaceIdiom { .unspecified }; static var _key: String { "userInterfaceIdiom" } }
+public enum UITraitDisplayGamut: UITraitDefinition, _SystemTrait { public static var defaultValue: UIDisplayGamut { .unspecified }; static var _key: String { "displayGamut" } }
 public enum UITraitLegibilityWeight: UITraitDefinition, _SystemTrait { public static var defaultValue: UILegibilityWeight { .unspecified }; static var _key: String { "legibilityWeight" } }
 public enum UITraitAccessibilityContrast: UITraitDefinition, _SystemTrait { public static var defaultValue: UIAccessibilityContrast { .unspecified }; static var _key: String { "accessibilityContrast" } }
 

@@ -581,6 +581,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 @interface UISearchController ()
 /// The round close button of a field in the tab bar.
 @property(nonatomic, copy) void (^simClosed)(void);
+- (nullable UIViewController *)simSuggestions;
 @property(nonatomic, weak) UINavigationController *simNav;
 @end
 @interface UINavigationController (SIMSearch)
@@ -671,3 +672,5 @@ extern BOOL SIMAppIsRightToLeft(void);
 /// Sets the layer's corners from the view's `cornerConfiguration`, and has that done again after a move.
 void SIMRoundCorners(UIView *_Nonnull v);
 void SIMMovedCorners(UIView *_Nonnull v);
+/// The first words in a view.
+NSString *_Nullable SIMFirstText(UIView *_Nonnull v);

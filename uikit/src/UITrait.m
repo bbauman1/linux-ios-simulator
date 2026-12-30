@@ -15,6 +15,8 @@ TRAIT(UITraitVerticalSizeClass, verticalSizeClass)
 TRAIT(UITraitLayoutDirection, layoutDirection)
 TRAIT(UITraitDisplayScale, displayScale)
 TRAIT(UITraitLegibilityWeight, legibilityWeight)
+TRAIT(UITraitUserInterfaceIdiom, userInterfaceIdiom)
+TRAIT(UITraitDisplayGamut, displayGamut)
 TRAIT(UITraitAccessibilityContrast, accessibilityContrast)
 
 NSString *SIMTraitKey(Class t) { return [t respondsToSelector:@selector(simTraitKey)] ? [(id)t simTraitKey] : NSStringFromClass(t); }

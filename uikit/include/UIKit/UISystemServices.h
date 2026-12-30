@@ -216,7 +216,13 @@ typedef NS_ENUM(NSInteger, UIPencilPreferredAction) { UIPencilPreferredActionIgn
 @end
 
 /// Bars show a large copy of a held item at the biggest text sizes. The settings are kept, but nothing is shown.
-@interface UIView (UILargeContentViewer)
+@protocol UILargeContentViewerItem <NSObject>
+@property(nonatomic, readonly) BOOL showsLargeContentViewer, scalesLargeContentImage;
+@property(nullable, nonatomic, readonly, copy) NSString *largeContentTitle;
+@property(nullable, nonatomic, readonly, strong) UIImage *largeContentImage;
+@property(nonatomic, readonly) UIEdgeInsets largeContentImageInsets;
+@end
+@interface UIView (UILargeContentViewer) <UILargeContentViewerItem>
 @property(nonatomic) BOOL showsLargeContentViewer, scalesLargeContentImage;
 @property(nullable, nonatomic, copy) NSString *largeContentTitle;
 @property(nullable, nonatomic, strong) UIImage *largeContentImage;

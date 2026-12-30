@@ -98,6 +98,7 @@ UISheetPresentationControllerDetentIdentifier UISheetPresentationControllerDeten
 UIBarButtonItemStyle UIBarButtonItem.Style
 UIBarButtonItemBadge UIBarButtonItem.Badge
 UISliderStyle UISlider.Style
+UISearchControllerScopeBarActivation UISearchController.ScopeBarActivation
 UISliderTrackConfiguration UISlider.TrackConfiguration
 UISliderTick UISliderTrackConfiguration.Tick
 UIImpactFeedbackStyle UIImpactFeedbackGenerator.FeedbackStyle
@@ -253,6 +254,7 @@ UIFontMetrics scaledValueForValue: scaledValue(for:)
 UIFontMetrics scaledValueForValue:compatibleWithTraitCollection: scaledValue(for:compatibleWith:)
 NSCollectionLayoutDimension +absoluteDimension: absolute(_:)
 NSCollectionLayoutDimension +estimatedDimension: estimated(_:)
+NSCollectionLayoutEdgeSpacing +spacingForLeading:top:trailing:bottom: init(leading:top:trailing:bottom:)
 NSCollectionLayoutSpacing +fixedSpacing: fixed(_:)
 NSCollectionLayoutSpacing +flexibleSpacing: flexible(_:)
 NSCollectionLayoutGroup +horizontalGroupWithLayoutSize:repeatingSubitem:count: horizontal(layoutSize:repeatingSubitem:count:)
@@ -355,6 +357,7 @@ UIApplicationOpenURLOptionsSourceApplicationKey UIApplication.OpenURLOptionsKey.
 UIApplicationOpenURLOptionsAnnotationKey UIApplication.OpenURLOptionsKey.annotation
 UIApplicationOpenURLOptionsOpenInPlaceKey UIApplication.OpenURLOptionsKey.openInPlace
 UIApplicationOpenSettingsURLString UIApplication.openSettingsURLString
+UIApplicationOpenNotificationSettingsURLString UIApplication.openNotificationSettingsURLString
 UITableViewAutomaticDimension UITableView.automaticDimension
 UITableViewIndexSearch UITableView.indexSearch
 UIApplicationLaunchOptionsURLKey UIApplication.LaunchOptionsKey.url

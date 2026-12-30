@@ -14,6 +14,13 @@ final class Delegate: NSObject, UIApplicationDelegate {
       UIScene.willEnterForegroundNotification, UIScene.didEnterBackgroundNotification, UITextInputMode.currentInputModeDidChangeNotification, UIPasteboard.changedNotification,
       UIContentSizeCategory.didChangeNotification, UIMenuController.willShowMenuNotification]
     check(Set(all).count == all.count)
+    check(NSCoder.cgRect(for: NSCoder.string(for: CGRect(x: 1, y: 2.5, width: 3, height: 4))) == CGRect(x: 1, y: 2.5, width: 3, height: 4))
+    check(NSCoder.string(for: CGPoint(x: 1, y: 2)) == "{1, 2}" && NSCoder.cgSize(for: "none") == .zero)
+    var white: CGFloat = 0
+    UIConfigurationColorTransformer.grayscale(.red).getWhite(&white, alpha: nil)
+    check(abs(white - 0.2126) < 0.01)
+    check(NSAttributedString.Key.accessibilitySpeechPitch.rawValue == "UIAccessibilitySpeechAttributePitch")
+    check(UIApplication.openNotificationSettingsURLString == "app-settings:notifications")
     let view = UIView(frame: CGRect(x: 10, y: 20, width: 5, height: 5))
     check(UIAccessibility.convertToScreenCoordinates(view.bounds, in: view).width == 5)
     check(UIAccessibility.convertToScreenCoordinates(UIBezierPath(rect: view.bounds), in: view).bounds.height == 5)

@@ -1506,6 +1506,218 @@ static NSArray<NSString *> *LinesOf(NSLayoutManager *l) {
   }];
   return a;
 }
+@interface EdgesSource : NSObject <UICollectionViewDataSource> @property(nonatomic) NSInteger count; @end
+@implementation EdgesSource
+- (NSInteger)collectionView:(UICollectionView *)v numberOfItemsInSection:(NSInteger)s { return self.count; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *c = [v dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  c.backgroundColor = UIColor.systemBlueColor;
+  return c;
+}
+- (UICollectionReusableView *)collectionView:(UICollectionView *)v viewForSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p {
+  UICollectionReusableView *r = [v dequeueReusableSupplementaryViewOfKind:k withReuseIdentifier:@"s" forIndexPath:p];
+  r.backgroundColor = UIColor.systemRedColor;
+  return r;
+}
+@end
+// Space around items, anchors, headers around the whole layout, and effects while scrolling.
+static void TestLayoutEdges(void) {
+  UIView *root = FreshRoot();
+  EdgesSource *source = [EdgesSource new];
+  source.count = 2;
+  NSCollectionLayoutDimension *(^pt)(CGFloat) = ^(CGFloat v) { return [NSCollectionLayoutDimension absoluteDimension:v]; };
+  NSCollectionLayoutSize *(^size)(CGFloat, CGFloat) = ^(CGFloat w, CGFloat h) { return [NSCollectionLayoutSize sizeWithWidthDimension:pt(w) heightDimension:pt(h)]; };
+  NSCollectionLayoutSpacing *flex = [NSCollectionLayoutSpacing flexibleSpacing:0], *ten = [NSCollectionLayoutSpacing fixedSpacing:10];
+  NSCollectionLayoutSupplementaryItem *badge = [NSCollectionLayoutSupplementaryItem supplementaryItemWithLayoutSize:size(20, 20) elementKind:@"badge"
+    containerAnchor:[NSCollectionLayoutAnchor layoutAnchorWithEdges:NSDirectionalRectEdgeTop | NSDirectionalRectEdgeTrailing]
+    itemAnchor:[NSCollectionLayoutAnchor layoutAnchorWithEdges:NSDirectionalRectEdgeBottom | NSDirectionalRectEdgeLeading]];
+  NSCollectionLayoutItem *item = [NSCollectionLayoutItem itemWithLayoutSize:size(50, 40) supplementaryItems:@[ badge ]];
+  // Two items of 50 in 300: four flexible sides of 50 each. Down, 10 points above, and the rest below.
+  item.edgeSpacing = [NSCollectionLayoutEdgeSpacing spacingForLeading:flex top:ten trailing:flex bottom:nil];
+  NSCollectionLayoutGroup *g = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:size(300, 100) subitems:@[ item ]];
+  g.edgeSpacing = [NSCollectionLayoutEdgeSpacing spacingForLeading:flex top:ten trailing:flex bottom:ten];
+  UICollectionViewCompositionalLayoutConfiguration *conf = [UICollectionViewCompositionalLayoutConfiguration new];
+  NSCollectionLayoutBoundarySupplementaryItem *head = [NSCollectionLayoutBoundarySupplementaryItem boundarySupplementaryItemWithLayoutSize:size(400, 30) elementKind:@"whole" alignment:NSRectAlignmentTop];
+  head.pinToVisibleBounds = YES;
+  conf.boundarySupplementaryItems = @[ head ];
+  UICollectionViewCompositionalLayout *l = [[UICollectionViewCompositionalLayout alloc] initWithSection:[NSCollectionLayoutSection sectionWithGroup:g] configuration:conf];
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, 400, 200) collectionViewLayout:l];
+  v.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+  [v registerClass:UICollectionViewCell.class forCellWithReuseIdentifier:@"c"];
+  for (NSString *k in @[ @"badge", @"whole" ]) [v registerClass:UICollectionReusableView.class forSupplementaryViewOfKind:k withReuseIdentifier:@"s"];
+  v.dataSource = source;
+  [root addSubview:v];
+  SIMHostAdvance(0.05);
+  CGRect (^at)(NSInteger) = ^(NSInteger i) { return [l layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:i inSection:0]].frame; };
+  CGRect first = at(0), second = at(1);
+  CHECK(CGRectEqualToRect(first, CGRectMake(100, 50, 50, 40)), "%@", NSStringFromCGRect(first));
+  CHECK(CGRectEqualToRect(second, CGRectMake(250, 50, 50, 40)), "%@", NSStringFromCGRect(second));
+  CGRect b = [l layoutAttributesForSupplementaryViewOfKind:@"badge" atIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame;
+  CHECK(CGRectEqualToRect(b, CGRectMake(150, 30, 20, 20)), "%@", NSStringFromCGRect(b));
+  CHECK(l.collectionViewContentSize.height == 150, "%f", l.collectionViewContentSize.height);
+  source.count = 20;
+  [v reloadData];
+  v.contentOffset = CGPointMake(0, 200);
+  SIMHostAdvance(0.05);
+  UIView *top = [v supplementaryViewForElementKind:@"whole" atIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  CHECK(top && top.frame.origin.y == 200, "%@", top);
+  // A row that shrinks what is away from its middle.
+  NSCollectionLayoutGroup *card = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:size(200, 100) subitems:@[ [NSCollectionLayoutItem itemWithLayoutSize:size(200, 100)] ]];
+  NSCollectionLayoutSection *row = [NSCollectionLayoutSection sectionWithGroup:card];
+  row.orthogonalScrollingBehavior = UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous;
+  __block int calls = 0;
+  __block CGFloat offset = -1;
+  row.visibleItemsInvalidationHandler = ^(NSArray<id<NSCollectionLayoutVisibleItem>> *items, CGPoint o, id<NSCollectionLayoutEnvironment> env) {
+    calls++; offset = o.x;
+    for (id<NSCollectionLayoutVisibleItem> i in items) {
+      CGFloat far = fabs(CGRectGetMidX(i.frame) - o.x - env.container.contentSize.width / 2);
+      i.transform = CGAffineTransformMakeScale(1 - far / 1000, 1 - far / 1000);
+      i.alpha = i.indexPath.item == 1 ? 0.5 : 1;
+    }
+  };
+  [v setCollectionViewLayout:[[UICollectionViewCompositionalLayout alloc] initWithSection:row] animated:NO];
+  v.contentOffset = CGPointZero;
+  SIMHostAdvance(0.05);
+  UIView *one = [v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]], *two = [v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]];
+  NEAR(one.transform.a, 0.9, 0.001);
+  CHECK(two.alpha == 0.5 && offset == 0);
+  int was = calls;
+  UIScrollView *inner = (UIScrollView *)one.superview;
+  inner.contentOffset = CGPointMake(100, 0);
+  SIMHostAdvance(0.05);
+  CHECK(calls > was && offset == 100, "%d %f", calls - was, offset);
+  NEAR([v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].transform.a, 1, 0.001);
+  [v removeFromSuperview];
+}
+static NSAttributedString *FromHTML(NSString *h) {
+  NSError *e = nil;
+  NSAttributedString *s = [[NSAttributedString alloc] initWithData:[h dataUsingEncoding:NSUTF8StringEncoding] options:@{NSDocumentTypeDocumentOption : NSHTMLTextDocumentType, NSCharacterEncodingDocumentOption : @(NSUTF8StringEncoding)} documentAttributes:NULL error:&e];
+  CHECK(s && !e, "%@", e);
+  return s;
+}
+// What is set at the first place where `part` stands.
+static NSDictionary *StyleAt(NSAttributedString *s, NSString *part) {
+  NSRange r = [s.string rangeOfString:part];
+  CHECK(r.length, "%@ isn't in %@", part, s.string);
+  return r.length ? [s attributesAtIndex:r.location effectiveRange:NULL] : @{};
+}
+static BOOL IsBold(NSDictionary *a) { return ([a[NSFontAttributeName] fontDescriptor].symbolicTraits & UIFontDescriptorTraitBold) != 0; }
+static BOOL IsItalic(NSDictionary *a) { return ([a[NSFontAttributeName] fontDescriptor].symbolicTraits & UIFontDescriptorTraitItalic) != 0; }
+static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
+@interface LateItem : UIActivityItemProvider
+@end
+@implementation LateItem
+- (id)item { return @"made"; }
+@end
+static void TestGeometryText(void) {
+  CHECK(CGRectEqualToRect(CGRectFromString(NSStringFromCGRect(CGRectMake(1, 2.5, -3, 4))), CGRectMake(1, 2.5, -3, 4)));
+  CHECK(CGPointEqualToPoint(CGPointFromString(@"{7,8}"), CGPointMake(7, 8)) && CGSizeEqualToSize(CGSizeFromString(@"nonsense"), CGSizeZero));
+  CGAffineTransform t = CGAffineTransformMakeRotation(0.3);
+  CHECK(CGAffineTransformEqualToTransform(CGAffineTransformFromString(NSStringFromCGAffineTransform(t)), t));
+  CHECK(UIEdgeInsetsEqualToEdgeInsets(UIEdgeInsetsFromString(@"{1, 2, 3, 4}"), UIEdgeInsetsMake(1, 2, 3, 4)));
+  CHECK(UIOffsetEqualToOffset(UIOffsetFromString(NSStringFromUIOffset(UIOffsetMake(0.1, -2))), UIOffsetMake(0.1, -2)));
+  CHECK(UIDeviceOrientationIsValidInterfaceOrientation(UIDeviceOrientationLandscapeLeft) && !UIDeviceOrientationIsValidInterfaceOrientation(UIDeviceOrientationFaceUp));
+  LateItem *late = [[LateItem alloc] initWithPlaceholderItem:@""];
+  UIActivityViewController *sheet = [[UIActivityViewController alloc] initWithActivityItems:@[ late ] applicationActivities:nil];
+  CHECK([[late activityViewControllerPlaceholderItem:sheet] isEqual:@""] && [[late activityViewController:sheet itemForActivityType:UIActivityTypeCopyToPasteboard] isEqual:@"made"]);
+  CHECK([late.activityType isEqual:UIActivityTypeCopyToPasteboard]);
+  CGFloat white = 0, alpha = 0;
+  CHECK([UIConfigurationColorTransformerGrayscale(UIColor.redColor) getWhite:&white alpha:&alpha] && fabs(white - 0.2126) < 0.01 && alpha == 1);
+  CHECK([UIApplication.sharedApplication canOpenURL:[NSURL URLWithString:UIApplicationOpenNotificationSettingsURLString]]);
+  CHECK(!UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(@"/nowhere/a.mp4"));
+  UIView *large = [UIView new];
+  large.largeContentTitle = @"Big"; large.showsLargeContentViewer = YES;
+  CHECK([large.largeContentTitle isEqual:@"Big"] && large.showsLargeContentViewer && [large conformsToProtocol:@protocol(UILargeContentViewerItem)]);
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = 1;
+  UIImage *i = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(10, 10) format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) {
+    [UIColor.redColor setFill];
+    UIRectFrame(CGRectMake(0, 0, 10, 10));
+    UIRectClip(CGRectMake(4, 4, 2, 2));
+    UIRectFillUsingBlendMode(CGRectMake(0, 0, 10, 10), kCGBlendModeNormal);
+  }];
+  CHECK(PixelAt(i, 0, 0, 3) == 1 && PixelAt(i, 2, 2, 3) == 0 && PixelAt(i, 5, 5, 3) == 1 && PixelAt(i, 9, 9, 3) == 1);
+}
+// Letters drawn as an outline, and filled ones with an edge.
+static void TestOutlinedText(void) {
+  int (^count)(NSDictionary *, int) = ^(NSDictionary *more, int channel) {
+    NSMutableDictionary *d = [@{NSFontAttributeName : [UIFont boldSystemFontOfSize:60], NSForegroundColorAttributeName : UIColor.redColor} mutableCopy];
+    [d addEntriesFromDictionary:more];
+    unsigned char *px = calloc(100 * 100, 4);
+    CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+    CGContextRef c = CGBitmapContextCreate(px, 100, 100, 8, 400, rgb, (CGBitmapInfo)kCGImageAlphaPremultipliedLast);
+    CGColorSpaceRelease(rgb);
+    UIGraphicsPushContext(c);
+    [[[NSAttributedString alloc] initWithString:@"I" attributes:d] drawAtPoint:CGPointMake(20, 10)];
+    UIGraphicsPopContext();
+    int n = 0;
+    for (int i = 0; i < 100 * 100; i++) n += px[i * 4 + channel] > 200;
+    CGContextRelease(c);
+    free(px);
+    return n;
+  };
+  int full = count(@{}, 0), hollow = count(@{NSStrokeWidthAttributeName : @3}, 0);
+  CHECK(full > 100 && hollow > 10 && hollow < full * 0.7, "%d %d", full, hollow);
+  NSDictionary *edge = @{NSStrokeWidthAttributeName : @(-6), NSStrokeColorAttributeName : UIColor.blueColor};
+  CHECK(count(edge, 0) > full / 4 && count(edge, 2) > 20, "%d %d", count(edge, 0), count(edge, 2));
+}
+static void TestDocumentFormats(void) {
+  NSAttributedString *s = FromHTML(@"Hello <b>big</b> <i>world</i> &amp; caf&eacute; &#x1F600;");
+  CHECK([s.string isEqual:@"Hello big world & café 😀"], "%@", s.string);
+  CHECK(IsBold(StyleAt(s, @"big")) && !IsBold(StyleAt(s, @"Hello")) && IsItalic(StyleAt(s, @"world")));
+  CHECK([StyleAt(s, @"Hello")[NSFontAttributeName] pointSize] == 12);
+  s = FromHTML(@"<!DOCTYPE html><html><head><title>No</title><style>p.note, .x { color: #ff0000; font-size: 20px } div p { text-align: center } @media print { p { color: blue } }</style></head>\n<body>\n<h1>Title</h1>\n<p class=\"note\">Red\n  text</p><div><p>Middle</p></div><script>alert('<p>')</script>End<br/>line</body></html>");
+  CHECK([s.string isEqual:@"Title\nRed text\nMiddle\nEnd\u2028line"], "%@", s.string);
+  CHECK([StyleAt(s, @"Title")[NSFontAttributeName] pointSize] == 24 && IsBold(StyleAt(s, @"Title")));
+  CHECK([StyleAt(s, @"Red")[NSFontAttributeName] pointSize] == 20);
+  CGFloat r, g, b, a;
+  [StyleAt(s, @"Red")[NSForegroundColorAttributeName] getRed:&r green:&g blue:&b alpha:&a];
+  CHECK(r == 1 && g == 0 && b == 0);
+  CHECK([StyleAt(s, @"Middle")[NSParagraphStyleAttributeName] alignment] == NSTextAlignmentCenter);
+  CHECK([StyleAt(s, @"Middle")[NSParagraphStyleAttributeName] paragraphSpacing] == 12);
+  s = FromHTML(@"<ul><li>One</li><li>Two<ol start=3><li>Three</ol></li></ul><a href='https://example.com/a?b=1&amp;c=2'>Go</a> <span style=\"text-decoration:line-through;background:yellow;font:italic bold 15px/18px -apple-system\">Gone</span><span style='display:none'>x</span>");
+  CHECK([s.string isEqual:@"\t•\tOne\n\t•\tTwo\n\t3.\tThree\nGo Gone"], "%@", s.string);
+  CHECK([[StyleAt(s, @"Go")[NSLinkAttributeName] absoluteString] isEqual:@"https://example.com/a?b=1&c=2"]);
+  CHECK([StyleAt(s, @"One")[NSParagraphStyleAttributeName] headIndent] == 36 && [StyleAt(s, @"Three")[NSParagraphStyleAttributeName] headIndent] == 72);
+  NSDictionary *gone = StyleAt(s, @"Gone");
+  CHECK(gone[NSStrikethroughStyleAttributeName] && gone[NSBackgroundColorAttributeName] && IsBold(gone) && IsItalic(gone) && [gone[NSFontAttributeName] pointSize] == 15);
+  s = FromHTML(@"<table><tr><td>a<td>b<tr><td>c</table><pre>x\n  y</pre> 1 < 2");
+  CHECK([s.string isEqual:@"a\nb\nc\nx\u2028  y\n1 < 2"], "%@", s.string);
+  CHECK(FromHTML(@"").length == 0 && FromHTML(@"<<<>>&&; <b").length > 0);
+  // Without an encoding, iOS reads Windows Latin 1.
+  s = [[NSAttributedString alloc] initWithData:[@"é" dataUsingEncoding:NSUTF8StringEncoding] options:@{NSDocumentTypeDocumentOption : NSHTMLTextDocumentType} documentAttributes:NULL error:NULL];
+  CHECK([s.string isEqual:@"Ã©"], "%@", s.string);
+
+  const char *rtf = "{\\rtf1\\ansi\\ansicpg1252\\cocoartf2639\n{\\fonttbl\\f0\\fswiss\\fcharset0 Helvetica;\\f1\\fswiss\\fcharset0 Helvetica-Bold;}\n{\\colortbl;\\red255\\green255\\blue255;\\red0\\green128\\blue0;}\n{\\*\\expandedcolortbl;;}\n\\paperw11900\\paperh16840\\deftab720\n"
+    "\\pard\\qc\\li200\\sa120 \\f0\\fs28 Plain \\f1\\b bold\\b0  \\cf2 \\i caf\\'e9\\i0  \\u8364 ?\\uc0\\u8364 \\\n\\pard\\ul under\\ulnone  {\\field{\\*\\fldinst{HYPERLINK \"https://example.com\"}}{\\fldrslt link}} \\{x\\}}";
+  NSDictionary *found = nil;
+  s = [[NSAttributedString alloc] initWithData:[NSData dataWithBytes:rtf length:strlen(rtf)] options:@{} documentAttributes:&found error:NULL];
+  CHECK([s.string isEqual:@"Plain bold café €€\nunder link {x}"], "%@", s.string);
+  CHECK([found[NSDocumentTypeDocumentAttribute] isEqual:NSRTFTextDocumentType] && [found[NSPaperSizeDocumentAttribute] CGSizeValue].width == 595);
+  CHECK([StyleAt(s, @"Plain")[NSFontAttributeName] pointSize] == 14 && IsBold(StyleAt(s, @"bold")) && IsItalic(StyleAt(s, @"caf")) && !IsItalic(StyleAt(s, @"€")));
+  CHECK([StyleAt(s, @"Plain")[NSParagraphStyleAttributeName] alignment] == NSTextAlignmentCenter && [StyleAt(s, @"Plain")[NSParagraphStyleAttributeName] headIndent] == 10 && [StyleAt(s, @"Plain")[NSParagraphStyleAttributeName] paragraphSpacing] == 6);
+  CHECK(StyleAt(s, @"under")[NSUnderlineStyleAttributeName] && !StyleAt(s, @"{x}")[NSUnderlineStyleAttributeName] && [[StyleAt(s, @"link")[NSLinkAttributeName] absoluteString] isEqual:@"https://example.com"] && !StyleAt(s, @"{x}")[NSLinkAttributeName]);
+
+  // There and back.
+  NSMutableParagraphStyle *p = [NSMutableParagraphStyle new];
+  p.alignment = NSTextAlignmentRight; p.paragraphSpacing = 9; p.headIndent = 15;
+  NSMutableAttributedString *m = [[NSMutableAttributedString alloc] initWithString:@"Größe {1} <2>\n" attributes:@{NSFontAttributeName : [UIFont boldSystemFontOfSize:19], NSForegroundColorAttributeName : [UIColor colorWithRed:0.2 green:0.4 blue:0.6 alpha:1], NSParagraphStyleAttributeName : p}];
+  [m appendAttributedString:[[NSAttributedString alloc] initWithString:@"日本\\ end" attributes:@{NSFontAttributeName : [UIFont italicSystemFontOfSize:11], NSUnderlineStyleAttributeName : @1, NSLinkAttributeName : [NSURL URLWithString:@"https://example.com/?a=1&b=2"]}]];
+  for (NSString *type in @[ NSRTFTextDocumentType, NSHTMLTextDocumentType ]) {
+    NSData *d = [m dataFromRange:NSMakeRange(0, m.length) documentAttributes:@{NSDocumentTypeDocumentAttribute : type} error:NULL];
+    s = [[NSAttributedString alloc] initWithData:d options:@{NSDocumentTypeDocumentOption : type} documentAttributes:NULL error:NULL];
+    CHECK([s.string isEqual:[type isEqual:NSHTMLTextDocumentType] ? [m.string stringByAppendingString:@"\n"] : m.string], "%@ from %@", s.string, [[NSString alloc] initWithData:d encoding:NSUTF8StringEncoding]);
+    NSDictionary *one = StyleAt(s, @"Gr"), *two = StyleAt(s, @"end");
+    CHECK(IsBold(one) && !IsBold(two) && IsItalic(two) && [one[NSFontAttributeName] pointSize] == 19 && [two[NSFontAttributeName] pointSize] == 11);
+    CHECK([one[NSParagraphStyleAttributeName] alignment] == NSTextAlignmentRight && [one[NSParagraphStyleAttributeName] paragraphSpacing] == 9 && [one[NSParagraphStyleAttributeName] headIndent] == 15);
+    [one[NSForegroundColorAttributeName] getRed:&r green:&g blue:&b alpha:&a];
+    CHECK(fabs(r - 0.2) < 0.003 && fabs(g - 0.4) < 0.003 && fabs(b - 0.6) < 0.003);
+    CHECK(two[NSUnderlineStyleAttributeName] && [[two[NSLinkAttributeName] absoluteString] isEqual:@"https://example.com/?a=1&b=2"]);
+  }
+  NSData *plain = [m dataFromRange:NSMakeRange(0, 5) documentAttributes:@{NSDocumentTypeDocumentAttribute : NSPlainTextDocumentType} error:NULL];
+  CHECK([[[NSString alloc] initWithData:plain encoding:NSUTF8StringEncoding] isEqual:@"Größe"]);
+  NSError *e = nil;
+  CHECK(![[NSMutableAttributedString new] readFromData:[@"no" dataUsingEncoding:NSUTF8StringEncoding] options:@{NSDocumentTypeDocumentOption : NSRTFTextDocumentType} documentAttributes:NULL error:&e] && e);
+}
 static void TestLayoutManager(void) {
   NSString *words = @"The quick brown fox jumps over the lazy dog and runs along the river until evening.\nThen it sleeps under an old tree, and nothing wakes it before the sun is up again.";
   NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
@@ -2751,14 +2963,14 @@ static void TestTableEditing(NSString *root) {
   CHECK(CGRectGetMaxY(n.toolbar.frame) == w.bounds.size.height - w.safeAreaInsets.bottom);
   SIMHostTap(Center(@"Tool")); SIMHostAdvance(0.5);
   CHECK([v.rows[0][0] isEqual:@"tooled"] && SIMHostFindElement(@"tooled"));
-  CHECK(!SIMHostFindElement(@"Remove"));
+  CHECK(!SIMHostFindElement(@"Remove tooled"));
   SIMHostTap(Center(@"Edit")); SIMHostAdvance(0.5);
-  CHECK(v.editing && v.tableView.editing && SIMHostFindElement(@"Remove") && SIMHostFindElement(@"Done") && SIMHostFindElement(@"Reorder One"));
+  CHECK(v.editing && v.tableView.editing && SIMHostFindElement(@"Remove tooled") && SIMHostFindElement(@"Done") && SIMHostFindElement(@"Reorder One"));
   UITableViewCell *one = [v.tableView cellForRowAtIndexPath:[NSIndexPath indexPathForRow:1 inSection:0]];
-  CHECK(one.editing && one.contentView.frame.origin.x == 38 && one.editingStyle == UITableViewCellEditingStyleDelete);
+  CHECK(one.editing && one.contentView.frame.origin.x == 40 && one.editingStyle == UITableViewCellEditingStyleDelete);
   WriteOutput(root, @"table-editing");
   // The minus of the first row opens its delete button.
-  SIMHostTap(Center(@"Remove")); SIMHostAdvance(0.5);
+  SIMHostTap(Center(@"Remove tooled")); SIMHostAdvance(0.5);
   SIMHostTap(Center(@"Delete")); SIMHostAdvance(0.6);
   CHECK(v.rows[0].count == 4 && !SIMHostFindElement(@"tooled") && !SIMHostFindElement(@"Delete"));
   // One goes under Three.
@@ -3553,12 +3765,14 @@ static void TestAppearing(NSString *dir) {
 #pragma mark Search, sliders, segments and bars
 @interface ScopeHeard : NSObject <UISearchBarDelegate, UISearchResultsUpdating>
 @property(nonatomic) NSInteger scope, updates, books;
+@property(nonatomic) id<UISearchSuggestion> chosen;
 @end
 @implementation ScopeHeard
 - (void)searchBar:(UISearchBar *)b selectedScopeButtonIndexDidChange:(NSInteger)i { _scope = i; }
 - (void)searchBarBookmarkButtonClicked:(UISearchBar *)b { _books++; }
 - (BOOL)searchBar:(UISearchBar *)b shouldChangeTextInRange:(NSRange)r replacementText:(NSString *)t { return ![t isEqual:@"x"]; }
 - (void)updateSearchResultsForSearchController:(UISearchController *)c { _updates++; }
+- (void)updateSearchResultsForSearchController:(UISearchController *)c selectingSearchSuggestion:(id<UISearchSuggestion>)x { _chosen = x; }
 @end
 static UITableViewController *RowsPage(NSString *title, RowsSource *rows) {
   UITableViewController *t = [[UITableViewController alloc] initWithStyle:UITableViewStylePlain];
@@ -5023,6 +5237,7 @@ static void TestPromptAndBubble(NSString *dir) {
   w.rootViewController = was;
   SIMHostAdvance(0.1);
 }
+extern UIWindow *SIMBannerWindow(void);
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *identifier, NSString *action, NSString *text));
 static void TestBanners(NSString *dir) {
   UIView *root = FreshRoot();
@@ -5099,6 +5314,7 @@ static void TestBanners(NSString *dir) {
   SIMHostAdvance(1);
   SIMHostTap(Center(@"Reply"));
   SIMHostAdvance(1);
+  CHECK(SIMBannerWindow().windowLevel < 10000);  // under the keyboard
   SIMHostType(@"yes");
   SIMHostTap(Center(@"Send"));
   SIMHostAdvance(1);
@@ -5608,6 +5824,17 @@ static void TestServices(NSString *dir) {
   CHECK([p indicatorImageForPage:0] && ![p indicatorImageForPage:1]);
   p.direction = UIPageControlDirectionTopToBottom;
   CHECK(p.intrinsicContentSize.height > p.intrinsicContentSize.width);
+  // Sizes measured on iOS 18. With many pages, eight dots move along.
+  UIPageControl *many = [[UIPageControl alloc] initWithFrame:CGRectMake(0, 0, 200, 26)];
+  many.numberOfPages = 5;
+  NEAR(many.intrinsicContentSize.width, 108.33, 0.01); NEAR(many.intrinsicContentSize.height, 25.67, 0.01);
+  many.numberOfPages = 20;
+  NEAR(many.intrinsicContentSize.width, 161.33, 0.01);
+  many.currentPage = 10;
+  [many layoutIfNeeded];
+  NSMutableString *seen = [NSMutableString new];
+  for (UIView *d in many.subviews) [seen appendString:d.alpha == 0 ? @"-" : d.transform.a == 1 ? @"O" : d.transform.a > 0.6 ? @"o" : @"."];
+  CHECK([seen isEqual:@"-----.oOOOOo.-------"], "%@", seen);
 
   CHECK(!UIPrintInteractionController.isPrintingAvailable && ![UIReferenceLibraryViewController dictionaryHasDefinitionForTerm:@"tree"]);
   CHECK([[UITextChecker new] rangeOfMisspelledWordInString:@"teh" range:NSMakeRange(0, 3) startingAt:0 wrap:NO language:@"en"].location == NSNotFound);
@@ -6402,11 +6629,12 @@ static void TestSearch(NSString *dir) {
   page.tableView.contentOffset = CGPointMake(0, -page.tableView.adjustedContentInset.top - [[page.tableView valueForKey:@"simTopSlack"] doubleValue]); SIMHostAdvance(0.3);
   // Searching dims the page until there is text, then shows the results.
   SIMHostTap(CGPointMake(200, CGRectGetMidY([find.searchBar convertRect:find.searchBar.bounds toView:nil]))); SIMHostAdvance(1);
-  CHECK(find.active && find.searchBar.showsScopeBar && !results.viewIfLoaded.window);
+  CHECK(find.active && !find.searchBar.showsScopeBar && !results.viewIfLoaded.window);  // the scopes wait for text
   WriteOutput(dir, @"search-dimmed");
   SIMHostType(@"p"); SIMHostType(@"x"); SIMHostAdvance(0.5);
   CHECK([find.searchBar.text caseInsensitiveCompare:@"p"] == NSOrderedSame, "%@", find.searchBar.text);
   CHECK(results.view.window && heard.updates > 1);
+  CHECK(find.searchBar.showsScopeBar);
   CGFloat under = CGRectGetMaxY(n.navigationBar.frame);
   NEAR(results.tableView.adjustedContentInset.top, under, 0.5);
   WriteOutput(dir, @"search-results");
@@ -6419,6 +6647,32 @@ static void TestSearch(NSString *dir) {
   find.active = YES; SIMHostAdvance(1);
   SIMHostTap(CGPointMake(200, 500)); SIMHostAdvance(1);
   CHECK(!find.active);
+  find.scopeBarActivation = UISearchControllerScopeBarActivationOnSearchActivation;
+  find.active = YES; SIMHostAdvance(1);
+  CHECK(find.searchBar.showsScopeBar && find.automaticallyShowsScopeBar);
+  find.active = NO; SIMHostAdvance(1);
+  CHECK(!find.searchBar.showsScopeBar);
+  // Suggestions lie over the results until one is chosen.
+  find.active = YES;
+  UISearchSuggestionItem *pear = [UISearchSuggestionItem suggestionWithLocalizedSuggestion:@"Pears" descriptionString:@"A fruit" iconImage:[UIImage systemImageNamed:@"leaf"]];
+  pear.representedObject = @7;
+  find.searchSuggestions = @[ pear, [[UISearchSuggestionItem alloc] initWithLocalizedSuggestion:@"Plums"] ];
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Pears") && SIMHostFindElement(@"Plums"));
+  WriteOutput(dir, @"search-suggestions");
+  SIMHostTap(Center(@"Pears")); SIMHostAdvance(1);
+  CHECK(!find.searchSuggestions && !SIMHostFindElement(@"Plums") && find.active);
+  CHECK([[heard.chosen representedObject] isEqual:@7]);
+  find.searchSuggestions = @[ pear ]; SIMHostAdvance(0.5);
+  SIMHostType(@"p"); SIMHostAdvance(0.5);
+  CHECK(!find.searchSuggestions && !SIMHostFindElement(@"Pears") && results.view.window);
+  find.ignoresSearchSuggestionsForSearchBarPlacementStacked = YES;
+  find.searchSuggestions = @[ pear ]; SIMHostAdvance(0.5);
+  CHECK(!SIMHostFindElement(@"Pears"));
+  find.active = NO; SIMHostAdvance(1);
+  CHECK(!find.searchSuggestions);
+  find.automaticallyShowsScopeBar = NO;
+  CHECK(find.scopeBarActivation == UISearchControllerScopeBarActivationManual);
   page.navigationItem.hidesSearchBarWhenScrolling = NO; SIMHostAdvance(0.3);
   SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 300), 0.3); SIMHostAdvance(2);
   CHECK(find.searchBar.alpha == 1 && SIMHostFindElement(@"Search"));
@@ -6763,7 +7017,7 @@ static void Asked(BOOL landscape) { gAsked = landscape; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return _only ?: UIInterfaceOrientationMaskAllButUpsideDown; }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { [super viewWillTransitionToSize:s withTransitionCoordinator:c]; _told = s; }
 @end
-extern UIWindow *SIMKeyboardWindow(void), *SIMBannerWindow(void);
+extern UIWindow *SIMKeyboardWindow(void);
 static void TestTurning(NSString *dir) {
   SIMDevice up = SIMDeviceIPhone17, side = {874, 402, 3, {20, 62, 20, 62}};
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -6950,6 +7204,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
+      TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);

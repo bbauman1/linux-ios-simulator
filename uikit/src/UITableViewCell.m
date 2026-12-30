@@ -47,16 +47,25 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (BOOL)isAccessibilityElement { return YES; }
 @end
+static NSString *SIMNamed(NSString *does, UITableViewCell *c) { NSString *t = SIMFirstText(c.contentView); return t.length ? [NSString stringWithFormat:@"%@ %@", does, t] : does; }
 @interface UITableViewCellEditControl : UIControl
 @end
 @implementation UITableViewCellEditControl
 - (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"button"; }
+- (NSString *)accessibilityLabel {
+  UITableViewCell *c = (id)self.superview;
+  if (c.simPicks) return c.selected ? @"Selected" : @"Not selected";
+  return SIMNamed(c.simEditStyle == UITableViewCellEditingStyleInsert ? @"Insert" : @"Remove", c);
+}
 @end
 // The three lines at the end of a row that can be moved.
 @interface UITableViewCellReorderControl : UIView
 @property(nonatomic, copy) void (^moved)(UITouch *touch);
 @end
 @implementation UITableViewCellReorderControl
+- (NSString *)accessibilityLabel { return SIMNamed(@"Reorder", (id)self.superview); }
+- (CGRect)simAccessibilityRect { return CGRectMake(7.5, 0, 27, self.bounds.size.height); }
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (void)touchesBegan:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
@@ -64,7 +73,8 @@ static CGFloat SeparatorRoom(void) { return Now() || SIMAccessibilitySizes() ? 1
 - (void)touchesEnded:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
 - (void)touchesCancelled:(NSSet *)t withEvent:(UIEvent *)e { _moved([t anyObject]); }
 @end
-static const CGFloat kEditIndent = 38, kReorder = 42;
+static const CGFloat kEditIndent = 40, kReorder = 42;  // the indent, and where the controls are, measured on iOS 18
+static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline].pointSize weight:UIFontWeightSemibold]; }
 @interface UITableViewCellContentView : UIView
 @end
 @implementation UITableViewCellContentView
@@ -171,12 +181,10 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 - (void)simShowControl {
   if (!_control) return;
   BOOL insert = _simEditStyle == UITableViewCellEditingStyleInsert;
-  UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:20];
+  UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:22];
   _controlImage.image = [UIImage systemImageNamed:_simPicks ? (_selected ? @"checkmark.circle.fill" : @"circle") : insert ? @"plus.circle.fill" : @"minus.circle.fill"];
   _controlImage.preferredSymbolConfiguration = c;
   _controlImage.tintColor = _simPicks ? (_selected ? nil : UIColor.tertiaryLabelColor) : insert ? UIColor.systemGreenColor : UIColor.systemRedColor;
-  _control.accessibilityLabel = _simPicks ? (_selected ? @"Selected" : @"Not selected") : insert ? @"Insert" : @"Remove";
-  _grip.accessibilityLabel = _text.text.length ? [@"Reorder " stringByAppendingString:_text.text] : @"Reorder";
   [_controlImage sizeToFit];
 }
 - (void)simEditTapped { [self.simTable simEditTapped:self]; }
@@ -184,9 +192,9 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 - (CGFloat)simGripWidth { return _editing && _simMoves && _showsReorderControl ? kReorder : 0; }
 - (void)simPlaceEditing:(CGFloat)dx {
   CGFloat h = self.bounds.size.height, w = self.bounds.size.width - _simEdges.left - _simEdges.right;
-  _control.frame = CGRectMake(dx + 9, 0, 44, h);
+  _control.frame = CGRectMake(dx + 10, 0, 44, h);
   _controlImage.center = CGPointMake(22, h / 2);
-  _grip.frame = CGRectMake(w - kReorder - 8 + dx, 0, kReorder, h);
+  _grip.frame = CGRectMake(w - kReorder / 2 - 33.5 + dx, 0, kReorder, h);
   _grip.subviews.firstObject.center = CGPointMake(kReorder / 2, h / 2);
 }
 - (void)setEditingAccessoryType:(UITableViewCellAccessoryType)t { _editingAccessoryType = t; [self simMakeAccessory]; }
@@ -469,6 +477,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
 }
 - (UIListContentConfiguration *)defaultContentConfiguration {
   UIListContentConfiguration *c = _simGrouped ? [UIListContentConfiguration groupedHeaderConfiguration] : [UIListContentConfiguration plainHeaderConfiguration];
+  if (!_simGrouped && !Now()) c.textProperties.font = HeaderFont();
   if (_simGrouped) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; UIEdgeInsets e = HeaderExtra(c.textProperties.font); m.top += e.top; m.bottom += e.bottom; c.directionalLayoutMargins = m; }
   if (_simTextMargin > 0) { NSDirectionalEdgeInsets m = c.directionalLayoutMargins; m.leading = m.trailing = _simTextMargin; c.directionalLayoutMargins = m; }
   return c;
