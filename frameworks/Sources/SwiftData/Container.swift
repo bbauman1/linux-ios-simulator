@@ -90,12 +90,15 @@ public final class ModelContainer: @unchecked Sendable, Equatable {
   func allowsSave(_ entity: String) -> Bool { stores[entity]?.allowsSave ?? false }
   var allStores: [Store] { stores.values.reduce(into: []) { list, item in if !list.contains(where: { $0 === item.store }) { list.append(item.store) } } }
 
-  public func deleteAllData() throws {
+  public func deleteAllData() {
+    do { try removeEverything() } catch { print("SwiftData could not delete everything: \(error)") }
+  }
+  private func removeEverything() throws {
     for entity in schema.models {
       let store = store(entity.name), keys = try store.rows(entity).map(\.key)
       try store.run("DELETE FROM \(Store.quoted(entity.name))")
       store.announce(Set(keys.map { PersistentIdentifier(storeIdentifier: store.identifier, entityName: entity.name, key: $0) }), from: nil)
     }
   }
-  public func erase() throws { try deleteAllData() }
+  public func erase() throws { try removeEverything() }
 }

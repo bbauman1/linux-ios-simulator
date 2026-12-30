@@ -135,9 +135,10 @@ extension RenderNode {
         let l = inner.layer
         if l.isOpaque && String(describing: type(of: l)) == "CAMetalLayer" || (inner.backgroundColor?.cgColor.alpha ?? 0) >= 1 { return true }
         // A picture without gaps, such as a video's frame, that fills the view
-        #if SIM_OBJC_RUNTIME  // A cast to one of C's types always succeeds there.
+        #if SIM_OBJC_RUNTIME
+        // A cast to a Core Graphics type takes any object when these are Objective-C's, as with Apple's own.
         guard let c = l.contents, CFGetTypeID(c as AnyObject) == CGImage.typeID else { return false }
-        let i = unsafeDowncast(c as AnyObject, to: CGImage.self)
+        let i = c as! CGImage
         #else
         guard let i = l.contents as? CGImage else { return false }
         #endif

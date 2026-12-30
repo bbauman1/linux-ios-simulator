@@ -63,6 +63,7 @@ public final class Planner {
     private var closures: [Key: [Key]] = [:]
     private var plan: BuildPlan
     private var claimedOutputs: Set<String> = []
+    private var pluginStamps: [String: [String]] = [:]
     private var headerImportsFound: [String: [String]] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
@@ -102,9 +103,9 @@ public final class Planner {
         let roots = roots.filter { !foreign.contains($0) }
         let targets = try graph.closure(of: roots)
         usedTargets = Set(targets.flatMap { $0.dependencies.map(\.id) })
-        for target in targets {
-            if target.kind == .macro || target.kind == .unsupported { continue }
-            try planOnce(target, host: false)
+        // Each brings along what it depends on. Programs that only run during the build are not made for the simulator.
+        for id in roots {
+            if let target = graph.targets[id], target.kind != .macro { try planOnce(target, host: false) }
         }
         notes.save()
         plan.diagnostics = diagnostics.all
@@ -141,7 +142,7 @@ public final class Planner {
     private func dependencies(of key: Key) -> [Key] {
         (graph.targets[key.id]?.dependencies ?? []).compactMap { dependency in
             guard let target = graph.targets[dependency.id], target.kind != .unsupported else { return nil }
-            return Key(id: dependency.id, host: key.host || target.kind == .macro)
+            return Key(id: dependency.id, host: key.host || target.kind == .macro || dependency.host)
         }
     }
 
@@ -253,14 +254,19 @@ public final class Planner {
             return output
         }
 
-        let scriptStamps = try planScripts(target, layout, beforeSources: true, after: [])
+        var scriptStamps = try planScripts(target, layout, beforeSources: true, after: [])
+        scriptStamps += try planPlugins(target, layout)
         let generated = Set(plan.tasks.flatMap(\.outputs))
         var sources: [SourceFile] = []
         for source in target.sources {
             var source = source
             source.path = settings.expand(source.path)
             if Files.exists(source.path) || generated.contains(source.path) { sources.append(source) }
-            else { diagnostics.error("\(target.id): source file is missing", path: source.path) }
+            else {
+                // Files with keys are often left out of a repository, with a template that says what to put in them.
+                let template = ["template", "example", "sample", "dist"].map { source.path + "." + $0 }.first(where: Files.exists)
+                diagnostics.error("\(target.id): source file is missing" + (template.map { ". Make it from \($0.lastPathComponent)" } ?? ""), path: source.path)
+            }
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
         let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
@@ -279,6 +285,15 @@ public final class Planner {
         if let resourceBundle, !swift.isEmpty {
             swift.append(try write(Templates.bundleAccessor(resourceBundle),
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
+        } else if target.namesResources, !swift.isEmpty, !key.host {
+            // The files are not in git, for example because of their license. The code should build all the same.
+            diagnostics.warn("\(target.id) names resources, but there are none")
+            swift.append(try write("import Foundation\n\nextension Foundation.Bundle {\n    static var module: Bundle { .main }\n}\n",
+                                   layout.derived.appending(path: "resource_bundle_accessor.swift")))
+        }
+
+        if !target.embedded.isEmpty, !swift.isEmpty {
+            swift.append(try write(Templates.embedded(target.embedded), layout.derived.appending(path: "embedded_resources.swift")))
         }
 
         let catalogs = key.host ? [] : target.resources.map { settings.expand($0.path) }.filter { $0.pathExtension == "xcassets" && Files.exists($0) }
@@ -322,7 +337,7 @@ public final class Planner {
             }
         }
 
-        if !key.host, !isLinuxPackage(target), !toolchain.foundationSources.isEmpty, usesFoundation(swift) { swift += toolchain.foundationSources }
+        if !key.host, !isLinuxPackage(target), !toolchain.foundationSources.isEmpty, usesFoundation(swift) || headersImport("Foundation|UIKit", target) { swift += toolchain.foundationSources }
 
         let isTestProgram = options.runsTests && target.kind.isTest && !swift.isEmpty
         if isTestProgram {
@@ -645,7 +660,9 @@ public final class Planner {
             for name in extraModules.sorted() { arguments += (toolchain.modulePathsWhenImported[name] ?? []).flatMap { ["-I", $0] } }
             arguments += toolchain.frameworkSearchPaths.flatMap { ["-F", $0] }
             if target.package == nil { arguments += ["-F", layout.products] }
-            if simulated, !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
+            let throughHeaders = simulated && headersImport("Foundation|UIKit", target)
+            if throughHeaders { arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "Foundation"] }
+            if simulated, !toolchain.implicitImports.isEmpty, throughHeaders || usesFoundation(sources) {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple.
                 let texts = sources.map { readText($0) ?? "" }
@@ -655,10 +672,8 @@ public final class Planner {
                     }
                 }
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
-                if target.kind.isFramework || target.podModuleMap != nil, texts.contains(where: { $0.contains(#/\bUI[A-Z]/#) }),
-                   simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
-                   ([target.podModuleMap?.umbrella].compactMap { $0 } + target.headers.filter { $0.visibility == .public }.map(\.path))
-                    .contains(where: { readText($0)?.contains(#/[#@]import\s+(<UIKit/|UIKit;)/#) == true }) {
+                if texts.contains(where: { $0.contains(#/\bUI[A-Z]/#) }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
+                   headersImport("UIKit", target) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
                 if !toolchain.objcInterop {
@@ -686,7 +701,10 @@ public final class Planner {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
             }
-            if simulated, !toolchain.nativePlatformConditions || rewrites {
+            if simulated, !toolchain.nativePlatformConditions || rewrites || sources.contains(where: {
+                let text = readText($0) ?? ""
+                return extraModules.contains("Darwin") && text.contains("canImport(Darwin)") && ToolSteps.adaptForInterop(text) != nil || ToolSteps.publishCombine(text) != nil
+            }) {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
                 add("Prepare \(target.name) sources",
                     tool("prepare-sources", ["--sources", list, "--folder", folder.appending(path: "platform"),
@@ -747,6 +765,8 @@ public final class Planner {
             diagnostics.warn("\(target.id) mixes Swift with other languages; Objective-C cannot see its Swift code without a compiler that has interop")
         }
         arguments += clangFlags.flatMap { ["-Xcc", $0] }
+        // Newer C libraries say which arguments can't be null, and older versions of packages such as swift-log pass an optional there.
+        if !host, isLinuxPackage(target), !usesFoundation(sources) { arguments += ["-Xcc", "-D__attribute_nonnull__(x)="] }
 
         let everyInput = prepared + bridgingInputs + inputs + (simulated ? simulatorModules : [])
         // The compiler with interop has the older driver, which puts the module together from one part for each batch of files. In a large
@@ -765,7 +785,7 @@ public final class Planner {
 
         let argumentFile = try responseFile(arguments + (separately ? [] : moduleArguments), folder.appending(path: "arguments.rsp"))
         let compile = [host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + list]
-        add("Compile Swift module \(target.moduleName)" + (host ? " (macro)" : ""),
+        add("Compile Swift module \(target.moduleName)" + (host ? " (for the build)" : ""),
             wholeModule ? compile : tool("compile-swift", ["--output-map", outputMap, "--"] + compile),
             inputs: sources + [argumentFile, list, outputMap] + everyInput, outputs: (separately ? [] : moduleOutputs) + objects)
         return (objects, needsModule ? module : nil, header)
@@ -774,7 +794,7 @@ public final class Planner {
     /// Whether a target imports Foundation, itself or through one of Apple's frameworks. The modules that stand in for parts
     /// of Foundation are not shown to other code, because they can clash with it.
     private func usesFoundation(_ sources: [String]) -> Bool {
-        let independent: Set = ["Swift", "Builtin", "SwiftShims", "Synchronization", "Darwin", "Glibc", "Dispatch", "RegexBuilder", "Observation", "Distributed", "simd", "Testing"]
+        let independent: Set = ["Swift", "CRT", "ucrt", "WinSDK", "WASILibc", "Musl", "Android", "Bionic", "Builtin", "SwiftShims", "Synchronization", "Darwin", "Glibc", "Dispatch", "RegexBuilder", "Observation", "Distributed", "simd", "Testing"]
         let provided = Set(graph.allTargets.map(\.moduleName))
         return sources.contains { path in
             // Generated files do not exist yet.
@@ -782,6 +802,14 @@ public final class Planner {
                 Set(text.split(separator: "\n").compactMap { $0.contains("import") ? ImportReport.swiftImport($0) : nil }).sorted().joined(separator: " ")
             }
             return imports?.split(separator: " ").map(String.init).contains { !$0.hasPrefix("_") && !independent.contains($0) && !provided.contains($0) } ?? false
+        }
+    }
+
+    /// Whether the public headers of a framework or pod import one of these frameworks. All its Swift files see that then.
+    private func headersImport(_ names: String, _ target: BuildTarget) -> Bool {
+        guard target.kind.isFramework || target.podModuleMap != nil else { return false }
+        return ([target.podModuleMap?.umbrella].compactMap { $0 } + target.headers.filter { $0.visibility == .public }.map(\.path)).contains {
+            readText($0)?.range(of: "[#@]import\\s+(<(\(names))/|(\(names));)", options: .regularExpression) != nil
         }
     }
 
@@ -996,7 +1024,7 @@ public final class Planner {
         arguments += last.flatMap { ["-Xlinker", $0] }
         let objectList = try responseFile(allObjects, layout.intermediates.appending(path: "link-objects.rsp"))
         let argumentFile = try responseFile(arguments, layout.intermediates.appending(path: "link-arguments.rsp"))
-        add("Link \(target.name)" + (key.host ? " (macro)" : ""),
+        add("Link \(target.name)" + (key.host ? " (for the build)" : ""),
             tool("link", ["--", key.host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + objectList]),
             inputs: inputs + [objectList, argumentFile], outputs: [layout.binary])
     }
@@ -1099,7 +1127,7 @@ public final class Planner {
         }
         for resource in target.resources {
             let path = settings.expand(resource.path)
-            guard Files.exists(path) else {
+            guard Files.exists(path) || claimedOutputs.contains(path) else {
                 diagnostics.warn("\(target.id): resource is missing", path: path)
                 continue
             }
@@ -1175,6 +1203,86 @@ public final class Planner {
             stamps.append(destination)
         }
         return stamps
+    }
+
+    /// Asks a package target's build tool plugins what to run, and adds the files that this makes to the target.
+    private func planPlugins(_ target: BuildTarget, _ layout: Layout) throws -> [String] {
+        // Code that both the app and a program for the build use gets its files once.
+        if let known = pluginStamps[target.id] { return known }
+        guard !target.plugins.isEmpty else { return [] }
+        // Plugins see an app's target as one of a package in the project's folder. Those made for both mostly do the same there.
+        let package = target.package.flatMap { graph.packages[$0.identity] } ?? PackageSummary(
+            identity: target.container.lastPathComponent.deletingPathExtension.lowercased(), name: target.container.lastPathComponent.deletingPathExtension,
+            directory: target.settings.string("SRCROOT"), toolsVersion: "5.9", targets: [target.id])
+        let runner = PluginRunner(compiler: toolchain.hostSwiftc, folder: locations.intermediates.appending(path: "Plugins"))
+        var stamps: [String] = []
+        for plugin in target.plugins.compactMap({ graph.plugins[$0] }) {
+            let base = layout.derived.appending(path: "Plugins/" + plugin.name), work = base.appending(path: "outputs")
+            var tools: [String: String] = [:]
+            let answer: (commands: [PluginCommand], messages: [PluginMessage])
+            do {
+                for tool in plugin.tools {
+                    guard let program = graph.targets[tool.target] else { continue }
+                    tools[tool.name] = program.kind == .binary ? try BuildToolProgram.path(of: program, named: tool.name, toolchain: toolchain)
+                        : self.layout(program, host: true).binary
+                }
+                try FileManager.default.createDirectory(atPath: work, withIntermediateDirectories: true)
+                guard let message = PluginInput.message(for: target, in: package, graph: graph, workFolder: work, tools: tools,
+                                                        toolFolders: [toolchain.hostSwiftc.deletingLastPathComponent, "/usr/bin"].filter { $0.hasPrefix("/") }) else { continue }
+                answer = try runner.run(try runner.compile(plugin), message: message, directory: package.directory)
+            } catch {
+                diagnostics.warn("\(target.package == nil ? "" : "package ")target '\(target.name)' uses a build tool plugin, which is not run: \(plugin.name): \(error)", path: package.directory)
+                continue
+            }
+            for message in answer.messages {
+                let text = "\(target.id): \(plugin.name): \(message.text)"
+                switch message.severity {
+                case "error": diagnostics.error(text)
+                case "warning": diagnostics.warn(text)
+                default: diagnostics.add(.note, text)
+                }
+            }
+            for (index, command) in answer.commands.enumerated() {
+                let directory = command.directory ?? package.directory
+                let words = [command.executable] + command.arguments
+                if let folder = command.outputFolder {
+                    // These run before the build is planned, because nobody knows what they make.
+                    let environment = command.environment.sorted { $0.key < $1.key }.map { "\($0.key)=\($0.value)" }
+                    let result = try runProcess(environment + words, directory: directory)
+                    if result.status != 0 {
+                        let reason = (result.errors + result.output).trimmed
+                        diagnostics.error("\(target.id): \(plugin.name): \(command.name ?? command.executable.lastPathComponent) failed: \(reason)")
+                    }
+                    addMade(Files.walk(folder).map { folder.appending(path: $0) }, to: target)
+                    continue
+                }
+                let file = base.appending(path: "command-\(index)")
+                let script = try write("exec " + words.map(shellQuote).joined(separator: " ") + "\n", file + ".sh")
+                let spec = try write(jsonText(ScriptSpec(shell: "/bin/sh", script: script, directory: directory,
+                                                         environment: command.environment, outputs: command.outputs)) + "\n", file + ".json")
+                // SwiftPM doesn't start a program again only because it was built again; its answer could be another one, though.
+                add("\(command.name ?? "Run \(command.executable.lastPathComponent)") for \(target.name)",
+                    tool("run-script", ["--spec", spec, "--stamp", file + ".stamp"]),
+                    inputs: command.inputs + (Files.exists(command.executable) || claimedOutputs.contains(command.executable) ? [command.executable] : []) + [script, spec],
+                    outputs: [file + ".stamp"] + command.outputs)
+                stamps.append(file + ".stamp")
+                addMade(command.outputs, to: target)
+            }
+        }
+        pluginStamps[target.id] = stamps
+        return stamps
+    }
+
+    private func addMade(_ files: [String], to target: BuildTarget) {
+        for path in files {
+            switch fileRole(path) {
+            case .swift, .clang, .assembly, .metal, .model:
+                if !target.sources.contains(where: { $0.path == path }) { target.sources.append(SourceFile(path: path)) }
+            case .header: target.headers.append(HeaderFile(path: path, visibility: .project))
+            case .resource: if !target.resources.contains(where: { $0.path == path }) { target.resources.append(ResourceFile(path: path)) }
+            case .ignored: break
+            }
+        }
     }
 
     private func planScripts(_ target: BuildTarget, _ layout: Layout, beforeSources: Bool, after: [String]) throws -> [String] {
