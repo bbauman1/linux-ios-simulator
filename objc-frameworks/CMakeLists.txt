@@ -48,7 +48,7 @@ foreach(t MediaFrameworks CoreFoundation CoreText ImageIO Metal MetalKit OpenGLE
 endforeach()
 target_link_options(CoreFoundation PUBLIC -Wl,-rpath,$<TARGET_FILE_DIR:UIKit>)
 target_link_libraries(CoreText PUBLIC CoreFoundation)
-target_link_libraries(MediaFrameworks PUBLIC CoreFoundation ImageIO)
+target_link_libraries(MediaFrameworks PUBLIC CoreFoundation ImageIO Metal)
 target_link_libraries(ImageIO PUBLIC CoreFoundation)
 target_link_libraries(Metal PUBLIC CoreFoundation)
 target_link_libraries(MetalKit PUBLIC Metal ImageIO)

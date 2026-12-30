@@ -25,6 +25,30 @@ int main(void) {
     CHECK(CVPixelBufferCreate(NULL, 5, 4, kCVPixelFormatType_32BGRA, NULL, &b) == kCVReturnSuccess && CVPixelBufferGetBytesPerRow(b) >= 20 && !CVPixelBufferGetPlaneCount(b));
     CVPixelBufferRef yuv = NULL;
     CHECK(CVPixelBufferCreate(NULL, 5, 3, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, NULL, &yuv) == 0 && CVPixelBufferGetPlaneCount(yuv) == 2 && CVPixelBufferGetHeightOfPlane(yuv, 1) == 2);
+    // Metal textures on it, attachments, and a buffer in a surface
+    CVMetalTextureCacheRef cache = NULL;
+    CVMetalTextureRef mt = NULL;
+    CHECK(CVMetalTextureCacheCreate(NULL, NULL, MTLCreateSystemDefaultDevice(), NULL, &cache) == 0);
+    CVBufferSetAttachment(yuv, kCVImageBufferColorPrimariesKey, kCVImageBufferColorPrimaries_P3_D65, kCVAttachmentMode_ShouldPropagate);
+    CHECK(CVMetalTextureCacheCreateTextureFromImage(NULL, cache, yuv, NULL, MTLPixelFormatRG8Unorm, 3, 2, 1, &mt) == 0 && CVBufferGetAttachment(mt, kCVImageBufferColorPrimariesKey, NULL));
+    uint8_t two[2] = {7, 9}, *chroma = (uint8_t *)CVPixelBufferGetBaseAddressOfPlane(yuv, 1) + CVPixelBufferGetBytesPerRowOfPlane(yuv, 1) + 4;
+    [CVMetalTextureGetTexture(mt) replaceRegion:MTLRegionMake2D(2, 1, 1, 1) mipmapLevel:0 withBytes:two bytesPerRow:2];
+    CHECK(chroma[0] == 7 && chroma[1] == 9);
+    CVMetalTextureRef no = NULL;
+    CHECK(CVMetalTextureCacheCreateTextureFromImage(NULL, cache, yuv, NULL, MTLPixelFormatRG8Unorm, 4, 2, 1, &no) && CVMetalTextureCacheCreateTextureFromImage(NULL, cache, yuv, NULL, MTLPixelFormatR8Unorm, 1, 1, 2, &no) && !no);
+    CFDictionaryRef colours = CVBufferCopyAttachments(yuv, kCVAttachmentMode_ShouldPropagate);
+    CGColorSpaceRef p3 = CVImageBufferCreateColorSpaceFromAttachments(colours);
+    CHECK(p3 && CFGetTypeID(yuv) == CVPixelBufferGetTypeID());
+    CGColorSpaceRelease(p3); CFRelease(colours);
+    CVBufferRemoveAllAttachments(yuv);
+    CHECK(!CVBufferCopyAttachments(yuv, kCVAttachmentMode_ShouldPropagate) && !CVPixelBufferGetIOSurface(yuv));
+    CVPixelBufferRelease(yuv);
+    two[0] = 0;
+    [CVMetalTextureGetTexture(mt) getBytes:two bytesPerRow:2 fromRegion:MTLRegionMake2D(2, 1, 1, 1) mipmapLevel:0];
+    CHECK(two[0] == 7);  // the texture keeps the buffer
+    CFRelease(mt); CFRelease(cache);
+    CHECK(CVPixelBufferCreate(NULL, 5, 4, kCVPixelFormatType_64RGBAHalf, (__bridge CFDictionaryRef)@{(id)kCVPixelBufferIOSurfacePropertiesKey: @{}}, &yuv) == 0);
+    CHECK(IOSurfaceGetBaseAddress(CVPixelBufferGetIOSurface(yuv)) == CVPixelBufferGetBaseAddress(yuv) && IOSurfaceGetBytesPerElement(CVPixelBufferGetIOSurface(yuv)) == 8);
     CVPixelBufferRelease(yuv);
     CHECK(CVPixelBufferCreate(NULL, 5, 3, 'nope', NULL, &yuv) == kCVReturnInvalidPixelFormat);
     CVPixelBufferPoolRef pool = NULL;

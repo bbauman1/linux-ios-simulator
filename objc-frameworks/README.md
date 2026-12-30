@@ -15,7 +15,7 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 | Security | Random bytes. The keychain and `SecKey` answer `errSecUnimplemented` |
 | System Configuration | `SCNetworkReachability`: reachable when any interface but loopback has an address |
 | XCTest | Test cases and assertions in Objective-C. No expectations yet. The library has the main function, which takes `Class` or `Class/testMethod` |
-| Core Video | Pixel buffers and pools in plain memory. OpenGL texture caches can't be made |
+| Core Video | Pixel buffers with their attachments, pools, and Metal textures that share a buffer's memory. OpenGL texture caches can't be made |
 | Core Image | Loads, crops, turns, layers and draws pictures. Filters by name leave the picture as it is and say so in the log; detectors find nothing |
 | Accelerate | vImage for 8-bit, 4-channel pictures: scaling, box blur, color matrix, channel order, conversion from and to `CGImage` |
 | AVFoundation, AVKit | A device without camera, microphone or codecs: access is denied, files have no tracks, players don't play, and exports fail with an error. `AVSampleBufferDisplayLayer` shows pictures |
