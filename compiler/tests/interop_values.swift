@@ -90,6 +90,19 @@ struct Wide: Hashable { var v: SIMD4<Float>, s: String }
     check(bytes.range(of: Data([1, 2])) == 1..<3 && bytes.range(of: Data([1, 2]), options: .backwards) == 4..<6 && bytes.range(of: Data([9])) == nil
       && bytes.range(of: Data([1, 2]), in: 2..<6) == 4..<6, "Data.range(of:)")
     check(FileHandle(forUpdatingAtPath: "/no/such/file") == nil, "FileHandle for a missing file is nil")
+    func written(_ value: Any, _ options: JSONSerialization.WritingOptions = []) -> String? {
+      (try? JSONSerialization.data(withJSONObject: value, options: options)).map { String(decoding: $0, as: UTF8.self) }
+    }
+    check(written(["b": [1, 2.5, true, NSNull()], "a": "é/\"\n", "c": [String: Int]()] as [String: Any], .sortedKeys) == #"{"a":"é\/\"\n","b":[1,2.5,true,null],"c":{}}"#, "JSON text")
+    check(written(["a": 0.1, "b": ["x/y"]] as [String: Any], [.sortedKeys, .prettyPrinted, .withoutEscapingSlashes]) == "{\n  \"a\" : 0.1,\n  \"b\" : [\n    \"x/y\"\n  ]\n}", "JSON for people")
+    check(written([NSObject()]) == nil && written([Double.nan]) == nil && !JSONSerialization.isValidJSONObject(["a": [Date()]]) && JSONSerialization.isValidJSONObject([1]), "JSON refuses what it can't write")
+    let weak = NSMapTable<NSString, NSObject>(keyOptions: .strongMemory, valueOptions: [.weakMemory, .objectPointerPersonality])
+    let held = NSObject(); weak.setObject(held, forKey: "held"); autoreleasepool { weak.setObject(NSObject(), forKey: "gone") }
+    check(weak.object(forKey: "held") === held && weak.object(forKey: "gone") == nil, "NSMapTable with weak values")
+    let handler = NSDecimalNumberHandler(roundingMode: .bankers, scale: 1, raiseOnExactness: false, raiseOnOverflow: false, raiseOnUnderflow: false, raiseOnDivideByZero: false)
+    check(NSDecimalNumber(string: "1.25").rounding(accordingToBehavior: handler).stringValue == "1.2", "NSDecimalNumber rounding")
+    check(ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 18 && !ProcessInfo.processInfo.isOperatingSystemAtLeast(OperatingSystemVersion(majorVersion: 18, minorVersion: 1, patchVersion: 0)), "iOS version")
+    NSLog("logged %@ and %d, 100%%", "text", 3); NSLog("logged \(held === held) %")
     var files = rlimit(); check(getrlimit(RLIMIT_NOFILE, &files) == 0 && files.rlim_cur > 0, "getrlimit")
     check(ProcessInfo.processInfo.processorCount > 0, "ProcessInfo")
     print(failures, "failures"); exit(failures == 0 ? 0 : 1)

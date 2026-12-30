@@ -10,9 +10,10 @@ extension CGPath {
 }
 extension CGImage {
     public var _simRetained: UnsafeMutableRawPointer { sr_retain(UnsafeMutableRawPointer(ref)); return UnsafeMutableRawPointer(ref) }
-    public static func _sim(retaining ref: UnsafeMutableRawPointer, alpha: CGImageAlphaInfo = .premultipliedLast) -> CGImage {
+    public static func _sim(retaining ref: UnsafeMutableRawPointer, alpha: CGImageAlphaInfo = .premultipliedLast) -> CGImage { _sim(retaining: ref, alpha: alpha, gray: false) }
+    public static func _sim(retaining ref: UnsafeMutableRawPointer, alpha: CGImageAlphaInfo, gray: Bool) -> CGImage {
         sr_retain(ref)
-        let space = CGColorSpace(name: CGColorSpace.sRGB)!
+        let space = gray ? CGColorSpaceCreateDeviceGray() : CGColorSpace(name: CGColorSpace.sRGB)!
         return CGImage(taking: OpaquePointer(ref), format: PixelFormat(space: space, info: CGBitmapInfo(rawValue: alpha.rawValue), bitsPerPixel: nil)!, space: space)
     }
 }
