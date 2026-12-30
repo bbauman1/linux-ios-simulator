@@ -262,6 +262,21 @@ let recipes: [String: Recipe] = {
       let all = render(area.grown(reach)); return Pixels(area) { all.near(middle($0, cx), middle($1, cy)) }
     }
   }
+  // How much each color changes from one pixel to the next, in both directions
+  all["CIEdges"] = Recipe([kCIInputIntensityKey: 1]) { f in
+    guard let image = f.image() else { return nil }
+    let strength = f.number(kCIInputIntensityKey), render = image.render
+    return CIImage(image.extent) { area in
+      let all = render(area.grown(2))
+      return Pixels(area) { px, py in
+        let x = Float(px) + 0.5, y = Float(py) + 0.5
+        let a = all.near(x + 1, y + 1) - all.near(x, y), b = all.near(x + 1, y) - all.near(x, y + 1)
+        var edge = (a * a + b * b).squareRoot() * strength
+        edge = pointwiseMin(edge, .one); edge.w = all.near(x, y).w
+        return edge
+      }
+    }
+  }
   // Every point takes the color of the nearest of a loose grid of seeds.
   all["CICrystallize"] = Recipe([kCIInputRadiusKey: 20, kCIInputCenterKey: center]) { f in
     guard let image = f.image() else { return nil }

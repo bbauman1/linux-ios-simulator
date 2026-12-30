@@ -79,13 +79,14 @@ public protocol CIBlendWithMask: CIFilterProtocol { var inputImage: CIImage? { g
 public protocol CIDissolveTransition: CIFilterProtocol { var inputImage: CIImage? { get set }; var targetImage: CIImage? { get set }; var time: Float { get set } }
 public protocol CIAffineClamp: CIFilterProtocol { var inputImage: CIImage? { get set }; var transform: CGAffineTransform { get set } }
 public protocol CILanczosScaleTransform: CIFilterProtocol { var inputImage: CIImage? { get set }; var scale: Float { get set }; var aspectRatio: Float { get set } }
+public protocol CIEdges: CIFilterProtocol { var inputImage: CIImage? { get set }; var intensity: Float { get set } }
 public protocol CICrystallize: CIFilterProtocol { var inputImage: CIImage? { get set }; var radius: Float { get set }; var center: CGPoint { get set } }
 public protocol CIPixellate: CIFilterProtocol { var inputImage: CIImage? { get set }; var center: CGPoint { get set }; var scale: Float { get set } }
 public protocol CILinearGradient: CIFilterProtocol { var point0: CGPoint { get set }; var point1: CGPoint { get set }; var color0: CIColor { get set }; var color1: CIColor { get set } }
 public protocol CIRadialGradient: CIFilterProtocol { var center: CGPoint { get set }; var radius0: Float { get set }; var radius1: Float { get set }; var color0: CIColor { get set }; var color1: CIColor { get set } }
 public protocol CICheckerboardGenerator: CIFilterProtocol { var center: CGPoint { get set }; var color0: CIColor { get set }; var color1: CIColor { get set }; var width: Float { get set }; var sharpness: Float { get set } }
 public protocol CIQRCodeGenerator: CIFilterProtocol { var message: Data { get set }; var correctionLevel: String { get set } }
-extension CITypedFilter: CIGaussianBlur, CIBoxBlur, CIUnsharpMask, CISharpenLuminance, CIMorphologyMaximum, CIMorphologyMinimum, CIColorControls, CIExposureAdjust, CIGammaAdjust, CIVibrance, CIHueAdjust, CIColorInvert, CIColorMatrix, CIColorClamp, CIColorMonochrome, CIFalseColor, CISepiaTone, CIColorPosterize, CIColorThreshold, CIMaskToAlpha, CIMaximumComponent, CIMinimumComponent, CILinearToSRGBToneCurve, CISRGBToneCurveToLinear, CIVignette, CIPhotoEffect, CICompositeOperation, CIBlendWithMask, CIDissolveTransition, CIAffineClamp, CILanczosScaleTransform, CIPixellate, CICrystallize, CILinearGradient, CIRadialGradient, CICheckerboardGenerator, CIQRCodeGenerator {}
+extension CITypedFilter: CIGaussianBlur, CIBoxBlur, CIUnsharpMask, CISharpenLuminance, CIMorphologyMaximum, CIMorphologyMinimum, CIColorControls, CIExposureAdjust, CIGammaAdjust, CIVibrance, CIHueAdjust, CIColorInvert, CIColorMatrix, CIColorClamp, CIColorMonochrome, CIFalseColor, CISepiaTone, CIColorPosterize, CIColorThreshold, CIMaskToAlpha, CIMaximumComponent, CIMinimumComponent, CILinearToSRGBToneCurve, CISRGBToneCurveToLinear, CIVignette, CIPhotoEffect, CICompositeOperation, CIBlendWithMask, CIDissolveTransition, CIAffineClamp, CILanczosScaleTransform, CIPixellate, CICrystallize, CIEdges, CILinearGradient, CIRadialGradient, CICheckerboardGenerator, CIQRCodeGenerator {}
 
 extension CIFilter {
   public class func gaussianBlur() -> any CIFilter & CIGaussianBlur { typed("CIGaussianBlur") }
@@ -145,6 +146,7 @@ extension CIFilter {
   public class func dissolveTransition() -> any CIFilter & CIDissolveTransition { typed("CIDissolveTransition") }
   public class func affineClamp() -> any CIFilter & CIAffineClamp { typed("CIAffineClamp") }
   public class func lanczosScaleTransform() -> any CIFilter & CILanczosScaleTransform { typed("CILanczosScaleTransform") }
+  public class func edges() -> any CIFilter & CIEdges { typed("CIEdges") }
   public class func crystallize() -> any CIFilter & CICrystallize { typed("CICrystallize") }
   public class func pixellate() -> any CIFilter & CIPixellate { typed("CIPixellate") }
   public class func linearGradient() -> any CIFilter & CILinearGradient { typed("CILinearGradient") }
