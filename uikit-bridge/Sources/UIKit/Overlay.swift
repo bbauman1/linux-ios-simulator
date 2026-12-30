@@ -121,6 +121,7 @@ extension NSValue {
 }
 
 public let MAXFLOAT: Float = .greatestFiniteMagnitude
+extension UIPointerStyle { public convenience init(effect: UIPointerEffect) { self.init(effect: effect, shape: nil) } }
 extension UIPointerEffect {
     public typealias TintMode = UIPointerEffectTintMode
     public static func highlight(_ preview: UITargetedPreview) -> UIPointerEffect { UIPointerHighlightEffect(preview: preview) }
