@@ -88,7 +88,7 @@ swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &
 (swift_module AudioToolbox Sources/AudioToolbox -swift-version 6; swift_module AudioUnit Sources/AudioUnit -swift-version 6) &
-for name in WidgetKit Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 # The world map, the cities and the reader of map servers, for CoreLocation and MapKit
 clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 (swift_module _MapData Sources/_MapData -swift-version 6 -suppress-warnings -Xcc -fmodule-map-file=Sources/_MapData/module.modulemap "$objects/mapdata.o" -lz
@@ -137,12 +137,13 @@ swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &
 swift_module Intents Sources/Intents -swift-version 5 &
 swift_module FoundationModels Sources/FoundationModels -swift-version 5 &
-(after UserNotifications; swift_module ActivityKit Sources/ActivityKit -swift-version 5) &
+(after UserNotifications; after notify; swift_module ActivityKit Sources/ActivityKit -swift-version 5) &
 (after CoreLocation; swift_module HealthKit Sources/HealthKit -swift-version 5) &
 swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swift-version 5 &
 for job in $(jobs -p); do wait "$job"; done
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(tr '\n' ' ' < "$objects/failed")" >&2; exit 1; }
 swift_module AppIntents Sources/AppIntents -swift-version 5
+swift_module WidgetKit Sources/WidgetKit -swift-version 5
 swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
 swift_module PhotosUI Sources/PhotosUI -swift-version 6
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(sort -u "$objects/failed" | tr '\n' ' ')" >&2; exit 1; }

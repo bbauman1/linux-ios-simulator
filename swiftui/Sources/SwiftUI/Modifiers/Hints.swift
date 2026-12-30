@@ -81,8 +81,29 @@ extension View {
     nonisolated public func formStyle(_ style: FormStyleKind) -> some View { self }
     nonisolated public func presentationSizing(_ sizing: PresentationSizingKind) -> some View { self }
     nonisolated public func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { self }
-    nonisolated public func containerBackground<S: ShapeStyle>(_ style: S, for placement: ContainerBackgroundPlacement) -> some View { background(style) }
-    nonisolated public func containerBackground<V: View>(for placement: ContainerBackgroundPlacement, alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { background(alignment: alignment) { content().ignoresSafeArea() } }
+    nonisolated public func containerBackground<S: ShapeStyle>(_ style: S, for placement: ContainerBackgroundPlacement) -> some View { modifier(ContainerBackground(placement: placement, background: Rectangle().fill(style))) }
+    nonisolated public func containerBackground<V: View>(for placement: ContainerBackgroundPlacement, alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View { modifier(ContainerBackground(placement: placement, alignment: alignment, background: content().ignoresSafeArea())) }
+}
+
+/// A widget's background goes behind its margins too, so the widget's frame collects it. Elsewhere it lies right behind the view.
+private struct ContainerBackground<Background: View>: ViewModifier {
+    let placement: ContainerBackgroundPlacement, alignment: Alignment, background: Background
+    @Environment(\.containerBackgroundsAreCollected) private var collected
+    init(placement: ContainerBackgroundPlacement, alignment: Alignment = .center, background: Background) { self.placement = placement; self.alignment = alignment; self.background = background }
+    func body(content: Content) -> some View {
+        if collected && placement == .widget { content.preference(key: ContainerBackgroundKey.self, value: AnyView(ZStack(alignment: alignment) { background })) } else { content.background(alignment: alignment) { background } }
+    }
+}
+@_spi(Host) public struct ContainerBackgroundKey: PreferenceKey {
+    public static var defaultValue: AnyView? { nil }
+    public static func reduce(value: inout AnyView?, nextValue: () -> AnyView?) { value = value ?? nextValue() }
+}
+private struct CollectedKey: EnvironmentKey { static var defaultValue: Bool { false } }
+private struct LuminanceKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    @_spi(Host) public var containerBackgroundsAreCollected: Bool { get { self[CollectedKey.self] } set { self[CollectedKey.self] = newValue } }
+    /// Whether the screen is dimmed, as with an always-on display. Never, unless an app sets it.
+    public var isLuminanceReduced: Bool { get { self[LuminanceKey.self] } set { self[LuminanceKey.self] = newValue } }
 }
 
 // MARK: - Windows, of which there is only one

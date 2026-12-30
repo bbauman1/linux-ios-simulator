@@ -54,7 +54,7 @@ for another compiler.
 | MultipeerConnectivity | Apps on one machine find each other, connect in groups, and send messages and files. `MCBrowserViewController` and `MCAdvertiserAssistant` | Streams between peers, encryption, certificates, other machines |
 | CoreML | `MLMultiArray`, feature values and providers. Models made of linear and logistic regressions, trees, scalers, encoders and pipelines run | Neural networks and models that take pictures: loading one throws. `VNCoreMLRequest` in Vision is there in name |
 | TipKit | Tips with rules, parameters and events, how often and how long they show, what a store on disk remembers, `TipView`, `.popoverTip`, `TipGroup`, `TipUIPopoverViewController`, `TipUIView` | Sharing between devices. `MiniTipViewStyle`'s look is from memory |
-| ActivityKit | Starting, changing and ending Live Activities, their updates | Showing them, pushes |
+| ActivityKit | Starting, changing and ending Live Activities, their updates. They outlive the app, and the app's widget extension shows them | Showing them over the app, pushes |
 | AlarmKit | Alarms at a time or on days of the week, timers, pausing, snoozing, updates, the question for permission. An alarm goes off while the app runs, as a question on the screen | Sound, the lock screen, alarms while the app is closed |
 | StoreKitTest | `SKTestSession`: buying, refunding, renewing at a faster pace, asking to buy, failures that a test asks for | Checked only against Apple's documentation |
 | dnssd | Registering, browsing and resolving services inside one app, looking up addresses, text records | Services of other devices |
@@ -68,7 +68,7 @@ for another compiler.
 | AppTrackingTransparency, AdSupport | The user is asked, or `SIM_TRACKING=allow|deny` answers. The identifier is all zeros, as in Apple's simulator | |
 | CoreTelephony, MetricKit | A device without a SIM card; reports that never come | |
 | PassKit | The types of a payment request | Paying: `canMakePayments()` is false. Reading passes, and the buttons and views |
-| WidgetKit | `WidgetCenter`, timelines and families | Widgets themselves |
+| WidgetKit | Timelines from all three kinds of providers, widgets in eight sizes, Live Activities with their Dynamic Island, controls. See [Widgets](#widgets) | Widgets beside the app's icon on a Home Screen, choosing a widget's settings, tinted looks, StandBy, pushes |
 | Accelerate | vDSP with its Fourier and cosine transforms and filters, vForce, BLAS and the common LAPACK solvers for real numbers; vImage: scaling, turning, blending, filters, histograms, conversions, video to RGB, and pictures to and from Core Graphics. On one core | Complex, banded and packed matrices, sparse solvers, quadrature, BNNS; vImage's `PixelBuffer` types, shears, perspective, 10 and 12 bit video |
 | MusicKit | Songs, albums, artists, playlists and the rest from the JSON of Apple Music's API, `with(_:)`, search, suggestions, charts, recommendations, recently played and lookups with the app's own developer token, `ArtworkImage`. Access is denied and there is no subscription; `SIM_MUSIC=authorized` turns both on | Sound: a player keeps its queue, state and time, silently. The library is empty, filters are ignored |
 | CoreLocation | The device is at `SIM_LOCATION=<latitude>,<longitude>` until `tapsim set_location` moves it; without a place it is unknown. Entering and leaving round regions, `CLMonitor`, service sessions. Distances follow the shape of the Earth. `CLGeocoder` finds places, addresses and cities, see [below](#places) | Headings, beacons, speed and course |
@@ -252,6 +252,18 @@ for another compiler.
 [swift-crypto](https://github.com/apple/swift-crypto) 5.4.0 (Apache 2.0), which contains BoringSSL (Apache 2.0 and others, see its
 LICENSE) and XKCP. `scripts/crypto.sh` fetches it at a pinned commit. CryptoKit is swift-crypto's own source, compiled under
 that name. CommonCrypto and Security link BoringSSL for ciphers, certificates and keys, with its symbols hidden.
+
+## Widgets
+
+On iOS an app's widgets are a program of their own, which the system asks for one widget at a time. Here that program opens a page with everything it has: each widget in every size
+that it supports, its controls, and the Live Activities that the app has running. Build the extension's target and run it like an app:
+
+```sh
+./tapsim run MyApp --target MyAppWidgets
+```
+
+Widgets follow their timelines and get new ones when the app calls `WidgetCenter`, if both run with the same home folder. A tap opens the widget's link, and buttons run their intents.
+`SIM_WIDGET=<kind>` shows one widget, `SIM_WIDGET_FAMILY=systemSmall,systemMedium` some sizes, and `SIM_WIDGETS_OUT=<folder>` writes each one as a picture at three times its size and ends.
 
 ## Frameworks for things that are not here
 

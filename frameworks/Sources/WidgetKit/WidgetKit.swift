@@ -40,6 +40,7 @@ extension TimelineEntry { public var relevance: TimelineEntryRelevance? { nil } 
 public struct TimelineReloadPolicy: Equatable, Sendable {
     private enum Kind: Equatable { case end, never, date(Date) }
     private let kind: Kind
+    public var _date: Date? { if case .date(let it) = kind { it } else { nil } }
     public static let atEnd = TimelineReloadPolicy(kind: .end)
     public static let never = TimelineReloadPolicy(kind: .never)
     public static func after(_ date: Date) -> TimelineReloadPolicy { TimelineReloadPolicy(kind: .date(date)) }
@@ -57,7 +58,7 @@ public final class WidgetCenter: @unchecked Sendable {
     public static let shared = WidgetCenter()
     public func getCurrentConfigurations(_ completion: @escaping @Sendable (Result<[WidgetInfo], any Error>) -> Void) { DispatchQueue.main.async { completion(.success([])) } }
     public func currentConfigurations() async throws -> [WidgetInfo] { [] }
-    public func reloadTimelines(ofKind kind: String) {}
-    public func reloadAllTimelines() {}
+    public func reloadTimelines(ofKind kind: String) { reload() }
+    public func reloadAllTimelines() { reload() }
     public func invalidateConfigurationRecommendations() {}
 }
