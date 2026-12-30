@@ -48,6 +48,13 @@
    "sha": "1add2a7c8752b352092066694a45613c45c3fda8",
    "title": "Compressed Metal textures, and SwiftUI animations for one closure",
    "since": 1798620279.8689044
+  },
+  {
+   "pr": 325,
+   "branch": "symbols/more-names",
+   "sha": "44cd5d538c8bdc4e4944f8c0a84cc00ff6de07b1",
+   "title": "Add 31 symbol names that apps use",
+   "since": 1798620367.7465053
   }
  ],
  "refused": {},
