@@ -173,7 +173,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     // MARK: Size
 
     override var intrinsicContentSize: CGSize {
-        guard sizesContent else { return super.intrinsicContentSize }
+        // As on iOS, also without sizingOptions: apps read it to draw a SwiftUI view into an image
         settle()
         let width = bounds.width
         return width > 0 && probe.ideal.width > width ? CGSize(width: probe.ideal.width, height: probe.fitted.height) : probe.ideal
