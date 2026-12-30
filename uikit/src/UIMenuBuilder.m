@@ -70,6 +70,29 @@ static id Find(UIMenu *m, NSString *n) {
 - (void)insertChildMenu:(UIMenu *)c atStartOfMenuForIdentifier:(UIMenuIdentifier)n { [self simReplace:n with:^(UIMenu *m) { return @[ [m menuByReplacingChildren:[@[ c ] arrayByAddingObjectsFromArray:m.children]] ]; }]; }
 - (void)insertChildMenu:(UIMenu *)c atEndOfMenuForIdentifier:(UIMenuIdentifier)n { [self simReplace:n with:^(UIMenu *m) { return @[ [m menuByReplacingChildren:[m.children arrayByAddingObject:c]] ]; }]; }
 - (void)removeMenuForIdentifier:(UIMenuIdentifier)n { [self simReplace:n with:^(UIMenu *m) { return @[]; }]; }
+static UICommand *FindCommand(UIMenu *m, SEL a, id list) {
+  for (UIMenuElement *e in m.children) {
+    UICommand *c = (UICommand *)e;
+    if ([e isKindOfClass:[UICommand class]] && sel_isEqual(c.action, a) && (c.propertyList == list || [c.propertyList isEqual:list])) return c;
+    if ([e isKindOfClass:[UIMenu class]] && (c = FindCommand((UIMenu *)e, a, list))) return c;
+  }
+  return nil;
+}
+- (UICommand *)commandForAction:(SEL)a propertyList:(id)l { return FindCommand(_root, a, l); }
+- (void)simPut:(NSArray *)new for:(UIMenuElement *)old { if (old) _root = Edit(_root, ^NSArray *(UIMenuElement *e) { return e == old ? new : @[ e ]; }); }
+#define AROUND(find) UIMenuElement *old = find; if (!old) return;
+- (void)replaceActionForIdentifier:(UIActionIdentifier)n withElements:(NSArray *)e { AROUND([self actionForIdentifier:n]) [self simPut:e for:old]; }
+- (void)replaceCommandForAction:(SEL)a propertyList:(id)l withElements:(NSArray *)e { AROUND([self commandForAction:a propertyList:l]) [self simPut:e for:old]; }
+- (void)insertElements:(NSArray *)e beforeMenuForIdentifier:(UIMenuIdentifier)n { [self simReplace:n with:^(UIMenu *m) { return [e arrayByAddingObject:m]; }]; }
+- (void)insertElements:(NSArray *)e afterMenuForIdentifier:(UIMenuIdentifier)n { [self simReplace:n with:^(UIMenu *m) { return [@[ m ] arrayByAddingObjectsFromArray:e]; }]; }
+- (void)insertElements:(NSArray *)e beforeActionForIdentifier:(UIActionIdentifier)n { AROUND([self actionForIdentifier:n]) [self simPut:[e arrayByAddingObject:old] for:old]; }
+- (void)insertElements:(NSArray *)e afterActionForIdentifier:(UIActionIdentifier)n { AROUND([self actionForIdentifier:n]) [self simPut:[@[ old ] arrayByAddingObjectsFromArray:e] for:old]; }
+- (void)insertElements:(NSArray *)e beforeCommandForAction:(SEL)a propertyList:(id)l { AROUND([self commandForAction:a propertyList:l]) [self simPut:[e arrayByAddingObject:old] for:old]; }
+- (void)insertElements:(NSArray *)e afterCommandForAction:(SEL)a propertyList:(id)l { AROUND([self commandForAction:a propertyList:l]) [self simPut:[@[ old ] arrayByAddingObjectsFromArray:e] for:old]; }
+- (void)insertElements:(NSArray *)e atStartOfMenuForIdentifier:(UIMenuIdentifier)n { [self simReplace:n with:^(UIMenu *m) { return @[ [m menuByReplacingChildren:[e arrayByAddingObjectsFromArray:m.children]] ]; }]; }
+- (void)insertElements:(NSArray *)e atEndOfMenuForIdentifier:(UIMenuIdentifier)n { [self simReplace:n with:^(UIMenu *m) { return @[ [m menuByReplacingChildren:[m.children arrayByAddingObjectsFromArray:e]] ]; }]; }
+- (void)removeActionForIdentifier:(UIActionIdentifier)n { AROUND([self actionForIdentifier:n]) [self simPut:@[] for:old]; }
+- (void)removeCommandForAction:(SEL)a propertyList:(id)l { AROUND([self commandForAction:a propertyList:l]) [self simPut:@[] for:old]; }
 @end
 
 static void Flatten(UIMenu *m, NSMutableArray *into) {

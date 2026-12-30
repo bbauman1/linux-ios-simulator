@@ -30,6 +30,7 @@ typedef NS_OPTIONS(NSUInteger, NSTextStorageEditActions) { NSTextStorageEditedAt
 - (void)textStorage:(NSTextStorage *)textStorage willProcessEditing:(NSTextStorageEditActions)editedMask range:(NSRange)editedRange changeInLength:(NSInteger)delta;
 - (void)textStorage:(NSTextStorage *)textStorage didProcessEditing:(NSTextStorageEditActions)editedMask range:(NSRange)editedRange changeInLength:(NSInteger)delta;
 @end
+UIKIT_EXTERN NSNotificationName const NSTextStorageWillProcessEditingNotification, NSTextStorageDidProcessEditingNotification;
 @interface NSTextStorage : NSMutableAttributedString
 /// The four that a storage of an app's own replaces. They are inherited, and named here so that Swift can override them.
 @property(readonly, copy) NSString *string;
@@ -45,6 +46,10 @@ typedef NS_OPTIONS(NSUInteger, NSTextStorageEditActions) { NSTextStorageEditedAt
 @property(nullable, nonatomic, weak) id<NSTextStorageDelegate> delegate;
 - (void)edited:(NSTextStorageEditActions)editedMask range:(NSRange)editedRange changeInLength:(NSInteger)delta;
 - (void)processEditing;
+/// Always NO, so the two below have nothing to do.
+@property(nonatomic, readonly) BOOL fixesAttributesLazily;
+- (void)invalidateAttributesInRange:(NSRange)range NS_SWIFT_NAME(invalidateAttributes(in:));
+- (void)ensureAttributesAreFixedInRange:(NSRange)range NS_SWIFT_NAME(ensureAttributesAreFixed(in:));
 @end
 
 @class UIBezierPath;
@@ -128,9 +133,9 @@ typedef NS_OPTIONS(NSInteger, NSControlCharacterAction) {
 /// The empty line after a final newline, or in empty text.
 @property(nonatomic, readonly) CGRect extraLineFragmentRect, extraLineFragmentUsedRect;
 @property(nullable, nonatomic, readonly) NSTextContainer *extraLineFragmentTextContainer;
-- (CGSize)attachmentSizeForGlyphAtIndex:(NSUInteger)glyphIndex;
+- (CGSize)attachmentSizeForGlyphAtIndex:(NSUInteger)glyphIndex NS_SWIFT_NAME(attachmentSize(forGlyphAt:));
 /// What the ellipsis of the line hides, or NSNotFound.
-- (NSRange)truncatedGlyphRangeInLineFragmentForGlyphAtIndex:(NSUInteger)glyphIndex;
+- (NSRange)truncatedGlyphRangeInLineFragmentForGlyphAtIndex:(NSUInteger)glyphIndex NS_SWIFT_NAME(truncatedGlyphRange(inLineFragmentForGlyphAt:));
 - (NSRange)glyphRangeForBoundingRect:(CGRect)bounds inTextContainer:(NSTextContainer *)container;
 - (NSRange)glyphRangeForBoundingRectWithoutAdditionalLayout:(CGRect)bounds inTextContainer:(NSTextContainer *)container;
 - (CGFloat)fractionOfDistanceThroughGlyphForPoint:(CGPoint)point inTextContainer:(NSTextContainer *)container;

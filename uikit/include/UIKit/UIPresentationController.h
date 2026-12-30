@@ -2,6 +2,7 @@
 #import <UIKit/UIViewController.h>
 #import <UIKit/UIViewPropertyAnimator.h>
 NS_ASSUME_NONNULL_BEGIN
+@class UITraitOverrides;
 @class UIPresentationController, UIBarButtonItem;
 typedef NSString *UITransitionContextViewControllerKey NS_TYPED_ENUM;
 extern UITransitionContextViewControllerKey const UITransitionContextFromViewControllerKey;
@@ -82,6 +83,10 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 - (UIModalPresentationStyle)adaptivePresentationStyleForPresentationController:(UIPresentationController *)controller;
 - (UIModalPresentationStyle)adaptivePresentationStyleForPresentationController:(UIPresentationController *)controller traitCollection:(UITraitCollection *)traitCollection;
 - (nullable UIViewController *)presentationController:(UIPresentationController *)controller viewControllerForAdaptivePresentationStyle:(UIModalPresentationStyle)style;
+/// A popover is about to be shown as a sheet, or the like: set that sheet up here.
+- (void)presentationController:(UIPresentationController *)presentationController prepareAdaptivePresentationController:(UIPresentationController *)adaptivePresentationController NS_SWIFT_NAME(presentationController(_:prepare:));
+/// The style is UIModalPresentationNone where the one that was asked for is used.
+- (void)presentationController:(UIPresentationController *)presentationController willPresentWithAdaptiveStyle:(UIModalPresentationStyle)style transitionCoordinator:(nullable id<UIViewControllerTransitionCoordinator>)transitionCoordinator NS_SWIFT_NAME(presentationController(_:willPresentWithAdaptiveStyle:transitionCoordinator:));
 - (BOOL)presentationControllerShouldDismiss:(UIPresentationController *)presentationController;
 - (void)presentationControllerWillDismiss:(UIPresentationController *)presentationController;
 - (void)presentationControllerDidDismiss:(UIPresentationController *)presentationController;
@@ -94,9 +99,13 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @property(nonatomic, readonly, strong) UIViewController *presentedViewController;
 @property(nonatomic, readonly) UIModalPresentationStyle presentationStyle;
 @property(nullable, nonatomic, readonly, strong) UIView *containerView;
+/// Those of the presented controller.
+@property(nonatomic, readonly) UITraitOverrides *traitOverrides;
 @property(nullable, nonatomic, weak) id<UIAdaptivePresentationControllerDelegate> delegate;
 @property(nonatomic, readonly) UIModalPresentationStyle adaptivePresentationStyle;
 - (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)traitCollection;
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
+- (void)willTransitionToTraitCollection:(UITraitCollection *)newCollection withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
 - (void)containerViewWillLayoutSubviews;
 - (void)containerViewDidLayoutSubviews;
 @property(nullable, nonatomic, readonly) UIView *presentedView;
@@ -157,7 +166,7 @@ typedef NS_OPTIONS(NSUInteger, UIPopoverArrowDirection) {
 @class UIPopoverPresentationController;
 @protocol UIPopoverPresentationControllerDelegate <UIAdaptivePresentationControllerDelegate>
 @optional
-- (void)prepareForPopoverPresentation:(UIPopoverPresentationController *)popoverPresentationController;
+- (void)prepareForPopoverPresentation:(UIPopoverPresentationController *)popoverPresentationController NS_SWIFT_NAME(prepareForPopoverPresentation(_:));
 @end
 @protocol UIPopoverBackgroundViewMethods
 + (CGFloat)arrowBase;
