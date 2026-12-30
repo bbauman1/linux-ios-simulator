@@ -60,7 +60,7 @@ UIKIT_EXTERN UIFontDescriptorTraitKey const UIFontSymbolicTrait, UIFontWeightTra
 + (UIFont *)fontWithDescriptor:(UIFontDescriptor *)descriptor size:(CGFloat)size;
 @property(nonatomic, readonly) UIFontDescriptor *fontDescriptor;
 - (UIFont *)fontWithSize:(CGFloat)size;
-@property(class, nonatomic, readonly) CGFloat labelFontSize, buttonFontSize, systemFontSize;
+@property(class, nonatomic, readonly) CGFloat labelFontSize, buttonFontSize, systemFontSize, smallSystemFontSize;
 @property(nonatomic, readonly) NSString *familyName, *fontName;
 @property(nonatomic, readonly) CGFloat pointSize, ascender, descender, capHeight, xHeight, lineHeight, leading;
 @end

@@ -69,6 +69,15 @@ static SIMCapture *gCapture;
 }
 @end
 
+@implementation SIMPageTransition
+- (UIView *)containerView { return _container; }
+- (UIViewController *)viewControllerForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewControllerKey] ? _from : [k isEqual:UITransitionContextToViewControllerKey] ? _to : nil; }
+- (UIView *)viewForKey:(NSString *)k { return [k isEqual:UITransitionContextFromViewKey] ? _from.view : [k isEqual:UITransitionContextToViewKey] ? _to.view : nil; }
+- (CGRect)initialFrameForViewController:(UIViewController *)vc { return vc == _from ? _container.bounds : CGRectZero; }
+- (CGRect)finalFrameForViewController:(UIViewController *)vc { return vc == _to ? _container.bounds : CGRectZero; }
+@end
+
+
 @implementation UIPercentDrivenInteractiveTransition { __weak SIMTransitionContext *_context; int _ended; }
 - (instancetype)init { if ((self = [super init])) { _completionSpeed = 1; _wantsInteractiveStart = YES; _completionCurve = UIViewAnimationCurveEaseInOut; } return self; }
 - (CGFloat)duration { return _context.simCapture.duration; }

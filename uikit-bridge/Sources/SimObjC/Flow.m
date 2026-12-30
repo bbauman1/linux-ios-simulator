@@ -5,6 +5,8 @@
 
 static NSString *Setting(const char *n, NSString *fallback) { const char *v = getenv(n); return v ? @(v) : fallback; }
 static CGPoint Center(NSDictionary *e) {
+  NSArray *a = e[@"activationPoint"];
+  if ([a isKindOfClass:[NSArray class]]) return CGPointMake([a[0] doubleValue], [a[1] doubleValue]);
   NSArray *f = e[@"frame"];
   return CGPointMake([f[0] doubleValue] + [f[2] doubleValue] / 2, [f[1] doubleValue] + [f[3] doubleValue] / 2);
 }
