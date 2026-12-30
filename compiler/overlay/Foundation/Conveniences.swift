@@ -46,3 +46,7 @@ extension DateFormatter {
     dateFormat = DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: locale) ?? template
   }
 }
+
+extension FileWrapper {
+  public func write(to url: URL, options: WritingOptions = []) throws { try write(to: url, options: options, originalContentsURL: nil) }
+}

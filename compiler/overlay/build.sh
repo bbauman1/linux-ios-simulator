@@ -52,7 +52,7 @@ for f in "$A"/UniformTypeIdentifiers/*.swift "$A/FoundationAdditions/Sharing.swi
   sed -E '/^(@_exported )?import (Foundation|CoreFoundation|UniformTypeIdentifiers)$/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/$(basename "$f")"
 done
 build Foundation -enable-bare-slash-regex "$here"/Foundation/{,corelibs/}*.swift  "$out"/tmp/types/*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o"
+  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o"
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
   'public typealias UTType = Foundation.UTType' 'public typealias UTTagClass = Foundation.UTTagClass' > "$out/tmp/UniformTypes.swift"

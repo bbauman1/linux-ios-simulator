@@ -40,6 +40,12 @@ private func add(_ name: String, _ types: String, to view: UIView, _ block: Any)
   let role: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMAccessibilityRole)?._role).map { $0 as NSString } } }
   add("simAccessibilityRole", "@@:", to: v, role)
 }
+/// A view that tells the keyboard which text is before its cursor, so that shift goes on and off by itself.
+protocol _SIMTypedText: UIView { var _textBeforeCaret: String { get } }
+@MainActor func _simUseTypedText(_ v: any _SIMTypedText) {
+  let text: @convention(block) (AnyObject) -> NSString? = { o in MainActor.assumeIsolated { ((o as? any _SIMTypedText)?._textBeforeCaret).map { $0 as NSString } } }
+  add("simBeforeCaret", "@@:", to: v, text)
+}
 /// For views that take typed text, but show a keyboard of their own if any.
 @MainActor func _simKeepKeyboardAway(_ v: UIView) {
   let no: @convention(block) (AnyObject) -> Bool = { _ in false }
