@@ -919,7 +919,7 @@ public final class Planner {
         let objectList = try responseFile(allObjects, layout.intermediates.appending(path: "link-objects.rsp"))
         let argumentFile = try responseFile(arguments, layout.intermediates.appending(path: "link-arguments.rsp"))
         add("Link \(target.name)" + (key.host ? " (macro)" : ""),
-            [key.host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + objectList],
+            tool("link", ["--", key.host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + objectList]),
             inputs: inputs + [objectList, argumentFile], outputs: [layout.binary])
     }
 
