@@ -209,6 +209,7 @@ final class DecorationNode<Content: View, Decoration: View>: Node {
         content = reconcile(content, views.0, env)
         decoration = reconcile(decoration, views.1, env)
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         let view = view as! DecorationView<Content, Decoration>
         let decoration = decoration?.singleItem(alignment: view.alignment)

@@ -27,7 +27,7 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
     override func update(_ view: any View, _ env: EnvironmentValues) {
         let old = self.view
         super.update(view, env)
-        child = reconcile(child, apart { current.content }, env)
+        child = reconcile(child, apart { current.content as any View }, env)
         schedule(after: old)
     }
     private func schedule(after old: (any View)?) {
@@ -71,6 +71,7 @@ final class LifecycleNode<Content: View, V: Equatable>: Node, DrawnNode {
         current.disappear?()
         return true
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         let items = super.makeItems(), view = current
         guard waits, view.appear != nil || view.disappear != nil || view.task != nil || view.isInitial, let first = items.first else { return items }
@@ -126,7 +127,7 @@ final class ReceiveNode<Content: View, P: Publisher>: Node where P.Failure == Ne
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! ReceiveView<Content, P>).content }, env)
+        child = reconcile(child, apart { (view as! ReceiveView<Content, P>).content as any View }, env)
         let view = view as! ReceiveView<Content, P>
         // Subscribe once. The latest action is looked up for each value.
         if subscription == nil {
@@ -160,6 +161,7 @@ final class IdentifiedNode<Content: View, ID: Hashable>: Node {
         }
         child = reconcile(child, content, env)
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         let items = super.makeItems(), key = AnyHashable((view as! IdentifiedView<Content, ID>).id)
         guard let places = env.scrollPlaces, let first = items.first else { return items }

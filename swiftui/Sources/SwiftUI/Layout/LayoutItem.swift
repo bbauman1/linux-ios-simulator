@@ -186,8 +186,9 @@ final class ItemModifierNode<Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! ItemModifierView<Content>).content }, env)
+        child = reconcile(child, apart { (view as! ItemModifierView<Content>).content as any View }, env)
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         let transform = (view as! ItemModifierView<Content>).transform
         return super.makeItems().wrapped { [host, id, env] in transform($0, host.itemID(id, $0.id), env) }

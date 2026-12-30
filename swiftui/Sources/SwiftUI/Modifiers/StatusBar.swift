@@ -79,7 +79,7 @@ final class ShownScreensNode<Content: View>: Node {
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        child = reconcile(child, apart { (view as! ShownScreens<Content>).content }, env)
+        child = reconcile(child, apart { (view as! ShownScreens<Content>).content as any View }, env)
     }
     /// The topmost node that makes the view that shows and no other.
     private var shownNode: Node? {

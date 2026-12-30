@@ -82,6 +82,7 @@ private final class VisibilityNode<Content: View>: Node {
         }
         child = reconcile(child, content, inner)
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         guard case .tab = (view as! VisibilityView<Content>).kind else { return super.makeItems() }
         return super.makeItems().map { [scope, id, host, env] in TraitItem($0, id: host.itemID(id, $0.id), env: env) { $0.visibility = scope } }

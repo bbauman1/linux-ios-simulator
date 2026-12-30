@@ -155,6 +155,7 @@ final class LayoutNode<L: Layout, Content: View>: Node {
         child = reconcile(child, content, childEnv)
     }
     private var childEnvironment: (parent: Int, axis: Axis?, env: EnvironmentValues)?
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         let view = view as! LayoutView<L, Content>, items = super.makeItems(), id = host.itemID(id, 0), env = env
         func complete() -> LayoutItem { LayoutContainerItem(id: id, layout: view.layout, items: items, env: env) }

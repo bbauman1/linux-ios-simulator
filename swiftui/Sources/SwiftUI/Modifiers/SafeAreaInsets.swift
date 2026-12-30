@@ -16,6 +16,7 @@ final class SafeAreaInsetNode<Content: View, Bar: View>: Node {
         content = reconcile(content, views.0, env)
         bar = reconcile(bar, views.1, env)
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         guard let content = content?.singleItem() else { return [] }
         let view = view as! SafeAreaInsetView<Content, Bar>

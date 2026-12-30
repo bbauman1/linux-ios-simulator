@@ -77,6 +77,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
         super.willUnmount()
         refreshing?.cancel()
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         guard let content = child?.singleItem() else { return [] }
         let view = view as! ScrollContainer<Content>

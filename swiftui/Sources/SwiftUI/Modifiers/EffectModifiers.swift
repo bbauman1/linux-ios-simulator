@@ -168,6 +168,7 @@ final class AnimatedNode<Content: View, V: Equatable>: Node {
         }
         child = reconcile(child, content, env)
     }
+    override var readsAllItems: Bool { true }
     override func makeItems() -> [LayoutItem] {
         super.makeItems().map {
             EffectItem($0, id: host.itemID(id, $0.id), env: env) { [unowned self] node in

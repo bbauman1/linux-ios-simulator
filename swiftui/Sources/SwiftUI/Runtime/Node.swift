@@ -80,6 +80,7 @@ class Node {
     /// contributes one item per child, an `EmptyView` none.
     final var items: [LayoutItem] {
         if let itemCache { return itemCache }
+        if readsAllItems { for child in children { _ = child.items } }
         let items = makeItems()
         itemCache = items
         return items
@@ -93,6 +94,9 @@ class Node {
             node = current.parent
         }
     }
+    /// Whether `makeItems` always asks every child. They are then made before it runs, so that what it keeps on the stack, such as
+    /// a copy of the view, isn't there once for each level of the tree.
+    var readsAllItems: Bool { false }
     func makeItems() -> [LayoutItem] { children.flatMap(\.items) }
 
     /// The node's content as one item, for places that hold a single view.

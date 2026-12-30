@@ -222,7 +222,7 @@ final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
     override var children: [Node] { [content, result].compactMap { $0 } }
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
-        content = reconcile(content, apart { (view as! ChildrenReader<Content, Result>).content }, env)
+        content = reconcile(content, apart { (view as! ChildrenReader<Content, Result>).content as any View }, env)
         reevaluate()
     }
     override func reevaluate() {
