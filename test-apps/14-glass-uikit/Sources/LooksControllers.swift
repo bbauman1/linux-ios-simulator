@@ -156,3 +156,45 @@ final class AccentPageController: UIViewController {
         view.addSubview(slider)
     }
 }
+
+/// Glass that reacts to a finger, on a flat gray: small and large pieces, buttons, two pieces that share a container, and one
+/// piece that isn't interactive.
+final class PressController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(white: 0.5, alpha: 1)
+        func piece(_ title: String, _ frame: CGRect, style: UIGlassEffect.Style = .regular, radius: CGFloat? = nil, isInteractive: Bool = true) -> UIVisualEffectView {
+            let glass = makeGlass(title, frame, style: style, radius: radius)
+            let effect = UIGlassEffect(style: style)
+            effect.isInteractive = isInteractive
+            glass.effect = effect
+            return glass
+        }
+        func button(_ title: String, _ configuration: UIButton.Configuration, _ x: CGFloat) {
+            let button = UIButton(configuration: configuration)
+            button.configuration?.title = title
+            button.frame = CGRect(x: x, y: 450, width: 160, height: 50)
+            view.addSubview(button)
+        }
+        let round = piece("", CGRect(x: 40, y: 110, width: 60, height: 60))
+        let heart = UIImageView(image: UIImage(systemName: "heart"))
+        heart.tintColor = .label
+        heart.contentMode = .center
+        heart.frame = round.bounds
+        round.contentView.addSubview(heart)
+        view.addSubview(round)
+        view.addSubview(piece("Small", CGRect(x: 200, y: 115, width: 160, height: 50)))
+        view.addSubview(piece("Large", CGRect(x: 41, y: 230, width: 320, height: 160), radius: 34))
+        button("Button", .glass(), 25)
+        button("Prominent", .prominentGlass(), 215)
+        let containerEffect = UIGlassContainerEffect()
+        containerEffect.spacing = 24
+        let container = UIVisualEffectView(effect: containerEffect)
+        container.frame = CGRect(x: 96, y: 560, width: 210, height: 60)
+        container.contentView.addSubview(piece("Left", CGRect(x: 0, y: 0, width: 100, height: 60)))
+        container.contentView.addSubview(piece("Right", CGRect(x: 110, y: 0, width: 100, height: 60)))
+        view.addSubview(container)
+        view.addSubview(piece("Plain", CGRect(x: 25, y: 700, width: 160, height: 50), isInteractive: false))
+        view.addSubview(piece("Clear", CGRect(x: 215, y: 700, width: 160, height: 50), style: .clear))
+    }
+}
