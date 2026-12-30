@@ -106,6 +106,13 @@
    "sha": "a3c8f11c3fd232b8f2aef728b39ef8e9dc44bdba",
    "title": "Run unit tests inside their app, and fix what open source UI tests found",
    "since": 1798653472.4300072
+  },
+  {
+   "pr": 462,
+   "branch": "ipad/ios27",
+   "sha": "1f502f8fb228ce54a2d22eed8c97702725043dcf",
+   "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
+   "since": 1798653609.6047068
   }
  ],
  "refused": {
