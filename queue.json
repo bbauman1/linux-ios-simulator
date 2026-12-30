@@ -46,7 +46,9 @@
    "branch": "viewer/lazy-pictures",
    "sha": "5e2ff927f1853e23fd402c31ce1034091207eac9",
    "title": "Leave an app's pictures in shared memory until somebody looks at them",
-   "since": 1798661557.7302413
+   "since": 1798661557.7302413,
+   "ok": "5e2ff927f1853e23fd402c31ce1034091207eac9",
+   "on": "afea60d8c084df38004cc030f9d7e82d0642974f"
   },
   {
    "pr": 506,
@@ -89,12 +91,11 @@
    500,
    503,
    504,
-   505,
    506,
    507
   ],
   "since": 1798661204.0885296,
-  "beat": 1798661995.9985583
+  "beat": 1798662008.4706266
  },
  "limit": 8,
  "runs": [
@@ -121,18 +122,6 @@
    ],
    "since": 1798661523.4649727,
    "beat": 1798661961.7446613
-  },
-  {
-   "by": "f4470365",
-   "kind": "check",
-   "prs": [
-    505
-   ],
-   "shas": [
-    "5e2ff927f1853e23fd402c31ce1034091207eac9"
-   ],
-   "since": 1798661573.048332,
-   "beat": 1798661903.951997
   },
   {
    "by": "3e9fcae5",
