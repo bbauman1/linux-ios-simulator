@@ -927,7 +927,7 @@ class Generator:
         self.line("  return all\n}")
         for i, (name, entries) in enumerate(self.class_tables): self.line(f"{ONCE} func _table{i}() -> [_Entry] {{ [{', '.join(entries)}] }}")
         self.line(ONCE + " func _generatedProtocolList() -> [_GeneratedProtocol] {\n  var all: [_GeneratedProtocol] = []")
-        for i, (name, entries) in enumerate(self.protocol_tables): self.line(f'  all.append(_GeneratedProtocol(name: "{name}", matches: {{ $0 is any {name}.Type }}, entries: _ptable{i}()))')
+        for i, (name, entries) in enumerate(self.protocol_tables): self.line(f'  all.append(_GeneratedProtocol(name: "{name}", type: (any {name}).self, matches: {{ $0 is any {name}.Type }}, entries: _ptable{i}()))')
         self.line("  return all\n}")
         for i, (name, entries) in enumerate(self.protocol_tables): self.line(f"{ONCE} func _ptable{i}() -> [_Entry] {{ [{', '.join(entries)}] }}")
         for name, constant in NAMED.items(): self.line(f"let {constant} = {self.sel(name)}")
