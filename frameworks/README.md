@@ -77,6 +77,10 @@ for another compiler.
 | MessageUI | `canSendMail()` and `canSendText()` are false, as on a new simulator. Shown anyway, the pages list the draft and can be cancelled | Sending |
 | CoreMedia | `CMTime`, `CMTimeRange` and their functions, names of formats | Sample buffers |
 | AVFoundation | Players, queues and loopers that show real frames in `AVPlayerLayer`, assets with tracks and metadata, resource loaders, thumbnails, export, audio sessions, audio players that keep time, speech that goes through the words. Files are read with `ffmpeg` | Sound, cameras and microphones (as in Apple's simulator, apps find no camera), compositions, `AVAudioEngine`, readers and writers |
+| AVFAudio, CoreAudioTypes | The audio engine: formats, buffers, conversion, WAV files, player nodes that keep time without sound, taps. The microphone hears silence | Sound, effects, other files, offline rendering |
+| Speech | `SFSpeechRecognizer` and iOS 26's `SpeechAnalyzer` hear `SIM_SPEECH`, word by word | Understanding speech: without `SIM_SPEECH` it is not available |
+| EventKit | Calendars, events with repetition, reminders, saving in batches, access levels, in a file of the app | Sharing between apps, attendees, moving single days of a repeating event inside its row, EventKitUI |
+| PushKit, AdServices | Registries and attribution that never get a token, as in Apple's simulator | |
 | AVKit | `AVPlayerViewController` with simple controls, SwiftUI's `VideoPlayer`, `AVRoutePickerView` | Picture in picture, which apps are told isn't supported |
 | MediaPlayer | An empty music library, players that keep queue, state and time without sound (they need `SIM_MUSIC=authorized`), now playing info, remote commands, `MPVolumeView` | Sound, sending remote commands |
 | CoreText | Fonts, descriptors, the font manager, lines, runs, truncation, justification, typesetters and frames, on the renderer | Vertical text, font features and variations, cascade lists. Tables, glyph counts and units per em are only known for fonts that the app brings along. Run delegates are never freed, because Linux Foundation leaks the attributes of attributed strings |
@@ -129,6 +133,9 @@ for another compiler.
 - **Settings for FoundationAdditions.** `SIM_THERMAL_STATE=fair|serious|critical`, `SIM_LOW_POWER_MODE=1`, and
   `SIMULATOR_SHARED_CONTAINERS`, a folder for app groups that several apps share. Posting `SimulatorMemoryPressure` to the default
   notification center, with 1, 2 or 4 under "event", sets off memory pressure sources.
+- **Speech.** `SIM_SPEECH="open the door"` is what a listener hears, one word each fifth of a second once the app sends sound.
+  `SIM_SPEECH=deny` refuses permission.
+- **Calendars.** `SIM_CALENDAR=deny|write-only` changes the answer to the question for access.
 - **iCloud.** `SIM_ICLOUD=1` signs in to a stand-in that keeps its records in the app's `Library/Caches/CloudKit`, and
   `SIM_ICLOUD=<folder>` keeps them there, so that they outlive the app. Without it there is no account, as in a new simulator.
 - **Devices nearby.** All apps of one user on a machine are near each other. `SIM_NEARBY=<folder>` makes a group of its own, and

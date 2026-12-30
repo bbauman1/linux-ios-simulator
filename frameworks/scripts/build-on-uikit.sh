@@ -23,6 +23,8 @@ module QuickLook
 module MessageUI
 module QuartzCore
 module AVFoundation
+module AVFAudio
+module Speech
 module AVKit
 module MediaPlayer
 module AuthenticationServices
