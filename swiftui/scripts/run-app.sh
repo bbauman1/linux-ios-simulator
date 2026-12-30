@@ -3,6 +3,7 @@
 # usage: SIMRENDER_DIR=<engine> SIMSYMBOLS_DIR=<icons> scripts/run-app.sh <app folder> <output folder> [light|dark] [iphone17|iphone16]
 # CONFIGURATION=release builds with optimization, and SIM_FRAME_TIMES=200 times frames of scrolling instead of playing the script.
 # With SIM_RECORD=60 SIM_ANIMATION_TIMES=1 it plays the script and times the frames of each animation.
+# With SIM_RTL=1 the app runs mirrored, as in a right-to-left language, and so do the script's fixed positions.
 set -euo pipefail
 app=$(realpath "$1"); mkdir -p "$2"; out=$(realpath "$2"); scheme=${3:-light}; device=${4:-iphone17}
 : "${SIMRENDER_DIR:?folder with the include/ and lib/ of the rendering engine}" "${SIMSYMBOLS_DIR:?folder with the include/ and lib/ of the icon library}"
@@ -21,9 +22,10 @@ count=$(python3 -Ic 'import json,sys; print(len(json.load(open(sys.argv[1]))["sc
 for ((i = 0; i < count; i++)); do
   mapfile -t args < <(python3 -Ic 'import json,sys; print(*json.load(open(sys.argv[1]))["scenarios"][int(sys.argv[2])].get("args", []), sep="\n")' "$app/flow.json" "$i")
   [ "${args[0]:-}" ] || args=()
+  [ -z "${SIM_RTL:-}" ] || args+=(-AppleTextDirection YES -NSForceRightToLeftWritingDirection YES)
   home=$(mktemp -d)   # a fresh install: no saved files or defaults
   mkdir -p "$home/Documents" "$home/Library/Caches" "$home/tmp"
-  HOME=$home CFFIXED_USER_HOME=$home SIM_FLOW=$app/flow.json SIM_SCENARIO=$i SIM_OUT=$out SIM_ASSETS=$app/Sources/Assets.xcassets SIM_SCHEME=$scheme SIM_DEVICE=$device \
+  env HOME=$home CFFIXED_USER_HOME=$home SIM_FLOW=$app/flow.json SIM_SCENARIO=$i SIM_OUT=$out SIM_ASSETS=$app/Sources/Assets.xcassets SIM_SCHEME=$scheme SIM_DEVICE=$device ${SIM_RTL:+SIM_MIRROR=1} \
     SIM_LABEL=$(basename "$app") "$bin" "${args[@]}" || status=1
   rm -rf "$home"
 done

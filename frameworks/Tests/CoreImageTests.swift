@@ -68,6 +68,8 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     check(near(one(multiply.outputImage), [200, 100, 50, 255]), "times white")
 
     // Shape
+    let halves = CIFilter.edges(); halves.inputImage = CIImage(cgImage: picture(8, 4) { x, _ in x < 4 ? [0, 0, 0, 255] : [255, 255, 255, 255] })
+    let edge = bytes(halves.outputImage!, CGRect(x: 0, y: 1, width: 8, height: 1)); check(edge[1] == [0, 0, 0, 255] && edge[6] == [0, 0, 0, 255] && edge[3] == [255, 255, 255, 255], "edges \(edge)")
     let half = CIFilter.lanczosScaleTransform(); half.inputImage = flat; half.scale = 0.5
     check(half.outputImage?.extent == CGRect(x: 0, y: 0, width: 4, height: 4) && near(bytes(half.outputImage!, CGRect(x: 1, y: 1, width: 1, height: 1))[0], grey), "half the size")
     let gradient = CIFilter.linearGradient(); gradient.point0 = .zero; gradient.point1 = CGPoint(x: 100, y: 0); gradient.color0 = .black; gradient.color1 = .white

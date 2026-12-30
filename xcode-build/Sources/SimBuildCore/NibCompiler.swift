@@ -14,11 +14,24 @@ public final class NibCompiler {
         self.moduleName = moduleName
     }
 
+    /// Xcode 8 wrote some frames as distances from the edges of the view around them. Turns them into plain ones.
+    private static func replaceInsets(in element: XMLTree, width: Double, height: Double) {
+        if let i = element.children.firstIndex(where: { $0.name == "frame" && $0.attributes["key"] == "frameInset" }) {
+            let inset = element.children[i].attributes.compactMapValues(Double.init), w = inset["width"], h = inset["height"]
+            let x = inset["minX"] ?? inset["maxX"].map { width - $0 - (w ?? 0) } ?? 0, y = inset["minY"] ?? inset["maxY"].map { height - $0 - (h ?? 0) } ?? 0
+            element.children[i] = XMLTree(name: "rect", attributes: ["key": "frame", "x": "\(x)", "y": "\(y)",
+                "width": "\(w ?? width - x - (inset["maxX"] ?? 0))", "height": "\(h ?? height - y - (inset["maxY"] ?? 0))"])
+        }
+        let own = element.children.first { $0.name == "rect" && $0.attributes["key"] == "frame" }?.attributes
+        for child in element.children { replaceInsets(in: child, width: own?["width"].flatMap(Double.init) ?? width, height: own?["height"].flatMap(Double.init) ?? height) }
+    }
+
     /// The compiled document, or nil if it is not for iOS.
     public static func compile(_ path: String, moduleName: String) throws -> (output: NibValue?, warnings: [Diagnostic]) {
         guard let document = XMLTree.read(path), document.name == "document" else {
             throw SimBuildError("\(path): error: not a storyboard or XIB that this can read")
         }
+        replaceInsets(in: document, width: 0, height: 0)
         let compiler = NibCompiler(path: path, moduleName: moduleName)
         guard document.attributes["targetRuntime"]?.hasPrefix("iOS") == true else {
             compiler.warn("skipped, because it is not for iOS")
@@ -220,6 +233,8 @@ public final class NibCompiler {
             }
         }
         for (name, value) in element.attributes {
+            // A view without constraints of its own, which Xcode pins where it stands
+            if name == "translatesAutoresizingMaskIntoConstraints", element.attributes["fixedFrame"] == "YES" { continue }
             set(name, value, rule: NibSchema.rule(name, of: kind), element: element, id: id, properties: &properties, create: &create)
         }
     }
