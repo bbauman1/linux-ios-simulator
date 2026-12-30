@@ -88,7 +88,13 @@ import Foundation
 }
 /// How a node mixes with the layer below it. `group` draws it as one piece first.
 @_spi(Host) public enum Compositing: Hashable, Sendable { case group, clear, copy, sourceIn, sourceOut, destinationIn, destinationAtop, xor }
+/// A drawing that another one followed before it could be shown, because the changes in it had an animation of their own.
+struct DrawingStep {
+    let tree: RenderNode, animation: Animation?
+}
 @_spi(Host) public struct RenderNode {
+    /// Only in the root of a drawing: what `Animator.update` takes first.
+    var earlier: [DrawingStep] = []
     /// Stable while the view keeps its identity, so a renderer can match nodes between frames.
     public internal(set) var id: Int
     public var frame: CGRect
