@@ -48,20 +48,22 @@ func argument(of list: AttributeListSyntax, _ name: String) -> String? {
 func labels(_ p: FunctionParameterClauseSyntax) -> [String] { p.parameters.map { $0.firstName.text } }
 func isOverride(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "override" } }
 func isOptional(_ m: DeclModifierListSyntax) -> Bool { m.contains { $0.name.text == "optional" } }
-/// The nearest extension around a member, unless a condition leaves it out on iOS.
+/// The nearest extension around a member, unless a condition leaves either out on iOS.
 func extensionAround(_ n: some SyntaxProtocol) -> ExtensionDeclSyntax? {
-    var p = n.parent
+    var p = n.parent, found: ExtensionDeclSyntax?
     while let q = p {
         if let c = q.as(IfConfigClauseSyntax.self) {
             let text = c.condition?.trimmedDescription ?? "true"
-            let parts = text.contains("||") || text.contains("(") && text.hasPrefix("(") ? [text] : text.components(separatedBy: "&&").map { $0.trimmingCharacters(in: .whitespaces) }
+            let parts = text.contains("||") ? [text] : text.components(separatedBy: "&&").map { $0.trimmingCharacters(in: .whitespaces) }
             if parts.contains(where: ["false", "0", "os(macOS)", "os(OSX)", "os(tvOS)", "os(watchOS)", "os(visionOS)", "os(Linux)", "canImport(AppKit)", "canImport(Cocoa)"].contains) { return nil }
         }
-        if let e = q.as(ExtensionDeclSyntax.self) { return e }
-        if q.is(ClassDeclSyntax.self) || q.is(CodeBlockSyntax.self) { return nil }
+        if found == nil {
+            found = q.as(ExtensionDeclSyntax.self)
+            if q.is(ClassDeclSyntax.self) || q.is(CodeBlockSyntax.self) { return nil }
+        }
         p = q.parent
     }
-    return nil
+    return found
 }
 /// What stands before the member of the class that calls an override in an extension.
 func lead(_ e: ExtensionDeclSyntax, _ attributes: AttributeListSyntax, _ modifiers: DeclModifierListSyntax) -> String {

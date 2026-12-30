@@ -61,6 +61,9 @@ extension Ace {
     override func touchesBegan(with event: NSEvent) {}
 #endif
 }
+#if canImport(AppKit) && !targetEnvironment(macCatalyst)
+extension Ace { override func touchesEnded(with event: NSEvent) {} }
+#endif
 // Prepared for a container, as chart libraries do
 class Slice: UIAccessibilityElement {
     weak var chart: UIView?
