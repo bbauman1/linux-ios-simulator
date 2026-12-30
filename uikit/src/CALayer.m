@@ -133,6 +133,8 @@ static void AnimationDone(void *user, bool finished) {
 
 CALayerContentsFilter const kCAFilterNearest = @"nearest", kCAFilterLinear = @"linear", kCAFilterTrilinear = @"trilinear";
 CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFormatRGBA16Float = @"RGBAh", kCAContentsFormatGray8Uint = @"Gray8";
+CADynamicRange const CADynamicRangeAutomatic = @"automatic", CADynamicRangeStandard = @"standard", CADynamicRangeConstrainedHigh = @"constrainedHigh", CADynamicRangeHigh = @"high";
+CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = @"never", CAToneMapModeIfSupported = @"ifSupported";
 @implementation CALayer { SIM_SWIFT_HALF
   SrLayer *_sr;
   NSMutableArray<CALayer *> *_subs;
@@ -152,7 +154,7 @@ CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFo
   if ((self = [super init])) {
     _sr = sr_layer_create([[self class] simLayerKind]);
     _subs = [NSMutableArray new];
-    _contentsScale = 1; _contentsFormat = kCAContentsFormatRGBA8Uint;
+    _contentsScale = 1; _contentsFormat = kCAContentsFormatRGBA8Uint; _preferredDynamicRange = CADynamicRangeAutomatic; _toneMapMode = CAToneMapModeAutomatic;
     _allowsGroupOpacity = YES;
     // What Apple's simulator draws for a plain cornerRadius isn't quite a circle.
     sr_layer_set_number(_sr, SR_CORNER_CURVE, SR_CORNER_UIKIT);

@@ -407,6 +407,13 @@ public final class MPSGraphTensorData: MPSGraphObject, @unchecked Sendable {
   public convenience init(_ b: any MTLBuffer, shape: [NSNumber], dataType: MPSDataType, rowBytes: Int) { self.init(b, 0, shape, dataType, [rowBytes]) }
   public convenience init(MTLBuffer b: any MTLBuffer, shape: [NSNumber], dataType: MPSDataType) { self.init(b, shape: shape, dataType: dataType) }
   public convenience init(MTLBuffer b: any MTLBuffer, shape: [NSNumber], dataType: MPSDataType, rowBytes: Int) { self.init(b, shape: shape, dataType: dataType, rowBytes: rowBytes) }
+  public convenience init(_ t: any MTLTensor) { self.init(MTLTensor: t) }
+  /// The numbers of a tensor, in place. Its dimensions have the innermost first, and a shape has it last.
+  public convenience init(MTLTensor t: any MTLTensor) {
+    let types: [MTLTensorDataType: MPSDataType] = [.float32: .float32, .float16: .float16, .bfloat16: .bFloat16, .int8: .int8, .uint8: .uInt8, .int16: .int16, .uint16: .uInt16, .int32: .int32, .uint32: .uInt32]
+    guard let type = types[t.dataType] else { fatalError("MPSGraphTensorData: a tensor of \(t.dataType) can't be used by a graph") }
+    let m = _simMemory(t); self.init(m.buffer, m.offset, t.dimensions.extents.reversed().map { NSNumber(value: $0) }, type, m.strides.dropFirst().map { $0 * type.bits / 8 })
+  }
   /// `steps` are the bytes between rows, and between whatever is larger; packed where there are none
   private convenience init(_ b: any MTLBuffer, _ offset: Int, _ shape: [NSNumber], _ t: MPSDataType, _ steps: [Int]) {
     let size = t.bits / 8, n = shape.map(\.intValue); var all = [size]; for k in 1..<max(n.count, 1) { all.append(k <= steps.count ? steps[k - 1] : all[k - 1] * n[n.count - k]) }
