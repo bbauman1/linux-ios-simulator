@@ -51,6 +51,17 @@ import Foundation
     func drew(_ node: any DrawnNode) { if drawn.drew(node) { scheduleAfterLayout { [weak node] in node?.appear() } } }
     /// Whether text fields bring up a keyboard on the screen, as on a device without a hardware keyboard.
     public var showsKeyboard: Bool { get { editing.showsKeyboard } set { editing.showsKeyboard = newValue } }
+    /// How much of the window a keyboard outside this host covers, from the bottom. The content makes room, and what
+    /// the app puts above the keyboard shows there.
+    public var outsideKeyboardHeight: CGFloat {
+        get { editing.outsideHeight.current }
+        set { if newValue != outsideKeyboardHeight { withAnimation(.keyboard) { editing.outsideHeight.set(newValue, transaction: .current) }; editing.update() } }
+    }
+    /// What the focused text field asks of such a keyboard, or nil without a focused field.
+    public var wantedKeyboard: WantedKeyboard? {
+        guard let wanted = editing.input?.traits() else { return nil }
+        return WantedKeyboard(kind: wanted.kind, returnKey: wanted.returnKey.title, isSecure: wanted.isSecure, capitalization: wanted.capitalization)
+    }
     /// The window's part under the keyboard and the buttons above it. Empty while there is none.
     public var keyboardFrame: CGRect {
         let height = editing.coveredHeight
@@ -58,6 +69,7 @@ import Foundation
     }
     // Input in progress. See Touches.swift.
     var touch: TouchTracker?
+    var pinch: PinchTracker?
     /// What the finger carries. See Dragging.swift.
     var dragSession: DragSession?
     /// The list row that has moved aside to show its buttons.
@@ -90,11 +102,12 @@ import Foundation
         editing = TextEditing(self)
         self.environment.editing = editing
         root = RootNode(NodeContext(host: self, parent: nil))
-        root.show(PresentationRoot(content: rootView), self.environment)
+        if OffscreenDrawing.host == nil { OffscreenDrawing.host = self }
+        root.show(PresentationRoot(content: RootContent(rootView)), self.environment)
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: view), environment)
+        root.show(PresentationRoot(content: RootContent(view)), environment)
         needsLayout = true
         requestUpdate()
     }
@@ -235,6 +248,12 @@ import Foundation
     @discardableResult public func tap(at point: CGPoint) -> Bool {
         let hits = interactions(at: point)
         for (interaction, unit) in hits {
+            // A drag that starts at once also hears a finger that only touches.
+            if interaction.isEnabled, interaction.onTap == nil, interaction.drag?.minimumDistance == 0 {
+                let now = ProcessInfo.processInfo.systemUptime
+                touchBegan(at: point, time: now); touchEnded(at: point, time: now + 0.05)
+                return true
+            }
             guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }
             guard interaction.isEnabled else { return true }
             if let text = interaction.text, let place = place(of: interaction) { editing.tap(text, at: CGPoint(x: point.x - place.x, y: point.y - place.y), count: 1) }

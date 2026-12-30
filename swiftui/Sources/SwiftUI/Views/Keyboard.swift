@@ -99,7 +99,7 @@ private struct KeyboardKeys {
     }
 }
 extension SubmitLabel {
-    fileprivate var title: String {
+    var title: String {
         switch self {
         case .done: "done"
         case .go: "go"
@@ -122,6 +122,8 @@ struct KeyboardHost: View {
     var body: some View {
         if let editing, let traits = editing.keyboard.get() {
             KeyboardView(editing: editing, traits: traits).transition(.parts(insertion: [.window(.bottom, 0.5)], removal: [.window(.bottom, 0.5)]))
+        } else if let editing, case let height = editing.outsideHeight.get(), height > 0 {
+            VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing); Color.clear.frame(height: height) }
         }
         if let editing, editing.showsMenu.get() { EditMenu(editing: editing).transition(.opacity) }
     }
@@ -155,6 +157,8 @@ private struct KeyboardView: View {
                     .frame(height: KeyboardMetrics.stripHeight(inset))
                 }
             }
+            // The keys of an English keyboard stay in their order.
+            .environment(\.layoutDirection, .leftToRight)
             .background(Color.adaptive(0xD1D4D9, 0x2B2B2B))
             // Taps between the keys do not reach what is behind.
             .contentShape(Rectangle()).interactive { $0.onTap = {} }
@@ -280,7 +284,7 @@ private struct EditMenu: View {
                 if isPaged {
                     // iOS has more here, such as looking the word up.
                     Color.adaptive(0xB6B6B6, 0x545454).frame(width: 1 / 3, height: 40)
-                    Image(systemName: "chevron.right").font(.system(size: 15, weight: .semibold)).frame(width: 33.33, height: 40).accessible { $0.label = "Forward"; $0.role = "button" }
+                    Image(systemName: "chevron.forward").font(.system(size: 15, weight: .semibold)).frame(width: 33.33, height: 40).accessible { $0.label = "Forward"; $0.role = "button" }
                 }
             }
             .environment(\.dynamicTypeSize, .large)

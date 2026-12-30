@@ -184,7 +184,8 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
   NSMutableArray<UIView *> *_leads;
   SIMAccessoryButton *_pick, *_grip;
   CGPoint _held;  // from the finger to the middle of the cell
-  UIView *_back, *_line;
+  UIView *_back, *_line, *_topLine;
+  UILayoutGuide *_separatorGuide; NSLayoutConstraint *_guideStart, *_guideEnd;
   NSMutableArray<UIView *> *_extras;
   UISwipeActionPullView *_pull;
   SIMOutlineArrow *_arrow;
@@ -371,7 +372,12 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
 }
 - (void)setSimRow:(SIMListRow)r {
   [super setSimRow:r];
-  _line.hidden = !r.separator;
+  UIListSeparatorConfiguration *q = self.simSeparator;
+  _line.hidden = q.bottomSeparatorVisibility == UIListSeparatorVisibilityAutomatic ? !r.separator : q.bottomSeparatorVisibility == UIListSeparatorVisibilityHidden;
+  _line.backgroundColor = q ? q.color : UIColor.separatorColor;
+  BOOL top = q.topSeparatorVisibility == UIListSeparatorVisibilityVisible;
+  if (top && !_topLine) [self addSubview:_topLine = [UIView new]];
+  _topLine.hidden = !top; _topLine.backgroundColor = _line.backgroundColor;
   BOOL round = r.look == UICollectionLayoutListAppearanceInsetGrouped && !r.header && !r.footer && (r.first || r.last);
   self.layer.cornerRadius = round ? (Now() ? 26 : 10) : 0;
   self.layer.cornerCurve = kCACornerCurveContinuous;
@@ -402,9 +408,31 @@ static const CGFloat kLead = 38, kGrip = 42;  // as in tables
     x -= s.width + 10;
   }
   CGFloat left = ([_content isKindOfClass:[UIListContentView class]] ? ((UIListContentView *)_content).simTextLeading : 16) + in + lead, t = Now() ? 1 : 1 / k;
-  _line.frame = CGRectMake(left + dx, b.size.height - t, MAX(0, b.size.width - left - (Now() ? 16 : 0)), t);
+  CGFloat right = Now() ? 16 : 0;
+  if (_separatorGuide) {
+    _guideStart.constant = left; _guideEnd.constant = -right;
+    CGRect g = _separatorGuide.layoutFrame;
+    if (g.size.width > 0) { left = self.simRTL ? b.size.width - CGRectGetMaxX(g) : g.origin.x; right = MAX(0, b.size.width - left - g.size.width); }
+  }
+  UIListSeparatorConfiguration *q = self.simSeparator;
+#define LINE(v, i, y) { BOOL own = q && i.leading != CGFLOAT_MAX; CGFloat a = own ? i.leading : left, e = own ? i.trailing : right; v.frame = CGRectMake(a + dx, y, MAX(0, b.size.width - a - e), t); }
+  LINE(_line, q.bottomSeparatorInsets, b.size.height - t)
+  if (_topLine) LINE(_topLine, q.topSeparatorInsets, 0)
+#undef LINE
   [_pull simPlaceIn:b swipe:_simSwipe];
 #undef PX
+}
+- (UILayoutGuide *)separatorLayoutGuide {
+  if (_separatorGuide) return _separatorGuide;
+  UILayoutGuide *g = _separatorGuide = [UILayoutGuide new];
+  [self addLayoutGuide:g];
+  _guideStart = [g.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:16];
+  _guideEnd = [g.trailingAnchor constraintEqualToAnchor:self.trailingAnchor];
+  _guideStart.priority = _guideEnd.priority = 100;  // the app's own go first
+  NSLayoutConstraint *low = [g.bottomAnchor constraintEqualToAnchor:self.bottomAnchor], *high = [g.heightAnchor constraintEqualToConstant:1];
+  low.priority = high.priority = 100;
+  [NSLayoutConstraint activateConstraints:@[ _guideStart, _guideEnd, low, high ]];
+  return g;
 }
 - (void)setSimActions:(NSArray<UIContextualAction *> *)a {
   _simActions = [a copy];

@@ -24,7 +24,7 @@ const CGSize UICollectionViewFlowLayoutAutomaticSize = {1.7976931348623157e308, 
   UICollectionViewLayoutAttributes *a = [[self class] new];
   a->_representedElementCategory = _representedElementCategory; a->_representedElementKind = _representedElementKind; a->_indexPath = _indexPath;
   a->_center = _center; a->_size = _size; a->_transform3D = _transform3D; a->_alpha = _alpha; a->_zIndex = _zIndex; a->_hidden = _hidden;
-  a->_simSelfWidth = _simSelfWidth; a->_simSelfHeight = _simSelfHeight; a->_simScroller = _simScroller; a->_simRow = _simRow;
+  a->_simSelfWidth = _simSelfWidth; a->_simSelfHeight = _simSelfHeight; a->_simScroller = _simScroller; a->_simRow = _simRow; a->_simSeparator = _simSeparator;
   return a;
 }
 - (CGAffineTransform)transform { return CATransform3DGetAffineTransform(_transform3D); }
@@ -181,7 +181,8 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewSc
     for (NSInteger r = 0; r < n; r++) {
       NSIndexPath *p = [NSIndexPath indexPathForItem:r inSection:s];
       UICollectionViewLayoutAttributes *e = [[self class].layoutAttributesClass layoutAttributesForCellWithIndexPath:p];
-      CGSize z = [d respondsToSelector:@selector(collectionView:layout:sizeForItemAtIndexPath:)] ? [d collectionView:v layout:self sizeForItemAtIndexPath:[v simItemAt:p]] : _itemSize;
+      NSIndexPath *told = [d respondsToSelector:@selector(collectionView:layout:sizeForItemAtIndexPath:)] ? [v dataSourceIndexPathForPresentationIndexPath:[v simItemAt:p]] : nil;  // nil for a placeholder too
+      CGSize z = told ? [d collectionView:v layout:self sizeForItemAtIndexPath:told] : _itemSize;
       if (own) {
         e.simSelfWidth = e.simSelfHeight = YES;
         BOOL automatic = _estimatedItemSize.width == UICollectionViewFlowLayoutAutomaticSize.width;

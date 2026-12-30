@@ -488,7 +488,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
     len = MAX(7, len - over);
     p = MAX(0, MIN(1, p));
     double at = pos + start + before + 3 + p * (track - len);
-    _bars[i].frame = i ? CGRectMake(CGRectGetMaxX(b) - 6 - more.right, at, 3, len) : CGRectMake(at, CGRectGetMaxY(b) - 6 - more.bottom, len, 3);
+    _bars[i].frame = i ? CGRectMake(self.simRTL ? b.origin.x + 3 + more.left : CGRectGetMaxX(b) - 6 - more.right, at, 3, len) : CGRectMake(at, CGRectGetMaxY(b) - 6 - more.bottom, len, 3);
     if (_dragging || _decelerating || _animating) _bars[i].opacity = 1;
   }
   [SIMAnimationState pop];

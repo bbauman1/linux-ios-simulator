@@ -1,0 +1,175 @@
+import Foundation
+#if canImport(FoundationAdditions)
+import FoundationAdditions
+#endif
+
+// Smaller modifiers. The ones that return the view as it is ask for something this simulator does not have, or does not follow yet.
+
+public enum HoverPhase: Equatable, Sendable { case active(CGPoint), ended }
+public struct ToolbarRole: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), navigationStack = Self(name: "navigationStack"), browser = Self(name: "browser"), editor = Self(name: "editor") }
+public struct SpringLoadingBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), enabled = Self(name: "enabled"), disabled = Self(name: "disabled") }
+public struct WritingToolsBehavior: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), complete = Self(name: "complete"), limited = Self(name: "limited"), disabled = Self(name: "disabled") }
+public struct AccessibilityZoomGestureAction: Sendable { public enum Direction: Hashable, Sendable { case zoomIn, zoomOut }; public let direction: Direction, location: UnitPoint, point: CGPoint }
+public struct AccessibilityActionCategory: Hashable, Sendable { let name: String; public static let `default` = Self(name: "default"), edit = Self(name: "edit"); public init(_ name: Text) { self.name = "custom" }; init(name: String) { self.name = name } }
+extension View {
+    /// Moves and changes of size are always animated for a view and what is in it together.
+    nonisolated public func geometryGroup() -> some View { self }
+    nonisolated public func onContinuousHover(coordinateSpace: CoordinateSpace = .local, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
+    nonisolated public func onContinuousHover(coordinateSpace: some CoordinateSpaceProtocol, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
+    nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View { self }
+    /// The title of a screen does not open a menu yet.
+    nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { let menu = AnyView(content()); return transformPreference(BarKey.self) { $0.titleMenu = menu } }
+    nonisolated public func persistentSystemOverlays(_ visibility: Visibility) -> some View { self }
+    nonisolated public func defersSystemGestures(on edges: Edge.Set) -> some View { self }
+    nonisolated public func springLoadingBehavior(_ behavior: SpringLoadingBehavior) -> some View { self }
+    nonisolated public func writingToolsBehavior(_ behavior: WritingToolsBehavior) -> some View { self }
+    nonisolated public func allowsTightening(_ flag: Bool) -> some View { self }
+    nonisolated public func invalidatableContent(_ invalidatable: Bool = true) -> some View { self }
+    nonisolated public func handlesExternalEvents(preferring: Set<String>, allowing: Set<String>) -> some View { self }
+    #if canImport(FoundationAdditions)
+    nonisolated public func onContinueUserActivity(_ activityType: String, perform action: @escaping (NSUserActivity) -> Void) -> some View { self }
+    #endif
+    nonisolated public func accessibilityZoomAction(_ handler: @escaping (AccessibilityZoomGestureAction) -> Void) -> some View { self }
+    nonisolated public func accessibilityActions<C: View>(category: AccessibilityActionCategory, @ViewBuilder _ content: () -> C) -> some View { self }
+    /// Only a wide window has room for more than one line of titles.
+    nonisolated public func navigationSubtitle(_ subtitle: Text) -> some View { self }
+    nonisolated public func navigationSubtitle(_ subtitle: LocalizedStringKey) -> some View { self }
+    @_disfavoredOverload nonisolated public func navigationSubtitle<S: StringProtocol>(_ subtitle: S) -> some View { self }
+    nonisolated public func dialogIcon(_ icon: Image?) -> some View { self }
+    /// Sets the field that has the keyboard when the view appears.
+    nonisolated public func defaultFocus<V: Hashable>(_ binding: FocusState<V>.Binding, _ value: V, priority: DefaultFocusEvaluationPriority = .automatic) -> some View { onAppear { binding.wrappedValue = value } }
+}
+public struct DefaultFocusEvaluationPriority: Sendable { public static let automatic = Self(), userInitiated = Self() }
+extension Scene {
+    public func handlesExternalEvents(matching conditions: Set<String>) -> some Scene { self }
+}
+
+// MARK: - Lists
+
+public struct ListSectionSpacing: Sendable {
+    let points: CGFloat?
+    public static let `default` = Self(points: nil), compact = Self(points: 17)
+    public static func custom(_ spacing: CGFloat) -> Self { Self(points: spacing) }
+}
+public enum Prominence: Hashable, Sendable { case standard, increased }
+private struct SectionSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
+private struct ProminenceKey: EnvironmentKey { static var defaultValue: Prominence { .standard } }
+extension EnvironmentValues {
+    var listSectionSpacing: CGFloat? { get { self[SectionSpacingKey.self] } set { self[SectionSpacingKey.self] = newValue } }
+    public var headerProminence: Prominence { get { self[ProminenceKey.self] } set { self[ProminenceKey.self] = newValue } }
+}
+extension View {
+    nonisolated public func listSectionSpacing(_ spacing: ListSectionSpacing) -> some View { environment(\.listSectionSpacing, spacing.points) }
+    nonisolated public func listSectionSpacing(_ spacing: CGFloat) -> some View { environment(\.listSectionSpacing, spacing) }
+    nonisolated public func headerProminence(_ prominence: Prominence) -> some View { environment(\.headerProminence, prominence) }
+}
+
+// MARK: - Seeing a view while scrolling
+
+extension View {
+    /// Runs when so much of the view comes into the window or leaves it. Parts of the window under bars count as seen.
+    nonisolated public func onScrollVisibilityChange(threshold: Double = 0.5, _ action: @escaping (Bool) -> Void) -> some View { modifier(VisibilityReporter(threshold: threshold, action: action)) }
+}
+private struct VisibilityReporter: ViewModifier {
+    let threshold: Double, action: (Bool) -> Void
+    @Environment(\.editing) private var editing
+    @State private var wasSeen = false
+    func body(content: Content) -> some View {
+        let window = CGRect(origin: .zero, size: editing?.host.size ?? .zero)
+        content.onGeometryChange(for: Bool.self) { [threshold] proxy in
+            let frame = proxy.frame(in: .global), seen = frame.intersection(window)
+            guard !seen.isNull, frame.width > 0, frame.height > 0 else { return false }
+            return seen.width * seen.height >= frame.width * frame.height * threshold && seen.width * seen.height > 0
+        } action: { isSeen in
+            guard isSeen != wasSeen else { return }
+            wasSeen = isSeen
+            action(isSeen)
+        }
+    }
+}
+
+// MARK: - Text
+
+extension Text {
+    public struct Scale: Hashable, Sendable { let name: String; public static let `default` = Self(name: "default"), secondary = Self(name: "secondary") }
+    nonisolated public func allowsTightening(_ flag: Bool) -> Text { self }
+    /// Secondary text is drawn as large as the rest.
+    nonisolated public func textScale(_ scale: Scale, isEnabled: Bool = true) -> Text { self }
+}
+public struct TypesettingLanguage: Sendable {
+    public static let automatic = Self()
+    public static func explicit(_ language: Locale.Language) -> Self { Self() }
+}
+extension View {
+    nonisolated public func textScale(_ scale: Text.Scale, isEnabled: Bool = true) -> some View { self }
+    nonisolated public func typesettingLanguage(_ language: TypesettingLanguage, isEnabled: Bool = true) -> some View { self }
+    nonisolated public func typesettingLanguage(_ language: Locale.Language, isEnabled: Bool = true) -> some View { self }
+}
+
+// MARK: - Groups of buttons
+
+public struct ControlGroup<Content: View>: View {
+    let content: Content
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    /// The label is only shown where there is no room for the buttons.
+    public init<C: View, L: View>(@ViewBuilder content: () -> C, @ViewBuilder label: () -> L) where Content == LabeledControlGroupContent<C, L> { self.content = LabeledControlGroupContent(content: content()) }
+    public init<C: View>(_ title: LocalizedStringKey, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, Text> { self.content = LabeledControlGroupContent(content: content()) }
+    @_disfavoredOverload public init<C: View, S: StringProtocol>(_ title: S, @ViewBuilder content: () -> C) where Content == LabeledControlGroupContent<C, Text> { self.content = LabeledControlGroupContent(content: content()) }
+    @Environment(\.isInMenu) private var isInMenu
+    public var body: some View {
+        if isInMenu { content } else {
+            ChildrenReader(content) { children in
+                HStack(spacing: 0) {
+                    ForEach(children) { child in
+                        if child.id != children.first?.id { Divider().frame(height: 20) }
+                        child.padding(.horizontal, 12).frame(minHeight: 34)
+                    }
+                }
+            }
+            .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 8)).fixedSize()
+        }
+    }
+}
+public struct LabeledControlGroupContent<Content: View, Label: View>: View { let content: Content; public var body: some View { content } }
+@MainActor @preconcurrency public protocol ControlGroupStyle {}
+public struct AutomaticControlGroupStyle: ControlGroupStyle { public init() {} }
+public struct NavigationControlGroupStyle: ControlGroupStyle { public init() {} }
+public struct MenuControlGroupStyle: ControlGroupStyle { public init() {} }
+public struct CompactMenuControlGroupStyle: ControlGroupStyle { public init() {} }
+extension ControlGroupStyle where Self == AutomaticControlGroupStyle { public static var automatic: Self { .init() } }
+extension ControlGroupStyle where Self == NavigationControlGroupStyle { public static var navigation: Self { .init() } }
+extension ControlGroupStyle where Self == MenuControlGroupStyle { public static var menu: Self { .init() } }
+extension ControlGroupStyle where Self == CompactMenuControlGroupStyle { public static var compactMenu: Self { .init() } }
+extension View { nonisolated public func controlGroupStyle<S: ControlGroupStyle>(_ style: S) -> some View { self } }
+
+public struct RenameAction { let action: () -> Void; public func callAsFunction() { action() } }
+private struct RenameKey: EnvironmentKey { static var defaultValue: RenameAction? { nil } }
+extension EnvironmentValues { public var rename: RenameAction? { get { self[RenameKey.self] } set { self[RenameKey.self] = newValue } } }
+extension View {
+    nonisolated public func renameAction(_ action: @escaping () -> Void) -> some View { environment(\.rename, RenameAction(action: action)) }
+    nonisolated public func renameAction(_ isFocused: FocusState<Bool>.Binding) -> some View { renameAction { isFocused.wrappedValue = true } }
+}
+public struct RenameButton<Label: View>: View {
+    @Environment(\.rename) private var rename
+    public init() where Label == SwiftUI.Label<Text, Image> {}
+    public var body: some View { Button { rename?() } label: { SwiftUI.Label("Rename", systemImage: "pencil") }.disabled(rename == nil) }
+}
+
+// MARK: - Values kept for a window
+
+/// Kept like `AppStorage`, in defaults of its own.
+@propertyWrapper public struct SceneStorage<Value>: DynamicProperty {
+    private var base: AppStorage<Value>
+    private static var store: UserDefaults? { UserDefaults(suiteName: "SwiftUI.SceneStorage") }
+    public var wrappedValue: Value { get { base.wrappedValue } nonmutating set { base.wrappedValue = newValue } }
+    public var projectedValue: Binding<Value> { base.projectedValue }
+    public init(wrappedValue: Value, _ key: String) where Value: _AppStorageValue { base = AppStorage(wrappedValue: wrappedValue, key, store: Self.store) }
+    public init(wrappedValue: Value, _ key: String) where Value: RawRepresentable, Value.RawValue: _AppStorageValue { base = AppStorage(wrappedValue: wrappedValue, key, store: Self.store) }
+    public init<V: _AppStorageValue>(_ key: String) where Value == V? {
+        base = AppStorage(key: key, store: Self.store, read: { store, key in store.object(forKey: key) as? V }, write: { store, key, value in store.set(value, forKey: key) })
+    }
+}
+extension SceneStorage: StoredProperty {
+    mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) { base.install(slot, node: node, env: env) }
+}
+extension SceneStorage: ViewValueComparable { func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { base.isSameViewValue(as: $0.base) } ?? false } }

@@ -25,10 +25,14 @@ module QuartzCore
 module AVFoundation
 module AVKit
 module MediaPlayer
+box2d=$(scripts/box2d.sh)
+module SpriteKit -I "$box2d/CBox2D" -L "$box2d" -lCBox2D -Xlinker --exclude-libs=ALL
 module AuthenticationServices
 module LinkPresentation
+module PDFKit -Xcc -fmodule-map-file="$PWD/Sources/CPDF/module.modulemap"
 if [ -f "$lib/libSwiftUI.so" ]; then
   module _AuthenticationServices_SwiftUI
   module _QuickLook_SwiftUI
   module _AVKit_SwiftUI
+  module _SpriteKit_SwiftUI
 fi

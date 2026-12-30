@@ -12,6 +12,8 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
   UIDataDetectorTypeCalendarEvent = 1 << 3, UIDataDetectorTypeAll = NSUIntegerMax,
 };
 @class UIMenu, UIMenuElement;
+@class UITextItem, UITextItemMenuConfiguration, UIAction;
+@protocol UIContextMenuInteractionAnimating;
 @protocol UITextViewDelegate <NSObject, UIScrollViewDelegate>
 @optional
 - (BOOL)textViewShouldBeginEditing:(UITextView *)textView;
@@ -22,6 +24,12 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 - (void)textViewDidChange:(UITextView *)textView;
 - (void)textViewDidChangeSelection:(UITextView *)textView;
 - (nullable UIMenu *)textView:(UITextView *)textView editMenuForTextInRange:(NSRange)range suggestedActions:(NSArray<UIMenuElement *> *)suggestedActions;
+/// What a tap does; nil for nothing. These replace the two methods below.
+- (nullable UIAction *)textView:(UITextView *)textView primaryActionForTextItem:(UITextItem *)textItem defaultAction:(UIAction *)defaultAction;
+/// The menu of an item that is held; nil for none.
+- (nullable UITextItemMenuConfiguration *)textView:(UITextView *)textView menuConfigurationForTextItem:(UITextItem *)textItem defaultMenu:(UIMenu *)defaultMenu;
+- (void)textView:(UITextView *)textView textItemMenuWillDisplayForTextItem:(UITextItem *)textItem animator:(id<UIContextMenuInteractionAnimating>)animator;
+- (void)textView:(UITextView *)textView textItemMenuWillEndForTextItem:(UITextItem *)textItem animator:(id<UIContextMenuInteractionAnimating>)animator;
 - (BOOL)textView:(UITextView *)textView shouldInteractWithURL:(NSURL *)URL inRange:(NSRange)characterRange interaction:(UITextItemInteraction)interaction;
 - (BOOL)textView:(UITextView *)textView shouldInteractWithTextAttachment:(NSTextAttachment *)textAttachment inRange:(NSRange)characterRange interaction:(UITextItemInteraction)interaction;
 @end

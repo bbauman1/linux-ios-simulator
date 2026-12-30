@@ -54,6 +54,10 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
     }
     override func reevaluate() {
         let view = view as! ForEach<Data, ID, Content>
+        if let deferred = view.data as? any DeferredElements {
+            nodes = [(0, reconcile(nodes.first?.node, evaluate { deferred.rows { AnyView(view.content($0 as! Data.Element)) } }, env))]
+            return
+        }
         let contents = evaluate { view.data.map { (AnyHashable(view.id($0)), view.content($0)) } }
         var known = Dictionary(nodes.map { ($0.id, $0.node) }, uniquingKeysWith: { a, _ in a })
         var seen: [AnyHashable: Int] = [:]
@@ -68,6 +72,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
     }
     override func makeItems() -> [LayoutItem] {
         let view = view as! ForEach<Data, ID, Content>
+        if view.data is any DeferredElements { return nodes.flatMap(\.node.items) }
         var items: [LayoutItem] = []
         for (index, entry) in nodes.enumerated() {
             for (number, item) in entry.node.items.enumerated() {

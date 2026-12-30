@@ -29,7 +29,7 @@ NSURLAuthenticationChallengeSender NSStreamDelegate NSXMLParserDelegate NSNetSer
 SPECIAL = {'NSTask': 'Process', 'NSDirectoryEnumerator': 'NSFileManager.DirectoryEnumerator'}
 # NSFileManager, NSNotificationCenter and NSProcessInfo get their names in Foundation/Names.swift instead, because
 # FoundationEssentials has classes with the short names and only a Swift declaration hides those.
-TAGS = '''NSJSONReadingOptions JSONSerialization.ReadingOptions|NSJSONWritingOptions JSONSerialization.WritingOptions
+TAGS = '''NSFileWrapperReadingOptions FileWrapper.ReadingOptions|NSFileWrapperWritingOptions FileWrapper.WritingOptions|NSJSONReadingOptions JSONSerialization.ReadingOptions|NSJSONWritingOptions JSONSerialization.WritingOptions
 NSPropertyListMutabilityOptions PropertyListSerialization.MutabilityOptions|NSPropertyListFormat PropertyListSerialization.PropertyListFormat|NSRegularExpressionOptions NSRegularExpression.Options
 NSMatchingOptions NSRegularExpression.MatchingOptions|NSMatchingFlags NSRegularExpression.MatchingFlags
 NSSearchPathDirectory NSFileManager.SearchPathDirectory|NSSearchPathDomainMask NSFileManager.SearchPathDomainMask
@@ -59,13 +59,22 @@ GLOBALS = {'NSUserDefaultsDidChangeNotification': 'UserDefaults.didChangeNotific
   'NSCurrentLocaleDidChangeNotification': 'NSLocale.currentLocaleDidChangeNotification',
   'NSUbiquitousKeyValueStoreDidChangeExternallyNotification': 'NSUbiquitousKeyValueStore.didChangeExternallyNotification',
   'NSKeyValueChangeIndexesKey': 'indexesKey', 'NSKeyValueChangeKindKey': 'kindKey', 'NSKeyValueChangeNewKey': 'newKey', 'NSKeyValueChangeOldKey': 'oldKey', 'NSKeyValueChangeNotificationIsPriorKey': 'notificationIsPriorKey', 'NSRunLoopCommonModes': 'common', 'NSDefaultRunLoopMode': 'default'}
-ENUMERATORS = '''NSRoundPlain plain|NSRoundDown down|NSRoundUp up|NSRoundBankers bankers
+ENUMERATORS = '''NSDirectPredicateModifier direct|NSAllPredicateModifier all|NSAnyPredicateModifier any|NSCaseInsensitivePredicateOption caseInsensitive
+NSDiacriticInsensitivePredicateOption diacriticInsensitive|NSNotPredicateType not|NSAndPredicateType and|NSOrPredicateType or
+NSLessThanPredicateOperatorType lessThan|NSLessThanOrEqualToPredicateOperatorType lessThanOrEqualTo|NSGreaterThanPredicateOperatorType greaterThan|NSGreaterThanOrEqualToPredicateOperatorType greaterThanOrEqualTo
+NSEqualToPredicateOperatorType equalTo|NSNotEqualToPredicateOperatorType notEqualTo|NSMatchesPredicateOperatorType matches|NSLikePredicateOperatorType like
+NSBeginsWithPredicateOperatorType beginsWith|NSEndsWithPredicateOperatorType endsWith|NSInPredicateOperatorType in|NSCustomSelectorPredicateOperatorType customSelector
+NSContainsPredicateOperatorType contains|NSBetweenPredicateOperatorType between|NSConstantValueExpressionType constantValue|NSEvaluatedObjectExpressionType evaluatedObject
+NSVariableExpressionType variable|NSKeyPathExpressionType keyPath|NSFunctionExpressionType function|NSUnionSetExpressionType unionSet
+NSIntersectSetExpressionType intersectSet|NSMinusSetExpressionType minusSet|NSSubqueryExpressionType subquery|NSAggregateExpressionType aggregate
+NSAnyKeyExpressionType anyKey|NSBlockExpressionType block|NSConditionalExpressionType conditional
+NSRoundPlain plain|NSRoundDown down|NSRoundUp up|NSRoundBankers bankers
 NSPropertyListOpenStepFormat openStep|NSPropertyListXMLFormat_v1_0 xml|NSPropertyListBinaryFormat_v1_0 binary
 NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberFormatterCurrencyStyle currency
 NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut
 NSDateFormatterNoStyle none|NSDateFormatterShortStyle short|NSDateFormatterMediumStyle medium|NSDateFormatterLongStyle long|NSDateFormatterFullStyle full'''
 # Selectors whose documented Swift name isn't what the compiler would work out. Those with __ are wrapped in Foundation/Files.swift.
-METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
+METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)|sortedArrayUsingDescriptors: sortedArray(using:)', 'NSMutableArray': 'sortUsingDescriptors: sort(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
 postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)
 addObserverForName:object:queue:usingBlock: addObserver(forName:object:queue:using:)''',
 'NSFileManager': '''URLsForDirectory:inDomains: urls(for:in:)|URLForDirectory:inDomain:appropriateForURL:create:error: __url(for:in:appropriateFor:create:)
@@ -74,7 +83,8 @@ enumeratorAtPath: __enumerator(atPath:)|enumeratorAtURL:includingPropertiesForKe
 attributesOfItemAtPath:error: __attributesOfItem(atPath:)|attributesOfFileSystemForPath:error: __attributesOfFileSystem(forPath:)|setAttributes:ofItemAtPath:error: __setAttributes(_:ofItemAtPath:)
 createDirectoryAtPath:withIntermediateDirectories:attributes:error: __createDirectory(atPath:withIntermediateDirectories:attributes:)|createDirectoryAtURL:withIntermediateDirectories:attributes:error: __createDirectory(at:withIntermediateDirectories:attributes:)
 createFileAtPath:contents:attributes: __createFile(atPath:contents:attributes:)|subpathsAtPath: __subpaths(atPath:)''',
-'NSBundle': '''URLForResource:withExtension: url(forResource:withExtension:)|URLForResource:withExtension:subdirectory: url(forResource:withExtension:subdirectory:)
+'NSBundle': '''pathsForResourcesOfType:inDirectory: paths(forResourcesOfType:inDirectory:)
+URLForResource:withExtension: url(forResource:withExtension:)|URLForResource:withExtension:subdirectory: url(forResource:withExtension:subdirectory:)
 pathForResource:ofType: path(forResource:ofType:)|pathForResource:ofType:inDirectory: path(forResource:ofType:inDirectory:)
 objectForInfoDictionaryKey: object(forInfoDictionaryKey:)|localizedStringForKey:value:table: localizedString(forKey:value:table:)''',
 'NSRunLoop': 'addTimer:forMode: add(_:forMode:)|addPort:forMode: add(_:forMode:)|runMode:beforeDate: run(mode:before:)',
@@ -87,6 +97,7 @@ isValidJSONObject: isValidJSONObject(_:)''',
 'NSCharacterSet': 'characterSetWithCharactersInString: init(charactersIn:)|characterSetWithRange: init(range:)|characterSetWithBitmapRepresentation: init(bitmapRepresentation:)',
 'NSMutableCharacterSet': '''addCharactersInRange: addCharacters(in:)|addCharactersInString: addCharacters(in:)|removeCharactersInRange: removeCharacters(in:)
 removeCharactersInString: removeCharacters(in:)|formIntersectionWithCharacterSet: formIntersection(with:)|formUnionWithCharacterSet: formUnion(with:)''',
+'NSDateFormatter': 'localizedStringFromDate:dateStyle:timeStyle: localizedString(from:dateStyle:timeStyle:)',
 'NSDirectoryEnumerator': 'fileAttributes __fileAttributes()',
 'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)'}
 SETS = '''controlCharacterSet controlCharacters|whitespaceCharacterSet whitespaces|whitespaceAndNewlineCharacterSet whitespacesAndNewlines
@@ -95,7 +106,7 @@ nonBaseCharacterSet nonBaseCharacters|alphanumericCharacterSet alphanumerics|dec
 punctuationCharacterSet punctuationCharacters|capitalizedLetterCharacterSet capitalizedLetters|symbolCharacterSet symbols|newlineCharacterSet newlines
 URLFragmentAllowedCharacterSet urlFragmentAllowed|URLHostAllowedCharacterSet urlHostAllowed|URLPasswordAllowedCharacterSet urlPasswordAllowed
 URLPathAllowedCharacterSet urlPathAllowed|URLQueryAllowedCharacterSet urlQueryAllowed|URLUserAllowedCharacterSet urlUserAllowed'''
-CLASS_LEVEL = {'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
+CLASS_LEVEL = {'localizedStringFromDate:dateStyle:timeStyle:', 'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
 
 SET = 'Object Bool Double Float Integer'.split()
 def write_methods(f, c):
@@ -114,8 +125,11 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
             f.write('  Properties:\n')
             for n in 'StandardInput', 'StandardOutput', 'StandardError', 'NullDevice':
                 f.write(f'  - Name: fileHandleWith{n}\n    PropertyKind: Class\n    SwiftName: {n[0].lower()}{n[1:]}\n')
-    for c in 'NSArray', 'NSSet', 'NSNotificationCenter', 'NSFileManager', 'NSString', 'NSMutableCharacterSet', 'NSCharacterSet':
+    for c in 'NSArray', 'NSMutableArray', 'NSSet', 'NSNotificationCenter', 'NSFileManager', 'NSString', 'NSMutableCharacterSet', 'NSCharacterSet':
         f.write(f'- Name: {c}\n'); write_methods(f, c)
+        if c == 'NSString':
+            f.write('  Properties:\n')
+            for n in 'uppercase', 'lowercase': f.write(f'  - Name: {n}String\n    PropertyKind: Instance\n    SwiftName: {n}d\n')
     f.write('  Properties:\n')
     for pair in re.split(r'[|\n]', SETS):
         f.write("  - Name: {}\n    PropertyKind: Class\n    SwiftName: {}\n".format(*pair.split()))
@@ -124,6 +138,14 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     for p in 'baseURL', 'absoluteURL', 'filePathURL':
         f.write(f'  - Name: {p}\n    PropertyKind: Instance\n    SwiftName: {p}\n')
     f.write('- Name: NSProcessInfo\n  Properties:\n  - Name: systemUptime\n    PropertyKind: Instance\n    SwiftPrivate: true\n')  # A whole number here.
+    # Foundation/Decimals.swift and Foundation/Archiving.swift have the ones that apps see.
+    hidden = "    MethodKind: {}\n    SwiftPrivate: true\n"
+    decimal = '  Properties:\n  - Name: decimalValue\n    PropertyKind: Instance\n    SwiftPrivate: true\n'
+    f.write('- Name: NSNumber\n' + decimal)
+    f.write("- Name: NSDecimalNumber\n  Methods:\n  - Selector: 'initWithDecimal:'\n" + hidden.format('Instance') + decimal
+            + '  - Name: notANumber\n    PropertyKind: Class\n    SwiftName: notANumber\n')
+    f.write('- Name: NSKeyedUnarchiver\n  Methods:\n')
+    for m in 'Class:', 'Classes:': f.write(f"  - Selector: 'unarchivedObjectOf{m}fromData:error:'\n" + hidden.format('Class'))
     f.write('- Name: NSUserDefaults\n  SwiftName: UserDefaults\n  Methods:\n')
     for t in SET: f.write(f"  - Selector: 'set{t}:forKey:'\n    MethodKind: Instance\n    SwiftName: 'set(_:forKey:)'\n")
     f.write('- Name: NSUbiquitousKeyValueStore\n  Methods:\n')

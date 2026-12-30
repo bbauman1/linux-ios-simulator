@@ -38,6 +38,52 @@
 }
 - (NSArray<UIKeyCommand *> *)keyCommands { return nil; }
 - (void)buildMenuWithBuilder:(id<UIMenuBuilder>)b {}
+- (NSUndoManager *)undoManager { return self.nextResponder.undoManager; }
+- (UIEditingInteractionConfiguration)editingInteractionConfiguration { return UIEditingInteractionConfigurationDefault; }
+- (void)simRunUndo:(dispatch_block_t)b { b(); }
+@end
+
+// Swift apps have an undo manager of their own, which the Swift side reaches through this method.
+@protocol SIMSwiftUndo
+- (BOOL)simUndo:(NSInteger)step name:(NSString *)name run:(dispatch_block_t)run;
+@end
+BOOL SIMUndo(UIResponder *r, SIMUndoStep step, NSString *name, dispatch_block_t run) {
+  if (!r) return NO;
+  if ([r respondsToSelector:@selector(simUndo:name:run:)]) return [(id<SIMSwiftUndo>)r simUndo:step name:name ?: @"" run:run ?: ^{}];
+  NSUndoManager *m = r.undoManager;
+  if (!m) return NO;
+  switch (step) {
+    case SIMUndoRegister:
+      [m registerUndoWithTarget:r selector:@selector(simRunUndo:) object:[run copy]];
+      if (!m.isUndoing && !m.isRedoing) [m setActionName:name];
+      return YES;
+    case SIMUndoForget: [m removeAllActionsWithTarget:r]; return YES;
+    case SIMUndoBack: if (!m.canUndo) return NO; [m undo]; return YES;
+    case SIMUndoAgain: if (!m.canRedo) return NO; [m redo]; return YES;
+  }
+}
+@implementation SIMTextUndo { NSUInteger _end; }
+- (instancetype)initWithText:(UIResponder<SIMUndoableText> *)t { if ((self = [super init])) { _text = t; _end = NSNotFound; } return self; }
+- (void)willReplace:(NSRange)r with:(NSString *)s {
+  // Typing on where the last letter went belongs to the same step.
+  BOOL on = r.length == 0 && r.location == _end && s.length;
+  if (!on) [self keep:s.length ? @"Typing" : @"Delete"];
+  _end = r.length || s.length ? (s.length ? r.location + s.length : NSNotFound) : _end;
+}
+- (void)keep:(NSString *)name {
+  NSAttributedString *was = [_text.simUndoText copy];
+  NSRange sel = _text.simUndoSelection;
+  __weak SIMTextUndo *me = self;
+  _used = YES;
+  SIMUndo(_text, SIMUndoRegister, name, ^{
+    SIMTextUndo *u = me;
+    if (!u) return;
+    [u keep:name];  // the opposite step
+    u->_end = NSNotFound;
+    [u.text simSetUndoText:was selection:sel];
+  });
+}
+- (void)forget { _end = NSNotFound; if (_used) SIMUndo(_text, SIMUndoForget, nil, nil); _used = NO; }
 @end
 
 @implementation UITouch

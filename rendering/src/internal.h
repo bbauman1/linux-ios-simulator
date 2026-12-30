@@ -137,6 +137,9 @@ void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps
 // `turns`: the filter may work on a rotated picture as it is, which needs the same scale in all directions.
 sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, bool turns);  // under the picture
 sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> input = nullptr);
+bool is_soft(const SkImageFilter *);  // one of these, with nothing before it
+// The same filter for a picture at `at`, with the blur done. Draw a rect with it, without a matrix. `seen`: what may be asked for.
+sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *, const SkMatrix &, sk_sp<SkImage>, SkIPoint at, SkIRect seen);
 sk_sp<SkImageFilter> shader_filter(SrShader *, SrShaderEffect, const SkRect &bounds, SkSize reach);  // null if the function has other parameters
 void shader_filter_add(SkImageFilter *, const SkRect &content);  // only for one that shader_filter made, before it is used
 sk_sp<SkImageFilter> shader_style(SrShader *, const SkRect &bounds);

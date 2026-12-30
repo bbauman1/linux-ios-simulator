@@ -7,6 +7,7 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 @property(nonatomic) BOOL simSelfWidth, simSelfHeight;  // the view decides
 @property(nonatomic) NSInteger simScroller;             // the section that scrolls sideways, or -1
 @property(nonatomic) SIMListRow simRow;
+@property(nonatomic, strong) UIListSeparatorConfiguration *simSeparator;
 @property(nonatomic, readonly) NSArray *simKey;
 @end
 /// A section that scrolls sideways.
@@ -40,6 +41,7 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 - (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)path leading:(BOOL)leading;
 @end
 @interface UICollectionReusableView ()
+@property(nonatomic, strong) UIListSeparatorConfiguration *simSeparator;
 @property(nonatomic, copy) NSString *simReuse, *simKind;
 @property(nonatomic) SIMListRow simRow;
 @property(nonatomic) BOOL simNeedsMeasure, simHiddenByLayout;
@@ -57,6 +59,8 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 - (void)simToggle;
 @end
 @interface UICollectionView ()
+/// Placeholders for what was dropped; nil unless there are some. See UIDropPlaceholder.m.
+@property(nonatomic, strong, nullable) SIMPlaceholders *simPlaceholders;
 /// Makes room for a dragged item that starts at `path`; `simGapTo:` gives where it would land.
 - (BOOL)simGapFrom:(NSIndexPath *)path;
 - (NSIndexPath *)simGapTo:(CGPoint)point;

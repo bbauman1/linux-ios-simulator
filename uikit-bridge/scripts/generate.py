@@ -15,10 +15,10 @@ MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
 SKIP = set("""UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast
 UIEdgeInsets NSDirectionalEdgeInsets UIOffset NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
-UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIApplicationMain NSNotificationCenter NSCoder""".split())
+UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIDocument UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
 STRUCT_CLASSES = """UIButton.Configuration UIListContentConfiguration UIListContentConfiguration.TextProperties UIListContentConfiguration.ImageProperties
-UIBackgroundConfiguration UICollectionLayoutListConfiguration UICellConfigurationState
+UIBackgroundConfiguration UICollectionLayoutListConfiguration UIListSeparatorConfiguration UICellConfigurationState
 UIContentUnavailableConfiguration UIContentUnavailableConfiguration.ButtonProperties UIContentUnavailableConfigurationState""".split()
 # Types whose Swift form is written by hand in Sources/UIKit, on top of a generated class or protocol with an underscore
 HAND = """UICellAccessory UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView UICellAccessoryDelete
@@ -52,6 +52,8 @@ NARROWED = {"UIScrollView": "delegate", "UINavigationController": "delegate", "U
 # #colorLiteral and #imageLiteral. The initializers are `required`, so an extension can't have them.
 LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) { self.init(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha)) }",
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
+# Members written in Swift that apps override, so they must be in the class itself
+MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
 CODER = {"UIView", "UIViewController"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem"]
 
@@ -579,7 +581,7 @@ class Generator:
         self.line(f"{iso}public protocol {name}: {', '.join(above) or 'NSObjectProtocol'} {{")
         for d in decls:
             if d.kind == "var": self.line(f"  var {d.name}: {d.type.swift} {{ get{' set' if d.settable else ''} }}")
-            else: self.line(f"  {'@MainActor ' if d.name in MAIN_METHODS else ''}func {d.shown}({', '.join(p.declare(False).replace('@_implicitSelfCapture ', '') for p in d.params)}) -> {d.ret.swift}")
+            else: self.line(f"  {'@MainActor ' if d.name in MAIN_METHODS else ''}func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift}")
         self.line("}")
         self.line(f"extension {name} {{")
         for d in decls:
@@ -631,6 +633,7 @@ class Generator:
                 self.class_decls[name].append(d)
         self.emit_constants(name)
         entries = self.emit_inits(name, base, chain)
+        if name in MEMBERS: self.line("  " + MEMBERS[name])
         if name in LITERALS: self.line("  public required convenience " + LITERALS[name])
         self.line("}")
         if name in NARROWED:
@@ -799,7 +802,7 @@ class Generator:
                 else:
                     m = re.search(r"(?:let|var) ([\w`]+): ([^{]*)", text)
                     if "NSAttributedStringKey" in m[2]:
-                        short = re.sub(r"^NS(\w)(\w*?)(?:AttributeName|DocumentAttribute)?$", lambda k: k[1].lower() + k[2], m[1])
+                        short = re.sub(r"^(?:NS|UI)(\w)(\w*?)(?:AttributeName|DocumentAttribute)?$", lambda k: k[1].lower() + k[2], m[1])
                         self.line(f"extension NSAttributedString.Key {{ public static let {short} = {self.load(name, self.w.type(m[2]))} }}"); continue
                     if e["key.kind"].endswith("global") and "{" in text: raise Unsupported("enum constant")
                     self.line(f"public var {m[1]}: {self.w.type(m[2]).swift} {{ {self.load(name, self.w.type(m[2]))} }}")

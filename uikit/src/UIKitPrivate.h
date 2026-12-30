@@ -29,7 +29,25 @@ extern BOOL SIMFrameWorkIsIdle(void);
 /// Sends a command up the responder chain, by default from the view controller in front.
 extern BOOL SIMSendCommand(UICommand *command, UIResponder *from);
 /// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
-extern BOOL SIMPressKey(NSString *key);
+extern UIResponder *SIMKeyResponder(void);  // who gets keys first
+extern BOOL SIMPressKey(NSString *key, UIKeyModifierFlags flags);
+/// Sends a press up the responder chain. NO when the first responder kept the key for itself.
+extern BOOL SIMSendPress(NSString *key, UIKeyModifierFlags flags);
+typedef NS_ENUM(NSInteger, SIMUndoStep) { SIMUndoRegister, SIMUndoForget, SIMUndoBack, SIMUndoAgain };
+extern BOOL SIMUndo(UIResponder *r, SIMUndoStep step, NSString *name, dispatch_block_t run);
+@protocol SIMUndoableText
+- (NSAttributedString *)simUndoText;
+- (NSRange)simUndoSelection;
+- (void)simSetUndoText:(NSAttributedString *)text selection:(NSRange)selection;
+@end
+/// Makes what is typed into a text undoable.
+@interface SIMTextUndo : NSObject
+@property(nonatomic, weak) UIResponder<SIMUndoableText> *text;
+@property(nonatomic) BOOL used;
+- (instancetype)initWithText:(UIResponder<SIMUndoableText> *)text;
+- (void)willReplace:(NSRange)range with:(NSString *)string;
+- (void)forget;  // the app set another text
+@end
 extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
 extern CGFloat SIMCeilToPixel(CGFloat v);
 
@@ -45,6 +63,8 @@ extern int SIMSystemVersion(void);
 extern BOOL SIMHasSource(UIPopoverPresentationController *p);
 /// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
 extern NSDictionary *SIMAssets(NSBundle *bundle);
+/// The accent color of the app's asset catalog, or else blue.
+extern UIColor *SIMAccentColor(void);
 extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *traits, CGFloat scale);
 
 extern void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *traits, BOOL on);
@@ -268,7 +288,24 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @interface UIAction ()
 - (void)simPerformFrom:(id)sender;
 @end
+@interface SIMPlaceholders : NSObject
+- (instancetype)initWithList:(UIScrollView *)list;
+- (id)sourceFor:(id)dataSource;
+- (id)delegateFor:(id)delegate;
+- (NSInteger)countIn:(NSInteger)section;
+@property(nonatomic, readonly) BOOL simAny;
+/// From an index path in the list to the app's, nil for a placeholder, and back.
+- (nullable NSIndexPath *)told:(NSIndexPath *)shown;
+- (NSIndexPath *)shown:(NSIndexPath *)told;
+- (void)deletes:(NSMutableSet *)del inserts:(NSMutableSet *)ins reloads:(NSMutableSet *)reload moves:(NSMutableArray *)moves sections:(BOOL)sections;
+@end
+extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDragItem *item, id placeholder, id<UIDragAnimating> (^land)(NSIndexPath *shown, UIDragPreviewParameters *(^look)(id)));
+@interface UITextView ()
+- (BOOL)simHoldsItemAt:(CGPoint)point;
+@end
 @interface UITableView ()
+/// Placeholders for what was dropped; nil unless there are some. See UIDropPlaceholder.m.
+@property(nonatomic, strong, nullable) SIMPlaceholders *simPlaceholders;
 /// Makes room for a dragged item that starts at `path`; `simGapTo:` gives where it would land.
 - (BOOL)simGapFrom:(NSIndexPath *)path;
 - (NSIndexPath *)simGapTo:(CGPoint)point;
@@ -390,11 +427,43 @@ extern UIColor *SIMSelectionColor(UIView *view);
 /// After a tap: the menu opens if the caret was there already.
 - (void)tapped:(BOOL)sameCaret;
 @end
+@interface UISpringLoadedInteraction (SIMDragging)
+- (BOOL)simHeldAt:(CGPoint)windowPoint time:(NSTimeInterval)now;
+- (void)simLeave;
+@end
+@class UIDragInteraction, UIDropInteraction;
+@protocol UITextDragDelegate, UITextDropDelegate;
+/// Drags the selected text of a text field or text view, and takes text that is dropped.
+@interface SIMTextDrag : NSObject <UIDragInteractionDelegate, UIDropInteractionDelegate>
+- (instancetype)initWithView:(UIView<UITextInput> *)view menu:(SIMTextSelection *)menu;
+/// Whether a held finger there would lift the selection.
+- (BOOL)selectionAt:(CGPoint)point;
+@property(nonatomic, readonly) UIDragInteraction *drag;
+@property(nonatomic, readonly) UIDropInteraction *drop;
+@property(nonatomic, weak) id<UITextDragDelegate> dragDelegate;
+@property(nonatomic, weak) id<UITextDropDelegate> dropDelegate;
+@property(nonatomic, readonly) BOOL dragging, dropping;
+@property(nonatomic) NSInteger options;
+@property(nonatomic, readonly, weak) SIMTextSelection *menu;
+@end
+@interface SIMTextSelection ()
+@property(nonatomic, readonly) SIMTextDrag *drags;
+@end
+@protocol SIMReplacing
+- (BOOL)simReplace:(NSRange)range with:(NSString *)text;
+@end
+@interface UITextView (SIMTextDragging)
+@property(nonatomic, readonly) SIMTextDrag *simTextDrag;
+@end
+@interface UITextField (SIMTextDragging)
+@property(nonatomic, readonly) SIMTextDrag *simTextDrag;
+@end
 /// How much of the screen the keyboard and the view above it take, and how much of a view they cover.
 extern CGFloat SIMKeyboardHeight(void), SIMKeyboardOverlap(UIView *view);
 /// The view is laid out again, animated, when the keyboard comes or goes. An object with simKeyboardChanged gets that instead.
 extern void SIMFollowKeyboard(id view);
 extern UIWindow *SIMKeyboardWindow(void);
+static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t == UIKeyboardTypePhonePad || t == UIKeyboardTypeDecimalPad || t == UIKeyboardTypeASCIICapableNumberPad; }
 @protocol SIMKeyboardFollower
 - (void)simKeyboardChanged;
 @end
@@ -479,6 +548,9 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @end
 
 extern UIEdgeInsets SIMScreenSafeArea(void);
+extern BOOL SIMIsPad(void);
+extern UIInterfaceOrientation SIMOrientation(void);
+extern UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical);
 
 @interface UIView (SIMAnimate)
 + (void)simAnimate:(SIMAnimationState *)state duration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)options

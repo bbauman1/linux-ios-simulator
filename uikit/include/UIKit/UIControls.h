@@ -9,7 +9,25 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, strong) UIColor *onTintColor, *thumbTintColor;
 @property(nullable, nonatomic, copy) NSString *title;
 @end
+/// A mark on a slider's track. Its position is from 0 to 1.
+@interface UISliderTick : NSObject <NSCopying>
++ (instancetype)tickWithPosition:(float)position title:(nullable NSString *)title image:(nullable UIImage *)image;
+@property(nonatomic, readonly) float position;
+@property(nullable, nonatomic, copy) NSString *title;
+@property(nullable, nonatomic, strong) UIImage *image;
+@end
+/// Marks on a slider's track, where its color starts, and which values can be reached.
+@interface UISliderTrackConfiguration : NSObject <NSCopying>
++ (instancetype)configurationWithTicks:(NSArray<UISliderTick *> *)ticks;
++ (instancetype)configurationWithNumberOfTicks:(NSInteger)ticks;
+@property(nonatomic) BOOL allowsTickValuesOnly;
+@property(nonatomic) float neutralValue, minimumEnabledValue, maximumEnabledValue;
+@property(nonatomic, readonly, copy) NSArray<UISliderTick *> *ticks;
+@end
+typedef NS_ENUM(NSInteger, UISliderStyle) { UISliderStyleDefault, UISliderStyleThumbless };
 @interface UISlider : UIControl
+@property(nullable, nonatomic, copy) UISliderTrackConfiguration *trackConfiguration;
+@property(nonatomic) UISliderStyle sliderStyle;
 @property(nonatomic) float value, minimumValue, maximumValue;
 - (void)setValue:(float)value animated:(BOOL)animated;
 @property(nonatomic, getter=isContinuous) BOOL continuous;
@@ -80,7 +98,7 @@ typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorVi
   UIActivityIndicatorViewStyleWhiteLarge = 0, UIActivityIndicatorViewStyleWhite, UIActivityIndicatorViewStyleGray };  // the older ones
 @interface UIActivityIndicatorView : UIView
 - (instancetype)initWithActivityIndicatorStyle:(UIActivityIndicatorViewStyle)style;
-@property(nonatomic) UIActivityIndicatorViewStyle activityIndicatorViewStyle;
+@property(nonatomic) UIActivityIndicatorViewStyle activityIndicatorViewStyle NS_SWIFT_NAME(style);
 @property(nonatomic) BOOL hidesWhenStopped;
 @property(null_resettable, nonatomic, strong) UIColor *color;
 @property(nonatomic, readonly, getter=isAnimating) BOOL animating;

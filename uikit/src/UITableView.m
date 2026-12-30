@@ -134,7 +134,6 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (void)setSeparatorInset:(UIEdgeInsets)i { _separatorInset = i; _hasInset = YES; for (UITableViewCell *c in _cells.allValues) [c setNeedsLayout]; }
 - (NSValue *)simSeparatorInset { return _hasInset ? [NSValue valueWithUIEdgeInsets:_separatorInset] : nil; }
-- (BOOL)hasUncommittedUpdates { return _nesting > 0; }
 - (UIColor *)separatorColor { return _separatorColor ?: UIColor.separatorColor; }
 - (void)setDataSource:(id<UITableViewDataSource>)d { _dataSource = d; [self reloadData]; }
 - (void)setDelegate:(id<UITableViewDelegate>)d {
@@ -143,18 +142,18 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   [self reloadData];
 }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   _heldRow = [self indexPathForRowAtPoint:p];
   return _heldRow && [d respondsToSelector:@selector(tableView:contextMenuConfigurationForRowAtIndexPath:point:)] ? [d tableView:self contextMenuConfigurationForRowAtIndexPath:_heldRow point:p] : nil;
 }
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i configuration:(UIContextMenuConfiguration *)c highlightPreviewForItemWithIdentifier:(id)n {
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   UITargetedPreview *p = [d respondsToSelector:@selector(tableView:previewForHighlightingContextMenuWithConfiguration:)] ? [d tableView:self previewForHighlightingContextMenuWithConfiguration:c] : nil;
   UIView *cell = [self cellForRowAtIndexPath:_heldRow];
   return p ?: cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   if ([d respondsToSelector:@selector(tableView:willPerformPreviewActionForMenuWithConfiguration:animator:)]) [d tableView:self willPerformPreviewActionForMenuWithConfiguration:c animator:a];
 }
 - (void)setRowHeight:(CGFloat)h { _rowHeight = h; [self reloadData]; }
@@ -198,7 +197,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
     if (!_spare[c.reuseIdentifier]) _spare[c.reuseIdentifier] = [NSMutableArray new];
     [_spare[c.reuseIdentifier] addObject:c];
   }
-  if (p && [self.delegate respondsToSelector:@selector(tableView:didEndDisplayingCell:forRowAtIndexPath:)]) [self.delegate tableView:self didEndDisplayingCell:c forRowAtIndexPath:p];
+  if (p && [self.simAsked respondsToSelector:@selector(tableView:didEndDisplayingCell:forRowAtIndexPath:)]) [self.simAsked tableView:self didEndDisplayingCell:c forRowAtIndexPath:p];
 }
 - (void)simRecycleHeader:(UIView *)v {
   [v removeFromSuperview];
@@ -214,6 +213,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 // On iOS 18 headers and footers of inset groups run the whole width.
 - (CGFloat)simTitleSide { return SIMSystemVersion() < 26 ? 0 : self.simSide; }
 - (void)reloadData {
+  _simPlaceholders = nil;
   for (NSIndexPath *p in _cells.allKeys) [self simRecycle:_cells[p] at:p];
   [_cells removeAllObjects];
   for (SIMSection *s in _sections) { [self simRecycleHeader:s->headerView]; [self simRecycleHeader:s->footerView]; }
@@ -225,16 +225,16 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (void)simTextSizeChanged { [super simTextSizeChanged]; [self reloadData]; }
 - (NSInteger)simAskSections {
-  id<UITableViewDataSource> d = _dataSource;
+  id<UITableViewDataSource> d = self.simSource;
   return !d ? 0 : [d respondsToSelector:@selector(numberOfSectionsInTableView:)] ? [d numberOfSectionsInTableView:self] : 1;
 }
 - (CGFloat)simEstimate:(NSIndexPath *)p {
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   if ([d respondsToSelector:@selector(tableView:estimatedHeightForRowAtIndexPath:)]) return [d tableView:self estimatedHeightForRowAtIndexPath:p];
   return _estimatedRowHeight > 0 ? _estimatedRowHeight : SIMSystemVersion() >= 26 ? 53 : 44 + 1.0 / 3;
 }
 - (void)simFillHeight:(SIMSection *)s row:(NSInteger)r section:(NSInteger)n {
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   CGFloat h = [d respondsToSelector:@selector(tableView:heightForRowAtIndexPath:)] ? [d tableView:self heightForRowAtIndexPath:IP(r, n)] : _rowHeight;
   s->measured[r] = h >= 0;
   s->height[r] = h >= 0 ? h : [self simEstimate:IP(r, n)];
@@ -245,7 +245,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   NSInteger n = [self simAskSections];
   for (NSInteger i = 0; i < n; i++) {
     SIMSection *s = [SIMSection new];
-    [s resize:[_dataSource tableView:self numberOfRowsInSection:i]];
+    [s resize:[self.simSource tableView:self numberOfRowsInSection:i]];
     for (NSInteger r = 0; r < s->count; r++) [self simFillHeight:s row:r section:i];
     [_sections addObject:s];
   }
@@ -256,8 +256,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 // Headers and footers are made for every section at once.
 - (UIView *)simTitle:(NSInteger)i footer:(BOOL)foot height:(CGFloat *)out {
-  id<UITableViewDelegate> d = self.delegate;
-  id<UITableViewDataSource> ds = _dataSource;
+  id<UITableViewDelegate> d = self.simAsked;
+  id<UITableViewDataSource> ds = self.simSource;
   UIView *v = nil;
   if (!foot && [d respondsToSelector:@selector(tableView:viewForHeaderInSection:)]) v = [d tableView:self viewForHeaderInSection:i];
   if (foot && [d respondsToSelector:@selector(tableView:viewForFooterInSection:)]) v = [d tableView:self viewForFooterInSection:i];
@@ -324,7 +324,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 
 #pragma mark Index
 - (void)reloadSectionIndexTitles {
-  id<UITableViewDataSource> d = _dataSource;
+  id<UITableViewDataSource> d = self.simSource;
   NSInteger rows = 0;
   for (SIMSection *s in _sections) rows += s->count;
   NSArray *t = _style == UITableViewStylePlain && rows >= _sectionIndexMinimumDisplayRowCount && [d respondsToSelector:@selector(sectionIndexTitlesForTableView:)] ? [d sectionIndexTitlesForTableView:self] : nil;
@@ -349,7 +349,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (void)setSectionIndexTrackingBackgroundColor:(UIColor *)c { _sectionIndexTrackingBackgroundColor = c; [self simColorIndex]; }
 - (void)setSectionIndexMinimumDisplayRowCount:(NSInteger)n { _sectionIndexMinimumDisplayRowCount = n; if (_sections) [self reloadSectionIndexTitles]; }
 - (void)simIndexPicked:(NSInteger)i {
-  id<UITableViewDataSource> d = _dataSource;
+  id<UITableViewDataSource> d = self.simSource;
   NSInteger s = [d respondsToSelector:@selector(tableView:sectionForSectionIndexTitle:atIndex:)] ? [d tableView:self sectionForSectionIndexTitle:_index.titles[i] atIndex:i] : i;
   if (s < 0 || s >= (NSInteger)_sections.count) return;
   UIEdgeInsets e = self.adjustedContentInset;
@@ -404,11 +404,11 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   [self simPosition];
 }
 - (UITableViewCell *)simMakeCell:(NSIndexPath *)p {
-  UITableViewCell *c = [_dataSource tableView:self cellForRowAtIndexPath:p];
-  if (!c) [NSException raise:NSInternalInconsistencyException format:@"UITableView (%@) failed to obtain a cell from its dataSource (%@)", self, _dataSource];
+  UITableViewCell *c = [self.simSource tableView:self cellForRowAtIndexPath:p];
+  if (!c) [NSException raise:NSInternalInconsistencyException format:@"UITableView (%@) failed to obtain a cell from its dataSource (%@)", self, self.simSource];
   c.simTable = self;
   c.simEndRoom = _index ? kIndexWidth : 0;
-  if ([self.delegate respondsToSelector:@selector(tableView:indentationLevelForRowAtIndexPath:)]) c.indentationLevel = [self.delegate tableView:self indentationLevelForRowAtIndexPath:p];
+  if ([self.simAsked respondsToSelector:@selector(tableView:indentationLevelForRowAtIndexPath:)]) c.indentationLevel = [self.simAsked tableView:self indentationLevelForRowAtIndexPath:p];
   if (_editing) [self simEditCell:c at:p animated:NO];
   if (_style == UITableViewStyleInsetGrouped) c.simTextMargin = 20;
   if (_style != UITableViewStylePlain && [c.backgroundColor isEqual:UIColor.systemBackgroundColor]) c.backgroundColor = UIColor.secondarySystemGroupedBackgroundColor;
@@ -427,7 +427,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   _backgroundView.frame = v;
   if (_tableHeaderView) { CGRect f = _tableHeaderView.frame; f.origin = CGPointZero; f.size.width = v.size.width; _tableHeaderView.frame = f; }
   NSMutableSet *keep = [NSMutableSet new];
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   for (NSInteger i = 0; i < (NSInteger)_sections.count; i++) {
     SIMSection *s = _sections[i];
     if (s->end < top) continue;
@@ -600,7 +600,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (BOOL)simMulti { return _editing ? _allowsMultipleSelectionDuringEditing : _allowsMultipleSelection; }
 - (void)simCell:(UITableViewCell *)c touch:(UITouchPhase)phase {
   NSIndexPath *p = [self indexPathForCell:c];
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   if (phase == UITouchPhaseBegan) {
     _pressed = nil;
     if (_swipe.open) { [_swipe close]; return; }
@@ -644,18 +644,18 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (void)simUnhighlight:(UITableViewCell *)c at:(NSIndexPath *)p {
   [c setHighlighted:NO animated:NO];
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   if ([d respondsToSelector:@selector(tableView:didUnhighlightRowAtIndexPath:)]) [d tableView:self didUnhighlightRowAtIndexPath:p];
 }
 - (void)simAccessoryTapped:(UITableViewCell *)c {
   NSIndexPath *p = [self indexPathForCell:c];
-  if (p && [self.delegate respondsToSelector:@selector(tableView:accessoryButtonTappedForRowWithIndexPath:)]) [self.delegate tableView:self accessoryButtonTappedForRowWithIndexPath:p];
+  if (p && [self.simAsked respondsToSelector:@selector(tableView:accessoryButtonTappedForRowWithIndexPath:)]) [self.simAsked tableView:self accessoryButtonTappedForRowWithIndexPath:p];
 }
 
 #pragma mark Swipe actions
 - (UISwipeActionsConfiguration *)simActionsAt:(NSIndexPath *)p {
-  id<UITableViewDelegate> d = self.delegate;
-  id<UITableViewDataSource> ds = _dataSource;
+  id<UITableViewDelegate> d = self.simAsked;
+  id<UITableViewDataSource> ds = self.simSource;
   if ([ds respondsToSelector:@selector(tableView:canEditRowAtIndexPath:)] && ![ds tableView:self canEditRowAtIndexPath:p]) return nil;
   if ([d respondsToSelector:@selector(tableView:trailingSwipeActionsConfigurationForRowAtIndexPath:)]) return [d tableView:self trailingSwipeActionsConfigurationForRowAtIndexPath:p];
   if ([d respondsToSelector:@selector(tableView:editActionsForRowAtIndexPath:)]) {
@@ -692,12 +692,12 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 }
 - (UIView *)simSwipeCellAt:(CGPoint)q { NSIndexPath *p = [self indexPathForRowAtPoint:q]; return p ? _cells[p] : nil; }
 - (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)c leading:(BOOL)leading {
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   if (leading) return !_editing && [d respondsToSelector:@selector(tableView:leadingSwipeActionsConfigurationForRowAtIndexPath:)] ? [d tableView:self leadingSwipeActionsConfigurationForRowAtIndexPath:[self indexPathForCell:(UITableViewCell *)c]] : nil;
   return _editing ? nil : [self simActionsAt:[self indexPathForCell:(UITableViewCell *)c]];
 }
 - (void)simSwiped:(UIView *)c open:(BOOL)open {
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   NSIndexPath *p = [self indexPathForCell:(UITableViewCell *)c];
   if (open && p && [d respondsToSelector:@selector(tableView:willBeginEditingRowAtIndexPath:)]) [d tableView:self willBeginEditingRowAtIndexPath:p];
   if (!open && [d respondsToSelector:@selector(tableView:didEndEditingRowAtIndexPath:)]) [d tableView:self didEndEditingRowAtIndexPath:p];
@@ -719,8 +719,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (a && self.window) [UIView animateWithDuration:0.3 animations:change]; else change();
 }
 - (void)simEditCell:(UITableViewCell *)c at:(NSIndexPath *)p animated:(BOOL)a {
-  id<UITableViewDataSource> ds = _dataSource;
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDataSource> ds = self.simSource;
+  id<UITableViewDelegate> d = self.simAsked;
   BOOL can = ![ds respondsToSelector:@selector(tableView:canEditRowAtIndexPath:)] || [ds tableView:self canEditRowAtIndexPath:p];
   c.simPicks = can && _allowsMultipleSelectionDuringEditing;
   c.simEditStyle = !can ? UITableViewCellEditingStyleNone : [d respondsToSelector:@selector(tableView:editingStyleForRowAtIndexPath:)] ? [d tableView:self editingStyleForRowAtIndexPath:p] : UITableViewCellEditingStyleDelete;
@@ -733,7 +733,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   if (!p) return;
   if (_swipe.open) { [_swipe close]; return; }
   if (c.simEditStyle == UITableViewCellEditingStyleDelete) [_swipe openCell:(id)c with:[self simActionsAt:p]];
-  else if ([_dataSource respondsToSelector:@selector(tableView:commitEditingStyle:forRowAtIndexPath:)]) [_dataSource tableView:self commitEditingStyle:c.simEditStyle forRowAtIndexPath:p];
+  else if ([self.simSource respondsToSelector:@selector(tableView:commitEditingStyle:forRowAtIndexPath:)]) [self.simSource tableView:self commitEditingStyle:c.simEditStyle forRowAtIndexPath:p];
 }
 
 #pragma mark Moving a row
@@ -759,7 +759,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
     best = IP(r, i);
     break;
   }
-  id<UITableViewDelegate> d = self.delegate;
+  id<UITableViewDelegate> d = self.simAsked;
   return [d respondsToSelector:@selector(tableView:targetIndexPathForMoveFromRowAtIndexPath:toProposedIndexPath:)] ? [d tableView:self targetIndexPathForMoveFromRowAtIndexPath:_dragFrom toProposedIndexPath:best] : best;
 }
 - (void)simDragTo:(CGFloat)y {
@@ -795,7 +795,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   NSIndexPath *from = _dragFrom, *to = t.phase == UITouchPhaseEnded ? _dragTo : from;
   _drag = nil; _dragFrom = _dragTo = nil;
   if (![from isEqual:to]) {
-    [_dataSource tableView:self moveRowAtIndexPath:from toIndexPath:to];
+    [self.simSource tableView:self moveRowAtIndexPath:from toIndexPath:to];
     [self moveRowAtIndexPath:from toIndexPath:to];
     for (NSIndexPath *p in [_cells copy]) [self simEditCell:_cells[p] at:p animated:NO];
   } else [UIView animateWithDuration:0.25 animations:^{ [self simPlace]; }];
@@ -833,6 +833,13 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   return YES;
 }
 
+#pragma mark Placeholders
+- (id<UITableViewDataSource>)simSource { id<UITableViewDataSource> d = _dataSource; return _simPlaceholders ? [_simPlaceholders sourceFor:d] : d; }
+- (id<UITableViewDelegate>)simAsked { id<UITableViewDelegate> d = self.delegate; return _simPlaceholders ? [_simPlaceholders delegateFor:d] : d; }
+- (BOOL)hasUncommittedUpdates { return _nesting > 0 || _simPlaceholders; }
+- (NSIndexPath *)dataSourceIndexPathForPresentationIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders told:p] : p; }
+- (NSIndexPath *)presentationIndexPathForDataSourceIndexPath:(NSIndexPath *)p { return p && _simPlaceholders ? [_simPlaceholders shown:p] : p; }
+
 #pragma mark Updates
 - (void)beginUpdates {
   if (_nesting++) return;
@@ -860,7 +867,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
     _again = nil;
     if (n != c) { n.frame = c.frame; [self insertSubview:n aboveSubview:c]; _cells[p] = n; [self simRecycle:c at:nil]; }
     [self simStyle:n row:p.row of:s];
-    if (_rowHeight < 0 && ![self.delegate respondsToSelector:@selector(tableView:heightForRowAtIndexPath:)]) s->measured[p.row] = NO;
+    if (_rowHeight < 0 && ![self.simAsked respondsToSelector:@selector(tableView:heightForRowAtIndexPath:)]) s->measured[p.row] = NO;
   }
   [self setNeedsLayout];
 }
@@ -872,6 +879,10 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
 - (void)endUpdates { [self simEndUpdates:nil]; }
 - (void)simEndUpdates:(void (^)(BOOL))done {
   if (_nesting == 0 || --_nesting) return;
+  if (_simPlaceholders) {
+    [_simPlaceholders deletes:_del inserts:_ins reloads:_reload moves:_moves sections:_delS.count || _insS.count || _reloadS.count || _movesS.count];
+    if (!_simPlaceholders.simAny) _simPlaceholders = nil;
+  }
   NSArray<SIMSection *> *old = _sections;
   NSInteger n = [self simAskSections], was = (NSInteger)old.count;
   if (n != was + (NSInteger)_insS.count - (NSInteger)_delS.count)
@@ -884,7 +895,7 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   NSInteger o = 0;
   for (NSInteger i = 0; i < n; i++) {
     SIMSection *s = [SIMSection new];
-    [s resize:[_dataSource tableView:self numberOfRowsInSection:i]];
+    [s resize:[self.simSource tableView:self numberOfRowsInSection:i]];
     for (NSInteger r = 0; r < s->count; r++) [self simFillHeight:s row:r section:i];
     if (![_insS containsIndex:i]) {
       NSInteger next = o;

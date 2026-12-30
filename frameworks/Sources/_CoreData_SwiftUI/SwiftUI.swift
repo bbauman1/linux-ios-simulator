@@ -84,7 +84,7 @@ public struct FetchRequest<Result: NSFetchRequestResult>: DynamicProperty {
   public init(fetchRequest: NSFetchRequest<Result>, transaction: Transaction) { self.init(fetchRequest: fetchRequest, animation: transaction.animation) }
 }
 extension FetchRequest where Result: NSManagedObject {
-  public init(sortDescriptors: [NSSortDescriptor], predicate: NSPredicate? = nil, animation: Animation? = nil) { self.init(Wish(predicate: predicate, sort: sortDescriptors), animation) }
+  @_disfavoredOverload public init(sortDescriptors: [NSSortDescriptor], predicate: NSPredicate? = nil, animation: Animation? = nil) { self.init(Wish(predicate: predicate, sort: sortDescriptors), animation) }
   public init(sortDescriptors: [SortDescriptor<Result>], predicate: NSPredicate? = nil, animation: Animation? = nil) { self.init(Wish(predicate: predicate, typedSort: sortDescriptors), animation) }
 }
 
@@ -134,6 +134,6 @@ public struct SectionedFetchRequest<SectionIdentifier: Hashable, Result: NSFetch
   public init(fetchRequest: NSFetchRequest<Result>, sectionIdentifier: KeyPath<Result, SectionIdentifier>, animation: Animation? = nil) { self.init(Wish(request: fetchRequest, predicate: fetchRequest.predicate, sort: fetchRequest.sortDescriptors ?? []), sectionIdentifier, animation) }
 }
 extension SectionedFetchRequest where Result: NSManagedObject {
-  public init(sectionIdentifier: KeyPath<Result, SectionIdentifier>, sortDescriptors: [NSSortDescriptor], predicate: NSPredicate? = nil, animation: Animation? = nil) { self.init(Wish(predicate: predicate, sort: sortDescriptors), sectionIdentifier, animation) }
+  @_disfavoredOverload public init(sectionIdentifier: KeyPath<Result, SectionIdentifier>, sortDescriptors: [NSSortDescriptor], predicate: NSPredicate? = nil, animation: Animation? = nil) { self.init(Wish(predicate: predicate, sort: sortDescriptors), sectionIdentifier, animation) }
   public init(sectionIdentifier: KeyPath<Result, SectionIdentifier>, sortDescriptors: [SortDescriptor<Result>], predicate: NSPredicate? = nil, animation: Animation? = nil) { self.init(Wish(predicate: predicate, typedSort: sortDescriptors), sectionIdentifier, animation) }
 }

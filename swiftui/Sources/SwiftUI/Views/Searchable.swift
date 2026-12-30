@@ -6,11 +6,21 @@ public struct SearchFieldPlacement: Sendable {
     public static let automatic = Self(), toolbar = Self(), sidebar = Self(), navigationBarDrawer = Self(isDrawer: true)
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { Self(isDrawer: true, isAlwaysShown: displayMode == .always) }
 }
+/// A field around navigation stacks, such as one on a tab view, shows in the first screen of each.
+private struct Searchable: ViewModifier {
+    let search: SearchContent
+    @Environment(\.navigator) private var navigator
+    func body(content: Content) -> some View {
+        content.transformEnvironment(\.outerSearch) { if navigator == nil { $0 = search } }.transformPreference(BarKey.self) { $0.search = search }
+    }
+}
+private struct OuterSearchKey: EnvironmentKey { static var defaultValue: SearchContent? { nil } }
+extension EnvironmentValues { var outerSearch: SearchContent? { get { self[OuterSearchKey.self] } set { self[OuterSearchKey.self] = newValue } } }
 struct SearchContent { let text: Binding<String>, prompt: Text; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic }
 extension View {
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), placement: placement)
-        return transformPreference(BarKey.self) { $0.search = search }
+        return modifier(Searchable(search: search))
     }
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey) -> some View { searchable(text: text, placement: placement, prompt: Text(prompt)) }
 }
@@ -18,10 +28,55 @@ extension View {
     @_disfavoredOverload nonisolated public func searchable<S: StringProtocol>(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { searchable(text: text, placement: placement, prompt: Text(prompt)) }
     nonisolated public func searchable(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), isPresented: isPresented, placement: placement)
-        return transformPreference(BarKey.self) { $0.search = search }
+        return modifier(Searchable(search: search))
     }
     nonisolated public func searchable(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
     @_disfavoredOverload nonisolated public func searchable<S: StringProtocol>(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
+}
+extension View {
+    /// What someone may be looking for, in a list over the screen until it is empty or the search ends.
+    nonisolated public func searchSuggestions<S: View>(@ViewBuilder _ suggestions: () -> S) -> some View {
+        let view = S.self == EmptyView.self ? nil : AnyView(suggestions())
+        return transformPreference(BarKey.self) { $0.suggestions = $0.suggestions ?? view }
+    }
+    /// The text that a suggestion puts into the search field.
+    nonisolated public func searchCompletion(_ completion: String) -> some View { modifier(SearchCompletion(text: completion)) }
+    nonisolated public func searchFocused(_ binding: FocusState<Bool>.Binding) -> some View { modifier(SearchFocus(isFocused: { binding.wrappedValue }, set: { binding.wrappedValue = $0 })) }
+    nonisolated public func searchFocused<V: Hashable>(_ binding: FocusState<V>.Binding, equals value: V) -> some View {
+        modifier(SearchFocus(isFocused: { binding.wrappedValue == value }, set: { if $0 { binding.wrappedValue = value } else if binding.wrappedValue == value { binding.wrappedValue = binding.reset } }))
+    }
+}
+private struct SearchTextKey: EnvironmentKey { static var defaultValue: Binding<String>? { nil } }
+extension EnvironmentValues { fileprivate var searchText: Binding<String>? { get { self[SearchTextKey.self] } set { self[SearchTextKey.self] = newValue } } }
+private struct SearchCompletion: ViewModifier {
+    let text: String
+    @Environment(\.searchText) private var search
+    func body(content: Content) -> some View {
+        if let search { Button { search.wrappedValue = text } label: { content.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain) } else { content }
+    }
+}
+/// Ties the focus state to the search.
+private struct SearchFocus: ViewModifier {
+    let isFocused: () -> Bool, set: (Bool) -> Void
+    func body(content: Content) -> some View {
+        content.transformPreference(BarKey.self) { bar in
+            guard var search = bar.search else { return }
+            let own = search.isPresented
+            search.isPresented = Binding(get: { own?.wrappedValue == true || isFocused() }, set: { own?.wrappedValue = $0; set($0) })
+            bar.search = search
+        }
+    }
+}
+struct SuggestionList: View {
+    let bar: StateLocation<BarContent>, title: TitleCollapse
+    var body: some View {
+        if title.isSearching.get(), let search = bar.get().search, let suggestions = bar.get().suggestions {
+            ChildrenReader(suggestions) { children in
+                if !children.isEmpty { List { ForEach(children) { $0 } }.listStyle(.plain) }
+            }
+            .environment(\.searchText, search.text)
+        }
+    }
 }
 struct SearchField: View {
     enum Look: Equatable { case bar, floating, /** Gray until someone searches, and folded by this much. */ folding(CGFloat) }

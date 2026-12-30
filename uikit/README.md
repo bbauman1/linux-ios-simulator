@@ -106,8 +106,8 @@ Each of these has a test in `tests/main.m`:
   text at once. Text views use TextKit 1, so their `textLayoutManager` is nil; attachments shown by a view work in both
 - Right-to-left layout, for a language that is read that way or with the launch arguments `-AppleTextDirection YES
   -NSForceRightToLeftWritingDirection YES`: leading and trailing constraints, `semanticContentAttribute`, lists, bars, controls, page
-  moves and swipes, compositional layouts, and arrows such as `chevron.forward`. Not yet compared with Apple's simulator. The iOS 27
-  tab bar's lens is mirrored but untested
+  moves and swipes, compositional layouts, and arrows such as `chevron.forward`. Compared with Apple's iOS 18
+  simulator in nine test apps (`simview play --rtl`). The iOS 27 tab bar's lens is mirrored but untested
 - `UITextInteraction` and `UITextSelectionDisplayInteraction` for views that lay out their own text, without handles to drag or a loupe,
   and `UIDocumentBrowserViewController` as a plain list. Hover styles, Scribble, canvas feedback and scene activation conditions are kept and do nothing
 - `UISearchToken`, `UIInputViewController` as an app's own keyboard, `NSDataAsset`, `UIUpdateLink`, `UIStatusBarManager`,
@@ -115,8 +115,17 @@ Each of these has a test in `tests/main.m`:
   whole symbol). The looks are guesses. Printing, dictionary, spelling and Pencil classes say that there is no such service
 - Drag and drop within the app: `UIDragInteraction`, `UIDropInteraction`, and the drag and drop delegates of tables and collection
   views, with rows making way for one that moves inside its list. A line shows where something from elsewhere would go, where iOS
-  opens a gap. From memory of iOS, not measured. Not yet: placeholders, adding items to a running drag, dragging text, and
-  dragging between UIKit and SwiftUI views
+  opens a gap. From memory of iOS, not measured. A second finger adds
+  items to a running drag, and placeholders (`UITableViewDropPlaceholder`, `UICollectionViewDropPlaceholder`) wait for the data, except
+  with diffable data sources. Not yet: dragging between UIKit and SwiftUI views
+- Dragging selected text in text fields and text views, with `UITextDragDelegate` and `UITextDropDelegate`, and spring loading for
+  buttons and `UISpringLoadedInteraction`. Looks and times are from memory of iOS. `UIActivityItemsConfiguration`,
+  `UIScreenshotService` and `UIEventAttribution` exist, but nothing outside the app asks for them
+- Menus and taps for links, attachments and tagged text (`UITextItem`), and list separators that the app sets per row
+- Undo: every window has an undo manager, typing is undoable, and Command-Z works. `UIDocument` opens, saves and reverts files and
+  folders and saves changes by itself (after 5 seconds, a guess). There is no `UIManagedDocument`, and shaking does nothing
+- Keys: `UIPress.key`, key commands with modifiers, and the standard editing commands. The host sends them as `cmd+shift+z`
+- Badges on bar buttons and ticks on sliders. Their looks are from memory of iOS
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
   attributes. Checked against the formulas, not against Apple's simulator. Snap speed and noise fields are guesses, and sliding
   attachments are missing

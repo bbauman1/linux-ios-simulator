@@ -51,6 +51,12 @@ extension UIImage {
     public func pngData() -> Data? { UIImagePNGRepresentation(self) }
     public func jpegData(compressionQuality: CGFloat) -> Data? { UIImageJPEGRepresentation(self, compressionQuality) }
 }
+extension CIImage {
+    public convenience init?(image: UIImage, options: [CIImageOption: Any]? = nil) {
+        guard let picture = image.cgImage else { return nil }
+        self.init(cgImage: picture, options: options)
+    }
+}
 extension UICalendarView.Decoration {
     public static func customView(_ provider: @escaping () -> UIView) -> UICalendarView.Decoration { .init(customViewProvider: provider) }
 }
@@ -87,3 +93,20 @@ extension UIAppearance where Self: _SIMObject {
 extension UIViewController.Transition {
     public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
 }
+
+extension UISlider.TrackConfiguration {
+    public convenience init(allowsTickValuesOnly: Bool = true, neutralValue: Float = 0, enabledRange: ClosedRange<Float> = -.infinity ... .infinity, ticks: [Tick]) {
+        self.init(ticks: ticks)
+        _set(allowsTickValuesOnly, neutralValue, enabledRange)
+    }
+    public convenience init(allowsTickValuesOnly: Bool = true, neutralValue: Float = 0, enabledRange: ClosedRange<Float> = -.infinity ... .infinity, numberOfTicks: Int) {
+        self.init(numberOfTicks: numberOfTicks)
+        _set(allowsTickValuesOnly, neutralValue, enabledRange)
+    }
+    private func _set(_ only: Bool, _ neutral: Float, _ range: ClosedRange<Float>) { allowsTickValuesOnly = only; neutralValue = neutral; enabledRange = range }
+    public var enabledRange: ClosedRange<Float> {
+        get { minimumEnabledValue ... maximumEnabledValue }
+        set { minimumEnabledValue = newValue.lowerBound; maximumEnabledValue = newValue.upperBound }
+    }
+}
+extension UISlider.TrackConfiguration.Tick { public convenience init(position: Float) { self.init(position: position, title: nil, image: nil) } }
