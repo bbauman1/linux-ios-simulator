@@ -59,6 +59,8 @@ final class Browser: @unchecked Sendable {
     var argv = arguments.map { strdup($0) } + [nil]; defer { argv.forEach { free($0) } }
     // Chromium makes a socket in TMPDIR, and Linux allows a socket's path about 107 characters. An app's own folder is often longer.
     var environment = ProcessInfo.processInfo.environment; environment["TMPDIR"] = "/tmp"
+    // Certificates that the person's computer trusts are in their home folder, and HOME is the app's. The profile has its own folder.
+    if let home = getpwuid(getuid())?.pointee.pw_dir { environment["HOME"] = String(cString: home) }
     var variables = environment.map { strdup("\($0)=\($1)") } + [nil]; defer { variables.forEach { free($0) } }
     let code = posix_spawn(&pid, path, &actions, nil, &argv, &variables)
     close(toBrowser[0]); close(fromBrowser[1])

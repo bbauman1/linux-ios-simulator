@@ -1,0 +1,25 @@
+// The finished pictures of layers that hold something slow, kept from frame to frame. A page that only slides is drawn once and
+// then moved.
+#pragma once
+#include "internal.h"
+
+#include <optional>
+
+// What a recording draws, as a number: the same if it draws the same at another place. `from` is the layer's own origin in
+// pixels, which counts as 0 0. Nothing if part of it can't be known.
+std::optional<uint64_t> fingerprint(const std::function<void(SkCanvas *)> &draw, SkPoint from);
+
+struct KeptLayer {
+    uint64_t what = 0;
+    SkPoint from = {0, 0}, last = {0, 0};  // where the layer was for the picture, and in the last frame
+    uint64_t frame = 0;
+    sk_sp<SkImage> image;
+    SkIRect area = SkIRect::MakeEmpty();  // of the image, on the screen, when the layer was at `from`
+    bool exact = false;  // drawn while the layer stood still
+    // The image's middle, if it is all solid or all clear
+    bool looked = false, clear = false;
+    SkIRect middle = SkIRect::MakeEmpty();
+};
+// The layer with this content, new or from the last frames. Good until the next call.
+KeptLayer &kept_layer(uint64_t what);
+void trim_kept_layers();

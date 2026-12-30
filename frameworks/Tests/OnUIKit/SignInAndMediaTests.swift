@@ -39,7 +39,7 @@ final class Waiter: NSObject, ASAuthorizationControllerDelegate, ASAuthorization
     // A web page
     var ends: [ASWebAuthenticationSessionError.Code] = []
     func session() -> ASWebAuthenticationSession { ASWebAuthenticationSession(url: URL(string: "https://example.com")!, callbackURLScheme: "app") { url, error in if url == nil, let e = error as? ASWebAuthenticationSessionError { ends.append(e.code) } } }
-    let web = session(); web.presentationContextProvider = waiter; check(web.start() && !web.start(), "starts once"); turn(); same(ends, [.canceledLogin], "closed"); check(!web.canStart, "done")
+    let web = session(); web.presentationContextProvider = waiter; check(web.start() && !web.start(), "starts once"); turn(); same(ends, [.presentationContextInvalid], "a window without a page"); check(!web.canStart, "done")
     check(session().start(), "without a window"); turn(); same(ends.last, .presentationContextNotProvided, "says so")
     check(ASWebAuthenticationSession.Callback.https(host: "a.com", path: "/x").matchesURL(URL(string: "https://a.com/x?code=1")!), "callback")
 

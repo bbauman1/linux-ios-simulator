@@ -288,8 +288,24 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self willMoveToWindow:w];
   for (UIView *v in [_subviews copy]) [v simWillMoveToWindow:w];
 }
+// A view that is asked to take the keyboard before it is in a window, as many apps do in viewDidLoad, takes it once it gets there.
+static __weak UIView *gWantsFocus;
+- (BOOL)simFocusInWindow { gWantsFocus = self; return NO; }
+- (BOOL)becomeFirstResponder {
+  if (!self.window && self.canBecomeFirstResponder) return [self simFocusInWindow];
+  return [super becomeFirstResponder];
+}
+- (BOOL)resignFirstResponder {
+  if (gWantsFocus == self) gWantsFocus = nil;
+  return [super resignFirstResponder];
+}
 - (void)simSetWindow:(UIWindow *)w {
   _window = w;
+  if (w && gWantsFocus == self) SIMAfterLayout(^{
+    if (gWantsFocus != self || !self.window) return;
+    gWantsFocus = nil;
+    [self becomeFirstResponder];
+  });
   if (w) SIMApplyAppearance(self, self.nextResponder);
   if (!w && self.isFirstResponder) [self resignFirstResponder];
   [self didMoveToWindow];
