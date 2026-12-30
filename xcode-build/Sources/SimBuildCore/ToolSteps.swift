@@ -64,6 +64,10 @@ public enum ToolSteps {
         try Files.writeIfChanged(AssetSymbols.swiftSource(compiler.assets, extensions: extensions, isPackage: isPackage), to: output)
     }
 
+    public static func stringSymbols(catalogs: [String], output: String, isPackage: Bool) throws {
+        try Files.writeIfChanged(StringSymbols.swiftSource(catalogs, isPackage: isPackage), to: output)
+    }
+
     public static func modelClass(_ path: String, output: String, isPackage: Bool) throws {
         try Files.writeIfChanged(MachineLearningModel(path).swiftSource(name: path.lastPathComponent.deletingPathExtension, isPackage: isPackage), to: output)
     }

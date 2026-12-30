@@ -273,6 +273,13 @@ public final class Planner {
             swift.append(output)
         }
 
+        let texts = key.host ? [] : target.resources.filter { !$0.verbatim }.map { settings.expand($0.path) }.filter { $0.pathExtension == "xcstrings" && Files.exists($0) }
+        if !texts.isEmpty, !swift.isEmpty, settings.bool("STRING_CATALOG_GENERATE_SYMBOLS", default: target.package != nil) {
+            let output = layout.derived.appending(path: "GeneratedStringSymbols.swift")
+            add("Generate string names for \(target.name)", tool("string-symbols", ["--output", output] + (target.package == nil ? [] : ["--package"]) + texts), inputs: texts, outputs: [output])
+            swift.append(output)
+        }
+
         let learned = models + target.resources.filter { !$0.verbatim }.map { settings.expand($0.path) }
         for path in learned where ["mlmodel", "mlpackage"].contains(path.pathExtension) && !swift.isEmpty && !key.host {
             guard settings.string("COREML_CODEGEN_LANGUAGE") != "None" else { continue }
