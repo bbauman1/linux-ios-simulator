@@ -162,6 +162,8 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     case material(Int, Color.Resolved)
     case mesh(Mesh)
     case shader(ResolvedShader, opacity: Double)
+    /// Copies of a part of an image, side by side from the leading top corner. The part is in unit points.
+    indirect case image(ResolvedText.InlineImage, part: CGRect, scale: CGFloat, opacity: Double)
 
     /// The same with colors that blend evenly to the eye. Apple does this for gradients on text and symbols, and not on shapes.
     public var perceptual: Paint {
@@ -239,6 +241,7 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
             mesh.background = fade(mesh.background)
             return .mesh(mesh)
         case .shader(let s, let o): return .shader(s, opacity: o * value)
+        case .image(let i, let part, let scale, let o): return .image(i, part: part, scale: scale, opacity: o * value)
         }
     }
 }
@@ -371,6 +374,7 @@ extension EnvironmentValues {
         default: return []
         }
     }
+    func isMulticolor(_ mode: SymbolRenderingMode?) -> Bool { (mode ?? symbolRenderingMode) == .multicolor && !(foregroundStyle?.style is LeveledStyles && mode == nil) }
     /// The symbols with colors of their own. `star.circle.fill`, `xmark.circle.fill` and `plus.circle` are measured, the others from memory.
     private static let symbolColors: [String: Color] = [
         "star.fill": .yellow, "star.circle": .yellow, "xmark.circle": .red, "minus.circle": .red, "plus.circle": .green, "checkmark.circle": .green,

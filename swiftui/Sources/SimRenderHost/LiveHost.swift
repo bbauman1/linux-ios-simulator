@@ -122,13 +122,7 @@ import Foundation
         case SIMLINK_TOUCH: touch(event)
         case SIMLINK_TEXT: type(String(cString: event.text), id)
         case SIMLINK_KEY:
-            switch String(cString: event.text) {
-            case "return": type("\n", id)
-            case "delete": type("\u{8}", id)
-            case "left", "right":
-                if host.moveCaret(by: String(cString: event.text) == "left" ? -1 : 1) { simlink_reply_ok(link, id) } else { simlink_reply_error(link, id, "no text field has focus") }
-            default: simlink_reply_error(link, id, "this key is not supported by SwiftUI yet")
-            }
+            if host.pressKey(String(cString: event.text)) { simlink_reply_ok(link, id) } else { simlink_reply_error(link, id, "nothing on this screen uses this key") }
         case SIMLINK_TREE:
             let tree = host.accessibilityTree(label: ProcessInfo.processInfo.processName)
             if let data = try? JSONSerialization.data(withJSONObject: json(tree)) {

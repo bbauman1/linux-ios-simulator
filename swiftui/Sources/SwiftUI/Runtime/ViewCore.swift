@@ -106,8 +106,11 @@ public struct AnyView: View, PrimitiveView {
     let view: any View
     public init<V: View>(_ view: V) { self.view = (view as? AnyView)?.view ?? view }
     public init(erasing view: some View) { self.init(view) }
-    /// From anything that turns out to be a view.
-    public init?(_fromValue value: Any) { guard let view = value as? any View else { return nil }; self.init(view) }
+    /// Nil if the value isn't a view.
+    public init?(_fromValue value: Any) {
+        guard let view = value as? any View else { return nil }
+        self.init(view)
+    }
     func makeNode(_ context: NodeContext) -> Node { ProxyNode(context) { ($0 as! AnyView).view } }
 }
 

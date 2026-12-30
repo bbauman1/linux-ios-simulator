@@ -110,6 +110,21 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
             angle += step
         }
     }
+    public mutating func addRelativeArc(center: CGPoint, radius: CGFloat, startAngle: Angle, delta: Angle) {
+        addArc(center: center, radius: radius, startAngle: startAngle, endAngle: .radians(startAngle.radians + delta.radians), clockwise: delta.radians < 0)
+    }
+    /// Rounds the corner at `first` between the current point and `second`.
+    public mutating func addArc(tangent1End first: CGPoint, tangent2End second: CGPoint, radius: CGFloat) {
+        guard let start = currentPoint else { return }
+        let a = CGPoint(x: start.x - first.x, y: start.y - first.y), b = CGPoint(x: second.x - first.x, y: second.y - first.y)
+        let lengths = hypot(a.x, a.y) * hypot(b.x, b.y), cross = a.x * b.y - a.y * b.x
+        guard radius > 0, lengths > 0, abs(cross) > lengths * 1e-6 else { return addLine(to: first) }
+        let half = acos(min(max((a.x * b.x + a.y * b.y) / lengths, -1), 1)) / 2, reach = radius / tan(half)
+        func along(_ v: CGPoint) -> CGPoint { let l = hypot(v.x, v.y); return CGPoint(x: first.x + v.x / l * reach, y: first.y + v.y / l * reach) }
+        let from = along(a), to = along(b), side: CGFloat = cross > 0 ? 1 : -1, length = hypot(a.x, a.y)
+        let center = CGPoint(x: from.x - a.y / length * radius * side, y: from.y + a.x / length * radius * side)
+        addArc(center: center, radius: radius, startAngle: .radians(atan2(from.y - center.y, from.x - center.x)), endAngle: .radians(atan2(to.y - center.y, to.x - center.x)), clockwise: cross > 0)
+    }
     public func offsetBy(dx: CGFloat, dy: CGFloat) -> Path {
         mapPoints { CGPoint(x: $0.x + dx, y: $0.y + dy) }
     }
