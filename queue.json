@@ -20,6 +20,13 @@
    "sha": "6f818564d9b77477357b3ecc24a564978f09af03",
    "title": "Icons: 236 more names, including older ones that apps still use",
    "since": 1798634794.1651711
+  },
+  {
+   "pr": 390,
+   "branch": "rendering/engine",
+   "sha": "cd557c4c47177d76b19f46af7eaf171e83b9005a",
+   "title": "Faster soft light and masks, and blend modes without a layer",
+   "since": 1798635221.9884508
   }
  ],
  "refused": {},
