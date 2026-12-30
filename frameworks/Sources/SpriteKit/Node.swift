@@ -227,7 +227,7 @@ open class SKNode: UIResponder, NSCopying, _SKFileLoading {
 }
 
 /// Lets `SKScene(fileNamed:)` give back the class that the file names.
-@MainActor public protocol _SKFileLoading {}
+@preconcurrency @MainActor public protocol _SKFileLoading {}
 extension _SKFileLoading {
   public init?(fileNamed name: String) {
     guard let node = SceneArchive.load(name, as: Self.self as? SKNode.Type) as? Self else { return nil }
