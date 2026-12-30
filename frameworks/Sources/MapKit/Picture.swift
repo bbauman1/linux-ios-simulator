@@ -47,6 +47,8 @@ import UIKit
   public let isComplete: Bool, failed: Bool, awaitsPlaces: Bool, credit: String
   /// The names that can be tapped, and where they were written.
   public let spots: [Spot]
+  /// With an earlier picture, only what that one doesn't show is drawn.
+  public static func draw(_ scene: Scene, after old: Picture? = nil) -> Picture? { Painter(scene, after: old).picture() }
   init(scene: Scene, ground: CGImage, names: CGImage?, isComplete: Bool, failed: Bool, awaitsPlaces: Bool, credit: String, spots: [Spot]) {
     self.spots = spots; self.scene = scene; self.ground = ground; self.names = names; self.isComplete = isComplete; self.failed = failed; self.awaitsPlaces = awaitsPlaces; self.credit = credit }
 }
@@ -107,12 +109,12 @@ private func width(_ kind: Kind, _ zoom: Double, ramp: Bool) -> Double? {
 
 /// Turns the points of a tile into points of the view.
 private struct Lens {
-  let projection: Projection, origin: SIMD2<Double>, across: SIMD2<Double>, down: SIMD2<Double>
+  let projection: Projection, copy: Double, origin: SIMD2<Double>, across: SIMD2<Double>, down: SIMD2<Double>
   let low: SIMD2<Float>, high: SIMD2<Float>  // what shows, in the tile's own measure
   init(_ projection: Projection, _ tile: TileID, copy: Double, visible: (SIMD2<Double>, SIMD2<Double>)) {
     let world = MKMapSize.world.width
     func flat(_ p: SIMD2<Double>) -> SIMD2<Double> { projection.flat(MKMapPoint(x: (p.x + copy) * world, y: p.y * world)) }
-    self.projection = projection; origin = flat(tile.origin)
+    self.projection = projection; self.copy = copy; origin = flat(tile.origin)
     across = flat(tile.origin + SIMD2(tile.side, 0)) - origin; down = flat(tile.origin + SIMD2(0, tile.side)) - origin
     let margin = 40 * projection.scale / world  // for wide lines
     low = SIMD2<Float>((visible.0 - SIMD2(copy, 0) - margin - tile.origin) / tile.side); high = SIMD2<Float>((visible.1 - SIMD2(copy, 0) + margin - tile.origin) / tile.side)
@@ -280,7 +282,26 @@ struct Painter {
   /// The squares of pictures from above, and whether they cover the ground.
   private var squares: [Square] = [], isCovered = false, credits: [String] = []
 
-  init(_ scene: Scene) {
+  /// An earlier picture of the same map, how far it moved in whole pixels, and what it doesn't cover.
+  private var before: (picture: Picture, dx: Int, dy: Int, new: [CGRect])?
+
+  /// With an earlier picture, only the ground that it doesn't show is drawn. The center then moves by less than a pixel.
+  init(_ wanted: Scene, after old: Picture? = nil) {
+    var scene = wanted
+    if let old, old.isComplete, !old.failed, !old.awaitsPlaces, scene.projection.pitch == 0 {
+      var same = scene
+      same.projection.center = old.scene.projection.center; same.markers = old.scene.markers
+      let way = old.scene.projection.point(scene.projection.center), size = scene.projection.size, pixels = scene.pixels
+      let dx = ((way.x - size.width / 2) * pixels).rounded(), dy = ((way.y - size.height / 2) * pixels).rounded()
+      if same == old.scene, abs(dx) < size.width * pixels / 2, abs(dy) < size.height * pixels / 2 {
+        scene.projection.center = old.scene.projection.mapPoint(CGPoint(x: size.width / 2 + dx / pixels, y: size.height / 2 + dy / pixels))
+        let wide = abs(dx) / pixels, high = abs(dy) / pixels
+        var new: [CGRect] = []
+        if wide > 0 { new.append(CGRect(x: dx > 0 ? size.width - wide : 0, y: 0, width: wide, height: size.height)) }
+        if high > 0 { new.append(CGRect(x: dx > 0 ? 0 : wide, y: dy > 0 ? size.height - high : 0, width: size.width - wide, height: high)) }
+        before = (old, Int(dx), Int(dy), new)
+      }
+    }
     self.scene = scene; projection = scene.projection; size = projection.size; zoom = projection.zoom
     var palette = scene.look != .standard ? Palette.imagery : scene.dark ? .dark : .light
     if scene.muted { palette.roads = [:] }
@@ -332,11 +353,35 @@ struct Painter {
   }
 
   func picture() -> Picture? {
-    guard let ground = canvas(opaque: true, paintGround) else { return nil }
+    guard let ground = canvas(opaque: true, { c in
+      guard let before else { paintGround(c); return }
+      let old = before.picture.ground, pixels = scene.pixels
+      c.saveGState()
+      c.interpolationQuality = .none
+      // The picture stands on its head here.
+      c.translateBy(x: -CGFloat(before.dx) / pixels, y: (CGFloat(old.height) - CGFloat(before.dy)) / pixels); c.scaleBy(x: 1 / pixels, y: -1 / pixels)
+      c.draw(old, in: CGRect(x: 0, y: 0, width: old.width, height: old.height))
+      c.restoreGState()
+      for area in before.new { c.saveGState(); c.clip(to: area); part(area).paintGround(c); c.restoreGState() }
+    }) else { return nil }
     let hidden = !scene.showsNames || scene.look == .imagery
     var spots: [Spot] = []
     let names = hidden ? nil : canvas(opaque: false) { paintNames($0, &spots) }
     return Picture(scene: scene, ground: ground, names: names, isComplete: answer.isComplete, failed: answer.failed, awaitsPlaces: answer.awaitsPlaces, credit: credits.joined(separator: ", "), spots: spots)
+  }
+  /// The same, but only with what shows in a part of it.
+  private func part(_ area: CGRect) -> Painter {
+    var part = self
+    let world = MKMapSize.world.width
+    let corners = [CGPoint(x: area.minX, y: area.minY), CGPoint(x: area.maxX, y: area.minY), CGPoint(x: area.minX, y: area.maxY), CGPoint(x: area.maxX, y: area.maxY)].map { let p = projection.mapPoint($0); return SIMD2(p.x, p.y) / world }
+    let visible = (corners.reduce(corners[0], pointwiseMin), corners.reduce(corners[0], pointwiseMax))
+    func cut(_ layers: [Layer]) -> [Layer] { layers.map { Layer(tile: $0.tile, lens: Lens(projection, $0.tile.id, copy: $0.lens.copy, visible: visible)) } }
+    part.world = cut(self.world); part.detail = cut(detail); part.grounds = cut(grounds)
+    part.squares = squares.filter { square in
+      let low = square.id.origin + SIMD2(square.copy, 0), high = low + square.id.side
+      return low.x <= visible.1.x && low.y <= visible.1.y && high.x >= visible.0.x && high.y >= visible.0.y
+    }
+    return part
   }
   private func canvas(opaque: Bool, _ paint: (CGContext) -> Void) -> CGImage? {
     let width = Int((size.width * scene.pixels).rounded(.up)), height = Int((size.height * scene.pixels).rounded(.up))

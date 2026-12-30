@@ -248,8 +248,12 @@ public struct MKMapRect: Hashable, Sendable {
     return new.holding(fixed, at: p)
   }
   /// What a picture that was made for another projection has to go through to fit this one. Exact when neither leans back.
-  public func transform(from old: Projection) -> CGAffineTransform {
+  /// A picture that is only moved goes to whole pixels: it stays sharp, and copying it takes half the time.
+  public func transform(from old: Projection, pixels: CGFloat = 0) -> CGAffineTransform {
     let c = point(old.center), k = old.scale / scale
+    if pixels > 0, abs(k - 1) < 1e-6, old.heading == heading, pitch == 0, old.pitch == 0 {
+      return CGAffineTransform(translationX: ((c.x - size.width / 2) * pixels).rounded() / pixels, y: ((c.y - size.height / 2) * pixels).rounded() / pixels)
+    }
     // Around the middle of the view
     return CGAffineTransform(translationX: c.x - size.width / 2, y: c.y - size.height / 2).rotated(by: (old.heading - heading) * .pi / 180).scaledBy(x: k, y: k)
   }

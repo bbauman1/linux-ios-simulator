@@ -559,7 +559,7 @@ extension MKMapViewDelegate {
   }
   private func place() {
     guard let picture = feed.picture, projection.size == bounds.size else { return }
-    let transform = projection.transform(from: picture.scene.projection)
+    let transform = projection.transform(from: picture.scene.projection, pixels: picture.scene.pixels)
     for view in [ground, names] { view.center = CGPoint(x: bounds.midX, y: bounds.midY); view.transform = transform }
   }
   open override func traitCollectionDidChange(_ previous: UITraitCollection?) { super.traitCollectionDidChange(previous); refresh() }

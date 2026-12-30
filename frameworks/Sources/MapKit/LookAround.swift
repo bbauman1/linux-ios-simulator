@@ -1,13 +1,75 @@
 import CoreLocation
 import Foundation
+import UIKit
 
-public final class MKLookAroundScene: NSObject, @unchecked Sendable { override init() {} }
+public final class MKLookAroundScene: NSObject, NSCopying, @unchecked Sendable {
+  override init() {}
+  public func copy(with zone: NSZone? = nil) -> Any { self }
+}
 /// There are no street pictures, so there is never a scene.
 public final class MKLookAroundSceneRequest: NSObject, @unchecked Sendable {
-  public let coordinate: CLLocationCoordinate2D?
-  public init(coordinate: CLLocationCoordinate2D) { self.coordinate = coordinate }
-  public init(mapItem: MKMapItem) { coordinate = mapItem.placemark.coordinate }
-  public var scene: MKLookAroundScene? { get async throws { nil } }
+  public let coordinate: CLLocationCoordinate2D?, mapItem: MKMapItem?
+  private let lock = NSLock()
+  private nonisolated(unsafe) var cancelled = false, loading = false
+  public var isCancelled: Bool { lock.withLock { cancelled } }
+  public var isLoading: Bool { lock.withLock { loading } }
+  public init(coordinate: CLLocationCoordinate2D) { self.coordinate = coordinate; mapItem = nil }
+  public init(mapItem: MKMapItem) { coordinate = nil; self.mapItem = mapItem }
+  public var scene: MKLookAroundScene? { get async throws { if isCancelled { throw CancellationError() }; return nil } }
+  /// No scene and no error: that is how iOS says that a place has none.
+  public func getSceneWithCompletionHandler(_ handler: @escaping @Sendable (MKLookAroundScene?, (any Error)?) -> Void) {
+    lock.withLock { loading = true }
+    DispatchQueue.main.async { [self] in
+      let stopped = lock.withLock { loading = false; return cancelled }
+      handler(nil, stopped ? CancellationError() : nil)
+    }
+  }
+  public func cancel() { lock.withLock { cancelled = true } }
+}
+
+@MainActor public protocol MKLookAroundViewControllerDelegate: NSObjectProtocol {
+  func lookAroundViewControllerWillUpdateScene(_ viewController: MKLookAroundViewController)
+  func lookAroundViewControllerDidUpdateScene(_ viewController: MKLookAroundViewController)
+  func lookAroundViewControllerWillPresentFullScreen(_ viewController: MKLookAroundViewController)
+  func lookAroundViewControllerDidPresentFullScreen(_ viewController: MKLookAroundViewController)
+  func lookAroundViewControllerWillDismissFullScreen(_ viewController: MKLookAroundViewController)
+  func lookAroundViewControllerDidDismissFullScreen(_ viewController: MKLookAroundViewController)
+}
+extension MKLookAroundViewControllerDelegate {
+  public func lookAroundViewControllerWillUpdateScene(_ viewController: MKLookAroundViewController) {}
+  public func lookAroundViewControllerDidUpdateScene(_ viewController: MKLookAroundViewController) {}
+  public func lookAroundViewControllerWillPresentFullScreen(_ viewController: MKLookAroundViewController) {}
+  public func lookAroundViewControllerDidPresentFullScreen(_ viewController: MKLookAroundViewController) {}
+  public func lookAroundViewControllerWillDismissFullScreen(_ viewController: MKLookAroundViewController) {}
+  public func lookAroundViewControllerDidDismissFullScreen(_ viewController: MKLookAroundViewController) {}
+}
+/// Says that there is nothing to see here.
+open class MKLookAroundViewController: UIViewController {
+  open weak var delegate: (any MKLookAroundViewControllerDelegate)?
+  open var scene: MKLookAroundScene?
+  open var isNavigationEnabled = true, showsRoadLabels = true, pointOfInterestFilter: MKPointOfInterestFilter?, badgePosition = MKLookAroundBadgePosition.topLeading
+  public init(scene: MKLookAroundScene) { self.scene = scene; super.init(nibName: nil, bundle: nil) }
+  public override init(nibName: String?, bundle: Bundle?) { super.init(nibName: nibName, bundle: bundle) }
+  public required init?(coder: NSCoder) { super.init(coder: coder) }
+  open override func viewDidLoad() {
+    super.viewDidLoad()
+    view.backgroundColor = .secondarySystemBackground
+    let label = UILabel()
+    label.text = "No Look Around Available"; label.font = .preferredFont(forTextStyle: .footnote); label.textColor = .secondaryLabel; label.textAlignment = .center
+    label.frame = view.bounds; label.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    view.addSubview(label)
+  }
+}
+public final class MKLookAroundSnapshotter: NSObject, @unchecked Sendable {
+  public final class Options: NSObject, @unchecked Sendable {
+    public var pointOfInterestFilter: MKPointOfInterestFilter?, size = CGSize(width: 256, height: 256), traitCollection = UITraitCollection()
+  }
+  public final class Snapshot: NSObject, @unchecked Sendable { public let image: UIImage; init(image: UIImage) { self.image = image } }
+  public let isLoading = false
+  public init(scene: MKLookAroundScene, options: Options) {}
+  /// Nobody has a scene to take a picture of.
+  public var snapshot: Snapshot { get async throws { throw MKError(.serverFailure) } }
+  public func getSnapshotWithCompletionHandler(_ handler: @escaping @Sendable (Snapshot?, (any Error)?) -> Void) { DispatchQueue.main.async { handler(nil, MKError(.serverFailure)) } }
   public func cancel() {}
 }
 

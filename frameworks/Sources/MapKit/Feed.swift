@@ -68,10 +68,10 @@ import UIKit
   private func draw() {
     guard !isDrawing, let scene = wanted else { return }
     if fits(scene), !isStale { settle(); return }
+    let large = Self.larger(scene), old = isStale ? nil : picture
     isDrawing = true; isStale = false; isSettled = false
-    let large = Self.larger(scene)
     Self.queue.async { [weak self] in
-      let new = Painter(large).picture()
+      let new = _simYielding { Picture.draw(large, after: old) }
       Self.stopAtExit()
       DispatchQueue.main.async {
         MainActor.assumeIsolated {

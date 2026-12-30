@@ -387,8 +387,8 @@ struct MapStage: View, Animatable {
     }
   }
   @ViewBuilder private func layer(_ image: Image?, _ projection: Projection) -> some View {
-    if let image, let old = model.drawn?.scene.projection {
-      let move = projection.transform(from: old), c = CGPoint(x: old.size.width / 2, y: old.size.height / 2)
+    if let image, let scene = model.drawn?.scene {
+      let old = scene.projection, move = projection.transform(from: old, pixels: scene.pixels), c = CGPoint(x: old.size.width / 2, y: old.size.height / 2)
       image.transformEffect(CGAffineTransform(translationX: -c.x, y: -c.y).concatenating(move).concatenating(CGAffineTransform(translationX: c.x, y: c.y)))
         .frame(width: size.width, height: size.height).allowsHitTesting(false)
     }
@@ -591,7 +591,12 @@ extension View {
   public func onMapCameraChange(frequency: MapCameraUpdateFrequency = .onEnd, _ action: @escaping () -> Void) -> some View { onMapCameraChange(frequency: frequency) { _ in action() } }
   /// Controls outside of a map find it by its scope.
   public func mapScope(_ scope: Namespace.ID) -> some View { environment(\.mapModel, MapModel.of(scope)) }
-  public func lookAroundViewer(isPresented: Binding<Bool>, initialScene: MKLookAroundScene?, allowsNavigation: Bool = true, showsRoadLabels: Bool = true, pointsOfInterest: PointOfInterestCategories = .all, onDismiss: (() -> Void)? = nil) -> some View { self }
+  public func lookAroundViewer(isPresented: Binding<Bool>, initialScene: MKLookAroundScene?, allowsNavigation: Bool = true, showsRoadLabels: Bool = true, pointsOfInterest: PointOfInterestCategories = .all, onDismiss: (() -> Void)? = nil) -> some View {
+    fullScreenCover(isPresented: isPresented, onDismiss: onDismiss) { LookAroundPage() }
+  }
+  public func lookAroundViewer(isPresented: Binding<Bool>, scene: Binding<MKLookAroundScene?>, allowsNavigation: Bool = true, showsRoadLabels: Bool = true, pointsOfInterest: PointOfInterestCategories = .all, onDismiss: (() -> Void)? = nil) -> some View {
+    lookAroundViewer(isPresented: isPresented, initialScene: scene.wrappedValue, onDismiss: onDismiss)
+  }
 }
 
 private struct MapModelKey: EnvironmentKey { static var defaultValue: MapModel? { nil } }
@@ -740,6 +745,14 @@ public struct MapReader<Content: View>: View {
   }
 }
 
+/// The page has a button, so that nobody is stuck on it.
+private struct LookAroundPage: View {
+  @Environment(\.dismiss) private var dismiss
+  var body: some View {
+    LookAroundPreview(initialScene: nil).ignoresSafeArea()
+      .overlay(alignment: .topTrailing) { Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.title).foregroundStyle(.secondary) }.accessibilityLabel("Close").padding() }
+  }
+}
 /// Street pictures come from Apple's servers, so this says what Apple's says where it has none.
 public struct LookAroundPreview: View {
   public init(scene: Binding<MKLookAroundScene?>, allowsNavigation: Bool = true, showsRoadLabels: Bool = true, pointsOfInterest: PointOfInterestCategories = .all, badgePosition: MKLookAroundBadgePosition = .topLeading) {}
