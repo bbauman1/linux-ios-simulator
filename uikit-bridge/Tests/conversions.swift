@@ -18,6 +18,8 @@ import CoreText
         var w = CGFloat(0), a = CGFloat(0), g = CGFloat(0), b = CGFloat(0)
         _ = back.resolvedColor(with: UITraitCollection(userInterfaceStyle: .dark)).getRed(&w, green: &g, blue: &b, alpha: &a)
         check("SwiftUI color in dark", w == 1 && a == 1)
+        UINavigationBar.appearance().titleTextAttributes = [.foregroundColor: UIColor.red]
+        check("appearance() remembers", (UINavigationBar.appearance().titleTextAttributes?[.foregroundColor] as? UIColor) == .red && UINavigationBar.appearance().barTintColor == nil)
         let large = UIFont.systemFont(ofSize: 40), centered = NSMutableParagraphStyle()
         centered.alignment = .center; centered.firstLineHeadIndent = 7
         check("UIFont as CTFont", CTFontGetSize(large as CTFont) == 40)

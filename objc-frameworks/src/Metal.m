@@ -430,7 +430,13 @@ static void Copy(SIMMTLTexture *a, NSUInteger as, NSUInteger al, MTLOrigin ao, M
   if (p) [b move:p stride:[a strideAt:al] image:[a strideAt:al] * [a sizeAt:al].height region:(MTLRegion){bo, n} level:bl slice:bs in:YES];
 }
 
-@interface SIMMTLCommandBuffer : NSObject <MTLCommandBuffer> { @public id<MTLCommandQueue> _queue; NSMutableArray<dispatch_block_t> *_work; NSMutableArray *_scheduled, *_completed; MTLCommandBufferStatus _status; dispatch_group_t _group; CFTimeInterval _start, _end; }
+@class SIMMTLCommandBuffer;
+// Runs buffers in the order they were enqueued, which is when they are committed unless the app asks earlier.
+@interface SIMMTLCommandQueue : NSObject <MTLCommandQueue> { @public NSMutableArray<SIMMTLCommandBuffer *> *_order; BOOL _running; }
+- (void)enqueue:(SIMMTLCommandBuffer *)b;
+- (void)run;
+@end
+@interface SIMMTLCommandBuffer : NSObject <MTLCommandBuffer> { @public SIMMTLCommandQueue *_queue; NSMutableArray<dispatch_block_t> *_work; NSMutableArray *_scheduled, *_completed; MTLCommandBufferStatus _status; dispatch_group_t _group; CFTimeInterval _start, _end; }
 @end
 
 // What a stage's arguments are set to. A draw keeps it, and the next change is made to a copy.
@@ -703,20 +709,31 @@ RESOURCE
 - (CFTimeInterval)kernelEndTime { return _end; }
 - (CFTimeInterval)GPUStartTime { return _start; }
 - (CFTimeInterval)GPUEndTime { return _end; }
-- (void)enqueue { @synchronized(self) { if (_status < MTLCommandBufferStatusEnqueued) _status = MTLCommandBufferStatusEnqueued; } }
+- (void)enqueue {
+  @synchronized(self) {
+    if (_status >= MTLCommandBufferStatusEnqueued) return;
+    _status = MTLCommandBufferStatusEnqueued;
+  }
+  [_queue enqueue:self];
+}
 - (void)commit {
+  [self enqueue];
   @synchronized(self) {
     if (_status >= MTLCommandBufferStatusCommitted) return;
+    dispatch_group_enter(_group);  // until the work is done, which may be on another thread
     _status = MTLCommandBufferStatusCommitted;
   }
+  [_queue run];
+}
+- (void)run {
   _start = CACurrentMediaTime();
-  @synchronized(_queue) { for (dispatch_block_t b in _work) b(); }
+  for (dispatch_block_t b in _work) b();
   _end = CACurrentMediaTime();
   _work = nil;
   @synchronized(self) { _status = MTLCommandBufferStatusCompleted; }
   NSArray *first = _scheduled, *then = _completed;
   _scheduled = _completed = nil;
-  if (!first.count && !then.count) return;
+  if (!first.count && !then.count) return dispatch_group_leave(_group);
   // Metal calls handlers on a thread of its own, and waitUntilCompleted returns after them.
   dispatch_group_async(_group, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), ^{
     @autoreleasepool {
@@ -724,6 +741,7 @@ RESOURCE
       for (MTLCommandBufferHandler h in then) h(self);
     }
   });
+  dispatch_group_leave(_group);
 }
 - (void)addScheduledHandler:(MTLCommandBufferHandler)b { [_scheduled addObject:[b copy]]; }
 - (void)addCompletedHandler:(MTLCommandBufferHandler)b { [_completed addObject:[b copy]]; }
@@ -744,10 +762,23 @@ RESOURCE
 - (void)pushDebugGroup:(NSString *)s {}
 - (void)popDebugGroup {}
 @end
-@interface SIMMTLCommandQueue : NSObject <MTLCommandQueue>
-@end
 @implementation SIMMTLCommandQueue
 RESOURCE
+- (void)enqueue:(SIMMTLCommandBuffer *)b { @synchronized(self) { if (!_order) _order = [NSMutableArray array]; [_order addObject:b]; } }
+// Buffers behind one that isn't committed yet wait for it.
+- (void)run {
+  for (;;) {
+    SIMMTLCommandBuffer *b;
+    @synchronized(self) {
+      b = _running ? nil : _order.firstObject;
+      if (b.status != MTLCommandBufferStatusCommitted) return;
+      [_order removeObjectAtIndex:0];
+      _running = YES;
+    }
+    @autoreleasepool { [b run]; }
+    @synchronized(self) { _running = NO; }
+  }
+}
 - (id<MTLCommandBuffer>)commandBuffer { SIMMTLCommandBuffer *b = [SIMMTLCommandBuffer new]; b->_queue = self; return b; }
 - (id<MTLCommandBuffer>)commandBufferWithUnretainedReferences { return [self commandBuffer]; }
 @end

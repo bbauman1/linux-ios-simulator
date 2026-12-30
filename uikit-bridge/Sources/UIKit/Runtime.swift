@@ -10,6 +10,7 @@ open class _SIMObject: NSObject, @unchecked Sendable {
     public final var _p: _P?
     /// The framework class whose methods `super` means; nil for a plain framework object, which uses its own class.
     final var _super: _P?
+    final var _isShared = false  // see so_share
     @usableFromInline final var _o: _P { _p.unsafelyUnwrapped }
 
     public override init() {
@@ -18,7 +19,7 @@ open class _SIMObject: NSObject, @unchecked Sendable {
     }
     deinit {
         guard let p = _p else { return }
-        if _super != nil { so_set_swift(p, nil) } else { _wrappers.remove(p) }
+        if _super != nil { so_set_swift(p, nil) } else if _isShared { so_unshare(p) } else { _wrappers.remove(p) }
         so_release(p)
     }
     open override func isEqual(_ object: Any?) -> Bool {
@@ -46,6 +47,7 @@ final class _Wrappers: @unchecked Sendable {
     private let lock = NSRecursiveLock()
     func add(_ p: _P, _ o: _SIMObject) { lock.lock(); table[p] = Entry(object: o); lock.unlock() }
     func find(_ p: _P) -> _SIMObject? { lock.lock(); defer { lock.unlock() }; return table[p]?.object }
+    func forget(_ p: _P) { lock.lock(); table[p] = nil; lock.unlock() }
     func remove(_ p: _P) { lock.lock(); if table[p]?.object == nil { table[p] = nil }; lock.unlock() }
 }
 let _wrappers = _Wrappers()
@@ -57,6 +59,7 @@ func _wrap(_ p: _P?) -> AnyObject? {
         if let s = so_swift(p) { return Unmanaged<AnyObject>.fromOpaque(s).takeUnretainedValue() }
         return nil  // still inside an initializer
     }
+    if so_is_shared(p), let s = so_shared_swift(p) { return Unmanaged<AnyObject>.fromOpaque(s).takeUnretainedValue() }
     if let w = _wrappers.find(p) { return w }
     var cls: _P? = so_object_class(p)
     while let c = cls {
@@ -117,7 +120,7 @@ func _construct(_ o: _SIMObject, _ sel: Int, _ body: (_P, _P) -> _P?) -> Bool {
         t.c.pending = nil
         p = pending.object
         _attach(o, p)
-        if pending.isInitialized { return true }
+        if pending.isInitialized { _share(o); return true }
     } else {
         p = so_alloc(_classes.objc(for: type))
         _attach(o, p)
@@ -137,7 +140,13 @@ func _construct(_ o: _SIMObject, _ sel: Int, _ body: (_P, _P) -> _P?) -> Bool {
         o._p = nil
         _attach(o, result)
     }
+    _share(o)
     return true
+}
+private func _share(_ o: _SIMObject) {
+    guard o._super == nil, let p = o._p, so_share(p, Unmanaged.passUnretained(o).toOpaque()) else { return }
+    o._isShared = true
+    _wrappers.forget(p)
 }
 private func _attach(_ o: _SIMObject, _ p: _P) {
     o._p = p
