@@ -444,38 +444,7 @@ private struct ListRow: View {
     @State private var asksToDelete = false
     @State private var swipe = RowSwipe()
     @Environment(\.layoutDirection) private var direction
-    /// The buttons on one side. A row that can be deleted has a button for it, unless it brings its own.
-    private func actions(_ edge: HorizontalEdge) -> [RowActions] {
-        let own = row.traits.swipeActions.filter { $0.edge == edge }
-        guard own.isEmpty, edge == .trailing, let delete = row.traits.delete else { return own }
-        return [RowActions(edge: edge, allowsFullSwipe: true, buttons: AnyView(Button("Delete", role: .destructive, action: delete)), performFirst: delete)]
-    }
-    /// On iOS 18 a full swipe stops at the buttons in right-to-left layouts.
-    private var takesFullSwipes: Bool { direction == .leftToRight }
-    private func edge(_ side: CGFloat) -> HorizontalEdge { (side > 0) == (direction == .leftToRight) ? .leading : .trailing }
-    private func close() { withAnimation(.smooth(duration: 0.3)) { swipe.shown = 0 } }
-    private func moveAside(_ width: CGFloat, _ id: Int, _ host: ViewHost) -> DragHandler {
-        func side() -> CGFloat { edge(1) == swipe.edge ? 1 : -1 }
-        return DragHandler(minimumDistance: 10, changed: { drag, _ in
-            if host.openRow?.node != id { host.closeRow(); swipe.start = 0; host.openRow = (id, close) }
-            let place = (swipe.start == 0 ? 0 : swipe.start * side()) + drag.location.x - drag.start.x, edge = edge(place), own = actions(edge)
-            if swipe.start == 0 { swipe.edge = own.isEmpty ? swipe.edge : edge }
-            guard swipe.edge == edge, !own.isEmpty else { swipe.shown = 0; return }
-            // Past its buttons, a row that takes no full swipe follows more slowly.
-            let limit = swipe.natural > 0 ? swipe.natural : width, isFree = own[0].allowsFullSwipe && takesFullSwipes
-            swipe.shown = min(isFree || abs(place) <= limit ? abs(place) : limit + (abs(place) - limit) * 0.25, width)
-        }, ended: { drag, _ in
-            let own = actions(swipe.edge), speed = drag.velocity.width * side()
-            if let first = own.first, first.allowsFullSwipe, takesFullSwipes, swipe.shown > max(width * 0.5, swipe.natural + 20) {
-                host.openRow = nil
-                withAnimation { first.performFirst(); swipe.shown = 0 }
-                swipe.start = 0
-            } else if swipe.shown + speed * 0.1 > swipe.natural / 2, swipe.shown > 0 {
-                withAnimation(.smooth(duration: 0.3)) { swipe.shown = swipe.natural }
-                swipe.start = swipe.natural
-            } else { host.closeRow(); swipe.start = 0 }
-        }, cancelled: { host.closeRow(); swipe.start = 0 })
-    }
+    private var aside: RowSwiping { RowSwiping(swipe: $swipe, traits: row.traits, direction: direction) }
     private var choose: (@MainActor () -> Void)? {
         guard let selection, let tag = row.traits.tag, !selection.isMultiple || isEditing else { return nil }
         return { selection.toggle(tag) }
@@ -507,16 +476,11 @@ private struct ListRow: View {
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
             .background { traits.list.background ?? AnyView(isPlain ? Color.systemBackground : Color.groupedCell) }
             .background { if isChosen { Color.selectedRow } }
-            .offset(x: swipe.edge == .leading ? swipe.shown : -swipe.shown)
-            .overlay(alignment: swipe.edge == .leading ? .leading : .trailing) {
-                if swipe.shown > 0 {
-                    RowActionStrip(actions: actions(swipe.edge), width: swipe.shown, measured: { swipe.natural = $0 }) { swipe.start = 0; close() }
-                }
-            }
-            .modifyItems { [shift = swipe.shown == 0 ? 0 : edge(1) == swipe.edge ? swipe.shown : -swipe.shown] in
-                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : 0, startsList: startsList)
-                item.shift = shift
-                if !isEditing, !actions(.leading).isEmpty || !actions(.trailing).isEmpty { item.swipe = moveAside; item.canMove = { !actions(edge($0)).isEmpty || swipe.shown > 0 } }
+            .movedAside(aside)
+            .modifyItems { [aside] in
+                let item = RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: aside.actions(.trailing).first.flatMap { $0.allowsFullSwipe ? $0.performFirst : nil }, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil, separatorEnd: usesGlass ? (isPlain ? 16 : 20) : 0, startsList: startsList)
+                item.shift = aside.shift
+                if !isEditing, aside.hasActions { item.swipe = aside.moveAside; item.canMove = aside.canMove }
                 return item
             }
             .modifyItems { [item = row.item] in LazyCellItem($0, id: $1, env: $2, source: item) }
