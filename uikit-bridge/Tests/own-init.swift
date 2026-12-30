@@ -5,7 +5,7 @@ class BaseDelegate: UIResponder, UIApplicationDelegate {
     let name: String
     init(name: String) { self.name = name; super.init() }
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
-        let model = (NSClassFromString(NSStringFromClass(Model.self)) as! NSObject.Type).init() as? Model
+        let model = UIKit._new(Model.self) as? Model
         let passed = name == "own" && a.delegate === self && model?.name == "model"
         print(passed ? "own-init: passed" : "FAILED \(name) \(model?.name ?? "none")")
         exit(passed ? 0 : 1)
