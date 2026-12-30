@@ -216,6 +216,12 @@ final class Named: NSObject { let title = "T" }; same(Named().value(forKey: "tit
       func use() -> () -> Bool { let d = NSMutableData(length: 9)!; _ = d as Data; _ = Data(referencing: d); weak let seen = d; return { seen == nil } }
       check(use()(), "let go of")
     }
+var linked = AttributedString("a link"); linked.link = URL(string: "https://example.com")
+let objc = NSAttributedString(linked)
+check(objc.string == "a link" && AttributedString(objc).runs.first?.link == linked.link, "attributed strings both ways, without UIKit")
+let exception = NSException(name: .rangeException, reason: "too far", userInfo: ["at": 3])
+check(exception.name.rawValue == "NSRangeException" && exception.description == "too far" && exception.userInfo?["at"] as? Int == 3, "exceptions")
+check(CGRectGetMaxX(CGRectMake(1, 2, 3, 4)) == 4, "geometry functions")
 finish("FoundationAdditions")
   }
 }

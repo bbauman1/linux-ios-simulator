@@ -1,0 +1,43 @@
+import Foundation
+import Glibc
+
+// Swift's Foundation for Linux can't turn one kind of attributed string into the other. Fonts and colors are UIKit's, so UIKit converts
+// the attributes where an app has it. Without UIKit only links stay.
+private typealias Convert = @convention(c) (UnsafeRawPointer, UnsafeMutableRawPointer) -> Void
+private func uikit(_ name: String) -> Convert? { dlsym(nil, name).map { unsafeBitCast($0, to: Convert.self) } }
+private let toObjC = uikit("tapsim_attributes_to_objc"), fromObjC = uikit("tapsim_attributes_from_objc")
+private let link = NSAttributedString.Key(rawValue: "NSLink")
+
+private func objcAttributes(_ container: AttributeContainer) -> [NSAttributedString.Key: Any] {
+  var result: [NSAttributedString.Key: Any] = [:]
+  guard let toObjC else {
+    result[link] = container[AttributeScopes.FoundationAttributes.LinkAttribute.self]
+    return result
+  }
+  withUnsafePointer(to: container) { toObjC($0, &result) }
+  return result
+}
+private func container(_ attributes: [NSAttributedString.Key: Any]) -> AttributeContainer {
+  var result = AttributeContainer()
+  guard let fromObjC else {
+    result[AttributeScopes.FoundationAttributes.LinkAttribute.self] = attributes[link] as? URL
+    return result
+  }
+  withUnsafePointer(to: attributes) { fromObjC($0, &result) }
+  return result
+}
+extension NSAttributedString {
+  public convenience init(_ text: AttributedString) {
+    let all = NSMutableAttributedString(string: "")
+    for run in text.runs { all.append(NSAttributedString(string: String(text[run.range].characters), attributes: objcAttributes(run.attributes))) }
+    self.init(attributedString: all)
+  }
+}
+extension AttributedString {
+  public init(_ text: NSAttributedString) {
+    self.init()
+    text.enumerateAttributes(in: NSRange(location: 0, length: text.length)) { attributes, range, _ in
+      append(AttributedString((text.string as NSString).substring(with: range), attributes: container(attributes)))
+    }
+  }
+}
