@@ -518,17 +518,25 @@ extension TextField {
 public struct TextEditor: View {
     @Binding var text: String
     @Environment(\.hidesScrollBackground) private var isBare
-    var selection: Binding<TextSelection?>?, styled: AttributedString?
+    @Environment(\.textRules) private var rules
+    var selection: Binding<TextSelection?>?, styled: AttributedString?, attributed: Binding<AttributedString>?
     public init(text: Binding<String>) { _text = text }
     public init(text: Binding<AttributedString>, selection: Binding<AttributedTextSelection>? = nil) {
         let memory = StyledEditing(text: text, selection: selection)
         (_text, self.selection, styled) = (memory.string, memory.range, text.wrappedValue)
+        attributed = text
     }
     public init(text: Binding<String>, selection: Binding<TextSelection?>) { _text = text; self.selection = selection }
     public var body: some View {
-        GeometryReader { proxy in ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: false, isMultiline: true, styled: styled, minHeight: max(0, proxy.size.height - 16)).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) } }
+        GeometryReader { proxy in ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0; keepRules() }), isSecure: false, isMultiline: true, styled: styled, minHeight: max(0, proxy.size.height - 16)).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) } }
             .background(isBare ? Color.clear : Color.systemBackground)
             .environment(\.fieldSelection, selection)
+    }
+    /// What was typed gets only the attributes that the rules around allow.
+    private func keepRules() {
+        guard let rules, let attributed else { return }
+        let now = attributed.wrappedValue, allowed = rules.constrain(now)
+        if allowed != now { attributed.wrappedValue = allowed }
     }
 }
 extension TextGeometry {

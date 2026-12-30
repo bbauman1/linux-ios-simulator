@@ -307,7 +307,12 @@ extension ScrollItem {
 extension View {
     /// Whether lists, forms and text editors have their usual background.
     nonisolated public func scrollContentBackground(_ visibility: Visibility) -> some View { environment(\.hidesScrollBackground, visibility == .hidden) }
-    nonisolated public func scrollIndicators(_ visibility: ScrollIndicatorVisibility) -> some View { self }
+    nonisolated public func scrollIndicators(_ visibility: ScrollIndicatorVisibility, axes: Axis.Set = [.vertical, .horizontal]) -> some View {
+        transformEnvironment(\.self) {
+            if axes.contains(.horizontal) { $0.horizontalScrollIndicatorVisibility = visibility }
+            if axes.contains(.vertical) { $0.verticalScrollIndicatorVisibility = visibility }
+        }
+    }
     // Indicators aren't drawn, so there is nothing to flash.
     nonisolated public func scrollIndicatorsFlash(onAppear: Bool) -> some View { self }
     nonisolated public func scrollIndicatorsFlash(trigger value: some Equatable) -> some View { self }

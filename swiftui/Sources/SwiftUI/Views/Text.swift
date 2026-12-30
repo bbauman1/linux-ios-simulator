@@ -87,7 +87,9 @@ public struct Text: View, Equatable, Sendable {
                 case .text(let text, let marks): return text.runs(env, outer: all + marks)
                 }
             }
-        case .attributed(let string): return string.runs.flatMap { run(String(string[$0.range].characters), env, all + Self.modifiers($0.attributes, env)) }
+        case .attributed(let written):
+            let string = env.textRules?.constrain(written) ?? written
+            return string.runs.flatMap { run(String(string[$0.range].characters), env, all + Self.modifiers($0.attributes, env)) }
         case .verbatim(let string): return run(string, env, all)
         case .image(let image):
             var run = run("\u{FFFC}", env, all)[0]
