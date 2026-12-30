@@ -41,6 +41,13 @@
    "sha": "c03e5dd3182ee81277aa624d1a8619fbbf897f74",
    "title": "Draw groups with glass, shadows and masks faster, and find slow frames",
    "since": 1798602145.195161
+  },
+  {
+   "pr": 234,
+   "branch": "telegram/layer-pictures",
+   "sha": "7b8800b7a4b6f441d22f473a3d94e9b458c69a15",
+   "title": "Let layers erase, stretch and filter pictures as large apps expect",
+   "since": 1798602491.4126825
   }
  ],
  "refused": {},
