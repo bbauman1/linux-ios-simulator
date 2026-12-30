@@ -20,7 +20,7 @@ private final class Addresses {
         case .url(let url):
             guard let host = url.host else { throw NWError.posix(.EINVAL) }
             try look(host, UInt16(url.port ?? (["https", "wss"].contains(url.scheme) ? 443 : 80)), type, passive)
-        case .service: throw NWError.dns(-65554)  // Bonjour
+        case .service, .opaque: throw NWError.dns(-65554)  // Bonjour
         }
     }
     private func look(_ host: String, _ port: UInt16, _ type: Int32, _ passive: Bool) throws {

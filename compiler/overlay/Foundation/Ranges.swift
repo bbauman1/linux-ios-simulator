@@ -34,6 +34,13 @@ extension Range where Bound: BinaryInteger {
     self.init(uncheckedBounds: (Bound(range.lowerBound), Bound(range.upperBound)))
   }
 }
+/// So that `Range(range)` needs no type
+extension Range where Bound == Int {
+  public init?(_ range: NSRange) {
+    guard range.location != NSNotFound else { return nil }
+    self.init(uncheckedBounds: (range.lowerBound, range.upperBound))
+  }
+}
 extension Range where Bound == String.Index {
   /// Nil when the range isn't inside the string, or cuts a character's UTF-16 pair in half.
   public init?(_ range: NSRange, in string: __shared String) { self.init(range, in: string, checked: ()) }

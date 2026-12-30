@@ -58,6 +58,12 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 | [Noto Sans CJK](https://github.com/notofonts/noto-cjk) | Chinese, Japanese and Korean text | SIL Open Font License 1.1 |
 | The viewer's npm packages, listed in `viewer/package-lock.json` | Viewer and agent API | MIT, ISC, BSD and Apache 2.0 |
 
+## Downloaded when an app needs it
+
+| What | Used for | License |
+| --- | --- | --- |
+| [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.1 and the packages it uses | Makes the Xcode project of apps that only have a `project.yml` | MIT; its `Package.resolved` lists the packages |
+
 ## Installed from Ubuntu
 
 HarfBuzz, FreeType, ICU, libpng, libjpeg-turbo, libwebp, zlib, Expat, libxml2, SQLite, curl, FFmpeg, Poppler, librsvg, and the fonts Inter,
