@@ -5,7 +5,9 @@
    "branch": "telegram/key-paths",
    "sha": "1349e4e47a094f1cb81b70df435bcea6524c2518",
    "title": "Animate and read every part of a transform by key path, sublayerTransform included",
-   "since": 1798656035.0179744
+   "since": 1798656035.0179744,
+   "ok": "1349e4e47a094f1cb81b70df435bcea6524c2518",
+   "on": "5931f3aa4bed53a32b1be99db482bd43a39e5dfb"
   },
   {
    "pr": 474,
@@ -64,28 +66,15 @@
   "prs": [
    460,
    480,
-   486,
    488,
    489,
    490
   ],
-  "since": 1798656812.9375875,
-  "beat": 1798657289.5093946
+  "since": 1798656831.2497456,
+  "beat": 1798657304.812004
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "c9c56f3c",
-   "kind": "check",
-   "prs": [
-    486
-   ],
-   "shas": [
-    "1349e4e47a094f1cb81b70df435bcea6524c2518"
-   ],
-   "since": 1798656812.9375875,
-   "beat": 1798657260.0030818
-  },
   {
    "by": "1a483d81",
    "kind": "check",
