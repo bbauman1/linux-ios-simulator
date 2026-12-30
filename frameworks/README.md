@@ -24,7 +24,7 @@ for another compiler.
 | UniformTypeIdentifiers | `UTType`, about 120 system types, types declared in Info.plist | Localized names |
 | CoreTransferable | `Transferable`, the Codable, Data, File and Proxy representations, `NSItemProvider` loading | Encoders other than JSON, history between apps. `AttributedString` travels as plain text |
 | Compression | The C API, `InputFilter` and `OutputFilter`, all with zlib | Other algorithms return an error |
-| CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB, `CGFont` and glyphs | PDF, patterns, clipping to a mask, 16-bit and float pixels |
+| CoreGraphics | Geometry, colors, gradients, paths, images, bitmap contexts in 8-bit gray and RGB, patterns, image masks, `CGLayer`, `CGFont` and glyphs | PDF (its contexts are nil), 16-bit and float pixels |
 | ImageIO | Reading PNG, JPEG, animated GIF and WebP, Windows bitmaps and icons, also while they load; thumbnails, orientation; writing PNG, JPEG and animated GIF | HEIC, animated PNG, metadata other than size, orientation and animation |
 | Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
 | FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, nested lists and tables in Markdown, iCloud |
