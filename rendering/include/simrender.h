@@ -599,6 +599,14 @@ SR_API void sr_layer_set_picture(SrLayer *, const SrPicture *);
 SR_API void sr_layer_set_path(SrLayer *, const SrPath *);         // SR_LAYER_SHAPE; copied
 SR_API void sr_layer_set_shadow_path(SrLayer *, const SrPath *);  // copied
 SR_API void sr_layer_set_mask(SrLayer *, SrLayer *mask);          // mask is in this layer's coordinates
+// Draws `source`, with everything in it, a second time as part of this layer, also when the source is faded out.
+// It must be in the same tree. It isn't kept alive: when it goes away, so does its copy. NULL: none.
+typedef enum {
+    SR_PORTAL_MATCHES_POSITION = 1,  // at the source's own place on the screen; else at this layer's corner
+    SR_PORTAL_MATCHES_OPACITY = 2,   // with the source's own opacity
+    SR_PORTAL_HIDES_SOURCE = 4,      // the source is drawn only here
+} SrPortalFlags;
+SR_API void sr_layer_set_portal(SrLayer *, SrLayer *source, int flags);
 // For the owner's use, for example an unretained UIView pointer.
 SR_API void sr_layer_set_user_data(SrLayer *, void *);
 SR_API void *sr_layer_get_user_data(const SrLayer *);

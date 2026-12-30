@@ -39,7 +39,7 @@ NSRunLoopMode const UITrackingRunLoopMode = @"UITrackingRunLoopMode";
 - (void)setStatusBarHidden:(BOOL)h withAnimation:(UIStatusBarAnimation)a { SIMSetAppStatusBar(SIMOwnStatusBarStyle(), h); }
 - (void)setStatusBarHidden:(BOOL)h { [self setStatusBarHidden:h withAnimation:UIStatusBarAnimationNone]; }
 - (UIInterfaceOrientation)statusBarOrientation { return SIMOrientation(); }
-- (CGRect)statusBarFrame { return CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, self.keyWindow.safeAreaInsets.top); }
+- (CGRect)statusBarFrame { return CGRectMake(0, 0, UIScreen.mainScreen.bounds.size.width, SIMAppStatusBarHidden() ? 0 : SIMStatusBarHeight()); }
 - (UIStatusBarStyle)statusBarStyle { return SIMAppStatusBarStyle(); }
 - (BOOL)isStatusBarHidden { return SIMAppStatusBarHidden(); }
 @end

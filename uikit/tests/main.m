@@ -4922,7 +4922,7 @@ static void TestServices(NSString *dir) {
 
   UIStatusBarManager *bar = gWindow.windowScene.statusBarManager;
   UIViewController *was = gWindow.rootViewController;
-  NEAR(bar.statusBarFrame.size.height, 59, 0.1);
+  NEAR(bar.statusBarFrame.size.height, 54, 0.1);  // the safe area is 59
   UINavigationController *n = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
   gWindow.rootViewController = n;
   CHECK(!bar.statusBarHidden && bar.statusBarStyle == UIStatusBarStyleDefault);
@@ -6065,6 +6065,28 @@ static void TestLayerContents(void) {
   sr_layer_get(v.layer.srLayer, SR_COLOR_MATRIX, m, 20);
   NEAR(m[0], 1, 0); NEAR(m[4], 0, 0);
   v.layer.filters = nil;
+  // A portal shows a view again, even one that is faded out, and its touches go there.
+  UIView *shownView = [[UIView alloc] initWithFrame:CGRectMake(100, 100, 10, 10)], *copy = [NSClassFromString(@"_UIPortalView") new];
+  shownView.backgroundColor = UIColor.redColor; shownView.alpha = 0;
+  copy.frame = CGRectMake(20, 20, 30, 30);
+  [root addSubview:shownView]; [root addSubview:copy];
+  UIImage *(^shot)(void) = ^{ return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(120, 120)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [root.layer renderInContext:c.CGContext]; }]; };
+  [copy setValue:shownView forKey:@"sourceView"];
+  int px = UIScreen.mainScreen.scale;
+  UIImage *shown = shot();
+  NEAR(PixelAt(shown, 25 * px, 25 * px, 0), 1, 0.02); NEAR(PixelAt(shown, 25 * px, 25 * px, 1), 0, 0.02);
+  [copy setValue:@YES forKey:@"matchesPosition"];
+  shown = shot();
+  NEAR(PixelAt(shown, 105 * px, 105 * px, 0), 1, 0.02); NEAR(PixelAt(shown, 105 * px, 105 * px, 1), 0, 0.02);
+  CHECK([copy hitTest:CGPointMake(5, 5) withEvent:nil] == nil);
+  [copy setValue:nil forKey:@"sourceView"];
+  // The radius of a corner grows with the context's scale.
+  CGMutablePathRef corner = CGPathCreateMutable();
+  CGAffineTransform three = CGAffineTransformMakeScale(3, 3);
+  CGPathMoveToPoint(corner, &three, 0, 16);
+  CGPathAddArcToPoint(corner, &three, 0, 0, 16, 0, 16);
+  NEAR(CGPathGetCurrentPoint(corner).x, 48, 0.01); NEAR(CGPathGetCurrentPoint(corner).y, 0, 0.01);
+  CGPathRelease(corner);
   // A sublayer that a backdrop's filter takes as its input isn't drawn.
   CALayer *backdrop = [NSClassFromString(@"CABackdropLayer") layer];
   id variable = [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:@"variableBlur"];
