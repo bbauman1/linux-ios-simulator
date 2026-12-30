@@ -62,6 +62,10 @@ extension ToolbarContent {
     /// The bars of a phone are all horizontal, so every item can appear in them.
     nonisolated public func axisBehavior(_ behavior: ToolbarItemAxisBehavior) -> some ToolbarContent { self }
 }
+extension EnvironmentValues {
+    /// The side with a vertical bar. No phone here has one.
+    public var toolbarVerticalEdge: HorizontalEdge? { nil }
+}
 
 /// Lets the properties inside `value` find their storage.
 private struct ToolbarContentBox<C: ToolbarContent>: DynamicPropertyBox { var value: C }

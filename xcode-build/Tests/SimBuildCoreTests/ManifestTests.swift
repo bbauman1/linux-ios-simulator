@@ -40,6 +40,15 @@ import Testing
         #expect(plan.components(separatedBy: "FoundationNetworking").count == 2)
     }
 
+    @Test func aTargetCanBeTheWholePackage() throws {
+        let plan = try targets("""
+        // swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "P", targets: [.target(name: "Whole", path: ".")])
+        """)
+        #expect(plan.contains("/Sources/Mac/File.swift\"") && !plan.contains("/Package.swift\"\n"))
+    }
+
     @Test func fallsBackToLinux() throws {
         let plan = try targets("""
         // swift-tools-version: 5.9

@@ -36,6 +36,28 @@ import Testing
             }
         }
     }
+    @Test func scrollTargetsTellWhenTheyShow() {
+        struct Rows: View {
+            @State var shown: [Int] = []
+            var body: some View {
+                VStack(spacing: 0) {
+                    Text(shown.map(String.init).joined(separator: " ")).frame(height: 20)
+                    ScrollView { LazyVStack(spacing: 0) { ForEach(0..<30, id: \.self) { Text("Row \($0)").frame(height: 100) } }.scrollTargetLayout() }
+                        .onScrollTargetVisibilityChange(idType: Int.self, threshold: 0.8) { shown = $0 }
+                }
+            }
+        }
+        let host = host(300, 420, Rows())
+        host.render(); host.render()
+        #expect(host.labels.first == "0 1 2 3")
+        host.touchBegan(at: CGPoint(x: 150, y: 300), time: 0)
+        host.touchMoved(at: CGPoint(x: 150, y: 260), time: 0.1)
+        host.touchMoved(at: CGPoint(x: 150, y: 150), time: 0.5)
+        host.touchMoved(at: CGPoint(x: 150, y: 150), time: 1)
+        host.touchEnded(at: CGPoint(x: 150, y: 150), time: 1.5)
+        host.render(); host.render()
+        #expect(["1 2 3 4", "2 3 4", "1 2 3"].contains(host.labels.first), "\(host.labels)")
+    }
     @Test func scrollPositionGoesWhereAsked() {
         let host = host(300, 400, Positioned())
         func y(_ row: Int) -> Double { host.element(label: "Row \(row)")!.frame[1] }
