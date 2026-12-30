@@ -38,6 +38,8 @@ import Foundation
     public var name: String, font: ResolvedFont
     /// 1 small, 2 medium, 3 large.
     public var scale: Int
+    /// From 0 to 1, how many parts of the symbol are on. The others are drawn faintly.
+    public var value: Double? = nil
 }
 @_spi(Host) public struct SymbolMetrics: Hashable, Sendable {
     /// Baseline is measured up from the bottom edge.
@@ -183,6 +185,8 @@ struct DrawingStep {
         case .named(let name): spaces[name] ?? origin
         }
     }
+    /// Stands for a gesture recognizer of UIKit, which gets the touches itself.
+    var recognizer: AnyObject?
     public var onPress: ((Bool) -> Void)?
     /// Whether a finger that came down here is still on the screen. It only watches, whoever else takes the touch. Scrolling ends it.
     var onTouch: ((Bool) -> Void)?
@@ -193,8 +197,6 @@ struct DrawingStep {
     var drag: DragHandler?
     /// Gestures with two fingers.
     var pinches: [PinchHandler] = []
-    /// What the platform recognizes gestures with here, such as UIKit's gesture recognizers.
-    public var recognizers: [AnyObject] = []
     /// Works next to other gestures, or before those of the views inside.
     var isSimultaneous = false, isHighPriority = false
     /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.

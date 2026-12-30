@@ -69,7 +69,7 @@ final class BatchScale: NSObject, MPSCNNBatchNormalizationDataSource {
     let x = (0..<s.w * s.h * s.c).map { Float(($0 / s.c * 29 + $0 % s.c * 7) % 43) * 0.04 - 0.86 }; let k = make(); k.padding = MPSNNDefaultPadding(method: padding); k.destinationImageAllocator = MPSImage.defaultAllocator(); back.destinationImageAllocator = MPSImage.defaultAllocator()
     func ahead(_ v: [Float]) -> MPSImage { var d: MPSImage!; run { d = k.encode(commandBuffer: $0, sourceImage: image(v, s.w, s.h, s.c)) }; return d }
     let source = image(x, s.w, s.h, s.c), made = ahead(x), g = wild(made.width * made.height * made.featureChannels, 11), state = k.resultState(sourceImage: source, sourceStates: nil, destinationImage: made)!; var r: MPSImage!
-    run { r = back.encode(commandBuffer: $0, sourceGradient: image(g, made.width, made.height, made.featureChannels), sourceImage: source, gradientState: state) }
+    run { r = back.encode(commandBuffer: $0, sourceGradient: image(g, made.width, made.height, made.featureChannels), sourceImage: back is MPSCNNSoftMaxGradient || back is MPSCNNLogSoftMaxGradient ? made : source, gradientState: state) }
     let ours = numbers(r), real = slopes(x, g) { numbers(ahead($0)) }, worst = zip(ours, real).map { abs($0 - $1) }.max() ?? 0
     check(r.width == s.w && r.height == s.h && r.featureChannels == s.c && near(ours, real, gap), "the way back of \(name): \(worst)")
   }

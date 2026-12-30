@@ -125,7 +125,7 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     check(malloc_size(malloc(100)) >= 100, "malloc_size")
     var hits: Int32 = 1; same(OSAtomicIncrement32(&hits), 2, "atomic, with both modules"); same(NSEC_PER_SEC / 1000, 1_000_000, "nanoseconds")
     let images = (0..<_dyld_image_count()).map { String(cString: _dyld_get_image_name($0)) }
-    check(images.first?.hasSuffix("/test") == true && images.contains { $0.contains("libDarwin.so") } && _dyld_get_image_name(100_000) == nil, "loaded images")
+    check(images.first?.hasSuffix("/test") == true && images.contains { $0.contains("Darwin.so") } && _dyld_get_image_name(100_000) == nil, "loaded images")
     finish("Darwin")
   }
 }

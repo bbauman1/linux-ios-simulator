@@ -5182,6 +5182,47 @@ static void TestSliding(void) {
   NEAR(a.center.y, from.y + 120, 2);
   [m removeAllBehaviors];
 }
+static double InkOf(UIImage *i) {  // the sum of all opacity, in pixels
+  UIImage *d = [[[UIGraphicsImageRenderer alloc] initWithSize:i.size] imageWithActions:^(UIGraphicsImageRendererContext *c) { [i drawInRect:CGRectMake(0, 0, i.size.width, i.size.height)]; }];
+  size_t w = CGImageGetWidth(d.CGImage), h = CGImageGetHeight(d.CGImage);
+  NSMutableData *px = [NSMutableData dataWithLength:w * h * 4];
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(px.mutableBytes, w, h, 8, w * 4, rgb, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), d.CGImage);
+  CGContextRelease(c); CGColorSpaceRelease(rgb);
+  const uint8_t *b = px.bytes; double all = 0;
+  for (size_t x = 0; x < w * h; x++) all += b[x * 4 + 3] / 255.0;
+  return all;
+}
+static void TestSymbolValues(void) {
+  UIImageSymbolConfiguration *big = [UIImageSymbolConfiguration configurationWithPointSize:40];
+  UIImage *plain = [UIImage systemImageNamed:@"wifi" withConfiguration:big];
+  UIImage *none = [UIImage systemImageNamed:@"wifi" variableValue:0 withConfiguration:big], *half = [UIImage systemImageNamed:@"wifi" variableValue:0.5 withConfiguration:big];
+  UIImage *full = [UIImage systemImageNamed:@"wifi" variableValue:1 withConfiguration:big];
+  double p = InkOf(plain);
+  CHECK(p > 100 && fabs(InkOf(full) - p) < p * 0.01);
+  CHECK(InkOf(none) < InkOf(half) * 0.9 && InkOf(half) < p * 0.95);
+  CHECK(fabs(InkOf([UIImage systemImageNamed:@"star" variableValue:0.2 withConfiguration:big]) - InkOf([UIImage systemImageNamed:@"star" withConfiguration:big])) < 1);
+  // The value stays when the size changes, and images compare by what they show.
+  UIImage *small = [UIImage systemImageNamed:@"wifi" variableValue:0.5 withConfiguration:nil];
+  CHECK(fabs(InkOf([small imageByApplyingSymbolConfiguration:big]) - InkOf(half)) < 1);
+  CHECK([[small imageByApplyingSymbolConfiguration:big] isEqual:half] && [half hash] == [plain hash]);
+  CHECK([[UIImageSymbolConfiguration configurationWithPointSize:40] isEqual:big] && ![[UIImageSymbolConfiguration configurationWithPointSize:41] isEqual:big]);
+  CHECK(![half isEqual:plain] && ![half isEqual:none] && ![full isEqual:plain] && ![small isEqual:half]);
+  CHECK([[UIImage systemImageNamed:@"star"] isEqual:[UIImage systemImageNamed:@"star"]] && ![[UIImage systemImageNamed:@"star"] isEqual:[UIImage systemImageNamed:@"heart"]]);
+  CHECK(![[half imageWithTintColor:UIColor.redColor] isEqual:half] && [[half imageWithTintColor:UIColor.redColor] isEqual:[half imageWithTintColor:UIColor.redColor]]);
+}
+static void TestEmptyImage(void) {
+  UIImage *none = [UIImage new];
+  UIImage *red = [none imageWithTintColor:UIColor.redColor];
+  CHECK(red && CGSizeEqualToSize(red.size, CGSizeZero) && [none imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]);
+  CHECK([none resizableImageWithCapInsets:UIEdgeInsetsMake(1, 1, 1, 1)] && [none imageWithAlignmentRectInsets:UIEdgeInsetsZero] && [none imageFlippedForRightToLeftLayoutDirection]);
+  UIGraphicsImageRenderer *r = [[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(4, 4)];
+  CHECK([r imageWithActions:^(UIGraphicsImageRendererContext *c) { [red drawInRect:CGRectMake(0, 0, 4, 4)]; }].size.width == 4);
+  UIImageView *v = [[UIImageView alloc] initWithImage:red];
+  [FreshRoot() addSubview:v];
+  SIMHostAdvance(0.1);
+}
 // Fonts that iOS has and this machine doesn't keep the name they were asked for.
 static void TestFontNames(void) {
   UIFont *g = [UIFont fontWithName:@"Georgia" size:18];
@@ -5212,10 +5253,11 @@ static void TestWeeks(void) {
   CHECK(![v simFind:day(2026, 1, 1)]);
 }
 // The usual way to make a picture as wide as its text.
-@interface WidePicture : NSTextAttachment { @public CGRect line; NSUInteger index; __weak NSTextContainer *box; } @end
+@interface WidePicture : NSTextAttachment { @public CGRect line; NSUInteger index; __weak NSTextContainer *box; void (^meanwhile)(void); } @end
 @implementation WidePicture
 - (CGRect)attachmentBoundsForTextContainer:(NSTextContainer *)c proposedLineFragment:(CGRect)r glyphPosition:(CGPoint)p characterIndex:(NSUInteger)i {
   line = r; index = i; box = c;
+  if (meanwhile) meanwhile();
   return CGRectMake(0, 0, r.size.width - 2 * c.lineFragmentPadding, (r.size.width - 2 * c.lineFragmentPadding) / 2);
 }
 @end
@@ -5240,6 +5282,23 @@ static void TestWidePictures(void) {
   t.textContainer.exclusionPaths = @[ [UIBezierPath bezierPathWithRect:CGRectMake(80, 0, 30, 10)] ];  // lines one by one
   [t.layoutManager ensureLayoutForTextContainer:t.textContainer];
   CHECK(a->index == 3 && a->box == t.textContainer, "%lu", (unsigned long)a->index);
+  // Measuring other text on the way changes nothing for the pictures after it, and that text counts from its own start.
+  WidePicture *b = [WidePicture new], *inner = [WidePicture new];
+  b.image = inner.image = a.image;
+  [s appendAttributedString:[[NSAttributedString alloc] initWithString:@"\n"]];
+  [s appendAttributedString:[NSAttributedString attributedStringWithAttachment:b]];
+  a->meanwhile = ^{
+    UILabel *other = [UILabel new];
+    other.attributedText = [NSAttributedString attributedStringWithAttachment:inner];
+    [other sizeThatFits:CGSizeMake(50, 50)];
+    NSTextStorage *x = [[NSTextStorage alloc] initWithString:@"other text"];
+    NSLayoutManager *m = [NSLayoutManager new];
+    NSTextContainer *k = [[NSTextContainer alloc] initWithSize:CGSizeMake(40, 100)];
+    [m addTextContainer:k]; [x addLayoutManager:m]; [m ensureLayoutForTextContainer:k];
+  };
+  t.attributedText = s;
+  [t.layoutManager ensureLayoutForTextContainer:t.textContainer];
+  CHECK(a->index == 3 && b->index == 5 && b->box == t.textContainer && inner->index == 0 && !inner->box, "%lu %lu %lu", (unsigned long)a->index, (unsigned long)b->index, (unsigned long)inner->index);
 }
 static void TestRareNames(void) {
   UIMutableApplicationShortcutItem *m = [[UIMutableApplicationShortcutItem alloc] initWithType:@"new" localizedTitle:@"New"];
@@ -7812,6 +7871,8 @@ int main(int argc, char **argv) {
     TestSeparators(dir);
     TestRareNames();
     TestFontNames();
+    TestEmptyImage();
+    TestSymbolValues();
     TestOlderNames();
     TestSliding();
     TestWeeks();

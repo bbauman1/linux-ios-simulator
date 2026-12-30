@@ -721,7 +721,7 @@ class Generator:
             if outer != owner or "var" not in e["key.kind"]: continue
             try:
                 m = re.search(r"(?:let|var) ([\w`]+): ([^{]*)", text)
-                self.line(f"  public class var {m[1]}: {self.w.type(m[2]).swift} {{ {self.load(usr.split('@')[-1], self.w.type(m[2]))} }}")
+                self.line(f"  nonisolated public class var {m[1]}: {self.w.type(m[2]).swift} {{ {self.load(usr.split('@')[-1], self.w.type(m[2]))} }}")
             except Unsupported as x: self.skipped.append(f"{owner}.{e['key.name']}: {x}")
 
     def emit_inits(self, name, base, chain):
