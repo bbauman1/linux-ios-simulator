@@ -941,7 +941,14 @@ private:
         if (!own || !surface_->peekPixels(&from) || !own->peekPixels(&to)) return;
         if (SkIRect part = area; part.intersect(from.bounds())) {
             SkPixmap piece;
-            if (from.extractSubset(&piece, part)) piece.readPixels(to.info(), to.writable_addr(), to.rowBytes(), std::min(area.left() - part.left(), 0), std::min(area.top() - part.top(), 0));
+            if (from.extractSubset(&piece, part) && to.extractSubset(&to, part.makeOffset(-area.topLeft()))) {
+                constexpr int kRows = 64;
+                in_parallel((part.height() + kRows - 1) / kRows, [&](int i) {
+                    SkPixmap a, b;
+                    const SkIRect rows = SkIRect::MakeLTRB(0, i * kRows, part.width(), std::min(part.height(), (i + 1) * kRows));
+                    if (piece.extractSubset(&a, rows) && to.extractSubset(&b, rows)) a.readPixels(b);
+                });
+            }
         }
         FrameCanvas inside(own, false, false);
         inside.translate(-(float)area.left(), -(float)area.top());
@@ -953,8 +960,11 @@ private:
         if (!shaded) return;
         SkPaint paint = outer_.paint;
         paint.setImageFilter(nullptr);
-        c->setMatrix(SkM44());
-        c->drawImage(shaded, (float)where.x(), (float)where.y(), SkSamplingOptions(), &paint);
+        SkBitmap pixels;
+        pixels.installPixels(from);
+        const Reading here{c, c->getSaveCount(), &clips_, pixels}, *before = std::exchange(g_reading, &here);
+        draw_clipped(c, shaded.get(), where, &paint);
+        g_reading = before;
     }
     void end_layer(const SkM44 &matrix, bool backdrop) {
         removeAll();
