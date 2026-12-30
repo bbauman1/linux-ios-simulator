@@ -95,6 +95,11 @@ Each of these has a test in `tests/main.m`:
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
   - Missing: a floating search field above a tab bar, and the search field that a search tab opens
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view
+- `preferredTransition`, with the zoom of iOS 18 for pushed and presented pages, which can be pulled back into the view they came
+  from. Its motion is from memory of iOS, not measured, and `dimmingVisualEffect` is not shown
+- The "More" tab for a sixth page, tab groups, hidden tabs and `compactTabIdentifiers`. Tabs can't be rearranged, and there is no sidebar
+- `UIFindInteraction` with find and replace in text views, `UIPasteControl`, `UIFontPickerViewController` (with this machine's fonts)
+  and letters beside a collection view. The looks are from memory of iOS
 - `UISearchToken`, `UIInputViewController` as an app's own keyboard, `NSDataAsset`, `UIUpdateLink`, `UIStatusBarManager`,
   `UIPageControlProgress`, `UIImageReader`, unwinding through containers, and symbol effects on image views (in Swift, moving the
   whole symbol). The looks are guesses. Printing, dictionary, spelling and Pencil classes say that there is no such service

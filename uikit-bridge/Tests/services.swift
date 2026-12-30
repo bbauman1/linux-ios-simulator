@@ -93,6 +93,24 @@ final class Pager: NSObject, UIPageControlTimerProgressDelegate {
         check("no data", NSDataAsset(name: "nothing") == nil)
         check("rotor", UIAccessibilityCustomRotor(name: "Links") { _ in nil }.name == "Links")
         UIView.animate(withDuration: 0.1) { UIView.modifyAnimations(withRepeatCount: 2, autoreverses: true) { star.center.x += 5 } }
+
+        let options = UIViewController.Transition.ZoomOptions()
+        options.interactiveDismissShouldBegin = { $0.willBegin }
+        options.dimmingColor = .black
+        let big = UIViewController(), navigation = UINavigationController(rootViewController: UIViewController())
+        window.rootViewController = navigation
+        navigation.topViewController!.view.addSubview(star)
+        advance(0.1)
+        big.preferredTransition = .zoom(options: options) { context in context.zoomedViewController === big ? star : nil }
+        navigation.pushViewController(big, animated: true)
+        advance(1)
+        check("zoomed", big.view.window != nil && navigation.viewControllers.count == 2)
+        big.preferredTransition = .zoom { _ in nil }
+        navigation.popViewController(animated: true)
+        advance(1)
+        check("zoomed back", big.view.window == nil)
+        big.preferredTransition = .crossDissolve()
+        check("dissolves", big.modalTransitionStyle == .crossDissolve)
         print(failed == 0 ? "services: all passed" : "\(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }
