@@ -1,3 +1,49 @@
+diff --git a/arc.mm b/arc.mm
+index fbba14c..cf37a0d 100644
+--- a/arc.mm
++++ b/arc.mm
+@@ -702,7 +702,7 @@ using weak_ref_table = tsl::robin_pg_map<const void*,
+ 
+ weak_ref_table &weakRefs()
+ {
+-	static weak_ref_table w{128};
++	static weak_ref_table &w = *new weak_ref_table{128}; // Never freed: objects are still released while the program exits.
+ 	return w;
+ }
+ 
+@@ -873,7 +873,8 @@ extern "C" OBJC_PUBLIC id objc_storeWeak(id *addr, id obj)
+ 			return nil;
+ 		}
+ 	}
+-	else if (object_getRetainCount_np(obj) == 0)
++	// Only these have a reference count in front of them.
++	else if (objc_test_class_flag(cls, objc_class_flag_fast_arc) && object_getRetainCount_np(obj) == 0)
+ 	{
+ 		// If the object is being deallocated return nil.
+ 		*addr = nil;
+@@ -969,6 +970,13 @@ extern "C" OBJC_PUBLIC id objc_loadWeakRetained(id* addr)
+ 	else if (!objc_test_class_flag(cls, objc_class_flag_fast_arc))
+ 	{
+ 		obj = _objc_weak_load(obj);
++		// A class that counts its own references can say that it is too late.
++		static SEL retainWeak = sel_registerName("retainWeakReference");
++		if (obj != nil && class_respondsToSelector(cls, retainWeak))
++		{
++			IMP imp = class_getMethodImplementation(cls, retainWeak);
++			return reinterpret_cast<BOOL(*)(id, SEL)>(imp)(obj, retainWeak) ? obj : nil;
++		}
+ 	}
+ 	// _objc_weak_load() can return nil
+ 	if (obj == nil) { return nil; }
+@@ -1045,7 +1053,7 @@ extern "C" OBJC_PUBLIC id objc_initWeak(id *addr, id obj)
+ 		return obj;
+ 	}
+ 	// If the object is being deallocated return nil.
+-	if (object_getRetainCount_np(obj) == 0)
++	if (objc_test_class_flag(classForObject(obj), objc_class_flag_fast_arc) && object_getRetainCount_np(obj) == 0)
+ 	{
+ 		*addr = nil;
+ 		return nil;
 diff --git a/associate.m b/associate.m
 index 2b987f9..51467f8 100644
 --- a/associate.m
@@ -32,6 +78,27 @@ index 2b987f9..51467f8 100644
  }
  
  static struct reference_list* referenceListForObject(id object, BOOL create)
+diff --git a/builtin_classes.c b/builtin_classes.c
+index 56879ef..eab6a0d 100644
+--- a/builtin_classes.c
++++ b/builtin_classes.c
+@@ -56,14 +56,14 @@ OBJC_PUBLIC struct objc_class _OBJC_CLASS_ProtocolGCC = {
+ };
+ 
+ OBJC_PUBLIC struct objc_class _OBJC_CLASS___IncompleteProtocol = {
+-	.isa = &_OBJC_METACLASS_Protocol,
++	.isa = &_OBJC_METACLASS___IncompleteProtocol,
+ 	.super_class = &_OBJC_CLASS_Protocol,
+ 	.name = "__IncompleteProtocol",
+ 	.info = objc_class_flag_permanent_instances,
+ };
+ 
+ OBJC_PUBLIC struct objc_class _OBJC_CLASS_ProtocolGSv1 = {
+-	.isa = &_OBJC_METACLASS_Protocol,
++	.isa = &_OBJC_METACLASS_ProtocolGSv1,
+ 	.super_class = &_OBJC_CLASS_Protocol,
+ 	.name = "ProtocolGSv1",
+ 	.info = objc_class_flag_permanent_instances,
 diff --git a/class.h b/class.h
 index 081feab..cbc67e3 100644
 --- a/class.h
