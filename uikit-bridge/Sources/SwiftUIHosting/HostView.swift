@@ -224,7 +224,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             if let id = node.accessibility?.identifier, let view = embedded[id] {
                 found.insert(id)
                 if view.superview !== self { addSubview(view) }
-                if view.frame != frame { view.frame = frame }
+                if view.frame != frame { _simPlace(view, frame) }
                 view.alpha = opacity
             }
             for child in node.children { visit(child, frame.origin, opacity) }

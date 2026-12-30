@@ -358,6 +358,16 @@ so_ref so_cgcontext_sr(void *c) { return SIMContext(c); }
 @end
 void so_each_frame(void (*f)(void)) { SOFrameClient *c = [SOFrameClient new]; c->frame = f; SIMAddFrameClient(c); }
 void so_host_device(double w, double h, double s, double top, double bottom) { SIMHostSetDevice((SIMDevice){w, h, s, {top, 0, bottom, 0}}); }
+@protocol SOSafeArea - (void)simSafeAreaChanged; @end
+void so_safe_area_changed(void *view) { [(id<SOSafeArea>)view simSafeAreaChanged]; }
+// What UIKit asks when a view controller inside SwiftUI wants to be dismissed. `f` says whether SwiftUI had something to close.
+void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *)) {
+  SOBox *box = [[SOBox new] autorelease];
+  box->context = context; box->free = release;
+  static char kBox;  // the block runtime here does not keep captured objects without ARC
+  objc_setAssociatedObject((id)controller, &kBox, box, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  objc_setAssociatedObject((id)controller, sel_registerName("simDismissOutside"), ^BOOL { return f(box->context); }, OBJC_ASSOCIATION_COPY_NONATOMIC);
+}
 void so_launch_with(void *d, void (*f)(void)) { SIMHostLaunchWith((__bridge id)d, ^{ f(); }); }
 extern int SOPlayFlow(NSString *delegate);
 int so_application_main(int argc, char **argv, const char *principal, const char *delegate) {

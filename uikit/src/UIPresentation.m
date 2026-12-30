@@ -788,6 +788,12 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
 - (void)dismissViewControllerAnimated:(BOOL)a completion:(void (^)(void))done {
   // Whoever presents something dismisses that; otherwise ask to be dismissed.
   UIViewController *root = self.simRoot;
+  // Inside SwiftUI, a sheet that SwiftUI presented is what goes away
+  if (!root.simPresentation)
+    for (UIViewController *c = self; c; c = c.parentViewController) {
+      BOOL (^outside)(void) = objc_getAssociatedObject(c, sel_registerName("simDismissOutside"));
+      if (outside && outside()) { if (done) dispatch_async(dispatch_get_main_queue(), done); return; }
+    }
   if (!root.simPresentation) root = root.simPresenter;
   SIMPresentation *p = root.simPresentation;
   if (!p) return;
