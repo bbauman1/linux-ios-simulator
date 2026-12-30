@@ -84,6 +84,7 @@ static const CGFloat kSpeed = 32, kGrow = 1.15;  // as in UITabBar's lens
 - (void)setCenter:(CGPoint)c { [super setCenter:c]; [self simStart]; }
 - (void)setBounds:(CGRect)b { [super setBounds:b]; [self simStart]; }
 - (void)setFrame:(CGRect)f { [super setFrame:f]; [self simStart]; }
+- (void)setTransform:(CGAffineTransform)t { [super setTransform:t]; [self simStart]; }
 - (void)layoutSubviews { [super layoutSubviews]; [self simPlace]; }
 - (void)didMoveToWindow { [super didMoveToWindow]; if (self.window) [self simStart]; else { [self simStop]; _lift = (Spring){_up, 0}; [self simFinish]; } }
 - (void)simStop { [_link invalidate]; _link = nil; }
@@ -121,7 +122,9 @@ static const CGFloat kSpeed = 32, kGrow = 1.15;  // as in UITabBar's lens
     self->_clip.layer.cornerRadius = MIN(b.size.width, b.size.height) / 2;
     self->_still.bounds = CGRectMake(at.x, at.y, 0, 0);  // the lens's middle, in the bar
     self->_still.center = CGPointMake(b.size.width / 2, b.size.height / 2);
-    self->_still.transform = CGAffineTransformMakeScale(g, g);
+    // The app may also stretch the lens while it moves. That changes its shape, but not what it shows.
+    CGAffineTransform t = now.affineTransform;
+    self->_still.transform = CGAffineTransformConcat(CGAffineTransformMakeScale(g, g), fabs(t.a * t.d - t.b * t.c) > 1e-4 ? CGAffineTransformInvert(CGAffineTransformMake(t.a, t.b, t.c, t.d, 0, 0)) : CGAffineTransformIdentity);
     self->_glass.alpha = clear;
     self->_glass.hidden = clear <= 0;
     self->_resting.alpha = 1 - clear;
