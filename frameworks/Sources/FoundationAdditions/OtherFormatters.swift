@@ -13,7 +13,7 @@ open class ListFormatter: Formatter, @unchecked Sendable {
 }
 
 /// ICU's name for a unit, such as "meter-per-second".
-private func icuName(_ unit: Unit) -> String? {
+func icuName(_ unit: Unit) -> String? {
   let names: [String: String] = switch unit {
   case is UnitLength: ["Mm": "megameter", "km": "kilometer", "hm": "hectometer", "dam": "decameter", "m": "meter", "dm": "decimeter", "cm": "centimeter", "mm": "millimeter",
     "µm": "micrometer", "nm": "nanometer", "pm": "picometer", "in": "inch", "ft": "foot", "yd": "yard", "mi": "mile", "smi": "mile-scandinavian", "ly": "light-year",
@@ -82,7 +82,7 @@ open class MeasurementFormatter: Formatter, @unchecked Sendable {
     return locale.number(value, "unit/\(name) \(width) \(digits)")
   }
   /// The unit that people in the locale use. Without `naturalScale` that is one per kind, however small the number gets.
-  private static func preferred(_ unit: Dimension, _ value: Double, _ locale: Locale, natural: Bool) -> Dimension? {
+  static func preferred(_ unit: Dimension, _ value: Double, _ locale: Locale, natural: Bool) -> Dimension? {
     let us = locale.measurementSystem == .us, uk = locale.measurementSystem == .uk
     /// The first unit in which the number is not too small.
     func scaled(_ units: [(Dimension, Double)]) -> Dimension? {

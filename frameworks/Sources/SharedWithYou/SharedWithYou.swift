@@ -47,6 +47,8 @@ open class SWHighlightCenter: NSObject, @unchecked Sendable {
   open func getHighlightFor(_ a: URL, completionHandler: @escaping (SWHighlight?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func postNotice(for a: any SWHighlightEvent) {  }
   open func clearNotices(for a: SWCollaborationHighlight) {  }
+  open func getCollaborationHighlight(for a: URL) async throws -> SWCollaborationHighlight { try await withCheckedThrowingContinuation { (done: CheckedContinuation<SWCollaborationHighlight, any Error>) in getCollaborationHighlight(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func getHighlightFor(_ a: URL) async throws -> SWHighlight { try await withCheckedThrowingContinuation { (done: CheckedContinuation<SWHighlight, any Error>) in getHighlightFor(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 public protocol SWHighlightCenterDelegate: NSObjectProtocol {
   func highlightCenterHighlightsDidChange(_ a: SWHighlightCenter)
@@ -126,6 +128,7 @@ open class SWCollaborationBarButtonItem: NSObject, @unchecked Sendable {
   open var pendingAccessRequestsCount: Int = 0
   public convenience init(itemProvider: NSItemProvider) { self.init() }
   open func dismissPopover(animated: Bool, completion: (() -> Void)? = nil) { completion?() }
+  open func dismissPopover(animated: Bool) async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in dismissPopover(animated: animated, completion: { done.resume(returning: ()) }) } }
 }
 open class SWCollaborationToolbarItem: NSObject, @unchecked Sendable {
   open var manageButtonTitle: String = ""
@@ -135,6 +138,7 @@ open class SWCollaborationToolbarItem: NSObject, @unchecked Sendable {
   open var pendingAccessRequestsCount: Int = 0
   public convenience init(itemProvider: NSItemProvider) { self.init() }
   open func dismissPopover(animated: Bool, completion: (() -> Void)? = nil) { completion?() }
+  open func dismissPopover(animated: Bool) async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in dismissPopover(animated: animated, completion: { done.resume(returning: ()) }) } }
 }
 open class SWCollaborationHighlight: NSObject, @unchecked Sendable {
   open var collaborationIdentifier: String = ""
