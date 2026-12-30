@@ -53,14 +53,14 @@ open class CIFilter: NSObject, NSCopying, @unchecked Sendable {
   func set(_ value: Any?, _ key: String) { setValue(value, forKey: key) }
 }
 
-private func brightness(_ v: SIMD4<Float>) -> Float { 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z }
-private func rgb(_ v: SIMD4<Float>, _ change: (Float) -> Float) -> SIMD4<Float> { .init(change(v.x), change(v.y), change(v.z), v.w) }
-private func mix(_ a: SIMD4<Float>, _ b: SIMD4<Float>, _ t: Float) -> SIMD4<Float> { a + (b - a) * t }
-private func onColor(_ defaults: [String: Any] = [:], _ make: @escaping (CIFilter) -> (SIMD4<Float>) -> SIMD4<Float>) -> Recipe { Recipe(defaults) { f in f.image()?.mapped(make(f)) } }
-private func keepAlpha(_ v: SIMD4<Float>, _ w: Float) -> SIMD4<Float> { var v = v; v.w = w; return v }
+func brightness(_ v: SIMD4<Float>) -> Float { 0.2126 * v.x + 0.7152 * v.y + 0.0722 * v.z }
+func rgb(_ v: SIMD4<Float>, _ change: (Float) -> Float) -> SIMD4<Float> { .init(change(v.x), change(v.y), change(v.z), v.w) }
+func mix(_ a: SIMD4<Float>, _ b: SIMD4<Float>, _ t: Float) -> SIMD4<Float> { a + (b - a) * t }
+func onColor(_ defaults: [String: Any] = [:], _ make: @escaping (CIFilter) -> (SIMD4<Float>) -> SIMD4<Float>) -> Recipe { Recipe(defaults) { f in f.image()?.mapped(make(f)) } }
+func keepAlpha(_ v: SIMD4<Float>, _ w: Float) -> SIMD4<Float> { var v = v; v.w = w; return v }
 
 /// Blending as the PDF standard has it: `mix` gets the plain colors, below and above.
-private func blend(_ mix: @escaping (Float, Float) -> Float) -> Recipe {
+func blend(_ mix: @escaping (Float, Float) -> Float) -> Recipe {
   Recipe(images: [kCIInputImageKey, kCIInputBackgroundImageKey]) { f in
     guard let top = f.image() else { return nil }
     guard let below = f.image(kCIInputBackgroundImageKey) else { return top }
@@ -73,13 +73,13 @@ private func blend(_ mix: @escaping (Float, Float) -> Float) -> Recipe {
     }
   }
 }
-private func composite(_ mix: @escaping (SIMD4<Float>, SIMD4<Float>) -> SIMD4<Float>) -> Recipe {
+func composite(_ mix: @escaping (SIMD4<Float>, SIMD4<Float>) -> SIMD4<Float>) -> Recipe {
   Recipe(images: [kCIInputImageKey, kCIInputBackgroundImageKey]) { f in
     guard let top = f.image() else { return nil }
     return f.image(kCIInputBackgroundImageKey).map { top.blended(with: $0, mix) }
   }
 }
-private func blendWithMask(_ share: @escaping (SIMD4<Float>) -> Float) -> Recipe {
+func blendWithMask(_ share: @escaping (SIMD4<Float>) -> Float) -> Recipe {
   Recipe(images: [kCIInputImageKey, kCIInputBackgroundImageKey, kCIInputMaskImageKey]) { f in
     guard let top = f.image() else { return nil }
     let below = f.image(kCIInputBackgroundImageKey) ?? .empty(), mask = f.image(kCIInputMaskImageKey) ?? .empty()
@@ -103,11 +103,11 @@ private func photo(saturation: Float, contrast: Float, lift: Float, tint: SIMD3<
     return out
   } }
 }
-private func gradient(_ f: CIFilter, _ place: @escaping (Float, Float) -> Float) -> CIImage {
+func gradient(_ f: CIFilter, _ place: @escaping (Float, Float) -> Float) -> CIImage {
   let from = f.color("inputColor0").premultiplied, to = f.color("inputColor1").premultiplied
   return CIImage(.infinite) { Pixels($0) { x, y in mix(from, to, min(max(place(Float(x) + 0.5, Float(y) + 0.5), 0), 1)) } }
 }
-private func neighbours(_ f: CIFilter, _ radius: Int, _ pick: @escaping (SIMD4<Float>, SIMD4<Float>) -> SIMD4<Float>) -> CIImage? {
+func neighbours(_ f: CIFilter, _ radius: Int, _ pick: @escaping (SIMD4<Float>, SIMD4<Float>) -> SIMD4<Float>) -> CIImage? {
   guard let image = f.image() else { return nil }
   let render = image.render
   return CIImage(image.extent.insetBy(dx: -CGFloat(radius), dy: -CGFloat(radius))) { area in
@@ -345,10 +345,11 @@ let recipes: [String: Recipe] = {
       return x > 0 && y > 0 && x <= n && y <= n && code[n - y][x - 1] ? black : white
     } }
   }
+  addDistortions(&all); addTiles(&all); addColors(&all); addEffects(&all); addMeasures(&all); addGenerators(&all); addTransitions(&all)
   return all
 }()
 
-private func lab(_ v: SIMD4<Float>) -> SIMD3<Float> {
+func lab(_ v: SIMD4<Float>) -> SIMD3<Float> {
   func f(_ t: Float) -> Float { t > 216 / 24389 ? cbrtf(t) : (24389 / 27 * t + 16) / 116 }
   let x = f((0.4124564 * v.x + 0.3575761 * v.y + 0.1804375 * v.z) / 0.95047), y = f(0.2126729 * v.x + 0.7151522 * v.y + 0.0721750 * v.z), z = f((0.0193339 * v.x + 0.1191920 * v.y + 0.9503041 * v.z) / 1.08883)
   return .init(116 * y - 16, 500 * (x - y), 200 * (y - z))

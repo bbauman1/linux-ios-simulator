@@ -17,8 +17,9 @@ one() {
   [ "$1" != SpriteKitTests ] || python3 Tests/OnUIKit/make-scene.py "$dir/Small.sks" || return 1
   [ "$1" != SceneKitTests ] || python3 Tests/OnUIKit/make-3d-scene.py "$dir/Small.scn" || return 1
   export HOME=$dir/home CFFIXED_USER_HOME=$dir/home; "$dir/test" || return 1
-  [ "$1" != SignInAndMediaTests ] || SIM_APPLE_ID=001.test SIM_MUSIC=authorized "$dir/test"
-  [ "$1" != NFCTests ] || SIM_NFC=https://example.com/tag "$dir/test"
+  [ "$1" != SignInAndMediaTests ] || SIM_APPLE_ID=001.test SIM_MUSIC=authorized "$dir/test" || return 1
+  [ "$1" != NFCTests ] || SIM_NFC=https://example.com/tag "$dir/test" || return 1
+  [ "$1" != VPNTests ] || SIM_VPN=connect "$dir/test" || return 1
 }
 export -f one
 names=("$@"); [ $# -gt 0 ] || names=($(cd Tests/OnUIKit && ls *.swift | sed 's/\.swift$//'))
