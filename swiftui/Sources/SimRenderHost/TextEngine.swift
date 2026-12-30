@@ -43,6 +43,7 @@ final class RenderTextEngine: TextEngine {
         sr_release(UnsafeMutableRawPointer(layout))
         return new
     }
+    /// Only in texts of two lines: one of three kept its lone word on iOS 18.0 and 27.2 (page text-renderer of test app 18).
     /// A single word on the last line of a paragraph takes the word before it along, unless the line above gets much shorter
     /// than the last one. The limit lies between 57% and 59% of its width on iOS.
     private func pushingWordsDown(_ text: ResolvedText, _ layout: OpaquePointer) -> ResolvedText? {
