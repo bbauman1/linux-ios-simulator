@@ -1,6 +1,14 @@
 {
  "waiting": [
   {
+   "pr": 1000017,
+   "branch": "viewer/same-picture",
+   "sha": "6f7314a7588d92f25b93a4c631090583b424bc6d",
+   "title": "Keep the newest picture when an app draws the same one again",
+   "body": "Since PR 505 an app leaves its pictures in shared memory, in three places that take turns, and a place counts as empty while the app draws in it. A picture that looked the same as the last one wasn't announced, and its place stayed empty. After three such pictures no place was left with a picture, so a screenshot or a new page of the viewer showed black, or an older screen.\n\nA repeated picture now takes over the number of the one it equals. The new test fails without the fix, with a black screenshot.",
+   "since": 1798664691.9737957
+  },
+  {
    "pr": 506,
    "branch": "swiftui/merge",
    "sha": "e2cabba80756259e44524d66b6cda2c8e047a029",
@@ -111,14 +119,6 @@
    "title": "A camera that shows a picture or a video, for testing camera apps",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nCamera apps can now be tested, which Apple's simulator can't do at all.\n\n`SIM_CAMERA=/path/to/file` names a picture or a video. A back and a front camera then see it, a video over and over. Without it nothing changes: apps find no camera, as in Apple's simulator.\n\nWhat works with it:\n- `AVCaptureVideoPreviewLayer`, with its gravity, the mirrored front camera and the conversion of points\n- frames from `AVCaptureVideoDataOutput` at 30 a second in the format and size that the app asks for, turned and mirrored by the connection\n- sound from `AVCaptureAudioDataOutput` (silence, or the file in `SIM_MICROPHONE`)\n- photos, whose files carry the orientation\n- movies, with sound; their frames lie as the sensor does and the track's `preferredTransform` turns them, as on a phone\n- the motion sensors, which camera apps ask which way is up\n- QR codes and barcodes (EAN-13, EAN-8, UPC-E, Code 128, Code 39, Interleaved 2 of 5) through `AVCaptureMetadataOutput`\n- VisionKit's `DataScannerViewController` for codes: outlines, taps, zoom, photos, `recognizedItems`\n- zoom\n- turning the phone: `tapsim rotate` turns the sensor too, and `AVCaptureDevice.RotationCoordinator` says by how much\n- the settings of newer camera apps: photo sizes, quality, readiness, several photos at once, exposure, focus and white balance. They are kept and given back, without changing the picture.\n\nWith `SIM_CAMERA` set, files that use a camera are built as for a device (`--has-camera`), because many apps leave theirs out with `#if targetEnvironment(simulator)`. An unmodified CodeScanner (MIT) reads a QR code this way.\n\n`VNDetectBarcodesRequest` reads the same barcodes in any picture. Checked against pictures made by another program (zxing-cpp), turned and blurred: all 59 read right, UPC-E in its short form.\n\nAlso new: `CIImage(bitmapData:bytesPerRow:size:format:colorSpace:)`, `AVCaptureEventInteraction`, `onCameraCaptureEvent` and the controls beside the camera button as names, and `UIToolbar`'s older background and shadow pictures.\n\n`SIM_MOTION=x,y,z` gives apps an accelerometer, a gyroscope and device motion without a camera too. The numbers say which way is down, and they can stand in a file that is read again when it changes, so an app can be tilted while it runs.\n\nGaps in UIKit, found with the photo picker YPImagePicker (MIT), whose library, camera, video, trim and filter pages now work:\n- Apps without scenes in their Info.plist have one `UIWindowScene` all the same, and their windows belong to it. The app delegate still hears of the launch and of becoming active.\n- Pages start below navigation bars, toolbars and tab bars with `isTranslucent = false`. `extendedLayoutIncludesOpaqueBars` and `edgesForExtendedLayout` count. Checked in 277 combinations against Apple's iOS 18.0: 229 give the same numbers. Of the others, 44 are large titles in lists that code scrolls, which are still open.\n- Scroll views whose constraints name only the left and top edge of the content keep the `contentSize` that the app set. It was 0 before, so a pager jumped back to its first page at any touch.\n\nThe film stands for what an upright phone sees. As on a phone, frames come as the sensor sees them, on its side, until an app sets `videoOrientation` or `videoRotationAngle`.\n\nNot there: Aztec, PDF417 and Data Matrix codes, text recognition, faces, depth, Live Photos, two cameras at once, photos in HEIC (they come as JPEG).\n\nNew tests: `camera.swift`, `scanner.swift` and `sceneless.swift` in `uikit-bridge/Tests`, `BarcodeTests.swift` and `MotionTests.swift` in `frameworks/Tests`, solid bars and the scroll view in `uikit/tests`. Written from Apple's documentation; there is no camera in Apple's simulator to compare with.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798664618.869273
-  },
-  {
-   "pr": 1000017,
-   "branch": "viewer/same-picture",
-   "sha": "6f7314a7588d92f25b93a4c631090583b424bc6d",
-   "title": "Keep the newest picture when an app draws the same one again",
-   "body": "Since PR 505 an app leaves its pictures in shared memory, in three places that take turns, and a place counts as empty while the app draws in it. A picture that looked the same as the last one wasn't announced, and its place stayed empty. After three such pictures no place was left with a picture, so a screenshot or a new page of the viewer showed black, or an older screen.\n\nA repeated picture now takes over the number of the one it equals. The new test fails without the fix, with a black screenshot.",
-   "since": 1798664691.9737957
   }
  ],
  "refused": {
