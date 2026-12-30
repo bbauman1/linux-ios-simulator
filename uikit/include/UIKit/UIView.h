@@ -153,6 +153,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 /// How long the animation block that is running takes, or 0.
 @property(class, nonatomic, readonly) NSTimeInterval inheritedAnimationDuration;
 + (void)setAnimationsEnabled:(BOOL)enabled;
+/// Inside an animation block: plays these changes a number of times. The outer block completes after them.
++ (void)modifyAnimationsWithRepeatCount:(CGFloat)count autoreverses:(BOOL)autoreverses animations:(void (NS_NOESCAPE ^)(void))animations;
 + (void)performWithoutAnimation:(void (NS_NOESCAPE ^)(void))actions;
 + (void)animateWithDuration:(NSTimeInterval)duration animations:(void (^)(void))animations;
 + (void)animateWithDuration:(NSTimeInterval)duration animations:(void (^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;

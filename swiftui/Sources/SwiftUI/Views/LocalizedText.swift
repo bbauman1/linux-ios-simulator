@@ -81,6 +81,12 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
                 }
             }
         }
+        #if canImport(FoundationAdditions)
+        text = _Inflection.resolve(text, locale: env.locale) { character in
+            guard let index = character.unicodeScalars.first.map({ Int($0.value) - 0xF0000 }), used.indices.contains(index), case .string(let string) = used[index] else { return nil }
+            return string
+        }
+        #endif
         var pieces: [Piece] = []
         for (part, marks) in Self.marked(text, env) {
             var plain = ""

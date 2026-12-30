@@ -12,6 +12,9 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g;
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch;
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other;
+/// Asked each time a gesture would begin: whether it waits until the other one has failed.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRequireFailureOfGestureRecognizer:(UIGestureRecognizer *)other;
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)other;
 @end
 @interface UIGestureRecognizer : NSObject
 - (instancetype)initWithTarget:(nullable id)target action:(nullable SEL)action NS_DESIGNATED_INITIALIZER;
@@ -29,6 +32,10 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 @property(nullable, nonatomic, copy) NSString *name;
 @property(nonatomic, readonly) NSUInteger numberOfTouches;
 - (void)requireGestureRecognizerToFail:(UIGestureRecognizer *)other;
+/// For subclasses to override.
+- (BOOL)shouldRequireFailureOfGestureRecognizer:(UIGestureRecognizer *)other;
+- (BOOL)shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)other;
+- (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)other;
 - (CGPoint)locationInView:(nullable UIView *)view;
 - (CGPoint)locationOfTouch:(NSUInteger)index inView:(nullable UIView *)view;
 // For subclasses.

@@ -39,6 +39,7 @@ extern CGTextDrawingMode SIMTextMode(CGContextRef _Nonnull c);
 @property(nonatomic) double duration, delay;
 @property(nonatomic) double c1x, c1y, c2x, c2y;
 @property(nonatomic) BOOL spring, beginFromCurrentState, repeats, autoreverses, allowsUserInteraction;
+@property(nonatomic) double repeatCount;  // 0 is once
 @property(nonatomic) double stiffness, damping, initialVelocity;
 @property(nonatomic) NSInteger pending;  // running animations, plus one while the block runs
 @property(nonatomic) BOOL allFinished;

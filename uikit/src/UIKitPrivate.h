@@ -496,3 +496,11 @@ extern void SIMApplyAppearance(id object, UIResponder *container);
 @interface UIViewController (SIMTraits)
 - (void)simUpdateTraits;
 @end
+// The letters down the side of a plain table or of a collection view.
+static const CGFloat kIndexWidth = 15;
+@interface UITableViewIndex : UIControl
+@property(nonatomic, copy) NSArray<NSString *> *titles;
+@property(nonatomic, copy) void (^picked)(NSInteger index);
+@property(nonatomic, strong) UIColor *rest, *touched;
+- (void)remake;
+@end

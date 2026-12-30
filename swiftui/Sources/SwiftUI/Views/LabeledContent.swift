@@ -23,6 +23,7 @@ public enum SubmitLabel: Hashable, Sendable { case done, go, send, join, route, 
 public enum TextInputAutocapitalization: Hashable, Sendable { case never, words, sentences, characters }
 extension View {
     public func autocorrectionDisabled(_ disable: Bool = true) -> some View { self }
+    public func disableAutocorrection(_ disable: Bool?) -> some View { self }
     public func textInputAutocapitalization(_ value: TextInputAutocapitalization?) -> some View { environment(\.autocapitalization, value ?? .sentences) }
     public func submitLabel(_ label: SubmitLabel) -> some View { environment(\.submitLabel, label) }
     /// For `keyboardType`, which takes a UIKit type.
