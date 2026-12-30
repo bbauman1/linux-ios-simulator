@@ -245,11 +245,11 @@ function place(box, [x, y, w, h]) {
   box.style.height = `${h / height * 100}%`;
 }
 
-const agentFingers = [$("finger")];
+const agentFingers = [document.querySelector(".finger")];
 function showAgentTouch({ phase, touchId, x, y }) {
   // A pinch has a second finger.
-  const finger = agentFingers[touchId] ??= $("finger").parentElement.appendChild($("finger").cloneNode());
-  finger.removeAttribute("id");
+  const first = agentFingers[0];
+  const finger = agentFingers[touchId] ??= first.parentElement.appendChild(first.cloneNode());
   clearTimeout(finger.timer);
   place(finger, [x, y]);
   finger.hidden = false;
