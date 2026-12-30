@@ -255,8 +255,9 @@ extension View {
     @_disfavoredOverload
     nonisolated public func background<V: View>(_ background: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: background, alignment: alignment, isBehind: true) }
     nonisolated public func background(ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View { background(BackgroundStyle(), ignoresSafeAreaEdges: edges) }
+    // Inside `containerShape` it takes that shape, which Apple's sample apps rely on. Elsewhere it is a rectangle.
     nonisolated public func background<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
-        DecorationView(content: self, decoration: StyledShape(shape: Rectangle(), style: style, fill: FillStyle()), alignment: .center, isBehind: true, ignoredEdges: edges)
+        DecorationView(content: self, decoration: StyledShape(shape: ContainerRelativeShape(), style: style, fill: FillStyle()), alignment: .center, isBehind: true, ignoredEdges: edges)
     }
     nonisolated public func background<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
         DecorationView(content: self, decoration: StyledShape(shape: shape, style: style, fill: fillStyle), alignment: .center, isBehind: true)
@@ -266,7 +267,7 @@ extension View {
     @_disfavoredOverload
     nonisolated public func overlay<V: View>(_ overlay: V, alignment: Alignment = .center) -> some View { DecorationView(content: self, decoration: overlay, alignment: alignment, isBehind: false) }
     nonisolated public func overlay<S: ShapeStyle>(_ style: S, ignoresSafeAreaEdges edges: Edge.Set = .all) -> some View {
-        DecorationView(content: self, decoration: StyledShape(shape: Rectangle(), style: style, fill: FillStyle()), alignment: .center, isBehind: false, ignoredEdges: edges)
+        DecorationView(content: self, decoration: StyledShape(shape: ContainerRelativeShape(), style: style, fill: FillStyle()), alignment: .center, isBehind: false, ignoredEdges: edges)
     }
     nonisolated public func overlay<S: ShapeStyle, T: Shape>(_ style: S, in shape: T, fillStyle: FillStyle = FillStyle()) -> some View {
         DecorationView(content: self, decoration: StyledShape(shape: shape, style: style, fill: fillStyle), alignment: .center, isBehind: false)

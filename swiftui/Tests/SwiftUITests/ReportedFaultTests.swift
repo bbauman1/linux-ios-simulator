@@ -100,4 +100,15 @@ import Testing
         let h = host(200, 100, Rectangle().fill(Gradient(colors: [.red, .blue])).clipShape(.containerRelative).accessibilityElement().accessibilityLabel("bar").frame(height: 20).scenePadding(.horizontal))
         #expect(h.element(label: "bar")?.frame == [16, 40, 168, 20])
     }
+    @Test func transitionsOfEitherKindCombine() {
+        let old: AnyTransition = .scale(scale: 0.5, anchor: .top).combined(with: .opacity)
+        #expect(AnyTransition(.scale(0.5, anchor: .top).combined(with: .opacity)).value == old.value)
+        #expect(AnyTransition(AsymmetricTransition(insertion: .move(edge: .top), removal: .opacity)).value == AnyTransition.asymmetric(insertion: .move(edge: .top), removal: .opacity).value)
+        // Every form that apps write has one meaning.
+        _ = VStack {
+            Text("a").transition(.opacity); Text("b").transition(.scale(0.5).combined(with: .opacity)); Text("c").transition(.move(edge: .top).combined(with: .opacity))
+            Text("d").transition(.blurReplace); Text("e").transition(.scale); Text("f").transition(.asymmetric(insertion: .push(from: .top), removal: .slide)); Text("g").transition(.opacity.animation(.easeIn))
+            Text("h").transition(.scale(scale: 0.5).combined(with: .opacity).animation(.default)); Text("i").transition(.blurReplace(.upUp)); Text("j").transition(.identity)
+        }
+    }
 }
