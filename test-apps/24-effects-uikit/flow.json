@@ -1,0 +1,114 @@
+{
+  "scenarios": [
+    {
+      "args": [
+        "-page",
+        "once"
+      ],
+      "steps": [
+        {
+          "shot": "once-start"
+        },
+        {
+          "record": "once"
+        },
+        {
+          "tap": "play"
+        },
+        {
+          "wait": 3
+        },
+        {
+          "stopRecord": true
+        }
+      ]
+    },
+    {
+      "args": [
+        "-page",
+        "loop"
+      ],
+      "steps": [
+        {
+          "shot": "loop-start"
+        },
+        {
+          "record": "loop"
+        },
+        {
+          "tap": "play"
+        },
+        {
+          "wait": 7
+        },
+        {
+          "tap": "play"
+        },
+        {
+          "wait": 2
+        },
+        {
+          "stopRecord": true
+        }
+      ]
+    },
+    {
+      "args": [
+        "-page",
+        "change"
+      ],
+      "steps": [
+        {
+          "shot": "change-start"
+        },
+        {
+          "record": "change"
+        },
+        {
+          "tap": "play"
+        },
+        {
+          "wait": 2
+        },
+        {
+          "tap": "play"
+        },
+        {
+          "wait": 2
+        },
+        {
+          "stopRecord": true
+        }
+      ]
+    },
+    {
+      "args": [
+        "-page",
+        "draw"
+      ],
+      "steps": [
+        {
+          "shot": "draw-start"
+        },
+        {
+          "record": "draw"
+        },
+        {
+          "tap": "play"
+        },
+        {
+          "wait": 3
+        },
+        {
+          "tap": "play"
+        },
+        {
+          "wait": 2
+        },
+        {
+          "stopRecord": true
+        }
+      ]
+    }
+  ]
+}
