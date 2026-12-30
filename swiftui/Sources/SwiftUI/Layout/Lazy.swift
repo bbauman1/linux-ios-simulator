@@ -37,6 +37,8 @@ extension View {
     func lazyCells(source: LayoutItem? = nil) -> some View { modifyItems { LazyCellItem($0, id: $1, env: $2, source: source) }.environment(\.appearsWhenDrawn, true) }
 }
 @MainActor protocol DrawnNode: AnyObject {
+    /// Whether it stays on hidden tabs and covered screens.
+    var ignoresHiding: Bool { get }
     func appear()
     /// Returns whether it had appeared.
     @discardableResult func leave() -> Bool

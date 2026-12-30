@@ -265,6 +265,7 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 - (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
 - (UIWindowSceneGeometry *)effectiveGeometry { return [UIWindowSceneGeometry new]; }
 - (UITraitCollection *)traitCollection { return self.screen.traitCollection; }
+- (id<UICoordinateSpace>)coordinateSpace { return self.screen.coordinateSpace; }
 - (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)p errorHandler:(void (^)(NSError *))failed {
   if (![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]]) return;
   UIInterfaceOrientationMask m = ((UIWindowSceneGeometryPreferencesIOS *)p).interfaceOrientations;

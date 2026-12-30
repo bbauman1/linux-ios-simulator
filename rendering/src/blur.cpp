@@ -132,8 +132,8 @@ public:
         at.resize(n), t.resize(n);
         for (int x = 0; x < n; x++) spot(left + x, left_, x_.cell, w_, at[x], t[x]);
     }
-    // Row y, one channel after the other
-    void row(int y, int n, const std::vector<int> &at, const std::vector<float> &t, std::vector<float> &between, float *out) const {
+    // Row y, one channel after the other: `n` pixels from the one at `first` in `at` and `t`
+    void row(int y, int first, int n, const std::vector<int> &at, const std::vector<float> &t, std::vector<float> &between, float *out) const {
         int cy;
         float ty;
         spot(y, top_, y_.cell, h_, cy, ty);
@@ -143,7 +143,7 @@ public:
             std::fill(between.begin(), between.end(), 0.f);
             add_scaled(between.data(), a, 1 - ty, w_);
             add_scaled(between.data(), a + w_, ty, w_);
-            widen_row(out + k * n, n, between.data(), at.data(), t.data());
+            widen_row(out + k * n, n, between.data(), at.data() + first, t.data() + first);
         }
     }
 
@@ -196,15 +196,34 @@ bool put_together(const SkBitmap &in, SkIPoint at, const Mapped &m, const Blurre
     const int left = std::max(r.left(), source.left()), right = std::min(r.right(), source.right());
     for (int y = 0; y < r.height(); y++) {
         uint32_t *to = out.getAddr32(0, y);
-        if (soft.empty()) std::fill_n(to, w, 0u);
-        else {
-            soft.row(from.top() + y, w, columns, t, between, values.data());
-            if (shade) write_shadow(to, values.data(), color.data(), w);
-            else write_blurred(to, values.data(), w);
-        }
         const int line = r.top() + y;
-        if (shade && line >= source.top() && line < source.bottom() && left < right)
-            write_over(to + left - r.left(), in.getAddr32(left - source.left(), line - source.top()), right - left);
+        const bool covered = shade && line >= source.top() && line < source.bottom() && left < right;
+        const uint32_t *over = covered ? in.getAddr32(left - source.left(), line - source.top()) : nullptr;
+        // Under solid pixels, the shadow doesn't matter. Most often they are one piece in the middle.
+        int a = 0, b = covered ? right - left : 0;
+        while (a < b && over[a] >> 24 != 255) a++;
+        while (b > a && over[b - 1] >> 24 != 255) b--;
+        uint32_t all = ~0u;
+        for (int x = a; x < b; x++) all &= over[x];
+        if (a == b || all >> 24 != 255) a = b = 0;
+        const int first = left - r.left() + a, last = left - r.left() + b;
+        auto under = [&](int from_x, int n) {
+            if (n <= 0) return;
+            if (soft.empty()) { std::fill_n(to + from_x, n, 0u); return; }
+            soft.row(from.top() + y, from_x, n, columns, t, between, values.data());
+            if (shade) write_shadow(to + from_x, values.data(), color.data(), n);
+            else write_blurred(to + from_x, values.data(), n);
+        };
+        if (a == b) {
+            under(0, w);
+            if (covered) write_over(to + left - r.left(), over, right - left);
+        } else {
+            under(0, first);
+            under(last, w - last);
+            std::copy(over + a, over + b, to + first);
+            write_over(to + left - r.left(), over, a);
+            write_over(to + last, over + b, right - left - b);
+        }
     }
     out.setImmutable();
     *result = out;
