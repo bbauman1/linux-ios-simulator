@@ -300,7 +300,9 @@ static const CGFloat kListStep = 36, kListGap = 25;
       && ![d respondsToSelector:@selector(layoutManager:lineSpacingAfterGlyphAtIndex:withProposedLineFragmentRect:)]
       && ![d respondsToSelector:@selector(layoutManager:paragraphSpacingAfterGlyphAtIndex:withProposedLineFragmentRect:)]
       && ![d respondsToSelector:@selector(layoutManager:paragraphSpacingBeforeGlyphAtIndex:withProposedLineFragmentRect:)];
+  SIMLaidOutFrom = 0;
   if (c && simple) {
+    SIMLaidOutContainer = c;
     double w = Limit(c.size.width), pad = c.lineFragmentPadding;
     SIMTextPiece *p = [SIMTextPiece new];
     p->_layout = SIMCreateTextLayout(s, CGSizeMake(w ? MAX(1, w - 2 * pad) : 0, Limit(c.size.height)), (NSInteger)c.maximumNumberOfLines, NSTextAlignmentNatural, c.lineBreakMode);
@@ -318,6 +320,7 @@ static const CGFloat kListStep = 36, kListGap = 25;
     SIMTextLine *all = _lines.mutableBytes;
     for (NSUInteger k = 0; k + 1 < _lines.length / sizeof *all; k++) all[k].fragment.size.height = all[k + 1].fragment.origin.y - all[k].fragment.origin.y;
   } else if (c) [self layLines:s];
+  SIMLaidOutContainer = nil; SIMLaidOutFrom = 0;
   _busy = NO;
   if ([d respondsToSelector:@selector(layoutManager:didCompleteLayoutForTextContainer:atEnd:)])
     for (NSTextContainer *x in _containers.copy) [d layoutManager:self didCompleteLayoutForTextContainer:x atEnd:x == _containers.lastObject || NSMaxRange([self glyphRangeForTextContainer:x]) >= s.length];
@@ -356,6 +359,7 @@ static NSAttributedString *Rest(NSAttributedString *s, NSUInteger from, NSRange 
         row = -1;  // paragraph spacing is added once
       }
       // The line's height decides what is beside it.
+      SIMLaidOutContainer = c; SIMLaidOutFrom = at;
       SrTextLayout *l = SIMCreateTextLayout(text, CGSizeMake(MAX(1, w - 2 * pad), 0), 1, NSTextAlignmentNatural, NSLineBreakByCharWrapping);
       SrTextLine t;
       double tall = sr_text_layout_line(l, 0, &t) ? t.rect.size.height : 0;

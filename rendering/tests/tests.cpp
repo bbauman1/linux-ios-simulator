@@ -2326,6 +2326,53 @@ static void faint_groups() {
         CHECK(worst <= 2 && got[0].at(100, 90)[3] > 90);
     }
 }
+static void faint_parts_anywhere() {
+    // The same drawing with opacity, directly and in recordings that lie elsewhere, and moved. All look the same.
+    // `nested` 1: inside another faint layer, 2: faint through a mask that is one rectangle.
+    for (int nested = 0; nested < 3; nested++) {
+        Pixels got[5];
+        for (int kind = 0; kind < 5; kind++) {
+            SrContext *c = sr_context_create_bitmap(200, 200, 1), *to = c;
+            sr_context_set_fill_color(c, {.2, .2, .2, 1});
+            sr_context_fill_rect(c, {{0, 0}, {200, 200}});
+            const double x = kind == 1 ? 120 : kind == 2 ? -20 : kind == 3 ? -300 : 0;  // where the recording has it
+            if (kind) to = sr_context_create_recording_rect({{x, x}, {40, 40}});
+            if (nested == 1) sr_context_set_alpha(to, .8), sr_context_begin_layer(to);
+            if (nested < 2) sr_context_set_alpha(to, .5);
+            sr_context_begin_layer(to);
+            sr_context_set_fill_color(to, {1, 1, 1, 1});
+            SrPath *p = sr_path_create();
+            const double at = kind ? x : 120;
+            sr_path_add_ellipse(p, {{at, at}, {40, 40}});
+            sr_context_draw_path(to, p, SR_DRAW_FILL);
+            sr_release(p);
+            if (nested == 2) {
+                sr_context_set_blend_mode(to, SR_BLEND_DESTINATION_IN);
+                sr_context_begin_layer(to);
+                sr_context_set_fill_color(to, {0, 0, 0, .5});
+                sr_context_fill_rect(to, {{at - 200, at - 200}, {500, 500}});
+                sr_context_end_layer(to);
+            }
+            sr_context_end_layer(to);
+            if (nested == 1) sr_context_end_layer(to);
+            if (kind) {
+                SrPicture *r = sr_context_finish_recording(to);
+                sr_context_translate(c, 120 - x, 120 - x);
+                sr_context_draw_picture(c, r);
+                sr_release(r); sr_release(to);
+            }
+            SrImage *copy = sr_context_copy_image(c);
+            got[kind] = read(copy);
+            sr_release(copy); sr_release(c);
+        }
+        for (int kind = 0; kind < 5; kind++) {
+            int worst = 0;
+            for (size_t i = 0; i < got[0].v.size(); i++) worst = std::max(worst, std::abs(got[0].v[i] - got[kind].v[i]));
+            if (worst > 12) printf("faint_parts_anywhere %d %d: %d\n", nested, kind, worst);  // a smoothed edge may differ a little
+            CHECK(worst <= 12 && got[kind].at(140, 140)[0] > 100 && got[kind].at(140, 140)[0] < 200);
+        }
+    }
+}
 static void direct_shadows() {
     // A soft shadow or blur goes straight into the picture's pixels. Under a round clip it goes through a layer. Both look the same.
     // `kind` 0: a solid card, 1: a frame, 2: a half clear card, 3: a blurred layer. All of them cross strips and the screen's edge.
@@ -3105,7 +3152,7 @@ int main() {
     ios_font_names();
     display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks();
+    plus_darker(); smaller_pictures(); faint_groups(); faint_parts_anywhere(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

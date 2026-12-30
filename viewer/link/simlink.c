@@ -36,6 +36,7 @@ struct simlink {
     /* Frames are compared and sent on a thread of their own, so the app can draw the next one meanwhile. */
     pthread_t thread;
     pthread_mutex_t lock;
+    pthread_mutex_t writing; /* held for each whole message, as the app writes from its thread, too */
     pthread_cond_t moved;
     int has_thread, ending, waiting, sending; /* guarded by lock */
     struct { uint32_t *pixels; int width, height; size_t at; } drawing, next, current; /* `at` is the place in `shared`, or 0 */
@@ -210,8 +211,10 @@ static int write_message(simlink *l, const char *json, const void *payload, size
     size_t n = strlen(json);
     put_u32(head, (uint32_t)n);
     put_u32(head + 4, (uint32_t)payload_len);
-    if (write_all(l, head, 8) || write_all(l, json, n)) return -1;
-    return write_all(l, payload, payload_len);
+    pthread_mutex_lock(&l->writing);
+    int failed = write_all(l, head, 8) || write_all(l, json, n) || write_all(l, payload, payload_len);
+    pthread_mutex_unlock(&l->writing);
+    return failed ? -1 : 0;
 }
 
 /* Frames that were presented before arrive before this. */
@@ -250,6 +253,7 @@ simlink *simlink_connect(const char *path) {
     }
     l->fd = fd;
     pthread_mutex_init(&l->lock, NULL);
+    pthread_mutex_init(&l->writing, NULL);
     pthread_cond_init(&l->moved, NULL);
     return l;
 }
@@ -266,6 +270,7 @@ void simlink_close(simlink *l) {
     }
     pthread_cond_destroy(&l->moved);
     pthread_mutex_destroy(&l->lock);
+    pthread_mutex_destroy(&l->writing);
     close(l->fd);
     free(l->in);
     free(l->text);

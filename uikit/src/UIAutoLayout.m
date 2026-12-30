@@ -20,7 +20,7 @@ static Expr Plus(Expr a, Expr b, double k) {
 }
 typedef struct { Expr x, y, w, h; } Box;  // in the layout root's coordinates
 
-typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideSafeArea, GuideMargins, GuideScrollContent, GuideScrollFrame, GuideTop, GuideBottom, GuideKeyboard };
+typedef NS_ENUM(int, GuideKind) { GuidePlain, GuideSafeArea, GuideMargins, GuideScrollContent, GuideScrollFrame, GuideTop, GuideBottom, GuideKeyboard, GuideReadable };
 @interface UILayoutGuide ()
 @property(nonatomic) GuideKind simKind;
 @property(nonatomic, weak) UIView *owningView;
@@ -104,6 +104,13 @@ static Box Outset(Box b, UIEdgeInsets i) { return Inset(b, UIEdgeInsetsMake(-i.t
       case GuidePlain: b = [self freeBox]; break;
       case GuideSafeArea: b = Inset([self box:v], v.safeAreaInsets); break;
       case GuideMargins: b = Inset([self box:v], v.simEffectiveMargins); break;
+      case GuideReadable: {
+        UIEdgeInsets i = v.simEffectiveMargins;
+        CGFloat more = MAX(0, (v.bounds.size.width - i.left - i.right - 672) / 2);  // the width at the usual text size, from memory of iOS
+        i.left += more; i.right += more;
+        b = Inset([self box:v], i);
+        break;
+      }
       case GuideKeyboard: {
         CGFloat up = SIMKeyboardOverlap(v), h = MAX(up, ((UIKeyboardLayoutGuide *)g).usesBottomSafeArea ? v.safeAreaInsets.bottom : 0);
         b = [self box:v]; b.y = Plus(Plus(b.y, b.h, 1), Constant(h), -1); b.h = Constant(h);
@@ -245,8 +252,15 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
   [r setNeedsLayout];
 }
 - (UIEdgeInsets)simEffectiveMargins {
-  UIEdgeInsets m = self.layoutMargins, s = self.safeAreaInsets;
-  return UIEdgeInsetsMake(m.top + s.top, m.left + s.left, m.bottom + s.bottom, m.right + s.right);
+  UIEdgeInsets m = self.layoutMargins, s = self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero;
+  m = UIEdgeInsetsMake(m.top + s.top, m.left + s.left, m.bottom + s.bottom, m.right + s.right);
+  UIView *up = self.preservesSuperviewLayoutMargins ? self.superview : nil;
+  if (!up) return m;
+  // Also as far in as the superview's margins, for a view that reaches into them.
+  UIEdgeInsets o = up.simEffectiveMargins;
+  CGRect f = self.frame, b = up.bounds;
+  return UIEdgeInsetsMake(MAX(m.top, o.top - (CGRectGetMinY(f) - CGRectGetMinY(b))), MAX(m.left, o.left - (CGRectGetMinX(f) - CGRectGetMinX(b))),
+                          MAX(m.bottom, o.bottom - (CGRectGetMaxY(b) - CGRectGetMaxY(f))), MAX(m.right, o.right - (CGRectGetMaxX(b) - CGRectGetMaxX(f))));
 }
 - (CGSize)simLayoutIntrinsicSize { return self.intrinsicContentSize; }
 - (CGFloat)simFirstBaseline { return 0; }
@@ -491,7 +505,7 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (UILayoutGuide *)safeAreaLayoutGuide { return [self simGuide:GuideSafeArea name:@"UIViewSafeAreaLayoutGuide"]; }
 - (UIKeyboardLayoutGuide *)keyboardLayoutGuide { SIMFollowKeyboard(self); return (UIKeyboardLayoutGuide *)[self simGuide:GuideKeyboard name:@"UIKeyboardLayoutGuide"]; }
 - (UILayoutGuide *)layoutMarginsGuide { return [self simGuide:GuideMargins name:@"UIViewLayoutMarginsGuide"]; }
-- (UILayoutGuide *)readableContentGuide { return self.layoutMarginsGuide; }
+- (UILayoutGuide *)readableContentGuide { return [self simGuide:GuideReadable name:@"UIViewReadableContentGuide"]; }
 @end
 @implementation UILayoutGuide (UILayoutSupport)
 - (CGFloat)length { return self.simKind == GuideBottom ? self.owningView.safeAreaInsets.bottom : self.owningView.safeAreaInsets.top; }

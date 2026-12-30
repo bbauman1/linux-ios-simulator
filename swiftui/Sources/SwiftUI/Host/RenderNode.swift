@@ -201,8 +201,8 @@ struct DrawingStep {
     var pull: DragHandler?
     /// The sheet can grow too, so `pull` also takes movements up.
     var pullsBothWays = false
-    /// Goes back, for a swipe that starts at the leading edge.
-    var goBack: (() -> Void)?
+    /// Takes the screen along, for a swipe that starts at the leading edge.
+    var goBack: DragHandler?
     /// Moves the content by a finger movement in points. The flag says that the finger let go, so
     /// that scrolling can settle on a target.
     public var onScroll: ((CGSize, _ isEnd: Bool) -> Void)?

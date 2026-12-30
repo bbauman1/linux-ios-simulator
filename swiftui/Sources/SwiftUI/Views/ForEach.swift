@@ -262,21 +262,8 @@ final class ChildrenReaderNode<Content: View, Result: View>: EvaluatingNode {
 final class CulledItem: UnaryItem {
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] { [] }
 }
-/// A screen that another one can cover. It then keeps its state and leaves a mark in the drawing,
-/// from which the animator knows that it is behind something rather than gone.
-final class ScreenItem: UnaryItem {
-    let covered: [TransitionPart]?, resetsAnimation: Bool
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, covered: [TransitionPart]?, resetsAnimation: Bool) { self.resetsAnimation = resetsAnimation; self.covered = covered?.mirrored(env.layoutDirection == .rightToLeft); super.init(base, id: id, env: env) }
-    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        var node = RenderNode(id: id, frame: rect)
-        node.covered = covered
-        node.resetsAnimation = resetsAnimation
-        if covered == nil { node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin)) }
-        return [node]
-    }
-}
 extension View {
-    func screen(isCovered: Bool, by parts: [TransitionPart], resetsAnimation: Bool = true) -> some View { ShownScreens(content: Single(content: self)) { isCovered ? nil : 0 }.modifyItems { ScreenItem($0, id: $1, env: $2, covered: isCovered ? parts : nil, resetsAnimation: resetsAnimation) } }
+    func screen(isCovered: Bool, by parts: [TransitionPart], resetsAnimation: Bool = true, swipe: (SwipeBack, SwipeBack.Role)? = nil) -> some View { ShownScreens(content: Single(content: self)) { isCovered ? nil : 0 }.modifyItems { ScreenItem($0, id: $1, env: $2, covered: isCovered ? parts : nil, resetsAnimation: resetsAnimation, swipe: swipe) } }
     func culled(_ isCulled: Bool) -> some View { modifyItems { isCulled ? CulledItem($0, id: $1, env: $2) : $0 } }
 }
 

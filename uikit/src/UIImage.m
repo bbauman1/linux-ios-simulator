@@ -588,6 +588,7 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
   @try { actions(c); } @finally { UIGraphicsPopContext(); }
   return c.currentImage;
 }
+- (NSData *)JPEGDataWithCompressionQuality:(CGFloat)q actions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions { return UIImageJPEGRepresentation([self imageWithActions:actions], q); }
 - (NSData *)PNGDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions { return UIImagePNGRepresentation([self imageWithActions:actions]); }
 @end
 

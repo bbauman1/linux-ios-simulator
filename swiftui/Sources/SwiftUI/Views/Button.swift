@@ -137,6 +137,7 @@ struct FilledButtonBody: View {
     @Environment(\.tint) private var ownTint
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.buttonBorderShape) private var border
+    @Environment(\.buttonIsFlexible) private var isFlexible
     var body: some View {
         let padding: (h: CGFloat, v: CGFloat, radius: CGFloat) = size == .large || size == .extraLarge ? (20, 15, 12) : size == .regular ? (12, 7, 7) : (10, 5, 14)
         // Next to glass, buttons are capsules.
@@ -145,6 +146,7 @@ struct FilledButtonBody: View {
         let label = own ?? (isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(DisabledLabelStyle()))
         let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? tint : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
         configuration.label
+            .frame(maxWidth: isFlexible ? .infinity : nil)
             .foregroundStyle(label)
             .opacity(!isEnabled ? 0.75 : !configuration.isPressed ? 1 : isProminent ? 0.72 : scheme == .dark ? 0.8 : 0.55)
             .padding(EdgeInsets(top: padding.v, leading: padding.h, bottom: padding.v, trailing: padding.h))

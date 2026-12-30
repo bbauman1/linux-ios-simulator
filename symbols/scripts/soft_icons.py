@@ -1061,3 +1061,499 @@ def photo_over_text(w, solid):
     picture = subtract(frame, union(disc(46, -72, 14), subtract(grown(hill, 9), hill))) if solid else \
         union(shell(frame, w, False), hill)
     return union(picture, line(t, (-92, 56), (92, 56)), line(t, (-92, 102), (30, 102)))
+
+
+def magazine(w, solid):
+    """A cover with a title, a picture and a spine."""
+    t = fine(w, 22)
+    cover = rect(-86, -110, 172, 220, 32)
+    marks = union(line(t, (-34, -68), (52, -68)), rect(-36, -36, 90, 76, 16), line(t, (-34, 72), (26, 72)))
+    spine = line(t, (-62, -84), (-62, 84))
+    if solid:
+        return subtract(cover, union(marks, line(fine(w, 14), (-62, -112), (-62, 112))))
+    return union(shell(cover, w, False), marks) if w > 26 else union(shell(cover, w, False), marks, clip(spine, cover))
+
+
+def swirl_crossed(w, solid):
+    """A swirl in a circle, crossed by three lines."""
+    t = fine(w, 20)
+    swirl = own.stroke(own.smooth([(128 + (8 + a * 0.085) * math.cos(math.radians(a)), 128 + (8 + a * 0.085) * math.sin(math.radians(a))) for a in range(0, 631, 30)]), t)
+    lines = [line(t, (-46 + d, 46 + d), (46 + d, -46 + d)) for d in (-30, 0, 30)]
+    return union(shell(disc(0, 0, 104), w, False), subtract(swirl, grown(union(*lines), 11)), *lines)
+
+
+def lever_keypad(w, solid):
+    """A door plate with keys above a lever."""
+    t = fine(w, 24)
+    plate = shell(rect(-104, -112, 112, 224, 34), w, False)
+    keys = [disc(x, y, 5 + t * 0.35) for y in (-74, -42, -10) for x in (-76, -48, -20)]
+    lever = union(disc(-48, 58, 10 + t * 0.6), line(w, (-48, 58), (104, 58)))
+    return union(subtract(plate, grown(lever, 11)), *keys, lever)
+
+
+def globe_asia(w, solid):
+    """A globe with rough outlines of Asia, the islands south of it and Australia."""
+    ball = disc(0, 0, 104)
+    inner = disc(0, 0, 104 - (10 if solid else w * 0.5))
+    asia = polygon((-120, -60, 4), (-60, -110, 4), (30, -110, 10), (62, -62, 14), (34, -40, 10), (40, -14, 12), (12, 4, 10), (2, 34, 9), (-14, 6, 8), (-34, 0, 8), (-46, 32, 10), (-66, -6, 10), (-110, -14, 4))
+    australia = polygon((14, 56, 12), (44, 42, 10), (74, 50, 14), (66, 82, 16), (30, 78, 12))
+    land = union(clip(asia, inner), clip(australia, inner), disc(30, 24, 8), disc(56, 14, 7), disc(68, -30, 6))
+    return subtract(ball, land) if solid else union(shell(ball, w, False), land)
+
+
+def pollen(w, solid):
+    """A grain with spikes, and small ones around it."""
+    t = fine(w, 23)
+    body = disc(-18, 14, 56)
+    spikes = _burst(t, 52, 82, range(0, 360, 45), -18, 14)
+    dots = [disc(-36, 0, 9), disc(2, 6, 9), disc(-20, 38, 9)]
+    grains = [disc(84, -78, 9 + t * 0.55), disc(34, -100, 6 + t * 0.4), disc(102, -28, 6 + t * 0.4)]
+    grain = union(shell(body, w, solid), subtract(spikes, body))
+    return union(subtract(grain, union(*dots)) if solid else union(grain, *(dots if w < 27 else [])), *grains)
+
+
+def television(w, solid):
+    """A set with two aerials."""
+    t = fine(w, 26)
+    body = rect(-118, -62, 236, 164, 38)
+    aerials = line(t, (-44, -108), (0, -64), (44, -108))
+    return union(subtract(aerials, body), shell(body, w, solid))
+
+
+def phone(w, solid):
+    return detail(shell(rect(-60, -108, 120, 216, 34), w, solid), line(fine(w * 0.8, 15), (-16, -76 + w * 0.3), (16, -76 + w * 0.3)), solid)
+
+
+def phone_button(w, solid):
+    return union(shell(rect(-60, -108, 120, 216, 28), w, False), disc(0, 70 - w * 0.3, 8 + fine(w) * 0.25), line(fine(w * 0.7, 13), (-12, -76 + w * 0.3), (12, -76 + w * 0.3)))
+
+
+def tablet(w, solid):
+    return union(shell(rect(-84, -108, 168, 216, 34), w, False), line(fine(w * 0.7, 13), (-26, 78 - w * 0.4), (26, 78 - w * 0.4)))
+
+
+def cellular(w, solid):
+    """Four bars, each taller than the one before."""
+    t = min(w * 1.5, 34)
+    return union(*(line(t, (x, 84), (x, 84 - rise)) for x, rise in ((-84, 22), (-28, 66), (28, 112), (84, 160))))
+
+
+# Frames with one part filled, a gap away from the edge: soft:part_left and so on.
+
+def _part(x, y, pw, ph, frame=rectangle, r=12):
+    """x, y, pw and ph are shares of the space inside."""
+    def draw(w, solid):
+        outer = frame(w, True)
+        l, t, rt, b = inset(outer, w + 11).bounds
+        area = own.round_rect(l + x * (rt - l), t + y * (b - t), pw * (rt - l), ph * (b - t), r)
+        return union(shell(outer, w, False), clip(inset(outer, w + 11), area))
+    return draw
+
+
+part_left, part_right = _part(0, 0, 0.48, 1), _part(0.52, 0, 0.48, 1)
+part_top, part_bottom = _part(0, 0, 1, 0.48), _part(0, 0.52, 1, 0.48)
+part_left_third, part_right_third, part_bottom_third = _part(0, 0, 0.34, 1), _part(0.66, 0, 0.34, 1), _part(0, 0.62, 1, 0.38)
+part_center = _part(0.22, 0.2, 0.56, 0.6)
+part_top_right, part_bottom_left, part_bottom_right = _part(0.52, 0, 0.48, 0.48), _part(0, 0.52, 0.48, 0.48), _part(0.52, 0.52, 0.48, 0.48)
+
+
+def split_3x3(w, solid, frame=rect(-104, -104, 208, 208, 42), step=33):
+    t = fine(w, 22)
+    lines = union(*(union(line(t, (-140, a), (140, a)), line(t, (a, -140), (a, 140))) for a in (-step, step)))
+    return subtract(frame, lines) if solid else union(shell(frame, w, False), clip(lines, inset(frame, w * 0.5)))
+
+
+def rectangle_split_3x3(w, solid):
+    t = fine(w, 20)
+    frame = rect(-128, -94, 256, 188, 42)
+    lines = union(*(union(line(t, (-140, a * 30), (140, a * 30)), line(t, (a * 42, -140), (a * 42, 140))) for a in (-1, 1)))
+    return subtract(frame, lines) if solid else union(shell(frame, w, False), clip(lines, inset(frame, w * 0.5)))
+
+
+# Devices
+
+def two_displays(w, solid):
+    front = rect(-92, -38, 212, 124, 28)
+    back = shell(rect(-128, -92, 212, 124, 28), w, solid)
+    return union(subtract(back, grown(front)), shell(front, w, solid), line(w, (-22, 112), (50, 112)), rect(-4, 82, 36, 30, 1))
+
+
+def small_computer(w, solid):
+    return detail(shell(rect(-124, -40, 248, 80, 30), w, solid), disc(82, 0, 5 + fine(w) * 0.35), solid)
+
+
+def set_top_box(w, solid):
+    return detail(shell(rect(-120, -48, 240, 96, 36), w, solid), line(fine(w, 18), (62, 0), (80, 0)), solid)
+
+
+def tower(w, solid):
+    t = fine(w, 22)
+    marks = union(line(t, (-26, -66), (26, -66)), line(t, (-26, -30), (26, -30)), disc(0, 66, 6 + t * 0.4))
+    return detail(shell(rect(-66, -112, 132, 224, 30), w, solid), marks, solid)
+
+
+def monitor_old(w, solid):
+    """A deep screen on a foot, for a PC."""
+    screen = rect(-108, -104, 216, 160, 30)
+    glass = shell(rect(-78, -76, 156, 104, 14), fine(w, 14), False)
+    return union(detail(shell(screen, w, solid), glass, solid), line(w, (-60, 96), (60, 96)), rect(-26, 50, 52, 46, 1))
+
+
+def round_speaker(w, solid):
+    body = polygon((-64, -96, 40), (64, -96, 40), (88, 100, 62), (-88, 100, 62))
+    top = curve(fine(w, 20), 0, -84, 46, 20, 20, 160)
+    return detail(shell(body, w, solid), clip(top, body), solid)
+
+
+def two_round_speakers(w, solid):
+    one = round_speaker(w / 0.8, solid).transform(0.8, 0, 0, 0.8, 128 - 102.4 - 62, 25.6)
+    return union(one, one.transform(1, 0, 0, 1, 156, 0))
+
+
+def two_box_speakers(w, solid):
+    def one(x):
+        marks = union(shell(disc(x, 40, 28), fine(w, 16), False), disc(x, -48, 9 + fine(w) * 0.2))
+        return detail(shell(rect(x - 58, -104, 116, 208, 26), w, solid), marks, solid)
+    return union(one(-70), one(70))
+
+
+def music_player(w, solid):
+    marks = union(shell(rect(-38, -82, 76, 60, 10), fine(w, 14), False) if not solid else rect(-38, -82, 76, 60, 10), own.ring(128, 128 + 46, 34, fine(w, 16)))
+    return detail(shell(rect(-68, -114, 136, 228, 28), w, solid), marks, solid)
+
+
+def _bud(w, side, tip):
+    """One earphone: a head with a stem, `side` -1 for the left."""
+    head = disc(side * 52, -46, 36)
+    stem = line(30, (side * 40, -40), (side * 34, 78))
+    shape = union(head, stem)
+    return union(shape, disc(side * 92, -56, 17)) if tip else shape
+
+
+def earbuds_with_tips(w, solid):
+    return union(*(union(_bud(w, s, False), subtract(disc(s * 98, -50, 20), grown(disc(s * 52, -46, 36), 9))) for s in (-1, 1)))
+
+
+def earphones_wired(w, solid):
+    t = fine(w, 20)
+    wires = union(*(union(line(t, (s * 52, -20), (s * 52, 26)), curve(t, s * 26, 26, 26, 34, 0 if s > 0 else 90, 90 if s > 0 else 180)) for s in (-1, 1)))
+    return union(*(disc(s * 60, -66, 32) for s in (-1, 1)), wires, line(t, (-26, 60), (26, 60)), line(t, (0, 60), (0, 108)))
+
+
+def headset_round(w, solid):
+    cups = [shell(rect(s * 84 - 28, -14, 56, 112, 26), w, solid) for s in (-1, 1)]
+    band = curve(w, 0, -14, 84, 88, 180, 360)
+    return union(subtract(band, union(*(rect(s * 84 - 28, -14, 56, 112, 26) for s in (-1, 1)))), *cups)
+
+
+def dot_printer(w, solid):
+    t = fine(w, 22)
+    body = rect(-118, -34, 236, 104, 28)
+    paper = shell(rect(-74, -108, 148, 90, 12), w, False)
+    dots = union(*(disc(x, 8, 4 + t * 0.4) for x in (-60, -20, 20, 60)))
+    return union(subtract(paper, body), detail(shell(body, w, solid), dots, solid), line(w, (-74, 102), (74, 102)))
+
+
+def direction_pad(w, solid):
+    a, b = 36, 106
+    plus = polygon((-a, -b, 20), (a, -b, 20), (a, -a, 6), (b, -a, 20), (b, a, 20), (a, a, 6), (a, b, 20), (-a, b, 20), (-a, a, 6), (-b, a, 20), (-b, -a, 20), (-a, -a, 6))
+    return shell(plus, w, solid)
+
+
+def tape(w, solid):
+    return union(own.ring(128 - 62, 128, 56, w), own.ring(128 + 62, 128, 56, w), line(w, (-62, 56 - w / 2), (62, 56 - w / 2)))
+
+
+def joystick_pressed(side):
+    def draw(w, solid):
+        mark = own.letter(side, 20).transform(0.42, 0, 0, 0.42, 128 - 54, 128 - 54)
+        return detail(shell(disc(0, 0, 104), w, solid), union(own.ring(128, 128, 66, fine(w, 14)), mark), solid)
+    return draw
+
+
+# Power and controls
+
+def power_on(w, solid):
+    return line(w, (0, -84), (0, 84))
+
+
+def power_off(w, solid):
+    return own.ring(128, 128, 88, w)
+
+
+def power_toggle(w, solid):
+    return union(own.ring(128, 128, 100, w), line(w, (0, -44), (0, 44)))
+
+
+def moon_power(w, solid):
+    """A crescent, for sleep."""
+    return shell(subtract(disc(0, 0, 100), disc(46, -34, 84)), w, solid)
+
+
+def sun_half(w, solid):
+    return union(curve(w, 0, 40, 48, 48, 180, 360), line(w, (-112, 40), (112, 40)), *(line(w, _polar(80, a, 0, 40), _polar(104, a, 0, 40)) for a in (-150, -120, -90, -60, -30)))
+
+
+# Marks
+
+def magnify_letter(w, solid):
+    return union(own.ring(128 - 20, 128 - 20, 82, w), line(w, (40, 40), (100, 100)),
+                 own.letter("a", min(w, 24) / 0.42).transform(0.42, 0, 0, 0.42, 128 - 20 - 54, 128 - 24 - 54))
+
+
+def letters_upper(w, solid):
+    a = own.letter("a", w / 0.6).transform(0.6, 0, 0, 0.6, 0, 0)
+    return union(*(own.letter(c, w / 0.62).transform(0.62, 0, 0, 0.62, 128 - 79 + dx, 128 - 79) for c, dx in (("a", -58), ("b", 62))))
+
+
+def digits_123(w, solid):
+    return union(*(own.number(n, w / 0.52).transform(0.52, 0, 0, 0.52, 128 - 66 + dx, 128 - 66) for n, dx in ((1, -72), (2, -8), (3, 70))))
+
+
+def letter_cursor_box(w, solid):
+    t = fine(w, 24)
+    a = own.letter("a", t / 0.46).transform(0.46, 0, 0, 0.46, 128 - 59 - 40, 128 - 59)
+    return detail(rectangle(w, solid), union(a, line(t, (50, -44), (50, 44))), solid)
+
+
+def text_box(w, solid):
+    t = fine(w, 24)
+    a = own.letter("a", t / 0.46).transform(0.46, 0, 0, 0.46, 128 - 59 - 62, 128 - 59)
+    return detail(rectangle(w, solid), union(a, line(t, (8, -24), (76, -24)), line(t, (8, 24), (76, 24))), solid)
+
+
+def f_cursive(w, solid):
+    return union(line(w, (-20, 96), (24, -72)), curve(w, 56, -64, 33, 34, 195, 300),
+                 curve(w, -52, 88, 33, 26, 15, 120), line(w, (-34, -20), (52, -20)))
+
+
+def line_weights(w, solid):
+    return union(*(line(t, (-100, y), (100, y)) for y, t in ((-78, 7 + w * 0.2), (-34, 12 + w * 0.4), (18, 18 + w * 0.7), (80, 26 + w))))
+
+
+def bold_underline(w, solid):
+    b = own.letter("b", w * 1.5 / 0.74).transform(0.74, 0, 0, 0.74, 128 - 95, 128 - 95 - 30)
+    return union(b, line(w, (-68, 100), (68, 100)))
+
+
+def arrow_to_line(w, solid):
+    """An arrow to the right that ends just before a line."""
+    return union(line(w, (-100, 0), (46, 0)), line(w, (-10, -54), (46, 0), (-10, 54)), line(w, (96, -70), (96, 70)))
+
+
+def arrow_branching(w, solid):
+    return union(line(w, (0, 104), (0, -100)), _head(0, -100, -90, w, 44), line(w, (0, 60), (0, 40), (72, -28)), _head(76, -32, -45, w, 40))
+
+
+def arrow_merging(w, solid):
+    return union(line(w, (0, 30), (0, -100)), _head(0, -100, -90, w, 46), line(w, (-76, 100), (0, 26), (76, 100)))
+
+
+joystick_left, joystick_right = joystick_pressed("l"), joystick_pressed("r")
+
+
+def line_with_hands(w, solid):
+    """Pointers on both sides of a line, pointing away from it."""
+    return union(line(w, (0, -100), (0, 100)), *(polygon((s * 34, -46, 10), (s * 34, 46, 10), (s * 116, 0, 12)) for s in (-1, 1)))
+
+
+def wheel(w, solid):
+    """A ship's wheel."""
+    spokes = [line(w, _polar(26, a), _polar(116, a)) for a in range(0, 360, 60)]
+    return union(own.ring(128, 128, 82, w), own.ring(128, 128, 30, w), *(subtract(s, disc(0, 0, 26)) for s in spokes))
+
+
+def gyro(w, solid):
+    t = fine(w, 22)
+    tilted = own.stroke(own.arc(Path(), 0, 0, 104, 38, 0, 360), t).transform(math.cos(0.7), math.sin(0.7), -math.sin(0.7), math.cos(0.7), 128, 128)
+    return union(own.ring(128, 128, 108, w), tilted, disc(0, 0, 12 + w * 0.3))
+
+
+def pressure(w, solid):
+    t = fine(w, 22)
+    marks = [line(t, _polar(72, a), _polar(78, a)) for a in (-210, -170, -130, -90, -50, -10, 30)]
+    return union(own.ring(128, 128, 108, w), *marks, line(t, (0, 14), (34, -34)), own.ring(128, 128 + 26, 14 + t * 0.5, t))
+
+
+def fork(w, solid):
+    """A tuning fork."""
+    return union(line(w, (-40, -108), (-40, 0)), line(w, (40, -108), (40, 0)), curve(w, 0, 0, 40, 40, 0, 180), line(w, (0, 40), (0, 108)))
+
+
+def moustache(w, solid):
+    half = polygon((0, -26, 8), (40, -48, 26), (78, -22, 30), (124, -34, 6), (106, 34, 40), (46, 44, 40), (0, 14, 14))
+    left = half.transform(-1, 0, 0, 1, 256, 0)
+    return shell(union(half, left), w, solid)
+
+
+def brow(w, solid):
+    return polygon((-112, 26, 10), (-30, -34, 60), (112, 6, 6), (20, 2, 60), (-104, 46, 10))
+
+
+def comb_teeth(w, solid):
+    t = fine(w, 14)
+    return union(shell(rect(-120, -64, 240, 52, 22), w, solid) if solid else shell(rect(-120, -64, 240, 52, 22), min(w, 22), False),
+                 *(line(t, (x, -20), (x, 62)) for x in range(-108, 109, 27)))
+
+
+def storm(w, solid):
+    """Two arms round an eye."""
+    return union(own.ring(128, 128, 46, w), curve(w, 22, 0, 84, 84, 180, 275), curve(w, -22, 0, 84, 84, 0, 95))
+
+
+def sun_dots(w, solid):
+    t = fine(w, 24)
+    return union(shell(disc(0, 0, 52), w, solid), *(disc(*_polar(r, a + (15 if r > 90 else 0)), 5 + t * 0.35) for r in (84, 112) for a in range(0, 360, 30)))
+
+
+def wind_flakes(w, solid):
+    t = fine(w, 18)
+    def flake(x, y, s):
+        return union(*(line(t, (x + s * math.cos(a), y + s * math.sin(a)), (x - s * math.cos(a), y - s * math.sin(a))) for a in (0, math.pi / 3, 2 * math.pi / 3)))
+    gust = union(line(w, (-112, -30), (10, -30)), curve(w, 10, -62, 32, 32, 90, -160), line(w, (-112, 24), (64, 24)), curve(w, 64, 56, 32, 32, -90, 160))
+    return union(gust, flake(88, -66, 26), flake(-60, 78, 26), flake(-84, -80, 22))
+
+
+def hail(w, solid):
+    t = fine(w, 24)
+    return union(*(disc(x, y, 7 + t * 0.4) for x, y in ((-60, -30), (0, -30), (60, -30), (-30, 20), (30, 20))))
+
+
+def sleet(w, solid):
+    t = fine(w, 24)
+    return union(*(line(t, (x + 8, -36), (x - 6, -8)) for x in (-54, 54)), disc(0, -22, 7 + t * 0.4), *(disc(x, 28, 7 + t * 0.4) for x in (-66, 40)), line(t, (-6, 14), (-20, 42)))
+
+
+# Solids
+
+def drum(w, solid):
+    body = union(rect(-84, -78, 168, 156, 0.01), own.arc(Path(), 128, 128 - 78, 84, 32, 0, 360), own.arc(Path(), 128, 128 + 78, 84, 32, 0, 360))
+    rim = curve(w, 0, -78, 84 - w / 2, 32 - min(w, 24) / 2, 0, 180)
+    return subtract(body, curve(fine(w, 14), 0, -66, 84, 32, 0, 180)) if solid else union(shell(body, w, False), clip(rim, body))
+
+
+def drum_split(w, solid):
+    body = union(rect(-84, -78, 168, 156, 0.01), own.arc(Path(), 128, 128 - 78, 84, 32, 0, 360), own.arc(Path(), 128, 128 + 78, 84, 32, 0, 360))
+    middle = curve(fine(w, 22), 0, 6, 84, 32, 0, 180)
+    return subtract(drum(w, True), middle) if solid else union(drum(w, False), clip(middle, body))
+
+
+def solid_cone(w, solid):
+    body = union(polygon((0, -112, 14), (92, 74, 1), (-92, 74, 1)), own.arc(Path(), 128, 128 + 74, 92, 32, 0, 360))
+    return shell(body, w, solid) if solid else union(shell(body, w, False), clip(curve(fine(w, 20), 0, 74, 88, 30, 180, 360), body))
+
+
+def solid_pyramid(w, solid):
+    body = polygon((0, -104, 12), (116, 56, 14), (6, 108, 14), (-116, 56, 14))
+    edge = line(fine(w, 22), (0, -92), (6, 100))
+    return subtract(body, edge) if solid else union(shell(body, w, False), clip(edge, body))
+
+
+def right_triangle(w, solid):
+    return shell(polygon((94, -96, 22), (94, 92, 26), (-112, 92, 20)), w, solid)
+
+
+def shape_square(w, solid):
+    """A square with straight corners."""
+    return shell(rect(-94, -94, 188, 188, 8), w, solid)
+
+
+def shape_split_2x2(w, solid):
+    t = fine(w, 24)
+    cross = union(line(t, (-128, 0), (128, 0)), line(t, (0, -128), (0, 128)))
+    frame = rect(-94, -94, 188, 188, 8)
+    return subtract(frame, cross) if solid else union(shell(frame, w, False), clip(cross, frame))
+
+
+def shape_split_3x3(w, solid):
+    return split_3x3(w, solid, rect(-94, -94, 188, 188, 8), 31)
+
+
+def sheets_three(w, solid):
+    return union(*(shell(rect(-84 + d, -30 - d, 118, 118, 28), w, solid) if i == 0 else
+                   subtract(shell(rect(-84 + d, -30 - d, 118, 118, 28), w, solid), grown(rect(-84 + d - 34, -30 - d + 34, 118, 118, 28)))
+                   for i, d in enumerate((0, 34, 68))))
+
+
+def view_flat(w, solid):
+    return union(*(own.letter(c, w / 0.62) .transform(0.62, 0, 0, 0.62, 128 - 79 + 58, 128 - 79) for c in "d"),
+                 own.number(2, w / 0.62).transform(0.62, 0, 0, 0.62, 128 - 79 - 58, 128 - 79))
+
+
+def axes_arrows(w, solid):
+    """Arrows along three axes."""
+    ends = ((0, -108, -90), (-98, 70, 145), (98, 70, 35))
+    return union(*(union(line(w, (0, 10), (x, y)), _head(x, y, a, w, 38)) for x, y, a in ends))
+
+
+def axes_boxes(w, solid):
+    ends = ((0, -92), (-86, 64), (86, 64))
+    boxes = [rect(x - 20, y - 20, 40, 40, 10) for x, y in ends]
+    return union(subtract(union(*(line(w, (0, 10), e) for e in ends)), union(*boxes)), *(shell(b, fine(w, 14), solid) for b in boxes))
+
+
+def panorama(w, solid):
+    """A wide picture that bends in."""
+    path = Path()
+    path.moveTo(128 - 124, 128 - 74)
+    path.cubicTo(128 - 50, 128 - 46, 128 + 50, 128 - 46, 128 + 124, 128 - 74)
+    path.lineTo(128 + 124, 128 + 74)
+    path.cubicTo(128 + 50, 128 + 46, 128 - 50, 128 + 46, 128 - 124, 128 + 74)
+    path.close()
+    body = union(path, own.stroke(path, 20))
+    marks = union(line(fine(w, 22), (-96, 48), (-34, -4), (8, 28), (44, -4), (104, 46)))
+    return union(shell(body, w, solid), clip(marks, inset(body, w * 0.5))) if not solid else subtract(body, clip(marks, inset(body, 14)))
+
+
+def reader(w, solid):
+    """A person behind a desk."""
+    desk = union(line(w, (-120, 34), (120, 34)), line(w, (-96, 34), (-96, 108)), line(w, (96, 34), (96, 108)))
+    bust = clip(polygon((-62, 60, 1), (-62, -14, 50), (62, -14, 50), (62, 60, 1)), rect(-128, -128, 256, 148, 0.01))
+    return union(desk, shell(disc(0, -72, 36), w, solid), bust if solid else subtract(shell(polygon((-62, 60, 1), (-62, -14, 50), (62, -14, 50), (62, 60, 1)), w, False), rect(-128, 20, 256, 90, 0.01)))
+
+
+def eject_dock(w, solid):
+    """An arrow head over a drive."""
+    return union(shell(polygon((0, -104, 14), (88, -8, 16), (-88, -8, 16)), w, solid), detail(shell(rect(-104, 34, 208, 66, 24), w, solid), disc(68, 67, 4 + fine(w) * 0.35), solid))
+
+
+def old_phone(w, solid):
+    """A telephone with its receiver on top."""
+    grip = polygon((-120, -84, 40), (120, -84, 40), (120, -28, 14), (66, -28, 14), (62, -48, 8), (-62, -48, 8), (-66, -28, 14), (-120, -28, 14))
+    body = polygon((-48, -20, 10), (48, -20, 10), (100, 92, 26), (-100, 92, 26))
+    return union(grip, detail(shell(body, w, solid), own.ring(128, 128 + 38, 26, fine(w, 16)), solid))
+
+
+def candy_bar(w, solid):
+    t = fine(w, 15)
+    keys = [disc(x, y, 3 + t * 0.45) for y in (22, 50, 78) for x in (-28, 0, 28)]
+    return detail(shell(rect(-60, -114, 120, 228, 34), w, solid), union(shell(rect(-34, -84, 68, 74, 8), t, False), *keys), solid)
+
+
+def grid_cross_split(w, solid):
+    """Two squares on both sides of a line."""
+    return union(line(w, (0, -100), (0, 100)), *(shell(rect(-37 + s * 78, -38, 74, 76, 20), w, solid) for s in (-1, 1)))
+
+
+def screen_dock(w, solid):
+    return detail(rectangle(w, solid), line(fine(w, 26), (-66, 56), (66, 56)), solid)
+
+
+def screen_menu(w, solid):
+    return detail(rectangle(w, solid), line(fine(w, 24), (-80, -54), (80, -54)), solid)
+
+
+def screen_menu_dock(w, solid):
+    return detail(rectangle(w, solid), union(line(fine(w, 20), (-84, -56), (84, -56)), line(fine(w, 24), (-60, 56), (60, 56))), solid)
+
+
+def smoke_drift(w, solid):
+    """Uneven puffs drifting to the right."""
+    puff = union(disc(-74, 38, 40), disc(-28, -14, 50), disc(40, -40, 44), disc(84, 12, 36), disc(28, 38, 48))
+    return shell(puff, w, solid)
+
+
+def live_photo_play(w, solid):
+    t = fine(w, 14)
+    dots = union(*(disc(*_polar(108, a), 3 + t * 0.35) for a in range(0, 360, 12)))
+    return union(dots, own.ring(128, 128, 82, w), polygon((-22, -36, 9), (40, 0, 9), (-22, 36, 9)))

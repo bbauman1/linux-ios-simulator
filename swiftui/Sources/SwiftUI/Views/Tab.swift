@@ -125,8 +125,28 @@ extension Tab {
 extension View {
     nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
     nonisolated public func badge(_ label: LocalizedStringKey?) -> some View { badge(label.map { Text($0) }) }
-    /// Shown on tabs. List rows do not show theirs yet.
-    nonisolated public func badge(_ label: Text?) -> some View { transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].badge = label } } }
+    @_disfavoredOverload nonisolated public func badge<S: StringProtocol>(_ label: S?) -> some View { badge(label.map { Text($0) }) }
+    /// Shown on tabs, and at the end of list rows.
+    nonisolated public func badge(_ label: Text?) -> some View { modifier(RowBadge(label: label)).transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].badge = label } } }
+    /// Changes nothing.
+    nonisolated public func badgeProminence(_ prominence: BadgeProminence) -> some View { self }
+}
+public struct BadgeProminence: Hashable, Sendable { let name: String; public static let decreased = Self(name: "decreased"), standard = Self(name: "standard"), increased = Self(name: "increased") }
+private struct RowBadgeKey: EnvironmentKey { static var defaultValue: Text? { nil } }
+extension EnvironmentValues {
+    /// For navigation links, which show it before their arrow.
+    var rowBadge: Text? { get { self[RowBadgeKey.self] } set { self[RowBadgeKey.self] = newValue } }
+}
+private struct RowBadge: ViewModifier {
+    let label: Text?
+    @Environment(\.isInList) private var isInList
+    func body(content: Content) -> some View {
+        content.transformEnvironment(\.rowBadge) { if isInList { $0 = label } }.trait { $0.list.badge = label }
+    }
+}
+struct RowBadgeLabel: View {
+    let label: Text
+    var body: some View { label.foregroundStyle(Color.secondary).lineLimit(1).layoutPriority(1) }
 }
 
 // MARK: - Bar visibility
