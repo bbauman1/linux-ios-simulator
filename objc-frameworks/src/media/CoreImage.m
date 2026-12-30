@@ -29,13 +29,14 @@ C(blackColor, 0, 0, 0, 1) C(whiteColor, 1, 1, 1, 1) C(grayColor, 0.5, 0.5, 0.5, 
 CIImageOption const kCIImageColorSpace = @"CIImageColorSpace", kCIImageProperties = @"CIImageProperties", kCIImageApplyOrientationProperty = @"CIImageApplyOrientationProperty";
 @implementation CIVector {
   NSArray<NSNumber *> *_all;
+  size_t _count;
 }
 + (instancetype)vectorWithX:(CGFloat)x Y:(CGFloat)y Z:(CGFloat)z W:(CGFloat)w {
   CIVector *v = [self new];
-  v->_X = x, v->_Y = y, v->_Z = z, v->_W = w;
+  v->_X = x, v->_Y = y, v->_Z = z, v->_W = w, v->_count = 4;
   return v;
 }
-+ (instancetype)vectorWithX:(CGFloat)x Y:(CGFloat)y { return [self vectorWithX:x Y:y Z:0 W:0]; }
++ (instancetype)vectorWithX:(CGFloat)x Y:(CGFloat)y { CIVector *v = [self vectorWithX:x Y:y Z:0 W:0]; v->_count = 2; return v; }
 + (instancetype)vectorWithCGPoint:(CGPoint)p { return [self vectorWithX:p.x Y:p.y]; }
 + (instancetype)vectorWithCGRect:(CGRect)r { return [self vectorWithX:r.origin.x Y:r.origin.y Z:r.size.width W:r.size.height]; }
 + (instancetype)vectorWithValues:(const CGFloat *)v count:(size_t)n { return [[self alloc] initWithValues:v count:n]; }
@@ -43,10 +44,10 @@ CIImageOption const kCIImageColorSpace = @"CIImageColorSpace", kCIImagePropertie
   if (!(self = [super init])) return nil;
   NSMutableArray *a = [NSMutableArray new];
   for (size_t i = 0; i < n; i++) [a addObject:@(v[i])];
-  _all = a, _X = n > 0 ? v[0] : 0, _Y = n > 1 ? v[1] : 0, _Z = n > 2 ? v[2] : 0, _W = n > 3 ? v[3] : 0;
+  _all = a, _count = n, _X = n > 0 ? v[0] : 0, _Y = n > 1 ? v[1] : 0, _Z = n > 2 ? v[2] : 0, _W = n > 3 ? v[3] : 0;
   return self;
 }
-- (size_t)count { return _all ? _all.count : 4; }
+- (size_t)count { return _count; }
 - (CGFloat)valueAtIndex:(size_t)i { return _all ? (i < _all.count ? _all[i].doubleValue : 0) : i == 0 ? _X : i == 1 ? _Y : i == 2 ? _Z : i == 3 ? _W : 0; }
 - (CGPoint)CGPointValue { return CGPointMake(_X, _Y); }
 - (CGRect)CGRectValue { return CGRectMake(_X, _Y, _Z, _W); }

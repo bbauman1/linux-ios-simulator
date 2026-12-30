@@ -84,7 +84,10 @@ int main(void) {
     CHECK(CMVideoFormatDescriptionCreateForImageBuffer(NULL, b, &d) == 0 && CMVideoFormatDescriptionGetDimensions(d).width == 5);
     CHECK(CMSampleBufferCreateForImageBuffer(NULL, b, true, NULL, NULL, d, &at, &s) == 0 && CMSampleBufferGetImageBuffer(s) == b);
     CHECK(CMSampleBufferCreateCopyWithNewTiming(NULL, s, 1, &then, &s2) == 0 && CMSampleBufferGetPresentationTimeStamp(s2).value == 9 && CMSampleBufferGetPresentationTimeStamp(s).value == 5);
+    CHECK(CMSampleBufferGetSampleTimingInfo(s, 0, &then) == 0 && then.presentationTimeStamp.value == 5 && CMSampleBufferGetSampleTimingInfo(s, 1, &then) != 0);
     CFRelease(s), CFRelease(s2), CFRelease(d);
+    const CGFloat three[] = {1, 2, 3};
+    CHECK([CIVector vectorWithX:1 Y:2].count == 2 && [CIVector vectorWithCGPoint:CGPointZero].count == 2 && [CIVector vectorWithCGRect:CGRectZero].count == 4 && [CIVector vectorWithValues:three count:3].count == 3);
     CHECK([NSValue valueWithCMTime:CMTimeMake(3, 4)].CMTimeValue.value == 3);
 
     // Core Image: a red picture with a blue square in its lower left corner, turned and drawn into a buffer
@@ -149,6 +152,9 @@ int main(void) {
     dot(named(@"CIBlendWithMask", plain(1, 0, 0, all), @{@"inputBackgroundImage": plain(0, 0, 1, all), @"inputMaskImage": edge}), 5, 5, p); CHECK(p[0] == 255 && p[2] == 0);
     dot(named(@"CIBlendWithMask", plain(1, 0, 0, all), @{@"inputBackgroundImage": plain(0, 0, 1, all), @"inputMaskImage": edge}), 30, 5, p); CHECK(p[0] == 0 && p[2] == 255);
     dot(named(@"CISourceAtopCompositing", plain(1, 0, 0, all), @{@"inputBackgroundImage": plain(0, 0, 1, left)}), 30, 5, p); CHECK(p[3] == 0);
+    NSValue *aside = [NSValue valueWithCGAffineTransform:CGAffineTransformMakeTranslation(10, 0)];
+    dot(named(@"CIAffineClamp", edge, @{}), 25, 5, p); CHECK(p[0] == 0);
+    dot(named(@"CIAffineClamp", edge, @{@"inputTransform": aside}), 25, 5, p); CHECK(p[0] == 255);
     dot(named(@"CIColorMatrix", plain(1, 0, 0, all), @{@"inputRVector": [CIVector vectorWithX:0 Y:0 Z:0 W:0], @"inputGVector": [CIVector vectorWithX:1 Y:0 Z:0 W:0]}), 5, 5, p); CHECK(p[0] == 0 && p[1] == 255 && p[3] == 255);
     dot(named(@"CIColorControls", plain(1, 0, 0, all), @{@"inputSaturation": @0}), 5, 5, p); CHECK(p[0] == p[1] && p[1] == p[2] && p[0] > 120 && p[0] < 132);
     dot(named(@"CIMorphologyMaximum", edge, @{@"inputRadius": @2}), 21, 20, p); CHECK(p[0] == 255);

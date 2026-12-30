@@ -33,7 +33,7 @@
 @end
 
 /// Its filters change what is behind it, not itself.
-@implementation CABackdropLayer { NSSet *_sources; }
+@implementation CABackdropLayer { NSSet *_sources; NSHashTable *_hidden; }
 - (instancetype)init { if ((self = [super init])) _scale = 1; return self; }
 - (void)simOfferFilters {
   CAFilter *blur = [CAFilter filterWithType:@"gaussianBlur"], *saturate = [CAFilter filterWithType:@"colorSaturate"];
@@ -49,7 +49,12 @@
 }
 /// A sublayer that a filter takes as its input is never drawn itself.
 - (void)simHideSources {
-  for (CALayer *l in self.sublayers) if (l.name && [_sources containsObject:l.name]) sr_layer_set_number(l.srLayer, SR_HIDDEN, 1);
+  for (CALayer *l in _hidden.allObjects) if (l.superlayer != self || ![_sources containsObject:l.name]) { sr_layer_set_number(l.srLayer, SR_HIDDEN, 0); [_hidden removeObject:l]; }
+  for (CALayer *l in self.sublayers) if (l.name && [_sources containsObject:l.name] && !l.hidden) {
+    if (!_hidden) _hidden = [NSHashTable weakObjectsHashTable];
+    [_hidden addObject:l];
+    sr_layer_set_number(l.srLayer, SR_HIDDEN, 1);
+  }
 }
 - (void)simSetSources:(NSSet *)names { _sources = names; [self simHideSources]; }
 - (void)simInsert:(CALayer *)l at:(NSUInteger)i { [super simInsert:l at:i]; [self simHideSources]; }
@@ -80,8 +85,10 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters) {
     if (source) [sources addObject:source];
     if ([f.type isEqualToString:@"gaussianBlur"]) blur = [[f valueForKey:@"inputRadius"] doubleValue];
     else if ([f.type isEqualToString:@"colorSaturate"]) {
-      double s = saturation = [[f valueForKey:@"inputAmount"] doubleValue], n = 1 - s;
-      if (!backdrop) Then(matrix, (double[20]){n * kRed + s, n * kGreen, n * kBlue, 0, 0, n * kRed, n * kGreen + s, n * kBlue, 0, 0, n * kRed, n * kGreen, n * kBlue + s, 0, 0, 0, 0, 0, 1, 0});
+      double s = [[f valueForKey:@"inputAmount"] doubleValue], n = 1 - s;
+      // The renderer saturates what is behind before all else, so only a first one can go that way.
+      if (backdrop && saturation == 1 && !memcmp(matrix, kIdentity, sizeof matrix)) saturation = s;
+      else Then(matrix, (double[20]){n * kRed + s, n * kGreen, n * kBlue, 0, 0, n * kRed, n * kGreen + s, n * kBlue, 0, 0, n * kRed, n * kGreen, n * kBlue + s, 0, 0, 0, 0, 0, 1, 0});
     }
     else if ([f.type isEqualToString:@"luminanceToAlpha"]) Then(matrix, (double[20]){[15] = kRed, [16] = kGreen, [17] = kBlue});  // for masks: white shows, black hides
     else if ([f.type isEqualToString:@"colorInvert"]) Then(matrix, (double[20]){[0] = -1, [4] = 1, [6] = -1, [9] = 1, [12] = -1, [14] = 1, [18] = 1});
@@ -98,7 +105,7 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters) {
 }
 
 void SIMApplyCompositingFilter(CALayer *layer, id filter) {
-  NSString *name = [filter isKindOfClass:[CAFilter class]] ? ((CAFilter *)filter).type : [filter isKindOfClass:[NSString class]] ? filter : nil;
+  NSString *name = [filter isKindOfClass:[CAFilter class]] ? (((CAFilter *)filter).enabled ? ((CAFilter *)filter).type : nil) : [filter isKindOfClass:[NSString class]] ? filter : nil;
   NSNumber *mode = name ? @{
     @"multiplyBlendMode" : @(SR_BLEND_MULTIPLY), @"screenBlendMode" : @(SR_BLEND_SCREEN), @"overlayBlendMode" : @(SR_BLEND_OVERLAY),
     @"darkenBlendMode" : @(SR_BLEND_DARKEN), @"lightenBlendMode" : @(SR_BLEND_LIGHTEN), @"colorDodgeBlendMode" : @(SR_BLEND_COLOR_DODGE),

@@ -6544,6 +6544,51 @@ static void TestLayerContents(void) {
   source.layer.name = @"source";
   [backdrop addSublayer:source.layer]; [backdrop addSublayer:other.layer];
   NEAR(Read(source, SR_HIDDEN), 1, 0); NEAR(Read(other, SR_HIDDEN), 0, 0);
+  backdrop.filters = nil;
+  NEAR(Read(source, SR_HIDDEN), 0, 0);
+  // Inverted, then without colour: the order counts behind a layer too
+  id grey = filter(@"colorSaturate"); [grey setValue:@0 forKey:@"inputAmount"];
+  backdrop.filters = @[ grey ];
+  NEAR(Read(other, SR_BACKDROP_SATURATION), 1, 0);
+  double sat = 1; sr_layer_get(backdrop.srLayer, SR_BACKDROP_SATURATION, &sat, 1); NEAR(sat, 0, 0);
+  backdrop.filters = @[ filter(@"colorInvert"), grey ];
+  sr_layer_get(backdrop.srLayer, SR_BACKDROP_SATURATION, &sat, 1); NEAR(sat, 1, 0);
+  sr_layer_get(backdrop.srLayer, SR_BACKDROP_COLOR_MATRIX, m, 20); NEAR(m[0], -0.2126, 1e-6); NEAR(m[4], 1, 1e-6);
+  // A blend filter that is turned off does nothing.
+  id cut = filter(@"destOut");
+  other.layer.compositingFilter = cut; NEAR(Read(other, SR_BLEND_MODE), SR_BLEND_CUT_SIBLINGS, 0);
+  cut = filter(@"destOut"); [cut setValue:@NO forKey:@"enabled"];
+  other.layer.compositingFilter = cut; NEAR(Read(other, SR_BLEND_MODE), SR_BLEND_NORMAL, 0);
+  // Filters also move in a group with a curve of its own.
+  v.layer.filters = @[blur];
+  CABasicAnimation *sharpen = [CABasicAnimation animationWithKeyPath:@"filters.gaussianBlur.inputRadius"];
+  sharpen.fromValue = @0; sharpen.toValue = @40; sharpen.duration = 0.5;
+  CAAnimationGroup *both = [CAAnimationGroup animation];
+  both.animations = @[sharpen]; both.duration = 1; both.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn];
+  [v.layer addAnimation:both forKey:@"both"];
+  SIMHostAdvance(0.3);
+  double radius = 0; sr_layer_get_presentation(v.layer.srLayer, SR_BLUR_RADIUS, CACurrentMediaTime(), &radius, 1);
+  CHECK(radius > 1 && radius < 39 && fabs(radius - 6) > 0.01, "%f", radius);
+  [v.layer removeAllAnimations];
+  // A picture of scale 1 keeps its size in points; one tinted with a clear colour can't be seen.
+  UIGraphicsImageRendererFormat *plain = [UIGraphicsImageRendererFormat new]; plain.scale = 1;
+  UIImage *dot = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(30, 30) format:plain] imageWithActions:^(UIGraphicsImageRendererContext *c) { [UIColor.redColor setFill]; [c fillRect:CGRectMake(0, 0, 30, 30)]; }];
+  UIImageView *middle = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, 60, 60)];
+  middle.contentMode = UIViewContentModeCenter; middle.image = dot;
+  for (UIView *s in root.subviews) [s removeFromSuperview];
+  [root addSubview:middle];
+  shown = shot();
+  NEAR(PixelAt(shown, 17 * px, 30 * px, 3), 1, 0.02); NEAR(PixelAt(shown, 43 * px, 30 * px, 3), 1, 0.02); NEAR(PixelAt(shown, 12 * px, 30 * px, 1), PixelAt(shown, 100 * px, 100 * px, 1), 0.02);
+  middle.image = [dot imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
+  [middle.layer setValue:(id)UIColor.clearColor.CGColor forKey:@"contentsMultiplyColor"];
+  shown = shot();
+  for (int k = 0; k < 4; k++) NEAR(PixelAt(shown, 30 * px, 30 * px, k), PixelAt(shown, 100 * px, 100 * px, k), 0.02);
+  // The caret of an empty, right-aligned text view beside an excluded area
+  UITextView *beside = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
+  beside.textContainerInset = UIEdgeInsetsZero; beside.textAlignment = NSTextAlignmentRight;
+  const CGFloat before = [beside caretRectForPosition:beside.beginningOfDocument].origin.x;
+  beside.textContainer.exclusionPaths = @[ [UIBezierPath bezierPathWithRect:CGRectMake(0, 0, 50, 100)] ];
+  NEAR([beside caretRectForPosition:beside.beginningOfDocument].origin.x, before, 0.5);
 }
 // An iPhone 16 on its side: content keeps clear of the sides, which backgrounds run under.
 @interface SidewaysTable : UITableViewController <UISearchResultsUpdating> @end
