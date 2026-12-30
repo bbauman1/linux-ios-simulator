@@ -6,22 +6,17 @@ import Foundation
 import FoundationAdditions
 
 extension Album {
-  public var id: MusicItemID { _missing() }
 }
 extension Artist {
-  public var id: MusicItemID { _missing() }
 }
 extension Curator {
-  public var id: MusicItemID { _missing() }
   public var kind: Curator.Kind { .editorial }
 }
 extension Genre {
-  public var id: MusicItemID { _missing() }
   public var libraryAddedDate: Date? { nil }
 }
 extension MusicVideo {
   public var endTime: TimeInterval? { nil }
-  public var id: MusicItemID { _missing() }
   public var isPreview: Bool { false }
   public var lastPlayedDate: Date? { nil }
   public var libraryAddedDate: Date? { nil }
@@ -33,20 +28,16 @@ extension Playlist.Entry {
   public var position: Int { 0 }
 }
 extension RadioShow {
-  public var id: MusicItemID { _missing() }
 }
 extension RecordLabel {
-  public var id: MusicItemID { _missing() }
   public var shortDescription: String? { nil }
   public var standardDescription: String? { nil }
 }
 extension Song {
   public var endTime: TimeInterval? { nil }
-  public var id: MusicItemID { _missing() }
   public var startTime: TimeInterval? { nil }
 }
 extension Station {
-  public var id: MusicItemID { _missing() }
   public var stationProviderName: String? { nil }
 }
 extension Track {

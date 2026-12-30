@@ -54,7 +54,7 @@ struct AnyDisclosureGroupStyle { let make: @MainActor (DisclosureGroupStyleConfi
 private struct DisclosureStyleKey: EnvironmentKey { static var defaultValue: AnyDisclosureGroupStyle? { nil } }
 extension EnvironmentValues { var disclosureStyle: AnyDisclosureGroupStyle? { get { self[DisclosureStyleKey.self] } set { self[DisclosureStyleKey.self] = newValue } } }
 extension View {
-    nonisolated public func disclosureGroupStyle<S: DisclosureGroupStyle>(_ style: S) -> some View { environment(\.disclosureStyle, AnyDisclosureGroupStyle { AnyView(DisclosureStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+    nonisolated public func disclosureGroupStyle<S: DisclosureGroupStyle>(_ style: S) -> some View { changeEnvironment(\.disclosureStyle, by: style) { $0 = AnyDisclosureGroupStyle { AnyView(DisclosureStyleBody(box: StyleBox(style: style), configuration: $0)) } } }
 }
 
 public struct DisclosureGroup<Label: View, Content: View>: View {

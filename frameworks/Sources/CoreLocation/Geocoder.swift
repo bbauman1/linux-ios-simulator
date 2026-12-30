@@ -3,7 +3,7 @@ import Foundation
 
 // What is where. The answers come from the map: see Sources/_MapData/Places.swift.
 
-open class CLPlacemark: NSObject, @unchecked Sendable {
+/*@objc(CLPlacemark)*/ /*@objcMembers*/ open class CLPlacemark: NSObject, @unchecked Sendable {
   @_spi(MapKit) public let place: Place
   public let location: CLLocation?
   public init(placemark: CLPlacemark) { place = placemark.place; location = placemark.location }
@@ -38,7 +38,7 @@ open class CLPlacemark: NSObject, @unchecked Sendable {
   }
 }
 
-open class CLGeocoder: NSObject, @unchecked Sendable {
+/*@objc(CLGeocoder)*/ /*@objcMembers*/ open class CLGeocoder: NSObject, @unchecked Sendable {
   public typealias CompletionHandler = ([CLPlacemark]?, (any Error)?) -> Void
   private let lookup = Lookup()
   open var isGeocoding: Bool { lookup.isRunning }
@@ -60,7 +60,7 @@ open class CLGeocoder: NSObject, @unchecked Sendable {
       return try Places.at(location.coordinate.latitude, location.coordinate.longitude).map { [CLPlacemark(place: $0, location: location)] } ?? []
     }
   }
-  open func reverseGeocodeLocation(_ location: CLLocation, preferredLocale: Locale? = nil) async throws -> [CLPlacemark] {
+  /*@nonobjc*/ open func reverseGeocodeLocation(_ location: CLLocation, preferredLocale: Locale? = nil) async throws -> [CLPlacemark] {
     try await wait { self.reverseGeocodeLocation(location, preferredLocale: preferredLocale, completionHandler: $0) }
   }
   open func geocodeAddressString(_ addressString: String, completionHandler: @escaping CompletionHandler) { geocodeAddressString(addressString, in: nil, completionHandler: completionHandler) }
@@ -75,7 +75,7 @@ open class CLGeocoder: NSObject, @unchecked Sendable {
       return try Places.search(question).map { CLPlacemark(place: $0) }
     }
   }
-  open func geocodeAddressString(_ addressString: String, in region: CLRegion? = nil, preferredLocale: Locale? = nil) async throws -> [CLPlacemark] {
+  /*@nonobjc*/ open func geocodeAddressString(_ addressString: String, in region: CLRegion? = nil, preferredLocale: Locale? = nil) async throws -> [CLPlacemark] {
     try await wait { self.geocodeAddressString(addressString, in: region, preferredLocale: preferredLocale, completionHandler: $0) }
   }
   private func wait(_ start: (@escaping CompletionHandler) -> Void) async throws -> [CLPlacemark] {

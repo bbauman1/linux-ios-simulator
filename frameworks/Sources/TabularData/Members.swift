@@ -3,13 +3,10 @@ import Foundation
 import FoundationAdditions
 
 extension Column {
-  public var missingCount: Int { 0 }
 }
 extension ColumnSlice {
-  public var missingCount: Int { 0 }
 }
 extension DiscontiguousColumnSlice {
-  public var missingCount: Int { 0 }
 }
 extension AnyColumnSlice {
 }

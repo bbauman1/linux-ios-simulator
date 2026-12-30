@@ -144,6 +144,53 @@ import Testing
         #expect(stopped.status != 0 && stopped.errors.contains("libCounter.a called socket"))
         #expect(try runProcess([program, "nobody"]).errors.contains("libCounter.a called nobody_has_this"))
     }
+
+    /// An Xcode project links one library in its build phase, and another through a pod's script and a linker flag.
+    @Test func projectsAndPodsLinkThem() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        for (name, number) in [("Direct", 3), ("Podded", 4)] {
+            try makeLibrary(name, library: "lib\(name).a", archive: "lib\(name).a", files: [("int \(name)_number(void) { return \(number); }", [])])
+            let headers = "Package/\(name).xcframework/ios-arm64_x86_64-simulator/Headers"
+            try write("int \(name)_number(void);", headers + "/\(name).h")
+            try write("module \(name) { header \"\(name).h\" }", headers + "/module.modulemap")
+        }
+        try write("{ \"compiledLibrarySupport\": \"\(support)\" }", "toolchain.json")
+        try write("import Direct\nimport Podded\nprint(Direct_number() + Podded_number())", "Package/main.swift")
+        let settings = "SDKROOT = iphoneos; PRODUCT_NAME = \"$(TARGET_NAME)\"; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 17.0;"
+        func list(_ id: String, _ more: String) -> String {
+            """
+            \(id) = {isa = XCConfigurationList; buildConfigurations = (\(id)1); defaultConfigurationName = Debug; };
+            \(id)1 = {isa = XCBuildConfiguration; buildSettings = {\(more)}; name = Debug; };
+            """
+        }
+        try write("""
+        // !$*UTF8*$!
+        {archiveVersion = 1; objectVersion = 56; rootObject = P; objects = {
+        P = {isa = PBXProject; buildConfigurationList = PL; mainGroup = G; targets = (T, V); };
+        G = {isa = PBXGroup; children = (FM, FD); sourceTree = "<group>"; };
+        FM = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
+        FD = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = Direct.xcframework; sourceTree = "<group>"; };
+        BM = {isa = PBXBuildFile; fileRef = FM; }; BD = {isa = PBXBuildFile; fileRef = FD; }; BE = {isa = PBXBuildFile; fileRef = FD; };
+        T = {isa = PBXNativeTarget; buildConfigurationList = TL; buildPhases = (TS, TF, TE); dependencies = (TD); name = App; productType = "com.apple.product-type.tool"; };
+        TS = {isa = PBXSourcesBuildPhase; files = (BM); }; TF = {isa = PBXFrameworksBuildPhase; files = (BD); };
+        TE = {isa = PBXCopyFilesBuildPhase; dstPath = ""; dstSubfolderSpec = 10; files = (BE); name = "Embed Frameworks"; };
+        TD = {isa = PBXTargetDependency; target = V; };
+        V = {isa = PBXAggregateTarget; buildConfigurationList = VL; buildPhases = (VS); dependencies = (); name = Podded; };
+        VS = {isa = PBXShellScriptBuildPhase; files = (); inputPaths = ("${SRCROOT}/Podded-xcframeworks.sh", "${SRCROOT}/Podded.xcframework");
+              name = "[CP] Copy XCFrameworks"; outputPaths = (); shellPath = /bin/sh; shellScript = "exit 1"; };
+        \(list("PL", settings))
+        \(list("TL", "OTHER_LDFLAGS = \"-l\\\"Podded\\\"\";"))
+        \(list("VL", ""))
+        }; }
+        """, "Package/App.xcodeproj/project.pbxproj")
+        let build = try runProcess([Bundle.main.bundlePath + "/simbuild", "build", folder + "/Package/App.xcodeproj", "--target", "App", "-o", folder + "/out",
+                                    "--toolchain", folder + "/toolchain.json"])
+        #expect(build.status == 0, "\(build.output)\(build.errors)")
+        let plan = try JSONDecoder().decode(BuildPlan.self, from: Data(contentsOf: URL(fileURLWithPath: folder + "/out/plan.json")))
+        let program = try #require(plan.tasks.first { $0.description == "Link App" }).outputs[0]
+        #expect(try runProcess([program]).output == "7\n")
+        #expect(!plan.tasks.contains { $0.description.contains("Embed") })
+    }
     #endif
 
     @Test func saysWhyNot() throws {

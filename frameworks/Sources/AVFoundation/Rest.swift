@@ -114,7 +114,6 @@ extension AVAsynchronousKeyValueLoading {
 open class AVAnyAsyncProperty: NSObject, @unchecked Sendable {
 }
 open class AVFragmentedAsset: AVURLAsset, @unchecked Sendable {
-  open var tracks: [AVFragmentedAssetTrack] = []
   public convenience init(URL: URL, options: [String : Any]? = nil) { self.init(url: URL, options: options) }
 }
 open class AVFragmentedAssetTrack: AVAssetTrack, @unchecked Sendable {
