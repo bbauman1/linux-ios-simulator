@@ -1,0 +1,80 @@
+import XCTest
+@testable import SimBuildCore
+
+final class StandInTests: XCTestCase {
+    private let interface = """
+        // swift-interface-format-version: 1.0
+        import Foundation
+        @_exported import Kit
+        import Swift
+        public enum Mode : Swift.Int {
+          case on, off
+          public init?(rawValue: Swift.Int)
+          public typealias RawValue = Swift.Int
+          public var rawValue: Swift.Int {
+            get
+          }
+        }
+        public struct Point : Swift.Equatable {
+          public let x: Swift.Double
+          public var note: Swift.String?
+          public init(x: Swift.Double, note: Swift.String? = nil)
+          public static func == (a: Kit.Point, b: Kit.Point) -> Swift.Bool
+        }
+        @_hasMissingDesignatedInitializers final public class File : Swift.Equatable {
+          @objc deinit
+          public static func == (lhs: Kit.File, rhs: Kit.File) -> Swift.Bool
+          final public let point: Kit.Point
+          final public func names() async throws -> [Swift.String]
+          final public func count(of mode: Kit.Mode, _ f: (Swift.Int) -> Swift.Bool) -> Swift.Int
+          final public func close()
+          final public var mode: Kit.Mode {
+            get
+            set
+          }
+          public static let main: Kit.File
+        }
+        public protocol Source {
+          var name: Swift.String { get }
+          func read() throws -> Kit.File
+        }
+        extension Kit.Source {
+          public func twice() -> Kit.Point
+          @inlinable public func plain() -> Swift.Int {
+            return 2
+          }
+        }
+        """
+
+    func testInterfaceBecomesSources() throws {
+        let text = SwiftInterface.sources(from: interface, module: "Kit", hasHeaders: false)
+        func has(_ part: String, line: UInt = #line) { XCTAssertTrue(text.contains(part), "\(part) is not in\n\(text)", line: line) }
+        has("public init(x: Swift.Double, note: Swift.String? = nil) { self.x = x; self.note = note }")
+        has("names() async throws -> [Swift.String] { throw _StandInError() }")
+        has("(Swift.Int) -> Swift.Bool) -> Swift.Int { 0 }")
+        has("func close() {  }")
+        has("get { .on }")
+        has("{ lhs === rhs }")
+        has("func twice() -> Kit.Point { _standIn(\"Source.twice\") }")
+        has("func read() throws -> Kit.File\n")
+        has("return 2")
+        has("static let main: Kit.File = _standIn(\"File.main\")")
+        for gone in ["rawValue", "deinit", "== (a:", "import Kit"] { XCTAssertFalse(text.contains(gone), gone) }
+    }
+
+    func testFrameworkWithHeaders() throws {
+        let folder = NSTemporaryDirectory().appending(path: "stand-in-\(getpid())"), root = folder.appending(path: "Kit.xcframework/ios-arm64_x86_64-simulator/Kit.framework")
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("framework module Kit { umbrella header \"Kit.h\" }", to: root.appending(path: "Modules/module.modulemap"))
+        try Files.writeIfChanged("#import <Kit/Thing.h>\nextern NSString * const KitName;", to: root.appending(path: "Headers/Kit.h"))
+        try Files.writeIfChanged("@interface Thing : NSObject\n@end\n@interface NSString (Thing)\n@end", to: root.appending(path: "Headers/Thing.h"))
+        try Files.writeIfChanged("", to: root.appending(path: "Headers/Kit-Swift.h"))
+        let library = try XCTUnwrap(StandIn(xcframework: folder.appending(path: "Kit.xcframework")))
+        try library.write(to: folder.appending(path: "out"))
+        let code = try XCTUnwrap(readText(folder.appending(path: "out/Kit-ObjC.m")))
+        XCTAssertTrue(code.contains("#import <Kit/Kit.h>") && code.contains("@implementation Thing") && !code.contains("@implementation NSString") && code.contains("KitName = @\"KitName\""), code)
+        XCTAssertTrue(Files.exists(folder.appending(path: "out/include/Kit/Thing.h")))
+        XCTAssertFalse(Files.exists(folder.appending(path: "out/include/Kit/Kit-Swift.h")))
+        XCTAssertFalse(library.hasSwift)
+    }
+}

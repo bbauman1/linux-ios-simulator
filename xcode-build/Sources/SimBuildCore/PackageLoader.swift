@@ -346,7 +346,7 @@ final class PackageLoader {
     private func addTarget(_ json: [String: Any], identity: String, packageName: String, directory: String,
                            package: [String: Any], traits: Set<String>) {
         guard let name = json["name"] as? String, let type = json["type"] as? String else { return }
-        let kind: ProductKind
+        var kind: ProductKind
         switch type {
         case "regular": kind = .packageModule
         case "executable": kind = .commandLineTool
@@ -362,7 +362,9 @@ final class PackageLoader {
         let major = Int(toolsVersion.split(separator: ".").first ?? "5") ?? 5
         let language = languages.filter { ["4", "4.2", "5", "6"].contains($0) }.max() ?? (major >= 6 ? "6" : "5")
 
-        guard let root = targetDirectory(name, type: type, json, directory) else {
+        let standIn = kind == .binary ? standIn(for: name, json, identity: identity, directory: directory) : nil
+        if standIn != nil { kind = .packageModule }
+        guard let root = standIn?.folder ?? targetDirectory(name, type: type, json, directory) else {
             if kind != .unitTestBundle {
                 graph.diagnostics.warn("source folder for package target '\(name)' is missing", path: directory)
             }
@@ -405,8 +407,12 @@ final class PackageLoader {
             default: break
             }
         }
+        if let library = standIn?.library {
+            values["PRODUCT_MODULE_NAME"] = [library.module]
+            if library.hasSwift, library.headers != nil { values["OTHER_SWIFT_FLAGS"] = ["-import-underlying-module"] }
+        }
         var layer = values.mapValues { $0.map(settingQuote).joined(separator: " ") }
-        layer["SWIFT_VERSION"] = languageOverride ?? language
+        layer["SWIFT_VERSION"] = standIn == nil ? languageOverride ?? language : "5"
         layer["GCC_C_LANGUAGE_STANDARD"] = package["cLanguageStandard"] as? String ?? ""
         layer["CLANG_CXX_LANGUAGE_STANDARD"] = package["cxxLanguageStandard"] as? String ?? ""
         layer["PROJECT_NAME"] = identity
@@ -430,7 +436,10 @@ final class PackageLoader {
         target.systemFrameworks = frameworks
         target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
                                            defaultLocalization: package["defaultLocalization"] as? String)
-        if kind == .binary {
+        if standIn != nil {
+            graph.diagnostics.warn("package target '\(name)' is only available as a binary: it gets a stand-in that has its names but does nothing", path: directory)
+            addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
+        } else if kind == .binary {
             if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
             graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
         } else if kind != .systemLibrary {
@@ -444,6 +453,24 @@ final class PackageLoader {
             guard let list = dependency.values.first as? [Any], applies(list.last, to: identity, traits: traits) else { continue }
             pending.append((target, identity, dependency))
         }
+    }
+
+    /// Sources for a library that only exists as an xcframework. See `StandIn`.
+    private func standIn(for name: String, _ json: [String: Any], identity: String, directory: String) -> (library: StandIn, folder: String)? {
+        let packages = options.locations.packages
+        var places = [packages.appending(path: ".build"), packages.appending(path: "root-build")].map { $0.appending(path: "artifacts/\(identity)/\(name)") }
+        if let path = json["path"] as? String { places.insert(absolute(path, relativeTo: directory), at: 0) }
+        for place in places where Files.isDirectory(place) {
+            let found = place.hasSuffix(".xcframework") ? place
+                : ((try? FileManager.default.contentsOfDirectory(atPath: place)) ?? []).sorted().first { $0.hasSuffix(".xcframework") }.map { place.appending(path: $0) }
+            guard let found, let library = StandIn(xcframework: found) else { continue }
+            // Its classes are Objective-C's when it has headers of its own.
+            guard library.headers == nil || options.toolchain.objcInterop || !options.toolchain.objcToolchain.isEmpty else { return nil }
+            let folder = packages.appending(path: "stand-ins/\(identity)/\(name)")
+            do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }
+            return (library, folder)
+        }
+        return nil
     }
 
     private func settingQuote(_ word: String) -> String {
