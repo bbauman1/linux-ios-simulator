@@ -30,7 +30,7 @@ typedef enum {
     SIMLINK_LOCATION,      /* latitude, longitude */
     SIMLINK_PUSH,          /* text: the APNs payload as JSON */
     SIMLINK_OPEN_URL,      /* text: the URL */
-    SIMLINK_TURN,          /* the device was turned: width, height, safe_*, by_app. Answer with simlink_reply_ok
+    SIMLINK_TURN,          /* the device was turned, or the app gets another part of an iPad's screen: width, height, safe_*, by_app. Answer with simlink_reply_ok
                               if the app turned too, else with simlink_reply_error and why not */
     SIMLINK_UNKNOWN        /* a newer request: answer with simlink_reply_error */
 } simlink_event_type;
@@ -49,6 +49,7 @@ typedef struct {
     double x, y;
     double time_ms; /* use this, not arrival time, to work out velocity */
     double latitude, longitude;
+    double screen_width, screen_height; /* the whole screen. On an iPad, width can be less: the app has part of it */
     int by_app;       /* the turn is an answer to simlink_ask_to_turn */
     const char *text; /* UTF-8, valid until the next simlink_next call */
 } simlink_event;

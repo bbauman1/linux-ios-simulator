@@ -485,6 +485,7 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   NSParameterAssert(l && l != self);
   if (l->_superlayer == self && [_subs indexOfObjectIdenticalTo:l] < i) i--;
   CALayer *keep = l;
+  // Its animations go on if it only moves on the screen, for example when its order changes.
   [l removeFromSuperlayer];
   i = MIN(i, _subs.count);
   [_subs insertObject:keep atIndex:i];

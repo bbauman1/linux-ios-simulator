@@ -95,7 +95,7 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
-CODER = {"UIView", "UIViewController", "UICollectionViewLayout"}
+CODER = {"UIView", "UIViewController", "UICollectionViewLayout", "NSTextStorage"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem", "UINavigationItem"]
 
 STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "UIFloatRange": "2", "UIPointerAccessoryPosition": "2", "UIPointerAccessory.Position": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",
@@ -764,7 +764,7 @@ class Generator:
             plain = not d.convenience and d.inherited and not d.cls and (name, d.selector) not in CONVENIENCE and not d.failable
             (designated if plain else others).append(d)
         # Classes such as UIImage, whose initializers need values that can't be made up
-        if designated and name != "UIAccessibilityElement" and not all(p.type.default or p.type.swift == "String" for p in designated[0].params): designated, others = [], designated + others
+        if designated and name not in ("UIAccessibilityElement", "NSTextAttachmentViewProvider") and not all(p.type.default or p.type.swift == "String" for p in designated[0].params): designated, others = [], designated + others
         parent = next((self.designated[a] for a in chain if a in self.designated), [])
         taken = {signature(d) for d in inits if not (d.name == "init()" and name in FORWARD_INHERITED)}
         empty = Decl(); empty.name, empty.selector, empty.params, empty.root = "init()", "init", [], True
@@ -773,7 +773,7 @@ class Generator:
         if not designated:
             self.designated[name] = parent
             primary = parent[0]
-            if name in NEVER_NIL:  # with an init(coder:) of its own it inherits none
+            if name in NEVER_NIL or name in CODER:  # with an init(coder:) of its own it inherits none
                 for d in parent: self.designated_init(name, d, d, override=True)
         else:
             primary = designated[0]
@@ -842,6 +842,7 @@ class Generator:
         if t.default: return t.default
         if t.swift == "String": return '""'
         if t.swift == "Any": return "NSNull()"
+        if t.swift == "any NSTextLocation": return "_NoTextLocation()"
         raise SystemExit(f"no default for {t.swift}")
 
     def designated_init(self, name, d, up, override):

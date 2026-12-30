@@ -133,10 +133,10 @@ extension BADownloaderExtension {
   public func extensionWillTerminate() {  }
 }
 public enum BAContentRequest: Int, Sendable {
-  case install
-  case periodic
-  case update
-  case languageChange
+  case install = 1
+  case periodic = 3
+  case update = 2
+  case languageChange = 4
 }
 open class BAAppExtensionInfo: NSObject, @unchecked Sendable {
   open var restrictedEssentialDownloadSizeRemaining: Int? = nil
@@ -178,26 +178,26 @@ public enum ManagedBackgroundAssetsError: Swift.Error, Sendable {
   case fileNotFound(at: FilePath)
 }
 public enum BAErrorCode: Int, Sendable {
-  case callFromExtensionNotAllowed
-  case callFromInactiveProcessNotAllowed
-  case callerConnectionInvalid
-  case callerConnectionNotAccepted
-  case downloadAlreadyFailed
-  case downloadAlreadyScheduled
-  case downloadBackgroundActivityProhibited
-  case downloadEssentialDownloadNotPermitted
-  case downloadFailedToStart
-  case downloadInvalid
-  case downloadNotScheduled
-  case downloadWouldExceedAllowance
-  case sessionDownloadAllowanceExceeded
-  case sessionDownloadDisallowedByAllowance
-  case sessionDownloadDisallowedByDomain
-  case sessionDownloadNotPermittedBeforeAppLaunch
-  case downloadDoesNotExist
+  case callFromExtensionNotAllowed = 50
+  case callFromInactiveProcessNotAllowed = 51
+  case callerConnectionInvalid = 56
+  case callerConnectionNotAccepted = 55
+  case downloadAlreadyFailed = 103
+  case downloadAlreadyScheduled = 100
+  case downloadBackgroundActivityProhibited = 111
+  case downloadEssentialDownloadNotPermitted = 109
+  case downloadFailedToStart = 102
+  case downloadInvalid = 0
+  case downloadNotScheduled = 101
+  case downloadWouldExceedAllowance = 112
+  case sessionDownloadAllowanceExceeded = 204
+  case sessionDownloadDisallowedByAllowance = 203
+  case sessionDownloadDisallowedByDomain = 202
+  case sessionDownloadNotPermittedBeforeAppLaunch = 206
+  case downloadDoesNotExist = 113
 }
 public enum SizeCalculationMethod: Int, Sendable {
-  case allocated
-  case logical
+  case allocated = 1
+  case logical = 0
 }
 public let BAErrorDomain: String = "BAErrorDomain"

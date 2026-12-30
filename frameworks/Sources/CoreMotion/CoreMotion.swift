@@ -78,7 +78,10 @@ open class CMMotionActivityManager: NSObject {
   open func queryActivityStarting(from start: Date, to end: Date, to queue: OperationQueue, withHandler handler: @escaping ([CMMotionActivity]?, (any Error)?) -> Void) { nonisolated(unsafe) let handler = handler; queue.addOperation { handler(nil, missing()) } }
 }
 open class CMAltitudeData: CMLogItem { open var relativeAltitude: NSNumber { 0 }; open var pressure: NSNumber { 0 } }
+/// Height above the sea
+open class CMAbsoluteAltitudeData: CMLogItem { open var altitude: Double { 0 }; open var accuracy: Double { 0 }; open var precision: Double { 0 } }
 open class CMAltimeter: NSObject {
+  open func startAbsoluteAltitudeUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMAbsoluteAltitudeData?, (any Error)?) -> Void) {}; open func stopAbsoluteAltitudeUpdates() {}
   open class func isRelativeAltitudeAvailable() -> Bool { false }; open class func isAbsoluteAltitudeAvailable() -> Bool { false }; open class func authorizationStatus() -> CMAuthorizationStatus { .notDetermined }
   open func startRelativeAltitudeUpdates(to queue: OperationQueue, withHandler handler: @escaping (CMAltitudeData?, (any Error)?) -> Void) {}; open func stopRelativeAltitudeUpdates() {}
 }

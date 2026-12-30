@@ -6207,6 +6207,18 @@ static void TestOlderNames(void) {
   NEAR([inner edgeInsetsForLayoutRegion:margins].left, 0, 0.001);
   inner.preservesSuperviewLayoutMargins = YES;
   CHECK(UIEdgeInsetsEqualToEdgeInsets([inner edgeInsetsForLayoutRegion:margins], UIEdgeInsetsMake(8, 15, 8, 20)));
+  // Margins count the safe area where a view ends up, not where it was before the layout.
+  UIViewController *pc = [UIViewController new];
+  UIView *page = pc.view, *box = [UIView new], *row = [UIView new];
+  page.frame = root.bounds; pc.additionalSafeAreaInsets = UIEdgeInsetsMake(60, 0, 0, 0);
+  [root addSubview:page]; [page addSubview:box]; [box addSubview:row];
+  box.translatesAutoresizingMaskIntoConstraints = row.translatesAutoresizingMaskIntoConstraints = NO;
+  box.layoutMargins = UIEdgeInsetsMake(12, 16, 12, 16);
+  UILayoutGuide *m = box.layoutMarginsGuide;
+  [NSLayoutConstraint activateConstraints:@[ [box.topAnchor constraintEqualToAnchor:page.topAnchor constant:200], [box.leadingAnchor constraintEqualToAnchor:page.leadingAnchor], [box.widthAnchor constraintEqualToConstant:200],
+    [row.topAnchor constraintEqualToAnchor:m.topAnchor], [row.bottomAnchor constraintEqualToAnchor:m.bottomAnchor], [row.leadingAnchor constraintEqualToAnchor:m.leadingAnchor], [row.trailingAnchor constraintEqualToAnchor:m.trailingAnchor], [row.heightAnchor constraintEqualToConstant:20] ]];
+  [page layoutIfNeeded];
+  NEAR(row.frame.origin.y, 12, 0.01); NEAR(box.frame.size.height, 44, 0.01);
 }
 static void TestSliding(void) {
   UIView *root = FreshRoot(), *a = Block(root, 100, 100, 100);
@@ -8656,7 +8668,7 @@ static void TestBundles(NSString *dir) {
 static void TestOwnSymbols(void) {
   NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"own-symbols-%d.bundle", getpid()]], *assets = [d stringByAppendingPathComponent:@"Assets.simassets"];
   [NSFileManager.defaultManager createDirectoryAtPath:assets withIntermediateDirectories:YES attributes:nil error:NULL];
-  [@"{\"version\": 1, \"symbols\": {\"flavors/box\": {\"renditions\": [{\"file\": \"box.svg\"}]}}}" writeToFile:[assets stringByAppendingPathComponent:@"index.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [@"{\"version\": 1, \"images\": {\"flower\": {\"renditions\": [{\"file\": \"flower.png\"}]}}, \"symbols\": {\"flavors/box\": {\"renditions\": [{\"file\": \"box.svg\"}]}}}" writeToFile:[assets stringByAppendingPathComponent:@"index.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   // A square of 100 with a smaller one of the second colour in it, 10 from the margins and 20 below the baseline
   [@"<svg><g\n id=\"Guides\"><line id=\"Baseline-M\" x1=\"0\" x2=\"900\" y1=\"500\" y2=\"500\"/><line id=\"left-margin-Regular-M\" x1=\"190\" x2=\"190\" y1=\"0\" y2=\"9\"/>"
    "<line id=\"right-margin-Regular-M\" x1=\"310\" x2=\"310\" y1=\"0\" y2=\"9\"/></g><g id=\"Symbols\"><g id=\"Regular-M\" transform=\"matrix(1 0 0 1 190 500)\">"
@@ -8675,9 +8687,38 @@ static void TestOwnSymbols(void) {
 #define PIXEL(x, y) (p + (size_t)((y) * k) * row + (size_t)((x) * k) * 4)
   CHECK(PIXEL(2, 28)[3] == 0); CHECK(PIXEL(10, 28)[3] == 255 && PIXEL(10, 28)[0] != PIXEL(30, 28)[0] && PIXEL(30, 28)[3] == 255);
   CHECK(![UIImage imageNamed:@"flavors/other" inBundle:b withConfiguration:nil]);
+  [UIImagePNGRepresentation(shot) writeToFile:[assets stringByAppendingPathComponent:@"flower.png"] atomically:YES];
+  CHECK([UIImage imageNamed:@"flower.jpg" inBundle:b withConfiguration:nil] && ![UIImage imageNamed:@"tree.jpg" inBundle:b withConfiguration:nil]);
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
 }
 // The first column of a split view can start as an empty navigation controller that gets its page later.
+static void TestStackInBar(void) {
+  UILabel *l = [UILabel new]; l.text = @"Large"; l.font = [UIFont systemFontOfSize:14];
+  UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ l, [UISwitch new] ]]; stack.spacing = 4;
+  UIViewController *page = [UIViewController new];
+  page.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:stack];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  w.rootViewController = [[UINavigationController alloc] initWithRootViewController:page]; [w makeKeyAndVisible];
+  SIMHostAdvance(0.05);
+  CHECK(l.bounds.size.width > 30 && fabs(stack.bounds.size.width - l.bounds.size.width - 4 - stack.arrangedSubviews[1].bounds.size.width) < 3, "%g", stack.bounds.size.width);
+  w.hidden = YES;
+}
+static void TestMovingAnimatedLayers(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  CALayer *a = [CALayer layer], *b = [CALayer layer], *c = [CALayer layer];
+  [w.layer addSublayer:a]; [w.layer addSublayer:b]; [a addSublayer:c]; [w makeKeyAndVisible];
+  CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"]; fade.fromValue = @0; fade.toValue = @1; fade.duration = 5;
+  [a addAnimation:fade forKey:@"fade"]; [c addAnimation:fade forKey:@"fade"];
+  SIMHostAdvance(0.02);
+  [w.layer addSublayer:a];  // to the front
+  CHECK([a animationForKey:@"fade"] && [c animationForKey:@"fade"] && w.layer.sublayers.lastObject == a);
+  [b addSublayer:c];
+  CHECK([c animationForKey:@"fade"] && c.superlayer == b && !a.sublayers.count);
+  [c removeFromSuperlayer];
+  SIMHostAdvance(0.02);
+  CHECK(![c animationForKey:@"fade"]);
+  w.hidden = YES;
+}
 static void TestGraphicsValuesByName(void) {
   CAShapeLayer *l = [CAShapeLayer layer];
   l.fillColor = NULL;
@@ -9028,6 +9069,65 @@ static void Asked(BOOL landscape) { gAsked = landscape; }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { [super viewWillTransitionToSize:s withTransitionCoordinator:c]; _told = s; }
 @end
 extern UIWindow *SIMKeyboardWindow(void);
+#pragma mark Windows of an iPad
+static const SIMDevice gPad = {834, 1210, 2, {24, 0, 25, 0}};
+@interface WindowPage : UIViewController @property(nonatomic) int widths, appears; @end
+@implementation WindowPage
+- (void)traitCollectionDidChange:(UITraitCollection *)old { _widths += old && old.horizontalSizeClass != self.traitCollection.horizontalSizeClass; }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; _appears++; }
+@end
+static void Window(CGFloat width) {
+  SIMDevice d = gPad;
+  d.width = width; d.screen = width < 834 ? CGSizeMake(834, 1210) : CGSizeZero;
+  CHECK(!SIMHostTurn(d, YES));
+  SIMHostAdvance(0.1);
+}
+// An app gets a narrower part of the screen, and all of it again.
+static void TestPadWindows(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
+  WindowPage *list = [WindowPage new], *detail = [WindowPage new], *more = [WindowPage new];
+  [s setViewController:list forColumn:UISplitViewControllerColumnPrimary];
+  [s setViewController:detail forColumn:UISplitViewControllerColumnSecondary];
+  w.rootViewController = s;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  [detail.navigationController pushViewController:more animated:NO];
+  UINavigationController *own = detail.navigationController;
+  CHECK(!s.collapsed && own != list.navigationController && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
+  Window(504);
+  CHECK(w.bounds.size.width == 504 && UIScreen.mainScreen.bounds.size.width == 834 && UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad);
+  CHECK(more.widths == 1);  // the page on top hears of it once
+  CHECK(s.collapsed && s.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact && s.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassRegular);
+  CHECK([list.navigationController.viewControllers isEqual:(@[ list, detail, more ])]);
+  Window(700);  // wide enough for columns
+  CHECK(!s.collapsed && detail.navigationController == own && [own.viewControllers isEqual:(@[ detail, more ])] && [list.navigationController.viewControllers isEqual:@[ list ]]);
+  Window(834);
+  CHECK(w.bounds.size.width == 834 && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
+
+  // Tabs go to the bottom, and an open popover becomes a sheet. The page in it doesn't hear of that.
+  UITabBarController *t = [UITabBarController new];
+  WindowPage *home = [WindowPage new], *note = [WindowPage new];
+  home.tabBarItem.title = @"Home";
+  t.viewControllers = @[ home, [WindowPage new] ];
+  w.rootViewController = t;
+  SIMHostAdvance(0.1);
+  CHECK(t.tabBar.hidden);
+  note.modalPresentationStyle = UIModalPresentationPopover;
+  note.preferredContentSize = CGSizeMake(200, 80);
+  note.popoverPresentationController.sourceView = home.view;
+  note.popoverPresentationController.sourceRect = CGRectMake(100, 300, 10, 10);
+  [home presentViewController:note animated:NO completion:nil];
+  SIMHostAdvance(0.1);
+  CHECK(note.view.bounds.size.width < 300 && note.appears == 1);
+  Window(504);
+  CHECK(!t.tabBar.hidden && note.view.bounds.size.width == 504 && note.presentingViewController == t && note.appears == 1 && note.view.alpha == 1);
+  Window(834);
+  CHECK(t.tabBar.hidden && note.view.bounds.size.width < 300 && note.appears == 1);
+  [t dismissViewControllerAnimated:NO completion:nil];
+  w.hidden = YES;
+}
+
 static void TestTurning(NSString *dir) {
   SIMDevice up = SIMDeviceIPhone17, side = {874, 402, 3, {20, 62, 20, 62}};
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -9249,6 +9349,13 @@ int main(int argc, char **argv) {
     // Started once more by itself, to check the launch argument.
     if (argc > 2 && !strcmp(argv[2], "-AppleLanguages")) return ![NSLocale.preferredLanguages.firstObject isEqual:@"fr"];
     CHECK(system([NSString stringWithFormat:@"'%s' /tmp -AppleLanguages '(fr)'", argv[0]].UTF8String) == 0);
+    if (argc > 2 && !strcmp(argv[2], "windows")) {
+      SIMHostSetDevice(gPad);
+      SIMHostLaunch(nil);
+      TestPadWindows();
+      printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
+      return gFailures ? 1 : 0;
+    }
     if (argc > 2 && !strcmp(argv[2], "sideways")) {
       SIMHostSetDevice((SIMDevice){852, 393, 3, {0, 59, 21, 59}});
       SIMHostLaunch(@"AppDelegate");
@@ -9365,6 +9472,7 @@ int main(int argc, char **argv) {
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
+    CHECK(system([NSString stringWithFormat:@"'%s' '%@' windows", argv[0], dir].UTF8String) == 0);
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);
@@ -9408,7 +9516,7 @@ int main(int argc, char **argv) {
     TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
-    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
