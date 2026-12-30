@@ -219,7 +219,7 @@ func _fromAny(_ p: _P?) -> Any? {
     default: return _values[so_object_class(p)]?(p) ?? _wrap(p)
     }
 }
-func _class(_ t: AnyClass) -> _P { _classes.objc(for: t) }
+func _class(_ t: AnyClass) -> _P { t == NSObject.self ? so_class("NSObject")! : _classes.anyClass(t) }
 func _type(_ p: _P) -> AnyClass { _classes.swift(for: p) ?? _SIMObject.self }
 
 public struct Selector: Hashable, ExpressibleByStringLiteral, CustomStringConvertible, @unchecked Sendable {

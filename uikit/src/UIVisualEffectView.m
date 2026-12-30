@@ -67,25 +67,37 @@ static char kCorners;
 - (void)setCornerConfiguration:(UICornerConfiguration *)c { objc_setAssociatedObject(self, &kCorners, c, OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self setNeedsLayout]; }
 @end
 
+@interface UIVisualEffectBackdropView : UIView @end
+@implementation UIVisualEffectBackdropView
++ (Class)layerClass { return CABackdropLayer.class; }
+@end
 @implementation UIVisualEffectView { UIView *_back; BOOL _capsule; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initSim:nil frame:f]; }
 - (instancetype)initWithEffect:(UIVisualEffect *)e { return [self initSim:e frame:CGRectZero]; }
 - (instancetype)initSim:(UIVisualEffect *)e frame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     // The effect sits on a view of its own, so that the content is always above it.
-    _back = [[UIView alloc] initWithFrame:self.bounds];
+    _back = [[UIVisualEffectBackdropView alloc] initWithFrame:self.bounds];
     _back.userInteractionEnabled = NO;
     _contentView = [[UIView alloc] initWithFrame:self.bounds];
     _contentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self addSubview:_back];
     [self addSubview:_contentView];
     _effect = [e copy];
+    if (e) [self simOffer];
     [self simEffect];
   }
   return self;
 }
-- (void)setEffect:(UIVisualEffect *)e { _effect = [e copy]; [self simEffect]; [self setNeedsLayout]; }
+- (void)setEffect:(UIVisualEffect *)e { _effect = [e copy]; [self simOffer]; [self simEffect]; [self setNeedsLayout]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simEffect]; }
+// A blur's parts can be read from its layer, and an app can keep just some of them.
+- (void)simOffer {
+  CABackdropLayer *l = (CABackdropLayer *)_back.layer;
+  if (l.simOwnFilters) l.filters = nil;
+  if ([_effect isKindOfClass:[UIBlurEffect class]]) [l simOfferFilters];
+  else [l simKeepFilters:nil];
+}
 - (void)simEffect {
   BOOL glass = [_effect isKindOfClass:[UIGlassEffect class]], blur = [_effect isKindOfClass:[UIBlurEffect class]];
   UIGlassEffect *g = glass ? (UIGlassEffect *)_effect : nil;
@@ -102,7 +114,7 @@ static char kCorners;
     BOOL dark = s == UIBlurEffectStyleDark || s >= UIBlurEffectStyleSystemUltraThinMaterialDark;
     if (light || dark) t = [UITraitCollection simStyle:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight elevated:NO];
   }
-  SIMSetMaterial(_back.layer, kind, t, blur);
+  SIMSetMaterial(_back.layer, kind, t, blur && !((CABackdropLayer *)_back.layer).simOwnFilters);
   BOOL container = [_effect isKindOfClass:[UIGlassContainerEffect class]];
   // Zero would mean no container.
   [_contentView.layer simSet:SR_GLASS_SPACING number:container ? MAX(((UIGlassContainerEffect *)_effect).spacing, 0.01) : 0];

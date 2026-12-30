@@ -37,6 +37,25 @@ private let fixture = URL(fileURLWithPath: #filePath).deletingLastPathComponent(
         #expect(conditions.contains("ON_IOS") && !conditions.contains("ON_LINUX"))
     }
 
+    /// swiftc alone misses some of these, because it compares whole seconds.
+    @Test func noticesChangesInTheSameSecond() throws {
+        let folder = temporaryFolder(), tool = Bundle.main.bundlePath + "/simbuild"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged("struct Other { let row = Row() }", to: folder + "/Other.swift")
+        let map = Dictionary(uniqueKeysWithValues: ["Row", "Other"].map { name in
+            (folder + "/\(name).swift", ["object": folder + "/\(name).o", "swift-dependencies": folder + "/\(name).swiftdeps"])
+        }).merging(["": ["swift-dependencies": folder + "/all.priors"]]) { $1 }
+        try JSONEncoder().encode(map).write(to: URL(fileURLWithPath: folder + "/map.json"))
+        for i in 1...6 {
+            try Files.writeIfChanged("struct Row { let title = \"a text that is long enough, number \(i)\" }", to: folder + "/Row.swift")
+            let build = try runProcess([tool, "tool", "compile-swift", "--output-map", folder + "/map.json", "--", "swiftc", "-c", "-incremental", "-module-name", "Quick",
+                                        "-parse-as-library", "-output-file-map", folder + "/map.json", folder + "/Row.swift", folder + "/Other.swift"])
+            try #require(build.status == 0, "\(build.output)\(build.errors)")
+            let object = try Data(contentsOf: URL(fileURLWithPath: folder + "/Row.o"))
+            #expect(object.range(of: Data("number \(i)".utf8)) != nil, "change \(i)")
+        }
+    }
+
     @Test(arguments: ["Debug", "Release"]) func buildsAndRuns(configuration: String) throws {
         let output = temporaryFolder()
         defer { try? FileManager.default.removeItem(atPath: output) }

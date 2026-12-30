@@ -23,21 +23,47 @@ import Foundation
 }
 /// Where the views with an id were last drawn.
 @MainActor final class ScrollPlaces {
+    typealias Place = (rect: CGRect, viewport: ScrollViewport?)
     var places: [AnyHashable: (rect: CGRect, viewport: ScrollViewport?)] = [:]
+    /// In which layout each place was noted.
+    private var layouts: [AnyHashable: Int] = [:]
+    /// Lazy containers know where the rows are that were not drawn.
+    private var containers: [ObjectIdentifier: (AnyHashable, _ building: Bool) -> Place?] = [:]
     weak var host: ViewHost?, outer: ScrollPlaces?
     nonisolated init() {}
     func record(_ key: AnyHashable, _ rect: CGRect, _ context: RenderContext) {
         host = context.host
         places[key] = (rect, context.viewport)
+        layouts[key] = context.host.layoutCount
         outer?.record(key, rect, context)
+    }
+    func find(in item: LazyLinesItem, _ memory: LazyMemory, _ context: RenderContext, _ rect: CGRect) {
+        host = context.host
+        containers[ObjectIdentifier(memory)] = { [weak item, weak memory, origin = context.origin, viewport = context.viewport] key, building in
+            guard let item, memory != nil, let place = item.place(of: key, in: rect, building: building) else { return nil }
+            return (place.offsetBy(dx: origin.x, dy: origin.y), viewport)
+        }
+        outer?.find(in: item, memory, context, rect)
+    }
+    private func place(of id: AnyHashable) -> Place? {
+        if let place = places[id], layouts[id] == host?.layoutCount { return place }
+        for find in containers.values { if let place = find(id, false) { return place } }
+        if let place = places[id] { return place }
+        for find in containers.values { if let place = find(id, true) { return place } }
+        return nil
     }
     func scroll(to id: AnyHashable, _ anchor: UnitPoint?) {
         let transaction = Transaction.current
         // Rows that were added just before the call have to be laid out first.
-        host?.scheduleAfterLayout { [weak self] in
-            guard let place = self?.places[id] else { return }
-            withTransaction(transaction) { place.viewport?.show(place.rect, at: anchor) }
+        func show(_ tries: Int) {
+            host?.scheduleAfterLayout { [weak self] in
+                guard let place = self?.place(of: id) else { return }
+                withTransaction(transaction) { place.viewport?.show(place.rect, at: anchor) }
+                // Rows on the way there may turn out to be higher or lower than assumed.
+                if tries > 0, self?.containers.isEmpty == false { show(tries - 1) }
+            }
         }
+        show(3)
     }
 }
 final class ScrollPlaceItem: UnaryItem {

@@ -295,7 +295,7 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
         { "tree", SIMLINK_TREE, NULL },           { "idle", SIMLINK_IDLE, NULL },
         { "appearance", SIMLINK_APPEARANCE, NULL },
         { "location", SIMLINK_LOCATION, NULL },   { "push", SIMLINK_PUSH, "payload" },
-        { "openURL", SIMLINK_OPEN_URL, "url" },
+        { "openURL", SIMLINK_OPEN_URL, "url" },   { "turn", SIMLINK_TURN, NULL },
     };
     memset(e, 0, sizeof *e);
     e->type = SIMLINK_UNKNOWN;
@@ -316,6 +316,7 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
     e->safe_left = number(json, "safeLeft");
     e->safe_right = number(json, "safeRight");
     e->dark = boolean(json, "dark");
+    e->by_app = boolean(json, "byApp");
     e->phase = is(json, "phase", "began") ? SIMLINK_BEGAN
              : is(json, "phase", "moved") ? SIMLINK_MOVED
              : is(json, "phase", "ended") ? SIMLINK_ENDED : SIMLINK_CANCELLED;
@@ -365,6 +366,10 @@ int simlink_next(simlink *l, simlink_event *event) {
     decode(l, json, event);
     free(json);
     return 1;
+}
+
+int simlink_ask_to_turn(simlink *l, int landscape) {
+    return send_message(l, landscape ? "{\"type\":\"turn\",\"landscape\":true}" : "{\"type\":\"turn\",\"landscape\":false}", NULL, 0);
 }
 
 int simlink_reply_ok(simlink *l, int64_t id) {
