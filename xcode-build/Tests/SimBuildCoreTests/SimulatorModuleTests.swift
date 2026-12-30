@@ -56,6 +56,27 @@ import Testing
         #expect(result.output.hasPrefix("42 "))
     }
 
+    /// A share extension that is asked for by name is run inside a small app that comes with the simulator's modules.
+    @Test func runsShareExtensions() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("share-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "librarySearchPaths": ["sdk"] }"#, to: folder + "/toolchain.json")
+        try Files.writeIfChanged("@main struct Host { static func main() { print(\"shares\", Sharing().name, CommandLine.arguments.dropFirst().joined()) } }\n", to: folder + "/sdk/shadow/ExtensionHost.swift")
+        try Files.writeIfChanged("struct Sharing { var name = \"a link:\" }\n", to: folder + "/App/Share/Sharing.swift")
+        let info: [String: Any] = ["CFBundleIdentifier": "$(PRODUCT_BUNDLE_IDENTIFIER)", "NSExtension": ["NSExtensionPointIdentifier": "com.apple.share-services"]]
+        try Files.writeIfChanged(PropertyListSerialization.data(fromPropertyList: info, format: .xml, options: 0), to: folder + "/App/Info.plist")
+        try Files.writeIfChanged(#"""
+        { "configurations": ["Debug"], "files": [{ "kind": "folder", "path": "Share", "target-membership": ["Share"] }],
+          "targets": [
+            { "name": "Share", "product-type": "app-extension", "build-phases": ["compile-sources"],
+              "build-settings": { "PRODUCT_NAME": "Share", "PRODUCT_BUNDLE_IDENTIFIER": "com.example.app.share", "INFOPLIST_FILE": "Info.plist" } }],
+          "build-settings": { "SDKROOT": "iphoneos", "SWIFT_VERSION": "5.0" } }
+        """#, to: folder + "/App/App.xcodeproj/project.xcproj")
+        let result = try runProcess([Bundle.main.bundlePath + "/simbuild", "run", folder + "/App", "--target", "Share", "-o", folder + "/out", "--toolchain", folder + "/toolchain.json", "--", "x://y"])
+        #expect(result.output.hasSuffix("shares a link: x://y\n"), "\(result.output)\(result.errors)")
+        #expect(Files.exists(folder + "/out/Data/com.example.app"))
+    }
+
     /// On Apple, code that imports a framework also gets what the framework's own header imports.
     @Test func bringsWhatHeadersImport() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("headers-\(UUID().uuidString)").path

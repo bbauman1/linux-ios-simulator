@@ -813,6 +813,16 @@ static CGFloat HeightOf(UIView *v, CGFloat fallback) {
   if (h <= 0) h = [v systemLayoutSizeFittingSize:CGSizeMake(SIMWindowBounds().size.width, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
   return h > 0 ? h : fallback;
 }
+// A bar with a flexible height, or one laid out by constraints, is as high as its contents want at any time. Others keep their frame.
+static CGFloat HeightOfBar(UIView *v) {
+  if (v.autoresizingMask & UIViewAutoresizingFlexibleHeight || !v.translatesAutoresizingMaskIntoConstraints) {
+    CGFloat h = v.intrinsicContentSize.height;
+    if (h > 0) return h;
+    if (!v.translatesAutoresizingMaskIntoConstraints) h = [v systemLayoutSizeFittingSize:CGSizeMake(UIScreen.mainScreen.bounds.size.width, 0) withHorizontalFittingPriority:UILayoutPriorityRequired verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
+    if (h > 0) return h;
+  }
+  return HeightOf(v, 44);
+}
 static void Swap(UIView *__strong *slot, UIView *v) {
   if (*slot == v && (!v || v.superview == gHost)) return;
   if ((*slot).superview == gHost) [*slot removeFromSuperview];
@@ -829,12 +839,25 @@ void SIMReloadKeyboard(void) {
 static void Follow(void) {
   for (id v in gFollowers.allObjects) {
     if ([v respondsToSelector:@selector(simKeyboardChanged)]) [v simKeyboardChanged];
-    else { [v setNeedsLayout]; UIView *top = [v window] ?: v; [top layoutIfNeeded]; }
+    else { [v simMarkLayoutDirty]; [v setNeedsLayout]; UIView *top = [v window] ?: v; [top layoutIfNeeded]; }
   }
+}
+// Whose bar is shown. A text view inside the bar has the focus in between; the page gets it back afterwards, so the bar stays.
+static __weak UIResponder *gBarOwner;
+static BOOL InBar(UIResponder *r) { return gBarOwner && gHost->_accessory && [r isKindOfClass:[UIView class]] && [(UIView *)r isDescendantOfView:gHost->_accessory]; }
+void SIMDropBarOf(UIResponder *owner) {
+  if (!gHost || gBarOwner != owner) return;
+  UIResponder *r = UIApplication.sharedApplication.simFirstResponder;
+  BOOL inside = InBar(r);
+  gBarOwner = nil;
+  if (inside) [r resignFirstResponder];
 }
 // Called every frame: the first responder may have changed, or its text.
 void SIMUpdateKeyboard(void) {
   UIResponder *r = UIApplication.sharedApplication.simFirstResponder;
+  static BOOL typedInBar;
+  if (!r && typedInBar && gBarOwner.canBecomeFirstResponder) { [gBarOwner becomeFirstResponder]; r = UIApplication.sharedApplication.simFirstResponder; }
+  typedInBar = r && gHost && InBar(r);
   if (!r && !gHeight) return;
   static UIInputViewController *shown;
   UIInputViewController *keysOwner = r.inputView ? nil : r.inputViewController;
@@ -845,7 +868,8 @@ void SIMUpdateKeyboard(void) {
     if (keysOwner) { (void)keysOwner.view; [keysOwner beginAppearanceTransition:YES animated:YES]; [keysOwner endAppearanceTransition]; }
   }
   UIView *input = r.inputView ?: keysOwner.view, *accessory = nil;
-  for (UIResponder *n = r; n && !accessory; n = n.nextResponder) accessory = n.inputAccessoryView ?: n.inputAccessoryViewController.view;
+  for (UIResponder *n = r; n && !accessory; n = n.nextResponder) if ((accessory = n.inputAccessoryView ?: n.inputAccessoryViewController.view)) gBarOwner = n;
+  if (!accessory && typedInBar) accessory = gHost->_accessory;
   BOOL types = [r conformsToProtocol:@protocol(UIKeyInput)] && (![r respondsToSelector:@selector(simWantsKeyboard)] || [(id)r simWantsKeyboard]);
   if ([r respondsToSelector:@selector(simWantsKeyboard)] && !types) input = nil;
   BOOL keys = types && !input && !Hardware(), typing = types && !input && !keys && SIMIsPad() && !Glass();
@@ -864,7 +888,7 @@ void SIMUpdateKeyboard(void) {
   UIKeyboardAppearance look = keys ? TRAIT(r, keyboardAppearance) : 0;
   UIUserInterfaceStyle style = look == UIKeyboardAppearanceDark ? UIUserInterfaceStyleDark : look == UIKeyboardAppearanceLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleUnspecified;
 
-  CGFloat accessoryHeight = accessory ? HeightOf(accessory, 44) : 0, inputHeight = 0;
+  CGFloat accessoryHeight = accessory ? HeightOfBar(accessory) : 0, inputHeight = 0;
   // Apps hide the keyboard but keep the caret with an empty view: only a view that may stretch gets the usual height.
   if (input) inputHeight = HeightOf(input, input.autoresizingMask & UIViewAutoresizingFlexibleHeight ? kKeysHeight : 0);
   const BOOL empty = input && inputHeight <= 0;
