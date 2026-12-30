@@ -94,7 +94,9 @@
    "sha": "1779bb48bd39a520756bbd0b17567335fac01c05",
    "title": "SwiftUI: subtitles as measured on iOS 27.2, and Combine's Cancellable stays out",
    "body": "- Subtitles in navigation bars have the sizes and places measured on iOS 27.2, within 0.3 points. The title block grows with a view of the app's own.\n- SwiftUI no longer brings Combine's `Cancellable` along. Libraries such as Nuke have a protocol of that name, and use it in files that import SwiftUI without saying which one they mean. Files that use Combine's import Combine.\n\nTests: SubtitleTests.",
-   "since": 1798671380.6277153
+   "since": 1798671380.6277153,
+   "ok": "1779bb48bd39a520756bbd0b17567335fac01c05",
+   "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495"
   },
   {
    "pr": 1000055,
@@ -130,23 +132,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798672367.787402,
-  "beat": 1798672367.787402
+  "since": 1798672369.8122373,
+  "beat": 1798672369.8122375
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "c933da49",
-   "kind": "check",
-   "prs": [
-    1000053
-   ],
-   "shas": [
-    "1779bb48bd39a520756bbd0b17567335fac01c05"
-   ],
-   "since": 1798671385.7805064,
-   "beat": 1798672363.7852418
-  },
   {
    "by": "7c865c3b",
    "kind": "train",
