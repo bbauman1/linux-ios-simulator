@@ -93,11 +93,14 @@ SIM_FOCUS(@[])
 - (void)setTransform:(CGAffineTransform)t { _layer.affineTransform = t; }
 - (void)simResize:(void (NS_NOESCAPE ^)(void))change {
   CGSize old = _layer.bounds.size;
+  CGPoint place = _layer.position;
   change();
   CGSize now = _layer.bounds.size;
   SIMLayoutState *s = _simLayoutIfLoaded;
-  if (s && (!_superview || (s->_translates && s->_used))) [self simMarkLayoutDirty];
-  if (CGSizeEqualToSize(old, now)) return;
+  // Cells place their content view in every layout. If that asked for another one, it would never end.
+  BOOL same = CGSizeEqualToSize(old, now), stays = !_superview || CGPointEqualToPoint(place, _layer.position);
+  if (s && !(same && stays) && (!_superview || (s->_translates && s->_used))) [self simMarkLayoutDirty];
+  if (same) return;
   if (_autoresizesSubviews) for (UIView *v in [_subviews copy]) [v simAutoresizeFrom:old to:now];
   if (_contentMode == UIViewContentModeRedraw || self.simRedrawsOnResize) [self setNeedsDisplay];
   [self setNeedsLayout];

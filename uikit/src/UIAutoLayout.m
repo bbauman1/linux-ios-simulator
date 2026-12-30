@@ -186,6 +186,13 @@ static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView
     Box p = Outset([self box:v.superview], v.superview == _root ? UIEdgeInsetsZero : v.superview.alignmentRectInsets);
     CGRect f = v.frame;
     b = (Box){Plus(p.x, Constant(f.origin.x), 1), Plus(p.y, Constant(f.origin.y), 1), Constant(f.size.width), Constant(f.size.height)};
+    // As on iOS, a view that grows with its superview makes that as large as its own content asks: a badge around a blur's contentView.
+    if (v.superview != _root && [self solves:v.superview]) {
+      UIViewAutoresizing m = v.autoresizingMask;
+      CGSize up = v.superview.bounds.size;
+      if ((m & (UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleRightMargin)) == UIViewAutoresizingFlexibleWidth) b.w = Plus(p.w, Constant(f.size.width - up.width), 1);
+      if ((m & (UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleHeight | UIViewAutoresizingFlexibleBottomMargin)) == UIViewAutoresizingFlexibleHeight) b.h = Plus(p.h, Constant(f.size.height - up.height), 1);
+    }
     b = Inset(b, v.alignmentRectInsets);
   } else {
     b = [self freeBox];
