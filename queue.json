@@ -69,6 +69,13 @@
    "sha": "58dd7e58f40ea58546a02221e2b79351d61be9a3",
    "title": "Audio Toolbox, Core Foundation, Accelerate, RealityKit, GameKit, permission questions and more",
    "since": 1798627272.5546749
+  },
+  {
+   "pr": 352,
+   "branch": "rendering/engine",
+   "sha": "24bc38312437de4568c4e6e6eb886a2235f67e66",
+   "title": "Faster moving pages: fewer layers and copies, and pictures scaled as iOS does",
+   "since": 1798627272.943243
   }
  ],
  "refused": {},
