@@ -119,7 +119,7 @@ extension NSObject {
 /// What `perform` returned lives until the end of the frame, as an autoreleased object does.
 nonisolated(unsafe) private var results: [AnyObject] = []
 private let resultsLock = NSLock()
-func _forgetResults() { resultsLock.withLock { results = [] } }
+func _forgetResults() { _ = resultsLock.withLock { let old = results; results = []; return old } }  // freed after unlocking
 private func _result(_ v: Any?) -> Unmanaged<AnyObject>? {
     v.map { let o = $0 as AnyObject; resultsLock.withLock { results.append(o) }; return Unmanaged.passUnretained(o) }
 }

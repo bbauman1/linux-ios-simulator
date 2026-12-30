@@ -18,6 +18,11 @@ struct Photo: View {
             .gesture(MagnifyGesture().onChanged { Log.shared.scale = $0.magnification }.onEnded { _ in Log.shared.ends += 1 })
     }
 }
+struct Counter: View {
+    @MainActor static var log: [String] = []
+    @State private var count = 0
+    var body: some View { Text("\(count)").onAppear { Self.log.append("appear \(count)"); count += 1 }.onDisappear { Self.log.append("disappear") } }
+}
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -46,6 +51,14 @@ struct Photo: View {
         touch(3, 1, x, y - 50); touch(3, 2, x, y + 50); advance(0.1)
         touch(0, 1, x, y); advance(0.05); touch(3, 1, x, y); advance(0.1)
         check("a tap afterwards", log.taps == 2)
+        // Leaving the window and coming back
+        let page = UIHostingController(rootView: Counter()), other = UIViewController()
+        window!.rootViewController = page; advance(0.2)
+        check("appears, \(Counter.log)", Counter.log == ["appear 0"])
+        window!.rootViewController = other; advance(0.2)
+        check("disappears, \(Counter.log)", Counter.log == ["appear 0", "disappear"])
+        window!.rootViewController = page; advance(0.2)
+        check("appears again with its state, \(Counter.log)", Counter.log == ["appear 0", "disappear", "appear 1"])
         let renderer = ImageRenderer(content: Color.red.frame(width: 20, height: 10)); renderer.scale = 2
         let image = renderer.uiImage
         check("an image of a view, \(image?.size ?? .zero) at \(image?.scale ?? 0)", image?.size == CGSize(width: 20, height: 10) && image?.scale == 2)

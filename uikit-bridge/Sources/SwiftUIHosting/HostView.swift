@@ -81,6 +81,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         let host = ViewHost(size: bounds.size, safeAreaInsets: EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right), textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
                             symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
         host.playsAnimatedValues = true
+        host.isInWindow = window != nil  // onAppear and tasks wait for it
         host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.
         return host
     }
@@ -139,7 +140,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if dark != isDark { isDark = dark; needsRender = true }
         if isMade { host.updateEnvironment(fill) }
     }
-    override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { readTraits(); setNeedsLayout() } }
+    override func didMoveToWindow() { super.didMoveToWindow(); if isMade { host.isInWindow = window != nil }; if window != nil { readTraits(); setNeedsLayout() } }
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); setNeedsLayout() }
     override func layoutSubviews() {
         super.layoutSubviews()
