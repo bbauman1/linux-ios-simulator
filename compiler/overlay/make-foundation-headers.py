@@ -252,6 +252,7 @@ def elements(text):
     return text
 
 # Corrections to what the general rules above give, by header.
+NOT_SWIFT = r'#ifndef __swift__\n\g<0>\n#endif'  # Objective-C code keeps these.
 FIXES = {
     'NSItemProvider.h': [(r'^(DEFINE_BLOCK_TYPE\(GSProvider\w*CompletionHandler, void, NS(?:Data|URL)\*)(, BOOL)?, NSError\*\*\)', r'\1 _Nullable\2, NSError *_Nullable)')],
     'NSPointerFunctions.h': [(r'^enum \{', 'typedef NS_OPTIONS(NSUInteger, NSPointerFunctionsOptions) {'), (r'^typedef\s+NSUInteger NSPointerFunctionsOptions;', '')],
@@ -269,20 +270,21 @@ FIXES = {
                            (r'(?<=setValuesForKeysWithDictionary: \()NSDictionary\*\)\s*aDictionary;', 'NSDictionary<NSString *, id> *)aDictionary __attribute__((swift_name("setValuesForKeys(_:)")));')],
     'NSComparisonPredicate.h': [(r'NSUInteger(?=\s+options;)', 'NSComparisonPredicateOptions'), (r'(?<=options: \()NSUInteger(?=\))', 'NSComparisonPredicateOptions')],
     'NSUUID.h': [(r'^(-\s*)\((id|instancetype)\)(?=\s*initWithUUIDString:)', r'\1(nullable \2)')],
-    'NSCalendar.h': [(r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)')],
+    'NSCalendar.h': [(r'options: \(NSUInteger\) ?(?=opts;)', 'options: (NSCalendarOptions)'), (r'^([-+]\s*)\((id|instancetype)\)(?=\s*(initWithCalendarIdentifier|calendarWithIdentifier):)', r'\1(nullable \2)')],
     'NSTimeZone.h': [(r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSString *name;')],
     'NSNotification.h': [(r'^- \(id\)(?=\s*addObserverForName)', '- (id<NSObject>)'), (r'(?<=[nN]ame: \()(nullable )?NSString\s*\*(?=\))', r'\1NSNotificationName'), (r'nullable\) NSString\s*\*\s*name;', 'nonnull) NSNotificationName name;'), (r'(?<=ForName: \()NSNotificationName', 'nullable NSNotificationName')],
     'NSAttributedString.h': [(r'(ffectiveRange: \()NSRange ?\*', r'\1nullable NSRange *'), (r'NSDictionary\s*\*\)', 'NSDictionary<NSAttributedStringKey, id> *)'), (r'(?<=[aA]ttribute: \()NSString\s*\*', 'NSAttributedStringKey'),
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
                              (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
     # FoundationEssentials uses these options too.
-    'NSDictionary.h': [(r'^- \(void\) ?setObject:[^;]*forKeyedSubscript:[^;]*;', ''), (r'^- \((?!void)[^;]*objectForKeyedSubscript:[^;]*;', '')],  # Foundation/Collections.swift has one that takes any key.
+    'NSDictionary.h': [(r'^- \(void\) ?setObject:[^;]*forKeyedSubscript:[^;]*;', NOT_SWIFT), (r'^- \((?!void)[^;]*objectForKeyedSubscript:[^;]*;', NOT_SWIFT)],  # Foundation/Collections.swift has one that takes any key.
     'NSLinguisticTagger.h': [(r'^(- \(instancetype\) initWithTagSchemes: \()NSArray \*', r'\1NSArray<NSLinguisticTagScheme> *'),
                              (r'^([-+] \()NSArray( \*\) availableTagSchemes)', r'\1NSArray<NSLinguisticTagScheme>\2'), (r'nonnull\) NSArray \* tagSchemes', 'nonnull) NSArray<NSLinguisticTagScheme> *tagSchemes'),
                              (r'nonnull\) NSString \* string', 'nullable) NSString *string'), (r'\bNSRangePointer\)', 'nullable NSRangePointer)'),
                              (r'^- \(NSLinguisticTag\)', '- (nullable NSLinguisticTag)'), (r'^\+ \(NSString \*\)( ?dominantLanguage)', r'+ (nullable NSString *)\1')],
     'NSObject.h': [(r'^- \(IMP\)(?=\s*methodForSelector:)', '- (nullable IMP)')],
-    'NSString.h': [(r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
+    'NSString.h': [(r'^- \(NSString \*\)(?= stringByAddingPercentEncodingWithAllowedCharacters:)', '- (nullable NSString *)'), (r'options: \(NSUInteger\)opts', 'options: (NSStringCompareOptions)opts'),
+                   (r'nullable\) (?=NSString\s*\*\s*(lastPathComponent|pathExtension);|NSArray<NSString \*> \*\s*pathComponents;)', 'nonnull) '),
                    (r'(?<=                       end: \()(?=NSUInteger \*\)parEndIndex)', 'nullable '), (r'^typedef NS_OPTIONS\(NSUInteger, NSStringCompareOptions\)\s*\{[^}]*\};', '#include <_FoundationTypes/_FoundationTypes.h>'),
                    (r'^(- )\(instancetype\)(?= initWith(?:Bytes|BytesNoCopy|UTF8String|Data):)', r'\1(nullable instancetype)'), (r'nullable NSDictionary\*\)locale', 'nullable id)locale'),
                    (r'(?<=: \()(NSUInteger \*)(?=\)(?:startIndex|lineEndIndex|contentsEndIndex|endIndex|contentsEnd))', r'nullable \1'),
@@ -328,7 +330,9 @@ def main(src, dst):
     if (k, k2) != (1, 1): sys.exit('objc_AssociationPolicy not found')
     open(p, 'w').write(t)
     p = os.path.join(dst, 'Foundation', 'Foundation.h'); t = open(p).read()
-    open(p, 'w').write(t.replace('__has_include(<CoreFoundation/CoreFoundation.h>)', '0 // The Swift module CoreFoundation brings it'))
+    t = t.replace('__has_include(<CoreFoundation/CoreFoundation.h>)', '0 // The Swift module CoreFoundation brings it')
+    # Apple's Foundation brings these. Swift has its own names for them.
+    open(p, 'w').write('#ifndef __swift__\n#include <MacTypes.h>\n#endif\n#include <TargetConditionals.h>\n' + t)
     p = os.path.join(dst, 'Foundation', 'NSObjCRuntime.h'); t = open(p).read()
     t, k = re.subn(r'\bSEL(\s+)NSSelectorFromString', r'SEL _Nonnull\1NSSelectorFromString', t)
     if not k: sys.exit('NSSelectorFromString not found')

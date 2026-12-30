@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd); out=$1; G=${GNUSTEP_PREFIX:-/opt/openswift/
 mkdir -p "$out/lib"
 python3 -I "$here/make-foundation-headers.py" "$G/include" "$out/include"
 python3 -I "$here/foundation-names.py" "$out/include"
-cp "$here"/include/*.h "$here"/include/module.modulemap "$out/include/"
+cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/TargetConditionals.h" "$out/include/"
 "$here/flags.sh" "$out" > "$out/flags"
 rm -rf "$out/essentials"/Dispatch.swift* # where older versions of build-essentials.sh put it
 cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/"

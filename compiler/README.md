@@ -23,10 +23,12 @@ Works, each covered by a test that passes:
 - `URLSession` and `URLRequest`, attributed strings with typed keys, regular expressions, measurements, index sets and localized strings
 - Core Data from `../frameworks`, with the compiler's own `@NSManaged` for properties and relationship functions
 - `NSMapTable`, `weak` in Objective-C and associated objects with Swift classes that aren't `NSObject`s
-- 12 of the 14 UIKit test apps, unmodified, on `uikit/`, each playing every step of its flow. 07 needs a SwiftUI built with this compiler, and
+- 13 of the 14 UIKit test apps, unmodified, on `uikit/`, each playing every step of its flow. 07 needs a SwiftUI built with this compiler, and
   12 needs `UIToolbar` and a few text input properties that `uikit/` lacks
 
-Not tested yet: prebuilt frameworks, threads under load, arm64.
+Frameworks built separately with library evolution work, from their `.swiftinterface` alone and after an upgrade of the binary.
+
+Not tested yet: frameworks built by other people, threads under load, arm64.
 
 Known gaps:
 - Foundation here is GNUstep's classes with swift-foundation's value types on top. `PersonNameComponents` isn't there as a Swift value yet.

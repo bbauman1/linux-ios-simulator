@@ -126,6 +126,9 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
                 f.write(f'  - Name: fileHandleWith{n}\n    PropertyKind: Class\n    SwiftName: {n[0].lower()}{n[1:]}\n')
     for c in 'NSArray', 'NSSet', 'NSNotificationCenter', 'NSFileManager', 'NSString', 'NSMutableCharacterSet', 'NSCharacterSet':
         f.write(f'- Name: {c}\n'); write_methods(f, c)
+        if c == 'NSString':
+            f.write('  Properties:\n')
+            for n in 'uppercase', 'lowercase': f.write(f'  - Name: {n}String\n    PropertyKind: Instance\n    SwiftName: {n}d\n')
     f.write('  Properties:\n')
     for pair in re.split(r'[|\n]', SETS):
         f.write("  - Name: {}\n    PropertyKind: Class\n    SwiftName: {}\n".format(*pair.split()))

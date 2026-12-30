@@ -35,5 +35,5 @@ Any folder works in place of `/opt`. Run `setup.sh` again if you move it.
 ## Not there yet
 - `PersonNameComponents` as a Swift value. The `NS` class is there.
 - Without a locale set, `Locale.current` is `en_001`.
-- Prebuilt frameworks are untested. The Swift package manager is not included.
+- Frameworks must be built with this compiler; ones made for Apple's simulator do not load. The Swift package manager is not included.
 - The compiler uses its older built-in driver, which compiles a whole module after each change.

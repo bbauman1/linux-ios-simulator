@@ -88,6 +88,10 @@ extension UIBarButtonItem {
     if let title { self.title = title }
     if let image { self.image = image }
   }
+  public convenience init(systemItem: SystemItem, primaryAction: UIAction? = nil, menu: UIMenu? = nil) {
+    self.init(barButtonSystemItem: systemItem, primaryAction: primaryAction)
+    if let menu { self.menu = menu }
+  }
 }
 extension UIView.KeyframeAnimationOptions { public static var calculationModeLinear: Self { [] } }
 extension NSLayoutConstraint.FormatOptions { public static var directionLeadingToTrailing: Self { [] } }
