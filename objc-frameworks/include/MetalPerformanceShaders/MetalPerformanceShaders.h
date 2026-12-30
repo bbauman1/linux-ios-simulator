@@ -1,5 +1,4 @@
-// The image filters some apps use beside Metal. They don't filter yet: where source and destination have the same size, the
-// picture is copied unchanged, and otherwise nothing is written. Histograms stay empty.
+// The image filters some apps use beside Metal, worked out on the CPU: blur, convolution, scaling and histograms, for 8-bit and float pictures.
 #pragma once
 #import <Metal/Metal.h>
 NS_ASSUME_NONNULL_BEGIN

@@ -22,11 +22,12 @@ one() {
   python3 -I - "$APPS/$a/flow.json" "$app/$a" "$shots" "$a" <<'P'
 import json, os, subprocess, sys, tempfile
 flow, program, out, name = sys.argv[1:]
-bad, scenarios = [], json.load(open(flow))["scenarios"]
+script = json.load(open(flow)); bad, scenarios = [], script["scenarios"]
+pad = script.get("devices", [""])[0].startswith("ipad"); device = {"SIM_DEVICE": "ipadpro11", "SIM_IOS": "18"} if pad else {"SIM_DEVICE": "iphone16"}
 for i, s in enumerate(scenarios):
     with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as home:
         for d in "Documents", "Library/Caches", "tmp": os.makedirs(f"{home}/{d}")
-        env = dict(os.environ, LD_LIBRARY_PATH=os.environ["LIBS"], HOME=home, SIM_FLOW=flow, SIM_SCENARIO=str(i), SIM_OUT=out, SIM_SCHEME="light", SIM_DEVICE="iphone16", SIM_LABEL=name, **s.get("env", {}))
+        env = dict(os.environ, LD_LIBRARY_PATH=os.environ["LIBS"], HOME=home, SIM_FLOW=flow, SIM_SCENARIO=str(i), SIM_OUT=out, SIM_SCHEME="light", SIM_LABEL=name, **device, **s.get("env", {}))
         with open(f"{out}/{i}.log", "wb") as log:
             try: code = subprocess.run([program, *s.get("args", [])], env=env, stdout=log, stderr=subprocess.STDOUT, timeout=100).returncode
             except subprocess.TimeoutExpired: code = "timeout"

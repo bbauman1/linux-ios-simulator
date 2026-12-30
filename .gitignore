@@ -3,3 +3,4 @@ __pycache__/
 compiler/tests/*
 !compiler/tests/*.*
 !compiler/tests/*/
+/out/

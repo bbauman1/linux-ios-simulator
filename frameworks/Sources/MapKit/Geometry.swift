@@ -145,6 +145,33 @@ public struct MKMapRect: Hashable, Sendable {
   }
 }
 
+// The older functions for the same
+public func MKMapPointMake(_ x: Double, _ y: Double) -> MKMapPoint { .init(x: x, y: y) }
+public func MKMapSizeMake(_ width: Double, _ height: Double) -> MKMapSize { .init(width: width, height: height) }
+public func MKMapRectMake(_ x: Double, _ y: Double, _ width: Double, _ height: Double) -> MKMapRect { .init(x: x, y: y, width: width, height: height) }
+public func MKMapPointEqualToPoint(_ a: MKMapPoint, _ b: MKMapPoint) -> Bool { a == b }
+public func MKMapSizeEqualToSize(_ a: MKMapSize, _ b: MKMapSize) -> Bool { a == b }
+public func MKMapRectEqualToRect(_ a: MKMapRect, _ b: MKMapRect) -> Bool { a == b }
+public func MKMapRectIsNull(_ r: MKMapRect) -> Bool { r.isNull }
+public func MKMapRectIsEmpty(_ r: MKMapRect) -> Bool { r.isEmpty }
+public func MKMapRectGetMinX(_ r: MKMapRect) -> Double { r.minX }
+public func MKMapRectGetMidX(_ r: MKMapRect) -> Double { r.midX }
+public func MKMapRectGetMaxX(_ r: MKMapRect) -> Double { r.maxX }
+public func MKMapRectGetMinY(_ r: MKMapRect) -> Double { r.minY }
+public func MKMapRectGetMidY(_ r: MKMapRect) -> Double { r.midY }
+public func MKMapRectGetMaxY(_ r: MKMapRect) -> Double { r.maxY }
+public func MKMapRectGetWidth(_ r: MKMapRect) -> Double { r.width }
+public func MKMapRectGetHeight(_ r: MKMapRect) -> Double { r.height }
+public func MKMapRectUnion(_ a: MKMapRect, _ b: MKMapRect) -> MKMapRect { a.union(b) }
+public func MKMapRectIntersection(_ a: MKMapRect, _ b: MKMapRect) -> MKMapRect { a.intersection(b) }
+public func MKMapRectInset(_ r: MKMapRect, _ dx: Double, _ dy: Double) -> MKMapRect { r.insetBy(dx: dx, dy: dy) }
+public func MKMapRectOffset(_ r: MKMapRect, _ dx: Double, _ dy: Double) -> MKMapRect { r.offsetBy(dx: dx, dy: dy) }
+public func MKMapRectContainsPoint(_ r: MKMapRect, _ point: MKMapPoint) -> Bool { r.contains(point) }
+public func MKMapRectContainsRect(_ a: MKMapRect, _ b: MKMapRect) -> Bool { a.contains(b) }
+public func MKMapRectIntersectsRect(_ a: MKMapRect, _ b: MKMapRect) -> Bool { a.intersects(b) }
+public func MKMapRectSpans180thMeridian(_ r: MKMapRect) -> Bool { r.spans180thMeridian }
+public func MKMapRectRemainder(_ r: MKMapRect) -> MKMapRect { r.remainder }
+
 /// How a part of the world fills a view: what is in the middle, how large it is, and how the map is turned and tilted.
 @_spi(SwiftUI) public struct Projection: Hashable, Sendable {
   public var size: CGSize, center: MKMapPoint
