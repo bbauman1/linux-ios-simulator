@@ -76,7 +76,7 @@ public struct URLResourceValues {
   public var totalFileSize: Int? { look(.totalFileSizeKey) }
   public var totalFileAllocatedSize: Int? { look(.totalFileAllocatedSizeKey) }
   public var preferredIOBlockSize: Int? { look(.preferredIOBlockSizeKey) }
-  public var fileResourceIdentifier: (any NSCopying & NSSecureCoding & NSObjectProtocol)? { (look(.fileResourceIdentifierKey) as String?).map { $0 as NSString as! any NSCopying & NSSecureCoding & NSObjectProtocol } }
+  public var fileResourceIdentifier: (any NSCopying & NSSecureCoding & NSObjectProtocol)? { (look(.fileResourceIdentifierKey) as Data?).map { $0 as NSData } }
   public var fileResourceType: URLFileResourceType? { look(.fileResourceTypeKey) }
   public var canonicalPath: String? { look(.canonicalPathKey) }
   public var volumeTotalCapacity: Int? { look(.volumeTotalCapacityKey) }
@@ -124,7 +124,7 @@ extension URL {
       case .fileSizeKey, .totalFileSizeKey: value = isFolder ? nil : Int(s.st_size as Int64)
       case .fileAllocatedSizeKey, .totalFileAllocatedSizeKey: value = isFolder ? nil : Int(s.st_blocks as Int64) * 512
       case .preferredIOBlockSizeKey: value = Int(s.st_blksize)
-      case .fileResourceIdentifierKey: value = "\(s.st_dev as Int32):\(s.st_ino as UInt64)"
+      case .fileResourceIdentifierKey: value = withUnsafeBytes(of: (UInt64(truncatingIfNeeded: s.st_dev as Int32), s.st_ino as UInt64)) { Data($0) }
       case .fileResourceTypeKey:
         let types: [UInt32: URLFileResourceType] = [UInt32(S_IFDIR): .directory, UInt32(S_IFREG): .regular, UInt32(S_IFLNK): .symbolicLink, UInt32(S_IFSOCK): .socket,
           UInt32(S_IFIFO): .namedPipe, UInt32(S_IFCHR): .characterSpecial, UInt32(S_IFBLK): .blockSpecial]

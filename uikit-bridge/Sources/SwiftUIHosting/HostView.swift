@@ -173,7 +173,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     // MARK: Size
 
     override var intrinsicContentSize: CGSize {
-        guard sizesContent else { return super.intrinsicContentSize }
+        // As on iOS, also without sizingOptions: apps read it to draw a SwiftUI view into an image
         settle()
         let width = bounds.width
         return width > 0 && probe.ideal.width > width ? CGSize(width: probe.ideal.width, height: probe.fitted.height) : probe.ideal
@@ -224,7 +224,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             if let id = node.accessibility?.identifier, let view = embedded[id] {
                 found.insert(id)
                 if view.superview !== self { addSubview(view) }
-                if view.frame != frame { view.frame = frame }
+                if view.frame != frame { _simPlace(view, frame) }
                 view.alpha = opacity
             }
             for child in node.children { visit(child, frame.origin, opacity) }

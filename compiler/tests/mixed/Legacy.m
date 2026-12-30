@@ -12,6 +12,8 @@
 }
 - (NSArray *)items { return @[@"a", @"b"]; }
 - (void)fetchWithCompletion:(void (^)(NSString *, NSInteger))completion { completion(_name, 7); }
+- (dispatch_queue_t)same:(dispatch_queue_t)queue { return queue; }
+- (void)saveInGroup:(dispatch_group_t)group { dispatch_group_async(group, self.queue, ^{ self->_saves++; }); }
 - (NSString *)describe { return [NSString stringWithFormat:@"<%@>", self.name]; }
 @end
 
