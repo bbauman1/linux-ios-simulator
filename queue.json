@@ -13,6 +13,13 @@
    "sha": "79cb1303daa28a74e603153bc2d4d2f39ce9f1b0",
    "title": "Print pages, cells that follow their state, HTML and RTF, and iOS 18 looks",
    "since": 1798629668.5478716
+  },
+  {
+   "pr": 370,
+   "branch": "glass/speed",
+   "sha": "a2f611ee05737e98814f0764a482dc9f389cd66a",
+   "title": "Soft edges under bars of any height, and disabled glass buttons",
+   "since": 1798629677.7658122
   }
  ],
  "refused": {},
