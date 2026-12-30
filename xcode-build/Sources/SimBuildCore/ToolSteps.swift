@@ -69,6 +69,24 @@ public enum ToolSteps {
         try Data(files.keys.sorted().joined(separator: "\n").utf8).write(to: URL(fileURLWithPath: stamp))
     }
 
+    /// Runs swiftc, which remembers only the second in which a file was changed. It would miss a change in the same second as the
+    /// one before it, so the objects of files that changed since the last time are taken away: then it compiles them.
+    public static func compileSwift(outputMap: String, command: [String]) throws -> Never {
+        let stamp = outputMap + ".started"
+        if let last = SourceNotes.lastChange(stamp) {
+            let map = try JSONDecoder().decode([String: [String: String]].self, from: read(outputMap))
+            for (source, outputs) in map {
+                guard let object = outputs["object"], let change = SourceNotes.lastChange(source), change >= last else { continue }
+                unlink(object)
+            }
+        }
+        try touch(stamp)
+        var words: [UnsafeMutablePointer<CChar>?] = command.map { strdup($0) }
+        words.append(nil)
+        execvp(command[0], words)
+        throw CocoaError(.executableNotLoadable, userInfo: [NSFilePathErrorKey: command[0]])
+    }
+
     /// A storyboard or XIB. The output always exists afterwards, because the build waits for it.
     public static func nib(_ path: String, moduleName: String, output: String) throws {
         let (compiled, warnings) = try NibCompiler.compile(path, moduleName: moduleName)

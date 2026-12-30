@@ -653,8 +653,9 @@ public final class Planner {
         arguments += clangFlags.flatMap { ["-Xcc", $0] }
 
         let argumentFile = try responseFile(arguments, folder.appending(path: "arguments.rsp"))
+        let compile = [host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + list]
         add("Compile Swift module \(target.moduleName)" + (host ? " (macro)" : ""),
-            [host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + list],
+            wholeModule ? compile : tool("compile-swift", ["--output-map", outputMap, "--"] + compile),
             inputs: sources + [argumentFile, list, outputMap] + prepared + bridgingInputs + inputs + (simulated ? simulatorModules : []), outputs: outputs)
         return (objects, needsModule ? module : nil, header)
     }
