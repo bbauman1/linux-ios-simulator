@@ -105,7 +105,8 @@ for another compiler.
 | ObjectiveC | Associated objects, names and parents of classes | Methods: looking one up finds nothing, so apps that swap methods leave them alone |
 | MachO | The list of loaded images | Everything about the Mach-O file format |
 | `GameKit` | One player: signing in, scores, leaderboards, achievements, saved games, their screens, the access point and banners. `SIM_GAME_CENTER=<name>` signs that player in; without it, signing in fails | Matches, turns, challenges, voice, friends. Titles and pictures from App Store Connect: a leaderboard's title is the last part of its ID |
-| The 78 frameworks in `scripts/services.txt` that this table doesn't name | Their names, so that apps build. See [Frameworks for things that are not here](#frameworks-for-things-that-are-not-here) | What they do on a device |
+| `WeatherKit` | `SIM_WEATHER=<condition>[:<degrees Celsius>]`, such as `rain:12`, makes up a weather: now, by the minute, hour and day, alerts, averages. Sun and moon times are computed for the place. Without the setting requests throw, as for an app without the permission | Apple's real forecasts. Moonrise and moonset are rough |
+| The 77 frameworks in `scripts/services.txt` that this table doesn't name | Their names, so that apps build. See [Frameworks for things that are not here](#frameworks-for-things-that-are-not-here) | What they do on a device |
 | SQLite3, zlib, libxml2 | The system's libraries under Apple's module names. libxml2 needs `libxml2-dev` when these are built | |
 
 ## Worth knowing
@@ -208,7 +209,7 @@ that name. CommonCrypto and Security link BoringSSL for ciphers, certificates an
 
 ## Frameworks for things that are not here
 
-NFC, augmented reality, HomeKit, CarPlay, Screen Time, WeatherKit and others need a sensor, a service of Apple or another device. `scripts/services.txt` lists them. Their files were made from the names in Apple's public documentation, and then changed by hand where an app waits for an answer. They follow these rules:
+NFC, augmented reality, HomeKit, CarPlay, Screen Time and others need a sensor, a service of Apple or another device. `scripts/services.txt` lists them. Their files were made from the names in Apple's public documentation, and then changed by hand where an app waits for an answer. They follow these rules:
 
 - `isSupported`, `isAvailable` and the like are false, lists are empty, and permissions are not determined.
 - A function that throws, or that ends with an error, does so with `CocoaError(.featureUnsupported)`, or with the framework's own error where an app looks for it: an `ARSession` fails with `unsupportedConfiguration`, an NFC session with `readerErrorUnsupportedFeature`.
