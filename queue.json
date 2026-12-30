@@ -13,6 +13,13 @@
    "sha": "a812f7944b957c3811ea396925c94b2315dd9ac0",
    "title": "Frameworks: PDFKit, PDF in Core Graphics, and GameplayKit opponents",
    "since": 1798601793.2572231
+  },
+  {
+   "pr": 229,
+   "branch": "uikit-bridge/core",
+   "sha": "110197fd969cc2364c574b7e3c505aabca0b7635",
+   "title": "Show web pages, and add the photo library and its picker",
+   "since": 1798601823.462495
   }
  ],
  "refused": {},
