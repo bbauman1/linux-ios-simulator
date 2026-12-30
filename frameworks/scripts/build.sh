@@ -73,6 +73,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
 # simd's Float half is its Double half with another word.
 mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"
 (swift_module simd Sources/simd:"$objects/simd" -swift-version 6; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
+if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh "$out" & fi
 (quickjs=$(scripts/quickjs.sh); clang -O2 -fPIC -Wall -fvisibility=hidden -I "$quickjs" -c Sources/CJavaScript/javascript.c -o "$objects/javascript.o"
  swift_module JavaScriptCore Sources/JavaScriptCore -swift-version 5 -Xcc -fmodule-map-file=Sources/CJavaScript/module.modulemap "$objects/javascript.o" "$quickjs/libquickjs.a" -Xlinker --exclude-libs=ALL -lm) &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
@@ -80,7 +81,7 @@ for name in AppTrackingTransparency AdSupport CoreTelephony MetricKit WatchConne
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
-for name in WidgetKit Symbols Accelerate _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in WidgetKit Symbols _Testing_UIKit _Testing_CoreImage CoreHaptics; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 # The world map, the cities and the reader of map servers, for CoreLocation and MapKit
 clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 (swift_module _MapData Sources/_MapData -swift-version 6 -suppress-warnings -Xcc -fmodule-map-file=Sources/_MapData/module.modulemap "$objects/mapdata.o" -lz
@@ -89,6 +90,9 @@ clang -c Sources/_MapData/data.S -ISources/_MapData -o "$objects/mapdata.o"
 for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
+swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
+swift_module Metal Sources/Metal -swift-version 5
+swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 &
 # Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
 if [ "${SIMRENDER_DIR:-}" ]; then
   (swift_module CoreGraphics Sources/CoreGraphics -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file=Sources/CPDF/module.modulemap -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \

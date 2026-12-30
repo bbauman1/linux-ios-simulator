@@ -54,6 +54,20 @@ static UIMenuElement *Element(id item, UIViewController *page) {
     return [UIMenu menuWithTitle:@"" children:all];
   }];
 }
+// The part of the view that the app named, such as a row of a table.
+static UIView *PartAt(UIView *v, UIView *top, CGRect r) {
+  for (UIView *s in v.subviews) {
+    CGRect f = [s convertRect:s.bounds toView:top];
+    if (!s.hidden && fabs(f.origin.x - r.origin.x) + fabs(f.origin.y - r.origin.y) + fabs(f.size.width - r.size.width) + fabs(f.size.height - r.size.height) < 2) return s;
+    UIView *found = PartAt(s, top, r);
+    if (found) return found;
+  }
+  return nil;
+}
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i configuration:(UIContextMenuConfiguration *)c highlightPreviewForItemWithIdentifier:(id<NSCopying>)n {
+  UIView *part = CGRectEqualToRect(_sourceRect, _view.bounds) ? nil : PartAt(_view, _view, _sourceRect) ?: [_view hitTest:CGPointMake(CGRectGetMidX(_sourceRect), CGRectGetMidY(_sourceRect)) withEvent:nil];
+  return part ? [[UITargetedPreview alloc] initWithView:part] : nil;
+}
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionCommitAnimating>)a {
   UIViewController *page = _page;
   [a addCompletion:^{ if (page) [self->_delegate previewingContext:self commitViewController:page]; }];

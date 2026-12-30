@@ -1,0 +1,4 @@
+module CBullet {
+  header "bridge.h"
+  export *
+}

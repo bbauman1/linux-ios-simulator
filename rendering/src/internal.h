@@ -117,7 +117,11 @@ SkSamplingOptions sampling(int filter);
 // Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again. `in_pixels` says that the canvas's
 // matrix leads to real pixels even though it is recording.
 extern std::atomic<uint64_t> g_moved_pictures;  // see sr_moved_picture_count
-void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &, bool in_pixels = false);
+// `screen` is the part of a recording canvas that will be seen, if the canvas itself doesn't end there.
+void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &, bool in_pixels = false, const SkIRect *screen = nullptr);
+inline thread_local bool in_draw_image = false;  // what comes to the canvas now is from draw_image or draw_kept_gradient itself
+bool is_large_gradient(const SkPaint &, const SkRect &pixels);
+bool draw_kept_gradient(SkCanvas *, const SkRect &, const SkPaint &, const SkIRect &screen);  // false if it has to be drawn as usual
 sk_sp<SkColorFilter> tint_filter(SkColor4f);
 sk_sp<SkColorFilter> matrix_filter(const double *matrix20);
 sk_sp<SkSurface> make_surface(int w, int h);

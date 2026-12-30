@@ -17,6 +17,8 @@ struct ItemTraits {
     var container = ContainerValues()
     /// In a bar, it does not share the glass of its neighbours.
     var drawsOwnGlass = false
+    /// The glass that a button wants from the bar that it is in.
+    var barGlass: Glass?
     /// In a bar, the buttons before and after it are on separate pieces of glass.
     var splitsBarGlass = false
     /// Something to press, unlike plain text, which gets tighter glass in a bar.

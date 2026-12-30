@@ -1,0 +1,5 @@
+// Only so that "import Accelerate.vImage" compiles. Any part brings the whole Swift module.
+module Accelerate [system] {
+  module vImage {}
+  module vecLib { module vDSP {} module vForce {} }
+}
