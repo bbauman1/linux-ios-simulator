@@ -344,7 +344,7 @@ class Branches:
             k += 1
         if k >= len(words) or not re.match(r"[A-Za-z_]", words[k]) or (k + 1 < len(words) and words[k + 1] not in ("=", "(", ",", ";", "[", "{")):
             return None
-        return [next(w for w in part if re.match(r"[A-Za-z_]", w)) for part in split(words[k:]) if any(re.match(r"[A-Za-z_]", w) for w in part)]
+        return [next(w for w in part if re.match(r"[A-Za-z_]", w)) for part in commas(words[k:]) if any(re.match(r"[A-Za-z_]", w) for w in part)]
 
     def simple(self, ts):
         """A statement without its semicolon."""
@@ -359,7 +359,7 @@ class Branches:
             for n in names:
                 self.scopes[-1][n] = self.region
             return text
-        parts = split(ts)
+        parts = commas(ts)
         if len(parts) > 1:
             return "; ".join(self.simple(p) for p in parts)
         level = 0
@@ -416,6 +416,13 @@ class Branches:
                 before = solid(ts, i - 1, -1) if i else -1
                 if ts[i] == "[" and before >= 0 and self.masked() and any(re.match(r"[A-Za-z_]", w) and w not in self.same and not re.fullmatch(r"[A-Z_][A-Z0-9_]*", w) for w in ts[i + 1:end]):
                     inside = f"tm_place(tm_on, {inside})"
+                if ts[i] == "(" and before >= 0 and ts[before] == ">":  # a<1>(b)
+                    level, k = 1, before
+                    while level and k > 0:
+                        k -= 1
+                        level += {">": 1, "<": -1}.get(ts[k], 0)
+                    k = solid(ts, k - 1, -1) if k else -1
+                    before = k if k >= 0 and ts[k] in self.passes else before
                 if ts[i] == "(" and before >= 0 and ts[before] in self.passes and (before == 0 or ts[solid(ts, before - 1, -1)] not in (".", "->")):
                     inside += ", tm_on" if inside.strip() else "tm_on"
                 out.append(ts[i] + inside + ts[end])
@@ -445,6 +452,37 @@ class Branches:
         if "[" in yes + no:  # one of the places may be outside
             return "".join(ts[:begin]) + f" {condition} ? {yes} : {no}"
         return "".join(ts[:begin]) + f" tm_choose({condition}, {yes}, {no})"
+
+
+def angle(ts, i):
+    """Where the < at i ends."""
+    level = 0
+    for k in range(i, len(ts)):
+        level += {"<": 1, ">": -1, ">>": -2}.get(ts[k], 0)
+        if level <= 0:
+            return k
+    raise Problem("a < without its >")
+
+
+def commas(ts):
+    """The parts of a statement: here, < and > mostly compare, so a comma after one doesn't belong to it."""
+    parts, i = [[]], 0
+    while i < len(ts):
+        end = i
+        if ts[i] in ("(", "[", "{"):
+            end = closing(ts, i)
+        elif ts[i] in ("vec", "matrix", "array", "as_type", "static_cast", "reinterpret_cast") and i + 1 < len(ts) and ts[i + 1] == "<":
+            end, level = i + 1, 1
+            while level and end + 1 < len(ts):
+                end += 1
+                level += {"<": 1, ">": -1, ">>": -2}.get(ts[end], 0)
+        elif ts[i] == ",":
+            parts.append([])
+            i += 1
+            continue
+        parts[-1] += ts[i:end + 1]
+        i = end + 1
+    return parts
 
 
 def split_all(ts):
@@ -1239,6 +1277,49 @@ class Library:
         end = min((words.index(t) for t in ("(", "=", "[", ";") if t in words), default=1)
         return {words[end - 1]}, text
 
+    def followed(self, text):
+        """The same function without * and -> on numbers in memory: one that is only read there becomes a reference."""
+        ts = tokens(text)
+        opening = next((i for i, t in enumerate(ts) if t in ("(", "{", "=", ";")), None)
+        if opening is None or ts[opening] != "(" or "{" not in ts:
+            return text
+        end = closing(ts, opening)
+        entry = ts[solid(ts, opening - 1, -1)] == self.entry_name
+        for part in split(ts[opening + 1:end]):
+            words = attributes(part)[1]
+            if words.count("*") != 1 or not {"device", "constant"} & set(words):
+                continue
+            name = [w for w in words if re.match(r"[A-Za-z_]", w)][-1]
+            body, out, i, others = ts[end + 1:], [], 0, False
+            while i < len(body):
+                then = solid(body, i + 1)
+                before = solid(body, i - 1, -1) if i else -1
+                if body[i] == "*" and then < len(body) and body[then] == name and (before < 0 or body[before] == "return" or not re.match(r"[\w.)\]]", body[before])):
+                    after = solid(body, then + 1)
+                    others |= after < len(body) and body[after] in ("[", "++", "--")
+                    out.append(f"{name}[0]")
+                    i = then
+                elif body[i] == name and (before < 0 or body[before] not in (".", "->")):
+                    if then < len(body) and body[then] == "->":
+                        out.append(f"{name}[0].")
+                        i = then
+                    else:
+                        out.append(name)
+                        others = True
+                else:
+                    out.append(body[i])
+                i += 1
+            head = ts[:end + 1]
+            if not others and "constant" in words:
+                star = next(k for k in range(opening, end) if head[k] == "*" and name in head[k:k + 6] )
+                head[star] = "&"
+                out = [name if t == f"{name}[0]" else f"{name}." if t == f"{name}[0]." else t for t in out]
+                if entry:
+                    self.single.add(name)
+            ts = tokens("".join(head + out))
+            end = closing(ts, opening)
+        return "".join(ts)
+
     def needed(self, text, name, branches):
         """A function and all it needs, with the types of tapsim_metal_wide.h."""
         everything, wanted, words = self.pieces(text), set(), {name}
@@ -1249,8 +1330,8 @@ class Library:
             wanted |= more
             for k in more:
                 words |= set(re.findall(r"[A-Za-z_]\w*", everything[k][1]))
-        texts = [everything[k][1] for k in sorted(wanted)]
-        self.entry_name = name
+        self.entry_name, self.single = name, set()
+        texts = [self.followed(everything[k][1]) for k in sorted(wanted)]
         if branches:
             texts = self.branching(texts)
         body = "".join(texts)
@@ -1267,13 +1348,15 @@ class Library:
         for k, w in enumerate(words):
             if w == name:
                 after = solid(words, k + 1)
+                if after < len(words) and words[after] == "<":
+                    after = solid(words, angle(words, after) + 1)
                 if after >= len(words) or words[after] != "(":
                     return False
                 then, before = solid(words, closing(words, after) + 1), solid(words, k - 1, -1)
                 if then < len(words) and words[then] in ("{", "const"):
                     times -= 1
-                elif before >= 0 and re.match(r"[A-Za-z_>\]]", words[before]) and words[before] not in ("return", "else", "do"):
-                    return False  # declared ahead of its definition
+                elif before >= 0 and re.match(r"[A-Za-z_>\]]", words[before]) and words[before] not in ("return", "else", "do") and words[then:then + 1] != [";"]:
+                    return False
         return times == 0
 
     def branching(self, texts):
@@ -1284,7 +1367,7 @@ class Library:
         for k, text in enumerate(texts):
             ts = tokens(text)
             opening = next((i for i, t in enumerate(ts) if t in ("(", "{", "=", ";")), None)
-            if opening is None or ts[opening] != "(" or "}" not in ts or {"struct", "namespace", "template", "class"} & set(ts[:opening]):
+            if opening is None or ts[opening] != "(" or "}" not in ts or {"struct", "namespace", "class"} & set(ts[:opening]):
                 continue
             end = closing(ts, opening)
             body = solid(ts, end + 1)
@@ -1302,6 +1385,13 @@ class Library:
             impure |= more
         entry = self.entry
         names = [f[5] for f in found]
+        declared = {}  # ahead of their definitions
+        for k, text in enumerate(texts):
+            ts = tokens(text)
+            opening = next((i for i, t in enumerate(ts) if t in ("(", "{", "=", ";")), 0)
+            if opening and ts[opening] == "(" and "{" not in ts and ts[solid(ts, opening - 1, -1)] in names:
+                declared[k] = ts[solid(ts, opening - 1, -1)], ts, opening, closing(ts, opening)
+        ahead = {d[0] for d in declared.values()}
         # Declared more than once, or used in other ways: these can't be told which pixels ask.
         words = [w for t in texts for w in tokens(t)]
         passes = {n for n in names if n not in impure_calls and self.only_called(words, n, names.count(n))}
@@ -1318,13 +1408,15 @@ class Library:
                     elif ("*" in words or "]" in words) and {"device", "constant"} & set(words):
                         arrays.add([w for w in words if re.match(r"[A-Za-z_]", w)][-1])
                 head = attributes(ts[:solid(ts, opening - 1, -1)])[1]
+                if head[:1] == ["template"]:
+                    head = head[angle(head, 1) + 1:]
                 returns = " ".join(w for w in head if w not in ("static", "inline", "constexpr", "fragment", "kernel", "vertex", "METAL_FUNC") and not w.startswith("__"))
                 if "(" in returns:  # __attribute__((always_inline)) and so on
                     returns = returns[returns.rindex(")") + 1:].strip()
                 try:
                     given = "".join(ts[opening + 1:end])
                     text = Branches(arrays, textures, impure - passes, returns, passes, name == entry).function(ts[opening + 1:end], ts[body:])
-                    mask = "i8 tm_on = ~(i8)0"
+                    mask = "i8 tm_on" if name in ahead else "i8 tm_on = ~(i8)0"
                     done[k] = "".join(ts[:opening + 1]) + (f"{given}, {mask}" if given.strip() not in ("", "void") else mask) + ")" + "".join(ts[end + 1:body]) + text + "\n"
                 except (Problem, IndexError, StopIteration) as problem:
                     self.stays[name] = str(problem)
@@ -1334,6 +1426,10 @@ class Library:
             passes -= failed
         for k, text in done.items():
             texts[k] = text
+        for k, (name, ts, opening, end) in declared.items():
+            if name in {f[5] for f in found if f[0] in done}:
+                given = "".join(ts[opening + 1:end])
+                texts[k] = "".join(ts[:opening + 1]) + (given + ", " if given.strip() not in ("", "void") else "") + "i8 tm_on = ~(i8)0);\n"
         return texts
 
     def wide(self, text, name, branches=True):
@@ -1403,6 +1499,7 @@ class Library:
             raise Problem("it depends on function constants")
         if words & {"alignas", "__attribute__", "union"}:
             raise Problem("a struct may have another layout")
+        parameters = [(found, [t for t in rest if t != "*"] if rest[-1] in self.single else rest) for found, rest in parameters]
         structs, call, before, inputs, stage = [], [], "", "", None
         for found, rest in parameters:
             kind = [t for t in rest[:-1] if t not in ("const", "&", "constant", "device")]
@@ -1428,7 +1525,7 @@ class Library:
                 call.append("V<F, 2>((x - s.pointX) / s.pointSize, F((s.y + .5f - s.pointY) / s.pointSize))")
             elif self.uniform(found, rest, kind, k, call, structs) is not None:
                 before += self.uniform_text
-            elif "buffer" in found and "constant" in rest and re.fullmatch(r"(float|int|uint)[24]?", kind[0]) and "*" in rest and len(kind) == 2:
+            elif "buffer" in found and "constant" in rest and re.fullmatch(r"(float|int|uint)[234]?", kind[0]) and "*" in rest and len(kind) == 2:
                 before += f"  const int *a{k} = (const int *)a->buffers[{number(found['buffer'])}];\n"
                 call.append(f"{{a{k}}}")
             else:
@@ -1474,6 +1571,7 @@ class Library:
         writes = any("device" in rest and "const" not in rest for _, rest in parameters)
         if words & {"alignas", "__attribute__", "union", "threadgroup", "atomic", "read_write", "threadgroup_barrier"} or any(w.startswith("atomic_") for w in words):
             raise Problem("it uses threadgroup memory, atomic numbers or textures that are read and written")
+        parameters = [(found, [t for t in rest if t != "*"] if rest[-1] in self.single else rest) for found, rest in parameters]
         structs, call, before = [], [], ""
         places = {"thread_position_in_grid": "x, F0(at[1]), F0(at[2])", "thread_position_in_threadgroup": "x - group[0] * size[0], F0(p[1]), F0(p[2])", "threadgroup_position_in_grid": "F0(group[0]), F0(group[1]), F0(group[2])",
                   "threads_per_threadgroup": "F0(size[0]), F0(size[1]), F0(size[2])", "threadgroups_per_grid": "F0(groups[0]), F0(groups[1]), F0(groups[2])", "threads_per_grid": "F0(threads[0]), F0(threads[1]), F0(threads[2])",
@@ -1487,7 +1585,7 @@ class Library:
                 call.append(f"tm_threads<{eight(kind[0])}>({places[key].replace('F0(', 'U(')})")
             elif self.uniform(found, rest, kind, k, call, structs) is not None:
                 before += self.uniform_text
-            elif "buffer" in found and re.fullmatch(r"(float|int|uint)[24]?", kind[0]) and "*" in rest and len(kind) == 2:
+            elif "buffer" in found and re.fullmatch(r"(float|int|uint)[234]?", kind[0]) and "*" in rest and len(kind) == 2:
                 before += f"  int *a{k} = (int *)a->buffers[{number(found['buffer'])}];\n"
                 call.append(f"{{a{k}}}")
             else:
@@ -1566,7 +1664,17 @@ def eight(text):
         t = ts[i]
         m = re.fullmatch(r"(tm_Array_)?(float|half|int|uint|bool)([234])?(?:x([234]))?", t)
         after = solid(ts, i + 1)
-        if t == "unsigned":
+        if t == "template" and after < len(ts) and ts[after] == "<":  # its numbers stay plain
+            end = angle(ts, after)
+            out += ts[i:end + 1]
+            i = end
+        elif t == "constexpr":
+            if after < len(ts) and ts[after] in ("int", "uint"):
+                out.append("constexpr " + ts[after])
+                i = after
+            else:
+                out.append("const")
+        elif t == "unsigned":
             out.append("U")
             if after < len(ts) and ts[after] == "int":
                 i = after
@@ -1575,6 +1683,8 @@ def eight(text):
             out.append(f"Array<{kind}>" if m[1] else kind)
         elif t == "tm_make":
             out.append("make")
+        elif t == "vec":
+            out.append("V")
         elif t == "metal":
             out.append("wide")
         elif t == "SwiftUI" and after < len(ts) and ts[after] == "::":
@@ -1583,7 +1693,7 @@ def eight(text):
             then = solid(ts, after + 1)
             changes = then < len(ts) and ts[then] in ("=", "+=", "-=", "*=", "/=")
             places = ", ".join(str("xyzw".find(c) if c in "xyzw" else "rgba".find(c)) for c in ts[after])
-            out.append(f".{'tm_ref' if changes else 'tm_s'}<{places}>()")
+            out.append(f".template {'tm_ref' if changes else 'tm_s'}<{places}>()")
             i = after
         else:
             out.append(t)
@@ -1624,6 +1734,7 @@ def compile_file(path, args, folder, index):
             eights[name] = [library.wide(whole, name, b) for b in (True, False)]
         except (Problem, ValueError, IndexError):
             pass
+    whole = re.sub(r"__attribute__\s*\(\((?:always_inline|noinline|const|pure|unused|\s|,)*\)\)", "", whole)
     for name in [*library.shaders, *library.kernels]:
         try:
             eights[name] = [library.wide_fragment(whole, name, b) for b in (True, False)] if name in library.shaders else [library.wide_kernel(whole, name)] * 2

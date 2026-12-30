@@ -170,12 +170,12 @@ template <int C, int R> struct Mat {
   typedef V<F, R> K; typedef V<F, C> H;
   K columns[C];
   Mat() = default;
+  template <class X> static TM_IN void add(F *t, int &n, const X &x) { for (int i = 0; i < of<X>::N; i++) t[n++] = at<F>(x, i); }
   TM_IN explicit Mat(float d) { for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c].v[r] = c == r ? d : 0.f; }
   template <class A, class D, class... G> TM_IN Mat(const A &a, const D &d, const G &...g) {
     static_assert((int)of<A>::N + (int)of<D>::N + (0 + ... + (int)of<G>::N) == C * R, "wrong number of values for this matrix");
     F t[C * R]; int n = 0;
-    auto add = [&](const auto &x) { for (int i = 0; i < of<__remove_cvref(decltype(x))>::N; i++) t[n++] = at<F>(x, i); };
-    add(a), add(d), (add(g), ...);
+    add(t, n, a), add(t, n, d), (add(t, n, g), ...);
     for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c].v[r] = t[c * R + r];
   }
   TM_IN K &operator[](int c) { return columns[c]; }
