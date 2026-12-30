@@ -132,3 +132,9 @@ public final class _SoundDecoder {
     return have == 2 * length && about.mFormatID != kAudioFormatAppleLossless ? all.map { channel in (0..<length).map { (channel[2 * $0] + channel[2 * $0 + 1]) / 2 } } : all
   }
 }
+
+/// Uncompressed sound of any kind as numbers from -1 to 1, one list for each channel
+public func _simSamples(_ about: AudioStreamBasicDescription, _ list: UnsafeMutableAudioBufferListPointer) -> [[Float]]? {
+  guard let all = Channels(about, list) else { return nil }
+  return all.starts.indices.map { channel in (0..<all.frames).map { Float(all.read(channel, $0)) } }
+}

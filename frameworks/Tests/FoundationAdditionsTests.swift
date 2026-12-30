@@ -288,6 +288,7 @@ same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDesc
     var moved = true; check(try URL(resolvingBookmarkData: mark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &moved).lastPathComponent == "a.txt" && !moved, "bookmark")
     try FileManager.default.moveItem(at: book, to: renamed); check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved).lastPathComponent == "b.txt" && moved, "bookmark of a renamed file")
     try FileManager.default.removeItem(at: shelf); check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved)) == nil, "bookmark of nothing")
+do { var room = [UInt8](repeating: 1, count: 4); room.withUnsafeMutableBytes { let start: UnsafeMutableRawPointer? = $0.baseAddress; memset(start, 7, 3) }; same(room, [7, 7, 7, 1], "memset with an optional pointer") }
 finish("FoundationAdditions")
   }
 }

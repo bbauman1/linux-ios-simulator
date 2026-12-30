@@ -23,11 +23,11 @@ extension CMSampleBuffer {
   public func trackDataReadiness(_ a: CMSampleBuffer) throws { throw _unavailable() }
   public func setInvalidateHandler(_ a: @escaping (CMSampleBuffer) throws -> Void) throws { throw _unavailable() }
   public func setOutputPresentationTimeStamp(_ a: CMTime) throws { throw _unavailable() }
-  public func outputSampleTimingInfos() throws -> [CMSampleTimingInfo] { throw _unavailable() }
+  public func outputSampleTimingInfos() throws -> [CMSampleTimingInfo] { try sampleTimingInfos() }
   @discardableResult public func withAudioBufferList<R>(blockBufferMemoryAllocator: CFAllocator? = nil, flags: CMSampleBuffer.Flags, body: @escaping (UnsafeMutableAudioBufferListPointer, CMBlockBuffer) throws -> R) throws -> R { throw _unavailable() }
-  public func setDataBuffer(fromAudioBufferList: UnsafePointer<AudioBufferList>, blockBufferMemoryAllocator: CFAllocator? = nil, flags: CMSampleBuffer.Flags) throws { throw _unavailable() }
-  public func audioStreamPacketDescriptions() throws -> [AudioStreamPacketDescription] { throw _unavailable() }
-  @discardableResult public func withUnsafeAudioStreamPacketDescriptions<R>(_ a: (UnsafeBufferPointer<AudioStreamPacketDescription>) throws -> R) throws -> R { throw _unavailable() }
+  public func setDataBuffer(fromAudioBufferList list: UnsafePointer<AudioBufferList>, blockBufferMemoryAllocator: CFAllocator? = nil, flags: CMSampleBuffer.Flags) throws { let r = CMSampleBufferSetDataBufferFromAudioBufferList(self, blockBufferAllocator: nil, blockBufferMemoryAllocator: blockBufferMemoryAllocator, flags: 0, bufferList: list); if r != 0 { throw NSError(domain: NSOSStatusErrorDomain, code: Int(r)) } }
+  public func audioStreamPacketDescriptions() throws -> [AudioStreamPacketDescription] { Array(try packets()) }
+  @discardableResult public func withUnsafeAudioStreamPacketDescriptions<R>(_ a: (UnsafeBufferPointer<AudioStreamPacketDescription>) throws -> R) throws -> R { try a(try packets()) }
 }
 extension CMSampleBuffer { public enum DataReadiness: Sendable {
   case notReady
@@ -274,7 +274,7 @@ extension CMFormatDescription {
   public static var extensionKeysCommonWithImageBuffers: [CMFormatDescription.Extensions.Key] { [] }
   public static var typeID: CFTypeID { _missing() }
   public func matchesTaggedBufferGroup(_ a: [CMTaggedBuffer]) -> Bool { _idle(); return false }
-  @discardableResult public func withMagicCookie<R>(_ a: (UnsafeRawBufferPointer?) throws -> R) rethrows -> R { _missing("withMagicCookie") }
+  @discardableResult public func withMagicCookie<R>(_ a: (UnsafeRawBufferPointer?) throws -> R) rethrows -> R { if let cookie { try cookie.withUnsafeBytes { try a($0) } } else { try a(nil) } }
   public func cleanAperture(originIsAtTopLeft: Bool) -> CGRect { _idle(); return .zero }
   public func keyWithLocalID(_ a: OSType) -> [String : CFPropertyList]? { _idle(); return nil }
   public func defaultStyle() throws -> (localFontID: Int, bold: Bool, italic: Bool, underline: Bool, fontSize: CGFloat, colorComponents: [CGFloat]) { throw _unavailable() }
@@ -919,8 +919,6 @@ public enum CMStillImageLensStabilization: Sendable {
   case unavailable
 }
 public func CMSampleBufferTrackDataReadiness(_ a: CMSampleBuffer, sampleBufferToTrack: CMSampleBuffer) -> OSStatus { _idle(); return -4 }
-public func CMSampleBufferGetAudioStreamPacketDescriptions(_ a: CMSampleBuffer, allocatedSize: Int, packetDescriptionsOut: UnsafeMutablePointer<AudioStreamPacketDescription>? = nil, packetDescriptionsSizeNeededOut: UnsafeMutablePointer<Int>? = nil) -> OSStatus { _idle(); return -4 }
-public func CMSampleBufferGetAudioStreamPacketDescriptionsPtr(_ a: CMSampleBuffer, packetDescriptionsPointerOut: UnsafeMutablePointer<UnsafePointer<AudioStreamPacketDescription>?>? = nil, sizeOut: UnsafeMutablePointer<Int>? = nil) -> OSStatus { _idle(); return -4 }
 nonisolated(unsafe) public let kCMSampleAttachmentKey_PostDecodeProcessingMetadata: CFString = "kCMSampleAttachmentKey_PostDecodeProcessingMetadata"
 nonisolated(unsafe) public let kCMSampleBufferAttachmentKey_DisplayEmptyMediaImmediately: CFString = "kCMSampleBufferAttachmentKey_DisplayEmptyMediaImmediately"
 nonisolated(unsafe) public let kCMSampleBufferAttachmentKey_DroppedFrameReasonInfo: CFString = "kCMSampleBufferAttachmentKey_DroppedFrameReasonInfo"
@@ -1325,27 +1323,27 @@ nonisolated(unsafe) public let kCMTimebaseNotification_TimeJumped: CFString = "k
 public func CMAudioClockCreate(allocator: CFAllocator? = nil, clockOut: UnsafeMutablePointer<CMClock?>) -> OSStatus { _idle(); return -4 }
 public func CMAudioDeviceClockCreate(allocator: CFAllocator? = nil, deviceUID: CFString? = nil, clockOut: UnsafeMutablePointer<CMClock?>) -> OSStatus { _idle(); return -4 }
 public func CMAudioDeviceClockSetAudioDeviceUID(_ a: CMClock, deviceUID: CFString? = nil) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseGetTimeAndRate(_ a: CMTimebase, timeOut: UnsafeMutablePointer<CMTime>? = nil, rateOut: UnsafeMutablePointer<Float64>? = nil) -> OSStatus { _idle(); return -4 }
+public func CMTimebaseGetTimeAndRate(_ a: CMTimebase, timeOut: UnsafeMutablePointer<CMTime>? = nil, rateOut: UnsafeMutablePointer<Float64>? = nil) -> OSStatus { timeOut?.pointee = a.time; rateOut?.pointee = a.rate; return 0 }
 public func CMTimebaseSetSourceClock(_ a: CMTimebase, _ b: CMClock) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetSourceTimebase(_ a: CMTimebase, _ b: CMTimebase) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseAddTimer(_ a: CMTimebase, timer: CFRunLoopTimer, runloop: CFRunLoop) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseRemoveTimer(_ a: CMTimebase, timer: CFRunLoopTimer) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetTimerNextFireTime(_ a: CMTimebase, timer: CFRunLoopTimer, fireTime: CMTime, flags: UInt32) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetTimerToFireImmediately(_ a: CMTimebase, timer: CFRunLoopTimer) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseNotificationBarrier(_ a: CMTimebase) -> OSStatus { _idle(); return -4 }
+public func CMTimebaseNotificationBarrier(_ a: CMTimebase) -> OSStatus { 0 }
 public func CMTimebaseGetTypeID() -> CFTypeID { _missing("CMTimebaseGetTypeID") }
 nonisolated(unsafe) public let kCMTimebaseNotificationKey_EventTime: CFString = "kCMTimebaseNotificationKey_EventTime"
-public func CMTimebaseSetRateAndAnchorTime(_ a: CMTimebase, rate: Double, anchorTime: CMTime, immediateMasterTime: CMTime) { _idle() }
+public func CMTimebaseSetRateAndAnchorTime(_ a: CMTimebase, rate: Double, anchorTime: CMTime, immediateMasterTime: CMTime) { try? a.setRate(rate, anchorTime: anchorTime, immediateSourceTime: immediateMasterTime) }
 public func CMTimebaseGetMasterTimebase(_ a: CMTimebase) -> CMTimebase? { a.sourceTimebase }
 public func CMTimebaseGetMasterClock(_ a: CMTimebase) -> CMClock? { a.sourceClock }
 public func CMTimebaseGetUltimateMasterClock(_ a: CMTimebase) -> CMClock? { a.ultimateSourceClock }
 public func CMTimebaseSetMasterClock(_ a: CMTimebase, _ b: CMClock) -> OSStatus { _idle(); return -4 }
 public func CMTimebaseSetMasterTimebase(_ a: CMTimebase, _ b: CMTimebase) -> OSStatus { _idle(); return -4 }
-public func CMTimebaseSetAnchorTime(_ a: CMTimebase, timebaseTime: CMTime, immediateMasterTime: CMTime) { _idle() }
+public func CMTimebaseSetAnchorTime(_ a: CMTimebase, timebaseTime: CMTime, immediateMasterTime: CMTime) { try? a.setAnchorTime(timebaseTime, immediateSourceTime: immediateMasterTime) }
 public func CMTimebaseCopyMasterClock(_ a: CMTimebase) -> CMClock? { a.sourceClock }
 public func CMTimebaseCopyMasterTimebase(_ a: CMTimebase) -> CMTimebase? { a.sourceTimebase }
 public func CMTimebaseCopyUltimateMasterClock(_ a: CMTimebase) -> CMClock { a.ultimateSourceClock }
-public func CMTimebaseCreateWithMasterTimebase(allocator: CFAllocator? = nil, masterTimebase: CMTimebase, timebaseOut: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { _idle(); return -4 }
+public func CMTimebaseCreateWithMasterTimebase(allocator: CFAllocator? = nil, masterTimebase: CMTimebase, timebaseOut: UnsafeMutablePointer<CMTimebase?>) -> OSStatus { CMTimebaseCreateWithSourceTimebase(allocator: allocator, sourceTimebase: masterTimebase, timebaseOut: timebaseOut) }
 nonisolated(unsafe) public let kCMTextMarkupAttribute_FontFamilyName: CFString = "kCMTextMarkupAttribute_FontFamilyName"
 nonisolated(unsafe) public let kCMTextMarkupAttribute_GenericFontFamilyName: CFString = "kCMTextMarkupAttribute_GenericFontFamilyName"
 nonisolated(unsafe) public let kCMTextMarkupGenericFontName_Default: CFString = "kCMTextMarkupGenericFontName_Default"

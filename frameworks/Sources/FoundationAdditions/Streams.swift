@@ -1,6 +1,11 @@
 import Dispatch
 import Foundation
 
+extension Stream {
+  /// Apple's takes strings and numbers too.
+  @_disfavoredOverload @discardableResult public func setProperty(_ property: Any?, forKey key: Stream.PropertyKey) -> Bool { setProperty(property.map { $0 as AnyObject }, forKey: key) }
+}
+
 // Stream.getBoundStreams: what is written to one stream can be read from the other.
 
 private final class BoundBuffer: @unchecked Sendable {

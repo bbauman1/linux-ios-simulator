@@ -28,7 +28,7 @@ public final class CMFormatDescription: Hashable, @unchecked Sendable {
   let sound: UnsafeMutablePointer<AudioStreamBasicDescription>?, cookie: Data?, facts: [String: AnyObject], parameterSets: [Data], lengthSize: Int32, kept: [UnsafePointer<UInt8>]
   public init(_mediaType: MediaType, subType: MediaSubType, dimensions: CMVideoDimensions = CMVideoDimensions(), sound: AudioStreamBasicDescription? = nil, cookie: Data? = nil, facts: [String: AnyObject] = [:], parameterSets: [Data] = [], lengthSize: Int32 = 4) {
     mediaType = _mediaType; mediaSubType = subType; self.dimensions = dimensions; self.cookie = cookie; self.facts = facts; self.parameterSets = parameterSets; self.lengthSize = lengthSize
-    kept = parameterSets.map { d in let p = UnsafeMutablePointer<UInt8>.allocate(capacity: max(1, d.count)); d.copyBytes(to: p, count: d.count); return UnsafePointer(p) }
+    kept = (parameterSets + (cookie.map { [$0] } ?? [])).map { d in let p = UnsafeMutablePointer<UInt8>.allocate(capacity: max(1, d.count)); d.copyBytes(to: p, count: d.count); return UnsafePointer(p) }
     self.sound = sound.map { let p = UnsafeMutablePointer<AudioStreamBasicDescription>.allocate(capacity: 1); p.initialize(to: $0); return p }
   }
   deinit { sound?.deallocate(); kept.forEach { $0.deallocate() } }
@@ -71,6 +71,7 @@ public func CMAudioFormatDescriptionCreate(allocator: CFAllocator?, asbd: Unsafe
   out.pointee = CMFormatDescription(_mediaType: .audio, subType: .init(rawValue: asbd.pointee.mFormatID), sound: asbd.pointee, cookie: magicCookie.map { Data(bytes: $0, count: magicCookieSize) }, facts: named(extensions),
     parameterSets: layout.map { layoutSize > 0 ? [Data(bytes: $0, count: layoutSize)] : [] } ?? []); return 0
 }
+public func CMAudioFormatDescriptionGetMagicCookie(_ d: CMAudioFormatDescription, sizeOut: UnsafeMutablePointer<Int>?) -> UnsafeRawPointer? { sizeOut?.pointee = d.cookie?.count ?? 0; return d.cookie == nil ? nil : d.kept.last.map { UnsafeRawPointer($0) } }
 private func sets(_ count: Int, _ p: UnsafePointer<UnsafePointer<UInt8>>, _ sizes: UnsafePointer<Int>) -> [Data] { (0..<count).map { Data(bytes: p[$0], count: sizes[$0]) } }
 public func CMVideoFormatDescriptionCreateFromH264ParameterSets(allocator: CFAllocator?, parameterSetCount: Int, parameterSetPointers: UnsafePointer<UnsafePointer<UInt8>>, parameterSetSizes: UnsafePointer<Int>, nalUnitHeaderLength: Int32, formatDescriptionOut out: UnsafeMutablePointer<CMFormatDescription?>) -> OSStatus {
   guard let d = try? CMFormatDescription(h264ParameterSets: sets(parameterSetCount, parameterSetPointers, parameterSetSizes), nalUnitHeaderLength: Int(nalUnitHeaderLength)) else { return kCMFormatDescriptionError_InvalidParameter }

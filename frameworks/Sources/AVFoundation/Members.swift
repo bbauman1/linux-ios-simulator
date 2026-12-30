@@ -793,10 +793,6 @@ extension AVAssetResourceLoadingRequest {
 extension AVAssetResourceLoadingContentInformationRequest {
   public var isEntireLengthAvailableOnDemand: Bool { get { _simKept(self, "isEntireLengthAvailableOnDemand") ?? false } set { _simKeep(self, "isEntireLengthAvailableOnDemand", newValue) } }
 }
-extension AVSampleBufferRenderSynchronizer {
-  public func removeRenderer(_ a: any AVQueuedSampleBufferRendering, at: CMTime, completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(false) }
-  @discardableResult public func removeRenderer(_ a: any AVQueuedSampleBufferRendering, at: CMTime) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in removeRenderer(a, at: at, completionHandler: { x in done.resume(returning: x) }) } }
-}
 extension AVSampleBufferDisplayLayer {
   public var isOutputObscuredDueToInsufficientExternalProtection: Bool { get { _simKept(self, "isOutputObscuredDueToInsufficientExternalProtection") ?? false } set { _simKeep(self, "isOutputObscuredDueToInsufficientExternalProtection", newValue) } }
 }

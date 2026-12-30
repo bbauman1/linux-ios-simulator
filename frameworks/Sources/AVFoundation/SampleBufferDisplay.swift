@@ -129,6 +129,7 @@ open class AVSampleBufferDisplayLayer: CALayer, AVQueuedSampleBufferRendering, @
 open class AVSampleBufferVideoRenderer: NSObject, AVQueuedSampleBufferRendering, @unchecked Sendable {
   private let frames: _FrameQueue
   init(_ f: _FrameQueue) { frames = f }
+  func follow(_ clock: CMTimebase?) { frames.control = clock }
   open var timebase: CMTimebase { frames.timebase }
   open var status: AVQueuedSampleBufferRenderingStatus { frames.status }
   open var error: (any Error)? { frames.error }

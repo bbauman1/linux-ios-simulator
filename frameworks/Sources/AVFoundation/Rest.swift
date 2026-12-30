@@ -1622,24 +1622,6 @@ open class AVSampleBufferGeneratorBatch: NSObject, @unchecked Sendable {
   open func cancel() { _idle() }
   open func makeDataReady() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in makeDataReady(completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
 }
-open class AVSampleBufferRenderSynchronizer: NSObject, @unchecked Sendable {
-  open var renderers: [any AVQueuedSampleBufferRendering] = []
-  private var _timebase: CMTimebase?; open var timebase: CMTimebase { get { _timebase ?? _missing() } set { _timebase = newValue } }
-  open var rate: Float = 0
-  public static var rateDidChangeNotification: NSNotification.Name { Notification.Name("AVSampleBufferRenderSynchronizerRateDidChangeNotification") }
-  open var delaysRateChangeUntilHasSufficientMediaData: Bool = false
-  open func addRenderer(_ a: any AVQueuedSampleBufferRendering) { _idle() }
-  open func currentTime() -> CMTime { _idle(); return .invalid }
-  open func setRate(_ a: Float, time: CMTime) { _idle() }
-  open func setRate(_ a: Float, time: CMTime, atHostTime: CMTime) { _idle() }
-  @discardableResult open func addPeriodicTimeObserver(forInterval: CMTime, queue: DispatchQueue? = nil, using: @escaping (CMTime) -> Void) -> Any { _idle(); return () }
-  @discardableResult open func addBoundaryTimeObserver(forTimes: [NSValue], queue: DispatchQueue? = nil, using: @escaping () -> Void) -> Any { _idle(); return () }
-  open func removeTimeObserver(_ a: Any) { _idle() }
-  open func removeReceiver(_ a: AVSampleBufferAudioRenderer.Receiver, at: CMTime) async -> Bool { _idle(); return false }
-  open func removeReceiver(_ a: AVSampleBufferVideoRenderer.Receiver, at: CMTime) async -> Bool { _idle(); return false }
-  open func sampleBufferReceiver(adding: AVSampleBufferAudioRenderer) -> AVSampleBufferAudioRenderer.Receiver { _idle(); return AVSampleBufferAudioRenderer.Receiver() }
-  open func sampleBufferReceiver(adding: AVSampleBufferVideoRenderer) -> AVSampleBufferVideoRenderer.Receiver { _idle(); return AVSampleBufferVideoRenderer.Receiver() }
-}
 extension AVSampleBufferVideoRenderer {
   public static var requiresFlushToResumeDecodingDidChangeNotification: NSNotification.Name { Notification.Name("AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotification") }
   public static var didFailToDecodeNotification: NSNotification.Name { Notification.Name("AVSampleBufferVideoRendererDidFailToDecodeNotification") }
@@ -1668,26 +1650,12 @@ extension AVSampleBufferVideoRenderer.Receiver { public enum RenderingEvent: Sen
   case requiresFlushToResumeDecoding(any Error)
   case failed(any Error)
 } }
-open class AVSampleBufferAudioRenderer: NSObject, @unchecked Sendable {
-  open var status: AVQueuedSampleBufferRenderingStatus = .unknown
-  private var _audioTimePitchAlgorithm: AVAudioTimePitchAlgorithm?; open var audioTimePitchAlgorithm: AVAudioTimePitchAlgorithm { get { _audioTimePitchAlgorithm ?? _missing() } set { _audioTimePitchAlgorithm = newValue } }
-  open var allowedAudioSpatializationFormats: AVAudioSpatializationFormats = []
-  open var volume: Float = 0
-  open var isMuted: Bool = false
-  open var audioOutputDeviceUniqueID: String? = nil
-  open var error: (any Error)? = nil
-  open var hasSufficientMediaDataForReliablePlaybackStart: Bool = false
-  open var isReadyForMoreMediaData: Bool = false
-  open func flush(fromSourceTime: CMTime, completionHandler: @escaping (Bool) -> Void) { _idle(); return completionHandler(false) }
-  open func enqueue(_ a: CMSampleBuffer) { _idle() }
-  open func flush() { _idle() }
-  open func requestMediaDataWhenReady(on: DispatchQueue, using: @escaping () -> Void) { _idle() }
-  open func stopRequestingMediaData() { _idle() }
-}
 extension AVSampleBufferAudioRenderer { open class Receiver: NSObject, @unchecked Sendable {
   public var renderingEventsAfterFinishedEnqueuing: some Sendable & AsyncSequence<AVSampleBufferAudioRenderer.Receiver.RenderingEvent, Never> { AsyncStream<AVSampleBufferAudioRenderer.Receiver.RenderingEvent> { $0.finish() } }
-  open func flush() { _idle() }
-  open func flush(fromSourceTime: CMTime) async -> Bool { _idle(); return false }
+  let renderer: AVSampleBufferAudioRenderer
+  init(_ renderer: AVSampleBufferAudioRenderer) { self.renderer = renderer }
+  open func flush() { renderer.flush() }
+  open func flush(fromSourceTime time: CMTime) async -> Bool { await renderer.flush(fromSourceTime: time) }
 } }
 extension AVSampleBufferAudioRenderer.Receiver { public enum EnqueueResult: Sendable {
   case enqueued
@@ -2477,7 +2445,6 @@ public let AVContentKeyRequestShouldRandomizeDeviceIdentifierKey: String = "Shou
 public func AVSampleBufferAttachContentKey(_ a: CMSampleBuffer, _ b: AVContentKey, _ c: UnsafeMutablePointer<NSError?>?) -> Bool { _idle(); return false }
 public let AVSampleBufferDisplayLayerFailedToDecodeNotificationErrorKey: String = "AVSampleBufferDisplayLayerFailedToDecodeNotificationErrorKey"
 public let AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotificationRequiresFlushKey: String = "AVSampleBufferVideoRendererRequiresFlushToResumeDecodingDidChangeNotificationRequiresFlushKey"
-public let AVSampleBufferAudioRendererFlushTimeKey: String = "AVSampleBufferAudioRendererFlushTimeKey"
 public let AVCaptureSessionInterruptionSystemPressureStateKey: String = "AVCaptureSessionInterruptionSystemPressureStateKey"
 public let AVCaptureSessionInterruptionReasonKey: String = "AVCaptureSessionInterruptionReasonKey"
 public let AVCaptureSessionErrorKey: String = "AVCaptureSessionErrorKey"

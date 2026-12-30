@@ -135,6 +135,7 @@ extension NWProtocolTCP { open class Metadata: NWProtocolMetadata, @unchecked Se
   open func setMaximumPacingRateBytesPerSecond(_ a: UInt64?) { _idle() }
 } }
 open class NWProtocolQUIC: NWProtocol, @unchecked Sendable {
+  public static let definition = NWProtocolDefinition("quic")
 }
 extension NWProtocolQUIC { open class Options: NWProtocolOptions, @unchecked Sendable {
   public let securityProtocolOptions = SecProtocolOptions()
@@ -616,9 +617,9 @@ public struct nw_link_quality_t: RawRepresentable, Hashable, @unchecked Sendable
   public init(rawValue: UInt8) { self.rawValue = rawValue }
   public init(_ rawValue: UInt8) { self.rawValue = rawValue }
 }
-open class NWMultiplexGroup: NSObject, @unchecked Sendable {
-  open var members: [NWEndpoint] = []
-  public convenience init(to: NWEndpoint) { self.init() }
+open class NWMultiplexGroup: NWGroupDescriptor, @unchecked Sendable {
+  public let members: [NWEndpoint]
+  public init(to: NWEndpoint) { members = [to] }
 }
 open class NetworkBrowser: NSObject, @unchecked Sendable {
 }
