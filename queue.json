@@ -20,6 +20,13 @@
    "sha": "50c7e7f5e550d0d38ace39b74af0818cfab26021",
    "title": "Run lifecycle events in the order of iOS, and scroll faster under soft bars",
    "since": 1798618442.4783654
+  },
+  {
+   "pr": 311,
+   "branch": "viewer/count-frames",
+   "sha": "995227bb7aa417cd68085cc834e9689ff1912aa7",
+   "title": "Draw once per frame in mixed apps, and leave touch marks out of clips for comparing",
+   "since": 1798618552.7368584
   }
  ],
  "refused": {},
