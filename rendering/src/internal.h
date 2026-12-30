@@ -116,6 +116,7 @@ bool is_glass_blend(int mode);
 SkSamplingOptions sampling(int filter);
 // Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again. `in_pixels` says that the canvas's
 // matrix leads to real pixels even though it is recording.
+extern std::atomic<uint64_t> g_moved_pictures;  // see sr_moved_picture_count
 void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &, bool in_pixels = false);
 sk_sp<SkColorFilter> tint_filter(SkColor4f);
 sk_sp<SkColorFilter> matrix_filter(const double *matrix20);
@@ -132,7 +133,7 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *, const double *locatio
                                 SkPoint p1, double r1, uint32_t options, const SkMatrix *local = nullptr);
 // Draws part of an image with fixed-size edges. `caps` is l, t, r, b in points.
 void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
-               const SkSamplingOptions &, const SkPaint &, bool tiled = false);
+               const SkSamplingOptions &, const SkPaint &, bool tiled = false, bool in_pixels = false);
 // What is on the canvas inside `area`, through a material. The caller clips.
 // `turns`: the filter may work on a rotated picture as it is, which needs the same scale in all directions.
 sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, bool turns);  // under the picture

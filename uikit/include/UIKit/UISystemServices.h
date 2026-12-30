@@ -80,6 +80,13 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, readonly) NSString *documentContextBeforeInput, *documentContextAfterInput, *selectedText;
 - (void)adjustTextPositionByCharacterOffset:(NSInteger)offset;
 @end
+/// The user's text replacements. There are none here.
+@interface UILexiconEntry : NSObject <NSCopying>
+@property(nonatomic, readonly) NSString *documentText, *userInput;
+@end
+@interface UILexicon : NSObject <NSCopying>
+@property(nonatomic, readonly) NSArray<UILexiconEntry *> *entries;
+@end
 @interface UIInputViewController : UIViewController
 @property(nullable, nonatomic, strong) UIInputView *inputView;
 /// Reads and edits what is being typed in.
@@ -87,6 +94,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nullable, nonatomic, copy) NSString *primaryLanguage;
 @property(nonatomic) BOOL hasDictationKey;
 @property(nonatomic, readonly) BOOL hasFullAccess, needsInputModeSwitchKey;
+- (void)requestSupplementaryLexiconWithCompletion:(void (^)(UILexicon *lexicon))completionHandler;
 - (void)dismissKeyboard;
 /// There is only one keyboard to go to.
 - (void)advanceToNextInputMode;

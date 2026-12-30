@@ -488,6 +488,13 @@ extern void SIMFollowKeyboard(id view);
 extern UIWindow *SIMKeyboardWindow(void);
 /// The first responder wants another keyboard than before.
 extern void SIMReloadKeyboard(void);
+/// Notification banners: the window above everything, and what shows one. `answer` gets the identifier of a tapped one.
+extern UIWindow *SIMBannerWindow(void);
+extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
+/// Shows the banners that UserNotifications asks for, if the app has that framework.
+extern void SIMListenForBanners(void);
+/// The app's icon, from its asset catalog.
+extern UIImage *SIMAppIcon(void);
 static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t == UIKeyboardTypePhonePad || t == UIKeyboardTypeDecimalPad || t == UIKeyboardTypeASCIICapableNumberPad; }
 @protocol SIMKeyboardFollower
 - (void)simKeyboardChanged;
