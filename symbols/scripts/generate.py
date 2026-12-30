@@ -356,11 +356,80 @@ def varied(path, key, fixed, name):
     return own.assembled(parts[:at] + made + parts[at + 1:], getattr(path, "sign", False))
 
 
+def nets(shapes):
+    """How much ink each shape has."""
+    return [abs(s[0].area) - sum(abs(c.area) for c in s[1:]) for s in shapes]
+
+
+def split_rule(path, share):
+    """How to split a drawing in two layers so that the front one has the share of the ink it has on iOS, or None."""
+    if getattr(path, "parts", None):
+        return None
+    shapes = separate(path)
+    ink = nets(shapes)
+    if share[2] > share[1]:
+        # The mark on a solid shape: its holes, and what is in them.
+        marks = sum(abs(c.area) for c in shapes[0][1:])
+        whole = sum(ink) + marks
+        inner = sum(ink[i] for i in in_holes(shapes))
+        return "mark" if marks and abs((marks - inner) / whole - share[0]) < 0.06 else None
+    fits = []
+    for rule in ("inside", "small", "big"):
+        front = front_shapes(shapes, rule)
+        if front and len(front) < len(shapes):
+            fits.append((abs(sum(ink[i] for i in front) / sum(ink) - share[0]), rule))
+    return min(fits)[1] if fits and min(fits)[0] < 0.07 else None
+
+
+def in_holes(shapes):
+    return [i for i, s in enumerate(shapes) if i and any(hole.contains(next(iter(s[0]))[1][0]) for hole in shapes[0][1:])]
+
+
+def front_shapes(shapes, rule):
+    if rule == "big":
+        return [0]
+    if rule == "small":
+        return list(range(1, len(shapes)))
+    l, t, rt, b = shapes[0][0].bounds
+    return [i for i, s in enumerate(shapes) if i and s[0].bounds[0] >= l - 1 and s[0].bounds[1] >= t - 1
+            and s[0].bounds[2] <= rt + 1 and s[0].bounds[3] <= b + 1]
+
+
+def split_like(path, rule, model):
+    """Split at another weight, where another shape can be the biggest: take the front that is where it is in `model`."""
+    if rule == "mark":
+        return split(path, rule)
+    want = model.parts[0][0].bounds
+    options = [s for s in (split(path, r) for r in (rule, "inside", "small", "big")) if getattr(s, "parts", None)]
+    return min(options, key=lambda s: sum(abs(a - b) for a, b in zip(s.parts[0][0].bounds, want)), default=path)
+
+
+def split(path, rule):
+    shapes = separate(path)
+    front, rest = own.Path(), own.Path()
+    if rule == "mark":
+        chosen = in_holes(shapes)
+        for hole in shapes[0][1:]:
+            front.addPath(hole)
+        shapes[0] = shapes[0][:1]  # solid, with the mark on top; together, even-odd, they are the drawing with its holes
+    else:
+        chosen = front_shapes(shapes, rule)
+    for i, shape in enumerate(shapes):
+        for contour in shape:
+            (front if i in chosen else rest).addPath(contour)
+    if not list(front) or not list(rest):
+        return path
+    return own.assembled([(front, 0, 0), (rest, 1, 0)])
+
+
 def source_of(text):
     base = text.split("|")[0].rstrip("!")
     return ("this project", base.split(":")[1]) if base.startswith(("own:", "soft:")) else ("Phosphor Icons 2.1.1 (MIT)", base)
 
 
+# The share of the ink fits, but the parts are the wrong ones.
+WHOLE = {"list.dash", "list.triangle", "text.append", "character.text.justify", "person.2", "person.2.fill", "entry.lever.keypad",
+         "switch.2", "person.and.background.dotted", "sun.haze.fill", "lightbulb.2", "sunrise", "sunset", "battery.75", "battery.75percent", "play.tv"}
 LAYERS = json.loads((ROOT / "data/layers.json").read_text())
 
 
@@ -434,6 +503,12 @@ def read_table():
             if full in icons and full not in NOT_VARIABLE:
                 art, draw, *rest = icons[full]
                 icons[full] = (f"{art}#{name}", lambda w, draw=draw, key=key, fixed=fixed, full=full: varied(draw(w), key, fixed, full), *rest)
+    for name, share in LAYERS.items():
+        if name in icons and name not in WHOLE:
+            art, draw, *rest = icons[name]
+            rule = split_rule(draw(16), share)
+            if rule:
+                icons[name] = (f"{art}/{rule}", lambda w, draw=draw, rule=rule, model=split(draw(16), rule): split_like(draw(w), rule, model), *rest)
     # Names starting with "=" are only used inside .circle and .square, and for the missing-icon picture.
     for letter in own.LETTERS:
         add("=" + letter, "=" + letter, lambda w, x=letter: own.letter(x, w), "=" + letter, False, ["own:letters"])
@@ -538,6 +613,8 @@ def main():
         width, height, baseline, _, left, _, right = size
         # Bit 0: stand-in. Then two bits per shape: does iOS have <name>.<shape>, and with .fill?
         flags = int(stand_in)
+        share = LAYERS.get(name, (1, 0, 0))
+        flags |= (share[2] > share[1]) << 15  # the layer behind takes the third colour
         plain = name.removeprefix("=")
         checked = name in measured or name.startswith("=") and enclosed
         for i, shape in enumerate(SHAPES):
@@ -545,7 +622,7 @@ def main():
                 flags |= (not checked or full in enclosed) << (1 + 2 * i + j)
         outer = glyph(key, strokes_for(drawing(key), size))
         # Names that never appear in a shape need no second drawing.
-        inside = glyph(inner, strokes_inside(drawing(inner))) if flags >> 1 else outer
+        inside = glyph(inner, strokes_inside(drawing(inner))) if flags >> 1 & 1023 else outer
         table += struct.pack("<IHHHHHhhh", len(names), outer, inside, flags, round(width * 100),
                              round(height * 100), round(baseline * 100), round(left * 100), round(right * 100))
         names += name.encode() + b"\0"

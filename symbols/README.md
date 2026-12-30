@@ -22,8 +22,10 @@ sim_symbol_draw(context, &symbol, &tint, 1);
 ```
 
 Outlines are vectors and take any colour, so draw them at the final size instead of scaling a bitmap.
-Names ending in an enclosure, and names with a badge or a slash, have two layers for palette and hierarchical colours. The badge
-or slash is in front.
+Many icons have two layers, for palette and hierarchical colours: a badge, slash or mark in front, and the rest. The mark on a solid
+icon (`exclamationmark.triangle.fill`) is a layer too, and shows as a hole when one colour is used. `sim_symbol_layer_level` tells
+which palette colour a layer takes. The generator splits a drawing where the front part has about the share of the ink that was
+measured on iOS (`data/layers.json`), and `WHOLE` in it lists the exceptions.
 For multicolour icons `SIM_SYMBOL_BADGE_SIGN` gives the sign on a badge by itself, to fill with white.
 
 For `Image(systemName: "wifi", variableValue: 0.5)` call `sim_symbol_set_value(&symbol, 0.5)` after the lookup. `sim_symbol_draw`
@@ -87,7 +89,7 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 
 - The drawings differ from Apple's on purpose. Style and size are close, details are not.
 - Solid icons without inner lines look the same at every weight.
-- About 290 of the 1,009 names with several palette layers on iOS have them here, namely badges, slashes and variable values. The colours of multicolour icons are up to the caller.
+- About 670 of the 1,009 names with several palette layers on iOS have them here. The colours of multicolour icons are up to the caller.
 - Variable values do nothing for the 22 names that iOS fills smoothly (`heart`, `thermometer`), for `ellipsis.bubble.fill` and two
   like it, and for a few charts. `rainbow`, `humidity`, `wand.and.rays` and five others have fewer steps than on iOS.
 - No symbol effects, or mirroring for right-to-left languages.

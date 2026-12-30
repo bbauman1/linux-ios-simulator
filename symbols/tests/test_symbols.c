@@ -136,6 +136,15 @@ int main(int argc, char **argv) {
     look("wifi.slash", &s);
     CHECK(s.layer_count == 2 && outline(&s, 0).elements > 0 && outline(&s, 1).elements > 0);
     CHECK(outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
+    // The mark on a solid icon lies on a shape without a hole, which takes the third colour.
+    look("exclamationmark.triangle.fill", &s);
+    CHECK(s.layer_count == 2 && sim_symbol_layer_level(&s, 0) == 0 && sim_symbol_layer_level(&s, 1) == 2);
+    CHECK(outline(&s, 0).elements + outline(&s, 1).elements == outline(&s, -1).elements);
+    CHECK(outline(&s, 0).b - outline(&s, 0).t < outline(&s, 1).b - outline(&s, 1).t);
+    look("star.circle.fill", &s);
+    CHECK(sim_symbol_layer_level(&s, 1) == 2);
+    look("star.circle", &s);
+    CHECK(sim_symbol_layer_level(&s, 1) == 1);
     // A variable value turns parts on one by one. The body of the speaker stays, all of the Wi-Fi sign goes.
     const struct { const char *name; int steps; double value; int on; } values[] = {
         {"speaker.wave.3", 3, 0, 0}, {"speaker.wave.3", 3, 0.34, 2}, {"speaker.wave.3", 3, 1, 3}, {"speaker.wave.3", 3, 1.0 / 3, 1},
