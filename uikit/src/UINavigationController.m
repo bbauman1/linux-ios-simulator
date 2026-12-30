@@ -334,6 +334,27 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 @end
 @implementation _UIBarBackground
 @end
+// Buttons next to each other that share one piece of glass, from left to right.
+static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *views) {
+  NSMutableArray *runs = [NSMutableArray new], *run = [NSMutableArray new];
+  void (^end)(void) = ^{
+    if (run.count > 1) {
+      for (_UIButtonBarButton *b in run) {
+        b.grouped = YES;
+        b.lead = b == run.firstObject ? 37 / 3.0 : 16;
+        b.trail = b == run.lastObject ? 37 / 3.0 : 16;
+      }
+      [runs addObject:[run copy]];
+    }
+    [run removeAllObjects];
+  };
+  for (UIView *v in views) {
+    if ([v isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)v simShares]) [run addObject:v];
+    else end();
+  }
+  end();
+  return runs;
+}
 // The parts that belong to one navigation item; a push cross-fades two of them.
 @interface _UINavigationBarContentView : UIView
 @end
@@ -347,27 +368,13 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
 }
 // Measured on iOS 27.2 with test-apps/14-glass-uikit: 32 points between two images, 12.33 at the ends.
 - (void)simGroup:(NSArray<UIView *> *)views {
-  NSMutableArray *run = [NSMutableArray new];
-  void (^end)(void) = ^{
-    if (run.count > 1) {
-      if (!self->_groups) { self->_groups = [NSMutableArray new]; self->_groupGlass = [NSMutableArray new]; }
-      for (_UIButtonBarButton *b in run) {
-        b.grouped = YES;
-        b.lead = b == run.firstObject ? 37 / 3.0 : 16;
-        b.trail = b == run.lastObject ? 37 / 3.0 : 16;
-      }
-      SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
-      [self addSubview:g];
-      [self->_groups addObject:[run copy]];
-      [self->_groupGlass addObject:g];
-    }
-    [run removeAllObjects];
-  };
-  for (UIView *v in views) {
-    if ([v isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)v simShares]) [run addObject:v];
-    else end();
+  for (NSArray *run in ButtonRuns(views)) {
+    if (!_groups) { _groups = [NSMutableArray new]; _groupGlass = [NSMutableArray new]; }
+    SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
+    [self addSubview:g];
+    [_groups addObject:run];
+    [_groupGlass addObject:g];
   }
-  end();
 }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self || v == _largeClip ? nil : v; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUINavigationBarContentView]; }]; }
@@ -1137,7 +1144,7 @@ static const CGFloat kToolbar = 44;
 
 #pragma mark UIToolbar
 
-@implementation UIToolbar { _UIBarBackground *_back; UIView *_line; NSArray<UIView *> *_views; }
+@implementation UIToolbar { _UIBarBackground *_back; UIView *_line; NSArray<UIView *> *_views; NSArray<NSArray<UIView *> *> *_groups; NSMutableArray<SIMGlassView *> *_groupGlass; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _translucent = YES;
@@ -1190,6 +1197,14 @@ static const CGFloat kToolbar = 44;
     if (!b.simSpace) [self addSubview:v];
   }
   _views = all;
+  for (SIMGlassView *g in _groupGlass) [g removeFromSuperview];
+  _groups = Glass() ? ButtonRuns(all) : nil;
+  _groupGlass = [NSMutableArray new];
+  for (NSUInteger i = 0; i < _groups.count; i++) {
+    SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
+    [self insertSubview:g aboveSubview:_back];
+    [_groupGlass addObject:g];
+  }
   [self setNeedsLayout];
 }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIToolbar]; }]; }
@@ -1210,14 +1225,22 @@ static const CGFloat kToolbar = 44;
     sizes[i] = flexible ? CGSizeZero : [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
     if (over && [v isKindOfClass:[_UIButtonBarButton class]]) sizes[i].height = 48;
     loose += flexible;
-    used += sizes[i].width + (i && !flexible ? gap : 0);
+    used += sizes[i].width + (i + 1 < _views.count ? [self simGapAfter:i in:gap] : 0);
   }
   CGFloat each = loose ? MAX(0, w - 2 * m - used) / loose : 0, x = m;
   for (NSUInteger i = 0; i < _views.count; i++) {
     UIView *v = _views[i];
-    if (v.tag == -4711 && !v.superview) { x += each; continue; }
+    if (v.tag == -4711 && !v.superview) { x += each + [self simGapAfter:i in:gap]; continue; }
     if (v.superview) v.frame = CGRectMake(x, (h - sizes[i].height) / 2, sizes[i].width, sizes[i].height);
-    x += sizes[i].width + gap;
+    x += sizes[i].width + [self simGapAfter:i in:gap];
   }
+  for (NSUInteger i = 0; i < _groups.count; i++) _groupGlass[i].frame = CGRectUnion(_groups[i].firstObject.frame, _groups[i].lastObject.frame);
+}
+// None between buttons on one piece of glass, and only one around a space.
+- (CGFloat)simGapAfter:(NSUInteger)i in:(CGFloat)gap {
+  UIView *v = _views[i];
+  if (!v.superview) return 0;
+  for (NSArray *g in _groups) if ([g containsObject:v]) return v == g.lastObject ? gap : 0;
+  return gap;
 }
 @end
