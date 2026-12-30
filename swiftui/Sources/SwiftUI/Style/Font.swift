@@ -47,6 +47,8 @@ public struct Font: Hashable, Sendable {
     public static let largeTitle = system(.largeTitle), title = system(.title), title2 = system(.title2), title3 = system(.title3)
     public static let headline = system(.headline), subheadline = system(.subheadline), body = system(.body), callout = system(.callout)
     public static let footnote = system(.footnote), caption = system(.caption), caption2 = system(.caption2)
+    /// Sizes from the Human Interface Guidelines for visionOS, not measured on an iPhone.
+    public static let extraLargeTitle = system(size: 36, weight: .bold), extraLargeTitle2 = system(size: 28, weight: .bold)
 
     private func with(_ change: (inout Font) -> Void) -> Font { var copy = self; change(&copy); return copy }
     public func weight(_ weight: Weight) -> Font { with { $0.weight = weight } }

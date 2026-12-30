@@ -1,2 +1,5 @@
 .sim
 __pycache__/
+compiler/tests/*
+!compiler/tests/*.*
+!compiler/tests/*/

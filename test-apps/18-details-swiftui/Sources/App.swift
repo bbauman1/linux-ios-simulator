@@ -38,6 +38,17 @@ import SwiftUI
             case "sliders": SlidersPage()
             case "section-margins": SectionMarginsPage()
             case "concentric": ConcentricPage()
+            case "control-rows": ControlRowsPage()
+            case "bar-title-aside": BarTitlePage(back: "Cupcake Corner", title: "Delivery details")
+            case "bar-title-back": BarTitlePage(back: "All of the cupcakes", title: "Delivery details for Anna")
+            case "bar-title-cut": BarTitlePage(back: "All of the cupcakes", title: "A title that is far too long for one bar")
+            case "bar-title-buttons": BarTitlePage(back: "Cupcakes", title: "Delivery details", hasButtons: true)
+            case "held-row": HeldRowPage()
+            case "held-row-plain": HeldRowPage().listStyle(.plain)
+            case "ignoring": IgnoringPage()
+            case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
+            case "levels": LevelsPage()
+            case "tall-page": TallPage()
             default: WrapPage()
             }
         }
@@ -814,6 +825,82 @@ struct ConcentricPage: View {
             }
             .padding(16)
             .ignoresSafeArea(edges: .bottom)
+        }
+    }
+}
+
+/// How high rows are whose controls stand below or beside texts.
+struct ControlRowsPage: View {
+    @State private var date = Date(timeIntervalSince1970: 1_700_000_000)
+    @State private var count = 3
+    @State private var isOn = true
+    @State private var choice = 1
+    @State private var value = 0.5
+    var body: some View {
+        Form {
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Date below").font(.headline)
+                DatePicker("Date", selection: $date, displayedComponents: .hourAndMinute).labelsHidden()
+            }
+            VStack(alignment: .leading, spacing: 0) { Text("Stepper below").font(.headline); Stepper("Count: \(count)", value: $count) }
+            VStack(alignment: .leading, spacing: 0) { Text("Switch below").font(.headline); Toggle("Switch", isOn: $isOn) }
+            VStack(alignment: .leading) { Toggle("First", isOn: $isOn); Toggle("Second", isOn: $isOn) }
+            VStack(alignment: .leading, spacing: 0) {
+                Text("Segments below").font(.headline)
+                Picker("Segments", selection: $choice) { Text("One").tag(1); Text("Two").tag(2) }.pickerStyle(.segmented)
+            }
+            HStack { Text("Beside"); DatePicker("Date", selection: $date, displayedComponents: .date).labelsHidden(); Toggle("Switch", isOn: $isOn).labelsHidden() }
+            VStack(alignment: .leading, spacing: 0) { Text("Slider below").font(.headline); Slider(value: $value) }
+            Text("As wide as the container").lineLimit(1).containerRelativeFrame(.horizontal).background(.yellow)
+            VStack(alignment: .leading, spacing: 0) { Text("Button below").font(.headline); Button("Bordered") {}.buttonStyle(.bordered) }
+        }
+    }
+}
+/// Where the title goes when the back button is long.
+struct BarTitlePage: View {
+    let back: String, title: String
+    var hasButtons = false
+    @State private var path = [1]
+    var body: some View {
+        NavigationStack(path: $path) {
+            Text("First").navigationTitle(back).navigationDestination(for: Int.self) { _ in
+                Text("Second").navigationTitle(title).navigationBarTitleDisplayMode(.inline)
+                    .toolbar { if hasButtons { Button("Star", systemImage: "star") {}; Button("Edit") {} } }
+            }
+        }
+    }
+}
+/// What is lifted when a menu belongs to a part of a list row.
+struct HeldRowPage: View {
+    var body: some View {
+        List {
+            Text("First row")
+            HStack { Image(systemName: "star"); Text("Held") }.contextMenu { Button("Rename") {}; Button("Copy") {} }.accessibilityIdentifier("held")
+            Text("Last row")
+        }
+    }
+}
+/// Whether bars stay clear of the status bar when the app ignores the safe area around them.
+struct IgnoringPage: View {
+    var body: some View {
+        NavigationStack { List(1..<30) { Text("Row \($0)") }.navigationTitle("Title") }.ignoresSafeArea()
+    }
+}
+struct LevelsPage: View {
+    private var row: some View {
+        HStack(spacing: 0) {
+            Rectangle().fill(.primary); Rectangle().fill(.secondary); Rectangle().fill(.tertiary); Rectangle().fill(.quaternary); Rectangle().fill(.quinary)
+        }
+        .frame(height: 60)
+    }
+    var body: some View { VStack(spacing: 20) { row; row.foregroundStyle(.red); row.foregroundStyle(.blue.opacity(0.5)) } }
+}
+/// A page higher than the screen, which nothing scrolls.
+struct TallPage: View {
+    var body: some View {
+        NavigationStack {
+            VStack { ForEach(0..<3, id: \.self) { Text("\($0)").frame(maxWidth: .infinity).frame(height: 284).background(.blue) } }
+                .navigationTitle("Tall").navigationBarTitleDisplayMode(.inline)
         }
     }
 }

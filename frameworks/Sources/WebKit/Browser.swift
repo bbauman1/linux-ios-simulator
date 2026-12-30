@@ -40,7 +40,7 @@ final class Browser: @unchecked Sendable {
     }
     try? files.createDirectory(at: folder, withIntermediateDirectories: true)
     var arguments = ["chromium", "--headless=new", "--remote-debugging-pipe", "--hide-scrollbars", "--disable-gpu", "--no-first-run", "--disable-background-networking", "--disable-component-update",
-                     "--disable-sync", "--disable-domain-reliability", "--disable-client-side-phishing-detection", "--disable-extensions", "--disable-default-apps", "--password-store=basic", "--disable-features=Translate,MediaRouter,OptimizationHints,OptimizationGuideModelDownloading",
+                     "--disable-sync", "--disable-domain-reliability", "--disable-client-side-phishing-detection", "--disable-extensions", "--disable-default-apps", "--password-store=basic", "--disable-features=HttpsUpgrades,HttpsFirstBalancedModeAutoEnable,Translate,MediaRouter,OptimizationHints,OptimizationGuideModelDownloading",
                      "--force-device-scale-factor=\(MainActor.assumeIsolated { UIScreen.main.scale })", "--user-data-dir=\(folder.path)"]
     // Chromium's sandbox doesn't work for root, which is who runs things in a cloud container.
     if geteuid() == 0 { arguments.append("--no-sandbox") }

@@ -42,11 +42,18 @@ extension Image: Transferable {
     }
 }
 #endif
+private struct AsyncImageSessionKey: EnvironmentKey { static var defaultValue: URLSession { .shared } }
+extension EnvironmentValues { fileprivate var asyncImageSession: URLSession { get { self[AsyncImageSessionKey.self] } set { self[AsyncImageSessionKey.self] = newValue } } }
+extension View {
+    /// What loads the pictures of the `AsyncImage`s inside.
+    nonisolated public func asyncImageURLSession(_ urlSession: URLSession) -> some View { environment(\.asyncImageSession, urlSession) }
+}
 /// Loads an image from the web and shows it when it is there.
 public struct AsyncImage<Content: View>: View {
     let url: URL?, scale: CGFloat, transaction: Transaction, content: (AsyncImagePhase) -> Content
     @State private var phase = AsyncImagePhase.empty
     @State private var loaded: URL?
+    @Environment(\.asyncImageSession) private var session
     public init(url: URL?, scale: CGFloat = 1, transaction: Transaction = Transaction(), @ViewBuilder content: @escaping (AsyncImagePhase) -> Content) {
         (self.url, self.scale, self.transaction, self.content) = (url, scale, transaction, content)
     }
@@ -56,9 +63,9 @@ public struct AsyncImage<Content: View>: View {
     public init(url: URL?, scale: CGFloat = 1) where Content == _ConditionalContent<Image, Color> {
         self.init(url: url, scale: scale) { phase in if let image = phase.image { image } else { Color.gray.opacity(0.3) } }
     }
-    @concurrent private static func load(_ url: URL) async throws -> PixelImage {
+    @concurrent private static func load(_ url: URL, _ session: URLSession) async throws -> PixelImage {
         if url.isFileURL { return try PixelImage.decode(Data(contentsOf: url)) }
-        let (data, response) = try await URLSession.shared.data(from: url)
+        let (data, response) = try await session.data(from: url)
         if let status = (response as? HTTPURLResponse)?.statusCode, status >= 400 { throw URLError(.badServerResponse) }
         return try PixelImage.decode(data)
     }
@@ -70,7 +77,7 @@ public struct AsyncImage<Content: View>: View {
             loaded = url
             guard let url else { return }
             do {
-                let image = Image(pixels: try await Self.load(url), scale: scale, label: nil)
+                let image = Image(pixels: try await Self.load(url, session), scale: scale, label: nil)
                 withTransaction(transaction) { phase = .success(image) }
             } catch { if !Task.isCancelled { withTransaction(transaction) { phase = .failure(error) } } }
         }
