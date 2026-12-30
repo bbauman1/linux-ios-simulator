@@ -48,6 +48,13 @@
    "sha": "3d308beea2bb3f47d08cf5b38d45b646e0e9d45c",
    "title": "Share picture memory between Metal and Core Video, and fix Core Image kernels that run Metal",
    "since": 1798623408.7594998
+  },
+  {
+   "pr": 348,
+   "branch": "viewer/scroll-rtl",
+   "sha": "8a02d8a4241a42d9d0bf7205be53248f562ab157",
+   "title": "Scroll to items in sideways rows of right-to-left languages",
+   "since": 1798623759.0134835
   }
  ],
  "refused": {},
