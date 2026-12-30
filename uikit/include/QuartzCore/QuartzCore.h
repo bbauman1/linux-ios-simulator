@@ -157,7 +157,7 @@ CG_EXTERN NSString *const kCAOnOrderIn, *const kCAOnOrderOut, *const kCATransiti
 + (nullable id)defaultValueForKey:(NSString *)key;
 /// For subclasses: whether a change of this property needs a new picture. NO here, and only asked by apps so far.
 + (BOOL)needsDisplayForKey:(NSString *)key;
-/// Of the filters made with CAFilter, blurs and colour matrices are drawn. The rest are kept.
+/// Of the filters made with CAFilter, gaussianBlur, colorMatrix, colorSaturate, colorInvert and luminanceToAlpha are drawn. The rest are kept.
 @property(nullable, nonatomic, copy) NSArray *filters;
 /// Kept, but not drawn.
 @property(nullable, nonatomic, copy) NSArray *backgroundFilters;

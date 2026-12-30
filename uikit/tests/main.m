@@ -6013,6 +6013,19 @@ static void TestLayerContents(void) {
   NEAR(Read(v, SR_BLUR_RADIUS), 6, 0);
   v.layer.filters = nil;
   NEAR(Read(v, SR_BLUR_RADIUS), 0, 0);
+  // Colour filters: each works on what the one before it gave.
+  id (^filter)(NSString *) = ^id(NSString *type) { return [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:type]; };
+  double m[20];
+  v.layer.filters = @[ filter(@"luminanceToAlpha") ];
+  sr_layer_get(v.layer.srLayer, SR_COLOR_MATRIX, m, 20);
+  NEAR(m[15] + m[16] + m[17], 1, 1e-6); NEAR(m[0], 0, 0); NEAR(m[18], 0, 0);
+  v.layer.filters = @[ filter(@"colorInvert"), filter(@"luminanceToAlpha") ];
+  sr_layer_get(v.layer.srLayer, SR_COLOR_MATRIX, m, 20);
+  NEAR(m[15] + m[16] + m[17], -1, 1e-6); NEAR(m[19], 1, 1e-6);
+  v.layer.filters = @[ filter(@"colorInvert"), filter(@"colorInvert") ];
+  sr_layer_get(v.layer.srLayer, SR_COLOR_MATRIX, m, 20);
+  NEAR(m[0], 1, 0); NEAR(m[4], 0, 0);
+  v.layer.filters = nil;
   // A sublayer that a backdrop's filter takes as its input isn't drawn.
   CALayer *backdrop = [NSClassFromString(@"CABackdropLayer") layer];
   id variable = [NSClassFromString(@"CAFilter") performSelector:@selector(filterWithType:) withObject:@"variableBlur"];
