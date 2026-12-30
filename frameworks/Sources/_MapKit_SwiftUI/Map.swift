@@ -281,7 +281,7 @@ struct MapStage: View, Animatable {
     }
     .overlay(alignment: .topTrailing) { look.controls.environment(\.mapModel, model).environment(\.isOnMap, true).padding(8).padding(.top, insets.top).padding(.trailing, insets.trailing) }
     .overlayPreferenceValue(ScaleKey.self, alignment: .topLeading) { scale in
-      if let scale { scale.environment(\.mapModel, model).padding(8).padding(.top, insets.top).padding(.leading, insets.leading) }
+      if let scale { MapScaleView(anchorEdge: scale.edge, scope: scale.scope).environment(\.mapModel, model).padding(8).padding(.top, insets.top).padding(.leading, insets.leading) }
     }
     .clipped()
     .sheet(isPresented: Binding(get: { card.map { needsSheet($0.style) } ?? false }, set: { if !$0 { select?(nil) } })) { CardPage(item: card?.item, displaysMap: false) { select?(nil) } }
@@ -591,8 +591,10 @@ extension EnvironmentValues { var mapModel: MapModel? { get { self[MapModelKey.s
 private struct IsOnMapKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isOnMap: Bool { get { self[IsOnMapKey.self] } set { self[IsOnMapKey.self] = newValue } } }
 private struct ScaleKey: PreferenceKey {
-  static var defaultValue: MapScaleView? { nil }
-  static func reduce(value: inout MapScaleView?, nextValue: () -> MapScaleView?) { value = value ?? nextValue() }
+  /// Not the view itself: nothing can tell that two views are the same, and a value that seems new each time never comes to rest.
+  struct Wish: Equatable { let edge: HorizontalEdge, scope: Namespace.ID? }
+  static var defaultValue: Wish? { nil }
+  static func reduce(value: inout Wish?, nextValue: () -> Wish?) { value = value ?? nextValue() }
 }
 /// Controls below each other, with no gap for those that show nothing.
 private struct ControlStack: Layout {
@@ -654,7 +656,7 @@ public struct MapScaleView: View {
   public init(anchorEdge: HorizontalEdge = .leading, scope: Namespace.ID? = nil) { self.scope = scope; edge = anchorEdge }
   @Environment(\.isOnMap) private var isOnMap
   public var body: some View {
-    if isOnMap { Color.clear.frame(width: 0, height: 0).preference(key: ScaleKey.self, value: self) } else { scale }
+    if isOnMap { Color.clear.frame(width: 0, height: 0).preference(key: ScaleKey.self, value: .init(edge: edge, scope: scope)) } else { scale }
   }
   private var scale: some View {
     Controlling(scope: scope) { _, seen in
