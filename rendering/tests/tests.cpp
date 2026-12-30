@@ -3129,6 +3129,76 @@ static void simple_masks() {
     }
     sr_release(soft);
 }
+// Pictures in soft light, and as masks, against the formulas. In a layer that isn't solid, Skia itself draws.
+static void blended_rows() {
+    const int w = 131, h = 60;
+    std::vector<uint8_t> below(w * h * 4), above(w * h * 4);
+    uint32_t seed = 5;
+    auto any = [&](int n) { seed = seed * 1664525 + 1013904223; return (int)((seed >> 8) % n); };
+    for (int solid = 0; solid < 2; solid++) for (int mode : {SR_BLEND_SOFT_LIGHT, SR_BLEND_DESTINATION_IN}) for (double alpha : {1.0, 0.6}) {
+        for (int i = 0; i < w * h; i++) {
+            const int a = any(3) ? any(256) : any(2) * 255, b = solid || i / w % 3 ? 255 : any(256);
+            for (int k = 0; k < 3; k++) above[i * 4 + k] = any(a + 1), below[i * 4 + k] = any(b + 1);
+            above[i * 4 + 3] = a, below[i * 4 + 3] = b;
+        }
+        if (mode == SR_BLEND_SOFT_LIGHT) std::fill_n(above.begin(), w * 20 * 4, 0);
+        SrImage *images[2] = {sr_image_create_rgba(below.data(), w, h, w * 4, true, 1), sr_image_create_rgba(above.data(), w, h, w * 4, true, 1)};
+        SrContext *c = sr_context_create_bitmap(w, h, 1);
+        sr_context_draw_image(c, images[0], sr_rect(0, 0, w, h));
+        sr_context_set_blend_mode(c, (SrBlendMode)mode);
+        sr_context_set_alpha(c, alpha);
+        sr_context_draw_image(c, images[1], sr_rect(0, 0, w, h));
+        SrImage *got = sr_context_copy_image(c);
+        std::vector<uint8_t> v(w * h * 4);
+        sr_image_read_rgba(got, v.data(), w * 4, true);
+        double most = 0;
+        for (int i = 0; i < w * h; i++) for (int k = 0; k < 4; k++) {
+            const double sa = above[i * 4 + 3] / 255. * alpha, s = above[i * 4 + k] / 255. * alpha, da = below[i * 4 + 3] / 255., d = below[i * 4 + k] / 255.;
+            double want = d * sa;
+            if (mode == SR_BLEND_SOFT_LIGHT) {
+                const double m = da > 0 ? d / da : 0, up = 2 * s - sa, light = 4 * d <= da ? (16 * m * m + 4 * m) * (m - 1) + 7 * m : std::sqrt(m) - m;
+                want = k == 3 ? sa + da * (1 - sa) : s * (1 - da) + d * (1 - sa) + (up <= 0 ? d * (sa + up * (1 - m)) : d * sa + da * up * light);
+            }
+            most = std::max(most, std::abs(want * 255 - v[i * 4 + k]));
+        }
+        CHECK(most <= 1.7);
+        if (most > 1.7) std::printf("blended_rows: mode %d solid %d alpha %g: %g\n", mode, solid, alpha, most);
+        for (void *o : {(void *)images[0], (void *)images[1], (void *)got, (void *)c}) sr_release(o);
+    }
+}
+// A layer with one drawing blends without a layer around it. One with an empty sublayer goes the long way, and looks the same.
+static void blending_layers() {
+    std::vector<uint8_t> v(40 * 30 * 4);
+    for (int i = 0; i < 40 * 30; i++) v[i * 4 + 3] = (i % 40) * 6, v[i * 4] = v[i * 4 + 3] / 2, v[i * 4 + 1] = v[i * 4 + 3] * (i / 40) / 30;
+    SrImage *soft = sr_image_create_rgba(v.data(), 40, 30, 160, true, 1);
+    for (int mode = SR_BLEND_MULTIPLY; mode <= SR_BLEND_EXCLUSION; mode++) for (int kind = 0; kind < 3; kind++) for (double fade : {1.0, 0.4}) {
+        SrImage *a[2];
+        for (int k = 0; k < 2; k++) {
+            SrLayer *root = box(sr_rect(0, 0, 120, 100), sr_rgba(.9, .7, .2, 1));
+            for (int i = 0; i < 6; i++) box(sr_rect(i * 20, 10, 20, 60), sr_rgba(i / 5., .3, 1 - i / 5., 1), root);
+            SrLayer *l = sr_layer_create(kind == 2 ? SR_LAYER_GRADIENT : SR_LAYER_PLAIN);
+            sr_layer_set_frame(l, sr_rect(10.3, 5.6, 90, 80));
+            sr_layer_set_number(l, SR_BLEND_MODE, mode), sr_layer_set_number(l, SR_OPACITY, fade), sr_layer_set_number(l, SR_CORNER_RADIUS, 12);
+            const double c[8] = {.2, .8, .4, 1, .9, .1, .5, .3};
+            if (kind == 0) sr_layer_set_color(l, SR_BACKGROUND_COLOR, sr_rgba(.3, .8, .6, .7));
+            if (kind == 1) sr_layer_set_image(l, soft);
+            if (kind == 2) sr_layer_set(l, SR_GRADIENT_COLORS, c, 8);
+            if (k) box(sr_rect(0, 0, 0, 0), none, l);
+            sr_layer_insert(root, l, -1);
+            SrSurface *s = sr_surface_create(120, 100, 2);
+            sr_surface_render(s, root, 0, sr_rgba(1, 1, 1, 1));
+            a[k] = sr_surface_copy_image(s);
+            for (void *o : {(void *)l, (void *)root, (void *)s}) sr_release(o);
+        }
+        const auto p = read(a[0]).v, q = read(a[1]).v;
+        int most = 0;
+        for (size_t i = 0; i < p.size(); i++) most = std::max(most, std::abs(p[i] - q[i]));
+        CHECK(most <= 4);
+        if (most > 4) std::printf("blending_layers: mode %d kind %d fade %g: %d\n", mode, kind, fade, most);
+        sr_release(a[0]), sr_release(a[1]);
+    }
+    sr_release(soft);
+}
 static void own_memory() {
     const SrColor white = sr_rgba(1, 1, 1, 1);
     const int w = 600, h = 800, stride = w * 4 + 64;
@@ -3205,7 +3275,7 @@ int main() {
     ios_font_names();
     display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); faint_parts_anywhere(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); pictures_by_rows(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks();
+    plus_darker(); smaller_pictures(); faint_groups(); faint_parts_anywhere(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); pictures_by_rows(); backdrop_in_a_fade(); drawn_later(); gradient_rows(); sliding_glass(); shared_backgrounds(); simple_masks(); blended_rows(); blending_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
