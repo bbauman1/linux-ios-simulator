@@ -167,7 +167,7 @@ public nonisolated(unsafe) let kvImage_YpCbCrToARGBMatrix_ITU_R_709_2: UnsafePoi
 public struct vImage_YpCbCrToARGB: Sendable { var matrix = vImage_YpCbCrToARGBMatrix(), range = vImage_YpCbCrPixelRange(); public init() {} }
 public typealias vImageYpCbCrType = UInt32
 public typealias vImageARGBType = UInt32
-public let kvImage420Yp8_Cb8_Cr8: UInt32 = 5, kvImage420Yp8_CbCr8: UInt32 = 4, kvImageARGB8888: UInt32 = 0
+public let kvImage420Yp8_Cb8_Cr8: UInt32 = 3, kvImage420Yp8_CbCr8: UInt32 = 4, kvImageARGB8888: UInt32 = 0
 @discardableResult public func vImageConvert_YpCbCrToARGB_GenerateConversion(_ matrix: UnsafePointer<vImage_YpCbCrToARGBMatrix>, _ pixelRange: UnsafePointer<vImage_YpCbCrPixelRange>, _ outInfo: UnsafeMutablePointer<vImage_YpCbCrToARGB>, _ inYpCbCrType: vImageYpCbCrType, _ outARGBType: vImageARGBType, _ flags: vImage_Flags) -> vImage_Error { outInfo.pointee.matrix = matrix.pointee; outInfo.pointee.range = pixelRange.pointee; return kvImageNoError }
 private func video(_ dest: Buffers, _ info: vImage_YpCbCrToARGB, _ map: [UInt8], _ alpha: UInt8, _ at: (Int, Int) -> (UInt8, UInt8, UInt8)) -> vImage_Error {
   let b = dest.pointee, r = info.range, m = info.matrix, ky = 255 * m.Yp / Float(max(r.YpRangeMax - r.Yp_bias, 1)), kc = 255 / Float(max(2 * (r.CbCrRangeMax - r.CbCr_bias), 1)); guard let to = b.data else { return kvImageNullPointerArgument }
