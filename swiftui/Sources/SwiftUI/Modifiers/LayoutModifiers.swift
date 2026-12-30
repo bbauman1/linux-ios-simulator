@@ -290,9 +290,27 @@ public struct SafeAreaRegions: OptionSet, Sendable {
     public init(rawValue: UInt) { self.rawValue = rawValue }
     public static let container = Self(rawValue: 1), keyboard = Self(rawValue: 2), all = Self(rawValue: .max)
 }
-/// A container that is a view of UIKit on iOS. It takes no touches outside its own area, however far things inside stick out.
-final class TouchAreaItem: UnaryItem {
+/// Bars: they take the safe area from the window again, so `ignoresSafeArea` around them changes nothing. Assumed from how
+/// UIKit's controllers work; there is no picture from Apple's simulator yet.
+class BarRoomItem: UnaryItem {
+    /// Where the bars and pages go, and what they are told.
+    func room(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> (CGRect, ProposedViewSize, RenderContext) {
+        guard let free = context.barRoom else { return (rect, p, context) }
+        let area = rect.intersection(free.offsetBy(dx: -context.origin.x, dy: -context.origin.y))
+        guard !area.isEmpty else { return (rect, p, context) }
+        var inner = context
+        inner.safeArea = free
+        return (area, ProposedViewSize(area.size), inner)
+    }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let (rect, p, context) = room(in: rect, p, context)
+        return super.render(in: rect, p, context)
+    }
+}
+/// A container that is a view of UIKit on iOS. It takes no touches outside its own area, however far things inside stick out.
+final class TouchAreaItem: BarRoomItem {
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        let (rect, p, context) = room(in: rect, p, context)
         var node = RenderNode(id: id, frame: rect)
         node.touchArea = context.extended(rect, edges: .all).offsetBy(dx: -rect.minX, dy: -rect.minY)
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
@@ -334,6 +352,11 @@ final class IgnoresSafeAreaItem: UnaryItem {
         var inner = context
         inner.safeArea = context.safeArea.union(area.offsetBy(dx: context.origin.x, dy: context.origin.y))
         inner.barArea = context.barArea
+        if regions.contains(.container) {
+            var room = context.barRoom ?? context.barArea
+            if regions.contains(.keyboard), let free = context.withoutKeyboard { room.size.height = max(room.maxY, free.maxY) - room.minY }
+            inner.barRoom = room
+        }
         // What does not fit starts at the top left.
         return base.render(in: CGRect(x: max(area.midX - size.width / 2, area.minX), y: max(area.midY - size.height / 2, area.minY), width: size.width, height: size.height), offer, inner)
     }

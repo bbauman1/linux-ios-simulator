@@ -250,7 +250,11 @@ void render_material(const SrMaterial &material, const SkBitmap &in, SkIPoint or
             }
             add_remapped(row, w, curve, (float)material.chroma, two ? -1e6f : 0, two ? 1e6f : 255, red, blue, sums.row(0, 0), sums.row(1, 0), sums.row(2, 0));
         }
-        for (int k = 0; k < 3; k++) average_line(small.row(k, cy), sums.row(k, 0), w, cell, y1 - y0);
+        for (int k = 0; k < 3; k++) {
+            float *to = small.row(k, cy);
+            average_line(to, sums.row(k, 0), w, cell, y1 - y0);
+            if (const float tint = 255 * (float)material.tint[k]) for (int x = 0; x < cw; x++) to[x] = two ? to[x] + tint : std::clamp(to[x] + tint, 0.0f, 255.0f);
+        }
         if (blurred) blur.along(small, side, cy);
     } });
     if (blurred) {
@@ -380,9 +384,9 @@ static bool draw_directly(SkCanvas *canvas, const SrMaterial &m, const SkRect &a
     in.installPixels(info, pixels, stride);
     // With nothing behind it, as in a group with a mask, it is the same color all over.
     if (is_clear(in, SkIRect::MakeSize(box.size()).makeOffset(box.topLeft() - origin))) {
-        const float gray = std::clamp((float)m.curve[0], 0.0f, 1.0f);
+        const auto plain = [&](int k) { return std::clamp((float)(m.curve[0] + m.tint[k]), 0.0f, 1.0f); };
         SkPaint paint;
-        paint.setColor4f({gray, gray, gray, opacity});
+        paint.setColor4f({plain(0), plain(1), plain(2), opacity});
         canvas->save();
         canvas->resetMatrix();
         canvas->drawRect(SkRect::Make(box), paint);
@@ -422,27 +426,30 @@ void draw_material(SkCanvas *canvas, const SrMaterial &m, const SkRect &area, fl
 SrMaterial sr_material_system(SrMaterialKind kind, bool dark) {
     static const SrMaterial table[][2] = {
         // ultra thin
-        {{22.5, 0.551, {0.3449, 0.4282, 0.5070, 0.5879, 0.6665, 0.7440, 0.8175, 0.8913, 0.9621}, 0, 0},
-         {22.5, 0.550, {0.1224, 0.1840, 0.2510, 0.3188, 0.3919, 0.4648, 0.5395, 0.6159, 0.6961}, 0, 0}},
+        {{22.5, 0.551, {0.3449, 0.4282, 0.5070, 0.5879, 0.6665, 0.7440, 0.8175, 0.8913, 0.9621}, 0, 0, {}},
+         {22.5, 0.550, {0.1224, 0.1840, 0.2510, 0.3188, 0.3919, 0.4648, 0.5395, 0.6159, 0.6961}, 0, 0, {}}},
         // thin
-        {{29.5, 0.541, {0.5549, 0.6223, 0.6837, 0.7382, 0.7846, 0.8325, 0.8732, 0.9135, 0.9593}, 0, 0},
-         {29.5, 0.540, {0.1230, 0.1689, 0.2131, 0.2554, 0.2962, 0.3372, 0.3834, 0.4323, 0.4881}, 0, 0}},
+        {{29.5, 0.541, {0.5549, 0.6223, 0.6837, 0.7382, 0.7846, 0.8325, 0.8732, 0.9135, 0.9593}, 0, 0, {}},
+         {29.5, 0.540, {0.1230, 0.1689, 0.2131, 0.2554, 0.2962, 0.3372, 0.3834, 0.4323, 0.4881}, 0, 0, {}}},
         // regular
-        {{29.5, 0.375, {0.7726, 0.7895, 0.8166, 0.8471, 0.8782, 0.9099, 0.9367, 0.9540, 0.9619}, 0, 0},
-         {29.5, 0.374, {0.1229, 0.1734, 0.2077, 0.2349, 0.2505, 0.2663, 0.2802, 0.2988, 0.3259}, 0, 0}},
+        {{29.5, 0.375, {0.7726, 0.7895, 0.8166, 0.8471, 0.8782, 0.9099, 0.9367, 0.9540, 0.9619}, 0, 0, {}},
+         {29.5, 0.374, {0.1229, 0.1734, 0.2077, 0.2349, 0.2505, 0.2663, 0.2802, 0.2988, 0.3259}, 0, 0, {}}},
         // thick
-        {{45, 0.178, {0.9142, 0.9176, 0.9287, 0.9374, 0.9501, 0.9569, 0.9650, 0.9661, 0.9591}, 0, 0},
-         {45, 0.180, {0.1190, 0.1437, 0.1553, 0.1620, 0.1656, 0.1639, 0.1614, 0.1538, 0.1474}, 0, 0}},
+        {{45, 0.178, {0.9142, 0.9176, 0.9287, 0.9374, 0.9501, 0.9569, 0.9650, 0.9661, 0.9591}, 0, 0, {}},
+         {45, 0.180, {0.1190, 0.1437, 0.1553, 0.1620, 0.1656, 0.1639, 0.1614, 0.1538, 0.1474}, 0, 0, {}}},
         // ultra thick: Apple draws it exactly like thick on iOS 18.0
-        {{45, 0.178, {0.9142, 0.9176, 0.9287, 0.9374, 0.9501, 0.9569, 0.9650, 0.9661, 0.9591}, 0, 0},
-         {45, 0.180, {0.1190, 0.1437, 0.1553, 0.1620, 0.1656, 0.1639, 0.1614, 0.1538, 0.1474}, 0, 0}},
+        {{45, 0.178, {0.9142, 0.9176, 0.9287, 0.9374, 0.9501, 0.9569, 0.9650, 0.9661, 0.9591}, 0, 0, {}},
+         {45, 0.180, {0.1190, 0.1437, 0.1553, 0.1620, 0.1656, 0.1639, 0.1614, 0.1538, 0.1474}, 0, 0, {}}},
         // bar and systemChromeMaterial
-        {{22.5, 0.275, {0.6984, 0.7628, 0.8267, 0.8879, 0.9417, 0.9816, 1.0018, 1.0008, 0.9724}, 0, 0},
-         {22.5, 0.500, {0.0762, 0.1713, 0.2339, 0.2727, 0.2939, 0.3042, 0.3111, 0.3203, 0.3425}, 0, 0}},
+        {{22.5, 0.275, {0.6984, 0.7628, 0.8267, 0.8879, 0.9417, 0.9816, 1.0018, 1.0008, 0.9724}, 0, 0, {}},
+         {22.5, 0.500, {0.0762, 0.1713, 0.2339, 0.2727, 0.2939, 0.3042, 0.3111, 0.3203, 0.3425}, 0, 0, {}}},
         // scroll edge: a straight line, fitted to test-apps/13-grids-swiftui and 14-glass on iOS 27.2 within 2 of 255
-        {{3, 0.619, {0.5300, 0.5934, 0.6568, 0.7201, 0.7835, 0.8469, 0.9103, 0.9736, 1.0370}, 30, 0.602},
-         {3, 0.501, {0.0190, 0.0705, 0.1220, 0.1735, 0.2250, 0.2765, 0.3280, 0.3795, 0.4310}, 30, 0.516}},
+        {{3, 0.619, {0.5300, 0.5934, 0.6568, 0.7201, 0.7835, 0.8469, 0.9103, 0.9736, 1.0370}, 30, 0.602, {}},
+         {3, 0.501, {0.0190, 0.0705, 0.1220, 0.1735, 0.2250, 0.2765, 0.3280, 0.3795, 0.4310}, 30, 0.516, {}}},
+        // sidebar: fitted to page sidebar-bands of test-apps/24-pad-uikit on iOS 27.2. Grays are within 2 of 255, strong colors within 20
+        {{8.5, 0.869, {0.5267, 0.5918, 0.6549, 0.7145, 0.7725, 0.8300, 0.8769, 0.9059, 0.9169}, 37, 0.361, {-0.0122, 0, 0.0152}},
+         {9.9, 0.685, {0.1129, 0.1631, 0.2114, 0.2569, 0.3043, 0.3529, 0.4000, 0.4471, 0.4941}, 67, 0.490, {-0.0196, 0, 0.0114}}},
     };
     int k = (int)kind;
-    return table[k < SR_MATERIAL_ULTRA_THIN || k > SR_MATERIAL_SCROLL_EDGE ? SR_MATERIAL_REGULAR : k][dark ? 1 : 0];
+    return table[k < SR_MATERIAL_ULTRA_THIN || k > SR_MATERIAL_SIDEBAR ? SR_MATERIAL_REGULAR : k][dark ? 1 : 0];
 }
