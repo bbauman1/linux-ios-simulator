@@ -71,19 +71,6 @@ extension CIFilter {
   public convenience init!(imageData: Data!, options: [CIRAWFilterOption : Any]!) { self.init() }
   public convenience init!(imageURL: URL!, options: [CIRAWFilterOption : Any]!) { self.init() }
   public convenience init!(cvPixelBuffer: CVPixelBuffer!, properties: [AnyHashable : Any]!, options: [CIRAWFilterOption : Any]!) { self.init() }
-  public static func depthToDisparity() -> any CIFilter & CIDepthToDisparity { _missing("depthToDisparity") }
-  public static func disparityToDepth() -> any CIFilter & CIDisparityToDepth { _missing("disparityToDepth") }
-  public static func droste() -> any CIFilter & CIDroste { _missing("droste") }
-  public static func attributedTextImageGenerator() -> any CIFilter & CIAttributedTextImageGenerator { _missing("attributedTextImageGenerator") }
-  public static func aztecCodeGenerator() -> any CIFilter & CIAztecCodeGenerator { _missing("aztecCodeGenerator") }
-  public static func barcodeGenerator() -> any CIFilter & CIBarcodeGenerator { _missing("barcodeGenerator") }
-  public static func meshGenerator() -> any CIFilter & CIMeshGenerator { _missing("meshGenerator") }
-  public static func pdf417BarcodeGenerator() -> any CIFilter & CIPDF417BarcodeGenerator { _missing("pdf417BarcodeGenerator") }
-  public static func textImageGenerator() -> any CIFilter & CITextImageGenerator { _missing("textImageGenerator") }
-  public static func keystoneCorrectionCombined() -> any CIFilter & CIKeystoneCorrectionCombined { _missing("keystoneCorrectionCombined") }
-  public static func keystoneCorrectionHorizontal() -> any CIFilter & CIKeystoneCorrectionHorizontal { _missing("keystoneCorrectionHorizontal") }
-  public static func keystoneCorrectionVertical() -> any CIFilter & CIKeystoneCorrectionVertical { _missing("keystoneCorrectionVertical") }
-  public static func perspectiveRotate() -> any CIFilter & CIPerspectiveRotate { _missing("perspectiveRotate") }
   public static func coreMLModel() -> any CIFilter & CICoreMLModel { _missing("coreMLModel") }
   public static func personSegmentation() -> any CIFilter & CIPersonSegmentation { _missing("personSegmentation") }
   public static func saliencyMap() -> any CIFilter & CISaliencyMap { _missing("saliencyMap") }
@@ -95,167 +82,12 @@ extension CIFilter {
   public static func serializedXMP(from: [CIFilter], inputImageExtent: CGRect) -> Data? { _idle(); return nil }
   public static func filterArray(fromSerializedXMP: Data, inputImageExtent: CGRect, error: UnsafeMutablePointer<NSError?>? = nil) -> [CIFilter] { _idle(); return [] }
   public static func supportedRawCameraModels() -> [String]! { _idle(); return nil }
-  public static func areaBoundsRed() -> any CIFilter & CIAreaBoundsRed { _missing("areaBoundsRed") }
-  public static func maximumScaleTransform() -> any CIFilter & CIMaximumScaleTransform { _missing("maximumScaleTransform") }
-  public static func toneMapHeadroom() -> any CIFilter & CIToneMapHeadroom { _missing("toneMapHeadroom") }
-  public static func distanceGradientFromRedMask() -> any CIFilter & CIDistanceGradientFromRedMask { _missing("distanceGradientFromRedMask") }
-  public static func roundedQRCodeGenerator() -> any CIFilter & CIRoundedQRCodeGenerator { _missing("roundedQRCodeGenerator") }
-  public static func signedDistanceGradientFromRedMask() -> any CIFilter & CISignedDistanceGradientFromRedMask { _missing("signedDistanceGradientFromRedMask") }
-  public static func systemToneMap() -> any CIFilter & CISystemToneMap { _missing("systemToneMap") }
 }
 extension CIFilterProtocol {
   public static func customAttributes() -> [String : Any]? { nil }
 }
-public protocol CIDepthToDisparity {
-  var inputImage: CIImage? { get }
-}
-extension CIDepthToDisparity {
-  public var inputImage: CIImage? { nil }
-}
-public protocol CIDisparityToDepth {
-  var inputImage: CIImage? { get }
-}
-extension CIDisparityToDepth {
-  public var inputImage: CIImage? { nil }
-}
-public protocol CISystemToneMap {
-  var displayHeadroom: Float { get }
-  var inputImage: CIImage? { get }
-  var preferredDynamicRange: CIDynamicRangeOption? { get }
-}
-extension CISystemToneMap {
-  public var displayHeadroom: Float { 0 }
-  public var inputImage: CIImage? { nil }
-  public var preferredDynamicRange: CIDynamicRangeOption? { nil }
-}
 extension CIPhotoEffect {
   public var extrapolate: Bool { false }
-}
-public protocol CIDroste {
-  var inputImage: CIImage? { get }
-  var insetPoint0: CGPoint { get }
-  var insetPoint1: CGPoint { get }
-  var periodicity: Float { get }
-  var rotation: Float { get }
-  var strands: Float { get }
-  var zoom: Float { get }
-}
-extension CIDroste {
-  public var inputImage: CIImage? { nil }
-  public var insetPoint0: CGPoint { .zero }
-  public var insetPoint1: CGPoint { .zero }
-  public var periodicity: Float { 0 }
-  public var rotation: Float { 0 }
-  public var strands: Float { 0 }
-  public var zoom: Float { 0 }
-}
-public protocol CIAttributedTextImageGenerator {
-  var scaleFactor: Float { get }
-  var text: NSAttributedString { get }
-  var padding: Float { get }
-}
-extension CIAttributedTextImageGenerator {
-  public var scaleFactor: Float { 0 }
-  public var text: NSAttributedString { NSAttributedString(string: "") }
-  public var padding: Float { 0 }
-}
-public protocol CIAztecCodeGenerator {
-  var compactStyle: Float { get }
-  var correctionLevel: Float { get }
-  var layers: Float { get }
-  var message: Data { get }
-}
-extension CIAztecCodeGenerator {
-  public var compactStyle: Float { 0 }
-  public var correctionLevel: Float { 0 }
-  public var layers: Float { 0 }
-  public var message: Data { Data() }
-}
-public protocol CIBarcodeGenerator {
-  var barcodeDescriptor: CIBarcodeDescriptor { get }
-}
-public protocol CIMeshGenerator {
-  var color: CIColor { get }
-  var mesh: [Any] { get }
-  var width: Float { get }
-}
-extension CIMeshGenerator {
-  public var mesh: [Any] { [] }
-  public var width: Float { 0 }
-}
-public protocol CIPDF417BarcodeGenerator {
-  var alwaysSpecifyCompaction: Float { get }
-  var compactStyle: Float { get }
-  var compactionMode: Float { get }
-  var correctionLevel: Float { get }
-  var dataColumns: Float { get }
-  var maxHeight: Float { get }
-  var maxWidth: Float { get }
-  var message: Data { get }
-  var minHeight: Float { get }
-  var minWidth: Float { get }
-  var preferredAspectRatio: Float { get }
-  var rows: Float { get }
-}
-extension CIPDF417BarcodeGenerator {
-  public var alwaysSpecifyCompaction: Float { 0 }
-  public var compactStyle: Float { 0 }
-  public var compactionMode: Float { 0 }
-  public var correctionLevel: Float { 0 }
-  public var dataColumns: Float { 0 }
-  public var maxHeight: Float { 0 }
-  public var maxWidth: Float { 0 }
-  public var message: Data { Data() }
-  public var minHeight: Float { 0 }
-  public var minWidth: Float { 0 }
-  public var preferredAspectRatio: Float { 0 }
-  public var rows: Float { 0 }
-}
-public protocol CITextImageGenerator {
-  var fontName: String { get }
-  var fontSize: Float { get }
-  var scaleFactor: Float { get }
-  var text: String { get }
-  var padding: Float { get }
-}
-extension CITextImageGenerator {
-  public var fontName: String { "" }
-  public var fontSize: Float { 0 }
-  public var scaleFactor: Float { 0 }
-  public var text: String { "" }
-  public var padding: Float { 0 }
-}
-public protocol CIKeystoneCorrectionCombined {
-  var focalLength: Float { get }
-}
-extension CIKeystoneCorrectionCombined {
-  public var focalLength: Float { 0 }
-}
-public protocol CIKeystoneCorrectionHorizontal {
-  var focalLength: Float { get }
-}
-extension CIKeystoneCorrectionHorizontal {
-  public var focalLength: Float { 0 }
-}
-public protocol CIKeystoneCorrectionVertical {
-  var focalLength: Float { get }
-}
-extension CIKeystoneCorrectionVertical {
-  public var focalLength: Float { 0 }
-}
-public protocol CIPerspectiveRotate {
-  var focalLength: Float { get }
-  var inputImage: CIImage? { get }
-  var pitch: Float { get }
-  var roll: Float { get }
-  var yaw: Float { get }
-}
-extension CIPerspectiveRotate {
-  public var focalLength: Float { 0 }
-  public var inputImage: CIImage? { nil }
-  public var pitch: Float { 0 }
-  public var roll: Float { 0 }
-  public var yaw: Float { 0 }
 }
 public protocol CICoreMLModel {
   var headIndex: Float { get }
@@ -494,47 +326,47 @@ open class CIImageAccumulator: NSObject, @unchecked Sendable {
 }
 open class CIBarcodeDescriptor: NSObject, @unchecked Sendable {
 }
-open class CIQRCodeDescriptor: NSObject, @unchecked Sendable {
+open class CIQRCodeDescriptor: CIBarcodeDescriptor, @unchecked Sendable {
   open var errorCorrectedPayload: Data = Data()
   open var symbolVersion: Int = 0
   open var maskPattern: UInt8 = 0
   open var errorCorrectionLevel: CIQRCodeDescriptor.ErrorCorrectionLevel = .levelH
-  public convenience init?(payload: Data, symbolVersion: Int, maskPattern: UInt8, errorCorrectionLevel: CIQRCodeDescriptor.ErrorCorrectionLevel) { self.init(); self.symbolVersion = symbolVersion; self.maskPattern = maskPattern; self.errorCorrectionLevel = errorCorrectionLevel }
+  public convenience init?(payload: Data, symbolVersion: Int, maskPattern: UInt8, errorCorrectionLevel: CIQRCodeDescriptor.ErrorCorrectionLevel) { self.init(); errorCorrectedPayload = payload; self.symbolVersion = symbolVersion; self.maskPattern = maskPattern; self.errorCorrectionLevel = errorCorrectionLevel }
 }
 extension CIQRCodeDescriptor { public enum ErrorCorrectionLevel: Int, Sendable {
-  case levelH
-  case levelL
-  case levelM
-  case levelQ
+  case levelH = 72
+  case levelL = 76
+  case levelM = 77
+  case levelQ = 81
 } }
-open class CIAztecCodeDescriptor: NSObject, @unchecked Sendable {
+open class CIAztecCodeDescriptor: CIBarcodeDescriptor, @unchecked Sendable {
   open var errorCorrectedPayload: Data = Data()
   open var isCompact: Bool = false
   open var layerCount: Int = 0
   open var dataCodewordCount: Int = 0
-  public convenience init?(payload: Data, isCompact: Bool, layerCount: Int, dataCodewordCount: Int) { self.init(); self.isCompact = isCompact; self.layerCount = layerCount; self.dataCodewordCount = dataCodewordCount }
+  public convenience init?(payload: Data, isCompact: Bool, layerCount: Int, dataCodewordCount: Int) { self.init(); errorCorrectedPayload = payload; self.isCompact = isCompact; self.layerCount = layerCount; self.dataCodewordCount = dataCodewordCount }
 }
-open class CIPDF417CodeDescriptor: NSObject, @unchecked Sendable {
+open class CIPDF417CodeDescriptor: CIBarcodeDescriptor, @unchecked Sendable {
   open var errorCorrectedPayload: Data = Data()
   open var isCompact: Bool = false
   open var rowCount: Int = 0
   open var columnCount: Int = 0
-  public convenience init?(payload: Data, isCompact: Bool, rowCount: Int, columnCount: Int) { self.init(); self.isCompact = isCompact; self.rowCount = rowCount; self.columnCount = columnCount }
+  public convenience init?(payload: Data, isCompact: Bool, rowCount: Int, columnCount: Int) { self.init(); errorCorrectedPayload = payload; self.isCompact = isCompact; self.rowCount = rowCount; self.columnCount = columnCount }
 }
-open class CIDataMatrixCodeDescriptor: NSObject, @unchecked Sendable {
+open class CIDataMatrixCodeDescriptor: CIBarcodeDescriptor, @unchecked Sendable {
   open var errorCorrectedPayload: Data = Data()
   open var rowCount: Int = 0
   open var columnCount: Int = 0
   open var eccVersion: CIDataMatrixCodeDescriptor.ECCVersion = .v000
-  public convenience init?(payload: Data, rowCount: Int, columnCount: Int, eccVersion: CIDataMatrixCodeDescriptor.ECCVersion) { self.init(); self.rowCount = rowCount; self.columnCount = columnCount; self.eccVersion = eccVersion }
+  public convenience init?(payload: Data, rowCount: Int, columnCount: Int, eccVersion: CIDataMatrixCodeDescriptor.ECCVersion) { self.init(); errorCorrectedPayload = payload; self.rowCount = rowCount; self.columnCount = columnCount; self.eccVersion = eccVersion }
 }
 extension CIDataMatrixCodeDescriptor { public enum ECCVersion: Int, Sendable {
-  case v000
-  case v050
-  case v080
-  case v100
-  case v140
-  case v200
+  case v000 = 0
+  case v050 = 50
+  case v080 = 80
+  case v100 = 100
+  case v140 = 140
+  case v200 = 200
 } }
 open class CIPlugIn: NSObject, @unchecked Sendable {
   public static func loadNonExecutablePlugIns() { _idle() }
@@ -562,62 +394,6 @@ extension CIPlugInRegistration {
 }
 public protocol CIFilterConstructor {
   func filter(withName: String) -> CIFilter?
-}
-public protocol CIAreaBoundsRed {
-}
-public protocol CIMaximumScaleTransform {
-  var aspectRatio: Float { get }
-  var inputImage: CIImage? { get }
-  var scale: Float { get }
-}
-extension CIMaximumScaleTransform {
-  public var aspectRatio: Float { 0 }
-  public var inputImage: CIImage? { nil }
-  public var scale: Float { 0 }
-}
-public protocol CIToneMapHeadroom {
-  var inputImage: CIImage? { get }
-  var sourceHeadroom: Float { get }
-  var targetHeadroom: Float { get }
-}
-extension CIToneMapHeadroom {
-  public var inputImage: CIImage? { nil }
-  public var sourceHeadroom: Float { 0 }
-  public var targetHeadroom: Float { 0 }
-}
-public protocol CIDistanceGradientFromRedMask {
-  var inputImage: CIImage? { get }
-  var maximumDistance: Float { get }
-}
-extension CIDistanceGradientFromRedMask {
-  public var inputImage: CIImage? { nil }
-  public var maximumDistance: Float { 0 }
-}
-public protocol CIRoundedQRCodeGenerator {
-  var centerSpaceSize: Float { get }
-  var color0: CIColor { get }
-  var color1: CIColor { get }
-  var correctionLevel: String { get }
-  var message: Data { get }
-  var roundedData: Bool { get }
-  var roundedMarkers: Int { get }
-  var scale: Float { get }
-}
-extension CIRoundedQRCodeGenerator {
-  public var centerSpaceSize: Float { 0 }
-  public var correctionLevel: String { "" }
-  public var message: Data { Data() }
-  public var roundedData: Bool { false }
-  public var roundedMarkers: Int { 0 }
-  public var scale: Float { 0 }
-}
-public protocol CISignedDistanceGradientFromRedMask {
-  var inputImage: CIImage? { get }
-  var maximumDistance: Float { get }
-}
-extension CISignedDistanceGradientFromRedMask {
-  public var inputImage: CIImage? { nil }
-  public var maximumDistance: Float { 0 }
 }
 public let kCIAttributeDescription: String = "CIAttributeDescription"
 public let kCIAttributeFilterAvailable_Mac: String = "CIAttributeFilterAvailable_Mac"

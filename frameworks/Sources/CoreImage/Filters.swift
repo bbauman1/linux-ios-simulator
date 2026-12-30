@@ -42,6 +42,7 @@ open class CIFilter: NSObject, NSCopying, @unchecked Sendable {
     case let v as Double: Float(v)
     case let v as CGFloat: Float(v)
     case let v as Int: Float(v)
+    case let v as Bool: v ? 1 : 0
     case let v as NSNumber: v.floatValue
     default: 0
     }
@@ -92,15 +93,20 @@ func blendWithMask(_ share: @escaping (SIMD4<Float>) -> Float) -> Recipe {
   }
 }
 /// Black at the edges of a photo, tones and so on, as a matrix on the light and a curve on what the eye sees
-private func photo(saturation: Float, contrast: Float, lift: Float, tint: SIMD3<Float>) -> Recipe {
+/// One color of a photo effect: how much of each color counts, bent by a power, then a curve through nine points for what the eye sees
+struct Tone {
+  let share: SIMD3<Float>, bend: Float, curve: [Float]
+  init(_ share: SIMD3<Float>, _ bend: Float, _ curve: [Float]) { self.share = share; self.bend = bend; self.curve = curve }
+  func callAsFunction(_ v: SIMD4<Float>) -> Float {
+    let c = pointwiseMax(SIMD3(v.x, v.y, v.z), .zero), sum = max(share.x * pow(c.x, bend) + share.y * pow(c.y, bend) + share.z * pow(c.z, bend), 0)
+    let t = min(pow(sum, 1 / (2.2 * bend)), 1) * Float(curve.count - 1), i = min(Int(t), curve.count - 2)
+    return linear(min(max(curve[i] + (curve[i + 1] - curve[i]) * (t - Float(i)), 0), 1))
+  }
+}
+/// Fitted to pictures of colors that Apple's filters made. One tone is for all three colors.
+private func photo(_ tones: [Tone]) -> Recipe {
   onColor(["inputExtrapolate": false]) { _ in { v in
-    let grey = brightness(v)
-    var out = v
-    for c in 0..<3 {
-      let light = max(grey + (v[c] - grey) * saturation, 0)
-      out[c] = linear(min(max((encoded(light) - 0.5) * contrast + 0.5 + lift, 0), 1) * tint[c])
-    }
-    return out
+    let r = tones[0](v); return tones.count == 1 ? .init(r, r, r, v.w) : .init(r, tones[1](v), tones[2](v), v.w)
   } }
 }
 func gradient(_ f: CIFilter, _ place: @escaping (Float, Float) -> Float) -> CIImage {
@@ -151,9 +157,17 @@ let recipes: [String: Recipe] = {
   }
   all["CIExposureAdjust"] = onColor([kCIInputEVKey: 0]) { f in let k = pow(2, f.number(kCIInputEVKey)); return { v in rgb(v) { $0 * k } } }
   all["CIGammaAdjust"] = onColor(["inputPower": 1]) { f in let p = f.number("inputPower"); return { v in rgb(v) { pow(max($0, 0), p) } } }
+  // Pale colors change most, nothing leaves the range that can be shown, and skin hardly changes.
   all["CIVibrance"] = onColor(["inputAmount": 0]) { f in
-    let amount = f.number("inputAmount")
-    return { v in let grey = brightness(v), spread = max(v.x, v.y, v.z) - min(v.x, v.y, v.z), k = 1 + amount * (1 - min(spread, 1)); return rgb(v) { grey + ($0 - grey) * k } }
+    let amount = min(max(f.number("inputAmount"), -1), 1)
+    return { v in
+      let grey = (v.x + v.y + v.z) / 3, most = max(v.x, v.y, v.z), least = min(v.x, v.y, v.z), room = min(grey / max(grey - least, 1e-6), (1 - grey) / max(most - grey, 1e-6)) - 1
+      guard most - least > 1e-6, amount != 0 else { return v }
+      let red = most == v.x && v.y >= v.z ? (v.y - v.z) / (most - least) * 60 : 180  // the hue in degrees, where it may be skin
+      let skin = min(max(min(red + 2, 58 - red) / 8, 0), 1) * min(max((0.98 - most) / 0.08, 0), 1), strength = 0.74 * (1 - 0.82 * skin)
+      let k = amount < 0 ? amount * (strength + 0.11 * (1 - skin) / (1 + max(room, 0) * 4)) : room <= 0 ? 0 : 1 / (1 / (2.7 * strength * amount) / (2.7 * strength * amount) + 1 / (1.16 * strength * room) / (1.16 * strength * room)).squareRoot()
+      return rgb(v) { $0 + ($0 - grey) * k }
+    }
   }
   all["CIHueAdjust"] = onColor([kCIInputAngleKey: 0]) { f in
     let a = f.number(kCIInputAngleKey), c = cos(a), s = sin(a)
@@ -188,13 +202,10 @@ let recipes: [String: Recipe] = {
     let dark = f.color("inputColor0").light, bright = f.color("inputColor1").light
     return { v in var out = mix(dark, bright, min(max(brightness(v), 0), 1)); out.w *= v.w; return out }
   }
+  let sepia = [Tone(.init(0.2126, 0.7152, 0.0722), 1, [-0.018, 0.187, 0.337, 0.468, 0.587, 0.7, 0.804, 0.903, 1]), Tone(.init(0.2126, 0.7152, 0.0722), 1, [-0.044, 0.077, 0.212, 0.34, 0.47, 0.602, 0.734, 0.865, 0.995]), Tone(.init(0.2126, 0.7152, 0.0722), 1, [0.003, -0.004, 0.034, 0.128, 0.246, 0.389, 0.558, 0.75, 0.963])]
   all["CISepiaTone"] = onColor([kCIInputIntensityKey: 1]) { f in
     let amount = f.number(kCIInputIntensityKey)
-    return { v in
-      let r = encoded(max(v.x, 0)), g = encoded(max(v.y, 0)), b = encoded(max(v.z, 0))
-      let brown = SIMD4(linear(min(0.393 * r + 0.769 * g + 0.189 * b, 1)), linear(min(0.349 * r + 0.686 * g + 0.168 * b, 1)), linear(min(0.272 * r + 0.534 * g + 0.131 * b, 1)), v.w)
-      return mix(v, brown, amount)
-    }
+    return { v in mix(v, .init(sepia[0](v), sepia[1](v), sepia[2](v), v.w), amount) }
   }
   all["CIColorPosterize"] = onColor(["inputLevels": 6]) { f in let n = max(f.number("inputLevels"), 2) - 1; return { v in rgb(v) { (min(max($0, 0), 1) * n).rounded() / n } } }
   all["CIColorThreshold"] = onColor(["inputThreshold": 0.5]) { f in let t = f.number("inputThreshold"); return { v in rgb(v) { $0 >= t ? 1 : 0 } } }
@@ -204,19 +215,19 @@ let recipes: [String: Recipe] = {
   all["CILinearToSRGBToneCurve"] = onColor { _ in { v in rgb(v) { encoded(max($0, 0)) } } }
   all["CISRGBToneCurveToLinear"] = onColor { _ in { v in rgb(v) { linear(max($0, 0)) } } }
   // Apple's recipes for these aren't public, so they only go the same way.
-  all["CIPhotoEffectMono"] = photo(saturation: 0, contrast: 1, lift: 0, tint: .one)
   // Grey as old television counts it, through a soft curve measured at 17 points
   let soft: [Float] = [0.094, 0.148, 0.213, 0.277, 0.346, 0.409, 0.479, 0.545, 0.61, 0.667, 0.72, 0.768, 0.808, 0.848, 0.878, 0.906, 0.922]
+  all["CIPhotoEffectChrome"] = photo([.init([0.907,0.031,0.061], 1.50, [0.01,0.011,0.064,0.449,0.643,0.773,0.89,0.972,1.002]), .init([0.063,0.869,0.068], 0.85, [0.021,-0.001,0.107,0.454,0.629,0.743,0.836,0.927,1.01]), .init([-0.012,0.03,0.958], 1.50, [0.01,0.022,0.134,0.503,0.649,0.781,0.872,0.951,1.003])])
+  all["CIPhotoEffectFade"] = photo([.init([0.532,0.424,-0.045], 1.06, [0.009,0.055,0.178,0.367,0.578,0.743,0.865,0.918,1.004]), .init([0.01,0.877,0.113], 0.53, [-0.02,0.066,0.202,0.359,0.542,0.689,0.793,0.879,0.981]), .init([0.04,0.444,0.516], 0.62, [-0.025,0.049,0.192,0.355,0.546,0.696,0.805,0.888,0.977])])
+  all["CIPhotoEffectInstant"] = photo([.init([0.583,0.368,0.049], 0.83, [0.163,0.166,0.324,0.56,0.711,0.797,0.869,0.925,0.951]), .init([0.091,0.861,0.047], 0.99, [0.134,0.131,0.311,0.475,0.616,0.72,0.802,0.873,0.959]), .init([0.074,0.297,0.63], 0.66, [0.181,0.282,0.384,0.532,0.658,0.722,0.767,0.847,0.986])])
+  all["CIPhotoEffectProcess"] = photo([.init([0.781,0.142,0.077], 1.20, [0.01,-0.007,0.015,-0.019,0.415,0.644,0.816,0.969,1.023]), .init([0.028,0.963,0.009], 1.05, [-0.029,0.111,0.275,0.441,0.585,0.712,0.822,0.919,1.007]), .init([0.005,0.03,0.965], 1.50, [0.126,0.212,0.372,0.492,0.56,0.62,0.684,0.763,0.864])])
+  all["CIPhotoEffectTransfer"] = photo([.init([0.893,0.069,0.038], 0.49, [0.055,0.083,0.173,0.433,0.644,0.791,0.882,0.916,0.972]), .init([0.023,0.934,0.043], 0.94, [-0.021,0.093,0.221,0.409,0.583,0.7,0.789,0.861,0.902]), .init([0.165,0.018,0.817], 0.23, [0.072,0.082,0.199,0.332,0.463,0.595,0.701,0.82,0.912])])
+  all["CIPhotoEffectNoir"] = photo([.init([0.811,0.089,0.1], 0.15, [0.012,0.025,0.08,0.194,0.36,0.539,0.681,0.811,0.974])])
+  all["CIPhotoEffectMono"] = photo([.init([0.222,0.706,0.072], 1.02, [-0.015,0.067,0.194,0.346,0.512,0.675,0.817,0.934,0.998])])
   all["CIPhotoEffectTonal"] = onColor(["inputExtrapolate": false]) { _ in { v in
     let g = 0.299 * encoded(max(v.x, 0)) + 0.587 * encoded(max(v.y, 0)) + 0.114 * encoded(max(v.z, 0)), p = min(g, 1) * 16, i = min(Int(p), 15), l = linear(soft[i] + (soft[i + 1] - soft[i]) * (p - Float(i)))
     return .init(l, l, l, v.w)
   } }
-  all["CIPhotoEffectNoir"] = photo(saturation: 0, contrast: 1.35, lift: -0.02, tint: .one)
-  all["CIPhotoEffectFade"] = photo(saturation: 0.7, contrast: 0.8, lift: 0.06, tint: .one)
-  all["CIPhotoEffectChrome"] = photo(saturation: 1.3, contrast: 1.1, lift: 0, tint: .one)
-  all["CIPhotoEffectProcess"] = photo(saturation: 0.9, contrast: 1.05, lift: 0.02, tint: .init(0.94, 1, 1))
-  all["CIPhotoEffectTransfer"] = photo(saturation: 0.9, contrast: 0.95, lift: 0.03, tint: .init(1, 0.97, 0.88))
-  all["CIPhotoEffectInstant"] = photo(saturation: 0.75, contrast: 0.9, lift: 0.04, tint: .init(1, 0.98, 0.92))
   all["CIVignette"] = Recipe([kCIInputRadiusKey: 1, kCIInputIntensityKey: 0]) { f in
     guard let image = f.image() else { return nil }
     if image.extent.isInfinite { return image }
@@ -352,9 +363,9 @@ let recipes: [String: Recipe] = {
     return CIImage(CGRect(x: 0, y: 0, width: n + 2, height: n + 2)) { Pixels($0) { x, y in
       guard x >= 0, y >= 0, x < n + 2, y < n + 2 else { return .zero }
       return x > 0 && y > 0 && x <= n && y <= n && code[n - y][x - 1] ? black : white
-    } }
+    } }.samplingNearest()
   }
-  addDistortions(&all); addTiles(&all); addColors(&all); addEffects(&all); addMeasures(&all); addGenerators(&all); addTransitions(&all)
+  addDistortions(&all); addTiles(&all); addColors(&all); addEffects(&all); addMeasures(&all); addGenerators(&all); addTransitions(&all); addMoreFilters(&all)
   return all
 }()
 

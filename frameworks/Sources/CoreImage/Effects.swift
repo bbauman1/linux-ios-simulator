@@ -248,7 +248,7 @@ func addGenerators(_ all: inout [String: Recipe]) {
   all["CICode128BarcodeGenerator"] = Recipe(["inputQuietSpace": 10, "inputBarcodeHeight": 32], images: ["inputMessage"]) { f in
     guard let data = f.value(forKey: "inputMessage") as? Data ?? (f.value(forKey: "inputMessage") as? NSData).map({ $0 as Data }), let bars = code128([UInt8](data)) else { return nil }
     let quiet = min(max(Int(f.number("inputQuietSpace")), 0), 100), high = min(max(Int(f.number("inputBarcodeHeight")), 1), 500), w = bars.count + 2 * quiet, h = high + 2 * quiet
-    return CIImage(CGRect(x: 0, y: 0, width: w, height: h)) { Pixels($0) { x, y in x < 0 || y < 0 || x >= w || y >= h ? .zero : opaque(y >= quiet && y < quiet + high && bars.indices.contains(x - quiet) && bars[x - quiet] ? 0 : 1) } }
+    return CIImage(CGRect(x: 0, y: 0, width: w, height: h)) { Pixels($0) { x, y in x < 0 || y < 0 || x >= w || y >= h ? .zero : opaque(y >= quiet && y < quiet + high && bars.indices.contains(x - quiet) && bars[x - quiet] ? 0 : 1) } }.samplingNearest()
   }
 }
 /// Rays of different strength around a light, from 0 to 1
@@ -263,7 +263,7 @@ func code128(_ text: [UInt8]) -> [Bool]? {
   let widths = "212222222122222221121223121322131222122213122312132212221213221312231212112232122132122231113222123122123221223211221132221231213212223112312131311222321122321221312212322112322211212123212321232121111323131123131321112313132113132311211313231113231311112133112331132131113123113321133121313121211331231131213113213311213131311123311321331121312113312311332111314111221411431111111224111422121124121421141122141221112214112412122114122411142112142211241211221114413111241112134111111242121142121241114212124112124211411212421112421211212141214121412121111143111341131141114113114311411113411311113141114131311141411131211412211214211232".map { Int(String($0))! }
   func digits(_ i: Int) -> Int { var n = 0; while i + n < text.count, (48...57).contains(text[i + n]) { n += 1 }; return n }
   var codes: [Int] = [], set = 1, i = 0  // 0 is A with control characters, 1 is B with small letters, 2 is C with pairs of digits
-  func wanted(_ i: Int) -> Int { if digits(i) >= (i == 0 && digits(0) == text.count ? 2 : 4) { return 2 }; return text[i] < 32 ? 0 : text[i] >= 96 || set == 2 ? 1 : set }
+  func wanted(_ i: Int) -> Int { if digits(i) >= (i == 0 && digits(0) == text.count ? 2 : 6) { return 2 }; return text[i] < 32 ? 0 : text[i] >= 96 || set == 2 ? 1 : set }
   set = wanted(0); codes.append(103 + set)
   while i < text.count {
     let next = set == 2 ? (digits(i) >= 2 ? 2 : wanted(i)) : wanted(i)

@@ -57,6 +57,8 @@ public struct CIFormat: RawRepresentable, Hashable, Sendable { public let rawVal
   public static let A16 = Self(rawValue: 1793), Ah = Self(rawValue: 2049), Af = Self(rawValue: 2305), L16 = Self(rawValue: 1795), Lh = Self(rawValue: 2051), Lf = Self(rawValue: 2307), LA8 = Self(rawValue: 260), LA16 = Self(rawValue: 1796), LAh = Self(rawValue: 2052), LAf = Self(rawValue: 2308), RG16 = Self(rawValue: 1798) }
 
 public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
+  /// Growing keeps the pixels as squares, as with codes
+  var keepsSquares = false
   public let extent: CGRect
   let render: (Area) -> Pixels
   public private(set) var cgImage: CGImage?
@@ -121,6 +123,13 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
       let dx = Int(matrix.tx), dy = Int(matrix.ty)
       return CIImage(extent.isInfinite ? extent : extent.applying(matrix)) { area in let all = render(.init(x: area.x - dx, y: area.y - dy, width: area.width, height: area.height)); return Pixels(area) { all.at($0 - dx, $1 - dy) } }
     }
+    if keepsSquares {
+      let back = matrix.inverted()
+      return CIImage(extent.isInfinite ? extent : extent.applying(matrix)) { area in
+        let all = render(Area(CGRect(x: area.x, y: area.y, width: area.width, height: area.height).applying(back).insetBy(dx: -1, dy: -1)))
+        return Pixels(area) { x, y in let p = CGPoint(x: Double(x) + 0.5, y: Double(y) + 0.5).applying(back); return all.at(Int(p.x.rounded(.down)), Int(p.y.rounded(.down))) }
+      }
+    }
     let back = matrix.inverted(), a = Float(back.a), b = Float(back.b), c = Float(back.c), d = Float(back.d), tx = Float(back.tx), ty = Float(back.ty)
     // Going down in size, every pixel is the mean of several places, or thin lines would be lost.
     let shrink = max((back.a * back.a + back.b * back.b).squareRoot(), (back.c * back.c + back.d * back.d).squareRoot()), steps = min(max(Int(shrink.rounded(.up)), 1), 8)
@@ -148,7 +157,7 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
     }
   }
   public func transformed(by matrix: CGAffineTransform, highQualityDownsample: Bool) -> CIImage { transformed(by: matrix) }
-  public func samplingNearest() -> CIImage { self }
+  public func samplingNearest() -> CIImage { let other = CIImage(extent, render); other.keepsSquares = true; return other }
   public func samplingLinear() -> CIImage { self }
   public func oriented(_ orientation: CGImagePropertyOrientation) -> CIImage { transformed(by: orientationTransform(for: orientation)) }
   public func oriented(forExifOrientation orientation: Int32) -> CIImage { oriented(CGImagePropertyOrientation(rawValue: UInt32(orientation)) ?? .up) }

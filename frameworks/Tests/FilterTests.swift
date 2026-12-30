@@ -63,6 +63,28 @@ func close(_ a: SIMD4<Float>, _ b: SIMD4<Float>, _ by: Float = 0.01) -> Bool { l
     // Code 128, checked by its own check digit: "A1" is start B, 33, 17, then (104 + 33 + 2 * 17) % 103
     let bars = CIFilter.code128BarcodeGenerator(); bars.message = Data("A1".utf8); bars.quietSpace = 0; bars.barcodeHeight = 1
     same(bars.outputImage?.extent.width, 57 + 11 - 11, "four signs and the end"); let line = pixels(bars.outputImage, 57, 1).map { $0.x < 0.5 ? "1" : "0" }.joined(); same(line, "11010010000" + "10100011000" + "10011100110" + "10010110000".replacingOccurrences(of: "10010110000", with: line.dropFirst(33).prefix(11).description) + "1100011101011", "bars")
+    // Codes whose modules are those of Apple's pictures, which a reader for barcodes reads too
+    func rows(_ image: CIImage?, _ edge: Int, tall: Int = 1) -> [UInt64] {
+      guard let image else { return [] }; let w = Int(image.extent.width), h = Int(image.extent.height), all = pixels(image, w, h)
+      return stride(from: edge, to: h - edge, by: tall).map { y in (edge..<(w - edge)).suffix(64).reduce(0) { $0 << 1 | (all[y * w + $1].x < 0.5 ? 1 : 0) } }
+    }
+    let aztec = CIFilter.aztecCodeGenerator(); aztec.message = Data("Hi 1234".utf8); same(rows(aztec.outputImage, 2), [4300, 14017, 6196, 32765, 26633, 7150, 14892, 10927, 10799, 27631, 22536, 4093, 10163, 14179, 8442], "Aztec")
+    let pdf = CIFilter.pdf417BarcodeGenerator(); pdf.message = aztec.message; same(rows(pdf.outputImage, 2, tall: 3).map { String($0 >> 35 & 0x1FFFF, radix: 16) }, ["1a8c0", "19720", "12178", "104c6", "1afde", "1f2e8", "111b0", "1c4c2", "1d7c8", "1cc46", "1c4c2", "1cebc", "186ee", "1987a"], "PDF417")
+    let shop = CIFilter(name: "CIEAN13BarcodeGenerator", parameters: ["inputMessage": Data("5901234123457".utf8), "inputQuietSpace": 0])!; same(shop.outputImage?.extent, CGRect(x: 0, y: 0, width: 95, height: 32), "13 digits")
+    shop.setValue(Data("5901234123456".utf8), forKey: "inputMessage"); check(shop.outputImage == nil, "a wrong check digit")
+    let bigger = pixels(aztec.outputImage!.transformed(by: .init(scaleX: 5, y: 5)), 95, 95); check(bigger.allSatisfy { $0.x == 0 || $0.x == 1 }, "codes grow with sharp edges")
+    let round = CIFilter.roundedQRCodeGenerator(); round.message = aztec.message; same(round.outputImage?.extent, CGRect(x: 0, y: 0, width: 368, height: 368), "a round QR code")
+    // Distances from the ball, the only place that is brighter than half in red and below the ramp's bright end
+    let dot = CIImage(color: .red).cropped(to: CGRect(x: 40, y: 40, width: 20, height: 20)).composited(over: CIImage(color: .black).cropped(to: photo.extent)), away = CIFilter.signedDistanceGradientFromRedMask(); away.inputImage = dot; away.maximumDistance = 10
+    let d = pixels(away.outputImage, 100, 1, y: 50).map(\.x); check(abs(d[35] - 0.5) < 1e-3 && d[10] == 1 && abs(d[42] + 0.3) < 1e-3 && d[50] == -1 && abs(d[64] - 0.5) < 1e-3, "distances \(d[35]) \(d[42]) \(d[50])")
+    // Tables hold light, unless they have a color space
+    let half = Data((0..<8).flatMap { i -> [Float] in [Float(i & 1) / 2, Float(i >> 1 & 1) / 2, Float(i >> 2) / 2, 1] }.withUnsafeBytes { Array($0) }), lut = CIFilter.colorCubeWithColorSpace(); lut.inputImage = CIImage(color: .white).cropped(to: photo.extent); lut.cubeDimension = 2; lut.cubeData = half
+    check(abs(pixels(lut.outputImage, 1, 1)[0].x - 0.5) < 0.001, "half the light"); lut.colorSpace = CGColorSpace(name: CGColorSpace.sRGB); check(abs(pixels(lut.outputImage, 1, 1)[0].x - 0.214) < 0.001, "half as the eye sees it")
+    // Text
+    let words = CIFilter.textImageGenerator(); words.text = "Hello"; words.fontSize = 20; let small = words.outputImage!.extent; words.scaleFactor = 3; check(abs(words.outputImage!.extent.width - 3 * small.width) < 4 && small.height > 18 && pixels(words.outputImage, Int(small.width) * 3, Int(small.height) * 3).contains { $0.w > 0.99 }, "\(small)")
+    // Warm light turns white to orange, and back
+    let warm = CIFilter.temperatureAndTint(); warm.inputImage = lut.inputImage; warm.neutral = CIVector(x: 6500, y: 0); warm.targetNeutral = CIVector(x: 3000, y: 0); let glow = pixels(warm.outputImage, 1, 1)[0]; check(glow.x > 1.3 && glow.z < 0.6, "\(glow)")
+    warm.inputImage = warm.outputImage; warm.neutral = CIVector(x: 3000, y: 0); warm.targetNeutral = CIVector(x: 6500, y: 0); check(close(pixels(warm.outputImage, 1, 1)[0], .one, 0.002), "and back")
     // Better by itself: a flat, pale picture gets more contrast and color
     let pale = CIFilter.colorMatrix(); pale.inputImage = photo; pale.rVector = CIVector(x: 0.1, y: 0, z: 0, w: 0); pale.gVector = CIVector(x: 0, y: 0.1, z: 0, w: 0); pale.bVector = CIVector(x: 0, y: 0, z: 0.1, w: 0); pale.biasVector = CIVector(x: 0.02, y: 0.02, z: 0.02, w: 0)
     var better = pale.outputImage!; let chosen = better.autoAdjustmentFilters(); for f in chosen { f.setValue(better, forKey: "inputImage"); better = f.outputImage! }

@@ -19,11 +19,16 @@ let sameColors: Data = {
   for blue in 0...1 { for green in 0...1 { for red in 0...1 { corners.append(SIMD4<Float>(Float(red), Float(green), Float(blue), 1)) } } }
   return corners.withUnsafeBytes { Data($0) }
 }()
+/// Whether the color space of a table is one with a curve, like sRGB
+private func isForTheEye(_ f: CIFilter) -> Bool {
+  guard let space = f.value(forKey: "inputColorSpace"), CFGetTypeID(space as CFTypeRef) == CGColorSpace.typeID else { return false }
+  let name = (space as! CGColorSpace).name as String? ?? ""; return !name.contains("Linear") && !name.contains("XYZ")
+}
 struct Cube {
-  let n: Int, data: [SIMD4<Float>]
+  let n: Int, data: [SIMD4<Float>], eye: Bool
   init?(_ f: CIFilter, _ key: String) {
     guard let raw = f.value(forKey: key) as? Data ?? (f.value(forKey: key) as? NSData).map({ $0 as Data }) else { return nil }
-    n = Int(f.number("inputCubeDimension")); guard n >= 2, raw.count >= n * n * n * 16 else { return nil }
+    eye = isForTheEye(f); n = Int(f.number("inputCubeDimension")); guard n >= 2, raw.count >= n * n * n * 16 else { return nil }
     let count = n * n * n; data = raw.withUnsafeBytes { bytes in (0..<count).map { bytes.loadUnaligned(fromByteOffset: $0 * 16, as: SIMD4<Float>.self) } }
   }
   func at(_ c: SIMD4<Float>) -> SIMD4<Float> {
@@ -33,8 +38,8 @@ struct Cube {
     func side(_ k: Int) -> SIMD4<Float> { mix(mix(one(r, g, k), one(r + 1, g, k), a), mix(one(r, g + 1, k), one(r + 1, g + 1, k), a), b) }
     return mix(side(l), side(l + 1), d)
   }
-  /// The colors of a table are those that the eye sees. The color space chooses which, and here it is always sRGB.
-  func color(_ v: SIMD4<Float>) -> SIMD4<Float> { let s = seen(v), out = at(s); return unseen(plain(out), out.w * v.w) }
+  /// The table holds amounts of light, unless a color space says that it holds colors as the eye sees them.
+  func color(_ v: SIMD4<Float>) -> SIMD4<Float> { if eye { let s = seen(v), out = at(s); return unseen(plain(out), out.w * v.w) }; return at(plain(v)) * v.w }
 }
 /// A smooth line through points, which never turns back between two that rise
 private func curve(_ points: [Spot], goesOn: Bool = false) -> (Float) -> Float {
@@ -46,26 +51,29 @@ private func curve(_ points: [Spot], goesOn: Bool = false) -> (Float) -> Float {
     return a + b + c - d
   }
 }
-/// How the light of a warm or cold lamp looks, from its temperature in kelvin, with a tint from green to magenta. A fit to the black body's curve.
+/// Light as three kinds of cells in the eye see it, close to Bradford's numbers
+private let toEye: (SIMD3<Float>, SIMD3<Float>, SIMD3<Float>) = (.init(0.9941, 0.1604, -0.1545), .init(-0.6382, 1.5791, 0.0591), .init(0.0458, -0.0825, 1.0367))
+/// White under a lamp of that many kelvin, which a tint moves across the line of all temperatures (Krystek's fit)
 private func lamp(_ v: CIVector) -> SIMD3<Float> {
-  let t = min(max(Float(v.x), 1000), 40000) / 100, tint = Float(v.y) / 100
-  let r = t <= 66 ? 255 : 329.698727446 * pow(t - 60, -0.1332047592), g = t <= 66 ? 99.4708025861 * logf(t) - 161.1195681661 : 288.1221695283 * pow(t - 60, -0.0755148492), b = t >= 66 ? 255 : t <= 19 ? 0 : 138.5177312231 * logf(t - 10) - 305.0447927307
-  func one(_ v: Float) -> Float { max(linear(min(max(v, 1), 255) / 255), 0.001) }
-  return .init(one(r) * (1 + tint * 0.2), one(g) * (1 - tint * 0.2), one(b) * (1 + tint * 0.2))
+  func place(_ t: Double) -> (u: Double, v: Double) { ((0.860117757 + 1.54118254e-4 * t + 1.28641212e-7 * t * t) / (1 + 8.42420235e-4 * t + 7.08145163e-7 * t * t), (0.317398726 + 4.22806245e-5 * t + 4.20481691e-8 * t * t) / (1 - 2.89741816e-5 * t + 1.61456053e-7 * t * t)) }
+  let t = min(max(Double(v.x), 1000), 40000), a = place(t), b = place(t * 1.001), du = b.u - a.u, dv = b.v - a.v, long = hypot(du, dv), tint = -Double(v.y) / 3000
+  let u = a.u - dv / long * tint, w = a.v + du / long * tint, under = 2 * u - 8 * w + 4, x = 3 * u / under, y = max(2 * w / under, 1e-3), xyz = SIMD3(Float(x / y), 1, Float((1 - x - y) / y))
+  return pointwiseMax(.init((toEye.0 * xyz).sum(), (toEye.1 * xyz).sum(), (toEye.2 * xyz).sum()), .init(repeating: 1e-3))
 }
 
 func addColors(_ all: inout [String: Recipe]) {
   all["CIToneCurve"] = onColor(["inputPoint0": CIVector(x: 0, y: 0), "inputPoint1": CIVector(x: 0.25, y: 0.25), "inputPoint2": CIVector(x: 0.5, y: 0.5), "inputPoint3": CIVector(x: 0.75, y: 0.75), "inputPoint4": CIVector(x: 1, y: 1), "inputExtrapolate": false]) { f in
     let c = curve((0..<5).map { f.spot("inputPoint\($0)") }, goesOn: f.number("inputExtrapolate") != 0); return { v in let s = seen(v); return unseen(.init(c(s.x), c(s.y), c(s.z), 1), v.w) }
   }
-  all["CIColorCurves"] = onColor(["inputCurvesDomain": CIVector(x: 0, y: 1)]) { f in
-    guard let data = f.value(forKey: "inputCurvesData") as? Data, data.count >= 24 else { return { $0 } }
+  all["CIColorCurves"] = Recipe(["inputCurvesDomain": CIVector(x: 0, y: 1)], images: [kCIInputImageKey, "inputCurvesData", "inputColorSpace"]) { f in
+    guard let image = f.image(), let data = f.value(forKey: "inputCurvesData") as? Data, data.count >= 24 else { return f.image() }
+    let eye = isForTheEye(f)
     let n = data.count / 12, domain = f.spot("inputCurvesDomain"), all = data.withUnsafeBytes { b in (0..<n * 3).map { b.loadUnaligned(fromByteOffset: $0 * 4, as: Float.self) } }
     func at(_ v: Float, _ c: Int) -> Float { let t = min(max((v - domain.x) / max(domain.y - domain.x, 1e-6), 0), 1) * Float(n - 1), i = min(Int(t), n - 2), s = t - Float(i); return all[i * 3 + c] * (1 - s) + all[i * 3 + 3 + c] * s }
-    return { v in let s = seen(v); return unseen(.init(at(s.x, 0), at(s.y, 1), at(s.z, 2), 1), v.w) }
+    return image.mapped { v in let s = eye ? seen(v) : plain(v), out = SIMD4(at(s.x, 0), at(s.y, 1), at(s.z, 2), 1); return eye ? unseen(out, v.w) : out * v.w }
   }
-  for name in ["CIColorCube", "CIColorCubeWithColorSpace"] { all[name] = onColor(["inputCubeDimension": 2, "inputExtrapolate": false, "inputCubeData": sameColors]) { f in guard let cube = Cube(f, "inputCubeData") else { return { $0 } }; return { cube.color($0) } } }
-  all["CIColorCubesMixedWithMask"] = Recipe(["inputCubeDimension": 2, "inputExtrapolate": false, "inputCube0Data": sameColors, "inputCube1Data": sameColors], images: [kCIInputImageKey, kCIInputMaskImageKey]) { f in
+  for name in ["CIColorCube", "CIColorCubeWithColorSpace"] { all[name] = Recipe(["inputCubeDimension": 2, "inputExtrapolate": false, "inputCubeData": sameColors], images: name == "CIColorCube" ? [kCIInputImageKey] : [kCIInputImageKey, "inputColorSpace"]) { f in f.image()?.mapped({ f in guard let cube = Cube(f, "inputCubeData") else { return { $0 } }; return { cube.color($0) } }(f)) } }
+  all["CIColorCubesMixedWithMask"] = Recipe(["inputCubeDimension": 2, "inputExtrapolate": false, "inputCube0Data": sameColors, "inputCube1Data": sameColors], images: [kCIInputImageKey, kCIInputMaskImageKey, "inputColorSpace"]) { f in
     guard let image = f.image(), let a = Cube(f, "inputCube0Data"), let b = Cube(f, "inputCube1Data"), let mask = f.image(kCIInputMaskImageKey) else { return f.image() }
     return image.blended(with: mask) { mix(a.color($0), b.color($0), min(max(brightness($1), 0), 1)) }.cropped(to: image.extent)
   }
@@ -89,8 +97,11 @@ func addColors(_ all: inout [String: Recipe]) {
   }
   all["CITemperatureAndTint"] = onColor(["inputNeutral": CIVector(x: 6500, y: 0), "inputTargetNeutral": CIVector(x: 6500, y: 0)]) { f in
     // What was white in the first light becomes white in the second.
-    let from = lamp(f.vector("inputNeutral")), to = lamp(f.vector("inputTargetNeutral")); var k = to / from; k /= 0.2126 * k.x + 0.7152 * k.y + 0.0722 * k.z
-    return { SIMD4($0.x * k.x, $0.y * k.y, $0.z * k.z, $0.w) }
+    let k = lamp(f.vector("inputTargetNeutral")) / lamp(f.vector("inputNeutral"))
+    return { v in
+      let e = SIMD3(0.44115 * v.x + 0.45176 * v.y + 0.04413 * v.z, 0.07374 * v.x + 0.90814 * v.y + 0.05498 * v.z, 0.02139 * v.x + 0.08094 * v.y + 0.98749 * v.z) * k
+      return .init(2.47393 * e.x - 1.22691 * e.y - 0.04225 * e.z, -0.19862 * e.x + 1.20515 * e.y - 0.05822 * e.z, -0.03731 * e.x - 0.07220 * e.y + 1.01836 * e.z, v.w)
+    }
   }
   all["CIWhitePointAdjust"] = onColor([kCIInputColorKey: CIColor.white]) { f in let k = f.color(kCIInputColorKey).light; return { SIMD4($0.x * k.x, $0.y * k.y, $0.z * k.z, $0.w) } }
   all["CIColorAbsoluteDifference"] = Recipe(images: [kCIInputImageKey, "inputImage2"]) { f in guard let a = f.image(), let b = f.image("inputImage2") else { return f.image() }; return a.blended(with: b) { a, b in var d = a - b; d = pointwiseMax(d, -d); d.w = min(a.w, b.w); return d } }
