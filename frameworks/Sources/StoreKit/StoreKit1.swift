@@ -23,7 +23,7 @@ public struct SKError: CustomNSError, Error, Sendable {
 final class Named: @unchecked Sendable {
   private let lock = NSLock(); private var values: [String: Any] = [:]
   func set(_ value: Any?, _ key: String) { lock.withLock { values[key] = value } }
-  func get<T>(_ key: String) -> T? { lock.withLock { values[key] } as? T }
+  func get<T>(_ key: String) -> T? { lock.withLock { values[key] }.flatMap { $0 as? T } }
   /// An enumeration can also come as its number.
   func get<T: RawRepresentable>(_ key: String) -> T? where T.RawValue == UInt {
     let value: Any? = get(key); return value as? T ?? (value as? UInt ?? (value as? Int).map(UInt.init(bitPattern:)) ?? (value as? NSNumber)?.uintValue).flatMap(T.init)
