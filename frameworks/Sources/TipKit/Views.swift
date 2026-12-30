@@ -177,7 +177,7 @@ private struct TipPopover: ViewModifier {
   func size(_ width: CGFloat) -> CGSize { controller.sizeThatFits(in: CGSize(width: width, height: .greatestFiniteMagnitude)) }
 }
 
-@MainActor open class TipUIView: UIView {
+@preconcurrency @MainActor open class TipUIView: UIView {
   private let host: Host
   public init(_ tip: any Tip, arrowEdge: Edge? = nil, actionHandler: @escaping (Tips.Action) -> Void = { _ in }) {
     host = Host(AnyTip(tip), arrowEdge, boxed: true, actionHandler); super.init(frame: .zero); addSubview(host.controller.view)
@@ -194,7 +194,7 @@ private struct TipPopover: ViewModifier {
   open override var intrinsicContentSize: CGSize { CGSize(width: UIView.noIntrinsicMetric, height: host.size(bounds.width > 0 ? bounds.width : 358).height) }
 }
 
-@MainActor open class TipUIPopoverViewController: UIViewController, UIPopoverPresentationControllerDelegate {
+@preconcurrency @MainActor open class TipUIPopoverViewController: UIViewController, UIPopoverPresentationControllerDelegate {
   private let host: Host
   public init(_ tip: any Tip, sourceItem: any UIPopoverPresentationControllerSourceItem, actionHandler: @escaping (Tips.Action) -> Void = { _ in }) {
     host = Host(AnyTip(tip), nil, boxed: false, actionHandler); super.init(nibName: nil, bundle: nil)
@@ -217,7 +217,7 @@ private struct TipPopover: ViewModifier {
   open func adaptivePresentationStyle(for controller: UIPresentationController) -> UIModalPresentationStyle { .none }
 }
 
-@MainActor open class TipUICollectionViewCell: UICollectionViewCell {
+@preconcurrency @MainActor open class TipUICollectionViewCell: UICollectionViewCell {
   private var shown: TipUIView?
   open func configureTip(_ tip: any Tip, arrowEdge: Edge? = nil, actionHandler: @escaping (Tips.Action) -> Void = { _ in }) {
     shown?.removeFromSuperview(); let view = TipUIView(tip, arrowEdge: arrowEdge, actionHandler: actionHandler); contentView.addSubview(view); shown = view; setNeedsLayout()

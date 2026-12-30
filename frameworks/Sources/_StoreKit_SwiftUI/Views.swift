@@ -96,7 +96,7 @@ private func load(_ id: Product.ID) async -> Product.TaskState { do { return try
 
 // MARK: ProductView
 
-@MainActor public struct ProductViewStyleConfiguration {
+@preconcurrency @MainActor public struct ProductViewStyleConfiguration {
   public let state: Product.TaskState, icon: AnyView, hasCurrentEntitlement: Bool
   let handlers: PurchaseHandlers
   public var product: Product? { state.product }
