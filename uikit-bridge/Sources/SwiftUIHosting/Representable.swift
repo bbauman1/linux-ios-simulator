@@ -72,6 +72,7 @@ extension UIViewControllerRepresentable where Coordinator == Void { public func 
 @MainActor final class Made {
     let view: UIView, controller: UIViewController?, coordinator: Any, dismantle: () -> Void
     var size: (ProposedViewSize) -> CGSize? = { _ in nil }
+    var environment = EnvironmentValues()  // the latest
     let id = "_SIMView-" + UUID().uuidString
     init(view: UIView, controller: UIViewController?, coordinator: Any, dismantle: @escaping () -> Void) {
         self.view = view; self.controller = controller; self.coordinator = coordinator; self.dismantle = dismantle
@@ -89,12 +90,20 @@ struct Maker {
         let before = HostView.current
         HostView.current = env
         let m = made ?? maker.make(env)
+        m.environment = env
         maker.update(m, env)
         HostView.current = before
         host?.environments[m.id] = env
         if made != nil { HostView.pass(env, to: m.view) }
         guard made == nil else { return m }
         made = m
+        if let c = m.controller {
+            _simDismissOutside(c) { [weak m] in
+                guard let env = m?.environment, env.isPresented else { return false }
+                env.dismiss()
+                return true
+            }
+        }
         host = env._uiHost.view
         host?.embedded[m.id] = m.view
         host?.environments[m.id] = env

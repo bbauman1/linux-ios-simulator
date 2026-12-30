@@ -58,7 +58,8 @@ bool so_is_peer(void *object);
 bool so_is_peer_class(void *cls);
 so_ref so_swift(void *object);             // the Swift object, or NULL
 void so_set_swift(void *object, so_ref swift);
-/// The nearest class that wasn't made here.
+void so_safe_area_changed(void *view);
+void so_dismiss_outside(void *controller, bool (*f)(void *), void *context, void (*release)(void *));
 // The view takes typed text, but does without UIKit's keyboard on the screen.
 void so_keep_keyboard_away(void *view);
 bool so_share(void *object, void *swift);

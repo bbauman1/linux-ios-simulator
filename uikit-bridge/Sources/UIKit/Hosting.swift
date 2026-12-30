@@ -16,6 +16,17 @@ import SimObjC
 /// A view that stands for an element of the accessibility tree and that nobody sees.
 public protocol _SIMAccessibilityRole: UIView { var _role: String { get } }
 nonisolated(unsafe) private var _withRole: Set<_P> = []
+/// Moves a view that something other than UIKit lays out. A new place can mean another safe area, as at the end of a sheet's slide.
+@MainActor public func _simPlace(_ v: UIView, _ frame: CGRect) {
+    let before = v.safeAreaInsets
+    v.frame = frame
+    if v.safeAreaInsets != before { so_safe_area_changed(v._o) }
+}
+private final class _Dismisser { let run: () -> Bool; init(_ run: @escaping () -> Bool) { self.run = run } }
+/// Asked when `c`, or a view controller inside it, is to be dismissed and UIKit has not presented anything from it.
+@MainActor public func _simDismissOutside(_ c: UIViewController, _ run: @escaping () -> Bool) {
+    so_dismiss_outside(c._o, { Unmanaged<_Dismisser>.fromOpaque($0).takeUnretainedValue().run() }, Unmanaged.passRetained(_Dismisser(run)).toOpaque(), { Unmanaged<_Dismisser>.fromOpaque($0).release() })
+}
 /// For views that take typed text, but show a keyboard of their own if any.
 @MainActor public func _simKeepKeyboardAway(_ v: UIView) { so_keep_keyboard_away(v._o) }
 @MainActor public func _simUseRole(_ v: any _SIMAccessibilityRole) {
