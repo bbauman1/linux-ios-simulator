@@ -8,7 +8,12 @@ static const NSTimeInterval kStay = 6;
 
 @interface _UIBannerWindow : UIWindow
 @end
+@interface UIView (SIMBannerPlace)
+- (void)simPlaceBanner;
+@end
 @implementation _UIBannerWindow
+// Also after the device has turned.
+- (void)layoutSubviews { [super layoutSubviews]; for (UIView *v in self.subviews) [v simPlaceBanner]; }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self ? nil : v; }
 @end
 
@@ -113,10 +118,13 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
     y += h;
   }
 }
+- (void)simPlaceBanner {
+  CGFloat screen = UIScreen.mainScreen.bounds.size.width, width = MIN(screen - kSide * 2, 382 + kSide * 2), high = [self heightFor:width];
+  self.bounds = CGRectMake(0, 0, width, high);
+  self.center = CGPointMake(screen / 2, MAX(SIMScreenSafeArea().top - 3, 8) + high / 2);
+}
 - (void)arrive {
-  CGFloat width = MIN(UIScreen.mainScreen.bounds.size.width - kSide * 2, 382 + kSide * 2);
-  CGFloat top = MAX(SIMScreenSafeArea().top - 3, 8);
-  self.frame = CGRectMake((UIScreen.mainScreen.bounds.size.width - width) / 2, top, width, [self heightFor:width]);
+  [self simPlaceBanner];
   self.transform = CGAffineTransformMakeTranslation(0, -CGRectGetMaxY(self.frame) - 20);
   _until = SIMNow() + kStay;
   SIMAddFrameClient(self);

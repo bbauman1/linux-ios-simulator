@@ -609,8 +609,9 @@ void SIMSendTouch(UITouchPhase phase, NSInteger ident, CGPoint p, NSTimeInterval
       t.simPrevious = p;
       BOOL again = now - lastUp < 0.35 && hypot(p.x - lastPoint.x, p.y - lastPoint.y) < 45;
       t.tapCount = again ? lastCount + 1 : 1;
-      for (UIWindow *w in [gApp.simWindows sortedArrayUsingComparator:^(UIWindow *a, UIWindow *b) {
-             return [@(b.windowLevel) compare:@(a.windowLevel)]; }])
+      // The one in front first: of two on the same level, that is the later one.
+      for (UIWindow *w in [gApp.simWindows sortedArrayWithOptions:NSSortStable usingComparator:^(UIWindow *a, UIWindow *b) {
+             return [@(a.windowLevel) compare:@(b.windowLevel)]; }].reverseObjectEnumerator)
         if ([w hitTest:p withEvent:nil]) { t.window = w; break; }
       gTouches[@(ident)] = t;
       [SIMEditMenu touchBeganAt:p];

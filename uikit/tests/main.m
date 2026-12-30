@@ -4885,6 +4885,26 @@ static void TestServices(NSString *dir) {
   CHECK(p.currentPage == 1);
   SIMHostAdvance(3);
   CHECK(p.currentPage == 2 && !t.isRunning);
+  // Sliding along the dots, a tap, waiting for the app, and upright.
+  p.progress = nil;
+  p.numberOfPages = 5;
+  p.currentPage = 0;
+  SIMHostAdvance(0.1);
+  CGPoint first = [p convertPoint:CGPointMake(100 - 36, 13) toView:nil];
+  SIMHostTouch(UITouchPhaseBegan, 1, first); SIMHostAdvance(0.05);
+  SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(first.x + 40, first.y)); SIMHostAdvance(0.05);
+  CHECK(p.interactionState == UIPageControlInteractionStateContinuous && p.currentPage == 2, "%ld", (long)p.currentPage);
+  SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(first.x + 40, first.y)); SIMHostAdvance(0.05);
+  CHECK(p.interactionState == UIPageControlInteractionStateNone && p.currentPage == 2);
+  p.defersCurrentPageDisplay = YES;
+  SIMHostTap(CGPointMake(first.x + 80, first.y));
+  CHECK(p.currentPage == 3);
+  [p updateCurrentPageDisplay];
+  p.backgroundStyle = UIPageControlBackgroundStyleProminent;
+  [p setIndicatorImage:[UIImage systemImageNamed:@"heart.fill"] forPage:0];
+  CHECK([p indicatorImageForPage:0] && ![p indicatorImageForPage:1]);
+  p.direction = UIPageControlDirectionTopToBottom;
+  CHECK(p.intrinsicContentSize.height > p.intrinsicContentSize.width);
 
   CHECK(!UIPrintInteractionController.isPrintingAvailable && ![UIReferenceLibraryViewController dictionaryHasDefinitionForTerm:@"tree"]);
   CHECK([[UITextChecker new] rangeOfMisspelledWordInString:@"teh" range:NSMakeRange(0, 3) startingAt:0 wrap:NO language:@"en"].location == NSNotFound);
@@ -5986,6 +6006,7 @@ static void Asked(BOOL landscape) { gAsked = landscape; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return _only ?: UIInterfaceOrientationMaskAllButUpsideDown; }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { [super viewWillTransitionToSize:s withTransitionCoordinator:c]; _told = s; }
 @end
+extern UIWindow *SIMKeyboardWindow(void), *SIMBannerWindow(void);
 static void TestTurning(NSString *dir) {
   SIMDevice up = SIMDeviceIPhone17, side = {874, 402, 3, {20, 62, 20, 62}};
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -6049,6 +6070,52 @@ static void TestTurning(NSString *dir) {
   SIMHostAdvance(0.1);
   CHECK(CGRectEqualToRect([sheet.view convertRect:sheet.view.bounds toView:nil], before));
   [n dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(0.1);
+  // The keyboard, a banner and an open menu.
+  UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(20, 200, 200, 40)];
+  [t.view addSubview:field];
+  [field becomeFirstResponder];
+  SIMShowBanner(@"t", @"Turning", @"", @"This one is centered.", ^(NSString *i) {});
+  SIMHostAdvance(1);
+  UIWindow *keys = SIMKeyboardWindow();
+  CGRect tallKeys = keys.subviews[0].frame;
+  __block CGRect said = CGRectZero;
+  id moved = [NSNotificationCenter.defaultCenter addObserverForName:UIKeyboardDidChangeFrameNotification object:nil queue:nil usingBlock:^(NSNotification *x) { said = [x.userInfo[UIKeyboardFrameEndUserInfoKey] CGRectValue]; }];
+  CHECK(!SIMHostTurn(side, NO));
+  SIMHostAdvance(0.1);
+  CGRect low = keys.subviews[0].frame, b = SIMBannerWindow().subviews.lastObject.frame;
+  CHECK(low.size.width == 874 && CGRectGetMaxY(low) == 402 && low.size.height < 240, "%s", NSStringFromCGRect(low).UTF8String);
+  CHECK(CGRectEqualToRect(said, low));
+  CHECK(AtAbout(CGRectGetMidX(b), 437), "%s", NSStringFromCGRect(b).UTF8String);
+  CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"turned-keyboard.png"]));
+  CHECK(!SIMHostTurn(up, NO));
+  SIMHostAdvance(0.1);
+  CHECK(CGRectEqualToRect(keys.subviews[0].frame, tallKeys), "%s", NSStringFromCGRect(keys.subviews[0].frame).UTF8String);
+  [NSNotificationCenter.defaultCenter removeObserver:moved];
+  [field resignFirstResponder];
+  [field removeFromSuperview];
+  UIButton *menu = [UIButton buttonWithType:UIButtonTypeSystem];
+  [menu setTitle:@"Menu" forState:UIControlStateNormal];
+  menu.frame = CGRectMake(20, 200, 100, 40);
+  menu.menu = [UIMenu menuWithChildren:@[ [UIAction actionWithTitle:@"One" image:nil identifier:nil handler:^(UIAction *a) {}] ]];
+  menu.showsMenuAsPrimaryAction = YES;
+  [t.view addSubview:menu];
+  SIMHostAdvance(1);
+  CGPoint at = [menu convertPoint:CGPointMake(50, 20) toView:nil];
+  UIView *hit = [w hitTest:at withEvent:nil];
+  CHECK(hit == menu, "%@ %s", hit, NSStringFromCGPoint(at).UTF8String);
+  SIMHostTap(at);
+  SIMHostAdvance(0.6);
+  Class card = NSClassFromString(@"_UIContextMenuContainerView");
+  BOOL (^open)(void) = ^{ for (UIView *v in w.subviews) if ([v isKindOfClass:card]) return YES; return NO; };
+  CHECK(open());
+  CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"turned-menu.png"]));
+  CHECK(!SIMHostTurn(side, NO));
+  [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.05]];
+  SIMHostAdvance(0.5);
+  CHECK(!open());
+  CHECK(!SIMHostTurn(up, NO));
+  [menu removeFromSuperview];
   SIMHostAdvance(0.1);
   CHECK(SIMHostWritePNG([dir stringByAppendingPathComponent:@"turned-back.png"]));
   SIMAskToTurn = NULL;

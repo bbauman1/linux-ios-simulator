@@ -635,9 +635,9 @@ static void SetSource(NSArray<UIDragItem *> *items, UIView *list, NSIndexPath *p
   k.items = a; k.destinationIndexPath = to; k.proposal = proposal; k.session = s; k.list = list;
   // A table whose data source moves rows does that itself, also with a drop delegate.
   NSIndexPath *own = a.count == 1 ? [a.firstObject sourceIndexPath] : nil;
-  BOOL moves = table && own && to && proposal.operation == UIDropOperationMove && [(id)proposal intent] == UITableViewDropIntentInsertAtDestinationIndexPath
+  BOOL moves = table && own && to && [(UIDropProposal *)proposal operation] == UIDropOperationMove && [(id)proposal intent] == UITableViewDropIntentInsertAtDestinationIndexPath
       && to.row < [T numberOfRowsInSection:to.section] + (to.section != own.section)
-      && ASK(T.dataSource, tableView:moveRowAtIndexPath:toIndexPath:) && (!ASK(T.dataSource, tableView:canMoveRowAtIndexPath:) || [T.dataSource tableView:T canMoveRowAtIndexPath:own]);
+      && ASK(T.dataSource, moveRowAtIndexPath:toIndexPath:) && (!ASK(T.dataSource, canMoveRowAtIndexPath:) || [T.dataSource tableView:T canMoveRowAtIndexPath:own]);
   if (!drop || moves) {
     NSIndexPath *from = [a.firstObject sourceIndexPath];
     if (!from || !to) return;
