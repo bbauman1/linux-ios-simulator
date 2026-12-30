@@ -40,7 +40,7 @@ NSNumberFormatterPadPosition NumberFormatter.PadPosition|NSByteCountFormatterCou
 NSByteCountFormatterUnits ByteCountFormatter.Units
 NSStringEnumerationOptions NSString.EnumerationOptions|NSStringEncodingConversionOptions NSString.EncodingConversionOptions|NSDataSearchOptions NSData.SearchOptions
 NSDataBase64EncodingOptions NSData.Base64EncodingOptions|NSDataBase64DecodingOptions NSData.Base64DecodingOptions
-NSURLRequestCachePolicy NSURLRequest.CachePolicy|NSOperationQueuePriority Operation.QueuePriority|NSQualityOfService QualityOfService|NSURLSessionTaskState URLSessionTask.State
+NSURLRequestCachePolicy NSURLRequest.CachePolicy|NSOperationQueuePriority Operation.QueuePriority|NSURLSessionTaskState URLSessionTask.State
 NSURLSessionResponseDisposition URLSession.ResponseDisposition|NSURLSessionAuthChallengeDisposition URLSession.AuthChallengeDisposition
 NSURLCredentialPersistence URLCredential.Persistence|NSURLCacheStoragePolicy URLCache.StoragePolicy|NSStreamEvent Stream.Event
 NSStreamStatus Stream.Status|NSPostingStyle NotificationQueue.PostingStyle|NSNotificationCoalescing NotificationQueue.NotificationCoalescing
@@ -80,6 +80,8 @@ NSDateFormatterNoStyle none|NSDateFormatterShortStyle short|NSDateFormatterMediu
 METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)|sortedArrayUsingDescriptors: sortedArray(using:)', 'NSMutableArray': 'sortUsingDescriptors: sort(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
 postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)
 addObserverForName:object:queue:usingBlock: addObserver(forName:object:queue:using:)''',
+'NSURLSessionConfiguration': 'backgroundSessionConfigurationWithIdentifier: background(withIdentifier:)',
+'NSHTTPCookieStorage': 'sharedCookieStorageForGroupContainerIdentifier: sharedCookieStorage(forGroupContainerIdentifier:)|removeCookiesSinceDate: removeCookies(since:)|sortedCookiesUsingDescriptors: sortedCookies(using:)',
 'NSFileManager': '''URLsForDirectory:inDomains: urls(for:in:)|URLForDirectory:inDomain:appropriateForURL:create:error: __url(for:in:appropriateFor:create:)
 contentsOfDirectoryAtURL:includingPropertiesForKeys:options:error: __contentsOfDirectory(at:includingPropertiesForKeys:options:)
 enumeratorAtPath: __enumerator(atPath:)|enumeratorAtURL:includingPropertiesForKeys:options:errorHandler: __enumerator(at:includingPropertiesForKeys:options:errorHandler:)
@@ -109,7 +111,7 @@ nonBaseCharacterSet nonBaseCharacters|alphanumericCharacterSet alphanumerics|dec
 punctuationCharacterSet punctuationCharacters|capitalizedLetterCharacterSet capitalizedLetters|symbolCharacterSet symbols|newlineCharacterSet newlines
 URLFragmentAllowedCharacterSet urlFragmentAllowed|URLHostAllowedCharacterSet urlHostAllowed|URLPasswordAllowedCharacterSet urlPasswordAllowed
 URLPathAllowedCharacterSet urlPathAllowed|URLQueryAllowedCharacterSet urlQueryAllowed|URLUserAllowedCharacterSet urlUserAllowed'''
-CLASS_LEVEL = {'localizedStringFromDate:dateStyle:timeStyle:', 'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
+CLASS_LEVEL = {'backgroundSessionConfigurationWithIdentifier:', 'sharedCookieStorageForGroupContainerIdentifier:', 'localizedStringFromDate:dateStyle:timeStyle:', 'propertyListWithData:options:format:error:', 'dataWithPropertyList:format:options:error:', 'characterSetWithCharactersInString:', 'characterSetWithRange:', 'characterSetWithBitmapRepresentation:', 'JSONObjectWithData:options:error:', 'dataWithJSONObject:options:error:', 'isValidJSONObject:'}
 
 SET = 'Object Bool Double Float Integer'.split()
 def write_methods(f, c):

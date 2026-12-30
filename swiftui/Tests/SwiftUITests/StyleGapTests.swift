@@ -106,3 +106,16 @@ import Testing
         #expect(abs(color.red - 1) < 0.0001)
     }
 }
+
+@MainActor @Suite struct VariableSymbolTests {
+    @Test func symbolsKeepTheirValue() {
+        let h = phone(HStack { Image(systemName: "wifi", variableValue: 0.4); Image(systemName: "wifi") })
+        var values: [Double?] = []
+        func look(_ n: RenderNode) {
+            if case .image(let source, _) = n.content, case .system(let request) = source { values.append(request.value) }
+            n.children.forEach(look)
+        }
+        look(h.render())
+        #expect(values == [0.4, nil])
+    }
+}
