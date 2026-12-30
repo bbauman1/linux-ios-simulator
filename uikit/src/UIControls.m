@@ -316,7 +316,8 @@ static NSString *FirstText(UIView *v) {
 - (void)dealloc { [_repeat invalidate]; }
 - (CGSize)intrinsicContentSize { return CGSizeMake(94, 32); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(94, 32); }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIStepper]; }]; }
+- (void)simPlaceUIStepper {
   [super layoutSubviews];
   _minus.frame = CGRectMake(0, 0, Now() ? 47 : 46.5, 32);
   _plus.frame = CGRectMake(Now() ? 47 : 47.5, 0, Now() ? 47 : 46.5, 32);
@@ -508,7 +509,10 @@ static NSString *FirstText(UIView *v) {
     }
   }
   CGFloat w = self.bounds.size.width, h = self.bounds.size.height, gap = Now() ? 0 : 1, each = (w - gap * (n - 1)) / n;
+  BOOL turned = self.simRTL;
+  if (turned) i = n - 1 - i;  // the widths belong to the places, not to the segments
   CGFloat a = Now() ? each * i : floor(each * i) + gap * i, b = i == n - 1 ? w : Now() ? each * (i + 1) : floor(each * (i + 1)) + gap * i;
+  if (turned) return CGRectMake(w - b, 0, b - a, h);
   return CGRectMake(a, 0, b - a, h);
 }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUISegmentedControl]; }]; }

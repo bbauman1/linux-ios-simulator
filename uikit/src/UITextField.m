@@ -151,6 +151,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   CGFloat _scroll;  // how far the text has moved left to keep the caret in view
   BOOL _editing;
   SIMTextSelection *_marks;
+  BOOL _leftward;  // typed from left to right in an app that goes from right to left
 }
 @synthesize markedTextStyle = _markedTextStyle, inputView = _inputView, inputAccessoryView = _inputAccessoryView;
 - (instancetype)initWithFrame:(CGRect)f {
@@ -179,7 +180,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 
 #pragma mark Text
 - (NSString *)text { return _shown.string; }
-- (void)setText:(NSString *)t { [self simSetString:t ?: @"" selection:NSMakeRange(t.length, 0)]; }
+- (void)setText:(NSString *)t { _leftward = NO; [self simSetString:t ?: @"" selection:NSMakeRange(t.length, 0)]; }
 - (void)simSetString:(NSString *)t selection:(NSRange)s {
   _shown = [[NSMutableAttributedString alloc] initWithString:t attributes:_attributes];
   _selection = s;
@@ -295,7 +296,11 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if (v.superview != self) [self addSubview:v];
   v.frame = f;
 }
-- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITextField]; }]; }
+- (void)layoutSubviews {
+  [self simMirrored:^{ [self simPlaceUITextField]; }];
+  [self simPlaceCaret];
+  [_marks update];
+}
 - (void)simPlaceUITextField {
   [super layoutSubviews];
   CGRect b = self.bounds;
@@ -315,11 +320,11 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   [self simPlace:_rightView on:!clear && [self simShows:_rightViewMode] at:[self rightViewRectForBounds:b]];
   CGRect r = _editing ? [self editingRectForBounds:b] : _shown.length ? [self textRectForBounds:b] : [self placeholderRectForBounds:b];
   _editor.frame = r;
-  [self simPlaceCaret];
-  [_marks update];
 }
 // Where the laid out line starts inside the editor.
-- (NSTextAlignment)simAlign { return _textAlignment == NSTextAlignmentNatural && self.simRTL ? NSTextAlignmentRight : _textAlignment; }
+- (NSTextAlignment)simAlign { return _textAlignment == NSTextAlignmentNatural && self.simRTL && !_leftward ? NSTextAlignmentRight : _textAlignment; }
+// Typed with the English keyboard, text runs from left to right in any app. Digits and passwords stay where the app has them.
+- (BOOL)simTypesLeftward { return !_secureTextEntry && !SIMKeyboardIsNumeric(_keyboardType) && ![self isKindOfClass:[UISearchTextField class]]; }
 - (CGPoint)simOrigin:(SrTextLayout *)l in:(CGRect)r {
   SrSize s = sr_text_layout_size(l);
   CGFloat slack = r.size.width - s.width, k = UIScreen.mainScreen.scale, x = 0;
@@ -370,6 +375,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if ([d respondsToSelector:@selector(textFieldShouldBeginEditing:)] && ![d textFieldShouldBeginEditing:self]) return NO;
   if (![super becomeFirstResponder]) return NO;
   _editing = YES;
+  if (!_shown.length) _leftward = self.simTypesLeftward;
   if (_clearsOnBeginEditing && _shown.length) [self simSetString:@"" selection:NSMakeRange(0, 0)];
   [self simChanged];
   if ([d respondsToSelector:@selector(textFieldDidBeginEditing:)]) [d textFieldDidBeginEditing:self];
@@ -383,6 +389,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if ([d respondsToSelector:@selector(textFieldShouldEndEditing:)] && ![d textFieldShouldEndEditing:self] && self.window) return NO;
   if (![super resignFirstResponder]) return NO;
   _editing = NO;
+  if (!_shown.length) _leftward = NO;
   [self simChanged];
   if ([d respondsToSelector:@selector(textFieldDidEndEditing:reason:)]) [d textFieldDidEndEditing:self reason:UITextFieldDidEndEditingReasonCommitted];
   else if ([d respondsToSelector:@selector(textFieldDidEndEditing:)]) [d textFieldDidEndEditing:self];
@@ -392,12 +399,15 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 }
 - (void)willMoveToWindow:(UIWindow *)w { [super willMoveToWindow:w]; if (!w && _editing) [self resignFirstResponder]; }
 - (BOOL)hasText { return _shown.length > 0; }
+- (SIMTextDrag *)simTextDrag { return _marks.drags; }
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s {
   _marked = NSMakeRange(0, 0);
+  BOOL whole = _editing && r.length == _shown.length && s.length;
   id<UITextFieldDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(textField:shouldChangeCharactersInRange:replacementString:)] && ![d textField:self shouldChangeCharactersInRange:r replacementString:s]) return NO;
   [_shown replaceCharactersInRange:r withAttributedString:[[NSAttributedString alloc] initWithString:s attributes:_attributes]];
   _selection = NSMakeRange(r.location + s.length, 0);
+  if (whole) _leftward = self.simTypesLeftward;
   [self simChanged];
   [self simEdited];
   return YES;
