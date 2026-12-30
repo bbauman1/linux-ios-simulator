@@ -95,6 +95,9 @@ fi
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$crypto/include" -c Sources/CSecurity/security.c -o "$objects/security.o"
 swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=Sources/CSecurity/module.modulemap "$objects/security.o" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
-(swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6; swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6) &
+for job in $(jobs -p); do wait "$job"; done
+# These need FoundationAdditions.
+swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
+swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 for job in $(jobs -p); do wait "$job"; done
 swift_module AppIntents Sources/AppIntents -swift-version 5
