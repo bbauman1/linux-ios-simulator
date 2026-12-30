@@ -1,5 +1,6 @@
 // Records the screen to an MP4 file with ffmpeg.
 import { type ChildProcess, spawn } from "node:child_process";
+import { freemem } from "node:os";
 import type { Rect } from "./framebuffer.ts";
 import { ReducedImage } from "./reduced.ts";
 import type { Simulator, Touch } from "./simulator.ts";
@@ -9,6 +10,10 @@ const MAX_STILL = 1000;
 /** Quick taps stay visible at least this long. */
 const TOUCH_SHOWN = 250;
 const MAX_LENGTH = 10 * 60 * 1000;
+/** Encoding slows an app that is drawing, so pictures wait until nothing has moved for this long, or until there are too many. */
+const REST = 100;
+/** Bytes for pictures that wait: some 90 of them for an iPhone. */
+const MAX_WAITING = 300e6;
 
 export class Recorder {
   readonly #sim: Simulator;
@@ -18,9 +23,15 @@ export class Recorder {
   /** The video keeps the size it starts with. */
   readonly #size: [width: number, height: number];
   #image: ReducedImage;
-  #written = Promise.resolve();
-  #busy = false;
+  /** Pictures that ffmpeg has not taken yet, and buffers for the next ones. */
+  readonly #waiting: { time: number; frame: Buffer }[] = [];
+  readonly #spare: Buffer[] = [];
+  readonly #limit: number;
+  #writing: Promise<void> | null = null;
+  #stopping = false;
   #changed = true;
+  /** When the screen last changed. */
+  #moved = 0;
   /** The video's own clock: it stands still while nothing has changed for long. */
   #time = 0;
   #now = performance.now();
@@ -32,6 +43,7 @@ export class Recorder {
     this.#sim = sim;
     this.#image = new ReducedImage(sim.framebuffer);
     this.#size = [this.#image.width, this.#image.height];
+    this.#limit = Math.max(1, Math.floor(Math.min(MAX_WAITING, freemem() / 8) / (this.#size[0] * this.#size[1] * 4)));
 
     const bt709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
     this.#ffmpeg = spawn("ffmpeg", [
@@ -67,11 +79,12 @@ export class Recorder {
   async stop(): Promise<number> {
     this.#detach();
     this.#advance();
-    // One that waited for the one before it.
-    while (this.#busy) await this.#written;
-    if (this.#changed) await this.#write();
+    this.#stopping = true;
+    if (this.#changed) this.#take();
     // End on the final screen for a moment, so that it can be seen.
     this.#time = Math.max(this.#time, this.#shown + MAX_STILL);
+    this.#take();
+    await this.#writing;
     await this.#write();
     this.#ffmpeg.stdin!.end();
     await this.#finished;
@@ -92,6 +105,7 @@ export class Recorder {
     if (this.#image.fits) this.#image.update(rect);
     else this.#image = new ReducedImage(this.#sim.framebuffer); // the device was turned
     this.#changed = true;
+    this.#moved = performance.now();
     this.#tick();
   };
 
@@ -116,23 +130,34 @@ export class Recorder {
 
   #tick(): void {
     this.#advance();
-    // While ffmpeg is behind, pictures are left out. The others keep their times.
-    if (this.#busy || !this.#changed || this.#time > MAX_LENGTH) return;
-    this.#written = this.#write().then(() => { if (this.#changed) this.#tick(); });
+    // While ffmpeg is far behind, pictures are left out. The others keep their times.
+    if (this.#changed && this.#waiting.length < this.#limit && this.#time <= MAX_LENGTH) this.#take();
+    this.#writing ??= this.#write().finally(() => { this.#writing = null; });
   }
 
-  async #write(): Promise<void> {
-    this.#busy = true;
+  /** Keeps the screen as it is now for the video. */
+  #take(): void {
     this.#changed = false;
     this.#shown = this.#time;
-    let frame: Buffer = Buffer.from(this.#image.pixels);
+    const { pixels, width, height } = this.#image;
+    let frame: Buffer = this.#spare.pop() ?? Buffer.allocUnsafeSlow(pixels.length);
+    if (frame.length !== pixels.length) frame = Buffer.allocUnsafeSlow(pixels.length); // the device was turned
+    pixels.copy(frame);
     for (const { x, y } of this.#touches.values()) this.#drawTouch(frame, x, y);
-    if (this.#image.width !== this.#size[0] || this.#image.height !== this.#size[1]) frame = fit(frame, this.#image, this.#size);
+    if (width !== this.#size[0] || height !== this.#size[1]) frame = fit(frame, this.#image, this.#size);
+    this.#waiting.push({ time: this.#time, frame });
+  }
+
+  /** Hands pictures to ffmpeg for as long as the app rests or too many wait. */
+  async #write(): Promise<void> {
     const input = this.#ffmpeg.stdin!;
-    input.write(matroskaCluster(this.#time, frame.length));
-    // The callback also runs, with an error, when ffmpeg is gone.
-    await new Promise<void>((resolve) => input.write(frame, () => resolve()));
-    this.#busy = false;
+    while (this.#waiting.length && (this.#stopping || this.#waiting.length >= this.#limit || performance.now() - this.#moved >= REST)) {
+      const { time, frame } = this.#waiting.shift()!;
+      input.write(matroskaCluster(time, frame.length));
+      // The callback also runs, with an error, when ffmpeg is gone.
+      await new Promise<void>((resolve) => input.write(frame, () => resolve()));
+      this.#spare.push(frame);
+    }
   }
 
   #drawTouch(frame: Buffer, x: number, y: number): void {
