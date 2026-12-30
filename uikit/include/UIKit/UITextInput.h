@@ -54,6 +54,8 @@ UIKIT_EXTERN UITextContentType const
 + (instancetype)passwordRulesWithDescriptor:(NSString *)passwordRulesDescriptor;
 @property(nonatomic, readonly) NSString *passwordRulesDescriptor;
 @end
+@class UIMenu, UIMenuElement;
+@protocol UIEditMenuInteractionAnimating;
 @protocol UITextInputTraits <NSObject>
 @optional
 @property(nonatomic) UITextAutocapitalizationType autocapitalizationType;
@@ -142,6 +144,17 @@ UIKIT_EXTERN UITextContentType const
 @property(nullable, nonatomic, weak) id<UITextInputDelegate> inputDelegate;
 @property(nonatomic, readonly) id<UITextInputTokenizer> tokenizer;
 @optional
+/// Asked before the user changes the text. Text fields and text views ask their delegate.
+- (BOOL)shouldChangeTextInRange:(UITextRange *)range replacementText:(NSString *)text;
+/// The menu for selected text; nil for the suggested one. Text fields and text views ask their delegate first.
+- (nullable UIMenu *)editMenuForTextRange:(UITextRange *)textRange suggestedActions:(NSArray<UIMenuElement *> *)suggestedActions NS_SWIFT_NAME(editMenu(for:suggestedActions:));
+- (void)willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)animator NS_SWIFT_NAME(willPresentEditMenu(animator:));
+- (void)willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)animator NS_SWIFT_NAME(willDismissEditMenu(animator:));
+- (NSAttributedString *)attributedTextInRange:(UITextRange *)range;
+- (void)replaceRange:(UITextRange *)range withAttributedText:(NSAttributedString *)attributedText;
+- (void)insertAttributedText:(NSAttributedString *)string;
+- (nullable UITextPosition *)positionWithinRange:(UITextRange *)range atCharacterOffset:(NSInteger)offset;
+- (NSInteger)characterOffsetOfPosition:(UITextPosition *)position withinRange:(UITextRange *)range NS_SWIFT_NAME(characterOffset(of:within:));
 /// The font and colors of the text there.
 - (nullable NSDictionary<NSAttributedStringKey, id> *)textStylingAtPosition:(UITextPosition *)position inDirection:(UITextStorageDirection)direction;
 - (void)setAttributedMarkedText:(nullable NSAttributedString *)markedText selectedRange:(NSRange)selectedRange;
@@ -170,5 +183,29 @@ UIKIT_EXTERN UITextContentType const
 /// Text from the camera: there is none here, so nothing offers it.
 - (void)captureTextFromCamera:(nullable id)sender;
 - (void)print:(nullable id)sender NS_SWIFT_NAME(printContent(_:));
+/// For keyboard commands and menus. Text views that allow editing attributes have the first three.
+- (void)toggleBoldface:(nullable id)sender;
+- (void)toggleItalics:(nullable id)sender;
+- (void)toggleUnderline:(nullable id)sender;
+- (void)increaseSize:(nullable id)sender;
+- (void)decreaseSize:(nullable id)sender;
+- (void)alignLeft:(nullable id)sender;
+- (void)alignCenter:(nullable id)sender;
+- (void)alignJustified:(nullable id)sender;
+- (void)alignRight:(nullable id)sender;
+- (void)makeTextWritingDirectionLeftToRight:(nullable id)sender;
+- (void)makeTextWritingDirectionRightToLeft:(nullable id)sender;
+- (void)pasteAndMatchStyle:(nullable id)sender;
+- (void)pasteAndGo:(nullable id)sender;
+- (void)pasteAndSearch:(nullable id)sender;
+- (void)find:(nullable id)sender;
+- (void)findAndReplace:(nullable id)sender;
+- (void)findNext:(nullable id)sender;
+- (void)findPrevious:(nullable id)sender;
+- (void)useSelectionForFind:(nullable id)sender;
+- (void)performClose:(nullable id)sender;
+- (void)newFromPasteboard:(nullable id)sender;
+- (void)toggleSidebar:(nullable id)sender;
+- (void)toggleInspector:(nullable id)sender;
 @end
 NS_ASSUME_NONNULL_END

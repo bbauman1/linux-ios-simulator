@@ -1,8 +1,9 @@
 #import "UIKitPrivate.h"
+#import <objc/runtime.h>
 #import "SIMNib.h"
 
 typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
-@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated, _tellAppearing; UIBarButtonItem *_editItem; }
+@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated, _tellAppearing, _ownMargins, _byHand; UIBarButtonItem *_editItem; }
 SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)setEditing:(BOOL)e { [self setEditing:e animated:NO]; }
 - (void)setEditing:(BOOL)e animated:(BOOL)a {
@@ -19,9 +20,12 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 }
 - (void)simToggleEditing { [self setEditing:!self.editing animated:YES]; }
 - (void)simBeginAppear:(BOOL)a {
-  if (_appearance == Appearing || _appearance == Shown) return;
-  _appearance = Appearing; _animated = a; _tellAppearing = YES;
-  [self viewWillAppear:a];
+  BOOL told = _appearance == Appearing || _appearance == Shown;
+  if (told && !_byHand) return;
+  if (!told) {
+    _appearance = Appearing; _animated = a; _tellAppearing = YES; _byHand = NO;
+    [self viewWillAppear:a];
+  }
   for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simBeginAppear:a];
   SIMAfterLayout(^{ [self simIsAppearing]; });  // when nothing in it needs a new layout
 }
@@ -40,8 +44,9 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)simWillLayout { [self simIsAppearing]; }
 - (void)simClearMoves { _beingPresented = _beingDismissed = _movingToParentViewController = _movingFromParentViewController = NO; }
 - (void)simEndAppear {
-  if (_appearance == Appearing) {
-    [self simIsAppearing]; _appearance = Shown; [self viewDidAppear:_animated];
+  if (_appearance == Appearing || (_appearance == Shown && _byHand)) {
+    if (_appearance == Appearing) { [self simIsAppearing]; _appearance = Shown; [self viewDidAppear:_animated]; }
+    _byHand = NO;
     for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simEndAppear];
   }
   [self simClearMoves];
@@ -95,18 +100,28 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 }
 - (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
 - (void)showViewController:(UIViewController *)vc sender:(id)sender {
-  for (UIViewController *p = _parentViewController; p; p = p.parentViewController)
-    if ([p respondsToSelector:@selector(showViewController:sender:)] && [p isKindOfClass:[UINavigationController class]]) { [p showViewController:vc sender:sender]; return; }
+  UIViewController *p = [_parentViewController targetViewControllerForAction:_cmd sender:sender];
+  if (p) { [p showViewController:vc sender:sender]; return; }
   [self presentViewController:vc animated:YES completion:nil];
 }
+- (UIViewController *)targetViewControllerForAction:(SEL)a sender:(id)sender {
+  IMP plain = class_getMethodImplementation([UIViewController class], a);
+  for (UIViewController *p = self; p; p = p.parentViewController)
+    if ([p respondsToSelector:a] && (![UIViewController instancesRespondToSelector:a] || class_getMethodImplementation(object_getClass(p), a) != plain) && [p canPerformAction:a withSender:sender]) return p;
+  return nil;
+}
+- (NSDirectionalEdgeInsets)systemMinimumLayoutMargins { return NSDirectionalEdgeInsetsMake(0, 16, 0, 16); }
+- (BOOL)viewRespectsSystemMinimumLayoutMargins { return !_ownMargins; }
+- (void)setViewRespectsSystemMinimumLayoutMargins:(BOOL)r { _ownMargins = !r; if (r && _view) _view.layoutMargins = _view.layoutMargins; }
+- (void)viewLayoutMarginsDidChange {}
 - (void)showDetailViewController:(UIViewController *)vc sender:(id)sender { [self showViewController:vc sender:sender]; }
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }
 - (void)setView:(UIView *)v {
   _view.simViewController = nil;
   _view = v;
+  v.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 16);  // the system minimum on iPhone; the safe area is added to it
   v.simViewController = self;
   if (_overrideUserInterfaceStyle || SIMAnyOverrides) [v simUpdateTraits];
-  v.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 16);  // the system minimum on iPhone; the safe area is added to it
 }
 - (UIView *)viewIfLoaded { return _view; }
 - (BOOL)isViewLoaded { return _view != nil; }
@@ -121,11 +136,13 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)setTitle:(NSString *)t { _title = [t copy]; self.navigationItem.title = t; self.simTabItem.title = t; }
 - (void)viewDidLoad {}
 - (void)didReceiveMemoryWarning {}
-- (void)viewWillAppear:(BOOL)a {}
+// A container that says these itself is the one who tells: measured on iOS 27.2, UIKit then doesn't say them again when the view
+// comes to the screen. (Measured for appearing; disappearing is taken to be the same.)
+- (void)viewWillAppear:(BOOL)a { if (_appearance == Gone || _appearance == Disappearing) { _appearance = Appearing; _animated = a; _tellAppearing = _byHand = YES; } }
 - (void)viewIsAppearing:(BOOL)a {}
-- (void)viewDidAppear:(BOOL)a {}
-- (void)viewWillDisappear:(BOOL)a {}
-- (void)viewDidDisappear:(BOOL)a {}
+- (void)viewDidAppear:(BOOL)a { if (_appearance != Shown) { _appearance = Shown; _byHand = YES; } }
+- (void)viewWillDisappear:(BOOL)a { if (_appearance == Appearing || _appearance == Shown) { _appearance = Disappearing; _animated = a; } }
+- (void)viewDidDisappear:(BOOL)a { _appearance = Gone; }
 - (void)viewWillLayoutSubviews {}
 - (void)viewDidLayoutSubviews {}
 - (void)updateViewConstraints { [self.view updateConstraints]; }
@@ -169,4 +186,46 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)willMoveToParentViewController:(UIViewController *)p {}
 - (void)didMoveToParentViewController:(UIViewController *)p {}
 - (UIResponder *)nextResponder { return _view.superview; }
+
+#pragma mark Names that apps use now and then
+- (void)updateProperties {}
+- (void)setNeedsUpdateProperties { [self.viewIfLoaded setNeedsUpdateProperties]; }
+- (void)updatePropertiesIfNeeded { [self.viewIfLoaded updatePropertiesIfNeeded]; }
+- (NSMutableArray<UIKeyCommand *> *)simAddedCommands:(BOOL)make {
+  static char key;
+  NSMutableArray *a = objc_getAssociatedObject(self, &key);
+  if (!a && make) objc_setAssociatedObject(self, &key, a = [NSMutableArray new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return a;
+}
+- (void)addKeyCommand:(UIKeyCommand *)c { [[self simAddedCommands:YES] addObject:c]; }
+- (void)removeKeyCommand:(UIKeyCommand *)c { [[self simAddedCommands:NO] removeObject:c]; }
+- (NSArray<UIKeyCommand *> *)keyCommands { return [[self simAddedCommands:NO] copy]; }
+- (UIPresentationController *)activePresentationController {
+  UIViewController *v = self;
+  while (v.parentViewController) v = v.parentViewController;
+  return v.presentingViewController ? v.presentationController : nil;
+}
+- (BOOL)prefersPointerLocked { return NO; }
+- (UIViewController *)childViewControllerForPointerLock { return nil; }
+- (void)setNeedsUpdateOfPrefersPointerLocked {}
+- (BOOL)prefersInterfaceOrientationLocked { return NO; }
+- (UIViewController *)childViewControllerForInterfaceOrientationLock { return nil; }
+- (void)setNeedsUpdateOfPrefersInterfaceOrientationLocked {}
+- (BOOL)restoresFocusAfterTransition { NSNumber *n = objc_getAssociatedObject(self, @selector(restoresFocusAfterTransition)); return n ? n.boolValue : YES; }
+- (void)setRestoresFocusAfterTransition:(BOOL)v { objc_setAssociatedObject(self, @selector(restoresFocusAfterTransition), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (BOOL)performsActionsWhilePresentingModally { NSNumber *n = objc_getAssociatedObject(self, @selector(performsActionsWhilePresentingModally)); return n ? n.boolValue : YES; }
+- (void)setPerformsActionsWhilePresentingModally:(BOOL)v { objc_setAssociatedObject(self, @selector(performsActionsWhilePresentingModally), @(v), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+- (void)setContentScrollView:(UIScrollView *)s { [self setContentScrollView:s forEdge:NSDirectionalRectEdgeAll]; }
+- (void)setContentScrollView:(UIScrollView *)s forEdge:(NSDirectionalRectEdge)e {
+  NSMutableDictionary *all = [objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:)) mutableCopy] ?: [NSMutableDictionary new];
+  for (NSUInteger bit = 1; bit < 16; bit <<= 1) if (e & bit) all[@(bit)] = s;
+  objc_setAssociatedObject(self, @selector(contentScrollViewForEdge:), all, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+}
+- (UIScrollView *)contentScrollViewForEdge:(NSDirectionalRectEdge)e {
+  NSDictionary *all = objc_getAssociatedObject(self, @selector(contentScrollViewForEdge:));
+  for (NSUInteger bit = 1; bit < 16; bit <<= 1) if (e & bit) return all[@(bit)];
+  return nil;
+}
+- (CGSize)sizeForChildContentContainer:(id<UIContentContainer>)c withParentContainerSize:(CGSize)s { return s; }
+- (void)systemLayoutFittingSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
 @end

@@ -441,7 +441,8 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)removeFromSuperlayer {
   CALayer *parent = _superlayer;
   if (!parent) return;
-  if (self.simOnScreen) [self simCancelTree];
+  // Measured: a layer that is put somewhere else before the next frame goes on with its animations.
+  if (self.simOnScreen) SIMAfterLayout(^{ if (!self.simOnScreen) [self simCancelTree]; });
   _superlayer = nil;
   sr_layer_remove_from_parent(_sr);
   [parent->_subs removeObjectIdenticalTo:self];
@@ -470,7 +471,11 @@ static CGRect ConvertRect(CGRect r, CGPoint (^f)(CGPoint)) {
 - (BOOL)containsPoint:(CGPoint)p { return CGRectContainsPoint(self.bounds, p); }
 - (CALayer *)hitTest:(CGPoint)p {
   if (self.hidden) return nil;
-  CGPoint q = [self convertPoint:p fromLayer:_superlayer];
+  // A presentation layer has no superlayer of its own, so its model's place says how to get here, at this moment.
+  CALayer *place = _model ?: self, *parent = place->_superlayer;
+  SrPoint at = {p.x, p.y};
+  sr_layer_convert_point(parent ? parent->_sr : NULL, place->_sr, SIMPoint(p), _model ? SIMNow() : NAN, &at);
+  CGPoint q = CGPointMake(at.x, at.y);
   BOOL inside = [self containsPoint:q];
   if (!inside && self.masksToBounds) return nil;
   NSArray<CALayer *> *all = [(_model ?: self).sublayers sortedArrayWithOptions:NSSortStable usingComparator:^NSComparisonResult(CALayer *a, CALayer *b) { return a.zPosition < b.zPosition ? NSOrderedAscending : a.zPosition > b.zPosition ? NSOrderedDescending : NSOrderedSame; }];

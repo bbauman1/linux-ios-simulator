@@ -578,9 +578,9 @@ static void materials() {
     sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
     sr_layer_insert(root, red, -1);
     sr_layer_insert(root, bar, -1);
-    auto at = [&](int x, int y) {
+    auto at = [&](int x, int y, double under = 1) {
         SrSurface *s = sr_surface_create(200, 60, 1);
-        sr_surface_render(s, root, 0, sr_rgba(0, 0, 0, 1));
+        sr_surface_render(s, root, 0, sr_rgba(0, 0, 0, under));
         SrImage *i = sr_surface_copy_image(s);
         std::vector<uint8_t> px(200 * 60 * 4);
         sr_image_read_rgba(i, px.data(), 800, true);
@@ -597,6 +597,16 @@ static void materials() {
     auto away = at(70, 20), inside = at(195, 20);
     CHECK(away[0] > m.curve[0] * 255 + 8 && away[0] < inside[0] - 30);
     NEAR(at(5, 20)[0], m.curve[0] * 255, 4);
+    // A sidebar is slightly blue, also over gray.
+    m = sr_material_system(SR_MATERIAL_SIDEBAR, true);
+    sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
+    sr_layer_set_color(red, SR_BACKGROUND_COLOR, sr_rgba(0, 0, 0, 1));
+    auto blue = at(100, 20);
+    NEAR(blue[0], (m.curve[0] + m.tint[0]) * 255, 1); NEAR(blue[1], m.curve[0] * 255, 1); NEAR(blue[2], (m.curve[0] + m.tint[2]) * 255, 1);
+    CHECK(blue[0] < blue[1] && blue[1] < blue[2]);
+    sr_layer_set_color(red, SR_BACKGROUND_COLOR, none);  // the same with nothing at all behind it
+    CHECK(at(100, 20, 0) == blue);
+    sr_layer_set_color(red, SR_BACKGROUND_COLOR, sr_rgba(1, 0, 0, 1));
     m = sr_material_system(SR_MATERIAL_BAR, true);
     sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
     // Fading shows the scene through, even though the layer has contents of its own.
@@ -766,6 +776,48 @@ static SrLayer *glass(SrRect f, double radius, int kind, SrLayer *parent) {
     sr_layer_set_number(l, SR_CORNER_RADIUS, radius);
     sr_layer_set_number(l, SR_GLASS, kind);
     return l;
+}
+// Over one gray, glass is a little darker along its upper edge and its sides than in the middle, but not along its lower edge.
+static void glass_shade() {
+    for (bool dark : {false, true}) {
+        SrLayer *root = box(sr_rect(0, 0, 400, 300), {0.8, 0.8, 0.8, 1}), *g = glass(sr_rect(40, 40, 320, 200), 34, SR_GLASS_REGULAR, root);
+        sr_layer_set_number(g, SR_GLASS_DARK, dark);
+        Pixels p = render(root, 400, 300, 2);
+        const int middle = p.at(400, 280)[1], top = p.at(400, 98)[1], side = p.at(94, 280)[1], bottom = p.at(400, 460)[1];
+        CHECK(top <= middle - 2 && top >= middle - 6 && side <= middle - 2 && side >= middle - 6 && std::abs(bottom - middle) <= 1);
+        // Tinted glass is even.
+        const SrColor tint = {0, 0.4, 1, 1};
+        sr_layer_set_color(g, SR_GLASS_TINT, tint);
+        Pixels q = render(root, 400, 300, 2);
+        CHECK(std::abs(q.at(400, 98)[1] - q.at(400, 280)[1]) <= 1);
+        sr_release(root);
+    }
+}
+// The light along the edge on its own, over what lies in the glass.
+static void glass_light() {
+    for (bool dark : {false, true}) for (bool round : {false, true}) {
+        const auto draw = [&](bool apart, bool filled) {
+            SrContext *c = sr_context_create_bitmap(400, 300, 2);
+            const SrRect all = sr_rect(0, 0, 200, 150);
+            sr_context_set_fill_color(c, {0.3, 0.3, 0.3, 1});
+            sr_context_fill_rect(c, all);
+            if (round) { SrPath *p = sr_path_create(); sr_path_add_ellipse(p, sr_rect(-100, -100, 400, 350)); sr_context_clip_path(c, p, false); sr_release(p); }
+            const SrGlassShape shape = {sr_rect(20, 30, 160, 90), 28};
+            SrGlassStyle style = {SR_GLASS_REGULAR, dark, {0, 0, 0, 0}, 0, apart ? SR_GLASS_WITHOUT_LIGHT : SR_GLASS_WITH_LIGHT};
+            sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+            if (filled) { sr_context_set_fill_color(c, {0.5, 0.5, 0.5, 1}); sr_context_fill_rect(c, sr_rect(60, 30, 80, 90)); }
+            style.light = SR_GLASS_ONLY_LIGHT;
+            if (apart) sr_context_fill_glass(c, &shape, 1, &style, 1, nullptr);
+            SrImage *image = sr_context_copy_image(c);
+            Pixels p = read(image);
+            sr_release(image); sr_release(c);
+            return p;
+        };
+        const Pixels one = draw(false, false), two = draw(true, false), under = draw(false, true), over = draw(true, true);
+        for (int y : {59, 60, 61, 62, 64, 68, 150, 236, 238}) CHECK(std::abs(one.at(200, y)[1] - two.at(200, y)[1]) <= 3);
+        CHECK(under.at(200, 61)[1] == 128 && over.at(200, 61)[1] > 140 && over.at(200, 150)[1] == 128);
+        CHECK(std::memcmp(one.at(200, 40), over.at(200, 40), 4) == 0);
+    }
 }
 // Text far from its surroundings in brightness: it keeps its side of them through regular glass, and doesn't turn inside out.
 static void glass_text() {
@@ -2517,12 +2569,12 @@ static void steady_shadows() {
 }
 static void blur_masks() {
     // Blurs that follow a mask's alpha, of a layer and of what is behind one, on a plain canvas and in a frame.
-    auto even = [](int from, int to) {
+    auto even = [](int from, int to, bool rounded = false) {
         std::vector<uint8_t> px(4 * 256 * 4);
-        for (int y = 0; y < 256; y++) for (int x = 0; x < 4; x++) px[(y * 4 + x) * 4 + 3] = (uint8_t)(from + (to - from) * y / 255);
+        for (int y = 0; y < 256; y++) for (int x = 0; x < 4; x++) px[(y * 4 + x) * 4 + 3] = (uint8_t)(from + (to - from) * y / 255 + (rounded && x > 1 && y % 50 == 40));
         return sr_image_create_rgba(px.data(), 4, 256, 16, false, 1);
     };
-    SrImage *full = even(255, 255), *zero = even(0, 0), *half = even(128, 128), *fade = even(0, 255);
+    SrImage *full = even(255, 255), *zero = even(0, 0), *half = even(128, 128), *fade = even(0, 255), *rounded = even(0, 255, true);
     for (const bool behind : {false, true}) {
         SrLayer *root = box({{0, 0}, {200, 300}}, {1, 1, 1, 1}), *page = box({{0, 0}, {200, 300}}, none, root);
         for (int i = 0; i < 10; i++) box({{i * 20. + 4, 0}, {10, 300}}, {i / 10., 0, 1 - i / 10., 1}, page);
@@ -2551,6 +2603,7 @@ static void blur_masks() {
         const Pixels soft = shot(fade, 16, true);
         const int d[] = {worst(shot(zero, 16, true), sharp, 0, 512), worst(shot(full, 16, true), wide, 0, 512), worst(shot(half, 16, true), less, 0, 512),
                          worst(soft, shot(fade, 16, false), 0, 600), worst(soft, sharp, 0, 6), worst(soft, wide, 504, 512), worst(soft, less, 254, 258)};
+        CHECK(worst(soft, shot(rounded, 16, true), 0, 600) <= 2);  // a row that differs by a rounding
         printf("blur masks, behind %d:", behind);
         for (int x : d) printf(" %d", x);
         printf("\n");
@@ -2558,7 +2611,7 @@ static void blur_masks() {
         CHECK(d[0] == 0); CHECK(d[1] <= 4); CHECK(d[2] <= 8); CHECK(d[3] <= 3); CHECK(d[4] <= 8); CHECK(d[5] <= 6); CHECK(d[6] <= 8);
         sr_release(root);
     }
-    sr_release(full); sr_release(zero); sr_release(half); sr_release(fade);
+    sr_release(full); sr_release(zero); sr_release(half); sr_release(fade); sr_release(rounded);
 }
 // What is behind a layer, through a saturation and a matrix, held between 0 and 1 after each, with and without a blur.
 static void recolored_backdrop() {
@@ -2959,7 +3012,7 @@ static void pictures_by_rows() {
     uint32_t seed = 11;
     auto any = [&](double from, double to) { seed = seed * 1664525 + 1013904223; return from + (to - from) * (seed >> 8) / 16777216.; };
     int most = 0;
-    for (int scene = 0; scene < 60; scene++) {
+    for (int scene = 0; scene < 120; scene++) {
         std::vector<uint8_t> px, pixels[2];
         seed = 104729 * (scene + 1);
         const bool clear = scene % 3 != 0;
@@ -2971,6 +3024,15 @@ static void pictures_by_rows() {
         for (int y = 0; y < 30; y++) for (int x = 10; x < 13; x++) std::memcpy(&px[(size_t)(y * 24 + x) * 4], &px[(size_t)(y * 24 + 10) * 4], 4);  // the part that stretches
         if (scene % 4 == 1) for (int y = 9; y < 12; y++) std::memset(&px[(size_t)(y * 24 + 10) * 4], 0, 12);  // nothing in the middle, as in an outline
         SrImage *i = sr_image_create_rgba(px.data(), 24, 30, 24 * 4, true, 1);
+        std::vector<uint8_t> other(px.size());
+        if (scene % 5 == 2) {  // red and blue the other way round
+            SrContext *c = sr_context_create_bitmap_on(other.data(), 24, 30, 24 * 4, SR_PIXELS_BGRA, 1);
+            sr_context_draw_image(c, i, sr_rect(0, 0, 24, 30));
+            sr_release(i);
+            i = sr_context_copy_image(c);
+            sr_release(c);
+        }
+        const bool anywhere = scene >= 60;  // between columns too, stretched, and tinted
         const uint32_t start = seed;
         for (int direct = 0; direct < 2; direct++) {
             seed = start;
@@ -2987,8 +3049,13 @@ static void pictures_by_rows() {
                     sr_release(round);
                 }
                 if (any(0, 1) < .3) sr_context_set_alpha(c, any(.2, 1));
-                const double x = std::floor(any(-20, 450)), y = any(-20, 450);
-                if (any(0, 1) < .4) sr_context_draw_image(c, i, sr_rect(x, y, 24, 30));
+                const double x = anywhere ? any(-20, 450) : std::floor(any(-20, 450)), y = any(-20, 450);
+                if (anywhere) {
+                    const double kind = any(0, 1), across = any(24, 90), down = any(30, 130);
+                    const SrRect r = kind < .3 ? sr_rect(x, y, 24, 30) : kind < .4 ? sr_rect(std::floor(x), std::floor(y), 24, 30) : sr_rect(x, y, across, down);
+                    if (step % 3) sr_context_draw_image(c, i, r);
+                    else sr_context_draw_image_tinted(c, i, r, sr_rgba(any(0, 1), any(0, 1), any(0, 1), any(.3, 1)));
+                } else if (any(0, 1) < .4) sr_context_draw_image(c, i, sr_rect(x, y, 24, 30));
                 else sr_context_draw_image_nine(c, i, 12, 10, 15, 11, sr_rect(x, y, std::floor(any(30, 200)), any(35, 120)));
                 sr_context_restore(c);
             }
@@ -3654,6 +3721,8 @@ int main() {
     layers();
     glass_layers();
     glass_text();
+    glass_shade();
+    glass_light();
     animations();
     clocks();
     repeated_images();

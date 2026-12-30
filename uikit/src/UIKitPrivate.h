@@ -36,6 +36,8 @@ extern BOOL SIMFrameWorkIsIdle(void);
 @end
 /// Sends a command up the responder chain, by default from the view controller in front.
 extern BOOL SIMSendCommand(UICommand *command, UIResponder *from);
+// A copy as the responder that would run it wants it shown, disabled when there is none.
+extern UICommand *SIMValidated(UICommand *command);
 /// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
 extern UIResponder *SIMKeyResponder(void);  // who gets keys first
 extern BOOL SIMPressKey(NSString *key, UIKeyModifierFlags flags);
@@ -55,6 +57,7 @@ extern void SIMEndTypingSteps(void);
 @property(nonatomic) BOOL used;
 - (instancetype)initWithText:(UIResponder<SIMUndoableText> *)text;
 - (void)willReplace:(NSRange)range with:(NSString *)string;
+- (void)keep:(NSString *)name;  // makes a step out of the text as it is now
 - (void)forget;  // the app set another text
 @end
 extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
@@ -188,6 +191,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
+/// Whether `updateProperties` has run since it was last asked for.
+@property(nonatomic) BOOL simPropertiesSet;
 /// The contents of a sheet.
 @property(nonatomic) BOOL simElevated;
 /// How much of the background colour is left out, 0 to 1: a sheet that is not at full height shows its glass instead.
@@ -555,6 +560,10 @@ static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboa
 @interface UITextField () <SIMKeyboardClient>
 @property(nonatomic, readonly) UIColor *simPlaceholderColor, *simClearColor;
 @property(nonatomic, readonly) UIView *simEditor;  // draws the text
+@end
+@interface UISegmentedControl ()
+/// In a piece of glass that its owner draws, with the selection blended into it (iOS 27).
+@property(nonatomic) BOOL simOnGlass;
 @end
 @interface UISearchBar ()
 /// Looks like a piece of glass at the bottom of the screen, as on iOS 26 and later.

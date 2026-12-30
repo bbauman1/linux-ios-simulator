@@ -75,6 +75,13 @@ SIM_FOCUS(@[])
 - (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; SIMMovedCorners(self); }
 - (CGRect)bounds { return _layer.bounds; }
 - (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; SIMMovedCorners(self); }
+// Also places pictures set on the layer itself, such as the one of a snapshot.
+- (void)setContentMode:(UIViewContentMode)m {
+  _contentMode = m;
+  NSString *const names[] = { kCAGravityResize, kCAGravityResizeAspect, kCAGravityResizeAspectFill, kCAGravityResize, kCAGravityCenter, kCAGravityBottom, kCAGravityTop,
+                              kCAGravityLeft, kCAGravityRight, kCAGravityBottomLeft, kCAGravityBottomRight, kCAGravityTopLeft, kCAGravityTopRight };
+  _layer.contentsGravity = m >= 0 && m < 13 ? names[m] : kCAGravityResize;
+}
 - (CGPoint)center { return _layer.position; }
 - (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; SIMMovedCorners(self); }
 - (CGAffineTransform)transform { return _layer.affineTransform; }
@@ -155,12 +162,20 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = _layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
 - (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = self.simRTL ? UIEdgeInsetsMake(m.top, m.trailing, m.bottom, m.leading) : UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
 - (void)setLayoutMargins:(UIEdgeInsets)m {
+  UIViewController *page = self.simViewController;
+  if (page.viewRespectsSystemMinimumLayoutMargins) {
+    NSDirectionalEdgeInsets least = page.systemMinimumLayoutMargins;
+    m.left = MAX(m.left, least.leading); m.right = MAX(m.right, least.trailing);
+  }
   if (UIEdgeInsetsEqualToEdgeInsets(m, _layoutMargins)) return;
   _layoutMargins = m;
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
   [self layoutMarginsDidChange];
+  [self.simViewController viewLayoutMarginsDidChange];
 }
 - (void)layoutMarginsDidChange {}
+- (CGPoint)anchorPoint { return self.layer.anchorPoint; }
+- (void)setAnchorPoint:(CGPoint)p { self.layer.anchorPoint = p; }
 - (NSArray<UIView *> *)simAccessibilityChildren { return nil; }
 - (CGRect)simAccessibilityRect { return self.bounds; }
 - (void)safeAreaInsetsDidChange {}
@@ -357,6 +372,21 @@ static __weak UIView *gWantsFocus;
 
 #pragma mark Layout and drawing
 - (void)setNeedsLayout { [_layer setNeedsLayout]; }
+- (void)updateProperties {}
+- (void)setNeedsUpdateProperties { _simPropertiesSet = NO; [_layer setNeedsLayout]; }
+- (void)updatePropertiesIfNeeded {
+  for (int i = 0; i < 10 && !_simPropertiesSet; i++) {
+    _simPropertiesSet = YES;
+    [self.simViewController updateProperties];
+    [self updateProperties];
+  }
+  for (UIView *v in self.subviews) [v updatePropertiesIfNeeded];
+}
+- (void)updateTraitsIfNeeded {}
+- (CGRect)alignmentRectForFrame:(CGRect)f { return UIEdgeInsetsInsetRect(f, self.alignmentRectInsets); }
+- (CGRect)frameForAlignmentRect:(CGRect)r { UIEdgeInsets i = self.alignmentRectInsets; return UIEdgeInsetsInsetRect(r, UIEdgeInsetsMake(-i.top, -i.left, -i.bottom, -i.right)); }
+- (UIView *)viewForFirstBaselineLayout { return self; }
+- (UIView *)viewForLastBaselineLayout { return self; }
 // Layout can dirty more layout (a constraint changed in viewDidLayoutSubviews),
 // so repeat until it settles, within reason.
 - (void)layoutIfNeeded {
@@ -433,6 +463,11 @@ static __weak UIView *gWantsFocus;
   if (l != _layer) return;
   UIViewController *vc = self.simViewController;
   [self.traitCollection performAsCurrentTraitCollection:^{
+    for (int i = 0; i < 10 && !self->_simPropertiesSet; i++) {
+      self->_simPropertiesSet = YES;
+      [vc updateProperties];
+      [self updateProperties];
+    }
     [vc simWillLayout];
     [vc viewWillLayoutSubviews];
     [self simSolveIfNeeded];

@@ -36,6 +36,7 @@ static UIListContentTextProperties *Text(UIFont *f, UIColor *c) {
     _imageToTextPadding = 16;
     _textToSecondaryTextHorizontalPadding = 8;
     _textToSecondaryTextVerticalPadding = now ? 4 : 3;
+    _alpha = 1;
   }
   return self;
 }
@@ -83,6 +84,16 @@ static UIListContentTextProperties *Text(UIFont *f, UIColor *c) {
   c.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(8, 16, 8, 16);
   return c;
 }
+static UIListContentConfiguration *Large(UIListContentConfiguration *c, UIFontTextStyle style) {
+  c.textProperties.font = [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:style].pointSize weight:UIFontWeightBold];
+  c.textProperties.color = UIColor.labelColor;
+  return c;
+}
++ (instancetype)headerConfiguration { return [self groupedHeaderConfiguration]; }
++ (instancetype)footerConfiguration { return [self groupedFooterConfiguration]; }
++ (instancetype)plainFooterConfiguration { return [self groupedFooterConfiguration]; }
++ (instancetype)prominentInsetGroupedHeaderConfiguration { return (id)Large([self groupedHeaderConfiguration], UIFontTextStyleTitle3); }
++ (instancetype)extraProminentInsetGroupedHeaderConfiguration { return (id)Large([self groupedHeaderConfiguration], UIFontTextStyleTitle2); }
 - (id)copyWithZone:(NSZone *)z {
   UIListContentConfiguration *c = [UIListContentConfiguration new];
   c.image = _image; c.text = _text; c.secondaryText = _secondaryText;
@@ -91,6 +102,7 @@ static UIListContentTextProperties *Text(UIFont *f, UIColor *c) {
   c.prefersSideBySideTextAndSecondaryText = _prefersSideBySideTextAndSecondaryText; c.directionalLayoutMargins = _directionalLayoutMargins;
   c.imageToTextPadding = _imageToTextPadding; c.textToSecondaryTextHorizontalPadding = _textToSecondaryTextHorizontalPadding;
   c.textToSecondaryTextVerticalPadding = _textToSecondaryTextVerticalPadding;
+  c.alpha = _alpha;
   return c;
 }
 - (UIView<UIContentView> *)makeContentView { return [[UIListContentView alloc] initWithConfiguration:self]; }
@@ -122,6 +134,7 @@ static void Fill(UILabel *l, NSString *s, NSAttributedString *a, UIListContentTe
   _image.clipsToBounds = _config.imageProperties.cornerRadius > 0;
   for (UIView *v in @[ _image, _text, _second ]) {
     BOOL on = v == _image ? _config.image != nil : ((UILabel *)v).text.length > 0;
+    v.alpha = _config.alpha;
     if (on && !v.superview) [self addSubview:v];
     if (!on) [v removeFromSuperview];
   }

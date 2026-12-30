@@ -43,7 +43,10 @@ UICellAccessory UICellAccessory
 HIDDEN = """UICellAccessoryDisclosureIndicator UICellAccessoryCheckmark UICellAccessoryLabel UICellAccessoryCustomView
 UIListContentTextProperties UIListContentImageProperties NSDiffableDataSourceSnapshot NSDiffableDataSourceSectionSnapshot UICellAccessoryOutlineDisclosure
 UICollectionViewDiffableDataSourceSectionSnapshotHandlers UICollectionViewDiffableDataSource UITableViewDiffableDataSource UIPointerEffect UIPointerHighlightEffect UIPointerLiftEffect UIPointerHoverEffect UIPointerShape
-UIContentConfiguration UIContentView UIConfigurationState""".split()
+UIContentConfiguration UIContentView UIConfigurationState
+UITraitDefinition UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UIMutableTraits UITraitChangeObservable
+""".split() + ["UITrait" + t for t in """UserInterfaceStyle UserInterfaceLevel PreferredContentSizeCategory HorizontalSizeClass VerticalSizeClass LayoutDirection DisplayScale
+LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouchCapability ActiveAppearance SceneCaptureState VerticalBarEdge""".split()]
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
 DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:"}
 # Classes at the top of a family that belongs to the main actor (subclasses inherit that), and the protocols that don't.
@@ -52,6 +55,8 @@ NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAct
 UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange
 UICollectionViewDiffableDataSource UITableViewDiffableDataSource""".split())
 FREE = {"UIContentConfiguration", "NSCollectionLayoutContainer", "NSCollectionLayoutEnvironment", "UITraitEnvironment"}
+# Traits.swift has these for traits that are Swift types.
+TRAITS = re.compile(r"(^- \([^;\n]*\)(?:(?:un)?registerForTraitChanges:|containsTrait:|removeTrait:)[^;]*);", re.M)
 REFINED = ["menuWithTitle:[^;]* image:", "buttonWithType:[^;]* primaryAction:", "buttonWithConfiguration:", "configurationWithIdentifier:[^;]* previewProvider:"]
 refined, named = set(), set()
 # Methods and functions whose Swift name isn't what the compiler works out.
@@ -86,6 +91,12 @@ lines = "".join(l + "\n" for l in re.findall(r"- Name: \w+\n  SwiftName: \w+", l
 assert text.count("\nGlobals:\n") == 1 and keys
 notes.write_text(text.replace("\nGlobals:\n", "\nGlobals:\n" + lines))
 
+# Swift doesn't take a name inside a class from another module. UIKit/Text.swift has NSAttributedString.DocumentType and so on.
+path = inc / "UIKit/NSAttributedStringDocuments.h"
+text, k = re.subn(r" NS_SWIFT_NAME\(NSAttributedString\.\w+\)(?=;)", "", path.read_text())
+assert k == 3, k
+path.write_text(text)
+
 # Foundation/AttributedString.swift has these for Swift, so that they work without UIKit.
 path = inc / "UIKit/NSText.h"
 text, k = re.subn(r"^@interface NSAttributedString \(SIMEnumeration\)$.*?^@end$", "", path.read_text(), flags=re.M | re.S)
@@ -116,6 +127,7 @@ for path in (inc / "UIKit").glob("*.h"):
     text = re.sub(r"^- \((\w+)\)((?:CG|UI|directional)\w+Value);", r"@property(nonatomic, readonly) \1 \2;", text, flags=re.M)
     text = text.replace("@interface UIScrollView : UIView <UIGestureRecognizerDelegate>", "@interface UIScrollView : UIView")
     path.write_text(text)
+    text = TRAITS.sub(r"\1 __attribute__((swift_private));", text)
     # Defaults.swift declares these again with default arguments.
     for start in REFINED:
         text, k = re.subn(r"(^\+ [^;\n]*\b" + start + r"[^;]*);", r"\1 __attribute__((swift_private));", text, flags=re.M)

@@ -98,8 +98,8 @@ void SIMSpringFor(double duration, double bounce, double *stiffness, double *dam
 - (id)copyWithZone:(NSZone *)z { CAAnimationGroup *a = [super copyWithZone:z]; a.animations = [[NSArray alloc] initWithArray:_animations ?: @[] copyItems:YES]; return a; }
 @end
 @implementation CATransition
-- (instancetype)init { if ((self = [super init])) _type = kCATransitionFade; return self; }
-- (id)copyWithZone:(NSZone *)z { CATransition *a = [super copyWithZone:z]; a.type = _type; a.subtype = _subtype; return a; }
+- (instancetype)init { if ((self = [super init])) { _type = kCATransitionFade; _endProgress = 1; } return self; }
+- (id)copyWithZone:(NSZone *)z { CATransition *a = [super copyWithZone:z]; a.type = _type; a.subtype = _subtype; a.startProgress = _startProgress; a.endProgress = _endProgress; return a; }
 @end
 
 #pragma mark Key paths and values
@@ -360,10 +360,20 @@ static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval
 #pragma mark Running
 
 // One animation added to a layer: the app's copy, and the renderer's animations that carry it out.
-@interface SIMRecord : NSObject { @public CAAnimation *_animation; NSMutableArray<NSString *> *_parts; NSInteger _left; BOOL _finished, _named; NSArray *_own; double _begin; }
+@interface SIMRecord : NSObject { @public CAAnimation *_animation; NSMutableArray<NSString *> *_parts; NSInteger _left; BOOL _finished, _named, _started; NSArray *_own; double _begin; }
 @end
 @implementation SIMRecord
 @end
+static void TellStart(SIMRecord *r) {
+  if (r->_started) return;
+  r->_started = YES;
+  CAAnimation *a = r->_animation;
+  if ([a.delegate respondsToSelector:@selector(animationDidStart:)]) [a.delegate animationDidStart:a];
+}
+static void TellStop(SIMRecord *r) {
+  CAAnimation *a = r->_animation;
+  if ([a.delegate respondsToSelector:@selector(animationDidStop:finished:)]) [a.delegate animationDidStop:a finished:r->_finished];
+}
 
 static CAPropertyAnimation *Half(CABasicAnimation *b, NSString *path, int part) {
   CABasicAnimation *h = [b copy];
@@ -589,7 +599,8 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
     if (--r->_left > 0) return;
     CALayer *me = weak;
     if ((owner.removedOnCompletion || !r->_finished) && me.simRecords[key] == r) [me.simRecords removeObjectForKey:key];
-    if ([owner.delegate respondsToSelector:@selector(animationDidStop:finished:)]) [owner.delegate animationDidStop:owner finished:r->_finished];
+    if (r->_finished) { TellStart(r); TellStop(r); }
+    else SIMAfterLayout(^{ TellStart(r); TellStop(r); });  // measured: one that is replaced or removed says so with the next frame, not at once
   }];
 }
 - (void)simPlay:(NSArray<SIMLeaf *> *)leaves of:(CAAnimationGroup *)g into:(SIMRecord *)r key:(NSString *)key begin:(double)begin part:(int)part {
@@ -736,7 +747,7 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
     CALayer *me = weak;
     if (!me || me.simRecords[key] != r) return;
     if (!me.simOnScreen) { [me removeAnimationForKey:key]; return; }  // nothing would move it
-    if ([anim.delegate respondsToSelector:@selector(animationDidStart:)]) [anim.delegate animationDidStart:anim];
+    TellStart(r);
   });
 }
 // Animations made by a UIView block are kept by property.
@@ -881,7 +892,9 @@ void SIMTransitionLayer(CALayer *layer, SIMTransitionKind kind, SIMAnimationStat
     // Outside the tree that apps see, above the layer's siblings.
     sr_layer_insert(parent.srLayer, stage.srLayer, -1);
 
-    SrAnimation *gone = sr_animation_create(SR_OPACITY, state.duration);
+    // Until a delay is over, the picture before stands still.
+    double wait = MAX(0, state.delay), all = wait + state.duration;
+    SrAnimation *gone = sr_animation_create(SR_OPACITY, all);
     double zero = 0;
     sr_animation_add_keyframe(gone, 0, &zero, 1); sr_animation_add_keyframe(gone, 1, &zero, 1);
     [layer simRun:gone key:"transition" begin:sr_layer_convert_time(layer.srLayer, SIMNow()) finite:YES states:@[ state ] done:^(BOOL f) {
@@ -918,9 +931,11 @@ void SIMTransitionLayer(CALayer *layer, SIMTransitionKind kind, SIMAnimationStat
       BOOL across = kind == SIMTransitionFlipFromLeft || kind == SIMTransitionFlipFromRight;
       double turn = kind == SIMTransitionFlipFromLeft || kind == SIMTransitionFlipFromBottom ? M_PI : -M_PI;
       for (CALayer *l in @[ old, new ]) {
-        SrAnimation *a = sr_animation_create(across ? SR_KEY_ROTATION_Y : SR_KEY_ROTATION_X, state.duration);
+        SrAnimation *a = sr_animation_create(across ? SR_KEY_ROTATION_Y : SR_KEY_ROTATION_X, all);
         double v0 = l == old ? 0 : -turn, v1 = l == old ? turn : 0;
-        sr_animation_add_keyframe(a, 0, &v0, 1); sr_animation_add_keyframe(a, 1, &v1, 1);
+        sr_animation_add_keyframe(a, 0, &v0, 1);
+        if (wait > 0) sr_animation_add_keyframe(a, wait / all, &v0, 1);
+        sr_animation_add_keyframe(a, 1, &v1, 1);
         sr_animation_set_timing(a, -1, state.c1x, state.c1y, state.c2x, state.c2y);
         [l simRun:a key:"flip" begin:sr_layer_convert_time(l.srLayer, SIMNow()) finite:YES states:@[] done:nil];
         sr_release(a);
