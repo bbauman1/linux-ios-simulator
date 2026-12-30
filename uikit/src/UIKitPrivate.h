@@ -410,6 +410,10 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @property(nonatomic, readonly) NSArray<UIView *> *simParts;
 @end
 /// What the host's keyboard sends.
+@interface UIBackgroundConfiguration ()
+/// The custom view, or a view with the image.
+@property(nullable, nonatomic, readonly) UIView *simContent;
+@end
 @protocol SIMKeyboardClient
 - (void)simType:(NSString *)text;
 - (void)simKey:(NSString *)name;
@@ -482,6 +486,8 @@ extern CGFloat SIMKeyboardHeight(void), SIMKeyboardOverlap(UIView *view);
 /// The view is laid out again, animated, when the keyboard comes or goes. An object with simKeyboardChanged gets that instead.
 extern void SIMFollowKeyboard(id view);
 extern UIWindow *SIMKeyboardWindow(void);
+/// The first responder wants another keyboard than before.
+extern void SIMReloadKeyboard(void);
 /// Notification banners: the window above everything, and what shows one. `answer` gets the identifier of a tapped one.
 extern UIWindow *SIMBannerWindow(void);
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
