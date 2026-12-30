@@ -7,6 +7,8 @@ struct EmbeddedPlace {
     let id: String, frame: CGRect, opacity: Double
     /// What the SwiftUI views around it leave visible, and the outline if that isn't a rectangle
     var visible: CGRect, outline: Path?
+    /// The masks of the SwiftUI views around it, in the coordinates of the whole tree
+    var masks: [RenderNode] = []
     /// The shadows of the SwiftUI views around it, the outermost first, and where each can be seen
     var shadows: [(effect: ShadowEffect, within: CGRect)] = []
 }
@@ -39,21 +41,26 @@ extension RenderNode {
     }
     private var hasContent: Bool { if case .group = content { return children.contains { $0.opacity > 0 && $0.hasContent } }; return true }
 
+    /// Tells whether a mask has to be drawn again
+    fileprivate var look: String {
+        "(\(frame)\(opacity)\(content)\(transforms)\(blurRadius)\(clip.map { "\($0)" } ?? "")" + children.map(\.look).joined() + "|" + (mask ?? []).map(\.look).joined() + ")"
+    }
     func places(of ids: Set<String>) -> [EmbeddedPlace] {
         var found: [EmbeddedPlace] = []
-        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ visible: CGRect, _ outline: Path?, _ shadows: [(effect: ShadowEffect, within: CGRect)]) {
+        func visit(_ node: RenderNode, _ origin: CGPoint, _ opacity: Double, _ visible: CGRect, _ outline: Path?, _ shadows: [(effect: ShadowEffect, within: CGRect)], _ masks: [RenderNode]) {
             let frame = node.frame.offsetBy(dx: origin.x, dy: origin.y), opacity = opacity * node.opacity
-            var visible = visible, outline = outline, shadows = shadows
+            var visible = visible, outline = outline, shadows = shadows, masks = masks
+            if let mask = node.mask { masks.append(.group(id: node.id, frame: frame, mask)) }
             if let shadow = node.shadow { shadows.append((shadow, visible)) }
             if let clip = node.clip {
                 let box = clip.boundingRect.offsetBy(dx: frame.minX, dy: frame.minY)
                 visible = visible.intersection(box)
                 if clip != Path(clip.boundingRect) { outline = clip.offsetBy(dx: frame.minX, dy: frame.minY) }
             }
-            if let id = node.accessibility?.identifier, ids.contains(id) { found.append(EmbeddedPlace(id: id, frame: frame, opacity: opacity, visible: visible, outline: outline, shadows: shadows)) }
-            for child in node.children { visit(child, frame.origin, opacity, visible, outline, shadows) }
+            if let id = node.accessibility?.identifier, ids.contains(id) { found.append(EmbeddedPlace(id: id, frame: frame, opacity: opacity, visible: visible, outline: outline, masks: masks, shadows: shadows)) }
+            for child in node.children { visit(child, frame.origin, opacity, visible, outline, shadows, masks) }
         }
-        visit(self, .zero, 1, .infinite, nil, [])
+        visit(self, .zero, 1, .infinite, nil, [], [])
         return found
     }
 }
@@ -71,12 +78,42 @@ extension RenderNode {
         if inner.frame != inside { _simPlace(inner, inside) }
         if inner.alpha != p.opacity { inner.alpha = p.opacity }
         clipsToBounds = cuts
-        if let o = p.outline, !area.isEmpty {
+        if !p.masks.isEmpty, !area.isEmpty { fade(p, area) } else if let o = p.outline, !area.isEmpty {
+            shownMask = nil
             let mask = layer.mask as? CAShapeLayer ?? CAShapeLayer()
             mask.path = o.offsetBy(dx: -area.minX, dy: -area.minY).cgPath
             if layer.mask !== mask { layer.mask = mask }
-        } else if layer.mask != nil { layer.mask = nil }
+        } else if layer.mask != nil { layer.mask = nil; shownMask = nil }
         cast(p.shadows, cuts || p.outline != nil ? p : nil)
+    }
+    private var shownMask: String?
+    /// Draws the masks, one inside the other, as a picture that says how much of the view shows.
+    private func fade(_ p: EmbeddedPlace, _ area: CGRect) {
+        var tree = p.masks[0]
+        for var mask in p.masks.dropFirst() {
+            var both = RenderNode.group(id: mask.id, frame: tree.frame, [tree])
+            both.children[0].frame.origin = .zero
+            mask.frame.origin.x -= tree.frame.minX; mask.frame.origin.y -= tree.frame.minY
+            both.mask = [mask]
+            tree = both
+        }
+        if let o = p.outline {
+            var cut = RenderNode.group(id: tree.id, frame: CGRect(x: 0, y: 0, width: area.maxX, height: area.maxY), [tree])
+            cut.clip = o
+            tree = cut
+        }
+        let look = "\(area)" + tree.look
+        guard shownMask != look else { return }
+        shownMask = look
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = window?.screen.scale ?? UIScreen.main.scale; format.opaque = false
+        let picture = UIGraphicsImageRenderer(size: area.size, format: format).image { context in
+            context.cgContext.translateBy(x: -area.minX, y: -area.minY)
+            Shared.drawing(isDark: false).draw(tree, OpaquePointer(context.cgContext._simLive))
+        }
+        let mask = CALayer()
+        mask.frame = CGRect(origin: .zero, size: area.size); mask.contents = picture.cgImage; mask.contentsScale = format.scale
+        layer.mask = mask
     }
     /// The shadows of a view that something cuts off, below it. HostView adds them.
     private(set) var shadowViews: [UIView] = []
