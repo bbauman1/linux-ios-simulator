@@ -309,7 +309,7 @@ static const CGFloat kListStep = 36, kListGap = 25;
     p->_chars = NSMakeRange(0, s.length);
     p->_at = CGPointMake(pad, 0);
     [_pieces addObject:p];
-    double full = w ?: sr_text_layout_size(p->_layout).width + 2 * pad;
+    double full = w ?: SIMTextWidth(p->_layout, s.string, 0, YES) + 2 * pad;
     SrTextLine t;
     for (int32_t i = 0; sr_text_layout_line(p->_layout, i, &t); i++) {
       if (!t.range.length && s.length) continue;  // the empty line after a final newline
@@ -503,6 +503,8 @@ static NSAttributedString *Rest(NSAttributedString *s, NSUInteger from, NSRange 
   CGFloat gap = self.extraLineFragmentTextContainer ? 0 : ((UIFont *)[_textStorage attribute:NSFontAttributeName atIndex:_textStorage.length - 1 effectiveRange:NULL]).simLineGap;
   if (_pieces.count == 1 && _containers.count == 1 && CGPointEqualToPoint(_pieces[0]->_at, CGPointMake(c.lineFragmentPadding, 0))) {
     SrSize s = sr_text_layout_size(_pieces[0]->_layout);
+    double room = Limit(c.size.width);
+    s.width = SIMTextWidth(_pieces[0]->_layout, _textStorage.string, room ? MAX(1, room - 2 * c.lineFragmentPadding) : 0, YES);
     return CGRectMake(0, 0, s.width + 2 * c.lineFragmentPadding, s.height + gap);
   }
   CGRect all = CGRectNull;

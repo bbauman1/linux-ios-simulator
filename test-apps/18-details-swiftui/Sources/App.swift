@@ -61,6 +61,9 @@ import SwiftUI
             case "field-rows": FieldRowsPage()
             case "levels": LevelsPage()
             case "tall-page": TallPage()
+            case "offers": OffersPage()
+            case "offers-lazy": OffersPage(kind: "lazy")
+            case "offers-list": OffersPage(kind: "list")
             default: WrapPage()
             }
         }
@@ -1071,6 +1074,46 @@ struct FieldRowsPage: View {
             Text("Below").border(.blue)
         }
         .padding()
+    }
+}
+
+// MARK: What size a stack offers its children when nothing says how tall it should be
+
+struct OffersPage: View {
+    var kind = "scroll"
+    /// Takes all it is offered, and says how much that was.
+    struct Offer: View {
+        let name: String
+        var body: some View {
+            GeometryReader { place in
+                Color.yellow.overlay(alignment: .topLeading) { Text("\(name) \(Int(place.size.width.rounded()))x\(Int(place.size.height.rounded()))").font(.system(size: 9)).fixedSize() }
+            }
+        }
+    }
+    private func box(_ width: CGFloat, _ height: CGFloat) -> some View { Color.blue.opacity(0.3).frame(width: width, height: height) }
+    @ViewBuilder private var rows: some View {
+        ZStack { Offer(name: "A"); box(60, 40) }
+        ZStack { Offer(name: "B"); box(60, 70) }
+        HStack { Offer(name: "C").frame(width: 90); box(60, 40) }
+        HStack { Offer(name: "D").frame(width: 90); box(60, 40) }.fixedSize(horizontal: false, vertical: true)
+        ZStack { Offer(name: "E"); box(60, 40) }.fixedSize(horizontal: false, vertical: true)
+        ZStack(alignment: .leading) { HStack { Offer(name: "F").frame(width: 90); box(40, 20) }; box(200, 50) }
+        HStack { ZStack { Offer(name: "G"); box(60, 20) }; box(60, 45) }
+        ZStack { Offer(name: "H"); box(60, 40) }.padding(4).border(.red)
+        ZStack { Offer(name: "I"); box(60, 40) }.background(.green.opacity(0.2)).cornerRadius(8)
+    }
+    @ViewBuilder private var more: some View {
+        VStack(spacing: 2) { ZStack { Offer(name: "J"); box(60, 20) }; ZStack { Offer(name: "K"); box(60, 50) } }
+        ScrollView(.horizontal) {
+            HStack { VStack { Offer(name: "L").frame(height: 20); box(120, 10) }; ZStack { Offer(name: "M"); box(90, 30) } }
+        }
+    }
+    var body: some View {
+        switch kind {
+        case "lazy": ScrollView { LazyVStack(spacing: 6) { rows; more } }
+        case "list": List { rows; more }.listStyle(.plain)
+        default: ScrollView { VStack(spacing: 6) { rows; more } }
+        }
     }
 }
 

@@ -76,7 +76,10 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     let elsewhere: Bundle? = nil
     same(LocalizedStringResource(.init("Hi"), table: nil, bundle: elsewhere ?? .main, comment: nil).key, "Hi", "resource in a bundle")
     same(String(localized: "\(UInt64(7), specifier: "%03llu") \(Float(1.5), specifier: "%.2f")"), "007 1.50", "numbers with a format of their own")
-    same(URLError(URLError.Code(rawValue: NSURLErrorTimedOut)).code, .timedOut, "code from a number"); same(URLError.Code(rawValue: 7), .unknown, "unknown code")
+    same(URLError(URLError.Code(rawValue: NSURLErrorTimedOut)).code, .timedOut, "code from a number")
+    #if !SIM_OBJC_RUNTIME  // Swift for Linux has a list of codes. Apple's keep any number.
+    same(URLError.Code(rawValue: 7), .unknown, "unknown code")
+    #endif
     var before: NSString?
     check(Scanner(string: "ab<c").scanUpTo("<", into: &before), "scan up to"); same(before, "ab", "text before")
     let object: NSObject = NSString(string: "text"); same(String(format: "%@ %@", object, NSNumber(value: 3)), "text 3", "objects in a format")

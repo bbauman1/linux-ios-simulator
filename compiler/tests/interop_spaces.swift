@@ -4,13 +4,15 @@ import Foundation
 nonisolated(unsafe) var failed = 0
 func check(_ ok: Bool, _ what: String) { print(ok ? "ok  " : "FAIL", what); if !ok { failed += 1 } }
 func near(_ a: [CGFloat]?, _ b: [CGFloat], _ by: CGFloat = 0.005) -> Bool { guard let a, a.count == b.count else { return false }; return zip(a, b).allSatisfy { abs($0 - $1) < by } }
+func inSRGB(_ color: CGColor) -> CGColor? { color.converted(to: CGColorSpace(name: CGColorSpace.sRGB)!, intent: .defaultIntent, options: nil) }
 let linear = CGColorSpace(name: CGColorSpace.linearSRGB)
 check(linear?.name as String? == "kCGColorSpaceLinearSRGB" && linear?.model == .rgb, "a space with linear light")
-check(near(linear.flatMap { CGColor(colorSpace: $0, components: [0.5, 0, 1, 0.5]) }?.components, [0.7354, 0, 1, 0.5]), "its colors get brighter in sRGB")
+check(near(linear.flatMap { CGColor(colorSpace: $0, components: [0.5, 0, 1, 0.5]) }.flatMap(inSRGB)?.components, [0.7354, 0, 1, 0.5]), "its colors get brighter in sRGB")
+check(near(linear.flatMap { CGColor(colorSpace: $0, components: [0.5, 0, 1, 0.5]) }?.components, [0.5, 0, 1, 0.5]), "a color keeps its own numbers")
 let cmyk = CGColorSpaceCreateDeviceCMYK()
-check(cmyk.numberOfComponents == 4 && near(CGColor(colorSpace: cmyk, components: [0, 1, 1, 0.5, 1])?.components, [0.5, 0, 0, 1]), "four inks")
+check(cmyk.numberOfComponents == 4 && near(CGColor(colorSpace: cmyk, components: [0, 1, 1, 0.5, 1]).flatMap(inSRGB)?.components, [0.5, 0, 0, 1]), "four inks")
 let lab = CGColorSpace(name: CGColorSpace.genericLab)
-check(near(lab.flatMap { CGColor(colorSpace: $0, components: [100, 0, 0, 1]) }?.components, [1, 1, 1, 1], 0.01), "white in Lab")
+check(near(lab.flatMap { CGColor(colorSpace: $0, components: [100, 0, 0, 1]) }.flatMap(inSRGB)?.components, [1, 1, 1, 1], 0.01), "white in Lab")
 check(CGColorSpace(name: "nothing" as CFString) == nil, "no space of an unknown name")
 let p3 = CGColorSpace(name: CGColorSpace.displayP3)!, profile = p3.copyICCData(), again = profile.flatMap { CGColorSpace(iccData: $0) }
 check((profile?.length ?? 0) > 200 && again?.model == .rgb && again?.name == nil, "a profile of Display P3, and a space from it")

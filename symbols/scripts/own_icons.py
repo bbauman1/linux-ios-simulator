@@ -1129,3 +1129,22 @@ def trend_down(w, solid):
 
 def zigzag(w, solid):
     return stroke(polyline((56, 160), (100, 100), (150, 144), (212, 72)), w)
+
+
+def three_points(w, solid):
+    """Three dots, with dotted lines between them."""
+    dots = ((128, 60), (48, 196), (208, 196))
+    path = union(*(disc(x, y, 30) for x, y in dots))
+    for (x, y), (u, v) in zip(dots, dots[1:] + dots[:1]):
+        path = union(path, *(disc(x + (u - x) * t, y + (v - y) * t, w * 0.6) for t in (0.36, 0.5, 0.64)))
+    return path
+
+
+def menu_choice(w, solid):
+    """An open menu with its second line chosen."""
+    lines = [stroke(polyline((72, y), (152, y)), w) for y in (84, 172)]
+    return union(outlined(box(24, 40, 208, 176, 26), w, False), round_rect(48, 108, 160, 40, 10), *lines)
+
+
+def motion_lines(w, solid):
+    return union(*(stroke(polyline((x, y), (end, y)), w) for x, end, y in ((36, 72, 84), (20, 80, 128), (44, 92, 172))))

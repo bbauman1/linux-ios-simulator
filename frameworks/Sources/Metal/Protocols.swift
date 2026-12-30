@@ -329,7 +329,7 @@ public protocol MTLCommandQueue: NSObjectProtocol, Sendable {
 public protocol MTLLogState: NSObjectProtocol, Sendable {}
 public protocol MTLFunctionLog: NSObjectProtocol { var type: MTLFunctionLogType { get }; var encoderLabel: String? { get }; var function: (any MTLFunction)? { get }; var debugLocation: (any MTLFunctionLogDebugLocation)? { get } }
 public protocol MTLLogContainer: Sequence where Element == any MTLFunctionLog {}
-public protocol MTLDrawable: NSObjectProtocol {
+public protocol MTLDrawable: NSObjectProtocol, Sendable {
   var drawableID: Int { get }
   var presentedTime: Double { get }
   func present()
@@ -337,7 +337,8 @@ public protocol MTLDrawable: NSObjectProtocol {
   func present(afterMinimumDuration duration: Double)
   func addPresentedHandler(_ block: @escaping MTLDrawablePresentedHandler)
 }
-public protocol MTLCommandBuffer: NSObjectProtocol {
+// Apple's isn't Sendable, but the compiler is lenient with types of Objective-C: apps hand these to tasks in Swift 6.
+public protocol MTLCommandBuffer: NSObjectProtocol, Sendable {
   var label: String? { get set }
   var device: any MTLDevice { get }
   var commandQueue: any MTLCommandQueue { get }
@@ -378,7 +379,7 @@ extension MTLCommandBuffer {
 }
 struct Unchecked<T>: @unchecked Sendable { let value: T; init(_ value: T) { self.value = value } }
 
-public protocol MTLCommandEncoder: NSObjectProtocol {
+public protocol MTLCommandEncoder: NSObjectProtocol, Sendable {
   var device: any MTLDevice { get }
   var label: String? { get set }
   func endEncoding()

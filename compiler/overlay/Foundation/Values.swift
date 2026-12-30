@@ -171,3 +171,13 @@ extension Data {
     return found.location == NSNotFound ? nil : startIndex + found.location ..< startIndex + found.location + found.length
   }
 }
+
+// NSData's calls with options, whose types are those of Data
+extension NSData {
+  public typealias ReadingOptions = Data.ReadingOptions
+  public typealias WritingOptions = Data.WritingOptions
+  public convenience init(contentsOfFile path: String, options: Data.ReadingOptions = []) throws { self.init(data: try Data(contentsOf: URL(fileURLWithPath: path), options: options)) }
+  public convenience init(contentsOf url: URL, options: Data.ReadingOptions = []) throws { self.init(data: try Data(contentsOf: url, options: options)) }
+  public func write(toFile path: String, options: Data.WritingOptions = []) throws { try (self as Data).write(to: URL(fileURLWithPath: path), options: options) }
+  public func write(to url: URL, options: Data.WritingOptions = []) throws { try (self as Data).write(to: url, options: options) }
+}
