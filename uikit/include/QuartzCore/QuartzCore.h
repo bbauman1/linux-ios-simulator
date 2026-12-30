@@ -192,6 +192,7 @@ CG_EXTERN CATextLayerAlignmentMode const kCAAlignmentNatural, kCAAlignmentLeft, 
 @property(nullable, copy) id string;
 /// A font's name as an NSString, or a UIFont or CTFontRef, of which only the name counts.
 @property(nullable) CFTypeRef font;
+@property(nullable, strong) id simFont;  // the same, for Swift
 @property CGFloat fontSize;
 @property(nullable) CGColorRef foregroundColor;
 @property(getter=isWrapped) BOOL wrapped;

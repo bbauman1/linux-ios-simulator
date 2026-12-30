@@ -57,7 +57,37 @@ final class Coordinator: NSObject, UINavigationControllerDelegate { init(_ c: UI
         check("image size", host.sizeThatFits(in: CGSize(width: 100, height: 100)) == CGSize(width: 10, height: 8))
         check("text sizes", DynamicTypeSize(UIContentSizeCategory.accessibilityLarge) == .accessibility2 && UIContentSizeCategory(DynamicTypeSize.small) == .small)
         check("color scheme", ColorScheme(UIUserInterfaceStyle.dark) == .dark && ColorScheme(.unspecified) == nil && UIUserInterfaceStyle(ColorScheme.light) == .light)
+        let words = CATextLayer()
+        words.string = "12"; words.fontSize = 12; words.alignmentMode = .center; words.truncationMode = .end; words.foregroundColor = UIColor.red.cgColor
+        words.font = CTFontCreateUIFontForLanguage(.label, 9, nil)
+        check("text layer", words.font is UIFont && words.preferredFrameSize().height > 10 && words.preferredFrameSize().width > 10)
+        words.font = "Courier" as NSString
+        check("font by name", words.font as? String == "Courier")
+        let copies = CAReplicatorLayer()
+        copies.instanceCount = 3; copies.instanceTransform = CATransform3DMakeTranslation(5, 0, 0); copies.instanceColor = UIColor.red.cgColor
+        check("replicator", copies.instanceCount == 3 && copies.instanceTransform.m41 == 5 && copies.instanceDelay == 0)
+        check("orientations", UIInterfaceOrientation.landscapeLeft.isLandscape && !UIInterfaceOrientation.portrait.isLandscape && UIDeviceOrientation.faceUp.isFlat && !UIDeviceOrientation.unknown.isValidInterfaceOrientation)
+        check("equalTo", CGRect.zero.equalTo(.zero) && !CGPoint.zero.equalTo(CGPoint(x: 1, y: 0)))
+        let steps = Steps(), undo = UndoManager()
+        undo.registerUndo(withTarget: steps, selector: #selector(Steps.back), object: nil)
+        undo.registerUndo(withTarget: steps, selector: #selector(Steps.add(_:)), object: NSNumber(value: 4))
+        undo.undo()
+        check("undo by selector", steps.total == 5)
+        let dial = Dial(); dial.accessibilityIncrement(); (dial as UIView).accessibilityIncrement()
+        check("accessibilityIncrement", dial.turns == 2)
+        let pictures = UIImageView(); pictures.preferredImageDynamicRange = .high
+        check("dynamic range", pictures.preferredImageDynamicRange == .high && pictures.imageDynamicRange == .unspecified)
         print(failed == 0 ? "conversions: all passed" : "conversions: \(failed) failed")
         exit(failed == 0 ? 0 : 1)
     }
+}
+
+final class Steps: NSObject {
+    var total = 0
+    @objc func back() { total += 1 }
+    @objc func add(_ n: NSNumber) { total += n.intValue }
+}
+final class Dial: UIView {
+    var turns = 0
+    override func accessibilityIncrement() { turns += 1 }
 }

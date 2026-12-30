@@ -505,6 +505,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 }
 - (void)setHighlightedImage:(UIImage *)i { _highlightedImage = i; [self simShowImage]; }
 - (void)setHighlighted:(BOOL)h { _highlighted = h; [self simShowImage]; }
+- (UIImageDynamicRange)imageDynamicRange { return self.image ? UIImageDynamicRangeStandard : UIImageDynamicRangeUnspecified; }
 - (void)setContentMode:(UIViewContentMode)m { [super setContentMode:m]; [self simShowImage]; }
 - (void)tintColorDidChange { [self simShowImage]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; [self simShowImage]; }

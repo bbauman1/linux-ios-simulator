@@ -93,3 +93,28 @@ extension UIAppearance where Self: _SIMObject {
 extension UIViewController.Transition {
     public static func zoom(sourceViewProvider: @escaping (ZoomSourceViewProviderContext) -> UIView?) -> UIViewController.Transition { zoom(options: nil, sourceViewProvider: sourceViewProvider) }
 }
+
+extension UIInterfaceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+}
+extension UIDeviceOrientation {
+    public var isPortrait: Bool { self == .portrait || self == .portraitUpsideDown }
+    public var isLandscape: Bool { self == .landscapeLeft || self == .landscapeRight }
+    public var isFlat: Bool { self == .faceUp || self == .faceDown }
+    public var isValidInterfaceOrientation: Bool { isPortrait || isLandscape }
+}
+extension UndoManager {
+    /// The method is found by name, so the app marks it @objc.
+    public func registerUndo(withTarget target: Any, selector: Selector, object: Any?) {
+        nonisolated(unsafe) let object = object
+        registerUndo(withTarget: target as AnyObject) { _perform($0, selector, [object].suffix(selector.description.hasSuffix(":") ? 1 : 0)) }
+    }
+}
+extension CATextLayer {
+    /// A font's name, a UIFont or a CTFont. Its size doesn't count, only `fontSize`.
+    public var font: Any? {
+        get { simFont }
+        set { simFont = (newValue as? CTFont).map { UIFont(name: CTFontCopyPostScriptName($0) as! String, size: CTFontGetSize($0)) ?? UIFont.systemFont(ofSize: CTFontGetSize($0)) } ?? newValue }
+    }
+}

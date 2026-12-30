@@ -81,6 +81,9 @@ open class VNRecognizeTextRequest: VNImageBasedRequest, @unchecked Sendable {
   open func supportedRecognitionLanguages() throws -> [String] { ["en-US"] }
 }
 extension VNRecognizeTextRequest { public var results: [VNRecognizedTextObservation]? { found as? [VNRecognizedTextObservation] } }
+open class VNHorizonObservation: VNObservation, @unchecked Sendable { open var transform: CGAffineTransform { .identity }; open var angle: CGFloat { 0 } }
+open class VNDetectHorizonRequest: VNImageBasedRequest, @unchecked Sendable {}
+extension VNDetectHorizonRequest { public var results: [VNHorizonObservation]? { found as? [VNHorizonObservation] } }
 open class VNDetectTextRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open var reportCharacterBoxes = false }
 open class VNDetectFaceRectanglesRequest: VNImageBasedRequest, @unchecked Sendable { open override class var supportedRevisions: IndexSet { [2, 3] } }
 extension VNDetectFaceRectanglesRequest { public var results: [VNFaceObservation]? { found as? [VNFaceObservation] } }

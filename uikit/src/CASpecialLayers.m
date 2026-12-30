@@ -53,6 +53,8 @@ CATextLayerAlignmentMode const kCAAlignmentNatural = @"natural", kCAAlignmentLef
 - (void)setString:(id)s { _string = [s copy]; [self setNeedsDisplay]; }
 - (CFTypeRef)font { return (__bridge CFTypeRef)_font; }
 - (void)setFont:(CFTypeRef)f { _font = (__bridge id)f; [self setNeedsDisplay]; }
+- (id)simFont { return _font; }
+- (void)setSimFont:(id)f { _font = f; [self setNeedsDisplay]; }
 - (void)setFontSize:(CGFloat)s { _fontSize = s; [self setNeedsDisplay]; }
 - (CGColorRef)foregroundColor { return _foregroundColor; }
 - (void)setForegroundColor:(CGColorRef)c { CGColorRetain(c); CGColorRelease(_foregroundColor); _foregroundColor = c; [self setNeedsDisplay]; }
@@ -60,7 +62,7 @@ CATextLayerAlignmentMode const kCAAlignmentNatural = @"natural", kCAAlignmentLef
 - (void)setWrapped:(BOOL)w { _wrapped = w; [self setNeedsDisplay]; }
 - (void)setTruncationMode:(CATextLayerTruncationMode)m { _truncationMode = [m copy]; [self setNeedsDisplay]; }
 - (void)setAlignmentMode:(CATextLayerAlignmentMode)m { _alignmentMode = [m copy]; [self setNeedsDisplay]; }
-- (UIFont *)simFont {
+- (UIFont *)simDrawnFont {
   if ([_font isKindOfClass:[UIFont class]]) return [_font fontWithSize:_fontSize];
   if ([_font isKindOfClass:[NSString class]]) return [UIFont fontWithName:_font size:_fontSize] ?: [UIFont systemFontOfSize:_fontSize];
   return [UIFont systemFontOfSize:_fontSize];
@@ -73,7 +75,7 @@ CATextLayerAlignmentMode const kCAAlignmentNatural = @"natural", kCAAlignmentLef
     : [_truncationMode isEqual:kCATruncationMiddle] ? NSLineBreakByTruncatingMiddle : _wrapped ? NSLineBreakByWordWrapping : NSLineBreakByClipping;
   if (![_string isKindOfClass:[NSAttributedString class]]) {
     UIColor *c = _foregroundColor ? [UIColor colorWithCGColor:_foregroundColor] : UIColor.clearColor;
-    return [[NSAttributedString alloc] initWithString:[_string description] ?: @"" attributes:@{NSFontAttributeName : [self simFont], NSForegroundColorAttributeName : c, NSParagraphStyleAttributeName : p}];
+    return [[NSAttributedString alloc] initWithString:[_string description] ?: @"" attributes:@{NSFontAttributeName : [self simDrawnFont], NSForegroundColorAttributeName : c, NSParagraphStyleAttributeName : p}];
   }
   NSMutableAttributedString *s = [_string mutableCopy];
   [s enumerateAttribute:NSParagraphStyleAttributeName inRange:NSMakeRange(0, s.length) options:0 usingBlock:^(id own, NSRange r, BOOL *stop) {
