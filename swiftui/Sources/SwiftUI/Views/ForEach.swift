@@ -78,7 +78,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
             let count = seen[id, default: 0]
             seen[id] = count + 1
             let key = count == 0 ? id : AnyHashable(Repeated(id: id, count: count))
-            return (key, reconcile(known.removeValue(forKey: key), content, env))
+            return (key, reconcile(known.removeValue(forKey: key), content, env.choosing(id)))
         }
         for node in known.values { node.unmount() }
         if !before.elementsEqual(nodes, by: { $0.node === $1.node }) { host.orderChanged() }
@@ -99,7 +99,7 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
             seen[id] = count + 1
             let key = count == 0 ? id : AnyHashable(Repeated(id: id, count: count))
             let row = known.removeValue(forKey: key) as? Row ?? Row(NodeContext(host: host, parent: self), element, view.content)
-            row.update(element, view.content, view, env)
+            row.update(element, view.content, view, env.choosing(id))
             return (key, row)
         }
         for node in known.values { node.unmount() }
@@ -214,7 +214,7 @@ final class SectionNode<Parent: View, Content: View, Footer: View>: Node {
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         func label(_ content: some View, isHeader: Bool) -> AnyView {
-            env.isInList ? AnyView(ListSectionLabel(content: content, isHeader: isHeader)) : AnyView(content)
+            env.isInList ? AnyView(ListSectionLabel(content: content, isHeader: isHeader)) : env.isInMenu && isHeader ? AnyView(content.font(.system(size: 12)).foregroundStyle(Color.secondary)) : AnyView(content)
         }
         let folds = env.foldsSections
         let views: (AnyView, (any View)?, AnyView) = apart {

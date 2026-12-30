@@ -30,7 +30,13 @@ import Foundation
         return isOurs
     }
     /// Whether the app wants to see the status bar, and how. Up to date after `render()`.
-    public private(set) var statusBar = StatusBarWish()
+    private var wantedStatusBar = StatusBarWish()
+    /// On iOS 27.2 the keyboard covers the bar for swiping home.
+    public var statusBar: StatusBarWish {
+        var bar = wantedStatusBar
+        if environment.usesGlass, editing.coveredHeight > 0 { bar.hidesHomeIndicator = true }
+        return bar
+    }
     /// The animation of the changes since the previous `render()`, if any.
     public private(set) var animation: Animation?
 
@@ -84,6 +90,7 @@ import Foundation
     func drew(_ node: any DrawnNode) { if drawn.drew(node) { scheduleAfterLayout { [weak node] in node?.appear() } } }
     /// Whether text fields bring up a keyboard on the screen, as on a device without a hardware keyboard.
     public var showsKeyboard: Bool { get { editing.showsKeyboard } set { editing.showsKeyboard = newValue } }
+    public var showsTypingBar: Bool { get { editing.showsTypingBar } set { editing.showsTypingBar = newValue } }
     /// Whether a text field has focus.
     public var isEditingText: Bool { editing.input != nil }
     /// How much of the window a keyboard outside this host covers, from the bottom. The content makes room, and what
@@ -151,7 +158,7 @@ import Foundation
     }
 
     public func setRootView(_ view: some View) {
-        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in statusBar = $0 }, environment)
+        root.show(PresentationRoot(content: RootContent(view), isWindow: true).observePreference(StatusBarKey.self) { [unowned self] in wantedStatusBar = $0 }, environment)
         needsLayout = true
         requestUpdate()
     }
@@ -417,7 +424,7 @@ import Foundation
         return false
     }
     @discardableResult public func longPress(at point: CGPoint) -> Bool {
-        guard let action = interactions(at: point).lazy.compactMap({ $0.interaction.isEnabled ? $0.interaction.onLongPress : nil }).first else { return false }
+        guard let action = interactions(at: point).lazy.compactMap({ $0.interaction.isEnabled ? $0.interaction.onLongPress : nil }).first else { return tap(at: point) }  // a button held down acts when the finger lifts
         action()
         update()
         return true

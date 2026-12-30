@@ -21,7 +21,7 @@
 // The same again changes nothing, or a label that gets its text in layoutSubviews would ask for another layout each time.
 - (void)setText:(NSString *)t { if (!_attributed && (t == _text || [t isEqualToString:_text])) return; _text = [t copy]; _attributed = nil; [self simPaintColors]; [self simChanged]; }
 - (NSAttributedString *)attributedText { return _attributed ?: (_text ? [self simStyled] : nil); }
-- (void)setAttributedText:(NSAttributedString *)a { _attributed = [a copy]; _text = nil; [self simPaintColors]; [self simChanged]; }
+- (void)setAttributedText:(NSAttributedString *)a { if (a && [a isEqualToAttributedString:_attributed]) return; _attributed = [a copy]; _text = nil; [self simPaintColors]; [self simChanged]; }
 - (UIFont *)font { return _font ?: (_font = [UIFont systemFontOfSize:UIFont.labelFontSize]); }
 - (void)setFont:(UIFont *)f { if (f && [f isEqual:_font]) return; _font = f; [self simChanged]; }
 - (void)simTextSizeChanged {
