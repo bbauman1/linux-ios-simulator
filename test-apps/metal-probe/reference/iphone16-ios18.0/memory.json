@@ -1,0 +1,243 @@
+{
+  "420f, 64 x 1" : [
+    1280,
+    1280
+  ],
+  "420f, 64 x 2" : [
+    640,
+    1280
+  ],
+  "420f, 64 x 3" : [
+    428,
+    1284
+  ],
+  "420f, 64 x 8" : [
+    160,
+    1280
+  ],
+  "420f, 64 x 9" : [
+    228,
+    2052
+  ],
+  "420f, 64 x 16" : [
+    128,
+    2048
+  ],
+  "420f, 64 x 17" : [
+    168,
+    2856
+  ],
+  "420f, 64 x 100" : [
+    108,
+    10800
+  ],
+  "alignment" : [
+    128,
+    1,
+    16384,
+    1
+  ],
+  "buffer 420f 1" : [
+    428,
+    1284,
+    64,
+    64
+  ],
+  "buffer 420f 1 on a surface" : [
+    428,
+    1284,
+    64,
+    64
+  ],
+  "buffer 420f 5" : [
+    428,
+    1284,
+    64,
+    64
+  ],
+  "buffer 420f 5 on a surface" : [
+    428,
+    1284,
+    64,
+    64
+  ],
+  "buffer 420f 17" : [
+    428,
+    1284,
+    64,
+    64
+  ],
+  "buffer 420f 17 on a surface" : [
+    428,
+    1284,
+    64,
+    64
+  ],
+  "buffer 420f 100" : [
+    684,
+    2052,
+    128,
+    128
+  ],
+  "buffer 420f 100 on a surface" : [
+    684,
+    2052,
+    128,
+    128
+  ],
+  "buffer 420f 393" : [
+    1964,
+    5892,
+    448,
+    448
+  ],
+  "buffer 420f 393 on a surface" : [
+    1964,
+    5892,
+    448,
+    448
+  ],
+  "buffer 420f 1000" : [
+    4268,
+    12804,
+    1024,
+    1024
+  ],
+  "buffer 420f 1000 on a surface" : [
+    4268,
+    12804,
+    1024,
+    1024
+  ],
+  "buffer bgra 1" : [
+    64,
+    192
+  ],
+  "buffer bgra 1 on a surface" : [
+    64,
+    192
+  ],
+  "buffer bgra 5" : [
+    64,
+    192
+  ],
+  "buffer bgra 5 on a surface" : [
+    64,
+    192
+  ],
+  "buffer bgra 17" : [
+    128,
+    384
+  ],
+  "buffer bgra 17 on a surface" : [
+    128,
+    384
+  ],
+  "buffer bgra 100" : [
+    448,
+    1344
+  ],
+  "buffer bgra 100 on a surface" : [
+    448,
+    1344
+  ],
+  "buffer bgra 393" : [
+    1600,
+    4800
+  ],
+  "buffer bgra 393 on a surface" : [
+    1600,
+    4800
+  ],
+  "buffer bgra 1000" : [
+    4032,
+    12096
+  ],
+  "buffer bgra 1000 on a surface" : [
+    4032,
+    12096
+  ],
+  "buffer gray 1" : [
+    64,
+    192
+  ],
+  "buffer gray 1 on a surface" : [
+    64,
+    192
+  ],
+  "buffer gray 5" : [
+    64,
+    192
+  ],
+  "buffer gray 5 on a surface" : [
+    64,
+    192
+  ],
+  "buffer gray 17" : [
+    64,
+    192
+  ],
+  "buffer gray 17 on a surface" : [
+    64,
+    192
+  ],
+  "buffer gray 100" : [
+    128,
+    384
+  ],
+  "buffer gray 100 on a surface" : [
+    128,
+    384
+  ],
+  "buffer gray 393" : [
+    448,
+    1344
+  ],
+  "buffer gray 393 on a surface" : [
+    448,
+    1344
+  ],
+  "buffer gray 1000" : [
+    1024,
+    3072
+  ],
+  "buffer gray 1000 on a surface" : [
+    1024,
+    3072
+  ],
+  "largest" : [
+    32768,
+    16384,
+    16384
+  ],
+  "surface 1" : [
+    128,
+    16384,
+    0
+  ],
+  "surface 5" : [
+    128,
+    16384,
+    0
+  ],
+  "surface 17" : [
+    128,
+    16384,
+    0
+  ],
+  "surface 100" : [
+    512,
+    16384,
+    0
+  ],
+  "surface 393" : [
+    1664,
+    16384,
+    0
+  ],
+  "surface 1000" : [
+    4096,
+    16384,
+    0
+  ]
+}

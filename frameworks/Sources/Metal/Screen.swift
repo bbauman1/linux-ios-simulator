@@ -27,5 +27,7 @@ public func _simRow(_ t: any MTLTexture, level: Int, x: Int, y: Int, _ rgba: Uns
   guard let t = t as? Texture, level < t.mipmapLevelCount, x >= 0, y >= 0, count > 0, x + count <= max(1, t.width >> level), y < max(1, t.height >> level) else { return }
   rgba.withMemoryRebound(to: Float.self, capacity: count * 4) { tm_row(t.shared, UInt32(level), UInt32(x), UInt32(y), $0, UInt32(count), write ? 1 : 0) }
 }
+/// A command buffer of another framework that passes everything on to one of Metal's
+public protocol _SimWrapper: MTLCommandBuffer { var _simInside: any MTLCommandBuffer { get } }
 /// Runs work of another framework in its place among a command buffer's own.
-public func _simRun(_ buffer: any MTLCommandBuffer, _ work: @escaping @Sendable () -> Void) { if let b = buffer as? CommandBuffer { b.add(work) } else { work() } }
+public func _simRun(_ buffer: any MTLCommandBuffer, _ work: @escaping @Sendable () -> Void) { if let b = buffer as? any _SimWrapper { _simRun(b._simInside, work) } else if let b = buffer as? CommandBuffer { b.add(work) } else { work() } }

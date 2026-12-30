@@ -20,7 +20,9 @@ final class Device: NSObject, MTLDevice, @unchecked Sendable {
   let maxThreadsPerThreadgroup = MTLSize(width: 1024, height: 1024, depth: 1024)
   let argumentBuffersSupport = MTLArgumentBuffersTier.tier2, maxArgumentBufferSamplerCount = 1024, readWriteTextureSupport = MTLReadWriteTextureTier.tier2
   var currentAllocatedSize: Int { lock.withLock { allocated } }
-  func supportsFamily(_ f: MTLGPUFamily) -> Bool { (1001...1005).contains(f.rawValue) || (3001...3003).contains(f.rawValue) }
+  func supportsFamily(_ f: MTLGPUFamily) -> Bool { (1001...1005).contains(f.rawValue) || (3001...3003).contains(f.rawValue) || f == .metal4 && Device.hasMetal4 }
+  /// Metal 4 works on every version, but only iOS 26 and later say so.
+  static let hasMetal4 = getenv("SIM_IOS").map { (Int(String(cString: $0).prefix { $0 != "." }) ?? 27) >= 26 } ?? true
   func supportsFeatureSet(_ set: MTLFeatureSet) -> Bool { true }
   func supportsTextureSampleCount(_ n: Int) -> Bool { [1, 2, 4].contains(n) }
   func minimumLinearTextureAlignment(for format: MTLPixelFormat) -> Int { 16 }
