@@ -103,7 +103,7 @@
   {
    "pr": 471,
    "branch": "compiler/interop",
-   "sha": "87e64f676e26cc33ec9a4ffe6d50a1fe5c90ed15",
+   "sha": "d6272e6974a52ef72873c843798e22d546ca74e0",
    "title": "Check that shared code builds with the Objective-C compiler",
    "since": 1798651968.298641
   },
