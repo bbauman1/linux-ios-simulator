@@ -30,6 +30,7 @@ final class Batches: UITableView {
 final class Owner: NSObject { @objc func stopped() {} }
 protocol Watching: AnyObject {}
 final class Watcher: Watching {}
+final class Spinner: UIView { var kind = ""; @available(*, unavailable, message: "For Interface Builder") @IBInspectable var kindName: String { get { kind } set { kind = newValue } } }
 final class Log: UIScrollView { var moves = 0; override var contentOffset: CGPoint { didSet { moves += 1 } } }
 func width(_ font: CTFont) -> CGFloat { CTFontGetSize(font) }
 struct Line: Hashable { let text: NSAttributedString }
@@ -77,6 +78,9 @@ typealias Face = UIFont
     let seen = NSHashTable<any Watching>.weakObjects(), one = Watcher(); seen.add(one); check(seen.allObjects.count == 1, "tables of protocols")
     UIPasteboard.general.string = "a"; check(!UIPasteboard.general.types.isEmpty, "pasteboard types")
     v.accessibilityTextualContext = .console; check(v.accessibilityTextualContext == .console, "textual context")
+    let spinner = Spinner(); spinner.setValue("dots", forKey: "kindName"); check(spinner.kind == "dots", "a property for Interface Builder")
+    check(UIApplication.value(forKeyPath: #keyPath(UIApplication.shared)) != nil && UIImage.add.isSymbolImage && UIImage.checkmark.isSymbolImage && UIImage.actions.isSymbolImage, "shared application and icons")
+    let still = UIScrollView(); still.bouncesVertically = false; still.stopScrollingAndZooming(); check(still.bouncesHorizontally && !still.isScrollAnimating && !still.isZoomAnimating, "scrolling")
     let log = Log(); log.contentOffset = CGPoint(x: 0, y: 5); check(log.moves == 1 && !v.hasAmbiguousLayout, "offset")
     let red = NSMutableAttributedString(string: "a", attributes: [.foregroundColor: UIColor.red]); red.append(NSAttributedString(string: "b", attributes: [.foregroundColor: UIColor.red]))
     check(Set([Line(text: red), Line(text: NSAttributedString(string: "ab", attributes: [.foregroundColor: UIColor.red]))]).count == 1, "equal texts")

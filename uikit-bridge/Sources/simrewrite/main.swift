@@ -274,6 +274,8 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: AttributeSyntax) -> SyntaxVisitorContinueKind {
         let name = n.attributeName.trimmedDescription
         if removed.contains(name) { blank(n); return .skipChildren }
+        // Such a property is for Interface Builder alone, which sets it by name
+        if name == "available", n.arguments?.trimmedDescription.contains("unavailable") == true, let v = n.parent?.parent?.as(VariableDeclSyntax.self), argument(of: v.attributes, "IBInspectable") != nil { blank(n); return .skipChildren }
         // Macros of the CoreData module in frameworks/. One macro can't serve both properties and functions.
         // An app's own animatable property of a layer. The layer keeps the value.
         if name == "NSManaged", let v = n.parent?.parent?.as(VariableDeclSyntax.self), let b = v.bindings.first, let type = b.typeAnnotation?.type, isLayer {
@@ -734,8 +736,28 @@ func isGeneric(_ name: String, _ all: [String: TypeInfo]) -> Bool {
     return false
 }
 enum Tables { case none, first, override }
+func parentClass(_ name: String, _ all: [String: TypeInfo]) -> (base: String, key: String?) {
+    let base = String(all[name]!.parent.prefix { $0 != "<" }.filter { $0 != " " })
+    return (base, base.isEmpty ? nil : all.keys.sorted().first { ($0 == base || $0.hasSuffix("." + base)) && all[$0]!.isClass })
+}
+/// A class that inherits only from the module's own classes and protocols. UIKit never asks for its methods, unless some have @objc.
+func isPlain(_ name: String, _ all: [String: TypeInfo]) -> Bool {
+    var name = name, seen: Set = [name]
+    while true {
+        let (base, key) = parentClass(name, all)
+        guard let key else { return base.isEmpty || valueProtocols.contains(base) || ownNames.contains(base) && aliases[base] == nil }
+        guard seen.insert(key).inserted else { return false }
+        name = key
+    }
+}
 func tables(_ name: String, _ all: [String: TypeInfo]) -> Tables {
     guard let t = all[name], t.needsTable, !t.staysPrivate, isGeneric(name, all) else { return .none }
+    if isPlain(name, all) {
+        guard !t.actions.isEmpty else { return .none }
+        var above = parentClass(name, all).key
+        while let key = above { if tables(key, all) != .none { return .override }; above = parentClass(key, all).key }
+        return .first
+    }
     var parent = t.parent, seen: Set = [name]
     while !parent.isEmpty {
         let base = String(parent.prefix { $0 != "<" })

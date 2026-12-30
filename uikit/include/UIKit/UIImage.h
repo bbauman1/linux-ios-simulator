@@ -45,6 +45,8 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 + (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle variableValue:(double)value withConfiguration:(nullable UIImageConfiguration *)configuration;
 + (nullable UIImage *)imageNamed:(NSString *)name inBundle:(nullable NSBundle *)bundle compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
 /// Open artwork under SF Symbols names. A name without artwork gives a dashed box and a log line, not nil.
+/// The standard icons: a plus and a minus in a circle, a tick, a tick in a circle and an ellipsis in a circle.
+@property(class, nonatomic, readonly, strong) UIImage *addImage, *removeImage, *checkmarkImage, *strokedCheckmarkImage, *actionsImage;
 + (nullable UIImage *)systemImageNamed:(NSString *)name;
 + (nullable UIImage *)systemImageNamed:(NSString *)name withConfiguration:(nullable UIImageConfiguration *)configuration;
 + (nullable UIImage *)systemImageNamed:(NSString *)name compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
