@@ -318,13 +318,15 @@ struct ListSectionLabel<Content: View>: View {
     let content: Content, isHeader: Bool
     @Environment(\.listStyle) private var style
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.headerProminence) private var prominence
     var body: some View {
         if usesGlass, isHeader {
             content.font(.headline).foregroundStyle(Color.secondary)
         } else if style == .plain {
             content.font(.subheadline.weight(.semibold)).foregroundStyle(Color.secondary)
         } else {
-            content.font(.footnote).foregroundStyle(Color.secondary).textCase(isHeader ? .uppercase : nil)
+            if isHeader, prominence == .increased { content.font(.title3.weight(.semibold)).foregroundStyle(Color.primary) }
+            else { content.font(.footnote).foregroundStyle(Color.secondary).textCase(isHeader ? .uppercase : nil) }
         }
     }
 }
@@ -339,6 +341,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(single: $0) }) }
     public init(selection: Binding<Set<SelectionValue>>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(set: $0) }) }
+    @Environment(\.listSectionSpacing) private var spacing
     private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = [] }
     private static func groups(_ children: [ChildView]) -> [Group] {
         var result: [Group] = []
@@ -366,7 +369,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         if !group.headers.isEmpty { Color.clear.frame(height: isFirst && usesGlass && title?.startsAtHeader == true ? 0 : 22) }
                         ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1)
                     } else {
-                        Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? 35 + 1 / 3 : 17 + 2 / 3)
+                        Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? spacing ?? 35 + 1 / 3 : spacing.map { max($0 - 17, 0) } ?? 17 + 2 / 3)
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20) : EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
                     }
                     VStack(spacing: 0) {

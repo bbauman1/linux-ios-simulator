@@ -8,7 +8,26 @@ import Foundation
     let text: RenderTextEngine, assets: AssetCatalog
     /// What each piece of glass keeps between frames, by node, and whether this frame drew it.
     private var glass: [Int: (cache: OpaquePointer, isUsed: Bool)] = [:]
-    init(text: RenderTextEngine, assets: AssetCatalog) { (self.text, self.assets) = (text, assets) }
+    init(text: RenderTextEngine, assets: AssetCatalog) {
+        (self.text, self.assets) = (text, assets)
+        OffscreenDrawing.draw = { Self.pixels($0, $1, $2, isOpaque: $3, text, assets) }
+    }
+    /// A picture of its own, for `ImageRenderer`.
+    private static func pixels(_ root: RenderNode, _ size: CGSize, _ scale: CGFloat, isOpaque: Bool, _ text: RenderTextEngine, _ assets: AssetCatalog) -> PixelImage? {
+        let width = Int((size.width * scale).rounded(.up)), height = Int((size.height * scale).rounded(.up))
+        guard width > 0, height > 0, let context = sr_context_create_bitmap(Int32(width), Int32(height), Double(scale)) else { return nil }
+        defer { sr_release(UnsafeMutableRawPointer(context)) }
+        if isOpaque {
+            sr_context_set_fill_color(context, SrColor(r: 0, g: 0, b: 0, a: 1))
+            sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
+        }
+        Drawing(text: text, assets: assets).draw(root, in: context)
+        guard let image = sr_context_copy_image(context) else { return nil }
+        defer { sr_release(UnsafeMutableRawPointer(image)) }
+        var pixels = Data(count: width * height * 4)
+        pixels.withUnsafeMutableBytes { _ = sr_image_read_rgba(image, $0.baseAddress, Int64(width) * 4, true) }
+        return PixelImage(width: width, height: height, rgba: pixels)
+    }
     private var canvas: (context: OpaquePointer, size: CGSize, scale: CGFloat)?
     deinit {
         if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }

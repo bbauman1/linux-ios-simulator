@@ -144,9 +144,20 @@ public struct SimultaneousGesture<First: Gesture, Second: Gesture>: Gesture {
     public struct Value { public var first: First.Value?, second: Second.Value? }
     public var first: First, second: Second
     nonisolated public init(_ first: First, _ second: Second) { (self.first, self.second) = (first, second) }
+    private final class Progress { var value = Value(), first = false, second = false }
+    /// Each change tells the latest of both. The end comes once neither gesture is going on.
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
-        first._install(target, .init(changed: { actions.changed(.init(first: $0)) }, ended: { actions.ended(.init(first: $0)) }, finished: actions.finished))
-        second._install(target, .init(changed: { actions.changed(.init(second: $0)) }, ended: { actions.ended(.init(second: $0)) }, finished: actions.finished))
+        let now = Progress()
+        func finish() {
+            guard !now.first, !now.second else { return }
+            now.value = Value()
+            actions.finished()
+        }
+        func end() { if !now.first, !now.second { actions.ended(now.value) } }
+        first._install(target, .init(changed: { now.first = true; now.value.first = $0; actions.changed(now.value) },
+                                     ended: { now.first = false; now.value.first = $0; end() }, finished: { now.first = false; finish() }))
+        second._install(target, .init(changed: { now.second = true; now.value.second = $0; actions.changed(now.value) },
+                                      ended: { now.second = false; now.value.second = $0; end() }, finished: { now.second = false; finish() }))
     }
 }
 public struct ExclusiveGesture<First: Gesture, Second: Gesture>: Gesture {

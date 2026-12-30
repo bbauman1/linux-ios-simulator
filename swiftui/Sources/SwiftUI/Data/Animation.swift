@@ -8,6 +8,7 @@ public struct Animation: Hashable, Sendable {
         case delay(Double, Curve)
         case speed(Double, Curve)
         case repeating(count: Int?, autoreverses: Bool, Curve)
+        case custom(SampledAnimation)
     }
     @_spi(Host) public var curve: Curve
 

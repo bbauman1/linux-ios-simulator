@@ -58,6 +58,7 @@ import Foundation
     }
     // Input in progress. See Touches.swift.
     var touch: TouchTracker?
+    var pinch: PinchTracker?
     /// What the finger carries. See Dragging.swift.
     var dragSession: DragSession?
     /// The list row that has moved aside to show its buttons.
@@ -90,6 +91,7 @@ import Foundation
         editing = TextEditing(self)
         self.environment.editing = editing
         root = RootNode(NodeContext(host: self, parent: nil))
+        if OffscreenDrawing.host == nil { OffscreenDrawing.host = self }
         root.show(PresentationRoot(content: RootContent(rootView)), self.environment)
     }
 

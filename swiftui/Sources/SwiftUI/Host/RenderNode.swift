@@ -140,6 +140,8 @@ import Foundation
     /// Set where a drag may only follow the long press. Runs when the finger lifts without one.
     var endOfPress: (() -> Void)?
     var drag: DragHandler?
+    /// Gestures with two fingers.
+    var pinches: [PinchHandler] = []
     /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.
     var pull: DragHandler?
     /// The sheet can grow too, so `pull` also takes movements up.

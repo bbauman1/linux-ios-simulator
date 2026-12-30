@@ -40,6 +40,8 @@ struct BarContent {
     var items: [ToolbarEntry] = []
     var isHidden = false, hidesBack = false
     var search: SearchContent?
+    /// Shown over the content while someone searches.
+    var suggestions: AnyView?
     /// The content's headers stay under the bar and continue its look.
     var hasPinnedHeaders = false
     /// The content is a grouped list, whose background continues under the bar.
@@ -57,6 +59,7 @@ struct BarKey: PreferenceKey {
         value.isHidden = value.isHidden || next.isHidden
         value.hidesBack = value.hidesBack || next.hidesBack
         value.search = value.search ?? next.search
+        value.suggestions = value.suggestions ?? next.suggestions
         value.hasPinnedHeaders = value.hasPinnedHeaders || next.hasPinnedHeaders
         value.isGrouped = value.isGrouped || next.isGrouped
         value.background = value.background ?? next.background
@@ -210,6 +213,8 @@ public struct NavigationStack<Data, Root: View>: View {
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil), transaction: .current)
                 }
                 .modifyItems { ContentEndItem($0, id: $1, env: $2) }
+                // Outside of what is observed, since the list has settings for the bar of its own.
+                .overlay { SuggestionList(bar: bar, title: title) }
             FloatingSearch(bar: bar, title: title, floats: floats).zIndex(1)
         }
         .background(Color.systemBackground.opacity(1 - sheetFloat))

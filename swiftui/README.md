@@ -147,7 +147,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
-- Tap, long press and drag gestures work, with one finger, and a drag can follow a long press. Pinching and rotating are missing. Swiping back
+- Tap, long press and drag gestures work, and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. Swiping back
   from the edge pops the screen but does not follow the finger.
 - Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.

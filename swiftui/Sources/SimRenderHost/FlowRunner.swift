@@ -18,7 +18,7 @@ public func installHost() {
 private struct Flow: Decodable {
     struct Scenario: Decodable { var args: [String]?, keyboard: Bool?; var steps: [Step] }
     struct Step: Decodable {
-        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, pinch: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
     var scenarios: [Scenario]
 }
@@ -175,6 +175,13 @@ private func isRightToLeft() -> Bool {
             host.touchMoved(at: b, time: now + 0.8)
             host.touchEnded(at: b, time: now + 0.8)
             host.advance(to: now + 0.8)
+        }
+        // Two fingers around a point: x, y, how far they spread, and how many degrees they turn.
+        if let p = step.pinch, p.count >= 3 {
+            let now = touchTime
+            host.pinchBegan(at: CGPoint(x: p[0], y: p[1]), time: now)
+            for i in 1...10 { let f = Double(i) / 10; host.pinchChanged(scale: 1 + (p[2] - 1) * f, rotation: .degrees((p.count > 3 ? p[3] : 0) * f), time: now + f / 2) }
+            host.pinchEnded(time: now + 0.5)
         }
         // A finger that comes down or moves to a point and stays there, until `lift`.
         if let p = step.hold {
