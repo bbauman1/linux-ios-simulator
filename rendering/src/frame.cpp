@@ -496,6 +496,11 @@ sk_sp<SkImage> solid_part(const sk_sp<SkImage> &image, const SkIRect &r) {
 }  // namespace
 
 // ----------------------------------------------------------------- canvas
+// What a LiveDrawable draws on right now, as long as nothing has been saved or clipped since.
+class FrameCanvas;
+struct Reading { SkCanvas *canvas = nullptr; int saves = 0; FrameCanvas *frame = nullptr; };
+static thread_local Reading g_reading;
+
 class FrameCanvas final : public SkNWayCanvas {
 public:
     // `fresh`: the pixels from before don't count.
@@ -513,13 +518,38 @@ public:
         start();
     }
     bool in_layer() const { return layers_ > 0; }
+    bool clips_leave(const SkIRect &r) const {
+        for (const Clip &c : clips_) {
+            const SkMatrix m = c.matrix.asM33();
+            const auto back = m.invert();
+            if (!c.leaves || !m.isScaleTranslate() || !back || !c.leaves(back->mapRect(SkRect::Make(r.makeOutset(1, 1))))) return false;
+        }
+        return true;
+    }
+    void draw_bands(const SkImage *image, SkIPoint at, const SkPaint *paint) {
+        SkPixmap all;
+        SkIRect r = SkIRect::MakePtSize(at, image->dimensions());
+        if (!surface_->peekPixels(&all) || !r.intersect(all.bounds()) || !r.intersect(g_reading.canvas->getDeviceClipBounds())) return;
+        constexpr int kRows = 64;
+        const int first = r.top() / kRows;
+        in_parallel((r.bottom() + kRows - 1) / kRows - first, [&](int i) {
+            SkBitmap pixels;
+            pixels.installPixels(all);
+            SkCanvas c(pixels, surface_->props());
+            c.clipIRect(SkIRect::MakeLTRB(r.left(), (first + i) * kRows, r.right(), (first + i + 1) * kRows));
+            replay(&c, false);
+            c.resetMatrix();
+            c.drawImage(image, (float)at.x(), (float)at.y(), SkSamplingOptions(), paint);
+        });
+    }
     sk_sp<SkSurface> surface() const { return surface_; }
     SkIRect used() const { return used_; }  // outside, nothing was drawn
     bool is_small(const SkIRect &r) const { return (int64_t)r.width() * r.height() * 4 < (int64_t)surface_->width() * surface_->height() * 3; }
 
 private:
     using Base = SkNWayCanvas;
-    struct Clip { SkM44 matrix; std::function<void(SkCanvas *)> apply, erase; };  // erase: clears what this one leaves out, if there is a way
+    // erase: clears what this one leaves out, if there is a way. leaves: whether all of a rectangle in its coordinates stays, if that is known.
+    struct Clip { SkM44 matrix; std::function<void(SkCanvas *)> apply, erase; std::function<bool(const SkRect &)> leaves; };
     struct Level { SkM44 matrix; size_t clips; bool layer, fades = false; };
 
     // ---- the state, to go on with it on another canvas
@@ -1086,7 +1116,7 @@ private:
         end_layer(level.matrix, outer_.backdrop);
         closing_ = nullptr;
     }
-    void add(std::function<void(SkCanvas *)> apply, std::function<void(SkCanvas *)> erase = nullptr) { clips_.push_back({this->getLocalToDevice(), std::move(apply), std::move(erase)}); }
+    void add(std::function<void(SkCanvas *)> apply, std::function<void(SkCanvas *)> erase = nullptr, std::function<bool(const SkRect &)> leaves = nullptr) { clips_.push_back({this->getLocalToDevice(), std::move(apply), std::move(erase), std::move(leaves)}); }
     template <class Shape> void add_shape(void (SkCanvas::*clip)(const Shape &, SkClipOp, bool), const Shape &shape, SkClipOp op, bool soft) {
         add([=](SkCanvas *c) { (c->*clip)(shape, op, soft); }, [=](SkCanvas *c) {
             SkPaint clear;
@@ -1102,6 +1132,10 @@ private:
                 clear.setAntiAlias(soft);
                 c->drawPath(path, clear);
             }
+        }, [=](const SkRect &r) {
+            if (op != SkClipOp::kIntersect) return false;
+            if constexpr (std::is_same_v<Shape, SkPath>) return !shape.isInverseFillType() && shape.conservativelyContainsRect(r);
+            else return shape.contains(r);
         });
     }
     void onClipRect(const SkRect &r, SkClipOp op, ClipEdgeStyle e) override { add_shape(&SkCanvas::clipRect, r, op, e == kSoft_ClipEdgeStyle); Base::onClipRect(r, op, e); }
@@ -1162,12 +1196,18 @@ private:
             alone_ = true;
             Base::onDrawDrawable(d, m);
         } else {
-            SkRect area = d->getTypeName() && !std::strcmp(d->getTypeName(), "SrLive") ? ((LiveDrawable *)d)->whole : kAnywhere;  // it can read more than the clip shows
+            const bool live = d->getTypeName() && !std::strcmp(d->getTypeName(), "SrLive");
+            SkRect area = live ? ((LiveDrawable *)d)->whole : kAnywhere;  // it can read more than the clip shows
             if (area != kAnywhere) {
                 if (m) m->mapRect(&area);
                 this->getTotalMatrix().mapRect(&area);
             }
-            read([&](SkCanvas *c) { if (m) c->concat(*m); d->draw(c); }, area);
+            read([&](SkCanvas *c) {
+                if (m) c->concat(*m);
+                const Reading before = std::exchange(g_reading, live ? Reading{c, c->getSaveCount() + 1, this} : Reading{});
+                d->draw(c);
+                g_reading = before;
+            }, area);
         }
     }
 
@@ -1238,6 +1278,18 @@ sk_sp<SkDrawable> Frame::finish_recording() {
 }
 
 // The thread that draws recorded frames, one after the other
+static FrameCanvas *reading(SkCanvas *c) { return g_reading.canvas == c && g_reading.saves == c->getSaveCount() ? g_reading.frame : nullptr; }
+bool clip_leaves(SkCanvas *c, const SkIRect &r) {
+    const FrameCanvas *f = reading(c);
+    return f && c->getDeviceClipBounds().contains(r) && f->clips_leave(r);
+}
+void draw_clipped(SkCanvas *c, const SkImage *image, SkIPoint at, const SkPaint *paint) {
+    if (FrameCanvas *f = reading(c)) return f->draw_bands(image, at, paint);
+    SkAutoCanvasRestore back(c, true);
+    c->resetMatrix();
+    c->drawImage(image, (float)at.x(), (float)at.y(), SkSamplingOptions(), paint);
+}
+
 namespace {
 class Later {
 public:

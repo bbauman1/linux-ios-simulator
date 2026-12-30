@@ -394,7 +394,7 @@ static bool draw_directly(SkCanvas *canvas, const SrMaterial &m, const SkRect &a
         return true;
     }
     const float sigma = (float)m.blur_radius * matrix.getScaleX();
-    if (opacity >= 1 && canvas->isClipRect() && clip.contains(box) && layer.contains(box)) {
+    if (opacity >= 1 && (canvas->isClipRect() || clip_leaves(canvas, box)) && clip.contains(box) && layer.contains(box)) {
         // It is done reading by the time it writes.
         out.installPixels(info.makeDimensions(box.size()), (uint8_t *)pixels + (box.top() - origin.y()) * stride + 4 * (size_t)(box.left() - origin.x()), stride);
         render_material(m, in, origin - box.topLeft(), out, sigma);
@@ -405,10 +405,7 @@ static bool draw_directly(SkCanvas *canvas, const SrMaterial &m, const SkRect &a
     out.setImmutable();
     SkPaint paint;
     paint.setAlphaf(opacity);
-    canvas->save();
-    canvas->resetMatrix();
-    canvas->drawImage(out.asImage(), (float)box.left(), (float)box.top(), SkSamplingOptions(), &paint);
-    canvas->restore();
+    draw_clipped(canvas, out.asImage().get(), box.topLeft(), &paint);
     return true;
 }
 

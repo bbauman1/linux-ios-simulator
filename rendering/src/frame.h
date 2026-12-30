@@ -79,3 +79,8 @@ void draw_whole(SkCanvas *, sk_sp<SkPicture>);
 // For one large buffer: 1 asks for it as it is, and 2 is the answer that it still has old contents.
 inline thread_local int g_old_contents = 0;
 void in_parallel(int count, const std::function<void(int)> &work);
+// For something that reads pixels and draws over them, while it draws on the canvas it was given: whether the clip leaves
+// all of `r`, so that it can write there itself.
+bool clip_leaves(SkCanvas *, const SkIRect &r);
+// Draws a finished picture at a place in pixels, through the clip, on several cores where it can.
+void draw_clipped(SkCanvas *, const SkImage *, SkIPoint, const SkPaint * = nullptr);
