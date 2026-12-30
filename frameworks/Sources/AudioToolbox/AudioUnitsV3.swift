@@ -129,7 +129,7 @@ private final class Waiting: @unchecked Sendable {
 
 open class AUAudioUnit: NSObject, @unchecked Sendable {
   public let componentDescription: AudioComponentDescription
-  private let unit: AudioUnit?
+  private var unit: AudioUnit?, owns = true
   private let waiting = Waiting(), lock = NSLock()
   private var observers: [Int: AURenderObserver] = [:], nextObserver = 1
 
@@ -140,7 +140,12 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
     // A class of the app needs no component.
     unit = made; super.init(); if made == nil, type(of: self) == AUAudioUnit.self { throw NSError(domain: NSOSStatusErrorDomain, code: -3000) }
   }
-  deinit { if let unit { AudioComponentInstanceDispose(unit) } }
+  deinit { if owns, let unit { AudioComponentInstanceDispose(unit) } }
+  /// Another way to use a C unit that somebody else keeps, such as a node of AVAudioEngine
+  @_spi(Simulator) public static func _wrap(_ unit: AudioUnit) -> AUAudioUnit {
+    var about = AudioComponentDescription(); if let part = AudioComponentInstanceGetComponent(unit) { _ = AudioComponentGetDescription(part, &about) }
+    let it = try! AUAudioUnit(componentDescription: about); if let own = it.unit { AudioComponentInstanceDispose(own) }; it.unit = unit; it.owns = false; return it
+  }
 
   // MARK: Classes of the app
 
@@ -190,7 +195,12 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
   open var channelMap: [NSNumber]?
   open var latency: TimeInterval { 0 }
   open var tailTime: TimeInterval { 0 }
-  open var renderQuality = 127, shouldBypassEffect = false, isRenderingOffline = false, supportsMPE = false, contextName: String?, midiOutputBufferSizeHint = 0
+  open var shouldBypassEffect: Bool {
+    get { guard let unit else { return bypassed }; var on: UInt32 = 0, size: UInt32 = 4; return AudioUnitGetProperty(unit, kAudioUnitProperty_BypassEffect, kAudioUnitScope_Global, 0, &on, &size) == noErr && on != 0 }
+    set { bypassed = newValue; if let unit { var on: UInt32 = newValue ? 1 : 0; _ = AudioUnitSetProperty(unit, kAudioUnitProperty_BypassEffect, kAudioUnitScope_Global, 0, &on, 4) } }
+  }
+  private var bypassed = false
+  open var renderQuality = 127, isRenderingOffline = false, supportsMPE = false, contextName: String?, midiOutputBufferSizeHint = 0
   open var canProcessInPlace: Bool { false }
   open var migrateFromPlugin: [Any] { [] }
   private var experience: (any SpatialAudioExperience)?
@@ -289,7 +299,25 @@ open class AUAudioUnit: NSObject, @unchecked Sendable {
 
   // MARK: Settings
 
-  open var parameterTree: AUParameterTree?
+  private var tree: AUParameterTree?
+  /// Apple's units have one made from the parameters of the C unit, whose number is the identifier.
+  open var parameterTree: AUParameterTree? {
+    get { lock.withLock { if tree == nil, let unit { tree = Self.tree(unit) }; return tree } }
+    set { lock.withLock { tree = newValue } }
+  }
+  private static func tree(_ unit: AudioUnit) -> AUParameterTree? {
+    var size: UInt32 = 0; guard AudioUnitGetPropertyInfo(unit, kAudioUnitProperty_ParameterList, kAudioUnitScope_Global, 0, &size, nil) == noErr, size > 0 else { return nil }
+    var ids = [AudioUnitParameterID](repeating: 0, count: Int(size) / 4); guard AudioUnitGetProperty(unit, kAudioUnitProperty_ParameterList, kAudioUnitScope_Global, 0, &ids, &size) == noErr else { return nil }
+    let all = ids.compactMap { id -> AUParameter? in
+      var info = AudioUnitParameterInfo(), size = UInt32(MemoryLayout<AudioUnitParameterInfo>.size); guard AudioUnitGetProperty(unit, kAudioUnitProperty_ParameterInfo, kAudioUnitScope_Global, id, &info, &size) == noErr else { return nil }
+      let name = info.cfNameString.map { $0.takeRetainedValue() as String } ?? "\(id)"
+      return AUParameterTree.createParameter(withIdentifier: "\(id)", name: name, address: UInt64(id), min: info.minValue, max: info.maxValue, unit: info.unit, unitName: nil, flags: info.flags, valueStrings: nil, dependentParameters: nil)
+    }
+    let tree = AUParameterTree.createTree(withChildren: all)
+    tree.implementorValueObserver = { AudioUnitSetParameter(unit, UInt32(truncatingIfNeeded: $0.address), kAudioUnitScope_Global, 0, $1, 0) }
+    tree.implementorValueProvider = { var value: AudioUnitParameterValue = 0; _ = AudioUnitGetParameter(unit, UInt32(truncatingIfNeeded: $0.address), kAudioUnitScope_Global, 0, &value); return value }
+    return tree
+  }
   open var allParameterValues: Bool { true }
   open func parametersForOverview(withCount count: Int) -> [NSNumber] { parameterTree?.allParameters.prefix(count).map { NSNumber(value: $0.address) } ?? [] }
   open var factoryPresets: [AUAudioUnitPreset]? { nil }

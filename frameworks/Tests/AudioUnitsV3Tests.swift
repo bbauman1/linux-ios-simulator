@@ -1,4 +1,4 @@
-import AudioToolbox
+@_spi(Simulator) import AudioToolbox
 import Foundation
 
 private func code(_ s: String) -> UInt32 { s.utf8.reduce(0) { $0 << 8 | UInt32($1) } }
@@ -65,6 +65,15 @@ private final class Gain: AUAudioUnit, @unchecked Sendable {
     let mixer = try AUAudioUnit(componentDescription: .init(componentType: kAudioUnitType_Mixer, componentSubType: kAudioUnitSubType_MultiChannelMixer, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0))
     check(mixer.inputBusses.count > 0 && mixer.outputBusses.count == 1, "buses of a mixer"); mixer.outputBusses[0]._format = mono; mixer.inputBusses[0]._format = mono; try mixer.allocateRenderResources()
     let mixed = run(mixer, at: 0, frames: 4) { _, _, frames, bus, out in let p = UnsafeMutableAudioBufferListPointer(out)[0]; p.mData!.assumingMemoryBound(to: Float.self).update(repeating: bus == 0 ? 0.5 : 0, count: Int(p.mDataByteSize) / 4); return noErr }
-    same(mixed.0, 0, "mixer runs"); same(mixed.1, [0.5, 0.5, 0.5, 0.5], "mixer's input comes through"); check(mixer.scheduleMIDIEventBlock == nil, "a mixer takes no notes"); finish("Audio units")
+    same(mixed.0, 0, "mixer runs"); same(mixed.1, [0.5, 0.5, 0.5, 0.5], "mixer's input comes through"); check(mixer.scheduleMIDIEventBlock == nil, "a mixer takes no notes")
+
+    var low = AudioComponentDescription(componentType: kAudioUnitType_Effect, componentSubType: kAudioUnitSubType_LowPassFilter, componentManufacturer: kAudioUnitManufacturer_Apple, componentFlags: 0, componentFlagsMask: 0), old: AudioComponentInstance?
+    _ = AudioComponentInstanceNew(AudioComponentFindNext(nil, &low)!, &old)
+    do {
+      let new = AUAudioUnit._wrap(old!), cutoff = new.parameterTree!.parameter(withID: kLowPassParam_CutoffFrequency, scope: kAudioUnitScope_Global, element: 0)!; same(cutoff.displayName, "cutoff frequency", "its parameter"); same(cutoff.value, 6900, "as it is at first")
+      cutoff.value = 500; var value: Float = 0; _ = AudioUnitGetParameter(old!, kLowPassParam_CutoffFrequency, kAudioUnitScope_Global, 0, &value); same(value, 500, "sets the C unit's"); AudioUnitSetParameter(old!, kLowPassParam_CutoffFrequency, kAudioUnitScope_Global, 0, 800, 0); same(cutoff.value, 800, "and reads it")
+      new.shouldBypassEffect = true; var on: UInt32 = 0, size: UInt32 = 4; _ = AudioUnitGetProperty(old!, kAudioUnitProperty_BypassEffect, 0, 0, &on, &size); same(on, 1, "bypassed"); let state = new.fullState; cutoff.value = 90; new.fullState = state; same(cutoff.value, 800, "state restored")
+    }
+    same(AudioComponentInstanceDispose(old!), 0, "the unit stays the caller's"); finish("Audio units")
   }
 }

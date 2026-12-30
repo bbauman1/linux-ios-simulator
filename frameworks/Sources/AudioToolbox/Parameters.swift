@@ -13,7 +13,7 @@ public typealias AUImplementorStringFromValueCallback = (AUParameter, UnsafePoin
 public typealias AUImplementorValueFromStringCallback = (AUParameter, String) -> AUValue
 public typealias AUImplementorDisplayNameWithLengthCallback = (AUParameterNode, Int) -> String
 
-/// A knob of an audio unit, or a group of them. Values, their observers and their names work; no audio unit of ours has a tree yet.
+/// A knob of an audio unit, or a group of them. AUAudioUnit makes a tree of these for each of Apple's units.
 open class AUParameterNode: NSObject, @unchecked Sendable {
   open fileprivate(set) var identifier = "", displayName = ""
   fileprivate weak var parent: AUParameterNode?
