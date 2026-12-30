@@ -1,0 +1,774 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "image",
+             "label": "Favorite",
+             "identifier": "star.circle.fill",
+             "value": null,
+             "frame": [
+              36.333,
+              86.0,
+              38.0,
+              38.0
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Close",
+             "identifier": "xmark.circle.fill",
+             "value": null,
+             "frame": [
+              95.333,
+              86.0,
+              38.0,
+              38.0
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.square.fill",
+             "value": null,
+             "frame": [
+              155.333,
+              87.667,
+              34.333,
+              34.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add",
+             "identifier": "plus.circle",
+             "value": null,
+             "frame": [
+              211.667,
+              86.0,
+              38,
+              38.0
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Bell With A Notification Badge, Filled",
+             "identifier": "bell.badge.fill",
+             "value": null,
+             "frame": [
+              271,
+              84.0,
+              36.333,
+              42.0
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add People/Follow",
+             "identifier": "person.crop.circle.badge.plus",
+             "value": null,
+             "frame": [
+              318,
+              84.667,
+              47.667,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "plain",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              188.333,
+              135.333,
+              25.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Favorite",
+             "identifier": "star.circle.fill",
+             "value": null,
+             "frame": [
+              36.333,
+              172,
+              38.0,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Close",
+             "identifier": "xmark.circle.fill",
+             "value": null,
+             "frame": [
+              95.333,
+              172,
+              38.0,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.square.fill",
+             "value": null,
+             "frame": [
+              155.333,
+              173.667,
+              34.333,
+              34.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add",
+             "identifier": "plus.circle",
+             "value": null,
+             "frame": [
+              211.667,
+              172,
+              38,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Bell With A Notification Badge, Filled",
+             "identifier": "bell.badge.fill",
+             "value": null,
+             "frame": [
+              271,
+              170,
+              36.333,
+              42
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add People/Follow",
+             "identifier": "person.crop.circle.badge.plus",
+             "value": null,
+             "frame": [
+              318,
+              170.667,
+              47.667,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "two styles",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              174.333,
+              221.333,
+              53.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Favorite",
+             "identifier": "star.circle.fill",
+             "value": null,
+             "frame": [
+              36.333,
+              258,
+              38.0,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Close",
+             "identifier": "xmark.circle.fill",
+             "value": null,
+             "frame": [
+              95.333,
+              258,
+              38.0,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.square.fill",
+             "value": null,
+             "frame": [
+              155.333,
+              259.667,
+              34.333,
+              34.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add",
+             "identifier": "plus.circle",
+             "value": null,
+             "frame": [
+              211.667,
+              258,
+              38,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Bell With A Notification Badge, Filled",
+             "identifier": "bell.badge.fill",
+             "value": null,
+             "frame": [
+              271,
+              256,
+              36.333,
+              42
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add People/Follow",
+             "identifier": "person.crop.circle.badge.plus",
+             "value": null,
+             "frame": [
+              318,
+              256.667,
+              47.667,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "three styles",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              170.167,
+              307.333,
+              61.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Favorite",
+             "identifier": "star.circle.fill",
+             "value": null,
+             "frame": [
+              36.333,
+              344.0,
+              38.0,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Close",
+             "identifier": "xmark.circle.fill",
+             "value": null,
+             "frame": [
+              95.333,
+              344.0,
+              38.0,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.square.fill",
+             "value": null,
+             "frame": [
+              155.333,
+              346.0,
+              34.333,
+              34.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add",
+             "identifier": "plus.circle",
+             "value": null,
+             "frame": [
+              211.667,
+              344.0,
+              38,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Bell With A Notification Badge, Filled",
+             "identifier": "bell.badge.fill",
+             "value": null,
+             "frame": [
+              271,
+              342.0,
+              36.333,
+              42
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add People/Follow",
+             "identifier": "person.crop.circle.badge.plus",
+             "value": null,
+             "frame": [
+              318,
+              342.667,
+              47.667,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "hierarchical",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              170.5,
+              393.333,
+              61,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Favorite",
+             "identifier": "star.circle.fill",
+             "value": null,
+             "frame": [
+              36.333,
+              430.0,
+              38.0,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Close",
+             "identifier": "xmark.circle.fill",
+             "value": null,
+             "frame": [
+              95.333,
+              430.0,
+              38.0,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.square.fill",
+             "value": null,
+             "frame": [
+              155.333,
+              432.0,
+              34.333,
+              34.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add",
+             "identifier": "plus.circle",
+             "value": null,
+             "frame": [
+              211.667,
+              430.0,
+              38,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Bell With A Notification Badge, Filled",
+             "identifier": "bell.badge.fill",
+             "value": null,
+             "frame": [
+              271,
+              428.0,
+              36.333,
+              42
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add People/Follow",
+             "identifier": "person.crop.circle.badge.plus",
+             "value": null,
+             "frame": [
+              318,
+              428.667,
+              47.667,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "palette, one style",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              155.667,
+              479.333,
+              90.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Favorite",
+             "identifier": "star.circle.fill",
+             "value": null,
+             "frame": [
+              36.333,
+              516,
+              38.0,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Close",
+             "identifier": "xmark.circle.fill",
+             "value": null,
+             "frame": [
+              95.333,
+              516,
+              38.0,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.square.fill",
+             "value": null,
+             "frame": [
+              155.333,
+              518,
+              34.333,
+              34.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add",
+             "identifier": "plus.circle",
+             "value": null,
+             "frame": [
+              211.667,
+              516,
+              38,
+              38
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Bell With A Notification Badge, Filled",
+             "identifier": "bell.badge.fill",
+             "value": null,
+             "frame": [
+              271,
+              514,
+              36.333,
+              42
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add People/Follow",
+             "identifier": "person.crop.circle.badge.plus",
+             "value": null,
+             "frame": [
+              318,
+              514.667,
+              47.667,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "multicolor",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              174.833,
+              565.333,
+              52.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Primary",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              171.667,
+              596.667,
+              58.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Secondary",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              160,
+              619,
+              82,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Tertiary",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              172.167,
+              641.333,
+              57.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Primary",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              171.667,
+              679.667,
+              58.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Secondary",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              160,
+              702,
+              82,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Tertiary",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              172.167,
+              724.333,
+              57.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Button, Secondary",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              130.667,
+              762.667,
+              141.0,
+              20.333
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": "Button",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                130.5,
+                762.667,
+                51,
+                20.333
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Secondary",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                189.5,
+                762.667,
+                82,
+                20.333
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "staticText",
+             "label": "Nested",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              128.5,
+              801,
+              55,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Secondary",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              191.5,
+              801,
+              82,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

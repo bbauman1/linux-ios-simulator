@@ -1,0 +1,1094 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "button",
+             "label": "Send, Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              36,
+              159.667,
+              125.333,
+              34
+             ],
+             "children": [
+              {
+               "role": "image",
+               "label": "Up",
+               "identifier": "arrow.up",
+               "value": null,
+               "frame": [
+                46.667,
+                168.667,
+                12.667,
+                16
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                78.083,
+                166.333,
+                39.333,
+                20.333
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Gray",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                125.417,
+                166.333,
+                36.0,
+                20.333
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Send, Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              36,
+              215.667,
+              125.417,
+              34
+             ],
+             "children": [
+              {
+               "role": "image",
+               "label": "Up",
+               "identifier": "arrow.up",
+               "value": null,
+               "frame": [
+                46.667,
+                224.667,
+                12.667,
+                16
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                78.083,
+                222.333,
+                39.333,
+                20.333
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Gray",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                125.417,
+                222.333,
+                36.0,
+                20.333
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Send, Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              36,
+              271.667,
+              125.333,
+              34
+             ],
+             "children": [
+              {
+               "role": "image",
+               "label": "Up",
+               "identifier": "arrow.up",
+               "value": null,
+               "frame": [
+                46.667,
+                280.667,
+                12.667,
+                16
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                78.083,
+                278.333,
+                39.333,
+                20.333
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Gray",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                125.417,
+                278.333,
+                36.0,
+                20.333
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Send, Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              24,
+              327.667,
+              149.333,
+              48
+             ],
+             "children": [
+              {
+               "role": "image",
+               "label": "Up",
+               "identifier": "arrow.up",
+               "value": null,
+               "frame": [
+                46.667,
+                343.667,
+                12.667,
+                16
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                78.083,
+                341.333,
+                39.333,
+                20.333
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Gray",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                125.417,
+                341.333,
+                36.0,
+                20.333
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Send, Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              24,
+              397.667,
+              149.333,
+              48
+             ],
+             "children": [
+              {
+               "role": "image",
+               "label": "Up",
+               "identifier": "arrow.up",
+               "value": null,
+               "frame": [
+                46.667,
+                413.667,
+                12.667,
+                16
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                78.083,
+                411.333,
+                39.333,
+                20.333
+               ],
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Gray",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                125.417,
+                411.333,
+                36.0,
+                20.333
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "image",
+             "label": "Up",
+             "identifier": "arrow.up",
+             "value": null,
+             "frame": [
+              46.667,
+              476.667,
+              12.667,
+              16
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Send",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              78.083,
+              474.333,
+              39.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              125.417,
+              474.333,
+              36.0,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "checkBox",
+             "label": "Switch",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              16,
+              523.667,
+              165.667,
+              31
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": "Switch",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                16,
+                528.833,
+                51.333,
+                20.333
+               ],
+               "children": []
+              },
+              {
+               "role": "checkBox",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                132.667,
+                523.667,
+                51,
+                31
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "slider",
+             "label": null,
+             "identifier": null,
+             "value": 0.5,
+             "frame": [
+              16,
+              576.667,
+              165.667,
+              31
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Text",
+             "frame": [
+              16,
+              629.667,
+              165.667,
+              34
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Step",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              691.333,
+              35.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": "Step",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              16,
+              685.667,
+              165.667,
+              32
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                87.667,
+                685.667,
+                94,
+                32
+               ],
+               "children": [
+                {
+                 "role": "image",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  87.667,
+                  685.667,
+                  46.5,
+                  32
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "Step, Decrement",
+                 "identifier": "Decrement",
+                 "value": "1",
+                 "frame": [
+                  87.667,
+                  685.667,
+                  46.5,
+                  32
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "image",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  134.167,
+                  685.667,
+                  1,
+                  32
+                 ],
+                 "children": [
+                  {
+                   "role": "image",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    134.167,
+                    685.667,
+                    1,
+                    32
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "image",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  135.167,
+                  685.667,
+                  46.5,
+                  32
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "Step, Increment",
+                 "identifier": "Increment",
+                 "value": "1",
+                 "frame": [
+                  135.167,
+                  685.667,
+                  46.5,
+                  32
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Send, Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              231.667,
+              159.667,
+              125.333,
+              34
+             ],
+             "enabled": false,
+             "children": [
+              {
+               "role": "image",
+               "label": "Up",
+               "identifier": "arrow.up",
+               "value": null,
+               "frame": [
+                242.333,
+                168.667,
+                12.667,
+                16
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                273.583,
+                166.333,
+                39.333,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Gray",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                320.917,
+                166.333,
+                36,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Send, Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              231.667,
+              215.667,
+              125.25,
+              34
+             ],
+             "enabled": false,
+             "children": [
+              {
+               "role": "image",
+               "label": "Up",
+               "identifier": "arrow.up",
+               "value": null,
+               "frame": [
+                242.333,
+                224.667,
+                12.667,
+                16
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                273.583,
+                222.333,
+                39.333,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Gray",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                320.917,
+                222.333,
+                36,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Send, Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              231.667,
+              271.667,
+              125.333,
+              34
+             ],
+             "enabled": false,
+             "children": [
+              {
+               "role": "image",
+               "label": "Up",
+               "identifier": "arrow.up",
+               "value": null,
+               "frame": [
+                242.333,
+                280.667,
+                12.667,
+                16
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                273.583,
+                278.333,
+                39.333,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Gray",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                320.917,
+                278.333,
+                36,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Send, Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              219.667,
+              327.667,
+              149.333,
+              48
+             ],
+             "enabled": false,
+             "children": [
+              {
+               "role": "image",
+               "label": "Up",
+               "identifier": "arrow.up",
+               "value": null,
+               "frame": [
+                242.333,
+                343.667,
+                12.667,
+                16
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                273.583,
+                341.333,
+                39.333,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Gray",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                320.917,
+                341.333,
+                36,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "button",
+             "label": "Send, Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              219.667,
+              397.667,
+              149.333,
+              48
+             ],
+             "enabled": false,
+             "children": [
+              {
+               "role": "image",
+               "label": "Up",
+               "identifier": "arrow.up",
+               "value": null,
+               "frame": [
+                242.333,
+                413.667,
+                12.667,
+                16
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Send",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                273.583,
+                411.333,
+                39.333,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "staticText",
+               "label": "Gray",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                320.917,
+                411.333,
+                36,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "image",
+             "label": "Up",
+             "identifier": "arrow.up",
+             "value": null,
+             "frame": [
+              242.333,
+              476.667,
+              12.667,
+              16
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Send",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              273.583,
+              474.333,
+              39.333,
+              20.333
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              320.917,
+              474.333,
+              36,
+              20.333
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "checkBox",
+             "label": "Switch",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              211.5,
+              523.667,
+              165.5,
+              31
+             ],
+             "enabled": false,
+             "children": [
+              {
+               "role": "staticText",
+               "label": "Switch",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                211.5,
+                528.833,
+                51.333,
+                20.333
+               ],
+               "enabled": false,
+               "children": []
+              },
+              {
+               "role": "checkBox",
+               "label": null,
+               "identifier": null,
+               "value": "1",
+               "frame": [
+                328,
+                523.667,
+                51,
+                31
+               ],
+               "enabled": false,
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "slider",
+             "label": null,
+             "identifier": null,
+             "value": 0.5,
+             "frame": [
+              211.667,
+              576.667,
+              165.333,
+              31
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": null,
+             "value": "Text",
+             "frame": [
+              211.667,
+              629.667,
+              165.333,
+              34
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Step",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              211.5,
+              691.333,
+              35.333,
+              20.333
+             ],
+             "enabled": false,
+             "children": []
+            },
+            {
+             "role": "slider",
+             "label": "Step",
+             "identifier": null,
+             "value": "1",
+             "frame": [
+              211.5,
+              685.667,
+              165.5,
+              32
+             ],
+             "enabled": false,
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                283,
+                685.667,
+                94,
+                32
+               ],
+               "children": [
+                {
+                 "role": "image",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  283,
+                  685.667,
+                  46.5,
+                  32
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "Step, Decrement",
+                 "identifier": "Decrement",
+                 "value": "1",
+                 "frame": [
+                  283,
+                  685.667,
+                  46.5,
+                  32
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "image",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  329.5,
+                  685.667,
+                  1,
+                  32
+                 ],
+                 "children": [
+                  {
+                   "role": "image",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    329.5,
+                    685.667,
+                    1,
+                    32
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "image",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  330.5,
+                  685.667,
+                  46.5,
+                  32
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "Step, Increment",
+                 "identifier": "Increment",
+                 "value": "1",
+                 "frame": [
+                  330.5,
+                  685.667,
+                  46.5,
+                  32
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
