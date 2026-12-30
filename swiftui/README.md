@@ -150,7 +150,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - A `Table` shows its first column on a phone, as on iOS. The look of its columns and headers on wide screens is a guess.
 - Pinned headers and footers only stay in view when scrolling up and down, not sideways. That a pinned footer never covers its header is a guess.
 - The own preview of a `contextMenu` is a still picture, taken when the menu opens.
-- The bars of scroll views have the size, color and times of our `UIScrollView`. They show while a finger scrolls, not when the app does, and `scrollIndicatorsFlash` does nothing.
+- The bars of scroll views have the size, color and times of our `UIScrollView`. They show while a finger scrolls, not when the app does.
 - The Sign in with Apple button leaves the logo's place empty, because the logo is Apple's.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
 - The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.

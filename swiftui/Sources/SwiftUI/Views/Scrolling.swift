@@ -83,6 +83,10 @@ final class ScrollNode<Content: View>: EvaluatingNode {
         guard let content = child?.singleItem() else { return [] }
         let view = view as! ScrollContainer<Content>
         memory.showsBars = view.showsBars && view.page == nil
+        if memory.flashes != env.scrollFlash {
+            memory.flashes = env.scrollFlash
+            host.scrollBars.flash(host.itemID(id, 0))
+        }
         return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in offset }, setOffset: { [unowned self] in
             guard offset != $0 else { return }
             offset = $0
@@ -330,8 +334,6 @@ extension View {
         }
     }
     // Indicators aren't drawn, so there is nothing to flash.
-    nonisolated public func scrollIndicatorsFlash(onAppear: Bool) -> some View { self }
-    nonisolated public func scrollIndicatorsFlash(trigger value: some Equatable) -> some View { self }
     /// The index at the side of a list isn't drawn.
     nonisolated public func sectionIndexLabel(_ label: Text?) -> some View { self }
     @_disfavoredOverload nonisolated public func sectionIndexLabel(_ label: String?) -> some View { self }
