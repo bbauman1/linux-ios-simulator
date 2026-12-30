@@ -73,3 +73,13 @@ extension Shape {
     nonisolated public func lineIntersection<T: Shape>(_ other: T, eoFill: Bool = false) -> some Shape { _CombinedShape(a: self, b: other) { $0.lineIntersection($1, eoFill: eoFill) } }
     nonisolated public func lineSubtraction<T: Shape>(_ other: T, eoFill: Bool = false) -> some Shape { _CombinedShape(a: self, b: other) { $0.lineSubtraction($1, eoFill: eoFill) } }
 }
+/// Two shapes combined into one.
+public struct _CombinedShape<A: Shape, B: Shape>: Shape {
+    var a: A, b: B
+    let combine: @Sendable (Path, Path) -> Path
+    nonisolated public func path(in rect: CGRect) -> Path { combine(a.path(in: rect), b.path(in: rect)) }
+    nonisolated public var animatableData: AnimatablePair<A.AnimatableData, B.AnimatableData> {
+        get { AnimatablePair(a.animatableData, b.animatableData) }
+        set { (a.animatableData, b.animatableData) = (newValue.first, newValue.second) }
+    }
+}
