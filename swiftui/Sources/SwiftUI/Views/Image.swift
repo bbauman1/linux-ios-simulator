@@ -12,6 +12,7 @@ public struct Image: View, Equatable, Sendable {
     var capInsets: EdgeInsets?
     var isTiled = false
     var renderingMode: TemplateRenderingMode?
+    var symbolMode: SymbolRenderingMode?
     nonisolated public init(systemName: String) { source = .system(systemName) }
     /// Draws all of the symbol, whatever the value.
     nonisolated public init(systemName: String, variableValue: Double?) { source = .system(systemName) }
@@ -44,13 +45,12 @@ extension EnvironmentValues {
     public var symbolRenderingMode: SymbolRenderingMode? { get { self[SymbolModeKey.self] } set { self[SymbolModeKey.self] = newValue } }
 }
 extension View {
-    /// Kept for the app to read. Symbols are drawn in one color for now.
+    /// Symbols in a circle, square or rectangle have two layers. The rest has one, and there are no multicolor symbols.
     nonisolated public func symbolRenderingMode(_ mode: SymbolRenderingMode?) -> some View { environment(\.symbolRenderingMode, mode) }
     nonisolated public func symbolVariant(_ variant: SymbolVariants) -> some View { environment(\.symbolVariants, variant) }
 }
 extension Image {
-    /// Symbols are drawn in one color for now.
-    nonisolated public func symbolRenderingMode(_ mode: SymbolRenderingMode?) -> Image { self }
+    nonisolated public func symbolRenderingMode(_ mode: SymbolRenderingMode?) -> Image { var copy = self; copy.symbolMode = mode; return copy }
     nonisolated public func antialiased(_ isAntialiased: Bool) -> Image { self }
 }
 
@@ -70,7 +70,7 @@ extension Image {
         case .system(let name):
             let request = SymbolRequest(name: env.directed(name), font: font, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2), side = (font.size * 1.2).rounded()
             let metrics = host.symbolMetrics(request) ?? SymbolMetrics(size: CGSize(width: side, height: side), baseline: side / 5)
-            return .init(source: .system(request), drawing: ImageDrawing(tint: renderingMode == .original ? nil : paint), size: metrics.size, baseline: metrics.baseline)
+            return .init(source: .system(request), drawing: ImageDrawing(tint: renderingMode == .original ? nil : paint, layers: env.symbolLayers(symbolMode)), size: metrics.size, baseline: metrics.baseline)
         case .named(let name):
             guard let size = host.imageSize(name) else { return nil }
             return .init(source: .named(name), drawing: ImageDrawing(tint: tint), size: size, baseline: 0)
@@ -103,7 +103,7 @@ extension Image: PrimitiveView {
                     let side = (resolved.size * 1.2 * [0.8, 1, 1.28][request.scale - 1]).rounded()
                     natural = CGSize(width: side, height: side)
                 }
-                content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env)))
+                content = .image(.system(request), ImageDrawing(tint: ForegroundStyle().paint(in: env), layers: env.symbolLayers(image.symbolMode)))
             case .pixels(let pixels, let scale, let label):
                 natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
                 content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,

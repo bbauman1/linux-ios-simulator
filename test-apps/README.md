@@ -23,6 +23,7 @@ Apple's iOS Simulator.
 | 15 | `15-charts-swiftui` | Swift Charts, `-page 0` to `4`: bars, lines, stacked and grouped bars, sectors, areas, a rule with a note, points, sideways scrolling, selection by touch, a grid of colors, months, percent labels. No UIKit pair, because Swift Charts is SwiftUI only. Captured on iOS 18.0 in a US time zone, where March 10, 2024 has 23 hours, so that day's marks are a little narrower |
 | 16 | `16-controls-swiftui` | What the other apps leave out, one `-page` each: `gauges`, `groups` (control groups, color well), `bar`, `bar-single`, `bar-group` and `bar-status` (toolbars at the bottom), `title-menu`, `suggestions` (under a search field). SwiftUI only |
 | 17 | `17-notices-uikit` | `-page banner`: a local notification shown over its own app, after the system's permission question. The system draws the banner, so it is in the picture but not in the accessibility tree. `-page prompt` and `prompt-large`: a line of text above the title in the bar (`navigationItem.prompt`). UIKit only, captured on iOS 18.0 |
+| 18 | `18-details-swiftui` | Small rules measured one by one, one `-page` each: `wrap` and `wrap-widths` (when a last line gets a second word), `shadows`, `symbols` and `symbols-large` (the room symbols take), `palette`, `disabled`, `apple-buttons` (Sign in with Apple), and content under bars: `inset`, `edge-bar`, `edge-hard`, `edge-top` (the last three need iOS 26). SwiftUI only |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
