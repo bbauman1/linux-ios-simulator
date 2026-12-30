@@ -2735,6 +2735,42 @@ static void TestCalendar(NSString *root) {
 #undef OPEN
 }
 
+@interface FadeListener : NSObject <CAAnimationDelegate> @property NSMutableArray *log; @property NSString *name; @end
+@implementation FadeListener
+- (void)animationDidStart:(CAAnimation *)a { [_log addObject:[_name stringByAppendingString:@" start"]]; }
+- (void)animationDidStop:(CAAnimation *)a finished:(BOOL)f { [_log addObject:[_name stringByAppendingString:f ? @" end" : @" cut"]]; }
+@end
+// As measured on iOS 27.2: what is replaced says so with the next frame, and a layer that moves to another parent goes on.
+static void TestReplacedAnimations(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  w.hidden = NO;
+  CALayer *l = [CALayer layer], *other = [CALayer layer];
+  [w.layer addSublayer:l]; [w.layer addSublayer:other];
+  SIMHostAdvance(0.1);
+  NSMutableArray *log = [NSMutableArray new];
+  CABasicAnimation *(^fade)(NSString *) = ^(NSString *name) {
+    FadeListener *f = [FadeListener new]; f.log = log; f.name = name;
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    a.fromValue = @1; a.toValue = @0; a.duration = 0.3; a.delegate = f;
+    return a;
+  };
+  [l addAnimation:fade(@"first") forKey:@"k"];
+  [l addAnimation:fade(@"second") forKey:@"k"];
+  CHECK(!log.count, "%@", log);
+  SIMHostAdvance(0.1);
+  CHECK([[NSSet setWithArray:log] isEqual:([NSSet setWithArray:@[ @"first start", @"first cut", @"second start" ]])], "%@", log);
+  SIMHostAdvance(0.3);
+  CHECK([log.lastObject isEqual:@"second end"], "%@", log);
+  [log removeAllObjects];
+  [l addAnimation:fade(@"moved") forKey:@"k"];
+  [other addSublayer:l];
+  SIMHostAdvance(0.1);
+  CHECK([l.animationKeys isEqual:@[ @"k" ]] && [log isEqual:@[ @"moved start" ]], "%@", log);
+  [l removeFromSuperlayer];
+  SIMHostAdvance(0.1);
+  CHECK(!l.animationKeys.count && [log.lastObject isEqual:@"moved cut"], "%@", log);
+  w.hidden = YES;
+}
 static void TestMotion(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"motion"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -2954,6 +2990,14 @@ static void TestAnimator(void) {
   CHECK(!v.superview && w.superview == root && !done);
   SIMHostAdvance(0.6); CHECK(done == 1);
   CHECK([w snapshotViewAfterScreenUpdates:YES].bounds.size.width == 50);
+  // A snapshot made lower keeps its size with a content mode that says so: here only the red upper half is left.
+  UIView *two = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)], *low = [[UIView alloc] initWithFrame:CGRectMake(0, 20, 40, 20)];
+  two.backgroundColor = UIColor.redColor; low.backgroundColor = UIColor.blueColor; [two addSubview:low];
+  UIView *cut = [two snapshotViewAfterScreenUpdates:YES];
+  cut.clipsToBounds = YES; cut.contentMode = UIViewContentModeTop; cut.frame = CGRectMake(0, 0, 40, 20);
+  UIImage *seen = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 20)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [cut drawViewHierarchyInRect:cut.bounds afterScreenUpdates:YES]; }];
+  int bottom = (int)CGImageGetHeight(seen.CGImage) - 4;
+  CHECK(PixelAt(seen, 20, 4, 0) > 0.8 && PixelAt(seen, 20, bottom, 0) > 0.8 && PixelAt(seen, 20, bottom, 2) < 0.4, "%f %f", PixelAt(seen, 20, bottom, 0), PixelAt(seen, 20, bottom, 2));
 }
 
 @interface Tag : UIView
@@ -3955,6 +3999,19 @@ static void TestAppearing(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(done && !x.view.superview && y.view.superview == box.view);
   LIFE(@"x leaves -", @"y will in", @"y is in", @"x left -", @"y did in");
+  // Measured on iOS 27.2: a container without child controllers that says it itself is the only one who does. If nobody does, UIKit does.
+  LifePage *h = Life(@"h"), *k = Life(@"k"), *kid = Life(@"kid");
+  [k addChildViewController:kid]; [k.view addSubview:kid.view];
+  [h viewWillAppear:NO]; [box.view addSubview:h.view]; [h viewDidAppear:NO]; SIMHostAdvance(0.1);
+  LIFE(@"h will -", @"h did -");
+  [h.view removeFromSuperview]; SIMHostAdvance(0.1);
+  LIFE(@"h leaves -", @"h left -");
+  [k viewWillAppear:NO]; [box.view addSubview:k.view]; [k viewDidAppear:NO]; SIMHostAdvance(0.1);
+  LIFE(@"k will -", @"kid will in", @"k did -", @"kid is in", @"kid did in");
+  [k.view removeFromSuperview]; SIMHostAdvance(0.1); [gLife removeAllObjects];
+  [box.view addSubview:h.view]; SIMHostAdvance(0.1);
+  LIFE(@"h will -", @"h is -", @"h did -");
+  [h.view removeFromSuperview]; SIMHostAdvance(0.1); [gLife removeAllObjects];
   // Trait changes.
   __block int told = 0;
   id r = [box registerForTraitChanges:@[ [UITraitUserInterfaceStyle class] ] withHandler:^(LifePage *me, UITraitCollection *old) { told++; CHECK(me == box && old.userInterfaceStyle != me.traitCollection.userInterfaceStyle); }];
@@ -8230,6 +8287,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
+      TestReplacedAnimations();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
