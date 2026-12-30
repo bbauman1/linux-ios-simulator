@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 279,
-   "branch": "uikit/core",
-   "sha": "323e6db83b1a1768f880777d7d93476b6f139ee1",
-   "title": "Status bar, and fixes from review",
-   "since": 1798610683.7180154
-  },
-  {
    "pr": 280,
    "branch": "frameworks/system-modules",
    "sha": "ea6ef6317550e859d1b27aaf6de5759d3967a6da",
@@ -37,13 +30,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "0ce88ee8",
-  "prs": [
-   279
-  ],
-  "since": 1798611574.3251944,
-  "beat": 1798611760.1543446
- },
- "limit": 1
+ "test": null,
+ "limit": null
 }
