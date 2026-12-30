@@ -247,7 +247,13 @@ extension MPSGraph {
     }) { work($0[0]) }
   }
   private func sum(_ t: MPSGraphTensor, _ a: [Int]?, _ name: String?) -> MPSGraphTensor { one("reductionSum", [t], name, { g, x, _, dy in [g.broadcastLike(dy, x[0])] }) { $0[0].sum(a) } }
-  private func times(_ t: MPSGraphTensor, _ a: [Int]?, _ name: String?) -> MPSGraphTensor { one("reductionProduct", [t], name, { g, x, y, dy in [g.divisionNoNaN(g.multiplication(dy, y, name: nil), x[0], name: nil)] }) { $0[0].folded(a, 1, { $0 * $1 }, 1, &*) } }
+  private func times(_ t: MPSGraphTensor, _ a: [Int]?, _ name: String?) -> MPSGraphTensor { one("reductionProduct", [t], name, { g, x, _, dy in
+      // The product of the others. Where one number is 0, only that one has a slope; with two there is none.
+      let none = g.constant(0, dataType: x[0].dataType), one = g.constant(1, dataType: x[0].dataType), zero = g.equal(x[0], none, name: nil)
+      let count = g.sum(g.select(predicate: zero, trueTensor: one, falseTensor: none, name: nil), a, nil), rest = g.times(g.select(predicate: zero, trueTensor: one, falseTensor: x[0], name: nil), a, nil)
+      let others = g.select(predicate: zero, trueTensor: g.select(predicate: g.equal(count, one, name: nil), trueTensor: rest, falseTensor: none, name: nil), falseTensor: g.select(predicate: g.equal(count, none, name: nil), trueTensor: g.divisionNoNaN(rest, x[0], name: nil), falseTensor: none, name: nil), name: nil)
+      return [g.multiplication(dy, others, name: nil)]
+    }) { $0[0].folded(a, 1, { $0 * $1 }, 1, &*) } }
   private func high(_ t: MPSGraphTensor, _ a: [Int]?, _ name: String?) -> MPSGraphTensor { most("reductionMaximum", t, a, name) { $0.folded(a, -.infinity, { $1 > $0 ? $1 : $0 }, .min, max) } }
   private func low(_ t: MPSGraphTensor, _ a: [Int]?, _ name: String?) -> MPSGraphTensor { most("reductionMinimum", t, a, name) { $0.folded(a, .infinity, { $1 < $0 ? $1 : $0 }, .max, min) } }
   private func highNaN(_ t: MPSGraphTensor, _ a: [Int]?, _ name: String?) -> MPSGraphTensor { most("reductionMaximum", t, a, name) { $0.folded(a, -.infinity, { $1 > $0 || $1.isNaN ? $1 : $0 }, .min, max) } }
