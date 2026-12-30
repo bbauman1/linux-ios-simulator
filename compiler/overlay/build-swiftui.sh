@@ -32,7 +32,7 @@ host=$tmp/host; mkdir "$host"; cp "$root"/uikit-bridge/Sources/SwiftUIHosting/*.
 for f in Drawing TextEngine; do
   sed 's/^import Sim/@_implementationOnly import Sim/; s/private func draw(_ node: RenderNode, _ context: OpaquePointer) {/func draw(_ node: RenderNode, _ context: OpaquePointer) {/' "$root/swiftui/Sources/SimRenderHost/$f.swift" > "$host/$f.swift"
 done
-build _SwiftUI_UIKit "$host" -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers \
+build _SwiftUI_UIKit "$host" -DSIM_OBJC_RUNTIME -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers \
   -Xcc -fmodule-map-file="$RENDERING/include/module.modulemap" -Xcc -fmodule-map-file="$SYMBOLS/include/module.modulemap" \
   -L "$RENDERING/lib" -L "$SYMBOLS/lib" -lsimrender -lsimsymbols -lUIKit
 # SwiftUI brings Foundation, so a file that imports only SwiftUI gets the joined module as well.

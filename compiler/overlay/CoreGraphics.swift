@@ -181,6 +181,7 @@ extension _CGDataProviderMaking where Self: CGDataProvider {
 // MARK: Drawing
 
 extension CGContext {
+  public func flush() {}
   public func saveGState() { CGContextSaveGState(self) }
   public func restoreGState() { CGContextRestoreGState(self) }
   public var ctm: CGAffineTransform { CGContextGetCTM(self) }
@@ -315,6 +316,7 @@ extension _CGGradientMaking where Self: CGGradient {
 
 // MARK: Patterns and layers
 extension CGContext {
+  public func flush() {}
   public func setFillColorSpace(_ space: CGColorSpace) { CGContextSetFillColorSpace(self, space) }
   public func setStrokeColorSpace(_ space: CGColorSpace) { CGContextSetStrokeColorSpace(self, space) }
   public func setFillColor(_ components: UnsafePointer<CGFloat>) { CGContextSetFillColor(self, components) }
