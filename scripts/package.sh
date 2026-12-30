@@ -41,7 +41,8 @@ cp -r viewer/{bin,src,web,package.json,package-lock.json} "$to/viewer/"
 (cd "$to/viewer" && npm ci --omit=dev --no-audit --no-fund --silent)
 cp tapsim LICENSE THIRD_PARTY.md "$to/"; mkdir -p "$to/xcode-build/runtime"; cp -r xcode-build/runtime/umbrella-headers "$to/xcode-build/runtime/"
 mkdir -p "$to/objc-frameworks"; cp -r objc-frameworks/metal "$to/objc-frameworks/"
-cp scripts/{write-toolchain,get-objc-compiler}.sh "$to/scripts/"; cp -r licenses "$to/"
+scripts/get-xcodegen.sh "$sim"; cp -r "$sim/xcodegen" "$to/.sim/"
+cp scripts/{write-toolchain,get-objc-compiler,get-xcodegen}.sh "$to/scripts/"; cp -r licenses "$to/"
 gzip -9c "$(frameworks/scripts/pdfium.sh)/licenses/rust-library.html" > "$to/licenses/pdfium-rust.html.gz"  # 2.6 MB, so not in the repo
 cp /usr/share/doc/libxml2/copyright "$to/licenses/libxml2.txt"  # its headers are in modules/uikit/libxml
 echo "$version" > "$to/VERSION"
