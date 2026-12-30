@@ -461,6 +461,53 @@ private:
     std::mutex lock;
     std::list<Entry> entries;
 };
+// Halves of large images, for turned drawings that are much smaller. Those read pixels from all over the image, which is mostly
+// waiting for memory. iOS does read them from the whole image, so this is only for as long as the image moves.
+class Halves {
+public:
+    // Half, a quarter and so on of the image, where a pixel drawn is `step` of its pixels. Null at rest, or until there is one.
+    sk_sp<SkImage> find(const SkImage *full, const SkMatrix &place, float step) {
+        int shift = 1;
+        while (step >= (float)(4 << (shift - 1)) && shift < 5) shift++;
+        const uint64_t now = frames_begun();
+        {
+            std::lock_guard<std::mutex> hold(lock);
+            auto p = std::find_if(places.begin(), places.end(), [&](const Place &p) { return p.image == full->uniqueID() && p.at == place; });
+            const bool still = g_exact_pictures || (p != places.end() && p->first < now && p->last + 3 >= now);
+            if (p == places.end()) places.push_front({full->uniqueID(), place, now, now}); else p->last = now, places.splice(places.begin(), places, p);
+            if (places.size() > 200) places.pop_back();
+            if (still) return nullptr;
+            auto e = std::find_if(entries.begin(), entries.end(), [&](const Entry &e) { return e.image == full->uniqueID() && e.shift == shift; });
+            if (e == entries.end()) { entries.push_front({full->uniqueID(), shift, now}); return nullptr; }
+            entries.splice(entries.begin(), entries, e);
+            // All strips of a frame draw the same way, so one made in this frame is for the next.
+            if (e->pixels && e->made < now) { g_moved_pictures++; return e->pixels; }
+            if (e->made || e->first == now) return nullptr;
+            e->made = now;
+        }
+        const SkISize size = {std::max(1, full->width() >> shift), std::max(1, full->height() >> shift)};
+        sk_sp<SkImage> made = sk_ref_sp(full);
+        for (int i = 1; i <= shift && made; i++) {
+            const SkISize half = i == shift ? size : SkISize{std::max(1, full->width() >> i), std::max(1, full->height() >> i)};
+            made = scaled_part(made.get(), SkRect::Make(half), SkIRect::MakeSize(half), SkSamplingOptions(SkFilterMode::kLinear), full->isOpaque(), false);
+        }
+        std::lock_guard<std::mutex> hold(lock);
+        size_t bytes = 0;
+        for (auto e = entries.begin(); e != entries.end();) {
+            if (e->image == full->uniqueID() && e->shift == shift) e->pixels = made;
+            if (e->pixels) bytes += (size_t)e->pixels->width() * e->pixels->height() * 4;
+            e = bytes > (size_t)64 << 20 || entries.size() > 100 && std::next(e) == entries.end() ? entries.erase(e) : std::next(e);
+        }
+        return nullptr;
+    }
+
+private:
+    struct Place { uint32_t image; SkMatrix at; uint64_t first, last; };
+    struct Entry { uint32_t image; int shift; uint64_t first, made = 0; sk_sp<SkImage> pixels = nullptr; };
+    std::mutex lock;
+    std::list<Place> places;
+    std::list<Entry> entries;
+};
 // Smaller copies of a large image take long to make, and only smaller drawings need them. Made here they are made once,
 // while several strips of a frame would each start to.
 SkSamplingOptions ready_to_scale(const SkImage *image, const SkRect &d, const SkSamplingOptions &smp) {
@@ -663,6 +710,13 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
                 return;
             }
         }
+    }
+    if (in_pixels && !upright && !m.hasPerspective() && smp == SkSamplingOptions(SkFilterMode::kLinear) && (int64_t)image->width() * image->height() > 1000000 && !canvas->quickReject(r)) {
+        static Halves &halves = *new Halves;
+        const float step = std::min((float)image->width() / r.width(), (float)image->height() / r.height()) / std::max(m.getMaxScale(), 1e-6f);
+        SkMatrix place = m;
+        place.preConcat(SkMatrix::RectToRect(SkRect::Make(image->bounds()), r));
+        if (step >= 2) if (auto half = halves.find(image, place, step)) { canvas->drawImageRect(half.get(), r, smp, &paint); return; }
     }
     const SkSamplingOptions how = in_pixels && upright && !canvas->quickReject(r) ? ready_to_scale(image, m.mapRect(r), smp) : smp;
     canvas->drawImageRect(image, r, how, &paint);

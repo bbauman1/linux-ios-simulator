@@ -144,32 +144,35 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
     /// The path as closed polygons, precise enough for hit testing.
     private var polygons: [[CGPoint]] { polygons(steps: 12) }
     nonisolated private func polygons(steps: Int) -> [[CGPoint]] {
-        var result: [[CGPoint]] = [], current: [CGPoint] = []
+        var result: [[CGPoint]] = []
+        visitPoints(steps: steps) { p, isFirst in if isFirst { result.append([p]) } else { result[result.count - 1].append(p) } }
+        return result
+    }
+    /// The corners of the path's polygons, and for each whether a new polygon starts there.
+    @inline(__always) nonisolated private func visitPoints(steps: Int, _ body: (CGPoint, Bool) -> Void) {
+        var first: CGPoint?, last = CGPoint.zero
+        func add(_ p: CGPoint) { body(p, first == nil); if first == nil { first = p }; last = p }
         func mix(_ a: CGPoint, _ b: CGPoint, _ t: CGFloat) -> CGPoint { CGPoint(x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t) }
         for element in elements {
-            let from = current.last ?? .zero
+            let from = last
             switch element {
-            case .move(let p):
-                if !current.isEmpty { result.append(current) }
-                current = [p]
-            case .line(let p): current.append(p)
+            case .move(let p): first = nil; add(p)
+            case .line(let p): add(p)
             case .quadCurve(let p, let c):
-                for i in 1...8 { let t = CGFloat(i) / 8; current.append(mix(mix(from, c, t), mix(c, p, t), t)) }
+                for i in 1...8 { let t = CGFloat(i) / 8; add(mix(mix(from, c, t), mix(c, p, t), t)) }
             case .curve(let p, let a, let b):
                 for i in 1...steps {
                     let t = CGFloat(i) / CGFloat(steps), ab = mix(a, b, t)
-                    current.append(mix(mix(mix(from, a, t), ab, t), mix(ab, mix(b, p, t), t), t))
+                    add(mix(mix(mix(from, a, t), ab, t), mix(ab, mix(b, p, t), t), t))
                 }
-            case .closeSubpath: if let first = current.first { current.append(first) }
+            case .closeSubpath: if let first { add(first) }
             }
         }
-        if !current.isEmpty { result.append(current) }
-        return result
     }
     public var boundingRect: CGRect {
-        let points = polygons.joined()
-        guard let first = points.first else { return .null }
-        return points.reduce(CGRect(origin: first, size: .zero)) { $0.union(CGRect(origin: $1, size: .zero)) }
+        var box: (left: CGFloat, top: CGFloat, right: CGFloat, bottom: CGFloat) = (.infinity, .infinity, -.infinity, -.infinity)
+        visitPoints(steps: 12) { p, _ in box = (min(box.left, p.x), min(box.top, p.y), max(box.right, p.x), max(box.bottom, p.y)) }
+        return box.left > box.right ? .null : CGRect(x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top)
     }
     public func contains(_ p: CGPoint, eoFill: Bool = false) -> Bool {
         var winding = 0, crossings = 0

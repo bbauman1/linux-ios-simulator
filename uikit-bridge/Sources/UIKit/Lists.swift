@@ -648,3 +648,6 @@ public struct CAFrameRateRange: Hashable, Sendable {
 func _c(_ r: CAFrameRateRange) -> SOF3 { SOF3(a: r.minimum, b: r.maximum, c: r.preferred) }
 func _ns(_ r: RunLoop) -> _P { so_main_run_loop() }
 func _runLoop(_ p: _P) -> RunLoop { .main }
+
+// MARK: Batch updates
+

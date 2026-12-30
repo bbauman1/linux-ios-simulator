@@ -246,7 +246,8 @@ def pointless(queue, run):
     left = still(queue, run)
     if not left: return True
     if run["kind"] != "train": return False
-    if any(set(bad) <= set(left) for bad in failures(queue)): return True
+    # The last suspect of a train that failed may be tested alone, which settles it. See land() for when that isn't needed.
+    if len(left) > 1 and any(set(bad) <= set(left) for bad in failures(queue)): return True
     # When a shorter train lands, two longer ones can be left with the same pull requests. The one that started first goes on.
     return any(other["kind"] == "train" and (other["since"], other["by"]) < (run["since"], run["by"]) and still(queue, other) == left for other in live(queue))
 

@@ -603,7 +603,9 @@ NSUInteger SIMLayoutStamp;
 }
 - (void)simLayoutTree {
   // A layout pass may dirty its own layer again; bound that so a bug can't hang.
-  for (int i = 0; _needsLayout && i < 100; i++) { _needsLayout = NO; _isLayingOut = YES; [self layoutSublayers]; _isLayingOut = NO; }
+  int i = 0;
+  for (; _needsLayout && i < 100; i++) { _needsLayout = NO; _isLayingOut = YES; [self layoutSublayers]; _isLayingOut = NO; }
+  if (i == 100 && getenv("SIM_FRAME_TIMES")) fprintf(stderr, "slow: the layout of %s asks for another one each time\n", object_getClassName(self.delegate ?: self));
   for (CALayer *l in [_subs copy]) [l simLayoutTree];
   [_mask simLayoutTree];  // outside the tree, but laid out and drawn with it
 }
@@ -634,6 +636,7 @@ NSUInteger SIMLayoutStamp;
   if ([d respondsToSelector:@selector(drawLayer:inContext:)]) [d drawLayer:self inContext:c];
 }
 - (void)renderInContext:(CGContextRef)c {
+  [self layoutIfNeeded];  // Apps draw views that were never on screen this way, and rely on their layout.
   [self simDisplayTree];
   SrImage *i = SIMCopyLayerImage(self);
   if (!i) return;
