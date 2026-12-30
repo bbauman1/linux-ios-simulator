@@ -17,6 +17,16 @@ final class Halve: CIImageProcessorKernel {
   }
 }
 
+/// A kernel that runs a Metal filter
+final class Threshold: CIImageProcessorKernel {
+  override class var outputFormat: CIFormat { .RGBAf }
+  override class func formatForInput(at input: Int32) -> CIFormat { .RGBAf }
+  override class func process(with inputs: [any CIImageProcessorInput]?, arguments: [String: Any]?, output: any CIImageProcessorOutput) throws {
+    guard let from = inputs?.first?.metalTexture, let to = output.metalTexture, let commands = output.metalCommandBuffer else { return }
+    MPSImageThresholdBinary(device: commands.device, thresholdValue: 0.5, maximumValue: 0.75, linearGrayColorTransform: nil).encode(commandBuffer: commands, sourceTexture: from, destinationTexture: to)
+  }
+}
+
 /// Four pixels in a row, or any small picture, from 8-bit colors with row 0 on top
 func picture(_ width: Int, _ height: Int, _ color: (Int, Int) -> [UInt8]) -> CGImage {
   var bytes: [UInt8] = []; for y in 0..<height { for x in 0..<width { bytes += color(x, y) } }
@@ -138,7 +148,7 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     let near1 = CIImage(cgImage: picture(1, 1) { _, _ in [200, 100, 50, 255] }), near2 = CIImage(cgImage: picture(1, 1) { _, _ in [202, 101, 50, 255] }), little = value(near1.applyingFilter("CILabDeltaE", parameters: ["inputImage2": near2]))
     check(little > 0.2 && little < 1, "hardly seen: \(little)")
     let halved = try! Halve.apply(withExtent: one.extent, inputs: [one], arguments: ["by": Float(0.5)]); check(abs(value(halved) - 0.5) < 0.001, "a kernel of its own")
-    check(MTLCreateSystemDefaultDevice() == nil && !MPSSupportsMTLDevice(nil), "no graphics processor")
+    let cut = try! Threshold.apply(withExtent: one.extent, inputs: [one], arguments: nil); check(abs(value(cut) - 0.75) < 0.001, "a kernel that runs Metal: \(value(cut))")
     let start = Date(); let big = CIImage(cgImage: picture(1000, 1000) { x, y in [UInt8(x & 255), UInt8(y & 255), 0, 255] }).applyingGaussianBlur(sigma: 8); _ = context.createCGImage(big, from: CGRect(x: 0, y: 0, width: 1000, height: 1000))
     print("1000 x 1000 blurred by 8 in \(Int(Date().timeIntervalSince(start) * 1000)) ms with the picture's own making")
     finish("CoreImage")

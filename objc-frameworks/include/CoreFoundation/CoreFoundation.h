@@ -145,7 +145,8 @@ CF_EXPORT CFAllocatorRef CFAllocatorCreate(CFAllocatorRef a, CFAllocatorContext 
 CF_EXPORT void CFAllocatorGetContext(CFAllocatorRef a, CFAllocatorContext *c);
 
 /// Members must be objects. A CFArray's own `retain` callback is used when it is created. The other callbacks are ignored: collections
-/// release, compare and hash their members as objects.
+/// release, compare and hash their members as objects. Dictionaries without a `retain` callback don't own their keys or values,
+/// and with an `equal` callback other than CFEqual they compare keys by pointer.
 typedef struct {
   CFIndex version; const void *(*retain)(CFAllocatorRef, const void *); void (*release)(CFAllocatorRef, const void *);
   CFStringRef (*copyDescription)(const void *); Boolean (*equal)(const void *, const void *);
