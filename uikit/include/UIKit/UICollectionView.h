@@ -34,12 +34,51 @@ UIKIT_EXTERN const CGSize UICollectionViewFlowLayoutAutomaticSize;
 + (instancetype)layoutAttributesForDecorationViewOfKind:(NSString *)kind withIndexPath:(NSIndexPath *)indexPath;
 @end
 
+/// What a layout has to work out again.
+@interface UICollectionViewLayoutInvalidationContext : NSObject
+@property(nonatomic, readonly) BOOL invalidateEverything, invalidateDataSourceCounts;
+- (void)invalidateItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
+- (void)invalidateSupplementaryElementsOfKind:(NSString *)kind atIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
+- (void)invalidateDecorationElementsOfKind:(NSString *)kind atIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
+@property(nullable, nonatomic, readonly) NSArray<NSIndexPath *> *invalidatedItemIndexPaths;
+@property(nullable, nonatomic, readonly) NSDictionary<NSString *, NSArray<NSIndexPath *> *> *invalidatedSupplementaryIndexPaths, *invalidatedDecorationIndexPaths;
+@property(nonatomic) CGPoint contentOffsetAdjustment;
+@property(nonatomic) CGSize contentSizeAdjustment;
+/// While an item is dragged: where it was and where it would go.
+@property(nullable, nonatomic, readonly) NSArray<NSIndexPath *> *previousIndexPathsForInteractivelyMovingItems, *targetIndexPathsForInteractivelyMovingItems;
+@property(nonatomic, readonly) CGPoint interactiveMovementTarget;
+@end
+@interface UICollectionViewFlowLayoutInvalidationContext : UICollectionViewLayoutInvalidationContext
+@property(nonatomic) BOOL invalidateFlowLayoutDelegateMetrics, invalidateFlowLayoutAttributes;
+@end
+
+typedef NS_ENUM(NSInteger, UICollectionUpdateAction) { UICollectionUpdateActionInsert, UICollectionUpdateActionDelete, UICollectionUpdateActionReload, UICollectionUpdateActionMove, UICollectionUpdateActionNone };
+/// One change in a batch. For a whole section the item is NSNotFound.
+@interface UICollectionViewUpdateItem : NSObject
+@property(nullable, nonatomic, readonly) NSIndexPath *indexPathBeforeUpdate, *indexPathAfterUpdate;
+@property(nonatomic, readonly) UICollectionUpdateAction updateAction;
+@end
+
 /// Subclass this for a custom layout.
 @interface UICollectionViewLayout : NSObject
 @property(nullable, nonatomic, readonly, weak) UICollectionView *collectionView;
 @property(class, nonatomic, readonly) Class layoutAttributesClass;
 @property(nonatomic, readonly) CGSize collectionViewContentSize;
 - (void)invalidateLayout;
+@property(class, nonatomic, readonly) Class invalidationContextClass;
+- (void)invalidateLayoutWithContext:(UICollectionViewLayoutInvalidationContext *)context;
+- (UICollectionViewLayoutInvalidationContext *)invalidationContextForBoundsChange:(CGRect)newBounds;
+- (UICollectionViewLayoutInvalidationContext *)invalidationContextForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)preferred withOriginalAttributes:(UICollectionViewLayoutAttributes *)original;
+/// Around the changes of a batch.
+- (void)prepareForCollectionViewUpdates:(NSArray<UICollectionViewUpdateItem *> *)updateItems;
+- (void)finalizeCollectionViewUpdates;
+- (nullable UICollectionViewLayoutAttributes *)initialLayoutAttributesForAppearingSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
+- (nullable UICollectionViewLayoutAttributes *)finalLayoutAttributesForDisappearingSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
+/// For an item being dragged.
+- (NSIndexPath *)targetIndexPathForInteractivelyMovingItem:(NSIndexPath *)previousIndexPath withPosition:(CGPoint)position;
+- (UICollectionViewLayoutAttributes *)layoutAttributesForInteractivelyMovingItemAtIndexPath:(NSIndexPath *)indexPath withTargetPosition:(CGPoint)position;
+@property(nonatomic, readonly) BOOL flipsHorizontallyInOppositeLayoutDirection;
+- (CGPoint)targetContentOffsetForProposedContentOffset:(CGPoint)proposed;
 - (void)prepareLayout;
 - (nullable NSArray<UICollectionViewLayoutAttributes *> *)layoutAttributesForElementsInRect:(CGRect)rect;
 - (nullable UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)indexPath;
@@ -128,6 +167,14 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 @optional
 - (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)collectionView;
 - (UICollectionReusableView *)collectionView:(UICollectionView *)collectionView viewForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
+- (BOOL)collectionView:(UICollectionView *)collectionView canMoveItemAtIndexPath:(NSIndexPath *)indexPath;
+- (void)collectionView:(UICollectionView *)collectionView moveItemAtIndexPath:(NSIndexPath *)from toIndexPath:(NSIndexPath *)to;
+@end
+/// Hears about items a screen before they are shown.
+@protocol UICollectionViewDataSourcePrefetching <NSObject>
+- (void)collectionView:(UICollectionView *)collectionView prefetchItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
+@optional
+- (void)collectionView:(UICollectionView *)collectionView cancelPrefetchingForItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
 @end
 @protocol UICollectionViewDelegate <UIScrollViewDelegate>
 @optional
@@ -144,6 +191,16 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 - (void)collectionView:(UICollectionView *)collectionView willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionCommitAnimating>)animator;
 - (void)collectionView:(UICollectionView *)collectionView didDeselectItemAtIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath;
+- (void)collectionView:(UICollectionView *)collectionView willDisplaySupplementaryView:(UICollectionReusableView *)view forElementKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
+- (void)collectionView:(UICollectionView *)collectionView didEndDisplayingSupplementaryView:(UICollectionReusableView *)view forElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
+/// A tap, unlike a selection made while editing.
+- (BOOL)collectionView:(UICollectionView *)collectionView canPerformPrimaryActionForItemAtIndexPath:(NSIndexPath *)indexPath;
+- (void)collectionView:(UICollectionView *)collectionView performPrimaryActionForItemAtIndexPath:(NSIndexPath *)indexPath;
+- (BOOL)collectionView:(UICollectionView *)collectionView canEditItemAtIndexPath:(NSIndexPath *)indexPath;
+- (CGPoint)collectionView:(UICollectionView *)collectionView targetContentOffsetForProposedContentOffset:(CGPoint)proposed;
+/// Where a dragged item may go. The second is the older one.
+- (NSIndexPath *)collectionView:(UICollectionView *)collectionView targetIndexPathForMoveOfItemFromOriginalIndexPath:(NSIndexPath *)original atCurrentIndexPath:(NSIndexPath *)current toProposedIndexPath:(NSIndexPath *)proposed;
+- (NSIndexPath *)collectionView:(UICollectionView *)collectionView targetIndexPathForMoveFromItemAtIndexPath:(NSIndexPath *)current toProposedIndexPath:(NSIndexPath *)proposed;
 - (void)collectionView:(UICollectionView *)collectionView didEndDisplayingCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath;
 @end
 @protocol UICollectionViewDelegateFlowLayout <UICollectionViewDelegate>
@@ -156,13 +213,26 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 - (CGSize)collectionView:(UICollectionView *)collectionView layout:(UICollectionViewLayout *)layout referenceSizeForFooterInSection:(NSInteger)section;
 @end
 
+typedef NS_ENUM(NSInteger, UICollectionViewSelfSizingInvalidation) { UICollectionViewSelfSizingInvalidationDisabled, UICollectionViewSelfSizingInvalidationEnabled, UICollectionViewSelfSizingInvalidationEnabledIncludingConstraints };
 @interface UICollectionView : UIScrollView
 - (instancetype)initWithFrame:(CGRect)frame collectionViewLayout:(UICollectionViewLayout *)layout NS_DESIGNATED_INITIALIZER;
 @property(nonatomic, strong) UICollectionViewLayout *collectionViewLayout;
 @property(nullable, nonatomic, weak) id<UICollectionViewDataSource> dataSource;
 @property(nullable, nonatomic, weak) id<UICollectionViewDelegate> delegate;
 @property(nullable, nonatomic, strong) UIView *backgroundView;
-@property(nonatomic) BOOL allowsSelection, allowsMultipleSelection;
+@property(nonatomic) BOOL allowsSelection, allowsMultipleSelection, allowsSelectionDuringEditing, allowsMultipleSelectionDuringEditing;
+@property(nonatomic, getter=isEditing) BOOL editing;
+@property(nullable, nonatomic, weak) id<UICollectionViewDataSourcePrefetching> prefetchDataSource;
+@property(nonatomic, getter=isPrefetchingEnabled) BOOL prefetchingEnabled;
+/// Kept, but without effect here.
+@property(nonatomic) UICollectionViewSelfSizingInvalidation selfSizingInvalidation;
+@property(nonatomic) BOOL selectionFollowsFocus, allowsFocus, allowsFocusDuringEditing, remembersLastFocusedIndexPath;
+@property(nonatomic, readonly) BOOL hasUncommittedUpdates;
+/// Drags an item to another place, usually from a long press. The data source hears once, at the end.
+- (BOOL)beginInteractiveMovementForItemAtIndexPath:(NSIndexPath *)indexPath;
+- (void)updateInteractiveMovementTargetPosition:(CGPoint)position;
+- (void)endInteractiveMovement;
+- (void)cancelInteractiveMovement;
 @property(nonatomic, readonly) NSInteger numberOfSections;
 @property(nullable, nonatomic, readonly) NSArray<NSIndexPath *> *indexPathsForSelectedItems;
 @property(nonatomic, readonly) NSArray<__kindof UICollectionViewCell *> *visibleCells;
@@ -178,6 +248,9 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 - (__kindof UICollectionReusableView *)dequeueConfiguredReusableSupplementaryViewWithRegistration:(UICollectionViewSupplementaryRegistration *)registration forIndexPath:(NSIndexPath *)indexPath;
 - (nullable UICollectionViewCell *)cellForItemAtIndexPath:(NSIndexPath *)indexPath;
 - (nullable UICollectionReusableView *)supplementaryViewForElementKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
+- (NSArray<UICollectionReusableView *> *)visibleSupplementaryViewsOfKind:(NSString *)kind;
+- (NSArray<NSIndexPath *> *)indexPathsForVisibleSupplementaryElementsOfKind:(NSString *)kind;
+- (nullable UICollectionViewLayoutAttributes *)layoutAttributesForSupplementaryElementOfKind:(NSString *)kind atIndexPath:(NSIndexPath *)indexPath;
 - (nullable NSIndexPath *)indexPathForCell:(UICollectionViewCell *)cell;
 - (nullable NSIndexPath *)indexPathForItemAtPoint:(CGPoint)point;
 - (nullable UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)indexPath;
@@ -194,6 +267,7 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 - (void)insertSections:(NSIndexSet *)sections;
 - (void)deleteSections:(NSIndexSet *)sections;
 - (void)reloadSections:(NSIndexSet *)sections;
+- (void)moveSection:(NSInteger)section toSection:(NSInteger)newSection;
 - (void)insertItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
 - (void)deleteItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
 - (void)reloadItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths;
@@ -207,5 +281,7 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 @property(null_resettable, nonatomic, strong) UICollectionView *collectionView;
 @property(nonatomic, readonly) UICollectionViewLayout *collectionViewLayout;
 @property(nonatomic) BOOL clearsSelectionOnViewWillAppear;
+/// Holding an item drags it, when the data source can move items.
+@property(nonatomic) BOOL installsStandardGestureForInteractiveMovement;
 @end
 NS_ASSUME_NONNULL_END

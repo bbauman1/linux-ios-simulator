@@ -18,6 +18,14 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
   NSMutableArray<NSValue *> *_groups;  // x and width of each group
 }
 @end
+@interface UICollectionViewLayoutInvalidationContext ()
+@property(nonatomic) BOOL simEverything, simCounts;
+@property(nonatomic, copy) NSArray<NSIndexPath *> *simFrom, *simTo;
+@property(nonatomic) CGPoint simPoint;
+@end
+@interface UICollectionViewUpdateItem ()
++ (instancetype)simItem:(UICollectionUpdateAction)action from:(NSIndexPath *)before to:(NSIndexPath *)after;
+@end
 @interface UICollectionViewLayout ()
 - (void)simAttach:(UICollectionView *)view;
 - (void)simPrepare;
@@ -40,6 +48,9 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 - (void)simToggleAt:(NSIndexPath *)path;  // opens or closes a branch
 @end
 @interface UICollectionViewListCell ()
+- (void)simEditingChanged;
+@end
+@interface UICollectionViewListCell ()
 - (void)simShowLevel:(NSInteger)level open:(BOOL)open;
 @property(nonatomic, readonly) BOOL simTapToggles;
 - (void)simToggle;
@@ -47,6 +58,9 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 @interface UICollectionView ()
 - (void)simCell:(UICollectionViewCell *)cell touch:(UITouchPhase)phase;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
+- (void)simOpenActionsOf:(UIView *)cell;
+/// The item shown at a place, which differs while one is dragged.
+- (NSIndexPath *)simItemAt:(NSIndexPath *)place;
 - (CGFloat)simSidewaysOffset:(NSInteger)section;
 /// Takes the data source's new content. The blocks give each old item's and section's new place.
 - (void)simChangeItems:(NSIndexPath * (^)(NSIndexPath *))items sections:(NSInteger (^)(NSInteger))sections animated:(BOOL)animated completion:(void (^)(BOOL))done;

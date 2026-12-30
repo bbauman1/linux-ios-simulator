@@ -12,6 +12,7 @@
 
 static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "inside"
 
+@protocol SIMBoxedValue - (BOOL)simIsBoxedValue; @end
 @implementation UIControl { NSMutableArray<SIMControlTarget *> *_targets; UITouch *_touch; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) { _targets = [NSMutableArray new]; _enabled = YES; }
@@ -26,6 +27,9 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
 - (void)simStateChanged { [self setNeedsLayout]; }
 
 - (void)addTarget:(id)t action:(SEL)a forControlEvents:(UIControlEvents)e {
+  // `self` in the closure that makes a `let` property is a Swift function, not the object. Controls hold targets weakly, so on
+  // iOS that value is gone by the time of a tap, and the action goes up the responder chain. Many apps rely on it.
+  if ([t respondsToSelector:@selector(simIsBoxedValue)]) t = nil;
   for (SIMControlTarget *x in _targets)
     if (!x.action && x.target == t && x.toResponderChain == !t && sel_isEqual(x.selector, a)) { x.events |= e; return; }
   SIMControlTarget *x = [SIMControlTarget new];
@@ -44,6 +48,18 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   x.action = a; x.events = e;
   [_targets addObject:x];
 }
+- (void)simRemove:(BOOL (^)(UIAction *))is events:(UIControlEvents)e {
+  for (SIMControlTarget *x in [_targets copy]) if (x.action && is(x.action)) { x.events &= ~e; if (!x.events) [_targets removeObject:x]; }
+}
+- (void)removeAction:(UIAction *)a forControlEvents:(UIControlEvents)e { [self simRemove:^BOOL(UIAction *x) { return x == a || [x.identifier isEqual:a.identifier]; } events:e]; }
+- (void)removeActionForIdentifier:(NSString *)i forControlEvents:(UIControlEvents)e { [self simRemove:^BOOL(UIAction *x) { return [x.identifier isEqual:i]; } events:e]; }
+- (void)sendAction:(UIAction *)a { [a simPerformFrom:self]; }
+- (void)enumerateEventHandlers:(void (NS_NOESCAPE ^)(UIAction *, id, SEL, UIControlEvents, BOOL *))each {
+  BOOL stop = NO;
+  for (SIMControlTarget *x in [_targets copy]) { each(x.action, x.target, x.selector, x.events, &stop); if (stop) return; }
+}
+- (UIControlEvents)allControlEvents { UIControlEvents e = 0; for (SIMControlTarget *x in _targets) e |= x.events; return e; }
+- (void)performPrimaryAction { [self sendActionsForControlEvents:UIControlEventPrimaryActionTriggered]; }
 - (NSSet *)allTargets {
   NSMutableSet *s = [NSMutableSet new];
   for (SIMControlTarget *x in _targets) if (!x.action) [s addObject:x.target ?: (id)[NSNull null]];

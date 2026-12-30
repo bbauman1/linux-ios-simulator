@@ -4,8 +4,10 @@ import Testing
 @MainActor func host(_ width: CGFloat = 300, _ height: CGFloat = 200, _ view: some View) -> ViewHost {
     ViewHost(size: CGSize(width: width, height: height), textEngine: BlockText(), rootView: view)
 }
-@MainActor func phone(_ view: some View) -> ViewHost {
-    ViewHost(size: CGSize(width: 402, height: 874), safeAreaInsets: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0), rootView: view)
+@MainActor func phone(_ view: some View, ios: Int = 18) -> ViewHost {
+    var environment = EnvironmentValues()
+    environment.systemVersion = ios
+    return ViewHost(size: CGSize(width: 402, height: 874), safeAreaInsets: EdgeInsets(top: 62, leading: 0, bottom: 34, trailing: 0), environment: environment, rootView: view)
 }
 /// Every character is 10 wide and every line 20 high with its baseline at 15, so expected
 /// frames can be worked out by hand.

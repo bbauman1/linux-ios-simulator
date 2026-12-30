@@ -45,6 +45,8 @@ const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
         set(SR_EDGE_ANTIALIASING, {1});
         set(SR_MATERIAL, Values(sizeof(SrMaterial) / sizeof(double), 0));
         set(SR_GLASS_TINT, kClear);
+        set(SR_GLASS_BOTTOM_RADIUS, {-1});
+        set(SR_GLASS_ARROW, {0, 0, 0});
         for (int p : {SR_GRADIENT_COLORS, SR_GRADIENT_LOCATIONS, SR_LINE_DASH_PATTERN}) (*d)[p] = {0, {}};
         return d;
     }();
@@ -283,6 +285,7 @@ struct Renderer {
         paint.setColor4f(sk(c));
         canvas->drawPath(ring.detach(), paint);
     }
+    bool turns() const { return canvas->getSurface() && canvas->getLocalToDeviceAs3x3().isSimilarity(); }
     void draw_backdrop(const Presentation &p, float alpha) {
         if (auto &v = p.get(SR_MATERIAL); v != defaults()[SR_MATERIAL].value) {
             SrMaterial m;
@@ -325,7 +328,11 @@ struct Renderer {
         Glass *g = nullptr;
         for (auto &x : groups) if (x.style == s && x.alpha == alpha) g = &x;
         if (!g) { groups.push_back({s, alpha, {}, {}}); g = &groups.back(); }
-        g->shapes.push_back({r, (float)p.num(SR_CORNER_RADIUS) * scale});
+        const float radius = (float)p.num(SR_CORNER_RADIUS) * scale, low = (float)p.num(SR_GLASS_BOTTOM_RADIUS) * scale;
+        g->shapes.push_back({r, radius, low < 0 ? radius : low});
+        if (auto &a = p.get(SR_GLASS_ARROW); a[0] > 0 && a[2] > 0) {
+            g->shapes.push_back(glass_arrow(r, (int)a[0], m.mapPoint({(float)a[1], (float)a[1]}), (float)a[2], scale));
+        }
     }
     void collect_glass(std::vector<Glass> &groups, const SrLayer *l, const Presentation &p, const SkMatrix &m, float spacing) {
         for (auto &c : l->children) {
@@ -438,7 +445,7 @@ struct Renderer {
             set_blend(paint, blend);
             sk_sp<SkImageFilter> f;
             if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
-            if (blur > 0) f = SkImageFilters::Blur((float)blur, (float)blur, f);
+            if (blur > 0) f = soft_blur((float)blur, turns(), f);
             paint.setImageFilter(std::move(f));
             SkRect b = extent(l, p);
             // Skia takes a blender of its own kind to change everything it can reach.
@@ -465,7 +472,7 @@ struct Renderer {
                 shadow = false;
             } else {
                 SkPaint paint;
-                paint.setImageFilter(SkImageFilters::DropShadow((float)o[0], (float)o[1], sigma, sigma, sk(c), SkColorSpace::MakeSRGB(), nullptr));
+                paint.setImageFilter(soft_shadow({(float)o[0], (float)o[1]}, sigma, sk(c), turns()));
                 SkRect b = extent(l, p);
                 canvas->saveLayer(&b, &paint);
             }

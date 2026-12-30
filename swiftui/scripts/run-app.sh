@@ -2,6 +2,7 @@
 # Builds a SwiftUI test app from its unmodified sources and plays its flow.json.
 # usage: SIMRENDER_DIR=<engine> SIMSYMBOLS_DIR=<icons> scripts/run-app.sh <app folder> <output folder> [light|dark] [iphone17|iphone16]
 # CONFIGURATION=release builds with optimization, and SIM_FRAME_TIMES=200 times frames of scrolling instead of playing the script.
+# With SIM_RECORD=60 SIM_ANIMATION_TIMES=1 it plays the script and times the frames of each animation.
 set -euo pipefail
 app=$(realpath "$1"); mkdir -p "$2"; out=$(realpath "$2"); scheme=${3:-light}; device=${4:-iphone17}
 : "${SIMRENDER_DIR:?folder with the include/ and lib/ of the rendering engine}" "${SIMSYMBOLS_DIR:?folder with the include/ and lib/ of the icon library}"

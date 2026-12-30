@@ -64,6 +64,10 @@ final class RenderTextEngine: TextEngine {
             attributes.baseline_offset = Double(run.baselineOffset)
             attributes.underline = run.underline ? 1 : 0
             attributes.strikethrough = run.strikethrough ? 1 : 0
+            if let image = run.image {
+                sr_text_append_attachment(string, SrRect(CGRect(x: 0, y: image.baseline - image.size.height - run.baselineOffset, width: image.size.width, height: image.size.height)), nil)
+                continue
+            }
             run.string.withCString { sr_text_append(string, $0, run.string.utf8.count, &attributes) }
         }
         var style = sr_paragraph_style_default()
@@ -124,8 +128,15 @@ final class RenderTextEngine: TextEngine {
         defer { sr_release(UnsafeMutableRawPointer(layout)) }
         return Int(sr_text_layout_index_at(layout, SrPoint(x: Double(point.x), y: Double(point.y))))
     }
-    func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer) {
+    /// `drawImage` gets the images inside the text, with their places.
+    func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, drawImage: (ResolvedText.InlineImage, CGRect) -> Void) {
         let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, height: size.height))
+        var place = 0
+        for run in text.runs {
+            var rect = SrRect()
+            if let image = run.image, sr_text_layout_rects(layout, SrRange(location: Int64(place), length: 1), &rect, 1) > 0 { drawImage(image, CGRect(rect)) }
+            place += run.string.utf16.count
+        }
         sr_context_draw_text(context, layout, SrPoint(x: 0, y: 0))
         sr_release(UnsafeMutableRawPointer(layout))
     }
@@ -141,6 +152,8 @@ extension Paint {
         switch self {
         case .color(let c), .material(_, let c): return SrColor(c)
         case .linear(let s, _, _), .radial(let s, _, _, _), .angular(let s, _, _, _): return s.first.map { SrColor($0.color) } ?? SrColor()
+        case .mesh(let mesh): return SrColor(mesh.firstColor)
+        case .shader(_, let opacity): return SrColor(r: 0, g: 0, b: 0, a: opacity)  // drawn only in shapes
         }
     }
 }

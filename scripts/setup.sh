@@ -95,7 +95,7 @@ uikit() {
 
 # Compiled Swift modules only work with the compiler that made them, so it comes first.
 part swift scripts/fetch-swift.py swift_toolchain
-part renderer rendering renderer & a=$!
+part renderer "rendering objc-frameworks/metal" renderer & a=$!
 part icons symbols icons & b=$!
 part viewer "viewer/package.json viewer/package-lock.json" viewer & c=$!
 part objc-runtime uikit/scripts/setup-runtime.sh objc_runtime & d=$!
