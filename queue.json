@@ -86,7 +86,9 @@
    "sha": "fdbec391f4e65cbdb8fd3362122396f66c9c5ae9",
    "title": "Large light glass takes on bright parts of the page along its rim",
    "body": "In light mode, large Liquid Glass on iOS 27.2 is bright along its rim where the page further in is bright, even when a dark stripe lies right behind the rim. Ours showed the dark stripe there.\n\n- The glass now reads its wide blur bent inwards along the rim, as far as the bevel bends the sharp picture, and adds up to 0.4 of the difference where that is brighter. Where it is darker, nothing changes. Under a tint it counts only as far as the tint lets the glass through. Dark glass, menus and small glass stay as they were.\n- On the pages with a large panel over stripes, the pixels that changed were 15.7 to 23.0 levels away from Apple's on average and are now 10.0 to 13.5. The glass probe's mean error goes from 2.13 to 2.12.\n- One page got slightly worse: along the upper rim of large glass over a page of two flat colors, 0.7% of the screen, 8.3 to 9.3 levels.\n- No measurable change in the time a frame takes.\n- New test: `glass_rim`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
-   "since": 1798670094.678155
+   "since": 1798670094.678155,
+   "ok": "fdbec391f4e65cbdb8fd3362122396f66c9c5ae9",
+   "on": "f87546c02b67a03e76851879d380382173136028"
   },
   {
    "pr": 1000049,
@@ -122,8 +124,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798670766.0271976,
-  "beat": 1798670766.0271976
+  "since": 1798670768.737656,
+  "beat": 1798670768.737656
  },
  "limit": 8,
  "runs": [
@@ -144,18 +146,6 @@
    ],
    "since": 1798669872.8992157,
    "beat": 1798670635.603796
-  },
-  {
-   "by": "dae3006e",
-   "kind": "check",
-   "prs": [
-    1000048
-   ],
-   "shas": [
-    "fdbec391f4e65cbdb8fd3362122396f66c9c5ae9"
-   ],
-   "since": 1798670100.9540286,
-   "beat": 1798670748.5944383
   },
   {
    "by": "c9ac5bcf",
