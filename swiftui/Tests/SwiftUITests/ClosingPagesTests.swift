@@ -46,4 +46,15 @@ import Testing
         host.tap(host.control(label: "Home"))
         #expect(host.labels.contains("Both"))
     }
+
+    private struct LinkLook: ButtonStyle { func makeBody(configuration: Configuration) -> some View { NavigationLink {} label: { configuration.label } } }
+    private struct Borrowed: View {
+        @State var taps = 0
+        var body: some View { NavigationStack { List { Button("Row") { taps += 1 }.buttonStyle(LinkLook()); Text("Taps \(taps)") } } }
+    }
+    @Test func aButtonWithTheLookOfALink() {
+        let host = phone(Borrowed())
+        host.tap(host.control(label: "Row"))
+        #expect(host.labels.contains("Taps 1"))
+    }
 }

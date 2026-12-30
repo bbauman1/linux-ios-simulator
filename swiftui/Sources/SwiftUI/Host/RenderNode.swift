@@ -303,7 +303,7 @@ struct DrawingStep {
             switch one.role {
             case "button", "link", "radioButton":
                 // Only a row's button has its texts as elements of their own.
-                one.children = inRow ? forTests(one.children, inRow: true) : []
+                one.children = inRow ? forTests(withoutButtons(one.children), inRow: true) : []
                 return one
             case "switch" where one.children.isEmpty:
                 // The row and the switch in it are both switches.
@@ -336,6 +336,10 @@ struct DrawingStep {
             result.insert(contentsOf: bars, at: 0)
         }
         return result
+    }
+    /// A button in the label of another is no element of its own, only what it shows is.
+    private static func withoutButtons(_ all: [Self]) -> [Self] {
+        all.flatMap { ["button", "link"].contains($0.role) ? withoutButtons($0.children) : [$0] }
     }
     /// Something else takes the touches on it.
     mutating func cover() {

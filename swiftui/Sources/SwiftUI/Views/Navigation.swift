@@ -640,6 +640,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @Environment(\.pickInList) private var pickInList
     @Environment(\.rowBadge) private var rowBadge
     @Environment(\.navigationLinkIndicatorVisibility) private var arrow
+    @Environment(\.isInButton) private var isInButton
     public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination()))) }
     public init(destination: Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination))) }
     public init(destination: Destination, isActive: Binding<Bool>, @ViewBuilder label: () -> Label) { self.init(destination: destination, label: label); self.isActive = isActive }
@@ -662,22 +663,26 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     }
     private func current(_ target: NavigationEntry.Target) -> NavigationEntry.Target { if case .view(let view) = target { latest.open(view) } else { target } }
     @ViewBuilder private var button: some View {
-        let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { _ = navigator?.push(current(target), nil) } } label: {
-            if isInList {
-                // The badge can be on the link or on what is in it.
-                ChildrenReader(label) { children in
-                    HStack {
-                        ForEach(children) { $0 }
-                        Spacer()
-                        if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
-                        if arrow != .hidden { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
-                    }
-                }
-                .contentShape(Rectangle())
-            } else { label }
+        // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
+        if isInButton { row } else {
+            let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { _ = navigator?.push(current(target), nil) } } label: { row }
+                .disabled(target == nil || navigator == nil && pickInList == nil)
+            if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true } } else { button }
         }
-        .disabled(target == nil || navigator == nil && pickInList == nil)
-        if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true } } else { button }
+    }
+    @ViewBuilder private var row: some View {
+        if isInList {
+            // The badge can be on the link or on what is in it.
+            ChildrenReader(label) { children in
+                HStack {
+                    ForEach(children) { $0 }
+                    Spacer()
+                    if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
+                    if arrow != .hidden { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
+                }
+            }
+            .contentShape(Rectangle())
+        } else { label }
     }
 }
 extension NavigationLink where Label == Text {
