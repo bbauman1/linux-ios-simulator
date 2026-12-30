@@ -1,0 +1,2 @@
+# Tables and lists that everybody edits. scripts/merge.py sets up how they are merged; without it git merges them as usual.
+*.md merge=lists

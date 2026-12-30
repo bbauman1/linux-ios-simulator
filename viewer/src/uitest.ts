@@ -21,7 +21,7 @@ const requests = {
   launch: { input: z.object({ command: z.array(z.string()).min(1), environment: strings.default({}) }),
     run: (sim: Simulator, i: any) => sim.launch(i.command, i.environment).then(() => sim.state) },
   terminate: { input: z.object({}), run: (sim: Simulator) => sim.terminate() },
-  state: { input: z.object({}), run: async (sim: Simulator) => ({ ...sim.state, output: sim.logs.slice(-20).map((l) => l.text) }) },
+  state: { input: z.object({ lines: z.number().int().min(1).max(2000).default(20) }), run: async (sim: Simulator, i: any) => ({ ...sim.state, output: sim.logs.slice(-i.lines).map((l) => l.text) }) },
   /** The elements, after waiting up to `settle` ms for the app to come to rest. */
   tree: { input: z.object({ settle: z.number().min(0).max(60_000).default(0) }), run: async (sim: Simulator, i: any) => {
     const settled = !i.settle || await sim.settle(i.settle);

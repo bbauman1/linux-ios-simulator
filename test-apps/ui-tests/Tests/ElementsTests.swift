@@ -19,7 +19,7 @@ final class ElementsTests: XCTestCase {
     func testItems() {
         let app = open("Items")
         show("items", app)
-        app.staticTexts["Item 1"].firstMatch.swipeLeft()
+        app.cells.firstMatch.swipeLeft()
         show("items-swiped", app)
         app.swipeUp()
         app.swipeUp()

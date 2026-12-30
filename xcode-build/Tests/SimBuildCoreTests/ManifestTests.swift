@@ -52,8 +52,8 @@ import Testing
         let package = Package(name: "P", targets: [
           .target(name: "Mac", exclude: ["Shaders"], plugins: [.plugin(name: "Shade")]), .plugin(name: "Shade", capability: .buildTool())])
         """, ["Sources/Mac/Shaders/Lit.metal": "#include <metal_stdlib>\n#include \"Lit.h\"\n", "Sources/Mac/Shaders/Lit.h": "#define LIT 1\n",
-              "Plugins/Shade/plugin.swift": "import PackagePlugin\n"])
-        #expect(plan.contains("Shaders/Lit.metal"))
+              "Tests/MacTests/Other.metal": "#include <metal_stdlib>\n", "Plugins/Shade/plugin.swift": "import PackagePlugin\n"])
+        #expect(plan.contains("Shaders/Lit.metal") && !plan.contains("Other.metal"))
     }
 
     @Test func aTargetCanBeTheWholePackage() throws {
