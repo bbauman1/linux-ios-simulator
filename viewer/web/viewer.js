@@ -251,7 +251,7 @@ function setStatus(text, bad = false) {
 
 function showState(next) {
   state = next;
-  const { device, app, status, exit, dark, recording } = state;
+  const { device, app, status, exit, dark, away, recording } = state;
   $("app-name").textContent = app?.name ?? "Simulator";
   document.title = app?.name ?? "Simulator";
   $("device-name").textContent = `${device.name}, ${device.width} × ${device.height}`;
@@ -263,6 +263,8 @@ function showState(next) {
   $("device").style.setProperty("--w", device.width);
   $("device").style.setProperty("--h", device.height);
   $("device").style.setProperty("--corner", device.cornerRadius);
+  $("away").hidden = !away || status !== "running";
+  $("home").disabled = away || status !== "running";
   $("stopped").hidden = status !== "exited";
   $("stop-reason").textContent = exit ? `It ${exit}. See the output for details.` : "";
   for (const id of ["inspect", "appearance", "rotate", "simulate", "screenshot"]) $(id).disabled = status !== "running";
@@ -284,7 +286,7 @@ function touch(phase, event) {
 }
 
 screen.addEventListener("pointerdown", (event) => {
-  if (event.button !== 0 || state?.status !== "running") return;
+  if (event.button !== 0 || state?.status !== "running" || state.away) return;
   if (inspecting) {
     select(elementAt(toPoints(event)));
     return;
@@ -317,7 +319,7 @@ function endWheel() {
 }
 screen.addEventListener("wheel", (event) => {
   event.preventDefault();
-  if (inspecting || touching.size || state?.status !== "running") return;
+  if (inspecting || touching.size || state?.status !== "running" || state.away) return;
   const { width, height } = state.device;
   const unit = event.deltaMode === 1 ? 16 : 1;
   const outside = (x, y) => x < 0 || y < 0 || x >= width || y >= height;
@@ -506,6 +508,8 @@ $("inspect").addEventListener("click", () => {
   if (!inspecting) select(null);
 });
 $("appearance").addEventListener("click", () => attempt("set_appearance", { style: state.dark ? "light" : "dark" }));
+$("home").addEventListener("click", () => attempt("background"));
+$("return").addEventListener("click", () => attempt("foreground"));
 $("rotate").addEventListener("click", () => {
   const { width, height } = state.device.screen ?? state.device;
   attempt("rotate", { orientation: width > height ? "portrait" : "landscape" });

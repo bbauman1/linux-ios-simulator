@@ -60,6 +60,7 @@ extern void SIMWhenFreshAnimationsStart(void (^clock)(double later));
 - (void)simSet:(SrLayerProperty)p color:(CGColorRef _Nullable)c;
 - (double)simNumber:(SrLayerProperty)p;
 - (void)simLayoutTree;
+@property(nonatomic, readonly) BOOL simIsLayingOut;  // in its own `layoutSublayers`
 - (void)simDisplayTree;
 @end
 
@@ -70,6 +71,9 @@ extern void SIMWhenFreshAnimationsStart(void (^clock)(double later));
 @end
 @interface CABasicAnimation ()
 @property(nonatomic, strong, nullable) id simModelPath;
+@end
+@interface CAKeyframeAnimation ()
+@property(nonatomic) int simPart;  // which number of its points it moves; -1: all
 @end
 @interface CASpringAnimation ()
 - (double)simDamping;
