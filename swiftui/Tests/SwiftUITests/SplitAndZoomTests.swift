@@ -32,7 +32,7 @@ import Testing
     }
     /// The older form has columns too where the window is wide, unless the app asks for a stack.
     @Test func olderNavigationHasColumnsInAWideWindow() {
-        func pad(_ view: some View) -> ViewHost { phone(view.environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular), size: CGSize(width: 834, height: 1210)) }
+        func pad(_ view: some View) -> ViewHost { host(834, 1210, view.environment(\.horizontalSizeClass, .regular).environment(\.verticalSizeClass, .regular)) }
         let list = List(1..<3) { i in NavigationLink("Folder \(i)") { Text("Inside \(i)") } }.navigationTitle("Folders")
         let two = pad(NavigationView { list; Text("Choose") })
         #expect(two.labels.contains("Choose") && !two.labels.contains("Folder 1"))
@@ -41,7 +41,7 @@ import Testing
         #expect(two.labels.contains("Inside 2") && !two.labels.contains("Choose"))
         // One view leaves the last column empty, with the button at the top.
         let one = pad(NavigationView { list })
-        #expect(!one.labels.contains("Folder 1") && one.control(label: "Toggle Sidebar").frame.minY < 100)
+        #expect(!one.labels.contains("Folder 1") && (one.control(label: "Toggle Sidebar")?.frame[1] ?? 999) < 100)
         #expect(pad(NavigationView { list; Text("Choose") }.navigationViewStyle(.stack)).labels.contains("Folder 1"))
         #expect(phone(NavigationView { list; Text("Choose") }).labels.contains("Folder 1"))
     }
