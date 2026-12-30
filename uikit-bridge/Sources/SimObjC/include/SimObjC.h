@@ -175,6 +175,7 @@ extern const int so_selector_count;
 void so_launch_with(void *delegate, void (*launched)(void));
 int so_application_main(int argc, char *_Nullable *_Nonnull argv, const char *_Nullable principal, const char *_Nullable delegate);
 // The app's run loop and the simulator's side
-void so_each_frame(void (*frame)(void));
+/// `busy` says whether something moves that comes to an end. Who waits for the app to settle waits for that.
+void so_each_frame(void (*frame)(void), bool (*busy)(void));
 void so_host_device(double width, double height, double scale, double top, double bottom);
 #pragma clang assume_nonnull end

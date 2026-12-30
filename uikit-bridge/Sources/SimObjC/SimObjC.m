@@ -411,13 +411,13 @@ void so_begin_pdf(void *data, void (*done)(void *data, const void *bytes, long l
 
 #pragma mark Host
 
-@interface SOFrameClient : NSObject <SIMFrameClient> { @public void (*frame)(void); }
+@interface SOFrameClient : NSObject <SIMFrameClient> { @public void (*frame)(void); bool (*busy)(void); }
 @end
 @implementation SOFrameClient
 - (BOOL)simFrameAtTime:(NSTimeInterval)now { frame(); return YES; }
-- (BOOL)simNeverSettles { return YES; }  // it runs for good, and is not a reason to wait
+- (BOOL)simNeverSettles { return !busy(); }  // it runs for good, and is not a reason to wait by itself
 @end
-void so_each_frame(void (*f)(void)) { SOFrameClient *c = [SOFrameClient new]; c->frame = f; SIMAddFrameClient(c); }
+void so_each_frame(void (*f)(void), bool (*busy)(void)) { SOFrameClient *c = [SOFrameClient new]; c->frame = f; c->busy = busy; SIMAddFrameClient(c); }
 void so_host_device(double w, double h, double s, double top, double bottom) { SIMHostSetDevice((SIMDevice){w, h, s, {top, 0, bottom, 0}}); }
 @protocol SOSafeArea - (void)simSafeAreaChanged; @end
 void so_safe_area_changed(void *view) { [(id<SOSafeArea>)view simSafeAreaChanged]; }

@@ -31,7 +31,7 @@ import Foundation
     private var afterLayout: [() -> Void] = []
     private var events: [LifecycleEvent] = []
     private var preferenceObservers: [ObjectIdentifier: WeakObserver] = [:]
-    private struct WeakObserver { weak var node: Node?; let check: () -> Void }
+    private struct WeakObserver { weak var node: Node?; let isEarly: Bool, check: () -> Void }
     private var pendingAnimation: Animation?
     /// Drawings since the last `render()` that came before a change with another animation.
     private var steps: [DrawingStep] = []
@@ -231,8 +231,9 @@ import Foundation
         events.append(LifecycleEvent(node: node, id: node.id, kind: kind, action: action))
         requestUpdate()
     }
-    func observePreferences(_ node: Node, _ check: @escaping () -> Void) {
-        preferenceObservers[ObjectIdentifier(node)] = WeakObserver(node: node, check: check)
+    /// Early ones are looked at before `onAppear` and the like, whose animations then don't take in what follows from them.
+    func observePreferences(_ node: Node, isEarly: Bool, _ check: @escaping () -> Void) {
+        preferenceObservers[ObjectIdentifier(node)] = WeakObserver(node: node, isEarly: isEarly, check: check)
     }
     /// How often what sets a preference has changed, come or gone. Who looks a preference up in a large tree does so again only then.
     private var preferenceVersions: [ObjectIdentifier: Int] = [:], orderVersion = 0
@@ -287,6 +288,10 @@ import Foundation
         for _ in 0..<32 {
             updateDirtyNodes()
             if needsLayout { layout() }
+            (isActing, mergesPlainChanges) = (true, true)
+            for observer in preferenceObservers.values where observer.isEarly && observer.node?.isMounted == true { observer.check() }
+            (isActing, mergesPlainChanges) = (false, false)
+            if !dirty.isEmpty { continue }
             runAfterLayout()
             (isActing, mergesPlainChanges) = (true, true)
             for observer in preferenceObservers.values where observer.node?.isMounted == true { observer.check() }

@@ -172,6 +172,10 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: Frames
 
+    /// When the animations of the last change end that isn't one of a loop, and whether a loop has changed something since
+    private var end = 0.0, loops = false
+    var _isBusy: Bool { isMade && window != nil && (host.isAdvancing || host.needsUpdate && !loops || now() < end) }
+
     func _frame(at time: Double) {
         guard !isRendering, bounds.width > 0 || sizesContent, isMade || window != nil else { return }
         isRendering = true
@@ -183,6 +187,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
             needsRender = false
             let before = intrinsicContentSize, tree = host.render(at: time)
             animator.update(tree, animation: host.animation, at: time)
+            if host.isOnlyLooping { loops = true } else { (loops, end) = (false, animator.end) }
             showElements()
             if sizesContent, before != intrinsicContentSize { invalidateIntrinsicContentSize(); superview?.setNeedsLayout() }
             onIdealSize?(probe.ideal)

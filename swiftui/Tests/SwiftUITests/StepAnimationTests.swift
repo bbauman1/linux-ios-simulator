@@ -65,6 +65,21 @@ import Testing
         host.render()
         #expect(!host.isOnlyLooping)
     }
+    @Test func colorSchemesFillTheWindowAtOnce() {
+        struct Page: View {
+            @State var moves = false
+            var body: some View { Color.red.frame(width: 50, height: moves ? 10 : 20).preferredColorScheme(.dark).onAppear { withAnimation(.linear(duration: 1).repeatForever()) { moves = true } } }
+        }
+        let host = phone(Page()), animator = Animator()
+        animator.update(host.render(at: 0), animation: host.animation, at: 0)
+        func backdrops(_ node: RenderNode) -> [Double] {
+            var own: [Double] = []
+            if case .shape(_, .color(let color), _) = node.content, node.frame.size == host.size, color.opacity == 1, node.opacity == 1 { own = [Double(color.red)] }
+            return own + node.children.flatMap(backdrops)
+        }
+        #expect(backdrops(animator.frame(at: 0.3)) == [0])
+        #expect(animator.isAnimating)
+    }
     @Test func changesInOnAppearAnimate() {
         struct Letter: View {
             @State var isGone = false

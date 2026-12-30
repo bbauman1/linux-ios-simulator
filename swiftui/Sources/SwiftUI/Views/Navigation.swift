@@ -503,7 +503,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         child = reconcile(child, apart { (view as! PreferenceReporter<Content, K>).content as any View }, env)
-        host.observePreferences(self) { [unowned self] in
+        host.observePreferences(self, isEarly: K.self is any WindowPreferenceKey.Type) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
             checkedVersion = version
@@ -853,7 +853,7 @@ struct PresentationRoot<Content: View>: View {
         .observePreference(KeyboardBarKey.self) { editing?.bar.set($0, transaction: .current) }
         .environment(\.editMode, $editMode)
         .observePreference(PreferredSchemeKey.self) { preferredScheme = $0 }
-        .background { if preferredScheme != nil { Color.systemBackground.ignoresSafeArea() } }
+        .modifyItems { [fills = preferredScheme != nil] in WindowColorItem($0, id: $1, env: $2, fills: fills) }
         .environment(\.colorScheme, preferredScheme ?? scheme)
     }
 }
@@ -888,6 +888,17 @@ private struct PresentationView: View {
                 if let anchor = item.anchor { item.content.modifyItems { FloatingItem($0, id: $1, env: $2, anchor: anchor) }.avoidsKeyboard() }
             }
         }
+    }
+}
+/// Fills the window behind the view, however small that is.
+private final class WindowColorItem: UnaryItem {
+    let color: Paint?
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, fills: Bool) { color = fills ? AnyShapeStyle(Color.systemBackground).paint(in: env) : nil; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        guard let color else { return super.render(in: rect, p, context) }
+        var back = RenderNode(id: -id, frame: context.container.offsetBy(dx: -context.origin.x, dy: -context.origin.y))
+        back.content = .shape(Path(back.bounds), color, ShapeDrawing())
+        return [back] + super.render(in: rect, p, context)
     }
 }
 /// Shrinks the screen behind a sheet into a card on black.
