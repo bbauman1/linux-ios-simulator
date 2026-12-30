@@ -3,7 +3,7 @@
   {
    "pr": 435,
    "branch": "metal/measured",
-   "sha": "cbbaf6e7ca3864475444071e8aecdf9400091a53",
+   "sha": "83dbd3e8f35ee3f3ebe25c1cf54794f213147466",
    "title": "Metal: run Memola and ImmersiveMap, texture sets, faster shaders with derivatives",
    "since": 1798647590.9887338
   },
