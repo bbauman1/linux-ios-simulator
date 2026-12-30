@@ -1,0 +1,1267 @@
+{
+ "role": "application",
+ "label": "PadUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  1210,
+  834
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    1210,
+    834
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      1210,
+      834
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        1210,
+        834
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          1210,
+          834
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "List",
+           "value": null,
+           "frame": [
+            0,
+            32,
+            1210,
+            54
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "List",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              590.5,
+              43.5,
+              29,
+              21
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Add",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              1160,
+              36,
+              36,
+              36
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            1210,
+            834
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              1210,
+              834
+             ],
+             "children": [
+              {
+               "role": "scrollView",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                1210,
+                834
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  1210,
+                  834
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    1210,
+                    126
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  1210,
+                  834
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "scrollView",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  20,
+                  86,
+                  1170,
+                  935.5
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": "",
+                   "frame": [
+                    20,
+                    141.5,
+                    1170,
+                    73.5
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      141.5,
+                      1170,
+                      73.5
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        141.5,
+                        1170,
+                        73.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Row 1.1",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      157,
+                      55.5,
+                      20.5
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "The first line of this row",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      181.5,
+                      160.5,
+                      18
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      214,
+                      1130,
+                      1
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "chevron",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      1159.5,
+                      171,
+                      10.5,
+                      14
+                     ],
+                     "enabled": false,
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": "",
+                   "frame": [
+                    20,
+                    215,
+                    1170,
+                    73.5
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      215,
+                      1170,
+                      73.5
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        215,
+                        1170,
+                        73.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Row 1.2",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      230.5,
+                      58,
+                      20.5
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "The first line of this row",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      255,
+                      160.5,
+                      18
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      287.5,
+                      1130,
+                      1
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "chevron",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      1159.5,
+                      244.5,
+                      10.5,
+                      14
+                     ],
+                     "enabled": false,
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": "",
+                   "frame": [
+                    20,
+                    288.5,
+                    1170,
+                    73.5
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      288.5,
+                      1170,
+                      73.5
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        288.5,
+                        1170,
+                        73.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Row 1.3",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      304,
+                      58.5,
+                      20.5
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "The first line of this row",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      328.5,
+                      160.5,
+                      18
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      361,
+                      1170,
+                      1
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "chevron",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      1159.5,
+                      318,
+                      10.5,
+                      14
+                     ],
+                     "enabled": false,
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": "",
+                   "frame": [
+                    20,
+                    417.5,
+                    1170,
+                    73.5
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      417.5,
+                      1170,
+                      73.5
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        417.5,
+                        1170,
+                        73.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Row 2.1",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      433,
+                      58,
+                      20.5
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "The first line of this row",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      457.5,
+                      160.5,
+                      18
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      490,
+                      1130,
+                      1
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "chevron",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      1159.5,
+                      447,
+                      10.5,
+                      14
+                     ],
+                     "enabled": false,
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": "",
+                   "frame": [
+                    20,
+                    491,
+                    1170,
+                    73.5
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      491,
+                      1170,
+                      73.5
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        491,
+                        1170,
+                        73.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Row 2.2",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      506.5,
+                      60.5,
+                      20.5
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "The first line of this row",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      531,
+                      160.5,
+                      18
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      563.5,
+                      1130,
+                      1
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "chevron",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      1159.5,
+                      520.5,
+                      10.5,
+                      14
+                     ],
+                     "enabled": false,
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": "",
+                   "frame": [
+                    20,
+                    564.5,
+                    1170,
+                    73.5
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      564.5,
+                      1170,
+                      73.5
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        564.5,
+                        1170,
+                        73.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Row 2.3",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      580,
+                      61,
+                      20.5
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "The first line of this row",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      604.5,
+                      160.5,
+                      18
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      637,
+                      1130,
+                      1
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "chevron",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      1159.5,
+                      594,
+                      10.5,
+                      14
+                     ],
+                     "enabled": false,
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": "",
+                   "frame": [
+                    20,
+                    638,
+                    1170,
+                    73.5
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      638,
+                      1170,
+                      73.5
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        638,
+                        1170,
+                        73.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Row 2.4",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      653.5,
+                      61,
+                      20.5
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "The first line of this row",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      678,
+                      160.5,
+                      18
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      710.5,
+                      1130,
+                      1
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "chevron",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      1159.5,
+                      667.5,
+                      10.5,
+                      14
+                     ],
+                     "enabled": false,
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": "",
+                   "frame": [
+                    20,
+                    711.5,
+                    1170,
+                    73.5
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      711.5,
+                      1170,
+                      73.5
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        711.5,
+                        1170,
+                        73.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Row 2.5",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      727,
+                      61,
+                      20.5
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "The first line of this row",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      751.5,
+                      160.5,
+                      18
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      784,
+                      1130,
+                      1
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "chevron",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      1159.5,
+                      741,
+                      10.5,
+                      14
+                     ],
+                     "enabled": false,
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": "",
+                   "frame": [
+                    20,
+                    785,
+                    1170,
+                    73.5
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      20,
+                      785,
+                      1170,
+                      73.5
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        20,
+                        785,
+                        1170,
+                        73.5
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "Row 2.6",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      800.5,
+                      61,
+                      20.5
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "staticText",
+                     "label": "The first line of this row",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      825,
+                      160.5,
+                      18
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      40,
+                      857.5,
+                      1130,
+                      1
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "button",
+                     "label": "chevron",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      1159.5,
+                      814.5,
+                      10.5,
+                      14
+                     ],
+                     "enabled": false,
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "Section 1",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  20,
+                  86,
+                  1170,
+                  55.5
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "heading",
+                 "label": "Section 2",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  20,
+                  379.5,
+                  1170,
+                  38
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "staticText",
+                 "label": "list: 1210 x 834 at 0, 0, safe 86 0 20 0, margins 20 20, readable 157 896, regular x regular",
+                 "identifier": "metrics-list",
+                 "value": null,
+                 "frame": [
+                  0,
+                  800.5,
+                  1210,
+                  13.5
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 2 pages",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  1177,
+                  86,
+                  30,
+                  716
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    1204,
+                    89,
+                    3,
+                    568.5
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  32,
+                  801,
+                  1146,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    35,
+                    828,
+                    1140,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 2 pages",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  1177,
+                  86,
+                  30,
+                  716
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    1204,
+                    89,
+                    3,
+                    568.5
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  32,
+                  801,
+                  1146,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    35,
+                    828,
+                    1140,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": "Toolbar",
+           "identifier": "Toolbar",
+           "value": null,
+           "frame": [
+            0,
+            0,
+            1210,
+            834
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              1210,
+              834
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    1210,
+    834
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      1210,
+      834
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        1210,
+        834
+       ],
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
