@@ -38,7 +38,7 @@
   {
    "pr": 437,
    "branch": "swiftui/merge",
-   "sha": "b549593435f8c23c083e8ff4259426c0d47c7bf0",
+   "sha": "056d3d6dda12952d239b70f4b7b90c4d7b023bf4",
    "title": "Show scroll bars, join glass, limit text formatting, and more names",
    "since": 1798643614.7498574
   },
