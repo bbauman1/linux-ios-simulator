@@ -26,8 +26,9 @@ def difference(mine, theirs):
     counts = off.histogram()
     return sum(counts[17:]) / sum(counts) * 100
 
-def test(app, scheme):
-    folder, out = root / "test-apps" / app, sim / "test" / app
+def test(app, scheme, sideways=False):
+    folder, out = root / "test-apps" / app, sim / "test" / (app + "-landscape" * sideways)
+    flow = folder / ("flow-landscape.json" if sideways else "flow.json")
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     build = [sim / "build/simbuild/release/simbuild", "build", folder, "--toolchain", sim / "toolchain.json", "-o", sim / "apps" / f"test-{app}"]
@@ -40,9 +41,9 @@ def test(app, scheme):
         error = next((l for l in errors if re.search(r":\d+:\d+: ", l)), (errors or lines or ["no output"])[0])
         return "does not build", re.sub(r"^.*?error: ", "", error)[:110]
     build[1] = "run"
-    names = json.loads((folder / "flow.json").read_text()).get("devices") or ["ios18"]
+    names = json.loads(flow.read_text()).get("devices") or ["ios18"]
     device, ios, reference = DEVICES["ios18" if "ios18" in names else names[0]]
-    play = [root / "viewer/bin/simview", "play", folder / "flow.json", "--out", out, "--device", device, "--ios", ios, *(["--dark"] if scheme == "dark" else []),
+    play = [root / "viewer/bin/simview", "play", flow, "--out", out, "--device", device, "--ios", ios, *(["--dark"] if scheme == "dark" else []), *(["--landscape"] if sideways else []),
             "--", *build, "--data", "{home}/data", "--"]
     try:
         result = subprocess.run(play, capture_output=True, text=True, timeout=300)
@@ -50,7 +51,7 @@ def test(app, scheme):
         return "stops", "The script did not finish in 5 minutes"
     (out / "play.log").write_text(result.stdout + result.stderr)
     if result.returncode: return "stops", (result.stderr.strip().splitlines() or ["no output"])[0][:160]
-    shots = {p.stem: difference(out / p.name, p) for p in sorted((folder / reference).glob(f"*-{scheme}.png")) if (out / p.name).exists()}
+    shots = {p.stem: difference(out / p.name, p) for p in sorted((folder / (reference + "-landscape" * sideways)).glob(f"*-{scheme}.png")) if (out / p.name).exists()}
     if not shots: return "runs", "No Apple screenshots to compare with"
     worst = max(shots, key=shots.get)
     return "works", f"{statistics.median(shots.values()):.1f}% of pixels differ in the middle one of {len(shots)} shots, {shots[worst]:.1f}% in the worst ({worst})"
@@ -58,15 +59,17 @@ def test(app, scheme):
 parser = argparse.ArgumentParser(prog="./tapsim test")
 parser.add_argument("apps", nargs="*")
 parser.add_argument("--dark", action="store_true")
+parser.add_argument("--landscape", action="store_true", help="on its side, for the apps with a flow-landscape.json")
 parser.add_argument("--write", action="store_true")
 options = parser.parse_args()
-every = sorted(p.parent.name for p in (root / "test-apps").glob("*/flow.json"))
+every = sorted(p.parent.name for p in (root / "test-apps").glob("*/flow-landscape.json" if options.landscape else "*/flow.json"))
+if options.landscape and options.write: sys.exit("STATUS.md is about devices held upright")
 apps = [pathlib.Path(a).name for a in options.apps] or every
 if unknown := set(apps) - set(every): sys.exit(f"Not a test app: {', '.join(sorted(unknown))}. Choose from {', '.join(every)}")
 
 results = {}
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
-    jobs = {pool.submit(test, app, "dark" if options.dark else "light"): app for app in apps}
+    jobs = {pool.submit(test, app, "dark" if options.dark else "light", options.landscape): app for app in apps}
     for job in concurrent.futures.as_completed(jobs):
         results[jobs[job]] = job.result()
         print(f"{jobs[job]}: {results[jobs[job]][0]}. {results[jobs[job]][1]}", flush=True)

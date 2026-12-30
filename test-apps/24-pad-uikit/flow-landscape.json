@@ -1,7 +1,7 @@
 {
   "devices": ["ipad18", "ipad27"],
   "scenarios": [
-    {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tap": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
+    {"args": ["-page", "split"], "steps": [{"shot": "split"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "split-sidebar"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"tap": "Sent"}, {"wait": 1.2}, {"shot": "split-picked"}]},
     {"args": ["-page", "split-overlay"], "steps": [{"shot": "overlay"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "overlay-sidebar"}]},
     {"args": ["-page", "split-displace"], "steps": [{"shot": "displace"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "displace-sidebar"}]},
     {"args": ["-page", "split-classic"], "steps": [{"shot": "classic"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "classic-sidebar"}]},

@@ -207,6 +207,8 @@ export class Simulator extends EventEmitter<Events> {
     await this.request("turn", { ...geometry(device), byApp }, REQUEST_TIMEOUT, () => this.#update({ device }));
   }
 
+  /** Whether the device lies on its side when the app starts, even for an app that also runs upright. */
+  startsSideways = false;
   #wantedTurn: boolean | undefined;
   #turnForApp(landscape: boolean): void {
     this.turn(landscape, true).catch((error: Error) => this.#log("simulator", error.message));
@@ -342,7 +344,7 @@ export class Simulator extends EventEmitter<Events> {
       if (message.protocol !== PROTOCOL_VERSION) {
         throw new Error(`the app uses link protocol ${message.protocol}, this server uses ${PROTOCOL_VERSION}`);
       }
-      const sideways = isPad(this.#upright) ? message.landscapePad : message.landscapePhone;
+      const sideways = this.startsSideways || (isPad(this.#upright) ? message.landscapePad : message.landscapePhone);
       const device = sideways === true ? turned(this.#upright) : this.#upright;
       this.#update({ app: { name: String(message.name), bundleId: String(message.bundleId) }, device });
       socket.write(encodeMessage({ type: "configure", ...geometry(device), dark: this.state.dark }));

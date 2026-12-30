@@ -42,6 +42,7 @@ Options:
   --device <id>      ${Object.keys(devices).join(", ")}
   --out <folder>     Where play saves its results
   --dark             Start in dark mode
+  --landscape        With play: start with the device on its side
   --rtl              With play: run the app from right to left, with the script mirrored
   --ios <version>    Whose look to use: 18 (default), or 27 with Liquid Glass
   --port <n>         Port for the API and viewer (default: any free one)
@@ -74,6 +75,7 @@ async function main(): Promise<void> {
       device: { type: "string", default: "iphone-17" },
       dark: { type: "boolean", default: false },
       rtl: { type: "boolean", default: false },
+      landscape: { type: "boolean", default: false },
       ios: { type: "string", default: "18" },
       port: { type: "string", default: "0" },
       out: { type: "string" },
@@ -162,7 +164,7 @@ async function main(): Promise<void> {
   if (command === "play") {
     const [flow] = rest;
     if (!flow || !options.out || !app.length) throw new Error("Usage: simview play <flow.json> --out <folder> -- <app>");
-    const failures = await play(flow, options.out, app, chosenDevice(), options.dark, look, options.rtl);
+    const failures = await play(flow, options.out, app, chosenDevice(), options.dark, look, options.rtl, options.landscape);
     for (const failure of failures) console.error(failure);
     process.exit(failures.length ? 1 : 0);
   }

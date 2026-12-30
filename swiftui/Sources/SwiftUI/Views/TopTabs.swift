@@ -76,15 +76,15 @@ struct TopTabs<Pages: View>: View {
     private func row(_ offset: Int) -> some View {
         Button { select(offset) } label: {
             HStack(spacing: 12) {
-                TopTabLabel(content: labels[offset].label, part: .icon).frame(width: 28).foregroundStyle(offset == current ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()))
+                TopTabLabel(content: labels[offset].label, part: .icon).accessibilityHidden(true).frame(width: 28).foregroundStyle(offset == current ? AnyShapeStyle(Color.primary) : AnyShapeStyle(TintShapeStyle()))
                 TopTabLabel(content: labels[offset].label, part: .title)
                 Spacer(minLength: 0)
-                labels[offset].badge?.foregroundStyle(Color.secondary)
+                labels[offset].badge?.foregroundStyle(Color.secondary).accessibilityHidden(true)
             }
             .padding(.horizontal, 12).frame(height: 44).contentShape(Rectangle())
             .background { if offset == current { RoundedRectangle(cornerRadius: 10).fill(Color.secondaryFill) } }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.plain).accessibilityValue(labels[offset].badge ?? Text(verbatim: ""))
     }
 }
 /// One half of a tab's label.
