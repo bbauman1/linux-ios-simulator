@@ -12,13 +12,13 @@ open class MPSNNOptimizerDescriptor: NSObject {
   public convenience init(learningRate: Float, gradientRescale: Float, regularizationType: MPSNNRegularizationType, regularizationScale: Float) { self.init(learningRate: learningRate, gradientRescale: gradientRescale, applyGradientClipping: false, gradientClipMax: 0, gradientClipMin: 0, regularizationType: regularizationType, regularizationScale: regularizationScale) }
 }
 
-/// Numbers in a vector, matrix or buffer, by index
+/// Numbers in a vector, matrix or buffer, by index. It holds on to the buffer, since an app may let go of it before the commands run.
 struct Line: @unchecked Sendable {
-  let start: UnsafeMutableRawPointer, type: MPSDataType, rows: Int, columns: Int, rowBytes: Int
-  init(_ v: MPSVector) { start = v.data.contents() + v.offset; type = v.dataType; rows = v.vectors; columns = v.length; rowBytes = v.vectorBytes }
-  init(_ m: MPSMatrix) { start = m.data.contents() + m.offset; type = m.dataType; rows = m.rows; columns = m.columns; rowBytes = m.rowBytes }
+  let keep: any MTLBuffer, start: UnsafeMutableRawPointer, type: MPSDataType, rows: Int, columns: Int, rowBytes: Int
+  init(_ v: MPSVector) { keep = v.data; start = v.data.contents() + v.offset; type = v.dataType; rows = v.vectors; columns = v.length; rowBytes = v.vectorBytes }
+  init(_ m: MPSMatrix) { keep = m.data; start = m.data.contents() + m.offset; type = m.dataType; rows = m.rows; columns = m.columns; rowBytes = m.rowBytes }
   init(_ b: any MTLBuffer, _ n: Int) { self.init(b, 0, n) }
-  init(_ b: any MTLBuffer, _ offset: Int, _ n: Int) { start = b.contents() + offset; type = .float32; rows = 1; columns = n; rowBytes = n * 4 }
+  init(_ b: any MTLBuffer, _ offset: Int, _ n: Int) { keep = b; start = b.contents() + offset; type = .float32; rows = 1; columns = n; rowBytes = n * 4 }
   subscript(_ r: Int, _ c: Int) -> Float {
     get { let p = start + r * rowBytes + c * type.bytes; return type == .float16 ? Float(p.load(as: Float16.self)) : p.load(as: Float.self) }
     nonmutating set { let p = start + r * rowBytes + c * type.bytes; if type == .float16 { p.storeBytes(of: Float16(newValue), as: Float16.self) } else { p.storeBytes(of: newValue, as: Float.self) } }

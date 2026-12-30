@@ -35,8 +35,8 @@ open class MPSCNNConvolutionWeightsAndBiasesState: MPSState {
   override public required init(resources: [any MTLResource]?) { super.init(resources: resources) }
   /// What a layer's weights are when the buffer runs
   convenience init(_ b: any MTLCommandBuffer, _ box: WeightBox, _ d: MPSCNNConvolutionDescriptor) {
-    self.init(device: b.device, cnnConvolutionDescriptor: d); nonisolated(unsafe) let to = floats(weights), side = floats(biases!)
-    _simRun(b) { let w = box.now; for i in w.kernel.indices { to[i] = w.kernel[i] }; for i in 0..<side.count { side[i] = w.bias?[i] ?? 0 } }
+    self.init(device: b.device, cnnConvolutionDescriptor: d); nonisolated(unsafe) let me = self // which keeps the buffers until they are used
+    _simRun(b) { let to = floats(me.weights), side = floats(me.biases!); let w = box.now; for i in w.kernel.indices { to[i] = w.kernel[i] }; for i in 0..<side.count { side[i] = w.bias?[i] ?? 0 } }
   }
   func load(into box: WeightBox, _ d: MPSCNNConvolutionDescriptor) {
     let p = (weights.contents() + weightsOffset).assumingMemoryBound(to: Float.self); box.now = Weights(p, biases.map { ($0.contents() + biasesOffset).assumingMemoryBound(to: Float.self) }, d)
@@ -49,7 +49,7 @@ open class MPSCNNNormalizationGammaAndBetaState: MPSState {
   public convenience init(gamma: any MTLBuffer, beta: any MTLBuffer) { self.init(resources: [gamma, beta]) }
   override public required init(resources: [any MTLResource]?) { super.init(resources: resources) }
   open class func temporaryState(with b: any MTLCommandBuffer, numberOfFeatureChannels n: Int) -> Self { let s = Self(resources: [fresh(b.device, n), fresh(b.device, n)]); s.isTemporary = true; return s }
-  func load(_ b: any MTLCommandBuffer, _ box: NormalBox) { nonisolated(unsafe) let g = floats(gamma), s = floats(beta); _simRun(b) { box.gamma = Array(g.prefix(box.gamma.count)); box.beta = Array(s.prefix(box.beta.count)) } }
+  func load(_ b: any MTLCommandBuffer, _ box: NormalBox) { nonisolated(unsafe) let me = self; _simRun(b) { let g = floats(me.gamma), s = floats(me.beta); box.gamma = Array(g.prefix(box.gamma.count)); box.beta = Array(s.prefix(box.beta.count)) } }
 }
 open class MPSCNNNormalizationMeanAndVarianceState: MPSState {
   open var mean: any MTLBuffer { all[0] as! any MTLBuffer }
@@ -57,7 +57,7 @@ open class MPSCNNNormalizationMeanAndVarianceState: MPSState {
   public convenience init(mean: any MTLBuffer, variance: any MTLBuffer) { self.init(resources: [mean, variance]) }
   override public required init(resources: [any MTLResource]?) { super.init(resources: resources) }
   open class func temporaryState(with b: any MTLCommandBuffer, numberOfFeatureChannels n: Int) -> Self { let s = Self(resources: [fresh(b.device, n), fresh(b.device, n)]); s.isTemporary = true; return s }
-  func load(_ b: any MTLCommandBuffer, _ box: NormalBox) { nonisolated(unsafe) let m = floats(mean), v = floats(variance); _simRun(b) { box.mean = Array(m.prefix(box.mean.count)); box.variance = Array(v.prefix(box.variance.count)) } }
+  func load(_ b: any MTLCommandBuffer, _ box: NormalBox) { nonisolated(unsafe) let me = self; _simRun(b) { let m = floats(me.mean), v = floats(me.variance); box.mean = Array(m.prefix(box.mean.count)); box.variance = Array(v.prefix(box.variance.count)) } }
 }
 
 // MARK: The common part
@@ -93,8 +93,8 @@ open class MPSCNNGradientKernel: MPSCNNBinaryKernel {
   private func go(_ b: any MTLCommandBuffer, _ g: MPSImage, _ s: MPSImage, _ t: MPSState, _ d: MPSImage) {
     var f = shape; f.x = secondaryOffset.x; f.y = secondaryOffset.y; f.width = g.width; f.height = g.height; f.wholeWidth = g.width; f.wholeHeight = g.height; f.edge = secondaryEdgeMode
     if let known = (t as? MPSNNGradientState)?.frame { f.x = known.x; f.y = known.y; f.edge = known.edge }
-    let frame = f, back = back(t), to = destinationFeatureChannelOffset; nonisolated(unsafe) let g = g, s = s, d = d
-    _simRun(b) { for i in 0..<min(g.numberOfImages, d.numberOfImages) { back(Tensor(g, i), Tensor(s, min(i, s.numberOfImages - 1)), frame).write(d, i, 0, 0, to) } }
+    let frame = f, back = back(t), to = destinationFeatureChannelOffset; nonisolated(unsafe) let g = g, s = s, d = d, t = t
+    _simRun(b) { withExtendedLifetime(t) { for i in 0..<min(g.numberOfImages, d.numberOfImages) { back(Tensor(g, i), Tensor(s, min(i, s.numberOfImages - 1)), frame).write(d, i, 0, 0, to) } } }
   }
 }
 extension Tensor {
@@ -189,7 +189,7 @@ public final class MPSCNNConvolutionTransposeGradientState: MPSCNNConvolutionGra
 }
 private func clear(_ t: MPSState) -> (@Sendable () -> Void)? {
   guard let t = t as? MPSCNNConvolutionGradientState else { return nil }
-  nonisolated(unsafe) let a = floats(t.gradientForWeights), b = floats(t.gradientForBiases); return { a.update(repeating: 0); b.update(repeating: 0) }
+  nonisolated(unsafe) let state = t; return { let a = floats(state.gradientForWeights), b = floats(state.gradientForBiases); a.update(repeating: 0); b.update(repeating: 0) }
 }
 open class MPSCNNConvolutionGradient: MPSCNNGradientKernel {
   let descriptor: MPSCNNConvolutionDescriptor
