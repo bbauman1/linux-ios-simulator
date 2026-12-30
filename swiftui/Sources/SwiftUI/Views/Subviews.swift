@@ -53,7 +53,7 @@ public struct SectionConfiguration: Identifiable {
     static func sections(_ children: [ChildView]) -> [SectionConfiguration] {
         var result: [(section: Int, part: SectionConfiguration)] = []
         for child in children {
-            let trait = child.traits.section, id = trait?.id ?? 0
+            let trait = child.section, id = trait?.id ?? 0
             if result.last?.section != id { result.append((id, SectionConfiguration(id: ID(value: trait?.id ?? -child.id)))) }
             let view = Subview(child: child), last = result.count - 1
             switch trait?.role ?? .row {
