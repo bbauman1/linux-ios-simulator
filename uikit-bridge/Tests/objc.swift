@@ -69,6 +69,19 @@ extension Ace { override func touchesEnded(with event: NSEvent) {} }
 class Cents: NumberFormatter {
     override func getObjectValue(_ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String, range rangep: UnsafeMutablePointer<NSRange>?) throws { obj?.pointee = NSNumber(value: (Double(string) ?? 0) / 100) }
 }
+class Comma: NumberFormatter {
+    override func getObjectValue(_ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String, errorDescription error: AutoreleasingUnsafeMutablePointer<NSString?>?) -> Bool {
+        if string == "half" { obj?.pointee = NSNumber(value: 0.5); return true }
+        return super.getObjectValue(obj, for: string, errorDescription: error)
+    }
+}
+struct Dish { var price = 1, isHot = false }
+func cheapAndHot(_ cheap: Predicate<Dish>, _ hot: Predicate<Dish>) -> Predicate<Dish> {
+    #Predicate<Dish> { dish in
+        cheap.evaluate(dish)
+            && (hot.evaluate(dish) || dish.price == 0) // free ones may be cold
+    }
+}
 class Yes: Formatter {
     override func string(for obj: Any?) -> String? { obj as? Bool == true ? "yes" : "no" }
     override func getObjectValue(_ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String, errorDescription error: AutoreleasingUnsafeMutablePointer<NSString?>?) -> Bool { obj?.pointee = NSNumber(value: string == "yes"); return !string.isEmpty }
@@ -132,6 +145,9 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
         check(Card().isEqual(Ace()), true); check(Ace().isEqual(Card()), false)
         check((Cents() as Formatter as? any FoundationAdditions._TextReading)?._read("250") as? Double ?? 0, 2.5)
+        check(Comma()._read("half") as? Double ?? 0, 0.5); check(Comma()._read("12") as? Int ?? 0, 12); check(Comma()._read("x") == nil, true)
+        let good = cheapAndHot(#Predicate { $0.price < 5 }, #Predicate { $0.isHot })
+        check([Dish(price: 1, isHot: true), Dish(price: 9, isHot: true), Dish(price: 1), Dish(price: 0)].map { (try? good.evaluate($0)) == true }, [true, false, false, true])
         check((Yes() as Formatter as? any FoundationAdditions._TextReading)?._read("yes") as? Bool ?? false, true); check(Yes()._read("") == nil, true)
         let card = Card(); check(Slice(accessibilityContainer: card).chart === card, true)
         let still = CALayer(); still.actions = ["position": NSNull()]; check(still.actions?["position"] is NSNull, true)

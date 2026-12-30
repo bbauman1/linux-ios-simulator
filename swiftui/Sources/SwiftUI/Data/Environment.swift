@@ -163,6 +163,8 @@ extension EnvironmentValues {
     public var horizontalSizeClass: UserInterfaceSizeClass? { get { self[Keys.Horizontal.self] } set { self[Keys.Horizontal.self] = newValue } }
     public var verticalSizeClass: UserInterfaceSizeClass? { get { self[Keys.Vertical.self] } set { self[Keys.Vertical.self] = newValue } }
     public var scenePhase: ScenePhase { get { self[Keys.Phase.self] } set { self[Keys.Phase.self] = newValue } }
+    /// Whether the app is in front and its controls look active.
+    public var appearsActive: Bool { get { self[AppearsActiveKey.self] ?? (scenePhase == .active) } set { self[AppearsActiveKey.self] = newValue } }
     public var dynamicTypeSize: DynamicTypeSize { get { self[Keys.TypeSize.self] } set { self[Keys.TypeSize.self] = newValue } }
     public var displayScale: CGFloat { get { self[Keys.Scale.self] } set { self[Keys.Scale.self] = newValue } }
     public var pixelLength: CGFloat { 1 / displayScale }
@@ -280,3 +282,4 @@ extension View {
 extension EnvironmentValues: ViewValueComparable {
     func isSameViewValue(as other: Any) -> Bool { (other as? EnvironmentValues)?.id == id }
 }
+private struct AppearsActiveKey: EnvironmentKey { static var defaultValue: Bool? { nil } }

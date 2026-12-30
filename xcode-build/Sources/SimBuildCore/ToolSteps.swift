@@ -153,6 +153,7 @@ public enum ToolSteps {
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
         ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue("].contains { text.contains($0) }
+            || text.contains("#Predicate") && text.contains(".evaluate(")
             || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#)
             // Foundation for Linux refuses this in async functions
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")

@@ -453,7 +453,55 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: MacroExpansionExprSyntax) -> SyntaxVisitorContinueKind {
         if n.macroName.text == "Preview" { blank(n); return .skipChildren }
+        if n.macroName.text == "Predicate", let parts = combined(n) {
+            edits.append((range(n), parts)); return .skipChildren
+        }
         return macro(n.macroName.text, n.arguments, n)
+    }
+    /// `#Predicate { a.evaluate($0) && $0.isOpen }`: the macro of Swift for Linux doesn't take `evaluate`, so each part becomes a predicate of its own.
+    private func combined(_ n: MacroExpansionExprSyntax) -> String? {
+        guard let closure = n.trailingClosure, n.arguments.isEmpty, closure.statements.count == 1, let body = closure.statements.first?.item,
+              n.genericArgumentClause.map({ $0.arguments.count == 1 }) ?? true else { return nil }
+        let generic = n.genericArgumentClause?.trimmedDescription ?? "", head = closure.signature?.trimmedDescription ?? ""
+        var argument = "$0"
+        switch closure.signature?.parameterClause {
+        case .simpleInput(let names): guard names.count == 1 else { return nil }; argument = names.first!.name.text
+        case .parameterClause(let clause): guard clause.parameters.count == 1 else { return nil }; argument = clause.parameters.first!.firstName.text
+        default: break
+        }
+        var found = false
+        func leaf(_ e: ArraySlice<ExprSyntax>) -> String {
+            if e.count == 1, let one = e.first {
+                if let t = one.as(TupleExprSyntax.self), t.elements.count == 1, let inside = t.elements.first?.expression { return "(" + part(inside) + ")" }
+                if let not = one.as(PrefixOperatorExprSyntax.self), not.operator.text == "!" { return "!" + part(not.expression) }
+                if let call = one.as(FunctionCallExprSyntax.self), let m = call.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "evaluate",
+                   call.arguments.count == 1, call.arguments.first?.label == nil, call.arguments.first?.expression.trimmedDescription == argument, let base = m.base {
+                    found = true; return "FoundationAdditions._PredicatePart\(generic)(\(base.trimmedDescription))"
+                }
+            }
+            return "FoundationAdditions._PredicatePart\(generic)(#Predicate\(generic) { \(head) \(e.dropLast().map(\.description).joined())\(e.last?.trimmedDescription ?? "") })"
+        }
+        func part(_ e: ExprSyntax) -> String {
+            guard let all = e.as(SequenceExprSyntax.self).map({ Array($0.elements) }) else { return leaf([e]) }
+            // Inside `? :` the parts are not whole conditions
+            guard !all.contains(where: { $0.is(UnresolvedTernaryExprSyntax.self) }) else { return leaf(all[...]) }
+            var text = "", from = 0
+            for (i, x) in all.enumerated() {
+                guard let o = x.as(BinaryOperatorExprSyntax.self)?.operator.text, o == "&&" || o == "||" else { continue }
+                text += leaf(all[from..<i]) + " \(o) "; from = i + 1
+            }
+            return text + leaf(all[from...])
+        }
+        let expression: ExprSyntax
+        switch body {
+        case .expr(let e): expression = e
+        case .stmt(let s): guard let e = s.as(ReturnStmtSyntax.self)?.expression else { return nil }; expression = e
+        default: return nil
+        }
+        let text = part(expression)
+        guard found else { return nil }
+        if !defaults.contains("import FoundationAdditions\n") { defaults += "import FoundationAdditions\n" }
+        return "(" + text + ").predicate"
     }
     // Linux has no bridging that turns values into NSCopying. See _asNSCopying in the UIKit module.
     override func visit(_ n: SequenceExprSyntax) -> SyntaxVisitorContinueKind {
@@ -477,6 +525,8 @@ final class Rewriter: SyntaxVisitor {
     // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
+        // Foundation for Linux keeps this to itself
+        if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
         // Every class of Objective-C has a description
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "description", n.arguments.isEmpty, n.trailingClosure == nil,
            let t = m.base {
