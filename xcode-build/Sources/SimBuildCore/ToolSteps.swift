@@ -251,7 +251,7 @@ public enum ToolSteps {
             }
             // The compiler answers most questions like one for iOS.
             if keepConditions { return adaptForInterop(text).map(keep) ?? () }
-            let shown = showDarwin(text)
+            let shown = showDarwin(text) ?? showObjectiveC(text)
             // The compiler can't answer this one by itself: see below.
             let asDevice = hasCamera && isAboutCamera(text)
             let conditions = rewritePlatformConditions(shown ?? text, answers: [("os", "iOS"), ("targetEnvironment", asDevice ? "none" : "simulator")]) ?? shown
@@ -372,6 +372,24 @@ public enum ToolSteps {
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+    }
+
+    /// ObjectiveC is hidden from `canImport` too. A package may leave a whole file out on Linux with that question, though all that
+    /// the file needs is a Foundation like Apple's, which ours is. A file with another way for Linux, or with the runtime's own
+    /// functions, stays as it is.
+    static func showObjectiveC(_ text: String) -> String? {
+        let question = "#if canImport(ObjectiveC)"
+        guard text.contains(question), !text.contains("import ObjectiveC"), !text.contains("#else"), !text.contains("import XCTest") else { return nil }
+        let code = text.replacing(#/(?s)/\*.*?\*//#, with: "").split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("//") }
+        // The first #if closes with the last line.
+        guard code.first == question, code.last?.hasPrefix("#endif") == true else { return nil }
+        var depth = 0
+        for line in code.dropLast() {
+            if line.hasPrefix("#if") { depth += 1 } else if line.hasPrefix("#endif") { depth -= 1 }
+            if depth == 0 { return nil }
+        }
+        return text.replacingOccurrences(of: "canImport(ObjectiveC)", with: "true                 ")
     }
 
     /// Files that the compiler with interop would misread. There a module has both Darwin and Glibc once one of its files, or of its
