@@ -334,6 +334,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   __weak UIWindow *_key;
   id _delegateOwner;
   UISceneSession *_session;
+  BOOL _ownScene;  // the app knows nothing of scenes: it still has one, without a delegate
   NSInteger _ignoring;
   NSHashTable<UITouch *> *_ignored;  // touches that began meanwhile, until they end
 }
@@ -392,6 +393,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
   if (v) {
+    if (_ownScene && !w.windowScene) w.windowScene = (UIWindowScene *)_session.scene;
     [_visible addObject:w];
     [_simScreenLayer addSublayer:w.layer];
   } else {
@@ -444,12 +446,14 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   NSBundle *b = NSBundle.mainBundle;
   BOOL asks = [d respondsToSelector:@selector(application:configurationForConnectingSceneSession:options:)];
   BOOL scenes = asks || [b objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
+  if (!scenes && !gLaunched) [self simMakeOwnScene];
   NSString *main = scenes ? nil : [b objectForInfoDictionaryKey:@"UIMainStoryboardFile"];
   UIWindow *w = main.length ? [self simOpen:[UIStoryboard storyboardWithName:main bundle:nil] scene:nil for:d] : nil;
   if ([d respondsToSelector:@selector(application:willFinishLaunchingWithOptions:)]) [d application:self willFinishLaunchingWithOptions:nil];
   if ([d respondsToSelector:@selector(application:didFinishLaunchingWithOptions:)]) [d application:self didFinishLaunchingWithOptions:nil];
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidFinishLaunchingNotification object:self];
   [w makeKeyAndVisible];
+  if (_ownScene) { Tell(UISceneWillConnectNotification, _session.scene); Tell(UISceneWillEnterForegroundNotification, _session.scene); }
   // An app that starts with SwiftUI's App always has a scene, also without the key in its Info.plist.
   if (scenes || gLaunched) [self simConnectScene:d];
   if (gLaunched) { gLaunched(); gLaunched = nil; }
@@ -466,7 +470,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
       s.activationState = UISceneActivationStateForegroundActive;
       if ([s.delegate respondsToSelector:@selector(sceneDidBecomeActive:)]) [s.delegate sceneDidBecomeActive:s];
       Tell(UISceneDidActivateNotification, s);
-    } else if ([d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
+    }
+    if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
       [d applicationDidBecomeActive:self];
     }
     [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:self];
@@ -476,7 +481,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
     if ([s.delegate respondsToSelector:@selector(sceneWillResignActive:)]) [s.delegate sceneWillResignActive:s];
     Tell(UISceneWillDeactivateNotification, s);
     s.activationState = UISceneActivationStateForegroundInactive;
-  } else if ([d respondsToSelector:@selector(applicationWillResignActive:)]) {
+  }
+  if ((!s || _ownScene) && [d respondsToSelector:@selector(applicationWillResignActive:)]) {
     [d applicationWillResignActive:self];
   }
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:self];
@@ -488,6 +494,17 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   w.rootViewController = [board instantiateInitialViewController];
   if ([delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
   return w;
+}
+- (void)simMakeOwnScene {
+  UISceneSession *session = [UISceneSession new];
+  session.role = UIWindowSceneSessionRoleApplication;
+  session.configuration = [UISceneConfiguration configurationWithName:nil sessionRole:session.role];
+  UIScene *scene = [UIWindowScene new];
+  scene.simSession = session;
+  scene.activationState = UISceneActivationStateForegroundInactive;
+  session.scene = scene;
+  _session = session;
+  _ownScene = YES;
 }
 - (void)simConnectScene:(id<UIApplicationDelegate>)d {
   UISceneConnectionOptions *o = [UISceneConnectionOptions new];
