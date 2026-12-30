@@ -26,4 +26,4 @@ private struct OpenURLModifier: ViewModifier {
         content.onAppear { OpenURLHandlers.shared.set(owner, action) }.onDisappear { OpenURLHandlers.shared.set(owner, nil) }
     }
 }
-extension View { public func onOpenURL(perform action: @escaping (URL) -> Void) -> some View { modifier(OpenURLModifier(action: action)) } }
+extension View { nonisolated public func onOpenURL(perform action: @escaping (URL) -> Void) -> some View { modifier(OpenURLModifier(action: action)) } }

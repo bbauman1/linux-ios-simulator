@@ -90,9 +90,9 @@ extension View {
             EffectItem(base, id: id, env: env) { if isEnabled { $0.shaders.append(ShaderEffect(shader: shader.resolve(in: env), kind: kind, reach: reach)) } }
         }
     }
-    public func colorEffect(_ shader: Shader, isEnabled: Bool = true) -> some View { shaded(shader, .color, .zero, isEnabled) }
-    public func distortionEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some View { shaded(shader, .distortion, maxSampleOffset, isEnabled) }
-    public func layerEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some View { shaded(shader, .layer, maxSampleOffset, isEnabled) }
+    nonisolated public func colorEffect(_ shader: Shader, isEnabled: Bool = true) -> some View { shaded(shader, .color, .zero, isEnabled) }
+    nonisolated public func distortionEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some View { shaded(shader, .distortion, maxSampleOffset, isEnabled) }
+    nonisolated public func layerEffect(_ shader: Shader, maxSampleOffset: CGSize, isEnabled: Bool = true) -> some View { shaded(shader, .layer, maxSampleOffset, isEnabled) }
 }
 extension VisualEffect {
     private func shaded(_ shader: Shader, _ kind: ShaderEffect.Kind, _ reach: CGSize, _ isEnabled: Bool) -> some VisualEffect {

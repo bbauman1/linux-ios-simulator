@@ -64,6 +64,15 @@ public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, S
         var used: [Argument] = [], text = ""
         // Arguments stay out of the way of Markdown as characters that no text uses.
         func add(_ argument: Argument, _ specifier: String) {
+            // A word that changes with its number has to be part of the text.
+            if let mark = text.range(of: "^[", options: .backwards), !text[mark.upperBound...].contains("]") {
+                let word: String? = switch argument {
+                case .string(let string): string
+                case .text(let text): text.resolve(in: env).runs.map(\.string).joined()
+                default: nil
+                }
+                if let word, word.contains(where: \.isLetter), !word.contains(where: { "[]()".contains($0) }) { text += word; return }
+            }
             text.unicodeScalars.append(Unicode.Scalar(0xF0000 + UInt32(used.count % 60000))!)
             if case .text = argument { used.append(argument) } else { used.append(.string(Self.format(argument, specifier, env.locale))) }
         }
@@ -194,7 +203,6 @@ extension AttributeScopes {
     public struct SwiftUIAttributes: AttributeScope {
         public let font: FontAttribute
         public let foregroundColor: ForegroundColorAttribute
-        /// Not drawn yet.
         public let backgroundColor: BackgroundColorAttribute
         public let strikethroughStyle: StrikethroughStyleAttribute
         public let underlineStyle: UnderlineStyleAttribute
@@ -228,8 +236,9 @@ extension Text {
             if intent.contains(.strikethrough) { result.append(.strikethrough(true)) }
         }
         #endif
-        if attributes[AttributeScopes.FoundationAttributes.LinkAttribute.self] != nil { result.append(.color(.init(style: AnyShapeStyle(TintShapeStyle())))) }
+        if let url = attributes[AttributeScopes.FoundationAttributes.LinkAttribute.self] { result += [.color(.init(style: AnyShapeStyle(TintShapeStyle()))), .link(url)] }
         if let color = attributes[Scope.ForegroundColorAttribute.self] { result.append(.color(.init(style: AnyShapeStyle(color)))) }
+        if let color = attributes[Scope.BackgroundColorAttribute.self] { result.append(.background(color)) }
         if attributes[Scope.UnderlineStyleAttribute.self] != nil { result.append(.underline(true)) }
         if attributes[Scope.StrikethroughStyleAttribute.self] != nil { result.append(.strikethrough(true)) }
         if let kerning = attributes[Scope.KerningAttribute.self] ?? attributes[Scope.TrackingAttribute.self] { result.append(.kerning(kerning)) }

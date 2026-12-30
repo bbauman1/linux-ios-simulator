@@ -9,7 +9,7 @@ private struct RefreshKey: EnvironmentKey { static var defaultValue: RefreshActi
 extension EnvironmentValues { public internal(set) var refresh: RefreshAction? { get { self[RefreshKey.self] } set { self[RefreshKey.self] = newValue } } }
 extension View {
     /// Pulling a scroll view inside down runs `action`, with a spinner above the content until it returns.
-    public func refreshable(action: @escaping @Sendable () async -> Void) -> some View { environment(\.refresh, RefreshAction(action: action)) }
+    nonisolated public func refreshable(action: @escaping @Sendable () async -> Void) -> some View { environment(\.refresh, RefreshAction(action: action)) }
 }
 /// The content of a scroll view that can be refreshed.
 struct RefreshableContent<Content: View>: View {
@@ -48,7 +48,7 @@ private struct ResolvingView<M: EnvironmentalModifier>: View {
 
 extension View {
     /// Mirrors the view when the text runs from right to left.
-    public func flipsForRightToLeftLayoutDirection(_ enabled: Bool) -> some View { modifier(MirrorModifier(isEnabled: enabled)) }
+    nonisolated public func flipsForRightToLeftLayoutDirection(_ enabled: Bool) -> some View { modifier(MirrorModifier(isEnabled: enabled)) }
 }
 private struct MirrorModifier: ViewModifier {
     let isEnabled: Bool

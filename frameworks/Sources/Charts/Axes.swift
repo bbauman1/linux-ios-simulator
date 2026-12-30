@@ -23,7 +23,7 @@ public struct AxisValue {
 
 public struct _AxisElement {
   enum Kind {
-    case line, tick(CGFloat)
+    case line, tick(CGFloat?)
     /// Without a view, the value in the usual form.
     case label((@MainActor (_ChartValue, Calendar.Component?) -> AnyView)?, isCentered: Bool?)
   }
@@ -52,17 +52,18 @@ public struct AxisGridLine: AxisMark {
 }
 public struct AxisTick: AxisMark {
   public struct Length: ExpressibleByIntegerLiteral, ExpressibleByFloatLiteral {
-    var points: CGFloat
+    var points: CGFloat?
     public init(integerLiteral value: Int) { points = CGFloat(value) }
     public init(floatLiteral value: Double) { points = value }
-    init(_ points: CGFloat) { self.points = points }
-    public static var automatic: Self { .init(4) }
-    public static var label: Self { .init(12) }
-    public static var longestLabel: Self { .init(12) }
+    init(_ points: CGFloat?) { self.points = points }
+    public static var automatic: Self { .init(nil) }
+    public static var label: Self { .init(nil) }
+    public static var longestLabel: Self { .init(nil) }
     public static func label(extendPastBy length: CGFloat = 0) -> Self { .init(12 + length) }
     public static func longestLabel(extendPastBy length: CGFloat = 0) -> Self { .init(12 + length) }
   }
   public let _elements: [_AxisElement]
+  /// Without a length, ticks below the plot go on to the end of the labels.
   public init(centered: Bool? = nil, length: Length = .automatic, stroke: StrokeStyle? = nil) { _elements = [.init(kind: .tick(length.points), stroke: stroke, isCentered: centered)] }
   public init(centered: Bool? = nil, length: CGFloat, stroke: StrokeStyle? = nil) { self.init(centered: centered, length: Length(length), stroke: stroke) }
 }
@@ -95,7 +96,7 @@ extension AxisValueLabel where Content == Text {
   }
 }
 enum AxisText {
-  static func text(_ value: _ChartValue, _ unit: Calendar.Component?) -> Text {
+  static func text(_ value: _ChartValue, _ unit: Calendar.Component?, withYear: Bool = false) -> Text {
     switch value {
     case .category(let name): return Text(verbatim: name)
     case .number(let n): return Text(verbatim: n.formatted(.number.precision(.fractionLength(0...3))))
@@ -103,6 +104,7 @@ enum AxisText {
       let date = Date(timeIntervalSinceReferenceDate: n)
       switch unit {
       case .year?: return Text(verbatim: date.formatted(.dateTime.year()))
+      case .month?, .quarter? where withYear: return Text(verbatim: date.formatted(.dateTime.month(.abbreviated).year()))
       case .month?, .quarter?: return Text(verbatim: date.formatted(.dateTime.month(.abbreviated)))
       case .hour?: return Text(verbatim: date.formatted(.dateTime.hour()))
       case .minute?: return Text(verbatim: date.formatted(.dateTime.hour().minute()))

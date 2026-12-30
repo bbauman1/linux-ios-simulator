@@ -126,7 +126,9 @@ public struct NumberBins<Value: BinaryFloatingPoint> {
 enum Ticks {
   static func step(_ span: Double, _ count: Int) -> Double {
     let raw = span / Double(max(count, 1)), size = pow(10, floor(log10(raw)))
-    return ([1, 2, 5, 10].first { $0 * size >= raw * 0.85 } ?? 10) * size
+    // Whole steps are the round ones nearest to it. Below 1 there are only tenths and halves.
+    if raw < 1 { return ([1, 5, 10].first { $0 * size >= raw * 0.85 } ?? 10) * size }
+    return [1, 2, 2.5, 5, 10].map { $0 * size }.filter { $0 == $0.rounded() }.min { abs($0 - raw) < abs($1 - raw) } ?? size
   }
   /// The multiples of a round step. Those just outside too, unless `isInside`.
   static func numbers(_ low: Double, _ high: Double, _ count: Int, isInside: Bool = true) -> [Double] {
@@ -143,14 +145,25 @@ enum Ticks {
     (.hour, 1, 3600), (.hour, 3, 10800), (.hour, 6, 21600), (.hour, 12, 43200), (.day, 1, 86400), (.day, 2, 172_800), (.weekOfYear, 1, 604_800), (.month, 1, 2_629_800),
     (.month, 3, 7_889_400), (.month, 6, 15_778_800), (.year, 1, 31_557_600), (.year, 2, 63_115_200), (.year, 5, 157_788_000), (.year, 10, 315_576_000), (.year, 50, 1_577_880_000),
   ]
+  /// Stretches of dates of a round length that cover a range, with one end more than there are stretches.
+  static func stretches(_ low: Double, _ high: Double, _ count: Int) -> ([Double], Calendar.Component, hasHours: Bool) {
+    let raw = (high - low) / Double(count), calendar = Calendar.autoupdatingCurrent
+    let (unit, step, length) = units.min { abs(log($0.2 / raw)) < abs(log($1.2 / raw)) }!
+    // Quarters and halves of a year count from its start.
+    var start = low
+    if unit == .month || unit == .year, let first = calendar.dateInterval(of: .year, for: Date(timeIntervalSinceReferenceDate: low))?.start { start = first.timeIntervalSinceReferenceDate }
+    if unit != .month, unit != .year, let first = calendar.dateInterval(of: step == 1 ? unit : .day, for: Date(timeIntervalSinceReferenceDate: low))?.start { start = first.timeIntervalSinceReferenceDate }
+    let all = dates(start, high + length * 1.2, by: unit, step, calendar)
+    return (Array(all.dropFirst(max((all.firstIndex { $0 > low + 0.5 } ?? 1) - 1, 0))), unit, length < 86400 * 1.5)
+  }
   static func dates(_ low: Double, _ high: Double, _ count: Int) -> ([Double], Calendar.Component) {
     let found = units.first { (high - low) / $0.2 <= Double(count) + 1 } ?? units.last!
     return (dates(low, high, by: found.0, found.1, .autoupdatingCurrent), found.0)
   }
   static func dates(_ low: Double, _ high: Double, by unit: Calendar.Component, _ count: Int, _ calendar: Calendar) -> [Double] {
     let start = Date(timeIntervalSinceReferenceDate: low)
-    // Larger steps begin at the start of the next larger unit.
-    let larger: Calendar.Component? = count == 1 ? nil : unit == .second ? .minute : unit == .minute ? .hour : unit == .hour ? .day : unit == .day ? .month : unit == .month ? .year : nil
+    // Larger steps begin at the start of the next larger unit. Days and months count from the first one.
+    let larger: Calendar.Component? = count == 1 ? nil : unit == .second ? .minute : unit == .minute ? .hour : unit == .hour ? .day : nil
     guard var date = calendar.dateInterval(of: larger ?? unit, for: start)?.start else { return [] }
     if unit == .year, count > 1 { let year = calendar.component(.year, from: date); date = calendar.date(byAdding: .year, value: -(year % count), to: date) ?? date }
     let origin = date
