@@ -24,7 +24,14 @@ export function report(output: string, base: string): Report {
     if (place) places.add(place);
     all.set(message, places);
   };
-  for (const line of output.split("\n")) {
+  const lines = output.split("\n");
+  for (const [i, line] of lines.entries()) {
+    // Code that a macro wrote has no file of its own. The compiler names the place of the macro on the next line.
+    const macro = /^macro expansion [^:]+:\d+(?::\d+)?: (?:fatal )?error: (.*)$/.exec(line);
+    if (macro) {
+      const origin = /(\/[^:]+):(\d+)(?::\d+)?: note: expanded code originates here/.exec(lines[i + 1] ?? "");
+      add(macro[1]!, origin ? `${shorten(origin[1]!, base)}:${origin[2]}` : ""); continue;
+    }
     const found = /^(\/[^:]+):(\d+)(?::\d+)?: (?:fatal )?error: (.*)$/.exec(line);
     if (found) { add(found[3]!, `${shorten(found[1]!, base)}:${found[2]}`); continue; }
     // Without a place: errors of simbuild and the linker. The compiler's summaries say nothing new.
@@ -50,6 +57,12 @@ export function report(output: string, base: string): Report {
   if (products.size) result.packages.unshift({ message: `Not available: ${[...products].join(", ")}`, places: [] });
   for (const list of [result.frameworks, result.names, result.other]) list.sort((a, b) => b.places.length - a.places.length);
   return result;
+}
+
+/** For a failure that report() does not recognise: the lines that speak of an error, or else the end of the output. */
+export function lastWords(output: string): string {
+  const lines = output.split("\n"), errors = lines.filter((line) => /\berror\b|^FAILED|signal \d|crash/i.test(line) && !/: warning: /.test(line));
+  return (errors.length ? errors.slice(0, 20) : lines.slice(-30)).map((line) => line.slice(0, 400)).join("\n");
 }
 
 const shorten = (file: string, base: string) => { const short = relative(base, file); return short.startsWith("../../") ? file : short; };
@@ -154,7 +167,7 @@ async function main() {
     found = report(output.split("\n").filter((line) => !line.startsWith("/") || /cannot read manifest/.test(line)).join("\n") + "\n" + again, base);
   }
   file.end();
-  if (found.packages.length + found.frameworks.length + found.names.length + found.other.length === 0) console.log(output.split("\n").slice(-30).join("\n"));
+  if (found.packages.length + found.frameworks.length + found.names.length + found.other.length === 0) console.log(lastWords(output));
   console.log(`\nThe app did not build.\n${text(found, log)}`);
   process.exitCode = code;
 }

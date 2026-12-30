@@ -1,5 +1,6 @@
 @_exported import Foundation
 @_exported import CoreGraphics
+@_exported import CoreImage
 import SimObjC
 // How a Swift object and its Objective-C half belong together. README.md explains the design.
 
@@ -274,11 +275,11 @@ final class _Classes: @unchecked Sendable {
     /// The Objective-C class for any Swift class, also one that isn't UIKit's.
     func anyClass(_ t: AnyClass) -> _P { t is _SIMObject.Type ? objc(for: t) : boxClass(t) }
     private func add(to c: _P, _ t: AnyClass) {
-        let own = members[ObjectIdentifier(t)]
+        let own = members[ObjectIdentifier(t)], lists = t is _UICollectionViewDiffableDataSource.Type
         var seen: Set<String> = []
         func take(_ list: [_Entry], from proto: String?) {
             for e in list where seen.insert((e.isClass ? "+" : "-") + String(e.selector)).inserted {
-                if let own { guard own.names.contains(e.name) || e.name.hasPrefix("init(") else { continue } } else if e.isOptional { continue }
+                if let own { guard own.names.contains(e.name) || e.name.hasPrefix("init(") else { continue } } else if e.isOptional && !(lists && _ownMoves.contains(e.name)) { continue }
                 if e.isClass { so_add_class_method(c, _S[e.selector]!, e.imp, e.types) } else { so_add_method(c, _S[e.selector]!, e.imp, e.types, proto) }
             }
         }
@@ -338,6 +339,8 @@ final class _Classes: @unchecked Sendable {
         }
     }
 }
+/// Optional methods that the data source in Lists.swift overrides. Only app classes tell which methods they have.
+private let _ownMoves: Set = ["collectionView(_:canMoveItemAt:)", "collectionView(_:moveItemAt:to:)"]
 let _classes = _Classes()
 
 /// `init` of an app's NSObject class that Objective-C makes, such as the app delegate.

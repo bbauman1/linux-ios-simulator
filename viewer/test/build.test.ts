@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { report, text } from "../src/build.ts";
+import { lastWords, report, text } from "../src/build.ts";
 
 // The places are relative to where the command runs.
 test("a failed build becomes a list without repeats", () => {
@@ -31,4 +31,18 @@ simbuild: error: App/App needs package product 'Backend', which was not found
   assert.deepEqual(found.frameworks.map((p) => p.message), ["MapKit"]);
   assert.equal(found.packages.length, 2);
   assert.match(text(found, "/log"), /Not available: Backend\n  package resolution failed/);
+});
+
+test("an error in code that a macro wrote is listed where the macro is used", () => {
+  const found = report(`macro expansion #Predicate:10:30: error: type 'PredicateExpressions' has no member 'build_contains'
+\`- /w/App/List.swift:44:22: note: expanded code originates here
+38 |  Query(filter: #Predicate<Country> { country in
+   |   |   \`- error: type 'PredicateExpressions' has no member 'build_contains'`, "/w");
+  assert.deepEqual(found.names, [{ message: "type 'PredicateExpressions' has no member 'build_contains'", places: ["App/List.swift:44"] }]);
+  assert.deepEqual(found.other, []);
+});
+
+test("a failure of an unknown kind still shows the lines that speak of an error", () => {
+  assert.equal(lastWords("[1/2] Compile\nstrange tool: Error 7\n[2/2] Link"), "strange tool: Error 7");
+  assert.equal(lastWords("one\ntwo"), "one\ntwo");
 });

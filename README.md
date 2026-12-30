@@ -74,7 +74,7 @@ Apps look like iOS 18. Add `--ios 27` to `tapsim run` for Liquid Glass. Coding a
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
 | System frameworks | 🟡 SwiftData, Core Data, StoreKit, UserNotifications, CryptoKit, Security, CoreGraphics and others, [in part](frameworks) |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
-| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, buttons, controls, alerts and shapes that merge, in SwiftUI and UIKit. Not in sheets or menus yet |
+| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, buttons, controls, alerts, menus, sheets and shapes that merge, in SwiftUI and UIKit. Not in every search field yet |
 | Third-party apps | ❌ Not with the ready-made package yet. Two small open source games we tried did not build |
 
 [STATUS.md](STATUS.md) has the result for each test app. Text uses the open font Inter in place of Apple's San Francisco.
@@ -101,7 +101,7 @@ Widths are within 0.3% of Apple's on average.
 ## To do
 
 - [ ] Sheet sizes, popovers and UIKit context menus
-- [ ] Liquid Glass sheets and menus
+- [ ] Liquid Glass: search tabs, and search fields in SwiftUI
 - [ ] SwiftUI: pinch and rotate, `matchedGeometryEffect`, string catalogs, swipe buttons
 - [ ] UIKit: table editing, right-to-left layout, pinch and rotate
 - [ ] On-screen keyboard

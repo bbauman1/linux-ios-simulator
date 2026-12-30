@@ -19,7 +19,7 @@ Apple's iOS Simulator.
 | 11 | `11-sheets-uikit`, `11-sheets-swiftui` | Sheet, sheet with three heights, full screen cover, alert, alert with a text field, action sheet, popover; closing by button and by dragging |
 | 12 | `12-text-uikit`, `12-text-swiftui` | Name, email, password and number keyboards, Return moving to the next field, a Done bar above the keyboard, text selection and edit menu, an editor that grows |
 | 13 | `13-grids-uikit`, `13-grids-swiftui` | `-page sections`: cards that snap sideways, grids, badges, pinned headers. `-page waterfall`: a custom layout. `-page outline`: a list with folders that open and close |
-| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so |
+| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so. `-page search`: search in an ordinary tab and in a search tab. `-page find`: search without a tab bar |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
@@ -83,6 +83,9 @@ In dark mode `thick` and `ultraThick` are the same on every page.
 `shadow-probe/colors.txt`. The home indicator is visible here too.
 
 ## Text
+
+`shader-probe` is one screen with SwiftUI's shader effects on text and shapes, for iOS 18.0. The last text names a shader that
+does not exist, on purpose.
 
 `text-probe` shows right-to-left text, Chinese, Japanese, Korean, emoji, other scripts and paragraph styles on iOS 18.0.
 `scripts/capture_text.sh` writes these to `text-probe/reference/iphone16-ios18.0/`:

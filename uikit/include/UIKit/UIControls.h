@@ -76,7 +76,8 @@ typedef NS_ENUM(NSInteger, UIProgressViewStyle) { UIProgressViewStyleDefault, UI
 @property(nonatomic) UIProgressViewStyle progressViewStyle;
 @property(nullable, nonatomic, strong) UIColor *progressTintColor, *trackTintColor;
 @end
-typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorViewStyleMedium = 100, UIActivityIndicatorViewStyleLarge = 101 };
+typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorViewStyleMedium = 100, UIActivityIndicatorViewStyleLarge = 101,
+  UIActivityIndicatorViewStyleWhiteLarge = 0, UIActivityIndicatorViewStyleWhite, UIActivityIndicatorViewStyleGray };  // the older ones
 @interface UIActivityIndicatorView : UIView
 - (instancetype)initWithActivityIndicatorStyle:(UIActivityIndicatorViewStyle)style;
 @property(nonatomic) UIActivityIndicatorViewStyle activityIndicatorViewStyle;

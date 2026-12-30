@@ -61,7 +61,7 @@
 }
 - (void)take:(UIView<SIMSwipeCell> *)c with:(UISwipeActionsConfiguration *)k {
   c.simActions = k.actions;
-  _open = c;
+  [self setOpen:c];
   _full = k.performsFirstActionWithFullSwipe;
   _width = 82 * k.actions.count;
   _side = 1;
@@ -88,10 +88,18 @@
 }
 - (void)close {
   UIView<SIMSwipeCell> *c = _open;
-  _open = nil;
+  [self setOpen:nil];
   [UIView animateWithDuration:0.25 animations:^{ c.simSwipe = 0; } completion:^(BOOL f) { if (c.simSwipe == 0) c.simActions = nil; }];
 }
-- (void)forget:(UIView *)c { if (c == _open) _open = nil; }
+- (void)setOpen:(UIView<SIMSwipeCell> *)c {
+  UIView *was = _open;
+  if (c == was) return;
+  _open = c;
+  if (![_owner respondsToSelector:@selector(simSwiped:open:)]) return;
+  if (was) [_owner simSwiped:was open:NO];
+  if (c) [_owner simSwiped:c open:YES];
+}
+- (void)forget:(UIView *)c { if (c == _open) [self setOpen:nil]; }
 - (void)perform:(UIContextualAction *)a from:(UIView *)source {
   UIView<SIMSwipeCell> *c = _open;
   if (a.style == UIContextualActionStyleDestructive) [UIView animateWithDuration:0.2 animations:^{ c.simSwipe = self->_side * c.bounds.size.width; }];

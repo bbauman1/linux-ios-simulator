@@ -15,6 +15,8 @@ typedef NS_ENUM(NSInteger, UITabBarSystemItem) {
 @property(nullable, nonatomic, strong) UIImage *selectedImage;
 @property(nullable, nonatomic, copy) NSString *badgeValue;
 @property(nullable, nonatomic, copy) UIColor *badgeColor;
+/// Moves the image: positive values move an edge inwards.
+@property(nonatomic) UIEdgeInsets imageInsets;
 @end
 
 @protocol UITabBarDelegate <NSObject>

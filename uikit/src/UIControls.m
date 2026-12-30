@@ -669,7 +669,8 @@ void SIMDrawSpokes(CGContextRef c, CGFloat R, UIColor *color, int turn, int coun
   return YES;
 }
 - (void)stopAnimating { _animating = NO; if (_hidesWhenStopped) self.hidden = YES; }
-- (CGSize)intrinsicContentSize { CGFloat d = _activityIndicatorViewStyle == UIActivityIndicatorViewStyleLarge ? 37 : 20; return CGSizeMake(d, d); }
+- (BOOL)simLarge { return _activityIndicatorViewStyle == UIActivityIndicatorViewStyleLarge || _activityIndicatorViewStyle == UIActivityIndicatorViewStyleWhiteLarge; }
+- (CGSize)intrinsicContentSize { CGFloat d = self.simLarge ? 37 : 20; return CGSizeMake(d, d); }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
 - (void)drawRect:(CGRect)r {
   CGContextRef c = UIGraphicsGetCurrentContext();

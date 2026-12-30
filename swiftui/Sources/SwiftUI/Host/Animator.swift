@@ -214,6 +214,27 @@ import Foundation
         } else if node.children.count == 1 { fadeContent(&node.children[0], away) }
     }
 
+    /// Makes panels of glass smaller, down to `start` in the node's own coordinates. What lies on them keeps its size, and fades.
+    private static func grow(_ node: inout RenderNode, from start: CGRect, isCentred: Bool, _ away: Double) {
+        guard let first = node.children.first, case .glass(var glass) = first.content, !glass.shapes.isEmpty else {
+            for i in node.children.indices { grow(&node.children[i], from: start.offsetBy(dx: -node.children[i].frame.minX, dy: -node.children[i].frame.minY), isCentred: isCentred, away) }
+            return
+        }
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * away }
+        let full = glass.shapes[0].rect, width = max(mix(full.width, start.width), 1), height = max(mix(full.height, start.height), 1)
+        let rect = CGRect(x: mix(full.midX, start.midX) - width / 2, y: mix(full.midY, start.midY) - height / 2, width: width, height: height)
+        let radius = min(glass.shapes[0].cornerRadius, min(width, height) / 2)
+        (glass.shapes[0].rect, glass.shapes[0].cornerRadius) = (rect, radius)
+        node.children[0].content = .glass(glass)
+        for i in node.children.indices.dropFirst() {
+            let shift = CGSize(width: isCentred ? rect.midX - full.midX : rect.minX - full.minX, height: isCentred ? rect.midY - full.midY : rect.minY - full.minY)
+            node.children[i].frame.origin.x += shift.width
+            node.children[i].frame.origin.y += shift.height
+            node.children[i].clip = RoundedRectangle(cornerRadius: radius).path(in: rect.offsetBy(dx: -node.children[i].frame.minX, dy: -node.children[i].frame.minY))
+            node.children[i].opacity *= min(max(1.1 - 1.4 * away, 0), 1)
+        }
+    }
+
     // MARK: Drawing
 
     private func present(_ node: RenderNode, _ time: Double, applyingPresence: Bool = true) -> RenderNode {
@@ -267,6 +288,7 @@ import Foundation
                 node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
                 node.transforms.append(.scale(x: max(1 + (scale - 1) * away, 0.01), y: max(1 + (scale - 1) * away, 0.01), anchor: .center))
                 Self.fadeContent(&node, away)
+            case .grow(let start, let isCentred): Self.grow(&node, from: start, isCentred: isCentred, away)
             case .dim(let opacity):
                 var dim = RenderNode(id: .min, frame: CGRect(x: -window.width, y: -window.height, width: window.width * 3, height: window.height * 3))
                 dim.content = .shape(Path(dim.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: Float(min(max(opacity * away, 0), 1)))), ShapeDrawing())
@@ -393,6 +415,9 @@ extension Animator {
             for i in glass.shapes.indices {
                 var rect = glass.shapes[i].rect, w = rect.width, h = rect.height
                 code(&rect.origin.x); code(&rect.origin.y); code(&w); code(&h); code(&glass.shapes[i].cornerRadius)
+                mark(glass.shapes[i].bottomRadius == nil ? 0 : 1); mark(glass.shapes[i].arrow == nil ? 0 : 1)
+                if var bottom = glass.shapes[i].bottomRadius { code(&bottom); glass.shapes[i].bottomRadius = bottom }
+                if var arrow = glass.shapes[i].arrow { code(&arrow.x); glass.shapes[i].arrow = arrow }
                 rect.size = CGSize(width: max(w, 0), height: max(h, 0))
                 glass.shapes[i].rect = rect
             }
@@ -437,6 +462,21 @@ extension Animator {
             self.code(&c.x); self.code(&c.y); self.code(&a); self.code(&b)
             paint = .angular(s, center: c, start: a, end: b)
         case .material(let level, var c): mark(5); mark(level); self.code(&c); paint = .material(level, c)
+        case .mesh(var mesh):
+            mark(7); mark(mesh.width); mark(mesh.height)
+            func code(_ p: inout SIMD2<Float>) {
+                var x = CGFloat(p.x), y = CGFloat(p.y)
+                self.code(&x); self.code(&y)
+                p = SIMD2(Float(x), Float(y))
+            }
+            for i in mesh.points.indices {
+                code(&mesh.points[i].position); code(&mesh.points[i].leadingControlPoint); code(&mesh.points[i].topControlPoint)
+                code(&mesh.points[i].trailingControlPoint); code(&mesh.points[i].bottomControlPoint)
+            }
+            for i in mesh.colors.indices { self.code(&mesh.colors[i]) }
+            self.code(&mesh.background)
+            paint = .mesh(mesh)
+        case .shader(let s, var o): mark(6); self.code(&o); paint = .shader(s, opacity: min(max(o, 0), 1))
         }
     }
     private mutating func code(_ path: inout Path) {

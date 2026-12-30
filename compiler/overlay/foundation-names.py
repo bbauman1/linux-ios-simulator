@@ -50,19 +50,25 @@ NSPredicateOperatorType NSComparisonPredicate.Operator|NSComparisonPredicateModi
 NSComparisonPredicateOptions NSComparisonPredicate.Options|NSCompoundPredicateType NSCompoundPredicate.LogicalType
 NSExpressionType NSExpression.ExpressionType|NSRoundingMode NSDecimalNumber.RoundingMode|NSXMLParserError XMLParser.ErrorCode
 NSTaskTerminationReason Process.TerminationReason|NSTimeZoneNameStyle NSTimeZone.NameStyle|NSISO8601DateFormatOptions ISO8601DateFormatter.Options'''
-TYPEDEFS = {'NSKeyValueChangeKey': 'NSKeyValueChangeKey', 'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSAttributedStringKey': 'NSAttributedString.Key'}
+TYPEDEFS = {'NSKeyValueChangeKey': 'NSKeyValueChangeKey', 'NSNotificationName': 'NSNotification.Name', 'NSRunLoopMode': 'RunLoop.Mode', 'NSAttributedStringKey': 'NSAttributedString.Key',
+  'NSLinguisticTag': 'NSLinguisticTag', 'NSLinguisticTagScheme': 'NSLinguisticTagScheme'}
+# (The constants NSLinguisticTagWord and NSLinguisticTagSchemeLemma become .word and .lemma by themselves.)
 # Constants of a type above become its members, so these need no type name.
 GLOBALS = {'NSKeyValueChangeIndexesKey': 'indexesKey', 'NSKeyValueChangeKindKey': 'kindKey', 'NSKeyValueChangeNewKey': 'newKey', 'NSKeyValueChangeOldKey': 'oldKey', 'NSKeyValueChangeNotificationIsPriorKey': 'notificationIsPriorKey', 'NSRunLoopCommonModes': 'common', 'NSDefaultRunLoopMode': 'default'}
 ENUMERATORS = '''NSPropertyListOpenStepFormat openStep|NSPropertyListXMLFormat_v1_0 xml|NSPropertyListBinaryFormat_v1_0 binary
 NSNumberFormatterNoStyle none|NSNumberFormatterDecimalStyle decimal|NSNumberFormatterCurrencyStyle currency
-NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut'''
-# Selectors whose documented Swift name isn't what the compiler would work out.
+NSNumberFormatterPercentStyle percent|NSNumberFormatterScientificStyle scientific|NSNumberFormatterSpellOutStyle spellOut
+NSDateFormatterNoStyle none|NSDateFormatterShortStyle short|NSDateFormatterMediumStyle medium|NSDateFormatterLongStyle long|NSDateFormatterFullStyle full'''
+# Selectors whose documented Swift name isn't what the compiler would work out. Those with __ are wrapped in Foundation/Files.swift.
 METHODS = {'NSArray': 'filteredArrayUsingPredicate: filtered(using:)', 'NSSet': 'filteredSetUsingPredicate: filtered(using:)', 'NSNotificationCenter': '''postNotificationName:object: post(name:object:)
 postNotificationName:object:userInfo: post(name:object:userInfo:)|postNotification: post(_:)
 addObserverForName:object:queue:usingBlock: addObserver(forName:object:queue:using:)''',
-'NSFileManager': '''URLsForDirectory:inDomains: urls(for:in:)|URLForDirectory:inDomain:appropriateForURL:create:error: url(for:in:appropriateFor:create:)
-contentsOfDirectoryAtURL:includingPropertiesForKeys:options:error: contentsOfDirectory(at:includingPropertiesForKeys:options:)
-enumeratorAtPath: enumerator(atPath:)|enumeratorAtURL:includingPropertiesForKeys:options:errorHandler: enumerator(at:includingPropertiesForKeys:options:errorHandler:)''',
+'NSFileManager': '''URLsForDirectory:inDomains: urls(for:in:)|URLForDirectory:inDomain:appropriateForURL:create:error: __url(for:in:appropriateFor:create:)
+contentsOfDirectoryAtURL:includingPropertiesForKeys:options:error: __contentsOfDirectory(at:includingPropertiesForKeys:options:)
+enumeratorAtPath: __enumerator(atPath:)|enumeratorAtURL:includingPropertiesForKeys:options:errorHandler: __enumerator(at:includingPropertiesForKeys:options:errorHandler:)
+attributesOfItemAtPath:error: __attributesOfItem(atPath:)|attributesOfFileSystemForPath:error: __attributesOfFileSystem(forPath:)|setAttributes:ofItemAtPath:error: __setAttributes(_:ofItemAtPath:)
+createDirectoryAtPath:withIntermediateDirectories:attributes:error: __createDirectory(atPath:withIntermediateDirectories:attributes:)|createDirectoryAtURL:withIntermediateDirectories:attributes:error: __createDirectory(at:withIntermediateDirectories:attributes:)
+createFileAtPath:contents:attributes: __createFile(atPath:contents:attributes:)|subpathsAtPath: __subpaths(atPath:)''',
 'NSBundle': '''URLForResource:withExtension: url(forResource:withExtension:)|URLForResource:withExtension:subdirectory: url(forResource:withExtension:subdirectory:)
 pathForResource:ofType: path(forResource:ofType:)|pathForResource:ofType:inDirectory: path(forResource:ofType:inDirectory:)
 objectForInfoDictionaryKey: object(forInfoDictionaryKey:)|localizedStringForKey:value:table: localizedString(forKey:value:table:)''',
@@ -76,6 +82,7 @@ isValidJSONObject: isValidJSONObject(_:)''',
 'NSCharacterSet': 'characterSetWithCharactersInString: init(charactersIn:)|characterSetWithRange: init(range:)|characterSetWithBitmapRepresentation: init(bitmapRepresentation:)',
 'NSMutableCharacterSet': '''addCharactersInRange: addCharacters(in:)|addCharactersInString: addCharacters(in:)|removeCharactersInRange: removeCharacters(in:)
 removeCharactersInString: removeCharacters(in:)|formIntersectionWithCharacterSet: formIntersection(with:)|formUnionWithCharacterSet: formUnion(with:)''',
+'NSDirectoryEnumerator': 'fileAttributes __fileAttributes()',
 'NSOperationQueue': 'addOperationWithBlock: addOperation(_:)'}
 SETS = '''controlCharacterSet controlCharacters|whitespaceCharacterSet whitespaces|whitespaceAndNewlineCharacterSet whitespacesAndNewlines
 decimalDigitCharacterSet decimalDigits|letterCharacterSet letters|lowercaseLetterCharacterSet lowercaseLetters|uppercaseLetterCharacterSet uppercaseLetters
@@ -97,6 +104,7 @@ with open(os.path.join(out, 'Foundation.apinotes'), 'w') as f:
     for c in sorted((set(DROP) | set(SPECIAL)) & declared):
         f.write(f'- Name: {c}\n  SwiftName: {SPECIAL.get(c, c[2:])}\n')
         if c in METHODS: write_methods(f, c)
+        if c == 'NSDirectoryEnumerator': f.write('  Properties:\n  - Name: directoryAttributes\n    PropertyKind: Instance\n    SwiftPrivate: true\n')
         if c == 'NSFileHandle':
             f.write('  Properties:\n')
             for n in 'StandardInput', 'StandardOutput', 'StandardError', 'NullDevice':

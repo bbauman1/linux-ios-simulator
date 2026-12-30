@@ -170,6 +170,10 @@ final class Rewriter: SyntaxVisitor {
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         // An error without anything, common in previews and examples. Linux's has no such initializer.
         if n.calledExpression.trimmedDescription == "NSError", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "NSError(domain: \"\", code: 0)")) }
+        // The methods of URLSession's delegates are optional on Apple's platforms. On Linux they all exist.
+        if let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "urlSession", m.base != nil {
+            edits.append((range(c.questionMark), ""))
+        }
         return .visitChildren
     }
     /// Apple's SwiftUI brings UIKit along, so apps use its names without importing it.

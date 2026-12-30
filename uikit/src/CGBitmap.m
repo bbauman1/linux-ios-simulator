@@ -136,18 +136,21 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
   }
   CGImageRef i = Image(sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, !straight, 1));
   free(rgba);
+  if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX || f == SR_PIXELS_GRAY;
   return i;
 }
 CGImageRef CGImageCreateCopy(CGImageRef i) { return CGImageRetain(i); }  // images don't change
 CGImageRef CGImageCreateWithImageInRect(CGImageRef i, CGRect r) {
   if (!i) return NULL;
   r = CGRectIntersection(CGRectIntegral(r), CGRectMake(0, 0, CGImageGetWidth(i), CGImageGetHeight(i)));
-  return CGRectIsEmpty(r) ? NULL : Image(sr_image_create_subimage(SIMImage(i), SIMRect(r)));
+  CGImageRef part = CGRectIsEmpty(r) ? NULL : Image(sr_image_create_subimage(SIMImage(i), SIMRect(r)));
+  if (part) ((__bridge SIMCGImage *)(void *)part)->_opaque = ((__bridge SIMCGImage *)(void *)i)->_opaque;
+  return part;
 }
 size_t CGImageGetBitsPerComponent(CGImageRef i) { return i ? 8 : 0; }
 size_t CGImageGetBitsPerPixel(CGImageRef i) { return i ? 32 : 0; }
 size_t CGImageGetBytesPerRow(CGImageRef i) { return CGImageGetWidth(i) * 4; }
-CGImageAlphaInfo CGImageGetAlphaInfo(CGImageRef i) { return i ? kCGImageAlphaPremultipliedLast : kCGImageAlphaNone; }
+CGImageAlphaInfo CGImageGetAlphaInfo(CGImageRef i) { return !i ? kCGImageAlphaNone : ((__bridge SIMCGImage *)(void *)i)->_opaque ? kCGImageAlphaNoneSkipLast : kCGImageAlphaPremultipliedLast; }
 CGBitmapInfo CGImageGetBitmapInfo(CGImageRef i) { return (CGBitmapInfo)CGImageGetAlphaInfo(i); }
 CGColorSpaceRef CGImageGetColorSpace(CGImageRef i) { return i ? RGB() : NULL; }
 static void Free(void *info, const void *data, size_t size) { free((void *)data); }

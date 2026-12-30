@@ -102,6 +102,13 @@ static void P3ToSRGB(double *p) {
   return [NSString stringWithFormat:@"<UIColor sRGB %g %g %g %g>", k[0], k[1], k[2], k[3]];
 }
 + (UIColor *)colorWithDynamicProvider:(UIColor * (^)(UITraitCollection *))p { return [[self alloc] initWithDynamicProvider:p]; }
++ (UIColor *)colorWithDisplayP3Red:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a { return [[self alloc] initWithDisplayP3Red:r green:g blue:b alpha:a]; }
+- (UIColor *)initWithDisplayP3Red:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a {
+  CGFloat (^lin)(CGFloat) = ^(CGFloat v) { return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4); };
+  CGFloat (^enc)(CGFloat) = ^(CGFloat v) { v = MAX(0, MIN(1, v)); return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055; };
+  r = lin(r); g = lin(g); b = lin(b);
+  return [self initWithRed:enc(1.2249401 * r - 0.2249404 * g) green:enc(-0.0420569 * r + 1.0420571 * g) blue:enc(-0.0196376 * r - 0.0786361 * g + 1.0982735 * b) alpha:a];
+}
 + (UIColor *)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a { return [[self alloc] initWithRed:r green:g blue:b alpha:a]; }
 + (UIColor *)colorWithWhite:(CGFloat)w alpha:(CGFloat)a { return [[self alloc] initWithWhite:w alpha:a]; }
 + (UIColor *)colorWithHue:(CGFloat)h saturation:(CGFloat)s brightness:(CGFloat)v alpha:(CGFloat)a {

@@ -2,7 +2,7 @@
 #import <UIKit/UIGeometry.h>
 #import <UIKit/UIFont.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UIColor, UITraitCollection;
+@class UIColor, UITraitCollection, UIImageAsset;
 typedef NS_ENUM(NSInteger, UIImageRenderingMode) { UIImageRenderingModeAutomatic, UIImageRenderingModeAlwaysOriginal, UIImageRenderingModeAlwaysTemplate };
 typedef NS_ENUM(NSInteger, UIImageResizingMode) { UIImageResizingModeTile, UIImageResizingModeStretch };
 typedef NS_ENUM(NSInteger, UIImageOrientation) {
@@ -28,6 +28,12 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 + (instancetype)configurationWithTextStyle:(UIFontTextStyle)style scale:(UIImageSymbolScale)scale;
 + (instancetype)configurationWithFont:(UIFont *)font;
 + (instancetype)configurationWithFont:(UIFont *)font scale:(UIImageSymbolScale)scale;
+/// Colours for the layers of a symbol, front first. Most symbols here have one layer.
++ (instancetype)configurationWithHierarchicalColor:(UIColor *)color;
++ (instancetype)configurationWithPaletteColors:(NSArray<UIColor *> *)colors;
+/// Drawn in the tint colour like any other symbol: the open artwork has no colours of its own.
++ (instancetype)configurationPreferringMulticolor NS_SWIFT_NAME(preferringMulticolor());
++ (instancetype)configurationPreferringMonochrome NS_SWIFT_NAME(preferringMonochrome());
 /// Values set in `other` win.
 - (instancetype)configurationByApplyingConfiguration:(nullable UIImageConfiguration *)other;
 @end
@@ -57,7 +63,7 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 + (nullable UIImage *)imageWithData:(NSData *)data;
 + (nullable UIImage *)imageWithData:(NSData *)data scale:(CGFloat)scale;
 + (UIImage *)imageWithCGImage:(CGImageRef)image;
-/// Pixels are turned upright here, so imageOrientation is always Up and CGImage has the turned pixels, unlike Apple's.
+/// CGImage has the pixels as they were stored; size, drawing and image files that are written follow imageOrientation.
 + (UIImage *)imageWithCGImage:(CGImageRef)image scale:(CGFloat)scale orientation:(UIImageOrientation)orientation;
 - (nullable instancetype)initWithContentsOfFile:(NSString *)path;
 - (nullable instancetype)initWithData:(NSData *)data;
@@ -78,12 +84,35 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 @property(nonatomic, readonly) NSInteger leftCapWidth, topCapHeight;
 - (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)insets;
 - (UIImage *)resizableImageWithCapInsets:(UIEdgeInsets)insets resizingMode:(UIImageResizingMode)mode;
+/// Pictures for light and dark mode under one name. Image views follow the mode.
+@property(nullable, nonatomic, readonly) UIImageAsset *imageAsset;
+- (UIImage *)imageWithHorizontallyFlippedOrientation;
+/// Kept, but views are always laid out from left to right here, so nothing is flipped.
+- (UIImage *)imageFlippedForRightToLeftLayoutDirection;
+@property(nonatomic, readonly) BOOL flipsForRightToLeftLayoutDirection;
+- (UIImage *)imageWithBaselineOffsetFromBottom:(CGFloat)offset;
+- (UIImage *)imageWithoutBaseline;
+@property(nonatomic, readonly) BOOL hasBaseline;
+/// Kept for the app to read; layout uses the whole image.
+- (UIImage *)imageWithAlignmentRectInsets:(UIEdgeInsets)insets;
+@property(nonatomic, readonly) UIEdgeInsets alignmentRectInsets;
+/// Images are decoded when they are made, so preparing one is quick. Handlers run on a background queue.
+- (nullable UIImage *)imageByPreparingForDisplay;
+- (void)prepareForDisplayWithCompletionHandler:(void (^)(UIImage *_Nullable image))handler;
+- (nullable UIImage *)imageByPreparingThumbnailOfSize:(CGSize)size;
+- (void)prepareThumbnailOfSize:(CGSize)size completionHandler:(void (^)(UIImage *_Nullable image))handler;
 - (UIImage *)imageWithTintColor:(UIColor *)color;
 - (UIImage *)imageWithTintColor:(UIColor *)color renderingMode:(UIImageRenderingMode)mode;
 - (void)drawInRect:(CGRect)rect;
 - (void)drawInRect:(CGRect)rect blendMode:(CGBlendMode)mode alpha:(CGFloat)alpha;
 - (void)drawAtPoint:(CGPoint)point;
 - (void)drawAtPoint:(CGPoint)point blendMode:(CGBlendMode)mode alpha:(CGFloat)alpha;
+@end
+@interface UIImageAsset : NSObject
+- (UIImage *)imageWithTraitCollection:(UITraitCollection *)traits;
+/// Only the light or dark style is looked at.
+- (void)registerImage:(UIImage *)image withTraitCollection:(UITraitCollection *)traits;
+- (void)unregisterImageWithTraitCollection:(UITraitCollection *)traits NS_SWIFT_NAME(unregister(with:));
 @end
 /// There is no photo library: the picture becomes a PNG file in the app's own Photos folder. The selector takes
 /// the image, an NSError and the context, as in image:didFinishSavingWithError:contextInfo:.

@@ -162,3 +162,12 @@ extension Calendar: _FoundationValue, @retroactive _ObjectiveCBridgeable {
     firstWeekday = Int(s.firstWeekday); minimumDaysInFirstWeek = Int(s.minimumDaysInFirstWeek)
   }
 }
+
+extension Data {
+  /// Where `other` is, first or last in the given part.
+  public func range(of other: Data, options: Data.SearchOptions = [], in range: Range<Index>? = nil) -> Range<Index>? {
+    let part = range ?? startIndex..<endIndex
+    let found = _bridgeToObjectiveC().range(of: other, options: .init(rawValue: .init(options.rawValue)), range: NSRange(location: part.lowerBound - startIndex, length: part.count))
+    return found.location == NSNotFound ? nil : startIndex + found.location ..< startIndex + found.location + found.length
+  }
+}
