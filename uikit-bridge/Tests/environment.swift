@@ -26,22 +26,36 @@ final class Bar: UIView {
     required init?(coder: NSCoder) { fatalError() }
 }
 final class Presser: UIView { var count = 0; @objc func pressed() { count += 1 } }
+/// SwiftUI reads this key from UIKit's traits, and again when they change.
+struct DarkKey: UITraitBridgedEnvironmentKey {
+    static let defaultValue = "none"
+    static func read(from traits: UITraitCollection) -> String { traits.userInterfaceStyle == .dark ? "dark" : "light" }
+    static func write(to traits: inout any UIMutableTraits, value: String) {}
+}
+extension EnvironmentValues { var look: String { get { self[DarkKey.self] } set { self[DarkKey.self] = newValue } } }
+@MainActor var looks: [String] = []
+struct Look: View { @Environment(\.look) var look; var body: some View { looks.append(look); return Text(look) } }
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
     let count = Count(), early = UIHostingController(rootView: Page(name: "early"))
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         window = UIWindow(frame: UIScreen.main.bounds)
-        window!.rootViewController = UIHostingController(rootView: VStack { Early(controller: early); Coordinated() }.environmentObject(count))
+        window!.rootViewController = UIHostingController(rootView: VStack { Early(controller: early); Coordinated(); Look(); Look().environment(\.look, "own") }.environmentObject(count))
         window!.makeKeyAndVisible()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
             let first = seen
             count.n = 2
+            let layer = CALayer(), names = ["b10", "a", "b9"].sorted(using: SortDescriptor(\String.self, comparator: .localizedStandard))
+            layer.setValue(3.5, forKey: "mine"); layer.setValue(0.25, forKey: "opacity")
+            let named = layer.value(forKey: "mine") as? Double == 3.5 && layer.opacity == 0.25 && names == ["a", "b9", "b10"]
+            window!.overrideUserInterfaceStyle = .dark
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
                 let bar = Bar(), taps = Presser()
                 taps.addSubview(bar)
                 bar.button.sendActions(for: .touchUpInside)
-                let ok = taps.count == 1 && first == ["early": 1, "coordinator": 1] && seen == ["early": 2, "coordinator": 2]
-                print(ok ? "environment: all passed" : "environment: FAILED \(first) \(seen) \(taps.count)")
+                let read = Set(looks) == ["light", "dark", "own"] && looks.last != "light"
+                let ok = named && read && taps.count == 1 && first == ["early": 1, "coordinator": 1] && seen == ["early": 2, "coordinator": 2]
+                print(ok ? "environment: all passed" : "environment: FAILED \(first) \(seen) \(taps.count) \(named) \(looks)")
                 exit(ok ? 0 : 1)
             }
         }

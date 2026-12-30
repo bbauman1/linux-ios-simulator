@@ -41,7 +41,7 @@ public struct DeviceActivitySchedule: @unchecked Sendable {
 public struct DeviceActivityCenter: @unchecked Sendable {
   public var activities: [DeviceActivityName] = []
   public init() {  }
-  public func startMonitoring(_ a: DeviceActivityName, during: DeviceActivitySchedule, events: [DeviceActivityEvent.Name : DeviceActivityEvent]) throws { throw _unavailable() }
+  public func startMonitoring(_ a: DeviceActivityName, during: DeviceActivitySchedule, events: [DeviceActivityEvent.Name : DeviceActivityEvent] = [:]) throws { throw _unavailable() }
   public func stopMonitoring(_ a: [DeviceActivityName]) {  }
   public func events(for a: DeviceActivityName) -> [DeviceActivityEvent.Name : DeviceActivityEvent] { [:] }
   public func schedule(for a: DeviceActivityName) -> DeviceActivitySchedule? { nil }

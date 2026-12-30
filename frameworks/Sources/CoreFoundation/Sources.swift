@@ -182,8 +182,13 @@ public func CFNotificationCenterRemoveObserver(_ center: CFNotificationCenter!, 
 public func CFNotificationCenterRemoveEveryObserver(_ center: CFNotificationCenter!, _ observer: UnsafeRawPointer!) { center.remove { $0.observer == observer } }
 public func CFNotificationCenterPostNotification(_ center: CFNotificationCenter!, _ name: CFNotificationName!, _ object: UnsafeRawPointer!, _ userInfo: CFDictionary!, _ immediately: Bool) {
   var info: [AnyHashable: Any]?
-  if !center.darwin, let userInfo { info = [:]; userInfo.enumerateKeysAndObjects(options: []) { key, value, _ in if let key = key as? AnyHashable { info![key] = value } } }
-  center.center.post(name: NSNotification.Name(name.rawValue as String), object: center.darwin ? nil : object.map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }, userInfo: info)
+  if let userInfo { info = [:]; userInfo.enumerateKeysAndObjects(options: []) { key, value, _ in if let key = key as? AnyHashable { info![key] = value } } }
+  if center.darwin {  // on the main run loop, after this returns
+    let name = NSNotification.Name(name.rawValue as String), center = center!
+    DispatchQueue.main.async { center.center.post(name: name, object: nil) }
+    return
+  }
+  center.center.post(name: NSNotification.Name(name.rawValue as String), object: object.map { Unmanaged<AnyObject>.fromOpaque($0).takeUnretainedValue() }, userInfo: info)
 }
 public func CFNotificationCenterPostNotificationWithOptions(_ center: CFNotificationCenter!, _ name: CFNotificationName!, _ object: UnsafeRawPointer!, _ userInfo: CFDictionary!, _ options: CFOptionFlags) { CFNotificationCenterPostNotification(center, name, object, userInfo, options & kCFNotificationDeliverImmediately != 0) }
 public func CFNotificationCenterGetTypeID() -> CFTypeID { 74 }

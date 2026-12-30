@@ -142,7 +142,8 @@ final class FloatingItem: UnaryItem {
             settle = [.scale(x: start, y: start, anchor: .center), .opacity]
         }
         held.transition = NodeTransition(insertion: settle, removal: settle)
-        return [held, node]
+        // A menu without rows leaves only the preview.
+        return size.height < 1 ? [held] : [held, node]
     }
 }
 enum FloatingMetrics {

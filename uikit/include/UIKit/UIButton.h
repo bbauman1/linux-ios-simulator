@@ -70,6 +70,8 @@ typedef NS_ENUM(NSInteger, UIButtonConfigurationIndicator) { UIButtonConfigurati
 @property(nonatomic) UIButtonRole role;
 /// YES by default. Whether the image fades while pressed or disabled.
 @property(nonatomic) BOOL adjustsImageWhenHighlighted, adjustsImageWhenDisabled;
+/// NO by default. A white glow behind a pressed button. It is kept, but not drawn.
+@property(nonatomic) BOOL showsTouchWhenHighlighted;
 /// With one set, it decides the whole look; without, the titles and images below do.
 @property(nullable, nonatomic, copy) UIButtonConfiguration *configuration;
 @property(nullable, nonatomic, copy) void (^configurationUpdateHandler)(__kindof UIButton *button);

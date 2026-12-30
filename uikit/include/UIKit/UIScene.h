@@ -40,6 +40,8 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 /// What the app was opened to go on with; nothing hands work over here, so the set is empty.
 @property(nonatomic, readonly, copy) NSSet<NSUserActivity *> *userActivities;
 @property(nonatomic, readonly, nullable) UIApplicationShortcutItem *shortcutItem;
+// Always nil: nothing else starts the app here.
+@property(nullable, nonatomic, readonly) NSString *sourceApplication, *handoffUserActivityType;
 @end
 @protocol UISceneDelegate <NSObject>
 @optional

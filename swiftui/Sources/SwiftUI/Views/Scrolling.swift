@@ -44,7 +44,7 @@ final class ScrollNode<Content: View>: EvaluatingNode {
             new.containerSize = container
             if env.scrollObserver != nil || env.scrollPlacement != nil || env.scrollAnchors != ScrollAnchors() { new.scrollSettings = ScrollSettings() }
             if !env.isScrollEnabled { new.isScrollEnabled = true }
-            if env.scrollPlacement != nil { memory.places.outer = env.scrollPlaces; new.scrollPlaces = memory.places }
+            if env.scrollPlacement != nil || env.scrollObserver?.wantsTargets == true { memory.places.outer = env.scrollPlaces; new.scrollPlaces = memory.places }
             contentEnv = (env.id, new)
         }
         let env = contentEnv!.env
@@ -267,6 +267,15 @@ extension ScrollItem {
                 host.scheduleAfterLayout { observer.report(new) }
             }
         }
+        if let observer = env.scrollObserver, observer.wantsTargets {
+            let visible = viewport.visible
+            // How much of each shows, from its top to its end.
+            let shown = memory.places.places.compactMap { key, place -> (id: AnyHashable, part: Double, rect: CGRect)? in
+                let part = place.rect.intersection(visible), whole = place.rect.width * place.rect.height
+                return place.viewport === viewport && !part.isNull && whole > 0 ? (key, Double(part.width * part.height / whole), place.rect) : nil
+            }.sorted { ($0.rect.minY, $0.rect.minX) < ($1.rect.minY, $1.rect.minX) }
+            host.scheduleAfterLayout { observer.report(shown.map { ($0.id, $0.part) }) }
+        }
         if let placement = env.scrollPlacement, memory.seen != nil && memory.seen != position {
             // The view at the anchor, or the first one that shows.
             let anchor = placement.anchor ?? .topLeading, visible = viewport.visible
@@ -284,9 +293,17 @@ extension View {
     /// Whether lists, forms and text editors have their usual background.
     nonisolated public func scrollContentBackground(_ visibility: Visibility) -> some View { environment(\.hidesScrollBackground, visibility == .hidden) }
     nonisolated public func scrollIndicators(_ visibility: ScrollIndicatorVisibility) -> some View { self }
+    // Indicators aren't drawn, so there is nothing to flash.
+    nonisolated public func scrollIndicatorsFlash(onAppear: Bool) -> some View { self }
+    nonisolated public func scrollIndicatorsFlash(trigger value: some Equatable) -> some View { self }
+    /// The index at the side of a list isn't drawn.
+    nonisolated public func sectionIndexLabel(_ label: Text?) -> some View { self }
+    @_disfavoredOverload nonisolated public func sectionIndexLabel(_ label: String?) -> some View { self }
+    nonisolated public func listSectionIndexVisibility(_ visibility: Visibility) -> some View { self }
     nonisolated public func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?, for placement: ContentMarginPlacement = .automatic) -> some View {
         environment(\.scrollMargins, placement == .scrollIndicators ? EdgeInsets() : EdgeInsets(edges, length ?? 0))
     }
+    nonisolated public func contentMargins(_ length: CGFloat, for placement: ContentMarginPlacement = .automatic) -> some View { contentMargins(.all, length, for: placement) }
     /// Each child of the layout is a place where scrolling can stop.
     nonisolated public func scrollTargetLayout(isEnabled: Bool = true) -> some View { modifyItems { isEnabled ? ScrollTargetItem($0, id: $1, env: $2) : $0 } }
 }

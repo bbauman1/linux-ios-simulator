@@ -55,6 +55,51 @@ const std::map<std::string, std::vector<const char *>> &aliases() {
         {"menlo", {"dejavu sans mono"}},
         {"sf mono", {"jetbrains mono", "dejavu sans mono"}},
         {"verdana", {"dejavu sans"}},
+        // No open font looks like these, so the closest kind stands in. Apps use them without asking whether they exist.
+        {"avenir", {"inter", "liberation sans"}},
+        {"avenir next", {"inter", "liberation sans"}},
+        {"futura", {"inter", "liberation sans"}},
+        {"gill sans", {"inter", "liberation sans"}},
+        {"trebuchet ms", {"inter", "liberation sans"}},
+        {"arial rounded mt bold", {"inter", "liberation sans"}},
+        {"din alternate", {"inter", "liberation sans"}},
+        {"galvji", {"inter", "liberation sans"}},
+        {"optima", {"inter", "liberation sans"}},
+        {"arial hebrew", {"inter", "liberation sans"}},
+        {"thonburi", {"inter", "liberation sans"}},
+        {"kohinoor devanagari", {"inter", "liberation sans"}},
+        {"geeza pro", {"inter", "liberation sans"}},
+        {"hiragino sans", {"inter", "liberation sans"}},
+        {"pingfang sc", {"inter", "liberation sans"}},
+        {"pingfang tc", {"inter", "liberation sans"}},
+        {"pingfang hk", {"inter", "liberation sans"}},
+        {"apple sd gothic neo", {"inter", "liberation sans"}},
+        {"academy engraved let", {"inter", "liberation sans"}},
+        {"copperplate", {"inter", "liberation sans"}},
+        {"avenir next condensed", {"liberation sans narrow", "inter"}},
+        {"din condensed", {"liberation sans narrow", "inter"}},
+        {"baskerville", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"palatino", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"didot", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"cochin", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"charter", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"hoefler text", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"iowan old style", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"bodoni 72", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"rockwell", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"superclarendon", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"american typewriter", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"times", {"gelasio", "liberation serif", "noto serif", "dejavu serif"}},
+        {"chalkboard se", {"tapsim rounded", "inter"}},
+        {"marker felt", {"tapsim rounded", "inter"}},
+        {"noteworthy", {"tapsim rounded", "inter"}},
+        {"chalkduster", {"tapsim rounded", "inter"}},
+        {"bradley hand", {"tapsim rounded", "inter"}},
+        {"snell roundhand", {"tapsim rounded", "inter"}},
+        {"savoye let", {"tapsim rounded", "inter"}},
+        {"party let", {"tapsim rounded", "inter"}},
+        {"papyrus", {"tapsim rounded", "inter"}},
+        {"zapfino", {"tapsim rounded", "inter"}},
     };
     return t;
 }
@@ -487,6 +532,38 @@ SrFont *sr_font_create(const char *family, double size, double weight, bool ital
     if (name == "system-rounded" && real == "tapsim rounded" && size >= 20 && r.has("tapsim rounded display")) real = "tapsim rounded display";
     return make(r.match(real, weight, italic), name, size, weight, italic);
 }
+// The names of single fonts that iOS brings, such as "HelveticaNeue-CondensedBold": a family from `aliases` without spaces, and a style.
+static SrFont *ios_font(const char *ps, double size) {
+    std::string name = lower(ps), style;
+    if (const size_t dash = name.find('-'); dash != std::string::npos) { style = name.substr(dash + 1); name.resize(dash); }
+    auto cut = [](std::string &t, const char *end) { const size_t n = strlen(end); if (t.size() > n && t.compare(t.size() - n, n, end) == 0) t.resize(t.size() - n); };
+    cut(style, "mt");
+    static const std::map<std::string, const char *> odd = {{"arialmt", "arial"}, {"timesnewromanpsmt", "times new roman"}, {"timesnewromanps", "times new roman"},
+        {"couriernewpsmt", "courier new"}, {"couriernewps", "courier new"}, {"trebuchet", "trebuchet ms"}, {"arialroundedmtbold", "arial rounded mt bold"}, {"markerfelt", "marker felt"},
+        {"bodonisvtytwoitctt", "bodoni 72"}, {"hoeflertext", "hoefler text"}, {"bradleyhanditctt", "bradley hand"}, {"rockwell", "rockwell"}};
+    std::string family;
+    if (auto it = odd.find(name); it != odd.end()) family = it->second;
+    else for (auto &a : aliases()) {
+        std::string plain;
+        for (char c : a.first) if (c != ' ') plain += c;
+        if (plain == name && a.first.rfind("system", 0) != 0) family = a.first;
+    }
+    if (family.empty()) return nullptr;
+    // The longer words first: "demibold" also has "bold" in it
+    static const std::pair<const char *, int> words[] = {{"ultralight", 100}, {"thin", 200}, {"light", 300}, {"book", 400}, {"roman", 400}, {"regular", 400}, {"medium", 500}, {"demibold", 600},
+        {"semibold", 600}, {"extrabold", 800}, {"bold", 700}, {"heavy", 800}, {"extrablack", 900}, {"black", 900}, {"wide", 700}, {"w3", 300}, {"w6", 600}, {"w7", 700}};
+    int weight = family == "arial rounded mt bold" ? 700 : 400;
+    bool italic = false, known = true;
+    while (!style.empty()) {
+        size_t used = 0;
+        for (auto w : {"italic", "oblique", "ital"}) if (!used && style.rfind(w, 0) == 0) { italic = true; used = strlen(w); }
+        for (auto w : {"condensed", "extra"}) if (!used && style.rfind(w, 0) == 0 && style != "extrabold" && style != "extrablack") used = strlen(w);
+        for (auto &w : words) if (!used && style.rfind(w.first, 0) == 0) { weight = w.second; used = strlen(w.first); }
+        if (!used) { known = false; break; }
+        style.erase(0, used);
+    }
+    return known ? sr_font_create(family.c_str(), size, weight, italic) : nullptr;
+}
 SrFont *sr_font_create_postscript(const char *ps, double size) {
     Lock l(text_mutex());
     auto &r = registry();
@@ -494,7 +571,7 @@ SrFont *sr_font_create_postscript(const char *ps, double size) {
         auto &f = r.faces[i];
         if (f.postscript == ps) return make(i, f.family, size > 0 ? size : 17, f.weight, f.italic);
     }
-    return nullptr;
+    return ps ? ios_font(ps, size) : nullptr;
 }
 SrFont *sr_font_copy_monospaced_digits(const SrFont *f) {
     if (!f) return nullptr;

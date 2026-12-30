@@ -22,3 +22,15 @@ extension UIFontDescriptor.FeatureKey {
     public static var type: Self { featureIdentifier }
     public static var selector: Self { typeIdentifier }
 }
+
+// A UIFont goes where a CTFont is expected, as on iOS.
+public func CTFontGetAscent(_ font: UIFont) -> CGFloat { CTFontGetAscent(font._ctFont) }
+public func CTFontGetDescent(_ font: UIFont) -> CGFloat { CTFontGetDescent(font._ctFont) }
+public func CTFontGetLeading(_ font: UIFont) -> CGFloat { CTFontGetLeading(font._ctFont) }
+public func CTFontGetSize(_ font: UIFont) -> CGFloat { CTFontGetSize(font._ctFont) }
+public func CTFontGetSymbolicTraits(_ font: UIFont) -> CTFontSymbolicTraits { CTFontGetSymbolicTraits(font._ctFont) }
+public func CTFontGetGlyphsForCharacters(_ font: UIFont, _ characters: UnsafePointer<UniChar>, _ glyphs: UnsafeMutablePointer<CGGlyph>, _ count: CFIndex) -> Bool { CTFontGetGlyphsForCharacters(font._ctFont, characters, glyphs, count) }
+@discardableResult public func CTFontGetAdvancesForGlyphs(_ font: UIFont, _ orientation: CTFontOrientation, _ glyphs: UnsafePointer<CGGlyph>, _ advances: UnsafeMutablePointer<CGSize>?, _ count: CFIndex) -> Double { CTFontGetAdvancesForGlyphs(font._ctFont, orientation, glyphs, advances, count) }
+@discardableResult public func CTFontGetBoundingRectsForGlyphs(_ font: UIFont, _ orientation: CTFontOrientation, _ glyphs: UnsafePointer<CGGlyph>, _ rects: UnsafeMutablePointer<CGRect>?, _ count: CFIndex) -> CGRect { CTFontGetBoundingRectsForGlyphs(font._ctFont, orientation, glyphs, rects, count) }
+public func CTFontCreatePathForGlyph(_ font: UIFont, _ glyph: CGGlyph, _ matrix: UnsafePointer<CGAffineTransform>?) -> CGPath? { CTFontCreatePathForGlyph(font._ctFont, glyph, matrix) }
+public func CTFontDrawGlyphs(_ font: UIFont, _ glyphs: UnsafePointer<CGGlyph>, _ positions: UnsafePointer<CGPoint>, _ count: Int, _ context: CGContext) { CTFontDrawGlyphs(font._ctFont, glyphs, positions, count, context) }

@@ -20,7 +20,7 @@ public struct Text: View, Equatable, Sendable {
     indirect enum Storage: Equatable, Sendable {
         case verbatim(String), localized(LocalizedStringKey, table: String?, bundle: Bundle?), concat(Text, Text)
         case attributed(AttributedString), image(Image)
-        case date(Date, DateStyle)
+        case date(Date, DateStyle), timer(TimerInterval)
     }
     public enum DateStyle: Hashable, Sendable { case time, date, relative, offset, timer }
     var storage: Storage
@@ -34,6 +34,11 @@ public struct Text: View, Equatable, Sendable {
     nonisolated public init(_ key: LocalizedStringKey, tableName: String? = nil, bundle: Bundle? = nil, comment: StaticString? = nil) { storage = .localized(key, table: tableName, bundle: bundle) }
     nonisolated public init<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String { storage = .verbatim(format.format(input)) }
     nonisolated public init(_ date: Date, style: DateStyle) { storage = .date(date, style) }
+    /// Counts through the range, once a second, and stands still at its end or at `pauseTime`.
+    nonisolated public init(timerInterval: ClosedRange<Date>, pauseTime: Date? = nil, countsDown: Bool = true, showsHours: Bool = true) {
+        storage = .timer(TimerInterval(range: timerInterval, pause: pauseTime, countsDown: countsDown, showsHours: showsHours))
+    }
+    nonisolated public init(_ dates: ClosedRange<Date>) { storage = .verbatim(dates.lowerBound.formatted(date: .omitted, time: .shortened) + " – " + dates.upperBound.formatted(date: .omitted, time: .shortened)) }
     // Attributed strings can be literals too, but a literal is a key to look up.
     @_disfavoredOverload nonisolated public init(_ attributed: AttributedString) { storage = .attributed(attributed) }
 
@@ -86,6 +91,7 @@ public struct Text: View, Equatable, Sendable {
             var run = run("\u{FFFC}", env, all)
             run.image = image.inline(run.font, run.paint, env)
             return [run]
+        case .timer(let timer): return [run(timer.text(at: Date()), env, all)]
         case .date(let date, let style): return [run(Self.format(date, style, env), env, all)]
         }
     }
@@ -136,8 +142,7 @@ public struct Text: View, Equatable, Sendable {
         case .time: formatter.timeStyle = .short
         case .date: formatter.dateStyle = .long
         case .relative, .offset, .timer:
-            let seconds = Int(abs(date.timeIntervalSinceNow))
-            return String(format: "%d:%02d", seconds / 60, seconds % 60)
+            return LiveDate.text(date, style, env, now: Date())
         }
         return formatter.string(from: date)
     }
@@ -177,9 +182,11 @@ extension Text: PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node {
         let transition = ContentTransitionState()
         var links: [Interaction] = []
+        let live = LiveTextClock()
         return LeafNode(context) { node, view in
             let item = TextItem(id: node.host.itemID(node.id, 0), text: (view as! Text).resolve(in: node.env), engine: node.host.textEngine)
             item.placeholder = node.env.placeholder
+            live.follow((view as! Text).nextChange(after: Date()), node)
             let env = node.env, urls = item.text.links.map(\.url)
             // Touches in progress hold on to these, so they stay the same.
             while links.count < urls.count { links.append(Interaction()) }

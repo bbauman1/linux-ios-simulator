@@ -60,7 +60,10 @@ typedef NS_ENUM(NSInteger, UICollectionUpdateAction) { UICollectionUpdateActionI
 @end
 
 /// Subclass this for a custom layout.
-@interface UICollectionViewLayout : NSObject
+@interface UICollectionViewLayout : NSObject <NSCoding>
+- (instancetype)init NS_DESIGNATED_INITIALIZER;
+/// For layouts in storyboards.
+- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 @property(nullable, nonatomic, readonly, weak) UICollectionView *collectionView;
 @property(class, nonatomic, readonly) Class layoutAttributesClass;
 @property(nonatomic, readonly) CGSize collectionViewContentSize;

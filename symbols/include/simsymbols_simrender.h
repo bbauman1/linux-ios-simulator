@@ -15,7 +15,7 @@ static inline void sim_symbol_add_element_(void *path, int32_t element, const Si
     }
 }
 
-// The outline of one layer, or of the whole icon for layer -1. Fill it even-odd. Returns +1.
+// The outline of one layer, or of the whole icon for layer -1. Fill it even-odd, or nonzero if the symbol says so. Returns +1.
 static inline SrPath *sim_symbol_create_path(const SimSymbol *symbol, int32_t layer) {
     SrPath *path = sr_path_create();
     sim_symbol_visit(symbol, layer, sim_symbol_add_element_, path);
@@ -33,7 +33,7 @@ static inline void sim_symbol_draw(SrContext *context, const SimSymbol *symbol, 
         int32_t color = whole ? 0 : layer < color_count ? layer : color_count - 1;
         sr_context_save(context);
         sr_context_set_fill_color(context, colors[color]);
-        sr_context_draw_path(context, path, SR_DRAW_FILL | SR_DRAW_EVEN_ODD);
+        sr_context_draw_path(context, path, symbol->nonzero ? SR_DRAW_FILL : SR_DRAW_FILL | SR_DRAW_EVEN_ODD);
         sr_context_restore(context);
         sr_release(path);
     }

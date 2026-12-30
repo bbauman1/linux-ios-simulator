@@ -133,6 +133,7 @@ for job in $(jobs -p); do wait "$job"; done
 [ ! -e "$objects/failed" ] || { echo "These modules did not build: $(tr '\n' ' ' < "$objects/failed")" >&2; exit 1; }
 # These need FoundationAdditions.
 swift_module UserNotifications Sources/UserNotifications -swift-version 6 &
+swift_module Accessibility Sources/Accessibility -swift-version 5 &  # needs CoreGraphics
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
 swift_module CoreSpotlight Sources/CoreSpotlight -swift-version 6 &
 swift_module CloudKit Sources/CloudKit -swift-version 5 &

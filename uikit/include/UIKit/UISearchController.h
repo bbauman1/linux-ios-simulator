@@ -87,7 +87,7 @@ typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearc
 /// Shows the results controller before there is text.
 @property(nonatomic) BOOL showsSearchResultsController;
 @property(nonatomic) BOOL automaticallyShowsSearchResultsController, automaticallyShowsCancelButton, automaticallyShowsScopeBar;
-@property(nonatomic) BOOL obscuresBackgroundDuringPresentation, hidesNavigationBarDuringPresentation;
+@property(nonatomic) BOOL dimsBackgroundDuringPresentation, obscuresBackgroundDuringPresentation, hidesNavigationBarDuringPresentation;
 @property(nullable, nonatomic, readonly, strong) UIViewController *searchResultsController;
 @property(nonatomic, readonly, strong) UISearchBar *searchBar;
 @end

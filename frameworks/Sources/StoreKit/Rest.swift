@@ -537,28 +537,6 @@ extension SKPaymentQueue {
 extension SKPaymentTransactionObserver {
   public func paymentQueue(_ a: SKPaymentQueue, updatedDownloads: [SKDownload]) {  }
 }
-open class SKDownload: NSObject, @unchecked Sendable {
-  open var expectedContentLength: Int64 = 0
-  open var contentIdentifier: String = ""
-  open var contentVersion: String = ""
-  open var contentLength: Int64 = 0
-  open var state: SKDownloadState = .waiting
-  open var progress: Float = 0
-  open var timeRemaining: TimeInterval = 0
-  open var downloadState: SKDownloadState = .waiting
-  open var error: (any Error)? = nil
-  open var contentURL: URL? = nil
-  public static func contentURL(forProductID: String) -> URL? { _idle(); return nil }
-  public static func deleteContent(forProductID: String) { _idle() }
-}
-public enum SKDownloadState: Int, Sendable {
-  case waiting
-  case active
-  case paused
-  case finished
-  case failed
-  case cancelled
-}
 open class SKProductStorePromotionController: NSObject, @unchecked Sendable {
   public static func `default`() -> Self { _missing("`default`") }
 }

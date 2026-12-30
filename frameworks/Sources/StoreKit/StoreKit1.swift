@@ -11,6 +11,7 @@ public struct SKError: CustomNSError, Error, Sendable {
   public let code: Code
   nonisolated(unsafe) public let userInfo: [String: Any]
   public init(_ code: Code) { self.init(code, userInfo: [:]) }
+  public init(_nsError e: NSError) { self.init(Code(rawValue: e.code) ?? .unknown, userInfo: e.userInfo) }
   public init(_ code: Code, userInfo: [String: Any]) { self.code = code; self.userInfo = userInfo }
   public static var errorDomain: String { SKErrorDomain }
   public var errorCode: Int { code.rawValue }
@@ -100,6 +101,7 @@ public enum SKPaymentTransactionState: Int, Sendable { case purchasing, purchase
 open class SKPaymentTransaction: NSObject, @unchecked Sendable {
   public let payment: SKPayment
   open fileprivate(set) var transactionState = SKPaymentTransactionState.purchasing, error: (any Error)?, transactionIdentifier: String?, transactionDate: Date?, original: SKPaymentTransaction?
+  open var downloads: [SKDownload] { [] }
   init(_ payment: SKPayment) { self.payment = payment }
 }
 public protocol SKPaymentTransactionObserver: NSObjectProtocol {
@@ -117,7 +119,24 @@ extension SKPaymentTransactionObserver {
 }
 extension SKPaymentTransactionObserver {
   public func paymentQueueDidChangeStorefront(_ queue: SKPaymentQueue) {}
+  public func paymentQueue(_ queue: SKPaymentQueue, updatedDownloads downloads: [SKDownload]) {}
   public func paymentQueue(_ queue: SKPaymentQueue, didRevokeEntitlementsForProductIdentifiers productIdentifiers: [String]) {}
+}
+public enum SKDownloadState: Int, Sendable { case waiting, active, paused, finished, failed, cancelled }
+/// Content that Apple hosted for a purchase. Apple stopped this, so there are no objects of it.
+open class SKDownload: NSObject, @unchecked Sendable {
+  public let transaction: SKPaymentTransaction
+  open var state: SKDownloadState { .waiting }
+  open var contentIdentifier: String { "" }
+  open var contentURL: URL? { nil }
+  open var contentVersion: String { "" }
+  open var expectedContentLength: Int64 { 0 }
+  open var progress: Float { 0 }
+  open var timeRemaining: TimeInterval { -1 }
+  open var error: (any Error)? { nil }
+  init(_ transaction: SKPaymentTransaction) { self.transaction = transaction }
+  open class func contentURL(forProductID productID: String) -> URL? { nil }
+  open class func deleteContent(forProductID productID: String) {}
 }
 open class SKStorefront: NSObject, @unchecked Sendable {
   public let countryCode: String, identifier: String
@@ -139,6 +158,12 @@ open class SKPaymentQueue: NSObject, @unchecked Sendable {
   open weak var delegate: (any SKPaymentQueueDelegate)?
   open var storefront: SKStorefront? { SKStorefront(.here) }
   open func showPriceConsentIfNeeded() {}
+  // Apple stopped hosting content, so a purchase never has any
+  open func start(_ downloads: [SKDownload]) {}
+  open func pause(_ downloads: [SKDownload]) {}
+  open func resume(_ downloads: [SKDownload]) {}
+  open func cancel(_ downloads: [SKDownload]) {}
+  open func restoreCompletedTransactions(withApplicationUsername username: String?) { restoreCompletedTransactions() }
   open func presentCodeRedemptionSheet() {}
   private let lock = NSLock()
   private var observers: [any SKPaymentTransactionObserver] = [], waiting: [SKPaymentTransaction] = []
@@ -200,8 +225,8 @@ open class SKPaymentQueue: NSObject, @unchecked Sendable {
 }
 
 open class SKStoreReviewController: NSObject {
-  @MainActor open class func requestReview() { ReviewLog.note() }
-  @MainActor open class func requestReview<Scene: AnyObject>(in scene: Scene) { ReviewLog.note() }
+  open class func requestReview() { ReviewLog.note() }
+  open class func requestReview<Scene: AnyObject>(in scene: Scene) { ReviewLog.note() }
 }
 
 /// Reports nothing: there is no ad network to report to.
