@@ -92,7 +92,9 @@
    "sha": "4fde094e3a26af24fcafd09120b8a450c5e3207e",
    "title": "Regex literals, controls with an action, watching stored objects, and Swiftly plugins",
    "body": "Two small fixes that let more open source apps build:\n\n- Build tool plugins also work when `swiftc` is a launcher, as with Swiftly. simbuild then asks it where its toolchain is.\n- `UIBarButtonItem(title:image:target:action:)` works without a menu, as in Apple's declaration, on both Swift routes.\n\nTests: `PluginTests.findsTheToolchainBehindALauncher` and a line in `member-names.swift`.\n- `/regex/` literals work in projects with Swift 5, as Xcode turns them on there. Packages still ask for them.\n- `UIControl(frame:primaryAction:)` for all controls, and value controls send `primaryActionTriggered`.\n- The guides for the safe area, margins and readable width know their frame before the first layout.\n- Core Data objects can be watched with `observe` and `publisher(for:)`, and operation queues with `observe`.\n- `CHHapticPattern` reads files and dictionaries, `QuickLook` brings `QuickLookThumbnailing` along, `EdgeInsets` can be added, and `sensoryFeedback` takes a closure without arguments.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798667436.7085032
+   "since": 1798667436.7085032,
+   "ok": "4fde094e3a26af24fcafd09120b8a450c5e3207e",
+   "on": "fa90a12cb175d9d56c9d6336fcf015d4ed8f15f4"
   },
   {
    "pr": 1000035,
@@ -111,8 +113,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798668103.9712574,
-  "beat": 1798668103.9712574
+  "since": 1798668112.4280262,
+  "beat": 1798668112.4280264
  },
  "limit": 8,
  "runs": [
@@ -139,18 +141,6 @@
    ],
    "since": 1798667402.0410347,
    "beat": 1798668055.4170492
-  },
-  {
-   "by": "bd1c1e66",
-   "kind": "check",
-   "prs": [
-    1000034
-   ],
-   "shas": [
-    "4fde094e3a26af24fcafd09120b8a450c5e3207e"
-   ],
-   "since": 1798667445.3159351,
-   "beat": 1798668097.3017004
   },
   {
    "by": "1bef7f4e",
