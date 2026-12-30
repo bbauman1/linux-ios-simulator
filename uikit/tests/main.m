@@ -3683,6 +3683,24 @@ static void TestDrawingState(void) {
   [l setValue:NSNull.null forKey:@"contentsMultiplyColor"];
   CHECK(PixelAt(shown(), 5, 10, 1) == 1);
 
+  // Display P3: pixels an app writes itself are converted for the screen, and colours it draws come out as they were.
+  CGColorSpaceRef p3 = CGColorSpaceCreateWithName(kCGColorSpaceDisplayP3);
+  uint32_t raw[4];
+  CGContextRef own = CGBitmapContextCreate(raw, 2, 2, 8, 8, p3, kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little);
+  for (int i = 0; i < 4; i++) raw[i] = 0xffc86432;  // 200, 100, 50
+  CGImageRef written = CGBitmapContextCreateImage(own);
+  UIImage *look = [UIImage imageWithCGImage:written];
+  NEAR(PixelAt(look, 0, 0, 0), 215 / 255.0, 0.01); NEAR(PixelAt(look, 0, 0, 1), 93 / 255.0, 0.01); NEAR(PixelAt(look, 0, 0, 2), 31 / 255.0, 0.01);
+  CGContextSetFillColorWithColor(own, [UIColor colorWithRed:0 green:0.5 blue:1 alpha:1].CGColor);
+  CGContextFillRect(own, CGRectMake(0, 0, 2, 2));
+  CHECK((raw[0] & 0xff) < 255 && (raw[0] >> 16 & 0xff) > 0);  // P3 values in memory
+  CGImageRef painted = CGBitmapContextCreateImage(own);
+  look = [UIImage imageWithCGImage:painted];
+  NEAR(PixelAt(look, 0, 0, 0), 0, 0.02); NEAR(PixelAt(look, 0, 0, 1), 0.5, 0.01); NEAR(PixelAt(look, 0, 0, 2), 1, 0.01);
+  CGFloat ones[] = {1, 1, 1, 1};
+  CGColorRef white = CGColorCreate(p3, ones);
+  NEAR(CGColorGetComponents(white)[0], 1, 0.001); NEAR(CGColorGetComponents(white)[2], 1, 0.001);
+  CGColorRelease(white); CGImageRelease(written); CGImageRelease(painted); CGContextRelease(own); CGColorSpaceRelease(p3);
   // The tint of a picture is that same value, so setting it again changes nothing.
   UIImageView *tinted = [[UIImageView alloc] initWithImage:[draw(^(CGContextRef c) { CGContextFillRect(c, CGRectMake(0, 0, 20, 20)); }) imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate]];
   tinted.tintColor = [UIColor colorWithRed:0 green:0.5 blue:1 alpha:1];
