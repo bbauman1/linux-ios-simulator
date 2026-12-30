@@ -84,7 +84,9 @@
    "branch": "rendering/engine",
    "sha": "229be0f57622de041638a1f04acef820653a797d",
    "title": "Start apps faster: look through the fonts on a second core",
-   "since": 1798656113.931024
+   "since": 1798656113.931024,
+   "ok": "229be0f57622de041638a1f04acef820653a797d",
+   "on": "e32b3d47e03566474fbf8f9ba3251db8baf83e53"
   },
   {
    "pr": 474,
@@ -120,12 +122,11 @@
    481,
    485,
    486,
-   487,
    488,
    489
   ],
   "since": 1798655951.7406282,
-  "beat": 1798656471.1190133
+  "beat": 1798656473.885087
  },
  "limit": 8,
  "runs": [
@@ -163,18 +164,6 @@
    ],
    "since": 1798656050.151981,
    "beat": 1798656376.8720114
-  },
-  {
-   "by": "57a9ba6d",
-   "kind": "check",
-   "prs": [
-    487
-   ],
-   "shas": [
-    "229be0f57622de041638a1f04acef820653a797d"
-   ],
-   "since": 1798656119.4688518,
-   "beat": 1798656444.378541
   },
   {
    "by": "413cc66d",
