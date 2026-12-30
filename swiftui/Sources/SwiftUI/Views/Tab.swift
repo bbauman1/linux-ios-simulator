@@ -3,17 +3,37 @@ import Foundation
 /// One tab of a `TabView`.
 public struct Tab<Value: Hashable, Content: View, Label: View>: View {
     let value: Value?, content: Content, label: Label
-    var role: TabRole?
+    var role: TabRole?, badge: Text?
     nonisolated init(_ value: Value?, _ content: Content, _ label: Label, _ role: TabRole?) { (self.value, self.content, self.label, self.role) = (value, content, label, role) }
     nonisolated public init(value: Value, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { self.init(value, content(), label(), role) }
     nonisolated public init<T: Hashable>(value: T, role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) where Value == T? { self.init(.some(value), content(), label(), role) }
     public var body: some View {
-        let item = content.environment(\.isInSearchTab, role == .search).tabItem { label }.transformPreference(TabItemKey.self) { items in if role == .search { for i in items.indices { items[i].isSearch = true } } }
+        let item = content.environment(\.isInSearchTab, role == .search).tabItem { label }.transformPreference(TabItemKey.self) { items in if role == .search { for i in items.indices { items[i].isSearch = true } }; if let badge { for i in items.indices { items[i].badge = badge } } }
         if let value { item.tag(value) } else { item }
     }
 }
 extension Tab where Value == Never {
     nonisolated public init(role: TabRole? = nil, @ViewBuilder content: () -> Content, @ViewBuilder label: () -> Label) { self.init(nil, content(), label(), role) }
+}
+extension Tab {
+    // These keep the type of the tab, so that `TabView` can still give its value a type.
+    nonisolated public func badge(_ count: Int) -> Self { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
+    nonisolated public func badge(_ label: LocalizedStringKey?) -> Self { badge(label.map { Text($0) }) }
+    nonisolated public func badge(_ label: Text?) -> Self { var tab = self; tab.badge = label; return tab }
+}
+/// Builds the tabs of a `TabView`. A tab's value has the type of the selection, so `value: .home` needs no type.
+@resultBuilder
+public struct TabContentBuilder<TabValue: Hashable> {
+    public static func buildExpression<Content: View, Label: View>(_ tab: Tab<TabValue, Content, Label>) -> Tab<TabValue, Content, Label> { tab }
+    @_disfavoredOverload public static func buildExpression<Content: View>(_ content: Content) -> Content { content }
+    public static func buildBlock() -> EmptyView { EmptyView() }
+    public static func buildBlock<Content: View>(_ content: Content) -> Content { content }
+    @_disfavoredOverload
+    public static func buildBlock<each Content: View>(_ content: repeat each Content) -> TupleView<(repeat each Content)> { ViewBuilder.buildBlock(repeat each content) }
+    public static func buildIf<Content: View>(_ content: Content?) -> Content? { content }
+    public static func buildEither<T: View, F: View>(first: T) -> _ConditionalContent<T, F> { ViewBuilder.buildEither(first: first) }
+    public static func buildEither<T: View, F: View>(second: F) -> _ConditionalContent<T, F> { ViewBuilder.buildEither(second: second) }
+    public static func buildLimitedAvailability<Content: View>(_ content: Content) -> AnyView { AnyView(content) }
 }
 /// The label of a tab made from a title and an image.
 public struct DefaultTabLabel: View {
@@ -136,6 +156,14 @@ public struct TabBarMinimizeBehavior: Hashable, Sendable {
     let name: String
     public static let automatic = Self(name: "automatic"), never = Self(name: "never"), onScrollDown = Self(name: "onScrollDown"), onScrollUp = Self(name: "onScrollUp")
     var isEnabled: Bool { self == .onScrollDown || self == .onScrollUp }
+}
+/// Navigation bars never shrink here, so the choices for them change nothing.
+public struct ToolbarMinimizationBehavior: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), never = Self(name: "never"), onScrollDown = Self(name: "onScrollDown"), onScrollUp = Self(name: "onScrollUp")
+}
+extension View {
+    nonisolated public func toolbarMinimizationBehavior(_ behavior: ToolbarMinimizationBehavior, for bars: ToolbarPlacement...) -> some View { self }
 }
 public enum TabViewBottomAccessoryPlacement: Hashable, Sendable { case inline, expanded }
 private struct MinimizeKey: EnvironmentKey { static var defaultValue: TabBarMinimizeBehavior { .automatic } }

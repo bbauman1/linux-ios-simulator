@@ -38,6 +38,7 @@ public struct AnyTransition: Sendable {
 
     public static let identity = AnyTransition([]), opacity = AnyTransition([.opacity])
     public static var scale: AnyTransition { scale(scale: 0) }
+    public static func scale(_ scale: CGFloat, anchor: UnitPoint = .center) -> AnyTransition { self.scale(scale: scale, anchor: anchor) }
     public static func scale(scale: CGFloat, anchor: UnitPoint = .center) -> AnyTransition { .init([.scale(x: scale, y: scale, anchor: anchor)]) }
     public static func offset(_ offset: CGSize) -> AnyTransition { .init([.offset(offset)]) }
     public static func offset(x: CGFloat = 0, y: CGFloat = 0) -> AnyTransition { offset(CGSize(width: x, height: y)) }

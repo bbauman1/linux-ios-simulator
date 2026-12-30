@@ -54,7 +54,7 @@ struct SrLayer : SrObject {
     std::vector<Ref<SrAnimation>> animations;
     void *user = nullptr;
     std::string name;
-    mutable std::map<int, GlassCache> glass;  // by index of the style within a container
+    mutable std::map<int, std::shared_ptr<GlassCache>> glass;  // by index of the style within a container
 
     SrLayer();
     ~SrLayer() override;

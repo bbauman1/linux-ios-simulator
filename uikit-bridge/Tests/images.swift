@@ -21,6 +21,14 @@ struct Badge: View { var body: some View { Color.red.frame(width: 40, height: 40
             let edge = pixel(image, 3, 3), middle = pixel(image, 20, 20)
             guard image.size == CGSize(width: 40, height: 40), edge[3] == 255, middle[3] == 255, edge[0] != middle[0], edge != middle else { print("\(way): \(image.size) \(edge) \(middle)"); exit(1) }
         }
+        // A shadow with a positive offset falls down, both in a picture and in a view.
+        func shadow(_ box: CGRect) { let c = UIGraphicsGetCurrentContext()!; c.setShadow(offset: CGSize(width: 0, height: 8), blur: 0, color: UIColor.black.cgColor); c.setFillColor(UIColor.white.cgColor); c.fill(box) }
+        final class Drawn: UIView { var paint: (() -> Void)?; override func draw(_ rect: CGRect) { paint?() } }
+        let box = CGRect(x: 10, y: 15, width: 20, height: 10), view = Drawn(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
+        view.backgroundColor = .clear; view.paint = { shadow(box) }
+        for (way, image) in [("a picture", UIGraphicsImageRenderer(size: view.bounds.size).image { _ in shadow(box) }), ("a view", UIGraphicsImageRenderer(size: view.bounds.size).image { view.layer.render(in: $0.cgContext) })] {
+            guard pixel(image, 20, 29)[3] == 255, pixel(image, 20, 11)[3] == 0 else { print("shadow in \(way): above \(pixel(image, 20, 11)), below \(pixel(image, 20, 29))"); exit(1) }
+        }
         print("images: passed")
     }
 }

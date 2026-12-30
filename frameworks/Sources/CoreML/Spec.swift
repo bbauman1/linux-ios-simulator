@@ -85,7 +85,7 @@ final class Runner: @unchecked Sendable {
             let squash = glm.int(3) == 1 ? Self.probit : Self.sigmoid, each = glm.int(4) == 1
             try classes(glm, result) { x in
                 let scores = try Self.linear(x, weights, offsets)
-                if each { let all = scores.map(squash), sum = all.reduce(0, +); return sum > 0 ? all.map { $0 / sum } : all }
+                if each, scores.count > 1 { let all = scores.map(squash), sum = all.reduce(0, +); return sum > 0 ? all.map { $0 / sum } : all }
                 return scores.count == 1 ? [1 - squash(scores[0]), squash(scores[0])] : Self.softmax([0] + scores)
             }
         } else if model.has(302) {
@@ -103,12 +103,13 @@ final class Runner: @unchecked Sendable {
                 }
             }
         } else if model.has(600) {
-            let encoder = try model.message(600), texts = try encoder.message(1).texts(1), whole = try encoder.message(2).ints(1), ignores = encoder.int(11) == 1
+            let encoder = try model.message(600), texts = try encoder.message(1).texts(1), whole = try encoder.message(2).ints(1), isSparse = encoder.int(10) == 1, ignores = encoder.int(11) == 1
             let name = inputs.first?.name ?? ""
             run = { given in
                 guard let value = given[name] else { throw Self.missing(name) }
                 let place = value.type == .string ? texts.firstIndex(of: value.stringValue) : whole.firstIndex(of: Int(value.int64Value))
                 guard place != nil || ignores else { throw MLModelError(.generic, "The model doesn't know the value of \(name)") }
+                if isSparse { return [result: try MLFeatureValue(dictionary: place.map { [AnyHashable(Int64($0)): NSNumber(value: 1.0)] } ?? [:])] }
                 var row = [Double](repeating: 0, count: max(texts.count, whole.count))
                 if let place { row[place] = 1 }
                 return [result: MLFeatureValue(multiArray: try MLMultiArray(row))]

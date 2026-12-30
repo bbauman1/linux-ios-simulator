@@ -216,6 +216,8 @@ BOOL SIMAppIsRightToLeft(void) {
 - (NSSet *)URLContexts { return [NSSet set]; }
 - (NSSet *)userActivities { return [NSSet set]; }
 - (UIApplicationShortcutItem *)shortcutItem { return nil; }
+- (NSString *)sourceApplication { return nil; }
+- (NSString *)handoffUserActivityType { return nil; }
 @end
 static NSArray<NSDictionary *> *SceneEntries(UISceneSessionRole role) {
   NSDictionary *m = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];
@@ -274,7 +276,10 @@ static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defau
 @implementation UIWindowScene
 - (UIInterfaceOrientation)interfaceOrientation { return SIMOrientation(); }
 - (UIWindowSceneGeometry *)effectiveGeometry { return [UIWindowSceneGeometry new]; }
-- (UITraitCollection *)traitCollection { return self.screen.traitCollection; }
+- (UITraitCollection *)traitCollection {
+  UITraitCollection *t = self.screen.traitCollection;
+  return SIMAnyOverrides ? [t simWith:SIMOverridesOf(self, NO).simValues] : t;
+}
 - (id<UICoordinateSpace>)coordinateSpace { return self.screen.coordinateSpace; }
 - (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)p errorHandler:(void (^)(NSError *))failed {
   if (![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]]) return;
@@ -307,6 +312,8 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   __weak UIWindow *_key;
   id _delegateOwner;
   UISceneSession *_session;
+  NSInteger _ignoring;
+  NSHashTable<UITouch *> *_ignored;  // touches that began meanwhile, until they end
 }
 + (UIApplication *)sharedApplication {
   if (gApp) return gApp;
@@ -378,9 +385,15 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   id d = self.delegate;
   return [d isKindOfClass:[UIResponder class]] && d != self ? d : nil;
 }
+- (BOOL)isIgnoringInteractionEvents { return _ignoring > 0; }
+- (void)beginIgnoringInteractionEvents { _ignoring++; }
+- (void)endIgnoringInteractionEvents { if (_ignoring > 0) _ignoring--; }
 - (void)sendEvent:(UIEvent *)e {
   NSMutableOrderedSet<UIWindow *> *ws = [NSMutableOrderedSet new];
-  for (UITouch *t in e.allTouches) if (t.window) [ws addObject:t.window];
+  if (_ignoring > 0 && !_ignored) _ignored = [NSHashTable weakObjectsHashTable];
+  for (UITouch *t in e.allTouches)
+    if (t.phase == UITouchPhaseBegan) { if (_ignoring > 0) [_ignored addObject:t]; else [_ignored removeObject:t]; }
+  for (UITouch *t in e.allTouches) if (![_ignored containsObject:t]) if (t.window) [ws addObject:t.window];
   for (UIWindow *w in ws) [w sendEvent:e];
 }
 - (BOOL)sendAction:(SEL)a to:(id)t from:(id)s forEvent:(UIEvent *)e {
@@ -589,6 +602,9 @@ void SIMHostSetDarkMode(BOOL dark) {
 
 // GNUstep's run loop doesn't serve libdispatch's main queue; libdispatch offers this to run loops that do.
 extern void _dispatch_main_queue_callback_4CF(void *message);
+// Called once a frame after layout, for the Swift side's observers of properties. What they change is laid out in the same frame.
+static void (*gWatchers)(void);
+void SIMSetWatchers(void (*f)(void)) { gWatchers = f; }
 void SIMFrame(void) {
   @autoreleasepool { _dispatch_main_queue_callback_4CF(NULL); }
   @autoreleasepool {
@@ -597,6 +613,7 @@ void SIMFrame(void) {
     SIMRunFrameClients(now);
     SIMUpdateKeyboard();
     Layout();
+    if (gWatchers) { gWatchers(); Layout(); }
     SIMEndImplicitTransaction();
     SIMRunAfterLayout();
     Layout();
@@ -678,8 +695,12 @@ void SIMHostSwipe(CGPoint a, CGPoint b, NSTimeInterval d) {
   SIMHostTouch(UITouchPhaseEnded, 0, b);
   SIMHostAdvance(0);
 }
-BOOL SIMRender(void) {
+SrSurface *SIMScreenSurface(void) {
   if (!gSurface) gSurface = sr_surface_create(gDevice.width, gDevice.height, gDevice.scale);
+  return gSurface;
+}
+BOOL SIMRender(void) {
+  SIMScreenSurface();
   CALayer *root = gApp.simScreenLayer;
   BOOL drew = sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   int64_t row = 0;
@@ -688,7 +709,6 @@ BOOL SIMRender(void) {
   sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   return YES;
 }
-SrSurface *SIMScreenSurface(void) { return gSurface; }
 void SIMHostType(NSString *text) {
   if ([gApp.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)]) SIMHostSetHardwareKeyboard(YES);
   // One character at a time, so that delegates see each change.

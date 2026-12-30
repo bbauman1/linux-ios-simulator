@@ -72,6 +72,8 @@ public struct Angle: Hashable, Comparable, Sendable {
     public static func /= (a: inout Angle, b: Double) { a = a / b }
 }
 
+/// The proposal in the method behind `sizeThatFits` of representable views, from before that was public.
+public struct _ProposedSize: Hashable, Sendable { public var width: CGFloat?, height: CGFloat? }
 public struct ProposedViewSize: Hashable, Sendable {
     public var width: CGFloat?, height: CGFloat?
     public init(width: CGFloat?, height: CGFloat?) { (self.width, self.height) = (width, height) }
