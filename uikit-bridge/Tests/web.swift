@@ -40,8 +40,10 @@ class Page: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessag
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: any Error) { log.append("failed \((error as NSError).code)"); finished?.resume(); finished = nil }
     func webView(_ webView: WKWebView, runJavaScriptConfirmPanelWithMessage message: String, initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping (Bool) -> Void) { log.append(message); completionHandler(true) }
     func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) { messages.append("\(message.name) \((message.body as? [String: Any])?["n"] as? Int ?? -1)") }
+    var styles: [String] = []
     func webView(_ webView: WKWebView, start task: any WKURLSchemeTask) {
-        let css = task.request.url!.pathExtension == "css"
+        let css = task.request.url!.absoluteString.hasSuffix("css")
+        if css { styles.append(task.request.url!.absoluteString) }
         let data = Data((css ? "p { color: rgb(1, 2, 3) }" : "<title>own</title><link rel=stylesheet href='app://host/a.css'><p id=p>scheme").utf8)
         task.didReceive(HTTPURLResponse(url: task.request.url!, statusCode: 200, httpVersion: nil, headerFields: ["Content-Type": css ? "text/css" : "text/html"])!); task.didReceive(data); task.didFinish()
     }
@@ -97,6 +99,10 @@ class Page: UIViewController, WKNavigationDelegate, WKUIDelegate, WKScriptMessag
         check("scheme", web.title == "own" && web.url?.absoluteString == "app://host/index.html", (web.title as Any, web.url as Any, log)); check("scheme's files", color == "rgb(1, 2, 3)", color)
         await until { web.canGoBack }; check("can go back", web.canGoBack && !web.canGoForward, web.backForwardList.backList)
         await wait { web.goBack() }; await until { web.canGoForward }; check("back", web.title == "First" && web.canGoForward, web.title as Any)
+        // A page of the app's own HTML that uses the scheme without slashes
+        await wait { web.loadHTMLString("<link rel=stylesheet href='App:Name=1.css'><p id=p>plain", baseURL: URL(string: "https://example.org/")) }
+        let plain = await value("getComputedStyle(document.getElementById('p')).color")
+        check("scheme without slashes", plain == "rgb(1, 2, 3)" && styles.last?.lowercased() == "app:name=1.css", (plain, styles))
         // Files next to the page
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("site", isDirectory: true); try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try? Data("document.title = 'from file'".utf8).write(to: folder.appendingPathComponent("a.js"))

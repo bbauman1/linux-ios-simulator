@@ -79,6 +79,10 @@ extension _SIMWatched {
     }
     /// The observer is one of the app's classes that derives from a UIKit class, which is where it can override observeValue.
     public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
+        _addWatcher(observer, path, options, context)
+    }
+    /// With a Foundation that observes by itself, the class overrides addObserver and calls this.
+    public func _addWatcher(_ observer: NSObject, _ path: String, _ options: NSKeyValueObservingOptions, _ context: UnsafeMutableRawPointer?) {
         nonisolated(unsafe) let context = context
         var last = _watchedValue(path)
         let tell = { [weak self, weak observer] (now: Any?, old: Any?) in
@@ -99,7 +103,8 @@ extension _SIMWatched {
         }
         _watchers.named.append((.init(object: observer), path, token))
     }
-    public func removeObserver(_ observer: NSObject, forKeyPath path: String, context: UnsafeMutableRawPointer? = nil) {
+    public func removeObserver(_ observer: NSObject, forKeyPath path: String, context: UnsafeMutableRawPointer? = nil) { _removeWatcher(observer, path) }
+    public func _removeWatcher(_ observer: NSObject, _ path: String) {
         guard let i = _watchers.named.lastIndex(where: { $0.observer.object === observer && $0.path == path }) else { return }
         _watchers.named.remove(at: i).token.invalidate()
     }

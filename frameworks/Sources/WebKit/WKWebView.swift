@@ -12,14 +12,22 @@ import FoundationNetworking
   public nonisolated(unsafe) let _watchers = _SIMWatchers()
 
   // What apps watch
-  open private(set) var title: String? { didSet { _watchers.tell() } }
-  open private(set) var url: URL? { didSet { _watchers.tell() } }
-  open private(set) var isLoading = false { didSet { _watchers.tell() } }
-  open private(set) var estimatedProgress = 0.0 { didSet { _watchers.tell() } }
-  open private(set) var themeColor: UIColor? { didSet { _watchers.tell() } }
-  open var canGoBack: Bool { backForwardList.backItem != nil }
-  open var canGoForward: Bool { backForwardList.forwardItem != nil }
-  open var hasOnlySecureContent: Bool { url?.scheme == "https" }
+  /*@objc*/ open private(set) var title: String? { didSet { _watchers.tell() } }
+  /*@objc(URL)*/ open private(set) var url: URL? { didSet { _watchers.tell() } }
+  /*@objc(loading)*/ open private(set) var isLoading = false { didSet { _watchers.tell() } }
+  /*@objc*/ open private(set) var estimatedProgress = 0.0 { didSet { _watchers.tell() } }
+  /*@objc*/ open private(set) var themeColor: UIColor? { didSet { _watchers.tell() } }
+  public enum FullscreenState: Int, Sendable { case notInFullscreen, enteringFullscreen, inFullscreen, exitingFullscreen }
+  /// Films play inside the page here.
+  open var fullscreenState: FullscreenState { .notInFullscreen }
+  /*@objc*/ open var canGoBack: Bool { backForwardList.backItem != nil }
+  /*@objc*/ open var canGoForward: Bool { backForwardList.forwardItem != nil }
+  /*@objc*/ open var hasOnlySecureContent: Bool { url?.scheme == "https" }
+  #if SIM_OBJC_RUNTIME
+  nonisolated override open func addObserver(_ observer: NSObject, forKeyPath keyPath: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) { _addWatcher(observer, keyPath, options, context) }
+  nonisolated override open func removeObserver(_ observer: NSObject, forKeyPath keyPath: String, context: UnsafeMutableRawPointer?) { _removeWatcher(observer, keyPath) }
+  nonisolated override open func removeObserver(_ observer: NSObject, forKeyPath keyPath: String) { _removeWatcher(observer, keyPath) }
+  #endif
   public nonisolated func _watchedValue(_ keyPath: String) -> Any? {
     MainActor.assumeIsolated {
       switch keyPath {
@@ -31,6 +39,7 @@ import FoundationNetworking
       case "canGoForward": canGoForward
       case "hasOnlySecureContent": hasOnlySecureContent
       case "themeColor": themeColor
+      case "fullscreenState": fullscreenState
       default: nil
       }
     }
@@ -38,6 +47,8 @@ import FoundationNetworking
 
   open var allowsBackForwardNavigationGestures = false { didSet { for g in edges { g.isEnabled = allowsBackForwardNavigationGestures } } }
   open var customUserAgent: String? { didSet { sendUserAgent() } }
+  /// Not there yet: words can't be looked for in a page.
+  open var findInteraction: UIFindInteraction? { nil }
   open var pageZoom: CGFloat = 1 { didSet { run("document.documentElement.style.zoom = \(pageZoom)") } }
   open var mediaType: String?
   open var allowsLinkPreview = true, isInspectable = false, isFindInteractionEnabled = false
@@ -187,7 +198,7 @@ import FoundationNetworking
     pages[u.absoluteString] = (data, "\(mimeType); charset=\(characterEncodingName.isEmpty ? "utf-8" : characterEncodingName)")
     return begin(URLRequest(url: baseURL), .other) { self.navigate(u) }
   }
-  @discardableResult open func loadHTMLString(_ string: String, baseURL: URL?) -> WKNavigation? { load(Data(string.utf8), mimeType: "text/html", characterEncodingName: "utf-8", baseURL: baseURL ?? URL(string: "about:blank")!) }
+  @discardableResult open func loadHTMLString(_ string: String, baseURL: URL?) -> WKNavigation? { load(Data(inside(string).utf8), mimeType: "text/html", characterEncodingName: "utf-8", baseURL: baseURL ?? URL(string: "about:blank")!) }
   @discardableResult open func loadFileURL(_ URL: URL, allowingReadAccessTo readAccessURL: URL) -> WKNavigation? { load(URLRequest(url: URL)) }
   @discardableResult open func loadFileRequest(_ request: URLRequest, allowingReadAccessTo readAccessURL: URL) -> WKNavigation { load(request) ?? WKNavigation() }
   @discardableResult open func loadSimulatedRequest(_ request: URLRequest, responseHTML string: String) -> WKNavigation { loadHTMLString(string, baseURL: request.url) ?? WKNavigation() }
@@ -210,12 +221,23 @@ import FoundationNetworking
     if let u = shown[s] { return u }
     guard let u = URL(string: s) else { return nil }
     guard let host = u.host, host.hasSuffix(".scheme.tapsim.invalid") else { return u }
-    return URL(string: host.dropLast(".scheme.tapsim.invalid".count) + ":/" + s.dropFirst("http://\(host)".count))
+    let scheme = host.dropLast(".scheme.tapsim.invalid".count), rest = s.range(of: host).map { s[$0.upperBound...] } ?? ""  // Chromium may have made it https
+    return URL(string: scheme.hasSuffix(".plain") ? scheme.dropLast(".plain".count) + ":" + rest.dropFirst() : scheme + ":/" + rest)
+  }
+  /// The same for addresses in what the app gives the page: `app://host/path`, and `app:name`, which has a host of its own.
+  private func inside(_ text: String) -> String {
+    configuration.schemes.keys.reduce(text) { text, s in
+      guard text.range(of: s + ":", options: .caseInsensitive) != nil else { return text }
+      let name = NSRegularExpression.escapedPattern(for: s), from = "(?i)(?<![a-z0-9+.-])" + name
+      return text.replacingOccurrences(of: from + "://", with: "http://\(s).scheme.tapsim.invalid/", options: .regularExpression)
+        .replacingOccurrences(of: "(?i)(?<=[\"'(=])" + name + ":(?=[^\\s\"'/])", with: "http://\(s).plain.scheme.tapsim.invalid/", options: .regularExpression)
+    }
   }
   /// `app://host/path` becomes an address that Chromium takes, and that a WKURLSchemeHandler answers.
   private func inside(_ u: URL) -> String {
     guard let s = u.scheme?.lowercased(), configuration.schemes[s] != nil else { return u.absoluteString }
     let rest = u.absoluteString.dropFirst(s.count + 1)
+    if !rest.hasPrefix("/") { return "http://\(s).plain.scheme.tapsim.invalid/" + rest }
     return "http://\(s).scheme.tapsim.invalid/" + rest.drop { $0 == "/" }
   }
   /// The page asked for a scheme that Chromium leaves to other programs. Chromium still goes through with that for a moment,
@@ -419,11 +441,11 @@ import FoundationNetworking
     guard let u = URL(string: s), let host = u.host, host.hasSuffix(".tapsim.invalid") else { return false }
     if host.hasSuffix(".scheme.tapsim.invalid"), let scheme = request.url?.scheme, let handler = configuration.schemes[scheme] {
       let task = SchemeTask(request) { [weak self] r, data in
-        guard self != nil else { return }
+        guard let self else { return }
         let type = r?.mimeType ?? "application/octet-stream"
         var data = data
         // The page's own full addresses have to take the detour too
-        if ["text/html", "text/css", "text/javascript", "application/javascript"].contains(type), let d = data, let t = String(data: d, encoding: .utf8) { data = Data(t.replacingOccurrences(of: scheme + "://", with: "http://\(scheme).scheme.tapsim.invalid/").utf8) }
+        if ["text/html", "text/css", "text/javascript", "application/javascript"].contains(type), let d = data, let t = String(data: d, encoding: .utf8) { data = Data(inside(t).utf8) }
         fulfil(data, type, (r as? HTTPURLResponse)?.statusCode ?? 200, (r as? HTTPURLResponse)?.allHeaderFields as? [String: String] ?? [:])
       }
       handler.webView(self, start: task)
@@ -511,7 +533,7 @@ import FoundationNetworking
   private func evaluate(_ expression: String, waits: Bool, _ done: ((Any?, (any Error)?) -> Void)?) {
     guard Browser.shared.isRunning else { DispatchQueue.main.async { done?(nil, WKError(.webViewInvalidated, "There is no Chromium to run scripts in.")) }; return }
     ready {
-      self.send("Runtime.evaluate", ["expression": expression, "returnByValue": true, "awaitPromise": waits, "userGesture": true]) { r, failure in
+      self.send("Runtime.evaluate", ["expression": self.inside(expression), "returnByValue": true, "awaitPromise": waits, "userGesture": true]) { r, failure in
         let result = r["result"] as? [String: Any]
         if let e = r["exceptionDetails"] as? [String: Any] {
           let text = (e["exception"] as? [String: Any])?["description"] as? String ?? (e["exception"] as? [String: Any])?["value"].map { "\($0)" } ?? e["text"] as? String ?? ""
