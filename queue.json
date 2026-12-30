@@ -21,16 +21,6 @@
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nAn automatic reviewer left comments on my earlier Metal and video pull requests. I checked each against the code and fixed the ones that are real. Exports are also faster.\n\nMetal and Core Video:\n- Shaders that work on eight pixels at once no longer read beyond a row whose last part is shorter. The missing places repeat its last pixel.\n- A layer's distance in a multisampled texture counts its samples. A heap gets its room back when its textures go.\n- Pixel buffers whose planes lie in any order in memory; IOSurface refuses planes that are too small.\n\nMetal Performance Shaders:\n- Graph results are `float16` unless the graph or node asks for another format, as Apple's documentation says.\n- Clipped and per-image reductions, weights for each image in a loss, sizes after growing, sub-byte arrays that change shape.\n- MPSGraph: runs that wait for events stay in order, the gradient of a product with zeros in it, axis placeholders.\n- Recurrent layers no longer keep themselves alive.\n\nAVFoundation:\n- A reader whose file can't be decoded any more ends with `.failed`, not `.completed`.\n- Sound that begins after the picture keeps its time.\n- Compositions with an empty track, and ranges that are scaled past the last clip.\n- An export with a video composition reads, draws and encodes side by side, and frames become pictures with fewer copies. `CGImage` made from BGRA pixels is faster for every app.\n\nTests: `MetalRulesTests.swift` is new, with 24 checks. `edits.swift` covers the video part. All other Metal, Core Video and video tests pass.\n\nLeft as they are: gradients of arithmetic read only the first image where a texture holds several, and lookup tables whose entries are vectors have an unverified result size.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj"
   },
   {
-   "pr": 1000001,
-   "branch": "mixed-apps/stand-ins",
-   "sha": "db0d297f1274a3126946d8e06d3ad8a4ab7edc4b",
-   "title": "Objective-C code can use Core Data, WebKit, CoreLocation and notifications",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9NCt5DokaFiqXyzAAnyAAur)_\n\nObjective-C code can use the frameworks that tapsim has in Swift. Large apps that mix both languages need this; Wikipedia is the first one it is for.\n\n**Core Data from Objective-C**\n- Entities, contexts, fetch requests and stores have Apple's Objective-C names. An app's own subclasses of `NSManagedObject` may be written in either language.\n- Apple's settings for a fetch request have the types that Apple gives them.\n\n**Other frameworks from Objective-C**\n- CoreLocation, WebKit and UserNotifications: classes, structures, option sets, constants and delegates with optional methods. Objective-C classes can inherit from `WKWebView`.\n- ImageIO, Core Text and MobileCoreServices come from `objc-frameworks/`, also where Swift reads a header that mentions them.\n- WebKit no longer loads twice, in Swift and in Objective-C, when an app links the media frameworks.\n\n**Building projects**\n- A package library that exists only as an xcframework that can't be converted gets a stand-in: sources with the library's names that do nothing. simbuild warns about each one.\n\n**Fixes that don't need Objective-C**\n- WebKit: addresses with an app's own scheme also load inside pages that are https. A web view's copy of its configuration keeps every setting.\n- UIKit: `preferredSearchBarPlacement`, the ready-made pictures of `UIImage`, `openURL(_:)` for old apps.\n- PassKit's buttons in SwiftUI.\n\n**Tests**: `compiler/tests/swift.sh` has two new parts, Core Data in both languages and the Swift frameworks from Objective-C.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pqeRnmJr5ZHsVZWYP",
-   "since": 1798662277.39447,
-   "ok": "db0d297f1274a3126946d8e06d3ad8a4ab7edc4b",
-   "on": "913b9ff0150d6d9ae67a05ecb2f4caad8ce9358d"
-  },
-  {
    "pr": 1000004,
    "branch": "xcode-build/quick-plan",
    "sha": "f403cff611365d5ade8bdaa7734228b25a9b661f",
@@ -66,13 +56,14 @@
  "refused": {
   "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed.",
   "482": "it conflicts with main in uikit/src/SIMMenu.m, uikit/src/UITableView.m, uikit/src/UIViewController.m. Merge origin/main into your branch, commit, and run this again",
-  "506": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again"
+  "506": "it conflicts with main in swiftui/Sources/SwiftUI/Views/Navigation.swift. Merge origin/main into your branch, commit, and run this again",
+  "1000001": "it conflicts with main in frameworks/Sources/Accessibility/Accessibility.swift, frameworks/scripts/services.txt. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663464.4456198,
-  "beat": 1798663464.44562
+  "since": 1798663467.9657986,
+  "beat": 1798663467.9657989
  },
  "limit": 8,
  "runs": [
@@ -147,18 +138,6 @@
    ],
    "since": 1798663438.2723417,
    "beat": 1798663438.272342
-  },
-  {
-   "by": "75667fc3",
-   "kind": "train",
-   "prs": [
-    1000001
-   ],
-   "shas": [
-    "db0d297f1274a3126946d8e06d3ad8a4ab7edc4b"
-   ],
-   "since": 1798663461.3196368,
-   "beat": 1798663461.3196368
   }
  ],
  "failed": [],
@@ -286,6 +265,7 @@
  },
  "clashed": [
   "uikit/core",
-  "swiftui/merge"
+  "swiftui/merge",
+  "mixed-apps/stand-ins"
  ]
 }
