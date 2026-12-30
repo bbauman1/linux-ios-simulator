@@ -207,6 +207,25 @@ static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char 
                        [f.fontName isEqualToString:self.fontName]);
 }
 - (NSUInteger)hash { return self.fontName.hash ^ (NSUInteger)(self.pointSize * 100); }
+static void AddFamily(void *names, const char *family) { [(__bridge NSMutableArray *)names addObject:@(family)]; }
++ (NSArray<NSString *> *)familyNames {
+  NSMutableArray *a = [NSMutableArray new];
+  sr_fonts_visit_families(AddFamily, (__bridge void *)a);
+  return [a sortedArrayUsingSelector:@selector(compare:)];
+}
++ (NSArray<NSString *> *)fontNamesForFamilyName:(NSString *)family {
+  // The renderer gives the closest face to a weight, so asking for all of them finds each one
+  NSMutableOrderedSet *names = [NSMutableOrderedSet new];
+  if (!sr_font_family_exists(family.UTF8String)) return @[];
+  for (int italic = 0; italic < 2; italic++)
+    for (int weight = 100; weight <= 900; weight += 100) {
+      SrFont *f = sr_font_create(family.UTF8String, 12, weight, italic);
+      char name[256];
+      if (f && sr_font_postscript_name(f, name, sizeof name)) [names addObject:@(name)];
+      if (f) sr_release(f);
+    }
+  return names.array;
+}
 @end
 
 #pragma mark Text
