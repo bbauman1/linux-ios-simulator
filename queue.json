@@ -90,7 +90,9 @@
    "sha": "e4d6f89527b0e37cda2d95eee3f27865bb5e2720",
    "title": "SwiftUI: subtitles in navigation bars, and taps on tilted views",
    "body": "- `navigationSubtitle` shows a smaller text under the large and the small title with the look of iOS 26 and later. The toolbar places `subtitle`, `largeSubtitle` and `largeTitle` take views of the app's own instead. The text folds away with the large title. Its sizes are estimates until they are measured.\n- Views turned with `rotation3DEffect` take taps where they are drawn. Before, the untilted shape counted.\n- Four new pages in test app 18 for measuring subtitles.\n\nTests: SubtitleTests, TiltedTapTests.",
-   "since": 1798669312.2068548
+   "since": 1798669312.2068548,
+   "ok": "e4d6f89527b0e37cda2d95eee3f27865bb5e2720",
+   "on": "be3f2524558b97523472760ef1baffcfb0b7603a"
   }
  ],
  "refused": {
@@ -102,8 +104,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798669860.3166907,
-  "beat": 1798669860.316691
+  "since": 1798669868.5090435,
+  "beat": 1798669868.5090435
  },
  "limit": 8,
  "runs": [
@@ -152,18 +154,6 @@
    ],
    "since": 1798669301.3721943,
    "beat": 1798669841.6501157
-  },
-  {
-   "by": "0cc5d158",
-   "kind": "check",
-   "prs": [
-    1000045
-   ],
-   "shas": [
-    "e4d6f89527b0e37cda2d95eee3f27865bb5e2720"
-   ],
-   "since": 1798669318.3637571,
-   "beat": 1798669860.3166876
   },
   {
    "by": "297975d5",
