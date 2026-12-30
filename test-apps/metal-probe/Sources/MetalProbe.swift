@@ -262,9 +262,10 @@ func shapes() -> Section {
     for cap in [false, true] { for h in [2, 3, 4] { add("hemisphere, \(h) rows, cap \(cap)", MDLMesh(hemisphereWithExtent: [1, 1, 1], segments: [3, UInt32(h)], inwardNormals: false, cap: cap, geometryType: .triangles, allocator: a)) } }
     add("floor", MDLMesh(planeWithExtent: [2, 0, 4], segments: [2, 1], geometryType: .triangles, allocator: a)); add("wall", MDLMesh(planeWithExtent: [0, 2, 4], segments: [2, 1], geometryType: .triangles, allocator: a)); add("one side", MDLMesh.newPlane(withDimensions: [2, 4], segments: [1, 2], geometryType: .triangles, allocator: a))
     for (name, g) in [("quads", MDLGeometryType.quads), ("lines", .lines)] {
-        add("box, \(name)", MDLMesh(boxWithExtent: [1, 1, 1], segments: [1, 1, 1], inwardNormals: false, geometryType: g, allocator: a)); add("sphere, \(name)", MDLMesh(sphereWithExtent: [1, 1, 1], segments: [3, 2], inwardNormals: false, geometryType: g, allocator: a))
-        add("sheet, \(name)", MDLMesh(planeWithExtent: [1, 1, 0], segments: [2, 1], geometryType: g, allocator: a)); add("cylinder, \(name)", MDLMesh(cylinderWithExtent: [1, 1, 1], segments: [3, 1], inwardNormals: false, topCap: true, bottomCap: false, geometryType: g, allocator: a))
+        add("box, \(name)", MDLMesh(boxWithExtent: [1, 1, 1], segments: [1, 1, 1], inwardNormals: false, geometryType: g, allocator: a)); add("sheet, \(name)", MDLMesh(planeWithExtent: [1, 1, 0], segments: [2, 1], geometryType: g, allocator: a))
     }
+    add("sphere, lines", MDLMesh(sphereWithExtent: [1, 1, 1], segments: [3, 2], inwardNormals: false, geometryType: .lines, allocator: a))  // no quads: Model I/O stops the app
+    for (name, g) in [("lines", MDLGeometryType.lines), ("quads", .quads)] { add("cylinder, \(name)", MDLMesh(cylinderWithExtent: [1, 1, 1], segments: [3, 1], inwardNormals: false, topCap: true, bottomCap: false, geometryType: g, allocator: a)) }
     return out
 }
 
