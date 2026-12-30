@@ -24,6 +24,26 @@ index 1fd677b..86189aa 100644
  {
  }
  
+diff --git a/Headers/Foundation/NSBackgroundActivityScheduler.h b/Headers/Foundation/NSBackgroundActivityScheduler.h
+index f7b8d6a..95857fd 100644
+--- a/Headers/Foundation/NSBackgroundActivityScheduler.h
++++ b/Headers/Foundation/NSBackgroundActivityScheduler.h
+@@ -41,15 +41,6 @@ enum {
+ };
+ typedef NSInteger NSBackgroundActivityResult;
+ 
+-// How the activity will be treated... this is declared in NSObjCRuntime on macOS.
+-enum {
+-  NSQualityOfServiceUserInteractive = 0x21,
+-  NSQualityOfServiceUserInitiated = 0x19,
+-  NSQualityOfServiceUtility = 0x11,
+-  NSQualityOfServiceBackground = 0x09,
+-  NSQualityOfServiceDefault = -1
+-};
+-typedef NSInteger NSQualityOfService;
+   
+ @class NSString, NSTimer;
+ 
 diff --git a/Headers/Foundation/NSCalendar.h b/Headers/Foundation/NSCalendar.h
 index 90540f4..20a4ce6 100644
 --- a/Headers/Foundation/NSCalendar.h
@@ -111,6 +131,22 @@ index 14a9077..55ca224 100644
  {
  #if	GS_EXPOSE(NSError)
  @private
+diff --git a/Headers/Foundation/NSHTTPCookieStorage.h b/Headers/Foundation/NSHTTPCookieStorage.h
+index ca03b45..cb969a9 100644
+--- a/Headers/Foundation/NSHTTPCookieStorage.h
++++ b/Headers/Foundation/NSHTTPCookieStorage.h
+@@ -119,6 +119,11 @@ GS_EXPORT_CLASS
+ 	     forURL: (NSURL *)URL
+     mainDocumentURL: (NSURL *)mainDocumentURL;
+ 
+++ (NSHTTPCookieStorage *) sharedCookieStorageForGroupContainerIdentifier:
++  (NSString *)identifier;
++- (void) removeCookiesSinceDate: (NSDate *)date;
++- (NSArray *) sortedCookiesUsingDescriptors: (NSArray *)order;
++
+ @end
+ 
+ #if	defined(__cplusplus)
 diff --git a/Headers/Foundation/NSIndexPath.h b/Headers/Foundation/NSIndexPath.h
 index 1a0114c..3d93b68 100644
 --- a/Headers/Foundation/NSIndexPath.h
@@ -202,6 +238,83 @@ index 27144af..e403366 100644
  };
  typedef NSUInteger NSNumberFormatterStyle;
  
+diff --git a/Headers/Foundation/NSObjCRuntime.h b/Headers/Foundation/NSObjCRuntime.h
+index 2703a38..4a08229 100644
+--- a/Headers/Foundation/NSObjCRuntime.h
++++ b/Headers/Foundation/NSObjCRuntime.h
+@@ -342,4 +342,13 @@ typedef NSString* NSExceptionName;
+ #undef interface
+ #endif
+ 
++/** How urgent work is */
++typedef NS_ENUM(NSInteger, NSQualityOfService) {
++  NSQualityOfServiceUserInteractive = 0x21,
++  NSQualityOfServiceUserInitiated = 0x19,
++  NSQualityOfServiceUtility = 0x11,
++  NSQualityOfServiceBackground = 0x09,
++  NSQualityOfServiceDefault = -1
++};
++
+ #endif /* __NSObjCRuntime_h_GNUSTEP_BASE_INCLUDE */
+diff --git a/Headers/Foundation/NSOperation.h b/Headers/Foundation/NSOperation.h
+index 20fc276..3324284 100644
+--- a/Headers/Foundation/NSOperation.h
++++ b/Headers/Foundation/NSOperation.h
+@@ -26,6 +26,7 @@
+ #define __NSOperation_h_GNUSTEP_BASE_INCLUDE
+ 
+ #import <Foundation/NSObject.h>
++#import <dispatch/dispatch.h>
+ #if OS_API_VERSION(MAC_OS_X_VERSION_10_5, GS_API_LATEST)
+ 
+ #if	defined(__cplusplus)
+@@ -106,6 +107,9 @@ GS_EXPORT_CLASS
+  */
+ - (BOOL) isConcurrent;
+ 
++/** The newer name. A subclass may override either. */
++- (BOOL) isAsynchronous;
++
+ /** This method should return YES if the receiver is currently executing its
+  * -main method (even if -cancel has been called).
+  */
+@@ -190,6 +194,10 @@ GS_EXPORT_CLASS
+  */
+ - (double) threadPriority;
+ 
++/** Kept for the application. Threads here all have the same urgency. */
++@property NSQualityOfService qualityOfService;
++
++
+ /** This method blocks the current thread until the receiver finishes.<br />
+  * Care must be taken to avoid deadlock ... you must not call this method
+  * from the same thread that the receiver started in.
+@@ -261,13 +269,24 @@ GS_EXPORT_CLASS
+  * currently being executed by a queue, this returns the queue instance
+  * in use.
+  */
+-+ (id) currentQueue;
+++ (NSOperationQueue *) currentQueue;
+ 
+ /** Returns the default queue on the main thread.
+  */
+ + (id) mainQueue;
+ #endif
+ 
++/** The dispatch queue that the operations run on, instead of the receiver's
++ * own threads. The main queue has dispatch's main queue. */
++@property (assign, nullable) dispatch_queue_t underlyingQueue;
++
++/** Kept for the application. Threads here all have the same urgency. */
++@property NSQualityOfService qualityOfService;
++
++/** Runs the block when all operations that were added before have finished.
++ * Those that are added later wait for it. */
++- (void) addBarrierBlock: (GSBlockOperationBlock)barrier;
++
+ /** Adds an operation to the receiver.
+  */
+ - (void) addOperation: (NSOperation *)op;
 diff --git a/Headers/Foundation/NSOrderedSet.h b/Headers/Foundation/NSOrderedSet.h
 index 0230e3a..40c8757 100644
 --- a/Headers/Foundation/NSOrderedSet.h
@@ -281,6 +394,21 @@ index a518627..22439e5 100644
  
  + (instancetype) string;
  + (instancetype) stringWithCharacters: (const unichar*)chars
+diff --git a/Headers/Foundation/NSThread.h b/Headers/Foundation/NSThread.h
+index 663a8b6..9e79917 100644
+--- a/Headers/Foundation/NSThread.h
++++ b/Headers/Foundation/NSThread.h
+@@ -140,6 +140,10 @@ GS_EXPORT_CLASS
+   && GS_API_VERSION( 10200,GS_API_LATEST)
+ + (BOOL) setThreadPriority: (double)pri;
+ + (double) threadPriority;
++
++/** Kept for the application. Threads here all have the same urgency. */
++@property NSQualityOfService qualityOfService;
++
+ #endif
+ 
+ #if OS_API_VERSION(MAC_OS_X_VERSION_10_5,GS_API_LATEST) \
 diff --git a/Headers/Foundation/NSTimeZone.h b/Headers/Foundation/NSTimeZone.h
 index cd75482..ca70f32 100644
 --- a/Headers/Foundation/NSTimeZone.h
@@ -334,10 +462,18 @@ index 9411858..6dfe667 100644
  #if	GS_EXPOSE(NSURLResponse)
    void *_NSURLResponseInternal;
 diff --git a/Headers/Foundation/NSURLSession.h b/Headers/Foundation/NSURLSession.h
-index 939c88b..f3d4c09 100644
+index 939c88b..1f412c2 100644
 --- a/Headers/Foundation/NSURLSession.h
 +++ b/Headers/Foundation/NSURLSession.h
-@@ -406,6 +406,9 @@ GS_EXPORT_CLASS
+@@ -397,6 +397,7 @@ GS_EXPORT_CLASS
+   NSDictionary            *_HTTPAdditionalHeaders;
+   NSTimeInterval           _timeoutIntervalForRequest;
+   NSTimeInterval           _timeoutIntervalForResource;
++  NSMutableDictionary     *_kept;
+ }
+ 
+ + (NSURLSessionConfiguration *) backgroundSessionConfigurationWithIdentifier:
+@@ -406,6 +407,9 @@ GS_EXPORT_CLASS
  
  - (NSURLRequest *) configureRequest: (NSURLRequest *)request;
  
@@ -347,6 +483,25 @@ index 939c88b..f3d4c09 100644
  - (nullable NSDictionary *) HTTPAdditionalHeaders;
  - (NSHTTPCookieAcceptPolicy) HTTPCookieAcceptPolicy;
  - (nullable NSHTTPCookieStorage *) HTTPCookieStorage;
+@@ -440,6 +444,18 @@ GS_EXPORT_CLASS
+ - (BOOL) HTTPShouldUsePipelining;
+ 
+ - (nullable NSArray *) protocolClasses;
++- (void) setProtocolClasses: (nullable NSArray *)classes;
++
++/* These are kept for the application, also in copies, and change nothing. */
++@property (copy, nullable) NSString *sharedContainerIdentifier;
++@property BOOL sessionSendsLaunchEvents;
++@property (getter=isDiscretionary) BOOL discretionary;
++@property BOOL waitsForConnectivity;
++@property BOOL allowsCellularAccess;
++@property BOOL allowsExpensiveNetworkAccess;
++@property BOOL allowsConstrainedNetworkAccess;
++@property BOOL shouldUseExtendedBackgroundIdleMode;
++@property NSInteger networkServiceType;
+ 
+ - (NSURLRequestCachePolicy) requestCachePolicy;
+ 
 diff --git a/Headers/Foundation/NSUUID.h b/Headers/Foundation/NSUUID.h
 index 5451ca7..7dbb185 100644
 --- a/Headers/Foundation/NSUUID.h
@@ -404,6 +559,19 @@ index 8bca407..2ca503c 100644
  externs.m \
  objc-load.m 
  
+diff --git a/Source/GSArray.m b/Source/GSArray.m
+index 036de01..fee8f95 100644
+--- a/Source/GSArray.m
++++ b/Source/GSArray.m
+@@ -981,7 +981,7 @@ else
+    * objc_enumerationMutation() will be called, throwing an exception.
+    */
+   state->mutationsPtr = &_version;
+-  count = MIN(len, _count - state->state);
++  count = _count > state->state ? MIN(len, _count - state->state) : 0;
+   /* If a mutation has occurred then it's possible that we are being asked to
+    * get objects from after the end of the array.  Don't pass negative values
+    * to memcpy.
 diff --git a/Source/GSDispatchObjects.m b/Source/GSDispatchObjects.m
 new file mode 100644
 index 0000000..c75afce
@@ -634,10 +802,70 @@ index 0000000..9330d5a
 +SECURE(NSURLResponse)
 +SECURE(NSPredicate)
 diff --git a/Source/GSString.m b/Source/GSString.m
-index c7c185e..82e5561 100644
+index c7c185e..7317882 100644
 --- a/Source/GSString.m
 +++ b/Source/GSString.m
-@@ -3656,6 +3656,10 @@ transmute(GSStr self, NSString *aString)
+@@ -1275,6 +1275,10 @@ createTinyString(const char *str, int length)
+   return [self initWithBytes: 0 length: 0 encoding: internalEncoding];
+ }
+ 
++/* Set while a string is made from characters, where U+FEFF is one of them
++ * and says nothing about their order. */
++extern __thread BOOL GSPlainCharacters;
++
+ /*
+  * Remove any BOM and perform byte swapping if required.
+  */
+@@ -1285,6 +1289,10 @@ fixBOM(unsigned char **bytes, NSUInteger*length, BOOL *owned,
+   unsigned char	*b = *bytes;
+   unsigned	len = *length;
+ 
++  if (GSPlainCharacters)
++    {
++      return;
++    }
+   if (encoding == NSUnicodeStringEncoding && *length >= 2
+     && ((b[0] == 0xFE && b[1] == 0xFF) || (b[0] == 0xFF && b[1] == 0xFE)))
+     {
+@@ -3205,32 +3213,21 @@ makeHole(GSStr self, unsigned int index, unsigned int size)
+   self->_flags.hash = 0;
+ }
+ 
++extern NSRange GSComposedRange(const unichar *u, NSUInteger length, NSUInteger i);
++
+ static inline NSRange
+ rangeOfSequence_c(GSStr self, unsigned anIndex)
+ {
+-  if (anIndex >= self->_count)
++  if (anIndex > self->_count)
+     [NSException raise: NSRangeException format:@"Invalid location."];
+ 
+-  return (NSRange){anIndex, 1};
++  return (NSRange){anIndex, anIndex < self->_count ? 1 : 0};
+ }
+ 
+ static inline NSRange
+ rangeOfSequence_u(GSStr self, unsigned anIndex)
+ {
+-  unsigned	start;
+-  unsigned	end;
+-
+-  if (anIndex >= self->_count)
+-    [NSException raise: NSRangeException format:@"Invalid location."];
+-
+-  start = anIndex;
+-  while (uni_isnonsp(self->_contents.u[start]) && start > 0)
+-    start--;
+-  end = start + 1;
+-  if (end < self->_count)
+-    while ((end < self->_count) && (uni_isnonsp(self->_contents.u[end])))
+-      end++;
+-  return (NSRange){start, end-start};
++  return GSComposedRange(self->_contents.u, self->_count, anIndex);
+ }
+ 
+ static inline NSRange
+@@ -3656,6 +3653,10 @@ transmute(GSStr self, NSString *aString)
  		       options: (NSUInteger)mask
  			 range: (NSRange)aRange
  {
@@ -648,7 +876,7 @@ index c7c185e..82e5561 100644
    if (mask & NSNumericSearch)
      {
        return [super compare: aString options: mask range: aRange];
-@@ -4035,6 +4039,10 @@ agree, create a new GSCInlineString otherwise.
+@@ -4035,6 +4036,10 @@ agree, create a new GSCInlineString otherwise.
  		       options: (NSUInteger)mask
  			 range: (NSRange)aRange
  {
@@ -659,7 +887,7 @@ index c7c185e..82e5561 100644
    if (mask & NSNumericSearch)
      {
        return [super compare: aString options: mask range: aRange];
-@@ -4491,6 +4499,10 @@ agree, create a new GSUInlineString otherwise.
+@@ -4491,6 +4496,10 @@ agree, create a new GSUInlineString otherwise.
  		       options: (NSUInteger)mask
  			 range: (NSRange)aRange
  {
@@ -670,6 +898,160 @@ index c7c185e..82e5561 100644
    if (mask & NSNumericSearch)
      {
        return [super compare: aString options: mask range: aRange];
+@@ -4883,10 +4892,20 @@ NSAssert(_flags.owned == 1 && _zone != 0, NSInternalInconsistencyException);
+ 			 length: (NSUInteger)length
+ 		   freeWhenDone: (BOOL)flag
+ {
+-  return [self initWithBytesNoCopy: (void*)chars
++  BOOL	old = GSPlainCharacters;
++
++  GSPlainCharacters = YES;
++  NS_DURING
++    self = [self initWithBytesNoCopy: (void*)chars
+    			    length: length*sizeof(unichar)
+ 			  encoding: NSUnicodeStringEncoding
+ 		      freeWhenDone: flag];
++  NS_HANDLER
++    GSPlainCharacters = old;
++    [localException raise];
++  NS_ENDHANDLER
++  GSPlainCharacters = old;
++  return self;
+ }
+ 
+ - (id) initWithCStringNoCopy: (char*)chars
+@@ -6055,49 +6074,6 @@ literalIsEqual(NXConstantString *self, id anObject)
+   return range;
+ }
+ 
+-- (NSRange) rangeOfComposedCharacterSequenceAtIndex: (NSUInteger)anIndex
+-{
+-  NSUInteger	start = 0;
+-  NSUInteger	pos = 0;
+-  unichar	n = 0;
+-  unsigned	i = 0;
+-  unichar	u;
+-
+-  /* A composed character sequence consists of a single base character
+-   * followed by zero or more non-base characters.
+-   */
+-  while (i < nxcslen || n > 0)
+-    {
+-      u = nextUTF8((const uint8_t *)nxcsptr, nxcslen, &i, &n);
+-      if (!uni_isnonsp(u))
+-	{
+-	  /* This may be the base character at the start of the sequence.
+-	   */
+-	  start = pos;
+-	}
+-      if (pos++ == anIndex)
+-	{
+-	  /* Look ahead to see if the character at the specified index is
+-	   * followed by one or more non-base characters. If it is, we
+-	   * make the range longer before returning it.
+-	   */
+-	  while (i < nxcslen || n > 0)
+-	    {
+-	      u = nextUTF8((const uint8_t *)nxcsptr, nxcslen, &i, &n);
+-	      if (!uni_isnonsp(u))
+-		{
+-		  break;
+-		}
+-	      pos++;
+-	    }
+-	  return NSMakeRange(start, pos - start);
+-	}
+-    }
+-
+-  [NSException raise: NSInvalidArgumentException
+-    format: @"-rangeOfComposedCharacterSequenceAtIndex: index out of range"];
+-  return NSMakeRange(NSNotFound, 0);
+-}
+ #endif // GNUSTEP_NEW_STRING_ABI
+ 
+ - (id) retain
+diff --git a/Source/GSeq.h b/Source/GSeq.h
+index 5854f3f..a322cf6 100644
+--- a/Source/GSeq.h
++++ b/Source/GSeq.h
+@@ -689,6 +689,19 @@ GSEQ_STRRANGE(NSString *ss, NSString *os, NSUInteger mask, NSRange aRange)
+   if (strLength > aRange.length || strLength == 0)
+     return (NSRange){NSNotFound, 0};
+ 
++  /* An accent, a joiner or a variation selector that is searched for by itself
++   * is meant as that character, though it is a part of another one here. */
++  if (!(mask & NSLiteralSearch))
++    {
++      unichar	c = [(NSString*)o characterAtIndex: 0];
++
++      if (c == 0x200d || c == 0xfe0e || c == 0xfe0f
++	|| (c >= 0x300 && !(c >= 0xd800 && c < 0xe000) && uni_isnonsp(c)))
++	{
++	  mask |= NSLiteralSearch;
++	}
++    }
++
+   /*
+    * Cache method implementations for getting characters and ranges
+    */
+@@ -883,6 +896,9 @@ GSEQ_STRRANGE(NSString *ss, NSString *os, NSUInteger mask, NSRange aRange)
+ 		  NSRange	sRange = GSEQ_SRANGE(myIndex);
+ 		  GSEQ_MAKE(sBuf, sSeq, sRange.length);
+ 
++		  if (sRange.length == 0)
++		    break;
++
+ 		  GSEQ_SGETR(sBuf, sRange);
+ 		  GSeq_lowercase(&sSeq);
+ 
+@@ -922,7 +938,7 @@ GSEQ_STRRANGE(NSString *ss, NSString *os, NSUInteger mask, NSRange aRange)
+ 			    }
+ 			}
+ 		    }
+-		  myIndex += sRange.length;
++		  myIndex = NSMaxRange(sRange);
+ 		  if (myIndex > myEndIndex)
+ 		    break;
+ 		}
+@@ -955,6 +971,9 @@ GSEQ_STRRANGE(NSString *ss, NSString *os, NSUInteger mask, NSRange aRange)
+ 		  NSRange	sRange = GSEQ_SRANGE(myIndex);
+ 		  GSEQ_MAKE(sBuf, sSeq, sRange.length);
+ 
++		  if (sRange.length == 0)
++		    break;
++
+ 		  GSEQ_SGETR(sBuf, sRange);
+ 		  GSeq_lowercase(&sSeq);
+ 
+@@ -1028,6 +1047,9 @@ GSEQ_STRRANGE(NSString *ss, NSString *os, NSUInteger mask, NSRange aRange)
+ 		  NSRange	sRange = GSEQ_SRANGE(myIndex);
+ 		  GSEQ_MAKE(sBuf, sSeq, sRange.length);
+ 
++		  if (sRange.length == 0)
++		    break;
++
+ 		  GSEQ_SGETR(sBuf, sRange);
+ 
+ 		  if (GSeq_compare(&iSeq, &sSeq) == NSOrderedSame)
+@@ -1098,6 +1120,9 @@ GSEQ_STRRANGE(NSString *ss, NSString *os, NSUInteger mask, NSRange aRange)
+ 		  NSRange	sRange = GSEQ_SRANGE(myIndex);
+ 		  GSEQ_MAKE(sBuf, sSeq, sRange.length);
+ 
++		  if (sRange.length == 0)
++		    break;
++
+ 		  GSEQ_SGETR(sBuf, sRange);
+ 
+ 		  if (GSeq_compare(&iSeq, &sSeq) == NSOrderedSame)
+@@ -1131,7 +1156,7 @@ GSEQ_STRRANGE(NSString *ss, NSString *os, NSUInteger mask, NSRange aRange)
+ 			    }
+ 			}
+ 		    }
+-		  myIndex += sRange.length;
++		  myIndex = NSMaxRange(sRange);
+ 		  if (myIndex > myEndIndex)
+ 		    break;
+ 		}
 diff --git a/Source/NSArray.m b/Source/NSArray.m
 index 465a814..fb9f654 100644
 --- a/Source/NSArray.m
@@ -833,6 +1215,586 @@ index 8732354..57d20b8 100644
  }
  @end
  
+diff --git a/Source/NSHTTPCookie.m b/Source/NSHTTPCookie.m
+index 3c86eca..c5ffa99 100644
+--- a/Source/NSHTTPCookie.m
++++ b/Source/NSHTTPCookie.m
+@@ -135,11 +135,11 @@ static NSMutableArray *GSCookieStrings(NSString *string);
+   NSMutableArray 	*cookies;
+   NSUInteger		count;
+ 
+-  if ([header isEqual: @"Set-Cookie"])
++  if (NSOrderedSame == [header caseInsensitiveCompare: @"Set-Cookie"])
+     {
+       version = 0;
+     }
+-  else if ([header isEqual: @"Set-Cookie2"])
++  else if (NSOrderedSame == [header caseInsensitiveCompare: @"Set-Cookie2"])
+     {
+       version = 1;
+     }
+@@ -683,8 +683,14 @@ _setCookieKey(NSMutableDictionary *dict, NSString *key, NSString *value)
+     [dict setObject: [NSNumber numberWithBool: YES] 
+ 	     forKey: NSHTTPCookieDiscard];
+   else if ([lKey isEqual: @"domain"])
+-    [dict setObject: value forKey: NSHTTPCookieDomain];
+-  else if ([lKey isEqual: @"expires"])
++    {
++      // Naming a domain includes the hosts below it, which the dot stands for.
++      if ([value length] > 0)
++        [dict setObject: [value hasPrefix: @"."] ? value
++          : [@"." stringByAppendingString: value] forKey: NSHTTPCookieDomain];
++    }
++  else if ([lKey isEqual: @"expires"]
++    && nil == [dict objectForKey: NSHTTPCookieMaximumAge])
+     {
+       NSDate		*expireDate;
+       NSDateFormatter	*formatter;
+@@ -700,12 +706,22 @@ _setCookieKey(NSMutableDictionary *dict, NSString *key, NSString *value)
+       [formatter setTimeZone: gmtTimeZone];
+ 
+       expireDate = [formatter dateFromString: value];
++      if (nil == expireDate)
++        {
++          [formatter setDateFormat: @"EEE, dd MMM yyyy HH:mm:ss zzz"];
++          expireDate = [formatter dateFromString: value];
++        }
+       if (expireDate)
+         [dict setObject: expireDate forKey: NSHTTPCookieExpires];
+       RELEASE(formatter);
+     }
+   else if ([lKey isEqual: @"max-age"])
+-    [dict setObject: value forKey: NSHTTPCookieMaximumAge];
++    {
++      // It counts for more than a date.
++      [dict setObject: value forKey: NSHTTPCookieMaximumAge];
++      [dict setObject: [NSDate dateWithTimeIntervalSinceNow: [value doubleValue]]
++               forKey: NSHTTPCookieExpires];
++    }
+   else if ([lKey isEqual: @"originurl"])
+     [dict setObject: value forKey: NSHTTPCookieOriginURL];
+   else if ([lKey isEqual: @"path"])
+@@ -925,7 +941,7 @@ GSCookieStrings(NSString *string)
+ 
+ 		  /* skip past token characters.
+ 		   */
+-		  while (c > 32 && c < 128 && strchr(bad, c) == 0)
++		  while (pos < end && c > 32 && c < 128 && strchr(bad, c) == 0)
+ 		    {
+ 		      pos++;
+ 		      if (pos < end)
+diff --git a/Source/NSHTTPCookieStorage.m b/Source/NSHTTPCookieStorage.m
+index 5cdff86..87753cc 100644
+--- a/Source/NSHTTPCookieStorage.m
++++ b/Source/NSHTTPCookieStorage.m
+@@ -30,78 +30,58 @@
+ #import "Foundation/NSFileManager.h"
+ #import "Foundation/NSPathUtilities.h"
+ #import "Foundation/NSString.h"
+-#import "Foundation/NSDistributedNotificationCenter.h"
++#import "Foundation/NSDate.h"
++#import "Foundation/NSNotification.h"
++#import "Foundation/NSURL.h"
+ 
+-static NSString *objectObserver = @"org.GNUstep.NSHTTPCookieStorage";
+-
+-// Internal data storage
++// Internal data storage. Every use holds @synchronized(self).
+ typedef struct {
+   NSHTTPCookieAcceptPolicy	_policy;
+   NSMutableArray		*_cookies;
++  NSString			*_path;		// nil if only in memory
+ } Internal;
+- 
++
+ #define	this	((Internal*)(self->_NSHTTPCookieStorageInternal))
+-#define	inst	((Internal*)(o->_NSHTTPCookieStorageInternal))
+ 
+ @interface NSHTTPCookieStorage (Private)
+-- (void) _updateFromCookieStore;
++- (void) _readFrom: (NSString *)path;
+ @end
+ 
+ @implementation NSHTTPCookieStorage
+ 
+-static NSHTTPCookieStorage   *storage = nil;
+-static gs_mutex_t            classLock = GS_MUTEX_INIT_STATIC;
+-
+-+ (id) allocWithZone: (NSZone*)z
+-{
+-  /* This is intended to be a singleton, but having +allocWithZone: return
+-   * the shared object does mean that code can call alloc followed by init
+-   * on the existing object, so the -init method needs to check that it is
+-   * safe by only altering the state of the object first time it is called.
+-   */
+-  return RETAIN([self sharedHTTPCookieStorage]);
+-}
+-
+ + (NSHTTPCookieStorage *) sharedHTTPCookieStorage
+ {
+-  if (storage == nil)
++  static NSHTTPCookieStorage	*storage = nil;
++
++  @synchronized([NSHTTPCookieStorage class])
+     {
+-      GS_MUTEX_LOCK(classLock);
+-      if (storage == nil)
++      if (nil == storage)
+         {
+-	  NSHTTPCookieStorage	*o;
+-
+-	  o = (NSHTTPCookieStorage*)
+-	    NSAllocateObject(self, 0, NSDefaultMallocZone());
+-	  o->_NSHTTPCookieStorageInternal = (Internal*)
+-	    NSZoneCalloc(NSDefaultMallocZone(), 1, sizeof(Internal));
+-	  [o init];
+-	  storage = o;
+-	}
+-      GS_MUTEX_UNLOCK(classLock);
++          NSHTTPCookieStorage	*o = [self new];
++
++          [o _readFrom: [[NSSearchPathForDirectoriesInDomains(NSLibraryDirectory,
++            NSUserDomainMask, YES) firstObject]
++            stringByAppendingPathComponent: @"Cookies/Cookies.plist"]];
++          storage = o;
++        }
+     }
+   return storage;
+ }
+ 
+++ (NSHTTPCookieStorage *) sharedCookieStorageForGroupContainerIdentifier:
++  (NSString *)identifier
++{
++  return [self sharedHTTPCookieStorage];
++}
++
++/* A storage of its own, in memory. */
+ - (id) init
+ {
+-  /* Protect against someone re-initialising the shared store.
+-   */
+-  if (nil == this->_cookies)
++  if (nil != (self = [super init]))
+     {
++      _NSHTTPCookieStorageInternal = calloc(1, sizeof(Internal));
+       this->_cookies = [NSMutableArray new];
+-      this->_policy = NSHTTPCookieAcceptPolicyAlways;
+-      [[NSDistributedNotificationCenter defaultCenter] 
+-	addObserver: self
+-	selector: @selector(cookiesChangedNotification:)
+-	name: NSHTTPCookieManagerCookiesChangedNotification
+-	object: objectObserver];
+-      [[NSDistributedNotificationCenter defaultCenter] 
+-	addObserver: self
+-	selector: @selector(acceptPolicyChangeNotification:)
+-	name: NSHTTPCookieManagerAcceptPolicyChangedNotification
+-	object: objectObserver];
+-      [self _updateFromCookieStore];
++      this->_policy = NSHTTPCookieAcceptPolicyOnlyFromMainDocumentDomain;
+     }
+   return self;
+ }
+@@ -110,250 +90,218 @@ static gs_mutex_t            classLock = GS_MUTEX_INIT_STATIC;
+ {
+   if (this != 0)
+     {
+-      [[NSDistributedNotificationCenter defaultCenter] removeObserver: self];
+       RELEASE(this->_cookies);
+-      NSZoneFree([self zone], this);
++      RELEASE(this->_path);
++      free(this);
+     }
+   [super dealloc];
+ }
+ 
+-- (NSString *) _cookieStorePath
+-{
+-  BOOL 		isDir;
+-  NSString 	*path;
+-  NSArray 	*dirs;
+-
+-  dirs = NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, 
+-    NSUserDomainMask, YES);
+-  path = [[dirs objectAtIndex: 0] stringByAppendingPathComponent: @"Cookies"];
+-  if ([[NSFileManager defaultManager] 
+-    fileExistsAtPath: path isDirectory: &isDir] == NO || isDir == NO)
+-    {
+-      BOOL ok;
+-
+-      ok = [[NSFileManager defaultManager] createDirectoryAtPath: path 
+-                                     withIntermediateDirectories: YES
+-                                                      attributes: nil
+-                                                           error: NULL];
+-      if (ok == NO)
+-        return nil; 
+-    }
+-  path = [path stringByAppendingPathComponent: @"Cookies.plist"];
+-  return path;
+-}
+-
+-/* Remove all cookies that have expired */
+-/* FIXME: When will we know that the user session expired? */
+-- (BOOL) _expireCookies: (BOOL)endUserSession
++- (void) _readFrom: (NSString *)path
+ {
+-  BOOL 		changed = NO;
+-  NSDate 	*now = [NSDate date];
+-  unsigned 	count = [this->_cookies count];
+-
+-  /* FIXME: Handle Max-age */
+-  while (count-- > 0)
++  ASSIGN(this->_path, path);
++  for (NSDictionary *each in [NSArray arrayWithContentsOfFile: path])
+     {
+-      NSHTTPCookie	*ck = [this->_cookies objectAtIndex: count];
+-      NSDate 		*expDate = [ck expiresDate];
++      NSHTTPCookie	*cookie = [NSHTTPCookie cookieWithProperties: each];
+ 
+-      if ((endUserSession && expDate == nil)
+-	|| (expDate != nil && [expDate compare: now] != NSOrderedDescending))
+-        {
+-          [this->_cookies removeObject: ck];
+-	  changed = YES;
+-	}
++      if (cookie) [this->_cookies addObject: cookie];
+     }
+-  return changed;
+ }
+ 
+-- (void) _updateFromCookieStore
++/* Drops what has expired, writes what lasts beyond this run, and tells. */
++- (void) _changed
+ {
+-  int 		i;
+-  NSArray 	*properties;
+-  NSString 	*path = [self _cookieStorePath];
+-
+-  if (path == nil)
+-    {
+-      return;
+-    }
+-  properties = nil;
+-  NS_DURING
+-    if (YES == [[NSFileManager defaultManager] fileExistsAtPath: path])
+-      {
+-        properties = [[NSString stringWithContentsOfFile: path] propertyList];
+-      }
+-  NS_HANDLER
+-    NSLog(@"NSHTTPCookieStorage: Error reading cookies plist");
+-  NS_ENDHANDLER
+-  if (nil == properties)
+-    return;
+-  for (i = 0; i < [properties count]; i++)
++  @synchronized(self)
+     {
+-      NSDictionary *props;
+-      NSHTTPCookie *cookie;
+-
+-      props = [properties objectAtIndex: i];
+-      cookie = [NSHTTPCookie cookieWithProperties: props];
+-      if (NO == [this->_cookies containsObject: cookie])
+-	{
+-	  [this->_cookies addObject: cookie];
+-	}
+-    }
+-}
+-
+-- (void) _updateToCookieStore
+-{
+-  int 			i;
+-  int			count;
+-  NSMutableArray 	*properties;
+-  NSString 		*path = [self _cookieStorePath];
++      NSMutableArray	*lasting = [NSMutableArray array];
++      NSUInteger	i = [this->_cookies count];
+ 
+-  if (path == nil)
+-    {
+-      return;
++      while (i-- > 0)
++        {
++          NSHTTPCookie	*each = [this->_cookies objectAtIndex: i];
++          NSDate	*end = [each expiresDate];
++
++          if (nil == end) continue;
++          if ([end timeIntervalSinceNow] <= 0)
++            [this->_cookies removeObjectAtIndex: i];
++          else
++            [lasting insertObject: [each properties] atIndex: 0];
++        }
++      if (this->_path && ([lasting count] > 0
++        || [[NSFileManager defaultManager] fileExistsAtPath: this->_path]))
++        {
++          [[NSFileManager defaultManager] createDirectoryAtPath:
++            [this->_path stringByDeletingLastPathComponent]
++            withIntermediateDirectories: YES attributes: nil error: NULL];
++          [lasting writeToFile: this->_path atomically: YES];
++        }
+     }
+-  count = [this->_cookies count];
+-  properties = [NSMutableArray arrayWithCapacity: count];
+-  for (i = 0; i < count; i++) 
+-    [properties addObject: [[this->_cookies objectAtIndex: i] properties]];
+-  [properties writeToFile: path atomically: YES];
++  [[NSNotificationCenter defaultCenter] postNotificationName:
++    NSHTTPCookieManagerCookiesChangedNotification object: self];
+ }
+ 
+-- (void) _doExpireUpdateAndNotify
++- (NSHTTPCookieAcceptPolicy) cookieAcceptPolicy
+ {
+-  [self _expireCookies: NO];
+-  [self _updateToCookieStore];
+-  [[NSDistributedNotificationCenter defaultCenter] 
+-    postNotificationName: NSHTTPCookieManagerCookiesChangedNotification
+-    object: objectObserver];
++  return this->_policy;
+ }
+ 
+-- (void) cookiesChangedNotification: (NSNotification *)note
++- (void) setCookieAcceptPolicy: (NSHTTPCookieAcceptPolicy)policy
+ {
+-  if ([note object] == self)
+-    return;
+-  [self _updateFromCookieStore];
++  this->_policy = policy;
++  [[NSNotificationCenter defaultCenter] postNotificationName:
++    NSHTTPCookieManagerAcceptPolicyChangedNotification object: self];
+ }
+ 
+-- (void) acceptPolicyChangeNotification: (NSNotification *)note
++- (NSArray *) cookies
+ {
+-  if ([note object] == self)
+-    return;
+-  /* FIXME: Do we need a common place to store the policy? */
++  @synchronized(self)
++    {
++      return AUTORELEASE([this->_cookies copy]);
++    }
+ }
+ 
+-- (NSHTTPCookieAcceptPolicy) cookieAcceptPolicy
++/* A domain that starts with a dot also means the hosts below it. */
++static BOOL
++matches(NSString *domain, NSString *host)
+ {
+-  return this->_policy;
++  domain = [domain lowercaseString];
++  host = [host lowercaseString];
++  if (NO == [domain hasPrefix: @"."]) return [host isEqualToString: domain];
++  return [host hasSuffix: domain]
++    || [host isEqualToString: [domain substringFromIndex: 1]];
+ }
+ 
+-- (NSArray *) cookies
++- (NSArray *) cookiesForURL: (NSURL *)URL
+ {
+-  return AUTORELEASE([this->_cookies copy]);
++  NSMutableArray	*found = [NSMutableArray array];
++  NSString		*host = [URL host];
++  NSString		*path = [URL path];
++  BOOL			secure;
++
++  if (nil == host) return found;
++  if (0 == [path length]) path = @"/";
++  secure = [@"https" isEqual: [[URL scheme] lowercaseString]]
++    || [@"wss" isEqual: [[URL scheme] lowercaseString]];
++  for (NSHTTPCookie *each in [self cookies])
++    {
++      NSString	*p = [each path];
++      NSDate	*end = [each expiresDate];
++
++      if (end && [end timeIntervalSinceNow] <= 0) continue;
++      if ([each isSecure] && NO == secure) continue;
++      if (NO == matches([each domain], host)) continue;
++      if (NO == [path isEqualToString: p]
++        && NO == [path hasPrefix: [p hasSuffix: @"/"] ? p
++          : [p stringByAppendingString: @"/"]]
++        && NO == [[path stringByAppendingString: @"/"] isEqualToString: p])
++        {
++          continue;
++        }
++      [found addObject: each];
++    }
++  // Those with the longest path go first.
++  [found sortWithOptions: NSSortStable usingComparator:
++    ^NSComparisonResult(id a, id b) {
++      NSUInteger	x = [[a path] length];
++      NSUInteger	y = [[b path] length];
++
++      return x > y ? NSOrderedAscending
++        : x < y ? NSOrderedDescending : NSOrderedSame;
++    }];
++  return found;
+ }
+ 
+-- (NSArray *) cookiesForURL: (NSURL *)URL
++- (BOOL) _remove: (NSHTTPCookie *)cookie
+ {
+-  NSMutableArray 	*a = [NSMutableArray array];
+-  NSEnumerator 		*ckenum = [this->_cookies objectEnumerator];
+-  NSHTTPCookie 		*cookie;
+-  NSString 		*receive_domain = [URL host];
++  NSUInteger	i = [this->_cookies count];
++  BOOL		removed = NO;
+ 
+-  while ((cookie = [ckenum nextObject]))
++  while (i-- > 0)
+     {
+-      if ([receive_domain hasSuffix: [cookie domain]])
+-        [a addObject: cookie];
++      NSHTTPCookie	*each = [this->_cookies objectAtIndex: i];
++
++      if ([[each name] isEqual: [cookie name]]
++        && [[each path] isEqual: [cookie path]]
++        && [[each domain] caseInsensitiveCompare: [cookie domain]]
++          == NSOrderedSame)
++        {
++          [this->_cookies removeObjectAtIndex: i];
++          removed = YES;
++        }
+     }
+-  return a;
++  return removed;
+ }
+ 
+ - (void) deleteCookie: (NSHTTPCookie *)cookie
+ {
+-  if ([this->_cookies indexOfObject: cookie] != NSNotFound)
+-    {
+-      [this->_cookies removeObject: cookie];
+-      [self _doExpireUpdateAndNotify];
+-    }
+-  else
+-    NSLog(@"NSHTTPCookieStorage: trying to delete a cookie that is not in the storage");
++  BOOL	removed;
++
++  @synchronized(self) { removed = [self _remove: cookie]; }
++  if (removed) [self _changed];
+ }
+ 
+-- (void) _setCookieNoNotify: (NSHTTPCookie *)cookie
++- (void) removeCookiesSinceDate: (NSDate *)date
+ {
+-  NSEnumerator 	*ckenum = [this->_cookies objectEnumerator];
+-  NSHTTPCookie	*ck;
+-  NSHTTPCookie	*remove_ck;
+-  NSString 	*name = [cookie name];
+-  NSString	*path = [cookie path];
+-  NSString	*domain = [cookie domain];
+-
+-  NSAssert([cookie isKindOfClass: [NSHTTPCookie class]] == YES,
+-    NSInvalidArgumentException);
+-  
+-  remove_ck = nil;
+-  while ((ck = [ckenum nextObject]))
++  @synchronized(self)
+     {
+-      if ([name isEqual: [ck name]] && [path isEqual: [ck path]])
++      NSUInteger	i = [this->_cookies count];
++
++      while (i-- > 0)
+         {
+-	  /* The Apple documentation says the domain should match and 
+-	  RFC 2965 says they should match, though the original Netscape docs 
+-	  doesn't mention that the domain should match, so here, if the
+-	  version is explicitely set to 0, we don't require it */
+-	  id ckv = [[ck properties] objectForKey: NSHTTPCookieVersion];
+-	  if ((ckv && [ckv intValue] == 0) || [domain isEqual: [ck domain]])
+-	    {
+-	      remove_ck = ck;
+-	      break;
+-	    }
+-	}
++          NSDate	*made = [[[this->_cookies objectAtIndex: i] properties]
++            objectForKey: @"Created"];
++
++          if ([made timeIntervalSinceDate: date] >= 0)
++            [this->_cookies removeObjectAtIndex: i];
++        }
+     }
+-  if (remove_ck)
+-    [this->_cookies removeObject: remove_ck];
+-  
+-  [this->_cookies addObject: cookie];
++  [self _changed];
+ }
+ 
+-- (void) setCookie: (NSHTTPCookie *)cookie
++- (NSArray *) sortedCookiesUsingDescriptors: (NSArray *)order
+ {
+-  if (this->_policy == NSHTTPCookieAcceptPolicyNever)
+-    return;
+-  [self _setCookieNoNotify: cookie];
+-  [self _doExpireUpdateAndNotify];
++  return [[self cookies] sortedArrayUsingDescriptors: order];
+ }
+ 
+-- (void) setCookieAcceptPolicy: (NSHTTPCookieAcceptPolicy)cookieAcceptPolicy
++- (void) setCookie: (NSHTTPCookie *)cookie
+ {
+-  this->_policy = cookieAcceptPolicy;
+-  [[NSDistributedNotificationCenter defaultCenter] 
+-    postNotificationName: NSHTTPCookieManagerAcceptPolicyChangedNotification
+-    object: objectObserver];
++  if (nil == cookie || NSHTTPCookieAcceptPolicyNever == this->_policy) return;
++  @synchronized(self)
++    {
++      [self _remove: cookie];
++      [this->_cookies addObject: cookie];
++    }
++  [self _changed];
+ }
+ 
+ - (void) setCookies: (NSArray *)cookies
+ 	     forURL: (NSURL *)URL
+     mainDocumentURL: (NSURL *)mainDocumentURL
+ {
+-  BOOL     changed = NO;
+-  unsigned count = [cookies count];
++  NSString	*host = [URL host];
++  NSString	*main = [mainDocumentURL host];
+ 
+-  if (count == 0 || this->_policy == NSHTTPCookieAcceptPolicyNever)
++  if (0 == [cookies count] || NSHTTPCookieAcceptPolicyNever == this->_policy)
+     return;
+-
+-  while (count-- > 0)
++  /* Requests of an app itself have no main document, and are accepted. */
++  if (NSHTTPCookieAcceptPolicyOnlyFromMainDocumentDomain == this->_policy
++    && main && NO == [host isEqualToString: main]
++    && NO == [host hasSuffix: [@"." stringByAppendingString: main]]
++    && NO == [main hasSuffix: [@"." stringByAppendingString: host]])
++    {
++      return;
++    }
++  @synchronized(self)
+     {
+-      NSHTTPCookie	*ck = [cookies objectAtIndex: count];
+-
+-      if (this->_policy == NSHTTPCookieAcceptPolicyOnlyFromMainDocumentDomain
+-        && [[URL host] hasSuffix: [mainDocumentURL host]] == NO)
+-	{
+-	  continue;
+-	}
+-      [self _setCookieNoNotify: ck];
+-      changed = YES;
++      for (NSHTTPCookie *each in cookies)
++        {
++          // A server can only speak for its own domain.
++          if (host && NO == matches([each domain], host)) continue;
++          [self _remove: each];
++          [this->_cookies addObject: each];
++        }
+     }
+-  if (changed)
+-    [self _doExpireUpdateAndNotify];
++  [self _changed];
+ }
+ 
+ @end
+-
 diff --git a/Source/NSJSONSerialization.m b/Source/NSJSONSerialization.m
 index 1507267..653ffa6 100644
 --- a/Source/NSJSONSerialization.m
@@ -1479,6 +2441,292 @@ index 02116d4..9cfef73 100644
  }
  
  /**
+diff --git a/Source/NSOperation.m b/Source/NSOperation.m
+index a902a45..568020f 100644
+--- a/Source/NSOperation.m
++++ b/Source/NSOperation.m
+@@ -40,7 +40,9 @@
+   BOOL blocked; \
+   BOOL ready; \
+   NSMutableArray *dependencies; \
+-  id completionBlock;
++  id completionBlock; \
++  NSInteger quality; \
++  uint64_t order;
+ 
+ #define	GS_NSOperationQueue_IVARS \
+   NSRecursiveLock	*lock; \
+@@ -53,7 +55,11 @@
+   BOOL			suspended; \
+   NSInteger		executing; \
+   NSInteger		threadCount; \
+-  NSInteger		maxThreads;
++  NSInteger		maxThreads; \
++  NSInteger		quality; \
++  NSMutableArray	*barriers; \
++  uint64_t		added; \
++  dispatch_queue_t	target;
+ 
+ #import "Foundation/NSOperation.h"
+ #import "Foundation/NSArray.h"
+@@ -77,6 +83,8 @@ static void     *queuePriorityCtxt = (void*)"queuePriority";
+ 
+ @interface	NSOperation (Private)
+ - (void) _finish;
++- (uint64_t) _order;
++- (void) _setOrder: (uint64_t)n;
+ - (void) _updateReadyState;
+ @end
+ 
+@@ -184,6 +192,16 @@ static void     *queuePriorityCtxt = (void*)"queuePriority";
+     }
+ }
+ 
++- (NSQualityOfService) qualityOfService
++{
++  return internal->quality ? internal->quality : NSQualityOfServiceDefault;
++}
++
++- (void) setQualityOfService: (NSQualityOfService)q
++{
++  internal->quality = q;
++}
++
+ - (GSOperationCompletionBlock) completionBlock
+ {
+   return (GSOperationCompletionBlock)internal->completionBlock;
+@@ -269,6 +287,11 @@ static void     *queuePriorityCtxt = (void*)"queuePriority";
+ }
+ 
+ - (BOOL) isConcurrent
++{
++  return [self isAsynchronous];
++}
++
++- (BOOL) isAsynchronous
+ {
+   return internal->concurrent;
+ }
+@@ -304,9 +327,10 @@ static void     *queuePriorityCtxt = (void*)"queuePriority";
+        */
+       [object removeObserver: self forKeyPath: @"isFinished"];
+ 
+-      /* Concurrent operations: Call completion block and set internal finished
+-       * state so we don't try removing the observer again in -dealloc. */
+-      if (YES == [self isConcurrent])
++      /* A subclass that keeps its own state: Call completion block and set
++       * internal finished state so we don't try removing the observer again
++       * in -dealloc. */
++      if (NO == internal->finished)
+         {
+           internal->finished = YES;
+           CALL_BLOCK_NO_ARGS(
+@@ -489,6 +513,16 @@ static void     *queuePriorityCtxt = (void*)"queuePriority";
+ /* NB code calling this method must ensure that the receiver is retained
+  * until after the method returns.
+  */
++- (uint64_t) _order
++{
++  return internal->order;
++}
++
++- (void) _setOrder: (uint64_t)n
++{
++  internal->order = n;
++}
++
+ - (void) _finish
+ {
+   [internal->lock lock];
+@@ -626,6 +660,9 @@ sortFunc(id o1, id o2, void *ctxt)
+ 
+   if (p1 < p2) return NSOrderedDescending;
+   if (p1 > p2) return NSOrderedAscending;
++  // Those that were added first go first.
++  if ([o1 _order] < [o2 _order]) return NSOrderedAscending;
++  if ([o1 _order] > [o2 _order]) return NSOrderedDescending;
+   return NSOrderedSame;
+ }
+ 
+@@ -634,7 +671,7 @@ static NSOperationQueue *mainQueue = nil;
+ 
+ @implementation NSOperationQueue
+ 
+-+ (id) currentQueue
+++ (NSOperationQueue *) currentQueue
+ {
+   if ([NSThread isMainThread])
+     {
+@@ -656,6 +693,86 @@ static NSOperationQueue *mainQueue = nil;
+   return mainQueue;
+ }
+ 
++- (NSQualityOfService) qualityOfService
++{
++  return internal->quality ? internal->quality : NSQualityOfServiceDefault;
++}
++
++- (void) setQualityOfService: (NSQualityOfService)q
++{
++  internal->quality = q;
++}
++
++- (dispatch_queue_t) underlyingQueue
++{
++  return self == mainQueue ? dispatch_get_main_queue() : internal->target;
++}
++
++- (void) setUnderlyingQueue: (dispatch_queue_t)queue
++{
++  if (queue) dispatch_retain(queue);
++  [internal->lock lock];
++  if (internal->target) dispatch_release(internal->target);
++  internal->target = queue;
++  [internal->lock unlock];
++}
++
++- (void) addBarrierBlock: (GSBlockOperationBlock)block
++{
++  NSBlockOperation	*op = [NSBlockOperation blockOperationWithBlock: block];
++
++  [internal->lock lock];
++  for (NSOperation *each in [NSArray arrayWithArray: internal->operations])
++    {
++      [op addDependency: each];
++    }
++  if (nil == internal->barriers) internal->barriers = [NSMutableArray new];
++  [internal->barriers addObject: op];
++  [self addOperation: op];
++  [internal->lock unlock];
++}
++
++/* The next operation that may start: none passes a barrier. */
++- (NSOperation *) _next
++{
++  uint64_t	last = UINT64_MAX;
++
++  while ([internal->barriers count] > 0)
++    {
++      NSOperation	*first = [internal->barriers objectAtIndex: 0];
++
++      if (NO == [first isFinished])
++        {
++          last = [first _order];
++          break;
++        }
++      [internal->barriers removeObjectAtIndex: 0];
++    }
++  for (NSOperation *op in internal->waiting)
++    {
++      if ([op _order] <= last) return op;
++    }
++  return nil;
++}
++
++/* For a queue that has a dispatch queue under it. */
++- (void) _runOperation: (NSOperation*)op
++{
++  NSMutableDictionary	*d = [[NSThread currentThread] threadDictionary];
++  id			old = RETAIN([d objectForKey: threadKey]);
++
++  [d setObject: self forKey: threadKey];
++  NS_DURING
++    [op start];
++  NS_HANDLER
++    NSLog(@"Problem running operation %@ ... %@", op, localException);
++    [op _finish];
++  NS_ENDHANDLER
++  if (old) [d setObject: old forKey: threadKey];
++  else [d removeObjectForKey: threadKey];
++  RELEASE(old);
++}
++
+ - (void) addOperation: (NSOperation *)op
+ {
+   if (op == nil || NO == [op isKindOfClass: [NSOperation class]])
+@@ -668,6 +785,7 @@ static NSOperationQueue *mainQueue = nil;
+   if (NSNotFound == [internal->operations indexOfObjectIdenticalTo: op]
+     && NO == [op isFinished])
+     {
++      [op _setOrder: ++internal->added];
+       [op addObserver: self
+ 	   forKeyPath: @"isReady"
+ 	      options: NSKeyValueObservingOptionNew
+@@ -751,6 +869,7 @@ static NSOperationQueue *mainQueue = nil;
+ 		  toAdd--;
+ 		  continue;
+ 		}
++	      [op _setOrder: ++internal->added];
+ 	      [op addObserver: self
+ 		   forKeyPath: @"isReady"
+ 		      options: NSKeyValueObservingOptionNew
+@@ -803,6 +922,8 @@ static NSOperationQueue *mainQueue = nil;
+     {
+       [self cancelAllOperations];
+       DESTROY(internal->operations);
++      DESTROY(internal->barriers);
++      if (internal->target) dispatch_release(internal->target);
+       DESTROY(internal->starting);
+       DESTROY(internal->waiting);
+       DESTROY(internal->name);
+@@ -1091,9 +1212,11 @@ static NSOperationQueue *mainQueue = nil;
+ 	    {
+ 	      NSLog(@"Problem running operation %@ ... %@",
+ 		op, localException);
++	      [op _finish];
+ 	    }
+           NS_ENDHANDLER
+-	  [op _finish];
++	  /* -start has finished it, or a subclass has its own -start, and says
++	   * itself when it is done. */
+           RELEASE(op);
+ 	}
+     }
+@@ -1110,7 +1233,7 @@ static NSOperationQueue *mainQueue = nil;
+ 
+   [internal->lock lock];
+ 
+-  max = [self maxConcurrentOperationCount];
++  max = self == mainQueue ? 1 : [self maxConcurrentOperationCount];
+   if (NSOperationQueueDefaultMaxConcurrentOperationCount == max)
+     {
+       max = maxConcurrent;
+@@ -1121,24 +1244,30 @@ static NSOperationQueue *mainQueue = nil;
+     && max > internal->executing
+     && [internal->waiting count] > 0)
+     {
+-      NSOperation	*op;
++      NSOperation	*op = [self _next];
++
++      if (nil == op) break;
+ 
+       /* Take the first operation from the queue and start it executing.
+        * We set ourselves up as an observer for the operating finishing
+        * and we keep track of the count of operations we have started,
+        * but the actual startup is left to the NSOperation -start method.
+        */
+-      op = [internal->waiting objectAtIndex: 0];
+-      [internal->waiting removeObjectAtIndex: 0];
++      AUTORELEASE(RETAIN(op));
++      [internal->waiting removeObjectIdenticalTo: op];
+       [op removeObserver: self forKeyPath: @"queuePriority"];
+       [op addObserver: self
+ 	   forKeyPath: @"isFinished"
+ 	      options: NSKeyValueObservingOptionNew
+ 	      context: isFinishedCtxt];
+       internal->executing++;
+-      if (YES == [op isConcurrent])
++      if ([self underlyingQueue])
+ 	{
+-          [op start];
++	  dispatch_async([self underlyingQueue], ^{
++	    ENTER_POOL
++	    [self _runOperation: op];
++	    LEAVE_POOL
++	  });
+ 	}
+       else
+ 	{
 diff --git a/Source/NSOrderedSet.m b/Source/NSOrderedSet.m
 index 522563e..df18727 100644
 --- a/Source/NSOrderedSet.m
@@ -2521,10 +3769,82 @@ index 7846133..726e7b8 100644
  }
  
 diff --git a/Source/NSString.m b/Source/NSString.m
-index 5d06cc0..2f3dd4d 100644
+index 5d06cc0..43a4485 100644
 --- a/Source/NSString.m
 +++ b/Source/NSString.m
-@@ -564,7 +564,8 @@ _GSICUCollatorCreate(NSStringCompareOptions mask, const char *localeCString)
+@@ -545,6 +545,71 @@ static unsigned rootOf(NSString *s, unsigned l)
+   return root;
+ }
+ 
++#if GS_USE_ICU == 1
++static __thread UBreakIterator	*characterBreaks = NULL;
++#endif
++
++/* Characters that begin one and never continue the one before. */
++static inline BOOL
++startsCharacter(unichar c)
++{
++  return c < 0x300 || (c >= 0x400 && c < 0x483) || (c >= 0x4e00 && c < 0xa000);
++}
++
++/* What a person sees as one character, such as a letter with its accents, a
++ * flag, or a family of emoji. At the end of the text it is empty. */
++NSRange
++GSComposedRange(const unichar *u, NSUInteger length, NSUInteger i)
++{
++  NSUInteger	first;
++  NSUInteger	last;
++
++  if (i > length)
++    {
++      [NSException raise: NSRangeException format: @"Invalid location."];
++    }
++  if (i == length)
++    {
++      return NSMakeRange(i, 0);
++    }
++  if (startsCharacter(u[i]) && (i + 1 == length || startsCharacter(u[i + 1])))
++    {
++      return NSMakeRange(i, 1);
++    }
++  first = i;
++  while (first > 0 && i - first < 128 && !startsCharacter(u[first])) first--;
++  while (first > 0 && u[first] >= 0xdc00 && u[first] < 0xe000) first--;
++  last = i + 1;
++  while (last < length && last - i < 128 && !startsCharacter(u[last])) last++;
++#if GS_USE_ICU == 1
++  {
++    UErrorCode	status = U_ZERO_ERROR;
++    int32_t	from;
++    int32_t	to;
++
++    if (NULL == characterBreaks)
++      {
++	characterBreaks = ubrk_open(UBRK_CHARACTER, "en_US_POSIX", NULL, 0,
++	  &status);
++      }
++    ubrk_setText(characterBreaks, u + first, (int32_t)(last - first), &status);
++    if (U_SUCCESS(status))
++      {
++	to = ubrk_following(characterBreaks, (int32_t)(i - first));
++	if (to == UBRK_DONE) to = (int32_t)(last - first);
++	from = ubrk_preceding(characterBreaks, to);
++	if (from == UBRK_DONE) from = 0;
++	return NSMakeRange(first + from, to - from);
++      }
++  }
++#endif
++  first = i;
++  while (first > 0 && uni_isnonsp(u[first])) first--;
++  last = first + 1;
++  while (last < length && uni_isnonsp(u[last])) last++;
++  return NSMakeRange(first, last - first);
++}
++
+ #if GS_USE_ICU == 1
+ 
+ /**
+@@ -564,7 +629,8 @@ _GSICUCollatorCreate(NSStringCompareOptions mask, const char *localeCString)
  
    if (U_SUCCESS(status))
      {
@@ -2534,7 +3854,103 @@ index 5d06cc0..2f3dd4d 100644
  	{
  	  ucol_setStrength(coll, UCOL_PRIMARY);
  	}
-@@ -5879,6 +5880,31 @@ static NSFileManager *fm = nil;
+@@ -685,6 +751,7 @@ GSICUCachedCollator(NSStringCompareOptions mask, NSLocale *locale)
+ 
+ static NSStringEncoding _DefaultStringEncoding;
+ static BOOL		_ByteEncodingOk;
++__thread BOOL	GSPlainCharacters = NO;
+ static const unichar byteOrderMark = 0xFEFF;
+ static const unichar byteOrderMarkSwapped = 0xFFFE;
+ 
+@@ -1341,10 +1408,20 @@ register_printf_atsign ()
+ 			 length: (NSUInteger)length
+ 		   freeWhenDone: (BOOL)flag
+ {
+-  return [self initWithBytesNoCopy: chars
++  BOOL	old = GSPlainCharacters;
++
++  GSPlainCharacters = YES;
++  NS_DURING
++    self = [self initWithBytesNoCopy: chars
+ 			    length: length * sizeof(unichar)
+ 			  encoding: NSUnicodeStringEncoding
+ 		      freeWhenDone: flag];
++  NS_HANDLER
++    GSPlainCharacters = old;
++    [localException raise];
++  NS_ENDHANDLER
++  GSPlainCharacters = old;
++  return self;
+ }
+ 
+ /**
+@@ -1354,9 +1431,19 @@ register_printf_atsign ()
+ - (id) initWithCharacters: (const unichar*)chars
+ 		   length: (NSUInteger)length
+ {
+-  return [self initWithBytes: chars
++  BOOL	old = GSPlainCharacters;
++
++  GSPlainCharacters = YES;
++  NS_DURING
++    self = [self initWithBytes: chars
+ 		      length: length * sizeof(unichar)
+ 		    encoding: NSUnicodeStringEncoding];
++  NS_HANDLER
++    GSPlainCharacters = old;
++    [localException raise];
++  NS_ENDHANDLER
++  GSPlainCharacters = old;
++  return self;
+ }
+ 
+ /**
+@@ -3037,31 +3124,23 @@ register_printf_atsign ()
+  */
+ - (NSRange) rangeOfComposedCharacterSequenceAtIndex: (NSUInteger)anIndex
+ {
+-  unsigned	start;
+-  unsigned	end;
+-  unsigned	length = [self length];
+-  unichar	ch;
+-  unichar	(*caiImp)(NSString*, SEL, NSUInteger);
++  NSUInteger	length = [self length];
++  NSUInteger	first;
++  NSUInteger	last;
++  unichar	buf[320];
++  NSRange	r;
+ 
+   if (anIndex >= length)
+-    [NSException raise: NSRangeException format:@"Invalid location."];
+-  caiImp = (unichar (*)(NSString*,SEL,NSUInteger))
+-    [self methodForSelector: caiSel];
+-
+-  for (start = anIndex; start > 0; start--)
+-    {
+-      ch = (*caiImp)(self, caiSel, start);
+-      if (uni_isnonsp(ch) == NO)
+-        break;
+-    }
+-  for (end = start+1; end < length; end++)
+     {
+-      ch = (*caiImp)(self, caiSel, end);
+-      if (uni_isnonsp(ch) == NO)
+-        break;
++      return GSComposedRange(NULL, length, anIndex);
+     }
+-
+-  return NSMakeRange(start, end-start);
++  /* A part around the place is enough. */
++  first = anIndex > 160 ? anIndex - 160 : 0;
++  last = MIN(length, first + 320);
++  [self getCharacters: buf range: NSMakeRange(first, last - first)];
++  r = GSComposedRange(buf, last - first, anIndex - first);
++  r.location += first;
++  return r;
+ }
+ 
+ - (NSRange) rangeOfComposedCharacterSequencesForRange: (NSRange)range
+@@ -5879,6 +5958,31 @@ static NSFileManager *fm = nil;
  		 range: ((NSRange){0, [self length]})];
  }
  
@@ -2566,7 +3982,7 @@ index 5d06cc0..2f3dd4d 100644
  /**
   * <p>Compares this instance with string. If locale is an NSLocale
   * instance and ICU is available, performs a comparison using the 
-@@ -5925,6 +5951,15 @@ static NSFileManager *fm = nil;
+@@ -5925,6 +6029,15 @@ static NSFileManager *fm = nil;
     * comparison.) - so return NULL to indicate that the GNUstep
     * comparison code should be used.
     */
@@ -2582,7 +3998,237 @@ index 5d06cc0..2f3dd4d 100644
    if (locale == nil && (mask & NSNumericSearch) == 0)
      {
        return strCompNsNs(self, string, mask, compareRange);
-@@ -6720,7 +6755,7 @@ static NSFileManager *fm = nil;
+@@ -6431,94 +6544,71 @@ static NSFileManager *fm = nil;
+   uint8_t	substringType;
+   BOOL		isReverse;
+   BOOL 		substringNotRequired;
+-  NSUInteger	currentLocation;
+   BOOL 		stop = NO;
+ 
+   substringType = opts & 0xFF;
+-  isReverse = opts & NSStringEnumerationReverse;
+-  substringNotRequired = opts & NSStringEnumerationSubstringNotRequired;
++  isReverse = (opts & NSStringEnumerationReverse) != 0;
++  substringNotRequired = (opts & NSStringEnumerationSubstringNotRequired) != 0;
+ 
+-  if (isReverse)
++  if (range.location > [self length]
++    || range.length > [self length] - range.location)
+     {
+-      currentLocation = range.location + range.length;
+-    } 
+-  else 
+-    {
+-      currentLocation = range.location;
++      [NSException raise: NSRangeException
++		  format: @"Range %@ is outside of a string of %lu",
++	NSStringFromRange(range), (unsigned long)[self length]];
+     }
+-
++  /* 5 and 6 are caret positions and what one press of delete removes. */
+   if (substringType == NSStringEnumerationByLines
+-    || substringType == NSStringEnumerationByParagraphs)
++    || substringType == NSStringEnumerationByParagraphs
++    || substringType == NSStringEnumerationByComposedCharacterSequences
++    || substringType == 5 || substringType == 6)
+     {
+-      BOOL isLineSep = substringType == NSStringEnumerationByLines;
+-      
+-      while (NO == stop)
+-        {
+-          /* Contains the index of the first character of the line
+-	   * containing the beginning of aRange.
+-	   */
+-          NSUInteger	start;
+-
+-          /* Contains the index of the first character past the
+-	   * terminator of the line containing the end of aRange.
+-	   */
+-          NSUInteger	end;
++      BOOL	lines = substringType == NSStringEnumerationByLines;
++      BOOL	characters = !lines
++	&& substringType != NSStringEnumerationByParagraphs;
++      NSUInteger	from = range.location;
++      NSUInteger	to = NSMaxRange(range);
+ 
+-          /* Contains the index of the first character of the terminator
+-	   * of the line containing the end of aRange. 
+-	   */
+-          NSUInteger	contentsEnd;
+-          NSRange	currentLocationRange = NSMakeRange(currentLocation, 0);
+-          NSUInteger 	substringStart;
+-          NSRange	substringRange;
+-
+-          [self _getStart: &start 
+-                      end: &end 
+-              contentsEnd: &contentsEnd 
+-                 forRange: currentLocationRange 
+-                  lineSep: isLineSep];
+-
+-          /* If the enumerated range starts after the line/paragraph,
+-	   * we start at the beginning of the enumerated range
+-	   */
+-          substringStart = start > range.location ? start : range.location;
+-          substringRange
+-	    = NSMakeRange(substringStart, contentsEnd - substringStart);
+-          CALL_BLOCK(block, 
+-            substringNotRequired
+-	      ? nil
+-	      : [self substringWithRange: substringRange],
+-            substringRange,
+-            NSMakeRange(start, end - start),
+-            &stop);
+-          if (end == range.location + range.length) break;
+-          currentLocation = end;
+-        }
+-    } 
+-  else if (substringType == NSStringEnumerationByComposedCharacterSequences)
+-    {
+-      /* We could also use rangeOfComposedCharacterSequenceAtIndex:,
+-       * but then we would need different logic.
+-       */
+-      while (NO == stop)
++      while (NO == stop && from < to)
+         {
+-          NSRange	enclosingRange;
++          NSRange	found;
++          NSRange	enclosing;
+ 
+-          /* Since all characters are in a composed character sequence,
+-	   * enclosingRange == substringRange
+-	   */
+-          enclosingRange
+-	    = [self rangeOfComposedCharacterSequenceAtIndex: currentLocation];
+-          CALL_BLOCK(block, 
+-            substringNotRequired
+-	      ? nil
+-	      : [self substringWithRange: enclosingRange],
+-            enclosingRange,
+-            enclosingRange,
+-            &stop);
+-          currentLocation = enclosingRange.location + enclosingRange.length;
++          if (characters)
++            {
++              found = enclosing = [self rangeOfComposedCharacterSequenceAtIndex:
++                isReverse ? to - 1 : from];
++            }
++          else
++            {
++              NSUInteger	start;
++              NSUInteger	end;
++              NSUInteger	contentsEnd;
++
++              [self _getStart: &start
++                          end: &end
++                  contentsEnd: &contentsEnd
++                     forRange: NSMakeRange(isReverse ? to - 1 : from, 0)
++                      lineSep: lines];
++              enclosing = NSMakeRange(start, end - start);
++              found = NSMakeRange(start, contentsEnd - start);
++            }
++          /* What lies outside of the range that was asked for is left out,
++           * but a composed character is never cut. */
++          if (!characters)
++            {
++              NSUInteger	first = MAX(found.location, range.location);
++              NSUInteger	last = MIN(NSMaxRange(found), NSMaxRange(range));
++
++              found = NSMakeRange(first, last > first ? last - first : 0);
++            }
++          CALL_BLOCK(block,
++            substringNotRequired ? nil : [self substringWithRange: found],
++            found, enclosing, &stop);
++          if (isReverse) to = enclosing.location;
++          else from = NSMaxRange(enclosing);
+         }
+-    } 
++    }
+   else if (substringType == NSStringEnumerationByWords
+     || substringType == NSStringEnumerationBySentences)
+     {
+@@ -6536,7 +6626,7 @@ static NSFileManager *fm = nil;
+ 
+       BOOL		byWords = substringType == NSStringEnumerationByWords;
+       NSUInteger	length = range.length;
+-      UChar 		characters[length];
++      UChar 		*characters = [[NSMutableData dataWithLength: (length + 1) * sizeof(UChar)] mutableBytes];
+       UErrorCode 	errorCode = U_ZERO_ERROR;
+       const char	*locale;
+       UBreakIterator	*breakIterator;
+@@ -6559,38 +6649,40 @@ static NSFileManager *fm = nil;
+ 	&errorCode);
+       GS_U_HANDLE_ERROR(errorCode, @"opening ICU break iterator");
+ 
+-// FIXME: Implement reverse enumeration by using ubrk_last and ubrk_previous
+-      start = ubrk_first(breakIterator);
+-      for (end = ubrk_next(breakIterator);
+-	NO == stop && end != UBRK_DONE;
+-	start = end, end = ubrk_next(breakIterator))
+-	{
+-	  BOOL 		isValidSubstring = YES;
+-	  NSUInteger 	nextLocation;
+-	  NSRange 	enclosingRange;
+-	    
+-	  if (byWords) 
+-	    {
+-	      int32_t	ruleStatus;
+-	      
+-	      ruleStatus = ubrk_getRuleStatus(breakIterator);
+-	      isValidSubstring = ruleStatus != UBRK_WORD_NONE;
+-	    }
+-
+-	  nextLocation = range.location + end;
+-	  enclosingRange = NSMakeRange(currentLocation, end - start);
+-	  currentLocation = nextLocation;
+-
+-	  if (isValidSubstring)
+-	    {
+-	      CALL_BLOCK(block, 
+-		substringNotRequired ? nil
+-		  : [self substringWithRange: enclosingRange],
+-		enclosingRange,
+-		enclosingRange,
+-		&stop);
+-	    }
+-	}
++      {
++	NSUInteger	count = 0;
++	NSUInteger	room = 16;
++	NSUInteger	i;
++	NSMutableData	*list
++	  = [NSMutableData dataWithLength: room * sizeof(NSRange)];
++	NSRange		*ranges = [list mutableBytes];
++
++	start = ubrk_first(breakIterator);
++	for (end = ubrk_next(breakIterator);
++	  end != UBRK_DONE;
++	  start = end, end = ubrk_next(breakIterator))
++	  {
++	    if (byWords && ubrk_getRuleStatus(breakIterator) == UBRK_WORD_NONE)
++	      {
++		continue;
++	      }
++	    if (count == room)
++	      {
++		room *= 2;
++		[list setLength: room * sizeof(NSRange)];
++		ranges = [list mutableBytes];
++	      }
++	    ranges[count++] = NSMakeRange(range.location + start, end - start);
++	  }
++	for (i = 0; NO == stop && i < count; i++)
++	  {
++	    NSRange	r = ranges[isReverse ? count - 1 - i : i];
++
++	    CALL_BLOCK(block,
++	      substringNotRequired ? nil : [self substringWithRange: r],
++	      r, r, &stop);
++	  }
++      }
+       ubrk_close(breakIterator);
+ #else
+       NSWarnLog(@"NSStringEnumerationByWords and NSStringEnumerationBySentences"
+@@ -6720,7 +6812,7 @@ static NSFileManager *fm = nil;
   */
  - (id) initWithCapacity: (NSUInteger)capacity
  {
@@ -2591,7 +4237,7 @@ index 5d06cc0..2f3dd4d 100644
    return self;
  }
  
-@@ -6905,3 +6940,12 @@ static NSFileManager *fm = nil;
+@@ -6905,3 +6997,12 @@ static NSFileManager *fm = nil;
  
  @end
  
@@ -2604,19 +4250,217 @@ index 5d06cc0..2f3dd4d 100644
 +  return withoutMarks(self);
 +}
 +@end
+diff --git a/Source/NSThread.m b/Source/NSThread.m
+index cfbe95e..1edd235 100644
+--- a/Source/NSThread.m
++++ b/Source/NSThread.m
+@@ -824,6 +824,21 @@ gnustep_base_thread_callback(void)
+ 
+ @implementation NSThread
+ 
++static char	qualityKey;
++
++- (NSQualityOfService) qualityOfService
++{
++  NSNumber	*n = objc_getAssociatedObject(self, &qualityKey);
++
++  return n ? [n integerValue] : NSQualityOfServiceDefault;
++}
++
++- (void) setQualityOfService: (NSQualityOfService)q
++{
++  objc_setAssociatedObject(self, &qualityKey,
++    [NSNumber numberWithInteger: q], OBJC_ASSOCIATION_RETAIN);
++}
++
+ static void
+ setThreadForCurrentThread(NSThread *t)
+ {
 diff --git a/Source/NSURLSessionConfiguration.m b/Source/NSURLSessionConfiguration.m
-index 2f41722..fdfedaa 100644
+index 2f41722..1d51c7b 100644
 --- a/Source/NSURLSessionConfiguration.m
 +++ b/Source/NSURLSessionConfiguration.m
-@@ -28,6 +28,7 @@
+@@ -28,7 +28,9 @@
   */
  
  #import "Foundation/NSURLSession.h"
 +#import <objc/runtime.h>
  #import "Foundation/NSHTTPCookie.h"
++#import "Foundation/NSHTTPCookieStorage.h"
  
  // TODO: This is the old implementation. It requires a rewrite!
-@@ -257,6 +258,18 @@ static NSURLSessionConfiguration * def = nil;
+ 
+@@ -51,8 +53,12 @@ static NSURLSessionConfiguration * def = nil;
+ 
+ + (NSURLSessionConfiguration *) ephemeralSessionConfiguration
+ {
+-  // return default session since we don't store any data on disk anyway
+-  return AUTORELEASE([def copy]);
++  NSURLSessionConfiguration	*c = [def copy];
++  NSHTTPCookieStorage		*own = [NSHTTPCookieStorage new];
++
++  [c setHTTPCookieStorage: own];
++  RELEASE(own);
++  return AUTORELEASE(c);
+ }
+ 
+ + (NSURLSessionConfiguration *) backgroundSessionConfigurationWithIdentifier:
+@@ -71,9 +77,10 @@ static NSURLSessionConfiguration * def = nil;
+       _protocolClasses = nil;
+       _HTTPMaximumConnectionsPerHost = 6;
+       _HTTPShouldUsePipelining = YES;
+-      _HTTPCookieAcceptPolicy = NSHTTPCookieAcceptPolicyNever;
+-      _HTTPCookieStorage = nil;
+-      _HTTPShouldSetCookies = NO;
++      _HTTPCookieAcceptPolicy = NSHTTPCookieAcceptPolicyOnlyFromMainDocumentDomain;
++      _HTTPCookieStorage = RETAIN([NSHTTPCookieStorage
++        sharedHTTPCookieStorage]);
++      _HTTPShouldSetCookies = YES;
+       _HTTPAdditionalHeaders = nil;
+       _HTTPMaximumConnectionLifetime = 0;   // Zero or less means default
+       _timeoutIntervalForResource = 604800; // 7 days in seconds
+@@ -89,6 +96,7 @@ static NSURLSessionConfiguration * def = nil;
+   DESTROY(_HTTPAdditionalHeaders);
+   DESTROY(_HTTPCookieStorage);
+   DESTROY(_protocolClasses);
++  DESTROY(_kept);
+   DESTROY(_URLCache);
+   DESTROY(_URLCredentialStorage);
+   [super dealloc];
+@@ -129,6 +137,132 @@ static NSURLSessionConfiguration * def = nil;
+   return _protocolClasses;
+ }
+ 
++- (void) setProtocolClasses: (NSArray *)classes
++{
++  ASSIGNCOPY(_protocolClasses, classes);
++}
++
++- (id) _kept: (NSString *)name
++{
++  id	v;
++
++  @synchronized(self) { v = RETAIN([_kept objectForKey: name]); }
++  return AUTORELEASE(v);
++}
++
++- (void) _keep: (id)value as: (NSString *)name
++{
++  @synchronized(self)
++    {
++      if (nil == _kept) _kept = [NSMutableDictionary new];
++      [_kept setValue: value forKey: name];
++    }
++}
++
++- (NSString *) sharedContainerIdentifier
++{
++  return [self _kept: @"sharedContainerIdentifier"];
++}
++
++- (void) setSharedContainerIdentifier: (NSString *)name
++{
++  [self _keep: AUTORELEASE([name copy]) as: @"sharedContainerIdentifier"];
++}
++
++- (NSInteger) networkServiceType
++{
++  return [[self _kept: @"networkServiceType"] integerValue];
++}
++
++- (void) setNetworkServiceType: (NSInteger)type
++{
++  [self _keep: [NSNumber numberWithInteger: type] as: @"networkServiceType"];
++}
++
++- (BOOL) sessionSendsLaunchEvents
++{
++  NSNumber	*v = [self _kept: @"sessionSendsLaunchEvents"];
++
++  return v ? [v boolValue] : YES;
++}
++
++- (void) setSessionSendsLaunchEvents: (BOOL)flag
++{
++  [self _keep: [NSNumber numberWithBool: flag] as: @"sessionSendsLaunchEvents"];
++}
++
++- (BOOL) isDiscretionary
++{
++  NSNumber	*v = [self _kept: @"isDiscretionary"];
++
++  return v ? [v boolValue] : NO;
++}
++
++- (void) setDiscretionary: (BOOL)flag
++{
++  [self _keep: [NSNumber numberWithBool: flag] as: @"isDiscretionary"];
++}
++
++- (BOOL) waitsForConnectivity
++{
++  NSNumber	*v = [self _kept: @"waitsForConnectivity"];
++
++  return v ? [v boolValue] : NO;
++}
++
++- (void) setWaitsForConnectivity: (BOOL)flag
++{
++  [self _keep: [NSNumber numberWithBool: flag] as: @"waitsForConnectivity"];
++}
++
++- (BOOL) allowsCellularAccess
++{
++  NSNumber	*v = [self _kept: @"allowsCellularAccess"];
++
++  return v ? [v boolValue] : YES;
++}
++
++- (void) setAllowsCellularAccess: (BOOL)flag
++{
++  [self _keep: [NSNumber numberWithBool: flag] as: @"allowsCellularAccess"];
++}
++
++- (BOOL) allowsExpensiveNetworkAccess
++{
++  NSNumber	*v = [self _kept: @"allowsExpensiveNetworkAccess"];
++
++  return v ? [v boolValue] : YES;
++}
++
++- (void) setAllowsExpensiveNetworkAccess: (BOOL)flag
++{
++  [self _keep: [NSNumber numberWithBool: flag] as: @"allowsExpensiveNetworkAccess"];
++}
++
++- (BOOL) allowsConstrainedNetworkAccess
++{
++  NSNumber	*v = [self _kept: @"allowsConstrainedNetworkAccess"];
++
++  return v ? [v boolValue] : YES;
++}
++
++- (void) setAllowsConstrainedNetworkAccess: (BOOL)flag
++{
++  [self _keep: [NSNumber numberWithBool: flag] as: @"allowsConstrainedNetworkAccess"];
++}
++
++- (BOOL) shouldUseExtendedBackgroundIdleMode
++{
++  NSNumber	*v = [self _kept: @"shouldUseExtendedBackgroundIdleMode"];
++
++  return v ? [v boolValue] : NO;
++}
++
++- (void) setShouldUseExtendedBackgroundIdleMode: (BOOL)flag
++{
++  [self _keep: [NSNumber numberWithBool: flag] as: @"shouldUseExtendedBackgroundIdleMode"];
++}
++
+ - (NSTimeInterval) timeoutIntervalForRequest
+ {
+   return _timeoutIntervalForRequest;
+@@ -257,6 +391,18 @@ static NSURLSessionConfiguration * def = nil;
    return _URLCredentialStorage;
  }
  
@@ -2635,14 +4479,47 @@ index 2f41722..fdfedaa 100644
  - (id) copyWithZone: (NSZone *)zone
  {
    NSURLSessionConfiguration * copy = [[[self class] alloc] init];
-@@ -276,6 +289,7 @@ static NSURLSessionConfiguration * def = nil;
+@@ -264,18 +410,20 @@ static NSURLSessionConfiguration * def = nil;
+   if (copy)
+     {
+       copy->_identifier = [_identifier copy];
+-      copy->_URLCache = [_URLCache copy];
+-      copy->_URLCredentialStorage = [_URLCredentialStorage copy];
++      copy->_URLCache = RETAIN(_URLCache);
++      copy->_URLCredentialStorage = RETAIN(_URLCredentialStorage);
+       copy->_protocolClasses = [_protocolClasses copyWithZone: zone];
+       copy->_HTTPMaximumConnectionsPerHost = _HTTPMaximumConnectionsPerHost;
+       copy->_HTTPShouldUsePipelining = _HTTPShouldUsePipelining;
+       copy->_HTTPCookieAcceptPolicy = _HTTPCookieAcceptPolicy;
+-      copy->_HTTPCookieStorage = [_HTTPCookieStorage retain];
++      ASSIGN(copy->_HTTPCookieStorage, _HTTPCookieStorage);
+       copy->_HTTPShouldSetCookies = _HTTPShouldSetCookies;
+       copy->_HTTPAdditionalHeaders =
          [_HTTPAdditionalHeaders copyWithZone: zone];
        copy->_timeoutIntervalForRequest = _timeoutIntervalForRequest;
        copy->_timeoutIntervalForResource = _timeoutIntervalForResource;
++      @synchronized(self) { copy->_kept = [_kept mutableCopy]; }
 +      [copy setConnectionProxyDictionary: [self connectionProxyDictionary]];
      }
  
    return copy;
+diff --git a/Source/NSURLSessionTask.m b/Source/NSURLSessionTask.m
+index 0f0ccef..961504f 100644
+--- a/Source/NSURLSessionTask.m
++++ b/Source/NSURLSessionTask.m
+@@ -400,6 +400,12 @@ header_callback(char *ptr, size_t size, size_t nitems, void *userdata)
+       key = [key stringByTrimmingCharactersInSet: set];
+       value = [value stringByTrimmingCharactersInSet: set];
+ 
++      // A header that comes again adds to the first, as for cookies.
++      if ([headerFields objectForKey: key])
++        {
++          value = [NSString stringWithFormat: @"%@, %@",
++            [headerFields objectForKey: key], value];
++        }
+       [headerFields setObject: value forKey: key];
+       /* Used for line unfolding */
+       [taskData setObject: key forKey: @"lastHeaderKey"];
 diff --git a/Source/NSUnit.m b/Source/NSUnit.m
 index eb8a12d..95574e7 100644
 --- a/Source/NSUnit.m

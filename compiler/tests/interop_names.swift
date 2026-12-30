@@ -1,0 +1,114 @@
+// Operation queues, cookies, scanners, bookmarks and settings: names that GNUstep lacked, or that worked in another way.
+import Foundation
+import Dispatch
+nonisolated(unsafe) var failed = 0
+func check(_ ok: Bool, _ what: String) { print(ok ? "ok  " : "FAIL", what); if !ok { failed += 1 } }
+
+// Operation queues
+let queue = OperationQueue(); queue.maxConcurrentOperationCount = 4
+nonisolated(unsafe) var order: [String] = []
+let lock = NSLock()
+func note(_ s: String) { lock.lock(); order.append(s); lock.unlock() }
+for i in 0..<6 { queue.addOperation { usleep(20_000); note("a\(i)") } }
+queue.addBarrierBlock { note("barrier") }
+for i in 0..<6 { queue.addOperation { note("b\(i)") } }
+queue.waitUntilAllOperationsAreFinished()
+check(order.count == 13 && order.firstIndex(of: "barrier") == 6, "barrier waits, and is waited for: \(order)")
+order = []; let serial = OperationQueue(); serial.maxConcurrentOperationCount = 1
+serial.isSuspended = true
+for i in 0..<5 { serial.addOperation { note("\(i)") } }
+let urgent = BlockOperation { note("urgent") }; urgent.queuePriority = .high; serial.addOperation(urgent)
+serial.addBarrierBlock { note("|") }
+let late = BlockOperation { note("late") }; late.queuePriority = .veryHigh; serial.addOperation(late)
+serial.addOperation { note("last") }
+serial.isSuspended = false; serial.waitUntilAllOperationsAreFinished()
+check(order == ["urgent", "0", "1", "2", "3", "4", "|", "late", "last"], "one at a time, in order \(order)")
+let key = DispatchSpecificKey<Int>()
+let under = DispatchQueue(label: "under"); under.setSpecific(key: key, value: 7)
+let q2 = OperationQueue(); q2.underlyingQueue = under
+nonisolated(unsafe) var seen: Int?, current = false
+q2.addOperation { seen = DispatchQueue.getSpecific(key: key); current = OperationQueue.current === q2 }
+q2.waitUntilAllOperationsAreFinished()
+check(seen == 7 && current, "runs on the queue under it")
+queue.qualityOfService = .utility; check(queue.qualityOfService == .utility, "quality of a queue")
+let op = BlockOperation {}; op.qualityOfService = .userInitiated; op.completionBlock = nil; check(op.qualityOfService == .userInitiated, "quality of an operation")
+let t = Thread {}; t.qualityOfService = .background; check(t.qualityOfService == .background, "quality of a thread")
+nonisolated(unsafe) var mains: [Bool] = []
+class Slow: Operation, @unchecked Sendable { // Says itself when it is done.
+  private var going = false, done = false
+  override var isAsynchronous: Bool { true }
+  override var isExecuting: Bool { going }
+  override var isFinished: Bool { done }
+  override func start() {
+    willChangeValue(forKey: "isExecuting"); going = true; didChangeValue(forKey: "isExecuting")
+    DispatchQueue.global().asyncAfter(deadline: .now() + 0.1) { [self] in
+      note("slow"); willChangeValue(forKey: "isExecuting"); willChangeValue(forKey: "isFinished"); going = false; done = true
+      didChangeValue(forKey: "isFinished"); didChangeValue(forKey: "isExecuting")
+    }
+  }
+}
+order = []
+let slow = Slow(); let after = BlockOperation { note("after"); mains.append(Thread.isMainThread) }; after.addDependency(slow)
+OperationQueue.main.addOperation(slow); OperationQueue.main.addOperation(after)
+OperationQueue.main.addOperation { mains.append(Thread.isMainThread && OperationQueue.current === OperationQueue.main) }
+let end = Date() + 3; while mains.count < 2, Date() < end { RunLoop.main.run(until: Date() + 0.02) }
+check(mains == [true, true], "main queue runs on the main thread \(mains)"); check(order == ["slow", "after"], "waits for an operation that works on by itself \(order)")
+
+// Scanner
+let s = Scanner(string: "width: 12.5, 0xFF 18446744073709551615 👩‍👩‍👧 end")
+check(s.scanUpToString(":") == "width" && s.scanString(":") == ":", "words")
+check(s.scanDouble() == 12.5 && s.scanCharacter() == "," && s.scanInt(representation: .hexadecimal) == 255, "numbers")
+check(s.scanUInt64() == .max && s.scanCharacter() == "👩‍👩‍👧" && s.scanCharacters(from: .letters) == "end" && s.isAtEnd, "large number and emoji")
+
+// Files
+let file = FileManager.default.temporaryDirectory.appendingPathComponent("names-\(getpid())"); try Data("abc".utf8).write(to: file)
+let mark = try file.bookmarkData(); var stale = true
+check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &stale) == file && !stale, "bookmark")
+check((try (file as NSURL).resourceValues(forKeys: [.fileSizeKey]))[.fileSizeKey] as? Int == 3, "values of an NSURL")
+try FileManager.default.removeItem(at: file)
+check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &stale)) == nil, "bookmark of a file that is gone")
+check(file.startAccessingSecurityScopedResource(), "access")
+
+// Numbers
+check(Int(truncating: 3.7) == 3 && Int(exactly: 3.7 as NSNumber) == nil && Int(exactly: 4 as NSNumber) == 4, "Int")
+check(UInt8(truncating: 300) == 44 && UInt8(exactly: 300 as NSNumber) == nil && Double(truncating: 2) == 2 && Bool(truncating: 1), "others")
+check(NSCalendar(calendarIdentifier: .gregorian) != nil && NSCalendar.current == Calendar.current, "calendars")
+let info = ProcessInfo.processInfo; info.endActivity(info.beginActivity(options: .userInitiated, reason: "test")); check(!info.isiOSAppOnMac, "process")
+var lines: [String] = []; ("one\ntwo\n" as NSString).enumerateSubstrings(in: NSRange(location: 0, length: 8), options: .byLines) { l, _, _, _ in lines.append(l ?? "nil") }
+check(lines == ["one", "two"], "lines")
+
+// Session settings
+let c = URLSessionConfiguration.background(withIdentifier: "x"); c.isDiscretionary = true; c.sharedContainerIdentifier = "group"; c.allowsCellularAccess = false
+let copy = c.copy() as! URLSessionConfiguration
+check(copy.isDiscretionary && copy.sharedContainerIdentifier == "group" && !copy.allowsCellularAccess && copy.sessionSendsLaunchEvents && copy.identifier == "x", "settings stay in a copy")
+
+// Cookies, against a small server
+let listener = socket(AF_INET, Int32(SOCK_STREAM.rawValue), 0); var address = sockaddr_in(); address.sin_family = sa_family_t(AF_INET); address.sin_addr.s_addr = inet_addr("127.0.0.1")
+var size = socklen_t(MemoryLayout<sockaddr_in>.size)
+withUnsafeMutablePointer(to: &address) { $0.withMemoryRebound(to: sockaddr.self, capacity: 1) { _ = bind(listener, $0, size); listen(listener, 5); getsockname(listener, $0, &size) } }
+let port = UInt16(bigEndian: address.sin_port)
+Thread.detachNewThread {
+  while true {
+    let peer = accept(listener, nil, nil); var bytes = [UInt8](repeating: 0, count: 8192); let n = max(0, read(peer, &bytes, 8192))
+    let asked = String(decoding: bytes[..<n], as: UTF8.self)
+    let sent = asked.split(separator: "\r\n").first { $0.lowercased().hasPrefix("cookie:") }.map { $0.dropFirst(7).trimmingCharacters(in: .whitespaces) } ?? "none"
+    let answer = "HTTP/1.1 200 OK\r\nset-cookie: a=1; Path=/\r\nset-cookie: b=2; Path=/; Expires=Wed, 21 Oct 2037 07:28:00 GMT; HttpOnly\r\nset-cookie: c=3; Path=/deep\r\nset-cookie: d=4; Path=/; Secure\r\nset-cookie: e=5; Path=/; Max-Age=0\r\nset-cookie: f=6; Path=/; Domain=example.com\r\nset-cookie: g=7,h\r\nContent-Length: \(sent.utf8.count)\r\nConnection: close\r\n\r\n\(sent)"
+    _ = answer.withCString { write(peer, $0, strlen($0)) }; close(peer)
+  }
+}
+func get(_ session: URLSession, _ path: String) -> String {
+  let wait = DispatchSemaphore(value: 0); nonisolated(unsafe) var text = "failed"
+  session.dataTask(with: URL(string: "http://127.0.0.1:\(port)\(path)")!) { data, _, error in text = data.map { String(decoding: $0, as: UTF8.self) } ?? "\(error!)"; wait.signal() }.resume()
+  _ = wait.wait(timeout: .now() + 5); return text
+}
+let session = URLSession(configuration: .ephemeral)
+let first = get(session, "/"), second = get(session, "/"), deep = get(session, "/deep/x")
+check(first == "none", "first request has no cookies: \(first)")
+check(Set(second.components(separatedBy: "; ")) == ["a=1", "b=2", "g=7,h"], "cookies come back: \(second)")
+check(deep.hasPrefix("c=3") && deep.contains("a=1"), "the longest path goes first: \(deep)")
+check(get(URLSession(configuration: .ephemeral), "/") == "none", "each ephemeral configuration has its own")
+let shared = HTTPCookieStorage.shared
+shared.setCookie(HTTPCookie(properties: [.name: "x", .value: "9", .domain: ".example.com", .path: "/", .expires: Date() + 1000])!)
+check(shared.cookies(for: URL(string: "http://www.example.com/")!)?.count == 1 && shared.cookies(for: URL(string: "http://example.com")!)?.count == 1 && shared.cookies(for: URL(string: "http://badexample.com/")!)?.isEmpty == true, "domains")
+shared.removeCookies(since: Date() - 5); check(shared.cookies?.contains { $0.name == "x" } == false, "removed")
+print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

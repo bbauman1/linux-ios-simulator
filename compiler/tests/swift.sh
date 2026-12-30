@@ -5,16 +5,21 @@ set -euo pipefail
 ov=$(realpath "$1"); cd "$(dirname "$0")"; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}; O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
 mapfile -t F < "$ov/flags"; export LD_LIBRARY_PATH=$SWIFT_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; }; }
-for t in interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates; do
-  echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O "$t.swift" -o "$O/$t"; "$O/$t"
+# Three at a time; the results are printed in order.
+one() { local t=$1; shift; { "$SWIFTC" "${F[@]}" -O "$@" "$t.swift" -o "$O/$t" > "$O/$t.log" 2>&1 && "$O/$t" > "$O/$t.out" 2>&1; } || echo "$t" >> "$O/failed"; }
+names=(interop_basic interop_foundation interop_apps interop_files interop_subclasses interop_predicates interop_names interop_text)
+whole=(interop_first_use interop_async interop_dispatch interop_memory interop_values)
+for t in "${names[@]}" "${whole[@]}"; do
+  while [ "$(jobs -rp | wc -l)" -ge "${JOBS:-3}" ]; do wait -n || true; done
+  case " ${whole[*]} " in *" $t "*) one "$t" -parse-as-library & ;; *) one "$t" & ;; esac
 done
+wait
+for t in "${names[@]}" "${whole[@]}"; do echo "== $t"; grep -E "error|undefined" "$O/$t.log" || true; cat "$O/$t.out" 2>/dev/null || true; done
+[ ! -e "$O/failed" ] || { echo "FAIL $(tr '\n' ' ' < "$O/failed")"; exit 1; }
 if [ -n "${UIKIT_LIB:-}" ]; then
   echo "== interop_structs"; libs=$UIKIT_LIB:${RENDERING:-}/lib:${SYMBOLS:-}/lib
   quiet "$SWIFTC" "${F[@]}" -O interop_structs.swift -L "$UIKIT_LIB" -lUIKit -Xlinker -rpath-link -Xlinker "$libs:$ov/lib:$G/lib" -o "$O/structs"; LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/structs"
 fi
-for t in interop_first_use interop_async interop_dispatch interop_memory interop_values; do
-  echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O -parse-as-library "$t.swift" -o "$O/$t"; "$O/$t"
-done
 echo "== mixed Swift and Objective-C"
 C=("$SWIFTC" "${F[@]}" -module-name Mixed -parse-as-library -import-objc-header mixed/Legacy.h)
 quiet "${C[@]}" -emit-module -emit-module-path "$O/Mixed.swiftmodule" -emit-objc-header -emit-objc-header-path "$O/Mixed-Swift.h" mixed/Main.swift
