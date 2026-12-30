@@ -1804,6 +1804,15 @@ static void moving_photos() {
         sr_release(copy); sr_release(s); sr_release(root);
         return p;
     };
+    // A stretchable picture without fixed edges is a plain one, and also uses the copies.
+    {
+        SrImage *i = photo();
+        SrContext *c = sr_context_create_bitmap(200, 200, 2);
+        const uint64_t before = sr_moved_picture_count();
+        for (int k = 0; k < 8; k++) sr_context_draw_image_nine(c, i, 0, 0, 0, 0, {{5, 5.3 + k * 1.15}, {90, 90}});
+        CHECK(sr_moved_picture_count() > before);
+        sr_release(c); sr_release(i);
+    }
     // The same when nothing else is drawn afterwards: the surface draws the last frame once more, and then stops.
     {
         SrImage *a = photo(), *b = photo();

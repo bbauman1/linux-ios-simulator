@@ -444,7 +444,7 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *colors, const double *l
 }
 
 void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
-               const SkSamplingOptions &smp, const SkPaint &paint, bool tiled) {
+               const SkSamplingOptions &smp, const SkPaint &paint, bool tiled, bool in_pixels) {
     double l = std::max(0.0, caps[0]), t = std::max(0.0, caps[1]), r = std::max(0.0, caps[2]), b = std::max(0.0, caps[3]);
     double fx = l + r > dst.width() && l + r > 0 ? dst.width() / (l + r) : 1;
     double fy = t + b > dst.height() && t + b > 0 ? dst.height() / (t + b) : 1;
@@ -454,6 +454,7 @@ void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const do
     float dy[4] = {dst.fTop, (float)(dst.fTop + t * fy), (float)(dst.fBottom - b * fy), dst.fBottom};
     SkPaint p = paint;
     p.setAntiAlias(false);  // antialiased inner edges would leave seams
+    if (l + t + r + b == 0 && !tiled && src == SkRect::Make(img->bounds())) { draw_image(canvas, img, dst, smp, p, in_pixels); return; }
     for (int y = 0; y < 3; y++) for (int x = 0; x < 3; x++) {
         SkRect s = {sx[x], sy[y], sx[x + 1], sy[y + 1]}, d = {dx[x], dy[y], dx[x + 1], dy[y + 1]};
         if (s.isEmpty() || d.isEmpty()) continue;
@@ -793,13 +794,13 @@ void sr_context_draw_image_nine(SrContext *c, const SrImage *i, double top, doub
     NEED_CANVAS();
     if (!i) return;
     double caps[4] = {left, top, right, bottom};
-    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint());
+    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), false, !c->recorder);
 }
 void sr_context_draw_image_nine_tiled(SrContext *c, const SrImage *i, double top, double left, double bottom, double right, SrRect r) {
     NEED_CANVAS();
     if (!i) return;
     double caps[4] = {left, top, right, bottom};
-    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), true);
+    draw_nine(c->canvas, i->image.get(), SkRect::Make(i->image->bounds()), caps, i->scale, sk(r), sampling(c->s().filter), c->image_paint(), true, !c->recorder);
 }
 void sr_context_draw_picture(SrContext *c, const SrPicture *p) {
     NEED_CANVAS();
