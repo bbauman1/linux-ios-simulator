@@ -37,6 +37,11 @@ func check(_ ok: Bool, _ what: String) { if !ok { bad += 1 }; print(ok ? "ok  " 
     var got = ""
     s.fetch { name, count in got = "\(name)\(count)" }
     check(got == "db7", "Swift closure as an ObjC block")
+    let q = DispatchQueue(label: "app"), g = DispatchGroup()
+    s.queue = q; s.makeQueue = { DispatchQueue(label: "made \($0)") }
+    check(s.queue === q && s.same(q) === q && s.makeQueue?(3).label == "made 3", "queues as ObjC properties, arguments and block results")
+    let before = s.saves; s.save(in: g); g.wait()
+    check(s.saves == before + 1, "ObjC code uses a queue and group from Swift")
     let f = Fancy(name: "z")
     check(f.describe() == "<fancy>" && f.extra.count == 3, "Swift subclass of an app's ObjC class")
     let objc = Int(runObjCSide())

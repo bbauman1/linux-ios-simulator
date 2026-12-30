@@ -27,6 +27,9 @@ mkdir -p "$P/gnustep"; cp -a "$G"/{lib,include} "$P/gnustep/"
 # With objc-frameworks/ on the path this include would find ours, which needs Core Graphics, which needs Foundation.
 sed -i 's|__has_include(<CoreFoundation/CoreFoundation.h>)|0|' "$P/gnustep/include/Foundation/Foundation.h"
 
+# Swift's own libdispatch has no Objective-C objects, so everything has to load the other one.
+for d in "$L/linux" "$L/linux/x86_64"; do [ ! -e "$d/libdispatch.so" ] || ln -sf "$(realpath --relative-to="$d" "$P/gnustep/lib")/libdispatch.so" "$d/libdispatch.so"; done
+
 # Every library finds its neighbours relative to itself, never through this machine's folders.
 rp() { local r=$1; shift; for f in "$@"; do [ -L "$f" ] || { chmod u+w "$f"; patchelf $kind --set-rpath "$r" "$f"; }; done; }
 # The compiler needs stock Swift's libraries, and apps need ours. --force-rpath makes the compiler find
@@ -63,7 +66,7 @@ echo "ready: $root/bin/swiftc"
 W
 chmod +x "$P"/bin/* "$P/setup.sh"
 mkdir -p "$P/overlay/lib"; cp -r "$ESSENTIALS/essentials" "$P/overlay/"
-for l in FoundationEssentials FoundationInternationalization Dispatch; do cp "$ESSENTIALS/lib/libswift$l.so" "$P/overlay/lib/"; done
+for l in FoundationEssentials FoundationInternationalization; do cp "$ESSENTIALS/lib/libswift$l.so" "$P/overlay/lib/"; done
 cp "$ESSENTIALS/lib/lib_FoundationICU.so" "$P/overlay/lib/"
 ICU_INCLUDE=$S/lib/swift SWIFTC=$P/bin/swiftc GNUSTEP_PREFIX=$P/gnustep "$here/overlay/build.sh" "$P/overlay"
 mapfile -t F < "$P/overlay/flags"
