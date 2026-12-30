@@ -227,6 +227,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simTick:(NSTimeInterval)now;
 @end
 
+@class SIMReadInsets;
 /// Auto Layout state, made only for views that take part.
 @interface SIMLayoutState : NSObject {
  @public
@@ -234,7 +235,11 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
   NSMutableArray<UILayoutGuide *> *_guides;
   UILayoutPriority _hugging[2], _compression[2];
   BOOL _translates, _used, _needsUpdate, _hasSolved;
-  BOOL _dirty;  // on the root: solve again
+  BOOL _dirty;    // on a root: solve again
+  BOOL _alone;    // on a root: has been solved as one
+  CGPoint _between;  // and how far it lay from a whole pixel then
+  BOOL _crossed;  // a constraint from further up reaches into this view, so it can't be solved alone
+  NSArray<SIMReadInsets *> *_read;  // on a root: the insets that its solution depends on
   CGRect _solved;
 }
 @end
@@ -260,6 +265,9 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 /// The same for the view's own colours other than the background.
 - (void)simPaintColors;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
+@property(nonatomic) BOOL simWaits;       // here or further inside, constraints have to be solved again
+@property(nonatomic) BOOL simReads;       // here or further inside, a solution depends on insets
+@property(nonatomic) BOOL simInsetsMoved;  // on the topmost view: those may have changed
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
 @property(nonatomic, readonly, nullable) NSString *simTestDetails;  // JSON with more fields for UI tests, from views that stand for a SwiftUI element
@@ -281,7 +289,10 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @interface UIView (SIMLayoutEngine)
 @property(nonatomic, readonly) SIMLayoutState *simLayout;
 - (void)simMarkLayoutDirty;
+- (void)simLayoutJoined:(UIView *)v;  // `v` is a new subview
+- (void)simLayoutMaskChanged;
 - (void)simSolveIfNeeded;
+- (void)simLookAtPlace;  // before a layout
 - (void)simApplySolvedFrames;
 - (void)simDropOutsideConstraints;
 @property(nonatomic, readonly) UIEdgeInsets simEffectiveMargins;

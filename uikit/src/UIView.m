@@ -244,14 +244,10 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   else if (w && SIMSystemVersion() >= 26) [v simPaintOnGlass];  // into glass, or out of it
   [v didMoveToSuperview];
   [self didAddSubview:v];
-  if ([self simSubtreeUsesLayout:v]) [self simMarkLayoutDirty];
+  [self simLayoutJoined:v];
   [self setNeedsLayout];
 }
-- (BOOL)simSubtreeUsesLayout:(UIView *)v {
-  if (v->_simLayoutIfLoaded) return YES;
-  for (UIView *c in v->_subviews) if ([self simSubtreeUsesLayout:c]) return YES;
-  return NO;
-}
+- (void)setAutoresizingMask:(UIViewAutoresizing)m { if (m == _autoresizingMask) return; _autoresizingMask = m; [self simLayoutMaskChanged]; }
 // The layer may hold sublayers that aren't views, so go by neighbours.
 - (void)simPlaceLayer:(UIView *)v at:(NSUInteger)i {
   if (i > 0) [_layer insertSublayer:v.layer above:_subviews[i - 1].layer];
@@ -480,6 +476,7 @@ static __weak UIView *gWantsFocus;
     }
     [vc simWillLayout];
     [vc viewWillLayoutSubviews];
+    [self simLookAtPlace];
     [self simSolveIfNeeded];
     SIMRoundCorners(self);
     [self layoutSubviews];
