@@ -148,13 +148,15 @@ static double Mixed(const Rule *r, int part, double t) {
 - (SrImage *)picture:(CAEmitterCell *)c number:(NSUInteger)number color:(const double *)k {
   CGImageRef image = (__bridge CGImageRef)c.contents;
   if (![c.contents isKindOfClass:[SIMCGImage class]]) return NULL;
-  const int r = (int)lround(k[0] * 31), g = (int)lround(k[1] * 31), b = (int)lround(k[2] * 31);
+  int r = (int)lround(k[0] * 31), g = (int)lround(k[1] * 31), b = (int)lround(k[2] * 31);
   if (r == 31 && g == 31 && b == 31) return SIMImage(image);
+  NSValue *made = _coloured[[NSString stringWithFormat:@"%p %d %d %d", image, r, g, b]];
+  // With very many colors the rest is made in 9 steps, so that no more than 729 are added for a picture.
+  if (!made && _coloured.count > 512) r = MIN(31, (r + 2) / 4 * 4), g = MIN(31, (g + 2) / 4 * 4), b = MIN(31, (b + 2) / 4 * 4);
   NSString *key = [NSString stringWithFormat:@"%p %d %d %d", image, r, g, b];
-  NSValue *made = _coloured[key];
+  if (!made) made = _coloured[key];
   if (!made) {
     const int w = (int)CGImageGetWidth(image), h = (int)CGImageGetHeight(image);
-    if (_coloured.count > 512) return SIMImage(image);
     NSMutableData *px = [NSMutableData dataWithLength:(NSUInteger)w * h * 4];
     uint8_t *q = px.mutableBytes;
     if (!sr_image_read_rgba(SIMImage(image), q, w * 4, true)) return SIMImage(image);
