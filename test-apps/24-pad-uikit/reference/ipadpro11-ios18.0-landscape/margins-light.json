@@ -1,0 +1,192 @@
+{
+ "role": "application",
+ "label": "PadUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  1210,
+  834
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    1210,
+    834
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      1210,
+      834
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        1210,
+        834
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          1210,
+          834
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            1210,
+            834
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": "Margins",
+             "value": null,
+             "frame": [
+              0,
+              24,
+              1210,
+              102
+             ],
+             "children": [
+              {
+               "role": "heading",
+               "label": "Margins",
+               "identifier": null,
+               "value": null,
+               "frame": [
+                20,
+                77.5,
+                127.5,
+                41
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              1210,
+              834
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                1210,
+                834
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  1210,
+                  834
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "A text that is long enough to need several lines, so that its width can be seen well. It says nothing else. A text that is long enough to need several lines, so that its width can be seen well. It says nothing else. A text that is long enough to need several lines, so that its width can be seen well. It says nothing else. ",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    146,
+                    1170,
+                    41
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "A text that is long enough to need several lines, so that its width can be seen well. It says nothing else. A text that is long enough to need several lines, so that its width can be seen well. It says nothing else. A text that is long enough to need several lines, so that its width can be seen well. It says nothing else. ",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    273,
+                    207,
+                    664,
+                    81.5
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "page: 1210 x 834 at 0, 0, safe 126 0 25 0, margins 20 20, readable 273 664, regular x regular",
+                   "identifier": "metrics-page",
+                   "value": null,
+                   "frame": [
+                    0,
+                    795.5,
+                    1210,
+                    13.5
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

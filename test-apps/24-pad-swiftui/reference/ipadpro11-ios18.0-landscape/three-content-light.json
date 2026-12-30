@@ -1,0 +1,2175 @@
+{
+ "role": "application",
+ "label": "PadSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  1210,
+  834
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    1210,
+    834
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      1210,
+      834
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        1210,
+        834
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          1210,
+          834
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            1210,
+            834
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              1210,
+              834
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                1210,
+                834
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  1210,
+                  834
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    -100,
+                    0,
+                    420,
+                    834
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": "Folders",
+                     "value": null,
+                     "frame": [
+                      -100,
+                      24,
+                      420,
+                      102
+                     ],
+                     "children": [
+                      {
+                       "role": "button",
+                       "label": "Hide Sidebar",
+                       "identifier": "ToggleSidebar",
+                       "value": null,
+                       "frame": [
+                        13,
+                        27,
+                        52.5,
+                        44
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "group",
+                       "label": "Edit",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        258.5,
+                        35,
+                        37.5,
+                        28.5
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          258.5,
+                          35,
+                          37.5,
+                          28.5
+                         ],
+                         "children": [
+                          {
+                           "role": "button",
+                           "label": "Edit",
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            258.5,
+                            35,
+                            37.5,
+                            28.5
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      },
+                      {
+                       "role": "heading",
+                       "label": "Folders",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        24,
+                        77.5,
+                        117.5,
+                        41
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      -100,
+                      0,
+                      420,
+                      834
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        -100,
+                        0,
+                        420,
+                        834
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          -100,
+                          0,
+                          420,
+                          834
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            -100,
+                            0,
+                            420,
+                            834
+                           ],
+                           "children": [
+                            {
+                             "role": "scrollView",
+                             "label": "Sidebar",
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              -100,
+                              0,
+                              420,
+                              834
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                -166,
+                                -1542,
+                                552,
+                                1854
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "heading",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                16,
+                                126,
+                                288,
+                                44
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  16,
+                                  126,
+                                  288,
+                                  44
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    16,
+                                    126,
+                                    288,
+                                    44
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "heading",
+                                     "label": "Mail",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      16,
+                                      126,
+                                      288,
+                                      44
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                16,
+                                170,
+                                288,
+                                44
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  16,
+                                  170,
+                                  288,
+                                  44
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    16,
+                                    170,
+                                    288,
+                                    44
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "image",
+                                     "label": "Inbox",
+                                     "identifier": "tray",
+                                     "value": null,
+                                     "frame": [
+                                      25.5,
+                                      183,
+                                      25.5,
+                                      18.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "Inbox",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      16,
+                                      170,
+                                      288,
+                                      44
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                16,
+                                214,
+                                288,
+                                44
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  16,
+                                  214,
+                                  288,
+                                  44
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    16,
+                                    214,
+                                    288,
+                                    44
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "image",
+                                     "label": "Document",
+                                     "identifier": "doc",
+                                     "value": null,
+                                     "frame": [
+                                      29,
+                                      224.5,
+                                      18,
+                                      23
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "Drafts",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      16,
+                                      214,
+                                      288,
+                                      44
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                16,
+                                258,
+                                288,
+                                44
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  16,
+                                  258,
+                                  288,
+                                  44
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    16,
+                                    258,
+                                    288,
+                                    44
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "image",
+                                     "label": "Send",
+                                     "identifier": "paperplane",
+                                     "value": null,
+                                     "frame": [
+                                      26.5,
+                                      269,
+                                      22.5,
+                                      22.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "Sent",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      16,
+                                      258,
+                                      288,
+                                      44
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                -166,
+                                312,
+                                552,
+                                1810
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "heading",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                16,
+                                312,
+                                288,
+                                44
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  16,
+                                  312,
+                                  288,
+                                  44
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    16,
+                                    312,
+                                    288,
+                                    44
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "heading",
+                                     "label": "Other",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      16,
+                                      312,
+                                      288,
+                                      44
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                16,
+                                356,
+                                288,
+                                44
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  16,
+                                  356,
+                                  288,
+                                  44
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    16,
+                                    356,
+                                    288,
+                                    44
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "image",
+                                     "label": "Archive",
+                                     "identifier": "archivebox",
+                                     "value": null,
+                                     "frame": [
+                                      27.5,
+                                      368,
+                                      21.5,
+                                      20
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "Archive",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      16,
+                                      356,
+                                      288,
+                                      44
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                16,
+                                400,
+                                288,
+                                44
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  16,
+                                  400,
+                                  288,
+                                  44
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    16,
+                                    400,
+                                    288,
+                                    44
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "image",
+                                     "label": "Trash",
+                                     "identifier": "trash",
+                                     "value": null,
+                                     "frame": [
+                                      27.5,
+                                      410,
+                                      21,
+                                      24
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "Trash",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      16,
+                                      400,
+                                      288,
+                                      44
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "scrollIndicator",
+                               "label": "Vertical scroll bar, 1 page",
+                               "identifier": null,
+                               "value": "0%",
+                               "frame": [
+                                287,
+                                74,
+                                30,
+                                735
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  314,
+                                  799,
+                                  3,
+                                  7
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              },
+                              {
+                               "role": "scrollIndicator",
+                               "label": "Vertical scroll bar, 1 page",
+                               "identifier": null,
+                               "value": "0%",
+                               "frame": [
+                                287,
+                                74,
+                                30,
+                                735
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  314,
+                                  799,
+                                  3,
+                                  7
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              }
+                             ]
+                            },
+                            {
+                             "role": "staticText",
+                             "label": "sidebar: 320 x 683 at 0, 126, safe 126 100 25 0, compact x regular",
+                             "identifier": "metrics-sidebar",
+                             "value": null,
+                             "frame": [
+                              8.75,
+                              782.5,
+                              302.5,
+                              26.5
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "splitter",
+                   "label": null,
+                   "identifier": null,
+                   "value": 100,
+                   "frame": [
+                    320,
+                    0,
+                    0.5,
+                    834
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    320.5,
+                    0,
+                    375,
+                    834
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": "Inbox",
+                     "value": null,
+                     "frame": [
+                      320.5,
+                      24,
+                      375,
+                      102
+                     ],
+                     "children": [
+                      {
+                       "role": "heading",
+                       "label": "Inbox",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        344.5,
+                        77.5,
+                        87,
+                        41
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      320.5,
+                      0,
+                      375,
+                      834
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        320.5,
+                        0,
+                        375,
+                        834
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          320.5,
+                          0,
+                          375,
+                          834
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            320.5,
+                            0,
+                            375,
+                            834
+                           ],
+                           "children": [
+                            {
+                             "role": "scrollView",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              320.5,
+                              0,
+                              375,
+                              834
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                304.5,
+                                -1542,
+                                407,
+                                4095
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                126,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  126,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    126,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 1",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      137,
+                                      83.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      159.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                191,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  191,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    191,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 2",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      202,
+                                      86,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      224.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                344.5,
+                                190.5,
+                                335,
+                                0.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                256,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  256,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    256,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 3",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      267,
+                                      86.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      289.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                344.5,
+                                255.5,
+                                335,
+                                0.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                321,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  321,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    321,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 4",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      332,
+                                      86.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      354.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                344.5,
+                                320.5,
+                                335,
+                                0.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                386,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  386,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    386,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 5",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      397,
+                                      86,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      419.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                344.5,
+                                385.5,
+                                335,
+                                0.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                451,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  451,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    451,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 6",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      462,
+                                      86.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      484.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                344.5,
+                                450.5,
+                                335,
+                                0.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                516,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  516,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    516,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 7",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      527,
+                                      85.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      549.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                344.5,
+                                515.5,
+                                335,
+                                0.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                581,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  581,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    581,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 8",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      592,
+                                      86.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      614.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                344.5,
+                                580.5,
+                                335,
+                                0.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                646,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  646,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    646,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 9",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      657,
+                                      86.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      679.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                344.5,
+                                645.5,
+                                335,
+                                0.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                711,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  711,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    711,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 10",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      722,
+                                      94.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      744.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                344.5,
+                                710.5,
+                                335,
+                                0.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                336.5,
+                                776,
+                                343,
+                                65
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  336.5,
+                                  776,
+                                  343,
+                                  65
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "group",
+                                   "label": null,
+                                   "identifier": null,
+                                   "value": null,
+                                   "frame": [
+                                    336.5,
+                                    776,
+                                    343,
+                                    65
+                                   ],
+                                   "children": [
+                                    {
+                                     "role": "staticText",
+                                     "label": "Message 11",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      787,
+                                      91.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    },
+                                    {
+                                     "role": "staticText",
+                                     "label": "The first line of this message",
+                                     "identifier": null,
+                                     "value": null,
+                                     "frame": [
+                                      344.5,
+                                      809.5,
+                                      218.5,
+                                      20.5
+                                     ],
+                                     "children": []
+                                    }
+                                   ]
+                                  }
+                                 ]
+                                }
+                               ]
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                344.5,
+                                775.5,
+                                335,
+                                0.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "scrollIndicator",
+                               "label": "Vertical scroll bar, 2 pages",
+                               "identifier": null,
+                               "value": "0%",
+                               "frame": [
+                                662.5,
+                                74,
+                                30,
+                                760
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  689.5,
+                                  799,
+                                  3,
+                                  7
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              },
+                              {
+                               "role": "scrollIndicator",
+                               "label": "Vertical scroll bar, 2 pages",
+                               "identifier": null,
+                               "value": "0%",
+                               "frame": [
+                                662.5,
+                                74,
+                                30,
+                                760
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  689.5,
+                                  799,
+                                  3,
+                                  7
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              }
+                             ]
+                            },
+                            {
+                             "role": "staticText",
+                             "label": "content: 375 x 683 at 320.5, 126, safe 126 0 25 0, compact x regular",
+                             "identifier": "metrics-content",
+                             "value": null,
+                             "frame": [
+                              328,
+                              795.5,
+                              360,
+                              13.5
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    695.5,
+                    0,
+                    514.5,
+                    834
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": "No Message",
+                     "value": null,
+                     "frame": [
+                      695.5,
+                      24,
+                      514.5,
+                      102
+                     ],
+                     "children": [
+                      {
+                       "role": "button",
+                       "label": "Reply",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        1152,
+                        27,
+                        46,
+                        44
+                       ],
+                       "children": []
+                      },
+                      {
+                       "role": "heading",
+                       "label": "No Message",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        715.5,
+                        77.5,
+                        195.5,
+                        41
+                       ],
+                       "children": []
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      695.5,
+                      0,
+                      514.5,
+                      834
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        695.5,
+                        0,
+                        514.5,
+                        834
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          695.5,
+                          0,
+                          514.5,
+                          834
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            695.5,
+                            0,
+                            514.5,
+                            834
+                           ],
+                           "children": [
+                            {
+                             "role": "image",
+                             "label": "Get Mail",
+                             "identifier": "envelope",
+                             "value": null,
+                             "frame": [
+                              932.5,
+                              412,
+                              40.5,
+                              29
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "staticText",
+                             "label": "Content of No Message",
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              862.75,
+                              455.25,
+                              180,
+                              20.5
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "staticText",
+                             "label": "detail: 514.5 x 633 at 695.5, 126, safe 126 0 75 0, regular x regular",
+                             "identifier": "metrics-detail",
+                             "value": null,
+                             "frame": [
+                              778.5,
+                              745.5,
+                              348.5,
+                              13.5
+                             ],
+                             "children": []
+                            }
+                           ]
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    },
+                    {
+                     "role": "group",
+                     "label": "Toolbar",
+                     "identifier": "Toolbar",
+                     "value": null,
+                     "frame": [
+                      695.5,
+                      764,
+                      514.5,
+                      50
+                     ],
+                     "children": [
+                      {
+                       "role": "group",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        695.5,
+                        764,
+                        514.5,
+                        50
+                       ],
+                       "children": [
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          715.5,
+                          764,
+                          474.5,
+                          50
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            715.5,
+                            775,
+                            474.5,
+                            28.5
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": "All columns",
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              715.5,
+                              775,
+                              474.5,
+                              28.5
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                715.5,
+                                775,
+                                474.5,
+                                28.5
+                               ],
+                               "children": [
+                                {
+                                 "role": "button",
+                                 "label": "All columns",
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  901,
+                                  775,
+                                  103.5,
+                                  28.5
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "splitter",
+                   "label": null,
+                   "identifier": null,
+                   "value": 100,
+                   "frame": [
+                    695.5,
+                    0,
+                    0.5,
+                    834
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
