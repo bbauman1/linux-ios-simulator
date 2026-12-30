@@ -22,7 +22,7 @@ open class SKEmitterNode: SKNode {
   }
   private var alive: [Particle] = [], due: CGFloat = 0, born = 0
 
-  public override init() { super.init() }
+  @MainActor public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
   override func read(_ file: SceneArchive.Object) {
     super.read(file)
