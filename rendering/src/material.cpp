@@ -384,9 +384,9 @@ static bool draw_directly(SkCanvas *canvas, const SrMaterial &m, const SkRect &a
     in.installPixels(info, pixels, stride);
     // With nothing behind it, as in a group with a mask, it is the same color all over.
     if (is_clear(in, SkIRect::MakeSize(box.size()).makeOffset(box.topLeft() - origin))) {
-        const float gray = std::clamp((float)m.curve[0], 0.0f, 1.0f);
+        const auto plain = [&](int k) { return std::clamp((float)(m.curve[0] + m.tint[k]), 0.0f, 1.0f); };
         SkPaint paint;
-        paint.setColor4f({gray, gray, gray, opacity});
+        paint.setColor4f({plain(0), plain(1), plain(2), opacity});
         canvas->save();
         canvas->resetMatrix();
         canvas->drawRect(SkRect::Make(box), paint);

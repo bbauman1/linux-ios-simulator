@@ -578,9 +578,9 @@ static void materials() {
     sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
     sr_layer_insert(root, red, -1);
     sr_layer_insert(root, bar, -1);
-    auto at = [&](int x, int y) {
+    auto at = [&](int x, int y, double under = 1) {
         SrSurface *s = sr_surface_create(200, 60, 1);
-        sr_surface_render(s, root, 0, sr_rgba(0, 0, 0, 1));
+        sr_surface_render(s, root, 0, sr_rgba(0, 0, 0, under));
         SrImage *i = sr_surface_copy_image(s);
         std::vector<uint8_t> px(200 * 60 * 4);
         sr_image_read_rgba(i, px.data(), 800, true);
@@ -604,6 +604,8 @@ static void materials() {
     auto blue = at(100, 20);
     NEAR(blue[0], (m.curve[0] + m.tint[0]) * 255, 1); NEAR(blue[1], m.curve[0] * 255, 1); NEAR(blue[2], (m.curve[0] + m.tint[2]) * 255, 1);
     CHECK(blue[0] < blue[1] && blue[1] < blue[2]);
+    sr_layer_set_color(red, SR_BACKGROUND_COLOR, none);  // the same with nothing at all behind it
+    CHECK(at(100, 20, 0) == blue);
     sr_layer_set_color(red, SR_BACKGROUND_COLOR, sr_rgba(1, 0, 0, 1));
     m = sr_material_system(SR_MATERIAL_BAR, true);
     sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));

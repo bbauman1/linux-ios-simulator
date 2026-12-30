@@ -7310,6 +7310,8 @@ static void TestSearch(NSString *dir) {
   CHECK(bar.searchTextField.keyboardType == UIKeyboardTypeEmailAddress);
   SIMHostTap(Center(@"Bookmarks")); SIMHostTap(Center(@"C")); SIMHostAdvance(0.3);
   CHECK(heard.books == 1 && heard.scope == 2);
+  bar.text = @"Oslo"; SIMHostAdvance(0.1);
+  CHECK(SIMHostFindElement(@"Bookmarks"));
   WriteOutput(dir, @"search-bar");
 }
 // Search bars outside of a navigation bar on iOS 27.
@@ -7354,6 +7356,11 @@ static void TestLoneSearchBars(NSString *dir) {
   [cancel resignFirstResponder];
   SIMHostTap(CGPointMake(300, 377)); SIMHostAdvance(0.4);
   CHECK(scopes.selectedScopeButtonIndex == 1);
+  // The clear button stays after typing, in the bookmark's place.
+  plain.showsBookmarkButton = YES; SIMHostAdvance(0.1);
+  CHECK(SIMHostFindElement(@"Bookmarks"));
+  plain.text = @"Oslo"; SIMHostAdvance(0.1);
+  CHECK(!SIMHostFindElement(@"Bookmarks"));
 }
 static UIImage *Dot(CGFloat w, CGFloat h, UIColor *c) {
   return [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(w, h)] imageWithActions:^(UIGraphicsImageRendererContext *x) { [c setFill]; [[UIBezierPath bezierPathWithOvalInRect:CGRectMake(0, 0, w, h)] fill]; }];
