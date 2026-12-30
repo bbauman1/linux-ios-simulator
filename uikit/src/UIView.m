@@ -6,7 +6,19 @@
 const CGFloat UIViewNoIntrinsicMetric = -1;
 static BOOL gAnimationsEnabled = YES;
 
+// The view whose layout is being mirrored, and those of its subviews that the layout has placed.
+static UIView *gMirrorOf;
+static NSMutableSet<UIView *> *gMirror;
+static void MirrorTouched(UIView *v) { if (v.superview == gMirrorOf) [gMirror addObject:v]; }
+// Where a view's position goes when its frame is mirrored; the sum is that of the edges of the view around it.
+static CGPoint Flipped(UIView *v, CGFloat sum) {
+  CGPoint p = v.layer.position;
+  return CGPointMake(sum - p.x + (2 * v.layer.anchorPoint.x - 1) * v.layer.bounds.size.width, p.y);
+}
+
 @implementation UIView {
+  NSHashTable<UIView *> *_mirrored;
+  CGFloat _mirrorSum;
   NSMutableArray<UIView *> *_subviews;
   __weak UIView *_superview;
   __weak UIWindow *_window;
@@ -55,11 +67,11 @@ static BOOL gAnimationsEnabled = YES;
 
 #pragma mark Geometry
 - (CGRect)frame { return _layer.frame; }
-- (void)setFrame:(CGRect)f { [self simResize:^{ self->_layer.frame = f; }]; }
+- (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; }
 - (CGRect)bounds { return _layer.bounds; }
-- (void)setBounds:(CGRect)b { [self simResize:^{ self->_layer.bounds = b; }]; }
+- (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; }
 - (CGPoint)center { return _layer.position; }
-- (void)setCenter:(CGPoint)c { _layer.position = c; }
+- (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; }
 - (CGAffineTransform)transform { return _layer.affineTransform; }
 - (CATransform3D)transform3D { return _layer.transform; }
 - (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
@@ -133,8 +145,8 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if ([self isKindOfClass:[UIScrollView class]]) return;  // its content does not sit under the bars
   for (UIView *v in [_subviews copy]) [v simSafeAreaChanged];
 }
-- (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = _layoutMargins; return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
-- (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
+- (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = _layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
+- (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = self.simRTL ? UIEdgeInsetsMake(m.top, m.trailing, m.bottom, m.leading) : UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
 - (void)setLayoutMargins:(UIEdgeInsets)m {
   if (UIEdgeInsetsEqualToEdgeInsets(m, _layoutMargins)) return;
   _layoutMargins = m;
@@ -302,7 +314,68 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
     if (SIMLayoutStamp == before) break;
   }
 }
-- (void)layoutSubviews { [self simApplySolvedFrames]; }
+- (void)layoutSubviews {
+  // Constraints know the direction themselves.
+  NSMutableSet *mirror = gMirror; UIView *of = gMirrorOf;
+  gMirror = nil; gMirrorOf = nil;
+  [self simApplySolvedFrames];
+  gMirror = mirror; gMirrorOf = of;
+}
+- (void)setSemanticContentAttribute:(UISemanticContentAttribute)a {
+  if (a == _semanticContentAttribute) return;
+  _semanticContentAttribute = a;
+  if (self.simLayoutIfLoaded) [self simMarkLayoutDirty];
+  [self setNeedsLayout]; [self setNeedsDisplay];
+}
+- (BOOL)simRTL {
+  switch (_semanticContentAttribute) {
+    case UISemanticContentAttributeUnspecified: return SIMAppIsRightToLeft();
+    case UISemanticContentAttributeForceRightToLeft: return YES;
+    default: return NO;
+  }
+}
+- (CGFloat)simTrailing:(CGFloat)x { return self.simRTL ? -x : x; }
+- (CGFloat)simAcross:(CGFloat)x { CGRect b = self.bounds; return self.simRTL ? 2 * b.origin.x + b.size.width - x : x; }
+- (void)simMirrorParts:(NSArray<UIView *> *)parts {
+  if (self.simRTL) for (UIView *v in parts) v.center = CGPointMake([self simAcross:v.center.x], v.center.y);
+}
+- (void)simMirrored:(void (NS_NOESCAPE ^)(void))layout {
+  if (gMirrorOf == self || (!self.simRTL && !_mirrored.count)) { layout(); return; }  // the class above has begun it, or nothing to mirror
+  NSMutableSet *outer = gMirror; UIView *outerOf = gMirrorOf;
+  NSArray<UIView *> *all = [_subviews copy];
+  NSMutableArray *before = [NSMutableArray new];
+  for (UIView *v in all) [before addObject:@[ [NSValue valueWithCGPoint:v.center], [NSValue valueWithCGRect:v.bounds] ]];
+  gMirror = nil;
+  [UIView performWithoutAnimation:^{
+    // Back to where the layout put them, because it may leave some alone this time.
+    for (UIView *v in self->_mirrored) if (v.superview == self) v->_layer.position = Flipped(v, self->_mirrorSum);
+    NSMutableSet *placed = gMirror = [NSMutableSet new]; gMirrorOf = self;
+    @try { layout(); } @finally {
+      [placed unionSet:self->_mirrored.setRepresentation];
+      self->_mirrored = self.simRTL ? [NSHashTable weakObjectsHashTable] : nil;
+      if (self.simRTL) for (UIView *v in placed) if (v.superview == self) [self->_mirrored addObject:v];
+      gMirror = nil; gMirrorOf = nil;
+    }
+  }];
+  CGRect b = self.bounds;
+  _mirrorSum = 2 * b.origin.x + b.size.width;
+  // Every view then moves from where it was, in the animation that is going on.
+  for (UIView *v in _subviews) {
+    CGPoint to = v.center;
+    CGRect size = v.bounds;
+    if ([_mirrored containsObject:v]) to = Flipped(v, _mirrorSum);
+    NSUInteger i = [all indexOfObjectIdenticalTo:v];
+    if (i != NSNotFound) {
+      CGPoint c = [before[i][0] CGPointValue];
+      CGRect s = [before[i][1] CGRectValue];
+      if (CGPointEqualToPoint(c, to) && CGRectEqualToRect(s, size)) { if (!CGPointEqualToPoint(v.center, to)) [UIView performWithoutAnimation:^{ v->_layer.position = to; }]; continue; }
+      [UIView performWithoutAnimation:^{ v->_layer.position = c; v->_layer.bounds = s; }];
+    }
+    v->_layer.bounds = size;
+    v->_layer.position = to;
+  }
+  gMirror = outer; gMirrorOf = outerOf;
+}
 - (void)layoutSublayersOfLayer:(CALayer *)l {
   if (l != _layer) return;
   UIViewController *vc = self.simViewController;

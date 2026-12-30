@@ -357,7 +357,8 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
 }
 - (CGSize)intrinsicContentSize { return [self simSize:_compact.day.hidden || _compact.time.hidden ? 103.0 / 3 : 36]; }  // both heights are measured
 - (CGSize)sizeThatFits:(CGSize)s { return [self simSize:103.0 / 3]; }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIDatePicker]; }]; }
+- (void)simPlaceUIDatePicker {
   [super layoutSubviews];
   CGRect b = self.bounds;
   _wheels.frame = b;
@@ -373,6 +374,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   CGFloat d = _compact.day.hidden ? 0 : _compact.day.wanted, h = _compact.bounds.size.height;
   _compact.day.frame = CGRectMake(0, 0, d, h);
   _compact.time.frame = CGRectMake(d > 0 ? d + 4 : 0, 0, _compact.time.wanted, h);
+  if (_compact.day && _compact.time) [_compact simMirrorParts:@[ _compact.day, _compact.time ]];
 }
 
 #pragma mark Opening
@@ -390,7 +392,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   o.tintColor = self.tintColor;
   CGRect at = [_compact convertRect:_compact.bounds toView:w];
   UIEdgeInsets safe = w.safeAreaInsets;
-  CGFloat x = MAX(16, MIN(w.bounds.size.width - 16 - size.width, at.origin.x)), y = CGRectGetMaxY(at) - 12;
+  CGFloat x = MAX(16, MIN(w.bounds.size.width - 16 - size.width, self.simRTL ? CGRectGetMaxX(at) - size.width : at.origin.x)), y = CGRectGetMaxY(at) - 12;
   if (y + size.height > w.bounds.size.height - safe.bottom - 8 && at.origin.y + 12 - size.height > safe.top) y = at.origin.y + 12 - size.height;
   UIView *p = [[UIView alloc] initWithFrame:(CGRect){{x, y}, size}], *face = [[UIView alloc] initWithFrame:(CGRect){CGPointZero, size}];
   p.layer.shadowOpacity = 0.165; p.layer.shadowRadius = 56; p.layer.shadowOffset = CGSizeZero;

@@ -228,6 +228,10 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewSc
     [_extents addObject:[NSValue valueWithCGPoint:CGPointMake(start, y)]];
   }
   _content = side ? CGSizeMake(y, breadth) : CGSizeMake(breadth, y);
+  if (v.simRTL && self.flipsHorizontallyInOppositeLayoutDirection) {
+    for (NSArray<UICollectionViewLayoutAttributes *> *list in [_items arrayByAddingObject:_edges]) for (UICollectionViewLayoutAttributes *e in list) e.center = CGPointMake(_content.width - e.center.x, e.center.y);
+    if (side) for (NSUInteger k = 0; k < _extents.count; k++) { CGPoint p = _extents[k].CGPointValue; _extents[k] = [NSValue valueWithCGPoint:CGPointMake(_content.width - p.y, _content.width - p.x)]; }
+  }
 #undef R
 #undef PX
 }

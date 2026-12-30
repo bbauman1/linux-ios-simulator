@@ -21,7 +21,7 @@ extension Tab where Label == DefaultTabLabel {
     @_disfavoredOverload nonisolated public init<T: Hashable>(_ title: LocalizedStringResource, systemImage: String, value: T, role: TabRole? = nil, @ViewBuilder content: () -> Content) where Value == T? { self.init(.some(value), content(), DefaultTabLabel(Text(title), Image(systemName: systemImage)), role) }
 }
 extension View {
-    @_disfavoredOverload public func navigationTitle(_ title: LocalizedStringResource) -> some View { navigationTitle(Text(title)) }
-    @_disfavoredOverload public func accessibilityLabel(_ label: LocalizedStringResource) -> some View { accessibilityLabel(Text(label)) }
+    @_disfavoredOverload nonisolated public func navigationTitle(_ title: LocalizedStringResource) -> some View { navigationTitle(Text(title)) }
+    @_disfavoredOverload nonisolated public func accessibilityLabel(_ label: LocalizedStringResource) -> some View { accessibilityLabel(Text(label)) }
 }
 #endif

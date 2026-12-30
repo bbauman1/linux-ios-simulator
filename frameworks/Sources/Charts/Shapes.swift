@@ -75,7 +75,7 @@ struct SeriesShape: Shape {
   }
 }
 struct SectorShape: Shape {
-  var start: Double, end: Double, inner: MarkDimension, outer: MarkDimension, inset: CGFloat
+  var start: Double, end: Double, inner: MarkDimension, outer: MarkDimension, inset: CGFloat, corner: CGFloat = 0
   nonisolated var animatableData: AnimatablePair<Double, Double> { get { .init(start, end) } set { (start, end) = (newValue.first, newValue.second) } }
   nonisolated static func radii(_ rect: CGRect, _ inner: MarkDimension, _ outer: MarkDimension) -> (CGFloat, CGFloat) {
     let full = min(rect.width, rect.height) / 2, radius = outer.size(in: full, automatic: full)
@@ -85,7 +85,6 @@ struct SectorShape: Shape {
   }
   nonisolated func path(in rect: CGRect) -> Path {
     let (hole, radius) = Self.radii(rect, inner, outer), center = CGPoint(x: rect.midX, y: rect.midY)
-    func angle(_ part: Double) -> Double { part * 2 * .pi - .pi / 2 }
     return Path { path in
       guard end > start, radius > 0 else { return }
       if end - start > 0.99999 {
@@ -93,12 +92,23 @@ struct SectorShape: Shape {
         if hole > 0 { path.addArc(center: center, radius: hole, startAngle: .radians(2 * .pi), endAngle: .zero, clockwise: true) }
         return
       }
-      // The gap between two slices is the same all the way in.
-      let half = (end - start) * .pi, a = min(asin(min(inset / radius, 1)), half), b = hole > 0 ? min(asin(min(inset / hole, 1)), half) : 0
-      path.addArc(center: center, radius: radius, startAngle: .radians(angle(start) + a), endAngle: .radians(angle(end) - a), clockwise: false)
-      if hole > 0 { path.addArc(center: center, radius: hole, startAngle: .radians(angle(end) - b), endAngle: .radians(angle(start) + b), clockwise: true) } else {
-        let middle = (angle(start) + angle(end)) / 2, far = half > 0 ? min(inset / max(sin(min(half, .pi / 2)), 0.05), radius) : 0
-        path.addLine(to: CGPoint(x: center.x + cos(middle) * far, y: center.y + sin(middle) * far))
+      let from = start * 2 * .pi - .pi / 2, to = end * 2 * .pi - .pi / 2, half = (to - from) / 2
+      // The sides run beside the radius at the distance of the inset, so the gap between two slices is the same all the way in.
+      func turn(_ side: CGFloat, _ far: CGFloat) -> CGFloat { far > 0 ? min(asin(min(side / far, 1)), half) : half }
+      func at(_ far: CGFloat, _ angle: CGFloat) -> CGPoint { CGPoint(x: center.x + cos(angle) * far, y: center.y + sin(angle) * far) }
+      // A narrow slice has no room for large corners.
+      let r = max(min(corner, (radius - hole) / 2, radius * sin(min(half, .pi / 2)) / 2 - inset), 0)
+      let far = turn(inset + r, radius - r), near = turn(inset + r, hole + r)
+      func round(_ far: CGFloat, _ middle: CGFloat, _ a: CGFloat, _ b: CGFloat) { path.addArc(center: at(far, middle), radius: r, startAngle: .radians(a), endAngle: .radians(b), clockwise: false) }
+      if r > 0 { round(radius - r, from + far, from - .pi / 2, from + far) }
+      path.addArc(center: center, radius: radius, startAngle: .radians(from + far), endAngle: .radians(to - far), clockwise: false)
+      if r > 0 { round(radius - r, to - far, to - far, to + .pi / 2) }
+      if hole > 0 {
+        if r > 0 { round(hole + r, to - near, to + .pi / 2, to - near + .pi) }
+        path.addArc(center: center, radius: hole, startAngle: .radians(to - near), endAngle: .radians(from + near), clockwise: true)
+        if r > 0 { round(hole + r, from + near, from + near + .pi, from + 1.5 * .pi) }
+      } else {
+        path.addLine(to: at(half > 0 ? min(inset / max(sin(min(half, .pi / 2)), 0.05), radius) : 0, (from + to) / 2))
       }
       path.closeSubpath()
     }

@@ -11,7 +11,7 @@ public struct ContentTransition: Hashable, Sendable {
 private struct ContentTransitionKey: EnvironmentKey { static var defaultValue: ContentTransition { .identity } }
 extension EnvironmentValues { public var contentTransition: ContentTransition { get { self[ContentTransitionKey.self] } set { self[ContentTransitionKey.self] = newValue } } }
 extension View {
-    public func contentTransition(_ transition: ContentTransition) -> some View { environment(\.contentTransition, transition) }
+    nonisolated public func contentTransition(_ transition: ContentTransition) -> some View { environment(\.contentTransition, transition) }
 }
 
 /// Keeps what the previous text was, to know which way numbers roll.

@@ -10,6 +10,8 @@ UIKIT_EXTERN void SIMHostSetDevice(SIMDevice device);
 /// Works before and after launching.
 UIKIT_EXTERN void SIMHostSetDarkMode(BOOL dark);
 /// The text size setting. Works before and after launching; -UIPreferredContentSizeCategoryName as a launch argument does the same.
+/// For tests: as if the app were in a language that goes from right to left. Views made before keep their layout until the next one.
+UIKIT_EXTERN void SIMHostSetRightToLeft(BOOL rightToLeft);
 UIKIT_EXTERN void SIMHostSetContentSizeCategory(UIContentSizeCategory category);
 /// Launches the app without entering a run loop, and takes over the clock:
 /// time moves only in SIMHostAdvance, so runs are repeatable.
