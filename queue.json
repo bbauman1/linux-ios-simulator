@@ -78,6 +78,13 @@
    "since": 1798655299.3114858,
    "ok": "ba0f504891de5e47b00d7ca8e09780060911183a",
    "on": "c53624b650d107d21755f32ac45d7f1962595b53"
+  },
+  {
+   "pr": 486,
+   "branch": "telegram/key-paths",
+   "sha": "d97c7f9d92420c8c44cb27df7d27ed320782be6c",
+   "title": "Animate and read every part of a transform by key path, sublayerTransform included",
+   "since": 1798656035.0179744
   }
  ],
  "refused": {
