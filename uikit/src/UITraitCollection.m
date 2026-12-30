@@ -100,7 +100,7 @@ GET(UIUserInterfaceSizeClass, horizontalSizeClass, integerValue, SIMSizeClass(NO
 GET(UIUserInterfaceSizeClass, verticalSizeClass, integerValue, SIMSizeClass(YES), UIUserInterfaceSizeClassUnspecified)
 GET(CGFloat, displayScale, doubleValue, UIScreen.mainScreen.scale, 0)
 GET(UITraitEnvironmentLayoutDirection, layoutDirection, integerValue, (UITraitEnvironmentLayoutDirection)UIApplication.sharedApplication.userInterfaceLayoutDirection, UITraitEnvironmentLayoutDirectionUnspecified)
-GET(UIDisplayGamut, displayGamut, integerValue, UIDisplayGamutSRGB, UIDisplayGamutUnspecified)
+GET(UIDisplayGamut, displayGamut, integerValue, UIDisplayGamutP3, UIDisplayGamutUnspecified)
 GET(UIForceTouchCapability, forceTouchCapability, integerValue, UIForceTouchCapabilityUnavailable, UIForceTouchCapabilityUnknown)
 GET(UIAccessibilityContrast, accessibilityContrast, integerValue, UIAccessibilityContrastNormal, UIAccessibilityContrastUnspecified)
 GET(UILegibilityWeight, legibilityWeight, integerValue, UILegibilityWeightRegular, UILegibilityWeightUnspecified)

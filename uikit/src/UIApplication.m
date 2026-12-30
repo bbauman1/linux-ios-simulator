@@ -15,6 +15,7 @@ int SIMSystemVersion(void) {
   return chosen ?: MIN(gDevice.width, gDevice.height) == 393 && MAX(gDevice.width, gDevice.height) == 852 ? 18 : 27;
 }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
+CGFloat SIMStatusBarHeight(void) { return gDevice.safeArea.top >= 59 ? 54 : gDevice.safeArea.top; }
 BOOL SIMIsPad(void) { return MIN(gDevice.width, gDevice.height) >= 700; }
 UIInterfaceOrientation SIMOrientation(void) { return gDevice.width > gDevice.height ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait; }
 UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical) {
