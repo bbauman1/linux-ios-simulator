@@ -14,7 +14,9 @@ fi
 [ "$(uname -s) $(uname -m)" = 'Linux x86_64' ] || { echo "Not checked with the compiler for Objective-C: it doesn't run on this machine"; exit 0; }
 ICU_INCLUDE=${ICU_INCLUDE:-$sim/swift/usr/lib/swift}  # its headers come with stock Swift
 [ -d "$ICU_INCLUDE/_foundation_unicode" ] || { echo "Not checked: run ./tapsim setup first, which brings Swift"; exit 2; }
-"$root/scripts/get-objc-compiler.sh" --only-compiler "$sim" || { echo "Not checked: the compiler for Objective-C couldn't be fetched"; exit 2; }
+"$root/scripts/get-objc-compiler.sh" --only-compiler "$sim" || {
+  [ $? = 3 ] && { echo "Not checked: the compiler for Objective-C couldn't be downloaded"; exit 2; }
+  echo "scripts/get-objc-compiler.sh fails, which every app with Objective-C code needs"; exit 1; }
 
 # The files that overlay/build.sh reads
 inputs=(compiler/overlay xcode-build/runtime/os frameworks/modules frameworks/Sources/{CLocalized,CoreFoundation,Darwin,MachO,UniformTypeIdentifiers,FoundationAdditions}
