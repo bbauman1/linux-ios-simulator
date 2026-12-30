@@ -264,15 +264,15 @@ static SrParagraphFormat Format(NSParagraphStyle *p, NSTextAlignment align, CGFl
   f.tabs = tabs;
   return f;
 }
-__unsafe_unretained NSTextContainer *SIMLaidOutContainer;
-NSUInteger SIMLaidOutFrom;
+__thread __unsafe_unretained NSTextContainer *SIMLaidOutContainer;
+__thread NSUInteger SIMLaidOutFrom;
 SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger lines, NSTextAlignment align, NSLineBreakMode lineBreak) {
   static dispatch_once_t once;
   dispatch_once(&once, ^{ NSString *l = [NSLocale preferredLanguages].firstObject; if (l.length) sr_fonts_set_language(l.UTF8String); });  // for hyphens, and for characters that differ by language
   // Taken here, because a picture may lay out other text while it works out its size.
   NSTextContainer *container = SIMLaidOutContainer;
   NSUInteger start = SIMLaidOutFrom;
-  SIMLaidOutContainer = nil;
+  SIMLaidOutContainer = nil; SIMLaidOutFrom = 0;
   CGFloat width = limit.width > 0 && container ? limit.width + 2 * container.lineFragmentPadding : limit.width;
   SrText *t = sr_text_create();
   NSParagraphStyle *para = nil;
@@ -342,7 +342,7 @@ SrTextLayout *SIMCreateTextLayout(NSAttributedString *s, CGSize limit, NSInteger
   if (p.align == SR_ALIGN_NATURAL && SIMAppIsRightToLeft()) p.align = SR_ALIGN_RIGHT;
   SrTextLayout *l = sr_text_layout_create(t, &p);
   sr_release(t);
-  SIMLaidOutContainer = container;
+  SIMLaidOutContainer = container; SIMLaidOutFrom = start;
   return l;
 }
 

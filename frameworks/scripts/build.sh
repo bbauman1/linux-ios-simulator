@@ -71,7 +71,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
  for name in SwiftData CoreData TipKit FoundationModels; do
    [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $name "* ]] || continue
-   swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -module-name ${name}Macros -emit-library -o "$out/plugins/lib${name}Macros.so" \
+   swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -module-name ${name}Macros -emit-library -o "$out/plugins/lib${name}Macros.so" \
      -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
      -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import Sources/${name}Macros/*.swift
  done

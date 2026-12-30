@@ -1,0 +1,9 @@
+# Open source apps that open without changes, for try-outside-apps.sh. Add one when it works, with a commit that stays the same.
+# Each line: name, address, commit, folder of the project, and a text on its first screen that needs no server.
+swift-2048 https://github.com/austinzheng/swift-2048 169a0f84ee962d8a547cc0a8caeea1b4911c75ae . "Start Game"
+clean-architecture https://github.com/nalexn/clean-architecture-swiftui 9eca97b8cfff96a14084b564b1fefd949c93d232 . "Countries"
+ai-chat https://github.com/SonmezYigithan/AIChatApp-iOS ce6495866ccf9cccc5ffdb5c0fe8e010398841f1 . "Type Here..."
+swiftui-kit https://github.com/jordansinger/SwiftUI-Kit 1211aa6b1aee07a3860e4f45d5cd5efcfec64509 . "Haptics"
+petnote https://github.com/XunMengWinter/PetNote-oss ed28632f49470b05c40a291edd8323b495946b66 . "Note"
+movieswiftui https://github.com/Dimillian/MovieSwiftUI 72eb4ae7117fbf893be533c9a277c47a7287d87e MovieSwift "Now Playing"
+icecubes https://github.com/Dimillian/IceCubesApp 98098b9c4b5928f89f338203193c2bf40ab7f38c . "Trending"
