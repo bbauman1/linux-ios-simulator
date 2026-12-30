@@ -85,6 +85,14 @@
    "title": "Large light glass takes on bright parts of the page along its rim",
    "body": "In light mode, large Liquid Glass on iOS 27.2 is bright along its rim where the page further in is bright, even when a dark stripe lies right behind the rim. Ours showed the dark stripe there.\n\n- The glass now reads its wide blur bent inwards along the rim, as far as the bevel bends the sharp picture, and adds up to 0.4 of the difference where that is brighter. Where it is darker, nothing changes. Under a tint it counts only as far as the tint lets the glass through. Dark glass, menus and small glass stay as they were.\n- On the pages with a large panel over stripes, the pixels that changed were 15.7 to 23.0 levels away from Apple's on average and are now 10.0 to 13.5. The glass probe's mean error goes from 2.13 to 2.12.\n- One page got slightly worse: along the upper rim of large glass over a page of two flat colors, 0.7% of the screen, 8.3 to 9.3 levels.\n- No measurable change in the time a frame takes.\n- New test: `glass_rim`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pkWMr3u2yZiiZRrEy",
    "since": 1798670094.678155
+  },
+  {
+   "pr": 1000049,
+   "branch": "telegram/photos",
+   "sha": "5ffe43dc6da8a17f59fb8d747091e31d0f708afb",
+   "title": "Photo library, image filters and spaces at the end of a text for Objective-C apps",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFound by using the photo gallery and photo editor of a large Swift and Objective-C messaging app.\n\n- **Photo library for Objective-C apps** (`objc-frameworks`): pictures come from the folder in `SIM_PHOTOS`, or eight drawn landscapes. Albums, fetch options, picture and data requests with cancelling, saving, deleting and change observers work. Films are left out.\n- **Metal Performance Shaders**: histograms, Gaussian blur, convolution and scaling are worked out on the CPU; before, the filters copied the picture.\n- **`NSTextStorage` subclasses in Swift** that write only `init()` no longer crash when created.\n- **Spaces at the end of a text** count in the size of strings, labels, text fields and text views, as measured on iOS 27.2. A single space had no width, so apps that set words apart with it showed them run together.\n\nTested with the unit tests of `objc-frameworks` and `uikit` (new ones for each point), and 39 screens of the app compared with Apple's simulator: none got worse.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
+   "since": 1798670290.921598
   }
  ],
  "refused": {
@@ -96,8 +104,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798670282.110744,
-  "beat": 1798670282.110744
+  "since": 1798670293.7522347,
+  "beat": 1798670293.7522352
  },
  "limit": 8,
  "runs": [
@@ -404,7 +412,7 @@
   1000039,
   1000040
  ],
- "last": 1000048,
+ "last": 1000049,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
