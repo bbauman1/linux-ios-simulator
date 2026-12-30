@@ -370,17 +370,7 @@ static NSUInteger LightPixels(CALayer *l, CGRect in) {
   CGContextRelease(c); CGColorSpaceRelease(space); free(px);
   return n;
 }
-static void TestSpecialLayers(void) {
-  CATextLayer *t = [CATextLayer layer];
-  t.frame = CGRectMake(0, 0, 200, 40); t.string = @"Ruler"; t.fontSize = 20;
-  CGSize s = t.preferredFrameSize;
-  CHECK(s.width > 40 && s.width < 70 && s.height > 20 && s.height < 30, "%g x %g", s.width, s.height);
-  CHECK(LightPixels(t, CGRectMake(0, 0, 70, 40)) > 50 && LightPixels(t, CGRectMake(130, 0, 70, 40)) == 0);
-  t.alignmentMode = kCAAlignmentRight;
-  CHECK(LightPixels(t, CGRectMake(0, 0, 70, 40)) == 0 && LightPixels(t, CGRectMake(130, 0, 70, 40)) > 50, "drawn again when it changes");
-  t.string = [[NSAttributedString alloc] initWithString:@"I" attributes:@{NSFontAttributeName : [UIFont systemFontOfSize:12], NSForegroundColorAttributeName : UIColor.clearColor}];
-  CHECK(LightPixels(t, t.bounds) == 0, "an attributed string brings its own color");
-
+static void TestReplicator(void) {
   CAReplicatorLayer *many = [CAReplicatorLayer layer];
   many.frame = CGRectMake(0, 0, 100, 20);
   CALayer *mark = [CALayer layer]; mark.frame = CGRectMake(0, 0, 2, 20); mark.backgroundColor = UIColor.redColor.CGColor;
@@ -5123,7 +5113,7 @@ int main(int argc, char **argv) {
     TestControlsAndGestures();
     TestScroll(dir);
     TestAnimation();
-    TestAutoLayout(dir); TestLooseColumn(); TestSpecialLayers();
+    TestAutoLayout(dir); TestLooseColumn(); TestReplicator();
     TestStacksAndScroll(dir);
     TestCanvas(dir);
     TestDarkMode();

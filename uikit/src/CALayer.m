@@ -474,7 +474,6 @@ NSUInteger SIMLayoutStamp;
   for (CALayer *l in [_subs copy]) [l simLayoutTree];
 }
 - (void)setNeedsDisplay { _needsDisplay = YES; }
-- (CGSize)preferredFrameSize { return self.bounds.size; }
 - (BOOL)needsDisplay { return _needsDisplay; }
 - (void)displayIfNeeded { if (_needsDisplay) { _needsDisplay = NO; [self display]; } }
 - (void)simDisplayTree {
