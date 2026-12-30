@@ -65,6 +65,13 @@ Build tool plugins of package targets run as they do with SwiftPM: the plugin is
 commands while the build is planned, and the programs that it uses are built first. Like macros, they are the package's own
 code, and nothing keeps them inside a sandbox. Prebuild commands run before every build.
 
+Some packages come with a library that is already compiled (`.binaryTarget`, an `.xcframework`). simbuild converts the part for
+Intel simulators to Linux's format during the build, on your machine, if it is a static library written in C or Rust. The machine
+code stays the same. Functions of Apple's system that take other values than Linux's go through
+`runtime/compiled-libraries/support.c`; `same-on-linux.txt` lists those that are called directly. If the library calls a system
+function that is in neither, the app stops and says which. Still missing, with a warning that says why: dynamic libraries,
+libraries with Objective-C or Swift in them, C++ that needs Apple's standard library, networking, and ARM processors.
+
 ## CocoaPods
 
 Run `pod install`, then build the `.xcworkspace` as usual. CocoaPods works on Linux; it needs Ruby, git and rsync.
@@ -77,7 +84,7 @@ simbuild run App.xcworkspace
 
 Pods can be static libraries or frameworks (`use_frameworks!`). CocoaPods copies frameworks and resources into the app with
 scripts that need a Mac, so simbuild does that itself from the lists that belong to those scripts. Pods that come as
-`.xcframework` files cannot run on Linux. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
+`.xcframework` files are not converted yet. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
 Masonry works once our UIKit has the few names that it lacks.
 Swift that uses Objective-C pods, or the other way round, also needs a compiler with interop, see below.
 

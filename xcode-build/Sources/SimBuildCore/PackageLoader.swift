@@ -467,12 +467,31 @@ final class PackageLoader {
                                            defaultLocalization: package["defaultLocalization"] as? String)
         if kind == .binary {
             if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
-            graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
+            else {
+                // SwiftPM puts what it downloads beside the folder with the packages.
+                let folder = directory.deletingLastPathComponent.deletingLastPathComponent
+                    .appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
+                let names = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted()
+                target.prebuiltLibraries = names.filter { $0.pathExtension == "xcframework" }.prefix(1).map { folder.appending(path: $0) }
+            }
         } else if kind != .systemLibrary {
             addFiles(json, root: root, toolsVersion: toolsVersion, to: target)
         }
         graph.add(target)
-        for use in json["pluginUsages"] as? [[String: Any]] ?? [] { pluginUses.append((target, identity, use)) }
+        let uses = json["pluginUsages"] as? [[String: Any]] ?? []
+        // The usual reason for a plugin in a package with Metal is to compile the shaders, which SwiftPM's command line leaves alone.
+        // It needs Apple's tools, and simbuild does that by itself.
+        let shaders = uses.isEmpty || kind == .binary || target.sources.contains { fileRole($0.path) == .metal } ? []
+            : Files.walk(directory, skip: { _ in false }).filter { fileRole($0) == .metal }
+        if shaders.isEmpty {
+            for use in uses { pluginUses.append((target, identity, use)) }
+        } else {
+            target.sources += shaders.map { SourceFile(path: directory.appending(path: $0)) }
+            let known = Set(target.headers.map(\.path))
+            for path in Files.walk(directory, skip: { _ in false }) where fileRole(path) == .header && !known.contains(directory.appending(path: path)) {
+                target.headers.append(HeaderFile(path: directory.appending(path: path), visibility: .project))
+            }
+        }
         for dependency in json["dependencies"] as? [[String: Any]] ?? [] {
             guard let list = dependency.values.first as? [Any], applies(list.last, to: identity, traits: traits) else { continue }
             pending.append((target, identity, dependency))

@@ -744,7 +744,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     }
                     .environment(\.showsMenu, isOpen)
                     .accessibilityTitle(isInList && !labelsAreHidden ? nil : label as? Text)
-                    .menu(isPresented: $isOpen, anchor: anchor) { options })
+                    .menu(isPresented: $isOpen, anchor: anchor) { options }.menuOrder(.fixed))
             }
         }
     }

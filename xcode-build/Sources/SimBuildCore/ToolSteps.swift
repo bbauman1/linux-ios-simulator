@@ -100,6 +100,11 @@ public enum ToolSteps {
         throw CocoaError(.executableNotLoadable, userInfo: [NSFilePathErrorKey: command[0]])
     }
 
+    public static func convertLibrary(_ library: String, to output: String, support: String, clang: String, archiver: String) throws {
+        try FileManager.default.createDirectory(atPath: output.deletingLastPathComponent, withIntermediateDirectories: true)
+        try BinaryLibrary.convert(library, to: output, support: support, clang: clang, archiver: archiver)
+    }
+
     /// A storyboard or XIB. The output always exists afterwards, because the build waits for it.
     public static func nib(_ path: String, moduleName: String, output: String) throws {
         let (compiled, warnings) = try NibCompiler.compile(path, moduleName: moduleName)
