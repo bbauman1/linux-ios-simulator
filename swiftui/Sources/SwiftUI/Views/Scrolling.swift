@@ -20,6 +20,7 @@ struct ScrollContainer<Content: View>: View, PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node { ScrollNode<Content>(context) }
 }
 final class ScrollNode<Content: View>: EvaluatingNode {
+    override var isContainer: Bool { true }
     private var child: Node?
     var offset = CGPoint.zero, stretch = CGSize.zero
     private let paging = PageState(), container = ContainerSize(), memory = ScrollMemory()
