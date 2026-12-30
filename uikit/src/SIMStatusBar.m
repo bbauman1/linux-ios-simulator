@@ -42,6 +42,7 @@ static UIViewController *Above(UIViewController *c) {
 }
 UIViewController *SIMStatusBarPage(UIWindow *w, SEL child) {
   UIViewController *c = w.rootViewController;
+  if (!c) return nil;
   for (UIViewController *p; (p = Above(c));) c = p;
   for (UIViewController *n; (n = ((id (*)(id, SEL))[c methodForSelector:child])(c, child)) && n != c;) c = n;
   return c;

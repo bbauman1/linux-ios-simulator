@@ -132,6 +132,9 @@ static void TestStatusBar(NSString *dir) {
   inner.hides = YES;
   [inner setNeedsStatusBarAppearanceUpdate];
   CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  // A window without a page
+  gWindow.rootViewController = nil;
+  SIMHostAdvance(0.05);
   FreshRoot();
   CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
 }
