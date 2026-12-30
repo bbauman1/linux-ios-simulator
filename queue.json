@@ -20,6 +20,13 @@
    "sha": "31567728d762ba8962a3ad1fcba3574c1f8a4d50",
    "title": "Settings that survive, apps that leave and come back, picking many rows, terminals, and what libraries' example apps needed",
    "since": 1798660246.4898574
+  },
+  {
+   "pr": 460,
+   "branch": "xcode-build/libraries",
+   "sha": "78ab816fcdf2ad0e54b0b680188593b28d126928",
+   "title": "Build tool plugins of packages, XcodeGen and CocoaPods modules, and what more open source apps need",
+   "since": 1798660750.3177168
   }
  ],
  "refused": {
