@@ -164,6 +164,7 @@ are in between or extended from those. iOS cuts rows at the edges of the band wh
 ## Third-party code
 
 Nothing is vendored. Skia (BSD-3-Clause) is fetched at the commit in `scripts/build-skia.sh`. Linked from Ubuntu:
-HarfBuzz (MIT), FreeType (FTL), ICU (Unicode), libpng, libjpeg-turbo, libwebp, zlib and Expat (all permissive).
+HarfBuzz (MIT), FreeType (FTL), ICU (Unicode), libpng, libjpeg-turbo, libwebp, zlib and Expat (all permissive). libheif and libde265 (LGPL) read HEIC and AVIF pictures. They are loaded when the first
+one is opened, and aren't needed to build: `apt install libheif1 libheif-plugin-libde265 libheif-plugin-aomdec`.
 Inter, JetBrains Mono, Liberation, Noto and Noto Color Emoji are under the SIL Open Font License; DejaVu has its own free licence.
 The English hyphenation patterns, read when an app runs, are GPL-2+, LGPL-2.1+ or MPL-1.1+.

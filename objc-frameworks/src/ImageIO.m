@@ -28,7 +28,7 @@ NAME(kCGImagePropertyTIFFTileWidth, "TileWidth") NAME(kCGImagePropertyTIFFTileLe
 #define TAKE(T, ...) ((__bridge_retained T)(__VA_ARGS__))
 enum { TypeSource = 110, TypeDestination };
 
-static NSString *const kTypes[] = {nil, @"public.png", @"public.jpeg", @"org.webmproject.webp", @"com.compuserve.gif"};  // by SrImageFormat
+static NSString *const kTypes[] = {nil, @"public.png", @"public.jpeg", @"org.webmproject.webp", @"com.compuserve.gif", @"public.heic", @"public.avif"};  // by SrImageFormat
 
 static id Option(CFDictionaryRef o, CFStringRef key) { return ((__bridge NSDictionary *)o)[KEY(key)]; }
 static BOOL Yes(id v) { return [v isKindOfClass:NSNumber.class] && [v boolValue]; }
@@ -163,7 +163,7 @@ CGImageRef CGImageSourceCreateThumbnailAtIndex(CGImageSourceRef s, size_t i, CFD
   return Take(image);
 }
 void CGImageSourceRemoveCacheAtIndex(CGImageSourceRef s, size_t i) {}
-CFArrayRef CGImageSourceCopyTypeIdentifiers(void) { return TAKE(CFArrayRef, @[ kTypes[1], kTypes[2], kTypes[3], kTypes[4] ]); }
+CFArrayRef CGImageSourceCopyTypeIdentifiers(void) { return TAKE(CFArrayRef, @[ kTypes[1], kTypes[2], kTypes[3], kTypes[4], kTypes[SR_IMAGE_HEIC], kTypes[SR_IMAGE_AVIF] ]); }
 CFTypeID CGImageSourceGetTypeID(void) { return TypeSource; }
 
 #pragma mark Writing
