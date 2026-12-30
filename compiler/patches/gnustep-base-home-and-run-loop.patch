@@ -462,10 +462,22 @@ index 9411858..6dfe667 100644
  #if	GS_EXPOSE(NSURLResponse)
    void *_NSURLResponseInternal;
 diff --git a/Headers/Foundation/NSURLSession.h b/Headers/Foundation/NSURLSession.h
-index 939c88b..1f412c2 100644
+index 939c88b..8d82edc 100644
 --- a/Headers/Foundation/NSURLSession.h
 +++ b/Headers/Foundation/NSURLSession.h
-@@ -397,6 +397,7 @@ GS_EXPORT_CLASS
+@@ -210,6 +210,11 @@ GS_EXPORT_CLASS
+  */
+ - (void) setSessionDescription: (NSString *)description;
+ 
++
++/* For kinds of tasks that are made elsewhere and don't use curl. */
++- (NSUInteger) _addForeignTask: (NSURLSessionTask *)task;
++- (void) _dropForeignTask: (NSURLSessionTask *)task;
++
+ @end
+ 
+ /**
+@@ -397,6 +402,7 @@ GS_EXPORT_CLASS
    NSDictionary            *_HTTPAdditionalHeaders;
    NSTimeInterval           _timeoutIntervalForRequest;
    NSTimeInterval           _timeoutIntervalForResource;
@@ -473,7 +485,7 @@ index 939c88b..1f412c2 100644
  }
  
  + (NSURLSessionConfiguration *) backgroundSessionConfigurationWithIdentifier:
-@@ -406,6 +407,9 @@ GS_EXPORT_CLASS
+@@ -406,6 +412,9 @@ GS_EXPORT_CLASS
  
  - (NSURLRequest *) configureRequest: (NSURLRequest *)request;
  
@@ -483,7 +495,7 @@ index 939c88b..1f412c2 100644
  - (nullable NSDictionary *) HTTPAdditionalHeaders;
  - (NSHTTPCookieAcceptPolicy) HTTPCookieAcceptPolicy;
  - (nullable NSHTTPCookieStorage *) HTTPCookieStorage;
-@@ -440,6 +444,18 @@ GS_EXPORT_CLASS
+@@ -440,6 +449,18 @@ GS_EXPORT_CLASS
  - (BOOL) HTTPShouldUsePipelining;
  
  - (nullable NSArray *) protocolClasses;
@@ -4276,6 +4288,52 @@ index cfbe95e..1edd235 100644
  static void
  setThreadForCurrentThread(NSThread *t)
  {
+diff --git a/Source/NSURLSession.m b/Source/NSURLSession.m
+index d649f8e..bca3d9c 100644
+--- a/Source/NSURLSession.m
++++ b/Source/NSURLSession.m
+@@ -696,6 +696,32 @@ socket_callback(CURL * easy,           /* easy handle */
+     }
+ } /* _checkForCompletion */
+ 
++/* For kinds of tasks that are made elsewhere and don't use curl. */
++- (NSUInteger) _addForeignTask: (NSURLSessionTask *)task
++{
++  NSUInteger	n = [self _nextTaskIdentifier];
++
++  [self _didCreateTask: task];
++  return n;
++}
++
++- (void) _dropForeignTask: (NSURLSessionTask *)task
++{
++  dispatch_async(
++    _workQueue,
++    ^{
++    [_tasks removeObjectIdenticalTo: task];
++    if (_invalidated && [_tasks count] == 0 &&
++        [_delegate respondsToSelector:
++          @selector(URLSession:didBecomeInvalidWithError:)])
++      {
++        [_delegateQueue addOperationWithBlock:^{
++           [_delegate URLSession: self didBecomeInvalidWithError: nil];
++         }];
++      }
++  });
++}
++
+ /* Adds task to _tasks and updates the delegate */
+ - (void) _didCreateTask: (NSURLSessionTask *)task
+ {
+@@ -943,7 +969,7 @@ socket_callback(CURL * easy,           /* easy handle */
+   dispatch_async(
+     _workQueue,
+     ^{
+-    completionHandler(_tasks);
++    completionHandler(AUTORELEASE([_tasks copy]));
+   });
+ }
+ 
 diff --git a/Source/NSURLSessionConfiguration.m b/Source/NSURLSessionConfiguration.m
 index 2f41722..1d51c7b 100644
 --- a/Source/NSURLSessionConfiguration.m

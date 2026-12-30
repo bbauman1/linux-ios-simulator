@@ -76,6 +76,28 @@ extension NSURL {
   public func resourceValues(forKeys keys: [URLResourceKey]) throws -> [URLResourceKey: Any] { try (self as URL).resourceValues(forKeys: Set(keys)).allValues }
 }
 
+/// Files that a cloud keeps. No file here is one.
+public struct URLUbiquitousItemDownloadingStatus: RawRepresentable, Hashable, Sendable {
+  public let rawValue: String
+  public init(rawValue: String) { self.rawValue = rawValue }
+  public static let current = Self(rawValue: "NSURLUbiquitousItemDownloadingStatusCurrent"), downloaded = Self(rawValue: "NSURLUbiquitousItemDownloadingStatusDownloaded")
+  public static let notDownloaded = Self(rawValue: "NSURLUbiquitousItemDownloadingStatusNotDownloaded")
+}
+extension URLResourceValues {
+  public var ubiquitousItemDownloadingStatus: URLUbiquitousItemDownloadingStatus? { nil }
+  public var ubiquitousItemIsDownloading: Bool? { nil }
+  public var ubiquitousItemIsUploaded: Bool? { nil }
+  public var ubiquitousItemIsUploading: Bool? { nil }
+  public var ubiquitousItemHasUnresolvedConflicts: Bool? { nil }
+  public var ubiquitousItemDownloadingError: NSError? { nil }
+  public var ubiquitousItemUploadingError: NSError? { nil }
+}
+extension NSDecimalNumber {
+  public convenience init(value: Double) { self.init(string: "\(value)") }
+  public convenience init(value: Float) { self.init(string: "\(value)") }
+  public convenience init(value: Int) { self.init(string: "\(value)") }
+}
+
 // MARK: Numbers out of NSNumber
 extension Int {
   public init(truncating number: NSNumber) { self.init(truncatingIfNeeded: number.int64Value) }

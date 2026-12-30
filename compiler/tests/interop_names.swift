@@ -77,6 +77,10 @@ let info = ProcessInfo.processInfo; info.endActivity(info.beginActivity(options:
 var lines: [String] = []; ("one\ntwo\n" as NSString).enumerateSubstrings(in: NSRange(location: 0, length: 8), options: .byLines) { l, _, _, _ in lines.append(l ?? "nil") }
 check(lines == ["one", "two"], "lines")
 
+let plain: Error = NSError(domain: "d", code: 5, userInfo: nil)
+check(type(of: plain) == NSError.self && "\(type(of: plain))" == "NSError" && plain._code == 5, "type of a plain NSError")
+check(NSDecimalNumber(value: 1.25).adding(NSDecimalNumber(value: 2)).doubleValue == 3.25, "decimal numbers")
+
 // Session settings
 let c = URLSessionConfiguration.background(withIdentifier: "x"); c.isDiscretionary = true; c.sharedContainerIdentifier = "group"; c.allowsCellularAccess = false
 let copy = c.copy() as! URLSessionConfiguration
