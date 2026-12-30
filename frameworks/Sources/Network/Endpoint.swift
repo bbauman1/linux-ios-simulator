@@ -65,12 +65,7 @@ public struct IPv6Address: IPAddress {
 }
 
 /// What C code calls an endpoint. Nothing here makes one.
-public final class OS_nw_endpoint: Hashable, Sendable {
-    init() {}
-    public static func == (a: OS_nw_endpoint, b: OS_nw_endpoint) -> Bool { a === b }
-    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
-}
-public typealias nw_endpoint_t = OS_nw_endpoint
+public struct nw_endpoint_t: Hashable, Sendable { init() {} }
 public enum NWEndpoint: Hashable, Sendable, CustomDebugStringConvertible {
     public enum Host: Hashable, Sendable, CustomDebugStringConvertible, ExpressibleByStringLiteral {
         case name(String, NWInterface?)

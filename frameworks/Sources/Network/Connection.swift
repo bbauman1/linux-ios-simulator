@@ -17,6 +17,7 @@ final class Addresses {
             withUnsafeMutableBytes(of: &address.sun_path) { $0.copyBytes(from: path.utf8) }
             list = [(AF_UNIX, withUnsafeBytes(of: address) { Array($0) })]
         case .hostPort(let host, let port): try look(host.debugDescription, port.rawValue, socketType, passive)
+        case .opaque: throw NWError.posix(.EINVAL)
         case .url(let url):
             guard let host = url.host else { throw NWError.posix(.EINVAL) }
             try look(host, UInt16(url.port ?? (["https", "wss"].contains(url.scheme) ? 443 : 80)), socketType, passive)
