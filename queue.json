@@ -79,6 +79,14 @@
    "title": "Build and publish compiler-2",
    "body": "Changes the marker file that starts the workflow that builds the Swift compiler with Objective-C and publishes it as `compiler-2`. It has the patches that came to main since `compiler-1`, among them references to protocols, extensions of classes with a generic parent, and fixes in GNUstep, and it is the first one built without the compiler's internal checks.\n\n`scripts/get-objc-compiler.sh` stays on `compiler-1` until the published package has been tested.\n\nNot tested here: the build itself, which takes hours on GitHub.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6pWjPMprbPvUdEt1tR",
    "since": 1798674818.5926604
+  },
+  {
+   "pr": 1000075,
+   "branch": "compiler/interop",
+   "sha": "31b0c0c657ffe54f10e4c98035f46b3bc9dfed6c",
+   "title": "Objective-C compiler: stored objects tell their observers, and the largest numbers of C",
+   "body": "With the Objective-C compiler:\n\n- `observe(\\.name)` on a stored Core Data object told nothing after the first value. It uses Core Data's own way of telling now, as with stock Swift: once for each real change, also after a rollback. Observers added with `addObserver(_:forKeyPath:)` are told as well.\n- `UINT64_MAX`, `INT64_MIN` and C's other largest numbers are in Foundation.\n- The test of file kinds builds with both compilers.\n\nTested with the Objective-C compiler: all 149 Core Data checks, a new check of an Objective-C observer on a stored object, and the test of file kinds. A small program prints the largest numbers. The queue builds the stock Swift side.",
+   "since": 1798674826.3632004
   }
  ],
  "refused": {
@@ -92,8 +100,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798674827.6154618,
-  "beat": 1798674827.6154618
+  "since": 1798674832.5961056,
+  "beat": 1798674832.5961058
  },
  "limit": 8,
  "runs": [
@@ -417,7 +425,7 @@
   1000061,
   1000065
  ],
- "last": 1000074,
+ "last": 1000075,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
