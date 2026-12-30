@@ -11,7 +11,7 @@ public struct Text: View, Equatable, Sendable {
     }
     enum Modifier: Equatable, Sendable {
         case font(Font?), weight(Font.Weight?), italic(Bool), color(AnyTextStyle), underline(Bool), strikethrough(Bool)
-        case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design), spoken(Text)
+        case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design), spoken(Text), link(URL), background(Color)
     }
     struct AnyTextStyle: Equatable, Sendable {
         let style: AnyShapeStyle?
@@ -34,7 +34,8 @@ public struct Text: View, Equatable, Sendable {
     nonisolated public init(_ key: LocalizedStringKey, tableName: String? = nil, bundle: Bundle? = nil, comment: StaticString? = nil) { storage = .localized(key, table: tableName, bundle: bundle) }
     nonisolated public init<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String { storage = .verbatim(format.format(input)) }
     nonisolated public init(_ date: Date, style: DateStyle) { storage = .date(date, style) }
-    nonisolated public init(_ attributed: AttributedString) { storage = .attributed(attributed) }
+    // Attributed strings can be literals too, but a literal is a key to look up.
+    @_disfavoredOverload nonisolated public init(_ attributed: AttributedString) { storage = .attributed(attributed) }
 
     nonisolated private func with(_ modifier: Modifier) -> Text { var copy = self; copy.modifiers.append(modifier); return copy }
     nonisolated public func font(_ font: Font?) -> Text { with(.font(font)) }
@@ -106,6 +107,8 @@ public struct Text: View, Equatable, Sendable {
             case .kerning(let value): run.kerning = value
             case .baselineOffset(let value): run.baselineOffset = value
             case .spoken: break
+            case .link(let url): run.link = url
+            case .background(let color): run.background = AnyShapeStyle(color).paint(in: env)
             }
         }
         if let weight { font.weight = weight }
@@ -146,23 +149,33 @@ extension EnvironmentValues { var textModifiers: [Text.Modifier] { get { self[Te
 extension View {
     /// For every text inside. What a text says itself wins.
     private func texts(_ modifier: Text.Modifier) -> some View { transformEnvironment(\.textModifiers) { $0.append(modifier) } }
-    public func italic(_ isActive: Bool = true) -> some View { texts(.italic(isActive)) }
-    public func underline(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.underline(isActive)) }
-    public func strikethrough(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.strikethrough(isActive)) }
-    public func kerning(_ kerning: CGFloat) -> some View { texts(.kerning(kerning)) }
-    public func tracking(_ tracking: CGFloat) -> some View { texts(.kerning(tracking)) }
-    public func baselineOffset(_ offset: CGFloat) -> some View { texts(.baselineOffset(offset)) }
-    public func monospacedDigit() -> some View { texts(.monospacedDigit) }
-    public func monospaced(_ isActive: Bool = true) -> some View { texts(.design(isActive ? .monospaced : .default)) }
+    nonisolated public func italic(_ isActive: Bool = true) -> some View { texts(.italic(isActive)) }
+    nonisolated public func underline(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.underline(isActive)) }
+    nonisolated public func strikethrough(_ isActive: Bool = true, pattern: Text.LineStyle.Pattern = .solid, color: Color? = nil) -> some View { texts(.strikethrough(isActive)) }
+    nonisolated public func kerning(_ kerning: CGFloat) -> some View { texts(.kerning(kerning)) }
+    nonisolated public func tracking(_ tracking: CGFloat) -> some View { texts(.kerning(tracking)) }
+    nonisolated public func baselineOffset(_ offset: CGFloat) -> some View { texts(.baselineOffset(offset)) }
+    nonisolated public func monospacedDigit() -> some View { texts(.monospacedDigit) }
+    nonisolated public func monospaced(_ isActive: Bool = true) -> some View { texts(.design(isActive ? .monospaced : .default)) }
 }
 private struct OrphanKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var avoidsOrphans: Bool { get { self[OrphanKey.self] } set { self[OrphanKey.self] = newValue } } }
 extension Text: PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node {
         let transition = ContentTransitionState()
+        var links: [Interaction] = []
         return LeafNode(context) { node, view in
             let item = TextItem(id: node.host.itemID(node.id, 0), text: (view as! Text).resolve(in: node.env), engine: node.host.textEngine)
             item.placeholder = node.env.placeholder
+            let env = node.env, urls = item.text.links.map(\.url)
+            // Touches in progress hold on to these, so they stay the same.
+            while links.count < urls.count { links.append(Interaction()) }
+            links.removeLast(links.count - urls.count)
+            for (link, url) in zip(links, urls) {
+                link.isEnabled = env.isEnabled
+                link.onTap = { env.openURL(url) }
+            }
+            item.links = links
             let kind = node.env.contentTransition.kind
             if kind != .identity {
                 transition.update(kind)
@@ -178,6 +191,8 @@ final class TextItem: LayoutItem {
     var split: ((TextItem, CGRect) -> RenderNode?)?
     /// Draws a block for each line instead.
     var placeholder: Paint?
+    /// What the links in the text do, in their order.
+    var links: [Interaction] = []
     private var metrics: [ProposedViewSize: TextMetrics] = [:]
     init(id: Int, text: ResolvedText, engine: any TextEngine) {
         (self.text, self.engine) = (text, engine)
@@ -219,7 +234,26 @@ final class TextItem: LayoutItem {
         return nil
     }
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        [placeholder.map { blocks($0, in: rect, proposal) } ?? split?(self, rect) ?? RenderNode(id: id, frame: rect, content: .text(text))]
+        if let placeholder { return [blocks(placeholder, in: rect, proposal)] }
+        var node = split?(self, rect) ?? RenderNode(id: id, frame: rect, content: .text(text)), number = 20
+        func extra(_ frame: CGRect, _ content: RenderContent = .group) -> RenderNode { number += 1; return RenderNode(id: -id - (number << 41), frame: frame, content: content) }
+        for (link, interaction) in zip(text.links, links) {
+            let boxes = engine.selectionRects(text, width: rect.width, link.range)
+            guard let box = boxes.dropFirst().reduce(boxes.first, { $0?.union($1) }) else { continue }
+            // A link over several lines has a box in each.
+            for part in boxes.count > 1 ? boxes : [box] {
+                var area = extra(part)
+                area.interaction = interaction
+                area.contentShape = Path(CGRect(origin: .zero, size: part.size))
+                node.children.append(area)
+            }
+        }
+        let backs = text.backgrounds.flatMap { back in engine.selectionRects(text, width: rect.width, back.range).map { extra($0, .shape(Path(CGRect(origin: .zero, size: $0.size)), back.paint, ShapeDrawing())) } }
+        guard !backs.isEmpty else { return [node] }
+        var whole = extra(rect)
+        node.frame.origin = .zero
+        whole.children = backs + [node]
+        return [whole]
     }
 }
 
@@ -232,10 +266,10 @@ extension EnvironmentValues {
     public var textCase: Text.Case? { get { self[TextCaseKey.self] } set { self[TextCaseKey.self] = newValue } }
 }
 extension View {
-    public func fontWeight(_ weight: Font.Weight?) -> some View { environment(\.fontWeight, weight) }
-    public func bold(_ isActive: Bool = true) -> some View { environment(\.fontWeight, isActive ? .bold : nil) }
-    public func fontDesign(_ design: Font.Design?) -> some View { environment(\.fontDesign, design) }
-    public func textCase(_ textCase: Text.Case?) -> some View { environment(\.textCase, textCase) }
+    nonisolated public func fontWeight(_ weight: Font.Weight?) -> some View { environment(\.fontWeight, weight) }
+    nonisolated public func bold(_ isActive: Bool = true) -> some View { environment(\.fontWeight, isActive ? .bold : nil) }
+    nonisolated public func fontDesign(_ design: Font.Design?) -> some View { environment(\.fontDesign, design) }
+    nonisolated public func textCase(_ textCase: Text.Case?) -> some View { environment(\.textCase, textCase) }
 }
 
 // MARK: - Text engine boundary
@@ -250,6 +284,10 @@ extension View {
         public var image: InlineImage?
         /// Read out instead of the string.
         var spoken: String?
+        /// Opens on a tap.
+        var link: URL?
+        /// Drawn behind the run, as high as its line.
+        var background: Paint?
         public init(string: String, font: ResolvedFont, paint: Paint) { (self.string, self.font, self.paint) = (string, font, paint) }
     }
     public struct InlineImage: Hashable, Sendable {
@@ -273,6 +311,20 @@ extension View {
     /// Keeps a single word from ending up alone on the last line, as alerts do.
     public var avoidsOrphans = false
     public var string: String { runs.map(\.string).joined() }
+    /// The places of what runs side by side share, counted in UTF-16 units.
+    private func stretches<T: Equatable>(_ key: (Run) -> T?) -> [(T, Range<Int>)] {
+        var result: [(T, Range<Int>)] = [], at = 0
+        for run in runs {
+            let end = at + run.string.utf16.count
+            if let value = key(run) {
+                if let last = result.last, last.0 == value, last.1.upperBound == at { result[result.count - 1].1 = last.1.lowerBound..<end } else { result.append((value, at..<end)) }
+            }
+            at = end
+        }
+        return result
+    }
+    var links: [(url: URL, range: Range<Int>)] { stretches(\.link).map { (url: $0.0, range: $0.1) } }
+    var backgrounds: [(paint: Paint, range: Range<Int>)] { stretches(\.background).map { (paint: $0.0, range: $0.1) } }
     /// Without the characters that stand for images.
     public var spoken: String {
         if runs.contains(where: { $0.spoken != nil }) { return runs.map { $0.spoken ?? ($0.image == nil ? $0.string : "") }.joined() }

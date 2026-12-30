@@ -90,7 +90,7 @@ public typealias DefaultButtonStyle = BorderlessButtonStyle
 public enum ControlSize: Hashable, CaseIterable, Sendable { case mini, small, regular, large, extraLarge }
 private struct ControlSizeKey: EnvironmentKey { static var defaultValue: ControlSize { .regular } }
 extension EnvironmentValues { public var controlSize: ControlSize { get { self[ControlSizeKey.self] } set { self[ControlSizeKey.self] = newValue } } }
-extension View { public func controlSize(_ size: ControlSize) -> some View { environment(\.controlSize, size) } }
+extension View { nonisolated public func controlSize(_ size: ControlSize) -> some View { environment(\.controlSize, size) } }
 
 public struct ButtonBorderShape: Equatable, Sendable {
     enum Kind: Equatable { case automatic, capsule, circle, rounded(CGFloat?) }
@@ -111,7 +111,7 @@ extension ButtonBorderShape: InsettableShape {
 }
 private struct BorderShapeKey: EnvironmentKey { static var defaultValue: ButtonBorderShape { .automatic } }
 extension EnvironmentValues { public var buttonBorderShape: ButtonBorderShape { get { self[BorderShapeKey.self] } set { self[BorderShapeKey.self] = newValue } } }
-extension View { public func buttonBorderShape(_ shape: ButtonBorderShape) -> some View { environment(\.buttonBorderShape, shape) } }
+extension View { nonisolated public func buttonBorderShape(_ shape: ButtonBorderShape) -> some View { environment(\.buttonBorderShape, shape) } }
 
 struct FilledButtonBody: View {
     let configuration: ButtonStyleConfiguration, isProminent: Bool
