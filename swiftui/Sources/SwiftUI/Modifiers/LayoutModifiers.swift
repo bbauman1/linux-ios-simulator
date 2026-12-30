@@ -288,9 +288,8 @@ final class IgnoresSafeAreaItem: UnaryItem {
         super.init(base, id: id, env: env)
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        // Compare the space on offer, not the child's size, with the safe area.
-        let offered = p.replacingUnspecifiedDimensions(by: rect.size)
-        let space = CGRect(x: rect.midX - offered.width / 2, y: rect.midY - offered.height / 2, width: offered.width, height: offered.height)
+        // Measured on iOS 18.0 and 27.2: the view is first placed as if it respected the safe area. Where it then reaches an edge of
+        // that, it gets the room beyond too, from which it is laid out again.
         var edges = edges, outer = context
         // The bottom edge belongs to the keyboard while there is one. Ignoring only that stops at the bars again.
         if !regions.contains(.keyboard), context.withoutKeyboard != nil { edges.remove(.bottom) }
@@ -298,7 +297,7 @@ final class IgnoresSafeAreaItem: UnaryItem {
             guard let free = context.withoutKeyboard, edges.contains(.bottom) else { return super.render(in: rect, p, context) }
             (edges, outer.container) = (.bottom, free)
         }
-        let area = outer.extended(space, edges: edges, beyond: context.barArea), offer = ProposedViewSize(area.size), size = base.size(offer)
+        let area = outer.extended(rect, edges: edges, beyond: context.barArea), offer = ProposedViewSize(area.size), size = base.size(offer)
         var inner = context
         inner.safeArea = context.safeArea.union(area.offsetBy(dx: context.origin.x, dy: context.origin.y))
         inner.barArea = context.barArea

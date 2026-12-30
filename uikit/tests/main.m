@@ -1396,6 +1396,10 @@ static void CaptureSwipe(CGPoint a, CGPoint b) {
 @implementation PlainShape
 - (CGRect)lineFragmentRectForProposedRect:(CGRect)r atIndex:(NSUInteger)i writingDirection:(NSWritingDirection)d remainingRect:(CGRect *)rest { return [super lineFragmentRectForProposedRect:r atIndex:i writingDirection:d remainingRect:rest]; }
 @end
+@interface MovedLines : NSTextContainer @end
+@implementation MovedLines
+- (CGRect)lineFragmentRectForProposedRect:(CGRect)r atIndex:(NSUInteger)i writingDirection:(NSWritingDirection)d remainingRect:(CGRect *)rest { return CGRectOffset([super lineFragmentRectForProposedRect:r atIndex:i writingDirection:d remainingRect:rest], -5, 0); }
+@end
 static NSArray<NSString *> *LinesOf(NSLayoutManager *l) {
   NSMutableArray *a = [NSMutableArray new];
   [l enumerateLineFragmentsForGlyphRange:NSMakeRange(0, l.numberOfGlyphs) usingBlock:^(CGRect f, CGRect u, NSTextContainer *c, NSRange r, BOOL *stop) {
@@ -3656,6 +3660,16 @@ static void TestCollectionMembers(NSString *dir) {
 @implementation NamedThing
 @end
 extern void SIMReadTimeZone(void);
+static void TestMovedCaret(void) {
+  // An empty text has its caret where the container puts its first line.
+  NSTextStorage *t = [NSTextStorage new]; NSLayoutManager *l = [NSLayoutManager new]; [t addLayoutManager:l];
+  MovedLines *c = [[MovedLines alloc] initWithSize:CGSizeMake(200, 1000)]; [l addTextContainer:c];
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(0, 0, 200, 40) textContainer:c];
+  v.textContainerInset = UIEdgeInsetsZero;
+  CGFloat empty = [v caretRectForPosition:v.beginningOfDocument].origin.x;
+  v.text = @"a";
+  CHECK(empty == 0 && [v caretRectForPosition:v.beginningOfDocument].origin.x == 0);
+}
 static void TestTimeZone(void) {
   const char *was = getenv("TZ");
   NSString *before = was ? @(was) : nil;
@@ -6735,6 +6749,7 @@ int main(int argc, char **argv) {
     TestPlaceholders(dir);
     TestTextItems(dir);
     TestTimeZone();
+    TestMovedCaret();
     TestDrawingState();
     TestSeparators(dir);
     TestDocuments();

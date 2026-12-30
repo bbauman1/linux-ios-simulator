@@ -647,7 +647,8 @@ struct SrContext : SrObject {
         p.setColor4f(c);
         p.setAntiAlias(st.aa);
         set_blend(p, st.blend);
-        p.setImageFilter(shadow());
+        // A clear colour has no shadow. With a mode such as copy, an empty one would clear everything around the shape.
+        if (c.fA > 0) p.setImageFilter(shadow());
         if (stroke) {
             configure_stroke(p, st.width, st.cap, st.join, st.miter);
             p.setPathEffect(dash_effect(st.dash.data(), (int)st.dash.size(), st.dash_phase));
@@ -657,6 +658,7 @@ struct SrContext : SrObject {
     SkPaint image_paint() {
         SkPaint p = paint();
         p.setColor4f({0, 0, 0, (float)s().alpha});
+        p.setImageFilter(shadow());
         return p;
     }
     bool plain() { return s().blend == SR_BLEND_NORMAL && s().shadow.fA <= 0; }
