@@ -155,6 +155,14 @@
    "title": "Run more open source map and location apps",
    "body": "Names and fixes that unedited open source map and location apps needed. PizzaShop, Fitness and Shuttle Tracker build from their own source with these changes and open.\n\n**A bug found on the way:** a running UIViewPropertyAnimator is kept alive now. Before, an animation stopped halfway if the app didn't hold on to its animator.\n\n**Swift and the source rewriter**\n- `override weak var`, and `override` of `responds(to:)` and `forwardingTarget(for:)`, which decide what UIKit asks a delegate\n- structs with private properties that have a value get their second memberwise init\n- `UIView.animate` with a SwiftUI animation, `Date.ComponentsFormatStyle`\n\n**Frameworks**\n- Vision's Swift requests, SceneKit scenes inside a Metal pass, scenes in ARSCNView, StoreKit product pages (a placeholder page), NSMetadataQuery, String transforms, beacon constraints, units by locale and use\n- MapKit's C-style rectangle and point functions, subclasses of MKMultiPoint, camera keyframes\n- several SwiftUI and UIKit names\n\n**Building:** `run` starts the app and not its App Clip.\n\n**Checked** on e406c71a, built from scratch: bridge tests answers, privates, weak, recognizers, services, objc, names, member-names; 120 of 120 MapKitTests; FoundationAdditions 191, CoreFoundation 127, App Intents 20; simbuild's NeedsRewriter, ObjCApp, Nib and BuildGraph tests. Newer commits of main were merged after that and are tested by the merge queue. The three apps were built and played on an earlier commit of this branch. The Vision requests, metadata query, beacon constraint and product page have no tests of their own yet.",
    "since": 1798666043.3576055
+  },
+  {
+   "pr": 1000023,
+   "branch": "viewer/shortcuts",
+   "sha": "d13b9ecbf67075e4a59070a84df087fec341ff29",
+   "title": "Run an app's shortcuts from the command line",
+   "body": "`tapsim shortcuts` lists what an app offers to Shortcuts and Siri, with the phrases and what each needs. `tapsim shortcut name=\"Add a note\" values='{\"text\":\"milk\"}'` runs one, by its name, title or a phrase, says what it answers and returns, and shows the new screen. Agents get both as tools too. A missing value or a wrong name is explained, with what there is to choose from.\n\nThe work is done in AppIntents (PR 426). This adds the two requests to the link between app and server. Tried with a small SwiftUI app whose intent waits a second and changes the screen, and with the tests' stand-in app.",
+   "since": 1798666262.9973636
   }
  ],
  "refused": {
@@ -164,8 +172,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798666248.112746,
-  "beat": 1798666248.1127462
+  "since": 1798666264.7720702,
+  "beat": 1798666264.7720704
  },
  "limit": 8,
  "runs": [
@@ -425,7 +433,7 @@
   508,
   1000008
  ],
- "last": 1000022,
+ "last": 1000023,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
