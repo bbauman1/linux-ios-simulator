@@ -14,6 +14,9 @@ final class Told: NSObject, AVAudioRecorderDelegate { var whole: [Bool] = []; fu
     let ear = Ear(), spoken = Ear.file("spoken.wav", 1000, 3, rate: 48000), folder = URL(fileURLWithPath: NSTemporaryDirectory())
     setenv("SIM_MICROPHONE", spoken.path, 1)
     let session = AVAudioSession.sharedInstance(); same(session.recordPermission, .undetermined, "not asked yet"); same(session.currentRoute.inputs.count, 0, "nothing listens")
+    nonisolated(unsafe) var seen: [String] = []; let watches = [session.observe(\.category, options: [.new, .old]) { _, c in seen.append("\(c.oldValue!.rawValue) \(c.newValue!.rawValue)") }, session.observe(\.outputVolume, options: [.initial, .new]) { _, c in seen.append("volume \(c.newValue!)") }, session.observe(\.currentRoute) { s, _ in seen.append("inputs \(s.currentRoute.inputs.count)") }]
+    try session.setCategory(.playback); try session.setCategory(.playback, mode: .moviePlayback); try session.setCategory(.record); for w in watches { w.invalidate() }; try session.setCategory(.soloAmbient)
+    same(seen, ["volume 0.5", "AVAudioSessionCategorySoloAmbient AVAudioSessionCategoryPlayback", "AVAudioSessionCategoryPlayback AVAudioSessionCategoryRecord", "inputs 1"], "what watchers of the session hear"); same(AVSpeechSynthesisVoice(language: "en-US")?.gender, .female, "the voice's gender")
     try session.setCategory(.playAndRecord); same(session.currentRoute.inputs.first?.portType, .builtInMic, "the microphone"); check(session.isInputAvailable && session.inputNumberOfChannels == 1, "there is one")
     same(await AVAudioApplication.requestRecordPermission(), true, "allowed"); same(session.recordPermission, .granted, "kept"); same(AVAudioApplication.shared.recordPermission, .granted, "for both")
 
