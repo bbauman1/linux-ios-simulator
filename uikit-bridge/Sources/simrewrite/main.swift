@@ -657,6 +657,15 @@ final class Rewriter: SyntaxVisitor {
                 let at = range(c).lowerBound; edits.append((at..<at, "_simNumber"))
             }
         }
+        // NSValue's: `userInfo[key].map { $0 as AnyObject }?.cgRectValue`
+        if ["cgRectValue", "cgPointValue", "cgSizeValue"].contains(name) {
+            let chained = base.as(OptionalChainingExprSyntax.self)?.expression ?? base, isOptional = base.is(OptionalChainingExprSyntax.self)
+            let tuple = chained.as(TupleExprSyntax.self), closure = chained.as(FunctionCallExprSyntax.self)?.trailingClosure
+            if objects.contains(chained.trimmedDescription) || tuple?.elements.count == 1 && tuple!.elements.first!.trimmedDescription.hasSuffix(" AnyObject")
+                || closure?.statements.last?.trimmedDescription.hasSuffix(" as AnyObject") == true {
+                let all = range(base); edits.append((all.lowerBound..<all.lowerBound, "_simValue(")); edits.append((range(chained).upperBound..<all.upperBound, isOptional ? ")?" : ")!"))
+            }
+        }
         // Any method can be called on an AnyObject. These are NSString's.
         if objects.contains(text), let call = n.parent?.as(FunctionCallExprSyntax.self), call.calledExpression.id == n.id,
            let label = Self.textMethods[name], label == call.arguments.first?.label?.text {

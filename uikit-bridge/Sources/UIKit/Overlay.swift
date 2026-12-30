@@ -120,6 +120,17 @@ public func autoreleasepool<Result>(invoking body: () throws -> Result) rethrows
 
 // MARK: Geometry in NSValue
 
+/// Any object has NSValue's members at Apple, so simrewrite puts this around an AnyObject that they are called on.
+public func _simValue(_ object: Any?) -> NSValue? {
+    switch object {
+    case let value as NSValue: value
+    case let rect as CGRect: NSValue(cgRect: rect)
+    case let point as CGPoint: NSValue(cgPoint: point)
+    case let size as CGSize: NSValue(cgSize: size)
+    default: nil
+    }
+}
+
 extension NSValue {
     public convenience init(cgRect: CGRect) { self.init(rect: cgRect) }
     public convenience init(cgPoint: CGPoint) { self.init(point: cgPoint) }
