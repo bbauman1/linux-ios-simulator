@@ -82,24 +82,24 @@ open class SHMediaItem: NSObject, @unchecked Sendable {
 public struct SHMediaItemProperty: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let title = SHMediaItemProperty(rawValue: "title")
-  public static let subtitle = SHMediaItemProperty(rawValue: "subtitle")
-  public static let artist = SHMediaItemProperty(rawValue: "artist")
-  public static let artworkURL = SHMediaItemProperty(rawValue: "artworkURL")
-  public static let videoURL = SHMediaItemProperty(rawValue: "videoURL")
-  public static let genres = SHMediaItemProperty(rawValue: "genres")
-  public static let explicitContent = SHMediaItemProperty(rawValue: "explicitContent")
-  public static let ISRC = SHMediaItemProperty(rawValue: "ISRC")
-  public static let frequencySkewRanges = SHMediaItemProperty(rawValue: "frequencySkewRanges")
-  public static let creationDate = SHMediaItemProperty(rawValue: "creationDate")
-  public static let timeRanges = SHMediaItemProperty(rawValue: "timeRanges")
-  public static let appleMusicURL = SHMediaItemProperty(rawValue: "appleMusicURL")
-  public static let appleMusicID = SHMediaItemProperty(rawValue: "appleMusicID")
-  public static let webURL = SHMediaItemProperty(rawValue: "webURL")
-  public static let shazamID = SHMediaItemProperty(rawValue: "shazamID")
-  public static let matchOffset = SHMediaItemProperty(rawValue: "matchOffset")
-  public static let frequencySkew = SHMediaItemProperty(rawValue: "frequencySkew")
-  public static let confidence = SHMediaItemProperty(rawValue: "confidence")
+  public static let title = SHMediaItemProperty(rawValue: "sh_title")
+  public static let subtitle = SHMediaItemProperty(rawValue: "sh_subtitle")
+  public static let artist = SHMediaItemProperty(rawValue: "sh_artist")
+  public static let artworkURL = SHMediaItemProperty(rawValue: "sh_artworkURL")
+  public static let videoURL = SHMediaItemProperty(rawValue: "sh_videoURL")
+  public static let genres = SHMediaItemProperty(rawValue: "sh_genres")
+  public static let explicitContent = SHMediaItemProperty(rawValue: "sh_explicitContent")
+  public static let ISRC = SHMediaItemProperty(rawValue: "sh_isrc")
+  public static let frequencySkewRanges = SHMediaItemProperty(rawValue: "sh_frequencySkewRanges_Swift")
+  public static let creationDate = SHMediaItemProperty(rawValue: "sh_creationDate")
+  public static let timeRanges = SHMediaItemProperty(rawValue: "sh_timeRanges_Swift")
+  public static let appleMusicURL = SHMediaItemProperty(rawValue: "sh_appleMusicURL")
+  public static let appleMusicID = SHMediaItemProperty(rawValue: "sh_appleMusicID")
+  public static let webURL = SHMediaItemProperty(rawValue: "sh_webURL")
+  public static let shazamID = SHMediaItemProperty(rawValue: "sh_shazamID")
+  public static let matchOffset = SHMediaItemProperty(rawValue: "sh_matchOffset")
+  public static let frequencySkew = SHMediaItemProperty(rawValue: "sh_frequencySkew")
+  public static let confidence = SHMediaItemProperty(rawValue: "sh_confidence")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
 open class SHSignature: NSObject, @unchecked Sendable {
@@ -145,7 +145,7 @@ open class SHMediaLibrary: NSObject, @unchecked Sendable {
 public struct SHError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "SHErrorDomain" }
+  public static var errorDomain: String { "com.apple.ShazamKit" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var matchAttemptFailed: SHError.Code { .matchAttemptFailed }
@@ -171,4 +171,4 @@ extension SHError { public enum Code: Int, Sendable {
   case mediaLibrarySyncFailed
   case internalError
 } }
-public let SHErrorDomain: String = "SHErrorDomain"
+public let SHErrorDomain: String = "com.apple.ShazamKit"

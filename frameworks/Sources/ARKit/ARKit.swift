@@ -538,7 +538,7 @@ open class ObjectTrackingProvider: NSObject, @unchecked Sendable {
   private var _trackingConfiguration: ObjectTrackingProvider.TrackingConfiguration?; open var trackingConfiguration: ObjectTrackingProvider.TrackingConfiguration { get { if let it = _trackingConfiguration { return it }; let it: ObjectTrackingProvider.TrackingConfiguration = ObjectTrackingProvider.TrackingConfiguration(); _trackingConfiguration = it; return it } set { _trackingConfiguration = newValue } }
   open var state: DataProviderState = .initialized
   open var allAnchors: [ObjectAnchor] = []
-  public convenience init(referenceObjects: [ReferenceObject], trackingConfiguration: ObjectTrackingProvider.TrackingConfiguration? = nil) { self.init() }
+  public convenience init(referenceObjects: [ReferenceObject], trackingConfiguration: ObjectTrackingProvider.TrackingConfiguration? = nil) { self.init(); if let trackingConfiguration { self.trackingConfiguration = trackingConfiguration } }
 }
 extension ObjectTrackingProvider { public struct TrackingConfiguration: @unchecked Sendable {
   public var detectionRate: Float = 0
@@ -1181,14 +1181,14 @@ open class ARGeometrySource: NSObject, @unchecked Sendable {
   open var stride: Int = 0
 }
 public enum ARMeshClassification: Int, Sendable {
-  case ceiling
-  case door
-  case floor
-  case none
-  case seat
-  case table
-  case wall
-  case window
+  case ceiling = 3
+  case door = 7
+  case floor = 2
+  case none = 0
+  case seat = 5
+  case table = 4
+  case wall = 1
+  case window = 6
 }
 open class ARGeometryElement: NSObject, @unchecked Sendable {
   private var _buffer: (any MTLBuffer)?; open var buffer: any MTLBuffer { get { _buffer ?? _missing() } set { _buffer = newValue } }
@@ -1484,7 +1484,7 @@ open class ARWorldMap: NSObject, @unchecked Sendable {
 public struct ARError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "ARErrorDomain" }
+  public static var errorDomain: String { "com.apple.arkit.error" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var requestFailed: ARError.Code { .requestFailed }
@@ -1530,4 +1530,4 @@ extension ARError { public enum Code: Int, Sendable {
   case highResolutionFrameCaptureFailed
   case highResolutionFrameCaptureInProgress
 } }
-public let ARErrorDomain: String = "ARErrorDomain"
+public let ARErrorDomain: String = "com.apple.arkit.error"

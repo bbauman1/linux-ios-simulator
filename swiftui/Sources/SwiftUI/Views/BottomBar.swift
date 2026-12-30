@@ -8,6 +8,7 @@ struct BottomBar: View {
     @Environment(\.tintColor) private var tintColor
     @Environment(\.tabBarEdge) private var tabBarEdge
     @Environment(\.editing) private var editing
+    @Environment(\.isWideWindow) private var isWide
     var body: some View {
         let content = bar.get(), entries = Array(content.items.filter { $0.placement.side == .bottom }.enumerated())
         if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
@@ -19,7 +20,7 @@ struct BottomBar: View {
                 if usesGlass { glass(children) } else { plain(children, content) }
             }
             .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
-            .environment(\.barButtonSize, 48)
+            .environment(\.barButtonSize, isWide ? 44 : 48)
             .environment(\.leavesGlassToBar, usesGlass)
             .imageScale(.large)
             .transformEnvironment(\.tint) { if usesGlass { $0 = AnyShapeStyle(Color.primary) } }
@@ -46,18 +47,20 @@ struct BottomBar: View {
         // The glass has its own pace, whatever the app's animation is.
         .transaction { if $0.animation != nil { $0.animation = .spring(duration: 0.35, bounce: 0.1) } }
         .frame(maxWidth: .infinity)
-        .frame(height: 48)
+        .frame(height: isWide ? 44 : 48)
         .padding(.horizontal, tabBarEdge == nil ? 28 : 16)
         // It reaches into the safe area at the bottom, but stays clear of a tab bar. A list ends 10 points above it.
         .padding(.top, tabBarEdge == nil ? 10 : 0)
-        .frame(height: tabBarEdge == nil ? 52 : 56, alignment: .top)
+        .frame(height: isWide ? 54 : tabBarEdge == nil ? 52 : 56, alignment: .top)
     }
-    private func plain(_ children: [ChildView], _ content: BarContent) -> some View {
+    @ViewBuilder private func plain(_ children: [ChildView], _ content: BarContent) -> some View {
         // Texts keep 24 points from the edges and icons 16. Without a spacer, everything is at the leading end.
         let items = children.filter { !$0.traits.splitsBarGlass }
         let first = items.first?.traits.textLeading != nil, last = items.last?.traits.textLeading != nil
-        return HStack(spacing: 0) { ForEach(items, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child.padding(.horizontal, 8) } } }
-            .frame(maxWidth: .infinity, alignment: .leading).frame(height: 44)
+        // On an iPad everything is in the middle, unless spacers push it apart.
+        let hasSpacer = items.contains(where: \.traits.isSpacer)
+        HStack(spacing: 0) { ForEach(items, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child.padding(.horizontal, 8) } } }
+            .frame(maxWidth: .infinity, alignment: isWide && !hasSpacer ? .center : .leading).frame(height: isWide ? 45 : 44)
             .padding(EdgeInsets(top: 5, leading: first ? 16 : 8, bottom: 0, trailing: last ? 16 : 8))
             .modifier(TabBarBackground(edge: title.bottom, style: content.bottomBackground, visibility: content.bottomVisibility, scheme: content.bottomScheme))
     }

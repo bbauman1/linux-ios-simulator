@@ -410,11 +410,11 @@ static UIColor *OffOnGlass(UIColor *tint, UITraitCollection *t) {
   if (rich) _label.attributedText = [self simText:rich.string rich:rich font:_label.font color:color transformer:nil];
   else {
     if (t != _label.text && ![t isEqualToString:_label.text]) _label.text = t;
-    _label.textColor = [self simFaded:color];
+    _label.textColor = _buttonType == UIButtonTypeCustom ? [self simFaded:color] : color;
     if (_shadows) _label.shadowColor = self.currentTitleShadowColor;
   }
   // A system button dims its title while pressed, unless it has a colour for that state.
-  BOOL dim = !_shownMenu && _buttonType != UIButtonTypeCustom && self.highlighted && !_colors[@(UIControlStateHighlighted)];
+  BOOL dim = (_shownMenu ? SIMSystemVersion() < 26 : self.highlighted) && _buttonType != UIButtonTypeCustom && !_colors[@(UIControlStateHighlighted)];
   _label.alpha = dim ? 0.2 : 1;
   if ((t.length || rich.length) && !_label.superview) [self addSubview:_label];
   UIImage *i = self.currentImage, *back = self.currentBackgroundImage;

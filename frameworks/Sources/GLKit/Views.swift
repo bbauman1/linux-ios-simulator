@@ -4,8 +4,8 @@
 
 // There is no OpenGL ES here. The view and its controller keep time and call their delegates, but nothing that is drawn shows.
 
-@MainActor public protocol GLKViewDelegate: AnyObject { func glkView(_ view: GLKView, drawIn rect: CGRect) }
-@MainActor open class GLKView: UIView {
+@preconcurrency @MainActor public protocol GLKViewDelegate: AnyObject { func glkView(_ view: GLKView, drawIn rect: CGRect) }
+@preconcurrency @MainActor open class GLKView: UIView {
   open weak var delegate: (any GLKViewDelegate)?
   open var enableSetNeedsDisplay = true
   open var drawableWidth: Int { Int(bounds.width * contentScaleFactor) }
@@ -15,9 +15,9 @@
   open func deleteDrawable() {}
   open func display() { if let delegate { delegate.glkView(self, drawIn: bounds) } else { draw(bounds) } }
 }
-@MainActor public protocol GLKViewControllerDelegate: AnyObject { func glkViewControllerUpdate(_ controller: GLKViewController); func glkViewController(_ controller: GLKViewController, willPause pause: Bool) }
+@preconcurrency @MainActor public protocol GLKViewControllerDelegate: AnyObject { func glkViewControllerUpdate(_ controller: GLKViewController); func glkViewController(_ controller: GLKViewController, willPause pause: Bool) }
 extension GLKViewControllerDelegate { public func glkViewController(_ controller: GLKViewController, willPause pause: Bool) {} }
-@MainActor open class GLKViewController: UIViewController, GLKViewDelegate {
+@preconcurrency @MainActor open class GLKViewController: UIViewController, GLKViewDelegate {
   open weak var delegate: (any GLKViewControllerDelegate)?
   open var preferredFramesPerSecond = 30 { didSet { link?.preferredFramesPerSecond = preferredFramesPerSecond } }
   open var framesPerSecond: Int { preferredFramesPerSecond }
