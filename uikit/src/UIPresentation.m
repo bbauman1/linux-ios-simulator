@@ -729,6 +729,32 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   }
 }
 
+// Whether a sheet is a card in the middle of the window.
+static BOOL IsCard(UIViewController *vc, UIModalPresentationStyle s, UIWindow *w) {
+  return s == UIModalPresentationPageSheet && SIMIsPad() && !(Glass() && vc.modalPresentationStyle == UIModalPresentationPageSheet && vc.preferredContentSize.height <= 0 && w.bounds.size.width <= kGlassPage);
+}
+extern BOOL SIMAppearsQuietly;
+/// Before the window gets another size: a page behind a sheet of iOS 18 is not shrunk while its frame changes.
+void SIMUnshrink(UIViewController *below) { for (SIMPresentation *p = below.simPresentation; p; p = p.shown.simPresentation) if (p.sheet) [p shrink:0]; }
+void SIMAdaptPresentations(UIViewController *below) {
+  SIMPresentation *p = below.simPresentation;
+  UIWindow *w = below.viewIfLoaded.window;
+  if (!p || !w || p.busy) return;
+  UIViewController *vc = p.controller.presentedViewController;
+  UIModalPresentationStyle style = vc.modalPresentationStyle == UIModalPresentationCustom ? p.style : Resolve(vc, p.controller, w.traitCollection);
+  if (style == p.style && IsCard(vc, style, w) == p.wide) { SIMAdaptPresentations(p.shown); return; }
+  NSMutableArray<UIViewController *> *all = [NSMutableArray new];
+  for (UIViewController *v = below; v.simPresentation; v = v.simPresentation.shown) [all addObject:v.simPresentation.controller.presentedViewController];
+  SIMAppearsQuietly = YES;
+  BOOL popover = p.popover;
+  [below dismissViewControllerAnimated:NO completion:nil];
+  if (popover) vc.view.alpha = 1;
+  if (Is(vc, [UIAlertController class])) vc.view = nil;  // choices have another look in each form
+  UIViewController *from = below;
+  for (UIViewController *v in all) { [from presentViewController:v animated:NO completion:nil]; from = from.simPresentation.shown ?: v; }
+  SIMAppearsQuietly = NO;
+}
+
 @implementation UIViewController (UIViewControllerPresentation)
 - (UIViewController *)presentedViewController {
   for (UIViewController *v = self; v; v = v.parentViewController) if (v.simPresentation) return v.simPresentation.shown;
@@ -754,7 +780,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   p.below = root; p.controller = c;
   p.style = Resolve(vc, c, w.traitCollection);
   BOOL alert = Is(vc, [UIAlertController class]) && p.style != UIModalPresentationPopover;
-  p.wide = p.style == UIModalPresentationPageSheet && SIMIsPad() && !(Glass() && vc.modalPresentationStyle == UIModalPresentationPageSheet && vc.preferredContentSize.height <= 0 && w.bounds.size.width <= kGlassPage);
+  p.wide = IsCard(vc, p.style, w);
   if (!alert && vc.modalPresentationStyle != UIModalPresentationCustom && p.style != UIModalPresentationPopover && [c.delegate respondsToSelector:@selector(presentationController:viewControllerForAdaptivePresentationStyle:)])
     vc = [c.delegate presentationController:c viewControllerForAdaptivePresentationStyle:p.style] ?: vc;
   p.shown = vc;

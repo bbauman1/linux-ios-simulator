@@ -3,7 +3,8 @@
 #pragma once
 #import <UIKit/UIKit.h>
 NS_ASSUME_NONNULL_BEGIN
-typedef struct { CGFloat width, height, scale; UIEdgeInsets safeArea; } SIMDevice;
+/// `screen` is the whole screen if the app has only part of an iPad's, or zero.
+typedef struct { CGFloat width, height, scale; UIEdgeInsets safeArea; CGSize screen; } SIMDevice;
 UIKIT_EXTERN const SIMDevice SIMDeviceIPhone17, SIMDeviceIPhone16;
 /// Call before launching. Defaults to iPhone 17.
 UIKIT_EXTERN void SIMHostSetDevice(SIMDevice device);

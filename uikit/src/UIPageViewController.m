@@ -29,7 +29,7 @@ UIPageViewControllerOptionsKey const UIPageViewControllerOptionSpineLocationKey 
 }
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b { return [self initWithTransitionStyle:UIPageViewControllerTransitionStylePageCurl navigationOrientation:UIPageViewControllerNavigationOrientationHorizontal options:nil]; }
 - (void)loadView {
-  UIView *v = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIView *v = [[UIView alloc] initWithFrame:SIMWindowBounds()];
   _scroll = [[_UIQueuingScrollView alloc] initWithFrame:v.bounds];
   _scroll.pagingEnabled = YES;
   _scroll.showsHorizontalScrollIndicator = _scroll.showsVerticalScrollIndicator = NO;
