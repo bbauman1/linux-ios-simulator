@@ -66,6 +66,33 @@ func scene(_ c: CGContext, _ t: CGAffineTransform = .identity) {
     }
     let words = VNDetectTextRectanglesRequest(); words.reportCharacterBoxes = true; try VNImageRequestHandler(cgImage: text).perform([words]); let found = words.results!
     same(found.count, 3, "lines of text"); if found.count == 3 { check(found[0].boundingBox.minY > found[1].boundingBox.minY, "from the top"); check(abs(found[2].boundingBox.minX - 0.077) < 0.02, "left \(found[2].boundingBox)"); same(found[2].characterBoxes!.count, 8, "characters of Thank you") }
+    // Faces: a drawn one at (200, 200), as it is, leaning by 15 degrees to the left, and lying on its side for Core Image
+    func portrait(_ turn: Double) -> CGImage {
+      picture(400, 400, ground: 0.7) { c in
+        c.translateBy(x: 200, y: 200); c.rotate(by: turn); c.translateBy(x: -200, y: -200)
+        func oval(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat, _ r: CGFloat, _ g: CGFloat, _ b: CGFloat) { c.setFillColor(red: r, green: g, blue: b, alpha: 1); c.fillEllipse(in: CGRect(x: x - w / 2, y: y - h / 2, width: w, height: h)) }
+        oval(200, 40, 300, 160, 0.2, 0.25, 0.4); oval(200, 110, 70, 90, 0.75, 0.55, 0.45); oval(200, 225, 170, 220, 0.25, 0.16, 0.1); oval(200, 200, 140, 190, 0.87, 0.67, 0.55)
+        for x: CGFloat in [168, 232] { oval(x, 236, 36, 8, 0.3, 0.2, 0.13); oval(x, 215, 30, 14, 0.97, 0.97, 0.97); oval(x, 215, 13, 13, 0.2, 0.12, 0.08) }
+        oval(200, 178, 26, 14, 0.75, 0.52, 0.42); oval(194, 174, 6, 4, 0.4, 0.2, 0.15); oval(206, 174, 6, 4, 0.4, 0.2, 0.15); oval(200, 145, 56, 16, 0.75, 0.3, 0.3); oval(200, 146, 46, 3, 0.4, 0.1, 0.1)
+      }
+    }
+    func close(_ a: CGPoint, _ x: CGFloat, _ y: CGFloat) -> Bool { let dx: CGFloat = a.x - x, dy: CGFloat = a.y - y; return dx * dx + dy * dy < 100 }
+    let size = CGSize(width: 400, height: 400), face = VNDetectFaceRectanglesRequest(), marks = VNDetectFaceLandmarksRequest(), good = VNDetectFaceCaptureQualityRequest()
+    try VNImageRequestHandler(cgImage: portrait(0)).perform([face, marks, good]); same(face.results!.count, 1, "one face")
+    if let f = face.results!.first, let m = marks.results!.first?.landmarks {
+      check(f.boundingBox.contains(CGPoint(x: 0.5, y: 0.5)) && f.boundingBox.width < 0.5, "its box \(f.boundingBox)"); check(abs(f.roll!.doubleValue) < 0.1, "upright"); check(f.landmarks == nil, "only a box")
+      check(close(m.leftPupil!.pointsInImage(imageSize: size)[0], 168, 215), "left eye"); check(close(m.rightPupil!.pointsInImage(imageSize: size)[0], 232, 215), "right eye"); same(m.allPoints!.pointCount, 76, "points")
+      check((good.results!.first?.faceCaptureQuality ?? 0) > 0.4, "quality")
+      let known = VNDetectFaceLandmarksRequest(); known.inputFaceObservations = [f, VNFaceObservation(boundingBox: CGRect(x: 0, y: 0, width: 0.1, height: 0.1))]
+      try VNImageRequestHandler(cgImage: portrait(0)).perform([known]); same(known.results!.map { $0.landmarks != nil }, [true, false], "faces that the app knows")
+    }
+    let leaning = try await DetectFaceLandmarksRequest().perform(on: portrait(.pi / 12)); same(leaning.count, 1, "a leaning face")
+    if let f = leaning.first { check(abs(f.roll.value - .pi / 12) < 0.08, "leans by \(f.roll)"); same(f.landmarks?.outerLips.points.count, 14, "lips") }
+    let detector = CIDetector(ofType: CIDetectorTypeFace, context: nil, options: [CIDetectorAccuracy: CIDetectorAccuracyHigh])!
+    let lying = detector.features(in: CIImage(cgImage: portrait(.pi / 2)), options: [CIDetectorImageOrientation: 6]) as! [CIFaceFeature]; same(lying.count, 1, "a face on its side")
+    if let f = lying.first { check(close(f.leftEyePosition, 185, 168), "its eye \(f.leftEyePosition)"); check(abs(f.faceAngle - 90) < 6, "its angle \(f.faceAngle)") }
+    let nobody = VNDetectFaceRectanglesRequest(); try VNImageRequestHandler(cgImage: text).perform([nobody]); same(nobody.results!.count, 0, "no face in a letter")
+
     // Reading them, if Tesseract is installed
     let reads = VNRecognizeTextRequest(); try VNImageRequestHandler(cgImage: text).perform([reads]); let readLines = reads.results ?? []
     if !readLines.isEmpty {
