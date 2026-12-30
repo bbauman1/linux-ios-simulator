@@ -11,6 +11,7 @@ public struct SymbolEffectConfiguration: Hashable, Sendable {
     public var style: Style?
     public var reverses: Bool?
     public var hidesInactive: Bool?
+    public var isMagic: Bool?
     init(_ kind: Kind) { self.kind = kind }
     func with<Value>(_ path: WritableKeyPath<Self, Value?>, _ value: Value) -> Self { var copy = self; copy[keyPath: path] = value; return copy }
 }
@@ -120,6 +121,12 @@ public struct ReplaceSymbolEffect: SymbolEffect, ContentTransitionSymbolEffect, 
     public var offUp: Self { Self(configuration: configuration.with(\.style, .offUp)) }
     public var byLayer: Self { Self(configuration: configuration.with(\.layers, .byLayer)) }
     public var wholeSymbol: Self { Self(configuration: configuration.with(\.layers, .wholeSymbol)) }
+    /// Keeps what two symbols have in common, such as the bell of `bell` and `bell.slash`, and changes only the rest.
+    public struct MagicReplace: SymbolEffect, ContentTransitionSymbolEffect, Hashable, Sendable {
+        public private(set) var configuration: SymbolEffectConfiguration
+    }
+    /// Where the two have nothing in common, `fallback` plays.
+    public func magic(fallback: ReplaceSymbolEffect) -> MagicReplace { MagicReplace(configuration: fallback.configuration.with(\.isMagic, true)) }
 }
 extension SymbolEffect where Self == ReplaceSymbolEffect { public static var replace: ReplaceSymbolEffect { ReplaceSymbolEffect() } }
 

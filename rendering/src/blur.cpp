@@ -864,13 +864,15 @@ private:
         *result = out;
         return true;
     }
+    // Whether every row is the same all along, but for rounding.
     static bool even_rows(const SkImage &mask) {
         SkPixmap p;
         if (!mask.peekPixels(&p) || p.info().bytesPerPixel() > 4) return false;
         const size_t one = p.info().bytesPerPixel(), n = p.width() * one;
         for (int y = 0; y < p.height(); y++) {
             const char *row = (const char *)p.addr(0, y);
-            if (n > one && std::memcmp(row, row + one, n - one)) return false;
+            if (n == one || !std::memcmp(row, row + one, n - one)) continue;
+            for (size_t i = one; i < n; i++) if (std::abs((uint8_t)row[i] - (uint8_t)row[i % one]) > 1) return false;
         }
         return true;
     }

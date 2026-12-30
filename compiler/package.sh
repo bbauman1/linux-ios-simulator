@@ -73,6 +73,9 @@ for t in clang ld.lld; do command -v "$t" > /dev/null || missing+=" $t"; done
 echo "ready: $root/bin/swiftc"
 W
 chmod +x "$P"/bin/* "$P/setup.sh"
+# The compiler's own build leaves RegexBuilder out.
+"$here/build-regexbuilder.sh" "$SOURCES/swift-projects/swift-experimental-string-processing" "$P/bin/swiftc" "$L/linux" "$P/gnustep/lib"
+rp '$ORIGIN:$ORIGIN/../../../../gnustep/lib' "$L/linux/libswiftRegexBuilder.so"
 mkdir -p "$P/overlay/lib"; cp -r "$ESSENTIALS/essentials" "$P/overlay/"
 for l in FoundationEssentials FoundationInternationalization; do cp "$ESSENTIALS/lib/libswift$l.so" "$P/overlay/lib/"; done
 cp "$ESSENTIALS/lib/lib_FoundationICU.so" "$P/overlay/lib/"
@@ -91,7 +94,7 @@ for x in GNUstep-base:$SOURCES/gnustep-src/libs-base/COPYING.LIB GNUstep-corebas
   LLVM:$SOURCES/swift-projects/llvm-project/LICENSE.TXT libdispatch:$SOURCES/swift-projects/swift-corelibs-libdispatch/LICENSE \
   BlocksRuntime:$SOURCES/swift-projects/swift-corelibs-blocksruntime/LICENSE swift-syntax:$SOURCES/swift-projects/swift-syntax/LICENSE.txt \
   swift-collections:$SOURCES/swift-projects/swift-collections/LICENSE.txt \
-  swift-foundation:$SOURCES/swift-projects/swift-foundation/LICENSE.md; do
+  swift-foundation:$SOURCES/swift-projects/swift-foundation/LICENSE.md swift-experimental-string-processing:$SOURCES/swift-projects/swift-experimental-string-processing/LICENSE.txt; do
   # Core Base is only there on machines that still build it; nothing in the package comes from it then.
   case $x in GNUstep-corebase:*) [ -e "${x#*:}" ] || continue;; esac
   cp "${x#*:}" "$P/licenses/LICENSE-${x%%:*}.txt"; done

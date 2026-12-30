@@ -71,6 +71,16 @@ extension View {
         let view = S.self == EmptyView.self ? nil : AnyView(suggestions())
         return transformPreference(BarKey.self) { $0.suggestions = $0.suggestions ?? view }
     }
+    /// The older form, with the suggestions in the same call.
+    nonisolated public func searchable<S: View>(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil, @ViewBuilder suggestions: () -> S) -> some View {
+        searchable(text: text, placement: placement, prompt: prompt).searchSuggestions(suggestions)
+    }
+    nonisolated public func searchable<S: View>(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey, @ViewBuilder suggestions: () -> S) -> some View {
+        searchable(text: text, placement: placement, prompt: prompt).searchSuggestions(suggestions)
+    }
+    @_disfavoredOverload nonisolated public func searchable<V: View, S: StringProtocol>(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: S, @ViewBuilder suggestions: () -> V) -> some View {
+        searchable(text: text, placement: placement, prompt: prompt).searchSuggestions(suggestions)
+    }
     /// The text that a suggestion puts into the search field.
     nonisolated public func searchCompletion(_ completion: String) -> some View { modifier(SearchCompletion(text: completion)) }
     nonisolated public func searchFocused(_ binding: FocusState<Bool>.Binding) -> some View { modifier(SearchFocus(isFocused: { binding.wrappedValue }, set: { binding.wrappedValue = $0 })) }

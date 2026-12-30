@@ -182,7 +182,7 @@ static SimSymbolMatch from_file(const File *file, double point_size, int w, SimS
     int s = scale >= 1 && scale <= 3 ? scale - 1 : 1;
     const Outline *g = (const Outline *)((const char *)file + file->variants[9 * s + w].outline);
     double k = point_size / 100, margin = MARGIN * kScale[s + 1] * point_size;
-    SimSymbol symbol = {.match = SIM_SYMBOL_MATCH, .layer_count = 1, .nonzero = true, .impl.steps_on = ALL_ON};
+    SimSymbol symbol = {.match = SIM_SYMBOL_MATCH, .layer_count = 1, .nonzero = true, .impl.steps_on = ALL_ON, .impl.fill = -1, .impl.size = point_size};
     symbol.width = file->variants[9 * s + w].width * UNIT * k;
     symbol.height = (g->bottom - g->top) * UNIT * k + 2 * margin;
     symbol.baseline = g->bottom * UNIT * k + margin;
@@ -201,7 +201,7 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
         const File *file = file_at(name);
         if (file) return from_file(file, point_size, w, scale, out);
     }
-    SimSymbol symbol = {.impl.steps_on = ALL_ON, .impl.fill = -1};
+    SimSymbol symbol = {.impl.steps_on = ALL_ON, .impl.fill = -1, .impl.size = point_size};
     const Entry *entry = resolve(name ? name : "", name ? strlen(name) : 0, &symbol.impl.enclosure, &symbol.match);
     symbol.impl.swapped = !(symbol.impl.enclosure & 7) && entry->flags >> 14 & 1 && ios_version && ios_version < 26;
     symbol.impl.third = symbol.impl.enclosure & 7 ? (symbol.impl.enclosure & ENCLOSE_FILLED) != 0 : entry->flags >> 15;
@@ -520,7 +520,9 @@ static void emit_filled(Pen pen, Polygon *edges, int count, int kind, double val
     emit_polygon(pen, &on);
 }
 
-static void visit(const SimSymbol *symbol, int32_t layer, bool off, SimSymbolVisitor visitor, void *user) {
+// Only the parts of one step, or ANY_STEP.
+#define ANY_STEP -1
+static void visit(const SimSymbol *symbol, int32_t layer, int32_t only, bool screens, bool off, SimSymbolVisitor visitor, void *user) {
     Pen pen = {symbol, visitor, user};
     int32_t shape = symbol->impl.enclosure & 7;
     bool sign = layer == SIM_SYMBOL_BADGE_SIGN;
@@ -552,11 +554,12 @@ static void visit(const SimSymbol *symbol, int32_t layer, bool off, SimSymbolVis
         int step = parts[p].step >= FILL_FROM_TOP ? 0 : parts[p].step;
         bool shown = off == (step > symbol->impl.steps_on), fills = parts[p].step >= FILL_FROM_TOP && symbol->impl.fill >= 0 && !sign && !shape;
         if (fills) shown = true;
+        if (only != ANY_STEP && step != only) shown = false;
         if (sign) {
             shown = shown && (parts[p].layer & PART_SIGN);
             if (shown) find_outside(values, verbs, start, end, &from, &to);
         } else {
-            shown = shown && (layer < 0 ? !(parts[p].layer & PART_SCREEN) : layer == (parts[p].layer & PART_LAYER));
+            shown = shown && (screens || !(parts[p].layer & PART_SCREEN)) && (layer < 0 || layer == (parts[p].layer & PART_LAYER));
         }
         if (fills && shown) {
             int contours = flatten(values, verbs, start, end, edges, 2);
@@ -575,11 +578,58 @@ static void visit(const SimSymbol *symbol, int32_t layer, bool off, SimSymbolVis
 }
 
 void sim_symbol_visit(const SimSymbol *symbol, int32_t layer, SimSymbolVisitor visitor, void *user) {
-    visit(symbol, layer, false, visitor, user);
+    visit(symbol, layer, ANY_STEP, layer >= 0, false, visitor, user);
 }
 
 void sim_symbol_visit_off(const SimSymbol *symbol, int32_t layer, SimSymbolVisitor visitor, void *user) {
-    visit(symbol, layer, true, visitor, user);
+    visit(symbol, layer, ANY_STEP, layer >= 0, true, visitor, user);
+}
+
+// The pieces of a drawing: every pair of a layer and a step. Those of a variable value go in its order, the others from the back
+// to the front.
+static int pieces(const SimSymbol *symbol, bool colored, int32_t layer[], int32_t step[]) {
+    int found = 0;
+    if (symbol->impl.enclosure & 7) {
+        for (int l = 1; l >= 0; l--) { layer[found] = l; step[found++] = 0; }
+        return found;
+    }
+    const Outline *glyph = symbol->impl.glyph;
+    const Part *parts = parts_of(glyph);
+    for (int s = 0; s < FILL_FROM_TOP; s++) {
+        for (int l = symbol->layer_count - 1; l >= 0; l--) {
+            bool here = false;
+            for (int p = 0; p < glyph->part_count; p++) {
+                int of = parts[p].step >= FILL_FROM_TOP ? 0 : parts[p].step;
+                here |= of == s && (parts[p].layer & PART_LAYER) == l && (colored || !(parts[p].layer & PART_SCREEN));
+            }
+            if (here && found < SIM_SYMBOL_MOST_PIECES) { layer[found] = l; step[found++] = s; }
+        }
+        if (s >= symbol->variable_steps || symbol->variable_steps == 100) break;
+    }
+    if (!found) { layer[0] = 0; step[0] = 0; found = 1; }
+    return found;
+}
+
+int32_t sim_symbol_piece_count(const SimSymbol *symbol, bool colored) {
+    int32_t layer[SIM_SYMBOL_MOST_PIECES], step[SIM_SYMBOL_MOST_PIECES];
+    return pieces(symbol, colored, layer, step);
+}
+
+SimSymbolPiece sim_symbol_piece(const SimSymbol *symbol, bool colored, int32_t index) {
+    int32_t layer[SIM_SYMBOL_MOST_PIECES], step[SIM_SYMBOL_MOST_PIECES], count = pieces(symbol, colored, layer, step);
+    if (index < 0 || index >= count) return (SimSymbolPiece){0};
+    return (SimSymbolPiece){.layer = layer[index], .step = step[index]};
+}
+
+enum { WHOLE_PIECE, ON_PART, OFF_PART };
+static void visit_part(const SimSymbol *symbol, bool colored, int32_t index, int part, SimSymbolVisitor visitor, void *user) {
+    SimSymbolPiece piece = sim_symbol_piece(symbol, colored, index);
+    SimSymbol whole = *symbol;
+    if (part == WHOLE_PIECE) { whole.impl.steps_on = ALL_ON; whole.impl.fill = -1; }
+    visit(&whole, piece.layer, piece.step, colored, part == OFF_PART, visitor, user);
+}
+void sim_symbol_visit_piece(const SimSymbol *symbol, bool colored, int32_t index, SimSymbolVisitor visitor, void *user) {
+    visit_part(symbol, colored, index, WHOLE_PIECE, visitor, user);
 }
 
 const char *sim_symbol_name_at(int32_t index) {
@@ -590,4 +640,405 @@ const char *sim_symbol_name_at(int32_t index) {
     while (hidden_end < count && names()[entries()[hidden_end].name] == '=') hidden_end++;
     uint32_t i = (uint32_t)index < hidden_start ? (uint32_t)index : (uint32_t)index + (hidden_end - hidden_start);
     return i < count ? names() + entries()[i].name : NULL;
+}
+
+// Lines that are drawn or taken away. A piece becomes polygons in points.
+typedef struct { Polygon at[3]; int count; Point last; } Shape;
+
+static void collect(void *user, int32_t element, const SimSymbolPoint *p) {
+    Shape *shape = user;
+    if (element == 0) {
+        if (shape->count < 4) shape->count++;
+        if (shape->count < 4) shape->at[shape->count - 1].count = 0;
+    }
+    if (shape->count > 3 || element == 4) return;
+    Polygon *polygon = &shape->at[shape->count - 1];
+    const Point a = shape->last;
+    int degree = element, pieces = degree < 2 ? 1 : 12;
+    for (int k = 1; k <= pieces; k++) {
+        double t = (double)k / pieces, u = 1 - t;
+        Point q = {p[0].x, p[0].y};
+        if (degree == 2) q = (Point){u * u * a.x + 2 * u * t * p[0].x + t * t * p[1].x, u * u * a.y + 2 * u * t * p[0].y + t * t * p[1].y};
+        if (degree == 3) q = (Point){u * u * u * a.x + 3 * u * u * t * p[0].x + 3 * u * t * t * p[1].x + t * t * t * p[2].x,
+                                     u * u * u * a.y + 3 * u * u * t * p[0].y + 3 * u * t * t * p[1].y + t * t * t * p[2].y};
+        add(polygon, q.x, q.y);
+        shape->last = q;
+    }
+}
+
+static double around(const Polygon *p) {
+    double sum = 0;
+    for (int i = 0; i < p->count; i++) sum += hypot(p->at[(i + 1) % p->count].x - p->at[i].x, p->at[(i + 1) % p->count].y - p->at[i].y);
+    return sum;
+}
+
+enum { NOT_A_LINE, OPEN_LINE, BRANCHED, RING };
+#define HALF 64
+typedef struct { Point side[2][HALF + 1]; bool from_middle, branched; } Line;  // both edges of an open line, from its start to its end
+
+// Splits the outline of a stroke at its two ends: where the halves of the outline are closest to each other.
+static bool find_line(const Polygon *p, Line *line) {
+    Point q[2 * HALF];
+    double total = around(p), step = total / (2 * HALF), next = 0, here = 0;
+    int n = 0;
+    if (p->count < 3 || !(total > 0)) return false;
+    for (int i = 0; i < p->count && n < 2 * HALF; i++) {
+        Point a = p->at[i], b = p->at[(i + 1) % p->count];
+        double length = hypot(b.x - a.x, b.y - a.y);
+        for (; n < 2 * HALF && next < here + length; next += step, n++) {
+            double t = (next - here) / length;
+            q[n] = (Point){a.x + t * (b.x - a.x), a.y + t * (b.y - a.y)};
+        }
+        here += length;
+    }
+    while (n < 2 * HALF) q[n++] = p->at[0];
+    double best = INFINITY;
+    int start = 0;
+    for (int k = 0; k < HALF; k++) {
+        double sum = 0;
+        for (int j = 1; j < HALF; j++) {
+            Point a = q[(k + j) % (2 * HALF)], b = q[(k - j + 2 * HALF) % (2 * HALF)];
+            sum += hypot(a.x - b.x, a.y - b.y);
+        }
+        if (sum < best) { best = sum; start = k; }
+    }
+    if (best / HALF > 0.2 * total / 2) return false;
+    Point a = q[start], b = q[start + HALF];
+    double across = hypot(b.x - a.x, b.y - a.y);
+    if (b.x < a.x - 0.01 * across || (b.x < a.x + 0.01 * across && b.y < a.y)) { start += HALF; Point t = a; a = b; b = t; }
+    for (int j = 0; j <= HALF; j++) {
+        line->side[0][j] = q[(start + j) % (2 * HALF)];
+        line->side[1][j] = q[(start - j + 2 * HALF) % (2 * HALF)];
+    }
+    // A stroke is about as wide everywhere. An arrow is not: its edges run apart along the head.
+    double widths[HALF - 1], most = 0;
+    for (int j = 1; j < HALF; j++) {
+        double w = hypot(line->side[0][j].x - line->side[1][j].x, line->side[0][j].y - line->side[1][j].y);
+        int k = j - 1;
+        for (; k > 0 && widths[k - 1] > w; k--) widths[k] = widths[k - 1];
+        widths[k] = w;
+        most = fmax(most, w);
+    }
+    line->branched = most > 3 * widths[HALF / 2];
+    // An arch, as in wifi, is drawn from its middle.
+    Point m = line->side[0][HALF / 2];
+    line->from_middle = fabs(a.y - b.y) < 0.05 * across && fabs(m.y - (a.y + b.y) / 2) > 0.12 * across;
+    return true;
+}
+
+static int kind_of(Shape *shape, Line *line) {
+    if (shape->count == 1) return !find_line(&shape->at[0], line) ? NOT_A_LINE : line->branched ? BRANCHED : OPEN_LINE;
+    if (shape->count != 2) return NOT_A_LINE;
+    double outer = fabs(area(&shape->at[0])), inner = fabs(area(&shape->at[1])), length = (around(&shape->at[0]) + around(&shape->at[1])) / 2;
+    if (inner > outer) { Polygon t = shape->at[0]; shape->at[0] = shape->at[1]; shape->at[1] = t; double x = inner; inner = outer; outer = x; }
+    Point p = shape->at[1].at[0];  // is the inner one inside?
+    bool inside = false;
+    for (int i = 0; i < shape->at[0].count; i++) {
+        Point a = shape->at[0].at[i], b = shape->at[0].at[(i + 1) % shape->at[0].count];
+        if ((a.y > p.y) != (b.y > p.y) && p.x < a.x + (p.y - a.y) / (b.y - a.y) * (b.x - a.x)) inside = !inside;
+    }
+    return inside && length > 0 && (outer - inner) / length < 0.12 * length ? RING : NOT_A_LINE;
+}
+
+typedef struct { const SimSymbolMotion *motion; SimSymbolVisitor visit; void *user; } Mover;
+static void move(void *user, int32_t element, const SimSymbolPoint *p) {
+    static const int counts[5] = {1, 1, 2, 3, 0};
+    const Mover *mover = user;
+    const SimSymbolMotion *m = mover->motion;
+    SimSymbolPoint moved[3];
+    for (int i = 0; i < counts[element]; i++)
+        moved[i] = (SimSymbolPoint){m->a * p[i].x + m->c * p[i].y + m->x, m->b * p[i].x + m->d * p[i].y + m->y};
+    mover->visit(mover->user, element, moved);
+}
+static void move_polygon(Mover *mover, const Polygon *p, bool mirrored, double middle) {
+    for (int i = 0; i < p->count; i++) {
+        SimSymbolPoint q = {mirrored ? 2 * middle - p->at[i].x : p->at[i].x, p->at[i].y};
+        move(mover, i ? 1 : 0, &q);
+    }
+    if (p->count) move(mover, 4, NULL);
+}
+
+static Point along(const Point *side, double at) {
+    int i = at >= HALF ? HALF - 1 : (int)at;
+    return (Point){side[i].x + (at - i) * (side[i + 1].x - side[i].x), side[i].y + (at - i) * (side[i + 1].y - side[i].y)};
+}
+static void stretch_of_line(Mover *mover, const Line *line, double from, double to) {
+    static _Thread_local Polygon out;
+    if (to - from < 0.01) return;
+    out.count = 0;
+    Point a = along(line->side[0], from), b = along(line->side[1], from), c = along(line->side[0], to), d = along(line->side[1], to);
+    add(&out, a.x, a.y);
+    for (int i = (int)floor(from) + 1; i < to; i++) add(&out, line->side[0][i].x, line->side[0][i].y);
+    add(&out, c.x, c.y);
+    Point middle = {(a.x + b.x) / 2, (a.y + b.y) / 2}, end = {(c.x + d.x) / 2, (c.y + d.y) / 2};
+    // Which way the line runs at its ends.
+    Point e = along(line->side[0], fmax(0, to - 2)), f = along(line->side[1], fmax(0, to - 2));
+    Point g = along(line->side[0], fmin(HALF, from + 2)), h = along(line->side[1], fmin(HALF, from + 2));
+    if (to < HALF) add_cap(&out, c, d, (Point){end.x - (e.x + f.x) / 2, end.y - (e.y + f.y) / 2});
+    add(&out, d.x, d.y);
+    for (int i = (int)ceil(to) - 1; i > from; i--) add(&out, line->side[1][i].x, line->side[1][i].y);
+    add(&out, b.x, b.y);
+    if (from > 0) add_cap(&out, b, a, (Point){middle.x - (g.x + h.x) / 2, middle.y - (g.y + h.y) / 2});
+    move_polygon(mover, &out, false, 0);
+}
+
+static double cross(Point a, Point d, Point p) { return fabs((p.x - a.x) * -d.y + (p.y - a.y) * d.x); }
+
+// Draws an arrow that runs from `a` to `b` with its head at the end of what is there. False if it isn't one.
+static bool move_arrow(Mover *mover, const Polygon *p, Point a, Point b, double half, double drawn, bool from_end) {
+    static _Thread_local Polygon out;
+    const double length = hypot(b.x - a.x, b.y - a.y);
+    const Point d = {(b.x - a.x) / length, (b.y - a.y) / length};
+    double low = INFINITY, high = -INFINITY, head = INFINITY, barb = -INFINITY;
+    for (int i = 0; i < p->count; i++) {
+        double at = p->at[i].x * d.x + p->at[i].y * d.y;
+        low = fmin(low, at); high = fmax(high, at);
+        if (cross(a, d, p->at[i]) > 2 * half) { head = fmin(head, at); barb = fmax(barb, at); }
+    }
+    // It gets narrower from its barbs to its tip. The arm of a plus is as narrow as the shaft at once.
+    const double near_tip = barb + (high - barb) * 0.4;
+    double wide = 0;
+    for (int i = 0; i < p->count; i++) {
+        Point s = p->at[i], e = p->at[(i + 1) % p->count];
+        double x = s.x * d.x + s.y * d.y - near_tip, y = e.x * d.x + e.y * d.y - near_tip;
+        if ((x <= 0) != (y <= 0)) wide = fmax(wide, cross(a, d, (Point){s.x + x / (x - y) * (e.x - s.x), s.y + x / (x - y) * (e.y - s.y)}));
+    }
+    if (wide < 1.5 * half || head < low + 2 * half) return false;
+    const double shift = (1 - drawn) * (head - low);
+    out.count = 0;
+    for (int i = 0; i < p->count; i++) {
+        bool tail = p->at[i].x * d.x + p->at[i].y * d.y < low + 2 * half && cross(a, d, p->at[i]) < 2 * half;
+        double by = tail != from_end ? 0 : from_end ? shift : -shift;
+        add(&out, p->at[i].x + by * d.x, p->at[i].y + by * d.y);
+    }
+    move_polygon(mover, &out, false, 0);
+    return true;
+}
+// The point of an edge that is closest to `p`, near sample `about`.
+static double beside(const Point *side, Point p, int about) {
+    double best = INFINITY, at = about;
+    for (int i = about - 14 < 0 ? 0 : about - 14; i < HALF && i < about + 14; i++) {
+        double dx = side[i + 1].x - side[i].x, dy = side[i + 1].y - side[i].y, length = dx * dx + dy * dy;
+        double t = length > 0 ? fmin(1, fmax(0, ((p.x - side[i].x) * dx + (p.y - side[i].y) * dy) / length)) : 0;
+        double away = hypot(side[i].x + t * dx - p.x, side[i].y + t * dy - p.y);
+        if (away < best) { best = away; at = i + t; }
+    }
+    return at;
+}
+
+// Draws an arrow along its shaft, straight or bent. The head travels in front and turns with it. Returns how long the shaft is, and
+// 0 if it isn't an arrow. Without a mover it only measures.
+static double move_along_shaft(Mover *mover, const Line *line, bool reversed, double drawn, bool from_end) {
+    static _Thread_local Polygon out;
+    Point side[2][HALF + 1], middle[HALF + 1];
+    double other[HALF + 1];
+    for (int j = 0; j <= HALF; j++)
+        for (int k = 0; k < 2; k++) side[k][j] = line->side[k][reversed ? HALF - j : j];
+    double wide = 0;
+    int neck = 0;  // the last place before the edges run apart
+    for (int j = 0; j <= HALF; j++) {
+        other[j] = beside(side[1], side[0][j], j ? (int)other[j - 1] + 1 : 0);
+        Point q = along(side[1], other[j]);
+        double w = hypot(q.x - side[0][j].x, q.y - side[0][j].y);
+        middle[j] = (Point){(q.x + side[0][j].x) / 2, (q.y + side[0][j].y) / 2};
+        if (j == HALF / 8) wide = w;
+        if (j > HALF / 8 && w > 1.25 * wide) break;
+        neck = j;
+    }
+    neck--;
+    if (neck < HALF / 4 || neck > HALF - 6) return 0;
+    // The head ends soon after the neck, and sticks out on both sides. Other branched shapes go on.
+    const Point at = middle[neck], before = middle[neck - 2];
+    const double length = hypot(at.x - before.x, at.y - before.y);
+    if (!(length > 0)) return 0;
+    const Point d = {(at.x - before.x) / length, (at.y - before.y) / length};
+    double ahead = 0, out_of[2] = {0, 0};
+    for (int k = 0; k < 2; k++)
+        for (int j = k ? (int)ceil(other[neck]) : neck; j <= HALF; j++) {
+            Point p = {side[k][j].x - at.x, side[k][j].y - at.y};
+            double off = d.x * p.y - d.y * p.x;
+            ahead = fmax(ahead, p.x * d.x + p.y * d.y);
+            out_of[0] = fmax(out_of[0], off); out_of[1] = fmax(out_of[1], -off);
+        }
+    if (ahead > 3.5 * wide || out_of[0] < 1.2 * wide || out_of[1] < 1.2 * wide) return 0;
+
+    double shaft = 0;
+    for (int j = 1; j <= neck; j++) shaft += hypot(middle[j].x - middle[j - 1].x, middle[j].y - middle[j - 1].y);
+    if (!mover) return shaft;
+    out.count = 0;
+    if (from_end) {
+        const double x = (1 - drawn) * neck;
+        const Point a = along(side[0], x), b = along(side[1], beside(side[1], a, (int)other[(int)x])), c = along(middle, x), e = along(middle, fmin(neck, x + 2));
+        for (int j = (int)floor(x) + 1; j <= HALF; j++) add(&out, side[0][j].x, side[0][j].y);
+        for (int j = HALF; j > beside(side[1], a, (int)other[(int)x]); j--) add(&out, side[1][j].x, side[1][j].y);
+        add(&out, b.x, b.y);
+        if (x > 0) add_cap(&out, b, a, (Point){c.x - e.x, c.y - e.y});
+        add(&out, a.x, a.y);
+        move_polygon(mover, &out, false, 0);
+        return shaft;
+    }
+    const double x = fmax(1, drawn * neck), y = beside(side[1], along(side[0], x), (int)other[(int)x]);
+    const double round_end = fmin(neck / 2.0, 1 + wide / shaft * neck);
+    const Point pen = along(middle, x), last = along(middle, fmax(round_end, x - 2)), next = along(middle, fmin(neck, fmax(x, round_end + 3)));
+    // The first samples lie on the rounded end, where the edges don't show a direction.
+    const double run = hypot(next.x - last.x, next.y - last.y);
+    const Point way = run > 0 ? (Point){(next.x - last.x) / run, (next.y - last.y) / run} : d;
+    const double turn = d.x * way.x + d.y * way.y, lean = d.x * way.y - d.y * way.x;
+    for (int j = 0; j < x; j++) add(&out, side[0][j].x, side[0][j].y);
+    for (int k = 0; k < 2; k++)
+        for (int j = k ? HALF : neck; k ? j >= other[neck] : j <= HALF; j += k ? -1 : 1) {
+            Point p = {side[k][j].x - at.x, side[k][j].y - at.y};
+            add(&out, pen.x + turn * p.x - lean * p.y, pen.y + lean * p.x + turn * p.y);
+        }
+    for (int j = (int)ceil(y) - 1; j > 0; j--) add(&out, side[1][j].x, side[1][j].y);
+    move_polygon(mover, &out, false, 0);
+    return shaft;
+}
+// A branched shape on its way. Arrows keep their head; others show up to a cut across the way.
+static void sweep(Mover *mover, const Polygon *p, const Line *line, double drawn, bool from_end) {
+    static _Thread_local Polygon out;
+    Point a = {(line->side[0][1].x + line->side[1][1].x) / 2, (line->side[0][1].y + line->side[1][1].y) / 2};
+    Point b = {(line->side[0][HALF - 1].x + line->side[1][HALF - 1].x) / 2, (line->side[0][HALF - 1].y + line->side[1][HALF - 1].y) / 2};
+    // The shaft is as wide as the narrower end.
+    double wide[2];
+    for (int k = 0; k < 2; k++) {
+        const Point u = line->side[0][k ? HALF - HALF / 8 : HALF / 8], v = line->side[1][k ? HALF - HALF / 8 : HALF / 8];
+        wide[k] = hypot(u.x - v.x, u.y - v.y) / 2;
+    }
+    const double half = fmin(wide[0], wide[1]);
+    if (move_arrow(mover, p, a, b, half, drawn, from_end) || move_arrow(mover, p, b, a, half, drawn, from_end)) return;
+    const double way = from_end ? -1 : 1, dx = b.x - a.x, dy = b.y - a.y;
+    double low = INFINITY, high = -INFINITY;
+    for (int i = 0; i < p->count; i++) { double at = way * (p->at[i].x * dx + p->at[i].y * dy); low = fmin(low, at); high = fmax(high, at); }
+    const double cut = low + drawn * (high - low);
+    out.count = 0;
+    for (int i = 0; i < p->count; i++) {
+        Point s = p->at[i], e = p->at[(i + 1) % p->count];
+        double x = way * (s.x * dx + s.y * dy) - cut, y = way * (e.x * dx + e.y * dy) - cut;
+        if (x <= 0) add(&out, s.x, s.y);
+        if ((x <= 0) != (y <= 0)) add(&out, s.x + x / (x - y) * (e.x - s.x), s.y + x / (x - y) * (e.y - s.y));
+    }
+    move_polygon(mover, &out, false, 0);
+}
+
+double sim_symbol_line_length(const SimSymbol *symbol, bool colored, int32_t index) {
+    static _Thread_local Shape shape;
+    static _Thread_local Line line;
+    shape.count = 0;
+    if (symbol->nonzero) return 0;
+    sim_symbol_visit_piece(symbol, colored, index, collect, &shape);
+    int kind = kind_of(&shape, &line);
+    double size = symbol->impl.size > 0 ? symbol->impl.size : 1;
+    if (kind == RING) return around(&shape.at[0]) / size;
+    if (kind == OPEN_LINE || kind == BRANCHED) {
+        double shaft = fmax(move_along_shaft(NULL, &line, false, 1, false), move_along_shaft(NULL, &line, true, 1, false));
+        if (shaft > 0) return shaft / size;
+    }
+    if (kind == BRANCHED) return hypot(line.side[0][HALF].x - line.side[0][0].x, line.side[0][HALF].y - line.side[0][0].y) / size;
+    return kind == OPEN_LINE ? around(&shape.at[0]) / 2 / size * (line.from_middle ? 0.5 : 1) : 0;
+}
+
+static void visit_moving(const SimSymbol *symbol, bool colored, int32_t index, int part, const SimSymbolMotion *motion, SimSymbolVisitor visitor, void *user) {
+    Mover mover = {motion, visitor, user};
+    if (motion->drawn <= 0) return;
+    static _Thread_local Shape shape;
+    static _Thread_local Line line;
+    int kind = NOT_A_LINE;
+    if (motion->drawn < 1 && !symbol->nonzero) {
+        shape.count = 0;
+        visit_part(symbol, colored, index, part, collect, &shape);
+        kind = kind_of(&shape, &line);
+    }
+    if ((kind == OPEN_LINE || kind == BRANCHED) && (move_along_shaft(&mover, &line, false, motion->drawn, motion->from_end) > 0
+                                                    || move_along_shaft(&mover, &line, true, motion->drawn, motion->from_end) > 0)) return;
+    if (kind == OPEN_LINE) {
+        double part = motion->drawn * HALF;
+        if (line.from_middle && motion->from_end) {
+            stretch_of_line(&mover, &line, 0, part / 2);
+            stretch_of_line(&mover, &line, HALF - part / 2, HALF);
+        } else if (line.from_middle) stretch_of_line(&mover, &line, HALF / 2.0 - part / 2, HALF / 2.0 + part / 2);
+        else if (motion->from_end) stretch_of_line(&mover, &line, HALF - part, HALF);
+        else stretch_of_line(&mover, &line, 0, part);
+        return;
+    }
+    if (kind == BRANCHED) {
+        sweep(&mover, &shape.at[0], &line, motion->drawn, motion->from_end);
+        return;
+    }
+    if (kind == RING) {
+        static _Thread_local Polygon out;
+        double middle = shape.at[0].at[0].x;
+        if (motion->from_end)
+            for (int k = 0; k < 2; k++)
+                for (int i = 0; i < shape.at[k].count; i++) shape.at[k].at[i].x = 2 * middle - shape.at[k].at[i].x;
+        if (part_of_line(&shape.at[0], &shape.at[1], 0, motion->drawn, &out)) {
+            move_polygon(&mover, &out, motion->from_end, middle);
+            return;
+        }
+    }
+    visit_part(symbol, colored, index, part, move, &mover);
+}
+void sim_symbol_visit_moving(const SimSymbol *symbol, bool colored, int32_t index, const SimSymbolMotion *motion, SimSymbolVisitor visitor, void *user) {
+    // A line that fills evenly by its value is drawn as a whole.
+    bool whole = motion->ignores_value || (motion->drawn < 1 && symbol->impl.fill >= 0);
+    visit_moving(symbol, colored, index, whole ? WHOLE_PIECE : ON_PART, motion, visitor, user);
+}
+void sim_symbol_visit_moving_off(const SimSymbol *symbol, bool colored, int32_t index, const SimSymbolMotion *motion, SimSymbolVisitor visitor, void *user) {
+    if (motion->ignores_value || (motion->drawn < 1 && symbol->impl.fill >= 0)) return;
+    if (symbol->impl.fill >= 0 || symbol->impl.steps_on < symbol->variable_steps) visit_moving(symbol, colored, index, OFF_PART, motion, visitor, user);
+}
+
+bool sim_symbol_is_cut(const SimSymbol *symbol) {
+    if (symbol->impl.enclosure & 7) return symbol->impl.enclosure & ENCLOSE_FILLED;
+    static _Thread_local Shape front, back;
+    int count = sim_symbol_piece_count(symbol, false);
+    for (int i = 0; i < count; i++) {
+        front.count = 0;
+        sim_symbol_visit_piece(symbol, false, i, collect, &front);
+        for (int j = 0; j < count; j++) {
+            if (j == i) continue;
+            back.count = 0;
+            sim_symbol_visit_piece(symbol, false, j, collect, &back);
+            for (int c = 0; c < front.count && c < 3; c++) {
+                Point p = front.at[c].at[0];
+                bool inside = false;
+                for (int b = 0; b < back.count && b < 3; b++)
+                    for (int k = 0; k < back.at[b].count; k++) {
+                        Point u = back.at[b].at[k], v = back.at[b].at[(k + 1) % back.at[b].count];
+                        if ((u.y > p.y) != (v.y > p.y) && p.x < u.x + (p.y - u.y) / (v.y - u.y) * (v.x - u.x)) inside = !inside;
+                    }
+                if (inside) return true;
+            }
+        }
+    }
+    return false;
+}
+
+typedef struct { double left, right, top, bottom; } Extent;
+static void extend(void *user, int32_t element, const SimSymbolPoint *p) {
+    static const int counts[5] = {1, 1, 2, 3, 0};
+    Extent *e = user;
+    if (!counts[element]) return;
+    SimSymbolPoint q = p[counts[element] - 1];
+    e->left = fmin(e->left, q.x); e->right = fmax(e->right, q.x);
+    e->top = fmin(e->top, q.y); e->bottom = fmax(e->bottom, q.y);
+}
+SimSymbolPoint sim_symbol_piece_middle(const SimSymbol *symbol, bool colored, int32_t index) {
+    Extent e = {INFINITY, -INFINITY, INFINITY, -INFINITY};
+    sim_symbol_visit_piece(symbol, colored, index, extend, &e);
+    return (SimSymbolPoint){(e.left + e.right) / 2, (e.top + e.bottom) / 2};
+}
+bool sim_symbol_is_stack(const SimSymbol *symbol) {
+    if (symbol->variable_steps < 2 || symbol->variable_steps == 100) return false;
+    int count = sim_symbol_piece_count(symbol, false), found = 0;
+    Extent first = {0};
+    for (int i = 0; i < count; i++) {
+        if (sim_symbol_piece(symbol, false, i).step == 0) continue;
+        Extent e = {INFINITY, -INFINITY, INFINITY, -INFINITY};
+        sim_symbol_visit_piece(symbol, false, i, extend, &e);
+        if (!found++) { first = e; continue; }
+        double room = 0.05 * (first.right - first.left);
+        if (fabs(e.left - first.left) > room || fabs(e.right - first.right) > room) return false;
+    }
+    return found > 1;
 }
