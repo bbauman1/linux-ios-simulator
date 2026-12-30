@@ -742,6 +742,8 @@ class Generator:
         if not designated:
             self.designated[name] = parent
             primary = parent[0]
+            if name in NEVER_NIL:  # with an init(coder:) of its own it inherits none
+                for d in parent: self.designated_init(name, d, d, override=True)
         else:
             primary = designated[0]
             up = parent[0]
