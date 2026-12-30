@@ -1,221 +1,116 @@
-import class FoundationNetworking.URLSession
-import class FoundationNetworking.URLSessionConfiguration
 import Foundation
-import FoundationNetworking
-import Network
-import SystemConfiguration
+import MetalPerformanceShaders
+
+// The layers of networks. The expected numbers of the convolutions come from a separate program (NumPy).
+final class Source: NSObject, MPSCNNConvolutionDataSource {
+  let d: MPSCNNConvolutionDescriptor, w: UnsafeMutablePointer<Float>, b: UnsafeMutablePointer<Float>
+  init(_ d: MPSCNNConvolutionDescriptor, _ groups: Int = 1, bias: (Int) -> Float = { _ in 0 }) {
+    self.d = d; let o = d.outputFeatureChannels, h = d.kernelHeight, k = d.kernelWidth, i = d.inputFeatureChannels / groups; w = .allocate(capacity: o * h * k * i); b = .allocate(capacity: o); super.init()
+    for a in 0..<o { b[a] = bias(a); for y in 0..<h { for x in 0..<k { for c in 0..<i { w[((a * h + y) * k + x) * i + c] = Float((a * 5 + y * 3 + x * 7 + c * 2) % 9) / 8 - 0.5 } } } }
+  }
+  func dataType() -> MPSDataType { .float32 }
+  func descriptor() -> MPSCNNConvolutionDescriptor { d }
+  func weights() -> UnsafeMutableRawPointer { UnsafeMutableRawPointer(w) }
+  func biasTerms() -> UnsafeMutablePointer<Float>? { b }
+  func load() -> Bool { true }
+  func purge() {}
+  func label() -> String? { "test" }
+  func copy(with zone: NSZone? = nil) -> Any { self }
+}
+final class Normal: NSObject, MPSCNNBatchNormalizationDataSource {
+  let p: (UnsafeMutablePointer<Float>, UnsafeMutablePointer<Float>) = (.allocate(capacity: 6), .allocate(capacity: 6))
+  override init() { p.0.initialize(repeating: 0.5, count: 6); p.1.initialize(repeating: 4, count: 6) }
+  func numberOfFeatureChannels() -> Int { 6 }
+  func gamma() -> UnsafeMutablePointer<Float>? { nil }
+  func beta() -> UnsafeMutablePointer<Float>? { p.0 }
+  func mean() -> UnsafeMutablePointer<Float>? { p.0 }
+  func variance() -> UnsafeMutablePointer<Float>? { p.1 }
+  func load() -> Bool { true }
+  func purge() {}
+  func label() -> String? { nil }
+}
+final class Handle: NSObject, MPSHandle { func label() -> String? { "input" } }
+final class Shifted: NSObject, MPSNNPadding {
+  func paddingMethod() -> MPSNNPaddingMethod { .custom }
+  func destinationImageDescriptor(forSourceImages: [MPSImage], sourceStates: [MPSState]?, for kernel: MPSKernel, suggestedDescriptor d: MPSImageDescriptor) -> MPSImageDescriptor { (kernel as! MPSCNNKernel).offset = MPSOffset(x: 2, y: 1, z: 0); d.width = 3; d.height = 2; return d }
+}
 
 @main struct Main {
-    static func main() async {
-        same(NWEndpoint.Host("10.0.0.1"), .ipv4(IPv4Address("10.0.0.1")!), "IPv4"); same(NWEndpoint.Host("example.com"), .name("example.com", nil), "name")
-        check(IPv6Address("::ffff:1.2.3.4")?.asIPv4 == IPv4Address("1.2.3.4") && IPv6Address("fe80::1")!.isLinkLocal, "IPv6")
-        same("\(NWEndpoint.hostPort(host: "a.b", port: 443))", "a.b:443", "description"); same(NWEndpoint.Port("https"), .https, "service name")
+  static let same3: [Float] = [-0.8125, -0.875, 1.0312, 1.5312, 3.7188, -1.375, -0.40625, 1.4062, 3.2188, 1.6562, 2.5, -0.46875, 0.5, -1.0625, 1.0312, -0.78125, 1.7812, -0.71875, 1, 0.1875, 2.1875, 1.5312, 3.125, 3.3125, -0.15625, -2.125, 2.9062, 0.625, 3.9688, 1.125]
+  static let strideTL: [Float] = [0.84375, 0.4375, -1.5312, -0.15625, -0.46875, 0.96875, -0.625, -0.71875, -0.9375, 1.9062, -1.9375, -0.625, -2.1562, -0.78125, -1.0938, 1.8438, 0.3125, -1.375]
+  static let strideBR: [Float] = [0.3125, -1.375, 0, -0.125, 1.0625, 0.78125, 1.5312, 1.3125, -0.84375, -2.5938, 1.5938, 1.4062, 0.0625, -0.25, 0.75, 0.21875, -0.625, 0.34375]
+  static let valid: [Float] = [-1.4688, -0.78125, 1.2812, -0.09375, -0.09375, 1.2812, -0.78125, -1.4688]
+  static let dilated: [Float] = [1.5, -1.75, 0.5, -2.0625, -1.1562, -0.96875, -0.78125, -0.59375, -1.75, 0.5, -2.0625, 1.2188]
+  static let grouped: [Float] = [0.09375, -0.625, -1.0625, -0.90625, 0.1875, -1.125, -0.65625, 1.1875, 1.5312, -0.09375, 0.375, -1.1875, 1.1562, -1.0312, -0.46875, 1.3438, -0.53125, -0.9375, 0.34375, -0.9375, -0.1875, 1.4688, 1.0312, -1.2812, 1.4062, 0.25, -0.90625, 0.78125, -1.1875, 1.75, 0.375, -1.125, -0.125, 0, 0.03125, -0.09375]
+  static let depthwise: [Float] = [0.78125, 0.84375, 0.4375, 0.9375, 0.625, 0.65625, 0.4375, -0.03125, 0.28125, 0.59375, 0.09375, 0.84375, 0.90625, 1.0938, 1.0938, 0.90625, 1, 1.1875, 0.21875, 0.0625, 0.0625, 0.90625, -0.03125, 0.15625]
+  static let full: [Float] = [-1.3125, -0.9375, -4.7812]
+  static let softmax: [Float] = [0.093362, 0.32587, 0.072711, 0.25379, 0.056627, 0.19765]
+  static let device = MTLCreateSystemDefaultDevice()!, queue = device.makeCommandQueue()!
+  static func image(_ h: Int, _ w: Int, _ c: Int, _ format: MPSImageFeatureChannelFormat = .float32, count: Int = 1) -> MPSImage { MPSImage(device: device, imageDescriptor: MPSImageDescriptor(channelFormat: format, width: w, height: h, featureChannels: c, numberOfImages: count, usage: [.shaderRead, .shaderWrite])) }
+  static func source(_ h: Int, _ w: Int, _ c: Int) -> MPSImage {
+    let i = image(h, w, c), v = (0..<h * w * c).map { n -> Float in let y = n / (w * c), x = n / c % w; return Float((y * 7 + x * 3 + n % c * 5) % 11) / 4 - 1 }
+    i.writeBytes(v, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0); return i
+  }
+  static func read(_ i: MPSImage, _ index: Int = 0) -> [Float] { var v = [Float](repeating: 0, count: i.width * i.height * i.featureChannels); i.readBytes(&v, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: index); return v }
+  static func run<T>(_ f: (any MTLCommandBuffer) -> T) -> T { let b = queue.makeCommandBuffer()!, r = f(b); b.commit(); b.waitUntilCompleted(); return r }
+  static func run(_ k: MPSCNNKernel, _ s: MPSImage) -> MPSImage { run { k.encode(commandBuffer: $0, sourceImage: s) } }
+  static func near(_ a: [Float], _ b: [Float], _ by: Float = 1e-3) -> Bool { a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) <= by } }
+  static func shape(_ k: Int, _ o: Int, step: Int = 1, spread: Int = 1, groups: Int = 1, _ type: MPSCNNConvolutionDescriptor.Type = MPSCNNConvolutionDescriptor.self) -> MPSCNNConvolutionDescriptor {
+    let d = type.init(kernelWidth: k, kernelHeight: k, inputFeatureChannels: 6, outputFeatureChannels: o); d.strideInPixelsX = step; d.strideInPixelsY = step; d.dilationRateX = spread; d.dilationRateY = spread; d.groups = groups; return d
+  }
+  static func conv(_ s: Source, _ m: MPSNNPaddingMethod = .sizeSame) -> MPSCNNConvolution { let k = MPSCNNConvolution(device: device, weights: s); k.padding = MPSNNDefaultPadding(method: m); return k }
 
-        setenv("SIM_NETWORK", "wifi", 1)
-        let monitor = NWPathMonitor()
-        same(monitor.currentPath.status, .satisfied, "status"); check(monitor.currentPath.usesInterfaceType(.wifi), "Wi-Fi")
-        let path: NWPath = await withCheckedContinuation { c in
-            monitor.pathUpdateHandler = { c.resume(returning: $0) }
-            monitor.start(queue: DispatchQueue(label: "monitor"))
-        }
-        check(path.status == .satisfied && !path.isExpensive && path.supportsDNS, "first update")
-        monitor.cancel()
-        same(NWPathMonitor(requiredInterfaceType: .cellular).currentPath.status, .unsatisfied, "no cellular")
+  static func main() {
+    // Images
+    let s = source(5, 6, 6)
+    check(s.texture.arrayLength == 2 && s.pixelFormat == .rgba32Float && s.pixelSize == 32 && s.precision == 24, "six channels need two slices")
+    var planes = [Float](repeating: 0, count: 180); s.readBytes(&planes, dataLayout: .featureChannelsxHeightxWidth, imageIndex: 0); let all = read(s)
+    let turned = (0..<180).map { n -> Float in all[(n % 30) * 6 + n / 30] }; check(planes == turned, "planes and pixels hold the same numbers")
+    let bytes = image(2, 2, 3, .unorm8, count: 2), given = (0..<12).map { UInt8($0 * 20) }; bytes.writeBytes(given, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 1); var back = [UInt8](repeating: 9, count: 12); bytes.readBytes(&back, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 1)
+    check(back == given, "bytes come back"); bytes.batchRepresentation()[1].readBytes(&back, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0); check(back == given, "also from a part of the batch")
+    let half = image(1, 2, 5, .float16); half.writeBytes((0..<10).map { Float16($0) / 4 }, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0); var small = [Float16](repeating: 0, count: 10); half.readBytes(&small, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0); check(small == (0..<10).map { Float16($0) / 4 }, "half precision")
 
-        var flags = SCNetworkReachabilityFlags()
-        let target = SCNetworkReachabilityCreateWithName(nil, "example.com")!
-        check(SCNetworkReachabilityGetFlags(target, &flags) && flags == .reachable, "reachable")
-        setenv("SIM_NETWORK", "none", 1)
-        check(SCNetworkReachabilityGetFlags(target, &flags) && flags.isEmpty, "not reachable")
-        unsetenv("SIM_NETWORK")
-        print("  this machine: \(NWPathMonitor().currentPath)")
-        await connections()
-    let through = URLSessionConfiguration.default; through.proxyConfigurations = [ProxyConfiguration(relayHops: [.init(http2RelayEndpoint: .hostPort(host: "a.example", port: 443))])]
-    same(URLSession(configuration: through).configuration.proxyConfigurations.count, 1, "a session keeps its proxies"); check(URLSessionConfiguration.default.proxyConfigurations.isEmpty, "none")
-        finish("Network, SystemConfiguration")
-    }
-}
+    // Convolutions
+    let r = run(conv(Source(shape(3, 5)) { Float($0) / 2 }), s), v = read(r)
+    check(r.width == 6 && r.height == 5 && r.featureChannels == 5, "same size"); var some: [Float] = []; for y in [0, 2, 4] { for x in [0, 3] { for c in 0..<5 { some.append(v[(y * 6 + x) * 5 + c]) } } }; check(near(some, same3), "a 3 x 3 convolution with a bias")
+    check(near(read(run(conv(Source(shape(2, 2, step: 2))), s)), strideTL), "steps of two, the extra row on top"); check(near(read(run(conv(Source(shape(2, 2, step: 2)), [.sizeSame, .addRemainderToBottomRight]), s)), strideBR), "the extra row at the bottom")
+    check(near(read(run(conv(Source(shape(3, 2, step: 2)), .validOnly), s)), valid), "only inside the picture")
+    check(near(read(run(conv(Source(shape(2, 1, spread: 2)), .validOnly), s)), dilated), "a kernel with gaps"); check(near(read(run(conv(Source(shape(3, 4, step: 2, groups: 2), 2)), s)), grouped), "two groups")
+    check(near(read(run(conv(Source(shape(3, 6, step: 3, MPSCNNDepthWiseConvolutionDescriptor.self), 6)), s)), depthwise), "every channel by itself")
+    let wide = MPSCNNConvolutionDescriptor(kernelWidth: 6, kernelHeight: 5, inputFeatureChannels: 6, outputFeatureChannels: 3), fully = Source(wide), one = image(1, 1, 3)
+    check(near(read(run(MPSCNNFullyConnected(device: device, weights: fully), s)), full), "fully connected"); run { MPSCNNFullyConnected(device: device, convolutionDescriptor: wide, kernelWeights: fully.w, biasTerms: nil, flags: .none).encode(commandBuffer: $0, sourceImage: s, destinationImage: one) }; check(near(read(one), full), "and into an image")
+    let cut = shape(3, 2, step: 2); cut.fusedNeuronDescriptor = .cnnNeuronDescriptor(with: .reLU, a: 0.5); check(near(read(run(conv(Source(cut), .validOnly), s)), valid.map { $0 < 0 ? $0 / 2 : $0 }), "with a neuron")
+    let blocks = shape(1, 4, MPSCNNSubPixelConvolutionDescriptor.self) as! MPSCNNSubPixelConvolutionDescriptor, plain = read(run(conv(Source(shape(1, 4))), s)); blocks.subPixelScaleFactor = 2; let large = run(conv(Source(blocks)), s), lv = read(large)
+    check(large.width == 12 && large.height == 10 && large.featureChannels == 1 && lv[0] == plain[0] && lv[1] == plain[1] && lv[12] == plain[2] && lv[13] == plain[3], "channels become blocks of pixels")
+    let shift = conv(Source(shape(1, 1))); shift.padding = Shifted(); let base = read(run(conv(Source(shape(1, 1))), s)), shifted = run(shift, s); check(shifted.width == 3 && read(shifted) == [8, 9, 10, 14, 15, 16].map { base[$0] }, "an app's own padding")
 
-/// Collects what handlers report, and waits for something with a limit of five seconds.
-final class Log: @unchecked Sendable {
-    private let lock = NSLock(); private var items: [String] = [], bytes = Data()
-    func add(_ item: String) { lock.withLock { items.append(item) } }
-    func add(_ data: Data) { lock.withLock { bytes.append(data) } }
-    func reset() { lock.withLock { items = [] } }
-    var all: [String] { lock.withLock { items } }
-    var data: Data { lock.withLock { bytes } }
-    func wait(_ test: @Sendable (Log) -> Bool) async -> Bool {
-        for _ in 0..<500 { if test(self) { return true }; try? await Task.sleep(nanoseconds: 10_000_000) }
-        return test(self)
-    }
-    func wait(for item: String) async -> Bool { await wait { $0.all.contains(item) } }
-}
+    // Pooling
+    func at(_ x: Int, _ y: Int, _ c: Int) -> Float { all[(y * 6 + x) * 6 + c] }
+    let most = run(MPSCNNPoolingMax(device: device, kernelWidth: 2, kernelHeight: 2, strideInPixelsX: 2, strideInPixelsY: 2), s); check(most.width == 3 && most.height == 3, "pooling makes it smaller")
+    let valids = MPSCNNPoolingMax(device: device, kernelWidth: 2, kernelHeight: 2, strideInPixelsX: 2, strideInPixelsY: 2); valids.padding = MPSNNDefaultPadding(method: .validOnly); let m = run(valids, s); check(m.height == 2 && read(m)[6 + 1] == max(at(2, 0, 1), at(3, 0, 1), at(2, 1, 1), at(3, 1, 1)), "the largest")
+    let corner: Float = at(0, 0, 0) + at(1, 0, 0) + at(0, 1, 0) + at(1, 1, 0)
+    let mean = MPSCNNPoolingAverage(device: device, kernelWidth: 3, kernelHeight: 3); check(abs(read(run(mean, s))[0] - corner / 4) < 1e-5, "the mean of what is inside"); mean.edgeMode = .zero; check(abs(read(run(mean, s))[0] - corner / 9) < 1e-5, "or with zeros around")
 
-extension Main {
-    static let queue = DispatchQueue(label: "app")
-    /// A server that sends back what it gets, and closes when the client has finished.
-    static func echo(_ parameters: NWParameters, _ log: Log, _ kept: Kept) async throws -> NWListener {
-        let listener = try NWListener(using: parameters)
-        listener.stateUpdateHandler = { log.add("listener \($0)") }
-        listener.newConnectionHandler = { connection in
-            kept.add(connection); log.add("accepted")
-            connection.start(queue: queue)
-            @Sendable func next() {
-                connection.receive(minimumIncompleteLength: 1, maximumLength: 65536) { data, _, isComplete, error in
-                    let isLast = isComplete && !parameters.isUDP
-                    if data != nil || isLast { connection.send(content: data, contentContext: isLast ? .finalMessage : .defaultMessage, completion: .contentProcessed { _ in }) }
-                    if error == nil, !isLast { next() }
-                }
-            }
-            next()
-        }
-        listener.start(queue: queue)
-        sure(await log.wait(for: "listener ready"), "listener ready")
-        return listener
-    }
-    final class Kept: @unchecked Sendable { private let lock = NSLock(); private var list: [NWConnection] = []; func add(_ c: NWConnection) { lock.withLock { list.append(c) } }; func cancel() { lock.withLock { list.forEach { $0.cancel() } } } }
+    // One pixel at a time
+    check(near(Array(read(run(MPSCNNSoftMax(device: device), s))[48..<54]), softmax), "softmax"); check(near(Array(read(run(MPSCNNLogSoftMax(device: device), s))[48..<54]), softmax.map { log($0) }), "its logarithm")
+    let formulas: [(MPSCNNNeuronType, (Float) -> Float)] = [(.reLU, { max($0, 0) + 0.7 * min($0, 0) }), (.linear, { 0.7 * $0 + 0.3 }), (.sigmoid, { 1 / (1 + exp(-$0)) }), (.hardSigmoid, { min(max(0.7 * $0 + 0.3, 0), 1) }), (.tanH, { 0.7 * tanh(0.3 * $0) }), (.absolute, { abs($0) }), (.softPlus, { (x: Float) -> Float in 0.7 * log(1 + exp(0.3 * x)) }), (.softSign, { $0 / (1 + abs($0)) }), (.ELU, { $0 >= 0 ? $0 : 0.7 * (exp($0) - 1) }), (.reLUN, { min(max($0, 0) + 0.7 * min($0, 0), 0.3) })]
+    for (t, f) in formulas { check(near(read(run(MPSCNNNeuron(device: device, neuronDescriptor: .cnnNeuronDescriptor(with: t, a: 0.7, b: 0.3)), s)), all.map(f)), "neuron \(t)") }
+    check(near(read(run(MPSCNNBatchNormalization(device: device, dataSource: Normal()), s)), all.map { ($0 - 0.5) / 2 + 0.5 }), "batch normalization")
+    let near5 = MPSCNNCrossChannelNormalization(device: device, kernelSize: 5); near5.alpha = 0.5; near5.beta = 0.75; near5.delta = 1; let sum = [1, 2, 3, 4, 5].reduce(Float(0)) { $0 + at(1, 1, $1) * at(1, 1, $1) }; check(abs(read(run(near5, s))[(6 + 1) * 6 + 3] - at(1, 1, 3) / pow(1 + 0.1 * sum, 0.75)) < 1e-4, "neighbouring channels")
+    let local = MPSCNNLocalContrastNormalization(device: device, kernelWidth: 3, kernelHeight: 3); local.alpha = 1; local.delta = 0; var around: [Float] = []; for y in 1...3 { for x in 1...3 { around.append(at(x, y, 2)) } }; let mid: Float = around.reduce(0, +) / 9, spread: Float = around.reduce(Float(0)) { (r: Float, k: Float) -> Float in r + (k - mid) * (k - mid) } / 9; check(abs(read(run(local, s))[(2 * 6 + 2) * 6 + 2] - (at(2, 2, 2) - mid) / spread.squareRoot()) < 1e-3, "local contrast")
+    let twice = run(MPSCNNUpsamplingNearest(device: device, integerScaleFactorX: 2, integerScaleFactorY: 3), s); check(twice.width == 12 && twice.height == 15 && read(twice)[(4 * 12 + 3) * 6 + 2] == at(1, 1, 2), "larger, with sharp edges")
+    let ends = read(run(MPSCNNUpsamplingBilinear(device: device, integerScaleFactorX: 2, integerScaleFactorY: 2, alignCorners: true), s)); check(abs(ends[11 * 6] - at(5, 0, 0)) < 1e-5 && abs(ends[9 * 12 * 6] - at(0, 4, 0)) < 1e-5, "larger and smooth, the corners in place")
+    let sums = run { MPSCNNAdd(device: device).encode(commandBuffer: $0, primaryImage: s, secondaryImage: s) }; check(near(read(sums), all.map { $0 * 2 }), "sums")
 
-    static func connections() async {
-        do {
-            // TCP: more than the socket's buffers hold, both ways, in order
-            let log = Log(), kept = Kept(), listener = try await echo(.tcp, log, kept)
-            check((listener.port?.rawValue ?? 0) > 0, "a port was chosen")
-            let tcp = NWProtocolTCP.Options()
-            tcp.noDelay = true; tcp.enableKeepalive = true; tcp.keepaliveIdle = 5; tcp.keepaliveCount = 2; tcp.keepaliveInterval = 5; tcp.connectionTimeout = 5
-            let connection = NWConnection(host: "127.0.0.1", port: listener.port!, using: NWParameters(tls: nil, tcp: tcp))
-            connection.stateUpdateHandler = { log.add("\($0)"); dispatchPrecondition(condition: .onQueue(queue)) }
-            connection.viabilityUpdateHandler = { log.add("viable \($0)") }
-            let big = Data((0..<8_000_000).map { UInt8(truncatingIfNeeded: $0 &* 31 >> 3) })
-            connection.send(content: Data("early ".utf8), completion: .contentProcessed { log.add("sent early \($0 == nil)") })  // before start
-            connection.start(queue: queue)
-            sure(await log.wait(for: "ready"), "ready"); sure(await log.wait(for: "sent early true"), "sent before start")
-            check(log.all.filter { !$0.hasPrefix("l") && $0 != "accepted" }.starts(with: ["preparing"]), "preparing first")
-            sure(await log.wait(for: "viable true"), "viable")
-            same(connection.currentPath?.remoteEndpoint, .hostPort(host: "127.0.0.1", port: listener.port!), "remote end")
-            connection.send(content: big, contentContext: .finalMessage, completion: .contentProcessed { log.add("sent big \($0 == nil)") })
-            @Sendable func next() {
-                connection.receive(minimumIncompleteLength: 1, maximumLength: 100_000) { data, _, isComplete, error in
-                    if let data { log.add(data); if data.count > 100_000 { log.add("too much") } }
-                    if isComplete { log.add("complete") } else if error == nil { next() }
-                }
-            }
-            next()
-            sure(await log.wait(for: "complete"), "the other side closed"); check(log.data == Data("early ".utf8) + big, "8 MB came back"); check(!log.all.contains("too much"), "maximum length")
-            connection.receive(minimumIncompleteLength: 1, maximumLength: 1) { data, _, isComplete, _ in log.add("after \(data?.count ?? -1) \(isComplete)") }
-            sure(await log.wait(for: "after -1 true"), "nothing after the end")
-            connection.cancel()
-            sure(await log.wait(for: "cancelled"), "cancelled")
-            connection.send(content: Data([1]), completion: .contentProcessed { log.add("late \($0 == .posix(.ECANCELED))") })
-            sure(await log.wait(for: "late true"), "sending after cancel")
+    // A network
+    let input = MPSNNImageNode(handle: Handle()), first = MPSCNNConvolutionNode(source: input, weights: Source(shape(3, 5)) { Float($0) / 2 }), left = MPSCNNNeuronReLUNode(source: first.resultImage), right = MPSCNNPoolingMaxNode(source: input, filterSize: 1), both = MPSNNConcatenationNode(sources: [left.resultImage, right.resultImage])
+    let graph = MPSNNGraph(device: device, resultImage: MPSNNAdditionNode(leftSource: both.resultImage, rightSource: both.resultImage).resultImage)!; graph.format = .float32
+    check(graph.sourceImageHandles.count == 1 && graph.readCountForSourceImage(at: 0) == 2, "the graph finds its input")
+    let result = run { graph.encode(to: $0, sourceImages: [s])! }, g = read(result); var expected: [Float] = []; for p in 0..<30 { for c in 0..<11 { let one = c < 5 ? max(0, v[p * 5 + c]) : all[p * 6 + c - 5]; expected.append(2 * one) } }; check(result.featureChannels == 11 && near(g, expected), "a graph with two branches")
+    let done = DispatchSemaphore(value: 0); graph.executeAsync(withSourceImages: [s]) { i, _ in if i != nil { done.signal() } }; check(done.wait(timeout: .now() + 5) == .success, "and by itself")
 
-            // Exact lengths, and a cancel while a receive waits
-            let exact = NWConnection(host: "localhost", port: listener.port!, using: .tcp)
-            exact.start(queue: queue)
-            exact.receive(minimumIncompleteLength: 4, maximumLength: 4) { data, _, _, _ in log.add("four \(data.map { String(decoding: $0, as: UTF8.self) } ?? "")") }
-            exact.receive(minimumIncompleteLength: 2, maximumLength: 2) { data, _, _, _ in log.add("two \(data.map { String(decoding: $0, as: UTF8.self) } ?? "")") }
-            exact.send(content: Data("ab".utf8), completion: .idempotent); exact.send(content: Data("cdef".utf8), completion: .idempotent)
-            sure(await log.wait(for: "two ef"), "second part"); check(log.all.contains("four abcd"), "first part")
-            exact.receive(minimumIncompleteLength: 1, maximumLength: 9) { _, _, _, error in log.add("ended by \(String(describing: error))") }
-            exact.cancel()
-            sure(await log.wait { $0.all.contains { $0.hasPrefix("ended by") && $0.contains("ECANCELED") || $0.contains("rawValue: 125") } }, "a waiting receive ends")
-            let port = listener.port!
-            listener.cancel(); kept.cancel()
-            sure(await log.wait(for: "listener cancelled"), "listener cancelled")
-
-            // Nobody listens: waiting, as on iOS, and restart() tries again
-            let refused = NWConnection(host: "127.0.0.1", port: port, using: .tcp), other = Log()
-            refused.stateUpdateHandler = { if case .waiting(let error) = $0 { other.add(error == .posix(.ECONNREFUSED) ? "refused" : "\(error)") } else { other.add("\($0)") } }
-            refused.start(queue: queue)
-            sure(await other.wait(for: "refused"), "refused")
-            refused.restart()
-            sure(await other.wait { $0.all.filter { $0 == "refused" }.count == 2 }, "tried again")
-            refused.cancel()
-            sure(await other.wait(for: "cancelled"), "cancelled while waiting")
-
-            // UDP keeps messages apart
-            let datagrams = Log(), peers = Kept(), server = try await echo(.udp, datagrams, peers)
-            let udp = NWConnection(host: "127.0.0.1", port: server.port!, using: .udp)
-            udp.start(queue: queue)
-            for text in ["one", "two", "three"] { udp.receiveMessage { data, _, isComplete, _ in datagrams.add("\(String(decoding: data ?? Data(), as: UTF8.self)) \(isComplete) \(text)") } }
-            for text in ["one", "two", "three"] { udp.send(content: Data(text.utf8), completion: .idempotent) }
-            sure(await datagrams.wait(for: "three true three"), "datagrams"); check(datagrams.all.contains("one true one") && datagrams.all.contains("two true two"), "in order")
-            same(datagrams.all.filter { $0 == "accepted" }.count, 1, "one connection for each peer")
-            udp.cancel(); server.cancel(); peers.cancel()
-
-            try await secure()
-        } catch { check(false, "\(error)") }
-    }
-}
-extension NWParameters { var isUDP: Bool { defaultProtocolStack.transportProtocol is NWProtocolUDP.Options } }
-func sure(_ value: Bool, _ what: String) { check(value, what) }
-
-extension Main {
-    /// Against `openssl s_server -rev`, which sends each line back reversed, with certificates made here.
-    static func secure() async throws {
-        guard FileManager.default.isExecutableFile(atPath: "/usr/bin/openssl") else { return print("  no openssl command: leaving out TLS") }
-        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tls-\(getpid())")
-        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        defer { try? FileManager.default.removeItem(at: folder) }
-        func openssl(_ line: String) throws -> Process {
-            let process = Process()
-            process.executableURL = URL(fileURLWithPath: "/usr/bin/openssl"); process.currentDirectoryURL = folder
-            process.arguments = line.split(separator: " ").map(String.init)
-            process.standardOutput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice; process.standardInput = Pipe()
-            try process.run()
-            return process
-        }
-        func make(_ line: String) throws { let p = try openssl(line); p.waitUntilExit(); same(p.terminationStatus, 0, line) }
-        for (name, days) in [("good", 30), ("other", 30)] { try make("req -x509 -newkey ec -pkeyopt ec_paramgen_curve:prime256v1 -nodes -keyout \(name).key -out \(name).pem -days \(days) -subj /CN=localhost -addext subjectAltName=DNS:localhost,IP:127.0.0.1") }
-        setenv("SSL_CERT_FILE", folder.appendingPathComponent("good.pem").path, 1)
-        defer { unsetenv("SSL_CERT_FILE") }
-
-        // A free port for each server
-        func free() async throws -> UInt16 {
-            let l = try NWListener(using: .tcp), log = Log()
-            l.stateUpdateHandler = { log.add("\($0)") }; l.start(queue: queue)
-            sure(await log.wait(for: "ready"), "a free port"); let port = l.port!.rawValue; l.cancel(); sure(await log.wait(for: "cancelled"), "freed")
-            return port
-        }
-        func attempt(_ host: String, _ port: UInt16, _ change: (NWProtocolTLS.Options) -> Void = { _ in }) async -> (NWConnection, Log) {
-            let options = NWProtocolTLS.Options(), log = Log()
-            change(options)
-            for _ in 0..<100 {  // until the server listens
-                let c = NWConnection(host: NWEndpoint.Host(host), port: NWEndpoint.Port(rawValue: port)!, using: NWParameters(tls: options))
-                c.stateUpdateHandler = { log.add("\($0)") }
-                c.start(queue: queue)
-                c.send(content: Data("hello\n".utf8), completion: .contentProcessed { log.add("sent \($0 == nil)") })  // waits for the handshake
-                _ = await log.wait { $0.all.contains { $0 == "ready" || $0.hasPrefix("failed") || $0.hasPrefix("waiting") } }
-                guard log.all.contains(where: { $0.hasPrefix("waiting") }) else { return (c, log) }
-                c.cancel(); try? await Task.sleep(nanoseconds: 50_000_000)
-                sure(await log.wait(for: "cancelled"), "cancelled"); log.reset()
-            }
-            return (NWConnection(host: "x", port: 1, using: .tcp), log)
-        }
-        let port = try await free(), server = try openssl("s_server -accept \(port) -cert good.pem -key good.key -alpn h2,echo -rev -quiet")
-        defer { server.terminate() }
-        for version in [tls_protocol_version_t.TLSv12, .TLSv13] {
-            let (c, log) = await attempt("localhost", port) {
-                sec_protocol_options_add_tls_application_protocol($0.securityProtocolOptions, "echo")
-                sec_protocol_options_set_max_tls_protocol_version($0.securityProtocolOptions, version)
-            }
-            check(log.all.contains("ready"), "TLS ready: \(log.all)")
-            c.receive(minimumIncompleteLength: 6, maximumLength: 100) { data, _, _, _ in log.add(data ?? Data()); log.add("got") }
-            sure(await log.wait(for: "got"), "answer"); same(String(decoding: log.data, as: UTF8.self), "olleh\n", "encrypted both ways")
-            let metadata = (c.metadata(definition: NWProtocolTLS.definition) as? NWProtocolTLS.Metadata)?.securityProtocolMetadata
-            same(metadata.map(sec_protocol_metadata_get_negotiated_tls_protocol_version), version, "version")
-            same(metadata.flatMap { sec_protocol_metadata_get_negotiated_protocol($0) }.map { String(cString: $0) }, "echo", "protocol")
-            c.cancel(); sure(await log.wait(for: "cancelled"), "TLS cancelled")
-        }
-        let (byAddress, log) = await attempt("127.0.0.1", port); check(log.all.contains("ready"), "certificate for an address"); byAddress.cancel()
-        let (wrong, wrongLog) = await attempt("localhost", port) { sec_protocol_options_set_tls_server_name($0.securityProtocolOptions, "example.com") }
-        check(wrongLog.all.contains { $0.contains("-9843") } && !wrongLog.all.contains("ready"), "another host's certificate: \(wrongLog.all)")
-        sure(await wrongLog.wait(for: "sent false"), "nothing sent"); wrong.cancel()
-
-        let second = try await free(), untrusted = try openssl("s_server -accept \(second) -cert other.pem -key other.key -rev -quiet")
-        defer { untrusted.terminate() }
-        let (stranger, strangerLog) = await attempt("localhost", second)
-        check(strangerLog.all.contains { $0.contains("-9807") || $0.contains("-9808") }, "unknown certificate: \(strangerLog.all)"); stranger.cancel()
-        let (allowed, allowedLog) = await attempt("localhost", second) { sec_protocol_options_set_peer_authentication_required($0.securityProtocolOptions, false) }
-        check(allowedLog.all.contains("ready"), "allowed by the app"); allowed.cancel()
-    }
+    // How long an ordinary layer takes
+    let big = image(56, 56, 64, .float16), layer = Source({ let d = MPSCNNConvolutionDescriptor(kernelWidth: 3, kernelHeight: 3, inputFeatureChannels: 64, outputFeatureChannels: 64); return d }()), k = conv(layer), began = Date(); _ = run(k, big); print("56 x 56, 64 to 64 channels, 3 x 3: \(Int(Date().timeIntervalSince(began) * 1000)) ms")
+    finish("Networks")
+  }
 }
