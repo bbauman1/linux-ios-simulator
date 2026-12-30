@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 251,
-   "branch": "viewer/slow-frames",
-   "sha": "69e9d48e347933f0f63187d33408e3248349d7b3",
-   "title": "Steadier live view: pack pixels before they leave the app",
-   "since": 1798605899.2881842
-  },
-  {
    "pr": 252,
    "branch": "glass/bottom-bar",
    "sha": "468624f611e51898bb56d51966518718e1e99132",
@@ -30,13 +23,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "881ca808",
-  "prs": [
-   251
-  ],
-  "since": 1798606190.7827046,
-  "beat": 1798606375.592911
- },
+ "test": null,
  "limit": null
 }
