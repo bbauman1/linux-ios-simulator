@@ -9,14 +9,6 @@
    "ok": "af60ab293410b20fccc00e6f7659a3ed03375e32"
   },
   {
-   "pr": 446,
-   "branch": "uitests/apps",
-   "sha": "a3c8f11c3fd232b8f2aef728b39ef8e9dc44bdba",
-   "title": "Run unit tests inside their app, and fix what open source UI tests found",
-   "since": 1798653472.4300072,
-   "ok": "a3c8f11c3fd232b8f2aef728b39ef8e9dc44bdba"
-  },
-  {
    "pr": 462,
    "branch": "ipad/ios27",
    "sha": "1f502f8fb228ce54a2d22eed8c97702725043dcf",
@@ -75,22 +67,21 @@
   "459": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
   "466": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
   "453": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
-  "474": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
+  "474": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "446": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
  "test": {
   "by": "several machines",
   "prs": [
    426,
    446,
-   460,
-   462,
    465,
    475,
    476,
    478
   ],
   "since": 1798654113.5699778,
-  "beat": 1798654401.3204856
+  "beat": 1798654407.8775485
  },
  "limit": 8,
  "runs": [
@@ -153,22 +144,6 @@
    ],
    "since": 1798654306.319407,
    "beat": 1798654306.3194075
-  },
-  {
-   "by": "7dc8f947",
-   "kind": "train",
-   "prs": [
-    446,
-    462,
-    460
-   ],
-   "shas": [
-    "a3c8f11c3fd232b8f2aef728b39ef8e9dc44bdba",
-    "1f502f8fb228ce54a2d22eed8c97702725043dcf",
-    "d71cf6d7d64e23b125314df31100aeb126861f8a"
-   ],
-   "since": 1798654398.649215,
-   "beat": 1798654398.6492152
   },
   {
    "by": "59c3efae",
