@@ -21,3 +21,11 @@ extern int SIMRenderCarryOn(BOOL (*ready)(void), void *(*memory)(int32_t width, 
 /// `time` is when the finger moved, on SIMNow's clock.
 extern void SIMSendTouch(UITouchPhase phase, NSInteger identifier, CGPoint p, NSTimeInterval time);
 extern int SIMRunWithViewer(NSString *principal, NSString *delegate);
+// Gives a link to the app. Returns why the app didn't take it, or nil.
+NSString *SIMHostOpenLink(NSString *url);
+BOOL SIMAppHasScheme(NSURL *u);  // Info.plist lists it
+typedef BOOL (*SIMLinkTaker)(const char *url, BOOL web);
+void SIMAddLinkTaker(SIMLinkTaker t);
+void SIMIgnoreLink(void);
+BOOL SIMLinkWasIgnored(void);  // since the last time it was asked
+BOOL SIMAppIsSwiftUI(void);  // it starts with SwiftUI's App

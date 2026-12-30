@@ -238,7 +238,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
     [v simDropOutsideConstraints];
     [old willRemoveSubview:v];
     [old->_subviews removeObjectIdenticalTo:v];
-    [old setNeedsLayout];
+    [old simSubviewsChanged];
   }
   i = MIN(i, _subviews.count);
   [_subviews insertObject:v atIndex:i];
@@ -254,8 +254,10 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [v didMoveToSuperview];
   [self didAddSubview:v];
   [self simLayoutJoined:v];
-  [self setNeedsLayout];
+  [self simSubviewsChanged];
 }
+// A layout that takes its subviews out and puts new ones in each time doesn't ask for another one with that.
+- (void)simSubviewsChanged { if (!_layer.simIsLayingOut) [self setNeedsLayout]; }
 - (void)setAutoresizingMask:(UIViewAutoresizing)m { if (m == _autoresizingMask) return; _autoresizingMask = m; [self simLayoutMaskChanged]; }
 // The layer may hold sublayers that aren't views, so go by neighbours.
 - (void)simPlaceLayer:(UIView *)v at:(NSUInteger)i {
@@ -313,7 +315,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [me->_layer removeFromSuperlayer];
   if (w) [me simSetWindow:nil];
   [me didMoveToSuperview];
-  [parent setNeedsLayout];
+  [parent simSubviewsChanged];
 }
 - (void)simWillMoveToWindow:(UIWindow *)w {
   UIViewController *vc = self.simViewController;

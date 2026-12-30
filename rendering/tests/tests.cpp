@@ -804,6 +804,22 @@ static void glass_shade() {
         sr_release(root);
     }
 }
+// Along its rim, large light glass takes on what is further in where that is brighter, but not where it is darker. Dark glass doesn't.
+static void glass_rim() {
+    const auto rim = [](bool dark, double inside, double below) {  // the lower rim, compared with the glass 16 points deep
+        SrLayer *root = box(sr_rect(0, 0, 400, 300), {inside, inside, inside, 1});
+        box(sr_rect(0, 210, 400, 90), {below, below, below, 1}, root);
+        SrLayer *g = glass(sr_rect(40, 40, 320, 200), 34, SR_GLASS_REGULAR, root);
+        sr_layer_set_number(g, SR_GLASS_DARK, dark);
+        Pixels p = render(root, 400, 300, 2);
+        sr_release(root);
+        const int d = p.at(400, 472)[1] - p.at(400, 448)[1];
+        return d;
+    };
+    CHECK(rim(false, 1, 0) > 25);
+    CHECK(rim(false, 0, 1) >= 0);
+    CHECK(rim(true, 1, 0) < 10);
+}
 // The light along the edge on its own, over what lies in the glass.
 static void glass_light() {
     for (bool dark : {false, true}) for (bool round : {false, true}) {
@@ -3479,7 +3495,6 @@ static void reading_in_round_clips() {
         int most = 0, many = 0;
         for (size_t i = 0; i < pixels[0].size(); i++) { const int d = std::abs(pixels[0][i] - pixels[1][i]); most = std::max(most, d); many += d > 2; }
         CHECK(most <= 8 && many < 200);
-        if (std::getenv("SHOW")) std::printf("round clip: at most %d, %d over 2\n", most, many);
     }
 }
 
@@ -4326,7 +4341,6 @@ static void tilted_cards() {
         }
         long sum = 0, many = 0, drawn = 0;
         for (size_t i = 0; i < pixels[0].size(); i++) { const int e = std::abs(pixels[0][i] - pixels[1][i]); sum += e, many += e > 40; if (i % 4 == 2) drawn += pixels[1][i] != 230; }
-        if (std::getenv("SHOW")) std::printf("tilted %g, eye at %g: %.3f on average, %ld over 40, %ld drawn\n", degrees, d, (double)sum / pixels[0].size(), many, drawn);
         CHECK(drawn > 100000 && sum < (long)pixels[0].size() && many < 12000);
         for (void *o : {(void *)r, (void *)p, (void *)card, (void *)layer, (void *)box}) sr_release(o);
     }
@@ -4402,6 +4416,7 @@ int main() {
     glass_layers();
     glass_text();
     glass_shade();
+    glass_rim();
     glass_light();
     animations();
     clocks();

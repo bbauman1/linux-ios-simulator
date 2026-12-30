@@ -42,7 +42,7 @@ static SIMPaints *Change(CGContextRef c) { return O(c)->_paints = [O(c)->_paints
 /// The color that numbers in this space stand for. A pattern's space stands for the one below it.
 static SrColor Color(id space, const CGFloat *k) {
   CGColorSpaceRef s = (__bridge CGColorSpaceRef)space, base = CGColorSpaceGetBaseColorSpace(s) ?: s;
-  if (!base || CGColorSpaceGetNumberOfComponents(base) == 1) return sr_rgba(k[0], k[0], k[0], k[1]);
+  if (!base) return sr_rgba(k[0], k[0], k[0], k[1]);
   CGColorRef color = CGColorCreate(base, k);
   SrColor r = SIMColor(color);
   CGColorRelease(color);

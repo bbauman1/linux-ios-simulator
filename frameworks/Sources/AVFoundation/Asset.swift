@@ -151,7 +151,7 @@ open class AVAssetTrack: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sen
   }
   open var formatDescriptions: [Any] {
     let types: [String: CMFormatDescription.MediaSubType] = ["h264": .h264, "hevc": .hevc, "mjpeg": .jpeg, "aac": .mpeg4AAC]
-    return [CMFormatDescription(_mediaType: track.kind == .video ? .video : .audio, subType: types[track.codec] ?? .init(rawValue: 0), dimensions: CMVideoDimensions(width: Int32(track.size.width), height: Int32(track.size.height)))]
+    return [CMFormatDescription(_mediaType: track.kind == .video ? .video : .audio, subType: types[track.codec] ?? .init(rawValue: 0), dimensions: CMVideoDimensions(width: Int32(track.size.width), height: Int32(track.size.height)), facts: track.noted.facts)]
   }
   open func hasMediaCharacteristic(_ c: AVMediaCharacteristic) -> Bool { c == .visual && mediaType == .video || c == .audible && mediaType == .audio || c == .legible && mediaType == .text }
 }
@@ -318,12 +318,12 @@ open class AVAssetImageGenerator: NSObject, @unchecked Sendable {
     if videoComposition != nil {
       guard let c = composer else { throw AVError(.invalidVideoComposition) }
       let at = (at * c.rate + 1e-6).rounded(.down) / c.rate
-      guard let data = c.data(url, at: at), let image = try c.frame(data, at: at)?._picture(maximumSize) else { throw AVError(.noImageAtTime) }
+      guard let data = c.data(url, at: at), let image = try c.frame(data, at: at)?._picture(maximumSize, video.colors) else { throw AVError(.noImageAtTime) }
       actualTime?.pointee = CMTime(seconds: at, preferredTimescale: 600)
       return image
     }
     let (w, h) = Media.fit(info.shown, maximumSize)
-    guard let image = Media.frame(url, at: at, w, h) else { throw AVError(.noImageAtTime) }
+    guard let image = Media.frame(url, at: at, w, h, video.colors) else { throw AVError(.noImageAtTime) }
     actualTime?.pointee = CMTime(seconds: at, preferredTimescale: 600)
     return image
   }
@@ -413,7 +413,7 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
         }
         if info.video != nil, let s = Self.sizes.first(where: { $0.0 == presetName }) {
           let tall = info.shown.height > info.shown.width, (w, h) = Media.fit(info.shown, CGSize(width: tall ? s.2 : s.1, height: tall ? s.1 : s.2))
-          a += ["-vf", "scale=\(w):\(h)", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+          a += ["-vf", "scale=\(w):\(h)" + info.video!.colors.scale(to: .hd), "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"] + VideoColors.hd.arguments
         }
         let mix = presetName == AVAssetExportPresetAppleM4A ? [] : AVAudioMix.filters(audioMix, asset, info, from: start)
         a += mix + (mix.contains("-map") && info.video != nil ? ["-map", "0:v:0"] : [])
@@ -475,7 +475,10 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
             let mix = AVAudioMix.filters(audioMix, asset, info, from: start, input: 1)
             a += (mix.isEmpty ? ["-map", "1:a:0"] : mix) + ["-c:a", "aac", "-aac_coder", "fast"]
           }
-          a += ["-vf", "scale=\(W):\(H):in_range=\(k.full ? "full" : "limited"):out_range=limited", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+          // The file is BT.709 whatever went in.
+          let from = info.video!.colors, old = from.primaries == "SMPTE_C"
+          let tail = old ? from.scale() + ",format=yuv444p,colorspace=all=bt709:ispace=\(from.name):iprimaries=smpte170m:itrc=bt709:irange=tv" : from.scale(to: .hd)
+          a += ["-vf", "scale=\(W):\(H):in_range=\(k.full ? "full" : "limited"):out_range=limited" + tail, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"] + VideoColors.hd.arguments
           if shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
           a += ["-f", type == .mov ? "mov" : "mp4", "file:" + to.path]
           let other = FileHandle(fileDescriptor: ends[1], closeOnDealloc: true)
@@ -490,13 +493,13 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
       if status == .cancelled { made.stop() } else { made.end() }
       if pipe >= 0 { if status == .cancelled { shutdown(pipe, Int32(SHUT_RDWR)) }; sending.wait(); shutdown(pipe, Int32(SHUT_WR)) }
       ok = ok && !made.stopped
-      if let (p, out) = encoder { _ = out.readDataToEndOfFile(); p.waitUntilExit(); ok = ok && p.terminationStatus == 0 } else { ok = false }
+      if let (p, out) = encoder { _ = out.readDataToEndOfFile(); p.finish(); ok = ok && p.terminationStatus == 0 } else { ok = false }
       if status == .cancelled { throw AVError(.operationCancelled) }
       guard ok else { throw AVError(.exportFailed) }
       progress = 1; status = .completed
     } catch {
       made.stop(); if pipe >= 0 { shutdown(pipe, Int32(SHUT_RDWR)); sending.wait(); close(pipe); pipe = -1 }
-      encoder?.0.terminate(); encoder?.0.waitUntilExit()
+      encoder?.0.terminate(); encoder?.0.finish()
       if encoder != nil { try? FileManager.default.removeItem(at: to) }  // begun here: it didn't exist before
       throw error
     }

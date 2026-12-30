@@ -70,6 +70,7 @@ static void MarkRoot(UIView *r) {
   r.simLayout->_dirty = YES;
   UIView *top = r;
   for (UIView *v = r; v; v = v.superview) { v.simWaits = YES; top = v; }
+  top.simLayout->_changes++;
   top.simInsetsMoved = YES;
   [top setNeedsLayout];
 }
@@ -186,6 +187,13 @@ static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView
   BOOL a = Moved(_safe, ^(UIView *v) { return [self solvedSafe:v]; }), b = Moved(_margins, ^(UIView *v) { return [self solvedMargins:v]; });
   return a || b;
 }
+// Only one flexible part takes all of the change. With several, the view keeps its place until its superview is resized.
+static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, BOOL inside, BOOL after) {
+  if (!!before + !!inside + !!after != 1 || after || !whole.n) return;
+  Expr *e = inside ? size : at;
+  *e = Plus(*e, whole, 1);
+  e->c -= now;
+}
 - (Box)box:(id)item {
   Box b;
   NSData *have = [_boxes objectForKey:item];
@@ -221,12 +229,13 @@ static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView
     Box p = Outset([self box:v.superview], v.superview == _root ? UIEdgeInsetsZero : v.superview.alignmentRectInsets);
     CGRect f = v.frame;
     b = (Box){Plus(p.x, Constant(f.origin.x), 1), Plus(p.y, Constant(f.origin.y), 1), Constant(f.size.width), Constant(f.size.height)};
-    // As on iOS, a view that grows with its superview makes that as large as its own content asks: a badge around a blur's contentView.
-    if (v.superview != _root && [self solves:v.superview]) {
+    // A view that stretches with its superview passes on what its own contents ask for, as the content of an effect view does.
+    // One that keeps its distance to the far edge moves along.
+    if (v.superview.autoresizesSubviews) {
       UIViewAutoresizing m = v.autoresizingMask;
-      CGSize up = v.superview.bounds.size;
-      if ((m & (UIViewAutoresizingFlexibleLeftMargin | UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleRightMargin)) == UIViewAutoresizingFlexibleWidth) b.w = Plus(p.w, Constant(f.size.width - up.width), 1);
-      if ((m & (UIViewAutoresizingFlexibleTopMargin | UIViewAutoresizingFlexibleHeight | UIViewAutoresizingFlexibleBottomMargin)) == UIViewAutoresizingFlexibleHeight) b.h = Plus(p.h, Constant(f.size.height - up.height), 1);
+      CGSize z = v.superview.bounds.size;
+      Stretch(&b.x, &b.w, p.w, z.width, m & UIViewAutoresizingFlexibleLeftMargin, m & UIViewAutoresizingFlexibleWidth, m & UIViewAutoresizingFlexibleRightMargin);
+      Stretch(&b.y, &b.h, p.h, z.height, m & UIViewAutoresizingFlexibleTopMargin, m & UIViewAutoresizingFlexibleHeight, m & UIViewAutoresizingFlexibleBottomMargin);
     }
     b = Inset(b, v.alignmentRectInsets);
   } else {
@@ -393,6 +402,7 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
   MarkRoot(RootOf(self.superview));
   if (IsRoot(self)) MarkRoot(self);
 }
+- (NSUInteger)simLayoutChanges { return TopOf(self).simLayout->_changes; }
 - (UIEdgeInsets)simEffectiveMargins {
   UIView *up = self.preservesSuperviewLayoutMargins ? self.superview : nil;
   return MarginsIn(self, self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? up.simEffectiveMargins : UIEdgeInsetsZero);

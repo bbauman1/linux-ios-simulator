@@ -241,6 +241,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
   CGPoint _between;  // and how far it lay from a whole pixel then
   BOOL _crossed;  // a constraint from further up reaches into this view, so it can't be solved alone
   NSArray<SIMReadInsets *> *_read;  // on a root: the insets that its solution depends on
+  NSUInteger _changes;  // on the window or what is topmost: how often anything in it became dirty
   CGRect _solved;
 }
 @end
@@ -293,6 +294,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simLayoutJoined:(UIView *)v;  // `v` is a new subview
 - (void)simLayoutMaskChanged;
 - (void)simInsetsMayMove;  // a view with solutions that depend on insets lies elsewhere now
+- (NSUInteger)simLayoutChanges;  // grows with every change to the layout of its window
 - (void)simSolveIfNeeded;
 - (void)simLookAtPlace;  // before a layout
 - (void)simApplySolvedFrames;
