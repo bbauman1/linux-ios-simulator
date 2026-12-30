@@ -28,15 +28,6 @@
    "on": "a2e5bb4d3eaa785f08d244e61672c12dc84e9d8c"
   },
   {
-   "pr": 474,
-   "branch": "uikit-bridge/objc-compiler",
-   "sha": "ba5b7dcff290e936739938351baa46e0da5189e0",
-   "title": "Apps with Objective-C from the ready-made install, and calls and names that packages need on stock Swift",
-   "since": 1798658123.907988,
-   "ok": "ba5b7dcff290e936739938351baa46e0da5189e0",
-   "on": "df01bd883753fd230b960462754c38df71db5fbf"
-  },
-  {
    "pr": 494,
    "branch": "xcode-build/library-order",
    "sha": "2837bb4b69cb058319b962d4a013288ce17c28d9",
@@ -247,6 +238,10 @@
   484,
   484,
   492,
-  491
+  491,
+  484,
+  492,
+  491,
+  474
  ]
 }
