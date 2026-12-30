@@ -1,0 +1,261 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Delivery details",
+               "value": null,
+               "frame": [
+                0,
+                53.667,
+                393,
+                44
+               ],
+               "children": [
+                {
+                 "role": "button",
+                 "label": "Cupcakes",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  53.667,
+                  105.667,
+                  44
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "heading",
+                 "label": "Delivery details",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  135.333,
+                  65.333,
+                  122.333,
+                  20.333
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "button",
+                 "label": "Star",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  281.667,
+                  53.667,
+                  50,
+                  44
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": "Edit",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  339.667,
+                  61.667,
+                  37.333,
+                  28.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    339.667,
+                    61.667,
+                    37.333,
+                    28.333
+                   ],
+                   "children": [
+                    {
+                     "role": "button",
+                     "label": "Edit",
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      339.667,
+                      61.667,
+                      37.333,
+                      28.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  393,
+                  852
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    393,
+                    852
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      393,
+                      852
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": "Second",
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        167.5,
+                        447.667,
+                        58,
+                        20.333
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

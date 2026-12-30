@@ -36,6 +36,17 @@
     {"args": ["-page", "text-renderer"], "steps": [{"wait": 0.5}, {"shot": "text-renderer"}]},
     {"args": ["-page", "sliders"], "steps": [{"wait": 0.5}, {"shot": "sliders"}]},
     {"args": ["-page", "section-margins"], "steps": [{"wait": 0.5}, {"shot": "section-margins"}]},
-    {"args": ["-page", "concentric"], "steps": [{"wait": 0.5}, {"shot": "concentric"}]}
+    {"args": ["-page", "concentric"], "steps": [{"wait": 0.5}, {"shot": "concentric"}]},
+    { "args": ["-page", "control-rows"], "steps": [{ "wait": 0.5 }, { "shot": "control-rows" }] },
+    { "args": ["-page", "bar-title-aside"], "steps": [{ "wait": 0.5 }, { "shot": "bar-title-aside" }] },
+    { "args": ["-page", "bar-title-back"], "steps": [{ "wait": 0.5 }, { "shot": "bar-title-back" }] },
+    { "args": ["-page", "bar-title-cut"], "steps": [{ "wait": 0.5 }, { "shot": "bar-title-cut" }] },
+    { "args": ["-page", "bar-title-buttons"], "steps": [{ "wait": 0.5 }, { "shot": "bar-title-buttons" }] },
+    { "args": ["-page", "ignoring"], "steps": [{ "wait": 0.5 }, { "shot": "ignoring" }] },
+    { "args": ["-page", "ignoring-tabs"], "steps": [{ "wait": 0.5 }, { "shot": "ignoring-tabs" }] },
+    { "args": ["-page", "levels"], "steps": [{ "wait": 0.5 }, { "shot": "levels" }] },
+    { "args": ["-page", "tall-page"], "steps": [{ "wait": 0.5 }, { "shot": "tall-page" }] },
+    { "args": ["-page", "held-row"], "steps": [{ "wait": 0.5 }, { "shot": "held-row" }, { "longPress": "held" }, { "wait": 1.5 }, { "shot": "held-row-open" }] },
+    { "args": ["-page", "held-row-plain"], "steps": [{ "wait": 0.5 }, { "shot": "held-row-plain" }, { "longPress": "held" }, { "wait": 1.5 }, { "shot": "held-row-plain-open" }] }
   ]
 }

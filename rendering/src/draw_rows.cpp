@@ -69,7 +69,18 @@ bool draw_rows(SkCanvas *canvas, const SkImage *image, const SkRect &from, const
         uint32_t *row = pixels.data() + (size_t)wide * (y - at.top());
         const int x = same ? at.left() - x0 : 0;
         mix_rows((uint8_t *)row, (const uint8_t *)b.addr32(x, i), (const uint8_t *)b.addr32(x, j), same ? wide * 4 : 4, mix, cover);
-        if (!same) std::fill_n(row, wide, row[0]);
+    }
+    // The middle of a bubble or of its outline: many rows of one color, or of none.
+    struct Run { int top, bottom; bool one; };
+    thread_local std::vector<Run> runs;
+    runs.clear();
+    const bool plain_colors = !same && (!image->colorSpace() || image->colorSpace()->isSRGB()) && (!canvas->imageInfo().colorSpace() || canvas->imageInfo().colorSpace()->isSRGB());
+    for (int y = 0, end; y < at.height(); y = end) {
+        const uint32_t color = pixels[(size_t)wide * y];
+        for (end = y + 1; plain_colors && end < at.height() && pixels[(size_t)wide * end] == color;) end++;
+        const bool one = plain_colors && (!(color >> 24) || (color >> 24 == 255 && paint.getAlpha() == 255 && (end - y) * wide >= 256));
+        if (!one && !runs.empty() && !runs.back().one) runs.back().bottom = end;
+        else runs.push_back({y, end, one});
     }
     const bool solid = image->isOpaque() && (!smooth || (top == std::floor(top) && bottom == std::floor(bottom)));
     SkPaint plain = paint;
@@ -78,11 +89,22 @@ bool draw_rows(SkCanvas *canvas, const SkImage *image, const SkRect &from, const
     const int most = canvas->isClipRect() ? at.height() : 16;
     canvas->save();
     canvas->setMatrix(SkMatrix::I());
-    for (int y = 0; y < at.height(); y += most) {
-        const SkImageInfo info = b.info().makeWH(wide, std::min(most, at.height() - y)).makeAlphaType(solid ? kOpaque_SkAlphaType : kPremul_SkAlphaType);
-        // Drawn before this returns, so the pixels can stay here.
-        auto piece = SkImages::RasterFromPixmap(SkPixmap(info, pixels.data() + (size_t)wide * y, (size_t)wide * 4), nullptr, nullptr);
-        canvas->drawImage(piece, (float)at.left(), (float)(at.top() + y), SkSamplingOptions(), &plain);
+    for (const Run &run : runs) {
+        if (run.one) {
+            const uint32_t color = pixels[(size_t)wide * run.top], x = color & 255, g = color >> 8 & 255, z = color >> 16 & 255;
+            if (!(color >> 24)) continue;
+            SkPaint fill = plain;
+            fill.setColor(b.colorType() == kRGBA_8888_SkColorType ? SkColorSetRGB(x, g, z) : SkColorSetRGB(z, g, x));
+            canvas->drawIRect(SkIRect::MakeLTRB(at.left(), at.top() + run.top, at.right(), at.top() + run.bottom), fill);
+            continue;
+        }
+        if (!same) for (int y = run.top; y < run.bottom; y++) std::fill_n(pixels.data() + (size_t)wide * y, wide, pixels[(size_t)wide * y]);
+        for (int y = run.top; y < run.bottom; y += most) {
+            const SkImageInfo info = b.info().makeWH(wide, std::min(most, run.bottom - y)).makeAlphaType(solid ? kOpaque_SkAlphaType : kPremul_SkAlphaType);
+            // Drawn before this returns, so the pixels can stay here.
+            auto piece = SkImages::RasterFromPixmap(SkPixmap(info, pixels.data() + (size_t)wide * y, (size_t)wide * 4), nullptr, nullptr);
+            canvas->drawImage(piece, (float)at.left(), (float)(at.top() + y), SkSamplingOptions(), &plain);
+        }
     }
     canvas->restore();
     return true;
