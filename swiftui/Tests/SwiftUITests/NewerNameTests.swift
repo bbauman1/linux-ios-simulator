@@ -93,4 +93,15 @@ private func text(_ color: Color, _ string: String) -> AttributedString {
         func scale(_ direction: LayoutDirection) -> Data { Data("\(host(100, 100, Box("arrow", 20, 20).layoutDirectionBehavior(.mirrors).environment(\.layoutDirection, direction)).render())".utf8) }
         #expect(scale(.leftToRight) != scale(.rightToLeft))
     }
+    @Test func steppersTellWhenTheyAreEdited() {
+        final class Log { var edits: [Bool] = [] }
+        struct Page: View {
+            let log: Log
+            @State var value = 0.0
+            var body: some View { Stepper(value: $value, step: 2, onEditingChanged: { log.edits.append($0) }) { Text("Value \(Int(value))") }.foregroundStyle(.quinary) }
+        }
+        let log = Log(), host = phone(Page(log: log))
+        host.tap(host.control(label: "Increment"))
+        #expect(log.edits == [true, false] && host.labels.contains { $0.contains("Value 2") })
+    }
 }

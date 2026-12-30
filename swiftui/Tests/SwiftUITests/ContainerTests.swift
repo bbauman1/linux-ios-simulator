@@ -192,6 +192,12 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         #expect(h.labels.contains("Pears"))
         _ = h.element(label: "Pears").map { h.tap($0) }
         #expect(h.labels.contains("found pear") && !h.labels.contains("Pears"))
+        let older = phone(NavigationStack {
+            Text("Inside").searchable(text: .constant(""), prompt: "Fruit") { Text("Plums") }.toolbar { ToolbarItem(placement: .destructiveAction) { Button("Discard") {} } }
+        })
+        #expect(older.labels.contains("Discard"))
+        _ = older.element(label: "Search").map { older.tap($0) }
+        #expect(older.labels.contains("Plums"))
     }
 }
 

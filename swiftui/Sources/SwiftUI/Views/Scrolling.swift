@@ -83,6 +83,10 @@ final class ScrollNode<Content: View>: EvaluatingNode {
         guard let content = child?.singleItem() else { return [] }
         let view = view as! ScrollContainer<Content>
         memory.showsBars = view.showsBars && view.page == nil
+        if memory.flashes != env.scrollFlash {
+            memory.flashes = env.scrollFlash
+            host.scrollBars.flash(host.itemID(id, 0))
+        }
         return [ScrollItem(content, id: host.itemID(id, 0), env: env, behavior: view.behavior, targets: view.targets, margins: view.margins, axes: view.axes, offset: { [unowned self] in offset }, setOffset: { [unowned self] in
             guard offset != $0 else { return }
             offset = $0
@@ -142,7 +146,9 @@ final class ScrollItem: UnaryItem {
         if !env.scrollClipDisabled { node.clip = Path(node.bounds) }
         node.contentShape = Path(node.bounds)
         let interaction = Interaction(), axes = axes, setOffset = setOffset
-        container.report(CGSize(width: rect.width - margins.leading - margins.trailing, height: rect.height - margins.top - margins.bottom), context.host)
+        // Content that is too wide doesn't count, or views as wide as this would make it wider and wider.
+        let width = axes.contains(.horizontal) ? rect.width : min(rect.width, p.width ?? rect.width)
+        container.report(CGSize(width: width - margins.leading - margins.trailing, height: rect.height - margins.top - margins.bottom), context.host)
         // Where the targets start, as scroll positions. Read when a flick ends.
         targets?.frames = []
         let environment = env, origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
@@ -330,8 +336,6 @@ extension View {
         }
     }
     // Indicators aren't drawn, so there is nothing to flash.
-    nonisolated public func scrollIndicatorsFlash(onAppear: Bool) -> some View { self }
-    nonisolated public func scrollIndicatorsFlash(trigger value: some Equatable) -> some View { self }
     /// The index at the side of a list isn't drawn.
     nonisolated public func sectionIndexLabel(_ label: Text?) -> some View { self }
     @_disfavoredOverload nonisolated public func sectionIndexLabel(_ label: String?) -> some View { self }
@@ -590,7 +594,8 @@ private struct ListRow: View {
             } else if deletes {
                 Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.accessibilityLabel("Remove").onTapGesture { withAnimation { asksToDelete.toggle() } }
             }
-            row.frame(maxWidth: .infinity, alignment: .leading)
+            // What is too wide doesn't make the list wider, and sticks out on both sides.
+            row.frame(maxWidth: .infinity, alignment: .leading).frame(minWidth: 0, maxWidth: .infinity)
             if let badge = row.traits.list.badge, !row.traits.list.showsBadge { RowBadgeLabel(label: badge) }
             if isEditing, row.traits.rowDrop?.move != nil {
                 Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder")
@@ -653,8 +658,19 @@ private final class RowItem: UnaryItem {
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var node = RenderNode(id: id, frame: rect)
-        node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        let menus = RowMenus()
+        var inner = context.moved(by: rect.origin)
+        inner.rowMenus = menus
+        node.children = base.render(in: node.bounds, p, inner)
         node.contentShape = Path(node.bounds)
+        for (anchor, isLifted) in menus.found {
+            var picture = node
+            picture.frame.origin = .zero
+            if isLifted { node.opacity = 0 }
+            anchor.preview = [picture]
+            anchor.frame = CGRect(origin: context.origin + rect.origin, size: rect.size)
+            anchor.rowShape = RoundedRectangle(cornerRadius: cardRadius ?? 10).path(in: node.bounds)
+        }
         func rowAction(_ nodes: [RenderNode]) -> Interaction? {
             for node in nodes {
                 if let role = node.accessibility?.role, role == "tabGroup" || role == "stepper" { continue }
@@ -669,6 +685,7 @@ private final class RowItem: UnaryItem {
         interaction.onTap = action?.onTap
         if let choose, isEditing || action == nil { interaction.onTap = { choose() } }
         if !isEditing { interaction.onDelete = delete }
+        if !isEditing, rowDrop?.move == nil { interaction.onLongPress = menus.found.first?.anchor.open }
         if let swipe { interaction.swipe = (swipe(rect.width, id, context.host), { [canMove] side in MainActor.assumeIsolated { canMove(side) } }) }
         if let cardRadius { node.clip = RoundedRectangle(cornerRadius: cardRadius).path(in: node.bounds) } else if shift != 0 { node.clip = Path(node.bounds) }
         if let rowDrop {
