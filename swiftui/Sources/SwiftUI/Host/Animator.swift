@@ -22,6 +22,40 @@ import Foundation
             motions = [Motion(delta: [old - new], animation: animation, start: time)]
         }
     }
+    /// The effects on a symbol, and the one that it replaces.
+    private struct SymbolState {
+        var look: SymbolLook, clocks: [SymbolClock], old: SymbolLook?, since = 0.0
+        init?(_ node: RenderNode, at time: Double) {
+            guard let look = Self.look(node) else { return nil }
+            (self.look, clocks) = (look, look.drawing.effects.map { SymbolClock($0, isNew: true, at: time) })
+        }
+        /// Nil for symbols that never move.
+        private static func look(_ node: RenderNode) -> SymbolLook? {
+            guard case .image(let source, let drawing) = node.content, case .system = source, drawing.swap != nil || !drawing.effects.isEmpty else { return nil }
+            return SymbolLook(source: source, drawing: drawing, size: node.frame.size)
+        }
+        private static func name(_ look: SymbolLook) -> String { if case .system(let request) = look.source { request.name } else { "" } }
+        static func update(_ state: inout SymbolState?, _ node: RenderNode, at time: Double) {
+            guard var new = state, let look = look(node) else { state = SymbolState(node, at: time); return }
+            if look.drawing.swap != nil, name(look) != name(new.look) { (new.old, new.since) = (new.look, time) }
+            new.look = look
+            for (index, play) in look.drawing.effects.enumerated() {
+                if index < new.clocks.count { new.clocks[index].update(play, at: time) } else { new.clocks.append(SymbolClock(play, isNew: false, at: time)) }
+            }
+            new.clocks.removeLast(new.clocks.count - look.drawing.effects.count)
+            state = new
+        }
+        /// When nothing moves any more, at the latest.
+        var end: Double {
+            let swap = old == nil ? -.infinity : since + 0.8 / (look.drawing.swap?.speed ?? 1)
+            return zip(look.drawing.effects, clocks).reduce(swap) { max($0, $1.1.end($1.0)) }
+        }
+        func show(_ node: inout RenderNode, at time: Double) {
+            guard case .image(let source, var drawing) = node.content else { return }
+            drawing.moment = SymbolMoment(plays: zip(drawing.effects, clocks).compactMap { $1.now($0, time) }, old: old.map { [$0] } ?? [], since: time - since)
+            node.content = .image(source, drawing)
+        }
+    }
     private final class Snapshot { let node: RenderNode; init(_ node: RenderNode) { self.node = node } }
     private struct Record {
         var numbers: [Double], shape: [Int]
@@ -30,6 +64,12 @@ import Foundation
         /// What a covered node looked like, while it is still moving away.
         var snapshot: Snapshot?
         var isLeftOut = false
+        var symbol: SymbolState?, symbolMoves = false
+        mutating func updateSymbol(_ node: RenderNode, at time: Double) {
+            guard case .image = node.content else { if symbol != nil { (symbol, symbolMoves) = (nil, false) }; return }
+            SymbolState.update(&symbol, node, at: time)
+            symbolMoves = symbol.map { $0.end > time } ?? false
+        }
     }
     /// A removed node on its way out, drawn after the sibling it followed.
     private struct Ghost { var node: RenderNode, after: Int?, presence: Presence }
@@ -48,7 +88,7 @@ import Foundation
         prune(time)
         guard let old = tree else {
             tree = new
-            add(new)
+            add(new, time)
             return
         }
         var ids = Set<Int>()
@@ -68,6 +108,7 @@ import Foundation
             if var record = records[node.id] {
                 let wasCovered = record.presence.target == 1
                 change(&record, numbers, shape, current, time)
+                record.updateSymbol(node, at: time)
                 if let parts = node.covered, !wasCovered {
                     if let current, let old = find(node.id, in: old) {
                         let from = record.presence.value(time)
@@ -88,11 +129,13 @@ import Foundation
                 var before = numbers
                 (before[0], before[1]) = (Double(start.x), Double(start.y))
                 var record = Record(numbers: before, shape: shape)
+                record.updateSymbol(node, at: time)
                 change(&record, numbers, shape, current, time)
                 records[node.id] = record
                 childrenInPlace = false
             } else {
                 var record = Record(numbers: numbers, shape: shape)
+                record.updateSymbol(node, at: time)
                 let isAllNew = !contains(node, anyOf: known)
                 if isInPlace, isAllNew, let transition = Self.transition(of: node), let animation = transition.animation ?? current, !transition.insertion.isEmpty {
                     record.presence.parts = transition.insertion
@@ -160,11 +203,12 @@ import Foundation
         return isAnimating ? present(tree, time) : tree
     }
     /// Whether the drawing will still change by itself, as of the last call with a time.
-    public var isAnimating: Bool { !ghosts.isEmpty || records.values.contains { !$0.motions.isEmpty || !$0.presence.motions.isEmpty } }
+    public var isAnimating: Bool { !ghosts.isEmpty || records.values.contains { !$0.motions.isEmpty || !$0.presence.motions.isEmpty || $0.symbolMoves } }
     /// When the last animation that ends will have ended.
     public var end: Double {
         let motions = records.values.flatMap { $0.motions + $0.presence.motions } + ghosts.values.joined().flatMap(\.presence.motions)
-        return motions.filter { !$0.isForever }.map { $0.start + $0.animation.duration }.max() ?? 0
+        let symbols = records.values.compactMap { $0.symbolMoves ? $0.symbol?.end : nil }.filter { $0 < .infinity }
+        return max(motions.filter { !$0.isForever }.map { $0.start + $0.animation.duration }.max() ?? 0, symbols.max() ?? 0)
     }
 
     /// Views that take over from one that goes, because both have the same `matchedGeometryEffect`.
@@ -223,12 +267,14 @@ import Foundation
 
     // MARK: Bookkeeping
 
-    private func add(_ node: RenderNode) {
+    private func add(_ node: RenderNode, _ time: Double) {
         let (numbers, shape) = NodeNumbers.read(node)
-        records[node.id] = Record(numbers: numbers, shape: shape, presence: Presence(target: node.covered == nil ? 0 : 1, parts: node.covered ?? []), isLeftOut: node.isLeftOut)
+        var record = Record(numbers: numbers, shape: shape, presence: Presence(target: node.covered == nil ? 0 : 1, parts: node.covered ?? []), isLeftOut: node.isLeftOut)
+        record.updateSymbol(node, at: time)
+        records[node.id] = record
         if node.isDrawing { return }
-        node.children.forEach(add)
-        node.mask?.forEach(add)
+        node.children.forEach { add($0, time) }
+        node.mask?.forEach { add($0, time) }
     }
     private func change(_ record: inout Record, _ numbers: [Double], _ shape: [Int], _ animation: Animation?, _ time: Double) {
         let isSameShape = record.shape == shape && record.numbers.count == numbers.count
@@ -249,6 +295,10 @@ import Foundation
         record.shape = shape
     }
     private func prune(_ time: Double) {
+        for (id, record) in records where record.symbolMoves && record.symbol!.end <= time {
+            records[id]!.symbolMoves = false
+            records[id]!.symbol!.old = nil
+        }
         for (id, record) in records where !record.motions.isEmpty || !record.presence.motions.isEmpty {
             records[id]!.motions.removeAll { $0.isOver(time) || !$0.delta.contains { $0 != 0 } }
             records[id]!.presence.motions.removeAll { $0.isOver(time) }
@@ -336,6 +386,7 @@ import Foundation
                 }
                 NodeNumbers.write(numbers, to: &result)
             }
+            if let record, record.symbolMoves { record.symbol!.show(&result, at: time) }
             result.mask = node.mask?.map { present($0, time) }
             let leaving = node.isDrawing ? [] : ghosts[node.id] ?? []
             func gone(_ id: Int?) -> [RenderNode] { leaving.filter { $0.after == id }.map { move($0.node, $0.presence, time) } }

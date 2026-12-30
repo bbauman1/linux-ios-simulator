@@ -51,6 +51,18 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     check(scene.atPoint(CGPoint(x: 5, y: 195)) === corner && scene.nodes(at: CGPoint(x: 50, y: 150)).isEmpty, "at a point")
     let picture = view.texture(from: corner); same(picture?.size(), CGSize(width: 10, height: 10), "picture of a node")
 
+    // A sprite pulled out of shape: its right half goes to the middle, so that nothing is left on the right
+    let sheet = SKSpriteNode(color: .red, size: CGSize(width: 40, height: 40)); sheet.position = CGPoint(x: 50, y: 150); scene.addChild(sheet)
+    func red(_ x: CGFloat, _ y: CGFloat) -> Bool {
+      let image = view.texture(from: sheet)!.cgImage(), k = CGFloat(image.width) / 40; var pixel: [UInt8] = [0, 0, 0, 0]
+      let context = CGContext(data: &pixel, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+      context.draw(image, in: CGRect(x: -(x + 20) * k, y: -(y + 20) * k, width: CGFloat(image.width), height: CGFloat(image.height))); return pixel[0] > 200
+    }
+    check(red(15, 0) && red(-15, 0) , "even"); let even = SKWarpGeometryGrid(columns: 2, rows: 1); same(even.vertexCount, 6, "corners"); same(even.sourcePosition(at: 4), SIMD2(0.5, 1), "the middle of the top")
+    let pulled = even.replacingByDestinationPositions(positions: [SIMD2(0, 0), SIMD2(0.25, 0), SIMD2(0.5, 0), SIMD2(0, 1), SIMD2(0.25, 1), SIMD2(0.5, 1)])
+    sheet.run(.animate(withWarps: [pulled, even], times: [0.2, 0.6])!); wait(0.1); check(red(5, 0) && !red(18, 0), "half way"); wait(0.1); check(red(-5, 0) && red(-15, 5) && !red(5, 0), "pulled"); wait(0.5); check(red(15, 0), "back again")
+    check(SKAction.animate(withWarps: [pulled], times: [1, 2]) == nil, "a time for each"); sheet.removeFromParent()
+
     view.touchesMoved([], with: nil); scene.touchesMoved([], with: nil)  // goes up to the window, not round in circles
 
     // Impulses: a body of 150 points square weighs density × 1 m²
