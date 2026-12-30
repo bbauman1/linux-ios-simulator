@@ -23,7 +23,9 @@
    "branch": "swiftui/merge",
    "sha": "1eb479aee9126efe8fdff6f6d9e65dc7174e82d3",
    "title": "SwiftUI: update only what changed, so moving pages take half the time",
-   "since": 1798661752.3240952
+   "since": 1798661752.3240952,
+   "ok": "1eb479aee9126efe8fdff6f6d9e65dc7174e82d3",
+   "on": "afea60d8c084df38004cc030f9d7e82d0642974f"
   },
   {
    "pr": 426,
@@ -86,18 +88,6 @@
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "00b25f27",
-   "kind": "check",
-   "prs": [
-    506
-   ],
-   "shas": [
-    "1eb479aee9126efe8fdff6f6d9e65dc7174e82d3"
-   ],
-   "since": 1798661757.7262878,
-   "beat": 1798662633.9615455
-  },
   {
    "by": "14b27a4b",
    "kind": "check",
