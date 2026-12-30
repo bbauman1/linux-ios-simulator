@@ -1,0 +1,67 @@
+@testable @_spi(Host) import SwiftUI
+import Foundation
+import Testing
+
+@MainActor @Suite struct CanvasTests {
+    private func drawn<S: View>(_ canvas: Canvas<S>) -> RenderNode {
+        let host = ViewHost(size: CGSize(width: 100, height: 100), rootView: canvas)
+        host.update()
+        func find(_ node: RenderNode) -> RenderNode? { node.accessibility?.isHidden == true ? node : node.children.lazy.compactMap(find).first }
+        return find(host.render())!
+    }
+    private func all(_ node: RenderNode) -> [RenderNode] { [node] + node.children.flatMap(all) + (node.mask ?? []).flatMap(all) }
+    private let box = Path(CGRect(x: 10, y: 20, width: 30, height: 40))
+
+    @Test func pointsOfGradientsFollowTheTransform() {
+        let node = drawn(Canvas { c, _ in
+            c.translateBy(x: 10, y: 0); c.scaleBy(x: 2, y: 2)
+            c.fill(box, with: .linearGradient(Gradient(colors: [.red, .blue]), startPoint: CGPoint(x: 5, y: 0), endPoint: CGPoint(x: 20, y: 0)))
+        }).children[0]
+        guard case .shape(let path, .linear(_, let start, let end), _) = node.content else { Issue.record("no gradient"); return }
+        #expect(path.boundingRect == CGRect(x: 30, y: 40, width: 60, height: 80) && abs(start.x - 0.2) < 0.001 && abs(end.x - 0.5) < 0.001)
+    }
+    @Test func stylesCountWithinTheShape() {
+        let node = drawn(Canvas { c, _ in c.fill(box, with: .style(.linearGradient(colors: [.red, .blue], startPoint: .top, endPoint: .bottom))) }).children[0]
+        #expect(node.frame == CGRect(x: 10, y: 20, width: 30, height: 40))
+    }
+    @Test func clipsAddUpAndFiltersRunLastFirst() {
+        let clips = drawn(Canvas { c, _ in
+            c.clip(to: box); c.clip(to: Path(CGRect(x: 20, y: 0, width: 80, height: 100)))
+            #expect(c.clipBoundingRect == CGRect(x: 20, y: 20, width: 20, height: 40))
+            c.fill(box, with: .foreground)
+        }).children[0]
+        #expect(clips.clip != nil && clips.children[0].clip != nil)
+        let filters = drawn(Canvas { c, _ in c.addFilter(.brightness(0.5)); c.addFilter(.blur(radius: 3)); c.fill(box, with: .foreground) }).children[0]
+        #expect(filters.colors != nil && filters.blurRadius == 0 && filters.children[0].blurRadius == 3)
+    }
+    @Test func layersStartAfreshAndCopiesKeepTheirState() {
+        let node = drawn(Canvas { c, _ in
+            c.opacity = 0.5
+            c.drawLayer { inner in #expect(inner.opacity == 1); inner.opacity = 0.2 }
+            #expect(c.opacity == 0.5)
+            c.clipToLayer(options: .inverse) { $0.fill(box, with: .foreground) }
+            c.fill(box, with: .color(.red))
+        })
+        #expect(node.children.count == 2 && node.children[1].mask?.count == 2 && node.compositing == nil)
+        #expect(drawn(Canvas { c, _ in c.blendMode = .xor; c.fill(box, with: .foreground) }).compositing == .group)
+    }
+    @Test func symbolsAreFoundByTagAndDrawnSeveralTimes() {
+        let node = drawn(Canvas { c, _ in
+            #expect(c.resolveSymbol(id: "a")?.size == CGSize(width: 12, height: 8))
+            for x in 0..<3 { c.draw(c.resolveSymbol(id: "a")!, at: CGPoint(x: x * 20, y: 50), anchor: .topLeading) }
+        } symbols: { Color.red.frame(width: 12, height: 8).tag("a"); Text("B").tag("b") })
+        #expect(node.children.map(\.frame.minX) == [0, 20, 40])
+        let ids = all(node).map(\.id)
+        #expect(Set(ids).count == ids.count)
+    }
+    @Test func textAndTiles() {
+        let node = drawn(Canvas { c, _ in
+            let text = c.resolve(Text("Hello")), size = text.measure(in: CGSize(width: 100, height: 100))
+            #expect(size.width > 0 && text.firstBaseline(in: size) > 0)
+            c.draw(text, at: CGPoint(x: 50, y: 50), anchor: .topLeading)
+            c.fill(Path(CGRect(x: 0, y: 0, width: 60, height: 60)), with: .tiledImage(Image(systemName: "star"), scale: 1))
+        })
+        #expect(node.children[0].frame.origin == CGPoint(x: 50, y: 50))
+        #expect(node.children[1].children.count >= 4 && node.children[1].mask?.count == 1)
+    }
+}

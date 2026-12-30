@@ -3,35 +3,158 @@ import Foundation
 /// Immediate-mode drawing. The commands become nodes, so any backend can draw them.
 @MainActor public struct GraphicsContext {
     public struct Shading: Sendable {
-        let style: AnyShapeStyle
-        public static func color(_ color: Color) -> Shading { Shading(style: AnyShapeStyle(color)) }
+        enum Kind: Sendable {
+            case style(AnyShapeStyle), foreground, backdrop
+            // Points are in the context's own coordinates.
+            case linear(Gradient, CGPoint, CGPoint), radial(Gradient, CGPoint, CGFloat, CGFloat), conic(Gradient, CGPoint, Angle)
+            case tiled(Image, CGPoint, CGFloat)
+        }
+        let kind: Kind
+        public static func color(_ color: Color) -> Shading { .init(kind: .style(AnyShapeStyle(color))) }
         public static func color(_ space: Color.RGBColorSpace = .sRGB, red: Double, green: Double, blue: Double, opacity: Double = 1) -> Shading { .color(Color(space, red: red, green: green, blue: blue, opacity: opacity)) }
-        public static func style<S: ShapeStyle>(_ style: S) -> Shading { Shading(style: AnyShapeStyle(style)) }
-        public static var foreground: Shading { Shading(style: AnyShapeStyle(ForegroundStyle())) }
+        public static func color(_ space: Color.RGBColorSpace = .sRGB, white: Double, opacity: Double = 1) -> Shading { .color(Color(space, white: white, opacity: opacity)) }
+        /// Unit points of a gradient count within the shape that is drawn.
+        public static func style<S: ShapeStyle>(_ style: S) -> Shading { .init(kind: .style(AnyShapeStyle(style))) }
+        public static func linearGradient(_ gradient: Gradient, startPoint: CGPoint, endPoint: CGPoint, options: GradientOptions = .init()) -> Shading { .init(kind: .linear(gradient, startPoint, endPoint)) }
+        public static func radialGradient(_ gradient: Gradient, center: CGPoint, startRadius: CGFloat, endRadius: CGFloat, options: GradientOptions = .init()) -> Shading { .init(kind: .radial(gradient, center, startRadius, endRadius)) }
+        public static func conicGradient(_ gradient: Gradient, center: CGPoint, angle: Angle = Angle(), options: GradientOptions = .init()) -> Shading { .init(kind: .conic(gradient, center, angle)) }
+        /// Tiles start at `origin`. A part of the image is not cut out.
+        public static func tiledImage(_ image: Image, origin: CGPoint = .zero, sourceRect: CGRect = CGRect(x: 0, y: 0, width: 1, height: 1), scale: CGFloat = 1) -> Shading { .init(kind: .tiled(image, origin, scale)) }
+        public static func shader(_ shader: Shader, bounds: CGRect = .zero) -> Shading { .style(shader) }
+        /// The first one is used.
+        public static func palette(_ shadings: [Shading]) -> Shading { shadings.first ?? .foreground }
+        public static var foreground: Shading { .init(kind: .foreground) }
+        /// Draws nothing, because what is behind is not known here.
+        public static var backdrop: Shading { .init(kind: .backdrop) }
     }
-    final class Recording { var nodes: [RenderNode] = [] }
+    /// Gradients keep their last color at both ends and mix as sRGB, whatever the options say.
+    public struct GradientOptions: OptionSet, Sendable {
+        public let rawValue: UInt32
+        public init(rawValue: UInt32) { self.rawValue = rawValue }
+        public static let `repeat` = Self(rawValue: 1), mirror = Self(rawValue: 2), linearColor = Self(rawValue: 4)
+    }
+    public struct ClipOptions: OptionSet, Sendable {
+        public let rawValue: UInt32
+        public init(rawValue: UInt32) { self.rawValue = rawValue }
+        public static let inverse = Self(rawValue: 1)
+    }
+    public struct BlendMode: Equatable, Sendable {
+        enum Kind: Equatable, Sendable { case usual(SwiftUI.BlendMode), other(Compositing) }
+        let kind: Kind
+        private init(_ mode: SwiftUI.BlendMode) { kind = .usual(mode) }
+        private init(_ mode: Compositing) { kind = .other(mode) }
+        public static let normal = Self(.normal), multiply = Self(.multiply), screen = Self(.screen), overlay = Self(.overlay), darken = Self(.darken), lighten = Self(.lighten)
+        public static let colorDodge = Self(.colorDodge), colorBurn = Self(.colorBurn), softLight = Self(.softLight), hardLight = Self(.hardLight), difference = Self(.difference), exclusion = Self(.exclusion)
+        public static let hue = Self(.hue), saturation = Self(.saturation), color = Self(.color), luminosity = Self(.luminosity)
+        public static let sourceAtop = Self(.sourceAtop), destinationOver = Self(.destinationOver), destinationOut = Self(.destinationOut), plusDarker = Self(.plusDarker), plusLighter = Self(.plusLighter)
+        public static let clear = Self(Compositing.clear), copy = Self(Compositing.copy), sourceIn = Self(Compositing.sourceIn), sourceOut = Self(Compositing.sourceOut)
+        public static let destinationIn = Self(Compositing.destinationIn), destinationAtop = Self(Compositing.destinationAtop), xor = Self(Compositing.xor)
+    }
+    public struct FilterOptions: OptionSet, Sendable {
+        public let rawValue: UInt32
+        public init(rawValue: UInt32) { self.rawValue = rawValue }
+        public static let linearColor = Self(rawValue: 1)
+    }
+    public struct BlurOptions: OptionSet, Sendable {
+        public let rawValue: UInt32
+        public init(rawValue: UInt32) { self.rawValue = rawValue }
+        public static let opaque = Self(rawValue: 1), dithersResult = Self(rawValue: 2)
+    }
+    public struct ShadowOptions: OptionSet, Sendable {
+        public let rawValue: UInt32
+        public init(rawValue: UInt32) { self.rawValue = rawValue }
+        public static let shadowAbove = Self(rawValue: 1), shadowOnly = Self(rawValue: 2), invertsAlpha = Self(rawValue: 4), disablesGroup = Self(rawValue: 8)
+    }
+    public struct Filter: Sendable {
+        let apply: @Sendable (inout RenderNode, EnvironmentValues) -> Void
+        private static func colors(_ matrix: ColorMatrix) -> Filter { .init { node, _ in node.colors = matrix } }
+        public static func blur(radius: CGFloat, options: BlurOptions = .init()) -> Filter { .init { node, _ in node.blurRadius = radius } }
+        /// The shadow is below the drawing, whatever the options say.
+        public static func shadow(color: Color = Color(.sRGBLinear, white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0, blendMode: GraphicsContext.BlendMode = .normal, options: ShadowOptions = .init()) -> Filter {
+            .init { $0.shadow = ShadowEffect(color: color.resolve(in: $1), radius: radius, offset: CGSize(width: x, height: y)) }
+        }
+        public static func colorMultiply(_ color: Color) -> Filter { .init { $0.colors = .multiply(color.resolve(in: $1)) } }
+        public static func hueRotation(_ angle: Angle) -> Filter { colors(.hueRotation(angle.radians)) }
+        public static func saturation(_ amount: Double) -> Filter { colors(.saturation(amount)) }
+        public static func brightness(_ amount: Double) -> Filter { colors(.brightness(amount)) }
+        public static func contrast(_ amount: Double) -> Filter { colors(.contrast(amount)) }
+        public static func grayscale(_ amount: Double) -> Filter { colors(.saturation(1 - min(max(amount, 0), 1))) }
+        public static func colorInvert(_ amount: Double = 1) -> Filter {
+            let k = 1 - 2 * amount
+            return colors(ColorMatrix([k, 0, 0, 0, amount, 0, k, 0, 0, amount, 0, 0, k, 0, amount, 0, 0, 0, 1, 0]))
+        }
+        public static var luminanceToAlpha: Filter { colors(.luminanceToAlpha) }
+        /// Shows one color where the drawing is dense enough. The upper bound is not looked at.
+        public static func alphaThreshold(min: Double, max: Double = 1, color: Color = .black) -> Filter {
+            .init { node, env in
+                // Steep enough to look like an edge, and still smooth over about one pixel of a wide blur.
+                let c = color.resolve(in: env), steepness = 40.0
+                node.colors = ColorMatrix([0, 0, 0, 0, Double(c.red), 0, 0, 0, 0, Double(c.green), 0, 0, 0, 0, Double(c.blue), 0, 0, 0, steepness, 0.5 - steepness * min])
+            }
+        }
+        private static func shader(_ shader: Shader, _ kind: ShaderEffect.Kind, _ reach: CGSize) -> Filter {
+            .init { node, env in node.shaders = [ShaderEffect(shader: MainActor.assumeIsolated { shader.resolve(in: env) }, kind: kind, reach: reach)] }
+        }
+        public static func colorShader(_ shader: Shader) -> Filter { self.shader(shader, .color, .zero) }
+        public static func distortionShader(_ shader: Shader, maxSampleOffset: CGSize) -> Filter { self.shader(shader, .distortion, maxSampleOffset) }
+        public static func layerShader(_ shader: Shader, maxSampleOffset: CGSize) -> Filter { self.shader(shader, .layer, maxSampleOffset) }
+    }
+    final class Recording { var nodes: [RenderNode] = [], blends = false }
+    private enum Clip { case path(Path, evenOdd: Bool), mask([RenderNode]) }
+
     /// The transform as a, b, c, d, tx, ty, in Core Graphics' order.
     var matrix: (a: CGFloat, b: CGFloat, c: CGFloat, d: CGFloat, tx: CGFloat, ty: CGFloat) = (1, 0, 0, 1, 0, 0)
-    private var clipPath: Path?
-    let bounds: CGRect, recording: Recording, host: ViewHost
+    private var clips: [Clip] = [], filters: [Filter] = []
+    /// The box around all clips, in the context's own coordinates. Before any clip it is the canvas.
+    public var clipBoundingRect: CGRect { unmap(clipped) }
+    private var clipped: CGRect
+    let bounds: CGRect, recording: Recording, host: ViewHost, symbols: [AnyHashable: LayoutItem], place: RenderContext
     public let environment: EnvironmentValues
-    public var opacity = 1.0
+    public var opacity = 1.0, blendMode = BlendMode.normal
 
-    init(bounds: CGRect, recording: Recording, host: ViewHost, environment: EnvironmentValues) {
-        (self.bounds, self.recording, self.host, self.environment) = (bounds, recording, host, environment)
+    init(bounds: CGRect, recording: Recording, environment: EnvironmentValues, symbols: [AnyHashable: LayoutItem], place: RenderContext) {
+        (self.bounds, self.recording, self.environment, self.symbols, self.place, host, clipped) = (bounds, recording, environment, symbols, place, place.host, bounds)
     }
     private func map(_ p: CGPoint) -> CGPoint { CGPoint(x: matrix.a * p.x + matrix.c * p.y + matrix.tx, y: matrix.b * p.x + matrix.d * p.y + matrix.ty) }
-    private var scale: CGFloat { abs(matrix.a * matrix.d - matrix.b * matrix.c).squareRoot() }
-    func add(_ content: RenderContent, frame: CGRect) {
-        var node = RenderNode(id: 0, frame: frame, content: content)
-        node.opacity = opacity
-        if let clipPath {
-            var clip = RenderNode(id: 0, frame: bounds)
-            clip.clip = clipPath
-            clip.children = [node]
-            node = clip
+    private func unmap(_ rect: CGRect) -> CGRect {
+        let m = matrix, size = m.a * m.d - m.b * m.c
+        guard size != 0 else { return .zero }
+        let points = [CGPoint(x: rect.minX, y: rect.minY), CGPoint(x: rect.maxX, y: rect.minY), CGPoint(x: rect.minX, y: rect.maxY), CGPoint(x: rect.maxX, y: rect.maxY)].map { p in
+            CGPoint(x: (m.d * (p.x - m.tx) - m.c * (p.y - m.ty)) / size, y: (m.a * (p.y - m.ty) - m.b * (p.x - m.tx)) / size)
         }
-        recording.nodes.append(node)
+        let xs = points.map(\.x), ys = points.map(\.y)
+        return CGRect(x: xs.min()!, y: ys.min()!, width: xs.max()! - xs.min()!, height: ys.max()! - ys.min()!)
+    }
+    private var scale: CGFloat { abs(matrix.a * matrix.d - matrix.b * matrix.c).squareRoot() }
+
+    // MARK: Collecting
+
+    private func wrap(_ children: [RenderNode], _ change: (inout RenderNode) -> Void) -> RenderNode {
+        var node = RenderNode(id: 0, frame: bounds)
+        node.children = children
+        change(&node)
+        return node
+    }
+    func add(_ content: RenderContent, frame: CGRect) { add([RenderNode(id: 0, frame: frame, content: content)]) }
+    /// Adds a finished drawing, in the coordinates of the canvas.
+    private func add(_ drawing: [RenderNode]) {
+        var nodes = drawing
+        // The filter that was added last gets the drawing first.
+        for filter in filters.reversed() { nodes = [wrap(nodes) { filter.apply(&$0, environment) }] }
+        if opacity < 1 { nodes = [wrap(nodes) { $0.opacity = max(opacity, 0) }] }
+        for case .mask(let mask) in clips { nodes = [wrap(nodes) { $0.mask = mask }] }
+        if blendMode != .normal {
+            recording.blends = true
+            nodes = [wrap(nodes) { switch blendMode.kind { case .usual(let mode): $0.blendMode = mode; case .other(let mode): $0.compositing = mode } }]
+        }
+        for case .path(let path, let evenOdd) in clips.reversed() { nodes = [wrap(nodes) { $0.clip = path; $0.clipsEvenOdd = evenOdd }] }
+        recording.nodes += nodes
+    }
+    /// Adds a drawing in the context's own coordinates.
+    private func addMapped(_ nodes: [RenderNode]) {
+        let m = matrix
+        if (m.a, m.b, m.c, m.d) == (1, 0, 0, 1) { add(nodes.map { var node = $0; node.frame.origin.x += m.tx; node.frame.origin.y += m.ty; return node }); return }
+        add([wrap(nodes) { $0.transforms = [.matrix([m.a, m.b, 0, m.c, m.d, 0, m.tx, m.ty, 1].map { Double($0) })] }])
     }
 
     public mutating func translateBy(x: CGFloat, y: CGFloat) { let p = map(CGPoint(x: x, y: y)); (matrix.tx, matrix.ty) = (p.x, p.y) }
@@ -40,51 +163,206 @@ import Foundation
         let c = CGFloat(cos(angle.radians)), s = CGFloat(sin(angle.radians)), m = matrix
         matrix = (m.a * c + m.c * s, m.b * c + m.d * s, m.c * c - m.a * s, m.d * c - m.b * s, m.tx, m.ty)
     }
-    /// Later clips replace earlier ones. Intersecting them needs path operations.
-    public mutating func clip(to path: Path, style: FillStyle = FillStyle()) { clipPath = path.mapPoints(map) }
-    public func drawLayer(_ content: (inout GraphicsContext) throws -> Void) rethrows { var copy = self; try content(&copy) }
+    /// Filters see each drawing, or each layer, on its own.
+    public mutating func addFilter(_ filter: Filter, options: FilterOptions = .init()) { filters.append(filter) }
 
-    public func fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) {
-        add(.shape(path.mapPoints(map), shading.style.paint(in: environment), .init(evenOdd: style.isEOFilled)), frame: bounds)
+    // MARK: Clips and layers
+
+    public mutating func clip(to path: Path, style: FillStyle = FillStyle(), options: ClipOptions = .init()) {
+        var path = path.mapPoints(map)
+        guard options.contains(.inverse) else { clips.append(.path(path, evenOdd: style.isEOFilled)); clipped = clipped.intersection(path.boundingRect); return }
+        // Even-odd shapes turn inside out with one more box around them. Others are cut out of a mask.
+        if style.isEOFilled { path.addRect(bounds.insetBy(dx: -1, dy: -1).union(path.boundingRect.insetBy(dx: -1, dy: -1))); clips.append(.path(path, evenOdd: true)); return }
+        clips.append(.mask(inverted([RenderNode(id: 0, frame: bounds, content: .shape(path, Self.solid, .init()))])))
     }
+    private static let solid = Paint.color(.init(red: 0, green: 0, blue: 0, opacity: 1))
+    private func inverted(_ nodes: [RenderNode]) -> [RenderNode] {
+        [RenderNode(id: 0, frame: bounds, content: .shape(Path(bounds.insetBy(dx: -1, dy: -1)), Self.solid, .init())), wrap(nodes) { $0.blendMode = .destinationOut }]
+    }
+    /// Draws on a new layer. Opacity, blend mode and filters start afresh in it.
+    private func layer(_ content: (inout GraphicsContext) throws -> Void) rethrows -> Recording {
+        let recording = Recording()
+        var inner = GraphicsContext(bounds: bounds, recording: recording, environment: environment, symbols: symbols, place: place)
+        (inner.matrix, inner.clipped) = (matrix, clipped)
+        try content(&inner)
+        return recording
+    }
+    /// Later drawings show only where the content is opaque.
+    public mutating func clipToLayer(opacity: Double = 1, options: ClipOptions = .init(), content: (inout GraphicsContext) throws -> Void) rethrows {
+        let layer = try layer(content)
+        var mask = layer.blends ? [wrap(layer.nodes) { $0.compositing = .group }] : layer.nodes
+        if opacity < 1 { mask = [wrap(mask) { $0.opacity = max(opacity, 0) }] }
+        clips.append(.mask(options.contains(.inverse) ? inverted(mask) : mask))
+    }
+    public func drawLayer(content: (inout GraphicsContext) throws -> Void) rethrows {
+        let layer = try layer(content)
+        add(layer.blends ? [wrap(layer.nodes) { $0.compositing = .group }] : [wrap(layer.nodes) { _ in }])
+    }
+
+    // MARK: Shapes
+
+    /// The paint, and the box that its unit points count in.
+    private func paint(_ shading: Shading, for shape: CGRect) -> (Paint, CGRect)? {
+        func unit(_ p: CGPoint) -> UnitPoint { let p = map(p); return UnitPoint(x: p.x / max(bounds.width, 0.001), y: p.y / max(bounds.height, 0.001)) }
+        switch shading.kind {
+        case .foreground: return (ForegroundStyle().paint(in: environment), shape)
+        case .style(let style): return (style.paint(in: environment), shape)
+        case .linear(let g, let a, let b): return (.linear(g.resolve(environment), unit(a), unit(b)), bounds)
+        case .radial(let g, let c, let a, let b): return (.radial(g.resolve(environment), center: unit(c), startRadius: a * scale, endRadius: b * scale), bounds)
+        case .conic(let g, let c, let angle):
+            let start = angle.radians + atan2(Double(matrix.b), Double(matrix.a))
+            return (.angular(g.resolve(environment), center: unit(c), start: start, end: start + 2 * .pi), bounds)
+        case .tiled, .backdrop: return nil
+        }
+    }
+    private func draw(_ path: Path, _ shading: Shading, _ drawing: ShapeDrawing) {
+        let box = path.boundingRect.insetBy(dx: -(drawing.stroke?.lineWidth ?? 0) / 2, dy: -(drawing.stroke?.lineWidth ?? 0) / 2)
+        if let (paint, frame) = paint(shading, for: box) {
+            if case .color = paint { add(.shape(path, paint, drawing), frame: bounds); return }
+            guard frame.width > 0, frame.height > 0, frame.width.isFinite, frame.height.isFinite else { return }
+            add(.shape(path.mapPoints { CGPoint(x: $0.x - frame.minX, y: $0.y - frame.minY) }, paint, drawing), frame: frame)
+        } else if case .tiled(let image, let origin, let scale) = shading.kind, let tile = resolve(image).image, scale > 0, tile.size.width > 0, tile.size.height > 0, box.width < 10_000, box.height < 10_000 {
+            // Tiles stay upright. They cover the shape from the last whole tile before it.
+            let step = CGSize(width: tile.size.width * scale, height: tile.size.height * scale), start = map(origin)
+            let x = start.x + ((box.minX - start.x) / step.width).rounded(.down) * step.width, y = start.y + ((box.minY - start.y) / step.height).rounded(.down) * step.height
+            let columns = Int(((box.maxX - x) / step.width).rounded(.up)), rows = Int(((box.maxY - y) / step.height).rounded(.up))
+            guard columns > 0, rows > 0, columns * rows <= 10_000 else { return }
+            let tiles = (0..<(columns * rows)).map { index in
+                RenderNode(id: 0, frame: CGRect(x: x + CGFloat(index % columns) * step.width, y: y + CGFloat(index / columns) * step.height, width: step.width, height: step.height), content: .image(tile.source, tile.drawing))
+            }
+            let shape = RenderNode(id: 0, frame: bounds, content: .shape(path, Self.solid, drawing))
+            add([wrap(tiles) { $0.mask = [shape] }])
+        }
+    }
+    public func fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) { draw(path.mapPoints(map), shading, .init(evenOdd: style.isEOFilled)) }
+    /// A pen is as wide in every direction, also where the scale is not.
     public func stroke(_ path: Path, with shading: Shading, style: StrokeStyle) {
         var style = style
         style.lineWidth *= scale
         style.dash = style.dash.map { $0 * scale }
-        add(.shape(path.mapPoints(map), shading.style.paint(in: environment), .init(stroke: style)), frame: bounds)
+        style.dashPhase *= scale
+        draw(path.mapPoints(map), shading, .init(stroke: style))
     }
     public func stroke(_ path: Path, with shading: Shading, lineWidth: CGFloat = 1) { stroke(path, with: shading, style: StrokeStyle(lineWidth: lineWidth)) }
-    /// Text follows the translation, but not a scale or rotation yet.
-    public func draw(_ text: Text, at point: CGPoint, anchor: UnitPoint = .center) {
-        let resolved = text.resolve(in: environment), size = host.textEngine.measure(resolved, in: .unspecified).size, p = map(point)
-        add(.text(resolved), frame: CGRect(x: p.x - size.width * anchor.x, y: p.y - size.height * anchor.y, width: size.width, height: size.height))
+
+    // MARK: Text, images and symbols
+
+    @MainActor public struct ResolvedText {
+        var text: SwiftUI.ResolvedText
+        let engine: any TextEngine
+        public var shading: Shading = .foreground { didSet { isShaded = true } }
+        var isShaded = false
+        public func measure(in size: CGSize) -> CGSize { metrics(size).size }
+        public func firstBaseline(in size: CGSize) -> CGFloat { metrics(size).firstBaseline }
+        public func lastBaseline(in size: CGSize) -> CGFloat { metrics(size).lastBaseline }
+        func metrics(_ size: CGSize) -> TextMetrics { engine.measure(text, in: ProposedViewSize(size)) }
     }
-    public func draw(_ text: Text, in rect: CGRect) { add(.text(text.resolve(in: environment)), frame: CGRect(origin: map(rect.origin), size: rect.size)) }
+    @MainActor public struct ResolvedImage {
+        var image: SwiftUI.ResolvedText.InlineImage?
+        public var size: CGSize { image?.size ?? .zero }
+        /// From the top edge.
+        public var baseline: CGFloat { image.map { $0.size.height - $0.baseline } ?? 0 }
+        /// For symbols and template images.
+        public var shading: Shading?
+    }
+    @MainActor public struct ResolvedSymbol {
+        let item: LayoutItem
+        public var size: CGSize { item.size(.unspecified) }
+    }
+    public func resolve(_ text: Text) -> ResolvedText { ResolvedText(text: text.resolve(in: environment), engine: host.textEngine) }
+    public func resolve(_ image: Image) -> ResolvedImage { ResolvedImage(image: Text(image).resolve(in: environment).runs.lazy.compactMap(\.image).first) }
+    /// The view with this tag among the canvas' symbols.
+    public func resolveSymbol<ID: Hashable>(id: ID) -> ResolvedSymbol? { symbols[AnyHashable(id)].map { ResolvedSymbol(item: $0) } }
+    public func resolve(_ shading: Shading) -> Shading { shading }
+
+    private func frame(_ size: CGSize, _ point: CGPoint, _ anchor: UnitPoint) -> CGRect { CGRect(x: point.x - size.width * anchor.x, y: point.y - size.height * anchor.y, width: size.width, height: size.height) }
+    public func draw(_ text: ResolvedText, in rect: CGRect) {
+        var string = text.text
+        if text.isShaded, let (paint, _) = paint(text.shading, for: rect) { for index in string.runs.indices { string.runs[index].paint = paint } }
+        // Text starts at the top and ends with the last line that fits.
+        let size = text.metrics(rect.size).size
+        addMapped([RenderNode(id: 0, frame: CGRect(x: rect.minX, y: rect.minY, width: max(rect.width, size.width), height: size.height), content: .text(string))])
+    }
+    public func draw(_ text: ResolvedText, at point: CGPoint, anchor: UnitPoint = .center) { draw(text, in: frame(text.engine.measure(text.text, in: .unspecified).size, point, anchor)) }
+    public func draw(_ text: Text, in rect: CGRect) { draw(resolve(text), in: rect) }
+    public func draw(_ text: Text, at point: CGPoint, anchor: UnitPoint = .center) { draw(resolve(text), at: point, anchor: anchor) }
+    public func draw(_ image: ResolvedImage, in rect: CGRect, style: FillStyle = FillStyle()) {
+        guard let content = image.image else { return }
+        var drawing = content.drawing
+        if drawing.tint != nil, let shading = image.shading, let (paint, _) = paint(shading, for: rect) { drawing.tint = paint }
+        addMapped([RenderNode(id: 0, frame: rect, content: .image(content.source, drawing))])
+    }
+    public func draw(_ image: ResolvedImage, at point: CGPoint, anchor: UnitPoint = .center) { draw(image, in: frame(image.size, point, anchor)) }
+    public func draw(_ image: Image, in rect: CGRect, style: FillStyle = FillStyle()) { draw(resolve(image), in: rect) }
+    public func draw(_ image: Image, at point: CGPoint, anchor: UnitPoint = .center) { draw(resolve(image), at: point, anchor: anchor) }
+    /// The symbol gets the size of the box as a proposal, and stretches to fill it.
+    public func draw(_ symbol: ResolvedSymbol, in rect: CGRect) {
+        let size = symbol.size
+        guard size.width > 0, size.height > 0 else { return }
+        var node = RenderNode(id: 0, frame: CGRect(x: rect.minX, y: rect.minY, width: size.width, height: size.height))
+        node.children = symbol.item.render(in: CGRect(origin: .zero, size: size), .unspecified, place)
+        if rect.size != size { node.transforms = [.scale(x: rect.width / size.width, y: rect.height / size.height, anchor: .topLeading)] }
+        addMapped([node])
+    }
+    public func draw(_ symbol: ResolvedSymbol, at point: CGPoint, anchor: UnitPoint = .center) { draw(symbol, in: frame(symbol.size, point, anchor)) }
 }
 
 public struct Canvas<Symbols: View>: View, PrimitiveView {
     public typealias Body = Never
-    let renderer: (inout GraphicsContext, CGSize) -> Void
-    func makeNode(_ context: NodeContext) -> Node {
-        LeafNode(context) { node, view in CanvasItem(id: node.host.itemID(node.id, 0), env: node.env, renderer: (view as! Self).renderer) }
+    public var symbols: Symbols
+    public var renderer: (inout GraphicsContext, CGSize) -> Void
+    public var isOpaque: Bool, colorMode: ColorRenderingMode, rendersAsynchronously: Bool
+    func makeNode(_ context: NodeContext) -> Node { CanvasNode<Symbols>(context) }
+    /// Tag the symbols to find them with `resolveSymbol(id:)`. Colors mix as sRGB in every mode.
+    public init(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear, rendersAsynchronously: Bool = false, renderer: @escaping (inout GraphicsContext, CGSize) -> Void, @ViewBuilder symbols: () -> Symbols) {
+        (isOpaque, self.colorMode, self.rendersAsynchronously, self.renderer, self.symbols) = (opaque, colorMode, rendersAsynchronously, renderer, symbols())
     }
 }
 extension Canvas where Symbols == EmptyView {
-    public init(opaque: Bool = false, rendersAsynchronously: Bool = false, renderer: @escaping (inout GraphicsContext, CGSize) -> Void) { self.renderer = renderer }
+    public init(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear, rendersAsynchronously: Bool = false, renderer: @escaping (inout GraphicsContext, CGSize) -> Void) {
+        self.init(opaque: opaque, colorMode: colorMode, rendersAsynchronously: rendersAsynchronously, renderer: renderer) { EmptyView() }
+    }
+}
+private final class CanvasNode<Symbols: View>: Node {
+    private var child: Node?
+    override var children: [Node] { child.map { [$0] } ?? [] }
+    override func update(_ view: any View, _ env: EnvironmentValues) {
+        super.update(view, env)
+        child = reconcile(child, (view as! Canvas<Symbols>).symbols, env)
+    }
+    override func makeItems() -> [LayoutItem] {
+        let canvas = view as! Canvas<Symbols>
+        var symbols: [AnyHashable: LayoutItem] = [:]
+        for item in super.makeItems() { if let tag = item.traits.tag, symbols[tag] == nil { symbols[tag] = item } }
+        return [CanvasItem(id: host.itemID(id, 0), env: env, renderer: canvas.renderer, symbols: symbols, isOpaque: canvas.isOpaque)]
+    }
 }
 final class CanvasItem: LayoutItem {
-    let env: EnvironmentValues, renderer: (inout GraphicsContext, CGSize) -> Void
-    init(id: Int, env: EnvironmentValues, renderer: @escaping (inout GraphicsContext, CGSize) -> Void) {
-        (self.env, self.renderer) = (env, renderer)
+    let env: EnvironmentValues, renderer: (inout GraphicsContext, CGSize) -> Void, symbols: [AnyHashable: LayoutItem], isOpaque: Bool
+    init(id: Int, env: EnvironmentValues, renderer: @escaping (inout GraphicsContext, CGSize) -> Void, symbols: [AnyHashable: LayoutItem], isOpaque: Bool) {
+        (self.env, self.renderer, self.symbols, self.isOpaque) = (env, renderer, symbols, isOpaque)
         super.init(id: id)
     }
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var node = RenderNode(id: id, frame: rect)
         let recording = GraphicsContext.Recording()
-        var graphics = GraphicsContext(bounds: node.bounds, recording: recording, host: context.host, environment: env)
+        var graphics = GraphicsContext(bounds: node.bounds, recording: recording, environment: env, symbols: symbols, place: context.moved(by: rect.origin))
         renderer(&graphics, rect.size)
         node.children = recording.nodes
+        if isOpaque { node.children.insert(RenderNode(id: 0, frame: node.bounds, content: .shape(Path(node.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: 1)), .init())), at: 0) }
+        // Drawings change at once, and each has its own place among the others.
+        var count = 0
+        func number(_ node: inout RenderNode) {
+            count += 1
+            node.id = context.host.itemID(id, count)
+            for index in node.children.indices { number(&node.children[index]) }
+            if node.mask != nil { for index in node.mask!.indices { number(&node.mask![index]) } }
+        }
+        for index in node.children.indices { number(&node.children[index]) }
+        node.animation = .use(nil)
+        // Blend modes see only what the canvas has drawn itself.
+        if recording.blends { node.compositing = .group }
         node.accessibility = AccessibilityProperties(isHidden: true)
         return [node]
     }
