@@ -13,6 +13,13 @@
    "sha": "51e2cde937aaafccf2667c776f0c6cb4a350ae33",
    "title": "Switches show their knob again, and controls turn gray behind alerts",
    "since": 1798633712.9693782
+  },
+  {
+   "pr": 390,
+   "branch": "rendering/engine",
+   "sha": "398b560bf15e69badf85498dea5ef6b2026c7140",
+   "title": "Faster soft light and masks, and blend modes without a layer",
+   "since": 1798633763.1920035
   }
  ],
  "refused": {},
