@@ -2,6 +2,7 @@
 #import <objc/runtime.h>
 NSString *const kCAOnOrderIn = @"onOrderIn", *const kCAOnOrderOut = @"onOrderOut", *const kCATransition = @"transition";
 
+bool CATransform3DIsIdentity(CATransform3D t) { return CATransform3DEqualToTransform(t, CATransform3DIdentity); }
 bool CATransform3DEqualToTransform(CATransform3D a, CATransform3D b) {
   for (int i = 0; i < 16; i++) if ((&a.m11)[i] != (&b.m11)[i]) return false;
   return true;
