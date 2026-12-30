@@ -34,6 +34,13 @@
    "sha": "1fc870afd79e2b7a474244060381f422504de7b2",
    "title": "Match symbols, bars, shadows and disabled controls to iOS",
    "since": 1798612227.416081
+  },
+  {
+   "pr": 284,
+   "branch": "xcode-build/spritekit",
+   "sha": "5a4f8ae7094be905098676ebb75f0dce0a2e6a54",
+   "title": "Open PetNote, show app icons, run small Core ML models",
+   "since": 1798612279.2492185
   }
  ],
  "refused": {},
