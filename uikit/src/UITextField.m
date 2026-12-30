@@ -288,6 +288,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   sr_release(l);
   // Measured on iOS 18.0 with 17 and 33 points: 22 and 41.33.
   CGFloat h = SIMCeilToPixel(self.font.lineHeight) + 5.0 / 3;
+  if (SIMSystemVersion() >= 26) h = MAX(22, ceil(self.font.lineHeight));  // on iOS 27.2: 22 and 40
   if (_borderStyle == UITextBorderStyleRoundedRect) h = MAX(34, h + 12);
   return CGSizeMake(w + 2 * i + (_leftView && [self simShows:_leftViewMode] ? _leftView.bounds.size.width : 0), h);
 }

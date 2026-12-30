@@ -2629,6 +2629,32 @@ static void TestAcross(void) {
   v.contentOffset = CGPointMake(550, 0); SIMHostAdvance(0.1);
   CHECK([v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:2]] && ![v cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]]);
 }
+extern int SIMSystemVersion(void);
+// On iOS 27 a header with the system background shows a little of what is behind it, only while it is pinned.
+static void TestPinnedHeader(void) {
+  UIView *root = FreshRoot();
+  UICollectionViewFlowLayout *l = [UICollectionViewFlowLayout new];
+  l.itemSize = CGSizeMake(300, 200); l.headerReferenceSize = CGSizeMake(300, 40); l.sectionHeadersPinToVisibleBounds = YES;
+  UICollectionView *v = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 100, 300, 500) collectionViewLayout:l];
+  [v registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  [v registerClass:[UICollectionReusableView class] forSupplementaryViewOfKind:UICollectionElementKindSectionHeader withReuseIdentifier:@"h"];
+  AcrossItems *items = [AcrossItems new];
+  v.dataSource = items;
+  [root addSubview:v]; SIMHostAdvance(0.1);
+  UICollectionReusableView *h = [v supplementaryViewForElementKind:UICollectionElementKindSectionHeader atIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  BOOL now = SIMSystemVersion() >= 26;
+  h.backgroundColor = UIColor.systemBackgroundColor;
+  CHECK(Read(h, SR_MATERIAL) == 0 && CGColorGetAlpha(h.layer.backgroundColor) == 1);
+  v.contentOffset = CGPointMake(0, 60); SIMHostAdvance(0.1);
+  CHECK(h.frame.origin.y == 60, "%f", h.frame.origin.y);
+  CHECK((Read(h, SR_MATERIAL) > 0) == now && CGColorGetAlpha(h.layer.backgroundColor) == (now ? 0 : 1));
+  CHECK([h.backgroundColor isEqual:UIColor.systemBackgroundColor]);
+  v.contentOffset = CGPointZero; SIMHostAdvance(0.1);
+  CHECK(Read(h, SR_MATERIAL) == 0 && CGColorGetAlpha(h.layer.backgroundColor) == 1);
+  h.backgroundColor = UIColor.redColor;
+  v.contentOffset = CGPointMake(0, 60); SIMHostAdvance(0.1);
+  CHECK(Read(h, SR_MATERIAL) == 0 && CGColorGetAlpha(h.layer.backgroundColor) == 1);
+}
 @interface RowsSource : NSObject <UITableViewDataSource>
 @end
 @implementation RowsSource
@@ -5795,7 +5821,7 @@ int main(int argc, char **argv) {
       TestStore(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
@@ -5861,7 +5887,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents();
     TestGlass(dir);
-    TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
+    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

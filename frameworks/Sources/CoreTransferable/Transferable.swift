@@ -3,7 +3,7 @@ import FoundationAdditions
 @_exported import UniformTypeIdentifiers
 
 /// A type that can be dragged, shared and pasted, in the forms that its representation lists.
-public protocol Transferable {
+@preconcurrency public protocol Transferable: Sendable {
   associatedtype Representation: TransferRepresentation
   @TransferRepresentationBuilder<Self> static var transferRepresentation: Representation { get }
 }
@@ -164,13 +164,47 @@ extension Transferable {
   }
   public static func exportedContentTypes(visibility: TransferRepresentationVisibility = .all) -> [UTType] { _transferForms.filter { $0.export != nil }.map(\.type) }
   public static func importedContentTypes() -> [UTType] { _transferForms.filter { $0.import != nil }.map(\.type) }
-  public func exported(as type: UTType) async throws -> Data {
-    guard let form = Self._transferForms.first(where: { $0.export != nil && $0.type.conforms(to: type) && $0.condition(self) }) else { throw TransferError.noForm("\(Self.self)") }
-    return try await form.export!(self).data
+  /// The forms that this value has, without those whose condition it fails.
+  public func exportedContentTypes(_ visibility: TransferRepresentationVisibility = .all) -> [UTType] { Self._transferForms.filter { $0.export != nil && $0.condition(self) }.map(\.type) }
+  public func importedContentTypes() -> [UTType] { Self.importedContentTypes() }
+  public var suggestedFilename: String? { Self._transferForms.lazy.filter { $0.condition(self) }.compactMap { $0.fileName?(self) }.first }
+
+  private func _exportForm(_ type: UTType?) throws -> _TransferForm<Self> {
+    guard let form = Self._transferForms.first(where: { form in form.export != nil && type.map { form.type.conforms(to: $0) } ?? true && form.condition(self) }) else { throw TransferError.noForm("\(Self.self)") }
+    return form
   }
-  public init(importing data: Data, contentType: UTType?) async throws {
-    guard let form = Self._transferForms.first(where: { form in form.import != nil && contentType.map { $0.conforms(to: form.type) } ?? true }) else { throw TransferError.noForm("\(Self.self)") }
-    self = try await form.import!(.data(data))
+  private static func _importForm(_ type: UTType?) throws -> _TransferForm<Self> {
+    guard let form = _transferForms.first(where: { form in form.import != nil && type.map { $0.conforms(to: form.type) } ?? true }) else { throw TransferError.noForm("\(Self.self)") }
+    return form
+  }
+  public func exported(as contentType: UTType? = nil) async throws -> Data { try await _exportForm(contentType).export!(self).data }
+  /// Writes a file into a folder and tells its place. A name that is taken gets a number.
+  public func export(to directory: URL, contentType: UTType? = nil) async throws -> URL {
+    let form = try _exportForm(contentType), content = try await form.export!(self)
+    var name = form.fileName?(self) ?? suggestedFilename ?? "\(Self.self)"
+    if case .file(let url, _) = content, form.fileName == nil { name = url.lastPathComponent }
+    var ending = (name as NSString).pathExtension
+    if ending.isEmpty { ending = form.type.preferredFilenameExtension ?? "" } else { name = (name as NSString).deletingPathExtension }
+    func place(_ number: Int) -> URL { directory.appendingPathComponent(name + (number > 1 ? " \(number)" : "") + (ending.isEmpty ? "" : "." + ending)) }
+    var number = 1
+    while FileManager.default.fileExists(atPath: place(number).path) { number += 1 }
+    switch content {
+    case .data(let data): try data.write(to: place(number))
+    case .file(let url, _): try FileManager.default.copyItem(at: url, to: place(number))
+    }
+    return place(number)
+  }
+  /// The file is only there while `fileHandler` runs.
+  public func withExportedFile<Result>(contentType: UTType? = nil, fileHandler: (URL) async throws -> Result) async throws -> Result {
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: folder) }
+    return try await fileHandler(export(to: folder, contentType: contentType))
+  }
+  public init(importing data: Data, contentType: UTType?) async throws { self = try await Self._importForm(contentType).import!(.data(data)) }
+  public init(importing file: URL, contentType: UTType?) async throws {
+    let type = contentType ?? UTType(filenameExtension: file.pathExtension)
+    self = try await Self._importForm(type).import!(.file(file, isOriginal: true))
   }
 }
 
@@ -207,14 +241,13 @@ extension AttributedString: Transferable {
 extension NSItemProvider {
   public func register<T: Transferable>(_ transferable: @autoclosure @escaping @Sendable () -> T) {
     let item = transferable()
-    nonisolated(unsafe) let value = item
     for form in T._transferForms where form.condition(item) {
       guard let export = form.export else { continue }
       if suggestedName == nil, let name = form.fileName?(item) { suggestedName = name }
       registerItem(forTypeIdentifier: form.type.identifier) { done, _, _ in
         Task {
           do {
-            switch try await export(value) {
+            switch try await export(item) {
             case .data(let data): done?(data, nil)
             case .file(let url, _): done?(url, nil)
             }

@@ -51,7 +51,7 @@ public func CFDataCreateMutable(_ allocator: CFAllocator?, _ capacity: CFIndex) 
 public func CFDataGetLength(_ data: CFData!) -> CFIndex { data.length }
 /// The pointer is valid as long as `data` is alive and not changed.
 public func CFDataGetBytePtr(_ data: CFData!) -> UnsafePointer<UInt8>! {
-    data.bytes.assumingMemoryBound(to: UInt8.self)
+    (data.bytes as UnsafeRawPointer?)?.assumingMemoryBound(to: UInt8.self)
 }
 
 public typealias OSStatus = Int32
