@@ -377,7 +377,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   return _axis[0].active || _axis[1].active || _animating || _barsUntil > 0;
 }
 - (void)setContentOffset:(CGPoint)o animated:(BOOL)animated {
-  if (!animated) { [self setContentOffset:o]; return; }
+  if (!animated || !self.window) { [self setContentOffset:o]; return; }  // off screen there is nothing to animate
   [self simStop];
   if (CGPointEqualToPoint(o, self.contentOffset)) return;
   _animating = YES; _animStart = SIMNow(); _animFrom = self.contentOffset; _animTo = o;
