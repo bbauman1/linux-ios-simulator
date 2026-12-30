@@ -266,8 +266,35 @@ struct KeyboardBarKey: PreferenceKey {
 
 private struct EditMenu: View {
     let editing: TextEditing
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         let _ = editing.selection.get()
+        if usesGlass { glass } else { plain }
+    }
+    /// Measured on iOS 27.2 with test app 12: a capsule without an arrow.
+    private var glass: some View {
+        let commands = editing.commands
+        return Color.clear.allowsHitTesting(false).overlay(alignment: .topLeading) {
+            HStack(spacing: 0) {
+                ForEach(commands, id: \.self) { command in
+                    Text(verbatim: command.rawValue).font(.system(size: 15)).padding(.horizontal, 16).frame(height: 44)
+                        .overlay(alignment: .leading) { if command != commands.first { Color.adaptive(0x3C3C43, 0x767680, 0.12, 0.3).frame(width: 1, height: 18) } }
+                        .contentShape(Rectangle()).interactive { $0.onTap = { editing.perform(command) } }
+                        .accessible { $0.element = .combineChildren; $0.role = "button" }
+                }
+                if commands.first == .cut {
+                    // iOS has more here, such as looking the word up.
+                    Image(systemName: "chevron.right").font(.system(size: 17, weight: .semibold)).frame(width: 36, height: 36).background(Color.adaptive(0x747480, 0x767680, 0.08, 0.18), in: Circle())
+                        .accessible { $0.label = "Next Page"; $0.role = "button" }.padding(.leading, -2)
+                }
+            }
+            .padding(.horizontal, 4)
+            .glassEffect(.regular)
+            .environment(\.dynamicTypeSize, .large)
+            .modifyItems { EditMenuItem($0, id: $1, env: $2, editing: editing, isGlass: true) }
+        }
+    }
+    @ViewBuilder private var plain: some View {
         let commands = editing.commands, isPaged = commands.first == .cut
         Color.clear.allowsHitTesting(false).overlay(alignment: .topLeading) {
             HStack(spacing: 0) {
@@ -290,15 +317,19 @@ private struct EditMenu: View {
 }
 /// Places the menu above the selection, with an arrow to its middle, or below where there is no room.
 private final class EditMenuItem: UnaryItem {
-    let editing: TextEditing, env: EnvironmentValues
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, editing: TextEditing) { (self.editing, self.env) = (editing, env); super.init(base, id: id, env: env) }
+    let editing: TextEditing, env: EnvironmentValues, isGlass: Bool
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, editing: TextEditing, isGlass: Bool = false) { (self.editing, self.env, self.isGlass) = (editing, env, isGlass); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        let host = context.host, size = base.size(.unspecified), margin: CGFloat = editing.commands.first == .cut ? 21.83 : 16
+        let host = context.host, size = base.size(.unspecified), margin: CGFloat = editing.commands.first == .cut && !isGlass ? 21.83 : 16, gap: CGFloat = isGlass ? 15.83 : 14.8
         guard let text = editing.selectionFrame else { return [] }
         let isBelow = text.minY - 14 - size.height < context.safeArea.minY
-        let x = min(max(text.midX - size.width / 2, margin), max(host.size.width - margin - size.width, margin)), y = isBelow ? text.maxY + 14.8 : text.minY - 14.8 - size.height
+        let x = min(max(text.midX - size.width / 2, margin), max(host.size.width - margin - size.width, margin)), y = isBelow ? text.maxY + gap : text.minY - gap - size.height
         let frame = CGRect(x: x - context.origin.x, y: y - context.origin.y, width: size.width, height: size.height)
         var node = RenderNode(id: id, frame: frame)
+        if isGlass {
+            node.children = base.render(in: node.bounds, .unspecified, context.moved(by: frame.origin))
+            return [node]
+        }
         var shape = Path(roundedRect: node.bounds, cornerRadius: 13)
         let tip = min(max(text.midX - x, 22), size.width - 22), edge = isBelow ? 0 : size.height, out: CGFloat = isBelow ? -7.5 : 7.5
         shape.move(to: CGPoint(x: tip - 9, y: edge))
