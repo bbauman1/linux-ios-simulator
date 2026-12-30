@@ -10,7 +10,8 @@ xcrun simctl install "$SIM" build/metal-probe/Build/Products/Debug-iphonesimulat
 docs="$(xcrun simctl get_app_container "$SIM" dev.simref.MetalProbe data)/Documents"
 [ $# -gt 0 ] || rm -f "$OUT/stopped.txt"  # one section alone leaves what is known about the others
 for section in ${*:-about memory pictures filters scaling lookup matrices transposed transposed-same transposed-full transposed-valid padding upsampling models shapes \
-    folding folding-part pad-zero pad-clamp pad-constant pad-mirror pad-mirror-edge reshaping resizing regions comparing gram groups grid weighted defaults arrays array-shapes array-memory array-buffer array-math array-sums}; do
+    folding folding-part pad-zero pad-clamp pad-constant pad-mirror pad-mirror-edge reshaping resizing regions comparing gram groups grid weighted defaults arrays array-shapes array-memory array-buffer array-math array-sums \
+    graph-math graph-windows graph-grid graph-recurrent graph-activations graph-random graph-fourier graph-sparse graph-boxes}; do
   rm -f "$docs/metal-probe-$section.json"
   pid=$(xcrun simctl launch --terminate-running-process "$SIM" dev.simref.MetalProbe -section "$section" | awk '{print $NF}')
   # Sections write their file more than once, so wait until it hasn't changed for two seconds.
