@@ -10,6 +10,7 @@ import Foundation
     private var look: Int32
     private var isHomeLight: Bool
     private var wish = StatusBarWish()
+    private let name = ProcessInfo.processInfo.environment["SIM_LABEL"] ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String ?? ""
     /// The contents as they were drawn first, since working out their shapes takes longer than the layout of most frames.
     private var recorded: (picture: OpaquePointer, look: Int32)?
     init(size: CGSize, insets: EdgeInsets, version: Int, isDark: Bool) {
@@ -33,7 +34,7 @@ import Foundation
         recorded = nil
         guard let context = sr_context_create_recording(SrSize(width: Double(width), height: Double(safeTop))) else { return }
         defer { sr_release(UnsafeMutableRawPointer(context)) }
-        sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), look)
+        sim_status_bar_draw(context, Double(width), Double(safeTop), Int32(version), look, name)
         if let picture = sr_context_finish_recording(context) { recorded = (picture, look) }
     }
     isolated deinit { if let recorded { sr_release(UnsafeMutableRawPointer(recorded.picture)) } }

@@ -71,16 +71,16 @@ public enum PTChannelJoinReason: Int, Sendable {
   case channelRestoration
 }
 public enum PTChannelLeaveReason: Int, Sendable {
-  case userRequest
-  case developerRequest
-  case systemPolicy
-  case unknown
+  case userRequest = 1
+  case developerRequest = 2
+  case systemPolicy = 3
+  case unknown = 0
 }
 public enum PTChannelTransmitRequestSource: Int, Sendable {
-  case userRequest
-  case developerRequest
-  case handsfreeButton
-  case unknown
+  case userRequest = 1
+  case developerRequest = 2
+  case handsfreeButton = 3
+  case unknown = 0
 }
 open class PTChannelDescriptor: NSObject, @unchecked Sendable {
   open var name: String = ""
@@ -105,7 +105,7 @@ open class PTPushResult: NSObject, @unchecked Sendable {
 public struct PTChannelError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "PTChannelErrorDomain" }
+  public static var errorDomain: String { "com.apple.pushtotalk.channel" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var unknown: PTChannelError.Code { .unknown }
@@ -134,7 +134,7 @@ extension PTChannelError { public enum Code: Int, Sendable {
 public struct PTInstantiationError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "PTInstantiationErrorDomain" }
+  public static var errorDomain: String { "com.apple.pushtotalk.instantiation" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var unknown: PTInstantiationError.Code { .unknown }
@@ -152,5 +152,5 @@ extension PTInstantiationError { public enum Code: Int, Sendable {
   case missingEntitlement
   case instantiationAlreadyInProgress
 } }
-public let PTChannelErrorDomain: String = "PTChannelErrorDomain"
-public let PTInstantiationErrorDomain: String = "PTInstantiationErrorDomain"
+public let PTChannelErrorDomain: String = "com.apple.pushtotalk.channel"
+public let PTInstantiationErrorDomain: String = "com.apple.pushtotalk.instantiation"

@@ -40,6 +40,20 @@ open class NSUserActivity: NSObject, @unchecked Sendable {
   open class func deleteAllSavedUserActivities(completionHandler: @escaping @Sendable () -> Void) { completionHandler() }
   open class func deleteSavedUserActivities(withPersistentIdentifiers: [NSUserActivityPersistentIdentifier], completionHandler: @escaping @Sendable () -> Void) { completionHandler() }
 }
+extension NSUserActivity {
+  /// Keeps the value's own keys in `userInfo`, so it has to be a structure or a class.
+  public func setTypedPayload<Payload: Encodable>(_ payload: Payload) throws {
+    guard let values = try JSONSerialization.jsonObject(with: JSONEncoder().encode(payload)) as? [String: Any] else {
+      throw EncodingError.invalidValue(payload, .init(codingPath: [], debugDescription: "A user activity's payload needs keys."))
+    }
+    addUserInfoEntries(from: values)
+  }
+  public func typedPayload<Payload: Decodable>(_ type: Payload.Type) throws -> Payload {
+    let values = (userInfo ?? [:]).reduce(into: [String: Any]()) { all, one in if let key = one.key as? String { all[key] = one.value } }
+    guard JSONSerialization.isValidJSONObject(values) else { throw DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "The user activity has values that are not a payload.")) }
+    return try JSONDecoder().decode(type, from: JSONSerialization.data(withJSONObject: values))
+  }
+}
 public protocol NSUserActivityDelegate: NSObjectProtocol {
   func userActivityWillSave(_ userActivity: NSUserActivity)
   func userActivityWasContinued(_ userActivity: NSUserActivity)
@@ -209,6 +223,11 @@ open class NSItemProvider: NSObject, NSCopying, @unchecked Sendable {
       } catch { completionHandler(nil, error) }
     }
   }
+  /// Files are always copied here, so the second value is false.
+  @discardableResult
+  open func loadInPlaceFileRepresentation(forTypeIdentifier type: String, completionHandler: @escaping @Sendable (URL?, Bool, Error?) -> Void) -> Progress {
+    loadFileRepresentation(forTypeIdentifier: type) { completionHandler($0, false, $1) }
+  }
   @discardableResult
   open func loadObject<T: NSItemProviderReading>(ofClass type: T.Type, completionHandler: @escaping @Sendable (T?, Error?) -> Void) -> Progress {
     guard let wanted = T.readableTypeIdentifiersForItemProvider.first(where: { form($0) != nil }) else {
@@ -277,6 +296,11 @@ open class NSExtensionContext: NSObject, @unchecked Sendable {
   open func open(_ url: URL, completionHandler: (@Sendable (Bool) -> Void)? = nil) { completionHandler?(false) }
 }
 
+extension NSNotification.Name {
+  /// About the app that shows the extension. Never sent here, where a view of the app hosts it.
+  public static let NSExtensionHostDidBecomeActive = Self("NSExtensionHostDidBecomeActiveNotification"), NSExtensionHostWillResignActive = Self("NSExtensionHostWillResignActiveNotification")
+  public static let NSExtensionHostDidEnterBackground = Self("NSExtensionHostDidEnterBackgroundNotification"), NSExtensionHostWillEnterForeground = Self("NSExtensionHostWillEnterForegroundNotification")
+}
 public protocol NSExtensionRequestHandling: NSObjectProtocol { func beginRequest(with context: NSExtensionContext) }
 /// What the page's JavaScript found, and what it is given at the end.
 public let NSExtensionJavaScriptPreprocessingResultsKey = "NSExtensionJavaScriptPreprocessingResultsKey"

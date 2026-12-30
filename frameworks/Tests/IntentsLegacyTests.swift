@@ -34,7 +34,7 @@ import FoundationModels
     do { for try await part in session.streamResponse(to: Prompt("Hello"), options: GenerationOptions(sampling: .greedy)) { _ = part.content }; check(false, "streamed") } catch { check(error is LanguageModelSession.GenerationError, "stream") }
     do { let list: [String] = try await session.respond(generating: [String].self) { "Three names"; if true { "short" } }.content; check(list.isEmpty, "list") } catch { check(error is LanguageModelSession.GenerationError, "typed") }
     do { _ = try await session.respond(to: "A trip", generating: Trip.self).content.stops.first?.nights; check(false, "a trip") } catch { check(error is LanguageModelSession.GenerationError, "own type") }
-    var part = Trip.PartiallyGenerated(); part.title = "Rome"; part.stops = [Trip.Stop.PartiallyGenerated(name: "Forum")]; check(part.places == nil && part.stops?.first?.nights == nil && part.note == nil, "unfinished")
+    let part = try Trip.PartiallyGenerated(GeneratedContent(json: #"{"title":"Rome","stops":[{"name":"Forum"}]}"#)); check(part.places == nil && part.stops?.first?.nights == nil && part.note == nil, "unfinished")
     same(Trip(places: [], title: "", stars: 1, letter: "a", stops: [], kind: .beach, note: nil).stars, 1, "whole")
     finish("Intents and language model")
   }

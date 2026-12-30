@@ -43,10 +43,11 @@ struct simlink {
     pthread_cond_t moved;
     int has_thread, ending, waiting, sending; /* guarded by lock */
     struct { uint32_t *pixels; int width, height; size_t at; } drawing, next, current; /* `at` is the place in `shared`, or 0 */
-    /* Memory that the server reads too: two words, then a page further on room for two pictures. */
+    /* Memory that the server reads too: a page of words, room for three pictures, and for one of half the size. */
     uint8_t *shared;
     size_t shared_size, picture_size;
-    uint32_t number; /* of the last picture that went through it */
+    uint32_t number, half; /* of the last picture that went through it, and of the last one at half the size */
+    int left;           /* whether the server may not have read the last picture */
     /* Only for the thread: what it sent last, as one hash for each row of each block of columns. */
     uint64_t *hashes, *old_hashes;
     uint32_t *packed;
@@ -255,8 +256,6 @@ simlink *simlink_connect(const char *path) {
         return NULL;
     }
     l->fd = fd;
-    // What the app prints would otherwise wait until there are 4 KB of it, and is lost if the app is stopped before.
-    if (!isatty(STDOUT_FILENO)) setvbuf(stdout, NULL, _IOLBF, 0);
     pthread_mutex_init(&l->lock, NULL);
     pthread_mutex_init(&l->writing, NULL);
     pthread_cond_init(&l->moved, NULL);
@@ -608,9 +607,19 @@ static uint32_t *pack_rows(const uint32_t *pixels, int stride, const area *a, ui
 
 /* ---- Pictures that have no short form, such as photos and shader effects, reach the server through shared memory.
  * It names the file in SIMLINK_FRAMES. The first word there is the number of the last picture it has read. The second
- * is 1 while whole pictures suit it, which is when no viewer is connected: those get the short form over the network. ---- */
+ * is 1 while whole pictures suit it, which is when no viewer is connected: those get the short form over the network.
+ *
+ * Then the server mostly needs no pixels at all. With LEAVE in the third word, pictures stay where they are, and it reads
+ * one only when somebody asks for a screenshot. So each place has a number, 0 while it is drawn into, and the fourth
+ * word says how many bytes each has room for. With HALF, a
+ * recording runs, which takes a picture of half the size from each. ---- */
 
-enum { PICTURES = 4096 };
+enum { PICTURES = 4096, READ = 0, WHOLE = 1, WANTED = 2, ROOM = 3, PLACES = 4 };
+enum { LEAVE = 1, HALF = 2 };
+
+static _Atomic uint32_t *word(simlink *l, int i) { return (_Atomic uint32_t *)(void *)l->shared + i; }
+/* Three words for the picture at `at`: its number, width and height. */
+static _Atomic uint32_t *place(simlink *l, size_t at) { return word(l, PLACES + 3 * (int)((at - PICTURES) / l->picture_size)); }
 
 /* Before the first frame. Without shared memory, all goes through the socket. */
 static void share_memory(simlink *l, size_t picture) {
@@ -618,7 +627,7 @@ static void share_memory(simlink *l, size_t picture) {
     int fd = path && *path ? open(path, O_RDWR | O_CLOEXEC | O_NOFOLLOW) : -1;
     if (fd < 0) return;
     picture = (picture + 4095) & ~(size_t)4095;
-    size_t size = PICTURES + picture * 3;
+    size_t size = PICTURES + picture * 3 + picture / 4;
     /* Room is taken now, because running out of it later would end the app. */
     uint8_t *at = posix_fallocate(fd, 0, (off_t)size) ? MAP_FAILED : mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     close(fd);
@@ -627,6 +636,7 @@ static void share_memory(simlink *l, size_t picture) {
     l->shared = at;
     l->shared_size = size;
     l->picture_size = picture;
+    atomic_store(word(l, ROOM), (uint32_t)picture);
     l->next.at = PICTURES;
     l->next.pixels = (uint32_t *)(void *)(at + PICTURES);
     l->current.at = PICTURES + picture;
@@ -636,7 +646,17 @@ static void share_memory(simlink *l, size_t picture) {
 }
 
 static int takes_pictures(simlink *l) {
-    return l->current.at && atomic_load((_Atomic uint32_t *)(void *)l->shared + 1) == 1;
+    return l->current.at && atomic_load(word(l, WHOLE)) == 1;
+}
+
+/* Until the server has read this one, however long that takes: a picture that is used again too early would arrive with parts of a later one. */
+static void wait_for_server(simlink *l, uint32_t number) {
+    for (int waited = 1; !l->closed && atomic_load(word(l, READ)) != number; waited++) {
+        /* The app may be waiting for this thread, so nobody else would notice that the server is gone. */
+        struct pollfd end = { .fd = l->fd };
+        if (waited % 1000 == 0 && poll(&end, 1, 0) > 0 && end.revents & (POLLHUP | POLLERR | POLLNVAL)) l->closed = 1;
+        usleep(100);
+    }
 }
 
 /* Sends rows `y0` to `y1` as they are, and waits until the server has read them. */
@@ -647,12 +667,44 @@ static void send_picture(simlink *l, int y0, int y1) {
              "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[0,%d,%d,%d],\"shared\":%zu,\"number\":%u}",
              w, l->current.height, y0, w, y1 - y0, l->current.at + (size_t)y0 * (size_t)w * 4, number);
     if (write_message(l, l->frame_json, NULL, 0)) return;
-    /* However long that takes: a picture that is used again too early would arrive with parts of a later one. */
-    for (int waited = 1; !l->closed && atomic_load((_Atomic uint32_t *)(void *)l->shared) != number; waited++) {
-        /* The app may be waiting for this thread, so nobody else would notice that the server is gone. */
-        struct pollfd end = { .fd = l->fd };
-        if (waited % 1000 == 0 && poll(&end, 1, 0) > 0 && end.revents & (POLLHUP | POLLERR | POLLNVAL)) l->closed = 1;
-        usleep(100);
+    wait_for_server(l, number);
+}
+
+/* Leaves the picture where it is, and says that rows `y0` to `y1` of it are new. */
+static void leave_picture(simlink *l, int y0, int y1, int half) {
+    int w = l->current.width, h = l->current.height;
+    uint32_t number = ++l->number;
+    _Atomic uint32_t *at = place(l, l->current.at);
+    atomic_store(at + 1, (uint32_t)w);
+    atomic_store(at + 2, (uint32_t)h);
+    atomic_store(at, number);
+    if (half) l->half = number;
+    l->left = 1;
+    snprintf(l->frame_json, sizeof l->frame_json, "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[0,%d,%d,%d],\"left\":true,\"number\":%u,\"half\":%zu}",
+             w, h, y0, w, y1 - y0, number, half ? PICTURES + l->picture_size * 3 : (size_t)0);
+    write_message(l, l->frame_json, NULL, 0);
+}
+
+/* Averages 2 x 2 pixels, `n` times, as the server does in halve/halve.c. */
+static void halve_rows(const uint32_t *a, const uint32_t *b, uint32_t *to, int n) {
+    int x = 0;
+#ifdef __SSE2__
+    const __m128i two = _mm_set1_epi16(2), zero = _mm_setzero_si128();
+    for (; x + 4 <= n; x += 4) {
+        __m128 a0 = _mm_loadu_ps((const float *)(const void *)(a + 2 * x)), a1 = _mm_loadu_ps((const float *)(const void *)(a + 2 * x + 4));
+        __m128 b0 = _mm_loadu_ps((const float *)(const void *)(b + 2 * x)), b1 = _mm_loadu_ps((const float *)(const void *)(b + 2 * x + 4));
+        __m128i p[4] = { _mm_castps_si128(_mm_shuffle_ps(a0, a1, 0x88)), _mm_castps_si128(_mm_shuffle_ps(a0, a1, 0xDD)),
+                         _mm_castps_si128(_mm_shuffle_ps(b0, b1, 0x88)), _mm_castps_si128(_mm_shuffle_ps(b0, b1, 0xDD)) };
+        __m128i low = two, high = two;
+        for (int k = 0; k < 4; k++) low = _mm_add_epi16(low, _mm_unpacklo_epi8(p[k], zero)), high = _mm_add_epi16(high, _mm_unpackhi_epi8(p[k], zero));
+        _mm_storeu_si128((__m128i *)(void *)(to + x), _mm_packus_epi16(_mm_srli_epi16(low, 2), _mm_srli_epi16(high, 2)));
+    }
+#endif
+    for (; x < n; x++) {
+        uint32_t out = 0;
+        for (int s = 0; s < 32; s += 8)
+            out |= (((a[2 * x] >> s & 255) + (a[2 * x + 1] >> s & 255) + (b[2 * x] >> s & 255) + (b[2 * x + 1] >> s & 255) + 2) >> 2) << s;
+        to[x] = out;
     }
 }
 
@@ -678,6 +730,10 @@ static void compare_and_send(simlink *l) {
     uint64_t *swap = l->old_hashes;
     l->old_hashes = l->hashes;
     l->hashes = swap;
+    const uint32_t wanted = takes_pictures(l) ? atomic_load(word(l, WANTED)) : 0;
+    const int leave = wanted & LEAVE, half = leave && wanted & HALF, half_w = w / 4 * 2, half_h = h / 4 * 2; /* video needs even sizes */
+    uint32_t *small = half ? (uint32_t *)(void *)(l->shared + PICTURES + l->picture_size * 3) : NULL;
+    if (half && l->half) wait_for_server(l, l->half);
     for (int y = 0; y < h; y++) {
         /* Drawing can leave an opaque pixel a step short of it. */
         uint32_t *row = pixels + (size_t)y * (size_t)w, all = ~0u;
@@ -687,13 +743,28 @@ static void compare_and_send(simlink *l) {
             int x = block_start(w, b);
             l->hashes[(size_t)b * (size_t)h + (size_t)y] = hash_row(row + x, block_start(w, b + 1) - x);
         }
+        if (half && y % 2 && y / 2 < half_h) halve_rows(row - w, row, small + (size_t)(y / 2) * (size_t)half_w, half_w);
+    }
+    if (leave) {
+        int first = 0, last = h;
+        if (!fresh) {
+            const uint64_t *now = l->hashes, *old = l->old_hashes;
+            #define SAME_ROW(y) ({ int same = 1; for (int b = 0; b < BLOCKS && same; b++) same = now[(size_t)b * (size_t)h + (size_t)(y)] == old[(size_t)b * (size_t)h + (size_t)(y)]; same; })
+            while (first < h && SAME_ROW(first)) first++;
+            if (first == h) return;
+            while (SAME_ROW(last - 1)) last--;
+            #undef SAME_ROW
+        }
+        leave_picture(l, first, last, half);
+        return;
     }
     if (fresh) n = -1;
     else {
         if (!memcmp(l->hashes, l->old_hashes, hashes)) return;
         shift = find_shift(l, h);
-        n = split_frame(l, w, h, shift);
+        n = l->left ? -1 : split_frame(l, w, h, shift);
     }
+    l->left = 0;
     if (n < 0) {
         areas[0] = (area){ 0, 0, w, h, NEW };
         n = 1;
@@ -768,6 +839,7 @@ void *simlink_begin_frame(simlink *l, int w, int h) {
         l->drawing.width = w;
         l->drawing.height = h;
     }
+    if (l->drawing.at) atomic_store(place(l, l->drawing.at), 0);
     return l->drawing.pixels;
 }
 
