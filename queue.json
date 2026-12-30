@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 298,
-   "branch": "uikit-bridge/core",
-   "sha": "7429d68abece90feed168f54fec33800e3da7c0d",
-   "title": "Run Ice Cubes from its unmodified project",
-   "since": 1798615752.9379652
-  },
-  {
    "pr": 289,
    "branch": "viewer/turning",
    "sha": "c0f396f21872c65d32772a1eea7d9f7bde00f5d6",
@@ -50,19 +43,9 @@
    "since": 1798616521.8199456
   }
  ],
- "refused": {},
- "test": {
-  "by": "0dee17f0",
-  "prs": [
-   298,
-   289,
-   295,
-   299,
-   296,
-   300
-  ],
-  "since": 1798616283.3767405,
-  "beat": 1798616749.6880417
+ "refused": {
+  "298": "GitHub refused pulls/298/merge: {\"message\":\"Pull Request has merge conflicts\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#merge-a-pull-request\",\"status\":\"405\"}gh: Pull Request has merge conflicts (HTTP 405)"
  },
+ "test": null,
  "limit": null
 }
