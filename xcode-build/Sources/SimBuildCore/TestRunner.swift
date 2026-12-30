@@ -200,6 +200,7 @@ public struct TestScan {
         import XCTest
 
         // As in Apple's XCTest.
+        extension XCTestCase: @retroactive @unchecked Sendable {}
         extension XCTestCase {
             func fulfillment(of expectations: [XCTestExpectation], enforceOrder: Bool = false) async {
                 await fulfillment(of: expectations, timeout: 1e9, enforceOrder: enforceOrder)
