@@ -8,7 +8,8 @@
    "body": "Since PR 505 an app leaves its pictures in shared memory, in three places that take turns, and a place counts as empty while the app draws in it. A picture got its number only after it was compared with the last one, and one that looked the same got none. After three such pictures no place was left with a picture, so a screenshot or a new page of the viewer showed black, or an older screen. For a few milliseconds that could happen with changed pictures too.\n\nA picture now gets its number at the moment it is handed over, before the app may draw where the last one is. The new test fails without the fix, with a black screenshot.\n\nThe test of scrolling in the viewer asked for more than ten frames, which a busy machine doesn't always draw. It now looks at their share.",
    "since": 1798664691.9737957,
    "ok": "257fdad110b179f29a59af23368324d4af22e763",
-   "on": "b0fb1d052c326e29aa76b304422c4148d6e8f46d"
+   "on": "b0fb1d052c326e29aa76b304422c4148d6e8f46d",
+   "pull": 527
   },
   {
    "pr": 475,
@@ -457,7 +458,8 @@
   "1000011": 523,
   "1000012": 524,
   "1000014": 525,
-  "1000019": 526
+  "1000019": 526,
+  "1000017": 527
  },
  "clashed": []
 }
