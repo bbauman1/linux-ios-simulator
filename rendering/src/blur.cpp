@@ -358,6 +358,11 @@ sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk
     return sk_make_sp<PreparedFilter>(std::move(image), in, at, mapped, soft->color_, seen);
 }
 bool is_soft(const SkImageFilter *f) { return f && f->getTypeName() && !std::strcmp(f->getTypeName(), "SrSoftFilter") && !f->getInput(0); }
+std::array<float, 9> soft_numbers(const SkImageFilter *f) {
+    auto *s = static_cast<const SoftFilter *>(f);
+    const SkColor4f c = s->color_.value_or(SkColors::kTransparent);
+    return {s->sigma_.width(), s->sigma_.height(), s->offset_.x(), s->offset_.y(), c.fR, c.fG, c.fB, c.fA, s->color_ ? 1.f : 0.f};
+}
 bool casts_shadow(const SkImageFilter *f) { return is_soft(f) && static_cast<const SoftFilter *>(f)->color_; }
 SkIRect soft_beyond(const SkImageFilter *f, const SkMatrix &m, SkIRect r) {
     auto *soft = static_cast<const SoftFilter *>(f);

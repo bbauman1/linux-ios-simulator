@@ -322,13 +322,18 @@ struct Renderer {
         canvas->drawPath(ring.detach(), paint);
     }
     bool turns() const { return (frame || canvas->getSurface()) && canvas->getLocalToDeviceAs3x3().isSimilarity(); }
+    static uint64_t material_key(const Values &v, float alpha) {
+        uint64_t key = live_key({alpha});
+        for (double x : v) key = live_key({x}, key);
+        return key;
+    }
     void draw_backdrop(const Presentation &p, float alpha) {
         if (auto &v = p.get(SR_MATERIAL); v != defaults()[SR_MATERIAL].value) {
             SrMaterial m;
             std::copy(v.begin(), v.end(), (double *)&m);
             canvas->save();
             clip_to_shape(p);
-            if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); });
+            if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); }, material_key(v, alpha));
             else draw_material(canvas, m, p.bounds(), alpha);
             canvas->restore();
         }
@@ -409,7 +414,12 @@ struct Renderer {
             area.outset(kGlassReach * groups[i].style.scale, kGlassReach * groups[i].style.scale);
             canvas->save();
             canvas->resetMatrix();
-            if (frame) draw_reading(canvas, area, draw); else draw(canvas);
+            const GlassStyle &s = groups[i].style;
+            uint64_t key = live_key({(double)s.kind, (double)s.dark, s.tint.fR, s.tint.fG, s.tint.fB, s.tint.fA, s.scale, s.merge, groups[i].alpha});
+            auto near = [](double v) { return std::round(v * 32); };
+            for (auto &g : groups[i].shapes)
+                key = live_key({near(g.rect.left() - area.left()), near(g.rect.top() - area.top()), near(g.rect.width()), near(g.rect.height()), g.radius, g.low, (double)g.turned, (double)g.eased}, key);
+            if (frame) draw_reading(canvas, area, draw, key); else draw(canvas);
             canvas->restore();
         }
     }

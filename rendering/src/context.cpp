@@ -182,17 +182,30 @@ static sk_sp<SkBlender> menu_shadow_blender() {
     }();
     return blender;
 }
+// What both lack of white adds up: gray (142, 142, 147) over red (255, 59, 48) is (142, 0, 0) on iOS 18.0 and 27.2.
+static sk_sp<SkBlender> plus_darker_blender() {
+    static const auto blender = [] {
+        auto [effect, error] = SkRuntimeEffect::MakeForBlender(SkString(
+            "half4 main(half4 s, half4 d) {"
+            "  half a = min(1, s.a + d.a);"
+            "  return half4(max(half3(0), a - (d.a - d.rgb) - (s.a - s.rgb)), a);"
+            "}"));
+        return effect ? effect->makeBlender(nullptr) : nullptr;
+    }();
+    return blender;
+}
 static SkBlendMode blend_mode(int m) {
     using B = SkBlendMode;
     static const B t[] = {B::kSrcOver, B::kMultiply, B::kScreen, B::kOverlay, B::kDarken, B::kLighten, B::kColorDodge,
         B::kColorBurn, B::kSoftLight, B::kHardLight, B::kDifference, B::kExclusion, B::kHue, B::kSaturation, B::kColor,
         B::kLuminosity, B::kClear, B::kSrc, B::kSrcIn, B::kSrcOut, B::kSrcATop, B::kDstOver, B::kDstIn, B::kDstOut,
-        B::kDstATop, B::kXor, B::kDarken /* plus darker: closest */, B::kPlus};
+        B::kDstATop, B::kXor, B::kDarken /* plus darker: see below */, B::kPlus};
     return (unsigned)m < std::size(t) ? t[m] : B::kSrcOver;
 }
 void set_blend(SkPaint &p, int m) {
     if (is_glass_blend(m)) p.setBlender(glass_blender(m));
     else if (m == SR_BLEND_MENU_SHADOW) p.setBlender(menu_shadow_blender());
+    else if (m == SR_BLEND_PLUS_DARKER) p.setBlender(plus_darker_blender());
     else p.setBlendMode(blend_mode(m));
 }
 SkSamplingOptions sampling(int f) {
@@ -225,7 +238,7 @@ public:
             };
             const bool known = seen(key);
             Entry &exact = entries.front();
-            const bool still = known && exact.frame + 3 >= now;  // some screens draw a few pictures of their own per frame
+            const bool still = g_exact_pictures || (known && exact.frame + 3 >= now);  // some screens draw a few pictures of their own per frame
             exact.frame = now;
             if (exact.scaled) return exact.scaled;
             if (!still) {
@@ -449,6 +462,7 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
 }
 
 std::atomic<uint64_t> g_moved_pictures{0};
+thread_local bool g_exact_pictures = false;
 uint64_t sr_moved_picture_count(void) { return g_moved_pictures; }
 void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels, const SkIRect *screen) {
     struct Inside { bool before = std::exchange(in_draw_image, true); ~Inside() { in_draw_image = before; } } inside;
@@ -760,19 +774,14 @@ struct SrContext : SrObject {
         canvas->restore();
     }
     // Drawing that reads the pixels under it waits until the group is drawn.
-    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere) {
-        if (on_frame()) { draw_reading(canvas, area, std::move(draw)); return true; }
+    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0) {
+        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key); return true; }
         if (groups.empty() && !recorder) return false;
-        struct Live : SkDrawable {
-            std::function<void(SkCanvas *)> draw;
-            SkRect box;
-            SkRect onGetBounds() override { return box; }
-            void onDraw(SkCanvas *c) override { draw(c); }
-        };
-        auto d = sk_make_sp<Live>();
+        auto d = sk_make_sp<LiveDrawable>();
         d->draw = std::move(draw);
-        d->box = canvas->getLocalClipBounds();
-        if (!d->box.intersect(area)) return true;
+        d->whole = area, d->key = key;
+        d->area = canvas->getLocalClipBounds().makeOutset(LiveDrawable::kMore, LiveDrawable::kMore);
+        if (!d->area.intersect(area)) return true;
         canvas->drawDrawable(d.get());
         (groups.empty() ? live : groups.back().live) = true;
         return true;
@@ -1039,7 +1048,10 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
         };
         SkRect area = SkRect::MakeEmpty();
         for (auto &g : given) area.join(sk(g.rect).makeOutset((float)g.arrow_height, (float)g.arrow_height));
-        if (!c->draw_live(either, area.makeOutset(kGlassReach, kGlassReach))) either(c->canvas);
+        uint64_t key = live_key({(double)look.kind, (double)look.dark, look.tint.r, look.tint.g, look.tint.b, look.tint.a, look.spacing, alpha});
+        for (auto &g : given) key = live_key({g.rect.origin.x - area.left(), g.rect.origin.y - area.top(), g.rect.size.width, g.rect.size.height, g.corner_radius, g.bottom_radius,
+                                              (double)g.arrow_side, g.arrow_at, g.arrow_height, (double)g.corner_curve}, key);
+        if (!c->draw_live(either, area.makeOutset(kGlassReach, kGlassReach), key)) either(c->canvas);
         return;
     }
     std::vector<GlassShape> list;
@@ -1060,7 +1072,10 @@ void sr_context_fill_material(SrContext *c, const SrPath *p, bool even_odd, cons
     c->canvas->clipPath(path, c->s().aa);
     const float alpha = (float)(std::clamp(opacity, 0.0, 1.0) * c->s().alpha);
     auto draw = [m = *m, area = path.getBounds(), alpha](SkCanvas *canvas) { draw_material(canvas, m, area, alpha); };
-    if (!c->draw_live(draw, path.getBounds().makeOutset(1, 1))) draw(c->canvas);
+    static_assert(sizeof *m % sizeof(double) == 0);
+    uint64_t key = live_key({alpha});
+    for (size_t i = 0; i < sizeof *m / sizeof(double); i++) key = live_key({((const double *)m)[i]}, key);
+    if (!c->draw_live(draw, path.getBounds().makeOutset(1, 1), key)) draw(c->canvas);
     c->canvas->restore();
 }
 void sr_context_begin_layer(SrContext *c) { NEED_CANVAS(); c->begin_group(c->image_paint()); }

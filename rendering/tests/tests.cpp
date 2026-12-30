@@ -2136,8 +2136,72 @@ static void copies_of_layers() {
     CHECK(is(p.at(10, 10), 128, 128, 128)); CHECK(is(p.at(30, 10), 191, 191, 191)); CHECK(is(p.at(50, 10), 255, 255, 255));
     sr_release(root);
 }
+static void plus_darker() {
+    SrLayer *root = box({{0, 0}, {40, 40}}, {1, 59 / 255., 48 / 255., 1});
+    SrLayer *over = box({{10, 0}, {10, 40}}, {142 / 255., 142 / 255., 147 / 255., 1}, root), *half = box({{20, 0}, {10, 40}}, {0, 1, 1, .5}, root);
+    sr_layer_set_number(over, SR_BLEND_MODE, SR_BLEND_PLUS_DARKER);
+    sr_layer_set_number(half, SR_BLEND_MODE, SR_BLEND_PLUS_DARKER);
+    Pixels p = render(root, 40, 40, 1);
+    CHECK(is(p.at(15, 20), 142, 0, 0)); CHECK(is(p.at(25, 20), 127, 59, 48)); CHECK(is(p.at(5, 20), 255, 59, 48));
+    sr_release(root);
+}
+static void kept_layers() {
+    // A page with glass, a material and a shadow slides: its finished picture is moved along. Once the page rests, it looks like
+    // one that has never moved. `kind` 0: solid, 1: only a frame, 2: a recorded page with a masked material.
+    for (int kind = 0; kind < 3; kind++) for (const double end : {30.37, 60.}) {
+        Pixels got[2];
+        for (int fresh = 0; fresh < 2; fresh++) {
+            SrLayer *root = box({{0, 0}, {300, 500}}, {.8, .9, 1, 1}), *page = box({{0, 0}, {300, 500}}, none, root);
+            for (int i = 0; i < 6; i++) box({{0, i * 90.}, {300, 30}}, {i / 6., .3, 1 - i / 6., 1}, root), sr_layer_set_number(page, SR_Z_POSITION, 1);
+            sr_layer_set_number(page, SR_SHADOW_OPACITY, .5);
+            sr_layer_set_number(page, SR_SHADOW_RADIUS, 20);
+            if (kind == 1) {
+                sr_layer_set_number(page, SR_BORDER_WIDTH, 1);
+                sr_layer_set_number(page, SR_CORNER_RADIUS, 40);
+            } else {
+                SrLayer *paper = box({{0, 0}, {300, 500}}, {1, 1, 1, 1}, page);
+                sr_layer_set_number(paper, SR_CORNER_RADIUS, 40);
+                sr_layer_set_number(paper, SR_MASKS_TO_BOUNDS, 1);
+                for (int i = 0; i < 5; i++) box({{10. + i * 58, 60}, {40, 300}}, {.2, i / 5., .6, 1}, paper);
+                glass({{20, 100}, {220, 60}}, 30, SR_GLASS_REGULAR, paper);
+            }
+            SrPicture *drawn = nullptr;
+            if (kind == 2) {
+                SrContext *c = sr_context_create_recording({300, 500});
+                SrMaterial thin = sr_material_system(SR_MATERIAL_THIN, false);
+                SrPath *bar = sr_path_create();
+                sr_path_add_rect(bar, {{0, 200}, {300, 90}});
+                sr_context_begin_layer(c);
+                sr_context_set_fill_color(c, {.9, .4, .1, 1});
+                sr_context_fill_rect(c, {{30, 180}, {200, 60}});
+                sr_context_fill_material(c, bar, false, &thin, 1);
+                sr_context_end_layer(c);
+                drawn = sr_context_finish_recording(c);
+                sr_layer_set_picture(box({{0, 0}, {300, 500}}, none, page), drawn);
+                sr_release(c); sr_release(bar);
+            }
+            SrSurface *s = sr_surface_create(300, 500, 2);
+            const uint64_t before = sr_moved_picture_count();
+            for (int k = fresh ? 12 : 0; k < 15; k++) {
+                const double at[2] = {150 + (k < 12 ? 290 - (290 - end) * k / 12 + .19 : end), 250};
+                sr_layer_set(page, SR_POSITION, at, 2);
+                sr_layer_set_number(root, SR_CORNER_RADIUS, k % 2 * .001);  // so that each frame is drawn
+                sr_surface_render(s, root, k, {1, 1, 1, 1});
+            }
+            if (!fresh) CHECK(sr_moved_picture_count() > before);
+            SrImage *copy = sr_surface_copy_image(s);
+            got[fresh] = read(copy);
+            sr_release(copy); sr_release(s); sr_release(root);
+            if (drawn) sr_release(drawn);
+        }
+        int worst = 0;
+        for (size_t i = 0; i < got[0].v.size(); i++) worst = std::max(worst, std::abs(got[0].v[i] - got[1].v[i]));
+        if (worst > 1) printf("kept_layers kind %d end %g: %d\n", kind, end, worst);
+        CHECK(worst <= 1);
+    }
+}
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); plus_darker(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); kept_layers(); caps_without_middle();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
