@@ -119,12 +119,14 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 
 ## Known gaps
 
-- These compile and change nothing: pointer and hover effects, keyboard shortcuts,
+- These compile and change nothing: pointer and hover effects,
   `textSelection`, `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints and representations (`Modifiers/Accessibility.swift`).
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
   (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
 - An app with several windows opens the first one.
+- `keyboardShortcut` works for buttons on the screen, not for those in closed menus or in `commands`.
+- `TextRenderer` draws each slice as a text of its own, so letters that join, as in Arabic, come out in their separate forms when drawn one by one.
 - `Canvas` mixes colors as sRGB in every mode. Shadows are always below the drawing, tiled images use the whole image, `backdrop` draws nothing, `alphaThreshold` has no upper limit, and a `palette` draws with its first shading.
 - The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
   eyedropper, hex field or saved colors.

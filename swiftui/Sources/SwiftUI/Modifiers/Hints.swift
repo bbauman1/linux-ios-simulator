@@ -31,8 +31,8 @@ extension View {
     nonisolated public func help(_ text: LocalizedStringKey) -> some View { self }
     nonisolated public func help(_ text: Text) -> some View { self }
     @_disfavoredOverload nonisolated public func help<S: StringProtocol>(_ text: S) -> some View { self }
-    nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View { self }
-    nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { self }
+    nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View { keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers)) }
+    nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { effect { $0.shortcut = shortcut } }
 
     nonisolated public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> some View { self }
     nonisolated public func accessibilitySortPriority(_ priority: Double) -> some View { self }

@@ -8,6 +8,7 @@ final class FrameItem: UnaryItem {
         (self.width, self.height, self.alignment) = (width.map { max($0, 0) }, height.map { max($0, 0) }, alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        if height != nil { (traits.top, traits.bottom) = (nil, nil) }
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize { .init(width: width ?? p.width, height: height ?? p.height) }
     override func computeSize(_ p: ProposedViewSize) -> CGSize {
@@ -45,6 +46,7 @@ final class FlexibleFrameItem: UnaryItem {
         (self.width, self.height, self.alignment) = (width, height, alignment)
         super.init(base, id: id, env: env)
         traits.isSpacer = false
+        if height.minimum != nil || height.ideal != nil || height.maximum != nil { (traits.top, traits.bottom) = (nil, nil) }
     }
     override func childProposal(_ p: ProposedViewSize) -> ProposedViewSize {
         // A child that measured itself without a proposal is drawn with the size that its limits left it. Measured on iOS.

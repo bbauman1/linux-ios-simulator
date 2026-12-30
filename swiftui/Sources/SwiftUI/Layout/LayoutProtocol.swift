@@ -1,26 +1,34 @@
 import Foundation
 
 /// A text or symbol at the top or bottom of a view. What is above or below keeps a distance that depends on its size.
-struct TextEdge: Sendable { var size: CGFloat, isSymbol = false }
+struct TextEdge: Sendable {
+    var size: CGFloat, isSymbol = false
+    /// Between lines of text above and this one.
+    var leading: CGFloat = 0
+    // Measured on iOS 18.0 and 27.2 with the pages "spacing" and "spacing-inside" of test app 18, to about a third of a point.
+    var above: CGFloat { share(isSymbol ? 0.14 : 0.37) }
+    var below: CGFloat { share(isSymbol ? 0.2 : 0.62) }
+    private func share(_ part: CGFloat) -> CGFloat { (size * part * 3).rounded() / 3 }
+}
+extension Collection where Element == LayoutItem {
+    /// Of views next to each other, the one that wants the largest distance counts, wherever it stands. Others don't.
+    var topEdge: TextEdge? { compactMap(\.traits.top).max { $0.above < $1.above } }
+    var bottomEdge: TextEdge? { compactMap(\.traits.bottom).max { $0.below < $1.below } }
+}
 public struct ViewSpacing: Sendable {
     var isFlexibleGap = false
     var spacerEdges: Edge.Set = []
-    var textLeading: CGFloat?
     var top: TextEdge?, bottom: TextEdge?
     public static let zero = ViewSpacing()
     public init() {}
     public func distance(to next: ViewSpacing, along axis: Axis) -> CGFloat {
         if isFlexibleGap || next.isFlexibleGap || spacerEdges.contains(axis == .horizontal ? .trailing : .bottom) || next.spacerEdges.contains(axis == .horizontal ? .leading : .top) { return 0 }
         guard axis == .vertical else { return 8 }
-        // Measured on iOS 18.0 and 27.2 with the page "spacing" of test app 18, to about a third of a point.
-        func share(_ size: CGFloat, _ part: CGFloat) -> CGFloat { (size * part * 3).rounded() / 3 }
         switch (bottom, next.top) {
         case (let above?, let below?):
-            if !above.isSymbol, !below.isSymbol, let leading = next.textLeading { return (leading * 3 - 0.001).rounded(.up) / 3 }
-            return 0
-        // After a symbol is a guess: as much less than after a text as before one.
-        case (let above?, nil): return share(above.size, above.isSymbol ? 0.39 : 0.62)
-        case (nil, let below?): return share(below.size, below.isSymbol ? 0.14 : 0.37)
+            return above.isSymbol || below.isSymbol ? 0 : (below.leading * 3 - 0.001).rounded(.up) / 3
+        case (let above?, nil): return above.below
+        case (nil, let below?): return below.above
         case (nil, nil): break
         }
         return 8
@@ -44,7 +52,6 @@ public struct LayoutSubview: Equatable {
         var spacing = ViewSpacing()
         spacing.isFlexibleGap = MainActor.assumeIsolated { item.traits.isSpacer }
         spacing.spacerEdges = MainActor.assumeIsolated { item.traits.spacerEdges }
-        spacing.textLeading = MainActor.assumeIsolated { item.traits.textLeading }
         (spacing.top, spacing.bottom) = MainActor.assumeIsolated { (item.traits.top, item.traits.bottom) }
         return spacing
     }
@@ -177,6 +184,8 @@ final class LayoutContainerItem<L: Layout>: LayoutItem {
         cache = layout.makeCache(subviews: subviews)
         super.init(id: id)
         if let first = items.first, let last = items.last {
+            if layout is VStackLayout { (traits.top, traits.bottom) = (first.traits.top, last.traits.bottom) }
+            if layout is HStackLayout || layout is ZStackLayout { (traits.top, traits.bottom) = (items.topEdge, items.bottomEdge) }
             let ends: (Edge.Set, Edge.Set)? = layout is HStackLayout ? (.leading, .trailing) : layout is VStackLayout ? (.top, .bottom) : nil
             if let ends {
                 if first.traits.isSpacer || first.traits.spacerEdges.contains(ends.0) { traits.spacerEdges.formUnion(ends.0) }

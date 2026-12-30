@@ -11,7 +11,7 @@ public struct Text: View, Equatable, Sendable {
     }
     enum Modifier: Equatable, Sendable {
         case font(Font?), weight(Font.Weight?), italic(Bool), color(AnyTextStyle), underline(Bool), strikethrough(Bool)
-        case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design), spoken(Text), link(URL), background(Color)
+        case kerning(CGFloat), baselineOffset(CGFloat), monospacedDigit, design(Font.Design), spoken(Text), link(URL), background(Color), attribute(TextAttributes)
     }
     struct AnyTextStyle: Equatable, Sendable {
         let style: AnyShapeStyle?
@@ -47,6 +47,8 @@ public struct Text: View, Equatable, Sendable {
     nonisolated public func foregroundStyle<S: ShapeStyle>(_ style: S) -> Text { with(.color(.init(style: AnyShapeStyle(style)))) }
     nonisolated public func underline(_ isActive: Bool = true, pattern: LineStyle.Pattern = .solid, color: Color? = nil) -> Text { with(.underline(isActive)) }
     nonisolated public func strikethrough(_ isActive: Bool = true, pattern: LineStyle.Pattern = .solid, color: Color? = nil) -> Text { with(.strikethrough(isActive)) }
+    /// Marks this text for a `TextRenderer`.
+    nonisolated public func customAttribute<T: TextAttribute>(_ value: T) -> Text { with(.attribute(TextAttributes(value))) }
     nonisolated public func kerning(_ kerning: CGFloat) -> Text { with(.kerning(kerning)) }
     nonisolated public func tracking(_ tracking: CGFloat) -> Text { with(.kerning(tracking)) }
     nonisolated public func baselineOffset(_ offset: CGFloat) -> Text { with(.baselineOffset(offset)) }
@@ -115,6 +117,7 @@ public struct Text: View, Equatable, Sendable {
             case .baselineOffset(let value): run.baselineOffset = value
             case .spoken: break
             case .link(let url): run.link = url
+            case .attribute(let value): run.attributes.merge(value)
             case .background(let color): run.background = AnyShapeStyle(color).paint(in: env)
             }
         }
@@ -151,7 +154,7 @@ public struct Text: View, Equatable, Sendable {
         let largest = runs.map(\.font).max { $0.size < $1.size } ?? emptyFont
         var text = ResolvedText(runs: runs, emptyFont: emptyFont,
                      alignment: env.multilineTextAlignment, truncation: env.truncationMode, lineLimit: env.lineLimit,
-                     lineSpacing: env.lineSpacing + largest.leading, minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft, avoidsOrphans: env.avoidsOrphans)
+                     lineSpacing: max(env.lineSpacing, largest.leading), minimumScaleFactor: env.minimumScaleFactor, isRightToLeft: env.layoutDirection == .rightToLeft, avoidsOrphans: env.avoidsOrphans)
         text.minimumLines = env.minimumLines
         return text
     }
@@ -189,6 +192,10 @@ extension Text: PrimitiveView {
                 link.onTap = { env.openURL(url) }
             }
             item.links = links
+            if let renderer = env.textRenderer {
+                item.drawn = { [unowned item] in item.drawing(renderer, env, in: $0, $1) }
+                item.sized = { [unowned item] in renderer.sizeThatFits(proposal: $0, text: TextProxy(item: item)) }
+            }
             let kind = node.env.contentTransition.kind
             if kind != .identity {
                 transition.update(kind)
@@ -202,6 +209,9 @@ final class TextItem: LayoutItem {
     let text: ResolvedText, engine: any TextEngine
     /// Draws the text in parts instead, for content transitions.
     var split: ((TextItem, CGRect) -> RenderNode?)?
+    /// Draws the text with a `TextRenderer`.
+    var drawn: ((CGRect, RenderContext) -> [RenderNode])?
+    var sized: ((ProposedViewSize) -> CGSize)?
     /// Draws a block for each line instead.
     var placeholder: Paint?
     /// What the links in the text do, in their order.
@@ -212,7 +222,8 @@ final class TextItem: LayoutItem {
         super.init(id: id)
         let font = text.runs.map(\.font).max { $0.size < $1.size } ?? text.emptyFont
         traits.textLeading = font.leading
-        (traits.top, traits.bottom) = (TextEdge(size: font.size), TextEdge(size: font.size))
+        let edge = TextEdge(size: font.size, leading: font.leading)
+        (traits.top, traits.bottom) = (edge, edge)
     }
     private func blocks(_ paint: Paint, in rect: CGRect, _ proposal: ProposedViewSize) -> RenderNode {
         let measured = measure(proposal), size = (text.runs.map(\.font).max { $0.size < $1.size } ?? text.emptyFont).size
@@ -242,7 +253,8 @@ final class TextItem: LayoutItem {
         metrics[proposal] = result
         return result
     }
-    override func computeSize(_ proposal: ProposedViewSize) -> CGSize { measure(proposal).size }
+    func plainSize(_ proposal: ProposedViewSize) -> CGSize { measure(proposal).size }
+    override func computeSize(_ proposal: ProposedViewSize) -> CGSize { sized?(proposal) ?? plainSize(proposal) }
     override func explicitGuide(_ key: AlignmentKey, _ proposal: ProposedViewSize) -> CGFloat? {
         if key == VerticalAlignment.firstTextBaseline.key { return measure(proposal).firstBaseline }
         if key == VerticalAlignment.lastTextBaseline.key { return measure(proposal).lastBaseline }
@@ -251,6 +263,11 @@ final class TextItem: LayoutItem {
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         if let placeholder { return [blocks(placeholder, in: rect, proposal)] }
         var node = split?(self, rect) ?? RenderNode(id: id, frame: rect, content: .text(text)), number = 20
+        if let drawn {
+            node = RenderNode(id: id, frame: rect)
+            node.children = drawn(rect, context)
+            node.accessibility = AccessibilityProperties(element: .ignoreChildren, role: "staticText", label: text.spoken, fieldMargins: EdgeInsets())
+        }
         func extra(_ frame: CGRect, _ content: RenderContent = .group) -> RenderNode { number += 1; return RenderNode(id: -id - (number << 41), frame: frame, content: content) }
         for (link, interaction) in zip(text.links, links) {
             let boxes = engine.selectionRects(text, width: rect.width, link.range)
@@ -303,6 +320,7 @@ extension View {
         var link: URL?
         /// Drawn behind the run, as high as its line.
         var background: Paint?
+        var attributes = TextAttributes()
         public init(string: String, font: ResolvedFont, paint: Paint) { (self.string, self.font, self.paint) = (string, font, paint) }
     }
     public struct InlineImage: Hashable, Sendable {
@@ -357,6 +375,37 @@ extension View {
     @MainActor func caret(_ text: ResolvedText, width: CGFloat, _ index: Int) -> CGRect
     @MainActor func selectionRects(_ text: ResolvedText, width: CGFloat, _ range: Range<Int>) -> [CGRect]
     @MainActor func index(_ text: ResolvedText, width: CGFloat, at point: CGPoint) -> Int
+    /// Where the lines and characters are.
+    @MainActor func placement(_ text: ResolvedText, size: CGSize) -> TextPlacement
+}
+@_spi(Host) public struct TextPlacement {
+    public struct Line { public var range: Range<Int>, rect: CGRect, baseline: CGFloat, ascent: CGFloat, descent: CGFloat
+        public init(range: Range<Int>, rect: CGRect, baseline: CGFloat, ascent: CGFloat, descent: CGFloat) { (self.range, self.rect, self.baseline, self.ascent, self.descent) = (range, rect, baseline, ascent, descent) }
+    }
+    /// The text at the size it is drawn in.
+    public var text: ResolvedText, lines: [Line], isTruncated: Bool
+    /// The box of each character, with its place in UTF-16 units.
+    public var characters: [(range: Range<Int>, rect: CGRect)]
+    public init(text: ResolvedText, lines: [Line], isTruncated: Bool, characters: [(range: Range<Int>, rect: CGRect)]) { (self.text, self.lines, self.isTruncated, self.characters) = (text, lines, isTruncated, characters) }
+    /// The UTF-16 units of each character.
+    public static func ranges(_ string: String) -> [Range<Int>] {
+        var at = 0
+        return string.map { c in defer { at += c.utf16.count }; return at..<at + c.utf16.count }
+    }
+}
+extension TextEngine {
+    @MainActor public func placement(_ text: ResolvedText, size: CGSize) -> TextPlacement {
+        let metrics = measure(text, in: ProposedViewSize(size)), ascent = metrics.firstBaseline
+        var lines: [TextPlacement.Line] = []
+        let characters = TextPlacement.ranges(text.string).map { range in (range: range, rect: selectionRects(text, width: size.width, range).first ?? .zero) }
+        for (range, rect) in characters {
+            if let last = lines.last, abs(last.rect.minY - rect.minY) < 1 {
+                lines[lines.count - 1].range = last.range.lowerBound..<range.upperBound
+                lines[lines.count - 1].rect = last.rect.union(rect)
+            } else { lines.append(.init(range: range, rect: rect, baseline: rect.minY + ascent, ascent: ascent, descent: max(rect.height - ascent, 0))) }
+        }
+        return TextPlacement(text: text, lines: lines, isTruncated: false, characters: characters)
+    }
 }
 
 /// Deterministic text metrics without any font files. Line heights follow the system font's

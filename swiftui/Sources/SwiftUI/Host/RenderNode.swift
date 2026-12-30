@@ -124,6 +124,8 @@ import Foundation
     /// Nothing inside takes touches outside of this.
     var touchArea: CGRect?
     public var interaction: Interaction?
+    /// A key that taps the first button inside.
+    var shortcut: KeyboardShortcut?
     public var accessibility: AccessibilityProperties?
     /// Animation to use for changes of this node and under it, from `.animation(_:value:)`.
     public var animation = AnimationScope.inherited

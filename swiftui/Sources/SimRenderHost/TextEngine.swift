@@ -194,6 +194,23 @@ final class RenderTextEngine: TextEngine {
         defer { sr_release(UnsafeMutableRawPointer(layout)) }
         return Int(sr_text_layout_index_at(layout, SrPoint(x: Double(point.x), y: Double(point.y))))
     }
+    func placement(_ text: ResolvedText, size: CGSize) -> TextPlacement {
+        let text = fitted(text, width: size.width + 0.01, height: size.height)
+        let layout = layout(text, width: size.width + 0.01, lines: lineLimit(text, height: size.height))
+        defer { sr_release(UnsafeMutableRawPointer(layout)) }
+        let lines = (0..<sr_text_layout_line_count(layout)).map { index in
+            var line = SrTextLine()
+            _ = sr_text_layout_line(layout, index, &line)
+            let start = Int(line.range.location)
+            return TextPlacement.Line(range: start..<start + Int(line.range.length), rect: CGRect(line.rect), baseline: CGFloat(line.baseline), ascent: CGFloat(line.ascent), descent: CGFloat(line.descent))
+        }
+        let characters = TextPlacement.ranges(text.string).compactMap { range -> (range: Range<Int>, rect: CGRect)? in
+            var rect = SrRect()
+            guard sr_text_layout_rects(layout, SrRange(location: Int64(range.lowerBound), length: Int64(range.count)), &rect, 1) > 0 else { return nil }
+            return (range: range, rect: CGRect(rect))
+        }
+        return TextPlacement(text: text, lines: lines, isTruncated: sr_text_layout_is_truncated(layout), characters: characters)
+    }
     /// `drawImage` gets the images inside the text, with their places. `cover` calls its last argument for the shape to draw,
     /// and puts the paint on that.
     func draw(_ text: ResolvedText, size: CGSize, in context: OpaquePointer, cover: (Paint, () -> Void) -> Void, drawImage: @escaping (ResolvedText.InlineImage, CGRect) -> Void) {
@@ -282,7 +299,7 @@ extension Paint {
         case .color(let c), .material(_, let c): return SrColor(c)
         case .linear(let s, _, _), .radial(let s, _, _, _), .angular(let s, _, _, _): return s.first.map { SrColor($0.color) } ?? SrColor()
         case .mesh(let mesh): return SrColor(mesh.firstColor)
-        case .shader(_, let opacity): return SrColor(r: 0, g: 0, b: 0, a: opacity)
+        case .shader(_, let opacity), .image(_, _, _, let opacity): return SrColor(r: 0, g: 0, b: 0, a: opacity)
         }
     }
 }

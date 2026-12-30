@@ -483,7 +483,7 @@ import Foundation
         sr_context_begin_layer(context)
         content()
         sr_context_save(context)
-        sr_context_set_blend_mode(context, SR_BLEND_SOURCE_ATOP)
+        sr_context_set_blend_mode(context, SR_BLEND_SOURCE_IN)
         sr_context_begin_layer(context)
         gradient(paint.perceptual, size, context)
         sr_context_end_layer(context)
@@ -543,7 +543,41 @@ import Foundation
                 sr_context_set_alpha(context, opacity)
                 sr_context_fill_shader(context, $0)
             }
+        case .image(let image, let part, let scale, let opacity): tiles(image, part, scale, opacity, size, context)
         case .color, .material: break
+        }
+    }
+    /// Fills the area with copies of a part of an image.
+    private func tiles(_ image: ResolvedText.InlineImage, _ part: CGRect, _ scale: CGFloat, _ opacity: Double, _ size: CGSize, _ context: OpaquePointer) {
+        let whole = CGSize(width: image.size.width * scale, height: image.size.height * scale)
+        let tile = CGSize(width: whole.width * part.width, height: whole.height * part.height)
+        guard tile.width > 0, tile.height > 0, size.width > 0, size.height > 0 else { return }
+        sr_context_save(context)
+        defer { sr_context_restore(context) }
+        sr_context_set_alpha(context, opacity)
+        if case .named(let name) = image.source, image.drawing.tint == nil, let given = assets.image(name) {
+            let w = CGFloat(sr_image_pixel_width(given)), h = CGFloat(sr_image_pixel_height(given))
+            let pixels = CGRect(x: w * part.minX, y: h * part.minY, width: w * part.width, height: h * part.height)
+            let cut = sr_image_create_subimage(given, SrRect(pixels))
+            // The engine sets tiles side by side at the image's own size.
+            let sized = cut.flatMap { sr_image_copy_with_scale($0, Double(pixels.width / tile.width)) }
+            cut.map { sr_release(UnsafeMutableRawPointer($0)) }
+            if let sized {
+                sr_context_draw_image_nine_tiled(context, sized, 0, 0, 0, 0, SrRect(CGRect(origin: .zero, size: size)))
+                sr_release(UnsafeMutableRawPointer(sized))
+                return
+            }
+        }
+        let columns = min(Int((size.width / tile.width).rounded(.up)), 200), rows = min(Int((size.height / tile.height).rounded(.up)), 200)
+        for row in 0..<rows {
+            for column in 0..<columns {
+                let place = CGRect(x: CGFloat(column) * tile.width, y: CGFloat(row) * tile.height, width: tile.width, height: tile.height)
+                sr_context_save(context)
+                if part != CGRect(x: 0, y: 0, width: 1, height: 1) { sr_context_clip_rect(context, SrRect(place)) }
+                sr_context_translate(context, Double(place.minX - whole.width * part.minX), Double(place.minY - whole.height * part.minY))
+                draw(image.source, image.drawing, CGRect(origin: .zero, size: whole), context)
+                sr_context_restore(context)
+            }
         }
     }
 
