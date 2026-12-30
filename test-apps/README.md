@@ -19,7 +19,7 @@ Apple's iOS Simulator.
 | 11 | `11-sheets-uikit`, `11-sheets-swiftui` | Sheet, sheet with three heights, full screen cover, alert, alert with a text field, action sheet, popover; closing by button and by dragging |
 | 12 | `12-text-uikit`, `12-text-swiftui` | Name, email, password and number keyboards, Return moving to the next field, a Done bar above the keyboard, text selection and edit menu, an editor that grows |
 | 13 | `13-grids-uikit`, `13-grids-swiftui` | `-page sections`: cards that snap sideways, grids, badges, pinned headers. `-page waterfall`: a custom layout. `-page outline`: a list with folders that open and close |
-| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so. `-page search`: search in an ordinary tab and in a search tab. `-page find`: search without a tab bar. In UIKit the field in a tab shows only after pulling down, as in `search-tab-field`. `find-keyboard` needs the on-screen keyboard, which typing in an earlier scenario hides, so capture it by itself with `--shot find-keyboard` |
+| 14 | `14-glass-uikit`, `14-glass-swiftui` | iOS 27.2 only. `-page controls`: glass buttons and standard controls. `-page merge`: glass shapes that flow apart. `-page bars`: search tab, accessory, tab bar that shrinks on scroll, grouped bar buttons. In `bars-expanded` a tap on the small Home button has brought the tab bar back; scrolling up did not always do so. `-page search`: search in an ordinary tab and in a search tab. `-page find`: search without a tab bar. `-page expand`: a search tab whose field belongs to the whole tab view (SwiftUI) or that starts the search itself (UIKit); not captured yet, and its taps are guesses. In UIKit the field in a tab shows only after pulling down, as in `search-tab-field`. `find-keyboard` needs the on-screen keyboard, which typing in an earlier scenario hides, so capture it by itself with `--shot find-keyboard` |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 
@@ -145,7 +145,7 @@ text "Missing" as it is.
 ## flow.json
 
 `scenarios` each start from a fresh install, with optional launch `args`. An optional `devices` list, such as `["ios27"]`,
-limits an app to those simulators. Steps run in order:
+limits an app to those simulators. A scenario with `"keyboard": true` needs the on-screen keyboard. Steps run in order:
 
 | Step | Value |
 | --- | --- |

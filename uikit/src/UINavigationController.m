@@ -8,7 +8,10 @@
 // have not been measured against Apple's simulator yet.
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static CGFloat BarHeight(void) { return Glass() ? 54 : 44; }
-static const CGFloat kSearchHeight = 52, kFloatingSearch = 50 /* a guess */, kPushTime = 0.35;
+static const CGFloat kFloatingSearch = 42 /* as far as the top of the field */, kPushTime = 0.35;
+// The field itself, and with the space around it.
+static CGFloat FieldHeight(void) { return SIMSystemVersion() >= 26 ? 44 : 36; }
+static CGFloat SearchHeight(void) { return SIMSystemVersion() >= 26 ? 54 : 52; }
 // Measured at 34 and 48 points on iOS 18.0: the baseline stays 15.9 points above the bar's end, and the bar grows once the title needs it.
 static UIFont *LargeFont(void) { return [UIFont systemFontOfSize:[UIFont preferredFontForTextStyle:UIFontTextStyleLargeTitle].pointSize weight:UIFontWeightBold]; }
 static CGFloat LargeBottom(void) { UIFont *f = LargeFont(); return f.pointSize == 34 ? 23.0 / 3 : MAX(0, round((15.9 + f.descender) * 3) / 3); }
@@ -439,11 +442,11 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 }
 - (UISearchController *)simSearch { return self.topItem.searchController; }
 - (BOOL)simSearching { UISearchController *s = self.simSearch; return s.active && s.hidesNavigationBarDuringPresentation; }
-// Above a tab bar, the place on iOS 27 has not been looked at. The field stays under the titles there.
+// Above a tab bar the field stays under the titles.
 - (BOOL)simSearchFloats { return Glass() && _simOwner && !_simOwner.tabBarController && self.simSearch; }
 - (CGFloat)simFixedHeight {
   UISearchController *sc = self.simSearch;
-  CGFloat search = sc && !self.simSearchFloats && !_simSearchFolds ? kSearchHeight + sc.searchBar.simScopeHeight : 0;
+  CGFloat search = sc && !self.simSearchFloats && !_simSearchFolds ? SearchHeight() + sc.searchBar.simScopeHeight : 0;
   return self.simSearching ? search : BarHeight() + 2 * _simPad + search;
 }
 - (void)simHomeSearch {
@@ -453,12 +456,15 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   [UIView performWithoutAnimation:^{
     self->_search.simFloats = floats;
     if (home && self->_search.superview != home) [home addSubview:self->_search];
-    if (floats && home) {
-      // Measured on iOS 27.2: 28 points from the sides and from the bottom, on a screen with a home indicator.
-      CGFloat safe = home.window ? home.safeAreaInsets.bottom : SIMScreenSafeArea().bottom, m = safe > 0 ? 28 : 16;
-      self->_search.frame = CGRectMake(m, home.bounds.size.height - m - 48, home.bounds.size.width - 2 * m, 48);
-    }
+    if (floats) { SIMFollowKeyboard(self); [self simKeyboardChanged]; }
   }];
+}
+- (void)simKeyboardChanged {
+  UIView *home = _simOwner.viewIfLoaded;
+  if (!home || !self.simSearchFloats) return;
+  // Measured on iOS 27.2: 28 points from the sides and from the bottom, on a screen with a home indicator.
+  CGFloat safe = home.window ? home.safeAreaInsets.bottom : SIMScreenSafeArea().bottom, keys = SIMKeyboardOverlap(home), m = keys > 0 ? 8 : safe > 0 ? 28 : 16;
+  self->_search.frame = CGRectMake(m, home.bounds.size.height - keys - m - 48, home.bounds.size.width - 2 * m, 48);
 }
 - (UINavigationItem *)topItem { return _items.lastObject; }
 - (UINavigationItem *)backItem { return _items.count > 1 ? _items[_items.count - 2] : nil; }
@@ -598,7 +604,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   if (sc.searchBar != _search) {
     UISearchBar *gone = _search, *came = _search = sc.searchBar;
     if (came) { came.simComing = YES; [UIView performWithoutAnimation:^{ came.alpha = 0; [self simHomeSearch]; }]; }
-    [UIView animateWithDuration:animated ? kPushTime : 0 animations:^{ came.simComing = NO; came.alpha = self->_simSearchFolds ? MAX(0, MIN(1, (self->_simSearchShown - 16) / 18 - 1)) : 1; gone.alpha = 0; } completion:^(BOOL f) { if (gone != self->_search) [gone removeFromSuperview]; }];
+    [UIView animateWithDuration:animated ? kPushTime : 0 animations:^{ came.simComing = NO; came.alpha = self->_simSearchFolds && !Glass() ? MAX(0, MIN(1, (self->_simSearchShown - 16) / 18 - 1)) : 1; gone.alpha = 0; } completion:^(BOOL f) { if (gone != self->_search) [gone removeFromSuperview]; }];
   } else if (_search.superview == self) [self bringSubviewToFront:_search];
   if (!animated) { [old removeFromSuperview]; [self setNeedsLayout]; return; }
   CGFloat dx = d * self.bounds.size.width / 3;
@@ -628,12 +634,12 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   // Measured on iOS 18.0: 1 point below the titles, 8 below the top while searching.
   // From memory: a field that folds away gets lower from below, and its text fades first.
   if (_simSearchFolds) {
-    CGFloat tall = MAX(0, _simSearchShown - (kSearchHeight - 36));
-    _search.frame = CGRectMake(0, _simPad + BarHeight() + _simLarge + 1, w, tall);
-    _search.alpha = MAX(0, MIN(1, tall / 18 - 1));
+    CGFloat tall = MAX(0, _simSearchShown - (SearchHeight() - FieldHeight()));
+    _search.frame = CGRectMake(0, _simPad + BarHeight() + _simLarge + (Glass() ? 0 : 1), w, tall);
+    _search.alpha = Glass() ? tall > 0 : MAX(0, MIN(1, tall / 18 - 1));
   } else if (!self.simSearchFloats) {
-    CGFloat tall = 36 + _search.simScopeHeight;
-    _search.frame = CGRectMake(0, searching ? 8 : h - tall - (kSearchHeight - 36) + 1, w, tall);
+    CGFloat tall = FieldHeight() + _search.simScopeHeight;
+    _search.frame = CGRectMake(0, Glass() ? (searching ? 0 : h - tall - 10) : searching ? 8 : h - tall - (SearchHeight() - FieldHeight()) + 1, w, tall);
     if (_search.alpha < 1 && !_search.simComing) _search.alpha = 1;
   }
   [_content setNeedsLayout];
@@ -911,11 +917,12 @@ static const CGFloat kToolbar = 44;
 
 #pragma mark Bar layout
 - (CGFloat)simLargeHeight { return !_navigationBarHidden && [_navigationBar simWantsLarge] && !_navigationBar.simSearching ? LargeHeight() : 0; }
-- (CGFloat)simSearchFold { return !_navigationBarHidden && _navigationBar.simSearchFolds ? kSearchHeight : 0; }
+- (CGFloat)simSearchFold { return !_navigationBarHidden && _navigationBar.simSearchFolds ? SearchHeight() : 0; }
 - (void)simLayoutBarFor:(UIScrollView *)s fresh:(BOOL)fresh {
   if (!_wrapper) return;
   UINavigationItem *item = _navigationBar.topItem;
   _navigationBar.simSearchFolds = s && item.searchController && !item.searchController.active && item.hidesSearchBarWhenScrolling && !_navigationBar.simSearchFloats;
+  item.searchController.searchBar.simFoldsAway = item.hidesSearchBarWhenScrolling;
   [_navigationBar simHomeSearch];
   CGFloat top = self.view.safeAreaInsets.top, w = self.view.bounds.size.width;
   if (!self.view.window) top = SIMScreenSafeArea().top;
