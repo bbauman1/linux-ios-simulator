@@ -193,6 +193,12 @@ CF_SWIFT_NAME(CMTimebaseCreateWithSourceClock(allocator:sourceClock:timebaseOut:
 CF_EXPORT OSStatus CMTimebaseCreateWithSourceClock(CFAllocatorRef _Nullable a, CMClockRef _Nonnull clock, CF_RETURNS_RETAINED CMTimebaseRef _Nullable *_Nonnull out);
 CF_SWIFT_NAME(CMTimebaseCreateWithSourceTimebase(allocator:sourceTimebase:timebaseOut:))
 CF_EXPORT OSStatus CMTimebaseCreateWithSourceTimebase(CFAllocatorRef _Nullable a, CMTimebaseRef _Nonnull source, CF_RETURNS_RETAINED CMTimebaseRef _Nullable *_Nonnull out);
+CF_SWIFT_NAME(CMAudioClockCreate(allocator:clockOut:))
+CF_EXPORT OSStatus CMAudioClockCreate(CFAllocatorRef _Nullable a, CF_RETURNS_RETAINED CMClockRef _Nullable *_Nonnull out);
+CF_EXPORT CF_RETURNS_RETAINED CFTypeRef _Nonnull CMTimebaseCopySource(CMTimebaseRef _Nonnull t);
+CF_EXPORT CF_RETURNS_RETAINED CMClockRef _Nullable CMTimebaseCopySourceClock(CMTimebaseRef _Nonnull t);
+CF_EXPORT CF_RETURNS_RETAINED CMTimebaseRef _Nullable CMTimebaseCopySourceTimebase(CMTimebaseRef _Nonnull t);
+CF_EXPORT CF_RETURNS_RETAINED CMClockRef _Nonnull CMTimebaseCopyUltimateSourceClock(CMTimebaseRef _Nonnull t);
 CF_EXPORT CMTime CMTimebaseGetTime(CMTimebaseRef _Nonnull t);
 CF_EXPORT double CMTimebaseGetRate(CMTimebaseRef _Nonnull t);
 CF_EXPORT double CMTimebaseGetEffectiveRate(CMTimebaseRef _Nonnull t);

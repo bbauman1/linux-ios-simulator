@@ -577,7 +577,7 @@ private struct MenuStyleKey: EnvironmentKey { static var defaultValue: MenuStyle
 extension EnvironmentValues { var menuStyle: MenuStyleBox? { get { self[MenuStyleKey.self] } set { self[MenuStyleKey.self] = newValue } } }
 extension View {
     /// A phone's menus show no indicator either way.
-    nonisolated public func menuIndicator(_ visibility: Visibility) -> some View { self }
+    nonisolated public func menuIndicator(_ visibility: Visibility) -> some View { environment(\.menuIndicatorVisibility, visibility) }
     nonisolated public func menuStyle<S: MenuStyle>(_ style: S) -> some View {
         environment(\.menuStyle, style is DefaultMenuStyle || style is ButtonMenuStyle ? nil : MenuStyleBox { AnyView(style.makeBody(configuration: $0)) })
     }

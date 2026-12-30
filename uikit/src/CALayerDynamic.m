@@ -3,7 +3,7 @@
 
 // Core Animation writes the accessors of a layer's @dynamic properties itself. Their values are kept under the
 // property's name, start from +defaultValueForKey:, and redraw the layer when +needsDisplayForKey: says so.
-// Not done: animating them. They change at once.
+// -actionForKey: may answer a change with an animation.
 @implementation CALayer (Dynamic)
 // Reads "T@\"NSString\",C,D,N,SsetLabel:". libobjc2's own functions for it also find the letter inside type names.
 static BOOL Has(objc_property_t p, char attribute) {
@@ -38,7 +38,9 @@ static objc_property_t DynamicProperty(Class cls, NSString *sel, BOOL *sets) {
 }
 static id Kept(CALayer *l, NSString *key) { return [l valueForUndefinedKey:key] ?: [[l class] defaultValueForKey:key]; }
 static void Keep(CALayer *l, NSString *key, id value) {
+  id<CAAction> action = l.simOnScreen && !CATransaction.disableActions ? [l actionForKey:key] : nil;
   [l setValue:value forUndefinedKey:key];
+  [action runActionForKey:key object:l arguments:nil];
   if ([[l class] needsDisplayForKey:key]) [l setNeedsDisplay];
 }
 + (BOOL)resolveInstanceMethod:(SEL)sel {

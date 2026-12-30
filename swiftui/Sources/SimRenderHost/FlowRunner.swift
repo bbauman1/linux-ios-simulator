@@ -1,5 +1,6 @@
 import Foundation
 @_implementationOnly import SimRender
+@_implementationOnly import SimSymbols
 @_spi(Host) import SwiftUI
 
 /// Plays one scenario of a test app's flow.json and saves its screenshots and accessibility
@@ -47,6 +48,8 @@ func appLook(isDark: Bool) -> Bool {
     var values = EnvironmentValues()
     values.colorScheme = isDark ? .dark : .light
     if let version = ProcessInfo.processInfo.environment["SIM_IOS"].flatMap({ Int($0) }) { values.systemVersion = version }
+    // Before the first icon is looked up: their heights and fills depend on it.
+    sim_symbols_set_ios_version(Int32(values.systemVersion))
     if let category = UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") {
         let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
         if let index = names.firstIndex(of: String(category.dropFirst("UICTContentSizeCategory".count))) { values.dynamicTypeSize = DynamicTypeSize.allCases[index] }

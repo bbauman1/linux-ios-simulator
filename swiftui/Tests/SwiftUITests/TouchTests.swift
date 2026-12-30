@@ -52,6 +52,7 @@ import Testing
         func top() -> Double { host.frame("row0")![1] }
         // Held still at the end: the content stays where the finger left it.
         var time = drag(host, CGPoint(x: 50, y: 150), CGPoint(x: 50, y: 50), from: 0, seconds: 0.5, holdsAtEnd: true)
+        host.advance(to: time + 1)
         #expect(abs(top() + 100) < 0.01 && !host.isAdvancing)
         // 1000 points per second travel about another 500 points.
         time = drag(host, CGPoint(x: 50, y: 150), CGPoint(x: 50, y: 50), from: time + 1, seconds: 0.1)
@@ -132,6 +133,7 @@ import Testing
         #expect(abs(host.frame("content")![1] + 20) < 1e-6)
         host.touchMoved(at: CGPoint(x: 50, y: 150), time: 0.8)
         host.touchEnded(at: CGPoint(x: 50, y: 150), time: 1.2)
+        host.advance(to: 2)
         #expect(host.frame("content")![1] == 0 && !host.isAdvancing)
         // A fast flick runs into the end, goes a little further and comes back.
         var time = drag(host, CGPoint(x: 50, y: 190), CGPoint(x: 50, y: 40), from: 2, seconds: 0.1)

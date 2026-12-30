@@ -23,6 +23,12 @@ target_include_directories(ImageIO PRIVATE ../uikit/src ${SIMRENDER_INCLUDE})
 file(GLOB media CONFIGURE_DEPENDS src/media/*.m)
 add_library(MediaFrameworks SHARED ${media})
 target_compile_options(MediaFrameworks PRIVATE -Wall "SHELL:-include SIMFoundation.h")
+# The same mixer that Swift's AVFoundation plays through, so that one process never has two
+file(GLOB sound ../frameworks/Sources/SimSound/*.c)
+add_library(SimSound SHARED ${sound})
+target_include_directories(SimSound PUBLIC ../frameworks/modules)
+target_link_libraries(SimSound PRIVATE m pthread)
+target_link_libraries(MediaFrameworks PRIVATE SimSound)
 # Optional: decoding video, with the libraries that ffmpeg brings
 pkg_check_modules(AVCODEC libavcodec libavutil libswscale)
 if(AVCODEC_FOUND)

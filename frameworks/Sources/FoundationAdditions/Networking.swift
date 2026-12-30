@@ -1,6 +1,12 @@
 import Foundation
 import FoundationNetworking
 
+/// Numbers on Apple's systems, text in the Foundation for Linux
+extension URLSessionTaskTransactionMetrics {
+    public var localPort: Int? { (Mirror(reflecting: self).descendant("localPort") as? String).flatMap { Int($0) } }
+    public var remotePort: Int? { (Mirror(reflecting: self).descendant("remotePort") as? String).flatMap { Int($0) } }
+}
+
 // Settings that Linux Foundation lacks or only lets apps read. They change nothing here.
 extension URLSessionConfiguration {
   /// It never waits, so a request without a network fails at once.
