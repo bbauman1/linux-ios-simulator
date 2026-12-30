@@ -70,14 +70,6 @@
    "since": 1798651186.673253
   },
   {
-   "pr": 470,
-   "branch": "glass/speed",
-   "sha": "d6ec87384326094ca4461062e179cc6d29e2f9a0",
-   "title": "Glass in the iOS 27 look: light over what fills it, menus that take a bar's place or open upwards",
-   "since": 1798651929.4694755,
-   "ok": "d6ec87384326094ca4461062e179cc6d29e2f9a0"
-  },
-  {
    "pr": 471,
    "branch": "compiler/interop",
    "sha": "d6272e6974a52ef72873c843798e22d546ca74e0",
@@ -326,6 +318,10 @@
   449,
   449,
   472,
-  473
+  473,
+  449,
+  472,
+  473,
+  470
  ]
 }
