@@ -3,6 +3,33 @@ import UIKit
 final class Delegate: NSObject, UIApplicationDelegate {
   func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool { launchOptions?[.url] == nil }
 }
+// Cells that follow their state
+extension UIConfigurationStateCustomKey { static let starred = UIConfigurationStateCustomKey("starred") }
+final class StateCell: UITableViewCell {
+  var seen: [Bool] = []
+  override var configurationState: UICellConfigurationState { var s = super.configurationState; s[.starred] = "yes"; return s }
+  override func updateConfiguration(using state: UICellConfigurationState) {
+    super.updateConfiguration(using: state)
+    seen.append(state.isSelected && state[.starred] == AnyHashable("yes"))
+    var c = defaultContentConfiguration(); c.text = state.isSelected ? "on" : "off"; contentConfiguration = c
+    var b = UIBackgroundConfiguration.listPlainCell().updated(for: state); b.cornerRadius = 8; backgroundConfiguration = b
+  }
+}
+struct Following: UIContentConfiguration {
+  var on = false
+  func makeContentView() -> any UIView & UIContentView { FollowingView(self) }
+  func updated(for state: any UIConfigurationState) -> Following { Following(on: (state as? UICellConfigurationState)?.isSelected ?? false) }
+}
+final class FollowingView: UIView, UIContentView {
+  var configuration: any UIContentConfiguration
+  init(_ c: Following) { configuration = c; super.init(frame: .zero) }
+  required init?(coder: NSCoder) { nil }
+}
+final class Finder: NSObject, UISearchTextFieldDelegate, UITableViewDelegate {
+  func searchTextField(_ searchTextField: UISearchTextField, didSelect suggestion: any UISearchSuggestion) {}
+  func tableView(_ tableView: UITableView, didUpdateFocusIn context: UITableViewFocusUpdateContext, with coordinator: UIFocusAnimationCoordinator) { _ = context.nextFocusedIndexPath }
+}
+@MainActor func paint(_ r: UIGraphicsRenderer) -> CGFloat { r.format.bounds.width }
 @main struct Main {
   @MainActor static func main() {
     var bad = 0
@@ -14,6 +41,13 @@ final class Delegate: NSObject, UIApplicationDelegate {
       UIScene.willEnterForegroundNotification, UIScene.didEnterBackgroundNotification, UITextInputMode.currentInputModeDidChangeNotification, UIPasteboard.changedNotification,
       UIContentSizeCategory.didChangeNotification, UIMenuController.willShowMenuNotification]
     check(Set(all).count == all.count)
+    check(NSCoder.cgRect(for: NSCoder.string(for: CGRect(x: 1, y: 2.5, width: 3, height: 4))) == CGRect(x: 1, y: 2.5, width: 3, height: 4))
+    check(NSCoder.string(for: CGPoint(x: 1, y: 2)) == "{1, 2}" && NSCoder.cgSize(for: "none") == .zero)
+    var white: CGFloat = 0
+    UIConfigurationColorTransformer.grayscale(.red).getWhite(&white, alpha: nil)
+    check(abs(white - 0.2126) < 0.01)
+    check(NSAttributedString.Key.accessibilitySpeechPitch.rawValue == "UIAccessibilitySpeechAttributePitch")
+    check(UIApplication.openNotificationSettingsURLString == "app-settings:notifications")
     let view = UIView(frame: CGRect(x: 10, y: 20, width: 5, height: 5))
     check(UIAccessibility.convertToScreenCoordinates(view.bounds, in: view).width == 5)
     check(UIAccessibility.convertToScreenCoordinates(UIBezierPath(rect: view.bounds), in: view).bounds.height == 5)
@@ -51,6 +85,46 @@ final class Delegate: NSObject, UIApplicationDelegate {
     check(segue.source == from && segue.destination == to)
     let path = IndexPath(row: 3, section: 2) as NSIndexPath
     check(path.row == 3 && path.item == 3 && path.section == 2 && NSIndexPath(row: 3, section: 2) == path)
+    let row = StateCell(style: .default, reuseIdentifier: nil)
+    row.frame = CGRect(x: 0, y: 0, width: 300, height: 44)
+    row.layoutIfNeeded(); row.isSelected = true; row.layoutIfNeeded()
+    check(row.seen == [false, true])
+    check((row.contentConfiguration as? UIListContentConfiguration)?.text == "on" && row.backgroundConfiguration?.cornerRadius == 8)
+    check(row.backgroundConfiguration?.backgroundColor == .systemGray4)
+    let plain = UITableViewCell(style: .default, reuseIdentifier: nil)
+    plain.contentConfiguration = Following(); plain.isSelected = true; plain.layoutIfNeeded()
+    check((plain.contentConfiguration as? Following)?.on == true)
+    var calls = 0
+    let head = UITableViewHeaderFooterView(reuseIdentifier: nil)
+    head.configurationUpdateHandler = { view, state in calls += state.isPinned ? 0 : 1 }
+    head.layoutIfNeeded(); check(calls == 1)
+    var tinted = UIBackgroundConfiguration.clear(); tinted.backgroundColorTransformer = .init { _ in .green }
+    check(tinted.resolvedBackgroundColor(for: .red) == .green)
+    check(paint(UIGraphicsImageRenderer(bounds: CGRect(x: 0, y: 0, width: 4, height: 4))) >= 0 && UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).allowsImageOutput)
+    let marks: [NSAttributedString.Key: Any] = [.textHighlightStyle: NSAttributedString.TextHighlightStyle.default, .textHighlightColorScheme: NSAttributedString.TextHighlightColorScheme.pink]
+    let page = UIGraphicsImageRenderer(size: CGSize(width: 40, height: 20)).image { c in
+      c.fill(CGRect(x: 0, y: 0, width: 1, height: 1), blendMode: .normal); NSAttributedString(string: "     x", attributes: marks).draw(at: .zero)
+    }
+    check(page.size.width == 40 && UITraitCollection.current.activeAppearance == .active)
+    let grows = UIImageView(); grows.adjustsImageSizeForAccessibilityContentSizeCategory = true
+    check(grows.adjustsImageSizeForAccessibilityContentSizeCategory)
+    check(UITraitCollection.current[UITraitActiveAppearance.self] == .active)
+    let bill = UIMarkupTextPrintFormatter(markupText: "<h1>Bill</h1>" + String(repeating: "<p>Line</p>", count: 120))
+    let pages = UIPrintPageRenderer()
+    pages.addPrintFormatter(bill, startingAtPageAt: 0)
+    pages.setValue(NSValue(cgRect: CGRect(x: 0, y: 0, width: 595, height: 842)), forKey: "paperRect")
+    pages.setValue(NSValue(cgRect: CGRect(x: 20, y: 20, width: 555, height: 802)), forKey: "printableRect")
+    check(pages.numberOfPages > 2 && pages.numberOfPages < 7)
+    let file = UIGraphicsPDFRenderer(bounds: pages.paperRect).pdfData { c in
+      for i in 0..<pages.numberOfPages { c.beginPage(); pages.drawPage(at: i, in: pages.printableRect) }
+    }
+    check(file.count > 1000 && UIView().viewPrintFormatter().pageCount == 0)
+    var ran = false
+    let runs: any UIMenuLeaf = UIAction(title: "Run") { _ in ran = true }
+    runs.performWithSender(nil, target: nil)
+    check(ran)
+    let shortcut = UIMutableApplicationShortcutItem(type: "a", localizedTitle: "A"); shortcut.localizedTitle = "B"
+    check(shortcut.localizedTitle == "B" && UIPrintInfo(dictionary: ["jobName": "J"]).jobName == "J")
     print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
     exit(bad == 0 ? 0 : 1)
   }

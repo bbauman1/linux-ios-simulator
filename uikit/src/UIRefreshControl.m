@@ -1,16 +1,25 @@
 #import "UIKitPrivate.h"
 
-// From memory of iOS, not measured: the room it takes, and how far the content has to come down.
-static const CGFloat kRoom = 60, kPull = 80;
+// Measured on iOS 18: the room it takes, how far the content has to come down, and where the spinner's middle is.
+// With a title there is more room, and everything takes longer in proportion.
+static const CGFloat kRoom = 60, kTitled = 244.0 / 3, kBeyond = 111, kPull = 170, kMiddle = 24.85, kTitledMiddle = 35.5;
+// How dark each spoke is after each pull, of 144.
+static const struct { CGFloat pull; unsigned char dark[8]; } kFill[] = {
+  {28, {0, 0, 0, 0, 0, 0, 0, 0}}, {50, {16, 2, 0, 0, 0, 0, 0, 0}}, {69.1, {37, 9, 0, 0, 0, 0, 0, 0}}, {83.4, {56, 22, 0, 0, 0, 0, 0, 0}},
+  {96, {74, 39, 0, 0, 0, 0, 0, 0}}, {110.1, {95, 62, 30, 0, 0, 0, 0, 0}}, {119.8, {108, 80, 52, 24, 0, 0, 0, 0}},
+  {126.1, {115, 91, 68, 45, 21, 0, 0, 0}}, {132.1, {122, 101, 82, 64, 45, 24, 6, 0}}, {138.4, {128, 115, 98, 82, 66, 52, 36, 22}},
+  {144.5, {132, 123, 109, 99, 87, 78, 65, 54}}, {150.1, {136, 127, 121, 112, 104, 100, 88, 80}}, {156.1, {140, 135, 129, 123, 119, 115, 109, 104}},
+  {164.8, {142, 141, 139, 137, 135, 135, 132, 129}}, {170, {144, 144, 144, 144, 144, 144, 144, 144}},
+};
 
 @interface UIRefreshControl () <SIMFrameClient>
 @end
-@implementation UIRefreshControl { __weak UIScrollView *_scroll; UILabel *_title; CGFloat _pulled; int _turn; BOOL _armed; }
+@implementation UIRefreshControl { __weak UIScrollView *_scroll; UILabel *_title; CGFloat _pulled; int _turn; BOOL _armed, _ending; NSTimeInterval _began; double _spun; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:CGRectMake(f.origin.x, f.origin.y, f.size.width, kRoom)])) { self.opaque = NO; _armed = YES; self.accessibilityLabel = @"Refresh"; }
   return self;
 }
-- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, kRoom); }
+- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, self.simWhole); }
 - (BOOL)isAccessibilityElement { return _refreshing || _pulled > 0; }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { return nil; }
 - (NSAttributedString *)attributedTitle { return _title.attributedText; }
@@ -21,7 +30,7 @@ static const CGFloat kRoom = 60, kPull = 80;
 }
 - (void)layoutSubviews {
   [super layoutSubviews];
-  _title.frame = CGRectMake(0, self.bounds.size.height - 20, self.bounds.size.width, 16);
+  _title.frame = CGRectMake(0, 53.5, self.bounds.size.width, 16);
 }
 // Older apps add it as a plain subview.
 - (void)didMoveToSuperview {
@@ -33,7 +42,10 @@ static const CGFloat kRoom = 60, kPull = 80;
   if (s && s.refreshControl != self) s.refreshControl = self;
   [self simFollow];
 }
-- (CGFloat)simRoom { return _refreshing ? kRoom : 0; }
+- (BOOL)simTitled { return _title.attributedText.length > 0; }
+- (CGFloat)simWhole { return self.simTitled ? kTitled : kRoom; }
+- (CGFloat)simRoom { return _refreshing ? self.simWhole : 0; }
+- (CGFloat)simFreeRoom { return _refreshing || !self.enabled ? 0 : self.simWhole; }
 // Below the bar, where the content was pulled away from. Under a large title it comes out above the title.
 - (void)simFollow {
   UIScrollView *s = _scroll;
@@ -41,15 +53,17 @@ static const CGFloat kRoom = 60, kPull = 80;
   CGFloat rest = s.adjustedContentInset.top + s.simTopSlack - self.simRoom, y = s.contentOffset.y;
   CGFloat large = [s.simBarOwner simLargeHeight] + [s.simBarOwner simSearchFold];
   _pulled = MAX(0, -y - rest);
-  CGRect f = CGRectMake(0, y + rest - large + MIN(0, (_pulled - kRoom) / 2), s.bounds.size.width, kRoom);
+  CGRect f = CGRectMake(0, y + rest - large, s.bounds.size.width, self.simWhole);
   if (!CGRectEqualToRect(f, self.frame)) self.frame = f;
   self.hidden = _pulled <= 0;
+  if (_pulled <= 0) _ending = NO;
+  _title.alpha = _refreshing ? 1 : _ending ? MIN(1, _pulled / 61) : MIN(1, pow(_pulled / 135, 1.3));
   if (!_refreshing) [self setNeedsDisplay];
   if (_pulled < 5 && !s.dragging) _armed = YES;
 }
 // Called while a finger pulls.
 - (void)simDragged {
-  if (_refreshing || !_armed || _pulled < kPull || !self.enabled) return;
+  if (_refreshing || !_armed || _pulled < self.simWhole + kBeyond || !self.enabled) return;
   _armed = NO;
   [_scroll simKeepPlace:^{ [self beginRefreshing]; }];
   [self sendActionsForControlEvents:UIControlEventValueChanged];
@@ -58,13 +72,13 @@ static const CGFloat kRoom = 60, kPull = 80;
   if (_refreshing) return;
   _refreshing = YES;
   [_scroll simRefreshRoomChanged:NO];
-  _turn = -1;
+  _turn = -1; _began = 0; _spun = 0; _ending = NO;
   SIMAddFrameClient(self);
   [self simFollow]; [self setNeedsDisplay];
 }
 - (void)endRefreshing {
   if (!_refreshing) return;
-  _refreshing = NO;
+  _refreshing = NO; _ending = YES;
   [_scroll simRefreshRoomChanged:YES];
   [self simFollow];
 }
@@ -72,15 +86,35 @@ static const CGFloat kRoom = 60, kPull = 80;
 - (BOOL)simNeverSettles { return YES; }
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
   if (!_refreshing || !self.window) return NO;  // the clock keeps what it calls, so a page that is gone must let go
-  int t = (int)(now * 8) & 7;
-  if (t != _turn) { _turn = t; [self setNeedsDisplay]; }
+  if (!_began) _began = now;
+  int t = (int)(now * 32) & 31;
+  // Half a turn, which comes to rest like a spring that doesn't swing. The spokes fade to those of a spinner meanwhile.
+  double x = 3.86 * (now - _began), spun = x > 9 ? 1 : 1 - (1 + x) * exp(-x);
+  if (t != _turn || spun != _spun) { _turn = t; _spun = spun; [self setNeedsDisplay]; }
   return YES;
 }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self setNeedsDisplay]; }
 - (void)drawRect:(CGRect)r {
   CGContextRef c = UIGraphicsGetCurrentContext();
-  CGContextTranslateCTM(c, CGRectGetMidX(self.bounds), _title.attributedText.length ? 22 : CGRectGetMidY(self.bounds));
-  SIMDrawSpokes(c, 14, self.simSetTint ?: UIColor.systemGrayColor, _refreshing ? MAX(0, _turn) : 0, _refreshing ? 8 : (int)MIN(8, floor(8 * _pulled / kPull)), _refreshing);
+  CGContextTranslateCTM(c, CGRectGetMidX(self.bounds), self.simTitled ? kTitledMiddle : kMiddle);
+  UIColor *own = self.simSetTint;
+  CGFloat dark[8], turned = 0, full = own ? 1 : 144.0 / 255;
+  if (_refreshing || _ending) {
+    for (int i = 0; i < 8; i++) {
+      double age = ((MAX(0, _turn) / 4 - i + 8) % 8) + MAX(0, _turn) % 4 / 4.0;
+      dark[i] = 144 + (MAX(0, 95 - 11.2 * age) - 144) * _spun;
+    }
+    turned = M_PI * _spun;
+    if (_ending) { CGFloat k = MIN(1, _pulled / self.simWhole); CGContextScaleCTM(c, k, k); }
+  } else {
+    int n = sizeof kFill / sizeof *kFill, k = 1;
+    double p = _pulled * kPull / (self.simWhole + kBeyond);
+    while (k < n - 1 && p > kFill[k].pull) k++;
+    double t = MAX(0, MIN(1, (p - kFill[k - 1].pull) / (kFill[k].pull - kFill[k - 1].pull)));
+    for (int i = 0; i < 8; i++) dark[i] = kFill[k - 1].dark[i] + t * (kFill[k].dark[i] - kFill[k - 1].dark[i]);
+  }
+  for (int i = 0; i < 8; i++) dark[i] *= full / 144;
+  SIMDrawSpokes(c, 7, 14.85, 2.9, own ?: UIColor.labelColor, turned, dark);
 }
 @end
 

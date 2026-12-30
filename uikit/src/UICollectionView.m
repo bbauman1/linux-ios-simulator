@@ -371,7 +371,10 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
       s.contentSize = c;
       if (side[n]->_flipped) s.contentOffset = CGPointMake(MAX(0, c.width - s.bounds.size.width - left), 0);
     }
-    s.decelerationRate = side[n]->_behavior == UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous ? UIScrollViewDecelerationRateNormal : UIScrollViewDecelerationRateFast;
+    UICollectionLayoutSectionOrthogonalScrollingProperties *own = side[n]->_properties;
+    s.decelerationRate = own.decelerationRate > 0 ? own.decelerationRate : side[n]->_behavior == UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous ? UIScrollViewDecelerationRateNormal : UIScrollViewDecelerationRateFast;
+    s.bounces = own.bounce != UICollectionLayoutSectionOrthogonalScrollingBounceNever;
+    s.alwaysBounceHorizontal = s.bounces;
   }
 }
 - (CGFloat)simSidewaysOffset:(NSInteger)s { return _scrollers[@(s)].contentOffset.x; }

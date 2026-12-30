@@ -5,7 +5,7 @@
 #import <UIKit/UIViewController.h>
 #import <UIKit/UIContextMenuInteraction.h>
 NS_ASSUME_NONNULL_BEGIN
-@class UICollectionView, UICollectionViewLayout, UICollectionViewCell, UICollectionReusableView, UINib;
+@class UIVisualEffect, UICollectionView, UICollectionViewLayout, UICollectionViewCell, UICollectionReusableView, UINib;
 
 typedef NS_ENUM(NSUInteger, UICollectionElementCategory) { UICollectionElementCategoryCell, UICollectionElementCategorySupplementaryView, UICollectionElementCategoryDecorationView };
 typedef NS_ENUM(NSInteger, UICollectionViewScrollDirection) { UICollectionViewScrollDirectionVertical, UICollectionViewScrollDirectionHorizontal };
@@ -118,7 +118,22 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)attributes;
 @end
 
+typedef NS_ENUM(NSInteger, UICellConfigurationDragState) { UICellConfigurationDragStateNone, UICellConfigurationDragStateLifting, UICellConfigurationDragStateDragging };
+typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDropStateNone, UICellConfigurationDropStateNotTargeted, UICellConfigurationDropStateTargeted };
+/// Of headers and footers.
+@interface UIViewConfigurationState : NSObject <NSCopying>
+- (instancetype)initWithTraitCollection:(UITraitCollection *)traitCollection;
+@property(nonatomic, readonly) UITraitCollection *traitCollection;
+@property(nonatomic, getter=isDisabled) BOOL disabled;
+@property(nonatomic, getter=isHighlighted) BOOL highlighted;
+@property(nonatomic, getter=isSelected) BOOL selected;
+@property(nonatomic, getter=isFocused) BOOL focused;
+@property(nonatomic, getter=isPinned) BOOL pinned;
+- (nullable id)customStateForKey:(UIConfigurationStateCustomKey)key;
+- (void)setCustomState:(nullable id)customState forKey:(UIConfigurationStateCustomKey)key;
+@end
 @interface UICellConfigurationState : NSObject <NSCopying>
+- (instancetype)initWithTraitCollection:(UITraitCollection *)traitCollection;
 @property(nonatomic, readonly) UITraitCollection *traitCollection;
 @property(nonatomic, getter=isDisabled) BOOL disabled;
 @property(nonatomic, getter=isHighlighted) BOOL highlighted;
@@ -126,12 +141,33 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 @property(nonatomic, getter=isFocused) BOOL focused;
 @property(nonatomic, getter=isEditing) BOOL editing;
 @property(nonatomic, getter=isSwiped) BOOL swiped;
+/// Cells don't set these.
+@property(nonatomic, getter=isPinned) BOOL pinned;
+@property(nonatomic, getter=isExpanded) BOOL expanded;
+@property(nonatomic, getter=isReordering) BOOL reordering;
+@property(nonatomic) UICellConfigurationDragState cellDragState;
+@property(nonatomic) UICellConfigurationDropState cellDropState;
+- (nullable id)customStateForKey:(UIConfigurationStateCustomKey)key;
+- (void)setCustomState:(nullable id)customState forKey:(UIConfigurationStateCustomKey)key;
 @end
 
+@interface UIViewConfigurationState (UIConfigurationState) <UIConfigurationState>
+@end
+@interface UICellConfigurationState (UIConfigurationState) <UIConfigurationState>
+@end
 @interface UIBackgroundConfiguration : NSObject <NSCopying>
 + (instancetype)clearConfiguration;
 + (instancetype)listPlainCellConfiguration;
 + (instancetype)listGroupedCellConfiguration;
+/// The look of the list that the cell or header is in.
++ (instancetype)listCellConfiguration;
++ (instancetype)listHeaderConfiguration;
++ (instancetype)listFooterConfiguration;
++ (instancetype)listPlainHeaderFooterConfiguration;
++ (instancetype)listGroupedHeaderFooterConfiguration;
+/// A colour that the app hasn't chosen becomes gray for a selected or highlighted cell.
+- (instancetype)updatedConfigurationForState:(id<UIConfigurationState>)state NS_SWIFT_UNAVAILABLE("updated(for:) is written in Swift");
+- (UIBackgroundConfiguration *)simUpdatedWhenOn:(BOOL)on;
 @property(nullable, nonatomic, strong) UIView *customView;
 /// Shown where there is no customView.
 @property(nullable, nonatomic, strong) UIImage *image;
@@ -141,6 +177,13 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 @property(nullable, nonatomic, strong) UIColor *backgroundColor;
 @property(nullable, nonatomic, strong) UIColor *strokeColor;
 @property(nonatomic) CGFloat strokeWidth;
+/// How far the line is outside the background.
+@property(nonatomic) CGFloat strokeOutset;
+@property(nullable, nonatomic, copy) UIVisualEffect *visualEffect;
+@property(nullable, nonatomic, copy) UIConfigurationColorTransformer backgroundColorTransformer, strokeColorTransformer;
+/// The colour after the transformer, and the view's tint where there is no colour.
+- (UIColor *)resolvedBackgroundColorForTintColor:(UIColor *)tintColor;
+- (UIColor *)resolvedStrokeColorForTintColor:(UIColor *)tintColor;
 @end
 
 @interface UICollectionViewCell : UICollectionReusableView
@@ -152,8 +195,12 @@ typedef void (^UICollectionViewLayoutInteractiveTransitionCompletion)(BOOL compl
 @property(nullable, nonatomic, copy) UIBackgroundConfiguration *backgroundConfiguration;
 @property(nonatomic, readonly) UICellConfigurationState *configurationState;
 @property(nullable, nonatomic, copy) void (^configurationUpdateHandler)(__kindof UICollectionViewCell *cell, UICellConfigurationState *state);
+/// The update comes before the next layout.
 - (void)setNeedsUpdateConfiguration;
 - (void)updateConfigurationUsingState:(UICellConfigurationState *)state;
+/// On at first: a configuration is updated for the cell's state by itself.
+@property(nonatomic) BOOL automaticallyUpdatesContentConfiguration, automaticallyUpdatesBackgroundConfiguration;
+- (UIBackgroundConfiguration *)defaultBackgroundConfiguration;
 @end
 
 @interface UICollectionViewCellRegistration : NSObject

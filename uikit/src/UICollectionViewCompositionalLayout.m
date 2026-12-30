@@ -24,6 +24,14 @@ static CGFloat Resolve(NSCollectionLayoutDimension *d, CGSize in) { return d->_k
 + (instancetype)flexibleSpacing:(CGFloat)p { NSCollectionLayoutSpacing *s = [self new]; s->_spacing = p; s->_isFlexibleSpacing = YES; return s; }
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
+@implementation NSCollectionLayoutEdgeSpacing
++ (instancetype)spacingForLeading:(NSCollectionLayoutSpacing *)l top:(NSCollectionLayoutSpacing *)t trailing:(NSCollectionLayoutSpacing *)r bottom:(NSCollectionLayoutSpacing *)b {
+  NSCollectionLayoutEdgeSpacing *e = [self new];
+  e->_leading = l; e->_top = t; e->_trailing = r; e->_bottom = b;
+  return e;
+}
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
 @implementation NSCollectionLayoutAnchor
 + (instancetype)layoutAnchorWithEdges:(NSDirectionalRectEdge)e { return [self layoutAnchorWithEdges:e absoluteOffset:CGPointZero]; }
 + (instancetype)layoutAnchorWithEdges:(NSDirectionalRectEdge)e absoluteOffset:(CGPoint)o { NSCollectionLayoutAnchor *a = [self new]; a->_edges = e; a->_offset = o; return a; }
@@ -33,14 +41,16 @@ static CGFloat Resolve(NSCollectionLayoutDimension *d, CGSize in) { return d->_k
 
 @interface NSCollectionLayoutItem ()
 - (instancetype)initWithLayoutSize:(NSCollectionLayoutSize *)size;
+- (void)simSetExtras:(NSArray *)a;
 @end
 @implementation NSCollectionLayoutItem
+- (void)simSetExtras:(NSArray *)a { _supplementaryItems = [a copy] ?: @[]; }
 - (instancetype)initWithLayoutSize:(NSCollectionLayoutSize *)s { if ((self = [super init])) { _layoutSize = s; _supplementaryItems = @[]; } return self; }
 + (instancetype)itemWithLayoutSize:(NSCollectionLayoutSize *)s { return [[self alloc] initWithLayoutSize:s]; }
 + (instancetype)itemWithLayoutSize:(NSCollectionLayoutSize *)s supplementaryItems:(NSArray *)i { NSCollectionLayoutItem *e = [[self alloc] initWithLayoutSize:s]; e->_supplementaryItems = [i copy]; return e; }
 - (id)copyWithZone:(NSZone *)z {
   NSCollectionLayoutItem *i = [[[self class] alloc] initWithLayoutSize:_layoutSize];
-  i->_supplementaryItems = _supplementaryItems; i->_contentInsets = _contentInsets;
+  i->_supplementaryItems = _supplementaryItems; i->_contentInsets = _contentInsets; i->_edgeSpacing = _edgeSpacing;
   return i;
 }
 @end
@@ -54,6 +64,8 @@ static CGFloat Resolve(NSCollectionLayoutDimension *d, CGSize in) { return d->_k
   NSInteger _count;    // 0: repeat the subitems until the group is full
   NSArray<NSCollectionLayoutGroupCustomItem *> * (^_provider)(id<NSCollectionLayoutEnvironment>);
 }
+@dynamic supplementaryItems;
+- (void)setSupplementaryItems:(NSArray *)a { [self simSetExtras:a]; }
 static NSCollectionLayoutGroup *Group(NSCollectionLayoutSize *s, NSArray *items, NSInteger n, BOOL down, BOOL split) {
   NSCollectionLayoutGroup *g = [[NSCollectionLayoutGroup alloc] initWithLayoutSize:s];
   g->_subitems = [items copy]; g->_count = n; g->_down = down; g->_split = split;
@@ -78,7 +90,27 @@ static NSCollectionLayoutGroup *Group(NSCollectionLayoutSize *s, NSArray *items,
   i->_elementKind = [k copy]; i->_containerAnchor = a; i->_zIndex = 1;
   return i;
 }
-- (id)copyWithZone:(NSZone *)z { NSCollectionLayoutSupplementaryItem *i = [super copyWithZone:z]; i->_elementKind = _elementKind; i->_containerAnchor = _containerAnchor; i->_zIndex = _zIndex; return i; }
++ (instancetype)supplementaryItemWithLayoutSize:(NSCollectionLayoutSize *)s elementKind:(NSString *)k containerAnchor:(NSCollectionLayoutAnchor *)a itemAnchor:(NSCollectionLayoutAnchor *)b {
+  NSCollectionLayoutSupplementaryItem *i = [self supplementaryItemWithLayoutSize:s elementKind:k containerAnchor:a];
+  i->_itemAnchor = b;
+  return i;
+}
+// Where it lies on an item or group with this frame.
+static CGPoint AnchorPoint(NSCollectionLayoutAnchor *k, CGRect r) {
+  CGPoint p = CGPointMake(CGRectGetMidX(r), CGRectGetMidY(r));
+  if (k.edges & NSDirectionalRectEdgeLeading) p.x = r.origin.x; else if (k.edges & NSDirectionalRectEdgeTrailing) p.x = CGRectGetMaxX(r);
+  if (k.edges & NSDirectionalRectEdgeTop) p.y = r.origin.y; else if (k.edges & NSDirectionalRectEdgeBottom) p.y = CGRectGetMaxY(r);
+  return p;
+}
+- (CGRect)simFrameOn:(CGRect)r size:(CGSize)z {
+  CGRect own = CGRectMake(0, 0, z.width, z.height);
+  NSCollectionLayoutAnchor *k = _containerAnchor, *b = _itemAnchor ?: k;  // without its own, it lies inside at the same edge
+  CGPoint to = AnchorPoint(k, r), from = AnchorPoint(b, own);
+  own.origin = CGPointMake(to.x - from.x + k.offset.x * (k.isFractionalOffset ? z.width : 1), to.y - from.y + k.offset.y * (k.isFractionalOffset ? z.height : 1));
+  if (_itemAnchor) { own.origin.x -= b.offset.x * (b.isFractionalOffset ? z.width : 1); own.origin.y -= b.offset.y * (b.isFractionalOffset ? z.height : 1); }
+  return own;
+}
+- (id)copyWithZone:(NSZone *)z { NSCollectionLayoutSupplementaryItem *i = [super copyWithZone:z]; i->_itemAnchor = _itemAnchor; i->_elementKind = _elementKind; i->_containerAnchor = _containerAnchor; i->_zIndex = _zIndex; return i; }
 @end
 @implementation NSCollectionLayoutBoundarySupplementaryItem
 + (instancetype)boundarySupplementaryItemWithLayoutSize:(NSCollectionLayoutSize *)s elementKind:(NSString *)k alignment:(NSRectAlignment)a { return [self boundarySupplementaryItemWithLayoutSize:s elementKind:k alignment:a absoluteOffset:CGPointZero]; }
@@ -128,9 +160,17 @@ const NSDirectionalEdgeInsets UIListSeparatorAutomaticInsets = {CGFLOAT_MAX, CGF
 - (BOOL)grouped { return _appearance == UICollectionLayoutListAppearanceGrouped || _appearance == UICollectionLayoutListAppearanceInsetGrouped; }
 @end
 
+@implementation UICollectionLayoutSectionOrthogonalScrollingProperties
+- (id)copyWithZone:(NSZone *)z { UICollectionLayoutSectionOrthogonalScrollingProperties *p = [[self class] new]; p.decelerationRate = _decelerationRate; p.bounce = _bounce; return p; }
+@end
+@interface UICollectionViewLayoutAttributes (SIMVisibleItem) <NSCollectionLayoutVisibleItem>
+@end
+@implementation UICollectionViewLayoutAttributes (SIMVisibleItem)
+- (NSString *)name { return self.representedElementKind ?: @""; }
+@end
 static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 @implementation NSCollectionLayoutSection { @public NSCollectionLayoutGroup *_group; UICollectionLayoutListConfiguration *_list; }
-- (instancetype)init { if ((self = [super init])) { _boundarySupplementaryItems = @[]; _decorationItems = @[]; _supplementariesFollowContentInsets = YES; } return self; }
+- (instancetype)init { if ((self = [super init])) { _boundarySupplementaryItems = @[]; _decorationItems = @[]; _supplementariesFollowContentInsets = YES; _orthogonalScrollingProperties = [UICollectionLayoutSectionOrthogonalScrollingProperties new]; } return self; }
 + (instancetype)sectionWithGroup:(NSCollectionLayoutGroup *)g { NSCollectionLayoutSection *s = [self new]; s->_group = g; return s; }
 + (instancetype)sectionWithListConfiguration:(UICollectionLayoutListConfiguration *)c layoutEnvironment:(id<NSCollectionLayoutEnvironment>)e {
   NSCollectionLayoutSize *row = [NSCollectionLayoutSize sizeWithWidthDimension:MakeDimension(DimWidth, 1) heightDimension:MakeDimension(DimEstimated, Now() ? 52 : 44)];
@@ -157,12 +197,14 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
   NSCollectionLayoutSection *s = [NSCollectionLayoutSection new];
   s->_group = _group; s->_list = _list; s->_contentInsets = _contentInsets; s->_interGroupSpacing = _interGroupSpacing; s->_orthogonalScrollingBehavior = _orthogonalScrollingBehavior;
   s->_boundarySupplementaryItems = _boundarySupplementaryItems; s->_decorationItems = _decorationItems; s->_supplementariesFollowContentInsets = _supplementariesFollowContentInsets;
+  s->_orthogonalScrollingProperties = [_orthogonalScrollingProperties copy]; s->_visibleItemsInvalidationHandler = _visibleItemsInvalidationHandler;
   s->_contentInsetsReference = _contentInsetsReference; s->_supplementaryContentInsetsReference = _supplementaryContentInsetsReference;
   return s;
 }
 @end
 @implementation UICollectionViewCompositionalLayoutConfiguration
-- (id)copyWithZone:(NSZone *)z { UICollectionViewCompositionalLayoutConfiguration *c = [UICollectionViewCompositionalLayoutConfiguration new]; c.scrollDirection = _scrollDirection; c.interSectionSpacing = _interSectionSpacing; c.contentInsetsReference = _contentInsetsReference; return c; }
+- (instancetype)init { if ((self = [super init])) _boundarySupplementaryItems = @[]; return self; }
+- (id)copyWithZone:(NSZone *)z { UICollectionViewCompositionalLayoutConfiguration *c = [UICollectionViewCompositionalLayoutConfiguration new]; c.scrollDirection = _scrollDirection; c.interSectionSpacing = _interSectionSpacing; c.boundarySupplementaryItems = _boundarySupplementaryItems; c.contentInsetsReference = _contentInsetsReference; return c; }
 @end
 
 @interface SIMLayoutEnvironment : NSObject <NSCollectionLayoutEnvironment, NSCollectionLayoutContainer> { @public CGSize _size; }
@@ -192,6 +234,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 @implementation UICollectionViewCompositionalLayout {
   UICollectionViewCompositionalLayoutSectionProvider _provider;
   NSMutableArray<SIMCompositionalSection *> *_sections;
+  SIMCompositionalSection *_whole;  // what lies around all sections
   NSMutableDictionary<NSArray *, NSValue *> *_asked;  // sizes that views chose
   NSMutableDictionary<NSNumber *, SIMSideways *> *_sideways;
   UICollectionLayoutListConfiguration *_wholeList;
@@ -243,8 +286,30 @@ static CGRect PixelRect(CGRect r) {
   if (v && s.heightDimension.isEstimated) z.height = v.CGSizeValue.height;
   return z;
 }
-// Adds one item, or a group with everything in it, at `o`. Returns the space it takes.
+static CGFloat Fixed(NSCollectionLayoutSpacing *s) { return s.spacing; }
+static void Shift(SIMCompositionalSection *s, NSUInteger item, NSUInteger other, NSUInteger itemEnd, NSUInteger otherEnd, CGFloat x, CGFloat y) {
+  for (NSUInteger i = item; i < itemEnd; i++) { CGPoint t = s->_items[i].center; s->_items[i].center = CGPointMake(t.x + x, t.y + y); }
+  for (NSUInteger i = other; i < otherEnd; i++) { CGPoint t = s->_others[i].center; s->_others[i].center = CGPointMake(t.x + x, t.y + y); }
+}
+// The same with the space around it. Across the direction in which items follow each other, flexible sides share the room at once;
+// along it, the group does that when it knows what is left.
 - (CGSize)add:(NSCollectionLayoutItem *)item at:(CGPoint)o in:(CGSize)c force:(CGFloat)main down:(BOOL)down index:(NSInteger *)n count:(NSInteger)count to:(SIMCompositionalSection *)s section:(NSInteger)si {
+  NSCollectionLayoutEdgeSpacing *e = item.edgeSpacing;
+  if (!e) return [self addBare:item at:o in:c force:main down:down index:n count:count to:s section:si];
+  CGFloat l = Fixed(e.leading), t = Fixed(e.top), r = Fixed(e.trailing), b = Fixed(e.bottom);
+  NSUInteger item0 = s->_items.count, other0 = s->_others.count;
+  CGSize z = [self addBare:item at:CGPointMake(o.x + l, o.y + t) in:c force:main < 0 ? main : MAX(0, main - (down ? t + b : l + r)) down:down index:n count:count to:s section:si];
+  z.width += l + r; z.height += t + b;
+  NSCollectionLayoutSpacing *near = down ? e.leading : e.top, *far = down ? e.trailing : e.bottom;
+  CGFloat left = down ? c.width - z.width : c.height - z.height;
+  if (left > 0 && near.isFlexibleSpacing) {
+    CGFloat by = far.isFlexibleSpacing ? left / 2 : left;
+    Shift(s, item0, other0, s->_items.count, s->_others.count, down ? by : 0, down ? 0 : by);
+  }
+  return z;
+}
+// Adds one item, or a group with everything in it, at `o`. Returns the space it takes.
+- (CGSize)addBare:(NSCollectionLayoutItem *)item at:(CGPoint)o in:(CGSize)c force:(CGFloat)main down:(BOOL)down index:(NSInteger *)n count:(NSInteger)count to:(SIMCompositionalSection *)s section:(NSInteger)si {
   NSDirectionalEdgeInsets e = item.contentInsets;
   NSCollectionLayoutSize *ls = item.layoutSize;
   if (![item isKindOfClass:[NSCollectionLayoutGroup class]]) {
@@ -260,12 +325,7 @@ static CGRect PixelRect(CGRect r) {
     for (NSCollectionLayoutSupplementaryItem *x in item.supplementaryItems) {
       UICollectionViewLayoutAttributes *b = [UICollectionViewLayoutAttributes layoutAttributesForSupplementaryViewOfKind:x.elementKind withIndexPath:p];
       CGSize q = [self sizeOf:x.layoutSize in:r.size key:b.simKey];
-      NSCollectionLayoutAnchor *k = x.containerAnchor;
-      CGPoint at = CGPointMake(CGRectGetMidX(r) - q.width / 2, CGRectGetMidY(r) - q.height / 2);
-      if (k.edges & NSDirectionalRectEdgeLeading) at.x = r.origin.x; else if (k.edges & NSDirectionalRectEdgeTrailing) at.x = CGRectGetMaxX(r) - q.width;
-      if (k.edges & NSDirectionalRectEdgeTop) at.y = r.origin.y; else if (k.edges & NSDirectionalRectEdgeBottom) at.y = CGRectGetMaxY(r) - q.height;
-      at.x += k.offset.x * (k.isFractionalOffset ? q.width : 1); at.y += k.offset.y * (k.isFractionalOffset ? q.height : 1);
-      [self place:b size:x.layoutSize at:CGRectMake(at.x, at.y, q.width, q.height)];
+      [self place:b size:x.layoutSize at:[x simFrameOn:r size:q]];
       b.zIndex = x.zIndex;
       [s->_others addObject:b];
     }
@@ -307,7 +367,9 @@ static CGRect PixelRect(CGRect r) {
       else {
         NSIndexPath *next = [NSIndexPath indexPathForItem:*n inSection:si];
         CGSize want = [self sizeOf:sub.layoutSize in:in key:@[ @"", next ]];
-        if (at + (v ? want.height : want.width) > room + 0.01) break;
+        NSCollectionLayoutEdgeSpacing *es = sub.edgeSpacing;
+        CGFloat around = v ? Fixed(es.top) + Fixed(es.bottom) : Fixed(es.leading) + Fixed(es.trailing);
+        if (at + (v ? want.height : want.width) + around > room + 0.01) break;
       }
     }
     [marks addObject:[NSValue valueWithCGPoint:CGPointMake(s->_items.count, s->_others.count)]];
@@ -316,13 +378,19 @@ static CGRect PixelRect(CGRect r) {
     cross = MAX(cross, v ? took.width : took.height);
   }
   CGFloat used = MAX(0, at - gap);
-  if (g.interItemSpacing.isFlexibleSpacing && k > 1 && !open && used < room) {
-    CGFloat more = (room - used) / (k - 1);
-    for (NSUInteger m = 1; m < marks.count; m++) {
-      NSUInteger a = (NSUInteger)marks[m].CGPointValue.x, b = m + 1 < marks.count ? (NSUInteger)marks[m + 1].CGPointValue.x : s->_items.count;
-      NSUInteger a2 = (NSUInteger)marks[m].CGPointValue.y, b2 = m + 1 < marks.count ? (NSUInteger)marks[m + 1].CGPointValue.y : s->_others.count;
-      for (; a < b; a++) { CGPoint t = s->_items[a].center; if (v) t.y += more * m; else t.x += more * m; s->_items[a].center = t; }
-      for (; a2 < b2; a2++) { CGPoint t = s->_others[a2].center; if (v) t.y += more * m; else t.x += more * m; s->_others[a2].center = t; }
+  if (!open && used < room) {
+    // Every flexible space gets an equal part of what is left.
+    BOOL between = g.interItemSpacing.isFlexibleSpacing;
+    NSInteger shares = between ? k - 1 : 0;
+    for (NSInteger m = 0; m < k; m++) { NSCollectionLayoutEdgeSpacing *es = subs[m % subs.count].edgeSpacing; shares += (v ? es.top : es.leading).isFlexibleSpacing + (v ? es.bottom : es.trailing).isFlexibleSpacing; }
+    CGFloat more = shares > 0 ? (room - used) / shares : 0, by = 0;
+    for (NSUInteger m = 0; more > 0 && m < marks.count; m++) {
+      NSCollectionLayoutEdgeSpacing *es = subs[m % subs.count].edgeSpacing;
+      if (m && between) by += more;
+      if ((v ? es.top : es.leading).isFlexibleSpacing) by += more;
+      BOOL end = m + 1 == marks.count;
+      Shift(s, (NSUInteger)marks[m].CGPointValue.x, (NSUInteger)marks[m].CGPointValue.y, end ? s->_items.count : (NSUInteger)marks[m + 1].CGPointValue.x, end ? s->_others.count : (NSUInteger)marks[m + 1].CGPointValue.y, v ? 0 : by, v ? by : 0);
+      if ((v ? es.bottom : es.trailing).isFlexibleSpacing) by += more;
     }
   }
   if (open) { if (v) z.height = used + e.top + e.bottom; else z.width = used + e.leading + e.trailing; }
@@ -331,12 +399,7 @@ static CGRect PixelRect(CGRect r) {
   for (NSCollectionLayoutSupplementaryItem *x in g.supplementaryItems) if (s->_items.count > firstItem) {
     UICollectionViewLayoutAttributes *b = [UICollectionViewLayoutAttributes layoutAttributesForSupplementaryViewOfKind:x.elementKind withIndexPath:s->_items[firstItem].indexPath];
     CGSize w = [self sizeOf:x.layoutSize in:z key:b.simKey];
-    CGPoint t = CGPointMake(o.x + (z.width - w.width) / 2, o.y + (z.height - w.height) / 2);
-    NSCollectionLayoutAnchor *an = x.containerAnchor;
-    if (an.edges & NSDirectionalRectEdgeLeading) t.x = o.x; else if (an.edges & NSDirectionalRectEdgeTrailing) t.x = o.x + z.width - w.width;
-    if (an.edges & NSDirectionalRectEdgeTop) t.y = o.y; else if (an.edges & NSDirectionalRectEdgeBottom) t.y = o.y + z.height - w.height;
-    t.x += an.offset.x * (an.isFractionalOffset ? w.width : 1); t.y += an.offset.y * (an.isFractionalOffset ? w.height : 1);
-    [self place:b size:x.layoutSize at:CGRectMake(t.x, t.y, w.width, w.height)];
+    [self place:b size:x.layoutSize at:[x simFrameOn:CGRectMake(o.x, o.y, z.width, z.height) size:w]];
     b.zIndex = x.zIndex;
     [s->_others addObject:b];
   }
@@ -392,7 +455,7 @@ static CGRect PixelRect(CGRect r) {
   x += c.leading;
   for (NSInteger n = 0; n < count;) {
     NSInteger before = n;
-    CGSize z = [self add:sec->_group at:CGPointMake(x, top + c.top) in:in force:-1 down:YES index:&n count:count to:s section:i];
+    CGSize z = [self add:sec->_group at:CGPointMake(x, top + c.top) in:in force:-1 down:NO index:&n count:count to:s section:i];
     if (n == before) break;
     x += z.width + (n < count ? sec.interGroupSpacing : 0);
   }
@@ -417,6 +480,13 @@ static CGRect PixelRect(CGRect r) {
   _environment.traitCollection = v.traitCollection;
   _sections = [NSMutableArray new]; _sideways = [NSMutableDictionary new];
   NSInteger total = v.numberOfSections;
+  _whole = nil;
+  if (!across && _configuration.boundarySupplementaryItems.count) {
+    _whole = [SIMCompositionalSection new];
+    _whole->_section = [NSCollectionLayoutSection new];
+    _whole->_section.boundarySupplementaryItems = _configuration.boundarySupplementaryItems;
+    y = [self addEdges:YES at:0 width:w to:_whole section:0];
+  }
   for (NSInteger i = 0; i < total; i++) {
     SIMCompositionalSection *s = [SIMCompositionalSection new];
     NSCollectionLayoutSection *sec = s->_section = _provider(i, _environment);
@@ -438,7 +508,7 @@ static CGRect PixelRect(CGRect r) {
     if (sw) sw->_groups = [NSMutableArray new];
     while (n < count) {
       NSInteger before = n;
-      CGSize z = [self add:sec->_group at:CGPointMake(x, y) in:in force:-1 down:YES index:&n count:count to:s section:i];
+      CGSize z = [self add:sec->_group at:CGPointMake(x, y) in:in force:-1 down:!side index:&n count:count to:s section:i];
       if (n == before) break;  // a group without items would never end
       if (side) {
         [sw->_groups addObject:[NSValue valueWithCGPoint:CGPointMake(x - c.leading, z.width)]];
@@ -450,6 +520,7 @@ static CGRect PixelRect(CGRect r) {
       sw->_frame = CGRectMake(c.leading, y, in.width, tall);
       sw->_width = MAX(0, x - sec.interGroupSpacing - c.leading);
       sw->_behavior = sec.orthogonalScrollingBehavior;
+      sw->_properties = sec.orthogonalScrollingProperties;
       if (count) _sideways[@(i)] = sw;
       for (UICollectionViewLayoutAttributes *e in s->_items) e.simScroller = i;
       for (UICollectionViewLayoutAttributes *e in s->_others) if (![e.representedElementKind isEqual:UICollectionElementKindSectionHeader] && CGRectIntersectsRect(e.frame, CGRectMake(c.leading, y, x, tall))) e.simScroller = i;
@@ -480,6 +551,7 @@ static CGRect PixelRect(CGRect r) {
     if (i + 1 < total) y += _configuration.interSectionSpacing;
     [_sections addObject:s];
   }
+  if (_whole) y = _whole->_end = [self addEdges:NO at:y width:w to:_whole section:0];
   _content = across ? CGSizeMake(y, _environment->_size.height) : CGSizeMake(w, y);
   if (v.simRTL && self.flipsHorizontallyInOppositeLayoutDirection) [self simFlip:across];
 }
@@ -504,6 +576,8 @@ static CGRect PixelRect(CGRect r) {
       for (UICollectionViewLayoutAttributes *e in list) e.center = CGPointMake((e.simScroller >= 0 ? inside : w) - e.center.x, e.center.y);
     if (across) { CGFloat a = s->_start; s->_start = w - s->_end; s->_end = w - a; }
   }
+  if (_whole) for (NSArray<UICollectionViewLayoutAttributes *> *list in @[ _whole->_others, _whole->_pinned ])
+    for (UICollectionViewLayoutAttributes *e in list) e.center = CGPointMake(w - e.center.x, e.center.y);
 }
 - (NSDictionary *)simSideways { return _sideways; }
 - (CGSize)collectionViewContentSize { return _content; }
@@ -517,7 +591,7 @@ static CGRect PixelRect(CGRect r) {
     e.frame = f;
     return e;
   }
-  BOOL low = f.origin.y - s->_start > (s->_end - s->_start) / 2 && s->_items.count;
+  BOOL low = f.origin.y - s->_start > (s->_end - s->_start) / 2 && (s->_items.count || s == _whole);
   f.origin.y = low ? MAX(MIN(f.origin.y, CGRectGetMaxY(b) - f.size.height), s->_start) : MIN(MAX(f.origin.y, b.origin.y), s->_end - f.size.height);
   BOOL moved = !CGPointEqualToPoint(f.origin, e.frame.origin);
   e = [e copy];
@@ -536,9 +610,22 @@ static CGRect PixelRect(CGRect r) {
     if (s->_end < (across ? CGRectGetMinX(r) : CGRectGetMinY(r))) continue;
     CGFloat dx = _sideways[@(i)] ? [v simSidewaysOffset:i] : 0;
     CGRect moved = CGRectOffset(r, dx, 0);
+    NSUInteger before = a.count;
     for (UICollectionViewLayoutAttributes *e in s->_items) if (CGRectIntersectsRect(e.frame, moved)) [a addObject:e];
     for (UICollectionViewLayoutAttributes *e in s->_others) if (CGRectIntersectsRect(e.frame, e.simScroller >= 0 ? moved : r)) [a addObject:e];
     for (UICollectionViewLayoutAttributes *e in s->_pinned) { UICollectionViewLayoutAttributes *p = [self pin:e in:s]; if (CGRectIntersectsRect(p.frame, r)) [a addObject:p]; }
+    // What is in sight now, which the app may change. Other rectangles are only questions about places.
+    NSCollectionLayoutSectionVisibleItemsInvalidationHandler h = s->_section.visibleItemsInvalidationHandler;
+    if (h && a.count > before && CGRectEqualToRect(r, v.bounds)) {
+      NSRange own = NSMakeRange(before, a.count - before);
+      NSArray *seen = [[NSArray alloc] initWithArray:[a subarrayWithRange:own] copyItems:YES];
+      h(seen, _sideways[@(i)] ? CGPointMake(dx, 0) : v.contentOffset, _environment);
+      [a replaceObjectsInRange:own withObjectsFromArray:seen];
+    }
+  }
+  if (_whole) {
+    for (UICollectionViewLayoutAttributes *e in _whole->_others) if (CGRectIntersectsRect(e.frame, r)) [a addObject:e];
+    for (UICollectionViewLayoutAttributes *e in _whole->_pinned) { UICollectionViewLayoutAttributes *p = [self pin:e in:_whole]; if (CGRectIntersectsRect(p.frame, r)) [a addObject:p]; }
   }
   return a;
 }
@@ -546,6 +633,10 @@ static CGRect PixelRect(CGRect r) {
   return p.section < (NSInteger)_sections.count && p.item < (NSInteger)_sections[p.section]->_items.count ? _sections[p.section]->_items[p.item] : nil;
 }
 - (UICollectionViewLayoutAttributes *)find:(NSString *)k at:(NSIndexPath *)p {
+  if (_whole && !p.section && !p.item) {
+    for (UICollectionViewLayoutAttributes *e in _whole->_others) if ([e.representedElementKind isEqual:k]) return e;
+    for (UICollectionViewLayoutAttributes *e in _whole->_pinned) if ([e.representedElementKind isEqual:k]) return [self pin:e in:_whole];
+  }
   if (p.section >= (NSInteger)_sections.count) return nil;
   SIMCompositionalSection *s = _sections[p.section];
   for (UICollectionViewLayoutAttributes *e in s->_others) if ([e.representedElementKind isEqual:k] && [e.indexPath isEqual:p]) return e;
