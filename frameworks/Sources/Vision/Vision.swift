@@ -110,10 +110,13 @@ open class VNGenerateObjectnessBasedSaliencyImageRequest: VNImageBasedRequest, @
 // MARK: Handlers
 private let noted = NSLock()
 nonisolated(unsafe) private var kinds: Set<String> = []
+func _noteNothing(_ kind: String) {
+  if noted.withLock({ kinds.insert(kind).inserted }) { FileHandle.standardError.write(Data("Vision: \(kind) finds nothing, because recognition is not available on Linux.\n".utf8)) }
+}
 private func perform(_ requests: [VNRequest], on image: CIImage?) {
   for request in requests {
     let kind = "\(type(of: request))", barcodes = (request as? VNDetectBarcodesRequest).map { $0.symbologies.isEmpty || $0.symbologies.contains(.qr) } ?? false
-    if !barcodes, noted.withLock({ kinds.insert(kind).inserted }) { FileHandle.standardError.write(Data("Vision: \(kind) finds nothing, because recognition is not available on Linux.\n".utf8)) }
+    if !barcodes { _noteNothing(kind) }
     guard !request.isCancelled else { request.completionHandler?(request, NSError(domain: VNErrorDomain, code: VNErrorCode.requestCancelled.rawValue)); continue }
     let region = (request as? VNImageBasedRequest)?.regionOfInterest ?? VNNormalizedIdentityRect
     func part(_ image: CIImage) -> CIImage {

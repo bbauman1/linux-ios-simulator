@@ -76,6 +76,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
      -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import Sources/${name}Macros/*.swift
  done
  swift_module CoreData Sources/CoreData:Sources/SQLiteFile -swift-version 5 -suppress-warnings
+ after CoreLocation  # which SwiftData brings along at Apple, by way of Core Data and CloudKit
  swift_module SwiftData Sources/SwiftData:Sources/SQLiteFile -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
 # simd's Float half is its Double half with another word.
 mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"

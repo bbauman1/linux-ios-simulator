@@ -151,6 +151,20 @@ extension UIColor {
     public var ciColor: CIColor { CIColor(color: self) }
 }
 
+extension UIStoryboard {
+    public func instantiateInitialViewController<ViewController: UIViewController>(creator: ((NSCoder) -> ViewController?)? = nil) -> ViewController? { instantiateInitialViewController(creator: creator.map { make in { make($0) } }) as? ViewController }
+    public func instantiateViewController<ViewController: UIViewController>(identifier: String, creator: ((NSCoder) -> ViewController?)? = nil) -> ViewController {
+        instantiateViewController(withIdentifier: identifier, creator: creator.map { make in { make($0) } }) as! ViewController
+    }
+}
+extension UIDocumentPickerViewController {
+    public convenience init(forOpeningContentTypes types: [UTType], asCopy: Bool = false) { self.init(documentTypes: types.map(\.identifier), in: asCopy ? .import : .open) }
+}
+extension UIScene.ConnectionOptions {
+    /// Nothing hands work over here.
+    public var userActivities: Set<NSUserActivity> { [] }
+}
+
 extension Bundle {
     /// The objects at the top of a nib. Nil when the bundle has no such nib.
     public func loadNibNamed(_ name: String, owner: Any?, options: [UINib.OptionsKey: Any]? = nil) -> [Any]? {

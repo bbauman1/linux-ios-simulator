@@ -41,7 +41,15 @@ public struct ColorPicker<Label: View>: View {
         .sheet(isPresented: $isShown) { ColorPanel(selection: selection, supportsOpacity: supportsOpacity) }
     }
 }
+extension ColorPicker {
+    public init(selection: Binding<CGColor>, supportsOpacity: Bool = true, @ViewBuilder label: () -> Label) { self.init(selection: selection.asColor, supportsOpacity: supportsOpacity, label: label) }
+}
+private extension Binding<CGColor> {
+    var asColor: Binding<Color> { Binding<Color> { Color(cgColor: wrappedValue) } set: { let c = $0.resolve(in: EnvironmentValues()); wrappedValue = c.cgColor } }
+}
 extension ColorPicker where Label == Text {
+    public init(_ title: LocalizedStringKey, selection: Binding<CGColor>, supportsOpacity: Bool = true) { self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<CGColor>, supportsOpacity: Bool = true) { self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(title) } }
     public init(_ title: LocalizedStringKey, selection: Binding<Color>, supportsOpacity: Bool = true) { self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<Color>, supportsOpacity: Bool = true) { self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(title) } }
 }

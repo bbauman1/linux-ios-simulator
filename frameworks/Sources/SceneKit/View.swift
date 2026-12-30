@@ -1,3 +1,4 @@
+import Metal
 public enum SCNAntialiasingMode: UInt, Sendable { case none, multisampling2X, multisampling4X; var samples: Int { self == .none ? 1 : self == .multisampling2X ? 2 : 4 } }
 public enum SCNRenderingAPI: UInt, Sendable { case metal, openGLES2 }
 public struct SCNDebugOptions: OptionSet, Sendable {
@@ -110,12 +111,36 @@ open class SCNRenderer: NSObject, SCNSceneRenderer {
   open var sceneTime: TimeInterval { get { _core.time } set { _core.time = newValue } }
   open weak var delegate: (any SCNSceneRendererDelegate)?
   open var autoenablesDefaultLighting: Bool { get { _core.defaultLight } set { _core.defaultLight = newValue } }
-  open var isPlaying = false, loops = false, showsStatistics = false, debugOptions: SCNDebugOptions = [], isJitteringEnabled = false
+  open var isPlaying = false, loops = false, showsStatistics = false, debugOptions: SCNDebugOptions = [], isJitteringEnabled = false, usesReverseZ = true
   private var last: Double?
   open func update(atTime time: CFTimeInterval) { _ = _core.step(max(0, time - (last ?? time))); last = time }
   open func snapshot(atTime time: CFTimeInterval, with size: CGSize, antialiasingMode: SCNAntialiasingMode) -> UIImage {
     update(atTime: time); _core.size = size
     return _core.picture(size, 1, antialiasingMode.samples, .zero).map { UIImage(cgImage: $0) } ?? UIImage()
+  }
+  /// The scene is drawn as a picture, which the command buffer then copies into the pass's texture, with 8 bits a color. What earlier passes drew under it is replaced.
+  open func render(atTime time: CFTimeInterval, viewport: CGRect, commandBuffer: any MTLCommandBuffer, passDescriptor: MTLRenderPassDescriptor) {
+    let first = passDescriptor.colorAttachments[0]!
+    guard let target = first.resolveTexture ?? first.texture, viewport.width >= 1, viewport.height >= 1 else { return }
+    let isBlueFirst: Bool
+    switch target.pixelFormat {
+    case .bgra8Unorm, .bgra8Unorm_srgb: isBlueFirst = true
+    case .rgba8Unorm, .rgba8Unorm_srgb: isBlueFirst = false
+    default: return
+    }
+    update(atTime: time); _core.size = viewport.size
+    let c = first.clearColor, ground = first.loadAction == .clear ? SIMD4(Float(c.red), Float(c.green), Float(c.blue), Float(c.alpha)) : .zero
+    guard let image = _core.picture(viewport.size, 1, max(first.texture?.sampleCount ?? 1, 1) > 2 ? 4 : max(first.texture?.sampleCount ?? 1, 1), ground), let data = image.dataProvider?.data as Data? else { return }
+    let left = max(0, Int(viewport.minX)), top = max(0, Int(viewport.minY)), width = min(image.width, target.width - left), height = min(image.height, target.height - top)
+    guard width > 0, height > 0 else { return }
+    let kind = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: target.pixelFormat, width: image.width, height: image.height, mipmapped: false)
+    guard let made = commandBuffer.device.makeTexture(descriptor: kind), let encoder = commandBuffer.makeBlitCommandEncoder() else { return }
+    var bytes = [UInt8](data)
+    if isBlueFirst { for i in stride(from: 0, to: bytes.count - 3, by: 4) { bytes.swapAt(i, i + 2) } }
+    made.replace(region: MTLRegionMake2D(0, 0, image.width, image.height), mipmapLevel: 0, withBytes: bytes, bytesPerRow: image.bytesPerRow)
+    encoder.copy(from: made, sourceSlice: 0, sourceLevel: 0, sourceOrigin: MTLOrigin(x: 0, y: 0, z: 0), sourceSize: MTLSize(width: width, height: height, depth: 1), to: target, destinationSlice: first.resolveTexture == nil ? first.slice : first.resolveSlice,
+                 destinationLevel: first.resolveTexture == nil ? first.level : first.resolveLevel, destinationOrigin: MTLOrigin(x: left, y: top, z: 0))
+    encoder.endEncoding()
   }
 }
 
@@ -131,7 +156,8 @@ open class SCNView: UIView, SCNSceneRenderer {
   public required init?(coder: NSCoder) { super.init(coder: coder); prepare() }
   private func prepare() { _core.owner = self; contentMode = .redraw; isOpaque = true; backgroundColor = .white }
 
-  open var scene: SCNScene? { get { _core.scene } set { _core.scene = newValue; handle = nil; run(); Changes.note(); setNeedsDisplay() } }
+  /// ARSCNView always has a scene, and apps use it there without asking. An override in Swift can't say that, so the type here allows it.
+  open var scene: SCNScene! { get { _core.scene } set { _core.scene = newValue; handle = nil; run(); Changes.note(); setNeedsDisplay() } }
   open func present(_ scene: SCNScene, with transition: Any?, incomingPointOfView eye: SCNNode?, completionHandler: (() -> Void)? = nil) { self.scene = scene; pointOfView = eye; completionHandler?() }
   open var pointOfView: SCNNode? { get { _core.pointOfView } set { _core.eye = newValue; Changes.note() } }
   open var sceneTime: TimeInterval { get { _core.time } set { _core.time = newValue } }

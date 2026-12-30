@@ -336,6 +336,19 @@ public func CTFontDescriptorCopyAttribute(_ descriptor: CTFontDescriptor, _ attr
     if let own = descriptor.attributes[attribute as String] { return own as AnyObject }
     return descriptor.font(0, .identity).descriptor.attributes[attribute as String].map { $0 as AnyObject }
 }
+public enum CTFontDescriptorMatchingState: UInt32, Sendable { case didBegin, didFinish, willBeginQuerying, stalled, willBeginDownloading, downloading, didFinishDownloading, didMatch, didFailWithError }
+/// Fonts that iOS would download from Apple aren't here, so only those that are installed are found.
+@discardableResult public func CTFontDescriptorMatchFontDescriptorsWithProgressHandler(_ descriptors: CFArray, _ mandatory: CFSet?, _ progress: @escaping (CTFontDescriptorMatchingState, CFDictionary) -> Bool) -> Bool {
+    nonisolated(unsafe) let progress = progress
+    let found = ((descriptors as NSArray) as? [CTFontDescriptor] ?? []).map { CTFontDescriptorCreateMatchingFontDescriptors($0, mandatory).map { ($0 as NSArray).count > 0 } ?? false }
+    DispatchQueue.global().async {
+        let nothing = NSDictionary() as CFDictionary
+        guard progress(.didBegin, nothing) else { return }
+        _ = progress(!found.contains(false) ? .didMatch : .didFailWithError, nothing)
+        _ = progress(.didFinish, nothing)
+    }
+    return true
+}
 /// One for each face of the family.
 public func CTFontDescriptorCreateMatchingFontDescriptors(_ descriptor: CTFontDescriptor, _ mandatory: CFSet?) -> CFArray? {
     let family = descriptor.attributes[kCTFontFamilyNameAttribute as String] as? String

@@ -217,6 +217,13 @@ public struct Stepper<Label: View>: View {
                   onDecrement: bounds.map { down >= $0.lowerBound } ?? true ? { value.wrappedValue = down } : nil)
         self.value = "\(value.wrappedValue)"
     }
+    public init<V: Strideable>(value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void) {
+        self.init(value: Binding { value.wrappedValue } set: { onEditingChanged(true); value.wrappedValue = $0; onEditingChanged(false) }, in: bounds, step: step, label: label)
+    }
+    public init(@ViewBuilder label: () -> Label, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?, onEditingChanged: @escaping (Bool) -> Void) {
+        func telling(_ action: (() -> Void)?) -> (() -> Void)? { action.map { action in { onEditingChanged(true); action(); onEditingChanged(false) } } }
+        self.init(label: label, onIncrement: telling(onIncrement), onDecrement: telling(onDecrement))
+    }
     public var body: some View {
         LabeledRow(title: label, control: HStack(spacing: 0) {
             half("minus", "Decrement", decrement)
@@ -242,6 +249,8 @@ extension Stepper where Label == Text {
     public init(_ title: LocalizedStringKey, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?) { self.init(label: { Text(title) }, onIncrement: onIncrement, onDecrement: onDecrement) }
     public init<V: Strideable>(_ title: LocalizedStringKey, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1) { self.init(value: value, in: bounds, step: step) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol, V: Strideable>(_ title: S, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1) { self.init(value: value, in: bounds, step: step) { Text(title) } }
+    public init<V: Strideable>(_ title: LocalizedStringKey, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, onEditingChanged: @escaping (Bool) -> Void) { self.init(value: value, in: bounds, step: step, label: { Text(title) }, onEditingChanged: onEditingChanged) }
+    @_disfavoredOverload public init<S: StringProtocol, V: Strideable>(_ title: S, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, onEditingChanged: @escaping (Bool) -> Void) { self.init(value: value, in: bounds, step: step, label: { Text(title) }, onEditingChanged: onEditingChanged) }
 }
 
 public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
