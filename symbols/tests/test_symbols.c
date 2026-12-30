@@ -114,7 +114,7 @@ int main(int argc, char **argv) {
     fwrite("SYM1", 1, 4, f);
     for (int i = 0; i < 27; i++) fwrite((uint32_t[]){4 + 27 * 8, 80 * 64}, 4, 2, f);
     int16_t left = 8 * 64, right = 72 * 64, top = -64 * 64;
-    fwrite((int16_t[]){left, top, right, 0, 5, 8, left, 0, right, 0, right, top, left, top}, 2, 14, f);
+    fwrite((int16_t[]){left, top, right, 0, 5, 8, 0, left, 0, right, 0, right, top, left, top}, 2, 15, f);
     fwrite((uint8_t[]){0, 1, 1, 1, 4}, 1, 5, f);
     fclose(f);
     CHECK(sim_symbol_lookup(path, 50, 4, SIM_SYMBOL_MEDIUM, &s) == SIM_SYMBOL_MATCH && s.nonzero);

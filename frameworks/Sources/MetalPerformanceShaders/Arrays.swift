@@ -27,7 +27,8 @@ open class MPSNDArrayDescriptor: NSObject, NSCopying {
   private func start(_ s: [Int]) { whole = s; cuts = s.map { 0..<$0 }; order = Array(s.indices) }
   open func length(ofDimension i: Int) -> Int { cuts.indices.contains(i) ? cuts[i].count : 1 }
   open func sliceRange(forDimension i: Int) -> MPSDimensionSlice { cuts.indices.contains(i) ? MPSDimensionSlice(start: cuts[i].lowerBound, length: cuts[i].count) : MPSDimensionSlice(start: 0, length: 1) }
-  open func sliceDimension(_ i: Int, withSubrange r: MPSDimensionSlice) { let first = cuts[i].lowerBound + r.start; cuts[i] = first..<min(cuts[i].upperBound, first + r.length) }
+  /// Counts in the dimension as it was: a second cut takes the place of the first.
+  open func sliceDimension(_ i: Int, withSubrange r: MPSDimensionSlice) { cuts[i] = r.start..<max(r.start, min(whole[order[i]], r.start + r.length)) }
   open func transposeDimension(_ i: Int, withDimension k: Int) { numberOfDimensions = max(numberOfDimensions, i + 1, k + 1); cuts.swapAt(i, k); order.swapAt(i, k) }
   open func permute(withDimensionOrder p: UnsafeMutablePointer<Int>) { let c = cuts, o = order; for i in c.indices { cuts[i] = c[p[i]]; order[i] = o[p[i]] } }
   open func dimensionOrder() -> SIMD16<UInt8> { var v = SIMD16<UInt8>(); for i in 0..<16 { v[i] = UInt8(i < order.count ? order[i] : i) }; return v }
@@ -68,7 +69,7 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   fileprivate init(_ b: any MTLBuffer, _ offset: Int, _ t: MPSDataType, _ sizes: [Int], _ strides: [Int], _ parent: MPSNDArray?, own: Bool) { device = b.device; data = b; self.offset = offset; dataType = t; self.sizes = sizes; self.strides = strides; self.parent = parent; self.own = own }
   /// Rows start at multiples of 16 bytes, unless the descriptor asks for packed ones.
   public init(device: any MTLDevice, descriptor d: MPSNDArrayDescriptor) {
-    self.device = device; dataType = d.dataType; sizes = d.sizes.isEmpty ? [1] : d.sizes; strides = packed(sizes, dataType.bytes, rows: d.preferPackedRows ? 1 : 16); offset = 0; own = true
+    self.device = device; dataType = d.dataType; sizes = d.sizes.isEmpty ? [1] : d.sizes; strides = packed(sizes, dataType.bytes, rows: d.preferPackedRows ? 1 : 16); offset = 0; own = true; tight = d.preferPackedRows
     data = device.makeBuffer(length: max(16, zip(sizes, strides).map(*).max()!), options: [])!
   }
   public convenience init(device: any MTLDevice, scalar: Double) { self.init(device: device, descriptor: MPSNDArrayDescriptor(.float32, [1])); store(start, .float32, Float(scalar)) }
@@ -80,7 +81,8 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   open func length(ofDimension i: Int) -> Int { if let view { return view.d.whole.indices.contains(i) ? view.d.whole[i] : 1 }; return size(i) }
   func size(_ i: Int) -> Int { sizes.indices.contains(i) ? sizes[i] : 1 }
   open func descriptor() -> MPSNDArrayDescriptor { (view?.d.copy() as? MPSNDArrayDescriptor) ?? MPSNDArrayDescriptor(dataType, sizes) }
-  open func resourceSize() -> Int { zip(sizes, strides).map(*).max()! }
+  open func resourceSize() -> Int { let n = zip(sizes, strides).map(*).max()!; return tight ? n : (n + 15) / 16 * 16 }
+  private var tight = false
   open func userBuffer() -> (any MTLBuffer)? { own ? nil : data }
   open func synchronize(on commandBuffer: any MTLCommandBuffer) {}
 
@@ -123,6 +125,23 @@ open class MPSNDArray: NSObject, @unchecked Sendable {
   open func writeBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { move(sizes, p, steps(strideBytes, dataType), dataType, start, strides, dataType) }
   open func exportData(with b: any MTLCommandBuffer, to buffer: any MTLBuffer, destinationDataType t: MPSDataType, offset: Int, rowStrides: UnsafeMutablePointer<Int>?) { let s = steps(rowStrides, t); _simRun(b) { [self] in move(sizes, start, strides, dataType, buffer.contents() + offset, s, t) } }
   open func importData(with b: any MTLCommandBuffer, from buffer: any MTLBuffer, sourceDataType t: MPSDataType, offset: Int, rowStrides: UnsafeMutablePointer<Int>?) { let s = steps(rowStrides, t); _simRun(b) { [self] in move(sizes, buffer.contents() + offset, s, t, start, strides, dataType) } }
+  /// Between images and an array of [images, height, width, channels]
+  open func exportData(with b: any MTLCommandBuffer, to images: [MPSImage], offset: MPSImageCoordinate) {
+    _simRun(b) { [self] in
+      let v = numbers(), n = sizes + Array(repeating: 1, count: max(0, 4 - sizes.count)), each = n[0] * n[1] * n[2]
+      for (k, i) in images.enumerated() where (k + 1) * each <= v.count { var t = Tensor(n[1], n[2], n[0]); t.data = Array(v[k * each..<(k + 1) * each]); t.write(i, 0, offset.x, offset.y, offset.channel) }
+    }
+  }
+  open func importData(with b: any MTLCommandBuffer, from images: [MPSImage], offset: MPSImageCoordinate) {
+    _simRun(b) { [self] in
+      let n = sizes + Array(repeating: 1, count: max(0, 4 - sizes.count)); var v: [Float] = []
+      for i in images.prefix(n[3]) {
+        let t = Tensor(i, 0)
+        for y in 0..<n[2] { for x in 0..<n[1] { for c in 0..<n[0] { let a = x + offset.x, b = y + offset.y, k = c + offset.channel; v.append(a < t.width && b < t.height && k < t.channels ? t[a, b, k] : 0) } } }
+      }
+      let all = sizes.reduce(1, *); if v.count < all { v += Array(repeating: 0, count: all - v.count) }; fill(v)
+    }
+  }
   /// Copies in the order of the numbers. The shapes can differ if one of them lies packed in memory.
   func copyInto(_ d: MPSNDArray, _ b: any MTLCommandBuffer) { _simRun(b) { [self] in moveInto(d) } }
   func moveInto(_ d: MPSNDArray) {
@@ -231,7 +250,7 @@ open class MPSNDArrayMatrixMultiplication: MPSNDArrayMultiaryKernel {
         nonisolated(unsafe) let out = out.baseAddress!, l = l.baseAddress!, m = m.baseAddress!
         parallel(batches * rows, inner * columns) { k in
           let batch = k / rows, y = k % rows, p = l + first(a, batch) + y * inner, q = m + first(b, batch), to = out + k * columns
-          for i in 0..<inner { let v = alpha * p[i], line = q + i * columns; for x in 0..<columns { to[x] += v * line[x] } }
+          _simAddRows(to, q, columns, p, 1, inner, columns); if alpha != 1 { for x in 0..<columns { to[x] *= alpha } }
           if let third { let at = first(third, batch), w = third.size(0), h = third.size(1); for x in 0..<columns { to[x] += beta * add[at + (h == 1 ? 0 : y) * w + (w == 1 ? 0 : x)] } }
         }
       } } }
