@@ -54,6 +54,7 @@
     { "args": ["-page", "bar-places"], "steps": [{ "wait": 0.5 }, { "shot": "bar-places" }] },
     { "args": ["-page", "spinners"], "steps": [{ "wait": 0.5 }, { "shot": "spinners" }] },
     { "args": ["-page", "tilted"], "steps": [{ "wait": 0.5 }, { "shot": "tilted" }] },
+    { "args": ["-page", "badges"], "steps": [{ "wait": 0.5 }, { "shot": "badges" }] },
     { "args": ["-page", "field-rows"], "steps": [{ "wait": 0.5 }, { "shot": "field-rows" }] }
   ]
 }
