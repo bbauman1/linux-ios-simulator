@@ -80,3 +80,4 @@
 #import <UIKit/UIColorPicker.h>
 #import <UIKit/UIActivityViewController.h>
 #import <UIKit/UIImagePickerController.h>
+#import <UIKit/UIDynamicAnimator.h>

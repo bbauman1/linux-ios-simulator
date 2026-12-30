@@ -22,6 +22,10 @@ final class Page: UIViewController {
         contentUnavailableConfiguration = page
     }
 }
+enum Theme: Hashable { case plain, warm(Int) }
+struct ThemeTrait: UITraitDefinition { static let defaultValue = Theme.plain }
+extension UITraitCollection { var theme: Theme { self[ThemeTrait.self] } }
+extension UIMutableTraits { var theme: Theme { get { self[ThemeTrait.self] } set { self[ThemeTrait.self] = newValue } } }
 @main struct Test {
     @MainActor static func main() {
         var failed = 0
@@ -37,6 +41,18 @@ final class Page: UIViewController {
         page.overrideUserInterfaceStyle = .dark
         check("without a named type", dark)
         check("traits \(page.heard)", page.heard.contains("style 1") && page.heard.contains("action") && page.view.tag == 1)
+        var themes: [Theme] = []
+        label.registerForTraitChanges([ThemeTrait.self]) { (l: UILabel, old: UITraitCollection) in themes += [old.theme, l.traitCollection.theme] }
+        page.traitOverrides.theme = .warm(3)
+        page.traitOverrides.theme = .warm(3)
+        check("own trait \(themes)", themes == [.plain, .warm(3)] && label.traitCollection.theme == .warm(3))
+        page.traitOverrides.remove(ThemeTrait.self)
+        check("removed", label.traitCollection.theme == .plain && themes.count == 4 && !page.traitOverrides.contains(ThemeTrait.self))
+        page.traitOverrides.preferredContentSizeCategory = .extraExtraExtraLarge
+        check("system trait", label.traitCollection[UITraitPreferredContentSizeCategory.self] == .extraExtraExtraLarge)
+        let made = UITraitCollection { $0.displayScale = 2; $0.theme = .warm(1) }
+        check("made", made.displayScale == 2 && made.theme == .warm(1) && made.horizontalSizeClass == .unspecified && made.modifyingTraits { $0.userInterfaceStyle = .dark }.theme == .warm(1))
+        check("nothing set", UITraitCollection().displayScale == 0)
         check("search", (UIContentUnavailableConfiguration.search().text ?? "") == "No Results")
         let state = UIContentUnavailableConfigurationState(traitCollection: page.traitCollection)
         check("updated", UIContentUnavailableConfiguration.loading().updated(for: state).text == "Loading…")

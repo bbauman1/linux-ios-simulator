@@ -209,7 +209,7 @@ static void AddFamily(void *names, const char *family) { [(__bridge NSMutableArr
 + (NSArray<NSString *> *)fontNamesForFamilyName:(NSString *)family {
   // The renderer gives the closest face to a weight, so asking for all of them finds each one
   NSMutableOrderedSet *names = [NSMutableOrderedSet new];
-  if (!sr_font_family_exists(family.UTF8String)) return @[];
+  if (!family || !sr_font_family_exists(family.UTF8String)) return @[];
   for (int italic = 0; italic < 2; italic++)
     for (int weight = 100; weight <= 900; weight += 100) {
       SrFont *f = sr_font_create(family.UTF8String, 12, weight, italic);
@@ -371,6 +371,8 @@ void SIMRunAfterLayout(void) {
 + (NSValue *)valueWithCGAffineTransform:(CGAffineTransform)v { return [NSValue valueWithBytes:&v objCType:@encode(CGAffineTransform)]; }
 - (CGAffineTransform)CGAffineTransformValue { CGAffineTransform v; [self getValue:&v]; return v; }
 + (NSValue *)valueWithUIEdgeInsets:(UIEdgeInsets)v { return [NSValue valueWithBytes:&v objCType:@encode(UIEdgeInsets)]; }
++ (NSValue *)valueWithUIOffset:(UIOffset)v { return [NSValue valueWithBytes:&v objCType:@encode(UIOffset)]; }
+- (UIOffset)UIOffsetValue { UIOffset v; [self getValue:&v]; return v; }
 - (UIEdgeInsets)UIEdgeInsetsValue { UIEdgeInsets v; [self getValue:&v]; return v; }
 + (NSValue *)valueWithDirectionalEdgeInsets:(NSDirectionalEdgeInsets)v { return [NSValue valueWithBytes:&v objCType:@encode(NSDirectionalEdgeInsets)]; }
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsValue { NSDirectionalEdgeInsets v; [self getValue:&v]; return v; }
