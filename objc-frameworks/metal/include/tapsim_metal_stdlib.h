@@ -277,9 +277,9 @@ inline void threadgroup_barrier(mem_flags) { if (tm_running) tm_running->yield()
 
 // Samplers
 enum class coord { normalized, pixel };
-enum class filter { nearest, linear };
-enum class min_filter { nearest, linear };
-enum class mag_filter { nearest, linear };
+enum class filter { nearest, linear, bicubic };  // bicubic reads as linear
+enum class min_filter { nearest, linear, bicubic };
+enum class mag_filter { nearest, linear, bicubic };
 enum class mip_filter { none, nearest, linear };
 enum class address { clamp_to_edge, mirror_clamp_to_edge, repeat, mirrored_repeat, clamp_to_zero, clamp_to_border };
 enum class s_address { clamp_to_edge, mirror_clamp_to_edge, repeat, mirrored_repeat, clamp_to_zero, clamp_to_border };
@@ -294,9 +294,9 @@ struct sampler {
   template <class... A> constexpr sampler(A... a) : v{} { (set(a), ...); }
   constexpr sampler(const TMSampler &s) : v(s) {}
   constexpr void set(coord c) { v.pixels = c == coord::pixel; }
-  constexpr void set(filter f) { v.mag = v.min = (uint8_t)f; }
-  constexpr void set(min_filter f) { v.min = (uint8_t)f; }
-  constexpr void set(mag_filter f) { v.mag = (uint8_t)f; }
+  constexpr void set(filter f) { v.mag = v.min = f != filter::nearest; }
+  constexpr void set(min_filter f) { v.min = f != min_filter::nearest; }
+  constexpr void set(mag_filter f) { v.mag = f != mag_filter::nearest; }
   constexpr void set(mip_filter f) { v.mip = (uint8_t)f; }
   constexpr void set(address a) { v.s = v.t = v.r = (uint8_t)a; }
   constexpr void set(s_address a) { v.s = (uint8_t)a; }

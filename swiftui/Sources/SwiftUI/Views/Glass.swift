@@ -25,6 +25,9 @@ import Foundation
     public var spacing: CGFloat = 0
     public var shapes: [Shape] = []
     public var opacity = 1.0
+    /// The light along the edge lies over the content. It is drawn on its own only where that makes a difference.
+    public enum Light: Int, Sendable { case included, left, only }
+    public var light = Light.included
 }
 
 struct GlassUnion: Hashable, @unchecked Sendable { let id: AnyHashable, namespace: Namespace.ID }
@@ -228,6 +231,8 @@ extension EnvironmentValues {
 // MARK: - Items
 
 private final class GlassItem: UnaryItem {
+    /// Whether larger glass goes away under a menu too hasn't been measured.
+    static let tallestBar: CGFloat = 80
     let glass: Glass, isDark: Bool, tint: Color.Resolved?, shape: any Shape, union: GlassUnion?
     init(_ base: LayoutItem, id: Int, env: EnvironmentValues, glass: Glass, shape: any Shape) {
         (self.glass, self.shape, isDark, tint, union) = (glass, (shape as? AnyShape)?.base ?? shape, env.colorScheme == .dark, glass.tint?.resolve(in: env), env.glassUnion)
@@ -235,7 +240,14 @@ private final class GlassItem: UnaryItem {
     }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var node = RenderNode(id: id, frame: rect)
+        let menus = FloatingAnchorItem.underMenus
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
+        // A menu grows out of the whole glass bar its button is in, so nothing of the bar shows while it is open.
+        if glass.kind != .identity, FloatingAnchorItem.underMenus > menus, rect.height <= Self.tallestBar {
+            node.opacity = 0
+            // Its top or bottom is where the bar's was.
+            if let anchor = FloatingAnchorItem.lastUnderMenu { (anchor.frame.origin.y, anchor.frame.size.height) = (context.origin.y + rect.minY, rect.height) }
+        }
         let kind: GlassDrawing.Kind
         switch glass.kind {
         case .identity: return [node]
@@ -272,8 +284,32 @@ private final class GlassItem: UnaryItem {
         var pane = RenderNode(id: -id, frame: node.bounds)
         pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: isEased, union: union)], opacity: glass.opacity))
         pane.clip = cut
+        if kind.isLitOnTop, cut == nil, node.children.contains(where: { $0.covers(edgeOf: box) }), case .glass(var light) = pane.content {
+            light.light = .left
+            pane.content = .glass(light)
+            light.light = .only
+            var above = RenderNode(id: -id - (1 << 41), frame: node.bounds, content: .glass(light))
+            above.allowsHitTesting = false
+            node.children.append(above)
+        }
         node.children.insert(pane, at: 0)
         return [node]
+    }
+}
+extension GlassDrawing.Kind { fileprivate var isLitOnTop: Bool { self == .regular || self == .clear || self == .frosted } }
+extension RenderNode {
+    /// Whether a fill or picture in here lies over the light along the edge of glass. Labels and what belongs to the glass itself don't count.
+    fileprivate func covers(edgeOf glass: CGRect) -> Bool {
+        let place = glass.offsetBy(dx: -frame.minX, dy: -frame.minY)
+        guard opacity > 0, glassBlend == nil, !children.isEmpty || bounds.intersects(place) else { return false }
+        let own: CGRect? = switch content {
+        case .shape(_, .color(let color), _) where color.opacity == 0: nil
+        case .shape(let path, _, _): path.boundingRect
+        case .image(.pixels, _), .image(.named, _): bounds
+        default: nil
+        }
+        if let own, own.intersects(place), !place.insetBy(dx: 3, dy: 3).contains(own) { return true }
+        return children.contains { $0.covers(edgeOf: place) }
     }
 }
 /// Where the pieces of glass in a container are, and where they were before the last one came or went.
@@ -290,6 +326,15 @@ private final class GlassContainerItem: UnaryItem {
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         node.glassSpacing = spacing
+        // All glass here is one piece below the contents, so none has its light on top.
+        func rejoin(_ node: inout RenderNode) {
+            node.children.removeAll { if case .glass(let glass) = $0.content { glass.light == .only } else { false } }
+            for index in node.children.indices {
+                if case .glass(var glass) = node.children[index].content, glass.light == .left { glass.light = .included; node.children[index].content = .glass(glass) }
+                rejoin(&node.children[index])
+            }
+        }
+        rejoin(&node)
         var now = GlassMemory.Layout(origin: context.origin + rect.origin)
         func find(_ node: RenderNode, _ origin: CGPoint) {
             let origin = origin + node.frame.origin
