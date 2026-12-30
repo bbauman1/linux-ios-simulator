@@ -65,6 +65,13 @@ import Testing
                      "extension ShopItem: Identifiable {}", "extension Gift {"] {
             #expect(source.contains(line), "\(line)")
         }
+        // The app may say it itself.
+        let parsed = try DataModel(DataModel.versions(model(["Shop": shop])).current)
+        let own = FileManager.default.temporaryDirectory.appendingPathComponent("own-\(UUID().uuidString).swift").path
+        defer { try? FileManager.default.removeItem(atPath: own) }
+        try "extension ShopItem : Hashable2, Identifiable {\n}".write(toFile: own, atomically: true, encoding: .utf8)
+        #expect(parsed.identifiable(in: [own]) == ["ShopItem"])
+        #expect(!parsed.swiftSource(identifiable: ["ShopItem"]).contains("extension ShopItem: Identifiable"))
         let macros = try DataModel(DataModel.versions(model(["Shop": shop])).current).swiftSource(macros: true)
         #expect(!macros.contains("@objc") && !macros.contains("@nonobjc") && !macros.contains("@NSManaged"))
         #expect(macros.contains("    @_NSManaged public var count: Int32"))

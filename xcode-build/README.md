@@ -181,13 +181,15 @@ the build. These modules are compiled whole after a change, because one file's r
   [`contracts/compiled-data-models.md`](../contracts/compiled-data-models.md). The Swift classes that Xcode would generate are
   generated and compiled too. They use `@objc` and `@NSManaged`, so they need a `CoreData` module and a Swift compiler with
   Objective-C interop. All 32 model versions in the test apps compile.
+- Metal shaders become one `default.metallib` for each target, made by the toolchain file's `metalCompiler`, which `./tapsim setup`
+  sets to [`objc-frameworks/metal/metalc`](../objc-frameworks/metal). For packages it goes into the resource bundle.
 - String catalogs become `.strings` and `.stringsdict` files. The Foundation that comes with Swift 6.3.3 on Linux
   crashes when it looks up a plural from a `.stringsdict`, so the simulator's Foundation has to handle those. Until then, use `pluralStrings`.
 
 ## Not done yet
 
 These are reported as warnings when a project uses them: Core Data mapping
-models, generated Objective-C classes for Core Data, Metal,
+models, generated Objective-C classes for Core Data,
 custom build rules, build tool plugins, `.embedInCode` resources and binary-only frameworks.
 
 Script phases run only if they name their outputs and use nothing that is specific to macOS. `--scripts all` runs every
