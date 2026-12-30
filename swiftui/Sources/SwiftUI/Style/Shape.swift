@@ -221,6 +221,12 @@ public protocol Shape: View, Animatable, Sendable {
     nonisolated func path(in rect: CGRect) -> Path
     nonisolated func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize
 }
+public struct AnyShape: Shape {
+    private let make: @Sendable (CGRect) -> Path, fit: @Sendable (ProposedViewSize) -> CGSize
+    nonisolated public init<S: Shape>(_ shape: S) { (make, fit) = ({ shape.path(in: $0) }, { shape.sizeThatFits($0) }) }
+    nonisolated public func path(in rect: CGRect) -> Path { make(rect) }
+    nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { fit(proposal) }
+}
 extension Shape {
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     public var body: _ShapeView<Self, ForegroundStyle> { _ShapeView(shape: self, style: ForegroundStyle()) }
