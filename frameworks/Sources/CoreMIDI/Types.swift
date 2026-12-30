@@ -23,7 +23,6 @@ public typealias MIDIUMPFunctionBlockID = MIDIUInteger7
 public typealias MIDICIDeviceID = MIDIUInteger7
 public typealias MIDICIMUID = MIDIUInteger28
 public typealias MIDICIInitiatiorMUID = NSNumber
-public typealias CFPropertyList = AnyObject
 public let kMIDIUInteger2Max: MIDIUInteger2 = 3, kMIDIUInteger4Max: MIDIUInteger4 = 15, kMIDIUInteger7Max: MIDIUInteger7 = 127, kMIDIUInteger14Max: MIDIUInteger14 = 0x3FFF, kMIDIUInteger28Max: MIDIUInteger28 = 0xFFF_FFFF
 public let kMIDIDeviceIDUMPGroup: MIDICIDeviceID = 0x7E, kMIDIDeviceIDFunctionBlock: MIDICIDeviceID = 0x7F, kMIDI1UPMaxSysexSize: UInt8 = 6, kMIDIInvalidUniqueID: MIDIUniqueID = 0, kMIDIThruConnection_MaxEndpoints = 8, MIDIChannelsWholePort: MIDIChannelNumber = 0x7F
 
@@ -106,4 +105,3 @@ public struct MIDIThruConnectionParams: @unchecked Sendable {
   public init() {}
 }
 /// Linux has none. A C `Boolean`.
-public struct DarwinBoolean: ExpressibleByBooleanLiteral, Equatable, CustomStringConvertible, Sendable { var value: UInt8; public init(_ value: Bool) { self.value = value ? 1 : 0 }; public init(booleanLiteral value: Bool) { self.init(value) }; public var boolValue: Bool { value != 0 }; public var description: String { boolValue.description } }

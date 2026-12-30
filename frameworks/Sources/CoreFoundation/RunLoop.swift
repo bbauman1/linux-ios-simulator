@@ -9,21 +9,14 @@ import Foundation
 @_silgen_name("CFRunLoopWakeUp") private func runLoopWakeUp(_ loop: UnsafeMutableRawPointer)
 @_silgen_name("CFRunLoopIsWaiting") private func runLoopIsWaiting(_ loop: UnsafeMutableRawPointer) -> UInt8
 @_silgen_name("CFRunLoopPerformBlock") private func runLoopPerformBlock(_ loop: UnsafeMutableRawPointer, _ mode: UnsafeRawPointer, _ block: @convention(block) () -> Void)
-@_silgen_name("CFRetain") private func retain(_ object: UnsafeMutableRawPointer) -> UnsafeMutableRawPointer
-@_silgen_name("CFRelease") private func release(_ object: UnsafeMutableRawPointer)
 
-public final class CFRunLoop: Hashable, @unchecked Sendable {
-  fileprivate let loop: UnsafeMutableRawPointer
-  fileprivate init(_ loop: UnsafeMutableRawPointer) { self.loop = retain(loop) }
-  deinit { release(loop) }
-  public static func == (a: CFRunLoop, b: CFRunLoop) -> Bool { a.loop == b.loop }
-  public func hash(into hasher: inout Hasher) { hasher.combine(loop) }
-}
+public final class CFRunLoop: _CFObject, @unchecked Sendable { fileprivate var loop: UnsafeMutableRawPointer { raw }; fileprivate convenience init(_ loop: UnsafeMutableRawPointer) { self.init(loop, owned: false) } }
 public struct CFRunLoopMode: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: CFString
   public init(rawValue: CFString) { self.rawValue = rawValue }
   public init(_ rawValue: CFString) { self.rawValue = rawValue }
-  public static let defaultMode = CFRunLoopMode(rawValue: "kCFRunLoopDefaultMode"), commonModes = CFRunLoopMode(rawValue: "kCFRunLoopCommonModes")
+  /// Core Foundation tells the common modes by the address of the text, so these are its own.
+  public static let defaultMode = CFRunLoopMode(rawValue: constant("kCFRunLoopDefaultMode")), commonModes = CFRunLoopMode(rawValue: constant("kCFRunLoopCommonModes"))
 }
 public let kCFRunLoopDefaultMode: CFRunLoopMode! = .defaultMode
 public let kCFRunLoopCommonModes: CFRunLoopMode! = .commonModes

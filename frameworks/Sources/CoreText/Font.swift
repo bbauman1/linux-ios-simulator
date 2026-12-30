@@ -365,7 +365,6 @@ public struct CTFontManagerError: Error, Hashable, RawRepresentable, CustomNSErr
     public static let inUse = Self(rawValue: 202), systemRequired = Self(rawValue: 203), registrationFailed = Self(rawValue: 301), missingEntitlement = Self(rawValue: 302)
     public static let insufficientInfo = Self(rawValue: 303), cancelledByUser = Self(rawValue: 304), duplicatedName = Self(rawValue: 305), invalidFilePath = Self(rawValue: 306), unsupportedScope = Self(rawValue: 307)
 }
-public typealias CFErrorPointer = UnsafeMutablePointer<Unmanaged<CFError>?>
 private final class Registered: @unchecked Sendable {
     static let shared = Registered()
     let lock = NSLock()
