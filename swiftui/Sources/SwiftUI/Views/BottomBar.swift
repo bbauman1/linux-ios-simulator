@@ -8,7 +8,6 @@ struct BottomBar: View {
     @Environment(\.tintColor) private var tintColor
     @Environment(\.tabBarEdge) private var tabBarEdge
     @Environment(\.editing) private var editing
-    private enum Piece { case shared([ChildView]), own(ChildView), space }
     var body: some View {
         let content = bar.get(), entries = Array(content.items.filter { $0.placement.side == .bottom }.enumerated())
         if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
@@ -21,43 +20,36 @@ struct BottomBar: View {
             }
             .environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
             .environment(\.barButtonSize, 48)
+            .environment(\.leavesGlassToBar, true)
             .imageScale(.large)
             .transformEnvironment(\.tint) { if usesGlass { $0 = AnyShapeStyle(Color.primary) } }
             .environment(\.prominentTint, tintColor)
         }
     }
     private func glass(_ children: [ChildView]) -> some View {
-        var pieces: [Piece] = [], run: [ChildView] = []
-        func close() { if !run.isEmpty { pieces.append(.shared(run)); run = [] } }
+        var pieces: [BarPiece] = [], run: [ChildView] = [], part = 0
+        func close() { if !run.isEmpty { pieces.append(BarPiece(part: part, children: run)); run = [] } }
         for child in children {
-            if child.traits.isSpacer { close(); pieces.append(.space) }
+            if child.traits.isSpacer { close(); part += 1 }
             else if child.traits.splitsBarGlass { close() }
-            else if child.traits.drawsOwnGlass { close(); pieces.append(.own(child)) }
+            else if child.traits.drawsOwnGlass { close(); pieces.append(BarPiece(part: part, children: [child], ownGlass: child.traits.barGlass ?? .bar)) }
             else { run.append(child) }
         }
         close()
-        // What is between two flexible spaces is in the middle of the bar when there is room for that.
-        let parts = pieces.split(omittingEmptySubsequences: false) { if case .space = $0 { true } else { false } }.map(Array.init)
-        return Group {
-            if parts.count == 3 { GlassBarLayout { row(parts[0]); row(parts[2]); row(parts[1]) } } else { row(pieces) }
+        // A piece keeps its place in the row when the items change, so in an animation the old glass flows into the new one.
+        return GlassEffectContainer(spacing: 12) {
+            BarPiecesLayout(parts: part + 1) {
+                ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in BarPieceView(piece: piece).layoutValue(key: BarPart.self, value: piece.part) }
+            }
         }
+        // The glass has its own pace, whatever the app's animation is.
+        .transaction { if $0.animation != nil { $0.animation = .spring(duration: 0.35, bounce: 0.1) } }
         .frame(maxWidth: .infinity)
         .frame(height: 48)
         .padding(.horizontal, tabBarEdge == nil ? 28 : 16)
         // It reaches into the safe area at the bottom, but stays clear of a tab bar. A list ends 10 points above it.
         .padding(.top, tabBarEdge == nil ? 10 : 0)
         .frame(height: tabBarEdge == nil ? 52 : 56, alignment: .top)
-    }
-    private func row(_ pieces: [Piece]) -> some View {
-        HStack(spacing: 12) {
-            ForEach(Array(pieces.enumerated()), id: \.offset) { _, piece in
-                switch piece {
-                case .shared(let children): SharedBarGlass(children: children)
-                case .own(let child): child
-                case .space: Spacer(minLength: 0)
-                }
-            }
-        }
     }
     private func plain(_ children: [ChildView], _ content: BarContent) -> some View {
         // Texts keep 24 points from the edges and icons 16. Without a spacer, everything is at the leading end.
@@ -67,5 +59,55 @@ struct BottomBar: View {
             .frame(maxWidth: .infinity, alignment: .leading).frame(height: 44)
             .padding(EdgeInsets(top: 5, leading: first ? 16 : 8, bottom: 0, trailing: last ? 16 : 8))
             .modifier(TabBarBackground(edge: title.bottom, style: content.bottomBackground, visibility: content.bottomVisibility, scheme: content.bottomScheme))
+    }
+}
+
+/// Items that share one piece of glass, or a button with a glass style of its own.
+private struct BarPiece {
+    let part: Int, children: [ChildView]
+    var ownGlass: Glass?
+}
+private struct BarPart: LayoutValueKey { static var defaultValue: Int { 0 } }
+private struct LeavesGlassKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues {
+    /// Buttons with a glass style leave it to the bar to draw the glass, and only tell which.
+    var leavesGlassToBar: Bool { get { self[LeavesGlassKey.self] } set { self[LeavesGlassKey.self] = newValue } }
+}
+private struct BarPieceView: View {
+    let piece: BarPiece
+    @Environment(\.barButtonSize) private var size
+    var body: some View {
+        // As on iOS 27.2, old items are gone at once and new ones come out of a blur.
+        let change = AnyTransition.parts(insertion: [.opacity, .blur(8)], removal: []).animation(.easeOut(duration: 0.2))
+        HStack(spacing: 30) { ForEach(piece.children, id: \.id) { $0.transition(change) } }
+            .padding(.horizontal, piece.ownGlass == nil ? SharedBarGlass.padding(piece.children, size: size) : 0)
+            .frame(minWidth: size, minHeight: size).fixedSize()
+            .glassEffect(piece.ownGlass ?? .bar, in: piece.ownGlass == nil ? AnyShape(Capsule()) : AnyShape(ButtonBorderShape.capsule))
+            .opacity(piece.children.allSatisfy(\.traits.isUnderMenu) ? 0 : 1)
+    }
+}
+/// The parts between flexible spaces: one is centered, the first and the last are at the ends, and one between them is in the
+/// middle of the bar when there is room for that.
+private struct BarPiecesLayout: Layout {
+    let parts: Int
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: CGSize(width: 346, height: 48)) }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let rows = (0..<parts).map { part in subviews.indices.filter { subviews[$0][BarPart.self] == part } }
+        let totals = rows.map { row in row.reduce(0) { $0 + widths[$1] } + 12 * CGFloat(max(row.count - 1, 0)) }
+        let free = (bounds.width - totals.reduce(0, +)) / CGFloat(max(parts - 1, 1))
+        var next = parts == 1 ? bounds.midX - totals[0] / 2 : bounds.minX
+        for (part, row) in rows.enumerated() {
+            var x = next
+            if parts == 3, part == 1 {
+                let start = bounds.minX + (totals[0] > 0 ? totals[0] + 12 : 0), end = bounds.maxX - (totals[2] > 0 ? totals[2] + 12 : 0), middle = bounds.midX - totals[1] / 2
+                x = middle >= start && middle + totals[1] <= end ? middle : start
+            } else if parts > 1, part == parts - 1 { x = bounds.maxX - totals[part] }
+            for i in row {
+                subviews[i].place(at: CGPoint(x: x, y: bounds.midY), anchor: .leading, proposal: .unspecified)
+                x += widths[i] + 12
+            }
+            next += totals[part] + free
+        }
     }
 }
