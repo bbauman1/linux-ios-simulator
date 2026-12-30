@@ -109,6 +109,14 @@
    "title": "What Harbeth, an open source library of Metal filters, needs",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nWhat Harbeth, an open source library of Metal filters, needed to build unchanged. Most of it helps any app that uses Metal. Its demo app now runs: the filter, lab, video and camera pages draw. The type-checking of long arithmetic, which stopped it too, has its own pull request.\n\n- **Textures in caches for any class.** Apple's `MTLTexture` is a protocol of Objective-C and counts as a class type; a Swift protocol doesn't, so `func object<T: AnyObject>(\u2026) -> T` refused it. The rewriter writes such a function once more for the Metal protocol that its neighbors ask for.\n- **Tab bars from storyboards.** Xcode writes 1000 x 1000 as the size of a tab bar controller's bar, and pages that ask for its height while they load got that. Harbeth's lists were pushed off the screen. The controller now places its bar before its pages load.\n- `CGPathElement` is a C struct, so blocks and C functions can take it, and `CGPathApplierFunction` is a C function as Apple's is.\n- Command buffers, encoders and drawables may be handed to tasks in Swift 6.\n- `MPSImageConversion` converts between color spaces when it is made with a `CGColorConversionInfo`.\n- `metalc` runs as many compilers at once as there are cores. It started one for every function, hundreds for a large library.\n- With a stand-in camera (`SIM_CAMERA`), every file that handles pixel buffers is built as for a device. Before, half of a library could be built for a phone and the other half for a simulator, and pictures came out red. A page list that leaves out its camera page in simulators keeps it.\n- `AVCaptureVideoDataOutput` answers for its formats by their Objective-C name.\n- `UIScreen.potentialEDRHeadroom` in Swift, and media functions of C whose results may be left unused.\n\nTests: `metal-caches.swift` (new), `camera.swift`, `MetalLayersTests` (new), `NibTests`, `SettingsTests`, UIKit's own tests and `MetalColorConversionTests`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
    "since": 1798671608.4150534
+  },
+  {
+   "pr": 1000056,
+   "branch": "uikit/core",
+   "sha": "62d893c817c700543768e22402aabcd8a010a40c",
+   "title": "Bars from storyboards, a bar button's view, and names that library examples use",
+   "body": "Found by building and running the example apps of open source UIKit libraries, unedited. Toast-Swift, TagListView, BottomPopup, JTAppleCalendar, Pastel, DropDown, NotificationBanner and DynamicButton now open and react to taps.\n\n**Fixes**\n- A navigation bar whose title colours come from a storyboard crashed the app at the start (DropDown, Cosmos).\n- `value(forKey: \"view\")` of a bar button gives its view. Many libraries point a pop-up at a button that way.\n- A page from a storyboard has the container's size when a custom presentation controller asks for it, so BottomPopup's card is as wide as the screen.\n- With stock Swift: an override in an extension with a nameless parameter (`forBoundsChange _: CGRect`) compiles, and so does `weak override var`.\n\n**New names**\n- `register(_: UINib?, forDecorationViewOfKind:)`, `UIApplication.supportedInterfaceOrientations(for:)`, `forBaselineLayout()`, `preferredFocusedView`, `CALayer.drawsAsynchronously`.\n\nTests cover each of them, except the card's width.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sgEU6ZqqdBYcdnDkb",
+   "since": 1798671736.989031
   }
  ],
  "refused": {
@@ -121,8 +129,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798671738.454512,
-  "beat": 1798671738.454512
+  "since": 1798671743.9346898,
+  "beat": 1798671743.93469
  },
  "limit": 8,
  "runs": [
@@ -436,7 +444,7 @@
   1000040,
   1000045
  ],
- "last": 1000055,
+ "last": 1000056,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
