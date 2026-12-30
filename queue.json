@@ -48,6 +48,13 @@
    "sha": "426764294cb9b182b4185034ee638425a13cf4c7",
    "title": "Build apps that contain Objective-C with our own compiler",
    "since": 1798626948.793099
+  },
+  {
+   "pr": 363,
+   "branch": "viewer/faster-halving",
+   "sha": "3cfdb787501e6cfa78e8f9450f84642cf5fc6a73",
+   "title": "Shrink pictures for recordings with WebAssembly",
+   "since": 1798627035.9175942
   }
  ],
  "refused": {},
