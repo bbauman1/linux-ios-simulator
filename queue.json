@@ -41,6 +41,13 @@
    "sha": "bb9296a352a49435ac444e5704d8abe2cad8144a",
    "title": "Draw frames on the engine's own thread, and blurs in something that fades",
    "since": 1798631167.1133652
+  },
+  {
+   "pr": 359,
+   "branch": "mapkit/room",
+   "sha": "c932f55213f92ce59b2d6bc1d740c704abdb47f3",
+   "title": "Round markers, room for them on the map, faster close-up streets and six fixes in MapKit",
+   "since": 1798631212.463958
   }
  ],
  "refused": {},
