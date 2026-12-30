@@ -54,7 +54,7 @@ public struct PresentationContentInteraction: Equatable, Sendable {
 /// What the content asks of the sheet or popover it is in.
 struct PresentationSettings {
     var detents: Set<PresentationDetent>?, selection: Binding<PresentationDetent>?
-    var indicator = Visibility.automatic, cornerRadius: CGFloat?, background: AnyView?
+    var indicator = Visibility.automatic, cornerRadius: CGFloat?, background: LatestBackground?
     var interaction = PresentationBackgroundInteraction.automatic, content = PresentationContentInteraction.automatic
     var adaptation = PresentationAdaptation.automatic, isLocked = false
 }
@@ -78,15 +78,35 @@ extension View {
     nonisolated public func presentationDetents(_ detents: Set<PresentationDetent>, selection: Binding<PresentationDetent>) -> some View { settings { ($0.detents, $0.selection) = (detents, selection) } }
     nonisolated public func presentationDragIndicator(_ visibility: Visibility) -> some View { settings { $0.indicator = visibility } }
     nonisolated public func presentationCornerRadius(_ radius: CGFloat?) -> some View { settings { $0.cornerRadius = radius } }
-    nonisolated public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { let view = AnyView(Rectangle().fill(style)); return settings { $0.background = view } }
+    nonisolated public func presentationBackground<S: ShapeStyle>(_ style: S) -> some View { PresentationBackground(content: self, background: AnyView(Rectangle().fill(style))) }
     nonisolated public func presentationBackground<V: View>(alignment: Alignment = .center, @ViewBuilder content: () -> V) -> some View {
-        let view = AnyView(ZStack(alignment: alignment) { content() }); return settings { $0.background = view }
+        PresentationBackground(content: self, background: AnyView(ZStack(alignment: alignment) { content() }))
     }
     nonisolated public func presentationBackgroundInteraction(_ interaction: PresentationBackgroundInteraction) -> some View { settings { $0.interaction = interaction } }
     nonisolated public func presentationContentInteraction(_ behavior: PresentationContentInteraction) -> some View { settings { $0.content = behavior } }
     nonisolated public func presentationCompactAdaptation(_ adaptation: PresentationAdaptation) -> some View { settings { $0.adaptation = adaptation } }
     nonisolated public func presentationCompactAdaptation(horizontal: PresentationAdaptation, vertical: PresentationAdaptation) -> some View { settings { $0.adaptation = horizontal } }
     nonisolated public func interactiveDismissDisabled(_ isDisabled: Bool = true) -> some View { settings { $0.isLocked = isDisabled } }
+}
+
+/// The background that the content asks for now. The sheet compares its settings, and two views can't be compared: handing over
+/// the background itself would count as a new setting on each update of the content, which updates the sheet and its content again.
+@MainActor final class LatestBackground {
+    fileprivate let view = StateLocation<AnyView?>(nil)
+    nonisolated init() {}
+}
+struct LatestBackgroundView: View {
+    let latest: LatestBackground
+    var body: some View { latest.view.get() }
+}
+private struct PresentationBackground<Content: View>: View {
+    let content: Content, background: AnyView
+    @State private var latest = LatestBackground()
+    var body: some View {
+        let latest = latest
+        let _ = latest.view.set(background, transaction: .current)
+        content.transformPreference(PresentationSettingsKey.self) { $0.background = latest }
+    }
 }
 
 // MARK: - Sheet
@@ -134,7 +154,7 @@ struct SheetView: View {
             Color.black.opacity(letsTouchesThrough(heights, rest) ? 0 : dimming).ignoresSafeArea().contentShape(Rectangle()).onTapGesture { if !isLocked { item.dismiss() } }
                 .allowsHitTesting(!letsTouchesThrough(heights, rest)).animation(.present, value: resting)
             item.content.environment(\.sheetFloat, settings.background == nil ? float : 0).frame(maxWidth: .infinity, maxHeight: .infinity).avoidsKeyboard()
-                .background { if let background = settings.background { background.ignoresSafeArea() } else { Color.systemBackground.opacity(1 - float).ignoresSafeArea() } }
+                .background { if let background = settings.background { LatestBackgroundView(latest: background).ignoresSafeArea() } else { Color.systemBackground.opacity(1 - float).ignoresSafeArea() } }
                 .overlay(alignment: .top) { if settings.indicator == .visible || (settings.indicator == .automatic && heights.count > 1) { SheetGrabber() } }
                 .modifyItems { SheetTopItem($0, id: $1, env: $2) }
                 .clipShape(shape)

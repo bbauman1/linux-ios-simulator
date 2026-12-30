@@ -18,8 +18,12 @@ public enum PKCanvasViewDrawingPolicy: UInt, Sendable { case `default`, anyInput
 
 /// One finger draws, two scroll. There is no Apple Pencil here, so `.pencilOnly` leaves only scrolling.
 @MainActor open class PKCanvasView: UIScrollView {
+  #if SIM_OBJC_RUNTIME   // The scroll view's delegate takes a PKCanvasViewDelegate too.
+  private var listener: (any PKCanvasViewDelegate)? { delegate as? any PKCanvasViewDelegate }
+  #else
   private weak var listener: (any PKCanvasViewDelegate)?
   open var delegate: (any PKCanvasViewDelegate)? { get { listener } set { listener = newValue; super.delegate = newValue } }
+  #endif
   open var tool: any PKTool = PKInkingTool(.pen) { didSet { if !(tool is PKLassoTool) { selection = [] } } }
   open var isRulerActive = false
   open var drawingPolicy = PKCanvasViewDrawingPolicy.default { didSet { adjust() } }

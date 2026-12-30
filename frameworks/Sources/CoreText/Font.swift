@@ -4,7 +4,7 @@ import Foundation
 @_implementationOnly import SimRender
 
 public let kNoGlyph: CGGlyph = 0xFFFF
-func release(_ object: OpaquePointer) { sr_release(UnsafeMutableRawPointer(object)) }
+func letGo(_ object: OpaquePointer) { sr_release(UnsafeMutableRawPointer(object)) }
 
 public struct CTFontSymbolicTraits: OptionSet, Sendable {
     public let rawValue: UInt32
@@ -37,7 +37,7 @@ public final class CTFont: NSObject, _CFTyped, _CTFontConvertible, @unchecked Se
     public var _ctFont: CTFont { self }
 
     init(taking ref: OpaquePointer, matrix: CGAffineTransform = .identity) { self.ref = ref; self.matrix = matrix }
-    deinit { release(ref) }
+    deinit { letGo(ref) }
     /// For uikit-bridge/ and swiftui/: from and to the renderer's font.
     public static func _sim(retaining ref: UnsafeMutableRawPointer) -> CTFont { sr_retain(ref); return CTFont(taking: OpaquePointer(ref)) }
     public var _simRef: UnsafeMutableRawPointer { UnsafeMutableRawPointer(ref) }
@@ -100,7 +100,7 @@ public final class CTFont: NSObject, _CFTyped, _CTFontConvertible, @unchecked Se
     /// The box around a glyph's outline with y going up, or nil for a space.
     func box(_ glyph: CGGlyph) -> CGRect? {
         guard glyph != kNoGlyph, let shape = sr_font_copy_glyph_path(ref, glyph) else { return nil }
-        defer { release(shape) }
+        defer { letGo(shape) }
         let r = sr_path_bounds(shape)
         var box = CGRect(x: r.origin.x, y: -r.origin.y - r.size.height, width: r.size.width, height: r.size.height)
         if box.width <= 0 || box.height <= 0 {
@@ -276,7 +276,7 @@ public func CTFontGetGlyphsForCharacters(_ font: CTFont, _ characters: UnsafePoi
 /// Nil for a glyph without an outline, such as a space.
 public func CTFontCreatePathForGlyph(_ font: CTFont, _ glyph: CGGlyph, _ matrix: UnsafePointer<CGAffineTransform>?) -> CGPath? {
     guard glyph != kNoGlyph, let shape = sr_font_copy_glyph_path(font.ref, glyph) else { return nil }
-    defer { release(shape) }
+    defer { letGo(shape) }
     guard sr_path_bounds(shape).size.width > 0 else { return nil }
     let t = CGAffineTransform(scaleX: 1, y: -1).concatenating(font.matrix).concatenating(value(matrix))  // the renderer's y goes down
     return CGPath._sim(taking: UnsafeMutableRawPointer(sr_path_copy_transformed(shape, SrAffine(a: Double(t.a), b: Double(t.b), c: Double(t.c), d: Double(t.d), tx: Double(t.tx), ty: Double(t.ty)))))
@@ -309,7 +309,7 @@ public final class CTFontDescriptor: NSObject, _CFTyped, @unchecked Sendable {
         if let name {
             let font = anyFont(name, size, matrix)
             // The weights of the system's font share one name.
-            guard font.weight != weight ?? font.weight, sr_font_create_postscript(name, Double(size)).map({ release($0); return false }) ?? true || font.family == family else { return font }
+            guard font.weight != weight ?? font.weight, sr_font_create_postscript(name, Double(size)).map({ letGo($0); return false }) ?? true || font.family == family else { return font }
             return CTFont(taking: sr_font_create(font.family, Double(size), weight!, font.isItalic), matrix: matrix)
         }
         let style = (attributes[kCTFontStyleNameAttribute as String] as? String)?.lowercased() ?? ""

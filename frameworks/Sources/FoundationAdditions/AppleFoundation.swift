@@ -34,7 +34,7 @@ extension NSData {
   nonisolated(unsafe) private static let library = dlopen("libCompression.so", RTLD_NOW)
   fileprivate func converted(_ function: String, _ algorithm: CompressionAlgorithm, room: Int, _ code: CocoaError.Code) throws -> Data {
     guard let library = Self.library, let symbol = dlsym(library, function) else { throw CocoaError(code) }
-    let work = unsafeBitCast(symbol, to: Work.self), source = bytes.assumingMemoryBound(to: UInt8.self)
+    let work = unsafeBitCast(symbol, to: Work.self), source = (bytes as UnsafeRawPointer?)?.assumingMemoryBound(to: UInt8.self) ?? UnsafePointer(bitPattern: 1)!
     var room = room
     while room <= 1 << 32 {
       var result = Data(count: room)
@@ -59,6 +59,7 @@ extension NSMutableData {
 }
 
 // MARK: Names of classes and defaults by key
+#if !SIM_OBJC_RUNTIME   // With the Objective-C runtime, all of this is there.
 
 /// For a generic type that Apple's Foundation knows to be a class, but that Linux can't tell apart from others.
 @_disfavoredOverload
@@ -74,3 +75,4 @@ public func class_getInstanceSize(_ cls: AnyClass?) -> Int {
   // Where Swift's own record of a class has it on Linux: after two pointers and two 32-bit numbers
   cls.map { Int(unsafeBitCast($0, to: UnsafeRawPointer.self).load(fromByteOffset: 24, as: UInt32.self)) } ?? 0
 }
+#endif

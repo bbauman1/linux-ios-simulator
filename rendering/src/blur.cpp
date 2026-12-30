@@ -363,16 +363,70 @@ private:
 SR_CLONES void add_weighted(float *__restrict to, const float *__restrict from, const float *__restrict weight, int n) {
     for (int i = 0; i < n; i++) to[i] += weight[i] * from[i];
 }
+SR_CLONES void add_bytes(uint32_t *__restrict to, const uint8_t *__restrict from, int n) { for (int i = 0; i < n; i++) to[i] += from[i]; }
+// Averages of 2 x 2 pixels, four values each. A missing row is clear.
+SR_CLONES void halve(float *__restrict to, const uint8_t *a, const uint8_t *b, int n) {
+    typedef uint8_t B32 __attribute__((ext_vector_type(32), aligned(1)));
+    typedef float F16 __attribute__((ext_vector_type(16), aligned(4)));
+    typedef uint8_t B16 __attribute__((ext_vector_type(16)));
+    typedef uint16_t W16 __attribute__((ext_vector_type(16)));
+    auto add = [](W16 &sum, const uint8_t *p) __attribute__((always_inline)) {
+        const B32 v = *(const B32 *)p;
+        const B16 l = __builtin_shufflevector(v, v, 0, 1, 2, 3, 8, 9, 10, 11, 16, 17, 18, 19, 24, 25, 26, 27);
+        const B16 r = __builtin_shufflevector(v, v, 4, 5, 6, 7, 12, 13, 14, 15, 20, 21, 22, 23, 28, 29, 30, 31);
+        sum += __builtin_convertvector(l, W16) + __builtin_convertvector(r, W16);
+    };
+    int i = 0;
+    for (; i + 4 <= n; i += 4) {
+        W16 sum = {};
+        if (a) add(sum, a + i * 8);
+        if (b) add(sum, b + i * 8);
+        *(F16 *)(to + i * 4) = __builtin_convertvector(sum, F16) * 0.25f;
+    }
+    for (; i < n; i++) for (int k = 0; k < 4; k++) to[i * 4 + k] = ((a ? a[i * 8 + k] + a[i * 8 + 4 + k] : 0) + (b ? b[i * 8 + k] + b[i * 8 + 4 + k] : 0)) * 0.25f;
+}
+// Two rows of 2 x 2 cells blended to a row of pixels, which starts with the right half of the first cell. `sharp` is mixed in if there is one.
+SR_CLONES void write_widened(uint32_t *__restrict to, const float *__restrict a, const float *__restrict b, float wa, float wb, const uint32_t *__restrict sharp, float ws, int n) {
+    typedef float F16 __attribute__((ext_vector_type(16), aligned(4)));
+    typedef int32_t I16 __attribute__((ext_vector_type(16)));
+    typedef uint8_t B16 __attribute__((ext_vector_type(16), aligned(1)));
+    for (int x = 0; x < n; x += 8) {  // 8 pixels from 5 cells; the rows have room for more
+        const float *p = a + x * 2, *q = b + x * 2;
+        const F16 now = *(const F16 *)p * wa + *(const F16 *)q * wb, next = *(const F16 *)(p + 4) * wa + *(const F16 *)(q + 4) * wb;
+        const F16 left = now * 0.75f + next * 0.25f, right = now * 0.25f + next * 0.75f;
+        F16 low = __builtin_shufflevector(left, right, 0, 1, 2, 3, 16, 17, 18, 19, 4, 5, 6, 7, 20, 21, 22, 23);
+        F16 high = __builtin_shufflevector(left, right, 8, 9, 10, 11, 24, 25, 26, 27, 12, 13, 14, 15, 28, 29, 30, 31);
+        if (sharp) low += __builtin_convertvector(*(const B16 *)(sharp + x), F16) * ws, high += __builtin_convertvector(*(const B16 *)(sharp + x + 4), F16) * ws;
+        const F16 most = {255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255, 255};
+        low = low < most ? low : most, high = high < most ? high : most;
+        const B16 one = __builtin_convertvector(__builtin_convertvector(low + 0.5f, I16), B16), two = __builtin_convertvector(__builtin_convertvector(high + 0.5f, I16), B16);
+        *(B16 *)(to + x) = one, *(B16 *)(to + x + 4) = two;
+    }
+}
 // A blur as wide as the alpha of a mask says, for each pixel (CAFilter's variableBlur). A few blurs are worked out, each twice as
 // wide as the one before, and each pixel is a mix of the two next to its own width.
 class VariableFilter final : public SkImageFilter_Base {
 public:
     // The mask is stretched over `bounds`, and without one the blur is the same everywhere; around them, its edges go on. `behind`: blurs a backdrop, which has a mirror at its edges.
     VariableFilter(float sigma, sk_sp<SkImage> mask, const SkRect &bounds, bool behind, sk_sp<SkImageFilter> input)
-        : SkImageFilter_Base(&input, 1), sigma_(sigma), mask_(std::move(mask)), bounds_(bounds), behind_(behind) {}
+        : SkImageFilter_Base(&input, 1), sigma_(sigma), mask_(std::move(mask)), bounds_(bounds), behind_(behind), reach_(3 * sigma) {}
+    // The same blur and strength all along a row.
+    explicit VariableFilter(SoftEdge edge)
+        : SkImageFilter_Base(&none_, 1), sigma_(std::max(*std::max_element(edge.blurs.begin(), edge.blurs.end()), 0.01f)), bounds_(edge.area), behind_(false),
+          reach_(std::max(3 * sigma_, edge.glows.empty() ? 0 : 2 * edge.glow)), edge_(std::move(edge)) {}
+    bool in_front() const { return !behind_ && !this->getInput(0); }
+    // The same for a picture that is there already, with its corner at `at`. Null if there is nothing to see.
+    sk_sp<SkImage> applied(const SkImage *image, SkIPoint at, const SkMatrix &matrix, SkIRect r, SkIPoint *where) const {
+        SkPixmap pixels;
+        SkBitmap in, out;
+        if (!image || !image->peekPixels(&pixels) || pixels.info().bytesPerPixel() != 4 || !in.installPixels(pixels)) return nullptr;
+        if (!work(in, at, matrix, &r, &out)) return nullptr;
+        *where = r.topLeft();
+        return SkImages::RasterFromBitmap(out);
+    }
     SkRect computeFastBounds(const SkRect &r) const override {
         const SkRect content = this->getInput(0) ? this->getInput(0)->computeFastBounds(r) : r;
-        return behind_ ? content : content.makeOutset(3 * sigma_, 3 * sigma_);
+        return behind_ ? content : content.makeOutset(reach_, reach_);
     }
 
 private:
@@ -380,7 +434,7 @@ private:
     Factory getFactory() const override { return nullptr; }  // never serialized
     const char *getTypeName() const override { return "SrVariableFilter"; }
     MatrixCapability onGetCTMCapability() const override { return MatrixCapability::kScaleTranslate; }
-    Mapped mapped(const skif::Mapping &map) const { return Mapped(map.layerMatrix().asM33(), {sigma_, sigma_}, {0, 0}); }
+    Mapped mapped(const skif::Mapping &map) const { return Mapped(map.layerMatrix().asM33(), {reach_ / 3, reach_ / 3}, {0, 0}); }
     Box around(const skif::Mapping &map, const Box &b) const {
         if (behind_) return b;
         const Mapped m = mapped(map);
@@ -394,7 +448,6 @@ private:
         return child ? std::optional(around(map, *child)) : std::nullopt;
     }
     skif::FilterResult onFilterImage(const skif::Context &ctx) const override {
-        const Mapped m = mapped(ctx.mapping());
         SkIRect r(ctx.desiredOutput());
         const skif::Context wider = ctx.withNewDesiredOutput(around(ctx.mapping(), ctx.desiredOutput()));
         auto [image, place] = this->getChildOutput(0, wider).imageAndOffset(wider);
@@ -405,14 +458,22 @@ private:
             if (!copy.tryAllocPixels(in.info().makeColorType(kRGBA_8888_SkColorType)) || !in.readPixels(copy.pixmap())) return {};
             in = copy;
         }
-        const SkIPoint at(place);
+        SkBitmap out;
+        if (!work(in, SkIPoint(place), ctx.mapping().layerMatrix().asM33(), &r, &out)) return {};
+        return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(out.dimensions()), out, {}), Box(r).topLeft());
+    }
+    // `r`: what is wanted, and then what there is.
+    bool work(const SkBitmap &in, SkIPoint at, const SkMatrix &matrix, SkIRect *wanted, SkBitmap *result) const {
+        const Mapped m(matrix, {sigma_, sigma_}, {0, 0});
+        SkIRect &r = *wanted;
         const SkIRect source = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
-        if (!r.intersect(behind_ ? source : m.spread(source, false))) return {};
+        if (edge_) return r.intersect(matrix.mapRect(bounds_).round()) && blur_rows(in, at, matrix, r, m, result);
+        if (!r.intersect(behind_ ? source : m.spread(source, false))) return false;
         const int w = r.width(), h = r.height();
         if (!mask_) {
             SkBitmap even;
             const Blurred soft(in, at, r, m.sx, m.sy, 4, behind_);
-            if (soft.empty() || !even.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return {};
+            if (soft.empty() || !even.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return false;
             in_parallel((h + 31) / 32, [&](int piece) {
                 std::vector<float> values((size_t)w * 4), between, t;
                 std::vector<int> columns;
@@ -423,32 +484,33 @@ private:
                 }
             });
             even.setImmutable();
-            return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(even.dimensions()), even, {}), Box(r).topLeft());
+            *result = even;
+            return true;
         }
 
         // How wide, for each pixel
         SkBitmap widths, out;
         if (!widths.tryAllocPixels(SkImageInfo::MakeA8(w, h)) ||
-            !out.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return {};
-        widths.eraseColor(SK_ColorTRANSPARENT);
+            !out.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return false;
+        std::vector<std::pair<uint8_t, uint8_t>> range(h);
         {
+            widths.eraseColor(SK_ColorTRANSPARENT);
             SkCanvas c(widths);
             c.translate(-(float)r.left(), -(float)r.top());
-            c.concat(ctx.mapping().layerMatrix());
+            c.concat(matrix);
             const SkMatrix place = SkMatrix::RectToRect(SkRect::Make(mask_->bounds()), bounds_);
             SkPaint paint;
             paint.setShader(mask_->makeShader(SkTileMode::kClamp, SkTileMode::kClamp, SkSamplingOptions(SkFilterMode::kLinear, SkMipmapMode::kLinear), &place));
             paint.setBlendMode(SkBlendMode::kSrc);
             c.drawPaint(paint);
+            in_parallel((h + 31) / 32, [&](int part) {
+                for (int y = part * 32; y < std::min(h, part * 32 + 32); y++) {
+                    const uint8_t *a = widths.getAddr8(0, y);
+                    const auto [low, high] = std::minmax_element(a, a + w);
+                    range[y] = {*low, *high};
+                }
+            });
         }
-        std::vector<std::pair<uint8_t, uint8_t>> range(h);
-        in_parallel((h + 31) / 32, [&](int part) {
-            for (int y = part * 32; y < std::min(h, part * 32 + 32); y++) {
-                const uint8_t *a = widths.getAddr8(0, y);
-                const auto [low, high] = std::minmax_element(a, a + w);
-                range[y] = {*low, *high};
-            }
-        });
         // Sharp, and then ever wider: each level's part of the full width, and its weight for each value of the mask
         std::vector<float> part = {1};
         while (std::max(m.sx, m.sy) * part.back() > 1.4f) part.push_back(part.back() / 2);
@@ -501,12 +563,164 @@ private:
             }
         });
         out.setImmutable();
-        return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(out.dimensions()), out, {}), Box(r).topLeft());
+        *result = out;
+        return true;
+    }
+    // Light from far around, on cells of about a third of its width. What lies outside the area to its sides and its far end counts
+    // as more of the same.
+    struct Glow {
+        int cell = 0, top = 0, rows = 0, stride = 0;
+        std::vector<float> wide;  // rows of cells, with columns as fine as the blur's
+        Glow(const VariableFilter &f, const SkBitmap &in, const SkIRect &source, const SkMatrix &m, int x0, int across, int rx) {
+            if (f.edge_->glows.empty() || f.edge_->glow <= 0) return;
+            const float sigma = f.edge_->glow * std::abs(m.getScaleY());
+            cell = std::max(2, (int)(sigma / 3));
+            SkIRect all = m.mapRect(f.bounds_).round();
+            const int reach = (int)std::ceil(2 * sigma);
+            const bool low = f.edge_->towards_bottom == m.getScaleY() > 0;  // more of it lies above
+            if (low) all.fTop -= reach; else all.fBottom += reach;
+            auto down = [](int v, int by) { return v >= 0 ? v / by : -((by - 1 - v) / by); };
+            const int l = down(all.left(), cell), t = down(all.top(), cell), w = down(all.right() - 1, cell) + 1 - l, h = down(all.bottom() - 1, cell) + 1 - t;
+            top = t * cell, rows = h, stride = across * 4;
+            std::vector<float> sums((size_t)w * h * 4), covers(w), rises(h);
+            for (int i = 0; i < w; i++) covers[i] = (float)(std::min((l + i + 1) * cell, all.right()) - std::max((l + i) * cell, all.left()));
+            for (int i = 0; i < h; i++) rises[i] = (float)(std::min((t + i + 1) * cell, all.bottom()) - std::max((t + i) * cell, all.top()));
+            SkIRect seen = all;
+            if (seen.intersect(source)) in_parallel(h, [&](int j) {
+                const int y0 = std::max((t + j) * cell, seen.top()), y1 = std::min((t + j + 1) * cell, seen.bottom()), n = seen.width() * 4;
+                if (y0 >= y1) return;
+                std::vector<uint32_t> line(n);
+                for (int y = y0; y < y1; y++) add_bytes(line.data(), (const uint8_t *)in.getAddr32(seen.left() - source.left(), y - source.top()), n);
+                float *to = &sums[(size_t)j * w * 4];
+                for (int x = 0; x < n; x++) to[(down(seen.left() + x / 4, cell) - l) * 4 + x % 4] += (float)line[x];
+            });
+            const float s = sigma / cell;
+            const int around = (int)std::ceil(2 * s);
+            auto g = [&](int i) { return std::exp(-0.5f * i * i / (s * s)); };
+            std::vector<float> between((size_t)w * h * 4);
+            for (int j = 0; j < h; j++) {
+                float total = 0;
+                for (int k = std::max(0, j - around); k <= std::min(h - 1, j + around); k++) total += g(k - j) * rises[k];
+                for (int k = std::max(0, j - around); k <= std::min(h - 1, j + around); k++) add_scaled(&between[(size_t)j * w * 4], &sums[(size_t)k * w * 4], g(k - j) / total, w * 4);
+            }
+            wide.assign((size_t)stride * h, 0);
+            std::vector<float> row((size_t)w * 4);
+            for (int j = 0; j < h; j++) {
+                std::fill(row.begin(), row.end(), 0.f);
+                for (int i = 0; i < w; i++) {
+                    float total = 0;
+                    for (int k = std::max(0, i - around); k <= std::min(w - 1, i + around); k++) total += g(k - i) * covers[k];
+                    for (int k = std::max(0, i - around); k <= std::min(w - 1, i + around); k++) for (int c = 0; c < 4; c++) row[i * 4 + c] += between[((size_t)j * w + k) * 4 + c] * g(k - i) / total;
+                }
+                for (int i = rx; i < across; i++) {
+                    const float p = std::clamp((x0 + i * 2 + 1 - l * cell) / (float)cell - 0.5f, 0.f, w - 1.f);
+                    const int a = std::min((int)p, std::max(0, w - 2)), b = std::min(a + 1, w - 1);
+                    for (int c = 0; c < 4; c++) wide[(size_t)j * stride + (i - rx) * 4 + c] = row[a * 4 + c] + (p - a) * (row[b * 4 + c] - row[a * 4 + c]);
+                }
+            }
+        }
+        void add(float *to, int y, float amount, int n) const {
+            if (!cell || amount <= 0) return;
+            const float p = std::clamp((y - top) / (float)cell - 0.5f, 0.f, rows - 1.f);
+            const int a = std::min((int)p, std::max(0, rows - 2)), b = std::min(a + 1, rows - 1);
+            add_scaled(to, &wide[(size_t)a * stride], amount * (1 - (p - a)), n);
+            add_scaled(to, &wide[(size_t)b * stride], amount * (p - a), n);
+        }
+    };
+    // Where each row has a width and a strength of its own: one blur, on cells of 2 x 2 pixels with fixed places. Rows that are
+    // hardly blurred are a mix with the picture itself.
+    bool blur_rows(const SkBitmap &in, SkIPoint at, const SkMatrix &matrix, const SkIRect &r, const Mapped &m, SkBitmap *result) const {
+        SkBitmap out;
+        if (!out.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return false;
+        auto look = [&](float y) {  // at a height in pixels
+            const float place = (y - matrix.getTranslateY()) / matrix.getScaleY();
+            return edge_->at(edge_->towards_bottom ? place - bounds_.top() : bounds_.bottom() - place);
+        };
+        const int w = r.width(), h = r.height();
+        const SkIRect source = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
+        // Averaging over cells and blending between them blurs with a variance of about 0.75 already.
+        static constexpr float kLeast = 1.5f;
+        auto mix = [](float sigma) { return std::min(1.f, sigma * sigma / (kLeast * kLeast)); };  // how much is blurred
+        auto kernel = [](float sigma) {
+            const float s = std::sqrt(std::max(sigma, kLeast) * std::max(sigma, kLeast) - 0.75f) / 2;
+            std::vector<float> g((size_t)std::ceil(3 * s) + 1);
+            float total = 0;
+            for (size_t i = 0; i < g.size(); i++) total += (i ? 2 : 1) * (g[i] = std::exp(-0.5f * i * i / (s * s)));
+            for (float &v : g) v /= total;
+            return g;
+        };
+        const int left = (r.left() - 1) >> 1, top = (r.top() - 1) >> 1, columns = w / 2 + 3, count = h / 2 + 3;
+        const int rx = (int)kernel(m.sx).size() - 1, ry = (int)kernel(m.sy).size() - 1, across = columns + 2 * rx, down = count + 2 * ry;
+        const int stride = across * 4;
+        static thread_local std::vector<float> kept;  // new memory is slow
+        if (kept.size() < (size_t)stride * down) kept.resize((size_t)stride * down);
+        float *cells = kept.data();
+        // The cells of a row that lie in the picture as a whole, and the ones at its sides
+        const int x0 = (left - rx) * 2, first = std::clamp((source.left() - x0 + 1) >> 1, 0, across), last = std::clamp((source.right() - x0) >> 1, first, across);
+        in_parallel((down + 15) / 16, [&](int part) {
+            for (int j = part * 16; j < std::min(down, part * 16 + 16); j++) {
+                float *to = cells + (size_t)j * stride;
+                const int y = (top - ry + j) * 2;
+                const uint8_t *a = y >= source.top() && y < source.bottom() ? (const uint8_t *)in.getAddr32(0, y - source.top()) : nullptr;
+                const uint8_t *b = y + 1 >= source.top() && y + 1 < source.bottom() ? (const uint8_t *)in.getAddr32(0, y + 1 - source.top()) : nullptr;
+                std::fill_n(to, stride, 0.f);
+                if (!a && !b) continue;
+                auto offset = [&](const uint8_t *row) { return row ? row + (x0 + first * 2 - source.left()) * 4 : nullptr; };
+                if (last > first) halve(to + first * 4, offset(a), offset(b), last - first);
+                for (int x : {source.left(), source.right() - 1}) {
+                    const int cell = (x - x0) >> 1;
+                    if (x < x0 || cell >= across || (cell >= first && cell < last)) continue;
+                    for (int k = 0; k < 4; k++) to[cell * 4 + k] += ((a ? a[(x - source.left()) * 4 + k] : 0) + (b ? b[(x - source.left()) * 4 + k] : 0)) * 0.25f;
+                }
+            }
+        });
+        const Glow glow(*this, in, source, matrix, (left - rx) * 2, across, rx);
+        in_parallel((h + 31) / 32, [&](int part) {
+            const int y0 = r.top() + part * 32, y1 = std::min(r.bottom(), y0 + 32), begin = (y0 - 1) >> 1, end = ((y1 - 2) >> 1) + 2;
+            const int room = columns * 4 + 64;  // the last vectors reach further
+            std::vector<float> line(stride), soft((size_t)room * (end - begin)), shares(end - begin);
+            for (int j = begin; j < end; j++) {
+                const SoftEdge::Look here = look(j * 2 + 1);
+                const float ratio = here.blur / sigma_, amount = here.strength * (shares[j - begin] = mix(ratio * std::max(m.sx, m.sy)));
+                std::vector<float> gx = kernel(ratio * m.sx), gy = kernel(ratio * m.sy);
+                for (float &v : gx) v *= amount;
+                std::fill(line.begin(), line.end(), 0.f);
+                const int rows_around = (int)gy.size() - 1, around = (int)gx.size() - 1;
+                const float *from = cells + (size_t)(j - top + ry) * stride;
+                add_scaled(line.data(), from, gy[0], stride);
+                for (int i = 1; i <= rows_around; i++) add_scaled(line.data(), from - (size_t)i * stride, gy[i], stride), add_scaled(line.data(), from + (size_t)i * stride, gy[i], stride);
+                float *to = &soft[(size_t)(j - begin) * room];
+                add_scaled(to, &line[rx * 4], gx[0], columns * 4);
+                for (int i = 1; i <= around; i++) add_scaled(to, &line[(rx - i) * 4], gx[i], columns * 4), add_scaled(to, &line[(rx + i) * 4], gx[i], columns * 4);
+                glow.add(to, j * 2 + 1, here.glow, columns * 4);
+            }
+            std::vector<uint32_t> own(w + 16), wide(w + 16);
+            for (int y = y0; y < y1; y++) {
+                const SoftEdge::Look here = look(y + 0.5f);
+                const int j = (y - 1) >> 1, skip = (r.left() - 1) & 1;
+                const float lower = (y - 1) & 1 ? 0.75f : 0.25f, share = shares[j - begin] * (1 - lower) + shares[j - begin + 1] * lower;
+                const bool mixes = share < 1 && y >= source.top() && y < source.bottom();
+                if (mixes) {
+                    const int a = std::max(r.left(), source.left()), b = std::min(r.right(), source.right());
+                    std::fill(own.begin(), own.end(), 0);
+                    if (a < b) std::copy_n(in.getAddr32(a - source.left(), y - source.top()), b - a, own.data() + skip + a - r.left());
+                }
+                const float *a = &soft[(size_t)(j - begin) * room];
+                write_widened(wide.data(), a, a + room, 1 - lower, lower, mixes ? own.data() : nullptr, (1 - share) * here.strength, w + skip);
+                std::copy_n(wide.data() + skip, w, out.getAddr32(0, y - r.top()));
+            }
+        });
+        out.setImmutable();
+        *result = out;
+        return true;
     }
     float sigma_;
     sk_sp<SkImage> mask_;
     SkRect bounds_;
     bool behind_;
+    float reach_;
+    std::optional<SoftEdge> edge_;
+    static inline const sk_sp<SkImageFilter> none_;
 };
 }  // namespace
 
@@ -543,6 +757,13 @@ sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> inp
 }
 sk_sp<SkImageFilter> variable_blur(float sigma, sk_sp<SkImage> mask, const SkRect &bounds, bool behind, sk_sp<SkImageFilter> input) {
     return sk_make_sp<VariableFilter>(sigma, std::move(mask), bounds, behind, std::move(input));
+}
+sk_sp<SkImageFilter> soft_edge(SoftEdge edge) { return sk_make_sp<VariableFilter>(std::move(edge)); }
+bool is_variable_blur(const SkImageFilter *f) {
+    return f && f->getTypeName() && !std::strcmp(f->getTypeName(), "SrVariableFilter") && static_cast<const VariableFilter *>(f)->in_front();
+}
+sk_sp<SkImage> variable_applied(const SkImageFilter *f, const SkMatrix &m, const SkImage *image, SkIPoint at, SkIRect seen, SkIPoint *where) {
+    return static_cast<const VariableFilter *>(f)->applied(image, at, m, seen, where);
 }
 bool has_variable_blur(const SkImageFilter *f) {
     if (!f) return false;
