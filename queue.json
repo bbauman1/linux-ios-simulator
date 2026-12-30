@@ -35,6 +35,13 @@
    "sha": "e011c92b222b41c2a28eeafe3b59d7353340cbc6",
    "title": "Metal: eight pixels at once in shaders of larger engines",
    "since": 1798654298.1730375
+  },
+  {
+   "pr": 446,
+   "branch": "uitests/apps",
+   "sha": "b12ff22aa9b5b6016ad6867866434f7c6c05503f",
+   "title": "Run unit tests inside their app, and fix what open source UI tests found",
+   "since": 1798654513.9125435
   }
  ],
  "refused": {
