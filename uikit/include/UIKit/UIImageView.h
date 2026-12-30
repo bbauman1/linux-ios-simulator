@@ -19,5 +19,12 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)startAnimating;
 - (void)stopAnimating;
 @property(nonatomic, readonly, getter=isAnimating) BOOL animating;
+/// For addSymbolEffect and the like, which Swift's side of UIKit declares. The numbers are those of SimSymbolEffect in symbols/:
+/// direction, scope, angle, speed, count, delay, plain, cumulative, reverses, hides inactive parts.
+- (void)simAddSymbolEffect:(NSInteger)kind numbers:(NSArray<NSNumber *> *)numbers animated:(BOOL)animated completion:(void (^_Nullable)(BOOL finished))completion;
+/// Any kind for a negative one.
+- (void)simRemoveSymbolEffect:(NSInteger)kind animated:(BOOL)animated completion:(void (^_Nullable)(BOOL finished))completion;
+/// Styles are those of SimSymbolReplaceStyle. Keeping what both have in common is `magic`.
+- (void)simReplaceSymbolWith:(UIImage *)image style:(NSInteger)style magic:(BOOL)magic speed:(double)speed completion:(void (^_Nullable)(BOOL finished))completion;
 @end
 NS_ASSUME_NONNULL_END

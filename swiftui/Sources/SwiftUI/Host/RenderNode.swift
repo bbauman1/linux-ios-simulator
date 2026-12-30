@@ -34,6 +34,12 @@ import Foundation
     public var layers: [Paint] = []
     /// The sign on a badge is white. Otherwise what is behind shows through it.
     public var hasWhiteSign = false
+    /// From `.symbolEffect`, the outermost first.
+    var effects: [SymbolPlay] = []
+    /// Set where another symbol in this place replaces the old one step by step.
+    public internal(set) var swap: SymbolSwap?
+    /// Only in the frames of an animation.
+    var moment: SymbolMoment?
 }
 /// A symbol by name, in the font and scale around it.
 @_spi(Host) public struct SymbolRequest: Hashable, Sendable {
@@ -719,5 +725,13 @@ extension RenderNode {
                 return place.unproject(point - c) + c
             }
         }
+    }
+}
+extension RenderNode {
+    /// For hosts that draw parts of a tree by themselves.
+    @_spi(Host) public static func group(id: Int, frame: CGRect, _ children: [RenderNode]) -> RenderNode {
+        var node = RenderNode(id: id, frame: frame)
+        node.children = children
+        return node
     }
 }
