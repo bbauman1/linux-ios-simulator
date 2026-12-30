@@ -1,4 +1,5 @@
 import Foundation
+import FoundationAdditions
 
 public enum CLAuthorizationStatus: Int32, Sendable { case notDetermined, restricted, denied, authorizedAlways, authorizedWhenInUse; public static var authorized: Self { .authorizedAlways } }
 public enum CLAccuracyAuthorization: Int, Sendable { case fullAccuracy, reducedAccuracy }
@@ -6,8 +7,9 @@ public enum CLActivityType: Int, Sendable { case other = 1, automotiveNavigation
 public enum CLDeviceOrientation: Int32, Sendable { case unknown, portrait, portraitUpsideDown, landscapeLeft, landscapeRight, faceUp, faceDown }
 public enum CLRegionState: Int, Sendable { case unknown, inside, outside }
 
-/// Where the device is: SIM_LOCATION=<latitude>,<longitude>, and then where `tapsim set_location` moves it. With a place, access is granted
-/// when the app asks; without one, it is denied until there is a place.
+/// Where the device is: SIM_LOCATION=<latitude>,<longitude>, and then where `tapsim set_location` moves it. SIM_LOCATION also answers the
+/// question for permission: yes with a place, no with "deny". Without it the user is asked once, and an app that may know the place hears that
+/// it is unknown until the device is moved somewhere.
 enum Device {
   private static let lock = NSLock()
   nonisolated(unsafe) private static var place: CLLocationCoordinate2D? = {
@@ -16,9 +18,8 @@ enum Device {
     let coordinate = CLLocationCoordinate2D(latitude: latitude, longitude: longitude)
     return CLLocationCoordinate2DIsValid(coordinate) ? coordinate : nil
   }()
-  nonisolated(unsafe) private static var stored = CLAuthorizationStatus.notDetermined
-  /// What the app asked for while there was no place.
-  nonisolated(unsafe) private static var refused: CLAuthorizationStatus?
+  private static let key = "simulator.CLAuthorization", fixed = ProcessInfo.processInfo.environment["SIM_LOCATION"]
+  nonisolated(unsafe) private static var stored = (fixed == nil ? UserDefaults.standard.object(forKey: key) as? Int : nil).flatMap { CLAuthorizationStatus(rawValue: Int32($0)) } ?? .notDetermined
   nonisolated(unsafe) private static var managers: [Weak] = [], streams: [UUID: AsyncStream<CLLocationUpdate>.Continuation] = [:]
   private struct Weak { weak var manager: CLLocationManager? }
 
@@ -27,31 +28,40 @@ enum Device {
   static var status: CLAuthorizationStatus { lock.withLock { stored } }
   static func add(_ manager: CLLocationManager) { lock.withLock { managers.removeAll { $0.manager == nil }; managers.append(Weak(manager: manager)) } }
   static func ask(_ wanted: CLAuthorizationStatus) {
-    let changed: [CLLocationManager] = lock.withLock {
-      let next = place == nil ? .denied : wanted
-      guard stored == .notDetermined || (stored == .authorizedWhenInUse && next == .authorizedAlways) else { return [] }
-      if place == nil { refused = wanted }
-      stored = next; return managers.compactMap(\.manager)
+    let before = status
+    guard before == .notDetermined || before == .authorizedWhenInUse && wanted == .authorizedAlways else { return }
+    if let fixed { return answered(fixed == "deny" ? .denied : wanted, keep: false) }
+    let always = ["NSLocationAlwaysAndWhenInUseUsageDescription", "NSLocationAlwaysUsageDescription"], used = "NSLocationWhenInUseUsageDescription"
+    if before == .notDetermined {
+      simulatorAsk(forAccessTo: "location", purposes: wanted == .authorizedAlways ? always + [used] : [used], title: "Allow “\(simulatorAppName)” to use your location?", allow: "Allow While Using App") { answered($0 ? wanted : .denied, keep: true) }
+    } else {
+      simulatorAsk(forAccessTo: "location-always", purposes: always, title: "Allow “\(simulatorAppName)” to also use your location even when you are not using the app?", refuse: "Keep Only While Using", allow: "Change to Always Allow") { if $0 { answered(wanted, keep: true) } }
     }
-    for manager in changed { manager.tellStatus() }
+  }
+  private static func answered(_ new: CLAuthorizationStatus, keep: Bool) {
+    if keep { UserDefaults.standard.set(Int(new.rawValue), forKey: key) }
+    for manager in lock.withLock({ stored = new; return managers.compactMap(\.manager) }) { manager.tellStatus() }
+    tellWatchers()
   }
   static func move(to new: CLLocationCoordinate2D) {
-    let (old, isAllowed, all) = lock.withLock { () -> (CLLocationCoordinate2D?, Bool, [CLLocationManager]) in
-      let old = place, allowed = refused
-      place = new; refused = nil
-      if let allowed { stored = allowed }
-      return (old, allowed != nil, managers.compactMap(\.manager))
-    }
-    for manager in all { if isAllowed { manager.tellStatus() } else { manager.moved(from: old, to: new) } }
-    let update = CLLocationUpdate.now
-    for stream in lock.withLock({ Array(streams.values) }) { stream.yield(update) }
+    let (old, all) = lock.withLock { () -> (CLLocationCoordinate2D?, [CLLocationManager]) in let old = place; place = new; return (old, managers.compactMap(\.manager)) }
+    for manager in all { manager.moved(from: old, to: new) }
+    tellWatchers()
+  }
+  nonisolated(unsafe) private static var watchers: [UUID: @Sendable () -> Void] = [:]
+  static func watch(_ body: @escaping @Sendable () -> Void) -> UUID { let id = UUID(); lock.withLock { watchers[id] = body }; return id }
+  static func unwatch(_ id: UUID) { lock.withLock { watchers[id] = nil } }
+  private static func tellWatchers() {
+    let update = CLLocationUpdate.now, (all, others) = lock.withLock { (Array(streams.values), Array(watchers.values)) }
+    for stream in all { stream.yield(update) }
+    for body in others { body() }
   }
   /// Says where the device is, and then each time it moves.
   static func updates() -> AsyncStream<CLLocationUpdate> {
     AsyncStream { stream in
       let id = UUID()
-      stream.yield(.now)
       lock.withLock { streams[id] = stream }
+      if status == .notDetermined { ask(.authorizedWhenInUse) } else { stream.yield(.now) }  // listening asks, as on iOS 18
       stream.onTermination = { _ in lock.withLock { streams[id] = nil } }
     }
   }
@@ -149,7 +159,7 @@ open class CLLocationManager: NSObject, @unchecked Sendable {
   private func report() {
     switch Device.status {
     case .notDetermined: break  // iOS waits for the answer too
-    case .authorizedAlways, .authorizedWhenInUse: location = Device.location; if let location { tell { $0.locationManager($1, didUpdateLocations: [location]) } }
+    case .authorizedAlways, .authorizedWhenInUse: location = Device.location; if let location { tell { $0.locationManager($1, didUpdateLocations: [location]) } } else { tell { $0.locationManager($1, didFailWithError: CLError(.locationUnknown)) } }
     default: tell { $0.locationManager($1, didFailWithError: CLError(.denied)) }
     }
   }
@@ -176,10 +186,19 @@ open class CLLocationManager: NSObject, @unchecked Sendable {
 }
 
 public struct CLLocationUpdate: Sendable {
-  public enum LiveConfiguration: Int, Sendable { case `default`, automotiveNavigation, otherNavigation, fitness, airborne }
+  public enum LiveConfiguration: Int, Sendable { case `default`, automotiveNavigation, otherNavigation, fitness, airborne, maritime }
   public let location: CLLocation?, isStationary: Bool, authorizationDenied: Bool
   public var stationary: Bool { isStationary }
-  static var now: Self { Self(location: Device.status == .denied ? nil : Device.location, isStationary: true, authorizationDenied: Device.coordinate == nil) }
+  public let locationUnavailable: Bool, authorizationRequestInProgress: Bool
+  public var accuracyLimited: Bool { false }
+  public var authorizationDeniedGlobally: Bool { false }
+  public var authorizationRestricted: Bool { false }
+  public var insufficientlyInUse: Bool { false }
+  public var serviceSessionRequired: Bool { false }
+  static var now: Self {
+    let place = Device.isAllowed ? Device.location : nil
+    return Self(location: place, isStationary: true, authorizationDenied: Device.status == .denied, locationUnavailable: Device.isAllowed && place == nil, authorizationRequestInProgress: Device.status == .notDetermined)
+  }
   public static func liveUpdates(_ configuration: LiveConfiguration = .default) -> Updates { Updates() }
   public struct Updates: AsyncSequence, Sendable {
     public typealias Element = CLLocationUpdate

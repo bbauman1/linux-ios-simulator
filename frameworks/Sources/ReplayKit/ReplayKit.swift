@@ -27,6 +27,16 @@ open class RPScreenRecorder: NSObject, @unchecked Sendable {
   open func startClipBuffering(completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
   open func stopClipBuffering(completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
   open func exportClip(to: URL, duration: TimeInterval, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
+  open func startRecording() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startRecording(handler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func stopRecording() async throws -> RPPreviewViewController { try await withCheckedThrowingContinuation { (done: CheckedContinuation<RPPreviewViewController, any Error>) in stopRecording(handler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func stopRecording(withOutput: URL) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in stopRecording(withOutput: withOutput, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func startCapture(handler: ((CMSampleBuffer, RPSampleBufferType, (any Error)?) -> Void)? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startCapture(handler: handler, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func stopCapture() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in stopCapture(handler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func discardRecording() async { await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in discardRecording(handler: { done.resume(returning: ()) }) } }
+  open func startRecording(withMicrophoneEnabled: Bool) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startRecording(withMicrophoneEnabled: withMicrophoneEnabled, handler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func startClipBuffering() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startClipBuffering(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func stopClipBuffering() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in stopClipBuffering(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func exportClip(to: URL, duration: TimeInterval) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in exportClip(to: to, duration: duration, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum RPCameraPosition: Int, Sendable {
   case back
@@ -74,6 +84,8 @@ open class RPBroadcastController: NSObject, @unchecked Sendable {
   open func pauseBroadcast() {  }
   open func resumeBroadcast() {  }
   open func finishBroadcast(handler: @escaping ((any Error)?) -> Void) { handler(_unavailable()) }
+  open func startBroadcast() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in startBroadcast(handler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func finishBroadcast() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in finishBroadcast(handler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public protocol RPBroadcastControllerDelegate: NSObjectProtocol {
   func broadcastController(_ a: RPBroadcastController, didFinishWithError: (any Error)?)
@@ -106,6 +118,8 @@ open class RPBroadcastActivityViewController: UIViewController {
   open weak var delegate: (any RPBroadcastActivityViewControllerDelegate)? = nil
   public static func load(handler: @escaping (RPBroadcastActivityViewController?, (any Error)?) -> Void) { handler(nil, _unavailable()) }
   public static func load(withPreferredExtension: String? = nil, handler: @escaping (RPBroadcastActivityViewController?, (any Error)?) -> Void) { handler(nil, _unavailable()) }
+  public static func load() async throws -> RPBroadcastActivityViewController { try await withCheckedThrowingContinuation { (done: CheckedContinuation<RPBroadcastActivityViewController, any Error>) in load(handler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  public static func load(withPreferredExtension: String? = nil) async throws -> RPBroadcastActivityViewController { try await withCheckedThrowingContinuation { (done: CheckedContinuation<RPBroadcastActivityViewController, any Error>) in load(withPreferredExtension: withPreferredExtension, handler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 public protocol RPBroadcastActivityViewControllerDelegate: NSObjectProtocol {
   func broadcastActivityViewController(_ a: RPBroadcastActivityViewController, didFinishWith: RPBroadcastController?, error: (any Error)?)

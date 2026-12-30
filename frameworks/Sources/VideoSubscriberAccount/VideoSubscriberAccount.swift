@@ -10,6 +10,7 @@ open class VSAccountManager: NSObject, @unchecked Sendable {
   open weak var delegate: (any VSAccountManagerDelegate)? = nil
   open func checkAccessStatus(options: [VSCheckAccessOption : Any] = [:], completionHandler: @escaping (VSAccountAccessStatus, (any Error)?) -> Void) { completionHandler(.notDetermined, _unavailable()) }
   @discardableResult open func enqueue(_ a: VSAccountMetadataRequest, completionHandler: @escaping (VSAccountMetadata?, (any Error)?) -> Void) -> VSAccountManagerResult { completionHandler(nil, _unavailable()); return VSAccountManagerResult() }
+  open func checkAccessStatus(options: [VSCheckAccessOption : Any] = [:]) async throws -> VSAccountAccessStatus { try await withCheckedThrowingContinuation { (done: CheckedContinuation<VSAccountAccessStatus, any Error>) in checkAccessStatus(options: options, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 public protocol VSAccountManagerDelegate: NSObjectProtocol {
   func accountManager(_ a: VSAccountManager, present: UIViewController)

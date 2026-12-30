@@ -7,11 +7,13 @@ set -euo pipefail
 export build=$(realpath "$1"); export lib=$build/lib; cd "$(dirname "$0")/.."
 export work=$(mktemp -d); trap 'rm -r "$work"' EXIT
 module() {
-  local name=$1 dir=$PWD/Sources/$1 files=() f
+  local name=$1 dir=$PWD/Sources/$1 files=() f opt=-Onone
+  # The ones that do real work are worth the longer build
+  case $name in GLKit|PencilKit|CoreMIDI|TabularData|ModelIO|RealityKit) opt=-O;; esac
   # Classes that inherit from UIKit's need simrewrite, as an app's do. It writes only the files that it changes.
   if grep -qE ': (UI|SCN|SK)[A-Z]\w+( |,)|#selector|@objc' "$dir"/*.swift; then mkdir -p "$work/$name"; "$build/simrewrite" --selectors "$build/selectors.json" --module "$name" --output "$work/$name" "$dir"/*.swift; fi
   for f in "$dir"/*.swift; do [ ! -f "$work/$name$f" ] || f=$work/$name$f; files+=("$f"); done
-  swiftc ${SERVICES_OPT:--Onone} -wmo -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
+  swiftc ${SERVICES_OPT:-$opt} -wmo -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
     -emit-module-path "$lib/$name.swiftmodule" -o "$lib/lib$name.so" -I "$lib" -L "$lib" -plugin-path "$lib/plugins" -Xlinker -rpath -Xlinker '$ORIGIN' \
     -Xlinker -rpath-link -Xlinker "${GNUSTEP:-/opt/openswift/gnustep}/lib" -enable-experimental-feature SymbolLinkageMarkers \
     -Xfrontend -disable-cross-import-overlays "${files[@]}" || { echo "build-services: $name failed" >&2; return 1; }

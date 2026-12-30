@@ -11,6 +11,7 @@ open class SACrashDetectionManager: NSObject, @unchecked Sendable {
   open var authorizationStatus: SAAuthorizationStatus = .notDetermined
   open weak var delegate: (any SACrashDetectionDelegate)? = nil
   open func requestAuthorization(completionHandler: @escaping (SAAuthorizationStatus, (any Error)?) -> Void) { completionHandler(.notDetermined, _unavailable()) }
+  open func requestAuthorization() async throws -> SAAuthorizationStatus { try await withCheckedThrowingContinuation { (done: CheckedContinuation<SAAuthorizationStatus, any Error>) in requestAuthorization(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 public enum SAAuthorizationStatus: Int, Sendable {
   case authorized
@@ -35,6 +36,7 @@ extension SACrashDetectionDelegate {
 open class SAEmergencyResponseManager: NSObject, @unchecked Sendable {
   open weak var delegate: (any SAEmergencyResponseDelegate)? = nil
   open func dialVoiceCall(toPhoneNumber: String, completionHandler: @escaping (Bool, (any Error)?) -> Void) { completionHandler(false, _unavailable()) }
+  @discardableResult open func dialVoiceCall(toPhoneNumber: String) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in dialVoiceCall(toPhoneNumber: toPhoneNumber, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 extension SAEmergencyResponseManager { public enum VoiceCallStatus: Int, Sendable {
   case active

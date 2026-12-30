@@ -155,3 +155,23 @@ extension RenderNode {
         children.isEmpty ? [frame] : children.flatMap(\.leafFrames).map { $0.offsetBy(dx: frame.minX, dy: frame.minY) }
     }
 }
+
+/// Distances measured on iOS 18.0 with the page "spacing-inside" of test app 18.
+@MainActor @Suite struct UsualDistanceTests {
+    private func gap<V: View>(_ content: V) -> Double {
+        let h = phone(VStack { Color.red.frame(width: 9, height: 6).accessibilityElement().accessibilityLabel("top"); content; Color.red.frame(width: 9, height: 6).accessibilityElement().accessibilityLabel("bottom") })
+        let top = h.element(label: "top")!.frame, bottom = h.element(label: "bottom")!.frame
+        return bottom[1] - top[1] - 6
+    }
+    @Test func stacksKeepWhatIsInside() {
+        let text = gap(Text("Ag"))
+        #expect(abs(text - 37.33) < 0.5)
+        #expect(gap(HStack { Text("Ag"); Spacer() }) == text)
+        #expect(gap(ZStack { VStack { Text("Ag") } }) == text)
+        // The text counts although it doesn't reach the edge.
+        #expect(abs(gap(HStack { Text("Ag"); Color.red.frame(width: 6, height: 40) }) - 57) < 0.5)
+        // Padding and a height of its own end that.
+        #expect(gap(Text("Ag").frame(height: 40)) == 56)
+        #expect(gap(Color.red.frame(height: 20)) == 36)
+    }
+}
