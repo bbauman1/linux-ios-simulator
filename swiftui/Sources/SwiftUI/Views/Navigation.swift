@@ -598,15 +598,16 @@ struct NavigationBar: View {
                         Button(action: back) {
                             HStack(spacing: 5) {
                                 Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true)
-                                ViewThatFits(in: .horizontal) { (backTitle ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1) }
+                                ViewThatFits(in: .horizontal) { (backTitle ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1); Color.clear.frame(width: 0, height: 20) }
                             }
                         }
+                        .accessibilityLabel(backTitle ?? Text("Back"))
                         .padding(.leading, -8)
                     }
                     ForEach(items(.leading), id: \.offset) { $0.element.content }
                 }
                 .modifier(BarButtonLook())
-                HStack(spacing: 16) { ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) } }.modifier(BarButtonLook())
+                BarButtons(content: ForEach(items(.trailing), id: \.offset) { $0.element.content.environment(\.fontWeight, $0.element.placement.isEmphasized ? .semibold : nil) }).modifier(BarButtonLook())
                 ZStack { titleView }
             }
             } }
@@ -649,7 +650,22 @@ struct SharedBarGlass: View {
 private struct BarButtonLook: ViewModifier {
     func body(content: Content) -> some View { content.environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly)).environment(\.isInBar, true).imageScale(.large) }
 }
-/// The same without glass. A title that doesn't fit in the middle moves aside, and then a long back button becomes "Back".
+/// Bar buttons next to each other without glass. Room measured on iOS 18.0 for a symbol before a text.
+private struct BarButtons<Content: View>: View {
+    let content: Content
+    var body: some View {
+        ChildrenReader(content) { children in
+            HStack(spacing: 8) {
+                ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
+                    let isSymbol = child.traits.textLeading == nil && child.traits.isButton
+                    child.padding(EdgeInsets(top: 0, leading: index == 0 ? 0 : isSymbol ? 10.8 : 8, bottom: 0, trailing: isSymbol && index < children.count - 1 ? 10.8 : 0))
+                }
+            }
+        }
+    }
+}
+/// The same without glass. To keep the title in the middle, a long back button becomes "Back" and then only the arrow.
+/// A title that doesn't fit there even so moves aside.
 /// The distance between them is an estimate.
 struct BarLayout: Layout {
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize { proposal.replacingUnspecifiedDimensions(by: CGSize(width: 370, height: 44)) }
@@ -659,9 +675,12 @@ struct BarLayout: Layout {
         let title = subviews[2].sizeThatFits(any).width, trailing = subviews[1].sizeThatFits(any).width
         var leading = subviews[0].sizeThatFits(any).width, offer = any
         let end = trailing > 0 ? bounds.maxX - trailing - gap : bounds.maxX
-        if title > 0, leading > 0, bounds.minX + leading + gap + title > end {
-            offer.width = max(end - title - gap - bounds.minX, 0)
-            leading = subviews[0].sizeThatFits(offer).width
+        if title > 0, leading > 0 {
+            let middle = bounds.midX - title / 2 - gap - bounds.minX, aside = end - title - gap - bounds.minX
+            for room in [middle, aside] where leading > room && (room == aside || bounds.midX + title / 2 <= end) {
+                let smaller = ProposedViewSize(width: max(room, 0), height: bounds.height), width = subviews[0].sizeThatFits(smaller).width
+                if width <= room || room == aside { (offer, leading) = (smaller, width); break }
+            }
         }
         let start = leading > 0 ? bounds.minX + leading + gap : bounds.minX
         subviews[0].place(at: CGPoint(x: bounds.minX, y: bounds.midY), anchor: .leading, proposal: offer)

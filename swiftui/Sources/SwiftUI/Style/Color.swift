@@ -77,7 +77,7 @@ public struct Color: Hashable, Sendable {
     public static let accentColor = Color(.accent)
     static let tertiary = adaptive(0x3C3C43, 0xEBEBF5, 0.3, 0.3), quaternary = adaptive(0x3C3C43, 0xEBEBF5, 0.18, 0.16)
     /// An estimate.
-    static let quinary = adaptive(0x3C3C43, 0xEBEBF5, 0.1, 0.09)
+    static let quinary = adaptive(0x3C3C43, 0xEBEBF5, 0.087, 0.08)
     static let separator = adaptive(0x3C3C43, 0x545458, 0.29, 0.6)
     static let systemBackground = surface(0xFFFFFF, 0x000000, 0x1C1C1E)
     static let groupedBackground = surface(0xF2F2F7, 0x000000, 0x1C1C1E), groupedCell = surface(0xFFFFFF, 0x1C1C1E, 0x2C2C2E)
@@ -409,7 +409,7 @@ public struct _LevelShapeStyle<Base: ShapeStyle>: PaintableStyle {
         func color(_ list: [Color]) -> Paint { .color(list[min(level, list.count) - 1].resolve(in: env)) }
         if base is FillShapeStyle { return color([.secondaryFill, .tertiaryFill, .adaptive(0x747480, 0x767680, 0.08, 0.18)]) }
         if base is BackgroundStyle { return color([Color.SystemColor.secondarySystemBackground.color, Color.SystemColor.tertiarySystemBackground.color]) }
-        return AnyShapeStyle(base).paint(in: env).opacity([0.5, 0.25, 0.18, 0.1][min(level, 4) - 1])
+        return AnyShapeStyle(base).paint(in: env).opacity([0.5, 0.25, 0.18][min(level, 3) - 1])
     }
     func effects(in env: EnvironmentValues) -> StyleEffects { AnyShapeStyle(base).effects(in: env) }
 }

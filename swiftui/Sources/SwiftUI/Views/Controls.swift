@@ -64,6 +64,8 @@ struct SwitchToggle: View {
                 $0.role = "switch"
                 $0.value = isOn ? "1" : "0"
             }
+            // Its text doesn't set the distance to other views.
+            .trait { ($0.top, $0.bottom) = (nil, nil) }
     }
 }
 extension View {
@@ -74,6 +76,7 @@ private struct Switch: View {
     let isOn: Bool, isPressed: Bool
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
+    @Environment(\.stacksControls) private var isStacked
     @Environment(\.tint) private var tint
     @Environment(\.isEnabled) private var isEnabled
     @ViewBuilder var body: some View { if usesGlass { glass } else { plain } }
@@ -82,7 +85,7 @@ private struct Switch: View {
             .overlay(alignment: isOn ? .trailing : .leading) { GlassKnob(isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: 37, height: 24).padding(2) }
             .animation(.control, value: isOn)
             .dimmedAsOne(!isEnabled)
-            .padding(.trailing, isInList ? -2 : 0)
+            .padding(.trailing, isInList && !isStacked ? -2 : 0)
     }
     private var plain: some View {
         Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.secondaryFill))
@@ -90,7 +93,7 @@ private struct Switch: View {
             .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2).shadow(radius: 2, y: 1) }
             .animation(.control, value: isOn)
             .dimmedAsOne(!isEnabled)
-            .padding(.trailing, isInList ? -2 : 0)
+            .padding(.trailing, isInList && !isStacked ? -2 : 0)
     }
 }
 extension Toggle where Label == Text {
@@ -680,9 +683,11 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                         .accessible { $0.role = "radioButton"; $0.value = isSelected ? "1" : "0" }
                     }
                 }
-                .frame(height: 31)
+                .frame(height: 32)
                 .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 9))
                 .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
+                // It is drawn a point higher than the room it takes, as on iOS 18.
+                .padding(.bottom, -1)
                 .compactInList()
                 }
             case .inline:

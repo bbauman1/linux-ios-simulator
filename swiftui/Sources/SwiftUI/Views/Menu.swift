@@ -99,7 +99,7 @@ final class FloatingItem: UnaryItem {
         // A menu on glass may lie over a bar button, right below the safe area.
         if usesGlass, anchor.style == .menu { area.origin.y -= 8; area.size.height += 8 }
         // A held view grows, as far as the screen has room for it.
-        let lift = isPreview && anchor.ownPreview == nil && anchor.frame.width > 0 ? max(1, min(1.13, area.width / anchor.frame.width)) : 1
+        let lift = isPreview && anchor.ownPreview == nil && anchor.frame.width > 0 ? min(1.13, (area.width - 16) / anchor.frame.width) : 1
         var from = isPreview ? anchor.frame.insetBy(dx: anchor.frame.width * (1 - lift) / 2, dy: anchor.frame.height * (1 - lift) / 2) : anchor.frame.insetBy(dx: -anchor.barMargin, dy: min(0, (anchor.frame.height - anchor.minHeight) / 2)), gap = isPreview ? 16 : anchor.gap
         let proposal = ProposedViewSize(width: area.width, height: area.height), size = base.size(proposal)
         if isPreview, let own = anchor.ownPreview {
@@ -112,7 +112,8 @@ final class FloatingItem: UnaryItem {
         // middle as far as 16 points at the sides of the screen allow that.
         let covers = usesGlass && anchor.style == .menu
         if isMenu, !covers {
-            x = from.midX - size.width / 2
+            // Under a list row from edge to edge, which shrinks, it starts at the row's edge.
+            x = lift < 1 ? from.minX : from.midX - size.width / 2
             if let end = anchor.titleEnd, from.midX > area.midX { x = end + 16 - size.width }
         } else if covers { x = max(min(from.midX - size.width / 2, area.maxX - 8 - size.width), area.minX + 8) }
         else { x = from.midX > area.midX ? from.maxX - size.width : from.minX }

@@ -82,12 +82,12 @@ import Testing
             var body: some View { NavigationStack { List { NavigationLink("Go") { Text("Inside").navigationTitle(second).navigationBarTitleDisplayMode(.inline) } }.navigationTitle(first) } }
         }
         func open(_ first: String, _ second: String) -> ViewHost { let h = phone(Page(first: first, second: second), ios: 18); h.tap(h.control(label: "Go")); h.advance(to: 5); return h }
-        // The middle, then to the side, then with a short back button.
-        let middle = open("One", "Two").frame(label: "Two")!
-        #expect(abs(middle[0] + middle[2] / 2 - 201) < 0.01)
-        let aside = open("Fifteen letters", "Fifteen letters")
-        #expect(aside.element(label: "Fifteen letters") != nil && aside.element(label: "Back") == nil)
-        #expect(open("A title of twenty-six chars", "Another one of many letters").labels.contains("Back"))
+        // The title stays in the middle, next to the whole back title, to "Back" and to the arrow alone.
+        for (first, second, width) in [("One", "Two", 50.0...70), ("A title of twenty-six chars", "Fifteen letters", 50...70), ("A title of twenty-six chars", "One of many, many, many letters", 15...35)] {
+            let h = open(first, second), title = h.element(label: second)!.frame, back = h.control(label: first)!.frame
+            #expect(abs(title[0] + title[2] / 2 - 201) < 0.01)
+            #expect(width.contains(back[2]))
+        }
     }
     @Test func aContextMenuLiftsTheWholeListRow() {
         let host = phone(List { HStack { Text("Hold").contextMenu { Button("Rename") {} } }; Text("Other") }, ios: 18)
