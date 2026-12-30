@@ -263,6 +263,25 @@ int main(int argc, char **argv) {
         sim_symbol_lookup("arrow.right", 100, 4, 2, &straight);
         CHECK(sim_symbol_line_length(&turn, false, 0) > 1.3 * sim_symbol_line_length(&straight, false, 0));
     }
+    {   // A bounce leaves off what a variable value left off. Variable color doesn't.
+        SimSymbol s;
+        SimSymbolMotion m[SIM_SYMBOL_MOST_PIECES];
+        for (int k = 0; k < 2; k++) {
+            SimSymbolEffect e = {.kind = k ? SIM_EFFECT_VARIABLE_COLOR : SIM_EFFECT_BOUNCE, .count = 1, .delay = -1};
+            sim_symbol_lookup("wifi", 100, 4, 2, &s);
+            sim_symbol_set_value(&s, 0.4);
+            sim_symbol_rest(m, SIM_SYMBOL_MOST_PIECES);
+            sim_symbol_effect_at(&s, false, &e, 0.1, -1, m);
+            int on = 0, off = 0;
+            for (int i = 0; i < sim_symbol_piece_count(&s, false); i++) {
+                Box a = {0}, b = {0};
+                sim_symbol_visit_moving(&s, false, i, &m[i], grow, &a);
+                sim_symbol_visit_moving_off(&s, false, i, &m[i], grow, &b);
+                on += a.elements > 0; off += b.elements > 0;
+            }
+            CHECK(k ? on == 3 && off == 0 : on == 2 && off == 1);
+        }
+    }
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }

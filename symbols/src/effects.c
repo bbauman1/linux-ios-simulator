@@ -201,6 +201,7 @@ bool sim_symbol_effect_at(const SimSymbol *symbol, bool colored, const SimSymbol
         moves = color(e, t, end, of, steps);
         for (int i = 0; i < count; i++) {
             int step = sim_symbol_piece(symbol, colored, i).step;
+            motions[i].ignores_value = true;
             if (step > 0 && step <= steps) motions[i].opacity *= of[step - 1];
         }
         return moves;

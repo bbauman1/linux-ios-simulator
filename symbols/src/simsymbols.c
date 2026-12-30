@@ -621,12 +621,15 @@ SimSymbolPiece sim_symbol_piece(const SimSymbol *symbol, bool colored, int32_t i
     return (SimSymbolPiece){.layer = layer[index], .step = step[index]};
 }
 
-void sim_symbol_visit_piece(const SimSymbol *symbol, bool colored, int32_t index, SimSymbolVisitor visitor, void *user) {
+enum { WHOLE_PIECE, ON_PART, OFF_PART };
+static void visit_part(const SimSymbol *symbol, bool colored, int32_t index, int part, SimSymbolVisitor visitor, void *user) {
     SimSymbolPiece piece = sim_symbol_piece(symbol, colored, index);
-    SimSymbol whole = *symbol;  // an effect decides what is off, not a value
-    whole.impl.steps_on = ALL_ON;
-    whole.impl.fill = -1;
-    visit(&whole, piece.layer, piece.step, colored, false, visitor, user);
+    SimSymbol whole = *symbol;
+    if (part == WHOLE_PIECE) { whole.impl.steps_on = ALL_ON; whole.impl.fill = -1; }
+    visit(&whole, piece.layer, piece.step, colored, part == OFF_PART, visitor, user);
+}
+void sim_symbol_visit_piece(const SimSymbol *symbol, bool colored, int32_t index, SimSymbolVisitor visitor, void *user) {
+    visit_part(symbol, colored, index, WHOLE_PIECE, visitor, user);
 }
 
 const char *sim_symbol_name_at(int32_t index) {
@@ -935,7 +938,7 @@ double sim_symbol_line_length(const SimSymbol *symbol, bool colored, int32_t ind
     return kind == OPEN_LINE ? around(&shape.at[0]) / 2 / size * (line.from_middle ? 0.5 : 1) : 0;
 }
 
-void sim_symbol_visit_moving(const SimSymbol *symbol, bool colored, int32_t index, const SimSymbolMotion *motion, SimSymbolVisitor visitor, void *user) {
+static void visit_moving(const SimSymbol *symbol, bool colored, int32_t index, int part, const SimSymbolMotion *motion, SimSymbolVisitor visitor, void *user) {
     Mover mover = {motion, visitor, user};
     if (motion->drawn <= 0) return;
     static _Thread_local Shape shape;
@@ -943,7 +946,7 @@ void sim_symbol_visit_moving(const SimSymbol *symbol, bool colored, int32_t inde
     int kind = NOT_A_LINE;
     if (motion->drawn < 1 && !symbol->nonzero) {
         shape.count = 0;
-        sim_symbol_visit_piece(symbol, colored, index, collect, &shape);
+        visit_part(symbol, colored, index, part, collect, &shape);
         kind = kind_of(&shape, &line);
     }
     if ((kind == OPEN_LINE || kind == BRANCHED) && (move_along_shaft(&mover, &line, false, motion->drawn, motion->from_end) > 0
@@ -973,7 +976,16 @@ void sim_symbol_visit_moving(const SimSymbol *symbol, bool colored, int32_t inde
             return;
         }
     }
-    sim_symbol_visit_piece(symbol, colored, index, move, &mover);
+    visit_part(symbol, colored, index, part, move, &mover);
+}
+void sim_symbol_visit_moving(const SimSymbol *symbol, bool colored, int32_t index, const SimSymbolMotion *motion, SimSymbolVisitor visitor, void *user) {
+    // A line that fills evenly by its value is drawn as a whole.
+    bool whole = motion->ignores_value || (motion->drawn < 1 && symbol->impl.fill >= 0);
+    visit_moving(symbol, colored, index, whole ? WHOLE_PIECE : ON_PART, motion, visitor, user);
+}
+void sim_symbol_visit_moving_off(const SimSymbol *symbol, bool colored, int32_t index, const SimSymbolMotion *motion, SimSymbolVisitor visitor, void *user) {
+    if (motion->ignores_value || (motion->drawn < 1 && symbol->impl.fill >= 0)) return;
+    if (symbol->impl.fill >= 0 || symbol->impl.steps_on < symbol->variable_steps) visit_moving(symbol, colored, index, OFF_PART, motion, visitor, user);
 }
 
 bool sim_symbol_is_cut(const SimSymbol *symbol) {

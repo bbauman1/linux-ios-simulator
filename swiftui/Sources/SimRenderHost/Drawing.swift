@@ -742,7 +742,7 @@ import Foundation
             if let value = request.value { sim_symbol_set_value(&symbol, value) }
             return symbol
         }
-        let still = SimSymbolMotion(a: 1, b: 0, c: 0, d: 1, x: 0, y: 0, opacity: 1, drawn: 1, from_end: false), most = Int(SIM_SYMBOL_MOST_PIECES)
+        let still = SimSymbolMotion(a: 1, b: 0, c: 0, d: 1, x: 0, y: 0, opacity: 1, drawn: 1, from_end: false, ignores_value: false), most = Int(SIM_SYMBOL_MOST_PIECES)
         var new = symbol(now), motions = Array(repeating: still, count: most), isColored = !drawing.layers.isEmpty
         var old = before.map(symbol), oldMotions = motions
         if let before { isColored = isColored && !before.drawing.layers.isEmpty }
@@ -800,11 +800,18 @@ import Foundation
             for index in 0..<count {
                 var motion = motions[Int(index)]
                 guard motion.opacity > 0, motion.drawn > 0 else { continue }
+                let level = isColored ? Int(sim_symbol_layer_level(&symbol, sim_symbol_piece(&symbol, isColored, index).layer)) : 0, paint = colors[min(level, colors.count - 1)]
+                if look.request.value != nil, symbol.variable_steps > 0 {
+                    // The parts that a variable value leaves off stay visible faintly.
+                    let off = sr_path_create()!
+                    sim_symbol_visit_moving_off(&symbol, isColored, index, &motion, addToPath, UnsafeMutableRawPointer(off))
+                    fill(off, paint, motion.opacity * SIM_SYMBOL_OFF_OPACITY)
+                    sr_release(UnsafeMutableRawPointer(off))
+                }
                 let path = isJoined ? whole : sr_path_create()!
                 sim_symbol_visit_moving(&symbol, isColored, index, &motion, addToPath, UnsafeMutableRawPointer(path))
                 if isJoined { opacity = motion.opacity; continue }
-                let level = isColored ? Int(sim_symbol_layer_level(&symbol, sim_symbol_piece(&symbol, isColored, index).layer)) : 0
-                fill(path, colors[min(level, colors.count - 1)], motion.opacity)
+                fill(path, paint, motion.opacity)
                 sr_release(UnsafeMutableRawPointer(path))
             }
             if isJoined { fill(whole, colors[0], opacity) }

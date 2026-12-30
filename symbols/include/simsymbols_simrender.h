@@ -57,14 +57,21 @@ static inline void sim_symbol_draw_moving(SrContext *context, const SimSymbol *s
     SrColor first = colors[0];
     for (int32_t i = 0; i < count; i++) {
         if (motions[i].opacity <= 0 || motions[i].drawn <= 0) continue;
+        int32_t level = colored ? sim_symbol_layer_level(symbol, sim_symbol_piece(symbol, colored, i).layer) : 0;
+        SrColor color = colors[level < color_count ? level : color_count - 1];
+        color.a *= motions[i].opacity;
+        if (symbol->variable_steps) {  // what a variable value turned off
+            SrPath *off = sr_path_create();
+            sim_symbol_visit_moving_off(symbol, colored, i, &motions[i], sim_symbol_add_element_, off);
+            SrColor faint = color;
+            faint.a *= SIM_SYMBOL_OFF_OPACITY;
+            sim_symbol_fill_(context, symbol, off, faint);
+        }
         if (joined) {
             sim_symbol_visit_moving(symbol, colored, i, &motions[i], sim_symbol_add_element_, all);
             first.a = colors[0].a * motions[i].opacity;
             continue;
         }
-        int32_t level = colored ? sim_symbol_layer_level(symbol, sim_symbol_piece(symbol, colored, i).layer) : 0;
-        SrColor color = colors[level < color_count ? level : color_count - 1];
-        color.a *= motions[i].opacity;
         SrPath *path = sr_path_create();
         sim_symbol_visit_moving(symbol, colored, i, &motions[i], sim_symbol_add_element_, path);
         sim_symbol_fill_(context, symbol, path, color);

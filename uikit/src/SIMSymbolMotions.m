@@ -8,7 +8,7 @@ static const NSTimeInterval kSettled = 1000;  // long after anything has ended
 @public
   SimSymbolEffect e;
   NSTimeInterval start, stop;  // negative before the first frame, and while it is on
-  BOOL started, stopping, atOnce;
+  BOOL started, stopping;
   void (^done)(BOOL);
 }
 @end
@@ -45,16 +45,17 @@ static const NSTimeInterval kSettled = 1000;  // long after anything has ended
     BOOL shows = m->e.kind == SIM_EFFECT_APPEAR || m->e.kind == SIM_EFFECT_DRAW_ON || m->e.kind == SIM_EFFECT_DISAPPEAR || m->e.kind == SIM_EFFECT_DRAW_OFF;
     if (m->e.kind == kind || ((comes || goes) && shows)) [self drop:m finished:NO];
   }
+  // Without animation only effects that hold a look have anything to show.
+  if (!animated && !comes && !goes && kind != SIM_EFFECT_SCALE) { _going = YES; if (done) done(YES); return; }
   SIMSymbolMotion *m = [SIMSymbolMotion new];
   m->e = (SimSymbolEffect){.kind = (SimSymbolEffectKind)kind, .direction = n[0].intValue, .scope = n[1].intValue, .angle = n[2].doubleValue, .speed = n[3].doubleValue,
                            .count = n[4].intValue, .delay = n[5].doubleValue, .plain = n[6].boolValue, .cumulative = n[7].boolValue, .reverses = n[8].boolValue,
                            .hides_inactive = n[9].boolValue};
-  m->atOnce = !animated;
   m->done = [done copy];
   [_all addObject:m];
   _going = YES;
   // Shows from now on what it shows before its first frame.
-  if (!animated && (comes || goes || kind == SIM_EFFECT_SCALE)) { m->started = YES; m->start = -kSettled; }
+  if (!animated) { m->started = YES; m->start = -kSettled; }
 }
 - (BOOL)remove:(NSInteger)kind animated:(BOOL)animated completion:(void (^)(BOOL))done {
   BOOL any = NO;

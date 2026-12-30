@@ -8045,6 +8045,12 @@ static void TestSymbolEffects(void) {
   SIMHostAdvance(0.8);
   NEAR(Covered(v), rest, rest * 0.01);
   CHECK(done == 1 && finished == 1 && v.layer.contents);
+  // Without animation there is nothing to see of it.
+  __block int skipped = 0;
+  [v addSymbolEffect:[NSSymbolPulseEffect effect] options:plain animated:NO completion:^(UISymbolEffectCompletionContext *c) { skipped++; }];
+  SIMHostAdvance(1);
+  NEAR(Covered(v), rest, rest * 0.01);
+  CHECK(skipped == 1);
   // Gone until it appears.
   [v addSymbolEffect:[NSSymbolDisappearEffect effect] options:plain animated:YES completion:count];
   SIMHostAdvance(0.5);

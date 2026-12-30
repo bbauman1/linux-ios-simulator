@@ -775,6 +775,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 - (void)simAddSymbolEffect:(NSInteger)kind numbers:(NSArray<NSNumber *> *)n animated:(BOOL)animated completion:(void (^)(BOOL))done {
   if (!_image.symbolImage) { if (done) done(NO); return; }
   [self.simMotions add:kind numbers:n animated:animated completion:done];
+  if (_motions.empty) _motions = nil;
   [self simShowImage]; [self simRegister];
 }
 - (void)simRemoveSymbolEffect:(NSInteger)kind animated:(BOOL)animated completion:(void (^)(BOOL))done {

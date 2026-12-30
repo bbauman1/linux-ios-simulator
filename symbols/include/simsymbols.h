@@ -130,6 +130,7 @@ typedef struct {
     double opacity;
     double drawn;        // how much of its line is there, from 0 to 1. Pieces that aren't lines fade and grow instead
     bool from_end;       // which end of the line is there
+    bool ignores_value;  // variable color decides which parts are lit, and not the symbol's variable value
 } SimSymbolMotion;
 SIM_SYMBOL_API void sim_symbol_rest(SimSymbolMotion *motions, int32_t count);
 // Adds what an effect does `time` seconds after its start to `motions`, one for each piece. `stopped` is the time at which it was
@@ -145,6 +146,8 @@ SIM_SYMBOL_API bool sim_symbol_replace_at(const SimSymbol *old, const SimSymbol 
 
 // A piece where a motion puts it, without its opacity.
 SIM_SYMBOL_API void sim_symbol_visit_moving(const SimSymbol *, bool colored, int32_t index, const SimSymbolMotion *, SimSymbolVisitor, void *user);
+// What the variable value leaves off in that piece. Draw it in the same colour at SIM_SYMBOL_OFF_OPACITY.
+SIM_SYMBOL_API void sim_symbol_visit_moving_off(const SimSymbol *, bool colored, int32_t index, const SimSymbolMotion *, SimSymbolVisitor, void *user);
 // The middle of what a piece draws, at rest.
 SIM_SYMBOL_API SimSymbolPoint sim_symbol_piece_middle(const SimSymbol *, bool colored, int32_t index);
 // How long the line is that a piece consists of, in ems and in the direction it is drawn, or 0 if it isn't a line.
