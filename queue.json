@@ -20,7 +20,9 @@
    "branch": "telegram/pinned",
    "sha": "177b54403d25f25a537f11a0cbdefb5ae1bdb86f",
    "title": "Keep the picture of a layer whose visible part stays in place while the layer moves",
-   "since": 1798654143.4756944
+   "since": 1798654143.4756944,
+   "ok": "177b54403d25f25a537f11a0cbdefb5ae1bdb86f",
+   "on": "8449106048990c8a86ac6e9f04d118f03655e296"
   },
   {
    "pr": 426,
@@ -74,7 +76,7 @@
    478
   ],
   "since": 1798654113.5699778,
-  "beat": 1798654554.8923235
+  "beat": 1798654557.9665737
  },
  "limit": 8,
  "runs": [
@@ -92,7 +94,7 @@
   },
   {
    "by": "a9d558b5",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     476
    ],
