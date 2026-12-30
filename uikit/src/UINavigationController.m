@@ -1022,6 +1022,9 @@ static UIView *Sub(UIView *view, NSAttributedString *styled, NSString *plain) {
   BOOL searching = _search && self.simSearching;
   if (searching != _searching) { _searching = searching; _content.alpha = searching ? 0 : 1; }
   _content.userInteractionEnabled = !searching;
+  // A window that gets narrower or wider moves the field.
+  CGFloat taken = self.simSearchInline ? kInlineSearch : 0;
+  if (_content->_taken != taken) { _content->_taken = taken; [_content setNeedsLayout]; }
   // Measured on iOS 18.0: 1 point below the titles, 8 below the top while searching.
   // From memory: a field that folds away gets lower from below, and its text fades first.
   if (self.simSearchInline) {

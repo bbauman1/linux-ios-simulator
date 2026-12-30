@@ -9125,6 +9125,25 @@ static void TestPadWindows(void) {
   Window(834);
   CHECK(t.tabBar.hidden && note.view.bounds.size.width < 300 && note.appears == 1);
   [t dismissViewControllerAnimated:NO completion:nil];
+
+  // Grids are laid out again for the new width.
+  NSCollectionLayoutItem *half = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:0.5] heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]]];
+  NSCollectionLayoutGroup *row = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1] heightDimension:[NSCollectionLayoutDimension absoluteDimension:50]] subitems:@[ half ]];
+  UICollectionViewLayout *grid = [[UICollectionViewCompositionalLayout alloc] initWithSection:[NSCollectionLayoutSection sectionWithGroup:row]];
+  UICollectionViewController *cells = [[UICollectionViewController alloc] initWithCollectionViewLayout:grid];
+  [cells.collectionView registerClass:UICollectionViewCell.class forCellWithReuseIdentifier:@"cell"];
+  UICollectionViewDiffableDataSource *source = [[UICollectionViewDiffableDataSource alloc] initWithCollectionView:cells.collectionView cellProvider:^(UICollectionView *v, NSIndexPath *p, id _) { return [v dequeueReusableCellWithReuseIdentifier:@"cell" forIndexPath:p]; }];
+  NSDiffableDataSourceSnapshot *some = [NSDiffableDataSourceSnapshot new];
+  [some appendSectionsWithIdentifiers:@[ @0 ]];
+  [some appendItemsWithIdentifiers:@[ @1, @2, @3 ]];
+  [source applySnapshot:some animatingDifferences:NO];
+  w.rootViewController = cells;
+  SIMHostAdvance(0.1);
+  NSIndexPath *second = [NSIndexPath indexPathForItem:1 inSection:0];
+  CHECK(CGRectEqualToRect([cells.collectionView cellForItemAtIndexPath:second].frame, CGRectMake(417, 0, 417, 50)));
+  Window(504);
+  CHECK(CGRectEqualToRect([cells.collectionView cellForItemAtIndexPath:second].frame, CGRectMake(252, 0, 252, 50)));
+  Window(834);
   w.hidden = YES;
 }
 
