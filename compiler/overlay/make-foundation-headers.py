@@ -255,7 +255,7 @@ def elements(text):
 # Corrections to what the general rules above give, by header.
 NOT_SWIFT = r'#ifndef __swift__\n\g<0>\n#endif'  # Objective-C code keeps these.
 # GNUstep's are empty. Foundation takes the ones in frameworks/Sources/FoundationAdditions/Sharing.swift.
-SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRequestHandling.h', 'NSItemProvider.h', 'NSItemProviderReadingWriting.h', 'NSUserActivity.h'}
+SWIFT_HAS_ITS_OWN = {'NSExtensionContext.h', 'NSExtensionItem.h', 'NSExtensionRequestHandling.h', 'NSItemProvider.h', 'NSItemProviderReadingWriting.h'}
 FIXES = {
     'NSException.h': [(r'^@class\s+NSDictionary;', '\g<0>\ntypedef NSString *NSExceptionName;'), (r'^GS_EXPORT NSString ?\* ?const (?=NS\w+Exception;)', 'GS_EXPORT NSExceptionName const '),
                       (r'^\+ \(void\) raise: \(NSString\*\)', '+ (void) raise: (NSExceptionName)'), (r'nonnull\) NSString\* reason;', 'nullable) NSString *reason;'), (r'nonnull\) NSDictionary\* userInfo;', 'nullable) NSDictionary *userInfo;'),
@@ -283,7 +283,7 @@ FIXES = {
                    (r'(?<=forMode: \()NSString \*', 'NSRunLoopMode'), (r'^- \(id\)(?= init(With(FileAtPath|URL)|ToFileAtPath):)', '- (nullable instancetype)')],
     'NSKeyedArchiver.h': [(r'^\+ \([^)]*\) unarchivedObjectOfClasses: \(GS_GENERIC_CLASS\(NSSet,Class\)\*\)', '+ (nullable id) unarchivedObjectOfClasses: (id)')],  # A Swift Set can't hold classes.
     'NSOrderedSet.h': [(r'^- \((GS_GENERIC_CLASS\(NSArray, ElementT\) \*)\) array;', r'@property (readonly, nonatomic, copy) \1 array;')],
-    'NSExpression.h': [(r'^- \(id\)(?= expressionValueWithObject:)', '- (nullable id)'), (r'(?<=expressionValueWithObject: \()id(?=\)object)', 'nullable id'), (r'NSArray<NSString \*>(?= \*arguments;)', 'NSArray<NSExpression *>'), (r'(?<=arguments: \()NSArray<NSString \*> \*', 'NSArray *')],
+    'NSExpression.h': [(r'(expressionForEvaluatedObject);', r'\1 __attribute__((swift_name("expressionForEvaluatedObject()")));'), (r'^- \(id\)(?= expressionValueWithObject:)', '- (nullable id)'), (r'(?<=expressionValueWithObject: \()id(?=\)object)', 'nullable id'), (r'NSArray<NSString \*>(?= \*arguments;)', 'NSArray<NSExpression *>'), (r'(?<=arguments: \()NSArray<NSString \*> \*', 'NSArray *')],
     'NSKeyValueCoding.h': [(r'^(- \(void\) setValue: \()id\)', r'\1nullable id)'), (r'^- \(NSDictionary\*\)(?= dictionaryWithValuesForKeys: )\s*dictionaryWithValuesForKeys: \(NSArray\*\)', '- (NSDictionary<NSString *, id> *) dictionaryWithValuesForKeys: (NSArray<NSString *> *)'),
                            (r'(?<=setValuesForKeysWithDictionary: \()NSDictionary\*\)\s*aDictionary;', 'NSDictionary<NSString *, id> *)aDictionary __attribute__((swift_name("setValuesForKeys(_:)")));')],
     'NSComparisonPredicate.h': [(r'NSUInteger(?=\s+options;)', 'NSComparisonPredicateOptions'), (r'(?<=options: \()NSUInteger(?=\))', 'NSComparisonPredicateOptions')],
@@ -299,7 +299,7 @@ FIXES = {
                              (r'^typedef NSString\s*\*\s*NSAttributedStringKey;\n', ''), (r'(?=^@interface NSAttributedString\b)', 'typedef NSString *NSAttributedStringKey;\n'),
                              (r'^- \(id\)(?= attribute:)', '- (nullable id)')],
     # FoundationEssentials uses these options too.
-    'NSUserDefaults.h': [(r'(?<=setObject: \()id(?=\)value)', 'nullable id'), (r'^- \([^()]*\)( ?initWithSuiteName: \()(?:nullable )?', r'- (nullable instancetype)\1nullable '), (r'^- \(([^()]*)\)(?= ?stringArrayForKey:)', r'- (nullable \1)'), (r'nullable NSDictionary\s*\*\)(?= ?dictionaryForKey:)', 'nullable NSDictionary<NSString *, id> *)'),
+    'NSUserDefaults.h': [(r'(?<=setObject: \()id(?=\)value forKey: )', 'nullable id'), (r'^- \([^()]*\)( ?initWithSuiteName: \()(?:nullable )?', r'- (nullable instancetype)\1nullable '), (r'^- \(([^()]*)\)(?= ?stringArrayForKey:)', r'- (nullable \1)'), (r'nullable NSDictionary\s*\*\)(?= ?dictionaryForKey:)', 'nullable NSDictionary<NSString *, id> *)'),
                            (r'^- \((?:nullable )?NSDictionary\s*\*\)(?= persistentDomainForName:)', '- (nullable NSDictionary<NSString *, id> *)'),
                            (r'^- \(NSDictionary\s*\*\)(?= volatileDomainForName:)', '- (NSDictionary<NSString *, id> *)'), (r'^@property \([^)]*\) NSDictionary\s*\*\s*dictionaryRepresentation;', '- (NSDictionary<NSString *, id> *) dictionaryRepresentation;'),
                            (r'(?<=Domain: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *'), (r'(?<=registerDefaults: \()NSDictionary\s*\*', 'NSDictionary<NSString *, id> *')],
@@ -408,10 +408,10 @@ def main(src, dst):
     t = t.replace('__has_include(<CoreFoundation/CoreFoundation.h>)', '0 // The Swift module CoreFoundation brings it')
     # Apple's Foundation brings these. Swift has its own names for them, so there they are only for headers that Swift imports.
     # AppleNames.h has what GNUstep's headers lack. It takes over __nonnull, so it comes last.
-    open(p, 'w').write('#include <MacTypes.h>\n#include <TargetConditionals.h>\n' + t + '\n#import <Foundation/AppleNames.h>\n')
-    shutil.copy(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'Foundation', 'AppleNames.h'), os.path.join(dst, 'Foundation'))
+    open(p, 'w').write('#include <MacTypes.h>\n#include <TargetConditionals.h>\n#include <SIMDarwinNames.h>\n' + t + '\n#import <Foundation/AppleNames.h>\n#import <Foundation/AppleFiles.h>\n#import <Foundation/UserActivity.h>\n')
     here = os.path.dirname(os.path.abspath(__file__))
-    shutil.copy(os.path.join(here, '../../uikit/include/CoreGraphics/SIMAppleMacros.h'), os.path.join(dst, 'Foundation'))
+    for own in ('Foundation/AppleNames.h', 'Foundation/AppleFiles.h', 'Foundation/UserActivity.h', '../../uikit/include/CoreGraphics/SIMAppleMacros.h'):
+        shutil.copy(os.path.join(here, own), os.path.join(dst, 'Foundation'))
     p = os.path.join(dst, 'Foundation', 'NSObjCRuntime.h'); t = open(p).read()
     t, k = re.subn(r'\bSEL(\s+)NSSelectorFromString', r'SEL _Nonnull\1NSSelectorFromString', t)
     if not k: sys.exit('NSSelectorFromString not found')
@@ -426,7 +426,7 @@ def main(src, dst):
     n = 0
     for name in sorted(os.listdir(f)):
         p = os.path.join(f, name)
-        if not name.endswith('.h') or name in ('Foundation.h', 'AppleNames.h', 'SIMAppleMacros.h'): continue
+        if not name.endswith('.h') or name in ('Foundation.h', 'AppleNames.h', 'AppleFiles.h', 'UserActivity.h', 'SIMAppleMacros.h'): continue
         s = open(p, encoding='utf-8', errors='replace').read()
         t = elements(enums(convert(s)))
         # C functions that return a string or array never return nil.

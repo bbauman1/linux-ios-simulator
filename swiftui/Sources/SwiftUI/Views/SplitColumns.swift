@@ -145,19 +145,25 @@ struct SplitColumns: View {
 
     /// A link in one column shows its view in the next one.
     private var sidebarNavigator: Navigator {
-        Navigator(push: { [self] target, onPop in
+        let navigator = sidebarStore.navigator
+        navigator.push = { [self] target, onPop in
             let new = opened(target, sidebarStore, onPop)
             if content == nil { openedDetail?.onPop?(); openedDetail = new } else { openedContent?.onPop?(); openedContent = new }
             return new.id
-        }, remove: close)
+        }
+        navigator.remove = close
+        return navigator
     }
     private var contentNavigator: Navigator {
-        Navigator(push: { [self] target, onPop in
+        let navigator = contentStore.navigator
+        navigator.push = { [self] target, onPop in
             let new = opened(target, contentStore, onPop)
             openedDetail?.onPop?()
             openedDetail = new
             return new.id
-        }, remove: close)
+        }
+        navigator.remove = close
+        return navigator
     }
     private func opened(_ target: NavigationEntry.Target, _ store: NavigationStore, _ onPop: (@MainActor () -> Void)?) -> OpenedColumn {
         toggle.count += 1

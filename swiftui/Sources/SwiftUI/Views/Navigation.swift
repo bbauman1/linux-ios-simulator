@@ -46,10 +46,12 @@ struct NavigationEntry: Identifiable {
     /// Tells the link that opened this that it was closed.
     var onPop: (@MainActor () -> Void)?
 }
-struct Navigator {
+/// The stack sets both anew with each update. As one object it stays the same in the environment, so that the screens needn't update.
+@MainActor final class Navigator {
+    nonisolated init() {}
     /// Shows a screen and gives the number that `remove` takes.
-    let push: @MainActor (NavigationEntry.Target, _ onPop: (@MainActor () -> Void)?) -> Int
-    let remove: @MainActor (Int) -> Void
+    var push: @MainActor (NavigationEntry.Target, _ onPop: (@MainActor () -> Void)?) -> Int = { _, _ in 0 }
+    var remove: @MainActor (Int) -> Void = { _ in }
 }
 private struct NavigatorKey: EnvironmentKey { static var defaultValue: Navigator? { nil } }
 extension EnvironmentValues { var navigator: Navigator? { get { self[NavigatorKey.self] } set { self[NavigatorKey.self] = newValue } } }
@@ -284,10 +286,12 @@ public struct NavigationStack<Data, Root: View>: View {
     }
     public var body: some View {
         let screens = screens, back = column?.holdsStack == true ? column?.back : nil
+        let _ = (store.navigator.push, store.navigator.remove) = (push, remove)
+        let dismissal = store.back.dismissal(pop)
         ZStack {
-            screen(root, id: 0, previous: nil, leave: back).appears(screens.isEmpty).transformPreference(KeyboardBarKey.self) { if !screens.isEmpty { $0 = [] } }.screen(isCovered: !screens.isEmpty, by: Self.behind, swipe: screens.count == 1 ? (swipe, .below) : nil)
+            screen(root, id: 0, previous: nil, dismissal, leave: back).appears(screens.isEmpty).transformPreference(KeyboardBarKey.self) { if !screens.isEmpty { $0 = [] } }.screen(isCovered: !screens.isEmpty, by: Self.behind, swipe: screens.count == 1 ? (swipe, .below) : nil)
             ForEach(Array(screens.enumerated()), id: \.element.id) { index, entry in
-                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id).appears(index == screens.count - 1).transformPreference(KeyboardBarKey.self) { if index != screens.count - 1 { $0 = [] } }.screen(isCovered: index != screens.count - 1, by: Self.behind, swipe: index == screens.count - 1 ? (swipe, .top) : index == screens.count - 2 ? (swipe, .below) : nil)
+                screen(content(entry), id: entry.id, previous: index == 0 ? 0 : screens[index - 1].id, dismissal).appears(index == screens.count - 1).transformPreference(KeyboardBarKey.self) { if index != screens.count - 1 { $0 = [] } }.screen(isCovered: index != screens.count - 1, by: Self.behind, swipe: index == screens.count - 1 ? (swipe, .top) : index == screens.count - 2 ? (swipe, .below) : nil)
                     .transition(.parts(insertion: [.window(.trailing, 1)], removal: [.window(.trailing, 1)])).zoomsFromSource()
             }
         }
@@ -303,7 +307,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .modifyItems { TouchAreaItem($0, id: $1, env: $2) }
         .safeAreaPadding(.top, -tabRow).environment(\.tabRow, 0)
         .modifier(TabFieldReport(edge: fillsTabBar ? tabBarEdge : nil, screen: screens.last?.id ?? 0, store: store))
-        .environment(\.navigator, Navigator(push: push, remove: remove))
+        .environment(\.navigator, store.navigator)
         .transformEnvironment(\.splitColumn) { $0 = $0?.inside }
         // In a column of a split view, this bar takes the place of the column's own.
         .transformPreference(BarKey.self) {
@@ -317,7 +321,7 @@ public struct NavigationStack<Data, Root: View>: View {
     }
     /// A screen moves aside a little and gets darker under the next one.
     private static var behind: [TransitionPart] { [.window(.leading, 0.3), .dim(0.1)] }
-    private func screen(_ content: some View, id: Int, previous: Int?, leave: (@MainActor () -> Void)? = nil) -> some View {
+    private func screen(_ content: some View, id: Int, previous: Int?, _ dismissal: DismissAction, leave: (@MainActor () -> Void)? = nil) -> some View {
         let bar = store.bar(for: id), title = store.title(for: id)
         return VStack(spacing: 0) {
             NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)) ?? leave.map { _ in previousBar ?? bar }, floats: floats, back: leave ?? pop).zIndex(1)
@@ -343,7 +347,7 @@ public struct NavigationStack<Data, Root: View>: View {
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .top)  // also without any content
         .background(Color.systemBackground.opacity(columnFloats ? 0 : 1 - sheetFloat))
         .interactive { if previous != nil { $0.goBack = swipe.handler(pop) } }
-        .transformEnvironment(\.dismiss) { if previous != nil { $0 = DismissAction(action: pop) } }
+        .transformEnvironment(\.dismiss) { if previous != nil { $0 = dismissal } }
         .transformEnvironment(\.isPresented) { if previous != nil { $0 = true } }  // a stack in a sheet stays presented
         .environment(\.previousBar, previous.map(store.bar(for:)))
     }
@@ -386,7 +390,7 @@ struct SearchRow: View {
         let title = title, search = search, _ = title.search = search
         HStack(spacing: floats ? 12 : 11) {
             SearchField(search: search, look: floats ? .floating : title.foldsSearch.get() && !isSearching ? .folding(fold) : .bar)
-                .environment(\.focusBinding, Binding(get: { title.isSearching.get() }, set: { if $0 { title.isSearching.set(true, transaction: .current); search.isPresented?.wrappedValue = true } }))
+                .environment(\.focusBinding, Binding(identity: .init(object: title, path: ["focus"]), get: { title.isSearching.get() }, set: { [weak title] value, _ in if value, let title { title.isSearching.set(true, transaction: .current); title.search?.isPresented?.wrappedValue = true } }))
             if isSearching {
                 let cancel: @MainActor () -> Void = { search.text.wrappedValue = ""; title.isSearching.set(false, transaction: .current); search.isPresented?.wrappedValue = false }
                 if usesGlass {
@@ -407,6 +411,7 @@ struct SearchRow: View {
 @MainActor final class NavigationStore {
     private var bars: [Int: StateLocation<BarContent>] = [:]
     private var titles: [Int: TitleCollapse] = [:]
+    let navigator = Navigator(), back = LatestAction()
     private var destinations: [ObjectIdentifier: StateLocation<NavigationDestination?>] = [:]
     nonisolated init() {}
     func bar(for screen: Int) -> StateLocation<BarContent> {
@@ -1063,9 +1068,10 @@ struct PresentationSource<Content: View, Presented: View>: View {
     let presented: () -> Presented
     @Environment(\.self) private var environment
     @State private var id = PresentationSource.makeID()
+    @State private var latest = LatestAction()
     private static func makeID() -> Int { Int.random(in: 1...Int.max) }
     var body: some View {
-        let environment = environment, dismiss = dismiss, kind = kind, anchor = anchor
+        let environment = environment, dismiss = dismiss, kind = kind, anchor = anchor, dismissal = latest.dismissal(dismiss)
         content.transformPreference(PresentationKey.self) { list in
             guard isPresented else { return }
             let view = PresentationRoot(content: Deferred(make: presented))
@@ -1077,7 +1083,7 @@ struct PresentationSource<Content: View, Presented: View>: View {
                     if isWide { ($0.isWideWindow, $0.horizontalSizeClass) = (true, width) }
                     ($0.cardRadius, $0.cardFoot) = (radius, foot)
                     ($0.isFirstOfThree, $0.isOnPanel) = (false, false)
-                    $0.dismiss = DismissAction(action: dismiss)
+                    $0.dismiss = dismissal
                     $0.isPresented = true
                     $0.navigator = nil
                     $0.titleCollapse = nil
