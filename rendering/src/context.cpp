@@ -710,7 +710,21 @@ void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const do
         if (s.isEmpty() || d.isEmpty()) continue;
         // A repeated piece keeps its size along the axis that would stretch.
         float w = tiled && x == 1 ? s.width() / (float)scale : d.width(), h = tiled && y == 1 ? s.height() / (float)scale : d.height();
-        if (w == d.width() && h == d.height()) { canvas->drawImageRect(img, s, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+        if (w == d.width() && h == d.height()) {
+            // Whole pixels of the picture are drawn row by row (see draw_rows.cpp). Parts often start inside of one, so what is too much is cut off.
+            const float sx0 = std::floor(s.fLeft + 1e-3f), sx1 = std::ceil(s.fRight - 1e-3f), sy0 = std::floor(s.fTop + 1e-3f), sy1 = std::ceil(s.fBottom - 1e-3f);
+            const SkRect whole = {sx0, sy0, sx1, sy1};
+            if (whole == s || !whole.isFinite() || whole.isEmpty()) { canvas->drawImageRect(img, s, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+            SkRect to = d;
+            if (sx1 - sx0 > 1) { const float f = d.width() / s.width(); to.fLeft = d.fLeft - (s.fLeft - sx0) * f, to.fRight = d.fRight + (sx1 - s.fRight) * f; }
+            if (sy1 - sy0 > 1) { const float f = d.height() / s.height(); to.fTop = d.fTop - (s.fTop - sy0) * f, to.fBottom = d.fBottom + (sy1 - s.fBottom) * f; }
+            if (to == d) { canvas->drawImageRect(img, whole, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+            canvas->save();
+            canvas->clipRect(d, false);
+            canvas->drawImageRect(img, whole, to, smp, &p, SkCanvas::kStrict_SrcRectConstraint);
+            canvas->restore();
+            continue;
+        }
         canvas->save();
         canvas->clipRect(d, false);
         for (int j = 0; j * h < d.height(); j++) for (int i = 0; i * w < d.width(); i++)

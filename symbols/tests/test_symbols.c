@@ -145,6 +145,14 @@ int main(int argc, char **argv) {
     CHECK(outline(&s, 0).b - outline(&s, 0).t < outline(&s, 1).b - outline(&s, 1).t);
     look("star.circle.fill", &s);
     CHECK(sim_symbol_layer_level(&s, 1) == 2);
+    look("person.3.sequence", &s);  // three layers keep their own colours
+    CHECK(s.layer_count == 3 && sim_symbol_layer_level(&s, 1) == 1 && sim_symbol_layer_level(&s, 2) == 2);
+    // The screen of a phone shows only in more than one colour, and has the third.
+    look("iphone", &s);
+    CHECK(s.layer_count == 2 && sim_symbol_layer_level(&s, 1) == 2);
+    CHECK(outline(&s, 1).elements > 0 && outline(&s, 0).elements == outline(&s, -1).elements);
+    look("cloud.sun.rain", &s);
+    CHECK(s.layer_count == 3 && outline(&s, 0).b < outline(&s, 2).b && outline(&s, 1).t < outline(&s, 0).t);
     look("star.circle", &s);
     CHECK(sim_symbol_layer_level(&s, 1) == 1);
     // A variable value turns parts on one by one. The body of the speaker stays, all of the Wi-Fi sign goes.

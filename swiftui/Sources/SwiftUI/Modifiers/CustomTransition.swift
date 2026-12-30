@@ -12,6 +12,13 @@ public protocol Transition {
     associatedtype Body: View
     typealias Content = PlaceholderContentView<Self>
     @ViewBuilder @MainActor @preconcurrency func body(content: Content, phase: TransitionPhase) -> Body
+    static var properties: TransitionProperties { get }
+}
+extension Transition { public static var properties: TransitionProperties { .init() } }
+/// What a transition says about itself. Nothing reads it here, because motion is never reduced.
+public struct TransitionProperties: Sendable {
+    public var hasMotion: Bool
+    public init(hasMotion: Bool = true) { self.hasMotion = hasMotion }
 }
 public struct PlaceholderContentView<Value>: View {
     let view: AnyView

@@ -30,6 +30,8 @@ typedef struct {
     uint8_t step;                     // which step of a variable value turns it on, from 1; 0 for what is always on
 } Part;
 #define ALL_ON 255
+#define PART_SCREEN 0x40              // only drawn when the layers have colours of their own
+#define PART_LAYER 0x3f
 #define PART_SIGN 0x80                // in `layer`: the holes are a sign, such as the plus of a badge
 
 enum { ENCLOSE_NONE = 0, ENCLOSE_CIRCLE, ENCLOSE_SQUARE, ENCLOSE_RECTANGLE, ENCLOSE_PORTRAIT, ENCLOSE_APP, ENCLOSE_FILLED = 8, FROM_FILE = 16 };
@@ -215,7 +217,7 @@ SimSymbolMatch sim_symbol_lookup(const char *name, double point_size, int32_t we
         const Part *parts = parts_of(glyph);
         symbol.layer_count = 1;
         for (int i = 0; i < glyph->part_count; i++) {
-            int layer = parts[i].layer & ~PART_SIGN;
+            int layer = parts[i].layer & PART_LAYER;
             if (layer >= symbol.layer_count) symbol.layer_count = layer + 1;
             if (parts[i].step > symbol.variable_steps) symbol.variable_steps = parts[i].step;
         }
@@ -317,7 +319,7 @@ void sim_symbol_set_value(SimSymbol *symbol, double value) {
 }
 
 int32_t sim_symbol_layer_level(const SimSymbol *symbol, int32_t layer) {
-    return layer == 1 && symbol->impl.third ? 2 : layer < 0 ? 0 : layer;
+    return layer == 1 && symbol->layer_count == 2 && symbol->impl.third ? 2 : layer < 0 ? 0 : layer;
 }
 
 // The first and last verb of the widest contour among verbs[start..<end]: the outside of a badge.
@@ -360,7 +362,7 @@ static void visit(const SimSymbol *symbol, int32_t layer, bool off, SimSymbolVis
             shown = shown && (parts[p].layer & PART_SIGN);
             if (shown) find_outside(values, verbs, start, end, &from, &to);
         } else {
-            shown = shown && (layer < 0 || layer == (parts[p].layer & ~PART_SIGN));
+            shown = shown && (layer < 0 ? !(parts[p].layer & PART_SCREEN) : layer == (parts[p].layer & PART_LAYER));
         }
         for (int i = start; i < end; values += kCounts[verbs[i++]]) {
             if (!shown || (i >= from && i <= to)) continue;

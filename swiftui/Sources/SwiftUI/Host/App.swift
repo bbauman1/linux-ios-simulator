@@ -65,7 +65,7 @@ extension Scene {
     public func onChange<V: Equatable>(of value: V, initial: Bool = false, _ action: @escaping () -> Void) -> some Scene { onChange(of: value, initial: initial) { _, _ in action() } }
     public func onChange<V: Equatable>(of value: V, perform action: @escaping (_ newValue: V) -> Void) -> some Scene { onChange(of: value) { _, new in action(new) } }
 }
-@MainActor private func windowView<S: Scene>(of scene: S) -> AnyView {
+@MainActor func windowView<S: Scene>(of scene: S) -> AnyView {
     (scene as? any WindowScene)?.rootView ?? windowView(of: scene.body)
 }
 
