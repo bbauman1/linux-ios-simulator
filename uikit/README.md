@@ -131,9 +131,9 @@ setting, before launch (`-UIPreferredContentSizeCategoryName UICTContentSizeCate
 (`SIMHostSetContentSizeCategory`). Lists stack side-by-side text at the accessibility sizes. Only the second accessibility size is
 compared with Apple; spacing at the other four is scaled from it, and iOS 27 is unmeasured.
 
-Also covered: pull to refresh, `UIPageViewController` (its page curl slides), "nothing here" pages (`UIContentUnavailableConfiguration`),
-bar appearances, `viewIsAppearing`, appearance flags and forwarding, and `registerForTraitChanges`. The sizes of the first three are from
-memory of iOS, not measured.
+Also covered: search results pages, scope buttons and a search field that folds away, pull to refresh, `UIPageViewController` (its page curl slides), "nothing here" pages (`UIContentUnavailableConfiguration`),
+bar appearances, `viewIsAppearing`, appearance flags and forwarding, and `registerForTraitChanges`. The sizes of the search, refresh,
+page control and "nothing here" parts are from memory of iOS, not measured.
 
 ## Not yet
 

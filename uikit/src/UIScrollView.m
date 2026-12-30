@@ -149,7 +149,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGPoint lo = self.simMin;
   CGPoint hi = CGPointMake(MAX(lo.x, _contentSize.width + i.right - v.width), MAX(lo.y, _contentSize.height + i.bottom - v.height));
   // Content that ends while a large title is folding away can still fold it all the way.
-  CGFloat large = [_simBarOwner simLargeHeight], closed = i.top + _simTopSlack - large;
+  CGFloat large = [_simBarOwner simLargeHeight] + [_simBarOwner simSearchFold], closed = i.top + _simTopSlack - large;
   if (large > 0 && hi.y > lo.y && hi.y < -closed) hi.y = -closed;
   return hi;
 }
@@ -264,9 +264,12 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGPoint natural = CGPointMake(to[0], to[1]), target = natural;
   if ([d respondsToSelector:@selector(scrollViewWillEndDragging:withVelocity:targetContentOffset:)])
     [d scrollViewWillEndDragging:self withVelocity:CGPointMake(v[0] / 1000, v[1] / 1000) targetContentOffset:&target];
-  // A large title ends up fully open or fully closed.
-  CGFloat large = [_simBarOwner simLargeHeight], closed = self.adjustedContentInset.top + _simTopSlack - large;
-  if (large > 0 && target.y > -closed - large && target.y < -closed && hi.y >= -closed - 1e-6) target.y = target.y < -closed - large / 2 ? -closed - large : -closed;
+  // A large title, and a search field that folds, end up fully open or fully closed.
+  CGFloat title = [_simBarOwner simLargeHeight], large = title + [_simBarOwner simSearchFold], closed = self.adjustedContentInset.top + _simTopSlack - large;
+  if (large > 0 && target.y > -closed - large && target.y < -closed && hi.y >= -closed - 1e-6) {
+    CGFloat open = -closed - target.y, from = open > title ? title : 0, to = open > title ? large : title;
+    target.y = -closed - (open > (from + to) / 2 ? to : from);
+  }
   double tt[2] = {target.x, target.y}, now = SIMNow();
   BOOL moving = NO;
   for (int i = 0; i < 2; i++) {

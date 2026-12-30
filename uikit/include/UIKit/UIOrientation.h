@@ -27,6 +27,8 @@ typedef NS_ENUM(NSInteger, UIBarStyle) { UIBarStyleDefault = 0, UIBarStyleBlack 
 @interface UIViewController (UIOrientation)
 @property(nonatomic, readonly) BOOL shouldAutorotate;
 @property(nonatomic, readonly) UIInterfaceOrientationMask supportedInterfaceOrientations;
+/// The way before iOS 6. Never asked.
+- (BOOL)shouldAutorotateToInterfaceOrientation:(UIInterfaceOrientation)toInterfaceOrientation;
 @property(nonatomic, readonly) UIInterfaceOrientation preferredInterfaceOrientationForPresentation, interfaceOrientation;
 - (void)willRotateToInterfaceOrientation:(UIInterfaceOrientation)toInterfaceOrientation duration:(NSTimeInterval)duration;
 - (void)willAnimateRotationToInterfaceOrientation:(UIInterfaceOrientation)toInterfaceOrientation duration:(NSTimeInterval)duration;
