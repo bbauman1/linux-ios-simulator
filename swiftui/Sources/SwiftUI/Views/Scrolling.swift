@@ -360,10 +360,6 @@ extension View {
             .transformEnvironment(\.verticalScrollIndicatorVisibility) { if axes.contains(.vertical) { $0 = visibility } }
     }
     // Indicators aren't drawn, so there is nothing to flash.
-    /// The index at the side of a list isn't drawn.
-    nonisolated public func sectionIndexLabel(_ label: Text?) -> some View { self }
-    @_disfavoredOverload nonisolated public func sectionIndexLabel(_ label: String?) -> some View { self }
-    nonisolated public func listSectionIndexVisibility(_ visibility: Visibility) -> some View { self }
     nonisolated public func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?, for placement: ContentMarginPlacement = .automatic) -> some View {
         environment(\.scrollMargins, placement == .scrollIndicators ? EdgeInsets() : EdgeInsets(edges, length ?? 0))
     }
@@ -401,7 +397,7 @@ extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollM
 
 // MARK: - List
 
-struct ListTraits { var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var indexLabel: Text?; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped, sidebar }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct ListRowSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
@@ -469,6 +465,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.editMode) private var editMode
     @Environment(\.splitColumn) private var column
     @Environment(\.hidesScrollBackground) private var isBare
+    @State private var starts = ScrollPlaces()
     @Environment(\.listStyle) private var style
     @Environment(\.titleCollapse) private var title
     @Environment(\.hasSmallTitles) private var hasSmallTitles
@@ -486,7 +483,9 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.horizontalSizeClass) private var sizeClass
     private var isRegular: Bool { isWide && sizeClass == .regular }
     private var isOnPanel: Bool { isInInspector || isWide && sheetFloat == 1 }
-    private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = [] }
+    private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = []
+        var indexLabel: Text? { (rows.first ?? headers.first ?? footers.first)?.traits.list.indexLabel }
+    }
     private static func groups(_ children: [ChildView]) -> [Group] {
         var result: [Group] = []
         for child in children {
@@ -530,6 +529,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                     } else {
                         Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? spacing ?? 35 + 1 / 3 : spacing.map { max($0 - 17, 0) } ?? 17 + 2 / 3)
                     }
+                    if group.indexLabel != nil { SectionStart(group: group.id, places: starts) }
                     if isSidebar {
                         ForEach(group.headers) { $0.frame(maxWidth: .infinity, alignment: .leading).padding(EdgeInsets(top: isFirst ? 11.75 : usesGlass ? 21.75 : 22.25, leading: edge, bottom: 11.75, trailing: edge)) }
                     } else if isPlain { ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1) } else {
@@ -545,8 +545,10 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                     if let bottom = margins[.bottom], bottom > 0, isPlain || group.id == groups.last?.id { Color.clear.frame(height: bottom) }
                 }
             }
+            .preference(key: SectionIndexKey.self, value: groups.compactMap { group in group.indexLabel.map { SectionIndexEntry(group: group.id, label: $0) } })
             .padding(EdgeInsets(top: isSidebar || !hasBar && groups.first?.headers.isEmpty == false ? 0 : top, leading: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0, bottom: isPlain || endsLow ? 0 : 20, trailing: isInset ? side : isSidebar ? 16 : isMiddle ? 8 : 0))
         })
+        .modifier(SectionIndexModifier(places: starts))
         .environment(\.isOnPanel, isOnPanel)
         // Without a size of its own, so that a popover goes by the size that the app gives it.
         .frame(idealHeight: isWide ? 10 : nil).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
