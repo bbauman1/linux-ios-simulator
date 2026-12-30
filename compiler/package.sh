@@ -63,7 +63,10 @@ chmod +x "$P"/bin/* "$P/setup.sh"
 mkdir -p "$P/overlay/lib"; cp -r "$ESSENTIALS/essentials" "$P/overlay/"
 for l in FoundationEssentials FoundationInternationalization Dispatch; do cp "$ESSENTIALS/lib/libswift$l.so" "$P/overlay/lib/"; done
 cp "$ESSENTIALS/lib/lib_FoundationICU.so" "$P/overlay/lib/"
-SWIFTC=$P/bin/swiftc GNUSTEP_PREFIX=$P/gnustep "$here/overlay/build.sh" "$P/overlay"
+ICU_INCLUDE=$S/lib/swift SWIFTC=$P/bin/swiftc GNUSTEP_PREFIX=$P/gnustep "$here/overlay/build.sh" "$P/overlay"
+mapfile -t F < "$P/overlay/flags"
+find "$here/../swiftui/Sources/Combine" -name '*.swift' -print0 | xargs -0 "$P/bin/swiftc" "${F[@]}" -O -parse-as-library -emit-library -emit-module \
+  -module-name Combine -module-link-name swiftCombine -emit-module-path "$P/overlay/include/Combine.swiftmodule" -o "$P/overlay/lib/libswiftCombine.so"
 rp '$ORIGIN:$ORIGIN/../../gnustep/lib:$ORIGIN/../../usr/lib/swift/linux' "$P"/overlay/lib/*.so
 rm "$P/overlay/flags"
 # A library with a missing symbol builds without complaint and then breaks every app that loads it.
@@ -75,7 +78,7 @@ for x in GNUstep-base:$SOURCES/gnustep-src/libs-base/COPYING.LIB GNUstep-corebas
   BlocksRuntime:$SOURCES/swift-projects/swift-corelibs-blocksruntime/LICENSE swift-syntax:$SOURCES/swift-projects/swift-syntax/LICENSE.txt \
   swift-collections:$SOURCES/swift-projects/swift-collections/LICENSE.txt \
   swift-foundation:$SOURCES/swift-projects/swift-foundation/LICENSE.md; do cp "${x#*:}" "$P/licenses/LICENSE-${x%%:*}.txt"; done
-cp "$here"/../licenses/{swift-foundation-icu,icu}.txt "$P/licenses/"
+cp "$here"/../licenses/{swift-foundation-icu,icu,opencombine}.txt "$P/licenses/"
 cp "$here/package-readme.md" "$P/README.md"; cp "$here"/patches/LICENSE* "$P/licenses/"
 git -C "$here" rev-parse HEAD > "$P/VERSION"
 mkdir -p "$(dirname "$out")"

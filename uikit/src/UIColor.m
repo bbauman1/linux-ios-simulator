@@ -48,6 +48,7 @@ static void P3ToSRGB(double *p) {
 @implementation UIColor {
   CGColorRef _c;
   UIColor * (^_provider)(UITraitCollection *);
+  UIImage *_pattern;
   UIColor *_resolved[6];  // last result for each style and level, which also keeps its CGColor alive
 }
 - (instancetype)initWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a {
@@ -56,6 +57,24 @@ static void P3ToSRGB(double *p) {
 }
 - (instancetype)initWithWhite:(CGFloat)w alpha:(CGFloat)a { return [self initWithRed:w green:w blue:w alpha:a]; }
 - (instancetype)initWithDynamicProvider:(UIColor * (^)(UITraitCollection *))p { if ((self = [super init])) _provider = [p copy]; return self; }
+- (instancetype)initWithCGColor:(CGColorRef)c {
+  const CGFloat *k = CGColorGetComponents(c);
+  return k ? [self initWithRed:k[0] green:k[1] blue:k[2] alpha:k[3]] : [self initWithWhite:0 alpha:0];
+}
++ (UIColor *)colorWithPatternImage:(UIImage *)i { return [[self alloc] initWithPatternImage:i]; }
+- (instancetype)initWithPatternImage:(UIImage *)i {
+  // Drawn into one pixel, the image gives its average.
+  unsigned char p[4] = {0, 0, 0, 0};
+  CGColorSpaceRef s = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(p, 1, 1, 8, 4, s, kCGImageAlphaPremultipliedLast);
+  if (c && i.CGImage) CGContextDrawImage(c, CGRectMake(0, 0, 1, 1), i.CGImage);
+  CGContextRelease(c);
+  CGColorSpaceRelease(s);
+  CGFloat a = p[3] / 255.0;
+  if ((self = [self initWithRed:a > 0 ? p[0] / 255.0 / a : 0 green:a > 0 ? p[1] / 255.0 / a : 0 blue:a > 0 ? p[2] / 255.0 / a : 0 alpha:a])) _pattern = i;
+  return self;
+}
+- (UIImage *)simPattern { return _pattern; }
 - (void)dealloc { CGColorRelease(_c); }
 - (id)copyWithZone:(NSZone *)zone { return self; }
 - (UIColor *)resolvedColorWithTraitCollection:(UITraitCollection *)t {
@@ -70,7 +89,7 @@ static void P3ToSRGB(double *p) {
   if (o == self) return YES;
   if (![o isKindOfClass:[UIColor class]]) return NO;
   UIColor *c = o;
-  return !_provider && !c->_provider && CGColorEqualToColor(_c, c->_c);
+  return !_provider && !c->_provider && _pattern == c->_pattern && CGColorEqualToColor(_c, c->_c);
 }
 - (NSUInteger)hash {
   if (_provider) return (NSUInteger)(__bridge void *)self >> 4;

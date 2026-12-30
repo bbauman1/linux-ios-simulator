@@ -320,6 +320,9 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 - (void)move:(CGRect)targetInWindow;
 - (void)close;
 @end
+@interface UIColor ()
+@property(nonatomic, readonly) UIImage *simPattern;
+@end
 extern UIColor *SIMSelectionColor(UIView *view);
 /// Selection handles, holding to place the caret, and the edit menu of a text field or text view.
 @interface SIMTextSelection : NSObject
@@ -350,6 +353,11 @@ extern UIWindow *SIMKeyboardWindow(void);
 @property(nonatomic) NSRange simRange;
 @end
 UITextPosition *SIMPosition(NSInteger i);
+@interface SIMSelectionRect : UITextSelectionRect
+@property(nonatomic) CGRect rect;
+@property(nonatomic) BOOL containsStart, containsEnd;
+@end
+NSArray *SIMSelectionRects(NSArray<NSValue *> *rects);
 UITextRange *SIMTextRange(NSRange r);
 @interface NSTextContainer ()
 @property(nonatomic, weak) NSLayoutManager *layoutManager;

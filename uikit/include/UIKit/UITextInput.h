@@ -5,6 +5,16 @@ NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, UITextAutocapitalizationType) { UITextAutocapitalizationTypeNone, UITextAutocapitalizationTypeWords, UITextAutocapitalizationTypeSentences, UITextAutocapitalizationTypeAllCharacters };
 typedef NS_ENUM(NSInteger, UITextAutocorrectionType) { UITextAutocorrectionTypeDefault, UITextAutocorrectionTypeNo, UITextAutocorrectionTypeYes };
 typedef NS_ENUM(NSInteger, UITextSpellCheckingType) { UITextSpellCheckingTypeDefault, UITextSpellCheckingTypeNo, UITextSpellCheckingTypeYes };
+typedef NS_ENUM(NSInteger, UITextSmartQuotesType) { UITextSmartQuotesTypeDefault, UITextSmartQuotesTypeNo, UITextSmartQuotesTypeYes };
+typedef NS_ENUM(NSInteger, UITextSmartDashesType) { UITextSmartDashesTypeDefault, UITextSmartDashesTypeNo, UITextSmartDashesTypeYes };
+typedef NS_ENUM(NSInteger, UITextSmartInsertDeleteType) { UITextSmartInsertDeleteTypeDefault, UITextSmartInsertDeleteTypeNo, UITextSmartInsertDeleteTypeYes };
+typedef NS_ENUM(NSInteger, UITextStorageDirection) { UITextStorageDirectionForward, UITextStorageDirectionBackward };
+typedef NS_ENUM(NSInteger, UITextLayoutDirection) { UITextLayoutDirectionRight = 2, UITextLayoutDirectionLeft, UITextLayoutDirectionUp, UITextLayoutDirectionDown };
+/// A UITextStorageDirection or a UITextLayoutDirection.
+typedef NSInteger UITextDirection;
+typedef NS_ENUM(NSInteger, UITextGranularity) {
+  UITextGranularityCharacter, UITextGranularityWord, UITextGranularitySentence, UITextGranularityParagraph, UITextGranularityLine, UITextGranularityDocument,
+};
 typedef NS_ENUM(NSInteger, UIKeyboardType) {
   UIKeyboardTypeDefault, UIKeyboardTypeASCIICapable, UIKeyboardTypeNumbersAndPunctuation, UIKeyboardTypeURL, UIKeyboardTypeNumberPad, UIKeyboardTypePhonePad,
   UIKeyboardTypeNamePhonePad, UIKeyboardTypeEmailAddress, UIKeyboardTypeDecimalPad, UIKeyboardTypeTwitter, UIKeyboardTypeWebSearch, UIKeyboardTypeASCIICapableNumberPad,
@@ -15,11 +25,16 @@ typedef NS_ENUM(NSInteger, UIReturnKeyType) {
   UIReturnKeyYahoo, UIReturnKeyDone, UIReturnKeyEmergencyCall, UIReturnKeyContinue,
 };
 typedef NSString *UITextContentType NS_TYPED_ENUM;
+@class UIResponder;
 @protocol UITextInputTraits <NSObject>
 @optional
 @property(nonatomic) UITextAutocapitalizationType autocapitalizationType;
 @property(nonatomic) UITextAutocorrectionType autocorrectionType;
 @property(nonatomic) UITextSpellCheckingType spellCheckingType;
+/// The smart types are kept but do nothing: typed text is never changed.
+@property(nonatomic) UITextSmartQuotesType smartQuotesType;
+@property(nonatomic) UITextSmartDashesType smartDashesType;
+@property(nonatomic) UITextSmartInsertDeleteType smartInsertDeleteType;
 @property(nonatomic) UIKeyboardType keyboardType;
 @property(nonatomic) UIKeyboardAppearance keyboardAppearance;
 @property(nonatomic) UIReturnKeyType returnKeyType;
@@ -38,6 +53,30 @@ typedef NSString *UITextContentType NS_TYPED_ENUM;
 @property(nonatomic, readonly, getter=isEmpty) BOOL empty;
 @property(nonatomic, readonly) UITextPosition *start, *end;
 @end
+/// One rectangle of selected text. Subclasses override all of it.
+@interface UITextSelectionRect : NSObject
+@property(nonatomic, readonly) CGRect rect;
+@property(nonatomic, readonly) NSWritingDirection writingDirection;
+@property(nonatomic, readonly) BOOL containsStart, containsEnd, isVertical;
+@end
+@protocol UITextInput;
+/// Kept, but not told of changes: no input method listens here.
+@protocol UITextInputDelegate <NSObject>
+- (void)selectionWillChange:(nullable id<UITextInput>)textInput;
+- (void)selectionDidChange:(nullable id<UITextInput>)textInput;
+- (void)textWillChange:(nullable id<UITextInput>)textInput;
+- (void)textDidChange:(nullable id<UITextInput>)textInput;
+@end
+@protocol UITextInputTokenizer <NSObject>
+- (nullable UITextRange *)rangeEnclosingPosition:(UITextPosition *)position withGranularity:(UITextGranularity)granularity inDirection:(UITextDirection)direction;
+- (BOOL)isPosition:(UITextPosition *)position atBoundary:(UITextGranularity)granularity inDirection:(UITextDirection)direction;
+- (nullable UITextPosition *)positionFromPosition:(UITextPosition *)position toBoundary:(UITextGranularity)granularity inDirection:(UITextDirection)direction;
+- (BOOL)isPosition:(UITextPosition *)position withinTextUnit:(UITextGranularity)granularity inDirection:(UITextDirection)direction;
+@end
+/// Lines count as paragraphs.
+@interface UITextInputStringTokenizer : NSObject <UITextInputTokenizer>
+- (instancetype)initWithTextInput:(UIResponder<UITextInput> *)textInput;
+@end
 /// The part of Apple's protocol that apps call. No input method composes text here, so only the app itself marks text, and the marks aren't drawn.
 @protocol UITextInput <UIKeyInput>
 @property(nullable, nonatomic, copy) UITextRange *selectedTextRange;
@@ -55,6 +94,16 @@ typedef NSString *UITextContentType NS_TYPED_ENUM;
 - (CGRect)firstRectForRange:(UITextRange *)range;
 - (CGRect)caretRectForPosition:(UITextPosition *)position;
 - (nullable UITextPosition *)closestPositionToPoint:(CGPoint)point;
+- (nullable UITextPosition *)closestPositionToPoint:(CGPoint)point withinRange:(UITextRange *)range;
+- (nullable UITextRange *)characterRangeAtPoint:(CGPoint)point;
+- (NSArray<UITextSelectionRect *> *)selectionRectsForRange:(UITextRange *)range;
+- (nullable UITextPosition *)positionFromPosition:(UITextPosition *)position inDirection:(UITextLayoutDirection)direction offset:(NSInteger)offset;
+- (nullable UITextPosition *)positionWithinRange:(UITextRange *)range farthestInDirection:(UITextLayoutDirection)direction;
+- (nullable UITextRange *)characterRangeByExtendingPosition:(UITextPosition *)position inDirection:(UITextLayoutDirection)direction;
+- (NSWritingDirection)baseWritingDirectionForPosition:(UITextPosition *)position inDirection:(UITextStorageDirection)direction;
+- (void)setBaseWritingDirection:(NSWritingDirection)writingDirection forRange:(UITextRange *)range;
+@property(nullable, nonatomic, weak) id<UITextInputDelegate> inputDelegate;
+@property(nonatomic, readonly) id<UITextInputTokenizer> tokenizer;
 @end
 /// Editing actions. The host sends copy, cut, paste and selectAll as key names.
 @protocol UIResponderStandardEditActions <NSObject>
