@@ -18,3 +18,12 @@ extension WKNavigationDelegate {
   func webView(_ w: WKWebView, navigationAction a: WKNavigationAction, didBecome d: WKDownload) { webView?(w, navigationAction: a, didBecome: d) }
   func webView(_ w: WKWebView, navigationResponse r: WKNavigationResponse, didBecome d: WKDownload) { webView?(w, navigationResponse: r, didBecome: d) }
 }
+// Swift doesn't see the initializers that an Objective-C subclass inherits from a class in Swift. A protocol's reach any subclass.
+@_silgen_name("SIMMakeWebView") private func make(_ type: AnyClass, _ frame: UnsafePointer<CGRect>, _ settings: WKWebViewConfiguration) -> Unmanaged<AnyObject>
+@MainActor @preconcurrency public protocol _WKWebViewMaking {}  // any type, because such an initializer can only replace "self" when it isn't sure to be an object
+extension WKWebView: _WKWebViewMaking {}
+extension _WKWebViewMaking {
+  public init(frame: CGRect, configuration: WKWebViewConfiguration) {
+    self = withUnsafePointer(to: frame) { make(Self.self as! AnyClass, $0, configuration).takeRetainedValue() as! Self }
+  }
+}

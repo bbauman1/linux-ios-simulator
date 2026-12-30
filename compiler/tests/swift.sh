@@ -2,7 +2,7 @@
 # Runs the Swift tests: usage SWIFTC=path SWIFT_LIB=dir-with-libswiftCore tests/swift.sh OVERLAY_DIR
 # OVERLAY_DIR comes from overlay/build.sh.
 set -euo pipefail
-ov=$(realpath "$1"); cd "$(dirname "$0")"; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}; O=$(mktemp -d); trap 'rm -rf "$O"' EXIT
+ov=$(realpath "$1"); cd "$(dirname "$0")"; G=${GNUSTEP_PREFIX:-/opt/openswift/gnustep}; O=$(mktemp -d); trap 'rm -rf "$O" 2> /dev/null || { sleep 2; rm -rf "$O"; }' EXIT  # a browser can take a moment to stop writing
 mapfile -t F < "$ov/flags"; export LD_LIBRARY_PATH=$SWIFT_LIB${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}
 quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; }; }
 # Three at a time; the results are printed in order.
@@ -63,11 +63,15 @@ fi
 # OBJC_FRAMEWORKS: where objc-frameworks/ was built
 if [ -e "$ov/include/WebKit/WebKit.h" ] && [ -n "${UIKIT_LIB:-}" ] && [ -n "${OBJC_FRAMEWORKS:-}" ]; then
   echo "== Swift frameworks from Objective-C"
-  quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
+  C=(clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
     -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString -fmodules -fmodules-cache-path="$O/modules2" -Wno-nullability-completeness -include ../../objc-frameworks/include/SIMFoundation.h \
-    -I"$ov/include" -I"$ov/essentials" -I../../objc-frameworks/include -c objc_frameworks.m -o "$O/objc_frameworks.o"
+    -I"$ov/include" -I"$ov/essentials" -I../../objc-frameworks/include)
+  quiet "${C[@]}" -c objc_frameworks.m -o "$O/objc_frameworks.o"; quiet "${C[@]}" -c web/Reader.m -o "$O/Reader.o"
   libs=$UIKIT_LIB:$OBJC_FRAMEWORKS:${RENDERING:-}/lib:${SYMBOLS:-}/lib; mkdir -p "$O/home"
-  quiet "$SWIFTC" "${F[@]}" "$O/objc_frameworks.o" -L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lswiftUIKit -lswiftWebKit -lswiftCoreLocation -lswiftUserNotifications -lswiftImageIO -lswiftCoreSpotlight -lCoreFoundation \
-    -Xlinker --allow-shlib-undefined -o "$O/objc_frameworks"
+  L=(-L "$UIKIT_LIB" -L "$OBJC_FRAMEWORKS" -lUIKit -lswiftUIKit -lswiftWebKit -lswiftCoreLocation -lswiftUserNotifications -lswiftImageIO -lswiftCoreSpotlight -lCoreFoundation -lImageIO \
+    -Xlinker --allow-shlib-undefined)
+  quiet "$SWIFTC" "${F[@]}" "$O/objc_frameworks.o" "${L[@]}" -o "$O/objc_frameworks"
+  quiet "$SWIFTC" "${F[@]}" -I ../../objc-frameworks/include -import-objc-header web/Reader.h web/main.swift "$O/Reader.o" "${L[@]}" -o "$O/web"
   HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/objc_frameworks"
+  HOME=$O/home LD_LIBRARY_PATH=$libs:$LD_LIBRARY_PATH "$O/web"
 fi

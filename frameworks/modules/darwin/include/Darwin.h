@@ -178,7 +178,10 @@ int _NSGetExecutablePath(char *buffer, uint32_t *size);
 const char *getprogname(void);
 int pthread_main_np(void);
 mach_port_t pthread_mach_thread_np(pthread_t thread);   // 0 for any thread but the calling one
+#ifndef SIM_THREADID  // the compiler for Objective-C has it with pthread_t, for C
+#define SIM_THREADID
 int pthread_threadid_np(const void *thread, uint64_t *identifier);
+#endif
 
 // MARK: Strings
 char *strnstr(const char *text, const char *part, size_t length);

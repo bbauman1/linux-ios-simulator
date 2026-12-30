@@ -5,7 +5,8 @@
 #include <stdint.h>
 #include <sys/syscall.h>
 #include <unistd.h>
-#ifndef __swift__  // the Darwin module has them for Swift
+#if !defined(__swift__) && !defined(SIM_THREADID)  // the Darwin module has it for Swift
+#define SIM_THREADID
 /// The number of a thread. Linux only tells it for the current one.
 static inline int pthread_threadid_np(pthread_t thread, uint64_t *number) {
   if (!number) return EINVAL;
