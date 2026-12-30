@@ -1,5 +1,6 @@
 // SwiftUI's shader effects, with shaders compiled by objc-frameworks/metal/metalc.
 #include "internal.h"
+#include "frame.h"
 #include "../../objc-frameworks/metal/include/tapsim_shader.h"
 
 #include "include/core/SkBitmap.h"
@@ -18,7 +19,6 @@
 #include <functional>
 #include <map>
 #include <mutex>
-#include <thread>
 
 namespace {
 using Library = std::map<std::string, const TMFunction *>;
@@ -77,12 +77,10 @@ SR_CLONES bool bytes(uint32_t *__restrict to, const float *__restrict from, int 
     return over;
 }
 
+// Small bands, so that a core that is busy with something else doesn't hold up the rest.
 void in_bands(int height, int width, const std::function<void(int, int)> &run) {
-    const int most = std::clamp((int)std::thread::hardware_concurrency(), 1, 8), n = std::min({most, height, 1 + width * height / 20000});
-    std::vector<std::thread> threads;
-    for (int i = 1; i < n; i++) threads.emplace_back(run, height * i / n, height * (i + 1) / n);
-    run(0, height / n);
-    for (auto &t : threads) t.join();
+    const int rows = std::clamp(20000 / std::max(width, 1), 8, 64);
+    in_parallel((height + rows - 1) / rows, [&](int i) { run(i * rows, std::min(height, (i + 1) * rows)); });
 }
 }  // namespace
 
