@@ -48,6 +48,9 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 - (void)simToggleAt:(NSIndexPath *)path;  // opens or closes a branch
 @end
 @interface UICollectionViewListCell ()
+- (void)simEditingChanged;
+@end
+@interface UICollectionViewListCell ()
 - (void)simShowLevel:(NSInteger)level open:(BOOL)open;
 @property(nonatomic, readonly) BOOL simTapToggles;
 - (void)simToggle;
@@ -55,6 +58,7 @@ typedef struct { BOOL on, first, last, separator, topSeparator, header, footer; 
 @interface UICollectionView ()
 - (void)simCell:(UICollectionViewCell *)cell touch:(UITouchPhase)phase;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
+- (void)simOpenActionsOf:(UIView *)cell;
 /// The item shown at a place, which differs while one is dragged.
 - (NSIndexPath *)simItemAt:(NSIndexPath *)place;
 - (CGFloat)simSidewaysOffset:(NSInteger)section;

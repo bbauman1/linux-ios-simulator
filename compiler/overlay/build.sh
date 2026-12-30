@@ -12,7 +12,7 @@ cp "$here"/include/*.h "$here"/include/module.modulemap "$out/include/"
 mapfile -t F < "$out/flags"
 build() { # module sources...
   local m=$1; shift
-  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} -O -parse-as-library -emit-library -emit-module -module-name "$m" \
+  "$SWIFTC" "${F[@]}" ${EXTRA_FLAGS:-} -O -parse-as-library -emit-library -emit-module -module-name "$m" -Xfrontend -disable-autolink-library -Xfrontend os \
     -module-link-name "swift$m" -emit-module-path "$out/include/$m.swiftmodule" \
     -o "$out/lib/libswift$m.so" "$@"
 }
@@ -22,7 +22,7 @@ mkdir -p "$out/include/os"; cp "$os"/include/os/* "$out/include/os/"
 clang -O2 -fPIC -I "$os/include" -c "$os/Sources/lock.c" -o "$out/lock.o"
 # Plurals, lists and relative dates, from the ICU that FoundationInternationalization brings.
 L=$here/../../frameworks/Sources/CLocalized
-clang -O2 -fPIC -fvisibility=hidden -I "${ICU_INCLUDE:-$(dirname "$SWIFTC")/../lib/swift}" -c "$L/localized.c" -o "$out/localized.o"
+clang -O2 -fPIC -fvisibility=hidden -DSIM_GNUSTEP_FOUNDATION -I "${ICU_INCLUDE:-$(dirname "$SWIFTC")/../lib/swift}" -c "$L/localized.c" -o "$out/localized.o"
 # Darwin sits in a folder of its own, because packages that also support Linux ask whether it exists. What it contains is in
 # SimDarwin, which Foundation brings along: "import Foundation" is enough for the C library on Apple's systems.
 D=$here/../../frameworks inc=$out/include/SimDarwin
@@ -39,7 +39,7 @@ sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules
 "$SWIFTC" "${F[@]}" -parse-as-library -import-underlying-module -module-name Darwin -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" -I "$out/darwin/include" "$out/tmp/Darwin.swift"
 build ObjectiveC "$here/ObjectiveC.swift"
 build CoreFoundation "$here"/CoreFoundation/*.swift
-build Foundation -enable-bare-slash-regex -Xfrontend -disable-autolink-library -Xfrontend os "$here"/Foundation/{,corelibs/}*.swift \
+build Foundation -enable-bare-slash-regex "$here"/Foundation/{,corelibs/}*.swift \
   "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
 SWIFTC=$(realpath "$out/swiftc-os") "$os/build.sh" "$out/include"

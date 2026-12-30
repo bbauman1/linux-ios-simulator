@@ -27,6 +27,19 @@ import UniformTypeIdentifiers
         drag(host, middle(host, "Bob"), middle(host, "Dee"), rest: 0.05)
         #expect(host.labels.filter { $0.count == 3 } == ["Bob", "Cid", "Ann", "Dee"])
     }
+    private struct Both: View {
+        @State var names = ["Ann", "Bob", "Cid"]
+        let inserted: () -> Void
+        var body: some View {
+            List { ForEach(names, id: \.self) { name in Text(name).onDrag { NSItemProvider(object: name) } }.onInsert(of: [.text]) { _, _ in inserted() }.onMove { names.move(fromOffsets: $0, toOffset: $1) } }
+        }
+    }
+    @Test func rowsWithTheirOwnItemsStillMove() {
+        var inserted = 0
+        let host = phone(Both { inserted += 1 }), end = middle(host, "Cid")
+        drag(host, middle(host, "Ann"), CGPoint(x: end.x, y: end.y + 12))
+        #expect(host.labels.filter { $0.count == 3 } == ["Bob", "Cid", "Ann"] && inserted == 0)
+    }
     private final class Log { var events: [String] = [] }
     private struct Delegate: DropDelegate {
         let log: Log

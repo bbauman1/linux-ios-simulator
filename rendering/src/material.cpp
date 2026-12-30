@@ -191,7 +191,8 @@ private:
         const Box b = box(ctx.mapping());
         const SkIRect r(b);
         if (r.isEmpty()) return {};
-        auto [image, at] = this->getChildOutput(0, ctx.withNewDesiredOutput(b)).imageAndOffset(ctx);
+        const skif::Context whole = ctx.withNewDesiredOutput(b);  // what is asked for also crops the picture
+        auto [image, at] = this->getChildOutput(0, whole).imageAndOffset(whole);
         SkBitmap in, out;
         SkIPoint origin = {0, 0};
         if (image) {

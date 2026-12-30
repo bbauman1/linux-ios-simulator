@@ -19,7 +19,7 @@ public struct Text: View, Equatable, Sendable {
     }
     indirect enum Storage: Equatable, Sendable {
         case verbatim(String), localized(LocalizedStringKey, table: String?, bundle: Bundle?), concat(Text, Text)
-        case attributed(AttributedString)
+        case attributed(AttributedString), image(Image)
         case date(Date, DateStyle)
     }
     public enum DateStyle: Hashable, Sendable { case time, date, relative, offset, timer }
@@ -27,6 +27,7 @@ public struct Text: View, Equatable, Sendable {
     var modifiers: [Modifier] = []
 
     nonisolated init(storage: Storage) { self.storage = storage }
+    nonisolated public init(_ image: Image) { storage = .image(image) }
     nonisolated public init(verbatim content: String) { storage = .verbatim(content) }
     @_disfavoredOverload
     nonisolated public init<S: StringProtocol>(_ content: S) { storage = .verbatim(String(content)) }
@@ -65,6 +66,10 @@ public struct Text: View, Equatable, Sendable {
             }
         case .attributed(let string): return string.runs.map { run(String(string[$0.range].characters), env, all + Self.modifiers($0.attributes, env)) }
         case .verbatim(let string): return [run(string, env, all)]
+        case .image(let image):
+            var run = run("\u{FFFC}", env, all)
+            run.image = image.inline(run.font, run.paint, env)
+            return [run]
         case .date(let date, let style): return [run(Self.format(date, style, env), env, all)]
         }
     }
@@ -111,7 +116,7 @@ public struct Text: View, Equatable, Sendable {
         return formatter.string(from: date)
     }
     func resolve(in env: EnvironmentValues) -> ResolvedText {
-        let runs = runs(env, outer: env.textModifiers).filter { !$0.string.isEmpty }, emptyFont = (env.font ?? .body).resolve(in: env)
+        let runs = runs(env, outer: env.textModifiers).filter { !$0.string.isEmpty && ($0.string != "\u{FFFC}" || $0.image != nil) }, emptyFont = (env.font ?? .body).resolve(in: env)
         let largest = runs.map(\.font).max { $0.size < $1.size } ?? emptyFont
         var text = ResolvedText(runs: runs, emptyFont: emptyFont,
                      alignment: env.multilineTextAlignment, truncation: env.truncationMode, lineLimit: env.lineLimit,
@@ -225,7 +230,14 @@ extension View {
         public var string: String, font: ResolvedFont, paint: Paint
         public var underline = false, strikethrough = false
         public var kerning: CGFloat = 0, baselineOffset: CGFloat = 0
+        /// Drawn instead of the string, which is then one character that stands for it.
+        public var image: InlineImage?
         public init(string: String, font: ResolvedFont, paint: Paint) { (self.string, self.font, self.paint) = (string, font, paint) }
+    }
+    public struct InlineImage: Hashable, Sendable {
+        public var source: ImageSource, drawing: ImageDrawing
+        /// Baseline is measured up from the bottom edge.
+        public var size: CGSize, baseline: CGFloat
     }
     public var runs: [Run]
     /// Sets the line height when there are no runs.
@@ -241,6 +253,8 @@ extension View {
     /// Keeps a single word from ending up alone on the last line, as alerts do.
     public var avoidsOrphans = false
     public var string: String { runs.map(\.string).joined() }
+    /// Without the characters that stand for images.
+    public var spoken: String { runs.contains { $0.image != nil } ? runs.filter { $0.image == nil }.map(\.string).joined().trimmingCharacters(in: .whitespaces) : string }
 }
 @_spi(Host) public struct TextMetrics: Hashable, Sendable {
     public var size: CGSize, firstBaseline: CGFloat, lastBaseline: CGFloat

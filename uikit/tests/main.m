@@ -3456,6 +3456,105 @@ static void TestNamesAgain(NSString *dir) {
   CHECK(!a.superview && b.superview);
   FreshRoot();
 }
+#pragma mark Editing a list
+static void TestListEditing(NSString *dir) {
+  UIView *root = FreshRoot();
+  UICollectionLayoutListConfiguration *k = [[UICollectionLayoutListConfiguration alloc] initWithAppearance:UICollectionLayoutListAppearanceInsetGrouped];
+  __block NSInteger deleted = 0;
+  k.trailingSwipeActionsConfigurationProvider = ^UISwipeActionsConfiguration *(NSIndexPath *p) {
+    return [UISwipeActionsConfiguration configurationWithActions:@[ [UIContextualAction contextualActionWithStyle:UIContextualActionStyleDestructive title:@"Delete" handler:^(UIContextualAction *a, UIView *v, void (^done)(BOOL)) { deleted++; done(NO); }] ]];
+  };
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:root.bounds collectionViewLayout:[UICollectionViewCompositionalLayout layoutWithListConfiguration:k]];
+  [root addSubview:c];
+  UICollectionViewCellRegistration *r = [UICollectionViewCellRegistration registrationWithCellClass:[UICollectionViewListCell class] configurationHandler:^(UICollectionViewListCell *cell, NSIndexPath *p, NSString *name) {
+    UIListContentConfiguration *t = cell.defaultContentConfiguration; t.text = name; cell.contentConfiguration = t;
+    UICellAccessory *lead = p.section == 0 ? [UICellAccessoryDelete new] : [UICellAccessoryMultiselect new];
+    UICellAccessoryDisclosureIndicator *more = [UICellAccessoryDisclosureIndicator new]; more.displayedState = UICellAccessoryDisplayedStateWhenNotEditing;
+    cell.accessories = @[ lead, more, [UICellAccessoryDetail new], [UICellAccessoryReorder new] ];
+  }];
+  UICollectionViewDiffableDataSource<NSString *, NSString *> *d = [[UICollectionViewDiffableDataSource alloc] initWithCollectionView:c cellProvider:^(UICollectionView *v, NSIndexPath *p, NSString *name) { return [v dequeueConfiguredReusableCellWithRegistration:r forIndexPath:p item:name]; }];
+  c.dataSource = d;
+  NSDiffableDataSourceSnapshot *s = [NSDiffableDataSourceSnapshot new];
+  [s appendSectionsWithIdentifiers:@[ @"one", @"two" ]];
+  [s appendItemsWithIdentifiers:@[ @"Apple", @"Banana", @"Cherry" ] intoSectionWithIdentifier:@"one"];
+  [s appendItemsWithIdentifiers:@[ @"Date", @"Elder" ] intoSectionWithIdentifier:@"two"];
+  [d applySnapshot:s animatingDifferences:NO]; SIMHostAdvance(0.2);
+  UICollectionViewListCell *a = (id)[c cellForItemAtIndexPath:AT(0, 0)], *b = (id)[c cellForItemAtIndexPath:AT(1, 0)];
+  CGFloat x = a.contentView.frame.origin.x;
+  c.allowsMultipleSelectionDuringEditing = YES;
+  c.editing = YES; SIMHostAdvance(0.5);
+  NEAR(a.contentView.frame.origin.x, x + 38, 0.1);
+  SIMHostTap([[c cellForItemAtIndexPath:AT(1, 1)] convertPoint:CGPointMake(100, 20) toView:nil]); SIMHostAdvance(0.2);
+  CHECK([c.indexPathsForSelectedItems isEqual:@[ AT(1, 1) ]] && SIMHostFindElement(@"Selected") && SIMHostFindElement(@"Not selected"));
+  WriteOutput(dir, @"list-editing");
+  // The minus opens the swipe actions.
+  SIMHostTap([a convertPoint:CGPointMake(31, 22) toView:nil]); SIMHostAdvance(0.6);
+  CHECK(SIMHostFindElement(@"Delete"));
+  SIMHostTap(Center(@"Delete")); SIMHostAdvance(0.6);
+  CHECK(deleted == 1);
+  // Nothing moves until the app says that it may.
+#define GRIP(cell) ([cell convertPoint:CGPointMake(cell.bounds.size.width - 29, cell.bounds.size.height / 2) toView:nil])
+  void (^drag)(CGPoint, CGFloat) = ^(CGPoint q, CGFloat dy) {
+    SIMHostTouch(UITouchPhaseBegan, 1, q); SIMHostAdvance(0.05);
+    for (int i = 1; i <= 5; i++) { SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(q.x, q.y + dy * i / 5)); SIMHostAdvance(0.05); }
+    SIMHostAdvance(0.3);
+  };
+  void (^drop)(CGPoint, CGFloat) = ^(CGPoint q, CGFloat dy) { SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(q.x, q.y + dy)); SIMHostAdvance(0.6); };
+  CGPoint q = GRIP(a);
+  drag(q, 60); drop(q, 60);
+  CHECK([[d itemIdentifierForIndexPath:AT(0, 0)] isEqual:@"Apple"]);
+  UICollectionViewDiffableDataSourceReorderingHandlers *h = [UICollectionViewDiffableDataSourceReorderingHandlers new];
+  __block NSDiffableDataSourceTransaction *seen; __block NSInteger will = 0;
+  h.canReorderItemHandler = ^(NSString *i) { return (BOOL)![i isEqual:@"Banana"]; };
+  h.willReorderHandler = ^(NSDiffableDataSourceTransaction *t) { will++; };
+  h.didReorderHandler = ^(NSDiffableDataSourceTransaction *t) { seen = t; };
+  d.reorderingHandlers = h;
+  q = GRIP(b); drag(q, -44); drop(q, -44);
+  CHECK(will == 0);
+  q = GRIP(a); drag(q, 50);
+  WriteOutput(dir, @"list-moving");
+  drop(q, 50);
+  CHECK(will == 1 && seen && [[seen.finalSnapshot itemIdentifiersInSectionWithIdentifier:@"one"] isEqual:(@[ @"Banana", @"Apple", @"Cherry" ])] && seen.sectionTransactions.count == 1);
+  CHECK([c cellForItemAtIndexPath:AT(1, 0)] == a && [[seen.initialSnapshot itemIdentifiersInSectionWithIdentifier:@"one"][0] isEqual:@"Apple"]);
+  [d applySnapshot:seen.finalSnapshot animatingDifferences:YES]; SIMHostAdvance(0.5);
+  CHECK([c cellForItemAtIndexPath:AT(1, 0)] == a);
+  c.editing = NO; SIMHostAdvance(0.5);
+  NEAR(a.contentView.frame.origin.x, x, 0.1); CHECK(!SIMHostFindElement(@"Reorder"));
+  // Into the other section, and a folder with what is in it.
+  [d collectionView:c moveItemAtIndexPath:AT(2, 0) toIndexPath:AT(2, 1)]; SIMHostAdvance(0.1);
+  CHECK([[d.snapshot itemIdentifiersInSectionWithIdentifier:@"two"] isEqual:(@[ @"Date", @"Elder", @"Cherry" ])] && seen.sectionTransactions.count == 2);
+  NSDiffableDataSourceSectionSnapshot *tree = [NSDiffableDataSourceSectionSnapshot new];
+  [tree appendItems:@[ @"Folder", @"File" ]]; [tree appendItems:@[ @"Inside" ] intoParentItem:@"Folder"];
+  [d applySnapshot:tree toSection:@"one" animatingDifferences:NO];
+  [d collectionView:c moveItemAtIndexPath:AT(0, 0) toIndexPath:AT(1, 0)]; SIMHostAdvance(0.1);
+  tree = [d snapshotForSection:@"one"];
+  CHECK([tree.rootItems isEqual:(@[ @"File", @"Folder" ])] && [[tree parentOfChildItem:@"Inside"] isEqual:@"Folder"]);
+  [tree appendItems:@[ @"Next" ] intoParentItem:@"Folder"]; [tree expandItems:@[ @"Folder" ]]; [tree appendItems:@[ @"Last" ]];
+  [d applySnapshot:tree toSection:@"one" animatingDifferences:NO];
+  [d collectionView:c moveItemAtIndexPath:AT(2, 0) toIndexPath:AT(3, 0)]; SIMHostAdvance(0.1);
+  CHECK([[d snapshotForSection:@"one"].visibleItems isEqual:(@[ @"File", @"Folder", @"Next", @"Inside", @"Last" ])] && [[[d snapshotForSection:@"one"] parentOfChildItem:@"Inside"] isEqual:@"Folder"]);
+  FreshRoot();
+}
+// A 2 x 1 GIF: red, then see-through.
+static void TestImageFiles(void) {
+  const uint8_t gif[] = {'G','I','F','8','9','a', 2,0,1,0, 0x80,0,0, 255,0,0, 0,0,255, 0x21,0xF9,4,1,0,0,1,0, 0x2C,0,0,0,0,2,0,1,0,0, 2,2,0x44,0x0A,0, 0x3B};
+  UIImage *g = [UIImage imageWithData:[NSData dataWithBytes:gif length:sizeof gif] scale:1];
+  CHECK(g && g.size.width == 2 && PixelAt(g, 0, 0, 0) == 1 && PixelAt(g, 1, 0, 3) == 0);
+  // A photo that lies on its side.
+  UIGraphicsImageRendererFormat *one = [UIGraphicsImageRendererFormat new];
+  one.scale = 1;
+  UIImage *wide = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(32, 16) format:one] imageWithActions:^(UIGraphicsImageRendererContext *x) { [UIColor.blueColor setFill]; UIRectFill(CGRectMake(0, 0, 32, 16)); [UIColor.redColor setFill]; UIRectFill(CGRectMake(0, 0, 16, 16)); }];
+  NSMutableData *jpeg = [UIImageJPEGRepresentation(wide, 1) mutableCopy];
+  const uint8_t exif[] = {0xFF,0xE1, 0,34, 'E','x','i','f',0,0, 'M','M',0,42,0,0,0,8, 0,1, 1,0x12,0,3,0,0,0,1,0,6,0,0, 0,0,0,0};
+  [jpeg replaceBytesInRange:NSMakeRange(2, 0) withBytes:exif length:sizeof exif];
+  UIImage *p = [UIImage imageWithData:jpeg];
+  CHECK(p.imageOrientation == UIImageOrientationRight && p.size.width == 16 && p.size.height == 32 && CGImageGetWidth(p.CGImage) == 32);
+  CHECK(CGImageGetAlphaInfo(p.CGImage) == kCGImageAlphaNoneSkipLast && CGImageGetAlphaInfo(g.CGImage) == kCGImageAlphaPremultipliedLast);
+  UIImage *drawn = [[[UIGraphicsImageRenderer alloc] initWithSize:p.size format:one] imageWithActions:^(UIGraphicsImageRendererContext *x) { [p drawAtPoint:CGPointZero]; }];
+  CHECK(PixelAt(drawn, 8, 4, 0) > 0.9 && PixelAt(drawn, 8, 28, 2) > 0.9);
+  UIImage *again = [UIImage imageWithData:UIImagePNGRepresentation(p)];
+  CHECK(again.size.width == 16 && again.imageOrientation == UIImageOrientationUp && [p imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate].imageOrientation == UIImageOrientationRight);
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -3601,6 +3700,8 @@ int main(int argc, char **argv) {
         gWindow = UIApplication.sharedApplication.keyWindow ?: gWindow;
         if (!strcmp(argv[3], "tables")) TestTableMembers(dir);
         if (!strcmp(argv[3], "names")) TestNamesAgain(dir);
+        if (!strcmp(argv[3], "files")) TestImageFiles();
+        if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
         return gFailures != 0;
@@ -3617,6 +3718,7 @@ int main(int argc, char **argv) {
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
+    TestImageFiles(); TestListEditing(dir);
     TestTextInput(); TestMoreNames(dir);
       printf("%d checks, %d failed\n", gChecks, gFailures);
       return gFailures != 0;

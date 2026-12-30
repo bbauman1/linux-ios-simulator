@@ -35,7 +35,11 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 }
 
 @MainActor final class HostView: UIView, _SIMFrameClient, UIKeyInput {
-    private(set) var host: ViewHost!
+    /// Made when it is first needed. By then the view is usually in its place, so it knows the SwiftUI views around it.
+    private(set) lazy var host: ViewHost = makeHost()
+    private var isMade = false, root: AnyView
+    /// The environment around the UIKit view that this one is in, when that is itself inside SwiftUI.
+    private var surrounding: EnvironmentValues?
     let probe = SizeProbe()
     private let animator = Animator(), reference = HostReference()
     private var shown: RenderNode?
@@ -46,27 +50,63 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     var embedded: [String: UIView] = [:]
     var onIdealSize: ((CGSize) -> Void)?
 
+    /// The environment of the representable that is making or updating its view right now
+    static var current: EnvironmentValues?
+
     init(root: AnyView) {
+        self.root = root
+        surrounding = Self.current
         super.init(frame: .zero)
         isOpaque = false
         contentMode = .redraw
         reference.view = self
         isDark = traitCollection.userInterfaceStyle == .dark
-        var values = EnvironmentValues()
-        values._uiHost = reference
-        fill(&values)
-        _ = Shared.drawing(isDark: isDark)
-        host = ViewHost(size: .zero, textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
-                        symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
-        host.playsAnimatedValues = true
-        host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_KEYBOARD"] == "1"  // SwiftUI draws its own
         _simKeepKeyboardAway(self)
         _SIMFrames.add(self)
     }
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-    isolated deinit { host.close() }
+    isolated deinit { if isMade { host.close() } }
+    private func makeHost() -> ViewHost {
+        isMade = true
+        var values = surrounding ?? environmentAround() ?? EnvironmentValues()
+        values._uiHost = reference
+        fill(&values)
+        _ = Shared.drawing(isDark: isDark)
+        let host = ViewHost(size: .zero, textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
+                            symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
+        host.playsAnimatedValues = true
+        host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_KEYBOARD"] == "1"  // SwiftUI draws its own
+        return host
+    }
     private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root } }
-    func setRoot(_ root: AnyView) { host.setRootView(wrapped(root)); needsRender = true; setNeedsLayout() }
+    func setRoot(_ root: AnyView) {
+        self.root = root
+        if isMade { host.setRootView(wrapped(root)) }
+        needsRender = true
+        setNeedsLayout()
+    }
+
+    // MARK: SwiftUI around UIKit around SwiftUI
+
+    /// The environments of the views in `embedded`
+    var environments: [String: EnvironmentValues] = [:]
+    private func environmentAround() -> EnvironmentValues? {
+        var inner: UIView = self
+        while let outer = inner.superview {
+            if let host = outer as? HostView { return host.embedded.first { $0.value === inner }.flatMap { host.environments[$0.key] } }
+            inner = outer
+        }
+        return nil
+    }
+    /// Hands a changed environment to the SwiftUI views inside `view`.
+    static func pass(_ environment: EnvironmentValues, to view: UIView) {
+        if let inner = view as? HostView { inner.surround(with: environment) } else { for v in view.subviews { pass(environment, to: v) } }
+    }
+    private func surround(with environment: EnvironmentValues) {
+        surrounding = environment
+        guard isMade else { return }
+        host.updateEnvironment { $0 = environment; $0._uiHost = reference; fill(&$0) }
+    }
 
     // MARK: What the platform provides
 
@@ -91,12 +131,13 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     private func readTraits() {
         let dark = traitCollection.userInterfaceStyle == .dark
         if dark != isDark { isDark = dark; needsRender = true }
-        host.updateEnvironment(fill)
+        if isMade { host.updateEnvironment(fill) }
     }
     override func didMoveToWindow() { super.didMoveToWindow(); if window != nil { readTraits(); setNeedsLayout() } }
     override func safeAreaInsetsDidChange() { super.safeAreaInsetsDidChange(); setNeedsLayout() }
     override func layoutSubviews() {
         super.layoutSubviews()
+        guard isMade || window != nil else { return }
         let i = safeAreaInsets
         host.size = bounds.size
         host.safeAreaInsets = EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right)
@@ -106,7 +147,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     // MARK: Frames
 
     func _frame(at time: Double) {
-        guard !isRendering, bounds.width > 0 || sizesContent else { return }
+        guard !isRendering, bounds.width > 0 || sizesContent, isMade || window != nil else { return }
         isRendering = true
         defer { isRendering = false }
         host.advance(to: time)

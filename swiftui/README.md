@@ -142,7 +142,9 @@ portable tests pass here; the other one checks how a key path is printed.
 - Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
   instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.
 - Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links in text have the tint but do not open,
-  images in text show their description, and `backgroundColor` of attributed strings is not drawn.
+  and `backgroundColor` of attributed strings is not drawn.
+- The curves and color blending of `MeshGradient` follow Apple's description, but have not been compared with iOS.
+- Lists are not UIKit tables, so packages that look for a `UITableView` behind them, such as Introspect, find nothing.
 - Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.
