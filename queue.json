@@ -76,7 +76,9 @@
    "sha": "3ffabf94e11501a1a4683cbb457ac8135b770093",
    "title": "SwiftUI: long lists that scroll by themselves show their rows, and red badges",
    "body": "SwiftUI: small faults found by timing pages and by new captures from Apple's simulator.\n\n- `scrollTo` and scroll positions with an animation: over more than a page, a lazy stack or list showed an empty page while it moved, because only the start and the end were laid out. Now rows go by.\n- `badgeProminence(.increased)` shows a red badge in list rows. Numbers in badges are grouped (1,234), and a badge on a `NavigationLink` itself is after the arrow. Measured on iOS 18.0 and 27.2; the test page matches to within 0.7% of the pixels.\n- The first screen of a navigation stack without a title, buttons or search has no bar, so its content starts below the status bar.\n- Views no longer look for an animation in every update, only when their value changed.",
-   "since": 1798666719.6789458
+   "since": 1798666719.6789458,
+   "ok": "3ffabf94e11501a1a4683cbb457ac8135b770093",
+   "on": "d2b5c42935da5d28b2425e53871bc02618d2e45d"
   },
   {
    "pr": 1000029,
@@ -137,23 +139,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798667497.7990005,
-  "beat": 1798667497.7990005
+  "since": 1798667503.3020608,
+  "beat": 1798667503.3020608
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "1bef7f4e",
-   "kind": "check",
-   "prs": [
-    1000028
-   ],
-   "shas": [
-    "3ffabf94e11501a1a4683cbb457ac8135b770093"
-   ],
-   "since": 1798666727.0363636,
-   "beat": 1798667396.723637
-  },
   {
    "by": "ef38e824",
    "kind": "check",
