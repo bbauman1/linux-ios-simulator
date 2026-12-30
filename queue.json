@@ -8,9 +8,7 @@
    "since": 1798630657.0089865
   }
  ],
- "refused": {
-  "371": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
- },
+ "refused": {},
  "test": null,
  "limit": null
 }
