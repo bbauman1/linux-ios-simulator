@@ -69,6 +69,13 @@
    "sha": "7e74ec8fc97982ab8369bd273816ed71a887f14b",
    "title": "Give apps enough stack for deep views",
    "since": 1798639501.8141925
+  },
+  {
+   "pr": 423,
+   "branch": "uikit/core",
+   "sha": "9afcc5305d731191fedd44c1c4624309fa157867",
+   "title": "Margins after a view moves, layer hit tests and open menus in the dark",
+   "since": 1798639720.2859552
   }
  ],
  "refused": {},
