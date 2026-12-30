@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 struct ResourceCopy: Codable {
     var source: String
@@ -133,14 +134,21 @@ public enum ToolSteps {
                                       module: String = "", rewriter: [String] = []) throws {
         let paths = splitWords(readText(list) ?? "")
         var copies: [String: String] = [:]
-        for path in paths where !keepConditions {
-            guard let text = readText(path) else { continue }
+        // Each file by itself, so they are spread over the cores.
+        let made = Mutex<[Result<(String, String), Error>]>([])
+        DispatchQueue.concurrentPerform(iterations: keepConditions ? 0 : paths.count) { index in
+            let path = paths[index]
+            guard let text = readText(path) else { return }
             let conditions = rewritePlatformConditions(text)
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let networking = (separateNetworking ? qualifyNetworking(imports ?? text) : nil) ?? imports
-            guard let rewritten = (hasUIKit ? importUIKit(networking ?? text) : nil) ?? networking else { continue }
+            guard let rewritten = (hasUIKit ? importUIKit(networking ?? text) : nil) ?? networking else { return }
             let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-\(path.lastPathComponent)")
-            try Files.writeIfChanged(rewritten, to: copy)
+            let result = Result { try Files.writeIfChanged(rewritten, to: copy); return (path, copy) }
+            made.withLock { $0.append(result) }
+        }
+        for result in made.withLock({ $0 }) {
+            let (path, copy) = try result.get()
             copies[path] = copy
         }
         if !rewriter.isEmpty {
