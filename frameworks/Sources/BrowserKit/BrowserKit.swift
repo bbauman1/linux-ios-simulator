@@ -103,7 +103,7 @@ open class BEBrowserData: NSObject, @unchecked Sendable {
 public struct BEBrowserDataExchangeError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "BEBrowserDataExchangeErrorDomain" }
+  public static var errorDomain: String { "com.apple.BrowserKit.BrowserDataExchangeError" }
   public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var export: BEBrowserDataExchangeError.Code { .export }
@@ -119,4 +119,4 @@ open class BEBrowserContentFilter: NSObject, @unchecked Sendable {
   open func evaluateURL(_ a: URL, completionHandler: @escaping (Bool) -> Void) { completionHandler(false) }
   @discardableResult open func evaluateURL(_ a: URL) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in evaluateURL(a, completionHandler: { x in done.resume(returning: x) }) } }
 }
-public let BEBrowserDataExchangeErrorDomain: String = "BEBrowserDataExchangeErrorDomain"
+public let BEBrowserDataExchangeErrorDomain: String = "com.apple.BrowserKit.BrowserDataExchangeError"

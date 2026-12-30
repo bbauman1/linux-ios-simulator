@@ -3,28 +3,31 @@ import Foundation
 public enum CGColorSpaceModel: Int32, Sendable { case unknown = -1, monochrome, rgb, cmyk, lab, deviceN, indexed, pattern, XYZ }
 public enum CGColorRenderingIntent: Int32, Sendable { case defaultIntent, absoluteColorimetric, relativeColorimetric, perceptual, saturation }
 
-/// Gray, RGB and CMYK. Drawing happens in sRGB; of the wide spaces only Display P3 is converted, the others are treated as sRGB.
+/// Drawing happens in sRGB. Colors of other spaces are converted, see Spaces.swift; pictures are not.
 public final class CGColorSpace: Hashable, Sendable {
     public let model: CGColorSpaceModel
     let identifier: String
-    public var name: CFString? { identifier as NSString }
+    /// Set for spaces that were made from numbers or a profile, which have no name
+    let custom: SpaceDefinition?, icc: [UInt8]?
+    public var name: CFString? { identifier.isEmpty ? nil : identifier as NSString }
     public var numberOfComponents: Int { model == .pattern ? baseColorSpace?.numberOfComponents ?? 0 : model == .monochrome ? 1 : model == .cmyk ? 4 : 3 }
     public var isWideGamutRGB: Bool { identifier.contains("P3") || identifier.contains("2020") }
     public var supportsOutput: Bool { model != .pattern }
     /// The space of the colors that a pattern without its own colors is drawn in
     public let baseColorSpace: CGColorSpace?
     /// Pass nil for patterns with their own colors.
-    public init?(patternBaseSpace: CGColorSpace?) { identifier = "kCGColorSpacePattern"; model = .pattern; baseColorSpace = patternBaseSpace }
+    public init?(patternBaseSpace: CGColorSpace?) { identifier = "kCGColorSpacePattern"; model = .pattern; baseColorSpace = patternBaseSpace; custom = nil; icc = nil }
 
-    init(_ identifier: String, _ model: CGColorSpaceModel) { self.identifier = identifier; self.model = model; baseColorSpace = nil }
+    init(_ identifier: String, _ model: CGColorSpaceModel) { self.identifier = identifier; self.model = model; baseColorSpace = nil; custom = nil; icc = nil }
+    init(_ model: CGColorSpaceModel, _ custom: SpaceDefinition?, icc: [UInt8]? = nil) { identifier = ""; self.model = model; baseColorSpace = nil; self.custom = custom; self.icc = icc }
     public convenience init?(name: CFString) {
         let name = name as String
         guard name.hasPrefix("kCGColorSpace") else { return nil }
-        self.init(name, name.contains("Gray") ? .monochrome : name.contains("XYZ") ? .XYZ : name.contains("CMYK") ? .cmyk : .rgb)
+        self.init(name, name.contains("Gray") ? .monochrome : name.contains("XYZ") ? .XYZ : name.hasSuffix("Lab") ? .lab : name.contains("CMYK") ? .cmyk : .rgb)
     }
     /// Made once, because almost every color needs one of them.
     static let standard = CGColorSpace("kCGColorSpaceSRGB", .rgb), standardGray = CGColorSpace("kCGColorSpaceGenericGrayGamma2_2", .monochrome)
-    public static func == (a: CGColorSpace, b: CGColorSpace) -> Bool { a.identifier == b.identifier && a.baseColorSpace == b.baseColorSpace }
+    public static func == (a: CGColorSpace, b: CGColorSpace) -> Bool { a.identifier == b.identifier && a.baseColorSpace == b.baseColorSpace && a.custom == b.custom && a.icc == b.icc }
     public func hash(into hasher: inout Hasher) { hasher.combine(identifier) }
 
     nonisolated(unsafe) public static let sRGB: CFString = "kCGColorSpaceSRGB"
@@ -93,25 +96,30 @@ public final class CGColor: Hashable, Sendable {
     var srgb: [Double] {
         let v = values.map(Double.init)
         switch space.model {
-        case .monochrome: return [v[0], v[0], v[0], v[1]]
+        case .monochrome:
+            guard let from = space.definition else { return [v[0], v[0], v[0], v[1]] }
+            let gray = SpaceDefinition.Curve.srgb.value(from.curves[0].light(v[0])); return [gray, gray, gray, v[1]]
         case .cmyk: return v[0..<3].map { (1 - $0) * (1 - v[3]) } + [v[4]]
         default:
-            guard space.identifier == "kCGColorSpaceDisplayP3" else { return v }
-            let l = v.map { $0 <= 0.04045 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
-            let out = [1.2249401 * l[0] - 0.2249404 * l[1], -0.0420569 * l[0] + 1.0420571 * l[1],
-                       -0.0196376 * l[0] - 0.0786361 * l[1] + 1.0982735 * l[2]]
-            return out.map { min(max($0 <= 0.0031308 ? $0 * 12.92 : 1.055 * pow($0, 1 / 2.4) - 0.055, 0), 1) } + [v[3]]
+            if space === CGColorSpace.standard || space.identifier == "kCGColorSpaceSRGB" || space.identifier == "kCGColorSpaceDeviceRGB" { return v }
+            guard let from = space.definition else { return v }
+            return SpaceDefinition.srgb.values(from.xyz(v)) + [v.last!]
         }
     }
-    /// To a gray or sRGB space. Other spaces return nil.
+    /// Nil only for patterns.
     public func converted(to target: CGColorSpace, intent: CGColorRenderingIntent, options: CFDictionary?) -> CGColor? {
         if target == space { return self }
+        guard target.model != .pattern, space.model != .pattern else { return nil }
         let c = srgb.map { CGFloat($0) }
-        switch target.model {
-        case .monochrome: return CGColor(target, [c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, c[3]])
-        case .rgb where !target.isWideGamutRGB && !target.identifier.contains("Linear"): return CGColor(target, c)
-        default: return nil
+        if target.model == .cmyk {
+            let most = max(c[0], c[1], c[2]); return CGColor(target, most == 0 ? [0, 0, 0, 1, c[3]] : c[0..<3].map { 1 - $0 / most } + [1 - most, c[3]])
         }
+        if target.model == .monochrome, target.definition == nil { return CGColor(target, [c[0] * 0.2126 + c[1] * 0.7152 + c[2] * 0.0722, c[3]]) }
+        guard let to = target.definition, to.kind != SpaceDefinition.srgb.kind || to.curves != SpaceDefinition.srgb.curves || to.toXYZ != SpaceDefinition.srgb.toXYZ || to.isExtended else { return CGColor(target, c) }
+        // Straight from the first space, so that colors which sRGB can't show stay what they are.
+        let from = space.model == .rgb || space.model == .lab || space.model == .XYZ ? space.definition : nil
+        let xyz = from?.xyz(values.map(Double.init)) ?? SpaceDefinition.srgb.xyz(srgb)
+        return CGColor(target, to.values(xyz).map { CGFloat($0) } + [c[3]])
     }
 }
 

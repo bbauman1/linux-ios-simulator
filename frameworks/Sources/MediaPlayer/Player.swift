@@ -162,6 +162,14 @@ open class MPRemoteCommand: NSObject, @unchecked Sendable {
   open var isEnabled = true
   open func addTarget(_ target: Any, action: Selector) { targets.append(Target(token: target as AnyObject, handler: nil)) }
   @discardableResult open func addTarget(handler: @escaping (MPRemoteCommandEvent) -> MPRemoteCommandHandlerStatus) -> Any { let token = NSObject(); targets.append(Target(token: token, handler: handler)); return token }
+  /// What a press in the car or on the lock screen does.
+  @discardableResult public func _simPress() -> MPRemoteCommandHandlerStatus {
+    guard isEnabled else { return .commandFailed }
+    let event = self is MPSkipIntervalCommand ? MPSkipIntervalCommandEvent(self) : MPRemoteCommandEvent(self)
+    var status = MPRemoteCommandHandlerStatus.noActionableNowPlayingItem
+    for target in targets { if let handler = target.handler { status = handler(event) } }
+    return status
+  }
   open func removeTarget(_ target: Any?, action: Selector? = nil) { if let target { targets.removeAll { $0.token === target as AnyObject } } else { targets = [] } }
 }
 public final class MPSkipIntervalCommand: MPRemoteCommand, @unchecked Sendable { public var preferredIntervals: [NSNumber] = [] }

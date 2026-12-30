@@ -1,8 +1,8 @@
 import Foundation
 
-public let HKMetadataKeyExternalUUID = "HKExternalUUID", HKMetadataKeyWasUserEntered = "HKWasUserEntered", HKMetadataKeyTimeZone = "HKTimeZone", HKMetadataKeySyncIdentifier = "HKSyncIdentifier"
-public let HKMetadataKeySyncVersion = "HKSyncVersion", HKMetadataKeyIndoorWorkout = "HKIndoorWorkout", HKMetadataKeyWorkoutBrandName = "HKWorkoutBrandName", HKMetadataKeyFoodType = "HKFoodType"
-public let HKMetadataKeyHeartRateMotionContext = "HKHeartRateMotionContext", HKMetadataKeyDeviceName = "HKDeviceName", HKMetadataKeyInsulinDeliveryReason = "HKInsulinDeliveryReason", HKMetadataKeyMenstrualCycleStart = "HKMenstrualCycleStart"
+public let HKMetadataKeyExternalUUID = "HKExternalUUID", HKMetadataKeyWasUserEntered = "HKWasUserEntered", HKMetadataKeyTimeZone = "HKTimeZone", HKMetadataKeySyncIdentifier = "HKMetadataKeySyncIdentifier"
+public let HKMetadataKeySyncVersion = "HKMetadataKeySyncVersion", HKMetadataKeyIndoorWorkout = "HKIndoorWorkout", HKMetadataKeyWorkoutBrandName = "HKWorkoutBrandName", HKMetadataKeyFoodType = "HKFoodType"
+public let HKMetadataKeyHeartRateMotionContext = "HKMetadataKeyHeartRateMotionContext", HKMetadataKeyDeviceName = "HKDeviceName", HKMetadataKeyInsulinDeliveryReason = "HKInsulinDeliveryReason", HKMetadataKeyMenstrualCycleStart = "HKMenstrualCycleStart"
 
 open class HKSource: NSObject, @unchecked Sendable {
   public let name: String, bundleIdentifier: String

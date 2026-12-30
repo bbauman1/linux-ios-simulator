@@ -31,7 +31,30 @@ open class MXMemoryMetric: MXMetric, @unchecked Sendable { open var peakMemoryUs
 open class MXDiskIOMetric: MXMetric, @unchecked Sendable { open var cumulativeLogicalWrites: Measurement<UnitInformationStorage> { Measurement(value: 0, unit: .bytes) } }
 open class MXAppLaunchMetric: MXMetric, @unchecked Sendable {}
 open class MXAppResponsivenessMetric: MXMetric, @unchecked Sendable {}
-open class MXAppExitMetric: MXMetric, @unchecked Sendable {}
+open class MXForegroundExitData: NSObject, @unchecked Sendable {
+  open var cumulativeNormalAppExitCount: Int { 0 }
+  open var cumulativeMemoryResourceLimitExitCount: Int { 0 }
+  open var cumulativeBadAccessExitCount: Int { 0 }
+  open var cumulativeAbnormalExitCount: Int { 0 }
+  open var cumulativeIllegalInstructionExitCount: Int { 0 }
+  open var cumulativeAppWatchdogExitCount: Int { 0 }
+}
+open class MXBackgroundExitData: NSObject, @unchecked Sendable {
+  open var cumulativeNormalAppExitCount: Int { 0 }
+  open var cumulativeMemoryResourceLimitExitCount: Int { 0 }
+  open var cumulativeCPUResourceLimitExitCount: Int { 0 }
+  open var cumulativeMemoryPressureExitCount: Int { 0 }
+  open var cumulativeBadAccessExitCount: Int { 0 }
+  open var cumulativeAbnormalExitCount: Int { 0 }
+  open var cumulativeIllegalInstructionExitCount: Int { 0 }
+  open var cumulativeAppWatchdogExitCount: Int { 0 }
+  open var cumulativeSuspendedWithLockedFileExitCount: Int { 0 }
+  open var cumulativeBackgroundTaskAssertionTimeoutExitCount: Int { 0 }
+}
+open class MXAppExitMetric: MXMetric, @unchecked Sendable {
+  open var foregroundExitData: MXForegroundExitData { MXForegroundExitData() }
+  open var backgroundExitData: MXBackgroundExitData { MXBackgroundExitData() }
+}
 open class MXNetworkTransferMetric: MXMetric, @unchecked Sendable {}
 open class MXSignpostMetric: MXMetric, @unchecked Sendable {}
 open class MXMetricPayload: NSObject, @unchecked Sendable {

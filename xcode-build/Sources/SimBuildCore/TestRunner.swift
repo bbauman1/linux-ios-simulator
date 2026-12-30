@@ -56,6 +56,8 @@ public struct TestScan {
             case "}": _ = scopes.popLast(); line = []
             case ";", "\n": line = []
             case "class", "extension", "struct", "enum", "actor":
+                // `import class CoreData.NSManagedObjectModel`
+                if line.contains("import") { continue }
                 // `class func` is a modifier, and `.class` or `class` in a protocol list is not a declaration.
                 guard let name = tokens.first, name.first?.isLetter == true || name.first == "_",
                       !["func", "var", "let", "subscript"].contains(name) else { line.append(token); continue }
