@@ -526,21 +526,9 @@ RESOURCE
     for (uint32_t s = 0; s < d.samples; s++) { TMTexture t = [(SIMMTLTexture *)a.texture shared:a.slice * d.samples + s level:a.level one:YES]; tm_clear(&t, 0, c); }
   }
   const BOOL clearsDepth = _pass.depthAttachment.loadAction == MTLLoadActionClear, clearsStencil = _pass.stencilAttachment.loadAction == MTLLoadActionClear;
-  const float deep = _pass.depthAttachment.clearDepth;
-  const uint16_t deep16 = lrint(_pass.depthAttachment.clearDepth * 65535);
+  const double deep = _pass.depthAttachment.clearDepth;
   const uint8_t stencil = _pass.stencilAttachment.clearStencil;
-  for (uint32_t s = 0; s < d.samples; s++) for (uint32_t y = 0; y < d.height; y++) {
-    if (d.depth[s] && clearsDepth) {
-      uint8_t *p = d.depth[s] + y * d.depthStride;
-      if (d.depthPixel == 2) for (uint32_t x = 0; x < d.width; x++) ((uint16_t *)p)[x] = deep16;
-      else if (d.depthPixel == 4) for (uint32_t x = 0; x < d.width; x++) ((float *)p)[x] = deep;
-      else for (uint32_t x = 0; x < d.width; x++, p += d.depthPixel) *(float *)p = deep;
-    }
-    if (d.stencil[s] && clearsStencil) {
-      uint8_t *p = d.stencil[s] + y * d.stencilStride + d.stencilAt;
-      for (uint32_t x = 0; x < d.width; x++, p += d.stencilPixel) *p = stencil;
-    }
-  }
+  if (clearsDepth || clearsStencil) tm_clear_depth(&d, clearsDepth ? &deep : NULL, clearsStencil ? &stencil : NULL);
 }
 - (void)store {
   for (NSNumber *k in [_pass.colorAttachments used]) {
@@ -640,6 +628,11 @@ STAGE(Kernel, _first, setBytes, setBuffer, setBufferOffset, setTexture, setSampl
 }
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n { [self draw:t start:s count:n index:0 buffer:nil offset:0 instances:1]; }
 - (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)k { [self draw:t start:s count:n index:0 buffer:nil offset:0 instances:k]; }
+- (void)drawPrimitives:(MTLPrimitiveType)t vertexStart:(NSUInteger)s vertexCount:(NSUInteger)n instanceCount:(NSUInteger)k baseInstance:(NSUInteger)first {
+  _draw.instanceStart = (uint32_t)first;
+  [self draw:t start:s count:n index:0 buffer:nil offset:0 instances:k];
+  _draw.instanceStart = 0;
+}
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o { [self draw:t start:0 count:n index:it buffer:b offset:o instances:1]; }
 - (void)drawIndexedPrimitives:(MTLPrimitiveType)t indexCount:(NSUInteger)n indexType:(MTLIndexType)it indexBuffer:(id<MTLBuffer>)b indexBufferOffset:(NSUInteger)o instanceCount:(NSUInteger)k { [self draw:t start:0 count:n index:it buffer:b offset:o instances:k]; }
 

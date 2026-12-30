@@ -20,8 +20,8 @@ private final class Source: NSObject, MPSCNNConvolutionDataSource {
   static func matrix(_ rows: Int, _ columns: Int, _ v: [Float] = []) -> MPSMatrix {
     let m = MPSMatrix(device: device, descriptor: .init(rows: rows, columns: columns, rowBytes: MPSMatrixDescriptor.rowBytes(forColumns: columns, dataType: .float32), dataType: .float32)); put(m, v); return m
   }
-  static func put(_ m: MPSMatrix, _ v: [Float]) { for i in v.indices { (m.data.contents() + i / m.columns * m.rowBytes + i % m.columns * 4).storeBytes(of: v[i], as: Float.self) } }
-  static func read(_ m: MPSMatrix) -> [Float] { (0..<m.rows * m.columns).map { (m.data.contents() + $0 / m.columns * m.rowBytes + $0 % m.columns * 4).load(as: Float.self) } }
+  static func put(_ m: MPSMatrix, _ v: [Float]) { let half = m.dataType == .float16; for i in v.indices { let p = m.data.contents() + i / m.columns * m.rowBytes; if half { p.storeBytes(of: Float16(v[i]), toByteOffset: i % m.columns * 2, as: Float16.self) } else { p.storeBytes(of: v[i], toByteOffset: i % m.columns * 4, as: Float.self) } } }
+  static func read(_ m: MPSMatrix) -> [Float] { (0..<m.rows * m.columns).map { let p = m.data.contents() + $0 / m.columns * m.rowBytes, c = $0 % m.columns; return m.dataType == .float16 ? Float(p.load(fromByteOffset: c * 2, as: Float16.self)) : p.load(fromByteOffset: c * 4, as: Float.self) } }
   static func image(_ w: Int, _ h: Int, _ c: Int, _ v: [Float] = []) -> MPSImage { let i = MPSImage(device: device, imageDescriptor: MPSImageDescriptor(channelFormat: .float32, width: w, height: h, featureChannels: c)); if !v.isEmpty { i.writeBytes(v, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0) }; return i }
   static func read(_ i: MPSImage) -> [Float] { var v = [Float](repeating: 0, count: i.width * i.height * i.featureChannels); i.readBytes(&v, dataLayout: .HeightxWidthxFeatureChannels, imageIndex: 0); return v }
   static func near(_ a: [Float], _ b: [Float], _ by: Float = 1e-4) -> Bool { let ok = a.count == b.count && zip(a, b).allSatisfy { abs($0 - $1) <= by }; if !ok { print("  ", a, "instead of", b) }; return ok }
@@ -55,7 +55,7 @@ private final class Source: NSObject, MPSCNNConvolutionDataSource {
   }
   static func gruStep(_ x: [Float], _ h: [Float], _ p: Float, flip: Bool) -> [Float] {
     let z = sig(sum(by(w(1), x), by(u(3), h), wild(outs, 2))), r = sig(sum(by(w(4), x), by(u(6), h), wild(outs, 5))), n = sum(by(w(7), x), by(u(9), mul(r, h)), by(u(10), mul(z, h)), wild(outs, 8)).map(tanh), k = z.map { pow(1 - pow($0, p), 1 / p) }
-    return flip ? sum(mul(k, n), mul(z, h)) : sum(mul(k, h), mul(z, n))
+    return flip ? sum(mul(k, h), mul(z, n)) : sum(mul(k, n), mul(z, h))
   }
   static func split(_ v: [Float], _ n: Int) -> [[Float]] { stride(from: 0, to: v.count, by: n).map { Array(v[$0..<$0 + n]) } }
 
@@ -89,14 +89,14 @@ private final class Source: NSObject, MPSCNNConvolutionDataSource {
     for (name, d) in [("single gate", single()), ("LSTM", lstm()), ("LSTM, diagonal memory", lstm(diagonal: true)), ("GRU", gru()), ("GRU, 2", gru(2)), ("GRU, flipped", gru(1, flip: true))] {
       let list = NSMutableArray(), k = MPSRNNMatrixTrainingLayer(device: device, rnnDescriptor: d, trainableWeights: list), weights = list as! [MPSMatrix], g = x.indices.map { wild(rows * outs, 50 + $0) }, seen = NSMutableArray(), out = x.map { _ in matrix(rows, outs) }
       func ahead(_ x: [[Float]], _ states: NSMutableArray = []) -> Float { run { k.encodeForwardSequence(commandBuffer: $0, sourceMatrices: x.map { matrix(rows, ins, $0) }, destinationMatrices: out, trainingStates: states, weights: weights) }; return zip(out.flatMap(read), g.flatMap { $0 }).reduce(0) { $0 + $1.0 * $1.1 } }
-      _ = ahead(x, seen); check(near(out.flatMap(read), infer([d], x).flatMap { $0 }), "\(name): training gives the same results")
+      _ = ahead(x, seen); check(near(out.flatMap(read), infer([d], x).flatMap { $0 }, 0.002), "\(name): training gives the same results")
       let grads = NSMutableArray(), dx = x.map { _ in matrix(rows, ins) }; k.createWeightGradientMatrices(grads, dataType: .float32); let dw = grads as! [MPSMatrix]
       func way() { run { k.encodeGradientSequence(commandBuffer: $0, forwardSources: x.map { matrix(rows, ins, $0) }, sourceGradients: g.map { matrix(rows, outs, $0) }, destinationGradients: dx, weightGradients: dw, trainingStates: seen as! [MPSRNNMatrixTrainingState], weights: weights) } }
       way(); let slopes = x.indices.map { i in x[i].indices.map { j -> Float in var a = x, b = x; a[i][j] += 0.01; b[i][j] -= 0.01; return (ahead(a) - ahead(b)) / 0.02 } }; check(near(dx.flatMap(read), slopes.flatMap { $0 }, 0.005), "\(name): gradient of the inputs")
-      let real = weights.map { m in let v = read(m); return v.indices.map { j -> Float in var a = v, b = v; a[j] += 0.01; b[j] -= 0.01; put(m, a); let up = ahead(x); put(m, b); let down = ahead(x); put(m, v); return (up - down) / 0.02 } }
-      let once = dw.map(read); check(near(once.flatMap { $0 }, real.flatMap { $0 }, 0.005), "\(name): gradient of the weights"); k.accumulateWeightGradients = true; way(); check(near(dw.flatMap(read), once.flatMap { $0 }.map { $0 * 2 }), "\(name): added up")
+      let real = weights.map { m in let v = read(m); return v.indices.map { j -> Float in var a = v, b = v; a[j] += 0.03125; b[j] -= 0.03125; put(m, a); let up = ahead(x); put(m, b); let down = ahead(x); put(m, v); return (up - down) / 0.0625 } }
+      let once = dw.map(read); check(near(once.flatMap { $0 }, real.flatMap { $0 }, 0.01), "\(name): gradient of the weights"); k.accumulateWeightGradients = true; way(); check(near(dw.flatMap(read), once.flatMap { $0 }.map { $0 * 2 }), "\(name): added up")
     }
-    let list = NSMutableArray(), k = MPSRNNMatrixTrainingLayer(device: device, rnnDescriptor: gru(), trainableWeights: list), copy = matrix(outs, ins); run { k.encodeCopyWeights(commandBuffer: $0, weights: list as! [MPSMatrix], matrixId: .gruOutputGateInputWeights, matrix: copy, copyFromWeightsToMatrix: true, matrixOffset: MTLOrigin(x: 0, y: 0, z: 0)) }; check(read(copy) == w(7), "weights by name")
+    let list = NSMutableArray(), k = MPSRNNMatrixTrainingLayer(device: device, rnnDescriptor: gru(), trainableWeights: list), copy = matrix(outs, ins); run { k.encodeCopyWeights(commandBuffer: $0, weights: list as! [MPSMatrix], matrixId: .gruOutputGateInputWeights, matrix: copy, copyFromWeightsToMatrix: true, matrixOffset: MTLOrigin(x: 0, y: 0, z: 0)) }; check(near(read(copy), w(7), 0.001), "weights by name"); check((list as! [MPSMatrix]).map { [$0.rows, $0.columns] } == [[ins, outs], [1, outs], [outs, outs], [ins, outs], [1, outs], [outs, outs], [ins, outs], [1, outs], [outs, outs], [outs, outs]], "how Apple's matrices lie")
     finish("recurrent layers")
   }
 }

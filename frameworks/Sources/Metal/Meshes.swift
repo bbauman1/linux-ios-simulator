@@ -274,6 +274,7 @@ public struct MTLDeviceError: Error, CustomNSError, Hashable, Sendable {
   public static var notSupported: Code { .notSupported }
 }
 public enum MTLLogStateError: UInt, Error, Sendable { case invalidSize = 1, invalid }
+public enum MTLFloatingPointConversionRoundingMode: Int, Sendable { case toNearestEven = 0, towardZero }
 public enum MTLFunctionLogType: UInt, Sendable { case validation = 0 }
 public protocol MTLFunctionLogDebugLocation: NSObjectProtocol { var functionName: String? { get }; var url: URL? { get }; var line: Int { get }; var column: Int { get } }
 public protocol MTLCommandBufferEncoderInfo: NSObjectProtocol { var label: String { get }; var debugSignposts: [String] { get }; var errorState: MTLCommandEncoderErrorState { get } }
