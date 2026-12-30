@@ -142,10 +142,10 @@ Offline().attemptRecovery(optionIndex: 0) { check($0, "recovered") }
 check((Offline() as NSError).localizedRecoveryOptions == ["Retry", "Cancel"], "ways out of an error")
 let broken = NSException(name: .invalidArgumentException, reason: "why", userInfo: nil)
 check(broken.name == .invalidArgumentException && broken.reason == "why" && NSExceptionName("Mine").rawValue == "Mine", "names of exceptions")
-let note = FileManager.default.temporaryDirectory.appendingPathComponent("interop-note"); var trouble: NSError?, seen = ""
+let note = FileManager.default.temporaryDirectory.appendingPathComponent("interop-note"); var trouble: NSError?, noted = ""
 NSFileCoordinator().coordinate(writingItemAt: note, options: .forReplacing, error: &trouble) { try! Data("hi".utf8).write(to: $0) }
-NSFileCoordinator().coordinate(readingItemAt: note, options: [], error: nil) { seen = try! String(contentsOf: $0, encoding: .utf8) }
-check(seen == "hi" && trouble == nil, "coordinated files")
+NSFileCoordinator().coordinate(readingItemAt: note, options: [], error: nil) { noted = try! String(contentsOf: $0, encoding: .utf8) }
+check(noted == "hi" && trouble == nil, "coordinated files")
 let later = Timer(fireAt: Date() + 100, interval: 0, target: ticker, selector: #selector(Ticker.tick(_:)), userInfo: nil, repeats: false)
 check(later.isValid && later.fireDate > Date() + 90, "a timer for a time")
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)
