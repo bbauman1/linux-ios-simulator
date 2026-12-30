@@ -28,15 +28,6 @@
    "on": "d7450ede49ed2937b2ad5d2e3da740d03cb4dd81"
   },
   {
-   "pr": 503,
-   "branch": "glass/speed",
-   "sha": "a0816abb10f8d42ccf6d3cb918bbc8206ce1824b",
-   "title": "Draw glass, blur and the rest of a page side by side",
-   "since": 1798661295.2057242,
-   "ok": "a0816abb10f8d42ccf6d3cb918bbc8206ce1824b",
-   "on": "d7450ede49ed2937b2ad5d2e3da740d03cb4dd81"
-  },
-  {
    "pr": 482,
    "branch": "uikit/core",
    "sha": "3277725a3bfaaa9cbce3ab74a686f6fe6f4bcb51",
@@ -314,6 +305,7 @@
   495,
   497,
   499,
-  460
+  460,
+  503
  ]
 }
