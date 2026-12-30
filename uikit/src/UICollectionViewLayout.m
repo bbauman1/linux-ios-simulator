@@ -28,6 +28,15 @@ const CGSize UICollectionViewFlowLayoutAutomaticSize = {1.7976931348623157e308, 
   a->_simSelfWidth = _simSelfWidth; a->_simSelfHeight = _simSelfHeight; a->_simPinned = _simPinned; a->_simScroller = _simScroller; a->_simRow = _simRow; a->_simSeparator = _simSeparator;
   return a;
 }
+- (BOOL)isEqual:(id)o {
+  if (o == self) return YES;
+  if (![o isKindOfClass:[UICollectionViewLayoutAttributes class]]) return NO;
+  UICollectionViewLayoutAttributes *b = o;
+  return _representedElementCategory == b->_representedElementCategory && (_representedElementKind == b->_representedElementKind || [_representedElementKind isEqual:b->_representedElementKind])
+    && (_indexPath == b->_indexPath || [_indexPath isEqual:b->_indexPath]) && CGPointEqualToPoint(_center, b->_center) && CGSizeEqualToSize(_size, b->_size)
+    && CATransform3DEqualToTransform(_transform3D, b->_transform3D) && _alpha == b->_alpha && _zIndex == b->_zIndex && _hidden == b->_hidden;
+}
+- (NSUInteger)hash { return _indexPath.hash ^ _representedElementKind.hash; }
 - (CGAffineTransform)transform { return CATransform3DGetAffineTransform(_transform3D); }
 - (void)setTransform:(CGAffineTransform)t { _transform3D = CATransform3DMakeAffineTransform(t); }
 - (CGRect)bounds { return CGRectMake(0, 0, _size.width, _size.height); }
