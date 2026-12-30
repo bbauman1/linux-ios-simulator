@@ -45,7 +45,8 @@ extension NSObjectProtocol where Self: Progress {
     timer.setEventHandler { [weak self] in
       guard let self else { timer.cancel(); return }
       let now = self[keyPath: keyPath], old = watch.last
-      guard now != old else { return }
+      // Asked after the value was read, so a change made after `invalidate()` is never told.
+      guard now != old, !timer.isCancelled else { return }
       watch.last = now
       changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
     }

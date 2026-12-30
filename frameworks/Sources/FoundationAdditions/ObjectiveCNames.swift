@@ -20,8 +20,8 @@ extension Progress {
 }
 
 extension URLError.Code {
-  /// Apple's codes are any number. Here they are a list, so a number that isn't in it becomes `unknown`.
-  @_disfavoredOverload public init(rawValue: Int) { let known: Self? = Self(rawValue: rawValue); self = known ?? .unknown }
+  /// Every number makes a code on Apple's systems. Foundation for Linux knows only some, and gives nil for others.
+  public init(rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
 }
 extension URLError {
   public enum NetworkUnavailableReason: Int, Sendable { case cellular, expensive, constrained }
