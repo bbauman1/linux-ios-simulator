@@ -21,9 +21,6 @@ extension MLModel {
   public func parameterValue(for a: MLParameterKey) throws -> Any { throw _unavailable() }
   public static func load(_ a: MLModelAsset, configuration: MLModelConfiguration) async throws -> MLModel { try await withCheckedThrowingContinuation { (done: CheckedContinuation<MLModel, any Error>) in load(a, configuration: configuration, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
-extension MLFeatureDescription {
-  public func isAllowedValue(_ a: MLFeatureValue) -> Bool { _idle(); return false }
-}
 open class MLImageConstraint: NSObject, @unchecked Sendable {
   open var pixelsWide: Int = 0
   open var pixelsHigh: Int = 0

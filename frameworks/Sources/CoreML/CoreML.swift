@@ -44,6 +44,7 @@ public enum MLMultiArrayDataType: Int, Sendable {
 open class MLMultiArray: NSObject, @unchecked Sendable {
     public let dataPointer: UnsafeMutableRawPointer, dataType: MLMultiArrayDataType, shape: [NSNumber], strides: [NSNumber]
     private let steps: [Int], free: () -> Void
+    var picture: CVPixelBuffer?
     public var count: Int { shape.reduce(1) { $0 * $1.intValue } }
 
     public init(shape: [NSNumber], dataType: MLMultiArrayDataType) throws {
@@ -191,6 +192,7 @@ open class MLArrayBatchProvider: NSObject, MLBatchProvider, @unchecked Sendable 
 // MARK: Models
 open class MLFeatureDescription: NSObject, @unchecked Sendable {
     public let name: String, type: MLFeatureType, isOptional: Bool
+    var rule: Message?
     init(name: String, type: MLFeatureType, isOptional: Bool) { self.name = name; self.type = type; self.isOptional = isOptional }
 }
 open class MLModelDescription: NSObject, @unchecked Sendable {
