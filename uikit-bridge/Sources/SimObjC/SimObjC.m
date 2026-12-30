@@ -156,6 +156,11 @@ static void SharedRelease(id self, SEL _cmd) {
 static NSUInteger SharedCount(id self, SEL _cmd) { void *s = *Half(self); return s ? !swift_isDeallocating(s) : 0; }
 static Class SharedClass(id self, SEL _cmd) { return objc_getAssociatedObject(object_getClass(self), &kOriginal) ?: class_getSuperclass(object_getClass(self)); }
 static BOOL IsShared(Class c) { return class_getMethodImplementation(c, @selector(retain)) == (IMP)SharedRetain; }
+static void AddShared(Class s) {
+  class_addMethod(s, @selector(retain), (IMP)SharedRetain, "@@:");
+  class_addMethod(s, @selector(release), (IMP)SharedRelease, "v@:");
+  class_addMethod(s, @selector(retainCount), (IMP)SharedCount, "Q@:");
+}
 static Class Shared(Class c) {
   Class s = objc_getAssociatedObject((id)c, &kShared);
   if (s) return s == Root() ? Nil : s;
@@ -165,9 +170,7 @@ static Class Shared(Class c) {
     char name[512];
     snprintf(name, sizeof name, "SIMShared_%s", class_getName(c));
     s = objc_allocateClassPair(c, name, 0);
-    class_addMethod(s, @selector(retain), (IMP)SharedRetain, "@@:");
-    class_addMethod(s, @selector(release), (IMP)SharedRelease, "v@:");
-    class_addMethod(s, @selector(retainCount), (IMP)SharedCount, "Q@:");
+    AddShared(s);
     class_addMethod(s, @selector(class), (IMP)SharedClass, "#@:");
     objc_registerClassPair(s);
     [(id)s self];  // the first message fills the class's method table, which class_respondsToSelector reads
@@ -186,10 +189,12 @@ bool so_share(void *p, void *swift) {
   // One count is the Swift half's own. The others become counts on it.
   for (size_t i = 1; i < n; i++) { swift_retain(swift); objc_release_fast_no_destroy_np(o); }
   *Half(o) = swift;
-  object_setClass(o, c);
+  // An object with associated values, such as an accessibility label, has a hidden class of its own that holds them. It must stay.
+  Class own = *(Class *)o;
+  if (own == object_getClass(o)) object_setClass(o, c); else AddShared(own);
   return true;
 }
-bool so_is_shared(void *p) { return IsShared(object_getClass((id)p)); }
+bool so_is_shared(void *p) { return IsShared(*(Class *)p); }
 void *so_shared_swift(void *p) { return *Half((id)p); }
 void so_unshare(void *p) { *Half((id)p) = NULL; }
 
