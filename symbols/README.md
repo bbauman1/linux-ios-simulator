@@ -87,7 +87,7 @@ Company logos (`apple.logo` and so on) are left out and show the missing icon.
 
 - The drawings differ from Apple's on purpose. Style and size are close, details are not.
 - Solid icons without inner lines look the same at every weight.
-- About 280 of the 870 names with several palette layers on iOS have them here, namely badges, slashes and variable values. The colours of multicolour icons are up to the caller.
+- About 290 of the 1,009 names with several palette layers on iOS have them here, namely badges, slashes and variable values. The colours of multicolour icons are up to the caller.
 - Variable values do nothing for the 22 names that iOS fills smoothly (`heart`, `thermometer`), for `ellipsis.bubble.fill` and two
   like it, and for a few charts. `rainbow`, `humidity`, `wand.and.rays` and five others have fewer steps than on iOS.
 - No symbol effects, or mirroring for right-to-left languages.
