@@ -437,6 +437,9 @@ private struct ListRow: View {
                 Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.accessibilityLabel("Remove").onTapGesture { withAnimation { asksToDelete.toggle() } }
             }
             row.frame(maxWidth: .infinity, alignment: .leading)
+            if isEditing, row.traits.rowDrop?.move != nil {
+                Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder")
+            }
             if deletes, asksToDelete { Text("Delete").foregroundStyle(Color.red).onTapGesture { asksToDelete = false; withAnimation { row.traits.delete?() } } }
         }
     }
@@ -451,16 +454,17 @@ private struct ListRow: View {
             .frame(minHeight: minimumHeight)
             .background { traits.list.background ?? AnyView(isPlain ? Color.systemBackground : Color.groupedCell) }
             .background { if isChosen { Color.selectedRow } }
-            .modifyItems { RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: traits.delete, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil) }
+            .modifyItems { RowItem($0, id: $1, env: $2, choose: choose, isEditing: isEditing, delete: traits.delete, rowDrop: traits.rowDrop, separatorInset: hasSeparator && !traits.list.hidesSeparator ? insets.leading : nil) }
             .modifyItems { [item = row.item] in LazyCellItem($0, id: $1, env: $2, source: item) }
     }
 }
 /// Makes the whole row respond when it holds a button, carries swipe to delete, and draws the
 /// separator, which starts where the row's first text does.
 private final class RowItem: UnaryItem {
-    let delete: (@MainActor () -> Void)?, choose: (@MainActor () -> Void)?, isEditing: Bool
+    let delete: (@MainActor () -> Void)?, choose: (@MainActor () -> Void)?, isEditing: Bool, rowDrop: RowDrop?
     let separatorInset: CGFloat?, separator: Paint, separatorID: Int, pixel: CGFloat
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, separatorInset: CGFloat?) {
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, choose: (@MainActor () -> Void)?, isEditing: Bool, delete: (@MainActor () -> Void)?, rowDrop: RowDrop?, separatorInset: CGFloat?) {
+        self.rowDrop = rowDrop
         (self.delete, self.choose, self.isEditing) = (delete, choose, isEditing)
         self.separatorInset = separatorInset
         separator = .color(Color.separator.resolve(in: env))
@@ -486,6 +490,10 @@ private final class RowItem: UnaryItem {
         interaction.onTap = action?.onTap
         if let choose, isEditing || action == nil { interaction.onTap = { choose() } }
         if !isEditing { interaction.onDelete = delete }
+        if let rowDrop {
+            interaction.drop = rowDrop.target
+            if rowDrop.move != nil { interaction.lift = { DragPayload(row: (rowDrop.source, rowDrop.index)) } }
+        }
         node.interaction = interaction
         node.accessibility = AccessibilityProperties(givesFrameToContent: true)
         if let separatorInset {

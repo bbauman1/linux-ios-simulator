@@ -42,7 +42,7 @@ final class FloatingTitleItem: UnaryItem {
 }
 extension RenderNode {
     /// The same picture as a second part of the screen, which animates by itself.
-    fileprivate var copyWithOwnIDs: RenderNode {
+    var copyWithOwnIDs: RenderNode {
         var copy = self
         copy.id = -id - (1 << 44)
         copy.children = children.map(\.copyWithOwnIDs)

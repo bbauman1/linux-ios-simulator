@@ -123,11 +123,11 @@ portable tests pass here; the other one checks how a key path is printed.
 - Symbol effects move the whole symbol, not its layers, with timing that is an estimate. So are the sizes in `ContentUnavailableView`.
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
 - Animations play through `Animator`, which also handles transitions. Still missing:
-  `PhaseAnimator`, `KeyframeAnimator`, `TimelineView`, and bar titles that move
+  `PhaseAnimator`, `KeyframeAnimator`, and bar titles that move
   separately from their screen. How long pushes, sheets and menus take is an estimate, not measured on iOS.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
-- Lazy stacks build all their children. Footers do not stay at the bottom, and grids do not pin headers.
-- How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses. Rows cannot be moved.
+- Lists, lazy stacks and lazy grids draw only the children near the screen, but build and measure all of them, so thousands of rows open slowly. Footers do not stay at the bottom, and grids do not pin headers.
+- How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.
 - Popovers point at the whole view, whatever attachment anchor they ask for.
 - Swipe buttons are not drawn.
 - The keyboard is US English, suggests only the word as typed, and has no emoji page or dictation.
@@ -136,7 +136,10 @@ portable tests pass here; the other one checks how a key path is printed.
 - Previews compile but never run.
 - Tap, long press and drag gestures work, with one finger, and a drag can follow a long press. Pinching and rotating are missing. Swiping back
   from the edge pops the screen but does not follow the finger.
-- String catalogs, Markdown in text and `onMove` are missing.
+- Drag and drop works inside the app, once the finger has rested for 0.35 seconds. The look of the carried copy is a guess, rows show a line
+  instead of making room, a row can be dropped only on another row, and nothing comes from or goes to other apps.
+- Text is looked up in `Localizable.strings` and plural tables, and Markdown in it is drawn. Links in text have the tint but do not open,
+  images in text show their description, and `backgroundColor` of attributed strings is not drawn.
 - Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.

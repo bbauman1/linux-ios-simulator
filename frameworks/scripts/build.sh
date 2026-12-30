@@ -51,6 +51,7 @@ swift_module UniformTypeIdentifiers Sources/UniformTypeIdentifiers -swift-versio
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c Sources/CNetwork/network.c -o "$objects/network.o"
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CLocalized/localized.c -o "$objects/localized.o"
 (swift_module FoundationAdditions Sources/FoundationAdditions -swift-version 6 -Xcc -fmodule-map-file=Sources/CLocalized/module.modulemap "$objects/localized.o" -l_FoundationICU
+ swift_module CoreTransferable Sources/CoreTransferable -swift-version 5
  # Like Darwin, ObjectiveC is what packages ask for to tell Apple's systems from Linux, so it has a folder of its own too.
  mkdir -p "$out/objectivec/include"
  swift_module NaturalLanguage Sources/NaturalLanguage -swift-version 5

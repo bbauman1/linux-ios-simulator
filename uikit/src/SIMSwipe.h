@@ -14,6 +14,8 @@
 - (UIView<SIMSwipeCell> *)simSwipeCellAt:(CGPoint)point;
 - (UISwipeActionsConfiguration *)simSwipeActionsFor:(UIView *)cell leading:(BOOL)leading;
 - (BOOL)simShowsCell:(UIView *)cell;
+@optional
+- (void)simSwiped:(UIView *)cell open:(BOOL)open;
 @end
 /// Follows the finger and keeps track of the one open cell.
 @interface SIMSwipeController : NSObject

@@ -21,6 +21,9 @@ struct ItemTraits {
     var section: SectionTrait?
     /// Removes the row, from `ForEach.onDelete`.
     var delete: (@MainActor () -> Void)?
+    /// From `ForEach.onMove` and `onInsert`.
+    var rowDrop: RowDrop?
+    var isMoveDisabled = false, isDeleteDisabled = false
     /// Alerts show text fields above their buttons.
     var isTextInput = false
     var list = ListTraits()

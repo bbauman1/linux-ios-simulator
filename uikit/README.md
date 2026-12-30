@@ -70,6 +70,10 @@ Each of these has a test in `tests/main.m`:
 - `UICollectionView`: flow and compositional layouts (scrolling either way), lists with swipe actions, accessories and self-sizing cells, batch
   updates and moves; `UICollectionViewDiffableDataSource` its snapshots and section snapshots with outline disclosure. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
+- Tables: the letters down the side, prefetching, header and footer display calls, older row actions, moving whole sections,
+  filling a row again in place. The index bar's look is from memory of iOS, not measured.
+- Collection views: prefetching, dragging an item to another place, invalidation contexts and update items for custom layouts, editing.
+  Not yet: reordering with a diffable data source, and index titles
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
   relationship, unwind), prototype and static cells, and launching from `UISceneStoryboardFile` or `UIMainStoryboardFile`.
   `tests/Board.app` is written by hand; embed segues and `UIMainStoryboardFile` have no test here

@@ -130,7 +130,7 @@ enum Translations {
 
   private final class Cache: @unchecked Sendable { let lock = NSLock(); var tables: [URL: [String: Any]] = [:] }
   private static let cache = Cache()
-  private static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? {
+  static func pluralTable(_ table: String?, _ bundle: Bundle) -> [String: Any]? {
     // simbuild names these files .plurals, because Linux Foundation crashes on keys that it finds in a .stringsdict.
     let name = table.flatMap { $0.isEmpty ? nil : $0 } ?? "Localizable"
     guard let url = bundle.url(forResource: name, withExtension: "plurals") ?? bundle.url(forResource: name, withExtension: "stringsdict") else { return nil }
@@ -146,6 +146,8 @@ enum Translations {
 /// One entry of a .stringsdict: a format with variables such as `%#@items@`, each with a text for every plural category.
 struct PluralFormat {
   let entry: [String: Any], arguments: [String.LocalizationValue.Argument], locale: Locale
+  /// Leaves the placeholders in, each with its position, so that the caller can fill them.
+  var keepsPlaceholders = false
   init(_ entry: [String: Any], _ arguments: [String.LocalizationValue.Argument], _ locale: Locale) { self.entry = entry; self.arguments = arguments; self.locale = locale }
 
   var text: String {
@@ -181,8 +183,8 @@ struct PluralFormat {
       } else if let specifier = part(3) {
         let index: Int
         if let position { index = position } else if let current { index = current } else { index = next; next += 1 }
-        if arguments.indices.contains(index) { result += Translations.fill("%" + specifier, [arguments[index]], locale) }
-      } else { result += "%" }
+        if keepsPlaceholders { result += "%\(index + 1)$" + specifier } else if arguments.indices.contains(index) { result += Translations.fill("%" + specifier, [arguments[index]], locale) }
+      } else { result += keepsPlaceholders ? "%%" : "%" }
     }
     return result + source.substring(from: end)
   }
@@ -209,6 +211,19 @@ extension AttributedString {
   private init(marked text: String) { self = InlineMarkdown.parse(text, keepsWhitespace: true) }
 }
 
+/// For SwiftUI: the translation of a key with its placeholders still in it, or nil if there is none. `numbers` choose plural forms.
+public func simulatorTemplate(_ key: String, _ table: String?, _ bundle: Bundle, _ numbers: [Double?]) -> String? {
+  switch Translations.pluralTable(table, bundle)?[key] {
+  case let entry as [String: Any]:
+    var plural = PluralFormat(entry, numbers.map { $0.map { .double($0) } ?? .text("") }, .current)
+    plural.keepsPlaceholders = true
+    return plural.text
+  case let text as String: return text
+  default:
+    let missing = "\u{F0000}", text = bundle.localizedString(forKey: key, value: missing, table: table)
+    return text == missing ? nil : text
+  }
+}
 /// For FoundationShadow.swift.
 public func simulatorLocalizedString(_ key: String, _ table: String?, _ bundle: Bundle, _ value: String) -> String { Translations.plain(key, table, bundle, value) }
 public func simulatorFormat(_ format: String, _ locale: Locale?, _ arguments: [any CVarArg]) -> String { Translations.format(format, locale, arguments) }

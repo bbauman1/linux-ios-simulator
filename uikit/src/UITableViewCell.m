@@ -108,6 +108,7 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
     _reuseIdentifier = [i copy];
     _selectionStyle = UITableViewCellSelectionStyleDefault;
     _shouldIndentWhileEditing = _showsReorderControl = YES;
+    _indentationWidth = 10;
     _contentView = [[UITableViewCellContentView alloc] initWithFrame:self.bounds];
     CGFloat v = Now() ? 15 : 11;
     _simTextMargin = Margin();
@@ -278,7 +279,10 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   _contentView.layoutMargins = i;
   [self setNeedsLayout];
 }
-- (CGFloat)simContentWidth:(CGFloat)w { CGFloat g = [self simGripWidth]; w -= [self simIndent] + g; return _accessory ? w - (g > 0 ? 8 : 20) - _accessory.bounds.size.width : g > 0 ? w - 8 : w; }
+- (void)setSimEndRoom:(CGFloat)r { if (r == _simEndRoom) return; _simEndRoom = r; [self setNeedsLayout]; }
+- (void)setIndentationLevel:(NSInteger)l { if (l == _indentationLevel) return; _indentationLevel = l; [self setNeedsLayout]; }
+- (void)setIndentationWidth:(CGFloat)w { _indentationWidth = w; [self setNeedsLayout]; }
+- (CGFloat)simContentWidth:(CGFloat)w { CGFloat g = [self simGripWidth]; w -= [self simIndent] + g + _simEndRoom + (_content ? _indentationLevel * _indentationWidth : 0); return _accessory ? w - (g > 0 ? 8 : 20) - _accessory.bounds.size.width : g > 0 ? w - 8 : w; }
 // Measured on iOS 18.0 at the second accessibility size, where it is 20.67 points above and below; the other sizes are scaled from it.
 - (CGFloat)simLargeMargin { return _text.font.pointSize * 62 / 99; }
 - (void)simWrap {
@@ -314,15 +318,16 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   UIView *sel = _selectedBackgroundView ?: _defaultSelected;
   sel.frame = CGRectOffset(b, dx, 0);
   _system.frame = CGRectOffset(b, dx, 0);
-  CGFloat ind = [self simIndent], grip = [self simGripWidth];
+  CGFloat level = _indentationLevel * _indentationWidth, ind = [self simIndent] + (_content ? level : 0), grip = [self simGripWidth];
   _contentView.frame = CGRectMake(dx + ind, 0, cw, Now() || _separator.hidden ? h : h - SeparatorRoom());
   CGSize a = _accessory.bounds.size;
-  _accessory.frame = CGRectMake(PX(w - (grip > 0 ? grip + 8 : 20) - a.width + dx), PX((h - a.height) / 2), a.width, a.height);
+  _accessory.frame = CGRectMake(PX(w - _simEndRoom - (grip > 0 ? grip + 8 : 20) - a.width + dx), PX((h - a.height) / 2), a.width, a.height);
   CGFloat left = _simTextMargin, m = left;
   if ([_content isKindOfClass:[UIListContentView class]]) left = ((UIListContentView *)_content).simTextLeading;
   if (!_content && (_text || _detail || _image)) {
     CGSize i = _image ? _image.intrinsicContentSize : CGSizeZero, t = _text ? _text.intrinsicContentSize : CGSizeZero, d = _detail ? _detail.intrinsicContentSize : CGSizeZero;
-    if (i.width > 0) { _image.frame = CGRectMake(m, PX((h - i.height) / 2), i.width, i.height); left += i.width + 16; }
+    left += level;
+    if (i.width > 0) { _image.frame = CGRectMake(left, PX((h - i.height) / 2), i.width, i.height); left += i.width + 16; }
     CGFloat room = MAX(0, cw - left - m);
     if (SIMAccessibilitySizes()) {  // one under the other, over as many lines as they need
       t = [_text sizeThatFits:CGSizeMake(room, 0)]; d = _detail ? [_detail sizeThatFits:CGSizeMake(room, 0)] : CGSizeZero;
@@ -345,9 +350,12 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   if (left == m) left = 20;
   left += ind;
   if (_control || _grip) [self simPlaceEditing:dx + (_editing ? 0 : -kEditIndent)];
-  CGFloat l = _hasInset ? _separatorInset.left : left, r = _hasInset ? _separatorInset.right : Now() ? _simTextMargin : 0;
+  NSValue *every = _hasInset ? nil : self.simTable.simSeparatorInset;  // the table's, for cells without their own
+  UIEdgeInsets own = every ? every.UIEdgeInsetsValue : _separatorInset;
+  BOOL has = _hasInset || every;
+  CGFloat l = has ? own.left : left, r = has ? own.right : Now() ? _simTextMargin : 0;
   _separator.backgroundColor = self.simTable.separatorColor ?: UIColor.separatorColor;
-  _separator.frame = CGRectMake(l + dx, h - SeparatorRoom(), MAX(0, w - l - r), SeparatorRoom());
+  _separator.frame = CGRectMake(l + dx, h - SeparatorRoom(), MAX(0, w - _simEndRoom - l - r), SeparatorRoom());
   _topSeparator.backgroundColor = _separator.backgroundColor;
   _topSeparator.frame = CGRectMake(20 + dx, 0, MAX(0, w - 20), SeparatorRoom());
   [_pull simPlaceIn:b swipe:_simSwipe];
@@ -422,6 +430,8 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   return self;
 }
 - (void)prepareForReuse {}
+- (void)setSimReuse:(NSString *)i { _reuseIdentifier = [i copy]; }
+- (NSString *)simReuse { return _reuseIdentifier; }
 - (NSString *)simAccessibilityRole { return self.isAccessibilityElement ? @"heading" : @"group"; }
 - (BOOL)isAccessibilityElement { return self.accessibilityLabel != nil; }
 - (NSString *)accessibilityLabel {
@@ -465,6 +475,15 @@ static const CGFloat kEditIndent = 38, kReorder = 42;
   return a;
 }
 - (UIColor *)backgroundColor { return _backgroundColor ?: _style == UIContextualActionStyleDestructive ? UIColor.systemRedColor : UIColor.systemGrayColor; }
+@end
+@implementation UITableViewRowAction { @public void (^_handler)(UITableViewRowAction *, NSIndexPath *); }
++ (instancetype)rowActionWithStyle:(UITableViewRowActionStyle)s title:(NSString *)t handler:(void (^)(UITableViewRowAction *, NSIndexPath *))h {
+  UITableViewRowAction *a = [self new];
+  a->_style = s; a.title = t; a->_handler = [h copy];
+  return a;
+}
+- (id)copyWithZone:(NSZone *)z { UITableViewRowAction *a = [[self class] rowActionWithStyle:_style title:_title handler:_handler]; a.backgroundColor = _backgroundColor; a.backgroundEffect = _backgroundEffect; return a; }
+- (void)simRunAt:(NSIndexPath *)p { if (_handler) _handler(self, p); }
 @end
 @implementation UISwipeActionsConfiguration
 + (instancetype)configurationWithActions:(NSArray *)a { UISwipeActionsConfiguration *c = [self new]; c->_actions = [a copy]; c.performsFirstActionWithFullSwipe = YES; return c; }
