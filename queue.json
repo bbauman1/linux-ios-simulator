@@ -46,7 +46,9 @@
    "branch": "simd/functions",
    "sha": "09ca95ba3d4d4adc765d130c975abccd5d7fd435",
    "title": "simd: C's math functions for vectors, and quaternions changed in place",
-   "since": 1798654549.5830784
+   "since": 1798654549.5830784,
+   "ok": "09ca95ba3d4d4adc765d130c975abccd5d7fd435",
+   "on": "3a3d706f59a38ae4db186ea0eaeed99372aec99c"
   },
   {
    "pr": 480,
@@ -99,7 +101,6 @@
   "prs": [
    446,
    453,
-   459,
    460,
    462,
    465,
@@ -110,7 +111,7 @@
    483
   ],
   "since": 1798654519.8671963,
-  "beat": 1798655025.9966893
+  "beat": 1798655031.6061707
  },
  "limit": 8,
  "runs": [
@@ -137,18 +138,6 @@
    ],
    "since": 1798654563.8756614,
    "beat": 1798654936.923867
-  },
-  {
-   "by": "6aac050d",
-   "kind": "check",
-   "prs": [
-    459
-   ],
-   "shas": [
-    "09ca95ba3d4d4adc765d130c975abccd5d7fd435"
-   ],
-   "since": 1798654580.5997512,
-   "beat": 1798655025.9966693
   },
   {
    "by": "be5368f4",
