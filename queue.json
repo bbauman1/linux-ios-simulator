@@ -76,6 +76,13 @@
    "sha": "7fa3d2b6cfcad00ece3263d9c76f0300f52bc75c",
    "title": "Draw message bubbles faster",
    "since": 1798644677.90318
+  },
+  {
+   "pr": 444,
+   "branch": "sound/players",
+   "sha": "5db7096acf0bc774ed8b9d83a52fc90a15e63165",
+   "title": "Music players: keep added songs, follow a chosen entry, stop at one that can't play",
+   "since": 1798644903.548075
   }
  ],
  "refused": {},
