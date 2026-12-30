@@ -412,7 +412,7 @@ private:
                 content->draw(&inside);
                 inside.flush();
                 image = own->makeImageSnapshot();
-                if (kept) kept->image = image, kept->area = area, kept->from = from, kept->exact = still, kept->looked = false;
+                if (kept) kept->image = image, kept->area = area, kept->from = from, kept->exact = still, kept->looked = false, kept->soft = nullptr;
             }
         }
         TRACE(trace, "layer%s", soft && image ? " with its blur" : "");
