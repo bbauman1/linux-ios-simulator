@@ -91,7 +91,7 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     check(String(cString: executable).hasSuffix("/test"), "executable path")
 
     // A stream over functions
-    let memory = Memory(), cookie = Unmanaged.passUnretained(memory).toOpaque()
+    let store = Memory(), cookie = Unmanaged.passUnretained(store).toOpaque()
     let stream = funopen(cookie, { c, to, count in
       let m = Unmanaged<Memory>.fromOpaque(c!).takeUnretainedValue(), n = min(Int(count), m.bytes.count - m.at)
       for i in 0..<n { to![i] = m.bytes[m.at + i] }
@@ -107,7 +107,7 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     }, { c in Unmanaged<Memory>.fromOpaque(c!).takeUnretainedValue().closed = true; return 0 })!
     fputs("hello", stream); fseek(stream, 1, SEEK_SET)
     same(fgetc(stream), Int32(UInt8(ascii: "e")), "a stream over functions"); fclose(stream)
-    check(memory.closed && memory.bytes.count == 5, "closing it")
+    check(store.closed && store.bytes.count == 5, "closing it")
 
     // Threads, atomics, the rest
     same(pthread_main_np(), 1, "main thread")
