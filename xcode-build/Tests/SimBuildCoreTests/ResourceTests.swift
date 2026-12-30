@@ -4,7 +4,7 @@ import Testing
 
 @Suite struct ResourceTests {
     @Test(arguments: [("logo", "logo"), ("Logo", "logo"), ("URLIcon", "urlIcon"), ("arrow-left_2", "arrowLeft2"),
-                      ("2fa", "_2fa"), ("default", "`default`"), ("---", "")])
+                      ("HWS", "HWS"), ("IMG_7587", "IMG_7587"), ("2fa", "_2fa"), ("default", "`default`"), ("---", "")])
     func assetIdentifiers(asset: String, expected: String) {
         #expect(AssetSymbols.identifier(asset, upper: false) == expected)
     }

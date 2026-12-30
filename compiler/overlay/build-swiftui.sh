@@ -42,6 +42,6 @@ for m in UIKit Foundation; do printf 'version: 1\nmodules:\n- name: _SwiftUI_UIK
 build Charts "$root/frameworks/Sources/Charts" -lUIKit
 # @FetchRequest and the rest of what a file gets that imports both. Needs build-coredata.sh to have run.
 if [ -e "$inc/CoreData.swiftmodule" ]; then
-  for m in _CoreData_Combine _CoreData_SwiftUI; do build $m "$root/frameworks/Sources/$m" -Xfrontend -disable-cross-import-overlays -lUIKit; done
+  for m in _CoreData_Combine _CoreData_SwiftUI; do copy "$root/frameworks/Sources/$m"; build $m "$tmp/$m" -Xfrontend -disable-cross-import-overlays -lUIKit; done
   rm -rf "$inc/CoreData.swiftcrossimport"; cp -r "$root/frameworks/modules/CoreData.swiftcrossimport" "$inc/"
 fi
