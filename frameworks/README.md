@@ -80,7 +80,7 @@ for another compiler.
 | MessageUI | `canSendMail()` and `canSendText()` are false, as on a new simulator. Shown anyway, the pages list the draft and can be cancelled | Sending |
 | CoreMedia | `CMTime`, `CMTimeRange` and their functions, block buffers, sample buffers, format descriptions of sound, pictures and H.264, attachments | Synchronizing clocks, buffer queues |
 | CoreVideo, VideoToolbox | Pixel buffers in memory (BGRA, RGBA, ARGB, 4:2:0, gray and more), pools, attachments; pictures from buffers, scaling, turning and changing the format, Metal textures that share a buffer's memory. Core Image, Vision and Core ML take them | Compressing and decompressing video: only JPEG works |
-| AVFoundation | Players, queues and loopers that show real frames in `AVPlayerLayer`, assets with tracks and metadata, resource loaders, thumbnails, export, audio sessions, audio players that keep time, speech that goes through the words. Files are read with `ffmpeg` | Sound, cameras and microphones (as in Apple's simulator, apps find no camera), compositions, `AVAudioEngine`, readers and writers |
+| AVFoundation | Players, queues and loopers that show real frames in `AVPlayerLayer`, assets with tracks and metadata, resource loaders, thumbnails, export, audio sessions, audio players that keep time, speech that goes through the words, `AVAssetReader` and `AVAssetWriter` for frames and sound. Files are read and written with `ffmpeg` | Sound, cameras and microphones (as in Apple's simulator, apps find no camera), compositions, `AVAudioEngine`, readers that hand out samples still compressed |
 | AVFAudio, CoreAudio, CoreAudioTypes | The audio engine: formats, buffers, conversion, WAV files, player nodes that keep time without sound, taps. The microphone hears silence | Sound, effects, other files, offline rendering |
 | Speech | `SFSpeechRecognizer` and iOS 26's `SpeechAnalyzer` hear `SIM_SPEECH`, word by word | Understanding speech: without `SIM_SPEECH` it is not available |
 | EventKit | Calendars, events with repetition, reminders, saving in batches, access levels, in a file of the app | Sharing between apps, attendees, moving single days of a repeating event inside its row, EventKitUI |
@@ -212,7 +212,8 @@ for another compiler.
 - **Services and the host.** These use the default notification center. The modules post `SimulatorNotificationPresented`,
   `SimulatorReviewRequested` and `SimulatorBackgroundTaskCompleted`. A host posts `SimulatorNotificationTapped` with "identifier", and maybe
   "action" and "text", and `SimulatorBackgroundTaskLaunch` or `SimulatorBackgroundTaskExpire`.
-  A host in C looks these up with `dlsym`: `tapsim_set_location`, `tapsim_receive_push`, `tapsim_on_banner` and `tapsim_answer_banner`.
+  A host in C looks these up with `dlsym`: `tapsim_set_location`, `tapsim_receive_push`, `tapsim_on_banner`, `tapsim_answer_banner`,
+  `tapsim_answer_banner_text` and `tapsim_banner_details` (picture and actions, as JSON).
 - **SwiftData** needs two more flags: `-plugin-path out/plugins` for its macros, and `-Xfrontend -enable-cross-import-overlays`, so that
   a file that imports SwiftUI too gets `@Query` and `.modelContainer`. The second flag also gives AppIntents `Button(intent:)`. Those are in modules of their own, made by
   `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.

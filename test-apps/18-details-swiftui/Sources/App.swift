@@ -28,6 +28,8 @@ import SwiftUI
             case "wrap-short": WrapShortPage()
             case "edges": EdgesPage()
             case "grids": GridsPage()
+            case "spacing": SpacingPage()
+            case "spacing-inside": SpacingInsidePage()
             default: WrapPage()
             }
         }
@@ -478,6 +480,108 @@ struct GridsPage: View {
                 Text("Over").frame(width: 90, height: 50).overlay(.red.opacity(0.3)).containerShape(.rect(cornerRadius: 20))
                 Text("Fill").frame(width: 90, height: 50).background(Color.yellow).containerShape(.rect(cornerRadius: 20))
                 Text("Bar").frame(width: 90, height: 50).background(.regularMaterial).containerShape(.capsule)
+            }
+        }
+    }
+}
+
+// MARK: The usual distance between texts and other things
+
+struct SpacingPage: View {
+    private let fonts: [(String, Font)] = [
+        ("largeTitle", .largeTitle), ("title", .title), ("title2", .title2), ("title3", .title3), ("headline", .headline), ("body", .body),
+        ("callout", .callout), ("subheadline", .subheadline), ("footnote", .footnote), ("caption", .caption), ("caption2", .caption2), ("system 40", .system(size: 40)),
+    ]
+    private func box(_ name: String) -> some View { Color.red.frame(width: 16, height: 6).accessibilityElement().accessibilityLabel(name) }
+    private func column(_ name: String, _ font: Font) -> some View {
+        VStack {
+            box("\(name) top")
+            Text("Ag").border(.blue)
+            box("\(name) middle")
+            Image(systemName: "star").border(.green)
+            Text("Hy").border(.blue)
+            Text("Xx").border(.blue)
+            box("\(name) bottom")
+        }
+        .font(font).frame(maxWidth: .infinity)
+    }
+    private func row(_ name: String, _ font: Font) -> some View {
+        HStack {
+            box("\(name) start")
+            Text("Ag").border(.blue)
+            Text("Hy").border(.blue)
+            Image(systemName: "star").border(.green)
+            Image(systemName: "star").border(.green)
+            Text("Xx").border(.blue)
+            box("\(name) end")
+        }
+        .font(font)
+    }
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(alignment: .top, spacing: 0) { ForEach(0..<6, id: \.self) { column(fonts[$0].0, fonts[$0].1) } }
+            HStack(alignment: .top, spacing: 0) { ForEach(6..<12, id: \.self) { column(fonts[$0].0, fonts[$0].1) } }
+            row("row title", .title)
+            row("row body", .body)
+            row("row caption2", .caption2)
+        }
+    }
+}
+
+/// Which distance a view keeps that has a text or symbol somewhere inside.
+struct SpacingInsidePage: View {
+    @State private var isOn = true
+    @State private var name = "Name"
+    private func box(_ name: String) -> some View { Color.red.frame(width: 16, height: 6).accessibilityElement().accessibilityLabel(name) }
+    private func cell(_ name: String, @ViewBuilder _ content: () -> some View) -> some View {
+        VStack {
+            box("\(name) top")
+            content().border(.blue)
+            box("\(name) bottom")
+        }
+        .frame(maxWidth: .infinity)
+    }
+    var body: some View {
+        VStack(spacing: 12) {
+            HStack(alignment: .top, spacing: 0) {
+                cell("padding") { Text("Ag").padding(4) }
+                cell("padding bottom") { Text("Ag").padding(.bottom, 4) }
+                cell("padding sides") { Text("Ag").padding(.horizontal, 4) }
+                cell("frame") { Text("Ag").frame(height: 40) }
+                cell("symbol") { Image(systemName: "star") }
+                cell("resizable") { Image(systemName: "star").resizable().frame(width: 20, height: 20) }
+            }
+            HStack(alignment: .top, spacing: 0) {
+                cell("in VStack") { VStack { Text("Ag") } }
+                cell("in HStack") { HStack { Text("Ag") } }
+                cell("in ZStack") { ZStack { Text("Ag") } }
+                cell("two in HStack") { HStack(spacing: 2) { Text("Ag").font(.title); Text("Ag") } }
+                cell("tall in HStack") { HStack(spacing: 2) { Text("Ag"); Color.green.frame(width: 6, height: 40) } }
+                cell("low in HStack") { HStack(spacing: 2) { Text("Ag"); Color.green.frame(width: 6, height: 4) } }
+            }
+            HStack(alignment: .top, spacing: 0) {
+                cell("button") { Button("Ag") {} }
+                cell("bordered") { Button("Ag") {}.buttonStyle(.bordered) }
+                cell("label") { Label("Ag", systemImage: "star") }
+                cell("toggle") { Toggle("Ag", isOn: $isOn).labelsHidden() }
+                cell("field") { TextField("Name", text: $name).frame(width: 50) }
+                cell("divider") { Divider().frame(width: 40) }
+            }
+            HStack(alignment: .top, spacing: 0) {
+                cell("large small") { VStack { Text("Ag").font(.title); Text("Ag").font(.caption) } }
+                cell("small large") { VStack { Text("Ag").font(.caption); Text("Ag").font(.title) } }
+                cell("symbol after") { VStack { Text("Ag"); Image(systemName: "star") } }
+                cell("symbols") { VStack { Image(systemName: "star"); Image(systemName: "star") } }
+                cell("padded pair") { VStack { Text("Ag").padding(4).border(.green); Text("Ag").padding(4).border(.green) } }
+                cell("lines") { VStack { HStack { Text("Ag") }; HStack { Text("Ag") } } }
+            }
+            HStack(alignment: .top, spacing: 0) {
+                cell("spacer") { HStack(spacing: 0) { Text("Ag"); Spacer(minLength: 0) } }
+                cell("bold") { Text("Ag").bold() }
+                cell("serif") { Text("Ag").font(.system(.body, design: .serif)) }
+                cell("rounded") { Text("Ag").font(.system(.body, design: .rounded)) }
+                cell("line spacing") { Text("A\ng").lineSpacing(10) }
+                cell("overlay") { Color.yellow.frame(width: 30, height: 20).overlay { Text("Ag") } }
             }
         }
     }
