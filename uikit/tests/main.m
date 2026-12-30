@@ -1387,6 +1387,8 @@ static void TestButtons(void) {
   UITabBarController *tabs = [UITabBarController new];
   UIViewController *one = [UIViewController new], *two = [UIViewController new];
   one.title = @"One"; two.title = @"Two";
+  [tabs loadViewIfNeeded];
+  CHECK(tabs.tabBar.frame.size.height > 40 && tabs.tabBar.frame.size.height < 90 && CGRectGetMaxY(tabs.tabBar.frame) == tabs.view.bounds.size.height);
   UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:one];
   tabs.viewControllers = @[ nav, two ];
   gWindow.rootViewController = tabs;
