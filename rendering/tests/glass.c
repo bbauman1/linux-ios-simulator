@@ -61,11 +61,11 @@ static SrLayer *content(SrLayer *root) {
 }
 static int by_value(const void *a, const void *b) { double d = *(const double *)a - *(const double *)b; return (d > 0) - (d < 0); }
 
-enum { NOTHING, OLD_BLUR, GLASS, GLASS_CLEAR, GLASS_ALERT, GLASS_SIX, GLASS_RESIZED, GLASS_STILL, GLASS_LENS, GLASS_CAPSULE, GLASS_SHEET, GLASS_SHEET_RESIZED, CASES };
+enum { NOTHING, OLD_BLUR, GLASS, GLASS_CLEAR, GLASS_ALERT, GLASS_SIX, GLASS_RESIZED, GLASS_STILL, GLASS_LENS, GLASS_CAPSULE, GLASS_SHEET, GLASS_SHEET_RESIZED, GLASS_KEYBOARD, CASES };
 static void timing(void) {
     static const char *names[CASES] = {"no bar", "tab bar, plain backdrop blur", "tab bar, regular glass", "tab bar, clear glass",
                                        "alert-sized glass (300 x 170)", "six glass pieces (bars, buttons, search)",
-                                       "tab bar, glass changing size every frame", "tab bar, only content elsewhere moves", "tab bar with the lens being dragged", "tab bar with the selection capsule", "sheet (386 x 420)", "sheet changing height every frame"};
+                                       "tab bar, glass changing size every frame", "tab bar, only content elsewhere moves", "tab bar with the lens being dragged", "tab bar with the selection capsule", "sheet (386 x 420)", "sheet changing height every frame", "on-screen keyboard (402 x 328)"};
     double base = 0;
     for (int c = 0; c < CASES; c++) {
         SrLayer *root = sr_layer_create(SR_LAYER_PLAIN);
@@ -83,6 +83,9 @@ static void timing(void) {
             glass(root, sr_rect(51, 352, 300, 170), 34, "frosted");
         } else if (c == GLASS_SHEET || c == GLASS_SHEET_RESIZED) {
             bar = glass(root, sr_rect(8, 446, 386, 420), 38, "frosted");
+            sr_layer_set_number(bar, SR_GLASS_BOTTOM_RADIUS, 54);
+        } else if (c == GLASS_KEYBOARD) {
+            bar = glass(root, sr_rect(0, 546, 402, 328), 28, "keyboard");
             sr_layer_set_number(bar, SR_GLASS_BOTTOM_RADIUS, 54);
         } else if (c != NOTHING) {
             bar = glass(root, tab, 31, c == GLASS_CLEAR ? "clear" : "regular");
