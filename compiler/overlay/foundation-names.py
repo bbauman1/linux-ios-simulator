@@ -8,7 +8,7 @@ out = sys.argv[1]
 declared = set()
 for root, _, files in os.walk(os.path.join(out, 'Foundation')):
     for f in files:
-        if f.endswith('.h'): declared |= set(re.findall(r'@interface\s+(NS\w+)\s*(?:<\w[^>]*>)?\s*:', open(os.path.join(root, f), errors='replace').read()))
+        if f.endswith('.h'): declared |= set(re.findall(r'@interface\s+(NS\w+)\s*(?:<\w[^>]*>|SIM_ELEMENT)?\s*:', open(os.path.join(root, f), errors='replace').read()))
 # Classes that lose the NS prefix in Swift. Those with a Swift value type (NSURL, NSData, NSDate...) keep it.
 DROP = '''NSBlockOperation NSBundle NSByteCountFormatter NSCachedURLResponse NSDateComponentsFormatter NSDateFormatter
 NSDateIntervalFormatter NSEnergyFormatter NSFileHandle NSFileWrapper NSFormatter
@@ -23,7 +23,7 @@ NSUnitFuelEfficiency NSUnitIlluminance NSUnitLength NSUnitMass NSUnitPower NSUni
 NSUnitTemperature NSUnitVolume NSURLAuthenticationChallenge NSURLCache NSURLCredential NSURLCredentialStorage
 NSURLProtectionSpace NSURLProtocol NSURLResponse NSURLSession NSURLSessionConfiguration NSURLSessionDataTask
 NSURLSessionDownloadTask NSURLSessionStreamTask NSURLSessionTask NSURLSessionUploadTask
-NSValueTransformer NSXMLDTD NSXMLDTDNode NSXMLDocument NSXMLElement NSXMLNode NSXMLParser NSDirectoryEnumerator'''.split()
+NSValueTransformer NSXMLParser NSDirectoryEnumerator'''.split()
 PROTOCOLS = '''NSURLSessionDelegate NSURLSessionTaskDelegate NSURLSessionDataDelegate NSURLSessionDownloadDelegate NSURLProtocolClient
 NSURLAuthenticationChallengeSender NSStreamDelegate NSXMLParserDelegate NSNetServiceBrowserDelegate NSNetServiceDelegate'''.split()
 SPECIAL = {'NSTask': 'Process', 'NSDirectoryEnumerator': 'NSFileManager.DirectoryEnumerator'}

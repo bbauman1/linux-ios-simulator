@@ -270,6 +270,31 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   [self simRun:a key:key begin:sr_layer_convert_time(_sr, now) + state.delay finite:!state.repeats states:states done:nil];
   sr_release(a);
 }
+// An animation starts with the frame that shows it first, as in Core Animation. What the app does between adding it and that frame can
+// take longer than the whole animation.
+static struct Fresh { SrAnimation *animation; SrLayer *layer; double added; } *gFresh;
+static int gFreshCount, gFreshRoom;
+BOOL SIMAnimationsStartExactly;
+static NSMutableArray<void (^)(double)> *gFreshClocks;
+void SIMWhenFreshAnimationsStart(void (^clock)(double)) {
+  const double added = SIMNow();
+  if (!gFreshClocks) gFreshClocks = [NSMutableArray new];
+  [gFreshClocks addObject:^(double now) { clock(now - added); }];
+}
+void SIMStartFreshAnimations(void) {
+  const double now = SIMNow();
+  if (gFreshClocks.count) {
+    NSArray<void (^)(double)> *clocks = gFreshClocks;
+    gFreshClocks = nil;
+    for (void (^clock)(double) in clocks) clock(now);
+  }
+  for (int i = 0; i < gFreshCount; i++) {
+    struct Fresh f = gFresh[i];
+    sr_animation_delay(f.animation, sr_layer_convert_time(f.layer, now) - sr_layer_convert_time(f.layer, f.added));
+    sr_release(f.animation); sr_release(f.layer);
+  }
+  gFreshCount = 0;
+}
 - (void)simRun:(SrAnimation *)a key:(const char *)key begin:(double)begin finite:(BOOL)finite states:(NSArray *)states done:(void (^)(BOOL))done {
   SIMRunning *r = [SIMRunning new];
   r->_states = states;
@@ -280,6 +305,9 @@ CAToneMapMode const CAToneMapModeAutomatic = @"automatic", CAToneMapModeNever = 
   if (r->_finite) SIMFiniteAnimations++;
   sr_animation_set_completion(a, AnimationDone, (__bridge_retained void *)r);
   sr_layer_add_animation(_sr, a, key, begin);
+  if (SIMAnimationsStartExactly || !NSThread.isMainThread) return;
+  if (gFreshCount == gFreshRoom) gFresh = realloc(gFresh, sizeof *gFresh * (size_t)(gFreshRoom = gFreshRoom * 2 + 16));
+  gFresh[gFreshCount++] = (struct Fresh){sr_retain(a), sr_retain(_sr), SIMNow()};
 }
 // A layer without a view animates every change by itself once it has been on screen, unless told not to.
 - (void)simSetAlone:(SrLayerProperty)prop from:(const double *)old to:(const double *)v count:(int32_t)n {
@@ -457,6 +485,7 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   NSParameterAssert(l && l != self);
   if (l->_superlayer == self && [_subs indexOfObjectIdenticalTo:l] < i) i--;
   CALayer *keep = l;
+  // Its animations go on if it only moves on the screen, for example when its order changes.
   [l removeFromSuperlayer];
   i = MIN(i, _subs.count);
   [_subs insertObject:keep atIndex:i];

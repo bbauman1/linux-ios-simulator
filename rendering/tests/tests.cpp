@@ -899,6 +899,26 @@ static void glass_layers() {
     CHECK(near4(on_grey(10 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 6, 151, 255));
     CHECK(near4(on_grey(130 / 255.0, accent, SR_BLEND_GLASS_TINT_DARK), 78, 223, 255));
     CHECK(near4(on_grey(235 / 255.0, {0, 136 / 255.0, 1, 1}, SR_BLEND_GLASS_TINT_LIGHT), 0, 130, 249));
+    const SrColor system_red = {1, 56 / 255.0, 60 / 255.0, 1}, dark_red = {1, 66 / 255.0, 69 / 255.0, 1}, gray = {142 / 255.0, 142 / 255.0, 147 / 255.0, 1};
+    CHECK(near4(on_grey(158 / 255.0, system_red, SR_BLEND_GLASS_TINT_LIGHT), 215, 27, 31));
+    CHECK(near4(on_grey(158 / 255.0, gray, SR_BLEND_GLASS_TINT_LIGHT), 93, 93, 99));
+    CHECK(near4(on_grey(79 / 255.0, dark_red, SR_BLEND_GLASS_TINT_DARK), 255, 115, 118));
+    CHECK(near4(on_grey(79 / 255.0, gray, SR_BLEND_GLASS_TINT_DARK), 183, 183, 188));
+    // A layer's background can do that alone. What lies on it, and a layer that fades, keep their colours.
+    {
+        const double d = 158 / 255.0;
+        SrLayer *r = box(sr_rect(0, 0, 60, 60), {d, d, d, 1}), *fill = box(sr_rect(10, 10, 40, 40), system_red, r);
+        box(sr_rect(20, 20, 10, 10), dark_red, fill);
+        sr_layer_set_number(fill, SR_BACKGROUND_BLEND_MODE, SR_BLEND_GLASS_TINT_LIGHT);
+        sr_layer_set_number(fill, SR_CORNER_RADIUS, 8);
+        Pixels q = render(r, 60, 60, 1);
+        CHECK(is(q.at(5, 5), 158, 158, 158) && is(q.at(35, 35), 255, 66, 69));
+        CHECK(std::abs(q.at(45, 30)[0] - 215) < 4 && std::abs(q.at(45, 30)[1] - 27) < 3);
+        sr_layer_set_number(fill, SR_OPACITY, 0.5);
+        q = render(r, 60, 60, 1);
+        CHECK(std::abs(q.at(45, 30)[0] - (255 + 158) / 2) < 3 && std::abs(q.at(45, 30)[1] - (56 + 158) / 2) < 3);
+        sr_release(r);
+    }
     CHECK(near4(on_grey(253 / 255.0, black, SR_BLEND_GLASS_FILL_LIGHT), 233, 233, 233));
     CHECK(near4(on_grey(32 / 255.0, black, SR_BLEND_GLASS_FILL_DARK), 9, 9, 9));
     CHECK(near4(on_grey(0.5, none, SR_BLEND_GLASS_FILL_DARK), 128, 128, 128));
@@ -3304,6 +3324,74 @@ static void long_shapes() {
     std::printf("long shapes: %d of 72 million values are more than 8 levels from the usual way\n", far);
     CHECK(far < 2000 && drawn > 1000000);  // Skia has two ways, for shapes with few and with many edges per row
 }
+// Glass and materials that don't need each other's pixels are drawn at the same time. Drawn one by one, they have to look the same.
+static void reading_together() {
+    const int w = 600, h = 900;
+    int differ = 0;
+    for (int scene = 0; scene < (std::getenv("SCENES") ? std::atoi(std::getenv("SCENES")) : 25); scene++) {
+        std::vector<uint8_t> pixels[2];
+        for (int one_by_one = 0; one_by_one < 2; one_by_one++) {
+            uint32_t seed = 100 + (uint32_t)scene;
+            auto any = [&](int n) { seed = seed * 1664525 + 1013904223; return (int)((seed >> 8) % (uint32_t)n); };
+            pixels[one_by_one].resize(w * h * 4);
+            SrGlassCache *caches[3] = {sr_glass_cache_create(), sr_glass_cache_create(), sr_glass_cache_create()};
+            for (int frame = 0; frame < 2; frame++) {
+                SrContext *c = sr_context_create_frame_on(pixels[one_by_one].data(), w, h, w * 4, 1);
+                auto fill = [&](SrRect r, double alpha) {
+                    SrPath *path = sr_path_create();
+                    sr_path_add_rect(path, r);  // the edge of a curve depends a little on how the recording is divided
+                    sr_context_set_fill_color(c, sr_rgba(any(5) / 4.0, any(5) / 4.0, any(5) / 4.0, alpha));
+                    sr_context_draw_path(c, path, SR_DRAW_FILL);
+                    sr_release(path);
+                };
+                sr_context_set_fill_color(c, sr_rgba(1, 1, 0.9, 1));
+                SrPath *all = sr_path_create();
+                sr_path_add_rect(all, sr_rect(0, 0, w, h));
+                sr_context_draw_path(c, all, SR_DRAW_FILL);
+                sr_release(all);
+                for (int i = 0; i < 30; i++) fill(sr_rect(any(w), any(h), 10 + any(80), 10 + any(80)), 1);
+                int layers = 0;
+                for (int step = 0; step < 40; step++) {
+                    const SrRect r = sr_rect(any(w) - 20, any(h) - 20, 20 + any(120), 20 + any(60));
+                    switch (any(10)) {
+                        case 0: case 1: case 2: case 3: {
+                            const SrGlassShape shape = {r, 10 + any(12) + 0.5 * any(2)};
+                            const SrGlassStyle style = {any(3) ? SR_GLASS_REGULAR : SR_GLASS_CLEAR, any(3) == 0, {1, 0, 0, any(4) ? 0 : 0.5}, 0};
+                            sr_context_fill_glass(c, &shape, 1, &style, any(4) ? 1 : 0.5, any(2) ? caches[any(3)] : nullptr);
+                            break;
+                        }
+                        case 4: {
+                            SrMaterial m = sr_material_system(SR_MATERIAL_REGULAR, any(2));
+                            SrPath *path = sr_path_create();
+                            sr_path_add_rect(path, r);
+                            sr_context_fill_material(c, path, false, &m, 1);
+                            sr_release(path);
+                            break;
+                        }
+                        case 5: fill(sr_rect(any(w) - 200, any(h) - 200, 500, 500), 1); break;  // hides much of what was there
+                        case 6:
+                            if (layers < 2) sr_context_save(c), sr_context_clip_rect(c, sr_rect(any(200), any(200), 400, 600)), sr_context_translate(c, any(20) + 0.5, any(20)), layers++;
+                            else while (layers) sr_context_restore(c), layers--;
+                            break;
+                        default: fill(r, any(2) ? 1 : 0.4);
+                    }
+                    if (one_by_one) sr_context_flush(c);
+                }
+                while (layers--) sr_context_restore(c);
+                sr_context_flush(c);
+                sr_release(c);
+            }
+            for (auto *k : caches) sr_release(k);
+        }
+        if (pixels[0] != pixels[1]) {
+            int most = 0, many = 0;
+            for (size_t i = 0; i < pixels[0].size(); i++) if (int d = std::abs(pixels[0][i] - pixels[1][i])) most = std::max(most, d), many++;
+            std::printf("reading together: scene %d differs in %d values, by up to %d\n", scene, many, most);
+            differ++;
+        }
+    }
+    CHECK(differ == 0);
+}
 // A surface that can carry on draws from its own copy of the layers. Whatever happens to them, it has to look like a surface that draws
 // the layers themselves.
 static void carried_on() {
@@ -4098,6 +4186,7 @@ int main() {
     pictures_by_rows();
     backdrop_in_a_fade();
     drawn_later();
+    reading_together();
     carried_on();
     long_shapes();
     gradient_rows();

@@ -6,6 +6,12 @@
 #endif
 #include <TargetConditionals.h>
 #include <Availability.h>
+#include <strings.h>  // Apple's <string.h> brings bzero
+#include <fcntl.h>
+#ifndef F_FULLFSYNC
+#define F_FULLFSYNC 51  // fcntl refuses it, and callers fall back to fsync
+#endif
+#include <spawn.h>  // has a field named __used
 #include <sys/stat.h>  // has fields named __unused on some systems, so it goes first
 #ifndef __unused
 #define __unused __attribute__((__unused__))
@@ -141,6 +147,8 @@ FOUNDATION_EXPORT NSString *_Nonnull const NSMetadataQueryAccessibleUbiquitousEx
 #define MAXFLOAT 3.402823466e+38F
 #endif
 #include <CoreImage/CoreImage.h>  // Apple's UIKit brings it
+#include <CoreGraphics/CGDetails.h>
+#include <sys/SIMXattr.h>
 enum { kCGImageByteOrder32Little = kCGBitmapByteOrder32Little, kCGImageByteOrder32Big = kCGBitmapByteOrder32Big };  // newer names
 #include <CoreText/SFNTLayoutTypes.h>
 #include <pthread.h>

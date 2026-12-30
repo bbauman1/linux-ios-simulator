@@ -78,6 +78,7 @@ public struct URLResourceValues {
   public var preferredIOBlockSize: Int? { look(.preferredIOBlockSizeKey) }
   public var fileResourceIdentifier: (any NSCopying & NSSecureCoding & NSObjectProtocol)? { (look(.fileResourceIdentifierKey) as Data?).map { $0 as NSData } }
   public var fileResourceType: URLFileResourceType? { look(.fileResourceTypeKey) }
+  public var contentType: UTType? { look(.contentTypeKey) }
   public var canonicalPath: String? { look(.canonicalPathKey) }
   public var volumeTotalCapacity: Int? { look(.volumeTotalCapacityKey) }
   public var volumeAvailableCapacity: Int? { look(.volumeAvailableCapacityKey) }
@@ -129,6 +130,7 @@ extension URL {
         let types: [UInt32: URLFileResourceType] = [UInt32(S_IFDIR): .directory, UInt32(S_IFREG): .regular, UInt32(S_IFLNK): .symbolicLink, UInt32(S_IFSOCK): .socket,
           UInt32(S_IFIFO): .namedPipe, UInt32(S_IFCHR): .characterSpecial, UInt32(S_IFBLK): .blockSpecial]
         value = types[kind] ?? .unknown
+      case .contentTypeKey: value = UTType.ofFile(lastPathComponent, isFolder: isFolder)
       case .volumeTotalCapacityKey: value = Int(volume.f_blocks) * Int(volume.f_bsize)
       case .volumeAvailableCapacityKey: value = free
       case .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityForOpportunisticUsageKey: value = Int64(free)

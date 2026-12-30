@@ -421,7 +421,7 @@ private struct MenuColumnStyle: ButtonStyle {
     @Environment(\.usesGlass) private var usesGlass
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.labelStyle(MenuColumnLabelStyle(usesGlass: usesGlass)).font(usesGlass ? .system(size: 12, weight: .medium) : .system(size: 13)).lineLimit(1)
-            .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red : .primary)
+            .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red.steady : .primary)
             .frame(maxWidth: .infinity).frame(height: usesGlass ? 77 : 64, alignment: usesGlass ? .top : .center).background(configuration.isPressed ? Color.fill : Color.clear)
     }
 }
@@ -476,7 +476,7 @@ private struct MenuRowStyle: ButtonStyle {
     @ViewBuilder func makeBody(configuration: Configuration) -> some View { if usesGlass { glass(configuration) } else { opaque(configuration) } }
     private func glass(_ configuration: Configuration) -> some View {
         configuration.label.font(.body).lineLimit(2)
-            .foregroundStyle(!isEnabled ? Color.adaptive(0x000000, 0xFFFFFF, 0.31, 0.23) : configuration.role == .destructive ? .red : Color.primary.opacity(0.96))
+            .foregroundStyle(!isEnabled ? Color.adaptive(0x000000, 0xFFFFFF, 0.31, 0.23) : configuration.role == .destructive ? .red.steady : Color.primary.opacity(0.96))
             .padding(EdgeInsets(top: 65 / 6, leading: 0, bottom: 65 / 6, trailing: 24))
             .frame(maxWidth: .infinity, minHeight: FloatingMetrics.glassRow, alignment: .leading)
             // A capsule inside the panel. Not measured, because a tap doesn't show it.
@@ -484,7 +484,7 @@ private struct MenuRowStyle: ButtonStyle {
     }
     private func opaque(_ configuration: Configuration) -> some View {
         configuration.label.font(.body).lineLimit(2)
-            .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red : .primary)
+            .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red.steady : .primary)
             .padding(EdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16))
             .frame(maxWidth: .infinity, minHeight: FloatingMetrics.rowHeight, alignment: .leading)
             .background(configuration.isPressed ? Color.fill : Color.clear)
@@ -537,7 +537,7 @@ struct PreviewShape: Equatable {
     /// Compared by the outline it gives a sample rectangle.
     static func == (a: Self, b: Self) -> Bool { let sample = CGRect(x: 0, y: 0, width: 200, height: 100); return a.path(sample) == b.path(sample) }
 }
-private struct ContextMenu<Items: View>: ViewModifier {
+private struct ContextMenuModifier<Items: View>: ViewModifier {
     let items: Items
     var preview: AnyView?
     @State private var anchor = FloatingAnchor()
@@ -560,11 +560,21 @@ private struct ContextMenu<Items: View>: ViewModifier {
 }
 extension View {
     /// Opens on a long press, next to an enlarged copy of the view.
-    nonisolated public func contextMenu<Items: View>(@ViewBuilder menuItems: () -> Items) -> some View { modifier(ContextMenu(items: menuItems())) }
+    nonisolated public func contextMenu<Items: View>(@ViewBuilder menuItems: () -> Items) -> some View { modifier(ContextMenuModifier(items: menuItems())) }
     /// Shows `preview` instead of the view itself, as it looks when the menu opens.
     nonisolated public func contextMenu<Items: View, Preview: View>(@ViewBuilder menuItems: () -> Items, @ViewBuilder preview: () -> Preview) -> some View {
-        modifier(ContextMenu(items: menuItems(), preview: AnyView(preview())))
+        modifier(ContextMenuModifier(items: menuItems(), preview: AnyView(preview())))
     }
+    @available(*, deprecated, message: "Use contextMenu(menuItems:) instead")
+    @ViewBuilder nonisolated public func contextMenu<Items: View>(_ contextMenu: ContextMenu<Items>?) -> some View {
+        if let contextMenu { modifier(ContextMenuModifier(items: contextMenu.items)) } else { self }
+    }
+}
+/// A menu that is made apart from the view it belongs to, as in iOS 13
+@available(*, deprecated, message: "Use contextMenu(menuItems:) instead")
+public struct ContextMenu<MenuItems: View> {
+    let items: MenuItems
+    public init(@ViewBuilder menuItems: () -> MenuItems) { items = menuItems() }
 }
 public struct ContentShapeKinds: OptionSet, Sendable {
     public let rawValue: Int

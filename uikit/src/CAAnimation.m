@@ -311,7 +311,7 @@ static SrFillMode Fill(NSString *m) {
 static SrAnimation *Build(CAPropertyAnimation *p, CALayer *layer, CFTimeInterval inherited, SrLayerProperty as) {
   SrLayer *l = layer.srLayer;
   SIMKey k;
-  if (!KeyNamed(PathOf(p), &k) && !FilterKey(layer, PathOf(p), &k)) { NSLog(@"Core Animation: can't animate \"%@\"", p.keyPath); return NULL; }
+  if (!KeyNamed(PathOf(p), &k) && !FilterKey(layer, PathOf(p), &k)) return NULL;  // one of the app's own, see simPutOwnInto:
   CFTimeInterval d = DurationOf(p, inherited);
   double shown[kMax] = {0}, model[kMax] = {0};
   int n = 0;
@@ -715,6 +715,7 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
   if (!self.simRecords) self.simRecords = [NSMutableDictionary new];
   self.simRecords[key] = r;
   double begin = anim.beginTime != 0 ? anim.beginTime : sr_layer_convert_time(self.srLayer, SIMNow());
+  SIMAnimationsStartExactly = anim.beginTime != 0;
   if ([anim isKindOfClass:[CAAnimationGroup class]]) {
     [self simAddGroup:(id)anim into:r key:key begin:begin];
   } else if ([anim isKindOfClass:[CAPropertyAnimation class]]) {
@@ -748,6 +749,7 @@ static int Ask(SIMLeaf *f, double t, double *out) { return Current(f->_spare, f-
     [self simStart:a part:0 of:r key:key begin:begin];
     sr_release(a);
   }
+  SIMAnimationsStartExactly = NO;
   r->_left--;
   if (!r->_parts.count) { [self.simRecords removeObjectForKey:key]; return; }
   __weak CALayer *weak = self;

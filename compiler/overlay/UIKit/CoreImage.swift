@@ -1,0 +1,12 @@
+import UIKit
+import CoreImage
+
+extension UIImage {
+  /// Drawn right away. `ciImage` is always nil, as for images that have a cgImage on iOS.
+  public convenience init(ciImage: CIImage, scale: CGFloat = 1, orientation: UIImage.Orientation = .up) {
+    let area = ciImage.extent.isInfinite ? CGRect(x: 0, y: 0, width: 1, height: 1) : ciImage.extent
+    let empty = { UIGraphicsImageRenderer(size: CGSize(width: 1, height: 1)).image { _ in }.cgImage! }
+    self.init(cgImage: CIContext().createCGImage(ciImage, from: area) ?? empty(), scale: scale, orientation: orientation)
+  }
+  public var ciImage: CIImage? { nil }
+}
