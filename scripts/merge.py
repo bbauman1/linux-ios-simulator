@@ -166,7 +166,10 @@ def run(*command, fine=(0,), log=".sim/merge.log"):
         try: status = step.wait()
         finally: stop_running(step)
         log.seek(start)
-        return None if status in fine else log.read()[-3500:].strip() or f"{command[0]} ended with status {status} and no output"
+        if status in fine: return None
+        output, ending = log.read()[-3500:].strip(), f"{command[0]} ended with status {status}"
+        # What a step wrote before it was killed doesn't say that it was: see was_stopped().
+        return f"{output}\n{ending}" if output and status < 0 else output or f"{ending} and no output"
 
 def stop_running(*steps):
     """Stops these steps, or all."""

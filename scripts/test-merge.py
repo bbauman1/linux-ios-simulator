@@ -60,6 +60,11 @@ def last_suspect():
 def stopped():
     spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     for text in ("Built simbuild\nTerminated", "x.sh: line 5:  811 Killed   swift build", "./tapsim ended with status -15 and no output"): assert m.was_stopped(text), text
+    with tempfile.TemporaryDirectory() as folder:
+        m.ROOT = m.TREE = pathlib.Path(folder); (m.ROOT / ".sim").mkdir()
+        for end, killed in (("kill -9 $$", True), ("kill $$", True), ("exit 1", False)):
+            output = m.run("bash", "-c", f"echo Building uikit; {end}")
+            assert output.startswith("Building uikit") and m.was_stopped(output) == killed, output
     for text in ("error: x", "The app was Terminated early", "terminated(1): swiftc", "FAILED: Killed twice"): assert not m.was_stopped(text), text
 
 def lists():
