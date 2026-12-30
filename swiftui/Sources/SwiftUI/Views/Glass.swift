@@ -6,7 +6,7 @@ import Foundation
 
 /// Glass over whatever is drawn before it, in the node's own coordinates.
 @_spi(Host) public struct GlassDrawing: Hashable, Sendable {
-    public enum Kind: Int, Sendable { case regular = 1, clear, frosted, lens, keyboard }
+    public enum Kind: Int, Sendable { case regular = 1, clear, frosted, lens, keyboard, lensBelow }
     /// Of a popover. Its middle, from the left edge of the glass.
     public struct Arrow: Hashable, Sendable { public var x: CGFloat, height: CGFloat, pointsUp: Bool }
     public struct Shape: Hashable, Sendable {
@@ -35,7 +35,7 @@ extension EnvironmentValues {
 // MARK: - Public interface
 
 public struct Glass: Equatable, Sendable {
-    enum Kind { case regular, clear, frosted, lens, keyboard, identity }
+    enum Kind { case regular, clear, frosted, lens, keyboard, lensBelow, identity }
     var kind: Kind, tint: Color? = nil, isInteractive = false, isEased = false
     /// Below 1, it fades along with the button whose glass it is.
     var opacity = 1.0
@@ -44,9 +44,9 @@ public struct Glass: Equatable, Sendable {
     static let bar = Self(kind: .regular, isEased: true)
     /// No glass at all.
     public static let identity = Self(kind: .identity)
-    static let frosted = Self(kind: .frosted), lens = Self(kind: .lens), keyboard = Self(kind: .keyboard)
+    static let frosted = Self(kind: .frosted), lens = Self(kind: .lens), lensBelow = Self(kind: .lensBelow), keyboard = Self(kind: .keyboard)
     public func tint(_ color: Color?) -> Glass { var copy = self; copy.tint = color; return copy }
-    /// Interactive glass does not react to touches yet.
+    /// Interactive glass grows and lights up under a finger.
     public func interactive(_ isEnabled: Bool = true) -> Glass { var copy = self; copy.isInteractive = isEnabled; return copy }
 }
 public struct DefaultGlassEffectShape: Shape {
@@ -56,7 +56,60 @@ public struct DefaultGlassEffectShape: Shape {
 extension View {
     /// Glass is lit along its edge as a rounded rectangle, capsule or circle. Any other shape is cut out of the box around it.
     nonisolated public func glassEffect<S: Shape>(_ glass: Glass = .regular, in shape: S = DefaultGlassEffectShape(), isEnabled: Bool = true) -> some View {
-        modifyItems { base, id, env in GlassItem(base, id: id, env: env, glass: isEnabled ? glass : .identity, shape: shape) }
+        modifier(GlassEffect(glass: isEnabled ? glass : .identity, shape: shape))
+    }
+}
+private struct GlassEffect<S: Shape>: ViewModifier {
+    let glass: Glass, shape: S
+    @ViewBuilder func body(content: Content) -> some View {
+        let plain = content.modifyItems { [glass, shape] base, id, env in GlassItem(base, id: id, env: env, glass: glass, shape: shape) }
+        if glass.isInteractive, glass.kind != .identity { TouchedGlass(content: plain, shape: shape, isTinted: glass.tint != nil) } else { plain }
+    }
+}
+private struct TouchedGlass<Content: View, S: Shape>: View {
+    let content: Content, shape: S, isTinted: Bool
+    @State private var isTouched = false
+    var body: some View {
+        content.glassReaction(isTouched, in: shape, isTinted: isTinted).interactive { $0.onTouch = { isTouched = $0 } }
+    }
+}
+/// What interactive glass does under a finger, as measured on test-apps/14-glass-swiftui, `-page press`, on iOS 27.2. The stretch
+/// towards a finger that moves away, a point or two, is left out.
+enum GlassReaction {
+    /// The longer side gains 16 points, a little less where it is long (14 on a tab bar), and 4 where the glass is large.
+    static func growth(_ size: CGSize) -> CGFloat {
+        let long = max(size.width, size.height), short = min(size.width, size.height)
+        guard long > 0 else { return 1 }
+        let most = 16 - 0.0055 * long
+        return 1 + (most + (4 - most) * min(max((short - 62) / (160 - 62), 0), 1)) / long
+    }
+    /// What covers the glass and all on it: a white veil, and light added on top. The veil turns dark labels gray, most on small
+    /// pieces. Tinted glass keeps its colour and gets only light.
+    static func light(_ size: CGSize, isTinted: Bool) -> (veil: Double, added: Double) {
+        if isTinted { return (0, 0.106) }
+        let long = Double(max(size.width, size.height)), small = min(max((160 - long) / 60, 0), 1), large = min(max((long - 160) / 160, 0), 1)
+        return (0.093 + 0.294 * small - 0.033 * large, 0.052 - 0.027 * small - 0.044 * large)
+    }
+    static let press = Animation.spring(response: 0.25, dampingFraction: 0.62), release = Animation.spring(response: 0.29, dampingFraction: 0.5)
+}
+extension View {
+    fileprivate func glassReaction<S: Shape>(_ isTouched: Bool, in shape: S, isTinted: Bool) -> some View {
+        overlay {
+            ZStack {
+                if isTouched {
+                    if !isTinted { shape.fill(Color.white).effect { $0.opacity = GlassReaction.light($0.frame.size, isTinted: false).veil } }
+                    shape.fill(Color.white).effect { $0.opacity = GlassReaction.light($0.frame.size, isTinted: isTinted).added }.blendMode(.plusLighter)
+                }
+            }
+            .animation(.easeOut(duration: isTouched ? 0.08 : 0.45), value: isTouched)
+            .allowsHitTesting(false).accessibilityHidden(true)
+        }
+        .animation(isTouched ? GlassReaction.press : GlassReaction.release) { inner in
+            inner.effect {
+                let scale = isTouched ? GlassReaction.growth($0.frame.size) : 1
+                $0.transforms = [.scale(x: scale, y: scale, anchor: .center)]
+            }
+        }
     }
 }
 /// Draws the glass of everything inside as one piece, below the contents.
@@ -122,14 +175,15 @@ private struct GlassButtonBody: View {
             .foregroundStyle(!isEnabled ? AnyShapeStyle(Color.primary.opacity(environment.colorScheme == .dark ? 0.6 : 0.745)) : isProminent ? AnyShapeStyle(Color.white) : hasTintedLabel ? AnyShapeStyle(TintShapeStyle()) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
-            .modifier(ButtonGlass(glass: (isInBar && glass == .regular ? .bar : glass).tint(tint), shape: shape, isLeftToBar: isInBar && environment.leavesGlassToBar))
-            .opacity(configuration.isPressed ? 0.8 : 1)
+            .modifier(ButtonGlass(glass: (isInBar && glass == .regular ? .bar : glass).tint(tint), shape: shape, isLeftToBar: isInBar && environment.leavesGlassToBar, isPressed: configuration.isPressed))
             .trait { $0.drawsOwnGlass = true }
     }
 }
 private struct ButtonGlass: ViewModifier {
-    let glass: Glass, shape: ButtonBorderShape, isLeftToBar: Bool
-    func body(content: Content) -> some View { if isLeftToBar { content.trait { $0.barGlass = glass } } else { content.glassEffect(glass, in: shape) } }
+    let glass: Glass, shape: ButtonBorderShape, isLeftToBar: Bool, isPressed: Bool
+    func body(content: Content) -> some View {
+        if isLeftToBar { content.opacity(isPressed ? 0.8 : 1).trait { $0.barGlass = glass } } else { content.glassEffect(glass.interactive(false), in: shape).glassReaction(isPressed, in: shape, isTinted: glass.tint != nil) }
+    }
 }
 extension EnvironmentValues {
     var tintColor: Color.Resolved { if case .color(let c) = TintShapeStyle().paint(in: self) { return c } else { return Color.accentColor.resolve(in: self) } }
@@ -153,6 +207,7 @@ private final class GlassItem: UnaryItem {
         case .clear: kind = .clear
         case .frosted: kind = .frosted
         case .lens: kind = .lens
+        case .lensBelow: kind = .lensBelow
         case .keyboard: kind = .keyboard
         }
         let box = shape.path(in: node.bounds).boundingRect, half = min(box.width, box.height) / 2
@@ -252,7 +307,7 @@ extension RenderNode {
                 scale *= x
             }
             // A lens lies on top of what it magnifies.
-            if case .glass(let glass) = node.content, glass.kind != .lens {
+            if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow {
                 node.content = .group
                 let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased) }
                 var look = glass
@@ -381,6 +436,7 @@ struct GlassTabBar: View {
                 Capsule().fill(Color(white: isLifted ? 0.05 : 0)).glassGlow()
                 Capsule().fill(Color.black.opacity(isLifted || slot == nil ? 0 : 1)).glassBlend(isFill: true)
                     .frame(width: pill.width, height: pill.height).offset(x: pill.minX, y: pill.minY)
+                lens(.lensBelow, pill, isLifted)
                 HStack(spacing: 0) {
                     ForEach(tabs, id: \.offset) { offset, item in
                         tab(item, pitch, isSmall: isSmall).contentShape(Rectangle())
@@ -398,13 +454,13 @@ struct GlassTabBar: View {
                 .padding(.horizontal, extra / 2)
                 .clipShape(PillShape(pill: pill, isHole: false)).opacity(slot == nil && !isLifted ? 0 : 1)
                 .allowsHitTesting(false).accessibilityHidden(true)
-                Color.clear.frame(width: pill.width, height: pill.height).glassEffect(.lens).opacity(isLifted ? 1 : 0)
-                    .offset(x: pill.minX, y: pill.minY).allowsHitTesting(false).accessibilityHidden(true)
+                lens(.lens, pill, isLifted)
             }
             .frame(width: width, height: Self.height, alignment: .topLeading)
             .opacity(isSmall ? 0 : 1)
             .offset(x: isSmall ? Self.small / 2 - Self.inset - (pitch + overlap) / 2 - pitch * CGFloat(slot ?? 0) : 0)
             .frame(width: isSmall ? Self.small : width, height: isSmall ? Self.small : Self.height, alignment: .leading)
+            .clipShape(ShrinkingRoom(size: isSmall ? 0 : 1))
             .glassEffect(.bar)
             .scaleEffect(isLifted ? Self.growth : 1)
             .allowsHitTesting(!isSmall).accessibilityHidden(isSmall)
@@ -441,7 +497,8 @@ struct GlassTabBar: View {
                             .transition(.offset(x: -60).combined(with: .opacity))
                     }
                     ZStack(alignment: .leading) {
-                        searchIcon(button, isShown: !isField).frame(width: size, height: size).contentShape(Circle())
+                        // The button's symbol becomes the field's.
+                        searchIcon(button).scaleEffect(isField ? 0.735 : 1).offset(x: isField ? 22 + 1 / 3 - size / 2 : 0).frame(width: size, height: size).contentShape(Circle())
                             .buttonBehavior { edge.minimize(false); select(button) }.allowsHitTesting(!isField).accessibilityHidden(isField)
                         if let search, let field {
                             SearchField(search: search, look: .tabBar)
@@ -470,9 +527,13 @@ struct GlassTabBar: View {
     }
     /// The search tab, if it has its own button.
     private var searchButton: Int? { edge.activatesSearch ? labels.firstIndex(where: \.isSearch) : nil }
-    private func searchIcon(_ index: Int, isShown: Bool) -> some View {
+    private func searchIcon(_ index: Int) -> some View {
         TabLabel(content: labels[index].label, iconOnly: true).environment(\.labelStyle, AnyLabelStyle(kind: .iconOnly))
-            .foregroundStyle(Color.primary).opacity(isShown ? 1 : 0)
+            .foregroundStyle(Color.primary)
+    }
+    private func lens(_ part: Glass, _ pill: CGRect, _ isLifted: Bool) -> some View {
+        Color.clear.frame(width: pill.width, height: pill.height).glassEffect(part).opacity(isLifted ? 1 : 0)
+            .offset(x: pill.minX, y: pill.minY).allowsHitTesting(false).accessibilityHidden(true)
     }
     private var hasSmallSearch: Bool { labels.indices.contains { labels[$0].isSearch && $0 != current } }
     /// What is left of a tab in the small bar.
@@ -502,6 +563,13 @@ private struct MergedGlass: ViewModifier {
 private struct OptionalGlass: ViewModifier {
     let isEnabled: Bool
     func body(content: Content) -> some View { if isEnabled { content.glassEffect(.bar) } else { content } }
+}
+/// Keeps the labels of a shrinking bar inside it. At full size there is room for the lens, which is larger than the bar.
+private struct ShrinkingRoom: Shape {
+    /// 1 is the whole bar.
+    var size: CGFloat
+    var animatableData: CGFloat { get { size } set { size = newValue } }
+    nonisolated func path(in rect: CGRect) -> Path { Capsule().path(in: rect.insetBy(dx: -30 * max(size * 20 - 19, 0), dy: -30 * max(size * 20 - 19, 0))) }
 }
 /// The selection capsule, or everything but it.
 private struct PillShape: Shape {

@@ -91,7 +91,10 @@ for x in GNUstep-base:$SOURCES/gnustep-src/libs-base/COPYING.LIB GNUstep-corebas
   LLVM:$SOURCES/swift-projects/llvm-project/LICENSE.TXT libdispatch:$SOURCES/swift-projects/swift-corelibs-libdispatch/LICENSE \
   BlocksRuntime:$SOURCES/swift-projects/swift-corelibs-blocksruntime/LICENSE swift-syntax:$SOURCES/swift-projects/swift-syntax/LICENSE.txt \
   swift-collections:$SOURCES/swift-projects/swift-collections/LICENSE.txt \
-  swift-foundation:$SOURCES/swift-projects/swift-foundation/LICENSE.md; do cp "${x#*:}" "$P/licenses/LICENSE-${x%%:*}.txt"; done
+  swift-foundation:$SOURCES/swift-projects/swift-foundation/LICENSE.md; do
+  # Core Base is only there on machines that still build it; nothing in the package comes from it then.
+  case $x in GNUstep-corebase:*) [ -e "${x#*:}" ] || continue;; esac
+  cp "${x#*:}" "$P/licenses/LICENSE-${x%%:*}.txt"; done
 cp "$here"/../licenses/{swift-foundation-icu,icu,opencombine}.txt "$P/licenses/"
 cp "$here/package-readme.md" "$P/README.md"; cp "$here"/patches/LICENSE* "$P/licenses/"
 git -C "$here" rev-parse HEAD > "$P/VERSION"

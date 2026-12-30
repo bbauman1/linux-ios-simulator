@@ -472,7 +472,15 @@ private:
                 if (!middle.isEmpty()) middle.offset(-corner);
                 auto part = [&](SkIRect r) {
                     if (!r.intersect(all)) return;
-                    if (!paint.isSrcOver() || paint.getAlpha() != 255 || paint.getColorFilter()) { c->save(); c->clipIRect(r); c->drawRect(SkRect::Make(r), paint); c->restore(); return; }
+                    if (!paint.isSrcOver() || paint.getAlpha() != 255 || paint.getColorFilter()) {
+                        c->save();
+                        c->clipIRect(r);
+                        // Skia gives a rectangle's opacity to what the filter reads, and this filter doesn't read. A layer keeps it.
+                        if (const SkRect b = SkRect::Make(r); paint.getAlpha() != 255 || paint.getColorFilter()) c->saveLayer(&b, &paint), c->drawRect(b, SkPaint()), c->restore();  // recordings leave empty layers out
+                        else c->drawRect(b, paint);
+                        c->restore();
+                        return;
+                    }
                     auto d = sk_make_sp<Prepared>();
                     d->filter = done, d->area = r, d->paint = paint;
                     c->drawDrawable(d.get());

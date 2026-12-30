@@ -2,9 +2,13 @@
 import { promisify } from "node:util";
 import { constants, crc32, deflate, deflateRaw } from "node:zlib";
 import { unpackRows } from "../web/pixels.js";
+import halveCode from "./halve.ts";
 
 const deflateAsync = promisify(deflate) as (b: Buffer, o: object) => Promise<Buffer>;
 const deflateRawAsync = promisify(deflateRaw) as (b: Buffer, o: object) => Promise<Buffer>;
+
+type Halve = (from: number, stride: number, to: number, toStride: number, width: number, height: number) => void;
+const halver = new WebAssembly.Module(Buffer.from(halveCode, "base64"));
 
 export type Rect = [x: number, y: number, width: number, height: number];
 
@@ -38,6 +42,28 @@ export class Framebuffer {
   height = 0;
   /** Opaque RGBA, tightly packed. */
   pixels: Buffer = Buffer.alloc(0);
+  /** Room for a picture of half the size, behind the pixels in the same memory. */
+  #half: Buffer = Buffer.alloc(0);
+  #halve!: Halve;
+
+  #resize(width: number, height: number): void {
+    this.width = width;
+    this.height = height;
+    const size = width * height * 4;
+    const half = (width >> 1) * (height >> 1) * 4;
+    const memory = new WebAssembly.Memory({ initial: Math.max(2, Math.ceil((size + half) / 65536)) }); // the module asks for two pages
+    this.pixels = Buffer.from(memory.buffer, 0, size);
+    this.#half = Buffer.from(memory.buffer, size, half);
+    this.#halve = new WebAssembly.Instance(halver, { env: { memory } }).exports.halve as Halve;
+  }
+
+  /** Writes a part of the screen at half the size into `to`, an image that is `stride` pixels wide. The numbers count its pixels. */
+  halve([x, y, w, h]: Rect, to: Buffer, stride: number): void {
+    if (w <= 0 || h <= 0 || x < 0 || y < 0 || x + w > this.width >> 1 || y + h > this.height >> 1) return;
+    this.#halve((y * 2 * this.width + x * 2) * 4, this.width, this.pixels.length, w, w, h);
+    if (w === stride) return void this.#half.copy(to, y * stride * 4, 0, w * h * 4);
+    for (let row = 0; row < h; row++) this.#half.copy(to, ((y + row) * stride + x) * 4, row * w * 4, (row + 1) * w * 4);
+  }
 
   apply(width: number, height: number, change: Change): void {
     const { shift, moved, rects, data, packed } = change;
@@ -49,9 +75,7 @@ export class Framebuffer {
     if (!valid) throw new Error("frame size and payload do not match");
     if (width !== this.width || height !== this.height) {
       if (!whole) throw new Error("the first frame after a size change must cover the screen");
-      this.width = width;
-      this.height = height;
-      this.pixels = Buffer.alloc(width * height * 4);
+      this.#resize(width, height);
     }
     for (const [x, y, w, h] of inOrder(moved, shift)) {
       // Rows that are still to be read must not be written yet.
@@ -80,9 +104,7 @@ export class Framebuffer {
     if (![width, height, y, h].every(Number.isInteger) || width <= 0 || y < 0 || h <= 0 || y + h > height) throw new Error("the frame does not fit the screen");
     if (width !== this.width || height !== this.height) {
       if (y !== 0 || h !== height) throw new Error("the first frame after a size change must cover the screen");
-      this.width = width;
-      this.height = height;
-      this.pixels = Buffer.alloc(width * height * 4);
+      this.#resize(width, height);
     }
     read(this.pixels.subarray(y * width * 4, (y + h) * width * 4));
   }
