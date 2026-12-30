@@ -259,6 +259,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
         host = ViewHost(size: size, safeAreaInsets: insets(event), textEngine: text, environment: values, imageSize: { [weak self] in self?.assets.size($0) },
                         symbolMetrics: { [scale] in Symbols.metrics($0, scale: scale) }, hasSymbol: Symbols.exists, rootView: makeRootView())
         host.playsAnimatedValues = true
+        host.showsTypingBar = true
         // As in Apple's simulator and in our UIKit: until someone types on a hardware keyboard.
         host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_HARDWARE_KEYBOARD"] != "1"
         needsRender = true
@@ -266,7 +267,7 @@ private nonisolated(unsafe) var stopPipe: [Int32] = [-1, -1]
     private func insets(_ event: simlink_event) -> EdgeInsets {
         EdgeInsets(top: event.safe_top, leading: event.safe_left, bottom: event.safe_bottom, trailing: event.safe_right)
     }
-    private static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize) {
+    static func setSizeClasses(_ values: inout EnvironmentValues, _ size: CGSize) {
         let isPad = min(size.width, size.height) >= 700, isWide = size.width > size.height
         values.horizontalSizeClass = isPad || isWide && size.width > 900 ? .regular : .compact  // the largest iPhones are regular too
         values.verticalSizeClass = isWide && !isPad ? .compact : .regular

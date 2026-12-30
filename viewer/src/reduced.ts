@@ -1,5 +1,5 @@
 // A smaller copy of the screen for video, which is kept up to date rect by rect.
-import type { Framebuffer, Rect } from "./framebuffer.ts";
+import type { Change, Framebuffer, Rect } from "./framebuffer.ts";
 
 export class ReducedImage {
   /** How many screen pixels, each way, become one. */
@@ -28,13 +28,14 @@ export class ReducedImage {
   }
 
   /** Brings the part of the screen inside `rect` into the reduced image. */
-  update([x, y, w, h]: Rect): void {
+  update([x, y, w, h]: Rect, half?: Change["half"]): void {
     if (!this.fits) return;
     const n = this.reduce;
     const left = Math.floor(x / n);
     const top = Math.floor(y / n);
     const width = Math.min(this.width, Math.ceil((x + w) / n)) - left;
     const height = Math.min(this.height, Math.ceil((y + h) / n)) - top;
+    if (n === 2 && half) return void (height > 0 && half(this.pixels, top, height));
     if (n === 2) return this.#fb.halve([left, top, width, height], this.pixels, this.width);
     for (let row = top; row < top + height; row++) {
       const from = (row * this.#fb.width + left) * 4;
