@@ -294,6 +294,55 @@ int main(void) {
     CHECK(!player.playing && played == 2);
     CHECK(![[AVAudioFile alloc] initForReading:self_ error:&error] && error.code == 1954115647);
     [NSFileManager.defaultManager removeItemAtURL:wav error:NULL];
+    // Core Media: clocks, bytes, and pictures that show when their time comes
+    CMTime third = CMTimeMake(1, 3);
+    CHECK(CMTimeConvertScale(third, 10, kCMTimeRoundingMethod_Default).value == 3 && CMTimeConvertScale(third, 10, kCMTimeRoundingMethod_RoundAwayFromZero).value == 4 && CMTimeConvertScale(CMTimeMake(-1, 2), 1, kCMTimeRoundingMethod_Default).value == -1);
+    CMTimebaseRef ticking = NULL;
+    CMTimebaseCreateWithSourceClock(NULL, CMClockGetHostTimeClock(), &ticking);
+    CMTimebaseSetTime(ticking, CMTimeMake(5, 1));
+    usleep(20000);
+    CHECK(CMTimebaseGetRate(ticking) == 0 && CMTimeGetSeconds(CMTimebaseGetTime(ticking)) == 5);
+    CMTimebaseSetRate(ticking, 2);
+    usleep(50000);
+    double went = CMTimeGetSeconds(CMTimebaseGetTime(ticking)) - 5;
+    CHECK(went >= 0.1 && went < 0.6);
+    CMTimebaseSetRate(ticking, 0);
+    CMBlockBufferRef bytes = NULL; char *memory = malloc(8), copy[4], *inside;
+    memcpy(memory, "abcdefgh", 8);
+    CHECK(!CMBlockBufferCreateWithMemoryBlock(NULL, memory, 8, NULL, NULL, 2, 6, 0, &bytes) && CMBlockBufferGetDataLength(bytes) == 6);
+    CHECK(!CMBlockBufferCopyDataBytes(bytes, 1, 4, copy) && !memcmp(copy, "defg", 4) && CMBlockBufferCopyDataBytes(bytes, 4, 4, copy) == kCMBlockBufferBadLengthParameterErr);
+    CHECK(!CMBlockBufferGetDataPointer(bytes, 0, NULL, NULL, &inside) && inside == memory + 2);
+    CMAudioFormatDescriptionRef heard = NULL; CMSampleBufferRef samples_ = NULL, twin = NULL;
+    CMAudioFormatDescriptionCreate(NULL, mono.streamDescription, 0, NULL, 0, NULL, NULL, &heard);
+    CHECK(!CMAudioSampleBufferCreateReadyWithPacketDescriptions(NULL, bytes, heard, 3, CMTimeMake(1, 2), NULL, &samples_) && CMSampleBufferGetNumSamples(samples_) == 3 && CMSampleBufferGetDataBuffer(samples_) == bytes);
+    CHECK(CMFormatDescriptionGetMediaType(heard) == kCMMediaType_Audio && CMTimeCompare(CMSampleBufferGetDuration(samples_), CMTimeMake(3, 16000)) == 0 && CMSampleBufferGetSampleSize(samples_, 2) == 2);
+    CMSetAttachment(samples_, kCMSampleBufferAttachmentKey_DrainAfterDecoding, kCFBooleanTrue, kCMAttachmentMode_ShouldPropagate);
+    CMAttachmentMode mode = 0;
+    CHECK(!CMSampleBufferCreateCopy(NULL, samples_, &twin) && CMGetAttachment(twin, kCMSampleBufferAttachmentKey_DrainAfterDecoding, &mode) == kCFBooleanTrue && mode == 1);
+    CMRemoveAttachment(samples_, kCMSampleBufferAttachmentKey_DrainAfterDecoding);
+    CHECK(!CMGetAttachment(samples_, kCMSampleBufferAttachmentKey_DrainAfterDecoding, NULL));
+    CFRelease(twin); CFRelease(samples_); CFRelease(heard); CFRelease(bytes);
+    CVPixelBufferRef pixels = NULL; CMVideoFormatDescriptionRef shape = NULL;
+    CVPixelBufferCreate(NULL, 4, 4, kCVPixelFormatType_32BGRA, NULL, &pixels);
+    CMVideoFormatDescriptionCreateForImageBuffer(NULL, pixels, &shape);
+    AVSampleBufferDisplayLayer *screen = [AVSampleBufferDisplayLayer new];
+    AVSampleBufferRenderSynchronizer *sync = [AVSampleBufferRenderSynchronizer new];
+    [sync addRenderer:screen.sampleBufferRenderer];
+    __block int given = 0;
+    [screen.sampleBufferRenderer requestMediaDataWhenReadyOnQueue:dispatch_get_main_queue() usingBlock:^{
+      while (screen.readyForMoreMediaData && given < 40) {
+        CMSampleTimingInfo t = {CMTimeMake(1, 20), CMTimeMake(2 + given++, 20), kCMTimeInvalid}; CMSampleBufferRef b = NULL;
+        CMSampleBufferCreateReadyWithImageBuffer(NULL, pixels, shape, &t, &b); [screen enqueueSampleBuffer:b]; CFRelease(b);
+      }
+    }];
+    void (^wait)(double) = ^(double s) { for (NSDate *end = [NSDate dateWithTimeIntervalSinceNow:s]; end.timeIntervalSinceNow > 0;) [NSRunLoop.currentRunLoop runMode:NSDefaultRunLoopMode beforeDate:end]; };
+    wait(0.15);
+    CHECK(given == 12 && !screen.contents);
+    [sync setRate:1 time:kCMTimeZero];
+    wait(0.4);
+    CHECK(screen.contents && given > 12 && given < 40);
+    [screen stopRequestingMediaData]; [sync removeRenderer:screen.sampleBufferRenderer atTime:kCMTimeInvalid completionHandler:nil];
+    CHECK(!sync.renderers.count);
   }
   printf("%d passed, %d failed\n", passed, failed);
   return failed != 0;
