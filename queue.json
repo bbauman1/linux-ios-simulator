@@ -55,6 +55,13 @@
    "sha": "4d1ee05b789a2c41478b85020baac204f188254d",
    "title": "Glass keyboard, search tab, edit menu, bottom toolbar and date pickers for iOS 27",
    "since": 1798603823.121125
+  },
+  {
+   "pr": 243,
+   "branch": "rendering/engine",
+   "sha": "a451374f3f929670a5331714057d25ac2435e835",
+   "title": "Repeat layers, and fix backdrop blurs and moving photos",
+   "since": 1798603831.9355352
   }
  ],
  "refused": {},
