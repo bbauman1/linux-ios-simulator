@@ -97,6 +97,13 @@
    "sha": "5bafe900d003355019edddbbe4bb1151c43cbbba",
    "title": "simd: C's math functions for vectors, and quaternions changed in place",
    "since": 1798649358.235261
+  },
+  {
+   "pr": 460,
+   "branch": "xcode-build/libraries",
+   "sha": "cb45ee10257985c82c5b1be75c31641c0e407553",
+   "title": "Build tool plugins of packages, CocoaPods modules, and what Clendar, Zeitgeist and MoeMemos need",
+   "since": 1798649521.2654827
   }
  ],
  "refused": {
