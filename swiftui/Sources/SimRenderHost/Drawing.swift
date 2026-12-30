@@ -453,7 +453,7 @@ extension SrRect {
             var text: String?
             init(from decoder: Decoder) throws { text = try? decoder.singleValueContainer().decode(String.self) }
         }
-        var images: [String: ImageEntry]?, colors: [String: [ColorEntry]]?
+        var images: [String: ImageEntry]?, colors: [String: [ColorEntry]]?, accentColor: String?
     }
     private let compiled: Compiled?, compiledFolder: URL, isDark: Bool
     init(folder: URL?, scale: CGFloat, isDark: Bool) {
@@ -493,6 +493,7 @@ extension SrRect {
         return data.withUnsafeBytes { sr_image_create_encoded($0.baseAddress, data.count, best.scale ?? 1) }
     }
     func color(_ name: String, isDark: Bool) -> SwiftUI.Color.Resolved? {
+        let name = name == SwiftUI.Color.accentName ? compiled?.accentColor ?? "" : name
         let choices = (compiled?.colors?[name] ?? []).compactMap { c in rank(c.traits, isDark: isDark).map { (c, $0) } }
         guard let entry = choices.max(by: { $0.1 < $1.1 })?.0, let c = entry.components, c.count == 4 else { return nil }
         let space: SwiftUI.Color.RGBColorSpace = entry.space == "display-p3" ? .displayP3 : entry.space == "extended-linear-srgb" ? .sRGBLinear : .sRGB

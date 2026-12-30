@@ -354,7 +354,16 @@ private struct NavigationBarHost: View {
         }
     }
 }
-public typealias NavigationView = NavigationStack
+/// The older form. Its views are columns, and a phone shows only the first until a link opens another.
+public struct NavigationView<Content: View>: View {
+    private let content: Content
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    public var body: some View {
+        NavigationStack { if let columns = content as? any ColumnsOfViews, let first = columns.views.first { AnyView(first) } else { content } }
+    }
+}
+private protocol ColumnsOfViews { var views: [any View] { get } }
+extension TupleView: ColumnsOfViews {}
 
 extension View {
     /// Reports a preference on each update of this view, for values that cannot be compared.

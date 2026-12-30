@@ -75,7 +75,9 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         values._uiHost = reference
         fill(&values)
         _ = Shared.drawing(isDark: isDark)
-        let host = ViewHost(size: .zero, textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
+        // The real size from the start: a GeometryReader may hand its first size to something that keeps it, such as a UIKit view.
+        let i = safeAreaInsets
+        let host = ViewHost(size: bounds.size, safeAreaInsets: EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right), textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
                             symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
         host.playsAnimatedValues = true
         host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_KEYBOARD"] == "1"  // SwiftUI draws its own

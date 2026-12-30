@@ -43,6 +43,8 @@ public struct Color: Hashable, Sendable {
     public init(_ name: String, bundle: Bundle? = nil) { provider = .named(name) }
     /// Finds a color of the app's asset catalog, by name and whether the appearance is dark. The host sets this.
     @_spi(Host) nonisolated(unsafe) public static var lookUp: (String, Bool) -> Resolved? = { _, _ in nil }
+    /// What to look up for the accent color of the app's asset catalog, whatever the app calls it.
+    @_spi(Host) public static let accentName = "<accent>"
     public init(_ resolved: Resolved) { provider = .fixed(resolved) }
 
     static func adaptive(_ light: UInt32, _ dark: UInt32, _ lightAlpha: Float = 1, _ darkAlpha: Float = 1) -> Color {
@@ -110,7 +112,7 @@ public struct Color: Hashable, Sendable {
         case .surface(let light, let dark, let elevated): return env.colorScheme == .dark ? (env.isInSheet ? elevated : dark) : light
         case .accent:
             if let tint = env.tint, case .color(let color) = tint.paint(in: env.withoutTint) { return color }
-            return Color.blue.resolve(in: env)
+            return Color.lookUp(Color.accentName, env.colorScheme == .dark) ?? Color.blue.resolve(in: env)
         case .hierarchical(let level): return [Color.primary, .secondary, .tertiary, .quaternary][min(level, 3)].resolve(in: env)
         case .opacity(let base, let opacity):
             var color = base.resolve(in: env)
