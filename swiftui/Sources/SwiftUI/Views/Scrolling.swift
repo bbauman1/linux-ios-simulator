@@ -261,13 +261,13 @@ extension ScrollItem {
 }
 extension View {
     /// Whether lists, forms and text editors have their usual background.
-    public func scrollContentBackground(_ visibility: Visibility) -> some View { environment(\.hidesScrollBackground, visibility == .hidden) }
-    public func scrollIndicators(_ visibility: ScrollIndicatorVisibility) -> some View { self }
-    public func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?, for placement: ContentMarginPlacement = .automatic) -> some View {
+    nonisolated public func scrollContentBackground(_ visibility: Visibility) -> some View { environment(\.hidesScrollBackground, visibility == .hidden) }
+    nonisolated public func scrollIndicators(_ visibility: ScrollIndicatorVisibility) -> some View { self }
+    nonisolated public func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?, for placement: ContentMarginPlacement = .automatic) -> some View {
         environment(\.scrollMargins, placement == .scrollIndicators ? EdgeInsets() : EdgeInsets(edges, length ?? 0))
     }
     /// Each child of the layout is a place where scrolling can stop.
-    public func scrollTargetLayout(isEnabled: Bool = true) -> some View { modifyItems { isEnabled ? ScrollTargetItem($0, id: $1, env: $2) : $0 } }
+    nonisolated public func scrollTargetLayout(isEnabled: Bool = true) -> some View { modifyItems { isEnabled ? ScrollTargetItem($0, id: $1, env: $2) : $0 } }
 }
 public struct ScrollIndicatorVisibility: Equatable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), visible = Self(name: "visible"), hidden = Self(name: "hidden"), never = Self(name: "never") }
 
@@ -309,9 +309,9 @@ extension EnvironmentValues {
 }
 public enum Visibility: Hashable, CaseIterable, Sendable { case automatic, visible, hidden }
 extension View {
-    public func listRowInsets(_ insets: EdgeInsets?) -> some View { trait { $0.list.insets = insets } }
-    public func listRowBackground<V: View>(_ view: V?) -> some View { trait { $0.list.background = view.map { AnyView($0) } } }
-    public func listRowSeparator(_ visibility: Visibility, edges: Edge.Set = .all) -> some View { trait { $0.list.hidesSeparator = visibility == .hidden } }
+    nonisolated public func listRowInsets(_ insets: EdgeInsets?) -> some View { trait { $0.list.insets = insets } }
+    nonisolated public func listRowBackground<V: View>(_ view: V?) -> some View { trait { $0.list.background = view.map { AnyView($0) } } }
+    nonisolated public func listRowSeparator(_ visibility: Visibility, edges: Edge.Set = .all) -> some View { trait { $0.list.hidesSeparator = visibility == .hidden } }
 }
 
 struct ListSectionLabel<Content: View>: View {

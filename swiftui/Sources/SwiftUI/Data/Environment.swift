@@ -96,13 +96,27 @@ public enum DynamicTypeSize: Int, CaseIterable, Comparable, Hashable, Sendable {
 public struct OpenURLAction {
     public struct Result {
         let handled: Bool
+        /// What the system opens instead of the link itself.
+        var other: URL?
         public static let handled = Result(handled: true)
-        public static let discarded = Result(handled: true)
+        public static let discarded = Result(handled: true, wasDropped: true)
         public static let systemAction = Result(handled: false)
+        public static func systemAction(_ url: URL) -> Result { Result(handled: false, other: url) }
+        var wasDropped = false
+        init(handled: Bool, other: URL? = nil, wasDropped: Bool = false) { (self.handled, self.other, self.wasDropped) = (handled, other, wasDropped) }
+    }
+    /// Leaves the app for a link. There is no other app here, so it says where the link leads. Hosts can put their own way in.
+    @_spi(Host) nonisolated(unsafe) public static var system: (URL) -> Bool = { url in
+        FileHandle.standardError.write(Data("[SwiftUI] The app opens \(url.absoluteString)\n".utf8))
+        return true
     }
     let handler: (URL) -> Result
     public init(handler: @escaping (URL) -> Result) { self.handler = handler }
-    public func callAsFunction(_ url: URL) { _ = handler(url) }
+    public func callAsFunction(_ url: URL) { callAsFunction(url) { _ in } }
+    public func callAsFunction(_ url: URL, completion: @escaping (_ accepted: Bool) -> Void) {
+        let result = handler(url)
+        completion(result.handled ? !result.wasDropped : Self.system(result.other ?? url))
+    }
 }
 public struct DismissAction {
     let action: @MainActor () -> Void
@@ -178,6 +192,9 @@ struct EnvironmentModifierView<Content: View>: View, PrimitiveView {
     /// Whether this modifier writes the same thing as an earlier one with this key and value.
     let isSame: (Any) -> Bool
     let apply: (inout EnvironmentValues) -> Void
+    nonisolated init(content: Content, key: AnyHashable, value: Any, isSame: @escaping (Any) -> Bool, apply: @escaping (inout EnvironmentValues) -> Void) {
+        (self.content, self.key, self.value, self.isSame, self.apply) = (content, key, value, isSame, apply)
+    }
     func makeNode(_ context: NodeContext) -> Node { EnvironmentNode<Content>(context) }
 }
 final class EnvironmentNode<Content: View>: Node {
@@ -201,49 +218,49 @@ final class EnvironmentNode<Content: View>: Node {
 }
 
 extension View {
-    public func environment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, _ value: V) -> some View {
+    nonisolated public func environment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, _ value: V) -> some View {
         EnvironmentModifierView(content: self, key: keyPath, value: value,
                                 isSame: { ($0 as? V).map { valuesMatch($0, value) } ?? false },
                                 apply: { $0[keyPath: keyPath] = value })
     }
-    public func environment<T: AnyObject & Observable>(_ object: T?) -> some View { environmentReference(object) }
-    public func environmentObject<T: ObservableObject>(_ object: T) -> some View { environmentReference(object) }
-    private func environmentReference<T: AnyObject>(_ object: T?) -> some View {
+    nonisolated public func environment<T: AnyObject & Observable>(_ object: T?) -> some View { environmentReference(object) }
+    nonisolated public func environmentObject<T: ObservableObject>(_ object: T) -> some View { environmentReference(object) }
+    nonisolated private func environmentReference<T: AnyObject>(_ object: T?) -> some View {
         EnvironmentModifierView(content: self, key: ObjectIdentifier(T.self), value: object as Any,
                                 isSame: { ($0 as? T) === object }, apply: { $0.setObject(object) })
     }
-    public func transformEnvironment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, transform: @escaping (inout V) -> Void) -> some View {
+    nonisolated public func transformEnvironment<V>(_ keyPath: WritableKeyPath<EnvironmentValues, V>, transform: @escaping (inout V) -> Void) -> some View {
         EnvironmentModifierView(content: self, key: keyPath, value: 0, isSame: { _ in false },
                                 apply: { transform(&$0[keyPath: keyPath]) })
     }
-    public func font(_ font: Font?) -> some View { environment(\.font, font) }
-    public func lineLimit(_ number: Int?) -> some View { environment(\.lineLimit, number).environment(\.minimumLines, 1) }
-    public func lineLimit(_ limit: Int, reservesSpace: Bool) -> some View { environment(\.lineLimit, limit).environment(\.minimumLines, reservesSpace ? limit : 1) }
-    public func lineLimit(_ limit: ClosedRange<Int>) -> some View { environment(\.lineLimit, limit.upperBound).environment(\.minimumLines, limit.lowerBound) }
-    public func lineLimit(_ limit: PartialRangeFrom<Int>) -> some View { environment(\.lineLimit, nil).environment(\.minimumLines, limit.lowerBound) }
-    public func lineLimit(_ limit: PartialRangeThrough<Int>) -> some View { environment(\.lineLimit, limit.upperBound).environment(\.minimumLines, 1) }
-    public func lineSpacing(_ spacing: CGFloat) -> some View { environment(\.lineSpacing, spacing) }
-    public func minimumScaleFactor(_ factor: CGFloat) -> some View { environment(\.minimumScaleFactor, factor) }
-    public func multilineTextAlignment(_ alignment: TextAlignment) -> some View { environment(\.multilineTextAlignment, alignment) }
-    public func truncationMode(_ mode: Text.TruncationMode) -> some View { environment(\.truncationMode, mode) }
-    public func disabled(_ disabled: Bool) -> some View { transformEnvironment(\.isEnabled) { $0 = $0 && !disabled } }
-    public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some View { environment(\.foregroundStyle, AnyShapeStyle(style)) }
-    public func foregroundColor(_ color: Color?) -> some View { environment(\.foregroundStyle, color.map { AnyShapeStyle($0) }) }
-    public func tint<S: ShapeStyle>(_ tint: S) -> some View { environment(\.tint, AnyShapeStyle(tint)) }
-    public func tint(_ tint: Color?) -> some View { environment(\.tint, tint.map { AnyShapeStyle($0) }) }
-    public func colorScheme(_ colorScheme: ColorScheme) -> some View { environment(\.colorScheme, colorScheme) }
-    public func accentColor(_ color: Color?) -> some View { tint(color) }
-    public func dynamicTypeSize(_ size: DynamicTypeSize) -> some View { environment(\.dynamicTypeSize, size) }
+    nonisolated public func font(_ font: Font?) -> some View { environment(\.font, font) }
+    nonisolated public func lineLimit(_ number: Int?) -> some View { environment(\.lineLimit, number).environment(\.minimumLines, 1) }
+    nonisolated public func lineLimit(_ limit: Int, reservesSpace: Bool) -> some View { environment(\.lineLimit, limit).environment(\.minimumLines, reservesSpace ? limit : 1) }
+    nonisolated public func lineLimit(_ limit: ClosedRange<Int>) -> some View { environment(\.lineLimit, limit.upperBound).environment(\.minimumLines, limit.lowerBound) }
+    nonisolated public func lineLimit(_ limit: PartialRangeFrom<Int>) -> some View { environment(\.lineLimit, nil).environment(\.minimumLines, limit.lowerBound) }
+    nonisolated public func lineLimit(_ limit: PartialRangeThrough<Int>) -> some View { environment(\.lineLimit, limit.upperBound).environment(\.minimumLines, 1) }
+    nonisolated public func lineSpacing(_ spacing: CGFloat) -> some View { environment(\.lineSpacing, spacing) }
+    nonisolated public func minimumScaleFactor(_ factor: CGFloat) -> some View { environment(\.minimumScaleFactor, factor) }
+    nonisolated public func multilineTextAlignment(_ alignment: TextAlignment) -> some View { environment(\.multilineTextAlignment, alignment) }
+    nonisolated public func truncationMode(_ mode: Text.TruncationMode) -> some View { environment(\.truncationMode, mode) }
+    nonisolated public func disabled(_ disabled: Bool) -> some View { transformEnvironment(\.isEnabled) { $0 = $0 && !disabled } }
+    nonisolated public func foregroundStyle<S: ShapeStyle>(_ style: S) -> some View { environment(\.foregroundStyle, AnyShapeStyle(style)) }
+    nonisolated public func foregroundColor(_ color: Color?) -> some View { environment(\.foregroundStyle, color.map { AnyShapeStyle($0) }) }
+    nonisolated public func tint<S: ShapeStyle>(_ tint: S) -> some View { environment(\.tint, AnyShapeStyle(tint)) }
+    nonisolated public func tint(_ tint: Color?) -> some View { environment(\.tint, tint.map { AnyShapeStyle($0) }) }
+    nonisolated public func colorScheme(_ colorScheme: ColorScheme) -> some View { environment(\.colorScheme, colorScheme) }
+    nonisolated public func accentColor(_ color: Color?) -> some View { tint(color) }
+    nonisolated public func dynamicTypeSize(_ size: DynamicTypeSize) -> some View { environment(\.dynamicTypeSize, size) }
     /// Keeps the text size within a range.
-    public func dynamicTypeSize<T: RangeExpression>(_ range: T) -> some View where T.Bound == DynamicTypeSize {
+    nonisolated public func dynamicTypeSize<T: RangeExpression>(_ range: T) -> some View where T.Bound == DynamicTypeSize {
         transformEnvironment(\.dynamicTypeSize) { size in
             guard !range.contains(size) else { return }
             size = DynamicTypeSize.allCases.filter { range.contains($0) }.min { abs($0.rawValue - size.rawValue) < abs($1.rawValue - size.rawValue) } ?? size
         }
     }
     /// The first style is for everything. The others are for the layers of symbols, which are drawn in one color for now.
-    public func foregroundStyle<A: ShapeStyle, B: ShapeStyle>(_ primary: A, _ secondary: B) -> some View { foregroundStyle(primary) }
-    public func foregroundStyle<A: ShapeStyle, B: ShapeStyle, C: ShapeStyle>(_ primary: A, _ secondary: B, _ tertiary: C) -> some View { foregroundStyle(primary) }
+    nonisolated public func foregroundStyle<A: ShapeStyle, B: ShapeStyle>(_ primary: A, _ secondary: B) -> some View { foregroundStyle(primary) }
+    nonisolated public func foregroundStyle<A: ShapeStyle, B: ShapeStyle, C: ShapeStyle>(_ primary: A, _ secondary: B, _ tertiary: C) -> some View { foregroundStyle(primary) }
 }
 
 // Lets `@Environment(\.self)` detect changes.

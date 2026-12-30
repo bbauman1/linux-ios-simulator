@@ -285,7 +285,7 @@ public struct BackgroundStyle: PaintableStyle {
 }
 private struct BackgroundStyleKey: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
 extension EnvironmentValues { public var backgroundStyle: AnyShapeStyle? { get { self[BackgroundStyleKey.self] } set { self[BackgroundStyleKey.self] = newValue } } }
-extension View { public func backgroundStyle<S: ShapeStyle>(_ style: S) -> some View { environment(\.backgroundStyle, style is BackgroundStyle ? nil : AnyShapeStyle(style)) } }
+extension View { nonisolated public func backgroundStyle<S: ShapeStyle>(_ style: S) -> some View { environment(\.backgroundStyle, style is BackgroundStyle ? nil : AnyShapeStyle(style)) } }
 public struct SeparatorShapeStyle: PaintableStyle {
     public init() {}
     func paint(in env: EnvironmentValues) -> Paint { .color(Color.separator.resolve(in: env)) }

@@ -22,12 +22,12 @@ extension LabeledContent where Label == Text, Content == Text {
 public enum SubmitLabel: Hashable, Sendable { case done, go, send, join, route, search, `return`, next, `continue` }
 public enum TextInputAutocapitalization: Hashable, Sendable { case never, words, sentences, characters }
 extension View {
-    public func autocorrectionDisabled(_ disable: Bool = true) -> some View { self }
-    public func disableAutocorrection(_ disable: Bool?) -> some View { self }
-    public func textInputAutocapitalization(_ value: TextInputAutocapitalization?) -> some View { environment(\.autocapitalization, value ?? .sentences) }
-    public func submitLabel(_ label: SubmitLabel) -> some View { environment(\.submitLabel, label) }
+    nonisolated public func autocorrectionDisabled(_ disable: Bool = true) -> some View { self }
+    nonisolated public func disableAutocorrection(_ disable: Bool?) -> some View { self }
+    nonisolated public func textInputAutocapitalization(_ value: TextInputAutocapitalization?) -> some View { environment(\.autocapitalization, value ?? .sentences) }
+    nonisolated public func submitLabel(_ label: SubmitLabel) -> some View { environment(\.submitLabel, label) }
     /// For `keyboardType`, which takes a UIKit type.
-    @_spi(Host) public func keyboardKind(_ kind: KeyboardKind) -> some View { environment(\.keyboardKind, kind) }
+    @_spi(Host) nonisolated public func keyboardKind(_ kind: KeyboardKind) -> some View { environment(\.keyboardKind, kind) }
 }
 private struct SubmitLabelKey: EnvironmentKey { static var defaultValue: SubmitLabel { .return } }
 private struct KeyboardKindKey: EnvironmentKey { static var defaultValue: KeyboardKind { .text } }

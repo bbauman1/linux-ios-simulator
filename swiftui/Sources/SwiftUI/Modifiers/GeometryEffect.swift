@@ -33,7 +33,7 @@ extension ProjectionTransform {
     public init(_ m: CGAffineTransform) { (m11, m12, m21, m22, m31, m32) = (m.a, m.b, m.c, m.d, m.tx, m.ty) }
 }
 extension View {
-    public func transformEffect(_ transform: CGAffineTransform) -> some View { projectionEffect(ProjectionTransform(transform)) }
+    nonisolated public func transformEffect(_ transform: CGAffineTransform) -> some View { projectionEffect(ProjectionTransform(transform)) }
 }
 #endif
 func inverse(of m: [Double]) -> [Double]? {
@@ -65,5 +65,5 @@ public struct _GeometryEffectBody<Effect: GeometryEffect>: View {
 }
 public protocol AnimatableModifier: Animatable, ViewModifier {}
 extension View {
-    public func projectionEffect(_ transform: ProjectionTransform) -> some View { effect { $0.transforms.append(.matrix(transform.values)) } }
+    nonisolated public func projectionEffect(_ transform: ProjectionTransform) -> some View { effect { $0.transforms.append(.matrix(transform.values)) } }
 }
