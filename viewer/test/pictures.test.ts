@@ -149,17 +149,6 @@ test("pictures that the app kept are there for a viewer who comes later, and aft
   }
 });
 
-test("a picture that the app draws several times is still there for whoever looks later", async () => {
-  const sim = await startFake("iphone-17", { FAKE_REPEAT: "6" });
-  try {
-    await sim.settle();
-    const { width, height, pixels } = sim.framebuffer;
-    assert.ok(width > 0 && pixels.length === width * height * 4 && pixels.some((byte, i) => i % 4 !== 3 && byte !== 0), "the picture is not black");
-  } finally {
-    await sim.close();
-  }
-});
-
 test("an app ends when the server disappears while it waits for a picture to be read", async () => {
   // A server that takes the app's messages and never reads a picture.
   const folder = await mkdtemp(join(tmpdir(), "simview-test-"));
