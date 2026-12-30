@@ -98,6 +98,13 @@
    "sha": "93f9b18256c11c3e0833f2fddf9fb82af5c6a94a",
    "title": "Every iOS framework has its names; widgets, CarPlay, NFC, migrations and Apple's true constants",
    "since": 1798655063.7523274
+  },
+  {
+   "pr": 484,
+   "branch": "glass/speed",
+   "sha": "b91b590b7b611017ba957d5ffd7d7d9412ba0fd0",
+   "title": "System colors change with the glass below them, and a faster blur behind bars",
+   "since": 1798655071.331687
   }
  ],
  "refused": {
