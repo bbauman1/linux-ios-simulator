@@ -1,6 +1,7 @@
 public enum SCNMovabilityHint: Int, Sendable { case fixed, movable }
 
 open class SCNNode: NSObject, NSCopying, SCNAnimatable {
+  private var isAdjusting = false
   open var name: String?
   private var kept: [String: Any] = [:]
   /// Nodes keep any value under any name. The names of their own properties don't change the properties.
@@ -80,7 +81,11 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   func local(_ p: Pose) -> simd_float4x4 { pivoted.map { p.matrix * $0.inverse } ?? p.matrix }
   func drawnWorld(at time: Double) -> simd_float4x4 {
     var m = (parent?.drawnWorld(at: time) ?? .same) * seen(at: time).matrix
-    for c in constraints ?? [] where c.isEnabled { m = c.apply(m, self, time) }
+    // A constraint that looks for what is in the way passes this node again.
+    if !isAdjusting, let all = constraints, !all.isEmpty {
+      isAdjusting = true; defer { isAdjusting = false }
+      for c in all where c.isEnabled { m = c.apply(m, self, time) }
+    }
     return pivoted.map { m * $0.inverse } ?? m
   }
 

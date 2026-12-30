@@ -2728,7 +2728,6 @@ public let AVAssetExportPresetAppleProRes4444LPCM: String = "AVAssetExportPreset
 public let AVVideoCodecAppleProRes422: String = "AVVideoCodecAppleProRes422"
 public let AVVideoCodecAppleProRes4444: String = "AVVideoCodecAppleProRes4444"
 public let AVVideoColorPrimaries_EBU_3213: String = "AVVideoColorPrimaries_EBU_3213"
-public let AVVideoColorPrimaries_SMPTE_C: String = "SMPTE_C"
 public let AVVideoLogTransferFunctionKey: String = "LogTransferFunction"
 public let AVVideoLogTransferFunction_AppleLog: String = "com.apple.rec2020.apple-log"
 public let AVVideoLogTransferFunction_AppleLog2: String = "com.apple.apple-wide-gamut.apple-log"

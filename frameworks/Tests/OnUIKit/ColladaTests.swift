@@ -82,7 +82,7 @@ private let model = """
     near(mover.convertPosition(SCNVector3(1, 0, 0), to: nil), SCNVector3(0, 5, 0), "steps in their order"); near(plain.position, SCNVector3(20, 0, 0), "a matrix")
 
     // Mesh and material
-    let g = plain.geometry!; same(g.name, "Square"); same(g.sources(for: .vertex).first?.vectorCount, 4); same(g.elementCount, 1); same(g.sources(for: .texcoord).count, 1)
+    let g = plain.geometry!; same(g.name, "Square", "name"); same(g.sources(for: .vertex).first?.vectorCount, 4, "corners"); same(g.elementCount, 1, "elements"); same(g.sources(for: .texcoord).count, 1, "texture places")
     check(hit(plain, 0.5, 3.5) && !hit(plain, 1.5, 1), "four corners make two triangles")
     let m = g.firstMaterial!; same(m.name, "Paint"); same(m.lightingModel, .phong); same(m.shininess, 0.5); same(m.transparency, 0.5); same(m.diffuse.wrapS, .mirror); same(m.diffuse.wrapT, .repeat)
     same((m.diffuse.contents as? URL)?.lastPathComponent, "red one.png", "a picture with a space in its name")

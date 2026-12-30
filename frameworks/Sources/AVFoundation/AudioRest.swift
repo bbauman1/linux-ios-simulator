@@ -368,9 +368,6 @@ extension AVAudioUnitComponent {
 extension AVAudioUnitComponent { public struct TagsDidChangeMessage: @unchecked Sendable {
   init() {}
 } }
-extension AVAudioUnitComponentManager {
-  public static func shared() -> Self { _missing("shared") }
-}
 extension AVAudioUnitComponentManager { public struct RegistrationsChangedMessage: @unchecked Sendable {
   init() {}
 } }
