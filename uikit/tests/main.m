@@ -7538,6 +7538,21 @@ static void TestOwnSymbols(void) {
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
 }
 // The first column of a split view can start as an empty navigation controller that gets its page later.
+static void TestMovingAnimatedLayers(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  CALayer *a = [CALayer layer], *b = [CALayer layer], *c = [CALayer layer];
+  [w.layer addSublayer:a]; [w.layer addSublayer:b]; [a addSublayer:c]; [w makeKeyAndVisible];
+  CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"]; fade.fromValue = @0; fade.toValue = @1; fade.duration = 5;
+  [a addAnimation:fade forKey:@"fade"]; [c addAnimation:fade forKey:@"fade"];
+  SIMHostAdvance(0.02);
+  [w.layer addSublayer:a];  // to the front
+  CHECK([a animationForKey:@"fade"] && [c animationForKey:@"fade"] && w.layer.sublayers.lastObject == a);
+  [b addSublayer:c];
+  CHECK([c animationForKey:@"fade"] && c.superlayer == b && !a.sublayers.count);
+  [c removeFromSuperlayer];
+  CHECK(![c animationForKey:@"fade"]);
+  w.hidden = YES;
+}
 static void TestGraphicsValuesByName(void) {
   CAShapeLayer *l = [CAShapeLayer layer];
   l.fillColor = NULL;
@@ -8150,7 +8165,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
