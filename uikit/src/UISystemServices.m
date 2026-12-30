@@ -174,34 +174,6 @@ static id<UIKeyInput> Keys(void) { id r = UIApplication.sharedApplication.simFir
 - (UIInputViewController *)inputAccessoryViewController { return nil; }
 @end
 
-#pragma mark Printing
-@implementation UIPrintInfo
-+ (UIPrintInfo *)printInfo { return [self new]; }
-- (instancetype)init { if ((self = [super init])) _jobName = @""; return self; }
-- (id)copyWithZone:(NSZone *)z { UIPrintInfo *i = [UIPrintInfo new]; i.jobName = _jobName; i.printerID = _printerID; i.outputType = _outputType; i.orientation = _orientation; i.duplex = _duplex; return i; }
-@end
-@implementation UIPrintFormatter
-- (id)copyWithZone:(NSZone *)z { UIPrintFormatter *f = [self.class new]; f.perPageContentInsets = _perPageContentInsets; f.maximumContentHeight = _maximumContentHeight; f.maximumContentWidth = _maximumContentWidth; f.startPage = _startPage; return f; }
-@end
-@implementation UIMarkupTextPrintFormatter
-- (instancetype)initWithMarkupText:(NSString *)t { if ((self = [super init])) _markupText = [t copy]; return self; }
-- (id)copyWithZone:(NSZone *)z { UIMarkupTextPrintFormatter *f = [super copyWithZone:z]; f.markupText = _markupText; return f; }
-@end
-@implementation UISimpleTextPrintFormatter
-- (instancetype)initWithText:(NSString *)t { if ((self = [super init])) _text = [t copy]; return self; }
-- (instancetype)initWithAttributedText:(NSAttributedString *)t { if ((self = [super init])) _attributedText = [t copy]; return self; }
-- (id)copyWithZone:(NSZone *)z { UISimpleTextPrintFormatter *f = [super copyWithZone:z]; f.text = _text; f.attributedText = _attributedText; return f; }
-@end
-@implementation UIPrintInteractionController
-+ (BOOL)isPrintingAvailable { return NO; }
-+ (UIPrintInteractionController *)sharedPrintController { static UIPrintInteractionController *c; static dispatch_once_t o; dispatch_once(&o, ^{ c = [self new]; }); return c; }
-+ (BOOL)canPrintURL:(NSURL *)u { return NO; }
-+ (BOOL)canPrintData:(NSData *)d { return NO; }
-- (BOOL)presentAnimated:(BOOL)a completionHandler:(UIPrintInteractionCompletionHandler)c { return NO; }
-- (BOOL)presentFromRect:(CGRect)r inView:(UIView *)v animated:(BOOL)a completionHandler:(UIPrintInteractionCompletionHandler)c { return NO; }
-- (void)dismissAnimated:(BOOL)a {}
-@end
-
 #pragma mark Words
 @implementation UIReferenceLibraryViewController
 + (BOOL)dictionaryHasDefinitionForTerm:(NSString *)t { return NO; }
@@ -245,6 +217,8 @@ static NSMutableSet *Learned(void) { static NSMutableSet *s; static dispatch_onc
 NSNotificationName const UILargeContentViewerInteractionEnabledStatusDidChangeNotification = @"UILargeContentViewerInteractionEnabledStatusDidChangeNotification";
 @implementation UILargeContentViewerInteraction
 @synthesize view = _view, gestureRecognizerForExclusionRelationship = _exclusion;
+- (instancetype)init { return [self initWithDelegate:nil]; }
+- (instancetype)initWithDelegate:(id<UILargeContentViewerInteractionDelegate>)d { if ((self = [super init])) _delegate = d; return self; }
 - (UIGestureRecognizer *)gestureRecognizerForExclusionRelationship { return _exclusion ?: (_exclusion = [UIGestureRecognizer new]); }
 + (BOOL)isEnabled { return NO; }
 - (void)willMoveToView:(UIView *)v {}

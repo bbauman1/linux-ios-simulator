@@ -1,4 +1,4 @@
-// "Nothing here" pages. Sizes and spacing are from memory of iOS, not measured.
+// "Nothing here" pages. Sizes and spacing are measured on iOS 18.
 #import "UIKitPrivate.h"
 #import <UIKit/UIContentUnavailableConfiguration.h>
 #import <objc/runtime.h>
@@ -38,8 +38,8 @@
   _buttonProperties = [UIContentUnavailableButtonProperties new];
   _secondaryButtonProperties = [UIContentUnavailableButtonProperties new];
   _background = [UIBackgroundConfiguration clearConfiguration];
-  _directionalLayoutMargins = NSDirectionalEdgeInsetsMake(20, 20, 20, 20);
-  _imageToTextPadding = 12; _textToSecondaryTextPadding = 6; _textToButtonPadding = 16; _buttonToSecondaryButtonPadding = 8;
+  _directionalLayoutMargins = NSDirectionalEdgeInsetsMake(20, 32, 20, 32);
+  _imageToTextPadding = 15; _textToSecondaryTextPadding = 3; _textToButtonPadding = 20; _buttonToSecondaryButtonPadding = 8;
   return self;
 }
 + (instancetype)emptyConfiguration { return [self new]; }
@@ -47,6 +47,7 @@
   UIContentUnavailableConfiguration *c = [self new];
   c->_loading = YES;
   c.text = @"Loading…";
+  c.imageToTextPadding = 14;
   c.textProperties.font = [UIFont preferredFontForTextStyle:UIFontTextStyleSubheadline];
   c.textProperties.color = UIColor.secondaryLabelColor;
   return c;
@@ -119,7 +120,8 @@ static UIButton *Press(UIButtonConfiguration *c, UIContentUnavailableButtonPrope
   _back.userInteractionEnabled = NO;
   [self addSubview:_back];
   UIView *top = nil;
-  if (_c->_loading) { UIActivityIndicatorView *s = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium]; [s startAnimating]; top = s; }
+  if (_c->_loading) { UIActivityIndicatorView *s = [[UIActivityIndicatorView alloc] initWithActivityIndicatorStyle:UIActivityIndicatorViewStyleMedium]; [s startAnimating]; top = s;
+    [s.widthAnchor constraintEqualToConstant:97.0 / 3].active = [s.heightAnchor constraintEqualToConstant:97.0 / 3].active = YES; }
   else if (_c.image) {
     UIListContentImageProperties *p = _c.imageProperties;
     UIImageView *v = [[UIImageView alloc] initWithImage:_c.image];
@@ -146,7 +148,7 @@ static UIButton *Press(UIButtonConfiguration *c, UIContentUnavailableButtonPrope
   NSDirectionalEdgeInsets m = _c.directionalLayoutMargins;
   UILayoutGuide *g = self.safeAreaLayoutGuide;
   [NSLayoutConstraint activateConstraints:@[
-    [_stack.centerYAnchor constraintEqualToAnchor:g.centerYAnchor],
+    [_stack.centerYAnchor constraintEqualToAnchor:g.centerYAnchor constant:x || y ? 3.5 : 0],
     [_stack.leadingAnchor constraintEqualToAnchor:g.leadingAnchor constant:m.leading],
     [_stack.trailingAnchor constraintEqualToAnchor:g.trailingAnchor constant:-m.trailing],
   ]];
