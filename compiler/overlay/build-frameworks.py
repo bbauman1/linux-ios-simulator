@@ -1,0 +1,121 @@
+#!/usr/bin/env python3
+"""Adds the modules of frameworks/ to an overlay that has UIKit and SwiftUI (build-uikit.sh, build-swiftui.sh).
+
+usage: SWIFTC=path UIKIT_LIB=dir RENDERING=dir overlay/build-frameworks.py OVERLAY_DIR [module...]
+Works out the order from the imports, builds four modules at a time (JOBS=n), and goes on past failures: a module that
+fails takes only the ones that import it along. Logs are in OVERLAY_DIR/tmp/frameworks. With module names, it builds those again.
+MACROS=dir says where the plugins with the macros of SwiftData, TipKit and FoundationModels are, if the compiler doesn't have them.
+"""
+import concurrent.futures as cf, os, re, shlex, shutil, subprocess, sys
+here = os.path.dirname(os.path.abspath(__file__)); root = os.path.dirname(os.path.dirname(here)); fw = root + '/frameworks'
+out = os.path.realpath(sys.argv[1]); only = set(sys.argv[2:]); inc = out + '/include'; tmp = out + '/tmp/frameworks'; E = os.environ
+flags = open(out + '/flags').read().split('\n')[:-1]
+# In other modules of the overlay: Foundation, UIKit and SwiftUI bring these, or a script of their own builds them.
+ELSEWHERE = {'MachO', 'CoreFoundation', 'Darwin', 'ObjectiveC', 'FoundationAdditions', 'UniformTypeIdentifiers', 'CoreGraphics', 'QuartzCore',
+             'CoreTransferable', 'Symbols', 'Charts', 'CoreData', '_CoreData_Combine', '_CoreData_SwiftUI'}
+CLANG = ['clang', '-O2', '-fPIC', '-Wall', '-Wextra', '-Werror']
+def script(name): return subprocess.run([f'{fw}/scripts/{name}.sh'], check=True, capture_output=True, text=True).stdout.strip()
+def cobject(name, source, *more):
+    subprocess.run([*CLANG, *more, '-c', f'{fw}/Sources/{source}', '-o', f'{tmp}/{name}.o'], check=True); return f'{tmp}/{name}.o'
+def cmap(name): return ['-Xcc', f'-fmodule-map-file={fw}/Sources/{name}/module.modulemap']
+def hide(): return ['-Xlinker', '-Bsymbolic', '-Xlinker', '--exclude-libs=ALL']
+def renderer(): return ['-Xcc', f'-fmodule-map-file={E["RENDERING"]}/include/module.modulemap', '-L', E['RENDERING'] + '/lib', '-lsimrender']
+def modules(*names):
+    for n in names: shutil.copytree(f'{fw}/modules/{n}', f'{inc}/{n}', dirs_exist_ok=True)
+def commoncrypto(crypto):
+    modules('CommonCrypto'); d = f'{fw}/Sources/CommonCrypto'
+    subprocess.run(['clang', '-O2', '-fPIC', '-shared', '-I', f'{fw}/modules', '-I', crypto + '/include', *(f'{d}/{f}' for f in os.listdir(d) if f.endswith('.c')), '-o',
+                    f'{out}/lib/libCommonCrypto.so', '-Wl,-Bsymbolic', '-Wl,--exclude-libs,ALL', crypto + '/libCCryptoBoringSSL.a', '-lstdc++', '-lpthread'], check=True)
+def cryptokit():
+    crypto = script('crypto'); commoncrypto(crypto)
+    return ['@' + crypto + '/swift-flags', *hide(), crypto + '/libCryptoSupport.a', crypto + '/libCCryptoBoringSSL.a', '-lstdc++', *swift_files(crypto + '/CryptoKit')]
+def security():
+    crypto = script('crypto')
+    return [*cmap('CSecurity'), cobject('security', 'CSecurity/security.c', '-fvisibility=hidden', '-I', crypto + '/include'), *hide(), crypto + '/libCCryptoBoringSSL.a', '-lstdc++']
+def compression(): modules('Compression'); link = f'{out}/lib/libCompression.so'; os.path.lexists(link) or os.symlink('libswiftCompression.so', link); return ['-import-underlying-module', cobject('compression', 'Compression/compression.c', '-I', fw + '/modules'), '-lz', '-ldl']
+def network(): return [*cmap('CNetwork'), *(cobject(p, f'CNetwork/{p}.c', '-fvisibility=hidden') for p in ('network', 'tls')), '-ldl']
+def javascript():
+    q = script('quickjs')
+    subprocess.run(['clang', '-O2', '-fPIC', '-fvisibility=hidden', '-I', q, '-c', f'{fw}/Sources/CJavaScript/javascript.c', '-o', f'{tmp}/javascript.o'], check=True)
+    return [*cmap('CJavaScript'), f'{tmp}/javascript.o', q + '/libquickjs.a', '-Xlinker', '--exclude-libs=ALL', '-lm']
+def pdf(): return cmap('CPDF')   # build-uikit.sh makes the library.
+def simd():
+    os.makedirs(tmp + '/simd-float', exist_ok=True); s = open(f'{fw}/Sources/simd/Double.swift').read()
+    for a, b in (('Double', 'Float'), ('double', 'float'), ('simd_quatd', 'simd_quatf')): s = s.replace(a, b)
+    open(tmp + '/simd-float/Float.swift', 'w').write(s); return [tmp + '/simd-float/Float.swift']
+def box2d(): b = script('box2d'); return ['-I', b + '/CBox2D', '-L', b, '-lCBox2D', '-Xlinker', '--exclude-libs=ALL']
+def bullet():
+    b = script('bullet'); subprocess.run(['clang++', '-std=c++17', '-O2', '-DNDEBUG', '-fPIC', '-fvisibility=hidden', '-w', '-I', b + '/src/src', '-c',
+                                          f'{fw}/Sources/CBullet/bridge.cpp', '-o', f'{tmp}/bullet.o'], check=True)
+    return ['-I', f'{fw}/Sources/CBullet', f'{tmp}/bullet.o', '-L', b, '-lBullet', '-lstdc++', '-Xlinker', '--exclude-libs=ALL']
+def system():   # Apple's own package, with a script that builds it. It puts everything in one folder.
+    d = tmp + '/System-out'; os.makedirs(d, exist_ok=True); w = tmp + '/swiftc'
+    with open(w, 'w') as f: f.write('#!/bin/bash\nexec ' + ' '.join(map(shlex.quote, [E['SWIFTC'], *flags])) + ' "$@"\n')
+    os.chmod(w, 0o755)
+    for n in ('CSystemForSystem', 'CSystemStatFSForSystem'): shutil.rmtree(f'{inc}/{n}', ignore_errors=True)   # Or a second build finds both.
+    subprocess.run([f'{fw}/scripts/system.sh', d], check=True, capture_output=True, text=True, env={**E, 'SYSTEM_SWIFTC': w})
+    for n in os.listdir(d):
+        if n.endswith('.so'): shutil.copy(f'{d}/{n}', out + '/lib/')
+        elif os.path.isdir(f'{d}/{n}'): shutil.copytree(f'{d}/{n}', f'{inc}/{n}', dirs_exist_ok=True)
+        else: shutil.copy(f'{d}/{n}', inc)
+def mapdata(): return [*cmap('_MapData'), cobject('mapdata', '_MapData/data.S', '-Wno-unused-command-line-argument', '-I', fw + '/Sources/_MapData'), '-lz']
+def sameas(n):
+    def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]
+    return f
+def linked(flags):  # The compiler would take objects and archives for Swift files.
+    return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'simd': simd,
+           'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'), 'Accelerate': sameas('Accelerate'),
+           'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
+def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))
+
+names = {d for d in os.listdir(fw + '/Sources') if swift_files(f'{fw}/Sources/{d}')} - ELSEWHERE - {'SQLiteFile', 'simd-float'}
+names = {n for n in names if not n.endswith('Macros') and n != 'XCTestAdditions'} | {'MobileCoreServices'}
+folder = lambda n: f'{fw}/Sources/' + ('CoreServices' if n == 'MobileCoreServices' else n)
+def imports(n):
+    text = '\n'.join(open(f).read() for f in swift_files(folder(n)))
+    return set(re.findall(r'^\s*(?:@\S+\s+)*(?:public |internal )?import (?:class |struct |enum |func |protocol )?(\w+)', text, re.M)) & names - {n}
+needs = {n: imports(n) for n in names}
+if not only: shutil.rmtree(tmp, ignore_errors=True)
+os.makedirs(tmp, exist_ok=True)
+if not only:   # C libraries that Swift code imports by name
+    modules('SQLite3', 'zlib')
+    if os.path.isdir('/usr/include/libxml2/libxml'):
+        modules('libxml'); shutil.copytree('/usr/include/libxml2/libxml', f'{inc}/libxml', dirs_exist_ok=True)
+
+def build(n):
+    d = f'{tmp}/{n}'; shutil.rmtree(d, ignore_errors=True); shutil.copytree(folder(n), d); log = open(f'{tmp}/{n}.log', 'w')
+    try: extra = SPECIAL.get(n, list)()
+    except subprocess.CalledProcessError as e: log.write(f'{e}: error: {e.stderr or ""}'); return False
+    if extra is None: return True
+    files = swift_files(d)
+    for f in files:   # Our Foundation has all that stock Swift takes from these.
+        s = open(f).read(); t = re.sub(r'^(\s*)(@_exported )?import (FoundationAdditions|FoundationNetworking)$', r'\1', s, flags=re.M)
+        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override').replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
+        t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
+        if t != s: open(f, 'w').write(t)
+    r = subprocess.run([E['SWIFTC'], *flags, E.get('OPT', '-O'), '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-library', '-emit-module',
+        '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-o', f'{out}/lib/libswift{n}.so', '-L', E['UIKIT_LIB'],
+        '-Xfrontend', '-disable-cross-import-overlays', '-Xfrontend', '-validate-tbd-against-ir=none',   # As in release compilers: it trips over private helpers.
+        '-enable-experimental-feature', 'SymbolLinkageMarkers', *(['-plugin-path', E['MACROS']] if 'MACROS' in E else []),
+        *linked(extra), *files], stdout=log, stderr=log)
+    cross = f'{fw}/modules/{n}.swiftcrossimport'
+    if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)
+    return r.returncode == 0
+
+todo = set(only or names); done, failed, running = set(), {}, {}
+with cf.ThreadPoolExecutor(int(E.get('JOBS', 4))) as pool:
+    while todo or running:
+        for n in sorted(todo):
+            bad = needs[n] & set(failed)
+            if bad: failed[n] = 'needs ' + ', '.join(sorted(bad)); todo.discard(n)
+            elif not needs[n] & (todo | set(running.values())): running[pool.submit(build, n)] = n; todo.discard(n)
+        if not running:
+            if todo and not any(needs[n] & set(failed) for n in todo): sys.exit(f'modules import each other: {sorted(todo)}')
+            continue
+        for f in cf.wait(running, return_when=cf.FIRST_COMPLETED).done:
+            n = running.pop(f)
+            if f.result(): done.add(n)
+            else: failed[n] = f'see {tmp}/{n}.log'
+print(f'{len(done)} built, {len(failed)} failed'); [print('FAILED', n, w) for n, w in sorted(failed.items())]
+sys.exit(bool(failed))

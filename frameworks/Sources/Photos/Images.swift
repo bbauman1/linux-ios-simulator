@@ -1,5 +1,6 @@
 import AVFoundation
 import FoundationAdditions
+import ImageIO
 import UIKit
 // Pictures and films of assets, in the size that the app wants.
 

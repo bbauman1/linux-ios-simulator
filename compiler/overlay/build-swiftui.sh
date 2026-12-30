@@ -19,7 +19,7 @@ copy() {
 }
 copy "$root/frameworks/Sources/CoreTransferable"; copy "$root/swiftui/Sources/SwiftUI"
 # UIKit's clock is the one that a played flow can stop.
-sed -i 's/^public func CACurrentMediaTime.*/@_exported import func QuartzCore.CACurrentMediaTime/' "$tmp/SwiftUI/Data/Curves.swift"
+sed -i -E 's/^(@_disfavoredOverload )?public func CACurrentMediaTime.*/@_exported import func QuartzCore.CACurrentMediaTime/' "$tmp/SwiftUI/Data/Curves.swift"
 grep -q QuartzCore "$tmp/SwiftUI/Data/Curves.swift"
 jobs=(); [ -e "$inc/Combine.swiftmodule" ] || { build Combine "$root/swiftui/Sources/Combine" & jobs+=($!); }
 build Symbols "$root/frameworks/Sources/Symbols" & jobs+=($!)
@@ -31,7 +31,7 @@ build SwiftUI "$tmp/SwiftUI" -lUIKit
 
 host=$tmp/host; mkdir "$host"; cp "$root"/uikit-bridge/Sources/SwiftUIHosting/*.swift "$here"/SwiftUI/*.swift "$host/"
 for f in Drawing TextEngine; do
-  sed 's/^import Sim/@_implementationOnly import Sim/; s/private func draw(_ node: RenderNode, _ context/func draw(_ node: RenderNode, _ context/' "$root/swiftui/Sources/SimRenderHost/$f.swift" > "$host/$f.swift"
+  sed 's/^import Sim/@_implementationOnly import Sim/; s/private func draw(_ node: RenderNode, _ context: OpaquePointer) {/func draw(_ node: RenderNode, _ context: OpaquePointer) {/' "$root/swiftui/Sources/SimRenderHost/$f.swift" > "$host/$f.swift"
 done
 build _SwiftUI_UIKit "$host" -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers \
   -Xcc -fmodule-map-file="$RENDERING/include/module.modulemap" -Xcc -fmodule-map-file="$SYMBOLS/include/module.modulemap" \

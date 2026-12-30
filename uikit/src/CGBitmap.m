@@ -405,3 +405,16 @@ void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef g, CGPoint a, CGP
 void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef g, CGPoint a, CGFloat r0, CGPoint b, CGFloat r1, CGGradientDrawingOptions o) {
   Fill(c, g, SR_GRADIENT_RADIAL, a, r0, b, r1, o);
 }
+
+#pragma mark For compiler/overlay/CoreGraphics, which gives Swift code CGFont, CGPDFDocument and what CoreText and ImageIO need
+
+/// Keeps the image.
+CGImageRef SIMImageMake(SrImage *i, BOOL opaque) {
+  if (!i) return NULL;
+  sr_retain(i);
+  SIMCGImage *image = [[SIMCGImage alloc] initTaking:i];
+  image->_opaque = opaque;
+  return REF(CGImageRef, image);
+}
+/// Takes over the path.
+CGPathRef SIMPathMake(SrPath *p) { return p ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:p]) : NULL; }
