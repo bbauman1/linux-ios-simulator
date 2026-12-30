@@ -1,9 +1,10 @@
 // The Core Foundation functions that apps use most, on GNUstep's classes. The types and constants come from frameworks/Sources/CoreFoundation, whose
 // own functions call the C library in stock Swift's Foundation, which isn't here.
-// Collections hold objects only: without callbacks, Apple's also take plain pointers. What Create and Copy functions give is managed by Swift.
+// Collections made without Core Foundation's own callbacks can hold plain pointers, which are boxed: see CFCollections.swift.
+// What Create and Copy functions give is managed by Swift.
 
 func _object(_ p: UnsafeRawPointer?) -> AnyObject { Unmanaged<AnyObject>.fromOpaque(p!).takeUnretainedValue() }
-func _pointer(_ x: Any?) -> UnsafeRawPointer? { x.map { UnsafeRawPointer(Unmanaged.passUnretained($0 as AnyObject).toOpaque()) } }
+func _pointer(_ x: Any?) -> UnsafeRawPointer? { x.flatMap { let x = $0 as AnyObject; return x is _Plain ? (x as! _Plain).pointer : UnsafeRawPointer(Unmanaged.passUnretained(x).toOpaque()) } }
 private func ns(_ r: CFRange) -> NSRange { NSRange(location: r.location, length: r.length) }
 private func cf(_ r: NSRange) -> CFRange { r.location == NSNotFound ? CFRange(location: kCFNotFound, length: 0) : CFRange(location: r.location, length: r.length) }
 private func order(_ r: ComparisonResult) -> CFComparisonResult { CFComparisonResult(rawValue: r.rawValue)! }
@@ -17,36 +18,32 @@ public func CFCalendarGetTypeID() -> CFTypeID { 36 }
 public func CFUUIDGetTypeID() -> CFTypeID { 38 }
 public func CFTimeZoneGetTypeID() -> CFTypeID { 43 }
 
-nonisolated(unsafe) public var kCFTypeArrayCallBacks = CFArrayCallBacks(), kCFTypeDictionaryValueCallBacks = CFDictionaryValueCallBacks()
-nonisolated(unsafe) public var kCFTypeDictionaryKeyCallBacks = CFDictionaryKeyCallBacks(), kCFCopyStringDictionaryKeyCallBacks = CFDictionaryKeyCallBacks()
-nonisolated(unsafe) public var kCFTypeSetCallBacks = CFSetCallBacks(), kCFCopyStringSetCallBacks = CFSetCallBacks()
-
 // MARK: Arrays
 public func CFArrayCreate(_ allocator: CFAllocator!, _ values: UnsafeMutablePointer<UnsafeRawPointer?>!, _ count: CFIndex, _ callbacks: UnsafePointer<CFArrayCallBacks>!) -> CFArray! {
-  let made = NSMutableArray(); for i in 0..<count { made.add(_object(values[i])) }; return (made.copy() as! NSArray)
+  let made = CFArrayCreateMutable(nil, 0, callbacks)!; for i in 0..<count { made.add(_value(values[i], made)) }; return _asPlain(made, made.copy() as! NSArray)
 }
-public func CFArrayCreateMutable(_ allocator: CFAllocator!, _ capacity: CFIndex, _ callbacks: UnsafePointer<CFArrayCallBacks>!) -> CFMutableArray! { NSMutableArray() }
-public func CFArrayCreateCopy(_ allocator: CFAllocator!, _ array: CFArray!) -> CFArray! { (array.copy() as! NSArray) }
-public func CFArrayCreateMutableCopy(_ allocator: CFAllocator!, _ capacity: CFIndex, _ array: CFArray!) -> CFMutableArray! { (array.mutableCopy() as! NSMutableArray) }
+public func CFArrayCreateMutable(_ allocator: CFAllocator!, _ capacity: CFIndex, _ callbacks: UnsafePointer<CFArrayCallBacks>!) -> CFMutableArray! { let made = NSMutableArray(); if let callbacks { _mark(made, .init(callbacks.pointee)) } else { _mark(made, .none) }; return made }
+public func CFArrayCreateCopy(_ allocator: CFAllocator!, _ array: CFArray!) -> CFArray! { _asPlain(array, array.copy() as! NSArray) }
+public func CFArrayCreateMutableCopy(_ allocator: CFAllocator!, _ capacity: CFIndex, _ array: CFArray!) -> CFMutableArray! { _asPlain(array, array.mutableCopy() as! NSMutableArray) }
 /// The pointer is valid as long as the array is alive and not changed.
 public func CFArrayGetValueAtIndex(_ array: CFArray!, _ index: CFIndex) -> UnsafeRawPointer! { _pointer(array.object(at: index)) }
 public func CFArrayGetValues(_ array: CFArray!, _ range: CFRange, _ values: UnsafeMutablePointer<UnsafeRawPointer?>!) { for i in 0..<range.length { values[i] = _pointer(array.object(at: range.location + i)) } }
 private func places(_ array: NSArray, _ range: CFRange, _ value: UnsafeRawPointer?) -> [Int] {
-  let wanted = _object(value); return (range.location..<(range.location + range.length)).filter { let own = array.object(at: $0) as AnyObject; return own === wanted || own.isEqual(wanted) }
+  let wanted = _value(value, array); return (range.location..<(range.location + range.length)).filter { let own = array.object(at: $0) as AnyObject; return own === wanted || own.isEqual(wanted) }
 }
 public func CFArrayContainsValue(_ array: CFArray!, _ range: CFRange, _ value: UnsafeRawPointer!) -> Bool { !places(array, range, value).isEmpty }
 public func CFArrayGetCountOfValue(_ array: CFArray!, _ range: CFRange, _ value: UnsafeRawPointer!) -> CFIndex { places(array, range, value).count }
 public func CFArrayGetFirstIndexOfValue(_ array: CFArray!, _ range: CFRange, _ value: UnsafeRawPointer!) -> CFIndex { places(array, range, value).first ?? kCFNotFound }
 public func CFArrayGetLastIndexOfValue(_ array: CFArray!, _ range: CFRange, _ value: UnsafeRawPointer!) -> CFIndex { places(array, range, value).last ?? kCFNotFound }
-public func CFArrayAppendValue(_ array: CFMutableArray!, _ value: UnsafeRawPointer!) { array.add(_object(value)) }
+public func CFArrayAppendValue(_ array: CFMutableArray!, _ value: UnsafeRawPointer!) { array.add(_value(value, array)) }
 public func CFArrayAppendArray(_ array: CFMutableArray!, _ other: CFArray!, _ range: CFRange) { for i in 0..<range.length { array.add(other.object(at: range.location + i)) } }
-public func CFArrayInsertValueAtIndex(_ array: CFMutableArray!, _ index: CFIndex, _ value: UnsafeRawPointer!) { array.insert(_object(value), at: index) }
-public func CFArraySetValueAtIndex(_ array: CFMutableArray!, _ index: CFIndex, _ value: UnsafeRawPointer!) { if index == array.count { array.add(_object(value)) } else { array.replaceObject(at: index, with: _object(value)) } }
+public func CFArrayInsertValueAtIndex(_ array: CFMutableArray!, _ index: CFIndex, _ value: UnsafeRawPointer!) { array.insert(_value(value, array), at: index) }
+public func CFArraySetValueAtIndex(_ array: CFMutableArray!, _ index: CFIndex, _ value: UnsafeRawPointer!) { if index == array.count { array.add(_value(value, array)) } else { array.replaceObject(at: index, with: _value(value, array)) } }
 public func CFArrayRemoveValueAtIndex(_ array: CFMutableArray!, _ index: CFIndex) { array.removeObject(at: index) }
 public func CFArrayRemoveAllValues(_ array: CFMutableArray!) { array.removeAllObjects() }
 public func CFArrayExchangeValuesAtIndices(_ array: CFMutableArray!, _ a: CFIndex, _ b: CFIndex) { array.exchangeObject(at: a, withObjectAt: b) }
 public func CFArrayReplaceValues(_ array: CFMutableArray!, _ range: CFRange, _ values: UnsafeMutablePointer<UnsafeRawPointer?>!, _ count: CFIndex) {
-  let new = (0..<count).map { _object(values[$0]) }  // before any of them goes with the old ones
+  let new = (0..<count).map { _value(values[$0], array) }  // before any of them goes with the old ones
   for _ in 0..<range.length { array.removeObject(at: range.location) }; for (i, value) in new.enumerated() { array.insert(value, at: range.location + i) }
 }
 public func CFArrayApplyFunction(_ array: CFArray!, _ range: CFRange, _ applier: CFArrayApplierFunction!, _ context: UnsafeMutableRawPointer!) { for i in 0..<range.length { applier(_pointer(array.object(at: range.location + i)), context) } }
@@ -63,21 +60,23 @@ public func CFArrayBSearchValues(_ array: CFArray!, _ range: CFRange, _ value: U
 // MARK: Dictionaries
 public func CFDictionaryCreate(_ allocator: CFAllocator!, _ keys: UnsafeMutablePointer<UnsafeRawPointer?>!, _ values: UnsafeMutablePointer<UnsafeRawPointer?>!, _ count: CFIndex,
                                _ keyCallbacks: UnsafePointer<CFDictionaryKeyCallBacks>!, _ valueCallbacks: UnsafePointer<CFDictionaryValueCallBacks>!) -> CFDictionary! {
-  let made = NSMutableDictionary(); for i in 0..<count { CFDictionaryAddValue(made, keys[i], values[i]) }; return (made.copy() as! NSDictionary)
+  let made = CFDictionaryCreateMutable(nil, 0, keyCallbacks, valueCallbacks)!; for i in 0..<count { CFDictionaryAddValue(made, keys[i], values[i]) }; return _asPlain(made, made.copy() as! NSDictionary)
 }
-public func CFDictionaryCreateMutable(_ allocator: CFAllocator!, _ capacity: CFIndex, _ keyCallbacks: UnsafePointer<CFDictionaryKeyCallBacks>!, _ valueCallbacks: UnsafePointer<CFDictionaryValueCallBacks>!) -> CFMutableDictionary! { NSMutableDictionary() }
-public func CFDictionaryCreateCopy(_ allocator: CFAllocator!, _ dictionary: CFDictionary!) -> CFDictionary! { (dictionary.copy() as! NSDictionary) }
-public func CFDictionaryCreateMutableCopy(_ allocator: CFAllocator!, _ capacity: CFIndex, _ dictionary: CFDictionary!) -> CFMutableDictionary! { (dictionary.mutableCopy() as! NSMutableDictionary) }
-public func CFDictionaryGetValue(_ dictionary: CFDictionary!, _ key: UnsafeRawPointer!) -> UnsafeRawPointer! { _pointer(dictionary.object(forKey: _object(key))) }
+public func CFDictionaryCreateMutable(_ allocator: CFAllocator!, _ capacity: CFIndex, _ keyCallbacks: UnsafePointer<CFDictionaryKeyCallBacks>!, _ valueCallbacks: UnsafePointer<CFDictionaryValueCallBacks>!) -> CFMutableDictionary! {
+  let made = NSMutableDictionary(); _mark(made, valueCallbacks.map { .init($0.pointee) } ?? .none); _mark(made, keyCallbacks.map { .init($0.pointee) } ?? .none, keys: true); return made
+}
+public func CFDictionaryCreateCopy(_ allocator: CFAllocator!, _ dictionary: CFDictionary!) -> CFDictionary! { _asPlain(dictionary, dictionary.copy() as! NSDictionary) }
+public func CFDictionaryCreateMutableCopy(_ allocator: CFAllocator!, _ capacity: CFIndex, _ dictionary: CFDictionary!) -> CFMutableDictionary! { _asPlain(dictionary, dictionary.mutableCopy() as! NSMutableDictionary) }
+public func CFDictionaryGetValue(_ dictionary: CFDictionary!, _ key: UnsafeRawPointer!) -> UnsafeRawPointer! { _pointer(dictionary.object(forKey: _value(key, dictionary, keys: true))) }
 public func CFDictionaryGetValueIfPresent(_ dictionary: CFDictionary!, _ key: UnsafeRawPointer!, _ value: UnsafeMutablePointer<UnsafeRawPointer?>!) -> Bool {
   guard let found = CFDictionaryGetValue(dictionary, key) else { return false }
   value?.pointee = found; return true
 }
-public func CFDictionaryContainsKey(_ dictionary: CFDictionary!, _ key: UnsafeRawPointer!) -> Bool { dictionary.object(forKey: _object(key)) != nil }
+public func CFDictionaryContainsKey(_ dictionary: CFDictionary!, _ key: UnsafeRawPointer!) -> Bool { dictionary.object(forKey: _value(key, dictionary, keys: true)) != nil }
 public func CFDictionaryContainsValue(_ dictionary: CFDictionary!, _ value: UnsafeRawPointer!) -> Bool { CFDictionaryGetCountOfValue(dictionary, value) > 0 }
 public func CFDictionaryGetCountOfKey(_ dictionary: CFDictionary!, _ key: UnsafeRawPointer!) -> CFIndex { CFDictionaryContainsKey(dictionary, key) ? 1 : 0 }
 public func CFDictionaryGetCountOfValue(_ dictionary: CFDictionary!, _ value: UnsafeRawPointer!) -> CFIndex {
-  let wanted = _object(value); var count = 0; dictionary.enumerateKeysAndObjects(options: []) { _, own, _ in if (own as AnyObject).isEqual(wanted) { count += 1 } }; return count
+  let wanted = _value(value, dictionary); var count = 0; dictionary.enumerateKeysAndObjects(options: []) { _, own, _ in if (own as AnyObject).isEqual(wanted) { count += 1 } }; return count
 }
 public func CFDictionaryGetKeysAndValues(_ dictionary: CFDictionary!, _ keys: UnsafeMutablePointer<UnsafeRawPointer?>!, _ values: UnsafeMutablePointer<UnsafeRawPointer?>!) {
   var i = 0; dictionary.enumerateKeysAndObjects(options: []) { key, value, _ in keys?[i] = _pointer(key); values?[i] = _pointer(value); i += 1 }
@@ -85,30 +84,30 @@ public func CFDictionaryGetKeysAndValues(_ dictionary: CFDictionary!, _ keys: Un
 public func CFDictionaryApplyFunction(_ dictionary: CFDictionary!, _ applier: CFDictionaryApplierFunction!, _ context: UnsafeMutableRawPointer!) {
   dictionary.enumerateKeysAndObjects(options: []) { key, value, _ in applier(_pointer(key), _pointer(value), context) }
 }
-public func CFDictionarySetValue(_ dictionary: CFMutableDictionary!, _ key: UnsafeRawPointer!, _ value: UnsafeRawPointer!) { dictionary.setObject(_object(value), forKey: _object(key) as! any NSCopying) }
+public func CFDictionarySetValue(_ dictionary: CFMutableDictionary!, _ key: UnsafeRawPointer!, _ value: UnsafeRawPointer!) { dictionary.setObject(_value(value, dictionary), forKey: _value(key, dictionary, keys: true) as! any NSCopying) }
 public func CFDictionaryAddValue(_ dictionary: CFMutableDictionary!, _ key: UnsafeRawPointer!, _ value: UnsafeRawPointer!) { if !CFDictionaryContainsKey(dictionary, key) { CFDictionarySetValue(dictionary, key, value) } }
 public func CFDictionaryReplaceValue(_ dictionary: CFMutableDictionary!, _ key: UnsafeRawPointer!, _ value: UnsafeRawPointer!) { if CFDictionaryContainsKey(dictionary, key) { CFDictionarySetValue(dictionary, key, value) } }
-public func CFDictionaryRemoveValue(_ dictionary: CFMutableDictionary!, _ key: UnsafeRawPointer!) { dictionary.removeObject(forKey: _object(key)) }
+public func CFDictionaryRemoveValue(_ dictionary: CFMutableDictionary!, _ key: UnsafeRawPointer!) { dictionary.removeObject(forKey: _value(key, dictionary, keys: true)) }
 public func CFDictionaryRemoveAllValues(_ dictionary: CFMutableDictionary!) { dictionary.removeAllObjects() }
 
 // MARK: Sets
 public func CFSetCreate(_ allocator: CFAllocator!, _ values: UnsafeMutablePointer<UnsafeRawPointer?>!, _ count: CFIndex, _ callbacks: UnsafePointer<CFSetCallBacks>!) -> CFSet! {
-  let made = NSMutableSet(); for i in 0..<count { made.add(_object(values[i])) }; return (made.copy() as! NSSet)
+  let made = CFSetCreateMutable(nil, 0, callbacks)!; for i in 0..<count { made.add(_value(values[i], made)) }; return _asPlain(made, made.copy() as! NSSet)
 }
-public func CFSetCreateMutable(_ allocator: CFAllocator!, _ capacity: CFIndex, _ callbacks: UnsafePointer<CFSetCallBacks>!) -> CFMutableSet! { NSMutableSet() }
-public func CFSetCreateCopy(_ allocator: CFAllocator!, _ set: CFSet!) -> CFSet! { (set.copy() as! NSSet) }
-public func CFSetCreateMutableCopy(_ allocator: CFAllocator!, _ capacity: CFIndex, _ set: CFSet!) -> CFMutableSet! { (set.mutableCopy() as! NSMutableSet) }
+public func CFSetCreateMutable(_ allocator: CFAllocator!, _ capacity: CFIndex, _ callbacks: UnsafePointer<CFSetCallBacks>!) -> CFMutableSet! { let made = NSMutableSet(); _mark(made, callbacks.map { .init($0.pointee) } ?? .none); return made }
+public func CFSetCreateCopy(_ allocator: CFAllocator!, _ set: CFSet!) -> CFSet! { _asPlain(set, set.copy() as! NSSet) }
+public func CFSetCreateMutableCopy(_ allocator: CFAllocator!, _ capacity: CFIndex, _ set: CFSet!) -> CFMutableSet! { _asPlain(set, set.mutableCopy() as! NSMutableSet) }
 public func CFSetGetCount(_ set: CFSet!) -> CFIndex { set.count }
-public func CFSetGetValue(_ set: CFSet!, _ value: UnsafeRawPointer!) -> UnsafeRawPointer! { _pointer(set.member(_object(value))) }
+public func CFSetGetValue(_ set: CFSet!, _ value: UnsafeRawPointer!) -> UnsafeRawPointer! { _pointer(set.member(_value(value, set))) }
 public func CFSetGetValueIfPresent(_ set: CFSet!, _ value: UnsafeRawPointer!, _ found: UnsafeMutablePointer<UnsafeRawPointer?>!) -> Bool { guard let own = CFSetGetValue(set, value) else { return false }; found?.pointee = own; return true }
-public func CFSetContainsValue(_ set: CFSet!, _ value: UnsafeRawPointer!) -> Bool { set.member(_object(value)) != nil }
+public func CFSetContainsValue(_ set: CFSet!, _ value: UnsafeRawPointer!) -> Bool { set.member(_value(value, set)) != nil }
 public func CFSetGetCountOfValue(_ set: CFSet!, _ value: UnsafeRawPointer!) -> CFIndex { CFSetContainsValue(set, value) ? 1 : 0 }
 public func CFSetGetValues(_ set: CFSet!, _ values: UnsafeMutablePointer<UnsafeRawPointer?>!) { for (i, value) in (set.allObjects as NSArray).enumerated() { values[i] = _pointer(value) } }
 public func CFSetApplyFunction(_ set: CFSet!, _ applier: CFSetApplierFunction!, _ context: UnsafeMutableRawPointer!) { for value in set.allObjects as NSArray { applier(_pointer(value), context) } }
-public func CFSetAddValue(_ set: CFMutableSet!, _ value: UnsafeRawPointer!) { set.add(_object(value)) }
-public func CFSetSetValue(_ set: CFMutableSet!, _ value: UnsafeRawPointer!) { let new = _object(value); set.remove(new); set.add(new) }
+public func CFSetAddValue(_ set: CFMutableSet!, _ value: UnsafeRawPointer!) { set.add(_value(value, set)) }
+public func CFSetSetValue(_ set: CFMutableSet!, _ value: UnsafeRawPointer!) { let new = _value(value, set); set.remove(new); set.add(new) }
 public func CFSetReplaceValue(_ set: CFMutableSet!, _ value: UnsafeRawPointer!) { if CFSetContainsValue(set, value) { CFSetSetValue(set, value) } }
-public func CFSetRemoveValue(_ set: CFMutableSet!, _ value: UnsafeRawPointer!) { set.remove(_object(value)) }
+public func CFSetRemoveValue(_ set: CFMutableSet!, _ value: UnsafeRawPointer!) { set.remove(_value(value, set)) }
 public func CFSetRemoveAllValues(_ set: CFMutableSet!) { set.removeAllObjects() }
 
 // MARK: Data
