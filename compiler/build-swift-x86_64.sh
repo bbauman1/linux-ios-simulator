@@ -2,6 +2,7 @@
 # x86_64 variant of OpenSwiftProject/toolchain-docker's build-swift-toolchain.sh,
 # reduced to compiler + stdlib + libdispatch.
 # usage: build-swift-x86_64.sh [SOURCES] [BOOTSTRAP_USR] [INSTALL]. With CCACHE_DIR set, compiled C++ is kept there for the next run.
+# GNUSTEP_PREFIX says where libobjc2 and GNUstep Base are installed.
 set -euo pipefail
 S=${1:-/root/work/osp/swift-projects} B=${2:-/opt/openswift-bootstrap/usr} I=${3:-/opt/openswift/swift-6.3-gnustep}
 cache=(); [ -z "${CCACHE_DIR:-}" ] || cache=(--cmake-c-launcher "$(command -v ccache)" --cmake-cxx-launcher "$(command -v ccache)")
@@ -24,6 +25,6 @@ exec $S/swift/utils/build-script --workspace $S --build-subdir gnustep-x86_64 \
   --skip-build-static-libdispatch --build-swift-dynamic-stdlib --build-swift-dynamic-sdk-overlay \
   --skip-build-android --skip-build-clang-tools-extra --skip-test-swift --skip-test-libdispatch \
   --skip-early-swift-driver --skip-build-lld \
-  "--extra-swift-cmake-options=-USWIFT_DARWIN_SUPPORTED_ARCHS -DSWIFT_STDLIB_ENABLE_OBJC_INTEROP:BOOL=TRUE -DSWIFT_BUILD_SOURCEKIT:BOOL=FALSE -DSWIFT_EXPERIMENTAL_EXTRA_FLAGS:STRING=-Xllvm;-sil-disable-pass=code-sinking" \
+  "--extra-swift-cmake-options=-USWIFT_DARWIN_SUPPORTED_ARCHS -DSWIFT_GNUSTEP_PREFIX:PATH=${GNUSTEP_PREFIX:-/opt/openswift/gnustep} -DSWIFT_STDLIB_ENABLE_OBJC_INTEROP:BOOL=TRUE -DSWIFT_BUILD_SOURCEKIT:BOOL=FALSE -DSWIFT_EXPERIMENTAL_EXTRA_FLAGS:STRING=-Xllvm;-sil-disable-pass=code-sinking" \
   "--extra-cmake-options=-DFETCHCONTENT_SOURCE_DIR_SWIFTSYNTAX:PATH=$S/swift-syntax" \
   --swift-objc-interop=1 --install-llvm --install-swift --install-libdispatch --llvm-install-components=IndexStore
