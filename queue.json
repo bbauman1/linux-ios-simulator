@@ -55,6 +55,13 @@
    "sha": "7e34e5190b1fce840cbd91d0d85b59f286a1e629",
    "title": "Build projects in Xcode's new format, and add what they need",
    "since": 1798637376.2638297
+  },
+  {
+   "pr": 413,
+   "branch": "glass/speed",
+   "sha": "423f8720f8bc2088a6566f5d952de2086a0a7f20",
+   "title": "Glass under soft bar edges, the light under a finger, and faster sheets",
+   "since": 1798637468.9756176
   }
  ],
  "refused": {},
