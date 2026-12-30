@@ -6,14 +6,14 @@ import notify
 @main struct Main {
   static func main() async throws {
     let s = IOSurface(properties: [.width: 10, .height: 4, .bytesPerElement: 4, .pixelFormat: 0x42475241])!
-    same(s.bytesPerRow, 48, "rows"); same(s.allocationSize, 4096, "whole pages"); same(s.pixelFormat, 0x42475241, "its format"); same(s.planeCount, 0, "no planes")
+    same(s.bytesPerRow, 128, "rows"); same(s.allocationSize, 16384, "whole pages"); same(s.pixelFormat, 0x42475241, "its format"); same(s.planeCount, 0, "no planes")
     let before = s.seed; s.lock(options: [], seed: nil); s.baseAddress.storeBytes(of: 7, as: Int32.self); same(s.unlock(options: [], seed: nil), 0, "unlocked"); check(s.seed != before, "written"); check(s.unlock(options: [], seed: nil) != 0, "unlocked twice")
     let seed = s.seed; IOSurfaceLock(s, .readOnly, nil); IOSurfaceUnlock(s, .readOnly, nil); same(s.seed, seed, "only read")
     same(IOSurfaceLookup(s.surfaceID)?.baseAddress.load(as: Int32.self), 7, "found by its number"); s.setAttachment("x", forKey: "k"); same(s.attachment(forKey: "k") as? String, "x", "attached"); s.incrementUseCount(); check(s.isInUse, "used")
     check(IOSurface(properties: [:]) == nil, "nothing to hold"); check(IOSurface(properties: [.width: 10, .height: 4, .bytesPerElement: 4, .bytesPerRow: 20]) == nil, "rows too short")
     let plane = { (w: Int, h: Int, b: Int) -> [String: Int] in ["IOSurfacePlaneWidth": w, "IOSurfacePlaneHeight": h, "IOSurfacePlaneBytesPerElement": b] }
     let v = IOSurface(properties: [.width: 16, .height: 16, .planeInfo: [plane(16, 16, 1), plane(8, 8, 2)]])!
-    same(v.planeCount, 2, "two planes"); same(v.widthOfPlane(at: 1), 8, "the second"); same(v.baseAddressOfPlane(at: 1) - v.baseAddress, 256, "after the first")
+    same(v.planeCount, 2, "two planes"); same(v.widthOfPlane(at: 1), 8, "the second"); same(v.baseAddressOfPlane(at: 1) - v.baseAddress, 2048, "after the first")
     var id: UInt32 = 0; do { let gone = IOSurface(properties: [.allocSize: 100])!; id = gone.surfaceID }; check(IOSurfaceLookup(id) == nil, "gone")
 
     var one: Int32 = 0, two: Int32 = 0, news: Int32 = 0, state: UInt64 = 0
