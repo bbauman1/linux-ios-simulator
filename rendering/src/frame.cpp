@@ -119,7 +119,7 @@ bool has_shader(const SkImageFilter *f) {
 }
 // A wide blur draws a lot around each strip, so it is better done once.
 bool blurs(const SkCanvas::SaveLayerRec &rec) { return rec.fPaint && is_soft(rec.fPaint->getImageFilter()); }
-bool needs_all(const SkCanvas::SaveLayerRec &rec) { return rec.fBackdrop || (rec.fPaint && has_shader(rec.fPaint->getImageFilter())); }
+bool needs_all(const SkCanvas::SaveLayerRec &rec) { return rec.fBackdrop || (rec.fPaint && (has_shader(rec.fPaint->getImageFilter()) || has_variable_blur(rec.fPaint->getImageFilter()))); }
 
 bool is_whole_image(const SkImage *i, const SkRect &from, const SkSamplingOptions &s) { return s.filter == SkFilterMode::kLinear && !s.useCubic && !s.isAniso() && from == SkRect::Make(i->bounds()); }
 

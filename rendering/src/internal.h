@@ -143,6 +143,9 @@ void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps
 // `turns`: the filter may work on a rotated picture as it is, which needs the same scale in all directions.
 sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, bool turns);  // under the picture
 sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> input = nullptr);
+// As wide as the mask's alpha says, stretched over `bounds`; no mask: the same everywhere. `behind`: for a backdrop, with a mirror at its edges.
+sk_sp<SkImageFilter> variable_blur(float sigma, sk_sp<SkImage> mask, const SkRect &bounds, bool behind, sk_sp<SkImageFilter> input = nullptr);
+bool has_variable_blur(const SkImageFilter *);
 bool is_soft(const SkImageFilter *);  // one of these, with nothing before it
 SkIRect soft_beyond(const SkImageFilter *, const SkMatrix &, SkIRect clear);  // the part of a clear area that the shadow around it doesn't reach
 std::array<float, 9> soft_numbers(const SkImageFilter *);  // all there is to know about it

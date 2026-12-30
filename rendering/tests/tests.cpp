@@ -2224,8 +2224,63 @@ static void kept_layers() {
         CHECK(worst <= 1);
     }
 }
+static void blur_masks() {
+    // Blurs that follow a mask's alpha, of a layer and of what is behind one, on a plain canvas and in a frame.
+    auto even = [](int from, int to) {
+        std::vector<uint8_t> px(4 * 256 * 4);
+        for (int y = 0; y < 256; y++) for (int x = 0; x < 4; x++) px[(y * 4 + x) * 4 + 3] = (uint8_t)(from + (to - from) * y / 255);
+        return sr_image_create_rgba(px.data(), 4, 256, 16, false, 1);
+    };
+    SrImage *full = even(255, 255), *zero = even(0, 0), *half = even(128, 128), *fade = even(0, 255);
+    for (const bool behind : {false, true}) {
+        SrLayer *root = box({{0, 0}, {200, 300}}, {1, 1, 1, 1}), *page = box({{0, 0}, {200, 300}}, none, root);
+        for (int i = 0; i < 10; i++) box({{i * 20. + 4, 0}, {10, 300}}, {i / 10., 0, 1 - i / 10., 1}, page);
+        for (int i = 0; i < 4; i++) box({{0, i * 80.}, {200, 12}}, {0, .6, 0, 1}, page);
+        SrLayer *l = behind ? box({{0, 0}, {200, 256}}, none, root) : page;
+        const double middle[2] = {100, 128};
+        if (!behind) sr_layer_set_rect(page, SR_BOUNDS, sr_rect(0, 0, 200, 256)), sr_layer_set(page, SR_POSITION, middle, 2);
+        const int prop = behind ? SR_BACKDROP_BLUR_RADIUS : SR_BLUR_RADIUS;
+        auto shot = [&](SrImage *mask, double radius, bool frame) {
+            sr_layer_set_blur_mask(l, mask);
+            sr_layer_set_number(l, (SrLayerProperty)prop, radius);
+            if (frame) return render(root, 200, 300, 2);
+            SrContext *c = sr_context_create_bitmap(400, 600, 2);
+            sr_layer_render(root, c, 0);
+            SrImage *i = sr_context_copy_image(c);
+            Pixels p = read(i);
+            sr_release(i); sr_release(c);
+            return p;
+        };
+        auto worst = [](const Pixels &a, const Pixels &b, int from, int to) {
+            int w = 0;
+            for (int y = from; y < to; y++) for (int x = 0; x < 400 * 4; x++) w = std::max(w, std::abs(a.v[(y * 400) * 4 + x] - b.v[(y * 400) * 4 + x]));
+            return w;
+        };
+        const Pixels sharp = shot(nullptr, 0, true), wide = shot(nullptr, 16, true), less = shot(nullptr, 16 * 128 / 255., true);
+        const Pixels soft = shot(fade, 16, true);
+        const int d[] = {worst(shot(zero, 16, true), sharp, 0, 512), worst(shot(full, 16, true), wide, 0, 512), worst(shot(half, 16, true), less, 0, 512),
+                         worst(soft, shot(fade, 16, false), 0, 600), worst(soft, sharp, 0, 6), worst(soft, wide, 504, 512), worst(soft, less, 254, 258)};
+        printf("blur masks, behind %d:", behind);
+        for (int x : d) printf(" %d", x);
+        printf("\n");
+        CHECK(wide.at(0, 100)[3] == 255 && wide.at(399, 100)[3] == 255);  // solid up to the edge of the screen
+        CHECK(d[0] == 0); CHECK(d[1] <= 4); CHECK(d[2] <= 8); CHECK(d[3] <= 2); CHECK(d[4] <= 8); CHECK(d[5] <= 6); CHECK(d[6] <= 8);
+        sr_release(root);
+    }
+    sr_release(full); sr_release(zero); sr_release(half); sr_release(fade);
+}
+static void anchors_in_front() {
+    SrLayer *root = box({{0, 0}, {200, 100}}, none), *l = box({{50, 0}, {100, 100}}, red, root);
+    const double quarter[16] = {0, 0, -1, 0, 0, 1, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1};  // around the vertical axis
+    sr_layer_set(l, SR_TRANSFORM, quarter, 16);
+    SrPoint q;
+    CHECK(sr_layer_convert_point(l, root, {50, 50}, NAN, &q)); NEAR(q.x, 100, 1e-3);
+    sr_layer_set_number(l, SR_ANCHOR_Z, 30);
+    CHECK(sr_layer_convert_point(l, root, {50, 50}, NAN, &q)); NEAR(q.x, 70, 1e-3); NEAR(q.y, 50, 1e-3);
+    sr_release(root);
+}
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); plus_darker(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); kept_layers(); caps_without_middle();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); plus_darker(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); kept_layers(); blur_masks(); anchors_in_front(); caps_without_middle();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

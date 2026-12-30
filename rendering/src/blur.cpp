@@ -14,6 +14,7 @@
 #include <array>
 #include <cmath>
 #include <cstring>
+#include <memory>
 #include <vector>
 
 namespace {
@@ -90,11 +91,11 @@ struct Axis {
     int reach() const { return (int)g.size() - 1; }
 };
 
-// Some channels of a picture, blurred. What lies outside the picture is clear.
+// Some channels of a picture, blurred. What lies outside the picture is clear, or its mirror image.
 class Blurred {
 public:
     // The picture's top left corner is at `at`. Only `area` will be asked for.
-    Blurred(const SkBitmap &in, SkIPoint at, const SkIRect &area, float sx, float sy, int channels) : n_(channels), x_(sx), y_(sy) {
+    Blurred(const SkBitmap &in, SkIPoint at, const SkIRect &area, float sx, float sy, int channels, bool mirrored = false) : n_(channels), x_(sx), y_(sy) {
         SkIRect box = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
         const SkIRect source = box;
         box.outset((x_.reach() + 1) * x_.cell, (y_.reach() + 1) * y_.cell);
@@ -127,11 +128,23 @@ public:
                     if (x0 >= source.right()) break;
                     float sum = 0;
                     for (int x = x0; x < x1; x++) sum += sums[x - source.left()];
-                    to[cx] = sum / (float)(x_.cell * y_.cell);
+                    to[cx] = sum / (float)(mirrored ? (x1 - x0) * (y1 - y0) : x_.cell * y_.cell);
                 }
             }
           }
         });
+        if (mirrored) {
+            // The cells that hold a part of the picture, and for the others the one that shows in the mirror
+            const int l = std::max(0, (source.left() - px) / x_.cell), t = std::max(0, (source.top() - py) / y_.cell);
+            const int r = std::min(pw, (source.right() - px + x_.cell - 1) / x_.cell), b = std::min(ph, (source.bottom() - py + y_.cell - 1) / y_.cell);
+            if (l >= r || t >= b) return;
+            auto fold = [](int i, int first, int n) { i = (i - first) % (2 * n); if (i < 0) i += 2 * n; return first + (i < n ? i : 2 * n - 1 - i); };
+            for (int k = 0; k < n_; k++) {
+                float *all = &rows[(size_t)k * ph * pw];
+                for (int y = t; y < b; y++) for (int x = 0; x < pw; x++) if (x < l || x >= r) all[(size_t)y * pw + x] = all[(size_t)y * pw + fold(x, l, r - l)];
+                for (int y = 0; y < ph; y++) if (y < t || y >= b) std::copy_n(&all[(size_t)fold(y, t, b - t) * pw], pw, &all[(size_t)y * pw]);
+            }
+        }
         // Along the columns, then along the rows.
         small_.assign((size_t)h_ * w_ * n_, 0);
         each((h_ + kRows - 1) / kRows, [&](int part) {
@@ -346,6 +359,155 @@ private:
     SkIRect area_;
     Blurred soft_;
 };
+
+SR_CLONES void add_weighted(float *__restrict to, const float *__restrict from, const float *__restrict weight, int n) {
+    for (int i = 0; i < n; i++) to[i] += weight[i] * from[i];
+}
+// A blur as wide as the alpha of a mask says, for each pixel (CAFilter's variableBlur). A few blurs are worked out, each twice as
+// wide as the one before, and each pixel is a mix of the two next to its own width.
+class VariableFilter final : public SkImageFilter_Base {
+public:
+    // The mask is stretched over `bounds`, and without one the blur is the same everywhere; around them, its edges go on. `behind`: blurs a backdrop, which has a mirror at its edges.
+    VariableFilter(float sigma, sk_sp<SkImage> mask, const SkRect &bounds, bool behind, sk_sp<SkImageFilter> input)
+        : SkImageFilter_Base(&input, 1), sigma_(sigma), mask_(std::move(mask)), bounds_(bounds), behind_(behind) {}
+    SkRect computeFastBounds(const SkRect &r) const override {
+        const SkRect content = this->getInput(0) ? this->getInput(0)->computeFastBounds(r) : r;
+        return behind_ ? content : content.makeOutset(3 * sigma_, 3 * sigma_);
+    }
+
+private:
+    using Box = skif::LayerSpace<SkIRect>;
+    Factory getFactory() const override { return nullptr; }  // never serialized
+    const char *getTypeName() const override { return "SrVariableFilter"; }
+    MatrixCapability onGetCTMCapability() const override { return MatrixCapability::kScaleTranslate; }
+    Mapped mapped(const skif::Mapping &map) const { return Mapped(map.layerMatrix().asM33(), {sigma_, sigma_}, {0, 0}); }
+    Box around(const skif::Mapping &map, const Box &b) const {
+        if (behind_) return b;
+        const Mapped m = mapped(map);
+        return Box(SkIRect(b).makeOutset(m.rx, m.ry));
+    }
+    Box onGetInputLayerBounds(const skif::Mapping &map, const Box &wanted, std::optional<Box> content) const override {
+        return this->getChildInputLayerBounds(0, map, around(map, wanted), content);
+    }
+    std::optional<Box> onGetOutputLayerBounds(const skif::Mapping &map, std::optional<Box> content) const override {
+        auto child = this->getChildOutputLayerBounds(0, map, content);
+        return child ? std::optional(around(map, *child)) : std::nullopt;
+    }
+    skif::FilterResult onFilterImage(const skif::Context &ctx) const override {
+        const Mapped m = mapped(ctx.mapping());
+        SkIRect r(ctx.desiredOutput());
+        const skif::Context wider = ctx.withNewDesiredOutput(around(ctx.mapping(), ctx.desiredOutput()));
+        auto [image, place] = this->getChildOutput(0, wider).imageAndOffset(wider);
+        SkBitmap in;
+        if (!image || !SkSpecialImages::AsBitmap(image.get(), &in)) return {};
+        if (in.colorType() != kRGBA_8888_SkColorType && in.colorType() != kBGRA_8888_SkColorType) {
+            SkBitmap copy;
+            if (!copy.tryAllocPixels(in.info().makeColorType(kRGBA_8888_SkColorType)) || !in.readPixels(copy.pixmap())) return {};
+            in = copy;
+        }
+        const SkIPoint at(place);
+        const SkIRect source = SkIRect::MakeXYWH(at.x(), at.y(), in.width(), in.height());
+        if (!r.intersect(behind_ ? source : m.spread(source, false))) return {};
+        const int w = r.width(), h = r.height();
+        if (!mask_) {
+            SkBitmap even;
+            const Blurred soft(in, at, r, m.sx, m.sy, 4, behind_);
+            if (soft.empty() || !even.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return {};
+            in_parallel((h + 31) / 32, [&](int piece) {
+                std::vector<float> values((size_t)w * 4), between, t;
+                std::vector<int> columns;
+                soft.place(r.left(), w, columns, t);
+                for (int y = piece * 32; y < std::min(h, piece * 32 + 32); y++) {
+                    soft.row(r.top() + y, 0, w, columns, t, between, values.data());
+                    write_blurred(even.getAddr32(0, y), values.data(), w);
+                }
+            });
+            even.setImmutable();
+            return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(even.dimensions()), even, {}), Box(r).topLeft());
+        }
+
+        // How wide, for each pixel
+        SkBitmap widths, out;
+        if (!widths.tryAllocPixels(SkImageInfo::MakeA8(w, h)) ||
+            !out.tryAllocPixels(SkImageInfo::Make(r.size(), in.colorType(), kPremul_SkAlphaType, SkColorSpace::MakeSRGB()))) return {};
+        widths.eraseColor(SK_ColorTRANSPARENT);
+        {
+            SkCanvas c(widths);
+            c.translate(-(float)r.left(), -(float)r.top());
+            c.concat(ctx.mapping().layerMatrix());
+            const SkMatrix place = SkMatrix::RectToRect(SkRect::Make(mask_->bounds()), bounds_);
+            SkPaint paint;
+            paint.setShader(mask_->makeShader(SkTileMode::kClamp, SkTileMode::kClamp, SkSamplingOptions(SkFilterMode::kLinear, SkMipmapMode::kLinear), &place));
+            paint.setBlendMode(SkBlendMode::kSrc);
+            c.drawPaint(paint);
+        }
+        std::vector<std::pair<uint8_t, uint8_t>> range(h);
+        in_parallel((h + 31) / 32, [&](int part) {
+            for (int y = part * 32; y < std::min(h, part * 32 + 32); y++) {
+                const uint8_t *a = widths.getAddr8(0, y);
+                const auto [low, high] = std::minmax_element(a, a + w);
+                range[y] = {*low, *high};
+            }
+        });
+        // Sharp, and then ever wider: each level's part of the full width, and its weight for each value of the mask
+        std::vector<float> part = {1};
+        while (std::max(m.sx, m.sy) * part.back() > 1.4f) part.push_back(part.back() / 2);
+        part.push_back(0);
+        std::reverse(part.begin(), part.end());
+        const int levels = (int)part.size();
+        std::vector<std::array<float, 256>> weight(levels);
+        for (int v = 0; v < 256; v++) {
+            const float s = v / 255.f;
+            for (auto &x : weight) x[v] = 0;
+            int i = 1;
+            while (i < levels - 1 && s > part[i]) i++;
+            const float low = part[i - 1] * part[i - 1], t = std::min(1.f, (s * s - low) / (part[i] * part[i] - low));
+            weight[i][v] = t, weight[i - 1][v] = 1 - t;
+        }
+        auto needs = [&](int i, int y) {  // the rows where some pixel can use a level
+            return (i == 0 || range[y].second > part[i - 1] * 255) && (i == levels - 1 || range[y].first < part[i + 1] * 255);
+        };
+        std::vector<std::unique_ptr<Blurred>> soft(levels);
+        for (int i = 1; i < levels; i++) {
+            int top = 0, bottom = h;
+            while (top < bottom && !needs(i, top)) top++;
+            while (bottom > top && !needs(i, bottom - 1)) bottom--;
+            if (top < bottom) soft[i] = std::make_unique<Blurred>(in, at, SkIRect::MakeLTRB(r.left(), r.top() + top, r.right(), r.top() + bottom), m.sx * part[i], m.sy * part[i], 4, behind_);
+        }
+        std::vector<std::vector<int>> columns(levels);
+        std::vector<std::vector<float>> t(levels);
+        for (int i = 1; i < levels; i++) if (soft[i]) soft[i]->place(r.left(), w, columns[i], t[i]);
+        in_parallel((h + 31) / 32, [&](int piece) {
+            std::vector<float> sum((size_t)w * 4), values((size_t)w * 4), share(w), between;
+            for (int y = piece * 32; y < std::min(h, piece * 32 + 32); y++) {
+                std::fill(sum.begin(), sum.end(), 0.f);
+                const uint8_t *mask = widths.getAddr8(0, y);
+                const int line = r.top() + y;
+                for (int i = 0; i < levels; i++) {
+                    if (!needs(i, y) || (i && (!soft[i] || soft[i]->empty()))) continue;
+                    if (i) {
+                        soft[i]->row(line, 0, w, columns[i], t[i], between, values.data());
+                    } else {
+                        std::fill(values.begin(), values.end(), 0.f);
+                        const int left = std::max(r.left(), source.left()), right = std::min(r.right(), source.right());
+                        if (line < source.top() || line >= source.bottom() || left >= right) continue;
+                        for (int k = 0; k < 4; k++) add_channel(&values[(size_t)k * w + left - r.left()], in.getAddr32(left - source.left(), line - source.top()), 8 * k, right - left);
+                    }
+                    if (range[y].first == range[y].second) std::fill(share.begin(), share.end(), weight[i][mask[0]]);
+                    else for (int x = 0; x < w; x++) share[x] = weight[i][mask[x]];
+                    for (int k = 0; k < 4; k++) add_weighted(&sum[(size_t)k * w], &values[(size_t)k * w], share.data(), w);
+                }
+                write_blurred(out.getAddr32(0, y), sum.data(), w);
+            }
+        });
+        out.setImmutable();
+        return skif::FilterResult(SkSpecialImages::MakeFromRaster(SkIRect::MakeSize(out.dimensions()), out, {}), Box(r).topLeft());
+    }
+    float sigma_;
+    sk_sp<SkImage> mask_;
+    SkRect bounds_;
+    bool behind_;
+};
 }  // namespace
 
 sk_sp<SkImageFilter> soft_prepared(const SkImageFilter *f, const SkMatrix &m, sk_sp<SkImage> image, SkIPoint at, SkIRect seen) {
@@ -378,4 +540,13 @@ sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, 
 }
 sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> input) {
     return sk_make_sp<SoftFilter>(SkSize{sigma, sigma}, SkVector{0, 0}, std::nullopt, turns, std::move(input));
+}
+sk_sp<SkImageFilter> variable_blur(float sigma, sk_sp<SkImage> mask, const SkRect &bounds, bool behind, sk_sp<SkImageFilter> input) {
+    return sk_make_sp<VariableFilter>(sigma, std::move(mask), bounds, behind, std::move(input));
+}
+bool has_variable_blur(const SkImageFilter *f) {
+    if (!f) return false;
+    if (f->getTypeName() && !std::strcmp(f->getTypeName(), "SrVariableFilter")) return true;
+    for (int i = 0; i < f->countInputs(); i++) if (has_variable_blur(f->getInput(i))) return true;
+    return false;
 }
