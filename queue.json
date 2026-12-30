@@ -50,7 +50,9 @@
    "branch": "metal/findings",
    "sha": "7eaadb904c122a36bb45559d31e78966f0a045e3",
    "title": "Fixes from reviews of Metal and video, and faster exports",
-   "since": 1798662158.9975348
+   "since": 1798662158.9975348,
+   "ok": "7eaadb904c122a36bb45559d31e78966f0a045e3",
+   "on": "8dcb21e83781d886b588f1a063e113a91e0d7326"
   },
   {
    "pr": 1000001,
@@ -82,18 +84,6 @@
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "2e965253",
-   "kind": "check",
-   "prs": [
-    508
-   ],
-   "shas": [
-    "7eaadb904c122a36bb45559d31e78966f0a045e3"
-   ],
-   "since": 1798662163.5719316,
-   "beat": 1798662814.6174498
-  },
   {
    "by": "064c236e",
    "kind": "train",
