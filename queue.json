@@ -5,7 +5,9 @@
    "branch": "viewer/stopped-tests",
    "sha": "a3b6edd3485f1ffc967bd34d4a5dc5b5369746a7",
    "title": "Test again what something outside the merge test stopped",
-   "since": 1798657307.6317804
+   "since": 1798657307.6317804,
+   "ok": "a3b6edd3485f1ffc967bd34d4a5dc5b5369746a7",
+   "on": "df01bd883753fd230b960462754c38df71db5fbf"
   },
   {
    "pr": 460,
@@ -83,29 +85,16 @@
    480,
    484,
    489,
-   491,
    492,
    493,
    494,
    495
   ],
-  "since": 1798658124.7714772,
-  "beat": 1798658608.5444481
+  "since": 1798658145.367808,
+  "beat": 1798658618.3394406
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "c04ff7e3",
-   "kind": "check",
-   "prs": [
-    491
-   ],
-   "shas": [
-    "a3b6edd3485f1ffc967bd34d4a5dc5b5369746a7"
-   ],
-   "since": 1798658124.7714772,
-   "beat": 1798658561.5252905
-  },
   {
    "by": "0df6cc00",
    "kind": "train",
