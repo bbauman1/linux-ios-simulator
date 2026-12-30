@@ -11,6 +11,8 @@ export interface Device {
   /** The safe area with the device on its side: top, sides, bottom. */
   sideways: [top: number, sides: number, bottom: number];
   cornerRadius: number;
+  /** The whole screen, if the app has only part of an iPad's. */
+  screen?: { width: number; height: number };
 }
 
 export const devices: Record<string, Device> = {
@@ -31,6 +33,11 @@ export function forLook(device: Device, ios: string): Device {
 export function turned(device: Device): Device {
   const [safeTop, sides, safeBottom] = device.sideways;
   return { ...device, width: device.height, height: device.width, safeTop, safeBottom, safeLeft: sides, safeRight: sides };
+}
+
+/** An app with only part of an iPad's screen, as in Split View. It keeps the full height. */
+export function windowed(device: Device, width: number): Device {
+  return width >= device.width ? device : { ...device, width, screen: { width: device.width, height: device.height } };
 }
 
 export const isPad = (device: Device) => Math.min(device.width, device.height) >= 700;

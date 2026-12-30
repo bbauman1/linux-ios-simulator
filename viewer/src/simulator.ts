@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { explain } from "./crash.ts";
-import { type Device, isPad, turned } from "./devices.ts";
+import { type Device, isPad, turned, windowed } from "./devices.ts";
 import { type Change, Framebuffer, type Rect } from "./framebuffer.ts";
 import { encodeMessage, type LinkMessage, readMessages } from "./link.ts";
 import { SharedPictures } from "./shared.ts";
@@ -226,6 +226,15 @@ export class Simulator extends EventEmitter<Events> {
     await this.request("turn", { ...geometry(device), byApp }, REQUEST_TIMEOUT, () => this.#update({ device }));
   }
 
+  /** Gives the app a narrower window on an iPad, or the whole screen again without a width. Turning the device does that too. */
+  async resizeWindow(width?: number): Promise<void> {
+    if (!isPad(this.#upright)) throw new Error("Only an iPad has windows of other sizes. Start the app with --device ipad-pro-11");
+    const { device } = this.state, { width: w, height: h } = device.screen ?? device;
+    const whole = w > h ? turned(this.#upright) : this.#upright;
+    const next = width === undefined ? whole : windowed(whole, width);
+    await this.request("turn", { ...geometry(next), byApp: true }, REQUEST_TIMEOUT, () => this.#update({ device: next }));
+  }
+
   /** Whether the device lies on its side when the app starts, even for an app that also runs upright. */
   startsSideways = false;
   #wantedTurn: boolean | undefined;
@@ -399,8 +408,8 @@ export class Simulator extends EventEmitter<Events> {
 }
 
 /** What an app is told about the device's screen. */
-function geometry({ width, height, scale, safeTop, safeBottom, safeLeft = 0, safeRight = 0 }: Device) {
-  return { width, height, scale, safeTop, safeBottom, safeLeft, safeRight };
+function geometry({ width, height, scale, safeTop, safeBottom, safeLeft = 0, safeRight = 0, screen }: Device) {
+  return { ...(screen && { screenWidth: screen.width, screenHeight: screen.height }), width, height, scale, safeTop, safeBottom, safeLeft, safeRight };
 }
 
 export class TimeoutError extends Error {}

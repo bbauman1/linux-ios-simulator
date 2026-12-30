@@ -267,7 +267,7 @@ static Class ClassNamed(NSString *name) {
 
 /// 0, or how many trait conditions hold. -1 if one does not.
 - (int)match:(NSDictionary *)variation {
-  CGSize s = UIScreen.mainScreen.bounds.size;
+  CGSize s = SIMWindowBounds().size;
   // iPhones are compact across in portrait. Real size classes come from UITraitCollection, once UIKit has it.
   NSString *width = s.width >= 768 ? @"regular" : @"compact", *height = s.height > s.width || s.height >= 768 ? @"regular" : @"compact";
   int n = 0;

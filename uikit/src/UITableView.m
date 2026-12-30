@@ -1065,7 +1065,7 @@ UIColor *SIMListLine(void) {
     if ([t isKindOfClass:[UITableView class]]) { if (!t.dataSource) t.dataSource = self; if (!t.delegate) t.delegate = self; }
     return;
   }
-  self.tableView = [[UITableView alloc] initWithFrame:UIScreen.mainScreen.bounds style:_style];
+  self.tableView = [[UITableView alloc] initWithFrame:SIMWindowBounds() style:_style];
 }
 - (void)setEditing:(BOOL)e animated:(BOOL)a { [super setEditing:e animated:a]; [self.tableView setEditing:e animated:a]; }
 - (UITableView *)tableView { return (UITableView *)self.view; }

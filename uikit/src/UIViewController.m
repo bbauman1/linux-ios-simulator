@@ -129,7 +129,7 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 }
 - (UIView *)viewIfLoaded { return _view; }
 - (BOOL)isViewLoaded { return _view != nil; }
-- (void)loadView { if (!SIMNibLoadView(self, _nibName, _nibBundle)) self.view = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds]; }
+- (void)loadView { if (!SIMNibLoadView(self, _nibName, _nibBundle)) self.view = [[UIView alloc] initWithFrame:SIMWindowBounds()]; }
 - (void)loadViewIfNeeded {
   if (_view) return;
   [self loadView];
@@ -167,6 +167,7 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
   return SIMAnyOverrides ? [t simWith:SIMOverridesOf(self, NO).simValues] : t;
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
+- (void)simWidthClassChanged {}
 - (void)simUpdateTraits { [_view simUpdateTraits]; }
 - (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [_view simUpdateTraits]; }
 - (NSArray *)childViewControllers { return [_children copy]; }
