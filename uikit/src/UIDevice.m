@@ -7,6 +7,7 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
     UIDeviceProximityStateDidChangeNotification = @"UIDeviceProximityStateDidChangeNotification";
 
 @implementation UIDevice { NSInteger _asked; }
+- (void)playInputClick {}
 + (UIDevice *)currentDevice {
   static UIDevice *d; static dispatch_once_t once;
   dispatch_once(&once, ^{ d = [UIDevice new]; });

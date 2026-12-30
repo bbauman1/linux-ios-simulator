@@ -52,13 +52,28 @@ typedef NSString *NSTextTabOptionKey NS_TYPED_ENUM;
 @property(nonatomic, readonly) CGFloat location;
 @property(nonatomic, readonly) NSDictionary<NSTextTabOptionKey, id> *options;
 @end
+typedef NSString *NSTextListMarkerFormat NS_TYPED_EXTENSIBLE_ENUM;
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerBox, NSTextListMarkerCheck, NSTextListMarkerCircle, NSTextListMarkerDiamond, NSTextListMarkerDisc, NSTextListMarkerHyphen, NSTextListMarkerSquare;
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerLowercaseHexadecimal, NSTextListMarkerUppercaseHexadecimal, NSTextListMarkerOctal, NSTextListMarkerLowercaseAlpha, NSTextListMarkerUppercaseAlpha;
+UIKIT_EXTERN NSTextListMarkerFormat const NSTextListMarkerLowercaseLatin, NSTextListMarkerUppercaseLatin, NSTextListMarkerLowercaseRoman, NSTextListMarkerUppercaseRoman, NSTextListMarkerDecimal;
+typedef NS_OPTIONS(NSUInteger, NSTextListOptions) { NSTextListPrependEnclosingMarker = 1 };
+/// How the paragraphs of a list are marked. Markers are given to the app, not drawn.
+@interface NSTextList : NSObject <NSCopying>
+- (instancetype)initWithMarkerFormat:(NSTextListMarkerFormat)markerFormat options:(NSUInteger)options;
+- (instancetype)initWithMarkerFormat:(NSTextListMarkerFormat)markerFormat options:(NSTextListOptions)options startingItemNumber:(NSInteger)startingItemNumber;
+@property(readonly) NSTextListMarkerFormat markerFormat;
+@property(readonly) NSTextListOptions listOptions;
+@property NSInteger startingItemNumber;
+@property(readonly, getter=isOrdered) BOOL ordered;
+- (NSString *)markerForItemNumber:(NSInteger)itemNumber;
+@end
 @interface NSParagraphStyle : NSObject <NSCopying, NSMutableCopying> {
  @protected
   NSTextAlignment _alignment; NSLineBreakMode _lineBreakMode;
   CGFloat _lineSpacing, _paragraphSpacing, _lineHeightMultiple, _minimumLineHeight, _maximumLineHeight;
   CGFloat _paragraphSpacingBefore, _firstLineHeadIndent, _headIndent, _tailIndent, _defaultTabInterval;
   float _hyphenationFactor; BOOL _allowsDefaultTighteningForTruncation, _usesDefaultHyphenation;
-  NSWritingDirection _baseWritingDirection; NSLineBreakStrategy _lineBreakStrategy; NSArray *_tabStops;
+  NSWritingDirection _baseWritingDirection; NSLineBreakStrategy _lineBreakStrategy; NSArray *_tabStops; NSArray *_textLists;
 }
 @property(class, nonatomic, readonly) NSParagraphStyle *defaultParagraphStyle;
 @property(nonatomic, readonly) NSTextAlignment alignment;
@@ -67,6 +82,7 @@ typedef NSString *NSTextTabOptionKey NS_TYPED_ENUM;
 @property(nonatomic, readonly) CGFloat paragraphSpacingBefore, firstLineHeadIndent, headIndent, tailIndent, defaultTabInterval;
 @property(nonatomic, readonly) NSWritingDirection baseWritingDirection;
 @property(nonatomic, readonly, copy) NSArray<NSTextTab *> *tabStops;
+@property(nonatomic, readonly, copy) NSArray<NSTextList *> *textLists;
 /// Kept, but words are not hyphenated.
 @property(nonatomic, readonly) float hyphenationFactor;
 @property(nonatomic, readonly) BOOL usesDefaultHyphenation, allowsDefaultTighteningForTruncation;
@@ -79,6 +95,7 @@ typedef NSString *NSTextTabOptionKey NS_TYPED_ENUM;
 @property(nonatomic) CGFloat paragraphSpacingBefore, firstLineHeadIndent, headIndent, tailIndent, defaultTabInterval;
 @property(nonatomic) NSWritingDirection baseWritingDirection;
 @property(null_resettable, nonatomic, copy) NSArray<NSTextTab *> *tabStops;
+@property(nonatomic, copy) NSArray<NSTextList *> *textLists;
 @property(nonatomic) float hyphenationFactor;
 @property(nonatomic) BOOL usesDefaultHyphenation, allowsDefaultTighteningForTruncation;
 @property(nonatomic) NSLineBreakStrategy lineBreakStrategy;
