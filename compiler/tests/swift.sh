@@ -8,7 +8,7 @@ quiet() { "$@" > "$O/log" 2>&1 || { grep -E "error|undefined" "$O/log"; exit 1; 
 for t in interop_basic interop_foundation interop_apps interop_files; do
   echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O "$t.swift" -o "$O/$t"; "$O/$t"
 done
-for t in interop_async interop_dispatch interop_values; do
+for t in interop_async interop_dispatch interop_memory interop_values; do
   echo "== $t"; quiet "$SWIFTC" "${F[@]}" -O -parse-as-library "$t.swift" -o "$O/$t"; "$O/$t"
 done
 echo "== mixed Swift and Objective-C"
@@ -18,3 +18,21 @@ quiet "${C[@]}" -c mixed/Main.swift -o "$O/Main.o"
 quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 \
   -fblocks -fobjc-arc -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString -I. -Imixed -I"$O" -I"$G/include" -c mixed/Legacy.m -o "$O/Legacy.o"
 quiet "$SWIFTC" "${F[@]}" "$O/Main.o" "$O/Legacy.o" -o "$O/mixed"; "$O/mixed"
+echo "== Objective-C with modules"
+quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
+  -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -I"$ov/include" -I"$ov/essentials" modules.m -o "$O/modules-test" -L"$G/lib" -Wl,-rpath,"$G/lib" -lgnustep-base -lobjc
+"$O/modules-test"
+echo "== a separately built framework, then a newer version of it"
+for v in 1 2; do
+  mkdir "$O/kit$v"; quiet "$SWIFTC" "${F[@]}" -DV$v -O -swift-version 5 -parse-as-library -enable-library-evolution -emit-library -emit-module -module-name Kit -Xlinker -soname=libKit.so \
+    -emit-module-path "$O/kit$v/Kit.swiftmodule" -emit-module-interface-path "$O/kit$v/Kit.swiftinterface" -o "$O/kit$v/libKit.so" framework/Kit.swift
+done
+mkdir "$O/interface"; cp "$O/kit1/Kit.swiftinterface" "$O/interface/" # what a shipped framework has
+quiet "$SWIFTC" "${F[@]}" -O -I "$O/interface" -L "$O/kit1" -lKit -module-name main framework/main.swift -o "$O/uses-kit"
+for v in 1 2; do LD_LIBRARY_PATH=$O/kit$v:$LD_LIBRARY_PATH "$O/uses-kit"; done
+if [ -e "$ov/include/CoreData.swiftmodule" ] && [ -d ../../frameworks/Tests ]; then
+  echo "== Core Data with @NSManaged"
+  python3 -I coredata.py ../../frameworks/Tests/CoreDataTests.swift "$O/CoreDataTests.swift"
+  quiet "$SWIFTC" "${F[@]}" -swift-version 5 -parse-as-library "$O/CoreDataTests.swift" ../../frameworks/Tests/Support/Check.swift -o "$O/coredata"
+  mkdir "$O/home"; (cd ../../frameworks/Tests; HOME=$O/home "$O/coredata")
+fi

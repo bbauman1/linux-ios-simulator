@@ -69,6 +69,100 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
         #expect(abs(curve.duration - 1) < 0.01 && abs(curve.progress(0.5) - 0.25) < 0.001 && curve.progress(1.1) == 1)
         #expect(Animation(Half()) == Animation(Half()))
     }
+    @Test func listsOfNumbersAndBindings() {
+        struct Entry: Identifiable { let id: Int; var isOn: Bool }
+        struct Page: View {
+            @State var entries = [Entry(id: 1, isOn: false), Entry(id: 2, isOn: true)]
+            @State var picked: Int?
+            var body: some View {
+                VStack {
+                    List(0..<2) { Text("Number \($0)") }
+                    List(5..<7, selection: $picked) { Text("Choice \($0)") }
+                    List($entries) { $entry in Toggle("Entry \(entry.id)", isOn: $entry.isOn) }
+                }
+            }
+        }
+        let labels = phone(Page()).labels
+        for wanted in ["Number 1", "Choice 6", "Entry 2"] { #expect(labels.contains(wanted)) }
+    }
+    @Test func keyboardsOutsideTheHost() {
+        struct Page: View {
+            @State var amount = ""
+            var body: some View {
+                NavigationStack {
+                    VStack { TextField("Amount", text: $amount).submitLabel(.next).accessibilityIdentifier("amount"); Spacer(); Text("Below") }
+                        .toolbar { ToolbarItemGroup(placement: .keyboard) { Button("Finish") {} } }
+                }
+            }
+        }
+        let h = phone(Page())
+        #expect(h.wantedKeyboard == nil && !h.labels.contains("Finish"))
+        h.tap(h.element(identifier: "amount"))
+        #expect(h.wantedKeyboard?.returnKey == "next" && h.wantedKeyboard?.isSecure == false)
+        h.outsideKeyboardHeight = 300
+        h.advance(to: 100); h.advance(to: 102)
+        #expect((h.element(label: "Finish")?.frame[1] ?? 0) > 500 && (h.element(label: "Finish")?.frame[1] ?? 999) < 574)
+        #expect((h.element(label: "Below")?.frame[1] ?? 999) < 540)
+        h.outsideKeyboardHeight = 0
+        h.advance(to: 103); h.advance(to: 105)
+        #expect(!h.labels.contains("Finish") && (h.element(label: "Below")?.frame[1] ?? 0) > 700)
+    }
+    @Test func buttonsInTheBottomBar() {
+        struct Page: View {
+            @State var isHidden = false
+            var body: some View {
+                NavigationStack {
+                    List { Text("Row") }.navigationTitle("Page").toolbar {
+                        ToolbarItemGroup(placement: .bottomBar) { Button("Hide") { isHidden = true }; Spacer(); Button("Add", systemImage: "plus") {} }
+                    }
+                    .toolbar(isHidden ? .hidden : .visible, for: .tabBar, .bottomBar)
+                }
+            }
+        }
+        let h = phone(Page())
+        let hide = h.element(label: "Hide")!, add = h.element(label: "Add")!
+        #expect(hide.frame[0] < 30 && add.frame[0] > 330 && hide.frame[1] > 700)
+        h.tap(hide)
+        #expect(!h.labels.contains("Add") && h.labels.contains("Row"))
+    }
+    @Test func searchesAroundTabsReachTheirStacks() {
+        struct Tabs: View {
+            @State var text = ""
+            @State var isShown = false
+            var body: some View {
+                TabView {
+                    Tab("One", systemImage: "house") { NavigationStack { VStack { Text("has \(text)"); Button("Sheet") { isShown = true } }.navigationTitle("First") } }
+                }
+                .sheet(isPresented: $isShown) { NavigationStack { Text("inside").navigationTitle("Second") } }.searchable(text: $text, prompt: "Look")
+            }
+        }
+        let h = phone(Tabs())
+        _ = h.element(label: "Search").map { h.tap($0) }
+        #expect(h.type("ab") && h.labels.contains("has Ab"))
+        _ = h.element(label: "Sheet").map { h.tap($0) }
+        // The sheet has no field of its own.
+        #expect(h.labels.contains("inside") && h.labels.filter { $0 == "Search" }.count == 1)
+    }
+    @Test func appsStartAndEndSearches() {
+        struct Search: View {
+            @State var text = ""
+            @FocusState var isFocused: Bool
+            var body: some View {
+                NavigationStack {
+                    VStack { Button("Start") { isFocused = true }; Text(isFocused ? "searching" : "idle") }.navigationTitle("Find").navigationBarTitleDisplayMode(.inline)
+                        .searchable(text: $text).searchFocused($isFocused).toolbarTitleMenu { Button("Rename") {} }
+                }
+            }
+        }
+        let h = phone(Search())
+        _ = h.element(label: "Find").map { h.tap($0) }
+        #expect(h.labels.contains("Rename"))
+        h.tap(at: CGPoint(x: 10, y: 800))
+        _ = h.element(label: "Start").map { h.tap($0) }
+        #expect(h.labels.contains("searching") && h.labels.contains("Cancel"))
+        _ = h.element(label: "Cancel").map { h.tap($0) }
+        #expect(h.labels.contains("idle") && !h.labels.contains("Cancel"))
+    }
     @Test func suggestionsFillTheSearchField() {
         struct Search: View {
             @State var text = ""

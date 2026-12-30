@@ -6,11 +6,21 @@ public struct SearchFieldPlacement: Sendable {
     public static let automatic = Self(), toolbar = Self(), sidebar = Self(), navigationBarDrawer = Self(isDrawer: true)
     public static func navigationBarDrawer(displayMode: NavigationBarDrawerDisplayMode) -> Self { Self(isDrawer: true, isAlwaysShown: displayMode == .always) }
 }
+/// A field around navigation stacks, such as one on a tab view, shows in the first screen of each.
+private struct Searchable: ViewModifier {
+    let search: SearchContent
+    @Environment(\.navigator) private var navigator
+    func body(content: Content) -> some View {
+        content.transformEnvironment(\.outerSearch) { if navigator == nil { $0 = search } }.transformPreference(BarKey.self) { $0.search = search }
+    }
+}
+private struct OuterSearchKey: EnvironmentKey { static var defaultValue: SearchContent? { nil } }
+extension EnvironmentValues { var outerSearch: SearchContent? { get { self[OuterSearchKey.self] } set { self[OuterSearchKey.self] = newValue } } }
 struct SearchContent { let text: Binding<String>, prompt: Text; /** Told when a search begins and ends. */ var isPresented: Binding<Bool>?; var placement = SearchFieldPlacement.automatic }
 extension View {
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), placement: placement)
-        return transformPreference(BarKey.self) { $0.search = search }
+        return modifier(Searchable(search: search))
     }
     nonisolated public func searchable(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey) -> some View { searchable(text: text, placement: placement, prompt: Text(prompt)) }
 }
@@ -18,7 +28,7 @@ extension View {
     @_disfavoredOverload nonisolated public func searchable<S: StringProtocol>(text: Binding<String>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { searchable(text: text, placement: placement, prompt: Text(prompt)) }
     nonisolated public func searchable(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: Text? = nil) -> some View {
         let search = SearchContent(text: text, prompt: prompt ?? Text(verbatim: "Search"), isPresented: isPresented, placement: placement)
-        return transformPreference(BarKey.self) { $0.search = search }
+        return modifier(Searchable(search: search))
     }
     nonisolated public func searchable(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: LocalizedStringKey) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
     @_disfavoredOverload nonisolated public func searchable<S: StringProtocol>(text: Binding<String>, isPresented: Binding<Bool>, placement: SearchFieldPlacement = .automatic, prompt: S) -> some View { searchable(text: text, isPresented: isPresented, placement: placement, prompt: Text(prompt)) }
@@ -45,14 +55,14 @@ private struct SearchCompletion: ViewModifier {
         if let search { Button { search.wrappedValue = text } label: { content.frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle()) }.buttonStyle(.plain) } else { content }
     }
 }
-/// Tells the focus state when a search begins and ends. Setting it does not start one yet.
+/// Ties the focus state to the search.
 private struct SearchFocus: ViewModifier {
     let isFocused: () -> Bool, set: (Bool) -> Void
     func body(content: Content) -> some View {
         content.transformPreference(BarKey.self) { bar in
             guard var search = bar.search else { return }
             let own = search.isPresented
-            search.isPresented = Binding(get: { own?.wrappedValue ?? false }, set: { own?.wrappedValue = $0; set($0) })
+            search.isPresented = Binding(get: { own?.wrappedValue == true || isFocused() }, set: { own?.wrappedValue = $0; set($0) })
             bar.search = search
         }
     }

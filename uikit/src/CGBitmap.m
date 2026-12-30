@@ -259,6 +259,21 @@ CGPathRef CGPathCreateCopyByStrokingPath(CGPathRef p, const CGAffineTransform *m
   CGPathRelease(moved);
   return s ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:s]) : NULL;
 }
+CGPathRef CGPathCreateCopyByDashingPath(CGPathRef p, const CGAffineTransform *m, CGFloat phase, const CGFloat *lengths, size_t count) {
+  if (!p) return NULL;
+  CGPathRef moved = CGPathCreateCopyByTransformingPath(p, m);
+  SrPath *s = sr_path_copy_dashed(SIMPath(moved), phase, lengths, (int32_t)count);
+  CGPathRelease(moved);
+  return s ? REF(CGPathRef, [[SIMCGPath alloc] initTaking:s]) : NULL;
+}
+static CGPathRef Combined(CGPathRef p, CGPathRef other, SrPathOp op) {
+  if (!p || !other) return p ? CGPathCreateCopy(p) : NULL;
+  return REF(CGPathRef, [[SIMCGPath alloc] initTaking:sr_path_copy_op(SIMPath(p), SIMPath(other), op) ?: sr_path_create()]);
+}
+CGPathRef CGPathCreateCopyByUnioningPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_UNION); }
+CGPathRef CGPathCreateCopyByIntersectingPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_INTERSECT); }
+CGPathRef CGPathCreateCopyBySubtractingPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_SUBTRACT); }
+CGPathRef CGPathCreateCopyBySymmetricDifferenceOfPath(CGPathRef p, CGPathRef q, bool evenOdd) { return Combined(p, q, SR_OP_XOR); }
 
 @interface SIMCGGradient : NSObject { @public SrColor *_colors; double *_at; int32_t _n; }
 @end

@@ -92,6 +92,10 @@ UIZoomTransitionAlignmentRectContext UIZoomTransitionOptions.AlignmentRectContex
 UIZoomTransitionSourceViewProviderContext UIViewControllerTransition.ZoomSourceViewProviderContext
 UISheetPresentationControllerDetentIdentifier UISheetPresentationControllerDetent.Identifier
 UIBarButtonItemStyle UIBarButtonItem.Style
+UIBarButtonItemBadge UIBarButtonItem.Badge
+UISliderStyle UISlider.Style
+UISliderTrackConfiguration UISlider.TrackConfiguration
+UISliderTick UISliderTrackConfiguration.Tick
 UIImpactFeedbackStyle UIImpactFeedbackGenerator.FeedbackStyle
 UINotificationFeedbackType UINotificationFeedbackGenerator.FeedbackType
 UIListContentTextProperties UIListContentConfiguration.TextProperties
@@ -108,6 +112,9 @@ UICollectionLayoutSectionOrthogonalScrollingBehavior UICollectionLayoutSectionOr
 UIViewAnimatingState UIViewAnimatingState
 UIViewAnimatingPosition UIViewAnimatingPosition
 UICalendarViewDecoration UICalendarView.Decoration
+UIDocumentChangeKind UIDocument.ChangeKind
+UIDocumentSaveOperation UIDocument.SaveOperation
+UIDocumentState UIDocument.State
 UICalendarViewDecorationSize UICalendarView.DecorationSize
 UITextRange UITextRange
 UITextPosition UITextPosition
@@ -128,6 +135,14 @@ UIControl endTrackingWithTouch:withEvent: endTracking(_:with:)
 UISegmentedControl insertSegmentWithAction:atIndex:animated: insertSegment(action:at:animated:)
 UISegmentedControl actionForSegmentAtIndex: actionForSegment(at:)
 UISegmentedControl segmentIndexForActionIdentifier: segmentIndex(identifiedBy:)
+UIDocument changeCountTokenForSaveOperation: changeCountToken(for:)
+UIDocument updateChangeCountWithToken:forSaveOperation: updateChangeCount(withToken:for:)
+UIDocument saveToURL:forSaveOperation:completionHandler: save(to:for:completionHandler:)
+UIDocument writeContents:andAttributes:safelyToURL:forSaveOperation:error: writeContents(_:andAttributes:safelyTo:for:)
+UIDocument writeContents:toURL:forSaveOperation:originalContentsURL:error: writeContents(_:to:for:originalContentsURL:)
+UIDocument fileAttributesToWriteToURL:forSaveOperation:error: fileAttributesToWrite(to:for:)
+UIDocument performAsynchronousFileAccessUsingBlock: performAsynchronousFileAccess(_:)
+UIDocument userInteractionNoLongerPermittedForError: userInteractionNoLongerPermitted(forError:)
 UIView simRegisterForTraitKeys:handler: simRegister(forTraitKeys:handler:)
 UIView simRegisterForTraitKeys:target:action: simRegister(forTraitKeys:target:action:)
 UIView simUnregisterTraits: simUnregisterTraits(_:)
@@ -157,6 +172,9 @@ UIImage +systemImageNamed:compatibleWithTraitCollection: init(systemName:compati
 UIImage +systemImageNamed:variableValue:withConfiguration: init(systemName:variableValue:configuration:)
 UIImage +imageNamed:inBundle:withConfiguration: init(named:in:with:)
 UIFont +systemFontOfSize: systemFont(ofSize:)
+UIBarButtonItemBadge +badgeWithCount: count(_:)
+UIBarButtonItemBadge +badgeWithString: string(_:)
+UIBarButtonItemBadge +indicatorBadge indicator()
 UIBarButtonItem +fixedSpaceItem fixedSpace()
 UIBarButtonItem +fixedSpaceItemOfWidth: fixedSpace(_:)
 UIBarButtonItem +flexibleSpaceItem flexibleSpace()
