@@ -14,7 +14,9 @@
     {"steps": [
       {"tapLabel": "Search"},
       {"wait": 1},
-      {"type": "an"},
+      {"tapAt": [139, 1028]},
+      {"wait": 1},
+      {"tapAt": [499, 1092]},
       {"wait": 1},
       {"shot": "search"}
     ]}
