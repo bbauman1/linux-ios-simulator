@@ -357,6 +357,10 @@ extension TextField where Label == Text {
     public init(_ title: LocalizedStringKey, text: Binding<String>, prompt: Text? = nil, axis: Axis) { self.init(prompt: prompt ?? Text(title), text: text, isMultiline: axis == .vertical) }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, text: Binding<String>, prompt: Text? = nil, axis: Axis) { self.init(prompt: prompt ?? Text(title), text: text, isMultiline: axis == .vertical) }
 }
+extension TextField {
+    public init(text: Binding<String>, prompt: Text? = nil, @ViewBuilder label: () -> Label) { self.init(prompt: prompt ?? label() as? Text ?? Text(verbatim: ""), text: text) }
+    public init(text: Binding<String>, prompt: Text? = nil, axis: Axis, @ViewBuilder label: () -> Label) { self.init(prompt: prompt ?? label() as? Text ?? Text(verbatim: ""), text: text, isMultiline: axis == .vertical) }
+}
 /// A scrolling field for longer text.
 public struct TextEditor: View {
     @Binding var text: String
@@ -404,6 +408,9 @@ extension RenderNode {
 public struct SecureField<Label: View>: View {
     let prompt: Text, text: Binding<String>
     public var body: some View { TextFieldBody(prompt: prompt, isSecure: true, text: text) }
+}
+extension SecureField {
+    public init(text: Binding<String>, prompt: Text? = nil, @ViewBuilder label: () -> Label) { (self.prompt, self.text) = (prompt ?? label() as? Text ?? Text(verbatim: ""), text) }
 }
 extension SecureField where Label == Text {
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, text: Binding<String>, prompt: Text? = nil) { (self.prompt, self.text) = (prompt ?? Text(title), text) }

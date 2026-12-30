@@ -1,5 +1,5 @@
-// Clean-room Metal, written from public documentation. It is a stand-in so far: textures, buffers, copies, clearing and
-// presenting work, on the CPU, but shaders don't run, so nothing that they draw or compute appears.
+// Clean-room Metal, written from public documentation. Everything runs on the CPU. Shaders run when they were compiled
+// by metal/metalc into the bundle's default.metallib, or from source at run time. Otherwise what they draw stays blank.
 #pragma once
 #import <CoreFoundation/CoreFoundation.h>
 #import <CoreGraphics/CoreGraphics.h>
@@ -208,7 +208,8 @@ typedef NS_ENUM(NSUInteger, MTLStencilOperation) {
 @protocol MTLLibrary <NSObject>
 @property(nonatomic, copy, nullable) NSString *label;
 @property(nonatomic, readonly) id<MTLDevice> device;
-/// Any name gives a function, as shaders aren't compiled.
+@property(nonatomic, readonly) NSArray<NSString *> *functionNames;
+/// In a library that metalc didn't compile, any name gives a function, which draws nothing.
 - (nullable id<MTLFunction>)newFunctionWithName:(NSString *)name NS_SWIFT_NAME(makeFunction(name:));
 - (nullable id<MTLFunction>)newFunctionWithName:(NSString *)name constantValues:(MTLFunctionConstantValues *)values error:(NSError **)error NS_SWIFT_NAME(makeFunction(name:constantValues:));
 @end
@@ -441,6 +442,7 @@ typedef void (^MTLCommandBufferHandler)(id<MTLCommandBuffer> buffer);
 - (void)setComputePipelineState:(id<MTLComputePipelineState>)s;
 - (void)setBytes:(const void *)bytes length:(NSUInteger)n atIndex:(NSUInteger)i NS_SWIFT_NAME(setBytes(_:length:index:));
 - (void)setBuffer:(nullable id<MTLBuffer>)b offset:(NSUInteger)o atIndex:(NSUInteger)i NS_SWIFT_NAME(setBuffer(_:offset:index:));
+- (void)setBufferOffset:(NSUInteger)o atIndex:(NSUInteger)i NS_SWIFT_NAME(setBufferOffset(_:index:));
 - (void)setTexture:(nullable id<MTLTexture>)t atIndex:(NSUInteger)i NS_SWIFT_NAME(setTexture(_:index:));
 - (void)setSamplerState:(nullable id<MTLSamplerState>)s atIndex:(NSUInteger)i NS_SWIFT_NAME(setSamplerState(_:index:));
 - (void)setThreadgroupMemoryLength:(NSUInteger)n atIndex:(NSUInteger)i NS_SWIFT_NAME(setThreadgroupMemoryLength(_:index:));
