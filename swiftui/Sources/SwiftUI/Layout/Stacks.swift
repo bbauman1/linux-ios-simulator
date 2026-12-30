@@ -156,30 +156,33 @@ public struct PinnedScrollableViews: OptionSet, Sendable {
 }
 /// They take the full cross-axis width, as on iOS.
 public struct LazyVStack<Content: View>: View {
-    let layout: VStackLayout, content: Content, pinsHeaders: Bool
-    /// Footers do not stay at the bottom yet.
+    let layout: VStackLayout, content: Content, pins: PinnedScrollableViews
     public init(alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, pinnedViews: PinnedScrollableViews = [], @ViewBuilder content: () -> Content) {
-        (layout, self.content, pinsHeaders) = (VStackLayout(alignment: alignment, spacing: spacing), content(), pinnedViews.contains(.sectionHeaders))
+        (layout, self.content, pins) = (VStackLayout(alignment: alignment, spacing: spacing), content(), pinnedViews)
     }
     @ViewBuilder public var body: some View {
         let alignment = Alignment(horizontal: layout.alignment, vertical: .center)
-        if pinsHeaders {
+        if !pins.isEmpty {
             ChildrenReader(content.environment(\.appearsWhenDrawn, true)) { children in
-                LayoutView(layout: layout, content: PinnedSections(children: children), isLazy: true).frame(maxWidth: .infinity, alignment: alignment)
+                LayoutView(layout: layout, content: PinnedSections(children: children, pins: pins), isLazy: true).frame(maxWidth: .infinity, alignment: alignment)
             }
         } else { LayoutView(layout: layout, content: content.lazyCells(), isLazy: true).frame(maxWidth: .infinity, alignment: alignment) }
     }
 }
-/// Keeps each header at the top of the scroll view until its section has gone by. Headers lie over
-/// the rows, and are placed after them, once it is known where the section ends.
+/// Keeps each header at the top of the scroll view until its section has gone by, and each footer at the bottom from when
+/// its section begins. They lie over the rows, and are placed after them, once it is known where the section ends.
 private struct PinnedSections: View {
-    let children: [ChildView]
+    let children: [ChildView], pins: PinnedScrollableViews
+    private func isPinned(_ section: SectionTrait) -> Bool {
+        switch section.role { case .header: pins.contains(.sectionHeaders); case .footer: pins.contains(.sectionFooters); case .row: false }
+    }
     var body: some View {
         let extents = Dictionary(uniqueKeysWithValues: Set(children.compactMap { $0.section?.id }).map { ($0, SectionExtent(section: $0)) })
+        let starts = Dictionary(children.compactMap { child in child.section.flatMap { $0.role == .header ? nil : ($0.id, child.id) } }, uniquingKeysWith: { a, _ in a })
         ForEach(children) { child in
             if let section = child.section, let extent = extents[section.id] {
-                let isHeader = section.role == .header
-                child.lazyCells(if: !isHeader).modifyItems { isHeader ? PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: false) : SectionExtentItem($0, id: $1, env: $2, extent: extent) }.zIndex(isHeader ? 1 : 0)
+                let isPinned = isPinned(section)
+                child.lazyCells(if: !isPinned).modifyItems { isPinned ? PinnedItem($0, id: $1, env: $2, extent: extent, hasBar: false) : SectionExtentItem($0, id: $1, env: $2, extent: extent, startsSection: starts[section.id] == child.id) }.zIndex(isPinned ? 1 : 0)
             } else { child.lazyCells(if: true) }
         }
     }
@@ -255,8 +258,22 @@ struct GridLayout: Layout, LineLayout {
         guard !tracks.isEmpty else { return (.zero, []) }
         var cells: [(CGPoint, ProposedViewSize)] = []
         var position: CGFloat = 0
-        for start in stride(from: 0, to: subviews.count, by: tracks.count) {
-            let line = Array(start..<min(start + tracks.count, subviews.count))
+        let items = MainActor.assumeIsolated { subviews.map(\.item) }
+        let lines = MainActor.assumeIsolated { SectionLines(items, columns: tracks.count)?.ranges } ?? stride(from: 0, to: subviews.count, by: tracks.count).map { $0..<min($0 + tracks.count, subviews.count) }
+        var headings: [Int] = []
+        for line in lines {
+            let isLast = line.upperBound == subviews.count
+            // Headers and footers go across all tracks.
+            if MainActor.assumeIsolated({ items[line.lowerBound].section?.role ?? .row }) != .row {
+                var offer = ProposedViewSize.unspecified
+                offer[cross] = proposal[cross]
+                headings.append(cells.count)
+                var origin = CGPoint.zero
+                if axis == .vertical { origin.y = position } else { origin.x = position }
+                cells.append((origin, offer))
+                position += subviews[line.lowerBound].sizeThatFits(offer)[axis] + (isLast ? 0 : spacing ?? 8)
+                continue
+            }
             var offers: [ProposedViewSize] = []
             for (column, _) in line.enumerated() {
                 var offer = ProposedViewSize.unspecified
@@ -273,7 +290,7 @@ struct GridLayout: Layout, LineLayout {
                 if axis == .vertical { origin.x += tracks[column].start; origin.y += position } else { origin.y += tracks[column].start; origin.x += position }
                 cells.append((origin, offers[column]))
             }
-            position += extent + (start + tracks.count < subviews.count ? spacing ?? 8 : 0)
+            position += extent + (isLast ? 0 : spacing ?? 8)
         }
         var size = CGSize.zero
         size[axis] = position
@@ -285,6 +302,13 @@ struct GridLayout: Layout, LineLayout {
             all[cross] = used
             let shift = alignment.offset(of: ViewDimensions(width: all.width, height: all.height) { _ in nil }, in: ViewDimensions(width: size.width, height: size.height) { _ in nil })
             for index in cells.indices { if axis == .vertical { cells[index].0.x += shift.x } else { cells[index].0.y += shift.y } }
+        }
+        for index in headings {
+            let child = subviews[index].dimensions(in: cells[index].1)
+            var line = CGSize(width: child.width, height: child.height)
+            line[cross] = size[cross]
+            let shift = alignment.offset(of: child, in: ViewDimensions(width: line.width, height: line.height) { _ in nil })
+            if axis == .vertical { cells[index].0.x = shift.x } else { cells[index].0.y = shift.y }
         }
         return (size, cells)
     }
@@ -302,12 +326,16 @@ struct GridLayout: Layout, LineLayout {
     }
 }
 public struct LazyVGrid<Content: View>: View {
-    let layout: GridLayout, content: Content
+    let layout: GridLayout, content: Content, pins: PinnedScrollableViews
     public init(columns: [GridItem], alignment: HorizontalAlignment = .center, spacing: CGFloat? = nil, pinnedViews: PinnedScrollableViews = [], @ViewBuilder content: () -> Content) {
         layout = GridLayout(axis: .vertical, tracks: columns, alignment: Alignment(horizontal: alignment, vertical: .center), spacing: spacing)
-        self.content = content()
+        (self.content, pins) = (content(), pinnedViews)
     }
-    public var body: some View { LayoutView(layout: layout, content: content.lazyCells(), isLazy: true) }
+    @ViewBuilder public var body: some View {
+        if !pins.isEmpty {
+            ChildrenReader(content.environment(\.appearsWhenDrawn, true)) { children in LayoutView(layout: layout, content: PinnedSections(children: children, pins: pins), isLazy: true) }
+        } else { LayoutView(layout: layout, content: content.lazyCells(), isLazy: true) }
+    }
 }
 public struct LazyHGrid<Content: View>: View {
     let layout: GridLayout, content: Content

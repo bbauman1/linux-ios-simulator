@@ -74,19 +74,26 @@ extension MPSGraph {
 
 /// Philox 4x32 with ten rounds, from "Parallel Random Numbers: As Easy as 1, 2, 3"
 struct Philox {
-  var counter: SIMD4<UInt32>, key: SIMD2<UInt32>
-  /// Four words of counter, two of key, and one that isn't used
-  var state: [Int] { [counter.x, counter.y, counter.z, counter.w, key.x, key.y, 0].map { Int(Int32(bitPattern: $0)) } }
-  init(_ s: [Int]) { let w = s.map { UInt32(truncatingIfNeeded: $0) }; counter = SIMD4(w[0], w[1], w[2], w[3]); key = SIMD2(w[4], w[5]) }
-  init(low: Int, high: Int, key: Int) { self.init([low, low >> 32, high, high >> 32, key, key >> 32]) }
+  var counter: SIMD4<UInt32>, key: SIMD2<UInt32>, unused: UInt32 = 0
+  /// One word that nothing reads, four of counter and two of key, as on Apple's simulator
+  var state: [Int] { [unused, counter.x, counter.y, counter.z, counter.w, key.x, key.y].map { Int(Int32(bitPattern: $0)) } }
+  init(_ s: [Int]) { let w = s.map { UInt32(truncatingIfNeeded: $0) }; unused = w[0]; counter = SIMD4(w[1], w[2], w[3], w[4]); key = SIMD2(w[5], w[6]) }
+  init(low: Int, high: Int, key: Int) { self.init([0, low, low >> 32, high, high >> 32, key, key >> 32]) }
   init(seed: Int) { var z = UInt64(bitPattern: Int64(seed)); func next() -> Int { z &+= 0x9e37_79b9_7f4a_7c15; var x = z; x = (x ^ x >> 30) &* 0xbf58_476d_1ce4_e5b9; x = (x ^ x >> 27) &* 0x94d0_49bb_1331_11eb; return Int(truncatingIfNeeded: x ^ x >> 31) }; self.init(low: next(), high: next(), key: next()) }
   func block(_ k: Int) -> SIMD4<UInt32> {
     var c = counter, key = key; let low = (UInt64(c.y) << 32 | UInt64(c.x)).addingReportingOverflow(UInt64(k)); c.x = UInt32(truncatingIfNeeded: low.partialValue); c.y = UInt32(low.partialValue >> 32); if low.overflow { c.z &+= 1; if c.z == 0 { c.w &+= 1 } }
     for _ in 0..<10 { let a = UInt64(c.x) * 0xD251_1F53, b = UInt64(c.z) * 0xCD9E_8D57; c = SIMD4(UInt32(b >> 32) ^ c.y ^ key.x, UInt32(truncatingIfNeeded: b), UInt32(a >> 32) ^ c.w ^ key.y, UInt32(truncatingIfNeeded: a)); key.x &+= 0x9E37_79B9; key.y &+= 0xBB67_AE85 }; return c
   }
   mutating func skip(_ n: Int) { let low = (UInt64(counter.y) << 32 | UInt64(counter.x)).addingReportingOverflow(UInt64(n)); counter.x = UInt32(truncatingIfNeeded: low.partialValue); counter.y = UInt32(low.partialValue >> 32); if low.overflow { counter.z &+= 1; if counter.z == 0 { counter.w &+= 1 } } }
-  mutating func words(_ n: Int) -> [UInt32] {
-    let me = self, blocks = (n + 3) / 4; skip(blocks); return made(n) { o in each((blocks + 255) / 256, 40_000) { p in for k in p * 256..<min(blocks, p * 256 + 256) { let b = me.block(k); for j in 0..<4 where k * 4 + j < n { o[k * 4 + j] = b[j] } } } }
+  mutating func words(_ n: Int, for count: Int? = nil) -> [UInt32] {
+    let me = self, blocks = (n + 3) / 4; skip(256 * (count ?? n)); return made(n) { o in each((blocks + 255) / 256, 40_000) { p in for k in p * 256..<min(blocks, p * 256 + 256) { let b = me.block(k); for j in 0..<4 where k * 4 + j < n { o[k * 4 + j] = b[j] } } } }
+  }
+  /// `n` numbers in groups of four. Each group has 256 blocks of its own, and takes the next one while `keep` turns numbers down
+  mutating func groups(_ n: Int, _ keep: @escaping (SIMD4<UInt32>) -> [Float], _ last: @escaping (Float) -> Float) -> [Float] {
+    let me = self; skip(256 * n); return made(n) { o in each((n + 1023) / 1024, 40_000) { p in for g in p * 256..<min((n + 3) / 4, p * 256 + 256) {
+      var at = g * 4, end = min(n, at + 4), t = 0, spare: Float = 0
+      while at < end { let kept = keep(me.block(g * 256 + t)); t += 1; for x in kept where at < end { o[at] = x; at += 1 }; if t == 256 { spare = last(0); while at < end { o[at] = spare; at += 1 } } }
+    } } }
   }
 }
 /// The inverse of the normal distribution, after Peter Acklam
@@ -99,13 +106,22 @@ private func quantile(_ p: Double) -> Double {
 }
 extension MPSGraphRandomOpDescriptor {
   fileprivate func numbers(_ s: [Int], _ from: inout Philox) -> Value {
-    let n = s.product, w = from.words(n); func unit(_ w: UInt32) -> Float { Float(w >> 8) * 0x1p-24 }
+    let n = s.product; func unit(_ w: UInt32) -> Float { Float(w & 0x7f_ffff) * 0x1p-23 }
     if distribution == .uniform {
-      if !dataType.isFloat { let span = UInt64(Swift.max(1, maxInteger - minInteger)); return Value(s, dataType, ints: w.map { minInteger + Int((UInt64($0) * span) >> 32) }) }
+      let w = from.words(n), low = minInteger, span = UInt64(Swift.max(1, maxInteger - minInteger + 1))
+      if !dataType.isFloat { return Value(s, dataType, ints: w.map { low + Int(UInt64($0) % span) }) } // the largest number can come up too
       return Value(s, .float32, floats: w.map { min + unit($0) * (max - min) }).cast(dataType)
     }
-    func below(_ x: Double) -> Double { 0.5 * erfc(-x / 2.0.squareRoot()) }; let m = Double(mean), d = Double(standardDeviation), cut = distribution == .truncatedNormal, low = cut ? below((Double(min) - m) / d) : 0, high = cut ? below((Double(max) - m) / d) : 1
-    return Value(s, .float32, floats: w.map { let x = Float(m + d * quantile(low + (Double($0) + 0.5) * 0x1p-32 * (high - low))); return cut ? Swift.min(Swift.max(x, min), max) : x }).cast(dataType)
+    func below(_ x: Double) -> Double { 0.5 * erfc(-x / 2.0.squareRoot()) }; let m = mean, d = standardDeviation, least = min, most = max, cut = distribution == .truncatedNormal
+    func pair(_ a: UInt32, _ b: UInt32) -> (Float, Float) { let r = (-2 * log(Swift.max(unit(a), 1e-7))).squareRoot(), v = 2 * Float.pi * unit(b); return (m + d * r * sin(v), m + d * r * cos(v)) }
+    if samplingMethod == .boxMuller {
+      if cut { return Value(s, .float32, floats: from.groups(n, { w in let a = pair(w.x, w.y), b = pair(w.z, w.w); return [a.0, a.1, b.0, b.1].filter { $0 >= least && $0 <= most } }, { _ in Swift.min(Swift.max(m, least), most) })).cast(dataType) }
+      let w = from.words((n + 1) / 2 * 2, for: n); var o = [Float](); o.reserveCapacity(w.count); for i in stride(from: 0, to: w.count, by: 2) { let p = pair(w[i], w[i + 1]); o.append(p.0); o.append(p.1) }
+      return Value(s, .float32, floats: Array(o.prefix(n))).cast(dataType)
+    }
+    let low = cut ? below(Double((least - m) / d)) : 0, high = cut ? below(Double((most - m) / d)) : 1
+    func point(_ w: UInt32) -> Float { let x = m + d * Float(quantile(low + Swift.max(Double(unit(w)), 0x1p-24) * (high - low))); return cut ? Swift.min(Swift.max(x, least), most) : x }
+    return Value(s, .float32, floats: cut ? from.groups(n, { w in [point(w.x), point(w.y), point(w.z), point(w.w)] }, { $0 }) : from.words(n).map(point)).cast(dataType)
   }
 }
 extension MPSGraph {
@@ -133,10 +149,11 @@ extension MPSGraph {
   open func randomUniformTensor(withShapeTensor s: MPSGraphTensor, seed: Int, name: String?) -> MPSGraphTensor { random(s, even, seed: seed, name) }
   open func randomUniformTensor(withShape s: [NSNumber], stateTensor: MPSGraphTensor, name: String?) -> [MPSGraphTensor] { random(list(s), even, stateTensor, name) }
   open func randomUniformTensor(withShapeTensor s: MPSGraphTensor, stateTensor: MPSGraphTensor, name: String?) -> [MPSGraphTensor] { random(s, even, stateTensor, name) }
+  /// `rate` is the share that stays, as on Apple's simulator
   open func dropout(_ t: MPSGraphTensor, rate: Double, name: String?) -> MPSGraphTensor { dropout(t, rate: constant(rate, dataType: .float32), name: name) }
   open func dropout(_ t: MPSGraphTensor, rate: MPSGraphTensor, name: String?) -> MPSGraphTensor {
-    let r = cast(rate, to: .float32, name: nil), keep = cast(greaterThanOrEqualTo(randomUniformTensor(withShapeTensor: shapeOf(t, name: nil), name: nil), r, name: nil), to: t.dataType, name: nil)
-    return multiplication(multiplication(t, keep, name: nil), cast(reciprocal(with: rest(r), name: nil), to: t.dataType, name: nil), name: name)
+    let r = cast(rate, to: .float32, name: nil), keep = cast(lessThan(randomUniformTensor(withShapeTensor: shapeOf(t, name: nil), name: nil), r, name: nil), to: t.dataType, name: nil)
+    return multiplication(multiplication(t, keep, name: nil), cast(reciprocal(with: r, name: nil), to: t.dataType, name: nil), name: name)
   }
 
   // MARK: Quantized numbers
@@ -186,7 +203,7 @@ extension MPSGraph {
   open func sparseTensor(sparseTensorWithType type: MPSGraphSparseStorageType, tensors t: [MPSGraphTensor], shape: [NSNumber], dataType: MPSDataType, name: String?) -> MPSGraphTensor {
     let s = shape.map(\.intValue); return one("sparse", t, name, type: dataType) { x in
       if x.contains(where: \.ghost) { return Value(ghost: s, dataType) }; let a = x[1].ints, b = x[2].ints, w = s[s.count - 1]; var at = [Int]()
-      switch type { case .COO: at = zip(a, b).map { $1 * w + $0 }; case .CSR: for r in 0..<b.count - 1 { for k in b[r]..<b[r + 1] { at.append(r * w + a[k]) } }; case .CSC: for c in 0..<b.count - 1 { for k in b[c]..<b[c + 1] { at.append(a[k] * w + c) } } }
+      switch type { case .COO: at = zip(a, b).map { $0 * w + $1 }; case .CSR: for r in 0..<b.count - 1 { for k in b[r]..<b[r + 1] { at.append(r * w + a[k]) } }; case .CSC: for c in 0..<b.count - 1 { for k in b[c]..<b[c + 1] { at.append(a[k] * w + c) } } }
       return x[0].cast(dataType).gathered(at: at, in: s)
     }
   }

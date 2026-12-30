@@ -179,20 +179,21 @@ public final class MPSGraphFFTDescriptor: MPSGraphObject, NSCopying, @unchecked 
   public var inverse = false, scalingMode = MPSGraphFFTScalingMode.none, roundToOddHermitean = false
   public func copy(with zone: NSZone? = nil) -> Any { let c = MPSGraphFFTDescriptor(); c.inverse = inverse; c.scalingMode = scalingMode; c.roundToOddHermitean = roundToOddHermitean; return c }
 }
+// Apple documents sigmoid, tanh and relu, but on iOS 18.0 a new descriptor applies nothing until an app says what.
 public final class MPSGraphSingleGateRNNDescriptor: MPSGraphObject, NSCopying, @unchecked Sendable {
-  public var reverse = false, bidirectional = false, training = false, activation = MPSGraphRNNActivation.relu
+  public var reverse = false, bidirectional = false, training = false, activation = MPSGraphRNNActivation.none
   public func copy(with zone: NSZone? = nil) -> Any { let c = MPSGraphSingleGateRNNDescriptor(); c.reverse = reverse; c.bidirectional = bidirectional; c.training = training; c.activation = activation; return c }
 }
 public final class MPSGraphLSTMDescriptor: MPSGraphObject, NSCopying, @unchecked Sendable {
   public var reverse = false, bidirectional = false, produceCell = false, training = false, forgetGateLast = false
-  public var inputGateActivation = MPSGraphRNNActivation.sigmoid, forgetGateActivation = MPSGraphRNNActivation.sigmoid, cellGateActivation = MPSGraphRNNActivation.tanh, outputGateActivation = MPSGraphRNNActivation.sigmoid, activation = MPSGraphRNNActivation.tanh
+  public var inputGateActivation = MPSGraphRNNActivation.none, forgetGateActivation = MPSGraphRNNActivation.none, cellGateActivation = MPSGraphRNNActivation.none, outputGateActivation = MPSGraphRNNActivation.none, activation = MPSGraphRNNActivation.none
   public func copy(with zone: NSZone? = nil) -> Any {
     let c = MPSGraphLSTMDescriptor(); c.reverse = reverse; c.bidirectional = bidirectional; c.produceCell = produceCell; c.training = training; c.forgetGateLast = forgetGateLast; c.inputGateActivation = inputGateActivation; c.forgetGateActivation = forgetGateActivation; c.cellGateActivation = cellGateActivation; c.outputGateActivation = outputGateActivation; c.activation = activation; return c
   }
 }
 public final class MPSGraphGRUDescriptor: MPSGraphObject, NSCopying, @unchecked Sendable {
   public var reverse = false, bidirectional = false, training = false, resetGateFirst = false, resetAfter = false, flipZ = false
-  public var updateGateActivation = MPSGraphRNNActivation.sigmoid, resetGateActivation = MPSGraphRNNActivation.sigmoid, outputGateActivation = MPSGraphRNNActivation.tanh
+  public var updateGateActivation = MPSGraphRNNActivation.none, resetGateActivation = MPSGraphRNNActivation.none, outputGateActivation = MPSGraphRNNActivation.none
   public func copy(with zone: NSZone? = nil) -> Any {
     let c = MPSGraphGRUDescriptor(); c.reverse = reverse; c.bidirectional = bidirectional; c.training = training; c.resetGateFirst = resetGateFirst; c.resetAfter = resetAfter; c.flipZ = flipZ; c.updateGateActivation = updateGateActivation; c.resetGateActivation = resetGateActivation; c.outputGateActivation = outputGateActivation; return c
   }

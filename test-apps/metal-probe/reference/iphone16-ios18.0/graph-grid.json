@@ -1,0 +1,114 @@
+{
+  "normalized false, relative false, corners false" : [
+    1.125,
+    1,
+    5.25,
+    0,
+    12.25,
+    9
+  ],
+  "normalized false, relative false, corners false, shape" : [
+    1,
+    2,
+    3,
+    1
+  ],
+  "normalized false, relative false, corners true" : [
+    1.125,
+    1,
+    5.25,
+    0,
+    12.25,
+    9
+  ],
+  "normalized false, relative false, corners true, shape" : [
+    1,
+    2,
+    3,
+    1
+  ],
+  "normalized false, relative true, corners false" : [
+    1.125,
+    3,
+    4.375,
+    12,
+    0,
+    0
+  ],
+  "normalized false, relative true, corners false, shape" : [
+    1,
+    2,
+    3,
+    1
+  ],
+  "normalized false, relative true, corners true" : [
+    1.125,
+    3,
+    4.375,
+    12,
+    0,
+    0
+  ],
+  "normalized false, relative true, corners true, shape" : [
+    1,
+    2,
+    3,
+    1
+  ],
+  "normalized true, relative false, corners false" : [
+    11.75,
+    10.5,
+    19.25,
+    1.25,
+    0,
+    0
+  ],
+  "normalized true, relative false, corners false, shape" : [
+    1,
+    2,
+    3,
+    1
+  ],
+  "normalized true, relative false, corners true" : [
+    11.375,
+    10.5,
+    17.125,
+    5,
+    0,
+    0
+  ],
+  "normalized true, relative false, corners true, shape" : [
+    1,
+    2,
+    3,
+    1
+  ],
+  "normalized true, relative true, corners false" : [
+    0,
+    1.5,
+    0,
+    10.5,
+    0,
+    0
+  ],
+  "normalized true, relative true, corners false, shape" : [
+    1,
+    2,
+    3,
+    1
+  ],
+  "normalized true, relative true, corners true" : [
+    0,
+    3,
+    0,
+    10.5,
+    0,
+    0
+  ],
+  "normalized true, relative true, corners true, shape" : [
+    1,
+    2,
+    3,
+    1
+  ]
+}
