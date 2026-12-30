@@ -50,7 +50,7 @@ sr_surface_write_png(screen, "frame.png");                 // or sr_surface_pixe
   that. SwiftUI smooths them, which is the default here.
 - **Resizable images.** UIKit tiles the middle by default: set `SR_CONTENTS_TILED` along with `SR_CONTENTS_CENTER`.
 - **Bars, menus and sheets.** Use `sr_context_fill_material` or the `SR_MATERIAL` layer property with
-  `sr_material_system(kind, dark)`. They need the scene below on the same canvas, so fade them with their own opacity rather
+  `sr_material_system(kind, dark)`; `SR_MATERIAL_SIDEBAR` is an iPad's sidebar on iOS 26 and later. They need the scene below on the same canvas, so fade them with their own opacity rather
   than inside a group.
 - **Corner shape.** In Apple's screenshots (iOS 18.0 and 27.2), a view with only `layer.cornerRadius` set does not have
   circular corners. Use `SR_CORNER_UIKIT` for it. SwiftUI's `.circular`, and a layer whose `cornerCurve` is
