@@ -34,7 +34,7 @@ open class SKProductSubscriptionPeriod: NSObject, @unchecked Sendable {
   open var numberOfUnits: Int { named.get("numberOfUnits") ?? units }
   open var unit: SKProduct.PeriodUnit { named.get("unit") ?? kind }
   public override init() {}
-  open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
   init(_ period: Product.SubscriptionPeriod) { units = period.value; kind = switch period.unit { case .day: .day; case .week: .week; case .month: .month; case .year: .year } }
 }
 open class SKProductDiscount: NSObject, @unchecked Sendable {
@@ -43,7 +43,7 @@ open class SKProductDiscount: NSObject, @unchecked Sendable {
   let offer: Product.SubscriptionOffer?; private let named = Named()
   public override init() { offer = nil }
   init(_ offer: Product.SubscriptionOffer) { self.offer = offer }
-  open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
   open var identifier: String? { named.get("identifier") ?? offer?.id }
   open var type: `Type` { named.get("type") ?? (offer.map { $0.type == .introductory } ?? true ? .introductory : .subscription) }
   open var price: NSDecimalNumber { named.get("price") ?? NSDecimalNumber(decimal: offer?.price ?? 0) }
@@ -61,7 +61,7 @@ open class SKProduct: NSObject, @unchecked Sendable {
   let product: Product?; private let named = Named()
   public override init() { product = nil }
   init(_ product: Product) { self.product = product }
-  open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  /*override*/ open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
   open var productIdentifier: String { named.get("productIdentifier") ?? product?.id ?? "" }
   open var localizedTitle: String { named.get("localizedTitle") ?? product?.displayName ?? "" }
   open var localizedDescription: String { named.get("localizedDescription") ?? product?.description ?? "" }
