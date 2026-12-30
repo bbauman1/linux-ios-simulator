@@ -218,7 +218,7 @@ extension AVCaptureMetadataOutput: CameraSink {
           return AVMetadataMachineReadableCodeObject(Self.kinds.first { $0.value == code.kind }?.key ?? .qr, code.text, [code.topLeft, code.bottomLeft, code.bottomRight, code.topRight].map(place))
         }
         guard let self else { return }
-        looks.withLock { if !asked.isEmpty { seen = new }; isLooking = false }
+        looks.withLock { if !self.asked.isEmpty { self.seen = new }; self.isLooking = false }
       }
     }
     let area = rectOfInterest, found = looks.withLock({ seen }).filter { $0.bounds.intersects(area) }
