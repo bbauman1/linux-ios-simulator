@@ -1,3 +1,4 @@
+import FoundationAdditions
 import Foundation
 import UniformTypeIdentifiers
 
@@ -18,6 +19,10 @@ import UniformTypeIdentifiers
         same("a".appendingPathExtension(for: .png), "a.png", "string"); same("a.jpg".appendingPathExtension(for: .jpeg), "a.jpg", "string with extension")
         same(URL(fileURLWithPath: "/a").appendingPathComponent("b", conformingTo: .pdf).path, "/a/b.pdf", "URL")
         same(try JSONDecoder().decode([UTType].self, from: JSONEncoder().encode([UTType.gif])), [.gif], "Codable")
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("types-\(UUID().uuidString)"), file = folder.appendingPathComponent("a.png")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true); try Data([1]).write(to: file)
+        same(try simulatorResourceValues(file, [.contentTypeKey]).contentType, .png, "type of a file"); same(try simulatorResourceValues(folder, [.contentTypeKey]).contentType, .folder, "type of a folder")
+        try FileManager.default.removeItem(at: folder)
         finish("UniformTypeIdentifiers")
     }
 }

@@ -27,6 +27,14 @@ quiet "${C[@]}" -c mixed/Main.swift -o "$O/Main.o"
 quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 \
   -fblocks -fobjc-arc -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString -I. -Imixed -I"$O" -I"$G/include" -c mixed/Legacy.m -o "$O/Legacy.o"
 quiet "$SWIFTC" "${F[@]}" "$O/Main.o" "$O/Legacy.o" -o "$O/mixed"; "$O/mixed"
+echo "== Objective-C classes with a superclass in Swift"
+quiet "$SWIFTC" "${F[@]}" -O -parse-as-library -emit-library -emit-module -module-name Family -emit-module-path "$O/Family.swiftmodule" -emit-objc-header-path "$O/Family-Swift.h" heirs/Elder.swift -o "$O/libFamily.so"
+printf 'module Family {\n  header "Family-Swift.h"\n  export *\n}\n' > "$O/module.modulemap"
+S='-DSWIFT_CLASS(name)=__attribute__((objc_runtime_name(name)))'   # The generated header forbids subclasses.
+quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc -fPIC \
+  -fexceptions -fobjc-exceptions -fconstant-string-class=NSConstantString "$S" '-DSWIFT_CLASS_NAMED(name)=' -Iheirs -I"$O" -I"$G/include" -c heirs/Kid.m -o "$O/Kid.o"
+quiet "$SWIFTC" "${F[@]}" -O -I "$O" -Xcc "$S" -Xcc '-DSWIFT_CLASS_NAMED(name)=' -import-objc-header heirs/Kid.h heirs/main.swift "$O/Kid.o" -L "$O" -lFamily -o "$O/heirs"
+LD_LIBRARY_PATH=$O:$LD_LIBRARY_PATH "$O/heirs"
 echo "== Objective-C with modules"
 quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
   -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -I"$ov/include" -I"$ov/essentials" modules.m -o "$O/modules-test" -L"$G/lib" -Wl,-rpath,"$G/lib" -lgnustep-base -lobjc

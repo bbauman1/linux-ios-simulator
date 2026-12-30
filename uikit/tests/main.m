@@ -3717,6 +3717,46 @@ static void TestOrderActions(void) {
   CHECK(!l.animationKeys.count && [f.log.lastObject isEqual:@"left cut"], "%@ %@", l.animationKeys, f.log);
   w.hidden = YES;
 }
+// An animation counts from the frame that shows it first, however long the app was busy after adding it. One with a time of its own doesn't.
+static void TestFreshAnimations(void) {
+  extern void SIMSetClockOverride(double), SIMStartFreshAnimations(void);
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  w.hidden = NO;
+  SIMHostAdvance(0.1);
+  CALayer *l = [CALayer layer], *own = [CALayer layer];
+  [w.layer addSublayer:l]; [w.layer addSublayer:own];
+  SIMHostAdvance(0.1);
+  const double now = CACurrentMediaTime();
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+  a.fromValue = @1; a.toValue = @0; a.duration = 0.4; a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+  [l addAnimation:a forKey:@"a"];
+  a.beginTime = now;
+  [own addAnimation:a forKey:@"a"];
+  SIMSetClockOverride(now + 0.3);  // busy
+  SIMStartFreshAnimations();
+  NEAR(l.presentationLayer.opacity, 1, 0.01);
+  NEAR(own.presentationLayer.opacity, 0.25, 0.01);
+  SIMSetClockOverride(now + 0.5);
+  SIMStartFreshAnimations();  // only once
+  NEAR(l.presentationLayer.opacity, 0.5, 0.01);
+  // An animator counts from there too, or it would jump when it is paused.
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+  SIMSetClockOverride(now);
+  [w addSubview:v]; SIMHostAdvance(0.1);
+  const double then = CACurrentMediaTime();
+  UIViewPropertyAnimator *mover = [[UIViewPropertyAnimator alloc] initWithDuration:1 curve:UIViewAnimationCurveLinear animations:^{ v.alpha = 0; }];
+  [mover startAnimation];
+  SIMSetClockOverride(then + 0.3); SIMStartFreshAnimations();
+  NEAR(mover.fractionComplete, 0, 0.001);
+  SIMSetClockOverride(then + 0.7); SIMStartFreshAnimations();
+  NEAR(mover.fractionComplete, 0.4, 0.001);
+  [mover pauseAnimation];
+  NEAR(v.layer.presentationLayer.opacity, 0.6, 0.01);
+  [mover stopAnimation:YES];
+  SIMSetClockOverride(now);
+  [l removeAllAnimations]; [own removeAllAnimations];
+  w.hidden = YES;
+}
 static void TestMotion(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"motion"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -8647,7 +8687,7 @@ static void TestBundles(NSString *dir) {
 static void TestOwnSymbols(void) {
   NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"own-symbols-%d.bundle", getpid()]], *assets = [d stringByAppendingPathComponent:@"Assets.simassets"];
   [NSFileManager.defaultManager createDirectoryAtPath:assets withIntermediateDirectories:YES attributes:nil error:NULL];
-  [@"{\"version\": 1, \"symbols\": {\"flavors/box\": {\"renditions\": [{\"file\": \"box.svg\"}]}}}" writeToFile:[assets stringByAppendingPathComponent:@"index.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
+  [@"{\"version\": 1, \"images\": {\"flower\": {\"renditions\": [{\"file\": \"flower.png\"}]}}, \"symbols\": {\"flavors/box\": {\"renditions\": [{\"file\": \"box.svg\"}]}}}" writeToFile:[assets stringByAppendingPathComponent:@"index.json"] atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   // A square of 100 with a smaller one of the second colour in it, 10 from the margins and 20 below the baseline
   [@"<svg><g\n id=\"Guides\"><line id=\"Baseline-M\" x1=\"0\" x2=\"900\" y1=\"500\" y2=\"500\"/><line id=\"left-margin-Regular-M\" x1=\"190\" x2=\"190\" y1=\"0\" y2=\"9\"/>"
    "<line id=\"right-margin-Regular-M\" x1=\"310\" x2=\"310\" y1=\"0\" y2=\"9\"/></g><g id=\"Symbols\"><g id=\"Regular-M\" transform=\"matrix(1 0 0 1 190 500)\">"
@@ -8666,9 +8706,38 @@ static void TestOwnSymbols(void) {
 #define PIXEL(x, y) (p + (size_t)((y) * k) * row + (size_t)((x) * k) * 4)
   CHECK(PIXEL(2, 28)[3] == 0); CHECK(PIXEL(10, 28)[3] == 255 && PIXEL(10, 28)[0] != PIXEL(30, 28)[0] && PIXEL(30, 28)[3] == 255);
   CHECK(![UIImage imageNamed:@"flavors/other" inBundle:b withConfiguration:nil]);
+  [UIImagePNGRepresentation(shot) writeToFile:[assets stringByAppendingPathComponent:@"flower.png"] atomically:YES];
+  CHECK([UIImage imageNamed:@"flower.jpg" inBundle:b withConfiguration:nil] && ![UIImage imageNamed:@"tree.jpg" inBundle:b withConfiguration:nil]);
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
 }
 // The first column of a split view can start as an empty navigation controller that gets its page later.
+static void TestStackInBar(void) {
+  UILabel *l = [UILabel new]; l.text = @"Large"; l.font = [UIFont systemFontOfSize:14];
+  UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ l, [UISwitch new] ]]; stack.spacing = 4;
+  UIViewController *page = [UIViewController new];
+  page.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithCustomView:stack];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  w.rootViewController = [[UINavigationController alloc] initWithRootViewController:page]; [w makeKeyAndVisible];
+  SIMHostAdvance(0.05);
+  CHECK(l.bounds.size.width > 30 && fabs(stack.bounds.size.width - l.bounds.size.width - 4 - stack.arrangedSubviews[1].bounds.size.width) < 3, "%g", stack.bounds.size.width);
+  w.hidden = YES;
+}
+static void TestMovingAnimatedLayers(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  CALayer *a = [CALayer layer], *b = [CALayer layer], *c = [CALayer layer];
+  [w.layer addSublayer:a]; [w.layer addSublayer:b]; [a addSublayer:c]; [w makeKeyAndVisible];
+  CABasicAnimation *fade = [CABasicAnimation animationWithKeyPath:@"opacity"]; fade.fromValue = @0; fade.toValue = @1; fade.duration = 5;
+  [a addAnimation:fade forKey:@"fade"]; [c addAnimation:fade forKey:@"fade"];
+  SIMHostAdvance(0.02);
+  [w.layer addSublayer:a];  // to the front
+  CHECK([a animationForKey:@"fade"] && [c animationForKey:@"fade"] && w.layer.sublayers.lastObject == a);
+  [b addSublayer:c];
+  CHECK([c animationForKey:@"fade"] && c.superlayer == b && !a.sublayers.count);
+  [c removeFromSuperlayer];
+  SIMHostAdvance(0.02);
+  CHECK(![c animationForKey:@"fade"]);
+  w.hidden = YES;
+}
 static void TestGraphicsValuesByName(void) {
   CAShapeLayer *l = [CAShapeLayer layer];
   l.fillColor = NULL;
@@ -9307,6 +9376,7 @@ int main(int argc, char **argv) {
       TestReplacedAnimations();
       TestTransformKeyPaths();
       TestOrderActions();
+      TestFreshAnimations();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
@@ -9398,7 +9468,7 @@ int main(int argc, char **argv) {
     TestButtons();
     TestEffects();
     TestDrawnUnseen(); TestBundles(dir); TestPlainColumns();
-    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);

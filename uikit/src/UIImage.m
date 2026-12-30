@@ -276,7 +276,8 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
       UIImage *i = [files objectForKey:path] ?: [self imageWithContentsOfFile:path];
       if (i) { [files setObject:i forKey:path]; return i; }
     }
-  return nil;
+  // Old code asks for "flower.jpg" after the picture has moved into a catalog, where it is only "flower".
+  return n.pathExtension.length && assets[@"images"][base] ? [self imageNamed:base inBundle:b compatibleWithTraitCollection:t] : nil;
 }
 + (UIImage *)simOwnSymbolNamed:(NSString *)n inBundle:(NSBundle *)b withConfiguration:(UIImageSymbolConfiguration *)k {
   CGFloat times = 1, size = k && k->_size > 0 ? k->_size : 17;
@@ -805,4 +806,21 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 @end
 @implementation UIImage (UIImageRendererFormat)
 - (UIGraphicsImageRendererFormat *)imageRendererFormat { UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new]; f.scale = self.scale; return f; }
+@end
+
+@implementation UIGraphicsImageRendererFormat (UIImageOlderNames)
+- (BOOL)prefersExtendedRange { return self.preferredRange == UIGraphicsImageRendererFormatRangeExtended; }
+- (void)setPrefersExtendedRange:(BOOL)on { self.preferredRange = on ? UIGraphicsImageRendererFormatRangeExtended : UIGraphicsImageRendererFormatRangeStandard; }
+@end
+@implementation UIImage (UIImageForObjectiveC)
+- (CIImage *)CIImage { return nil; }
++ (BOOL)supportsSecureCoding { return YES; }
+- (instancetype)initWithCoder:(NSCoder *)c {
+  NSData *data = [c decodeObjectOfClass:[NSData class] forKey:@"SIMImageData"];
+  return data ? [self initWithData:data scale:[c decodeDoubleForKey:@"SIMImageScale"] ?: 1] : nil;
+}
+- (void)encodeWithCoder:(NSCoder *)c {
+  [c encodeObject:UIImagePNGRepresentation(self) forKey:@"SIMImageData"];
+  [c encodeDouble:self.scale forKey:@"SIMImageScale"];
+}
 @end

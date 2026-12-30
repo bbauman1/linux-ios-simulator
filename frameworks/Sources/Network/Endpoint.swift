@@ -64,6 +64,8 @@ public struct IPv6Address: IPAddress {
     public var debugDescription: String { print(AF_INET6, rawValue) }
 }
 
+/// An endpoint of Network's C interface
+public final class nw_endpoint_t: NSObject, @unchecked Sendable { override init() { super.init() } }
 public enum NWEndpoint: Hashable, Sendable, CustomDebugStringConvertible {
     public enum Host: Hashable, Sendable, CustomDebugStringConvertible, ExpressibleByStringLiteral {
         case name(String, NWInterface?)
@@ -114,6 +116,8 @@ public enum NWEndpoint: Hashable, Sendable, CustomDebugStringConvertible {
     case service(name: String, type: String, domain: String, interface: NWInterface?)
     case unix(path: String)
     case url(URL)
+    /// From the C interface. Nothing here makes one.
+    case opaque(nw_endpoint_t)
 
     public var interface: NWInterface? {
         switch self {
@@ -128,6 +132,7 @@ public enum NWEndpoint: Hashable, Sendable, CustomDebugStringConvertible {
         case .service(let name, let type, let domain, _): "\(name).\(type)\(domain)"
         case .unix(let path): path
         case .url(let url): url.absoluteString
+        case .opaque: "opaque"
         }
     }
 }

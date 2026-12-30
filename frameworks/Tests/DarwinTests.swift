@@ -128,6 +128,9 @@ final class Memory { var bytes: [CChar] = [], at = 0, closed = false }
     check(images.first?.hasSuffix("/test") == true && images.contains { $0.contains("Darwin.so") } && _dyld_get_image_name(100_000) == nil, "loaded images")
     var moment = time_t(86_400 * 365); let parts = gmtime(&moment)!
     check(parts.pointee.tm_year == 71 && parts.pointee.tm_mon == 0 && parts.pointee.tm_mday == 1 && localtime(&moment) != nil, "gmtime and localtime")
+    let local = localtime(&moment); var written = [CChar](repeating: 0, count: 20)
+    strftime(&written, written.count, "%Y", local)
+    check(["1970", "1971"].contains(String(cString: written)) && mktime(local) == moment, "strftime and mktime without unwrapping")
     finish("Darwin")
   }
 }

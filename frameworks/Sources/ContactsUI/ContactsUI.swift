@@ -31,7 +31,7 @@ extension CNContactViewControllerDelegate {
   public func contactViewController(_ viewController: CNContactViewController, didCompleteWith contact: CNContact?) {}
 }
 /// A contact's card, or a form for a new one.
-@MainActor open class CNContactViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
+@preconcurrency @MainActor open class CNContactViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
   open class func descriptorForRequiredKeys() -> any CNKeyDescriptor { Keys() }
   private final class Keys: NSObject, CNKeyDescriptor {}
   public let contact: CNContact
@@ -114,7 +114,7 @@ extension CNContactPickerDelegate {
   public func contactPicker(_ picker: CNContactPickerViewController, didSelect contacts: [CNContact]) {}
 }
 /// Everyone in the address book. It needs no permission, because the person chooses.
-@MainActor open class CNContactPickerViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
+@preconcurrency @MainActor open class CNContactPickerViewController: UIViewController, UITableViewDataSource, UITableViewDelegate {
   open weak var delegate: (any CNContactPickerDelegate)?
   open var displayedPropertyKeys: [String]?, predicateForEnablingContact: NSPredicate?, predicateForSelectionOfContact: NSPredicate?, predicateForSelectionOfProperty: NSPredicate?
   private let table = UITableView(frame: .zero, style: .plain), bar = UINavigationBar()

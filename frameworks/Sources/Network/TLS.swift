@@ -15,7 +15,17 @@ public final class SecProtocolMetadata: @unchecked Sendable {
 }
 /// The type that URLSession uses too.
 public typealias tls_protocol_version_t = FoundationNetworking.tls_protocol_version_t
+#if SIM_OBJC_RUNTIME
+public enum tls_ciphersuite_t: UInt16, Sendable {
+    case RSA_WITH_AES_128_GCM_SHA256 = 0x009C, RSA_WITH_AES_256_GCM_SHA384 = 0x009D
+    case AES_128_GCM_SHA256 = 0x1301, AES_256_GCM_SHA384 = 0x1302, CHACHA20_POLY1305_SHA256 = 0x1303
+    case ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 = 0xC02B, ECDHE_ECDSA_WITH_AES_256_GCM_SHA384 = 0xC02C
+    case ECDHE_RSA_WITH_AES_128_GCM_SHA256 = 0xC02F, ECDHE_RSA_WITH_AES_256_GCM_SHA384 = 0xC030
+    case ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256 = 0xCCA8, ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256 = 0xCCA9
+}
+#else
 public typealias tls_ciphersuite_t = FoundationNetworking.tls_ciphersuite_t
+#endif
 /// The class behind DispatchData on Apple's systems
 public typealias __DispatchData = DispatchData
 public let TLS_PSK_WITH_AES_128_GCM_SHA256: Int = 0x00A8

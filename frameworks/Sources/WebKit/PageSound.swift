@@ -20,7 +20,7 @@ final class PageSound: @unchecked Sendable {
     // Open in both directions, it never ends, whoever comes and goes.
     pipe = open(path, O_RDWR | O_NONBLOCK | O_CLOEXEC); guard pipe >= 0 else { return nil }
     _ = fcntl(pipe, 1031 /* F_SETPIPE_SZ */, Int32(8192))
-    let thread = Thread { [self] in listen() }; thread.name = "WebKit.sound"; thread.stackSize = 1 << 18; thread.start()
+    let thread = Thread { [self] in listen() }; thread.name = "WebKit.sound"; thread.start()
   }
   private func listen() {
     while true {

@@ -1,5 +1,6 @@
 #import "UIKitPrivate.h"
 #import "SIMHostPrivate.h"
+#include <pthread.h>
 
 #pragma mark Device and screen
 
@@ -515,6 +516,8 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 #pragma mark Host
 
 static SrSurface *gSurface;
+// Held while a frame of the surface begins, because another thread goes on with animations while the main one is busy.
+static pthread_mutex_t gSurfaceLock = PTHREAD_MUTEX_INITIALIZER;
 static BOOL gHasNewPixels;  // a started frame that the status bar hasn't looked at
 static double gTime;
 static NSMutableDictionary<NSNumber *, UITouch *> *gTouches;
@@ -578,9 +581,11 @@ static void Turn(SIMDevice d) {
   NSMutableArray<UIScrollView *> *resting = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) CollectResting(w, resting);
   gDevice = d;
+  pthread_mutex_lock(&gSurfaceLock);
   sr_drawing_wait();
   gHasNewPixels = NO;
   if (gSurface) { sr_release(gSurface); gSurface = NULL; }
+  pthread_mutex_unlock(&gSurfaceLock);
   [UIView performWithoutAnimation:^{
     gApp.simScreenLayer.bounds = UIScreen.mainScreen.bounds;
     for (UIWindow *w in gApp.simWindows) if (CGRectEqualToRect(w.frame, whole)) w.frame = UIScreen.mainScreen.bounds;
@@ -641,8 +646,12 @@ extern void _dispatch_main_queue_callback_4CF(void *message);
 // Called once a frame after layout, for the Swift side's observers of properties. What they change is laid out in the same frame.
 static void (*gWatchers)(void);
 void SIMSetWatchers(void (*f)(void)) { gWatchers = f; }
+void SIMServeMainQueue(void) { @autoreleasepool { _dispatch_main_queue_callback_4CF(NULL); } }
 void SIMFrame(void) {
-  @autoreleasepool { _dispatch_main_queue_callback_4CF(NULL); }
+  SIMServeMainQueue();
+  SIMFrameWithoutMainQueue();
+}
+void SIMFrameWithoutMainQueue(void) {
   @autoreleasepool {
     double now = SIMNow();
     CALayer *root = gApp.simScreenLayer;
@@ -656,6 +665,7 @@ void SIMFrame(void) {
     SIMUpdateStatusBar(root);
     [root simDisplayTree];
     sr_layer_tick(root.srLayer, now);
+    SIMStartFreshAnimations();
   }
 }
 void SIMHostLaunchWith(id d, void (^f)(void)) { gDelegate = d; gLaunched = [f copy]; }
@@ -674,6 +684,7 @@ void SIMHostLaunch(NSString *delegate) {
 }
 void SIMHostAdvance(NSTimeInterval seconds) {
   int n = MAX(1, (int)round(seconds * 60));
+  SIMStartFreshAnimations();  // what was changed between two calls belongs to the time before
   for (int i = 0; i < n; i++) {
     gTime += 1 / 60.0;
     SIMSetClockOverride(gTime);
@@ -745,8 +756,12 @@ BOOL SIMRender(void) {
   sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   return YES;
 }
+_Atomic BOOL SIMDrawingFrame;
 BOOL SIMRenderStart(void *(*memory)(int32_t width, int32_t height), SrDone done, void *user) {
+  pthread_mutex_lock(&gSurfaceLock);
+  const BOOL fresh = !gSurface;
   SrSurface *s = SIMScreenSurface();
+  if (fresh) sr_surface_carry_on(s, 0, NULL, NULL);  // from now on the surface keeps what it needs for that
   CALayer *root = gApp.simScreenLayer;
   sr_drawing_wait();
   // The status bar follows the page of the frame before, because this one isn't drawn yet. It also looks at the last frame before
@@ -761,8 +776,25 @@ BOOL SIMRenderStart(void *(*memory)(int32_t width, int32_t height), SrDone done,
     else again = 0;
   }
   int32_t width = sr_surface_pixel_width(s);
+  SIMDrawingFrame = YES;
   sr_surface_set_pixels(s, memory(width, sr_surface_pixel_height(s)), (int64_t)width * 4);
-  return gHasNewPixels = sr_surface_render_start(s, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1), done, user);
+  gHasNewPixels = sr_surface_render_start(s, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1), done, user);
+  if (!gHasNewPixels) SIMDrawingFrame = NO;  // still with the lock, or it could be the next frame's
+  pthread_mutex_unlock(&gSurfaceLock);
+  return gHasNewPixels;
+}
+int SIMRenderCarryOn(BOOL (*ready)(void), void *(*memory)(int32_t width, int32_t height), SrDone done, void *user) {
+  pthread_mutex_lock(&gSurfaceLock);
+  int drew = -1;
+  if (gSurface && ready()) {
+    int32_t width = sr_surface_pixel_width(gSurface);
+    SIMDrawingFrame = YES;
+    sr_surface_set_pixels(gSurface, memory(width, sr_surface_pixel_height(gSurface)), (int64_t)width * 4);
+    drew = sr_surface_carry_on(gSurface, SIMNow(), done, user);
+    if (drew <= 0) SIMDrawingFrame = NO;
+  }
+  pthread_mutex_unlock(&gSurfaceLock);
+  return drew;
 }
 void SIMHostType(NSString *text) {
   if ([gApp.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)]) SIMHostSetHardwareKeyboard(YES);
