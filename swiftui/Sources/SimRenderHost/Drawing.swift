@@ -59,7 +59,6 @@ import Foundation
         // Springs take a while to come to rest. What they still change here is less than one step of a pixel's 255.
         guard node.opacity > 0.0019 else { return }
         var node = node.collectingGlass(), spread = outer
-        if node.opacity > 0.9981 { node.opacity = 1 }
         if node.blurRadius < 0.03 { node.blurRadius = 0 }
         if node.spreadsEffects { spread.take(from: &node) }
         sr_context_save(context)
@@ -422,6 +421,7 @@ import Foundation
             }
             if case .material(let level, let c) = paint {
                 var material = sr_material_system(SrMaterialKind(UInt32(level)), c.red < 0.5)
+                if level == Int(SR_MATERIAL_SCROLL_EDGE.rawValue) { material.setBackground(Double(c.red)) }
                 sr_context_fill_material(context, path, drawing.evenOdd, &material, Double(c.opacity))
                 return
             }
@@ -729,5 +729,13 @@ extension SrRect {
         var metrics = SymbolMetrics(size: CGSize(width: round(width), height: round(symbol.height)), baseline: round(symbol.baseline))
         if width > 0, symbol.height > 0 { metrics.outline = CGRect(x: (room.ink_x - room.left) / width, y: room.ink_y / symbol.height, width: room.ink_width / width, height: room.ink_height / symbol.height) }
         return metrics
+    }
+}
+
+private extension SrMaterial {
+    /// The veil under bars was measured over white and black screens. It adds its share of the screen's background, so over gray ones it is gray.
+    mutating func setBackground(_ level: Double) {
+        let measured = level < 0.5 ? 0.0 : 1, shift = (level - measured) * (1 - (curve.8 - curve.0))
+        withUnsafeMutableBytes(of: &curve) { for (i, value) in $0.bindMemory(to: Double.self).enumerated() { $0.bindMemory(to: Double.self)[i] = value + shift } }
     }
 }

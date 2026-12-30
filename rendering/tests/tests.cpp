@@ -678,6 +678,21 @@ static SrLayer *glass(SrRect f, double radius, int kind, SrLayer *parent) {
     sr_layer_set_number(l, SR_GLASS, kind);
     return l;
 }
+// Text far from its surroundings in brightness: it keeps its side of them through regular glass, and doesn't turn inside out.
+static void glass_text() {
+    for (bool dark : {false, true}) {
+        const double paper = dark ? 0 : 1, ink = 1 - paper;
+        SrLayer *root = box(sr_rect(0, 0, 200, 200), {paper, paper, paper, 1});
+        for (int x = 60; x < 140; x += 16) box(sr_rect(x, 90, 4, 20), {ink, ink, ink, 1}, root);
+        SrLayer *g = glass(sr_rect(20, 70, 160, 60), 30, SR_GLASS_REGULAR, root);
+        sr_layer_set_number(g, SR_GLASS_DARK, dark);
+        Pixels p = render(root, 200, 200, 2);
+        const int stroke = p.at(188, 200)[1], beside = p.at(204, 200)[1], edge = p.at(184, 200)[1];
+        CHECK(dark ? stroke > beside + 10 : stroke < beside - 5);
+        CHECK(dark ? stroke >= edge : stroke <= edge);
+        sr_release(root);
+    }
+}
 static void glass_layers() {
     const SrColor white = {1, 1, 1, 1}, black = {0, 0, 0, 1};
     // White above, black below: glass across the edge.
@@ -2108,7 +2123,7 @@ static void copies_of_layers() {
     sr_release(root);
 }
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

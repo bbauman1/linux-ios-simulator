@@ -522,7 +522,13 @@ static NSArray<NSArray<_UIButtonBarButton *> *> *ButtonRuns(NSArray<UIView *> *v
 
 void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, BOOL on) {
   SrMaterial m = {0};
-  if (on) m = sr_material_system(kind, t.userInterfaceStyle == UIUserInterfaceStyleDark);
+  BOOL dark = t.userInterfaceStyle == UIUserInterfaceStyleDark;
+  if (on) m = sr_material_system(kind, dark);
+  // The veil under bars was measured over black. It adds its share of the screen's background, which is gray in a sheet.
+  if (on && kind == SR_MATERIAL_SCROLL_EDGE && dark && t.userInterfaceLevel == UIUserInterfaceLevelElevated) {
+    double share = 1 - (m.curve[8] - m.curve[0]);
+    for (int i = 0; i < 9; i++) m.curve[i] += share * 28 / 255;
+  }
   sr_layer_set(layer.srLayer, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
 }
 @implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; }
