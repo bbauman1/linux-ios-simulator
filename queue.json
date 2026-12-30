@@ -3,7 +3,7 @@
   {
    "pr": 500,
    "branch": "viewer/late-pulls",
-   "sha": "69d2f6f4c155ade2b60f43235cdc4f7b88d21e62",
+   "sha": "6488d9875273210497c2f5ebbffbb3c5b5598e1e",
    "title": "Open pull requests only when they land",
    "since": 1798659863.4346921
   },
