@@ -1,6 +1,6 @@
 import Foundation
 import FoundationNetworking
-import UIKit
+@_exported import UIKit
 
 /// A web page. Chromium loads, draws and scrolls it, and sends pictures; touches and typed text go the other way.
 @preconcurrency @MainActor open class WKWebView: UIView, UIKeyInput, _SIMWatched {

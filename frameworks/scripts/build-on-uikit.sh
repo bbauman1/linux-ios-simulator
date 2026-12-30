@@ -25,6 +25,8 @@ module MessageUI
 module QuartzCore
 module AVFoundation
 module AVKit
+module Photos
+module PhotosUI
 module MediaPlayer
 module AuthenticationServices
 if [ -f "$lib/libSwiftUI.so" ]; then

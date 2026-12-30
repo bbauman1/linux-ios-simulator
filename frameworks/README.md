@@ -29,7 +29,8 @@ for another compiler.
 | Darwin | Glibc, plus Mach time and memory use, `sysctl`, `os_unfair_lock`, extended attributes, `OSAtomic` | `kqueue`, `copyfile`, Mach messages, details of other threads, `F_FULLFSYNC` |
 | FoundationAdditions | What Linux Foundation lacks, see below | Dates and addresses in `NSDataDetector`, nested lists and tables in Markdown, iCloud |
 | CoreFoundation | Type names, a few constants and functions | Most functions |
-| PhotosUI | `PhotosPicker` for SwiftUI (in `_PhotosUI_SwiftUI`), `PHPickerFilter`. The pictures are in `SIM_PHOTOS`, see below | Albums, search, Live Photos. Screenshots, panoramas and other special kinds are never found |
+| Photos | `PHAsset`, albums, fetching with predicates and sort descriptors, `PHImageManager` for pictures and films, saving, deleting, favorites, change observers | Live Photos, edits (`PHContentEditingInput`), places. Pictures arrive once, never first as a degraded one |
+| PhotosUI | `PhotosPicker` for SwiftUI (in `_PhotosUI_SwiftUI`), `PHPickerViewController` for UIKit, `PHPickerFilter`. The pictures are in `SIM_PHOTOS`, see below | Albums, search, Live Photos. Screenshots, panoramas and other special kinds are never found |
 | StoreKit | Products from a `.storekit` file, purchases, entitlements, subscriptions, refunds; the older `SKPaymentQueue` too; StoreKit's shop views with a plain look | Receipts. Offers are accepted without checking who may have them. Purchases are kept in the app's home folder and nothing is signed by Apple |
 | UserNotifications | Permission, triggers by time and date, delivered and pending lists, answers, badges | Push, location triggers, showing a banner (a host can, see below) |
 | BackgroundTasks | Registering, submitting, launching and expiring a task on request | Launching by itself |
@@ -95,7 +96,9 @@ for another compiler.
 - **Compared with Apple.** `Tests/compare-foundation.py out` runs `test-apps/scripts/foundation-probe.swift` here and compares the text
   with what Apple's Foundation gave on a Mac. All but a handful of about 4,600 cases are the same; the rest are listed in the script.
 - **Photos.** `_PhotosCore` has what Photos and PhotosUI share: one folder that stands for the device's library. It is the folder in
-  `SIM_PHOTOS`, with folders inside it, and `add` saves into it. Without it, eight drawn pictures go into the app's caches.
+  `SIM_PHOTOS`, with folders inside it, and `add` saves into it. Without it, eight drawn pictures go into `Photos` in the app's home folder.
+  `UIImagePickerController` and `UIImageWriteToSavedPhotosAlbum` use the same folder. Folders in it are albums; favorites and albums that the app makes
+  are noted in `.tapsim-photos.json` there. Asking for access says yes, or what `SIM_PHOTOS_ACCESS=deny|limited` says.
 - **FileWrapper and counted words.** `FileWrapper` holds files, folders and links. `startAccessingSecurityScopedResource` always allows.
   `_Inflection` gives the English form in `^[3 song](inflect: true)`; SwiftUI's `Text` uses it, and other languages keep the word as it is.
 - **Settings for FoundationAdditions.** `SIM_THERMAL_STATE=fair|serious|critical`, `SIM_LOW_POWER_MODE=1`, and
@@ -117,7 +120,7 @@ for another compiler.
   `scripts/build-overlays.sh out <SwiftUI folder>`. Run that again after every build of SwiftUI.
 - WebKit starts the Chromium that `$SIM_BROWSER` names, or Playwright's in `/opt/pw-browsers/chromium`, or `chromium`, `chromium-browser` or `google-chrome` on the `PATH`. Without one, a web view says so and loads fail
   with `NSURLErrorResourceUnavailable`. `SIM_WEB_LOG=1` prints what the two say to each other. Its data stays in the app's own `Library/WebKit`.
-- Modules that need UIKit (WebKit, MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI, AVFoundation, AVKit) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
+- Modules that need UIKit (WebKit, Photos and the UIKit half of PhotosUI, MediaPlayer, AuthenticationServices, SafariServices, QuickLook, MessageUI, AVFoundation, AVKit) are built by `scripts/build-on-uikit.sh <build folder of uikit-bridge>`,
   which `uikit-bridge/scripts/build.sh` runs at its end. `scripts/test-on-uikit.sh` with the same folder tests them.
 - **SwiftData's store** is an SQLite file with a table for each model and a column for each property, not Apple's format. A fetch
   reads the whole table and applies the predicate in memory. A model's identifier is final when it is inserted, not when it is saved.

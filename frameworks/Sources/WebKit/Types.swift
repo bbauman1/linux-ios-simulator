@@ -1,6 +1,6 @@
 import Foundation
 import FoundationNetworking
-import UIKit
+@_exported import UIKit
 
 // MARK: Errors
 
