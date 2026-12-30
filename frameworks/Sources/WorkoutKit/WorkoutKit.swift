@@ -1,207 +1,277 @@
-// The names of Apple's WorkoutKit, as its public documentation lists them. Nothing here does anything by itself:
-// what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
+// Workouts that an app plans: their steps, goals and alerts, saving them, and a schedule. There is no watch to carry them out,
+// so opening one says that no watch is paired. Which goals and alerts an activity takes follows Apple's descriptions.
 @_exported import Foundation
 import HealthKit
 
-func _missing<T>(_ what: String = #function) -> T { fatalError("WorkoutKit: \(what) is not available on Linux") }
-func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
-
-public struct SingleGoalWorkout: @unchecked Sendable {
-  private var _activity: HKWorkoutActivityType?; public var activity: HKWorkoutActivityType { get { _activity ?? .other } set { _activity = newValue } }
-  private var _location: HKWorkoutSessionLocationType?; public var location: HKWorkoutSessionLocationType { get { _location ?? _missing() } set { _location = newValue } }
-  public var goal: WorkoutGoal = .open
-  init() {}
-  public static func supportsActivity(_ a: HKWorkoutActivityType) -> Bool { false }
-  public static func supportsGoal(_ a: WorkoutGoal, activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { false }
-}
-public struct PacerWorkout: @unchecked Sendable {
-  private var _activity: HKWorkoutActivityType?; public var activity: HKWorkoutActivityType { get { _activity ?? .other } set { _activity = newValue } }
-  private var _location: HKWorkoutSessionLocationType?; public var location: HKWorkoutSessionLocationType { get { _location ?? _missing() } set { _location = newValue } }
-  private var _distance: Measurement<UnitLength>?; public var distance: Measurement<UnitLength> { get { _distance ?? Measurement(value: 0, unit: .baseUnit()) } set { _distance = newValue } }
-  private var _time: Measurement<UnitDuration>?; public var time: Measurement<UnitDuration> { get { _time ?? Measurement(value: 0, unit: .baseUnit()) } set { _time = newValue } }
-  public init(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType, distance: Measurement<UnitLength>, time: Measurement<UnitDuration>) { self.activity = activity; self.location = location; self.distance = distance; self.time = time }
-  init() {}
-  public static func supportsActivity(_ a: HKWorkoutActivityType) -> Bool { false }
-}
-public struct SwimBikeRunWorkout: @unchecked Sendable {
-  public var activities: [SwimBikeRunWorkout.Activity] = []
-  public var displayName: String? = nil
-  public init(activities: [SwimBikeRunWorkout.Activity], displayName: String? = nil) { self.activities = activities; self.displayName = displayName }
-  init() {}
-  public static func supportsActivityOrdering(_ a: [SwimBikeRunWorkout.Activity]) -> Bool { false }
-}
-extension SwimBikeRunWorkout { public enum Activity: Sendable {
-  case cycling(HKWorkoutSessionLocationType)
-  case running(HKWorkoutSessionLocationType)
-} }
-public struct CustomWorkout: @unchecked Sendable {
-  public var displayName: String? = nil
-  private var _activity: HKWorkoutActivityType?; public var activity: HKWorkoutActivityType { get { _activity ?? .other } set { _activity = newValue } }
-  private var _location: HKWorkoutSessionLocationType?; public var location: HKWorkoutSessionLocationType { get { _location ?? _missing() } set { _location = newValue } }
-  public var warmup: WorkoutStep? = nil
-  public var blocks: [IntervalBlock] = []
-  public var cooldown: WorkoutStep? = nil
-  public init(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType, displayName: String? = nil, warmup: WorkoutStep? = nil, blocks: [IntervalBlock], cooldown: WorkoutStep? = nil) { self.activity = activity; self.location = location; self.displayName = displayName; self.warmup = warmup; self.blocks = blocks; self.cooldown = cooldown }
-  init() {}
-  public static func supportsActivity(_ a: HKWorkoutActivityType) -> Bool { false }
-  public static func supportsAlert(_ a: any WorkoutAlert, activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { false }
-  public static func supportsGoal(_ a: WorkoutGoal, activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { false }
-}
-public struct WorkoutStep: @unchecked Sendable {
-  public var alert: (any WorkoutAlert)? = nil
-  public var goal: WorkoutGoal = .open
-  public var displayName: String? = nil
-  public init(goal: WorkoutGoal, alert: (any WorkoutAlert)? = nil) { self.goal = goal; self.alert = alert }
-  public init(goal: WorkoutGoal, alert: (any WorkoutAlert)? = nil, displayName: String? = nil) { self.goal = goal; self.alert = alert; self.displayName = displayName }
-  init() {}
-}
-public struct IntervalBlock: @unchecked Sendable {
-  public var steps: [IntervalStep] = []
-  public var iterations: Int = 0
-  public init(steps: [IntervalStep], iterations: Int) { self.steps = steps; self.iterations = iterations }
-  init() {}
-}
-public struct IntervalStep: @unchecked Sendable {
-  public var purpose: IntervalStep.Purpose = .recovery
-  private var _step: WorkoutStep?; public var step: WorkoutStep { get { _step ?? WorkoutStep() } set { _step = newValue } }
-  public init(_ a: IntervalStep.Purpose, goal: WorkoutGoal, alert: (any WorkoutAlert)? = nil) {  }
-  public init(_ a: IntervalStep.Purpose, step: WorkoutStep) { self.step = step }
-  init() {}
-}
-extension IntervalStep { public enum Purpose: Sendable {
-  case recovery
-  case work
-} }
-public enum WorkoutGoal: Sendable {
+// MARK: Goals and alerts
+public enum WorkoutGoal: Hashable, Sendable {
   case open
   case distance(Double, UnitLength)
-  case energy(Double, UnitEnergy)
   case time(Double, UnitDuration)
+  case energy(Double, UnitEnergy)
   case poolSwimDistanceWithTime(Measurement<UnitLength>, Measurement<UnitDuration>)
+  var allowed: Bool {
+    switch self {
+    case .open: true
+    case .distance(let value, _), .time(let value, _), .energy(let value, _): value > 0
+    case .poolSwimDistanceWithTime(let distance, let time): distance.value > 0 && time.value > 0
+    }
+  }
 }
-public protocol WorkoutAlert {
-  func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool
+public enum WorkoutAlertMetric: Hashable, Codable, Sendable {
+  case average, current
+  public static var countPerMinute: UnitFrequency { perMinute }
+}
+nonisolated(unsafe) private let perMinute = UnitFrequency(symbol: "count/min", converter: UnitConverterLinear(coefficient: 1.0 / 60))
+public protocol WorkoutAlert: Hashable, Sendable {
   var metric: WorkoutAlertMetric { get }
-  static func cadence(_ a: ClosedRange<Double>, unit: UnitFrequency) -> Self
-  static func cadence(_ a: Double, unit: UnitFrequency) -> Self
-  static func heartRate(_ a: ClosedRange<Double>, unit: UnitFrequency) -> Self
-  static func heartRate(zone: Int) -> Self
-  static func power(_ a: ClosedRange<Double>, unit: UnitPower) -> Self
-  static func power(_ a: Double, unit: UnitPower) -> Self
-  static func power(zone: Int) -> Self
-  static func speed(_ a: ClosedRange<Double>, unit: UnitSpeed, metric: WorkoutAlertMetric) -> Self
-  static func speed(_ a: Double, unit: UnitSpeed, metric: WorkoutAlertMetric) -> Self
-  static func power(_ a: Double, unit: UnitPower, metric: WorkoutAlertMetric) -> Self
-  static func power(_ a: ClosedRange<Double>, unit: UnitPower, metric: WorkoutAlertMetric) -> Self
+  func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool
 }
-extension WorkoutAlert {
-  public func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { false }
-  public var metric: WorkoutAlertMetric { .average }
+private func quantity(_ value: Measurement<UnitFrequency>) -> HKQuantity { HKQuantity(unit: .count().unitDivided(by: .minute()), doubleValue: value.converted(to: .hertz).value * 60) }
+private func quantity(_ value: Measurement<UnitPower>) -> HKQuantity { HKQuantity(unit: .watt(), doubleValue: value.converted(to: .watts).value) }
+private func quantity(_ value: Measurement<UnitSpeed>) -> HKQuantity { HKQuantity(unit: .meter().unitDivided(by: .second()), doubleValue: value.converted(to: .metersPerSecond).value) }
+public struct CadenceRangeAlert: WorkoutAlert, Codable {
+  public let target: ClosedRange<Measurement<UnitFrequency>>, metric: WorkoutAlertMetric
+  public init(target: ClosedRange<Measurement<UnitFrequency>>) { self.target = target; metric = .current }
+  public var targetQuantityLowerBound: HKQuantity { quantity(target.lowerBound) }
+  public var targetQuantityUpperBound: HKQuantity { quantity(target.upperBound) }
+  public func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { activity == .cycling || activity == .running }
 }
-public enum WorkoutAlertMetric: Sendable {
-  case average
-  case current
-  public static var countPerMinute: UnitFrequency { _missing() }
+extension WorkoutAlert where Self == CadenceRangeAlert {
+  public static func cadence(_ range: ClosedRange<Double>, unit: UnitFrequency) -> Self { .init(target: Measurement(value: range.lowerBound, unit: unit)...Measurement(value: range.upperBound, unit: unit)) }
 }
-public struct CadenceRangeAlert: @unchecked Sendable {
-  private var _target: ClosedRange<Measurement<UnitFrequency>>?; public var target: ClosedRange<Measurement<UnitFrequency>> { get { _target ?? _missing() } set { _target = newValue } }
-  private var _targetQuantityLowerBound: HKQuantity?; public var targetQuantityLowerBound: HKQuantity { get { _targetQuantityLowerBound ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantityLowerBound = newValue } }
-  private var _targetQuantityUpperBound: HKQuantity?; public var targetQuantityUpperBound: HKQuantity { get { _targetQuantityUpperBound ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantityUpperBound = newValue } }
-  public init(target: ClosedRange<Measurement<UnitFrequency>>) { self.target = target }
-  init() {}
+public struct CadenceThresholdAlert: WorkoutAlert, Codable {
+  public let target: Measurement<UnitFrequency>, metric: WorkoutAlertMetric
+  public init(target: Measurement<UnitFrequency>) { self.target = target; metric = .current }
+  public var targetQuantity: HKQuantity { quantity(target) }
+  public func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { activity == .cycling || activity == .running }
 }
-public struct CadenceThresholdAlert: @unchecked Sendable {
-  private var _target: Measurement<UnitFrequency>?; public var target: Measurement<UnitFrequency> { get { _target ?? Measurement(value: 0, unit: .baseUnit()) } set { _target = newValue } }
-  private var _targetQuantity: HKQuantity?; public var targetQuantity: HKQuantity { get { _targetQuantity ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantity = newValue } }
-  public init(target: Measurement<UnitFrequency>) { self.target = target }
-  init() {}
+extension WorkoutAlert where Self == CadenceThresholdAlert {
+  public static func cadence(_ target: Double, unit: UnitFrequency) -> Self { .init(target: Measurement(value: target, unit: unit)) }
 }
-public struct HeartRateRangeAlert: @unchecked Sendable {
-  private var _target: ClosedRange<Measurement<UnitFrequency>>?; public var target: ClosedRange<Measurement<UnitFrequency>> { get { _target ?? _missing() } set { _target = newValue } }
-  private var _targetQuantityLowerBound: HKQuantity?; public var targetQuantityLowerBound: HKQuantity { get { _targetQuantityLowerBound ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantityLowerBound = newValue } }
-  private var _targetQuantityUpperBound: HKQuantity?; public var targetQuantityUpperBound: HKQuantity { get { _targetQuantityUpperBound ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantityUpperBound = newValue } }
-  public init(target: ClosedRange<Measurement<UnitFrequency>>) { self.target = target }
-  init() {}
+public struct HeartRateRangeAlert: WorkoutAlert, Codable {
+  public let target: ClosedRange<Measurement<UnitFrequency>>, metric: WorkoutAlertMetric
+  public init(target: ClosedRange<Measurement<UnitFrequency>>) { self.target = target; metric = .current }
+  public var targetQuantityLowerBound: HKQuantity { quantity(target.lowerBound) }
+  public var targetQuantityUpperBound: HKQuantity { quantity(target.upperBound) }
+  public func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { activity != .swimming }
 }
-public struct HeartRateZoneAlert: @unchecked Sendable {
-  public var zone: Int = 0
+extension WorkoutAlert where Self == HeartRateRangeAlert {
+  public static func heartRate(_ range: ClosedRange<Double>, unit: UnitFrequency) -> Self { .init(target: Measurement(value: range.lowerBound, unit: unit)...Measurement(value: range.upperBound, unit: unit)) }
+}
+public struct HeartRateZoneAlert: WorkoutAlert, Codable {
+  public let zone: Int
+  public var metric: WorkoutAlertMetric { .current }
   public init(zone: Int) { self.zone = zone }
-  init() {}
+  public func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { activity != .swimming }
 }
-public struct PowerRangeAlert: @unchecked Sendable {
-  private var _target: ClosedRange<Measurement<UnitPower>>?; public var target: ClosedRange<Measurement<UnitPower>> { get { _target ?? _missing() } set { _target = newValue } }
-  private var _targetQuantityLowerBound: HKQuantity?; public var targetQuantityLowerBound: HKQuantity { get { _targetQuantityLowerBound ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantityLowerBound = newValue } }
-  private var _targetQuantityUpperBound: HKQuantity?; public var targetQuantityUpperBound: HKQuantity { get { _targetQuantityUpperBound ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantityUpperBound = newValue } }
-  public init(target: ClosedRange<Measurement<UnitPower>>) { self.target = target }
-  public init(target: ClosedRange<Measurement<UnitPower>>, metric: WorkoutAlertMetric) { self.target = target }
-  init() {}
+extension WorkoutAlert where Self == HeartRateZoneAlert { public static func heartRate(zone: Int) -> Self { .init(zone: zone) } }
+public struct PowerRangeAlert: WorkoutAlert, Codable {
+  public let target: ClosedRange<Measurement<UnitPower>>, metric: WorkoutAlertMetric
+  public init(target: ClosedRange<Measurement<UnitPower>>) { self.target = target; metric = .current }
+  public init(target: ClosedRange<Measurement<UnitPower>>, metric: WorkoutAlertMetric) { self.target = target; self.metric = metric }
+  public var targetQuantityLowerBound: HKQuantity { quantity(target.lowerBound) }
+  public var targetQuantityUpperBound: HKQuantity { quantity(target.upperBound) }
+  public func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { activity == .cycling || activity == .running && location == .outdoor }
 }
-public struct PowerThresholdAlert: @unchecked Sendable {
-  private var _target: Measurement<UnitPower>?; public var target: Measurement<UnitPower> { get { _target ?? Measurement(value: 0, unit: .baseUnit()) } set { _target = newValue } }
-  private var _targetQuantity: HKQuantity?; public var targetQuantity: HKQuantity { get { _targetQuantity ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantity = newValue } }
-  public init(target: Measurement<UnitPower>) { self.target = target }
-  public init(target: Measurement<UnitPower>, metric: WorkoutAlertMetric) { self.target = target }
-  init() {}
+extension WorkoutAlert where Self == PowerRangeAlert {
+  public static func power(_ range: ClosedRange<Double>, unit: UnitPower) -> Self { .init(target: Measurement(value: range.lowerBound, unit: unit)...Measurement(value: range.upperBound, unit: unit)) }
+  public static func power(_ range: ClosedRange<Double>, unit: UnitPower, metric: WorkoutAlertMetric) -> Self { .init(target: Measurement(value: range.lowerBound, unit: unit)...Measurement(value: range.upperBound, unit: unit), metric: metric) }
 }
-public struct PowerZoneAlert: @unchecked Sendable {
-  public var zone: Int = 0
+public struct PowerThresholdAlert: WorkoutAlert, Codable {
+  public let target: Measurement<UnitPower>, metric: WorkoutAlertMetric
+  public init(target: Measurement<UnitPower>) { self.target = target; metric = .current }
+  public init(target: Measurement<UnitPower>, metric: WorkoutAlertMetric) { self.target = target; self.metric = metric }
+  public var targetQuantity: HKQuantity { quantity(target) }
+  public func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { activity == .cycling || activity == .running && location == .outdoor }
+}
+extension WorkoutAlert where Self == PowerThresholdAlert {
+  public static func power(_ target: Double, unit: UnitPower) -> Self { .init(target: Measurement(value: target, unit: unit)) }
+  public static func power(_ target: Double, unit: UnitPower, metric: WorkoutAlertMetric) -> Self { .init(target: Measurement(value: target, unit: unit), metric: metric) }
+}
+public struct PowerZoneAlert: WorkoutAlert, Codable {
+  public let zone: Int
+  public var metric: WorkoutAlertMetric { .current }
   public init(zone: Int) { self.zone = zone }
-  init() {}
+  public func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { activity == .cycling }
 }
-public struct SpeedRangeAlert: @unchecked Sendable {
-  private var _target: ClosedRange<Measurement<UnitSpeed>>?; public var target: ClosedRange<Measurement<UnitSpeed>> { get { _target ?? _missing() } set { _target = newValue } }
-  private var _targetQuantityLowerBound: HKQuantity?; public var targetQuantityLowerBound: HKQuantity { get { _targetQuantityLowerBound ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantityLowerBound = newValue } }
-  private var _targetQuantityUpperBound: HKQuantity?; public var targetQuantityUpperBound: HKQuantity { get { _targetQuantityUpperBound ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantityUpperBound = newValue } }
-  public init(target: ClosedRange<Measurement<UnitSpeed>>, metric: WorkoutAlertMetric) { self.target = target }
-  init() {}
+extension WorkoutAlert where Self == PowerZoneAlert { public static func power(zone: Int) -> Self { .init(zone: zone) } }
+public struct SpeedRangeAlert: WorkoutAlert, Codable {
+  public let target: ClosedRange<Measurement<UnitSpeed>>, metric: WorkoutAlertMetric
+  public init(target: ClosedRange<Measurement<UnitSpeed>>, metric: WorkoutAlertMetric) { self.target = target; self.metric = metric }
+  public var targetQuantityLowerBound: HKQuantity { quantity(target.lowerBound) }
+  public var targetQuantityUpperBound: HKQuantity { quantity(target.upperBound) }
+  public func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { [.cycling, .running, .walking, .hiking, .wheelchairRunPace, .wheelchairWalkPace].contains(activity) && (location == .outdoor || activity == .cycling) }
 }
-public struct SpeedThresholdAlert: @unchecked Sendable {
-  private var _target: Measurement<UnitSpeed>?; public var target: Measurement<UnitSpeed> { get { _target ?? Measurement(value: 0, unit: .baseUnit()) } set { _target = newValue } }
-  private var _targetQuantity: HKQuantity?; public var targetQuantity: HKQuantity { get { _targetQuantity ?? HKQuantity(unit: .count(), doubleValue: 0) } set { _targetQuantity = newValue } }
-  public init(target: Measurement<UnitSpeed>, metric: WorkoutAlertMetric) { self.target = target }
-  init() {}
+extension WorkoutAlert where Self == SpeedRangeAlert {
+  public static func speed(_ range: ClosedRange<Double>, unit: UnitSpeed, metric: WorkoutAlertMetric = .current) -> Self { .init(target: Measurement(value: range.lowerBound, unit: unit)...Measurement(value: range.upperBound, unit: unit), metric: metric) }
 }
-public struct WorkoutPlan: @unchecked Sendable {
-  private var _workout: WorkoutPlan.Workout?; public var workout: WorkoutPlan.Workout { get { _workout ?? _missing() } set { _workout = newValue } }
-  public var dataRepresentation: Data = Data()
-  public init(_ a: WorkoutPlan.Workout, id: UUID) {  }
-  public init(from: Data) throws {  }
-  init() {}
-  public func openInWorkoutApp() async throws { throw _unavailable() }
+public struct SpeedThresholdAlert: WorkoutAlert, Codable {
+  public let target: Measurement<UnitSpeed>, metric: WorkoutAlertMetric
+  public init(target: Measurement<UnitSpeed>, metric: WorkoutAlertMetric) { self.target = target; self.metric = metric }
+  public var targetQuantity: HKQuantity { quantity(target) }
+  public func supports(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { [.cycling, .running, .walking, .hiking, .wheelchairRunPace, .wheelchairWalkPace].contains(activity) && (location == .outdoor || activity == .cycling) }
 }
-extension WorkoutPlan { public enum Workout: Sendable {
-  case custom(CustomWorkout)
-  case goal(SingleGoalWorkout)
-  case pacer(PacerWorkout)
-  case swimBikeRun(SwimBikeRunWorkout)
-  public var activity: HKWorkoutActivityType { _missing() }
-} }
-public struct ScheduledWorkoutPlan: @unchecked Sendable {
-  private var _plan: WorkoutPlan?; public var plan: WorkoutPlan { get { _plan ?? WorkoutPlan() } set { _plan = newValue } }
-  public var date: DateComponents = DateComponents()
-  public var complete: Bool = false
-  public init(_ a: WorkoutPlan, date: DateComponents) { self.date = date }
-  init() {}
+extension WorkoutAlert where Self == SpeedThresholdAlert {
+  public static func speed(_ target: Double, unit: UnitSpeed, metric: WorkoutAlertMetric = .current) -> Self { .init(target: Measurement(value: target, unit: unit), metric: metric) }
 }
-open class WorkoutScheduler: NSObject, @unchecked Sendable {
-  public static let shared: WorkoutScheduler = WorkoutScheduler()
-  public static var isSupported: Bool { false }
-  open var authorizationState: WorkoutScheduler.AuthorizationState = .notDetermined
-  open var scheduledWorkouts: [ScheduledWorkoutPlan] = []
-  public static var maxAllowedScheduledWorkoutCount: Int { 0 }
-  open func requestAuthorization() async -> WorkoutScheduler.AuthorizationState { .notDetermined }
-  open func schedule(_ a: WorkoutPlan, at: DateComponents) async {  }
-  open func markComplete(_ a: WorkoutPlan, at: DateComponents) async {  }
-  open func remove(_ a: WorkoutPlan, at: DateComponents) async {  }
-  open func removeAllWorkouts() async {  }
+
+// MARK: Workouts
+private let distances: Set<HKWorkoutActivityType> = [.running, .walking, .cycling, .hiking, .swimming, .wheelchairRunPace, .wheelchairWalkPace, .rowing, .crossCountrySkiing, .downhillSkiing, .snowboarding]
+private func supports(_ goal: WorkoutGoal, _ activity: HKWorkoutActivityType) -> Bool {
+  switch goal { case .distance: goal.allowed && distances.contains(activity); case .poolSwimDistanceWithTime: goal.allowed && activity == .swimming; default: goal.allowed }
 }
-extension WorkoutScheduler { public enum AuthorizationState: Sendable {
-  case authorized
-  case denied
-  case notDetermined
-  case restricted
-} }
-public enum StateError: Swift.Error, Sendable {
-  case watchNotPaired
-  case workoutApplicationNotInstalled
+private let several: Set<HKWorkoutActivityType> = [.swimBikeRun, .transition]
+
+public struct SingleGoalWorkout: Hashable, Sendable {
+  public let activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType, swimmingLocation: HKWorkoutSwimmingLocationType, goal: WorkoutGoal
+  public init(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType = .unknown, swimmingLocation: HKWorkoutSwimmingLocationType = .unknown, goal: WorkoutGoal) { self.activity = activity; self.location = location; self.swimmingLocation = swimmingLocation; self.goal = goal }
+  public static func supportsActivity(_ activity: HKWorkoutActivityType) -> Bool { !several.contains(activity) }
+  public static func supportsGoal(_ goal: WorkoutGoal, activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { supportsActivity(activity) && supports(goal, activity) }
+}
+public struct PacerWorkout: Hashable, Sendable {
+  public let activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType, distance: Measurement<UnitLength>, time: Measurement<UnitDuration>
+  public init(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType, distance: Measurement<UnitLength>, time: Measurement<UnitDuration>) { self.activity = activity; self.location = location; self.distance = distance; self.time = time }
+  public static func supportsActivity(_ activity: HKWorkoutActivityType) -> Bool { [.running, .walking, .cycling, .hiking, .wheelchairRunPace, .wheelchairWalkPace].contains(activity) }
+}
+public struct SwimBikeRunWorkout: Hashable, Sendable {
+  public enum Activity: Hashable, Sendable { case swimming(HKWorkoutSwimmingLocationType), cycling(HKWorkoutSessionLocationType), running(HKWorkoutSessionLocationType) }
+  public let activities: [Activity], displayName: String?
+  public init(activities: [Activity], displayName: String? = nil) { self.activities = activities; self.displayName = displayName }
+  /// More than one, and never the same one twice in a row.
+  public static func supportsActivityOrdering(_ activities: [Activity]) -> Bool {
+    func kind(_ it: Activity) -> Int { switch it { case .swimming: 0; case .cycling: 1; case .running: 2 } }
+    return activities.count > 1 && !zip(activities, activities.dropFirst()).contains { kind($0) == kind($1) }
+  }
+}
+private func boxed(_ alert: some WorkoutAlert) -> AnyHashable { AnyHashable(alert) }
+public struct WorkoutStep: Hashable, Sendable {
+  public var goal: WorkoutGoal, alert: (any WorkoutAlert)?, displayName: String?
+  public init(goal: WorkoutGoal = .open, alert: (any WorkoutAlert)? = nil) { self.goal = goal; self.alert = alert }
+  public init(goal: WorkoutGoal = .open, alert: (any WorkoutAlert)? = nil, displayName: String?) { self.goal = goal; self.alert = alert; self.displayName = displayName }
+  public static func == (a: WorkoutStep, b: WorkoutStep) -> Bool { a.goal == b.goal && a.displayName == b.displayName && a.alert.map { boxed($0) } == b.alert.map { boxed($0) } }
+  public func hash(into hasher: inout Hasher) { hasher.combine(goal); hasher.combine(displayName); hasher.combine(alert.map { boxed($0) }) }
+}
+public struct IntervalStep: Hashable, Sendable {
+  public enum Purpose: Hashable, Codable, Sendable { case work, recovery }
+  public var purpose: Purpose, step: WorkoutStep
+  public init(_ purpose: Purpose, step: WorkoutStep) { self.purpose = purpose; self.step = step }
+  public init(_ purpose: Purpose, goal: WorkoutGoal = .open, alert: (any WorkoutAlert)? = nil) { self.init(purpose, step: WorkoutStep(goal: goal, alert: alert)) }
+}
+public struct IntervalBlock: Hashable, Sendable {
+  public var steps: [IntervalStep], iterations: Int
+  public init(steps: [IntervalStep] = [], iterations: Int = 1) { self.steps = steps; self.iterations = iterations }
+}
+public struct CustomWorkout: Hashable, Sendable {
+  public let activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType, displayName: String?, warmup: WorkoutStep?, blocks: [IntervalBlock], cooldown: WorkoutStep?
+  public init(activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType = .unknown, displayName: String? = nil, warmup: WorkoutStep? = nil, blocks: [IntervalBlock] = [], cooldown: WorkoutStep? = nil) { self.activity = activity; self.location = location; self.displayName = displayName; self.warmup = warmup; self.blocks = blocks; self.cooldown = cooldown }
+  public static func supportsActivity(_ activity: HKWorkoutActivityType) -> Bool { !several.contains(activity) }
+  public static func supportsGoal(_ goal: WorkoutGoal, activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { supportsActivity(activity) && supports(goal, activity) }
+  public static func supportsAlert(_ alert: any WorkoutAlert, activity: HKWorkoutActivityType, location: HKWorkoutSessionLocationType) -> Bool { supportsActivity(activity) && alert.supports(activity: activity, location: location) }
+}
+
+// MARK: Plans, and saving them
+public struct WorkoutPlan: Hashable, Identifiable, Sendable {
+  public enum Workout: Hashable, Sendable {
+    case goal(SingleGoalWorkout), custom(CustomWorkout), pacer(PacerWorkout), swimBikeRun(SwimBikeRunWorkout)
+    public var activity: HKWorkoutActivityType { switch self { case .goal(let it): it.activity; case .custom(let it): it.activity; case .pacer(let it): it.activity; case .swimBikeRun: .swimBikeRun } }
+  }
+  public let workout: Workout, id: UUID
+  public init(_ workout: Workout, id: UUID = UUID()) { self.workout = workout; self.id = id }
+  /// Our own format: a file from an iPhone can't be read, nor ours there.
+  public var dataRepresentation: Data { get throws { try JSONEncoder().encode(Saved(self)) } }
+  public init(from data: Data) throws { self = try JSONDecoder().decode(Saved.self, from: data).plan }
+  public func openInWorkoutApp() async throws { throw StateError.watchNotPaired }
+}
+public enum StateError: Swift.Error, Hashable, Sendable { case watchNotPaired, workoutApplicationNotInstalled }
+
+struct Saved: Codable {
+  struct Goal: Codable {
+    var distance: Measurement<UnitLength>?, time: Measurement<UnitDuration>?, energy: Measurement<UnitEnergy>?
+    init(_ goal: WorkoutGoal) {
+      switch goal { case .open: break; case .distance(let value, let unit): distance = .init(value: value, unit: unit); case .time(let value, let unit): time = .init(value: value, unit: unit)
+      case .energy(let value, let unit): energy = .init(value: value, unit: unit); case .poolSwimDistanceWithTime(let a, let b): distance = a; time = b }
+    }
+    var goal: WorkoutGoal {
+      if let distance, let time { return .poolSwimDistanceWithTime(distance, time) }
+      if let distance { return .distance(distance.value, distance.unit) }; if let time { return .time(time.value, time.unit) }
+      return energy.map { .energy($0.value, $0.unit) } ?? .open
+    }
+  }
+  struct Alert: Codable {
+    var kind: String, data: Data
+    static let kinds: [String: any (WorkoutAlert & Codable).Type] = Dictionary(uniqueKeysWithValues: ([CadenceRangeAlert.self, CadenceThresholdAlert.self, HeartRateRangeAlert.self, HeartRateZoneAlert.self, PowerRangeAlert.self, PowerThresholdAlert.self, PowerZoneAlert.self, SpeedRangeAlert.self, SpeedThresholdAlert.self] as [any (WorkoutAlert & Codable).Type]).map { ("\($0)", $0) })
+    init?(_ alert: any WorkoutAlert) { guard let alert = alert as? any WorkoutAlert & Codable, let data = try? JSONEncoder().encode(alert) else { return nil }; kind = "\(type(of: alert))"; self.data = data }
+    var alert: (any WorkoutAlert)? { Self.kinds[kind].flatMap { try? JSONDecoder().decode($0, from: data) } }
+  }
+  struct Step: Codable {
+    var goal: Goal, alert: Alert?, name: String?, purpose: IntervalStep.Purpose?
+    init(_ step: WorkoutStep, _ purpose: IntervalStep.Purpose? = nil) { goal = Goal(step.goal); alert = step.alert.flatMap(Alert.init); name = step.displayName; self.purpose = purpose }
+    var step: WorkoutStep { WorkoutStep(goal: goal.goal, alert: alert?.alert, displayName: name) }
+  }
+  struct Block: Codable { var steps: [Step], iterations: Int }
+  struct Leg: Codable { var kind: String, place: Int }
+  var id: UUID, kind: String, activity: UInt?, location: Int?, water: Int?, name: String?, goal: Goal?, warmup: Step?, blocks: [Block]?, cooldown: Step?, legs: [Leg]?
+  init(_ plan: WorkoutPlan) {
+    id = plan.id
+    switch plan.workout {
+    case .goal(let it): kind = "goal"; activity = it.activity.rawValue; location = it.location.rawValue; water = it.swimmingLocation.rawValue; goal = Goal(it.goal)
+    case .pacer(let it): kind = "pacer"; activity = it.activity.rawValue; location = it.location.rawValue; goal = Goal(.poolSwimDistanceWithTime(it.distance, it.time))
+    case .custom(let it): kind = "custom"; activity = it.activity.rawValue; location = it.location.rawValue; name = it.displayName; warmup = it.warmup.map { Step($0) }; cooldown = it.cooldown.map { Step($0) }
+      blocks = it.blocks.map { Block(steps: $0.steps.map { Step($0.step, $0.purpose) }, iterations: $0.iterations) }
+    case .swimBikeRun(let it): kind = "swimBikeRun"; name = it.displayName
+      legs = it.activities.map { switch $0 { case .swimming(let place): Leg(kind: "swim", place: place.rawValue); case .cycling(let place): Leg(kind: "bike", place: place.rawValue); case .running(let place): Leg(kind: "run", place: place.rawValue) } }
+    }
+  }
+  var plan: WorkoutPlan {
+    get throws {
+      let bad = DecodingError.dataCorrupted(.init(codingPath: [], debugDescription: "Not a workout plan")), place = location.flatMap(HKWorkoutSessionLocationType.init(rawValue:)) ?? .unknown
+      if kind == "swimBikeRun" {
+        return WorkoutPlan(.swimBikeRun(SwimBikeRunWorkout(activities: (legs ?? []).map { leg in
+          let place = HKWorkoutSessionLocationType(rawValue: leg.place) ?? .unknown
+          return leg.kind == "swim" ? .swimming(HKWorkoutSwimmingLocationType(rawValue: leg.place) ?? .unknown) : leg.kind == "bike" ? .cycling(place) : .running(place) }, displayName: name)), id: id)
+      }
+      guard let activity = activity.flatMap(HKWorkoutActivityType.init(rawValue:)) else { throw bad }
+      switch kind {
+      case "goal": return WorkoutPlan(.goal(SingleGoalWorkout(activity: activity, location: place, swimmingLocation: water.flatMap(HKWorkoutSwimmingLocationType.init(rawValue:)) ?? .unknown, goal: goal?.goal ?? .open)), id: id)
+      case "pacer": guard case .poolSwimDistanceWithTime(let distance, let time)? = goal?.goal else { throw bad }; return WorkoutPlan(.pacer(PacerWorkout(activity: activity, location: place, distance: distance, time: time)), id: id)
+      case "custom":
+        let blocks = (self.blocks ?? []).map { IntervalBlock(steps: $0.steps.map { IntervalStep($0.purpose ?? .work, step: $0.step) }, iterations: $0.iterations) }
+        return WorkoutPlan(.custom(CustomWorkout(activity: activity, location: place, displayName: name, warmup: warmup?.step, blocks: blocks, cooldown: cooldown?.step)), id: id)
+      default: throw bad
+      }
+    }
+  }
+}
+
+// MARK: The schedule
+public struct ScheduledWorkoutPlan: Hashable, Sendable {
+  public var plan: WorkoutPlan, date: DateComponents, complete: Bool
+  public init(_ plan: WorkoutPlan, date: DateComponents) { self.plan = plan; self.date = date; complete = false }
+}
+/// Plans for a day, kept in the app's Library. Permission is given when an app asks; `SIM_WORKOUTS=denied` refuses it.
+public final class WorkoutScheduler: @unchecked Sendable {
+  public enum AuthorizationState: Hashable, Sendable { case notDetermined, restricted, denied, authorized }
+  public static let shared = WorkoutScheduler(), isSupported = true, maxAllowedScheduledWorkoutCount = 50
+  private struct Entry: Codable { var plan: Data, date: DateComponents, complete: Bool }
+  private struct Store: Codable { var asked = false, entries: [Entry] = [] }
+  private let lock = NSLock(), file = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Workouts.json")
+  private lazy var store: Store = (try? JSONDecoder().decode(Store.self, from: Data(contentsOf: file))) ?? Store()
+  private func change<T>(_ work: (inout Store) -> T) -> T {
+    lock.withLock { let result = work(&store); try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true); try? JSONEncoder().encode(store).write(to: file); return result }
+  }
+  private var answer: AuthorizationState { ProcessInfo.processInfo.environment["SIM_WORKOUTS"] == "denied" ? .denied : .authorized }
+  public var authorizationState: AuthorizationState { get async { lock.withLock { store.asked } ? answer : .notDetermined } }
+  @discardableResult public func requestAuthorization() async -> AuthorizationState { change { $0.asked = true }; return answer }
+  public var scheduledWorkouts: [ScheduledWorkoutPlan] {
+    get async { lock.withLock { store.entries }.compactMap { entry in (try? WorkoutPlan(from: entry.plan)).map { var it = ScheduledWorkoutPlan($0, date: entry.date); it.complete = entry.complete; return it } } }
+  }
+  private func place(_ store: Store, _ plan: WorkoutPlan, _ date: DateComponents) -> Int? { store.entries.firstIndex { $0.date == date && (try? WorkoutPlan(from: $0.plan))?.id == plan.id } }
+  public func schedule(_ plan: WorkoutPlan, at date: DateComponents) async {
+    guard await authorizationState == .authorized, let data = try? plan.dataRepresentation else { return }
+    change { if place($0, plan, date) == nil, $0.entries.count < Self.maxAllowedScheduledWorkoutCount { $0.entries.append(Entry(plan: data, date: date, complete: false)) } }
+  }
+  public func markComplete(_ plan: WorkoutPlan, at date: DateComponents) async { change { if let index = place($0, plan, date) { $0.entries[index].complete = true } } }
+  public func remove(_ plan: WorkoutPlan, at date: DateComponents) async { change { if let index = place($0, plan, date) { $0.entries.remove(at: index) } } }
+  public func removeAllWorkouts() async { change { $0.entries = [] } }
 }
