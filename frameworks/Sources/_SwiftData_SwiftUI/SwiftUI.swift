@@ -73,8 +73,14 @@ public struct Query<Element: PersistentModel, Result: Collection>: DynamicProper
 
   init(_ descriptor: FetchDescriptor<Element>) {
     self.descriptor = descriptor
-    key = "\(descriptor.predicate.map { "\($0)" } ?? "")|\(descriptor.sortBy)|\(descriptor.fetchLimit ?? -1)|\(descriptor.fetchOffset ?? 0)"
+    key = "\(descriptor.predicate.map { outline($0.expression) } ?? "")|\(descriptor.sortBy)|\(descriptor.fetchLimit ?? -1)|\(descriptor.fetchOffset ?? 0)"
   }
+}
+/// What a predicate asks, as text. Its own description ends the app when it contains an expression that Foundation doesn't know.
+private func outline(_ value: Any) -> String {
+  if value is PredicateExpressions.VariableID { return "v" }  // new each time
+  let parts = Mirror(reflecting: value).children
+  return parts.isEmpty ? "\(value)" : "\(type(of: value))(\(parts.map { outline($0.value) }.joined(separator: ",")))"
 }
 extension Query where Result == [Element] {
   public init() { self.init(FetchDescriptor<Element>()) }

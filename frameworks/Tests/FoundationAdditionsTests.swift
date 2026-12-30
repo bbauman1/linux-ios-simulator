@@ -232,3 +232,12 @@ final class Slow: @unchecked Sendable {
 }
 
 private final class Changes: @unchecked Sendable { var count = 0 }
+  @Test func attributedStringRanges() throws {
+    let text = AttributedString("né😀 see https://x.y ok")
+    let range = NSRange(location: 9, length: 11)
+    let part = try #require(Range(range, in: text))
+    #expect(String(text[part].characters) == "https://x.y")
+    #expect(NSRange(part, in: text) == range)
+    #expect(Range(NSRange(location: 90, length: 1), in: text) == nil)
+  }
+

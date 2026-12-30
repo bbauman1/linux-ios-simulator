@@ -106,7 +106,25 @@ func _cgPath(_ p: _P) -> CGPath { CGPath._sim(copying: so_cgpath_sr(p)!) }
 func _ns(_ i: CGImage) -> _P { so_cgimage(i._simRetained) }
 func _cgImage(_ p: _P) -> CGImage { CGImage._sim(retaining: so_cgimage_sr(p)!) }
 func _ns(_ c: CGContext) -> _P { c._simOwner! }
-func _cgContext(_ p: _P) -> CGContext { CGContext._sim(live: so_cgcontext_sr(p)!, owner: p) }
+func _cgContext(_ p: _P) -> CGContext { _contexts.swift(for: p) }
+/// Apps write `renderer.cgContext.addRect(r)` and then `renderer.cgContext.fillPath()`. The path is kept in the Swift object, so both calls need the same one.
+final class _Contexts: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recent: [CGContext] = []
+    func swift(for p: _P) -> CGContext {
+        lock.lock(); defer { lock.unlock() }
+        let ref = so_cgcontext_sr(p)!
+        // Each keeps its renderer's context alive, so an address can't stand for a newer one.
+        if let known = recent.last(where: { $0._simLive == ref && $0._simOwner == p }) { return known }
+        let new = CGContext._sim(live: ref, owner: p)
+        if recent.count == 4 { recent.removeFirst() }
+        recent.append(new)
+        return new
+    }
+    /// Called once a frame.
+    func forget() { lock.lock(); recent = []; lock.unlock() }
+}
+let _contexts = _Contexts()
 
 private final class _Box { let value: Any; init(_ v: Any) { value = v } }
 
