@@ -41,7 +41,9 @@
    "branch": "rendering/engine",
    "sha": "03b33bb2903306d14b756079a99beafee72c730a",
    "title": "Draw glass on rounded pages on all cores",
-   "since": 1798661936.0280771
+   "since": 1798661936.0280771,
+   "ok": "03b33bb2903306d14b756079a99beafee72c730a",
+   "on": "afea60d8c084df38004cc030f9d7e82d0642974f"
   },
   {
    "pr": 508,
@@ -88,18 +90,6 @@
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "14b27a4b",
-   "kind": "check",
-   "prs": [
-    502
-   ],
-   "shas": [
-    "03b33bb2903306d14b756079a99beafee72c730a"
-   ],
-   "since": 1798662026.7564518,
-   "beat": 1798662685.9207456
-  },
   {
    "by": "2e965253",
    "kind": "check",
