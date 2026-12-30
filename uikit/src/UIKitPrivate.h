@@ -71,6 +71,7 @@ extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 /// The filled version of a symbol that has one, or the image itself.
 @property(nonatomic, readonly) UIImage *simFilled;
 @property(nonatomic, readonly) UIColor *simTint;
+@property(nonatomic, readonly) SrImage *simUpright;  // what gets drawn
 @property(nonatomic, readonly) BOOL simResizable;
 @end
 
