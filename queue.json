@@ -83,6 +83,13 @@
    "sha": "e3afe357a327ad8344e257e7d6a9f481fffae3a5",
    "title": "symbols: fill circles, hearts and thermometers by value, and follow iOS 18",
    "since": 1798640135.659137
+  },
+  {
+   "pr": 412,
+   "branch": "xcode-build/libraries",
+   "sha": "6e2da21eddf836896c7ea934ab3b377196234162",
+   "title": "Build projects in Xcode's new format, and add what they need",
+   "since": 1798640338.1725988
   }
  ],
  "refused": {},
