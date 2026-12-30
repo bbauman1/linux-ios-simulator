@@ -47,7 +47,7 @@ private let address: DNSServiceGetAddrInfoReply = { _, flags, _, code, _, addres
     same(mail.map(\.data), [[0, 10] + name("mx1", "mail", "test") + [0], [0, 20] + name("mx2", "test") + [0]], "written out"); same(_dnsRecords(packet, type: 16).first?.data, name("v=spf1"), "a text")
     same(_dnsRecords(Array(packet.prefix(60)), type: 15).count, 1, "a reply that was cut"); same(_dnsRecords(head + [0xC0, 12, 0, 15, 0, 1], type: 15), [], "a name that points at itself")
     let asked = DispatchSemaphore(value: 0); var question2: DNSServiceRef?
-    same(DNSServiceQueryRecord(&question2, 0, 0, "nothing.invalid", UInt16(kDNSServiceType_MX), UInt16(kDNSServiceClass_IN), { _, _, _, code, _, _, _, _, _, _, context in
+    same(DNSServiceQueryRecord(&question2, 0, 0, "nothing.invalid", UInt16(kDNSServiceType_MX), UInt16(kDNSServiceClass_IN), { @Sendable _, _, _, code, _, _, _, _, _, _, context in
       Main.log.append("\(code != 0)"); Unmanaged<DispatchSemaphore>.fromOpaque(context!).takeUnretainedValue().signal() }, Unmanaged.passUnretained(asked).toOpaque()), 0, "asks for mail servers")
     DNSServiceSetDispatchQueue(question2, .global()); check(asked.wait(timeout: .now() + 20) == .success && log.last == "true", "no such domain"); DNSServiceRefDeallocate(question2)
     finish("dnssd")
