@@ -293,6 +293,7 @@ private final class GlassItem: UnaryItem {
             node.children.append(above)
         }
         node.children.insert(pane, at: 0)
+        if kind != .keyboard, glass.kind != .lens, glass.kind != .lensBelow { node.glassBelow = isDark }
         return [node]
     }
 }
@@ -691,7 +692,7 @@ struct TabBadge: View {
     let label: Text
     var body: some View {
         label.font(.system(size: 13)).foregroundStyle(.white).padding(.horizontal, 5).frame(minWidth: 18, minHeight: 18)
-            .background(Color.red, in: Capsule()).accessibilityHidden(true)
+            .background(Color.red.steady, in: Capsule()).accessibilityHidden(true)
     }
 }
 

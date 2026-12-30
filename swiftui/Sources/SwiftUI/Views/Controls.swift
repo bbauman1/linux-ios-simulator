@@ -81,14 +81,14 @@ private struct Switch: View {
     @Environment(\.isEnabled) private var isEnabled
     @ViewBuilder var body: some View { if usesGlass { glass } else { plain } }
     private var glass: some View {
-        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.tertiary)).frame(width: 63, height: 28)
+        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green.steady) : AnyShapeStyle(Color.tertiary)).frame(width: 63, height: 28)
             .overlay(alignment: isOn ? .trailing : .leading) { GlassKnob(isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: 37, height: 24).padding(2) }
             .animation(.control, value: isOn)
             .dimmedAsOne(!isEnabled)
             .padding(.trailing, isInList && !isStacked ? -2 : 0)
     }
     private var plain: some View {
-        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.secondaryFill))
+        Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green.steady) : AnyShapeStyle(Color.secondaryFill))
             .frame(width: 51, height: 31)
             .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2).shadow(radius: 2, y: 1) }
             .animation(.control, value: isOn)

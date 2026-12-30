@@ -96,7 +96,7 @@ private struct BorderlessLook: ButtonStyle {
     /// A color that the app sets around the button wins over the tint.
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
+            .foregroundStyle(own ?? (isEnabled ? (configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())) : AnyShapeStyle(DisabledLabelStyle())))
             .opacity(configuration.isPressed ? 0.2 : 1)
     }
 }
@@ -142,7 +142,7 @@ struct FilledButtonBody: View {
         let padding: (h: CGFloat, v: CGFloat, radius: CGFloat) = size == .large || size == .extraLarge ? (20, 15, 12) : size == .regular ? (12, 7, 7) : (10, 5, 14)
         // Next to glass, buttons are capsules.
         let shape = border.kind == .automatic || border.kind == .rounded(nil) ? (usesGlass && border.kind == .automatic ? .capsule : .roundedRectangle(radius: padding.radius)) : border
-        let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red) : AnyShapeStyle(TintShapeStyle())
+        let tint = configuration.role == .destructive ? AnyShapeStyle(Color.red.steady) : AnyShapeStyle(TintShapeStyle())
         let label = own ?? (isEnabled ? (isProminent ? AnyShapeStyle(Color.white) : tint) : AnyShapeStyle(DisabledLabelStyle()))
         let fill = !isEnabled ? AnyShapeStyle(Color.secondaryFill) : isProminent ? tint : ownTint.map { !$0.isAccent } == true || configuration.role == .destructive ? AnyShapeStyle(_OpacityShapeStyle(base: tint, value: 0.15)) : AnyShapeStyle(Color.secondaryFill)
         configuration.label

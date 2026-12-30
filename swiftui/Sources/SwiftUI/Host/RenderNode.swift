@@ -134,6 +134,7 @@ struct DrawingStep {
         var blendMode: BlendMode?
         var compositing: Compositing?
         var glassBlend: GlassBlend?
+        var glassBelow: Bool?
         var glassSpacing: CGFloat?
         var glassRemovals: [Int: [TransitionPart]] = [:]
         var contentShape: Path?
@@ -240,6 +241,11 @@ struct DrawingStep {
     public var glassBlend: GlassBlend? {
         get { rare.glassBlend }
         set { if newValue == nil && rare.glassBlend == nil { return }; rare.glassBlend = newValue }
+    }
+    /// Set where the content lies on glass: whether that is dark. System colors in here change with it.
+    public var glassBelow: Bool? {
+        get { rare.glassBelow }
+        set { if newValue == nil && rare.glassBelow == nil { return }; rare.glassBelow = newValue }
     }
     /// Draws the glass of everything inside as one piece below the rest. Pieces closer than about half of this flow together.
     public var glassSpacing: CGFloat? {

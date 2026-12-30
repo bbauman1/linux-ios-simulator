@@ -5,6 +5,12 @@ public struct Color: Hashable, Sendable {
     /// Gamma-encoded sRGB components, 0...1.
     public struct Resolved: Hashable, Sendable {
         public var red: Float, green: Float, blue: Float, opacity: Float
+        /// Whether this is a color of the system as it is, such as `.red`. In the iOS 27 look those change with what is behind the
+        /// glass they lie on. An app's own colors, tints, gradients, and colors with another opacity don't. Measured on iOS 27.2
+        /// with page `solid` of test app 14. It doesn't count when colors are compared.
+        @_spi(Host) public var followsGlass = false
+        public static func == (a: Self, b: Self) -> Bool { a.red == b.red && a.green == b.green && a.blue == b.blue && a.opacity == b.opacity }
+        public func hash(into hasher: inout Hasher) { hasher.combine(red); hasher.combine(green); hasher.combine(blue); hasher.combine(opacity) }
         public init(red: Float, green: Float, blue: Float, opacity: Float = 1) { (self.red, self.green, self.blue, self.opacity) = (red, green, blue, opacity) }
     }
     indirect enum Provider: Hashable, Sendable {
@@ -12,6 +18,10 @@ public struct Color: Hashable, Sendable {
         case adaptive(light: Resolved, dark: Resolved)
         /// The color up to iOS 18, and since iOS 26.
         case versioned(Color, Color)
+        /// One of the system's colors, which can change on glass.
+        case system(Color)
+        /// The same color, but it never changes on glass.
+        case steady(Color)
         case accent
         case hierarchical(Int)
         case opacity(Color, Double)
@@ -67,9 +77,10 @@ public struct Color: Hashable, Sendable {
     public static let pink = system(0xFF2D55, 0xFF375F, 0xFF2D55, 0xFF375F)
     public static let brown = system(0xA2845E, 0xAC8E68, 0xAC7F5E, 0xB78A66)
     private static func system(_ light: UInt32, _ dark: UInt32, _ newLight: UInt32, _ newDark: UInt32) -> Color {
-        Color(.versioned(adaptive(light, dark), adaptive(newLight, newDark)))
+        Color(.system(Color(.versioned(adaptive(light, dark), adaptive(newLight, newDark)))))
     }
-    public static let gray = adaptive(0x8E8E93, 0x8E8E93)
+    public static let gray = Color(.system(adaptive(0x8E8E93, 0x8E8E93)))
+    var steady: Color { Color(.steady(self)) }
     public static let white = Color(white: 1), black = Color(white: 0), clear = Color(white: 0, opacity: 0)
     public static let primary = adaptive(0x000000, 0xFFFFFF)
     static let selectedRow = adaptive(0xD1D1D6, 0x3A3A3C)
@@ -114,14 +125,19 @@ public struct Color: Hashable, Sendable {
         case .fixed(let color): return color
         case .adaptive(let light, let dark): return env.colorScheme == .dark ? dark : light
         case .versioned(let old, let new): return (env.usesGlass ? new : old).resolve(in: env)
+        case .system(let base), .steady(let base):
+            var color = base.resolve(in: env)
+            if case .system = provider { color.followsGlass = env.usesGlass } else { color.followsGlass = false }
+            return color
         case .surface(let light, let dark, let elevated): return env.colorScheme == .dark ? (env.isInSheet ? elevated : dark) : light
         case .accent:
             // `tint` leaves it alone, measured with test app 18.
-            if let accent = env.accent { return accent.resolve(in: env.withoutTint) }
-            return Color.lookUp(Color.accentName, env.colorScheme == .dark) ?? Color.blue.resolve(in: env)
+            if let accent = env.accent { return accent.steady.resolve(in: env.withoutTint) }
+            return Color.lookUp(Color.accentName, env.colorScheme == .dark) ?? Color.blue.steady.resolve(in: env)
         case .hierarchical(let level): return [Color.primary, .secondary, .tertiary, .quaternary, .quinary][min(level, 4)].resolve(in: env)
         case .opacity(let base, let opacity):
             var color = base.resolve(in: env)
+            if opacity != 1 { color.followsGlass = false }
             color.opacity *= Float(opacity)
             return color
         case .named(let name): return Color.lookUp(name, env.colorScheme == .dark) ?? Color.gray.resolve(in: env)
@@ -169,7 +185,8 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
     /// Copies of a part of an image, side by side from the leading top corner. The part is in unit points.
     indirect case image(ResolvedText.InlineImage, part: CGRect, scale: CGFloat, opacity: Double)
 
-    /// The same with colors that blend evenly to the eye. Apple does this for gradients on text and symbols, and not on shapes.
+    /// The same with colors that blend evenly to the eye. Apple does this for gradients on text and symbols,
+    /// and on shapes only where they lie on glass.
     public var perceptual: Paint {
         func more(_ stops: [Stop]) -> [Stop] {
             guard var last = stops.first else { return stops }
@@ -235,6 +252,9 @@ func makeFillNode(_ context: NodeContext, _ style: @escaping @MainActor (LeafNod
         default: return self
         }
     }
+    /// Without the changes on glass.
+    var steady: Paint { if case .color(var color) = self { color.followsGlass = false; return .color(color) }; return self }
+    public var followsGlass: Bool { if case .color(let color) = self { color.followsGlass } else { false } }
     public func opacity(_ value: Double) -> Paint {
         func fade(_ c: Color.Resolved) -> Color.Resolved { var c = c; c.opacity *= Float(value); return c }
         func fade(_ s: [Stop]) -> [Stop] { s.map { Stop(color: fade($0.color), location: $0.location) } }
@@ -321,7 +341,7 @@ struct ControlTintShapeStyle: PaintableStyle {
 /// The tint, which turns gray behind sheets and alerts.
 public struct TintShapeStyle: PaintableStyle {
     public init() {}
-    func paint(in env: EnvironmentValues) -> Paint { env.isTintDimmed ? .color((env.usesGlass ? Color.gray : .adaptive(0x949494, 0x737373)).resolve(in: env)) : env.tint?.paint(in: env.withoutTint) ?? .color(Color.accentColor.resolve(in: env)) }
+    func paint(in env: EnvironmentValues) -> Paint { env.isTintDimmed ? .color((env.usesGlass ? Color.gray : .adaptive(0x949494, 0x737373)).resolve(in: env)) : env.tint?.paint(in: env.withoutTint).steady ?? .color(Color.accentColor.resolve(in: env)) }
 }
 public struct BackgroundStyle: PaintableStyle {
     public init() {}
@@ -409,7 +429,7 @@ public struct _LevelShapeStyle<Base: ShapeStyle>: PaintableStyle {
         func color(_ list: [Color]) -> Paint { .color(list[min(level, list.count) - 1].resolve(in: env)) }
         if base is FillShapeStyle { return color([.secondaryFill, .tertiaryFill, .adaptive(0x747480, 0x767680, 0.08, 0.18)]) }
         if base is BackgroundStyle { return color([Color.SystemColor.secondarySystemBackground.color, Color.SystemColor.tertiarySystemBackground.color]) }
-        return AnyShapeStyle(base).paint(in: env).opacity([0.5, 0.25, 0.18][min(level, 3) - 1])
+        return AnyShapeStyle(base).paint(in: env).steady.opacity([0.5, 0.25, 0.18][min(level, 3) - 1])
     }
     func effects(in env: EnvironmentValues) -> StyleEffects { AnyShapeStyle(base).effects(in: env) }
 }
@@ -421,7 +441,7 @@ extension ShapeStyle {
 }
 public struct _OpacityShapeStyle<S: ShapeStyle>: PaintableStyle {
     let base: S, value: Double
-    func paint(in env: EnvironmentValues) -> Paint { AnyShapeStyle(base).paint(in: env).opacity(value) }
+    func paint(in env: EnvironmentValues) -> Paint { AnyShapeStyle(base).paint(in: env).steady.opacity(value) }
     func effects(in env: EnvironmentValues) -> StyleEffects { AnyShapeStyle(base).effects(in: env) }
 }
 public struct Material: PaintableStyle {

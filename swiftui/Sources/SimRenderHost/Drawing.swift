@@ -84,6 +84,9 @@ import Foundation
         // Springs take a while to come to rest. What they still change here is less than one step of a pixel's 255.
         guard node.opacity > 0.0019 else { return }
         var node = node.collectingGlass(), spread = outer
+        let ground = self.ground
+        defer { self.ground = ground }
+        if let dark = node.glassBelow { self.ground = dark }
         if node.blurRadius < 0.03 { node.blurRadius = 0 }
         // Interactive glass has one for growing under a finger.
         node.transforms.removeAll { if case .scale(let x, let y, _) = $0 { x == 1 && y == 1 } else { false } }
@@ -108,6 +111,7 @@ import Foundation
             }
             if let layers = begin(spread, &node, context) {
                 node.frame.origin = .zero
+                if layers > 0 { (self.ground, node.glassBelow) = (nil, nil) }
                 draw(node, context)
                 for _ in 0..<layers { sr_context_end_layer(context) }
                 return
@@ -185,6 +189,22 @@ import Foundation
         withPath(path) { sr_context_draw_path(context, $0, UInt32(SR_DRAW_FILL)) }
         sr_context_restore(context)
     }
+    /// Whether the glass that is being drawn on is dark. Nil where there is none, or where a layer hides it.
+    private var ground: Bool?
+    /// Draws something in a system color so that the glass below changes it.
+    private func onGlass(_ paint: Paint?, _ area: CGRect, _ context: OpaquePointer, _ content: () -> Void) {
+        guard let dark = ground, paint?.followsGlass == true else { return content() }
+        sr_context_save(context)
+        // The blend takes a layer as large as the clip.
+        sr_context_clip_rect(context, SrRect(area))
+        sr_context_set_blend_mode(context, dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT)
+        sr_context_begin_layer(context)
+        ground = nil  // the layer hides it
+        content()
+        ground = dark
+        sr_context_end_layer(context)
+        sr_context_restore(context)
+    }
     private func drawContent(_ node: RenderNode, _ context: OpaquePointer) {
         var node = node
         if node.glassBlend?.isPanelShadow == true, node.opacity < 1 {
@@ -253,12 +273,21 @@ import Foundation
             if let rect = clip.plainRect { sr_context_clip_rect(context, SrRect(rect)) }
             else { withPath(clip) { sr_context_clip_path(context, $0, node.clipsEvenOdd) } }
         }
+        let below = ground
+        defer { ground = below }
+        if layers > 0 { ground = nil }
         switch node.content {
         case .group: break
-        case .shape(let path, let paint, let drawing): draw(path, paint, drawing, size: node.frame.size, context)
+        case .shape(let path, let paint, let drawing):
+            let line = drawing.stroke.map { $0.lineWidth * max(1, $0.miterLimit) } ?? 0
+            // On glass, gradients blend as they do on text.
+            let paint = ground == nil ? paint : paint.perceptual
+            onGlass(paint, path.boundingRect.insetBy(dx: -line - 1, dy: -line - 1), context) { draw(path, paint, drawing, size: node.frame.size, context) }
         case .glass(let glass): draw(glass, id: node.id, context)
         case .text(let string):
-            text.draw(string, size: node.frame.size, in: context) { cover($0, node.frame.size, context, $1) } drawImage: { [self] image, rect in
+            text.draw(string, size: node.frame.size, in: context, onGlass: ground != nil) { [self] paint, content in
+                if paint.isSolid { onGlass(paint, CGRect(origin: .zero, size: node.frame.size).insetBy(dx: -20, dy: -20), context, content) } else { cover(paint, node.frame.size, context, content) }
+            } drawImage: { [self] image, rect in
                 sr_context_save(context)
                 sr_context_translate(context, Double(rect.minX), Double(rect.minY))
                 draw(image.source, image.drawing, CGRect(origin: .zero, size: rect.size), context)
@@ -372,6 +401,7 @@ import Foundation
     private func hasMaterial(_ node: RenderNode) -> Bool {
         guard node.opacity > 0 else { return false }
         if case .shape(_, .material, _) = node.content { return true }
+        if ground != nil, node.drawsWithGlass { return true }
         if node.glassBlend != nil { return true }
         if case .glass = node.content { return true }
         return node.children.contains(where: hasMaterial)
@@ -406,6 +436,7 @@ import Foundation
         let recorder = sr_context_create_recording_rect(bounds)!
         var plain = node
         plain.transforms = rest
+        ground = nil
         plain.frame.origin = .zero
         draw(plain, recorder)
         let picture = sr_context_finish_recording(recorder)
@@ -654,6 +685,9 @@ import Foundation
                 draw(source, black, rect, context)
                 sr_context_restore(context)
             }
+        }
+        if ground != nil, drawing.layers.isEmpty, drawing.tint?.followsGlass == true {
+            return onGlass(drawing.tint, rect.insetBy(dx: -rect.width / 4 - 4, dy: -rect.height / 4 - 4), context) { draw(source, drawing, rect, context) }
         }
         func show(_ image: OpaquePointer) {
             sr_context_set_image_filter(context, SR_FILTER_BILINEAR)
@@ -1015,4 +1049,15 @@ private final class EngineImage {
     }
     deinit { sr_release(image.map { UnsafeMutableRawPointer($0) }) }
     static func of(_ pixels: PixelImage) -> OpaquePointer? { pixels.made.value { EngineImage(pixels) }.image }
+}
+private extension RenderNode {
+    /// Whether the glass below changes the color of this very thing.
+    var drawsWithGlass: Bool {
+        switch content {
+        case .shape(_, let paint, _): paint.followsGlass
+        case .text(let text): text.runs.contains { $0.shownPaint?.followsGlass == true }
+        case .image(_, let drawing): drawing.layers.isEmpty && drawing.tint?.followsGlass == true
+        default: false
+        }
+    }
 }

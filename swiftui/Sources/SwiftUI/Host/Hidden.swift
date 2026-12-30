@@ -39,7 +39,7 @@ extension RenderNode {
             let area = glass.shapes.reduce(CGRect.null) { $0.union($1.rect) }.insetBy(dx: -40, dy: -40)
             if covers.hide(area.offsetBy(dx: origin.x, dy: origin.y), in: place) { content = .group }
         case .shape(let path, .material, _): if covers.hide(path.boundingRect.offsetBy(dx: origin.x, dy: origin.y), in: place) { content = .group }
-        case .shape(let path, .color(let color), let drawing) where place.canCover && color.opacity == 1 && drawing.stroke == nil:
+        case .shape(let path, .color(let color), let drawing) where place.canCover && color.opacity == 1 && !color.followsGlass && drawing.stroke == nil:
             let box = path.boundingRect
             trim(box, covers, origin, place)  // first, or it would hide itself
             if box.width >= Covers.least, box.height >= Covers.least { for part in path.solidParts { covers.add(part.offsetBy(dx: origin.x, dy: origin.y), place) } }

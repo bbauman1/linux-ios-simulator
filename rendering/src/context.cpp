@@ -232,15 +232,20 @@ static sk_sp<SkBlender> glass_blender(int m) {
             "  half a = s.a + d.a * (1 - s.a);"
             "  return half4(clamp(s.rgb * color + d.rgb * (1 - scale * s.a) + (luma * dot(d.rgb, half3(0.2126, 0.7152, 0.0722)) - drop) * s.a, 0, a), a);"
             "}"));
-        // Coloured labels: in dark they gain the light behind that has their own colour, in light they lose what the light
-        // behind lacks of the opposite colour. Fitted to the selected tabs of test app 14 on iOS 27.2 (one accent, blue),
-        // within 1 level of 255 on average.
+        // Coloured labels and system colours: in dark they gain some of the light behind, mostly what has their own colour, in
+        // light they lose what the light behind lacks, mostly of the opposite colour. Strong colours change differently from
+        // grays. Fitted to pages `solid` and `accent` of test app 14 on iOS 27.2: solid colours within 1 level of 255.
         auto [tint, wrong] = SkRuntimeEffect::MakeForBlender(SkString(
             "uniform half dark;"
             "half4 main(half4 s, half4 d) {"
             "  half a = s.a + d.a * (1 - s.a);"
             "  half3 c = s.rgb / max(s.a, 0.001);"
-            "  half3 t = dark > 0 ? c + 0.372 * dot(d.rgb, c) : c - (0.116 + 0.133 * c) * dot(1 - d.rgb, 1 - c);"
+            "  const half3 L = half3(0.2126, 0.7152, 0.0722);"
+            "  half strong = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));"
+            "  half3 w = dark > 0 ? c : 1 - c, x = dark > 0 ? d.rgb : 1 - d.rgb;"
+            "  half own = dot(w, x) / max(w.r + w.g + w.b, 0.001), all = dot(L, x);"
+            "  half3 t = dark > 0 ? c + (0.48 + 0.116 * strong + 0.063 * c.r) * mix(own, all, 0.314)"
+            "                     : c - (0.433 - 0.206 * strong + 0.131 * c) * mix(own, all, 0.223);"
             "  return half4(clamp(clamp(t, 0, 1) * s.a + d.rgb * (1 - s.a), 0, a), a);"
             "}"));
         std::array<sk_sp<SkBlender>, 6> out;
