@@ -22,6 +22,7 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 | Coastlines, countries, states, lakes, rivers and main roads of [Natural Earth](https://www.naturalearthdata.com), simplified by `frameworks/scripts/make-world.py`, and its airports | `world.bin` and `places.bin` in `frameworks/Sources/_MapData` | Public domain |
 | Names, places and populations of cities from [GeoNames](https://www.geonames.org), by way of [geonamescache](https://github.com/yaph/geonamescache) | `frameworks/Sources/_MapData/places.bin` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), data of GeoNames shortened and converted |
 | [bcdec](https://github.com/iOrange/bcdec) and [etcdec](https://github.com/iOrange/etcdec) by Sergii Kudlai, unchanged | `objc-frameworks/src/third_party/` | MIT or public domain, [text](licenses/bcdec-etcdec.txt) |
+| [LZFSE](https://github.com/lzfse/lzfse) at e634ca5, unchanged | `frameworks/Sources/Compression/lzfse/` | BSD 3-Clause, [text](licenses/lzfse.txt) |
 
 ## Downloaded while an app shows a map
 

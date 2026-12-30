@@ -41,7 +41,9 @@ after() { until [ -e "$objects/ended-$1" ]; do [ -d "$objects" ] || exit 1; slee
 swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -suppress-warnings @"$crypto/swift-flags" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCryptoSupport.a" "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Compression/compression.c -o "$objects/compression.o"
-swift_module Compression Sources/Compression -swift-version 6 -import-underlying-module "$objects/compression.o" -lz -ldl &
+clang -O2 -fPIC -fvisibility=hidden -Wall -Wextra -Wno-sign-compare -Werror -I modules -c Sources/Compression/blocks.c -o "$objects/blocks.o"
+for file in lzfse_decode_base lzfse_encode lzfse_encode_base lzfse_fse lzvn_decode_base lzvn_encode_base; do clang -O2 -fPIC -fvisibility=hidden -w -c "Sources/Compression/lzfse/$file.c" -o "$objects/$file.o"; done
+swift_module Compression Sources/Compression -swift-version 6 -import-underlying-module "$objects"/{compression,blocks,lzfse_decode_base,lzfse_encode,lzfse_encode_base,lzfse_fse,lzvn_decode_base,lzvn_encode_base}.o -lz -ldl &
 compression=$!
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CoreFoundation/breaks.c -o "$objects/breaks.o"
 swift_module CoreFoundation Sources/CoreFoundation -swift-version 5 "$objects/breaks.o" -l_FoundationICU
