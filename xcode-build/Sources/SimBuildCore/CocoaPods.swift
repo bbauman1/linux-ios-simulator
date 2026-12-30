@@ -73,12 +73,18 @@ enum LinkerFlags {
         for target in graph.allTargets where target.package == nil && (target.kind.linksStatically || target.kind.isDynamicCode) {
             builders[target.settings.string("FULL_PRODUCT_NAME"), default: []].append(target.id)
         }
+        let binaries = graph.allTargets.filter { $0.id.hasPrefix("library:") }
         for target in graph.allTargets where target.package == nil && target.kind != .aggregate {
             var words = target.settings.list("OTHER_LDFLAGS")[...]
             while let word = words.popFirst() {
                 var names: [String] = []
                 if word == "-framework" || word == "-weak_framework", let name = words.popFirst() { names = [name + ".framework"] }
                 else if word.hasPrefix("-l") { names = ["lib\(word.dropFirst(2)).a", "lib\(word.dropFirst(2)).dylib"] }
+                let library = names.first?.deletingPathExtension
+                if let id = binaries.first(where: { $0.name == library || "lib" + $0.name == library })?.id {
+                    target.addDependency(id, link: true)
+                    continue
+                }
                 guard let ids = names.compactMap({ builders[$0] }).first else { continue }
                 // Projects for several platforms have several targets with one product name.
                 let known = ids.count == 1 ? ids : ids.filter { reaches($0, from: target.id, graph) }

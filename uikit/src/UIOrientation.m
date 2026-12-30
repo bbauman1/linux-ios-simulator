@@ -14,6 +14,9 @@
 - (UIStatusBarStyle)preferredStatusBarStyle { return UIStatusBarStyleDefault; }
 - (BOOL)prefersStatusBarHidden { return NO; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return NO; }
+- (BOOL)prefersInterfaceOrientationLocked { return NO; }
+- (UIViewController *)childViewControllerForInterfaceOrientationLock { return nil; }
+- (void)setNeedsUpdateOfPrefersInterfaceOrientationLocked {}
 - (UIStatusBarAnimation)preferredStatusBarUpdateAnimation { return UIStatusBarAnimationFade; }
 - (UIRectEdge)preferredScreenEdgesDeferringSystemGestures { return UIRectEdgeNone; }
 - (void)setNeedsStatusBarAppearanceUpdate { SIMStatusBarChanged(); }

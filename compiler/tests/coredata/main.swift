@@ -1,0 +1,36 @@
+import CoreData
+import Notes
+
+final class Child: Note { @NSManaged var extra: String? }
+func attribute(_ name: String, _ type: NSAttributeType, _ value: Any? = nil) -> NSAttributeDescription {
+  let a = NSAttributeDescription(); a.name = name; a.attributeType = type; a.defaultValue = value; return a
+}
+let note = NSEntityDescription(), child = NSEntityDescription(), model = NSManagedObjectModel()
+note.name = "Note"; note.managedObjectClassName = "Note"; child.name = "Child"; child.managedObjectClassName = NSStringFromClass(Child.self)
+note.properties = [attribute("title", .stringAttributeType), attribute("views", .integer64AttributeType, 0), attribute("pinned", .booleanAttributeType, false), attribute("day", .dateAttributeType)]
+child.properties = [attribute("extra", .stringAttributeType)]; note.subentities = [child]
+model.entities = [note, child]
+let container = NSPersistentContainer(name: "Notes", managedObjectModel: model)
+container.persistentStoreDescriptions[0].type = NSInMemoryStoreType
+container.loadPersistentStores { precondition($1 == nil) }
+let context = container.viewContext
+print(TryNotes(context))
+// The same class from Swift, with the request that Objective-C makes
+let request: NSFetchRequest<Note> = Note.fetchRequest()
+request.predicate = NSPredicate(format: "views < 5"); request.fetchLimit = 5
+let found = try context.fetch(request)
+precondition(found.count == 1 && found[0].title == "a" && found[0].views == 3 && type(of: found[0]) == Note.self)
+let new = Note(context: context); new.title = "from Swift"
+let last = Child(context: context); last.title = "child"; last.extra = "more"
+precondition(new.awakened == 1 && last.awakened == 1 && new.entity.name == "Note" && last.entity.name == "Child")
+try context.save()
+let all = try context.fetch(Note.fetchRequest())
+precondition(all.count == 3 && (all.compactMap { $0 as? Child }.first?.extra) == "more")
+let titled = try context.noteTitled("from Swift")
+precondition(titled === new)
+let results = NSFetchedResultsController(fetchRequest: { let r = Note.fetchRequest(); r.sortDescriptors = [NSSortDescriptor(key: "title", ascending: true)]; return r }(), managedObjectContext: context, sectionNameKeyPath: nil, cacheName: nil)
+try results.performFetch()
+precondition(results.fetchedObjects?.map(\.title) == ["a", "child", "from Swift"])
+context.delete(new); try context.save()
+precondition(results.fetchedObjects?.count == 2)
+print("ok Objective-C's stored classes in Swift")
