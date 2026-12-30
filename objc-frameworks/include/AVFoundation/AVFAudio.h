@@ -14,6 +14,7 @@ typedef NS_ENUM(NSUInteger, AVAudioCommonFormat) { AVAudioOtherFormat = 0, AVAud
 - (nullable instancetype)initWithCommonFormat:(AVAudioCommonFormat)format sampleRate:(double)sampleRate channels:(AVAudioChannelCount)channels interleaved:(BOOL)interleaved;
 - (nullable instancetype)initStandardFormatWithSampleRate:(double)sampleRate channels:(AVAudioChannelCount)channels;
 - (nullable instancetype)initWithStreamDescription:(const AudioStreamBasicDescription *)description;
+- (instancetype)initWithCMAudioFormatDescription:(CMAudioFormatDescriptionRef)formatDescription NS_SWIFT_NAME(init(cmAudioFormatDescription:));
 - (nullable instancetype)initWithSettings:(NSDictionary<NSString *, id> *)settings;
 @property(nonatomic, readonly) AVAudioCommonFormat commonFormat;
 @property(nonatomic, readonly) double sampleRate;
@@ -41,6 +42,8 @@ typedef NS_ENUM(NSUInteger, AVAudioCommonFormat) { AVAudioOtherFormat = 0, AVAud
 @interface AVAudioCompressedBuffer : AVAudioBuffer
 - (instancetype)initWithFormat:(AVAudioFormat *)format packetCapacity:(AVAudioPacketCount)packetCapacity maximumPacketSize:(NSInteger)maximumPacketSize;
 - (instancetype)initWithFormat:(AVAudioFormat *)format packetCapacity:(AVAudioPacketCount)packetCapacity;
+/// NULL when all packets have the same size, as uncompressed ones do.
+@property(nonatomic, readonly, nullable) AudioStreamPacketDescription *packetDescriptions;
 @property(nonatomic, readonly) AVAudioPacketCount packetCapacity;
 @property(nonatomic) AVAudioPacketCount packetCount;
 @property(nonatomic, readonly) NSInteger maximumPacketSize;
@@ -53,7 +56,12 @@ typedef NS_ENUM(NSInteger, AVAudioConverterInputStatus) { AVAudioConverterInputS
 typedef NS_ENUM(NSInteger, AVAudioConverterOutputStatus) { AVAudioConverterOutputStatus_HaveData = 0, AVAudioConverterOutputStatus_InputRanDry = 1, AVAudioConverterOutputStatus_EndOfStream = 2, AVAudioConverterOutputStatus_Error = 3 };
 typedef AVAudioBuffer *_Nullable (^AVAudioConverterInputBlock)(AVAudioPacketCount inNumberOfPackets, AVAudioConverterInputStatus *outStatus);
 /// Between uncompressed formats, with linear interpolation between sample rates. Compressed formats give nil.
+typedef NS_ENUM(NSInteger, AVAudioConverterPrimeMethod) { AVAudioConverterPrimeMethod_Pre = 0, AVAudioConverterPrimeMethod_Normal = 1, AVAudioConverterPrimeMethod_None = 2 };
+typedef struct { AVAudioFrameCount leadingFrames, trailingFrames; } AVAudioConverterPrimeInfo;
 @interface AVAudioConverter : NSObject
+@property(nonatomic) AVAudioConverterPrimeInfo primeInfo;
+@property(nonatomic, readonly) NSInteger maximumOutputPacketSize;
+@property(nonatomic) AVAudioConverterPrimeMethod primeMethod;
 - (nullable instancetype)initFromFormat:(AVAudioFormat *)fromFormat toFormat:(AVAudioFormat *)toFormat;
 @property(nonatomic, readonly) AVAudioFormat *inputFormat, *outputFormat;
 @property(nonatomic) BOOL downmix;

@@ -57,7 +57,7 @@ UIViewController *SIMStatusBarPage(UIWindow *w, SEL child) {
   UIViewController *c = w.rootViewController;
   if (!c) return nil;
   for (UIViewController *p; (p = Above(c));) c = p;
-  for (UIViewController *n; (n = ((id (*)(id, SEL))[c methodForSelector:child])(c, child)) && n != c;) c = n;
+  for (UIViewController *n; c && (n = ((id (*)(id, SEL))[c methodForSelector:child])(c, child)) && n != c;) c = n;
   return c;
 }
 // Whether other pages are in front than when the app was last asked. This calls none of the app's code.

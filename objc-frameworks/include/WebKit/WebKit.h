@@ -37,7 +37,7 @@ typedef NS_ENUM(NSInteger, WKMediaCaptureState) { WKMediaCaptureStateNone, WKMed
 
 @interface WKContentWorld : NSObject
 @property(class, nonatomic, readonly) WKContentWorld *pageWorld NS_SWIFT_NAME(page);
-@property(class, nonatomic, readonly) WKContentWorld *defaultClientWorld;
+@property(class, nonatomic, readonly) WKContentWorld *defaultClientWorld NS_SWIFT_NAME(defaultClient);
 + (WKContentWorld *)worldWithName:(NSString *)name NS_SWIFT_NAME(world(name:));
 @property(nullable, nonatomic, readonly, copy) NSString *name;
 - (instancetype)init NS_UNAVAILABLE;
@@ -134,6 +134,9 @@ extern NSString *const WKWebsiteDataTypeServiceWorkerRegistrations;
 @interface WKWebsiteDataStore : NSObject
 + (WKWebsiteDataStore *)defaultDataStore;
 + (WKWebsiteDataStore *)nonPersistentDataStore;
+/// The same store each time for the same identifier.
++ (WKWebsiteDataStore *)dataStoreForIdentifier:(NSUUID *)identifier;
+@property(nullable, nonatomic, readonly) NSUUID *identifier;
 @property(nonatomic, readonly, getter=isPersistent) BOOL persistent;
 @property(nonatomic, readonly) WKHTTPCookieStore *httpCookieStore;
 + (NSSet<NSString *> *)allWebsiteDataTypes;
@@ -247,7 +250,8 @@ extern NSString *const WKWebsiteDataTypeServiceWorkerRegistrations;
 - (void)downloadDidFinish:(WKDownload *)download;
 - (void)download:(WKDownload *)download didFailWithError:(NSError *)error resumeData:(nullable NSData *)resumeData;
 @end
-@interface WKDownload : NSObject
+@interface WKDownload : NSObject <NSProgressReporting>
+@property(readonly) NSProgress *progress;
 @property(nullable, nonatomic, readonly) NSURLRequest *originalRequest;
 @property(nullable, nonatomic, readonly, weak) WKWebView *webView;
 @property(nullable, nonatomic, weak) id<WKDownloadDelegate> delegate;
@@ -341,6 +345,8 @@ extern NSString *const WKWebsiteDataTypeServiceWorkerRegistrations;
 @property(nullable, nonatomic, readonly) UIColor *themeColor;
 @property(nonatomic, getter=isInspectable) BOOL inspectable;
 @property(nonatomic, getter=isFindInteractionEnabled) BOOL findInteractionEnabled;
+/// Always nil: no page is shown, so there is nothing to search.
+@property(nullable, nonatomic, readonly) UIFindInteraction *findInteraction;
 + (BOOL)handlesURLScheme:(NSString *)urlScheme;
 @end
 NS_ASSUME_NONNULL_END

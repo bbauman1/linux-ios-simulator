@@ -16,8 +16,6 @@
 - (id)copyWithZone:(NSZone *)z { UIDragPreviewParameters *p = [UIDragPreviewParameters new]; p.visiblePath = self.visiblePath; p.shadowPath = self.shadowPath; p.backgroundColor = self.backgroundColor; return p; }
 @end
 @implementation UIDragPreviewTarget
-- (instancetype)initWithContainer:(UIView *)v center:(CGPoint)c { return [self initWithContainer:v center:c transform:CGAffineTransformIdentity]; }
-- (instancetype)initWithContainer:(UIView *)v center:(CGPoint)c transform:(CGAffineTransform)t { if ((self = [super initWithContainer:v center:c])) _transform = t; return self; }
 @end
 @implementation UIDragPreview
 - (instancetype)initWithView:(UIView *)v { return [self initWithView:v parameters:[UIDragPreviewParameters new]]; }

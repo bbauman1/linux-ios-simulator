@@ -206,6 +206,8 @@ BOOL SIMAppIsRightToLeft(void) {
 @end
 @implementation UISceneConnectionOptions
 - (NSSet *)URLContexts { return [NSSet set]; }
+- (NSSet *)userActivities { return [NSSet set]; }
+- (UIApplicationShortcutItem *)shortcutItem { return nil; }
 @end
 static NSArray<NSDictionary *> *SceneEntries(UISceneSessionRole role) {
   NSDictionary *m = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIApplicationSceneManifest"];

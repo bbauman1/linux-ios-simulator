@@ -1,0 +1,5 @@
+// The status bar is shared with UIKit.
+module SimStatusBar {
+  header "../../../contracts/simstatusbar.h"
+  export *
+}
