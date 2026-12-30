@@ -174,7 +174,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   prints where they lead unless the app sets its own `openURL`. How high the background of a text run is follows the line, which is a guess.
 - The curves and color blending of `MeshGradient` follow Apple's description, but have not been compared with iOS.
 - Lists are not UIKit tables, so packages that look for a `UITableView` behind them, such as Introspect, find nothing.
-- Pop-up menus are drawn on a flat color, without the blur of what is behind them. Text in a gradient uses its first color.
+- Text in a gradient uses its first color.
 - Named colors are read only from a compiled `Assets.simassets`, not from an `.xcassets` folder. This has not been run with a
   real compiled catalog yet.
 
