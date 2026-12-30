@@ -385,7 +385,7 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
 - (void)setDoubleSided:(BOOL)d { sr_layer_set_number(_sr, SR_DOUBLE_SIDED, d); }
 - (CGSize)shadowOffset { double v[2] = {0}; sr_layer_get(_sr, SR_SHADOW_OFFSET, v, 2); return CGSizeMake(v[0], v[1]); }
 - (void)setShadowOffset:(CGSize)s { double v[2] = {s.width, s.height}; [self simSet:SR_SHADOW_OFFSET values:v count:2]; }
-- (void)setMask:(CALayer *)m { _mask = m; sr_layer_set_mask(_sr, m ? m->_sr : NULL); }
+- (void)setMask:(CALayer *)m { _mask = m; SIMLayoutStamp++; sr_layer_set_mask(_sr, m ? m->_sr : NULL); }
 - (void)setName:(NSString *)n { _name = [n copy]; sr_layer_set_name(_sr, n.UTF8String); }
 
 #pragma mark Tree
@@ -533,6 +533,7 @@ NSUInteger SIMLayoutStamp;
   // A layout pass may dirty its own layer again; bound that so a bug can't hang.
   for (int i = 0; _needsLayout && i < 100; i++) { _needsLayout = NO; _isLayingOut = YES; [self layoutSublayers]; _isLayingOut = NO; }
   for (CALayer *l in [_subs copy]) [l simLayoutTree];
+  [_mask simLayoutTree];  // outside the tree, but laid out and drawn with it
 }
 - (void)setNeedsDisplay { _needsDisplay = YES; }
 - (BOOL)needsDisplay { return _needsDisplay; }
@@ -541,6 +542,7 @@ NSUInteger SIMLayoutStamp;
   _shown = YES;
   [self displayIfNeeded];
   for (CALayer *l in [_subs copy]) [l simDisplayTree];
+  [_mask simDisplayTree];
 }
 - (void)display {
   id<CALayerDelegate> d = self.delegate;

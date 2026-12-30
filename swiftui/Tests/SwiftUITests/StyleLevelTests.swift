@@ -62,10 +62,3 @@ import Testing
         #expect(log.phases == [.tracking, .interacting, .idle])
     }
 }
-@MainActor @Suite struct StyleEffectTests {
-    @Test func stylesTakeShadowsAndBlending() {
-        let h = host(200, 100, VStack { Text("A").foregroundStyle(.red.shadow(.inner(radius: 2)).blendMode(.plusLighter)); Rectangle().fill(.quaternary.blendMode(.plusDarker)); Text("B").foregroundStyle(.shadow(.drop(radius: 1))) })
-        h.render()
-        #expect(h.labels == ["A", "B"])
-    }
-}

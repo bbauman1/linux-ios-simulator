@@ -559,7 +559,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
 
 @interface UIImageView () <SIMFrameClient>
 @end
-@implementation UIImageView { UIImage *_frame; NSTimeInterval _since; BOOL _running, _registered; }
+@implementation UIImageView { UIImage *_frame; NSTimeInterval _since; BOOL _running, _registered, _tinted; }
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) self.userInteractionEnabled = NO; return self; }
 - (instancetype)initWithImage:(UIImage *)i { return [self initWithImage:i highlightedImage:nil]; }
 - (instancetype)initWithImage:(UIImage *)i highlightedImage:(UIImage *)h {
@@ -604,7 +604,11 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   sr_layer_set_number(s, SR_CONTENTS_GRAVITY, m < UIViewContentModeRedraw ? (int)m : m == UIViewContentModeRedraw ? 0 : (int)m - 1);
   BOOL template = i.renderingMode == UIImageRenderingModeAlwaysTemplate || (i.symbolImage && i.renderingMode == UIImageRenderingModeAutomatic);
   UIColor *tint = template ? (i.simTint ?: self.tintColor) : i.simTint;
-  [l simSet:SR_CONTENTS_TINT color:[tint resolvedColorWithTraitCollection:t].CGColor];
+  // White, times the tint: apps read and animate the tint of a picture as the layer's `contentsMultiplyColor`.
+  if (tint) [l setValue:(id)[tint resolvedColorWithTraitCollection:t].CGColor forKey:@"contentsMultiplyColor"];
+  else if (_tinted) [l setValue:nil forKey:@"contentsMultiplyColor"];
+  _tinted = tint != nil;
+  sr_layer_set_color(s, SR_CONTENTS_TINT, tint ? (SrColor){1, 1, 1, 1} : (SrColor){0, 0, 0, 0});
   double center[4] = {0, 0, 1, 1};
   UIEdgeInsets c = i.capInsets;
   CGSize z = i ? i.size : CGSizeZero;

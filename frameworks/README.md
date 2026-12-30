@@ -189,7 +189,7 @@ for another compiler.
 - **Devices nearby.** All apps of one user on a machine are near each other. `SIM_NEARBY=<folder>` makes a group of its own, and
   `SIM_NEARBY=none` finds nobody.
 - **Settings for the services.** `SIMULATOR_STOREKIT_CONFIG` names the `.storekit` file, and `SIM_STOREKIT_PURCHASE=cancel|pending|fail`
-  changes how a purchase ends. `SIM_NOTIFICATIONS=deny` refuses permission. `SIM_BIOMETRY=face|touch|none|unenrolled` and
+  changes how a purchase ends. The first request for notifications asks the user, as on iOS; `SIM_NOTIFICATIONS=allow` or `deny` answers it without a question. `SIM_BIOMETRY=face|touch|none|unenrolled` and
   `SIM_AUTHENTICATION=succeed|fail|cancel|fallback` answer `LAContext`.
 - **Contacts** live in a vCard file in the app's home folder. `SIMULATOR_CONTACTS` names a `.vcf` file to start with; otherwise there
   are none. `SIM_CONTACTS=deny|limited` changes the answer to the question for access.

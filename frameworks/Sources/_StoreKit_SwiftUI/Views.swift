@@ -1,6 +1,7 @@
 import Foundation
 @_exported import StoreKit
-@_exported import SwiftUI
+// Not exported, or `StoreKit.Transaction` could also mean SwiftUI's.
+import SwiftUI
 
 // Views that sell the products of the .storekit file. They look plain: Apple's have no public measures.
 

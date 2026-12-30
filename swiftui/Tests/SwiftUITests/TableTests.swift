@@ -17,6 +17,10 @@ private struct Fruit: Identifiable { let id: Int, name: String, weight: Double }
             }
         }
     }
+    @Test func columnsNeedNoOrder() {
+        let h = phone(Table([Fruit(id: 1, name: "Pear", weight: 3)], selection: .constant(Int?.none)) { TableColumn("Name") { fruit in HStack { Text(fruit.name) } } })
+        #expect(h.labels.contains("Pear"))
+    }
     @Test func aPhoneShowsTheFirstColumn() {
         let h = phone(Page().environment(\.horizontalSizeClass, .compact))
         #expect(h.labels.contains("Pear") && h.labels.contains("Fruit") && !h.labels.contains("3 kg") && !h.labels.contains("Weight"))

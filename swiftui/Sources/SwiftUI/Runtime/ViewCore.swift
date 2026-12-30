@@ -39,6 +39,7 @@ public struct TupleView<T>: View, PrimitiveView {
 }
 
 final class TupleNode<T>: Node {
+    override var isList: Bool { true }
     private var nodes: [Node] = []
     override var children: [Node] { nodes }
     override func update(_ view: any View, _ env: EnvironmentValues) {
@@ -57,6 +58,7 @@ extension Optional: PrimitiveView where Wrapped: View {
     func makeNode(_ context: NodeContext) -> Node { OptionalNode<Wrapped>(context) }
 }
 final class OptionalNode<Wrapped: View>: Node {
+    override var isExchangeable: Bool { true }
     private var child: Node?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
@@ -77,6 +79,7 @@ public struct _ConditionalContent<TrueContent: View, FalseContent: View>: View, 
     func makeNode(_ context: NodeContext) -> Node { ConditionalNode<TrueContent, FalseContent>(context) }
 }
 final class ConditionalNode<A: View, B: View>: Node {
+    override var isExchangeable: Bool { true }
     private var child: Node?
     private var isFirst = true
     override var children: [Node] { child.map { [$0] } ?? [] }

@@ -65,5 +65,7 @@ typedef NS_ENUM(NSUInteger, UISystemAnimation) { UISystemAnimationDelete };
 /// Kept: only fingers are sent here.
 @property(nonatomic, copy) NSArray<NSNumber *> *allowedPressTypes;
 @property(nonatomic) BOOL requiresExclusiveTouchType;
+/// Which UITouchTypes it hears of; at first all.
+@property(nonatomic, copy) NSArray<NSNumber *> *allowedTouchTypes;
 @end
 NS_ASSUME_NONNULL_END

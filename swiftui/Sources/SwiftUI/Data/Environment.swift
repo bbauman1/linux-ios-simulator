@@ -260,7 +260,7 @@ extension View {
     nonisolated public func tint<S: ShapeStyle>(_ tint: S) -> some View { environment(\.tint, AnyShapeStyle(tint)) }
     nonisolated public func tint(_ tint: Color?) -> some View { environment(\.tint, tint.map { AnyShapeStyle($0) }) }
     nonisolated public func colorScheme(_ colorScheme: ColorScheme) -> some View { environment(\.colorScheme, colorScheme) }
-    nonisolated public func accentColor(_ color: Color?) -> some View { tint(color) }
+    nonisolated public func accentColor(_ color: Color?) -> some View { environment(\.tint, color.map { var style = AnyShapeStyle($0); style.isAccent = true; return style }) }
     nonisolated public func dynamicTypeSize(_ size: DynamicTypeSize) -> some View { environment(\.dynamicTypeSize, size) }
     /// Keeps the text size within a range.
     nonisolated public func dynamicTypeSize<T: RangeExpression>(_ range: T) -> some View where T.Bound == DynamicTypeSize {

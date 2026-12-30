@@ -9,9 +9,30 @@
 - (BOOL)isEqual:(id)o { return [o isKindOfClass:[UIBlurEffect class]] && ((UIBlurEffect *)o)->_style == _style; }
 - (NSUInteger)hash { return (NSUInteger)_style; }
 @end
-@implementation UIVibrancyEffect
-+ (UIVibrancyEffect *)effectForBlurEffect:(UIBlurEffect *)b { return [self new]; }
-+ (UIVibrancyEffect *)effectForBlurEffect:(UIBlurEffect *)b style:(UIVibrancyEffectStyle)s { return [self new]; }
+// The styles that are light or dark whatever is around them.
+static UITraitCollection *TraitsOf(UIBlurEffect *b, UITraitCollection *t) {
+  UIBlurEffectStyle s = b->_style;
+  BOOL light = s == UIBlurEffectStyleExtraLight || s == UIBlurEffectStyleLight || (s >= UIBlurEffectStyleSystemUltraThinMaterialLight && s <= UIBlurEffectStyleSystemChromeMaterialLight);
+  BOOL dark = s == UIBlurEffectStyleDark || s >= UIBlurEffectStyleSystemUltraThinMaterialDark;
+  return light || dark ? [UITraitCollection simStyle:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight elevated:NO] : t;
+}
+@implementation UIVibrancyEffect { @package UIBlurEffect *_blur; UIVibrancyEffectStyle _style; }
++ (UIVibrancyEffect *)effectForBlurEffect:(UIBlurEffect *)b { return [self effectForBlurEffect:b style:UIVibrancyEffectStyleLabel]; }
++ (UIVibrancyEffect *)effectForBlurEffect:(UIBlurEffect *)b style:(UIVibrancyEffectStyle)s { UIVibrancyEffect *e = [self new]; e->_blur = b; e->_style = s; return e; }
+- (UIColor *)simColorIn:(UITraitCollection *)t {
+  UIColor *c = nil;
+  switch (_style) {
+    case UIVibrancyEffectStyleSecondaryLabel: c = UIColor.secondaryLabelColor; break;
+    case UIVibrancyEffectStyleTertiaryLabel: c = UIColor.tertiaryLabelColor; break;
+    case UIVibrancyEffectStyleQuaternaryLabel: c = UIColor.quaternaryLabelColor; break;
+    case UIVibrancyEffectStyleFill: c = UIColor.systemFillColor; break;
+    case UIVibrancyEffectStyleSecondaryFill: c = UIColor.secondarySystemFillColor; break;
+    case UIVibrancyEffectStyleTertiaryFill: c = UIColor.tertiarySystemFillColor; break;
+    case UIVibrancyEffectStyleSeparator: c = UIColor.separatorColor; break;
+    default: c = UIColor.labelColor;
+  }
+  return [c resolvedColorWithTraitCollection:_blur ? TraitsOf(_blur, t) : t];
+}
 @end
 @implementation UIGlassEffect { @package UIGlassEffectStyle _style; }
 + (UIGlassEffect *)effectWithStyle:(UIGlassEffectStyle)s { UIGlassEffect *e = [self new]; e->_style = s; return e; }
@@ -49,43 +70,113 @@ void SIMBlendOnGlass(UIView *v, BOOL on, BOOL fill) {
 - (void)layoutSubviews { [super layoutSubviews]; if (_kind != SR_GLASS_FROSTED || _radius >= 0) self.layer.cornerRadius = _radius >= 0 ? _radius : MIN(self.bounds.size.width, self.bounds.size.height) / 2; }
 @end
 
-@implementation UICornerRadius
-+ (instancetype)fixedRadius:(CGFloat)r { UICornerRadius *c = [self new]; c->_simRadius = r; return c; }
-+ (instancetype)containerConcentricRadius { return [self fixedRadius:0]; }
-+ (instancetype)containerConcentricRadiusWithMinimum:(CGFloat)m { return [self fixedRadius:m]; }
+@implementation UICornerRadius { @package CGFloat _least; BOOL _concentric; }
++ (instancetype)fixedRadius:(CGFloat)r { UICornerRadius *c = [self new]; c->_least = r; return c; }
++ (instancetype)containerConcentricRadius { return [self containerConcentricRadiusWithMinimum:0]; }
++ (instancetype)containerConcentricRadiusWithMinimum:(CGFloat)m { UICornerRadius *c = [self fixedRadius:m]; c->_concentric = YES; return c; }
+- (BOOL)isEqual:(UICornerRadius *)o { return [o isKindOfClass:[UICornerRadius class]] && o->_least == _least && o->_concentric == _concentric; }
+- (NSUInteger)hash { return (NSUInteger)_least * 2 + _concentric; }
 @end
-@implementation UICornerConfiguration { @package BOOL _capsule; CGFloat _most; UICornerRadius *_all; }
+@implementation UICornerConfiguration { @package BOOL _capsule; CGFloat _most; UICornerRadius *_four[4]; }
 + (instancetype)capsuleConfiguration { return [self capsuleConfigurationWithMaximumRadius:CGFLOAT_MAX]; }
 + (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)m { UICornerConfiguration *c = [self new]; c->_capsule = YES; c->_most = m; return c; }
-+ (instancetype)configurationWithUniformRadius:(UICornerRadius *)r { UICornerConfiguration *c = [self new]; c->_all = r; return c; }
++ (instancetype)configurationWithUniformRadius:(UICornerRadius *)r { return [self configurationWithTopLeftRadius:r topRightRadius:r bottomLeftRadius:r bottomRightRadius:r]; }
++ (instancetype)configurationWithTopLeftRadius:(UICornerRadius *)a topRightRadius:(UICornerRadius *)b bottomLeftRadius:(UICornerRadius *)c bottomRightRadius:(UICornerRadius *)d {
+  UICornerConfiguration *k = [self new];
+  k->_four[0] = a; k->_four[1] = b; k->_four[2] = c; k->_four[3] = d;
+  return k;
+}
 - (id)copyWithZone:(NSZone *)z { return self; }
-- (CGFloat)simRadiusFor:(CGSize)s { CGFloat half = MIN(s.width, s.height) / 2; return _capsule ? MIN(half, _most) : MIN(half, _all.simRadius); }
+- (BOOL)isEqual:(UICornerConfiguration *)o {
+  if (![o isKindOfClass:[UICornerConfiguration class]] || o->_capsule != _capsule || o->_most != _most) return NO;
+  for (int i = 0; i < 4; i++) if (o->_four[i] != _four[i] && ![o->_four[i] isEqual:_four[i]]) return NO;
+  return YES;
+}
+- (NSUInteger)hash { return _capsule + 2 * _four[0].hash; }
 @end
-@implementation UIView (UICornerConfiguration)
 static char kCorners;
-- (UICornerConfiguration *)cornerConfiguration { return objc_getAssociatedObject(self, &kCorners); }
-- (void)setCornerConfiguration:(UICornerConfiguration *)c { objc_setAssociatedObject(self, &kCorners, c, OBJC_ASSOCIATION_RETAIN_NONATOMIC); [self setNeedsLayout]; }
+static BOOL gCorners;  // Whether any view has a configuration: a layout should cost nothing without one.
+static const CACornerMask kMasks[4] = {kCALayerMinXMinYCorner, kCALayerMaxXMinYCorner, kCALayerMinXMaxYCorner, kCALayerMaxXMaxYCorner};
+// Corners in the order of `kMasks`.
+static CGFloat RadiusOf(UIView *v, int corner) {
+  UICornerConfiguration *c = objc_getAssociatedObject(v, &kCorners);
+  CGSize s = v.bounds.size;
+  CGFloat half = MIN(s.width, s.height) / 2;
+  if (!c) return v.layer.maskedCorners & kMasks[corner] ? MIN(half, v.layer.cornerRadius) : 0;
+  if (c->_capsule) return MIN(half, c->_most);
+  UICornerRadius *r = c->_four[corner];
+  if (!r) return 0;
+  CGFloat radius = r->_least;
+  if (r->_concentric) {
+    UIView *around = v.superview;
+    while (around && !objc_getAssociatedObject(around, &kCorners) && !(around.layer.cornerRadius > 0) && ![around isKindOfClass:[UIWindow class]]) around = around.superview;
+    if (around) {
+      CGSize outer = around.bounds.size;
+      CGFloat its = RadiusOf(around, corner);
+      // The corners of the display itself, for views near the edge of the screen.
+      if (its == 0 && [around isKindOfClass:[UIWindow class]] && SIMScreenSafeArea().bottom > 0 && CGSizeEqualToSize(outer, UIScreen.mainScreen.bounds.size)) its = SIMSystemVersion() >= 27 ? 62 : 55;
+      CGRect f = [v convertRect:v.bounds toView:around];
+      CGFloat x = corner & 1 ? outer.width - CGRectGetMaxX(f) : f.origin.x, y = corner & 2 ? outer.height - CGRectGetMaxY(f) : f.origin.y;
+      radius = MAX(radius, its - MAX(0, MAX(x, y)));
+    }
+  }
+  return MIN(half, radius);
+}
+void SIMRoundCorners(UIView *v) {
+  if (!gCorners || !objc_getAssociatedObject(v, &kCorners)) return;
+  CGFloat most = 0;
+  CACornerMask m = 0;
+  for (int i = 0; i < 4; i++) { CGFloat r = RadiusOf(v, i); if (r > 0) m |= kMasks[i]; most = MAX(most, r); }
+  v.layer.cornerRadius = most;
+  v.layer.maskedCorners = most > 0 ? m : 15;
+}
+void SIMMovedCorners(UIView *v) { if (gCorners && objc_getAssociatedObject(v, &kCorners)) [v setNeedsLayout]; }
+@implementation UIView (UICornerConfiguration)
+- (UICornerConfiguration *)cornerConfiguration { return objc_getAssociatedObject(self, &kCorners) ?: [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:0]]; }
+- (void)setCornerConfiguration:(UICornerConfiguration *)c {
+  if (!c && objc_getAssociatedObject(self, &kCorners)) { self.layer.cornerRadius = 0; self.layer.maskedCorners = 15; }
+  gCorners |= c != nil;
+  objc_setAssociatedObject(self, &kCorners, c, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  [self setNeedsLayout];
+}
+- (CGFloat)effectiveRadiusForCorner:(UIRectCorner)corner {
+  CGFloat r = CGFLOAT_MAX;
+  for (int i = 0; i < 4; i++) if (corner & (1u << i)) r = MIN(r, RadiusOf(self, i));
+  return r == CGFLOAT_MAX ? 0 : r;
+}
 @end
 
+@interface UIVisualEffectBackdropView : UIView @end
+@implementation UIVisualEffectBackdropView
++ (Class)layerClass { return CABackdropLayer.class; }
+@end
 @implementation UIVisualEffectView { UIView *_back; BOOL _capsule; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initSim:nil frame:f]; }
 - (instancetype)initWithEffect:(UIVisualEffect *)e { return [self initSim:e frame:CGRectZero]; }
 - (instancetype)initSim:(UIVisualEffect *)e frame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     // The effect sits on a view of its own, so that the content is always above it.
-    _back = [[UIView alloc] initWithFrame:self.bounds];
+    _back = [[UIVisualEffectBackdropView alloc] initWithFrame:self.bounds];
     _back.userInteractionEnabled = NO;
     _contentView = [[UIView alloc] initWithFrame:self.bounds];
     _contentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     [self addSubview:_back];
     [self addSubview:_contentView];
     _effect = [e copy];
+    if (e) [self simOffer];
     [self simEffect];
   }
   return self;
 }
-- (void)setEffect:(UIVisualEffect *)e { _effect = [e copy]; [self simEffect]; [self setNeedsLayout]; }
+- (void)setEffect:(UIVisualEffect *)e { _effect = [e copy]; [self simOffer]; [self simEffect]; [self setNeedsLayout]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simEffect]; }
+// A blur's parts can be read from its layer, and an app can keep just some of them.
+- (void)simOffer {
+  CABackdropLayer *l = (CABackdropLayer *)_back.layer;
+  if (l.simOwnFilters) l.filters = nil;
+  if ([_effect isKindOfClass:[UIBlurEffect class]]) [l simOfferFilters];
+  else [l simKeepFilters:nil];
+}
 - (void)simEffect {
   BOOL glass = [_effect isKindOfClass:[UIGlassEffect class]], blur = [_effect isKindOfClass:[UIBlurEffect class]];
   UIGlassEffect *g = glass ? (UIGlassEffect *)_effect : nil;
@@ -98,11 +189,18 @@ static char kCorners;
     if (s >= UIBlurEffectStyleSystemUltraThinMaterial) kind = kinds[(s - UIBlurEffectStyleSystemUltraThinMaterial) % 5];
     // The styles from before iOS 13 are not measured. They look roughly like these.
     else kind = s == UIBlurEffectStyleExtraLight || s == UIBlurEffectStyleProminent ? SR_MATERIAL_THICK : SR_MATERIAL_REGULAR;
-    BOOL light = s == UIBlurEffectStyleExtraLight || s == UIBlurEffectStyleLight || (s >= UIBlurEffectStyleSystemUltraThinMaterialLight && s <= UIBlurEffectStyleSystemChromeMaterialLight);
-    BOOL dark = s == UIBlurEffectStyleDark || s >= UIBlurEffectStyleSystemUltraThinMaterialDark;
-    if (light || dark) t = [UITraitCollection simStyle:dark ? UIUserInterfaceStyleDark : UIUserInterfaceStyleLight elevated:NO];
+    t = TraitsOf((UIBlurEffect *)_effect, t);
   }
-  SIMSetMaterial(_back.layer, kind, t, blur);
+  SIMSetMaterial(_back.layer, kind, t, blur && !((CABackdropLayer *)_back.layer).simOwnFilters);
+  // Vibrancy keeps only the shape of the content and gives it a colour of its own.
+  double m[20] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0};
+  if ([_effect isKindOfClass:[UIVibrancyEffect class]]) {
+    CGFloat c[4];
+    [[(UIVibrancyEffect *)_effect simColorIn:t] getRed:&c[0] green:&c[1] blue:&c[2] alpha:&c[3]];
+    m[0] = m[6] = m[12] = 0;
+    m[4] = c[0]; m[9] = c[1]; m[14] = c[2]; m[18] = c[3];
+  }
+  [_contentView.layer simSet:SR_COLOR_MATRIX values:m count:20];
   BOOL container = [_effect isKindOfClass:[UIGlassContainerEffect class]];
   // Zero would mean no container.
   [_contentView.layer simSet:SR_GLASS_SPACING number:container ? MAX(((UIGlassContainerEffect *)_effect).spacing, 0.01) : 0];
@@ -111,7 +209,6 @@ static char kCorners;
   [super layoutSubviews];
   CGRect b = self.bounds;
   _back.frame = b;
-  if (self.cornerConfiguration) self.layer.cornerRadius = [self.cornerConfiguration simRadiusFor:b.size];
   CALayer *l = self.layer, *k = _back.layer;
   BOOL glass = [_effect isKindOfClass:[UIGlassEffect class]];
   k.cornerRadius = l.cornerRadius > 0 || !glass ? l.cornerRadius : MIN(b.size.width, b.size.height) / 2;

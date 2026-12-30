@@ -202,6 +202,8 @@ public struct GeometryReader<Content: View>: View, PrimitiveView {
 }
 /// Builds its content during layout, once the size is known.
 final class GeometryNode<Content: View>: EvaluatingNode {
+    override var isExchangeable: Bool { true }
+    override var isContainer: Bool { true }
     private var child: Node?
     private var proxy: GeometryProxy?
     override var children: [Node] { child.map { [$0] } ?? [] }

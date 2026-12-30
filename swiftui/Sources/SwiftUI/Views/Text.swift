@@ -146,6 +146,11 @@ public struct Text: View, Equatable, Sendable {
         }
         return formatter.string(from: date)
     }
+    /// Shadows and blend modes work for a text as a whole, not for parts of it.
+    fileprivate func effects(_ env: EnvironmentValues) -> StyleEffects {
+        for case .color(let value) in modifiers { if let style = value.style { return style.effects(in: env) } }
+        return ForegroundStyle().effects(in: env)
+    }
     func resolve(in env: EnvironmentValues) -> ResolvedText {
         let runs = runs(env, outer: env.textModifiers).filter { !$0.string.isEmpty && ($0.string != "\u{FFFC}" || $0.image != nil) }, emptyFont = (env.font ?? .body).resolve(in: env)
         let largest = runs.map(\.font).max { $0.size < $1.size } ?? emptyFont
@@ -196,7 +201,7 @@ extension Text: PrimitiveView {
                 transition.update(kind)
                 item.split = { [unowned host = node.host] in transition.split($0, kind, in: $1, host) }
             }
-            return item
+            return (view as! Text).effects(env).applied(to: item, node)
         }
     }
 }

@@ -23,6 +23,8 @@ frameworks=(); [ -z "${SIMFRAMEWORKS_DIR:-}" ] || frameworks=(-I "$SIMFRAMEWORKS
 module Combine & a=$!
 module DeveloperToolsSupport & b=$!
 wait $a; wait $b
+# Only names, so it has no library
+swiftc -emit-module -module-name _CombineNames -emit-module-path "$out/_CombineNames.swiftmodule" -swift-version 5 -parse-as-library -I "$out" _CombineNames/*.swift
 module SwiftUI "${frameworks[@]}"
 if [ "${SIMRENDER_DIR:-}" ] && [ "${SIMSYMBOLS_DIR:-}" ]; then
   clang -c -fPIC HostAutostart/autostart.c -I HostAutostart/include -o "$out/autostart.o"

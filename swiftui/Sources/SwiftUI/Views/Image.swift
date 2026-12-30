@@ -83,6 +83,7 @@ extension Image {
     }
 }
 extension Image: PrimitiveView {
+    private var isTinted: Bool { if case .system = source { renderingMode != .original } else { renderingMode == .template } }
     func makeNode(_ context: NodeContext) -> Node {
         LeafNode(context) { node, view in
             let image = view as! Image, env = node.env
@@ -124,7 +125,7 @@ extension Image: PrimitiveView {
                                    content: { [placeholder = env.placeholder] bounds in placeholder.map { .shape(Path(roundedRect: bounds, cornerRadius: 3), $0, ShapeDrawing()) } ?? content }, baseline: baseline, reach: reach)
             if env.placeholder != nil { item.opacity = placeholderOpacity }
             item.traits.isImage = true
-            return item
+            return image.isTinted ? ForegroundStyle().effects(in: env).applied(to: item, node) : item
         }
     }
 }
