@@ -21,7 +21,7 @@ import notify
     let heard = DispatchSemaphore(value: 0); notify_register_dispatch("org.test", &two, .global()) { _ in heard.signal() }
     notify_post("org.test"); same(heard.wait(timeout: .now() + 2), .success, "heard"); notify_check(one, &news); same(news, 1, "something new")
     notify_set_state(one, 42); notify_get_state(two, &state); same(state, 42, "one number for a name")
-    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(rawValue: "org.test" as NSString), nil, nil, true); same(heard.wait(timeout: .now() + 2), .success, "from Core Foundation")
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(rawValue: "org.test" as NSString), nil, nil, true); try? await Task.sleep(nanoseconds: 50_000_000); same(heard.wait(timeout: .now() + 2), .success, "from Core Foundation"); same(heard.wait(timeout: .now() + 0.1), .timedOut, "each once")
     notify_suspend(two); notify_post("org.test"); same(heard.wait(timeout: .now() + 0.1), .timedOut, "paused"); notify_resume(two); same(heard.wait(timeout: .now() + 2), .success, "told later")
     notify_cancel(two); notify_post("org.test"); same(heard.wait(timeout: .now() + 0.1), .timedOut, "cancelled"); same(notify_is_valid_token(two), false, "gone"); same(notify_cancel(two), UInt32(NOTIFY_STATUS_INVALID_TOKEN), "only once")
     var file: Int32 = 0, three: Int32 = 0; notify_register_file_descriptor("org.file", &file, 0, &three); notify_post("org.file"); var word: Int32 = 0; read(file, &word, 4); same(Int32(bigEndian: word), three, "in a file")

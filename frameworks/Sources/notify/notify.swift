@@ -25,7 +25,7 @@ private final class Center: @unchecked Sendable {
   }
   static let shared = Center()
   private let lock = NSLock()
-  private var tokens: [Int32: Token] = [:], states: [String: UInt64] = [:], last: Int32 = 0, heard: Set<String> = []
+  private var tokens: [Int32: Token] = [:], states: [String: UInt64] = [:], last: Int32 = 0, listened: Set<String> = [], own: [String: Int] = [:]
 
   func add(_ name: UnsafePointer<CChar>?, _ out: UnsafeMutablePointer<Int32>?, _ tell: (@Sendable (Int32) -> Void)?) -> UInt32 {
     guard let name, let out else { return UInt32(NOTIFY_STATUS_NULL_INPUT) }
@@ -33,12 +33,22 @@ private final class Center: @unchecked Sendable {
   }
   private func add(_ name: String, _ out: UnsafeMutablePointer<Int32>, _ tell: (@Sendable (Int32) -> Void)?) -> UInt32 {
     guard !name.isEmpty else { return UInt32(NOTIFY_STATUS_INVALID_NAME) }
-    let isNew = lock.withLock { last += 1; tokens[last] = Token(name, tell); out.pointee = last; return heard.insert(name).inserted }
+    let isNew = lock.withLock { last += 1; tokens[last] = Token(name, tell); out.pointee = last; return listened.insert(name).inserted }
     // One listener for each name hears what this module and Core Foundation post.
-    if isNew { CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, name, _, _ in if let name { Center.shared.posted(name.rawValue as String) } }, name as NSString, nil, .deliverImmediately) }
+    if isNew { CFNotificationCenterAddObserver(CFNotificationCenterGetDarwinNotifyCenter(), nil, { _, _, name, _, _ in if let name { Center.shared.heard(name.rawValue as String) } }, name as NSString, nil, .deliverImmediately) }
     return 0
   }
-  func posted(_ name: String) {
+  /// Core Foundation's center tells its observers on the main run loop; what this module posted itself has been passed on by then.
+  private func heard(_ name: String) {
+    let isOwn = lock.withLock { () -> Bool in guard let count = own[name], count > 0 else { return false }; own[name] = count - 1; return true }
+    if !isOwn { posted(name) }
+  }
+  func post(_ name: String) {
+    lock.withLock { if listened.contains(name) { own[name, default: 0] += 1 } }
+    CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(rawValue: name as NSString), nil, nil, true)
+    posted(name)
+  }
+  private func posted(_ name: String) {
     let calls = lock.withLock { tokens.compactMap { id, token -> (Int32, @Sendable (Int32) -> Void)? in
       guard token.name == name else { return nil }
       if token.pauses > 0 { token.missed = true; return nil }
@@ -60,8 +70,7 @@ private final class Center: @unchecked Sendable {
 
 @discardableResult public func notify_post(_ name: UnsafePointer<CChar>!) -> UInt32 {
   guard let name else { return UInt32(NOTIFY_STATUS_NULL_INPUT) }
-  CFNotificationCenterPostNotification(CFNotificationCenterGetDarwinNotifyCenter(), CFNotificationName(rawValue: String(cString: name) as NSString), nil, nil, true)
-  return 0
+  Center.shared.post(String(cString: name)); return 0
 }
 @discardableResult public func notify_register_check(_ name: UnsafePointer<CChar>!, _ token: UnsafeMutablePointer<Int32>!) -> UInt32 { Center.shared.add(name, token, nil) }
 @discardableResult public func notify_register_dispatch(_ name: UnsafePointer<CChar>!, _ token: UnsafeMutablePointer<Int32>!, _ queue: DispatchQueue!, _ handler: notify_handler_t!) -> UInt32 {

@@ -3,11 +3,16 @@
 set -uo pipefail
 build=$(realpath "$1"); shift; cd "$(dirname "$0")/.."; work=$(mktemp -d); trap 'rm -r "$work"' EXIT
 export build work lib=$build/lib gnustep=${GNUSTEP:-/opt/openswift/gnustep}
+sim=$(realpath "$build/../..")  # in tapsim setup's folder, everything that a program needs is next to it
+if [ -d "$sim/render/lib" ]; then
+  gnustep=${GNUSTEP:-$sim/gnustep}; export SIMSYMBOLS_DIR=$sim/symbols SWIFTUI_HOST=$sim/modules/swiftui/libSimRenderHost.so SIMRENDER_FONT_PATH=/usr/share/fonts:$sim/build/rendering/fonts
+  export LD_LIBRARY_PATH=$sim/foundation:$sim/render/lib:$sim/symbols/lib:$gnustep/lib
+fi
 one() {
   local file=$PWD/Tests/OnUIKit/$1.swift dir=$work/$1; mkdir -p "$dir/home"
   "$build/simrewrite" --selectors "$build/selectors.json" --module Tests --output "$dir" "$file" || return 1
   [ ! -f "$dir$file" ] || file=$dir$file
-  swiftc -swift-version 5 -parse-as-library -suppress-warnings -enable-experimental-feature SymbolLinkageMarkers -module-name Tests -I "$lib" -L "$lib" -plugin-path "$lib/plugins" -Xlinker -rpath -Xlinker "$lib" \
+  swiftc -swift-version 5 -parse-as-library -suppress-warnings -enable-experimental-feature SymbolLinkageMarkers -Xfrontend -enable-cross-import-overlays -module-name Tests -I "$lib" -L "$lib" -plugin-path "$lib/plugins" -Xlinker -rpath -Xlinker "$lib" \
     -Xlinker -rpath-link -Xlinker "$gnustep/lib" -Xlinker -rpath -Xlinker "$gnustep/lib" Tests/Support/Check.swift "$file" -o "$dir/test" || return 1
   [ "$1" != SpriteKitTests ] || python3 Tests/OnUIKit/make-scene.py "$dir/Small.sks" || return 1
   [ "$1" != SceneKitTests ] || python3 Tests/OnUIKit/make-3d-scene.py "$dir/Small.scn" || return 1

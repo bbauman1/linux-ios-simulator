@@ -156,7 +156,7 @@ public struct WidgetLocation: Hashable, Sendable {
 public struct LevelOfDetail: Hashable, Sendable { let name: String; public static let `default` = Self(name: "default"), simplified = Self(name: "simplified") }
 public enum ActivityFamily: Hashable, Sendable { case small, medium }
 
-private struct FamilyKey: EnvironmentKey { static var defaultValue: WidgetFamily { .systemSmall } }
+private struct FamilyKey: EnvironmentKey { static var defaultValue: WidgetFamily { .systemMedium } }
 private struct RenderingKey: EnvironmentKey { static var defaultValue: WidgetRenderingMode { .fullColor } }
 private struct ContainerKey: EnvironmentKey { static var defaultValue: Bool { true } }
 private struct MarginsKey: EnvironmentKey { static var defaultValue: EdgeInsets { EdgeInsets() } }
