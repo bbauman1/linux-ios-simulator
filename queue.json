@@ -34,6 +34,13 @@
    "sha": "fb372a0386dfbc81b0f6029ff66c0aae0e04c53a",
    "title": "Follow the simulated iOS in version checks, and fix sheets with their own background",
    "since": 1798622958.9838228
+  },
+  {
+   "pr": 343,
+   "branch": "swiftui/merge",
+   "sha": "70341d79dd879503da9f092d32d3fe3fdcd0ee8f",
+   "title": "Build only the visible part of sideways lazy rows, and match wide chart labels",
+   "since": 1798622970.7118592
   }
  ],
  "refused": {},
