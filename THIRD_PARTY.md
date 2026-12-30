@@ -35,6 +35,7 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 | [swift-crypto](https://github.com/apple/swift-crypto) 5.4.0, with BoringSSL and XKCP inside | CryptoKit, CommonCrypto, Security | Apache 2.0; its LICENSE and NOTICE list the parts |
 | [PDFium](https://pdfium.googlesource.com/pdfium/) 8244, as built by [pdfium-binaries](https://github.com/bblanchon/pdfium-binaries) | PDF in Core Graphics and PDFKit | BSD-3-Clause and Apache 2.0; its libraries (FreeType, libjpeg-turbo, OpenJPEG, Little CMS and others) have licenses of their own |
 | [QuickJS](https://github.com/quickjs-ng/quickjs) 0.19.0 (quickjs-ng) | JavaScriptCore | MIT |
+| [swift-system](https://github.com/apple/swift-system) 1.9.1 | System | Apache 2.0 with Runtime Library Exception |
 | [Box2D](https://github.com/erincatto/box2d) 3.1.1 | SpriteKit's physics | MIT |
 | [swift-argument-parser](https://github.com/apple/swift-argument-parser) | `simbuild`'s command line | Apache 2.0 with Runtime Library Exception |
 | [Noto Sans CJK](https://github.com/notofonts/noto-cjk) | Chinese, Japanese and Korean text | SIL Open Font License 1.1 |
@@ -68,6 +69,7 @@ A package with built files has to carry the license texts. [`licenses/`](license
 | JavaScriptCore (QuickJS is built in) | `quickjs.txt` |
 | SpriteKit (Box2D is built in) | `box2d.txt` |
 | Swift's compiler and libraries | `swift-toolchain.txt`, `llvm.txt`, `swift-foundation-icu.txt`, `icu.txt` |
+| System | `swift-toolchain.txt` |
 | `simbuild` | `libdispatch-and-swift-argument-parser.txt` |
 
 - **GNUstep Base is LGPL.** Keep `libgnustep-base.so` a separate file that users can replace, and publish the exact source it was
