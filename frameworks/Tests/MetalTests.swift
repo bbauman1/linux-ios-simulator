@@ -234,15 +234,15 @@ struct Corner { var x, y: Float; var color: (UInt8, UInt8, UInt8, UInt8) }
     } else { check(false, "the texture") }
     check(CVMetalTextureCacheCreateTextureFromImage(nil, cache!, buffer!, nil, .rgba32Float, 5, 3, 0, &image) != kCVReturnSuccess, "a format that doesn't fit")
 
-    // Core Image: red above blue goes in with red in row 0, and comes back upside down.
+    // Core Image: red above blue goes in with the bottom in row 0, and comes back the right way up, as in Apple's simulator.
     let two = big.device.makeTexture(descriptor: { let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 4, height: 4, mipmapped: false); d.usage = [.shaderRead, .shaderWrite]; return d }())!
     let blue = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 2)), both = CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 2, width: 4, height: 2)).composited(over: blue)
     let core = CIContext(mtlDevice: device)
     run { core.render(both, to: two, commandBuffer: $0, bounds: both.extent, colorSpace: CGColorSpaceCreateDeviceRGB()) }
     var column = [UInt8](repeating: 0, count: 64); two.getBytes(&column, bytesPerRow: 16, from: MTLRegionMake2D(0, 0, 4, 4), mipmapLevel: 0)
-    same([Array(column[0..<4]), Array(column[48..<52])], [[0, 0, 255, 255], [255, 0, 0, 255]], "Core Image draws into a texture")
+    same([Array(column[0..<4]), Array(column[48..<52])], [[255, 0, 0, 255], [0, 0, 255, 255]], "Core Image draws into a texture")
     var back = [UInt8](repeating: 0, count: 64); core.render(CIImage(mtlTexture: two)!, toBitmap: &back, rowBytes: 16, bounds: both.extent, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
-    same(Array(back[0..<4]), [0, 0, 255, 255], "a picture from a texture is upside down")
+    same(Array(back[0..<4]), [255, 0, 0, 255], "a picture from a texture is the right way up")
     finish("Metal")
   }
 }

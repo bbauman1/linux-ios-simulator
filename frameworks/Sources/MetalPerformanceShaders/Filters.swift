@@ -24,25 +24,29 @@ private func weighted(_ x: [Float], _ y: [Float]) -> Work {
     w.withUnsafeBufferPointer { w in for i in 0..<n { var sum = SIMD4<Float>.zero; for k in 0..<w.count { sum += from[i + k - r] * w[k] }; to[i] = sum } }
   } }
 }
-/// Four running averages whose ends count partly, which come very close to a wide Gaussian, at any width for the same price
+/// What each pixel covers of a Gaussian, as Apple's blurs weigh it
+private func bell(_ sigma: Float, _ r: Int) -> [Float] {
+  let k = 1 / (Double(sigma) * 2.0.squareRoot())
+  // Very narrow ones take the height in the middle of a pixel.
+  let w = (-r...r).map { (i: Int) -> Double in let x = Double(i); return sigma < 1 ? exp(-x * x * k * k) : erf((x + 0.5) * k) - erf((x - 0.5) * k) }
+  let all = w.reduce(0, +); return w.map { Float($0 / all) }
+}
+/// Blurs averages of a few pixels, and draws lines between the results. The averages and the lines blur a little too, which is taken off.
+/// Averages weigh closer pixels more, or a small spot would jump from one to the next as it moves.
 private func wide(_ sigma: Float) -> Work {
-  let v = sigma * sigma / 4, l = Int(((12 * v + 1).squareRoot() - 1) / 2), f = Float(l)
-  let part = (2 * f + 1) * (f * (f + 1) - 3 * v) / (6 * (v - (f + 1) * (f + 1))), whole = 1 / (2 * f + 1 + 2 * part), pad = 4 * (l + 1)
+  let f = max(2, Int(sigma / 4)), small = Float(f * f), lost = small / 3, narrow = ((sigma * sigma - lost) / small).squareRoot()
+  let r = Int((3.5 * narrow).rounded(.up)), w = bell(narrow, r), pad = (r + 3) * f
   return { s, j in twice(s, j, pad, pad) { from, to, n, _ in
-    withUnsafeTemporaryAllocation(of: SIMD4<Float>.self, capacity: 2 * (n + 2 * pad)) { t in
-      let a = t.baseAddress! + pad, b = a + n + 2 * pad
-      for i in -pad..<n + pad { a[i] = from[i] }
-      var (x, y) = (a, b)
-      for step in 1...4 {
-        let low = -pad + step * (l + 1), high = n + pad - step * (l + 1)
-        var sum = SIMD4<Float>.zero; for k in -l...l { sum += x[low + k] }
-        for i in low..<high {
-          y[i] = (sum + part * (x[i - l - 1] + x[i + l + 1])) * whole
-          if i + 1 < high { sum += x[i + l + 1] - x[i - l] }
-        }
-        (x, y) = (y, x)
+    let count = n / f + 3
+    withUnsafeTemporaryAllocation(of: SIMD4<Float>.self, capacity: 2 * count + 2 * r) { t in
+      let a = t.baseAddress! + r + 1, b = t.baseAddress! + count + 2 * r + 1
+      // The middle of average k is at (k + 0.5) * f, and it reaches f to both sides; the first one needed is -1.
+      withUnsafeTemporaryAllocation(of: Float.self, capacity: 2 * f) { slope in
+        for i in 0..<2 * f { slope[i] = max(0, 1 - abs(Float(i - f / 2) + 0.5 - Float(f) / 2) / Float(f)) / Float(f) }
+        for k in (-1 - r)..<(count - 1 + r) { let first = k * f - f / 2; var sum = SIMD4<Float>.zero; for i in 0..<2 * f where first + i < n + pad { sum += from[first + i] * slope[i] }; a[k] = sum }
       }
-      for i in 0..<n { to[i] = x[i] }
+      for k in -1..<count - 1 { var sum = SIMD4<Float>.zero; for i in -r...r { sum += a[k + i] * w[i + r] }; b[k] = sum }
+      for i in 0..<n { let c = (Float(i) + 0.5) / Float(f) - 0.5, k = c.rounded(.down), p = c - k; to[i] = b[Int(k)] * (1 - p) + b[Int(k) + 1] * p }
     }
   } }
 }
@@ -53,8 +57,7 @@ public final class MPSImageGaussianBlur: MPSUnaryImageKernel {
   override var work: Work {
     if sigma < 0.1 { return super.work }
     if sigma > 6 { return wide(sigma) }
-    var w = (-reach.0...reach.0).map { exp(-Float($0 * $0) / (2 * sigma * sigma)) }; let all = w.reduce(0, +); for i in w.indices { w[i] /= all }
-    return weighted(w, w)
+    let w = bell(sigma, reach.0); return weighted(w, w)
   }
 }
 public class MPSImageBox: MPSUnaryImageKernel {
@@ -200,10 +203,9 @@ public final class MPSImageThresholdToZeroInverse: MPSImageThreshold {
 public class MPSImageScale: MPSUnaryImageKernel {
   /// The app keeps the transform's memory; its numbers are read when the filter is encoded.
   open var scaleTransform: UnsafePointer<MPSScaleTransform>?
-  public override init(device: any MTLDevice) { super.init(device: device); edgeMode = .clamp }
-  /// Places and weights in the source for each of n pixels
+  /// Places and weights in the source for each of n pixels. Apple's simulator takes the mean of a pixel and the one before it, and goes from mean to mean.
   func weights(_ from: Int, _ first: Int, _ n: Int, _ scale: Double, _ move: Double) -> [(at: Int, by: [Float])] {
-    (first..<first + n).map { let c = (Double($0) + 0.5 - move) / scale - 0.5, k = c.rounded(.down), f = Float(c - k); return (Int(k), [1 - f, f]) }
+    (first..<first + n).map { let c = (Double($0) + 0.5 - move) / scale - 0.5, k = c.rounded(.down), f = Float(c - k); return (Int(k) - 1, [(1 - f) / 2, 0.5, f / 2]) }
   }
   override var work: Work {
     let given = scaleTransform?.pointee; nonisolated(unsafe) let me = self
@@ -234,17 +236,15 @@ public final class MPSImageIntegral: MPSUnaryImageKernel {
 public final class MPSImageIntegralOfSquares: MPSUnaryImageKernel {
   override var work: Work { sums { $0 * $0 } }
 }
-/// Everything above and to the left, without the pixel's own row and column
+/// Everything above and to the left, with the pixel's own row and column
 private func sums(_ value: @escaping @Sendable (SIMD4<Float>) -> SIMD4<Float>) -> Work {
   { s, j in
     var out = Pixels(j.width, j.height), above = [SIMD4<Double>](repeating: .zero, count: j.width)
     for y in 0..<j.height {
       var row = SIMD4<Double>.zero
       for x in 0..<j.width {
-        out.data[y * j.width + x] = SIMD4<Float>(above[x])
-        let next = SIMD4<Double>(value(s.at(x + j.x, y + j.y, j.edge))); above[x] += row; row += next
+        row += SIMD4<Double>(value(s.at(x + j.x, y + j.y, j.edge))); above[x] += row; out.data[y * j.width + x] = SIMD4<Float>(above[x])
       }
-      // `above` now holds the sums with this row's pixels to the left.
     }
     return out
   }
