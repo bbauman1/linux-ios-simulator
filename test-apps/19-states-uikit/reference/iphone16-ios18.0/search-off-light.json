@@ -1,0 +1,1292 @@
+{
+ "role": "application",
+ "label": "StatesUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Music",
+           "value": null,
+           "frame": [
+            0,
+            53.667,
+            393,
+            148
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "Music",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16.0,
+              101.333,
+              95,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "textField",
+             "label": null,
+             "identifier": "search",
+             "value": "Songs",
+             "frame": [
+              16,
+              150.667,
+              361,
+              36
+             ],
+             "children": [
+              {
+               "role": "image",
+               "label": "Search",
+               "identifier": "magnifyingglass",
+               "value": null,
+               "frame": [
+                22,
+                159,
+                20.333,
+                18.667
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "scrollView",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 1",
+                 "value": "",
+                 "frame": [
+                  0,
+                  201.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    201.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    201.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      201.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 1",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    213.667,
+                    51.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    245.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 2",
+                 "value": "",
+                 "frame": [
+                  0,
+                  246.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    246.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      246.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 2",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    258.0,
+                    53.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    290.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 3",
+                 "value": "",
+                 "frame": [
+                  0,
+                  290.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    290.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      290.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 3",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    302.333,
+                    54.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    334.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 4",
+                 "value": "",
+                 "frame": [
+                  0,
+                  334.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    334.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      334.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 4",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    346.667,
+                    54.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    378.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 5",
+                 "value": "",
+                 "frame": [
+                  0,
+                  379.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    379.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      379.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 5",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    391.0,
+                    54,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    423.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 6",
+                 "value": "",
+                 "frame": [
+                  0,
+                  423.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    423.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      423.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 6",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    435.333,
+                    54.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    467.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 7",
+                 "value": "",
+                 "frame": [
+                  0,
+                  467.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    467.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      467.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 7",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    479.667,
+                    53.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    511.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 8",
+                 "value": "",
+                 "frame": [
+                  0,
+                  512.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    512.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      512.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 8",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    524.0,
+                    54.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    556.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 9",
+                 "value": "",
+                 "frame": [
+                  0,
+                  556.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    556.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      556.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 9",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    568.333,
+                    54.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    600.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 10",
+                 "value": "",
+                 "frame": [
+                  0,
+                  600.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    600.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      600.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 10",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    612.667,
+                    61.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    644.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 11",
+                 "value": "",
+                 "frame": [
+                  0,
+                  645.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    645.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      645.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 11",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    657.0,
+                    59,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    689.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 12",
+                 "value": "",
+                 "frame": [
+                  0,
+                  689.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    689.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      689.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 12",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    701.333,
+                    61.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    733.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 13",
+                 "value": "",
+                 "frame": [
+                  0,
+                  733.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    733.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      733.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 13",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    745.667,
+                    61.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    777.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 14",
+                 "value": "",
+                 "frame": [
+                  0,
+                  778.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    778.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      778.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 14",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    790.0,
+                    62,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    822.0,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Song 15",
+                 "value": "",
+                 "frame": [
+                  0,
+                  822.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    822.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      822.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Song 15",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    834.333,
+                    61.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    866.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 2 pages",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  360,
+                  155,
+                  30,
+                  647.667
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    387,
+                    158,
+                    3,
+                    488
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  49.333,
+                  819,
+                  294.333,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    52.333,
+                    846,
+                    288.333,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 2 pages",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  360,
+                  155,
+                  30,
+                  647.667
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    387,
+                    158,
+                    3,
+                    488
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  49.333,
+                  819,
+                  294.333,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    52.333,
+                    846,
+                    288.333,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

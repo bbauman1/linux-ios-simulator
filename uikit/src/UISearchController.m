@@ -13,29 +13,31 @@
 - (instancetype)initWithToken:(UISearchToken *)t font:(UIFont *)f {
   if (!(self = [super initWithFrame:CGRectZero])) return nil;
   self.userInteractionEnabled = NO;
-  self.layer.cornerRadius = 6;
+  self.layer.cornerRadius = 4;
   self.layer.cornerCurve = kCACornerCurveContinuous;
   self.isAccessibilityElement = YES;
   self.accessibilityLabel = t->_text;
-  CGFloat x = 6, h = 24;
+  CGFloat x = 4, h = 73.0 / 3;  // measured on iOS 18, like the rest here
   if (t->_icon) {
     _icon = [[UIImageView alloc] initWithImage:t->_icon];
     _icon.preferredSymbolConfiguration = [UIImageSymbolConfiguration configurationWithPointSize:13];
-    _icon.tintColor = UIColor.labelColor;
+    _icon.tintColor = UIColor.whiteColor;
     _icon.contentMode = UIViewContentModeScaleAspectFit;
-    _icon.frame = CGRectMake(x, 4, 16, 16);
-    x += 20;
+    _icon.frame = CGRectMake(4.5, 5.5, 13.4, 13.4);
+    x = 23;
     [self addSubview:_icon];
   }
   _label = [UILabel new];
   _label.text = t->_text;
   _label.font = f;
+  _label.textColor = UIColor.whiteColor;
   CGSize s = [_label sizeThatFits:CGSizeMake(200, h)];
   _label.frame = CGRectMake(x, (h - s.height) / 2, MIN(200, s.width), s.height);
   [self addSubview:_label];
-  self.bounds = CGRectMake(0, 0, ceil(CGRectGetMaxX(_label.frame) + 6), h);
+  self.bounds = CGRectMake(0, 0, ceil(CGRectGetMaxX(_label.frame) + 3.5), h);
   return self;
 }
+- (CGRect)simAccessibilityRect { return CGRectMake(-5.0 / 3, 2, self.bounds.size.width + 3, 61.0 / 3); }
 @end
 @interface UITextField (SIMSearch)
 - (BOOL)simShowsClear;
@@ -53,7 +55,7 @@
   for (UIView *v in _chips) [v removeFromSuperview];
   _chips = [NSMutableArray new];
   for (UISearchToken *k in _tokens) {
-    _UISearchTokenView *v = [[_UISearchTokenView alloc] initWithToken:k font:[UIFont systemFontOfSize:15]];
+    _UISearchTokenView *v = [[_UISearchTokenView alloc] initWithToken:k font:[UIFont systemFontOfSize:17]];
     v.backgroundColor = self.tokenBackgroundColor;
     [_chips addObject:v];
     [self addSubview:v];
@@ -65,9 +67,9 @@
 - (void)removeTokenAtIndex:(NSInteger)i { NSMutableArray *a = [self.tokens mutableCopy]; [a removeObjectAtIndex:(NSUInteger)i]; self.tokens = a; }
 - (void)replaceTextualPortionOfRange:(UITextRange *)r withToken:(UISearchToken *)t atIndex:(NSUInteger)i { [self replaceRange:r withText:@""]; [self insertToken:t atIndex:(NSInteger)i]; }
 - (UITextRange *)textualRange { return [self textRangeFromPosition:self.beginningOfDocument toPosition:self.endOfDocument]; }
-- (UIColor *)tokenBackgroundColor { return _chipColor ?: UIColor.systemFillColor; }
+- (UIColor *)tokenBackgroundColor { return _chipColor ?: UIColor.systemGrayColor; }
 - (void)setTokenBackgroundColor:(UIColor *)c { _chipColor = c; for (UIView *v in _chips) v.backgroundColor = self.tokenBackgroundColor; }
-- (CGFloat)simChipsWidth { CGFloat w = 0; for (UIView *v in _chips) w += v.bounds.size.width + 4; return w; }
+- (CGFloat)simChipsWidth { CGFloat w = 0; for (UIView *v in _chips) w += v.bounds.size.width + 3; return w ? w + 1.5 : 0; }
 - (void)deleteBackward {
   UITextRange *s = self.selectedTextRange;
   if (_tokens.count && _allowsDeletingTokens && s.isEmpty && [self offsetFromPosition:self.beginningOfDocument toPosition:s.start] == 0) {
@@ -120,8 +122,8 @@
   BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
   sr_layer_set_number(self.simEditor.layer.srLayer, SR_BLEND_MODE, !_simBlends || self.text.length ? SR_BLEND_NORMAL : dark ? SR_BLEND_GLASS_LABEL_DARK : SR_BLEND_GLASS_LABEL_LIGHT);
   CGRect r = [self textRectForBounds:self.bounds];
-  CGFloat x = r.origin.x - [self simChipsWidth];
-  for (UIView *v in _chips) { v.frame = CGRectMake(x, r.origin.y + (r.size.height - v.bounds.size.height) / 2, v.bounds.size.width, v.bounds.size.height); x += v.bounds.size.width + 4; }
+  CGFloat x = r.origin.x - [self simChipsWidth] + 1.5;
+  for (UIView *v in _chips) { v.frame = CGRectMake(x, r.origin.y + (r.size.height - v.bounds.size.height) / 2, v.bounds.size.width, v.bounds.size.height); x += v.bounds.size.width + 3; }
 }
 
 - (UIColor *)simClearColor { return _simFloats ? UIColor.labelColor : UIColor.secondaryLabelColor; }
@@ -350,7 +352,7 @@
   _searchTextField.frame = CGRectMake(m, y, MAX(0, w - 2 * m - (_showsCancelButton ? c + 11 : 0)), _simInBar ? MIN(36, self.bounds.size.height) : 36);
   _behind.frame = self.bounds;
   _line.frame = CGRectMake(m, 6, w - 2 * m, 18);
-  _scope.frame = CGRectMake(m, y + 36 + 8, MAX(0, w - 2 * m), 32);
+  _scope.frame = CGRectMake(m, y + 36 + (_simInBar ? 10 : 8), MAX(0, w - 2 * m), 32);
   _book.frame = CGRectMake(CGRectGetMaxX(_searchTextField.frame) - 34, y, 30, 36);
   if (_cancel) _cancel.frame = CGRectMake(_showsCancelButton ? w - m - c : w, y + 2, c, 30);
 }
@@ -391,14 +393,14 @@
   if ((self = [super init])) {
     _searchResultsController = c;
     _obscuresBackgroundDuringPresentation = c != nil;
-    _hidesNavigationBarDuringPresentation = _automaticallyShowsCancelButton = _automaticallyShowsScopeBar = _automaticallyShowsSearchResultsController = YES;
+    _hidesNavigationBarDuringPresentation = _automaticallyShowsCancelButton = _automaticallyShowsSearchResultsController = YES;
     if (c) { [self addChildViewController:c]; [c didMoveToParentViewController:self]; }
     _searchBar = [UISearchBar new];
     _searchBar.simInBar = YES;
     __weak UISearchController *me = self;
     _searchBar.simEvent = ^(int e) {
       if (e == 0) me.active = YES;
-      if (e == 1) { [me.searchResultsUpdater updateSearchResultsForSearchController:me]; [me.simNav simUpdateResults:me]; }
+      if (e == 1) { [me simUpdateScope]; [me.searchResultsUpdater updateSearchResultsForSearchController:me]; [me.simNav simUpdateResults:me]; }
       if (e == 3) [me.simNav.viewIfLoaded setNeedsLayout];
       if (e == 2) { me.active = NO; if (me.simClosed) me.simClosed(); }
     };
@@ -406,6 +408,14 @@
   return self;
 }
 - (void)setShowsSearchResultsController:(BOOL)s { _showsSearchResultsController = s; _automaticallyShowsSearchResultsController = NO; [_simNav simUpdateResults:self]; }
+- (BOOL)automaticallyShowsScopeBar { return _scopeBarActivation != UISearchControllerScopeBarActivationManual; }
+- (void)setAutomaticallyShowsScopeBar:(BOOL)a { _scopeBarActivation = a ? UISearchControllerScopeBarActivationAutomatic : UISearchControllerScopeBarActivationManual; }
+// The scopes come with the first letter, and stay until the search ends.
+- (void)simUpdateScope {
+  if (_scopeBarActivation == UISearchControllerScopeBarActivationManual || !_searchBar.scopeButtonTitles.count) return;
+  BOOL now = _active && (_scopeBarActivation == UISearchControllerScopeBarActivationOnSearchActivation || _searchBar.text.length > 0);
+  if (now != _searchBar.showsScopeBar && (now || !_active)) { [_searchBar setShowsScopeBar:now animated:YES]; [_simNav simSearchChanged:self]; }
+}
 - (void)setActive:(BOOL)on {
   if (on == _active) return;
   _active = on;
@@ -417,7 +427,7 @@
     [_searchBar.searchTextField resignFirstResponder];
   }
   if (_automaticallyShowsCancelButton) [_searchBar setShowsCancelButton:on animated:YES];
-  if (_automaticallyShowsScopeBar && _searchBar.scopeButtonTitles.count) [_searchBar setShowsScopeBar:on animated:YES];
+  [self simUpdateScope];
   [_simNav simSearchChanged:self];
   [_searchResultsUpdater updateSearchResultsForSearchController:self];
   if (on) { if ([d respondsToSelector:@selector(didPresentSearchController:)]) [d didPresentSearchController:self]; }

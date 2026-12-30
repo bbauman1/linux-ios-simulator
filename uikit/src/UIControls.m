@@ -231,7 +231,7 @@ static NSString *FirstText(UIView *v) {
   _high.hidden = self.currentMaximumTrackImage != nil;
   [self setNeedsLayout];
 }
-- (void)setEnabled:(BOOL)e { [super setEnabled:e]; if (_images) [self simShowImages]; }
+- (void)setEnabled:(BOOL)e { [super setEnabled:e]; self.alpha = e ? 1 : 0.5; if (_images) [self simShowImages]; }
 - (void)setThumbImage:(UIImage *)i forState:(UIControlState)s { [self simSet:i kind:1000 for:s]; }
 - (void)setMinimumTrackImage:(UIImage *)i forState:(UIControlState)s { [self simSet:i kind:2000 for:s]; }
 - (void)setMaximumTrackImage:(UIImage *)i forState:(UIControlState)s { [self simSet:i kind:3000 for:s]; }
@@ -284,7 +284,10 @@ static NSString *FirstText(UIView *v) {
   _least.frame = [self minimumValueImageRectForBounds:b];
   _most.frame = [self maximumValueImageRectForBounds:b];
 }
-- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, Now() ? 34 : 33); }
+// On iOS 18 it takes 33 points in a row, but only 30 in a column of a stack view. Both measured.
+- (UIEdgeInsets)alignmentRectInsets { UIView *s = self.superview; return !Now() && [s isKindOfClass:[UIStackView class]] && ((UIStackView *)s).axis == UILayoutConstraintAxisVertical ? UIEdgeInsetsMake(5.0 / 3, 0, 4.0 / 3, 0) : UIEdgeInsetsZero; }
+- (CGSize)intrinsicContentSize { UIEdgeInsets i = self.alignmentRectInsets; return CGSizeMake(UIViewNoIntrinsicMetric, (Now() ? 34 : 33) - i.top - i.bottom); }
+- (void)didMoveToSuperview { [super didMoveToSuperview]; [self invalidateIntrinsicContentSize]; }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, Now() ? 34 : 33); }
 - (BOOL)beginTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
   CGPoint p = [t locationInView:self];
@@ -325,7 +328,7 @@ static NSString *FirstText(UIView *v) {
 - (NSArray *)simAccessibilityChildren { return @[]; }
 - (void)simStateChanged {
   [super simStateChanged];
-  _glyph.tintColor = self.enabled ? UIColor.labelColor : Now() ? UIColor.tertiaryLabelColor : UIColor.secondaryLabelColor;
+  _glyph.tintColor = self.enabled ? UIColor.labelColor : Now() ? UIColor.tertiaryLabelColor : [UIColor.labelColor colorWithAlphaComponent:0.5];
   self.backgroundColor = self.highlighted ? UIColor.tertiarySystemFillColor : nil;
 }
 @end
@@ -359,7 +362,8 @@ static NSString *FirstText(UIView *v) {
   _minus.accessibilityIdentifier = i ? [i stringByAppendingString:@"-Decrement"] : nil;
   _plus.accessibilityIdentifier = i ? [i stringByAppendingString:@"-Increment"] : nil;
 }
-- (void)simUpdate { _minus.enabled = self.enabled && (_wraps || _value > _minimumValue); _plus.enabled = self.enabled && (_wraps || _value < _maximumValue); [_minus simStateChanged]; [_plus simStateChanged]; }
+// All of it fades when it is off, and the sides keep the looks of their limits.
+- (void)simUpdate { self.alpha = self.enabled ? 1 : 0.5; _minus.enabled = (_wraps || _value > _minimumValue); _plus.enabled = (_wraps || _value < _maximumValue); [_minus simStateChanged]; [_plus simStateChanged]; }
 - (void)simStateChanged { [super simStateChanged]; [self simUpdate]; }
 - (void)setValue:(double)v { _value = MAX(_minimumValue, MIN(_maximumValue, v)); [self simUpdate]; }
 - (void)setMinimumValue:(double)v { _minimumValue = v; _maximumValue = MAX(v, _maximumValue); self.value = _value; }
@@ -460,7 +464,6 @@ static NSString *FirstText(UIView *v) {
 - (void)setSelectedSegmentTintColor:(UIColor *)c {
   _selectedSegmentTintColor = c;
   _pill->_plain.backgroundColor = c ?: Pair(UIColor.whiteColor, [UIColor colorWithRed:0.85 green:0.85 blue:0.89 alpha:1 / 3.0]);
-  if (!c && !Now()) _pill->_plain.backgroundColor = Pair(UIColor.whiteColor, [UIColor colorWithRed:105 / 255.0 green:105 / 255.0 blue:112 / 255.0 alpha:1]);
 }
 - (NSUInteger)numberOfSegments { return _segments.count; }
 - (void)simInsertSegment:(UISegment *)s at:(NSUInteger)i {
@@ -553,6 +556,7 @@ static NSString *FirstText(UIView *v) {
 - (UIImage *)backgroundImageForState:(UIControlState)s barMetrics:(UIBarMetrics)m { return _backs[@(s)]; }
 - (void)setDividerImage:(UIImage *)m forLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r barMetrics:(UIBarMetrics)metrics { _noLines = m && m.size.width * m.size.height <= 1; [self setNeedsLayout]; }
 - (NSString *)titleForSegmentAtIndex:(NSUInteger)i { return _segments[i].label.text; }
+- (void)setEnabled:(BOOL)e { [super setEnabled:e]; self.alpha = e ? 1 : 0.5; }
 - (void)setEnabled:(BOOL)e forSegmentAtIndex:(NSUInteger)i { _segments[i].off = !e; [_segments[i] simUpdate]; }
 - (BOOL)isEnabledForSegmentAtIndex:(NSUInteger)i { return !_segments[i].off; }
 - (void)setSelectedSegmentIndex:(NSInteger)i {
@@ -682,7 +686,7 @@ static NSString *FirstText(UIView *v) {
   }
   return self;
 }
-- (instancetype)initWithProgressViewStyle:(UIProgressViewStyle)s { if ((self = [self initWithFrame:CGRectMake(0, 0, 150, 4)])) _progressViewStyle = s; return self; }
+- (instancetype)initWithProgressViewStyle:(UIProgressViewStyle)s { if ((self = [self initWithFrame:CGRectMake(0, 0, 150, 4)])) self.progressViewStyle = s; return self; }
 - (void)tintColorDidChange {
   [super tintColorDidChange];
   _track.backgroundColor = _trackTintColor ?: Now() ? Pair([UIColor colorWithWhite:0 alpha:0.1], [UIColor colorWithWhite:1 alpha:0.1]) : UIColor.systemFillColor;
@@ -696,8 +700,12 @@ static NSString *FirstText(UIView *v) {
   [self setNeedsLayout];
   if (a && self.window) [UIView animateWithDuration:0.25 animations:^{ [self layoutIfNeeded]; }];
 }
-- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 4); }
-- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 4); }
+// The one for bars is thinner, and what follows it is a point closer (iOS 18).
+- (BOOL)simThin { return _progressViewStyle == UIProgressViewStyleBar && !Now(); }
+- (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, self.simThin ? 1 : 0, 0); }
+- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, self.simThin ? 5.0 / 3 : 4); }
+- (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, self.simThin ? 8.0 / 3 : 4); }
+- (void)setProgressViewStyle:(UIProgressViewStyle)s { _progressViewStyle = s; _track.hidden = self.simThin; [self invalidateIntrinsicContentSize]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIProgressView]; }]; }
 - (void)simPlaceUIProgressView {
   [super layoutSubviews];
@@ -705,7 +713,7 @@ static NSString *FirstText(UIView *v) {
   _track.frame = b;
   _fill.frame = CGRectMake(0, 0, b.size.width * _progress, b.size.height);
 }
-- (CGRect)simAccessibilityRect { CGRect b = self.bounds; return CGRectMake(0, (b.size.height - 24) / 2, b.size.width, 24); }
+- (CGRect)simAccessibilityRect { CGRect b = self.bounds; return CGRectMake(0, -10, b.size.width, b.size.height + 20); }
 - (BOOL)isAccessibilityElement { return YES; }
 - (NSString *)accessibilityLabel { return super.accessibilityLabel ?: @"Progress"; }
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: [NSString stringWithFormat:@"%d%%", (int)roundf(_progress * 100)]; }

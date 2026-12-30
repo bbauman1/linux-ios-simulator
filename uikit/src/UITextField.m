@@ -142,6 +142,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)layoutSubviews { [super layoutSubviews]; self.subviews.firstObject.frame = self.bounds; }
 @end
 @implementation UITextField {
+  UIView *_shade;
   NSMutableAttributedString *_shown;
   NSMutableDictionary *_attributes;
   NSRange _selection, _marked;
@@ -236,7 +237,20 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBorderColor]; [_editor setNeedsDisplay]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; _caret.backgroundColor = SIMCaretColor(self); }
-- (void)setEnabled:(BOOL)e { [super setEnabled:e]; if (!e) [self resignFirstResponder]; }
+- (void)setEnabled:(BOOL)e {
+  [super setEnabled:e];
+  if (!e) [self resignFirstResponder];
+  // Only a trace of gray shows that it is off (iOS 18).
+  if (!e && !_shade && SIMSystemVersion() < 26) {
+    _shade = [[UIView alloc] initWithFrame:self.bounds];
+    _shade.backgroundColor = [UIColor.labelColor colorWithAlphaComponent:0.02];
+    _shade.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    _shade.userInteractionEnabled = NO;
+    [self insertSubview:_shade atIndex:0];
+  }
+  _shade.layer.cornerRadius = self.layer.cornerRadius;
+  _shade.hidden = e || _borderStyle != UITextBorderStyleRoundedRect;
+}
 
 - (NSAttributedString *)simVisible {
   if (!_shown.length) {

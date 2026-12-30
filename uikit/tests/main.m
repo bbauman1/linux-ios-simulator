@@ -6401,11 +6401,12 @@ static void TestSearch(NSString *dir) {
   page.tableView.contentOffset = CGPointMake(0, -page.tableView.adjustedContentInset.top - [[page.tableView valueForKey:@"simTopSlack"] doubleValue]); SIMHostAdvance(0.3);
   // Searching dims the page until there is text, then shows the results.
   SIMHostTap(CGPointMake(200, CGRectGetMidY([find.searchBar convertRect:find.searchBar.bounds toView:nil]))); SIMHostAdvance(1);
-  CHECK(find.active && find.searchBar.showsScopeBar && !results.viewIfLoaded.window);
+  CHECK(find.active && !find.searchBar.showsScopeBar && !results.viewIfLoaded.window);  // the scopes wait for text
   WriteOutput(dir, @"search-dimmed");
   SIMHostType(@"p"); SIMHostType(@"x"); SIMHostAdvance(0.5);
   CHECK([find.searchBar.text caseInsensitiveCompare:@"p"] == NSOrderedSame, "%@", find.searchBar.text);
   CHECK(results.view.window && heard.updates > 1);
+  CHECK(find.searchBar.showsScopeBar);
   CGFloat under = CGRectGetMaxY(n.navigationBar.frame);
   NEAR(results.tableView.adjustedContentInset.top, under, 0.5);
   WriteOutput(dir, @"search-results");
@@ -6418,6 +6419,13 @@ static void TestSearch(NSString *dir) {
   find.active = YES; SIMHostAdvance(1);
   SIMHostTap(CGPointMake(200, 500)); SIMHostAdvance(1);
   CHECK(!find.active);
+  find.scopeBarActivation = UISearchControllerScopeBarActivationOnSearchActivation;
+  find.active = YES; SIMHostAdvance(1);
+  CHECK(find.searchBar.showsScopeBar && find.automaticallyShowsScopeBar);
+  find.active = NO; SIMHostAdvance(1);
+  CHECK(!find.searchBar.showsScopeBar);
+  find.automaticallyShowsScopeBar = NO;
+  CHECK(find.scopeBarActivation == UISearchControllerScopeBarActivationManual);
   page.navigationItem.hidesSearchBarWhenScrolling = NO; SIMHostAdvance(0.3);
   SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 300), 0.3); SIMHostAdvance(2);
   CHECK(find.searchBar.alpha == 1 && SIMHostFindElement(@"Search"));

@@ -78,7 +78,12 @@ typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearc
 - (void)willDismissSearchController:(UISearchController *)searchController;
 - (void)didDismissSearchController:(UISearchController *)searchController;
 @end
-/// A results controller is laid over the page once there is text. Without text the page is dimmed, and a tap on it ends the search.
+/// When the scopes under the search field appear by themselves. Automatic is the same as with the first letter.
+typedef NS_ENUM(NSInteger, UISearchControllerScopeBarActivation) {
+  UISearchControllerScopeBarActivationAutomatic, UISearchControllerScopeBarActivationManual,
+  UISearchControllerScopeBarActivationOnTextEntry, UISearchControllerScopeBarActivationOnSearchActivation
+};
+/// A results controller is laid over the page once there is text. Without one the page can stay dimmed, and a tap on it ends the search.
 @interface UISearchController : UIViewController
 - (instancetype)initWithSearchResultsController:(nullable UIViewController *)controller;
 @property(nullable, nonatomic, weak) id<UISearchResultsUpdating> searchResultsUpdater;
@@ -87,6 +92,7 @@ typedef NS_ENUM(NSUInteger, UISearchBarStyle) { UISearchBarStyleDefault, UISearc
 /// Shows the results controller before there is text.
 @property(nonatomic) BOOL showsSearchResultsController;
 @property(nonatomic) BOOL automaticallyShowsSearchResultsController, automaticallyShowsCancelButton, automaticallyShowsScopeBar;
+@property(nonatomic) UISearchControllerScopeBarActivation scopeBarActivation;
 @property(nonatomic) BOOL obscuresBackgroundDuringPresentation, hidesNavigationBarDuringPresentation;
 @property(nullable, nonatomic, readonly, strong) UIViewController *searchResultsController;
 @property(nonatomic, readonly, strong) UISearchBar *searchBar;
