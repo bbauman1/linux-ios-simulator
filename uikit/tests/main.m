@@ -9040,6 +9040,65 @@ static void Asked(BOOL landscape) { gAsked = landscape; }
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { [super viewWillTransitionToSize:s withTransitionCoordinator:c]; _told = s; }
 @end
 extern UIWindow *SIMKeyboardWindow(void);
+#pragma mark Windows of an iPad
+static const SIMDevice gPad = {834, 1210, 2, {24, 0, 25, 0}};
+@interface WindowPage : UIViewController @property(nonatomic) int widths, appears; @end
+@implementation WindowPage
+- (void)traitCollectionDidChange:(UITraitCollection *)old { _widths += old && old.horizontalSizeClass != self.traitCollection.horizontalSizeClass; }
+- (void)viewWillAppear:(BOOL)a { [super viewWillAppear:a]; _appears++; }
+@end
+static void Window(CGFloat width) {
+  SIMDevice d = gPad;
+  d.width = width; d.screen = width < 834 ? CGSizeMake(834, 1210) : CGSizeZero;
+  CHECK(!SIMHostTurn(d, YES));
+  SIMHostAdvance(0.1);
+}
+// An app gets a narrower part of the screen, and all of it again.
+static void TestPadWindows(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UISplitViewController *s = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
+  WindowPage *list = [WindowPage new], *detail = [WindowPage new], *more = [WindowPage new];
+  [s setViewController:list forColumn:UISplitViewControllerColumnPrimary];
+  [s setViewController:detail forColumn:UISplitViewControllerColumnSecondary];
+  w.rootViewController = s;
+  [w makeKeyAndVisible];
+  SIMHostAdvance(0.1);
+  [detail.navigationController pushViewController:more animated:NO];
+  UINavigationController *own = detail.navigationController;
+  CHECK(!s.collapsed && own != list.navigationController && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
+  Window(504);
+  CHECK(w.bounds.size.width == 504 && UIScreen.mainScreen.bounds.size.width == 834 && UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad);
+  CHECK(more.widths == 1);  // the page on top hears of it once
+  CHECK(s.collapsed && s.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact && s.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassRegular);
+  CHECK([list.navigationController.viewControllers isEqual:(@[ list, detail, more ])]);
+  Window(700);  // wide enough for columns
+  CHECK(!s.collapsed && detail.navigationController == own && [own.viewControllers isEqual:(@[ detail, more ])] && [list.navigationController.viewControllers isEqual:@[ list ]]);
+  Window(834);
+  CHECK(w.bounds.size.width == 834 && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
+
+  // Tabs go to the bottom, and an open popover becomes a sheet. The page in it doesn't hear of that.
+  UITabBarController *t = [UITabBarController new];
+  WindowPage *home = [WindowPage new], *note = [WindowPage new];
+  home.tabBarItem.title = @"Home";
+  t.viewControllers = @[ home, [WindowPage new] ];
+  w.rootViewController = t;
+  SIMHostAdvance(0.1);
+  CHECK(t.tabBar.hidden);
+  note.modalPresentationStyle = UIModalPresentationPopover;
+  note.preferredContentSize = CGSizeMake(200, 80);
+  note.popoverPresentationController.sourceView = home.view;
+  note.popoverPresentationController.sourceRect = CGRectMake(100, 300, 10, 10);
+  [home presentViewController:note animated:NO completion:nil];
+  SIMHostAdvance(0.1);
+  CHECK(note.view.bounds.size.width < 300 && note.appears == 1);
+  Window(504);
+  CHECK(!t.tabBar.hidden && note.view.bounds.size.width == 504 && note.presentingViewController == t && note.appears == 1 && note.view.alpha == 1);
+  Window(834);
+  CHECK(t.tabBar.hidden && note.view.bounds.size.width < 300 && note.appears == 1);
+  [t dismissViewControllerAnimated:NO completion:nil];
+  w.hidden = YES;
+}
+
 static void TestTurning(NSString *dir) {
   SIMDevice up = SIMDeviceIPhone17, side = {874, 402, 3, {20, 62, 20, 62}};
   UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
@@ -9261,6 +9320,13 @@ int main(int argc, char **argv) {
     // Started once more by itself, to check the launch argument.
     if (argc > 2 && !strcmp(argv[2], "-AppleLanguages")) return ![NSLocale.preferredLanguages.firstObject isEqual:@"fr"];
     CHECK(system([NSString stringWithFormat:@"'%s' /tmp -AppleLanguages '(fr)'", argv[0]].UTF8String) == 0);
+    if (argc > 2 && !strcmp(argv[2], "windows")) {
+      SIMHostSetDevice(gPad);
+      SIMHostLaunch(nil);
+      TestPadWindows();
+      printf("%d checks of an iPad's windows, %d failed\n", gChecks, gFailures);
+      return gFailures ? 1 : 0;
+    }
     if (argc > 2 && !strcmp(argv[2], "sideways")) {
       SIMHostSetDevice((SIMDevice){852, 393, 3, {0, 59, 21, 59}});
       SIMHostLaunch(@"AppDelegate");
@@ -9377,6 +9443,7 @@ int main(int argc, char **argv) {
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once
+    CHECK(system([NSString stringWithFormat:@"'%s' '%@' windows", argv[0], dir].UTF8String) == 0);
     TestMoreTabs(dir);
     TestFinding(dir);
     TestOwnText(dir);
