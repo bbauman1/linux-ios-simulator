@@ -6,16 +6,16 @@ on:
     inputs: { tag: { description: 'Tag of the new release, such as compiler-1', required: true } }
   push: { branches: [main], paths: [compiler/RELEASE] }
 concurrency: { group: compiler }
-permissions: { contents: write, actions: read }
+permissions: { contents: write, actions: read, statuses: write }
 env: { CCACHE_MAXSIZE: 6G, JOBS: 4 }
 jobs:
   # One job may take six hours and Swift can need more, so the second one goes on with what the first one compiled.
   first:
     runs-on: ubuntu-24.04
     timeout-minutes: 350
-    # A failed run would send an email each time. Nothing is published then.
+    # A failed run would send an email each time, so GitHub shows every run as a success. The last job says what really happened.
     continue-on-error: true
-    outputs: { done: '${{ steps.swift.outputs.done }}' }
+    outputs: { done: '${{ steps.swift.outputs.done }}', more: '${{ steps.swift.outputs.more }}' }
     steps: &build
       - uses: actions/checkout@v4
         with:
@@ -50,6 +50,7 @@ jobs:
           TIME_LIMIT=${{ github.job == 'first' && '265m' || '320m' }} compiler/build-from-source.sh "$WORK" swift > "$BIG/swift.log" 2>&1 && status=0 || status=$?
           tail -40 "$BIG/swift.log"; ccache -s; df -h / /mnt
           [ $status != 0 ] || echo done=1 >> "$GITHUB_OUTPUT"
+          [ $status != 75 ] || echo more=1 >> "$GITHUB_OUTPUT"  # out of time, not broken
           [ $status = 0 ] || [ $status = 75 ]
       - name: Package
         if: steps.swift.outputs.done
@@ -65,7 +66,7 @@ jobs:
         with: { name: ccache, path: '${{ env.BIG }}/ccache.tar', retention-days: 30, overwrite: true, compression-level: 0 }
   second:
     needs: first
-    if: ${{ !needs.first.outputs.done }}
+    if: ${{ !cancelled() && needs.first.outputs.more }}
     runs-on: ubuntu-24.04
     timeout-minutes: 358
     continue-on-error: true
@@ -75,12 +76,14 @@ jobs:
     if: ${{ !cancelled() }}
     runs-on: ubuntu-24.04
     continue-on-error: true
+    outputs: { tag: '${{ steps.publish.outputs.tag }}', sha256: '${{ steps.publish.outputs.sha256 }}' }
     steps:
       - uses: actions/checkout@v4
         with: { sparse-checkout: compiler }
       - uses: actions/download-artifact@v4
         with: { name: package, path: dist }
       - name: Publish
+        id: publish
         env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ inputs.tag }}' }
         run: |
           tag=${TAG:-$(cut -d' ' -f1 compiler/RELEASE)}
@@ -90,3 +93,18 @@ jobs:
           tar -C compiler -czf dist/changes.tar.gz patches
           gh release create "$tag" dist/* --target "$GITHUB_SHA" --latest=false --title "Swift compiler with Objective-C, $tag" \
             --notes "Built from ${GITHUB_SHA::7} by compiler.yml. tapsim downloads it by itself when an app contains Objective-C."
+          printf '%s\n' "tag=$tag" "sha256=$(sha256sum < dist/sim-swift-x86_64.tar.xz | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+  result:
+    needs: [first, second, publish]
+    if: always()
+    name: ${{ needs.publish.outputs.tag && 'PUBLISHED' || 'NOT PUBLISHED' }}
+    runs-on: ubuntu-24.04
+    steps:
+      # A commit's status sends no email, unlike a failed run.
+      - env: { GH_TOKEN: '${{ github.token }}', TAG: '${{ needs.publish.outputs.tag }}', SHA256: '${{ needs.publish.outputs.sha256 }}' }
+        run: |
+          if [ -n "$TAG" ]; then state=success text="Published $TAG, sha256 $SHA256"
+          else state=failure text='Nothing was published. The jobs with a red mark show where it stopped'; echo "::error::$text"; fi
+          echo "$text" | tee -a "$GITHUB_STEP_SUMMARY"
+          gh api "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" -f state=$state -f context='Objective-C compiler' -f description="$text" \
+            -f target_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" > /dev/null

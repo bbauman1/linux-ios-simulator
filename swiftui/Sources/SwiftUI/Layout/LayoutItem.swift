@@ -59,11 +59,15 @@ struct RenderContext {
     var origin = CGPoint.zero
     /// The window, and the part of it that bars and cutouts leave free, in window coordinates.
     var container: CGRect
-    var safeArea: CGRect { didSet { ignoredArea = nil } }
+    var safeArea: CGRect { didSet { (ignoredArea, barRoom) = (nil, nil) } }
     /// The safe area as `ignoresSafeArea` sees it. Inside another `ignoresSafeArea` it is still there, so a background that
     /// starts under the status bar grows to the top of the screen, as on iOS.
     var barArea: CGRect { get { ignoredArea ?? safeArea } set { ignoredArea = newValue } }
     var ignoredArea: CGRect?
+    /// The room that a navigation stack or a tab view takes inside `ignoresSafeArea`: its bars stay clear of the status bar.
+    var barRoom: CGRect?
+    /// Collects the context menus of the list row around this.
+    var rowMenus: RowMenus?
     /// The safe area as it was before the keyboard took part of it.
     var withoutKeyboard: CGRect?
     var spaces: [AnyHashable: CGPoint] = [:]
