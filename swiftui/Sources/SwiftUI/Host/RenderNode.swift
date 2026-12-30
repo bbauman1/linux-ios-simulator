@@ -266,16 +266,25 @@ struct DrawingStep {
     var activation: ((CGSize) -> CGPoint)?
     /// Text fields: how much larger than the text the field looks. Nil reports what is drawn.
     var fieldMargins: EdgeInsets?
+    /// Only for UI tests: puts what is inside into an element of this type, such as a navigation bar or a row.
+    var container: AccessibilityElement.Details?, containerIdentifier: String?, containerLabel: String?
+    /// Only for UI tests: more about the element itself.
+    var details: AccessibilityElement.Details?
 }
 
 /// Same fields as the project's shared accessibility JSON.
 @_spi(Host) public struct AccessibilityElement: Codable, Equatable, Sendable {
+    /// What a UI test can ask for beyond that, see viewer/PROTOCOL.md.
+    public struct Details: Codable, Equatable, Sendable { public var type: String?, placeholder: String?, selected: Bool?, focused: Bool?, hittable: Bool? }
+    /// Whether a UI test started this app. Other apps don't tell more.
+    static let isTested = ProcessInfo.processInfo.environment["SIM_TEST_TREE"] == "1"
     public var role: String
     public var label: String?, identifier: String?, value: String?
     /// x, y, width and height in window coordinates.
     public var frame: [Double]
     public var enabled: Bool?
     public var children: [AccessibilityElement] = []
+    public var details: Details?
     /// Where activating the element taps, when that is not its middle. Not part of the JSON.
     public var activationPoint: CGPoint?
     private enum CodingKeys: String, CodingKey { case role, label, identifier, value, frame, enabled, children }
@@ -285,6 +294,12 @@ struct DrawingStep {
         copy.activationPoint = activationPoint.map { CGPoint(x: c.x + ($0.x - c.x) * x, y: c.y + ($0.y - c.y) * y) }
         copy.children = children.map { $0.scaled(x, y, around: c) }
         return copy
+    }
+    /// Something else takes the touches on it.
+    mutating func cover() {
+        details = details ?? .init()
+        details?.hittable = false
+        for index in children.indices { children[index].cover() }
     }
 }
 
@@ -335,9 +350,11 @@ extension RenderNode {
             single.frame = [area.minX, area.minY, area.width, area.height].map { Double($0) }
             result = [single]
         case .combineChildren:
-            let identifier = result.compactMap(\.identifier).first
+            let identifier = result.compactMap(\.identifier).first, parts = result
             result = [element(properties.role ?? "genericElement", label: joinedLabel(), value: result.compactMap(\.value).first)]
             if properties.identifier == nil { result[0].identifier = identifier }
+            // A test finds a button by the text in it too.
+            if AccessibilityElement.isTested, properties.role == "button" || properties.role == "link" { result[0].children = parts }
             // Apple counts what the content covers, before clipping.
             let drawn = contentFrame.offsetBy(dx: origin.x, dy: origin.y).union(rect)
             result[0].frame = [drawn.minX, drawn.minY, drawn.width, drawn.height].map { Double($0) }
@@ -356,6 +373,22 @@ extension RenderNode {
             if let value = properties.value { result[index].value = value }
             if let identifier = properties.identifier, result[index].identifier == nil { result[index].identifier = identifier }
             if properties.isDisabled { result[index].enabled = false }
+            if AccessibilityElement.isTested, let more = properties.details {
+                var all = result[index].details ?? .init()
+                (all.type, all.placeholder, all.selected, all.focused) = (more.type ?? all.type, more.placeholder ?? all.placeholder, more.selected ?? all.selected, more.focused ?? all.focused)
+                result[index].details = all
+                if more.hittable == false { result[index].cover() }
+            }
+        }
+        if AccessibilityElement.isTested, let container = properties.container {
+            var outer = AccessibilityElement(role: "group", label: properties.containerLabel, identifier: properties.containerIdentifier, frame: [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) })
+            (outer.details, outer.children) = (container, result)
+            if container.type == "pickerWheel" {
+                // Its value is the row in the middle.
+                outer.value = result.first { $0.details?.selected == true }?.label
+                outer.children = []
+            }
+            return [outer]
         }
         return result
     }

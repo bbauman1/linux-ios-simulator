@@ -710,7 +710,21 @@ void draw_nine(SkCanvas *canvas, const SkImage *img, const SkRect &src, const do
         if (s.isEmpty() || d.isEmpty()) continue;
         // A repeated piece keeps its size along the axis that would stretch.
         float w = tiled && x == 1 ? s.width() / (float)scale : d.width(), h = tiled && y == 1 ? s.height() / (float)scale : d.height();
-        if (w == d.width() && h == d.height()) { canvas->drawImageRect(img, s, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+        if (w == d.width() && h == d.height()) {
+            // Whole pixels of the picture are drawn row by row (see draw_rows.cpp). Parts often start inside of one, so what is too much is cut off.
+            const float sx0 = std::floor(s.fLeft + 1e-3f), sx1 = std::ceil(s.fRight - 1e-3f), sy0 = std::floor(s.fTop + 1e-3f), sy1 = std::ceil(s.fBottom - 1e-3f);
+            const SkRect whole = {sx0, sy0, sx1, sy1};
+            if (whole == s || !whole.isFinite() || whole.isEmpty()) { canvas->drawImageRect(img, s, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+            SkRect to = d;
+            if (sx1 - sx0 > 1) { const float f = d.width() / s.width(); to.fLeft = d.fLeft - (s.fLeft - sx0) * f, to.fRight = d.fRight + (sx1 - s.fRight) * f; }
+            if (sy1 - sy0 > 1) { const float f = d.height() / s.height(); to.fTop = d.fTop - (s.fTop - sy0) * f, to.fBottom = d.fBottom + (sy1 - s.fBottom) * f; }
+            if (to == d) { canvas->drawImageRect(img, whole, d, smp, &p, SkCanvas::kStrict_SrcRectConstraint); continue; }
+            canvas->save();
+            canvas->clipRect(d, false);
+            canvas->drawImageRect(img, whole, to, smp, &p, SkCanvas::kStrict_SrcRectConstraint);
+            canvas->restore();
+            continue;
+        }
         canvas->save();
         canvas->clipRect(d, false);
         for (int j = 0; j * h < d.height(); j++) for (int i = 0; i * w < d.width(); i++)
@@ -985,6 +999,26 @@ struct SrContext : SrObject {
         s().blend = SR_BLEND_NORMAL;
         s().shadow = SkColors::kTransparent;
     }
+    // The rest of the content is drawn already, beside the edge. Glass in the edge would see its own other half there, and get a
+    // little brighter than that. So the page inside the edge goes on as its mirror image.
+    void mirror_page(const SkRect &area) {
+        auto work = [area](SkCanvas *c) {
+            const SkIRect edge = c->getLocalToDeviceAs3x3().mapRect(area).round();
+            SkImageInfo info;
+            size_t stride;
+            SkIPoint at;
+            char *pixels = (char *)c->accessTopLayerPixels(&info, &stride, &at);
+            if (!pixels) return;
+            const int top = std::clamp(edge.top() - at.y(), 0, info.height()), bottom = std::clamp(edge.bottom() - at.y(), top, info.height());
+            if (bottom == top) return;
+            for (int y = 0; y < info.height(); y++) {
+                if (y >= top && y < bottom) continue;
+                const int from = y < top ? std::min(2 * top - 1 - y, bottom - 1) : std::max(2 * bottom - 1 - y, top);
+                std::memcpy(pixels + y * stride, pixels + from * stride, info.width() * (size_t)info.bytesPerPixel());
+            }
+        };
+        if (!draw_live(work)) work(canvas);
+    }
     void end_group() {
         Group g = std::move(groups.back());
         groups.pop_back();
@@ -1029,7 +1063,11 @@ struct SrContext : SrObject {
         // Skia takes a blender of its own kind to change everything it can reach.
         canvas->save();
         if (!g.paint.asBlendMode()) canvas->clipRect(local);
-        canvas->saveLayer(&local, &g.paint);
+        // Glass in a soft edge shows the page behind it, so there the layer begins as a copy of that. Blurred and laid over itself,
+        // partly see-through, the copy hardly changes the page.
+        const SkRect *edge = g.live ? soft_edge_area(g.paint.getImageFilter()) : nullptr;
+        canvas->saveLayer(SkCanvas::SaveLayerRec(&local, &g.paint, edge ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
+        if (edge) mirror_page(*edge);
         canvas->setMatrix(SkM44());
         if (drawable) canvas->drawDrawable(drawable.get());
         else if (on_frame()) draw_whole(canvas, picture);
