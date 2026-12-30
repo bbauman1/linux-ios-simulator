@@ -34,6 +34,13 @@
    "sha": "18959a991e63d776b2b6c6da5adac3e257ae8e59",
    "title": "Build Foundation next to a Core Foundation in C",
    "since": 1798630059.5727606
+  },
+  {
+   "pr": 373,
+   "branch": "rendering/engine",
+   "sha": "468f1a3b1b28c056a2d39c7efeaff884dd66778d",
+   "title": "Metal shaders on eight pixels at once, less work in moving pages, and shadows that were too strong",
+   "since": 1798630059.7091587
   }
  ],
  "refused": {},
