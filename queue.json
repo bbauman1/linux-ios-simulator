@@ -55,6 +55,13 @@
    "sha": "1673083c225cd3c3226dbbbde966a421999d725c",
    "title": "Draw toolbars at the bottom of a screen, and search fields around tab views",
    "since": 1798603153.9218132
+  },
+  {
+   "pr": 241,
+   "branch": "viewer/landscape",
+   "sha": "a0d8ec46bf437f6203a08ae8f6c62750f9a50f94",
+   "title": "Open landscape-only apps sideways",
+   "since": 1798603161.6465204
   }
  ],
  "refused": {},
