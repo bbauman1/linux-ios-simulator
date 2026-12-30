@@ -14,6 +14,7 @@ if [ -d /usr/include/libxml2/libxml ]; then
 else
   rm -r "$out/libxml"; echo "libxml2-dev is not installed: leaving out libxml2" >&2
 fi
+pdfium=$(scripts/pdfium.sh); cp "$pdfium/lib/libpdfium.so" "$out/"
 objects=$(mktemp -d); trap 'rm -r "$objects"' EXIT
 
 c_module() {  # name, extra flags
@@ -23,6 +24,8 @@ c_module() {  # name, extra flags
 # Symbols of static archives stay hidden, so an app with its own copy of BoringSSL does not clash with ours.
 hidden="-Wl,-Bsymbolic -Wl,--exclude-libs,ALL"
 c_module CommonCrypto -I "$crypto/include" $hidden "$crypto/libCCryptoBoringSSL.a" -lstdc++ -lpthread &
+
+c_module CPDF -I "$pdfium/include" -I Sources/CPDF -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
 
 swift_module() {  # name, source folders separated by colons, extra flags
   [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]] || return 0
@@ -79,7 +82,7 @@ swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
 # Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
 if [ "${SIMRENDER_DIR:-}" ]; then
-  (swift_module CoreGraphics Sources/CoreGraphics -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
+  (swift_module CoreGraphics Sources/CoreGraphics -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file=Sources/CPDF/module.modulemap -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib"
    swift_module CoreText Sources/CoreText -swift-version 5 -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
