@@ -66,7 +66,7 @@ static const struct { CGFloat pull; unsigned char dark[8]; } kFill[] = {
   if (_refreshing || !_armed || _pulled < self.simWhole + kBeyond || !self.enabled) return;
   _armed = NO;
   [_scroll simKeepPlace:^{ [self beginRefreshing]; }];
-  [self sendActionsForControlEvents:UIControlEventValueChanged];
+  [self simValueChanged];
 }
 - (void)beginRefreshing {
   if (_refreshing) return;

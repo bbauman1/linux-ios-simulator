@@ -56,10 +56,6 @@ UIKIT_EXTERN NSAttributedStringKey const UIAccessibilitySpeechAttributePunctuati
 UIKIT_EXTERN NSAttributedStringKey const UIAccessibilityTextAttributeHeadingLevel, UIAccessibilityTextAttributeCustom, UIAccessibilityTextAttributeContext;
 typedef NSString *UIAccessibilityPriority NS_TYPED_ENUM;
 UIKIT_EXTERN UIAccessibilityPriority const UIAccessibilityPriorityHigh, UIAccessibilityPriorityDefault, UIAccessibilityPriorityLow;
-typedef NSString *UIAccessibilityTextualContext NS_TYPED_ENUM;
-UIKIT_EXTERN UIAccessibilityTextualContext const UIAccessibilityTextualContextWordProcessing, UIAccessibilityTextualContextNarrative,
-    UIAccessibilityTextualContextMessaging, UIAccessibilityTextualContextSpreadsheet, UIAccessibilityTextualContextFileSystem,
-    UIAccessibilityTextualContextSourceCode, UIAccessibilityTextualContextConsole;
 @protocol UIAccessibilityReadingContent
 - (NSInteger)accessibilityLineNumberForPoint:(CGPoint)point;
 - (nullable NSString *)accessibilityContentForLineNumber:(NSInteger)lineNumber;

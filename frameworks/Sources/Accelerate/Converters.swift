@@ -208,7 +208,7 @@ public func vImageCVImageFormat_CreateWithCVPixelBuffer(_ buffer: CVPixelBuffer!
     if name == kCVImageBufferYCbCrMatrix_ITU_R_601_4 as String { f.set(matrix: kvImage_ARGBToYpCbCrMatrix_ITU_R_601_4.pointee) } else if name == kCVImageBufferYCbCrMatrix_ITU_R_709_2 as String { f.set(matrix: kvImage_ARGBToYpCbCrMatrix_ITU_R_709_2.pointee) }
     else if name.contains("2020") { f.set(matrix: .init(R_Yp: 0.2627, G_Yp: 0.678, B_Yp: 0.0593, R_Cb: -0.13963, G_Cb: -0.36037, B_Cb_R_Cr: 0.5, G_Cr: -0.459786, B_Cr: -0.040214)) } else if name.contains("240M") { f.set(matrix: .init(R_Yp: 0.212, G_Yp: 0.701, B_Yp: 0.087, R_Cb: -0.116, G_Cb: -0.384, B_Cb_R_Cr: 0.5, G_Cr: -0.445, B_Cr: -0.055)) }
   }
-  f.siting = text(kCVImageBufferChromaLocationTopFieldKey) as CFString?; f.space = CVBufferCopyAttachment(buffer, kCVImageBufferCGColorSpaceKey, nil) as? CGColorSpace ?? CVImageBufferGetColorSpace(buffer)?.takeUnretainedValue(); return .passRetained(f)
+  f.siting = text(kCVImageBufferChromaLocationTopFieldKey) as CFString?; f.space = colorSpace(CVBufferCopyAttachment(buffer, kCVImageBufferCGColorSpaceKey, nil)) ?? CVImageBufferGetColorSpace(buffer)?.takeUnretainedValue(); return .passRetained(f)
 }
 public func vImageCVImageFormat_Copy(_ desc: vImageConstCVImageFormat) -> Unmanaged<vImageCVImageFormat>! { let f = vImageCVImageFormat(desc.formatCode); f.set(matrix: desc.matrix?.pointee); f.siting = desc.siting; f.space = desc.space; f.opaque = desc.opaque; for (k, v) in desc.descriptions { f.descriptions[k]?.pointee = v.pointee }; return .passRetained(f) }
 @discardableResult public func vImageCVImageFormat_Retain(_ fmt: vImageCVImageFormat!) -> vImage_Error { if let fmt { _ = Unmanaged.passRetained(fmt) }; return 0 }
@@ -392,3 +392,13 @@ extension vImageConverter {
   public func convert(source: vImage_Buffer, destination: inout vImage_Buffer, flags: vImage.Options = .noFlags) throws { let status = run([source], [destination]); if status != 0 { throw vImage.Error(vImageError: status) } }
 }
 #endif
+
+// A cast to a Core Graphics type takes any object when these are Objective-C's, as with Apple's own.
+private func colorSpace(_ value: Any?) -> CGColorSpace? {
+  #if SIM_OBJC_RUNTIME
+  guard let value, CFGetTypeID(value as AnyObject) == CGColorSpace.typeID else { return nil }
+  return (value as! CGColorSpace)
+  #else
+  return value as? CGColorSpace
+  #endif
+}
