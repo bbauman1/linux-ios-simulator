@@ -16,6 +16,19 @@ import Foundation
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
     /// Values the platform provides, such as the color scheme.
     public private(set) var environment: EnvironmentValues
+    /// Set while a new environment goes down to views that are the same as before. The app's closures, such as the rows of a `ForEach`,
+    /// don't run again then: a model made in one would start over.
+    var passesSameViews = false
+    /// Set below a view or a closure of the app that has just run. Below views of ours that were made again, the app's views can still be the same.
+    var passesNewAppViews = false
+    private var knownAsOurs: [ObjectIdentifier: Bool] = [:]
+    /// Whether a view belongs to SwiftUI itself.
+    func isOurs(_ type: any View.Type) -> Bool {
+        if let known = knownAsOurs[ObjectIdentifier(type)] { return known }
+        let isOurs = String(reflecting: type).hasPrefix("SwiftUI.")
+        knownAsOurs[ObjectIdentifier(type)] = isOurs
+        return isOurs
+    }
     /// Whether the app wants to see the status bar, and how. Up to date after `render()`.
     private var wantedStatusBar = StatusBarWish()
     /// On iOS 27.2 the keyboard covers the bar for swiping home.
@@ -326,6 +339,7 @@ import Foundation
             dirty = []
             for node in nodes where node.isMounted && node.needsEvaluation {
                 node.reevaluate()
+                (passesSameViews, passesNewAppViews) = (false, false)
                 node.invalidateLayout()
                 needsLayout = true
             }
@@ -551,5 +565,10 @@ private final class RootNode: Node {
         child = reconcile(child, view, env)
         invalidateLayout()
     }
-    func updateEnvironment(_ env: EnvironmentValues) { if let content { show(content, env) } }
+    func updateEnvironment(_ env: EnvironmentValues) {
+        guard let content else { return }
+        host.passesSameViews = true
+        defer { host.passesSameViews = false }
+        show(content, env)
+    }
 }

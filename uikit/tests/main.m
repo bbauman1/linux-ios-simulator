@@ -437,8 +437,23 @@ static UIView *Auto(UIView *parent, UIView *v) {
   [parent addSubview:v];
   return v;
 }
+@interface OwnEdges : UIView @end
+@implementation OwnEdges
+- (UIEdgeInsets)safeAreaInsets { return UIEdgeInsetsMake(5, 0, 10, 0); }
+@end
 static void TestAutoLayout(NSString *dir) {
   UIView *root = FreshRoot();
+  // Layout guides follow what a class says about its edges, also where the view is off the screen.
+  UIView *own = [[OwnEdges alloc] initWithFrame:CGRectMake(0, 1200, 200, 300)], *in = [[UIView alloc] initWithFrame:own.bounds];
+  [root addSubview:own]; [own addSubview:in];
+  UIView *whole = Auto(in, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [whole.topAnchor constraintEqualToAnchor:in.safeAreaLayoutGuide.topAnchor], [whole.bottomAnchor constraintEqualToAnchor:in.safeAreaLayoutGuide.bottomAnchor],
+    [whole.leadingAnchor constraintEqualToAnchor:in.leadingAnchor], [whole.trailingAnchor constraintEqualToAnchor:in.trailingAnchor],
+  ]];
+  SIMHostAdvance(0);
+  FRAME(whole, 0, 5, 200, 285);
+  [own removeFromSuperview];
   UIView *a = Auto(root, [UIView new]), *b = Auto(a, [UIView new]);
   NSLayoutConstraint *h = [a.heightAnchor constraintEqualToConstant:100];
   [NSLayoutConstraint activateConstraints:@[
@@ -451,6 +466,16 @@ static void TestAutoLayout(NSString *dir) {
   SIMHostAdvance(0);
   FRAME(a, 16, 70, 370, 100);
   NEAR(b.frame.origin.x, 92.667, 0.001); NEAR(b.frame.origin.y, 31.667, 0.001);  // half points land on whole pixels
+  // Without a constraint for its place, a view lies in its superview's corner.
+  UIView *lost = Auto(a, [UIView new]), *halfLost = Auto(a, [UIView new]);
+  [NSLayoutConstraint activateConstraints:@[
+    [lost.widthAnchor constraintEqualToAnchor:a.widthAnchor], [lost.heightAnchor constraintEqualToAnchor:a.heightAnchor],
+    [halfLost.widthAnchor constraintEqualToConstant:20], [halfLost.heightAnchor constraintEqualToConstant:20], [halfLost.trailingAnchor constraintEqualToAnchor:a.trailingAnchor],
+  ]];
+  [root layoutIfNeeded];
+  FRAME(lost, 0, 0, 370, 100);
+  FRAME(halfLost, 350, 0, 20, 20);
+  [lost removeFromSuperview]; [halfLost removeFromSuperview];
   // Animating a constraint: the frame moves inside layoutIfNeeded.
   [UIView animateWithDuration:0.4 animations:^{ h.constant = 200; [root layoutIfNeeded]; }];
   NEAR(a.frame.size.height, 200, 0);
@@ -3862,6 +3887,12 @@ static void TestControls(void) {
   UISlider *l = [[UISlider alloc] initWithFrame:CGRectMake(20, 300, 200, 33)];
   l.minimumValue = 10; l.maximumValue = 20; l.value = 50;
   NEAR(l.value, 20, 0);
+  // A spinner keeps to its size too, in the middle of a larger view.
+  UIActivityIndicatorView *turning = [[UIActivityIndicatorView alloc] initWithFrame:CGRectMake(0, 0, 200, 100)];
+  [turning startAnimating]; [root addSubview:turning]; SIMHostAdvance(0);
+  NSUInteger inked = LightPixels(turning.layer, turning.bounds);
+  CHECK(inked > 0 && LightPixels(turning.layer, CGRectMake(90, 40, 20, 20)) == inked, "%zu", (size_t)inked);
+  [turning removeFromSuperview];
   // A switch keeps to its size, and Auto Layout sees it 2 points narrower.
   UISwitch *w = [[UISwitch alloc] initWithFrame:CGRectMake(5, 5, 300, 300)];
   w.translatesAutoresizingMaskIntoConstraints = NO;

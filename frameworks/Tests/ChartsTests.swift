@@ -49,6 +49,35 @@ struct Item: Identifiable { let name: String, count: Int, kind: String; var id: 
 
     let texts = draw(Chart(items) { LineMark(x: .value("Name", $0.name), y: .value("Count", $0.count)) }).nodes.compactMap { node -> String? in if case .text(let text) = node.content { text.runs.map(\.string).joined() } else { nil } }
     same(Set(["a", "b", "0", "10", "20", "30"]).isSubset(of: Set(texts)), true, "labels: \(texts)")
+
+    func words(_ chart: some View) -> Set<String> { Set(draw(chart).nodes.compactMap { node in if case .text(let text) = node.content { text.runs.map(\.string).joined() } else { nil } }) }
+    func dots(_ top: Double) -> some View { Chart { PointMark(x: .value("x", 1), y: .value("y", top)) } }
+    // Axes
+    same(words(dots(4).chartXAxis { AxisMarks { AxisValueLabel("own") } }.chartXAxis(.hidden).chartYAxis(.hidden)), [], "an axis with own marks can be hidden outside")
+    same(words(dots(4).chartXAxis { AxisMarks { AxisValueLabel("own") } }.chartXAxis(.visible).chartYAxis(.hidden)), ["own"], "and keeps its marks when shown")
+    func top(_ chart: some View) -> Double? { let proxy = draw(chart).proxy!; return proxy.value(atY: 0, as: Double.self).map { ($0 * 1000).rounded() / 1000 } }
+    same(top(dots(7.3).chartYAxis(.hidden)), 7.3, "without an axis the scale ends at the data")
+    same(top(dots(7.3)), 8, "with one it ends at a round value")
+    same(top(dots(7.3).chartYAxis { AxisMarks(values: .automatic(desiredCount: 4, roundUpperBound: false)) }), 7.3, "unless the app says no")
+    same(top(dots(7.3).chartYAxis { AxisMarks(values: [0, 9]) }), 9, "or gives the values")
+    same(top(dots(2.5).chartYAxis { AxisMarks(values: .automatic(desiredCount: 12)) }), 2.6, "the scale has the steps of its axis")
+    // Bars between two values have the height of a bar, also when marks for the hidden axis are given.
+    let pyramid = draw(Chart(items) { BarMark(xStart: .value("a", 0), xEnd: .value("b", -$0.count), y: .value("Name", $0.name)) }.chartYAxis { AxisMarks { AxisValueLabel() } }.chartYAxis(.hidden).chartXAxis(.hidden))
+    same(pyramid.nodes.contains { abs($0.frame.height - 70) < 0.01 }, true, "height of a lying bar")
+    // Marks that show through a mask
+    let masked = Chart { RectangleMark(xStart: .value("x", 0), xEnd: .value("x", 10)).mask { PointMark(x: .value("x", 5), y: .value("y", 12)).annotation { Text(verbatim: "note") } } }
+    same(words(masked.chartYScale(domain: 0...14).chartXAxis(.hidden)), Set(stride(from: 0, through: 14, by: 2).map { "\($0)" }), "values in a mask have an axis")
+    let hidden = draw(masked.chartYScale(domain: 0...14)).nodes.flatMap { $0.mask ?? [] }
+    func strings(_ nodes: [RenderNode]) -> [String] {
+      nodes.flatMap { node -> [String] in
+        if case .text(let text) = node.content { return [text.runs.map(\.string).joined()] }
+        return strings(node.children)
+      }
+    }
+    same(strings(hidden), ["note"], "and their notes show through")
+    // Names in the colors of a gradient
+    let colors = draw(Chart(items) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.count)).foregroundStyle(by: .value("Kind", $0.kind)) }.chartForegroundStyleScale(range: Gradient(colors: [.yellow, .red]))).proxy!
+    same([colors.foregroundStyle(for: "x"), colors.foregroundStyle(for: "y")].map { String(describing: $0!) } , [0.0, 1].map { String(describing: AnyShapeStyle(Color.yellow.mix(with: .red, by: $0))) }, "names in a gradient")
     finish("Charts")
   }
 }
