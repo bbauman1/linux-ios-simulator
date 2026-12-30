@@ -31,7 +31,7 @@
   {
    "pr": 461,
    "branch": "telegram/lost-shadows",
-   "sha": "9154e6fe73f50312590daac21d587f93e6a06e68",
+   "sha": "bc4de60cd0f86d58ebfade7f18ee660a07e607fc",
    "title": "Draw the shadows of menus, banners and popovers again",
    "since": 1798649630.095895
   },
