@@ -75,6 +75,13 @@ SIM_FOCUS(@[])
 - (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; SIMMovedCorners(self); }
 - (CGRect)bounds { return _layer.bounds; }
 - (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; SIMMovedCorners(self); }
+// Also places pictures set on the layer itself, such as the one of a snapshot.
+- (void)setContentMode:(UIViewContentMode)m {
+  _contentMode = m;
+  NSString *const names[] = { kCAGravityResize, kCAGravityResizeAspect, kCAGravityResizeAspectFill, kCAGravityResize, kCAGravityCenter, kCAGravityBottom, kCAGravityTop,
+                              kCAGravityLeft, kCAGravityRight, kCAGravityBottomLeft, kCAGravityBottomRight, kCAGravityTopLeft, kCAGravityTopRight };
+  _layer.contentsGravity = m >= 0 && m < 13 ? names[m] : kCAGravityResize;
+}
 - (CGPoint)center { return _layer.position; }
 - (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; SIMMovedCorners(self); }
 - (CGAffineTransform)transform { return _layer.affineTransform; }

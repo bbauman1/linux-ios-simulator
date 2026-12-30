@@ -2990,6 +2990,17 @@ static void TestAnimator(void) {
   CHECK(!v.superview && w.superview == root && !done);
   SIMHostAdvance(0.6); CHECK(done == 1);
   CHECK([w snapshotViewAfterScreenUpdates:YES].bounds.size.width == 50);
+  // A snapshot made lower keeps its size with a content mode that says so: here only the red upper half is left.
+  UIView *two = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)], *low = [[UIView alloc] initWithFrame:CGRectMake(0, 20, 40, 20)];
+  two.backgroundColor = UIColor.redColor; low.backgroundColor = UIColor.blueColor; [two addSubview:low];
+  UIView *cut = [two snapshotViewAfterScreenUpdates:YES];
+  cut.clipsToBounds = YES; cut.contentMode = UIViewContentModeTop; cut.frame = CGRectMake(0, 0, 40, 20);
+  UIImage *seen = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 20)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [cut drawViewHierarchyInRect:cut.bounds afterScreenUpdates:YES]; }];
+  NSData *d = CFBridgingRelease(CGDataProviderCopyData(CGImageGetDataProvider(seen.CGImage)));
+  const uint8_t *px = d.bytes; size_t row = CGImageGetBytesPerRow(seen.CGImage), at = (CGImageGetHeight(seen.CGImage) - 4) * row + 4 * (CGImageGetWidth(seen.CGImage) / 2);
+  CHECK(px[at + 1] < 80 && (px[at] > 200) != (px[at + 2] > 200), "%d %d %d", px[at], px[at + 1], px[at + 2]);
+  uint8_t top[4]; memcpy(top, px + 4 * row + 4 * (CGImageGetWidth(seen.CGImage) / 2), 4);
+  CHECK(abs(top[0] - px[at]) < 4 && abs(top[2] - px[at + 2]) < 4, "%d %d", top[0], top[2]);
 }
 
 @interface Tag : UIView
