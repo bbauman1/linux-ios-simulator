@@ -111,10 +111,11 @@ open class AVAudioPCMBuffer: AVAudioBuffer, @unchecked Sendable {
     }
   }
 }
+public enum AVAudioConverterPrimeMethod: Int, Sendable { case pre, normal, none }
 /// Between uncompressed formats. Another rate is drawn as straight lines between samples.
 open class AVAudioConverter: NSObject, @unchecked Sendable {
   public let inputFormat: AVAudioFormat, outputFormat: AVAudioFormat
-  open var primeMethod = 0, downmix = false, sampleRateConverterQuality = 0
+  open var primeMethod = AVAudioConverterPrimeMethod.normal, downmix = false, sampleRateConverterQuality = 0
   private var waiting: [[Double]], place = 0.0, ended = false
   public init?(from fromFormat: AVAudioFormat, to toFormat: AVAudioFormat) { guard fromFormat.sampleRate > 0, toFormat.sampleRate > 0 else { return nil }; inputFormat = fromFormat; outputFormat = toFormat; waiting = Array(repeating: [], count: Int(toFormat.channelCount)) }
   open func reset() { waiting = waiting.map { _ in [] }; place = 0; ended = false }

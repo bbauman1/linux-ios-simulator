@@ -32,8 +32,8 @@ open class VNDocumentCameraScan: NSObject {
 
 public enum RecognizedItem: Identifiable, Sendable {
   public struct Bounds: Sendable { public let topLeft: CGPoint, topRight: CGPoint, bottomRight: CGPoint, bottomLeft: CGPoint }
-  public struct Text: Identifiable, Sendable { public let id: UUID, transcript: String, bounds: Bounds }
-  public struct Barcode: Identifiable, Sendable { public let id: UUID, payloadStringValue: String?, bounds: Bounds }
+  public struct Text: Identifiable, Sendable { public let id: UUID, observation: VNRecognizedTextObservation, bounds: Bounds; public var transcript: String { observation.topCandidates(1).first?.string ?? "" } }
+  public struct Barcode: Identifiable, Sendable { public let id: UUID, observation: VNBarcodeObservation, bounds: Bounds; public var payloadStringValue: String? { observation.payloadStringValue } }
   case text(Text), barcode(Barcode)
   public var id: UUID { switch self { case .text(let one): one.id; case .barcode(let one): one.id } }
   public var bounds: Bounds { switch self { case .text(let one): one.bounds; case .barcode(let one): one.bounds } }

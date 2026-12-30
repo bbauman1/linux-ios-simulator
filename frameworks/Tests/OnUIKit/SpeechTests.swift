@@ -37,6 +37,10 @@ final class Heard: @unchecked Sendable { let lock = NSLock(); var texts: [String
     let asked = made.lock.withLock { made.frames }; check(asked >= 9600 && asked < 48000 && made.code == 0, "computed in order, was \(asked)"); check(made.ends >= 9600, "handed on")
     try await Task.sleep(for: .milliseconds(200)); same(made.lock.withLock { made.frames }, asked, "quiet once stopped")
 
+    let spoken = Heard(), words = AVSpeechUtterance(string: "one two three")
+    AVSpeechSynthesizer().write(words) { buffer in let count = Int((buffer as! AVAudioPCMBuffer).frameLength); spoken.change { $0.frames += count; if count == 0 { $0.ends += 1 } } }
+    await until { spoken.lock.withLock { spoken.ends } > 0 }; check(spoken.ends == 1 && spoken.frames > 2205, "speech as sound, was \(spoken.frames)")
+
     unsetenv("SIM_SPEECH"); check(!SFSpeechRecognizer()!.isAvailable && !SpeechTranscriber.isAvailable, "nothing to hear")
     let deaf = SFSpeechRecognizer()!; deaf.queue = OperationQueue(); _ = deaf.recognitionTask(with: SFSpeechAudioBufferRecognitionRequest()) { _, error in heard.change { $0.code = (error as NSError?)?.code ?? 0 } }; await until { heard.lock.withLock { heard.code } != 0 }; same(heard.code, 201, "says so")
     setenv("SIM_SPEECH", "open the garden door", 1); same(SFSpeechRecognizer.authorizationStatus(), .notDetermined, "not asked"); let answer = await withCheckedContinuation { done in SFSpeechRecognizer.requestAuthorization { done.resume(returning: $0) } }; same(answer, .authorized, "allowed")

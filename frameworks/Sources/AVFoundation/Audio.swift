@@ -198,6 +198,20 @@ open class AVSpeechSynthesizer: NSObject, @unchecked Sendable {
   open private(set) var isSpeaking = false
   open private(set) var isPaused = false
   open func speak(_ u: AVSpeechUtterance) { queue.append(u); if !isSpeaking { isSpeaking = true; begin() } }
+  public typealias BufferCallback = @Sendable (AVAudioBuffer) -> Void
+  /// There is no voice here, so the sound is silence that lasts as long as the words would. An empty buffer comes last.
+  open func write(_ u: AVSpeechUtterance, toBufferCallback callback: @escaping BufferCallback) {
+    let format = AVAudioFormat(standardFormatWithSampleRate: 22050, channels: 1)!, rate = Double(max(u.rate, 0.1))
+    let words = u.speechString.split(whereSeparator: \.isWhitespace).reduce(0.0) { $0 + (0.1 + 0.05 * Double($1.utf16.count)) * 0.5 / rate }
+    var left = Int((u.preUtteranceDelay + words + u.postUtteranceDelay) * format.sampleRate), all: [AVAudioPCMBuffer] = []
+    repeat {
+      let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: 4096)!, count = min(left, 4096)
+      buffer.frameLength = UInt32(count); left -= count; all.append(buffer)
+      if count == 0 { break }
+    } while true
+    nonisolated(unsafe) let made = all
+    DispatchQueue.global().async { for one in made { callback(one) } }
+  }
   private func begin() {
     guard let u = queue.first else { isSpeaking = false; return }
     let s = u.speechString
