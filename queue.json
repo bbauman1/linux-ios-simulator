@@ -96,7 +96,9 @@
    "sha": "7fffc6e7b487e5cc3a5f7fe6970421ed5d3ce4a1",
    "title": "Open share extensions by themselves",
    "body": "`tapsim run --target <share extension> --background -- https://example.com` now opens an app's share extension by itself.\n\n- A page shows what is shared, and the extension opens in a sheet over it, as it does from the share button on a phone. After it completes or cancels, the page says so, and \"Share again\" opens it once more.\n- What follows `--` is shared: links, files or text.\n- Works for extensions with a principal class or a storyboard, and for action extensions with a page of their own.\n\nTested with a new test in simbuild's suite that builds and opens a share extension, and with a real app's extension: open, close, share again.",
-   "since": 1798666978.4691174
+   "since": 1798666978.4691174,
+   "ok": "7fffc6e7b487e5cc3a5f7fe6970421ed5d3ce4a1",
+   "on": "d2b5c42935da5d28b2425e53871bc02618d2e45d"
   },
   {
    "pr": 1000031,
@@ -139,23 +141,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798667512.041159,
-  "beat": 1798667512.0411592
+  "since": 1798667514.1850593,
+  "beat": 1798667514.1850593
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "ef38e824",
-   "kind": "check",
-   "prs": [
-    1000030
-   ],
-   "shas": [
-    "7fffc6e7b487e5cc3a5f7fe6970421ed5d3ce4a1"
-   ],
-   "since": 1798666984.6278834,
-   "beat": 1798667417.237195
-  },
   {
    "by": "817bbe26",
    "kind": "check",
