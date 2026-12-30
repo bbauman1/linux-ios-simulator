@@ -20,6 +20,13 @@
    "sha": "0156a51043a16f8da70819afd057a6f03afda6e2",
    "title": "Add containers that read their children, own gestures, image paint, text renderers and shortcuts",
    "since": 1798628670.6364295
+  },
+  {
+   "pr": 366,
+   "branch": "viewer/lazy-notes",
+   "sha": "3f939fab3f779948850b76666390e6a7a2177c5e",
+   "title": "Free closed long lists, and place rows and headers right after a jump",
+   "since": 1798628849.267211
   }
  ],
  "refused": {},
