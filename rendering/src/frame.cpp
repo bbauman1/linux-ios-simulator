@@ -412,7 +412,7 @@ private:
                 paint.setImageFilter(done);
                 c->setMatrix(SkM44());
                 const SkIRect all = done->computeFastBounds({}).roundOut();
-                auto part = [&](SkIRect r) { if (r.intersect(all)) c->drawRect(SkRect::Make(r), paint); };
+                auto part = [&](SkIRect r) { if (!r.intersect(all)) return; c->save(); c->clipIRect(r); c->drawRect(SkRect::Make(r), paint); c->restore(); };
                 if (!SkIRect::Intersects(middle, all)) { part(all); return; }
                 part(SkIRect::MakeLTRB(all.left(), all.top(), all.right(), middle.top()));
                 part(SkIRect::MakeLTRB(all.left(), middle.top(), middle.left(), middle.bottom()));
