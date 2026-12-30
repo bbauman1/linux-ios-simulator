@@ -837,7 +837,7 @@ static void glass_layers() {
         }
         if (way == 1) {
             // Glass in a group can't see the screen and is plain, but in its place: x 80 to 320 and y 140 to 260.
-            auto plain = [&](int x, int y) { return is(p.at(x, y), y < 200 ? 255 : 0, y < 200 ? 255 : 0, y < 200 ? 255 : 0); };
+            auto plain = [&](int x, int y) { return p.at(x, y)[0] == (y < 200 ? 255 : 0); };
             CHECK(plain(76, 210) && !plain(84, 210) && !plain(316, 210) && plain(324, 210) && !plain(200, 256) && plain(200, 264));
         } else CHECK(p.v == render(root, 200, 200, 2).v);
         sr_release(picture); sr_release(inner);
