@@ -64,6 +64,10 @@ public enum ToolSteps {
         try Files.writeIfChanged(AssetSymbols.swiftSource(compiler.assets, extensions: extensions, isPackage: isPackage), to: output)
     }
 
+    public static func stringSymbols(catalogs: [String], output: String, isPackage: Bool) throws {
+        try Files.writeIfChanged(StringSymbols.swiftSource(catalogs, isPackage: isPackage), to: output)
+    }
+
     public static func modelClass(_ path: String, output: String, isPackage: Bool) throws {
         try Files.writeIfChanged(MachineLearningModel(path).swiftSource(name: path.lastPathComponent.deletingPathExtension, isPackage: isPackage), to: output)
     }
@@ -132,10 +136,19 @@ public enum ToolSteps {
         }
         try process.run()
         process.waitUntilExit()
+        // A generator that CocoaPods can't get for Linux, such as R.swift. Projects often keep the file that it made.
+        if process.terminationStatus == 127, !spec.outputs.isEmpty, spec.outputs.allSatisfy(Files.exists) {
+            print("warning: a script needs a program that is not here, so what it made before stays")
+            return try touch(stamp)
+        }
         guard process.terminationStatus == 0 else {
             throw SimBuildError("script failed with exit code \(process.terminationStatus)")
         }
-        for output in spec.outputs where !Files.exists(output) { throw SimBuildError("script did not produce \(output)") }
+        for output in spec.outputs where !Files.exists(output) {
+            // Xcode only minds when something needs the file. Projects list one that is never written, so that the script always runs.
+            if [.ignored, .resource].contains(fileRole(output)) { try touch(output); continue }
+            throw SimBuildError("script did not produce \(output)")
+        }
         try touch(stamp)
     }
 
@@ -144,7 +157,8 @@ public enum ToolSteps {
     /// Whether a source uses something that only the source rewriter can make compile. SwiftUI apps can use UIKit's names, such as
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
-        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue("].contains { text.contains($0) }
+        ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged", "NSSelectorFromString", " AnyObject)?.", "func < (lhs: NSNumber", "func getObjectValue(", "forResourcesWithExtension:"].contains { text.contains($0) }
+            || text.contains("#Predicate") && text.contains(".evaluate(")
             || text.contains(#/\b(UI|CI|CA|UN)[A-Z]|#(color|image)Literal|\.(keyboardType|textContentType)\(/#)
             // Foundation for Linux refuses this in async functions
             || text.contains("Timer.scheduledTimer(") || text.contains("in: .tracking") || text.contains("RunLoop.Mode.tracking")
@@ -272,10 +286,16 @@ public enum ToolSteps {
 
     /// Darwin is hidden from `canImport`, because packages that support Linux ask for it to choose between the two. A file that has
     /// os_unfair_lock behind that question would lose the lock: we do have it, so the answer in such a file is yes.
+    ///
+    /// Apple's Foundation brings all of Darwin. Ours brings Glibc, so files with a name that only Darwin has get the import.
     static func showDarwin(_ text: String) -> String? {
+        if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec"].contains(where: text.contains) {
+            return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+        }
         guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
+            .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
     }
 

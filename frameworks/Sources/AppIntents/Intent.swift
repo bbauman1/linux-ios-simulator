@@ -12,6 +12,7 @@ public protocol AppIntent: Sendable {
   static var title: LocalizedStringResource { get }
   static var description: IntentDescription? { get }
   static var openAppWhenRun: Bool { get }
+  static var supportedModes: IntentModes { get }
   static var isDiscoverable: Bool { get }
   static var authenticationPolicy: IntentAuthenticationPolicy { get }
   static var parameterSummary: SummaryContent { get }
@@ -22,6 +23,7 @@ public protocol AppIntent: Sendable {
 extension AppIntent {
   public static var description: IntentDescription? { nil }
   public static var openAppWhenRun: Bool { false }
+  public static var supportedModes: IntentModes { openAppWhenRun ? .foreground : .background }
   public static var isDiscoverable: Bool { true }
   public static var authenticationPolicy: IntentAuthenticationPolicy { .alwaysAllowed }
   public static var persistentIdentifier: String { String(describing: Self.self) }
@@ -29,6 +31,9 @@ extension AppIntent {
   public typealias Dependency = AppDependency
   public typealias Summary = IntentParameterSummary<Self>
   public typealias When = ParameterSummaryWhenCondition<Self>
+  public typealias Switch = ParameterSummarySwitchCondition<Self>
+  public typealias Case<Value> = ParameterSummaryCaseCondition<Self, Value>
+  public typealias DefaultCase = ParameterSummaryDefaultCaseCondition<Self>
   public func callAsFunction(donate: Bool = false) async throws -> PerformResult { try await perform() }
   @discardableResult public func donate() async throws -> IntentDonationIdentifier { IntentDonationIdentifier() }
   @discardableResult public func donate(result: PerformResult) async throws -> IntentDonationIdentifier { IntentDonationIdentifier() }

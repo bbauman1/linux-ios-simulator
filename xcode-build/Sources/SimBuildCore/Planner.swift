@@ -273,6 +273,13 @@ public final class Planner {
             swift.append(output)
         }
 
+        let texts = key.host ? [] : target.resources.filter { !$0.verbatim }.map { settings.expand($0.path) }.filter { $0.pathExtension == "xcstrings" && Files.exists($0) }
+        if !texts.isEmpty, !swift.isEmpty, settings.bool("STRING_CATALOG_GENERATE_SYMBOLS", default: target.package != nil) {
+            let output = layout.derived.appending(path: "GeneratedStringSymbols.swift")
+            add("Generate string names for \(target.name)", tool("string-symbols", ["--output", output] + (target.package == nil ? [] : ["--package"]) + texts), inputs: texts, outputs: [output])
+            swift.append(output)
+        }
+
         let learned = models + target.resources.filter { !$0.verbatim }.map { settings.expand($0.path) }
         for path in learned where ["mlmodel", "mlpackage"].contains(path.pathExtension) && !swift.isEmpty && !key.host {
             guard settings.string("COREML_CODEGEN_LANGUAGE") != "None" else { continue }
@@ -624,10 +631,22 @@ public final class Planner {
                         arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_\(name)_SwiftUI"]
                     }
                 }
+                // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
+                if target.kind.isFramework || target.podModuleMap != nil, texts.contains(where: { $0.contains(#/\bUI[A-Z]/#) }),
+                   simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
+                   ([target.podModuleMap?.umbrella].compactMap { $0 } + target.headers.filter { $0.visibility == .public }.map(\.path))
+                    .contains(where: { readText($0)?.contains(#/[#@]import\s+(<UIKit/|UIKit;)/#) == true }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
+                }
                 // UIKit and SwiftUI bring Metal along on Apple, through QuartzCore. Only code that uses it has to load it here.
                 if texts.contains(where: { $0.contains("MTL") || $0.contains("CAMetal") }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
                     let needsLayer = texts.contains { $0.contains("CAMetal") }
                     arguments += (["Metal"] + (needsLayer ? ["_Metal_UIKit"] : [])).flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                }
+                // UIKit and SwiftUI bring Core Text along too.
+                if texts.contains(where: { $0.contains(#/\bCT(Font|Line|Frame|Run|Paragraph)[A-Z]?/#) && $0.contains(#/import (UIKit|SwiftUI)/#) }),
+                   simulatorModules.contains(where: { $0.contains("/CoreText.swiftmodule") }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CoreText"]
                 }
                 // What Linux's XCTest lacks, such as XCTAttachment
                 if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), texts.contains(where: { ImportReport.imports("XCTest", $0) }) {
@@ -722,6 +741,8 @@ public final class Planner {
         while let word = words.popFirst() {
             // These belong to the macOS linker or to Xcode's own bookkeeping.
             if word == "-framework" || word == "-weak_framework" { _ = words.popFirst(); continue }
+            // The simulator's modules cause warnings that Apple's don't
+            if word == "-warnings-as-errors" { continue }
             result.append(word)
         }
         return result
@@ -792,7 +813,8 @@ public final class Planner {
         // These are linked as dependencies.
         let built = Set(target.dependencies.compactMap { graph.targets[$0.id]?.settings.string("FULL_PRODUCT_NAME") })
         return result.filter { flag in
-            !builtIn.contains(flag) && !built.contains("lib\(flag.dropFirst(2)).a") && !built.contains("lib\(flag.dropFirst(2)).dylib")
+            // Swift's own parts, such as libswiftCoreGraphics, come with the modules
+            !builtIn.contains(flag) && !flag.hasPrefix("-lswift") && !built.contains("lib\(flag.dropFirst(2)).a") && !built.contains("lib\(flag.dropFirst(2)).dylib")
         }
     }
 

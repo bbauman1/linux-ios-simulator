@@ -157,3 +157,16 @@ static char kGrows;
 - (CGPoint)locationInCoordinateSpace:(id<UICoordinateSpace>)s { return CGPointZero; }
 - (void)cancelInteraction {}
 @end
+
+#pragma mark Vertical bars
+@implementation UITraitCollection (UIVerticalBar)
+- (UIVerticalBarEdge)verticalBarEdge { return UIVerticalBarEdgeUnspecified; }
+@end
+@implementation UIViewController (UIVerticalBar)
+- (UIVerticalBarBehavior)preferredVerticalBarBehavior { return UIVerticalBarBehaviorAutomatic; }
+- (void)setNeedsUpdateOfVerticalBarBehavior {}
+@end
+@implementation UIBarButtonItem (UIVerticalBar)
+- (UIBarButtonItemAxisBehavior)axisBehavior { return [objc_getAssociatedObject(self, @selector(axisBehavior)) integerValue]; }
+- (void)setAxisBehavior:(UIBarButtonItemAxisBehavior)b { objc_setAssociatedObject(self, @selector(axisBehavior), @(b), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+@end

@@ -92,6 +92,12 @@ public struct ToolbarVerticalBehavior: Hashable, Sendable {
     public static let automatic = Self(name: "automatic"), disabled = Self(name: "disabled")
 }
 extension View { nonisolated public func toolbarVerticalBehavior(_ behavior: ToolbarVerticalBehavior) -> some View { self } }
+/// What a bar on the side leaves out first when there is too little room.
+public struct ToolbarVerticalCompressionBehavior: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), prefersToolbarItems = Self(name: "prefersToolbarItems"), prefersTabBar = Self(name: "prefersTabBar")
+}
+extension View { nonisolated public func toolbarVerticalCompressionBehavior(_ behavior: ToolbarVerticalCompressionBehavior) -> some View { self } }
 extension EnvironmentValues {
     /// The side of a vertical bar: always `nil`, as on every device without one.
     public var toolbarVerticalEdge: HorizontalEdge? { nil }
@@ -105,7 +111,13 @@ private struct ToolbarContentHost<C: ToolbarContent>: View {
 }
 
 extension View {
-    nonisolated func toolbarEntries(_ entries: [ToolbarEntry]) -> some View {
+    nonisolated func toolbarEntries(_ given: [ToolbarEntry]) -> some View {
+        // Secondary actions share one menu, at the end of the bar
+        let secondary = given.filter(\.placement.isSecondary)
+        var entries = given.filter { !$0.placement.isSecondary }
+        if !secondary.isEmpty {
+            entries += MainActor.assumeIsolated { ToolbarOverflowMenu { ForEach(secondary.indices, id: \.self) { secondary[$0].content.environment(\.isInBar, false) } }._entries.list }
+        }
         // With an app's own content among them, all go through the background, which keeps their order.
         let hasCustom = entries.contains(where: \.isCustom), direct = hasCustom ? [] : entries
         let bar = direct.filter { $0.placement.side != .keyboard }, keyboard = direct.filter { $0.placement.side == .keyboard }

@@ -52,3 +52,54 @@ public enum UIAccessibility {
     public static var announcementDidFinishNotification: NSNotification.Name { .init("UIAccessibilityAnnouncementDidFinishNotification") }
     public static var elementFocusedNotification: NSNotification.Name { .init("UIAccessibilityElementFocusedNotification") }
 }
+
+/// Every object can have a label and the like. Views, bar items and accessibility elements have their own members, which win over these.
+public protocol _SIMAccessible: AnyObject {}
+extension NSObject: _SIMAccessible {}
+@MainActor private final class PlainAccessibility {
+    var isElement = false, label: String?, hint: String?, value: String?, identifier: String?, traits = UIAccessibilityTraits.none, frame = CGRect.zero, elements: [Any]?
+    static let objects = NSMapTable<AnyObject, AnyObject>.weakToStrongObjects()
+    static func of(_ object: AnyObject) -> PlainAccessibility {
+        if let known = objects.object(forKey: object) as? PlainAccessibility { return known }
+        let new = PlainAccessibility()
+        objects.setObject(new, forKey: object)
+        return new
+    }
+}
+@MainActor extension _SIMAccessible {
+    private func read<T>(_ responder: (UIResponder) -> T, _ item: (UIBarItem) -> T, _ plain: (PlainAccessibility) -> T) -> T {
+        if let r = self as? UIResponder { responder(r) } else if let i = self as? UIBarItem { item(i) } else { plain(PlainAccessibility.of(self)) }
+    }
+    public var isAccessibilityElement: Bool {
+        get { read(\.isAccessibilityElement, \.isAccessibilityElement, \.isElement) }
+        set { read({ $0.isAccessibilityElement = newValue }, { $0.isAccessibilityElement = newValue }, { $0.isElement = newValue }) }
+    }
+    public var accessibilityLabel: String? {
+        get { read(\.accessibilityLabel, \.accessibilityLabel, \.label) }
+        set { read({ $0.accessibilityLabel = newValue }, { $0.accessibilityLabel = newValue }, { $0.label = newValue }) }
+    }
+    public var accessibilityHint: String? {
+        get { read(\.accessibilityHint, \.accessibilityHint, \.hint) }
+        set { read({ $0.accessibilityHint = newValue }, { $0.accessibilityHint = newValue }, { $0.hint = newValue }) }
+    }
+    public var accessibilityValue: String? {
+        get { read(\.accessibilityValue, \.accessibilityValue, \.value) }
+        set { read({ $0.accessibilityValue = newValue }, { $0.accessibilityValue = newValue }, { $0.value = newValue }) }
+    }
+    public var accessibilityIdentifier: String? {
+        get { read(\.accessibilityIdentifier, \.accessibilityIdentifier, \.identifier) }
+        set { read({ $0.accessibilityIdentifier = newValue }, { $0.accessibilityIdentifier = newValue }, { $0.identifier = newValue }) }
+    }
+    public var accessibilityTraits: UIAccessibilityTraits {
+        get { read(\.accessibilityTraits, \.accessibilityTraits, \.traits) }
+        set { read({ $0.accessibilityTraits = newValue }, { $0.accessibilityTraits = newValue }, { $0.traits = newValue }) }
+    }
+    public var accessibilityFrame: CGRect {
+        get { read(\.accessibilityFrame, \.accessibilityFrame, \.frame) }
+        set { read({ $0.accessibilityFrame = newValue }, { $0.accessibilityFrame = newValue }, { $0.frame = newValue }) }
+    }
+    public var accessibilityElements: [Any]? {
+        get { read(\.accessibilityElements, \.accessibilityElements, \.elements) }
+        set { read({ $0.accessibilityElements = newValue }, { $0.accessibilityElements = newValue }, { $0.elements = newValue }) }
+    }
+}

@@ -7,7 +7,12 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic) SEL action;
 @end
 /// The old Copy and Paste bubble. UIEditMenuInteraction is the newer way.
+typedef NS_ENUM(NSInteger, UIMenuControllerArrowDirection) {
+  UIMenuControllerArrowDefault, UIMenuControllerArrowUp, UIMenuControllerArrowDown, UIMenuControllerArrowLeft, UIMenuControllerArrowRight
+};
 @interface UIMenuController : NSObject
+/// Kept for the app to read. The menu chooses its place itself, and has no arrow.
+@property(nonatomic) UIMenuControllerArrowDirection arrowDirection;
 @property(class, nonatomic, readonly) UIMenuController *sharedMenuController;
 @property(nonatomic, getter=isMenuVisible) BOOL menuVisible;
 - (void)setMenuVisible:(BOOL)menuVisible animated:(BOOL)animated;

@@ -32,8 +32,8 @@ extension AlarmManager { public struct AlarmUpdates: AsyncSequence, @unchecked S
 extension AlarmManager { public struct AlarmConfiguration<Metadata: AlarmMetadata>: @unchecked Sendable {
   public init(countdownDuration: Alarm.CountdownDuration? = nil, schedule: Alarm.Schedule? = nil, attributes: AlarmAttributes<Metadata>, stopIntent: (any LiveActivityIntent)? = nil, secondaryIntent: (any LiveActivityIntent)? = nil, sound: AlertConfiguration.AlertSound) {  }
   init() {}
-  public static func alarm(schedule: Alarm.Schedule? = nil, attributes: AlarmAttributes<Metadata>, stopIntent: (any LiveActivityIntent)? = nil, secondaryIntent: (any LiveActivityIntent)? = nil, sound: AlertConfiguration.AlertSound) -> AlarmManager.AlarmConfiguration<Metadata> { _missing("alarm") }
-  public static func timer(duration: TimeInterval, attributes: AlarmAttributes<Metadata>, stopIntent: (any LiveActivityIntent)? = nil, secondaryIntent: (any LiveActivityIntent)? = nil, sound: AlertConfiguration.AlertSound) -> AlarmManager.AlarmConfiguration<Metadata> { _missing("timer") }
+  public static func alarm(schedule: Alarm.Schedule? = nil, attributes: AlarmAttributes<Metadata>, stopIntent: (any LiveActivityIntent)? = nil, secondaryIntent: (any LiveActivityIntent)? = nil, sound: AlertConfiguration.AlertSound = .default) -> AlarmManager.AlarmConfiguration<Metadata> { _missing("alarm") }
+  public static func timer(duration: TimeInterval, attributes: AlarmAttributes<Metadata>, stopIntent: (any LiveActivityIntent)? = nil, secondaryIntent: (any LiveActivityIntent)? = nil, sound: AlertConfiguration.AlertSound = .default) -> AlarmManager.AlarmConfiguration<Metadata> { _missing("timer") }
 } }
 extension AlarmManager { public struct AlarmAuthorizationStateUpdates: AsyncSequence, @unchecked Sendable {
   public typealias Element = AlarmManager.AuthorizationState

@@ -30,6 +30,8 @@ public enum UITraitForceTouchCapability: UITraitDefinition, _SystemTrait { publi
 public enum UITraitActiveAppearance: UITraitDefinition, _SystemTrait { public static var defaultValue: UIUserInterfaceActiveAppearance { .unspecified }; static var _key: String { "activeAppearance" } }
 public enum UITraitSceneCaptureState: UITraitDefinition, _SystemTrait { public static var defaultValue: UISceneCaptureState { .unspecified }; static var _key: String { "sceneCaptureState" } }
 
+public enum UITraitVerticalBarEdge: UITraitDefinition, _SystemTrait { public static var defaultValue: UIVerticalBarEdge { .unspecified }; static var _key: String { "verticalBarEdge" } }
+
 private func _key(_ t: any UITraitDefinition.Type) -> String { (t as? any _SystemTrait.Type)?._key ?? t.identifier }
 private func _keys(_ traits: [UITrait]) -> [String] { traits.map(_key) }
 
@@ -100,7 +102,8 @@ extension UITraitCollection {
         "verticalSizeClass": \UITraitCollection.verticalSizeClass, "displayScale": \UITraitCollection.displayScale, "layoutDirection": \UITraitCollection.layoutDirection,
         "accessibilityContrast": \UITraitCollection.accessibilityContrast, "legibilityWeight": \UITraitCollection.legibilityWeight, "preferredContentSizeCategory": \UITraitCollection.preferredContentSizeCategory,
         "userInterfaceIdiom": \UITraitCollection.userInterfaceIdiom, "displayGamut": \UITraitCollection.displayGamut, "forceTouchCapability": \UITraitCollection.forceTouchCapability,
-        "activeAppearance": \UITraitCollection.activeAppearance, "sceneCaptureState": \UITraitCollection.sceneCaptureState]
+        "activeAppearance": \UITraitCollection.activeAppearance, "sceneCaptureState": \UITraitCollection.sceneCaptureState,
+        "verticalBarEdge": \UITraitCollection.verticalBarEdge]
     public subscript<T: UITraitDefinition>(trait: T.Type) -> T.Value {
         if let s = trait as? any _SystemTrait.Type { return self[keyPath: Self.paths[s._key]!] as! T.Value }
         return _TraitValues.value(simValue(trait.identifier)) ?? trait.defaultValue
@@ -163,4 +166,12 @@ extension UITraitChangeObservable where Self: UIWindowScene {
     @_disfavoredOverload @discardableResult public func registerForTraitChanges(_ traits: [UITrait], handler: @escaping @MainActor (_ traitEnvironment: Self, _ previousTraitCollection: UITraitCollection) -> Void) -> any UITraitChangeRegistration {
         simRegister(forTraitKeys: _keys(traits)) { me, old in handler(me as! Self, old) }
     }
+}
+extension UITraitCollection {
+    /// What an app registers for to hear that its colors, its pictures or the place of the vertical bar may have changed.
+    public class var systemTraitsAffectingColorAppearance: [UITrait] { [UITraitUserInterfaceIdiom.self, UITraitUserInterfaceStyle.self, UITraitUserInterfaceLevel.self, UITraitDisplayGamut.self, UITraitAccessibilityContrast.self] }
+    public class var systemTraitsAffectingImageLookup: [UITrait] {
+        systemTraitsAffectingColorAppearance + [UITraitHorizontalSizeClass.self, UITraitVerticalSizeClass.self, UITraitDisplayScale.self, UITraitLayoutDirection.self, UITraitPreferredContentSizeCategory.self, UITraitLegibilityWeight.self]
+    }
+    public class var systemTraitsAffectingVerticalBarEdge: [UITrait] { [UITraitVerticalBarEdge.self] }
 }
