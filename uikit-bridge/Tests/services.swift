@@ -54,7 +54,7 @@ final class Pager: NSObject, UIPageControlTimerProgressDelegate {
         advance(2.5)  // it is as dark as before at the end of each beat
         check("pulses on \(ink()) \(rest)", ink() < rest * 0.95)
         star.removeSymbolEffect(ofType: .pulse)
-        advance(0.1)
+        advance(2)  // the beat is finished first
         check("stops \(ink()) \(rest)", abs(ink() / rest - 1) < 0.01)
         star.addSymbolEffect(.disappear)
         advance(1)
