@@ -9,7 +9,8 @@ xcodebuild -project metal-probe/MetalProbe.xcodeproj -scheme MetalProbe -destina
 xcrun simctl install "$SIM" build/metal-probe/Build/Products/Debug-iphonesimulator/MetalProbe.app
 docs="$(xcrun simctl get_app_container "$SIM" dev.simref.MetalProbe data)/Documents"
 [ $# -gt 0 ] || rm -f "$OUT/stopped.txt"  # one section alone leaves what is known about the others
-for section in ${*:-about memory pictures filters scaling lookup matrices transposed transposed-same transposed-full transposed-valid padding upsampling models shapes}; do
+for section in ${*:-about memory pictures filters scaling lookup matrices transposed transposed-same transposed-full transposed-valid padding upsampling models shapes \
+    folding folding-part pad-zero pad-clamp pad-constant pad-mirror pad-mirror-edge reshaping resizing regions comparing gram groups grid weighted defaults arrays array-shapes array-memory array-buffer array-math array-sums}; do
   rm -f "$docs/metal-probe-$section.json"
   pid=$(xcrun simctl launch --terminate-running-process "$SIM" dev.simref.MetalProbe -section "$section" | awk '{print $NF}')
   # Sections write their file more than once, so wait until it hasn't changed for two seconds.

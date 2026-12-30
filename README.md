@@ -94,7 +94,7 @@ Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim ru
 | Liquid Glass (iOS 26 and later) | 🟡 Tab bars, toolbars, buttons, controls, alerts, menus, sheets, search, the keyboard and date pickers, in SwiftUI and UIKit |
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
 | Games | 🟡 SpriteKit and SceneKit, with physics. No sound |
-| Metal | 🟡 Shaders, `MTKView`, `CAMetalLayer`, compute, Metal Performance Shaders' image filters and Model I/O, in Swift and Objective-C, all on the processor. Heavy scenes are slow. No ray tracing, tessellation or mesh shaders |
+| Metal | 🟡 Shaders, `MTKView`, `CAMetalLayer`, compute, Metal Performance Shaders (filters, matrices, trained networks) and Model I/O, in Swift and Objective-C, all on the processor. Heavy scenes are slow. No ray tracing, tessellation or mesh shaders |
 | Third-party apps | 🟡 21 open source apps open, [see above](#will-my-app-run). Most are small. Many large apps don't build yet |
 | Speed | 🟡 After a one-line change, MovieSwiftUI (about 100 Swift files) builds in 1 second on a 4-core cloud machine. Scrolling in our shop app is about as smooth there as in Apple's simulator on an M1 Max. A full-screen shader runs at about 30 frames a second there, against 60 on the Mac |
 

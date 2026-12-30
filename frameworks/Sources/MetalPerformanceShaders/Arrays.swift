@@ -1,0 +1,236 @@
+import Foundation
+import Metal
+
+// Arrays with up to 16 dimensions. Dimension 0 is the one whose numbers lie next to each other; a shape lists it last.
+
+public struct MPSDimensionSlice: Sendable { public var start = 0, length = 0; public init() {}; public init(start: Int, length: Int) { self.start = start; self.length = length } }
+public struct MPSAliasingStrategy: OptionSet, Sendable {
+  public let rawValue: UInt
+  public init(rawValue: UInt) { self.rawValue = rawValue }
+  public static let shallAlias = Self(rawValue: 1), shallNotAlias = Self(rawValue: 2), aliasingReserved: Self = [.shallAlias, .shallNotAlias], preferTemporaryMemory = Self(rawValue: 4), preferNonTemporaryMemory = Self(rawValue: 8)
+}
+
+open class MPSNDArrayDescriptor: NSObject, NSCopying {
+  open var dataType: MPSDataType
+  open var preferPackedRows = false
+  /// The lengths before cutting and turning; what is left of each dimension; which one of `whole` a dimension is.
+  fileprivate(set) var whole: [Int], cuts: [Range<Int>], order: [Int]
+  init(_ t: MPSDataType, _ sizes: [Int]) { dataType = t; whole = sizes; cuts = sizes.map { 0..<$0 }; order = Array(sizes.indices) }
+  public convenience init(dataType: MPSDataType, dimensionCount n: Int, dimensionSizes: UnsafeMutablePointer<Int>) { self.init(dataType, Array(UnsafeBufferPointer(start: dimensionSizes, count: n))) }
+  public convenience init(dataType: MPSDataType, shape: [NSNumber]) { self.init(dataType, shape.reversed().map(\.intValue)) }
+  open func copy(with zone: NSZone? = nil) -> Any { let d = MPSNDArrayDescriptor(dataType, whole); d.cuts = cuts; d.order = order; d.preferPackedRows = preferPackedRows; return d }
+  var sizes: [Int] { cuts.map(\.count) }
+  open var numberOfDimensions: Int {
+    get { cuts.count }
+    set { while cuts.count < newValue { order.append(whole.count); whole.append(1); cuts.append(0..<1) }; if newValue < cuts.count { let s = Array(sizes.prefix(newValue)); start(s) } }
+  }
+  private func start(_ s: [Int]) { whole = s; cuts = s.map { 0..<$0 }; order = Array(s.indices) }
+  open func length(ofDimension i: Int) -> Int { cuts.indices.contains(i) ? cuts[i].count : 1 }
+  open func sliceRange(forDimension i: Int) -> MPSDimensionSlice { cuts.indices.contains(i) ? MPSDimensionSlice(start: cuts[i].lowerBound, length: cuts[i].count) : MPSDimensionSlice(start: 0, length: 1) }
+  open func sliceDimension(_ i: Int, withSubrange r: MPSDimensionSlice) { let first = cuts[i].lowerBound + r.start; cuts[i] = first..<min(cuts[i].upperBound, first + r.length) }
+  open func transposeDimension(_ i: Int, withDimension k: Int) { numberOfDimensions = max(numberOfDimensions, i + 1, k + 1); cuts.swapAt(i, k); order.swapAt(i, k) }
+  open func permute(withDimensionOrder p: UnsafeMutablePointer<Int>) { let c = cuts, o = order; for i in c.indices { cuts[i] = c[p[i]]; order[i] = o[p[i]] } }
+  open func dimensionOrder() -> SIMD16<UInt8> { var v = SIMD16<UInt8>(); for i in 0..<16 { v[i] = UInt8(i < order.count ? order[i] : i) }; return v }
+  open func getShape() -> [NSNumber] { sizes.reversed().map { NSNumber(value: $0) } }
+  open func reshape(withDimensionCount n: Int, dimensionSizes: UnsafeMutablePointer<Int>) { start(Array(UnsafeBufferPointer(start: dimensionSizes, count: n))) }
+  open func reshape(withShape shape: [NSNumber]) { start(shape.reversed().map(\.intValue)) }
+}
+
+/// Copies numbers between two places. Strides are in bytes.
+private func move(_ sizes: [Int], _ from: UnsafeRawPointer, _ a: [Int], _ t: MPSDataType, _ to: UnsafeMutableRawPointer, _ b: [Int], _ u: MPSDataType) {
+  guard let row = sizes.first, !sizes.contains(0) else { return }
+  let n = t.bytes, tight = t == u && a[0] == n && b[0] == n; nonisolated(unsafe) let from = from, to = to
+  parallel(sizes.dropFirst().reduce(1, *), row) { k in
+    var p = from, q = to, rest = k; for i in sizes.indices.dropFirst() { p += rest % sizes[i] * a[i]; q += rest % sizes[i] * b[i]; rest /= sizes[i] }
+    if tight { memcpy(q, p, row * n) } else if t == u { for i in 0..<row { memcpy(q + i * b[0], p + i * a[0], n) } } else { for i in 0..<row { store(q + i * b[0], u, loaded(p + i * a[0], t)) } }
+  }
+}
+private func packed(_ sizes: [Int], _ element: Int, rows: Int = 1) -> [Int] {
+  var all = [element]; for i in sizes.indices.dropLast() { let n = all[i] * sizes[i]; all.append(i == 0 ? (n + rows - 1) / rows * rows : n) }
+  return all
+}
+
+public protocol MPSNDArrayAllocator: NSObjectProtocol { func array(for cmdBuf: any MTLCommandBuffer, arrayDescriptor descriptor: MPSNDArrayDescriptor, kernel: MPSKernel) -> MPSNDArray }
+private final class Allocator: NSObject, MPSNDArrayAllocator, Sendable {
+  let temporary: Bool
+  init(_ t: Bool) { temporary = t }
+  func array(for b: any MTLCommandBuffer, arrayDescriptor d: MPSNDArrayDescriptor, kernel: MPSKernel) -> MPSNDArray { temporary ? MPSTemporaryNDArray(commandBuffer: b, descriptor: d) : MPSNDArray(device: b.device, descriptor: d) }
+  static let lasting = Allocator(false), short = Allocator(true)
+}
+open class MPSNDArray: NSObject, @unchecked Sendable {
+  open var label: String?
+  public let device: any MTLDevice, dataType: MPSDataType
+  public private(set) var parent: MPSNDArray?
+  let data: any MTLBuffer, offset: Int, sizes: [Int], strides: [Int]
+  private let own: Bool
+  fileprivate init(_ b: any MTLBuffer, _ offset: Int, _ t: MPSDataType, _ sizes: [Int], _ strides: [Int], _ parent: MPSNDArray?, own: Bool) { device = b.device; data = b; self.offset = offset; dataType = t; self.sizes = sizes; self.strides = strides; self.parent = parent; self.own = own }
+  /// Rows start at multiples of 16 bytes, unless the descriptor asks for packed ones.
+  public init(device: any MTLDevice, descriptor d: MPSNDArrayDescriptor) {
+    self.device = device; dataType = d.dataType; sizes = d.sizes.isEmpty ? [1] : d.sizes; strides = packed(sizes, dataType.bytes, rows: d.preferPackedRows ? 1 : 16); offset = 0; own = true
+    data = device.makeBuffer(length: max(16, zip(sizes, strides).map(*).max()!), options: [])!
+  }
+  public convenience init(device: any MTLDevice, scalar: Double) { self.init(device: device, descriptor: MPSNDArrayDescriptor(.float32, [1])); store(start, .float32, Float(scalar)) }
+  public convenience init(buffer: any MTLBuffer, offset: Int, descriptor d: MPSNDArrayDescriptor) { let s = d.sizes.isEmpty ? [1] : d.sizes; self.init(buffer, offset, d.dataType, s, packed(s, d.dataType.bytes, rows: d.preferPackedRows ? 1 : 16), nil, own: false) }
+  open class func defaultAllocator() -> any MPSNDArrayAllocator { Allocator.lasting }
+  var start: UnsafeMutableRawPointer { data.contents() + offset }
+  open var dataTypeSize: Int { dataType.bytes }
+  open var numberOfDimensions: Int { sizes.count }
+  open func length(ofDimension i: Int) -> Int { sizes.indices.contains(i) ? sizes[i] : 1 }
+  open func descriptor() -> MPSNDArrayDescriptor { MPSNDArrayDescriptor(dataType, sizes) }
+  open func resourceSize() -> Int { data.length }
+  open func userBuffer() -> (any MTLBuffer)? { own ? nil : data }
+  open func synchronize(on commandBuffer: any MTLCommandBuffer) {}
+
+  /// The same numbers, cut, turned or in another shape. Nil if that needs a copy.
+  open func arrayView(with d: MPSNDArrayDescriptor) -> MPSNDArray? {
+    var steps = strides
+    if d.whole != sizes {
+      let n = max(d.whole.count, sizes.count); func filled(_ a: [Int]) -> [Int] { a + Array(repeating: 1, count: n - a.count) }
+      if filled(d.whole) == filled(sizes) { while steps.count < n { steps.append(steps.last! * (steps.count <= sizes.count ? sizes[steps.count - 1] : 1)) } } else {
+        guard d.whole.reduce(1, *) == sizes.reduce(1, *), strides == packed(sizes, dataTypeSize) else { return nil }
+        steps = packed(d.whole, dataTypeSize)
+      }
+    }
+    guard d.dataType == dataType else { return nil }
+    var at = offset; for (c, o) in zip(d.cuts, d.order) { at += c.lowerBound * steps[o] }
+    return MPSNDArray(data, at, dataType, d.sizes, d.order.map { steps[$0] }, self, own: own)
+  }
+  open func arrayView(with b: any MTLCommandBuffer, descriptor d: MPSNDArrayDescriptor, aliasing: MPSAliasingStrategy) -> MPSNDArray? {
+    if !aliasing.contains(.shallNotAlias), let v = arrayView(with: d) { return v }
+    if aliasing.contains(.shallAlias) { return nil }
+    guard d.whole.reduce(1, *) == sizes.reduce(1, *), d.dataType == dataType else { return nil }
+    let all = MPSNDArrayDescriptor(dataType, d.whole); all.preferPackedRows = true; let tight = MPSNDArray(device: device, descriptor: all); copyInto(tight, b)
+    guard let view = tight.arrayView(with: d) else { return nil }
+    let result = MPSNDArray(device: device, descriptor: MPSNDArrayDescriptor(dataType, d.sizes)); view.copyInto(result, b); return result
+  }
+  /// Strides are in bytes, dimension 0 first.
+  open func arrayView(withDimensionCount n: Int, dimensionSizes: UnsafePointer<Int>, strides s: UnsafePointer<Int>) -> MPSNDArray? {
+    let sizes = Array(UnsafeBufferPointer(start: dimensionSizes, count: n)), steps = Array(UnsafeBufferPointer(start: s, count: n)); guard n > 0, steps[0] == dataTypeSize, !sizes.contains(0) else { return nil }
+    guard offset + zip(sizes, steps).reduce(dataTypeSize, { $0 + ($1.0 - 1) * $1.1 }) <= data.length else { return nil }
+    return MPSNDArray(data, offset, dataType, sizes, steps, self, own: own)
+  }
+  open func arrayView(withShape shape: [NSNumber]?, strides s: [NSNumber]) -> MPSNDArray? {
+    let n = shape.map { $0.reversed().map(\.intValue) } ?? sizes, t = s.reversed().map(\.intValue); guard n.count == t.count else { return nil }
+    return arrayView(withDimensionCount: n.count, dimensionSizes: n, strides: t)
+  }
+
+  private func steps(_ given: UnsafeMutablePointer<Int>?, _ t: MPSDataType) -> [Int] { given.map { Array(UnsafeBufferPointer(start: $0, count: sizes.count)) } ?? packed(sizes, t.bytes) }
+  open func readBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { move(sizes, start, strides, dataType, p, steps(strideBytes, dataType), dataType) }
+  open func writeBytes(_ p: UnsafeMutableRawPointer, strideBytes: UnsafeMutablePointer<Int>?) { move(sizes, p, steps(strideBytes, dataType), dataType, start, strides, dataType) }
+  open func exportData(with b: any MTLCommandBuffer, to buffer: any MTLBuffer, destinationDataType t: MPSDataType, offset: Int, rowStrides: UnsafeMutablePointer<Int>?) { let s = steps(rowStrides, t); _simRun(b) { [self] in move(sizes, start, strides, dataType, buffer.contents() + offset, s, t) } }
+  open func importData(with b: any MTLCommandBuffer, from buffer: any MTLBuffer, sourceDataType t: MPSDataType, offset: Int, rowStrides: UnsafeMutablePointer<Int>?) { let s = steps(rowStrides, t); _simRun(b) { [self] in move(sizes, buffer.contents() + offset, s, t, start, strides, dataType) } }
+  /// Copies in the order of the numbers. The shapes can differ if one of them lies packed in memory.
+  func copyInto(_ d: MPSNDArray, _ b: any MTLCommandBuffer) { _simRun(b) { [self] in moveInto(d) } }
+  func moveInto(_ d: MPSNDArray) {
+    if d.sizes == sizes { move(sizes, start, strides, dataType, d.start, d.strides, d.dataType); return }
+    let line = packed(sizes, dataTypeSize), bytes = UnsafeMutableRawPointer.allocate(byteCount: max(16, sizes.reduce(dataTypeSize, *)), alignment: 16); defer { bytes.deallocate() }
+    move(sizes, start, strides, dataType, bytes, line, dataType); move(d.sizes, bytes, packed(d.sizes, dataTypeSize), dataType, d.start, d.strides, d.dataType)
+  }
+  /// All numbers without gaps, dimension 0 first
+  func numbers() -> [Float] { Array(unsafeUninitializedCapacity: sizes.reduce(1, *)) { p, n in move(sizes, start, strides, dataType, p.baseAddress!, packed(sizes, 4), .float32); n = sizes.reduce(1, *) } }
+  func fill(_ v: [Float]) { v.withUnsafeBytes { move(sizes, $0.baseAddress!, packed(sizes, 4), .float32, start, strides, dataType) } }
+}
+public final class MPSTemporaryNDArray: MPSNDArray, @unchecked Sendable {
+  public var readCount = 1
+  public convenience init(commandBuffer: any MTLCommandBuffer, descriptor: MPSNDArrayDescriptor) { self.init(device: commandBuffer.device, descriptor: descriptor) }
+  override public class func defaultAllocator() -> any MPSNDArrayAllocator { Allocator.short }
+}
+
+// MARK: Kernels
+
+public struct MPSNDArrayOffsets: Sendable { public var dimensions: (Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); public init() {}; public init(dimensions: (Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int)) { self.dimensions = dimensions } }
+public struct MPSNDArraySizes: Sendable { public var dimensions: (Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int) = (0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0); public init() {}; public init(dimensions: (Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int, Int)) { self.dimensions = dimensions } }
+
+open class MPSNDArrayMultiaryBase: MPSKernel {
+  open var destinationArrayAllocator: any MPSNDArrayAllocator = MPSNDArray.defaultAllocator()
+  let sourceCount: Int
+  public init(device: any MTLDevice, sourceCount count: Int) { sourceCount = count; super.init(device: device) }
+  open func destinationArrayDescriptor(forSourceArrays sources: [MPSNDArray], sourceState state: MPSState?) -> MPSNDArrayDescriptor { MPSNDArrayDescriptor(sources[0].dataType, resultSizes(sources)) }
+  open func resultState(forSourceArrays sourceArrays: [MPSNDArray], sourceStates: [MPSState]?, destinationArray: MPSNDArray) -> MPSState? { nil }
+  func resultSizes(_ s: [MPSNDArray]) -> [Int] { s[0].sizes }
+  /// The work, with today's settings
+  var work: @Sendable ([MPSNDArray], MPSNDArray) -> Void { { s, d in s[0].moveInto(d) } }
+  func run(_ b: any MTLCommandBuffer, _ s: [MPSNDArray], _ d: MPSNDArray) { let work = work; _simRun(b) { work(s, d) } }
+  func run(_ b: any MTLCommandBuffer, _ s: [MPSNDArray]) -> MPSNDArray { let d = destinationArrayAllocator.array(for: b, arrayDescriptor: destinationArrayDescriptor(forSourceArrays: s, sourceState: nil), kernel: self); run(b, s, d); return d }
+}
+open class MPSNDArrayMultiaryKernel: MPSNDArrayMultiaryBase {
+  open func encode(to b: any MTLCommandBuffer, sourceArrays: [MPSNDArray]) -> MPSNDArray { run(b, sourceArrays) }
+  open func encode(to b: any MTLCommandBuffer, sourceArrays: [MPSNDArray], destinationArray: MPSNDArray) { run(b, sourceArrays, destinationArray) }
+  open func encode(to b: any MTLCommandBuffer, sourceArrays: [MPSNDArray], resultState: MPSState?, destinationArray: MPSNDArray) { run(b, sourceArrays, destinationArray) }
+  open func encode(to encoder: (any MTLComputeCommandEncoder)?, commandBuffer: any MTLCommandBuffer, sourceArrays: [MPSNDArray], destinationArray: MPSNDArray) { run(commandBuffer, sourceArrays, destinationArray) }
+}
+open class MPSNDArrayUnaryKernel: MPSNDArrayMultiaryBase {
+  public init(device: any MTLDevice) { super.init(device: device, sourceCount: 1) }
+  open func encode(to b: any MTLCommandBuffer, sourceArray: MPSNDArray) -> MPSNDArray { run(b, [sourceArray]) }
+  open func encode(to b: any MTLCommandBuffer, sourceArray: MPSNDArray, destinationArray: MPSNDArray) { run(b, [sourceArray], destinationArray) }
+  open func encode(to b: any MTLCommandBuffer, sourceArray: MPSNDArray, resultState: MPSState?, destinationArray: MPSNDArray) { run(b, [sourceArray], destinationArray) }
+}
+open class MPSNDArrayBinaryKernel: MPSNDArrayMultiaryBase {
+  public init(device: any MTLDevice) { super.init(device: device, sourceCount: 2) }
+  open func encode(to b: any MTLCommandBuffer, primarySourceArray p: MPSNDArray, secondarySourceArray s: MPSNDArray) -> MPSNDArray { run(b, [p, s]) }
+  open func encode(to b: any MTLCommandBuffer, primarySourceArray p: MPSNDArray, secondarySourceArray s: MPSNDArray, destinationArray: MPSNDArray) { run(b, [p, s], destinationArray) }
+  open func encode(to b: any MTLCommandBuffer, primarySourceArray p: MPSNDArray, secondarySourceArray s: MPSNDArray, resultState: MPSState?, destinationArray: MPSNDArray) { run(b, [p, s], destinationArray) }
+}
+
+/// Copies, also into another shape.
+public final class MPSNDArrayIdentity: MPSNDArrayUnaryKernel {
+  private func reshaped(_ b: (any MTLCommandBuffer)?, _ s: MPSNDArray, _ sizes: [Int], _ to: MPSNDArray?) -> MPSNDArray? {
+    guard sizes.reduce(1, *) == s.sizes.reduce(1, *) else { return nil }
+    let d = MPSNDArrayDescriptor(s.dataType, sizes); if to == nil, let v = s.arrayView(with: d) { return v }
+    let r = to ?? MPSNDArray(device: device, descriptor: d); if let b { run(b, [s], r) } else { s.moveInto(r) }; return r
+  }
+  public func reshape(with b: (any MTLCommandBuffer)?, sourceArray: MPSNDArray, shape: [NSNumber], destinationArray: MPSNDArray?) -> MPSNDArray? { reshaped(b, sourceArray, shape.reversed().map(\.intValue), destinationArray) }
+  public func reshape(with b: (any MTLCommandBuffer)?, sourceArray: MPSNDArray, dimensionCount n: Int, dimensionSizes: UnsafeMutablePointer<Int>, destinationArray: MPSNDArray?) -> MPSNDArray? { reshaped(b, sourceArray, Array(UnsafeBufferPointer(start: dimensionSizes, count: n)), destinationArray) }
+  public func reshape(with encoder: (any MTLComputeCommandEncoder)?, commandBuffer b: (any MTLCommandBuffer)?, sourceArray: MPSNDArray, shape: [NSNumber], destinationArray: MPSNDArray?) -> MPSNDArray? { reshape(with: b, sourceArray: sourceArray, shape: shape, destinationArray: destinationArray) }
+  public func reshape(with encoder: (any MTLComputeCommandEncoder)?, commandBuffer b: (any MTLCommandBuffer)?, sourceArray: MPSNDArray, dimensionCount: Int, dimensionSizes: UnsafeMutablePointer<Int>, destinationArray: MPSNDArray?) -> MPSNDArray? { reshape(with: b, sourceArray: sourceArray, dimensionCount: dimensionCount, dimensionSizes: dimensionSizes, destinationArray: destinationArray) }
+}
+/// Takes every n-th number of each dimension.
+public final class MPSNDArrayStridedSlice: MPSNDArrayUnaryKernel {
+  public var strides = MPSNDArrayOffsets(dimensions: (1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1))
+  private var steps: [Int] { withUnsafeBytes(of: strides.dimensions) { Array($0.bindMemory(to: Int.self)).map { max(1, $0) } } }
+  override func resultSizes(_ s: [MPSNDArray]) -> [Int] { zip(s[0].sizes, steps).map { ($0 + $1 - 1) / $1 } }
+  override var work: @Sendable ([MPSNDArray], MPSNDArray) -> Void {
+    let steps = steps
+    return { s, d in let a = s[0]; MPSNDArray(a.data, a.offset, a.dataType, zip(a.sizes, steps).map { ($0 + $1 - 1) / $1 }, zip(a.strides, steps).map(*), nil, own: true).moveInto(d) }
+  }
+}
+/// Picks from the primary array along `axis`, in the order that the secondary array lists.
+public final class MPSNDArrayGather: MPSNDArrayBinaryKernel {
+  public var axis = 0
+  override func resultSizes(_ s: [MPSNDArray]) -> [Int] { var r = s[0].sizes; r.replaceSubrange(axis...axis, with: s[1].sizes); return r }
+  override var work: @Sendable ([MPSNDArray], MPSNDArray) -> Void {
+    let axis = axis
+    return { s, d in
+      let a = s[0], picks = s[1].numbers(), v = a.numbers(), before = a.sizes[..<axis].reduce(1, *), n = a.sizes[axis], after = a.sizes[(axis + 1)...].reduce(1, *); var r: [Float] = []; r.reserveCapacity(before * after * picks.count)
+      for k in 0..<after { for p in picks { let i = Int(p), at = (k * n + i) * before; if i >= 0, i < n { r += v[at..<at + before] } else { r += repeatElement(0, count: before) } } }
+      d.fill(r)
+    }
+  }
+}
+/// alpha · first · second, and beta · third if there is one. Dimension 0 counts columns, 1 rows; the others are repeated where one side has length 1.
+open class MPSNDArrayMatrixMultiplication: MPSNDArrayMultiaryKernel {
+  open var alpha = 1.0, beta = 1.0
+  override func resultSizes(_ s: [MPSNDArray]) -> [Int] {
+    let a = s[0], b = s[1], n = max(a.sizes.count, b.sizes.count, 2)
+    return (0..<n).map { $0 == 0 ? b.length(ofDimension: 0) : $0 == 1 ? a.length(ofDimension: 1) : max(a.length(ofDimension: $0), b.length(ofDimension: $0)) }
+  }
+  override var work: @Sendable ([MPSNDArray], MPSNDArray) -> Void {
+    let alpha = Float(alpha), beta = Float(beta)
+    return { s, d in
+      let a = s[0], b = s[1], left = a.numbers(), right = b.numbers(), rows = a.length(ofDimension: 1), inner = a.length(ofDimension: 0), columns = b.length(ofDimension: 0), third = s.count > 2 ? s[2] : nil, add = third?.numbers() ?? [], n = max(d.sizes.count, 2)
+      let batches = (2..<max(2, n)).reduce(1) { $0 * d.length(ofDimension: $1) }; guard inner == b.length(ofDimension: 1), batches * rows * columns == d.sizes.reduce(1, *) else { return }
+      var r = [Float](repeating: 0, count: batches * rows * columns)
+      /// Where a batch starts in an array that may repeat
+      @Sendable func first(_ x: MPSNDArray, _ batch: Int) -> Int { var rest = batch, at = 0, step = x.length(ofDimension: 0) * x.length(ofDimension: 1); for i in 2..<max(2, n) { let k = rest % d.length(ofDimension: i); rest /= d.length(ofDimension: i); if x.length(ofDimension: i) > 1 { at += k * step }; step *= x.length(ofDimension: i) }; return at }
+      r.withUnsafeMutableBufferPointer { out in left.withUnsafeBufferPointer { l in right.withUnsafeBufferPointer { m in
+        nonisolated(unsafe) let out = out.baseAddress!, l = l.baseAddress!, m = m.baseAddress!
+        parallel(batches * rows, inner * columns) { k in
+          let batch = k / rows, y = k % rows, p = l + first(a, batch) + y * inner, q = m + first(b, batch), to = out + k * columns
+          for i in 0..<inner { let v = alpha * p[i], line = q + i * columns; for x in 0..<columns { to[x] += v * line[x] } }
+          if let third { let at = first(third, batch), w = third.length(ofDimension: 0), h = third.length(ofDimension: 1); for x in 0..<columns { to[x] += beta * add[at + (h == 1 ? 0 : y) * w + (w == 1 ? 0 : x)] } }
+        }
+      } } }
+      d.fill(r)
+    }
+  }
+}

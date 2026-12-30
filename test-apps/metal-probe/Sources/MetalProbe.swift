@@ -323,8 +323,183 @@ func models() -> Section {
     return out
 }
 
+// MARK: More of a network's kernels
+
+/// The picture that most of these start from: 3 wide, 2 high, 2 channels
+let small: [Float] = [1, -1, 2, 5, 3, 0, 4, 4, 0, 2, 8, 6]
+func start() -> MPSImage { image(3, 2, 2) { small[($1 * 3 + $0) * 2 + $2] } }
+func result(_ body: (any MTLCommandBuffer) -> MPSImage) -> [Double] { var r: MPSImage!; run { r = body($0) }; return [Double(r.featureChannels), Double(r.numberOfImages)] + numbers(r) }
+func folding() -> Section {
+    var out = Section()
+    let all: [(String, MPSNNReduceUnary)] = [("row min", MPSNNReduceRowMin(device: device)), ("row max", MPSNNReduceRowMax(device: device)), ("row mean", MPSNNReduceRowMean(device: device)), ("row sum", MPSNNReduceRowSum(device: device)),
+        ("column min", MPSNNReduceColumnMin(device: device)), ("column max", MPSNNReduceColumnMax(device: device)), ("column mean", MPSNNReduceColumnMean(device: device)), ("column sum", MPSNNReduceColumnSum(device: device)),
+        ("channels min", MPSNNReduceFeatureChannelsMin(device: device)), ("channels max", MPSNNReduceFeatureChannelsMax(device: device)), ("channels mean", MPSNNReduceFeatureChannelsMean(device: device)), ("channels sum", MPSNNReduceFeatureChannelsSum(device: device)),
+        ("channels where min", MPSNNReduceFeatureChannelsArgumentMin(device: device)), ("channels where max", MPSNNReduceFeatureChannelsArgumentMax(device: device))]
+    for (name, k) in all {
+        k.destinationImageAllocator = MPSImage.defaultAllocator()
+        out[name] = result { k.encode(commandBuffer: $0, sourceImage: start()) }
+        let six = image(2, 2, 6) { x, y, c in Float((x * 5 + y * 3 + c * 7) % 11) - 4 }
+        out[name + ", six channels"] = result { k.encode(commandBuffer: $0, sourceImage: six) }; save(out)
+    }
+    return out
+}
+func foldingPart() -> Section {
+    var out = Section()
+    for (name, k) in [("row", MPSNNReduceRowSum(device: device) as MPSNNReduceUnary), ("column", MPSNNReduceColumnSum(device: device)), ("channels", MPSNNReduceFeatureChannelsSum(device: device))] {
+        k.destinationImageAllocator = MPSImage.defaultAllocator(); k.clipRectSource = MTLRegion(origin: MTLOrigin(x: 1, y: 1, z: 0), size: MTLSize(width: 2, height: 1, depth: 1))
+        out[name] = result { k.encode(commandBuffer: $0, sourceImage: start()) }; save(out)
+    }
+    return out
+}
+func padding(_ edge: MPSImageEdgeMode) -> Section {
+    var out = Section(); let from = image(3, 2) { x, y, _ in Float(1 + x + y * 3) }
+    for n in [1, 2] {
+        let k = MPSNNPad(device: device, paddingSizeBefore: MPSImageCoordinate(x: n, y: 0, channel: 0), paddingSizeAfter: MPSImageCoordinate(x: 1, y: n, channel: 0))
+        k.edgeMode = edge; k.fillValue = 9; k.destinationImageAllocator = MPSImage.defaultAllocator()
+        out["\(n)"] = result { k.encode(commandBuffer: $0, sourceImage: from) }; save(out)
+    }
+    let k = MPSNNPad(device: device, paddingSizeBefore: MPSImageCoordinate(x: 0, y: 0, channel: 4), paddingSizeAfter: MPSImageCoordinate(x: 0, y: 0, channel: 4))
+    k.edgeMode = edge; k.fillValue = 9; k.destinationImageAllocator = MPSImage.defaultAllocator()
+    out["channels"] = result { k.encode(commandBuffer: $0, sourceImage: image(1, 1, 4) { Float($2 + 1) }) }
+    return out
+}
+func reshaping() -> Section {
+    var out = Section(); let k = MPSNNReshape(device: device); k.destinationImageAllocator = MPSImage.defaultAllocator()
+    for (w, h, c) in [(1, 3, 4), (6, 2, 1), (1, 1, 12), (2, 3, 2)] { out["\(w) x \(h) x \(c)"] = result { k.encode(commandBuffer: $0, sourceImage: start(), reshapedWidth: w, reshapedHeight: h, reshapedFeatureChannels: c) }; save(out) }
+    return out
+}
+func resizing() -> Section {
+    var out = Section(); let from = image(4, 3) { x, y, _ in Float(x * x + y * 10) }
+    for align in [false, true] { for (w, h) in [(8, 6), (7, 5), (2, 2), (3, 7), (1, 1)] {
+        let k = MPSNNResizeBilinear(device: device, resizeWidth: w, resizeHeight: h, alignCorners: align); k.destinationImageAllocator = MPSImage.defaultAllocator()
+        out["\(w) x \(h), corners \(align)"] = result { k.encode(commandBuffer: $0, sourceImage: from) }; save(out)
+    } }
+    return out
+}
+func regions() -> Section {
+    var out = Section(); let from = image(5, 3) { x, y, _ in Float(x * x + y * 100) }
+    for (name, x, y, w, h) in [("all", 0.0, 0.0, 1.0, 1.0), ("part", 0.25, 0.5, 0.5, 0.5), ("in pixels", 1, 1, 3, 1), ("outside", -0.5, 0, 2, 1)] {
+        let r = [MPSRegion(origin: MPSOrigin(x: x, y: y, z: 0), size: MPSSize(width: w, height: h, depth: 1))]
+        for (rw, rh) in [(3, 2), (5, 3)] {
+            let k = MPSNNCropAndResizeBilinear(device: device, resizeWidth: rw, resizeHeight: rh, numberOfRegions: 1, regions: r), to = image(rw, rh)
+            run { k.encode(commandBuffer: $0, sourceImage: from, destinationImage: to) }; out["\(name), \(rw) x \(rh)"] = numbers(to); save(out)
+        }
+    }
+    return out
+}
+func comparing() -> Section {
+    var out = Section(); let a = image(5, 1) { x, _, _ in [0, 1, 2, 1.05, 0.9][x] }, one = image(5, 1) { _, _, _ in 1 }
+    for (name, t) in [("equal", MPSNNComparisonType.equal), ("not equal", .notEqual), ("less", .less), ("less or equal", .lessOrEqual), ("greater", .greater), ("greater or equal", .greaterOrEqual)] { for near: Float in [0, 0.07] {
+        let k = MPSNNCompare(device: device), to = image(5, 1); k.comparisonType = t; k.threshold = near
+        run { k.encode(commandBuffer: $0, primaryImage: a, secondaryImage: one, destinationImage: to) }; out["\(name), \(near)"] = numbers(to); save(out)
+    } }
+    return out
+}
+func gram() -> Section {
+    let k = MPSNNGramMatrixCalculation(device: device, alpha: 0.5); k.destinationImageAllocator = MPSImage.defaultAllocator()
+    return ["two channels": result { k.encode(commandBuffer: $0, sourceImage: start()) }, "six": result { k.encode(commandBuffer: $0, sourceImage: image(3, 2, 6) { Float($0 + 2 * $1 - $2) }) }]
+}
+final class Groups: NSObject, MPSCNNGroupNormalizationDataSource {
+    let numberOfFeatureChannels = 8, two = UnsafeMutablePointer<Float>.allocate(capacity: 8), one = UnsafeMutablePointer<Float>.allocate(capacity: 8); var numberOfGroups: Int
+    init(_ n: Int) { numberOfGroups = n; for i in 0..<8 { two[i] = Float(2 + i); one[i] = 1 } }
+    required init?(coder: NSCoder) { nil }
+    func gamma() -> UnsafeMutablePointer<Float>? { two }
+    func beta() -> UnsafeMutablePointer<Float>? { one }
+    func label() -> String? { "groups" }
+    func copy(with zone: NSZone? = nil) -> Any { self }
+}
+func groups() -> Section {
+    var out = Section(); let from = image(3, 2, 8) { Float(($0 * 7 + $1 * 5 + $2 * 3) % 13) }
+    for n in [1, 2, 4] { let k = MPSCNNGroupNormalization(device: device, dataSource: Groups(n)), to = image(3, 2, 8); run { k.encode(commandBuffer: $0, sourceImage: from, destinationImage: to) }; out["\(n)"] = numbers(to); save(out) }
+    return out
+}
+func grid() -> Section {
+    var out = Section(); let from = image(4, 3) { x, y, _ in Float(x * x + y * 10) }
+    for whole in [false, true] { for (name, f) in [("nothing", { _, _, _ in 0 } as (Int, Int, Int) -> Float), ("half", { _, _, _ in 0.5 }), ("one to the right", { $2 == 0 ? 1 : 0 }), ("place", { $2 == 0 ? Float($0) : Float($1) })] {
+        let k = MPSNNGridSample(device: device), to = image(4, 3); k.useGridValueAsInputCoordinate = whole
+        run { k.encode(commandBuffer: $0, primaryImage: from, secondaryImage: image(4, 3, 2, f), destinationImage: to) }; out["\(name), \(whole)"] = numbers(to); save(out)
+    } }
+    return out
+}
+func weighted() -> Section {
+    var out = Section(); let from = image(2, 2, 4) { Float(1 + $0 + $1 * 2 + $2 * 4) }, w = image(2, 2, 4) { $2 == 1 ? 0 : Float($0 + $1 + $2) }
+    for (name, k) in [("mean", MPSNNReduceFeatureChannelsAndWeightsMean(device: device) as MPSNNReduceBinary), ("sum", MPSNNReduceFeatureChannelsAndWeightsSum(device: device)), ("sum by weights", MPSNNReduceFeatureChannelsAndWeightsSum(device: device, doWeightedSumByNonZeroWeights: true))] {
+        k.destinationImageAllocator = MPSImage.defaultAllocator(); out[name] = result { k.encode(commandBuffer: $0, primaryImage: from, secondaryImage: w) }; save(out)
+    }
+    return out
+}
+func defaults() -> Section {
+    let i = MPSNNImageNode(handle: nil), e = MPSCNNNeuronExponentialNode(source: i), l = MPSCNNNeuronLogarithmNode(source: i), p = MPSCNNNeuronPowerNode(source: i), s = MPSCNNSpatialNormalizationNode(source: i), c = MPSCNNLocalContrastNormalizationNode(source: i), d = MPSCNNDropoutNode(source: i), pool = MPSCNNDilatedPoolingMaxNode(source: i, filterSize: 3)
+    let m = MPSNDArrayMatrixMultiplication(device: device, sourceCount: 2), g = MPSNDArrayGather(device: device), t = MPSNDArrayStridedSlice(device: device).strides.dimensions, compare = MPSNNCompare(device: device)
+    return ["exponential": [e.a, e.b, e.c].map(Double.init), "logarithm": [l.a, l.b, l.c].map(Double.init), "power": [p.a, p.b, p.c].map(Double.init), "spatial": [Double(s.kernelWidth), Double(s.kernelHeight), Double(s.alpha), Double(s.beta), Double(s.delta)],
+            "contrast": [Double(c.kernelWidth), Double(c.kernelHeight)] + [c.alpha, c.beta, c.delta, c.p0, c.pm, c.ps].map(Double.init), "dropout": [Double(d.keepProbability), Double(d.seed), Double(d.maskStrideInPixels.width), Double(d.maskStrideInPixels.depth)], "dilated": [Double(pool.dilationRateX), Double(pool.dilationRateY)],
+            "matrices": [m.alpha, m.beta], "gather": [Double(g.axis)], "strides": [Double(t.0), Double(t.1), Double(t.15)], "compare": [Double(compare.comparisonType.rawValue), Double(compare.threshold)]]
+}
+
+// MARK: Arrays
+
+func array(_ shape: [Int], _ type: MPSDataType = .float32, _ value: (Int) -> Int = { $0 + 1 }) -> MPSNDArray {
+    let a = MPSNDArray(device: device, descriptor: MPSNDArrayDescriptor(dataType: type, shape: shape.map { NSNumber(value: $0) })), n = shape.reduce(1, *)
+    if type == .int32 { var v = (0..<n).map { Int32(value($0)) }; a.writeBytes(&v, strideBytes: nil) } else { var v = (0..<n).map { Float(value($0)) }; a.writeBytes(&v, strideBytes: nil) }
+    return a
+}
+/// The number of dimensions, their lengths from 0 on, and what is inside
+func numbers(_ a: MPSNDArray?) -> [Double] {
+    guard let a else { return [-1] }
+    let sizes = (0..<a.numberOfDimensions).map { a.length(ofDimension: $0) }; var v = [Float](repeating: 0, count: sizes.reduce(1, *)); a.readBytes(&v, strideBytes: nil)
+    return [Double(sizes.count)] + sizes.map(Double.init) + v.map(Double.init)
+}
+func arrays() -> Section {
+    var out = Section(); let a = array([2, 3, 4])
+    out["whole"] = numbers(a); out["shape"] = a.descriptor().getShape().map(\.doubleValue); out["scalar"] = numbers(MPSNDArray(device: device, scalar: 2.5)); out["beyond"] = [Double(a.length(ofDimension: 7))]
+    for (name, change) in [("turned", { $0.transposeDimension(0, withDimension: 1) }), ("cut", { $0.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 2)) }),
+        ("cut, then turned", { $0.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 2)); $0.transposeDimension(0, withDimension: 1) }),
+        ("turned, then cut", { $0.transposeDimension(0, withDimension: 1); $0.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 2)) }),
+        ("cut twice", { $0.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 3)); $0.sliceDimension(0, withSubrange: MPSDimensionSlice(start: 1, length: 1)) }),
+        ("turned twice", { $0.transposeDimension(0, withDimension: 1); $0.transposeDimension(1, withDimension: 2) })] as [(String, (MPSNDArrayDescriptor) -> Void)] {
+        let d = a.descriptor(); change(d); let order = d.dimensionOrder()
+        out[name + ", description"] = d.getShape().map(\.doubleValue) + (0..<3).map { Double(order[$0]) } + (0..<3).flatMap { let r = d.sliceRange(forDimension: $0); return [Double(r.start), Double(r.length)] }; save(out)
+        out[name] = numbers(a.arrayView(with: d)); save(out)
+    }
+    return out
+}
+func arrayShapes() -> Section {
+    var out = Section(); let odd = array([2, 3]), even = array([2, 4]), k = MPSNDArrayIdentity(device: device)
+    for (name, a, shape) in [("odd rows", odd, [3, 2]), ("even rows", even, [4, 2]), ("odd, one line", odd, [6]), ("even, three", even, [2, 2, 2])] {
+        run { out[name + ", kernel"] = [k.reshape(with: $0, sourceArray: a, shape: shape.map { NSNumber(value: $0) }, destinationArray: nil) == nil ? 0 : 1] }
+        var r: MPSNDArray?; run { r = k.reshape(with: $0, sourceArray: a, shape: shape.map { NSNumber(value: $0) }, destinationArray: nil) }; out[name] = numbers(r); save(out)
+    }
+    return out
+}
+func arrayMemory() -> Section {
+    var out = Section()
+    for (name, type) in [("float32", MPSDataType.float32), ("float16", .float16), ("uInt8", .uInt8)] { for shape in [[1], [3], [2, 3], [2, 4], [5, 17]] { for tight in [false, true] {
+        let d = MPSNDArrayDescriptor(dataType: type, shape: shape.map { NSNumber(value: $0) }); d.preferPackedRows = tight; out["\(name) \(shape), packed \(tight)"] = [Double(MPSNDArray(device: device, descriptor: d).resourceSize())]
+    } } }
+    return out
+}
+func arrayBuffer() -> Section {
+    var out = Section(); let b = device.makeBuffer(length: 1024, options: .storageModeShared)!; for i in 0..<256 { b.contents().storeBytes(of: Float(i), toByteOffset: i * 4, as: Float.self) }
+    for tight in [true, false] { let d = MPSNDArrayDescriptor(dataType: .float32, shape: [2, 3]); d.preferPackedRows = tight; out["packed \(tight)"] = numbers(MPSNDArray(buffer: b, offset: 0, descriptor: d)); save(out) }
+    return out
+}
+func arrayMath() -> Section {
+    var out = Section(); let a = array([2, 3]), b = array([3, 2]), m = MPSNDArrayMatrixMultiplication(device: device, sourceCount: 2)
+    func add(_ name: String, _ body: (any MTLCommandBuffer) -> MPSNDArray) { var r: MPSNDArray!; run { r = body($0) }; out[name] = numbers(r); save(out) }
+    add("matrices") { m.encode(to: $0, sourceArrays: [a, b]) }; add("several") { m.encode(to: $0, sourceArrays: [array([2, 2, 3]), array([2, 3, 2])]) }; add("one repeated") { m.encode(to: $0, sourceArrays: [array([2, 2, 3]), b]) }
+    let s = MPSNDArrayStridedSlice(device: device); s.strides.dimensions = (2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1); add("every second") { s.encode(to: $0, sourceArray: array([2, 5])) }
+    let g = MPSNDArrayGather(device: device); for axis in [0, 1] { g.axis = axis; add("gather, axis \(axis)") { g.encode(to: $0, primarySourceArray: array([2, 3, 4]), secondarySourceArray: array([2], .int32) { 1 - $0 }) } }
+    return out
+}
+func arraySums() -> Section {
+    let m = MPSNDArrayMatrixMultiplication(device: device, sourceCount: 3); m.alpha = 2; m.beta = 10; var r: MPSNDArray!
+    run { r = m.encode(to: $0, sourceArrays: [array([2, 3]), array([3, 2]), array([2, 2])]) }; return ["and a third": numbers(r)]
+}
+
 let sections: [(String, () -> Section)] = [("about", about), ("memory", memory), ("pictures", pictures), ("filters", filters), ("scaling", scaling), ("lookup", lookup), ("matrices", matrices), ("transposed", transposed), ("transposed-same", { transposed(.sizeSame) }),
-    ("transposed-full", { transposed(.sizeFull) }), ("transposed-valid", { transposed([]) }), ("padding", padding), ("upsampling", upsampling), ("models", models), ("shapes", shapes)]
+    ("transposed-full", { transposed(.sizeFull) }), ("transposed-valid", { transposed([]) }), ("padding", padding), ("upsampling", upsampling), ("models", models), ("shapes", shapes), ("folding", folding), ("folding-part", foldingPart), ("pad-zero", { padding(.zero) }), ("pad-clamp", { padding(.clamp) }), ("pad-constant", { padding(.constant) }),
+    ("pad-mirror", { padding(.mirror) }), ("pad-mirror-edge", { padding(.mirrorWithEdge) }), ("reshaping", reshaping), ("resizing", resizing), ("regions", regions), ("comparing", comparing), ("gram", gram), ("groups", groups), ("grid", grid), ("weighted", weighted),
+    ("defaults", defaults), ("arrays", arrays), ("array-shapes", arrayShapes), ("array-memory", arrayMemory), ("array-buffer", arrayBuffer), ("array-math", arrayMath), ("array-sums", arraySums)]
 nonisolated(unsafe) var current = ""
 /// What is there so far, in case Metal stops the app
 func save(_ all: Section) {
