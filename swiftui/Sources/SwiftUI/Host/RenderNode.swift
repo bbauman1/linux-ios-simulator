@@ -104,6 +104,7 @@ import Foundation
     public var spreadsEffects = false
     public var blurRadius: CGFloat = 0
     public var colors: ColorMatrix?
+    public var softEdge: SoftEdge?
     /// The first one gets the content, and the next ones what came out of the one before.
     public var shaders: [ShaderEffect] = []
     /// How it mixes with what is behind it.
@@ -139,6 +140,12 @@ import Foundation
     /// Draws the node's shape in states between two others.
     public var morph: ShapeMorph?
     public var children: [RenderNode] = []
+}
+
+/// Makes content blurrier and fainter from one side of an area to the other. The values are evenly spaced over the fade, and the
+/// last ones go on after it. The glows say how much of a second, wider blur is added.
+@_spi(Host) public struct SoftEdge: Hashable, Sendable {
+    public var area: CGRect, towardsEnd: Bool, fade: CGFloat, blurs: [Double], strengths: [Double], glows: [Double], glowRadius: CGFloat
 }
 
 /// What a node does with input.
