@@ -2210,6 +2210,42 @@ static void plus_darker() {
     CHECK(is(p.at(15, 20), 142, 0, 0)); CHECK(is(p.at(25, 20), 127, 59, 48)); CHECK(is(p.at(5, 20), 255, 59, 48));
     sr_release(root);
 }
+static void faint_groups() {
+    // The opacity of a group with one drawing goes into that drawing. A second one that shows nothing makes it a layer again.
+    for (int kind = 0; kind < 4; kind++) {
+        Pixels got[2];
+        for (int more = 0; more < 2; more++) {
+            SrContext *c = sr_context_create_bitmap(200, 200, 1);
+            sr_context_set_fill_color(c, {.9, .8, .3, 1});
+            sr_context_fill_rect(c, {{0, 50}, {200, 90}});
+            SrPath *p = sr_path_create();
+            sr_path_add_ellipse(p, {{20.3, 30.6}, {130, 140}});
+            sr_context_set_alpha(c, .37);
+            sr_context_begin_layer(c);
+            if (kind == 1) sr_context_clip_path(c, p, false);
+            sr_context_set_fill_color(c, {.1, .3, .9, kind == 2 ? .5 : 1});
+            if (kind == 3) {
+                const uint8_t dots[] = {255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 0, 0, 0, 0};
+                SrImage *image = sr_image_create_rgba(dots, 2, 2, 8, true, 1);
+                sr_context_draw_image(c, image, {{10.5, 20}, {150, 150}});
+                sr_release(image);
+            } else if (kind == 1) {
+                sr_context_fill_rect(c, {{10, 10}, {170, 100}});
+            } else {
+                sr_context_draw_path(c, p, SR_DRAW_FILL);
+            }
+            if (more) sr_context_set_fill_color(c, {1, 1, 1, .001}), sr_context_fill_rect(c, {{190, 190}, {2, 2}});
+            sr_context_end_layer(c);
+            SrImage *copy = sr_context_copy_image(c);
+            got[more] = read(copy);
+            sr_release(copy); sr_release(p); sr_release(c);
+        }
+        int worst = 0;
+        for (size_t i = 0; i < got[0].v.size(); i++) worst = std::max(worst, std::abs(got[0].v[i] - got[1].v[i]));
+        if (worst > 2) printf("faint_groups kind %d: %d\n", kind, worst);
+        CHECK(worst <= 2 && got[0].at(100, 90)[3] > 90);
+    }
+}
 static void direct_shadows() {
     // A soft shadow or blur goes straight into the picture's pixels. Under a round clip it goes through a layer. Both look the same.
     // `kind` 0: a solid card, 1: a frame, 2: a half clear card, 3: a blurred layer. All of them cross strips and the screen's edge.
@@ -2417,7 +2453,7 @@ static void anchors_in_front() {
 }
 int main() {
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); direct_shadows(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front();
+    plus_darker(); faint_groups(); direct_shadows(); kept_layers(); blur_masks(); outlined_text(); far_corners(); anchors_in_front();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

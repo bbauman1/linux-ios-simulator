@@ -5,6 +5,7 @@
 #include "glass.h"
 
 #include "include/utils/SkNWayCanvas.h"
+#include "include/utils/SkPaintFilterCanvas.h"
 #include "include/core/SkBBHFactory.h"
 #include "include/core/SkBitmap.h"
 #include "include/core/SkDrawable.h"
@@ -643,6 +644,50 @@ private:
     }
     SkCanvas *to_;
 };
+// Whether a recording draws only one shape or picture. Then its opacity can go into that, and no layer is needed.
+class OneDrawing final : public SkNWayCanvas {
+public:
+    static bool in(const SkPicture *p) { OneDrawing c; p->playback(&c); return c.count_ == 1; }
+
+private:
+    static constexpr int kMany = 100;
+    OneDrawing() : SkNWayCanvas(1 << 16, 1 << 16) {}
+    void add(const SkPaint *p) { count_ += !p || (p->isSrcOver() && !p->getImageFilter()) ? 1 : kMany; }
+    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { count_ += kMany; return SkNWayCanvas::getSaveLayerStrategy(rec); }
+    void onDrawPaint(const SkPaint &p) override { add(&p); }
+    void onDrawRect(const SkRect &, const SkPaint &p) override { add(&p); }
+    void onDrawOval(const SkRect &, const SkPaint &p) override { add(&p); }
+    void onDrawRRect(const SkRRect &, const SkPaint &p) override { add(&p); }
+    void onDrawDRRect(const SkRRect &, const SkRRect &, const SkPaint &p) override { add(&p); }
+    void onDrawPath(const SkPath &, const SkPaint &p) override { add(&p); }
+    void onDrawImage2(const SkImage *, SkScalar, SkScalar, const SkSamplingOptions &, const SkPaint *p) override { add(p); }
+    void onDrawImageRect2(const SkImage *, const SkRect &, const SkRect &, const SkSamplingOptions &, const SkPaint *p, SrcRectConstraint) override { add(p); }
+    // The rest draws several things, which may lie on each other, or isn't worth a look.
+    void onDrawBehind(const SkPaint &) override { count_ += kMany; }
+    void onDrawRegion(const SkRegion &, const SkPaint &) override { count_ += kMany; }
+    void onDrawArc(const SkRect &, SkScalar, SkScalar, bool, const SkPaint &) override { count_ += kMany; }
+    void onDrawPoints(PointMode, size_t, const SkPoint[], const SkPaint &) override { count_ += kMany; }
+    void onDrawImageLattice2(const SkImage *, const Lattice &, const SkRect &, SkFilterMode, const SkPaint *) override { count_ += kMany; }
+    void onDrawAtlas2(const SkImage *, const SkRSXform[], const SkRect[], const SkColor[], int, SkBlendMode, const SkSamplingOptions &, const SkRect *, const SkPaint *) override { count_ += kMany; }
+    void onDrawVerticesObject(const SkVertices *, SkBlendMode, const SkPaint &) override { count_ += kMany; }
+    void onDrawPatch(const SkPoint[], const SkColor[], const SkPoint[], SkBlendMode, const SkPaint &) override { count_ += kMany; }
+    void onDrawGlyphRunList(const sktext::GlyphRunList &, const SkPaint &) override { count_ += kMany; }
+    void onDrawShadowRec(const SkPath &, const SkDrawShadowRec &) override { count_ += kMany; }
+    void onDrawPicture(const SkPicture *, const SkMatrix *, const SkPaint *) override { count_ += kMany; }
+    void onDrawDrawable(SkDrawable *, const SkMatrix *) override { count_ += kMany; }
+    void onDrawEdgeAAQuad(const SkRect &, const SkPoint[4], QuadAAFlags, const SkColor4f &, SkBlendMode) override { count_ += kMany; }
+    void onDrawEdgeAAImageSet2(const ImageSetEntry[], int, const SkPoint[], const SkMatrix[], const SkSamplingOptions &, const SkPaint *, SrcRectConstraint) override { count_ += kMany; }
+    int count_ = 0;
+};
+class Fainter final : public SkPaintFilterCanvas {
+public:
+    Fainter(SkCanvas *c, float alpha) : SkPaintFilterCanvas(c), alpha_(alpha) {}
+
+private:
+    bool onFilter(SkPaint &p) const override { p.setAlphaf(p.getAlphaf() * alpha_); return true; }
+    float alpha_;
+};
+bool only_alpha(const SkPaint &p) { return p.isSrcOver() && !p.getImageFilter() && !p.getColorFilter() && !p.getShader() && !p.getMaskFilter(); }
 }  // namespace
 
 struct SrContext : SrObject {
@@ -776,6 +821,14 @@ struct SrContext : SrObject {
         if (g.shader && !box.isEmpty()) shader_filter_add(g.shader, inverse->mapRect(box));
         box.join(g.least);
         if (box.isEmpty()) return;
+        if (picture && picture->approximateOpCount() <= 12 && only_alpha(g.paint) && OneDrawing::in(picture.get())) {
+            canvas->save();
+            canvas->setMatrix(SkM44());
+            Fainter fainter(canvas, g.paint.getAlphaf());
+            picture->playback(&fainter);
+            canvas->restore();
+            return;
+        }
         SkRect local = inverse->mapRect(SkRect::Make(box.roundOut()).makeOutset(1, 1));
         // Skia takes a blender of its own kind to change everything it can reach.
         canvas->save();
