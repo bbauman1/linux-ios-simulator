@@ -71,6 +71,15 @@ public final class MTKTextureLoader: NSObject, @unchecked Sendable {
   }
   public func newTexture(URL url: URL, options: [Option: Any]? = nil) throws -> any MTLTexture { let t = try newTexture(data: Data(contentsOf: url), options: options); t.label = url.lastPathComponent; return t }
   public func newTexture(name: String, scaleFactor: CGFloat, bundle: Bundle? = nil, options: [Option: Any]? = nil) throws -> any MTLTexture {
+    if let (pictures, folder) = TextureAsset.named(name, bundle ?? .main, scale: scaleFactor) {
+      func number(_ o: Option) -> UInt? { let v = options?[o]; return (v as? NSNumber)?.uintValue ?? v as? UInt ?? (v as? any RawRepresentable)?.rawValue as? UInt }
+      guard let t = newTexture(pictures, in: folder, set: { d in
+        if let u = number(.textureUsage) { d.usage = MTLTextureUsage(rawValue: u) }
+        if let m = number(.textureStorageMode).flatMap(MTLStorageMode.init(rawValue:)) { d.storageMode = m }
+        if let m = number(.textureCPUCacheMode).flatMap(MTLCPUCacheMode.init(rawValue:)) { d.cpuCacheMode = m }
+      }) else { throw error("Image decoding failed") }
+      t.label = name; return t
+    }
     guard let image = UIImage(named: name, in: bundle, compatibleWith: UITraitCollection(displayScale: scaleFactor)) else {
       if let data = NSDataAsset(name: name, bundle: bundle ?? .main)?.data { return try newTexture(data: data, options: options) }
       throw error("Image not found.")
