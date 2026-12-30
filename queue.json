@@ -55,6 +55,13 @@
    "sha": "450a1ce9d2fe7b472ccc573e097da62ce25e9ff5",
    "title": "Add 87 symbol names that open source apps use",
    "since": 1798632055.1384509
+  },
+  {
+   "pr": 382,
+   "branch": "swiftui/merge",
+   "sha": "28f533a379f2582147071f5aca1906d9f8f639fa",
+   "title": "Swipe back with the finger, sections in grids, badges in rows",
+   "since": 1798632156.2026873
   }
  ],
  "refused": {},
