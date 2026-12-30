@@ -152,6 +152,7 @@ struct Prepared {
     bool turned;
     float r2, ease2;  // for the lower half
     float ease;  // 0 for circular corners; more for corners that ease into the sides
+    float reach = 0;  // how far a capsule's ends ease into the long sides, in radii; 0 for plain round ends
 };
 Prepared prepare(const GlassShape &s, float scale, bool clear) {
     Prepared q;
@@ -169,6 +170,7 @@ Prepared prepare(const GlassShape &s, float scale, bool clear) {
     };
     corner(s.radius, q.r, q.ease);
     corner(s.low, q.r2, q.ease2);
+    if (s.eased && !s.turned && q.hx > q.hy && std::min(q.r, q.r2) > 0.995f * q.hy) q.reach = std::min(q.hx / q.hy, 1.5287f);
     q.size = 2 * half / scale;
     // Small regular glass bends less than clear glass, large glass the same.
     float big = clear ? 1 : largeness(q.size);
@@ -209,7 +211,27 @@ SR_CLONES void distances_upright(const Prepared &s, float x, float y, float step
         f.zone[i] = zone;
     }
 }
-void distances(const Prepared &s, float x, float y, float step, Field &f) { s.turned ? distances_turned(s, x, y, step, f) : distances_upright(s, x, y, step, f); }
+// A capsule whose ends begin to curve earlier: half circles, stretched along the sides where they meet them. Within 0.1 point
+// of the outlines of the tab bar, toolbar and search field on iOS 27.2.
+SR_CLONES void distances_eased(const Prepared &s, float x, float y, float step, Field &f) {
+    const float r = s.hy, inv_r = 1 / r, uy = y - s.cy, ay = std::fabs(uy), sy = uy < 0 ? -1.f : 1.f, x0 = x - s.cx, bend = s.bend, zone = s.zone;
+    const float from = 0.35f, c = (s.reach - 1) / ((s.reach - from) * (s.reach - from)), reach = s.reach, hx = s.hx;
+    for (int i = 0; i < kRun; i++) {
+        float ux = x0 + (float)i * step, sx = ux < 0 ? -1.f : 1.f, v = (hx - std::fabs(ux)) * inv_r;  // from the end, in radii
+        float w = std::max(v - from, 0.f), ax = v < reach ? std::max(r * (1 - v + c * w * w), 0.f) : 0.f, nx = ax * (1 - 2 * c * w);
+        float o = std::sqrt(ax * ax + ay * ay + 1e-9f), inv = 1 / std::sqrt(nx * nx + ay * ay + 1e-9f);
+        f.d[i] = std::min(r - o, r * std::max(v, 0.f) + (v < 0 ? 1e9f : 0.f));
+        f.nx[i] = sx * nx * inv;
+        f.ny[i] = sy * ay * inv;
+        f.bend[i] = bend;
+        f.zone[i] = zone;
+    }
+}
+void distances(const Prepared &s, float x, float y, float step, Field &f) {
+    if (s.turned) distances_turned(s, x, y, step, f);
+    else if (s.reach > 1) distances_eased(s, x, y, step, f);
+    else distances_upright(s, x, y, step, f);
+}
 // Joins shape e into d, flowing together over a distance of k.
 SR_CLONES void join(Field &d, const Field &e, float k) {
     const float inv = 1 / std::max(k, 1e-3f);
@@ -330,7 +352,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     std::vector<Prepared> p;
     SkRect all = SkRect::MakeEmpty();
     float size = 0;
-    for (auto &s : shapes) { p.push_back(prepare(s, px, clear)); all.join(s.rect); size = std::max(size, p.back().size); }
+    for (auto &s : shapes) { p.push_back(prepare(s, px, clear)); if (lens) p.back().reach = 0; all.join(s.rect); size = std::max(size, p.back().size); }
     // An arrow is part of the shape before it and bends like it. Its foot is rounded, whatever is merged.
     for (size_t i = 1; i < p.size(); i++) if (p[i].turned) { p[i].bend = p[i - 1].bend; p[i].zone = p[i - 1].zone; }
 
@@ -360,7 +382,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     m.rows.assign((size_t)h, {w, 0, 0, 0, 0, 0});
     static const Curve lens_rim([](float u) { float d = std::fabs(u * 7 - 1.25f); return 0.055f * unit(1.8f - 1.8f * d); });
     const Optics o{&(lens ? lens_rim : rims[clear ? 2 : (keyboard ? 3 : 0) + (st.dark ? 1 : 0)]), 1 / px, lens ? 0.22f : clear || st.dark ? 0.f : 0.19f};
-    const float pr = std::max(p[0].r, p[0].r2);
+    const float pr = std::max(p[0].r, p[0].r2), px_r = p[0].reach > 1 ? p[0].reach * p[0].hy : pr;  // how far the corners reach down and along
     in_bands(h, 4 * w, [&, from = same_from, to = same_to](int first, int last) { for (int y = first; y < last; y++) {
         Map::Row &r = m.rows[(size_t)y];
         if (y > from && y < to) continue;  // like the one above, see below
@@ -373,7 +395,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
             const size_t at = row + (size_t)x;
             const float X = (float)(m.box.fLeft + x) + 0.5f, Y = (float)(m.box.fTop + y) + 0.5f;
             // Between the corners of a single shape, everything depends on the row alone.
-            const float qy = std::fabs(Y - p[0].cy) - (p[0].hy - pr), qx = std::max(std::fabs(X - p[0].cx), std::fabs(X + kRun - 1 - p[0].cx)) - (p[0].hx - pr);
+            const float qy = std::fabs(Y - p[0].cy) - (p[0].hy - pr), qx = std::max(std::fabs(X - p[0].cx), std::fabs(X + kRun - 1 - p[0].cx)) - (p[0].hx - px_r);
             const bool straight = p.size() == 1 && qx <= std::min(qy, 0.f);
             if (straight && before >= 0) {
                 for (auto *v : {&m.sx, &m.sy}) std::memcpy(&(*v)[at], &(*v)[row + (size_t)before], kRun * sizeof(int16_t));
@@ -906,7 +928,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
         my = std::round(shapes[0].rect.fTop - d.shapes[0].rect.fTop);
         for (size_t i = 0; same && i < shapes.size(); i++) {
             SkRect a = d.shapes[i].rect.makeOffset(mx, my), b = shapes[i].rect;
-            same = std::fabs(d.shapes[i].radius - shapes[i].radius) < 0.02f && std::fabs(d.shapes[i].low - shapes[i].low) < 0.02f && d.shapes[i].turned == shapes[i].turned && std::fabs(a.fLeft - b.fLeft) < 0.02f && std::fabs(a.fTop - b.fTop) < 0.02f &&
+            same = std::fabs(d.shapes[i].radius - shapes[i].radius) < 0.02f && std::fabs(d.shapes[i].low - shapes[i].low) < 0.02f && d.shapes[i].turned == shapes[i].turned && d.shapes[i].eased == shapes[i].eased && std::fabs(a.fLeft - b.fLeft) < 0.02f && std::fabs(a.fTop - b.fTop) < 0.02f &&
                    std::fabs(a.fRight - b.fRight) < 0.02f && std::fabs(a.fBottom - b.fBottom) < 0.02f;
         }
     }
