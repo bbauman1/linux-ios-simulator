@@ -1,0 +1,227 @@
+{
+ "role": "application",
+ "label": "GlassSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "System red",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              70,
+              370,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Own red",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              145,
+              370,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Nearly opaque",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              220,
+              370,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Blue",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              295,
+              370,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Gray",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              370,
+              370,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "White",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              445,
+              370,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Gradient",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              520,
+              370,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Red",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              214.167,
+              601,
+              77.667,
+              48
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Square",
+             "identifier": "square.fill",
+             "value": null,
+             "frame": [
+              327,
+              607,
+              36,
+              36
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Red on clear glass",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              670,
+              370,
+              60
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Red without glass",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              133.667,
+              764.833,
+              134.667,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

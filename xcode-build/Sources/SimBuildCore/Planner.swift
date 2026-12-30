@@ -30,6 +30,8 @@ public final class Planner {
         var interface: [String] = []
         /// Flags for clang, and for Swift through `-Xcc`.
         var clangFlags: [String] = []
+        /// Flags for clang alone: how Objective-C finds the module of a package's Swift code, which Swift finds by itself.
+        var objcFlags: [String] = []
         var objects: [String] = []
         var linkFlags: [String] = []
         /// Files that `linkFlags` name and the build makes.
@@ -59,6 +61,7 @@ public final class Planner {
     private var closures: [Key: [Key]] = [:]
     private var plan: BuildPlan
     private var claimedOutputs: Set<String> = []
+    private var headerImportsFound: [String: [String]] = [:]
     /// Targets that others depend on, such as an app with its unit tests.
     private var usedTargets: Set<String> = []
     private let notes: SourceNotes
@@ -346,7 +349,7 @@ public final class Planner {
 
         var interface: [String] = scriptStamps + headers.outputs
         var clangFlags = headers.internal
-        var macros: [(executable: String, module: String)] = []
+        var objcFlags: [String] = [], macros: [(executable: String, module: String)] = []
         for dependency in dependencyKeys {
             guard let product = outputs[dependency] else { continue }
             if let macro = product.macro, dependency.host != key.host || target.kind != .macro {
@@ -356,6 +359,7 @@ public final class Planner {
             if dependency.host != key.host { continue }
             interface += product.interface
             clangFlags += product.clangFlags
+            objcFlags += product.objcFlags
         }
         clangFlags += try commonClangFlags(target, layout, host: key.host)
 
@@ -366,9 +370,14 @@ public final class Planner {
             output.objects += result.objects
             if let module = result.module { output.interface.append(module) }
             swiftHeader = result.header
+            if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
+                let map = try write("module \(target.moduleName) {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
+                                    layout.intermediates.appending(path: "swift.modulemap"))
+                output.objcFlags = ["-fmodule-map-file=" + map]
+            }
         }
         for source in clang {
-            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags,
+            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -651,6 +660,12 @@ public final class Planner {
                     .contains(where: { readText($0)?.contains(#/[#@]import\s+(<UIKit/|UIKit;)/#) == true }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
+                if !toolchain.objcInterop {
+                    // The same goes for the code that uses the framework: importing it also imports Apple's frameworks that its header names.
+                    let used = graph.allTargets.filter { other in other === target || !headerImports(other).isEmpty && texts.contains { ImportReport.imports(other.moduleName, $0) } }
+                    let brought = Set(used.flatMap { other in headerImports(other).filter { other !== target || $0 != "UIKit" } }).subtracting([target.moduleName])
+                    arguments += brought.sorted().flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                }
                 // UIKit and SwiftUI bring Metal along on Apple, through QuartzCore. Only code that uses it has to load it here.
                 if texts.contains(where: { $0.contains("MTL") || $0.contains("CAMetal") }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
                     let needsLayer = texts.contains { $0.contains("CAMetal") }
@@ -683,7 +698,8 @@ public final class Planner {
                                             + (toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] : [])
-                                            + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter : [])),
+                                            + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
+                                                + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
                     inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool]
                         + (rewrites ? toolchain.sourceRewriter.filter { $0.hasPrefix("/") && Files.exists($0) } : []), outputs: [overlay])
                 arguments += ["-vfsoverlay", overlay]
@@ -759,6 +775,21 @@ public final class Planner {
         }
     }
 
+    /// Apple's frameworks that the public headers of a framework or pod import, as far as they exist here
+    private func headerImports(_ target: BuildTarget) -> [String] {
+        if let known = headerImportsFound[target.id] { return known }
+        var found: Set<String> = []
+        if target.kind.isFramework || target.podModuleMap != nil {
+            for path in [target.podModuleMap?.umbrella].compactMap({ $0 }) + target.headers.filter({ $0.visibility == .public }).map(\.path) {
+                guard let text = readText(path) else { continue }
+                for line in text.split(separator: "\n") where line.contains("import") || line.contains("include") { if let name = ImportReport.clangImport(line) { found.insert(name) } }
+            }
+            found = found.filter { name in !["Foundation", "CoreFoundation"].contains(name) && simulatorModules.contains { $0.contains("/\(name).swiftmodule") } }
+        }
+        headerImportsFound[target.id] = found.sorted()
+        return found.sorted()
+    }
+
     private func conditions(_ settings: SettingsScope) -> [String] {
         var seen: Set<String> = []
         return settings.list("SWIFT_ACTIVE_COMPILATION_CONDITIONS").filter { seen.insert($0).inserted }
@@ -814,13 +845,16 @@ public final class Planner {
             if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
         }
-        if isObjC, settings.bool("CLANG_ENABLE_MODULES") {
+        // As with Apple's compiler, C++ has modules only when it is told so.
+        if isObjC, settings.bool("CLANG_ENABLE_MODULES"),
+           !isCxx || (settings.list("OTHER_CPLUSPLUSFLAGS") + settings.list("OTHER_CFLAGS")).contains("-fcxx-modules") {
             arguments += ["-fmodules", "-fmodule-name=" + target.moduleName,
                           "-fmodules-cache-path=" + locations.intermediates.appending(path: "ModuleCache")]
         }
         let prefix = settings.string("GCC_PREFIX_HEADER")
         if !prefix.isEmpty { arguments += ["-include", absolute(prefix, relativeTo: settings.string("SRCROOT"))] }
-        arguments += flags
+        // Without -fmodules a module map only gets in the way: Clang refuses headers that abseil includes inside a namespace.
+        arguments += arguments.contains("-fmodules") ? flags : flags.filter { !$0.hasPrefix("-fmodule-map-file=") }
         if !host { arguments += toolchain.clangFlags }
         arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
         if isCxx { arguments += settings.list("OTHER_CPLUSPLUSFLAGS").filter { !settings.list("OTHER_CFLAGS").contains($0) } }
@@ -958,6 +992,7 @@ public final class Planner {
     /// A library that a package only offers compiled. Linux can use it after conversion, if it is a static one for Intel simulators.
     private func planBinary(_ target: BuildTarget, _ layout: Layout, host: Bool) throws -> Output {
         var output = Output()
+        if toolchain.modulePathsWhenImported[target.name] != nil { return output }  // The toolchain has a stand-in.
         let path = target.prebuiltLibraries.first ?? target.name
         do {
             guard !host, let path = target.prebuiltLibraries.first else { throw SimBuildError("it has not been downloaded") }

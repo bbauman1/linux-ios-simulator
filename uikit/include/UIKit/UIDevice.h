@@ -40,6 +40,10 @@ UIKIT_EXTERN NSNotificationName const UIScreenBrightnessDidChangeNotification;
 @property(nonatomic, readonly) CGRect nativeBounds;
 @property(nonatomic, readonly) CGFloat nativeScale;
 @property(nonatomic, readonly) NSInteger maximumFramesPerSecond;
+#ifndef __swift__
+/// 1: nothing is brighter than white.
+@property(nonatomic, readonly) CGFloat currentEDRHeadroom, potentialEDRHeadroom;
+#endif
 @property(nonatomic) CGFloat brightness;
 /// Nothing records or mirrors the screen in a way that apps are told about.
 @property(nonatomic, readonly, getter=isCaptured) BOOL captured;

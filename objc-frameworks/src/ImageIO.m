@@ -271,3 +271,11 @@ bool CGImageDestinationFinalize(CGImageDestinationRef ref) {
 }
 CFArrayRef CGImageDestinationCopyTypeIdentifiers(void) { return TAKE(CFArrayRef, @[ kTypes[SR_IMAGE_PNG], kTypes[SR_IMAGE_JPEG], kTypes[SR_IMAGE_GIF] ]); }
 CFTypeID CGImageDestinationGetTypeID(void) { return TypeDestination; }
+
+const CFStringRef kCGImageDestinationEncodeRequest = (__bridge CFStringRef)@"kCGImageDestinationEncodeRequest";
+const CFStringRef kCGImageDestinationEncodeToSDR = (__bridge CFStringRef)@"kCGImageDestinationEncodeToSDR";
+const CFStringRef kCGImageDestinationEncodeToISOHDR = (__bridge CFStringRef)@"kCGImageDestinationEncodeToISOHDR";
+const CFStringRef kCGImageDestinationEncodeToISOGainmap = (__bridge CFStringRef)@"kCGImageDestinationEncodeToISOGainmap";
+const CFStringRef kCGImageSourceDecodeRequest = (__bridge CFStringRef)@"kCGImageSourceDecodeRequest";
+const CFStringRef kCGImageSourceDecodeToSDR = (__bridge CFStringRef)@"kCGImageSourceDecodeToSDR";
+const CFStringRef kCGImageSourceDecodeToHDR = (__bridge CFStringRef)@"kCGImageSourceDecodeToHDR";

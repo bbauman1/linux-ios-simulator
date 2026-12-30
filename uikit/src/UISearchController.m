@@ -590,7 +590,7 @@
   if (on == _active) return;
   _active = on;
   id<UISearchControllerDelegate> d = _delegate;
-  if (on) { if ([d respondsToSelector:@selector(willPresentSearchController:)]) [d willPresentSearchController:self]; [_searchBar.searchTextField becomeFirstResponder]; }
+  if (on) { if ([d respondsToSelector:@selector(willPresentSearchController:)]) [d willPresentSearchController:self]; if ([d respondsToSelector:@selector(presentSearchController:)]) [d presentSearchController:self]; [_searchBar.searchTextField becomeFirstResponder]; }
   else {
     if ([d respondsToSelector:@selector(willDismissSearchController:)]) [d willDismissSearchController:self];
     self.searchSuggestions = nil;
