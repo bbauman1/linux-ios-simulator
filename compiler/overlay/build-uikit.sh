@@ -43,6 +43,7 @@ sed 's/_SIMObject/NSObject/; s/_tellObserver(observer, path, object, change, con
 [ -z "${RENDERING:-}" ] || SWIFTC="$SWIFTC" UIKIT_LIB="$UIKIT_LIB" "$here/build-frameworks.py" "$out" CoreText IOSurface Compression Metal CoreVideo ImageIO CoreImage UserNotifications
 build Symbols -wmo -swift-version 5 -suppress-warnings "$fw"/Sources/Symbols/*.swift
 sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Traits.swift" > "$out/maps/Traits.swift"
-build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames,SymbolEffects,Commands}.swift "$out"/maps/{Observing,Traits}.swift "$out/maps/Flow.o"
+sed '/^import FoundationAdditions$/d' "$root/uikit-bridge/Sources/UIKit/Commands.swift" > "$out/maps/Commands.swift"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames,SymbolEffects}.swift "$out"/maps/{Observing,Traits,Commands}.swift "$out/maps/Flow.o"
 # The compiler leaves a module's file alone when only the C headers behind it changed. Its date tells simbuild to build apps again.
 touch "$inc/UIKit.swiftmodule"
