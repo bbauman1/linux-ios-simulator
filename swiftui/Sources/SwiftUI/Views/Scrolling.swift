@@ -146,7 +146,9 @@ final class ScrollItem: UnaryItem {
         if !env.scrollClipDisabled { node.clip = Path(node.bounds) }
         node.contentShape = Path(node.bounds)
         let interaction = Interaction(), axes = axes, setOffset = setOffset
-        container.report(CGSize(width: rect.width - margins.leading - margins.trailing, height: rect.height - margins.top - margins.bottom), context.host)
+        // Content that is too wide doesn't count, or views as wide as this would make it wider and wider.
+        let width = axes.contains(.horizontal) ? rect.width : min(rect.width, p.width ?? rect.width)
+        container.report(CGSize(width: width - margins.leading - margins.trailing, height: rect.height - margins.top - margins.bottom), context.host)
         // Where the targets start, as scroll positions. Read when a flick ends.
         targets?.frames = []
         let environment = env, origin = context.origin + rect.origin, behavior = behavior, targets = targets, paging = paging, page = page, margins = margins, pageSize = rect.size, isRTL = isRightToLeft
@@ -592,7 +594,8 @@ private struct ListRow: View {
             } else if deletes {
                 Image(systemName: "minus.circle.fill").font(.system(size: 22)).foregroundStyle(Color.red).background { Circle().fill(Color.white).padding(4) }.accessibilityLabel("Remove").onTapGesture { withAnimation { asksToDelete.toggle() } }
             }
-            row.frame(maxWidth: .infinity, alignment: .leading)
+            // What is too wide doesn't make the list wider.
+            row.frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
             if let badge = row.traits.list.badge, !row.traits.list.showsBadge { RowBadgeLabel(label: badge) }
             if isEditing, row.traits.rowDrop?.move != nil {
                 Image(systemName: "line.3.horizontal").foregroundStyle(Color.tertiary).frame(minHeight: 22).contentShape(Rectangle()).interactive { $0.liftsAtOnce = true }.accessibilityLabel("Reorder")

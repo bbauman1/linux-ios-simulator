@@ -282,7 +282,8 @@ public struct NavigationStack<Data, Root: View>: View {
         let bar = store.bar(for: id), title = store.title(for: id)
         return VStack(spacing: 0) {
             NavigationBarHost(bar: bar, title: title, previous: previous.map(store.bar(for:)) ?? leave.map { _ in previousBar ?? bar }, floats: floats, back: leave ?? pop).zIndex(1)
-            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+            // Content that is too large sticks out on both sides, and the bars stay.
+            content.frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 .modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) }
                 .environment(\.titleCollapse, title)
                 .environment(\.outerSearch, nil)

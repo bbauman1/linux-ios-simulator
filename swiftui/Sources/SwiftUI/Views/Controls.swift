@@ -27,9 +27,13 @@ private struct CompactInList: ViewModifier {
     let isRoomy: Bool
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
-    func body(content: Content) -> some View { content.padding(.vertical, isInList && !(isRoomy && usesGlass) ? -7 : 0) }
+    @Environment(\.stacksControls) private var isStacked
+    func body(content: Content) -> some View { content.padding(.vertical, isInList && !isStacked && !(isRoomy && usesGlass) ? -7 : 0) }
 }
 extension View { func compactInList(isRoomy: Bool = false) -> some View { modifier(CompactInList(isRoomy: isRoomy)) } }
+private struct StacksControlsKey: EnvironmentKey { static var defaultValue: Bool { false } }
+/// Whether a vertical stack in a list row holds the view. Controls keep their whole height there, or they would cover each other.
+extension EnvironmentValues { var stacksControls: Bool { get { self[StacksControlsKey.self] } set { self[StacksControlsKey.self] = newValue } } }
 private struct LabelsHiddenKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } } }
 extension View { nonisolated public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
