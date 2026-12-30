@@ -672,7 +672,9 @@ open class CPThumbnailImage: NSObject, @unchecked Sendable {
 open class CPListImageRowItemElement: NSObject, @unchecked Sendable {
   open var image: UIImage = UIImage()
   public static var maximumImageSize: CGSize { .zero }
+  #if !SIM_OBJC_RUNTIME   // Otherwise every object has it.
   open var accessibilityLabel: String? = nil
+  #endif
   open var isEnabled: Bool = false
 }
 public protocol CPSelectableListItem: CPListTemplateItem {

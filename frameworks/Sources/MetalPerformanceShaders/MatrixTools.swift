@@ -3,9 +3,9 @@ import Metal
 
 // What MPS does with matrices besides multiplying: solving equations, copying, the layers of a network, random numbers.
 
-extension MPSMatrix { func value(_ m: Int, _ r: Int, _ c: Int) -> Float { load(place(m, r, c), dataType) } }
+extension MPSMatrix { func value(_ m: Int, _ r: Int, _ c: Int) -> Float { loaded(place(m, r, c), dataType) } }
 extension MPSVector {
-  func value(_ i: Int, _ v: Int = 0) -> Float { load(data.contents() + offset + v * vectorBytes + i * dataType.bytes, dataType) }
+  func value(_ i: Int, _ v: Int = 0) -> Float { loaded(data.contents() + offset + v * vectorBytes + i * dataType.bytes, dataType) }
   func index(_ i: Int) -> Int { let p = data.contents() + offset + i * dataType.bytes; return dataType == .uInt16 ? Int(p.loadUnaligned(as: UInt16.self)) : Int(p.loadUnaligned(as: UInt32.self)) }
 }
 public final class MPSTemporaryMatrix: MPSMatrix, @unchecked Sendable {

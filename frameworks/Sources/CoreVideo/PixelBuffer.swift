@@ -196,7 +196,14 @@ public func CVImageBufferGetCleanRect(_ b: CVImageBuffer) -> CGRect {
   return CGRect(x: (b.width - w) / 2 + x, y: (b.height - h) / 2 - y, width: w, height: h)
 }
 public func CVImageBufferIsFlipped(_ b: CVImageBuffer) -> Bool { true }
-public func CVImageBufferGetColorSpace(_ b: CVImageBuffer) -> Unmanaged<CGColorSpace>? { (b.attached(kCVImageBufferCGColorSpaceKey as String)?.value as? CGColorSpace).map { Unmanaged.passUnretained($0) } }
+public func CVImageBufferGetColorSpace(_ b: CVImageBuffer) -> Unmanaged<CGColorSpace>? { 
+    guard let value = b.attached(kCVImageBufferCGColorSpaceKey as String)?.value else { return nil }
+    #if SIM_OBJC_RUNTIME   // `as?` would take any object.
+    return CFGetTypeID(value as AnyObject) == CGColorSpace.typeID ? Unmanaged.passUnretained(unsafeDowncast(value as AnyObject, to: CGColorSpace.self)) : nil
+    #else
+    return (value as? CGColorSpace).map { Unmanaged.passUnretained($0) }
+    #endif
+}
 
 // MARK: Pools
 
