@@ -56,13 +56,6 @@ KEPT(NSURLRequestNetworkServiceType, networkServiceType, setNetworkServiceType, 
 - (void)setSimNetworkServiceType:(NSInteger)type { self.networkServiceType = type; }
 - (NSString *)sharedContainerIdentifier { return objc_getAssociatedObject(self, @selector(sharedContainerIdentifier)); }
 - (void)setSharedContainerIdentifier:(NSString *)name { objc_setAssociatedObject(self, @selector(sharedContainerIdentifier), name, OBJC_ASSOCIATION_COPY); }
-// GNUstep only has the getter.
-- (void)setProtocolClasses:(NSArray *)classes {
-  Ivar i = class_getInstanceVariable(NSURLSessionConfiguration.class, "_protocolClasses");
-  void **at = (void **)((char *)(__bridge void *)self + ivar_getOffset(i)), *old = *at;
-  *at = (__bridge_retained void *)[classes copy];
-  if (old) (void)(__bridge_transfer id)old;
-}
 @end
 @implementation NSURLProtectionSpace (AppleNames)
 - (SecTrustRef)serverTrust { return NULL; }

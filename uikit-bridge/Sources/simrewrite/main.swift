@@ -226,6 +226,8 @@ final class Collector: SyntaxVisitor {
                 extend(key, n, "\"\(id)\") { o, _ in return o.\(own) }")
                 types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(body) }")
             }
+            if isOverride(n.modifiers), extensionAround(n) == nil { types[key]!.replaced.insert(id) }
+            if argument(of: n.attributes, "objc") != nil, extensionAround(n) != nil, !isOverride(n.modifiers) { types[key]!.added.insert(id) }
             if argument(of: n.attributes, "IBOutlet") != nil || argument(of: n.attributes, "IBInspectable") != nil { types[key]!.outlets.append(id) }
         }
         return .skipChildren
@@ -311,7 +313,31 @@ final class Rewriter: SyntaxVisitor {
             edits.append((range(n.name), original + base))
         }
     }
+    /// The same for a computed property.
+    private func share(_ n: VariableDeclSyntax, _ b: PatternBindingSyntax, _ id: TokenSyntax) {
+        guard !path.isEmpty, n.bindings.count == 1, let type = b.typeAnnotation?.trimmedDescription, let block = b.accessorBlock else { return }
+        let name = id.text, here = path.joined(separator: "."), classes = overriders(name)
+        var settable = false
+        if case .accessors(let list) = block.accessors {
+            settable = list.contains { $0.accessorSpecifier.text == "set" }
+            guard list.contains(where: { $0.accessorSpecifier.text == "get" }) else { return }
+        }
+        guard !classes.isEmpty else { return }
+        if extensionAround(n) == nil, isOverride(n.modifiers), classes.contains(here) {
+            for m in n.modifiers where m.name.text == "override" { blank(m) }
+            edits.append((range(id), overridden(path, name)))
+            supers.append((n.id, name, ancestors(here).first(where: classes.contains).map { overridden([$0], name) } ?? original + name))
+        } else if extensionAround(n) != nil, isFramework(here) || module[here]?.added.contains(name) == true, !isOverride(n.modifiers) {
+            let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
+            let own = classes.filter { isFramework(here) || ancestors($0).contains(here) }
+            let get = own.map { "if let o = self as? \($0) { return o.\(overridden([$0], name)) }; " }.joined() + "return \(original)\(name)"
+            let set = own.map { "if let o = self as? \($0) { o.\(overridden([$0], name)) = newValue; return }; " }.joined() + "\(original)\(name) = newValue"
+            edits.append((start..<start, "\(words) var \(name)\(type) { get { \(get) }\(settable ? " set { \(set) }" : "") }; "))
+            edits.append((range(id), original + name))
+        }
+    }
     private var supers: [(SyntaxIdentifier, String, String)] = []
+    override func visitPost(_ n: VariableDeclSyntax) { if supers.last?.0 == n.id { supers.removeLast() } }
     override func visitPost(_ n: FunctionDeclSyntax) { if supers.last?.0 == n.id { supers.removeLast() } }
     /// An override in an extension gets another name. The class overrides the member and calls it.
     private func rename(_ name: TokenSyntax, _ modifiers: DeclModifierListSyntax, _ n: some SyntaxProtocol) {
@@ -372,6 +398,7 @@ final class Rewriter: SyntaxVisitor {
     override func visit(_ n: VariableDeclSyntax) -> SyntaxVisitorContinueKind {
         guard let b = n.bindings.first, let id = b.pattern.as(IdentifierPatternSyntax.self)?.identifier else { return .visitChildren }
         rename(id, n.modifiers, n)
+        share(n, b, id)
         note(b.pattern, b.typeAnnotation, b.initializer)
         guard isOptional(n.modifiers), let type = b.typeAnnotation?.trimmedDescription else { return .visitChildren }
         let settable = b.accessorBlock?.trimmedDescription.contains("set") ?? false

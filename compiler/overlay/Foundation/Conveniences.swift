@@ -102,11 +102,6 @@ extension OperationQueue {
   }
 }
 
-extension URL {
-  /// Files outside the app's own folder need permission on iOS. Here every file is open to it.
-  public func startAccessingSecurityScopedResource() -> Bool { true }
-  public func stopAccessingSecurityScopedResource() {}
-}
 extension NSURL {
   @nonobjc public func startAccessingSecurityScopedResource() -> Bool { true }
   @nonobjc public func stopAccessingSecurityScopedResource() {}
