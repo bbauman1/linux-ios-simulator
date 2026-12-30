@@ -23,8 +23,8 @@ import Testing
     @Test func paletteColorsDoNotReferToEachOther() {
         var env = EnvironmentValues()
         env.foregroundStyle = AnyShapeStyle(LeveledStyles(styles: [AnyShapeStyle(.secondary), AnyShapeStyle(Color.clear), AnyShapeStyle(Color.red)]))
-        let layers = env.symbolLayers(.palette, "xmark.circle.fill")
-        guard case .color(let sign) = layers[0], case .color(let shape) = layers[1] else { Issue.record("no colors"); return }
+        let layers = env.symbolLayers(.palette, "xmark.circle.fill")  // the icon library gives the circle the third
+        guard case .color(let sign) = layers[0], case .color(let shape) = layers[2] else { Issue.record("no colors"); return }
         #expect(sign == Color.secondary.resolve(in: EnvironmentValues()) && shape == Color.red.resolve(in: env))
     }
 }
