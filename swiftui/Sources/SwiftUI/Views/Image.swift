@@ -17,8 +17,8 @@ public struct Image: View, Equatable, Sendable {
     /// Draws all of the symbol, whatever the value.
     nonisolated public init(systemName: String, variableValue: Double?) { source = .system(systemName) }
     nonisolated init(pixels: PixelImage?, scale: CGFloat, label: Text?) { source = .pixels(pixels, scale: scale, label: label) }
-    nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(name) }
-    nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(name) }
+    nonisolated public init(_ name: String, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)) }
+    nonisolated public init(decorative name: String, bundle: Bundle? = nil) { source = .named(BundledName.join(name, bundle)) }
     nonisolated public func resizable(capInsets: EdgeInsets = EdgeInsets(), resizingMode: ResizingMode = .stretch) -> Image { var copy = self; copy.isResizable = true; copy.capInsets = capInsets == EdgeInsets() ? nil : capInsets; copy.isTiled = resizingMode == .tile; return copy }
     nonisolated public func renderingMode(_ mode: TemplateRenderingMode?) -> Image { var copy = self; copy.renderingMode = mode; return copy }
     nonisolated public func interpolation(_ interpolation: Interpolation) -> Image { self }

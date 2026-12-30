@@ -40,7 +40,7 @@ public struct Color: Hashable, Sendable {
         self.init(red: r + m, green: g + m, blue: b + m, opacity: opacity)
     }
     /// A color from the asset catalog. The host looks the name up.
-    public init(_ name: String, bundle: Bundle? = nil) { provider = .named(name) }
+    public init(_ name: String, bundle: Bundle? = nil) { provider = .named(BundledName.join(name, bundle)) }
     /// Finds a color of the app's asset catalog, by name and whether the appearance is dark. The host sets this.
     @_spi(Host) nonisolated(unsafe) public static var lookUp: (String, Bool) -> Resolved? = { _, _ in nil }
     /// What to look up for the accent color of the app's asset catalog, whatever the app calls it.

@@ -55,3 +55,10 @@ import Testing
         #expect(side.2?.contains(CGPoint(x: 99, y: 1)) == false && side.2?.contains(CGPoint(x: 1, y: 1)) == true)
     }
 }
+@MainActor @Test func picturesKnowTheirBundle() {
+    let bundle = Bundle(for: ViewHost.self) == .main ? Bundle(path: "/tmp") : Bundle(path: "/usr")
+    let h = phone(Image("dough/plain", bundle: bundle).resizable().frame(width: 40, height: 40))
+    #expect(h.labels == ["dough/plain"])
+    #expect(BundledName.split(BundledName.join("a", .main)).folder == nil)
+    #expect(BundledName.split(BundledName.join("a", bundle)).folder == bundle?.bundlePath)
+}
