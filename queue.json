@@ -61,7 +61,7 @@
   {
    "pr": 466,
    "branch": "mixed-apps/netnewswire",
-   "sha": "55e566d626e54cde84626a73e23828bdff025552",
+   "sha": "cf7d6518da49b57d6b271d531c9096f437260e62",
    "title": "Open NetNewsWire: storyboards, web pages, settings and names for large Swift and Objective-C apps",
    "since": 1798650087.7874675
   },
