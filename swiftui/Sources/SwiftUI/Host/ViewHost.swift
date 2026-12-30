@@ -352,8 +352,8 @@ import Foundation
             guard interaction.onTap != nil || interaction.text != nil || interaction.onSlide != nil else { continue }
             guard interaction.isEnabled else { return true }
             if let text = interaction.text, let place = place(of: interaction) { editing.tap(text, at: CGPoint(x: point.x - place.x, y: point.y - place.y), count: 1) }
-            if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
             interaction.onPress?(true)
+            if let slide = interaction.onSlide { slide(min(max(unit.x, 0), 1)) }
             update()
             interaction.onPress?(false)
             interaction.onTap?()
