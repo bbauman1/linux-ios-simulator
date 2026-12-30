@@ -6,6 +6,13 @@
    "sha": "41640f3d45e356a5b2102a149ce386aa6be7d91b",
    "title": "Test app for unmeasured looks, permission question, corners, vibrancy, and names for large apps",
    "since": 1798619262.7646918
+  },
+  {
+   "pr": 313,
+   "branch": "telegram/compare-two",
+   "sha": "ee0af4e5e8d94037d7c571008d54ea7e578b00ee",
+   "title": "Keep cut-out shadows, place carets by the text container, and don't copy CFDictionary keys",
+   "since": 1798619361.4231548
   }
  ],
  "refused": {},
