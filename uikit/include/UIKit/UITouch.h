@@ -6,6 +6,7 @@ typedef NS_ENUM(NSInteger, UITouchPhase) {
   UITouchPhaseBegan, UITouchPhaseMoved, UITouchPhaseStationary, UITouchPhaseEnded, UITouchPhaseCancelled,
 };
 typedef NS_ENUM(NSInteger, UITouchType) { UITouchTypeDirect, UITouchTypeIndirect, UITouchTypePencil, UITouchTypeStylus = UITouchTypePencil, UITouchTypeIndirectPointer };
+typedef NS_OPTIONS(NSInteger, UITouchProperties) { UITouchPropertyForce = 1 << 0, UITouchPropertyAzimuth = 1 << 1, UITouchPropertyAltitude = 1 << 2, UITouchPropertyLocation = 1 << 3, UITouchPropertyRoll = 1 << 4 };
 @interface UITouch : NSObject
 /// Always a finger, with no pressure and no size.
 @property(nonatomic, readonly) UITouchType type;
@@ -22,6 +23,10 @@ typedef NS_ENUM(NSInteger, UITouchType) { UITouchTypeDirect, UITouchTypeIndirect
 @property(nonatomic, readonly, copy, nullable) NSArray<UIGestureRecognizer *> *gestureRecognizers;
 - (CGPoint)locationInView:(nullable UIView *)view;
 - (CGPoint)previousLocationInView:(nullable UIView *)view;
+/// Only a pencil's touches have values that come later, so these are always empty.
+@property(nullable, nonatomic, readonly) NSNumber *estimationUpdateIndex;
+@property(nonatomic, readonly) UITouchProperties estimatedProperties, estimatedPropertiesExpectingUpdates;
+@property(nonatomic, readonly) CGFloat rollAngle;
 @end
 typedef NS_ENUM(NSInteger, UIEventType) { UIEventTypeTouches, UIEventTypeMotion, UIEventTypeRemoteControl, UIEventTypePresses, UIEventTypeScroll = 10, UIEventTypeHover = 11, UIEventTypeTransform = 14 };
 typedef NS_OPTIONS(NSInteger, UIEventButtonMask) { UIEventButtonMaskPrimary = 1 << 0, UIEventButtonMaskSecondary = 1 << 1 };

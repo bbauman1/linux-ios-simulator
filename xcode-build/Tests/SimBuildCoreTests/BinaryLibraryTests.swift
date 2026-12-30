@@ -1,0 +1,149 @@
+import Foundation
+import Testing
+@testable import SimBuildCore
+
+/// Compiles small C libraries for the iOS Simulator, as a package's maker would, and runs them here.
+@Suite struct BinaryLibraryTests {
+    private let folder = FileManager.default.temporaryDirectory.appendingPathComponent("binary-library-\(UUID().uuidString)").path
+    private let support = URL(fileURLWithPath: #filePath).deletingLastPathComponent().appendingPathComponent("../../runtime/compiled-libraries/support.c")
+        .standardizedFileURL.path
+
+    private func write(_ text: String, _ path: String) throws { try Files.writeIfChanged(text, to: folder + "/" + path) }
+
+    /// An `.xcframework` with one library. `files` are its C files and the compiler flags for each.
+    private func makeLibrary(_ name: String, library: String, archive: String, files: [(text: String, flags: [String])]) throws {
+        let part = "Package/\(name).xcframework/ios-arm64_x86_64-simulator"
+        var objects: [String] = []
+        for (index, file) in files.enumerated() {
+            try write(file.text, "\(name)-\(index).c")
+            objects.append("\(folder)/\(name)-\(index).o")
+            let result = try runProcess(["clang", "-target", "x86_64-apple-ios17.0-simulator", "-O1", "-c", "\(folder)/\(name)-\(index).c", "-o", objects[index]]
+                + file.flags)
+            #expect(result.status == 0, "\(result.errors)")
+        }
+        try FileManager.default.createDirectory(atPath: "\(folder)/\(part)/\(archive.deletingLastPathComponent)", withIntermediateDirectories: true)
+        #expect(try runProcess(["llvm-ar", "--format=darwin", "rcs", "\(folder)/\(part)/\(archive)"] + objects).status == 0)
+        try write("""
+        <?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>AvailableLibraries</key><array><dict>
+        <key>LibraryIdentifier</key><string>ios-arm64_x86_64-simulator</string><key>LibraryPath</key><string>\(library)</string>
+        <key>HeadersPath</key><string>Headers</string><key>SupportedPlatform</key><string>ios</string>
+        <key>SupportedPlatformVariant</key><string>simulator</string>
+        <key>SupportedArchitectures</key><array><string>arm64</string><string>x86_64</string></array></dict></array></dict></plist>
+        """, "Package/\(name).xcframework/Info.plist")
+    }
+
+    #if arch(x86_64)
+    @Test func convertsStaticLibraries() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        // Declared here, because Apple's headers aren't. Constants and structures are those of iOS.
+        let unwinding = """
+        extern int _Unwind_Backtrace(int (*)(void *, void *), void *);
+        extern unsigned long _Unwind_GetRegionStart(void *);
+        """
+        try makeLibrary("Counter", library: "libCounter.a", archive: "libCounter.a", files: [("""
+        \(unwinding)
+        extern int *__error(void);
+        extern int close(int), pthread_mutex_lock(void *), pthread_mutex_unlock(void *), clock_gettime(int, void *), socket(int, int, int);
+        static struct { long mark; char rest[56]; } lock = { 0x32AAABA7 };
+        static __thread int mine = 40;
+        static __thread char big[100];
+        int counter_next(void) { big[99]++; return ++mine + big[99]; }
+        int counter_shared(void) {
+            static int total;
+            if (pthread_mutex_lock(&lock)) return -1;
+            int result = ++total;
+            return pthread_mutex_unlock(&lock) ? -1 : result;
+        }
+        int counter_error(int number) { return close(number) ? *__error() : 0; }
+        int counter_clock(void) { long time[2] = {0, 0}; return clock_gettime(6, time) == 0 && time[0] + time[1] > 0; }
+        int counter_unknown(void) { return socket(2, 1, 0); }
+        static int visit(void *context, void *data) { long *d = data; d[1] += _Unwind_GetRegionStart(context) == (unsigned long)d[0]; return 0; }
+        // Keeps values in registers over the calls, so the way back needs the unwind table.
+        __attribute__((noinline)) long counter_deep(long a, long b, long c, long *found) {
+            if (!a) { _Unwind_Backtrace(visit, found); return b; }
+            long r = counter_deep(a - 1, b + c, c ^ a, found);
+            __asm__ volatile("");           // or the compiler makes a loop of it
+            return r + a * b - c;
+        }
+        long counter_frames(void) { long found[2] = {(long)counter_deep, 0}; counter_deep(6, 1, 2, found); return found[1]; }
+        """, ["-fomit-frame-pointer"]), ("""
+        \(unwinding)
+        extern const int counter_table[];
+        const int counter_table[] = {3, 5, 7};
+        static const int *const second = &counter_table[1];
+        static int value(void) { return 1; }
+        static int (*const functions[])(void) = {value, value};
+        static int started;
+        __attribute__((constructor)) static void start(void) { started = 100; }
+        int counter_data(int i) { switch (i) { case 0: return started; case 1: return *second; case 2: return functions[1](); case 3: return 9; case 4: return 11; default: return 0; } }
+        static int visit(void *context, void *data) { long *d = data; d[1] += _Unwind_GetRegionStart(context) == (unsigned long)d[0]; return 0; }
+        __attribute__((noinline)) long counter_tall(long a, long *found) {
+            if (!a) { _Unwind_Backtrace(visit, found); return 0; }
+            long r = counter_tall(a - 1, found);
+            __asm__ volatile("");
+            return r + a;
+        }
+        long counter_tall_frames(void) { long found[2] = {(long)counter_tall, 0}; counter_tall(4, found); return found[1]; }
+        """, ["-fno-omit-frame-pointer"])])
+        try write("""
+        int counter_next(void); int counter_shared(void); int counter_error(int); int counter_clock(void); int counter_data(int);
+        int counter_unknown(void); long counter_frames(void); long counter_tall_frames(void);
+        """, "Package/Counter.xcframework/ios-arm64_x86_64-simulator/Headers/counter/counter.h")
+        try write("module Counter { header \"counter.h\" export * }", "Package/Counter.xcframework/ios-arm64_x86_64-simulator/Headers/counter/module.modulemap")
+
+        try makeLibrary("Framed", library: "Framed.framework", archive: "Framed.framework/Framed", files: [("int framed(void) { return 6; }", [])])
+        let framework = "Package/Framed.xcframework/ios-arm64_x86_64-simulator/Framed.framework"
+        try write("int framed(void);", framework + "/Headers/Framed.h")
+        try write("framework module Framed { umbrella header \"Framed.h\" export * }", framework + "/Modules/module.modulemap")
+        try makeLibrary("Loaded", library: "Loaded.dylib", archive: "Loaded.dylib", files: [("int loaded(void) { return 1; }", [])])
+
+        try write("{ \"compiledLibrarySupport\": \"\(support)\" }", "toolchain.json")
+        try write("""
+        // swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "Package", targets: [
+            .executableTarget(name: "Tool", dependencies: ["Wrapper"]), .target(name: "Wrapper", dependencies: ["Counter", "Framed", "Loaded"]),
+            .binaryTarget(name: "Counter", path: "Counter.xcframework"), .binaryTarget(name: "Framed", path: "Framed.xcframework"),
+            .binaryTarget(name: "Loaded", path: "Loaded.xcframework"),
+        ])
+        """, "Package/Package.swift")
+        try write("""
+        import Counter
+        import Framed
+        public func all() -> [Int] {
+            [Int(counter_next()), Int(counter_next()), Int(counter_shared()), Int(counter_error(-1)), Int(counter_clock()), Int(framed()),
+             Int(counter_frames()), Int(counter_tall_frames())] + (0..<5).map { Int(counter_data($0)) }
+        }
+        public func next() -> Int { Int(counter_next()) }
+        public func stop() { _ = counter_unknown() }
+        """, "Package/Sources/Wrapper/Wrapper.swift")
+        try write("""
+        import Wrapper
+        import Foundation
+        print(all())
+        let thread = Thread { print(next()); exit(0) }
+        if CommandLine.arguments.count > 1 { stop() }
+        thread.start()
+        sleep(20)
+        """, "Package/Sources/Tool/main.swift")
+
+        let build = try runProcess([Bundle.main.bundlePath + "/simbuild", "build", folder + "/Package", "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
+        #expect(build.status == 0, "\(build.output)\(build.errors)")
+        #expect((build.output + build.errors).contains("'Loaded' is only available compiled and needs a stand-in: it is a dynamic library"))
+        let plan = try JSONDecoder().decode(BuildPlan.self, from: Data(contentsOf: URL(fileURLWithPath: folder + "/out/plan.json")))
+        let program = try #require(plan.tasks.first { $0.description == "Link Tool" }).outputs[0]
+        // A new thread starts with the first value again. Error 9 is the same on both systems.
+        let ran = try runProcess([program])
+        #expect(ran.output == "[42, 44, 1, 9, 1, 6, 7, 5, 100, 5, 1, 9, 11]\n42\n", "\(ran.output) \(ran.status) \(ran.errors)")
+        let stopped = try runProcess([program, "stop"])
+        #expect(stopped.status != 0 && stopped.errors.contains("libCounter.a called socket"))
+    }
+    #endif
+
+    @Test func saysWhyNot() throws {
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try write("not a library", "library.a")
+        #expect(throws: SimBuildError.self) { try BinaryLibrary.members(of: folder + "/library.a") }
+        #expect(throws: SimBuildError.self) { try BinaryLibrary.find(in: folder + "/Missing.xcframework") }
+    }
+}

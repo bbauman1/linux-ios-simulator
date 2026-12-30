@@ -319,6 +319,18 @@ UIColor *SIMSelectionColor(UIView *v) {
   return [UIColor colorWithRed:r * 0.7 green:g * 0.7 blue:b * 0.7 alpha:0.2];
 }
 
+@interface SIMEditMenuAnimator : NSObject <UIEditMenuInteractionAnimating>
+@end
+@implementation SIMEditMenuAnimator { NSMutableArray<void (^)(void)> *_during, *_after; }
+- (instancetype)init { if ((self = [super init])) _during = [NSMutableArray new], _after = [NSMutableArray new]; return self; }
+- (void)addAnimations:(void (^)(void))a { [_during addObject:[a copy]]; }
+- (void)addCompletion:(void (^)(void))c { [_after addObject:[c copy]]; }
+- (void)run {
+  NSArray<void (^)(void)> *during = _during, *after = _after;
+  if (!during.count && !after.count) return;
+  [UIView animateWithDuration:0.2 animations:^{ for (void (^a)(void) in during) a(); } completion:^(BOOL done) { for (void (^c)(void) in after) c(); }];
+}
+@end
 @interface SIMTextSelection () <SIMFrameClient>
 @end
 @implementation SIMTextSelection {
@@ -374,7 +386,18 @@ UIColor *SIMSelectionColor(UIView *v) {
   NSRange r = self.simRange;
   UIMenu *own = [(id<SIMKeyboardClient>)v simEditMenuFor:r suggested:suggested];
   _shownRange = r; _length = self.simLength;
-  _menu = [SIMEditMenu showElements:own ? own.children : suggested at:self.simTarget in:v arrow:UIEditMenuArrowDirectionAutomatic closed:nil];
+  __weak UIView<UITextInput> *weakView = v;
+  _menu = [SIMEditMenu showElements:own ? own.children : suggested at:self.simTarget in:v arrow:UIEditMenuArrowDirectionAutomatic closed:^{
+    UIView<UITextInput> *was = weakView;
+    SIMEditMenuAnimator *b = [SIMEditMenuAnimator new];
+    if ([was respondsToSelector:@selector(willDismissEditMenuWithAnimator:)]) [was willDismissEditMenuWithAnimator:b];
+    [b run];
+  }];
+  if (_menu && [v respondsToSelector:@selector(willPresentEditMenuWithAnimator:)]) {
+    SIMEditMenuAnimator *a = [SIMEditMenuAnimator new];
+    [v willPresentEditMenuWithAnimator:a];
+    [a run];
+  }
   [self update];
 }
 - (void)update {
@@ -444,18 +467,6 @@ UIColor *SIMSelectionColor(UIView *v) {
 
 @implementation UIEditMenuConfiguration
 + (instancetype)configurationWithIdentifier:(id<NSCopying>)i sourcePoint:(CGPoint)p { UIEditMenuConfiguration *c = [self new]; c->_identifier = i ? [(id)i copy] : NSUUID.UUID; c->_sourcePoint = p; return c; }
-@end
-@interface SIMEditMenuAnimator : NSObject <UIEditMenuInteractionAnimating>
-@end
-@implementation SIMEditMenuAnimator { NSMutableArray<void (^)(void)> *_during, *_after; }
-- (instancetype)init { if ((self = [super init])) _during = [NSMutableArray new], _after = [NSMutableArray new]; return self; }
-- (void)addAnimations:(void (^)(void))a { [_during addObject:[a copy]]; }
-- (void)addCompletion:(void (^)(void))c { [_after addObject:[c copy]]; }
-- (void)run {
-  NSArray<void (^)(void)> *during = _during, *after = _after;
-  if (!during.count && !after.count) return;
-  [UIView animateWithDuration:0.2 animations:^{ for (void (^a)(void) in during) a(); } completion:^(BOOL done) { for (void (^c)(void) in after) c(); }];
-}
 @end
 @implementation UIEditMenuInteraction { __weak SIMEditMenu *_menu; UIEditMenuConfiguration *_shown; }
 @synthesize view = _view;

@@ -5,11 +5,11 @@
 #import <UIKit/UIApplication.h>
 NS_ASSUME_NONNULL_BEGIN
 @protocol UIViewControllerRestoration
-+ (nullable UIViewController *)viewControllerWithRestorationIdentifierPath:(NSArray<NSString *> *)identifierComponents coder:(NSCoder *)coder;
++ (nullable UIViewController *)viewControllerWithRestorationIdentifierPath:(NSArray<NSString *> *)identifierComponents coder:(NSCoder *)coder NS_SWIFT_NAME(viewController(withRestorationIdentifierPath:coder:));
 @end
 @protocol UIStateRestoring;
 @protocol UIObjectRestoration
-+ (nullable id<UIStateRestoring>)objectWithRestorationIdentifierPath:(NSArray<NSString *> *)identifierComponents coder:(NSCoder *)coder;
++ (nullable id<UIStateRestoring>)objectWithRestorationIdentifierPath:(NSArray<NSString *> *)identifierComponents coder:(NSCoder *)coder NS_SWIFT_NAME(object(withRestorationIdentifierPath:coder:));
 @end
 @protocol UIStateRestoring <NSObject>
 @optional

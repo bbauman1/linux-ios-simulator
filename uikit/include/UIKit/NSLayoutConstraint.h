@@ -47,7 +47,11 @@ UIKIT_EXTERN NSDictionary<NSString *, id> *_NSDictionaryOfVariableBindings(NSStr
 + (NSArray<NSLayoutConstraint *> *)constraintsWithVisualFormat:(NSString *)format options:(NSLayoutFormatOptions)opts metrics:(nullable NSDictionary<NSString *, id> *)metrics views:(NSDictionary<NSString *, id> *)views;
 @end
 
+@class NSLayoutDimension;
 @interface NSLayoutAnchor<AnchorType> : NSObject
+/// What it was made from.
+@property(nullable, nonatomic, readonly, weak) id item;
+@property(nonatomic, readonly) NSString *name;
 - (NSLayoutConstraint *)constraintEqualToAnchor:(NSLayoutAnchor<AnchorType> *)anchor;
 - (NSLayoutConstraint *)constraintGreaterThanOrEqualToAnchor:(NSLayoutAnchor<AnchorType> *)anchor;
 - (NSLayoutConstraint *)constraintLessThanOrEqualToAnchor:(NSLayoutAnchor<AnchorType> *)anchor;
@@ -56,12 +60,15 @@ UIKIT_EXTERN NSDictionary<NSString *, id> *_NSDictionaryOfVariableBindings(NSStr
 - (NSLayoutConstraint *)constraintLessThanOrEqualToAnchor:(NSLayoutAnchor<AnchorType> *)anchor constant:(CGFloat)c;
 @end
 @interface NSLayoutXAxisAnchor : NSLayoutAnchor<NSLayoutXAxisAnchor *>
+/// The distance from this anchor to another, to compare with other distances. Both views must share a parent by now.
+- (NSLayoutDimension *)anchorWithOffsetToAnchor:(NSLayoutXAxisAnchor *)otherAnchor NS_SWIFT_NAME(anchorWithOffset(to:));
 /// The system's spacing is 8 points.
 - (NSLayoutConstraint *)constraintEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)anchor multiplier:(CGFloat)multiplier;
 - (NSLayoutConstraint *)constraintGreaterThanOrEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)anchor multiplier:(CGFloat)multiplier;
 - (NSLayoutConstraint *)constraintLessThanOrEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)anchor multiplier:(CGFloat)multiplier;
 @end
 @interface NSLayoutYAxisAnchor : NSLayoutAnchor<NSLayoutYAxisAnchor *>
+- (NSLayoutDimension *)anchorWithOffsetToAnchor:(NSLayoutYAxisAnchor *)otherAnchor NS_SWIFT_NAME(anchorWithOffset(to:));
 - (NSLayoutConstraint *)constraintEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)anchor multiplier:(CGFloat)multiplier;
 - (NSLayoutConstraint *)constraintGreaterThanOrEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)anchor multiplier:(CGFloat)multiplier;
 - (NSLayoutConstraint *)constraintLessThanOrEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)anchor multiplier:(CGFloat)multiplier;
@@ -74,6 +81,8 @@ UIKIT_EXTERN NSDictionary<NSString *, id> *_NSDictionaryOfVariableBindings(NSStr
 - (NSLayoutConstraint *)constraintGreaterThanOrEqualToAnchor:(NSLayoutDimension *)anchor multiplier:(CGFloat)m;
 - (NSLayoutConstraint *)constraintLessThanOrEqualToAnchor:(NSLayoutDimension *)anchor multiplier:(CGFloat)m;
 - (NSLayoutConstraint *)constraintEqualToAnchor:(NSLayoutDimension *)anchor multiplier:(CGFloat)m constant:(CGFloat)c;
+- (NSLayoutConstraint *)constraintGreaterThanOrEqualToAnchor:(NSLayoutDimension *)anchor multiplier:(CGFloat)m constant:(CGFloat)c;
+- (NSLayoutConstraint *)constraintLessThanOrEqualToAnchor:(NSLayoutDimension *)anchor multiplier:(CGFloat)m constant:(CGFloat)c;
 @end
 
 #define SIM_ANCHORS \
@@ -99,6 +108,8 @@ SIM_ANCHORS
 @interface UIView (UIViewAutoLayout)
 @property(nonatomic) BOOL translatesAutoresizingMaskIntoConstraints;
 @property(nonatomic, readonly) NSArray<__kindof NSLayoutConstraint *> *constraints;
+/// For debugging: the active constraints that name the view, here or further up. Those that act on it through other views aren't found.
+- (NSArray<__kindof NSLayoutConstraint *> *)constraintsAffectingLayoutForAxis:(UILayoutConstraintAxis)axis NS_SWIFT_NAME(constraintsAffectingLayout(for:));
 - (void)addConstraint:(NSLayoutConstraint *)constraint;
 - (void)addConstraints:(NSArray<__kindof NSLayoutConstraint *> *)constraints;
 - (void)removeConstraint:(NSLayoutConstraint *)constraint;
@@ -137,8 +148,11 @@ typedef NS_ENUM(NSInteger, UIStackViewAlignment) {
   UIStackViewAlignmentFirstBaseline, UIStackViewAlignmentCenter, UIStackViewAlignmentTrailing,
   UIStackViewAlignmentBottom = UIStackViewAlignmentTrailing, UIStackViewAlignmentLastBaseline,
 };
+/// For custom spacing: as elsewhere in the stack, or the 8 points of the system.
+UIKIT_EXTERN const CGFloat UIStackViewSpacingUseDefault, UIStackViewSpacingUseSystem;
 @interface UIStackView : UIView
 - (instancetype)initWithArrangedSubviews:(NSArray<__kindof UIView *> *)views;
+- (instancetype)initWithCoder:(NSCoder *)coder;
 @property(nonatomic, readonly, copy) NSArray<__kindof UIView *> *arrangedSubviews;
 - (void)addArrangedSubview:(UIView *)view;
 - (void)removeArrangedSubview:(UIView *)view;
@@ -147,6 +161,8 @@ typedef NS_ENUM(NSInteger, UIStackViewAlignment) {
 @property(nonatomic) UIStackViewDistribution distribution;
 @property(nonatomic) UIStackViewAlignment alignment;
 @property(nonatomic) CGFloat spacing;
+/// In a column: from the last baseline of a view to the first of the next, not from edge to edge.
+@property(nonatomic, getter=isBaselineRelativeArrangement) BOOL baselineRelativeArrangement;
 @property(nonatomic, getter=isLayoutMarginsRelativeArrangement) BOOL layoutMarginsRelativeArrangement;
 - (void)setCustomSpacing:(CGFloat)spacing afterView:(UIView *)view;
 - (CGFloat)customSpacingAfterView:(UIView *)view;

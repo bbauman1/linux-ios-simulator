@@ -238,14 +238,14 @@ extension Text {
             if intent.contains(.stronglyEmphasized) { result.append(.weight(.bold)) }
             if intent.contains(.emphasized) { result.append(.italic(true)) }
             if intent.contains(.code) { result.append(.design(.monospaced)) }
-            if intent.contains(.strikethrough) { result.append(.strikethrough(true)) }
+            if intent.contains(.strikethrough) { result.append(.strikethrough(.single)) }
         }
         #endif
         if let url = attributes[AttributeScopes.FoundationAttributes.LinkAttribute.self] { result += [.color(.init(style: AnyShapeStyle(TintShapeStyle()))), .link(url)] }
         if let color = attributes[Scope.ForegroundColorAttribute.self] { result.append(.color(.init(style: AnyShapeStyle(color)))) }
         if let color = attributes[Scope.BackgroundColorAttribute.self] { result.append(.background(color)) }
-        if attributes[Scope.UnderlineStyleAttribute.self] != nil { result.append(.underline(true)) }
-        if attributes[Scope.StrikethroughStyleAttribute.self] != nil { result.append(.strikethrough(true)) }
+        if let line = attributes[Scope.UnderlineStyleAttribute.self] { result.append(.underline(line)) }
+        if let line = attributes[Scope.StrikethroughStyleAttribute.self] { result.append(.strikethrough(line)) }
         if let kerning = attributes[Scope.KerningAttribute.self] ?? attributes[Scope.TrackingAttribute.self] { result.append(.kerning(kerning)) }
         if let offset = attributes[Scope.BaselineOffsetAttribute.self] { result.append(.baselineOffset(offset)) }
         return result

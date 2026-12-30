@@ -50,6 +50,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (NSValue *)valueWithDirectionalEdgeInsets:(NSDirectionalEdgeInsets)v;
 - (NSDirectionalEdgeInsets)directionalEdgeInsetsValue;
 @end
+typedef NS_ENUM(NSInteger, UIUserInterfaceLayoutDirection) { UIUserInterfaceLayoutDirectionLeftToRight, UIUserInterfaceLayoutDirectionRightToLeft };
 typedef NS_OPTIONS(NSUInteger, NSDirectionalRectEdge) {
   NSDirectionalRectEdgeNone = 0, NSDirectionalRectEdgeTop = 1, NSDirectionalRectEdgeLeading = 2, NSDirectionalRectEdgeBottom = 4, NSDirectionalRectEdgeTrailing = 8, NSDirectionalRectEdgeAll = 15,
 };

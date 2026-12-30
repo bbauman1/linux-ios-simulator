@@ -89,6 +89,7 @@ extension State: ViewValueComparable {
 
 // All of the core runs on the main actor.
 extension Binding: @unchecked Sendable where Value: Sendable {}
+extension State: @unchecked Sendable where Value: Sendable {}
 @propertyWrapper
 @dynamicMemberLookup
 public struct Binding<Value> {
@@ -142,6 +143,11 @@ public struct Binding<Value> {
                 set(&value, subject)
                 base.setter(value, transaction)
             })
+    }
+    public func transaction(_ transaction: Transaction) -> Binding<Value> {
+        var copy = self
+        copy.transaction = transaction
+        return copy
     }
     public func animation(_ animation: Animation? = .default) -> Binding<Value> {
         var copy = self

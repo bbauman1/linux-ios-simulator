@@ -24,6 +24,7 @@ open class MKMapSnapshotter: NSObject, @unchecked Sendable {
   private var loading = false
   private let options: Options
   @MainActor private var feed: PictureFeed?
+  @MainActor private var finishAnyway: (() -> Void)?
   private var run = 0
   public override init() { options = Options() }
   public init(options: Options) { self.options = options }
@@ -37,6 +38,8 @@ open class MKMapSnapshotter: NSObject, @unchecked Sendable {
   }
   /// Whether this run goes on, which ends it.
   private func ends(_ mine: Int) -> Bool { lock.withLock { guard loading, run == mine else { return false }; loading = false; return true } }
+  /// While a run goes on, these hold the feed, the snapshotter and the app's answer. Every end lets go of them.
+  @MainActor private func letGo() { feed?.onChange = nil; feed = nil; finishAnyway = nil }
   @MainActor private func draw(_ mine: Int, _ queue: DispatchQueue, _ completionHandler: @escaping CompletionHandler) {
     nonisolated(unsafe) let done = completionHandler
     let traits = options.traitCollection ?? UITraitCollection.current, size = options.size
@@ -48,10 +51,11 @@ open class MKMapSnapshotter: NSObject, @unchecked Sendable {
     let pixels = options.scale > 0 ? options.scale : traits.displayScale > 0 ? traits.displayScale : UIScreen.main.scale
     let feed = PictureFeed()
     guard lock.withLock({ loading && run == mine }) else { return }
+    letGo() // of a run that was cancelled just now
     self.feed = feed
     func finish() {
       guard let picture = feed.picture, ends(mine) else { return }
-      self.feed = nil; feed.onChange = nil
+      letGo()
       let format = UIGraphicsImageRendererFormat(); format.scale = pixels; format.opaque = true
       let place = CGRect(origin: CGPoint(x: (size.width - picture.scene.projection.size.width) / 2, y: (size.height - picture.scene.projection.size.height) / 2), size: picture.scene.projection.size)
       let image = UIGraphicsImageRenderer(size: size, format: format).image { _ in
@@ -63,16 +67,16 @@ open class MKMapSnapshotter: NSObject, @unchecked Sendable {
       let result = Snapshot(image, projection, traits)
       queue.async { done(result, nil) }
     }
-    feed.onChange = { if feed.isSettled { finish() } }
+    feed.onChange = { if feed.isSettled { finish() } }; finishAnyway = finish
     feed.want(MKMapView.scene(projection, pixels: pixels, dark: traits.userInterfaceStyle == .dark, type: type, buildings: options.showsBuildings, places: options.showsPointsOfInterest, filter: options.pointOfInterestFilter))
     // A slow server must not keep an app waiting for ever.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { MainActor.assumeIsolated { finish() } }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 20) { [weak self, weak feed] in MainActor.assumeIsolated { if let self, let feed, self.feed === feed { self.finishAnyway?() } } }
   }
   open func start() async throws -> Snapshot {
     try await withCheckedThrowingContinuation { next in start { snapshot, error in if let snapshot { next.resume(returning: snapshot) } else { next.resume(throwing: error ?? MKError(.unknown)) } } }
   }
   open func cancel() {
     lock.withLock { loading = false; run += 1 }
-    DispatchQueue.main.async { MainActor.assumeIsolated { if !self.isLoading { self.feed?.onChange = nil; self.feed = nil } } }
+    DispatchQueue.main.async { MainActor.assumeIsolated { if !self.isLoading { self.letGo() } } }
   }
 }

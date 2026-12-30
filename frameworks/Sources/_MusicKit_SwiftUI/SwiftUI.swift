@@ -29,12 +29,21 @@ public struct ArtworkImage: View {
 }
 
 public enum MusicSubscriptionOffer {
-  public enum MessageIdentifier: Hashable, Sendable { case join, connect, addMusic, playMusic }
-  public struct Options: Hashable, Sendable {
-    public var affiliateToken: String?, campaignToken: String?, itemID: MusicItemID?, messageIdentifier: MessageIdentifier
-    public init(messageIdentifier: MessageIdentifier = .join, itemID: MusicItemID? = nil, affiliateToken: String? = nil, campaignToken: String? = nil) {
-      self.messageIdentifier = messageIdentifier; self.itemID = itemID; self.affiliateToken = affiliateToken; self.campaignToken = campaignToken
+  public struct Action: RawRepresentable, Hashable, Sendable {
+    public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public init(_ rawValue: String) { self.rawValue = rawValue }
+    public static let subscribe = Self("subscribe")
+  }
+  public struct MessageIdentifier: RawRepresentable, Hashable, Sendable {
+    public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public init(_ rawValue: String) { self.rawValue = rawValue }
+    public static let join = Self("join"), connect = Self("connect"), addMusic = Self("addMusic"), playMusic = Self("playMusic")
+  }
+  public struct Options: Hashable, Sendable, CustomStringConvertible {
+    public var action: Action, messageIdentifier: MessageIdentifier, itemID: MusicItemID?, affiliateToken: String?, campaignToken: String?
+    public static let `default` = Self()
+    public init(action: Action = .subscribe, messageIdentifier: MessageIdentifier = .join, itemID: MusicItemID? = nil, affiliateToken: String? = nil, campaignToken: String? = nil) {
+      self.action = action; self.messageIdentifier = messageIdentifier; self.itemID = itemID; self.affiliateToken = affiliateToken; self.campaignToken = campaignToken
     }
+    public var description: String { "MusicSubscriptionOffer.Options(action: \(action.rawValue), messageIdentifier: \(messageIdentifier.rawValue))" }
   }
 }
 extension View {

@@ -28,6 +28,71 @@ static SIMTrack *TrackFor(NSMutableArray<SIMTrack *> *all, CALayer *l, int prope
 // The keyframe animation whose block is running.
 static NSMutableArray<SIMTrack *> *gKeyframes;
 
+// One beginAnimations that has not been committed.
+@interface SIMOldAnimation : NSObject
+@property(nonatomic) SIMAnimationState *state;
+@property(nonatomic, copy) NSString *name;
+@property(nonatomic) void *context;
+@property(nonatomic) id delegate;
+@property(nonatomic) SEL willStart, didStop;
+@end
+@implementation SIMOldAnimation
+@end
+static NSMutableArray<SIMOldAnimation *> *gOld;
+
+@implementation UIView (UIViewAnimation)
++ (void)beginAnimations:(NSString *)name context:(void *)context {
+  SIMOldAnimation *o = [SIMOldAnimation new];
+  o.name = name; o.context = context;
+  o.state = [SIMAnimationState new];
+  if (!gOld) gOld = [NSMutableArray new];
+  [gOld addObject:o];
+  [self setAnimationCurve:UIViewAnimationCurveEaseInOut];
+  [self setAnimationDuration:0.2];
+  [o.state retainPending];
+  [SIMAnimationState push:o.state];
+}
++ (void)commitAnimations {
+  SIMOldAnimation *o = gOld.lastObject;
+  if (!o) return;
+  [gOld removeLastObject];
+  [SIMAnimationState pop];
+  id d = o.delegate;
+  o.state.completion = ^(BOOL done) {
+    if (o.didStop && [d respondsToSelector:o.didStop]) ((void (*)(id, SEL, NSString *, NSNumber *, void *))[d methodForSelector:o.didStop])(d, o.didStop, o.name, @(done), o.context);
+  };
+  SIMAfterLayout(^{
+    if (o.willStart && [d respondsToSelector:o.willStart]) ((void (*)(id, SEL, NSString *, void *))[d methodForSelector:o.willStart])(d, o.willStart, o.name, o.context);
+    [o.state releasePendingFinished:YES];
+  });
+}
++ (void)setAnimationDelegate:(id)d { gOld.lastObject.delegate = d; }
++ (void)setAnimationWillStartSelector:(SEL)s { gOld.lastObject.willStart = s; }
++ (void)setAnimationDidStopSelector:(SEL)s { gOld.lastObject.didStop = s; }
++ (void)setAnimationDuration:(NSTimeInterval)d { gOld.lastObject.state.duration = UIView.areAnimationsEnabled ? MAX(0, d) : 0; }
++ (void)setAnimationDelay:(NSTimeInterval)d { gOld.lastObject.state.delay = UIView.areAnimationsEnabled ? MAX(0, d) : 0; }
++ (void)setAnimationStartDate:(NSDate *)d { [self setAnimationDelay:d.timeIntervalSinceNow]; }
++ (void)setAnimationCurve:(UIViewAnimationCurve)c {
+  static const double curves[4][4] = {{0.42, 0, 0.58, 1}, {0.42, 0, 1, 1}, {0, 0, 0.58, 1}, {0, 0, 1, 1}};
+  const double *k = curves[c & 3];
+  SIMAnimationState *s = gOld.lastObject.state;
+  s.c1x = k[0]; s.c1y = k[1]; s.c2x = k[2]; s.c2y = k[3];
+}
++ (void)setAnimationRepeatCount:(float)n {
+  SIMAnimationState *s = gOld.lastObject.state;
+  s.repeats = isinf(n) || n >= 1e6;
+  s.repeatCount = s.repeats ? 0 : MAX(0, n);
+}
++ (void)setAnimationRepeatAutoreverses:(BOOL)b { gOld.lastObject.state.autoreverses = b; }
++ (void)setAnimationBeginsFromCurrentState:(BOOL)b { gOld.lastObject.state.beginFromCurrentState = b; }
++ (void)setAnimationTransition:(UIViewAnimationTransition)t forView:(UIView *)v cache:(BOOL)cache {
+  SIMAnimationState *s = gOld.lastObject.state;
+  if (!s || t == UIViewAnimationTransitionNone) return;
+  // The picture before is taken now, the one after once the changes are laid out.
+  SIMTransitionLayer(v.layer, t == UIViewAnimationTransitionFlipFromLeft ? SIMTransitionFlipFromLeft : t == UIViewAnimationTransitionFlipFromRight ? SIMTransitionFlipFromRight : SIMTransitionFade, s, ^{});
+}
+@end
+
 @implementation UIView (UIViewMoreAnimations)
 + (void)animateWithSpringDuration:(NSTimeInterval)d bounce:(CGFloat)b initialSpringVelocity:(CGFloat)v delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)o
                        animations:(void (^)(void))a completion:(void (^)(BOOL))c {

@@ -43,7 +43,7 @@ final class Listener: NSObject, UICollisionBehaviorDelegate, UIDynamicAnimatorDe
         check("landed \(ball.center) \(listener.hits)", abs(ball.center.y - (page.view.bounds.height - 30)) < 1 && listener.hits > 1 && listener.paused == 1)
         animator.removeAllBehaviors()
         let field = UIFieldBehavior.radialGravityField(position: CGPoint(x: 300, y: 300))
-        field.region = UIRegion(radius: 100).union(UIRegion(size: CGSize(width: 10, height: 2000)))
+        field.region = UIRegion(radius: 100).byUnion(with: UIRegion(size: CGSize(width: 10, height: 2000)))
         check("region", field.region.contains(CGPoint(x: 0, y: 900)) && !field.region.contains(CGPoint(x: 101, y: 0)) && UIRegion.infinite.contains(.zero))
         let push = UIPushBehavior(items: [ball], mode: .instantaneous)
         push.setAngle(-.pi / 2, magnitude: 1)

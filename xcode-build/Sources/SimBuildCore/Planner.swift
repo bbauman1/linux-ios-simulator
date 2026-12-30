@@ -32,6 +32,8 @@ public final class Planner {
         var clangFlags: [String] = []
         var objects: [String] = []
         var linkFlags: [String] = []
+        /// Files that `linkFlags` name and the build makes.
+        var linkInputs: [String] = []
         /// Set when the code lives in its own shared library.
         var library: String?
         var frameworkName: String?
@@ -153,7 +155,7 @@ public final class Planner {
                 let nextKey = Key(id: dependency.id, host: key.host)
                 guard target.kind != .macro, seen.insert(nextKey).inserted else { continue }
                 if target.kind.isDynamicCode { libraries.append(nextKey) }
-                else if target.kind.linksStatically || target.kind == .systemLibrary {
+                else if target.kind.linksStatically || target.kind == .systemLibrary || target.kind == .binary {
                     statics.append(nextKey)
                     visit(nextKey)
                 }
@@ -227,7 +229,7 @@ public final class Planner {
         let layout = layout(target, host: key.host)
         var output = Output()
 
-        if target.kind == .binary { return output }
+        if target.kind == .binary { return try planBinary(target, layout, host: key.host) }
         if target.kind == .systemLibrary {
             let map = (target.package?.directory ?? "").appending(path: "module.modulemap")
             output.clangFlags = ["-fmodule-map-file=" + map]
@@ -311,7 +313,7 @@ public final class Planner {
             let runner = layout.derived.appending(path: "TestRunner.swift")
             let list = try responseFile(swift, layout.intermediates.appending(path: "test-sources.rsp"))
             add("Find tests in \(target.name)",
-                tool("find-tests", (target.kind == .uiTestBundle ? ["--ui"] : []) + conditions(settings).flatMap { ["--condition", $0] } + ["--sources", list, "--output", runner]),
+                tool("find-tests", (target.kind == .uiTestBundle ? ["--ui"] : []) + (hostFunction(of: target).map { ["--host", $0] } ?? []) + conditions(settings).flatMap { ["--condition", $0] } + ["--sources", list, "--output", runner]),
                 inputs: swift + [list], outputs: [runner])
             swift.append(runner)
             if clang.contains(where: { ["m", "mm"].contains($0.path.pathExtension) }) {
@@ -600,6 +602,7 @@ public final class Planner {
         arguments += wholeModule ? ["-whole-module-optimization", "-num-threads", "4"] : ["-incremental", "-enable-batch-mode"]
         // Otherwise a lone file is treated as a script.
         if !sources.contains(where: { $0.lastPathComponent == "main.swift" }) { arguments.append("-parse-as-library") }
+        if !host, let name = mainFunction(of: target) { arguments += ["-entry-point-function-name", name].flatMap { ["-Xfrontend", $0] } }
         if settings.bool("ENABLE_TESTABILITY") { arguments.append("-enable-testing") }
         let packageName = target.package.map { c99Identifier($0.identity) } ?? settings.string("SWIFT_PACKAGE_NAME")
         if !packageName.isEmpty { arguments += ["-package-name", packageName] }
@@ -824,6 +827,23 @@ public final class Planner {
         return ([named].compactMap { $0 } + apps.filter { $0 != named }).map { Key(id: $0, host: false) }
     }
 
+    /// What an app's main function is called when its tests are built. They are in the same program and have a main of their own.
+    private func mainFunction(of target: BuildTarget) -> String? {
+        guard options.runsTests, target.kind == .application else { return nil }
+        let marks = ["@main", "@UIApplicationMain", "@NSApplicationMain"]
+        let paths = target.sources.map { target.settings.expand($0.path) }.filter { $0.hasSuffix(".swift") }
+        guard paths.contains(where: { path in
+            path.lastPathComponent == "main.swift" || notes.isTrue("starts the app", about: path) { text in marks.contains { text.contains($0) } }
+        }) else { return nil }
+        return "simbuild_\(target.moduleName)_main"
+    }
+    /// The same of the app that unit tests run in, if the project says that they do.
+    private func hostFunction(of target: BuildTarget) -> String? {
+        guard target.kind == .unitTestBundle, !target.settings.string("TEST_HOST").isEmpty,
+              simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }) else { return nil }
+        return hostApps(of: target).first.flatMap { graph.targets[$0.id] }.flatMap(mainFunction)
+    }
+
     private func planLink(_ target: BuildTarget, _ key: Key, _ layout: Layout, objects: [String], usesCxx: Bool) throws {
         let settings = target.settings
         var links = linkClosure(of: key)
@@ -848,11 +868,12 @@ public final class Planner {
         }
         var allObjects = objects
         var flags: [String] = linkFlags(target)
-        var needsCxx = usesCxx
+        var needsCxx = usesCxx, made: [String] = []
         for dependency in links.statics {
             guard let product = outputs[dependency] else { continue }
             allObjects += product.objects
             flags += product.linkFlags
+            made += product.linkInputs
             needsCxx = needsCxx || product.usesCxx
         }
         for library in target.prebuiltLibraries {
@@ -866,7 +887,8 @@ public final class Planner {
             // The app has a main function as well. The first one is used, and the tests' objects come first.
             arguments += ["-lXCTest", "-lTesting", "-Xlinker", "--allow-multiple-definition"]
         } else if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
-        var inputs = allObjects
+        if !key.host, let name = mainFunction(of: target) { arguments += ["-Xlinker", "--defsym=main=\(name)"] }
+        var inputs = allObjects + made
         var searched: Set<String> = []
         var allLibraries = links.libraries
         // A library's own libraries have to be found at run time too.
@@ -897,8 +919,34 @@ public final class Planner {
         let objectList = try responseFile(allObjects, layout.intermediates.appending(path: "link-objects.rsp"))
         let argumentFile = try responseFile(arguments, layout.intermediates.appending(path: "link-arguments.rsp"))
         add("Link \(target.name)" + (key.host ? " (macro)" : ""),
-            [key.host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + objectList],
+            tool("link", ["--", key.host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + objectList]),
             inputs: inputs + [objectList, argumentFile], outputs: [layout.binary])
+    }
+
+    /// A library that a package only offers compiled. Linux can use it after conversion, if it is a static one for Intel simulators.
+    private func planBinary(_ target: BuildTarget, _ layout: Layout, host: Bool) throws -> Output {
+        var output = Output()
+        let path = target.prebuiltLibraries.first ?? target.name
+        do {
+            guard !host, let path = target.prebuiltLibraries.first else { throw SimBuildError("it has not been downloaded") }
+            #if !arch(x86_64)
+            throw SimBuildError("compiled libraries only work on Intel and AMD processors")
+            #endif
+            guard !toolchain.compiledLibrarySupport.isEmpty else { throw SimBuildError("the toolchain file names no \"compiledLibrarySupport\"") }
+            let library = try BinaryLibrary.find(in: path)
+            try library.check()
+            let archive = layout.intermediates.appending(path: "lib\(target.name).a")
+            add("Convert \(target.name)", tool("convert-library", [library.archive, archive, toolchain.compiledLibrarySupport, toolchain.clang, toolchain.archiver]),
+                inputs: [library.archive, toolchain.compiledLibrarySupport], outputs: [archive])
+            output.clangFlags = library.clangFlags
+            output.interface = library.moduleMap.map { [$0] } ?? []
+            output.linkFlags = [archive, "-ldispatch"]
+            output.linkInputs = [archive]
+            output.completion = [archive]
+        } catch let error as SimBuildError {
+            diagnostics.warn("package target '\(target.name)' is only available compiled and needs a stand-in: \(error)", path: path)
+        }
+        return output
     }
 
     // MARK: Resources, copying and scripts

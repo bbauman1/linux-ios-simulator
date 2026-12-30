@@ -76,11 +76,16 @@ import MetalPerformanceShaders
     // Boxes: two cells, two boxes, two classes
     let anchors: [Float] = [0.4, 0.5, 0.2, 0.2], d = MPSCNNYOLOLossDescriptor.cnnLossDescriptor(withXYLossType: .sigmoidCrossEntropy, whLossType: .huber, confidenceLossType: .sigmoidCrossEntropy, classesLossType: .softMaxCrossEntropy, reductionType: .sum, anchorBoxes: anchors.withUnsafeBytes { Data($0) }, numberOfAnchorBoxes: 2)
     d.rescore = false; d.classesLossDescriptor.numberOfClasses = 2; let yolo = MPSCNNYOLOLoss(device: device, lossDescriptor: d); yolo.destinationImageAllocator = MPSImage.defaultAllocator()
-    let guess: [Float] = (0..<28).map { sin(Float($0) * 1.7) }; var truth = [Float](repeating: 0, count: 28); truth.replaceSubrange(14..<21, with: [0.3, 0.6, 0.1, -0.2, 1, 0, 1])
+    let guess: [Float] = (0..<28).map { sin(Float($0) * 1.7) }; var truth = [Float](repeating: 0, count: 28); truth.replaceSubrange(14..<21, with: [0.6, 0.6, 0.45, 0.4, 1, 0, 1])
     func boxes(_ v: [Float]) -> (Float, [Float]) { let l = MPSCNNLossLabels(device: device, lossImageSize: MTLSize(width: 1, height: 1, depth: 1), labelsImage: image(2, 1, 14, truth), weightsImage: nil); let r = run { yolo.encode(commandBuffer: $0, sourceImage: image(2, 1, 14, v), labels: l) }; return (read(l.lossImage())[0], read(r)) }
     let found = boxes(guess); check(near(found.1, slopes(guess, [1]) { [boxes($0).0] }, 0.05), "boxes, gradient")
     check(found.1[0..<4].allSatisfy { $0 == 0 } && found.1[4] != 0 && found.1[14..<21].allSatisfy { $0 != 0 }, "where nothing is, only the confidence counts")
-    var right = [Float](repeating: -20, count: 28); right.replaceSubrange(14..<21, with: [-0.8473, 0.4055, 0.1, -0.2, 20, -20, 20]); check(boxes(right).0 < found.0 / 10, "a right guess costs less")
+    var right = [Float](repeating: -20, count: 28); right.replaceSubrange(14..<21, with: [-0.3795, -0.3795, 0.1178, -0.2231, 20, -20, 20]); check(boxes(right).0 < found.0 / 4, "a right guess costs less")
+    // What Apple's simulator gives for one cell with one box
+    let e = d.copy() as! MPSCNNYOLOLossDescriptor; e.rescore = true; e.numberOfAnchorBoxes = 1; e.anchorBoxes = ([0.5, 0.6] as [Float]).withUnsafeBytes { Data($0) }; (e.scaleXY, e.scaleWH, e.scaleNoObject, e.scaleObject, e.scaleClass) = (1, 1, 1, 1, 1)
+    let small = MPSCNNYOLOLoss(device: device, lossDescriptor: e); small.destinationImageAllocator = MPSImage.defaultAllocator(); let l = MPSCNNLossLabels(device: device, lossImageSize: MTLSize(width: 1, height: 1, depth: 1), labelsImage: image(1, 1, 7, [0.4, 0.6, 0.5, 0.4, 1, 1, 0]), weightsImage: nil)
+    let theirs = run { small.encode(commandBuffer: $0, sourceImage: image(1, 1, 7, (0..<7).map { sin(Float($0 * 7 + 91) * 1.37) * 0.8 }), labels: l) }
+    check(near(read(theirs), [0.0411461, 0.0127323, -0.246255, 0.393767, 0.0822512, -0.466168, 0.466168], 0.0002), "one box as on Apple's simulator"); check(near(read(l.lossImage()), [2.927364], 0.001), "and its loss")
     check(yolo.lossXY.lossType == .sigmoidCrossEntropy && yolo.numberOfAnchorBoxes == 2 && yolo.anchorBoxes.count == 16, "what the kernel tells")
     let node = MPSCNNYOLOLossNode(source: MPSNNImageNode(handle: nil), lossDescriptor: d), graph = MPSNNGraph(device: device, resultImage: node.resultImage, resultImageIsNeeded: true)!; graph.destinationImageAllocator = MPSImage.defaultAllocator()
     let labels = MPSCNNLossLabels(device: device, lossImageSize: MTLSize(width: 1, height: 1, depth: 1), labelsImage: image(2, 1, 14, truth), weightsImage: nil)

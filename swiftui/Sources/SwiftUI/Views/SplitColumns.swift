@@ -163,7 +163,7 @@ struct SplitColumns: View {
         toggle.count += 1
         let view = switch target {
         case .view(let view): view
-        case .value(let value): AnyView(DestinationView(value: value, destination: store.destination(for: type(of: value.base))))
+        case .value(let value): AnyView(DestinationView(value: value, destination: store.destination(for: type(of: value.base)), any: store.destination(for: AnyHashable.self)))
         }
         return OpenedColumn(id: toggle.count, view: view, onPop: onPop)
     }

@@ -32,27 +32,36 @@ final class Pager: NSObject, UIPageControlTimerProgressDelegate {
         advance(0.1)
 
         let star = UIImageView(image: UIImage(systemName: "star"))
+        star.frame.origin = CGPoint(x: 30, y: 30); star.tintColor = .black
         page.view.addSubview(star)
+        page.view.backgroundColor = .white
         advance(0.1)
-        func scale() -> CGFloat { star.layer.presentation()?.affineTransform().a ?? 0 }
+        // An effect moves the parts of the picture, not the view, so this measures how much ink there is.
+        func ink() -> Double {
+            let format = UIGraphicsImageRendererFormat(); format.scale = 2; format.opaque = false
+            let picture = UIGraphicsImageRenderer(size: CGSize(width: 80, height: 80), format: format).image { c in star.window!.drawHierarchy(in: star.window!.bounds, afterScreenUpdates: false) }
+            guard let data = picture.cgImage?.dataProvider?.data as Data? else { return -1 }
+            return stride(from: 1, to: data.count, by: 4).reduce(0) { $0 + 1 - Double(data[$1]) / 255 }
+        }
+        let rest = ink()
         var ended = 0
         star.addSymbolEffect(.bounce) { ended += $0.isFinished && $0.sender === star ? 1 : 0 }
         advance(0.15)
-        check("bounces \(scale())", scale() > 1.05 && ended == 0)
+        check("bounces \(ink()) \(rest)", rest > 20 && ink() > rest * 1.05 && ended == 0)
         advance(0.6)
-        check("ends", abs(scale() - 1) < 0.001 && ended == 1)
+        check("ends", abs(ink() / rest - 1) < 0.01 && ended == 1)
         star.addSymbolEffect(.pulse)
-        advance(2)
-        check("pulses on", (star.layer.presentation()?.opacity ?? 1) < 0.95)
+        advance(2.5)  // it is as dark as before at the end of each beat
+        check("pulses on \(ink()) \(rest)", ink() < rest * 0.95)
         star.removeSymbolEffect(ofType: .pulse)
-        advance(0.1)
-        check("stops", star.layer.presentation()?.opacity == 1)
+        advance(2)  // the beat is finished first
+        check("stops \(ink()) \(rest)", abs(ink() / rest - 1) < 0.01)
         star.addSymbolEffect(.disappear)
         advance(1)
-        check("is gone", (star.layer.presentation()?.opacity ?? 1) < 0.01 && star.alpha == 1)
+        check("is gone \(ink())", ink() < 1 && star.alpha == 1)
         star.addSymbolEffect(.appear)
         advance(1)
-        check("is back", (star.layer.presentation()?.opacity ?? 0) > 0.99)
+        check("is back \(ink()) \(rest)", abs(ink() / rest - 1) < 0.01)
         star.addSymbolEffect(.wiggle.left, options: .repeat(2).speed(2))
         star.setSymbolImage(UIImage(systemName: "heart")!, contentTransition: .replace.downUp)
         advance(1)

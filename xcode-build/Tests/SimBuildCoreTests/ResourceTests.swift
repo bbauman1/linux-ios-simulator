@@ -86,6 +86,23 @@ import Testing
         }
     }
 
+    @Test func textureSetsKeepTheirLevelsAndSides() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("textures-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let brush = folder + "/A.xcassets/pens/brush.textureset", sky = folder + "/A.xcassets/sky.cubetextureset"
+        try Files.writeIfChanged(#"{"properties": {"interpretation": "data", "origin": "bottom-left"}, "textures": [{"idiom": "universal", "filename": "U.mipmapset", "pixel-format": "r-8-unorm"}, {"idiom": "ipad"}]}"#, to: brush + "/Contents.json")
+        try Files.writeIfChanged(#"{"properties": {"level-mode": "fixed"}, "levels": [{"filename": "b.png", "mipmap-level": "mipmap-level-2"}, {"filename": "a 1.png", "mipmap-level": "base"}]}"#, to: brush + "/U.mipmapset/Contents.json")
+        for name in ["a 1.png", "b.png"] { try Files.writeIfChanged(name, to: brush + "/U.mipmapset/" + name) }
+        try Files.writeIfChanged(#"{"textures": [{"cube-face": "x+", "filename": "R.mipmapset"}, {"cube-face": "x-", "filename": "none.mipmapset"}]}"#, to: sky + "/Contents.json")
+        try Files.writeIfChanged(#"{"levels": [{"filename": "r.png", "mipmap-level": "base"}]}"#, to: sky + "/R.mipmapset/Contents.json")
+        try Files.writeIfChanged("r", to: sky + "/R.mipmapset/r.png")
+        let compiler = AssetCatalogCompiler.compile(spec: AssetSpec(catalogs: [folder + "/A.xcassets"]))
+        let pen = try #require(compiler.assets.textures["brush"])
+        #expect(pen.count == 1 && pen[0].levels.map(\.level) == [0, 2] && pen[0].levels.allSatisfy { compiler.files[$0.file] != nil })
+        #expect(pen[0].mipmaps == "fixed" && pen[0].format == "r-8-unorm" && pen[0].interpretation == "data" && pen[0].origin == "bottom-left")
+        #expect(compiler.assets.textures["sky"]?.map(\.face) == ["x+"] && compiler.warnings.isEmpty)
+    }
+
     /// An app finds its own icon through Info.plist, also when it was made in Icon Composer.
     @Test func appIconsAreListedAndDrawn() throws {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("icon-\(UUID().uuidString)").path

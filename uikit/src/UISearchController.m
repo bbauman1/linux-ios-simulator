@@ -82,6 +82,8 @@
 }
 - (BOOL)simShowsClear { return [super simShowsClear] || (_simAlone && self.text.length && self.clearButtonMode == UITextFieldViewModeWhileEditing) || (_tokens.count && self.editing); }
 - (void)simClear { if (_tokens.count) self.tokens = @[]; [super simClear]; }
+- (UITextPosition *)positionOfTokenAtIndex:(NSInteger)i { return self.beginningOfDocument; }
+- (NSArray *)tokensInRange:(UITextRange *)r { return [self offsetFromPosition:self.beginningOfDocument toPosition:r.start] == 0 ? self.tokens : @[]; }
 - (void)drawPlaceholderInRect:(CGRect)r { if (!_tokens.count) [super drawPlaceholderInRect:r]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -152,7 +154,7 @@
 @property(nonatomic, copy) void (^simEvent)(int);  // 0 began, 1 text changed, 2 cancel
 @property(nonatomic) BOOL simInBar;
 @end
-@implementation UISearchBar { UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; UIView *_gray, *_inside, *_wall, *_top, *_bottom; SIMGlassView *_scopeGlass; NSMutableDictionary *_icons; }
+@implementation UISearchBar { NSMutableDictionary<NSNumber *, NSDictionary *> *_scopeLooks; NSMutableDictionary<NSNumber *, UIImage *> *_scopeBacks; NSMutableDictionary<NSNumber *, NSValue *> *_iconMoves; UIButton *_cancel; SIMGlassView *_glass, *_round; UIButton *_close, *_book; UISegmentedControl *_scope; UILabel *_line; UIImageView *_behind; UIView *_gray, *_inside, *_wall, *_top, *_bottom; SIMGlassView *_scopeGlass; NSMutableDictionary *_icons; }
 @synthesize inputAccessoryView = _inputAccessoryView;
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
@@ -270,6 +272,16 @@
   [self simResized];
 }
 - (void)simResized { [self invalidateIntrinsicContentSize]; [self setNeedsLayout]; if (_simEvent) _simEvent(3); }
+- (void)setScopeBarButtonTitleTextAttributes:(NSDictionary *)a forState:(UIControlState)s { if (!_scopeLooks) _scopeLooks = [NSMutableDictionary new]; _scopeLooks[@(s)] = [a copy]; [_scope setTitleTextAttributes:a forState:s]; }
+- (NSDictionary *)scopeBarButtonTitleTextAttributesForState:(UIControlState)s { return _scopeLooks[@(s)]; }
+- (void)setScopeBarButtonBackgroundImage:(UIImage *)i forState:(UIControlState)s { if (!_scopeBacks) _scopeBacks = [NSMutableDictionary new]; _scopeBacks[@(s)] = i; [_scope setBackgroundImage:i forState:s barMetrics:UIBarMetricsDefault]; }
+- (UIImage *)scopeBarButtonBackgroundImageForState:(UIControlState)s { return _scopeBacks[@(s)]; }
+- (void)setSearchFieldBackgroundImage:(UIImage *)i forState:(UIControlState)s {
+  if (s == UIControlStateNormal) { _searchTextField.background = i; if (i) _searchTextField.backgroundColor = UIColor.clearColor; } else if (s == UIControlStateDisabled) _searchTextField.disabledBackground = i;
+}
+- (UIImage *)searchFieldBackgroundImageForState:(UIControlState)s { return s == UIControlStateNormal ? _searchTextField.background : s == UIControlStateDisabled ? _searchTextField.disabledBackground : nil; }
+- (void)setPositionAdjustment:(UIOffset)o forSearchBarIcon:(UISearchBarIcon)i { if (!_iconMoves) _iconMoves = [NSMutableDictionary new]; _iconMoves[@(i)] = [NSValue valueWithUIOffset:o]; }
+- (UIOffset)positionAdjustmentForSearchBarIcon:(UISearchBarIcon)i { return [_iconMoves[@(i)] UIOffsetValue]; }
 - (CGFloat)simScopeHeight { return _showsScopeBar && _scopeButtonTitles.count ? self.simIsAlone ? 47 : 44 : 0; }
 - (void)setScopeButtonTitles:(NSArray *)t {
   _scopeButtonTitles = [t copy];
@@ -278,6 +290,8 @@
     _scope = [[UISegmentedControl alloc] initWithItems:t];
     _selectedScopeButtonIndex = MIN(_selectedScopeButtonIndex, (NSInteger)t.count - 1);
     _scope.selectedSegmentIndex = _selectedScopeButtonIndex;
+    for (NSNumber *s in _scopeLooks) [_scope setTitleTextAttributes:_scopeLooks[s] forState:s.unsignedIntegerValue];
+    for (NSNumber *s in _scopeBacks) [_scope setBackgroundImage:_scopeBacks[s] forState:s.unsignedIntegerValue barMetrics:UIBarMetricsDefault];
     _scope.hidden = !_showsScopeBar;
     [_scope addTarget:self action:@selector(simScoped) forControlEvents:UIControlEventValueChanged];
     [self addSubview:_scope];

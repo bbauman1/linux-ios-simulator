@@ -4,12 +4,16 @@ import Testing
 
 /// Reads a package through the command, as a project would.
 @Suite struct ManifestTests {
-    private func targets(_ manifest: String) throws -> String {
+    private func targets(_ manifest: String, _ files: [String: String] = [:]) throws -> String {
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent("manifest-\(UUID().uuidString)").path
         defer { try? FileManager.default.removeItem(atPath: folder) }
         for name in ["Mac", "Other", "Atoms"] {
             try FileManager.default.createDirectory(atPath: "\(folder)/Sources/\(name)", withIntermediateDirectories: true)
             try "\(name == "Atoms" ? "import Builtin\n" : "import Foundation\n")let x = 1\n".write(toFile: "\(folder)/Sources/\(name)/File.swift", atomically: true, encoding: .utf8)
+        }
+        for (path, text) in files {
+            try FileManager.default.createDirectory(atPath: ("\(folder)/\(path)" as NSString).deletingLastPathComponent, withIntermediateDirectories: true)
+            try text.write(toFile: "\(folder)/\(path)", atomically: true, encoding: .utf8)
         }
         try manifest.write(toFile: folder + "/Package.swift", atomically: true, encoding: .utf8)
         try #"{ "implicitImports": ["FoundationNetworking"], "foundationSources": ["Shadow.swift"] }"#.write(toFile: folder + "/toolchain.json", atomically: true, encoding: .utf8)
@@ -38,6 +42,18 @@ import Testing
         // Only the target that uses Foundation gets the modules and files that complete it.
         #expect(plan.components(separatedBy: "/Shadow.swift\"\n").count == 2)
         #expect(plan.components(separatedBy: "FoundationNetworking").count == 2)
+    }
+
+    /// Metal libraries leave their shaders out of the target and let a plugin compile them.
+    @Test func shadersOfABuildPluginAreCompiled() throws {
+        let plan = try targets("""
+        // swift-tools-version: 5.9
+        import PackageDescription
+        let package = Package(name: "P", targets: [
+          .target(name: "Mac", exclude: ["Shaders"], plugins: [.plugin(name: "Shade")]), .plugin(name: "Shade", capability: .buildTool())])
+        """, ["Sources/Mac/Shaders/Lit.metal": "#include <metal_stdlib>\n#include \"Lit.h\"\n", "Sources/Mac/Shaders/Lit.h": "#define LIT 1\n",
+              "Tests/MacTests/Other.metal": "#include <metal_stdlib>\n", "Plugins/Shade/plugin.swift": "import PackagePlugin\n"])
+        #expect(plan.contains("Shaders/Lit.metal") && !plan.contains("Other.metal"))
     }
 
     @Test func aTargetCanBeTheWholePackage() throws {

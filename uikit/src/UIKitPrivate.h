@@ -36,6 +36,8 @@ extern BOOL SIMFrameWorkIsIdle(void);
 @end
 /// Sends a command up the responder chain, by default from the view controller in front.
 extern BOOL SIMSendCommand(UICommand *command, UIResponder *from);
+// A copy as the responder that would run it wants it shown, disabled when there is none.
+extern UICommand *SIMValidated(UICommand *command);
 /// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
 extern UIResponder *SIMKeyResponder(void);  // who gets keys first
 extern BOOL SIMPressKey(NSString *key, UIKeyModifierFlags flags);
@@ -55,6 +57,7 @@ extern void SIMEndTypingSteps(void);
 @property(nonatomic) BOOL used;
 - (instancetype)initWithText:(UIResponder<SIMUndoableText> *)text;
 - (void)willReplace:(NSRange)range with:(NSString *)string;
+- (void)keep:(NSString *)name;  // makes a step out of the text as it is now
 - (void)forget;  // the app set another text
 @end
 extern void SIMPerform(id target, SEL action, id sender, UIEvent *event);
@@ -242,6 +245,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (UITraitCollection *)simWith:(NSDictionary<NSString *, id> *)values;
 @end
 @interface UIView ()
+/// Whether `updateProperties` has run since it was last asked for.
+@property(nonatomic) BOOL simPropertiesSet;
 /// The contents of a sheet.
 @property(nonatomic) BOOL simElevated;
 /// How much of the background colour is left out, 0 to 1: a sheet that is not at full height shows its glass instead.
@@ -401,6 +406,8 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (BOOL)simGapFrom:(NSIndexPath *)path;
 - (NSIndexPath *)simGapTo:(CGPoint)point;
 - (void)simGapClose;
+/// For UI tests: makes the cells of the rows that are not on the screen, one after the other, up to a thousand.
+- (void)simEachRowElsewhere:(void (^)(UITableViewCell *cell, CGRect row))block;
 /// Cells from a storyboard: dictionaries with header, footer, cells and heights.
 @property(nonatomic, copy) NSArray<NSDictionary *> *simStaticSections;
 - (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;

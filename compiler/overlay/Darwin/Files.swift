@@ -151,3 +151,5 @@ public typealias _File = UnsafeMutablePointer<FILE>
 @_disfavoredOverload public func feof(_ file: _File!) -> Int32 { Glibc.feof(file!) }
 @_disfavoredOverload @discardableResult public func fputs(_ text: UnsafePointer<CChar>!, _ file: _File!) -> Int32 { Glibc.fputs(text!, file!) }
 @_disfavoredOverload @discardableResult public func fgets(_ to: UnsafeMutablePointer<CChar>!, _ size: Int32, _ file: _File!) -> UnsafeMutablePointer<CChar>? { Glibc.fgets(to!, size, file!) }
+/// A plain number on Apple's systems, as `funopen` has it. Glibc's is a structure.
+public typealias fpos_t = Int64

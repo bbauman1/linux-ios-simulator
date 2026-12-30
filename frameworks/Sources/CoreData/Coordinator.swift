@@ -73,8 +73,9 @@ open class NSPersistentStoreCoordinator: NSObject, @unchecked Sendable {
   }
   @discardableResult
   open func addPersistentStore(type: NSPersistentStore.StoreType, configuration: String? = nil, at url: URL, options: [AnyHashable: Any]? = nil) throws -> NSPersistentStore { try addPersistentStore(ofType: type.rawValue, configurationName: configuration, at: url, options: options) }
+  /// A description without a place means a store that is gone with the app.
   open func addPersistentStore(with description: NSPersistentStoreDescription, completionHandler: @escaping (NSPersistentStoreDescription, (any Error)?) -> Void) {
-    let work = { do { try self.addPersistentStore(ofType: description.type, configurationName: description.configuration, at: description.url, options: description.allOptions); completionHandler(description, nil) } catch { completionHandler(description, error) } }
+    let work = { do { try self.addPersistentStore(ofType: description.type, configurationName: description.configuration, at: description.url ?? URL(fileURLWithPath: "/dev/null"), options: description.allOptions); completionHandler(description, nil) } catch { completionHandler(description, error) } }
     if description.shouldAddStoreAsynchronously { queue.async(execute: work) } else { work() }
   }
   open func remove(_ store: NSPersistentStore) throws { lock.withLock { persistentStores.removeAll { $0 === store } }; NotificationCenter.default.post(name: .NSPersistentStoreCoordinatorStoresDidChange, object: self, userInfo: ["removed": [store]]) }

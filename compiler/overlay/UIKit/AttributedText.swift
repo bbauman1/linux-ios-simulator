@@ -55,21 +55,12 @@ func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
     c[AttributeScopes.FoundationAttributes.LinkAttribute.self] = d[_link] as? URL
     return c
 }
-// Swift's Foundation for Linux doesn't have these two.
-extension NSAttributedString {
-    public convenience init(_ s: AttributedString) {
-        let out = NSMutableAttributedString(string: "")
-        for run in s.runs { out.append(NSAttributedString(string: String(s[run.range].characters), attributes: _dictionary(run.attributes))) }
-        self.init(attributedString: out)
-    }
+// Foundation's AttributedStrings.swift looks these up when an app has UIKit.
+@_cdecl("tapsim_attributes_to_objc") public func _attributesToObjC(_ from: UnsafeRawPointer, _ to: UnsafeMutableRawPointer) {
+    to.assumingMemoryBound(to: [NSAttributedString.Key: Any].self).pointee = _dictionary(from.assumingMemoryBound(to: AttributeContainer.self).pointee)
 }
-extension AttributedString {
-    public init(_ s: NSAttributedString) {
-        self.init()
-        s.enumerateAttributes(in: NSRange(location: 0, length: s.length)) { a, r, _ in
-            append(AttributedString((s.string as NSString).substring(with: r), attributes: _container(a)))
-        }
-    }
+@_cdecl("tapsim_attributes_from_objc") public func _attributesFromObjC(_ from: UnsafeRawPointer, _ to: UnsafeMutableRawPointer) {
+    to.assumingMemoryBound(to: AttributeContainer.self).pointee = _container(from.assumingMemoryBound(to: [NSAttributedString.Key: Any].self).pointee)
 }
 
 extension NSUnderlineStyle: @retroactive Hashable, @retroactive @unchecked Sendable {}

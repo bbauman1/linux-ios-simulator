@@ -234,7 +234,10 @@ final class Collector: SyntaxVisitor {
                 extend(key, n, "\"\(id)\") { o, _ in return o.\(own) }")
                 types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(body) }")
             }
-            if argument(of: n.attributes, "IBOutlet") != nil || argument(of: n.attributes, "IBInspectable") != nil { types[key]!.outlets.append(id) }
+            // Stored @objc properties can be set by their name as well: animations and key-value coding do.
+            let stored = b.accessorBlock == nil || observers(b) != nil, limited = n.modifiers.contains { ["static", "class", "override"].contains($0.name.text) || $0.detail?.detail.text == "set" }
+            let named = n.bindingSpecifier.text == "var" && argument(of: n.attributes, "objc") != nil && argument(of: n.attributes, "NSManaged") == nil && stored && !limited
+            if named || argument(of: n.attributes, "IBOutlet") != nil || argument(of: n.attributes, "IBInspectable") != nil { types[key]!.outlets.append(id) }
         }
         return .skipChildren
     }

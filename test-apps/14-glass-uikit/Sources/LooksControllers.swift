@@ -226,3 +226,32 @@ final class SearchBarsController: UIViewController {
         bar(580, "Cancel on teal", minimal: true) { $0.showsCancelButton = true; $0.text = "typed" }
     }
 }
+
+/// Glass whose content fills it with a material or a color, to show whether the light on its edge lies above the content.
+final class FilledController: UIViewController {
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        view.backgroundColor = UIColor(white: 0.3, alpha: 1)
+        let fills: [(String, UIView?)] = [
+            ("Glass", nil), ("Thin material", UIVisualEffectView(effect: UIBlurEffect(style: .systemUltraThinMaterial))),
+            ("Material", UIVisualEffectView(effect: UIBlurEffect(style: .systemMaterial))), ("Red", colored(.systemRed)),
+            ("Light red", colored(.systemRed.withAlphaComponent(0.3))),
+        ]
+        for (index, (title, fill)) in fills.enumerated() {
+            let glass = makeGlass(title, CGRect(x: 16, y: 80 + CGFloat(index) * 110, width: 370, height: 91), radius: 28)
+            if let fill {
+                fill.frame = glass.bounds
+                fill.layer.cornerRadius = 28
+                fill.clipsToBounds = true
+                glass.contentView.insertSubview(fill, at: 0)
+            }
+            view.addSubview(glass)
+        }
+    }
+
+    private func colored(_ color: UIColor) -> UIView {
+        let view = UIView()
+        view.backgroundColor = color
+        return view
+    }
+}

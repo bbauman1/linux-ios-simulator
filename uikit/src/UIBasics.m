@@ -22,7 +22,9 @@ const UIFontWeight UIFontWeightUltraLight = -0.8, UIFontWeightThin = -0.6, UIFon
     UIFontWeightRegular = 0, UIFontWeightMedium = 0.23, UIFontWeightSemibold = 0.3, UIFontWeightBold = 0.4,
     UIFontWeightHeavy = 0.56, UIFontWeightBlack = 0.62;
 #define STYLE(n) UIFontTextStyle const UIFontTextStyle##n = @"UICTFontTextStyle" #n;
-STYLE(LargeTitle) STYLE(Title1) STYLE(Title2) STYLE(Title3) STYLE(Headline) STYLE(Subheadline)
+// Storyboards hold these two by their other names.
+UIFontTextStyle const UIFontTextStyleLargeTitle = @"UICTFontTextStyleTitle0", UIFontTextStyleSubheadline = @"UICTFontTextStyleSubhead";
+STYLE(Title1) STYLE(Title2) STYLE(Title3) STYLE(Headline)
 STYLE(Body) STYLE(Callout) STYLE(Footnote) STYLE(Caption1) STYLE(Caption2)
 
 // UIKit weights are -1...1; the renderer takes 100...900.
@@ -191,6 +193,7 @@ static NSString *FontString(const SrFont *f, size_t (*get)(const SrFont *, char 
 - (NSString *)fontName { return FontString(_font, sr_font_postscript_name); }
 - (UIFont *)fontWithSize:(CGFloat)s { return [UIFont fontWithDescriptor:self.fontDescriptor size:s]; }
 + (CGFloat)labelFontSize { return 17; }
++ (CGFloat)smallSystemFontSize { return 12; }
 + (CGFloat)buttonFontSize { return 18; }
 + (CGFloat)systemFontSize { return 14; }
 - (CGFloat)pointSize { return _m.size; }

@@ -152,6 +152,7 @@ UIColor *SIMListLine(void) {
   if (!_held && [d respondsToSelector:@selector(tableView:contextMenuConfigurationForRowAtIndexPath:point:)]) [self addInteraction:_held = [[UIContextMenuInteraction alloc] initWithDelegate:(id)self]];
   [self reloadData];
 }
+- (UIContextMenuInteraction *)contextMenuInteraction { return _held; }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
   id<UITableViewDelegate> d = self.simAsked;
   _heldRow = [self indexPathForRowAtPoint:p];
@@ -162,6 +163,14 @@ UIColor *SIMListLine(void) {
   UITargetedPreview *p = [d respondsToSelector:@selector(tableView:previewForHighlightingContextMenuWithConfiguration:)] ? [d tableView:self previewForHighlightingContextMenuWithConfiguration:c] : nil;
   UIView *cell = [self cellForRowAtIndexPath:_heldRow];
   return p ?: cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UITableViewDelegate> d = self.simAsked;
+  if ([d respondsToSelector:@selector(tableView:willDisplayContextMenuWithConfiguration:animator:)]) [d tableView:self willDisplayContextMenuWithConfiguration:c animator:a];
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willEndForConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UITableViewDelegate> d = self.simAsked;
+  if ([d respondsToSelector:@selector(tableView:willEndContextMenuInteractionWithConfiguration:animator:)]) [d tableView:self willEndContextMenuInteractionWithConfiguration:c animator:a];
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
   id<UITableViewDelegate> d = self.simAsked;
@@ -458,6 +467,30 @@ UIColor *SIMListLine(void) {
   [c setSelected:[_selected containsObject:p] animated:NO];
   return c;
 }
+- (void)simEachRowElsewhere:(void (^)(UITableViewCell *, CGRect))block {
+  if (_updating || _placing || _drag || !self.simSource) return;
+  [self layoutIfNeeded];
+  NSInteger left = 1000;
+  for (NSInteger i = 0; i < (NSInteger)_sections.count; i++) {
+    SIMSection *s = _sections[i];
+    for (NSInteger r = 0; r < s->count && left > 0; r++) {
+      NSIndexPath *p = IP(r, i);
+      if (_cells[p]) continue;
+      left--;
+      [UIView performWithoutAnimation:^{
+        UITableViewCell *c = [self simMakeCell:p];
+        CGRect f = [self simRowRect:s row:r];
+        c.simEdges = _style == UITableViewStyleInsetGrouped ? UIEdgeInsetsZero : self.simEdges;
+        c.frame = (CGRect){CGPointZero, f.size};
+        [self simStyle:c row:r of:s];
+        [c layoutIfNeeded];
+        if (!c.superview) block(c, f);
+        // A static table has the same cell for a row each time.
+        if (c.reuseIdentifier && !_cells[p] && !self.simStaticSections) [self simRecycle:c at:nil];
+      }];
+    }
+  }
+}
 // Laying out a new cell can come back here through the table; once is enough.
 - (void)simPlace {
   if (_placing) return;
@@ -601,7 +634,7 @@ UIColor *SIMListLine(void) {
   return a;
 }
 - (UITableViewHeaderFooterView *)footerViewForSection:(NSInteger)s {
-  UIView *v = s < (NSInteger)_sections.count ? _sections[s]->footerView : nil;
+  UIView *v = s >= 0 && s < (NSInteger)_sections.count ? _sections[s]->footerView : nil;
   return v.superview && [v isKindOfClass:[UITableViewHeaderFooterView class]] ? (UITableViewHeaderFooterView *)v : nil;  // others have it from their delegate
 }
 - (void)scrollToNearestSelectedRowAtScrollPosition:(UITableViewScrollPosition)at animated:(BOOL)a {
@@ -621,7 +654,7 @@ UIColor *SIMListLine(void) {
 - (NSIndexPath *)indexPathForCell:(UITableViewCell *)c { return [_cells allKeysForObject:c].firstObject; }
 - (UITableViewCell *)cellForRowAtIndexPath:(NSIndexPath *)p { return _cells[p]; }
 - (UITableViewHeaderFooterView *)headerViewForSection:(NSInteger)s {
-  UIView *v = s < (NSInteger)_sections.count ? _sections[s]->headerView : nil;
+  UIView *v = s >= 0 && s < (NSInteger)_sections.count ? _sections[s]->headerView : nil;
   return v.superview && [v isKindOfClass:[UITableViewHeaderFooterView class]] ? (UITableViewHeaderFooterView *)v : nil;  // others have it from their delegate
 }
 - (NSArray *)indexPathsForVisibleRows { return [_cells.allKeys sortedArrayUsingSelector:@selector(compare:)]; }
@@ -689,6 +722,8 @@ UIColor *SIMListLine(void) {
       UITableViewCell *picked = [self cellForRowAtIndexPath:to];
       [picked.simSelectTrigger performSelector:@selector(fire:) withObject:picked];
       if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)]) [d tableView:self didSelectRowAtIndexPath:to];
+      if (!self.editing && [d respondsToSelector:@selector(tableView:performPrimaryActionForRowAtIndexPath:)] &&
+          (![d respondsToSelector:@selector(tableView:canPerformPrimaryActionForRowAtIndexPath:)] || [d tableView:self canPerformPrimaryActionForRowAtIndexPath:to])) [d tableView:self performPrimaryActionForRowAtIndexPath:to];
       return;
     }
   }

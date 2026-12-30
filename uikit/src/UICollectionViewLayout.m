@@ -110,6 +110,27 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
 - (void)finalizeCollectionViewUpdates {}
 - (UICollectionViewLayoutAttributes *)initialLayoutAttributesForAppearingSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return nil; }
 - (UICollectionViewLayoutAttributes *)finalLayoutAttributesForDisappearingSupplementaryElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return nil; }
+- (UICollectionViewLayoutAttributes *)initialLayoutAttributesForAppearingDecorationElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return nil; }
+- (UICollectionViewLayoutAttributes *)finalLayoutAttributesForDisappearingDecorationElementOfKind:(NSString *)k atIndexPath:(NSIndexPath *)p { return nil; }
+- (void)prepareForAnimatedBoundsChange:(CGRect)b {}
+- (void)finalizeAnimatedBoundsChange {}
+- (void)prepareForTransitionToLayout:(UICollectionViewLayout *)l {}
+- (void)prepareForTransitionFromLayout:(UICollectionViewLayout *)l {}
+- (void)finalizeLayoutTransition {}
+- (UICollectionViewLayoutInvalidationContext *)invalidationContextForInteractivelyMovingItems:(NSArray *)to withTargetPosition:(CGPoint)q previousIndexPaths:(NSArray *)from previousPosition:(CGPoint)was {
+  UICollectionViewLayoutInvalidationContext *c = [[[self class] invalidationContextClass] new];
+  c.simFrom = from; c.simTo = to; c.simPoint = q;
+  [c invalidateItemsAtIndexPaths:[from arrayByAddingObjectsFromArray:to]];
+  return c;
+}
+- (UICollectionViewLayoutInvalidationContext *)invalidationContextForEndingInteractiveMovementOfItemsToFinalIndexPaths:(NSArray *)to previousIndexPaths:(NSArray *)from movementCancelled:(BOOL)c {
+  return [self invalidationContextForInteractivelyMovingItems:to withTargetPosition:CGPointZero previousIndexPaths:from previousPosition:CGPointZero];
+}
+- (NSArray *)indexPathsToDeleteForSupplementaryViewOfKind:(NSString *)k { return @[]; }
+- (NSArray *)indexPathsToDeleteForDecorationViewOfKind:(NSString *)k { return @[]; }
+- (NSArray *)indexPathsToInsertForSupplementaryViewOfKind:(NSString *)k { return @[]; }
+- (NSArray *)indexPathsToInsertForDecorationViewOfKind:(NSString *)k { return @[]; }
+- (UIUserInterfaceLayoutDirection)developmentLayoutDirection { return UIApplication.sharedApplication.userInterfaceLayoutDirection; }
 - (NSIndexPath *)targetIndexPathForInteractivelyMovingItem:(NSIndexPath *)p withPosition:(CGPoint)q { return [_collectionView indexPathForItemAtPoint:q] ?: p; }
 - (UICollectionViewLayoutAttributes *)layoutAttributesForInteractivelyMovingItemAtIndexPath:(NSIndexPath *)p withTargetPosition:(CGPoint)q {
   UICollectionViewLayoutAttributes *a = [[self layoutAttributesForItemAtIndexPath:p] copy];
@@ -160,7 +181,7 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
 CHANGED(CGFloat, _minimumLineSpacing, setMinimumLineSpacing) CHANGED(CGFloat, _minimumInteritemSpacing, setMinimumInteritemSpacing)
 CHANGED(CGSize, _itemSize, setItemSize) CHANGED(CGSize, _estimatedItemSize, setEstimatedItemSize)
 CHANGED(CGSize, _headerReferenceSize, setHeaderReferenceSize) CHANGED(CGSize, _footerReferenceSize, setFooterReferenceSize)
-CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewScrollDirection, _scrollDirection, setScrollDirection)
+CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewFlowLayoutSectionInsetReference, _sectionInsetReference, setSectionInsetReference) CHANGED(UICollectionViewScrollDirection, _scrollDirection, setScrollDirection)
 + (Class)invalidationContextClass { return [UICollectionViewFlowLayoutInvalidationContext class]; }
 - (BOOL)selfSizing { return _estimatedItemSize.width > 0 || _estimatedItemSize.height > 0; }
 - (void)prepareLayout {
@@ -172,11 +193,15 @@ CHANGED(UIEdgeInsets, _sectionInset, setSectionInset) CHANGED(UICollectionViewSc
   if (breadth != _breadth) { _breadth = breadth; [_asked removeAllObjects]; }
   _items = [NSMutableArray new]; _edges = [NSMutableArray new]; _extents = [NSMutableArray new];
   CGFloat k = UIScreen.mainScreen.scale;
+  UIEdgeInsets more = _sectionInsetReference == UICollectionViewFlowLayoutSectionInsetFromSafeArea ? v.safeAreaInsets : _sectionInsetReference == UICollectionViewFlowLayoutSectionInsetFromLayoutMargins ? v.simEffectiveMargins : UIEdgeInsetsZero;
+  // What the content inset already keeps free isn't kept free twice.
+  more = side ? UIEdgeInsetsMake(MAX(0, more.top - a.top), 0, MAX(0, more.bottom - a.bottom), 0) : UIEdgeInsetsMake(0, MAX(0, more.left - a.left), 0, MAX(0, more.right - a.right));
   // Laid out as if scrolling down; `R` turns it around for sideways layouts.
 #define R(x, y, w, h) (side ? CGRectMake(y, x, h, w) : CGRectMake(x, y, w, h))
 #define PX(v) (round((v) * k) / k)
   for (NSInteger s = 0; s < v.numberOfSections; s++) {
     UIEdgeInsets i = [d respondsToSelector:@selector(collectionView:layout:insetForSectionAtIndex:)] ? [d collectionView:v layout:self insetForSectionAtIndex:s] : _sectionInset;
+    i = UIEdgeInsetsMake(i.top + more.top, i.left + more.left, i.bottom + more.bottom, i.right + more.right);
     CGFloat line = [d respondsToSelector:@selector(collectionView:layout:minimumLineSpacingForSectionAtIndex:)] ? [d collectionView:v layout:self minimumLineSpacingForSectionAtIndex:s] : _minimumLineSpacing;
     CGFloat gap = [d respondsToSelector:@selector(collectionView:layout:minimumInteritemSpacingForSectionAtIndex:)] ? [d collectionView:v layout:self minimumInteritemSpacingForSectionAtIndex:s] : _minimumInteritemSpacing;
     CGSize head = [d respondsToSelector:@selector(collectionView:layout:referenceSizeForHeaderInSection:)] ? [d collectionView:v layout:self referenceSizeForHeaderInSection:s] : _headerReferenceSize;

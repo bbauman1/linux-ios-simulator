@@ -15,7 +15,7 @@ Main only gets what a train or a lone check has tested: see land().
 The queue is the file queue.json on the branch merge-queue.
 If this command is stopped, the pull request stays in the queue. Run it again to go on waiting.
 """
-import contextlib, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
+import contextlib, fcntl, json, os, pathlib, re, shutil, signal, subprocess, sys, tempfile, threading, time, uuid
 
 ROOT = pathlib.Path(os.environ.get("MERGE_ROOT") or pathlib.Path(__file__).resolve().parent.parent)
 TREE = ROOT / ".sim/merge"
@@ -104,8 +104,18 @@ def parts(files):
 
 def changed(a, b): return git("diff", "--name-only", a, b).splitlines()
 
+def merge_lists():
+    """Lets git merge tables and lists with merge-lists.py in all checkouts of this clone, also when somebody merges by hand."""
+    script = git("show", "origin/main:scripts/merge-lists.py", check=False)
+    if script.returncode: return
+    place = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "merge-lists.py"
+    place.write_text(script.stdout)
+    git("config", "merge.lists.name", "tables and lists")
+    git("config", "merge.lists.driver", f"python3 -I '{place}' %O %A %B")
+
 def prepare_tree():
     """A checkout for tests. The first time, it starts with the downloads of this one, which don't depend on where they are."""
+    merge_lists()
     git("worktree", "prune")
     if (TREE / ".git").exists(): return
     shutil.rmtree(TREE, ignore_errors=True)
@@ -125,6 +135,7 @@ def join(entry):
     date = f"{int(entry['since'])} +0000"
     who = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date, "GIT_AUTHOR_NAME": name, "GIT_AUTHOR_EMAIL": mail, "GIT_COMMITTER_NAME": name, "GIT_COMMITTER_EMAIL": mail}
     if git("merge", "-q", "--no-ff", "-m", message, entry["sha"], cwd=TREE, check=False, env=who).returncode == 0: return True
+    entry["clash"] = git("diff", "--name-only", "--diff-filter=U", cwd=TREE, check=False).stdout.split()
     git("merge", "--abort", cwd=TREE, check=False)
     return False
 
@@ -137,25 +148,39 @@ def build(entries):
     for entry in entries: (joined if join(entry) else clashing).append(entry)
     return base, joined, clashing
 
-running = None
-def run(*command):
+running = set()
+def run(*command, fine=(0,), log=".sim/merge.log"):
     """Runs a step of the test. Returns the end of its output if it fails."""
-    global running
     # Made for a test and thrown away, so the modules need no optimizing, which takes most of the time.
     environment = {**os.environ, "SIM_QUICK_BUILD": "1"}
-    with open(ROOT / ".sim/merge.log", "a+") as log:
+    with open(ROOT / log, "a+") as log:
         start = log.seek(0, os.SEEK_END)
-        running = subprocess.Popen(command, cwd=TREE, stdout=log, stderr=subprocess.STDOUT, env=environment, start_new_session=True)
-        try: status = running.wait()
-        finally: stop_running()
+        step = subprocess.Popen(command, cwd=TREE, stdout=log, stderr=subprocess.STDOUT, env=environment, start_new_session=True)
+        running.add(step)
+        try: status = step.wait()
+        finally: stop_running(step)
         log.seek(start)
-        return None if status == 0 else log.read()[-3500:].strip() or f"{command[0]} ended with status {status} and no output"
+        return None if status in fine else log.read()[-3500:].strip() or f"{command[0]} ended with status {status} and no output"
 
-def stop_running():
-    global running
-    if running and running.poll() is None:
-        with contextlib.suppress(ProcessLookupError): os.killpg(running.pid, signal.SIGKILL)
-    running = None
+def stop_running(*steps):
+    """Stops these steps, or all."""
+    for step in steps or list(running):
+        if step.poll() is None:
+            with contextlib.suppress(ProcessLookupError): os.killpg(step.pid, signal.SIGKILL)
+        running.discard(step)
+
+@contextlib.contextmanager
+def beside(*command, **more):
+    """Runs a step beside others. Gives a function that waits for its result. When the others are done with an error, it is stopped."""
+    result = []
+    thread = threading.Thread(target=lambda: result.append(run(*command, **more)), daemon=True)
+    before = set(running); thread.start()
+    def wait(): thread.join(); return result[0] if result else f"{command[0]} could not be started"
+    try: yield wait
+    finally:
+        while thread.is_alive():
+            for step in running - before: stop_running(step)
+            thread.join(0.2)
 
 def check_room(gigabytes, output=""):
     free = shutil.disk_usage(TREE).free / 1e9
@@ -167,7 +192,17 @@ def test(changed_parts):
     check_room(3 if (TREE / ".sim/stamps").exists() else 9)
     git("clean", "-fdq", cwd=TREE)
     error = run("./tapsim", "setup")
-    if not error and changed_parts & {"swiftui", "rendering", "symbols"}:
+    if error: return error
+    # Steps that don't need the others' results can go here, beside the apps: another command in this folder with a log of its own.
+    # This one shows shared code that only stock Swift can build. Status 2 means that the compiler couldn't be fetched.
+    objc = TREE / "scripts/check-objc-compiler.sh"
+    needed = objc.exists() and changed_parts & {"frameworks", "compiler", "xcode-build", "setup"}
+    with beside(*([str(objc)] if needed else ["true"]), fine=(0, 2), log=".sim/merge-objc.log") as objc_result:
+        return test_apps(changed_parts) or objc_result()
+
+def test_apps(changed_parts):
+    error = None
+    if changed_parts & {"swiftui", "rendering", "symbols"}:
         # The package also builds without frameworks/, with types of its own, which setup doesn't show.
         error = run("env", f"PATH={TREE}/.sim/swift/usr/bin:{os.environ['PATH']}", f"SIMRENDER_DIR={TREE}/.sim/render", f"SIMSYMBOLS_DIR={TREE}/.sim/symbols",
                     "swift", "build", "--package-path", "swiftui", "--scratch-path", ".sim/build/swiftui-package")
@@ -178,7 +213,7 @@ def test(changed_parts):
 
 
 # What to test next. These functions only look at the queue, and run inside change().
-#   waiting: pr, branch, sha, title, since; ok: the sha that passed its check
+#   waiting: pr, branch, sha, title, since; ok: the sha that passed its check; on: with which main
 #   runs:    what is being tested: by, kind (check or train), prs, shas, since, beat
 #   failed:  trains that failed: prs, shas, onto (what the last one was merged into), error
 
@@ -209,7 +244,12 @@ def failures(queue):
 
 def pointless(queue, run):
     left = still(queue, run)
-    return not left or run["kind"] == "train" and any(set(bad) <= set(left) for bad in failures(queue))
+    if not left: return True
+    if run["kind"] != "train": return False
+    # The last suspect of a train that failed may be tested alone, which settles it. See land() for when that isn't needed.
+    if len(left) > 1 and any(set(bad) <= set(left) for bad in failures(queue)): return True
+    # When a shorter train lands, two longer ones can be left with the same pull requests. The one that started first goes on.
+    return any(other["kind"] == "train" and (other["since"], other["by"]) < (run["since"], run["by"]) and still(queue, other) == left for other in live(queue))
 
 def choose(queue, own):
     """The next thing for this machine to test: its kind and its entries. None if there is nothing."""
@@ -266,6 +306,10 @@ def refuse(queue, entry, reason):
         queue["waiting"] = [e for e in queue["waiting"] if e["pr"] != entry["pr"]]
         queue["refused"][str(entry["pr"])] = reason
 
+def conflict(entry):
+    files = entry.get("clash", [])
+    return f"it conflicts with main in {', '.join(files[:8]) or 'some files'}{' and others' if len(files) > 8 else ''}. Merge origin/main into your branch, commit, and run this again"
+
 def fault(onto, error):
     return f"setup or the test apps fail on your branch together with main at {onto[:7]}. If main alone fails too, tell the thread that owns the part. The end of the output:\n{error}"
 
@@ -303,7 +347,13 @@ def land(entries, tested):
     return True
 
 def work(own):
-    """Takes the next test and does it. Returns False if there is none."""
+    """Takes the next test and does it. Returns False if there is none, or if another merge.sh here is testing."""
+    with open(ROOT / ".sim/merge.lock", "w") as lock:
+        try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError: return False
+        return take_next(own)
+
+def take_next(own):
     taken = []
     def take(queue):
         taken.clear()
@@ -349,21 +399,23 @@ def do(kind, entries):
         prepare_tree()
         base, joined, clashing = build(entries)
         if kind == "check" and clashing:
-            return end(lambda queue: refuse(queue, entries[0], "it conflicts with main. Merge origin/main into your branch, commit, and run this again"))
+            return end(lambda queue: refuse(queue, entries[0], conflict(entries[0])))
         if clashing:
-            if not joined: return end(lambda queue: refuse(queue, entries[0], "it conflicts with main. Merge origin/main into your branch, commit, and run this again"))
+            if not joined: return end(lambda queue: refuse(queue, entries[0], conflict(entries[0])))
             # They may only be at odds with one of the others, so they wait for the next round.
             def narrow(queue):
                 run = mine_in(queue)
                 if not run: raise Lost
                 # The first one met only main itself.
-                if entries[0] in clashing: refuse(queue, entries[0], "it conflicts with main. Merge origin/main into your branch, commit, and run this again")
+                if entries[0] in clashing: refuse(queue, entries[0], conflict(entries[0]))
                 run.update(prs=[e["pr"] for e in joined], shas=[e["sha"] for e in joined], clashing=[e["pr"] for e in clashing])
             change(narrow)
         tested = git("rev-parse", "HEAD", cwd=TREE)
         onto = git("rev-parse", "HEAD^1", cwd=TREE) if tested != base else base
         mine, error = parts(changed(base, tested)), None
-        if mine:
+        # Alone with this main it has passed already.
+        known = kind == "train" and len(joined) == 1 and joined[0].get("ok") == joined[0]["sha"] and joined[0].get("on") == base
+        if mine and not known:
             say(f"{'Checking' if kind == 'check' else 'Testing'} {numbers(joined)} with main at {base[:7]} ({', '.join(sorted(mine))}). Output: .sim/merge.log")
             error = test(mine)
         if lost.is_set(): raise Lost
@@ -381,7 +433,7 @@ def do(kind, entries):
                 run = mine_in(queue)
                 if not run: raise Lost
                 for e in queue["waiting"]:
-                    if e["pr"] == joined[0]["pr"] and e["sha"] == joined[0]["sha"]: e["ok"] = e["sha"]
+                    if e["pr"] == joined[0]["pr"] and e["sha"] == joined[0]["sha"]: e.update(ok=e["sha"], on=base)
                 # It lands at once if it is in nobody's way. Otherwise it goes with the next train.
                 if older_version(queue) or any(r["kind"] == "train" for r in live(queue)): queue["runs"].remove(run)
                 else: run["kind"] = "train"; alone.append(1)
@@ -467,6 +519,7 @@ def main():
     if git("status", "--porcelain"): raise Refused("commit your changes first")
     fetch("main")
     if not git("diff", "--name-only", "origin/main...HEAD"): raise Refused(f"there is nothing new on {branch}")
+    merge_lists()
     # One that is waiting already keeps its commit, and so the result of its check.
     if all(e["sha"] != git("rev-parse", "HEAD") for e in read()[0]["waiting"]) and git("merge", "-q", "--no-edit", "origin/main", check=False).returncode:
         git("merge", "--abort", check=False)

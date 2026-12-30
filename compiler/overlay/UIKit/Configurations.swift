@@ -182,6 +182,11 @@ public struct UIListContentConfiguration: _ObjectValue, UIContentConfiguration {
   public static func accompaniedSidebarCell() -> Self { Self(_ObjectiveCType.accompaniedSidebarCell()) }
   public static func accompaniedSidebarSubtitleCell() -> Self { Self(_ObjectiveCType.accompaniedSidebarSubtitleCell()) }
   public static func sidebarHeader() -> Self { Self(_ObjectiveCType.sidebarHeader()) }
+  public static func header() -> Self { Self(_ObjectiveCType.header()) }
+  public static func footer() -> Self { Self(_ObjectiveCType.footer()) }
+  public static func plainFooter() -> Self { Self(_ObjectiveCType.plainFooter()) }
+  public static func prominentInsetGroupedHeader() -> Self { Self(_ObjectiveCType.prominentInsetGroupedHeader()) }
+  public static func extraProminentInsetGroupedHeader() -> Self { Self(_ObjectiveCType.extraProminentInsetGroupedHeader()) }
 
   /// Part of a configuration, read from its object and written back to it.
   @dynamicMemberLookup
@@ -309,4 +314,8 @@ public struct UICellAccessory: _ObjectiveCBridgeable {
     return .init(o, options.tintColor)
   }
   public static func customView(configuration: CustomViewConfiguration) -> UICellAccessory { .init(_UICellAccessoryCustomView(customView: configuration.customView), configuration.tintColor) }
+}
+extension UIContentUnavailableConfigurationState: UIConfigurationState {}
+extension UIContentUnavailableConfiguration {
+  public func updated(for state: any UIConfigurationState) -> Self { (state as? UIContentUnavailableConfigurationState).map { updatedConfiguration(for: $0) } ?? self }
 }

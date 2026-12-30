@@ -8,7 +8,7 @@ typedef __kindof UIViewController *_Nullable (^UIStoryboardViewControllerCreator
 - (nullable __kindof UIViewController *)instantiateInitialViewController;
 - (nullable __kindof UIViewController *)instantiateInitialViewControllerWithCreator:(nullable NS_NOESCAPE UIStoryboardViewControllerCreator)creator;
 - (__kindof UIViewController *)instantiateViewControllerWithIdentifier:(NSString *)identifier;
-- (__kindof UIViewController *)instantiateViewControllerWithIdentifier:(NSString *)identifier creator:(nullable NS_NOESCAPE UIStoryboardViewControllerCreator)creator;
+- (__kindof UIViewController *)instantiateViewControllerWithIdentifier:(NSString *)identifier creator:(nullable NS_NOESCAPE UIStoryboardViewControllerCreator)creator NS_SWIFT_NAME(instantiateViewController(identifier:creator:));
 @end
 
 @interface UIStoryboardSegue : NSObject
@@ -29,6 +29,6 @@ typedef __kindof UIViewController *_Nullable (^UIStoryboardViewControllerCreator
 /// Whether an unwind segue may stop here: YES if the action exists.
 - (BOOL)canPerformUnwindSegueAction:(SEL)action fromViewController:(UIViewController *)fromViewController sender:(nullable id)sender;
 /// Called on each controller that holds the one an unwind segue goes back to.
-- (void)unwindForSegue:(UIStoryboardSegue *)unwindSegue towardsViewController:(UIViewController *)subsequentVC;
+- (void)unwindForSegue:(UIStoryboardSegue *)unwindSegue towardsViewController:(UIViewController *)subsequentVC NS_SWIFT_NAME(unwind(for:towards:));
 @end
 NS_ASSUME_NONNULL_END

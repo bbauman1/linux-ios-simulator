@@ -481,7 +481,10 @@ import Foundation
         if isFocused { editing.focus(text) } else if editing.input?.id == text.id { editing.focus(nil) }
     }
 
-    public func accessibilityElements() -> [AccessibilityElement] { update().accessibilityElements() }
+    public func accessibilityElements() -> [AccessibilityElement] {
+        let all = update().accessibilityElements()
+        return AccessibilityElement.isTested ? AccessibilityElement.forTests(all) : all
+    }
     /// The whole screen as the project's shared accessibility JSON describes it.
     public func accessibilityTree(label: String? = nil) -> AccessibilityElement {
         AccessibilityElement(role: "application", label: label, frame: [0, 0, size.width, size.height].map { Double($0) }, children: accessibilityElements())

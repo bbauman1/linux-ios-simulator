@@ -100,6 +100,8 @@ CG_EXTERN CATransitionSubtype const kCATransitionFromRight, kCATransitionFromLef
 @interface CATransition : CAAnimation
 @property(nonatomic, copy) CATransitionType type;
 @property(nullable, nonatomic, copy) CATransitionSubtype subtype;
+/// Kept; the whole transition plays.
+@property(nonatomic) float startProgress, endProgress;
 @end
 
 CG_EXTERN NSString *const kCATransactionAnimationDuration, *const kCATransactionDisableActions, *const kCATransactionAnimationTimingFunction,

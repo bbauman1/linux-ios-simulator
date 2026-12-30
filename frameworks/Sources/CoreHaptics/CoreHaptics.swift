@@ -72,7 +72,12 @@ public final class CHHapticEvent: NSObject {
     public init(eventType: EventType, parameters: [CHHapticEventParameter], relativeTime: TimeInterval, duration: TimeInterval = 0) {
         type = eventType; eventParameters = parameters; self.relativeTime = relativeTime; self.duration = duration
     }
+    var sound: CHHapticAudioResourceID?
+    public convenience init(audioResourceID: CHHapticAudioResourceID, parameters: [CHHapticEventParameter], relativeTime: TimeInterval, duration: TimeInterval = 0) {
+        self.init(eventType: .audioCustom, parameters: parameters, relativeTime: relativeTime, duration: duration); sound = audioResourceID
+    }
 }
+public typealias CHHapticAudioResourceID = Int
 public final class CHHapticPattern: NSObject {
     public let duration: TimeInterval
     public init(events: [CHHapticEvent], parameters: [CHHapticDynamicParameter]) throws { duration = events.map { $0.relativeTime + $0.duration }.max() ?? 0 }
@@ -88,6 +93,7 @@ public protocol CHHapticPatternPlayer: AnyObject {
 public protocol CHHapticAdvancedPatternPlayer: CHHapticPatternPlayer {
     var loopEnabled: Bool { get set }
     var playbackRate: Float { get set }
+    var completionHandler: (Error?) -> Void { get set }
 }
 /// Making one fails, because there is nothing to play on. Not an NSObject, whose init() could not throw.
 public final class CHHapticEngine: @unchecked Sendable {
@@ -105,5 +111,7 @@ public final class CHHapticEngine: @unchecked Sendable {
     public func notifyWhenPlayersFinished(finishedHandler: @escaping (Error?) -> FinishedAction) { _ = finishedHandler(CHHapticError(.notSupported)) }
     public func makePlayer(with pattern: CHHapticPattern) throws -> any CHHapticPatternPlayer { throw CHHapticError(.notSupported) }
     public func makeAdvancedPlayer(with pattern: CHHapticPattern) throws -> any CHHapticAdvancedPatternPlayer { throw CHHapticError(.notSupported) }
+    public func registerAudioResource(_ url: URL, options: [AnyHashable: Any] = [:]) throws -> CHHapticAudioResourceID { throw CHHapticError(.notSupported) }
+    public func unregisterAudioResource(_ resourceID: CHHapticAudioResourceID) throws { throw CHHapticError(.notSupported) }
     public func playPattern(from url: URL) throws { throw CHHapticError(.notSupported) }
 }

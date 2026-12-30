@@ -67,12 +67,18 @@ typedef NS_ENUM(NSInteger, UIAccessibilityScrollDirection) {
 typedef NS_ENUM(NSInteger, UIAccessibilityContainerType) { UIAccessibilityContainerTypeNone, UIAccessibilityContainerTypeDataTable, UIAccessibilityContainerTypeList, UIAccessibilityContainerTypeLandmark, UIAccessibilityContainerTypeSemanticGroup };
 @class UIAccessibilityCustomAction;
 typedef BOOL (^UIAccessibilityCustomActionHandler)(UIAccessibilityCustomAction *customAction);
+UIKIT_EXTERN NSString *const UIAccessibilityCustomActionCategoryEdit;
 @interface UIAccessibilityCustomAction : NSObject
 - (instancetype)initWithName:(NSString *)name target:(nullable id)target selector:(SEL)selector;
 - (instancetype)initWithName:(NSString *)name actionHandler:(nullable UIAccessibilityCustomActionHandler)actionHandler;
 - (instancetype)initWithName:(NSString *)name image:(nullable UIImage *)image target:(nullable id)target selector:(SEL)selector;
 - (instancetype)initWithName:(NSString *)name image:(nullable UIImage *)image actionHandler:(nullable UIAccessibilityCustomActionHandler)actionHandler;
 - (instancetype)initWithAttributedName:(NSAttributedString *)attributedName target:(nullable id)target selector:(SEL)selector;
+- (instancetype)initWithAttributedName:(NSAttributedString *)attributedName actionHandler:(nullable UIAccessibilityCustomActionHandler)actionHandler;
+- (instancetype)initWithAttributedName:(NSAttributedString *)attributedName image:(nullable UIImage *)image target:(nullable id)target selector:(SEL)selector;
+- (instancetype)initWithAttributedName:(NSAttributedString *)attributedName image:(nullable UIImage *)image actionHandler:(nullable UIAccessibilityCustomActionHandler)actionHandler;
+/// Kept.
+@property(nullable, nonatomic, copy) NSString *category;
 @property(nonatomic, copy) NSString *name;
 @property(nonatomic, copy) NSAttributedString *attributedName;
 @property(nullable, nonatomic, strong) UIImage *image;
@@ -131,8 +137,10 @@ typedef NS_ENUM(NSInteger, UIAccessibilityCustomSystemRotorType) {
 typedef UIAccessibilityCustomRotorItemResult *_Nullable (^UIAccessibilityCustomRotorSearch)(UIAccessibilityCustomRotorSearchPredicate *predicate);
 @interface UIAccessibilityCustomRotor : NSObject
 - (instancetype)initWithName:(NSString *)name itemSearchBlock:(UIAccessibilityCustomRotorSearch)itemSearchBlock;
+- (instancetype)initWithAttributedName:(NSAttributedString *)attributedName itemSearchBlock:(UIAccessibilityCustomRotorSearch)itemSearchBlock;
 - (instancetype)initWithSystemType:(UIAccessibilityCustomSystemRotorType)type itemSearchBlock:(UIAccessibilityCustomRotorSearch)itemSearchBlock;
 @property(nonatomic, copy) NSString *name;
+@property(nonatomic, copy) NSAttributedString *attributedName;
 @property(nonatomic, copy) UIAccessibilityCustomRotorSearch itemSearchBlock;
 @property(nonatomic, readonly) UIAccessibilityCustomSystemRotorType systemRotorType;
 @end

@@ -341,6 +341,7 @@ typedef enum { SR_GLASS_NONE = 0, SR_GLASS_REGULAR = 1, SR_GLASS_CLEAR = 2,
                // Draws nothing. Give it the lens's shape and put it right below what lies in the lens, such as the tinted tabs:
                // the lens then stretches those to its rim, and shows its surroundings in the rim as before.
                SR_GLASS_LENS_BELOW = 6 } SrGlass;
+typedef enum { SR_GLASS_WITH_LIGHT = 0, SR_GLASS_WITHOUT_LIGHT, SR_GLASS_ONLY_LIGHT } SrGlassLight;
 typedef struct {
     SrRect rect;
     double corner_radius;
@@ -357,6 +358,9 @@ typedef struct {
     bool dark;       // dark appearance (regular and frosted glass)
     SrColor tint;    // clear for none
     double spacing;  // shapes closer than about half of this flow together
+    // SwiftUI draws the light along the edge of glass over what lies in it. Where that reaches the edge, draw the glass
+    // with SR_GLASS_WITHOUT_LIGHT, then the contents, then the same shapes with SR_GLASS_ONLY_LIGHT.
+    SrGlassLight light;
 } SrGlassStyle;
 // Keep one cache for each piece of glass (or group that flows together) from frame to frame, or pass NULL: the picture is
 // the same, but slower to make.
@@ -752,6 +756,13 @@ SR_API bool sr_surface_render(SrSurface *, SrLayer *root, double time, SrColor b
 SR_API bool sr_surface_render_start(SrSurface *, SrLayer *root, double time, SrColor background, SrDone done, void *user);
 // Waits until everything that was started is drawn, and frees what that held. Call it on the thread that owns the layers.
 SR_API void sr_drawing_wait(void);
+// Goes on with the animations of the last frame while the app is busy, as Apple's render server does. The surface keeps a copy of
+// the tree as it was in its last sr_surface_render or sr_surface_render_start, and this draws that copy at a later time. It may be
+// called on any thread while others change layers, but never at the same moment as the other functions of this surface: use one
+// lock for all of them. False, and nothing is drawn, once nothing moves anymore, and in the first call, which turns this on: make
+// that one right after creating the surface. Completions are still called by sr_layer_tick only.
+// The copy belongs to the layers: when two surfaces show the same ones, both go on with what was rendered last in either.
+SR_API bool sr_surface_carry_on(SrSurface *, double time, SrDone done, void *user);
 // Pictures that move are drawn at the nearest quarter of a pixel, or whole pixel if they are enlarged a lot. This counts how
 // often that happened. If it went up while drawing the last frame before things come to rest, draw that frame once more, for
 // the exact places. sr_surface_render does so by itself, so keep calling it. For drawings that were started, ask after

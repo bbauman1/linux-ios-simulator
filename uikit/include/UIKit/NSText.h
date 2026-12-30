@@ -11,7 +11,9 @@ typedef NS_ENUM(NSInteger, NSLineBreakMode) {
 };
 typedef NS_OPTIONS(NSInteger, NSUnderlineStyle) {
   NSUnderlineStyleNone = 0, NSUnderlineStyleSingle = 1, NSUnderlineStyleThick = 2, NSUnderlineStyleDouble = 9,
-  NSUnderlineStylePatternDot = 0x100, NSUnderlineStylePatternDash = 0x200,
+  NSUnderlineStylePatternSolid = 0,
+  NSUnderlineStylePatternDot = 0x100, NSUnderlineStylePatternDash = 0x200, NSUnderlineStylePatternDashDot = 0x300, NSUnderlineStylePatternDashDotDot = 0x400,  // the last two are drawn as dashes and dots
+  NSUnderlineStyleByWord = 0x8000,  // kept: the spaces are underlined too
 };
 typedef NS_ENUM(NSInteger, NSWritingDirection) { NSWritingDirectionNatural = -1, NSWritingDirectionLeftToRight = 0, NSWritingDirectionRightToLeft = 1 };
 typedef NS_OPTIONS(NSUInteger, NSLineBreakStrategy) {

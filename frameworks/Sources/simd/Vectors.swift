@@ -99,9 +99,41 @@ public func simd_make_double4(_ v: simd_double3, _ w: Double = 0) -> simd_double
 @inlinable public func fract<V: SIMD>(_ a: V) -> V where V.Scalar: FloatingPoint { a - a.rounded(.down) }
 @inlinable public func simd_recip<V: SIMD>(_ a: V) -> V where V.Scalar: FloatingPoint { 1 / a }
 @inlinable public func recip<V: SIMD>(_ a: V) -> V where V.Scalar: FloatingPoint { 1 / a }
+@inlinable public func simd_rsqrt<V: SIMD>(_ a: V) -> V where V.Scalar: FloatingPoint { 1 / a.squareRoot() }
+@inlinable public func simd_muladd<V: SIMD>(_ a: V, _ b: V, _ c: V) -> V where V.Scalar: FloatingPoint { a * b + c }
 @inlinable public func simd_reduce_add<V: SIMD>(_ a: V) -> V.Scalar where V.Scalar: FloatingPoint { a.sum() }
 @inlinable public func reduce_add<V: SIMD>(_ a: V) -> V.Scalar where V.Scalar: FloatingPoint { a.sum() }
 @inlinable public func simd_reduce_min<V: SIMD>(_ a: V) -> V.Scalar where V.Scalar: Comparable { a.min() }
 @inlinable public func reduce_min<V: SIMD>(_ a: V) -> V.Scalar where V.Scalar: Comparable { a.min() }
 @inlinable public func simd_reduce_max<V: SIMD>(_ a: V) -> V.Scalar where V.Scalar: Comparable { a.max() }
 @inlinable public func reduce_max<V: SIMD>(_ a: V) -> V.Scalar where V.Scalar: Comparable { a.max() }
+
+// Single whole numbers, as in simd's C header
+@inlinable public func simd_abs(_ a: Int32) -> Int32 { a < 0 ? 0 &- a : a }
+@inlinable public func simd_min(_ a: Int32, _ b: Int32) -> Int32 { b < a ? b : a }
+@inlinable public func simd_max(_ a: Int32, _ b: Int32) -> Int32 { b > a ? b : a }
+@inlinable public func simd_clamp(_ a: Int32, _ low: Int32, _ high: Int32) -> Int32 { simd_min(simd_max(a, low), high) }
+@inlinable public func simd_min(_ a: UInt32, _ b: UInt32) -> UInt32 { b < a ? b : a }
+@inlinable public func simd_max(_ a: UInt32, _ b: UInt32) -> UInt32 { b > a ? b : a }
+@inlinable public func simd_clamp(_ a: UInt32, _ low: UInt32, _ high: UInt32) -> UInt32 { simd_min(simd_max(a, low), high) }
+@inlinable public func simd_abs(_ a: Int) -> Int { a < 0 ? 0 &- a : a }
+@inlinable public func simd_min(_ a: Int, _ b: Int) -> Int { b < a ? b : a }
+@inlinable public func simd_max(_ a: Int, _ b: Int) -> Int { b > a ? b : a }
+@inlinable public func simd_clamp(_ a: Int, _ low: Int, _ high: Int) -> Int { simd_min(simd_max(a, low), high) }
+@inlinable public func simd_min(_ a: UInt, _ b: UInt) -> UInt { b < a ? b : a }
+@inlinable public func simd_max(_ a: UInt, _ b: UInt) -> UInt { b > a ? b : a }
+@inlinable public func simd_clamp(_ a: UInt, _ low: UInt, _ high: UInt) -> UInt { simd_min(simd_max(a, low), high) }
+@inlinable public func simd_abs(_ a: Int16) -> Int16 { a < 0 ? 0 &- a : a }
+@inlinable public func simd_min(_ a: Int16, _ b: Int16) -> Int16 { b < a ? b : a }
+@inlinable public func simd_max(_ a: Int16, _ b: Int16) -> Int16 { b > a ? b : a }
+@inlinable public func simd_clamp(_ a: Int16, _ low: Int16, _ high: Int16) -> Int16 { simd_min(simd_max(a, low), high) }
+@inlinable public func simd_min(_ a: UInt16, _ b: UInt16) -> UInt16 { b < a ? b : a }
+@inlinable public func simd_max(_ a: UInt16, _ b: UInt16) -> UInt16 { b > a ? b : a }
+@inlinable public func simd_clamp(_ a: UInt16, _ low: UInt16, _ high: UInt16) -> UInt16 { simd_min(simd_max(a, low), high) }
+@inlinable public func simd_abs(_ a: Int8) -> Int8 { a < 0 ? 0 &- a : a }
+@inlinable public func simd_min(_ a: Int8, _ b: Int8) -> Int8 { b < a ? b : a }
+@inlinable public func simd_max(_ a: Int8, _ b: Int8) -> Int8 { b > a ? b : a }
+@inlinable public func simd_clamp(_ a: Int8, _ low: Int8, _ high: Int8) -> Int8 { simd_min(simd_max(a, low), high) }
+@inlinable public func simd_min(_ a: UInt8, _ b: UInt8) -> UInt8 { b < a ? b : a }
+@inlinable public func simd_max(_ a: UInt8, _ b: UInt8) -> UInt8 { b > a ? b : a }
+@inlinable public func simd_clamp(_ a: UInt8, _ low: UInt8, _ high: UInt8) -> UInt8 { simd_min(simd_max(a, low), high) }

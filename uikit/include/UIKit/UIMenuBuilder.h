@@ -18,5 +18,18 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)insertChildMenu:(UIMenu *)childMenu atStartOfMenuForIdentifier:(UIMenuIdentifier)parentIdentifier;
 - (void)insertChildMenu:(UIMenu *)childMenu atEndOfMenuForIdentifier:(UIMenuIdentifier)parentIdentifier;
 - (void)removeMenuForIdentifier:(UIMenuIdentifier)removedIdentifier;
+- (nullable UICommand *)commandForAction:(SEL)action propertyList:(nullable id)propertyList NS_SWIFT_NAME(command(for:propertyList:));
+- (void)replaceActionForIdentifier:(UIActionIdentifier)replacedIdentifier withElements:(NSArray<UIMenuElement *> *)replacementElements NS_SWIFT_NAME(replace(action:with:));
+- (void)replaceCommandForAction:(SEL)replacedAction propertyList:(nullable id)replacedPropertyList withElements:(NSArray<UIMenuElement *> *)replacementElements NS_SWIFT_NAME(replace(command:propertyList:with:));
+- (void)insertElements:(NSArray<UIMenuElement *> *)insertedElements beforeMenuForIdentifier:(UIMenuIdentifier)siblingIdentifier NS_SWIFT_NAME(insertElements(_:beforeMenu:));
+- (void)insertElements:(NSArray<UIMenuElement *> *)insertedElements afterMenuForIdentifier:(UIMenuIdentifier)siblingIdentifier NS_SWIFT_NAME(insertElements(_:afterMenu:));
+- (void)insertElements:(NSArray<UIMenuElement *> *)insertedElements beforeActionForIdentifier:(UIActionIdentifier)siblingIdentifier NS_SWIFT_NAME(insertElements(_:beforeAction:));
+- (void)insertElements:(NSArray<UIMenuElement *> *)insertedElements afterActionForIdentifier:(UIActionIdentifier)siblingIdentifier NS_SWIFT_NAME(insertElements(_:afterAction:));
+- (void)insertElements:(NSArray<UIMenuElement *> *)insertedElements beforeCommandForAction:(SEL)siblingAction propertyList:(nullable id)siblingPropertyList NS_SWIFT_NAME(insertElements(_:beforeCommand:propertyList:));
+- (void)insertElements:(NSArray<UIMenuElement *> *)insertedElements afterCommandForAction:(SEL)siblingAction propertyList:(nullable id)siblingPropertyList NS_SWIFT_NAME(insertElements(_:afterCommand:propertyList:));
+- (void)insertElements:(NSArray<UIMenuElement *> *)insertedElements atStartOfMenuForIdentifier:(UIMenuIdentifier)parentIdentifier NS_SWIFT_NAME(insertElements(_:atStartOfMenu:));
+- (void)insertElements:(NSArray<UIMenuElement *> *)insertedElements atEndOfMenuForIdentifier:(UIMenuIdentifier)parentIdentifier NS_SWIFT_NAME(insertElements(_:atEndOfMenu:));
+- (void)removeActionForIdentifier:(UIActionIdentifier)removedIdentifier NS_SWIFT_NAME(remove(action:));
+- (void)removeCommandForAction:(SEL)removedAction propertyList:(nullable id)removedPropertyList NS_SWIFT_NAME(remove(command:propertyList:));
 @end
 NS_ASSUME_NONNULL_END

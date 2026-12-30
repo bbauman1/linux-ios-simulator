@@ -167,9 +167,9 @@ typedef NS_ENUM(NSInteger, UIPushBehaviorMode) { UIPushBehaviorModeContinuous, U
 - (instancetype)initWithRadius:(CGFloat)radius;
 - (instancetype)initWithSize:(CGSize)size;
 - (instancetype)inverseRegion NS_SWIFT_NAME(inverse());
-- (instancetype)regionByUnionWithRegion:(UIRegion *)region NS_SWIFT_NAME(union(_:));
-- (instancetype)regionByDifferenceFromRegion:(UIRegion *)region NS_SWIFT_NAME(difference(from:));
-- (instancetype)regionByIntersectionWithRegion:(UIRegion *)region NS_SWIFT_NAME(intersection(_:));
+- (instancetype)regionByUnionWithRegion:(UIRegion *)region NS_SWIFT_NAME(byUnion(with:));
+- (instancetype)regionByDifferenceFromRegion:(UIRegion *)region NS_SWIFT_NAME(byDifference(from:));
+- (instancetype)regionByIntersectionWithRegion:(UIRegion *)region NS_SWIFT_NAME(byIntersection(with:));
 - (BOOL)containsPoint:(CGPoint)point;
 @end
 @interface UIFieldBehavior : UIDynamicBehavior

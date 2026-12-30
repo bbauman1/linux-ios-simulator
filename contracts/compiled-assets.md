@@ -27,6 +27,7 @@ readers never have to open them. Where the catalog says to preserve vector data,
     ]
   },
   "data": { "seed": [{ "file": "files/3c-seed.json", "type": "public.json", "traits": {} }] },
+  "textures": { "brush": [{ "levels": [{ "file": "files/4d-brush.png", "level": 0 }], "traits": {} }] },
   "symbols": {},
   "appIcons": {},
   "appIcon": "AppIcon",
@@ -50,6 +51,10 @@ readers never have to open them. Where the catalog says to preserve vector data,
 - `components`: red, green, blue and alpha. `space` is the name in the catalog, such as `srgb`, `display-p3` or
   `extended-linear-srgb`. The numbers are in that space.
 - `system`: the name of a system colour, given instead of components.
+- `textures`: texture sets and cube texture sets, read by MTKTextureLoader. An entry is one picture with its `levels` (0 is the
+  full size, 1 half of it). `mipmaps` says which smaller copies are made from the full size: `all` (also when absent), `fixed`
+  (up to the largest level given) or `none`. `face` is the side of a cube, from `x+` to `z-`. `format`, `interpretation` and
+  `origin` are the catalog's words.
 - `traits`: `idiom` (`iphone`, `ipad`), `luminosity` (`dark`, `light`), `highContrast`, `gamut`, `widthClass`, `heightClass`,
   `direction`, `locale`, `subtype`.
 

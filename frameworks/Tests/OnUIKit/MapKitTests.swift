@@ -100,6 +100,13 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
       let sea = color(41.2, 11.2), land = color(43.0, 12.2); check(sea.count == 3 && sea[2] > sea[0] + 40, "the sea is blue: \(sea)"); check(land.count == 3 && land.allSatisfy { $0 > 215 }, "land is light: \(land)")
     }
 
+    // A cancelled snapshot lets go of what its answer holds, also when the next begins at once
+    final class Held {}
+    weak var held: Held?
+    do { let mine = Held(); held = mine; snapshotter.start { _, _ in _ = mine } }
+    snapshotter.cancel(); var restarted = false; snapshotter.start { s, _ in restarted = s != nil }
+    soon("a snapshot after a cancelled one") { restarted }; soon("the cancelled one is gone") { held == nil }
+
     // Pictures from above: a violet one for the whole world, and a picture of the south that is clear in its left half, with nothing closer
     let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tapsim-imagery-\(getpid())"); defer { try? FileManager.default.removeItem(at: folder) }
     func put(_ path: String, _ color: UIColor, from x: CGFloat) {

@@ -227,6 +227,7 @@ public struct NavigationStack<Data, Root: View>: View {
     let path: Binding<[AnyHashable]>?
     @State private var entries: [NavigationEntry] = []
     @State private var nextID = 1
+    @State private var closings = 0
     @Environment(\.sheetFloat) private var sheetFloat
     @Environment(\.columnFloats) private var columnFloats
     @Environment(\.isWideWindow) private var isWide
@@ -269,12 +270,12 @@ public struct NavigationStack<Data, Root: View>: View {
         for entry in closed { entry.onPop?() }
     }
     private func pop() {
-        if let last = entries.popLast() { last.onPop?() } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
+        if let last = entries.popLast() { if let done = last.onPop { store.closed.append(done) } } else if let path, !path.wrappedValue.isEmpty { path.wrappedValue.removeLast() }
     }
     private func content(_ entry: NavigationEntry) -> AnyView {
         switch entry.target {
         case .view(let view): return view
-        case .value(let value): return AnyView(DestinationView(value: value, destination: store.destination(for: type(of: value.base))))
+        case .value(let value): return AnyView(DestinationView(value: value, destination: store.destination(for: type(of: value.base)), any: store.destination(for: AnyHashable.self)))
         }
     }
     public var body: some View {
@@ -287,6 +288,13 @@ public struct NavigationStack<Data, Root: View>: View {
             }
         }
         .coversInPlace()
+        // The app hears that a page was closed one update later, once the page below has appeared.
+        .onChange(of: entries.map(\.id)) { if !store.closed.isEmpty { closings += 1 } }
+        .onChange(of: closings) { [store] in
+            let closed = store.closed
+            store.closed = []
+            for tell in closed { tell() }
+        }
         .animation(.push, value: screens.map(\.id))
         .modifyItems { TouchAreaItem($0, id: $1, env: $2) }
         .safeAreaPadding(.top, -tabRow).environment(\.tabRow, 0)
@@ -408,6 +416,8 @@ struct SearchRow: View {
         titles[screen] = new
         return new
     }
+    /// What to tell about pages that were closed, once the page below has appeared.
+    var closed: [@MainActor () -> Void] = []
     func destination(for type: Any.Type) -> StateLocation<NavigationDestination?> {
         if let known = destinations[ObjectIdentifier(type)] { return known }
         let new = StateLocation<NavigationDestination?>(nil)
@@ -465,8 +475,10 @@ private final class ContentTopItem: UnaryItem {
     }
 }
 struct DestinationView: View {
+    /// `any` is for apps that declare a destination for AnyHashable itself.
     let value: AnyHashable, destination: StateLocation<NavigationDestination?>
-    var body: some View { destination.get()?.make(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill")) }
+    var any: StateLocation<NavigationDestination?>?
+    var body: some View { (destination.get() ?? any?.get())?.make(value) ?? AnyView(Image(systemName: "exclamationmark.triangle.fill")) }
 }
 private struct NavigationBarHost: View {
     @Environment(\.softEdgeEffects) private var softEdges
@@ -656,6 +668,7 @@ struct NavigationBar: View {
                                 Image(systemName: "chevron.backward").fontWeight(.semibold).accessibilityHidden(true)
                                 ViewThatFits(in: .horizontal) { (backTitle ?? Text("Back")).lineLimit(1); Text("Back").lineLimit(1); Color.clear.frame(width: 0, height: 20) }
                             }
+                            .contentShape(Rectangle().inset(by: -10))  // also between the two and around them
                         }
                         .accessibilityLabel(backTitle ?? Text("Back"))
                         .padding(.leading, -8)
@@ -788,6 +801,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     @Environment(\.columnKind) private var column
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.navigationLinkIndicatorVisibility) private var arrow
+    @Environment(\.isInButton) private var isInButton
     public init(@ViewBuilder destination: () -> Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination()))) }
     public init(destination: Destination, @ViewBuilder label: () -> Label) { (self.label, target) = (label(), .view(AnyView(destination))) }
     public init(destination: Destination, isActive: Binding<Bool>, @ViewBuilder label: () -> Label) { self.init(destination: destination, label: label); self.isActive = isActive }
@@ -810,22 +824,26 @@ public struct NavigationLink<Label: View, Destination: View>: View {
     }
     private func current(_ target: NavigationEntry.Target) -> NavigationEntry.Target { if case .view(let view) = target { latest.open(view) } else { target } }
     @ViewBuilder private var button: some View {
-        let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { _ = navigator?.push(current(target), nil) } } label: {
-            if isInList {
-                // The badge can be on the link or on what is in it.
-                ChildrenReader(label) { children in
-                    HStack {
-                        ForEach(children) { $0 }
-                        Spacer()
-                        if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
-                        if arrow != .hidden, column != .sidebar || usesGlass { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
-                    }
-                }
-                .contentShape(Rectangle())
-            } else { label }
+        // In another button, as in a style that borrows the look of a row with an arrow, only that button takes the tap.
+        if isInButton { row } else {
+            let button = Button { if let isActive { isActive.wrappedValue = true } else if case .value(let value)? = target, pickInList?(value) == true {} else if let target { _ = navigator?.push(current(target), nil) } } label: { row }
+                .disabled(target == nil || navigator == nil && pickInList == nil)
+            if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true } } else { button }
         }
-        .disabled(target == nil || navigator == nil && pickInList == nil)
-        if isInList { button.buttonStyle(.plain).trait { $0.list.showsBadge = true } } else { button }
+    }
+    @ViewBuilder private var row: some View {
+        if isInList {
+            // The badge can be on the link or on what is in it.
+            ChildrenReader(label) { children in
+                HStack {
+                    ForEach(children) { $0 }
+                    Spacer()
+                    if let badge = rowBadge ?? children.lazy.compactMap(\.traits.list.badge).first { RowBadgeLabel(label: badge) }
+                    if arrow != .hidden, column != .sidebar || usesGlass { Image(systemName: "chevron.forward").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.tertiary).accessibilityHidden(true) }
+                }
+            }
+            .contentShape(Rectangle())
+        } else { label }
     }
 }
 extension NavigationLink where Label == Text {

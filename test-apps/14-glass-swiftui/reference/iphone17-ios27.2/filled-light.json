@@ -1,0 +1,175 @@
+{
+ "role": "application",
+ "label": "GlassSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Glass",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              80,
+              370,
+              91
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Thin material",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              190,
+              370,
+              91
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Material",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              300,
+              370,
+              91
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Red",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              410,
+              370,
+              91
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Light red",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              520,
+              370,
+              91
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Red, interactive",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              630,
+              370,
+              91
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Only material",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              150.833,
+              775.333,
+              100.333,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

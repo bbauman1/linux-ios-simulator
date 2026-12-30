@@ -28,8 +28,8 @@ final class Buffer: NSObject, MTLBuffer, @unchecked Sendable {
   }
   deinit { free?(bytes, length) }
   static func make(_ length: Int, _ options: MTLResourceOptions, heap: Heap? = nil) -> Buffer? {
-    // A little more than asked for, as shaders read whole vectors.
-    guard length > 0, length <= Device.shared.maxBufferLength, let p = calloc(1, length + 64) else { return nil }
+    // More than asked for: shaders read whole vectors, and apps that start one thread too many write past the end, which a GPU forgives.
+    guard length > 0, length <= Device.shared.maxBufferLength, let p = calloc(1, length + 1024) else { return nil }
     Device.shared.count(length)
     return Buffer(p, length, options, heap: heap) { p, n in Foundation.free(p); Device.shared.count(-n) }
   }
@@ -214,7 +214,7 @@ final class Heap: NSObject, MTLHeap, @unchecked Sendable {
   }
   func makeBuffer(length: Int, options: MTLResourceOptions) -> (any MTLBuffer)? {
     take(length) {
-      guard let p = calloc(1, length + 64) else { return nil }
+      guard let p = calloc(1, length + 1024) else { return nil }
       return Buffer(p, length, options, heap: self) { [self] p, n in free(p); lock.withLock { used -= n } }
     }
   }

@@ -134,6 +134,12 @@ Each of these has a test in `tests/main.m`:
   buttons and `UISpringLoadedInteraction`. Looks and times are from memory of iOS. `UIActivityItemsConfiguration`,
   `UIScreenshotService` and `UIEventAttribution` exist, but nothing outside the app asks for them
 - Menus and taps for links, attachments and tagged text (`UITextItem`), and list separators that the app sets per row
+- `updateProperties`, alignment rectangles, baselines of an app's own views, `anchorWithOffset(to:)`, stack views that space from line to
+  line, layout transitions and decoration animations of an app's own collection layouts, pasteboards with several items, pictures behind
+  text fields. Kept only: `preferredElementSize` and `displayPreferences` of menus (every item is a full row), title adjustments of bar
+  buttons, pointer and orientation lock, restoration activities
+- The old `beginAnimations` and `commitAnimations`, with delegates, repeats and flips (page curls fade), and constraints with the
+  system spacing of 8 points
 - Undo: every window has an undo manager, typing is undoable, and Command-Z works. `UIDocument` opens, saves and reverts files and
   folders and saves changes by itself (after 5 seconds, a guess). There is no `UIManagedDocument`, and shaking does nothing
 - Keys: `UIPress.key`, key commands with modifiers, and the standard editing commands. The host sends them as `cmd+shift+z`
@@ -151,6 +157,13 @@ Each of these has a test in `tests/main.m`:
   Holding one or pulling it down opens its picture and its actions; those looks are from memory of iOS, and typing an answer uses an alert.
   The rest is compared with Apple's iOS 18. The first request for permission shows iOS's question; `SIM_NOTIFICATIONS=allow` or `deny` answers it unseen
 - `prompt` above a page's title, compared with Apple's iOS 18, and popover bubbles that apps draw with `UIPopoverBackgroundView`
+- Titles with subtitles in navigation bars, small and large. Their sizes are not measured against Apple's yet.
+- Switches between tabs that an app animates itself, also under a finger, with the same animators as pushes.
+- Traits that an app defines, in Swift with both compilers.
+- Menus and key commands ask the responders to validate them, and are gray where nobody handles them.
+- Text fields and text views tell their delegates about several ranges at once (iOS 26), and change attributed text by range.
+- Popovers that turn into sheets ask their delegate to set the sheet up, and text storages post their notes about edits.
+- Long presses after taps and with several fingers, `shouldReceive(_:)`, window notifications, the main action of table rows, and what lists hear about their menus.
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.
   The names for focus and state restoration exist so that apps
   build; nothing ever has focus, and no state is restored

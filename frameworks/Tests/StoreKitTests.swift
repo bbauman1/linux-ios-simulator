@@ -38,6 +38,10 @@ final class Shop: NSObject, SKProductsRequestDelegate, SKPaymentTransactionObser
     var groups: [String] = []; for await (group, statuses) in Product.SubscriptionInfo.Status.all { groups.append("\(group) \(statuses.count)") }; same(groups, ["G 1"], "all statuses")
     let app = try await AppTransaction.shared; same(app.unsafePayloadValue.environment, .xcode, "the app's own"); same(app.jwsRepresentation.split(separator: ".", omittingEmptySubsequences: false).count, 3, "signed form")
     var owned: [String] = []; for await item in Transaction.currentEntitlements { owned.append(item.unsafePayloadValue.productID) }; same(owned, ["club", "pro"], "entitlements")
+    let renewal = try await club.subscription!.status.first?.renewalInfo.unsafePayloadValue; check(renewal?.willAutoRenew == false && renewal?.renewalPrice == nil && renewal?.currency == nil, "no next price, because nothing renews outside a test session")
+    var one: [String] = []; for await item in Transaction.currentEntitlements(for: "club") { one.append(item.unsafePayloadValue.productID) }; same(one, ["club"], "one product's entitlements")
+    same(club.subscription?.pricingTerms.first?[offers: .introductory].count, 1, "introductory offers of a plan")
+    let mine = SKProductSubscriptionPeriod(); mine.setValue(3, forKey: "numberOfUnits"); mine.setValue(SKProduct.PeriodUnit.week.rawValue, forKey: "unit"); check(mine.numberOfUnits == 3 && mine.unit == .week && SKProduct().productIdentifier == "", "objects that an app makes itself")
     try await Task.sleep(for: .milliseconds(50)); _ = try await bought.beginRefundRequest(in: NSObject()); same(await updates.value, bought.id, "a refund is an update"); let proLeft = await pro.currentEntitlement; check(proLeft == nil, "refunded")
     do { _ = try await coin.purchase(options: [.quantity(0)]); check(false, "quantity 0") } catch { check(error is Product.PurchaseError, "quantity 0") }
     setenv("SIM_STOREKIT_PURCHASE", "cancel", 1)

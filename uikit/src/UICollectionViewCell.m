@@ -9,6 +9,8 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (NSString *)reuseIdentifier { return _simReuse; }
 - (void)setBackgroundColor:(UIColor *)c { [super setBackgroundColor:c]; if (self.simPinned) SIMVeil(self, YES); }
 - (void)prepareForReuse {}
+- (void)willTransitionFromLayout:(UICollectionViewLayout *)a toLayout:(UICollectionViewLayout *)b {}
+- (void)didTransitionFromLayout:(UICollectionViewLayout *)a toLayout:(UICollectionViewLayout *)b {}
 - (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)a {}
 - (UIView *)simFitted { return self; }
 - (UICollectionViewLayoutAttributes *)preferredLayoutAttributesFittingAttributes:(UICollectionViewLayoutAttributes *)a {

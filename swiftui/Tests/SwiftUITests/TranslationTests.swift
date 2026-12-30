@@ -50,7 +50,7 @@ import Testing
     @Test func marksStyleTheText() {
         let hello = text("bold.key"), name = text("Hi *\("Ann_b")*, `x` and ~~y~~")
         #expect(hello.string == "Hello %@!")
-        #expect(name.string == "Hi Ann_b, x and y" && name.runs.contains { $0.string == "Ann_b" && $0.font.isItalic } && name.runs.contains { $0.string == "y" && $0.strikethrough })
+        #expect(name.string == "Hi Ann_b, x and y" && name.runs.contains { $0.string == "Ann_b" && $0.font.isItalic } && name.runs.contains { $0.string == "y" && $0.strikethrough != nil })
         #expect(text("some_raw_key * 3").string == "some_raw_key * 3")
         #expect(text("See [the site](https://example.com).").runs.count == 3)
     }

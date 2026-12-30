@@ -22,6 +22,7 @@ struct tm_how {
 static float4 tm_look(const TMTexture *t, const TMSampler &s, float3 at, uint32_t slice, float lod, int3 offset);  // 3D where the texture is
 static float tm_look_compare(const TMTexture *t, const TMSampler &s, float2 at, uint32_t slice, float lod, int3 offset, float reference);
 static float4 tm_look_gather(const TMTexture *t, const TMSampler &s, float2 at, uint32_t slice, int3 offset, int component);
+static float4 tm_look_gather_compare(const TMTexture *t, const TMSampler &s, float2 at, uint32_t slice, int3 offset, float reference);
 static uint32_t tm_cube(float3 way, float2 &at);  // the face, and where on it
 // The level of detail, which needs the pixels beside this one. They run only where it matters: see tm_now.levels.
 inline float tm_detail(const TMTexture *t, const TMSampler &s, float3 at, const tm_how &h) {
@@ -190,6 +191,7 @@ template <class T, access A = access::sample> struct depth2d : tm_texture<T> {
   template <class... O> T sample(const sampler &s, float2 at, O... o) const { return B::look(s, {at.x, at.y, 0}, 0, {o...}).x; }
   template <class... O> T sample_compare(const sampler &s, float2 at, float reference, O... o) const { return B::compare(s, at, 0, reference, {o...}); }
   T4 gather(const sampler &s, float2 at, int2 offset = 0) const { return B::convert(tm_look_gather(this->t, s.v, at, 0, int3{offset.x, offset.y, 0}, 0)); }
+  T4 gather_compare(const sampler &s, float2 at, float reference, int2 offset = 0) const { return B::convert(tm_look_gather_compare(this->t, s.v, at, 0, int3{offset.x, offset.y, 0}, reference)); }
   T read(uint2 p, uint l = 0) const { return B::load(p.x, p.y, 0, 0, l).x; }
   T read(ushort2 p, ushort l = 0) const { return B::load(p.x, p.y, 0, 0, l).x; }
   uint get_width(uint l = 0) const { return B::width(l); }
@@ -197,6 +199,9 @@ template <class T, access A = access::sample> struct depth2d : tm_texture<T> {
 };
 template <class T, access A = access::sample> struct depth2d_array : tm_texture<T> {
   using B = tm_texture<T>;
+  using typename B::T4;
+  T4 gather(const sampler &s, float2 at, uint slice, int2 offset = 0) const { return B::convert(tm_look_gather(this->t, s.v, at, slice, int3{offset.x, offset.y, 0}, 0)); }
+  T4 gather_compare(const sampler &s, float2 at, uint slice, float reference, int2 offset = 0) const { return B::convert(tm_look_gather_compare(this->t, s.v, at, slice, int3{offset.x, offset.y, 0}, reference)); }
   template <class... O> T sample(const sampler &s, float2 at, uint slice, O... o) const { return B::look(s, {at.x, at.y, 0}, slice, {o...}).x; }
   template <class... O> T sample_compare(const sampler &s, float2 at, uint slice, float reference, O... o) const { return B::compare(s, at, slice, reference, {o...}); }
   T read(uint2 p, uint slice, uint l = 0) const { return B::load(p.x, p.y, 0, slice, l).x; }

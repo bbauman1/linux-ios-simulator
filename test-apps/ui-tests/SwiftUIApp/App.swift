@@ -2,6 +2,7 @@ import SwiftUI
 import UserNotifications
 
 @main struct DemoApp: App {
+    @MainActor static var isOnScreen = false  // for the unit tests
     @State private var tab = UserDefaults.standard.string(forKey: "tab") ?? "Items"
     var body: some Scene {
         WindowGroup {
@@ -10,6 +11,7 @@ import UserNotifications
                 FormView().tabItem { Label("Form", systemImage: "square.and.pencil") }.tag("Form")
                 MoreView().tabItem { Label("More", systemImage: "ellipsis") }.tag("More")
             }
+            .onAppear { Self.isOnScreen = true }
         }
     }
 }

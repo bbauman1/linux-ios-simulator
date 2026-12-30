@@ -24,6 +24,12 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p { return nil; }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a {}
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willEndForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a {}
+- (UIControlContentHorizontalAlignment)effectiveContentHorizontalAlignment {
+  UIControlContentHorizontalAlignment a = _contentHorizontalAlignment;
+  if (a < UIControlContentHorizontalAlignmentLeading) return a;
+  BOOL turned = self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft;
+  return (a == UIControlContentHorizontalAlignmentLeading) != turned ? UIControlContentHorizontalAlignmentLeft : UIControlContentHorizontalAlignmentRight;
+}
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) { _targets = [NSMutableArray new]; _enabled = YES; }
   return self;

@@ -8,6 +8,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)setOn:(BOOL)on animated:(BOOL)animated;
 @property(nullable, nonatomic, strong) UIColor *onTintColor, *thumbTintColor;
 @property(nullable, nonatomic, copy) NSString *title;
+/// Kept, but never shown, as on iOS 7 and later.
+@property(nullable, nonatomic, strong) UIImage *onImage, *offImage;
 @end
 /// A mark on a slider's track. Its position is from 0 to 1.
 @interface UISliderTick : NSObject <NSCopying>
@@ -50,10 +52,18 @@ typedef NS_ENUM(NSInteger, UISliderStyle) { UISliderStyleDefault, UISliderStyleT
 @property(nonatomic) double value, minimumValue, maximumValue, stepValue;
 @property(nonatomic, getter=isContinuous) BOOL continuous;
 @property(nonatomic) BOOL autorepeat, wraps;
+/// The pictures of the two sides.
+- (void)setIncrementImage:(nullable UIImage *)image forState:(UIControlState)state;
+- (nullable UIImage *)incrementImageForState:(UIControlState)state;
+- (void)setDecrementImage:(nullable UIImage *)image forState:(UIControlState)state;
+- (nullable UIImage *)decrementImageForState:(UIControlState)state;
 @end
 enum { UISegmentedControlNoSegment = -1 };
 @interface UISegmentedControl : UIControl
 - (instancetype)initWithItems:(nullable NSArray *)items;
+/// Moves what a segment shows.
+- (void)setContentOffset:(CGSize)offset forSegmentAtIndex:(NSUInteger)segment;
+- (CGSize)contentOffsetForSegmentAtIndex:(NSUInteger)segment;
 - (instancetype)initWithFrame:(CGRect)frame actions:(NSArray<UIAction *> *)actions;
 @property(nonatomic) NSInteger selectedSegmentIndex;
 @property(nonatomic, readonly) NSUInteger numberOfSegments;
@@ -93,6 +103,8 @@ typedef NS_ENUM(NSInteger, UIProgressViewStyle) { UIProgressViewStyleDefault, UI
 - (void)setProgress:(float)progress animated:(BOOL)animated;
 @property(nonatomic) UIProgressViewStyle progressViewStyle;
 @property(nullable, nonatomic, strong) UIColor *progressTintColor, *trackTintColor;
+/// Drawn in place of the colors, as wide as the part they stand for.
+@property(nullable, nonatomic, strong) UIImage *progressImage, *trackImage;
 @end
 typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorViewStyleMedium = 100, UIActivityIndicatorViewStyleLarge = 101,
   UIActivityIndicatorViewStyleWhiteLarge = 0, UIActivityIndicatorViewStyleWhite, UIActivityIndicatorViewStyleGray };  // the older ones

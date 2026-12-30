@@ -450,7 +450,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
             bevel(f, o, &m.sx[at], &m.sy[at], &m.rim[at], &m.cover[at], &m.ink[at]);
             if (lens) lens_bevel(f, curves, lens_depth, bevels, &m.sx[at], &m.sy[at], &m.tx[at], &m.ty[at], &m.dim[at]);
             if (lens) lens_pull(f, curves, bevels, &m.in_sx[at], &m.in_sy[at], &m.in_tx[at], &m.in_ty[at]);
-            if (keyboard && Y > p[0].cy) std::memset(&m.rim[at], 0, kRun);  // none along the edge of the screen
+            if (st.light == SR_GLASS_WITHOUT_LIGHT || (keyboard && Y > p[0].cy)) std::memset(&m.rim[at], 0, kRun);  // none along the edge of the screen
             for (int i = 0; i < kRun; i++) flat[(size_t)(x + i)] = (uint8_t)((f.d[i] >= (lens ? lens_depth : f.zone[i])) & (m.rim[at + (size_t)i] == 0));
         }
         const uint8_t *c = &m.cover[row], *ink = &m.ink[row];
@@ -467,7 +467,7 @@ void build_map(Map &m, const std::vector<GlassShape> &shapes, const GlassStyle &
     m.shade_rows.clear();
     m.inner.clear();
     m.inner_rows.clear();
-    if ((clear && !lens) || keyboard) return;
+    if ((clear && !lens) || keyboard || st.light == SR_GLASS_ONLY_LIGHT) return;
     const float big = largeness(size);
     const Shadow sh = lens ? Shadow{0.054f, 2.5f * px, 8.4f * px} : Shadow{mix(0.016f, st.dark ? 0.165f : 0.12f, big), mix(4, 18.5f, big) * px, mix(4, 8, big) * px};
     const float spread = 2.1f * sh.sigma;
@@ -901,6 +901,17 @@ SR_CLONES void darken(uint32_t *__restrict p, const uint8_t *__restrict by, int 
         p[i] = rb | g | (v & 0xff000000u);
     }
 }
+// Lights up what is in the glass already, as shade() does with the glass itself.
+SR_CLONES void light_up(uint32_t *__restrict p, const uint8_t *__restrict rim, const uint8_t *__restrict cover, float alpha, bool clear, int pixels) {
+    for (int i = 0; i < pixels; i++) {
+        const uint32_t v = p[i];
+        const float r = (float)(int)(v & 255) * (1 / 255.f), g = (float)(int)(v >> 8 & 255) * (1 / 255.f), b = (float)(int)(v >> 16 & 255) * (1 / 255.f), a = (float)(int)(v >> 24);
+        const float y = 0.2126f * r + 0.7152f * g + 0.0722f * b, light = (float)(int)rim[i] * (float)(int)cover[i] * (kRimMost / (255.f * 255.f)) * alpha;
+        const float l = light * (clear ? std::min(1 + 1.1f * y, 3 * (1 - y)) : 1.15f - 0.45f * y), vivid = clear ? 0.f : 1.7f, base = l * (1 - vivid * y);
+        const auto lit = [&](float c) { return (uint32_t)(int)(std::min((c + base + l * vivid * c) * 255, a) + 0.5f); };
+        p[i] = lit(r) | lit(g) << 8 | lit(b) << 16 | (v & 0xff000000u);
+    }
+}
 }  // namespace
 
 struct GlassCache::Data {
@@ -1216,6 +1227,39 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
     d.alpha = alpha;
     const Map &m = d.map;
 
+    if (style.light == SR_GLASS_ONLY_LIGHT) {
+        SkIRect area = m.box;
+        if (!area.intersect(clip)) return true;
+        SkBitmap aside;
+        const bool direct = canvas->isClipRect();
+        if (!direct) {
+            aside.allocPixels(SkImageInfo::Make(area.width(), area.height(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, info.refColorSpace()));
+            canvas->readPixels(aside.pixmap(), area.fLeft, area.fTop);
+        }
+        in_bands(area.height(), area.width(), [&](int first, int last) {
+            for (int y = area.fTop + first; y < area.fTop + last; y++) {
+                const int left = m.box.fLeft;
+                const Map::Row &r = m.rows[(size_t)(y - m.box.fTop)];
+                const size_t at = (size_t)m.line[(size_t)(y - m.box.fTop)] * (size_t)m.box.width();
+                auto *row = direct ? (uint32_t *)(pixels + (size_t)(y - origin.y()) * stride) + (left - origin.x()) : (uint32_t *)aside.getAddr32(0, y - area.fTop) + (left - area.fLeft);
+                const auto span = [&](int a, int b) {
+                    a = std::max(a, area.fLeft - left), b = std::min(b, area.fRight - left);
+                    if (a < b) light_up(row + a, &m.rim[at + (size_t)a], &m.cover[at + (size_t)a], alpha, style.kind == SR_GLASS_CLEAR, b - a);
+                };
+                span(r.first, std::min(r.flat_first, r.last));
+                span(std::max(r.flat_last, r.first), r.last);
+            }
+        });
+        if (!direct) {
+            aside.setImmutable();
+            canvas->save();
+            canvas->resetMatrix();
+            canvas->drawImage(aside.asImage(), (float)area.fLeft, (float)area.fTop);
+            canvas->restore();
+        }
+        return true;
+    }
+
     SkIRect part = m.box;
     Shade f{};
     bool still = false, keep = false;
@@ -1326,7 +1370,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
 
 // In the average colour of glass.
 SkColor4f plain_glass(const GlassStyle &s, float alpha) {
-    if (s.kind == SR_GLASS_LENS_BELOW) return {0, 0, 0, 0};
+    if (s.kind == SR_GLASS_LENS_BELOW || s.light == SR_GLASS_ONLY_LIGHT) return {0, 0, 0, 0};
     if (s.tint.fA > 0) return {s.tint.fR, s.tint.fG, s.tint.fB, s.tint.fA * 0.9f * alpha};
     float v = s.dark ? 0.15f : 0.97f;
     return {v, v, v, (s.kind == SR_GLASS_CLEAR || s.kind == SR_GLASS_LENS ? 0.12f : 0.6f) * alpha};

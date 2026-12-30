@@ -610,7 +610,10 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   if ((self = [super init])) { _presentedViewController = p; _presentingViewController = b; }
   return self;
 }
+- (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
+- (void)willTransitionToTraitCollection:(UITraitCollection *)t withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {}
 - (UIModalPresentationStyle)presentationStyle { return _presentedViewController.modalPresentationStyle; }
+- (UITraitOverrides *)traitOverrides { return self.presentedViewController.traitOverrides; }
 - (UIModalPresentationStyle)adaptivePresentationStyle { return [self adaptivePresentationStyleForTraitCollection:self.traitCollection]; }
 - (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)t { return UIModalPresentationNone; }
 - (UIView *)containerView { return _simPresentation.stage; }
@@ -758,6 +761,8 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   if (p.popover && [c.delegate respondsToSelector:@selector(prepareForPopoverPresentation:)]) [(id)c.delegate prepareForPopoverPresentation:(id)c];
   c.simPresentation = p;
   if (p.sheet != c) { p.sheet.simPresentation = p; p.sheet.presentingViewController = root; }
+  BOOL adapted = !alert && vc.modalPresentationStyle == UIModalPresentationPopover && !p.popover;
+  if (adapted && p.sheet && p.sheet != c && [c.delegate respondsToSelector:@selector(presentationController:prepareAdaptivePresentationController:)]) [c.delegate presentationController:c prepareAdaptivePresentationController:p.sheet];
   root.simPresentation = p;
   vc.simPresenter = root;
   UIViewAutoresizing fill = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
@@ -822,6 +827,8 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.25 : 0.4;
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:root to:vc animated:a duration:time];
   k.presentationStyle = p.style;
+  if (!alert && [c.delegate respondsToSelector:@selector(presentationController:willPresentWithAdaptiveStyle:transitionCoordinator:)])
+    [c.delegate presentationController:c willPresentWithAdaptiveStyle:adapted ? p.style : UIModalPresentationNone transitionCoordinator:a ? k : nil];
   [UIView performWithoutAnimation:^{
     [w addSubview:p.stage];
     vc.simInTransition = YES;

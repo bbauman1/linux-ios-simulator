@@ -11,6 +11,7 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 @optional
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g;
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)touch;
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gestureRecognizer shouldReceiveEvent:(UIEvent *)event NS_SWIFT_NAME(gestureRecognizer(_:shouldReceive:));
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other;
 /// Asked each time a gesture would begin: whether it waits until the other one has failed.
 - (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldRequireFailureOfGestureRecognizer:(UIGestureRecognizer *)other;
@@ -36,6 +37,10 @@ typedef NS_ENUM(NSInteger, UIGestureRecognizerState) {
 - (BOOL)shouldRequireFailureOfGestureRecognizer:(UIGestureRecognizer *)other;
 - (BOOL)shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)other;
 - (BOOL)canBePreventedByGestureRecognizer:(UIGestureRecognizer *)other;
+/// Asked before a touch of the event is given to the recognizer.
+- (BOOL)shouldReceiveEvent:(UIEvent *)event NS_SWIFT_NAME(shouldReceive(_:));
+/// The recognizer hears no more of this touch, and the touch stays with its view.
+- (void)ignoreTouch:(UITouch *)touch forEvent:(UIEvent *)event NS_SWIFT_NAME(ignore(_:for:));
 - (CGPoint)locationInView:(nullable UIView *)view;
 - (CGPoint)locationOfTouch:(NSUInteger)index inView:(nullable UIView *)view;
 // For subclasses.
@@ -74,6 +79,8 @@ typedef NS_OPTIONS(NSUInteger, UISwipeGestureRecognizerDirection) {
 @interface UILongPressGestureRecognizer : UIGestureRecognizer
 @property(nonatomic) NSTimeInterval minimumPressDuration;
 @property(nonatomic) CGFloat allowableMovement;
+/// Taps before the finger that stays, 0 unless set, and fingers, 1 unless set.
+@property(nonatomic) NSUInteger numberOfTapsRequired, numberOfTouchesRequired;
 @end
 /// Two fingers moving apart or together.
 @interface UIPinchGestureRecognizer : UIGestureRecognizer

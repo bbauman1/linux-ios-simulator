@@ -46,8 +46,13 @@ This is not a sandbox. The app can still read and write anything that you can.
 `simbuild test` builds the unit test targets and runs them, both XCTest and Swift Testing. `-t` chooses a target and `--filter`
 takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or if nothing matches.
 
-The app's code and the tests go into one program, so `@testable import` works, but the app itself is not started: there is no
-running `UIApplication`. `Bundle.main` shows the app's files, plus the tests' own. Each run starts with an empty home folder.
+The app's code and the tests go into one program, so `@testable import` works. `Bundle.main` shows the app's files, plus the tests'
+own. Each run starts with an empty home folder.
+
+As in Xcode, tests with a `TEST_HOST` run inside their app: it starts, and once it is on screen the tests run on its main thread. That
+needs a simulator, which `./tapsim test <project>` provides. An app that doesn't start is reported, and its tests then run without it.
+With `simbuild test` alone, all unit tests run without the app, so there is no running `UIApplication`.
+
 XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. Tests written in Objective-C are
 not run.
 
@@ -61,6 +66,13 @@ in the folder that the last line names, beside the attachments that the tests ad
 SwiftPM fetches packages and reads their manifests. Manifests are compiled as if on macOS, where Xcode runs them, because some
 refuse to work on Linux or describe other targets there. One that only compiles as Linux is read that way.
 
+Some packages come with a library that is already compiled (`.binaryTarget`, an `.xcframework`). simbuild converts the part for
+Intel simulators to Linux's format during the build, on your machine, if it is a static library written in C or Rust. The machine
+code stays the same. Functions of Apple's system that take other values than Linux's go through
+`runtime/compiled-libraries/support.c`; `same-on-linux.txt` lists those that are called directly. If the library calls a system
+function that is in neither, the app stops and says which. Still missing, with a warning that says why: dynamic libraries,
+libraries with Objective-C or Swift in them, C++ that needs Apple's standard library, networking, and ARM processors.
+
 ## CocoaPods
 
 Run `pod install`, then build the `.xcworkspace` as usual. CocoaPods works on Linux; it needs Ruby, git and rsync.
@@ -73,7 +85,7 @@ simbuild run App.xcworkspace
 
 Pods can be static libraries or frameworks (`use_frameworks!`). CocoaPods copies frameworks and resources into the app with
 scripts that need a Mac, so simbuild does that itself from the lists that belong to those scripts. Pods that come as
-`.xcframework` files cannot run on Linux. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
+`.xcframework` files are not converted yet. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
 Masonry works once our UIKit has the few names that it lacks.
 Swift that uses Objective-C pods, or the other way round, also needs a compiler with interop, see below.
 

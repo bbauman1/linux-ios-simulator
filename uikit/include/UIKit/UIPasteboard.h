@@ -27,8 +27,20 @@ UIKIT_EXTERN UIPasteboardOption const UIPasteboardOptionExpirationDate, UIPasteb
 - (void)setValue:(id)value forPasteboardType:(NSString *)pasteboardType;
 - (nullable NSData *)dataForPasteboardType:(NSString *)pasteboardType;
 - (nullable id)valueForPasteboardType:(NSString *)pasteboardType;
++ (void)removePasteboardWithName:(NSString *)pasteboardName NS_SWIFT_NAME(remove(withName:));
+- (void)addItems:(NSArray<NSDictionary<NSString *, id> *> *)items;
+@property(nullable, nonatomic, copy) NSArray<NSURL *> *URLs;
+@property(nullable, nonatomic, copy) NSArray<UIImage *> *images;
+@property(nullable, nonatomic, copy) NSArray<UIColor *> *colors;
+@property(nonatomic, readonly) NSArray<NSString *> *pasteboardTypes;
+/// By the items' numbers; nil for all of them.
+- (nullable NSArray<NSArray<NSString *> *> *)pasteboardTypesForItemSet:(nullable NSIndexSet *)itemSet NS_SWIFT_NAME(types(forItemSet:));
+- (BOOL)containsPasteboardTypes:(NSArray<NSString *> *)pasteboardTypes inItemSet:(nullable NSIndexSet *)itemSet NS_SWIFT_NAME(contains(pasteboardTypes:inItemSet:));
+- (nullable NSIndexSet *)itemSetWithPasteboardTypes:(NSArray<NSString *> *)pasteboardTypes NS_SWIFT_NAME(itemSet(withPasteboardTypes:));
+- (nullable NSArray *)valuesForPasteboardType:(NSString *)pasteboardType inItemSet:(nullable NSIndexSet *)itemSet NS_SWIFT_NAME(values(forPasteboardType:inItemSet:));
+- (nullable NSArray<NSData *> *)dataForPasteboardType:(NSString *)pasteboardType inItemSet:(nullable NSIndexSet *)itemSet NS_SWIFT_NAME(data(forPasteboardType:inItemSet:));
 @end
-UIKIT_EXTERN NSNotificationName const UIPasteboardChangedNotification;
+UIKIT_EXTERN NSNotificationName const UIPasteboardChangedNotification, UIPasteboardRemovedNotification;
 
 typedef NSString *UIApplicationOpenExternalURLOptionsKey NS_TYPED_ENUM;
 /// Opens the link only if an app claims it.
