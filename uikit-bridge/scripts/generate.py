@@ -69,7 +69,7 @@ LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Fl
             "UIImage": "init(imageLiteralResourceName name: String) { self.init(named: name)! }"}
 # Members written in Swift that apps override, so they must be in the class itself
 MEMBERS = {"UIResponder": "open var undoManager: UndoManager? { UIResponder._undoManager(of: self) }"}
-CODER = {"UIView", "UIViewController"}
+CODER = {"UIView", "UIViewController", "UICollectionViewLayout"}
 ACCESSIBILITY = ["UIResponder", "UIBarItem", "UIBarButtonItem"]
 
 STRUCTS = {"CGPoint": "2", "CGSize": "2", "CGVector": "2", "UIOffset": "2", "CGRect": "4", "UIEdgeInsets": "4", "NSDirectionalEdgeInsets": "4",
@@ -125,6 +125,7 @@ def returned(t, e):
     x = t.to(e)
     for plain in ("_object", "_objectOrNil", "_any"):
         if x == f"{plain}({e})": return f"_returned{plain}({e})"
+    if re.fullmatch(r"_opt\(.*\) \{ (v\d+) in _object\(\1\) \}", x): return re.sub(r"_object\((v\d+)\) \}$", r"_returned_object(\1)! }", x)
     return f"_returned({e})" if x in (f"{e}._o", f"{e}?._p") else x
 
 class World:
@@ -759,7 +760,7 @@ class Generator:
             s = self.sel("initWithCoder:")
             start = "super.init(coder: coder)" if name not in CODER else "super.init()"
             self.line(f"  public required init?(coder: NSCoder) {{ _begin(); {start}; if _end(), !_construct(self, {s}, {{ o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P, _P?) -> _P?).self)(o, _S[{s}]!, _ns(coder)) }}) {{ return nil }} }}")
-        if designated and chain and coder and name not in CODER and "init()" not in taken:
+        if designated and chain and coder and name not in CODER and "init()" not in taken and not any(signature(p) == "init()" for p in parent):
             a = ", ".join((f"{p.label}: " if p.label != '_' else '') + self.default(p) for p in primary.params)
             self.line(f"  public convenience init() {{ self.init({a}) }}")
         for d in others:

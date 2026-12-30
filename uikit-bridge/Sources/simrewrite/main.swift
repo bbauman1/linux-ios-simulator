@@ -375,6 +375,8 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
     override func visit(_ n: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+        // This mode of the run loop is UIKit's, and apps use it with SwiftUI alone
+        if n.declName.baseName.text == "tracking", n.base?.trimmedDescription == "RunLoop.Mode" || n.parent?.as(LabeledExprSyntax.self)?.label?.text == "in" { usesUIKitNames = true }
         guard let base = n.base else { return .visitChildren }
         let name = n.declName.baseName.text, text = base.trimmedDescription
         if text == "super", let s = supers.last, s.1 == name { edits.append((range(n.declName.baseName), s.2)) }

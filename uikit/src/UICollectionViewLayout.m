@@ -1,4 +1,5 @@
 #import "UICollectionViewPrivate.h"
+#import "SIMNib.h"
 
 NSString *const UICollectionElementKindSectionHeader = @"UICollectionElementKindSectionHeader";
 NSString *const UICollectionElementKindSectionFooter = @"UICollectionElementKindSectionFooter";
@@ -68,6 +69,13 @@ static void Add(NSMutableDictionary<NSString *, NSMutableArray<NSIndexPath *> *>
 @implementation UICollectionViewLayout { BOOL _ready; }
 + (Class)layoutAttributesClass { return [UICollectionViewLayoutAttributes class]; }
 - (instancetype)init { if ((self = [super init])) _simDecorations = [NSMutableDictionary new]; return self; }
+- (instancetype)initWithCoder:(NSCoder *)c {
+  SEL s = @selector(init);
+  self = ((id(*)(id, SEL))SIMSystemMethod(self, s))(self, s);
+  if (self) SIMNibDecode(c, self);
+  return self;
+}
+- (void)encodeWithCoder:(NSCoder *)c { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
 - (void)simAttach:(UICollectionView *)v { _collectionView = v; _ready = NO; }
 + (Class)invalidationContextClass { return [UICollectionViewLayoutInvalidationContext class]; }
 - (void)invalidateLayout {
