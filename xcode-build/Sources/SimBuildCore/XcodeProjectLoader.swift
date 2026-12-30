@@ -164,6 +164,16 @@ final class XcodeProjectLoader {
             }
         }
         pendingProducts = []
+        // Swift links the frameworks that it imports, also when the target only depends on them.
+        for target in graph.targets.values {
+            for dependency in target.dependencies where !dependency.link {
+                guard let framework = graph.targets[dependency.id], framework.kind == .framework else { continue }
+                let module = framework.settings.string("PRODUCT_MODULE_NAME")
+                if target.sources.contains(where: { $0.path.hasSuffix(".swift") && ImportReport.imports(module, (try? String(contentsOfFile: $0.path, encoding: .utf8)) ?? "") }) {
+                    target.addDependency(dependency.id, link: true)
+                }
+            }
+        }
     }
 
     // MARK: Targets
@@ -281,7 +291,9 @@ final class XcodeProjectLoader {
             }
         } else if let proxy = file.object(object.string("targetProxy")), let name = proxy.string("remoteInfo"),
                   let container = proxy.string("containerPortal"), let path = file.path(of: container) {
-            target.addDependency(Self.targetID(path, name), link: false)
+            // The name can be from before the target was renamed.
+            let now = files[standardize(path)]?.object(proxy.string("remoteGlobalIDString"))?.string("name")
+            target.addDependency(Self.targetID(path, now ?? name), link: false)
         }
     }
 

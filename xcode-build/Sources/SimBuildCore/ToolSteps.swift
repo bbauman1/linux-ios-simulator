@@ -135,7 +135,11 @@ public enum ToolSteps {
         guard process.terminationStatus == 0 else {
             throw SimBuildError("script failed with exit code \(process.terminationStatus)")
         }
-        for output in spec.outputs where !Files.exists(output) { throw SimBuildError("script did not produce \(output)") }
+        for output in spec.outputs where !Files.exists(output) {
+            // Xcode only minds when something needs the file. Projects list one that is never written, so that the script always runs.
+            if [.ignored, .resource].contains(fileRole(output)) { try touch(output); continue }
+            throw SimBuildError("script did not produce \(output)")
+        }
         try touch(stamp)
     }
 
