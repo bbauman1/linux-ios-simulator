@@ -206,6 +206,10 @@ public final class CGImage: Hashable, @unchecked Sendable {
     }
 
     public var bitsPerComponent: Int { 8 }
+    /// Always packed: images have 8 bits for each component, without a range beyond white.
+    public var pixelFormatInfo: CGImagePixelFormatInfo { .packed }
+    public var contentHeadroom: Float { 1 }
+    public var decode: UnsafePointer<CGFloat>? { nil }
     public var bitsPerPixel: Int { format.bytes * 8 }
     public var alphaInfo: CGImageAlphaInfo { format.alpha }
     public var bitmapInfo: CGBitmapInfo { format.info }

@@ -52,6 +52,8 @@ void so_pool_pop(void *pool);
 void *so_peer_class(const char *name, void *superclass);
 void so_peer_ready(void *cls);
 void so_add_method(void *cls, void *sel, void *imp, const char *types, const char *_Nullable protocol);
+typedef intptr_t (*so_extension)(void *context, void *object, intptr_t a, intptr_t b);
+void so_extend(void *cls, void *sel, so_extension f, void *context);
 void so_add_class_method(void *cls, void *sel, void *imp, const char *types);
 void so_add_protocol(void *cls, const char *name);
 bool so_is_peer(void *object);
