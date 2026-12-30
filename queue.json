@@ -83,6 +83,14 @@
    "title": "Vision, Apple Pay and Wallet, health records, 3D files and particles, and true constants",
    "body": "**New behaviour**\n- **Vision**: rectangles, documents, contours, text areas, horizon, saliency, foreground and person masks, registration, optical flow, tracking, trajectories and feature prints, in the `VN` classes and in the newer Swift API. It is classic image processing of our own. Requests that need Apple's trained models give no results and say so.\n- **PassKit**: a payment sheet with a made-up card, passes from `.pkpass` files, their view and library, and the buttons.\n- **HealthKit**: electrocardiograms, hearing tests, prescriptions, moods, questionnaires, documents, workout sessions and their live builder.\n- **SceneKit**: Collada files, particles, constraints, bones and morphing, animations of materials, lights and cameras.\n- **UserNotifications**: triggers by place.\n- **Intents**: the classes of an app's `.intentdefinition` files, which simbuild now generates.\n- **Sound**: the sequencer, audio units of an app's own, and what AudioKit needs.\n- **Natural Language**: an app's own word lists and vectors, and a simple mood score.\n- **CloudKit** zones by operation, **Photos** history since a change token, loading more properties of films, network connections with TLS as a server, reading and writing geometry with `NSCoder`.\n- True values for about 1,600 constants, and Apple's parents for about 170 classes and 180 protocols.\n\n**Fixes**\n- `scripts/get-objc-compiler.sh` had lost the line that reads `--only-compiler` in a merge, and stopped with \"unbound variable\".\n- Generated names that do nothing had hidden working ones, for example the identifiers of MusicKit's items.\n- A SceneKit constraint that looks for obstacles no longer runs into itself.\n\n**Limits**: `frameworks/README.md` lists what is missing in each module.\n\n**Tests**: 52 test programs on UIKit and the tests of the changed modules without UIKit pass, as do simbuild's 104.\n\n**Also**\n- Vision reads printed text with Tesseract, if it is installed.\n- simd: `abs`, `min` and `max` of vectors are second choice for the compiler, so that comparisons of plain numbers type-check quickly.\n- Names for ClassKitUI and SecureElementCredential; `CKQueryNotification.recordFields`.",
    "since": 1798668883.5366619
+  },
+  {
+   "pr": 1000043,
+   "branch": "metal/simd-shared",
+   "sha": "1037b9cb5f320e9e11a2a81693e9788ef973f9f3",
+   "title": "Long arithmetic compiles in apps that import Metal or simd",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\n`simd` had a plus, minus and scaling operator for each of its matrix types, and `import Metal`, `import CoreVideo` and others bring `simd` along. An expression such as `exp(-Float(x * x) / (2 * s * s))` in a closure then took 4 to 6 seconds to type-check, or was refused as too complex.\n\n- The matrix and quaternion types share one operator each, and five instead of 108 for the products of matrices and vectors, in `simd/Shared.swift`. The products of 3 x 3 and 4 x 4 matrices also keep direct versions, for speed in debug builds.\n- These operators, and `abs`, `min`, `max`, `sin`, `exp` and 43 other functions for vectors, are second choice for the compiler, so it tries plain numbers first.\n\nType-checking on one machine, before and now: `Float(sin(Double(k * 4410 + $0) * 441 * 2 * .pi / 44100) * 0.5)` refused after 5 s, now under 0.3 s; the slowest of ten formulas in SceneKit and AVFoundation 5 s, now 1.3 s.\n\nTests: `SimdTests` has the operators, all shapes of products and several such formulas.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
+   "since": 1798669262.3791926
   }
  ],
  "refused": {
@@ -93,8 +101,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798669252.1371915,
-  "beat": 1798669252.1371915
+  "since": 1798669263.8235102,
+  "beat": 1798669263.8235106
  },
  "limit": 8,
  "runs": [
@@ -384,7 +392,7 @@
   1000034,
   1000023
  ],
- "last": 1000042,
+ "last": 1000043,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
