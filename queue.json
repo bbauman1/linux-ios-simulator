@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 366,
-   "branch": "viewer/lazy-notes",
-   "sha": "3f939fab3f779948850b76666390e6a7a2177c5e",
-   "title": "Free closed long lists, and place rows and headers right after a jump",
-   "since": 1798628849.267211
-  },
-  {
    "pr": 359,
    "branch": "mapkit/room",
    "sha": "d96cf4fc0b6d3d6d83f7dd3ac94dc29c743a7852",
@@ -22,16 +15,9 @@
    "since": 1798629059.2089806
   }
  ],
- "refused": {},
- "test": {
-  "by": "4e217fae",
-  "prs": [
-   366,
-   359,
-   368
-  ],
-  "since": 1798629244.6765366,
-  "beat": 1798629428.972785
+ "refused": {
+  "366": "setup or the test apps fail on your branch together with main at c2d5cdc. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt renderer in 21 s\nBuilt frameworks in 90 s\nBuilt foundation in 156 s\nCould not build swiftui. The end of /tmp/hv/.sim/merge/.sim/logs/swiftui.log:\nwarning: save unknown driver flag -disable-implicit-concurrency-module-import as additional swift-frontend flag\nSwiftUI/Layout/LazyRows.swift:198:90: error: value of type 'ViewSpacing' has no member 'textLeading'\n196 |         }\n197 |         let old = plan.heights[line], assumed = (plan.spacings.first { $0 != nil } ?? nil) ?? ViewSpacing()\n198 |         let hasOtherSpace = layout.lineSpacing == nil && (assumed.isFlexibleGap, assumed.textLeading) != (spacing.isFlexibleGap, spacing.textLeading)\n    |                                                                                          `- error: value of type 'ViewSpacing' has no member 'textLeading'\n199 |         let isWider = size[cross] > plan.fullWidth + 0.001\n200 |         (plan.isKnown[line], plan.heights[line], plan.spacings[line]) = (true, size[axis], spacing)\n\nSwiftUI/Layout/LazyRows.swift:198:138: error: value of type 'ViewSpacing' has no member 'textLeading'\n196 |         }\n197 |         let old = plan.heights[line], assumed = (plan.spacings.first { $0 != nil } ?? nil) ?? ViewSpacing()\n198 |         let hasOtherSpace = layout.lineSpacing == nil && (assumed.isFlexibleGap, assumed.textLeading) != (spacing.isFlexibleGap, spacing.textLeading)\n    |                                                                                                                                          `- error: value of type 'ViewSpacing' has no member 'textLeading'\n199 |         let isWider = size[cross] > plan.fullWidth + 0.001\n200 |         (plan.isKnown[line], plan.heights[line], plan.spacings[line]) = (true, size[axis], spacing)"
  },
+ "test": null,
  "limit": null
 }
