@@ -50,7 +50,9 @@
    "branch": "ipad/ios27",
    "sha": "a37971ae77d8dd885293f1becdf8511cda989608",
    "title": "Match iOS 27 on an iPad in SwiftUI and UIKit",
-   "since": 1798658248.660612
+   "since": 1798658248.660612,
+   "ok": "a37971ae77d8dd885293f1becdf8511cda989608",
+   "on": "df01bd883753fd230b960462754c38df71db5fbf"
   },
   {
    "pr": 494,
@@ -75,7 +77,6 @@
  "test": {
   "by": "several machines",
   "prs": [
-   462,
    474,
    484,
    491,
@@ -84,23 +85,11 @@
    494,
    495
   ],
-  "since": 1798658254.1313264,
-  "beat": 1798658847.5076294
+  "since": 1798658273.9096882,
+  "beat": 1798658851.5473382
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "97b78f82",
-   "kind": "check",
-   "prs": [
-    462
-   ],
-   "shas": [
-    "a37971ae77d8dd885293f1becdf8511cda989608"
-   ],
-   "since": 1798658254.1313264,
-   "beat": 1798658804.4808917
-  },
   {
    "by": "b57469ff",
    "kind": "check",
