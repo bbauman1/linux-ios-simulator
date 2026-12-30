@@ -114,8 +114,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798671246.7979121,
-  "beat": 1798671246.7979124
+  "since": 1798671270.9175491,
+  "beat": 1798671270.9175491
  },
  "limit": 8,
  "runs": [
@@ -142,28 +142,6 @@
    ],
    "since": 1798670691.1843586,
    "beat": 1798671232.5568035
-  },
-  {
-   "by": "fac3c0cc",
-   "kind": "train",
-   "prs": [
-    1000045,
-    1000046,
-    1000043
-   ],
-   "shas": [
-    "e4d6f89527b0e37cda2d95eee3f27865bb5e2720",
-    "d9a24d599599d3ee45613939fa0e7a773f86c9b5",
-    "1037b9cb5f320e9e11a2a81693e9788ef973f9f3"
-   ],
-   "since": 1798670746.2290654,
-   "beat": 1798671183.472696,
-   "clashing": [
-    475,
-    1000036,
-    1000044,
-    1000047
-   ]
   },
   {
    "by": "6543faef",
@@ -244,7 +222,22 @@
    ]
   }
  ],
- "failed": [],
+ "failed": [
+  {
+   "prs": [
+    1000045,
+    1000046,
+    1000043
+   ],
+   "shas": [
+    "e4d6f89527b0e37cda2d95eee3f27865bb5e2720",
+    "d9a24d599599d3ee45613939fa0e7a773f86c9b5",
+    "1037b9cb5f320e9e11a2a81693e9788ef973f9f3"
+   ],
+   "onto": "1a9ccec216b02d53d3a75c3d59d5799911d40857",
+   "error": "UIKit no longer builds with the compiler for Objective-C, which apps with Objective-C code need.\n  frameworks/Sources/_MapData/Tile.swift:2:29: error: no such module 'zlib'\nCode that only stock Swift needs goes between #if !SIM_OBJC_RUNTIME and #endif. The whole output is in /home/claude/linux-ios-simulator/.sim/merge/.sim/objc/check/log"
+  }
+ ],
  "landed": [
   468,
   431,
