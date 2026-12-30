@@ -101,6 +101,14 @@
    "title": "SwiftUI: subtitles as measured on iOS 27.2, and Combine's Cancellable stays out",
    "body": "- Subtitles in navigation bars have the sizes and places measured on iOS 27.2, within 0.3 points. The title block grows with a view of the app's own.\n- SwiftUI no longer brings Combine's `Cancellable` along. Libraries such as Nuke have a protocol of that name, and use it in files that import SwiftUI without saying which one they mean. Files that use Combine's import Combine.\n\nTests: SubtitleTests.",
    "since": 1798671380.6277153
+  },
+  {
+   "pr": 1000055,
+   "branch": "metal/harbeth",
+   "sha": "7550d08b84330ea332ebd3b979c1a8536ea5cb66",
+   "title": "What Harbeth, an open source library of Metal filters, needs",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nWhat Harbeth, an open source library of Metal filters, needed to build unchanged. Most of it helps any app that uses Metal. Its demo app now runs: the filter, lab, video and camera pages draw. The type-checking of long arithmetic, which stopped it too, has its own pull request.\n\n- **Textures in caches for any class.** Apple's `MTLTexture` is a protocol of Objective-C and counts as a class type; a Swift protocol doesn't, so `func object<T: AnyObject>(\u2026) -> T` refused it. The rewriter writes such a function once more for the Metal protocol that its neighbors ask for.\n- **Tab bars from storyboards.** Xcode writes 1000 x 1000 as the size of a tab bar controller's bar, and pages that ask for its height while they load got that. Harbeth's lists were pushed off the screen. The controller now places its bar before its pages load.\n- `CGPathElement` is a C struct, so blocks and C functions can take it, and `CGPathApplierFunction` is a C function as Apple's is.\n- Command buffers, encoders and drawables may be handed to tasks in Swift 6.\n- `MPSImageConversion` converts between color spaces when it is made with a `CGColorConversionInfo`.\n- `metalc` runs as many compilers at once as there are cores. It started one for every function, hundreds for a large library.\n- With a stand-in camera (`SIM_CAMERA`), every file that handles pixel buffers is built as for a device. Before, half of a library could be built for a phone and the other half for a simulator, and pictures came out red. A page list that leaves out its camera page in simulators keeps it.\n- `AVCaptureVideoDataOutput` answers for its formats by their Objective-C name.\n- `UIScreen.potentialEDRHeadroom` in Swift, and media functions of C whose results may be left unused.\n\nTests: `metal-caches.swift` (new), `camera.swift`, `MetalLayersTests` (new), `NibTests`, `SettingsTests`, UIKit's own tests and `MetalColorConversionTests`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
+   "since": 1798671608.4150534
   }
  ],
  "refused": {
@@ -113,8 +121,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798671603.0251641,
-  "beat": 1798671603.0251641
+  "since": 1798671610.2160382,
+  "beat": 1798671610.2160382
  },
  "limit": 8,
  "runs": [
@@ -428,7 +436,7 @@
   1000040,
   1000045
  ],
- "last": 1000054,
+ "last": 1000055,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
