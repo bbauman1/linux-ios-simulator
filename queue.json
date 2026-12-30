@@ -59,7 +59,7 @@
   {
    "pr": 349,
    "branch": "telegram/blur-emitters",
-   "sha": "5c45506cf1d45068f18122ff848d411139784841",
+   "sha": "ccde955da7c37962d977a8e0d317d9707b46bf7a",
    "title": "Add variable blurs, emitter behaviors and iOS font names, and convert Display P3 pictures faster",
    "since": 1798623815.4352522
   },
