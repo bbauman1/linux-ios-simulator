@@ -55,6 +55,13 @@
    "sha": "e6f309203d91a49fa7301b77f3801a409eb4bff8",
    "title": "Every iOS framework has its names; widgets, CarPlay, NFC, migrations and Apple's true constants",
    "since": 1798640651.3815863
+  },
+  {
+   "pr": 427,
+   "branch": "swiftui/merge",
+   "sha": "87560afd904f992ef108d5ff571ec236c7006893",
+   "title": "Need less stack per nested view, and measured sliders, section margins and corners",
+   "since": 1798640932.8282835
   }
  ],
  "refused": {},
