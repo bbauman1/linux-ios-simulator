@@ -5978,10 +5978,14 @@ static void TestTurning(NSString *dir) {
   CHECK(!SIMHostTurn(side, NO));
   CHECK(w.bounds.size.width == 874 && t.view.bounds.size.width == 874 && t.told.width == 874);
   CHECK(((UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject).interfaceOrientation == UIInterfaceOrientationLandscapeRight && UIDevice.currentDevice.orientation == UIDeviceOrientationLandscapeLeft);
+  SIMHostAdvance(0.1);
+  CHECK([SIMHostStatusBar() isEqual:@"hidden"]);
   CHECK(t.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact && n.navigationBar.bounds.size.height < tall && w.safeAreaInsets.left == 62);
   CHECK(!SIMHostTurn(up, NO));
   // Back at the top, with the large title.
   CHECK(w.bounds.size.width == 402 && n.navigationBar.bounds.size.height == tall && turned == 2);
+  SIMHostAdvance(0.1);
+  CHECK([SIMHostStatusBar() isEqual:@"dark"]);
   // Sent away by the app: the device is held sideways, the screen stays.
   gTurns = UIInterfaceOrientationMaskPortrait;
   CHECK(SIMHostTurn(side, NO) != nil && w.bounds.size.width == 402 && UIDevice.currentDevice.orientation == UIDeviceOrientationLandscapeLeft);

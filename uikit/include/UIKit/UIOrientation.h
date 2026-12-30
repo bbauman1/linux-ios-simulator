@@ -1,5 +1,5 @@
 #pragma once
-// Orientation, status bar and key names. The simulator turns the device; no status bar is drawn.
+// Orientation, status bar and key names. The simulator turns the device.
 #import <UIKit/UIApplication.h>
 #import <UIKit/UIDevice.h>
 #import <UIKit/UIViewController.h>
