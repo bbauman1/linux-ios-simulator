@@ -1428,6 +1428,7 @@ static const CGFloat kToolbar = 44;
 
 @implementation UIToolbar {
   BOOL _simFloats;
+  UIImage *_backImage, *_shadowImage;
   NSMapTable<UIView *, SIMGlassView *> *_customGlass;  // behind the app's own views
   _UIBarBackground *_back; UIView *_line; NSArray<UIView *> *_views; NSArray<NSArray<UIView *> *> *_groups;
   NSMutableArray<SIMGlassView *> *_groupGlass;
@@ -1451,6 +1452,10 @@ static const CGFloat kToolbar = 44;
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44); }
 - (void)setBarTintColor:(UIColor *)c { _barTintColor = c; [self simBackground]; }
+- (void)setBackgroundImage:(UIImage *)i forToolbarPosition:(UIBarPosition)p barMetrics:(UIBarMetrics)m { if (m == UIBarMetricsDefault) { _backImage = i; [self simBackground]; } }
+- (UIImage *)backgroundImageForToolbarPosition:(UIBarPosition)p barMetrics:(UIBarMetrics)m { return m == UIBarMetricsDefault ? _backImage : nil; }
+- (void)setShadowImage:(UIImage *)i forToolbarPosition:(UIBarPosition)p { _shadowImage = i; [self simBackground]; }
+- (UIImage *)shadowImageForToolbarPosition:(UIBarPosition)p { return _shadowImage; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBackground]; }
 - (void)simAppearanceChanged { [self simReload]; [self simBackground]; }
 - (NSDictionary *)simButtonAttributes:(UIControlState)s done:(BOOL)done back:(BOOL)back {
@@ -1459,6 +1464,12 @@ static const CGFloat kToolbar = 44;
 }
 - (void)simBackground {
   UIBarAppearance *look = SIMBarLook(self, nil, YES);
+  if (!look && (_backImage || _shadowImage)) {  // the older way to say the same
+    look = [UIBarAppearance new];
+    if (_backImage) { [look configureWithTransparentBackground]; look.backgroundImage = _backImage.size.width > 0 ? _backImage : nil; look.shadowColor = UIColor.separatorColor; }
+    if (_shadowImage) { look.shadowColor = nil; look.shadowImage = _shadowImage.size.width > 0 ? _shadowImage : nil; }
+    look.backgroundColor = _barTintColor;
+  }
   SIMApplyBarLook(_back, _line, look, SR_MATERIAL_BAR, self.traitCollection);
   if (look) return;
   _back.backgroundColor = _barTintColor;

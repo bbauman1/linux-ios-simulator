@@ -78,6 +78,7 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   open var hasTorch: Bool { lens == .back }
   open var hasFlash: Bool { lens == .back }
   open var isTorchAvailable: Bool { lens == .back }
+  open var isFlashAvailable: Bool { hasFlash }
   open var torchMode = TorchMode.off, focusMode = FocusMode.locked, exposureMode = ExposureMode.locked, whiteBalanceMode = WhiteBalanceMode.locked, focusPointOfInterest = CGPoint.zero, exposurePointOfInterest = CGPoint.zero, videoZoomFactor: CGFloat = 1, isSubjectAreaChangeMonitoringEnabled = false
   open var isFocusPointOfInterestSupported: Bool { sees }
   open var isExposurePointOfInterestSupported: Bool { sees }
@@ -381,6 +382,14 @@ extension AVCapturePhotoCaptureDelegate {
 open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
   open var isHighResolutionCaptureEnabled = false
   open var supportedFlashModes: [AVCaptureDevice.FlashMode] { session?.camera?.hasFlash == true ? [.off, .on, .auto] : [.off].filter { _ in made != nil } }
+  /// The same as numbers, as Objective-C has it.
+  open var __supportedFlashModes: [NSNumber] { supportedFlashModes.map { NSNumber(value: $0.rawValue) } }
+  /// The settings to be ready for. Nothing needs time here.
+  open private(set) var preparedPhotoSettingsArray: [AVCapturePhotoSettings] = []
+  open func setPreparedPhotoSettingsArray(_ settings: [AVCapturePhotoSettings], completionHandler: (@Sendable (Bool, (any Error)?) -> Void)? = nil) {
+    preparedPhotoSettingsArray = settings
+    if let completionHandler { DispatchQueue.global().async { completionHandler(true, nil) } }
+  }
   open var availablePhotoCodecTypes: [AVVideoCodecType] { made == nil ? [] : [.hevc, .jpeg] }
   open func capturePhoto(with s: AVCapturePhotoSettings, delegate d: any AVCapturePhotoCaptureDelegate) { 
     if let session, session.isRunning, let made {
