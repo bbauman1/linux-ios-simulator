@@ -8,7 +8,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 import type { AddressInfo } from "node:net";
 import { type WebSocket, WebSocketServer } from "ws";
 import { InputError, perform } from "./actions.ts";
-import { encodeForViewer, packFrame, type Rect, union } from "./framebuffer.ts";
+import { type Change, encodeForViewer, packFrame, type Rect, union } from "./framebuffer.ts";
 import { LiveVideo } from "./live-video.ts";
 import type { LogLine, Simulator, State, Touch } from "./simulator.ts";
 
@@ -145,6 +145,8 @@ let nextViewer = 1;
 function connectViewer(sim: Simulator, client: WebSocket): void {
   const viewer = nextViewer++;
   const touches = new Map<number, Touch>();
+  /** What the viewer does not have yet. When that becomes too much, `changed` says where to send the screen as it is. */
+  let changes: Change[] = [];
   let changed: Rect | null = null;
   let encoding = false;
   const sent: { at: number; bytes: number }[] = []; // frames that the viewer has not drawn yet
@@ -166,17 +168,24 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
     client.send(data);
   };
 
+  /** Gives up on sending each change, and sends what the screen shows there by then. */
+  const flatten = () => {
+    for (const { moved, rects } of changes) for (const rect of [...moved, ...rects]) changed = union(changed, rect);
+    changes = [];
+  };
+
   // Changes add up while the viewer is behind, so a slow link skips frames
   // instead of falling further and further back.
   const pump = async () => {
-    if (encoding || !changed || client.readyState !== client.OPEN) return;
+    if (encoding || (!changed && !changes.length) || client.readyState !== client.OPEN) return;
     if (slow && canPlayVideo) return pumpVideo();
     if (sent.length >= FRAMES_IN_FLIGHT) return;
     encoding = true;
-    const rect = changed;
+    const next = changed ? [{ shift: 0, moved: [], rects: [changed], data: fb.crop(changed) }] : changes;
     changed = null;
+    changes = [];
     try {
-      sendFrame(await encodeForViewer(sim.framebuffer, rect));
+      sendFrame(await encodeForViewer(fb, next));
     } finally {
       encoding = false;
     }
@@ -185,7 +194,9 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
 
   const pumpVideo = () => {
     // The last exact frame may be large, so video waits until it has arrived.
-    if (sent.length >= 2 || !changed) return;
+    if (sent.length >= 2) return;
+    flatten();
+    if (!changed) return;
     if (!video?.image.fits) {
       video?.close();
       const bitsPerSecond = Math.round(Math.min(Math.max(speed * 8 * 0.6, 500_000), 6_000_000));
@@ -215,6 +226,7 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
     }
     // Scaling blurs the whole screen, not just what changed.
     changed = [0, 0, sim.framebuffer.width, sim.framebuffer.height];
+    changes = [];
     inexact = null;
     const wasSlow = slow;
     slow = false;
@@ -239,10 +251,14 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
 
   const fb = sim.framebuffer;
   let size = [fb.width, fb.height];
-  const onFrame = (rect: Rect) => {
+  const onFrame = (rect: Rect, change: Change) => {
     const resized = size[0] !== fb.width || size[1] !== fb.height;
     size = [fb.width, fb.height];
-    changed = resized ? [0, 0, fb.width, fb.height] : union(changed, rect);
+    if (resized) { changed = [0, 0, fb.width, fb.height]; changes = []; }
+    else {
+      changes.push(change);
+      if (changed || changes.reduce((sum, { data }) => sum + data.length, 0) > fb.pixels.length) flatten();
+    }
     if (resized) inexact = null;
     video?.update(rect);
     clearTimeout(still);

@@ -83,7 +83,7 @@ extension Color.Resolved {
 extension GraphicsContext {
     public var transform: CGAffineTransform {
         get { CGAffineTransform(a: matrix.a, b: matrix.b, c: matrix.c, d: matrix.d, tx: matrix.tx, ty: matrix.ty) }
-        set { matrix = Matrix(a: newValue.a, b: newValue.b, c: newValue.c, d: newValue.d, tx: newValue.tx, ty: newValue.ty) }
+        set { matrix = (newValue.a, newValue.b, newValue.c, newValue.d, newValue.tx, newValue.ty) }
     }
     public mutating func concatenate(_ matrix: CGAffineTransform) { transform = matrix.concatenating(transform) }
     /// Draws into a bitmap of the canvas' size, which then becomes one of its images.
@@ -97,7 +97,7 @@ extension GraphicsContext {
         try content(context)
         guard let pixels = PixelImage(context) else { return }
         var whole = self  // the bitmap has the transform already
-        whole.matrix = Matrix()
+        whole.matrix = (1, 0, 0, 1, 0, 0)
         whole.add(.image(.pixels(pixels, label: nil), ImageDrawing()), frame: CGRect(x: 0, y: 0, width: CGFloat(width) / scale, height: CGFloat(height) / scale))
     }
 }
