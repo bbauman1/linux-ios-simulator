@@ -313,7 +313,7 @@ final class Slow: @unchecked Sendable {
     port = UInt16(bigEndian: address.sin_port)
     Thread.detachNewThread { [gate] in
       let client = accept(listener, nil, nil); var request = [UInt8](repeating: 0, count: 4096); _ = read(client, &request, 4096)
-      func say(_ text: String) { let bytes = Array(text.utf8); _ = write(client, bytes, bytes.count) }
+      func say(_ text: String) { let bytes = Array(text.utf8); _ = send(client, bytes, bytes.count, Int32(MSG_NOSIGNAL)) }
       say("HTTP/1.1 200 OK\r\nConnection: close\r\n\r\none\ntv"); gate.wait(); say("å\nthree"); close(client); close(listener)
     }
   }
