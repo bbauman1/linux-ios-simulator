@@ -3,6 +3,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { freemem } from "node:os";
 import type { Rect } from "./framebuffer.ts";
 import { ReducedImage } from "./reduced.ts";
+import { type Sound, SoundTrack } from "./sound.ts";
 import type { Simulator, Touch } from "./simulator.ts";
 
 /** Longer still periods are cut, because agents think for a while between two actions. In ms, like all times here. */
@@ -19,6 +20,8 @@ export class Recorder {
   readonly #sim: Simulator;
   readonly #ffmpeg: ChildProcess;
   readonly #finished: Promise<void>;
+  readonly #file: string;
+  readonly #sound: SoundTrack;
   readonly #timer: NodeJS.Timeout;
   /** The video keeps the size it starts with. */
   readonly #size: [width: number, height: number];
@@ -37,10 +40,14 @@ export class Recorder {
   #now = performance.now();
   /** When the last picture was written, on the video's clock. */
   #shown = 0;
+  /** When the last sound ended, on the video's clock. The clock doesn't stop during a sound. */
+  #heard = 0;
   #touches = new Map<number, { x: number; y: number; since: number; until: number }>();
 
   constructor(sim: Simulator, file: string, touches: boolean) {
     this.#sim = sim;
+    this.#file = file;
+    this.#sound = new SoundTrack(`${file}.pcm`);
     this.#image = new ReducedImage(sim.framebuffer);
     this.#size = [this.#image.width, this.#image.height];
     this.#limit = Math.max(1, Math.floor(Math.min(MAX_WAITING, freemem() / 8) / (this.#size[0] * this.#size[1] * 4)));
@@ -64,7 +71,7 @@ export class Recorder {
     this.#finished.catch(() => {}); // reported by started() and stop()
 
     this.#ffmpeg.stdin!.write(matroskaHeader(this.#size));
-    sim.on("frame", this.#onFrame);
+    sim.on("frame", this.#onFrame).on("sound", this.#onSound);
     if (touches) sim.on("touch", this.#onTouch);
     this.#timer = setInterval(() => this.#tick(), 1000 / 60);
     this.#tick();
@@ -87,18 +94,24 @@ export class Recorder {
     await this.#writing;
     await this.#write();
     this.#ffmpeg.stdin!.end();
-    await this.#finished;
+    try {
+      await this.#finished;
+      await this.#sound.join(this.#file, this.#time / 1000);
+    } finally {
+      await this.#sound.close();
+    }
     return this.#time / 1000;
   }
 
   cancel(): void {
     this.#detach();
     this.#ffmpeg.kill("SIGKILL");
+    void this.#sound.close();
   }
 
   #detach(): void {
     clearInterval(this.#timer);
-    this.#sim.off("frame", this.#onFrame).off("touch", this.#onTouch);
+    this.#sim.off("frame", this.#onFrame).off("sound", this.#onSound).off("touch", this.#onTouch);
   }
 
   readonly #onFrame = (rect: Rect) => {
@@ -107,6 +120,14 @@ export class Recorder {
     this.#changed = true;
     this.#moved = performance.now();
     this.#tick();
+  };
+
+  readonly #onSound = (sound: Sound) => {
+    this.#advance();
+    if (this.#time > MAX_LENGTH) return;
+    const at = this.#time + sound.time - this.#now;
+    this.#sound.add(sound, at);
+    this.#heard = this.#time;
   };
 
   readonly #onTouch = ({ phase, touchId, x, y }: Touch) => {
@@ -119,7 +140,7 @@ export class Recorder {
 
   #advance(): void {
     const now = performance.now();
-    this.#time = Math.min(this.#time + now - this.#now, Math.max(this.#time, this.#shown + MAX_STILL));
+    this.#time = Math.min(this.#time + now - this.#now, Math.max(this.#time, Math.max(this.#shown, this.#heard) + MAX_STILL));
     this.#now = now;
     for (const [id, touch] of this.#touches) {
       if (touch.until > now) continue;

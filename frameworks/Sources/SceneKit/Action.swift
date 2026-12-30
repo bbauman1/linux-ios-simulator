@@ -1,3 +1,6 @@
+import Foundation
+internal import SimSound
+
 public enum SCNActionTimingMode: Int, Sendable { case linear, easeIn, easeOut, easeInEaseOut }
 public typealias SCNActionTimingFunction = (Float) -> Float
 
@@ -82,15 +85,54 @@ open class SCNAction: NSObject, NSCopying {
   public class func group(_ all: [SCNAction]) -> SCNAction { SCNAction(.group(all), all.map { $0.duration / Double(max($0.speed, 1e-9)) }.max() ?? 0) }
   public class func `repeat`(_ action: SCNAction, count: Int) -> SCNAction { SCNAction(.times(action, count), action.duration * Double(count)) }
   public class func repeatForever(_ action: SCNAction) -> SCNAction { SCNAction(.times(action, nil), .infinity) }
-  /// Sounds aren't played: this waits for no time.
-  public class func playAudio(_ source: SCNAudioSource, waitForCompletion wait: Bool) -> SCNAction { SCNAction(.now { _ in }, 0) }
+  public class func playAudio(_ source: SCNAudioSource, waitForCompletion wait: Bool) -> SCNAction {
+    let start = SCNAction(.now { $0.addAudioPlayer(SCNAudioPlayer(source: source)) }, 0)
+    return wait ? .group([start, .wait(duration: source.length / Double(max(source.rate, 0.05)))]) : start
+  }
   public class func javaScriptAction(withScript script: String, duration: TimeInterval) -> SCNAction { wait(duration: duration) }
 }
+/// It sounds the same from every place in the scene.
 open class SCNAudioSource: NSObject {
   open var volume: Float = 1, rate: Float = 1, loops = false, isPositional = true, shouldStream = false, reverbBlend: Float = 0
-  public init?(fileNamed name: String) { guard Bundle.main.path(forResource: name, ofType: nil) != nil else { return nil }; super.init() }
-  public init?(url: URL) { super.init() }
-  open func load() {}
+  let location: String
+  private(set) lazy var length = simsound_length(location)
+  private var ready: Sound?
+  public init?(fileNamed name: String) { guard let path = Bundle.main.path(forResource: name, ofType: nil) ?? (name.hasPrefix("/") && FileManager.default.fileExists(atPath: name) ? name : nil) else { return nil }; location = path; super.init() }
+  public init?(url: URL) { location = url.isFileURL ? url.path : url.absoluteString; super.init() }
+  open func load() { ready = Sound(location) }
+}
+/// A sound that goes on for as long as somebody keeps this, or to its end.
+final class Sound: @unchecked Sendable {
+  private let player: OpaquePointer
+  private final class End: @unchecked Sendable { var call: (() -> Void)? }
+  private let end = End()
+  init(_ location: String) { player = simsound_player_open(location); simsound_player_prepare(player, 0) }
+  deinit { simsound_player_close(player) }
+  func play(_ source: SCNAudioSource, _ done: @escaping () -> Void) {
+    end.call = done
+    simsound_player_on_end(player, { context in let end = Unmanaged<End>.fromOpaque(context!).takeUnretainedValue(); DispatchQueue.main.async { end.call?() } }, Unmanaged.passUnretained(end).toOpaque())
+    simsound_player_set_volume(player, source.volume, 0, 0)
+    simsound_player_play(player, 0, Double(source.rate), source.loops ? -1 : 0)
+  }
+}
+open class SCNAudioPlayer: NSObject {
+  public let audioSource: SCNAudioSource?
+  open var willStartPlayback: (() -> Void)?, didFinishPlayback: (() -> Void)?
+  private var sound: Sound?
+  public init(source: SCNAudioSource) { audioSource = source; super.init() }
+  func start(_ done: @escaping () -> Void) {
+    guard let audioSource else { return }
+    willStartPlayback?(); sound = Sound(audioSource.location)
+    sound!.play(audioSource) { [weak self] in self?.sound = nil; self?.didFinishPlayback?(); done() }
+  }
+  func stop() { sound = nil }
+}
+extension SCNNode {
+  public func addAudioPlayer(_ player: SCNAudioPlayer) {
+    audioPlayers.append(player); player.start { [weak self, weak player] in self?.audioPlayers.removeAll { $0 === player } }
+  }
+  public func removeAudioPlayer(_ player: SCNAudioPlayer) { if audioPlayers.contains(where: { $0 === player }) { player.stop(); audioPlayers.removeAll { $0 === player } } }
+  public func removeAllAudioPlayers() { for player in audioPlayers { player.stop() }; audioPlayers = [] }
 }
 
 /// An action on its way in one node.

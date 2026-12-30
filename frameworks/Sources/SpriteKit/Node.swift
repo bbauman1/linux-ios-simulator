@@ -272,14 +272,35 @@ open class SKCropNode: SKNode {
   override func blank() -> SKNode { let node = SKCropNode(); node.maskNode = maskNode?.copy() as? SKNode; return node }
 }
 
-/// A node for sound. There is no sound here, so it only keeps its settings.
+/// A node that is heard while its scene runs. Its place in the scene makes no difference yet.
 open class SKAudioNode: SKNode {
   open var autoplayLooped = true, isPositional = true
+  var sound: GameSound?
+  /// `asked`: an action has taken over from `autoplayLooped`. `held`: the scene stands still, and the sound with it.
+  var asked = false, held = false
+  private var timer: Timer?
   public override init() { super.init() }
   public required init?(coder: NSCoder) { super.init(coder: coder) }
-  public convenience init(fileNamed name: String) { self.init() }
-  public convenience init(url: URL) { self.init() }
-  override func blank() -> SKNode { SKAudioNode() }
+  public convenience init(fileNamed name: String) { self.init(); sound = GameSound.find(name).map(GameSound.init) }
+  public convenience init(url: URL) { self.init(); sound = GameSound(url) }
+  override func blank() -> SKNode { let node = SKAudioNode(); node.sound = sound?.copy(); (node.autoplayLooped, node.isPositional) = (autoplayLooped, isPositional); return node }
+  override func advance(_ time: Double) {
+    guard let sound else { return }
+    if held { held = false; sound.play(looped: autoplayLooped); watch() } else if autoplayLooped, !asked { asked = true; sound.play(looped: true); watch() }
+  }
+  private var runs: Bool {
+    guard let scene, let view = scene.view, !view.isPaused, view.window != nil else { return false }
+    return !sequence(first: self as SKNode, next: { $0.parent }).contains { $0.isPaused }
+  }
+  /// Nobody tells a node that its scene was paused or has gone, so it looks while it can be heard.
+  func watch() {
+    guard timer == nil else { return }
+    let new = Timer(timeInterval: 0.1, repeats: true) { [weak self] timer in
+      guard let self, let sound = self.sound, sound.isPlaying else { timer.invalidate(); self?.timer = nil; return }
+      if !self.runs { self.held = true; sound.pause(); timer.invalidate(); self.timer = nil }
+    }
+    timer = new; RunLoop.main.add(new, forMode: .common)
+  }
 }
 
 /// Another scene file inside this one.
