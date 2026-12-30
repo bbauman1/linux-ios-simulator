@@ -1,6 +1,7 @@
 import Foundation
 
 // Matrices and quaternions of Double. build.sh makes the ones of Float from this file, by replacing the word.
+// The types themselves are C's, in modules/simd/simd.h, so an app's own C headers can use them.
 
 public func simd_cross(_ a: simd_double3, _ b: simd_double3) -> simd_double3 {
   let x: Double = a.y * b.z - a.z * b.y, y: Double = a.z * b.x - a.x * b.z, z: Double = a.x * b.y - a.y * b.x
@@ -11,12 +12,9 @@ public func cross(_ a: simd_double3, _ b: simd_double3) -> simd_double3 { simd_c
 public func cross(_ a: simd_double2, _ b: simd_double2) -> simd_double3 { simd_cross(a, b) }
 
 /// 2 columns of 2
-public struct simd_double2x2: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
-  public var columns: (simd_double2, simd_double2)
-  public init() { columns = (.zero, .zero) }
-  public init(columns: (simd_double2, simd_double2)) { self.columns = columns }
-  public init(_ c0: simd_double2, _ c1: simd_double2) { columns = (c0, c1) }
-  public init(_ columns: [simd_double2]) { precondition(columns.count == 2); self.columns = (columns[0], columns[1]) }
+extension simd_double2x2: Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public init(_ c0: simd_double2, _ c1: simd_double2) { self.init(columns: (c0, c1)) }
+  public init(_ columns: [simd_double2]) { precondition(columns.count == 2); self.init(columns: (columns[0], columns[1])) }
   public init(rows: [simd_double2]) { precondition(rows.count == 2); self.init(simd_double2(rows[0].x, rows[1].x), simd_double2(rows[0].y, rows[1].y)) }
   public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
   public init(diagonal d: simd_double2) { self.init(simd_double2(d.x, 0), simd_double2(0, d.y)) }
@@ -78,12 +76,9 @@ public func simd_determinant(_ a: simd_double2x2) -> Double { a.determinant }
 public let matrix_identity_double2x2 = simd_double2x2(1)
 
 /// 2 columns of 3
-public struct simd_double2x3: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
-  public var columns: (simd_double3, simd_double3)
-  public init() { columns = (.zero, .zero) }
-  public init(columns: (simd_double3, simd_double3)) { self.columns = columns }
-  public init(_ c0: simd_double3, _ c1: simd_double3) { columns = (c0, c1) }
-  public init(_ columns: [simd_double3]) { precondition(columns.count == 2); self.columns = (columns[0], columns[1]) }
+extension simd_double2x3: Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public init(_ c0: simd_double3, _ c1: simd_double3) { self.init(columns: (c0, c1)) }
+  public init(_ columns: [simd_double3]) { precondition(columns.count == 2); self.init(columns: (columns[0], columns[1])) }
   public init(rows: [simd_double2]) { precondition(rows.count == 3); self.init(simd_double3(rows[0].x, rows[1].x, rows[2].x), simd_double3(rows[0].y, rows[1].y, rows[2].y)) }
   public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
   public init(diagonal d: simd_double2) { self.init(simd_double3(d.x, 0, 0), simd_double3(0, d.y, 0)) }
@@ -124,12 +119,9 @@ public func simd_mul(_ a: simd_double2x3, _ b: simd_double4x2) -> simd_double4x3
 public func simd_almost_equal_elements(_ a: simd_double2x3, _ b: simd_double2x3, _ tolerance: Double) -> Bool { (0..<2).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 2 columns of 4
-public struct simd_double2x4: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
-  public var columns: (simd_double4, simd_double4)
-  public init() { columns = (.zero, .zero) }
-  public init(columns: (simd_double4, simd_double4)) { self.columns = columns }
-  public init(_ c0: simd_double4, _ c1: simd_double4) { columns = (c0, c1) }
-  public init(_ columns: [simd_double4]) { precondition(columns.count == 2); self.columns = (columns[0], columns[1]) }
+extension simd_double2x4: Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public init(_ c0: simd_double4, _ c1: simd_double4) { self.init(columns: (c0, c1)) }
+  public init(_ columns: [simd_double4]) { precondition(columns.count == 2); self.init(columns: (columns[0], columns[1])) }
   public init(rows: [simd_double2]) { precondition(rows.count == 4); self.init(simd_double4(rows[0].x, rows[1].x, rows[2].x, rows[3].x), simd_double4(rows[0].y, rows[1].y, rows[2].y, rows[3].y)) }
   public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
   public init(diagonal d: simd_double2) { self.init(simd_double4(d.x, 0, 0, 0), simd_double4(0, d.y, 0, 0)) }
@@ -170,12 +162,9 @@ public func simd_mul(_ a: simd_double2x4, _ b: simd_double4x2) -> simd_double4x4
 public func simd_almost_equal_elements(_ a: simd_double2x4, _ b: simd_double2x4, _ tolerance: Double) -> Bool { (0..<2).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 3 columns of 2
-public struct simd_double3x2: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
-  public var columns: (simd_double2, simd_double2, simd_double2)
-  public init() { columns = (.zero, .zero, .zero) }
-  public init(columns: (simd_double2, simd_double2, simd_double2)) { self.columns = columns }
-  public init(_ c0: simd_double2, _ c1: simd_double2, _ c2: simd_double2) { columns = (c0, c1, c2) }
-  public init(_ columns: [simd_double2]) { precondition(columns.count == 3); self.columns = (columns[0], columns[1], columns[2]) }
+extension simd_double3x2: Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public init(_ c0: simd_double2, _ c1: simd_double2, _ c2: simd_double2) { self.init(columns: (c0, c1, c2)) }
+  public init(_ columns: [simd_double2]) { precondition(columns.count == 3); self.init(columns: (columns[0], columns[1], columns[2])) }
   public init(rows: [simd_double3]) { precondition(rows.count == 2); self.init(simd_double2(rows[0].x, rows[1].x), simd_double2(rows[0].y, rows[1].y), simd_double2(rows[0].z, rows[1].z)) }
   public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
   public init(diagonal d: simd_double2) { self.init(simd_double2(d.x, 0), simd_double2(0, d.y), simd_double2(0, 0)) }
@@ -216,12 +205,9 @@ public func simd_mul(_ a: simd_double3x2, _ b: simd_double4x3) -> simd_double4x2
 public func simd_almost_equal_elements(_ a: simd_double3x2, _ b: simd_double3x2, _ tolerance: Double) -> Bool { (0..<3).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 3 columns of 3
-public struct simd_double3x3: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
-  public var columns: (simd_double3, simd_double3, simd_double3)
-  public init() { columns = (.zero, .zero, .zero) }
-  public init(columns: (simd_double3, simd_double3, simd_double3)) { self.columns = columns }
-  public init(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) { columns = (c0, c1, c2) }
-  public init(_ columns: [simd_double3]) { precondition(columns.count == 3); self.columns = (columns[0], columns[1], columns[2]) }
+extension simd_double3x3: Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public init(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3) { self.init(columns: (c0, c1, c2)) }
+  public init(_ columns: [simd_double3]) { precondition(columns.count == 3); self.init(columns: (columns[0], columns[1], columns[2])) }
   public init(rows: [simd_double3]) { precondition(rows.count == 3); self.init(simd_double3(rows[0].x, rows[1].x, rows[2].x), simd_double3(rows[0].y, rows[1].y, rows[2].y), simd_double3(rows[0].z, rows[1].z, rows[2].z)) }
   public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
   public init(diagonal d: simd_double3) { self.init(simd_double3(d.x, 0, 0), simd_double3(0, d.y, 0), simd_double3(0, 0, d.z)) }
@@ -283,12 +269,9 @@ public func simd_determinant(_ a: simd_double3x3) -> Double { a.determinant }
 public let matrix_identity_double3x3 = simd_double3x3(1)
 
 /// 3 columns of 4
-public struct simd_double3x4: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
-  public var columns: (simd_double4, simd_double4, simd_double4)
-  public init() { columns = (.zero, .zero, .zero) }
-  public init(columns: (simd_double4, simd_double4, simd_double4)) { self.columns = columns }
-  public init(_ c0: simd_double4, _ c1: simd_double4, _ c2: simd_double4) { columns = (c0, c1, c2) }
-  public init(_ columns: [simd_double4]) { precondition(columns.count == 3); self.columns = (columns[0], columns[1], columns[2]) }
+extension simd_double3x4: Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public init(_ c0: simd_double4, _ c1: simd_double4, _ c2: simd_double4) { self.init(columns: (c0, c1, c2)) }
+  public init(_ columns: [simd_double4]) { precondition(columns.count == 3); self.init(columns: (columns[0], columns[1], columns[2])) }
   public init(rows: [simd_double3]) { precondition(rows.count == 4); self.init(simd_double4(rows[0].x, rows[1].x, rows[2].x, rows[3].x), simd_double4(rows[0].y, rows[1].y, rows[2].y, rows[3].y), simd_double4(rows[0].z, rows[1].z, rows[2].z, rows[3].z)) }
   public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
   public init(diagonal d: simd_double3) { self.init(simd_double4(d.x, 0, 0, 0), simd_double4(0, d.y, 0, 0), simd_double4(0, 0, d.z, 0)) }
@@ -329,12 +312,9 @@ public func simd_mul(_ a: simd_double3x4, _ b: simd_double4x3) -> simd_double4x4
 public func simd_almost_equal_elements(_ a: simd_double3x4, _ b: simd_double3x4, _ tolerance: Double) -> Bool { (0..<3).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 4 columns of 2
-public struct simd_double4x2: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
-  public var columns: (simd_double2, simd_double2, simd_double2, simd_double2)
-  public init() { columns = (.zero, .zero, .zero, .zero) }
-  public init(columns: (simd_double2, simd_double2, simd_double2, simd_double2)) { self.columns = columns }
-  public init(_ c0: simd_double2, _ c1: simd_double2, _ c2: simd_double2, _ c3: simd_double2) { columns = (c0, c1, c2, c3) }
-  public init(_ columns: [simd_double2]) { precondition(columns.count == 4); self.columns = (columns[0], columns[1], columns[2], columns[3]) }
+extension simd_double4x2: Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public init(_ c0: simd_double2, _ c1: simd_double2, _ c2: simd_double2, _ c3: simd_double2) { self.init(columns: (c0, c1, c2, c3)) }
+  public init(_ columns: [simd_double2]) { precondition(columns.count == 4); self.init(columns: (columns[0], columns[1], columns[2], columns[3])) }
   public init(rows: [simd_double4]) { precondition(rows.count == 2); self.init(simd_double2(rows[0].x, rows[1].x), simd_double2(rows[0].y, rows[1].y), simd_double2(rows[0].z, rows[1].z), simd_double2(rows[0].w, rows[1].w)) }
   public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
   public init(diagonal d: simd_double2) { self.init(simd_double2(d.x, 0), simd_double2(0, d.y), simd_double2(0, 0), simd_double2(0, 0)) }
@@ -375,12 +355,9 @@ public func simd_mul(_ a: simd_double4x2, _ b: simd_double4x4) -> simd_double4x2
 public func simd_almost_equal_elements(_ a: simd_double4x2, _ b: simd_double4x2, _ tolerance: Double) -> Bool { (0..<4).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 4 columns of 3
-public struct simd_double4x3: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
-  public var columns: (simd_double3, simd_double3, simd_double3, simd_double3)
-  public init() { columns = (.zero, .zero, .zero, .zero) }
-  public init(columns: (simd_double3, simd_double3, simd_double3, simd_double3)) { self.columns = columns }
-  public init(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ c3: simd_double3) { columns = (c0, c1, c2, c3) }
-  public init(_ columns: [simd_double3]) { precondition(columns.count == 4); self.columns = (columns[0], columns[1], columns[2], columns[3]) }
+extension simd_double4x3: Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public init(_ c0: simd_double3, _ c1: simd_double3, _ c2: simd_double3, _ c3: simd_double3) { self.init(columns: (c0, c1, c2, c3)) }
+  public init(_ columns: [simd_double3]) { precondition(columns.count == 4); self.init(columns: (columns[0], columns[1], columns[2], columns[3])) }
   public init(rows: [simd_double4]) { precondition(rows.count == 3); self.init(simd_double3(rows[0].x, rows[1].x, rows[2].x), simd_double3(rows[0].y, rows[1].y, rows[2].y), simd_double3(rows[0].z, rows[1].z, rows[2].z), simd_double3(rows[0].w, rows[1].w, rows[2].w)) }
   public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
   public init(diagonal d: simd_double3) { self.init(simd_double3(d.x, 0, 0), simd_double3(0, d.y, 0), simd_double3(0, 0, d.z), simd_double3(0, 0, 0)) }
@@ -421,12 +398,9 @@ public func simd_mul(_ a: simd_double4x3, _ b: simd_double4x4) -> simd_double4x3
 public func simd_almost_equal_elements(_ a: simd_double4x3, _ b: simd_double4x3, _ tolerance: Double) -> Bool { (0..<4).allSatisfy { simd_abs(a[$0] - b[$0]).max() <= tolerance } }
 
 /// 4 columns of 4
-public struct simd_double4x4: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
-  public var columns: (simd_double4, simd_double4, simd_double4, simd_double4)
-  public init() { columns = (.zero, .zero, .zero, .zero) }
-  public init(columns: (simd_double4, simd_double4, simd_double4, simd_double4)) { self.columns = columns }
-  public init(_ c0: simd_double4, _ c1: simd_double4, _ c2: simd_double4, _ c3: simd_double4) { columns = (c0, c1, c2, c3) }
-  public init(_ columns: [simd_double4]) { precondition(columns.count == 4); self.columns = (columns[0], columns[1], columns[2], columns[3]) }
+extension simd_double4x4: Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public init(_ c0: simd_double4, _ c1: simd_double4, _ c2: simd_double4, _ c3: simd_double4) { self.init(columns: (c0, c1, c2, c3)) }
+  public init(_ columns: [simd_double4]) { precondition(columns.count == 4); self.init(columns: (columns[0], columns[1], columns[2], columns[3])) }
   public init(rows: [simd_double4]) { precondition(rows.count == 4); self.init(simd_double4(rows[0].x, rows[1].x, rows[2].x, rows[3].x), simd_double4(rows[0].y, rows[1].y, rows[2].y, rows[3].y), simd_double4(rows[0].z, rows[1].z, rows[2].z, rows[3].z), simd_double4(rows[0].w, rows[1].w, rows[2].w, rows[3].w)) }
   public init(_ scalar: Double) { self.init(diagonal: .init(repeating: scalar)) }
   public init(diagonal d: simd_double4) { self.init(simd_double4(d.x, 0, 0, 0), simd_double4(0, d.y, 0, 0), simd_double4(0, 0, d.z, 0), simd_double4(0, 0, 0, d.w)) }
@@ -488,12 +462,13 @@ public func simd_determinant(_ a: simd_double4x4) -> Double { a.determinant }
 public let matrix_identity_double4x4 = simd_double4x4(1)
 
 /// A rotation in space when its length is 1. The vector is (ix, iy, iz, r).
-public struct simd_quatd: Equatable, Hashable, Sendable, Codable, CustomDebugStringConvertible {
-  public var vector: simd_double4
-  public init() { vector = .zero }
-  public init(vector: simd_double4) { self.vector = vector }
-  public init(ix: Double, iy: Double, iz: Double, r: Double) { vector = .init(ix, iy, iz, r) }
-  public init(real: Double, imag: simd_double3) { vector = .init(imag, real) }
+extension simd_quatd: Equatable, Hashable, @unchecked Sendable, Codable, CustomDebugStringConvertible {
+  public static func == (a: Self, b: Self) -> Bool { a.vector == b.vector }
+  public func hash(into hasher: inout Hasher) { hasher.combine(vector) }
+  public init(from decoder: any Decoder) throws { self.init(vector: try decoder.singleValueContainer().decode(simd_double4.self)) }
+  public func encode(to encoder: any Encoder) throws { var box = encoder.singleValueContainer(); try box.encode(vector) }
+  public init(ix: Double, iy: Double, iz: Double, r: Double) { self.init(vector: .init(ix, iy, iz, r)) }
+  public init(real: Double, imag: simd_double3) { self.init(vector: .init(imag, real)) }
   public init(angle: Double, axis: simd_double3) { self.init(real: cos(angle / 2), imag: sin(angle / 2) * axis) }
   /// Turns `from` to `to`, two directions of length 1, by the shortest way.
   public init(from: simd_double3, to: simd_double3) {

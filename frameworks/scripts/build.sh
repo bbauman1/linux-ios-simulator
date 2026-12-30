@@ -74,7 +74,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  swift_module SwiftData Sources/SwiftData:Sources/SQLiteFile -swift-version 5 -suppress-warnings -plugin-path "$out/plugins") &
 # simd's Float half is its Double half with another word.
 mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/simd_quatf/g' Sources/simd/Double.swift > "$objects/simd/Float.swift"
-(swift_module simd Sources/simd:"$objects/simd" -swift-version 6; swift_module Spatial Sources/Spatial -swift-version 5; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
+(swift_module simd Sources/simd:"$objects/simd" -swift-version 6 -import-underlying-module; swift_module Spatial Sources/Spatial -swift-version 5; swift_module GameplayKit Sources/GameplayKit -swift-version 5) &
 if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh "$out" & fi
 (quickjs=$(scripts/quickjs.sh); clang -O2 -fPIC -Wall -fvisibility=hidden -I "$quickjs" -c Sources/CJavaScript/javascript.c -o "$objects/javascript.o"
  swift_module JavaScriptCore Sources/JavaScriptCore -swift-version 5 -Xcc -fmodule-map-file=Sources/CJavaScript/module.modulemap "$objects/javascript.o" "$quickjs/libquickjs.a" -Xlinker --exclude-libs=ALL -lm) &
@@ -93,8 +93,10 @@ for name in StoreKit BackgroundTasks LocalAuthentication; do swift_module "$name
 swift_module CoreServices Sources/CoreServices -swift-version 6 &
 swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
 [ "${SIMRENDER_DIR:-}" ] || swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
-swift_module Metal Sources/Metal -swift-version 5
-swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 &
+# Metal draws with the engine that Objective-C apps use too.
+clang++ -std=c++17 -O2 -fPIC -fblocks -ffast-math -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c ../objc-frameworks/src/MetalDraw.cpp -o "$objects/metal.o"
+swift_module Metal Sources/Metal -swift-version 5 -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" -lstdc++ -ldl -lm
+swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 -suppress-warnings &
 # Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
 if [ "${SIMRENDER_DIR:-}" ]; then
   (swift_module CoreGraphics Sources/CoreGraphics -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file=Sources/CPDF/module.modulemap -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
@@ -106,6 +108,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module CoreVideo Sources/CoreVideo -swift-version 6
+   swift_module ModelIO Sources/ModelIO -swift-version 5 -suppress-warnings
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module VideoToolbox Sources/VideoToolbox -swift-version 5
    swift_module EventKit Sources/EventKit -swift-version 5
@@ -120,6 +123,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$crypto/include" -
 swift_module Security Sources/Security -swift-version 5 -Xcc -fmodule-map-file=Sources/CSecurity/module.modulemap "$objects/security.o" \
   -Xlinker -Bsymbolic -Xlinker --exclude-libs -Xlinker ALL "$crypto/libCCryptoBoringSSL.a" -lstdc++ &
 for job in $(jobs -p); do wait "$job"; done
+[ ! -e "$objects/failed" ] || { echo "These modules did not build: $(tr '\n' ' ' < "$objects/failed")" >&2; exit 1; }
 # These need FoundationAdditions.
 swift_module UserNotifications Sources/UserNotifications -swift-version 6 &
 swift_module _LinkPresentationCore Sources/_LinkPresentationCore -swift-version 6 &
@@ -131,6 +135,7 @@ swift_module ActivityKit Sources/ActivityKit -swift-version 5 &
 swift_module HealthKit Sources/HealthKit -swift-version 5 &
 swift_module _MultipeerConnectivityCore Sources/_MultipeerConnectivityCore -swift-version 5 &
 for job in $(jobs -p); do wait "$job"; done
+[ ! -e "$objects/failed" ] || { echo "These modules did not build: $(tr '\n' ' ' < "$objects/failed")" >&2; exit 1; }
 swift_module AppIntents Sources/AppIntents -swift-version 5
 swift_module _PhotosCore Sources/_PhotosCore -swift-version 6
 swift_module PhotosUI Sources/PhotosUI -swift-version 6

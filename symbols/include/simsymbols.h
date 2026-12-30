@@ -32,7 +32,8 @@ typedef struct {
     double width, height;    // UIImage.size, before rounding to whole pixels
     double baseline;         // from the bottom edge up to the text baseline; UIImage.baselineOffsetFromBottom
     SimSymbolMatch match;
-    int32_t layer_count;     // 1, or 2 for names ending in .circle, .square, .rectangle and their .fill
+    int32_t layer_count;     // 2 for names ending in .circle, .square and so on (the shape is behind) and for names with a
+                             // badge (the badge is in front), otherwise 1
     struct {                 // private
         const void *glyph;
         double glyph_scale, glyph_x, glyph_y;
