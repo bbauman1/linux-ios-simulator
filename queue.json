@@ -20,6 +20,13 @@
    "sha": "e8f20c65a9adfc1bbc8d3e954f96f6e8ab718875",
    "title": "Draw system materials on several cores",
    "since": 1798606359.2833037
+  },
+  {
+   "pr": 255,
+   "branch": "uikit/core",
+   "sha": "accdf66d707292a5f94d2c5e06ced2f35ed5e581",
+   "title": "Phones on their side, title menus and menus of controls",
+   "since": 1798606575.6819527
   }
  ],
  "refused": {},
