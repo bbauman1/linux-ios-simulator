@@ -140,6 +140,12 @@ def at_odds():
     assert next_one() == [1]
     queue["runs"].append(run(1))
     assert next_one() != [1]
+    # 3 lets 1 go first, but only as long as that is the same version, waits, and is earlier in line.
+    queue.update(runs=[], behind=[[3, "3", 1, "1"]])
+    assert next_one() == [1, 2]
+    queue["waiting"].reverse(); assert next_one() == [3, 2, 1]
+    queue["waiting"].reverse(); queue["waiting"][0].update(sha="new", ok="new"); assert next_one() == [1, 2, 3]
+    queue["waiting"].pop(0); assert next_one() == [2, 3]
 
 def main(few):
     count = 14
