@@ -1,0 +1,26 @@
+import SwiftUI
+import UIKit
+
+// Apps draw a SwiftUI view into an image through a hosting view that is in no window
+struct Badge: View { var body: some View { Color.red.frame(width: 40, height: 40).overlay { Color.blue.frame(width: 10, height: 10) } } }
+@main struct Test {
+    @MainActor static func pixel(_ i: UIImage, _ x: Int, _ y: Int) -> [UInt8] {
+        let g = i.cgImage!, data = [UInt8](g.dataProvider!.data! as Data), at = Int(Double(y * g.height) / i.size.height) * g.bytesPerRow + Int(Double(x * g.width) / i.size.width) * 4
+        return Array(data[at..<at + 4])
+    }
+    @MainActor static func main() {
+        for way in ["hierarchy", "layer", "layer, measured", "layer, laid out"] {
+            let view = UIHostingController(rootView: Badge()).view!
+            view.backgroundColor = .clear
+            view.bounds = CGRect(x: 0, y: 0, width: 40, height: 40)
+            if way == "layer, measured" { view.bounds.size = view.intrinsicContentSize }
+            if way == "layer, laid out" { view.layoutIfNeeded() }
+            let image = UIGraphicsImageRenderer(size: view.bounds.size).image { c in
+                if way == "hierarchy" { view.drawHierarchy(in: view.bounds, afterScreenUpdates: true) } else { view.layer.render(in: c.cgContext) }
+            }
+            let edge = pixel(image, 3, 3), middle = pixel(image, 20, 20)
+            guard image.size == CGSize(width: 40, height: 40), edge[3] == 255, middle[3] == 255, edge[0] != middle[0], edge != middle else { print("\(way): \(image.size) \(edge) \(middle)"); exit(1) }
+        }
+        print("images: passed")
+    }
+}
