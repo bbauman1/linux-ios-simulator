@@ -66,27 +66,49 @@ final class RowNode<Element, Content: View>: EvaluatingNode {
     }
 }
 
-/// A layout that places its children line by line from the top, so that each line can be placed without the others.
+/// A layout that places its children line by line, so that each line can be placed without the others. In a vertical one
+/// the lines lie below each other, in a horizontal one they stand next to each other.
 @MainActor protocol LineLayout {
-    /// How many children a line has.
-    func columns(in width: CGFloat) -> Int
-    /// How wide it is when it may choose.
-    func idealWidth(_ items: [LayoutItem]) -> CGFloat
+    /// The direction in which one line follows the other.
+    var axis: Axis { get }
+    /// How many children a line has when it is offered this length across.
+    func columns(in offered: CGFloat?) -> Int
+    /// How long the lines are.
+    func length(_ items: [LayoutItem], offered: CGFloat?) -> CGFloat
     /// Nil for the default distance, which depends on the children.
     var lineSpacing: CGFloat? { get }
     /// The size of one line, and where its children are in it.
-    func line(_ items: [LayoutItem], in width: CGFloat) -> (size: CGSize, cells: [(origin: CGPoint, proposal: ProposedViewSize)])
+    func line(_ items: [LayoutItem], offered: CGFloat?, in length: CGFloat) -> (size: CGSize, cells: [(origin: CGPoint, proposal: ProposedViewSize)])
 }
 extension VStackLayout: LineLayout {
-    func columns(in width: CGFloat) -> Int { 1 }
+    var axis: Axis { .vertical }
+    func columns(in offered: CGFloat?) -> Int { 1 }
     /// That of the first ones, because the others may not be built.
-    func idealWidth(_ items: [LayoutItem]) -> CGFloat { items.prefix(20).reduce(0) { max($0, $1.size(.unspecified).width) } }
+    func length(_ items: [LayoutItem], offered: CGFloat?) -> CGFloat { offered ?? items.prefix(20).reduce(0) { max($0, $1.size(.unspecified).width) } }
     var lineSpacing: CGFloat? { spacing }
-    func line(_ items: [LayoutItem], in width: CGFloat) -> (size: CGSize, cells: [(origin: CGPoint, proposal: ProposedViewSize)]) {
-        let proposal = ProposedViewSize(width: width, height: nil), child = items[0].dimensions(proposal)
-        let line = ViewDimensions(width: width, height: child.height) { _ in nil }
-        return (CGSize(width: width, height: child.height), [(CGPoint(x: line[alignment] - child[alignment], y: 0), proposal)])
+    func line(_ items: [LayoutItem], offered: CGFloat?, in length: CGFloat) -> (size: CGSize, cells: [(origin: CGPoint, proposal: ProposedViewSize)]) {
+        let proposal = ProposedViewSize(width: length, height: nil), child = items[0].dimensions(proposal)
+        let line = ViewDimensions(width: length, height: child.height) { _ in nil }
+        return (CGSize(width: length, height: child.height), [(CGPoint(x: line[alignment] - child[alignment], y: 0), proposal)])
     }
+}
+extension HStackLayout: LineLayout {
+    var axis: Axis { .horizontal }
+    func columns(in offered: CGFloat?) -> Int { 1 }
+    /// It is as high as its children, also when it is offered more.
+    func length(_ items: [LayoutItem], offered: CGFloat?) -> CGFloat { items.prefix(20).reduce(0) { max($0, $1.size(.init(width: nil, height: offered)).height) } }
+    var lineSpacing: CGFloat? { spacing }
+    func line(_ items: [LayoutItem], offered: CGFloat?, in length: CGFloat) -> (size: CGSize, cells: [(origin: CGPoint, proposal: ProposedViewSize)]) {
+        let proposal = ProposedViewSize(width: nil, height: offered), child = items[0].dimensions(proposal)
+        let line = ViewDimensions(width: child.width, height: max(length, child.height)) { _ in nil }
+        return (CGSize(width: child.width, height: child.height), [(CGPoint(x: 0, y: line[alignment] - child[alignment]), proposal)])
+    }
+    /// Texts can only share a baseline when all of them are known.
+    var canBeLazy: Bool { [.top, .center, .bottom].contains(alignment) }
+}
+extension CGRect {
+    fileprivate func start(_ axis: Axis) -> CGFloat { axis == .vertical ? minY : minX }
+    fileprivate func end(_ axis: Axis) -> CGFloat { axis == .vertical ? maxY : maxX }
 }
 
 /// What a lazy container remembers while its content changes.
@@ -109,21 +131,24 @@ final class LazyLinesItem: LayoutItem {
     /// For offers of a height, which is shared between all rows.
     private lazy var complete = makeComplete()
     private let makeComplete: () -> LayoutItem
-    private var plans: [CGFloat: Plan] = [:]
+    private var plans: [CGFloat?: Plan] = [:]
     private lazy var indices = Dictionary(items.enumerated().map { ($1.id, $0) }, uniquingKeysWith: { a, _ in a })
     private lazy var keys = Dictionary(items.enumerated().compactMap { index, item in (item as? DeferredItem)?.key.map { ($0, index) } }, uniquingKeysWith: { a, _ in a })
 
-    /// Where the lines are at one width.
+    private var axis: Axis { layout.axis }
+    private var cross: Axis { axis == .vertical ? .horizontal : .vertical }
+
+    /// Where the lines are when they are offered one length. `width` is that length across, `heights` go along the axis.
     @MainActor private final class Plan {
-        let width: CGFloat, columns: Int
+        let width: CGFloat, offered: CGFloat?, columns: Int, axis: Axis
         var heights: [CGFloat] = [], isKnown: [Bool] = [], spacings: [ViewSpacing?] = [], tops: [CGFloat] = [], height: CGFloat = 0, fixed: [Int] = [], fullWidth: CGFloat
-        init(width: CGFloat, columns: Int) { (self.width, self.columns, fullWidth) = (width, columns, width) }
+        init(width: CGFloat, offered: CGFloat?, columns: Int, axis: Axis) { (self.width, self.offered, self.columns, self.axis, fullWidth) = (width, offered, columns, axis, width) }
         func arrange(_ spacing: CGFloat?) {
             tops.removeAll(keepingCapacity: true)
             let usual = spacing == nil ? spacings.first { $0 != nil } ?? nil : nil
             var y: CGFloat = 0
             for index in heights.indices {
-                if index > 0 { y += spacing ?? (spacings[index - 1] ?? usual ?? ViewSpacing()).distance(to: spacings[index] ?? usual ?? ViewSpacing(), along: .vertical) }
+                if index > 0 { y += spacing ?? (spacings[index - 1] ?? usual ?? ViewSpacing()).distance(to: spacings[index] ?? usual ?? ViewSpacing(), along: axis) }
                 tops.append(y)
                 y += heights[index]
             }
@@ -147,26 +172,33 @@ final class LazyLinesItem: LayoutItem {
     /// Returns whether the line is not as high as assumed.
     @discardableResult private func measure(_ line: Int, _ plan: Plan) -> Bool {
         guard !plan.isKnown[line] else { return false }
-        let row = Array(items[range(line, plan)]), size = layout.line(row, in: plan.width).size
+        let row = Array(items[range(line, plan)]), size = layout.line(row, offered: plan.offered, in: plan.fullWidth).size
         var spacing = ViewSpacing()
         if layout.lineSpacing == nil {
             let traits = row[0].traits
             (spacing.isFlexibleGap, spacing.textLeading) = (traits.isSpacer, traits.textLeading)
         }
         let old = plan.heights[line]
-        (plan.isKnown[line], plan.heights[line], plan.spacings[line]) = (true, size.height, spacing)
-        plan.fullWidth = max(plan.fullWidth, size.width)
-        memory.heights[row[0].id] = size.height
-        return abs(old - size.height) > 0.001
+        let isWider = size[cross] > plan.fullWidth + 0.001
+        (plan.isKnown[line], plan.heights[line], plan.spacings[line]) = (true, size[axis], spacing)
+        plan.fullWidth = max(plan.fullWidth, size[cross])
+        memory.heights[row[0].id] = size[axis]
+        return abs(old - size[axis]) > 0.001 || isWider
     }
-    private func plan(_ width: CGFloat) -> Plan {
-        if let known = plans[width] { return known }
-        let plan = Plan(width: width, columns: max(1, layout.columns(in: width)))
-        plans[width] = plan
+    private func plan(_ offered: CGFloat?) -> Plan {
+        if let known = plans[offered] { return known }
+        let plan = Plan(width: layout.length(items, offered: offered), offered: offered, columns: max(1, layout.columns(in: offered)), axis: axis)
+        let other = axis == .horizontal ? plans.values.first { $0.columns == plan.columns } : nil
+        plans[offered] = plan
         let count = (items.count + plan.columns - 1) / plan.columns
         plan.heights = Array(repeating: 0, count: count)
         plan.isKnown = Array(repeating: false, count: count)
         plan.spacings = Array(repeating: nil, count: count)
+        if let other {
+            // The same row, now with a height. Its size came from the other one.
+            (plan.heights, plan.spacings, plan.tops, plan.height, plan.fixed) = (other.heights, other.spacings, other.tops, other.height, other.fixed)
+            return plan
+        }
         var assumed = memory.estimate
         for line in 0..<count {
             if !isDeferred(line, plan) { plan.fixed.append(line); measure(line, plan) }
@@ -179,32 +211,29 @@ final class LazyLinesItem: LayoutItem {
         plan.arrange(layout.lineSpacing)
         return plan
     }
-    private lazy var idealWidth = layout.idealWidth(items)
-    /// The width of the lines.
-    private func lineWidth(_ proposal: ProposedViewSize) -> CGFloat? {
-        guard proposal.height == nil else { return nil }
-        return proposal.width ?? idealWidth
-    }
 
     override func computeSize(_ proposal: ProposedViewSize) -> CGSize {
-        guard let width = lineWidth(proposal) else { return complete.size(proposal) }
+        guard proposal[axis] == nil else { return complete.size(proposal) }
         LayoutItem.dependsOnRows = true
-        let plan = plan(width)
-        return CGSize(width: plan.fullWidth, height: plan.height)
+        let plan = plan(proposal[cross])
+        var size = CGSize.zero
+        (size[axis], size[cross]) = (plan.height, plan.fullWidth)
+        return size
     }
     override func explicitGuide(_ key: AlignmentKey, _ proposal: ProposedViewSize) -> CGFloat? {
-        lineWidth(proposal) == nil ? complete.explicitGuide(key, proposal) : nil
+        proposal[axis] == nil ? nil : complete.explicitGuide(key, proposal)
     }
 
     override func render(in rect: CGRect, _ proposal: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
-        guard let width = lineWidth(proposal) else { return complete.render(in: rect, proposal, context) }
-        let plan = plan(width), host = context.host, origin = context.origin + rect.origin
+        guard proposal[axis] == nil else { return complete.render(in: rect, proposal, context) }
+        let axis = axis, isVertical = axis == .vertical, plan = plan(proposal[cross]), host = context.host, corner = context.origin + rect.origin, origin = isVertical ? corner.y : corner.x
         let visible = context.viewport?.visible ?? context.container
         // The same distance at which `LazyCellItem` leaves rows out.
-        var low = visible.minY - visible.height / 2 - origin.y, high = visible.maxY + visible.height / 2 - origin.y
-        let first = plan.line(below: visible.minY - origin.y)
+        let margin = visible.size[axis] / 2
+        var low = visible.start(axis) - margin - origin, high = visible.end(axis) + margin - origin
+        let first = plan.line(below: visible.start(axis) - origin)
         var near = 0..<0, hasChanged = false, shift: CGFloat = 0
-        let isAtEnd = context.viewport.map { $0.axes.contains(.vertical) && $0.position.y > 0 && $0.position.y >= $0.limit.y - 0.5 } ?? false
+        let isAtEnd = context.viewport.map { $0.axes.contains(isVertical ? .vertical : .horizontal) && (isVertical ? $0.position.y > 0 && $0.position.y >= $0.limit.y - 0.5 : $0.position.x > 0 && $0.position.x >= $0.limit.x - 0.5) } ?? false
         // Lines that are higher or lower than assumed change which ones are near.
         while true {
             let start = plan.line(below: low)
@@ -233,12 +262,19 @@ final class LazyLinesItem: LayoutItem {
                 if hasChanged { plan.arrange(layout.lineSpacing) }
             }
         }
+        // A sideways row is asked for its size without a height, and drawn with the height that came out. Its length is the drawn one.
+        if !isVertical {
+            for other in plans.values where other !== plan && other.columns == plan.columns && abs(other.height - plan.height) > 0.001 {
+                (other.heights, other.spacings, other.tops, other.height) = (plan.heights, plan.spacings, plan.tops, plan.height)
+                hasChanged = true
+            }
+        }
         if hasChanged {
             // Everything around was placed for the assumed heights.
             LayoutItem.rowsVersion += 1
             host.measureAgain()
-            if abs(shift) > 0.01, let viewport = context.viewport, viewport.axes.contains(.vertical) {
-                viewport.move(CGPoint(x: viewport.position.x, y: viewport.position.y + shift))
+            if abs(shift) > 0.01, let viewport = context.viewport, viewport.axes.contains(isVertical ? .vertical : .horizontal) {
+                viewport.move(viewport.position + (isVertical ? CGPoint(x: 0, y: shift) : CGPoint(x: shift, y: 0)))
             }
         }
 
@@ -252,19 +288,20 @@ final class LazyLinesItem: LayoutItem {
         let report = context.reportChild
         context.reportChild = nil
         func place(_ cell: (origin: CGPoint, size: CGSize), _ line: Int) -> CGRect {
+            if !isVertical { return CGRect(origin: rect.origin + CGPoint(x: plan.tops[line] + cell.origin.x, y: cell.origin.y), size: cell.size) }
             let x = env.layoutDirection == .rightToLeft ? rect.width - cell.origin.x - cell.size.width : cell.origin.x
             return CGRect(origin: rect.origin + CGPoint(x: x, y: plan.tops[line] + cell.origin.y), size: cell.size)
         }
         if let report {
             for line in plan.heights.indices where !lines.contains(line) {
-                report(place((.zero, CGSize(width: plan.width, height: plan.heights[line])), line).offsetBy(dx: context.origin.x, dy: context.origin.y))
+                report(place((.zero, isVertical ? CGSize(width: plan.width, height: plan.heights[line]) : CGSize(width: plan.heights[line], height: plan.fullWidth)), line).offsetBy(dx: context.origin.x, dy: context.origin.y))
             }
         }
         var children: [(item: LayoutItem, frame: CGRect, proposal: ProposedViewSize, zIndex: Double)] = []
         for line in lines.sorted() {
             measure(line, plan)
             let row = Array(items[range(line, plan)])
-            for (item, cell) in zip(row, layout.line(row, in: plan.width).cells) {
+            for (item, cell) in zip(row, layout.line(row, offered: plan.offered, in: plan.fullWidth).cells) {
                 let frame = place((cell.origin, item.size(cell.proposal)), line)
                 report?(frame.offsetBy(dx: context.origin.x, dy: context.origin.y))
                 children.append((item, frame, cell.proposal, item.traits.zIndex))
@@ -285,16 +322,18 @@ final class LazyLinesItem: LayoutItem {
         return nodes
     }
     private func origin(of id: Int, in rect: CGRect, _ frame: CGRect) -> CGPoint? {
-        guard let index = indices[id], let plan = plans.values.first(where: { abs($0.fullWidth - rect.width) < 0.01 }) else { return nil }
-        return CGPoint(x: frame.minX, y: rect.minY + plan.tops[index / plan.columns])
+        guard let index = indices[id], let plan = plans.values.first(where: { abs($0.fullWidth - rect.size[cross]) < 0.01 }) else { return nil }
+        let start = rect.start(axis) + plan.tops[index / plan.columns]
+        return axis == .vertical ? CGPoint(x: frame.minX, y: start) : CGPoint(x: start, y: frame.minY)
     }
 
     /// Where the row with an id for `scrollTo` is, or is assumed to be. Ids inside of rows are only known once those are built.
     func place(of key: AnyHashable, in rect: CGRect, building: Bool) -> CGRect? {
-        guard let plan = plans.values.first(where: { abs($0.fullWidth - rect.width) < 0.01 }) else { return nil }
+        guard let plan = plans.values.first(where: { abs($0.fullWidth - rect.size[cross]) < 0.01 }) else { return nil }
         let index = keys[key] ?? (building ? items.firstIndex { ($0 as? DeferredItem).map { Self.has(key, $0) } ?? false } : nil)
         guard let index else { return nil }
         let line = index / plan.columns
+        if axis == .horizontal { return CGRect(x: rect.minX + plan.tops[line], y: rect.minY, width: plan.heights[line], height: rect.height) }
         return CGRect(x: rect.minX, y: rect.minY + plan.tops[line], width: rect.width, height: plan.heights[line])
     }
     private static func has(_ key: AnyHashable, _ item: LayoutItem) -> Bool {

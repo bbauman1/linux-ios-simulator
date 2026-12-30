@@ -65,6 +65,18 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
     let square = MKPolygon(coordinates: [.init(latitude: 41, longitude: 12), .init(latitude: 41, longitude: 13), .init(latitude: 42, longitude: 13), .init(latitude: 42, longitude: 12)])
     map.addOverlay(square, level: .aboveRoads); map.layoutIfNeeded(); check(map.renderer(for: square) is MKPolygonRenderer, "a renderer"); same(map.overlays(in: .aboveRoads).count, 1, "its level"); map.removeOverlay(square); same(map.overlays.count, 0, "removed")
     let line = MKGeodesicPolyline(coordinates: [.init(latitude: 40.6, longitude: -73.8), .init(latitude: 51.5, longitude: -0.5)], count: 2); check(MKMapPoint(x: line.boundingMapRect.midX, y: line.boundingMapRect.minY).coordinate.latitude > 52.5, "a flight goes north")
+    // What Apple's simulator reports for a map of this size
+    let plaza = CLLocationCoordinate2D(latitude: 37.788, longitude: -122.4075), sized = MKMapView(frame: CGRect(x: 0, y: 0, width: 393, height: 600)); window.addSubview(sized)
+    func like(_ what: String, _ latitude: Double, _ longitude: Double, _ distance: Double, _ width: Double, _ height: Double, line: Int = #line) {
+      let r = sized.region.span, rect = sized.visibleMapRect
+      for (is_, apple) in [(r.latitudeDelta, latitude), (r.longitudeDelta, longitude), (sized.camera.centerCoordinateDistance, distance), (rect.width, width), (rect.height, height)] { check(abs(is_ / apple - 1) < 0.001, "\(what): \(is_), not \(apple)", line: line) }
+    }
+    sized.setRegion(.init(center: plaza, latitudinalMeters: 1000, longitudinalMeters: 1000), animated: false); like("a kilometer", 0.013697, 0.011353, 2836.9, 8465, 12924)
+    sized.setCamera(.init(lookingAtCenter: plaza, fromDistance: 3000, pitch: 0, heading: 45), animated: false); like("turned", 0.016951, 0.021450, 3000, 15994, 15994)
+    sized.setCamera(.init(lookingAtCenter: plaza, fromDistance: 1500, pitch: 60, heading: 0), animated: false); like("tilted", 0.018461, 0.011201, 1500, 8352, 17419)
+    sized.setCamera(.init(lookingAtCenter: plaza, fromDistance: 100_000, pitch: 0, heading: 0), animated: false); like("far", 0.482837, 0.400184, 100_000, 298_399, 455_571)
+    sized.setVisibleMapRect(.world, animated: false); like("the world", 137.918037, 126.364839, 39_806_232.9, 94_224_453, 143_854_127)
+    sized.removeFromSuperview()
     let tiles = MKTileOverlay(urlTemplate: "https://example.com/{z}/{x}/{y}@{scale}x.png"); same(tiles.url(forTilePath: .init(x: 1, y: 2, z: 3, contentScaleFactor: 2)).absoluteString, "https://example.com/3/1/2@2x.png", "a tile's address")
 
     // GeoJSON
@@ -81,6 +93,20 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
       func color(_ a: Double, _ b: Double) -> [Int] { let p = snapshot.point(for: .init(latitude: a, longitude: b)); return pixel(snapshot.image, Int(p.x), Int(p.y)) }
       let sea = color(41.2, 11.2), land = color(43.0, 12.2); check(sea.count == 3 && sea[2] > sea[0] + 40, "the sea is blue: \(sea)"); check(land.count == 3 && land.allSatisfy { $0 > 215 }, "land is light: \(land)")
     }
+
+    // Pictures from above: a violet one for the whole world, and a picture of the south that is clear in its left half, with nothing closer
+    let folder = FileManager.default.temporaryDirectory.appendingPathComponent("tapsim-imagery-\(getpid())"); defer { try? FileManager.default.removeItem(at: folder) }
+    func put(_ path: String, _ color: UIColor, from x: CGFloat) {
+      let format = UIGraphicsImageRendererFormat(); format.scale = 1; format.opaque = x == 0
+      let data = UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256), format: format).pngData { _ in color.setFill(); UIRectFill(CGRect(x: x, y: 0, width: 256 - x, height: 256)) }, file = folder.appendingPathComponent(path)
+      try? FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true); try? data.write(to: file)
+    }
+    put("whole/0/0/0", UIColor(red: 0.6, green: 0, blue: 0.8, alpha: 1), from: 0); put("part/1/0/1", UIColor(red: 1, green: 0.6, blue: 0, alpha: 1), from: 128)
+    setenv("SIM_MAP_IMAGERY", "file://\(folder.path)/part/{z}/{x}/{y} | Part Company; file://\(folder.path)/whole/{z}/{x}/{y} | Whole Company", 1)
+    let above = MKMapSnapshotter.Options(); above.region = .init(center: .init(latitude: -30, longitude: -90), span: .init(latitudeDelta: 20, longitudeDelta: 20)); above.size = CGSize(width: 200, height: 200); above.scale = 1; above.preferredConfiguration = MKImageryMapConfiguration()
+    var seen: MKMapSnapshotter.Snapshot?; MKMapSnapshotter(options: above).start { s, _ in seen = s }
+    soon("a snapshot from above") { seen != nil }; let left = pixel(seen?.image, 50, 100), right = pixel(seen?.image, 150, 100)
+    check(left.count == 3 && abs(left[0] - 153) < 4 && left[1] < 4 && abs(left[2] - 204) < 4, "what lies below shows where a picture is clear: \(left)"); check(right.count == 3 && right[0] > 250 && abs(right[1] - 153) < 4 && right[2] < 4, "a picture: \(right)")
 
     // The device
     setenv("SIM_LOCATION", "41.9,12.5", 1); watcher.heard = []
