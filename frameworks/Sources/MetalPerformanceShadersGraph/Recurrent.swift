@@ -16,7 +16,8 @@ extension MPSGraph {
   private func less(_ h: MPSGraphTensor, _ m: MPSGraphTensor?) -> MPSGraphTensor { m.map { multiplication(h, $0, name: nil) } ?? h }
 
   private struct Inputs { var x: MPSGraphTensor, r: MPSGraphTensor, w: MPSGraphTensor? = nil, b: MPSGraphTensor? = nil, m: MPSGraphTensor? = nil, p: MPSGraphTensor? = nil, h: MPSGraphTensor? = nil, c: MPSGraphTensor? = nil, b2: MPSGraphTensor? = nil }
-  /// Runs a layer in one or two directions. `step` gets the input of one time step and the state, and gives the new state first.
+  /// Runs a layer in one or two directions. A layer that only runs backward gives its results in the order it makes them, the last time step first, as measured on Apple's simulator.
+  /// `step` gets the input of one time step and the state, and gives the new state first.
   private func layer(_ i: Inputs, gates: Int, reverse: Bool, both: Bool, outputs: [Bool], name: String?, _ step: (_ x: MPSGraphTensor, _ rT: MPSGraphTensor, _ i: Inputs, _ state: [MPSGraphTensor]) -> [MPSGraphTensor]) -> [MPSGraphTensor] {
     let s = i.x.fixed("a recurrent layer"), ways = both ? 2 : 1, hidden = i.r.fixed("a recurrent layer").last!; var all = [[MPSGraphTensor]]()
     for way in 0..<ways {
@@ -24,7 +25,7 @@ extension MPSGraph {
       let x = more(j.w.map { matrixMultiplication(primary: i.x, secondary: turned($0), name: nil) } ?? cut(i.x, -1, way, ways)!, j.b), rT = turned(j.r), empty = constant(0, shape: [s[1], hidden].map { NSNumber(value: $0) }, dataType: i.x.dataType)
       var state = [j.h ?? empty, j.c ?? empty], kept = [[MPSGraphTensor]](repeating: [], count: outputs.count), times = Array(0..<s[0]); if way == 1 || reverse && !both { times.reverse() }
       for t in times { let out = step(sliceTensor(x, starts: [NSNumber(value: t)], ends: [NSNumber(value: t + 1)], strides: [1], startMask: 0, endMask: 0, squeezeMask: 1, name: nil), rT, j, state); for k in out.indices { kept[k].append(out[k]) }; state = [out[0], out[1]] }
-      all.append(zip(kept, outputs).compactMap { k, on in on ? stack(times.first == 0 ? k : k.reversed(), axis: 0, name: both ? nil : name) : nil })
+      all.append(zip(kept, outputs).compactMap { k, on in on ? stack(way == 0 ? k : k.reversed(), axis: 0, name: both ? nil : name) : nil })
     }
     return both ? zip(all[0], all[1]).map { concatTensors([$0, $1], dimension: -1, name: name) } : all[0]
   }
@@ -32,7 +33,7 @@ extension MPSGraph {
   private func gradients(_ out: [MPSGraphTensor], _ d: MPSGraphTensor, _ future: [(Int, MPSGraphTensor?)], both: Bool, reverse: Bool, _ inputs: [MPSGraphTensor?]) -> [MPSGraphTensor] {
     var start = [out[0]: d]
     for (k, g) in future { if let g {
-      let n = out[k].fixed("a recurrent layer")[0], end = sliceTensor(out[k], dimension: 0, start: reverse && !both ? 0 : n - 1, length: 1, name: nil)
+      let n = out[k].fixed("a recurrent layer")[0], end = sliceTensor(out[k], dimension: 0, start: n - 1, length: 1, name: nil)
       let last = both ? concatTensors([cut(end, -1, 0, 2)!, cut(sliceTensor(out[k], dimension: 0, start: 0, length: 1, name: nil), -1, 1, 2)!], dimension: -1, name: nil) : end; start[last] = reshapeLike(g, last)
     } }
     let given = inputs.compactMap { $0 }, all = gradients(of: start, with: given); return given.map { all[$0]! }

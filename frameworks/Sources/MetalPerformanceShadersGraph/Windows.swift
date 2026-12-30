@@ -262,12 +262,12 @@ extension MPSGraph {
 
   // MARK: Windows as columns
 
-  /// [n, channels, places in the window, windows]
+  /// [n, channels * places in the window, windows], for both layouts
   private func columns(_ x: Value, _ d: MPSGraphImToColOpDescriptor, _ fill: Double) -> Value {
     let first = d.dataLayout != .NHWC, x = first ? x : x.transposed([0, 3, 1, 2]), s = x.shape, y = Slide(k: d.kernelHeight, stride: d.strideInY, dilation: d.dilationRateInY, before: d.paddingTop, after: d.paddingBottom), z = Slide(k: d.kernelWidth, stride: d.strideInX, dilation: d.dilationRateInX, before: d.paddingLeft, after: d.paddingRight)
-    let (h, w) = (y.over(s[2]).out, z.over(s[3]).out), to = [s[0], s[1], y.k * z.k, h * w]; if x.ghost { let g = Value(ghost: to, x.type); return first ? g : g.transposed([0, 3, 2, 1]) }
+    let (h, w) = (y.over(s[2]).out, z.over(s[3]).out), to = [s[0], s[1] * y.k * z.k, h * w]; if x.ghost { return Value(ghost: to, x.type) }
     var places = [Int](); for a in 0..<y.k { for b in 0..<z.k { for i in 0..<h { for j in 0..<w { let r = i * y.stride + a * y.dilation - y.before, c = j * z.stride + b * z.dilation - z.before; places.append(r >= 0 && r < s[2] && c >= 0 && c < s[3] ? r * s[3] + c : -1) } } } }
-    let v = x.picked(to, (0..<s[0] * s[1]).flatMap { m in places.map { $0 < 0 ? -1 : m * s[2] * s[3] + $0 } }, other: fill); return first ? v : v.transposed([0, 3, 2, 1])
+    return x.picked(to, (0..<s[0] * s[1]).flatMap { m in places.map { $0 < 0 ? -1 : m * s[2] * s[3] + $0 } }, other: fill)
   }
   open func imToCol(_ x: MPSGraphTensor, descriptor d: MPSGraphImToColOpDescriptor, name: String?) -> MPSGraphTensor { let d = d.copy() as! MPSGraphImToColOpDescriptor; return move("imToCol", x, [], name) { [unowned self] x, _, fill in columns(x, d, fill) } }
   open func colToIm(_ x: MPSGraphTensor, outputShape: [NSNumber], descriptor d: MPSGraphImToColOpDescriptor, name: String?) -> MPSGraphTensor {
@@ -379,8 +379,9 @@ extension MPSGraph {
     func reads(_ c: Value, _ h: Int, _ w: Int) -> [[(Int, Float)]] {
       let f = c.floats, (oh, ow) = (c.shape[1], c.shape[2])
       func along(_ g: Float, _ k: Int, _ out: Int, _ n: Int) -> [(Int, Float)] {
-        var x = g; if normal { x = corners ? (g + 1) / 2 * Float(n - 1) : ((g + 1) * Float(n) - 1) / 2 } else if !corners && !relative { x = g - 0.5 }
-        if relative { let own = corners ? (out > 1 ? Float(k) / Float(out - 1) * Float(n - 1) : 0) : (Float(k) + 0.5) / Float(out) * Float(n) - 0.5; x = own + (normal ? (corners ? g / 2 * Float(n - 1) : g / 2 * Float(n)) : g) }
+        // Relative places count from a grid whose ends are the ends of the coordinates.
+        let own = !relative ? 0 : (out > 1 ? Float(k) / Float(out - 1) : 0) * (normal ? 2 : Float(n - 1)) - (normal ? 1 : 0); var x = g + own
+        if normal { x = corners ? (x + 1) / 2 * Float(n - 1) : ((x + 1) * Float(n) - 1) / 2 }
         func to(_ i: Int) -> Int { inside(i, n, pad) ?? -1 }; if !x.isFinite { return [(-1, 1)] }; if !linear { return [(to(rounded(x, round)), Float(1))] }; let low = x.rounded(.down), t = x - low; return t == 0 ? [(to(Int(low)), Float(1))] : [(to(Int(low)), Float(1) - t), (to(Int(low) + 1), t)]
       }
       return (0..<c.count / 2).map { k in let a = along(f[k * 2], k % ow, ow, w), b = along(f[k * 2 + 1], k / ow % oh, oh, h); return b.flatMap { y in a.map { x in (y.0 < 0 || x.0 < 0 ? -1 : y.0 * w + x.0, y.1 * x.1) } } }

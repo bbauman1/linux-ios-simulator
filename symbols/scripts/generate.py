@@ -182,7 +182,7 @@ def recipe(text, weight):
             path = fitted(path, *map(float, value.split(",")))
             continue
         if key in ("over", "front"):
-            icon, _, place = value.partition("@")
+            icon, _, place = value.rpartition("@") if "@" in value else (value, "", "")
             # Solid icons get a solid second icon, unless it is marked "-".
             icon = icon[1:] if icon.startswith("-") else icon.replace("^", "!^", 1) if solid and "^" in icon else \
                 icon + "!" if solid else icon
@@ -192,7 +192,7 @@ def recipe(text, weight):
             path = own.layered(mark, path, sign=icon.startswith(("own:back_badge", "own:warning_badge"))) if key == "front" else own.union(path, mark)
             continue
         if key == "with":
-            icon, _, place = value.partition("@")
+            icon, _, place = value.rpartition("@") if "@" in value else (value, "", "")
             mark = placed(icon, place, weight)
             path = (own.subtract if solid else own.union)(path, mark)
             continue
@@ -293,6 +293,8 @@ VARIABLE = {
     "shower": (then(wide, height), 1), "speaker.3": (lambda b: b[2], 1), "speaker.wave.1": (lambda b: b[2], 1),
     "speaker.wave.2": (lambda b: b[2], 1), "speaker.wave.3": (lambda b: b[2], 1),
     "square.3.layers.3d": (lambda b: -height(b), 0), "square.stack.3d.up": (lambda b: -height(b), 0),
+    "square.3.stack.3d": (lambda b: -height(b), 0),
+    "square.stack.3d.down.dottedline": (lambda b: -50 * ((middle(b) > 0) + (middle(b) > 50)), 0),
     "square.stack.3d.down.right": (lambda b: -middle(b), 0),
     "square.stack.3d.forward.dottedline": (lambda b: -50 * ((middle(b) > 0) + (middle(b) > 50)), 0),
     "touchid": (lambda b: across(b) * (b[3] - b[1]) / 99, 0), "video.badge.waveform": (middle, 0), "wand.and.rays": (then(wide, middle), 1),
@@ -558,7 +560,7 @@ def main():
             extra = [i.lstrip("-").split("^")[0] for s in sources for i in re.findall(r"\|(?:with|over|front)=([^|@]+)", s)
                      if not i.isdigit()]
             extra += ["own:digits" for s in sources if re.search(r"\|with=\d", s)]
-            extra += [BADGES[b][0] for s in sources for b in re.findall(r"\|badge=([^|]+)", s)]
+            extra += [BADGES[b][0] for s in sources for b in re.findall(r"\|badge=([^|]+)", s) if BADGES[b][0]]
             seen = list(dict.fromkeys(source_of(s) for s in sources + extra))
             out.write(f"{name}\t{'stand-in' if stand_in else 'match'}\t{', '.join(s[1] for s in seen)}\t"
                       f"{'; '.join(dict.fromkeys(s[0] for s in seen))}\n")
