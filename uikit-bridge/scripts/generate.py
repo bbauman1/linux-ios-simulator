@@ -50,6 +50,7 @@ NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAct
 UISearchDisplayController UIPresentationController UISheetPresentationControllerDetent UIStoryboard UIStoryboardSegue UINib UITextPosition UITextRange _UICollectionViewDiffableDataSource _UITableViewDiffableDataSource""".split())
 # Default arguments that Apple's Swift interface has and Swift's importer doesn't add
 DEFAULTS = {"configurationWithIdentifier:previewProvider:actionProvider:": {"identifier": "nil", "previewProvider": "nil", "actionProvider": "nil"},
+            "menuWithTitle:subtitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
             "menuWithTitle:image:identifier:options:children:": {"title": '""', "image": "nil", "identifier": "nil", "options": "[]", "children": "[]"},
             "buttonWithType:primaryAction:": {"type": ".system"}, "decorationWithColor:size:": {"color": "nil", "size": ".medium"}, "decorationWithImage:color:size:": {"color": "nil", "size": ".medium"},
             "buttonWithConfiguration:primaryAction:": {"primaryAction": "nil"},

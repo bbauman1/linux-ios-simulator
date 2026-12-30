@@ -1,0 +1,45 @@
+// Names that large apps use, tried against the UIKit of build-uikit.sh. Run by apps.sh.
+import UIKit
+var bad = 0
+func check(_ ok: Bool, _ what: String) { if !ok { bad += 1; print("FAIL", what) } }
+class Pad: UIView, UIInputViewAudioFeedback {
+  var enableInputClicksWhenVisible: Bool { true }
+  override init(frame: CGRect) { super.init(frame: frame) }
+  required init?(coder: NSCoder) { super.init(coder: coder) }
+}
+class Accepts: UIView {
+  var got = 0
+  override var pasteConfiguration: UIPasteConfiguration? { get { UIPasteConfiguration(acceptableTypeIdentifiers: ["public.text"]) } set {} }
+}
+class Scene: NSObject, UIWindowSceneDelegate {
+  func preferredWindowingControlStyle(for scene: UIWindowScene) -> UIWindowScene.WindowingControlStyle { .minimal }
+}
+class Drops: NSObject, UIDropInteractionDelegate {
+  func dropInteraction(_ i: UIDropInteraction, canHandle s: UIDropSession) -> Bool { s.hasItemsConforming(toTypeIdentifiers: ["public.image"]) && s.canLoadObjects(ofClass: UIImage.self) }
+  func dropInteraction(_ i: UIDropInteraction, performDrop s: UIDropSession) { _ = s.loadObjects(ofClass: UIImage.self) { images in print(images.count) } }
+}
+final class Box { var n = 0 }
+let item = UIDragItem(itemProvider: NSItemProvider(object: "hi" as NSString))
+check(item.itemProvider.canLoadObject(ofClass: NSString.self), "provider")
+let m = UndoManager(), box = Box()
+m.registerUndo(withTarget: box) { $0.n = 5 }
+m.undo(); check(box.n == 5, "undo")
+let own = NSMutableArray(object: 1); m.registerUndo(withTarget: own) { $0.removeAllObjects() }; m.undo(); check(own.count == 0, "undo of an object")
+
+let f = UITextField(frame: .zero)
+check(f.typingAttributes == nil, "typing")
+f.supportsAdaptiveImageGlyph = false
+f.setAttributedMarkedText(NSAttributedString(string: "x"), selectedRange: NSRange(location: 1, length: 0))
+check(f.markedTextRange != nil, "marked"); _ = f.selectionAffinity
+check(f.textStyling(at: f.beginningOfDocument, in: .forward) != nil, "styling")
+let s = NSMutableAttributedString(string: "a\u{FFFC}"); s.fixAttributes(in: NSRange(location: 0, length: 2))
+let menu = UIMenu(title: "t", subtitle: "s", image: nil, identifier: nil, options: [], children: [])
+check(menu.subtitle == "s", "menu")
+let g = UITapGestureRecognizer(); g.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+let v = Pad(frame: .zero); v.accessibilityTraits = [.toggleButton, .button]; v.accessibilityExpandedStatus = .expanded
+check(v.accessibilityTraits.contains(.toggleButton), "trait")
+let n = UILocalNotification(); n.alertBody = "b"; n.fireDate = Date(); n.soundName = UILocalNotificationDefaultSoundName
+let slider = UISlider(); let c: UISlider.TrackConfiguration? = slider.trackConfiguration; check(c == nil, "track")
+let glyph = NSAdaptiveImageGlyph(imageContent: Data([1, 2])); check(glyph.contentIdentifier.count > 4, "glyph")
+let attrs: [NSAttributedString.Key: Any] = [.adaptiveImageGlyph: glyph]; check(attrs.count == 1, "key")
+print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
