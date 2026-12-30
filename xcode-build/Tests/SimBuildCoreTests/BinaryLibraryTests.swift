@@ -155,6 +155,9 @@ import Testing
             try write("module \(name) { header \"\(name).h\" }", headers + "/module.modulemap")
         }
         try write("{ \"compiledLibrarySupport\": \"\(support)\" }", "toolchain.json")
+        // Linked only on Macs, so it isn't built here
+        try write("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"MacOnly\", products: [.library(name: \"MacOnly\", targets: [\"MacOnly\"])], targets: [.target(name: \"MacOnly\")])\n", "Package/MacOnly/Package.swift")
+        try write("import Cocoa", "Package/MacOnly/Sources/MacOnly/Keys.swift")
         try write("import Direct\nimport Podded\nprint(Direct_number() + Podded_number())", "Package/main.swift")
         let settings = "SDKROOT = iphoneos; PRODUCT_NAME = \"$(TARGET_NAME)\"; SWIFT_VERSION = 5.0; IPHONEOS_DEPLOYMENT_TARGET = 17.0;"
         func list(_ id: String, _ more: String) -> String {
@@ -166,13 +169,15 @@ import Testing
         try write("""
         // !$*UTF8*$!
         {archiveVersion = 1; objectVersion = 56; rootObject = P; objects = {
-        P = {isa = PBXProject; buildConfigurationList = PL; mainGroup = G; targets = (T, V); };
+        P = {isa = PBXProject; buildConfigurationList = PL; mainGroup = G; targets = (T, V); packageReferences = (LP); };
         G = {isa = PBXGroup; children = (FM, FD); sourceTree = "<group>"; };
         FM = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = main.swift; sourceTree = "<group>"; };
         FD = {isa = PBXFileReference; lastKnownFileType = wrapper.xcframework; path = Direct.xcframework; sourceTree = "<group>"; };
         BM = {isa = PBXBuildFile; fileRef = FM; }; BD = {isa = PBXBuildFile; fileRef = FD; }; BE = {isa = PBXBuildFile; fileRef = FD; };
-        T = {isa = PBXNativeTarget; buildConfigurationList = TL; buildPhases = (TS, TF, TE); dependencies = (TD); name = App; productType = "com.apple.product-type.tool"; };
-        TS = {isa = PBXSourcesBuildPhase; files = (BM); }; TF = {isa = PBXFrameworksBuildPhase; files = (BD); };
+        LP = {isa = XCLocalSwiftPackageReference; relativePath = MacOnly; }; MP = {isa = XCSwiftPackageProductDependency; productName = MacOnly; };
+        BP = {isa = PBXBuildFile; platformFilters = (macos, ); productRef = MP; };
+        T = {isa = PBXNativeTarget; packageProductDependencies = (MP); buildConfigurationList = TL; buildPhases = (TS, TF, TE); dependencies = (TD); name = App; productType = "com.apple.product-type.tool"; };
+        TS = {isa = PBXSourcesBuildPhase; files = (BM); }; TF = {isa = PBXFrameworksBuildPhase; files = (BD, BP); };
         TE = {isa = PBXCopyFilesBuildPhase; dstPath = ""; dstSubfolderSpec = 10; files = (BE); name = "Embed Frameworks"; };
         TD = {isa = PBXTargetDependency; target = V; };
         V = {isa = PBXAggregateTarget; buildConfigurationList = VL; buildPhases = (VS); dependencies = (); name = Podded; };

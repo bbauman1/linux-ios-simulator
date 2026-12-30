@@ -249,7 +249,11 @@ final class XcodeProjectLoader {
             }
         }
 
-        for product in object.strings("packageProductDependencies") { addPackageProduct(product, to: target, in: file) }
+        // A product that is linked only for other platforms, such as macOS, isn't built for iOS either.
+        let linked = object.strings("buildPhases").compactMap { file.object($0) }.flatMap { $0.strings("files") }.compactMap { file.object($0) }
+        let wanted = Set(linked.filter(\.appliesToIOS).compactMap { $0.string("productRef") })
+        let elsewhere = Set(linked.compactMap { $0.string("productRef") }).subtracting(wanted)
+        for product in object.strings("packageProductDependencies") where !elsewhere.contains(product) { addPackageProduct(product, to: target, in: file) }
         for dependency in object.strings("dependencies") { addDependency(dependency, to: target, in: file) }
 
         var reachedSources = false

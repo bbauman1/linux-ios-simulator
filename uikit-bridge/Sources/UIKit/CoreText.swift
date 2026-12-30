@@ -30,6 +30,10 @@ extension UIFontDescriptor.FeatureKey {
     public static var selector: Self { typeIdentifier }
 }
 
+// A new CTFont goes where a UIFont is expected, as on iOS.
+@_disfavoredOverload public func CTFontCreateWithName(_ name: CFString, _ size: CGFloat, _ matrix: UnsafePointer<CGAffineTransform>?) -> UIFont { (CTFontCreateWithName(name, size, matrix) as CTFont)._uiFont }
+@_disfavoredOverload public func CTFontCreateWithFontDescriptor(_ descriptor: CTFontDescriptor, _ size: CGFloat, _ matrix: UnsafePointer<CGAffineTransform>?) -> UIFont { (CTFontCreateWithFontDescriptor(descriptor, size, matrix) as CTFont)._uiFont }
+@_disfavoredOverload public func CTFontCreateWithGraphicsFont(_ font: CGFont, _ size: CGFloat, _ matrix: UnsafePointer<CGAffineTransform>?, _ attributes: CTFontDescriptor?) -> UIFont { (CTFontCreateWithGraphicsFont(font, size, matrix, attributes) as CTFont)._uiFont }
 // A UIFont goes where a CTFont is expected, as on iOS.
 public func CTFontGetAscent(_ font: UIFont) -> CGFloat { CTFontGetAscent(font._ctFont) }
 public func CTFontGetDescent(_ font: UIFont) -> CGFloat { CTFontGetDescent(font._ctFont) }
