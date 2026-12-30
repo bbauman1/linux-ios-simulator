@@ -84,6 +84,7 @@ public final class Planner {
             if foreign.count == roots.count { diagnostics.error(message) } else { diagnostics.warn(message) }
         }
         let roots = roots.filter { !foreign.contains($0) }
+        plan.roots = roots
         let targets = try graph.closure(of: roots)
         usedTargets = Set(targets.flatMap { $0.dependencies.map(\.id) })
         for target in targets {

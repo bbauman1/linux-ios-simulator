@@ -191,7 +191,7 @@ struct PlanningOptions: ParsableArguments {
             }
             return try (found.launchTarget.map { [$0] } ?? found.buildTargets).map { try graph.target(named: $0).id }
         }
-        let applications = graph.allTargets.filter { $0.kind == .application }
+        let applications = graph.startingApps
         if applications.count == 1 { return [applications[0].id] }
         if applications.isEmpty {
             // For a package, everything in it except its dependencies.
@@ -270,7 +270,7 @@ struct Run: ParsableCommand {
 
     func run() throws {
         let (plan, folder, toolchain) = try options.build(quiet: true)
-        let apps = plan.products.filter { $0.kind == .application }
+        let apps = plan.startingApps
         guard apps.count == 1, let app = apps.first else {
             throw ValidationError(apps.isEmpty ? "there is no app to run" : "choose one app with --target")
         }
