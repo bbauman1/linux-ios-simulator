@@ -366,6 +366,29 @@ import Testing
         #expect(abs((value("wave", 0, 0.25) ?? 0) - 2) < 0.01)
         #expect(value("dots", 1, 1.1) == 1 && value("wave", 0, 1.1) == 8)
     }
+    /// As the package Inferno writes its transitions: the old view waits under the new one.
+    @Test func oneSidedShaderTransitions() {
+        struct Example: View {
+            let model: Model
+            static let dots = AnyTransition.asymmetric(insertion: .modifier(active: Dots(progress: 0), identity: Dots(progress: 1)), removal: .scale(scale: 1 + Double.ulpOfOne))
+            var body: some View {
+                VStack {
+                    if model.isOn { Color.red.frame(width: 10, height: 10).opacity(1).drawingGroup().transition(Self.dots) } else { Color.blue.frame(width: 10, height: 10).opacity(1).drawingGroup().transition(Self.dots) }
+                    Button("Toggle") {}
+                }
+            }
+        }
+        let model = Model(), player = Player(ViewHost(size: CGSize(width: 200, height: 200), rootView: Example(model: model)))
+        func values(_ time: Double) -> [Float] {
+            func all(_ node: RenderNode) -> [Float] { node.shaders.compactMap { if case .floats(let v) = $0.shader.values[1] { v[0] } else { nil } } + node.children.flatMap(all) }
+            return all(player.animator.frame(at: time))
+        }
+        #expect(values(0) == [1])
+        withAnimation(.linear(duration: 1)) { model.isOn = true }
+        player.commit(at: 0)
+        #expect(values(0.25) == [1, 0.25])
+        #expect(values(1.1) == [1])
+    }
     @Test func numbersRollDigitByDigit() {
         struct Content: View { let model: Model; var body: some View { Text(verbatim: String(Int(model.other))).contentTransition(.numericText(value: model.other)) } }
         let model = Model()
