@@ -71,9 +71,10 @@ def mapdata(): return [*cmap('_MapData'), cobject('mapdata', '_MapData/data.S', 
 def sameas(n):
     def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]
     return f
+def coremidi(): modules('CoreMIDITypes'); return []
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
-SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'simd': simd, 'Metal': metal,
+SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'simd': simd, 'Metal': metal,
            'SpriteKit': box2d, 'SceneKit': bullet, '_MapData': mapdata, 'System': system, 'CoreText': renderer, 'ImageIO': sameas('ImageIO'), 'CoreImage': sameas('CoreImage'), 'Accelerate': sameas('Accelerate'),
            'SwiftData': lambda: swift_files(f'{fw}/Sources/SQLiteFile')}
 def swift_files(d): return sorted(os.path.join(p, f) for p, _, fs in os.walk(d) for f in fs if f.endswith('.swift'))

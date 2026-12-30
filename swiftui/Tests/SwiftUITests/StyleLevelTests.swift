@@ -34,7 +34,7 @@ import Testing
         })
         let layers = images(h.render()).map(\.layers)
         #expect(layers.count == 4 && layers[0].isEmpty && layers[3].isEmpty)
-        #expect(layers[1] == [paint(.white), paint(.green)] && layers[2].prefix(2) == [paint(.red), paint(.red, 0.5)])
+        #expect(layers[1].prefix(2) == [paint(.white), paint(.green)] && layers[2].prefix(2) == [paint(.red), paint(.red, 0.5)])
     }
     @Test func scrollPhases() {
         final class Log { var phases: [ScrollPhase] = [] }

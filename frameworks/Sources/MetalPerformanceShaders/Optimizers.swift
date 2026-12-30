@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-// How weights follow their gradients. The formulas are the usual ones from the papers; what Apple does with its settings beyond that isn't documented.
+// How weights follow their gradients. The formulas are the usual ones from the papers, in the order that Apple's simulator showed (test-apps/metal-probe, section train-optimizers).
 
 public enum MPSNNRegularizationType: UInt, Sendable { case None = 0, L1, L2 }
 open class MPSNNOptimizerDescriptor: NSObject {
@@ -37,7 +37,7 @@ open class MPSNNOptimizer: MPSKernel {
   func step(_ b: any MTLCommandBuffer, _ gradient: Line, _ value: Line, _ memory: [Line?], _ to: Line) {
     let rule = rule, scale = gradientRescale, clip = applyGradientClipping, low = gradientClipMin, high = gradientClipMax, type = regularizationType, much = regularizationScale
     _simRun(b) { parallel(value.rows, value.columns * 8) { r in for c in 0..<value.columns {
-      var g = gradient[r, c] * scale; let v = value[r, c]; if clip { g = min(max(g, low), high) }
+      var g = gradient[r, c]; let v = value[r, c]; if clip { g = min(max(g, low), high) }; g *= scale
       if type == .L1 { g += v > 0 ? much : v < 0 ? -much : 0 } else if type == .L2 { g += much * v }
       var m: (Float, Float, Float) = (memory[0]?[r, c] ?? 0, memory[1]?[r, c] ?? 0, memory[2]?[r, c] ?? 0); to[r, c] = rule(g, v, &m); memory[0]?[r, c] = m.0; memory[1]?[r, c] = m.1; memory[2]?[r, c] = m.2
     } } }
@@ -61,8 +61,8 @@ public final class MPSNNOptimizerStochasticGradientDescent: MPSNNOptimizer {
   public var useNestrovMomentum: Bool { useNesterovMomentum }
   public init(device: any MTLDevice, momentumScale: Float, useNesterovMomentum: Bool, optimizerDescriptor: MPSNNOptimizerDescriptor) { self.momentumScale = momentumScale; self.useNesterovMomentum = useNesterovMomentum; super.init(device, optimizerDescriptor) }
   public convenience init(device: any MTLDevice, momentumScale: Float, useNestrovMomentum: Bool, optimizerDescriptor: MPSNNOptimizerDescriptor) { self.init(device: device, momentumScale: momentumScale, useNesterovMomentum: useNestrovMomentum, optimizerDescriptor: optimizerDescriptor) }
-  public convenience init(device: any MTLDevice, learningRate: Float) { self.init(device: device, momentumScale: 0, useNesterovMomentum: false, optimizerDescriptor: MPSNNOptimizerDescriptor(learningRate: learningRate, gradientRescale: 1, regularizationType: .None, regularizationScale: 0)) }
-  override var rule: Rule { let rate = learningRate, keep = momentumScale, ahead = useNesterovMomentum; return { g, v, m in m.0 = keep * m.0 + g; return v - rate * (ahead ? keep * m.0 + g : m.0) } }
+  public convenience init(device: any MTLDevice, learningRate: Float) { self.init(device: device, momentumScale: 0, useNesterovMomentum: false, optimizerDescriptor: MPSNNOptimizerDescriptor(learningRate: learningRate, gradientRescale: 1, applyGradientClipping: false, gradientClipMax: 1, gradientClipMin: -1, regularizationType: .None, regularizationScale: 0)) }
+  override var rule: Rule { let rate = learningRate, keep = momentumScale, ahead = useNesterovMomentum; return { g, v, m in if ahead { m.0 = keep * m.0 + g; return v - rate * (keep * m.0 + g) }; m.0 = keep * m.0 + rate * g; return v - m.0 } }
   public func encode(commandBuffer b: any MTLCommandBuffer, inputGradientVector g: MPSVector, inputValuesVector v: MPSVector, inputMomentumVector m: MPSVector?, resultValuesVector r: MPSVector) { step(b, Line(g), Line(v), [m.map { Line($0) }, nil, nil], Line(r)) }
   public func encode(commandBuffer b: any MTLCommandBuffer, inputGradientMatrix g: MPSMatrix, inputValuesMatrix v: MPSMatrix, inputMomentumMatrix m: MPSMatrix?, resultValuesMatrix r: MPSMatrix) { step(b, Line(g), Line(v), [m.map { Line($0) }, nil, nil], Line(r)) }
   public func encode(commandBuffer b: any MTLCommandBuffer, convolutionGradientState g: MPSCNNConvolutionGradientState, convolutionSourceState s: MPSCNNConvolutionWeightsAndBiasesState, inputMomentumVectors m: [MPSVector]?, resultState r: MPSCNNConvolutionWeightsAndBiasesState) { step(b, g, s, [m, nil, nil], r) }
