@@ -32,6 +32,11 @@ extension NSObject: Equatable, Hashable {
   public func hash(into hasher: inout Hasher) { hasher.combine(self.hash) }
 }
 
+// Objects can be passed to C functions with variable arguments, such as String(format: "%@", object).
+extension NSObject: CVarArg {
+  public var _cVarArgEncoding: [Int] { _encodeBitsAsWords(Unmanaged.passUnretained(self).autorelease().toOpaque()) }
+}
+
 // MARK: Autorelease pools
 
 @_silgen_name("objc_autoreleasePoolPush") private func poolPush() -> OpaquePointer?

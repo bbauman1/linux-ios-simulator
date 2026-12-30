@@ -3,6 +3,7 @@
 #pragma once
 #import <CoreGraphics/CoreGraphics.h>
 NS_ASSUME_NONNULL_BEGIN
+#pragma clang arc_cf_code_audited begin  // Swift gets the objects themselves, not Unmanaged ones
 
 typedef struct SIM_BRIDGED CGColorSpace *CGColorSpaceRef;
 typedef struct SIM_BRIDGED CGDataProvider *CGDataProviderRef;
@@ -137,4 +138,5 @@ CG_EXTERN CGGradientRef _Nullable CGGradientRetain(CGGradientRef _Nullable g);
 CG_EXTERN void CGGradientRelease(CGGradientRef _Nullable g);
 CG_EXTERN void CGContextDrawLinearGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint start, CGPoint end, CGGradientDrawingOptions options);
 CG_EXTERN void CGContextDrawRadialGradient(CGContextRef c, CGGradientRef _Nullable g, CGPoint c0, CGFloat r0, CGPoint c1, CGFloat r1, CGGradientDrawingOptions options);
+#pragma clang arc_cf_code_audited end
 NS_ASSUME_NONNULL_END

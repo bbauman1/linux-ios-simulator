@@ -8,6 +8,7 @@ cp -r "$root"/uikit/include/{UIKit,QuartzCore,CoreGraphics} "$inc/"
 cp "$root/uikit/include/SIMHost.h" "$inc/"
 python3 -I "$root/uikit-bridge/scripts/make-apinotes.py" "$root/uikit/include" "$inc"
 cp "$root/uikit-bridge/include/QuartzCore.apinotes" "$inc/"
+python3 -I "$here/uikit-names.py" "$inc"
 grep -q "^module UIKit" "$inc/module.modulemap" || cat "$root/uikit/include/module.modulemap" >> "$inc/module.modulemap"
 mapfile -t F < "$out/flags"
 build() { # module sources...
