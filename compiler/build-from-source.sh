@@ -48,14 +48,14 @@ gnustep)
   (cd "$GS/libs-base"; ./configure --prefix="$GNUSTEP_PREFIX" "${F[@]}" "CFLAGS=-g -O2 -I$GNUSTEP_PREFIX/include"; make -j"$(nproc)"; make install)
   ;;
 swift)
-  timeout "${TIME_LIMIT:-0}" "$here/build-swift-x86_64.sh" "$S" "$B" "$W/install" && exit
+  timeout "${TIME_LIMIT:-0}" bash "$here/build-swift-x86_64.sh" "$S" "$B" "$W/install" && exit
   status=$?; [ $status != 124 ] || status=75; exit $status
   ;;
 package)
   SWIFT_BUILD=$(ls -d "$S"/build/gnustep-x86_64/swift-linux-x86_64)
   export SWIFT_BUILD BOOTSTRAP=$B SOURCES=$W ESSENTIALS=$W/essentials
-  SWIFTC="$SWIFT_BUILD/bin/swiftc" ICU=$B/lib/swift MACROS=$B/lib/swift/host/plugins "$here/overlay/build-essentials.sh" "$S" "$ESSENTIALS"
-  "$here/package.sh" "$W/dist/sim-swift-x86_64.tar.xz"
+  SWIFTC="$SWIFT_BUILD/bin/swiftc" ICU=$B/lib/swift MACROS=$B/lib/swift/host/plugins bash "$here/overlay/build-essentials.sh" "$S" "$ESSENTIALS"
+  bash "$here/package.sh" "$W/dist/sim-swift-x86_64.tar.xz"
   (cd "$W/dist"; sha256sum sim-swift-x86_64.tar.xz | tee sim-swift-x86_64.tar.xz.sha256)
   ;;
 *) echo "unknown step $step"; exit 2 ;;
