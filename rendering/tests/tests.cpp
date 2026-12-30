@@ -2877,6 +2877,7 @@ static void pictures_by_rows() {
             px.push_back((uint8_t)a);
         }
         for (int y = 0; y < 30; y++) for (int x = 10; x < 13; x++) std::memcpy(&px[(size_t)(y * 24 + x) * 4], &px[(size_t)(y * 24 + 10) * 4], 4);  // the part that stretches
+        if (scene % 4 == 1) for (int y = 9; y < 12; y++) std::memset(&px[(size_t)(y * 24 + 10) * 4], 0, 12);  // nothing in the middle, as in an outline
         SrImage *i = sr_image_create_rgba(px.data(), 24, 30, 24 * 4, true, 1);
         const uint32_t start = seed;
         for (int direct = 0; direct < 2; direct++) {
@@ -3198,6 +3199,17 @@ static void blended_rows() {
     }
 }
 // A layer with one drawing blends without a layer around it. One with an empty sublayer goes the long way, and looks the same.
+static void empty_masked_layers() {
+    SrLayer *root = box(sr_rect(0, 0, 40, 40), none), *held = box(sr_rect(0, 0, 40, 40), none, root), *inner = box(sr_rect(0, 0, 40, 40), red, held), *mask = box(sr_rect(0, 0, 20, 40), blue);
+    sr_layer_set_mask(held, mask);
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 0, 0) && is(render(root, 40, 40, 1).at(30, 10), 255, 255, 255));
+    sr_layer_set_number(inner, SR_HIDDEN, 1);
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 255, 255, 255));
+    SrLayer *deep = box(sr_rect(5, 5, 10, 10), green, box(sr_rect(0, 0, 20, 20), none, held));  // seen again as soon as anything further in draws
+    CHECK(is(render(root, 40, 40, 1).at(10, 10), 0, 255, 0));
+    (void)deep;
+    sr_release(mask); sr_release(root);
+}
 static void blending_layers() {
     std::vector<uint8_t> v(40 * 30 * 4);
     for (int i = 0; i < 40 * 30; i++) v[i * 4 + 3] = (i % 40) * 6, v[i * 4] = v[i * 4 + 3] / 2, v[i * 4 + 1] = v[i * 4 + 3] * (i / 40) / 30;
@@ -3438,6 +3450,7 @@ int main() {
     simple_masks();
     blended_rows();
     blending_layers();
+    empty_masked_layers();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
