@@ -3,7 +3,10 @@ import Foundation
 /// `Text(.alertTitle)` and `String(localized: .itemsCount(3))`: the Swift names that Xcode 26 and later generate for the strings that
 /// someone typed into a catalog. Keys that Xcode collects from the code have none.
 enum StringSymbols {
-    struct Argument { var label: String?, type: String }
+    struct Argument {
+        let label: String?
+        let type: String
+    }
 
     static func swiftSource(_ catalogs: [String], isPackage: Bool) throws -> String {
         let bundle = isPackage ? "Foundation.Bundle.module" : "Foundation.Bundle(for: ResourceBundleClass.self)"
