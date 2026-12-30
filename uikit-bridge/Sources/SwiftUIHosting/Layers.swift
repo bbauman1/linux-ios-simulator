@@ -87,7 +87,7 @@ extension RenderNode {
         // A picture without gaps, such as a video's frame, that fills the view
         guard let i = l.contents as? CGImage else { return false }
         let size = l.bounds.size
-        guard [.none, .noneSkipLast, .noneSkipFirst].contains(i.alphaInfo), size.width > 0, size.height > 0 else { return false }
+        guard String(describing: type(of: l)) == "AVPlayerLayer" || [.none, .noneSkipLast, .noneSkipFirst].contains(i.alphaInfo), size.width > 0, size.height > 0 else { return false }
         if l.contentsGravity == .resize || l.contentsGravity == .resizeAspectFill { return true }
         let k = min(size.width / CGFloat(i.width), size.height / CGFloat(i.height))
         return l.contentsGravity == .resizeAspect && size.width - CGFloat(i.width) * k < 1 && size.height - CGFloat(i.height) * k < 1
