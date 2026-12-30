@@ -6,6 +6,13 @@
    "sha": "a47209c025b47b143c46d56388761c0b198addad",
    "title": "Frameworks: SceneKit, faster NSData, and web views in long folders",
    "since": 1798607600.9412093
+  },
+  {
+   "pr": 260,
+   "branch": "swiftui/merge",
+   "sha": "b7166936984735602f6ee9beda3a33a9179d338b",
+   "title": "Handle key presses outside text fields and swiping outside lists",
+   "since": 1798607854.467191
   }
  ],
  "refused": {},
