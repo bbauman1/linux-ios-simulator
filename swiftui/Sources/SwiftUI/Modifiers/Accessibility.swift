@@ -43,6 +43,11 @@ extension View {
     nonisolated public func accessibilityHint(_ hint: Text, isEnabled: Bool) -> some View { self }
     nonisolated public func accessibilityHint(_ hint: LocalizedStringKey, isEnabled: Bool) -> some View { self }
     @_disfavoredOverload nonisolated public func accessibilityHint<S: StringProtocol>(_ hint: S, isEnabled: Bool) -> some View { self }
+    /// Where a tap on the element lands.
+    nonisolated public func accessibilityActivationPoint(_ point: CGPoint) -> some View { accessible { $0.activation = { _ in point } } }
+    nonisolated public func accessibilityActivationPoint(_ point: UnitPoint) -> some View { accessible { $0.activation = { CGPoint(x: $0.width * point.x, y: $0.height * point.y) } } }
+    @ViewBuilder nonisolated public func accessibilityActivationPoint(_ point: CGPoint, isEnabled: Bool) -> some View { if isEnabled { accessibilityActivationPoint(point) } else { self } }
+    @ViewBuilder nonisolated public func accessibilityActivationPoint(_ point: UnitPoint, isEnabled: Bool) -> some View { if isEnabled { accessibilityActivationPoint(point) } else { self } }
     nonisolated public func accessibilityIgnoresInvertColors(_ active: Bool = true) -> some View { self }
     nonisolated public func accessibilityLinkedGroup<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View { self }
 
