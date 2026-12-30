@@ -294,11 +294,15 @@ for (f, bytes, tree, types) in parsed {
     out += bytes[at...]
     let name = (f.hasPrefix("/") ? String(f.dropFirst()) : f).replacingOccurrences(of: "../", with: "_/")
     let text = String(decoding: out, as: UTF8.self)
-    let usesUIKit = text.contains("import UIKit") || types.values.contains { !$0.actions.isEmpty }
-    let more = usesUIKit ? table(types, all, file: name) : ""
     // Selector is in Foundation at Apple
     let wantsUIKit = r.usesUIKitNames && r.imports.contains("SwiftUI") || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI"])
-    let brought = more.isEmpty && wantsUIKit && !r.imports.contains("UIKit") ? "\n\(r.access)import UIKit\n" : ""
+    // These bring UIKit with them, so their delegates can be written without importing it
+    let bringUIKit: Set = ["AuthenticationServices", "AVKit", "MediaPlayer", "MessageUI", "PhotosUI", "QuickLook", "SafariServices", "WebKit"]
+    let usesUIKit = text.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.values.contains { !$0.actions.isEmpty }
+    let importsIt = wantsUIKit && !r.imports.contains("UIKit") ? "\n\(r.access)import UIKit\n" : ""
+    var more = usesUIKit ? table(types, all, file: name) : ""
+    if !more.isEmpty, !importsIt.isEmpty { more = more.replacingOccurrences(of: "\nimport UIKit\n", with: importsIt) }
+    let brought = more.isEmpty ? importsIt : ""
     let result = text + more + brought
     if Array(result.utf8) == bytes && !map.isEmpty { continue }
     copies[f] = output + "/" + name
