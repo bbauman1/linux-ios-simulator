@@ -3679,6 +3679,18 @@ static void TestDrawingState(void) {
   CHECK([l valueForKey:@"contentsMultiplyColor"] == (id)UIColor.redColor.CGColor || CGColorEqualToColor((__bridge CGColorRef)[l valueForKey:@"contentsMultiplyColor"], UIColor.redColor.CGColor));
   [l setValue:nil forKey:@"contentsMultiplyColor"];
   CHECK(PixelAt(shown(), 5, 10, 1) == 1);
+  // Compositing filters by name. "destOut" cuts what its siblings drew and leaves the parent.
+  CALayer *parent = [CALayer layer], *drawn = [CALayer layer], *cut = [CALayer layer];
+  parent.frame = drawn.frame = CGRectMake(0, 0, 20, 20); cut.frame = CGRectMake(0, 0, 10, 20);
+  parent.backgroundColor = UIColor.greenColor.CGColor; drawn.backgroundColor = UIColor.redColor.CGColor; cut.backgroundColor = UIColor.blackColor.CGColor;
+  [parent addSublayer:drawn]; [parent addSublayer:cut];
+  cut.compositingFilter = @"destOut";
+  UIImage *holed = draw(^(CGContextRef c) { [parent renderInContext:c]; });
+  CHECK(PixelAt(holed, 5, 10, 1) == 1 && PixelAt(holed, 5, 10, 0) == 0 && PixelAt(holed, 15, 10, 0) == 1);
+  cut.compositingFilter = @"multiplyBlendMode";
+  holed = draw(^(CGContextRef c) { [parent renderInContext:c]; });
+  CHECK(PixelAt(holed, 5, 10, 0) == 0 && PixelAt(holed, 5, 10, 1) == 0 && [cut.compositingFilter isEqual:@"multiplyBlendMode"]);
+  cut.compositingFilter = nil;
   [l setValue:(id)UIColor.redColor.CGColor forKey:@"contentsMultiplyColor"];
   [l setValue:NSNull.null forKey:@"contentsMultiplyColor"];
   CHECK(PixelAt(shown(), 5, 10, 1) == 1);

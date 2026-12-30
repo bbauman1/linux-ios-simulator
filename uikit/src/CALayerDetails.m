@@ -25,6 +25,7 @@ CATransform3D CATransform3DInvert(CATransform3D t) {
 }
 
 void SIMApplyFilters(CALayer *layer, NSArray *filters);  // CAFilter.m
+void SIMApplyCompositingFilter(CALayer *layer, id filter);
 @implementation CALayer (CALayerDefaults)
 + (id)defaultValueForKey:(NSString *)key {
   static NSDictionary *d; static dispatch_once_t once;
@@ -44,5 +45,6 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters);  // CAFilter.m
 KEPT(NSArray *, filters, simKeepFilters, OBJC_ASSOCIATION_COPY_NONATOMIC)
 - (void)setFilters:(NSArray *)f { [self simKeepFilters:f]; SIMApplyFilters(self, f); }
 KEPT(NSArray *, backgroundFilters, setBackgroundFilters, OBJC_ASSOCIATION_COPY_NONATOMIC)
-KEPT(id, compositingFilter, setCompositingFilter, OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+KEPT(id, compositingFilter, simKeepCompositingFilter, OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+- (void)setCompositingFilter:(id)f { [self simKeepCompositingFilter:f]; SIMApplyCompositingFilter(self, f); }
 @end

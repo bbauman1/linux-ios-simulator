@@ -661,6 +661,22 @@ static void layers() {
     CHECK(is(p.at(65, 15), 255, 255, 255));
     sr_layer_remove_from_parent(portal);
 
+    // A layer that cuts its siblings leaves what is further back, and what comes later.
+    SrLayer *holder = box(sr_rect(60, 10, 30, 30), none, root), *under = box(sr_rect(0, 0, 30, 30), blue, holder);
+    SrLayer *cut = box(sr_rect(0, 0, 15, 30), sr_rgba(0, 0, 0, 1), holder), *over = box(sr_rect(0, 0, 30, 5), blue, holder);
+    sr_layer_set_number(cut, SR_BLEND_MODE, SR_BLEND_CUT_SIBLINGS);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 25), 255, 255, 255)); CHECK(is(p.at(85, 25), 0, 0, 255)); CHECK(is(p.at(65, 12), 0, 0, 255));
+    sr_layer_remove_from_parent(cut);
+    sr_layer_remove_from_parent(over);
+    // Recolours what is behind: red and blue change places.
+    SrLayer *swap = box(sr_rect(0, 0, 15, 30), none, holder);
+    const double swapped[20] = {0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0};
+    sr_layer_set(swap, SR_BACKDROP_COLOR_MATRIX, swapped, 20);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 25), 255, 0, 0)); CHECK(is(p.at(85, 25), 0, 0, 255));
+    sr_layer_remove_from_parent(swap); sr_layer_remove_from_parent(under); sr_layer_remove_from_parent(holder);
+
     // Border inside the bounds, above the sublayers.
     sr_layer_set_number(a, SR_BORDER_WIDTH, 2);
     p = render(root, 100, 100, 1);
