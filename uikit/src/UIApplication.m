@@ -206,6 +206,7 @@ BOOL SIMAppIsRightToLeft(void) {
 @end
 @implementation UISceneConnectionOptions
 - (NSSet *)URLContexts { return [NSSet set]; }
+- (NSSet *)userActivities { return [NSSet set]; }
 - (UIApplicationShortcutItem *)shortcutItem { return nil; }
 - (NSString *)sourceApplication { return nil; }
 - (NSString *)handoffUserActivityType { return nil; }

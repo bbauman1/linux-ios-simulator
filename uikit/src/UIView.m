@@ -227,8 +227,25 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   else if (_subviews.count > 1) [_layer insertSublayer:v.layer below:_subviews[1].layer];
   else [_layer addSublayer:v.layer];
 }
-- (void)addSubview:(UIView *)v { [self simInsert:v at:_subviews.count]; }
-- (void)insertSubview:(UIView *)v atIndex:(NSInteger)i { [self simInsert:v at:(NSUInteger)MAX(0, i)]; }
+// The layer may hold sublayers that aren't views. An index counts those too, as on iOS, and the last place is above them all.
+- (void)simInsert:(UIView *)v atLayer:(NSUInteger)i {
+  NSArray<CALayer *> *all = _layer.sublayers;
+  if (all.count == _subviews.count) { [self simInsert:v at:i]; return; }
+  NSMutableSet *views = [NSMutableSet setWithCapacity:_subviews.count];
+  for (UIView *s in _subviews) [views addObject:[NSValue valueWithNonretainedObject:s.layer]];
+  NSUInteger seen = 0, at = 0;
+  CALayer *next = nil;
+  for (CALayer *l in all) {
+    if (l.simInternal) continue;
+    if (seen++ == i) { next = l; break; }
+    if ([views containsObject:[NSValue valueWithNonretainedObject:l]]) at++;
+  }
+  [self simInsert:v at:at];
+  if (v->_superview != self || next == v.layer) return;
+  if (next && next.superlayer == _layer) [_layer insertSublayer:v.layer below:next]; else if (_layer.sublayers.lastObject != v.layer) [_layer addSublayer:v.layer];
+}
+- (void)addSubview:(UIView *)v { [self simInsert:v atLayer:NSUIntegerMax]; }
+- (void)insertSubview:(UIView *)v atIndex:(NSInteger)i { [self simInsert:v atLayer:(NSUInteger)MAX(0, i)]; }
 - (void)insertSubview:(UIView *)v belowSubview:(UIView *)s {
   NSUInteger i = [_subviews indexOfObjectIdenticalTo:s];
   [self simInsert:v at:i == NSNotFound ? _subviews.count : i];
@@ -244,8 +261,8 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self simInsert:b at:lo];
   [self simInsert:a at:hi + 1];
 }
-- (void)bringSubviewToFront:(UIView *)v { if (v.superview == self && v != _subviews.lastObject) [self simInsert:v at:_subviews.count]; }
-- (void)sendSubviewToBack:(UIView *)v { if (v.superview == self) [self simInsert:v at:0]; }
+- (void)bringSubviewToFront:(UIView *)v { if (v.superview == self && v.layer != _layer.sublayers.lastObject) [self simInsert:v atLayer:NSUIntegerMax]; }
+- (void)sendSubviewToBack:(UIView *)v { if (v.superview == self) [self simInsert:v atLayer:0]; }
 - (void)removeFromSuperview {
   UIView *parent = _superview;
   if (!parent) return;
@@ -432,7 +449,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   if (!i) { [l removeFromSuperlayer]; objc_setAssociatedObject(self, @selector(simTile), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); return; }
   CGSize s = self.bounds.size;
   if (l && l.contents && CGSizeEqualToSize(l.bounds.size, s) && [l valueForKey:@"simPattern"] == i) return;
-  if (!l) { l = [CALayer new]; objc_setAssociatedObject(self, @selector(simTile), l, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+  if (!l) { l = [CALayer new]; l.simInternal = YES; objc_setAssociatedObject(self, @selector(simTile), l, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
   if (l.superlayer != _layer) [_layer insertSublayer:l atIndex:0];
   [l setValue:i forKey:@"simPattern"];
   [CATransaction begin];

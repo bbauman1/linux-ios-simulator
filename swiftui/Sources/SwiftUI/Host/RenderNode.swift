@@ -22,6 +22,10 @@ import Foundation
     /// Top, leading, bottom and trailing parts that keep their size, in points.
     public var capInsets: [CGFloat]?
     public var isTiled = false
+    /// The part of the picture that accessibility reports, as fractions of its size.
+    var outline: CGRect?
+    /// A symbol's drawn part reaches the edges, without the room that symbols otherwise have around them.
+    public var fillsFrame = false
     /// The colors of a symbol's layers, front first. Empty for all of it in `tint`.
     public var layers: [Paint] = []
 }
@@ -34,6 +38,8 @@ import Foundation
 @_spi(Host) public struct SymbolMetrics: Hashable, Sendable {
     /// Baseline is measured up from the bottom edge.
     public var size: CGSize, baseline: CGFloat
+    /// The drawn part, as fractions of the size.
+    public var outline: CGRect?
     public init(size: CGSize, baseline: CGFloat) { (self.size, self.baseline) = (size, baseline) }
 }
 @_spi(Host) public enum ImageSource: Hashable, Sendable {
@@ -82,6 +88,9 @@ import Foundation
     public var mask: [RenderNode]?
     public var transforms: [RenderTransform] = []
     public var shadow: ShadowEffect?
+    /// The opacity and the shadow apply to each thing drawn inside by itself, up to nodes that join what is in them, such as
+    /// ones with a clip. Otherwise they apply to all of it together.
+    public var spreadsEffects = false
     public var blurRadius: CGFloat = 0
     public var colors: ColorMatrix?
     /// The first one gets the content, and the next ones what came out of the one before.
@@ -239,7 +248,10 @@ extension RenderNode {
         var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
-        case .image(.system(let symbol), _): result.insert(element("image", label: AssetName.label(symbol.name)), at: 0)
+        case .image(.system(let symbol), let drawing):
+            var image = element("image", label: AssetName.label(symbol.name))
+            if let part = drawing.outline { image.frame = [image.frame[0] + image.frame[2] * part.minX, image.frame[1] + image.frame[3] * part.minY, image.frame[2] * part.width, image.frame[3] * part.height] }
+            result.insert(image, at: 0)
         case .image(.named(let name), _): result.insert(element("image", label: AssetName.label(name)), at: 0)
         case .image(.pixels(_, let label?), _): result.insert(element("image", label: label), at: 0)
         case .group, .shape, .glass, .image(.pixels, _): break

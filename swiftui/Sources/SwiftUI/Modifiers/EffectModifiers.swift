@@ -23,7 +23,7 @@ extension RenderNode { var bounds: CGRect { CGRect(origin: .zero, size: frame.si
 extension View {
     func effect(_ configure: @escaping (inout RenderNode) -> Void) -> ItemModifierView<Self> { modifyItems { EffectItem($0, id: $1, env: $2, configure: configure) } }
 
-    nonisolated public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity } }
+    nonisolated public func opacity(_ opacity: Double) -> some View { effect { $0.opacity = opacity; $0.spreadsEffects = true } }
     /// Keeps the space but draws nothing and takes no input.
     nonisolated public func hidden() -> some View { effect { $0.opacity = 0; $0.accessibility = AccessibilityProperties(isHidden: true) } }
     nonisolated public func clipShape<S: Shape>(_ shape: S, style: FillStyle = FillStyle()) -> some View { effect { $0.clip = shape.path(in: $0.bounds); $0.clipsEvenOdd = style.isEOFilled } }
@@ -33,7 +33,7 @@ extension View {
     nonisolated public func shadow(color: Color = Color(white: 0, opacity: 0.33), radius: CGFloat, x: CGFloat = 0, y: CGFloat = 0) -> some View {
         modifyItems { base, id, env in
             let shadow = ShadowEffect(color: color.resolve(in: env), radius: radius, offset: CGSize(width: x, height: y))
-            return EffectItem(base, id: id, env: env) { $0.shadow = shadow }
+            return EffectItem(base, id: id, env: env) { $0.shadow = shadow; $0.spreadsEffects = true }
         }
     }
     nonisolated public func scaleEffect(x: CGFloat = 1, y: CGFloat = 1, anchor: UnitPoint = .center) -> some View { effect { $0.transforms.append(.scale(x: x, y: y, anchor: anchor)) } }
@@ -44,7 +44,7 @@ extension View {
     nonisolated public func rotation3DEffect(_ angle: Angle, axis: (x: CGFloat, y: CGFloat, z: CGFloat), anchor: UnitPoint = .center, anchorZ: CGFloat = 0, perspective: CGFloat = 1) -> some View {
         effect { $0.transforms.append(.rotation3D(radians: angle.radians, axis: [axis.x, axis.y, axis.z].map { Double($0) }, anchor: anchor, anchorZ: anchorZ, perspective: perspective)) }
     }
-    /// Effects already apply to a view as a whole here, so this only adds a group.
+    /// Effects further out apply to the view as a whole, not to each part of it.
     nonisolated public func compositingGroup() -> some View { effect { $0.compositing = .group } }
     nonisolated public func drawingGroup(opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear) -> some View { effect { $0.compositing = .group } }
     nonisolated public func mask<Mask: View>(alignment: Alignment = .center, @ViewBuilder _ mask: () -> Mask) -> some View {

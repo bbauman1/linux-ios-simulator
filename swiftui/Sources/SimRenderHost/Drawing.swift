@@ -34,7 +34,7 @@ import Foundation
         for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
     }
 
-    func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor) -> OpaquePointer {
+    func image(of root: RenderNode, size: CGSize, scale: CGFloat, background: SrColor, over: ((OpaquePointer) -> Void)? = nil) -> OpaquePointer {
         // Kept between frames, since getting this much memory from the system takes a while.
         if canvas?.size != size || canvas?.scale != scale {
             if let canvas { sr_release(UnsafeMutableRawPointer(canvas.context)) }
@@ -44,6 +44,7 @@ import Foundation
         sr_context_set_fill_color(context, background)
         sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
         draw(root, in: context)
+        over?(context)
         return sr_context_copy_image(context)!
     }
     /// Draws one whole frame.
@@ -53,12 +54,26 @@ import Foundation
         for id in glass.keys { glass[id]?.isUsed = false }
     }
 
-    private func draw(_ node: RenderNode, _ context: OpaquePointer) {
+    private func draw(_ node: RenderNode, _ context: OpaquePointer) { draw(node, context, Spread()) }
+    private func draw(_ node: RenderNode, _ context: OpaquePointer, _ outer: Spread) {
         guard node.opacity > 0 else { return }
-        let node = node.collectingGlass()
+        var node = node.collectingGlass(), spread = outer
+        if node.spreadsEffects { spread.take(from: &node) }
         sr_context_save(context)
         defer { sr_context_restore(context) }
         sr_context_translate(context, Double(node.frame.minX), Double(node.frame.minY))
+        if !spread.isEmpty {
+            if !Spread.joins(node) {
+                for child in node.children { draw(child, context, spread) }
+                return
+            }
+            if let layers = begin(spread, &node, context) {
+                node.frame.origin = .zero
+                draw(node, context)
+                for _ in 0..<layers { sr_context_end_layer(context) }
+                return
+            }
+        }
         if let index = node.transforms.lastIndex(where: { switch $0 { case .rotation3D, .wheel: true; case .matrix(let m): !Self.isAffine(m); default: false } }) {
             node.transforms[(index + 1)...].reversed().forEach { apply($0, node, context) }
             drawProjected(node, node.transforms[index], rest: Array(node.transforms[..<index]), context)
@@ -67,6 +82,69 @@ import Foundation
         // The last modifier is the outermost one.
         node.transforms.reversed().forEach { apply($0, node, context) }
         drawContent(node, context)
+    }
+    /// Shadows and opacity on their way to the things that they apply to one by one. Measured on iOS 18.0 with test app 18.
+    private struct Spread {
+        /// The innermost first.
+        var shadows: [ShadowEffect] = [], opacity = 1.0
+        var isEmpty: Bool { shadows.isEmpty && opacity == 1 }
+        mutating func take(from node: inout RenderNode) {
+            opacity *= node.opacity
+            if let shadow = node.shadow { shadows.insert(shadow, at: 0) }
+            (node.opacity, node.shadow) = (1, nil)
+        }
+        /// Whether the effects apply to the node as a whole. Moving things doesn't join them, but turning or scaling does.
+        static func joins(_ node: RenderNode) -> Bool {
+            if case .group = node.content {} else { return true }
+            return !node.transforms.isEmpty || node.clip != nil || node.mask != nil || node.opacity < 1 || node.shadow != nil || node.blurRadius > 0 || node.colors != nil || !node.shaders.isEmpty
+                || node.blendMode.map { $0 != .normal } == true || node.compositing != nil || node.glassBlend != nil
+        }
+    }
+    /// Prepares drawing the node with these effects. Returns how many layers to end afterwards, or nil if the node takes care of the rest.
+    private func begin(_ spread: Spread, _ node: inout RenderNode, _ context: OpaquePointer) -> Int? {
+        let opacity = spread.opacity
+        // A material shows what is behind it, but not its own shadow.
+        let sees: Path? = switch node.content {
+        case .shape(let path, .material, let drawing) where drawing.stroke == nil: path
+        case .glass(let glass): Path { path in for shape in glass.shapes { path.addRoundedRect(in: shape.rect, cornerSize: CGSize(width: shape.cornerRadius, height: shape.cornerRadius)) } }
+        default: nil
+        }
+        if let sees, node.clip == nil, node.mask == nil, node.transforms.isEmpty {
+            for shadow in spread.shadows.reversed() { drawShadow(shadow, of: sees, opacity, context) }
+            node.opacity *= opacity
+            return nil
+        }
+        // One thing needs no layer to fade.
+        if spread.shadows.isEmpty, node.transforms.isEmpty, node.children.isEmpty, case .shape(let path, let paint, let drawing) = node.content {
+            node.content = .shape(path, paint.opacity(opacity), drawing)
+            return nil
+        }
+        if spread.shadows.isEmpty, hasMaterial(node) { node.opacity *= opacity; return nil }
+        // A layer with a shadow ignores the opacity, so that gets one of its own.
+        var layers = 0
+        if opacity < 1 {
+            sr_context_set_alpha(context, opacity)
+            sr_context_begin_layer(context)
+            layers += 1
+        }
+        for shadow in spread.shadows.reversed() {
+            sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor(shadow.color))
+            sr_context_begin_layer(context)
+            layers += 1
+        }
+        return layers
+    }
+    /// The part of the shadow outside the shape.
+    private func drawShadow(_ shadow: ShadowEffect, of path: Path, _ opacity: Double, _ context: OpaquePointer) {
+        let reach = shadow.radius * 3 + max(abs(shadow.offset.width), abs(shadow.offset.height))
+        var outside = Path(path.boundingRect.insetBy(dx: -reach, dy: -reach))
+        outside.addPath(path)
+        sr_context_save(context)
+        withPath(outside) { sr_context_clip_path(context, $0, true) }
+        sr_context_set_shadow(context, SrSize(width: shadow.offset.width, height: shadow.offset.height), Double(shadow.radius) * 2, SrColor({ var color = shadow.color; color.opacity *= Float(opacity); return color }()))
+        sr_context_set_fill_color(context, SrColor(r: 0, g: 0, b: 0, a: 1))
+        withPath(path) { sr_context_draw_path(context, $0, UInt32(SR_DRAW_FILL)) }
+        sr_context_restore(context)
     }
     private func drawContent(_ node: RenderNode, _ context: OpaquePointer) {
         var node = node
@@ -235,6 +313,7 @@ import Foundation
         return nil
     }
     private func hasMaterial(_ node: RenderNode) -> Bool {
+        guard node.opacity > 0 else { return false }
         if case .shape(_, .material, _) = node.content { return true }
         if node.glassBlend != nil { return true }
         if case .glass = node.content { return true }
@@ -507,10 +586,13 @@ import Foundation
               return path
             }
             // Resizable symbols stretch to their frame.
-            let ink = Symbols.vertical(&symbol)
-            if symbol.width > 0, ink.height > 0 {
-                sr_context_scale(context, Double(rect.width) / symbol.width, Double(rect.height) / ink.height)
-                sr_context_translate(context, 0, -ink.top)
+            let room = sim_symbol_layout(&symbol, Double(request.font.size)), width = symbol.width - room.left - room.right
+            if drawing.fillsFrame, room.ink_width > 0, room.ink_height > 0 {
+                sr_context_scale(context, Double(rect.width) / room.ink_width, Double(rect.height) / room.ink_height)
+                sr_context_translate(context, -room.ink_x, -room.ink_y)
+            } else if width > 0, symbol.height > 0 {
+                sr_context_scale(context, Double(rect.width) / width, Double(rect.height) / symbol.height)
+                sr_context_translate(context, -room.left, 0)
             }
             // The layer behind comes first.
             let count = drawing.layers.isEmpty ? 1 : Int(symbol.layer_count)
@@ -648,22 +730,12 @@ extension SrRect {
         var symbol = SimSymbol()
         return sim_symbol_lookup(name, 17, 4, SimSymbolScale(2), &symbol) == SIM_SYMBOL_MATCH
     }
-    /// SwiftUI lays a symbol out by its outline's height, without the space that UIImage has above
-    /// and below. Measured from the rows of test app 05.
-    static func vertical(_ symbol: inout SimSymbol) -> (top: Double, height: Double) {
-        var range = (Double.infinity, -Double.infinity)
-        withUnsafeMutablePointer(to: &range) { range in
-            sim_symbol_visit(&symbol, -1, { range, element, p in
-                let range = range!.assumingMemoryBound(to: (Double, Double).self)
-                for i in 0..<[1, 1, 2, 3, 0][Int(element)] { range.pointee = (min(range.pointee.0, p![i].y), max(range.pointee.1, p![i].y)) }
-            }, range)
-        }
-        return range.0 < range.1 ? (range.0, range.1 - range.0) : (0, symbol.height)
-    }
     static func metrics(_ request: SymbolRequest, scale: CGFloat) -> SymbolMetrics {
         var symbol = lookup(request)
-        let ink = vertical(&symbol)
+        let room = sim_symbol_layout(&symbol, Double(request.font.size)), width = symbol.width - room.left - room.right
         func round(_ v: Double) -> CGFloat { (CGFloat(v) * scale).rounded() / scale }
-        return SymbolMetrics(size: CGSize(width: round(symbol.width), height: round(ink.height)), baseline: round(symbol.baseline - (symbol.height - ink.top - ink.height)))
+        var metrics = SymbolMetrics(size: CGSize(width: round(width), height: round(symbol.height)), baseline: round(symbol.baseline))
+        if width > 0, symbol.height > 0 { metrics.outline = CGRect(x: (room.ink_x - room.left) / width, y: room.ink_y / symbol.height, width: room.ink_width / width, height: room.ink_height / symbol.height) }
+        return metrics
     }
 }

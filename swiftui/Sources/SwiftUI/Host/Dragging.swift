@@ -140,7 +140,7 @@ extension ViewHost {
         }
     }
     /// A view on its own, at the size it chooses.
-    func draw(_ view: some View, in env: EnvironmentValues, proposal: ProposedViewSize = .unspecified) -> [RenderNode] {
+    func draw(_ view: some View, in env: EnvironmentValues, _ proposal: ProposedViewSize = .unspecified) -> [RenderNode] {
         let node = makeNode(for: view, NodeContext(host: self, parent: nil))
         node.update(view, env)
         defer { node.unmount() }

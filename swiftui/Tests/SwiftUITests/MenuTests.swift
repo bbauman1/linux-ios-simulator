@@ -76,23 +76,26 @@ import Testing
         host.tap(host.element(label: "Rename"))
         #expect(host.labels == ["Renamed"])
     }
-    @Test func contextMenuShowsItsOwnPreview() {
-        func texts(_ node: RenderNode) -> [String] {
-            var own: [String] = []
-            if case .text(let text) = node.content { own = [text.string] }
-            return own + node.children.flatMap(texts)
+    @Test func contextMenuShowsAPreviewOfTheAppsOwn() {
+        let host = phone(Text("Hold").contextMenu { Button("Rename") {} } preview: { Color.red.frame(width: 200, height: 120) })
+        let frame = host.frame(label: "Hold")!
+        #expect(host.longPress(at: CGPoint(x: frame[0] + 5, y: frame[1] + 5)))
+        func reds(_ node: RenderNode, _ origin: CGPoint) -> [CGRect] {
+            let at = CGPoint(x: origin.x + node.frame.minX, y: origin.y + node.frame.minY)
+            var own: [CGRect] = []
+            if case .shape(_, .color(let color), _) = node.content, color.red > 0.9, color.green < 0.4 { own = [CGRect(origin: at, size: node.frame.size)] }
+            return node.children.reduce(own) { $0 + reds($1, at) }
         }
-        let host = phone(VStack {
-            Text("Hold").contextMenu { Button("Rename") {} } preview: { Text("Large").frame(width: 200, height: 100) }
-            Text("Bare").contextMenu { EmptyView() } preview: { Text("Alone") }
-        })
-        for (label, shown) in [("Hold", "Large"), ("Bare", "Alone")] {
-            let frame = host.frame(label: label)!
-            #expect(!texts(host.render()).contains(shown) && host.longPress(at: CGPoint(x: frame[0] + 5, y: frame[1] + 5)))
-            #expect(texts(host.render()).contains(shown))
-            host.tap(at: CGPoint(x: 5, y: 100))
-            host.advance(to: 10)
-        }
+        let found = reds(host.render(), .zero), row = host.frame(label: "Rename")!
+        #expect(found.count == 1 && found[0].size == CGSize(width: 200, height: 120) && abs(found[0].midX - 201) < 1)
+        #expect(row[1] >= Double(found[0].maxY) || row[1] + row[3] <= Double(found[0].minY))
+    }
+    @Test func aMenuWithoutRowsShowsItsPreview() {
+        let host = phone(Text("Hold").contextMenu { EmptyView() } preview: { Color.red.frame(width: 200, height: 120) })
+        let frame = host.frame(label: "Hold")!
+        #expect(host.longPress(at: CGPoint(x: frame[0] + 5, y: frame[1] + 5)))
+        func sizes(_ node: RenderNode) -> [CGSize] { [node.frame.size] + node.children.flatMap(sizes) }
+        #expect(sizes(host.render()).contains(CGSize(width: 200, height: 120)))
     }
 }
 

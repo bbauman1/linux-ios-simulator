@@ -62,6 +62,10 @@ struct SwitchToggle: View {
             }
     }
 }
+extension View {
+    /// The look of disabled controls that UIKit draws.
+    fileprivate func dimmedAsOne(_ isDimmed: Bool) -> some View { compositingGroup().opacity(isDimmed ? 0.5 : 1) }
+}
 private struct Switch: View {
     let isOn: Bool, isPressed: Bool
     @Environment(\.usesGlass) private var usesGlass
@@ -73,14 +77,14 @@ private struct Switch: View {
         Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.tertiary)).frame(width: 63, height: 28)
             .overlay(alignment: isOn ? .trailing : .leading) { GlassKnob(isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: 37, height: 24).padding(2) }
             .animation(.control, value: isOn)
-            .opacity(isEnabled ? 1 : 0.5)
+            .dimmedAsOne(!isEnabled)
     }
     private var plain: some View {
         Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.secondaryFill))
             .frame(width: 51, height: 31)
             .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2).shadow(radius: 2, y: 1) }
             .animation(.control, value: isOn)
-            .opacity(isEnabled ? 1 : 0.5)
+            .dimmedAsOne(!isEnabled)
             .padding(.trailing, isInList ? -2 : 0)
     }
 }
@@ -137,7 +141,7 @@ public struct Slider<Label: View>: View {
             .frame(height: proxy.size.height) }
         }
         .frame(height: 31)
-        .opacity(isEnabled ? 1 : 0.5)
+        .dimmedAsOne(!isEnabled)
         .contentShape(Rectangle())
         .interactive { $0.onSlide = { fraction.wrappedValue = $0 }; $0.onPress = { isPressed = $0 } }
         .accessible {
@@ -154,9 +158,14 @@ extension Slider where Label == EmptyView {
     }
 }
 
+/// The stepper shows by itself what is disabled.
+private struct StepperHalfStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.75 : 1) }
+}
 public struct Stepper<Label: View>: View {
     let label: Label, increment: (() -> Void)?, decrement: (() -> Void)?
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.isEnabled) private var isEnabled
     public init(@ViewBuilder label: () -> Label, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?) { (self.label, increment, decrement) = (label(), onIncrement, onDecrement) }
     public init<V: Strideable>(value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, @ViewBuilder label: () -> Label) {
         let up = value.wrappedValue.advanced(by: step), down = value.wrappedValue.advanced(by: -step)
@@ -170,14 +179,15 @@ public struct Stepper<Label: View>: View {
             half("plus", "Increment", increment)
         }
         .frame(width: 94, height: 32)
-        .background(usesGlass ? Color.adaptive(0x3C3C43, 0xEBEBF5, 0.08, 0.08) : Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 8)))
+        .background(usesGlass ? Color.adaptive(0x3C3C43, 0xEBEBF5, 0.08, 0.08) : Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 8))
+            .dimmedAsOne(!isEnabled && !usesGlass))
         .accessible { $0.element = .containChildren; $0.role = "stepper" }
     }
     private func half(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
         Button(action: action ?? {}) {
             Image(systemName: symbol).font(usesGlass ? .system(size: 15, weight: .bold) : .system(size: 17, weight: .medium)).foregroundStyle(action != nil ? Color.primary : usesGlass ? .tertiary : .primary.opacity(0.5)).frame(maxWidth: .infinity, maxHeight: .infinity).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(StepperHalfStyle())
         .disabled(action == nil)
         .accessibilityLabel(Text(verbatim: name))
     }
@@ -288,6 +298,7 @@ struct TextFieldBody: View {
     @Binding var text: String
     @Environment(\.textFieldStyle) private var style
     @Environment(\.isInAlert) private var isInAlert
+    @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.prominentTint) private var alertTint
     var body: some View {
@@ -306,7 +317,7 @@ struct TextFieldBody: View {
         } else if style.kind == .roundedBorder {
             padded.padding(EdgeInsets(top: 6, leading: 7, bottom: 6, trailing: 7))
                 .background(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.adaptive(0xCCCCCC, 0x333333), lineWidth: 1 / 3))
-                .background(Color.adaptive(0xFFFFFF, 0x000000), in: RoundedRectangle(cornerRadius: 5))
+                .background(isEnabled ? Color.adaptive(0xFFFFFF, 0x000000) : Color.adaptive(0xFAFAFA, 0x050505), in: RoundedRectangle(cornerRadius: 5))
                 .environment(\.fieldMargins, EdgeInsets(top: 6 + 5 / 6, leading: 7, bottom: 6 + 5 / 6, trailing: 7))
         } else { padded }
     }

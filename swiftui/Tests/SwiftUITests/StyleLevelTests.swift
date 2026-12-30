@@ -23,7 +23,7 @@ import Testing
             VStack { Text("h").foregroundStyle(.secondary) }.foregroundStyle(.primary)
         })
         let secondary = paint(Color.secondary)
-        #expect(texts(h.render()) == [secondary, paint(.red), paint(.red, 0.5), paint(.red, 0.5), paint(.red), paint(.green), paint(.blue), secondary])
+        #expect(texts(h.render()) == [secondary, paint(.red), paint(.red, 0.5), paint(.red, 0.5), paint(.red), paint(.red, 0.5), paint(.red, 0.25), secondary])
     }
     @Test func symbolsHaveLayers() {
         let h = phone(VStack {

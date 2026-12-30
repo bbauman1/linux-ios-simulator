@@ -293,6 +293,10 @@ static NSMutableDictionary<NSString *, Class> *gProviders;
 @implementation NSTextAttachment (NSTextAttachmentViewProvider)
 + (void)registerTextAttachmentViewProviderClass:(Class)c forFileType:(NSString *)t { if (!gProviders) gProviders = [NSMutableDictionary new]; gProviders[t] = c; }
 + (Class)textAttachmentViewProviderClassForFileType:(NSString *)t { return t ? gProviders[t] : nil; }
+- (CGRect)attachmentBoundsForAttributes:(NSDictionary *)a location:(id<NSTextLocation>)l textContainer:(NSTextContainer *)c proposedLineFragment:(CGRect)r position:(CGPoint)p {
+  return [self attachmentBoundsForTextContainer:c proposedLineFragment:r glyphPosition:p characterIndex:0];
+}
+- (UIImage *)imageForBounds:(CGRect)b attributes:(NSDictionary *)a location:(id<NSTextLocation>)l textContainer:(NSTextContainer *)c { return [self imageForBounds:b textContainer:c characterIndex:0]; }
 - (BOOL)allowsTextAttachmentView { NSNumber *n = objc_getAssociatedObject(self, @selector(allowsTextAttachmentView)); return n ? n.boolValue : YES; }
 - (void)setAllowsTextAttachmentView:(BOOL)a { objc_setAssociatedObject(self, @selector(allowsTextAttachmentView), @(a), OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
 - (BOOL)usesTextAttachmentView { return self.allowsTextAttachmentView && [NSTextAttachment textAttachmentViewProviderClassForFileType:self.fileType]; }

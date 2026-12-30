@@ -81,8 +81,14 @@ public struct ToolbarOverflowMenu<Content: View>: ToolbarContent, CustomizableTo
         ToolbarItem(placement: .topBarTrailing) { Menu { content } label: { Label("More", systemImage: "ellipsis").labelStyle(.iconOnly) } }._entries
     }
 }
+/// Whether a device with a bar on its side uses it. No device here has one.
+public struct ToolbarVerticalBehavior: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), disabled = Self(name: "disabled")
+}
+extension View { nonisolated public func toolbarVerticalBehavior(_ behavior: ToolbarVerticalBehavior) -> some View { self } }
 extension EnvironmentValues {
-    /// The side with a vertical bar. No phone here has one.
+    /// The side of a vertical bar: always `nil`, as on every device without one.
     public var toolbarVerticalEdge: HorizontalEdge? { nil }
 }
 
