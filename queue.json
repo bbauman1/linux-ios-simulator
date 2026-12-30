@@ -6,6 +6,13 @@
    "sha": "cd557c4c47177d76b19f46af7eaf171e83b9005a",
    "title": "Faster soft light and masks, and blend modes without a layer",
    "since": 1798635221.9884508
+  },
+  {
+   "pr": 398,
+   "branch": "swiftui/merge",
+   "sha": "f10e0d33af1e6e98d8f3e10c7c188ba75a595ece",
+   "title": "Document apps, UIKit's gesture recognizers and symbols that show a level",
+   "since": 1798635596.114632
   }
  ],
  "refused": {},
