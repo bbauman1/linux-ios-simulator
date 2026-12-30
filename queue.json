@@ -3,9 +3,9 @@
   {
    "pr": 1000017,
    "branch": "viewer/same-picture",
-   "sha": "6f7314a7588d92f25b93a4c631090583b424bc6d",
+   "sha": "257fdad110b179f29a59af23368324d4af22e763",
    "title": "Keep the newest picture when an app draws the same one again",
-   "body": "Since PR 505 an app leaves its pictures in shared memory, in three places that take turns, and a place counts as empty while the app draws in it. A picture that looked the same as the last one wasn't announced, and its place stayed empty. After three such pictures no place was left with a picture, so a screenshot or a new page of the viewer showed black, or an older screen.\n\nA repeated picture now takes over the number of the one it equals. The new test fails without the fix, with a black screenshot.",
+   "body": "Since PR 505 an app leaves its pictures in shared memory, in three places that take turns, and a place counts as empty while the app draws in it. A picture got its number only after it was compared with the last one, and one that looked the same got none. After three such pictures no place was left with a picture, so a screenshot or a new page of the viewer showed black, or an older screen. For a few milliseconds that could happen with changed pictures too.\n\nA picture now gets its number at the moment it is handed over, before the app may draw where the last one is. The new test fails without the fix, with a black screenshot.\n\nThe test of scrolling in the viewer asked for more than ten frames, which a busy machine doesn't always draw. It now looks at their share.",
    "since": 1798664691.9737957
   },
   {
@@ -122,8 +122,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798664988.0492532,
-  "beat": 1798664988.0492535
+  "since": 1798664991.8786936,
+  "beat": 1798664991.8786936
  },
  "limit": 8,
  "runs": [
