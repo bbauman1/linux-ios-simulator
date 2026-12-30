@@ -170,7 +170,7 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         let moved = CALayer(); moved.setValue(CGPoint(x: 1, y: 0), forKeyPath: "anchorPoint"); moved.setValue(NSValue(cgPoint: CGPoint(x: 5, y: 6)), forKey: "position")
         check([moved.anchorPoint, moved.position], [CGPoint(x: 1, y: 0), CGPoint(x: 5, y: 6)])
         let grow = CABasicAnimation(keyPath: "bounds"); grow.fromValue = CGRect(x: 0, y: 0, width: 3, height: 4); grow.toValue = NSValue(cgRect: .zero)
-        check([grow.fromValue as? CGRect, (grow.toValue as? NSValue)?.cgRectValue], [CGRect(x: 0, y: 0, width: 3, height: 4), .zero])
+        check([(grow.fromValue as? CGRect)!, (grow.toValue as? NSValue)!.cgRectValue], [CGRect(x: 0, y: 0, width: 3, height: 4), .zero])
         let batch = Batch(); batch.add(); check(batch.rows, 2)
         for url in Bundle.main.urls(forResourcesWithExtension: "none", subdirectory: "no") ?? [] { check(url.isFileURL, true) }
         check(Card().isEqual(Ace()), true); check(Ace().isEqual(Card()), false)
