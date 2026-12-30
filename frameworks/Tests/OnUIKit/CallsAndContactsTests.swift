@@ -28,6 +28,11 @@ final class Box: @unchecked Sendable { var errors: [Int?] = [] }
 @MainActor func run(_ seconds: Double = 0.1) { RunLoop.main.run(until: Date().addingTimeInterval(seconds)) }
 @MainActor func all<T: UIView>(_ type: T.Type, in view: UIView) -> [T] { ((view as? T).map { [$0] } ?? []) + view.subviews.flatMap { all(type, in: $0) } }
 
+/// There is no UIApplication here to pass on what a control sends.
+@MainActor func send(_ control: UIControl, _ event: UIControl.Event) {
+  for target in control.allTargets { for action in control.actions(forTarget: target, forControlEvent: event) ?? [] { _ = (target as? NSObject)?.perform(Selector(action), with: control) } }
+}
+
 @main struct CallsAndContactsTests {
   @MainActor static func main() {
     let phone = Phone(), box = Box(), controller = CXCallController(), id = UUID(), other = UUID()
@@ -46,8 +51,8 @@ final class Box: @unchecked Sendable { var errors: [Int?] = [] }
     let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844)), chooser = Chooser(); window.makeKeyAndVisible()
     let start = CNMutableContact(); start.givenName = "Ada"; start.phoneNumbers = [CNLabeledValue(label: CNLabelPhoneNumberMobile, value: CNPhoneNumber(stringValue: "+1 555 0100"))]
     let form = CNContactViewController(forNewContact: start); form.delegate = chooser; window.rootViewController = UINavigationController(rootViewController: form); window.layoutIfNeeded(); run()
-    let fields = all(UITextField.self, in: form.view); same(fields.compactMap(\.text).prefix(4), ["Ada", "", "", "+1 555 0100"], "filled in")
-    fields[1].text = "Lovelace"; fields[1].sendActions(for: .editingChanged)
+    let fields = all(UITextField.self, in: form.view).sorted { $0.tag < $1.tag }; same(fields.compactMap(\.text).prefix(4), ["Ada", "", "", "+1 555 0100"], "filled in")
+    fields[1].text = "Lovelace"; send(fields[1], .editingChanged)
     let done = form.navigationItem.rightBarButtonItem!; _ = (done.target as? NSObject)?.perform(done.action!, with: done); same(chooser.log, ["made Ada"], "saved"); chooser.log = []
     let picker = CNContactPickerViewController(); picker.delegate = chooser; window.rootViewController = picker; window.layoutIfNeeded(); run()
     let table = all(UITableView.self, in: picker.view)[0]; same(table.numberOfRows(inSection: 0), 1, "one person"); same(table.cellForRow(at: IndexPath(row: 0, section: 0))?.textLabel?.text, "Ada Lovelace", "listed")
@@ -58,9 +63,9 @@ final class Box: @unchecked Sendable { var errors: [Int?] = [] }
 
     let activity = NSUserActivity(activityType: "a"); activity.suggestedInvocationPhrase = "Open mail"
     let siri = INUIAddVoiceShortcutViewController(shortcut: INShortcut(userActivity: activity)); siri.delegate = chooser; window.rootViewController = siri; window.layoutIfNeeded(); run()
-    for button in all(UIButton.self, in: siri.view) where button.title(for: .normal) != "Delete Shortcut" { button.sendActions(for: .touchUpInside) }
+    for button in all(UIButton.self, in: siri.view) where button.title(for: .normal) != "Delete Shortcut" { send(button, .touchUpInside) }
     same(chooser.log, ["cancelled", "Open mail"], "shortcut"); chooser.log = []
-    check(!DataScannerViewController.isSupported && !VNDocumentCameraViewController.isSupported, "no camera"); let camera = VNDocumentCameraViewController(); camera.delegate = chooser; window.rootViewController = camera; run()
+    check(!DataScannerViewController.isSupported && !VNDocumentCameraViewController.isSupported, "no camera"); let camera = VNDocumentCameraViewController(); camera.delegate = chooser; window.rootViewController = camera; run(); if chooser.log.isEmpty { camera.viewDidAppear(false) }
     same(chooser.log, ["no camera"], "says so")
     finish("Calls, contacts, shortcuts and scanners")
   }

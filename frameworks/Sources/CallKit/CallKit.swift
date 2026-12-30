@@ -84,6 +84,7 @@ open class CXCall: NSObject, @unchecked Sendable {
   public let uuid: UUID, isOutgoing: Bool
   open fileprivate(set) var isOnHold = false, hasConnected = false, hasEnded = false
   init(_ uuid: UUID, _ outgoing: Bool) { self.uuid = uuid; isOutgoing = outgoing }
+  fileprivate func now() -> CXCall { let new = CXCall(uuid, isOutgoing); new.isOnHold = isOnHold; new.hasConnected = hasConnected; new.hasEnded = hasEnded; return new }
   open func isEqual(to call: CXCall) -> Bool { call.uuid == uuid }
 }
 public protocol CXCallObserverDelegate: AnyObject { func callObserver(_ callObserver: CXCallObserver, callChanged call: CXCall) }
@@ -101,7 +102,8 @@ private final class Calls: @unchecked Sendable {
     change(call); if call.hasEnded { lock.withLock { calls.removeAll { $0 === call } } }
     tell(call)
   }
-  func tell(_ call: CXCall) { for watch in lock.withLock({ watches }) { watch.observer?.tell(call) } }
+  /// Everyone gets the call as it is now.
+  func tell(_ call: CXCall) { let call = call.now(); for watch in lock.withLock({ watches }) { watch.observer?.tell(call) } }
 }
 open class CXCallObserver: NSObject, @unchecked Sendable {
   private weak var delegate: (any CXCallObserverDelegate)?
