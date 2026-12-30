@@ -151,6 +151,9 @@ toolchain that `objcToolchain` names instead, and says which file made it do so.
 file; it runs before each such build and should be quick when there is nothing to do. `./tapsim setup` points both at
 `scripts/get-objc-compiler.sh`. `--keep-toolchain` stays with the first toolchain, for apps that can do without that code.
 
+A folder with a `project.yml` and no Xcode project is for XcodeGen. `xcodeGen` is a command that prints where that program is, and builds
+it the first time (`scripts/get-xcodegen.sh`). simbuild then runs `xcodegen generate` in the folder, as its developer would.
+
 `examples/interop-toolchain.json` uses the Swift compiler from `compiler/`, which has Objective-C interop, for targets that mix
 Swift and Objective-C. It expects the packaged compiler in `/opt/sim-swift`. `Fixtures/Mixed` is an example. That compiler's
 Foundation still misses common names, such as `NSLocalizedString`, `URLRequest` and `String(format:)`, so few apps build with it.

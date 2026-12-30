@@ -17,10 +17,11 @@ cat > "$sim/toolchain.json" <<JSON
   "implicitImports": ["FoundationNetworking", "FoundationXML", "CoreFoundation", "CoreGraphics", "os_lock", "FoundationAdditions", "_CombineNames", "Security"],
   "foundationSources": ["$sim/modules/uikit/shadow/FoundationShadow.swift"],
   "headerSearchPaths": ["$headers", "$sim/modules/uikit"],
-  "linuxPackages": ["opencombine", "swift-log", "swift-numerics", "xctest-dynamic-overlay", "zipfoundation"],
+  "linuxPackages": ["grdb.swift", "opencombine", "swift-atomics", "swift-log", "swift-nio", "swift-nio-extras", "swift-nio-http2", "swift-nio-ssl", "swift-numerics", "swift-system", "xctest-dynamic-overlay", "zipfoundation"],
   "pluralStrings": false,
   "objcToolchain": "$sim/objc/toolchain.json",
   "fetchObjcToolchain": ["$(dirname "$sim")/scripts/get-objc-compiler.sh", "$sim"],
+  "xcodeGen": ["$(dirname "$sim")/scripts/get-xcodegen.sh", "$sim"],
   "runtimeLibraryPaths": ["$sim/foundation", "$sim/render/lib", "$sim/symbols/lib", "$sim/swift/usr/lib/swift/linux", "$sim/gnustep/lib"],
   "modulePathsWhenImported": {
     "Darwin": ["$sim/modules/uikit/darwin/include"], "MachO": ["$sim/modules/uikit/darwin/include"],

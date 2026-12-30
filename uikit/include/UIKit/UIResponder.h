@@ -9,7 +9,7 @@ typedef NS_ENUM(NSInteger, UIEventSubtype) {
   UIEventSubtypeRemoteControlEndSeekingBackward, UIEventSubtypeRemoteControlBeginSeekingForward, UIEventSubtypeRemoteControlEndSeekingForward,
 };
 typedef NS_ENUM(NSInteger, UIEditingInteractionConfiguration) { UIEditingInteractionConfigurationNone, UIEditingInteractionConfigurationDefault };
-@class UIView, UIEvent, UITouch, UIKeyCommand;
+@class UIView, UIEvent, UITouch, UIKeyCommand, UICommand;
 @protocol UIMenuBuilder;
 @interface UIResponder : NSObject <UIResponderStandardEditActions>
 @property(nonatomic, readonly, nullable) UIResponder *nextResponder;
@@ -29,6 +29,8 @@ typedef NS_ENUM(NSInteger, UIEditingInteractionConfiguration) { UIEditingInterac
 @property(nullable, nonatomic, readonly, strong) __kindof UIView *inputView, *inputAccessoryView;
 - (void)reloadInputViews;
 - (BOOL)canPerformAction:(SEL)action withSender:(nullable id)sender;
+/// Called on the one that would perform a command before a menu shows it, to change its title, state or attributes.
+- (void)validateCommand:(UICommand *)command NS_SWIFT_NAME(validate(_:));
 - (nullable id)targetForAction:(SEL)action withSender:(nullable id)sender;
 @property(nullable, nonatomic, readonly) NSArray<UIKeyCommand *> *keyCommands;
 - (void)buildMenuWithBuilder:(id<UIMenuBuilder>)builder;

@@ -121,6 +121,11 @@ public struct ReplaceSymbolEffect: SymbolEffect, ContentTransitionSymbolEffect, 
     public var byLayer: Self { Self(configuration: configuration.with(\.layers, .byLayer)) }
     public var wholeSymbol: Self { Self(configuration: configuration.with(\.layers, .wholeSymbol)) }
 }
+extension ReplaceSymbolEffect {
+    /// Keeps the parts that two symbols share. The symbols here don't say which these are, so the fallback plays.
+    public struct MagicReplace: SymbolEffect, ContentTransitionSymbolEffect, Hashable, Sendable { public let configuration: SymbolEffectConfiguration }
+    public func magic(fallback: ReplaceSymbolEffect) -> MagicReplace { MagicReplace(configuration: fallback.configuration) }
+}
 extension SymbolEffect where Self == ReplaceSymbolEffect { public static var replace: ReplaceSymbolEffect { ReplaceSymbolEffect() } }
 
 public struct AutomaticSymbolEffect: SymbolEffect, ContentTransitionSymbolEffect, TransitionSymbolEffect, Hashable, Sendable {

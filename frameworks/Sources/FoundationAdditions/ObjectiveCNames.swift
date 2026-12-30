@@ -76,3 +76,8 @@ public func simulatorResourceValues(_ url: URL, _ keys: Set<URLResourceKey>) thr
   if keys.remove(URLResourceKey(rawValue: "NSURLContentTypeKey")) != nil { keys.formUnion([.nameKey, .isDirectoryKey]) }
   return try url.resourceValues(forKeys: keys)
 }
+
+extension StringProtocol {
+  @_disfavoredOverload public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { String(self).applyingTransform(transform, reverse: reverse) }
+}
+extension DispatchWorkItemFlags: @retroactive @unchecked Sendable {}

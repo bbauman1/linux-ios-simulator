@@ -40,6 +40,7 @@ public enum Workspace {
     }
 
     public static func load(_ rawPath: String, options: LoadOptions) throws -> BuildGraph {
+        try XcodeGen.generateIfNeeded(for: rawPath, toolchain: options.toolchain)
         let path = try find(rawPath)
         let graph = BuildGraph(diagnostics: Diagnostics())
         let projects = XcodeProjectLoader(graph: graph, options: options)

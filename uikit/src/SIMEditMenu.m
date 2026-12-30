@@ -96,6 +96,10 @@ static NSTimeInterval gClosedAt;
 static void Flatten(NSArray<UIMenuElement *> *from, NSMutableArray *to) {
   for (UIMenuElement *e in from) {
     if ([e isKindOfClass:[UIMenu class]] && (((UIMenu *)e).options & UIMenuOptionsDisplayInline || !e.title.length)) { Flatten(((UIMenu *)e).children, to); continue; }
+    if ([e isKindOfClass:[UICommand class]]) {
+      id target = [UIApplication.sharedApplication.simFirstResponder targetForAction:((UICommand *)e).action withSender:e];
+      if ([target isKindOfClass:[UIResponder class]]) [target validateCommand:(UICommand *)e];
+    }
     UIMenuElementAttributes a = [e isKindOfClass:[UIAction class]] ? ((UIAction *)e).attributes : [e isKindOfClass:[UICommand class]] ? ((UICommand *)e).attributes : 0;
     if (a & (UIMenuElementAttributesHidden | UIMenuElementAttributesDisabled)) continue;
     if ([e isKindOfClass:[UIAction class]] || [e isKindOfClass:[UICommand class]] || [e isKindOfClass:[UIMenu class]]) [to addObject:e];

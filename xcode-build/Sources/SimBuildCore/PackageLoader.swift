@@ -71,7 +71,10 @@ final class PackageLoader {
         var directories: [(identity: String, path: String)] = []
         for path in local {
             guard Files.exists(path.appending(path: "Package.swift")) else {
-                graph.diagnostics.error("local package has no Package.swift", path: path)
+                // A clone without --recursive leaves the folders of submodules empty.
+                let isEmpty = (try? FileManager.default.contentsOfDirectory(atPath: path))?.isEmpty == true
+                graph.diagnostics.error("local package has no Package.swift" + (isEmpty
+                    ? ". Its folder is empty: if it is a git submodule, run `git submodule update --init --recursive`" : ""), path: path)
                 continue
             }
             directories.append((packageIdentity(path), path))

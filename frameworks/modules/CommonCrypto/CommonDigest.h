@@ -6,6 +6,10 @@ extern "C" {
 typedef uint32_t CC_LONG;
 typedef uint64_t CC_LONG64;
 
+#define CC_MD2_DIGEST_LENGTH 16
+#define CC_MD2_BLOCK_BYTES 16
+#define CC_MD4_DIGEST_LENGTH 16
+#define CC_MD4_BLOCK_BYTES 64
 #define CC_MD5_DIGEST_LENGTH 16
 #define CC_MD5_BLOCK_BYTES 64
 #define CC_SHA1_DIGEST_LENGTH 20
@@ -20,11 +24,21 @@ typedef uint64_t CC_LONG64;
 #define CC_SHA512_BLOCK_BYTES 128
 
 // Contexts are plain values: copying one copies the state of the hash. Treat the fields as private.
+typedef struct CC_MD2state_st { uint8_t state[16], checksum[16], buffer[16]; int32_t count; } CC_MD2_CTX;
+typedef struct CC_MD4state_st { uint32_t h[4]; uint64_t length; uint8_t buffer[64]; } CC_MD4_CTX;
 typedef struct CC_MD5state_st { uint32_t h[4]; uint64_t length; uint8_t buffer[64]; } CC_MD5_CTX;
 typedef struct CC_SHA1state_st { uint32_t h[5]; uint64_t length; uint8_t buffer[64]; } CC_SHA1_CTX;
 typedef struct CC_SHA256state_st { uint32_t h[8]; uint64_t length; uint8_t buffer[64]; } CC_SHA256_CTX;
 typedef struct CC_SHA512state_st { uint64_t h[8]; uint64_t length; uint8_t buffer[128]; } CC_SHA512_CTX;
 
+int CC_MD2_Init(CC_MD2_CTX *c);
+int CC_MD2_Update(CC_MD2_CTX *c, const void *data, CC_LONG len);
+int CC_MD2_Final(unsigned char *md, CC_MD2_CTX *c);
+unsigned char *CC_MD2(const void *data, CC_LONG len, unsigned char *md);
+int CC_MD4_Init(CC_MD4_CTX *c);
+int CC_MD4_Update(CC_MD4_CTX *c, const void *data, CC_LONG len);
+int CC_MD4_Final(unsigned char *md, CC_MD4_CTX *c);
+unsigned char *CC_MD4(const void *data, CC_LONG len, unsigned char *md);
 int CC_MD5_Init(CC_MD5_CTX *c);
 int CC_MD5_Update(CC_MD5_CTX *c, const void *data, CC_LONG len);
 int CC_MD5_Final(unsigned char *md, CC_MD5_CTX *c);

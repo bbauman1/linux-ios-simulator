@@ -16,6 +16,9 @@ extension URLSessionTask {
   @_disfavoredOverload public var prefersIncrementalDelivery: Bool { get { true } set {} }
 }
 /// Nobody calls these; they are here for code that passes the calls on.
+extension URLSessionDelegate {
+  public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {}
+}
 extension URLSessionTaskDelegate {
   public func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {}
   public func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask) {}
@@ -166,6 +169,12 @@ extension URLCache {
   }
 }
 
+/// Secure Transport's versions, with the names that Swift gives them
+@frozen public enum SSLProtocol: Int32, Sendable {
+  case sslProtocolUnknown = 0, sslProtocol3 = 2, tlsProtocol1 = 4, tlsProtocol11 = 7, tlsProtocol12 = 8, dtlsProtocol1 = 9, tlsProtocol13 = 10, dtlsProtocol12 = 11
+  init(_ v: tls_protocol_version_t) { switch v { case .TLSv10: self = .tlsProtocol1; case .TLSv11: self = .tlsProtocol11; case .TLSv12: self = .tlsProtocol12; case .TLSv13: self = .tlsProtocol13; default: self = .sslProtocolUnknown } }
+  var version: tls_protocol_version_t { switch self { case .tlsProtocol13: .TLSv13; case .tlsProtocol12: .TLSv12; case .tlsProtocol11: .TLSv11; default: .TLSv10 } }
+}
 extension URLSessionConfiguration {
   private func version(_ key: String, _ usual: tls_protocol_version_t) -> tls_protocol_version_t { (connectionProxyDictionary?[key] as? UInt16).flatMap(tls_protocol_version_t.init) ?? usual }
   private func set(_ version: tls_protocol_version_t, _ key: String) { connectionProxyDictionary = (connectionProxyDictionary ?? [:]).merging([key: version.rawValue]) { $1 } }
@@ -174,6 +183,11 @@ extension URLSessionConfiguration {
   public var tlsMaximumSupportedProtocolVersion: tls_protocol_version_t { get { version("_tlsMaximum", .TLSv13) } set { set(newValue, "_tlsMaximum") } }
 }
 extension URLSessionConfiguration {
+  /// The older names, which use Secure Transport's versions
+  @available(*, deprecated, renamed: "tlsMinimumSupportedProtocolVersion")
+  public var tlsMinimumSupportedProtocol: SSLProtocol { get { SSLProtocol(tlsMinimumSupportedProtocolVersion) } set { tlsMinimumSupportedProtocolVersion = newValue.version } }
+  @available(*, deprecated, renamed: "tlsMaximumSupportedProtocolVersion")
+  public var tlsMaximumSupportedProtocol: SSLProtocol { get { SSLProtocol(tlsMaximumSupportedProtocolVersion) } set { tlsMaximumSupportedProtocolVersion = newValue.version } }
   /// Linux has the name but forbids its use.
   public enum _MultipathServiceType: Int, Sendable { case none, handover, interactive, aggregate }
   /// Kept only: there is one network.

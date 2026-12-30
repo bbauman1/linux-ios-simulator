@@ -21,6 +21,10 @@ func crypt(_ op: Int, _ alg: Int, _ options: Int, key: Data, iv: Data?, _ input:
 @main struct Main {
     static func main() {
         let abc = Data("abc".utf8)
+        same(hash(CC_MD2, CC_MD2_DIGEST_LENGTH, abc), "da853b0d3f88d99b30283a69e6ded6bb", "MD2")
+        same(hash(CC_MD2, CC_MD2_DIGEST_LENGTH, Data()), "8350e5a3e24c153df2275c9f80692773", "MD2 of nothing")
+        same(hash(CC_MD4, CC_MD4_DIGEST_LENGTH, abc), "a448017aaf21d8525fc10ae87aa6729d", "MD4")
+        same(hash(CC_MD4, CC_MD4_DIGEST_LENGTH, Data()), "31d6cfe0d16ae931b73c59d7e0c089c0", "MD4 of nothing")
         same(hash(CC_MD5, CC_MD5_DIGEST_LENGTH, abc), "900150983cd24fb0d6963f7d28e17f72", "MD5")
         same(hash(CC_SHA1, CC_SHA1_DIGEST_LENGTH, abc), "a9993e364706816aba3e25717850c26c9cd0d89d", "SHA-1")
         same(hash(CC_SHA224, CC_SHA224_DIGEST_LENGTH, abc), "23097d223405d8228642a477bda255b32aadbce4bda0b3f7e36c9da7", "SHA-224")

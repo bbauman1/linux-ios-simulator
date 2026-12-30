@@ -270,6 +270,19 @@ final class Returns: SyntaxVisitor {
 }
 
 /// Second pass: the edits to one file.
+final class PrivateTypes: SyntaxVisitor {
+    var names: Set<String> = []
+    private func add(_ m: DeclModifierListSyntax, _ name: TokenSyntax) -> SyntaxVisitorContinueKind {
+        if m.contains(where: { ["private", "fileprivate"].contains($0.name.text) }) { names.insert(name.text) }
+        return .visitChildren
+    }
+    override func visit(_ n: StructDeclSyntax) -> SyntaxVisitorContinueKind { add(n.modifiers, n.name) }
+    override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind { add(n.modifiers, n.name) }
+    override func visit(_ n: EnumDeclSyntax) -> SyntaxVisitorContinueKind { add(n.modifiers, n.name) }
+    override func visit(_ n: ActorDeclSyntax) -> SyntaxVisitorContinueKind { add(n.modifiers, n.name) }
+    override func visit(_ n: ProtocolDeclSyntax) -> SyntaxVisitorContinueKind { add(n.modifiers, n.name) }
+    override func visit(_ n: TypeAliasDeclSyntax) -> SyntaxVisitorContinueKind { add(n.modifiers, n.name) }
+}
 final class Rewriter: SyntaxVisitor {
     var edits: [(Range<Int>, String)] = []
     var path: [String] = []
@@ -294,7 +307,32 @@ final class Rewriter: SyntaxVisitor {
         if name == "UIApplicationMain" { edits.append((range(n), "@main")) }
         return .visitChildren
     }
+    /// Swift 6.4 leaves private variables that have a value out of the initializer that a structure gets by itself. Before, one of them made
+    /// that initializer private. So such a variable loses the word, unless its type may be private too.
+    private func hidesInitializer(_ v: VariableDeclSyntax) -> Bool {
+        guard v.bindingSpecifier.text == "var", v.attributes.isEmpty, v.modifiers.count == 1, let members = v.parent?.parent?.as(MemberBlockItemListSyntax.self) ?? v.parent?.as(MemberBlockItemSyntax.self)?.parent?.as(MemberBlockItemListSyntax.self),
+              members.parent?.parent?.is(StructDeclSyntax.self) == true, !members.contains(where: { $0.decl.is(InitializerDeclSyntax.self) }),
+              v.bindings.allSatisfy({ $0.initializer != nil && $0.accessorBlock == nil }) else { return false }
+        // Only a structure that takes values from outside is made by its own initializer
+        let takes = members.contains { m in
+            guard let o = m.decl.as(VariableDeclSyntax.self), !o.modifiers.contains(where: { ["private", "fileprivate", "static", "lazy"].contains($0.name.text) }), !["Environment", "EnvironmentObject", "State", "Query"].contains(where: { argument(of: o.attributes, $0) != nil }) else { return false }
+            return o.bindings.contains { $0.accessorBlock == nil && !(o.bindingSpecifier.text == "let" && $0.initializer != nil) }
+        }
+        guard takes else { return false }
+        let words = Set(v.bindings.tokens(viewMode: .sourceAccurate).map(\.text))
+        let calls = v.bindings.contains { b in guard let f = b.initializer?.value.as(FunctionCallExprSyntax.self)?.calledExpression.trimmedDescription else { return false }; return f.first?.isLowercase == true }
+        return !calls && words.isDisjoint(with: privateTypes(v))
+    }
+    private var hiddenTypes: Set<String>?
+    private func privateTypes(_ n: some SyntaxProtocol) -> Set<String> {
+        if let hiddenTypes { return hiddenTypes }
+        let finder = PrivateTypes(viewMode: .sourceAccurate)
+        finder.walk(n.root)
+        hiddenTypes = finder.names
+        return finder.names
+    }
     override func visit(_ n: DeclModifierSyntax) -> SyntaxVisitorContinueKind {
+        if n.name.text == "private", n.detail == nil, let v = n.parent?.parent?.as(VariableDeclSyntax.self), hidesInitializer(v) { blank(n); return .visitChildren }
         if n.name.text == "dynamic" { blank(n) }
         // Managed object classes are made by their entity's name, which needs an initializer that every subclass has
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), [["entity", "insertInto"], ["request", "cachedResponse", "client"]].contains(labels(i.signature.parameterClause)) { edits.append((range(n), "required")) }
@@ -304,8 +342,12 @@ final class Rewriter: SyntaxVisitor {
             let c = d.as(ClassDeclSyntax.self), t = c.flatMap { module[path.joined(separator: ".")] ?? module[(path + [$0.name.text]).joined(separator: ".")] }
             if d.is(ActorDeclSyntax.self) || c != nil && t?.inherits != true && t?.actions.isEmpty != false { edits.append((range(n), "fileprivate")) }
         }
-        // The table at the end of the file has to name the class
-        if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1, !(t.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
+        // The table at the end of the file has to name the class. One without a table changes too, because the types next to it do.
+        if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self) {
+            let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")]
+            let hasTable = t.map { $0.inherits || !$0.actions.isEmpty } ?? false
+            if !hasTable && path.count > 1 || hasTable && (path.last != c.name.text || path.count > 1) && !(t!.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
+        }
         return .visitChildren
     }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
@@ -651,7 +693,7 @@ final class Rewriter: SyntaxVisitor {
         // An error without anything, common in previews and examples. Linux's has no such initializer.
         if n.calledExpression.trimmedDescription == "NSError", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "NSError(domain: \"\", code: 0)")) }
         // The methods of URLSession's delegates are optional on Apple's platforms. On Linux they all exist.
-        if let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "urlSession", m.base != nil {
+        if let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), ["urlSession", "urlSessionDidFinishEvents"].contains(m.declName.baseName.text), m.base != nil {
             edits.append((range(c.questionMark), ""))
         } else if let c = n.calledExpression.as(OptionalChainingExprSyntax.self), let m = c.expression.as(MemberAccessExprSyntax.self), m.base != nil, let name = optional(m.declName.baseName.text, n) {
             blank(c.questionMark)
