@@ -63,7 +63,7 @@ import Foundation
     // MARK: Reading a template
 
     private static func read(_ svg: String) -> Template? {
-        var template = Template(), open: [(id: String, transform: CGAffineTransform)] = [], lines: [String: CGPoint] = [:], parts: [String: [Part]] = [:], origins: [String: CGPoint] = [:]
+        var template = Template(), open: [(id: String, transform: SymbolTransform)] = [], lines: [String: CGPoint] = [:], parts: [String: [Part]] = [:], origins: [String: CGPoint] = [:]
         for piece in svg.split(separator: "<").dropFirst() {
             guard let end = piece.lastIndex(of: ">") else { continue }
             let tag = piece[..<end]
@@ -94,7 +94,7 @@ import Foundation
             let kind = value("class") ?? ""
             if kind.contains("SFSymbolsPreviewWireframe") && !kind.contains("hierarchical") && !kind.contains("monochrome") { continue }
             let level = kind.contains(":tertiary") ? 2 : kind.contains(":secondary") ? 1 : 0
-            parts[id, default: []].append(Part(path: path.applying(transform), level: level))
+            parts[id, default: []].append(Part(path: path.moved(by: transform), level: level))
         }
         // The margins are often given for one drawing only. The others keep the same room beside what is drawn.
         var room: (CGFloat, CGFloat) = (0, 0)
@@ -107,8 +107,8 @@ import Foundation
             let ink = box(drawn), letter = String(id.suffix(1))
             guard !ink.isNull else { continue }
             let left = lines["left-margin-\(id)"]?.x ?? ink.minX - room.0, right = lines["right-margin-\(id)"]?.x ?? ink.maxX + room.1
-            let baseline = lines["Baseline-\(letter)"]?.y ?? origins[id]?.y ?? ink.maxY, move = CGAffineTransform(translationX: -left, y: -baseline)
-            template.variants[id] = Variant(parts: drawn.map { Part(path: $0.path.applying(move), level: $0.level) }, width: right - left, ink: ink.offsetBy(dx: -left, dy: -baseline))
+            let baseline = lines["Baseline-\(letter)"]?.y ?? origins[id]?.y ?? ink.maxY, move = SymbolTransform(tx: -left, ty: -baseline)
+            template.variants[id] = Variant(parts: drawn.map { Part(path: $0.path.moved(by: move), level: $0.level) }, width: right - left, ink: ink.offsetBy(dx: -left, dy: -baseline))
         }
         return template.variants.isEmpty ? nil : template
     }
@@ -116,13 +116,13 @@ import Foundation
         let halves = id.split(separator: "-")
         return halves.count == 2 && ["S", "M", "L"].contains(String(halves[1])) && weights.contains(String(halves[0]))
     }
-    private static func matrix(_ text: Substring) -> CGAffineTransform {
+    private static func matrix(_ text: Substring) -> SymbolTransform {
         guard let open = text.firstIndex(of: "(") else { return .identity }
         let n = numbers(text[text.index(after: open)...]), kind = text[..<open].trimmingCharacters(in: .whitespaces)
         switch kind {
-        case "matrix" where n.count >= 6: return CGAffineTransform(a: n[0], b: n[1], c: n[2], d: n[3], tx: n[4], ty: n[5])
-        case "translate" where !n.isEmpty: return CGAffineTransform(translationX: n[0], y: n.count > 1 ? n[1] : 0)
-        case "scale" where !n.isEmpty: return CGAffineTransform(scaleX: n[0], y: n.count > 1 ? n[1] : n[0])
+        case "matrix" where n.count >= 6: return SymbolTransform(a: n[0], b: n[1], c: n[2], d: n[3], tx: n[4], ty: n[5])
+        case "translate" where !n.isEmpty: return SymbolTransform(tx: n[0], ty: n.count > 1 ? n[1] : 0)
+        case "scale" where !n.isEmpty: return SymbolTransform(a: n[0], d: n.count > 1 ? n[1] : n[0])
         default: return .identity
         }
     }
@@ -174,3 +174,15 @@ import Foundation
         return path
     }
 }
+/// The core also builds without Core Graphics and its transforms.
+private struct SymbolTransform {
+    var a: CGFloat = 1, b: CGFloat = 0, c: CGFloat = 0, d: CGFloat = 1, tx: CGFloat = 0, ty: CGFloat = 0
+    static let identity = SymbolTransform()
+    func apply(_ p: CGPoint) -> CGPoint { CGPoint(x: a * p.x + c * p.y + tx, y: b * p.x + d * p.y + ty) }
+    /// First this one, then `o`.
+    func concatenating(_ o: Self) -> Self {
+        let origin = o.apply(CGPoint(x: tx, y: ty))
+        return .init(a: a * o.a + b * o.c, b: a * o.b + b * o.d, c: c * o.a + d * o.c, d: c * o.b + d * o.d, tx: origin.x, ty: origin.y)
+    }
+}
+extension Path { fileprivate func moved(by transform: SymbolTransform) -> Path { mapPoints(transform.apply) } }
