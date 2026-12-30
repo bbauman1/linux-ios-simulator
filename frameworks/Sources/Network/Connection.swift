@@ -226,14 +226,41 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
         case nil: return
         case .failure(let error): fail(error)
         case .success:
-            guard isOpen, let path = currentPath else { return }
-            isSecure = true
-            let items = early
-            early = []
-            times.secure = Network.now()
-            for item in items { queue(item) }
-            rise(path)
+            // An app that wants to decide about the certificate is asked once. Until it says yes nothing else is sent or read.
+            switch tls.decision {
+            case .made: secured()
+            case .asked: return
+            case .open:
+                tls.decision = .asked
+                tls.ask { [weak self] yes in
+                    self?.work.async { [weak self] in
+                        guard let self, isOpen, let tls = self.tls else { return }
+                        guard yes else { return fail(.tls(-9807)) }
+                        tls.decision = .made; secured(); decrypt(tls); deliver(); arm()
+                    }
+                }
+            }
         }
+    }
+    private func secured() {
+        guard isOpen, let path = currentPath, !isSecure else { return }
+        isSecure = true
+        let items = early
+        early = []
+        times.secure = Network.now()
+        for item in items { queue(item) }
+        rise(path)
+    }
+    /// Reads what has arrived with TLS. Gives false after a failure.
+    @discardableResult private func decrypt(_ tls: TLSClient) -> Bool {
+        do {
+            let (data, isOver) = try tls.read()
+            if !data.isEmpty { received(data) }
+            if isOver { end() }
+        } catch { fail(error as? NWError ?? .tls(-9800)); return false }
+        let answer = tls.drain()
+        if !answer.isEmpty { outgoing.append((answer, 0, false, .idempotent)); write() }
+        return true
     }
     private func queue(_ item: (data: Data, sent: Int, closes: Bool, completion: SendCompletion)) {
         var item = item
@@ -388,13 +415,7 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
             if n > 0, let tls {
                 chunk.withUnsafeBytes { tls.feed(UnsafeRawBufferPointer(rebasing: $0[..<n])) }
                 if !isSecure { shakeHands(); if !isSecure { continue } }
-                do {
-                    let (data, isOver) = try tls.read()
-                    if !data.isEmpty { received(data) }
-                    if isOver { end() }
-                } catch { return fail(error as? NWError ?? .tls(-9800)) }
-                let answer = tls.drain()
-                if !answer.isEmpty { outgoing.append((answer, 0, false, .idempotent)); write() }
+                guard decrypt(tls) else { return }
             } else if n == 0, isPreparing { return fail(tls != nil && !isSecure ? .tls(-9806) : .posix(.ECONNRESET)) }
             else if n > 0 || n == 0 && parameters.isDatagram { if parameters.isDatagram { datagrams.append(Data(chunk[..<n])) } else { received(Data(chunk[..<n])) } }
             else if n == 0 { end() }

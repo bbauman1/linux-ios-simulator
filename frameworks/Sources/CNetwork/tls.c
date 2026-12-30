@@ -15,7 +15,8 @@
   F(int, SSL_set_alpn_protos, (void *, const unsigned char *, unsigned)) F(void, SSL_get0_alpn_selected, (const void *, const unsigned char **, unsigned *)) \
   F(int, SSL_connect, (void *)) F(int, SSL_get_error, (const void *, int)) F(long, SSL_get_verify_result, (const void *)) \
   F(int, SSL_read, (void *, void *, int)) F(int, SSL_write, (void *, const void *, int)) F(int, SSL_shutdown, (void *)) \
-  F(int, SSL_version, (const void *)) \
+  F(int, SSL_version, (const void *)) F(void *, SSL_get_peer_cert_chain, (const void *)) \
+  F(int, OPENSSL_sk_num, (const void *)) F(void *, OPENSSL_sk_value, (const void *, int)) F(int, i2d_X509, (const void *, unsigned char **)) \
   F(void *, BIO_new, (const void *)) F(const void *, BIO_s_mem, (void)) F(int, BIO_read, (void *, void *, int)) \
   F(int, BIO_write, (void *, const void *, int)) F(size_t, BIO_ctrl_pending, (void *)) F(void, ERR_clear_error, (void)) \
   F(int, X509_VERIFY_PARAM_set1_host, (void *, const char *, size_t)) F(int, X509_VERIFY_PARAM_set1_ip_asc, (void *, const char *))
@@ -65,6 +66,15 @@ EXPORT int sim_tls_handshake(struct sim_tls *t) {
   return error == WANT_READ || error == WANT_WRITE ? 0 : -1;
 }
 EXPORT long sim_tls_verify_result(struct sim_tls *t) { return p_SSL_get_verify_result(t->ssl); }
+/// The length of one of the other side's certificates, its own first, or 0. Written to `bytes` if there is room.
+EXPORT int sim_tls_certificate(struct sim_tls *t, int index, uint8_t *bytes, int room) {
+  void *chain = p_SSL_get_peer_cert_chain(t->ssl);
+  if (!chain || index >= p_OPENSSL_sk_num(chain)) return 0;
+  void *one = p_OPENSSL_sk_value(chain, index);
+  int length = p_i2d_X509(one, 0);
+  if (length > 0 && length <= room) p_i2d_X509(one, &bytes);
+  return length;
+}
 EXPORT int sim_tls_version(struct sim_tls *t) { return p_SSL_version(t->ssl); }
 EXPORT unsigned sim_tls_protocol(struct sim_tls *t, const uint8_t **name) { unsigned n = 0; p_SSL_get0_alpn_selected(t->ssl, name, &n); return n; }
 EXPORT int sim_tls_feed(struct sim_tls *t, const void *bytes, int count) { return p_BIO_write(t->in, bytes, count); }

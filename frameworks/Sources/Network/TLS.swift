@@ -1,17 +1,36 @@
 @_implementationOnly import CNetwork
 import FoundationNetworking
 import Foundation
+import Security
 
 /// Apple has these in its Security framework.
 public typealias sec_protocol_options_t = SecProtocolOptions
 public typealias sec_protocol_metadata_t = SecProtocolMetadata
 public final class SecProtocolOptions: @unchecked Sendable {
     var protocols: [String] = [], serverName: String?, least: tls_protocol_version_t?, most: tls_protocol_version_t?, verifies = true
+    var decide: (block: sec_protocol_verify_t, queue: DispatchQueue)?
 }
 public final class SecProtocolMetadata: @unchecked Sendable {
     let version: tls_protocol_version_t?, chosen: UnsafePointer<CChar>?
-    init(version: tls_protocol_version_t?, chosen: String?) { self.version = version; self.chosen = chosen.flatMap { UnsafePointer(strdup($0)) } }
+    let certificates: [SecCertificate]
+    init(version: tls_protocol_version_t?, chosen: String?, certificates: [SecCertificate] = []) { self.certificates = certificates; self.version = version; self.chosen = chosen.flatMap { UnsafePointer(strdup($0)) } }
     deinit { free(UnsafeMutableRawPointer(mutating: chosen)) }
+}
+public typealias sec_trust_t = SecTrustHolder
+public typealias sec_certificate_t = SecCertificateHolder
+public final class SecTrustHolder: @unchecked Sendable { let trust: SecTrust; init(_ trust: SecTrust) { self.trust = trust } }
+public final class SecCertificateHolder: @unchecked Sendable { let certificate: SecCertificate; init(_ certificate: SecCertificate) { self.certificate = certificate } }
+public func sec_trust_create(_ trust: SecTrust) -> sec_trust_t? { SecTrustHolder(trust) }
+public func sec_trust_copy_ref(_ trust: sec_trust_t) -> Unmanaged<SecTrust> { .passRetained(trust.trust) }
+public func sec_certificate_create(_ certificate: SecCertificate) -> sec_certificate_t? { SecCertificateHolder(certificate) }
+public func sec_certificate_copy_ref(_ certificate: sec_certificate_t) -> Unmanaged<SecCertificate> { .passRetained(certificate.certificate) }
+public typealias sec_protocol_verify_complete_t = (Bool) -> Void
+public typealias sec_protocol_verify_t = (sec_protocol_metadata_t, sec_trust_t, @escaping sec_protocol_verify_complete_t) -> Void
+/// The app decides about the other side's certificate, in place of the usual check.
+public func sec_protocol_options_set_verify_block(_ options: sec_protocol_options_t, _ verify_block: @escaping sec_protocol_verify_t, _ verify_block_queue: DispatchQueue) { options.decide = (verify_block, verify_block_queue) }
+/// The other side's own certificate comes first.
+@discardableResult public func sec_protocol_metadata_access_peer_certificate_chain(_ metadata: sec_protocol_metadata_t, _ handler: (sec_certificate_t) -> Void) -> Bool {
+    for one in metadata.certificates { handler(SecCertificateHolder(one)) }; return !metadata.certificates.isEmpty
 }
 /// The type that URLSession uses too.
 public typealias tls_protocol_version_t = FoundationNetworking.tls_protocol_version_t
@@ -34,7 +53,10 @@ public func sec_protocol_metadata_get_negotiated_protocol(_ metadata: sec_protoc
 
 /// One TLS client. It turns bytes into other bytes, and the connection moves them. Used on the connection's queue.
 final class TLSClient {
-    private let tls: OpaquePointer
+    private let tls: OpaquePointer, decide: (block: sec_protocol_verify_t, queue: DispatchQueue)?, name: String
+    enum Decision { case open, asked, made }
+    /// Whether the app has approved the other side's certificate. Made from the start when it doesn't ask to.
+    var decision: Decision
     let metadata = NWProtocolTLS.Metadata()
 
     init?(_ options: SecProtocolOptions, _ endpoint: NWEndpoint) {
@@ -49,8 +71,8 @@ final class TLSClient {
             }
         }
         let list = options.protocols.flatMap { [UInt8(clamping: $0.utf8.count)] + $0.utf8.prefix(255) }
-        guard !name.isEmpty, let tls = sim_tls_create(name, isAddress ? 1 : 0, options.verifies ? 1 : 0, list, UInt32(list.count), Int32(options.least?.rawValue ?? 0), Int32(options.most?.rawValue ?? 0)) else { return nil }
-        self.tls = tls
+        guard !name.isEmpty, let tls = sim_tls_create(name, isAddress ? 1 : 0, options.verifies && options.decide == nil ? 1 : 0, list, UInt32(list.count), Int32(options.least?.rawValue ?? 0), Int32(options.most?.rawValue ?? 0)) else { return nil }
+        self.tls = tls; self.name = name; decide = options.decide; decision = decide == nil ? .made : .open
     }
     deinit { sim_tls_free(tls) }
 
@@ -61,7 +83,7 @@ final class TLSClient {
             var name: UnsafePointer<UInt8>?
             let n = sim_tls_protocol(tls, &name)
             let chosen = name.map { String(decoding: UnsafeBufferPointer(start: $0, count: Int(n)), as: UTF8.self) }
-            metadata.securityProtocolMetadata = SecProtocolMetadata(version: tls_protocol_version_t(rawValue: UInt16(truncatingIfNeeded: sim_tls_version(tls))), chosen: chosen)
+            metadata.securityProtocolMetadata = SecProtocolMetadata(version: tls_protocol_version_t(rawValue: UInt16(truncatingIfNeeded: sim_tls_version(tls))), chosen: chosen, certificates: certificates())
             return .success(())
         case 0: return nil
         default:
@@ -75,6 +97,28 @@ final class TLSClient {
             }
             return .failure(.tls(code))
         }
+    }
+    private func certificates() -> [SecCertificate] {
+        var out: [SecCertificate] = []
+        while case let count = sim_tls_certificate(tls, Int32(out.count), nil, 0), count > 0 {
+            var bytes = [UInt8](repeating: 0, count: Int(count)); sim_tls_certificate(tls, Int32(out.count), &bytes, count)
+            guard let one = SecCertificateCreateWithData(nil, NSData(data: Data(bytes))) else { break }
+            out.append(one)
+        }
+        return out
+    }
+    /// Asks the app about the certificates. The answer comes once, on any thread.
+    func ask(_ answer: @escaping @Sendable (Bool) -> Void) {
+        guard let decide, let about = metadata.securityProtocolMetadata as SecProtocolMetadata?, !about.certificates.isEmpty else { return answer(false) }
+        var trust: SecTrust?; SecTrustCreateWithCertificates(about.certificates as NSArray, SecPolicyCreateSSL(true, name as NSString), &trust)
+        guard let trust else { return answer(false) }
+        let holder = SecTrustHolder(trust), once = Once(answer); nonisolated(unsafe) let block = decide.block
+        decide.queue.async { block(about, holder) { once.say($0) } }
+    }
+    private final class Once: @unchecked Sendable {
+        private let lock = NSLock(); private var answer: (@Sendable (Bool) -> Void)?
+        init(_ answer: @escaping @Sendable (Bool) -> Void) { self.answer = answer }
+        func say(_ yes: Bool) { let it = lock.withLock { defer { answer = nil }; return answer }; it?(yes) }
     }
     func feed(_ bytes: UnsafeRawBufferPointer) { if bytes.count > 0 { _ = sim_tls_feed(tls, bytes.baseAddress, Int32(bytes.count)) } }
     /// What has to go to the other side now

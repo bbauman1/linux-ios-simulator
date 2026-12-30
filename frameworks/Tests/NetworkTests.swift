@@ -3,6 +3,7 @@ import class FoundationNetworking.URLSessionConfiguration
 import Foundation
 import FoundationNetworking
 import Network
+import Security
 import SystemConfiguration
 
 @main struct Main {
@@ -225,5 +226,25 @@ extension Main {
         check(strangerLog.all.contains { $0.contains("-9807") || $0.contains("-9808") }, "unknown certificate: \(strangerLog.all)"); stranger.cancel()
         let (allowed, allowedLog) = await attempt("localhost", second) { sec_protocol_options_set_peer_authentication_required($0.securityProtocolOptions, false) }
         check(allowedLog.all.contains("ready"), "allowed by the app"); allowed.cancel()
+
+        // The app decides itself, as those that pin a certificate do. It takes its time, and nothing may go through before.
+        for yes in [true, false] {
+            let seen = Log()
+            let (pinned, pinnedLog) = await attempt("localhost", second) {
+                sec_protocol_options_set_verify_block($0.securityProtocolOptions, { about, trust, done in
+                    let real = sec_trust_copy_ref(trust).takeRetainedValue(), chain = SecTrustCopyCertificateChain(real) as? [SecCertificate] ?? []
+                    var direct = 0; sec_protocol_metadata_access_peer_certificate_chain(about) { _ = sec_certificate_copy_ref($0).takeRetainedValue(); direct += 1 }
+                    seen.add("\(chain.first.flatMap { SecCertificateCopySubjectSummary($0) } ?? "?") \(direct) \(SecTrustEvaluateWithError(real, nil))")
+                    nonisolated(unsafe) let done = done
+                    queue.asyncAfter(deadline: .now() + 0.2) { seen.add("answers"); done(yes); done(!yes) }
+                }, queue)
+            }
+            same(seen.all, ["localhost 1 false", "answers"], "asked once, with the certificate"); same(pinnedLog.all.contains("ready"), yes, "the app's answer: \(pinnedLog.all)")
+            if yes {
+                pinned.receive(minimumIncompleteLength: 6, maximumLength: 100) { data, _, _, _ in pinnedLog.add(data ?? Data()); pinnedLog.add("got") }
+                sure(await pinnedLog.wait(for: "got"), "answer"); same(String(decoding: pinnedLog.data, as: UTF8.self), "olleh\n", "encrypted both ways")
+            } else { sure(await pinnedLog.wait(for: "sent false"), "nothing sent"); check(pinnedLog.all.contains { $0.contains("-9807") }, "why: \(pinnedLog.all)") }
+            pinned.cancel()
+        }
     }
 }

@@ -18,6 +18,7 @@ struct sim_tls *sim_tls_create(const char *host, int is_address, int verify, con
 void sim_tls_free(struct sim_tls *);
 int sim_tls_handshake(struct sim_tls *);  // 1 done, 0 needs more bytes, -1 failed
 long sim_tls_verify_result(struct sim_tls *);
+int sim_tls_certificate(struct sim_tls *, int index, uint8_t *bytes, int room);
 int sim_tls_version(struct sim_tls *);
 unsigned sim_tls_protocol(struct sim_tls *, const uint8_t **name);
 int sim_tls_feed(struct sim_tls *, const void *bytes, int count);
