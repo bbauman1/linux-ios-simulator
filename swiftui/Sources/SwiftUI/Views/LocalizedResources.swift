@@ -3,7 +3,7 @@ import Foundation
 import FoundationAdditions
 
 extension Text { @_disfavoredOverload nonisolated public init(_ resource: LocalizedStringResource) { self.init(verbatim: String(localized: resource)) } }
-extension LocalizedStringKey.StringInterpolation { public mutating func appendInterpolation(_ resource: LocalizedStringResource) { appendLiteral(String(localized: resource)) } }
+extension LocalizedStringKey.StringInterpolation { public mutating func appendInterpolation(_ resource: LocalizedStringResource) { appendInterpolation(String(localized: resource)) } }
 extension Label where Title == Text, Icon == Image {
     @_disfavoredOverload public init(_ title: LocalizedStringResource, systemImage name: String) { self.init(title: { Text(title) }, icon: { Image(systemName: name) }) }
     @_disfavoredOverload public init(_ title: LocalizedStringResource, image name: String) { self.init(title: { Text(title) }, icon: { Image(name) }) }

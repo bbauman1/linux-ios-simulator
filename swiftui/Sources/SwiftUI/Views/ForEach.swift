@@ -5,6 +5,8 @@ public struct ForEach<Data: RandomAccessCollection, ID: Hashable, Content> {
     public var content: (Data.Element) -> Content
     let id: (Data.Element) -> ID
     var delete: ((IndexSet) -> Void)?
+    var move: ((IndexSet, Int) -> Void)?
+    var insert: RowInsertion?
 }
 extension ForEach: View where Content: View { public typealias Body = Never }
 extension ForEach where Content: View {
@@ -22,7 +24,17 @@ extension ForEach where Content: View {
         self.init(data: data, content: content, id: { $0.wrappedValue[keyPath: id] })
     }
     public func onDelete(perform action: ((IndexSet) -> Void)?) -> Self { var copy = self; copy.delete = action; return copy }
-    public func onMove(perform action: ((IndexSet, Int) -> Void)?) -> Self { self }
+    public func onMove(perform action: ((IndexSet, Int) -> Void)?) -> Self { var copy = self; copy.move = action; return copy }
+}
+public protocol DynamicViewContent<Data>: View {
+    associatedtype Data: Collection
+    var data: Data { get }
+}
+extension ForEach: DynamicViewContent where Content: View {}
+extension View {
+    /// Keeps a row where it is.
+    public func moveDisabled(_ isDisabled: Bool) -> some View { trait { if isDisabled { $0.isMoveDisabled = true } } }
+    public func deleteDisabled(_ isDisabled: Bool) -> some View { trait { if isDisabled { $0.isDeleteDisabled = true } } }
 }
 extension ForEach: PrimitiveView where Content: View {
     func makeNode(_ context: NodeContext) -> Node { ForEachNode<Data, ID, Content>(context) }
@@ -51,15 +63,27 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
     }
     override func makeItems() -> [LayoutItem] {
         let view = view as! ForEach<Data, ID, Content>
-        return nodes.enumerated().flatMap { index, entry in
-            entry.node.items.enumerated().map { number, item in
-                let base = number == 0 ? env.scrollPlaces.map { ScrollPlaceItem(item, id: item.id, env: env, places: $0, key: entry.id) } ?? item : item
-                return TraitItem(base, id: base.id, env: env) {
-                    if $0.tag == nil { $0.tag = entry.id }
-                    if let delete = view.delete { $0.delete = { delete(IndexSet(integer: index)) } }
-                }
+        var items: [LayoutItem] = []
+        for (index, entry) in nodes.enumerated() {
+            for (number, item) in entry.node.items.enumerated() {
+                var base = item
+                if number == 0, let places = env.scrollPlaces { base = ScrollPlaceItem(item, id: item.id, env: env, places: places, key: entry.id) }
+                items.append(TraitItem(base, id: base.id, env: env) { traits in
+                    if traits.tag == nil { traits.tag = entry.id }
+                    if let delete = view.delete { traits.delete = { delete(IndexSet(integer: index)) } }
+                    if traits.isDeleteDisabled { traits.delete = nil }
+                    traits.rowDrop = rowDrop(index, view, canMove: !traits.isMoveDisabled)
+                })
             }
         }
+        return items
+    }
+    private func rowDrop(_ index: Int, _ view: ForEach<Data, ID, Content>, canMove: Bool) -> RowDrop? {
+        guard view.move != nil || view.insert != nil else { return nil }
+        var drop = RowDrop(source: id, index: index)
+        drop.insert = view.insert
+        if canMove, let move = view.move { drop.move = { move($0, $1) } }
+        return drop
     }
 }
 

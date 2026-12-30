@@ -18,7 +18,8 @@ public struct Text: View, Equatable, Sendable {
         static func == (a: Self, b: Self) -> Bool { valuesMatch(a.style, b.style) }
     }
     indirect enum Storage: Equatable, Sendable {
-        case verbatim(String), localized(LocalizedStringKey), concat(Text, Text)
+        case verbatim(String), localized(LocalizedStringKey, table: String?, bundle: Bundle?), concat(Text, Text)
+        case attributed(AttributedString)
         case date(Date, DateStyle)
     }
     public enum DateStyle: Hashable, Sendable { case time, date, relative, offset, timer }
@@ -29,10 +30,10 @@ public struct Text: View, Equatable, Sendable {
     nonisolated public init(verbatim content: String) { storage = .verbatim(content) }
     @_disfavoredOverload
     nonisolated public init<S: StringProtocol>(_ content: S) { storage = .verbatim(String(content)) }
-    nonisolated public init(_ key: LocalizedStringKey, tableName: String? = nil, bundle: Bundle? = nil, comment: StaticString? = nil) { storage = .localized(key) }
+    nonisolated public init(_ key: LocalizedStringKey, tableName: String? = nil, bundle: Bundle? = nil, comment: StaticString? = nil) { storage = .localized(key, table: tableName, bundle: bundle) }
     nonisolated public init<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String { storage = .verbatim(format.format(input)) }
     nonisolated public init(_ date: Date, style: DateStyle) { storage = .date(date, style) }
-    nonisolated public init(_ attributed: AttributedString) { storage = .verbatim(String(attributed.characters)) }
+    nonisolated public init(_ attributed: AttributedString) { storage = .attributed(attributed) }
 
     nonisolated private func with(_ modifier: Modifier) -> Text { var copy = self; copy.modifiers.append(modifier); return copy }
     nonisolated public func font(_ font: Font?) -> Text { with(.font(font)) }
@@ -55,13 +56,14 @@ public struct Text: View, Equatable, Sendable {
         let all = outer + modifiers.reversed()
         switch storage {
         case .concat(let a, let b): return a.runs(env, outer: all) + b.runs(env, outer: all)
-        case .localized(let key):
-            return key.segments.flatMap { segment -> [ResolvedText.Run] in
-                switch segment {
-                case .literal(let string): return [run(string, env, all)]
-                case .text(let text): return text.runs(env, outer: all)
+        case .localized(let key, let table, let bundle):
+            return key.pieces(table, bundle, env).flatMap { piece -> [ResolvedText.Run] in
+                switch piece {
+                case .string(let string, let marks): return [run(string, env, all + marks)]
+                case .text(let text, let marks): return text.runs(env, outer: all + marks)
                 }
             }
+        case .attributed(let string): return string.runs.map { run(String(string[$0.range].characters), env, all + Self.modifiers($0.attributes, env)) }
         case .verbatim(let string): return [run(string, env, all)]
         case .date(let date, let style): return [run(Self.format(date, style, env), env, all)]
         }
@@ -213,35 +215,6 @@ extension View {
     public func bold(_ isActive: Bool = true) -> some View { environment(\.fontWeight, isActive ? .bold : nil) }
     public func fontDesign(_ design: Font.Design?) -> some View { environment(\.fontDesign, design) }
     public func textCase(_ textCase: Text.Case?) -> some View { environment(\.textCase, textCase) }
-}
-
-public struct LocalizedStringKey: Equatable, ExpressibleByStringInterpolation, Sendable {
-    enum Segment: Equatable, Sendable { case literal(String), text(Text) }
-    var segments: [Segment]
-    public init(_ value: String) { segments = [.literal(value)] }
-    public init(stringLiteral value: String) { self.init(value) }
-    public init(stringInterpolation: StringInterpolation) { segments = stringInterpolation.segments }
-
-    public struct StringInterpolation: StringInterpolationProtocol {
-        var segments: [Segment] = []
-        public init(literalCapacity: Int, interpolationCount: Int) {}
-        public mutating func appendLiteral(_ literal: String) {
-            if case .literal(let last)? = segments.last { segments[segments.count - 1] = .literal(last + literal) } else { segments.append(.literal(literal)) }
-        }
-        public mutating func appendInterpolation(_ string: String) { appendLiteral(string) }
-        public mutating func appendInterpolation(_ text: Text) { segments.append(.text(text)) }
-        public mutating func appendInterpolation<F: FormatStyle>(_ input: F.FormatInput, format: F) where F.FormatOutput == String { appendLiteral(format.format(input)) }
-        /// Numbers in localized text are formatted for the locale, so 1234 shows as 1,234.
-        public mutating func appendInterpolation<T: BinaryInteger>(_ value: T) { appendLiteral(Int(value).formatted(.number.locale(Locale(identifier: "en_US")))) }
-        public mutating func appendInterpolation(_ value: Double) { appendLiteral(String(format: "%f", value)) }
-        public mutating func appendInterpolation(_ value: Float) { appendLiteral(String(format: "%f", value)) }
-        public mutating func appendInterpolation(_ value: Double, specifier: String) { appendLiteral(String(format: specifier, value)) }
-        public mutating func appendInterpolation(_ value: CGFloat, specifier: String) { appendLiteral(String(format: specifier, Double(value))) }
-        public mutating func appendInterpolation(_ value: Int, specifier: String) { appendLiteral(String(format: specifier, value)) }
-        public mutating func appendInterpolation(_ date: Date, style: Text.DateStyle) { segments.append(.text(Text(date, style: style))) }
-        @_disfavoredOverload
-        public mutating func appendInterpolation<T>(_ value: T) { appendLiteral(String(describing: value)) }
-    }
 }
 
 // MARK: - Text engine boundary
