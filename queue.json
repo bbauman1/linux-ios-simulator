@@ -75,6 +75,14 @@
    "title": "Objective-C compiler: XML delegates, PDFs, saved names, Core Data in the check",
    "body": "More of what apps need from the compiler for Objective-C, before its second release:\n\n- `XMLParserDelegate`: the start of an element was never reported to an app that takes its attributes as `[String: String]`, which is the usual way. Feeds came out empty. Services on the network and archives had the same kind of fault.\n- A drawing context can write a PDF: `CGContext(consumer:mediaBox:_:)`, pages and links.\n- Core Data builds again after its import of FoundationAdditions, and `scripts/check-objc-compiler.sh` builds it from now on. The check takes under 4 minutes.\n- GNUstep Base: saving `NSPersonNameComponents` crashed, and names never were equal. Equal attributed texts, locales, calendars and character sets have equal hashes. `NSHashTable` has Apple's properties.\n- `keyPathsForValuesAffectingValue(forKey:)` can be overridden with `Set<String>`.\n- The flow player for UIKit apps knows an iPad. `24-pad-swiftui` passes, and `24-pad-uikit` except for one scenario.\n- Casts between `UIFont` and `CTFont` are the rewriter's, so `library-names` leaves them out with this compiler.",
    "since": 1798673000.8782852
+  },
+  {
+   "pr": 1000062,
+   "branch": "telegram/live-pictures",
+   "sha": "59f56441a431cde0c7c1dd0e0d0123e39d4416e3",
+   "title": "Libraries built from source, pictures in shared memory, and a glass crash",
+   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFound by using two large messaging apps that mix Swift and Objective-C.\n\n- **Libraries built from source** (`xcode-build`): some Swift packages offer a part only as a compiled `.xcframework` to download. If the download is blocked, or can't be converted, but the source is public, it can be built for Linux instead: `SIM_LIBRARIES` names a folder with `<target>/`, holding a static library and, where needed, `include/` with headers and a module map.\n- **Pictures in shared memory**: a layer shows an `IOSurface` as its contents and follows what Metal draws into it. Such layers stayed empty.\n- **Glass that goes away under a finger** no longer crashes: a touch that outlives its glass view is ignored.\n- **Microphone permission for Objective-C apps** follows `SIM_MICROPHONE`, as it does for Swift apps.\n\nTested with new unit tests for the library folder and the pictures in shared memory, beside the existing ones of `uikit` and `objc-frameworks`. In the app, a voice message can be recorded and sent.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
+   "since": 1798673155.1759317
   }
  ],
  "refused": {
@@ -87,8 +95,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798673155.0192575,
-  "beat": 1798673155.0192578
+  "since": 1798673157.7206454,
+  "beat": 1798673157.7206457
  },
  "limit": 8,
  "runs": [
@@ -372,7 +380,7 @@
   1000054,
   1000053
  ],
- "last": 1000061,
+ "last": 1000062,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
