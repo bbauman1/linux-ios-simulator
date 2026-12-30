@@ -1,0 +1,1105 @@
+{
+ "role": "application",
+ "label": "StatesUIKit",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": "Fruit",
+           "value": null,
+           "frame": [
+            0,
+            53.667,
+            393,
+            44
+           ],
+           "children": [
+            {
+             "role": "heading",
+             "label": "Fruit",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              178.333,
+              65.333,
+              36.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "button",
+             "label": "Done",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              335.333,
+              53.667,
+              49.667,
+              44
+             ],
+             "children": []
+            }
+           ]
+          },
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              393,
+              852
+             ],
+             "children": [
+              {
+               "role": "scrollView",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                393,
+                852
+               ],
+               "children": [
+                {
+                 "role": "heading",
+                 "label": "In the basket",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  119.667,
+                  393,
+                  28.0
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Banana",
+                 "value": "",
+                 "frame": [
+                  0,
+                  147.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    147.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    147.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      147.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Remove Banana",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    19.167,
+                    155.667,
+                    25.667,
+                    25.667
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "remove",
+                     "identifier": "minus.circle.fill",
+                     "value": null,
+                     "frame": [
+                      19.167,
+                      156.667,
+                      25.667,
+                      25.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Banana",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    159.667,
+                    56.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    191.667,
+                    333,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Reorder Banana",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    346,
+                    147.667,
+                    27,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "drag",
+                     "identifier": "line.horizontal.3",
+                     "value": null,
+                     "frame": [
+                      346,
+                      162.667,
+                      27,
+                      15
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Cherry",
+                 "value": "",
+                 "frame": [
+                  0,
+                  192.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    192.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      192.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Remove Cherry",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    19.167,
+                    200.0,
+                    25.667,
+                    25.667
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "remove",
+                     "identifier": "minus.circle.fill",
+                     "value": null,
+                     "frame": [
+                      19.167,
+                      201.0,
+                      25.667,
+                      25.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Cherry",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    204.0,
+                    52,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    236.0,
+                    333,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Reorder Cherry",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    346,
+                    192.0,
+                    27,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "drag",
+                     "identifier": "line.horizontal.3",
+                     "value": null,
+                     "frame": [
+                      346,
+                      207.0,
+                      27,
+                      15
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Apple",
+                 "value": "",
+                 "frame": [
+                  0,
+                  236.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    236.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      236.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    },
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      236.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Remove Apple",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    19.167,
+                    244.333,
+                    25.667,
+                    25.667
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "remove",
+                     "identifier": "minus.circle.fill",
+                     "value": null,
+                     "frame": [
+                      19.167,
+                      245.333,
+                      25.667,
+                      25.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Apple",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    248.333,
+                    44.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    280.333,
+                    333,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Reorder Apple",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    346,
+                    236.333,
+                    27,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "drag",
+                     "identifier": "line.horizontal.3",
+                     "value": null,
+                     "frame": [
+                      346,
+                      251.333,
+                      27,
+                      15
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Date",
+                 "value": "",
+                 "frame": [
+                  0,
+                  280.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    280.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      280.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Remove Date",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    19.167,
+                    288.667,
+                    25.667,
+                    25.667
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "remove",
+                     "identifier": "minus.circle.fill",
+                     "value": null,
+                     "frame": [
+                      19.167,
+                      289.667,
+                      25.667,
+                      25.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Date",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    292.667,
+                    36,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    324.667,
+                    333,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Reorder Date",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    346,
+                    280.667,
+                    27,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "drag",
+                     "identifier": "line.horizontal.3",
+                     "value": null,
+                     "frame": [
+                      346,
+                      295.667,
+                      27,
+                      15
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Elderberry",
+                 "value": "",
+                 "frame": [
+                  0,
+                  325.0,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    325.0,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      325.0,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Remove Elderberry",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    19.167,
+                    333.0,
+                    25.667,
+                    25.667
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "remove",
+                     "identifier": "minus.circle.fill",
+                     "value": null,
+                     "frame": [
+                      19.167,
+                      334.0,
+                      25.667,
+                      25.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Elderberry",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    337.0,
+                    79.333,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    369.0,
+                    333,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "Reorder Elderberry",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    346,
+                    325.0,
+                    27,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "drag",
+                     "identifier": "line.horizontal.3",
+                     "value": null,
+                     "frame": [
+                      346,
+                      340.0,
+                      27,
+                      15
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "heading",
+                 "label": "More",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  391.333,
+                  393,
+                  28
+                 ],
+                 "children": []
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Add fruit",
+                 "value": "",
+                 "frame": [
+                  0,
+                  419.333,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    419.333,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    419.333,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      419.333,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "button",
+                   "label": "Insert Add fruit",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    19.167,
+                    427.333,
+                    25.667,
+                    25.667
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "add",
+                     "identifier": "plus.circle.fill",
+                     "value": null,
+                     "frame": [
+                      19.167,
+                      428.333,
+                      25.667,
+                      25.667
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Add fruit",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    431.333,
+                    65.667,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    60,
+                    463.333,
+                    333,
+                    0.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": "Details",
+                 "value": "",
+                 "frame": [
+                  0,
+                  463.667,
+                  393,
+                  44.333
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    463.667,
+                    393,
+                    44.333
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      463.667,
+                      393,
+                      44.333
+                     ],
+                     "children": []
+                    }
+                   ]
+                  },
+                  {
+                   "role": "staticText",
+                   "label": "Details",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    475.667,
+                    52,
+                    20.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    20,
+                    507.667,
+                    373,
+                    0.333
+                   ],
+                   "children": []
+                  },
+                  {
+                   "role": "button",
+                   "label": "chevron",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    362.667,
+                    478.667,
+                    10.333,
+                    14
+                   ],
+                   "enabled": false,
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  360,
+                  97.667,
+                  30,
+                  705
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    387,
+                    410.667,
+                    3,
+                    389.0
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  49.333,
+                  819,
+                  294.333,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    52.333,
+                    846,
+                    288.333,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  360,
+                  97.667,
+                  30,
+                  705
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    387,
+                    410.667,
+                    3,
+                    389.0
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  49.333,
+                  819,
+                  294.333,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    52.333,
+                    846,
+                    288.333,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
