@@ -118,6 +118,40 @@ static float4 work(O in, int which, texture2d<float> t, sampler s) { if (which =
 fragment float4 eight(O in [[stage_in]], constant int &w [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return work(in, w, t, s); }\n\
 fragment float4 single(O in [[stage_in]], constant int &w [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]], uint id [[primitive_id]]) { return work(in, w, t, s) + 0 * float(id); }\n";
 
+// As larger engines write them: function constants choose what a shader does, styles stand in tables, shadows in layers of depth
+static NSString *const Settled = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+constant int part [[function_constant(0)]];\n\
+constant bool dim [[function_constant(1)]];\n\
+constant float share [[function_constant(2)]];\n\
+constant bool striped = is_function_constant_defined(share) && !dim;\n\
+constant uint Kinds = 3;\n\
+constexpr sampler smooth_(filter::linear, address::repeat);\n\
+constant float2x2 turn = float2x2(0.6, -0.8, 0.8, 0.6);\n\
+enum Kind : uint { plain, dashed, dotted };\n\
+struct Own { float2 at; float F; float K; };\n\
+struct Style { packed_float3 tint; float width; float4 extra; uint kind; };\n\
+struct O { float4 position [[position]]; float2 uv; uint style [[flat]]; };\n\
+vertex O floor_(uint id [[vertex_id]], uint n [[instance_id]]) { O o; float2 p = float2(id & 1, id >> 1) * 2 - 1; float w = 1.3 + p.y; o.position = float4(p.x * (1 + 0.2 * n), p.y * 0.9 * w + 0.1 * p.x, (0.3 + 0.1 * n + 0.2 * p.x) * w, w); o.uv = p * 3.1 + float(n) * 0.3; o.style = n; return o; }\n\
+static float4 lines(O in, constant Style *styles) { Style s = styles[in.style]; float a = fract(in.uv.x) / fwidth(in.uv.x) * 0.1; if (s.kind == dashed && in.uv.y > 0.5) a *= 0.5; return float4(float3(s.tint) * min(a, 1.0), s.width); }\n\
+static float shade(float2 uv, depth2d_array<float> d) { constexpr sampler c(compare_func::less, filter::linear, address::clamp_to_edge); float4 four = d.gather(c, fract(uv), 1); return d.sample_compare(c, fract(uv), 1, 0.5) * 0.5 + dot(four, float4(0.1)); }\n\
+static float4 work(O in, constant Style *styles, texture2d<float> t, texture2d_array<half> all, texturecube<float> sky, depth2d_array<float> d) {\n\
+  float4 c = float4(0, 0, 0, 1); float weights[Kinds];\n\
+  for (uint i = 0; i < Kinds; i++) weights[i] = float(i) * 0.1;\n\
+  if (part == 0) { uint k = uint(int(floor(in.uv.x * 2)) & 3) % Kinds; Style s = styles[k]; c = s.extra + weights[k]; if (s.kind == dotted) c.r += styles[(k + 1) % Kinds].tint.y; }\n\
+  else if (part == 1) { c = lines(in, styles); }\n\
+  else if (part == 2) { if (in.uv.y > 0) c.rgb *= 0.5; c.rg += shade(in.uv, d); }\n\
+  else if (part == 3) { c = float4(all.sample(smooth_, in.uv, uint(in.style))) * 0.5 + sky.sample(smooth_, normalize(float3(in.uv, 0.7))) * 0.5; if (in.uv.x > 1.5) return c * 0.3; }\n\
+  else { float4 p = float4(in.uv, 0, 1); float2 q = in.uv; p.xy *= turn; q *= turn; c = part == 4 ? t.sample(smooth_, p.xy) * float4(half4(half3(half4(half2(q), 1, 1)), 1)) : styles[2].extra; if (length(in.uv) < 0.4) discard_fragment(); }\n\
+  vector_float2 V = in.uv; float F = 0; int n = 0; for (float k = 0; n++ < 9 && k < V.x * 2; k++) { F += float(k++) * 0.1; if (in.uv.y > 1) F += 0.05 * --k + 0.02 * k++; if (F > 1.5) break; } c.g = fract(c.g + F); Own I; I.at = V * 0.1; I.F = F; I.K = in.uv.y > 0 ? 0.2 : 0.1; c.r = fract(c.r + I.at.y * I.K + I.F);\n\
+  if (dim) c.rgb *= 0.5;\n\
+  if (striped && fract(in.uv.y) < share) c.b = 1;\n\
+  return c; }\n\
+fragment float4 eight(O in [[stage_in]], constant Style *styles [[buffer(0)]], texture2d<float> t [[texture(0)]], texture2d_array<half> all [[texture(1)]], texturecube<float> sky [[texture(2)]], depth2d_array<float> d [[texture(3)]]) { return work(in, styles, t, all, sky, d); }\n\
+template <int N> fragment float4 one_by_one(O in [[stage_in]], constant Style *styles [[buffer(0)]], texture2d<float> t [[texture(0)]], texture2d_array<half> all [[texture(1)]], texturecube<float> sky [[texture(2)]], depth2d_array<float> d [[texture(3)]]) { return work(in, styles, t, all, sky, d); }\n\
+template [[host_name(\"single\")]] fragment float4 one_by_one<1>(O, constant Style *, texture2d<float>, texture2d_array<half>, texturecube<float>, depth2d_array<float>);\n";
+
 typedef struct { float p[2], z, w; } In;
 static id<MTLDevice> device;
 static id<MTLCommandQueue> queue;
@@ -562,6 +596,148 @@ int main(void) {
       int bad = 0, different = 0;
       for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 2, different += px[1][i] != px[1][i % 4];
       if (bad > 8 || different < W * H / 2) printf("slope %d: %d wrong, %d drawn\n", k, bad, different), wrong++;
+    }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // A cast between vectors converts the numbers and never takes over their bits, and true is 1 in what comparing vectors gives.
+    NSError *problem = nil;
+    id<MTLLibrary> casts = [device newLibraryWithSource:@"\
+#include <metal_stdlib>\n\
+#include <TargetConditionals.h>\n\
+#include <metal_type_traits>\n\
+#if !TARGET_OS_SIMULATOR || TARGET_OS_OSX\n\
+#error The simulator has its own switches\n\
+#endif\n\
+struct Seen { metal::float4 position [[position]]; metal::float2 uv; };\n\
+typedef ::Seen Same;\n\
+vertex ::Seen seen(uint id [[vertex_id]], ushort view [[amplification_id]], ushort views [[amplification_count]], constant metal::float4x4 *all [[buffer(0)]]) { Same o; o.position = all[view] * ::metal::float4(id, 0, 0, views); o.uv = metal::float2(0.5); return o; }\n\
+using namespace metal;\n\
+static float2 twice(float2);\n\
+static float2 twice(float2 v) { return v * 2; }\n\
+struct S { float2 a[2]; };\n\
+kernel void casts(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n\
+  float2 p = float2(i) + float2(5.5, 9.75); S s; s.a[1] = p;\n\
+  int2 whole = (int2)p, m = -(int2)s.a[1].yx; uint2 u = static_cast<uint2>(twice(p)); ushort2 q = (ushort2)(int2)p; float2 f = (float2)q / 2.0, g = (float2)twice((float2)whole).yx;\n\
+  float v[12] = {float(whole.x), float(whole.y), float(m.x), float(m.y), float(u.x), float(u.y), f.x, f.y, g.x, g.y, ((float3)2.0).z, float((p > (float2)whole).x)};\n\
+  for (int k = 0; k < 12; k++) o[i * 12 + k] = v[k]; }\n\
+namespace outer { constant float more [[function_constant(0)]]; constant short2 pair [[function_constant(5)]]; constant half tenth [[function_constant(6)]]; static float mod(float a, float b) { return a - b * floor(a / b); }\n\
+namespace inner { constant float two = 2; kernel void apart(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) { o[i] = outer::mod(i, inner::two) + more + pair.y * 100 + tenth; } } }\n\
+template <typename T, int N> static vec<T, N> smaller(vec<T, N> a, vec<T, N> b) { return select(a, b, b<a && a>0); }\n\
+template <typename T, typename E = typename enable_if<is_floating_point<typename make_scalar<T>::type>::value>::type> static T rest(T x, T y) { return x - y * floor(x / y); }\n\
+template <typename T> static enable_if_t<is_integral_v<T>, float> kind(T) { return 1; }\n\
+template <typename T> static enable_if_t<is_floating_point_v<T>, float> kind(T) { return 2; }\n\
+kernel void truths(device float *o [[buffer(0)]], uint i [[thread_position_in_grid]]) {\n\
+  float2 p = float2(i) + float2(5.5, 9.75), q = p - 1; bool2 b = p > q, whole = bool2(0.5, 0); bool2 on = true; int n = 3; bool one = n > 2 && p.x > 100 || !whole.y;\n\
+  float2 v = smaller<float, 2>(p, q); for (int k = 0; k < 3 && v.x > 0; k++) v -= float2(v > 2);\n\
+  float r[12] = {rest(p, float2(4)).y - fmod(p.y, 4) + kind(i) * (is_same_v<float2, make_vector_t<float, 2>> ? kind(p.x) - 1 : 0), float(b.x + b.y), float2(whole).x, float2(on).y, float(one), v.x, v.y, float((ushort2(p) == 5).x), float2(!(p < 3) == bool2(true)).x, float3(bool3(p > 7, true)).x, float2(p > q && p < 3 || p != q).y, dot(float2(!b), float2(1))};\n\
+  for (int k = 0; k < 12; k++) o[i * 12 + k] = r[k]; }\n" options:nil error:&problem];
+    if (!casts) printf("%s\n", problem.localizedDescription.UTF8String);
+    CHECK(casts != nil && [casts newFunctionWithName:@"seen"]);
+    {
+      // Functions and function constants in a namespace have it in their names.
+      MTLFunctionConstantValues *v = [MTLFunctionConstantValues new];
+      const float more = 10;
+      [v setConstantValue:&more type:MTLDataTypeFloat withName:@"outer::more"];
+      const int16_t pair[2] = {7, -3};
+      const uint16_t half = 0x3800;  // 0.5
+      [v setConstantValue:pair type:MTLDataTypeShort2 withName:@"outer::pair"]; [v setConstantValue:&half type:MTLDataTypeHalf atIndex:6];
+      id<MTLFunction> f = [casts newFunctionWithName:@"outer::inner::apart" constantValues:v error:&problem];
+      CHECK(f && ![casts newFunctionWithName:@"apart"]);
+      id<MTLBuffer> out = [device newBufferWithLength:20 * 4 options:0];
+      id<MTLCommandBuffer> b = [queue commandBuffer];
+      id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+      [e setComputePipelineState:[device newComputePipelineStateWithFunction:f error:NULL]];
+      [e setBuffer:out offset:0 atIndex:0];
+      [e dispatchThreads:MTLSizeMake(20, 1, 1) threadsPerThreadgroup:MTLSizeMake(20, 1, 1)];
+      [e endEncoding]; [b commit]; [b waitUntilCompleted];
+      CHECK(((float *)out.contents)[4] == -289.5f && ((float *)out.contents)[19] == -288.5f);
+    }
+    int wrong = 0;
+    for (int part = 0; part < 2; part++) {
+      id<MTLBuffer> out = [device newBufferWithLength:20 * 12 * 4 options:0];
+      id<MTLCommandBuffer> b = [queue commandBuffer];
+      id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+      [e setComputePipelineState:[device newComputePipelineStateWithFunction:[casts newFunctionWithName:part ? @"truths" : @"casts"] error:NULL]];
+      [e setBuffer:out offset:0 atIndex:0];
+      [e dispatchThreads:MTLSizeMake(20, 1, 1) threadsPerThreadgroup:MTLSizeMake(20, 1, 1)];
+      [e endEncoding]; [b commit]; [b waitUntilCompleted];
+      for (int i = 0; i < 20; i++) {
+        const float x = 5 + i, y = 9 + i, right[2][12] = {{x, y, -y, -x, 2 * x + 1, 2 * y + 1, x / 2, y / 2, 2 * y, 2 * x, 2, 1}, {1, 2, 1, 1, 1, x - 3.5f, y - 3.25f, i == 0, 1, i > 1, 1, 0}};
+        for (int k = 0; k < 12; k++) {
+          const float is = ((float *)out.contents)[i * 12 + k];
+          if (is != right[part][k] && !wrong++) printf("%s, row %d, number %d: %g instead of %g\n", part ? "truths" : "casts", i, k, is, right[part][k]);
+        }
+      }
+    }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // Function constants, tables, layers and a depth picture with a stencil: eight pixels at once and one by one draw the same.
+    enum { W = 90, H = 70 };
+    NSError *problem = nil;
+    id<MTLLibrary> settled = [device newLibraryWithSource:Settled options:nil error:&problem];
+    if (!settled) printf("%s\n", problem.localizedDescription.UTF8String);
+    CHECK(settled != nil);
+    uint8_t raw[16 * 16 * 4];
+    float far[16 * 16];
+    for (int i = 0; i < 16 * 16 * 4; i++) raw[i] = i % 4 == 3 ? 255 : (i / 4 + i / 64 + i % 4 * 5) % 9 * 28;
+    for (int i = 0; i < 16 * 16; i++) far[i] = (i * 7 + i / 16) % 11 / 11.f;
+    id<MTLTexture> pictures[4];
+    for (int k = 0; k < 4; k++) {
+      MTLTextureDescriptor *d = [MTLTextureDescriptor texture2DDescriptorWithPixelFormat:k == 3 ? MTLPixelFormatDepth32Float : MTLPixelFormatRGBA8Unorm width:16 height:16 mipmapped:NO];
+      if (k == 1 || k == 3) d.textureType = MTLTextureType2DArray, d.arrayLength = 2;
+      if (k == 2) d.textureType = MTLTextureTypeCube;
+      pictures[k] = [device newTextureWithDescriptor:d];
+      for (int slice = 0; slice < (k == 0 ? 1 : k == 2 ? 6 : 2); slice++) {
+        [pictures[k] replaceRegion:MTLRegionMake2D(0, 0, 16, 16) mipmapLevel:0 slice:slice withBytes:k == 3 ? (void *)far : raw bytesPerRow:64 bytesPerImage:1024];
+        for (int i = 0; i < 16 * 16 * 4; i++) if (i % 4 != 3) raw[i] = raw[i] * 5 + 31;
+      }
+    }
+    const struct { float tint[3], width, extra[4]; uint32_t kind, rest[3]; } styles[3] = {{{1, .5, .2}, .8, {.1, .2, .3, 1}, 0}, {{.3, .9, .6}, 1, {.7, .1, .5, 1}, 1}, {{.2, .4, 1}, .6, {.4, .8, .2, .5}, 2}};
+    int wrong = 0;
+    for (int k = 0; k < 48; k++) {
+      const int part = k % 6, samples = k / 6 % 2 ? 4 : 1;
+      const BOOL dim = k / 12 % 2;
+      const float share = .3f;
+      static uint8_t px[2][W * H * 4];
+      for (int one = 0; one < 2; one++) {
+        MTLFunctionConstantValues *v = [MTLFunctionConstantValues new];
+        [v setConstantValue:&part type:MTLDataTypeInt atIndex:0]; [v setConstantValue:&dim type:MTLDataTypeBool atIndex:1];
+        if (k / 24) [v setConstantValue:&share type:MTLDataTypeFloat atIndex:2];
+        MTLRenderPipelineDescriptor *d = [MTLRenderPipelineDescriptor new];
+        d.vertexFunction = [settled newFunctionWithName:@"floor_"], d.fragmentFunction = [settled newFunctionWithName:one ? @"single" : @"eight" constantValues:v error:NULL];
+        d.colorAttachments[0].pixelFormat = MTLPixelFormatRGBA8Unorm, d.depthAttachmentPixelFormat = d.stencilAttachmentPixelFormat = MTLPixelFormatDepth32Float_Stencil8, d.rasterSampleCount = samples;
+        // The first drawing counts in the stencil, the second stays where that is 1. What a failed test would do makes the engine go pixel by pixel.
+        id<MTLDepthStencilState> tests[2];
+        for (int i = 0; i < 2; i++) {
+          MTLDepthStencilDescriptor *t = [MTLDepthStencilDescriptor new];
+          t.depthCompareFunction = i ? MTLCompareFunctionAlways : MTLCompareFunctionLess, t.depthWriteEnabled = YES;
+          MTLStencilDescriptor *st = [MTLStencilDescriptor new];
+          st.stencilCompareFunction = i ? MTLCompareFunctionEqual : MTLCompareFunctionAlways, st.depthStencilPassOperation = i ? MTLStencilOperationKeep : MTLStencilOperationIncrementClamp;
+          st.stencilFailureOperation = one ? MTLStencilOperationZero : MTLStencilOperationKeep, st.writeMask = i ? 0 : 255;
+          t.frontFaceStencil = t.backFaceStencil = st;
+          tests[i] = [device newDepthStencilStateWithDescriptor:t];
+        }
+        id<MTLTexture> out = Target(MTLPixelFormatRGBA8Unorm, W, H, 1), many = samples > 1 ? Target(MTLPixelFormatRGBA8Unorm, W, H, samples) : out, depth = Target(MTLPixelFormatDepth32Float_Stencil8, W, H, samples);
+        MTLRenderPassDescriptor *pass = [MTLRenderPassDescriptor new];
+        pass.colorAttachments[0].texture = many, pass.colorAttachments[0].loadAction = MTLLoadActionClear, pass.colorAttachments[0].clearColor = MTLClearColorMake(.2, .4, .6, 1);
+        pass.colorAttachments[0].storeAction = samples > 1 ? MTLStoreActionMultisampleResolve : MTLStoreActionStore;
+        if (samples > 1) pass.colorAttachments[0].resolveTexture = out;
+        pass.depthAttachment.texture = pass.stencilAttachment.texture = depth, pass.depthAttachment.loadAction = pass.stencilAttachment.loadAction = MTLLoadActionClear, pass.depthAttachment.clearDepth = 1;
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLRenderCommandEncoder> e = [b renderCommandEncoderWithDescriptor:pass];
+        [e setRenderPipelineState:[device newRenderPipelineStateWithDescriptor:d error:NULL]];
+        [e setFragmentBytes:styles length:sizeof styles atIndex:0]; [e setStencilReferenceValue:1];
+        for (int i = 0; i < 4; i++) [e setFragmentTexture:pictures[i] atIndex:i];
+        [e setDepthStencilState:tests[0]]; [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:2];
+        [e setDepthStencilState:tests[1]]; [e setScissorRect:(MTLScissorRect){W / 2, 0, W / 2, H}]; [e drawPrimitives:MTLPrimitiveTypeTriangleStrip vertexStart:0 vertexCount:4 instanceCount:1 baseInstance:1];
+        [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        [out getBytes:px[one] bytesPerRow:W * 4 fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+      }
+      int bad = 0, different = 0;
+      for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 2, different += px[1][i] != px[1][i % 4];
+      if (bad > 8 || different < W * H / 2) printf("settled %d: %d wrong, %d drawn\n", k, bad, different), wrong++;
     }
     CHECK(wrong == 0);
   }

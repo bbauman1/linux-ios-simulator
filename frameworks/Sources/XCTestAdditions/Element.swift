@@ -227,6 +227,18 @@ open class XCUIElement: NSObject, XCUIElementAttributes, XCUIElementTypeQueryPro
     public static let capsLock = Self(rawValue: 1), shift = Self(rawValue: 2), control = Self(rawValue: 4), option = Self(rawValue: 8), alternate = option, command = Self(rawValue: 16), function = Self(rawValue: 64)
   }
 
+  /// Taps and typing in the block get the keys. Shift is all that the keyboard has so far.
+  open class func perform(withKeyModifiers flags: KeyModifierFlags, block: () throws -> Void) rethrows { try block() }
+
+  // MARK: A pointer, which an iPhone doesn't have: its clicks are taps
+
+  open func hover(file: StaticString = #filePath, line: UInt = #line) { act("Hover over \(words)", file, line) { _ in } }
+  open func click(file: StaticString = #filePath, line: UInt = #line) { tap(file: file, line: line) }
+  open func doubleClick(file: StaticString = #filePath, line: UInt = #line) { doubleTap(file: file, line: line) }
+  open func rightClick(file: StaticString = #filePath, line: UInt = #line) { press(forDuration: 1, file: file, line: line) }
+  open func click(forDuration duration: TimeInterval, thenDragTo other: XCUIElement, file: StaticString = #filePath, line: UInt = #line) { press(forDuration: duration, thenDragTo: other, file: file, line: line) }
+  open func scroll(byDeltaX x: CGFloat, deltaY y: CGFloat, file: StaticString = #filePath, line: UInt = #line) { coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).scroll(byDeltaX: x, deltaY: y, file: file, line: line) }
+
   // MARK: Sliders and wheels
 
   open var normalizedSliderPosition: CGFloat { read("normalizedSliderPosition", 0) { Self.position($0) ?? 0 } }
@@ -294,6 +306,17 @@ open class XCUICoordinate: NSObject, NSCopying, @unchecked Sendable {
       guard let end = other.referencedElement.resolve(for: "drag to \(other.referencedElement.words)", file, line) else { return }
       try Touches.drag(from: from, to: other.place(end.frame), speed: velocity.rawValue, before: duration, after: hold)
     }
+  }
+  open func hover(file: StaticString = #filePath, line: UInt = #line) { act("Hover over", file, line) { _ in } }
+  open func click(file: StaticString = #filePath, line: UInt = #line) { tap(file: file, line: line) }
+  open func doubleClick(file: StaticString = #filePath, line: UInt = #line) { doubleTap(file: file, line: line) }
+  open func rightClick(file: StaticString = #filePath, line: UInt = #line) { press(forDuration: 1, file: file, line: line) }
+  open func click(forDuration duration: TimeInterval, thenDragTo other: XCUICoordinate, file: StaticString = #filePath, line: UInt = #line) { press(forDuration: duration, thenDragTo: other, file: file, line: line) }
+  open func click(forDuration duration: TimeInterval, thenDragTo other: XCUICoordinate, withVelocity velocity: XCUIGestureVelocity, thenHoldForDuration hold: TimeInterval, file: StaticString = #filePath, line: UInt = #line) {
+    press(forDuration: duration, thenDragTo: other, withVelocity: velocity, thenHoldForDuration: hold, file: file, line: line)
+  }
+  open func scroll(byDeltaX x: CGFloat, deltaY y: CGFloat, file: StaticString = #filePath, line: UInt = #line) {
+    act("Scroll at", file, line) { try Touches.drag(from: $0, to: CGPoint(x: $0.x + x, y: $0.y + y), speed: 600, before: 0, after: 0.1) }
   }
   private func swipe(_ way: CGVector, _ velocity: XCUIGestureVelocity, _ file: StaticString, _ line: UInt) { act("Swipe from", file, line) { try Touches.drag(from: $0, to: CGPoint(x: $0.x + way.dx * 200, y: $0.y + way.dy * 200), speed: velocity.rawValue, before: 0, after: 0) } }
   open func swipeUp(velocity: XCUIGestureVelocity = .default, file: StaticString = #filePath, line: UInt = #line) { swipe(CGVector(dx: 0, dy: -1), velocity, file, line) }
