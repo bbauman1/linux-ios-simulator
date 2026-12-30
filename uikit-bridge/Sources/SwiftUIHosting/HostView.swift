@@ -187,6 +187,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         }
         let tree = animator.frame(at: time)
         shown = placeEmbedded(tree)
+        whole = represented.isEmpty ? nil : tree
         setNeedsDisplay()
         if !focusing.isEmpty { moveFocus() }
     }
@@ -297,6 +298,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: UIKit views inside
 
+    /// What is on the screen, UIKit views included
+    private var whole: RenderNode?
     private var placeViews: [String: PlaceView] = [:], layerViews: [LayerView] = [], above: [RenderNode] = []
     /// Puts the UIKit views where their markers are, and gives back the part of the tree that lies below all of them.
     private func placeEmbedded(_ tree: RenderNode) -> RenderNode {
@@ -323,7 +326,23 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if now.count != order.count || zip(now, order).contains(where: { $0 !== $1 }) { for v in now where v is LayerView { v.removeFromSuperview() }; for v in order { addSubview(v) } }
         return parts[0]
     }
+    /// The recognizers of `UIGestureRecognizerRepresentable`. All are attached to this view, but only those of the views under
+    /// a finger take part in its touch.
+    private(set) var represented: Set<ObjectIdentifier> = [], reached: Set<ObjectIdentifier>?
+    func represent(_ recognizer: UIGestureRecognizer) { represented.insert(ObjectIdentifier(recognizer)); addGestureRecognizer(recognizer) }
+    func forget(_ recognizer: UIGestureRecognizer) { represented.remove(ObjectIdentifier(recognizer)); reached = nil; removeGestureRecognizer(recognizer) }
+    override var gestureRecognizers: [UIGestureRecognizer]? {
+        get {
+            guard let reached, let all = super.gestureRecognizers else { return super.gestureRecognizers }
+            return all.filter { !represented.contains(ObjectIdentifier($0)) || reached.contains(ObjectIdentifier($0)) }
+        }
+        set { super.gestureRecognizers = newValue }
+    }
     override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? {
+        if !represented.isEmpty { reached = Set((whole?.hitTest(point) ?? []).flatMap(\.interaction.recognizers).map { ObjectIdentifier($0) }) }
+        return hit(point, with: event)
+    }
+    private func hit(_ point: CGPoint, with event: UIEvent?) -> UIView? {
         guard let hit = super.hitTest(point, with: event), hit !== self else { return super.hitTest(point, with: event) }
         // SwiftUI content above the UIKit view that was hit comes first
         guard let i = subviews.filter({ $0 is PlaceView }).firstIndex(where: { hit.isDescendant(of: $0) }), i < above.count else { return hit }

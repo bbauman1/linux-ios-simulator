@@ -301,7 +301,13 @@ import FoundationNetworking
     case "Fetch.requestPaused": paused(p)
     case "Page.frameNavigated":
       guard let f = p["frame"] as? [String: Any], f["parentId"] == nil else { return }
-      if f["unreachableUrl"] != nil { hidesPicture = true; return }  // Chromium's own page about the error
+      if let lost = f["unreachableUrl"] as? String {  // Chromium's own page about the error
+        hidesPicture = true
+        // Going back has no answer that tells of a failure. Others have one, which came first.
+        fail(Self.error(lostBy ?? "CONNECTION", outside(lost) ?? here().request.url!))
+        lostBy = nil
+        return
+      }
       hidesPicture = false; isAllowed = false; isCommitted = true; isLeaving = false
       if current == nil { start(WKNavigation()); isCommitted = true }
       loader = f["loaderId"] as? String
@@ -309,16 +315,12 @@ import FoundationNetworking
       title = ""; estimatedProgress = max(estimatedProgress, 0.5)
       history()
       if let n = current { navigationDelegate?.webView(self, didCommit: n) }
+      // A page that Chromium has kept as it was is there at once, and doesn't load
+      if p["type"] as? String == "BackForwardCacheRestore" { loaded() }
     case "Page.navigatedWithinDocument": if isMain { url = outside(p["url"] as? String ?? ""); history() }
     case "Page.domContentEventFired": estimatedProgress = max(estimatedProgress, 0.8)
-    case "Page.loadEventFired":
-      guard isCommitted, let n = current else { return }
-      readTitle { [self] in
-        guard current === n else { return }
-        current = nil; estimatedProgress = 1; isLoading = false
-        history()
-        navigationDelegate?.webView(self, didFinish: n)
-      }
+    case "Page.loadEventFired": loaded()
+    case "Network.loadingFailed": if p["type"] as? String == "Document" { lostBy = p["errorText"] as? String }
     case "Page.windowOpen":
       guard let u = outside(p["url"] as? String ?? "") else { return }
       let c = configuration.copy() as! WKWebViewConfiguration
@@ -331,6 +333,17 @@ import FoundationNetworking
   }
   fileprivate static func number(_ v: Any?) -> Double { (v as? NSNumber)?.doubleValue ?? 0 }
   private func here() -> WKFrameInfo { WKFrameInfo(isMainFrame: true, request: URLRequest(url: url ?? URL(string: "about:blank")!), webView: self) }
+  private func loaded() {
+    guard isCommitted, let n = current else { return }
+    readTitle { [self] in
+      guard current === n else { return }
+      current = nil; estimatedProgress = 1; isLoading = false
+      history()
+      navigationDelegate?.webView(self, didFinish: n)
+    }
+  }
+  /// Why the last document didn't come
+  private var lostBy: String?
   private func readTitle(_ then: @escaping () -> Void) { send("Runtime.evaluate", ["expression": "document.title", "returnByValue": true]) { [self] r, _ in title = (r["result"] as? [String: Any])?["value"] as? String ?? title; then() } }
   private func history() {
     send("Page.getNavigationHistory") { [weak self] r, _ in

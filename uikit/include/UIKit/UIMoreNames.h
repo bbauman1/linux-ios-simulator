@@ -177,4 +177,22 @@ typedef void (^UITableViewCellConfigurationUpdateHandler)(__kindof UITableViewCe
 /// Copies the file into the app's own Photos folder, as UIImageWriteToSavedPhotosAlbum does with pictures.
 UIKIT_EXTERN BOOL UIVideoAtPathIsCompatibleWithSavedPhotosAlbum(NSString *videoPath);
 UIKIT_EXTERN void UISaveVideoAtPathToSavedPhotosAlbum(NSString *videoPath, id _Nullable completionTarget, SEL _Nullable completionSelector, void *_Nullable contextInfo);
+
+#pragma mark Vertical bars
+// iPhone Duo puts the bars at the side of the screen when it is open. No device here does, so there is no edge, and the wishes have no effect.
+typedef NS_ENUM(NSInteger, UIVerticalBarEdge) { UIVerticalBarEdgeUnspecified, UIVerticalBarEdgeLeading, UIVerticalBarEdgeTrailing };
+typedef NS_ENUM(NSInteger, UIVerticalBarBehavior) { UIVerticalBarBehaviorAutomatic, UIVerticalBarBehaviorDisabled };
+typedef NS_ENUM(NSInteger, UIBarButtonItemAxisBehavior) { UIBarButtonItemAxisBehaviorAutomatic, UIBarButtonItemAxisBehaviorHorizontalOnly, UIBarButtonItemAxisBehaviorVerticalPreferred } NS_SWIFT_NAME(UIBarButtonItem.AxisBehavior);
+@interface UITraitCollection (UIVerticalBar)
+@property(nonatomic, readonly) UIVerticalBarEdge verticalBarEdge;
+@end
+@interface UITraitVerticalBarEdge : NSObject <UITraitDefinition>
+@end
+@interface UIViewController (UIVerticalBar)
+@property(nonatomic, readonly) UIVerticalBarBehavior preferredVerticalBarBehavior;
+- (void)setNeedsUpdateOfVerticalBarBehavior;
+@end
+@interface UIBarButtonItem (UIVerticalBar)
+@property(nonatomic) UIBarButtonItemAxisBehavior axisBehavior;
+@end
 NS_ASSUME_NONNULL_END

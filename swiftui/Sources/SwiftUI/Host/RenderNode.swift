@@ -193,6 +193,8 @@ struct DrawingStep {
     var drag: DragHandler?
     /// Gestures with two fingers.
     var pinches: [PinchHandler] = []
+    /// What the platform recognizes gestures with here, such as UIKit's gesture recognizers.
+    public var recognizers: [AnyObject] = []
     /// Works next to other gestures, or before those of the views inside.
     var isSimultaneous = false, isHighPriority = false
     /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.

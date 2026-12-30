@@ -37,6 +37,14 @@ extension Optional: Gesture where Wrapped: Gesture {
     public typealias Body = Never
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Wrapped.Value>) { self?._install(target, actions) }
 }
+/// Lets a value from outside this module, such as a representable, have an environment and state.
+@_spi(Host) public struct DynamicBox<Value>: DynamicPropertyBox {
+    public var value: Value
+    public init(_ value: Value) { self.value = value }
+}
+extension View {
+    @_spi(Host) public func recognized(by recognizer: AnyObject) -> some View { interactive { $0.recognizers.append(recognizer) } }
+}
 /// Keeps the state that an app's own gestures have, also of those inside other gestures.
 private struct GestureBox<G: Gesture>: DynamicPropertyBox { var gesture: G }
 private struct GestureView<Content: View, G: Gesture>: View {
