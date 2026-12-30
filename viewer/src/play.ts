@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
-import { drag, press, tapPoint } from "./actions.ts";
+import { drag, pinch, press, tapPoint } from "./actions.ts";
 import type { Device } from "./devices.ts";
 import { Simulator } from "./simulator.ts";
 import { type Element, findAll, type Query, visibleFrame } from "./tree.ts";
@@ -16,6 +16,8 @@ const step = z.strictObject({
   tapAt: z.tuple([z.number(), z.number()]),
   swipe: z.tuple([z.number(), z.number(), z.number(), z.number()]),
   drag: z.tuple([z.number(), z.number(), z.number(), z.number()]),
+  /** x, y, scale and degrees (clockwise) */
+  pinch: z.tuple([z.number(), z.number(), z.number(), z.number()]).or(z.tuple([z.number(), z.number(), z.number()])),
   swipeLeft: z.string(),
   type: z.string(),
   keys: z.string(),
@@ -140,6 +142,7 @@ async function perform(sim: Simulator, s: z.infer<typeof step>, base: string, rt
     const from = at(s.drag[0], s.drag[1]);
     await drag(sim, [...Array.from({ length: 12 }, () => from), ...line(from, at(s.drag[2], s.drag[3]), 62).slice(6)]);
   }
+  if (s.pinch) await pinch(sim, at(s.pinch[0], s.pinch[1]), s.pinch[2], s.pinch[3] ?? 0, 500);
   if (s.swipeLeft !== undefined) {
     const { frame: [x, y, w, h] } = await find(sim, { identifier: s.swipeLeft });
     await drag(sim, line([x + w * (rtl ? 0.05 : 0.95), y + h / 2], [x + w * (rtl ? 0.95 : 0.05), y + h / 2], 16));

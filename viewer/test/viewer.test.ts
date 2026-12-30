@@ -118,6 +118,12 @@ async function slowProxy(port: number, bitsPerSecond: number) {
   return proxy;
 }
 
+test("a pinch shows two fingers", options, async () => {
+  const pinch = perform(sim, "pinch", { x: 200, y: 300, scale: 1.2, duration: 800 });
+  await page.waitForFunction(() => document.querySelectorAll(".finger:not([hidden])").length === 2);
+  await pinch;
+});
+
 test("scrolling sends what is new, and moves the rest", options, async () => {
   const fast = await browser.newPage();
   const steps: { moved: unknown[]; rects: number[][] }[] = [];

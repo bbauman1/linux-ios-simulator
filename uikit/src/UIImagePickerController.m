@@ -19,6 +19,7 @@ KEY(MediaType); KEY(OriginalImage); KEY(EditedImage); KEY(CropRect); KEY(MediaUR
 }
 @end
 
+extern NSString *SIMPhotosFolder(void);
 @interface SIMPhotosPage : UICollectionViewController
 @property(nonatomic, copy) void (^picked)(NSString *path);  // nil when cancelled
 @end
@@ -33,7 +34,7 @@ KEY(MediaType); KEY(OriginalImage); KEY(EditedImage); KEY(CropRect); KEY(MediaUR
   self.title = @"Photos";
   __weak SIMPhotosPage *me = self;
   self.navigationItem.leftBarButtonItem = [[UIBarButtonItem alloc] initWithBarButtonSystemItem:UIBarButtonSystemItemCancel primaryAction:[UIAction actionWithTitle:@"" image:nil identifier:nil handler:^(UIAction *a) { if (me.picked) me.picked(nil); }]];
-  NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Photos"];
+  NSString *dir = SIMPhotosFolder();
   NSMutableArray *f = [NSMutableArray new];
   for (NSString *n in [[NSFileManager.defaultManager contentsOfDirectoryAtPath:dir error:NULL] sortedArrayUsingSelector:@selector(compare:)])
     if ([@[ @"png", @"jpg", @"jpeg", @"gif", @"webp", @"heic", @"avif" ] containsObject:n.pathExtension.lowercaseString]) [f addObject:[dir stringByAppendingPathComponent:n]];

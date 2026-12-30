@@ -205,17 +205,32 @@ static SrTextLayout *Lay(NSAttributedString *s, CGSize size, NSStringDrawingOpti
 - (NSDictionary *)attributesAtIndex:(NSUInteger)i effectiveRange:(NSRange *)r { return [_text attributesAtIndex:i effectiveRange:r]; }
 - (void)replaceCharactersInRange:(NSRange)r withString:(NSString *)s { [_text replaceCharactersInRange:r withString:s]; [self edited:NSTextStorageEditedCharacters range:r changeInLength:(NSInteger)s.length - (NSInteger)r.length]; }
 - (void)replaceCharactersInRange:(NSRange)r withAttributedString:(NSAttributedString *)s {
+  SEL replace = @selector(replaceCharactersInRange:withString:);
+  if ([self methodForSelector:replace] != [NSTextStorage instanceMethodForSelector:replace]) {  // it keeps the text itself
+    [self beginEditing];
+    [self replaceCharactersInRange:r withString:s.string];
+    for (NSUInteger i = 0; i < s.length;) {
+      NSRange run;
+      NSDictionary *a = [s attributesAtIndex:i effectiveRange:&run];
+      [self setAttributes:a range:NSMakeRange(r.location + run.location, run.length)];
+      i = NSMaxRange(run);
+    }
+    [self endEditing];
+    return;
+  }
   [_text replaceCharactersInRange:r withAttributedString:s];
   [self edited:NSTextStorageEditedCharacters | NSTextStorageEditedAttributes range:r changeInLength:(NSInteger)s.length - (NSInteger)r.length];
 }
 - (void)setAttributes:(NSDictionary *)a range:(NSRange)r { [_text setAttributes:a range:r]; [self edited:NSTextStorageEditedAttributes range:r changeInLength:0]; }
 - (void)beginEditing { _nested++; }
-- (void)endEditing { if (_nested && !--_nested && _editedMask) [self processEditing]; }
+- (void)endEditing { if (_nested && !--_nested && _editedMask) [self simProcess]; }
+// What a storage changes in its own processEditing, before super, belongs to the same edit
+- (void)simProcess { _nested++; [self processEditing]; _nested--; }
 - (void)edited:(NSTextStorageEditActions)m range:(NSRange)r changeInLength:(NSInteger)d {
   NSRange now = NSMakeRange(r.location, (NSUInteger)((NSInteger)r.length + d));
   _editedMask |= m; _changeInLength += d;
   _editedRange = _editedRange.location == NSNotFound ? now : NSUnionRange(_editedRange, now);
-  if (!_nested) [self processEditing];
+  if (!_nested) [self simProcess];
 }
 - (void)processEditing {
   NSTextStorageEditActions m = _editedMask;
