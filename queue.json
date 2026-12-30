@@ -31,7 +31,7 @@
   {
    "pr": 308,
    "branch": "rendering/engine",
-   "sha": "d04b85fbdddc4a956de4140cd5289ee3a2362715",
+   "sha": "e8424be73f86f976caf6299f48d4d2d1301c0232",
    "title": "Work out only some rows of large, soft shader effects",
    "since": 1798617415.9439397
   }
