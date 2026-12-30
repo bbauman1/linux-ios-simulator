@@ -34,6 +34,11 @@ SWIFT_MEMBERS = {"UIResponder": [
     "open var userActivity: NSUserActivity?",
     "open func restoreUserActivityState(_ activity: NSUserActivity) {}",
     "open func updateUserActivityState(_ activity: NSUserActivity) {}"]}
+# The same for protocols: the requirement and what happens in an app that leaves it out
+PROTOCOL_MEMBERS = {
+    "UISceneDelegate": [("func scene(_ scene: UIScene, continue userActivity: NSUserActivity)", "SIMIgnoreLink()"), ("func scene(_ scene: UIScene, didUpdate userActivity: NSUserActivity)", "")],
+    "UIApplicationDelegate": [("func application(_ application: UIApplication, continue userActivity: NSUserActivity, restorationHandler: @escaping ([any UIUserActivityRestoring]?) -> Void) -> Bool", "false"),
+        ("func application(_ application: UIApplication, didUpdate userActivity: NSUserActivity)", "")]}
 SWIFT_PROTOCOLS = {"UIResponder": ["UIUserActivityRestoring"], "UIFont": ["NSSecureCoding"], "UIColor": ["NSSecureCoding"], "UIFontDescriptor": ["NSSecureCoding"]}
 for name in ("UIFont", "UIColor"):  # Coding.swift has the values
     SWIFT_MEMBERS[name] = ["open class var supportsSecureCoding: Bool { true }", "open func encode(with coder: NSCoder) { _encode(self, coder) }",
@@ -639,12 +644,14 @@ class Generator:
         for d in decls:
             if d.kind == "var": self.line(f"  var {d.name}: {d.type.swift} {{ get{' set' if d.settable else ''} }}")
             else: self.line(f"  {'@MainActor ' if d.name in MAIN_METHODS else ''}func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift}")
+        for need, _ in PROTOCOL_MEMBERS.get(name, []): self.line("  " + need)
         self.line("}")
         self.line(f"extension {name} {{")
+        for need, body in PROTOCOL_MEMBERS.get(name, []): self.line(f"  public {need} {{ {body} }}")
         for d in decls:
             if not d.optional: continue
             if d.kind == "var": self.line(f"  public var {d.name}: {d.type.swift} {{ get {{ {self.zero(d.type)} }}{' set {}' if d.settable else ''} }}")
-            else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {self.zero(d.ret)} }}")
+            else: self.line(f"  public func {d.shown}({', '.join(p.declare(False) for p in d.params)}) -> {d.ret.swift} {{ {'SIMIgnoreLink(); ' if any(p.name == 'URLContexts' for p in d.params) else ''}{self.zero(d.ret)} }}")
         self.line("}")
         self.protocol_decls.append((name, decls))
         entries = [x for d in decls for x in self.forwarder(name, d, True)]

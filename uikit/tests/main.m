@@ -1,5 +1,6 @@
 // Headless UIKit tests. Usage: uikit_tests [output folder for screenshots] [iphone16]
 // With iphone16 it only takes the test apps' screenshots, on iOS 18.
+#import "../src/SIMHostPrivate.h"
 #import "../src/UICollectionViewPrivate.h"
 #import <SIMHost.h>
 #import "../src/CALayerPrivate.h"
@@ -2616,6 +2617,24 @@ static void TestAccessoryPages(void) {
   [growing invalidateIntrinsicContentSize];
   SIMHostAdvance(1);
   CHECK(growing.bounds.size.height == 90);
+  // What the constraints inside need counts too, when the bar says less.
+  UIView *row = [UIView new];
+  row.translatesAutoresizingMaskIntoConstraints = NO;
+  [growing addSubview:row];
+  NSLayoutConstraint *high = [row.heightAnchor constraintEqualToConstant:100];
+  high.active = YES;
+  [row.topAnchor constraintEqualToAnchor:growing.topAnchor constant:10].active = YES;
+  [row.leadingAnchor constraintEqualToAnchor:growing.leadingAnchor].active = YES;
+  [row.trailingAnchor constraintEqualToAnchor:growing.trailingAnchor].active = YES;
+  [row.bottomAnchor constraintLessThanOrEqualToAnchor:growing.bottomAnchor].active = YES;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 110);
+  high.constant = 120;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 130);
+  high.constant = 20;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 90);
   [nav popViewControllerAnimated:NO];
   w.rootViewController = was;
   SIMHostAdvance(1);
@@ -2755,7 +2774,64 @@ static void TestMemberNames(void) {
   w.hidden = YES;
   [before makeKeyAndVisible];
 }
+// Links that are opened in the running app.
+@interface LinkDelegate : NSObject <UIWindowSceneDelegate>
+@property(nonatomic) NSURL *got;
+@end
+@implementation LinkDelegate
+- (void)scene:(UIScene *)s openURLContexts:(NSSet<UIOpenURLContext *> *)c { _got = c.anyObject.options.openInPlace ? nil : c.anyObject.URL; }
+@end
+static NSURL *gTakenLink;
+static BOOL gTakesLinks;
+static BOOL TakeLink(const char *u, BOOL web) { if (gTakesLinks) gTakenLink = [NSURL URLWithString:@(u)]; return gTakesLinks; }
+static void TestLinks(void) {
+  UIScene *s = UIApplication.sharedApplication.connectedScenes.anyObject;
+  id was = s.delegate;
+  LinkDelegate *d = [LinkDelegate new];
+  s.delegate = d;
+  CHECK([SIMHostOpenLink(@"nonsense") containsString:@"scheme"]);
+  CHECK([SIMHostOpenLink(@"other://a") containsString:@"CFBundleURLTypes"]);
+  CHECK(!d.got);
+  CHECK(!SIMHostOpenLink(@"file:///tmp/a.txt") && [d.got.path isEqual:@"/tmp/a.txt"]);
+  CHECK([SIMHostOpenLink(@"https://example.com/a") containsString:@"web pages"]);
+  s.delegate = (id)[NSObject new];
+  CHECK([SIMHostOpenLink(@"file:///tmp/b.txt") containsString:@"no handler"]);
+  SIMAddLinkTaker(TakeLink);
+  gTakesLinks = YES;
+  CHECK(!SIMHostOpenLink(@"https://example.com/b") && [gTakenLink.path isEqual:@"/b"]);
+  gTakesLinks = NO;
+  s.delegate = was;
+}
+// A cell that is used again has the size of its new place when the app fills it.
+@interface PlacedCell : UICollectionViewCell
+@property(nonatomic) CGSize placed;
+@end
+@implementation PlacedCell
+- (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)a { _placed = a.size; }
+@end
+@interface PlacedSource : NSObject <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
+@property(nonatomic) int cells, wrong;
+@end
+@implementation PlacedSource
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 40; }
+- (CGSize)collectionView:(UICollectionView *)c layout:(UICollectionViewLayout *)l sizeForItemAtIndexPath:(NSIndexPath *)p { return CGSizeMake(100 + 5 * p.item, 40); }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
+  PlacedCell *x = [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  CGSize want = CGSizeMake(100 + 5 * p.item, 40);
+  _cells++;
+  if (!CGSizeEqualToSize(x.bounds.size, want) || !CGSizeEqualToSize(x.placed, want)) _wrong++;
+  return x;
+}
+@end
 static void TestSizesForOwnLayouts(void) {
+  UICollectionView *rows = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 320, 200) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  PlacedSource *sizes = [PlacedSource new];
+  rows.dataSource = sizes; rows.delegate = sizes;
+  [rows registerClass:[PlacedCell class] forCellWithReuseIdentifier:@"c"];
+  [FreshRoot() addSubview:rows];
+  [rows layoutIfNeeded];
+  for (int y = 0; y < 1200; y += 100) { rows.contentOffset = CGPointMake(0, y); [rows layoutIfNeeded]; }
+  CHECK(sizes.cells > 20 && sizes.wrong == 0, "sizes before cells are filled: %d of %d wrong", sizes.wrong, sizes.cells);
   UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 40) collectionViewLayout:[AskingLayout new]];
   AskingSource *s = [AskingSource new];
   c.dataSource = s;
@@ -9547,7 +9623,7 @@ int main(int argc, char **argv) {
       TestTransformKeyPaths();
       TestOrderActions();
       TestFreshAnimations();
-      TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages();
+      TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
@@ -9642,7 +9718,7 @@ int main(int argc, char **argv) {
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
-    TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages();
+    TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
