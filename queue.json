@@ -20,6 +20,13 @@
    "sha": "196f1cce9b86c358b96d547b94e170fc55610716",
    "title": "Give the rounded system font its own letters and widths",
    "since": 1798610040.4434493
+  },
+  {
+   "pr": 276,
+   "branch": "glass/bottom-bar",
+   "sha": "f45d151734f75d099d9b6df25ffc261b0292736d",
+   "title": "Closer glass buttons: edge light, eased ends, system styles",
+   "since": 1798610112.1607049
   }
  ],
  "refused": {},
