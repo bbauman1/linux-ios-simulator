@@ -764,6 +764,10 @@ final class Rewriter: SyntaxVisitor {
             if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["CVarArg", "any CVarArg"].contains(e[i + 1].trimmedDescription) {
                 let r = range(e[i - 1]); edits.append((r.lowerBound..<r.lowerBound, "_simArgument(")); edits.append((r.upperBound..<r.upperBound, ")")); continue
             }
+            // The Core Foundation names of a file's properties
+            if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "URLResourceKey", e[i - 1].trimmedDescription.hasPrefix("kCFURL") {
+                edits.append((range(e[i - 1]).lowerBound..<range(e[i + 1]).upperBound, "URLResourceKey(rawValue: \"\\(\(e[i - 1].trimmedDescription)!)\")")); continue
+            }
             // UIFont and CTFont are one class at Apple
             if let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, e[i + 1].trimmedDescription == "CTFont" {
                 edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._ctFont")); continue
