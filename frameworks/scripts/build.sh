@@ -88,7 +88,7 @@ if [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" System "* ]]; then scripts/system.sh
  swift_module JavaScriptCore Sources/JavaScriptCore -swift-version 5 -Xcc -fmodule-map-file=Sources/CJavaScript/module.modulemap "$objects/javascript.o" "$quickjs/libquickjs.a" -Xlinker --exclude-libs=ALL -lm) &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 (after FoundationAdditions; swift_module AppTrackingTransparency Sources/AppTrackingTransparency -swift-version 5) &
-for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork GameController; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in AdSupport CoreTelephony MetricKit WatchConnectivity CoreBluetooth AdServices PushKit Accounts CFNetwork; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 swift_module CoreMotion Sources/CoreMotion -swift-version 6 &
 swift_module CoreAudioTypes Sources/CoreAudioTypes -swift-version 5
 swift_module CoreAudio Sources/CoreAudio -swift-version 5 &

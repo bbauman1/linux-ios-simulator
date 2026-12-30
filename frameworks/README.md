@@ -96,7 +96,7 @@ for another compiler.
 | Spatial | Points, sizes, boxes, rays, rotations, affine and projective transforms and poses, for `Double` and `Float` | `CoordinateSpace3D` and conversions between views |
 | HealthKit | Units, samples, workouts and their builder, permissions, every kind of query with updates, statistics by interval, the async queries, activity rings added up from the samples, workout routes, heartbeats, in a file of the app | Clinical records, electrocardiograms, live workouts, a switch for each type when it asks, waking the app |
 | JavaScriptCore | Contexts, values, Swift functions as JavaScript functions, promises, exceptions, on [QuickJS](https://github.com/quickjs-ng/quickjs) | `JSExport` members, the C API, `Intl`, Safari's exact error texts, blocks cast to `AnyObject` |
-| GameController | Controllers made by the app, and their events; no hardware is connected | Real controllers, keyboards and mice |
+| GameController | On-screen controllers (`GCVirtualController`) with sticks, direction pad and buttons, which connect and report as real ones do; controllers made by the app; elements by name, snapshots | Real controllers, keyboards and mice; Apple's look of the on-screen controls |
 | CFNetwork, Accounts | The system's proxy settings; an account store that is empty, as since iOS 11 | |
 | PushKit, AdServices | Registries and attribution that never get a token, as in Apple's simulator | |
 | AVKit | `AVPlayerViewController` with simple controls, SwiftUI's `VideoPlayer`, `AVRoutePickerView` | Picture in picture, which apps are told isn't supported |
