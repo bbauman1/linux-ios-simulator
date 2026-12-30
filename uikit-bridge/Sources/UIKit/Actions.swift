@@ -114,9 +114,17 @@ extension _SIMObject {
     public class func responds(to s: Selector!) -> Bool { so_responds(_class(self), s.p) }
     public class func instancesRespond(to s: Selector!) -> Bool { so_instances_respond(_class(self), s.p) }
 }
-extension CALayer {
-    /// Layers keep any value under any name, as well as their own properties.
-    public func setValue(_ value: Any?, forKey key: String) { _perform(self, Selector("setValue:forKey:"), [value, key]) }
+extension NSObjectProtocol where Self: NSObject {
+    /// For UIKit's objects, such as layers, which keep any value under any name. The app's own classes can't look up a property by name.
+    public func setValue(_ value: Any?, forKey key: String) {
+        guard self is _SIMObject else { fatalError("\(type(of: self)) can't set the property \"\(key)\" by its name here") }
+        _perform(self, Selector("setValue:forKey:"), [value, key])
+    }
+    public func value(forKey key: String) -> Any? {
+        guard self is _SIMObject else { fatalError("\(type(of: self)) can't read the property \"\(key)\" by its name here") }
+        let s = Selector("valueForKey:"), p = _object(self)
+        return _fromAny(unsafeBitCast(so_lookup(p, nil, s.p), to: (@convention(c) (_P, _P, _P?) -> _P?).self)(p, s.p, _any(key)))
+    }
 }
 extension NSObject {
     /// The app's own classes have no table of their class methods, so only UIKit's can be called like this.

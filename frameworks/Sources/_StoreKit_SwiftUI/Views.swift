@@ -54,7 +54,14 @@ extension Product {
   public enum TaskState: Sendable { case loading, unavailable, success(Product), failure(any Error); public var product: Product? { if case .success(let product) = self { product } else { nil } } }
   public enum CollectionTaskState: Sendable { case loading, success([Product], unavailable: [Product.ID]), failure(any Error); public var products: [Product]? { if case .success(let products, _) = self { products } else { nil } } }
 }
-public enum EntitlementTaskState<Value: Sendable>: Sendable { case loading, failure(any Error), success(Value); public var value: Value? { if case .success(let value) = self { value } else { nil } } }
+public enum EntitlementTaskState<Value: Sendable>: Sendable { case loading, failure(any Error), success(Value); public var value: Value? { if case .success(let value) = self { value } else { nil } }
+  public func map<T: Sendable>(_ change: @Sendable (Value) async throws -> T) async rethrows -> EntitlementTaskState<T> {
+    switch self { case .loading: .loading; case .failure(let error): .failure(error); case .success(let value): .success(try await change(value)) }
+  }
+  public func flatMap<T: Sendable>(_ change: @Sendable (Value) async throws -> EntitlementTaskState<T>) async rethrows -> EntitlementTaskState<T> {
+    switch self { case .loading: .loading; case .failure(let error): .failure(error); case .success(let value): try await change(value) }
+  }
+}
 extension View {
   public func storeProductTask(for id: Product.ID, priority: TaskPriority = .medium, action: @escaping @MainActor @Sendable (Product.TaskState) async -> Void) -> some View {
     task(id: id, priority: priority) { await action(.loading); await action(await load(id)) }
@@ -291,6 +298,7 @@ public enum SubscriptionStorePolicyKind: Hashable, Sendable { case privacyPolicy
 extension View {
   public func storeButton(_ visibility: Visibility, for buttons: StoreButtonKind...) -> some View { self }
   public func subscriptionStoreControlStyle(_ style: SubscriptionStoreControlStyleKind) -> some View { self }
+  public func subscriptionStoreControlIcon<Icon: View>(@ViewBuilder icon: @escaping (Product, Product.SubscriptionInfo) -> Icon) -> some View { self }
   public func subscriptionStoreButtonLabel(_ label: SubscriptionStoreButtonLabel) -> some View { self }
   public func subscriptionStoreControlBackground(_ style: some ShapeStyle) -> some View { self }
   public func subscriptionStorePickerItemBackground(_ style: some ShapeStyle) -> some View { self }
