@@ -1,6 +1,6 @@
 import Combine
 @_spi(SwiftUI) import MapKit
-import SwiftUI
+@_spi(Builders) import SwiftUI
 import UIKit
 
 // `Map`: MapKit's picture of the ground, and the app's own content as SwiftUI views on it.
@@ -239,7 +239,10 @@ struct MapStage: View, Animatable {
   let size: CGSize, insets: EdgeInsets, modes: MapInteractionModes, marks: [_MapMark], selected: AnyHashable?, select: ((AnyHashable?) -> Void)?, takesFeatures: Bool
   @ObservedObject var model: MapModel
   @State private var start: Projection?
-  @State private var pinched: Projection?
+  /// The map when two fingers came down, and whether they tilt it, once that is clear.
+  @State private var pinched: (from: Projection, tilts: Bool?)?
+  @State private var found: (key: AnyHashable, item: MKMapItem)?
+  @Environment(\.mapFeatureAccessory) private var featureAccessory
   @Environment(\.colorScheme) private var colorScheme
   @Environment(\.displayScale) private var pixels
   @Environment(\.mapLook) private var look
@@ -268,14 +271,19 @@ struct MapStage: View, Animatable {
       } }))
       let pins = pins, titled = titled(pins, projection)
       ForEach(pins) { pin in view(pin, hasTitle: titled.contains(pin.id)).position(projection.point(pin.place)) }
+      if let card, !needsSheet(card.style) { bubble(card.item, card.style).position(projection.point(card.item.placemark.coordinate)) }
     }
     .frame(width: size.width, height: size.height)
     .overlay(alignment: .bottomLeading) {
       Text(verbatim: model.drawn?.credit ?? "").font(.system(size: 8.5)).foregroundStyle(isDark ? Color.white.opacity(0.6) : Color.black.opacity(0.45)).lineLimit(1)
         .padding(.leading, insets.leading + 8).padding(.bottom, max(insets.bottom, 4)).allowsHitTesting(false)
     }
-    .overlay(alignment: .topTrailing) { look.controls.environment(\.mapModel, model).padding(8).padding(.top, insets.top).padding(.trailing, insets.trailing) }
+    .overlay(alignment: .topTrailing) { look.controls.environment(\.mapModel, model).environment(\.mapControlEdge, .trailing).padding(8).padding(.top, insets.top).padding(.trailing, insets.trailing) }
+    .overlay(alignment: .topLeading) { look.controls.environment(\.mapModel, model).environment(\.mapControlEdge, .leading).padding(8).padding(.top, insets.top).padding(.leading, insets.leading) }
     .clipped()
+    .sheet(isPresented: Binding(get: { card.map { needsSheet($0.style) } ?? false }, set: { if !$0 { select?(nil) } })) { CardPage(item: card?.item, displaysMap: false) { select?(nil) } }
+    .onChange(of: selected) { _, new in look(up: new) }
+    .onAppear { look(up: selected) }
     .contentShape(Rectangle())
     .gesture(DragGesture(minimumDistance: 4).onChanged { drag in
       let base = start ?? model.shown ?? projection
@@ -285,18 +293,62 @@ struct MapStage: View, Animatable {
       let base = start ?? projection, dx = drag.predictedEndLocation.x - drag.location.x, dy = drag.predictedEndLocation.y - drag.location.y, way = hypot(dx, dy)
       start = nil
       if way > 20 {
-        let less = min(1, 280 / way), end = CGPoint(x: drag.location.x + dx * less, y: drag.location.y + dy * less)
-         withAnimation(.easeOut(duration: 0.6)) { model.move(to: base.dragged(from: drag.startLocation, to: end)) }
+        let less = min(0.4, 1200 / way), end = CGPoint(x: drag.location.x + dx * less, y: drag.location.y + dy * less)
+         // It stops sooner than a scroll view.
+        withAnimation(.timingCurve(0.16, 0.8, 0.3, 1, duration: min(0.4 + way / 1000, 1.2))) { model.move(to: base.dragged(from: drag.startLocation, to: end)) }
       }
     }, isEnabled: modes.contains(.pan))
-    .simultaneousGesture(SimultaneousGesture(MagnifyGesture(), RotateGesture()).onChanged { both in
-      let base = pinched ?? model.shown ?? projection, place = both.first?.startLocation ?? both.second?.startLocation ?? .zero
-      if pinched == nil { pinched = base; start = nil }
-      model.move(to: base.zoomed(by: modes.contains(.zoom) ? both.first?.magnification ?? 1 : 1, turnedBy: modes.contains(.rotate) ? -(both.second?.rotation.degrees ?? 0) : 0, at: place))
-    }.onEnded { _ in pinched = nil }, isEnabled: modes.contains(.zoom) || modes.contains(.rotate))
+    .simultaneousGesture(_TwoFingerGesture().onChanged { fingers in
+      let base = pinched?.from ?? model.shown ?? projection
+      if pinched == nil { pinched = (base, nil); start = nil }
+      follow(fingers, from: base)
+    }.onEnded { _ in
+      // A map that is almost straight snaps to north.
+      if pinched?.tilts == false, let now = model.goal, case let off = remainder(now.heading, 360), off != 0, abs(off) < 6 { withAnimation(.easeOut(duration: 0.25)) { var straight = now; straight.set(heading: 0, pitch: now.pitch); model.move(to: straight) } }
+      pinched = nil
+    }, isEnabled: !modes.isDisjoint(with: [.zoom, .rotate, .pitch]))
     .onAppear { model.noticed(projection) }
     .onChange(of: projection) { _, new in model.noticed(new) }
     .accessibilityElement(children: .contain)
+  }
+  // MARK: Cards
+
+  private var card: (item: MKMapItem, style: MapItemDetailSelectionAccessoryStyle)? {
+    guard let selected else { return nil }
+    if selected.base is MapFeature { return featureAccessory.flatMap { style in found.flatMap { $0.key == selected ? ($0.item, style) : nil } } }
+    return marks.first { $0.tag == selected && $0.item != nil }.flatMap { mark in mark.accessory.map { (mark.item!, $0) } }
+  }
+  /// The map's own places have only a name until they are looked up.
+  private func look(up selected: AnyHashable?) {
+    guard featureAccessory != nil, let selected, let feature = selected.base as? MapFeature else { return }
+    MKMapItemRequest(feature: feature).getMapItem { item, _ in MainActor.assumeIsolated { found = item.map { (selected, $0) } } }
+  }
+  /// Small maps have no room for a bubble.
+  private func needsSheet(_ style: MapItemDetailSelectionAccessoryStyle) -> Bool { switch style.kind { case .sheet: true; case .automatic: size.width < 280 || size.height < 280; default: false } }
+  @ViewBuilder private func bubble(_ item: MKMapItem, _ style: MapItemDetailSelectionAccessoryStyle) -> some View {
+    switch style.kind {
+    case .caption: Color.clear.frame(width: 0, height: 0).overlay(alignment: .top) { Button("Open in Maps") { item.openInMaps() }.font(.system(size: 11)).buttonStyle(.borderless).fixedSize().offset(y: 18) }
+    case .callout(let callout): Color.clear.frame(width: 0, height: 0).overlay(alignment: .bottom) { CardBubble(item: item, style: callout, isLarge: size.height > 500).fixedSize().offset(y: -56) }
+    default: Color.clear.frame(width: 0, height: 0).overlay(alignment: .bottom) { CardBubble(item: item, style: .automatic, isLarge: size.height > 500).fixedSize().offset(y: -56) }
+    }
+  }
+
+  private func follow(_ fingers: _TwoFingerGesture.Value, from base: Projection) {
+    let up = -fingers.moved.height, turned = fingers.rotation.degrees
+    if pinched?.tilts == nil {
+      // Fingers report one after the other, so moving both looks like a small turn at first.
+      if abs(fingers.scale - 1) > 0.1 || abs(turned) > 9 { pinched?.tilts = false }
+      else if abs(up) > 12, abs(up) > 1.5 * abs(fingers.moved.width) { pinched?.tilts = modes.contains(.pitch) }
+      else { return }
+    }
+    if pinched?.tilts == true {
+      var new = base
+      new.set(heading: base.heading, pitch: min(max(base.pitch + up * 0.35, 0), 65))
+      model.move(to: new)
+    } else {
+      let new = base.zoomed(by: modes.contains(.zoom) ? fingers.scale : 1, turnedBy: modes.contains(.rotate) ? -turned : 0, at: fingers.start)
+      model.move(to: modes.contains(.pan) ? new.dragged(from: fingers.start, to: CGPoint(x: fingers.start.x + fingers.moved.width, y: fingers.start.y + fingers.moved.height)) : new)
+    }
   }
   private var isDark: Bool { colorScheme == .dark || look.style.type != .standard }
   /// Asks for a picture of what shows now.
@@ -337,7 +389,7 @@ struct MapStage: View, Animatable {
   }
   /// The balloon over a place of the map that was tapped.
   private static func marks(_ feature: MapFeature) -> [_MapMark] {
-    Marker(coordinate: feature.coordinate) { feature.image ?? Image(systemName: "mappin") }._marks.map { var mark = $0; mark.id = AnyHashable(feature); mark.title = feature.title.map { Text(verbatim: $0) }; mark.tag = AnyHashable(feature); mark.tint = feature.backgroundColor ?? .red; return mark }
+    Marker(coordinate: feature.coordinate) { if let image = feature.image { image } else { PinGlyph() } }._marks.map { var mark = $0; mark.id = AnyHashable(feature); mark.title = feature.title.map { Text(verbatim: $0) }; mark.tag = AnyHashable(feature); mark.tint = feature.backgroundColor ?? .red; return mark }
   }
   private func shapes(_ level: MKOverlayLevel) -> [Outline] { marks.compactMap { if $0.level == level, case .shape(_, let closed, let path) = $0.kind { Outline(id: $0.id, mark: $0, closed: closed, path: path) } else { nil } } }
 
@@ -432,7 +484,7 @@ public struct MapPin: MapAnnotationProtocol {
 }
 public struct MapMarker: MapAnnotationProtocol {
   public let _marks: [_MapMark]
-  public init(coordinate: CLLocationCoordinate2D, tint: Color? = nil) { _marks = Marker(coordinate: coordinate) { Image(systemName: "mappin") }.tint(tint)._marks }
+  public init(coordinate: CLLocationCoordinate2D, tint: Color? = nil) { _marks = Marker(coordinate: coordinate) { PinGlyph() }.tint(tint)._marks }
 }
 public struct MapAnnotation<Content: View>: MapAnnotationProtocol {
   public let _marks: [_MapMark]
@@ -515,17 +567,21 @@ extension View {
 
 private struct MapModelKey: EnvironmentKey { static var defaultValue: MapModel? { nil } }
 extension EnvironmentValues { var mapModel: MapModel? { get { self[MapModelKey.self] } set { self[MapModelKey.self] = newValue } } }
+/// On a map, the scale is at the leading edge and everything else at the trailing one.
+private struct MapControlEdgeKey: EnvironmentKey { static var defaultValue: HorizontalEdge? { nil } }
+extension EnvironmentValues { var mapControlEdge: HorizontalEdge? { get { self[MapControlEdgeKey.self] } set { self[MapControlEdgeKey.self] = newValue } } }
 /// A control, with the map that it belongs to.
 private struct Controlling<Control: View>: View {
-  let scope: Namespace.ID?, control: (MapModel, Projection) -> Control
-  init(scope: Namespace.ID?, @ViewBuilder control: @escaping (MapModel, Projection) -> Control) { self.scope = scope; self.control = control }
+  let scope: Namespace.ID?, side: HorizontalEdge, control: (MapModel, Projection) -> Control
+  init(scope: Namespace.ID?, side: HorizontalEdge = .trailing, @ViewBuilder control: @escaping (MapModel, Projection) -> Control) { self.scope = scope; self.side = side; self.control = control }
+  @Environment(\.mapControlEdge) private var edge
   @Environment(\.mapModel) private var around
   private struct Watching: View {
     @ObservedObject var model: MapModel
     let control: (MapModel, Projection) -> Control
     var body: some View { if let seen = model.goal { control(model, seen) } }
   }
-  var body: some View { if let model = scope.map({ MapModel.of($0) }) ?? around { Watching(model: model, control: control) } }
+  var body: some View { if edge == nil || edge == side, let model = scope.map({ MapModel.of($0) }) ?? around { Watching(model: model, control: control) } }
 }
 private struct ControlLook: ViewModifier {
   @Environment(\.colorScheme) private var colorScheme
@@ -545,10 +601,10 @@ public struct MapCompass: View {
         Button { withAnimation { var new = seen; new.set(heading: 0, pitch: new.pitch); model.move(to: new) } } label: {
           ZStack {
             Circle().fill(Color(white: colorScheme == .dark ? 0.17 : 1).opacity(0.93)).shadow(color: .black.opacity(0.12), radius: 4)
-            Path { $0.addLines([CGPoint(x: 20, y: 3), CGPoint(x: 25, y: 11), CGPoint(x: 15, y: 11)]); $0.closeSubpath() }.fill(Color.red)
+            Path { $0.addLines([CGPoint(x: 22, y: 3), CGPoint(x: 26, y: 10), CGPoint(x: 18, y: 10)]); $0.closeSubpath() }.fill(Color.red)
             Text(verbatim: "N").font(.system(size: 14, weight: .semibold)).foregroundStyle(Color.primary)
           }
-          .frame(width: 40, height: 40).rotationEffect(.degrees(-model.turn))
+          .frame(width: 44, height: 44).rotationEffect(.degrees(-model.turn))
         }
         .buttonStyle(.plain).accessibilityLabel(Text(verbatim: "Compass"))
       }
@@ -559,12 +615,13 @@ public struct MapScaleView: View {
   let scope: Namespace.ID?, edge: HorizontalEdge
   public init(anchorEdge: HorizontalEdge = .leading, scope: Namespace.ID? = nil) { self.scope = scope; edge = anchorEdge }
   public var body: some View {
-    Controlling(scope: scope) { _, seen in
-      let bar = scaleBar(seen, most: 90)
-      VStack(alignment: edge == .leading ? .leading : .trailing, spacing: 2) {
-        Text(verbatim: bar.text).font(.system(size: 10, weight: .medium))
-        Rectangle().fill(Color.primary).frame(width: bar.width, height: 3)
+    Controlling(scope: scope, side: .leading) { _, seen in
+      let bar = scaleBar(seen, most: 100)
+      VStack(alignment: edge == .leading ? .leading : .trailing, spacing: 1) {
+        HStack(spacing: 0) { Text(verbatim: "0"); Spacer(minLength: 4); Text(verbatim: bar.text).fixedSize() }.font(.system(size: 10, weight: .medium)).frame(width: bar.width + 24)
+        Capsule().fill(Color.primary.opacity(0.75)).frame(width: bar.width, height: 4).padding(.horizontal, 4)
       }
+      .accessibilityElement(children: .ignore).accessibilityLabel(Text(verbatim: "Scale")).accessibilityValue(Text(verbatim: bar.text))
     }
   }
 }

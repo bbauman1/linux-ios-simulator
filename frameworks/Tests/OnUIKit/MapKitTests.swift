@@ -65,6 +65,18 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
     let square = MKPolygon(coordinates: [.init(latitude: 41, longitude: 12), .init(latitude: 41, longitude: 13), .init(latitude: 42, longitude: 13), .init(latitude: 42, longitude: 12)])
     map.addOverlay(square, level: .aboveRoads); map.layoutIfNeeded(); check(map.renderer(for: square) is MKPolygonRenderer, "a renderer"); same(map.overlays(in: .aboveRoads).count, 1, "its level"); map.removeOverlay(square); same(map.overlays.count, 0, "removed")
     let line = MKGeodesicPolyline(coordinates: [.init(latitude: 40.6, longitude: -73.8), .init(latitude: 51.5, longitude: -0.5)], count: 2); check(MKMapPoint(x: line.boundingMapRect.midX, y: line.boundingMapRect.minY).coordinate.latitude > 52.5, "a flight goes north")
+    // What Apple's simulator reports for a map of this size
+    let plaza = CLLocationCoordinate2D(latitude: 37.788, longitude: -122.4075), sized = MKMapView(frame: CGRect(x: 0, y: 0, width: 393, height: 600)); window.addSubview(sized)
+    func like(_ what: String, _ latitude: Double, _ longitude: Double, _ distance: Double, _ width: Double, _ height: Double, line: Int = #line) {
+      let r = sized.region.span, rect = sized.visibleMapRect
+      for (is_, apple) in [(r.latitudeDelta, latitude), (r.longitudeDelta, longitude), (sized.camera.centerCoordinateDistance, distance), (rect.width, width), (rect.height, height)] { check(abs(is_ / apple - 1) < 0.001, "\(what): \(is_), not \(apple)", line: line) }
+    }
+    sized.setRegion(.init(center: plaza, latitudinalMeters: 1000, longitudinalMeters: 1000), animated: false); like("a kilometer", 0.013697, 0.011353, 2836.9, 8465, 12924)
+    sized.setCamera(.init(lookingAtCenter: plaza, fromDistance: 3000, pitch: 0, heading: 45), animated: false); like("turned", 0.016951, 0.021450, 3000, 15994, 15994)
+    sized.setCamera(.init(lookingAtCenter: plaza, fromDistance: 1500, pitch: 60, heading: 0), animated: false); like("tilted", 0.018461, 0.011201, 1500, 8352, 17419)
+    sized.setCamera(.init(lookingAtCenter: plaza, fromDistance: 100_000, pitch: 0, heading: 0), animated: false); like("far", 0.482837, 0.400184, 100_000, 298_399, 455_571)
+    sized.setVisibleMapRect(.world, animated: false); like("the world", 137.918037, 126.364839, 39_806_232.9, 94_224_453, 143_854_127)
+    sized.removeFromSuperview()
     let tiles = MKTileOverlay(urlTemplate: "https://example.com/{z}/{x}/{y}@{scale}x.png"); same(tiles.url(forTilePath: .init(x: 1, y: 2, z: 3, contentScaleFactor: 2)).absoluteString, "https://example.com/3/1/2@2x.png", "a tile's address")
 
     // GeoJSON

@@ -27,7 +27,8 @@ import _MapData
     one.layer("water", [(.area(square), ["class": "lake"])])
     one.layer("transportation", [(.line([(0, 100), (4096, 100)]), ["class": "motorway", "oneway": 1]), (.line([(0, 0), (9, 9)]), ["class": "primary", "brunnel": "bridge", "ramp": 1]), (.line([(0, 0), (9, 9)]), ["class": "rail"])])
     one.layer("transportation_name", [(.line([(0, 100), (4096, 100)]), ["class": "motorway", "name": "Ringweg", "ref": "A10"])])
-    one.layer("poi", [(.point(1024, 3072), ["class": "cafe", "name": "Kaffee", "name:en": "Coffee", "rank": 3])])
+    one.layer("poi", [(.point(1024, 3072), ["class": "cafe", "name": "Kaffee", "name:en": "Coffee", "rank": 3]), (.point(9, 9), ["class": "art_gallery", "subclass": "artwork", "name": "Statue"]), (.point(9, 9), ["class": "bus", "subclass": "bus_stop", "name": "Elm Street", "rank": 1])])
+    one.layer("park", ["national_park", "nature_reserve", "conservation", "historic", "protected_area", "marine"].map { (.area(square), ["class": $0]) })
     one.layer("place", [(.point(5, 5), ["class": "city", "name": "Amsterdam", "rank": 2, "capital": 2])])
     one.layer("building", [(.area(square), ["render_height": 45])])
     var two = Vector()
@@ -44,6 +45,7 @@ import _MapData
     let ring = a[.motorway]; same(ring.count, 2, "a road and its name"); same(ring.first { $0.rank != 255 }?.flags, .oneWay, "one way"); same(ring.first { $0.rank == 255 }.map { $0.name + $0.extra }, "RingwegA10", "names")
     same(a[.primary].first?.flags, [.bridge, .ramp], "a bridge"); same(a[.rail].count, 1, "rails"); same(a[.city].first?.extra, "c", "a capital")
     let cafe = a[.place].first; same(cafe?.name, "Coffee", "the English name"); same(cafe?.extra, "Cafe", "Apple's word"); same(cafe?.parts, [[SIMD2(0.25, 0.75)]], "where")
+    same(a[.place].map(\.name), ["Coffee", "Elm Street"], "no statues"); same(a[.place].last?.rank, 240, "bus stops come last"); same(a[.park].count, 3, "parks, but not everything that is protected")
     same(b[.water].count, 1, "a lake"); same(b[.minor].first?.name, "Elm Street", "a street"); same(b[.minor].first?.flags, .oneWay, "one way"); same(b[.motorway].first?.flags, .tunnel, "a tunnel"); same(b[.place].first?.extra, "Museum", "a museum"); same(b[.town].first?.name, "Spring", "a town")
     check((try? Maps(setting: "file://\(folder.path)/one/{z}/{x}/{y}.pbf", folder: nil).tile(.all, .init(z: 14, x: 5, y: 8))) == nil, "a tile that isn't there")
 

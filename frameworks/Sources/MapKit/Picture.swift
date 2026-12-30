@@ -106,7 +106,48 @@ private struct Lens {
   func shows(_ f: Feature) -> Bool { f.high.x >= low.x && f.high.y >= low.y && f.low.x <= high.x && f.low.y <= high.y }
   func flat(_ p: SIMD2<Float>) -> SIMD2<Double> { origin + across * Double(p.x) + down * Double(p.y) }
 
+  /// The parts of a line that show, or an area without its far sides. Close up, a tile is so large that the renderer can't count its pixels.
+  private func cut(_ part: [SIMD2<Float>], closed: Bool) -> [[SIMD2<Float>]] {
+    let room = (high - low) * 0.5, a = low - room, b = high + room
+    if closed {
+      var part = part
+      for axis in 0...1 {
+        for (limit, sign) in [(a[axis], Float(1)), (b[axis], -1)] {
+          guard var before = part.last else { return [] }
+          var new: [SIMD2<Float>] = []
+          for p in part {
+            let isIn = (p[axis] - limit) * sign >= 0
+            if isIn != ((before[axis] - limit) * sign >= 0) { new.append(before + (p - before) * ((limit - before[axis]) / (p[axis] - before[axis]))) }
+            if isIn { new.append(p) }
+            before = p
+          }
+          part = new
+        }
+      }
+      return part.count > 2 ? [part] : []
+    }
+    var pieces: [[SIMD2<Float>]] = [], piece: [SIMD2<Float>] = []
+    for (p, q) in zip(part, part.dropFirst()) {
+      // From where to where between the two points
+      var from: Float = 0, to: Float = 1
+      let d = q - p
+      for axis in 0...1 {
+        if d[axis] == 0 { if p[axis] < a[axis] || p[axis] > b[axis] { to = -1 }; continue }
+        let s = (a[axis] - p[axis]) / d[axis], t = (b[axis] - p[axis]) / d[axis]
+        from = max(from, min(s, t)); to = min(to, max(s, t))
+      }
+      guard from < to else { if piece.count > 1 { pieces.append(piece) }; piece = []; continue }
+      if piece.isEmpty || from > 0 { if piece.count > 1 { pieces.append(piece) }; piece = [from > 0 ? p + d * from : p] }
+      piece.append(to < 1 ? p + d * to : q)
+    }
+    if piece.count > 1 { pieces.append(piece) }
+    return pieces
+  }
   func add(_ part: [SIMD2<Float>], closed: Bool, to path: CGMutablePath) {
+    if isLarge { for piece in cut(part, closed: closed) { write(piece, closed: closed, to: path) } } else { write(part, closed: closed, to: path) }
+  }
+  private var isLarge: Bool { abs(across.x) + abs(across.y) > 3000 }
+  private func write(_ part: [SIMD2<Float>], closed: Bool, to path: CGMutablePath) {
     if projection.pitch == 0 {
       // Points that fall together are left out: tiles hold more detail than small scales show. Not at the edges of the tile, where
       // areas that were cut have sides that lie exactly on each other.
@@ -369,6 +410,7 @@ struct Painter {
         case .place:
           guard scene.showsPlaces, zoom >= 14.5, scene.categories?.contains(f.extra) ?? true, !scene.excluded.contains(f.extra) else { return nil }
           if f.extra.isEmpty, scene.categories != nil { return nil }
+          if f.rank >= 240, zoom < 17 { return nil }
           return Double(f.rank) > (zoom < 17 ? 20 : 60) && f.contact != "" ? nil : Glyphs.importance[f.extra].map { $0 + Double(min(f.rank, 100)) * 0.05 }
         case .houseNumber: return zoom >= 17.5 ? 99 : nil
         default: return nil

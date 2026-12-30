@@ -207,7 +207,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     private func point(_ touches: Set<UITouch>) -> CGPoint { touches.first!.location(in: self) }
     /// The fingers on the view, first ones first. Two of them pinch and turn; from then on until all are up, none of them taps or drags.
-    private var fingers: [UITouch] = [], pinch: (distance: Double, angle: Double)?, hasPinched = false
+    private var fingers: [UITouch] = [], pinch: (center: CGPoint, distance: Double, angle: Double)?, hasPinched = false
     private func spread() -> (center: CGPoint, distance: Double, angle: Double) {
         let a = fingers[0].location(in: self), b = fingers[1].location(in: self)
         return (CGPoint(x: (a.x + b.x) / 2, y: (a.y + b.y) / 2), max(hypot(b.x - a.x, b.y - a.y), 1), atan2(b.y - a.y, b.x - a.x))
@@ -216,7 +216,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         fingers += touches.filter { !fingers.contains($0) }
         if fingers.count == 2 {
             let s = spread()
-            pinch = (s.distance, s.angle); hasPinched = true
+            pinch = s; hasPinched = true
             host.pinchBegan(at: s.center, time: now())
         } else if fingers.count == 1 {
             hasPinched = false
@@ -227,7 +227,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if let pinch {
             guard touches.contains(fingers[0]) || touches.contains(fingers[1]) else { return }
             let s = spread()
-            host.pinchChanged(scale: s.distance / pinch.distance, rotation: .radians(atan2(sin(s.angle - pinch.angle), cos(s.angle - pinch.angle))), time: now())
+            host.pinchChanged(scale: s.distance / pinch.distance, rotation: .radians(atan2(sin(s.angle - pinch.angle), cos(s.angle - pinch.angle))),
+                              moved: CGSize(width: s.center.x - pinch.center.x, height: s.center.y - pinch.center.y), time: now())
         } else if !hasPinched { host.touchMoved(at: point(touches), time: now()) }
     }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) {
