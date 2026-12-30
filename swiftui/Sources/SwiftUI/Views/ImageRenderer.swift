@@ -41,8 +41,16 @@ import Foundation
 }
 
 extension Image {
+    /// Without a run loop, such as in tests, another thread can work off the main queue.
+    private static let onMainQueue = { let key = DispatchSpecificKey<Bool>(); DispatchQueue.main.setSpecific(key: key, value: true); return key }()
     /// An image that a canvas draws. It is drawn once, when it is made, in light mode.
-    @MainActor public init(size: CGSize, label: Text? = nil, opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear, renderer: @escaping (inout GraphicsContext) -> Void) {
+    public init(size: CGSize, label: Text? = nil, opaque: Bool = false, colorMode: ColorRenderingMode = .nonLinear, renderer: @escaping (inout GraphicsContext) -> Void) {
+        // Code on other threads makes images as well. They are drawn on the main thread.
+        nonisolated(unsafe) let renderer = renderer
+        let draw: @MainActor @Sendable () -> Image = { Image(drawing: size, label, opaque, colorMode, renderer) }
+        self = Thread.isMainThread || DispatchQueue.getSpecific(key: Self.onMainQueue) != nil ? MainActor.assumeIsolated(draw) : DispatchQueue.main.sync { MainActor.assumeIsolated(draw) }
+    }
+    @MainActor private init(drawing size: CGSize, _ label: Text?, _ opaque: Bool, _ colorMode: ColorRenderingMode, _ renderer: @escaping (inout GraphicsContext) -> Void) {
         let drawing = ImageRenderer(content: Canvas(opaque: opaque, colorMode: colorMode) { context, _ in renderer(&context) }.frame(width: size.width, height: size.height))
         drawing.scale = OffscreenDrawing.host?.environment.displayScale ?? 3
         drawing.isOpaque = opaque

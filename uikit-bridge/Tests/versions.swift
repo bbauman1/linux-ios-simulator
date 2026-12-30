@@ -31,6 +31,10 @@ extension View {
             check(size(Color.blue.either()), widths[0], "if and else on \(version)"); check(size(Color.blue.early()), widths[1], "an early return on \(version)")
             check(size(Color.blue.guarded), widths[2], "guard on \(version)")
         }
+        // The devices here have no hinge, so an interaction keeps quiet.
+        let view = UIView(), hinge = UIHingeInteraction { _, update in check(update.hinge != nil, "no hinge") }
+        view.addInteraction(hinge)
+        check(hinge.isEnabled && hinge.view === view && view.interactions.contains { $0 is UIHingeInteraction } && UIHinge.Status.fullyOpen != .closed, "the hinge interaction")
         print(failures == 0 ? "versions: all passed" : "versions: \(failures) failed")
         exit(failures == 0 ? 0 : 1)
     }
