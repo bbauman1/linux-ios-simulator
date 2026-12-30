@@ -14,7 +14,9 @@
    "branch": "apps/untried-swiftui",
    "sha": "45f72857c8973a6a32c8916f41e71307a408690b",
    "title": "Run more untried SwiftUI apps: button taps, spinner size, older packages, names, icons",
-   "since": 1798654109.2860198
+   "since": 1798654109.2860198,
+   "ok": "45f72857c8973a6a32c8916f41e71307a408690b",
+   "on": "8449106048990c8a86ac6e9f04d118f03655e296"
   },
   {
    "pr": 426,
@@ -78,28 +80,15 @@
    459,
    462,
    465,
-   475,
    478,
    480,
    481
   ],
-  "since": 1798654113.5699778,
-  "beat": 1798654681.359121
+  "since": 1798654193.7506301,
+  "beat": 1798654683.7733064
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "6063ec48",
-   "kind": "check",
-   "prs": [
-    475
-   ],
-   "shas": [
-    "45f72857c8973a6a32c8916f41e71307a408690b"
-   ],
-   "since": 1798654113.5699778,
-   "beat": 1798654662.2537432
-  },
   {
    "by": "f088482e",
    "kind": "check",
