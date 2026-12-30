@@ -31,7 +31,7 @@ struct Page: View {
         window!.makeKeyAndVisible()
         Task { @MainActor in
             var failures = 0
-            func check(_ name: String, _ ok: Bool) { if !ok { failures += 1; print("FAILED \(name): \(outer) \(idiom.rawValue) \(inside.traitCollection[Theme.self]) \(bodies)") } }
+            @MainActor func check(_ name: String, _ ok: Bool) { if !ok { failures += 1; print("FAILED \(name): \(outer) \(idiom.rawValue) \(inside.traitCollection[Theme.self]) \(bodies)") } }
             func turn() async { try? await Task.sleep(nanoseconds: 300_000_000) }
             await turn(); check("reads the traits", outer == 1 && idiom == .phone); check("writes them inside", inside.traitCollection[Theme.self] == 11)
             host.traitOverrides[Theme.self] = 2
