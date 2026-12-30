@@ -57,6 +57,13 @@
    "sha": "8c3a7c8fe1e563a84484b3b0c420ab6c4b3c2cb2",
    "title": "SwiftUI animations that start on appearing, and quick screenshots of endless ones",
    "since": 1798654666.4830139
+  },
+  {
+   "pr": 481,
+   "branch": "xcode-build/link-once",
+   "sha": "6d596a955cba54157396938e1a5f2da912388c81",
+   "title": "Name each library once to the linker, so that apps with thousands of files link",
+   "since": 1798654675.6584592
   }
  ],
  "refused": {
