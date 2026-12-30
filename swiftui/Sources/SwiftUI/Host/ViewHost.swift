@@ -206,6 +206,7 @@ import Foundation
     @discardableResult
     public func render(at time: Double? = nil) -> RenderNode {
         guard !isRendering else { return tree }
+        if OffscreenDrawing.host == nil { OffscreenDrawing.host = self }  // the one before may be gone
         update()
         if let time { for reference in playing { reference.node?.startAnimation(at: time) } }
         isUpdateRequested = false

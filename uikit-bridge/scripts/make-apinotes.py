@@ -9,6 +9,7 @@ import pathlib, sys
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
 UIContextMenuConfigurationElementOrder UIContextMenuConfiguration.ElementOrder
+UIImageReaderConfiguration UIImageReader.Configuration
 UISearchBarIcon UISearchBar.Icon
 UISearchBarStyle UISearchBar.Style
 UINavigationItemBackButtonDisplayMode UINavigationItem.BackButtonDisplayMode
@@ -239,6 +240,10 @@ UICalendarSelectionMultiDate setSelectedDates:animated: setSelectedDates(_:anima
 UICalendarSelectionSingleDate setSelectedDate:animated: setSelected(_:animated:)
 NSCollectionLayoutDimension +fractionalWidthDimension: fractionalWidth(_:)
 NSCollectionLayoutDimension +fractionalHeightDimension: fractionalHeight(_:)
+UIImageReader imageWithData: image(data:)
+UIImageReader imageWithContentsOfFileURL: image(contentsOf:)
+UIFontMetrics scaledValueForValue: scaledValue(for:)
+UIFontMetrics scaledValueForValue:compatibleWithTraitCollection: scaledValue(for:compatibleWith:)
 NSCollectionLayoutDimension +absoluteDimension: absolute(_:)
 NSCollectionLayoutDimension +estimatedDimension: estimated(_:)
 NSCollectionLayoutSpacing +fixedSpacing: fixed(_:)

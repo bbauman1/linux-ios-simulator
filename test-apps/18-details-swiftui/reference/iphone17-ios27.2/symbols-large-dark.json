@@ -1,0 +1,669 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  402,
+  874
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    402,
+    874
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      402,
+      874
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        402,
+        874
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          402,
+          874
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            402,
+            874
+           ],
+           "children": [
+            {
+             "role": "image",
+             "label": "Circle",
+             "identifier": "circle",
+             "value": null,
+             "frame": [
+              18,
+              124,
+              22.667,
+              22.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "circle 26.67 x 26.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              250,
+              128.636,
+              136,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Circle",
+             "identifier": "circle.fill",
+             "value": null,
+             "frame": [
+              18,
+              156.667,
+              22.667,
+              22.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "circle.fill 26.67 x 26.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              216,
+              161.303,
+              170,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.circle.fill",
+             "value": null,
+             "frame": [
+              18,
+              189.333,
+              22.667,
+              22.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "checkmark.circle.fill 26.67 x 26.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              148,
+              193.97,
+              238,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Close",
+             "identifier": "xmark.circle",
+             "value": null,
+             "frame": [
+              18,
+              222,
+              22.667,
+              22.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "xmark.circle 26.67 x 26.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              209,
+              226.636,
+              177,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Square",
+             "identifier": "square",
+             "value": null,
+             "frame": [
+              18.667,
+              254.667,
+              20.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "square 25.67 x 24.33",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              250,
+              258.136,
+              136,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.square.fill",
+             "value": null,
+             "frame": [
+              18.667,
+              285,
+              20.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "checkmark.square.fill 25.67 x 24.33",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              148,
+              288.47,
+              238,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Favorite",
+             "identifier": "star",
+             "value": null,
+             "frame": [
+              18,
+              315.333,
+              25,
+              23.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "star 29.00 x 27.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              263.333,
+              320.47,
+              122.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Favorite",
+             "identifier": "star.fill",
+             "value": null,
+             "frame": [
+              18,
+              349,
+              25,
+              23.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "star.fill 29.00 x 27.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              229.333,
+              354.136,
+              156.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Love",
+             "identifier": "heart.fill",
+             "value": null,
+             "frame": [
+              18.667,
+              382.667,
+              22.0,
+              20.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "heart.fill 27.33 x 24.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              222.667,
+              386.303,
+              163.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark",
+             "value": null,
+             "frame": [
+              18.667,
+              413.333,
+              19.667,
+              19
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "checkmark 25.00 x 23.00",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              229.333,
+              416.136,
+              156.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Forward",
+             "identifier": "chevron.right",
+             "value": null,
+             "frame": [
+              20.333,
+              442.333,
+              11.333,
+              19.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "chevron.right 17.00 x 23.33",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              202.333,
+              445.303,
+              183.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Add",
+             "identifier": "plus",
+             "value": null,
+             "frame": [
+              18.667,
+              471.667,
+              18.333,
+              18.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "plus 23.67 x 22.33",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              263.333,
+              474.136,
+              122.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Settings",
+             "identifier": "gear",
+             "value": null,
+             "frame": [
+              18,
+              500,
+              25.333,
+              25.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "gear 29.33 x 29.33",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              263.333,
+              505.97,
+              122.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Trash",
+             "identifier": "trash",
+             "value": null,
+             "frame": [
+              17.667,
+              535.333,
+              21.667,
+              24.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "trash 25.00 x 28.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              256.667,
+              540.97,
+              129.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Account",
+             "identifier": "person.crop.circle",
+             "value": null,
+             "frame": [
+              18,
+              570,
+              22.667,
+              22.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "person.crop.circle 26.67 x 26.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              168.333,
+              574.636,
+              217.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Notifications",
+             "identifier": "bell",
+             "value": null,
+             "frame": [
+              18,
+              602.667,
+              21.333,
+              23
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "bell 25.33 x 27.00",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              263.333,
+              607.47,
+              122.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Circle",
+             "identifier": "circle.fill",
+             "value": null,
+             "frame": [
+              17.667,
+              635.333,
+              18.0,
+              18
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "small circle 21.33 x 21.33",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              209.0,
+              637.636,
+              177.0,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Circle",
+             "identifier": "circle.fill",
+             "value": null,
+             "frame": [
+              18.333,
+              663.333,
+              28.667,
+              28.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "large circle 33.33 x 33.33",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              209.0,
+              670.97,
+              177.0,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Circle",
+             "identifier": "circle",
+             "value": null,
+             "frame": [
+              18,
+              702.333,
+              22.667,
+              22.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Text",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              50.667,
+              700.47,
+              42,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "row 76.67 x 26.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              270.333,
+              706.97,
+              115.667,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Text",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              18,
+              733.22,
+              74.667,
+              26.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.circle.fill",
+             "value": null,
+             "frame": [
+              18,
+              735,
+              22.667,
+              22.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "label 76.67 x 26.67",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              256.667,
+              739.636,
+              129.333,
+              13.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Text",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              17,
+              765.697,
+              45,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "image",
+             "label": "Selected",
+             "identifier": "checkmark.circle.fill",
+             "value": null,
+             "frame": [
+              17,
+              766.667,
+              12,
+              12
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "caption label 46.00 x 14.39",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              202.333,
+              766.167,
+              183.667,
+              13.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
