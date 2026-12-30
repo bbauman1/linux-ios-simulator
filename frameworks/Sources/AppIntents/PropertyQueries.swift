@@ -51,7 +51,7 @@ public struct IsBetweenComparator<Value, Mapped>: Sendable { let map: @Sendable 
   public static func buildExpression(_ c: GreaterThanComparator<Value, Mapped>) -> [One] { one(.greaterThan, c.map) }
   public static func buildExpression(_ c: GreaterThanOrEqualToComparator<Value, Mapped>) -> [One] { one(.greaterThanOrEqualTo, c.map) }
   public static func buildExpression(_ c: IsBetweenComparator<Value, Mapped>) -> [One] {
-    [One(kind: .isBetween) { $0.count == 2 ? ($0[0] as? Value).flatMap { a in ($0[1] as? Value).map { c.map(a, $0) } } : nil }]
+    [One(kind: .isBetween) { given in given.count == 2 ? (given[0] as? Value).flatMap { a in (given[1] as? Value).map { c.map(a, $0) } } : nil }]
   }
   // Parts of a text, also where the property itself is optional
   public static func buildExpression(_ c: ContainsComparator<String, Mapped>) -> [One] { one(.contains, c.map) }

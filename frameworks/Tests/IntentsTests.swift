@@ -16,6 +16,28 @@ struct City: Identifiable, AppEntity {
   var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(name)") }
   static let all = [City(id: 1, name: "Rome"), City(id: 2, name: "Oslo")]
 }
+/// A query that Shortcuts can filter and sort
+struct Stop: AppEntity {
+  static var typeDisplayRepresentation: TypeDisplayRepresentation { "Stop" }
+  static var defaultQuery: StopQuery { StopQuery() }
+  let id: UUID
+  @Property(title: "Name") var name: String
+  @Property(title: "Route") var route: String?
+  @Property(title: "Favorite") var favorite: Bool
+  var displayRepresentation: DisplayRepresentation { "x" }
+}
+enum StopFilter: Sendable { case name(String), route(String?), favorite(Bool), has(String) }
+struct StopQuery: EntityStringQuery, EntityPropertyQuery {
+  static var properties: QueryProperties { QueryProperties {
+    Property(\Stop.$name) { EqualToComparator { .name($0) }; ContainsComparator { .has($0) } }
+    Property(\Stop.$route) { EqualToComparator { .route($0) }; HasPrefixComparator { .has($0) } }
+    Property(\.$favorite) { EqualToComparator { .favorite($0) } }
+  } }
+  static var sortingOptions: SortingOptions { SortingOptions { SortableBy(\.$name); SortableBy(\.$favorite) } }
+  func entities(for identifiers: [UUID]) async throws -> [Stop] { [] }
+  func entities(matching string: String) async throws -> [Stop] { [] }
+  func entities(matching comparators: [StopFilter], mode: ComparatorMode, sortedBy: [EntityQuerySort<Stop>], limit: Int?) async throws -> [Stop] { [] }
+}
 struct CityQuery: EntityQuery {
   @IntentParameterDependency<AddCity>(\.$tab) var intent
   func entities(for ids: [City.ID]) async throws -> [City] { City.all.filter { ids.contains($0.id) } }
@@ -64,6 +86,9 @@ final class Store: @unchecked Sendable { var names: [String] = [] }
     var count: Int32 = 1; OSAtomicDecrement32(&count); check(OSAtomicCompareAndSwap32(0, 5, &count) && count == 5 && Double(NSEC_PER_SEC) == 1e9, "atomic")
     same(CFStringConvertEncodingToNSStringEncoding(CFStringConvertIANACharSetNameToEncoding("ISO-8859-1" as CFString)), String.Encoding.isoLatin1.rawValue, "encoding by name"); same(CFStringConvertIANACharSetNameToEncoding("nope" as CFString), kCFStringEncodingInvalidId, "no such encoding")
     let text = "<a><b>hi</b></a>", document = xmlReadMemory(text, Int32(text.utf8.count), nil, nil, 0); same(String(cString: xmlNodeGetContent(xmlDocGetRootElement(document))), "hi", "libxml2"); xmlFreeDoc(document)
+    let activity = NSUserActivity(activityType: "x"), id = UUID(); activity.appEntityIdentifier = EntityIdentifier(for: Stop.self, identifier: id)
+    same(activity.appEntityIdentifier?.identifier, id.uuidString, "entity of an activity")
+    same(StopQuery.properties._all.map(\.comparators.count), [2, 2, 1], "filters"); same(StopQuery.sortingOptions._paths.count, 2, "sorting")
     finish("AppIntents, DeviceCheck, libxml2")
   }
 }
