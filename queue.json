@@ -82,7 +82,9 @@
    "sha": "5ffe43dc6da8a17f59fb8d747091e31d0f708afb",
    "title": "Photo library, image filters and spaces at the end of a text for Objective-C apps",
    "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_[Project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc95STegUK63A1L2vCjuEvWKA)_\n\nFound by using the photo gallery and photo editor of a large Swift and Objective-C messaging app.\n\n- **Photo library for Objective-C apps** (`objc-frameworks`): pictures come from the folder in `SIM_PHOTOS`, or eight drawn landscapes. Albums, fetch options, picture and data requests with cancelling, saving, deleting and change observers work. Films are left out.\n- **Metal Performance Shaders**: histograms, Gaussian blur, convolution and scaling are worked out on the CPU; before, the filters copied the picture.\n- **`NSTextStorage` subclasses in Swift** that write only `init()` no longer crash when created.\n- **Spaces at the end of a text** count in the size of strings, labels, text fields and text views, as measured on iOS 27.2. A single space had no width, so apps that set words apart with it showed them run together.\n\nTested with the unit tests of `objc-frameworks` and `uikit` (new ones for each point), and 39 screens of the app compared with Apple's simulator: none got worse.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sXAkq4uJ9ZD1UMv7d",
-   "since": 1798670290.921598
+   "since": 1798670290.921598,
+   "ok": "5ffe43dc6da8a17f59fb8d747091e31d0f708afb",
+   "on": "f87546c02b67a03e76851879d380382173136028"
   },
   {
    "pr": 1000050,
@@ -146,23 +148,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798672040.01601,
-  "beat": 1798672040.0160103
+  "since": 1798672054.8478708,
+  "beat": 1798672054.8478708
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "c9ac5bcf",
-   "kind": "check",
-   "prs": [
-    1000049
-   ],
-   "shas": [
-    "5ffe43dc6da8a17f59fb8d747091e31d0f708afb"
-   ],
-   "since": 1798670298.1808152,
-   "beat": 1798671952.9447575
-  },
   {
    "by": "c933da49",
    "kind": "check",
