@@ -29,17 +29,6 @@
    "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495"
   },
   {
-   "pr": 1000052,
-   "branch": "viewer/merge-flows",
-   "sha": "28eed9fa37bdddf762421cce3ec608e7663646d2",
-   "title": "Added test pages merge by themselves, and the first in line gets its own test",
-   "body": "Two things that kept a finished change from landing, sometimes for hours:\n\n- Nearly every thread adds test pages at the end of a test app's `flow.json`, and git calls that a conflict, because the last line has no comma. Such additions are now merged by `scripts/merge-lists.py`, as tables and lists in documents are. The result has to be valid and hold exactly the scenes of both sides. Two different scenes that start the same way stay a conflict.\n- A change that clashed with another one in the groups under test wasn't tested until those had landed, and then it conflicted with main. The first in line now gets a test of its own.\n\nTried with the two branches that clashed today, and with new cases in `scripts/test-merge.py`.",
-   "since": 1798670983.7536163,
-   "ok": "28eed9fa37bdddf762421cce3ec608e7663646d2",
-   "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495",
-   "pull": 547
-  },
-  {
    "pr": 1000044,
    "branch": "rendering/engine",
    "sha": "66fe5b933a654311be7bc346125dcb161a5b220a",
@@ -68,28 +57,6 @@
    "since": 1798670290.921598,
    "ok": "5ffe43dc6da8a17f59fb8d747091e31d0f708afb",
    "on": "f87546c02b67a03e76851879d380382173136028"
-  },
-  {
-   "pr": 1000050,
-   "branch": "mapkit/more-apps",
-   "sha": "f652c628b47624469af87f2b1c398dfe57d8cf94",
-   "title": "Run more open source map and location apps",
-   "body": "Names and fixes that unedited open source map and location apps needed. PizzaShop, Fitness and Shuttle Tracker build from their own source with these changes and open.\n\n**A bug found on the way:** a running UIViewPropertyAnimator is kept alive now. Before, an animation stopped halfway if the app didn't hold on to its animator.\n\n**Swift and the source rewriter**\n- `override weak var`, and `override` of `responds(to:)` and `forwardingTarget(for:)`, which decide what UIKit asks a delegate\n- structs with private properties that have a value get their second memberwise init\n- `UIView.animate` with a SwiftUI animation, `Date.ComponentsFormatStyle`\n\n**Frameworks**\n- Vision's Swift requests, SceneKit scenes inside a Metal pass, scenes in ARSCNView, StoreKit product pages (a placeholder page), NSMetadataQuery, String transforms, beacon constraints, units by locale and use\n- MapKit's C-style rectangle and point functions, subclasses of MKMultiPoint, camera keyframes\n- several SwiftUI and UIKit names\n\n**Building:** `run` starts the app and not its App Clip.\n\n**Checked** on e406c71a, built from scratch: bridge tests answers, privates, weak, recognizers, services, objc, names, member-names; 120 of 120 MapKitTests; FoundationAdditions 191, CoreFoundation 127, App Intents 20; simbuild's NeedsRewriter, ObjCApp, Nib and BuildGraph tests. Then main was merged again, with repairs for what clashed; of the result only simbuild and the SwiftUI package were built by hand, and the merge queue tests the rest. The three apps were built and played on an earlier commit of this branch. The Vision requests, metadata query, beacon constraint and product page have no tests of their own yet.",
-   "since": 1798670497.8931777,
-   "ok": "f652c628b47624469af87f2b1c398dfe57d8cf94",
-   "on": "f87546c02b67a03e76851879d380382173136028",
-   "pull": 545
-  },
-  {
-   "pr": 1000051,
-   "branch": "compiler/interop",
-   "sha": "bc9a6bee3c7192972e2359ac08fae009c6956401",
-   "title": "Objective-C compiler: generic extensions, color spaces, Core Data migrations and iPad tests",
-   "body": "Repairs and additions for the compiler for Objective-C, before its second release:\n\n- Patch 0018: an extension with Objective-C methods waits until Swift sets its class up, when the class has a generic parent. Such apps stopped at their start, for example with the newest RxSwift.\n- Core Graphics: colors keep their own space and numbers, and convert as on the other route. Shadings, CMYK colors, the named spaces and the older functions are there too. A picture of a context without alpha says so.\n- GNUstep Base: predicates understand `FUNCTION(target, \"selector:\", \u2026)`, `uppercase:(name)` and `CAST(number, \"NSString\")`, which Core Data's mapping models use.\n- Core Data: a migration's contexts belong to the thread that migrates. A queue announced their changes at the same time, which crashed about one run in three. This was on both routes.\n- Foundation: formatted URLs, `allTasks` of a session, `scanUpTo` and `URL(filePath:)` with a text that can fail.\n- Constants for Objective-C code compile whether or not the machine has Core Foundation's headers.\n- `compiler/tests/apps.sh` plays the iPad apps on an iPad.",
-   "since": 1798670683.2542715,
-   "ok": "bc9a6bee3c7192972e2359ac08fae009c6956401",
-   "on": "f87546c02b67a03e76851879d380382173136028",
-   "pull": 546
   },
   {
    "pr": 1000053,
@@ -267,10 +234,6 @@
  ],
  "failed": [],
  "landed": [
-  468,
-  431,
-  449,
-  449,
   472,
   473,
   449,
@@ -465,7 +428,12 @@
   1000040,
   1000045,
   1000043,
-  1000048
+  1000048,
+  1000043,
+  1000048,
+  1000050,
+  1000051,
+  1000052
  ],
  "last": 1000058,
  "pulls": {
