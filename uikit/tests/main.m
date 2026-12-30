@@ -2799,7 +2799,22 @@ static void TestMemberNames(void) {
 static NSURL *gTakenLink;
 static BOOL gTakesLinks;
 static BOOL TakeLink(const char *u, BOOL web) { if (gTakesLinks) gTakenLink = [NSURL URLWithString:@(u)]; return gTakesLinks; }
+static void TestLongSubtitles(void) {
+  UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+  c.textLabel.text = @"Title";
+  c.detailTextLabel.text = @"A second text that is so long that it needs more than one line in a row that is as wide as a phone";
+  c.detailTextLabel.numberOfLines = 0;
+  CGFloat plain = [c simHeightForWidth:393];
+  c.imageView.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 30)] imageWithActions:^(UIGraphicsImageRendererContext *x) {}];
+  CGFloat high = [c simHeightForWidth:393];
+  c.frame = CGRectMake(0, 0, 393, high);
+  [c layoutIfNeeded];
+  CGRect f = c.detailTextLabel.frame;
+  CGFloat need = [c.detailTextLabel sizeThatFits:CGSizeMake(393 - 200 - 48, 0)].height;
+  CHECK(high > plain && need > 40 && fabs(f.size.height - need) < 0.5 && CGRectGetMaxX(f) <= 378 && CGRectGetMaxY(f) <= high, "%g %g %g %s", plain, high, need, NSStringFromCGRect(f).UTF8String);
+}
 static void TestLinks(void) {
+  TestLongSubtitles();
   UIScene *s = UIApplication.sharedApplication.connectedScenes.anyObject;
   id was = s.delegate;
   LinkDelegate *d = [LinkDelegate new];
