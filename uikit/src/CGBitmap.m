@@ -300,6 +300,7 @@ CGPathRef CGPathCreateCopyBySymmetricDifferenceOfPath(CGPathRef p, CGPathRef q, 
 @end
 static CGGradientRef Gradient(size_t n, const CGFloat *at, SrColor (^color)(size_t)) {
   if (!n) return NULL;
+  if (n == 1) return Gradient(2, NULL, ^(size_t i) { return color(0); });  // one colour all the way
   SIMCGGradient *g = [SIMCGGradient new];
   g->_n = (int32_t)n; g->_colors = malloc(n * sizeof(SrColor));
   for (size_t i = 0; i < n; i++) g->_colors[i] = color(i);

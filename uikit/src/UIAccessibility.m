@@ -52,6 +52,8 @@ NOTE(PrefersCrossFadeTransitionsStatusDidChange)
 NOTE(ButtonShapesEnabledStatusDidChange)
 NOTE(AnnouncementDidFinish)
 NOTE(ElementFocused)
+NSString *const UIAccessibilityFocusedElementKey = @"UIAccessibilityFocusedElementKey", *const UIAccessibilityUnfocusedElementKey = @"UIAccessibilityUnfocusedElementKey",
+    *const UIAccessibilityAssistiveTechnologyKey = @"UIAccessibilityAssistiveTechnologyKey";
 
 #pragma mark What VoiceOver would read
 

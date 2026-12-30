@@ -30,6 +30,8 @@ UIKIT_EXTERN NSNotificationName const UIDeviceOrientationDidChangeNotification, 
 
 UIKIT_EXTERN NSNotificationName const UIScreenCapturedDidChangeNotification;
 @interface UIScreen (UIScreenDetails)
+/// A picture of everything on the screen, every window with it.
+- (UIView *)snapshotViewAfterScreenUpdates:(BOOL)afterUpdates;
 @property(nonatomic, readonly) UITraitCollection *traitCollection;
 /// In pixels.
 @property(nonatomic, readonly) CGRect nativeBounds;

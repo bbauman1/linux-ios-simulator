@@ -327,6 +327,16 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   if (fabs(x - a->target) < 0.2 && fabs(speed) < 5) { a->active = NO; return a->target; }
   return x;
 }
+// In points per millisecond, as the delegate gets it. Apps read these two through key-value coding.
+- (double)simVelocity:(int)i {
+  if (_dragging) { CGPoint v = [_panGestureRecognizer velocityInView:nil]; return _lock == 2 - i ? 0 : -(i ? v.y : v.x) / 1000; }
+  const SIMAxis a = _axis[i];
+  if (!a.active) return 0;
+  double t = SIMNow() - a.t0, d = a.x0 - a.target, k = -1000 * log(_decelerationRate);
+  return (a.spring ? (a.v0 - (a.v0 + kSpring * d) * kSpring * t) * exp(-kSpring * t) : a.v0 * exp(-k * t)) / 1000;
+}
+- (double)_horizontalVelocity { return [self simVelocity:0]; }
+- (double)_verticalVelocity { return [self simVelocity:1]; }
 - (BOOL)simFrameAtTime:(NSTimeInterval)now {
   CGPoint o = self.contentOffset;
   if (_animating) {

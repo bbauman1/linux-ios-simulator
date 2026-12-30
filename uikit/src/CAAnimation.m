@@ -119,7 +119,7 @@ static const struct { const char *name; SIMKey key; } kKeys[] = {
   {"cornerRadius", {SR_CORNER_RADIUS, 1, -1}}, {"borderWidth", {SR_BORDER_WIDTH, 1, -1}}, {"borderColor", {SR_BORDER_COLOR, 4, -1}},
   {"shadowColor", {SR_SHADOW_COLOR, 4, -1}}, {"shadowOpacity", {SR_SHADOW_OPACITY, 1, -1}}, {"shadowRadius", {SR_SHADOW_RADIUS, 1, -1}},
   {"shadowOffset", {SR_SHADOW_OFFSET, 2, -1}}, {"shadowOffset.width", {SR_SHADOW_OFFSET, 2, 0}}, {"shadowOffset.height", {SR_SHADOW_OFFSET, 2, 1}},
-  {"contentsRect", {SR_CONTENTS_RECT, 4, -1}},
+  {"contentsRect", {SR_CONTENTS_RECT, 4, -1}}, {"contentsMultiplyColor", {SR_CONTENTS_MULTIPLY, 4, -1}},
   {"colors", {SR_GRADIENT_COLORS, 0, -1}}, {"locations", {SR_GRADIENT_LOCATIONS, 0, -1}}, {"startPoint", {SR_GRADIENT_START, 2, -1}}, {"endPoint", {SR_GRADIENT_END, 2, -1}},
   {"fillColor", {SR_FILL_COLOR, 4, -1}}, {"strokeColor", {SR_STROKE_COLOR, 4, -1}}, {"strokeStart", {SR_STROKE_START, 1, -1}}, {"strokeEnd", {SR_STROKE_END, 1, -1}},
   {"lineWidth", {SR_LINE_WIDTH, 1, -1}}, {"miterLimit", {SR_MITER_LIMIT, 1, -1}}, {"lineDashPhase", {SR_LINE_DASH_PHASE, 1, -1}},

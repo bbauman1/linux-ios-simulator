@@ -4,6 +4,7 @@ NSNotificationName const UIPasteboardChangedNotification = @"UIPasteboardChanged
 static NSString *const kText = @"public.utf8-plain-text", *const kURL = @"public.url", *const kImage = @"public.png", *const kColor = @"com.apple.uikit.color";
 
 UIPasteboardOption const UIPasteboardOptionExpirationDate = @"UIPasteboardOptionExpirationDate", UIPasteboardOptionLocalOnly = @"UIPasteboardOptionLocalOnly";
+UIApplicationOpenExternalURLOptionsKey const UIApplicationOpenURLOptionUniversalLinksOnly = @"UIApplicationOpenURLOptionUniversalLinksOnly";
 @implementation UIPasteboard
 - (void)setItems:(NSArray *)items options:(NSDictionary *)options { self.items = items; }
 - (BOOL)containsPasteboardTypes:(NSArray<NSString *> *)types {

@@ -41,6 +41,15 @@ NSNotificationName const UIDeviceOrientationDidChangeNotification = @"UIDeviceOr
 
 NSNotificationName const UIScreenCapturedDidChangeNotification = @"UIScreenCapturedDidChangeNotification";
 @implementation UIScreen (UIScreenDetails)
+- (UIView *)snapshotViewAfterScreenUpdates:(BOOL)after {
+  UIView *all = [[UIView alloc] initWithFrame:self.bounds];
+  for (UIWindow *w in UIApplication.sharedApplication.windows) {
+    if (w.hidden) continue;
+    UIView *v = [w snapshotViewAfterScreenUpdates:after];
+    if (v) { v.frame = w.frame; [all addSubview:v]; }
+  }
+  return all;
+}
 static CGFloat gBrightness = 0.5;
 - (UITraitCollection *)traitCollection { return [UITraitCollection simStyle:SIMSystemStyle() elevated:NO]; }
 - (CGRect)nativeBounds { CGSize s = self.bounds.size; return CGRectMake(0, 0, s.width * self.scale, s.height * self.scale); }

@@ -27,7 +27,8 @@ extension CGAffineTransform: Equatable, Hashable {
 extension CGPoint { public func applying(_ t: CGAffineTransform) -> CGPoint { CGPointApplyAffineTransform(self, t) } }
 extension CGSize { public func applying(_ t: CGAffineTransform) -> CGSize { CGSizeApplyAffineTransform(self, t) } }
 extension CGRect { public func applying(_ t: CGAffineTransform) -> CGRect { CGRectApplyAffineTransform(self, t) } }
-extension CGVector {
+extension CGVector: @retroactive Equatable {
+  public static func == (a: CGVector, b: CGVector) -> Bool { a.dx == b.dx && a.dy == b.dy }
   public static var zero: CGVector { CGVector() }
   public init(dx: Double, dy: Double) { self.init(dx: CGFloat(dx), dy: CGFloat(dy)) }
   public init(dx: Int, dy: Int) { self.init(dx: CGFloat(dx), dy: CGFloat(dy)) }

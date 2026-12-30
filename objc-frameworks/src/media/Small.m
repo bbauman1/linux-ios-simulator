@@ -52,6 +52,8 @@ VNBarcodeSymbology const VNBarcodeSymbologyPDF417 = @"VNBarcodeSymbologyPDF417",
 @end
 @implementation CMMotionActivity
 @end
+@implementation CMGyroData
+@end
 @implementation CMMotionManager
 - (void)startAccelerometerUpdates {}
 - (void)startAccelerometerUpdatesToQueue:(NSOperationQueue *)q withHandler:(CMAccelerometerHandler)h {}
@@ -61,6 +63,10 @@ VNBarcodeSymbology const VNBarcodeSymbologyPDF417 = @"VNBarcodeSymbologyPDF417",
 - (void)startDeviceMotionUpdatesToQueue:(NSOperationQueue *)q withHandler:(CMDeviceMotionHandler)h {}
 - (void)startDeviceMotionUpdatesUsingReferenceFrame:(CMAttitudeReferenceFrame)f toQueue:(NSOperationQueue *)q withHandler:(CMDeviceMotionHandler)h {}
 - (void)stopDeviceMotionUpdates {}
++ (CMAttitudeReferenceFrame)availableAttitudeReferenceFrames { return 0; }
+- (void)startGyroUpdates {}
+- (void)startGyroUpdatesToQueue:(NSOperationQueue *)q withHandler:(CMGyroHandler)h {}
+- (void)stopGyroUpdates {}
 @end
 @implementation CMMotionActivityManager
 + (BOOL)isActivityAvailable { return NO; }

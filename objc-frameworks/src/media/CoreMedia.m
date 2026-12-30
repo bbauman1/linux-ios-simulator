@@ -98,6 +98,18 @@ void CMSetAttachment(CFTypeRef target, CFStringRef key, CFTypeRef value, CMAttac
     objc_setAssociatedObject((__bridge id)target, &kAttachments, all, OBJC_ASSOCIATION_RETAIN);
   }
 }
+CFDictionaryRef CMCopyDictionaryOfAttachments(CFAllocatorRef a, CFTypeRef target, CMAttachmentMode mode) {
+  if (!target) return NULL;
+  NSMutableDictionary *d = [NSMutableDictionary dictionary];
+  // Image buffers keep their own; both kinds count.
+  if (CFGetTypeID(target) == CVPixelBufferGetTypeID()) [d addEntriesFromDictionary:(__bridge_transfer NSDictionary *)CVBufferCopyAttachments((CVBufferRef)target, mode) ?: @{}];
+  @synchronized((__bridge id)target) {
+    [(NSDictionary *)objc_getAssociatedObject((__bridge id)target, &kAttachments) enumerateKeysAndObjectsUsingBlock:^(id k, NSArray *one, BOOL *stop) {
+      if ([one[1] unsignedIntValue] == mode) d[k] = one[0];
+    }];
+  }
+  return d.count ? (__bridge_retained CFDictionaryRef)[d copy] : NULL;
+}
 void CMRemoveAttachment(CFTypeRef target, CFStringRef key) {
   if (!target || !key) return;
   @synchronized((__bridge id)target) {
@@ -106,6 +118,7 @@ void CMRemoveAttachment(CFTypeRef target, CFStringRef key) {
     objc_setAssociatedObject((__bridge id)target, &kAttachments, all, OBJC_ASSOCIATION_RETAIN);
   }
 }
+const CFStringRef kCMSampleBufferAttachmentKey_DroppedFrameReason = CFSTR("DroppedFrameReason");
 const CFStringRef kCMSampleBufferAttachmentKey_ResetDecoderBeforeDecoding = CFSTR("ResetDecoderBeforeDecoding"), kCMSampleBufferAttachmentKey_EndsPreviousSampleDuration = CFSTR("EndsPreviousSampleDuration"),
     kCMSampleBufferAttachmentKey_DrainAfterDecoding = CFSTR("DrainAfterDecoding");
 const CFStringRef kCMSampleAttachmentKey_DisplayImmediately = CFSTR("DisplayImmediately"), kCMSampleAttachmentKey_NotSync = CFSTR("NotSync"),

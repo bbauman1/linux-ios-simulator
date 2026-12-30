@@ -552,6 +552,7 @@ typedef enum {
     // A popover's arrow, outside the layer's bounds: side (as UIPopoverArrowDirection: 1 up, 2 down, 4 left, 8 right; 0 for
     // none), where along that side its tip is, in the layer's coordinates, and how far it sticks out.
     SR_GLASS_ARROW,         // 3: 0, 0, 0
+    SR_CONTENTS_MULTIPLY,   // 4: opaque white (off). The contents' own colours are multiplied by this one
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).

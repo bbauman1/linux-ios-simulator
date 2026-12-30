@@ -299,7 +299,7 @@ typedef NS_ENUM(NSInteger, AVAssetWriterStatus) { AVAssetWriterStatusUnknown, AV
 @end
 @interface AVAssetWriter : NSObject
 + (nullable instancetype)assetWriterWithURL:(NSURL *)outputURL fileType:(AVFileType)fileType error:(NSError *_Nullable *_Nullable)outError;
-- (nullable instancetype)initWithURL:(NSURL *)outputURL fileType:(AVFileType)fileType error:(NSError *_Nullable *_Nullable)outError;
+- (nullable instancetype)initWithURL:(NSURL *)outputURL fileType:(AVFileType)fileType error:(NSError *_Nullable *_Nullable)outError NS_SWIFT_NAME(init(outputURL:fileType:));
 @property(nonatomic, readonly, copy) NSURL *outputURL;
 @property(nonatomic, readonly, copy) AVFileType outputFileType;
 @property(readonly) AVAssetWriterStatus status;
@@ -633,6 +633,8 @@ FOUNDATION_EXPORT NSString *const AVCaptureSessionRuntimeErrorNotification, *con
 @end
 NS_SWIFT_NAME(AVCaptureDevice.Format)
 @interface AVCaptureDeviceFormat : NSObject
+@property(nonatomic, readonly) CGFloat videoZoomFactorUpscaleThreshold;
+@property(nonatomic, readonly, getter=isAutoVideoFrameRateSupported) BOOL autoVideoFrameRateSupported;
 @property(nonatomic, readonly) AVMediaType mediaType;
 @property(nonatomic, readonly) CMFormatDescriptionRef formatDescription;
 @property(nonatomic, readonly) NSArray<AVFrameRateRange *> *videoSupportedFrameRateRanges;
@@ -651,6 +653,7 @@ typedef NS_ENUM(NSInteger, AVCaptureCenterStageControlMode) { AVCaptureCenterSta
 @class AVCaptureDevice;
 typedef NS_ENUM(NSInteger, AVCaptureSystemUserInterface) { AVCaptureSystemUserInterfaceVideoEffects = 1, AVCaptureSystemUserInterfaceMicrophoneModes = 2 } NS_SWIFT_NAME(AVCaptureDevice.SystemUserInterface);
 @interface AVCaptureDevice : NSObject
+@property(nonatomic, getter=isAutoVideoFrameRateEnabled) BOOL autoVideoFrameRateEnabled;
 /// The system has no such panels, so nothing shows.
 + (void)showSystemUserInterface:(AVCaptureSystemUserInterface)systemUserInterface NS_SWIFT_NAME(showSystemUserInterface(_:));
 @property(class, nonatomic) AVCaptureCenterStageControlMode centerStageControlMode;
@@ -726,6 +729,7 @@ NS_SWIFT_NAME(AVCaptureInput.Port)
 @interface AVCaptureDeviceInput : AVCaptureInput
 + (nullable instancetype)deviceInputWithDevice:(AVCaptureDevice *)device error:(NSError *_Nullable *_Nullable)outError;
 - (nullable instancetype)initWithDevice:(AVCaptureDevice *)device error:(NSError *_Nullable *_Nullable)outError;
+@property(nonatomic) CMTime videoMinFrameDurationOverride;
 @property(nonatomic, readonly) AVCaptureDevice *device;
 - (NSArray<AVCaptureInputPort *> *)portsWithMediaType:(nullable AVMediaType)mediaType sourceDeviceType:(nullable AVCaptureDeviceType)sourceDeviceType sourceDevicePosition:(AVCaptureDevicePosition)sourceDevicePosition NS_SWIFT_NAME(ports(for:sourceDeviceType:sourceDevicePosition:));
 @end
@@ -747,6 +751,7 @@ NS_SWIFT_NAME(AVCaptureInput.Port)
 @property(nonatomic) BOOL automaticallyAdjustsVideoMirroring;
 @property(nonatomic, readonly, getter=isVideoStabilizationSupported) BOOL supportsVideoStabilization;
 @property(nonatomic) AVCaptureVideoStabilizationMode preferredVideoStabilizationMode;
+@property(nonatomic, readonly) AVCaptureVideoStabilizationMode activeVideoStabilizationMode;
 @end
 @interface AVCaptureOutput : NSObject
 @property(nonatomic, readonly) NSArray<AVCaptureConnection *> *connections;
@@ -796,7 +801,7 @@ NS_SWIFT_NAME(AVCaptureInput.Port)
 @interface AVCaptureVideoDataOutput : AVCaptureOutput
 @property(nonatomic, copy, null_resettable) NSDictionary<NSString *, id> *videoSettings;
 @property(nonatomic) BOOL alwaysDiscardsLateVideoFrames;
-@property(nonatomic, readonly) NSArray<NSNumber *> *availableVideoCVPixelFormatTypes;
+@property(nonatomic, readonly) NSArray<NSNumber *> *availableVideoCVPixelFormatTypes NS_REFINED_FOR_SWIFT;
 @property(nonatomic, readonly, nullable) id<AVCaptureVideoDataOutputSampleBufferDelegate> sampleBufferDelegate;
 - (void)setSampleBufferDelegate:(nullable id<AVCaptureVideoDataOutputSampleBufferDelegate>)delegate queue:(nullable dispatch_queue_t)queue;
 - (nullable NSDictionary<NSString *, id> *)recommendedVideoSettingsForAssetWriterWithOutputFileType:(AVFileType)outputFileType NS_SWIFT_NAME(recommendedVideoSettingsForAssetWriter(writingTo:));

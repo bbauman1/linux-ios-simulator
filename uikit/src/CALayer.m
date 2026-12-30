@@ -1,4 +1,5 @@
 #import "CALayerPrivate.h"
+#import <pthread.h>
 #include <time.h>
 
 #pragma mark Clock
@@ -16,7 +17,20 @@ CFTimeInterval CACurrentMediaTime(void) { return SIMNow(); }
 #pragma mark Animation state
 
 // NSNull marks a stretch where animation is disabled. Main thread only.
-static NSMutableArray *gStates;
+static pthread_key_t gStacks;
+static void DropStacks(void *stacks) { (void)(__bridge_transfer id)stacks; }
+NSMutableArray *SIMThreadStack(SIMStackKind kind) {
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ pthread_key_create(&gStacks, DropStacks); });
+  void *all = pthread_getspecific(gStacks);
+  if (!all) {
+    NSMutableArray *made = [NSMutableArray new];
+    for (int i = 0; i < SIMStackCount; i++) [made addObject:[NSMutableArray new]];
+    pthread_setspecific(gStacks, all = (__bridge_retained void *)made);
+  }
+  return ((__bridge NSArray *)all)[kind];
+}
+#define gStates SIMThreadStack(SIMStackAnimations)
 
 @implementation SIMAnimationState
 + (SIMAnimationState *)current {
@@ -24,7 +38,6 @@ static NSMutableArray *gStates;
   return top == (id)[NSNull null] ? nil : top;
 }
 + (void)push:(SIMAnimationState *)state {
-  if (!gStates) gStates = [NSMutableArray new];
   [gStates addObject:state ?: (id)[NSNull null]];
 }
 + (void)pop { [gStates removeLastObject]; }
@@ -477,7 +490,12 @@ static double Unconvert(CALayer *l, double t) {
 #pragma mark Other values
 // Layers hold any value under any key.
 - (id)valueForUndefinedKey:(NSString *)k { return _extra[k]; }
-- (void)setValue:(id)v forUndefinedKey:(NSString *)k { if (!_extra) _extra = [NSMutableDictionary new]; [_extra setValue:v forKey:k]; }
+- (void)setValue:(id)v forUndefinedKey:(NSString *)k {
+  if (!_extra) _extra = [NSMutableDictionary new];
+  [_extra setValue:v forKey:k];
+  // Has no property on iOS either: apps recolour text and pictures with it through key-value coding.
+  if ([k isEqualToString:@"contentsMultiplyColor"]) { SrColor c = v && v != NSNull.null ? SIMColor((__bridge CGColorRef)v) : (SrColor){1, 1, 1, 1}; [self simSet:SR_CONTENTS_MULTIPLY values:&c.r count:4]; }
+}
 
 #pragma mark Layout and display
 NSUInteger SIMLayoutStamp;

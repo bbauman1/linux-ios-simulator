@@ -31,6 +31,8 @@ UIKIT_EXTERN UIPasteboardOption const UIPasteboardOptionExpirationDate, UIPasteb
 UIKIT_EXTERN NSNotificationName const UIPasteboardChangedNotification;
 
 typedef NSString *UIApplicationOpenExternalURLOptionsKey NS_TYPED_ENUM;
+/// Opens the link only if an app claims it.
+UIKIT_EXTERN UIApplicationOpenExternalURLOptionsKey const UIApplicationOpenURLOptionUniversalLinksOnly NS_SWIFT_NAME(UIApplicationOpenExternalURLOptionsKey.universalLinksOnly);
 UIKIT_EXTERN NSString *const UIApplicationOpenSettingsURLString;
 @interface UIApplication (UIOpenURL)
 /// There is no other app to open it, so it is written to the log and kept for the host: SIMHostOpenedURLs().

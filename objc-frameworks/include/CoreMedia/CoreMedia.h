@@ -124,6 +124,9 @@ CF_EXPORT OSStatus CMSampleBufferCopyPCMDataIntoAudioBufferList(CMSampleBufferRe
 typedef uint32_t CMAttachmentMode;
 static const CMAttachmentMode kCMAttachmentMode_ShouldNotPropagate = 0, kCMAttachmentMode_ShouldPropagate = 1;
 CF_EXPORT CF_RETURNS_NOT_RETAINED CFTypeRef _Nullable CMGetAttachment(CFTypeRef target, CFStringRef key, CMAttachmentMode *_Nullable mode) CF_SWIFT_NAME(CMGetAttachment(_:key:attachmentModeOut:));
+/// The attachments with that mode, or NULL when there are none.
+CF_EXPORT CF_RETURNS_RETAINED CFDictionaryRef _Nullable CMCopyDictionaryOfAttachments(CFAllocatorRef _Nullable allocator, CFTypeRef target, CMAttachmentMode attachmentMode) CF_SWIFT_NAME(CMCopyDictionaryOfAttachments(allocator:target:attachmentMode:));
+CF_EXPORT const CFStringRef kCMSampleBufferAttachmentKey_DroppedFrameReason;
 CF_EXPORT void CMSetAttachment(CFTypeRef target, CFStringRef key, CFTypeRef _Nullable value, CMAttachmentMode mode) CF_SWIFT_NAME(CMSetAttachment(_:key:value:attachmentMode:));
 CF_EXPORT void CMRemoveAttachment(CFTypeRef target, CFStringRef key) CF_SWIFT_NAME(CMRemoveAttachment(_:key:));
 CF_EXPORT const CFStringRef kCMSampleBufferAttachmentKey_ResetDecoderBeforeDecoding, kCMSampleBufferAttachmentKey_EndsPreviousSampleDuration, kCMSampleBufferAttachmentKey_DrainAfterDecoding;

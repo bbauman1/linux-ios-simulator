@@ -22,7 +22,7 @@
   UIWindow *w = _scene.keyWindow ?: _scene.windows.firstObject;
   UIViewController *c = w.rootViewController;
   while (c.presentedViewController && !c.presentedViewController.isBeingDismissed && (c.presentedViewController.modalPresentationStyle == UIModalPresentationFullScreen || c.presentedViewController.modalPresentationStyle == UIModalPresentationOverFullScreen)) c = c.presentedViewController;
-  for (UIViewController *n; (n = ((id (*)(id, SEL))[c methodForSelector:child])(c, child)) && n != c;) c = n;
+  for (UIViewController *n; c && (n = ((id (*)(id, SEL))[c methodForSelector:child])(c, child)) && n != c;) c = n;
   return c;
 }
 - (UIStatusBarStyle)statusBarStyle { return [self simPage:@selector(childViewControllerForStatusBarStyle)].preferredStatusBarStyle; }
