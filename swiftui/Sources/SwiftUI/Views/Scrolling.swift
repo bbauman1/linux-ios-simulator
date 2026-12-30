@@ -110,7 +110,7 @@ final class ScrollItem: UnaryItem {
     override func explicitGuide(_ key: AlignmentKey, _ p: ProposedViewSize) -> CGFloat? { nil }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         // Content scrolls under the bars, with insets that keep its ends clear of them.
-        let area = context.extended(rect, edges: axes == .horizontal ? .horizontal : .vertical)
+        let area = context.extended(rect, edges: axes == .horizontal ? .horizontal : .all)
         let content = base.size(childProposal(p))
         // The first scroll view under a large title moves the title away before its own content.
         let title = axes.contains(.vertical) ? env.titleCollapse : nil
@@ -388,7 +388,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                     VStack(spacing: 0) {
                         ForEach(group.rows) { row in ListRow(row: row, hasSeparator: isPlain || row.id != group.rows.last?.id, startsList: isPlain && isFirst && group.headers.isEmpty && row.id == group.rows.first?.id, isInset: isInset, isPlain: isPlain, selection: selection, isEditing: isEditing) }
                     }
-                    .clipShape(RoundedRectangle(cornerRadius: isInset ? (usesGlass ? 26 : 10) : 0))
+                    .clipShape(RowsShape(radius: isInset ? (usesGlass ? 26 : 10) : nil))
                     .modifyItems { SectionExtentItem($0, id: $1, env: $2, extent: extent) }
                     ForEach(group.footers) { $0.padding(EdgeInsets(top: 8, leading: 20, bottom: 8, trailing: 20)) }
                 }
@@ -438,18 +438,24 @@ final class PinnedItem: UnaryItem {
         node.children = base.render(in: node.bounds, p, context.moved(by: frame.origin))
         func fill(_ id: Int, _ area: CGRect, _ paint: Paint) -> RenderNode { RenderNode(id: id, frame: area, content: .shape(Path(CGRect(origin: .zero, size: area.size)), paint, ShapeDrawing())) }
         if !hasBar { return [node] }
+        let whole = context.extended(rect, edges: .horizontal), left = whole.minX - rect.minX
         if frame.minY > rect.minY {
             // On iOS 27 the header and the bar above share one blur, which stays put when the next header pushes this one away.
             if usesGlass, let top = context.scrollTop {
                 let start = -context.origin.y - frame.minY, end = start + top + rect.height
-                node.children.insert(fill(-id, CGRect(x: 0, y: start, width: rect.width, height: end - start), bar), at: 0)
-                node.children.insert(fill(-id - 1, CGRect(x: 0, y: end - pixel, width: rect.width, height: pixel), separator), at: 1)
-            } else { node.children.insert(fill(-id, node.bounds, bar), at: 0) }
+                node.children.insert(fill(-id, CGRect(x: left, y: start, width: whole.width, height: end - start), bar), at: 0)
+                node.children.insert(fill(-id - 1, CGRect(x: left, y: end - pixel, width: whole.width, height: pixel), separator), at: 1)
+            } else { node.children.insert(fill(-id, CGRect(x: left, y: 0, width: whole.width, height: rect.height), bar), at: 0) }
         } else if !usesGlass {
-            node.children.append(fill(-id, CGRect(x: isRightToLeft ? 0 : 20, y: rect.height - pixel, width: rect.width - 20, height: pixel), separator))
+            node.children.append(fill(-id, CGRect(x: isRightToLeft ? left : 20, y: rect.height - pixel, width: (isRightToLeft ? rect.width - left : whole.width + left) - 20, height: pixel), separator))
         }
         return [node]
     }
+}
+/// The rows of a section. Those without margins may reach the edges of a phone that is held sideways.
+private struct RowsShape: Shape {
+    let radius: CGFloat?
+    func path(in rect: CGRect) -> Path { radius.map { RoundedRectangle(cornerRadius: $0).path(in: rect) } ?? Path(rect.insetBy(dx: -100, dy: 0)) }
 }
 private struct ListRow: View {
     let row: ChildView, hasSeparator: Bool, startsList: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool
@@ -559,7 +565,9 @@ private final class RowItem: UnaryItem {
             }
             let text = firstText(node.children, -shift)
             let start = explicitGuide(HorizontalAlignment.listRowSeparatorLeading.key, p) ?? text.map { isRightToLeft ? rect.width - $0.maxX : $0.minX } ?? separatorInset
-            let end = explicitGuide(HorizontalAlignment.listRowSeparatorTrailing.key, p) ?? rect.width - separatorEnd, width = max(0, end - start)
+            // In a list without margins, lines go on to the edge of the screen.
+            let whole = context.extended(rect, edges: .horizontal), beyond = separatorEnd > 0 ? 0 : isRightToLeft ? rect.minX - whole.minX : whole.maxX - rect.maxX
+            let end = explicitGuide(HorizontalAlignment.listRowSeparatorTrailing.key, p) ?? rect.width - separatorEnd + beyond, width = max(0, end - start)
             let line = CGRect(x: isRightToLeft ? rect.width - end : start, y: rect.height - pixel, width: width, height: pixel)
             node.children.append(RenderNode(id: separatorID, frame: line, content: .shape(Path(CGRect(origin: .zero, size: line.size)), separator, ShapeDrawing())))
             if startsList {

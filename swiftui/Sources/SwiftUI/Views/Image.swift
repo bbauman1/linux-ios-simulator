@@ -130,6 +130,7 @@ public struct Label<Title: View, Icon: View>: View {
     @Environment(\.labelStyle) private var style
     @Environment(\.isInList) private var isInList
     @Environment(\.isTabLabel) private var isTabLabel
+    @Environment(\.hasLowBars) private var isLow
     @Environment(\.isInMenu) private var isInMenu
     @Environment(\.usesGlass) private var usesGlass
     public init(@ViewBuilder title: () -> Title, @ViewBuilder icon: () -> Icon) { (self.title, self.icon) = (title(), icon()) }
@@ -140,6 +141,8 @@ public struct Label<Title: View, Icon: View>: View {
         switch style.kind {
         case .iconOnly: if let title = title as? Text { icon.accessibilityLabel(title) } else { icon }
         case .titleOnly: title
+        case .both where isTabLabel && isLow:
+            HStack(spacing: 6) { icon.font(.system(size: 13, weight: .medium)).imageScale(.large).padding(.vertical, -6).accessibilityHidden(true); title }
         case .both where isTabLabel:
             ZStack(alignment: .top) {
                 icon.font(.system(size: 18, weight: .medium)).imageScale(.large).frame(height: usesGlass ? 48 : 38).accessibilityHidden(true)
