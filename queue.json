@@ -43,9 +43,7 @@
    "since": 1798616521.8199456
   }
  ],
- "refused": {
-  "298": "GitHub refused pulls/298/merge: {\"message\":\"Pull Request has merge conflicts\",\"documentation_url\":\"https://docs.github.com/rest/pulls/pulls#merge-a-pull-request\",\"status\":\"405\"}gh: Pull Request has merge conflicts (HTTP 405)"
- },
+ "refused": {},
  "test": null,
  "limit": null
 }
