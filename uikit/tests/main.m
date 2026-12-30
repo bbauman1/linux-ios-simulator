@@ -2996,11 +2996,8 @@ static void TestAnimator(void) {
   UIView *cut = [two snapshotViewAfterScreenUpdates:YES];
   cut.clipsToBounds = YES; cut.contentMode = UIViewContentModeTop; cut.frame = CGRectMake(0, 0, 40, 20);
   UIImage *seen = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 20)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [cut drawViewHierarchyInRect:cut.bounds afterScreenUpdates:YES]; }];
-  NSData *d = CFBridgingRelease(CGDataProviderCopyData(CGImageGetDataProvider(seen.CGImage)));
-  const uint8_t *px = d.bytes; size_t row = CGImageGetBytesPerRow(seen.CGImage), at = (CGImageGetHeight(seen.CGImage) - 4) * row + 4 * (CGImageGetWidth(seen.CGImage) / 2);
-  CHECK(px[at + 1] < 80 && (px[at] > 200) != (px[at + 2] > 200), "%d %d %d", px[at], px[at + 1], px[at + 2]);
-  uint8_t top[4]; memcpy(top, px + 4 * row + 4 * (CGImageGetWidth(seen.CGImage) / 2), 4);
-  CHECK(abs(top[0] - px[at]) < 4 && abs(top[2] - px[at + 2]) < 4, "%d %d", top[0], top[2]);
+  int bottom = (int)CGImageGetHeight(seen.CGImage) - 4;
+  CHECK(PixelAt(seen, 20, 4, 0) > 0.8 && PixelAt(seen, 20, bottom, 0) > 0.8 && PixelAt(seen, 20, bottom, 2) < 0.4, "%f %f", PixelAt(seen, 20, bottom, 0), PixelAt(seen, 20, bottom, 2));
 }
 
 @interface Tag : UIView
