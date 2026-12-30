@@ -46,10 +46,10 @@ import Testing
                                          "-emit-module-path", "\(folder)/sdk/\(name).swiftmodule", "-o", "\(folder)/sdk/lib\(name).so"])
             #expect(result.status == 0, "\(result.errors)")
         }
-        try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "librarySearchPaths": ["sdk"] }"#, to: folder + "/toolchain.json")
+        try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "librarySearchPaths": ["sdk"], "implicitImports": ["Foundation"] }"#, to: folder + "/toolchain.json")
         try Files.writeIfChanged("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"App\", targets: [.executableTarget(name: \"App\")])\n",
                                  to: folder + "/App/Package.swift")
-        try Files.writeIfChanged("print(MTLAnswer(), CAMetalLayer())\n", to: folder + "/App/Sources/App/main.swift")
+        try Files.writeIfChanged("import Foundation\nprint(MTLAnswer(), CAMetalLayer())\n", to: folder + "/App/Sources/App/main.swift")
         let built = try runProcess([Bundle.main.bundlePath + "/simbuild", "build", folder + "/App", "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
         #expect(built.status == 0, "\(built.output)\(built.errors)")
         let result = try runProcess(["env", "LD_LIBRARY_PATH=\(folder)/sdk", folder + "/out/Products/Debug-iphonesimulator/App"])
