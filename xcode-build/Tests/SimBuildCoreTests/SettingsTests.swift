@@ -93,6 +93,7 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
 
     @Test func filesWithAnUnfairLockSeeDarwin() {
         #expect(ToolSteps.showDarwin("import Foundation\nlet t = s.st_mtimespec") == "import Darwin; import Foundation\nlet t = s.st_mtimespec")
+        #expect(ToolSteps.showDarwin("import OSLog\nvar info = mach_task_basic_info()") == "import Darwin; import OSLog\nvar info = mach_task_basic_info()")
         let source = "import Foundation\n#if canImport(Darwin)\nlet lock = os_unfair_lock()\n#endif"
         #expect(ToolSteps.showDarwin(source) == "import Darwin; import Foundation\n#if true             \nlet lock = os_unfair_lock()\n#endif")
         #expect(ToolSteps.showDarwin("#if canImport(Darwin)\nimport Darwin\n#endif") == nil)
@@ -130,6 +131,15 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(result == "#if true    || false      \nlet a = \"os(iOS)\"\n  #elseif !true                        \n#endif")
         #expect(result?.count == source.count)
         #expect(ToolSteps.rewritePlatformConditions("#if DEBUG\nmacos(iOS)\n#endif") == nil)
+    }
+
+    @Test func commandsKeepTheirCharacters() {
+        var plan = BuildPlan(configuration: "Debug", productsDirectory: "/out")
+        plan.tasks = [BuildTask(description: "Über $x", command: ["/bin/echo", "", "a b", "it's", "é|$1", "k=v,1+2@%"], inputs: ["/in/a b:c|d$e"], outputs: ["/out/plain-1.o"])]
+        let lines = plan.ninjaFile().split(separator: "\n")
+        #expect(lines.contains("build /out/plain-1.o: run /in/a$ b$:c${bar}d$$e"))
+        #expect(lines.contains(#"  cmd = /bin/echo '' 'a b' 'it'\''s' 'é|$$1' k=v,1+2@%"#))
+        #expect(lines.contains("  desc = Über $$x"))
     }
 
     @Test func macOnlyScripts() {

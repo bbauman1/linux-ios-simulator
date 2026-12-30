@@ -31,4 +31,3 @@ open class CIDataMatrixCodeDescriptor: CIBarcodeDescriptor, @unchecked Sendable 
     errorCorrectedPayload = payload; self.rowCount = rowCount; self.columnCount = columnCount; self.eccVersion = eccVersion
   }
 }
-public enum CIRenderDestinationAlphaMode: UInt, Sendable { case none, premultiplied, unpremultiplied }

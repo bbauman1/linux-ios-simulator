@@ -49,8 +49,8 @@ open class PHASEAssetRegistry: NSObject, @unchecked Sendable {
   @discardableResult open func unregisterAsset(identifier: String) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in unregisterAsset(identifier: identifier, completion: { x in done.resume(returning: x) }) } }
 }
 public enum PHASENormalizationMode: Int, Sendable {
-  case dynamic
-  case none
+  case dynamic = 1
+  case none = 0
 }
 public enum PHASESpatializationMode: Int, Sendable {
   case automatic
@@ -58,19 +58,19 @@ public enum PHASESpatializationMode: Int, Sendable {
   case alwaysUseChannelBased
 }
 public enum PHASEReverbPreset: Int, Sendable {
-  case cathedral
-  case largeChamber
-  case largeHall
-  case largeHall2
-  case largeRoom
-  case largeRoom2
-  case mediumChamber
-  case mediumHall
-  case mediumHall2
-  case mediumHall3
-  case mediumRoom
-  case none
-  case smallRoom
+  case cathedral = 1917023336
+  case largeChamber = 1917600616
+  case largeHall = 1917601841
+  case largeHall2 = 1917601842
+  case largeRoom = 1917604401
+  case largeRoom2 = 1917604402
+  case mediumChamber = 1917666152
+  case mediumHall = 1917667377
+  case mediumHall2 = 1917667378
+  case mediumHall3 = 1917667379
+  case mediumRoom = 1917669997
+  case none = 1917742958
+  case smallRoom = 1918063213
 }
 open class PHASEMedium: NSObject, @unchecked Sendable {
   public convenience init(engine: PHASEEngine, preset: PHASEMedium.Preset) { self.init() }
@@ -118,12 +118,12 @@ open class PHASEMaterial: NSObject, @unchecked Sendable {
   public convenience init(engine: PHASEEngine, preset: PHASEMaterialPreset) { self.init() }
 }
 public enum PHASEMaterialPreset: Int, Sendable {
-  case brick
-  case cardboard
-  case concrete
-  case drywall
-  case glass
-  case wood
+  case brick = 1833071211
+  case cardboard = 1833136740
+  case concrete = 1833132914
+  case drywall = 1833202295
+  case glass = 1833397363
+  case wood = 1834448228
 }
 open class PHASEMixerParameters: NSObject, @unchecked Sendable {
   open func addAmbientMixerParameters(identifier: String, listener: PHASEListener) {  }
@@ -207,11 +207,11 @@ open class PHASESamplerNodeDefinition: PHASEGeneratorNodeDefinition, @unchecked 
   public convenience init(soundAssetIdentifier: String, mixerDefinition: PHASEMixerDefinition, identifier: String) { self.init() }
 }
 public enum PHASECullOption: Int, Sendable {
-  case terminate
-  case doNotCull
-  case sleepWakeAtRealtimeOffset
-  case sleepWakeAtZero
-  case sleepWakeAtRandomOffset
+  case terminate = 0
+  case doNotCull = 4
+  case sleepWakeAtRealtimeOffset = 3
+  case sleepWakeAtZero = 1
+  case sleepWakeAtRandomOffset = 2
 }
 public enum PHASEPlaybackMode: Int, Sendable {
   case oneShot
@@ -238,14 +238,14 @@ public struct PHASEPushStreamBufferOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let `default` = PHASEPushStreamBufferOptions(rawValue: 1 << 0)
-  public static let interrupts = PHASEPushStreamBufferOptions(rawValue: 1 << 1)
-  public static let interruptsAtLoop = PHASEPushStreamBufferOptions(rawValue: 1 << 2)
-  public static let loops = PHASEPushStreamBufferOptions(rawValue: 1 << 3)
+  public static let interrupts = PHASEPushStreamBufferOptions(rawValue: 4)
+  public static let interruptsAtLoop = PHASEPushStreamBufferOptions(rawValue: 8)
+  public static let loops = PHASEPushStreamBufferOptions(rawValue: 2)
 }
 public enum PHASECalibrationMode: Int, Sendable {
-  case absoluteSpl
-  case none
-  case relativeSpl
+  case absoluteSpl = 2
+  case none = 0
+  case relativeSpl = 1
 }
 open class PHASEGeneratorNodeDefinition: PHASESoundEventNodeDefinition, @unchecked Sendable {
   open var calibrationMode: PHASECalibrationMode = .none
@@ -328,9 +328,9 @@ open class PHASESpatialPipelineEntry: NSObject, @unchecked Sendable {
 public struct PHASESpatialCategory: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let directPathTransmission = PHASESpatialCategory(rawValue: "directPathTransmission")
-  public static let earlyReflections = PHASESpatialCategory(rawValue: "earlyReflections")
-  public static let lateReverb = PHASESpatialCategory(rawValue: "lateReverb")
+  public static let directPathTransmission = PHASESpatialCategory(rawValue: "PHASEDirectPathTransmission")
+  public static let earlyReflections = PHASESpatialCategory(rawValue: "PHASEEarlyReflections")
+  public static let lateReverb = PHASESpatialCategory(rawValue: "PHASELateReverb")
 }
 open class PHASEGeometricSpreadingDistanceModelParameters: PHASEDistanceModelParameters, @unchecked Sendable {
   open var rolloffFactor: Double = 0
@@ -382,17 +382,17 @@ open class PHASEEnvelopeSegment: NSObject, @unchecked Sendable {
   public convenience init(endPoint: simd_double2, curveType: PHASECurveType) { self.init(); self.endPoint = endPoint; self.curveType = curveType }
 }
 public enum PHASECurveType: Int, Sendable {
-  case linear
-  case squared
-  case inverseSquared
-  case cubed
-  case inverseCubed
-  case sine
-  case inverseSine
-  case sigmoid
-  case inverseSigmoid
-  case holdStartValue
-  case jumpToEndValue
+  case linear = 1668435054
+  case squared = 1668436849
+  case inverseSquared = 1668434257
+  case cubed = 1668432757
+  case inverseCubed = 1668434243
+  case sine = 1668436846
+  case inverseSine = 1668434259
+  case sigmoid = 1668436839
+  case inverseSigmoid = 1668434247
+  case holdStartValue = 1668434003
+  case jumpToEndValue = 1668434501
 }
 open class PHASENumericPair: NSObject, @unchecked Sendable {
   open var first: Double = 0

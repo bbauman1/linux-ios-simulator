@@ -270,7 +270,7 @@ public final class Planner {
         }
         var swift = sources.filter { fileRole($0.path) == .swift }.map(\.path)
         let clang = sources.filter { [.clang, .assembly].contains(fileRole($0.path)) }
-        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "mlmodel", "mlpackage"].contains($0.pathExtension) }
+        let models = sources.map(\.path).filter { ["xcdatamodeld", "xcdatamodel", "xcmappingmodel", "mlmodel", "mlpackage"].contains($0.pathExtension) }
         var shaders = sources.map(\.path).filter { fileRole($0) == .metal }
         if !shaders.isEmpty, toolchain.metalCompiler.isEmpty {
             diagnostics.warn("\(target.id): the toolchain file names no \"metalCompiler\", so Metal shaders are left out", path: shaders[0])
@@ -455,6 +455,7 @@ public final class Planner {
                 executable: output.objects.isEmpty ? nil : layout.binary,
                 infoPlist: layout.wrapper?.appending(path: "Info.plist"),
                 bundleIdentifier: settings.string("PRODUCT_BUNDLE_IDENTIFIER"), moduleName: target.moduleName))
+            if target.kind == .appExtension, InfoPlistSpec(target: target).isForWidgets { plan.products[plan.products.count - 1].isForWidgets = true }
             if isTestProgram { plan.products[plan.products.count - 1].hostApp = hostApps(of: target).lazy.compactMap { host in
                 self.plan.products.first { $0.target == host.id }?.path
             }.first }
@@ -665,35 +666,35 @@ public final class Planner {
             if simulated, !toolchain.implicitImports.isEmpty, throughHeaders || usesFoundation(sources) {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple.
-                let texts = sources.map { readText($0) ?? "" }
+                let imported = Set(sources.flatMap(importedModules))
                 for name in ["CoreData", "SwiftData"] where simulatorModules.contains(where: { $0.contains("/_\(name)_SwiftUI.swiftmodule") }) {
-                    if texts.contains(where: { ImportReport.imports(name, $0) }), texts.contains(where: { ImportReport.imports("SwiftUI", $0) }) {
+                    if imported.isSuperset(of: [name, "SwiftUI"]) {
                         arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_\(name)_SwiftUI"]
                     }
                 }
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
-                if texts.contains(where: { $0.contains(#/\bUI[A-Z]/#) }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
+                if sources.contains(where: { notes.isTrue("names UIKit", about: $0) { $0.contains("UI") && $0.contains(#/\bUI[A-Z]/#) } }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
                    headersImport("UIKit", target) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
                 if !toolchain.objcInterop {
                     // The same goes for the code that uses the framework: importing it also imports Apple's frameworks that its header names.
-                    let used = graph.allTargets.filter { other in other === target || !headerImports(other).isEmpty && texts.contains { ImportReport.imports(other.moduleName, $0) } }
+                    let used = graph.allTargets.filter { other in other === target || !headerImports(other).isEmpty && imported.contains(other.moduleName) }
                     let brought = Set(used.flatMap { other in headerImports(other).filter { other !== target || $0 != "UIKit" } }).subtracting([target.moduleName])
                     arguments += brought.sorted().flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 }
                 // UIKit and SwiftUI bring Metal along on Apple, through QuartzCore. Only code that uses it has to load it here.
-                if texts.contains(where: { $0.contains("MTL") || $0.contains("CAMetal") }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
-                    let needsLayer = texts.contains { $0.contains("CAMetal") }
+                if sources.contains(where: { notes.isTrue("names Metal", about: $0) { $0.contains("MTL") || $0.contains("CAMetal") } }), simulatorModules.contains(where: { $0.contains("/_Metal_UIKit.swiftmodule") }) {
+                    let needsLayer = sources.contains { notes.isTrue("names CAMetal", about: $0) { $0.contains("CAMetal") } }
                     arguments += (["Metal"] + (needsLayer ? ["_Metal_UIKit"] : [])).flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 }
                 // UIKit and SwiftUI bring Core Text along too.
-                if texts.contains(where: { $0.contains(#/\bCT(Font|Line|Frame|Run|Paragraph)[A-Z]?/#) && $0.contains(#/import (UIKit|SwiftUI)/#) }),
+                if sources.contains(where: { notes.isTrue("needs CoreText", about: $0) { $0.contains("CT") && $0.contains(#/\bCT(Font|Line|Frame|Run|Paragraph)[A-Z]?/#) && $0.contains(#/import (UIKit|SwiftUI)/#) } }),
                    simulatorModules.contains(where: { $0.contains("/CoreText.swiftmodule") }) {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "CoreText"]
                 }
                 // What Linux's XCTest lacks, such as XCTAttachment
-                if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), texts.contains(where: { ImportReport.imports("XCTest", $0) }) {
+                if simulatorModules.contains(where: { $0.contains("/XCTestAdditions.swiftmodule") }), imported.contains("XCTest") {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "XCTestAdditions"]
                 }
                 // Apple's XCTest brings UIKit along.
@@ -782,13 +783,15 @@ public final class Planner {
     private func usesFoundation(_ sources: [String]) -> Bool {
         let independent: Set = ["Swift", "CRT", "ucrt", "WinSDK", "WASILibc", "Musl", "Android", "Bionic", "Builtin", "SwiftShims", "Synchronization", "Darwin", "Glibc", "Dispatch", "RegexBuilder", "Observation", "Distributed", "simd", "Testing"]
         let provided = Set(graph.allTargets.map(\.moduleName))
-        return sources.contains { path in
-            // Generated files do not exist yet.
-            let imports = notes.answer("imports", about: path) { text in
-                Set(text.split(separator: "\n").compactMap { $0.contains("import") ? ImportReport.swiftImport($0) : nil }).sorted().joined(separator: " ")
-            }
-            return imports?.split(separator: " ").map(String.init).contains { !$0.hasPrefix("_") && !independent.contains($0) && !provided.contains($0) } ?? false
+        return sources.contains { importedModules($0).contains { !$0.hasPrefix("_") && !independent.contains($0) && !provided.contains($0) } }
+    }
+
+    /// The modules that a Swift file imports. Generated files do not exist yet and have none.
+    private func importedModules(_ path: String) -> [String] {
+        let imports = notes.answer("imports", about: path) { text in
+            Set(text.split(separator: "\n").compactMap { $0.contains("import") ? ImportReport.swiftImport($0) : nil }).sorted().joined(separator: " ")
         }
+        return imports?.split(separator: " ").map(String.init) ?? []
     }
 
     /// Whether the public headers of a framework or pod import one of these frameworks. All its Swift files see that then.
@@ -975,8 +978,8 @@ public final class Planner {
         for library in target.prebuiltLibraries {
             diagnostics.warn("\(target.id) links a prebuilt library that cannot run on Linux", path: library)
         }
-        // Extensions and tests are loaded by a host process, so they are libraries here.
-        let isLibrary = target.kind.isDynamicCode || (target.kind.isTest && !isTestProgram) || target.kind == .appExtension
+        // Extensions and tests are loaded by a host process, so they are libraries here. Widgets show themselves: see WidgetKit in frameworks/README.md.
+        let isLibrary = target.kind.isDynamicCode || (target.kind.isTest && !isTestProgram) || (target.kind == .appExtension && !InfoPlistSpec(target: target).isForWidgets)
         var arguments = ["-o", layout.binary, "-g"]
         if isLibrary { arguments += ["-emit-library", "-Xlinker", "-soname=" + settings.string("EXECUTABLE_NAME")] }
         if isTestProgram {
@@ -1116,6 +1119,11 @@ public final class Planner {
                 inputs: Files.allFiles(path), outputs: [stamp])
             stamps.append(stamp)
         }
+        for path in models + target.resources.filter({ !$0.verbatim }).map({ settings.expand($0.path) }) where path.pathExtension == "xcmappingmodel" {
+            let output = folder.appending(path: MappingModel.resourceName(path))
+            add("Compile \(path.lastPathComponent)", tool("mapping-model", ["--module", target.moduleName, "--output", output, path]), inputs: Files.allFiles(path), outputs: [output])
+            stamps.append(output)
+        }
         for resource in target.resources {
             let path = settings.expand(resource.path)
             guard Files.exists(path) || claimedOutputs.contains(path) else {
@@ -1123,7 +1131,7 @@ public final class Planner {
                 continue
             }
             let type = path.pathExtension
-            if type == "mlmodel" || type == "mlpackage", !resource.verbatim { continue }
+            if type == "mlmodel" || type == "mlpackage" || type == "xcmappingmodel", !resource.verbatim { continue }
             if type == "xcassets" || type == "icon", !resource.verbatim {
                 catalogs.append(path)
                 continue

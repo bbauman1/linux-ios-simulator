@@ -13,5 +13,5 @@ open class BEAudioSession: NSObject, @unchecked Sendable {
   open func setPreferredOutput(_ a: AVAudioSessionPortDescription?) throws { throw _unavailable() }
 }
 public let BE_KEVENT_NO_FLAGS: Int32 = 0
-public let BE_KEVENT_RETURN_IMMEDIATELY: Int32 = 0
-public let BE_JIT_WRITE_PROTECT_TAG: Int = 0
+public let BE_KEVENT_RETURN_IMMEDIATELY: Int32 = 1
+public let BE_JIT_WRITE_PROTECT_TAG: Int = 4868436

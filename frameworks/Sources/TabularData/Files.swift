@@ -97,9 +97,9 @@ extension DataFrame {
 }
 extension DataFrameProtocol {
   public func csvRepresentation(options how: CSVWritingOptions = .init()) throws -> Data {
-    let quote = { (text: String) in text.contains(how.delimiter) || text.contains("\"") || text.contains { $0.isNewline } ? "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : text }, comma = String(how.delimiter)
+    let quote = { (text: String) in text.contains(how.delimiter) || text.contains("\"") || text.contains { $0.isNewline } || text.isEmpty || text == how.nilEncoding ? "\"" + text.replacingOccurrences(of: "\"", with: "\"\"") + "\"" : text }, comma = String(how.delimiter)
     let text = { (value: Any?) -> String in switch value { case nil: how.nilEncoding; case let v as Bool: v ? how.trueEncoding : how.falseEncoding; case let v as Date: how.dateFormatter(v); case let v as Data: String(decoding: v, as: UTF8.self); case let v?: "\(v)" } }
-    var lines = how.includesHeader ? [base.list.map { quote($0.name) }.joined(separator: comma)] : []; for row in picked { lines.append(base.list.map { quote(text($0[row])) }.joined(separator: comma)) }; return Data((lines.joined(separator: how.newline) + how.newline).utf8)
+    var lines = how.includesHeader ? [base.list.map { quote($0.name) }.joined(separator: comma)] : []; for row in picked { lines.append(base.list.map { column in column[row].map { quote(text($0)) } ?? how.nilEncoding }.joined(separator: comma)) }; return Data((lines.joined(separator: how.newline) + how.newline).utf8)
   }
   public func writeCSV(to url: URL, options: CSVWritingOptions = .init()) throws { try csvRepresentation(options: options).write(to: url) }
   public func jsonRepresentation(options how: JSONWritingOptions = .init()) throws -> Data {

@@ -21,7 +21,11 @@ public struct vImage_Buffer {
     }
     public func free() { data?.deallocate() }
 }
-public enum vImage { public enum Error: Int, Swift.Error { case invalidParameter = -21773, memoryAllocationError = -21771, invalidKernelSize = -21767, roiLargerThanInputBuffer = -21766 } }
+public enum vImage { public enum Error: Int, Swift.Error {
+  case noError = 0, roiLargerThanInputBuffer = -21766, invalidKernelSize = -21767, invalidEdgeStyle = -21768, invalidOffset_X = -21769, invalidOffset_Y = -21770, memoryAllocationError = -21771, nullPointerArgument = -21772, invalidParameter = -21773, bufferSizeMismatch = -21774, unknownFlagsBit = -21775
+  case internalError = -21776, invalidRowBytes = -21777, invalidImageFormat = -21778, colorSyncIsAbsent = -21779, outOfPlaceOperationRequired = -21780, invalidImageObject = -21781, invalidCVImageFormat = -21782, unsupportedConversion = -21783, coreVideoIsAbsent = -21784
+  public init(vImageError: vImage_Error) { self = Self(rawValue: vImageError) ?? .internalError }
+} }
 
 public let kvImageNoError = 0, kvImageRoiLargerThanInputBuffer = -21766, kvImageInvalidKernelSize = -21767, kvImageInvalidEdgeStyle = -21768, kvImageInvalidOffset_X = -21769, kvImageInvalidOffset_Y = -21770
 public let kvImageMemoryAllocationError = -21771, kvImageNullPointerArgument = -21772, kvImageInvalidParameter = -21773, kvImageBufferSizeMismatch = -21774, kvImageUnknownFlagsBit = -21775

@@ -81,7 +81,7 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     let tone = CIImage(cgImage: picture(1, 1) { _, _ in [200, 100, 50, 255] })
     check(near(one(tone.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 1])), [200, 100, 50, 255]), "nothing changed")
     let mono = one(tone.applyingFilter("CIColorControls", parameters: [kCIInputSaturationKey: 0])); check(mono[0] == mono[1] && mono[1] == mono[2], "no saturation \(mono)")
-    check(near(one(tone.applyingFilter("CIColorInvert")), [55, 155, 205, 255]), "inverted")
+    check(near(one(tone.applyingFilter("CIColorInvert")), [174, 240, 251, 255]), "inverted, in linear light as Apple does")
     check(near(one(tone.applyingFilter("CIExposureAdjust", parameters: [kCIInputEVKey: 0])), [200, 100, 50, 255]), "no exposure")
     check(near(one(tone.applyingFilter("CIHueAdjust", parameters: [kCIInputAngleKey: 2 * Double.pi])), [200, 100, 50, 255]), "all the way round")
     let sepia = CIFilter.sepiaTone(); sepia.inputImage = CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 1, height: 1)); sepia.intensity = 1
@@ -130,7 +130,8 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     check(barcodes.results?.isEmpty == true, "only looks in the region of interest")
     let wide = shown.composited(over: CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 540, height: 270))); barcodes.regionOfInterest = CGRect(x: 0, y: 0, width: 0.5, height: 1)
     try? VNImageRequestHandler(ciImage: wide).perform([barcodes])
-    check((barcodes.results?.first).map { abs($0.boundingBox.minX - 0.5 / 27) < 0.01 && abs($0.boundingBox.width - 12.5 / 27) < 0.02 } ?? false, "a place in the whole picture: \(barcodes.results?.first?.boundingBox ?? .zero)")
+    let place = barcodes.results?.first?.boundingBox ?? CGRect.zero, placeLeft = 0.5 / 27, placeWidth = 12.5 / 27
+    check(abs(place.minX - placeLeft) < 0.01 && abs(place.width - placeWidth) < 0.02, "a place in the whole picture: \(place)")
     let faces = VNDetectFaceRectanglesRequest(); try? VNImageRequestHandler(ciImage: shown).perform([faces]); check(faces.results?.isEmpty == true, "no faces")
     let pattern = picture(300, 300) { x, y in let v = UInt8(x * y & 255); return [v, v, v, 255] }
     check(CIDetector(ofType: CIDetectorTypeQRCode, context: nil)!.features(in: CIImage(cgImage: pattern)).isEmpty, "no code in a pattern")
@@ -158,6 +159,20 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     let cut = try! Threshold.apply(withExtent: one.extent, inputs: [one], arguments: nil); check(abs(value(cut) - 0.75) < 0.001, "a kernel that runs Metal: \(value(cut))")
     let start = Date(); let big = CIImage(cgImage: picture(1000, 1000) { x, y in [UInt8(x & 255), UInt8(y & 255), 0, 255] }).applyingGaussianBlur(sigma: 8); _ = context.createCGImage(big, from: CGRect(x: 0, y: 0, width: 1000, height: 1000))
     print("1000 x 1000 blurred by 8 in \(Int(Date().timeIntervalSince(start) * 1000)) ms with the picture's own making")
+    // From memory, and into a destination
+    let spots = Data([255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 255, 255, 255, 255]), four = CIImage(bitmapData: spots, bytesPerRow: 8, size: CGSize(width: 2, height: 2), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+    var memory = [UInt8](repeating: 9, count: 4 * 4 * 4); func pixel(_ x: Int, _ y: Int) -> [UInt8] { Array(memory[(y * 4 + x) * 4..<(y * 4 + x) * 4 + 4]) }
+    let plain = CIContext(options: [.workingColorSpace: NSNull()])
+    try! memory.withUnsafeMutableBytes { bytes in
+      let place = CIRenderDestination(bitmapData: bytes.baseAddress!, width: 4, height: 4, bytesPerRow: 16, format: .RGBA8)
+      try plain.startTask(toClear: place).waitUntilCompleted(); let info = try plain.startTask(toRender: four, from: four.extent, to: place, at: CGPoint(x: 1, y: 2)).waitUntilCompleted(); same(info.pixelsProcessed, 4, "four pixels are drawn")
+    }
+    same(pixel(1, 0), [255, 0, 0, 255], "the first row of memory is the top"); same(pixel(2, 1), [255, 255, 255, 255], "the last"); same(pixel(0, 0), [0, 0, 0, 0], "cleared around it")
+    try! memory.withUnsafeMutableBytes { bytes in
+      let place = CIRenderDestination(bitmapData: bytes.baseAddress!, width: 4, height: 4, bytesPerRow: 16, format: .RGBA8); place.isFlipped = true
+      try plain.startTask(toRender: four, from: CGRect(x: 0, y: 0, width: 1, height: 1), to: place, at: .zero)
+    }
+    same(pixel(0, 0), [0, 0, 255, 255], "flipped, the origin is on top"); same(pixel(1, 0), [255, 0, 0, 255], "the rest stays as it was")
     finish("CoreImage")
   }
 }

@@ -44,6 +44,8 @@ public final class NSKeyValueObservation: NSObject, @unchecked Sendable {
 extension AnyKeyPath {
   fileprivate var observable: String {
     guard let path = _kvcKeyPathString else { fatalError("Could not extract a String from KeyPath \(self): the property has to be @objc dynamic") }
+    // Operations tell about these by their getters' names, and queues wait for that. Apple's take both.
+    if type(of: self).rootType is Operation.Type, ["ready", "executing", "finished", "cancelled", "asynchronous", "concurrent"].contains(path) { return "is" + path.capitalized }
     return path
   }
 }

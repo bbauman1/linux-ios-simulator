@@ -475,7 +475,10 @@ $("inspect").addEventListener("click", () => {
   if (!inspecting) select(null);
 });
 $("appearance").addEventListener("click", () => attempt("set_appearance", { style: state.dark ? "light" : "dark" }));
-$("rotate").addEventListener("click", () => attempt("rotate", { orientation: state.device.width > state.device.height ? "portrait" : "landscape" }));
+$("rotate").addEventListener("click", () => {
+  const { width, height } = state.device.screen ?? state.device;
+  attempt("rotate", { orientation: width > height ? "portrait" : "landscape" });
+});
 $("simulate").addEventListener("click", () => {
   const panel = $("simulate-panel");
   panel.hidden = !panel.hidden;

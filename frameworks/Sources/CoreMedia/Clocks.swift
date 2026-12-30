@@ -32,18 +32,18 @@ public final class CMClock: Hashable, CMSyncProtocol, @unchecked Sendable {
 
 /// Starts at zero and standing still.
 public final class CMTimebase: Hashable, CMSyncProtocol, @unchecked Sendable {
-  private let lock = NSLock(), clock: CMClock?, source: CMTimebase?
+  private let lock = NSLock(), clock: CMClock?, parent: CMTimebase?
   private var anchor = CMTime.zero, from: CMTime, speed = 0.0
-  public init(sourceClock: CMClock) throws { (clock, source, from) = (sourceClock, nil, sourceClock.time) }
-  public init(sourceTimebase: CMTimebase) throws { (clock, source, from) = (nil, sourceTimebase, sourceTimebase.time) }
-  private var now: CMTime { source?.time ?? clock!.time }
+  public init(sourceClock: CMClock) throws { (clock, parent, from) = (sourceClock, nil, sourceClock.time) }
+  public init(sourceTimebase: CMTimebase) throws { (clock, parent, from) = (nil, sourceTimebase, sourceTimebase.time) }
+  private var now: CMTime { parent?.time ?? clock!.time }
   private func at(_ t: CMTime) -> CMTime { speed == 0 ? anchor : CMTimeAdd(anchor, CMTimeMultiplyByFloat64(CMTimeSubtract(t, from), multiplier: speed)) }
   public var sourceClock: CMClock? { clock }
-  public var sourceTimebase: CMTimebase? { source }
-  public var ultimateSourceClock: CMClock { clock ?? source!.ultimateSourceClock }
+  public var sourceTimebase: CMTimebase? { parent }
+  public var ultimateSourceClock: CMClock { clock ?? parent!.ultimateSourceClock }
   public var time: CMTime { let n = now; return lock.withLock { at(n) } }
   public var rate: Float64 { lock.withLock { speed } }
-  public var effectiveRate: Float64 { rate * (source?.effectiveRate ?? 1) }
+  public var effectiveRate: Float64 { rate * (parent?.effectiveRate ?? 1) }
   public var _simRate: Double { effectiveRate }
   public func setTime(_ t: CMTime) throws { let n = now; lock.withLock { (anchor, from) = (t, n) } }
   public func setRate(_ r: Float64) throws { let n = now; lock.withLock { (anchor, from, speed) = (at(n), n, r) } }
@@ -80,4 +80,27 @@ public func CMSyncGetRelativeRate(_ c: CMClockOrTimebase, relativeTo other: CMCl
 public func CMSyncConvertTime(_ t: CMTime, from: CMClockOrTimebase, to: CMClockOrTimebase) -> CMTime {
   guard let a = (from as Any) as? any CMSyncProtocol, let b = (to as Any) as? any CMSyncProtocol else { return .invalid }
   return a.convertTime(t, to: b)
+}
+
+// MARK: Less common
+
+
+extension CMClock {
+  /// For other clocks than the machine's, which there are none of here
+  public func invalidate() {}
+  public static func convertSystemUnitsToHostTime(_ units: UInt64) -> CMTime { CMTime(value: CMTimeValue(units), timescale: 1_000_000_000) }
+}
+extension CMSyncProtocol {
+  /// A moment in both, and how fast this runs compared with the other
+  public func rateAndAnchorTime(relativeTo other: any CMSyncProtocol) throws -> (rate: Float64, anchorTime: CMTime, referenceTime: CMTime) { (rate(relativeTo: other), time, other.time) }
+}
+extension CMTimebase {
+  public var source: any CMSyncProtocol { sourceTimebase ?? sourceClock! }
+  public var timeAndRate: (time: CMTime, rate: Float64) { (time, rate) }
+  public var masterClock: CMClock? { sourceClock }
+  public var masterTimebase: CMTimebase? { sourceTimebase }
+  public var ultimateMasterClock: CMClock { ultimateSourceClock }
+  public func setAnchorTime(_ t: CMTime, referenceTime: CMTime) throws { try setAnchorTime(t, immediateSourceTime: referenceTime) }
+  public func setRateAndAnchorTime(rate: Float64, anchorTime: CMTime, referenceTime: CMTime) throws { try setRate(rate, anchorTime: anchorTime, immediateSourceTime: referenceTime) }
+  public func notificationBarrier() throws {}
 }

@@ -177,6 +177,17 @@ extension Data.ReadingOptions {
   public static var uncachedRead: Self { .uncached }
 }
 
+#if !SIM_OBJC_RUNTIME // GNUstep's Bundle gives URLs
+// Linux Foundation gives an array of NSURL here, whose methods are partly properties. Its own answer is taken where that fits.
+extension Bundle {
+  @_disfavoredOverload public func urls(forResourcesWithExtension ext: String?, subdirectory: String?) -> [URL]? {
+    (urls(forResourcesWithExtension: ext, subdirectory: subdirectory) as [NSURL]?)?.map { $0 as URL }
+  }
+  @_disfavoredOverload public func urls(forResourcesWithExtension ext: String?, subdirectory: String?, localization: String?) -> [URL]? {
+    (urls(forResourcesWithExtension: ext, subdirectory: subdirectory, localization: localization) as [NSURL]?)?.map { $0 as URL }
+  }
+}
+#endif
 extension Bundle {
     /// What the rewriter puts in place of `urls(forResourcesWithExtension:subdirectory:)`, which gives NSURL on Linux.
     public func _urls(forResourcesWithExtension ext: String?, subdirectory: String?) -> [URL]? {

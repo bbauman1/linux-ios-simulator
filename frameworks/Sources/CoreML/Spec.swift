@@ -244,5 +244,6 @@ extension MLFeatureDescription {
     convenience init(_ m: Message) throws {
         let type = try m.message(3), kinds: [(Int, MLFeatureType)] = [(1, .int64), (2, .double), (3, .string), (4, .image), (5, .multiArray), (6, .dictionary), (7, .sequence), (8, .state)]
         self.init(name: m.text(1), type: kinds.first { type.has($0.0) }?.1 ?? .invalid, isOptional: type.int(1000) != 0)
+        rule = type
     }
 }

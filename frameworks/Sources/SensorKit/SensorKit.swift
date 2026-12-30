@@ -24,38 +24,38 @@ open class SRSensorReader: NSObject, @unchecked Sendable {
   public static func requestAuthorization(sensors: Set<SRSensor>) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in requestAuthorization(sensors: sensors, completion: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum SRAuthorizationStatus: Int, Sendable {
-  case authorized
-  case denied
-  case notDetermined
+  case authorized = 1
+  case denied = 2
+  case notDetermined = 0
   public static func requestAuthorization(for a: [any SRDataSensor]) async throws { throw _unavailable() }
 }
 public struct SRSensor: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let deviceUsageReport = SRSensor(rawValue: "deviceUsageReport")
-  public static let keyboardMetrics = SRSensor(rawValue: "keyboardMetrics")
-  public static let onWristState = SRSensor(rawValue: "onWristState")
-  public static let messagesUsageReport = SRSensor(rawValue: "messagesUsageReport")
-  public static let phoneUsageReport = SRSensor(rawValue: "phoneUsageReport")
-  public static let accelerometer = SRSensor(rawValue: "accelerometer")
-  public static let faceMetrics = SRSensor(rawValue: "faceMetrics")
-  public static let heartRate = SRSensor(rawValue: "heartRate")
-  public static let mediaEvents = SRSensor(rawValue: "mediaEvents")
-  public static let odometer = SRSensor(rawValue: "odometer")
-  public static let pedometerData = SRSensor(rawValue: "pedometerData")
-  public static let rotationRate = SRSensor(rawValue: "rotationRate")
-  public static let siriSpeechMetrics = SRSensor(rawValue: "siriSpeechMetrics")
-  public static let telephonySpeechMetrics = SRSensor(rawValue: "telephonySpeechMetrics")
-  public static let visits = SRSensor(rawValue: "visits")
-  public static let wristTemperature = SRSensor(rawValue: "wristTemperature")
-  public static let photoplethysmogram = SRSensor(rawValue: "photoplethysmogram")
-  public static let electrocardiogram = SRSensor(rawValue: "electrocardiogram")
-  public static let ambientLightSensor = SRSensor(rawValue: "ambientLightSensor")
-  public static let ambientPressure = SRSensor(rawValue: "ambientPressure")
-  public static let acousticSettings = SRSensor(rawValue: "acousticSettings")
-  public static let headphoneMotion = SRSensor(rawValue: "headphoneMotion")
-  public static let headphoneSettings = SRSensor(rawValue: "headphoneSettings")
-  public static let sleepSessions = SRSensor(rawValue: "sleepSessions")
+  public static let deviceUsageReport = SRSensor(rawValue: "com.apple.SensorKit.deviceUsageReport")
+  public static let keyboardMetrics = SRSensor(rawValue: "com.apple.SensorKit.keyboardMetrics")
+  public static let onWristState = SRSensor(rawValue: "com.apple.SensorKit.onWristState")
+  public static let messagesUsageReport = SRSensor(rawValue: "com.apple.SensorKit.messagesUsageReport")
+  public static let phoneUsageReport = SRSensor(rawValue: "com.apple.SensorKit.phoneUsageReport")
+  public static let accelerometer = SRSensor(rawValue: "com.apple.SensorKit.motion.accelerometer")
+  public static let faceMetrics = SRSensor(rawValue: "com.apple.SensorKit.faceMetrics")
+  public static let heartRate = SRSensor(rawValue: "com.apple.SensorKit.heart.rate")
+  public static let mediaEvents = SRSensor(rawValue: "com.apple.SensorKit.mediaEvents")
+  public static let odometer = SRSensor(rawValue: "com.apple.SensorKit.odometer")
+  public static let pedometerData = SRSensor(rawValue: "com.apple.SensorKit.pedometer.data")
+  public static let rotationRate = SRSensor(rawValue: "com.apple.SensorKit.motion.gyroscope")
+  public static let siriSpeechMetrics = SRSensor(rawValue: "com.apple.SensorKit.speechMetrics.siri")
+  public static let telephonySpeechMetrics = SRSensor(rawValue: "com.apple.SensorKit.speechMetrics.telephony")
+  public static let visits = SRSensor(rawValue: "com.apple.SensorKit.visits")
+  public static let wristTemperature = SRSensor(rawValue: "com.apple.SensorKit.wristTemperature")
+  public static let photoplethysmogram = SRSensor(rawValue: "com.apple.SensorKit.PPG")
+  public static let electrocardiogram = SRSensor(rawValue: "com.apple.SensorKit.ECG")
+  public static let ambientLightSensor = SRSensor(rawValue: "com.apple.SensorKit.als")
+  public static let ambientPressure = SRSensor(rawValue: "com.apple.SensorKit.ambientPressure")
+  public static let acousticSettings = SRSensor(rawValue: "com.apple.SensorKit.hearing.acousticSettings")
+  public static let headphoneMotion = SRSensor(rawValue: "com.apple.SensorKit.motion.headphone")
+  public static let headphoneSettings = SRSensor(rawValue: "com.apple.SensorKit.hearing.headphoneSettings")
+  public static let sleepSessions = SRSensor(rawValue: "com.apple.SensorKit.sleep.sessions")
 }
 open class SRDevice: NSObject, @unchecked Sendable {
   open var model: String = ""
@@ -340,8 +340,8 @@ open class SRMediaEvent: NSObject, @unchecked Sendable {
   open var eventType: SRMediaEventType = .onScreen
 }
 public enum SRMediaEventType: Int, Sendable {
-  case onScreen
-  case offScreen
+  case onScreen = 1
+  case offScreen = 2
 }
 open class SRMessagesUsageReport: NSObject, @unchecked Sendable {
   open var duration: TimeInterval = 0
@@ -391,11 +391,11 @@ open class SRDeletionRecord: NSObject, @unchecked Sendable {
   private var _endTime: SRAbsoluteTime?; open var endTime: SRAbsoluteTime { get { _endTime ?? _missing() } set { _endTime = newValue } }
 }
 public enum SRDeletionReason: Int, Sendable {
-  case ageLimit
-  case lowDiskSpace
-  case noInterestedClients
-  case systemInitiated
-  case userInitiated
+  case ageLimit = 2
+  case lowDiskSpace = 1
+  case noInterestedClients = 3
+  case systemInitiated = 4
+  case userInitiated = 0
 }
 open class SRSpeechMetrics: NSObject, @unchecked Sendable {
   open var sessionIdentifier: String = ""

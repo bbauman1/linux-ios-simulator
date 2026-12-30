@@ -127,7 +127,7 @@ private func isRightToLeft() -> Bool {
         host?.close()
         animator = Animator()
         var values = launchValues(isDark: isDark)
-        LiveHost.setSizeClasses(&values, size)
+        LiveHost.setSizeClasses(&values, size, onPad: min(size.width, size.height) >= 700)
         values.scenePhase = .inactive
         statusBar = StatusBar(size: size, insets: insets, version: values.systemVersion, isDark: isDark)
         host = ViewHost(size: size, safeAreaInsets: insets, textEngine: text, environment: values, imageSize: { [assets] in assets.size($0) }, 

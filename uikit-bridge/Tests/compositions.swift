@@ -121,7 +121,7 @@ final class Listener: NSObject, AVPlayerItemOutputPullDelegate {
     let blue = try await swapped.image(at: time(1)).image; precondition(near(color(blue, 100, 40), (0, 0, 255)) && swapped.customVideoCompositor is Swapping && Swapping.made == 1 && Swapping.contexts == 1)
     let filter = try await AVVideoComposition.videoComposition(with: asset, applyingCIFiltersWithHandler: { r in let f = CIFilter(name: "CIColorInvert")!; f.setValue(r.sourceImage, forKey: kCIInputImageKey); r.finish(with: f.outputImage!, context: nil) })
     let inverted = AVAssetImageGenerator(asset: asset); inverted.videoComposition = filter
-    let c = color(try await inverted.image(at: time(1)).image, 100, 40); precondition(near(c, (0, 255, 255)), "\(c)")
+    let c = color(try await inverted.image(at: time(1)).image, 100, 40); precondition(near(c, (0, 255, 255), 32), "\(c)")  // Core Image turns light around, not numbers: what is almost red leaves a little red
 
     // Volumes: silent for half a second, then louder until 1.5
     let mix = AVMutableAudioMix(), volume = AVMutableAudioMixInputParameters(track: try await asset.loadTracks(withMediaType: .audio)[0]); volume.setVolume(0, at: .zero); volume.setVolumeRamp(fromStartVolume: 0, toEndVolume: 1, timeRange: CMTimeRange(start: time(0.5), duration: time(1))); mix.inputParameters = [volume]
