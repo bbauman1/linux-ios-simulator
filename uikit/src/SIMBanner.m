@@ -182,7 +182,52 @@ static void (*gAnswer)(const char *, const char *);
 static void Show(const char *identifier, const char *title, const char *subtitle, const char *body) {
   SIMShowBanner(@(identifier), @(title), @(subtitle), @(body), ^(NSString *i) { if (gAnswer) gAnswer(i.UTF8String, NULL); });
 }
+
+#pragma mark Questions
+// The system's questions, such as the one for notifications. They are the system's too: the app becomes inactive while one is open.
+@interface _UIQuestionWindow : UIWindow
+@end
+@implementation _UIQuestionWindow
+@end
+static _UIQuestionWindow *gQuestions;
+UIWindow *SIMQuestionWindow(void) { return gQuestions; }
+static NSMutableArray<void (^)(void)> *gNextQuestions;
+void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSString *allow, void (^answer)(BOOL)) {
+  if (gQuestions && !gQuestions.hidden) {  // one after the other
+    if (!gNextQuestions) gNextQuestions = [NSMutableArray new];
+    [gNextQuestions addObject:^{ SIMShowQuestion(title, message, refuse, allow, answer); }];
+    return;
+  }
+  if (!gQuestions) {
+    gQuestions = [[_UIQuestionWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    gQuestions.windowLevel = 19000;
+    gQuestions.rootViewController = [UIViewController new];
+  }
+  UIApplication *app = UIApplication.sharedApplication;
+  gQuestions.windowScene = app.keyWindow.windowScene;
+  gQuestions.hidden = NO;
+  [app simSetActive:NO];
+  UIAlertController *a = [UIAlertController alertControllerWithTitle:title message:message preferredStyle:UIAlertControllerStyleAlert];
+  void (^done)(BOOL) = ^(BOOL yes) {
+    gQuestions.hidden = YES;
+    void (^next)(void) = gNextQuestions.firstObject;
+    if (next) [gNextQuestions removeObjectAtIndex:0]; else [app simSetActive:YES];
+    answer(yes);
+    if (next) next();
+  };
+  [a addAction:[UIAlertAction actionWithTitle:refuse style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { done(NO); }]];
+  [a addAction:[UIAlertAction actionWithTitle:allow style:UIAlertActionStyleDefault handler:^(UIAlertAction *x) { done(YES); }]];
+  [gQuestions.rootViewController presentViewController:a animated:YES completion:nil];
+}
+static void (*gAnswerQuestion)(const char *, int);
+static void Ask(const char *identifier, const char *title, const char *message, const char *refuse, const char *allow) {
+  NSString *i = @(identifier);
+  SIMShowQuestion(@(title), @(message), @(refuse), @(allow), ^(BOOL yes) { if (gAnswerQuestion) gAnswerQuestion(i.UTF8String, yes); });
+}
 void SIMListenForBanners(void) {
+  void (*questions)(void (*)(const char *, const char *, const char *, const char *, const char *)) = dlsym(RTLD_DEFAULT, "tapsim_on_question");
+  gAnswerQuestion = dlsym(RTLD_DEFAULT, "tapsim_answer_question");
+  if (questions && gAnswerQuestion) questions(Ask);
   void (*watch)(void (*)(const char *, const char *, const char *, const char *)) = dlsym(RTLD_DEFAULT, "tapsim_on_banner");
   gAnswer = dlsym(RTLD_DEFAULT, "tapsim_answer_banner");
   if (watch) watch(Show);

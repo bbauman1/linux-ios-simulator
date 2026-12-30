@@ -4805,6 +4805,36 @@ static void TestBanners(NSString *dir) {
   CHECK(SIMHostFindElement(@"NotificationShortLookView") == nil);
   CHECK([tapped isEqual:@"a"]);
 }
+extern void SIMShowQuestion(NSString *, NSString *, NSString *, NSString *, void (^)(BOOL));
+static void TestQuestions(NSString *dir) {
+  UIView *root = FreshRoot();
+  root.backgroundColor = UIColor.whiteColor;
+  UIApplication *app = UIApplication.sharedApplication;
+  UIWindow *key = app.keyWindow;
+  NSUInteger windows = app.windows.count;
+  NSMutableString *log = [NSMutableString new];
+  id a = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationWillResignActiveNotification object:nil queue:nil usingBlock:^(NSNotification *n) { [log appendString:@"off "]; }];
+  id b = [NSNotificationCenter.defaultCenter addObserverForName:UIApplicationDidBecomeActiveNotification object:nil queue:nil usingBlock:^(NSNotification *n) { [log appendString:@"on "]; }];
+  NSString *message = @"Notifications may include alerts, sounds, and icon badges. These can be configured in Settings.";
+  SIMShowQuestion(@"“NoticesUIKit” Would Like to Send You Notifications", message, @"Don’t Allow", @"Allow", ^(BOOL yes) { [log appendFormat:@"first %d ", yes]; });
+  SIMShowQuestion(@"Second", @"", @"No", @"Yes", ^(BOOL yes) { [log appendFormat:@"second %d ", yes]; });
+  SIMHostAdvance(1);
+  SIMHostWritePNG([dir stringByAppendingPathComponent:@"question.png"]);
+  CHECK(app.keyWindow == key);
+  CHECK(app.windows.count == windows);
+  CHECK(app.applicationState == UIApplicationStateInactive);
+  CHECK(SIMHostFindElement(@"Second") == nil);
+  SIMHostTap(Center(@"Allow"));
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Second") != nil);
+  SIMHostTap(Center(@"No"));
+  SIMHostAdvance(1);
+  CHECK(SIMHostFindElement(@"Second") == nil);
+  CHECK(app.applicationState == UIApplicationStateActive);
+  CHECK([log isEqual:@"off first 1 on second 0 "]);
+  [NSNotificationCenter.defaultCenter removeObserver:a];
+  [NSNotificationCenter.defaultCenter removeObserver:b];
+}
 static void TestLayerKinds(NSString *dir) {
   UIView *root = FreshRoot();
   NSArray *modes = @[ kCATruncationNone, kCATruncationEnd, kCATruncationMiddle, kCATruncationStart ];
@@ -6332,7 +6362,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "documents")) TestDocuments();
         if (!strcmp(argv[3], "ticks")) TestTicksAndBadges(dir);
         if (!strcmp(argv[3], "kinds")) TestLayerKinds(dir);
-        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestPromptAndBubble(dir); }
+        if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir); }
         if (!strcmp(argv[3], "lists")) { TestTextLists(); TestListMarkers(dir); }
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
         if (!strcmp(argv[3], "statusbar")) TestStatusBar(dir);
@@ -6371,7 +6401,7 @@ int main(int argc, char **argv) {
     TestControlMenus();
     TestLayerKinds(dir);
     TestStatusBar(dir);
-    TestBanners(dir); TestPromptAndBubble(dir);
+    TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once

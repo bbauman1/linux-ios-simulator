@@ -326,6 +326,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   NSMutableArray *a = [_visible mutableCopy];
   if (SIMKeyboardWindow()) [a removeObjectIdenticalTo:SIMKeyboardWindow()];
   if (SIMBannerWindow()) [a removeObjectIdenticalTo:SIMBannerWindow()];
+  if (SIMQuestionWindow()) [a removeObjectIdenticalTo:SIMQuestionWindow()];
   return a;
 }
 - (BOOL)supportsAlternateIcons { return YES; }
@@ -403,16 +404,34 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   // An app that starts with SwiftUI's App always has a scene, also without the key in its Info.plist.
   if (scenes || gLaunched) [self simConnectScene:d];
   if (gLaunched) { gLaunched(); gLaunched = nil; }
-  self.applicationState = UIApplicationStateActive;
-  if (_session) {
-    UIScene *s = _session.scene;
-    s.activationState = UISceneActivationStateForegroundActive;
-    if ([s.delegate respondsToSelector:@selector(sceneDidBecomeActive:)]) [s.delegate sceneDidBecomeActive:s];
-    Tell(UISceneDidActivateNotification, s);
-  } else if ([d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
-    [d applicationDidBecomeActive:self];
+  [self simSetActive:YES];
+}
+- (void)simSetActive:(BOOL)active {
+  UIApplicationState state = active ? UIApplicationStateActive : UIApplicationStateInactive;
+  if (_applicationState == state) return;
+  id<UIApplicationDelegate> d = self.delegate;
+  UIScene *s = _session.scene;
+  if (active) {
+    self.applicationState = state;
+    if (s) {
+      s.activationState = UISceneActivationStateForegroundActive;
+      if ([s.delegate respondsToSelector:@selector(sceneDidBecomeActive:)]) [s.delegate sceneDidBecomeActive:s];
+      Tell(UISceneDidActivateNotification, s);
+    } else if ([d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
+      [d applicationDidBecomeActive:self];
+    }
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:self];
+    return;
   }
-  [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidBecomeActiveNotification object:self];
+  if (s) {
+    if ([s.delegate respondsToSelector:@selector(sceneWillResignActive:)]) [s.delegate sceneWillResignActive:s];
+    Tell(UISceneWillDeactivateNotification, s);
+    s.activationState = UISceneActivationStateForegroundInactive;
+  } else if ([d respondsToSelector:@selector(applicationWillResignActive:)]) {
+    [d applicationWillResignActive:self];
+  }
+  [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:self];
+  self.applicationState = state;
 }
 // A window with the storyboard's first screen, given to the delegate before it hears of the launch.
 - (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate {

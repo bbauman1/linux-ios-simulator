@@ -495,6 +495,8 @@ extern UIWindow *SIMBannerWindow(void);
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
 /// Shows the banners that UserNotifications asks for, if the app has that framework.
 extern void SIMListenForBanners(void);
+extern UIWindow *_Nullable SIMQuestionWindow(void);
+extern void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSString *allow, void (^answer)(BOOL allowed));
 /// The status bar, see SIMStatusBar.m.
 extern void SIMStatusBarChanged(void);  // the app is asked again before the next frame
 extern void SIMUpdateStatusBar(CALayer *screen);
@@ -596,6 +598,7 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @property(nonatomic, weak) UIResponder *simFirstResponder;
 @property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;
+- (void)simSetActive:(BOOL)active;
 @property(nonatomic, readonly) CALayer *simScreenLayer;
 @end
 
