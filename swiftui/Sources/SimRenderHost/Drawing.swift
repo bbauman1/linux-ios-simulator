@@ -446,7 +446,7 @@ import Foundation
     private static var missing: Set<String> = []
     /// Passes nil if there is no such shader.
     private func withShader(_ shader: ResolvedShader, _ size: CGSize, _ body: (OpaquePointer?) -> Void) {
-        var arguments: [SrShaderArgument] = [], images: [OpaquePointer] = []
+        var arguments: [SrShaderArgument] = []
         // Numbers of one kind next to each other, as the arguments point into this.
         var floats: [Float] = [], places: [(Int, Int)] = []
         func add(_ type: SrShaderArgumentType, _ values: [Float], count: Int) {
@@ -467,8 +467,7 @@ import Foundation
                 var image: OpaquePointer?
                 if case .named(let name)? = source { image = assets.image(name) }
                 if case .pixels(let pixels, _)? = source {
-                    image = pixels.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(pixels.width), Int32(pixels.height), Int64(pixels.width * 4), true, 1) }
-                    if let image { images.append(image) }
+                    image = EngineImage.of(pixels)
                 }
                 arguments.append(SrShaderArgument(type: SR_SHADER_IMAGE, data: image.map { UnsafeRawPointer($0) }, count: 0))
             }
@@ -477,7 +476,6 @@ import Foundation
             for (index, offset) in places { arguments[index].data = bytes.baseAddress.map { $0 + offset } }
             return shader.library.flatMap { sr_shader_create($0, shader.name, arguments, Int32(arguments.count)) }
         }
-        images.forEach { sr_release(UnsafeMutableRawPointer($0)) }
         if made == nil, Self.missing.insert(shader.name).inserted { print("No compiled shader \(shader.name), so views that use it stay as they are") }
         body(made)
         sr_release(made.map { UnsafeMutableRawPointer($0) })
@@ -562,6 +560,7 @@ import Foundation
             }
         }
         func show(_ image: OpaquePointer) {
+            sr_context_set_image_filter(context, SR_FILTER_BILINEAR)
             if let tint = drawing.tint {
                 sr_context_draw_image_tinted(context, image, SrRect(rect), tint.averageColor)
             } else if drawing.capInsets != nil || drawing.isTiled {
@@ -574,8 +573,7 @@ import Foundation
         switch source {
         case .pixels(let pixels, _):
             // Shown at the screen's scale. Cap insets of such images count in pixels.
-            let image = pixels.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(pixels.width), Int32(pixels.height), Int64(pixels.width * 4), true, 1) }
-            if let image { show(image); sr_release(UnsafeMutableRawPointer(image)) }
+            if let image = EngineImage.of(pixels) { show(image) }
         case .named(let name):
             guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
             show(image)
@@ -790,4 +788,12 @@ private extension SrMaterial {
         let measured = level < 0.5 ? 0.0 : 1, shift = (level - measured) * (1 - (curve.8 - curve.0))
         withUnsafeMutableBytes(of: &curve) { for (i, value) in $0.bindMemory(to: Double.self).enumerated() { $0.bindMemory(to: Double.self)[i] = value + shift } }
     }
+}
+
+/// The engine's image of some pixels, which lives as long as they do.
+private final class EngineImage {
+    let image: OpaquePointer?
+    private init(_ p: PixelImage) { image = p.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(p.width), Int32(p.height), Int64(p.width * 4), true, 1) } }
+    deinit { sr_release(image.map { UnsafeMutableRawPointer($0) }) }
+    static func of(_ pixels: PixelImage) -> OpaquePointer? { pixels.made.value { EngineImage(pixels) }.image }
 }
