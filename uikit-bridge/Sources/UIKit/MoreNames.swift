@@ -145,6 +145,10 @@ public let kFractionsType = 11, kNoFractionsSelector = 0, kVerticalFractionsSele
 public let kLowerCaseType = 37, kDefaultLowerCaseSelector = 0, kLowerCaseSmallCapsSelector = 1, kLowerCasePetiteCapsSelector = 2
 public let kUpperCaseType = 38, kDefaultUpperCaseSelector = 0, kUpperCaseSmallCapsSelector = 1, kUpperCasePetiteCapsSelector = 2
 
+extension UIApplication {
+    @available(*, deprecated, renamed: "open(_:options:completionHandler:)")
+    @discardableResult public func openURL(_ url: URL) -> Bool { let can = canOpenURL(url); if can { open(url) }; return can }
+}
 extension UICommand {
     public convenience init(title: String = "", image: UIImage? = nil, action: Selector, propertyList: Any? = nil, alternates: [UICommandAlternate] = [], discoverabilityTitle: String? = nil,
                             attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off) {

@@ -85,9 +85,11 @@ else
     sed -n '/^\/\/ MARK: Notifications/,/^public func CFNotificationCenterGetTypeID/p' "$A/CoreFoundation/Sources.swift"
   } > "$out/tmp/types/CFOnlyTypes.swift"
 fi
-clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/AppleNames.m" -o "$out/names.o"
+for f in AppleNames AppleFiles; do
+  clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/$f.m" -o "$out/$f.o"
+done
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/names.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/transform.o" "$out/breaks.o"
+  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/AppleNames.o" "$out/AppleFiles.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/transform.o" "$out/breaks.o"
 touch "$out/include/Foundation.swiftmodule"  # also when only its headers changed, so that simbuild builds apps again
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
@@ -95,4 +97,4 @@ printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import Core
 build UniformTypeIdentifiers -import-underlying-module "$out/tmp/UniformTypes.swift"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
 SWIFTC=$(realpath "$out/swiftc-os") "$os/build.sh" "$out/include"
-mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o,main-loop.o,transform.o,breaks.o,names.o}
+mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o,main-loop.o,transform.o,breaks.o,AppleNames.o,AppleFiles.o}

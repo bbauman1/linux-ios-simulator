@@ -12,6 +12,8 @@ public struct StandIn {
     public var headers: String?
     private var headerPlace = "include"
     public var hasSwift = false
+    /// The Objective-C classes in the headers, each with the class it builds on
+    private var superclasses: [String: String] = [:]
 
     /// Nil when the framework has nothing that says what is in it.
     public init?(xcframework: String) {
@@ -43,7 +45,7 @@ public struct StandIn {
             addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own).map { "<\(module)/\($0)>" })
         }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
-            files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil)
+            files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses)
             hasSwift = true
         }
         if files.isEmpty { return nil }
@@ -64,6 +66,7 @@ public struct StandIn {
         for file in Files.walk(folder, skip: { _ in false }) where file.hasSuffix(".h") && !file.hasSuffix("-Swift.h") {
             let found = Self.objectiveC(in: readText(folder.appending(path: file)) ?? "")
             classes += found.classes; constants += found.constants
+            superclasses.merge(found.superclasses) { a, _ in a }
         }
         guard !classes.isEmpty || !constants.isEmpty else { return }
         files["\(module)-ObjC.m"] = "#import <Foundation/Foundation.h>\n" + importing.map { "#import \($0)\n" }.joined()
@@ -71,21 +74,23 @@ public struct StandIn {
             + Set(constants).sorted().map { "NSString *const \($0) = @\"\($0)\";\n" }.joined()
             + Set(classes).sorted().map { "@implementation \($0)\n@end\n" }.joined()
     }
-    static func objectiveC(in header: String) -> (classes: [String], constants: [String]) {
-        var classes: [String] = [], constants: [String] = []
+    static func objectiveC(in header: String) -> (classes: [String], constants: [String], superclasses: [String: String]) {
+        var classes: [String] = [], constants: [String] = [], superclasses: [String: String] = [:]
         for line in header.split(separator: "\n") {
             let text = line.trimmingCharacters(in: .whitespaces)
             if let start = text.range(of: "@interface ") {
                 let rest = text[start.upperBound...], name = rest.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
                 // `@interface Name (Category)` adds to a class that is written elsewhere.
                 if !rest.dropFirst(name.count).drop(while: { $0 == " " }).hasPrefix("(") { classes.append(String(name)) }
+                let after = rest.dropFirst(name.count).drop { $0 == " " }
+                if after.first == ":" { superclasses[String(name)] = String(after.dropFirst().drop { $0 == " " }.prefix { $0.isLetter || $0.isNumber || $0 == "_" }) }
             } else if text.hasSuffix(";"), text.contains("NSString"), !text.contains("("),
                       ["extern ", "FOUNDATION_EXPORT ", "FOUNDATION_EXTERN ", "UIKIT_EXTERN "].contains(where: text.hasPrefix) {
                 let name = text.dropLast().reversed().prefix { $0.isLetter || $0.isNumber || $0 == "_" }
                 constants.append(String(name.reversed()))
             }
         }
-        return (classes, constants)
+        return (classes, constants, superclasses)
     }
 
     /// Writes everything into a folder. What is no longer needed goes away.
@@ -113,13 +118,13 @@ enum SwiftInterface {
     /// Say something about the finished library that isn't so here.
     private static let dropped = ["@_hasMissingDesignatedInitializers", "@_inheritsConvenienceInitializers", "@_hasInitialValue", "@_hasStorage", "@_specialize", "@usableFromInline"]
 
-    static func sources(from text: String, module: String, hasHeaders: Bool) -> String {
+    static func sources(from text: String, module: String, hasHeaders: Bool, superclasses: [String: String] = [:]) -> String {
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)[...]
         // Names of Apple's modules that ours don't have
         lines = lines.map { $0.replacingOccurrences(of: "SwiftUICore.", with: "SwiftUI.").replacingOccurrences(of: "CoreFoundation.CG", with: "CoreGraphics.CG")
             .replacingOccurrences(of: "Foundation.ObservableObject", with: "Combine.ObservableObject") }[...]
         let nodes = parse(&lines)
-        var writer = Writer(module: module, hasHeaders: hasHeaders)
+        var writer = Writer(module: module, hasHeaders: hasHeaders, superclasses: superclasses)
         writer.collect(nodes, in: "")
         writer.write(nodes, in: nil, path: "", indent: "")
         return """
@@ -246,9 +251,9 @@ enum SwiftInterface {
         var firstCase: String?, hasPayload = false, comparesItself = false, takesRawValue = false
     }
     struct Writer {
-        let module: String, hasHeaders: Bool
+        let module: String, hasHeaders: Bool, superclasses: [String: String]
         var output: [String] = [], kinds: [String: Kind] = [:]
-        init(module: String, hasHeaders: Bool) { self.module = module; self.hasHeaders = hasHeaders }
+        init(module: String, hasHeaders: Bool, superclasses: [String: String]) { self.module = module; self.hasHeaders = hasHeaders; self.superclasses = superclasses }
 
         private static func name(_ rest: String) -> String { String(rest.prefix { !" :<{(".contains($0) }) }
         private func full(_ name: String, in path: String) -> String { path.isEmpty ? name : path + "." + name }
@@ -411,13 +416,21 @@ enum SwiftInterface {
                 } else if let v = value(property.type) { if property.isConstant { lines.append("self.\(property.name) = \(v)") } }
                 else { return stop }
             }
-            if kind.keyword == "class", let parent = kind.parents.first {
-                if node.modifiers.contains("override") {
+            if kind.keyword == "class", var parent = kind.parents.first {
+                let isObjectiveC = superclasses[own(parent)] != nil
+                if isObjectiveC {
+                    // Apple's class at the end of the library's own ones
+                    var name = own(parent), seen: Set<String> = []
+                    while let next = superclasses[name], seen.insert(name).inserted { name = next }
+                    parent = ["NSObject": "ObjectiveC.", "MTKView": "MetalKit."][name, default: "UIKit."] + name
+                }
+                if node.modifiers.contains("override"), !isObjectiveC || s.parameters.isEmpty {
                     lines.append("super.init(" + s.parameters.map { $0.names[0] == "_" ? $0.names.last! : "\($0.names[0]): \($0.names.last!)" }.joined(separator: ", ") + ")")
                 } else if parent == "ObjectiveC.NSObject" { lines.append("super.init()") }
                 else if ["UIKit.UIView", "UIKit.UIControl"].contains(parent), s.parameters.first?.type != "Foundation.NSCoder" { lines.append("super.init(frame: .zero)") }
+                else if parent == "MetalKit.MTKView", s.parameters.first?.type != "Foundation.NSCoder" { lines.append("super.init(frame: .zero, device: nil)") }
                 else if parent == "UIKit.UIViewController", s.parameters.first?.type != "Foundation.NSCoder" { lines.append("super.init(nibName: nil, bundle: nil)") }
-                else if parent.hasPrefix("UIKit.") || kinds[own(parent)]?.keyword == "class" { return stop }
+                else if isObjectiveC || parent.hasPrefix("UIKit.") || kinds[own(parent)]?.keyword == "class" { return stop }
             }
             return lines.joined(separator: "; ")
         }
