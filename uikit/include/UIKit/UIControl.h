@@ -8,7 +8,7 @@ typedef NS_OPTIONS(NSUInteger, UIControlEvents) {
   UIControlEventTouchDown = 1 << 0, UIControlEventTouchDownRepeat = 1 << 1, UIControlEventTouchDragInside = 1 << 2,
   UIControlEventTouchDragOutside = 1 << 3, UIControlEventTouchDragEnter = 1 << 4, UIControlEventTouchDragExit = 1 << 5,
   UIControlEventTouchUpInside = 1 << 6, UIControlEventTouchUpOutside = 1 << 7, UIControlEventTouchCancel = 1 << 8,
-  UIControlEventValueChanged = 1 << 12, UIControlEventPrimaryActionTriggered = 1 << 13,
+  UIControlEventValueChanged = 1 << 12, UIControlEventPrimaryActionTriggered = 1 << 13, UIControlEventMenuActionTriggered = 1 << 14,
   UIControlEventEditingDidBegin = 1 << 16, UIControlEventEditingChanged = 1 << 17, UIControlEventEditingDidEnd = 1 << 18,
   UIControlEventEditingDidEndOnExit = 1 << 19,
   UIControlEventAllTouchEvents = 0x00000FFF, UIControlEventAllEditingEvents = 0x000F0000, UIControlEventAllEvents = 0xFFFFFFFF,
@@ -43,12 +43,18 @@ typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
 - (void)cancelTrackingWithEvent:(nullable UIEvent *)event;
 - (void)addTarget:(nullable id)target action:(SEL)action forControlEvents:(UIControlEvents)events;
 - (void)removeTarget:(nullable id)target action:(nullable SEL)action forControlEvents:(UIControlEvents)events;
-/// The menu opens on touch down when it is the primary action. Only buttons have one so far.
+/// The menu opens on touch down when it is the primary action. Controls other than buttons also need `contextMenuInteractionEnabled`.
 @property(nonatomic) BOOL showsMenuAsPrimaryAction;
 /// On for a button with a menu. Another control that turns it on answers for the menu itself, by overriding the methods below.
 @property(nonatomic, getter=isContextMenuInteractionEnabled) BOOL contextMenuInteractionEnabled;
 @property(nullable, nonatomic, readonly, strong) UIContextMenuInteraction *contextMenuInteraction;
 - (nullable UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)interaction configurationForMenuAtLocation:(CGPoint)location;
+/// nil, for the control itself.
+- (nullable UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)interaction previewForHighlightingMenuWithConfiguration:(UIContextMenuConfiguration *)configuration;
+/// Never asked: the menu closes to where it came from.
+- (nullable UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)interaction previewForDismissingMenuWithConfiguration:(UIContextMenuConfiguration *)configuration;
+/// Where a menu that opens on touch down hangs, in the control's coordinates. The middle of the lower edge.
+- (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)configuration NS_SWIFT_NAME(menuAttachmentPoint(for:));
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator;
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)interaction willEndForConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator;
 - (void)addAction:(UIAction *)action forControlEvents:(UIControlEvents)events;

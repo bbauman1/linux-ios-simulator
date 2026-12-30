@@ -2393,6 +2393,40 @@ static void TestManyPicks(void) {
   CHECK(t.contentOffset.y > top + 50 && t.indexPathsForSelectedRows.count == 1, "one finger scrolls: %g", t.contentOffset.y);
   w.hidden = YES; [before makeKeyAndVisible];
 }
+// A control of the app's own with a menu.
+@interface SIMMenuKnob : UIControl @property(nonatomic) int picked, told, opened; @property(nonatomic) BOOL hangs; @end
+@implementation SIMMenuKnob
+- (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
+  __weak SIMMenuKnob *me = self;
+  UIAction *a = [UIAction actionWithTitle:@"Louder" image:nil identifier:nil handler:^(UIAction *x) { me.picked++; }], *b = [UIAction actionWithTitle:@"Quieter" image:nil identifier:nil handler:^(UIAction *x) {}];
+  return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *s) { return [UIMenu menuWithTitle:@"" children:@[ a, b ]]; }];
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a { _opened++; }
+- (void)triggered { _told++; }
+@end
+@interface SIMHungKnob : SIMMenuKnob @end
+@implementation SIMHungKnob - (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)c { return CGPointMake(10, 200); } @end
+static void TestKnobMenus(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [UIViewController new]; [w makeKeyAndVisible];
+  CGFloat top[2];
+  for (int i = 0; i < 2; i++) {
+    SIMMenuKnob *k = [(i ? [SIMHungKnob class] : [SIMMenuKnob class]) new];
+    k.frame = CGRectMake(100, 200, 60, 40); k.contextMenuInteractionEnabled = YES; k.showsMenuAsPrimaryAction = YES;
+    [k addTarget:k action:@selector(triggered) forControlEvents:UIControlEventMenuActionTriggered];
+    [w.rootViewController.view addSubview:k]; SIMHostAdvance(0.1);
+    SIMHostTap(CGPointMake(130, 220)); SIMHostAdvance(0.6);
+    CGRect row = FrameOf(@"Louder");
+    top[i] = row.origin.y;
+    CHECK(k.opened == 1 && k.told == 1 && row.size.height > 20, "menu of a control: opened %d told %d", k.opened, k.told);
+    SIMHostTap(CGPointMake(CGRectGetMidX(row), CGRectGetMidY(row))); SIMHostAdvance(0.6);
+    CHECK(k.picked == 1 && !SIMHostFindElement(@"Louder"), "picked %d", k.picked);
+    [k removeFromSuperview];
+  }
+  CHECK(top[1] - top[0] > 100, "a menu where the control wants it: %g %g", top[0], top[1]);
+  w.hidden = YES; [before makeKeyAndVisible];
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -9068,7 +9102,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -9159,7 +9193,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks();
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

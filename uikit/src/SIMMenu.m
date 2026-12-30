@@ -403,8 +403,14 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   [UIView animateWithDuration:0.18 delay:0.04 options:0 animations:^{ v.list.alpha = 1; } completion:nil];
 }
 // The card lies over the control, with one side and the top or bottom in the same place.
+// The control, or the point that it names.
+- (CGRect)placeOf:(UIView *)control {
+  NSValue *p = [control isKindOfClass:[UIControl class]] ? [(UIControl *)control simMenuPointFor:nil] : nil;
+  if (!p) return [control convertRect:control.bounds toView:self.window];
+  return (CGRect){[control convertPoint:p.CGPointValue toView:self.window], CGSizeZero};
+}
 - (void)openOver:(UIView *)control reversible:(BOOL)reversible {
-  CGRect r = [control convertRect:control.bounds toView:self.window], a = self.area;
+  CGRect r = [self placeOf:control], a = self.area;
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMinY(r), above = CGRectGetMaxY(r) - CGRectGetMinY(a);
   BOOL down = v.wanted <= below || below >= above;
@@ -421,7 +427,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   self.frame = w.bounds;
   [w addSubview:self];
   if (Glass()) { [self openOver:control reversible:reversible]; return; }
-  CGRect r = [control convertRect:control.bounds toView:w], a = self.area;
+  CGRect r = [self placeOf:control], a = self.area;
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMaxY(r) - gap, above = CGRectGetMinY(r) - gap - CGRectGetMinY(a);
   BOOL down = v.wanted <= below || below >= above;

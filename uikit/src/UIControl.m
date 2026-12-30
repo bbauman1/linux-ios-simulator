@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMMenu.h"
 
 @interface SIMControlTarget : NSObject
 @property(nonatomic, weak) id target;
@@ -13,7 +14,7 @@
 static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "inside"
 
 @protocol SIMBoxedValue - (BOOL)simIsBoxedValue; @end
-@implementation UIControl { NSMutableArray<SIMControlTarget *> *_targets; UITouch *_touch; UIContextMenuInteraction *_menuInteraction; }
+@implementation UIControl { NSMutableArray<SIMControlTarget *> *_targets; UITouch *_touch; UIContextMenuInteraction *_menuInteraction; _UIContextMenuContainerView *_shown; }
 - (UIContextMenuInteraction *)contextMenuInteraction { return _menuInteraction; }
 - (BOOL)isContextMenuInteractionEnabled { return _menuInteraction != nil; }
 - (void)setContextMenuInteractionEnabled:(BOOL)on {
@@ -22,6 +23,26 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   [self addInteraction:_menuInteraction = [[UIContextMenuInteraction alloc] initWithDelegate:self]];
 }
 - (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p { return nil; }
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i previewForHighlightingMenuWithConfiguration:(UIContextMenuConfiguration *)c { return nil; }
+- (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i previewForDismissingMenuWithConfiguration:(UIContextMenuConfiguration *)c { return nil; }
+- (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)c { return CGPointMake(CGRectGetMidX(self.bounds), CGRectGetMaxY(self.bounds)); }
+// Where the app put the menu, if it did.
+- (NSValue *)simMenuPointFor:(UIContextMenuConfiguration *)c {
+  SEL s = @selector(menuAttachmentPointForConfiguration:);
+  if ([self methodForSelector:s] == [UIControl instanceMethodForSelector:s]) return nil;
+  return [NSValue valueWithCGPoint:[self menuAttachmentPointForConfiguration:c ?: [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:nil]]];
+}
+// Buttons have their own way; other controls answer for the menu by overriding the methods above.
+- (BOOL)simOpenOwnMenu:(UITouch *)t {
+  if (!_showsMenuAsPrimaryAction || !_menuInteraction || _shown) return NO;
+  UIContextMenuConfiguration *c = [self contextMenuInteraction:_menuInteraction configurationForMenuAtLocation:[t locationInView:self]];
+  UIMenu *m = c.simMenu;
+  if (!m) return NO;
+  __weak UIControl *me = self;
+  _shown = SIMShowMenu(m, self, CGRectZero, NO, ^(UIAction *a) { [me sendAction:a]; }, ^{ UIControl *us = me; if (us) { us->_shown = nil; [us->_menuInteraction simClosed]; } });
+  [_menuInteraction simOpened:_shown];
+  return _shown != nil;
+}
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a {}
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willEndForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a {}
 - (UIControlContentHorizontalAlignment)effectiveContentHorizontalAlignment {
@@ -112,10 +133,12 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   _touch = t;
   _tracking = _touchInside = YES;
   self.highlighted = YES;
+  if ([self simOpenOwnMenu:t]) { [_shown trackTo:[t locationInView:nil] ended:NO]; [self simSend:UIControlEventMenuActionTriggered event:e]; }
   [self simSend:t.tapCount > 1 ? UIControlEventTouchDown | UIControlEventTouchDownRepeat : UIControlEventTouchDown event:e];
 }
 - (void)touchesMoved:(NSSet *)ts withEvent:(UIEvent *)e {
   if (!_touch || ![ts containsObject:_touch]) return;
+  [_shown trackTo:[_touch locationInView:nil] ended:NO];
   if (![self continueTrackingWithTouch:_touch withEvent:e]) { [self simStop]; return; }
   BOOL was = _touchInside;
   _touchInside = CGRectContainsPoint(CGRectInset(self.bounds, -kTouchSlop, -kTouchSlop), [_touch locationInView:self]);
@@ -128,6 +151,7 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
 - (void)touchesEnded:(NSSet *)ts withEvent:(UIEvent *)e {
   if (!_touch || ![ts containsObject:_touch]) return;
   BOOL inside = _touchInside;
+  [_shown trackTo:[_touch locationInView:nil] ended:YES];
   [self endTrackingWithTouch:_touch withEvent:e];
   [self simStop];
   [self simSend:inside ? UIControlEventTouchUpInside : UIControlEventTouchUpOutside event:e];

@@ -315,6 +315,12 @@ void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, 
 @end
 /// Shows `menu` next to `from` and calls back with what was picked. `title` is the control's text, which the rows line up with.
 @class _UIContextMenuContainerView;
+@interface UIControl (SIMMenus)
+- (NSValue *)simMenuPointFor:(UIContextMenuConfiguration *)c;
+@end
+@interface UIContextMenuConfiguration (SIMMenus)
+@property(nonatomic, readonly) UIMenu *simMenu;
+@end
 _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect title, BOOL reversible, void (^chosen)(UIAction *action), void (^closing)(void));
 @interface UIContextMenuInteraction ()
 - (void)simStandFor:(UIView *)view;  // without a gesture of its own

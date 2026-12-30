@@ -41,6 +41,7 @@
   c.simPreview = p; c.simActions = a;
   return c;
 }
+- (UIMenu *)simMenu { return _simActions ? _simActions(@[]) : nil; }
 - (instancetype)init { if ((self = [super init])) _identifier = NSUUID.UUID; return self; }
 @end
 

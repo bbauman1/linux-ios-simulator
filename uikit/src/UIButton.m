@@ -225,6 +225,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 }
 - (void)simOpenMenu {
   if (_shownMenu || _menuOff) return;
+  [self sendActionsForControlEvents:UIControlEventMenuActionTriggered];
   __weak UIButton *me = self;
   [self layoutIfNeeded];
   CGRect t = _label.superview == self ? _label.frame : CGRectZero;
