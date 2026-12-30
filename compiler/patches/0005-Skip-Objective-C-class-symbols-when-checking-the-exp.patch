@@ -1,7 +1,7 @@
 From 1a1e0f72c1c7d67646f97e4ddd21d0f9ae0e18e2 Mon Sep 17 00:00:00 2001
 From: Claude <noreply@anthropic.com>
 Date: Tue, 29 Dec 2026 23:45:57 +0000
-Subject: [PATCH 5/5] Skip Objective-C class symbols when checking the exported
+Subject: [PATCH 5/8] Skip Objective-C class symbols when checking the exported
  symbol list
 
 ---

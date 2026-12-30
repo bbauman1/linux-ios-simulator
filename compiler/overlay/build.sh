@@ -7,7 +7,7 @@ here=$(cd "$(dirname "$0")" && pwd); out=$1; G=${GNUSTEP_PREFIX:-/opt/openswift/
 mkdir -p "$out/lib"
 python3 -I "$here/make-foundation-headers.py" "$G/include" "$out/include"
 python3 -I "$here/foundation-names.py" "$out/include"
-cp "$here"/include/*.h "$here"/include/module.modulemap "$out/include/"
+cp "$here"/include/*.h "$here"/include/module.modulemap "$here/../../frameworks/modules/TargetConditionals.h" "$out/include/"
 "$here/flags.sh" "$out" > "$out/flags"
 rm -rf "$out/essentials"/Dispatch.swift* # where older versions of build-essentials.sh put it
 cp "$here"/Dispatch/{module.modulemap,Dispatch.apinotes} "$out/include/dispatch/"
@@ -46,8 +46,17 @@ sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules
 : > "$out/darwin/include/empty.h"; printf '@_exported import %s\n' Darwin SimDarwin > "$out/tmp/Darwin.swift"
 "$SWIFTC" "${F[@]}" -parse-as-library -import-underlying-module -module-name Darwin -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" -I "$out/darwin/include" "$out/tmp/Darwin.swift"
 build CoreFoundation "$here"/CoreFoundation/*.swift
-build Foundation -enable-bare-slash-regex "$here"/Foundation/{,corelibs/}*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o"
+# NSItemProvider needs UTType, so Foundation holds the uniform types too, and the module of that name passes them on.
+A=$here/../../frameworks/Sources; mkdir -p "$out/tmp/types"
+for f in "$A"/UniformTypeIdentifiers/*.swift "$A/FoundationAdditions/Sharing.swift"; do
+  sed -E '/^(@_exported )?import (Foundation|CoreFoundation|UniformTypeIdentifiers)$/d; 1i import CoreFoundation' "$f" > "$out/tmp/types/$(basename "$f")"
+done
+build Foundation -enable-bare-slash-regex "$here"/Foundation/{,corelibs/}*.swift  "$out"/tmp/types/*.swift \
+  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/localized.o" "$out/lock.o"
+cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
+printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
+  'public typealias UTType = Foundation.UTType' 'public typealias UTTagClass = Foundation.UTTagClass' > "$out/tmp/UniformTypes.swift"
+build UniformTypeIdentifiers -import-underlying-module "$out/tmp/UniformTypes.swift"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
 SWIFTC=$(realpath "$out/swiftc-os") "$os/build.sh" "$out/include"
 mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o}

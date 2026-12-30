@@ -107,7 +107,7 @@ Scrolling the UIKit store app (`06-store-uikit`), middle time between two frames
 
 ## Not done yet
 
-StoreKit and other simulated services, multi-touch, rotation, and input method (IME) and
+StoreKit and other simulated services, multi-touch, turning a running device, and input method (IME) and
 phone keyboards in the viewer.
 
 ## Dependencies

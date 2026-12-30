@@ -129,6 +129,7 @@ final class ScrollItem: UnaryItem {
         let position = CGPoint(x: min(max(current.x, 0), limit.x), y: min(max(current.y, 0), limit.y))
         let bar = axes.contains(.vertical) ? env.tabBarEdge.flatMap { abs(context.origin.y + rect.maxY - $0.contentBottom) < 1 ? $0 : nil } : nil
         if let bar { bar.found = position.y < limit.y - 0.5 }
+        if let edge = title?.bottom, abs(context.origin.y + rect.maxY - edge.contentBottom) < 1 { edge.found = position.y < limit.y - 0.5 }
         if isUnderTitle, let title, title.offset.current != position.y { context.host.scheduleAfterLayout { title.offset.set(position.y, transaction: .current) } }
         var node = RenderNode(id: id, frame: area)
         if !env.scrollClipDisabled { node.clip = Path(node.bounds) }
@@ -592,7 +593,12 @@ extension List {
     public init<Data: RandomAccessCollection, ID: Hashable, Row: View>(_ data: Data, id: KeyPath<Data.Element, ID>, selection: Binding<SelectionValue?>?, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, ID, Row> { self.init(selection: selection) { ForEach(data, id: id, content: rowContent) } }
     public init<Data: RandomAccessCollection, ID: Hashable, Row: View>(_ data: Data, id: KeyPath<Data.Element, ID>, selection: Binding<Set<SelectionValue>>?, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, ID, Row> { self.init(selection: selection) { ForEach(data, id: id, content: rowContent) } }
 }
+extension List {
+    public init<Row: View>(_ data: Range<Int>, selection: Binding<SelectionValue?>?, @ViewBuilder rowContent: @escaping (Int) -> Row) where Content == ForEach<Range<Int>, Int, Row> { self.init(selection: selection) { ForEach(data, content: rowContent) } }
+    public init<Row: View>(_ data: Range<Int>, selection: Binding<Set<SelectionValue>>?, @ViewBuilder rowContent: @escaping (Int) -> Row) where Content == ForEach<Range<Int>, Int, Row> { self.init(selection: selection) { ForEach(data, content: rowContent) } }
+}
 extension List where SelectionValue == Never {
+    public init<Row: View>(_ data: Range<Int>, @ViewBuilder rowContent: @escaping (Int) -> Row) where Content == ForEach<Range<Int>, Int, Row> { content = ForEach(data, content: rowContent) }
     public init(@ViewBuilder content: () -> Content) { self.content = content() }
     public init<Data: RandomAccessCollection, Row: View>(_ data: Data, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, Data.Element.ID, Row>, Data.Element: Identifiable { content = ForEach(data, content: rowContent) }
     public init<Data: RandomAccessCollection, ID: Hashable, Row: View>(_ data: Data, id: KeyPath<Data.Element, ID>, @ViewBuilder rowContent: @escaping (Data.Element) -> Row) where Content == ForEach<Data, ID, Row> { content = ForEach(data, id: id, content: rowContent) }

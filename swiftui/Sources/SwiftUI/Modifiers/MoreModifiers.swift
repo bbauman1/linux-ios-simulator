@@ -18,7 +18,7 @@ extension View {
     nonisolated public func onContinuousHover(coordinateSpace: some CoordinateSpaceProtocol, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
     nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View { self }
     /// The title of a screen does not open a menu yet.
-    nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { self }
+    nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { let menu = AnyView(content()); return transformPreference(BarKey.self) { $0.titleMenu = menu } }
     nonisolated public func persistentSystemOverlays(_ visibility: Visibility) -> some View { self }
     nonisolated public func defersSystemGestures(on edges: Edge.Set) -> some View { self }
     nonisolated public func springLoadingBehavior(_ behavior: SpringLoadingBehavior) -> some View { self }

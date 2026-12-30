@@ -20,7 +20,7 @@ extern "C" {
 typedef struct simlink simlink;
 
 typedef enum {
-    SIMLINK_CONFIGURE = 1, /* width, height, scale, safe_top, safe_bottom, dark */
+    SIMLINK_CONFIGURE = 1, /* width, height, scale, safe_*, dark */
     SIMLINK_TOUCH,         /* phase, touch_id, x, y, time_ms */
     SIMLINK_TEXT,          /* text: insert at the focused text input */
     SIMLINK_KEY,           /* text: "return", "delete", "tab", "escape", "up", ... */
@@ -40,7 +40,7 @@ typedef enum {
 typedef struct {
     simlink_event_type type;
     int64_t request_id; /* 0 when no reply is expected */
-    double width, height, scale, safe_top, safe_bottom;
+    double width, height, scale, safe_top, safe_bottom, safe_left, safe_right;
     int dark;
     simlink_touch_phase phase;
     int64_t touch_id;
@@ -60,7 +60,10 @@ void simlink_close(simlink *link);
 int simlink_fd(const simlink *link);
 
 /* Must be the first message. The server answers with SIMLINK_CONFIGURE. */
-int simlink_hello(simlink *link, const char *name, const char *bundle_id);
+/* `landscape` says on which devices the app only runs sideways, going by its Info.plist. The device is then
+ * turned before `configure`. */
+enum { SIMLINK_LANDSCAPE_PHONE = 1, SIMLINK_LANDSCAPE_PAD = 2 };
+int simlink_hello(simlink *link, const char *name, const char *bundle_id, int landscape);
 
 /* Never blocks. 1: *event was filled. 0: nothing waiting. -1: closed.
  * Call it until it returns 0, because one read can bring several events. */

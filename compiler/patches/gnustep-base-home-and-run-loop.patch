@@ -497,6 +497,22 @@ index 0000000..c75afce
 +      __objc_load(&init);
 +    }
 +}
+diff --git a/Source/GSFFIInvocation.m b/Source/GSFFIInvocation.m
+index 5215a99..d203c9e 100644
+--- a/Source/GSFFIInvocation.m
++++ b/Source/GSFFIInvocation.m
+@@ -172,9 +172,9 @@ static IMP gs_objc_msg_forward2 (id receiver, SEL sel)
+               return NULL;
+             }
+ 	  [NSException raise: NSInvalidArgumentException
+-	    format: @"%c[%s %s]: unrecognized selector sent to instance %p",
++	    format: @"%c[%@ %s]: unrecognized selector sent to instance %p",
+ 	    (class_isMetaClass(c) ? '+' : '-'),
+-	    class_getName(c), sel_getName(sel), receiver];
++	    NSStringFromClass(c), sel_getName(sel), receiver];
+ 	}
+     }
+       
 diff --git a/Source/GSSecureCoding.m b/Source/GSSecureCoding.m
 new file mode 100644
 index 0000000..9330d5a
@@ -541,6 +557,54 @@ index 0000000..9330d5a
 +SECURE(NSCharacterSet)
 +SECURE(NSURLResponse)
 +SECURE(NSPredicate)
+diff --git a/Source/NSArray.m b/Source/NSArray.m
+index 465a814..fb9f654 100644
+--- a/Source/NSArray.m
++++ b/Source/NSArray.m
+@@ -2067,7 +2067,7 @@ compare(id elem1, id elem2, void* context)
+ 
+ - (id) initWithCapacity: (NSUInteger)numItems
+ {
+-  self = [self init];
++  self = [super init];
+   return self;
+ }
+ 
+diff --git a/Source/NSData.m b/Source/NSData.m
+index 08c891c..d63af63 100644
+--- a/Source/NSData.m
++++ b/Source/NSData.m
+@@ -906,6 +906,17 @@ failure:
+ 		    length: (NSUInteger)bufferSize
+ 	      freeWhenDone: (BOOL)shouldFree
+ {
++  /* This is how -init arrives here.  A subclass that keeps its bytes in its
++   * own way has nothing to prepare for it.
++   */
++  if (0 == bufferSize)
++    {
++      if (YES == shouldFree && aBuffer != 0)
++        {
++          free(aBuffer);
++        }
++      return [super init];
++    }
+   [self subclassResponsibility: _cmd];
+   return nil;
+ }
+diff --git a/Source/NSDictionary.m b/Source/NSDictionary.m
+index 9416e4d..2048fac 100644
+--- a/Source/NSDictionary.m
++++ b/Source/NSDictionary.m
+@@ -1332,7 +1332,7 @@ compareIt(id o1, id o2, void* context)
+  */
+ - (id) initWithCapacity: (NSUInteger)numItems
+ {
+-  self = [self init];
++  self = [super init];
+   return self;
+ }
+ 
 diff --git a/Source/NSFileManager.m b/Source/NSFileManager.m
 index 8732354..57d20b8 100644
 --- a/Source/NSFileManager.m
@@ -935,8 +999,91 @@ index 1507267..653ffa6 100644
  }
  
  + (id) JSONObjectWithData: (NSData *)data
+diff --git a/Source/NSObjCRuntime.m b/Source/NSObjCRuntime.m
+index 96ded4d..d650c5a 100644
+--- a/Source/NSObjCRuntime.m
++++ b/Source/NSObjCRuntime.m
+@@ -105,13 +105,32 @@ NSClassFromString(NSString *aClassName)
+ {
+   if (aClassName != nil)
+     {
+-      int	len = [aClassName length];
+-      char	buf[len+1];
++      const char	*name = [aClassName UTF8String];
++      const char	*dot = strchr(name, '.');
++      Class		found = objc_lookUpClass(name);
+ 
+-      [aClassName getCString: buf
+-		   maxLength: len + 1
+-		    encoding: NSASCIIStringEncoding];
+-      return objc_lookUpClass (buf);
++      if (Nil == found && dot != 0 && dot > name
++	&& dot[1] != '\0' && 0 == strchr(dot + 1, '.'))
++	{
++	  /* A Swift class.  The runtime knows Module.Class as
++	   * _TtC6Module5Class
++	   */
++	  size_t	size = strlen(name) + 48;
++	  char		mangled[size];
++	  int		length = (int)(dot - name);
++
++	  if (5 == length && 0 == strncmp(name, "Swift", 5))
++	    {
++	      snprintf(mangled, size, "_TtCs%d%s", (int)strlen(dot + 1), dot + 1);
++	    }
++	  else
++	    {
++	      snprintf(mangled, size, "_TtC%d%.*s%d%s", length, length, name,
++		(int)strlen(dot + 1), dot + 1);
++	    }
++	  found = objc_lookUpClass(mangled);
++	}
++      return found;
+     }
+   return (Class)0;
+ }
+@@ -124,7 +143,38 @@ GS_DECLARE NSString *
+ NSStringFromClass(Class aClass)
+ {
+   if (aClass != (Class)0)
+-    return [NSString stringWithUTF8String: (char*)class_getName(aClass)];
++    {
++      const char	*name = class_getName(aClass);
++
++      /* A Swift class that isn't inside of another type has the name
++       * _TtC6Module5Class in the runtime.  Its name for people is Module.Class
++       */
++      if (0 == strncmp(name, "_TtC", 4))
++	{
++	  const char	*module = "Swift";
++	  char		*end = (char*)name + 5;
++	  long		moduleLength = 5;
++	  long		length;
++
++	  if (name[4] != 's')
++	    {
++	      moduleLength = isdigit(name[4]) ? strtol(name + 4, &end, 10) : 0;
++	      module = end;
++	      end += (moduleLength > 0 && moduleLength < strlen(end))
++		? moduleLength : 0;
++	    }
++	  if (end != module && isdigit(*end))
++	    {
++	      length = strtol(end, &end, 10);
++	      if (length > 0 && length == strlen(end))
++		{
++		  return [NSString stringWithFormat: @"%.*s.%s",
++		    (int)moduleLength, module, end];
++		}
++	    }
++	}
++      return [NSString stringWithUTF8String: name];
++    }
+   return nil;
+ }
+ 
 diff --git a/Source/NSObject.m b/Source/NSObject.m
-index 02116d4..f0df632 100644
+index 02116d4..9cfef73 100644
 --- a/Source/NSObject.m
 +++ b/Source/NSObject.m
 @@ -985,6 +985,8 @@ static id gs_weak_load(id obj)
@@ -948,6 +1095,30 @@ index 02116d4..f0df632 100644
  }
  
  + (void) initialize
+@@ -1723,8 +1725,8 @@ static id gs_weak_load(id obj)
+  */
+ - (NSString*) description
+ {
+-  return [NSString stringWithFormat: @"<%s: %p>",
+-    class_getName([self class]), self];
++  return [NSString stringWithFormat: @"<%@: %p>",
++    NSStringFromClass([self class]), self];
+ }
+ 
+ /**
+diff --git a/Source/NSOrderedSet.m b/Source/NSOrderedSet.m
+index 522563e..f4a5fa3 100644
+--- a/Source/NSOrderedSet.m
++++ b/Source/NSOrderedSet.m
+@@ -1312,7 +1312,7 @@ static SEL	remSel;
+ 
+ - (instancetype) initWithCapacity: (NSUInteger)capacity
+ {
+-  self = [self init];
++  self = [super init];
+   return self;
+ }
+ 
 diff --git a/Source/NSPathUtilities.m b/Source/NSPathUtilities.m
 index 77f84ad..5dce813 100644
 --- a/Source/NSPathUtilities.m
@@ -965,6 +1136,221 @@ index 77f84ad..5dce813 100644
  #if     defined(HAVE_GETPWNAM_R)
    struct passwd pw;
    struct passwd *p;
+diff --git a/Source/NSPredicate.m b/Source/NSPredicate.m
+index d07557d..33e8bac 100644
+--- a/Source/NSPredicate.m
++++ b/Source/NSPredicate.m
+@@ -1244,6 +1244,34 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+   return evaluatedObjectExpression;
+ }
+ 
++/* The functions have names such as "sum:" and "add:to:" in programs, and
++ * "sum" and "+" in formats.  This gives the part of the method's name.
++ */
++static NSString *
++GSFunctionName(NSString *name)
++{
++  static NSDictionary	*names = nil;
++  NSString		*found;
++
++  if (nil == names)
++    {
++      names = [[NSDictionary alloc] initWithObjectsAndKeys:
++	@"_add", @"add:to:", @"_sub", @"from:subtract:",
++	@"_mul", @"multiply:by:", @"_div", @"divide:by:",
++	@"_pow", @"raise:toPower:", @"_mod", @"modulus:by:",
++	@"avg", @"average", @"avg", @"average:", nil];
++    }
++  if (nil != (found = [names objectForKey: name]))
++    {
++      return found;
++    }
++  if ([name hasSuffix: @":"])
++    {
++      return [name substringToIndex: [name length] - 1];
++    }
++  return name;
++}
++
+ + (NSExpression *) expressionForFunction: (NSString *)name
+                                arguments: (NSArray *)args
+ {
+@@ -1252,7 +1280,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+ 
+   e = AUTORELEASE([[GSFunctionExpression alloc]
+     initWithExpressionType: NSFunctionExpressionType]);
+-  s = [NSString stringWithFormat: @"_eval_%@:", name];
++  s = [NSString stringWithFormat: @"_eval_%@:", GSFunctionName(name)];
+   e->_selector = NSSelectorFromString(s);
+   if (![e respondsToSelector: e->_selector])
+     {
+@@ -1262,6 +1290,7 @@ GSICUStringMatchesRegex(NSString *string, NSString *regex, NSStringCompareOption
+   ASSIGN(e->_function, name);
+   e->_argc = [args count];
+   ASSIGN(e->_args, args);
++  name = GSFunctionName(name);
+   if ([name isEqualToString: @"_add"]) e->_op = @"+";
+   else if ([name isEqualToString: @"_sub"]) e->_op = @"-";
+   else if ([name isEqualToString: @"_mul"]) e->_op = @"*";
+@@ -1981,8 +2010,20 @@ do { \
+ 
+   for (i = 0; i < _argc; i++)
+     {
+-      [eargs addObject: [[_args objectAtIndex: i] 
+-        expressionValueWithObject: object context: context]];
++      id	value = [[_args objectAtIndex: i]
++        expressionValueWithObject: object context: context];
++
++      if (nil == value || [NSNull null] == value)
++	{
++	  /* Only a function of several values can leave one out.
++	   */
++	  if (_argc > 1 && nil == _op)
++	    {
++	      continue;
++	    }
++	  return nil;
++	}
++      [eargs addObject: value];
+     }
+   // apply method selector
+   return [self performSelector: _selector
+@@ -2132,40 +2173,105 @@ do { \
+   return [NSNumber numberWithDouble: sum / count];
+ }
+ 
+-- (id) _eval_max: (NSArray *)expressions
++/* The value that comes first (NSOrderedAscending) or last.
++ */
++- (id) _extreme: (NSArray *)expressions order: (NSComparisonResult)order
+ {
+   NSEnumerator  *e = [self _enum: expressions];
+-  id            o = [e nextObject];
+-  double        max = (nil == o) ? 0.0 : [o doubleValue];
+-  double        cur;
+-  
++  id            found = nil;
++  id            o;
++
+   while (nil != (o = [e nextObject]))
+     {
+-      cur = [o doubleValue];
+-      if (max < cur)
+-        {
+-          max = cur;
+-        }
++      if ([NSNull null] != o && (nil == found || [o compare: found] == order))
++	{
++	  found = o;
++	}
+     }
+-  return [NSNumber numberWithDouble: max];
++  return found;
++}
++
++- (id) _eval_max: (NSArray *)expressions
++{
++  return [self _extreme: expressions order: NSOrderedDescending];
+ }
+ 
+ - (id) _eval_min: (NSArray *)expressions
+ {
+-  NSEnumerator  *e = [self _enum: expressions];
+-  id            o = [e nextObject];
+-  double        min = (nil == o ? 0.0 : [o doubleValue]);
+-  double        cur;
++  return [self _extreme: expressions order: NSOrderedAscending];
++}
++
++- (id) _eval__mod: (NSArray *)expressions
++{
++  return [NSNumber numberWithDouble: fmod([[expressions objectAtIndex: 0]
++    doubleValue], [[expressions objectAtIndex: 1] doubleValue])];
++}
++
++#define	GS_MATH(NAME, FUNCTION) \
++- (id) _eval_ ## NAME: (NSArray *)expressions \
++{ \
++  return [NSNumber numberWithDouble: \
++    FUNCTION([[expressions objectAtIndex: 0] doubleValue])]; \
++}
++GS_MATH(abs, fabs)
++GS_MATH(sqrt, sqrt)
++GS_MATH(ln, log)
++GS_MATH(log, log10)
++GS_MATH(exp, exp)
++GS_MATH(floor, floor)
++GS_MATH(ceiling, ceil)
++GS_MATH(trunc, trunc)
++
++- (id) _eval_median: (NSArray *)expressions
++{
++  NSArray	*sorted = [[[self _enum: expressions] allObjects]
++    sortedArrayUsingSelector: @selector(compare:)];
++  NSUInteger	count = [sorted count];
++
++  if (0 == count)
++    {
++      return nil;
++    }
++  return [NSNumber numberWithDouble:
++    ([[sorted objectAtIndex: (count - 1) / 2] doubleValue]
++    + [[sorted objectAtIndex: count / 2] doubleValue]) / 2.0];
++}
++
++- (id) _eval_stddev: (NSArray *)expressions
++{
++  NSArray	*all = [[self _enum: expressions] allObjects];
++  double	mean = [[self _eval_avg: expressions] doubleValue];
++  double	sum = 0.0;
++  NSEnumerator	*e = [all objectEnumerator];
++  id		o;
+ 
+   while (nil != (o = [e nextObject]))
+     {
+-      cur = [o doubleValue];
+-      if (min > cur)
+-        {
+-          min = cur;
+-        }
++      sum += ([o doubleValue] - mean) * ([o doubleValue] - mean);
+     }
+-  return [NSNumber numberWithDouble: min];
++  return [all count] == 0 ? nil
++    : [NSNumber numberWithDouble: sqrt(sum / [all count])];
++}
++
++- (id) _eval_uppercase: (NSArray *)expressions
++{
++  return [[expressions objectAtIndex: 0] uppercaseString];
++}
++
++- (id) _eval_lowercase: (NSArray *)expressions
++{
++  return [[expressions objectAtIndex: 0] lowercaseString];
++}
++
++- (id) _eval_length: (NSArray *)expressions
++{
++  return [NSNumber numberWithUnsignedInteger:
++    [[expressions objectAtIndex: 0] length]];
++}
++
++- (id) _eval_now: (NSArray *)expressions
++{
++  return [NSDate date];
+ }
+ 
+ - (id) _eval_sum: (NSArray *)expressions
+@@ -2196,7 +2302,7 @@ do { \
+   return nil;
+ }
+ 
+-// add arithmetic functions: average, median, mode, stddev, sqrt, log, ln, exp, floor, ceiling, abs, trunc, random, randomn, now
++// add arithmetic functions: mode, random, randomn
+ 
+ @end
+ 
 diff --git a/Source/NSRunLoop.m b/Source/NSRunLoop.m
 index 9b13b56..04394ed 100644
 --- a/Source/NSRunLoop.m
@@ -1053,5 +1439,31 @@ index 9b13b56..04394ed 100644
  {
 +  mode = realMode(mode);
    [self removeEvent: (void*)port type: ET_RPORT forMode: mode all: NO];
+ }
+ 
+diff --git a/Source/NSSet.m b/Source/NSSet.m
+index 7846133..726e7b8 100644
+--- a/Source/NSSet.m
++++ b/Source/NSSet.m
+@@ -1053,7 +1053,7 @@ static Class NSMutableSet_concrete_class;
+  */
+ - (id) initWithCapacity: (NSUInteger)numItems
+ {
+-  self = [self init];
++  self = [super init];
+   return self;
+ }
+ 
+diff --git a/Source/NSString.m b/Source/NSString.m
+index 5d06cc0..15f9751 100644
+--- a/Source/NSString.m
++++ b/Source/NSString.m
+@@ -6720,7 +6720,7 @@ static NSFileManager *fm = nil;
+  */
+ - (id) initWithCapacity: (NSUInteger)capacity
+ {
+-  self = [self init];
++  self = [super init];
+   return self;
  }
  

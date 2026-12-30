@@ -1,5 +1,9 @@
 @_exported import Foundation
+#if canImport(FoundationAdditions)
 @_exported import FoundationAdditions
+public typealias _ComparisonPredicate = FoundationAdditions.NSComparisonPredicate
+public typealias _PredicateExpression = FoundationAdditions.NSExpression
+#endif
 
 public enum NSAttributeType: UInt, Sendable {
   case undefinedAttributeType = 0, integer16AttributeType = 100, integer32AttributeType = 200, integer64AttributeType = 300, decimalAttributeType = 400, doubleAttributeType = 500
@@ -41,7 +45,7 @@ open class NSAttributeDescription: NSPropertyDescription, @unchecked Sendable {
   override var fingerprint: String { super.fingerprint + "|\(attributeType.rawValue)" }
 }
 open class NSDerivedAttributeDescription: NSAttributeDescription, @unchecked Sendable {
-  open var derivationExpression: FoundationAdditions.NSExpression?
+  open var derivationExpression: _PredicateExpression?
   var derivation = ""
   override func take(_ other: NSPropertyDescription) { super.take(other); if let other = other as? NSDerivedAttributeDescription { derivationExpression = other.derivationExpression; derivation = other.derivation } }
 }
@@ -73,7 +77,7 @@ open class NSFetchedPropertyDescription: NSPropertyDescription, @unchecked Senda
   override func take(_ other: NSPropertyDescription) { super.take(other); fetchRequest = (other as? NSFetchedPropertyDescription)?.fetchRequest }
 }
 open class NSExpressionDescription: NSPropertyDescription, @unchecked Sendable {
-  open var expression: FoundationAdditions.NSExpression?, expressionResultType = NSAttributeType.undefinedAttributeType
+  open var expression: _PredicateExpression?, expressionResultType = NSAttributeType.undefinedAttributeType
   open var resultType: NSAttributeDescription.AttributeType { get { .init(expressionResultType) } set { expressionResultType = NSAttributeType(rawValue: newValue.rawValue) ?? .undefinedAttributeType } }
 }
 public enum NSFetchIndexElementType: UInt, Sendable { case binary = 0, rTree }
@@ -130,7 +134,13 @@ open class NSEntityDescription: NSObject, NSCopying, @unchecked Sendable {
   nonisolated(unsafe) private static var seen: [String: NSManagedObject.Type] = [:]
   private static let lock = NSLock()
   /// Without Objective-C a class cannot be found by its bare name, so those that pass by are remembered.
-  static func remember(_ type: NSManagedObject.Type) { if type != NSManagedObject.self { lock.withLock { seen["\(type)"] = type } } }
+  static func remember(_ type: NSManagedObject.Type) {
+    guard type != NSManagedObject.self else { return }
+    lock.withLock { seen["\(type)"] = type }
+    #if !canImport(FoundationAdditions)
+    type.installManagedMethods()
+    #endif
+  }
   var objectClass: NSManagedObject.Type {
     if let foundClass { return foundClass }
     let name = managedObjectClassName ?? "NSManagedObject"
@@ -138,7 +148,10 @@ open class NSEntityDescription: NSObject, NSCopying, @unchecked Sendable {
     let bare = name.split(separator: ".").last.map(String.init) ?? name
     var names = [name]; if let moduleName { names.insert("\(moduleName).\(bare)", at: 0) }
     if let main = Bundle.main.executableURL?.lastPathComponent { names.append("\(main.replacingOccurrences(of: "[^A-Za-z0-9_]", with: "_", options: .regularExpression)).\(bare)") }
-    for name in names where name.contains(".") { if let type = NSClassFromString(name) as? NSManagedObject.Type { foundClass = type; return type } }
+    #if canImport(FoundationAdditions)
+    names.removeAll { !$0.contains(".") }
+    #endif
+    for name in names { if let type = NSClassFromString(name) as? NSManagedObject.Type { foundClass = type; return type } }
     if let type = Self.lock.withLock({ Self.seen[bare] }) { foundClass = type; return type }
     FileHandle.standardError.write(Data("CoreData: warning: there is no class \(name) for the entity \(self.name ?? ""), using NSManagedObject\n".utf8))
     return NSManagedObject.self
@@ -185,7 +198,8 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
     for model in models { configured.merge(model.configured) { $0 + $1 }; templates.merge(model.templates) { $1 }; versionIdentifiers.formUnion(model.versionIdentifiers) }
   }
   open class func mergedModel(from bundles: [Bundle]?) -> NSManagedObjectModel? {
-    let urls = (bundles ?? [Bundle.main]).flatMap { bundle in ["momd", "mom"].flatMap { (bundle.urls(forResourcesWithExtension: $0, subdirectory: nil) ?? []).map { $0 as URL } } }
+    var urls: [URL] = []
+    for bundle in bundles ?? [Bundle.main] { for kind in ["momd", "mom"] { for url in bundle.urls(forResourcesWithExtension: kind, subdirectory: nil) ?? [] { urls.append(url as URL) } } }
     return NSManagedObjectModel(byMerging: urls.compactMap(NSManagedObjectModel.init(contentsOf:)))
   }
   open func copy(with zone: NSZone? = nil) -> Any {

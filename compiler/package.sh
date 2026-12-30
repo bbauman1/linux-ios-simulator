@@ -20,6 +20,10 @@ cp "$B"/lib/swift/host/*.so "$L/host/"
 mkdir -p "$L/host/plugins"; cp "$B"/lib/swift/host/plugins/*.so "$L/host/plugins/"
 # FoundationEssentials' macros (#Predicate) come from stock Swift.
 cp "$S/lib/swift/host/plugins/libFoundationMacros.so" "$L/host/plugins/"
+# SwiftUI's macros, for overlay/build-swiftui.sh. The compiler has swift-syntax loaded already.
+"$S/bin/swiftc" -O -wmo -parse-as-library -swift-version 5 -module-name SwiftUIMacros -emit-library -o "$L/host/plugins/libSwiftUIMacros.so" \
+  -I "$S/lib/swift/host" -L "$S/lib/swift/host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
+  -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import "$here"/../swiftui/Sources/SwiftUIMacros/*.swift
 for l in swiftCore swift_Concurrency swiftGlibc swift_Builtin_float swift_StringProcessing swift_RegexParser swiftSwiftOnoneSupport swiftSynchronization dispatch BlocksRuntime; do
   cp "$S/lib/swift/linux/lib$l.so" "$P/usr/lib/host-runtime/"
 done
@@ -72,6 +76,7 @@ ICU_INCLUDE=$S/lib/swift SWIFTC=$P/bin/swiftc GNUSTEP_PREFIX=$P/gnustep "$here/o
 mapfile -t F < "$P/overlay/flags"
 find "$here/../swiftui/Sources/Combine" -name '*.swift' -print0 | xargs -0 "$P/bin/swiftc" "${F[@]}" -O -parse-as-library -emit-library -emit-module \
   -module-name Combine -module-link-name swiftCombine -emit-module-path "$P/overlay/include/Combine.swiftmodule" -o "$P/overlay/lib/libswiftCombine.so"
+SWIFTC=$P/bin/swiftc "$here/overlay/build-coredata.sh" "$P/overlay"
 rp '$ORIGIN:$ORIGIN/../../gnustep/lib:$ORIGIN/../../usr/lib/swift/linux' "$P"/overlay/lib/*.so
 rm "$P/overlay/flags"
 # A library with a missing symbol builds without complaint and then breaks every app that loads it.
