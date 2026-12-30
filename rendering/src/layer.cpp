@@ -737,6 +737,7 @@ struct Renderer {
                 const SkMatrix m = canvas->getLocalToDeviceAs3x3();
                 const float area = std::fabs(m.getScaleX() * m.getScaleY() - m.getSkewX() * m.getSkewY());
                 const bool wide = 3 * sigma * std::sqrt(area) > 128 || (sigma > 0 && area * cast.getBounds().width() * cast.getBounds().height() > 500000);
+                const bool large = wide || area * cast.getBounds().width() * cast.getBounds().height() > 40000;
                 if (sigma > 0 && !wide) paint.setMaskFilter(SkMaskFilter::MakeBlur(kNormal_SkBlurStyle, sigma));
                 canvas->save();
                 canvas->translate((float)o[0], (float)o[1]);
@@ -745,7 +746,7 @@ struct Renderer {
                     const float in = 1 + 0.3f * (float)p.num(SR_CORNER_RADIUS);
                     hidden = p.bounds().makeInset(in, in).makeOffset(-(float)o[0], -(float)o[1]);
                 }
-                if ((!wide && m.isScaleTranslate()) || sigma * std::sqrt(area) < 8 || !coarse_shadow(canvas, cast, sigma, sk(c), hidden)) {
+                if ((!large && m.isScaleTranslate()) || sigma * std::sqrt(area) < 8 || !coarse_shadow(canvas, cast, sigma, sk(c), hidden)) {
                     if (wide) {
                         SkPaint soft;
                         soft.setImageFilter(soft_blur(sigma, turns()));

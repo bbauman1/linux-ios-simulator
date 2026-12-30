@@ -195,7 +195,7 @@ bool coarse_shadow(SkCanvas *canvas, const SkPath &shape, float sigma, SkColor4f
         c->restore();
         image = own->makeImageSnapshot();
         coarse.push_front({shape, sigma, color, image});
-        if (coarse.size() > 24) coarse.pop_back();
+        if (coarse.size() > 60) coarse.pop_back();
     }
     const SkMatrix to = SkMatrix::Concat(canvas->getLocalToDeviceAs3x3(), SkMatrix::Translate(all.left(), all.top()) * SkMatrix::Scale(cell, cell));
     const SkIRect whole = image->bounds();
