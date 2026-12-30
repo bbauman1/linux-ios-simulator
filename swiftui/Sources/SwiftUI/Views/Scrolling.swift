@@ -145,6 +145,8 @@ final class ScrollItem: UnaryItem {
         let isStill = !env.isScrollEnabled || (!axes.contains(.vertical) || env.verticalScrollBounceBehavior == .basedOnSize && limit.y == 0) && (!axes.contains(.horizontal) || env.horizontalScrollBounceBehavior == .basedOnSize && limit.x == 0)
         let placement = env.scrollPlacement, observer = env.scrollObserver, memory = memory
         interaction.settlesOnTargets = behavior != nil
+        memory.observer = observer
+        if observer != nil { interaction.onScrollPhase = { memory.enter($0) } }
         if !isStill { interaction.onRefresh = refresh }
         interaction.dismissesKeyboard = env.scrollDismissesKeyboard != .never
         interaction.onScroll = { delta, isEnd in
@@ -174,9 +176,7 @@ final class ScrollItem: UnaryItem {
             if isEnd, isUnderTitle, let stops = title?.stops, y > 0, y < stops.last! { y = stops.min { abs($0 - y) < abs($1 - y) }! }
             bar?.scrolled(by: min(max(y, 0), limit.y) - position.y)
             setOffset(CGPoint(x: axes.contains(.horizontal) ? min(max(x, 0), limit.x) : 0, y: axes.contains(.vertical) ? min(max(y, 0), limit.y) : 0))
-            if !memory.isDragged, let geometry = memory.geometry { observer?.report(.idle, .interacting, geometry) }
-            if isEnd, let geometry = memory.geometry { observer?.report(.interacting, .idle, geometry) }
-            memory.isDragged = !isEnd
+            if isEnd { memory.enter(.idle) } else { memory.moved() }
             placement?.link.change { $0.isPositionedByUser = true }
         }
         if isStill { (interaction.onScroll, interaction.onStretch) = (nil, nil) }
