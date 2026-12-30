@@ -4383,6 +4383,12 @@ static void TestSeparators(NSString *dir) {
 - (NSArray *)keyCommands { return @[ [UIKeyCommand keyCommandWithInput:@"s" modifierFlags:UIKeyModifierCommand action:@selector(save)], [UIKeyCommand keyCommandWithInput:@"j" modifierFlags:0 action:@selector(save)] ]; }
 - (void)save { [log addObject:@"save"]; }
 @end
+// A folder of this run's own, because two runs go on at the same time.
+static NSString *Scratch(void) {
+  NSString *d = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"uikit-tests-%d", getpid()]];
+  [NSFileManager.defaultManager createDirectoryAtPath:d withIntermediateDirectories:YES attributes:nil error:NULL];
+  return d;
+}
 static BOOL Finishes(void (^start)(void (^)(BOOL))) {
   __block int got = -1;
   start(^(BOOL ok) { got = ok; });
@@ -4391,7 +4397,7 @@ static BOOL Finishes(void (^start)(void (^)(BOOL))) {
   return got == 1;
 }
 static void TestDocuments(void) {
-  NSURL *u = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"simnote.txt"]];
+  NSURL *u = [NSURL fileURLWithPath:[Scratch() stringByAppendingPathComponent:@"simnote.txt"]];
   [NSFileManager.defaultManager removeItemAtPath:u.path error:NULL];
   Notes *d = [[Notes alloc] initWithFileURL:u];
   CHECK(d.documentState == UIDocumentStateClosed && [d.localizedName isEqualToString:@"simnote"] && [d.fileType isEqualToString:@"public.plain-text"]);
@@ -5614,7 +5620,7 @@ static void TestOwnText(NSString *dir) {
   SIMHostAdvance(0.8);
 
   NSFileManager *m = NSFileManager.defaultManager;
-  w.made = [NSURL fileURLWithPath:[NSTemporaryDirectory() stringByAppendingPathComponent:@"Fresh note.txt"]];
+  w.made = [NSURL fileURLWithPath:[Scratch() stringByAppendingPathComponent:@"Fresh note.txt"]];
   [@"hi" writeToURL:w.made atomically:YES encoding:NSUTF8StringEncoding error:NULL];
   UIDocumentBrowserViewController *b = [[UIDocumentBrowserViewController alloc] initForOpeningContentTypes:nil];
   b.delegate = w;
