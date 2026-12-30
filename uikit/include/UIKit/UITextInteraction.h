@@ -22,6 +22,11 @@ typedef NS_ENUM(NSInteger, UITextInteractionMode) { UITextInteractionModeEditabl
 @property(nonatomic, readonly) NSArray<UIGestureRecognizer *> *gesturesForFailureRequirements;
 @end
 
+/// A caret of an app's own.
+@protocol UITextCursorView <UICoordinateSpace>
+@property(nonatomic, getter=isBlinking) BOOL blinking;
+- (void)resetBlinkAnimation;
+@end
 @protocol UITextSelectionDisplayInteractionDelegate <NSObject>
 @optional
 - (nullable UIView *)selectionContainerViewBelowTextForSelectionDisplayInteraction:(UITextSelectionDisplayInteraction *)interaction;

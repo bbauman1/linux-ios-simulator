@@ -10,15 +10,18 @@ NS_ASSUME_NONNULL_BEGIN
 @class UIImage, UIColor, EAGLContext;
 typedef int CIFormat NS_TYPED_ENUM;
 typedef NSString *CIContextOption NS_TYPED_ENUM;
+typedef NSString *CIImageOption NS_TYPED_ENUM;
+FOUNDATION_EXPORT CIImageOption const kCIImageColorSpace, kCIImageProperties, kCIImageApplyOrientationProperty;
 @protocol MTLDevice, MTLCommandQueue, MTLTexture, MTLCommandBuffer;
 FOUNDATION_EXPORT CIFormat const kCIFormatRGBA8 NS_SWIFT_NAME(RGBA8), kCIFormatBGRA8 NS_SWIFT_NAME(BGRA8), kCIFormatARGB8 NS_SWIFT_NAME(ARGB8);
 FOUNDATION_EXPORT CIContextOption const kCIContextWorkingColorSpace, kCIContextOutputColorSpace, kCIContextUseSoftwareRenderer, kCIContextCacheIntermediates, kCIContextPriorityRequestLow, kCIContextName, kCIContextWorkingFormat;
 FOUNDATION_EXPORT NSString *const kCIInputImageKey, *const kCIInputRadiusKey, *const kCIInputBackgroundImageKey, *const kCIInputMaskImageKey, *const kCIInputScaleKey, *const kCIInputSharpnessKey, *const kCIInputContrastKey, *const kCIInputAspectRatioKey,
-    *const kCIInputIntensityKey, *const kCIInputSaturationKey, *const kCIInputBrightnessKey, *const kCIInputCenterKey, *const kCIInputAngleKey, *const kCIInputColorKey, *const kCIInputTransformKey, *const kCIInputExtentKey, *const kCIOutputImageKey, *const kCIImageColorSpace;
+    *const kCIInputIntensityKey, *const kCIInputSaturationKey, *const kCIInputBrightnessKey, *const kCIInputCenterKey, *const kCIInputAngleKey, *const kCIInputColorKey, *const kCIInputTransformKey, *const kCIInputExtentKey, *const kCIOutputImageKey;
 @interface CIColor : NSObject <NSCopying>
 + (instancetype)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b;
 + (instancetype)colorWithRed:(CGFloat)r green:(CGFloat)g blue:(CGFloat)b alpha:(CGFloat)a;
 + (instancetype)colorWithCGColor:(CGColorRef)color;
+@property(class, strong, readonly) CIColor *blackColor, *whiteColor, *grayColor, *redColor, *greenColor, *blueColor, *clearColor;
 - (instancetype)initWithColor:(UIColor *)color;
 @property(readonly) CGFloat red, green, blue, alpha;
 @end
@@ -27,6 +30,10 @@ FOUNDATION_EXPORT NSString *const kCIInputImageKey, *const kCIInputRadiusKey, *c
 + (instancetype)vectorWithX:(CGFloat)x Y:(CGFloat)y Z:(CGFloat)z W:(CGFloat)w;
 + (instancetype)vectorWithCGPoint:(CGPoint)p;
 + (instancetype)vectorWithCGRect:(CGRect)r;
++ (instancetype)vectorWithValues:(const CGFloat *)values count:(size_t)count;
+- (instancetype)initWithValues:(const CGFloat *)values count:(size_t)count;
+@property(readonly) size_t count;
+- (CGFloat)valueAtIndex:(size_t)index;
 @property(readonly) CGFloat X, Y, Z, W;
 @property(readonly) CGPoint CGPointValue;
 @property(readonly) CGRect CGRectValue;
@@ -39,12 +46,14 @@ FOUNDATION_EXPORT NSString *const kCIInputImageKey, *const kCIInputRadiusKey, *c
 + (CIImage *)imageWithColor:(CIColor *)color;
 + (CIImage *)emptyImage;
 - (instancetype)initWithCGImage:(CGImageRef)image;
-- (instancetype)initWithCGImage:(CGImageRef)image options:(nullable NSDictionary *)options;
+- (instancetype)initWithCGImage:(CGImageRef)image options:(nullable NSDictionary<CIImageOption, id> *)options;
 - (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)buffer;
-- (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)buffer options:(nullable NSDictionary *)options;
+- (instancetype)initWithCVPixelBuffer:(CVPixelBufferRef)buffer options:(nullable NSDictionary<CIImageOption, id> *)options;
 - (instancetype)initWithCVImageBuffer:(CVImageBufferRef)buffer;
-- (instancetype)initWithCVImageBuffer:(CVImageBufferRef)buffer options:(nullable NSDictionary *)options;
+- (instancetype)initWithCVImageBuffer:(CVImageBufferRef)buffer options:(nullable NSDictionary<CIImageOption, id> *)options;
 - (nullable instancetype)initWithData:(NSData *)data;
+/// Always nil: textures can't be read back.
+- (nullable instancetype)initWithMTLTexture:(id<MTLTexture>)texture options:(nullable NSDictionary<CIImageOption, id> *)options NS_SWIFT_NAME(init(mtlTexture:options:));
 - (nullable instancetype)initWithImage:(UIImage *)image;
 - (instancetype)initWithColor:(CIColor *)color;
 @property(readonly) CGRect extent;
@@ -52,15 +61,31 @@ FOUNDATION_EXPORT NSString *const kCIInputImageKey, *const kCIInputRadiusKey, *c
 @property(readonly, nullable) CGImageRef CGImage;
 @property(readonly, nullable) CVPixelBufferRef pixelBuffer;
 @property(readonly, nullable) CGColorSpaceRef colorSpace;
-- (CIImage *)imageByApplyingTransform:(CGAffineTransform)transform;
-- (CIImage *)imageByApplyingOrientation:(int)orientation;
-- (CIImage *)imageByCroppingToRect:(CGRect)rect;
-- (CIImage *)imageByCompositingOverImage:(CIImage *)dest;
-- (CIImage *)imageByClampingToExtent;
-- (CIImage *)imageByApplyingFilter:(NSString *)name withInputParameters:(nullable NSDictionary<NSString *, id> *)params;
-- (CIImage *)imageByApplyingFilter:(NSString *)name;
+- (CIImage *)imageByApplyingTransform:(CGAffineTransform)transform NS_SWIFT_NAME(transformed(by:));
+/// Sampling is always linear.
+- (CIImage *)imageBySamplingLinear NS_SWIFT_NAME(samplingLinear());
+- (CIImage *)imageByApplyingTransform:(CGAffineTransform)transform highQualityDownsample:(BOOL)highQualityDownsample NS_SWIFT_NAME(transformed(by:highQualityDownsample:));
+- (CIImage *)imageByApplyingOrientation:(int)orientation NS_SWIFT_NAME(oriented(forExifOrientation:));
+- (CIImage *)imageByApplyingCGOrientation:(CGImagePropertyOrientation)orientation NS_SWIFT_NAME(oriented(_:));
+/// Not blurred, like the filters.
+- (CIImage *)imageByApplyingGaussianBlurWithSigma:(double)sigma NS_SWIFT_NAME(applyingGaussianBlur(sigma:));
+- (CIImage *)imageByCroppingToRect:(CGRect)rect NS_SWIFT_NAME(cropped(to:));
+- (CIImage *)imageByCompositingOverImage:(CIImage *)dest NS_SWIFT_NAME(composited(over:));
+- (CIImage *)imageByClampingToExtent NS_SWIFT_NAME(clampedToExtent());
+- (CIImage *)imageByApplyingFilter:(NSString *)name withInputParameters:(nullable NSDictionary<NSString *, id> *)params NS_SWIFT_NAME(applyingFilter(_:parameters:));
+- (CIImage *)imageByApplyingFilter:(NSString *)name NS_SWIFT_NAME(applyingFilter(_:));
+@end
+/// A place to draw to. Only pixel buffers work.
+@interface CIRenderDestination : NSObject
+- (instancetype)initWithMTLTexture:(id<MTLTexture>)texture commandBuffer:(nullable id<MTLCommandBuffer>)commandBuffer NS_SWIFT_NAME(init(mtlTexture:commandBuffer:));
+- (instancetype)initWithPixelBuffer:(CVPixelBufferRef)pixelBuffer;
+@property(nullable, nonatomic) CGColorSpaceRef colorSpace;
+@property(nonatomic, getter=isFlipped) BOOL flipped;
+@end
+@interface CIRenderTask : NSObject
 @end
 @interface CIContext : NSObject
+- (nullable CIRenderTask *)startTaskToRender:(CIImage *)image toDestination:(CIRenderDestination *)destination error:(NSError *_Nullable *_Nullable)error NS_SWIFT_NAME(startTask(toRender:to:));
 + (instancetype)context;
 + (instancetype)contextWithOptions:(nullable NSDictionary<CIContextOption, id> *)options;
 - (instancetype)initWithOptions:(nullable NSDictionary<CIContextOption, id> *)options;

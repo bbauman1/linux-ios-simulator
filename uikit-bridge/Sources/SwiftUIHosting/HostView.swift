@@ -120,6 +120,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     private func fill(_ values: inout EnvironmentValues) {
         values.colorScheme = isDark ? .dark : .light
+        // SwiftUI and UIKit imitate the same version of iOS.
+        if let version = Int(UIDevice.current.systemVersion.prefix { $0 != "." }) { values.systemVersion = version }
         let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
         let category = (UserDefaults.standard.string(forKey: "UIPreferredContentSizeCategoryName") ?? "").dropFirst("UICTContentSizeCategory".count)
         if let i = names.firstIndex(of: String(category)) { values.dynamicTypeSize = DynamicTypeSize.allCases[i] }

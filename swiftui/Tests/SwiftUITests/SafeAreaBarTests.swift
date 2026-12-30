@@ -16,7 +16,8 @@ import Testing
             let nodes = all(h.render())
             // The scroll view reaches the end of the screen, and fades only under a bar.
             #expect(nodes.contains { $0.interaction?.onScroll != nil && abs($0.frame.height - 874) < 1 })
-            #expect(nodes.contains { $0.blurRadius > 0 } == isBar)
+            #expect(nodes.contains { if case .shape(_, .material, _) = $0.content { true } else { false } } == isBar)
+            #expect(all(phone(page(isBar: isBar).scrollEdgeEffectStyle(.soft, for: .bottom).environment(\.systemVersion, 27)).render()).contains { $0.blurRadius > 0 } == isBar)
             #expect(h.accessibilityElements().description.components(separatedBy: "row 14").count == 2)
             _ = h.scroll(at: CGPoint(x: 200, y: 400), by: CGSize(width: 0, height: -5000))
             let last = try #require(h.element(label: "row 39"))

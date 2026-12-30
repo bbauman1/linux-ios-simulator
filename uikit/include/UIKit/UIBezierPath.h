@@ -31,6 +31,8 @@ typedef NS_OPTIONS(NSUInteger, UIRectCorner) {
 @property(nonatomic) CGLineCap lineCapStyle;
 @property(nonatomic) CGLineJoin lineJoinStyle;
 @property(nonatomic) BOOL usesEvenOddFillRule;
+/// The same outline drawn from its end to its start, which turns holes into shapes and back.
+- (UIBezierPath *)bezierPathByReversingPath NS_SWIFT_NAME(reversing());
 - (void)setLineDash:(nullable const CGFloat *)pattern count:(NSInteger)count phase:(CGFloat)phase;
 - (void)fill;
 - (void)stroke;

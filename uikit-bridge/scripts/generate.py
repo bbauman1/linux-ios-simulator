@@ -13,7 +13,7 @@ from sourcekit import module_info
 
 MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
-SKIP = set("""UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast
+SKIP = set("""UITextPasteItem UITextPasteDelegate UITextPasteConfigurationSupporting UIPasteConfigurationSupporting UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast
 UIEdgeInsets NSDirectionalEdgeInsets UIOffset NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
 UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIDocument UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
@@ -60,6 +60,8 @@ NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer"
 # Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
+# Methods that take a narrower type than the superclass's: for Swift another method of the same name, not an override.
+OVERLOADS = {("UITargetedDragPreview", "retargetedPreviewWithTarget:")}
 NARROWED = {"UIScrollView": "delegate", "UINavigationController": "delegate", "UIPresentationController": "delegate", "UIPageControlProgress": "delegate", "NSTextContentManager": "delegate"}
 # #colorLiteral and #imageLiteral. The initializers are `required`, so an extension can't have them.
 LITERALS = {"UIColor": "init(_colorLiteralRed red: Float, green: Float, blue: Float, alpha: Float) { self.init(red: CGFloat(red), green: CGFloat(green), blue: CGFloat(blue), alpha: CGFloat(alpha)) }",
@@ -647,7 +649,7 @@ class Generator:
         for d in own:
             if d.kind == "init" or member_key(d) in seen or NARROWED.get(name) == d.name: continue
             seen.add(member_key(d)); members.append(d)
-            self.emit_member(name, d, override=member_key(d) in inherited and not any(NARROWED.get(a) == d.name for a in chain))
+            self.emit_member(name, d, override=member_key(d) in inherited and (name, d.selector) not in OVERLOADS and not any(NARROWED.get(a) == d.name for a in chain))
         for p in self.protocol_closure(protocols):
             for d in self.decls(p):
                 if d.kind == "init" or member_key(d) in seen or member_key(d) in inherited: continue

@@ -610,13 +610,16 @@ void SIMUpdateKeyboard(void) {
   UIKeyboardAppearance look = keys ? TRAIT(r, keyboardAppearance) : 0;
   UIUserInterfaceStyle style = look == UIKeyboardAppearanceDark ? UIUserInterfaceStyleDark : look == UIKeyboardAppearanceLight ? UIUserInterfaceStyleLight : UIUserInterfaceStyleUnspecified;
 
-  CGFloat accessoryHeight = accessory ? HeightOf(accessory, 44) : 0, inputHeight = input ? HeightOf(input, kKeysHeight) : 0;
+  CGFloat accessoryHeight = accessory ? HeightOf(accessory, 44) : 0, inputHeight = 0;
+  // Apps hide the keyboard but keep the caret with an empty view: only a view that may stretch gets the usual height.
+  if (input) inputHeight = HeightOf(input, input.autoresizingMask & UIViewAutoresizingFlexibleHeight ? kKeysHeight : 0);
+  const BOOL empty = input && inputHeight <= 0;
   UIKeyboardType type = keys ? TRAIT(r, keyboardType) : 0;
   BOOL secure = keys && Secure(r), passwords = secure || type == UIKeyboardTypeEmailAddress;
   // On glass the rounded corners need some room above the keys where there are no suggestions.
   CGFloat room = keys && Glass() ? (IsPad(type) ? 18 : 17) : 0;
   BOOL bar = keys && !IsPad(type) && (passwords || TRAIT(r, autocorrectionType) != UITextAutocorrectionTypeNo);
-  CGFloat height = accessoryHeight + (input ? inputHeight + safe : keys ? kKeysHeight + below + (bar ? kSuggestions : room) : accessory ? safe : 0);
+  CGFloat height = accessoryHeight + (empty ? (accessory ? safe : 0) : input ? inputHeight + safe : keys ? kKeysHeight + below + (bar ? kSuggestions : room) : accessory ? safe : 0);
   if (height > 0) [UIView performWithoutAnimation:^{
     if (gHeight <= 0) gHost.frame = CGRectMake(0, screen.height, screen.width, height);
     else if (gHost.frame.size.height != height) gHost.frame = CGRectMake(0, screen.height - gHeight, screen.width, MAX(height, gHeight));
@@ -625,8 +628,8 @@ void SIMUpdateKeyboard(void) {
     if (Glass()) {
       SIMGlassView *glass = (SIMGlassView *)gHost->_back;
       glass.radius = 28; glass.bottomRadius = safe > 0 ? 62.5 : 0.01;
-      glass.hidden = !keys && !input;
-    } else gHost->_back.backgroundColor = !keys && !input ? UIColor.clearColor : SIMKeyboardColor();
+      glass.hidden = !keys && (!input || empty);
+    } else gHost->_back.backgroundColor = !keys && (!input || empty) ? UIColor.clearColor : SIMKeyboardColor();
     if (keys && !gHost->_keyboard) { gHost->_keyboard = [_UIKBKeyboard new]; gHost->_bar = [_UIKBSuggestions new]; [gHost addSubview:gHost->_bar]; [gHost addSubview:gHost->_keyboard]; }
     Swap(&gHost->_accessory, accessory);
     Swap(&gHost->_input, input);
