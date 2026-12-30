@@ -29,11 +29,13 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-/// The page comes from the launch argument `-page controls|merge|bars`.
+/// The page comes from the launch argument `-page controls|merge|bars|search|find`.
 @MainActor private func makePage() -> UIViewController {
     switch UserDefaults.standard.string(forKey: "page") {
     case "merge": MergeViewController()
     case "bars": BarsController()
+    case "search": SearchTabsController()
+    case "find": UINavigationController(rootViewController: SearchableStripesViewController(title: "Find"))
     default: ControlsViewController()
     }
 }

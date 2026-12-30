@@ -19,6 +19,7 @@ CG_EXTERN CATransform3D CATransform3DRotate(CATransform3D t, CGFloat angle, CGFl
 CG_EXTERN CATransform3D CATransform3DConcat(CATransform3D a, CATransform3D b);
 CG_EXTERN CATransform3D CATransform3DMakeAffineTransform(CGAffineTransform m);
 CG_EXTERN bool CATransform3DIsAffine(CATransform3D t);
+CG_EXTERN bool CATransform3DIsIdentity(CATransform3D t);
 CG_EXTERN bool CATransform3DEqualToTransform(CATransform3D a, CATransform3D b);
 /// The transform itself if it can't be undone.
 CG_EXTERN CATransform3D CATransform3DInvert(CATransform3D t);

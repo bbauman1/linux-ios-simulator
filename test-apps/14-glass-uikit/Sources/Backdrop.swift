@@ -4,10 +4,12 @@ import UIKit
 final class StripesView: UIView {
     private static let colors: [UIColor] = [.systemRed, .systemYellow, .systemGreen, .systemBlue, .systemPurple, .white, .black]
 
-    init(count: Int, width: CGFloat) {
-        super.init(frame: CGRect(x: 0, y: 0, width: width, height: CGFloat(count) * 60))
-        for index in 0..<count {
-            let label = UILabel(frame: CGRect(x: 0, y: CGFloat(index) * 60, width: width, height: 60))
+    /// With `containing`, only the stripes whose number contains it.
+    init(count: Int, width: CGFloat, containing: String = "") {
+        let shown = (0..<count).filter { containing.isEmpty || "\($0)".contains(containing) }
+        super.init(frame: CGRect(x: 0, y: 0, width: width, height: CGFloat(shown.count) * 60))
+        for (row, index) in shown.enumerated() {
+            let label = UILabel(frame: CGRect(x: 0, y: CGFloat(row) * 60, width: width, height: 60))
             label.backgroundColor = Self.colors[index % Self.colors.count]
             label.textColor = index % 7 == 5 ? .black : .white
             label.font = .systemFont(ofSize: 22, weight: .bold)

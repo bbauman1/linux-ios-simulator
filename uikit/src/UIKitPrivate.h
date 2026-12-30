@@ -298,6 +298,7 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @end
 /// Fills `into` with whatever the configuration makes, reusing `old` when it can.
 UIView<UIContentView> *SIMInstallContent(UIView<UIContentView> *old, id<UIContentConfiguration> configuration, UIView *into);
+UIColor *SIMKeyboardColor(void);
 CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @interface UIListContentView ()
 @property(nonatomic, readonly) CGFloat simTextLeading;

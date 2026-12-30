@@ -44,6 +44,18 @@ static const CGFloat kTouchSlop = 70;  // how far a finger may stray and stay "i
   x.action = a; x.events = e;
   [_targets addObject:x];
 }
+- (void)simRemove:(BOOL (^)(UIAction *))is events:(UIControlEvents)e {
+  for (SIMControlTarget *x in [_targets copy]) if (x.action && is(x.action)) { x.events &= ~e; if (!x.events) [_targets removeObject:x]; }
+}
+- (void)removeAction:(UIAction *)a forControlEvents:(UIControlEvents)e { [self simRemove:^BOOL(UIAction *x) { return x == a || [x.identifier isEqual:a.identifier]; } events:e]; }
+- (void)removeActionForIdentifier:(NSString *)i forControlEvents:(UIControlEvents)e { [self simRemove:^BOOL(UIAction *x) { return [x.identifier isEqual:i]; } events:e]; }
+- (void)sendAction:(UIAction *)a { [a simPerformFrom:self]; }
+- (void)enumerateEventHandlers:(void (NS_NOESCAPE ^)(UIAction *, id, SEL, UIControlEvents, BOOL *))each {
+  BOOL stop = NO;
+  for (SIMControlTarget *x in [_targets copy]) { each(x.action, x.target, x.selector, x.events, &stop); if (stop) return; }
+}
+- (UIControlEvents)allControlEvents { UIControlEvents e = 0; for (SIMControlTarget *x in _targets) e |= x.events; return e; }
+- (void)performPrimaryAction { [self sendActionsForControlEvents:UIControlEventPrimaryActionTriggered]; }
 - (NSSet *)allTargets {
   NSMutableSet *s = [NSMutableSet new];
   for (SIMControlTarget *x in _targets) if (!x.action) [s addObject:x.target ?: (id)[NSNull null]];

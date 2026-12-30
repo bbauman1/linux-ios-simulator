@@ -42,6 +42,16 @@ typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
 /// The menu opens on touch down when it is the primary action. Only buttons have one so far.
 @property(nonatomic) BOOL showsMenuAsPrimaryAction;
 - (void)addAction:(UIAction *)action forControlEvents:(UIControlEvents)events;
+/// By identity or by the action's identifier.
+- (void)removeAction:(UIAction *)action forControlEvents:(UIControlEvents)events;
+- (void)removeActionForIdentifier:(UIActionIdentifier)identifier forControlEvents:(UIControlEvents)events;
+- (void)sendAction:(UIAction *)action;
+- (void)enumerateEventHandlers:(void (NS_NOESCAPE ^)(UIAction *_Nullable action, id _Nullable target, SEL _Nullable selector, UIControlEvents events, BOOL *stop))iterator;
+@property(nonatomic, readonly) UIControlEvents allControlEvents;
+- (void)performPrimaryAction;
+/// Shown nowhere: there is no pointer.
+@property(nullable, nonatomic, copy) NSString *toolTip;
+@property(nonatomic, getter=isSymbolAnimationEnabled) BOOL symbolAnimationEnabled;
 @property(nonatomic, readonly) NSSet *allTargets;
 - (nullable NSArray<NSString *> *)actionsForTarget:(nullable id)target forControlEvent:(UIControlEvents)event;
 - (void)sendAction:(SEL)action to:(nullable id)target forEvent:(nullable UIEvent *)event;
