@@ -431,7 +431,15 @@ import Foundation
         func find(in node: RenderNode) -> Interaction? {
             node.children.reversed().lazy.compactMap(find).first ?? (node.shortcut == wanted ? tap(in: node) : nil)
         }
-        guard let found = find(in: update()), found.isEnabled else { return false }
+        // Closed menus come after everything on the screen. They are drawn just to find the button.
+        func findInMenus(_ node: RenderNode, _ values: FocusedValues) -> Interaction? {
+            if let drawn = node.keyExtras?.menu?(self, values) {
+                for node in drawn { if let found = find(in: node) ?? findInMenus(node, values) { return found } }
+            }
+            return node.children.reversed().lazy.compactMap { findInMenus($0, values) }.first
+        }
+        let tree = update()
+        guard let found = find(in: tree) ?? findInMenus(tree, focusedValues(in: tree)), found.isEnabled else { return false }
         found.onTap?()
         update()
         return true

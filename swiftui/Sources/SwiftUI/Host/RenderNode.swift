@@ -141,6 +141,8 @@ struct DrawingStep {
     var standsForAnother = false
     /// A key that taps the first button inside.
     var shortcut: KeyboardShortcut?
+    /// What keys can reach although it isn't on the screen.
+    var keyExtras: KeyExtras?
     public var accessibility: AccessibilityProperties?
     /// Animation to use for changes of this node and under it, from `.animation(_:value:)`.
     public var animation = AnimationScope.inherited
