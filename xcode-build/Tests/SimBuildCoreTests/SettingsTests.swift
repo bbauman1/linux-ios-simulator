@@ -148,6 +148,24 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.rewritePlatformConditions("#if DEBUG\nmacos(iOS)\n#endif") == nil)
     }
 
+    /// With a stand-in camera, files that use one are built as for a device, and the others as before.
+    @Test func camerasAreForDevices() throws {
+        let folder = NSTemporaryDirectory() + "camera-\(UUID().uuidString)"
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        let condition = "#if targetEnvironment(simulator)\n#endif\n"
+        try Data((condition + "let a = AVCaptureSession()").utf8).write(to: URL(fileURLWithPath: folder + "/a.swift"))
+        try Data(condition.utf8).write(to: URL(fileURLWithPath: folder + "/b.swift"))
+        try Data("\(folder)/a.swift \(folder)/b.swift".utf8).write(to: URL(fileURLWithPath: folder + "/list"))
+        func answers(_ hasCamera: Bool) throws -> [String] {
+            try ToolSteps.prepareSources(list: folder + "/list", folder: folder + "/copies", overlay: folder + "/overlay", hasCamera: hasCamera)
+            return try FileManager.default.contentsOfDirectory(atPath: folder + "/copies").filter { $0.hasSuffix(".swift") }
+                .sorted { $0.suffix(7) < $1.suffix(7) }.map { try String(contentsOfFile: folder + "/copies/" + $0, encoding: .utf8).contains("#if true") ? "simulator" : "device" }
+        }
+        #expect(try answers(true) == ["device", "simulator"])
+        #expect(try answers(false) == ["simulator", "simulator"])
+    }
+
     @Test func commandsKeepTheirCharacters() {
         var plan = BuildPlan(configuration: "Debug", productsDirectory: "/out")
         plan.tasks = [BuildTask(description: "Über $x", command: ["/bin/echo", "", "a b", "it's", "é|$1", "k=v,1+2@%"], inputs: ["/in/a b:c|d$e"], outputs: ["/out/plain-1.o"])]

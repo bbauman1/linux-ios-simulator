@@ -199,6 +199,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
 - (void)simUpdate { _label.textColor = !self.enabled ? UIColor.tertiaryLabelColor : _open ? self.tintColor : UIColor.labelColor; }
 - (void)simStateChanged { [super simStateChanged]; [self simUpdate]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self simUpdate]; }
+- (CGFloat)line { return _label.intrinsicContentSize.height; }
 - (CGFloat)wanted { return _label.intrinsicContentSize.width + 24; }
 - (void)layoutSubviews {
   [super layoutSubviews];
@@ -356,7 +357,9 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
 - (CGSize)simSize:(CGFloat)field width:(CGFloat)w {
   if (_wheels) return CGSizeMake(320, 216);
   if (_month) return CGSizeMake(320, SIMMonthHeight(w) + (_compact ? 52 : 0));
-  return CGSizeMake(self.simCompactWidth, field);
+  // It grows with its text.
+  CGFloat line = MAX(_compact.day.hidden ? 0 : _compact.day.line, _compact.time.hidden ? 0 : _compact.time.line);
+  return CGSizeMake(self.simCompactWidth, field + (line > 21 ? line - 61.0 / 3 : 0));
 }
 - (CGSize)intrinsicContentSize { return [self simSize:_compact.day.hidden || _compact.time.hidden ? 103.0 / 3 : 36 width:self.bounds.size.width]; }  // both heights are measured
 - (CGSize)sizeThatFits:(CGSize)s { return [self simSize:103.0 / 3 width:s.width]; }
@@ -367,7 +370,7 @@ static NSInteger Base(NSInteger n) { return 5000 - 5000 % n; }  // looping colum
   CGRect b = self.bounds;
   _wheels.frame = b;
   if (_month) {
-    _month.frame = CGRectMake(0, 0, b.size.width, _compact ? b.size.height - 52 : b.size.height);
+    _month.frame = SIMMonthFrame(CGRectMake(0, 0, b.size.width, _compact ? b.size.height - 52 : b.size.height));
     CGFloat w = self.simCompactWidth;
     _compact.frame = CGRectMake(b.size.width - 16 - w, b.size.height - 44, w, 36);
     _timeName.frame = CGRectMake(16, b.size.height - 44, 100, 36);

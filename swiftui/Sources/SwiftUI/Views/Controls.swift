@@ -8,7 +8,7 @@ struct LabeledRow<Title: View, Control: View>: View {
     let title: Title
     var hidesTitle = false
     let control: Control
-    /// On iOS 27, whether the row makes room for the control.
+    /// On iOS 27, and in the accessibility text sizes, whether the row makes room for the control.
     var isRoomy = false
     /// On iOS 27, whether the value goes below its title in the accessibility text sizes.
     var stacksLargeText = false
@@ -26,9 +26,10 @@ struct LabeledRow<Title: View, Control: View>: View {
 private struct CompactInList: ViewModifier {
     let isRoomy: Bool
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.isInList) private var isInList
     @Environment(\.stacksControls) private var isStacked
-    func body(content: Content) -> some View { content.padding(.vertical, isInList && !isStacked && !(isRoomy && usesGlass) ? -7 : 0) }
+    func body(content: Content) -> some View { content.padding(.vertical, isInList && !isStacked && !(isRoomy && (usesGlass || typeSize.isAccessibilitySize)) ? -7 : 0) }
 }
 extension View { func compactInList(isRoomy: Bool = false) -> some View { modifier(CompactInList(isRoomy: isRoomy)) } }
 private struct StacksControlsKey: EnvironmentKey { static var defaultValue: Bool { false } }
