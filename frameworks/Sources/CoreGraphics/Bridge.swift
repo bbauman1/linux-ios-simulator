@@ -20,6 +20,13 @@ extension CGImage {
         let space = CGColorSpace(name: CGColorSpace.sRGB)!, alpha: CGImageAlphaInfo = opaque ? .noneSkipLast : .premultipliedLast
         return CGImage(taking: ref, format: PixelFormat(space: space, info: CGBitmapInfo(rawValue: alpha.rawValue), bitsPerPixel: nil)!, space: space)
     }
+    /// Frames of a video: 8 bits, blue first, without alpha. Copies the pixels.
+    public static func _sim(bgrx: UnsafeRawPointer, width: Int, height: Int, bytesPerRow: Int) -> CGImage? {
+        let space = CGColorSpaceCreateDeviceRGB(), info = CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+        guard width > 0, height > 0, let format = PixelFormat(space: space, info: info, bitsPerPixel: 32),
+              let ref = makeImage(format.toRGBA(bgrx, width: width, height: height, bytesPerRow: bytesPerRow), width, height) else { return nil }
+        return CGImage(taking: ref, format: format, space: space, bytesPerRow: bytesPerRow)
+    }
     /// The pixels in that form
     public func _simRead(into bytes: UnsafeMutableRawPointer, bytesPerRow: Int) -> Bool { sr_image_read_rgba(ref, bytes, Int64(bytesPerRow), true) }
     public var _simRetained: UnsafeMutableRawPointer { sr_retain(UnsafeMutableRawPointer(ref)); return UnsafeMutableRawPointer(ref) }
