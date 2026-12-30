@@ -5,7 +5,9 @@
    "branch": "viewer/queue-suspect",
    "sha": "cca6391f23261893afb5431ff4ca03948da06346",
    "title": "Keep the merge queue from getting stuck on the last suspect of a failed group",
-   "since": 1798655322.7752156
+   "since": 1798655322.7752156,
+   "ok": "cca6391f23261893afb5431ff4ca03948da06346",
+   "on": "e7abd1262e06a7fe36d07949c1f1bb6a3a619814"
   },
   {
    "pr": 475,
@@ -125,11 +127,10 @@
    478,
    481,
    483,
-   484,
-   485
+   484
   ],
   "since": 1798655088.4309838,
-  "beat": 1798655632.5542438
+  "beat": 1798655640.018379
  },
  "limit": 8,
  "runs": [
@@ -239,18 +240,6 @@
    "clashing": [
     460
    ]
-  },
-  {
-   "by": "6aac050d",
-   "kind": "check",
-   "prs": [
-    485
-   ],
-   "shas": [
-    "cca6391f23261893afb5431ff4ca03948da06346"
-   ],
-   "since": 1798655607.3139102,
-   "beat": 1798655607.3139102
   },
   {
    "by": "ff4b1611",
