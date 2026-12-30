@@ -8,7 +8,7 @@
     {"args": ["-page", "split-three"], "steps": [{"shot": "three"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "three-content"}]},
     {"args": ["-page", "split-three"], "steps": [{"tapLabel": "All columns"}, {"wait": 1.2}, {"shot": "three-all"}]},
     {"args": ["-page", "tabs"], "steps": [{"shot": "tabs"}, {"tapLabel": "Library"}, {"wait": 1.2}, {"shot": "tabs-second"}, {"swipe": [400, 900, 400, 500]}, {"wait": 1.2}, {"shot": "tabs-scrolled"}]},
-    {"args": ["-page", "tabs-sidebar"], "steps": [{"shot": "adaptable"}, {"tapAt": [32, 46]}, {"wait": 1.2}, {"shot": "adaptable-sidebar"}, {"tapLabel": "Dinner"}, {"wait": 1.2}, {"shot": "adaptable-picked"}]},
+    {"args": ["-page", "tabs-sidebar"], "steps": [{"shot": "adaptable"}, {"tapLabel": "Toggle sidebar"}, {"wait": 1.2}, {"shot": "adaptable-sidebar"}, {"tapLabel": "Dinner"}, {"wait": 1.2}, {"shot": "adaptable-picked"}]},
     {"args": ["-page", "sheets"], "steps": [{"record": "open-sheet"}, {"tap": "sheet"}, {"wait": 1.5}, {"tapAt": [800, 1150]}, {"wait": 1.5}, {"stopRecord": true}, {"tap": "sheet"}, {"wait": 1.2}, {"shot": "open-sheet"}]},
     {"args": ["-page", "sheets"], "steps": [{"tap": "page"}, {"wait": 1.2}, {"shot": "open-page"}]},
     {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"shot": "open-form"}]},
@@ -27,7 +27,7 @@
     {"args": ["-page", "lists"], "steps": [{"shot": "lists"}, {"tapLabel": "Banana"}, {"wait": 1.2}, {"shot": "lists-pushed"}]},
     {"args": ["-page", "lists-plain"], "steps": [{"shot": "lists-plain"}]},
     {"args": ["-page", "form"], "steps": [{"shot": "form"}, {"tap": "size"}, {"wait": 1.2}, {"shot": "form-size"}]},
-    {"args": ["-page", "form"], "steps": [{"tapLabel": "Mar 10, 2025"}, {"wait": 1.2}, {"shot": "form-day"}]},
+    {"args": ["-page", "form"], "steps": [{"tapLabel": "Date Picker"}, {"wait": 1.2}, {"shot": "form-day"}]},
     {"args": ["-page", "bars"], "steps": [{"shot": "bars"}]},
     {"args": ["-page", "form"], "steps": [{"tap": "name"}, {"wait": 1.2}, {"shot": "form-keyboard"}], "keyboard": true},
     {"args": ["-page", "sheets"], "steps": [{"tap": "form"}, {"wait": 1.2}, {"tap": "name"}, {"wait": 1.2}, {"shot": "sheet-keyboard"}], "keyboard": true}
