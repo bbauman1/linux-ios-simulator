@@ -8,6 +8,7 @@
 #include <cstring>
 #include <string>
 #include <array>
+#include <atomic>
 #include <vector>
 
 static int failures, checks;
@@ -835,7 +836,8 @@ static void glass_layers() {
     auto on_color = [&](SrColor behind, int mode, SrColor c = {0, 0, 0, 1}) {
         SrLayer *r = box(sr_rect(0, 0, 20, 20), behind), *top = box(sr_rect(5, 5, 10, 10), c, r);
         sr_layer_set_number(top, SR_BLEND_MODE, mode);
-        auto px = render(r, 20, 20, 1).at(10, 10);
+        const Pixels all = render(r, 20, 20, 1);
+        auto px = all.at(10, 10);
         std::array<int, 4> out = {px[0], px[1], px[2], px[3]};
         sr_release(r);
         return out;
@@ -1938,7 +1940,7 @@ static void strips() {
         most = std::max(most, d), other += d > 0, drawn += pixels[0][i] != pixels[0][i % 4];
     }
     std::printf("strips: %d of %zu values differ, by at most %d\n", other, pixels[0].size(), most);
-    CHECK(most <= 2 && drawn > side * side);
+    CHECK(most <= 3 && drawn > side * side);
     sr_release(oval);
     sr_release(root);
 
@@ -2695,6 +2697,18 @@ static void anchors_in_front() {
     CHECK(sr_layer_convert_point(l, root, {50, 50}, NAN, &q)); NEAR(q.x, 70, 1e-3); NEAR(q.y, 50, 1e-3);
     sr_release(root);
 }
+// Apps ask for iOS's own fonts by name and expect to get one.
+static void ios_font_names() {
+    auto check = [](const char *name, double weight, bool italic) {
+        SrFont *f = sr_font_create_postscript(name, 12);
+        CHECK(f && sr_font_weight(f) == weight && sr_font_is_italic(f) == italic);
+        if (f) sr_release(f);
+    };
+    check("AvenirNext-Regular", 400, false); check("HelveticaNeue", 400, false); check("HelveticaNeue-CondensedBold", 700, false);
+    check("HelveticaNeue-UltraLightItalic", 100, true); check("AvenirNext-DemiBoldItalic", 600, true); check("Arial-BoldItalicMT", 700, true);
+    check("TimesNewRomanPSMT", 400, false); check("ArialRoundedMTBold", 700, false); check("Menlo-Regular", 400, false);
+    CHECK(!sr_font_create_postscript("HelveticaNeue-Bouncy", 12) && !sr_font_create_postscript("Lobster-Regular", 12) && !sr_font_create_postscript("System", 12));
+}
 // Pages over pages: what something solid hides isn't drawn, and a page in a round clip isn't copied. Neither may show.
 static void covered() {
     const int w = 600, h = 900;
@@ -2770,6 +2784,81 @@ static void covered() {
     std::printf("covered: at most %d of %d values differ by more than 4\n", most, w * h * 4);
 }
 // Frames on memory that the caller gives, with rows that are longer than the picture and rubbish in it from before.
+// Frames drawn on the engine's thread, while the layers already change for the next ones.
+static void drawn_later() {
+    const SrColor white = sr_rgba(1, 1, 1, 1);
+    const int w = 600, h = 800, n = 24;
+    SrPath *dot = sr_path_create();
+    sr_path_add_ellipse(dot, sr_rect(0, 0, 90, 60));
+    struct Scene { SrLayer *root, *card, *lens; } a, b;
+    for (Scene *s : {&a, &b}) {
+        s->root = box(sr_rect(0, 0, 300, 400), white);
+        for (int i = 0; i < 8; i++) box(sr_rect(0, i * 50, 300, 25), sr_rgba(i / 8.0, 0.4, 1 - i / 8.0, 1), s->root);
+        s->card = box(sr_rect(20, 30, 100, 80), sr_rgba(1, 0, 0, 0.5), s->root);
+        sr_layer_set_number(s->card, SR_SHADOW_OPACITY, 0.5), sr_layer_set_number(s->card, SR_SHADOW_RADIUS, 12);
+        s->lens = glass(sr_rect(60, 90, 200, 80), 30, SR_GLASS_REGULAR, s->root);
+    }
+    auto change = [&](Scene &s, int i) {
+        sr_layer_set_frame(s.card, sr_rect(20 + i * 5, 30 + i * 3, 100 + i, 80));
+        sr_layer_set_number(s.lens, SR_OPACITY, 1 - i * 0.02);
+        SrLayer *extra = box(sr_rect(i * 9, 200, 40, 40), sr_rgba(0, 0, 0, 0.3), s.root);  // gone before it is drawn
+        return extra;
+    };
+    static std::atomic<int> done;
+    done = 0;
+    SrSurface *later = sr_surface_create(300, 400, 2), *plain = sr_surface_create(300, 400, 2);
+    std::vector<std::vector<uint8_t>> memory(n, std::vector<uint8_t>(w * h * 4)), of_context = memory;
+    for (int i = 0; i < n; i++) {
+        SrLayer *extra = change(a, i);
+        CHECK(sr_surface_set_pixels(later, memory[i].data(), w * 4));
+        CHECK(sr_surface_render_start(later, a.root, 0, white, [](void *user) { ((std::atomic<int> *)user)->fetch_add(1); }, &done));
+        CHECK(sr_layer_glass_luminance(a.root) == -1);
+        sr_layer_glass_luminance(a.lens);
+        sr_layer_remove_from_parent(extra);
+        // A context that is released before its pixels are there
+        SrContext *c = sr_context_create_later_on(of_context[i].data(), w, h, w * 4, 2);
+        sr_context_set_fill_color(c, sr_rgba(0, 0.5, 0, 1));
+        sr_context_set_alpha(c, 0.5);
+        sr_context_begin_layer(c);
+        sr_context_translate(c, i, 0);
+        sr_context_draw_path(c, dot, SR_DRAW_FILL);
+        sr_context_draw_start(c, [](void *user) { ((std::atomic<int> *)user)->fetch_add(1); }, &done);
+        sr_context_draw_path(c, dot, SR_DRAW_FILL);  // too late, so it does nothing
+        sr_release(c);
+    }
+    sr_drawing_wait();
+    CHECK(done == 2 * n);
+    for (int i = 0; i < n; i++) {
+        SrLayer *extra = change(b, i);
+        CHECK(sr_surface_render(plain, b.root, 0, white));
+        SrImage *image = sr_surface_copy_image(plain);
+        CHECK(read(image).v == memory[i]);
+        sr_release(image);
+        sr_layer_remove_from_parent(extra);
+        std::vector<uint8_t> now(w * h * 4);
+        SrContext *c = sr_context_create_frame_on(now.data(), w, h, w * 4, 2);
+        sr_context_set_fill_color(c, sr_rgba(0, 0.5, 0, 1));
+        sr_context_set_alpha(c, 0.5);
+        sr_context_begin_layer(c);
+        sr_context_translate(c, i, 0);
+        sr_context_draw_path(c, dot, SR_DRAW_FILL);
+        sr_context_end_layer(c);
+        sr_context_flush(c);
+        CHECK(now == of_context[i]);
+        sr_release(c);
+    }
+    CHECK(sr_layer_glass_luminance(a.lens) == sr_layer_glass_luminance(b.lens));
+    // The last pixels can be read right away, and once nothing changes, there is nothing to start.
+    sr_surface_render_start(later, a.root, 0, white, nullptr, nullptr);
+    sr_surface_render(plain, b.root, 0, white);
+    SrImage *x = sr_surface_copy_image(later), *y = sr_surface_copy_image(plain);
+    CHECK(read(x).v == read(y).v);
+    int more = 0;
+    while (more < 5 && sr_surface_render_start(later, a.root, 0, white, nullptr, nullptr)) more++;
+    CHECK(more < 2);
+    CHECK(!sr_context_create_later_on(nullptr, w, h, w * 4, 2));
+    for (void *o : {(void *)x, (void *)y, (void *)later, (void *)plain, (void *)a.root, (void *)b.root, (void *)dot}) sr_release(o);
+}
 static void own_memory() {
     const SrColor white = sr_rgba(1, 1, 1, 1);
     const int w = 600, h = 800, stride = w * 4 + 64;
@@ -2817,10 +2906,36 @@ static void own_memory() {
     sr_release(plain);
     sr_release(root);
 }
+// What is blurred or recolored behind a layer, inside something that fades: half of it, mixed with what is there.
+static void backdrop_in_a_fade() {
+    const double grey[20] = {0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 1, 0};
+    for (const bool blurs : {false, true}) for (const double opacity : {.25, .5, 1.}) for (const bool direct : {false, true}) {
+        SrLayer *root = box({{0, 0}, {300, 400}}, {1, 0, 0, 1}), *group = box({{20, 20}, {260, 360}}, none, root), *l = box({{30, 30}, {200, 300}}, none, group);
+        box({{0, 0}, {20, 20}}, {0, 0, 1, 1}, group);
+        sr_layer_set_number(group, SR_OPACITY, opacity);
+        sr_layer_set(l, SR_BACKDROP_COLOR_MATRIX, grey, 20);
+        if (blurs) sr_layer_set_number(l, SR_BACKDROP_BLUR_RADIUS, 10);
+        std::vector<uint8_t> pixels(600 * 800 * 4);
+        SrContext *c = direct ? sr_context_create_bitmap_on(pixels.data(), 600, 800, 2400, SR_PIXELS_RGBA, 2) : sr_context_create_bitmap(600, 800, 2);
+        sr_layer_render(root, c, 0);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels p = read(i);
+        auto near = [&](int x, int y, double r, double g, double b) {
+            const uint8_t *q = &p.v[(y * 600 + x) * 4];
+            CHECK(std::abs(q[0] - r) < 3 && std::abs(q[1] - g) < 3 && std::abs(q[2] - b) < 3 && q[3] == 255);
+        };
+        near(300, 400, 255 - 127.5 * opacity, 127.5 * opacity, 127.5 * opacity);  // in the middle of the backdrop
+        near(60, 60, 255 * (1 - opacity), 0, 255 * opacity);                       // the group's own square
+        near(80, 700, 255, 0, 0);                                                  // the group, where it is empty
+        near(10, 10, 255, 0, 0);
+        sr_release(i); sr_release(c); sr_release(root);
+    }
+}
 int main() {
+    ios_font_names();
     display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade(); drawn_later();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

@@ -1,3 +1,6 @@
+#if canImport(Accessibility)
+@_exported import Accessibility
+#endif
 // Not all of Combine: Apple's sample app Food Truck has a type called `Subscription` of its own, which is only clear in files that
 // import SwiftUI if Combine's isn't there. Which names Apple's SwiftUI brings along is a guess, on the generous side.
 @_exported import class Combine.AnyCancellable

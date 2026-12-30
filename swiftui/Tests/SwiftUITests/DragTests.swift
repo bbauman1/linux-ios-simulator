@@ -40,6 +40,46 @@ import UniformTypeIdentifiers
         drag(host, middle(host, "Ann"), CGPoint(x: end.x, y: end.y + 12))
         #expect(host.labels.filter { $0.count == 3 } == ["Bob", "Cid", "Ann"] && inserted == 0)
     }
+    private struct Token: Identifiable { let id: Int; var name: String }
+    private struct Moving: View {
+        @State var up = [Token(id: 1, name: "Ann"), Token(id: 2, name: "Bob"), Token(id: 3, name: "Cid")]
+        @State var down = [Token(id: 4, name: "Dee")]
+        let log: Log
+        var isEnabled = true
+        var body: some View {
+            VStack {
+                HStack { ForEach(up) { token in Button(token.name) { log.events.append("tapped") }.frame(width: 60, height: 50) }.reorderable(collectionID: "up") }
+                HStack { ForEach(down) { Text($0.name).frame(width: 60, height: 50) }.reorderable(collectionID: "down") }
+            }
+            .reorderContainer(for: Token.self, in: String.self, isEnabled: isEnabled) { change in
+                log.events.append("\(change.sources) \(change.destination.collectionID) \(change.destination.position)")
+                let moved = up.filter { change.sources.contains($0.id) }
+                up.removeAll { change.sources.contains($0.id) }
+                func insert(_ list: inout [Token]) {
+                    if case .before(let id) = change.destination.position, let i = list.firstIndex(where: { $0.id == id }) { list.insert(contentsOf: moved, at: i) } else { list += moved }
+                }
+                if change.destination.collectionID == "up" { insert(&up) } else { insert(&down) }
+            }
+        }
+    }
+    @Test func itemsMoveInAndBetweenCollections() {
+        let log = Log(), host = phone(Moving(log: log))
+        func names() -> [String] { host.labels.filter { $0.count == 3 } }
+        drag(host, middle(host, "Ann"), middle(host, "Bob"))
+        #expect(log.events == ["[1] up before(3)"] && names() == ["Bob", "Ann", "Cid", "Dee"])
+        drag(host, middle(host, "Bob"), middle(host, "Cid"))
+        #expect(log.events.last == "[2] up end" && names() == ["Ann", "Cid", "Bob", "Dee"])
+        drag(host, middle(host, "Bob"), middle(host, "Ann"))
+        #expect(log.events.last == "[2] up before(1)" && names() == ["Bob", "Ann", "Cid", "Dee"])
+        drag(host, middle(host, "Ann"), middle(host, "Dee"))
+        #expect(log.events.last == "[1] down before(4)" && names() == ["Bob", "Cid", "Ann", "Dee"])
+        // Buttons still work, and a container that is off moves nothing.
+        host.tap(at: middle(host, "Bob"))
+        #expect(log.events.last == "tapped" && log.events.count == 5)
+        let off = phone(Moving(log: log, isEnabled: false))
+        drag(off, middle(off, "Ann"), middle(off, "Bob"))
+        #expect(log.events.count == 5)
+    }
     private final class Log { var events: [String] = [] }
     private struct Delegate: DropDelegate {
         let log: Log

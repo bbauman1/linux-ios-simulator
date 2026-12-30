@@ -18,6 +18,8 @@ struct Function { var name: String; var selector: String; var labels: [String]; 
 struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [String] = []; var condition = ""
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
     var extended: [String] = [], replaced: Set<String> = []
+    /// Methods with @objc in extensions, which Objective-C's subclasses can override.
+    var added: Set<String> = []
     /// For a class: what it says it inherits from first, and where its body starts.
     var parent = "", body = 0, parentRange = 0..<0, hasInit = false
     /// In a generic type, a private class with no actions stays private and gets no table: its members may need other private types.
@@ -37,7 +39,7 @@ let original = "_simBase_"
 
 let removed: Set<String> = ["objc", "objcMembers", "nonobjc", "IBAction", "IBOutlet", "IBInspectable", "IBDesignable", "IBSegueAction", "GKInspectable"]
 
-let uikitNames: Set<String> = ["NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow",
+let uikitNames: Set<String> = ["colorLiteral", "imageLiteral", "NSParagraphStyle", "NSMutableParagraphStyle", "NSTextAttachment", "NSUnderlineStyle", "NSLayoutConstraint", "NSTextAlignment", "NSLineBreakMode", "NSShadow",
   "keyboardType", "textContentType"]  // modifiers with types of UIKit
 
 func capitalized(_ s: String) -> String { s.prefix(1).uppercased() + s.dropFirst() }
@@ -203,6 +205,7 @@ final class Collector: SyntaxVisitor {
         if isOverride(n.modifiers), extensionAround(n) == nil { types[key]!.replaced.insert(swiftName(base, l)) }
         if isObjC(n.attributes), argument(of: n.attributes, "nonobjc") == nil, argument(of: n.attributes, "NSManaged") == nil, n.signature.effectSpecifiers?.asyncSpecifier == nil, n.genericParameterClause == nil,
            !n.signature.parameterClause.parameters.contains(where: { $0.type.trimmedDescription.hasPrefix("inout") || $0.type.trimmedDescription.contains("->") }) {
+            if extensionAround(n) != nil, !isOverride(n.modifiers) { types[key]!.added.insert(swiftName(base, l)) }
             let given = argument(of: n.attributes, "objc") ?? ""
             let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
             types[key]!.actions.append(Function(name: base, selector: given.isEmpty ? objcName(base, l) : given, labels: l, returnsValue: r != "Void" && r != "()",
@@ -271,11 +274,25 @@ final class Rewriter: SyntaxVisitor {
         return .visitChildren
     }
     override func visitPost(_ n: ClassDeclSyntax) { path.removeLast() }
-    /// An @objc method that the app adds to one of UIKit's classes, and that some of the app's own classes override: these classes.
-    /// Swift can't override it, so it asks for them itself.
+    /// The app's classes that a class inherits from, from the nearest on.
+    private func ancestors(_ name: String) -> [String] {
+        var out: [String] = [], at = name
+        while let parent = module[at]?.parent, !parent.isEmpty {
+            let base = String(parent.prefix { $0 != "<" })
+            guard let key = module[base]?.isClass == true ? base : module.keys.sorted().first(where: { $0.hasSuffix("." + base) && module[$0]!.isClass }), key != name, !out.contains(key) else { break }
+            out.append(key); at = key
+        }
+        return out
+    }
+    /// An @objc method that the app adds in an extension of a class, UIKit's or its own, and that some of the app's own classes override: these classes,
+    /// the ones furthest down first. Swift can't override it, so it asks for them itself.
     private func overriders(_ name: String) -> [String] {
-        guard module.contains(where: { isFramework($0.key) && $0.value.actions.contains { !$0.isStatic && swiftName($0.name, $0.labels) == name } }) else { return [] }
-        return module.filter { $0.value.isClass && !$0.value.isGeneric && $0.value.replaced.contains(name) }.map(\.key).sorted()
+        let owners = module.filter { $0.value.added.contains(name) }.map(\.key)
+        guard !owners.isEmpty else { return [] }
+        let ofUIKit = owners.contains(where: isFramework)
+        return module.filter { $0.value.isClass && !$0.value.isGeneric && $0.value.replaced.contains(name) }
+            .map { ($0.key, ancestors($0.key)) }.filter { c in ofUIKit || c.1.contains(where: owners.contains) }
+            .sorted { ($0.1.count, $0.0) > ($1.1.count, $1.0) }.map(\.0)
     }
     private func share(_ n: FunctionDeclSyntax) {
         guard !path.isEmpty, n.genericParameterClause == nil else { return }
@@ -285,16 +302,16 @@ final class Rewriter: SyntaxVisitor {
         if extensionAround(n) == nil, isOverride(n.modifiers), classes.contains(here) {
             for m in n.modifiers where m.name.text == "override" { blank(m) }
             edits.append((range(n.name), overridden(path, base)))
-            supers.append((n.id, base))
-        } else if extensionAround(n) != nil, isFramework(here), !isOverride(n.modifiers) {
+            supers.append((n.id, base, ancestors(here).first(where: classes.contains).map { overridden([$0], base) } ?? original + base))
+        } else if extensionAround(n) != nil, isFramework(here) || module[here]?.added.contains(name) == true, !isOverride(n.modifiers) {
             let arguments = n.signature.parameterClause.parameters.map { p in (p.firstName.text == "_" ? "" : p.firstName.text + ": ") + (p.secondName ?? p.firstName).text }.joined(separator: ", ")
             let start = n.positionAfterSkippingLeadingTrivia.utf8Offset, words = n.modifiers.map(\.trimmedDescription).filter { $0 != "dynamic" }.joined(separator: " ")
-            let asks = classes.reversed().map { "if let o = self as? \($0) { return o.\(overridden([$0], base))(\(arguments)) }; " }.joined()
+            let asks = classes.filter { isFramework(here) || ancestors($0).contains(here) }.map { "if let o = self as? \($0) { return o.\(overridden([$0], base))(\(arguments)) }; " }.joined()
             edits.append((start..<start, "\(words) func \(n.name.trimmedDescription)\(n.signature.trimmedDescription.replacingOccurrences(of: "\n", with: " ")) { \(asks)return \(original)\(base)(\(arguments)) }; "))
             edits.append((range(n.name), original + base))
         }
     }
-    private var supers: [(SyntaxIdentifier, String)] = []
+    private var supers: [(SyntaxIdentifier, String, String)] = []
     override func visitPost(_ n: FunctionDeclSyntax) { if supers.last?.0 == n.id { supers.removeLast() } }
     /// An override in an extension gets another name. The class overrides the member and calls it.
     private func rename(_ name: TokenSyntax, _ modifiers: DeclModifierListSyntax, _ n: some SyntaxProtocol) {
@@ -358,9 +375,11 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: OptionalBindingConditionSyntax) -> SyntaxVisitorContinueKind { note(n.pattern, n.typeAnnotation, n.initializer); return .visitChildren }
     override func visit(_ n: MemberAccessExprSyntax) -> SyntaxVisitorContinueKind {
+        // This mode of the run loop is UIKit's, and apps use it with SwiftUI alone
+        if n.declName.baseName.text == "tracking", n.base?.trimmedDescription == "RunLoop.Mode" || n.parent?.as(LabeledExprSyntax.self)?.label?.text == "in" { usesUIKitNames = true }
         guard let base = n.base else { return .visitChildren }
         let name = n.declName.baseName.text, text = base.trimmedDescription
-        if text == "super", supers.last?.1 == name { edits.append((range(n.declName.baseName), original + name)) }
+        if text == "super", let s = supers.last, s.1 == name { edits.append((range(n.declName.baseName), s.2)) }
         if ["doubleValue", "floatValue", "intValue", "boolValue"].contains(name) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
             if objects.contains(object) { edits.append((range(base), "_simNumber(\(object))?")) }
@@ -625,7 +644,7 @@ for (f, text, tree, c) in try spread(files, { f in
     for (name, t) in c.types {
         var m = all[name] ?? TypeInfo()
         m.isClass = m.isClass || t.isClass; m.isGeneric = m.isGeneric || t.isGeneric; m.isPrivate = m.isPrivate || t.isPrivate; m.inherits = m.inherits || t.inherits
-        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
+        m.names.formUnion(t.names); m.hasInit = m.hasInit || t.hasInit; m.actions += t.actions; m.outlets += t.outlets; m.overrides += t.overrides; m.added.formUnion(t.added); m.replaced.formUnion(t.replaced); if t.isClass { m.parent = t.parent }; m.extended += t.extended; m.replaced.formUnion(t.replaced)
         all[name] = m
     }
 }

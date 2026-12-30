@@ -61,6 +61,25 @@ public struct ToolbarItemAxisBehavior: Hashable, Sendable {
 extension ToolbarContent {
     /// The bars of a phone are all horizontal, so every item can appear in them.
     nonisolated public func axisBehavior(_ behavior: ToolbarItemAxisBehavior) -> some ToolbarContent { self }
+    /// Which items stay when a bar gets too narrow. All of them stay here.
+    nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some ToolbarContent { self }
+}
+extension CustomizableToolbarContent {
+    nonisolated public func axisBehavior(_ behavior: ToolbarItemAxisBehavior) -> some CustomizableToolbarContent { self }
+    nonisolated public func visibilityPriority(_ priority: ToolbarItemVisibilityPriority) -> some CustomizableToolbarContent { self }
+}
+public struct ToolbarItemVisibilityPriority: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), low = Self(name: "low"), high = Self(name: "high")
+}
+/// Actions behind the button with three dots, at the end of the bar.
+public struct ToolbarOverflowMenu<Content: View>: ToolbarContent, CustomizableToolbarContent {
+    public typealias Body = Never
+    let content: Content
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    public var _entries: _ToolbarEntries {
+        ToolbarItem(placement: .topBarTrailing) { Menu { content } label: { Label("More", systemImage: "ellipsis").labelStyle(.iconOnly) } }._entries
+    }
 }
 /// Whether a device with a bar on its side uses it. No device here has one.
 public struct ToolbarVerticalBehavior: Hashable, Sendable {

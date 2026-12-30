@@ -200,11 +200,14 @@ extension Stepper where Label == Text {
 
 public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
     let value: Double?, label: Label, currentValueLabel: CurrentValueLabel
-    var progress: Progress?
+    var progress: Progress?, timer: (range: ClosedRange<Date>, countsDown: Bool)?
     @Environment(\.progressViewStyle) private var style
     init(value: Double?, total: Double, label: Label, currentValueLabel: CurrentValueLabel) { (self.value, self.label, self.currentValueLabel) = (value.map { min(max($0 / total, 0), 1) }, label, currentValueLabel) }
     public init<V: BinaryFloatingPoint>(value: V?, total: V = 1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) { self.init(value: value.map { Double($0) }, total: Double(total), label: label(), currentValueLabel: currentValueLabel()) }
     public var body: some View {
+        if let timer { TimedProgress(range: timer.range, countsDown: timer.countsDown) { shown($0) } } else { shown(value) }
+    }
+    @ViewBuilder private func shown(_ value: Double?) -> some View {
         let configuration = ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
                                                            currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : StyleContent(view: AnyView(currentValueLabel)))
         if let progress { FollowedProgress(progress: progress) } else if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
@@ -235,6 +238,34 @@ struct ProgressBody: View {
                 configuration.label
             }
         }
+    }
+}
+/// The progress through a range of time.
+struct TimedProgress<Content: View>: View {
+    let range: ClosedRange<Date>, countsDown: Bool, content: (Double) -> Content
+    var body: some View {
+        TimelineView(.periodic(from: range.lowerBound, by: 0.25)) { context in
+            let whole = range.upperBound.timeIntervalSince(range.lowerBound), done = whole > 0 ? min(max(context.date.timeIntervalSince(range.lowerBound) / whole, 0), 1) : 1
+            content(countsDown ? 1 - done : done)
+        }
+    }
+}
+extension ProgressView where Label == EmptyView, CurrentValueLabel == EmptyView {
+    public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true) {
+        self.init(value: 0, total: 1, label: EmptyView(), currentValueLabel: EmptyView())
+        timer = (timerInterval, countsDown)
+    }
+}
+extension ProgressView where CurrentValueLabel == EmptyView {
+    public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true, @ViewBuilder label: () -> Label) {
+        self.init(value: 0, total: 1, label: label(), currentValueLabel: EmptyView())
+        timer = (timerInterval, countsDown)
+    }
+}
+extension ProgressView {
+    public init(timerInterval: ClosedRange<Date>, countsDown: Bool = true, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) {
+        self.init(value: 0, total: 1, label: label(), currentValueLabel: currentValueLabel())
+        timer = (timerInterval, countsDown)
     }
 }
 extension ProgressView where CurrentValueLabel == EmptyView {
@@ -287,6 +318,10 @@ public enum _TextFieldStyleKind: Sendable { case automatic, plain, roundedBorder
 struct TextInputField: View, PrimitiveView {
     typealias Body = Never
     let prompt: Text, text: Binding<String>, isSecure: Bool, isMultiline: Bool
+    /// How the text looks, for editors of attributed text.
+    var styled: AttributedString?
+    /// An editor takes taps in all of its height.
+    var minHeight: CGFloat?
     func makeNode(_ context: NodeContext) -> Node { TextInputNode(context) }
 }
 struct TextFieldBody: View {
@@ -363,8 +398,8 @@ final class TextInputNode: EvaluatingNode {
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
-        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView(Text(verbatim: shown).environment(\.avoidsOrphans, false))
-        child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, alignment: .leading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
+        let content = string.isEmpty ? AnyView(field.prompt.foregroundStyle(env.placeholderStyle ?? .primary).glassBlend(isLabel: true, isEnabled: env.placeholderStyle == nil)) : AnyView((field.styled.map { Text(shown == string ? $0 : $0 + AttributedString("\u{200B}")) } ?? Text(verbatim: shown)).environment(\.avoidsOrphans, false))
+        child = reconcile(child, field.isMultiline ? AnyView(content.frame(maxWidth: .infinity, minHeight: field.minHeight, alignment: .topLeading)) : AnyView(content.lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)), env)
         if let wantsFocus {
             host.scheduleAfterLayout { [weak self] in
                 guard let self, isMounted, env.focusBinding?.wrappedValue == wantsFocus else { return }
@@ -440,11 +475,15 @@ extension TextField {
 public struct TextEditor: View {
     @Binding var text: String
     @Environment(\.hidesScrollBackground) private var isBare
-    var selection: Binding<TextSelection?>?
+    var selection: Binding<TextSelection?>?, styled: AttributedString?
     public init(text: Binding<String>) { _text = text }
+    public init(text: Binding<AttributedString>, selection: Binding<AttributedTextSelection>? = nil) {
+        let memory = StyledEditing(text: text, selection: selection)
+        (_text, self.selection, styled) = (memory.string, memory.range, text.wrappedValue)
+    }
     public init(text: Binding<String>, selection: Binding<TextSelection?>) { _text = text; self.selection = selection }
     public var body: some View {
-        ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: false, isMultiline: true).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) }
+        GeometryReader { proxy in ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: false, isMultiline: true, styled: styled, minHeight: max(0, proxy.size.height - 16)).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) } }
             .background(isBare ? Color.clear : Color.systemBackground)
             .environment(\.fieldSelection, selection)
     }

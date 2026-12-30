@@ -139,7 +139,7 @@ CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFo
   CGColorRef _background, _border, _shadow;
   CGPathRef _shadowPath;
   CALayerContentsGravity _gravity;
-  BOOL _needsLayout, _needsDisplay, _shown, _trilinear;
+  BOOL _needsLayout, _isLayingOut, _needsDisplay, _shown, _trilinear;
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
 }
@@ -413,7 +413,8 @@ static NSArray<NSString *> *Gravities(void) {  // in SrGravity's order
   keep->_superlayer = self;
   sr_layer_insert(_sr, keep->_sr, (int32_t)i);
   [_simFilterSources hideIn:self];
-  [self setNeedsLayout];
+  // A layout that adds new layers each time would otherwise go on and on.
+  if (!_isLayingOut) [self setNeedsLayout];
 }
 - (void)addSublayer:(CALayer *)l { [self simInsert:l at:_subs.count]; }
 - (void)insertSublayer:(CALayer *)l atIndex:(unsigned)i {
@@ -545,7 +546,7 @@ NSUInteger SIMLayoutStamp;
 }
 - (void)simLayoutTree {
   // A layout pass may dirty its own layer again; bound that so a bug can't hang.
-  for (int i = 0; _needsLayout && i < 100; i++) { _needsLayout = NO; [self layoutSublayers]; }
+  for (int i = 0; _needsLayout && i < 100; i++) { _needsLayout = NO; _isLayingOut = YES; [self layoutSublayers]; _isLayingOut = NO; }
   for (CALayer *l in [_subs copy]) [l simLayoutTree];
   [_mask simLayoutTree];  // outside the tree, but laid out and drawn with it
 }

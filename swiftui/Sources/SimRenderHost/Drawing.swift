@@ -47,6 +47,16 @@ import Foundation
         over?(context)
         return sr_context_copy_image(context)!
     }
+    /// The same on memory of the caller, red, green, blue and alpha in each row without gaps.
+    func draw(_ root: RenderNode, into pixels: UnsafeMutableRawPointer, width: Int, height: Int, size: CGSize, scale: CGFloat, background: SrColor, over: (OpaquePointer) -> Void) {
+        guard let context = sr_context_create_frame_on(pixels, Int32(width), Int32(height), Int64(width) * 4, Double(scale)) else { return }
+        defer { sr_release(UnsafeMutableRawPointer(context)) }
+        sr_context_set_fill_color(context, background)
+        sr_context_fill_rect(context, SrRect(CGRect(origin: .zero, size: size)))
+        draw(root, in: context)
+        over(context)
+        sr_context_flush(context)
+    }
     /// Draws one whole frame.
     func draw(_ root: RenderNode, in context: OpaquePointer) {
         draw(root, context)

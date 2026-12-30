@@ -68,6 +68,7 @@ public protocol DynamicOptionsProvider: Sendable {
   func defaultResult() async -> DefaultValue?
 }
 extension DynamicOptionsProvider where DefaultValue == Never { public func defaultResult() async -> Never? { nil } }
+extension EntityQuery { public typealias Dependency = AppDependency }
 public protocol EntityQuery: DynamicOptionsProvider {
   associatedtype Entity: AppEntity
   associatedtype Suggestions = [Entity]

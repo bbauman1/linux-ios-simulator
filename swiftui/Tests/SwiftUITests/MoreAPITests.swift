@@ -95,6 +95,25 @@ import Testing
             }
         }
     }
+    private enum Page { case home, news, more }
+    /// The values have no type of their own; the selection gives it to them, also through `badge` and conditions.
+    private struct TypedTabs: View {
+        @State var page = Page.news
+        let hasMore: Bool
+        var body: some View {
+            TabView(selection: $page) {
+                Tab("Home", systemImage: "house", value: .home) { Text("Home page") }
+                Tab("News", systemImage: "newspaper", value: .news) { Text("News page") }.badge(page != .home ? Text("7") : nil)
+                if hasMore { Tab("More", systemImage: "star", value: .more) { Text("More page") }.badge(0) }
+                Text("Old page").tabItem { Text("Old") }.tag(Page.more)
+            }
+            .toolbarMinimizationBehavior(.never, for: .navigationBar)
+        }
+    }
+    @Test func tabValuesTakeTheirTypeFromTheSelection() {
+        #expect(phone(TypedTabs(hasMore: true)).labels.contains("News page"))
+        #expect(phone(TypedTabs(hasMore: false)).labels.contains("Old"))
+    }
     @Test func tabsWithDefaultLabels() {
         let host = phone(Tabs())
         #expect(host.labels.contains("First"))
