@@ -70,7 +70,7 @@ mkdir -p "$objects/simd"; sed 's/Double/Float/g; s/double/float/g; s/simd_quatd/
 swift_module simd Sources/simd:"$objects/simd" -swift-version 6 &
 swift_module DeviceCheck Sources/DeviceCheck -swift-version 6 &
 swift_module AudioToolbox Sources/AudioToolbox -swift-version 6 &
-for name in GameplayKit WidgetKit Symbols Accelerate _Testing_UIKit CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
+for name in GameplayKit WidgetKit Symbols Accelerate _Testing_UIKit _Testing_CoreImage CoreHaptics CoreLocation; do swift_module "$name" Sources/"$name" -swift-version 5 & done
 (for name in Contacts PassKit; do swift_module "$name" Sources/"$name" -swift-version 5; done) &
 for name in StoreKit UserNotifications BackgroundTasks LocalAuthentication; do swift_module "$name" Sources/"$name" -swift-version 6 & done
 swift_module CoreServices Sources/CoreServices -swift-version 6 &

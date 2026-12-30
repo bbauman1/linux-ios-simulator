@@ -96,7 +96,7 @@ extension CGContext {
         let exif: [UInt8] = [0xff, 0xe1, 0, 34, 0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 1, 0x12, 0, 3, 0, 0, 0, 1, 0, 6, 0, 0, 0, 0, 0, 0]
         jpeg.insert(contentsOf: exif, at: 2)
         let source = CGImageSourceCreateWithData(jpeg as CFData, nil)!
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: 20]
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: true, kCGImageSourceThumbnailMaxPixelSize: CGFloat(20)]
         same((CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as NSDictionary?)?[kCGImagePropertyOrientation] as? UInt32, 6, "orientation")
         let thumbnail = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)!
         same([thumbnail.width, thumbnail.height], [10, 20], "turned and scaled")
@@ -121,6 +121,20 @@ extension CGContext {
         CGImageSourceUpdateData(loading, film.subdata(with: NSRange(location: 0, length: film.length - 20)) as CFData, false); same(CGImageSourceGetStatus(loading), .statusIncomplete, "half")
         CGImageSourceUpdateData(loading, film, true); same(CGImageSourceGetStatus(loading), .statusComplete, "whole"); same(CGImageSourceGetCount(loading), 3, "whole count")
         same(CGImageSourceGetCount(CGImageSourceCreateWithData(Data([1, 2, 3]) as CFData, nil)!), 0, "not an image")
+        same("\(CGSize(width: 1, height: 2.5)) \(CGRect(x: 1, y: 2, width: 3, height: 4))", "(1.0, 2.5) (1.0, 2.0, 3.0, 4.0)", "printed like iOS")
+        // A Windows bitmap, 2 by 2 with 24 bits: the bottom row comes first and each row is padded to 4 bytes.
+        func bytes(_ n: Int, _ size: Int = 4) -> [UInt8] { (0..<size).map { UInt8(truncatingIfNeeded: n >> (8 * $0)) } }
+        let zeros = [UInt8](repeating: 0, count: 24), info = Array([bytes(40), bytes(2), bytes(2), bytes(1, 2), bytes(24, 2), zeros].joined())
+        let rows: [UInt8] = [255, 0, 0, 255, 255, 255, 0, 0, 0, 0, 255, 0, 255, 0, 0, 0]
+        let bitmap = CGImageSourceCreateWithData(Data([[0x42, 0x4d], bytes(70), bytes(0), bytes(54), info, rows].joined()) as CFData, nil)!
+        same(CGImageSourceGetType(bitmap) as String?, "com.microsoft.bmp", "bitmap type")
+        let four = context(2, 2); four.draw(CGImageSourceCreateImageAtIndex(bitmap, 0, nil)!, in: CGRect(x: 0, y: 0, width: 2, height: 2))
+        same([four.pixel(0, 0), four.pixel(1, 0), four.pixel(0, 1), four.pixel(1, 1)], [[255, 0, 0, 255], [0, 255, 0, 255], [0, 0, 255, 255], [255, 255, 255, 255]], "bitmap pixels")
+        // The same as an icon, whose second picture hides the top left pixel
+        let part = Array([bytes(40), bytes(2), bytes(4), bytes(1, 2), bytes(24, 2), zeros, rows, [0, 0, 0, 0, 0x80, 0, 0, 0]].joined())
+        let icon = CGImageSourceCreateWithData(Data([[0, 0, 1, 0, 1, 0, 2, 2, 0, 0, 1, 0, 24, 0], bytes(part.count), bytes(22), part].joined()) as CFData, nil)!
+        let small = context(2, 2); small.draw(CGImageSourceCreateImageAtIndex(icon, 0, nil)!, in: CGRect(x: 0, y: 0, width: 2, height: 2))
+        same([small.pixel(0, 0), small.pixel(1, 0)], [[0, 0, 0, 0], [0, 255, 0, 255]], "icon with a mask")
         finish("CoreGraphics, ImageIO")
     }
 }
