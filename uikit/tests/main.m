@@ -4485,6 +4485,14 @@ static void TestTextInput(void) {
   NEAR(at.frame.size.width, 20, 0.01);
   UINavigationController *n = [[UINavigationController alloc] initWithNavigationBarClass:nil toolbarClass:[UIToolbar class]];
   CHECK(n.navigationBar != nil && n.toolbar != nil);
+  // the older pictures of a toolbar: an empty one shows nothing
+  UIToolbar *bar = [[UIToolbar alloc] initWithFrame:CGRectMake(0, 0, 100, 44)];
+  UIView *line = bar.subviews.firstObject.subviews.lastObject;
+  CHECK(line.alpha > 0);
+  [bar setBackgroundImage:[UIImage new] forToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault];
+  [bar setShadowImage:[UIImage new] forToolbarPosition:UIBarPositionAny];
+  CHECK(line.alpha == 0);
+  CHECK([bar backgroundImageForToolbarPosition:UIBarPositionAny barMetrics:UIBarMetricsDefault] && [bar shadowImageForToolbarPosition:UIBarPositionAny]);
 }
 static void TestMoreNames(NSString *root) {
   UIView *r = FreshRoot();
