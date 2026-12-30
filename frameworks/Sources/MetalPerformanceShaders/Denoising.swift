@@ -9,6 +9,9 @@ import Metal
 public enum MPSTemporalWeighting: UInt, Sendable { case average = 0, exponentialMovingAverage }
 
 private let light = SIMD4<Float>(0.212_671, 0.715_160, 0.072_169, 0)
+/// With one channel, the variance sits next to it, in green.
+private func opened(_ p: Pixels, _ channels: Int) -> Pixels { guard channels == 1 else { return p }; var p = p; for i in p.data.indices { let c = p.data[i]; p.data[i] = .init(c.x, 0, 0, c.y) }; return p }
+private func closed(_ c: SIMD4<Float>, _ channels: Int) -> SIMD4<Float> { channels == 1 ? .init(c.x, c.w, 0, 0) : c }
 private func brightness(_ c: SIMD4<Float>, _ channels: Int) -> Float { channels == 1 ? c.x : (c * light).sum() }
 extension Pixels {
   /// Between four pixels, where those at the edge go on outside
@@ -73,15 +76,16 @@ open class MPSSVGF: MPSKernel {
     nonisolated(unsafe) var sets = [(s, p, d, pm, dm)]; if let s2, let p2, let d2, let pm2, let dm2 { sets.append((s2, p2, d2, pm2, dm2)) }; nonisolated(unsafe) let all = sets, pc = pc, dc = dc, m = m, n = n, pn = pn
     _simRun(b) {
       let motion = m.map { Pixels($0) }, surface = n.map { Pixels($0) }, before = pn.map { Pixels($0) }, counts = Pixels(pc)
-      /// Where a pixel was, and which of the pixels there show the same surface
+      /// What another picture has where a pixel was, from those of the four pixels there that show the same surface. Without motion everything is still where it was.
       @Sendable func look(_ t: Pixels, _ x: Int, _ y: Int) -> SIMD4<Float>? {
-        let v = motion?.at(x, y, .clamp) ?? .zero, here = surface?.at(x, y, .clamp)
+        guard let v = motion?.at(x, y, .clamp) else { return t.at(x, y, .clamp) }; let here = surface?.at(x, y, .clamp)
         return t.mixed(Float(x) - v.x * Float(t.width), Float(y) - v.y * Float(t.height)) { i, j in guard let here, let there = before?.data[j * before!.width + i] else { return true }; return abs(here.x - there.x) <= limit * max(1, abs(here.x)) && here.y * there.y + here.z * there.z + here.w * there.w > 0.9 || here == there }?.0
       }
-      let long = Pixels(dc.width, dc.height) { x, y in .init(repeating: look(counts, x, y).map { ($0.x + 1).rounded() } ?? 1) }; long.write(dc)
+      // The count is the one of the pixel itself, not of where it was.
+      let long = Pixels(dc.width, dc.height) { x, y in .init(repeating: look(counts, x, y) == nil ? 1 : (counts.at(x, y, .clamp).x + 1).rounded()) }; long.write(dc)
       for (k, (s, p, d, pm, dm)) in all.enumerated() {
         let now = Pixels(s), old = Pixels(p), oldMoments = Pixels(pm)
-        @Sendable func share(_ x: Int, _ y: Int) -> Float { let n = long.at(x, y, .clamp).x; return how == .average ? 1 / n : n <= 1 ? 1 : max(much, 1 / n) }
+        @Sendable func share(_ x: Int, _ y: Int) -> Float { let n = long.at(x, y, .clamp).x; return how == .average ? 1 / n : n <= 1 ? 1 : much }
         @Sendable func moments(_ x: Int, _ y: Int) -> SIMD4<Float> { let l = brightness(now.at(x, y, .clamp), channels[k]), new = SIMD4<Float>(l, l * l, 0, 0); guard let o = look(oldMoments, x, y) else { return new }; let a = share(x, y); return o * (1 - a) + new * a }
         Pixels(dm.width, dm.height) { x, y in moments(x, y) }.write(dm)
         Pixels(d.width, d.height) { x, y in
@@ -95,18 +99,18 @@ open class MPSSVGF: MPSKernel {
     encodeVarianceEstimation(to: b, sourceTexture: s, luminanceMomentsTexture: q, destinationTexture: d, sourceTexture2: nil, luminanceMomentsTexture2: nil, destinationTexture2: nil, frameCount: c, depthNormalTexture: n)
   }
   open func encodeVarianceEstimation(to b: any MTLCommandBuffer, sourceTexture s: any MTLTexture, luminanceMomentsTexture q: any MTLTexture, destinationTexture d: any MTLTexture, sourceTexture2 s2: (any MTLTexture)?, luminanceMomentsTexture2 q2: (any MTLTexture)?, destinationTexture2 d2: (any MTLTexture)?, frameCount c: any MTLTexture, depthNormalTexture n: (any MTLTexture)?) {
-    let least = Float(minimumFramesForVarianceEstimation), r = varianceEstimationRadius, wide = varianceEstimationSigma, alike = alike()
+    let least = Float(minimumFramesForVarianceEstimation), r = varianceEstimationRadius, wide = varianceEstimationSigma, alike = alike(), channels = [channelCount, channelCount2]
     nonisolated(unsafe) var sets = [(s, q, d)]; if let s2, let q2, let d2 { sets.append((s2, q2, d2)) }; nonisolated(unsafe) let all = sets, c = c, n = n
     _simRun(b) {
       let counts = Pixels(c), surface = n.map { Pixels($0) }
-      for (s, q, d) in all {
-        let color = Pixels(s), moments = Pixels(q)
+      for (k, (s, q, d)) in all.enumerated() {
+        let count = channels[k], color = opened(Pixels(s), count), moments = Pixels(q)
         Pixels(d.width, d.height) { x, y in
-          var o = color.at(x, y, .clamp); let long = counts.at(x, y, .clamp).x, own = moments.at(x, y, .clamp); if long >= least { o.w = max(0, own.y - own.x * own.x); return o }
+          var o = color.at(x, y, .clamp); let long = counts.at(x, y, .clamp).x, own = moments.at(x, y, .clamp); if long >= least { o.w = max(0, own.y - own.x * own.x); return closed(o, count) }
           let here = surface?.at(x, y, .clamp); var sum = SIMD4<Float>.zero, w: Float = 0
           for j in -r...r { for i in -r...r { let u = x + i, v = y + j
             let k = exp(-Float(i * i + j * j) / (2 * wide * wide)) * (here.map { alike($0, surface!.at(u, v, .clamp)) } ?? 1); sum += moments.at(u, v, .clamp) * k; w += k } }
-          guard w > 0 else { return o }; let mean = sum / w; o.w = max(0, mean.y - mean.x * mean.x); return o
+          guard w > 0 else { return closed(o, count) }; let mean = sum / w; o.w = max(0, mean.y - mean.x * mean.x); return closed(o, count)
         }.write(d)
       }
     }
@@ -119,14 +123,14 @@ open class MPSSVGF: MPSKernel {
     _simRun(b) {
       let surface = Pixels(n)
       for (k, (s, d)) in all.enumerated() {
-        let color = Pixels(s), count = channels[k]
+        let count = channels[k], color = opened(Pixels(s), count)
         Pixels(d.width, d.height) { x, y in
           let own = color.at(x, y, .clamp), here = surface.at(x, y, .clamp), l = brightness(own, count); var spread: Float = 0, all: Float = 0
           for j in -pre...pre { for i in -pre...pre { let w = exp(-Float(i * i + j * j) / (2 * preWide * preWide)); spread += color.at(x + i, y + j, .clamp).w * w; all += w } }
           let edge = bright * (spread / all).squareRoot() + 1e-6; var sum = own, w: Float = 1, noise = own.w
           for j in -r...r { for i in -r...r where i != 0 || j != 0 { let u = x + i * step, v = y + j * step
             let c = color.at(u, v, .clamp), a = exp(-Float(i * i + j * j) / (2 * wide * wide)) * alike(here, surface.at(u, v, .clamp)) * exp(-abs(brightness(c, count) - l) / edge); sum += c * a; w += a; noise += c.w * a * a } }
-          var o = sum / w; o.w = noise / (w * w); return o
+          var o = sum / w; o.w = noise / (w * w); return closed(o, count)
         }.write(d)
       }
     }

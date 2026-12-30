@@ -130,7 +130,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), one = place.appendingPathComponent("a"), two = place.appendingPathComponent("b"); var isStale = true
     try! FileManager.default.createDirectory(at: place, withIntermediateDirectories: true); try! Data([1]).write(to: one); let bookmark = try! one.bookmarkData()
     check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == one.path && !isStale, "a bookmark"); try! FileManager.default.moveItem(at: one, to: two)
-    check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == two.path && isStale, "after a new name"); try! FileManager.default.removeItem(at: place)
+    check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == two.path && isStale, "after a new name")
+    func found() -> String? { try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path }
+    try! Data([2]).write(to: one); same(found(), two.path, "another file has the old name"); check(isStale, "and the bookmark is stale")
+    let handle = FileHandle(forWritingAtPath: two.path)!; handle.write(Data([3, 4])); try! handle.close(); same(found(), two.path, "after writing to it")
+    try! FileManager.default.removeItem(at: two); try! Data([5]).write(to: place.appendingPathComponent("c")); same(found(), one.path, "replaced by a new file"); check(isStale, "which is stale too")
+    try! FileManager.default.removeItem(at: place)
     check((try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)) == nil, "a file that is gone")
     let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.a")!
     check(FileManager.default.fileExists(atPath: group.path) && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "../x") == nil, "shared folder")
@@ -245,6 +250,15 @@ same(Measurement(value: 1500, unit: UnitLength.meters).formatted(.measurement(wi
 same(["b10", "b2", "a"].sorted(using: String.StandardComparator.localizedStandard), ["a", "b2", "b10"], "numbers by value")
 struct Bird { var name: String }
 same([Bird(name: "é"), Bird(name: "f"), Bird(name: "e")].sorted(using: SortDescriptor(\Bird.name, comparator: .localizedStandard, order: .reverse)).count, 3, "accents don't stop the app")
+    let byName = [NSSortDescriptor(key: "n", ascending: false)]
+    same((NSSet(array: [["n": 1], ["n": 3], ["n": 2]] as [NSDictionary]).sortedArray(using: byName) as? [NSDictionary])?.compactMap { $0["n"] as? Int }, [3, 2, 1], "a set sorted by name"); same((NSArray(array: [["n": 1], ["n": 3]] as [NSDictionary]).sortedArray(using: byName).first as? NSDictionary)?["n"] as? Int, 3, "an array sorted by name")
+
+    // Bookmarks: found where they were, and after they were renamed
+    let shelf = FileManager.default.temporaryDirectory.appendingPathComponent("bookmarks-\(UUID().uuidString)"); try FileManager.default.createDirectory(at: shelf, withIntermediateDirectories: true)
+    let book = shelf.appendingPathComponent("a.txt"), renamed = shelf.appendingPathComponent("b.txt"); try Data("x".utf8).write(to: book); let mark = try book.bookmarkData(options: .minimalBookmark)
+    var moved = true; check(try URL(resolvingBookmarkData: mark, options: .withoutUI, relativeTo: nil, bookmarkDataIsStale: &moved).lastPathComponent == "a.txt" && !moved, "bookmark")
+    try FileManager.default.moveItem(at: book, to: renamed); check(try URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved).lastPathComponent == "b.txt" && moved, "bookmark of a renamed file")
+    try FileManager.default.removeItem(at: shelf); check((try? URL(resolvingBookmarkData: mark, bookmarkDataIsStale: &moved)) == nil, "bookmark of nothing")
 finish("FoundationAdditions")
   }
 }
