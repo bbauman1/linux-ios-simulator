@@ -17,7 +17,34 @@
         "id": "bar",
         "class": "UINavigationBar",
         "properties": {
-         "prefersLargeTitles": false
+         "prefersLargeTitles": false,
+         "standardAppearance": {
+          "object": {
+           "class": "UINavigationBarAppearance",
+           "properties": {
+            "backgroundColor": {
+             "color": [
+              1,
+              0,
+              0,
+              1
+             ]
+            }
+           }
+          }
+         },
+         "titleTextAttributes": {
+          "textAttributes": {
+           "foregroundColor": {
+            "color": [
+             0,
+             1,
+             0,
+             1
+            ]
+           }
+          }
+         }
         }
        }
       }

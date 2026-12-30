@@ -175,6 +175,15 @@ static Class ClassNamed(NSString *name) {
   if (v[@"buttonConfiguration"]) return [self buttonConfiguration:v[@"buttonConfiguration"]];
   if (v[@"symbolConfiguration"]) return Symbols(v[@"symbolConfiguration"]);
   if (v[@"object"]) return [self make:v[@"object"]];
+  if (v[@"textAttributes"]) {
+    NSMutableDictionary *out = [NSMutableDictionary new];
+    out[NSForegroundColorAttributeName] = [self value:v[@"textAttributes"][@"foregroundColor"]];
+    out[NSFontAttributeName] = [self value:v[@"textAttributes"][@"font"]];
+    return out;
+  }
+  if (v[@"date"]) return [NSDate dateWithTimeIntervalSinceReferenceDate:[v[@"date"] doubleValue]];
+  if (v[@"locale"]) return [NSLocale localeWithLocaleIdentifier:v[@"locale"]];
+  if (v[@"timeZone"]) return [NSTimeZone timeZoneWithName:v[@"timeZone"]];
   if ((a = v[@"rect"])) { CGRect r = CGRectMake(N(a, 0), N(a, 1), N(a, 2), N(a, 3)); return [NSValue valueWithBytes:&r objCType:@encode(CGRect)]; }
   if ((a = v[@"size"])) { CGSize s = CGSizeMake(N(a, 0), N(a, 1)); return [NSValue valueWithBytes:&s objCType:@encode(CGSize)]; }
   if ((a = v[@"point"])) { CGPoint p = CGPointMake(N(a, 0), N(a, 1)); return [NSValue valueWithBytes:&p objCType:@encode(CGPoint)]; }

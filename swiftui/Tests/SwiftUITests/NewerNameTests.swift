@@ -113,4 +113,11 @@ private func text(_ color: Color, _ string: String) -> AttributedString {
         host.advance(to: 1)
         #expect(host.labels.contains("Number 3") && host.control(label: "Fine") != nil)
     }
+    @Test func linksThatScrollInARowHaveNoArrow() {
+        let host = phone(NavigationStack { List {
+            ScrollView(.horizontal) { HStack { NavigationLink("Lake") { Text("There") } } }
+            NavigationLink("Row") { Text("There") }
+        } })
+        #expect((host.control(label: "Lake")?.frame.width ?? 999) < 60 && (host.control(label: "Row")?.frame.width ?? 0) > 200)
+    }
 }

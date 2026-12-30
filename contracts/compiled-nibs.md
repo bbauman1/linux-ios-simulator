@@ -48,6 +48,8 @@ Numbers, booleans, strings and null are themselves. Everything else is an object
 | `systemColor`, `namedColor` | A name, and a `fallback` color |
 | `font` | `textStyle`, or `name` and `size`, or `size`, `weight` and `italic` for the system font |
 | `image` | A name. `system` is true for symbols |
+| `textAttributes` | `foregroundColor` and `font`, for the titles of bars |
+| `date`, `locale`, `timeZone` | Seconds since 2001, and the names of the other two |
 | `rect`, `size`, `point` | Arrays of numbers |
 | `insets`, `directionalInsets` | Top, left or leading, bottom, right or trailing |
 | `object` | An object to make |

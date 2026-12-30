@@ -168,7 +168,7 @@ public final class NibCompiler {
                 result["states", default: .array([])].append(buttonState(child, state: state, id: id))
             case "items", "toolbarItems", "leftBarButtonItems", "rightBarButtonItems":
                 properties[child.name] = .array(child.children.map { .object(["object": object($0)]) })
-            case "gestureRecognizers", "keyCommands", "designables", "inferredMetricsTieBreakers": break
+            case "gestureRecognizers", "keyCommands", "animations", "designables", "inferredMetricsTieBreakers": break
             case "textInputTraits":
                 for (name, value) in child.attributes { set(name, value, rule: NibSchema.textInputTraits[name], element: child, id: nil,
                                                             properties: &properties, create: &create) }
@@ -469,6 +469,21 @@ public final class NibCompiler {
         case "directionalEdgeInsets": return numbers("directionalInsets", element, ["top", "leading", "bottom", "trailing"])
         case "fontDescription", "font": return font(element)
         case "attributedString": return attributed(element)
+        case "date":
+            return .object(["date": .number(element.attributes["timeIntervalSinceReferenceDate"].flatMap(Double.init) ?? 0)])
+        case "locale": return element.attributes["localeIdentifier"].map { .object(["locale": .string($0)]) }
+        case "timeZone": return element.attributes["name"].map { .object(["timeZone": .string($0)]) }
+        case "textAttributes":
+            var result: [String: NibValue] = [:]
+            for child in element.children {
+                switch child.attributes["key"] {
+                case "textColor": result["foregroundColor"] = color(child)
+                case "fontDescription": result["font"] = font(child)
+                default: break
+                }
+            }
+            return .object(["textAttributes": .object(result)])
+        case "navigationBarAppearance", "toolbarAppearance", "tabBarAppearance": return .object(["object": object(element)])
         case "imageReference": return image(element, "image")
         case "preferredSymbolConfiguration": return symbolConfiguration(element)
         case "listContentConfiguration":
