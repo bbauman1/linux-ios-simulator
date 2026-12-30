@@ -3,6 +3,7 @@
 #import <UIKit/UIControl.h>
 #import <UIKit/UIImage.h>
 #import <UIKit/UIBarItem.h>
+#import <UIKit/UIOrientation.h>
 NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, UIBarButtonItemStyle) { UIBarButtonItemStylePlain = 0, UIBarButtonItemStyleDone = 2, UIBarButtonItemStyleProminent = 2 };
 typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
@@ -57,13 +58,43 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 - (void)setRightBarButtonItem:(nullable UIBarButtonItem *)item animated:(BOOL)animated;
 @end
 
-@interface UINavigationBar : UIView
+typedef NS_ENUM(NSInteger, UIBarPosition) { UIBarPositionAny, UIBarPositionBottom, UIBarPositionTop, UIBarPositionTopAttached };
+@protocol UIBarPositioning <NSObject>
+@property(nonatomic, readonly) UIBarPosition barPosition;
+@end
+@protocol UIBarPositioningDelegate <NSObject>
+@optional
+- (UIBarPosition)positionForBar:(id<UIBarPositioning>)bar;
+@end
+@class UINavigationBar;
+/// Asked only by a bar that belongs to no navigation controller.
+@protocol UINavigationBarDelegate <UIBarPositioningDelegate>
+@optional
+- (BOOL)navigationBar:(UINavigationBar *)navigationBar shouldPushItem:(UINavigationItem *)item;
+- (void)navigationBar:(UINavigationBar *)navigationBar didPushItem:(UINavigationItem *)item;
+- (BOOL)navigationBar:(UINavigationBar *)navigationBar shouldPopItem:(UINavigationItem *)item;
+- (void)navigationBar:(UINavigationBar *)navigationBar didPopItem:(UINavigationItem *)item;
+@end
+@interface UINavigationBar : UIView <UIBarPositioning>
+@property(nullable, nonatomic, weak) id<UINavigationBarDelegate> delegate;
+- (void)pushNavigationItem:(UINavigationItem *)item animated:(BOOL)animated;
+- (nullable UINavigationItem *)popNavigationItemAnimated:(BOOL)animated;
+- (void)setItems:(nullable NSArray<UINavigationItem *> *)items animated:(BOOL)animated;
 @property(nonatomic) BOOL prefersLargeTitles;
 @property(nullable, nonatomic, readonly) UINavigationItem *topItem, *backItem;
 @property(nullable, nonatomic, copy) NSArray<UINavigationItem *> *items;
 @property(nullable, nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *titleTextAttributes, *largeTitleTextAttributes;
 /// Colours the bar behind the status bar too.
 @property(nullable, nonatomic, strong) UIColor *barTintColor;
+/// The black styles turn the bar dark and its titles white.
+@property(nonatomic) UIBarStyle barStyle;
+/// Kept. A bar is see-through or not by its colours.
+@property(nonatomic, getter=isTranslucent) BOOL translucent;
+/// An empty image takes the background away. One image is used for all metrics.
+- (void)setBackgroundImage:(nullable UIImage *)image forBarMetrics:(UIBarMetrics)metrics;
+- (void)setBackgroundImage:(nullable UIImage *)image forBarPosition:(UIBarPosition)position barMetrics:(UIBarMetrics)metrics;
+- (nullable UIImage *)backgroundImageForBarMetrics:(UIBarMetrics)metrics;
+@property(nullable, nonatomic, strong) UIImage *shadowImage, *backIndicatorImage, *backIndicatorTransitionMaskImage;
 @end
 
 @class UINavigationController, UIToolbar;
@@ -77,6 +108,7 @@ typedef NS_ENUM(NSInteger, UINavigationControllerOperation) { UINavigationContro
 @end
 @interface UINavigationController : UIViewController
 - (instancetype)initWithRootViewController:(UIViewController *)root;
+- (instancetype)initWithNavigationBarClass:(nullable Class)navigationBarClass toolbarClass:(nullable Class)toolbarClass;
 - (void)pushViewController:(UIViewController *)vc animated:(BOOL)animated;
 - (nullable UIViewController *)popViewControllerAnimated:(BOOL)animated;
 - (nullable NSArray<__kindof UIViewController *> *)popToViewController:(UIViewController *)vc animated:(BOOL)animated;

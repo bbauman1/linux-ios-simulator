@@ -21,6 +21,7 @@ typedef NS_OPTIONS(NSInteger, UIKeyModifierFlags) {
 /// only commands without modifiers run that way.
 @interface UIKeyCommand : UICommand
 + (instancetype)keyCommandWithInput:(NSString *)input modifierFlags:(UIKeyModifierFlags)modifierFlags action:(SEL)action;
++ (instancetype)keyCommandWithInput:(NSString *)input modifierFlags:(UIKeyModifierFlags)modifierFlags action:(SEL)action discoverabilityTitle:(NSString *)discoverabilityTitle;
 + (instancetype)commandWithTitle:(NSString *)title image:(nullable UIImage *)image action:(SEL)action input:(NSString *)input modifierFlags:(UIKeyModifierFlags)modifierFlags propertyList:(nullable id)propertyList;
 @property(nullable, nonatomic, readonly) NSString *input;
 @property(nonatomic, readonly) UIKeyModifierFlags modifierFlags;

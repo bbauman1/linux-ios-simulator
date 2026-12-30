@@ -2,6 +2,7 @@
 #import "SIMTransition.h"
 #import "SIMMenu.h"
 #import "SIMNib.h"
+#import "UIBarAppearancePrivate.h"
 
 // Heights and looks follow published descriptions of iOS 18 and iOS 26. They
 // have not been measured against Apple's simulator yet.
@@ -16,7 +17,13 @@ CGFloat SIMSideMargin(CGFloat w) { return w >= 414 ? 20 : 16; }
 
 #pragma mark Items
 
-@interface UINavigationBar ()
+@protocol SIMButtonBar  // navigation bars and toolbars
+- (NSDictionary *)simButtonAttributes:(UIControlState)state done:(BOOL)done back:(BOOL)back;
+@end
+static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlState s) { return [a simAttributesFor:s] ?: @{}; }
+@interface UINavigationBar () <SIMButtonBar>
+- (void)simStyleTitles;
+@property(nonatomic, readonly) UINavigationBarAppearance *simLook;
 - (void)simReload;
 @property(nonatomic) CGFloat simLarge;         // points of large title showing, more than its usual height when pulled
 @property(nonatomic) CGFloat simPad;           // space above and below the items, in a sheet
@@ -131,6 +138,7 @@ SETTER(UIColor *, setTintColor, _tintColor, v)
 @end
 
 @implementation UINavigationItem
+- (void)simAppearanceChanged { [(id<SIMAppearanceOwner>)_simBar simAppearanceChanged]; }
 - (instancetype)initWithTitle:(NSString *)t { if ((self = [self init])) _title = [t copy]; return self; }
 - (void)simChanged { [_simBar simReload]; }
 SETTER(NSString *, setTitle, _title, [v copy])
@@ -242,7 +250,10 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   _image.tintColor = c;
   if (_label && self.superview) {
     UIControlState s = !self.enabled ? UIControlStateDisabled : self.highlighted ? UIControlStateHighlighted : UIControlStateNormal;
-    NSDictionary *a = [_item ?: [UIBarButtonItem new] simTitleAttributesFor:s in:self.superview];
+    UIView *bar = self.superview;
+    while (bar && ![bar respondsToSelector:@selector(simButtonAttributes:done:back:)]) bar = bar.superview;
+    NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:[(id<SIMButtonBar>)bar simButtonAttributes:s done:done back:_back] ?: @{}];
+    [a addEntriesFromDictionary:[_item ?: [UIBarButtonItem new] simTitleAttributesFor:s in:self.superview] ?: @{}];
     UIFont *font = a[NSFontAttributeName];
     if (font && ![font isEqual:_label.font]) { _label.font = font; [self.superview setNeedsLayout]; [self setNeedsLayout]; }
     if (a[NSForegroundColorAttributeName]) _label.textColor = a[NSForegroundColorAttributeName];
@@ -364,9 +375,10 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   if (on) m = sr_material_system(kind, t.userInterfaceStyle == UIUserInterfaceStyleDark);
   sr_layer_set(layer.srLayer, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
 }
-@implementation UINavigationBar { _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UISearchBar *_search; BOOL _searching; }
+@implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UISearchBar *_search; BOOL _searching; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
+    _translucent = YES;
     _back = [_UIBarBackground new];
     _back.userInteractionEnabled = NO;
     _line = [UIView new];
@@ -415,16 +427,67 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
 - (UINavigationItem *)topItem { return _items.lastObject; }
 - (UINavigationItem *)backItem { return _items.count > 1 ? _items[_items.count - 2] : nil; }
 - (void)setItems:(NSArray *)i { [self simShow:i direction:0 animated:NO]; }
+- (void)setItems:(NSArray *)i animated:(BOOL)a { [self simShow:i direction:a ? (i.count < _items.count ? -1 : 1) : 0 animated:a]; }
+- (UIBarPosition)barPosition { return [_delegate respondsToSelector:@selector(positionForBar:)] ? [_delegate positionForBar:self] : UIBarPositionTop; }
+- (void)pushNavigationItem:(UINavigationItem *)i animated:(BOOL)a {
+  if ([_delegate respondsToSelector:@selector(navigationBar:shouldPushItem:)] && ![_delegate navigationBar:self shouldPushItem:i]) return;
+  [self simShow:[_items ?: @[] arrayByAddingObject:i] direction:1 animated:a];
+  if ([_delegate respondsToSelector:@selector(navigationBar:didPushItem:)]) [_delegate navigationBar:self didPushItem:i];
+}
+- (UINavigationItem *)popNavigationItemAnimated:(BOOL)a {
+  UINavigationItem *i = _items.count > 1 ? _items.lastObject : nil;
+  if (!i || ([_delegate respondsToSelector:@selector(navigationBar:shouldPopItem:)] && ![_delegate navigationBar:self shouldPopItem:i])) return nil;
+  [self simShow:[_items subarrayWithRange:NSMakeRange(0, _items.count - 1)] direction:-1 animated:a];
+  if ([_delegate respondsToSelector:@selector(navigationBar:didPopItem:)]) [_delegate navigationBar:self didPopItem:i];
+  return i;
+}
 - (void)setPrefersLargeTitles:(BOOL)p { _prefersLargeTitles = p; [self simReload]; }
 - (void)setTitleTextAttributes:(NSDictionary *)a { _titleTextAttributes = [a copy]; [self simReload]; }
 - (void)setLargeTitleTextAttributes:(NSDictionary *)a { _largeTitleTextAttributes = [a copy]; [self simReload]; }
 - (void)setBarTintColor:(UIColor *)c { _barTintColor = c; [self simBackground]; }
-- (void)setSimShowsBackground:(BOOL)s { if (s != _simShowsBackground) { _simShowsBackground = s; [self simBackground]; } }
+- (void)setBarStyle:(UIBarStyle)s { _barStyle = s; [self simBackground]; [self simStyleTitles]; }
+- (void)setBackgroundImage:(UIImage *)i forBarMetrics:(UIBarMetrics)m { if (m == UIBarMetricsDefault) { _backgroundImage = i; [self simBackground]; } }
+- (void)setBackgroundImage:(UIImage *)i forBarPosition:(UIBarPosition)p barMetrics:(UIBarMetrics)m { [self setBackgroundImage:i forBarMetrics:m]; }
+- (UIImage *)backgroundImageForBarMetrics:(UIBarMetrics)m { return _backgroundImage; }
+- (void)setShadowImage:(UIImage *)i { _shadowImage = i; [self simBackground]; }
+- (void)setBackIndicatorImage:(UIImage *)i { _backIndicatorImage = i; [self simReload]; }
+- (UINavigationBarAppearance *)simLook { return (UINavigationBarAppearance *)SIMBarLook(self, self.topItem, _simShowsBackground); }
+- (void)simAppearanceChanged { [self simReload]; [self simBackground]; }
+- (NSDictionary *)simButtonAttributes:(UIControlState)s done:(BOOL)done back:(BOOL)back {
+  UINavigationBarAppearance *a = self.simLook;
+  return ButtonAttributes(back ? a.backButtonAppearance : done ? a.doneButtonAppearance : a.buttonAppearance, s);
+}
+// Titles and buttons in the colours for now, which can change when content goes under the bar.
+- (void)simStyleTitles {
+  UINavigationBarAppearance *a = self.simLook;
+  UIColor *plain = _barStyle != UIBarStyleDefault ? UIColor.whiteColor : UIColor.labelColor;
+  void (^style)(UILabel *, NSDictionary *, NSDictionary *, UIFont *) = ^(UILabel *l, NSDictionary *old, NSDictionary *new, UIFont *font) {
+    l.font = new[NSFontAttributeName] ?: old[NSFontAttributeName] ?: font;
+    l.textColor = new[NSForegroundColorAttributeName] ?: old[NSForegroundColorAttributeName] ?: plain;
+  };
+  if (_content->_title) style(_content->_title, _titleTextAttributes, a.titleTextAttributes, [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold]);
+  if (_content->_large) style(_content->_large, _largeTitleTextAttributes, a.largeTitleTextAttributes, LargeFont());
+  for (UIView *v in [_content->_lefts ?: @[] arrayByAddingObjectsFromArray:_content->_rights ?: @[]]) if ([v isKindOfClass:[_UIButtonBarButton class]]) [(_UIButtonBarButton *)v simStateChanged];
+}
+- (void)setSimShowsBackground:(BOOL)s { if (s != _simShowsBackground) { _simShowsBackground = s; [self simBackground]; if (SIMBarLook(self, self.topItem, YES) || SIMBarLook(self, self.topItem, NO)) [self simStyleTitles]; } }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBackground]; }
 - (void)simBackground {
-  BOOL on = _simShowsBackground;
-  _back.backgroundColor = _barTintColor;
-  SIMSetMaterial(_back.layer, Glass() ? SR_MATERIAL_SCROLL_EDGE : SR_MATERIAL_BAR, self.traitCollection, on && !_barTintColor);
+  BOOL on = _simShowsBackground, black = _barStyle != UIBarStyleDefault;
+  UIBarAppearance *look = self.simLook;
+  if (!look && (_backgroundImage || _shadowImage)) {  // the older way to say the same
+    look = [UIBarAppearance new];
+    if (_backgroundImage) { [look configureWithTransparentBackground]; look.backgroundImage = _backgroundImage.size.width > 0 ? _backgroundImage : nil; look.shadowColor = UIColor.separatorColor; }
+    else if (!on) [look configureWithTransparentBackground];
+    if (_shadowImage) { look.shadowColor = nil; look.shadowImage = _shadowImage.size.width > 0 ? _shadowImage : nil; }
+    look.backgroundColor = _barTintColor;
+  }
+  UITraitCollection *t = black ? [UITraitCollection traitCollectionWithUserInterfaceStyle:UIUserInterfaceStyleDark] : self.traitCollection;
+  SrMaterialKind kind = Glass() ? SR_MATERIAL_SCROLL_EDGE : SR_MATERIAL_BAR;
+  SIMApplyBarLook(_back, _line, look, kind, t);
+  if (look) return;
+  _back.backgroundColor = _barTintColor ?: black && !on ? UIColor.blackColor : nil;
+  SIMSetMaterial(_back.layer, kind, t, on && !_barTintColor);
+  _line.backgroundColor = Glass() ? [UIColor.labelColor colorWithAlphaComponent:0.1] : UIColor.separatorColor;
   _line.alpha = on ? 1 : 0;
 }
 - (BOOL)simWantsLarge {
@@ -450,9 +513,9 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   NSMutableArray *l = [NSMutableArray new], *r = [NSMutableArray new];
   if (under && !top.hidesBackButton && (!top.leftBarButtonItems.count || top.leftItemsSupplementBackButton)) {
     NSString *t = under.backBarButtonItem.title ?: under.backButtonTitle ?: under.title;
-    _UIButtonBarButton *b = [[_UIButtonBarButton alloc] initWithItem:nil title:t.length ? t : @"Back" image:[UIImage systemImageNamed:@"chevron.backward"] back:YES];
+    _UIButtonBarButton *b = [[_UIButtonBarButton alloc] initWithItem:nil title:t.length ? t : @"Back" image:self.simLook.backIndicatorImage ?: _backIndicatorImage ?: [UIImage systemImageNamed:@"chevron.backward"] back:YES];
     __weak UINavigationBar *me = self;
-    b.tapped = ^{ [me.simOwner popViewControllerAnimated:YES]; };
+    b.tapped = ^{ if (me.simOwner) [me.simOwner popViewControllerAnimated:YES]; else [me popNavigationItemAnimated:YES]; };
     [l addObject:b];
   }
   for (UIBarButtonItem *b in top.leftBarButtonItems) { UIView *v = [self simViewFor:b]; if (v) [l addObject:v]; }
@@ -460,8 +523,6 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   c->_lefts = l; c->_rights = r; c->_titleView = top.titleView;
   if (!top.titleView) {
     c->_title = [_UINavigationBarTitle new];
-    c->_title.font = _titleTextAttributes[NSFontAttributeName] ?: [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
-    c->_title.textColor = _titleTextAttributes[NSForegroundColorAttributeName] ?: UIColor.labelColor;
     c->_title.text = top.title;
     [c addSubview:c->_title];
   } else [c addSubview:top.titleView];
@@ -469,8 +530,6 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     c->_largeClip = [UIView new];
     c->_largeClip.clipsToBounds = YES;
     c->_large = [_UINavigationBarTitle new];
-    c->_large.font = _largeTitleTextAttributes[NSFontAttributeName] ?: LargeFont();
-    c->_large.textColor = _largeTitleTextAttributes[NSForegroundColorAttributeName] ?: UIColor.labelColor;
     c->_large.text = top.title;
     [c->_largeClip addSubview:c->_large];
     [c addSubview:c->_largeClip];
@@ -487,7 +546,10 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   _UINavigationBarContentView *old = _content;
   _content = [self simBuild];
   [self addSubview:_content];
+  [self simStyleTitles];
   [self simPlaceTitles];
+  if (SIMBarLook(self, self.topItem, _simShowsBackground) || SIMBarLook(self, _simLast, _simShowsBackground)) [self simBackground];
+  _simLast = self.topItem;
   UISearchController *sc = self.simSearch;
   sc.simNav = _simOwner;
   if (_searching) _content.alpha = 0;
@@ -588,6 +650,14 @@ static const CGFloat kToolbar = 44;
   return self;
 }
 - (void)simSetUp { _stack = [NSMutableArray new]; _navigationBar = [UINavigationBar new]; _navigationBar.simOwner = self; _toolbarHidden = YES; _toolbar = [UIToolbar new]; }
+- (instancetype)initWithNavigationBarClass:(Class)n toolbarClass:(Class)t {
+  if ((self = [super initWithNibName:nil bundle:nil])) {
+    [self simSetUp];
+    if (n) { _navigationBar = [n new]; _navigationBar.simOwner = self; }
+    if (t) _toolbar = [t new];
+  }
+  return self;
+}
 - (instancetype)initWithRootViewController:(UIViewController *)r { if ((self = [super initWithNibName:nil bundle:nil])) { [self simSetUp]; [self pushViewController:r animated:NO]; } return self; }
 - (void)showViewController:(UIViewController *)vc sender:(id)sender { [self pushViewController:vc animated:YES]; }
 - (void)loadView {
@@ -937,7 +1007,15 @@ static const CGFloat kToolbar = 44;
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44); }
 - (void)setBarTintColor:(UIColor *)c { _barTintColor = c; [self simBackground]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBackground]; }
+- (void)simAppearanceChanged { [self simReload]; [self simBackground]; }
+- (NSDictionary *)simButtonAttributes:(UIControlState)s done:(BOOL)done back:(BOOL)back {
+  UIToolbarAppearance *a = (UIToolbarAppearance *)SIMBarLook(self, nil, YES);
+  return ButtonAttributes(done ? a.doneButtonAppearance : a.buttonAppearance, s);
+}
 - (void)simBackground {
+  UIBarAppearance *look = SIMBarLook(self, nil, YES);
+  SIMApplyBarLook(_back, _line, look, SR_MATERIAL_BAR, self.traitCollection);
+  if (look) return;
   _back.backgroundColor = _barTintColor;
   SIMSetMaterial(_back.layer, SR_MATERIAL_BAR, self.traitCollection, !Glass() && !_barTintColor);
 }

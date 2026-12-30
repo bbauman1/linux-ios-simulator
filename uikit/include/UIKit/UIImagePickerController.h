@@ -11,7 +11,8 @@ typedef NS_ENUM(NSInteger, UIImagePickerControllerQualityType) {
 };
 typedef NSString *UIImagePickerControllerInfoKey NS_TYPED_ENUM;
 UIKIT_EXTERN UIImagePickerControllerInfoKey const UIImagePickerControllerMediaType, UIImagePickerControllerOriginalImage, UIImagePickerControllerEditedImage,
-    UIImagePickerControllerCropRect, UIImagePickerControllerMediaURL, UIImagePickerControllerMediaMetadata, UIImagePickerControllerImageURL;
+    UIImagePickerControllerCropRect, UIImagePickerControllerMediaURL, UIImagePickerControllerMediaMetadata, UIImagePickerControllerImageURL,
+    UIImagePickerControllerReferenceURL, UIImagePickerControllerLivePhoto, UIImagePickerControllerPHAsset;
 @class UIImagePickerController;
 @protocol UIImagePickerControllerDelegate <NSObject>
 @optional
@@ -34,6 +35,9 @@ UIKIT_EXTERN UIImagePickerControllerInfoKey const UIImagePickerControllerMediaTy
 @property(nonatomic) UIImagePickerControllerCameraCaptureMode cameraCaptureMode;
 @property(nonatomic) UIImagePickerControllerCameraFlashMode cameraFlashMode;
 @property(nullable, nonatomic, strong) UIView *cameraOverlayView;
+@property(nonatomic) CGAffineTransform cameraViewTransform;
 - (void)takePicture;
+- (BOOL)startVideoCapture;
+- (void)stopVideoCapture;
 @end
 NS_ASSUME_NONNULL_END
