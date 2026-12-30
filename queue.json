@@ -1,37 +1,10 @@
 {
- "waiting": [
-  {
-   "pr": 282,
-   "branch": "telegram/background-drawing",
-   "sha": "dedc21bc06ddafc8d399252db53c33c6c2694ac0",
-   "title": "Give each thread its own drawing state, and fix what a large app found",
-   "since": 1798611529.7333665
-  },
-  {
-   "pr": 283,
-   "branch": "swiftui/merge",
-   "sha": "1fc870afd79e2b7a474244060381f422504de7b2",
-   "title": "Match symbols, bars, shadows and disabled controls to iOS",
-   "since": 1798612227.416081
-  },
-  {
-   "pr": 284,
-   "branch": "xcode-build/spritekit",
-   "sha": "5a4f8ae7094be905098676ebb75f0dce0a2e6a54",
-   "title": "Open PetNote, show app icons, run small Core ML models",
-   "since": 1798612279.2492185
-  }
- ],
- "refused": {},
- "test": {
-  "by": "52723605",
-  "prs": [
-   282,
-   283,
-   284
-  ],
-  "since": 1798612976.8258753,
-  "beat": 1798612976.8258753
+ "waiting": [],
+ "refused": {
+  "282": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "283": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "284": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
