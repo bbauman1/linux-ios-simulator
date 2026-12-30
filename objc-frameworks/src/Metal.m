@@ -294,7 +294,8 @@ static BOOL Fits(MTLOrigin o, MTLSize n, MTLSize all) {
 }
 // What shaders see. With `one`, only that level, as level 0.
 - (TMTexture)shared:(NSUInteger)slice level:(NSUInteger)level one:(BOOL)one {
-  TMTexture t = {.format = (uint32_t)_d.pixelFormat};
+  TMTexture t = {.format = (uint32_t)_d.pixelFormat, .slices = (uint32_t)([self slices] - slice), .samples = (uint32_t)MAX(1, _d.sampleCount), .slice = [self sliceSize]};
+  t.volume = _d.textureType == MTLTextureType3D; t.depth = (uint32_t)[self sizeAt:level].depth;
   for (NSUInteger l = level; l < _d.mipmapLevelCount && t.levels < (one ? 1 : TMLevels); l++, t.levels++) {
     MTLSize s = [self sizeAt:l];
     t.bytes[t.levels] = [self at:MTLOriginMake(0, 0, 0) level:l slice:slice];
@@ -570,9 +571,9 @@ RESOURCE
   for (NSNumber *k in d.vertexDescriptor ? [d.vertexDescriptor.attributes used] : @[]) {
     NSUInteger i = k.unsignedIntegerValue;
     MTLVertexAttributeDescriptor *a = d.vertexDescriptor.attributes[i];
-    if (i >= TMBuffers || a.bufferIndex >= TMBuffers || a.format < MTLVertexFormatFloat) continue;
+    if (i >= TMBuffers || a.bufferIndex >= TMBuffers || !a.format) continue;
     MTLVertexBufferLayoutDescriptor *l = d.vertexDescriptor.layouts[a.bufferIndex];
-    _draw.attributes[i].used = 1; _draw.attributes[i].buffer = a.bufferIndex; _draw.attributes[i].floats = a.format - MTLVertexFormatFloat + 1;
+    _draw.attributes[i].used = 1; _draw.attributes[i].buffer = a.bufferIndex; _draw.attributes[i].format = a.format;
     _draw.attributes[i].offset = (uint32_t)a.offset; _draw.attributes[i].stride = (uint32_t)l.stride; _draw.attributes[i].step = l.stepFunction; _draw.attributes[i].rate = (uint32_t)l.stepRate;
   }
 }
@@ -582,7 +583,7 @@ RESOURCE
   _draw.depthCompare = d ? d.depthCompareFunction : 7; _draw.depthWrites = d.depthWriteEnabled; _draw.tests = d != nil;
   if (d) { _draw.front = Stencil(d.frontFaceStencil); _draw.back = Stencil(d.backFaceStencil); }
 }
-- (void)setStencilReferenceValue:(uint32_t)v { _draw.reference = v; }
+- (void)setStencilReferenceValue:(uint32_t)v { _draw.reference = _draw.backReference = v; }
 - (void)setViewport:(MTLViewport)v { double n[6] = {v.originX, v.originY, v.width, v.height, v.znear, v.zfar}; memcpy(_draw.viewport, n, sizeof n); }
 - (void)setScissorRect:(MTLScissorRect)r { uint32_t n[4] = {(uint32_t)r.x, (uint32_t)r.y, (uint32_t)r.width, (uint32_t)r.height}; memcpy(_draw.scissor, n, sizeof n); }
 - (void)setCullMode:(MTLCullMode)m { _draw.cull = m; }
@@ -818,7 +819,8 @@ RESOURCE
 }
 - (id<MTLSamplerState>)newSamplerStateWithDescriptor:(MTLSamplerDescriptor *)d {
   SIMMTLState *s = State(d.label, d);
-  s->_sampler = (TMSampler){.s = d.sAddressMode, .t = d.tAddressMode, .mag = d.magFilter, .min = d.minFilter, .mip = d.mipFilter, .pixels = !d.normalizedCoordinates};
+  s->_sampler = (TMSampler){.s = d.sAddressMode, .t = d.tAddressMode, .r = d.rAddressMode, .mag = d.magFilter, .min = d.minFilter, .mip = d.mipFilter, .pixels = !d.normalizedCoordinates, .compare = d.compareFunction,
+    .lodMin = (uint64_t)(MIN(MAX(d.lodMinClamp, 0), 31) * 128), .lodMax = d.lodMaxClamp < 31 ? (uint64_t)(MAX(d.lodMaxClamp, 0) * 128) + 1 : 0};
   return s;
 }
 - (id<MTLDepthStencilState>)newDepthStencilStateWithDescriptor:(MTLDepthStencilDescriptor *)d { return State(d.label, d); }

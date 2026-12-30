@@ -9,6 +9,14 @@ extension CGPath {
     public var _simCopy: UnsafeMutableRawPointer { UnsafeMutableRawPointer(sr_path_copy(ref)) }
 }
 extension CGImage {
+    /// 8 bits, red first, alpha multiplied in. Copies the pixels.
+    public static func _sim(rgba: UnsafeRawPointer, width: Int, height: Int, bytesPerRow: Int, opaque: Bool) -> CGImage? {
+        guard let ref = sr_image_create_rgba(rgba, Int32(width), Int32(height), Int64(bytesPerRow), true, 1) else { return nil }
+        let space = CGColorSpace(name: CGColorSpace.sRGB)!, alpha: CGImageAlphaInfo = opaque ? .noneSkipLast : .premultipliedLast
+        return CGImage(taking: ref, format: PixelFormat(space: space, info: CGBitmapInfo(rawValue: alpha.rawValue), bitsPerPixel: nil)!, space: space)
+    }
+    /// The pixels in that form
+    public func _simRead(into bytes: UnsafeMutableRawPointer, bytesPerRow: Int) -> Bool { sr_image_read_rgba(ref, bytes, Int64(bytesPerRow), true) }
     public var _simRetained: UnsafeMutableRawPointer { sr_retain(UnsafeMutableRawPointer(ref)); return UnsafeMutableRawPointer(ref) }
     public static func _sim(retaining ref: UnsafeMutableRawPointer, alpha: CGImageAlphaInfo = .premultipliedLast) -> CGImage { _sim(retaining: ref, alpha: alpha, gray: false) }
     public static func _sim(retaining ref: UnsafeMutableRawPointer, alpha: CGImageAlphaInfo, gray: Bool) -> CGImage {

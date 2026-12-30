@@ -337,6 +337,10 @@ static void Network(void) {
   SCNetworkReachabilityFlags flags;
   SCNetworkReachabilityRef r = SCNetworkReachabilityCreateWithName(NULL, "example.com");
   CHECK(SCNetworkReachabilityGetFlags(r, &flags));
+  setenv("SIM_NETWORK", "none", 1); CHECK(SCNetworkReachabilityGetFlags(r, &flags) && flags == 0);
+  setenv("SIM_NETWORK", "wifi", 1); CHECK(SCNetworkReachabilityGetFlags(r, &flags) && flags == kSCNetworkReachabilityFlagsReachable);
+  setenv("SIM_NETWORK", "cellular", 1); CHECK(SCNetworkReachabilityGetFlags(r, &flags) && (flags & kSCNetworkReachabilityFlagsIsWWAN));
+  unsetenv("SIM_NETWORK");
   CFRelease(r);
 }
 static void Timers(void) {

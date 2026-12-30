@@ -180,7 +180,12 @@ NAME(kCFStreamSSLAllowsAnyRoot) NAME(kCFStreamSSLAllowsExpiredRoots) NAME(kCFStr
 NAME(kCFStreamSocketSecurityLevelSSLv2) NAME(kCFStreamSocketSecurityLevelSSLv3) NAME(kCFStreamSocketSecurityLevelTLSv1)
 
 #pragma mark Reachability
+// SIM_NETWORK (none, wifi, cellular, ethernet) wins over the machine's interfaces, as in the Swift frameworks.
 static SCNetworkReachabilityFlags Reachable(void) {
+  const char *pretend = getenv("SIM_NETWORK");
+  if (pretend && !strcmp(pretend, "none")) return 0;
+  if (pretend && !strcmp(pretend, "cellular")) return kSCNetworkReachabilityFlagsReachable | kSCNetworkReachabilityFlagsIsWWAN;
+  if (pretend && (!strcmp(pretend, "wifi") || !strcmp(pretend, "ethernet"))) return kSCNetworkReachabilityFlagsReachable;
   struct ifaddrs *all = NULL;
   BOOL found = NO;
   if (getifaddrs(&all)) return 0;

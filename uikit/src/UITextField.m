@@ -374,6 +374,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (BOOL)becomeFirstResponder {
   if (_editing) return YES;
   id<UITextFieldDelegate> d = self.delegate;
+  if (!self.window && self.enabled) return [self simFocusInWindow];
   if (!self.canBecomeFirstResponder) return NO;
   if ([d respondsToSelector:@selector(textFieldShouldBeginEditing:)] && ![d textFieldShouldBeginEditing:self]) return NO;
   if (![super becomeFirstResponder]) return NO;

@@ -125,6 +125,7 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)viewWillDisappear:(BOOL)a {}
 - (void)viewDidDisappear:(BOOL)a {}
 - (void)viewWillLayoutSubviews {}
+- (void)didReceiveMemoryWarning {}
 - (void)viewDidLayoutSubviews {}
 - (void)preferredContentSizeDidChangeForChildContentContainer:(id<UIContentContainer>)c {}
 - (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { for (UIViewController *v in self.childViewControllers) [v viewWillTransitionToSize:s withTransitionCoordinator:c]; }
