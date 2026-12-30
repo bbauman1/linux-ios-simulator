@@ -8,6 +8,7 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 open class BEAvailability: NSObject, @unchecked Sendable {
   public static func isEligible(for a: BEAvailability.Context, completionHandler: @escaping (Bool, (any Error)?) -> Void) { completionHandler(false, _unavailable()) }
+  @discardableResult public static func isEligible(for a: BEAvailability.Context) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in isEligible(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 extension BEAvailability { public enum Context: Int, Sendable {
   case webBrowser
@@ -18,6 +19,7 @@ open class BEBrowserDataExportManager: NSObject, @unchecked Sendable {
   public convenience init(scene: UIWindowScene) { self.init() }
   open func exportBrowserData(_ a: AsyncStream<BEBrowserData>) async throws { throw _unavailable() }
   open func requestExport(for a: BEExportMetadata, token: UUID? = nil, completionHandler: @escaping (BEExportOptions?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  open func requestExport(for a: BEExportMetadata, token: UUID? = nil) async throws -> BEExportOptions { try await withCheckedThrowingContinuation { (done: CheckedContinuation<BEExportOptions, any Error>) in requestExport(for: a, token: token, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class BEExportOptions: NSObject, @unchecked Sendable {
   open var dataTypes: BEExportOptions.DataTypes = []
@@ -47,6 +49,7 @@ open class BEBrowserDataImportManager: NSObject, @unchecked Sendable {
   public convenience init(scene: UIWindowScene? = nil) { self.init() }
   open func importBrowserData(token: UUID) -> AsyncThrowingStream<BEBrowserData, any Error> { _missing("importBrowserData") }
   open func requestImport(for a: BEImportMetadata, completionHandler: @escaping (BEImportOptions?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  open func requestImport(for a: BEImportMetadata) async throws -> BEImportOptions { try await withCheckedThrowingContinuation { (done: CheckedContinuation<BEImportOptions, any Error>) in requestImport(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 open class BEImportMetadata: NSObject, @unchecked Sendable {
   open var supportImportFromFiles: Bool = false
@@ -114,5 +117,6 @@ extension BEBrowserDataExchangeError { public enum Code: Int, Sendable {
 } }
 open class BEBrowserContentFilter: NSObject, @unchecked Sendable {
   open func evaluateURL(_ a: URL, completionHandler: @escaping (Bool) -> Void) { completionHandler(false) }
+  @discardableResult open func evaluateURL(_ a: URL) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in evaluateURL(a, completionHandler: { x in done.resume(returning: x) }) } }
 }
 public let BEBrowserDataExchangeErrorDomain: String = "BEBrowserDataExchangeErrorDomain"

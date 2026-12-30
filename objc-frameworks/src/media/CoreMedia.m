@@ -71,7 +71,13 @@ CMItemCount CMSampleBufferGetNumSamples(CMSampleBufferRef b) { return b ? sample
 Boolean CMSampleBufferDataIsReady(CMSampleBufferRef b) { return b != NULL; }
 OSStatus CMSampleBufferGetSampleTimingInfo(CMSampleBufferRef b, CMItemIndex at, CMSampleTimingInfo *out) {
   if (!b || !out || at < 0) return kCMSampleBufferError_AllocationFailed;
-  *out = sample(b)->timing;
+  if (at >= sample(b)->count) return kCMSampleBufferError_SampleIndexOutOfRange;
+  *out = sample(b)->timing;  // of the first; the others follow it
+  if (at && CMTIME_IS_NUMERIC(out->duration)) {
+    const CMTime later = CMTimeMake(out->duration.value * at, out->duration.timescale);
+    if (CMTIME_IS_NUMERIC(out->presentationTimeStamp)) out->presentationTimeStamp = CMTimeAdd(out->presentationTimeStamp, later);
+    if (CMTIME_IS_NUMERIC(out->decodeTimeStamp)) out->decodeTimeStamp = CMTimeAdd(out->decodeTimeStamp, later);
+  }
   return noErr;
 }
 OSStatus CMSampleBufferGetSampleTimingInfoArray(CMSampleBufferRef b, CMItemCount n, CMSampleTimingInfo *out, CMItemCount *needed) {

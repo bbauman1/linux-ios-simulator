@@ -162,7 +162,7 @@ struct KeyboardHost: View {
         } else if let editing, case let height = editing.outsideHeight.get(), height > 0 {
             VStack(spacing: 0) { Spacer(minLength: 0); KeyboardBar(editing: editing, traits: editing.outsideTraits); Color.clear.frame(height: height) }.ignoresSafeArea()
         }
-        if let editing, editing.showsMenu.get() { EditMenu(editing: editing).transition(.opacity) }
+        if let editing, editing.showsMenu.get() || editing.copied.get() != nil { EditMenu(editing: editing).transition(.opacity) }
     }
 }
 private struct KeyboardView: View {

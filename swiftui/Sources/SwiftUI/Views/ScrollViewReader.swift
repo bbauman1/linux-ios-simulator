@@ -83,7 +83,10 @@ extension EnvironmentValues { var scrollPlaces: ScrollPlaces? { get { self[Scrol
 
 @MainActor public struct ScrollViewProxy {
     let places: ScrollPlaces
-    public func scrollTo<ID: Hashable>(_ id: ID, anchor: UnitPoint? = nil) { places.scroll(to: AnyHashable(id), anchor) }
+    nonisolated public func scrollTo<ID: Hashable>(_ id: ID, anchor: UnitPoint? = nil) {
+        nonisolated(unsafe) let id = AnyHashable(id)
+        MainActor.assumeIsolated { places.scroll(to: id, anchor) }
+    }
 }
 public struct ScrollViewReader<Content: View>: View {
     public var content: (ScrollViewProxy) -> Content

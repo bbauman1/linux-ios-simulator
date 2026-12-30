@@ -2,54 +2,15 @@
 // what the framework needs (a sensor, a service, another device) does not exist on Linux, so it reports that it is not available.
 @_exported import Foundation
 @_exported import UIKit
-@_exported import CoreGraphics
 
 func _missing<T>(_ what: String = #function) -> T { fatalError("GameKit: \(what) is not available on Linux") }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-open class GKLocalPlayer: GKPlayer, @unchecked Sendable {
-  public static let local: GKLocalPlayer = GKLocalPlayer()
-  open var authenticateHandler: ((UIViewController?, (any Error)?) -> Void)? = nil
-  open var isAuthenticated: Bool = false
-  open var isUnderage: Bool = false
-  open var isMultiplayerGamingRestricted: Bool = false
-  open var isPersonalizedCommunicationRestricted: Bool = false
-  open var isPresentingFriendRequestViewController: Bool = false
-  open var friends: [String]? = nil
-  open func fetchItems(forIdentityVerificationSignature: ((URL?, Data?, Data?, UInt64, (any Error)?) -> Void)? = nil) {  }
-  open func loadFriendsAuthorizationStatus(_ a: @escaping (GKFriendsAuthorizationStatus, (any Error)?) -> Void) { a(.notDetermined, _unavailable()) }
-  open func loadFriends(_ a: @escaping ([GKPlayer]?, (any Error)?) -> Void) { a(nil, _unavailable()) }
-  open func loadFriends(identifiedBy: [String], completionHandler: @escaping ([GKPlayer]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
-  open func loadChallengableFriends(completionHandler: (([GKPlayer]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func loadRecentPlayers(completionHandler: (([GKPlayer]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func presentFriendRequestCreator(from: UIViewController) throws { throw _unavailable() }
-  open func loadDefaultLeaderboardIdentifier(completionHandler: ((String?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func setDefaultLeaderboardIdentifier(_ a: String, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
-  open func register(_ a: any GKLocalPlayerListener) {  }
-  open func unregisterAllListeners() {  }
-  open func unregisterListener(_ a: any GKLocalPlayerListener) {  }
-  open func saveGameData(_ a: Data, withName: String, completionHandler: ((GKSavedGame?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func fetchSavedGames(completionHandler: (([GKSavedGame]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func resolveConflictingSavedGames(_ a: [GKSavedGame], with: Data, completionHandler: (([GKSavedGame]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func deleteSavedGames(withName: String, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
-  open func authenticate(completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
-  open func generateIdentityVerificationSignature(completionHandler: ((URL?, Data?, Data?, UInt64, (any Error)?) -> Void)? = nil) { completionHandler?(nil, nil, nil, 0, _unavailable()) }
-  open func loadDefaultLeaderboardCategoryID(completionHandler: ((String?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func loadFriendPlayers(completionHandler: (([GKPlayer]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func loadFriendsObsoleted(completionHandler: (([String]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func setDefaultLeaderboardCategoryID(_ a: String?, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
-}
 public enum GKFriendsAuthorizationStatus: Int, Sendable {
   case authorized
   case denied
   case notDetermined
   case restricted
-}
-open class GKSavedGame: NSObject, @unchecked Sendable {
-  open var name: String? = nil
-  open var modificationDate: Date? = nil
-  open var deviceName: String? = nil
-  open func loadData(completionHandler: ((Data?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
 }
 public protocol GKSavedGameListener: NSObjectProtocol {
   func player(_ a: GKPlayer, hasConflictingSavedGames: [GKSavedGame])
@@ -59,58 +20,8 @@ extension GKSavedGameListener {
   public func player(_ a: GKPlayer, hasConflictingSavedGames: [GKSavedGame]) {  }
   public func player(_ a: GKPlayer, didModifySavedGame: GKSavedGame) {  }
 }
-open class GKPlayer: GKBasePlayer, @unchecked Sendable {
-  open var gamePlayerID: String = ""
-  open var teamPlayerID: String = ""
-  open var alias: String = ""
-  open var isInvitable: Bool = false
-  open var isFriend: Bool = false
-  open var guestIdentifier: String? = nil
-  open func scopedIDsArePersistent() -> Bool { false }
-  open func loadPhoto(for a: GKPlayer.PhotoSize, withCompletionHandler: ((UIImage?, (any Error)?) -> Void)? = nil) { withCompletionHandler?(nil, _unavailable()) }
-  public static func anonymousGuestPlayer(withIdentifier: String) -> Self { _missing("anonymousGuestPlayer") }
-  public static func loadPlayers(forIdentifiers: [String], withCompletionHandler: (([GKPlayer]?, (any Error)?) -> Void)? = nil) { withCompletionHandler?(nil, _unavailable()) }
-}
-extension GKPlayer { public enum PhotoSize: Int, Sendable {
-  case small
-  case normal
-} }
-open class GKBasePlayer: NSObject, @unchecked Sendable {
-  open var displayName: String? = nil
-  open var playerID: String? = nil
-}
 public protocol GKLocalPlayerListener: GKChallengeListener, GKInviteEventListener, GKTurnBasedEventListener, GKSavedGameListener, GKGameActivityListener {
 }
-open class GKAccessPoint: NSObject, @unchecked Sendable {
-  public static let shared: GKAccessPoint = GKAccessPoint()
-  open var location: GKAccessPoint.Location = .bottomLeading
-  open var frameInScreenCoordinates: CGRect = .zero
-  open var parentWindow: UIWindow? = nil
-  open var isActive: Bool = false
-  open var isPresentingGameCenter: Bool = false
-  open var isVisible: Bool = false
-  open var showHighlights: Bool = false
-  open var isFocused: Bool = false
-  open func trigger(handler: @escaping () -> Void) { handler() }
-  open func trigger(state: GKGameCenterViewControllerState, handler: @escaping () -> Void) { handler() }
-  open func trigger(player: GKPlayer, handler: (() -> Void)? = nil) { handler?() }
-  open func trigger(achievementID: String, handler: (() -> Void)? = nil) { handler?() }
-  open func trigger(leaderboardID: String, playerScope: GKLeaderboard.PlayerScope, timeScope: GKLeaderboard.TimeScope, handler: (() -> Void)? = nil) { handler?() }
-  open func trigger(leaderboardSetID: String, handler: (() -> Void)? = nil) { handler?() }
-  open func trigger(challengeDefinitionID: String, handler: (() -> Void)? = nil) { handler?() }
-  open func trigger(gameActivity: GKGameActivity, handler: (() -> Void)? = nil) { handler?() }
-  open func trigger(gameActivityDefinitionID: String, handler: (() -> Void)? = nil) { handler?() }
-  open func triggerForArcade(handler: (() -> Void)? = nil) { handler?() }
-  open func triggerForChallenges(handler: (() -> Void)? = nil) { handler?() }
-  open func triggerForFriending(handler: (() -> Void)? = nil) { handler?() }
-  open func triggerForPlayTogether(handler: (() -> Void)? = nil) { handler?() }
-}
-extension GKAccessPoint { public enum Location: Int, Sendable {
-  case bottomLeading
-  case bottomTrailing
-  case topLeading
-  case topTrailing
-} }
 open class GKDialogController: NSObject, @unchecked Sendable {
   private static let _shared = GKDialogController()
   public static func shared() -> GKDialogController { _shared }
@@ -118,123 +29,7 @@ open class GKDialogController: NSObject, @unchecked Sendable {
 }
 public protocol GKViewController: NSObjectProtocol {
 }
-open class GKLeaderboard: NSObject, @unchecked Sendable {
-  open var baseLeaderboardID: String = ""
-  open var title: String? = nil
-  open var type: GKLeaderboard.LeaderboardType = .classic
-  open var groupIdentifier: String? = nil
-  open var startDate: Date? = nil
-  open var nextStartDate: Date? = nil
-  open var duration: TimeInterval = 0
-  open var category: String? = nil
-  open var identifier: String? = nil
-  open var isLoading: Bool = false
-  open var localPlayerScore: GKScore? = nil
-  open var maxRange: Int = 0
-  open var playerScope: GKLeaderboard.PlayerScope = .global
-  open var range: NSRange = NSRange()
-  open var scores: [GKScore]? = nil
-  open var timeScope: GKLeaderboard.TimeScope = .today
-  open var activityIdentifier: String = ""
-  open var activityProperties: [String : String] = [:]
-  open var isHidden: Bool = false
-  open var leaderboardDescription: String = ""
-  open var releaseState: GKReleaseState = []
-  public convenience init?(playerIDs: [String]? = nil) { self.init() }
-  public convenience init(players: [GKPlayer]) { self.init() }
-  public static func loadLeaderboards(IDs: [String]? = nil, completionHandler: @escaping ([GKLeaderboard]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
-  open func loadPreviousOccurrence(completionHandler: @escaping (GKLeaderboard?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
-  open func loadImage(completionHandler: ((UIImage?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  public static func submitScore(_ a: Int, context: Int, player: GKPlayer, leaderboardIDs: [String], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func submitScore(_ a: Int, context: Int, player: GKPlayer, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
-  open func loadEntries(for a: GKLeaderboard.PlayerScope, timeScope: GKLeaderboard.TimeScope, range: NSRange, completionHandler: @escaping (GKLeaderboard.Entry?, [GKLeaderboard.Entry]?, Int, (any Error)?) -> Void) { completionHandler(nil, nil, 0, _unavailable()) }
-  open func loadEntries(for a: [GKPlayer], timeScope: GKLeaderboard.TimeScope, completionHandler: @escaping (GKLeaderboard.Entry?, [GKLeaderboard.Entry]?, (any Error)?) -> Void) { completionHandler(nil, nil, _unavailable()) }
-  public static func setDefault(_ a: String?, withCompletionHandler: (((any Error)?) -> Void)? = nil) { withCompletionHandler?(_unavailable()) }
-  public static func loadCategories(completionHandler: (([String]?, [String]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, nil, _unavailable()) }
-  public static func loadLeaderboards(completionHandler: (([GKLeaderboard]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func loadScores(completionHandler: (([GKScore]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-}
-extension GKLeaderboard { public enum LeaderboardType: Int, Sendable {
-  case classic
-  case recurring
-} }
-extension GKLeaderboard { public enum PlayerScope: Int, Sendable {
-  case global
-  case friendsOnly
-} }
-extension GKLeaderboard { public enum TimeScope: Int, Sendable {
-  case today
-  case week
-  case allTime
-} }
-extension GKLeaderboard { open class Entry: NSObject, @unchecked Sendable {
-  open var context: Int = 0
-  open var date: Date = Date(timeIntervalSince1970: 0)
-  open var formattedScore: String = ""
-  private var _player: GKPlayer?; open var player: GKPlayer { get { if let it = _player { return it }; let it: GKPlayer = GKPlayer(); _player = it; return it } set { _player = newValue } }
-  open var rank: Int = 0
-  open var score: Int = 0
-  open func challengeComposeController(withMessage: String? = nil, players: [GKPlayer]? = nil, completion: GKChallengeComposeHandler? = nil) -> UIViewController { _missing("challengeComposeController") }
-  open func challengeComposeController(withMessage: String? = nil, players: [GKPlayer]? = nil, completionHandler: GKChallengeComposeCompletionBlock? = nil) -> UIViewController { _missing("challengeComposeController") }
-} }
 public typealias GKChallengeComposeHandler = (UIViewController, Bool, [String]?) -> Void
-open class GKLeaderboardSet: NSObject, @unchecked Sendable {
-  open var title: String = ""
-  open var identifier: String? = nil
-  open var groupIdentifier: String? = nil
-  open func loadImage(completionHandler: ((UIImage?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  public static func loadLeaderboardSets(completionHandler: (([GKLeaderboardSet]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  open func loadLeaderboards(handler: @escaping ([GKLeaderboard]?, (any Error)?) -> Void) { handler(nil, _unavailable()) }
-  open func loadLeaderboards(completionHandler: (([GKLeaderboard]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-}
-open class GKLeaderboardScore: NSObject, @unchecked Sendable {
-  open var context: Int = 0
-  open var leaderboardID: String = ""
-  private var _player: GKPlayer?; open var player: GKPlayer { get { if let it = _player { return it }; let it: GKPlayer = GKPlayer(); _player = it; return it } set { _player = newValue } }
-  open var value: Int = 0
-}
-open class GKAchievement: NSObject, @unchecked Sendable {
-  open var identifier: String = ""
-  private var _player: GKPlayer?; open var player: GKPlayer { get { if let it = _player { return it }; let it: GKPlayer = GKPlayer(); _player = it; return it } set { _player = newValue } }
-  open var percentComplete: Double = 0
-  open var isCompleted: Bool = false
-  open var lastReportedDate: Date = Date(timeIntervalSince1970: 0)
-  open var showsCompletionBanner: Bool = false
-  open var isHidden: Bool = false
-  open var playerID: String? = nil
-  public convenience init(identifier: String) { self.init(); self.identifier = identifier }
-  public convenience init(identifier: String, player: GKPlayer) { self.init(); self.identifier = identifier; self.player = player }
-  public convenience init?(identifier: String? = nil, forPlayer: String) { self.init() }
-  public static func loadAchievements(completionHandler: (([GKAchievement]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  public static func report(_ a: [GKAchievement], withCompletionHandler: (((any Error)?) -> Void)? = nil) { withCompletionHandler?(_unavailable()) }
-  public static func report(_ a: [GKAchievement], withEligibleChallenges: [GKChallenge], withCompletionHandler: (((any Error)?) -> Void)? = nil) { withCompletionHandler?(_unavailable()) }
-  public static func resetAchievements(completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
-  open func selectChallengeablePlayers(_ a: [GKPlayer], withCompletionHandler: (([GKPlayer]?, (any Error)?) -> Void)? = nil) { withCompletionHandler?(nil, _unavailable()) }
-  open func challengeComposeController(withMessage: String? = nil, players: [GKPlayer], completion: GKChallengeComposeHandler? = nil) -> UIViewController { _missing("challengeComposeController") }
-  open func challengeComposeController(withMessage: String? = nil, players: [GKPlayer], completionHandler: GKChallengeComposeCompletionBlock? = nil) -> UIViewController { _missing("challengeComposeController") }
-  open func challengeComposeController(withPlayers: [String]? = nil, message: String? = nil, completionHandler: GKChallengeComposeCompletionBlock? = nil) -> UIViewController? { nil }
-  open func issueChallenge(toPlayers: [String]? = nil, message: String? = nil) {  }
-  open func report(completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
-  open func selectChallengeablePlayerIDs(_ a: [String]?, withCompletionHandler: (([String]?, (any Error)?) -> Void)? = nil) { withCompletionHandler?(nil, _unavailable()) }
-}
-open class GKAchievementDescription: NSObject, @unchecked Sendable {
-  open var identifier: String = ""
-  open var title: String = ""
-  open var unachievedDescription: String = ""
-  open var achievedDescription: String = ""
-  open var maximumPoints: Int = 0
-  open var isHidden: Bool = false
-  open var isReplayable: Bool = false
-  open var rarityPercent: Double? = nil
-  open var groupIdentifier: String? = nil
-  open var activityIdentifier: String = ""
-  open var activityProperties: [String : String] = [:]
-  open var releaseState: GKReleaseState = []
-  public static func loadAchievementDescriptions(completionHandler: (([GKAchievementDescription]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-  public static func incompleteAchievementImage() -> UIImage { UIImage() }
-  public static func placeholderCompletedAchievementImage() -> UIImage { UIImage() }
-  open func loadImage(completionHandler: ((UIImage?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
-}
 open class GKChallengeDefinition: NSObject, @unchecked Sendable {
   open var title: String = ""
   open var details: String? = nil
@@ -247,6 +42,9 @@ open class GKChallengeDefinition: NSObject, @unchecked Sendable {
   open func loadImage(completionHandler: @escaping (UIImage?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   public static func loadChallengeDefinitions(completionHandler: @escaping ([GKChallengeDefinition]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func hasActiveChallenges(completionHandler: @escaping (Bool, (any Error)?) -> Void) { completionHandler(false, _unavailable()) }
+  open func loadImage() async throws -> UIImage { try await withCheckedThrowingContinuation { (done: CheckedContinuation<UIImage, any Error>) in loadImage(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  public static func loadChallengeDefinitions() async throws -> [GKChallengeDefinition] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKChallengeDefinition], any Error>) in loadChallengeDefinitions(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  @discardableResult open func hasActiveChallenges() async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in hasActiveChallenges(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
 }
 public struct GKReleaseState: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -289,6 +87,9 @@ open class GKGameActivity: NSObject, @unchecked Sendable {
   open func makeMatchRequest() -> GKMatchRequest? { nil }
   open func findMatch(completionHandler: @escaping (GKMatch?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func findPlayersForHostedMatch(completionHandler: @escaping ([GKPlayer]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  @discardableResult public static func checkPendingGameActivityExistence() async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in checkPendingGameActivityExistence(completionHandler: { x in done.resume(returning: x) }) } }
+  open func findMatch() async throws -> GKMatch { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKMatch, any Error>) in findMatch(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func findPlayersForHostedMatch() async throws -> [GKPlayer] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKPlayer], any Error>) in findPlayersForHostedMatch(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 extension GKGameActivity { public enum State: UInt, Sendable {
   case active
@@ -313,6 +114,11 @@ open class GKGameActivityDefinition: NSObject, @unchecked Sendable {
   public static func loadGameActivityDefinitions(IDs: [String]? = nil, completionHandler: @escaping ([GKGameActivityDefinition]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func loadAchievementDescriptions(completionHandler: @escaping ([GKAchievementDescription]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
   open func loadLeaderboards(completionHandler: @escaping ([GKLeaderboard]?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
+  open func loadImage() async throws -> UIImage { try await withCheckedThrowingContinuation { (done: CheckedContinuation<UIImage, any Error>) in loadImage(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  public static func loadGameActivityDefinitions() async throws -> [GKGameActivityDefinition] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKGameActivityDefinition], any Error>) in loadGameActivityDefinitions(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  public static func loadGameActivityDefinitions(IDs: [String]? = nil) async throws -> [GKGameActivityDefinition] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKGameActivityDefinition], any Error>) in loadGameActivityDefinitions(IDs: IDs, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func loadAchievementDescriptions() async throws -> [GKAchievementDescription] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKAchievementDescription], any Error>) in loadAchievementDescriptions(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func loadLeaderboards() async throws -> [GKLeaderboard] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKLeaderboard], any Error>) in loadLeaderboards(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 public enum GKGameActivityPlayStyle: Int, Sendable {
   case asynchronous
@@ -384,6 +190,18 @@ open class GKMatchmaker: NSObject, @unchecked Sendable {
   open func cancelInvite(toPlayer: String) {  }
   open func findPlayers(forHostedMatchRequest: GKMatchRequest, withCompletionHandler: (([String]?, (any Error)?) -> Void)? = nil) { withCompletionHandler?(nil, _unavailable()) }
   open func startBrowsingForNearbyPlayers(reachableHandler: ((String, Bool) -> Void)? = nil) { reachableHandler?("", false) }
+  open func match(for a: GKInvite) async throws -> GKMatch { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKMatch, any Error>) in match(for: a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func findMatch(for a: GKMatchRequest) async throws -> GKMatch { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKMatch, any Error>) in findMatch(for: a, withCompletionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func findPlayers(forHostedRequest: GKMatchRequest) async throws -> [GKPlayer] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKPlayer], any Error>) in findPlayers(forHostedRequest: forHostedRequest, withCompletionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func findMatchedPlayers(_ a: GKMatchRequest) async throws -> GKMatchedPlayers { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKMatchedPlayers, any Error>) in findMatchedPlayers(a, withCompletionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func addPlayers(to: GKMatch, matchRequest: GKMatchRequest) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in addPlayers(to: to, matchRequest: matchRequest, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func queryActivity() async throws -> Int { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Int, any Error>) in queryActivity(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  open func queryPlayerGroupActivity(_ a: Int) async throws -> Int { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Int, any Error>) in queryPlayerGroupActivity(a, withCompletionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  open func queryQueueActivity(_ a: String) async throws -> Int { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Int, any Error>) in queryQueueActivity(a, withCompletionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x) } }) } }
+  open func startBrowsingForNearbyPlayers() async -> (GKPlayer, Bool) { await withCheckedContinuation { (done: CheckedContinuation<(GKPlayer, Bool), Never>) in startBrowsingForNearbyPlayers(handler: { x, y in done.resume(returning: (x, y)) }) } }
+  open func startGroupActivity() async -> GKPlayer { await withCheckedContinuation { (done: CheckedContinuation<GKPlayer, Never>) in startGroupActivity(playerHandler: { x in done.resume(returning: x) }) } }
+  open func findPlayers(forHostedMatchRequest: GKMatchRequest) async throws -> [String] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[String], any Error>) in findPlayers(forHostedMatchRequest: forHostedMatchRequest, withCompletionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func startBrowsingForNearbyPlayers() async -> (String, Bool) { await withCheckedContinuation { (done: CheckedContinuation<(String, Bool), Never>) in startBrowsingForNearbyPlayers(reachableHandler: { x, y in done.resume(returning: (x, y)) }) } }
 }
 open class GKMatchedPlayers: NSObject, @unchecked Sendable {
   open var players: [GKPlayer] = []
@@ -441,7 +259,7 @@ extension GKInviteEventListener {
   public func player(_ a: GKPlayer, didRequestMatchWithPlayers: [String]) {  }
 }
 open class GKInvite: NSObject, @unchecked Sendable {
-  private var _sender: GKPlayer?; open var sender: GKPlayer { get { if let it = _sender { return it }; let it: GKPlayer = GKPlayer(); _sender = it; return it } set { _sender = newValue } }
+  private var _sender: GKPlayer?; open var sender: GKPlayer { get { _sender ?? _missing() } set { _sender = newValue } }
   open var playerAttributes: UInt32 = 0
   open var playerGroup: Int = 0
   open var isHosted: Bool = false
@@ -462,6 +280,9 @@ open class GKMatch: NSObject, @unchecked Sendable {
   open func rematch(completionHandler: ((GKMatch?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
   open func chooseBestHostPlayer(completionHandler: @escaping (String?) -> Void) { completionHandler(nil) }
   open func send(_ a: Data, toPlayers: [String], with: GKMatch.SendDataMode) throws { throw _unavailable() }
+  open func chooseBestHostingPlayer() async -> GKPlayer? { await withCheckedContinuation { (done: CheckedContinuation<GKPlayer?, Never>) in chooseBestHostingPlayer(completionHandler: { x in done.resume(returning: x) }) } }
+  open func rematch() async throws -> GKMatch { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKMatch, any Error>) in rematch(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func chooseBestHostPlayer() async -> String? { await withCheckedContinuation { (done: CheckedContinuation<String?, Never>) in chooseBestHostPlayer(completionHandler: { x in done.resume(returning: x) }) } }
 }
 public protocol GKMatchDelegate: NSObjectProtocol {
   func match(_ a: GKMatch, didReceive: Data, forRecipient: GKPlayer, fromRemotePlayer: GKPlayer)
@@ -545,6 +366,26 @@ open class GKTurnBasedMatch: NSObject, @unchecked Sendable {
   open func participantQuitInTurn(with: GKTurnBasedMatch.Outcome, nextParticipant: GKTurnBasedParticipant, match: Data, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
   open func endMatchInTurn(withMatch: Data, scores: [GKScore]? = nil, achievements: [GKAchievement]? = nil, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
   open func endTurn(withNextParticipant: GKTurnBasedParticipant, match: Data, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
+  public static func find(for a: GKMatchRequest) async throws -> GKTurnBasedMatch { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKTurnBasedMatch, any Error>) in find(for: a, withCompletionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func acceptInvite() async throws -> GKTurnBasedMatch { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKTurnBasedMatch, any Error>) in acceptInvite(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func declineInvite() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in declineInvite(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func rematch() async throws -> GKTurnBasedMatch { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKTurnBasedMatch, any Error>) in rematch(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func loadMatchData() async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in loadMatchData(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func endTurn(withNextParticipants: [GKTurnBasedParticipant], turnTimeout: TimeInterval, match: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endTurn(withNextParticipants: withNextParticipants, turnTimeout: turnTimeout, match: match, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func saveCurrentTurn(withMatch: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in saveCurrentTurn(withMatch: withMatch, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func participantQuitInTurn(with: GKTurnBasedMatch.Outcome, nextParticipants: [GKTurnBasedParticipant], turnTimeout: TimeInterval, match: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in participantQuitInTurn(with: with, nextParticipants: nextParticipants, turnTimeout: turnTimeout, match: match, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func participantQuitOutOfTurn(with: GKTurnBasedMatch.Outcome) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in participantQuitOutOfTurn(with: with, withCompletionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func endMatchInTurn(withMatch: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endMatchInTurn(withMatch: withMatch, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func endMatchInTurn(withMatch: Data, leaderboardScores: [GKLeaderboardScore], achievements: [Any]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endMatchInTurn(withMatch: withMatch, leaderboardScores: leaderboardScores, achievements: achievements, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func sendReminder(to: [GKTurnBasedParticipant], localizableMessageKey: String, arguments: [String]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in sendReminder(to: to, localizableMessageKey: localizableMessageKey, arguments: arguments, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func sendExchange(to: [GKTurnBasedParticipant], data: Data, localizableMessageKey: String, arguments: [String], timeout: TimeInterval) async throws -> GKTurnBasedExchange { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKTurnBasedExchange, any Error>) in sendExchange(to: to, data: data, localizableMessageKey: localizableMessageKey, arguments: arguments, timeout: timeout, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func saveMergedMatch(_ a: Data, withResolvedExchanges: [GKTurnBasedExchange]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in saveMergedMatch(a, withResolvedExchanges: withResolvedExchanges, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  public static func load(withID: String) async throws -> GKTurnBasedMatch { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKTurnBasedMatch, any Error>) in load(withID: withID, withCompletionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  public static func loadMatches() async throws -> [GKTurnBasedMatch] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKTurnBasedMatch], any Error>) in loadMatches(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func remove() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in remove(completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func participantQuitInTurn(with: GKTurnBasedMatch.Outcome, nextParticipant: GKTurnBasedParticipant, match: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in participantQuitInTurn(with: with, nextParticipant: nextParticipant, match: match, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func endMatchInTurn(withMatch: Data, scores: [GKScore]? = nil, achievements: [GKAchievement]? = nil) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endMatchInTurn(withMatch: withMatch, scores: scores, achievements: achievements, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func endTurn(withNextParticipant: GKTurnBasedParticipant, match: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endTurn(withNextParticipant: withNextParticipant, match: match, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 extension GKTurnBasedMatch { public enum Status: Int, Sendable {
   case unknown
@@ -614,6 +455,8 @@ open class GKTurnBasedExchange: NSObject, @unchecked Sendable {
   open var completionDate: Date? = nil
   open func reply(withLocalizableMessageKey: String, arguments: [String], data: Data, completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
   open func cancel(withLocalizableMessageKey: String, arguments: [String], completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
+  open func reply(withLocalizableMessageKey: String, arguments: [String], data: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in reply(withLocalizableMessageKey: withLocalizableMessageKey, arguments: arguments, data: data, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func cancel(withLocalizableMessageKey: String, arguments: [String]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in cancel(withLocalizableMessageKey: withLocalizableMessageKey, arguments: arguments, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum GKTurnBasedExchangeStatus: Int8, Sendable {
   case unknown
@@ -678,50 +521,50 @@ public struct GKError: CustomNSError, Hashable, Sendable {
   public static var debugMode: GKError.Code { .debugMode }
 }
 extension GKError { public enum Code: Int, Sendable {
-  case gameUnrecognized
-  case notSupported
-  case appUnlisted
-  case unknown
-  case cancelled
-  case communicationsFailure
-  case invalidPlayer
-  case invalidParameter
-  case gameSessionRequestInvalid
-  case apiNotAvailable
-  case connectionTimeout
-  case apiObsolete
-  case userDenied
-  case invalidCredentials
-  case notAuthenticated
-  case authenticationInProgress
-  case parentalControlsBlocked
-  case playerStatusExceedsMaximumLength
-  case playerStatusInvalid
-  case underage
-  case playerPhotoFailure
-  case ubiquityContainerUnavailable
-  case notAuthorized
-  case iCloudUnavailable
-  case lockdownMode
-  case friendListDescriptionMissing
-  case friendListRestricted
-  case friendListDenied
-  case friendRequestNotAvailable
-  case matchRequestInvalid
-  case unexpectedConnection
-  case invitationsDisabled
-  case matchNotConnected
-  case restrictedToAutomatch
-  case turnBasedMatchDataTooLarge
-  case turnBasedTooManySessions
-  case turnBasedInvalidParticipant
-  case turnBasedInvalidTurn
-  case turnBasedInvalidState
-  case scoreNotSet
-  case challengeInvalid
-  case debugMode
+  case gameUnrecognized = 15
+  case notSupported = 16
+  case appUnlisted = 37
+  case unknown = 1
+  case cancelled = 2
+  case communicationsFailure = 3
+  case invalidPlayer = 8
+  case invalidParameter = 17
+  case gameSessionRequestInvalid = 29
+  case apiNotAvailable = 31
+  case connectionTimeout = 33
+  case apiObsolete = 34
+  case userDenied = 4
+  case invalidCredentials = 5
+  case notAuthenticated = 6
+  case authenticationInProgress = 7
+  case parentalControlsBlocked = 10
+  case playerStatusExceedsMaximumLength = 11
+  case playerStatusInvalid = 12
+  case underage = 14
+  case playerPhotoFailure = 26
+  case ubiquityContainerUnavailable = 27
+  case notAuthorized = 32
+  case iCloudUnavailable = 35
+  case lockdownMode = 36
+  case friendListDescriptionMissing = 100
+  case friendListRestricted = 101
+  case friendListDenied = 102
+  case friendRequestNotAvailable = 103
+  case matchRequestInvalid = 13
+  case unexpectedConnection = 18
+  case invitationsDisabled = 25
+  case matchNotConnected = 28
+  case restrictedToAutomatch = 30
+  case turnBasedMatchDataTooLarge = 20
+  case turnBasedTooManySessions = 21
+  case turnBasedInvalidParticipant = 22
+  case turnBasedInvalidTurn = 23
+  case turnBasedInvalidState = 24
+  case scoreNotSet = 9
+  case challengeInvalid = 19
+  case debugMode = 38
 } }
-open class GKAchievementViewController: GKGameCenterViewController, @unchecked Sendable {
+open class GKAchievementViewController: GKGameCenterViewController {
   open var achievementDelegate: (any GKAchievementViewControllerDelegate)! = nil
 }
 open class GKChallengeEventHandler: NSObject, @unchecked Sendable {
@@ -741,6 +584,7 @@ open class GKChallenge: NSObject, @unchecked Sendable {
   open var receivingPlayerID: String? = nil
   public static func loadReceivedChallenges(completionHandler: (([GKChallenge]?, (any Error)?) -> Void)? = nil) { completionHandler?(nil, _unavailable()) }
   open func decline() {  }
+  public static func loadReceivedChallenges() async throws -> [GKChallenge] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKChallenge], any Error>) in loadReceivedChallenges(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 public enum GKChallengeState: Int, Sendable {
   case invalid
@@ -756,30 +600,18 @@ open class GKScoreChallenge: GKChallenge, @unchecked Sendable {
 open class GKAchievementChallenge: GKChallenge, @unchecked Sendable {
   open var achievement: GKAchievement? = nil
 }
-open class GKCloudPlayer: GKBasePlayer, @unchecked Sendable {
+open class GKCloudPlayer: GKBasePlayer {
   public static func getCurrentSignedInPlayer(forContainer: String? = nil, completionHandler: @escaping (GKCloudPlayer?, (any Error)?) -> Void) { completionHandler(nil, _unavailable()) }
-}
-open class GKGameCenterViewController: UINavigationController {
-  open var gameCenterDelegate: (any GKGameCenterControllerDelegate)? = nil
-  open var viewState: GKGameCenterViewControllerState = .`default`
-  open var leaderboardIdentifier: String? = nil
-  open var leaderboardCategory: String? = nil
-  open var leaderboardTimeScope: GKLeaderboard.TimeScope = .today
-  public convenience init(state: GKGameCenterViewControllerState) { self.init() }
-  public convenience init(leaderboard: GKLeaderboard, playerScope: GKLeaderboard.PlayerScope) { self.init() }
-  public convenience init(leaderboardID: String, playerScope: GKLeaderboard.PlayerScope, timeScope: GKLeaderboard.TimeScope) { self.init() }
-  public convenience init(leaderboardSetID: String) { self.init() }
-  public convenience init(achievementID: String) { self.init() }
-  public convenience init(player: GKPlayer) { self.init() }
+  public static func getCurrentSignedInPlayer(forContainer: String? = nil) async throws -> GKCloudPlayer { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKCloudPlayer, any Error>) in getCurrentSignedInPlayer(forContainer: forContainer, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
 }
 public enum GKGameCenterViewControllerState: Int, Sendable {
-  case `default`
-  case leaderboards
-  case achievements
-  case challenges
-  case localPlayerProfile
-  case dashboard
-  case localPlayerFriendsList
+  case `default` = -1
+  case leaderboards = 0
+  case achievements = 1
+  case challenges = 2
+  case localPlayerProfile = 3
+  case dashboard = 4
+  case localPlayerFriendsList = 5
 }
 public protocol GKGameCenterControllerDelegate: NSObjectProtocol {
   func gameCenterViewControllerDidFinish(_ a: GKGameCenterViewController)
@@ -810,6 +642,17 @@ open class GKGameSession: NSObject, @unchecked Sendable {
   open func send(_ a: Data, with: GKTransportType, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func clearBadge(for a: [GKCloudPlayer], completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
   open func sendMessage(withLocalizedFormatKey: String, arguments: [String], data: Data? = nil, to: [GKCloudPlayer], badgePlayers: Bool, completionHandler: @escaping ((any Error)?) -> Void) { completionHandler(_unavailable()) }
+  public static func createSession(inContainer: String? = nil, withTitle: String, maxConnectedPlayers: Int) async throws -> GKGameSession { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKGameSession, any Error>) in createSession(inContainer: inContainer, withTitle: withTitle, maxConnectedPlayers: maxConnectedPlayers, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  public static func load(withIdentifier: String) async throws -> GKGameSession { try await withCheckedThrowingContinuation { (done: CheckedContinuation<GKGameSession, any Error>) in load(withIdentifier: withIdentifier, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  public static func loadSessions(inContainer: String? = nil) async throws -> [GKGameSession] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[GKGameSession], any Error>) in loadSessions(inContainer: inContainer, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  public static func remove(withIdentifier: String) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in remove(withIdentifier: withIdentifier, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func getShareURL() async throws -> URL { try await withCheckedThrowingContinuation { (done: CheckedContinuation<URL, any Error>) in getShareURL(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func loadData() async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in loadData(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func save(_ a: Data) async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in save(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { done.resume(returning: x!) } }) } }
+  open func setConnectionState(_ a: GKConnectionState) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in setConnectionState(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func send(_ a: Data, with: GKTransportType) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in send(a, with: with, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func clearBadge(for a: [GKCloudPlayer]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in clearBadge(for: a, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
+  open func sendMessage(withLocalizedFormatKey: String, arguments: [String], data: Data? = nil, to: [GKCloudPlayer], badgePlayers: Bool) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in sendMessage(withLocalizedFormatKey: withLocalizedFormatKey, arguments: arguments, data: data, to: to, badgePlayers: badgePlayers, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum GKTransportType: Int, Sendable {
   case reliable
@@ -834,7 +677,7 @@ open class GKFriendRequestComposeViewController: UINavigationController {
   open func addRecipients(withPlayerIDs: [String]) {  }
   open func setMessage(_ a: String?) {  }
 }
-open class GKLeaderboardViewController: GKGameCenterViewController, @unchecked Sendable {
+open class GKLeaderboardViewController: GKGameCenterViewController {
   open var category: String! = nil
   open var leaderboardDelegate: (any GKLeaderboardViewControllerDelegate)! = nil
   open var timeScope: GKLeaderboard.TimeScope = .today
@@ -849,30 +692,6 @@ open class GKPeerPickerController: NSObject, @unchecked Sendable {
 public enum GKPeerPickerConnectionType: UInt, Sendable {
   case nearby
   case online
-}
-open class GKScore: NSObject, @unchecked Sendable {
-  open var category: String? = nil
-  open var context: UInt64 = 0
-  open var date: Date = Date(timeIntervalSince1970: 0)
-  open var formattedValue: String? = nil
-  open var leaderboardIdentifier: String = ""
-  private var _player: GKPlayer?; open var player: GKPlayer { get { if let it = _player { return it }; let it: GKPlayer = GKPlayer(); _player = it; return it } set { _player = newValue } }
-  open var rank: Int = 0
-  open var value: Int64 = 0
-  open var shouldSetDefaultLeaderboard: Bool = false
-  open var playerID: String? = nil
-  public convenience init(leaderboardIdentifier: String) { self.init(); self.leaderboardIdentifier = leaderboardIdentifier }
-  public convenience init(leaderboardIdentifier: String, player: GKPlayer) { self.init(); self.leaderboardIdentifier = leaderboardIdentifier; self.player = player }
-  public convenience init(category: String? = nil) { self.init(); self.category = category }
-  public convenience init?(leaderboardIdentifier: String, forPlayer: String) { self.init(); self.leaderboardIdentifier = leaderboardIdentifier }
-  public static func report(_ a: [GKLeaderboardScore], withEligibleChallenges: [GKChallenge], withCompletionHandler: (((any Error)?) -> Void)? = nil) { withCompletionHandler?(_unavailable()) }
-  public static func report(_ a: [GKScore], withCompletionHandler: (((any Error)?) -> Void)? = nil) { withCompletionHandler?(_unavailable()) }
-  public static func report(_ a: [GKScore], withEligibleChallenges: [GKChallenge], withCompletionHandler: (((any Error)?) -> Void)? = nil) { withCompletionHandler?(_unavailable()) }
-  open func challengeComposeController(withMessage: String? = nil, players: [GKPlayer]? = nil, completion: GKChallengeComposeHandler? = nil) -> UIViewController { _missing("challengeComposeController") }
-  open func challengeComposeController(withMessage: String? = nil, players: [GKPlayer]? = nil, completionHandler: GKChallengeComposeCompletionBlock? = nil) -> UIViewController { _missing("challengeComposeController") }
-  open func challengeComposeController(withPlayers: [String]? = nil, message: String? = nil, completionHandler: GKChallengeComposeCompletionBlock? = nil) -> UIViewController? { nil }
-  open func issueChallenge(toPlayers: [String]? = nil, message: String? = nil) {  }
-  open func report(completionHandler: (((any Error)?) -> Void)? = nil) { completionHandler?(_unavailable()) }
 }
 open class GKSession: NSObject, @unchecked Sendable {
   open var delegate: (any GKSessionDelegate)! = nil
@@ -1038,10 +857,6 @@ public struct GKVoiceChatServiceError: CustomNSError, Hashable, Sendable {
   public static var unableToConnectError: GKVoiceChatServiceError.Code { .unableToConnectError }
   public static var uninitializedClientError: GKVoiceChatServiceError.Code { .uninitializedClientError }
   public static var unsupportedRemoteVersionError: GKVoiceChatServiceError.Code { .unsupportedRemoteVersionError }
-}
-open class GKNotificationBanner: NSObject, @unchecked Sendable {
-  public static func show(withTitle: String? = nil, message: String? = nil, completionHandler: (() -> Void)? = nil) { completionHandler?() }
-  public static func show(withTitle: String? = nil, message: String? = nil, duration: TimeInterval, completionHandler: (() -> Void)? = nil) { completionHandler?() }
 }
 public protocol GKAchievementViewControllerDelegate: NSObjectProtocol {
   func achievementViewControllerDidFinish(_ a: GKAchievementViewController!)

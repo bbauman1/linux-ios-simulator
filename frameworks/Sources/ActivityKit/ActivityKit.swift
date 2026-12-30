@@ -1,4 +1,5 @@
 @_exported import Foundation
+@_exported import UserNotifications
 import FoundationAdditions
 
 // Live Activities live only in memory. Nothing shows them, because there is no lock screen and no Dynamic Island here.

@@ -56,6 +56,17 @@ struct KeyboardTraits: Hashable {
     let keyboard = StateLocation<KeyboardTraits?>(nil)
     enum Shift { case off, on, locked }
     let shift = StateLocation(Shift.off), showsMenu = StateLocation(false)
+    /// A selectable text that a finger rested on, and its place in the window. The menu then offers to copy it.
+    let copied = StateLocation<Copied?>(nil)
+    struct Copied: Equatable { let string: String, frame: CGRect }
+    /// Whether the touch that opened that menu goes on.
+    var isCopiedNew = false
+    func offerCopy(_ string: String, _ frame: CGRect) {
+        focus(nil)
+        copied.set(Copied(string: string, frame: frame), transaction: .current)
+        isCopiedNew = true
+    }
+    func endCopy() { if !isCopiedNew, copied.current != nil { copied.set(nil, transaction: .current) } }
     /// What the suggestions are for.
     let word = StateLocation("")
     let hasText = StateLocation(false)
@@ -203,11 +214,17 @@ struct KeyboardTraits: Hashable {
     /// The menu over the text.
     enum Command: String { case cut = "Cut", copy = "Copy", paste = "Paste", select = "Select", selectAll = "Select All", autoFill = "AutoFill" }
     var commands: [Command] {
+        if copied.current != nil { return [.copy] }
         let range = range, isSecure = input?.traits().isSecure == true
         if !range.isEmpty { return isSecure ? [.paste, .autoFill] : [.cut, .copy, .paste, .autoFill] }
         return string.isEmpty ? [.paste, .autoFill] : [.paste, .select, .selectAll, .autoFill]
     }
     func perform(_ command: Command) {
+        if let copied = copied.current {
+            Self.clipboard.write(copied.string)
+            self.copied.set(nil, transaction: .current)
+            return
+        }
         let range = range, text = Array(string)
         switch command {
         case .cut, .copy:
@@ -232,6 +249,7 @@ struct KeyboardTraits: Hashable {
 
     /// The selection or the cursor, in the window.
     var selectionFrame: CGRect? {
+        if let copied = copied.current { return copied.frame }
         guard let input else { return nil }
         let range = range, geometry = input.geometry, engine = host.textEngine
         let parts = range.isEmpty ? [geometry.caret(range.lowerBound, engine)].compactMap { $0 } : geometry.rects(range, engine)

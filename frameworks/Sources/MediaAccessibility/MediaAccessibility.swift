@@ -59,6 +59,7 @@ open class MAMusicHapticsManager: NSObject, @unchecked Sendable {
   open func checkHapticTrackAvailabilityForMedia(matchingCode: String, completionHandler: ((Bool) -> Void)? = nil) { completionHandler?(false) }
   @discardableResult open func addStatusObserver(_ a: @escaping (String, Bool) -> Void) -> (any NSCopying)? { a("", false); return nil }
   open func removeStatusObserver(_ a: any NSCopying) {  }
+  @discardableResult open func checkHapticTrackAvailabilityForMedia(matchingCode: String) async -> Bool { await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in checkHapticTrackAvailabilityForMedia(matchingCode: matchingCode, completionHandler: { x in done.resume(returning: x) }) } }
 }
 public struct MAMusicHaptics: @unchecked Sendable {
   public static var enabledStatusDidChangeNotification: Notification.Name { Notification.Name("enabledStatusDidChangeNotification") }
