@@ -62,6 +62,13 @@
    "sha": "87560afd904f992ef108d5ff571ec236c7006893",
    "title": "Need less stack per nested view, and measured sliders, section margins and corners",
    "since": 1798640932.8282835
+  },
+  {
+   "pr": 428,
+   "branch": "glass/speed",
+   "sha": "b224d99a06d671afc9ccce8c3df6c01bc6b7c229",
+   "title": "On-screen keyboard in live SwiftUI apps, and alert and toolbar details",
+   "since": 1798641089.0612671
   }
  ],
  "refused": {},
