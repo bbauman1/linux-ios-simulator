@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		0742F5065C06371C23359A4F /* BarsController.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1AF275D14CEE1671F695DF9 /* BarsController.swift */; };
 		607340D6E33027E0F36DB9A1 /* SearchControllers.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2BA95B4CBBE429487BF20265 /* SearchControllers.swift */; };
+		94E8489A51D644EF6146A4BC /* ToolbarController.swift in Sources */ = {isa = PBXBuildFile; fileRef = DBA17837BC09A9921CF427EA /* ToolbarController.swift */; };
 		43045DEC5F4063B721399376 /* ControlsViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA9F2E0996E14E67C99725E3 /* ControlsViewController.swift */; };
 		49A6032BE679CE2020889C4D /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86B01D871FD8892B2BAA73BF /* AppDelegate.swift */; };
 		6F19A721B8700B456FB6807B /* Backdrop.swift in Sources */ = {isa = PBXBuildFile; fileRef = AE361C18FA835FFE8643E755 /* Backdrop.swift */; };
@@ -22,6 +23,7 @@
 		BA9F2E0996E14E67C99725E3 /* ControlsViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ControlsViewController.swift; sourceTree = "<group>"; };
 		C1AF275D14CEE1671F695DF9 /* BarsController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BarsController.swift; sourceTree = "<group>"; };
 		2BA95B4CBBE429487BF20265 /* SearchControllers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchControllers.swift; sourceTree = "<group>"; };
+		DBA17837BC09A9921CF427EA /* ToolbarController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ToolbarController.swift; sourceTree = "<group>"; };
 		E49658F769BB1E9CD1E8EFEF /* GlassUIKit.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = GlassUIKit.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -33,6 +35,7 @@
 				AE361C18FA835FFE8643E755 /* Backdrop.swift */,
 				C1AF275D14CEE1671F695DF9 /* BarsController.swift */,
 				2BA95B4CBBE429487BF20265 /* SearchControllers.swift */,
+				DBA17837BC09A9921CF427EA /* ToolbarController.swift */,
 				BA9F2E0996E14E67C99725E3 /* ControlsViewController.swift */,
 				0CA44AA354FCB80119EA0229 /* MergeViewController.swift */,
 			);
@@ -114,6 +117,7 @@
 				6F19A721B8700B456FB6807B /* Backdrop.swift in Sources */,
 				0742F5065C06371C23359A4F /* BarsController.swift in Sources */,
 				607340D6E33027E0F36DB9A1 /* SearchControllers.swift in Sources */,
+				94E8489A51D644EF6146A4BC /* ToolbarController.swift in Sources */,
 				43045DEC5F4063B721399376 /* ControlsViewController.swift in Sources */,
 				96635DF39DCEA209D222A8FC /* MergeViewController.swift in Sources */,
 			);
