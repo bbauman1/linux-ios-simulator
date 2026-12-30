@@ -38,6 +38,8 @@ extern NSInteger SIMFiniteAnimations;
 @property(nonatomic, readonly) NSArray<CALayer *> *_Nonnull simSublayers;  // with those
 /// Animations added with addAnimation:forKey:, by key.
 @property(nonatomic, strong) NSMutableDictionary *simRecords;
+/// Set while animations of the app's own properties have the layer drawn in every frame.
+@property(nonatomic, strong) id simRedraw;
 /// Adds to the renderer's layer. `begin` is on the layer's clock.
 - (void)simRun:(SrAnimation *_Nonnull)a key:(const char *_Nonnull)key begin:(double)begin finite:(BOOL)finite
         states:(NSArray<SIMAnimationState *> *_Nullable)states done:(void (^_Nullable)(BOOL finished))done;
@@ -55,6 +57,11 @@ extern NSInteger SIMFiniteAnimations;
 - (void)simDisplayTree;
 @end
 
+@interface CALayer (SIMOwnProperties)
+@property(nonatomic, readonly) BOOL simOwnMoves;
+/// Gives `shown` what animations make of the app's own properties at that time.
+- (void)simPutOwnInto:(CALayer *)shown at:(double)now;
+@end
 @interface CABasicAnimation ()
 @property(nonatomic, strong, nullable) id simModelPath;
 @end

@@ -58,6 +58,8 @@ typedef struct SrGlassCache SrGlassCache;  // what glass keeps between frames
 
 SR_API void *sr_retain(void *object);
 SR_API void sr_release(void *object);
+// What the calling thread draws from now on can wait: it leaves most cores to other threads, such as one that draws frames.
+SR_API void sr_thread_yields(bool yields);
 
 // ------------------------------------------------------------------ paths
 typedef enum { SR_CAP_BUTT = 0, SR_CAP_ROUND = 1, SR_CAP_SQUARE = 2 } SrLineCap;    // = CGLineCap
@@ -118,6 +120,10 @@ SR_API int32_t sr_image_encoded_orientation(const void *data, size_t length);
 SR_API SrImage *sr_image_create_subimage(const SrImage *, SrRect pixel_rect);
 SR_API SrImage *sr_image_copy_with_scale(const SrImage *, double scale);  // shares the pixels
 SR_API SrImage *sr_image_copy_from_display_p3(const SrImage *);  // its pixels were Display P3 values: now the same colours in sRGB
+// A mesh gradient, as in SwiftUI: colours at the crossings of a grid whose lines can bend. `points` has ten numbers for each crossing, row by row:
+// its place, then the points that its lines leave it towards on the left, up, right and down, all from 0 to 1. `colors` has four numbers each,
+// red, green, blue and alpha, or Oklab's three and alpha if `perceptual`, with alpha multiplied in; so has `background`, which shows outside the mesh.
+SR_API SrImage *sr_image_create_mesh(int32_t columns, int32_t rows, const float *points, const float *colors, const float *background, bool smooth, bool perceptual, int32_t width, int32_t height);
 SR_API SrImage *sr_image_create_from_picture(const SrPicture *, SrSize size, double scale, bool opaque);
 SR_API int32_t sr_image_pixel_width(const SrImage *);
 SR_API int32_t sr_image_pixel_height(const SrImage *);
@@ -272,6 +278,12 @@ SR_API void sr_context_begin_filter_layer(SrContext *, double blur_radius, const
 // belongs into the layer too. Nothing shows outside the area, and a shadow in force is left out. End it with sr_context_end_layer.
 SR_API void sr_context_begin_edge_layer(SrContext *, SrRect area, bool towards_bottom, double fade, const double *blurs, const double *strengths, const double *glows,
                                         double glow_radius, int32_t count);
+
+// Remembers the page as it is now beside the start of an edge layer that comes later with the same area. Call it before drawing
+// what continues into the edge. Glass in the edge then sees the page there without that. Otherwise it sees a mirror image of the
+// page inside the edge, which can show where the background isn't plain. What is drawn in between may reach up to 60 points into
+// the area, so that materials see their surroundings: beginning the edge layer puts the page back there.
+SR_API void sr_context_keep_page(SrContext *, SrRect area, bool towards_bottom);
 
 // SwiftUI's shader effects. The library is a default.metallib made by
 // objc-frameworks/metal/metalc. NULL if it or the function doesn't exist.
@@ -605,6 +617,9 @@ typedef enum {
     SR_INSTANCE_COLOR_OFFSETS, // 4: 0, for red, green, blue and alpha
     SR_BACKDROP_COLOR_MATRIX, // 20: identity, 4x5 row-major, on what is behind this layer's rounded bounds, after blur and saturation
     SR_ANCHOR_Z,            // 1: 0. CALayer.anchorPointZ: transforms turn around a point this far in front of the layer
+    // With 1, SR_COLOR_MATRIX changes what is behind the layer instead: it shows through the layer and its sublayers, as much as
+    // they cover, and their own colours aren't drawn. Nothing is behind the parts of a group that is faded, blurred or masked.
+    SR_COLOR_MATRIX_BEHIND, // 1: 0. Not animatable
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).

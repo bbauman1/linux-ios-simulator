@@ -146,15 +146,17 @@ extern "C" void NAME(__wrap_, FILL_PATH)(const SkPathRaw &path, SkBlitter *blitt
 namespace {
 class Pool {
 public:
-    static thread_local bool inside;
+    static thread_local bool inside, yields;
     static Pool &shared() { static Pool &p = *new Pool; return p; }
     // Several threads can each have a job at a time. From inside a job, `work` is done alone.
     void run(int count, const std::function<void(int)> &work) {
         if (count < 2 || threads_ == 0 || inside) { for (int i = 0; i < count; i++) work(i); return; }
-        Job job{&work, count};
+        // One that can wait leaves most cores to the frames.
+        Job job{&work, count, yields ? std::max(1, threads_ / 3) : threads_};
         {
             std::lock_guard<std::mutex> hold(lock_);
-            jobs_.push_back(&job);
+            // Those that can't wait come first.
+            if (yields) jobs_.push_back(&job); else jobs_.insert(jobs_.begin(), &job);
         }
         wake_.notify_all();
         help(job);
@@ -167,7 +169,7 @@ public:
 private:
     struct Job {
         const std::function<void(int)> *work;
-        int count, joined = 0;
+        int count, most, joined = 0;
         std::atomic<int> next{0};
     };
     Pool() {
@@ -179,7 +181,7 @@ private:
                 for (;;) {
                     Job *job = nullptr;
                     wake_.wait(hold, [&] {
-                        for (Job *j : jobs_) if (j->next < j->count) { job = j; return true; }
+                        for (Job *j : jobs_) if (j->next < j->count && j->joined < j->most) { job = j; return true; }
                         return false;
                     });
                     job->joined++;
@@ -203,7 +205,7 @@ private:
     std::vector<Job *> jobs_;
     int threads_ = 0;
 };
-thread_local bool Pool::inside = false;
+thread_local bool Pool::inside = false, Pool::yields = false;
 
 // What one thread does alone. The parts of a parallel job count as that job.
 #define TRACE(name, ...) Trace name; if (Trace::limit() >= 0 && !Pool::inside) name.begin(__VA_ARGS__)
@@ -225,12 +227,63 @@ struct Prepared final : SkDrawable {
     const char *getTypeName() const override { return "SrPrepared"; }
     SkRect onGetBounds() override { return SkRect::Make(area); }
     void onDraw(SkCanvas *c) override {
-        if (draw_prepared(c, filter.get(), area)) return;
+        if (draw_prepared(c, filter.get(), area, paint)) return;
         // The filter gives all that it has, whatever the rectangle.
         c->save();
         c->clipIRect(area);
-        c->drawRect(SkRect::Make(area), paint);
+        // Skia gives a rectangle's opacity to what the filter reads, and this filter doesn't read. A layer keeps it.
+        if (const SkRect b = SkRect::Make(area); paint.getAlpha() != 255 || paint.getColorFilter()) c->saveLayer(&b, &paint), c->drawRect(b, SkPaint()), c->restore();  // recordings leave empty layers out
+        else c->drawRect(b, paint);
         c->restore();
+    }
+};
+// Such a result in parts, around a middle that is clear or that `solid` fills. `corner` is where `done` counts from, and `middle` counts from there too.
+void draw_done(SkCanvas *c, const sk_sp<SkImageFilter> &done, SkIPoint corner, SkIRect middle, const SkImage *solid, const SkPaint &with) {
+    SkPaint paint = with;
+    paint.setImageFilter(done);
+    c->translate((float)corner.x(), (float)corner.y());
+    const SkIRect all = done->computeFastBounds({}).roundOut();
+    auto part = [&](SkIRect r) {
+        if (!r.intersect(all)) return;
+        auto d = sk_make_sp<Prepared>();
+        d->filter = done, d->area = r, d->paint = paint;
+        c->drawDrawable(d.get());
+    };
+    if (!SkIRect::Intersects(middle, all)) { part(all); return; }
+    part(SkIRect::MakeLTRB(all.left(), all.top(), all.right(), middle.top()));
+    part(SkIRect::MakeLTRB(all.left(), middle.top(), middle.left(), middle.bottom()));
+    part(SkIRect::MakeLTRB(middle.right(), middle.top(), all.right(), middle.bottom()));
+    part(SkIRect::MakeLTRB(all.left(), middle.bottom(), all.right(), all.bottom()));
+    paint.setImageFilter(nullptr);
+    if (solid) c->drawImage(solid, (float)middle.left(), (float)middle.top(), SkSamplingOptions(), &paint);
+}
+SkIRect even_middle(const SkImage &image, bool *clear);
+sk_sp<SkImage> solid_part(const sk_sp<SkImage> &image, const SkIRect &r);
+// Something soft that is worked out only before the strips begin: all that a page has at once, each on a core of its own.
+struct Soon final : SkDrawable {
+    sk_sp<SkDrawable> content;
+    SkPaint paint;                          // of the layer, with the filter
+    SkMatrix matrix;
+    SkIRect area, clip;                     // of the content, and what is looked at
+    sk_sp<SkImageFilter> done;
+    SkIRect middle = SkIRect::MakeEmpty();
+    sk_sp<SkImage> solid;
+    const char *getTypeName() const override { return "SrPrepared"; }
+    SkRect onGetBounds() override {
+        SkIRect r = soft_reach(paint.getImageFilter(), matrix, area);
+        return r.intersect(clip) ? SkRect::Make(r) : SkRect::MakeEmpty();
+    }
+    void onDraw(SkCanvas *c) override { if (done) draw_done(c, done, {0, 0}, middle, solid.get(), paint); }
+    void work(sk_sp<SkImage> image) {
+        done = soft_prepared(paint.getImageFilter(), matrix, image, area.topLeft(), clip);
+        content = nullptr;
+        if (!done || !paint.isSrcOver()) return;
+        bool clear = false;
+        middle = even_middle(*image, &clear);
+        if (middle.isEmpty()) {}
+        else if (clear) middle = soft_beyond(paint.getImageFilter(), matrix, middle);
+        else if (!casts_shadow(paint.getImageFilter()) || !(solid = solid_part(image, middle))) middle.setEmpty();
+        if (!middle.isEmpty()) middle.offset(area.topLeft());
     }
 };
 bool is_prepared(SkDrawable *d) { return (d->getTypeName() && !std::strcmp(d->getTypeName(), "SrPrepared")) || is_rows(d); }
@@ -298,6 +351,7 @@ private:
 }  // namespace
 
 void in_parallel(int count, const std::function<void(int)> &work) { Pool::shared().run(count, work); }
+void sr_thread_yields(bool yields) { Pool::yields = yields; }
 void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw, uint64_t key) {
     auto d = sk_make_sp<LiveDrawable>();
     d->draw = std::move(draw);
@@ -477,6 +531,33 @@ private:
         }
         old_[strip] = false;
     }
+    // Works out what is soft and small. With only a few, the cores share each instead.
+    void prepare() {
+        if (soon_.empty()) return;
+        TRACE(trace, "%d shadows or blurs", (int)soon_.size());
+        const std::vector<sk_sp<Soon>> all = std::move(soon_);
+        soon_.clear();
+        auto draw = [&](Soon &s, bool strips) {
+            auto own = SkSurfaces::Raster(surface_->imageInfo().makeDimensions(s.area.size()), &surface_->props());
+            SkPixmap to;
+            if (!own || !own->peekPixels(&to)) return;
+            if (strips) {
+                FrameCanvas inside(own, false, true);
+                inside.translate(-(float)s.area.left(), -(float)s.area.top());
+                s.content->draw(&inside);
+                inside.flush();
+            } else {
+                SkBitmap pixels;
+                pixels.installPixels(to);
+                Strip c(pixels, surface_->props());
+                c.translate(-(float)s.area.left(), -(float)s.area.top());
+                s.content->draw(&c);
+            }
+            s.work(own->makeImageSnapshot());
+        };
+        if (all.size() < 3) for (auto &s : all) draw(*s, true);
+        else in_parallel((int)all.size(), [&](int i) { draw(*all[i], false); });
+    }
     // Draws all that waits in the strips with some of these rows. Each strip knows how far it is.
     // `clear`: also strips where nothing is drawn, if they hold old contents.
     void play(int top, int bottom, bool clear = true) {
@@ -494,6 +575,7 @@ private:
             else strips.push_back({i, 1, layers});
         }
         if (strips.empty()) return;
+        prepare();
         untouched_ = false;
         used_.join(all_drawn);
         {
@@ -712,6 +794,19 @@ private:
                     kept = nullptr;
                 }
             }
+            // Too small to hide much, so nothing needs to know its pixels before the strips.
+            if (soft && !alone_ && !image && !kept && !area.isEmpty() && (int64_t)area.width() * area.height() * 6 < (int64_t)surface_->width() * surface_->height()) {
+                auto d = sk_make_sp<Soon>();
+                d->content = content, d->paint = outer_.paint, d->matrix = flat, d->area = area, d->clip = outer_.clip;
+                if (d->getBounds().isEmpty()) return;
+                soon_.push_back(d);
+                main = recorder_.getRecordingCanvas();
+                main->save();
+                main->setMatrix(SkM44());
+                main->drawDrawable(d.get());
+                main->restore();
+                return;
+            }
             const bool take_it = !image && !kept && !soft && !shader && !varies && !area.isEmpty() && outer_.paint.isSrcOver() && outer_.paint.getAlpha() == 255 &&
                                  !outer_.paint.getColorFilter() && !outer_.paint.getImageFilter() && !outer_.flags && can_take(area);
             if (take_it) area = SkIRect::MakeWH(surface_->width(), surface_->height());
@@ -792,33 +887,9 @@ private:
                 return;
             }
             if (done) {
-                SkPaint paint = outer_.paint;
-                paint.setImageFilter(done);
-                c->setMatrix(SkMatrix::Translate((float)corner.x(), (float)corner.y()));
-                const SkIRect all = done->computeFastBounds({}).roundOut();
+                c->setMatrix(SkM44());
                 if (!middle.isEmpty()) middle.offset(-corner);
-                auto part = [&](SkIRect r) {
-                    if (!r.intersect(all)) return;
-                    if (!paint.isSrcOver() || paint.getAlpha() != 255 || paint.getColorFilter()) {
-                        c->save();
-                        c->clipIRect(r);
-                        // Skia gives a rectangle's opacity to what the filter reads, and this filter doesn't read. A layer keeps it.
-                        if (const SkRect b = SkRect::Make(r); paint.getAlpha() != 255 || paint.getColorFilter()) c->saveLayer(&b, &paint), c->drawRect(b, SkPaint()), c->restore();  // recordings leave empty layers out
-                        else c->drawRect(b, paint);
-                        c->restore();
-                        return;
-                    }
-                    auto d = sk_make_sp<Prepared>();
-                    d->filter = done, d->area = r, d->paint = paint;
-                    c->drawDrawable(d.get());
-                };
-                if (!SkIRect::Intersects(middle, all)) { part(all); return; }
-                part(SkIRect::MakeLTRB(all.left(), all.top(), all.right(), middle.top()));
-                part(SkIRect::MakeLTRB(all.left(), middle.top(), middle.left(), middle.bottom()));
-                part(SkIRect::MakeLTRB(middle.right(), middle.top(), all.right(), middle.bottom()));
-                part(SkIRect::MakeLTRB(all.left(), middle.bottom(), all.right(), all.bottom()));
-                paint.setImageFilter(nullptr);
-                if (solid) c->drawImage(solid, (float)middle.left(), (float)middle.top(), SkSamplingOptions(), &paint);
+                draw_done(c, done, corner, middle, solid.get(), outer_.paint);
                 return;
             }
             // A finished picture needs no layer around it.
@@ -1009,6 +1080,7 @@ private:
     std::vector<Clip> clips_;
     std::vector<Level> levels_;
     std::vector<Fade> fades_;
+    std::vector<sk_sp<Soon>> soon_;
     int layers_ = 0;
     bool fresh_;
     bool untouched_;  // the pixels are new, ours alone, and still clear

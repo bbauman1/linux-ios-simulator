@@ -31,6 +31,10 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     same(duration(3725, .full) { $0.maximumUnitCount = 1 }, "1 hour", "one unit"); same(duration(0, .full), "0 seconds", "nothing")
     same(duration(300, .full) { $0.includesApproximationPhrase = true; $0.includesTimeRemainingPhrase = true }, "About 5 minutes remaining", "Apple's documented example")
 
+    var start: NSDate?, length: TimeInterval = 0
+    let found = (calendar as NSCalendar).range(of: .day, start: &start, interval: &length, for: Date(timeIntervalSince1970: 100_000))
+    check(found && start?.timeIntervalSince1970 == 86_400 && length == 86_400, "the day around a moment")
+
     let relative = RelativeDateTimeFormatter(); relative.locale = us; relative.calendar = calendar
     same(relative.localizedString(fromTimeInterval: -7200), "2 hours ago", "2 hours ago"); same(relative.localizedString(from: DateComponents(day: -1)), "1 day ago", "1 day ago")
     relative.dateTimeStyle = .named; same(relative.localizedString(from: DateComponents(day: -1)), "yesterday", "yesterday")
@@ -122,6 +126,12 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
 
   static func files() throws {
     check(URL.documentsDirectory.path.hasPrefix(NSHomeDirectory()) && URL.documentsDirectory.lastPathComponent == "Documents", "Documents: \(URL.documentsDirectory.path)")
+    same(FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask).map(\.path), [NSHomeDirectory() + "/Library"], "the library"); same(NSSearchPathForDirectoriesInDomains(.libraryDirectory, .userDomainMask, true), [NSHomeDirectory() + "/Library"], "its path")
+    let place = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString), one = place.appendingPathComponent("a"), two = place.appendingPathComponent("b"); var isStale = true
+    try! FileManager.default.createDirectory(at: place, withIntermediateDirectories: true); try! Data([1]).write(to: one); let bookmark = try! one.bookmarkData()
+    check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == one.path && !isStale, "a bookmark"); try! FileManager.default.moveItem(at: one, to: two)
+    check(try! URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale).path == two.path && isStale, "after a new name"); try! FileManager.default.removeItem(at: place)
+    check((try? URL(resolvingBookmarkData: bookmark, bookmarkDataIsStale: &isStale)) == nil, "a file that is gone")
     let group = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "group.a")!
     check(FileManager.default.fileExists(atPath: group.path) && FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: "../x") == nil, "shared folder")
     let file = group.appendingPathComponent("f"), other = Presenter(file), own = Presenter(file)

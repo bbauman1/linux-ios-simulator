@@ -29,7 +29,20 @@ import Foundation
         return PixelImage(width: width, height: height, rgba: pixels)
     }
     private var memory: [UInt8] = []
+    /// The last few mesh gradients. One that rests keeps its picture, and what the engine keeps for that picture stays good too.
+    private var meshes: [(mesh: Paint.Mesh, width: Int, height: Int, image: OpaquePointer)] = []
+    private func picture(of mesh: Paint.Mesh, width: Int, height: Int) -> OpaquePointer? {
+        if let known = meshes.firstIndex(where: { $0.width == width && $0.height == height && $0.mesh == mesh }) {
+            meshes.append(meshes.remove(at: known))
+        } else {
+            guard let image = mesh.numbers({ sr_image_create_mesh($0, $1, $2, $3, $4, $5, $6, Int32(width), Int32(height)) }) else { return nil }
+            if meshes.count == 6 { sr_release(UnsafeMutableRawPointer(meshes.removeFirst().image)) }
+            meshes.append((mesh, width, height, image))
+        }
+        return meshes.last?.image
+    }
     deinit {
+        for known in meshes { sr_release(UnsafeMutableRawPointer(known.image)) }
         for (cache, _) in glass.values { sr_release(UnsafeMutableRawPointer(cache)) }
     }
 
@@ -72,11 +85,23 @@ import Foundation
         guard node.opacity > 0.0019 else { return }
         var node = node.collectingGlass(), spread = outer
         if node.blurRadius < 0.03 { node.blurRadius = 0 }
+        // Interactive glass has one for growing under a finger.
+        node.transforms.removeAll { if case .scale(let x, let y, _) = $0 { x == 1 && y == 1 } else { false } }
         if node.spreadsEffects { spread.take(from: &node) }
+        if node.castsNoShadow { spread.shadows = [] }
         sr_context_save(context)
         defer { sr_context_restore(context) }
         sr_context_translate(context, Double(node.frame.minX), Double(node.frame.minY))
         if !spread.isEmpty {
+            // Glass and materials have to see the page also while they grow, so they don't get a layer with a shadow then.
+            if !node.transforms.isEmpty, node.transforms.allSatisfy({ if case .scale = $0 { true } else { false } }), hasMaterial(node) {
+                var still = node
+                still.transforms = []
+                if !Spread.joins(still) {
+                    node.transforms.reversed().forEach { apply($0, node, context) }
+                    node = still
+                }
+            }
             if !Spread.joins(node) {
                 for child in node.children { draw(child, context, spread) }
                 return
@@ -240,6 +265,17 @@ import Foundation
                 sr_context_restore(context)
             }
         case .image(let source, let drawing): draw(source, drawing, CGRect(origin: .zero, size: node.frame.size), context)
+        }
+        // Glass that goes on into a soft edge has to see the page there without its own other half.
+        for strip in node.children {
+            guard let faded = strip.children.first, let edge = faded.softEdge, strip.children.count == 1, hasMaterial(faded) else { continue }
+            sr_context_keep_page(context, SrRect(edge.area), edge.towardsEnd)
+            // And materials in the sharp part look around as well, so that goes on a little. The edge puts the page back.
+            if var sharp = node.children[0].clip?.plainRect {
+                let more = min(60, edge.area.height)
+                if edge.towardsEnd, sharp.maxY == edge.area.minY { sharp.size.height += more } else if !edge.towardsEnd, sharp.minY == edge.area.maxY { sharp.origin.y -= more; sharp.size.height += more }
+                node.children[0].clip = Path(sharp)
+            }
         }
         for child in node.children { draw(child, context) }
         if let mask = node.mask {
@@ -564,10 +600,8 @@ import Foundation
             // Without a rim inside the view there is no sharp detail, so half the points are enough and the engine smooths the rest.
             let scale = mesh.fillsItsView ? 0.5 : 3, most = mesh.fillsItsView ? 256.0 : 1200
             let width = Int(min(max(size.width * scale, 2), most)), height = Int(min(max(size.height * scale, 2), most))
-            let image = mesh.pixels(width: width, height: height).withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(width), Int32(height), Int64(width * 4), true, 1) }
-            guard let image else { break }
+            guard let image = picture(of: mesh, width: width, height: height) else { break }
             sr_context_draw_image(context, image, SrRect(CGRect(origin: .zero, size: size)))
-            sr_release(UnsafeMutableRawPointer(image))
         case .shader(let shader, let opacity):
             withShader(shader, size) {
                 sr_context_set_alpha(context, opacity)
@@ -868,7 +902,10 @@ private extension SrMaterial {
 /// The engine's image of some pixels, which lives as long as they do.
 private final class EngineImage {
     let image: OpaquePointer?
-    private init(_ p: PixelImage) { image = p.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(p.width), Int32(p.height), Int64(p.width * 4), true, 1) } }
+    private init(_ p: PixelImage) {
+        if let ready = p.engineImage?() { image = sr_image_copy_with_scale(OpaquePointer(ready), 1); sr_release(ready); return }
+        image = p.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(p.width), Int32(p.height), Int64(p.width * 4), true, 1) }
+    }
     deinit { sr_release(image.map { UnsafeMutableRawPointer($0) }) }
     static func of(_ pixels: PixelImage) -> OpaquePointer? { pixels.made.value { EngineImage(pixels) }.image }
 }

@@ -390,22 +390,30 @@ struct Renderer {
         const auto &colours = p.get(SR_BACKDROP_COLOR_MATRIX);
         const bool recolours = colours != defaults()[SR_BACKDROP_COLOR_MATRIX].value;
         if (blur <= 0 && sat == 1 && !recolours) return;
-        sk_sp<SkImageFilter> f;
-        if (blur > 0) f = variable_blur((float)blur, l->blur_mask ? l->blur_mask->image : nullptr, p.bounds(), true);
+        sk_sp<SkImageFilter> f, blurred;
+        std::vector<float> matrices;
+        auto recolor = [&](const double *m) {
+            f = SkImageFilters::ColorFilter(matrix_filter(m), f);
+            matrices.insert(matrices.end(), m, m + 20);
+        };
+        if (blur > 0) f = blurred = variable_blur((float)blur, l->blur_mask ? l->blur_mask->image : nullptr, p.bounds(), true);
         if (sat != 1) {
             const double r = 0.2126 * (1 - sat), g = 0.7152 * (1 - sat), b = 0.0722 * (1 - sat);
             const double m[20] = {r + sat, g, b, 0, 0, r, g + sat, b, 0, 0, r, g, b + sat, 0, 0, 0, 0, 0, 1, 0};
-            f = SkImageFilters::ColorFilter(matrix_filter(m), f);
+            recolor(m);
         }
-        if (recolours) f = SkImageFilters::ColorFilter(matrix_filter(colours.data()), f);
+        if (recolours) recolor(colours.data());
         canvas->save();
         clip_to_shape(p);
-        SkRect b = p.bounds();
-        // The filter already holds the scene, so replace rather than blend.
-        SkPaint src;
-        if (alpha < 1) src.setAlphaf(alpha); else src.setBlendMode(SkBlendMode::kSrc);
-        canvas->saveLayer(SkCanvas::SaveLayerRec(&b, &src, f.get(), 0));
-        canvas->restore();
+        auto draw = [f, blurred, matrices, b = p.bounds(), alpha](SkCanvas *c) {
+            if (draw_blurred_backdrop(c, blurred.get(), matrices, b, alpha)) return;
+            // The filter already holds the scene, so replace rather than blend.
+            SkPaint src;
+            if (alpha < 1) src.setAlphaf(alpha); else src.setBlendMode(SkBlendMode::kSrc);
+            c->saveLayer(SkCanvas::SaveLayerRec(&b, &src, f.get(), 0));
+            c->restore();
+        };
+        if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), draw); else draw(canvas);
         canvas->restore();
     }
 
@@ -447,7 +455,7 @@ struct Renderer {
     }
     static bool has_backdrop(const Presentation &p) {
         return p.get(SR_MATERIAL) != defaults()[SR_MATERIAL].value || p.num(SR_BACKDROP_BLUR_RADIUS) > 0 || p.num(SR_BACKDROP_SATURATION) != 1 ||
-               p.get(SR_BACKDROP_COLOR_MATRIX) != defaults()[SR_BACKDROP_COLOR_MATRIX].value;
+               p.get(SR_BACKDROP_COLOR_MATRIX) != defaults()[SR_BACKDROP_COLOR_MATRIX].value || p.num(SR_COLOR_MATRIX_BEHIND);
     }
     bool holds_backdrop(const SrLayer *l) const {
         for (auto &c : l->children) {
@@ -657,6 +665,8 @@ struct Renderer {
         bool shadow = p.num(SR_SHADOW_OPACITY) > 0 && !p.num(SR_MASKS_TO_BOUNDS) && !clear(p.color(SR_SHADOW_COLOR));
         double blur = p.num(SR_BLUR_RADIUS);
         bool matrix = p.get(SR_COLOR_MATRIX) != defaults()[SR_COLOR_MATRIX].value;
+        const bool behind = p.num(SR_COLOR_MATRIX_BEHIND) != 0;
+        if (behind && !matrix) return;
         int blend = (int)p.num(SR_BLEND_MODE);
         // One drawing operation can carry the opacity itself.
         int parts = !clear(p.color(SR_BACKGROUND_COLOR)) + (l->image || l->picture) + (p.num(SR_BORDER_WIDTH) > 0) +
@@ -690,7 +700,8 @@ struct Renderer {
             // A layer has no color, so a frame finds the opacity there (see begin_fade).
             if (see) paint.setColor4f({opacity, 0, 0, 1}), paint.setBlender(SkBlenders::Arithmetic(0, opacity, 1 - opacity, 0, false));
             sk_sp<SkImageFilter> f;
-            if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
+            if (behind) paint.setBlender(behind_blender(p.get(SR_COLOR_MATRIX).data()));
+            else if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
             if (blur > 0) f = l->blur_mask ? variable_blur((float)blur, l->blur_mask->image, p.bounds(), false, f) : soft_blur((float)blur, turns(), f);
             paint.setImageFilter(std::move(f));
             SkRect b = extent(l, p);

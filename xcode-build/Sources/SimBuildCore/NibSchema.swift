@@ -266,7 +266,12 @@ enum NibSchema {
                           rules: ["translucent": .bool("translucent"), "barStyle": .choice("barStyle", bars)]),
         "wkWebView": Element(className: "WKWebView", parent: "view", rules: bools("allowsBackForwardNavigationGestures",
                                                                                  "allowsLinkPreview")),
-        "mapView": Element(className: "MKMapView", parent: "view", rules: bools("showsUserLocation", "zoomEnabled")),
+        "mapView": Element(className: "MKMapView", parent: "view", rules: bools(
+            "zoomEnabled", "scrollEnabled", "rotateEnabled", "pitchEnabled", "showsUserLocation", "showsCompass", "showsScale", "showsTraffic",
+            "showsBuildings", "showsPointsOfInterest"
+        ).merging(["mapType": .choice("mapType", [
+            "standard": 0, "satellite": 1, "hybrid": 2, "satelliteFlyover": 3, "hybridFlyover": 4, "mutedStandard": 5,
+        ])]) { $1 }),
 
         "viewController": Element(className: "UIViewController", rules: bools(
             "definesPresentationContext", "providesPresentationContextTransitionStyle", "hidesBottomBarWhenPushed",
