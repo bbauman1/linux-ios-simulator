@@ -429,7 +429,7 @@ int so_value_geometry(void *value, double *out) {
 }
 void *so_transform_value(const double *t) { return [NSValue valueWithCATransform3D:*(const CATransform3D *)t]; }
 bool so_value_transform(void *value, double *out) {
-  if (strcmp(((id)value).objCType, @encode(CATransform3D))) return false;
+  if (strcmp(((NSValue *)value).objCType, @encode(CATransform3D))) return false;
   [(NSValue *)value getValue:out];
   return true;
 }

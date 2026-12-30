@@ -145,7 +145,13 @@ final class ForEachNode<Data: RandomAccessCollection, ID: Hashable, Content: Vie
 
 // MARK: - Sections
 
-public struct Section<Parent, Content, Footer> { let header: Parent, content: Content, footer: Footer }
+public struct Section<Parent, Content, Footer> {
+    let header: Parent, content: Content, footer: Footer
+    /// Whether a section that folds shows its rows.
+    var isExpanded: Binding<Bool>?
+    /// Its value, since a binding stays the same when its value changes.
+    var isOpen = true
+}
 extension Section: View where Parent: View, Content: View, Footer: View {
     public typealias Body = Never
     public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Parent, @ViewBuilder footer: () -> Footer) { self.init(header: header(), content: content(), footer: footer()) }
@@ -164,12 +170,30 @@ extension Section where Parent == EmptyView, Content: View, Footer: View {
 extension Section where Parent == EmptyView, Content: View, Footer == EmptyView {
     public init(@ViewBuilder content: () -> Content) { self.init(header: EmptyView(), content: content(), footer: EmptyView()) }
 }
+extension Section where Parent: View, Content: View, Footer == EmptyView {
+    public init(isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content, @ViewBuilder header: () -> Parent) { self.init(header: header(), content: content(), footer: EmptyView(), isExpanded: isExpanded, isOpen: isExpanded.wrappedValue) }
+}
 extension Section where Parent == Text, Content: View, Footer == EmptyView {
+    public init(_ title: LocalizedStringKey, isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content) { self.init(isExpanded: isExpanded, content: content) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, isExpanded: Binding<Bool>, @ViewBuilder content: () -> Content) { self.init(isExpanded: isExpanded, content: content) { Text(title) } }
     public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) { self.init(header: Text(title), content: content(), footer: EmptyView()) }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) { self.init(header: Text(title), content: content(), footer: EmptyView()) }
 }
 extension Section: PrimitiveView where Parent: View, Content: View, Footer: View {
     func makeNode(_ context: NodeContext) -> Node { SectionNode<Parent, Content, Footer>(context) }
+}
+private struct FoldingKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var foldsSections: Bool { get { self[FoldingKey.self] } set { self[FoldingKey.self] = newValue } } }
+/// Folds a section of a sidebar. In other lists only the app does that.
+private struct FoldingHeader<Header: View>: View {
+    let header: Header
+    @Binding var isExpanded: Bool
+    var body: some View {
+        Button { withAnimation { isExpanded.toggle() } } label: {
+            HStack { header; Spacer(); Image(systemName: "chevron.right").rotationEffect(.degrees(isExpanded ? 90 : 0)).foregroundStyle(.tint).imageScale(.small).accessibilityHidden(true) }.contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityValue(Text(isExpanded ? "Expanded" : "Collapsed"))
+    }
 }
 final class SectionNode<Parent: View, Content: View, Footer: View>: Node {
     private var header: Node?, content: Node?, footer: Node?
@@ -180,8 +204,9 @@ final class SectionNode<Parent: View, Content: View, Footer: View>: Node {
         func label(_ content: some View, isHeader: Bool) -> AnyView {
             env.isInList ? AnyView(ListSectionLabel(content: content, isHeader: isHeader)) : AnyView(content)
         }
-        header = reconcile(header, label(view.header, isHeader: true), env)
-        content = reconcile(content, view.content, env)
+        if let isExpanded = view.isExpanded, env.foldsSections { header = reconcile(header, label(FoldingHeader(header: view.header, isExpanded: isExpanded), isHeader: true), env) }
+        else { header = reconcile(header, label(view.header, isHeader: true), env) }
+        if !view.isOpen { content?.unmount(); content = nil } else { content = reconcile(content, view.content, env) }
         footer = reconcile(footer, label(view.footer, isHeader: false), env)
     }
     override func makeItems() -> [LayoutItem] {

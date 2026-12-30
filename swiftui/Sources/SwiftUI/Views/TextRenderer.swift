@@ -171,3 +171,46 @@ extension TextItem {
         return nodes
     }
 }
+
+extension Text {
+    /// The layouts of the texts in a view, for `overlayPreferenceValue` and `backgroundPreferenceValue`.
+    public struct LayoutKey: PreferenceKey {
+        public struct AnchoredLayout: Equatable, Sendable { public var origin: Anchor<CGPoint>, layout: Text.Layout }
+        public static var defaultValue: [AnchoredLayout] { [] }
+        public static func reduce(value: inout [AnchoredLayout], nextValue: () -> [AnchoredLayout]) { value += nextValue() }
+    }
+}
+/// Collects the layouts of the texts below a view that asks for them. Working them out takes time, so others go without.
+@MainActor final class TextLayouts {
+    private struct Entry { let text: ResolvedText, frame: CGRect, layout: Text.Layout }
+    private var entries: [Int: Entry] = [:], order: [Int] = [], pass: [Int] = [], isWaiting = false
+    var onChange: (() -> Void)?
+    nonisolated init() {}
+    var value: [Text.LayoutKey.AnchoredLayout] {
+        order.compactMap { id in entries[id].map { .init(origin: Anchor(value: $0.frame.origin, moved: { $0 + $1 }), layout: $0.layout) } }
+    }
+    func add(_ item: TextItem, _ frame: CGRect, _ host: ViewHost) {
+        pass.append(item.id)
+        var changed = false
+        if let old = entries[item.id], old.text == item.text, old.frame.size == frame.size {
+            if old.frame != frame { entries[item.id] = Entry(text: old.text, frame: frame, layout: old.layout); changed = true }
+        } else {
+            entries[item.id] = Entry(text: item.text, frame: frame, layout: Text.Layout(storage: .init(item.engine.placement(item.text, size: frame.size)))); changed = true
+        }
+        hasNews = hasNews || changed
+        if isWaiting { return }
+        isWaiting = true
+        host.scheduleAfterLayout { [self] in
+            let now = pass
+            (pass, isWaiting) = ([], false)
+            guard hasNews || now != order else { return }
+            hasNews = false
+            order = now
+            entries = entries.filter { now.contains($0.key) }
+            onChange?()
+        }
+    }
+    private var hasNews = false
+}
+private struct TextLayoutsKey: EnvironmentKey { static var defaultValue: [TextLayouts] { [] } }
+extension EnvironmentValues { var textLayouts: [TextLayouts] { get { self[TextLayoutsKey.self] } set { self[TextLayoutsKey.self] = newValue } } }

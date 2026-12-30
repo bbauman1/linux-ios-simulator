@@ -69,7 +69,13 @@ extension View {
 private struct PreferenceDecoration<Content: View, K: PreferenceKey, V: View>: View {
     let content: Content, alignment: Alignment, isBehind: Bool, make: (K.Value) -> V
     @State private var value = K.defaultValue
-    var body: some View {
-        DecorationView(content: content.observePreference(K.self) { value = $0 }, decoration: make(value), alignment: alignment, isBehind: isBehind)
+    @State private var layouts = TextLayouts()
+    @State private var revision = 0
+    @ViewBuilder var body: some View {
+        if K.self == Text.LayoutKey.self {
+            let _ = revision
+            let _ = layouts.onChange = { revision += 1 }
+            DecorationView(content: content.transformEnvironment(\.textLayouts) { [layouts] in $0.append(layouts) }, decoration: make(layouts.value as! K.Value), alignment: alignment, isBehind: isBehind)
+        } else { DecorationView(content: content.observePreference(K.self) { value = $0 }, decoration: make(value), alignment: alignment, isBehind: isBehind) }
     }
 }

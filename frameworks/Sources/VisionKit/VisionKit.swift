@@ -69,6 +69,8 @@ extension DataScannerViewControllerDelegate {
   open weak var delegate: (any DataScannerViewControllerDelegate)?
   public let recognizedDataTypes: Set<RecognizedDataType>, qualityLevel: QualityLevel, recognizesMultipleItems: Bool, isHighFrameRateTrackingEnabled: Bool, isPinchToZoomEnabled: Bool, isGuidanceEnabled: Bool, isHighlightingEnabled: Bool
   open var regionOfInterest: CGRect?, zoomFactor = 1.0
+  open var minZoomFactor: Double { 1 }
+  open var maxZoomFactor: Double { 1 }
   public let overlayContainerView = UIView()
   open var isScanning: Bool { false }
   open var recognizedItems: AsyncStream<[RecognizedItem]> { AsyncStream { $0.finish() } }

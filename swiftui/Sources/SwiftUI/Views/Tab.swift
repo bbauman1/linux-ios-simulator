@@ -208,6 +208,10 @@ public struct TabSection<Header: View, Content: View>: View {
 }
 /// Where the tabs would be after someone rearranged them, which is not possible here.
 public struct TabViewCustomization: Equatable, Codable, Sendable { public init() {}; public mutating func resetSectionOrder() {}; public mutating func resetVisibility() {} }
+extension AppStorage where Value == TabViewCustomization {
+    /// Nobody can rearrange the tabs of a phone, so there is nothing to keep.
+    public init(wrappedValue: Value = TabViewCustomization(), _ key: String, store: UserDefaults? = nil) { self.init(key: key, store: store, read: { _, _ in wrappedValue }, write: { _, _, _ in }) }
+}
 extension View {
     nonisolated public func tabViewCustomization(_ customization: Binding<TabViewCustomization>?) -> some View { self }
     nonisolated public func tabViewSidebarHeader<V: View>(@ViewBuilder content: () -> V) -> some View { self }
