@@ -19,12 +19,6 @@ extension AssetInventory {
   public static func reserve(locale: Locale) async throws -> Bool { throw _unavailable() }
   public static func release(reservedLocale: Locale) async -> Bool { _idle(); return false }
 }
-extension SpeechTranscriber.Preset {
-  public static var transcriptionWithAlternatives: SpeechTranscriber.Preset { var it = Preset(); it._which = "transcriptionWithAlternatives"; return it }
-  public static var timeIndexedTranscriptionWithAlternatives: SpeechTranscriber.Preset { var it = Preset(); it._which = "timeIndexedTranscriptionWithAlternatives"; return it }
-  public static var timeIndexedProgressiveTranscription: SpeechTranscriber.Preset { var it = Preset(); it._which = "timeIndexedProgressiveTranscription"; return it }
-  public init(transcriptionOptions: Set<SpeechTranscriber.TranscriptionOption>, reportingOptions: Set<SpeechTranscriber.ReportingOption>, attributeOptions: Set<SpeechTranscriber.ResultAttributeOption>) { self.transcriptionOptions = transcriptionOptions; self.reportingOptions = reportingOptions; self.attributeOptions = attributeOptions }
-}
 open class DictationTranscriber: NSObject, @unchecked Sendable {
   public static var installedLocales: [Locale] { [] }
   public static var supportedLocales: [Locale] { [] }
@@ -105,9 +99,6 @@ extension LocaleDependentSpeechModule {
   public var selectedLocales: [Locale] { [] }
   public static var supportedLocales: [Locale] { [] }
   public static func supportedLocale(equivalentTo: Locale) async -> Locale? { nil }
-}
-extension AnalyzerInput {
-  public init(buffer: AVAudioPCMBuffer) { self.buffer = buffer }
 }
 public protocol SpeechModuleResult {
   var range: CMTimeRange { get }
@@ -240,9 +231,6 @@ public enum SpeechModels: Sendable {
 }
 extension SFSpeechRecognitionTaskDelegate {
   public func speechRecognitionTask(_ a: SFSpeechRecognitionTask, didProcessAudioDuration: TimeInterval) {  }
-}
-extension SFSpeechURLRecognitionRequest {
-  public convenience init(URL: URL) { self.init() }
 }
 extension SFSpeechAudioBufferRecognitionRequest {
   public func appendAudioSampleBuffer(_ a: CMSampleBuffer) { _idle() }

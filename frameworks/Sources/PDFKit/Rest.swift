@@ -50,9 +50,6 @@ extension PDFPage {
   public func transformContext(for a: PDFDisplayBox) { _idle() }
 }
 extension PDFAnnotation {
-  public convenience init(bounds: NSRect) { self.init() }
-  public convenience init(dictionary: [AnyHashable : Any], forPage: PDFPage? = nil) { self.init() }
-  public convenience init(dictionary: [AnyHashable : Any], for b: PDFPage? = nil) { self.init() }
   public func setBoolean(_ a: Bool, forAnnotationKey: PDFAnnotationKey) -> Bool { _idle(); return false }
   public func setRect(_ a: CGRect, forAnnotationKey: PDFAnnotationKey) -> Bool { _idle(); return false }
   public static func lineStyle(fromName: String) -> PDFLineStyle { _idle(); return .none }
@@ -75,9 +72,6 @@ open class PDFActionResetForm: NSObject, @unchecked Sendable {
   open var fields: [String]? = nil
   open var fieldsIncludedAreCleared: Bool = false
 }
-extension PDFActionURL {
-  public convenience init(URL: URL) { self.init() }
-}
 public enum PDFActionNamedName: Int, Sendable {
   case find
   case firstPage
@@ -91,9 +85,6 @@ public enum PDFActionNamedName: Int, Sendable {
   case print
   case zoomIn
   case zoomOut
-}
-extension PDFDestination {
-  public convenience init(page: PDFPage, atPoint: CGPoint) { self.init(); self.page = page }
 }
 public struct PDFAnnotationHighlightingMode: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String

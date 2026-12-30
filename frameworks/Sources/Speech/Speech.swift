@@ -127,7 +127,13 @@ public final class SpeechTranscriber: SpeechModule, @unchecked Sendable {
   public enum TranscriptionOption: Hashable, Sendable { case etiquetteReplacements }
   public enum ReportingOption: Hashable, Sendable { case volatileResults, alternativeTranscriptions, fastResults, frequentFinalization }
   public enum ResultAttributeOption: Hashable, Sendable { case audioTimeRange, transcriptionConfidence }
-  public struct Preset: Sendable { let reporting: Set<ReportingOption>; public static let transcription = Self(reporting: []), progressiveTranscription = Self(reporting: [.volatileResults]) }
+  public struct Preset: Hashable, Sendable {
+    public var transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>
+    public init(transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) { self.transcriptionOptions = transcriptionOptions; self.reportingOptions = reportingOptions; self.attributeOptions = attributeOptions }
+    private init(_ reporting: Set<ReportingOption>, _ attributes: Set<ResultAttributeOption> = []) { self.init(transcriptionOptions: [], reportingOptions: reporting, attributeOptions: attributes) }
+    public static let transcription = Self([]), progressiveTranscription = Self([.volatileResults]), transcriptionWithAlternatives = Self([.alternativeTranscriptions]),
+      timeIndexedTranscriptionWithAlternatives = Self([.alternativeTranscriptions], [.audioTimeRange]), timeIndexedProgressiveTranscription = Self([.volatileResults, .fastResults], [.audioTimeRange])
+  }
   public struct Result: Sendable { public let text: AttributedString, isFinal: Bool; public var alternatives: [AttributedString] { [text] } }
   public static var isAvailable: Bool { said != nil }
   public static var supportedLocales: [Locale] { get async { said == nil ? [] : Array(SFSpeechRecognizer.supportedLocales()) } }
@@ -136,7 +142,7 @@ public final class SpeechTranscriber: SpeechModule, @unchecked Sendable {
   public let results: AsyncThrowingStream<Result, any Error>
   private let out: AsyncThrowingStream<Result, any Error>.Continuation, partial: Bool
   public init(locale: Locale, transcriptionOptions: Set<TranscriptionOption>, reportingOptions: Set<ReportingOption>, attributeOptions: Set<ResultAttributeOption>) { (results, out) = AsyncThrowingStream.makeStream(); partial = reportingOptions.contains(.volatileResults) }
-  public convenience init(locale: Locale, preset: Preset) { self.init(locale: locale, transcriptionOptions: [], reportingOptions: preset.reporting, attributeOptions: []) }
+  public convenience init(locale: Locale, preset: Preset) { self.init(locale: locale, transcriptionOptions: preset.transcriptionOptions, reportingOptions: preset.reportingOptions, attributeOptions: preset.attributeOptions) }
   public func _hear(_ sound: AsyncStream<Void>) async {
     guard let said else { return out.finish(throwing: missing("Speech recognition is not available. Set SIM_SPEECH to what it should hear")) }
     var words = parts(said).makeIterator(), any = false
