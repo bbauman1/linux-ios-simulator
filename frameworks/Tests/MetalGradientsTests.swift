@@ -87,7 +87,7 @@ import MetalPerformanceShaders
     let theirs = run { small.encode(commandBuffer: $0, sourceImage: image(1, 1, 7, (0..<7).map { sin(Float($0 * 7 + 91) * 1.37) * 0.8 }), labels: l) }
     check(near(read(theirs), [0.0411461, 0.0127323, -0.246255, 0.393767, 0.0822512, -0.466168, 0.466168], 0.0002), "one box as on Apple's simulator"); check(near(read(l.lossImage()), [2.927364], 0.001), "and its loss")
     check(yolo.lossXY.lossType == .sigmoidCrossEntropy && yolo.numberOfAnchorBoxes == 2 && yolo.anchorBoxes.count == 16, "what the kernel tells")
-    let node = MPSCNNYOLOLossNode(source: MPSNNImageNode(handle: nil), lossDescriptor: d), graph = MPSNNGraph(device: device, resultImage: node.resultImage, resultImageIsNeeded: true)!; graph.destinationImageAllocator = MPSImage.defaultAllocator()
+    let node = MPSCNNYOLOLossNode(source: MPSNNImageNode(handle: nil), lossDescriptor: d), graph = MPSNNGraph(device: device, resultImage: node.resultImage, resultImageIsNeeded: true)!; graph.format = .float32; graph.destinationImageAllocator = MPSImage.defaultAllocator()
     let labels = MPSCNNLossLabels(device: device, lossImageSize: MTLSize(width: 1, height: 1, depth: 1), labelsImage: image(2, 1, 14, truth), weightsImage: nil)
     let result = run { graph.encodeBatch(to: $0, sourceImages: [[image(2, 1, 14, guess)]], sourceStates: [[labels]]) }; check(near(read(result![0]), found.1, 0.001) && near(read(labels.lossImage()), [found.0], 0.01), "the same as a network's last layer")
     finish("gradients")

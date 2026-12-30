@@ -192,7 +192,7 @@ extension CVPixelBufferRepresentable where Self: ~Copyable {
   public func isCompatibleWith(_ attributes: CVPixelBufferAttributes) -> Bool { withUnsafeBuffer { fits($0, attributes.rawAttributes) } }
   public func isCompatibleWith(_ attributes: CVPixelBufferCreationAttributes) -> Bool { isCompatibleWith(CVPixelBufferAttributes(attributes)) }
   public func accessUnsafeRawPlaneBytes<R>(_ block: ([(properties: CVPixelBufferPlaneProperties, bytes: UnsafeRawBufferPointer)]) throws -> sending R) rethrows -> sending R {
-    try withUnsafeBuffer { b in try block(b.planes.map { (.init(size: .init(width: $0.width, height: $0.height), bytesPerRow: $0.rowBytes), .init(start: $0.start, count: $0.rowBytes * $0.height)) }) }
+    try withUnsafeBuffer { b in try block(b.planes.map { (.init(size: .init(width: $0.width, height: $0.height), bytesPerRow: $0.rowBytes), .init(start: $0.start, count: $0.reach)) }) }
   }
   public func withUnsafeBackingIOSurfaceIfPresent<R>(_ block: (IOSurface) throws -> sending R) rethrows -> sending R? { try withUnsafeBuffer { b in if let s = b.surface { return try block(s) }; return nil } }
 }
@@ -219,7 +219,7 @@ public struct CVMutablePixelBuffer: ~Copyable, CVPixelBufferRepresentable, @unch
   public var attachments: CVAttachmentAccess<CVPixelBufferAttachmentKeyDefinitions> { get { .init(buffer) } nonmutating set {} }  // what is changed there is changed in the buffer itself
   public func withUnsafeBuffer<R: ~Copyable>(_ body: (CVPixelBuffer) throws -> sending R) rethrows -> sending R { try body(buffer) }
   public mutating func accessUnsafeMutableRawPlaneBytes<R>(_ block: ([(properties: CVPixelBufferPlaneProperties, bytes: UnsafeMutableRawBufferPointer)]) throws -> sending R) rethrows -> sending R {
-    try block(buffer.planes.map { (.init(size: .init(width: $0.width, height: $0.height), bytesPerRow: $0.rowBytes), .init(start: $0.start, count: $0.rowBytes * $0.height)) })
+    try block(buffer.planes.map { (.init(size: .init(width: $0.width, height: $0.height), bytesPerRow: $0.rowBytes), .init(start: $0.start, count: $0.reach)) })
   }
   @discardableResult public mutating func fillExtendedPixels() -> Bool { CVPixelBufferFillExtendedPixels(buffer) == kCVReturnSuccess }
 

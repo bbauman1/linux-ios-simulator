@@ -184,7 +184,7 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
   /// Sees what is saved, and nothing else.
   private func fresh() -> NSManagedObjectContext { let context = NSManagedObjectContext(concurrencyType: .confinementConcurrencyType); if let parent { context.parent = parent } else { context.persistentStoreCoordinator = persistentStoreCoordinator }; return context }
   /// Any kind of result, not yet of the type the request names.
-  private func results(_ request: _NSFetchRequestBase) throws -> [Any] {
+  func results(_ request: _NSFetchRequestBase) throws -> [Any] {
     if request.resultType.contains(.dictionaryResultType) {
       let context = hasChanges ? fresh() : self
       return Self.page(context.rows(request, try context.resolve(request), try context.objects(request, paged: false)), request)
@@ -194,7 +194,8 @@ open class NSManagedObjectContext: NSObject, @unchecked Sendable {
     return request.resultType.contains(.managedObjectIDResultType) ? objects.map(\.objectID) : objects
   }
   open func fetch<T>(_ request: NSFetchRequest<T>) throws -> [T] {
-    try results(request).map { item in
+    if let type = T.self as? NSManagedObject.Type { NSEntityDescription.remember(type) }
+    return try results(request).map { item in
       if let item = item as? T { return item }
       if let row = item as? [String: Any], let item = (row as NSDictionary) as? T { return item }
       fatalError("The fetch request for \(request.entityName ?? "") gives \(type(of: item)), not \(T.self)")

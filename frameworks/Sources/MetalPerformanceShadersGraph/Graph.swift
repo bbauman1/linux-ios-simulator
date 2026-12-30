@@ -295,12 +295,14 @@ open class MPSGraph: MPSGraphObject, @unchecked Sendable {
 
   /// Runs in its place among the buffer's commands. Only where a result's shape depends on the numbers fed does it run at once, after the commands before it.
   open func encode(to commandBuffer: MPSCommandBuffer, feeds: [MPSGraphTensor: MPSGraphTensorData], targetTensors: [MPSGraphTensor], targetOperations: [MPSGraphOperation]?, executionDescriptor e: MPSGraphExecutionDescriptor?) -> [MPSGraphTensor: MPSGraphTensorData] {
-    guard let to = places(feeds.mapValues { $0.shape.map(\.intValue) }, targetTensors, device(feeds)) else { commandBuffer.finishFirst(); return run(feeds: feeds, targetTensors: targetTensors, targetOperations: targetOperations) }
+    guard let to = places(feeds.mapValues { $0.shape.map(\.intValue) }, targetTensors, device(feeds)) else { commandBuffer.finishFirst(); e?.signals.wait(); let r = run(feeds: feeds, targetTensors: targetTensors, targetOperations: targetOperations); e?.tell(r); return r }
     let r = Dictionary(zip(targetTensors, to)) { a, _ in a }; encode(to: commandBuffer, feeds: feeds, targetOperations: targetOperations, resultsDictionary: r, executionDescriptor: e); return r
   }
   open func encode(to commandBuffer: MPSCommandBuffer, feeds: [MPSGraphTensor: MPSGraphTensorData], targetOperations: [MPSGraphOperation]?, resultsDictionary: [MPSGraphTensor: MPSGraphTensorData], executionDescriptor e: MPSGraphExecutionDescriptor?) {
     nonisolated(unsafe) let feeds = feeds, results = resultsDictionary, e = e, ops = targetOperations
-    _simRun(commandBuffer) { [self] in runAsync(feeds, ops, results, e) }
+    // The wait belongs to the buffer, so what comes after the graph also comes after the event.
+    for (event, value) in e?.signals.waits ?? [] { commandBuffer.encodeWaitForEvent(event, value: value) }
+    _simRun(commandBuffer) { [self] in run(with: MTLCreateSystemDefaultDevice()!.makeCommandQueue()!, feeds: feeds, targetOperations: ops, resultsDictionary: results); e?.tell(results) }
   }
   open func compile(with device: MPSGraphDevice?, feeds: [MPSGraphTensor: MPSGraphShapedType], targetTensors: [MPSGraphTensor], targetOperations: [MPSGraphOperation]?, compilationDescriptor d: MPSGraphCompilationDescriptor?) -> MPSGraphExecutable {
     let e = MPSGraphExecutable(self, feeds.keys.sorted { $0.operation.id < $1.operation.id }, targetTensors, targetOperations ?? [], d?.callables)

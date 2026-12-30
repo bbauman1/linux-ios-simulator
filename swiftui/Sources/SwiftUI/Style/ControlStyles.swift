@@ -172,7 +172,7 @@ private struct ToggleStyleKey: EnvironmentKey { static var defaultValue: AnyTogg
 extension EnvironmentValues { var toggleStyle: AnyToggleStyle? { get { self[ToggleStyleKey.self] } set { self[ToggleStyleKey.self] = newValue } } }
 extension View {
     nonisolated public func toggleStyle<S: ToggleStyle>(_ style: S) -> some View {
-        transformEnvironment(\.toggleStyle) { value in
+        changeEnvironment(\.toggleStyle, by: style) { value in
             let outer = value
             value = AnyToggleStyle { AnyView(ToggleStyleBody(box: StyleBox(style: style), outer: outer, configuration: $0)) }
         }
@@ -233,7 +233,7 @@ extension EnvironmentValues { var labelStyle: AnyLabelStyle { get { self[LabelSt
 extension View {
     func builtIn(_ kind: LabelLayout) -> some View { environment(\.labelStyle, AnyLabelStyle(kind: kind)) }
     nonisolated public func labelStyle<S: LabelStyle>(_ style: S) -> some View {
-        environment(\.labelStyle, (style as? any BuiltInLabelStyle).map { AnyLabelStyle(kind: $0.kind) } ?? AnyLabelStyle { AnyView(LabelStyleBody(box: StyleBox(style: style), configuration: $0)) })
+        changeEnvironment(\.labelStyle, by: style) { $0 = (style as? any BuiltInLabelStyle).map { AnyLabelStyle(kind: $0.kind) } ?? AnyLabelStyle { AnyView(LabelStyleBody(box: StyleBox(style: style), configuration: $0)) } }
     }
 }
 extension Label where Title == LabelStyleConfiguration.Title, Icon == LabelStyleConfiguration.Icon {
@@ -285,7 +285,7 @@ struct AnyProgressViewStyle { let make: @MainActor (ProgressViewStyleConfigurati
 private struct ProgressStyleKey: EnvironmentKey { static var defaultValue: AnyProgressViewStyle? { nil } }
 extension EnvironmentValues { var progressViewStyle: AnyProgressViewStyle? { get { self[ProgressStyleKey.self] } set { self[ProgressStyleKey.self] = newValue } } }
 extension View {
-    nonisolated public func progressViewStyle<S: ProgressViewStyle>(_ style: S) -> some View { environment(\.progressViewStyle, AnyProgressViewStyle { AnyView(ProgressStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+    nonisolated public func progressViewStyle<S: ProgressViewStyle>(_ style: S) -> some View { changeEnvironment(\.progressViewStyle, by: style) { $0 = AnyProgressViewStyle { AnyView(ProgressStyleBody(box: StyleBox(style: style), configuration: $0)) } } }
 }
 
 // MARK: - Text fields
@@ -327,7 +327,7 @@ private struct FieldStyleKey: EnvironmentKey { static var defaultValue: AnyTextF
 extension EnvironmentValues { var textFieldStyle: AnyTextFieldStyle { get { self[FieldStyleKey.self] } set { self[FieldStyleKey.self] = newValue } } }
 extension View {
     nonisolated public func textFieldStyle<S: TextFieldStyle>(_ style: S) -> some View {
-        environment(\.textFieldStyle, (style as? any BuiltInTextFieldStyle).map { AnyTextFieldStyle(kind: $0.kind) } ?? AnyTextFieldStyle { AnyView(TextFieldStyleBody(box: StyleBox(style: style), field: $0)) })
+        changeEnvironment(\.textFieldStyle, by: style) { $0 = (style as? any BuiltInTextFieldStyle).map { AnyTextFieldStyle(kind: $0.kind) } ?? AnyTextFieldStyle { AnyView(TextFieldStyleBody(box: StyleBox(style: style), field: $0)) } }
     }
 }
 
@@ -364,7 +364,7 @@ struct AnyGroupBoxStyle { let make: @MainActor (GroupBoxStyleConfiguration) -> A
 private struct GroupBoxStyleKey: EnvironmentKey { static var defaultValue: AnyGroupBoxStyle? { nil } }
 extension EnvironmentValues { var groupBoxStyle: AnyGroupBoxStyle? { get { self[GroupBoxStyleKey.self] } set { self[GroupBoxStyleKey.self] = newValue } } }
 extension View {
-    nonisolated public func groupBoxStyle<S: GroupBoxStyle>(_ style: S) -> some View { environment(\.groupBoxStyle, AnyGroupBoxStyle { AnyView(GroupBoxStyleBody(box: StyleBox(style: style), configuration: $0)) }) }
+    nonisolated public func groupBoxStyle<S: GroupBoxStyle>(_ style: S) -> some View { changeEnvironment(\.groupBoxStyle, by: style) { $0 = AnyGroupBoxStyle { AnyView(GroupBoxStyleBody(box: StyleBox(style: style), configuration: $0)) } } }
 }
 public struct GroupBox<Label: View, Content: View>: View {
     let label: Label, content: Content
