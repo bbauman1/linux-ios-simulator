@@ -1881,6 +1881,81 @@ static void TestDocumentFormats(void) {
 - (void)start:(NSString *)n context:(void *)c { [_log addObject:[NSString stringWithFormat:@"start %@ %d", n, *(int *)c]]; }
 - (void)stop:(NSString *)n finished:(NSNumber *)f context:(void *)c { [_log addObject:[NSString stringWithFormat:@"stop %@ %@ %d", n, f, *(int *)c]]; }
 @end
+// Text that Auto Layout gave exactly its own width isn't cut, wherever the label lands.
+@interface UILabel (Cut)
+- (SrTextLayout *)simLayout:(CGSize)limit lines:(NSInteger)n;
+@end
+static void TestLabelsKeepTheirText(void) {
+  UIWindow *was = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  UIView *root = w.rootViewController.view;
+  int cut = 0;
+  for (NSString *text in [@"First Second Third Milk Bread Fir Fi Will Tea Total Apply Settings Wifi" componentsSeparatedByString:@" "])
+    for (int size = 11; size < 36; size += 3) {
+      UILabel *l = [UILabel new];
+      l.text = text; l.font = [UIFont systemFontOfSize:size]; l.translatesAutoresizingMaskIntoConstraints = NO;
+      [root addSubview:l];
+      [l.centerXAnchor constraintEqualToAnchor:root.centerXAnchor].active = [l.centerYAnchor constraintEqualToAnchor:root.centerYAnchor].active = YES;
+      [root layoutIfNeeded];
+      SrTextLayout *t = [l simLayout:l.bounds.size lines:1];
+      if (sr_text_layout_is_truncated(t)) { cut++; if (cut < 5) printf("cut: %s %d in %.6f, needs %.6f\n", text.UTF8String, size, l.bounds.size.width, l.intrinsicContentSize.width); }
+      sr_release(t);
+      [l removeFromSuperview];
+    }
+  CHECK(cut == 0);
+  w.hidden = YES;
+  [was makeKeyAndVisible];
+}
+// Cells of a layout that apps wrote themselves take the size that their constraints need, if the layout asks.
+@interface AskingLayout : UICollectionViewLayout
+@property(nonatomic) NSMutableDictionary<NSNumber *, NSNumber *> *widths;
+@end
+@implementation AskingLayout
+- (CGSize)collectionViewContentSize { return CGSizeMake(1000, 40); }
+- (UICollectionViewLayoutAttributes *)layoutAttributesForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewLayoutAttributes *a = [UICollectionViewLayoutAttributes layoutAttributesForCellWithIndexPath:p];
+  CGFloat x = 0;
+  for (NSInteger i = 0; i < p.item; i++) x += [_widths[@(i)] ?: @50 doubleValue];
+  a.frame = CGRectMake(x, 0, [_widths[@(p.item)] ?: @50 doubleValue], 40);
+  return a;
+}
+- (NSArray *)layoutAttributesForElementsInRect:(CGRect)r { return @[ [self layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]], [self layoutAttributesForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]] ]; }
+- (BOOL)shouldInvalidateLayoutForPreferredLayoutAttributes:(UICollectionViewLayoutAttributes *)p withOriginalAttributes:(UICollectionViewLayoutAttributes *)o {
+  if (!_widths) _widths = [NSMutableDictionary new];
+  NSNumber *k = @(o.indexPath.item);
+  if ([_widths[k] doubleValue] == p.frame.size.width) return NO;
+  _widths[k] = @(p.frame.size.width);
+  return YES;
+}
+@end
+@interface AskingSource : NSObject <UICollectionViewDataSource>
+@end
+@implementation AskingSource
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 2; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *cell = [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  UIView *v = [UIView new];
+  v.translatesAutoresizingMaskIntoConstraints = NO;
+  [cell.contentView addSubview:v];
+  [NSLayoutConstraint activateConstraints:@[
+    [v.leadingAnchor constraintEqualToAnchor:cell.contentView.leadingAnchor constant:10], [v.trailingAnchor constraintEqualToAnchor:cell.contentView.trailingAnchor constant:-10],
+    [v.topAnchor constraintEqualToAnchor:cell.contentView.topAnchor], [v.bottomAnchor constraintEqualToAnchor:cell.contentView.bottomAnchor], [v.widthAnchor constraintEqualToConstant:p.item ? 120 : 70]
+  ]];
+  return cell;
+}
+@end
+static void TestSizesForOwnLayouts(void) {
+  UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 40) collectionViewLayout:[AskingLayout new]];
+  AskingSource *s = [AskingSource new];
+  c.dataSource = s;
+  [c registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  [FreshRoot() addSubview:c];
+  [c layoutIfNeeded];
+  CHECK(CGRectEqualToRect([c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]].frame, CGRectMake(0, 0, 90, 40)));
+  CHECK(CGRectEqualToRect([c cellForItemAtIndexPath:[NSIndexPath indexPathForItem:1 inSection:0]].frame, CGRectMake(90, 0, 140, 40)));
+  CHECK([UIFontTextStyleLargeTitle isEqual:@"UICTFontTextStyleTitle0"] && [UIFont preferredFontForTextStyle:@"UICTFontTextStyleTitle0"].pointSize == 34);
+}
 static void TestOldAnimations(void) {
   UIWindow *was = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
   w.rootViewController = [UIViewController new];
@@ -8001,7 +8076,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();

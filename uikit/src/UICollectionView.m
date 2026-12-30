@@ -382,7 +382,8 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
   UICollectionViewLayout *l = _collectionViewLayout;
   _backgroundView.frame = self.bounds;
   NSMutableSet *fresh = [NSMutableSet new], *keepCells = nil, *keepOthers = nil;
-  BOOL again = YES;
+  SEL sized = @selector(shouldInvalidateLayoutForPreferredLayoutAttributes:withOriginalAttributes:);
+  BOOL again = YES, asks = [l methodForSelector:sized] != [UICollectionViewLayout instanceMethodForSelector:sized];
   for (int round = 0; again && round < 40; round++) {
     again = NO;
     [self simSizeContent];
@@ -409,7 +410,10 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
       if (new || a.simSelfWidth || a.simSelfHeight) {
         if (new || v.simNeedsMeasure) {
           v.simNeedsMeasure = NO;
-          UICollectionViewLayoutAttributes *want = [v preferredLayoutAttributesFittingAttributes:[place copy]];
+          UICollectionViewLayoutAttributes *ask = [place copy];
+          // A layout of the app's own that asks for sizes gets what the cell's constraints need.
+          if (asks && !ask.simSelfWidth && !ask.simSelfHeight && [v isKindOfClass:[UICollectionViewCell class]] && ((UICollectionViewCell *)v).contentView.constraints.count) ask.simSelfWidth = ask.simSelfHeight = YES;
+          UICollectionViewLayoutAttributes *want = [v preferredLayoutAttributesFittingAttributes:ask];
           if ([l simTake:want for:place]) { again = YES; continue; }
         }
       }

@@ -22,7 +22,9 @@ const UIFontWeight UIFontWeightUltraLight = -0.8, UIFontWeightThin = -0.6, UIFon
     UIFontWeightRegular = 0, UIFontWeightMedium = 0.23, UIFontWeightSemibold = 0.3, UIFontWeightBold = 0.4,
     UIFontWeightHeavy = 0.56, UIFontWeightBlack = 0.62;
 #define STYLE(n) UIFontTextStyle const UIFontTextStyle##n = @"UICTFontTextStyle" #n;
-STYLE(LargeTitle) STYLE(Title1) STYLE(Title2) STYLE(Title3) STYLE(Headline) STYLE(Subheadline)
+// Storyboards hold these two by their other names.
+UIFontTextStyle const UIFontTextStyleLargeTitle = @"UICTFontTextStyleTitle0", UIFontTextStyleSubheadline = @"UICTFontTextStyleSubhead";
+STYLE(Title1) STYLE(Title2) STYLE(Title3) STYLE(Headline)
 STYLE(Body) STYLE(Callout) STYLE(Footnote) STYLE(Caption1) STYLE(Caption2)
 
 // UIKit weights are -1...1; the renderer takes 100...900.
