@@ -61,6 +61,8 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 @property(nonatomic) UITextAutocorrectionType autocorrectionType;
 @property(nonatomic) UITextSpellCheckingType spellCheckingType;
 @property(nonatomic) UITextInlinePredictionType inlinePredictionType;
+/// Kept: no keyboard here makes such pictures.
+@property(nonatomic) BOOL supportsAdaptiveImageGlyph;
 @property(nonatomic) UITextMathExpressionCompletionType mathExpressionCompletionType;
 @property(nonatomic) UIWritingToolsBehavior writingToolsBehavior;
 @property(nonatomic) UITextSmartQuotesType smartQuotesType;

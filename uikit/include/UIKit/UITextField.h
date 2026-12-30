@@ -50,6 +50,10 @@ typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEd
 @property(nonatomic) UITextAutocorrectionType autocorrectionType;
 @property(nonatomic) UITextSpellCheckingType spellCheckingType;
 @property(nonatomic) UITextInlinePredictionType inlinePredictionType;
+/// For the text that is typed next, while editing. Nil at other times.
+@property(nullable, nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *typingAttributes;
+/// Kept: no keyboard here makes such pictures.
+@property(nonatomic) BOOL supportsAdaptiveImageGlyph;
 @property(nonatomic) UITextMathExpressionCompletionType mathExpressionCompletionType;
 @property(nonatomic) UIWritingToolsBehavior writingToolsBehavior;
 @property(nonatomic) UITextSmartQuotesType smartQuotesType;

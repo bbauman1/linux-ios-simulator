@@ -145,6 +145,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   NSMutableAttributedString *_shown;
   NSMutableDictionary *_attributes;
   NSRange _selection, _marked;
+  NSDictionary *_typing;  // set by the app while editing
   SIMTextUndo *_undo;
   UIFieldEditor *_editor;
   UIView *_caret;
@@ -392,6 +393,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if ([d respondsToSelector:@selector(textFieldShouldEndEditing:)] && ![d textFieldShouldEndEditing:self] && self.window) return NO;
   if (![super resignFirstResponder]) return NO;
   _editing = NO;
+  _typing = nil;
   if (!_shown.length) _leftward = NO;
   [self simChanged];
   if ([d respondsToSelector:@selector(textFieldDidEndEditing:reason:)]) [d textFieldDidEndEditing:self reason:UITextFieldDidEndEditingReasonCommitted];
@@ -403,14 +405,18 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (void)willMoveToWindow:(UIWindow *)w { [super willMoveToWindow:w]; if (!w && _editing) [self resignFirstResponder]; }
 - (BOOL)hasText { return _shown.length > 0; }
 - (SIMTextDrag *)simTextDrag { return _marks.drags; }
-- (BOOL)simReplace:(NSRange)r with:(NSString *)s {
+- (NSDictionary *)typingAttributes { return _editing ? [_typing ?: _attributes copy] : nil; }
+- (void)setTypingAttributes:(NSDictionary *)a { if (_editing) _typing = [a copy]; }
+- (BOOL)simReplace:(NSRange)r with:(NSString *)s { return [self simReplace:r with:s looks:nil]; }
+// `looks` is laid over the attributes that typed text has.
+- (BOOL)simReplace:(NSRange)r with:(NSString *)s looks:(NSAttributedString *)looks {
   _marked = NSMakeRange(0, 0);
   BOOL whole = _editing && r.length == _shown.length && s.length;
   id<UITextFieldDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(textField:shouldChangeCharactersInRange:replacementString:)] && ![d textField:self shouldChangeCharactersInRange:r replacementString:s]) return NO;
   if (!_undo) _undo = [[SIMTextUndo alloc] initWithText:(id)self];
   [_undo willReplace:r with:s];
-  [_shown replaceCharactersInRange:r withAttributedString:[[NSAttributedString alloc] initWithString:s attributes:_attributes]];
+  [_shown replaceCharactersInRange:r withAttributedString:SIMStyled(s, _typing ?: _attributes, looks)];
   _selection = NSMakeRange(r.location + s.length, 0);
   if (whole) _leftward = self.simTypesLeftward;
   [self simChanged];
@@ -437,10 +443,14 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   [self simReplace:r with:@""];
 }
 - (UITextRange *)markedTextRange { return _marked.length ? SIMTextRange(_marked) : nil; }
-- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r {
+- (NSDictionary *)textStylingAtPosition:(UITextPosition *)p inDirection:(UITextStorageDirection)d { return SIMStyling(_shown, _attributes, p, d); }
+- (UIView *)textInputView { return self; }
+- (void)setMarkedText:(NSString *)t selectedRange:(NSRange)r { [self simMark:t looks:nil selectedRange:r]; }
+- (void)setAttributedMarkedText:(NSAttributedString *)t selectedRange:(NSRange)r { [self simMark:t.string looks:t selectedRange:r]; }
+- (void)simMark:(NSString *)t looks:(NSAttributedString *)looks selectedRange:(NSRange)r {
   NSRange old = _marked.length ? _marked : _selection;
   _marked = NSMakeRange(0, 0);
-  if (![self simReplace:old with:t ?: @""]) return;
+  if (![self simReplace:old with:t ?: @"" looks:looks]) return;
   _marked = NSMakeRange(old.location, t.length);
   [self simSelect:NSMakeRange(old.location + MIN(r.location, t.length), MIN(r.length, t.length - MIN(r.location, t.length)))];
 }

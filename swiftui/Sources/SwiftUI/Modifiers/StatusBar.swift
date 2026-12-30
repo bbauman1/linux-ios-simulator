@@ -5,6 +5,8 @@ import Foundation
     public internal(set) var isHidden = false
     /// The look of the bar's surroundings. Dark ones have light contents. Without one, the system goes by the page.
     public internal(set) var scheme: ColorScheme?
+    /// Whether the bar for swiping home goes away.
+    public internal(set) var hidesHomeIndicator = false
     public init() {}
 }
 struct StatusBarKey: PreferenceKey {
@@ -13,6 +15,7 @@ struct StatusBarKey: PreferenceKey {
         let next = nextValue()
         value.isHidden = value.isHidden || next.isHidden
         value.scheme = next.scheme ?? value.scheme
+        value.hidesHomeIndicator = value.hidesHomeIndicator || next.hidesHomeIndicator
     }
 }
 /// How a page wants the tab bar that it is shown over.
@@ -28,6 +31,7 @@ struct TabBarLookKey: PreferenceKey {
 }
 extension View {
     nonisolated public func statusBarHidden(_ hidden: Bool = true) -> some View { transformPreference(StatusBarKey.self) { $0.isHidden = hidden } }
+    nonisolated public func persistentSystemOverlays(_ visibility: Visibility) -> some View { transformPreference(StatusBarKey.self) { $0.hidesHomeIndicator = visibility == .hidden } }
     nonisolated public func statusBar(hidden: Bool) -> some View { statusBarHidden(hidden) }
 
     /// The look of the bars' contents, and with the navigation bar's also the status bar's. As on iOS, it only counts while

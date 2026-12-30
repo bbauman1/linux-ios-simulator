@@ -157,6 +157,12 @@ CG_EXTERN CALayerContentsFormat const kCAContentsFormatGray8Uint NS_SWIFT_NAME(C
 
 CG_EXTERN NSString *const kCAOnOrderIn, *const kCAOnOrderOut, *const kCATransition;
 @interface CALayer (CALayerDefaults)
+/// Kept: turning around a point in front of the layer isn't drawn.
+@property(nonatomic) CGFloat anchorPointZ;
+/// Kept, but not drawn: y always points down.
+@property(getter=isGeometryFlipped) BOOL geometryFlipped;
+/// Whether an odd number of layers from here up have their geometry flipped.
+- (BOOL)contentsAreFlipped;
 /// What a property holds in a new layer. nil for plain zeros.
 + (nullable id)defaultValueForKey:(NSString *)key;
 /// For subclasses: whether a change of this property needs a new picture. NO here, and only asked by apps so far.

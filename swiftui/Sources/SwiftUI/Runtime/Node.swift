@@ -37,6 +37,13 @@ class Node {
         return host.currentAnimation
     }
 
+    /// Whether what is inside can be exchanged as a whole. See Host/LifecycleOrder.swift.
+    var isExchangeable: Bool { false }
+    /// Whether it is one view to what is around it, whatever is inside.
+    var isContainer: Bool { false }
+    /// Whether it is several views beside each other, without a container.
+    var isList: Bool { false }
+
     /// Child nodes in view order.
     var children: [Node] { [] }
 

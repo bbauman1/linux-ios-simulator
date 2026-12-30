@@ -81,7 +81,7 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters) {
     if ([f.type isEqualToString:@"gaussianBlur"]) blur = [[f valueForKey:@"inputRadius"] doubleValue];
     else if ([f.type isEqualToString:@"colorSaturate"]) {
       double s = saturation = [[f valueForKey:@"inputAmount"] doubleValue], n = 1 - s;
-      Then(matrix, (double[20]){n * kRed + s, n * kGreen, n * kBlue, 0, 0, n * kRed, n * kGreen + s, n * kBlue, 0, 0, n * kRed, n * kGreen, n * kBlue + s, 0, 0, 0, 0, 0, 1, 0});
+      if (!backdrop) Then(matrix, (double[20]){n * kRed + s, n * kGreen, n * kBlue, 0, 0, n * kRed, n * kGreen + s, n * kBlue, 0, 0, n * kRed, n * kGreen, n * kBlue + s, 0, 0, 0, 0, 0, 1, 0});
     }
     else if ([f.type isEqualToString:@"luminanceToAlpha"]) Then(matrix, (double[20]){[15] = kRed, [16] = kGreen, [17] = kBlue});  // for masks: white shows, black hides
     else if ([f.type isEqualToString:@"colorInvert"]) Then(matrix, (double[20]){[0] = -1, [4] = 1, [6] = -1, [9] = 1, [12] = -1, [14] = 1, [18] = 1});
@@ -94,5 +94,18 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters) {
   sr_layer_set_number(layer.srLayer, backdrop ? SR_BACKDROP_BLUR_RADIUS : SR_BLUR_RADIUS, blur);
   if (backdrop) [(CABackdropLayer *)layer simSetSources:sources];
   if (backdrop) sr_layer_set_number(layer.srLayer, SR_BACKDROP_SATURATION, saturation);
-  else sr_layer_set(layer.srLayer, SR_COLOR_MATRIX, matrix, 20);
+  sr_layer_set(layer.srLayer, backdrop ? SR_BACKDROP_COLOR_MATRIX : SR_COLOR_MATRIX, matrix, 20);
+}
+
+void SIMApplyCompositingFilter(CALayer *layer, id filter) {
+  NSString *name = [filter isKindOfClass:[CAFilter class]] ? ((CAFilter *)filter).type : [filter isKindOfClass:[NSString class]] ? filter : nil;
+  NSNumber *mode = name ? @{
+    @"multiplyBlendMode" : @(SR_BLEND_MULTIPLY), @"screenBlendMode" : @(SR_BLEND_SCREEN), @"overlayBlendMode" : @(SR_BLEND_OVERLAY),
+    @"darkenBlendMode" : @(SR_BLEND_DARKEN), @"lightenBlendMode" : @(SR_BLEND_LIGHTEN), @"colorDodgeBlendMode" : @(SR_BLEND_COLOR_DODGE),
+    @"colorBurnBlendMode" : @(SR_BLEND_COLOR_BURN), @"softLightBlendMode" : @(SR_BLEND_SOFT_LIGHT), @"hardLightBlendMode" : @(SR_BLEND_HARD_LIGHT),
+    @"differenceBlendMode" : @(SR_BLEND_DIFFERENCE), @"exclusionBlendMode" : @(SR_BLEND_EXCLUSION), @"hueBlendMode" : @(SR_BLEND_HUE),
+    @"saturationBlendMode" : @(SR_BLEND_SATURATION), @"colorBlendMode" : @(SR_BLEND_COLOR), @"luminosityBlendMode" : @(SR_BLEND_LUMINOSITY),
+    @"plusL" : @(SR_BLEND_PLUS_LIGHTER), @"plusD" : @(SR_BLEND_PLUS_DARKER), @"destOut" : @(SR_BLEND_CUT_SIBLINGS),
+  }[name] : nil;
+  sr_layer_set_number(layer.srLayer, SR_BLEND_MODE, mode ? mode.intValue : SR_BLEND_NORMAL);
 }

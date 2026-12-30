@@ -73,7 +73,7 @@ Each of these has a test in `tests/main.m`:
 - Tables: the letters down the side, prefetching, header and footer display calls, older row actions, moving whole sections,
   filling a row again in place. The index bar's look is from memory of iOS, not measured.
 - Collection views: prefetching, dragging an item to another place, invalidation contexts and update items for custom layouts, editing.
-  Lists can be edited: delete, insert, select, info and drag handle accessories, and `reorderingHandlers`. Not yet: index titles
+  Lists can be edited: delete, insert, select, info and drag handle accessories, and `reorderingHandlers`
 - Images: palette and hierarchical symbol colours, `UIImageAsset` with a light and a dark picture, flipping, thumbnails. Display P3 colours
   become the nearest sRGB ones, and font widths are ignored
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
@@ -83,8 +83,8 @@ Each of these has a test in `tests/main.m`:
   "More" tab, and storyboards with tabs have no test
 - `UIButton` with titles and images per state, or a `UIButtonConfiguration`. The looks of regular and large bordered buttons
   are measured, those of small, tinted, pressed and disabled ones are not
-- `UIVisualEffectView` with `UIGlassEffect`, `UIGlassContainerEffect` and `UIBlurEffect`. `UIVibrancyEffect` leaves content as
-  it is, and `interactive` glass does not react to touches yet
+- `UIVisualEffectView` with `UIGlassEffect`, `UIGlassContainerEffect` and `UIBlurEffect`. `UIVibrancyEffect` colours the
+  content like the label or fill it stands for, without mixing it with what is behind, and `interactive` glass does not react to touches yet
 - The iOS 27 look, measured on 27.2 and the default on the iPhone 17. `SIM_IOS=18` or `SIM_IOS=27` chooses for any device.
   - Glass tab bar with the lens that lifts under a finger, `UITab`, `UISearchTab`, `bottomAccessory` and `tabBarMinimizeBehavior`
   - Bar buttons that share a piece of glass, alerts, and the search field: under the title above a tab bar, otherwise at the bottom of the screen or above the keyboard
@@ -92,7 +92,8 @@ Each of these has a test in `tests/main.m`:
   - Menus that grow out of their button, submenus, context menus, sheets that float until they reach full height, action sheets
     that open as a popover from their button, popovers and alert text fields, measured against test apps 09 and 11. Menus open a
     little faster than Apple's, and large glass does not pick up colour from as far around it
-  - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
+  - `cornerConfiguration` on every view. Concentric corners follow the nearest rounded view around it, or the display. Corners that
+    differ get the largest radius of the four or none
   - Toolbars at the bottom of a page, whose pieces of glass flow into the next ones in `setToolbarItems:animated:`. Without the blur Apple adds on the way
   - A search tab with `automaticallyActivatesSearch` gets its own round button, and the tab bar turns into the search field
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view

@@ -38,7 +38,7 @@ const std::array<Default, SR_LAYER_PROPERTY_COUNT> &defaults() {
         set(SR_CONTENTS_CENTER, kUnit);
         set(SR_CONTENTS_TINT, kClear);
         set(SR_CONTENTS_MULTIPLY, {1, 1, 1, 1});
-        set(SR_COLOR_MATRIX, {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0});
+        for (int p : {SR_COLOR_MATRIX, SR_BACKDROP_COLOR_MATRIX}) set(p, {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0});
         set(SR_GRADIENT_START, {0.5, 0});
         set(SR_GRADIENT_END, {0.5, 1});
         set(SR_FILL_COLOR, kBlack);
@@ -367,7 +367,9 @@ struct Renderer {
             canvas->restore();
         }
         double blur = p.num(SR_BACKDROP_BLUR_RADIUS), sat = p.num(SR_BACKDROP_SATURATION);
-        if (blur <= 0 && sat == 1) return;
+        const auto &colours = p.get(SR_BACKDROP_COLOR_MATRIX);
+        const bool recolours = colours != defaults()[SR_BACKDROP_COLOR_MATRIX].value;
+        if (blur <= 0 && sat == 1 && !recolours) return;
         sk_sp<SkImageFilter> f;
         if (blur > 0) f = SkImageFilters::Blur((float)blur, (float)blur, SkTileMode::kMirror, nullptr);
         if (sat != 1) {
@@ -375,6 +377,7 @@ struct Renderer {
             const double m[20] = {r + sat, g, b, 0, 0, r, g + sat, b, 0, 0, r, g, b + sat, 0, 0, 0, 0, 0, 1, 0};
             f = SkImageFilters::ColorFilter(matrix_filter(m), f);
         }
+        if (recolours) f = SkImageFilters::ColorFilter(matrix_filter(colours.data()), f);
         canvas->save();
         clip_to_shape(p);
         SkRect b = p.bounds();
@@ -495,6 +498,21 @@ struct Renderer {
         return true;
     }
 
+    void draw_children(const SrLayer *l, const Presentation &p) {
+        const auto order = in_z_order(l, time);
+        // A layer that cuts its siblings needs them in a group of their own. What comes after it stays out, so that glass
+        // there still sees the screen.
+        size_t grouped = 0;
+        for (size_t i = 0; i < order.size(); i++) {
+            Presentation q(order[i], time);
+            if ((int)q.num(SR_BLEND_MODE) == SR_BLEND_CUT_SIBLINGS && !q.num(SR_HIDDEN) && q.num(SR_OPACITY) > 0) grouped = i + 1;
+        }
+        if (grouped) canvas->saveLayer(nullptr, nullptr);
+        for (size_t i = 0; i < order.size(); i++) {
+            draw(order[i], &p);
+            if (i + 1 == grouped) canvas->restore();
+        }
+    }
     void draw_body(const SrLayer *l, const Presentation &p, float alpha) {
         if (SrColor c = p.color(SR_BACKGROUND_COLOR); !clear(c)) {
             SkPaint paint;
@@ -509,7 +527,7 @@ struct Renderer {
         draw_contents(l, p, alpha);
         if (l->portal) draw_portal(l, p);
         if (!l->children.empty()) each_copy(l, p, [&](int i, const SkM44 &place) {
-            if (copies(p) == 1 && p.get(SR_INSTANCE_COLOR) == defaults()[SR_INSTANCE_COLOR].value) { for (SrLayer *c : in_z_order(l, time)) draw(c, &p); return; }
+            if (copies(p) == 1 && p.get(SR_INSTANCE_COLOR) == defaults()[SR_INSTANCE_COLOR].value) { draw_children(l, p); return; }
             auto &color = p.get(SR_INSTANCE_COLOR), &more = p.get(SR_INSTANCE_COLOR_OFFSETS);
             double m[20] = {};
             bool white = true;
@@ -524,7 +542,7 @@ struct Renderer {
                 join_children(held, l, p, SkM44());
                 canvas->saveLayer(&held, &paint);
             }
-            for (SrLayer *c : in_z_order(l, time)) draw(c, &p);
+            draw_children(l, p);
             canvas->restoreToCount(canvas->getSaveCount() - (white ? 1 : 2));
         });
         if (clips) canvas->restore();

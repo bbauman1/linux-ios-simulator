@@ -10,7 +10,7 @@ swift=${SWIFT_USR:-/opt/swift/usr}; gnustep=${GNUSTEP:-/opt/openswift/gnustep}
 rendering=${RENDERING:-/mnt/project-files/rendering}; symbols=${SYMBOLS:-/mnt/project-files/symbols}; swiftui=${SWIFTUI:-/mnt/project-files/swiftui/lib}
 export PATH=$swift/bin:$PATH
 
-for f in {SwiftUI,Combine,DeveloperToolsSupport}.swiftmodule lib{SwiftUI,Combine,DeveloperToolsSupport}.so; do cmp -s "$swiftui/$f" "$lib/$f" || cp "$swiftui/$f" "$lib/"; done
+for f in {SwiftUI,Combine,_CombineNames,DeveloperToolsSupport}.swiftmodule lib{SwiftUI,Combine,DeveloperToolsSupport}.so; do cmp -s "$swiftui/$f" "$lib/$f" || cp "$swiftui/$f" "$lib/"; done
 if [ -d "$swiftui/plugins" ]; then mkdir -p "$lib/plugins"; cp -u "$swiftui"/plugins/* "$lib/plugins/"; fi
 host=$build/hosting; rm -rf "$host"; mkdir -p "$host" "$lib/SwiftUI.swiftcrossimport"
 printf 'version: 1\nmodules:\n- name: _SwiftUI_UIKit\n' > "$lib/SwiftUI.swiftcrossimport/UIKit.swiftoverlay"
