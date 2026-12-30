@@ -76,11 +76,12 @@ SkM44 to_parent(const Presentation &p, const Presentation *parent) {
         SkRect pb = parent->bounds();
         auto &pa = parent->get(SR_ANCHOR_POINT);
         float ax = pb.x() + (float)pa[0] * pb.width(), ay = pb.y() + (float)pa[1] * pb.height();
-        m = SkM44::Translate(ax, ay) * m44(parent->get(SR_SUBLAYER_TRANSFORM)) * SkM44::Translate(-ax, -ay);
+        const float az = (float)parent->num(SR_ANCHOR_Z);
+        m = SkM44::Translate(ax, ay, az) * m44(parent->get(SR_SUBLAYER_TRANSFORM)) * SkM44::Translate(-ax, -ay, -az);
     }
     m.preConcat(SkM44::Translate((float)pos[0], (float)pos[1], (float)p.num(SR_Z_POSITION)));
     if (p.get(SR_TRANSFORM) != kIdentity) m.preConcat(m44(p.get(SR_TRANSFORM)));
-    m.preConcat(SkM44::Translate(-(b.x() + (float)anchor[0] * b.width()), -(b.y() + (float)anchor[1] * b.height())));
+    m.preConcat(SkM44::Translate(-(b.x() + (float)anchor[0] * b.width()), -(b.y() + (float)anchor[1] * b.height()), -(float)p.num(SR_ANCHOR_Z)));
     m.setRow(2, {0, 0, 1, 0});
     return m;
 }
@@ -356,13 +357,18 @@ struct Renderer {
         canvas->drawPath(ring.detach(), paint);
     }
     bool turns() const { return (frame || canvas->getSurface()) && canvas->getLocalToDeviceAs3x3().isSimilarity(); }
-    void draw_backdrop(const Presentation &p, float alpha) {
+    static uint64_t material_key(const Values &v, float alpha) {
+        uint64_t key = live_key({alpha});
+        for (double x : v) key = live_key({x}, key);
+        return key;
+    }
+    void draw_backdrop(const SrLayer *l, const Presentation &p, float alpha) {
         if (auto &v = p.get(SR_MATERIAL); v != defaults()[SR_MATERIAL].value) {
             SrMaterial m;
             std::copy(v.begin(), v.end(), (double *)&m);
             canvas->save();
             clip_to_shape(p);
-            if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); });
+            if (frame) draw_reading(canvas, p.bounds().makeOutset(1, 1), [m, area = p.bounds(), alpha](SkCanvas *c) { draw_material(c, m, area, alpha); }, material_key(v, alpha));
             else draw_material(canvas, m, p.bounds(), alpha);
             canvas->restore();
         }
@@ -371,7 +377,7 @@ struct Renderer {
         const bool recolours = colours != defaults()[SR_BACKDROP_COLOR_MATRIX].value;
         if (blur <= 0 && sat == 1 && !recolours) return;
         sk_sp<SkImageFilter> f;
-        if (blur > 0) f = SkImageFilters::Blur((float)blur, (float)blur, SkTileMode::kMirror, nullptr);
+        if (blur > 0) f = variable_blur((float)blur, l->blur_mask ? l->blur_mask->image : nullptr, p.bounds(), true);
         if (sat != 1) {
             const double r = 0.2126 * (1 - sat), g = 0.7152 * (1 - sat), b = 0.0722 * (1 - sat);
             const double m[20] = {r + sat, g, b, 0, 0, r, g + sat, b, 0, 0, r, g, b + sat, 0, 0, 0, 0, 0, 1, 0};
@@ -446,7 +452,12 @@ struct Renderer {
             area.outset(kGlassReach * groups[i].style.scale, kGlassReach * groups[i].style.scale);
             canvas->save();
             canvas->resetMatrix();
-            if (frame) draw_reading(canvas, area, draw); else draw(canvas);
+            const GlassStyle &s = groups[i].style;
+            uint64_t key = live_key({(double)s.kind, (double)s.dark, s.tint.fR, s.tint.fG, s.tint.fB, s.tint.fA, s.scale, s.merge, groups[i].alpha});
+            auto near = [](double v) { return std::round(v * 32); };
+            for (auto &g : groups[i].shapes)
+                key = live_key({near(g.rect.left() - area.left()), near(g.rect.top() - area.top()), near(g.rect.width()), near(g.rect.height()), g.radius, g.low, (double)g.turned, (double)g.eased}, key);
+            if (frame) draw_reading(canvas, area, draw, key); else draw(canvas);
             canvas->restore();
         }
     }
@@ -570,14 +581,14 @@ struct Renderer {
         if (early && holds_glass(l)) group = early = false;
         const float around = fade;
         fade = group ? 1 : opacity;
-        if (early) draw_backdrop(p, opacity);
+        if (early) draw_backdrop(l, p, opacity);
         if (group) {
             SkPaint paint;
             paint.setAlphaf(opacity);
             set_blend(paint, blend);
             sk_sp<SkImageFilter> f;
             if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
-            if (blur > 0) f = soft_blur((float)blur, turns(), f);
+            if (blur > 0) f = l->blur_mask ? variable_blur((float)blur, l->blur_mask->image, p.bounds(), false, f) : soft_blur((float)blur, turns(), f);
             paint.setImageFilter(std::move(f));
             SkRect b = extent(l, p);
             // Skia takes a blender of its own kind to change everything it can reach.
@@ -585,7 +596,7 @@ struct Renderer {
             canvas->saveLayer(&b, &paint);
             opacity = 1;
         }
-        if (!early) draw_backdrop(p, opacity);
+        if (!early) draw_backdrop(l, p, opacity);
         SkPath cast;
         if (shadow) {
             SrColor c = p.color(SR_SHADOW_COLOR);
@@ -717,6 +728,11 @@ void sr_layer_set_portal(SrLayer *l, SrLayer *source, int flags) {
     l->portal = source;
     l->portal_flags = flags;
     if (source) source->shown_in.push_back(l);
+    g_tree_version++;
+}
+void sr_layer_set_blur_mask(SrLayer *l, const SrImage *i) {
+    if (!l || l->blur_mask.get() == i) return;
+    l->blur_mask = Ref<SrImage>(i);
     g_tree_version++;
 }
 void sr_layer_set_mask(SrLayer *l, SrLayer *mask) {

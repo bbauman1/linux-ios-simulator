@@ -98,10 +98,15 @@ struct PixelFormat {
     }
 }
 
+public typealias CGDataProviderReleaseDataCallback = @convention(c) (UnsafeMutableRawPointer?, UnsafeRawPointer, Int) -> Void
 public final class CGDataProvider: @unchecked Sendable {
     public let data: CFData?
     /// A copy. `data as Data` would go through NSData byte by byte.
     public init?(data: CFData) { self.data = NSData(bytes: data.bytes, length: data.length) }
+    public init?(dataInfo info: UnsafeMutableRawPointer?, data: UnsafeRawPointer, size: Int, releaseData: @escaping CGDataProviderReleaseDataCallback) {
+        guard size >= 0 else { return nil }
+        self.data = NSData(bytes: data, length: size); releaseData(info, data, size)
+    }
     public init?(url: CFURL) {
         guard let bytes = try? Data(contentsOf: url as URL) else { return nil }
         data = bytes as NSData

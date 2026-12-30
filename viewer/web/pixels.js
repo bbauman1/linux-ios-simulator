@@ -22,7 +22,8 @@ export function unpackRows(packed, at, out, start, stride, w, h) {
         else out.fill(color, to, to + count);
       } else { // the same as the row above
         if (!row) throw new Error("the packed pixels are damaged");
-        out.copyWithin(to, to - stride, to - stride + count);
+        if (count < 24) for (let i = to; i < to + count; i++) out[i] = out[i - stride];
+        else out.copyWithin(to, to - stride, to - stride + count);
       }
       to += count;
     }

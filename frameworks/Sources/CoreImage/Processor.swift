@@ -1,7 +1,7 @@
 import Foundation
 import Metal
 
-// Filters that an app writes itself, on the processor.
+// Filters that an app writes itself, in plain code or with Metal.
 
 public protocol CIImageProcessorInput {
   var region: CGRect { get }
@@ -28,7 +28,23 @@ private final class Sheet: CIImageProcessorInput {
   deinit { memory.deallocate() }
   var region: CGRect { CGRect(x: area.x, y: area.y, width: area.width, height: area.height) }
   var baseAddress: UnsafeRawPointer { UnsafeRawPointer(memory) }
-  var metalTexture: (any MTLTexture)? { nil }
+  /// The same memory as a texture, for kernels that run Metal
+  private(set) lazy var metalTexture: (any MTLTexture)? = {
+    let pixel: MTLPixelFormat? = switch format {
+    case .RGBA8: .rgba8Unorm; case .BGRA8: .bgra8Unorm; case .RGBAh: .rgba16Float; case .RGBAf: .rgba32Float
+    case .R8, .L8: .r8Unorm; case .Rh: .r16Float; case .Rf: .r32Float; case .RG8: .rg8Unorm; case .RGh: .rg16Float; case .RGf: .rg32Float
+    default: nil
+    }
+    guard let pixel, area.width > 0, area.height > 0 else { return nil }
+    let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: pixel, width: area.width, height: area.height, mipmapped: false)
+    d.usage = [.shaderRead, .shaderWrite, .renderTarget]; d.storageMode = .shared
+    return MTLCreateSystemDefaultDevice()?.makeBuffer(bytesNoCopy: memory, length: bytesPerRow * area.height, options: .storageModeShared, deallocator: nil)?.makeTexture(descriptor: d, offset: 0, bytesPerRow: bytesPerRow)
+  }()
+  /// Made when a kernel asks for it, and run once the kernel is done
+  private(set) lazy var commands: (any MTLCommandBuffer)? = { asked = true; return Sheet.queue?.makeCommandBuffer() }()
+  private var asked = false
+  private nonisolated(unsafe) static let queue = MTLCreateSystemDefaultDevice()?.makeCommandQueue()
+  func run() { if asked, let commands { if commands.status.rawValue < MTLCommandBufferStatus.committed.rawValue { commands.commit() }; commands.waitUntilCompleted() } }
   var pixels: Pixels { Pixels(area) { [self] x, y in format.read(memory + (area.y + area.height - 1 - y) * bytesPerRow + (x - area.x) * format.size) } }
 }
 private struct Out: CIImageProcessorOutput {
@@ -37,8 +53,8 @@ private struct Out: CIImageProcessorOutput {
   var bytesPerRow: Int { sheet.bytesPerRow }
   var format: CIFormat { sheet.format }
   var baseAddress: UnsafeMutableRawPointer { sheet.memory }
-  var metalTexture: (any MTLTexture)? { nil }
-  var metalCommandBuffer: (any MTLCommandBuffer)? { nil }
+  var metalTexture: (any MTLTexture)? { sheet.metalTexture }
+  var metalCommandBuffer: (any MTLCommandBuffer)? { sheet.commands }
 }
 
 open class CIImageProcessorKernel: NSObject {
@@ -58,7 +74,7 @@ open class CIImageProcessorKernel: NSObject {
         return sheet
       }
       let out = Sheet(area, outputFormat)
-      do { try process(with: inputs == nil ? nil : sources, arguments: arguments, output: Out(sheet: out)) } catch { return Pixels(area) }
+      do { try process(with: inputs == nil ? nil : sources, arguments: arguments, output: Out(sheet: out)); out.run() } catch { return Pixels(area) }
       return out.pixels
     }
   }
