@@ -133,15 +133,27 @@ extension UISegmentedControl { nonisolated public static var noSegment: Int { -1
 extension UIViewControllerTransitionCoordinator {
     @discardableResult public func animate(alongsideTransition animation: ((any UIViewControllerTransitionCoordinatorContext) -> Void)?) -> Bool { animate(alongsideTransition: animation, completion: nil) }
 }
+// Objective-C may let go of its block a little after the call, which `withoutActuallyEscaping` alone takes for an error. So the block
+// only knows where the closure is, and doesn't own it.
+@MainActor private func _borrowed(_ work: () -> Void, _ body: ((() -> Void)?) -> Void) {
+    struct Box { let work: () -> Void }
+    withoutActuallyEscaping(work) { work in
+        withUnsafePointer(to: Box(work: work)) { box in
+            var over = false
+            body { if !over { box.pointee.work() } }
+            over = true
+        }
+    }
+}
 // The closure runs before the call returns, so one that may not escape will do, and closures needn't write `self.`.
 extension UITableView {
     public func performBatchUpdates(_ updates: () -> Void, completion: ((Bool) -> Void)? = nil) {
-        withoutActuallyEscaping(updates) { (all: @escaping () -> Void) in let some: (() -> Void)? = all; performBatchUpdates(some, completion: completion) }
+        _borrowed(updates) { performBatchUpdates($0, completion: completion) }
     }
 }
 extension UICollectionView {
     public func performBatchUpdates(_ updates: () -> Void, completion: ((Bool) -> Void)? = nil) {
-        withoutActuallyEscaping(updates) { (all: @escaping () -> Void) in let some: (() -> Void)? = all; performBatchUpdates(some, completion: completion) }
+        _borrowed(updates) { performBatchUpdates($0, completion: completion) }
     }
 }
 // The longer initializers of menu items. The shorter ones have default arguments in the two routes' own files.

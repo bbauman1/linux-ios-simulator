@@ -7,6 +7,7 @@ import Foundation
     @CommandsBuilder var body: Body { get }
 }
 extension Never: Commands {}
+extension Optional: Commands where Wrapped: Commands { public var body: Never { fatalError() } }
 public struct EmptyCommands: Commands { nonisolated public init() {}; public var body: Never { fatalError() } }
 @resultBuilder public struct CommandsBuilder {
     public static func buildExpression<C: Commands>(_ content: C) -> C { content }

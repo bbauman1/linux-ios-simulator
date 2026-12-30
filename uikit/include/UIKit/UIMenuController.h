@@ -6,10 +6,10 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, copy) NSString *title;
 @property(nonatomic) SEL action;
 @end
-typedef NS_ENUM(NSInteger, UIMenuControllerArrowDirection) {
-  UIMenuControllerArrowDefault, UIMenuControllerArrowUp, UIMenuControllerArrowDown, UIMenuControllerArrowLeft, UIMenuControllerArrowRight,
-};
 /// The old Copy and Paste bubble. UIEditMenuInteraction is the newer way.
+typedef NS_ENUM(NSInteger, UIMenuControllerArrowDirection) {
+  UIMenuControllerArrowDefault, UIMenuControllerArrowUp, UIMenuControllerArrowDown, UIMenuControllerArrowLeft, UIMenuControllerArrowRight
+};
 @interface UIMenuController : NSObject
 @property(class, nonatomic, readonly) UIMenuController *sharedMenuController;
 @property(nonatomic, getter=isMenuVisible) BOOL menuVisible;

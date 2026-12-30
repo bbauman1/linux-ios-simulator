@@ -466,15 +466,15 @@ static NSLayoutDimension *Between(NSLayoutAnchor *a, NSLayoutAnchor *b, BOOL sid
 @end
 @implementation NSLayoutXAxisAnchor
 - (NSLayoutDimension *)anchorWithOffsetToAnchor:(NSLayoutXAxisAnchor *)o { return Between(self, o, YES); }
-- (NSLayoutConstraint *)constraintEqualToSystemSpacingAfterAnchor:(NSLayoutAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationEqual m:1 c:8 * m]; }
-- (NSLayoutConstraint *)constraintGreaterThanOrEqualToSystemSpacingAfterAnchor:(NSLayoutAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationGreaterThanOrEqual m:1 c:8 * m]; }
-- (NSLayoutConstraint *)constraintLessThanOrEqualToSystemSpacingAfterAnchor:(NSLayoutAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:1 c:8 * m]; }
+- (NSLayoutConstraint *)constraintEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationEqual m:1 c:8 * m]; }
+- (NSLayoutConstraint *)constraintGreaterThanOrEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationGreaterThanOrEqual m:1 c:8 * m]; }
+- (NSLayoutConstraint *)constraintLessThanOrEqualToSystemSpacingAfterAnchor:(NSLayoutXAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:1 c:8 * m]; }
 @end
 @implementation NSLayoutYAxisAnchor
 - (NSLayoutDimension *)anchorWithOffsetToAnchor:(NSLayoutYAxisAnchor *)o { return Between(self, o, NO); }
-- (NSLayoutConstraint *)constraintEqualToSystemSpacingBelowAnchor:(NSLayoutAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationEqual m:1 c:8 * m]; }
-- (NSLayoutConstraint *)constraintGreaterThanOrEqualToSystemSpacingBelowAnchor:(NSLayoutAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationGreaterThanOrEqual m:1 c:8 * m]; }
-- (NSLayoutConstraint *)constraintLessThanOrEqualToSystemSpacingBelowAnchor:(NSLayoutAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:1 c:8 * m]; }
+- (NSLayoutConstraint *)constraintEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationEqual m:1 c:8 * m]; }
+- (NSLayoutConstraint *)constraintGreaterThanOrEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationGreaterThanOrEqual m:1 c:8 * m]; }
+- (NSLayoutConstraint *)constraintLessThanOrEqualToSystemSpacingBelowAnchor:(NSLayoutYAxisAnchor *)a multiplier:(CGFloat)m { return [self to:a rel:NSLayoutRelationLessThanOrEqual m:1 c:8 * m]; }
 @end
 @implementation NSLayoutDimension
 - (NSLayoutConstraint *)constraintEqualToConstant:(CGFloat)c { return [self to:nil rel:NSLayoutRelationEqual m:1 c:c]; }
@@ -561,7 +561,10 @@ Y(lastBaselineAnchor, NSLayoutAttributeLastBaseline)
 - (BOOL)needsUpdateConstraints { SIMLayoutState *s = self.simLayoutIfLoaded; return s && s->_needsUpdate; }
 - (void)updateConstraintsIfNeeded {
   SIMLayoutState *s = self.simLayoutIfLoaded;
-  if (s && s->_needsUpdate) { s->_needsUpdate = NO; [self updateConstraints]; }
+  if (!s || !s->_needsUpdate) return;
+  s->_needsUpdate = NO;
+  UIViewController *c = self.simViewController;
+  if (c) [c updateViewConstraints]; else [self updateConstraints];
 }
 - (NSArray *)layoutGuides {
   return [self.simLayout->_guides filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(UILayoutGuide *g, id b) { return g.simKind == GuidePlain; }]];

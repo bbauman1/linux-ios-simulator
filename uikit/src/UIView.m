@@ -30,6 +30,7 @@ static CGPoint Flipped(UIView *v, CGFloat sum) {
 }
 SIM_FOCUS(@[])
 + (Class)layerClass { return [CALayer class]; }
++ (BOOL)requiresConstraintBasedLayout { return NO; }
 - (void)setOpaque:(BOOL)o { _opaque = o; _layer.opaque = o; }
 - (instancetype)init { return [self initWithFrame:CGRectZero]; }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -371,7 +372,6 @@ static __weak UIView *gWantsFocus;
 - (CGRect)frameForAlignmentRect:(CGRect)r { UIEdgeInsets i = self.alignmentRectInsets; return UIEdgeInsetsInsetRect(r, UIEdgeInsetsMake(-i.top, -i.left, -i.bottom, -i.right)); }
 - (UIView *)viewForFirstBaselineLayout { return self; }
 - (UIView *)viewForLastBaselineLayout { return self; }
-+ (BOOL)requiresConstraintBasedLayout { return NO; }
 // Layout can dirty more layout (a constraint changed in viewDidLayoutSubviews),
 // so repeat until it settles, within reason.
 - (void)layoutIfNeeded {

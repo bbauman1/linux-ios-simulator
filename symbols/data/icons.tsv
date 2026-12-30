@@ -1964,13 +1964,13 @@ textformat.subscript	match	text-subscript	Phosphor Icons 2.1.1 (MIT)
 textformat.superscript	match	text-superscript	Phosphor Icons 2.1.1 (MIT)
 theatermasks	match	mask-sad, mask-happy	Phosphor Icons 2.1.1 (MIT)
 theatermasks.fill	match	mask-sad, mask-happy	Phosphor Icons 2.1.1 (MIT)
-thermometer	match	thermometer-simple	Phosphor Icons 2.1.1 (MIT)
+thermometer	match	thermometer_medium	this project
 thermometer.high	match	thermometer_high	this project
 thermometer.low	match	thermometer_low	this project
-thermometer.medium	match	thermometer	Phosphor Icons 2.1.1 (MIT)
-thermometer.snowflake	match	thermometer-cold	Phosphor Icons 2.1.1 (MIT)
-thermometer.sun	match	thermometer-hot	Phosphor Icons 2.1.1 (MIT)
-thermometer.sun.fill	match	thermometer-hot	Phosphor Icons 2.1.1 (MIT)
+thermometer.medium	match	thermometer_medium	this project
+thermometer.snowflake	match	thermometer_low, snowflake	this project; Phosphor Icons 2.1.1 (MIT)
+thermometer.sun	match	thermometer_high, sun	this project; Phosphor Icons 2.1.1 (MIT)
+thermometer.sun.fill	match	thermometer_high, sun	this project; Phosphor Icons 2.1.1 (MIT)
 ticket	match	ticket	Phosphor Icons 2.1.1 (MIT)
 ticket.fill	match	ticket	Phosphor Icons 2.1.1 (MIT)
 timer	match	timer	Phosphor Icons 2.1.1 (MIT)

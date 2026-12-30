@@ -256,8 +256,9 @@ SimBytes sim_digest(int sha, const uint8_t *in, size_t count) {
 }
 
 static bool configure(EVP_PKEY_CTX *ctx, bool rsa, SimPadding padding, int sha) {
-  if (!EVP_PKEY_CTX_set_signature_md(ctx, md(sha))) return false;
+  if (sha && !EVP_PKEY_CTX_set_signature_md(ctx, md(sha))) return false;
   if (!rsa) return true;
+  if (padding == SimPadNone) return EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_NO_PADDING);
   if (padding != SimPadPSS) return EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PADDING);
   return EVP_PKEY_CTX_set_rsa_padding(ctx, RSA_PKCS1_PSS_PADDING) && EVP_PKEY_CTX_set_rsa_pss_saltlen(ctx, -1);  // as long as the digest
 }

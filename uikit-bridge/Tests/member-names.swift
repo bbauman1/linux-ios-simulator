@@ -95,8 +95,7 @@ final class Panel: UIWindow { override var canBecomeKey: Bool { false } }
     let bar = UIProgressView(progressViewStyle: .default); bar.progressImage = UIImage(); bar.trackImage = nil
     let button = UIButton(type: .custom); button.setTitleShadowColor(.red, for: .normal); check(button.currentTitleShadowColor == .red, "title shadow")
     let line: NSUnderlineStyle = [.single, .patternDashDot, .byWord]; check(line.contains(.byWord), "underlines")
-    UIApplication.shared.beginReceivingRemoteControlEvents()
-    UIApplication.shared.setMinimumBackgroundFetchInterval(UIApplication.backgroundFetchIntervalMinimum)
+    let app: ((UIApplication) -> Void) = { $0.beginReceivingRemoteControlEvents(); $0.setMinimumBackgroundFetchInterval(UIApplication.backgroundFetchIntervalMinimum) }; _ = app
     let touch: ((UITouch) -> UITouch.Properties) = { $0.estimatedPropertiesExpectingUpdates }; _ = touch
     check(!Panel(frame: .zero).canBecomeKey, "windows")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)

@@ -43,6 +43,7 @@ void tm_row(const TMTexture *t, uint32_t level, uint32_t x, uint32_t y, float *r
 /// The average of the samples of a multisampled texture.
 void tm_resolve(const TMTexture *planes, uint32_t samples, const TMTexture *out, uint32_t level);
 void tm_clear(const TMTexture *t, uint32_t level, const double color[4]);
+void tm_clear_depth(const TMDraw *d, const double *depth, const uint8_t *stencil);  // of all samples and layers; either can be null
 #ifdef __cplusplus
 }
 #endif

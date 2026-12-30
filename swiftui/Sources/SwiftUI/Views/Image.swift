@@ -120,7 +120,7 @@ extension Image: PrimitiveView {
                     let side = (resolved.size * 1.2 * [0.8, 1, 1.28][request.scale - 1]).rounded()
                     natural = CGSize(width: side, height: side)
                 }
-                content = .image(.system(request), ImageDrawing(label: image.label?.resolve(in: env).string, tint: ForegroundStyle().paint(in: env), outline: outline, fillsFrame: image.isResizable, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name), hasWhiteSign: env.isMulticolor(image.symbolMode)))
+                content = .image(.system(request), ImageDrawing(label: image.label?.resolve(in: env).string, spokenName: SpokenSymbols.label(name, ios: env.usesGlass ? 27 : 18), tint: ForegroundStyle().paint(in: env), outline: outline, fillsFrame: image.isResizable, layers: env.symbolLayers(image.symbolMode, usesFilled ? filled : name), hasWhiteSign: env.isMulticolor(image.symbolMode)))
             case .pixels(let pixels, let scale, let label):
                 natural = pixels.map { CGSize(width: CGFloat($0.width) / scale, height: CGFloat($0.height) / scale) } ?? .zero
                 content = pixels.map { .image(.pixels($0, label: label?.resolve(in: env).string), ImageDrawing(tint: image.renderingMode == .template ? ForegroundStyle().paint(in: env) : nil,

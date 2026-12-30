@@ -13,7 +13,7 @@ from sourcekit import module_info
 
 MODULES = ["QuartzCore", "UIKit"]
 # Written by hand in Sources/UIKit, or replaced by a Swift type there.
-SKIP = set("""UIConfigurationState UITextPasteItem UITextPasteDelegate UITextPasteConfigurationSupporting UIPasteConfigurationSupporting UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitUserInterfaceIdiom UITraitDisplayGamut UIActivityItemProvider UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast UITraitForceTouchCapability UITraitActiveAppearance UITraitSceneCaptureState
+SKIP = set("""UITraitVerticalBarEdge UIConfigurationState UITextPasteItem UITextPasteDelegate UITextPasteConfigurationSupporting UIPasteConfigurationSupporting UIMutableTraits UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTraitDefinition UITrait UITraitDefinition UITraitChangeObservable UITraitUserInterfaceStyle UITraitUserInterfaceLevel UITraitPreferredContentSizeCategory UITraitHorizontalSizeClass UITraitVerticalSizeClass UITraitUserInterfaceIdiom UITraitDisplayGamut UIActivityItemProvider UITraitLayoutDirection UITraitDisplayScale UITraitLegibilityWeight UITraitAccessibilityContrast UITraitForceTouchCapability UITraitActiveAppearance UITraitSceneCaptureState
 UIEdgeInsets NSDirectionalEdgeInsets UIOffset UIFloatRange UIPointerAccessoryPosition NSObject NSValue NSIndexPath NSBundle NSString NSAttributedString CATransform3D
 UICollectionViewCellRegistration UICollectionViewSupplementaryRegistration UIDocument UIApplicationMain NSNotificationCenter NSCoder""".split())
 # Classes that are Swift structs for apps. The generated class gets an underscore and the struct wraps it.
@@ -64,6 +64,26 @@ NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer"
 # A class that names a main actor protocol in its declaration belongs to the main actor as a whole. These are for any thread,
 # as in Apple's UIKit, so they adopt the protocol in an extension.
 ANY_THREAD = {"UIImage": {"UIAccessibilityIdentification"}}
+def mangled(name, module="UIKit"):
+    """Swift writes a word that came before, also in the module's name, as a letter: UITableViewHeaderFooterView is 023UITableViewHeaderFooterC0."""
+    def words(s):
+        out, start = [], 0
+        for i in range(1, len(s) + 1):
+            if i == len(s) or not s[i - 1].isupper() and s[i].isupper():
+                if i - start >= 2: out.append((start, i))
+                start = i
+        return out
+    known, text, at, substituted = [module[a:b] for a, b in words(module)], "", 0, False
+    for a, b in words(name):
+        w = name[a:b]
+        if w not in known: known.append(w); continue
+        letter = chr(65 + known.index(w))
+        if a > at: text += f"{a - at}{name[at:a]}"
+        elif substituted: text = text[:-1] + text[-1].lower()
+        text += letter; at, substituted = b, True
+    if not substituted: return f"{len(name)}{name}"
+    return "0" + text + (f"{len(name) - at}{name[at:]}" if at < len(name) else "0")
+NEVER_NIL = {"UIStackView"}  # the ones whose init(coder:) can't fail for Swift
 # Initializers inherited from the superclass that only forward to the class's own one.
 FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView", "UITextView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
@@ -287,7 +307,9 @@ class Param:
     def declare(self, defaults=True, lent=False):
         label = f"{self.label} {self.name}" if self.label != self.name else self.name
         lent = lent and self.quiet
-        attr = "@_implicitSelfCapture " if self.quiet and not lent else ""
+        # Batch updates run before the call returns, so Apple's headers let them name members without `self.`
+        now = self.name == "updates" and self.type.optional
+        attr = "@_implicitSelfCapture " if self.quiet and not lent or now else ""
         return f"{attr}{label}: {'@escaping ' if self.escaping and not lent else ''}{self.type.swift}" + (f" = {self.default}" if self.default and defaults else "")
 KEYWORDS = {"continue", "return", "where", "switch", "self", "func", "import", "else", "in", "is", "as", "for", "class", "default", "init", "operator", "protocol", "repeat"}
 
@@ -540,6 +562,9 @@ class Generator:
             ps = ", ".join(p.declare(lent=True) for p in d.params)
             guard = f"guard so_responds(_o, _S[{self.sel(d.selector)}]!) else {{ {self.zero(d.ret)} }}; " if mirrored and d.optional else ""
             result = "" if d.ret.swift == "Void" else f" -> {d.ret.swift}"
+            # The layer that a layer's copy is made of has the same class
+            if d.selector == "presentationLayer": result, call = " -> Self?", f"({call}).map {{ unsafeDowncast($0, to: Self.self) }}"
+            if d.selector == "modelLayer": result, call = " -> Self", f"unsafeDowncast({call}, to: Self.self)"
             discard = ("@MainActor " if d.name in MAIN_METHODS else "") + "" if d.ret.swift == "Void" else "@discardableResult "
             self.line(f"  {discard}{lead.strip()} func {d.shown}({ps}){result} {{ {guard}return {call} }}")
 
@@ -748,6 +773,8 @@ class Generator:
         if not designated:
             self.designated[name] = parent
             primary = parent[0]
+            if name in NEVER_NIL:  # with an init(coder:) of its own it inherits none
+                for d in parent: self.designated_init(name, d, d, override=True)
         else:
             primary = designated[0]
             up = parent[0]
@@ -763,12 +790,13 @@ class Generator:
             else:
                 for d in passed: self.designated_init(name, d, d, override=True)
                 self.designated[name] = designated + passed
-        if coder and (designated or name in CODER):
+        if coder and (designated or name in CODER or name in NEVER_NIL):
             s = self.sel("initWithCoder:")
-            start = "super.init(coder: coder)" if name not in CODER else "super.init()"
-            self.line(f"  public required init?(coder: NSCoder) {{ _begin(); {start}; if _end(), !_construct(self, {s}, {{ o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P, _P?) -> _P?).self)(o, _S[{s}]!, _ns(coder)) }}) {{ return nil }} }}")
+            start = "super.init(coder: coder)" + ("!" if name in NEVER_NIL else "") if name not in CODER else "super.init()"
+            self.line(f"  public required init{'' if name in NEVER_NIL else '?'}(coder: NSCoder) {{ _begin(); {start}; if _end(), !_construct(self, {s}, {{ o, f in unsafeBitCast(f, to: (@convention(c) (_P, _P, _P?) -> _P?).self)(o, _S[{s}]!, _ns(coder)) }}) {{ {'fatalError()' if name in NEVER_NIL else 'return nil'} }} }}")
         if designated and chain and coder and name not in CODER and "init()" not in taken and not any(signature(p) == "init()" for p in parent):
             a = ", ".join((f"{p.label}: " if p.label != '_' else '') + self.default(p) for p in primary.params)
+            if name == "UIWindow": a = "frame: UIScreen.main.bounds"
             self.line(f"  public convenience init() {{ self.init({a}) }}")
         for d in others:
             args = [(p.type, p.name) for p in d.params]
@@ -791,7 +819,7 @@ class Generator:
                 cases.append(f"case {i}: self.init({a})")
                 entries.append(self.init_entry(name, d, i, iso))
             if name in CODER:
-                cases.append("case 99: self.init(coder: _argument(0))!")
+                cases.append("case 99: self.init(coder: _argument(0))" + ("" if name in NEVER_NIL else "!"))
                 c = Decl(); c.name, c.selector = "init(coder:)", "initWithCoder:"
                 c.params = [Param(self.w, "coder: NSCoder")]
                 entries.append(self.init_entry(name, c, 99, iso))
@@ -879,7 +907,7 @@ class Generator:
         for name in self.w.classes:
             self.class_decls[name] = [d for d in self.decls(name) if name not in BY_HAND or d.kind != "func"]
         for name in [n for n in ACCESSIBILITY if n in self.class_decls and not set(self.ancestors(n)) & set(ACCESSIBILITY)]:
-            self.class_decls[name] += [d for d in self.decls("NSObject") if d.kind == "var" or d.kind == "func" and d.name.startswith(("accessibility", "index(ofAccessibility"))]
+            self.class_decls[name] += [d for d in self.decls("NSObject") if d.kind == "var" or d.kind == "func" and (d.name.startswith("accessibility") or d.name == "index(ofAccessibilityElement:)")]
         for name in self.w.protocols: self.emit_protocol(name)
         order = sorted(self.w.classes, key=lambda n: len(self.ancestors(n)))
         for name in order: self.emit_class(name)
@@ -893,7 +921,7 @@ class Generator:
             c = self.w.classes[name]["key.usr"].split(")")[-1]
             p = self.primary[name]
             a = ", ".join((f"{x.label}: " if x.label != '_' else '') + self.default(x) for x in p.params)
-            maker = f'"$s5UIKit{len(name)}{name}C1xACyt_tcfC"' if name in self.makers else "nil"
+            maker = f'"$s5UIKit{mangled(name)}C1xACyt_tcfC"' if name in self.makers else "nil"
             self.line(f'  all.append(_Generated(name: "{c}", type: {name}.self, make: _free {{ {name}({a}) }}, maker: {maker}, entries: _table{i}()))')
         self.line("  return all\n}")
         for i, (name, entries) in enumerate(self.class_tables): self.line(f"{ONCE} func _table{i}() -> [_Entry] {{ [{', '.join(entries)}] }}")
@@ -912,7 +940,7 @@ class Generator:
         table = {n: {d.name: d.selector for d in ds if d.kind == "func"} for n, ds in self.class_decls.items()}
         # The optional methods of delegates, for calls such as delegate.done?(self)
         table["?"] = {d.name: "Void" if d.ret.swift == "Void" else "value" for n, ds in self.protocol_decls for d in ds if d.kind == "func" and d.optional}
-        (self.outdir / "selectors.json").write_text(json.dumps({k: v for k, v in table.items() if v}, indent=1, sort_keys=True))
+        (self.outdir / "selectors.json").write_text(json.dumps({k: v for k, v in table.items() if v or k in self.class_decls}, indent=1, sort_keys=True))
         (self.outdir / "skipped.txt").write_text("\n".join(sorted(set(self.skipped))) + "\n")
         print(f"{len(self.w.classes)} classes, {len(self.w.protocols)} protocols, {len(names)} selectors, {len(set(self.skipped))} skipped")
 

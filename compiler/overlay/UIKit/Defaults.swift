@@ -4,6 +4,7 @@ extension UIAction {
   public convenience init(title: String = "", image: UIImage? = nil, identifier: UIAction.Identifier? = nil, discoverabilityTitle: String? = nil,
                           attributes: UIMenuElement.Attributes = [], state: UIMenuElement.State = .off, handler: @escaping UIAction.Handler) {
     self.init(title: title, image: image, identifier: identifier, handler: handler)
+    if let discoverabilityTitle { self.discoverabilityTitle = discoverabilityTitle }
     if !attributes.isEmpty { self.attributes = attributes }
     if state != .off { self.state = state }
   }
