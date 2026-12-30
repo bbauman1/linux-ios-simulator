@@ -273,3 +273,37 @@ extension CGColorSpace {
   nonisolated(unsafe) public static let extendedITUR_2020: CFString = "kCGColorSpaceExtendedITUR_2020", extendedLinearITUR_2020: CFString = "kCGColorSpaceExtendedLinearITUR_2020"
   nonisolated(unsafe) public static let itur_2100_HLG: CFString = "kCGColorSpaceITUR_2100_HLG", itur_2100_PQ: CFString = "kCGColorSpaceITUR_2100_PQ"
 }
+
+/// Colors of one space in another, for vImage: gray or red, green and blue, and light in between.
+public final class _SimColorMapping: @unchecked Sendable {
+  /// Tables for values from 0 to 1. The second one goes by the square root of the light, to be exact where it is dark.
+  private let toLight: [[Float]], fromLight: [[Float]], matrix: [Float], from: SpaceDefinition, to: SpaceDefinition
+  private static let size = 4096
+  public let isIdentity: Bool
+  public init?(_ source: CGColorSpace, _ target: CGColorSpace) {
+    guard let from = source.definition ?? (source.model == .monochrome ? SpaceDefinition(kind: .gray, curves: [.gamma(2.2)], toXYZ: Matrix([1, 0, 0, 0, 1, 0, 0, 0, 1])) : nil), let to = target.definition ?? (target.model == .monochrome ? SpaceDefinition(kind: .gray, curves: [.gamma(2.2)], toXYZ: Matrix([1, 0, 0, 0, 1, 0, 0, 0, 1])) : nil) else { return nil }
+    func fits(_ s: SpaceDefinition) -> Bool { s.kind == .rgb || s.kind == .gray }; guard fits(from), fits(to) else { return nil }
+    self.from = from; self.to = to; isIdentity = from.kind == to.kind && from.curves == to.curves && from.toXYZ == to.toXYZ
+    func three<T>(_ a: [T]) -> [T] { a.count == 3 ? a : [a[0], a[0], a[0]] }; let n = Self.size
+    toLight = three(from.curves).map { c in (0...n).map { Float(c.light(Double($0) / Double(n))) } }; fromLight = three(to.curves).map { c in (0...n).map { let r = Double($0) / Double(n); return Float(c.value(r * r)) } }
+    // Gray has the light of D50, and gives its Y to all three.
+    func toXYZ(_ s: SpaceDefinition) -> Matrix { s.kind == .gray ? Matrix((0..<9).map { SpaceDefinition.d50[$0 / 3] / 3 }) : s.toXYZ }
+    let back = to.kind == .gray ? Matrix([0, 1, 0, 0, 1, 0, 0, 1, 0]) : to.toXYZ.inverse ?? Matrix([1, 0, 0, 0, 1, 0, 0, 0, 1]); matrix = back.times(toXYZ(from)).v.map(Float.init)
+  }
+  @inline(__always) private static func look(_ t: [Float], _ x: Float) -> Float { let at = x * Float(size), i = min(Int(at), size - 1); return t[i] + (t[i + 1] - t[i]) * (at - Float(i)) }
+  /// The first number stays, since it is the alpha.
+  public func map(_ p: SIMD4<Float>) -> SIMD4<Float> {
+    if isIdentity { return p }; var light = SIMD3<Float>(), out = p
+    for i in 0..<3 { let x = p[i + 1]; light[i] = x >= 0 && x <= 1 ? Self.look(toLight[i], x) : Float(from.curves[from.curves.count == 3 ? i : 0].light(Double(x))) }
+    for i in 0..<3 {
+      let y = matrix[i * 3] * light[0] + matrix[i * 3 + 1] * light[1] + matrix[i * 3 + 2] * light[2]
+      out[i + 1] = y >= 0 && y <= 1 ? Self.look(fromLight[i], y.squareRoot()) : to.isExtended ? Float(to.curves[to.curves.count == 3 ? i : 0].value(Double(y))) : y < 0 ? 0 : 1
+    }
+    return out
+  }
+}
+extension CGColorSpace {
+  /// For vImage's own primaries and curves: `formula` turns light into values and back.
+  public static func _simRGB(primaries: [Double], white: (Double, Double), curve: [Double]) -> CGColorSpace { CGColorSpace(.rgb, SpaceDefinition(.table(curve), primaries, white: SpaceDefinition.white(white.0, white.1))) }
+  public static func _simGray(curve: [Double]) -> CGColorSpace { CGColorSpace(.monochrome, SpaceDefinition(kind: .gray, curves: [.table(curve)], toXYZ: Matrix([1, 0, 0, 0, 1, 0, 0, 0, 1]))) }
+}
