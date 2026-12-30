@@ -1,0 +1,36 @@
+import SwiftUI
+import UIKit
+
+// SwiftUI gives every view the app's delegate and the scene's, if they can be observed. The scene's is a plain NSObject here.
+@Observable @MainActor final class SceneDelegate: NSObject, UIWindowSceneDelegate, Sendable {
+    var width = 0.0
+    var connected = false
+    override init() { super.init(); width = 7 }
+    func scene(_ scene: UIScene, willConnectTo session: UISceneSession, options: UIScene.ConnectionOptions) {
+        connected = true
+        (scene as? UIWindowScene)?.registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (scene: UIWindowScene, _) in print(scene.title ?? "") }
+    }
+}
+final class AppDelegate: UIResponder, UIApplicationDelegate, ObservableObject {
+    @Published var name = "app"
+    func application(_ a: UIApplication, configurationForConnecting session: UISceneSession, options: UIScene.ConnectionOptions) -> UISceneConfiguration {
+        let c = UISceneConfiguration(name: nil, sessionRole: session.role)
+        c.delegateClass = SceneDelegate.self
+        return c
+    }
+}
+struct Page: View {
+    @Environment(SceneDelegate.self) private var scene
+    @EnvironmentObject private var app: AppDelegate
+    var body: some View {
+        Text("a").onAppear {
+            let passed = scene.connected && scene.width == 7 && app.name == "app"
+            print(passed ? "scenedelegate: passed" : "FAILED \(scene.connected) \(scene.width) \(app.name)")
+            exit(passed ? 0 : 1)
+        }
+    }
+}
+@main struct Test: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    var body: some Scene { WindowGroup { Page() } }
+}
