@@ -1,15 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 500,
-   "branch": "viewer/late-pulls",
-   "sha": "58e7c1a8f558a976d4912cfc9906df48c9666d48",
-   "title": "Open pull requests only when they land",
-   "since": 1798661010.9152026,
-   "ok": "58e7c1a8f558a976d4912cfc9906df48c9666d48",
-   "on": "d7450ede49ed2937b2ad5d2e3da740d03cb4dd81"
-  },
-  {
    "pr": 504,
    "branch": "metal/camera",
    "sha": "127278cef38c6f497f5cecad311c4ca228ffb464",
@@ -303,6 +294,8 @@
   497,
   499,
   460,
-  503
+  503,
+  503,
+  500
  ]
 }
