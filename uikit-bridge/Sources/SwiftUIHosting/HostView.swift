@@ -96,6 +96,15 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
 
     // MARK: SwiftUI around UIKit around SwiftUI
 
+    /// The views in `embedded` that `focused` gives or takes the keyboard, once they are on screen
+    var focusing: [String: Bool] = [:]
+    private func moveFocus() {
+        for (id, isWanted) in focusing {
+            guard let view = embedded[id], view.window != nil else { continue }
+            focusing[id] = nil
+            if isWanted { if view._firstResponder == nil { _ = view._focusable?.becomeFirstResponder() } } else { _ = view._firstResponder?.resignFirstResponder() }
+        }
+    }
     /// The environments of the views in `embedded`
     var environments: [String: EnvironmentValues] = [:]
     private func environmentAround() -> EnvironmentValues? {
@@ -173,6 +182,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         let tree = animator.frame(at: time)
         shown = placeEmbedded(tree)
         setNeedsDisplay()
+        if !focusing.isEmpty { moveFocus() }
     }
     override func draw(_ rect: CGRect) {
         // Outside a window only an image that the app makes asks for this, so the content is made now

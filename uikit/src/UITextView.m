@@ -267,6 +267,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (BOOL)becomeFirstResponder {
   if (_editing) return YES;
   id<UITextViewDelegate> d = self.delegate;
+  if (!self.window && (_editable || _selectable)) return [self simFocusInWindow];
   if (!self.canBecomeFirstResponder) return NO;
   if (!_editable) return [super becomeFirstResponder];
   if ([d respondsToSelector:@selector(textViewShouldBeginEditing:)] && ![d textViewShouldBeginEditing:self]) return NO;
