@@ -196,7 +196,7 @@ open class NSManagedObjectModel: NSObject, NSCopying, @unchecked Sendable {
       FileHandle.standardError.write(Data("CoreData: \(file.path) is not a model that this simulator's build made\n".utf8)); return nil
     }
     read(json); fileName = file.deletingPathExtension().lastPathComponent
-    folder = file.deletingLastPathComponent(); if folder?.pathExtension == "momd" { folder = folder?.deletingLastPathComponent() }
+    folder = file.absoluteURL.standardizedFileURL.deletingLastPathComponent(); if folder?.pathExtension == "momd" { folder = folder?.deletingLastPathComponent() }
   }
   public convenience init?(byMerging models: [NSManagedObjectModel]?) {
     guard let models, !models.isEmpty else { return nil }

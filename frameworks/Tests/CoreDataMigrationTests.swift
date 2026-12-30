@@ -114,6 +114,25 @@ final class Refuse: NSEntityMigrationPolicy, @unchecked Sendable {
     let options: [AnyHashable: Any] = [NSPersistentStoreStagedMigrationManagerOptionKey: stages, NSMigratePersistentStoresAutomaticallyOption: true, NSInferMappingModelAutomaticallyOption: true]
     let staged = try open(models[2], store, options); same(log.lines, ["will 2", "did"], "handlers"); same(try all(staged, "Author", by: "last").map { $0.value(forKey: "first") as! String }, ["Ada", "Jules"], "stages"); check(stages.container == nil, "no container afterwards")
     _ = try open(models[2], store, options); same(log.lines.count, 2, "only once")
+
+    // The hash that simbuild writes into VersionInfo.plist, see DataModelTests.swift there
+    func entity(_ name: String, _ own: [NSPropertyDescription]) -> NSEntityDescription { let new = NSEntityDescription(); new.name = name; new.properties = own; return new }
+    func shop() -> NSManagedObjectModel {
+      let title = NSAttributeDescription(), pages = NSAttributeDescription(), writer = NSRelationshipDescription(), books = NSRelationshipDescription()
+      title.name = "title"; title.attributeType = .stringAttributeType; pages.name = "pages"; pages.attributeType = .integer64AttributeType; pages.isOptional = false; pages.defaultValue = 0; writer.name = "author"; writer.maxCount = 1; books.name = "books"
+      let a = entity("Author", [books]), b = entity("Book", [title, pages, writer]); writer.destinationEntity = a; books.destinationEntity = b; writer.inverseRelationship = books; books.inverseRelationship = writer
+      let model = NSManagedObjectModel(); model.entities = [a, b]; return model
+    }
+    same(shop().entityVersionHashesByName["Book"]!.map { String(format: "%02x", $0) }.joined(), "5a4a353f70433517d52116b4b1791812fa113f2685bb7f5653d2f309b50d85fb", "hash")
+    same(shop(), shop(), "models that say the same"); check(shop() != models[0], "another model")
+
+    // A damaged file doesn't open, and can be destroyed
+    let harmed = URL(fileURLWithPath: NSTemporaryDirectory() + "harmed-\(UUID().uuidString).sqlite"), before = try open(shop(), harmed)
+    NSEntityDescription.insertNewObject(forEntityName: "Book", into: before).setValue("Emma", forKey: "Title"); try before.save()
+    var bytes = try Data(contentsOf: harmed); bytes.replaceSubrange(0..<100, with: Data(repeating: 0xff, count: 100)); try bytes.write(to: harmed)
+    do { _ = try open(shop(), harmed); check(false, "opened") } catch { same((error as NSError).domain, NSCocoaErrorDomain, "doesn't open") }
+    try NSPersistentStoreCoordinator(managedObjectModel: shop()).destroyPersistentStore(at: harmed, ofType: NSSQLiteStoreType)
+    same(try open(shop(), harmed).count(for: NSFetchRequest<NSManagedObject>(entityName: "Book")), 0, "a new one")
     finish("Core Data migration")
   }
 }
