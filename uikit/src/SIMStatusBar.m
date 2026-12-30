@@ -1,0 +1,103 @@
+// The status bar over the app. The drawing is shared with SwiftUI's host, see contracts/simstatusbar.h.
+#import "UIKitPrivate.h"
+#import "CALayerPrivate.h"
+#import <simstatusbar.h>
+
+@interface _UIStatusBarLayer : CALayer { @public BOOL _light; }
+@end
+@implementation _UIStatusBarLayer
+- (void)drawInContext:(CGContextRef)c { sim_status_bar_draw(SIMContext(c), self.bounds.size.width, SIMScreenSafeArea().top, SIMSystemVersion(), _light); }
+@end
+
+static _UIStatusBarLayer *gBar;
+static BOOL gAsk = YES, gHidden;
+static UIStatusBarStyle gStyle;
+static const void *gSeen[24];
+// For apps from before iOS 7's way, which set the bar on the application.
+static UIStatusBarStyle gAppStyle;
+static BOOL gAppHidden;
+
+void SIMStatusBarChanged(void) { gAsk = YES; }
+static BOOL PagesDecide(void) { id v = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIViewControllerBasedStatusBarAppearance"]; return !v || [v boolValue]; }
+
+// Presented pages that don't fill the screen leave the bar to the page below, unless they ask for it.
+static UIViewController *Above(UIViewController *c) {
+  UIViewController *p = c.presentedViewController;
+  if (!p || p.isBeingDismissed) return nil;
+  UIModalPresentationStyle s = p.modalPresentationStyle;
+  return s == UIModalPresentationFullScreen || s == UIModalPresentationOverFullScreen ? p : p.modalPresentationCapturesStatusBarAppearance ? p : nil;
+}
+UIViewController *SIMStatusBarPage(UIWindow *w, SEL child) {
+  UIViewController *c = w.rootViewController;
+  for (UIViewController *p; (p = Above(c));) c = p;
+  for (UIViewController *n; c && (n = ((id (*)(id, SEL))[c methodForSelector:child])(c, child)) && n != c;) c = n;
+  return c;
+}
+// Whether other pages are in front than when the app was last asked. This calls none of the app's code.
+static BOOL PagesChanged(void) {
+  const void *now[24] = {0};
+  int n = 0;
+  UIWindow *w = UIApplication.sharedApplication.keyWindow;
+  now[n++] = (__bridge void *)w;
+  for (UIViewController *c = w.rootViewController; c && n < 22;) {
+    now[n++] = (__bridge void *)c;
+    if ([c isKindOfClass:UINavigationController.class]) now[n++] = (void *)(uintptr_t)(1 + ((UINavigationController *)c).navigationBarHidden + 2 * ((UINavigationController *)c).navigationBar.barStyle);
+    UIViewController *p = Above(c);
+    c = p ?: [c isKindOfClass:UINavigationController.class] ? ((UINavigationController *)c).topViewController
+           : [c isKindOfClass:UITabBarController.class] ? ((UITabBarController *)c).selectedViewController : c.childViewControllers.lastObject;
+  }
+  if (!memcmp(now, gSeen, sizeof now)) return NO;
+  memcpy(gSeen, now, sizeof now);
+  return YES;
+}
+static void Show(BOOL light) {
+  if (gBar->_light == light) return;
+  gBar->_light = light;
+  [gBar setNeedsDisplay];
+}
+/// Before a frame is drawn.
+void SIMUpdateStatusBar(CALayer *screen) {
+  if (!gBar) {
+    gBar = [_UIStatusBarLayer layer];
+    gBar.anchorPoint = CGPointZero;
+    gBar.zPosition = UIWindowLevelStatusBar;
+    gBar.contentsScale = UIScreen.mainScreen.scale;
+    NSBundle *b = NSBundle.mainBundle;
+    gAppHidden = [[b objectForInfoDictionaryKey:@"UIStatusBarHidden"] boolValue];
+    NSString *style = [b objectForInfoDictionaryKey:@"UIStatusBarStyle"];
+    if ([style isEqual:@"UIStatusBarStyleLightContent"]) gAppStyle = UIStatusBarStyleLightContent;
+    if ([style isEqual:@"UIStatusBarStyleDarkContent"]) gAppStyle = UIStatusBarStyleDarkContent;
+    [gBar setNeedsDisplay];
+  }
+  CGRect place = CGRectMake(0, 0, screen.bounds.size.width, MAX(SIMScreenSafeArea().top, 20));
+  if (gBar.superlayer != screen) [screen addSublayer:gBar];
+  if (!CGRectEqualToRect(gBar.frame, place)) { gBar.frame = place; [gBar setNeedsDisplay]; }
+  if (PagesChanged()) gAsk = YES;
+  if (gAsk) {
+    gAsk = NO;
+    UIWindow *w = UIApplication.sharedApplication.keyWindow;
+    if (PagesDecide() && w.rootViewController) {
+      gStyle = SIMStatusBarPage(w, @selector(childViewControllerForStatusBarStyle)).preferredStatusBarStyle;
+      gHidden = SIMStatusBarPage(w, @selector(childViewControllerForStatusBarHidden)).prefersStatusBarHidden;
+    } else if (!PagesDecide()) { gStyle = gAppStyle; gHidden = gAppHidden; }
+  }
+  // A phone on its side shows no status bar.
+  BOOL side = !SIMIsPad() && screen.bounds.size.width > screen.bounds.size.height;
+  gBar.hidden = gHidden || side;
+  if (gStyle != UIStatusBarStyleDefault) Show(gStyle == UIStatusBarStyleLightContent);
+}
+/// After it is drawn: whether the bar has to change for the page that turned out to be under it.
+BOOL SIMStatusBarFollows(const void *pixels, int64_t row) {
+  if (!gBar || gBar.hidden || gStyle != UIStatusBarStyleDefault || !pixels) return NO;
+  BOOL light = sim_status_bar_wants_light(pixels, row, UIScreen.mainScreen.scale, gBar.bounds.size.width, MAX(SIMScreenSafeArea().top, 20), gBar->_light);
+  if (light == gBar->_light) return NO;
+  Show(light);
+  return YES;
+}
+UIStatusBarStyle SIMAppStatusBarStyle(void) { return PagesDecide() ? gStyle : gAppStyle; }
+BOOL SIMAppStatusBarHidden(void) { return PagesDecide() ? gHidden : gAppHidden; }
+void SIMSetAppStatusBar(UIStatusBarStyle style, BOOL hidden) { gAppStyle = style; gAppHidden = hidden; gAsk = YES; }
+UIStatusBarStyle SIMOwnStatusBarStyle(void) { return gAppStyle; }
+BOOL SIMOwnStatusBarHidden(void) { return gAppHidden; }
+/// For tests: hidden, dark or light.
+NSString *SIMHostStatusBar(void) { return !gBar || gBar.hidden ? @"hidden" : gBar->_light ? @"light" : @"dark"; }

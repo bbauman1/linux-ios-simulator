@@ -467,6 +467,7 @@ void SIMFrame(void) {
     SIMEndImplicitTransaction();
     SIMRunAfterLayout();
     Layout();
+    SIMUpdateStatusBar(root);
     [root simDisplayTree];
     sr_layer_tick(root.srLayer, now);
   }
@@ -545,7 +546,13 @@ void SIMHostSwipe(CGPoint a, CGPoint b, NSTimeInterval d) {
 }
 BOOL SIMRender(void) {
   if (!gSurface) gSurface = sr_surface_create(gDevice.width, gDevice.height, gDevice.scale);
-  return sr_surface_render(gSurface, gApp.simScreenLayer.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
+  CALayer *root = gApp.simScreenLayer;
+  BOOL drew = sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
+  int64_t row = 0;
+  if (!drew || !SIMStatusBarFollows(sr_surface_pixels(gSurface, &row), row)) return drew;
+  [root simDisplayTree];
+  sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
+  return YES;
 }
 SrSurface *SIMScreenSurface(void) { return gSurface; }
 void SIMHostType(NSString *text) {
