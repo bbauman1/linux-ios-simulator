@@ -295,7 +295,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if (v.superview != self) [self addSubview:v];
   v.frame = f;
 }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITextField]; }]; }
+- (void)simPlaceUITextField {
   [super layoutSubviews];
   CGRect b = self.bounds;
   [self simPlace:_leftView on:[self simShows:_leftViewMode] at:[self leftViewRectForBounds:b]];
@@ -318,10 +319,11 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   [_marks update];
 }
 // Where the laid out line starts inside the editor.
+- (NSTextAlignment)simAlign { return _textAlignment == NSTextAlignmentNatural && self.simRTL ? NSTextAlignmentRight : _textAlignment; }
 - (CGPoint)simOrigin:(SrTextLayout *)l in:(CGRect)r {
   SrSize s = sr_text_layout_size(l);
   CGFloat slack = r.size.width - s.width, k = UIScreen.mainScreen.scale, x = 0;
-  if (slack > 0) x = _textAlignment == NSTextAlignmentCenter ? slack / 2 : _textAlignment == NSTextAlignmentRight ? slack : 0;
+  if (slack > 0) x = self.simAlign == NSTextAlignmentCenter ? slack / 2 : self.simAlign == NSTextAlignmentRight ? slack : 0;
   return CGPointMake(x - (slack > 0 ? 0 : _scroll), round((r.size.height - s.height) / 2 * k) / k);
 }
 - (void)simPlaceCaret {
@@ -337,7 +339,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   if (was != _scroll) [_editor setNeedsDisplay];
   CGPoint o = [self simOrigin:l in:r];
   sr_release(l);
-  if (!_shown.length) o.x = _textAlignment == NSTextAlignmentCenter ? r.size.width / 2 : _textAlignment == NSTextAlignmentRight ? r.size.width - 2 : 0;
+  if (!_shown.length) o.x = self.simAlign == NSTextAlignmentCenter ? r.size.width / 2 : self.simAlign == NSTextAlignmentRight ? r.size.width - 2 : 0;
   CGFloat h = round(self.font.lineHeight) + 1;
   [UIView performWithoutAnimation:^{ self->_caret.frame = CGRectMake(r.origin.x + o.x + x, r.origin.y + (r.size.height - h) / 2, 2, h); }];
 }

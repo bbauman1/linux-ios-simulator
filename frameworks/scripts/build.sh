@@ -28,7 +28,7 @@ swift_module() {  # name, source folders separated by colons, extra flags
   [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $1 "* ]] || return 0
   local name=$1 dirs; IFS=: read -ra dirs <<< "$2"; shift 2
   local files=(); while IFS= read -r -d '' f; do files+=("$f"); done < <(find "${dirs[@]}" -name '*.swift' -print0 | sort -z)
-  swiftc -O -whole-module-optimization -parse-as-library -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
+  swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -emit-library -emit-module -module-name "$name" -module-link-name "$name" \
     -emit-module-path "$out/$name.swiftmodule" -o "$out/lib$name.so" -I "$out" -L "$out" -Xlinker -rpath -Xlinker '$ORIGIN' "$@" "${files[@]}"
 }
 swift_module CryptoKit "$crypto/CryptoKit:Sources/CryptoKit" -swift-version 5 -suppress-warnings @"$crypto/swift-flags" \
@@ -41,11 +41,11 @@ swift_module CoreFoundation Sources/CoreFoundation -swift-version 6
 # Darwin shows os_unfair_lock, which comes with the os module of xcode-build/. A copy goes to darwin/os, for those who have no other.
 [ -n "${ONLY:-}" ] && [[ " $ONLY " != *" Darwin "* ]] || (../xcode-build/runtime/os/build.sh "$out/darwin/os"
  clang -O2 -fPIC -Wall -Wextra -Werror -I modules -c Sources/Darwin/darwin.c -o "$objects/darwin.o"
- swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library -import-underlying-module -module-name Darwin -module-link-name Darwin \
+ swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -import-underlying-module -module-name Darwin -module-link-name Darwin \
    -Xfrontend -disable-autolink-library -Xfrontend Darwin -emit-library -emit-module -emit-module-path "$out/darwin/include/Darwin.swiftmodule" \
    -o "$out/libDarwin.so" -Xlinker -soname=libDarwin.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath -Xlinker '$ORIGIN/darwin/os' \
    Sources/Darwin/Darwin.swift "$objects/darwin.o"
- swiftc -O -whole-module-optimization -swift-version 6 -parse-as-library -module-name MachO -module-link-name MachO -emit-library -emit-module -emit-module-path "$out/darwin/include/MachO.swiftmodule" \
+ swiftc ${SWIFT_OPT:--O} -whole-module-optimization -swift-version 6 -parse-as-library -module-name MachO -module-link-name MachO -emit-library -emit-module -emit-module-path "$out/darwin/include/MachO.swiftmodule" \
    -o "$out/libMachO.so" -Xlinker -soname=libMachO.so -I "$out/darwin/include" -I "$out/darwin/os" -L "$out" -L "$out/darwin/os" -Xlinker -rpath -Xlinker '$ORIGIN' Sources/MachO/MachO.swift) &
 swift_module UniformTypeIdentifiers Sources/UniformTypeIdentifiers -swift-version 6 -import-underlying-module
 for part in network tls; do clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c "Sources/CNetwork/$part.c" -o "$objects/$part.o"; done
@@ -61,7 +61,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"
  for name in SwiftData CoreData; do
    [ -z "${ONLY:-}" ] || [[ " $ONLY " == *" $name "* ]] || continue
-   swiftc -O -whole-module-optimization -parse-as-library -swift-version 5 -module-name ${name}Macros -emit-library -o "$out/plugins/lib${name}Macros.so" \
+   swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -module-name ${name}Macros -emit-library -o "$out/plugins/lib${name}Macros.so" \
      -I "$host" -L "$host" -lSwiftSyntax -lSwiftSyntaxMacros -lSwiftSyntaxBuilder -lSwiftDiagnostics -no-toolchain-stdlib-rpath -Xlinker --as-needed \
      -disable-implicit-concurrency-module-import -Xfrontend -disable-implicit-string-processing-module-import Sources/${name}Macros/*.swift
  done

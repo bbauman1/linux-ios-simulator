@@ -261,7 +261,7 @@ static _UICalendarHeaderButton *Arrow(SIMMonthView *to, NSString *symbol, NSStri
   _page = nil;
   if (!a || !self.window || !old) { [old removeFromSuperview]; [self refresh]; }
   else {
-    CGFloat w = _window.bounds.size.width, side = [m compare:from] == NSOrderedDescending ? w : -w;
+    CGFloat w = _window.bounds.size.width, side = [self simTrailing:[m compare:from] == NSOrderedDescending ? w : -w];
     [self refresh];
     [UIView performWithoutAnimation:^{ [self layoutIfNeeded]; self->_page.transform = CGAffineTransformMakeTranslation(side, 0); }];
     UIView *page = _page;
@@ -325,7 +325,8 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
   [self setNeedsLayout];
 }
 - (void)simTapDay:(_UICalendarDay *)d { if (_tapped) _tapped(d.date); }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceSIMMonthView]; }]; }
+- (void)simPlaceSIMMonthView {
   [super layoutSubviews];
   if (!_page) [self refresh];
   CGRect b = self.bounds;
@@ -341,10 +342,14 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
   _header.back.frame = CGRectMake(right - 2 * aw, 0, aw, 113.0 / 3);
   _header.forward.frame = CGRectMake(right - aw, 0, aw, 113.0 / 3);
   for (_UICalendarHeaderButton *k in @[ _header.back, _header.forward ]) k.arrow.frame = CGRectOffset(k.bounds, k == _header.back ? -1 : 2.0 / 3, 0);
+  [_header simMirrorParts:@[ n, _header.back, _header.forward ]];
+  for (_UICalendarHeaderButton *k in @[ n, _header.back, _header.forward ]) [k simMirrorParts:@[ k.arrow ]];
+  [n simMirrorParts:@[ n.title ]];
   CGFloat top = 16 + 113.0 / 3 + 16;
   CGFloat column = floor((w - 2 * _sideInset) / 7 * 3 + 0.01) / 3;
   _names.frame = CGRectMake(0, top, w, 47.0 / 3);
   for (NSUInteger i = 0; i < _names.subviews.count; i++) _names.subviews[i].frame = CGRectMake(_sideInset + i * column, 0, column, 47.0 / 3);
+  [_names simMirrorParts:_names.subviews];
   top += 47.0 / 3;
   CGFloat height = b.size.height - top - _bottomInset, row = floor((height - 7.0 / 3) / _weeks * 3 + 0.01) / 3;
   _window.frame = CGRectMake(0, top, w, height);
@@ -353,6 +358,7 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
     NSInteger at = i + _lead;
     _days[i].frame = CGRectMake(_sideInset + (at % 7) * column, 1 + (at / 7) * row, column, row);
   }
+  [_page simMirrorParts:_days];
   _wheels.frame = CGRectMake(8, 91.5, w - 16, 216);
 }
 @end
@@ -510,5 +516,6 @@ static NSArray<NSDateComponents *> *Selected(UICalendarSelection *s) {
 - (void)reloadDecorationsForDateComponents:(NSArray *)d animated:(BOOL)a { [_view refresh]; }
 - (CGSize)intrinsicContentSize { return CGSizeMake(320, _wantsDateDecorations ? 478 : 1060.0 / 3); }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
-- (void)layoutSubviews { [super layoutSubviews]; _view.frame = self.bounds; }
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUICalendarView]; }]; }
+- (void)simPlaceUICalendarView { [super layoutSubviews]; _view.frame = self.bounds; }
 @end
