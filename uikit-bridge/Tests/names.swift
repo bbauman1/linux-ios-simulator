@@ -47,6 +47,10 @@ final class Delegate: NSObject, UIApplicationDelegate {
     var lines = 0
     manager.enumerateLineFragments(forGlyphRange: all2) { _, _, _, _, _ in lines += 1 }
     check(lines > 1)
+    let from = UIViewController(), to = UIViewController(), segue = UIStoryboardSegue(identifier: "a", source: from, destination: to)
+    check(segue.source == from && segue.destination == to)
+    let path = IndexPath(row: 3, section: 2) as NSIndexPath
+    check(path.row == 3 && path.item == 3 && path.section == 2 && NSIndexPath(row: 3, section: 2) == path)
     print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
     exit(bad == 0 ? 0 : 1)
   }
