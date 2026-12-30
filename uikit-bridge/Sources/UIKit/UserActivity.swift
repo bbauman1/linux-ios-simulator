@@ -24,7 +24,3 @@ let _takesWebLinks: Void = addLinkTaker { text, web in
         return !linkWasIgnored()
     }
 }
-extension UIScene.ConnectionOptions {
-    /// What the app was opened to go on with. Nothing hands work over here.
-    public var userActivities: Set<NSUserActivity> { [] }
-}
