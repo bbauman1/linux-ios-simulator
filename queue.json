@@ -1,41 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 283,
-   "branch": "swiftui/merge",
-   "sha": "5caba61e4df74bd8332c7b4e9bc85bdb0b802827",
-   "title": "Match symbols, bars, shadows and disabled controls to iOS",
-   "since": 1798613261.125067
-  },
-  {
-   "pr": 289,
-   "branch": "viewer/turning",
-   "sha": "1b54530d4e17c52fd52029006c59af57310ea138",
-   "title": "Turn a running device, and never miss a quick edit",
-   "since": 1798613558.468329
-  },
-  {
-   "pr": 290,
-   "branch": "glass/bottom-bar",
-   "sha": "34684a6fc77c0fb41f94bc6a57f517cc26b89e41",
-   "title": "Labels of disabled glass buttons as on iOS 27.2",
-   "since": 1798613581.4208348
-  },
-  {
-   "pr": 291,
-   "branch": "frameworks/system-modules",
-   "sha": "d63ef912c118e989d6fe0965896fb91f77f7dcfd",
-   "title": "CoreVideo, Spatial, event screens and 79 device and service frameworks",
-   "since": 1798613756.442245
-  },
-  {
-   "pr": 292,
-   "branch": "rendering/engine",
-   "sha": "1fff2dbc78dc0511488bee70d427308fae186fca",
-   "title": "Work out shadows only where they show",
-   "since": 1798613957.508681
-  },
-  {
    "pr": 282,
    "branch": "telegram/background-drawing",
    "sha": "fdbfcb2b7aa5d0b885bc41a406abd8b175f49afe",
@@ -43,19 +8,10 @@
    "since": 1798613987.9712608
   }
  ],
- "refused": {},
- "test": {
-  "by": "2e50c613",
-  "prs": [
-   283,
-   289,
-   290,
-   291,
-   292,
-   282
-  ],
-  "since": 1798614181.2819452,
-  "beat": 1798614552.4155202
+ "refused": {
+  "283": "it conflicts with main. Merge origin/main into your branch, commit, and run this again",
+  "289": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
