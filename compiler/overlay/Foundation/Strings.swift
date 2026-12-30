@@ -53,3 +53,6 @@ extension NSString {
     return locale == nil ? ours.compare(theirs, options: rest, range: whole) : ours.compare(theirs, options: rest, range: whole, locale: locale! as NSLocale)
   }
 }
+extension NSMutableString {
+  public func appendFormat(_ format: NSString, _ values: any CVarArg...) { append(String(format: format as String, arguments: values)) }
+}
