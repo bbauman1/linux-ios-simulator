@@ -133,7 +133,7 @@ sk_sp<SkShader> gradient_shader(int type, const SrColor *, const double *locatio
 void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps[4], double scale, const SkRect &dst,
                const SkSamplingOptions &, const SkPaint &, bool tiled = false);
 // What is on the canvas inside `area`, through a material. The caller clips.
-// `turns`: the filter may work on a rotated picture as it is, if that has one scale and the canvas isn't a recording for later.
+// `turns`: the filter may work on a rotated picture as it is, which needs the same scale in all directions.
 sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, bool turns);  // under the picture
 sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> input = nullptr);
 sk_sp<SkImageFilter> shader_filter(SrShader *, SrShaderEffect, const SkRect &bounds, SkSize reach);  // null if the function has other parameters
@@ -142,5 +142,6 @@ sk_sp<SkImageFilter> shader_style(SrShader *, const SkRect &bounds);
 void draw_material(SkCanvas *, const SrMaterial &, const SkRect &area, float opacity);
 void draw_text(SkCanvas *, const SrTextLayout *, SkPoint origin, float alpha);
 SkCanvas *context_canvas(SrContext *);
+const struct Frame *context_frame(SrContext *);  // if its canvas is a frame's
 // Inside a group: runs `draw` once the group's own pixels exist. Else false.
 bool context_draw_live(SrContext *, std::function<void(SkCanvas *)> draw);
