@@ -326,7 +326,8 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
 - (UIImage *)imageByApplyingSymbolConfiguration:(UIImageSymbolConfiguration *)c {
   if (!_symbol) return self;
   UIImage *i = [self simSymbolWithConfiguration:_config ? [_config configurationByApplyingConfiguration:c] : c];
-  i->_renderingMode = _renderingMode; i->_tint = _tint;
+  if (_renderingMode != UIImageRenderingModeAutomatic && !_drawnFor) i->_renderingMode = _renderingMode;  // unless colours of a configuration set it
+  i->_tint = _tint;
   return i;
 }
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)c { return [c isKindOfClass:[UIImageSymbolConfiguration class]] ? [self imageByApplyingSymbolConfiguration:(id)c] : self; }
