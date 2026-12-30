@@ -104,8 +104,18 @@ def parts(files):
 
 def changed(a, b): return git("diff", "--name-only", a, b).splitlines()
 
+def merge_lists():
+    """Lets git merge tables and lists with merge-lists.py in all checkouts of this clone, also when somebody merges by hand."""
+    script = git("show", "origin/main:scripts/merge-lists.py", check=False)
+    if script.returncode: return
+    place = pathlib.Path(git("rev-parse", "--path-format=absolute", "--git-common-dir")) / "merge-lists.py"
+    place.write_text(script.stdout)
+    git("config", "merge.lists.name", "tables and lists")
+    git("config", "merge.lists.driver", f"python3 -I '{place}' %O %A %B")
+
 def prepare_tree():
     """A checkout for tests. The first time, it starts with the downloads of this one, which don't depend on where they are."""
+    merge_lists()
     git("worktree", "prune")
     if (TREE / ".git").exists(): return
     shutil.rmtree(TREE, ignore_errors=True)
@@ -503,6 +513,7 @@ def main():
     if git("status", "--porcelain"): raise Refused("commit your changes first")
     fetch("main")
     if not git("diff", "--name-only", "origin/main...HEAD"): raise Refused(f"there is nothing new on {branch}")
+    merge_lists()
     # One that is waiting already keeps its commit, and so the result of its check.
     if all(e["sha"] != git("rev-parse", "HEAD") for e in read()[0]["waiting"]) and git("merge", "-q", "--no-edit", "origin/main", check=False).returncode:
         git("merge", "--abort", check=False)
