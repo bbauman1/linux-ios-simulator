@@ -35,7 +35,11 @@ UIKIT_EXTERN void SIMHostType(NSString *text);
 /// Off at launch, unless the environment has SIM_HARDWARE_KEYBOARD=1.
 UIKIT_EXTERN void SIMHostSetHardwareKeyboard(BOOL connected);
 /// "return", "delete", "left", "right", "up", "down".
+/// "background" and "foreground" send the app away and bring it back.
 UIKIT_EXTERN void SIMHostKey(NSString *name);
+UIKIT_EXTERN void SIMHostSetInBackground(BOOL background);
+/// Before the app is ended: to the background, and up to a second for background tasks to finish.
+UIKIT_EXTERN void SIMHostLeave(void);
 UIKIT_EXTERN BOOL SIMHostWritePNG(NSString *path);
 /// role, label, identifier, value, frame, children, and enabled: false when
 /// disabled: the format in contracts and test-apps/README.md.

@@ -2447,6 +2447,30 @@ static void TestSmallMembers(void) {
   CHECK(copy.stackedItemWidth == 70 && copy.stackedItemPositioning == UITabBarItemPositioningCentered, "tab bar appearance copies");
   CHECK([UISwitch new].style == UISwitchStyleSliding && [[UINavigationItem alloc] initWithTitle:@""].searchBarPlacement == UINavigationItemSearchBarPlacementStacked, "styles");
 }
+static void TestBackground(void) {
+  UIApplication *app = UIApplication.sharedApplication;
+  NSMutableArray *seen = [NSMutableArray new], *keys = [NSMutableArray new];
+  for (NSString *n in @[ UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationWillEnterForegroundNotification, UIApplicationDidBecomeActiveNotification ])
+    [keys addObject:[NSNotificationCenter.defaultCenter addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *x) { [seen addObject:[NSString stringWithFormat:@"%@ %d", [x.name substringFromIndex:13], (int)app.applicationState]]; }]];
+  UIApplicationState before = app.applicationState;
+  SIMHostSetInBackground(NO);
+  CHECK(!seen.count, "already in front: %s", [seen componentsJoinedByString:@", "].UTF8String);
+  if (before != UIApplicationStateActive) [app simSetActive:YES];
+  [seen removeAllObjects];
+  SIMHostKey(@"background");
+  CHECK(app.applicationState == UIApplicationStateBackground && app.backgroundTimeRemaining <= 30, "away");
+  [app simSetActive:YES];
+  CHECK(app.applicationState == UIApplicationStateBackground, "a closed question leaves it away");
+  UIBackgroundTaskIdentifier t = [app beginBackgroundTaskWithExpirationHandler:nil], u = [app beginBackgroundTaskWithExpirationHandler:nil];
+  [app endBackgroundTask:t]; [app endBackgroundTask:t]; CHECK(app.simHasTasks && t != u, "one task left");
+  [app endBackgroundTask:u]; [app endBackgroundTask:UIBackgroundTaskInvalid]; CHECK(!app.simHasTasks, "no task left");
+  SIMHostKey(@"foreground");
+  CHECK(app.applicationState == UIApplicationStateActive && app.backgroundTimeRemaining > 1e6, "back");
+  NSString *all = [seen componentsJoinedByString:@", "];
+  CHECK([all isEqual:@"WillResignActiveNotification 0, DidEnterBackgroundNotification 2, WillEnterForegroundNotification 2, DidBecomeActiveNotification 0"], "order: %s", all.UTF8String);
+  for (id k in keys) [NSNotificationCenter.defaultCenter removeObserver:k];
+  if (before != UIApplicationStateActive) [app simSetActive:NO];
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -9122,7 +9146,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -9213,7 +9237,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers();
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

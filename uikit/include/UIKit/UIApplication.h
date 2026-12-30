@@ -38,7 +38,7 @@ typedef NS_OPTIONS(NSUInteger, UIInterfaceOrientationMask) {
 - (void)applicationWillEnterForeground:(UIApplication *)application;
 - (void)applicationWillTerminate:(UIApplication *)application;
 - (UIInterfaceOrientationMask)application:(UIApplication *)application supportedInterfaceOrientationsForWindow:(nullable UIWindow *)window;
-// Not called: nothing opens URLs in the app, sends it pushes or starts it in the background. Registering for pushes fails.
+// Not called: nothing opens URLs in the app, sends it pushes or fetches in the background. Registering for pushes fails.
 - (void)applicationDidReceiveMemoryWarning:(UIApplication *)application;
 - (BOOL)application:(UIApplication *)application openURL:(NSURL *)url options:(NSDictionary<UIApplicationOpenURLOptionsKey, id> *)options;
 - (void)application:(UIApplication *)application didRegisterForRemoteNotificationsWithDeviceToken:(NSData *)deviceToken;
@@ -103,7 +103,7 @@ typedef NS_ENUM(NSInteger, UIBackgroundRefreshStatus) { UIBackgroundRefreshStatu
 - (void)registerForRemoteNotifications;
 - (void)unregisterForRemoteNotifications;
 @end
-/// The app starts and becomes active. It doesn't go to the background or run out of memory, so only those two are posted.
+/// The app goes to the background when it is stopped or sent there. It never runs out of memory.
 UIKIT_EXTERN NSNotificationName const UIApplicationDidFinishLaunchingNotification, UIApplicationDidBecomeActiveNotification,
     UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationWillEnterForegroundNotification,
     UIApplicationWillTerminateNotification, UIApplicationDidReceiveMemoryWarningNotification, UIApplicationSignificantTimeChangeNotification,

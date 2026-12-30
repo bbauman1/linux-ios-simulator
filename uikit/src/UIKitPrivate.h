@@ -656,6 +656,8 @@ extern CGFloat SIMSideMargin(CGFloat width);
 @property(nonatomic, readonly) NSArray<UIWindow *> *simWindows;  // with the keyboard's
 @property(nonatomic) UIApplicationState applicationState;
 - (void)simSetActive:(BOOL)active;
+- (void)simSetInBackground:(BOOL)away;
+@property(nonatomic, readonly) BOOL simHasTasks;
 @property(nonatomic, readonly) CALayer *simScreenLayer;
 @end
 

@@ -330,6 +330,8 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
 
 @implementation UIApplication {
   NSUInteger _lastTask;
+  NSMutableIndexSet *_tasks;  // begun and not ended
+  NSTimeInterval _leftAt;
   NSMutableArray<UIWindow *> *_visible;
   __weak UIWindow *_key;
   id _delegateOwner;
@@ -385,9 +387,12 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 - (UIBackgroundRefreshStatus)backgroundRefreshStatus { return UIBackgroundRefreshStatusAvailable; }
 - (BOOL)supportsMultipleScenes { return NO; }
 - (UIBackgroundTaskIdentifier)beginBackgroundTaskWithExpirationHandler:(void (^)(void))h { return [self beginBackgroundTaskWithName:nil expirationHandler:h]; }
-- (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h { return __sync_add_and_fetch(&_lastTask, 1); }
-- (void)endBackgroundTask:(UIBackgroundTaskIdentifier)i {}
-- (NSTimeInterval)backgroundTimeRemaining { return DBL_MAX; }
+- (UIBackgroundTaskIdentifier)beginBackgroundTaskWithName:(NSString *)n expirationHandler:(void (^)(void))h {
+  @synchronized(self) { if (!_tasks) _tasks = [NSMutableIndexSet new]; [_tasks addIndex:++_lastTask]; return _lastTask; }
+}
+- (BOOL)simHasTasks { @synchronized(self) { return _tasks.count > 0; } }
+- (void)endBackgroundTask:(UIBackgroundTaskIdentifier)i { @synchronized(self) { if (i && i != NSNotFound) [_tasks removeIndex:i]; } }
+- (NSTimeInterval)backgroundTimeRemaining { return _applicationState == UIApplicationStateBackground ? MAX(0, 30 - (SIMNow() - _leftAt)) : DBL_MAX; }
 - (UIWindow *)keyWindow { return _key; }
 - (NSSet *)connectedScenes { return _session.scene ? [NSSet setWithObject:_session.scene] : [NSSet set]; }
 - (void)simWindow:(UIWindow *)w visible:(BOOL)v {
@@ -457,7 +462,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 }
 - (void)simSetActive:(BOOL)active {
   UIApplicationState state = active ? UIApplicationStateActive : UIApplicationStateInactive;
-  if (_applicationState == state) return;
+  if (_applicationState == state || _applicationState == UIApplicationStateBackground) return;  // a question that closes doesn't bring the app back
   id<UIApplicationDelegate> d = self.delegate;
   UIScene *s = _session.scene;
   if (active) {
@@ -481,6 +486,31 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   }
   [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillResignActiveNotification object:self];
   self.applicationState = state;
+}
+- (void)simSetInBackground:(BOOL)away {
+  if (away == (_applicationState == UIApplicationStateBackground)) return;
+  id<UIApplicationDelegate> d = self.delegate;
+  UIScene *s = _session.scene;
+  if (away) {
+    [self simSetActive:NO];
+    _leftAt = SIMNow();
+    self.applicationState = UIApplicationStateBackground;
+    if (s) {
+      s.activationState = UISceneActivationStateBackground;
+      if ([s.delegate respondsToSelector:@selector(sceneDidEnterBackground:)]) [s.delegate sceneDidEnterBackground:s];
+      Tell(UISceneDidEnterBackgroundNotification, s);
+    } else if ([d respondsToSelector:@selector(applicationDidEnterBackground:)]) [d applicationDidEnterBackground:self];
+    [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationDidEnterBackgroundNotification object:self];
+    return;
+  }
+  if (s) {
+    if ([s.delegate respondsToSelector:@selector(sceneWillEnterForeground:)]) [s.delegate sceneWillEnterForeground:s];
+    Tell(UISceneWillEnterForegroundNotification, s);
+    s.activationState = UISceneActivationStateForegroundInactive;
+  } else if ([d respondsToSelector:@selector(applicationWillEnterForeground:)]) [d applicationWillEnterForeground:self];
+  [NSNotificationCenter.defaultCenter postNotificationName:UIApplicationWillEnterForegroundNotification object:self];
+  self.applicationState = UIApplicationStateInactive;
+  [self simSetActive:YES];
 }
 // A window with the storyboard's first screen, given to the delegate before it hears of the launch.
 - (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate {
@@ -802,7 +832,22 @@ static BOOL StandardCommand(NSString *k, UIKeyModifierFlags flags) {
   if (!edit || flags != UIKeyModifierCommand) return NO;
   return [gApp sendAction:NSSelectorFromString(edit) to:nil from:nil forEvent:nil];
 }
+void SIMHostSetInBackground(BOOL away) {
+  if (away) for (NSNumber *n in gTouches.allKeys) SIMSendTouch(UITouchPhaseCancelled, n.integerValue, [gTouches[n] locationInView:nil], SIMNow());
+  [gApp simSetInBackground:away];
+}
+void SIMHostLeave(void) {
+  if (!gApp) return;
+  SIMHostSetInBackground(YES);
+  // What the app began before or just now may end, but not for long.
+  double until = NSDate.timeIntervalSinceReferenceDate + 1;
+  do [NSRunLoop.mainRunLoop runMode:NSDefaultRunLoopMode beforeDate:[NSDate dateWithTimeIntervalSinceNow:0.02]];
+  while (!usleep(1000) && gApp.simHasTasks && NSDate.timeIntervalSinceReferenceDate < until);
+  [NSUserDefaults.standardUserDefaults synchronize];
+}
 void SIMHostKey(NSString *k) {
+  if ([k isEqualToString:@"background"]) { SIMHostSetInBackground(YES); return; }
+  if ([k isEqualToString:@"foreground"]) { SIMHostSetInBackground(NO); return; }
   if ([k isEqualToString:@"keyboard"]) { SIMToggleKeyboard(); return; }
   UIKeyModifierFlags flags = 0;
   k = SplitKey(k, &flags);
