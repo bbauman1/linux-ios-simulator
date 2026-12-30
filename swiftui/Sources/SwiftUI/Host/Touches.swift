@@ -304,7 +304,9 @@ extension ViewHost {
                 editing.tap(text, at: CGPoint(x: touch.location.x - place.x, y: touch.location.y - place.y), count: count)
             }
             if interaction.onSlide != nil { slide(id, touch.location) }
+            if let origin = node(where: { $0.id == id })?.origin { interaction.tapPlace = (touch.location, touch.location - origin) }
             interaction.onTap?()
+            interaction.tapPlace = nil
             if interaction.isSwipeButton { openRow = nil }
             return
         }

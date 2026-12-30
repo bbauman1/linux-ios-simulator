@@ -73,6 +73,21 @@ public struct TapGesture: Gesture {
         target.interaction.onTap = { actions.ended(()); actions.finished() }
     }
 }
+/// A tap that says where it was. Named spaces count from the view for now.
+public struct SpatialTapGesture: Gesture {
+    public struct Value: Equatable, Sendable { public var location: CGPoint }
+    public var count: Int, coordinateSpace: CoordinateSpace
+    nonisolated public init(count: Int = 1, coordinateSpace: CoordinateSpace = .local) { (self.count, self.coordinateSpace) = (count, coordinateSpace) }
+    nonisolated public init(count: Int = 1, coordinateSpace: some CoordinateSpaceProtocol) { self.init(count: count, coordinateSpace: coordinateSpace.coordinateSpace) }
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
+        let isGlobal = coordinateSpace == .global
+        target.interaction.tapCount = count
+        target.interaction.onTap = { [weak interaction = target.interaction] in
+            let place = interaction?.tapPlace
+            actions.ended(Value(location: (isGlobal ? place?.window : place?.view) ?? .zero)); actions.finished()
+        }
+    }
+}
 public struct LongPressGesture: Gesture {
     public typealias Value = Bool
     public var minimumDuration: Double, maximumDistance: CGFloat
