@@ -54,6 +54,13 @@
    "sha": "1eb479aee9126efe8fdff6f6d9e65dc7174e82d3",
    "title": "SwiftUI: update only what changed, so moving pages take half the time",
    "since": 1798661752.3240952
+  },
+  {
+   "pr": 426,
+   "branch": "frameworks/system-modules",
+   "sha": "25649e3a32636d4a7e81d7aed812c566767cee3c",
+   "title": "Every iOS framework has its names; widgets, CarPlay, NFC, migrations and Apple's true constants",
+   "since": 1798661780.204176
   }
  ],
  "refused": {
