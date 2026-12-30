@@ -1,0 +1,412 @@
+// Metal's shading language on clang's C++, for the processor. Written from Apple's Metal Shading Language Specification.
+// `half` is a float here, so buffers can't hold it; metalc refuses those.
+#pragma once
+#include "tapsim_shader.h"
+// No C or C++ library headers: their names, such as abs, would clash with Metal's.
+inline void *operator new(size_t, void *p) noexcept { return p; }
+#define memcpy __builtin_memcpy
+extern "C" int posix_memalign(void **, size_t, size_t) noexcept;
+
+typedef float half;
+typedef unsigned char uchar;
+typedef unsigned short ushort;
+typedef unsigned int uint;
+#define TM_VECTORS(T, N) \
+  typedef T N##2 __attribute__((ext_vector_type(2))); \
+  typedef T N##3 __attribute__((ext_vector_type(3))); \
+  typedef T N##4 __attribute__((ext_vector_type(4)));
+TM_VECTORS(float, float) TM_VECTORS(int, int) TM_VECTORS(unsigned, uint) TM_VECTORS(short, short) TM_VECTORS(unsigned short, ushort) TM_VECTORS(signed char, char) TM_VECTORS(unsigned char, uchar)
+typedef float2 half2; typedef float3 half3; typedef float4 half4;
+typedef int2 bool2; typedef int3 bool3; typedef int4 bool4;  // what comparing vectors gives
+#define TM_SIMD(N) typedef N##2 vector_##N##2; typedef N##3 vector_##N##3; typedef N##4 vector_##N##4; typedef N##2 simd_##N##2; typedef N##3 simd_##N##3; typedef N##4 simd_##N##4; typedef N simd_##N##1;
+TM_SIMD(float) TM_SIMD(int) TM_SIMD(uint) TM_SIMD(short) TM_SIMD(ushort) TM_SIMD(char) TM_SIMD(uchar)
+#define M_PI_F 3.14159265358979323846f
+#define M_PI_2_F 1.57079632679489661923f
+#define M_PI_4_F 0.78539816339744830962f
+#define M_1_PI_F 0.31830988618379067154f
+#define M_2_PI_F 0.63661977236758134308f
+#define M_E_F 2.71828182845904523536f
+#define M_LN2_F 0.69314718055994530942f
+#define M_SQRT2_F 1.41421356237309504880f
+#define M_PI_H M_PI_F
+#define FLT_MAX __FLT_MAX__
+#define FLT_MIN __FLT_MIN__
+#define FLT_EPSILON __FLT_EPSILON__
+#define INFINITY __builtin_inff()
+#define NAN __builtin_nanf("")
+#define INT_MAX __INT_MAX__
+#define UINT_MAX (__INT_MAX__ * 2u + 1u)
+
+// Vectors in memory without padding
+#define TM_PACKED(T, N) \
+  struct packed_##N##2 { T x, y; packed_##N##2() = default; packed_##N##2(N##2 a) : x(a.x), y(a.y) {} operator N##2() const { return N##2{x, y}; } T &operator[](int i) { return (&x)[i]; } T operator[](int i) const { return (&x)[i]; } }; \
+  struct packed_##N##3 { union { struct { T x, y, z; }; struct { T r, g, b; }; }; packed_##N##3() = default; packed_##N##3(N##3 a) : x(a.x), y(a.y), z(a.z) {} operator N##3() const { return N##3{x, y, z}; } T &operator[](int i) { return (&x)[i]; } T operator[](int i) const { return (&x)[i]; } }; \
+  struct packed_##N##4 { union { struct { T x, y, z, w; }; struct { T r, g, b, a; }; }; packed_##N##4() = default; packed_##N##4(N##4 q) : x(q.x), y(q.y), z(q.z), w(q.w) {} operator N##4() const { return N##4{x, y, z, w}; } T &operator[](int i) { return (&x)[i]; } T operator[](int i) const { return (&x)[i]; } };
+#define TM_PACKED_OPS(V) \
+  template <class T> packed_##V &operator+=(packed_##V &a, const T &b) { return a = (V)a + b; } \
+  template <class T> packed_##V &operator-=(packed_##V &a, const T &b) { return a = (V)a - b; } \
+  template <class T> packed_##V &operator*=(packed_##V &a, const T &b) { return a = (V)a * b; } \
+  template <class T> packed_##V &operator/=(packed_##V &a, const T &b) { return a = (V)a / b; }
+TM_PACKED(float, float) TM_PACKED(int, int) TM_PACKED(unsigned, uint) TM_PACKED(short, short) TM_PACKED(unsigned short, ushort) TM_PACKED(signed char, char) TM_PACKED(unsigned char, uchar)
+TM_PACKED_OPS(float2) TM_PACKED_OPS(float3) TM_PACKED_OPS(float4) TM_PACKED_OPS(int2) TM_PACKED_OPS(int3) TM_PACKED_OPS(int4) TM_PACKED_OPS(uint2) TM_PACKED_OPS(uint3) TM_PACKED_OPS(uint4)
+
+// float4(v.xyz, 1): metalc turns constructors into tm_make<float4>(…).
+template <class V> struct tm_traits { typedef V T; enum { N = 1 }; };
+#define TM_TRAITS(E, V) \
+  template <> struct tm_traits<V##2> { typedef E T; enum { N = 2 }; }; template <> struct tm_traits<V##3> { typedef E T; enum { N = 3 }; }; template <> struct tm_traits<V##4> { typedef E T; enum { N = 4 }; }; \
+  template <> struct tm_traits<packed_##V##2> { typedef E T; enum { N = 2 }; }; template <> struct tm_traits<packed_##V##3> { typedef E T; enum { N = 3 }; }; template <> struct tm_traits<packed_##V##4> { typedef E T; enum { N = 4 }; };
+TM_TRAITS(float, float) TM_TRAITS(int, int) TM_TRAITS(unsigned, uint) TM_TRAITS(short, short) TM_TRAITS(unsigned short, ushort) TM_TRAITS(signed char, char) TM_TRAITS(unsigned char, uchar)
+template <class T, class A> __attribute__((always_inline)) constexpr void tm_put(T *out, int &n, const A &a) {
+  if constexpr (tm_traits<A>::N == 1) out[n++] = (T)a;
+  else for (int i = 0; i < tm_traits<A>::N; i++) out[n++] = (T)a[i];
+}
+template <class V, class... A> __attribute__((always_inline)) constexpr V tm_make(const A &...a) {
+  constexpr int N = tm_traits<V>::N;
+  typedef typename tm_traits<V>::T T;
+  constexpr int given = (0 + ... + (int)tm_traits<A>::N);
+  if constexpr (N == 1) return (V)(a, ...);
+  else {
+    static_assert(given == N || (sizeof...(A) == 1 && given == 1), "wrong number of values for this vector");
+    T t[N + 1] = {};
+    int n = 0;
+    (tm_put(t, n, a), ...);
+    V v{};
+    for (int i = 0; i < N; i++) v[i] = t[given == 1 ? 0 : i];
+    return v;
+  }
+}
+template <class T> T tm_make() { return T{}; }
+
+template <int C, int R> struct tm_matrix {
+  typedef float V __attribute__((ext_vector_type(R)));
+  typedef float H __attribute__((ext_vector_type(C)));
+  V columns[C];
+  tm_matrix() = default;
+  explicit tm_matrix(float d) { for (int c = 0; c < C; c++) { columns[c] = V(0); if (c < R) columns[c][c] = d; } }
+  template <class A, class B, class... D> tm_matrix(const A &a, const B &b, const D &...d) {
+    float t[C * R + 1];
+    int n = 0;
+    static_assert((int)tm_traits<A>::N + (int)tm_traits<B>::N + (0 + ... + (int)tm_traits<D>::N) == C * R, "wrong number of values for this matrix");
+    tm_put(t, n, a), tm_put(t, n, b), (tm_put(t, n, d), ...);
+    for (int c = 0; c < C; c++) for (int r = 0; r < R; r++) columns[c][r] = t[c * R + r];
+  }
+  template <int C2, int R2> explicit tm_matrix(const tm_matrix<C2, R2> &m) : tm_matrix(1.f) { for (int c = 0; c < C && c < C2; c++) for (int r = 0; r < R && r < R2; r++) columns[c][r] = m.columns[c][r]; }
+  V &operator[](int c) { return columns[c]; }
+  const V &operator[](int c) const { return columns[c]; }
+  friend V operator*(const tm_matrix &m, H v) { V o = 0; for (int c = 0; c < C; c++) o += m.columns[c] * v[c]; return o; }
+  friend H operator*(V v, const tm_matrix &m) { H o; for (int c = 0; c < C; c++) { float d = 0; for (int r = 0; r < R; r++) d += v[r] * m.columns[c][r]; o[c] = d; } return o; }
+  friend tm_matrix operator*(const tm_matrix &m, float s) { tm_matrix o; for (int c = 0; c < C; c++) o.columns[c] = m.columns[c] * s; return o; }
+  friend tm_matrix operator*(float s, const tm_matrix &m) { return m * s; }
+  friend tm_matrix operator+(const tm_matrix &a, const tm_matrix &b) { tm_matrix o; for (int c = 0; c < C; c++) o.columns[c] = a.columns[c] + b.columns[c]; return o; }
+  friend tm_matrix operator-(const tm_matrix &a, const tm_matrix &b) { tm_matrix o; for (int c = 0; c < C; c++) o.columns[c] = a.columns[c] - b.columns[c]; return o; }
+};
+template <int C, int R, int K> tm_matrix<K, R> operator*(const tm_matrix<C, R> &a, const tm_matrix<K, C> &b) { tm_matrix<K, R> o; for (int k = 0; k < K; k++) o.columns[k] = a * b.columns[k]; return o; }
+#define TM_MATRIX(C, R) typedef tm_matrix<C, R> float##C##x##R, half##C##x##R, matrix_float##C##x##R, simd_float##C##x##R;
+TM_MATRIX(2, 2) TM_MATRIX(2, 3) TM_MATRIX(2, 4) TM_MATRIX(3, 2) TM_MATRIX(3, 3) TM_MATRIX(3, 4) TM_MATRIX(4, 2) TM_MATRIX(4, 3) TM_MATRIX(4, 4)
+
+// A pixel that asks for derivatives is run with its three neighbours first, which record what they pass to dfdx and dfdy.
+struct tm_pixel {
+  bool recording, discarded;
+  int me, calls;  // me: 1 is right in the pair, 2 is the lower row
+  float4 seen[4][64];
+};
+static thread_local tm_pixel tm_now;
+
+namespace metal {
+#define TM_PER(F, V) F(V) F(V##2) F(V##3) F(V##4)
+#define TM_N(V) tm_traits<V>::N
+
+// Functions of each component, for scalars and vectors
+#define TM_1(NAME, BUILTIN) \
+  __attribute__((always_inline)) inline float NAME(float a) { return BUILTIN(a); } \
+  __attribute__((always_inline)) inline float2 NAME(float2 a) { return {BUILTIN(a.x), BUILTIN(a.y)}; } \
+  __attribute__((always_inline)) inline float3 NAME(float3 a) { return {BUILTIN(a.x), BUILTIN(a.y), BUILTIN(a.z)}; } \
+  __attribute__((always_inline)) inline float4 NAME(float4 a) { return {BUILTIN(a.x), BUILTIN(a.y), BUILTIN(a.z), BUILTIN(a.w)}; }
+#define TM_2(NAME, BUILTIN) \
+  __attribute__((always_inline)) inline float NAME(float a, float b) { return BUILTIN(a, b); } \
+  __attribute__((always_inline)) inline float2 NAME(float2 a, float2 b) { return {BUILTIN(a.x, b.x), BUILTIN(a.y, b.y)}; } \
+  __attribute__((always_inline)) inline float3 NAME(float3 a, float3 b) { return {BUILTIN(a.x, b.x), BUILTIN(a.y, b.y), BUILTIN(a.z, b.z)}; } \
+  __attribute__((always_inline)) inline float4 NAME(float4 a, float4 b) { return {BUILTIN(a.x, b.x), BUILTIN(a.y, b.y), BUILTIN(a.z, b.z), BUILTIN(a.w, b.w)}; }
+TM_1(sin, __builtin_sinf) TM_1(cos, __builtin_cosf) TM_1(tan, __builtin_tanf) TM_1(asin, __builtin_asinf) TM_1(acos, __builtin_acosf) TM_1(atan, __builtin_atanf)
+TM_1(sinh, __builtin_sinhf) TM_1(cosh, __builtin_coshf) TM_1(tanh, __builtin_tanhf) TM_1(asinh, __builtin_asinhf) TM_1(acosh, __builtin_acoshf) TM_1(atanh, __builtin_atanhf)
+TM_1(exp, __builtin_expf) TM_1(exp2, __builtin_exp2f) TM_1(log, __builtin_logf) TM_1(log2, __builtin_log2f) TM_1(log10, __builtin_log10f)
+inline float tm_exp10(float x) { return __builtin_powf(10, x); }
+TM_1(exp10, tm_exp10) TM_1(sqrt, __builtin_sqrtf) TM_1(floor, __builtin_floorf) TM_1(ceil, __builtin_ceilf) TM_1(trunc, __builtin_truncf) TM_1(rint, __builtin_nearbyintf) TM_1(round, __builtin_roundf)
+TM_1(fabs, __builtin_fabsf)
+TM_2(pow, __builtin_powf) TM_2(atan2, __builtin_atan2f) TM_2(fmod, __builtin_fmodf) TM_2(fmin, __builtin_fminf) TM_2(fmax, __builtin_fmaxf) TM_2(copysign, __builtin_copysignf)
+#define TM_F(V) \
+  inline V rsqrt(V a) { return 1 / sqrt(a); } \
+  inline V powr(V a, V b) { return pow(a, b); } \
+  inline V fract(V a) { return fmin(a - floor(a), (V)0x1.fffffep-1f); } \
+  inline V mix(V a, V b, V t) { return a + (b - a) * t; } \
+  inline V step(V e, V a) { V o; for (int i = 0; i < TM_N(V); i++) ((float *)&o)[i] = ((float *)&a)[i] < ((float *)&e)[i] ? 0 : 1; return o; } \
+  inline V sign(V a) { V o; for (int i = 0; i < TM_N(V); i++) { float f = ((float *)&a)[i]; ((float *)&o)[i] = f > 0 ? 1 : f < 0 ? -1 : 0; } return o; } \
+  inline V saturate(V a) { return fmin(fmax(a, (V)0.f), (V)1.f); } \
+  inline V smoothstep(V a, V b, V x) { V t = saturate((x - a) / (b - a)); return t * t * (3 - 2 * t); } \
+  inline V fma(V a, V b, V c) { return a * b + c; } \
+  inline V degrees(V a) { return a * (180 / M_PI_F); } \
+  inline V radians(V a) { return a * (M_PI_F / 180); } \
+  inline V sincos(V a, V &c) { c = cos(a); return sin(a); } \
+  inline V modf(V a, V &w) { w = trunc(a); return a - w; } \
+  inline V min(V a, V b) { return fmin(a, b); } \
+  inline V max(V a, V b) { return fmax(a, b); } \
+  inline V clamp(V a, V lo, V hi) { return fmin(fmax(a, lo), hi); } \
+  inline V abs(V a) { return fabs(a); }
+TM_PER(TM_F, float)
+#define TM_I(V) \
+  inline V min(V a, V b) { V o; for (int i = 0; i < TM_N(V); i++) { auto x = ((const tm_traits<V>::T *)&a)[i], y = ((const tm_traits<V>::T *)&b)[i]; ((tm_traits<V>::T *)&o)[i] = x < y ? x : y; } return o; } \
+  inline V max(V a, V b) { V o; for (int i = 0; i < TM_N(V); i++) { auto x = ((const tm_traits<V>::T *)&a)[i], y = ((const tm_traits<V>::T *)&b)[i]; ((tm_traits<V>::T *)&o)[i] = x > y ? x : y; } return o; } \
+  inline V clamp(V a, V lo, V hi) { return min(max(a, lo), hi); }
+#define TM_S(V) inline V abs(V a) { V o; for (int i = 0; i < TM_N(V); i++) { auto x = ((const tm_traits<V>::T *)&a)[i]; ((tm_traits<V>::T *)&o)[i] = x < 0 ? -x : x; } return o; }
+TM_PER(TM_I, int) TM_PER(TM_I, uint) TM_PER(TM_I, short) TM_PER(TM_I, ushort) TM_PER(TM_S, int) TM_PER(TM_S, short)
+inline float min3(float a, float b, float c) { return min(min(a, b), c); }
+inline float max3(float a, float b, float c) { return max(max(a, b), c); }
+inline uint popcount(uint a) { return (uint)__builtin_popcount(a); }
+inline uint clz(uint a) { return a ? (uint)__builtin_clz(a) : 32; }
+inline uint ctz(uint a) { return a ? (uint)__builtin_ctz(a) : 32; }
+inline uint reverse_bits(uint a) { return __builtin_bitreverse32(a); }
+
+// Geometry
+#define TM_G(V) \
+  inline float dot(V a, V b) { V p = a * b; float s = p[0]; for (int i = 1; i < TM_N(V); i++) s += p[i]; return s; } \
+  inline float length_squared(V a) { return dot(a, a); } \
+  inline float length(V a) { return __builtin_sqrtf(dot(a, a)); } \
+  inline float fast_length(V a) { return length(a); } \
+  inline float distance(V a, V b) { return length(a - b); } \
+  inline float distance_squared(V a, V b) { return dot(a - b, a - b); } \
+  inline V normalize(V a) { return a * (1 / length(a)); } \
+  inline V reflect(V i, V n) { return i - 2 * dot(n, i) * n; } \
+  inline V refract(V i, V n, float eta) { float d = dot(n, i), k = 1 - eta * eta * (1 - d * d); return k < 0 ? (V)0.f : eta * i - (eta * d + __builtin_sqrtf(k)) * n; } \
+  inline V faceforward(V n, V i, V r) { return dot(r, i) < 0 ? n : -n; }
+TM_G(float2) TM_G(float3) TM_G(float4)
+inline float length(float a) { return __builtin_fabsf(a); }
+inline float distance(float a, float b) { return __builtin_fabsf(a - b); }
+inline float3 cross(float3 a, float3 b) { return a.yzx * b.zxy - a.zxy * b.yzx; }
+template <int N, int M> tm_matrix<M, N> transpose(const tm_matrix<N, M> &m) { tm_matrix<M, N> o; for (int c = 0; c < N; c++) for (int r = 0; r < M; r++) o.columns[r][c] = m.columns[c][r]; return o; }
+inline float determinant(const float2x2 &m) { return m[0].x * m[1].y - m[1].x * m[0].y; }
+inline float determinant(const float3x3 &m) { return dot(m[0], cross(m[1], m[2])); }
+inline float determinant(const float4x4 &m) {
+  float d = 0;
+  for (int c = 0; c < 4; c++) {
+    float3x3 s;
+    for (int k = 0, n = 0; k < 4; k++) if (k != c) s[n++] = m[k].yzw;
+    d += (c & 1 ? -1 : 1) * m[c].x * determinant(s);
+  }
+  return d;
+}
+
+// Logic. True is -1 in vectors that come from a comparison.
+#define TM_L(V) \
+  inline bool any(V a) { for (int i = 0; i < TM_N(V); i++) if (a[i]) return true; return false; } \
+  inline bool all(V a) { for (int i = 0; i < TM_N(V); i++) if (!a[i]) return false; return true; }
+TM_L(int2) TM_L(int3) TM_L(int4) TM_L(short2) TM_L(short3) TM_L(short4) TM_L(char2) TM_L(char3) TM_L(char4)
+inline bool any(bool a) { return a; }
+inline bool all(bool a) { return a; }
+inline bool isnan(float a) { return ((*(uint *)&a) & 0x7fffffff) > 0x7f800000; }
+inline bool isinf(float a) { return ((*(uint *)&a) & 0x7fffffff) == 0x7f800000; }
+inline bool isfinite(float a) { return ((*(uint *)&a) & 0x7f800000) != 0x7f800000; }
+#define TM_SEL(V, B) inline V select(V a, V b, B c) { V o; for (int i = 0; i < TM_N(V); i++) o[i] = c[i] ? b[i] : a[i]; return o; }
+TM_SEL(float2, int2) TM_SEL(float3, int3) TM_SEL(float4, int4) TM_SEL(int2, int2) TM_SEL(int3, int3) TM_SEL(int4, int4) TM_SEL(uint2, int2) TM_SEL(uint3, int3) TM_SEL(uint4, int4)
+template <class T> T select(T a, T b, bool c) { return c ? b : a; }
+template <class T, class U> T as_type(const U &u) { static_assert(sizeof(T) == sizeof(U)); T t; memcpy(&t, &u, sizeof t); return t; }
+
+// Derivatives
+template <class V> __attribute__((noinline)) V tm_derivative(V a, int bit) {
+  tm_pixel &p = tm_now;
+  int k = p.calls++;
+  if (k >= 64) return (V)0.f;
+  if (p.recording) { memcpy(&p.seen[p.me][k], &a, sizeof a); return (V)0.f; }
+  V high, low;
+  memcpy(&high, &p.seen[p.me | bit][k], sizeof high);
+  memcpy(&low, &p.seen[p.me & ~bit][k], sizeof low);
+  return high - low;
+}
+#define TM_D(V) \
+  inline V dfdx(V a) { return tm_derivative(a, 1); } \
+  inline V dfdy(V a) { return tm_derivative(a, 2); } \
+  inline V fwidth(V a) { V x = dfdx(a), y = dfdy(a); return fabs(x) + fabs(y); }
+TM_PER(TM_D, float)
+#define discard_fragment() (tm_now.discarded = true)
+
+// Threads
+enum class mem_flags { mem_none, mem_device, mem_threadgroup, mem_texture };
+static thread_local const TMArguments *tm_running;
+inline void threadgroup_barrier(mem_flags) { if (tm_running) tm_running->yield(); }
+
+// Samplers
+enum class coord { normalized, pixel };
+enum class filter { nearest, linear };
+enum class min_filter { nearest, linear };
+enum class mag_filter { nearest, linear };
+enum class mip_filter { none, nearest, linear };
+enum class address { clamp_to_edge, mirror_clamp_to_edge, repeat, mirrored_repeat, clamp_to_zero, clamp_to_border };
+enum class s_address { clamp_to_edge, mirror_clamp_to_edge, repeat, mirrored_repeat, clamp_to_zero, clamp_to_border };
+enum class t_address { clamp_to_edge, mirror_clamp_to_edge, repeat, mirrored_repeat, clamp_to_zero, clamp_to_border };
+enum class r_address { clamp_to_edge, mirror_clamp_to_edge, repeat, mirrored_repeat, clamp_to_zero, clamp_to_border };
+enum class border_color { transparent_black, opaque_black, opaque_white };
+enum class compare_func { never, less, equal, less_equal, greater, not_equal, greater_equal, always };
+struct max_anisotropy { constexpr max_anisotropy(int) {} };
+struct lod_clamp { constexpr lod_clamp(float, float) {} };
+struct sampler {
+  TMSampler v;
+  template <class... A> constexpr sampler(A... a) : v{} { (set(a), ...); }
+  constexpr sampler(const TMSampler &s) : v(s) {}
+  constexpr void set(coord c) { v.pixels = c == coord::pixel; }
+  constexpr void set(filter f) { v.mag = v.min = (uint8_t)f; }
+  constexpr void set(min_filter f) { v.min = (uint8_t)f; }
+  constexpr void set(mag_filter f) { v.mag = (uint8_t)f; }
+  constexpr void set(mip_filter f) { v.mip = (uint8_t)f; }
+  constexpr void set(address a) { v.s = v.t = (uint8_t)a; }
+  constexpr void set(s_address a) { v.s = (uint8_t)a; }
+  constexpr void set(t_address a) { v.t = (uint8_t)a; }
+  constexpr void set(border_color c) { v.border = (uint8_t)c; }
+  template <class T> constexpr void set(T) {}
+};
+struct level { float v; explicit level(float l) : v(l) {} };
+struct bias { float v; explicit bias(float b) : v(b) {} };
+struct gradient2d { float2 x, y; gradient2d(float2 a, float2 b) : x(a), y(b) {} };
+
+// Textures
+enum class access { sample, read, write, read_write };
+static float tm_from_half(uint16_t h);
+static uint16_t tm_to_half(float f);
+static const float tm_from_srgb[256] = {
+  0.0f, 0.00030353f, 0.00060705f, 0.00091058f, 0.00121411f, 0.00151763f, 0.00182116f, 0.00212469f, 0.00242822f, 0.00273174f, 0.00303527f, 0.00334654f,
+  0.00367651f, 0.00402472f, 0.00439144f, 0.00477695f, 0.00518152f, 0.00560539f, 0.00604883f, 0.00651209f, 0.00699541f, 0.00749903f, 0.00802319f, 0.00856813f,
+  0.00913406f, 0.00972122f, 0.01032982f, 0.01096009f, 0.01161225f, 0.01228649f, 0.01298303f, 0.01370208f, 0.01444384f, 0.01520851f, 0.01599629f, 0.01680738f,
+  0.01764195f, 0.01850022f, 0.01938236f, 0.02028856f, 0.02121901f, 0.02217388f, 0.02315337f, 0.02415763f, 0.02518686f, 0.02624122f, 0.02732089f, 0.02842604f,
+  0.02955683f, 0.03071344f, 0.03189603f, 0.03310477f, 0.03433981f, 0.03560131f, 0.03688945f, 0.03820437f, 0.03954624f, 0.0409152f, 0.04231141f, 0.04373503f,
+  0.0451862f, 0.04666509f, 0.04817182f, 0.04970657f, 0.05126946f, 0.05286065f, 0.05448028f, 0.05612849f, 0.05780543f, 0.05951124f, 0.06124605f, 0.06301002f,
+  0.06480327f, 0.06662594f, 0.06847817f, 0.0703601f, 0.07227185f, 0.07421357f, 0.07618538f, 0.07818742f, 0.08021982f, 0.08228271f, 0.08437621f, 0.08650046f,
+  0.08865559f, 0.09084171f, 0.09305896f, 0.09530747f, 0.09758735f, 0.09989873f, 0.10224173f, 0.10461648f, 0.1070231f, 0.10946171f, 0.11193243f, 0.11443537f,
+  0.11697067f, 0.11953843f, 0.12213877f, 0.12477182f, 0.12743768f, 0.13013648f, 0.13286832f, 0.13563333f, 0.13843162f, 0.14126329f, 0.14412847f, 0.14702727f,
+  0.14995979f, 0.15292615f, 0.15592646f, 0.15896084f, 0.16202938f, 0.16513219f, 0.1682694f, 0.1714411f, 0.1746474f, 0.17788842f, 0.18116424f, 0.18447499f,
+  0.18782077f, 0.19120168f, 0.19461783f, 0.19806932f, 0.20155625f, 0.20507874f, 0.20863687f, 0.21223076f, 0.2158605f, 0.2195262f, 0.22322796f, 0.22696587f,
+  0.23074005f, 0.23455058f, 0.23839757f, 0.24228112f, 0.24620133f, 0.25015828f, 0.25415209f, 0.25818285f, 0.26225066f, 0.2663556f, 0.27049779f, 0.27467731f,
+  0.27889426f, 0.28314874f, 0.28744084f, 0.29177065f, 0.29613827f, 0.30054379f, 0.30498731f, 0.30946892f, 0.31398871f, 0.31854678f, 0.32314321f, 0.3277781f,
+  0.33245154f, 0.33716362f, 0.34191442f, 0.34670406f, 0.3515326f, 0.35640014f, 0.36130678f, 0.3662526f, 0.37123768f, 0.37626212f, 0.38132601f, 0.38642943f,
+  0.39157248f, 0.39675523f, 0.40197778f, 0.40724021f, 0.41254261f, 0.41788507f, 0.42326767f, 0.4286905f, 0.43415364f, 0.43965717f, 0.44520119f, 0.45078578f,
+  0.45641102f, 0.462077f, 0.4677838f, 0.4735315f, 0.47932018f, 0.48514994f, 0.49102085f, 0.496933f, 0.50288646f, 0.50888132f, 0.51491767f, 0.52099557f,
+  0.52711513f, 0.5332764f, 0.53947949f, 0.54572446f, 0.5520114f, 0.55834039f, 0.56471151f, 0.57112483f, 0.57758044f, 0.58407842f, 0.59061884f, 0.59720179f,
+  0.60382734f, 0.61049557f, 0.61720656f, 0.62396039f, 0.63075714f, 0.63759687f, 0.64447968f, 0.65140564f, 0.65837482f, 0.6653873f, 0.67244316f, 0.67954247f,
+  0.68668531f, 0.69387176f, 0.70110189f, 0.70837578f, 0.7156935f, 0.72305513f, 0.73046074f, 0.73791041f, 0.74540421f, 0.75294222f, 0.7605245f, 0.76815115f,
+  0.77582222f, 0.78353779f, 0.79129794f, 0.79910274f, 0.80695226f, 0.81484657f, 0.82278575f, 0.83076988f, 0.83879901f, 0.84687323f, 0.85499261f, 0.86315721f,
+  0.87136712f, 0.8796224f, 0.88792312f, 0.89626935f, 0.90466117f, 0.91309865f, 0.92158186f, 0.93011086f, 0.93868573f, 0.94730654f, 0.95597335f, 0.96468625f,
+  0.97344529f, 0.98225055f, 0.9911021f, 1.0f};
+static float tm_to_srgb(float v);
+inline float tm_un8(uint8_t v) { return v * (1 / 255.f); }
+inline uint8_t tm_to8(float v) { return (uint8_t)(__builtin_fminf(__builtin_fmaxf(v, 0), 1) * 255 + 0.5f); }
+// A pixel as four numbers. Formats are MTLPixelFormat.
+__attribute__((always_inline)) inline float4 tm_load(const uint8_t *p, uint32_t format, int x) {
+  switch (format) {
+    case 80: p += x * 4; return {tm_un8(p[2]), tm_un8(p[1]), tm_un8(p[0]), tm_un8(p[3])};
+    case 70: p += x * 4; return {tm_un8(p[0]), tm_un8(p[1]), tm_un8(p[2]), tm_un8(p[3])};
+    case 81: p += x * 4; return {tm_from_srgb[p[2]], tm_from_srgb[p[1]], tm_from_srgb[p[0]], tm_un8(p[3])};
+    case 71: p += x * 4; return {tm_from_srgb[p[0]], tm_from_srgb[p[1]], tm_from_srgb[p[2]], tm_un8(p[3])};
+    case 1: return {0, 0, 0, tm_un8(p[x])};
+    case 10: return {tm_un8(p[x]), 0, 0, 1};
+    case 11: return {tm_from_srgb[p[x]], 0, 0, 1};
+    case 30: p += x * 2; return {tm_un8(p[0]), tm_un8(p[1]), 0, 1};
+    case 20: return {((const uint16_t *)p)[x] * (1 / 65535.f), 0, 0, 1};
+    case 25: return {tm_from_half(((const uint16_t *)p)[x]), 0, 0, 1};
+    case 65: { const uint16_t *h = (const uint16_t *)p + x * 2; return {tm_from_half(h[0]), tm_from_half(h[1]), 0, 1}; }
+    case 115: { const uint16_t *h = (const uint16_t *)p + x * 4; return {tm_from_half(h[0]), tm_from_half(h[1]), tm_from_half(h[2]), tm_from_half(h[3])}; }
+    case 55: case 252: return {((const float *)p)[x], 0, 0, 1};
+    case 105: { const float *f = (const float *)p + x * 2; return {f[0], f[1], 0, 1}; }
+    case 125: { const float *f = (const float *)p + x * 4; return {f[0], f[1], f[2], f[3]}; }
+    case 13: return {(float)p[x], 0, 0, 1};
+    case 53: return {(float)((const uint32_t *)p)[x], 0, 0, 1};
+    case 73: p += x * 4; return {(float)p[0], (float)p[1], (float)p[2], (float)p[3]};
+    default: return 0;
+  }
+}
+__attribute__((always_inline)) inline void tm_store(uint8_t *p, uint32_t format, int x, float4 c) {
+  switch (format) {
+    case 80: p += x * 4; p[0] = tm_to8(c.z), p[1] = tm_to8(c.y), p[2] = tm_to8(c.x), p[3] = tm_to8(c.w); break;
+    case 70: p += x * 4; p[0] = tm_to8(c.x), p[1] = tm_to8(c.y), p[2] = tm_to8(c.z), p[3] = tm_to8(c.w); break;
+    case 81: p += x * 4; p[0] = tm_to8(tm_to_srgb(c.z)), p[1] = tm_to8(tm_to_srgb(c.y)), p[2] = tm_to8(tm_to_srgb(c.x)), p[3] = tm_to8(c.w); break;
+    case 71: p += x * 4; p[0] = tm_to8(tm_to_srgb(c.x)), p[1] = tm_to8(tm_to_srgb(c.y)), p[2] = tm_to8(tm_to_srgb(c.z)), p[3] = tm_to8(c.w); break;
+    case 1: p[x] = tm_to8(c.w); break;
+    case 10: p[x] = tm_to8(c.x); break;
+    case 11: p[x] = tm_to8(tm_to_srgb(c.x)); break;
+    case 30: p += x * 2; p[0] = tm_to8(c.x), p[1] = tm_to8(c.y); break;
+    case 20: ((uint16_t *)p)[x] = (uint16_t)(__builtin_fminf(__builtin_fmaxf(c.x, 0), 1) * 65535 + 0.5f); break;
+    case 25: ((uint16_t *)p)[x] = tm_to_half(c.x); break;
+    case 65: { uint16_t *h = (uint16_t *)p + x * 2; h[0] = tm_to_half(c.x), h[1] = tm_to_half(c.y); break; }
+    case 115: { uint16_t *h = (uint16_t *)p + x * 4; h[0] = tm_to_half(c.x), h[1] = tm_to_half(c.y), h[2] = tm_to_half(c.z), h[3] = tm_to_half(c.w); break; }
+    case 55: case 252: ((float *)p)[x] = c.x; break;
+    case 105: { float *f = (float *)p + x * 2; f[0] = c.x, f[1] = c.y; break; }
+    case 125: { float *f = (float *)p + x * 4; f[0] = c.x, f[1] = c.y, f[2] = c.z, f[3] = c.w; break; }
+    case 13: p[x] = (uint8_t)c.x; break;
+    case 53: ((uint32_t *)p)[x] = (uint32_t)c.x; break;
+    case 73: p += x * 4; p[0] = (uint8_t)c.x, p[1] = (uint8_t)c.y, p[2] = (uint8_t)c.z, p[3] = (uint8_t)c.w; break;
+  }
+}
+// The row or column that an address mode picks, or -1 for the border.
+inline int tm_wrap(int i, int n, uint8_t mode) {
+  if ((unsigned)i < (unsigned)n) return i;
+  switch (mode) {
+    case 0: return i < 0 ? 0 : n - 1;
+    case 1: i = i < 0 ? -1 - i : i; return i < n ? i : n - 1;
+    case 2: i %= n; return i < 0 ? i + n : i;
+    case 3: i %= 2 * n; if (i < 0) i += 2 * n; return i < n ? i : 2 * n - 1 - i;
+    default: return -1;
+  }
+}
+static float4 tm_sample(const TMTexture *t, const TMSampler &s, float2 at, float lod);
+
+template <class T, access A = access::sample> struct texture2d {
+  typedef T T4 __attribute__((ext_vector_type(4)));
+  const TMTexture *t;
+  T4 convert(float4 c) const { return __builtin_convertvector(c, T4); }
+  template <class... O> T4 sample(const sampler &s, float2 at, O...) const { return convert(tm_sample(t, s.v, at, 0)); }
+  template <class... O> T4 sample(const sampler &s, float2 at, level l, O...) const { return convert(tm_sample(t, s.v, at, l.v)); }
+  T4 read(uint2 p, uint l = 0) const {
+    if (!t || l >= t->levels || p.x >= t->width[l] || p.y >= t->height[l]) return convert(0);
+    return convert(tm_load(t->bytes[l] + p.y * t->stride[l], t->format, (int)p.x));
+  }
+  T4 read(ushort2 p, ushort l = 0) const { return read(uint2{p.x, p.y}, l); }
+  void write(T4 c, uint2 p, uint l = 0) const {
+    if (!t || l >= t->levels || p.x >= t->width[l] || p.y >= t->height[l]) return;
+    tm_store(t->bytes[l] + p.y * t->stride[l], t->format, (int)p.x, __builtin_convertvector(c, float4));
+  }
+  void write(T4 c, ushort2 p, ushort l = 0) const { write(c, uint2{p.x, p.y}, l); }
+  uint get_width(uint l = 0) const { return t && l < t->levels ? t->width[l] : 0; }
+  uint get_height(uint l = 0) const { return t && l < t->levels ? t->height[l] : 0; }
+  uint get_num_mip_levels() const { return t ? t->levels : 0; }
+};
+template <class T, access A = access::sample> using depth2d = texture2d<T, A>;
+template <class T, access A> bool is_null_texture(const texture2d<T, A> &t) { return !t.t; }
+namespace fast { using namespace metal; }
+namespace precise { using namespace metal; }
+}  // namespace metal
+
+// What metalc's wrappers use
+struct tm_reference { void *p; template <class T> operator T &() const { return *(T *)p; } };
+struct tm_pointer { void *p; template <class T> operator T *() const { return (T *)p; } };
+struct tm_texture_argument { const TMTexture *t; template <class T, metal::access A> operator metal::texture2d<T, A>() const { return {t}; } };
+struct tm_index {
+  uint32_t v[3];
+  operator uint() const { return v[0]; }
+  operator ushort() const { return (ushort)v[0]; }
+  operator int() const { return (int)v[0]; }
+  operator uint2() const { return {v[0], v[1]}; }
+  operator uint3() const { return {v[0], v[1], v[2]}; }
+  operator ushort2() const { return {(ushort)v[0], (ushort)v[1]}; }
+  operator ushort3() const { return {(ushort)v[0], (ushort)v[1], (ushort)v[2]}; }
+};
+template <class T> __attribute__((always_inline)) inline T tm_blend(const T &a, const T &b, const T &c, const float *w) { return a * w[0] + b * w[1] + c * w[2]; }
+template <class T> inline float4 tm_color(const T &v) {
+  float4 c = {0, 0, 0, 1};
+  if constexpr (tm_traits<T>::N == 1) c.x = (float)v;
+  else for (int i = 0; i < tm_traits<T>::N; i++) c[i] = (float)v[i];
+  return c;
+}
+template <class T> inline T tm_attribute(const float *v) { T o; if constexpr (tm_traits<T>::N == 1) o = (T)v[0]; else for (int i = 0; i < tm_traits<T>::N; i++) o[i] = (typename tm_traits<T>::T)v[i]; return o; }
+alignas(16) static unsigned char tm_nothing[4096];  // stands for buffers that aren't set
+struct tm_memory {  // threadgroup memory given by the app
+  void *p = nullptr;
+  size_t n = 0;
+  void fit(size_t size) { if (size > n) { __builtin_free(p); n = size; if (posix_memalign(&p, 64, size)) p = nullptr; } }
+  ~tm_memory() { __builtin_free(p); }
+};

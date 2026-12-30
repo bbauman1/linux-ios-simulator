@@ -1,0 +1,490 @@
+#include <dispatch/dispatch.h>
+#include <pthread.h>
+#include <sys/mman.h>
+#include <ucontext.h>
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Weverything"
+#include "../metal/include/tapsim_metal_runtime.h"
+#pragma clang diagnostic pop
+#include "MetalDraw.h"
+extern "C" void *malloc(size_t);
+extern "C" void *calloc(size_t, size_t);
+extern "C" void free(void *);
+
+namespace {
+template <class F> void Parallel(uint32_t n, F f) {
+  if (n <= 1) { for (uint32_t i = 0; i < n; i++) f(i); return; }
+  dispatch_apply_f(n, dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_HIGH, 0), &f, [](void *c, size_t i) { (*(F *)c)((uint32_t)i); });
+}
+template <class T> T Min(T a, T b) { return a < b ? a : b; }
+template <class T> T Max(T a, T b) { return a > b ? a : b; }
+
+// Linear over the screen: value at the origin, and the change per pixel
+struct Plane { float at, x, y; };
+struct Triangle {
+  const uint8_t *vertices[3];
+  int64_t a[3], b[3], c[3];  // edges, in 1/256 pixels: inside where a * x + b * y + c >= 0
+  int32_t x0, y0, x1, y1;    // the pixels it may touch
+  float originX, originY;    // pixel centre that the planes start from
+  Plane weight[3], z, w;
+  bool front;
+  float pointX, pointY, pointSize;
+  uint32_t primitive;
+};
+// Metal's standard places for samples, in 1/256 pixels
+const int16_t Places[4][8][2] = {
+  {{128, 128}}, {{192, 192}, {64, 64}}, {{96, 32}, {224, 96}, {32, 160}, {160, 224}},
+  {{144, 80}, {112, 176}, {208, 144}, {80, 48}, {48, 208}, {16, 112}, {176, 240}, {240, 16}}};
+
+bool Compare(uint8_t how, float a, float b) {
+  switch (how) {
+    case 0: return false;
+    case 1: return a < b;
+    case 2: return a == b;
+    case 3: return a <= b;
+    case 4: return a > b;
+    case 5: return a != b;
+    case 6: return a >= b;
+    default: return true;
+  }
+}
+uint8_t Operate(uint8_t how, uint8_t old, uint8_t reference) {
+  switch (how) {
+    case 1: return 0;
+    case 2: return reference;
+    case 3: return old < 255 ? old + 1 : 255;
+    case 4: return old ? old - 1 : 0;
+    case 5: return (uint8_t)~old;
+    case 6: return old + 1;
+    case 7: return old - 1;
+    default: return old;
+  }
+}
+float4 Factor(uint8_t how, float4 s, float4 d, float4 constant, bool alpha) {
+  switch (how) {
+    case 0: return 0;
+    case 1: return 1;
+    case 2: return s;
+    case 3: return 1 - s;
+    case 4: return s.w;
+    case 5: return 1 - s.w;
+    case 6: return d;
+    case 7: return 1 - d;
+    case 8: return d.w;
+    case 9: return 1 - d.w;
+    case 10: return alpha ? 1 : __builtin_fminf(s.w, 1 - d.w);
+    case 11: return constant;
+    case 12: return 1 - constant;
+    case 13: return constant.w;
+    default: return 1 - constant.w;
+  }
+}
+float4 Combine(uint8_t how, float4 s, float4 d, float4 sf, float4 df) {
+  switch (how) {
+    case 0: return s * sf + d * df;
+    case 1: return s * sf - d * df;
+    case 2: return d * df - s * sf;
+    case 3: return metal::min(s, d);
+    default: return metal::max(s, d);
+  }
+}
+bool Fixed(uint32_t format) { return format < 25 || format == 30 || (format >= 70 && format <= 81); }
+
+struct Raster {
+  const TMDraw &d;
+  int32_t left, top, right, bottom;
+  explicit Raster(const TMDraw &draw) : d(draw) {
+    double x = Max(0., __builtin_floor(d.viewport[0])), y = Max(0., __builtin_floor(d.viewport[1]));
+    left = (int32_t)Max(x, (double)d.scissor[0]), top = (int32_t)Max(y, (double)d.scissor[1]);
+    right = (int32_t)Min(Min((double)d.width, __builtin_ceil(d.viewport[0] + d.viewport[2])), (double)d.scissor[0] + d.scissor[2]);
+    bottom = (int32_t)Min(Min((double)d.height, __builtin_ceil(d.viewport[1] + d.viewport[3])), (double)d.scissor[1] + d.scissor[3]);
+  }
+
+  // Colours, tests and shading of `n` pixels from x on. Bit s of mask[i] says that sample s of the pixel is inside.
+  void shade(const Triangle &t, int32_t x, int32_t y, int32_t n, const uint8_t *mask) const {
+    enum { Most = 128 };
+    uint8_t live[Most], pass[Most];
+    alignas(16) float colors[Most * 4 * TMTargets], depths[Most];
+    const TMFunction *f = d.fragment;
+    float dx = x + .5f - t.originX, dy = y + .5f - t.originY;
+    bool early = f && !f->writesDepth;
+    const TMStencil &stencil = t.front ? d.front : d.back;
+    auto at = [&](int i, uint32_t s) {
+      float ox = 0, oy = 0;
+      if (d.samples > 1) { const int16_t *p = Places[__builtin_ctz(d.samples)][s]; ox = p[0] / 256.f - .5f, oy = p[1] / 256.f - .5f; }
+      return metal::clamp(t.z.at + t.z.x * (dx + i + ox) + t.z.y * (dy + oy), 0.f, 1.f);
+    };
+    auto depth = [&](uint32_t s) { return d.depth[s] + (size_t)y * d.depthStride; };
+    auto stencils = [&](uint32_t s) { return d.stencil[s] + (size_t)y * d.stencilStride + d.stencilAt; };
+    auto stencilPasses = [&](int i, uint32_t s) {
+      if (!d.tests || !d.stencil[s]) return true;
+      uint8_t old = stencils(s)[(x + i) * d.stencilPixel];
+      return Compare(stencil.compare, d.reference & stencil.read, old & stencil.read);
+    };
+    auto depthPasses = [&](int i, uint32_t s, float z) {
+      if (!d.depth[s] || d.depthCompare == 7) return true;
+      const uint8_t *p = depth(s) + (x + i) * d.depthPixel;
+      if (d.depthPixel == 2) return Compare(d.depthCompare, __builtin_roundf(z * 65535), *(const uint16_t *)p);
+      return Compare(d.depthCompare, z, *(const float *)p);
+    };
+    int any = 0;
+    for (int i = 0; i < n; i++) {
+      pass[i] = mask[i];
+      if (early && !d.tests && d.depth[0] && d.depthCompare != 7)
+        for (uint32_t s = 0; s < d.samples; s++) if (pass[i] >> s & 1 && !depthPasses(i, s, at(i, s))) pass[i] &= ~(1 << s);
+      live[i] = pass[i] != 0;
+      any |= live[i];
+    }
+    if (!any) return;
+    if (f) {
+      TMSpan span;
+      for (int k = 0; k < 3; k++) {
+        span.vertices[k] = t.vertices[k];
+        span.weight[k] = t.weight[k].at + t.weight[k].x * dx + t.weight[k].y * dy;
+        span.weightX[k] = t.weight[k].x, span.weightY[k] = t.weight[k].y;
+      }
+      span.z = t.z.at + t.z.x * dx + t.z.y * dy, span.zX = t.z.x, span.zY = t.z.y;
+      span.w = t.w.at + t.w.x * dx + t.w.y * dy, span.wX = t.w.x, span.wY = t.w.y;
+      span.x = x, span.y = y, span.count = n, span.front = t.front, span.primitive = t.primitive;
+      span.pointX = t.pointX, span.pointY = t.pointY, span.pointSize = t.pointSize;
+      f->fragment(d.fragmentArguments, &span, colors, depths, live);
+    }
+    bool depthWrites = d.depth[0] && d.depthWrites;
+    if (d.tests || depthWrites || (f && f->writesDepth))
+      for (uint32_t s = 0; s < d.samples; s++) for (int i = 0; i < n; i++) {
+        if (!live[i] || !(pass[i] >> s & 1)) continue;
+        float z = f && f->writesDepth ? metal::clamp(depths[i], 0.f, 1.f) : at(i, s);
+        bool one = stencilPasses(i, s), two = one && depthPasses(i, s, z);
+        if (d.tests && d.stencil[s]) {
+          uint8_t *p = stencils(s) + (x + i) * d.stencilPixel, now = Operate(!one ? stencil.fail : !two ? stencil.depthFail : stencil.pass, *p, (uint8_t)d.reference);
+          *p = (uint8_t)((*p & ~stencil.write) | (now & stencil.write));
+        }
+        if (!two) { pass[i] &= ~(1 << s); continue; }
+        if (depthWrites) {
+          uint8_t *p = depth(s) + (x + i) * d.depthPixel;
+          if (d.depthPixel == 2) *(uint16_t *)p = (uint16_t)__builtin_roundf(z * 65535); else *(float *)p = z;
+        }
+      }
+    if (!f) return;
+    float4 constant = {d.blend[0], d.blend[1], d.blend[2], d.blend[3]};
+    for (uint32_t k = 0; k < f->targets && k < TMTargets; k++) {
+      const TMTarget &g = d.targets[k];
+      if (!g.planes[0].levels || !g.writes) continue;
+      uint32_t format = g.planes[0].format;
+      bool clamps = Fixed(format);
+      for (uint32_t s = 0; s < d.samples; s++) {
+        uint8_t *row = g.planes[s].bytes[0] + (size_t)y * g.planes[s].stride[0];
+        for (int i = 0; i < n; i++) {
+          if (!live[i] || !(pass[i] >> s & 1)) continue;
+          float4 c;
+          memcpy(&c, colors + (i * f->targets + k) * 4, 16);
+          if (g.blends || g.writes != 15) {
+            float4 old = metal::tm_load(row, format, x + i);
+            if (g.blends) {
+              if (clamps) c = metal::saturate(c);
+              float4 rgb = Combine(g.rgbOperation, c, old, Factor(g.rgbSource, c, old, constant, false), Factor(g.rgbDestination, c, old, constant, false));
+              float4 a = Combine(g.alphaOperation, c, old, Factor(g.alphaSource, c, old, constant, true), Factor(g.alphaDestination, c, old, constant, true));
+              c = {rgb.x, rgb.y, rgb.z, a.w};
+            }
+            if (!(g.writes & 8)) c.x = old.x;
+            if (!(g.writes & 4)) c.y = old.y;
+            if (!(g.writes & 2)) c.z = old.z;
+            if (!(g.writes & 1)) c.w = old.w;
+          }
+          metal::tm_store(row, format, x + i, c);
+        }
+      }
+    }
+  }
+
+  static int64_t Down(int64_t a, int64_t b) { int64_t q = a / b; return a % b && (a < 0) != (b < 0) ? q - 1 : q; }
+  // The pixels of a row whose point at (ox, oy) is inside. The set has no holes, as a triangle has none.
+  void inside(const Triangle &t, int32_t y, int ox, int oy, int32_t &from, int32_t &to) const {
+    int64_t lo = from, hi = to;
+    for (int k = 0; k < 3; k++) {
+      int64_t v = t.b[k] * ((int64_t)y * 256 + oy) + t.c[k] + t.a[k] * ox, step = t.a[k] * 256;  // v + step * x >= 0
+      if (step > 0) lo = Max(lo, -Down(v, step));
+      else if (step < 0) hi = Min(hi, Down(v, -step) + 1);
+      else if (v < 0) { from = to = 0; return; }
+    }
+    from = (int32_t)Min(lo, (int64_t)to), to = (int32_t)Max(hi, (int64_t)from);
+  }
+  void row(const Triangle &t, int32_t y) const {
+    uint8_t mask[128];
+    int32_t from[TMSamples], to[TMSamples], lo = t.x1, hi = t.x0;
+    for (uint32_t s = 0; s < d.samples; s++) {
+      from[s] = t.x0, to[s] = t.x1;
+      const int16_t *p = Places[__builtin_ctz(d.samples)][s];
+      inside(t, y, p[0], p[1], from[s], to[s]);
+      if (from[s] < to[s]) lo = Min(lo, from[s]), hi = Max(hi, to[s]);
+    }
+    for (int32_t x = lo; x < hi;) {
+      int32_t n = Min(hi - x, 128 - (x & 1));
+      if (d.samples == 1) memset(mask, 1, n);
+      else for (int i = 0; i < n; i++) { mask[i] = 0; for (uint32_t s = 0; s < d.samples; s++) mask[i] |= (x + i >= from[s] && x + i < to[s]) << s; }
+      shade(t, x, y, n, mask);
+      x += n;
+    }
+  }
+  static void memset(uint8_t *p, uint8_t v, int n) { __builtin_memset(p, v, n); }
+
+  void all(Triangle *list, uint32_t n) const {
+    int32_t y0 = bottom, y1 = top;
+    int64_t area = 0;
+    for (uint32_t i = 0; i < n; i++) y0 = Min(y0, list[i].y0), y1 = Max(y1, list[i].y1), area += (int64_t)(list[i].x1 - list[i].x0) * (list[i].y1 - list[i].y0);
+    if (y0 >= y1) return;
+    int32_t tall = area < 4096 ? y1 - y0 + 2 : 16, first = y0 & ~1;
+    Parallel((uint32_t)((y1 - first + tall - 1) / tall), [&](uint32_t band) {
+      int32_t a = first + (int32_t)band * tall, b = a + tall;
+      for (uint32_t i = 0; i < n; i++) for (int32_t y = Max(a, list[i].y0); y < Min(b, list[i].y1); y++) row(list[i], y);
+    });
+  }
+};
+
+struct Corner { float4 p; float b[3]; };
+struct Assembler {
+  Raster r;
+  Triangle *list;
+  uint32_t n = 0;
+  enum { Most = 2048 };
+  explicit Assembler(const TMDraw &d) : r(d), list((Triangle *)malloc(sizeof(Triangle) * Most)) {}
+  ~Assembler() { flush(); free(list); }
+  void flush() { if (n) r.all(list, n); n = 0; }
+
+  float4 screen(float4 p) const {
+    const double *v = r.d.viewport;
+    float iw = 1 / p.w;
+    return {(float)(v[0] + (p.x * iw + 1) * v[2] / 2), (float)(v[1] + (1 - p.y * iw) * v[3] / 2), (float)(v[4] + p.z * iw * (v[5] - v[4])), iw};
+  }
+  // Corners in clip space. `b` are the shares of the triangle's three vertices.
+  void add(const uint8_t *const v[3], const Corner &c0, const Corner &c1, const Corner &c2, bool front, uint32_t primitive) {
+    if (n == Most) flush();
+    Triangle &t = list[n];
+    float4 p[3] = {screen(c0.p), screen(c1.p), screen(c2.p)};
+    const Corner *c[3] = {&c0, &c1, &c2};
+    int64_t x[3], y[3];
+    for (int k = 0; k < 3; k++) {
+      if (!(__builtin_fabsf(p[k].x) < 1e6f && __builtin_fabsf(p[k].y) < 1e6f)) return;
+      x[k] = __builtin_llrintf(p[k].x * 256), y[k] = __builtin_llrintf(p[k].y * 256);
+    }
+    int64_t area = (x[1] - x[0]) * (y[2] - y[0]) - (x[2] - x[0]) * (y[1] - y[0]);
+    if (!area) return;
+    int64_t turn = area < 0 ? -1 : 1;
+    for (int k = 0; k < 3; k++) {
+      int i = (k + 1) % 3, j = (k + 2) % 3;
+      t.a[k] = -(y[j] - y[i]) * turn, t.b[k] = (x[j] - x[i]) * turn;
+      t.c[k] = -(t.a[k] * x[i] + t.b[k] * y[i]);
+      // A pixel exactly on an edge that two triangles share belongs to the one on its right or below.
+      if (!(t.a[k] > 0 || (t.a[k] == 0 && t.b[k] > 0))) t.c[k] -= 1;
+    }
+    t.x0 = Max(r.left, (int32_t)(Min(Min(x[0], x[1]), x[2]) >> 8)), t.x1 = Min(r.right, (int32_t)(Max(Max(x[0], x[1]), x[2]) >> 8) + 1);
+    t.y0 = Max(r.top, (int32_t)(Min(Min(y[0], y[1]), y[2]) >> 8)), t.y1 = Min(r.bottom, (int32_t)(Max(Max(y[0], y[1]), y[2]) >> 8) + 1);
+    if (t.x0 >= t.x1 || t.y0 >= t.y1) return;
+    t.originX = p[0].x, t.originY = p[0].y;
+    double ax = p[1].x - p[0].x, ay = p[1].y - p[0].y, bx = p[2].x - p[0].x, by = p[2].y - p[0].y, det = ax * by - bx * ay;
+    if (det == 0) return;
+    auto plane = [&](double q0, double q1, double q2) {
+      double u = q1 - q0, w = q2 - q0;
+      return Plane{(float)q0, (float)((u * by - w * ay) / det), (float)((w * ax - u * bx) / det)};
+    };
+    for (int k = 0; k < 3; k++) t.weight[k] = plane(c[0]->b[k] * p[0].w, c[1]->b[k] * p[1].w, c[2]->b[k] * p[2].w), t.vertices[k] = v[k];
+    t.z = plane(p[0].z, p[1].z, p[2].z), t.w = plane(p[0].w, p[1].w, p[2].w);
+    t.front = front, t.primitive = primitive, t.pointX = t.pointY = 0, t.pointSize = 1;
+    n++;
+  }
+  static float4 position(const uint8_t *v, const TMFunction *f) { float4 p; memcpy(&p, v + f->position, 16); return p; }
+
+  void triangle(const uint8_t *a, const uint8_t *b, const uint8_t *c, uint32_t primitive) {
+    const TMDraw &d = r.d;
+    const uint8_t *v[3] = {a, b, c};
+    Corner poly[12], next[12];
+    int count = 3;
+    for (int k = 0; k < 3; k++) poly[k] = {position(v[k], d.vertex), {k == 0 ? 1.f : 0, k == 1 ? 1.f : 0, k == 2 ? 1.f : 0}};
+    // Which way it faces, also where part of it is behind the camera
+    float4 p = poly[0].p, q = poly[1].p, s = poly[2].p;
+    double turn = (double)p.x * ((double)q.y * s.w - (double)s.y * q.w) - (double)q.x * ((double)p.y * s.w - (double)s.y * p.w) + (double)s.x * ((double)p.y * q.w - (double)q.y * p.w);
+    if (turn == 0) return;
+    bool clockwise = turn < 0, front = clockwise == (d.winding == 0);
+    if (d.cull == (front ? 1 : 2)) return;
+    auto away = [](float4 at, int side) { return side == 0 ? at.w - 1e-6f : side == 1 ? at.z : side == 2 ? at.w - at.z : side == 3 ? at.w * 64 + at.x : side == 4 ? at.w * 64 - at.x : side == 5 ? at.w * 64 + at.y : at.w * 64 - at.y; };
+    for (int side = 0; side < 7 && count; side++) {
+      bool cut = false;
+      for (int k = 0; k < count; k++) cut |= !(away(poly[k].p, side) >= 0);
+      if (!cut) continue;
+      int m = 0;
+      for (int k = 0; k < count; k++) {
+        const Corner &one = poly[k], &two = poly[(k + 1) % count];
+        float e = away(one.p, side), g = away(two.p, side);
+        if (e >= 0) next[m++] = one;
+        if ((e >= 0) != (g >= 0)) {
+          float u = e / (e - g);
+          Corner c = {one.p + (two.p - one.p) * u, {}};
+          for (int j = 0; j < 3; j++) c.b[j] = one.b[j] + (two.b[j] - one.b[j]) * u;
+          next[m++] = c;
+        }
+      }
+      count = m;
+      for (int k = 0; k < count; k++) poly[k] = next[k];
+    }
+    for (int k = 2; k < count; k++) add(v, poly[0], poly[k - 1], poly[k], front, primitive);
+  }
+  // Points and lines are two triangles in screen space.
+  void box(const uint8_t *a, const uint8_t *b, const float2 at[4], const float4 &pa, const float4 &pb, float size, uint32_t primitive) {
+    const uint8_t *v[3] = {a, b, b};
+    const double *view = r.d.viewport;
+    Corner c[4];
+    for (int k = 0; k < 4; k++) {
+      const float4 &p = k < 2 ? pa : pb;
+      c[k] = {{(float)((at[k].x - view[0]) * 2 / view[2] - 1) * p.w, (float)(1 - (at[k].y - view[1]) * 2 / view[3]) * p.w, p.z, p.w}, {k < 2 ? 1.f : 0, k < 2 ? 0 : 1.f, 0}};
+    }
+    if (n + 2 > Most) flush();
+    uint32_t before = n;
+    add(v, c[0], c[1], c[2], true, primitive), add(v, c[2], c[1], c[3], true, primitive);
+    for (; before < n; before++) list[before].pointX = at[0].x, list[before].pointY = at[0].y, list[before].pointSize = size;
+  }
+  void point(const uint8_t *v, uint32_t primitive) {
+    float4 p = position(v, r.d.vertex);
+    if (!(p.w > 0) || p.z < 0 || p.z > p.w) return;
+    float size = 1;
+    if (r.d.vertex->pointSize >= 0) memcpy(&size, v + r.d.vertex->pointSize, 4);
+    size = metal::clamp(size, 0.f, 511.f);
+    float2 s = screen(p).xy - size / 2, at[4] = {s, s + tm_make<float2>(size, 0), s + tm_make<float2>(0, size), s + size};
+    box(v, v, at, p, p, size, primitive);
+  }
+  void line(const uint8_t *a, const uint8_t *b, uint32_t primitive) {
+    float4 p = position(a, r.d.vertex), q = position(b, r.d.vertex);
+    if (!(p.w > 0) || !(q.w > 0)) return;
+    float2 s = screen(p).xy, e = screen(q).xy, way = e - s;
+    float2 side = __builtin_fabsf(way.x) > __builtin_fabsf(way.y) ? float2{0, .5f} : float2{.5f, 0};
+    float2 at[4] = {s - side, s + side, e - side, e + side};
+    box(a, b, at, p, q, 1, primitive);
+  }
+};
+
+void Attributes(const TMDraw *d, TMArguments &a, uint32_t vertex, uint32_t instance, float (*out)[4]) {
+  for (int i = 0; i < TMBuffers; i++) {
+    const auto &at = d->attributes[i];
+    if (!at.used) continue;
+    out[i][0] = out[i][1] = out[i][2] = 0, out[i][3] = 1;
+    a.vertices[i] = out[i];
+    const uint8_t *p = (const uint8_t *)a.buffers[at.buffer];
+    if (!p) continue;
+    uint32_t n = at.step == 0 ? 0 : at.step == 2 ? instance / Max(at.rate, 1u) : vertex;
+    memcpy(out[i], p + (size_t)n * at.stride + at.offset, at.floats * 4);
+  }
+}
+
+// Threads that wait for each other
+struct Fibers {
+  ucontext_t main, *all;
+  uint32_t now, count;
+  bool *done;
+  void (*body)(void *, uint32_t);
+  void *context;
+};
+thread_local Fibers *Running;
+void Enter() { Fibers *f = Running; f->body(f->context, f->now); f->done[f->now] = true; swapcontext(&f->all[f->now], &f->main); }
+void Yield() { Fibers *f = Running; if (f) swapcontext(&f->all[f->now], &f->main); }
+void RunFibers(void (*body)(void *, uint32_t), void *context, uint32_t count) {
+  enum { Stack = 256 * 1024 };
+  char *stacks = (char *)mmap(nullptr, (size_t)Stack * count, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
+  if (stacks == MAP_FAILED) return;
+  Fibers f{{}, (ucontext_t *)calloc(count, sizeof(ucontext_t)), 0, count, (bool *)calloc(count, 1), body, context};
+  Running = &f;
+  for (uint32_t i = 0; i < count; i++) {
+    getcontext(&f.all[i]);
+    f.all[i].uc_stack.ss_sp = stacks + (size_t)Stack * i, f.all[i].uc_stack.ss_size = Stack, f.all[i].uc_link = &f.main;
+    makecontext(&f.all[i], Enter, 0);
+  }
+  for (bool left = true; left;) {
+    left = false;
+    for (f.now = 0; f.now < count; f.now++) if (!f.done[f.now]) { swapcontext(&f.main, &f.all[f.now]); left |= !f.done[f.now]; }
+  }
+  Running = nullptr;
+  free(f.all), free(f.done);
+  munmap(stacks, (size_t)Stack * count);
+}
+}  // namespace
+
+void tm_draw(const TMDraw *d, const uint32_t *indices, uint32_t start, uint32_t count, uint32_t instances) {
+  if (!count || !d->vertex || d->vertex->position < 0 || !d->samples || d->samples > TMSamples) return;
+  uint32_t first = start, n = count, size = Max(d->vertex->resultSize, 16u);
+  if (indices) {
+    uint32_t lo = UINT32_MAX, hi = 0;
+    for (uint32_t i = 0; i < count; i++) if (indices[i] != UINT32_MAX) lo = Min(lo, indices[i]), hi = Max(hi, indices[i]);
+    if (lo > hi) return;
+    first = lo, n = hi - lo + 1;
+    if (n > 1u << 24) return;
+  }
+  size = (size + 15) & ~15u;
+  uint8_t *results = nullptr;
+  if (posix_memalign((void **)&results, 64, (size_t)size * n)) return;
+  Assembler all(*d);
+  for (uint32_t instance = 0; instance < instances; instance++) {
+    const uint32_t piece = 256;
+    Parallel(n > 1024 ? (n + piece - 1) / piece : 1, [&](uint32_t k) {
+      uint32_t a = n > 1024 ? k * piece : 0, b = n > 1024 ? Min(n, a + piece) : n;
+      TMArguments given = *d->vertexArguments;
+      float set[TMBuffers][4];
+      for (uint32_t i = a; i < b; i++) {
+        Attributes(d, given, first + i, instance, set);
+        d->vertex->vertex(&given, first + i, instance, results + (size_t)size * i);
+      }
+    });
+    auto v = [&](uint32_t i) { return results + (size_t)size * (indices ? indices[i] - first : i); };
+    switch (d->primitive) {
+      case 0: for (uint32_t i = 0; i < count; i++) all.point(v(i), i); break;
+      case 1: for (uint32_t i = 0; i + 1 < count; i += 2) all.line(v(i), v(i + 1), i / 2); break;
+      case 2: for (uint32_t i = 0; i + 1 < count; i++) all.line(v(i), v(i + 1), i); break;
+      case 3: for (uint32_t i = 0; i + 2 < count; i += 3) all.triangle(v(i), v(i + 1), v(i + 2), i / 3); break;
+      default:
+        for (uint32_t i = 0, k = 0; i + 2 < count; i++) {
+          if (indices && indices[i + 2] == UINT32_MAX) { i += 2, k = 0; continue; }  // starts a new strip
+          if (k++ & 1) all.triangle(v(i), v(i + 2), v(i + 1), i); else all.triangle(v(i), v(i + 1), v(i + 2), i);
+        }
+    }
+    all.flush();
+  }
+  free(results);
+}
+
+void tm_dispatch(const TMFunction *f, TMArguments *a, const uint32_t groups[3], const uint32_t size[3], const uint32_t threads[3]) {
+  uint64_t n = (uint64_t)groups[0] * groups[1] * groups[2];
+  if (!f || !f->kernel || !n || !size[0] || !size[1] || !size[2]) return;
+  a->fibers = RunFibers, a->yield = Yield;
+  uint32_t rows = groups[1] * groups[2];
+  uint32_t per = rows >= 16 ? 1 : 8, pieces = (groups[0] + per - 1) / per;  // few rows: split them too
+  if (rows >= 16) per = groups[0], pieces = 1;
+  Parallel(rows * pieces, [&](uint32_t k) {
+    uint32_t row = k / pieces, from = k % pieces * per;
+    for (uint32_t x = from; x < Min(from + per, groups[0]); x++) {
+      uint32_t group[3] = {x, row % groups[1], row / groups[1]};
+      f->kernel(a, group, size, groups, threads);
+    }
+  });
+}
+
+void tm_mipmap(const TMTexture *t, uint32_t l) {
+  Parallel((t->height[l + 1] + 15) / 16, [&](uint32_t band) {
+    for (uint32_t y = band * 16; y < Min(band * 16 + 16, t->height[l + 1]); y++) for (uint32_t x = 0; x < t->width[l + 1]; x++) {
+      uint32_t x0 = Min(x * 2, t->width[l] - 1), x1 = Min(x * 2 + 1, t->width[l] - 1), y0 = Min(y * 2, t->height[l] - 1), y1 = Min(y * 2 + 1, t->height[l] - 1);
+      const uint8_t *a = t->bytes[l] + y0 * t->stride[l], *b = t->bytes[l] + y1 * t->stride[l];
+      float4 c = metal::tm_load(a, t->format, x0) + metal::tm_load(a, t->format, x1) + metal::tm_load(b, t->format, x0) + metal::tm_load(b, t->format, x1);
+      metal::tm_store(t->bytes[l + 1] + y * t->stride[l + 1], t->format, x, c * .25f);
+    }
+  });
+}
+void tm_resolve(const TMTexture *planes, uint32_t samples, const TMTexture *out, uint32_t l) {
+  uint32_t w = Min(planes->width[0], out->width[l]), h = Min(planes->height[0], out->height[l]);
+  Parallel((h + 15) / 16, [&](uint32_t band) {
+    for (uint32_t y = band * 16; y < Min(band * 16 + 16, h); y++) for (uint32_t x = 0; x < w; x++) {
+      float4 c = 0;
+      for (uint32_t s = 0; s < samples; s++) c += metal::tm_load(planes[s].bytes[0] + y * planes[s].stride[0], planes[s].format, x);
+      metal::tm_store(out->bytes[l] + y * out->stride[l], out->format, x, c / (float)samples);
+    }
+  });
+}
+void tm_clear(const TMTexture *t, uint32_t l, const double c[4]) {
+  float4 v = {(float)c[0], (float)c[1], (float)c[2], (float)c[3]};
+  for (uint32_t y = 0; y < t->height[l]; y++) for (uint32_t x = 0; x < t->width[l]; x++) metal::tm_store(t->bytes[l] + y * t->stride[l], t->format, x, v);
+}
