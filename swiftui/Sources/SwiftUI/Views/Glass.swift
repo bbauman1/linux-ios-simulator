@@ -25,6 +25,9 @@ import Foundation
     public var spacing: CGFloat = 0
     public var shapes: [Shape] = []
     public var opacity = 1.0
+    /// The light along the edge lies over the content. It is drawn on its own only where that makes a difference.
+    public enum Light: Int, Sendable { case included, left, only }
+    public var light = Light.included
 }
 
 struct GlassUnion: Hashable, @unchecked Sendable { let id: AnyHashable, namespace: Namespace.ID }
@@ -277,8 +280,29 @@ private final class GlassItem: UnaryItem {
         var pane = RenderNode(id: -id, frame: node.bounds)
         pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: isEased, union: union)], opacity: glass.opacity))
         pane.clip = cut
+        if kind.isLitOnTop, cut == nil, node.children.contains(where: { $0.covers(edgeOf: box) }), case .glass(var light) = pane.content {
+            light.light = .left
+            pane.content = .glass(light)
+            light.light = .only
+            node.children.append(RenderNode(id: -id - (1 << 41), frame: node.bounds, content: .glass(light)))
+        }
         node.children.insert(pane, at: 0)
         return [node]
+    }
+}
+extension GlassDrawing.Kind { fileprivate var isLitOnTop: Bool { self == .regular || self == .clear || self == .frosted } }
+extension RenderNode {
+    /// Whether a fill or picture in here lies over the light along the edge of glass. Labels don't count.
+    fileprivate func covers(edgeOf glass: CGRect) -> Bool {
+        let place = glass.offsetBy(dx: -frame.minX, dy: -frame.minY)
+        guard opacity > 0, !children.isEmpty || bounds.intersects(place) else { return false }
+        let own: CGRect? = switch content {
+        case .shape(let path, _, _): path.boundingRect
+        case .image(.pixels, _), .image(.named, _): bounds
+        default: nil
+        }
+        if let own, own.intersects(place), !place.insetBy(dx: 3, dy: 3).contains(own) { return true }
+        return children.contains { $0.covers(edgeOf: place) }
     }
 }
 /// Where the pieces of glass in a container are, and where they were before the last one came or went.
@@ -350,8 +374,10 @@ extension RenderNode {
             // A lens lies on top of what it magnifies.
             if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow {
                 node.content = .group
+                if glass.light == .only { return }
                 let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased, union: $0.union) }
                 var look = glass
+                look.light = .included
                 // One that joins an earlier piece makes that larger.
                 if let new = shapes.first, new.union != nil {
                     for i in panes.indices {
