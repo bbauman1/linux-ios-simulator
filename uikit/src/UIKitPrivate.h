@@ -62,8 +62,8 @@ extern CGFloat SIMCeilToPixel(CGFloat v);
 
 /// +1. nil or infinite limits are written as 0.
 /// The container that text is laid out for, and where in the storage that text begins, for the pictures in it.
-extern __unsafe_unretained NSTextContainer *SIMLaidOutContainer;
-extern NSUInteger SIMLaidOutFrom;
+extern __thread __unsafe_unretained NSTextContainer *SIMLaidOutContainer;
+extern __thread NSUInteger SIMLaidOutFrom;
 extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit, NSInteger lines,
                                          NSTextAlignment align, NSLineBreakMode lineBreak);
 
