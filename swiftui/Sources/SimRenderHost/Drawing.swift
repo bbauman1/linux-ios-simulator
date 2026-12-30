@@ -546,6 +546,15 @@ import Foundation
         switch paint {
         case .linear(let stops, let start, let end): draw(SR_GRADIENT_LINEAR, stops, point(start), 0, point(end), 0)
         case .radial(let stops, let center, let start, let end): draw(SR_GRADIENT_RADIAL, stops, point(center), Double(start), point(center), Double(end))
+        case .elliptical(let stops, let center, let start, let end):
+            // A circle in a space where the outer radius is one.
+            let width = end.width * size.width, height = end.height * size.height
+            guard width > 0, height > 0 else { if let last = stops.last { draw(SR_GRADIENT_LINEAR, [last, last], point(.zero), 0, point(.bottomTrailing), 0) }; break }
+            sr_context_save(context)
+            sr_context_translate(context, Double(center.x * size.width), Double(center.y * size.height))
+            sr_context_scale(context, Double(width), Double(height))
+            draw(SR_GRADIENT_RADIAL, stops, SrPoint(x: 0, y: 0), Double(start.width / end.width), SrPoint(x: 0, y: 0), 1)
+            sr_context_restore(context)
         case .angular(let stops, let center, let start, let end):
             // The engine sweeps a full turn, so a shorter one squeezes the stops together.
             let turn = min(max((end - start) / (2 * .pi), 0), 1)
