@@ -16,7 +16,6 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 extension MLModel {
   public static var availableComputeDevices: [MLComputeDevice] { [] }
   public static func load(_ a: MLModelAsset, configuration: MLModelConfiguration, completionHandler: @escaping (MLModel?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public static func load(contentsOf: URL, configuration: MLModelConfiguration, completionHandler: @escaping (Result<MLModel, any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public static func compileModel(at: URL, completionHandler: @escaping (Result<URL, any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func makeState() -> MLState { _idle(); return MLState() }
   public func parameterValue(for a: MLParameterKey) throws -> Any { throw _unavailable() }
@@ -66,8 +65,6 @@ public enum MLMultiArrayShapeConstraintType: Int, Sendable {
 }
 open class MLSequenceConstraint: NSObject, @unchecked Sendable {
   open var countRange: NSRange = NSRange()
-}
-extension MLModelMetadataKey {
 }
 open class MLParameterDescription: NSObject, @unchecked Sendable {
   open var defaultValue: Any = ()
@@ -156,9 +153,6 @@ open class MLUpdateTask: NSObject, @unchecked Sendable {
   public convenience init(forModelAtURL: URL, trainingData: any MLBatchProvider, configuration: MLModelConfiguration? = nil, progressHandlers: MLUpdateProgressHandlers) throws { self.init() }
   open func resume(withParameters: [MLParameterKey : Any]) { _idle() }
 }
-extension MLBatchProvider {
-  public var count: Int { 0 }
-}
 open class MLUpdateContext: NSObject, @unchecked Sendable {
   open var event: MLUpdateProgressEvent = []
   private var _task: MLUpdateTask?; open var task: MLUpdateTask { get { if let it = _task { return it }; let it: MLUpdateTask = MLUpdateTask(); _task = it; return it } set { _task = newValue } }
@@ -186,8 +180,6 @@ extension MLWritable {
 }
 open class MLUpdateProgressHandlers: NSObject, @unchecked Sendable {
   public convenience init(forEvents: MLUpdateProgressEvent, progressHandler: ((MLUpdateContext) -> Void)? = nil, completionHandler: @escaping (MLUpdateContext) -> Void) { self.init() }
-}
-extension MLFeatureValue {
 }
 extension MLFeatureValue.ImageOption {
   public init(_ rawValue: String) { self.rawValue = rawValue }
@@ -272,14 +264,6 @@ public struct MLSendableFeatureValue: @unchecked Sendable {
   public var type: MLFeatureType = .int64
   public init(undefined: MLFeatureType) {  }
   init() {}
-}
-extension MLFeatureProvider {
-  public func featureValue(for a: String) -> MLFeatureValue? { nil }
-  public var featureNames: Set<String> { [] }
-}
-extension MLDictionaryFeatureProvider {
-}
-extension MLArrayBatchProvider {
 }
 open class MLModelAsset: NSObject, @unchecked Sendable {
   public convenience init(specification: Data) throws { self.init() }

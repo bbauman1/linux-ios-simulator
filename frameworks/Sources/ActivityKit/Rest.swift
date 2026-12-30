@@ -14,24 +14,6 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 extension Activity {
   public static var pushToStartToken: Data? { nil }
 }
-extension ActivityAttributes {
-}
-extension PushType {
-  public static var token: PushType { var it = PushType(); it._which = "token"; return it }
-  public static func channel(_ a: String) -> PushType { _idle(); return PushType() }
-}
-extension AlertConfiguration {
-  public init(title: LocalizedStringResource, body: LocalizedStringResource, sound: AlertConfiguration.AlertSound) { self.title = title; self.body = body; self.sound = sound }
-}
-extension AlertConfiguration.AlertSound {
-  public static var `default`: AlertConfiguration.AlertSound { var it = AlertSound(); it._which = "default"; return it }
-  public static func named(_ a: String) -> AlertConfiguration.AlertSound { _idle(); return AlertConfiguration.AlertSound() }
-}
-extension ActivityUIDismissalPolicy {
-  public static var `default`: ActivityUIDismissalPolicy { var it = ActivityUIDismissalPolicy(); it._which = "default"; return it }
-  public static var immediate: ActivityUIDismissalPolicy { var it = ActivityUIDismissalPolicy(); it._which = "immediate"; return it }
-  public static func after(_ a: Date) -> ActivityUIDismissalPolicy { _idle(); return ActivityUIDismissalPolicy() }
-}
 extension Activity { public struct ContentUpdates: AsyncSequence, @unchecked Sendable {
   public typealias Element = Never
   public typealias Iterator = AsyncIterator

@@ -12,33 +12,11 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension HKHealthStore {
-  public func authorizationStatus(for a: HKObjectType) -> HKAuthorizationStatus { _idle(); return .notDetermined }
-  public func getRequestStatusForAuthorization(toShare: Set<HKSampleType>, read: Set<HKObjectType>, completion: @escaping (HKAuthorizationRequestStatus, (any Error)?) -> Void) { _idle(); return completion(.unknown, _unavailable()) }
-  public static func isHealthDataAvailable() -> Bool { _idle(); return false }
-  public func supportsHealthRecords() -> Bool { _idle(); return false }
-  public func requestAuthorization(toShare: Set<HKSampleType>? = nil, read: Set<HKObjectType>? = nil, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
-  public func requestAuthorization(toShare: Set<HKSampleType>, read: Set<HKObjectType>) async throws { throw _unavailable() }
   public func requestPerObjectReadAuthorization(for a: HKObjectType, predicate: NSPredicate? = nil, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func handleAuthorizationForExtension(completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func getEarliestAuthorizedSampleDate(for a: Set<HKObjectType>, completion: @escaping ([HKObjectType : Date]?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
-  public func earliestPermittedSampleDate() -> Date { _idle(); return Date(timeIntervalSince1970: 0) }
-  public func execute(_ a: HKQuery) { _idle() }
-  public func biologicalSex() throws -> HKBiologicalSexObject { throw _unavailable() }
-  public func bloodType() throws -> HKBloodTypeObject { throw _unavailable() }
   public func dateOfBirth() throws -> Date { throw _unavailable() }
-  public func dateOfBirthComponents() throws -> DateComponents { throw _unavailable() }
-  public func fitzpatrickSkinType() throws -> HKFitzpatrickSkinTypeObject { throw _unavailable() }
-  public func wheelchairUse() throws -> HKWheelchairUseObject { throw _unavailable() }
-  public func delete(_ a: HKObject, withCompletion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return withCompletion(false, _unavailable()) }
-  public func delete(_ a: [HKObject], withCompletion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return withCompletion(false, _unavailable()) }
-  public func deleteObjects(of: HKObjectType, predicate: NSPredicate, withCompletion: @escaping (Bool, Int, (any Error)?) -> Void) { _idle(); return withCompletion(false, 0, _unavailable()) }
-  public func save(_ a: HKObject, withCompletion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return withCompletion(false, _unavailable()) }
-  public func save(_ a: [HKObject], withCompletion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return withCompletion(false, _unavailable()) }
-  public func preferredUnits(for a: Set<HKQuantityType>, completion: @escaping ([HKQuantityType : HKUnit], (any Error)?) -> Void) { _idle(); return completion([:], _unavailable()) }
   public func preferredWorkoutZoneConfiguration(for a: HKQuantityType) async throws -> HKWorkoutZoneConfiguration? { throw _unavailable() }
-  public func enableBackgroundDelivery(for a: HKObjectType, frequency: HKUpdateFrequency, withCompletion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return withCompletion(false, _unavailable()) }
-  public func disableBackgroundDelivery(for a: HKObjectType, withCompletion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return withCompletion(false, _unavailable()) }
-  public func disableAllBackgroundDelivery(completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func splitTotalEnergy(_ a: HKQuantity, start: Date, end: Date, resultsHandler: @escaping (HKQuantity?, HKQuantity?, (any Error)?) -> Void) { _idle(); return resultsHandler(nil, nil, _unavailable()) }
   public func recoverActiveWorkoutSession(completion: @escaping (HKWorkoutSession?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
   public func startWatchApp(with: HKWorkoutConfiguration, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
@@ -52,17 +30,9 @@ extension HKHealthStore {
   public func relateWorkoutEffortSample(_ a: HKSample, with: HKWorkout, activity: HKWorkoutActivity? = nil, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func unrelateWorkoutEffortSample(_ a: HKSample, from: HKWorkout, activity: HKWorkoutActivity? = nil, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func getRequestStatusForAuthorization(toShare: Set<HKSampleType>, read: Set<HKObjectType>) async throws -> HKAuthorizationRequestStatus { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HKAuthorizationRequestStatus, any Error>) in getRequestStatusForAuthorization(toShare: toShare, read: read, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  @discardableResult public func requestAuthorization(toShare: Set<HKSampleType>? = nil, read: Set<HKObjectType>? = nil) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in requestAuthorization(toShare: toShare, read: read, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   @discardableResult public func requestPerObjectReadAuthorization(for a: HKObjectType, predicate: NSPredicate? = nil) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in requestPerObjectReadAuthorization(for: a, predicate: predicate, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   @discardableResult public func handleAuthorizationForExtension() async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in handleAuthorizationForExtension(completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   public func getEarliestAuthorizedSampleDate(for a: Set<HKObjectType>) async throws -> [HKObjectType : Date] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[HKObjectType : Date], any Error>) in getEarliestAuthorizedSampleDate(for: a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-  @discardableResult public func delete(_ a: HKObject) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in delete(a, withCompletion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  @discardableResult public func delete(_ a: [HKObject]) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in delete(a, withCompletion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  public func deleteObjects(of: HKObjectType, predicate: NSPredicate) async throws -> (Bool, Int) { try await withCheckedThrowingContinuation { (done: CheckedContinuation<(Bool, Int), any Error>) in deleteObjects(of: of, predicate: predicate, withCompletion: { x, y, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: (x, y)) } }) } }
-  @discardableResult public func save(_ a: HKObject) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in save(a, withCompletion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  @discardableResult public func save(_ a: [HKObject]) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in save(a, withCompletion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  public func preferredUnits(for a: Set<HKQuantityType>) async throws -> [HKQuantityType : HKUnit] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[HKQuantityType : HKUnit], any Error>) in preferredUnits(for: a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  @discardableResult public func enableBackgroundDelivery(for a: HKObjectType, frequency: HKUpdateFrequency) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in enableBackgroundDelivery(for: a, frequency: frequency, withCompletion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   @discardableResult public func disableBackgroundDelivery(for a: HKObjectType) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in disableBackgroundDelivery(for: a, withCompletion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   @discardableResult public func disableAllBackgroundDelivery() async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in disableAllBackgroundDelivery(completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   public func splitTotalEnergy(_ a: HKQuantity, start: Date, end: Date) async throws -> (HKQuantity, HKQuantity) { try await withCheckedThrowingContinuation { (done: CheckedContinuation<(HKQuantity, HKQuantity), any Error>) in splitTotalEnergy(a, start: start, end: end, resultsHandler: { x, y, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: (x!, y!)) } }) } }
@@ -76,19 +46,6 @@ extension HKHealthStore {
 extension HKHealthStore { public struct HKUserPreferencesDidChangeMessage: @unchecked Sendable {
   init() {}
 } }
-extension HKCharacteristicType {
-  public convenience init(_ a: HKCharacteristicTypeIdentifier) { self.init() }
-}
-extension HKQuantityType {
-  public convenience init(_ a: HKQuantityTypeIdentifier) { self.init() }
-  public func `is`(compatibleWith: HKUnit) -> Bool { _idle(); return false }
-}
-extension HKCategoryType {
-  public convenience init(_ a: HKCategoryTypeIdentifier) { self.init() }
-}
-extension HKCorrelationType {
-  public convenience init(_ a: HKCorrelationTypeIdentifier) { self.init() }
-}
 open class HKAudiogramSampleType: NSObject, @unchecked Sendable {
 }
 open class HKElectrocardiogramType: NSObject, @unchecked Sendable {
@@ -101,24 +58,15 @@ open class HKClinicalType: NSObject, @unchecked Sendable {
   public convenience init(_ a: HKClinicalTypeIdentifier) { self.init() }
 }
 extension HKObjectType {
-  public static func quantityType(forIdentifier: HKQuantityTypeIdentifier) -> HKQuantityType? { _idle(); return nil }
-  public static func categoryType(forIdentifier: HKCategoryTypeIdentifier) -> HKCategoryType? { _idle(); return nil }
-  public static func characteristicType(forIdentifier: HKCharacteristicTypeIdentifier) -> HKCharacteristicType? { _idle(); return nil }
-  public static func correlationType(forIdentifier: HKCorrelationTypeIdentifier) -> HKCorrelationType? { _idle(); return nil }
-  public static func activitySummaryType() -> HKActivitySummaryType { _idle(); return HKActivitySummaryType() }
   public static func electrocardiogramType() -> HKElectrocardiogramType { _idle(); return HKElectrocardiogramType() }
   public static func audiogramSampleType() -> HKAudiogramSampleType { _idle(); return HKAudiogramSampleType() }
   public static func visionPrescriptionType() -> HKPrescriptionType { _idle(); return HKPrescriptionType() }
   public static func clinicalType(forIdentifier: HKClinicalTypeIdentifier) -> HKClinicalType? { _idle(); return nil }
   public static func seriesType(forIdentifier: String) -> HKSeriesType? { _idle(); return nil }
   public static func documentType(forIdentifier: HKDocumentTypeIdentifier) -> HKDocumentType? { _idle(); return nil }
-  public func requiresPerObjectAuthorization() -> Bool { _idle(); return false }
   public static func medicationDoseEventType() -> HKMedicationDoseEventType { _idle(); return HKMedicationDoseEventType() }
   public static func stateOfMindType() -> HKStateOfMindType { _idle(); return HKStateOfMindType() }
   public static func userAnnotatedMedicationType() -> HKUserAnnotatedMedicationType { _idle(); return HKUserAnnotatedMedicationType() }
-}
-extension HKQuantityTypeIdentifier {
-  public init(rawValue: String) { self.rawValue = rawValue }
 }
 public enum HKVO2MaxTestType: Int, Sendable {
   case maxExercise
@@ -162,20 +110,11 @@ public enum HKInsulinDeliveryReason: Int, Sendable {
   case basal
   case bolus
 }
-extension HKCategoryTypeIdentifier {
-  public init(rawValue: String) { self.rawValue = rawValue }
-}
 public enum HKCategoryValueEnvironmentalAudioExposureEvent: Int, Sendable {
   case momentaryLimit
 }
 public enum HKCategoryValueHeadphoneAudioExposureEvent: Int, Sendable {
   case sevenDayLimit
-}
-extension HKCharacteristicTypeIdentifier {
-  public init(rawValue: String) { self.rawValue = rawValue }
-}
-extension HKCorrelationTypeIdentifier {
-  public init(rawValue: String) { self.rawValue = rawValue }
 }
 public struct HKDocumentTypeIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -260,9 +199,6 @@ extension HKQuantitySample {
   public convenience init(type: HKQuantityType, quantity: HKQuantity, startDate: Date, endDate: Date, metadata: [String : Any]? = nil) { self.init(); self.quantity = quantity }
 }
 extension HKCategorySample {
-  public convenience init(type: HKCategoryType, value: Int, start: Date, end: Date) { self.init(); self.value = value }
-  public convenience init(type: HKCategoryType, value: Int, start: Date, end: Date, metadata: [String : Any]? = nil) { self.init(); self.value = value }
-  public convenience init(type: HKCategoryType, value: Int, start: Date, end: Date, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.value = value }
   public convenience init(type: HKCategoryType, value: Int, startDate: Date, endDate: Date) { self.init(); self.value = value }
   public convenience init(type: HKCategoryType, value: Int, startDate: Date, endDate: Date, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.value = value }
   public convenience init(type: HKCategoryType, value: Int, startDate: Date, endDate: Date, metadata: [String : Any]? = nil) { self.init(); self.value = value }
@@ -333,95 +269,26 @@ public enum HKCategoryValueAudioExposureEvent: Int, Sendable {
   case loudEnvironment
 }
 extension HKCorrelation {
-  public convenience init(type: HKCorrelationType, start: Date, end: Date, objects: Set<HKSample>) { self.init(); self.objects = objects }
-  public convenience init(type: HKCorrelationType, start: Date, end: Date, objects: Set<HKSample>, metadata: [String : Any]? = nil) { self.init(); self.objects = objects }
   public convenience init(type: HKCorrelationType, start: Date, end: Date, objects: Set<HKSample>, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.objects = objects }
   public convenience init(type: HKCorrelationType, startDate: Date, endDate: Date, objects: Set<HKSample>) { self.init(); self.objects = objects }
   public convenience init(type: HKCorrelationType, startDate: Date, endDate: Date, objects: Set<HKSample>, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.objects = objects }
   public convenience init(type: HKCorrelationType, startDate: Date, endDate: Date, objects: Set<HKSample>, metadata: [String : Any]? = nil) { self.init(); self.objects = objects }
-  public func objects(for a: HKObjectType) -> Set<HKSample> { _idle(); return [] }
-}
-extension HKQuantity {
-  public convenience init(unit: HKUnit, doubleValue: Double) { self.init() }
-  public func `is`(compatibleWith: HKUnit) -> Bool { _idle(); return false }
-  public func doubleValue(for a: HKUnit) -> Double { _idle(); return 0 }
 }
 extension HKUnit {
-  public convenience init(from: String) { self.init() }
-  public convenience init(from: EnergyFormatter.Unit) { self.init() }
-  public convenience init(from: LengthFormatter.Unit) { self.init() }
-  public convenience init(from: MassFormatter.Unit) { self.init() }
   public convenience init(fromEnergyFormatterUnit: EnergyFormatter.Unit) { self.init() }
   public convenience init(fromLengthFormatterUnit: LengthFormatter.Unit) { self.init() }
   public convenience init(fromMassFormatterUnit: MassFormatter.Unit) { self.init() }
   public convenience init(fromString: String) { self.init() }
-  public func isNull() -> Bool { _idle(); return false }
   public static func energyFormatterUnit(from: HKUnit) -> EnergyFormatter.Unit { _missing("energyFormatterUnit") }
   public static func lengthFormatterUnit(from: HKUnit) -> LengthFormatter.Unit { _missing("lengthFormatterUnit") }
   public static func massFormatterUnit(from: HKUnit) -> MassFormatter.Unit { _missing("massFormatterUnit") }
-  public static func gram() -> Self { _missing("gram") }
-  public static func gramUnit(with: HKMetricPrefix) -> Self { _missing("gramUnit") }
-  public static func ounce() -> Self { _missing("ounce") }
-  public static func pound() -> Self { _missing("pound") }
-  public static func stone() -> Self { _missing("stone") }
-  public static func moleUnit(withMolarMass: Double) -> Self { _missing("moleUnit") }
-  public static func moleUnit(with: HKMetricPrefix, molarMass: Double) -> Self { _missing("moleUnit") }
-  public static func meter() -> Self { _missing("meter") }
-  public static func meterUnit(with: HKMetricPrefix) -> Self { _missing("meterUnit") }
-  public static func inch() -> Self { _missing("inch") }
-  public static func foot() -> Self { _missing("foot") }
-  public static func yard() -> Self { _missing("yard") }
-  public static func mile() -> Self { _missing("mile") }
-  public static func liter() -> Self { _missing("liter") }
-  public static func literUnit(with: HKMetricPrefix) -> Self { _missing("literUnit") }
-  public static func fluidOunceUS() -> Self { _missing("fluidOunceUS") }
-  public static func fluidOunceImperial() -> Self { _missing("fluidOunceImperial") }
-  public static func cupUS() -> Self { _missing("cupUS") }
-  public static func cupImperial() -> Self { _missing("cupImperial") }
-  public static func pintUS() -> Self { _missing("pintUS") }
-  public static func pintImperial() -> Self { _missing("pintImperial") }
-  public static func pascal() -> Self { _missing("pascal") }
-  public static func pascalUnit(with: HKMetricPrefix) -> Self { _missing("pascalUnit") }
-  public static func millimeterOfMercury() -> Self { _missing("millimeterOfMercury") }
-  public static func inchesOfMercury() -> Self { _missing("inchesOfMercury") }
-  public static func centimeterOfWater() -> Self { _missing("centimeterOfWater") }
-  public static func atmosphere() -> Self { _missing("atmosphere") }
-  public static func decibelAWeightedSoundPressureLevel() -> Self { _missing("decibelAWeightedSoundPressureLevel") }
-  public static func second() -> Self { _missing("second") }
-  public static func secondUnit(with: HKMetricPrefix) -> Self { _missing("secondUnit") }
-  public static func minute() -> Self { _missing("minute") }
-  public static func hour() -> Self { _missing("hour") }
-  public static func day() -> Self { _missing("day") }
-  public static func joule() -> Self { _missing("joule") }
-  public static func jouleUnit(with: HKMetricPrefix) -> Self { _missing("jouleUnit") }
-  public static func kilocalorie() -> Self { _missing("kilocalorie") }
-  public static func largeCalorie() -> Self { _missing("largeCalorie") }
-  public static func smallCalorie() -> Self { _missing("smallCalorie") }
   public static func calorie() -> Self { _missing("calorie") }
-  public static func watt() -> Self { _missing("watt") }
-  public static func wattUnit(with: HKMetricPrefix) -> Self { _missing("wattUnit") }
-  public static func degreeCelsius() -> Self { _missing("degreeCelsius") }
-  public static func degreeFahrenheit() -> Self { _missing("degreeFahrenheit") }
-  public static func kelvin() -> Self { _missing("kelvin") }
   public static func decibelHearingLevel() -> Self { _missing("decibelHearingLevel") }
-  public static func hertz() -> Self { _missing("hertz") }
-  public static func hertzUnit(with: HKMetricPrefix) -> Self { _missing("hertzUnit") }
   public static func diopter() -> Self { _missing("diopter") }
   public static func prismDiopter() -> Self { _missing("prismDiopter") }
   public static func degreeAngle() -> Self { _missing("degreeAngle") }
   public static func radianAngle() -> Self { _missing("radianAngle") }
   public static func radianAngleUnit(with: HKMetricPrefix) -> Self { _missing("radianAngleUnit") }
-  public static func siemen() -> Self { _missing("siemen") }
-  public static func siemenUnit(with: HKMetricPrefix) -> Self { _missing("siemenUnit") }
-  public static func volt() -> Self { _missing("volt") }
-  public static func voltUnit(with: HKMetricPrefix) -> Self { _missing("voltUnit") }
-  public static func internationalUnit() -> Self { _missing("internationalUnit") }
-  public static func count() -> Self { _missing("count") }
-  public static func percent() -> Self { _missing("percent") }
-  public func unitMultiplied(by: HKUnit) -> HKUnit { _idle(); return HKUnit() }
-  public func unitDivided(by: HKUnit) -> HKUnit { _idle(); return HKUnit() }
-  public func unitRaised(toPower: Int) -> HKUnit { _idle(); return HKUnit() }
-  public func reciprocal() -> HKUnit { _idle(); return HKUnit() }
   public static func appleEffortScore() -> Self { _missing("appleEffortScore") }
   public static func lux() -> Self { _missing("lux") }
   public static func luxUnit(with: HKMetricPrefix) -> Self { _missing("luxUnit") }
@@ -738,7 +605,6 @@ public protocol HKAsyncSequenceQuery {
   func results(for a: HKHealthStore) -> Self.Sequence
 }
 extension HKSampleQuery {
-  public convenience init(sampleType: HKSampleType, predicate: NSPredicate? = nil, limit: Int, sortDescriptors: [NSSortDescriptor]? = nil, resultsHandler: @escaping (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) { self.init(); self.limit = limit; self.sortDescriptors = sortDescriptors }
   public convenience init(queryDescriptors: [HKQueryDescriptor], limit: Int, resultsHandler: @escaping (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) { self.init(); self.limit = limit }
   public convenience init(queryDescriptors: [HKQueryDescriptor], limit: Int, sortDescriptors: [NSSortDescriptor], resultsHandler: @escaping (HKSampleQuery, [HKSample]?, (any Error)?) -> Void) { self.init(); self.limit = limit; self.sortDescriptors = sortDescriptors }
 }
@@ -747,12 +613,8 @@ open class HKCorrelationQuery: NSObject, @unchecked Sendable {
   open var samplePredicates: [HKSampleType : NSPredicate]? = nil
   public convenience init(type: HKCorrelationType, predicate: NSPredicate? = nil, samplePredicates: [HKSampleType : NSPredicate]? = nil, completion: @escaping (HKCorrelationQuery, [HKCorrelation]?, (any Error)?) -> Void) { self.init(); self.samplePredicates = samplePredicates }
 }
-extension HKQueryDescriptor {
-}
 extension HKQuery {
-  public static func predicateForObjects(from: Set<HKDevice>) -> NSPredicate { _idle(); return NSPredicate(value: true) }
   public static func predicateForObjects(withDeviceProperty: String, allowedValues: Set<String>) -> NSPredicate { _idle(); return NSPredicate(value: true) }
-  public static func predicateForObjects(from: Set<HKSourceRevision>) -> NSPredicate { _idle(); return NSPredicate(value: true) }
   public static func predicateForObjectsWithNoCorrelation() -> NSPredicate { _idle(); return NSPredicate(value: true) }
   public static func predicateForClinicalRecords(from: HKSource, fhirResourceType: HKFHIRResourceType, identifier: String) -> NSPredicate { _idle(); return NSPredicate(value: true) }
   public static func predicateForClinicalRecords(withFHIRResourceType: HKFHIRResourceType) -> NSPredicate { _idle(); return NSPredicate(value: true) }
@@ -779,11 +641,7 @@ extension HKQuery {
   public static func predicateForUserAnnotatedMedications(isArchived: Bool) -> NSPredicate { _idle(); return NSPredicate(value: true) }
   public static func predicateForWorkoutEffortSamplesRelated(workout: HKWorkout, activity: HKWorkoutActivity? = nil) -> NSPredicate { _idle(); return NSPredicate(value: true) }
 }
-extension HKQueryOptions {
-}
 public protocol HKCategoryValuePredicateProviding {
-}
-extension HKCategoryValuePredicateProviding {
 }
 public struct HKQuantitySeriesSampleQueryDescriptor: @unchecked Sendable {
   private var _options: HKQuantitySeriesSampleQueryDescriptor.Options?; public var options: HKQuantitySeriesSampleQueryDescriptor.Options { get { _options ?? HKQuantitySeriesSampleQueryDescriptor.Options() } set { _options = newValue } }
@@ -903,38 +761,18 @@ extension HKAnchoredObjectQueryDescriptor.Results { public struct Iterator: @unc
   init() {}
 } }
 extension HKAnchoredObjectQuery {
-  public convenience init(type: HKSampleType, predicate: NSPredicate? = nil, anchor: HKQueryAnchor? = nil, limit: Int, resultsHandler: @escaping (HKAnchoredObjectQuery, [HKSample]?, [HKDeletedObject]?, HKQueryAnchor?, (any Error)?) -> Void) { self.init() }
   public convenience init(queryDescriptors: [HKQueryDescriptor], anchor: HKQueryAnchor? = nil, limit: Int, resultsHandler: @escaping (HKAnchoredObjectQuery, [HKSample]?, [HKDeletedObject]?, HKQueryAnchor?, (any Error)?) -> Void) { self.init() }
   public convenience init(type: HKSampleType, predicate: NSPredicate? = nil, anchor: Int, limit: Int, completionHandler: @escaping (HKAnchoredObjectQuery, [HKSample]?, Int, (any Error)?) -> Void) { self.init() }
-}
-extension HKQueryAnchor {
 }
 public struct HKSourceQueryDescriptor: @unchecked Sendable {
   init() {}
   public func result(for a: HKHealthStore) async throws -> [HKSource] { throw _unavailable() }
 }
 extension HKSourceRevision {
-  public convenience init(source: HKSource, version: String? = nil) { self.init(); self.source = source; self.version = version }
   public convenience init(source: HKSource, version: String? = nil, productType: String? = nil, operatingSystemVersion: OperatingSystemVersion) { self.init(); self.source = source; self.version = version; self.productType = productType; self.operatingSystemVersion = operatingSystemVersion }
 }
-extension HKSource {
-  public static func `default`() -> HKSource { _idle(); return HKSource() }
-}
 extension HKDevice {
-  public convenience init(name: String? = nil, manufacturer: String? = nil, model: String? = nil, hardwareVersion: String? = nil, firmwareVersion: String? = nil, softwareVersion: String? = nil, localIdentifier: String? = nil, udiDeviceIdentifier: String? = nil) { self.init(); self.name = name; self.manufacturer = manufacturer; self.model = model; self.hardwareVersion = hardwareVersion; self.firmwareVersion = firmwareVersion; self.softwareVersion = softwareVersion; self.localIdentifier = localIdentifier; self.udiDeviceIdentifier = udiDeviceIdentifier }
   public convenience init(name: String? = nil, manufacturer: String? = nil, model: String? = nil, hardwareVersion: String? = nil, firmwareVersion: String? = nil, softwareVersion: String? = nil, localIdentifier: String? = nil, UDIDeviceIdentifier: String? = nil) { self.init(); self.name = name; self.manufacturer = manufacturer; self.model = model; self.hardwareVersion = hardwareVersion; self.firmwareVersion = firmwareVersion; self.softwareVersion = softwareVersion; self.localIdentifier = localIdentifier }
-  public static func local() -> HKDevice { _idle(); return HKDevice() }
-}
-extension HKSourceQuery {
-  public convenience init(sampleType: HKSampleType, samplePredicate: NSPredicate? = nil, completionHandler: @escaping (HKSourceQuery, Set<HKSource>?, (any Error)?) -> Void) { self.init() }
-}
-extension HKStatisticsQueryDescriptor {
-}
-extension HKStatisticsQuery {
-  public convenience init(quantityType: HKQuantityType, quantitySamplePredicate: NSPredicate? = nil, options: HKStatisticsOptions = [], completionHandler: @escaping (HKStatisticsQuery, HKStatistics?, (any Error)?) -> Void) { self.init() }
-}
-extension HKStatisticsCollectionQueryDescriptor {
-  public func results(for a: HKHealthStore) -> HKStatisticsCollectionQueryDescriptor.Results { _idle(); return HKStatisticsCollectionQueryDescriptor.Results() }
 }
 extension HKStatisticsCollectionQueryDescriptor { public struct Results: @unchecked Sendable {
   init() {}
@@ -942,27 +780,10 @@ extension HKStatisticsCollectionQueryDescriptor { public struct Results: @unchec
 extension HKStatisticsCollectionQueryDescriptor.Results { public struct Iterator: @unchecked Sendable {
   init() {}
 } }
-extension HKStatisticsCollectionQuery {
-}
 extension HKStatistics {
-  public func averageQuantity() -> HKQuantity? { _idle(); return nil }
-  public func averageQuantity(for a: HKSource) -> HKQuantity? { _idle(); return nil }
-  public func maximumQuantity() -> HKQuantity? { _idle(); return nil }
-  public func maximumQuantity(for a: HKSource) -> HKQuantity? { _idle(); return nil }
-  public func minimumQuantity() -> HKQuantity? { _idle(); return nil }
-  public func minimumQuantity(for a: HKSource) -> HKQuantity? { _idle(); return nil }
-  public func sumQuantity() -> HKQuantity? { _idle(); return nil }
-  public func sumQuantity(for a: HKSource) -> HKQuantity? { _idle(); return nil }
-  public func duration() -> HKQuantity? { _idle(); return nil }
   public func duration(for a: HKSource) -> HKQuantity? { _idle(); return nil }
-  public func mostRecentQuantity() -> HKQuantity? { _idle(); return nil }
   public func mostRecentQuantity(for a: HKSource) -> HKQuantity? { _idle(); return nil }
-  public func mostRecentQuantityDateInterval() -> DateInterval? { _idle(); return nil }
   public func mostRecentQuantityDateInterval(for a: HKSource) -> DateInterval? { _idle(); return nil }
-}
-extension HKStatisticsCollection {
-}
-extension HKStatisticsOptions {
 }
 public struct HKVerifiableClinicalRecordQueryDescriptor: @unchecked Sendable {
   public var recordTypes: [HKVerifiableClinicalRecordCredentialType] = []
@@ -1077,10 +898,6 @@ public struct HKUserAnnotatedMedicationQueryDescriptor: @unchecked Sendable {
   public func result(for a: HKHealthStore) async throws -> [HKUserAnnotatedMedication] { throw _unavailable() }
 }
 extension HKWorkout {
-  public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date) { self.init() }
-  public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, duration: TimeInterval, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, metadata: [String : Any]? = nil) { self.init(); self.duration = duration; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance }
-  public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance }
-  public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, duration: TimeInterval, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.duration = duration; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance }
   public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance }
   public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, totalFlightsClimbed: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance; self.totalFlightsClimbed = totalFlightsClimbed }
   public convenience init(activityType: HKWorkoutActivityType, start: Date, end: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, totalSwimmingStrokeCount: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance; self.totalSwimmingStrokeCount = totalSwimmingStrokeCount }
@@ -1091,7 +908,6 @@ extension HKWorkout {
   public convenience init(activityType: HKWorkoutActivityType, startDate: Date, endDate: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance }
   public convenience init(activityType: HKWorkoutActivityType, startDate: Date, endDate: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, totalFlightsClimbed: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance; self.totalFlightsClimbed = totalFlightsClimbed }
   public convenience init(activityType: HKWorkoutActivityType, startDate: Date, endDate: Date, workoutEvents: [HKWorkoutEvent]? = nil, totalEnergyBurned: HKQuantity? = nil, totalDistance: HKQuantity? = nil, totalSwimmingStrokeCount: HKQuantity? = nil, device: HKDevice? = nil, metadata: [String : Any]? = nil) { self.init(); self.workoutEvents = workoutEvents; self.totalEnergyBurned = totalEnergyBurned; self.totalDistance = totalDistance; self.totalSwimmingStrokeCount = totalSwimmingStrokeCount }
-  public func statistics(for a: HKQuantityType) -> HKStatistics? { _idle(); return nil }
   public func zoneGroup(for a: HKQuantityType) -> HKWorkoutZoneGroup? { _idle(); return nil }
 }
 open class HKWorkoutActivity: NSObject, @unchecked Sendable {
@@ -1110,36 +926,28 @@ open class HKWorkoutActivity: NSObject, @unchecked Sendable {
   open func zoneGroup(for a: HKQuantityType) -> HKWorkoutZoneGroup? { _idle(); return nil }
 }
 extension HKWorkoutBuilder {
-  public func beginCollection(withStart: Date, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func elapsedTime(at: Date) -> TimeInterval { _idle(); return 0 }
-  public func add(_ a: [HKSample], completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func seriesBuilder(for a: HKSeriesType) -> HKSeriesBuilder? { _idle(); return nil }
   public func addMetadata(_ a: [String : Any], completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func addWorkoutEvents(_ a: [HKWorkoutEvent], completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func addWorkoutActivity(_ a: HKWorkoutActivity, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func updateActivity(uuid: UUID, adding: [String : Any], completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func updateActivity(uuid: UUID, end: Date, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
-  public func endCollection(withEnd: Date, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
-  public func finishWorkout(completion: @escaping (HKWorkout?, (any Error)?) -> Void) { _idle(); return completion(nil, _unavailable()) }
   public func setCustomZoneConfiguration(_ a: HKWorkoutZoneConfiguration?, for b: HKQuantityType) async throws { throw _unavailable() }
   public func zoneConfiguration(for a: HKQuantityType) async throws -> HKWorkoutZoneConfiguration? { throw _unavailable() }
   public func zoneGroup(for a: HKQuantityType) -> HKWorkoutZoneGroup? { _idle(); return nil }
   @discardableResult public func beginCollection(withStart: Date) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in beginCollection(withStart: withStart, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   @discardableResult public func add(_ a: [HKSample]) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in add(a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  @discardableResult public func addMetadata(_ a: [String : Any]) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in addMetadata(a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  @discardableResult public func addWorkoutEvents(_ a: [HKWorkoutEvent]) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in addWorkoutEvents(a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   @discardableResult public func addWorkoutActivity(_ a: HKWorkoutActivity) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in addWorkoutActivity(a, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   @discardableResult public func updateActivity(uuid: UUID, adding: [String : Any]) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in updateActivity(uuid: uuid, adding: adding, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   @discardableResult public func updateActivity(uuid: UUID, end: Date) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in updateActivity(uuid: uuid, end: end, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
   @discardableResult public func endCollection(withEnd: Date) async throws -> Bool { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Bool, any Error>) in endCollection(withEnd: withEnd, completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x) } }) } }
-  public func finishWorkout() async throws -> HKWorkout { try await withCheckedThrowingContinuation { (done: CheckedContinuation<HKWorkout, any Error>) in finishWorkout(completion: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 public enum HKWorkoutSessionType: Int, Sendable {
   case mirrored
   case primary
 }
 extension HKWorkoutEvent {
-  public convenience init(type: HKWorkoutEventType, dateInterval: DateInterval, metadata: [String : Any]? = nil) { self.init(); self.type = type; self.dateInterval = dateInterval; self.metadata = metadata }
   public convenience init(type: HKWorkoutEventType, date: Date) { self.init(); self.type = type; self.date = date }
   public convenience init(type: HKWorkoutEventType, date: Date, metadata: [String : Any]) { self.init(); self.type = type; self.date = date; self.metadata = metadata }
 }
@@ -1302,17 +1110,10 @@ public struct HKWorkoutZoneGroup: @unchecked Sendable {
 }
 extension HKError {
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "HKErrorDomain" }
-  public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var noError: HKError.Code { .noError }
-  public static var errorHealthDataUnavailable: HKError.Code { .errorHealthDataUnavailable }
   public static var errorHealthDataRestricted: HKError.Code { .errorHealthDataRestricted }
-  public static var errorInvalidArgument: HKError.Code { .errorInvalidArgument }
-  public static var errorAuthorizationDenied: HKError.Code { .errorAuthorizationDenied }
-  public static var errorAuthorizationNotDetermined: HKError.Code { .errorAuthorizationNotDetermined }
   public static var errorRequiredAuthorizationDenied: HKError.Code { .errorRequiredAuthorizationDenied }
-  public static var errorDatabaseInaccessible: HKError.Code { .errorDatabaseInaccessible }
   public static var errorUserCanceled: HKError.Code { .errorUserCanceled }
   public static var errorAnotherWorkoutSessionStarted: HKError.Code { .errorAnotherWorkoutSessionStarted }
   public static var errorUserExitedWorkoutSession: HKError.Code { .errorUserExitedWorkoutSession }
@@ -1503,20 +1304,15 @@ public enum HKReferenceSex: Int, Sendable {
 }
 public let HKMetadataKeyVO2MaxTestType: String = "HKMetadataKeyVO2MaxTestType"
 public let HKMetadataKeyHeartRateSensorLocation: String = "HKMetadataKeyHeartRateSensorLocation"
-public let HKMetadataKeyHeartRateMotionContext: String = "HKMetadataKeyHeartRateMotionContext"
 public let HKMetadataKeyAlgorithmVersion: String = "HKMetadataKeyAlgorithmVersion"
 public let HKMetadataKeyBodyTemperatureSensorLocation: String = "HKMetadataKeyBodyTemperatureSensorLocation"
 public let HKMetadataKeyBloodGlucoseMealTime: String = "HKMetadataKeyBloodGlucoseMealTime"
-public let HKMetadataKeyInsulinDeliveryReason: String = "HKMetadataKeyInsulinDeliveryReason"
 public let HKMetadataKeyDateOfEarliestDataUsedForEstimate: String = "HKMetadataKeyDateOfEarliestDataUsedForEstimate"
-public let HKMetadataKeyMenstrualCycleStart: String = "HKMetadataKeyMenstrualCycleStart"
 public let HKMetadataKeySexualActivityProtectionUsed: String = "HKMetadataKeySexualActivityProtectionUsed"
 public let HKMetadataKeyAudioExposureLevel: String = "HKMetadataKeyAudioExposureLevel"
 public let HKMetadataKeyAudioExposureDuration: String = "HKMetadataKeyAudioExposureDuration"
 public let HKMetadataKeyHeartRateEventThreshold: String = "HKMetadataKeyHeartRateEventThreshold"
 public let HKDataTypeIdentifierHeartbeatSeries: String = "HKDataTypeIdentifierHeartbeatSeries"
-public let HKMetadataKeyFoodType: String = "HKMetadataKeyFoodType"
-public let HKWorkoutTypeIdentifier: String = "HKWorkoutTypeIdentifier"
 public let HKWorkoutRouteTypeIdentifier: String = "HKWorkoutRouteTypeIdentifier"
 public let HKVisionPrescriptionTypeIdentifier: String = "HKVisionPrescriptionTypeIdentifier"
 public let HKPredicateKeyPathMin: String = "HKPredicateKeyPathMin"
@@ -1526,14 +1322,9 @@ public let HKPredicateKeyPathMostRecent: String = "HKPredicateKeyPathMostRecent"
 public let HKPredicateKeyPathMostRecentStartDate: String = "HKPredicateKeyPathMostRecentStartDate"
 public let HKPredicateKeyPathMostRecentEndDate: String = "HKPredicateKeyPathMostRecentEndDate"
 public let HKPredicateKeyPathMostRecentDuration: String = "HKPredicateKeyPathMostRecentDuration"
-public let HKPredicateKeyPathQuantity: String = "HKPredicateKeyPathQuantity"
 public let HKPredicateKeyPathCount: String = "HKPredicateKeyPathCount"
 public let HKPredicateKeyPathCategoryValue: String = "HKPredicateKeyPathCategoryValue"
 public let HKPredicateKeyPathCorrelation: String = "HKPredicateKeyPathCorrelation"
-public let HKUnitMolarMassBloodGlucose: Double = 0
-public let HKMetadataKeyExternalUUID: String = "HKMetadataKeyExternalUUID"
-public let HKMetadataKeyTimeZone: String = "HKMetadataKeyTimeZone"
-public let HKMetadataKeyWasUserEntered: String = "HKMetadataKeyWasUserEntered"
 public let HKMetadataKeyQuantityClampedToLowerBound: String = "HKMetadataKeyQuantityClampedToLowerBound"
 public let HKMetadataKeyQuantityClampedToUpperBound: String = "HKMetadataKeyQuantityClampedToUpperBound"
 public let HKMetadataKeySessionEstimate: String = "HKMetadataKeySessionEstimate"
@@ -1541,12 +1332,9 @@ public let HKMetadataKeyDeviceSerialNumber: String = "HKMetadataKeyDeviceSerialN
 public let HKMetadataKeyUDIDeviceIdentifier: String = "HKMetadataKeyUDIDeviceIdentifier"
 public let HKMetadataKeyUDIProductionIdentifier: String = "HKMetadataKeyUDIProductionIdentifier"
 public let HKMetadataKeyDigitalSignature: String = "HKMetadataKeyDigitalSignature"
-public let HKMetadataKeyDeviceName: String = "HKMetadataKeyDeviceName"
 public let HKMetadataKeyDeviceManufacturerName: String = "HKMetadataKeyDeviceManufacturerName"
 public let HKMetadataKeyDevicePlacementSide: String = "HKMetadataKeyDevicePlacementSide"
 public let HKMetadataKeyAppleDeviceCalibrated: String = "HKMetadataKeyAppleDeviceCalibrated"
-public let HKMetadataKeySyncIdentifier: String = "HKMetadataKeySyncIdentifier"
-public let HKMetadataKeySyncVersion: String = "HKMetadataKeySyncVersion"
 public let HKMetadataKeyWasTakenInLab: String = "HKMetadataKeyWasTakenInLab"
 public let HKMetadataKeyReferenceRangeLowerLimit: String = "HKMetadataKeyReferenceRangeLowerLimit"
 public let HKMetadataKeyReferenceRangeUpperLimit: String = "HKMetadataKeyReferenceRangeUpperLimit"
@@ -1558,8 +1346,6 @@ public let HKMetadataKeyActivityType: String = "HKMetadataKeyActivityType"
 public let HKMetadataKeyAppleFitnessPlusSession: String = "HKMetadataKeyAppleFitnessPlusSession"
 public let HKMetadataKeyCoachedWorkout: String = "HKMetadataKeyCoachedWorkout"
 public let HKMetadataKeyGroupFitness: String = "HKMetadataKeyGroupFitness"
-public let HKMetadataKeyIndoorWorkout: String = "HKMetadataKeyIndoorWorkout"
-public let HKMetadataKeyWorkoutBrandName: String = "HKMetadataKeyWorkoutBrandName"
 public let HKMetadataKeyCyclingFunctionalThresholdPowerTestType: String = "HKMetadataKeyCyclingFunctionalThresholdPowerTestType"
 public let HKMetadataKeyFitnessMachineDuration: String = "HKMetadataKeyFitnessMachineDuration"
 public let HKMetadataKeyCrossTrainerDistance: String = "HKMetadataKeyCrossTrainerDistance"
@@ -1594,10 +1380,6 @@ public let HKPredicateKeyPathCDACustodianName: String = "HKPredicateKeyPathCDACu
 public let HKPredicateKeyPathCDAPatientName: String = "HKPredicateKeyPathCDAPatientName"
 public let HKPredicateKeyPathCDATitle: String = "HKPredicateKeyPathCDATitle"
 public let HKMetadataKeyGlassesPrescriptionDescription: String = "HKMetadataKeyGlassesPrescriptionDescription"
-public let HKSampleSortIdentifierStartDate: String = "HKSampleSortIdentifierStartDate"
-public let HKPredicateKeyPathStartDate: String = "HKPredicateKeyPathStartDate"
-public let HKPredicateKeyPathEndDate: String = "HKPredicateKeyPathEndDate"
-public let HKPredicateKeyPathUUID: String = "HKPredicateKeyPathUUID"
 public let HKPredicateKeyPathMetadata: String = "HKPredicateKeyPathMetadata"
 public let HKPredicateKeyPathSum: String = "HKPredicateKeyPathSum"
 public let HKWorkoutSortIdentifierDuration: String = "HKWorkoutSortIdentifierDuration"
@@ -1643,7 +1425,6 @@ public let HKAnchoredObjectQueryNoAnchor: Int32 = 0
 public let HKSourceRevisionAnyVersion: String = "HKSourceRevisionAnyVersion"
 // let HKSourceRevisionAnyOperatingSystem: OperatingSystemVersion
 public let HKSourceRevisionAnyProductType: String = "HKSourceRevisionAnyProductType"
-public let HKErrorDomain: String = "HKErrorDomain"
 public let HKDataTypeIdentifierStateOfMind: String = "HKDataTypeIdentifierStateOfMind"
 public let HKMetadataKeyAppleFitnessPlusCatalogIdentifier: String = "HKMetadataKeyAppleFitnessPlusCatalogIdentifier"
 public let HKMetadataKeyMaximumLightIntensity: String = "HKMetadataKeyMaximumLightIntensity"

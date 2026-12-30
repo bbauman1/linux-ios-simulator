@@ -13,12 +13,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension CTFont {
-}
-extension CTFontTableOptions {
-}
-extension CTFontOptions {
-}
 open class CTFontCollection: NSObject, @unchecked Sendable {
 }
 open class CTMutableFontCollection: NSObject, @unchecked Sendable {
@@ -36,8 +30,6 @@ public enum CTFontFormat: UInt32, Sendable {
   case trueType
   case postScript
   case bitmap
-}
-extension CTFontSymbolicTraits {
 }
 public struct CTFontStylisticClass: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32
@@ -87,16 +79,6 @@ public enum CTCharacterCollection: UInt16, Sendable {
   public static var kCTAdobeJapan1CharacterCollection: CTCharacterCollection { .identityMapping }
   public static var kCTAdobeJapan2CharacterCollection: CTCharacterCollection { .identityMapping }
   public static var kCTAdobeKorea1CharacterCollection: CTCharacterCollection { .identityMapping }
-}
-extension CTParagraphStyleSetting {
-}
-extension CTRunStatus {
-}
-extension CTUnderlineStyle {
-}
-extension CTUnderlineStyleModifiers {
-}
-extension CTLineBoundsOptions {
 }
 public struct LtagStringRange: @unchecked Sendable {
   public var length: UInt16 = 0

@@ -17,23 +17,17 @@ open class SpeechAnalyzer: NSObject, @unchecked Sendable {
   open var modules: [any SpeechModule] = []
   open var volatileRange: CMTimeRange? = nil
   private var _context: AnalysisContext?; open var context: AnalysisContext { get { if let it = _context { return it }; let it: AnalysisContext = AnalysisContext(); _context = it; return it } set { _context = newValue } }
-  public convenience init(modules: [any SpeechModule], options: SpeechAnalyzer.Options? = nil) { self.init(); self.modules = modules }
   public convenience init<InputSequence>(inputSequence: InputSequence, modules: [any SpeechModule], options: SpeechAnalyzer.Options? = nil, analysisContext: AnalysisContext, volatileRangeChangedHandler: ((CMTimeRange, Bool, Bool) -> Void)? = nil) { self.init(); self.modules = modules }
   public convenience init(inputAudioFile: AVAudioFile, modules: [any SpeechModule], options: SpeechAnalyzer.Options? = nil, analysisContext: AnalysisContext, finishAfterFile: Bool, volatileRangeChangedHandler: ((CMTimeRange, Bool, Bool) -> Void)? = nil) async throws { self.init(); self.modules = modules }
   open func setModules(_ a: [any SpeechModule]) async throws { throw _unavailable() }
   open func analyzeSequence<InputSequence>(_ a: InputSequence) async throws -> CMTime? { throw _unavailable() }
   open func analyzeSequence(from: AVAudioFile) async throws -> CMTime? { throw _unavailable() }
-  open func start<InputSequence>(inputSequence: InputSequence) async throws { throw _unavailable() }
   open func start(inputAudioFile: AVAudioFile, finishAfterFile: Bool) async throws { throw _unavailable() }
   open func cancelAnalysis(before: CMTime) { _idle() }
   open func finalize(through: CMTime? = nil) async throws { throw _unavailable() }
-  open func cancelAndFinishNow() async { _idle() }
-  open func finalizeAndFinishThroughEndOfInput() async throws { throw _unavailable() }
   open func finalizeAndFinish(through: CMTime) async throws { throw _unavailable() }
   open func finish(after: CMTime) async throws { throw _unavailable() }
-  public static func bestAvailableAudioFormat(compatibleWith: [any SpeechModule]) async -> AVAudioFormat? { _idle(); return nil }
   public static func bestAvailableAudioFormat(compatibleWith: [any SpeechModule], considering: AVAudioFormat? = nil) async -> AVAudioFormat? { _idle(); return nil }
-  open func prepareToAnalyze(in a: AVAudioFormat? = nil) async throws { throw _unavailable() }
   open func prepareToAnalyze(in a: AVAudioFormat? = nil, withProgressReadyHandler: ((Progress) -> Void)? = nil) async throws { throw _unavailable() }
   open func setVolatileRangeChangedHandler(_ a: ((CMTimeRange, Bool, Bool) -> Void)?) { _idle() }
   open func setContext(_ a: AnalysisContext) async throws { throw _unavailable() }
@@ -42,7 +36,6 @@ extension SpeechAnalyzer { public struct Options: @unchecked Sendable {
   public var ignoresResourceLimits: Bool = false
   public var modelRetention: SpeechAnalyzer.Options.ModelRetention = .lingering
   private var _priority: TaskPriority?; public var priority: TaskPriority { get { _priority ?? _missing() } set { _priority = newValue } }
-  public init(priority: TaskPriority, modelRetention: SpeechAnalyzer.Options.ModelRetention) { self.priority = priority; self.modelRetention = modelRetention }
   public init(priority: TaskPriority, modelRetention: SpeechAnalyzer.Options.ModelRetention, ignoresResourceLimits: Bool) { self.priority = priority; self.modelRetention = modelRetention; self.ignoresResourceLimits = ignoresResourceLimits }
   init() {}
 } }
@@ -54,25 +47,12 @@ extension SpeechAnalyzer.Options { public enum ModelRetention: Sendable {
 extension AssetInventory {
   public static var reservedLocales: [Locale] { [] }
   public static var maximumReservedLocales: Int { 0 }
-  public static func assetInstallationRequest(supporting: [any SpeechModule]) async throws -> AssetInstallationRequest? { throw _unavailable() }
   public static func reserve(locale: Locale) async throws -> Bool { throw _unavailable() }
   public static func release(reservedLocale: Locale) async -> Bool { _idle(); return false }
-  public static func status(forModules: [any SpeechModule]) async -> AssetInventory.Status { _idle(); return .unsupported }
-}
-extension SpeechTranscriber {
-  public static var isAvailable: Bool { false }
-  public static var installedLocales: [Locale] { [] }
-  public static var supportedLocales: [Locale] { [] }
-  public var results: some Sendable & AsyncSequence<SpeechTranscriber.Result, any Error> { AsyncThrowingStream<SpeechTranscriber.Result, any Error> { $0.finish() } }
-  public convenience init(locale: Locale, preset: SpeechTranscriber.Preset) { self.init() }
-  public convenience init(locale: Locale, transcriptionOptions: Set<SpeechTranscriber.TranscriptionOption>, reportingOptions: Set<SpeechTranscriber.ReportingOption>, attributeOptions: Set<SpeechTranscriber.ResultAttributeOption>) { self.init() }
-  public static func supportedLocale(equivalentTo: Locale) async -> Locale? { _idle(); return nil }
 }
 extension SpeechTranscriber.Preset {
-  public static var transcription: SpeechTranscriber.Preset { var it = Preset(); it._which = "transcription"; return it }
   public static var transcriptionWithAlternatives: SpeechTranscriber.Preset { var it = Preset(); it._which = "transcriptionWithAlternatives"; return it }
   public static var timeIndexedTranscriptionWithAlternatives: SpeechTranscriber.Preset { var it = Preset(); it._which = "timeIndexedTranscriptionWithAlternatives"; return it }
-  public static var progressiveTranscription: SpeechTranscriber.Preset { var it = Preset(); it._which = "progressiveTranscription"; return it }
   public static var timeIndexedProgressiveTranscription: SpeechTranscriber.Preset { var it = Preset(); it._which = "timeIndexedProgressiveTranscription"; return it }
   public init(transcriptionOptions: Set<SpeechTranscriber.TranscriptionOption>, reportingOptions: Set<SpeechTranscriber.ReportingOption>, attributeOptions: Set<SpeechTranscriber.ResultAttributeOption>) { self.transcriptionOptions = transcriptionOptions; self.reportingOptions = reportingOptions; self.attributeOptions = attributeOptions }
 }
@@ -159,7 +139,6 @@ extension LocaleDependentSpeechModule {
 }
 extension AnalyzerInput {
   public init(buffer: AVAudioPCMBuffer) { self.buffer = buffer }
-  public init(buffer: AVAudioPCMBuffer, bufferStartTime: CMTime? = nil) { self.buffer = buffer; self.bufferStartTime = bufferStartTime }
 }
 public protocol SpeechModuleResult {
   var range: CMTimeRange { get }
@@ -293,44 +272,17 @@ public protocol TemplateInsertable {
 extension TemplateInsertable {
   public func insert(generator: SFCustomLanguageModelData.TemplatePhraseCountGenerator) {  }
 }
-extension AssetInstallationRequest {
-  public func downloadAndInstall() async throws { throw _unavailable() }
-}
 public enum SpeechModels: Sendable {
   public static func endRetention() async { _idle() }
 }
-extension SFSpeechRecognizer {
-  public convenience init?(locale: Locale) { self.init(); self.locale = locale }
-  public static func requestAuthorization(_ a: @escaping (SFSpeechRecognizerAuthorizationStatus) -> Void) { _idle(); return a(.notDetermined) }
-  public static func authorizationStatus() -> SFSpeechRecognizerAuthorizationStatus { _idle(); return .notDetermined }
-  @discardableResult public func recognitionTask(with: SFSpeechRecognitionRequest, resultHandler: @escaping (SFSpeechRecognitionResult?, (any Error)?) -> Void) -> SFSpeechRecognitionTask { _idle(); return resultHandler(nil, _unavailable()); return SFSpeechRecognitionTask() }
-  public func recognitionTask(with: SFSpeechRecognitionRequest, delegate: any SFSpeechRecognitionTaskDelegate) -> SFSpeechRecognitionTask { _idle(); return SFSpeechRecognitionTask() }
-  public static func supportedLocales() -> Set<Locale> { _idle(); return [] }
-}
-extension SFSpeechRecognizerDelegate {
-  public func speechRecognizer(_ a: SFSpeechRecognizer, availabilityDidChange: Bool) {  }
-}
 extension SFSpeechRecognitionTaskDelegate {
-  public func speechRecognitionDidDetectSpeech(_ a: SFSpeechRecognitionTask) {  }
-  public func speechRecognitionTaskFinishedReadingAudio(_ a: SFSpeechRecognitionTask) {  }
-  public func speechRecognitionTask(_ a: SFSpeechRecognitionTask, didHypothesizeTranscription: SFTranscription) {  }
-  public func speechRecognitionTask(_ a: SFSpeechRecognitionTask, didFinishRecognition: SFSpeechRecognitionResult) {  }
-  public func speechRecognitionTask(_ a: SFSpeechRecognitionTask, didFinishSuccessfully: Bool) {  }
   public func speechRecognitionTask(_ a: SFSpeechRecognitionTask, didProcessAudioDuration: TimeInterval) {  }
-  public func speechRecognitionTaskWasCancelled(_ a: SFSpeechRecognitionTask) {  }
 }
 extension SFSpeechURLRecognitionRequest {
-  public convenience init(url: URL) { self.init(); self.url = url }
   public convenience init(URL: URL) { self.init() }
 }
 extension SFSpeechAudioBufferRecognitionRequest {
-  public func append(_ a: AVAudioPCMBuffer) { _idle() }
   public func appendAudioSampleBuffer(_ a: CMSampleBuffer) { _idle() }
-  public func endAudio() { _idle() }
-}
-extension SFSpeechRecognitionTask {
-  public func cancel() { _idle() }
-  public func finish() { _idle() }
 }
 open class SFSpeechRecognitionMetadata: NSObject, @unchecked Sendable {
   open var averagePauseDuration: TimeInterval = 0

@@ -11,12 +11,7 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension CHHapticEngine {
-  public func playPattern(from: Data) throws { throw _unavailable() }
-}
 extension CHHapticDeviceCapability {
-  public var supportsAudio: Bool { false }
-  public var supportsHaptics: Bool { false }
   public func attributes(forDynamicParameter: CHHapticDynamicParameter.ID) throws -> any CHHapticParameterAttributes { throw _unavailable() }
   public func attributes(forEventParameter: CHHapticEvent.ParameterID, eventType: CHHapticEvent.EventType) throws -> any CHHapticParameterAttributes { throw _unavailable() }
 }
@@ -53,37 +48,15 @@ extension CHHapticPattern { public struct Key: RawRepresentable, Hashable, @unch
   public static let version = Key(rawValue: "version")
 } }
 extension CHHapticPatternPlayer {
-  public func start(atTime: TimeInterval) throws { throw _unavailable() }
-  public func stop(atTime: TimeInterval) throws { throw _unavailable() }
-  public func cancel() throws { throw _unavailable() }
   public func sendParameters(_ a: [CHHapticDynamicParameter], atTime: TimeInterval) throws { throw _unavailable() }
   public func scheduleParameterCurve(_ a: CHHapticParameterCurve, atTime: TimeInterval) throws { throw _unavailable() }
-  public var isMuted: Bool { false }
 }
 extension CHHapticAdvancedPatternPlayer {
-  public var loopEnabled: Bool { false }
   public var loopEnd: TimeInterval { 0 }
-  public var playbackRate: Float { 0 }
   public func pause(atTime: TimeInterval) throws { throw _unavailable() }
   public func resume(atTime: TimeInterval) throws { throw _unavailable() }
   public func seek(toOffset: TimeInterval) throws { throw _unavailable() }
   public var isMuted: Bool { false }
-}
-extension CHHapticEvent {
-}
-extension CHHapticEvent.EventType {
-}
-extension CHHapticEvent.ParameterID {
-}
-extension CHHapticEventParameter {
-}
-extension CHHapticDynamicParameter {
-}
-extension CHHapticDynamicParameter.ID {
-}
-extension CHHapticParameterCurve {
-}
-extension CHHapticParameterCurve.ControlPoint {
 }
 extension CHHapticError {
   public static var engineStartTimeout: CHHapticError.Code { .engineStartTimeout }

@@ -446,8 +446,6 @@ public enum CVSenselArrayPattern: Sendable {
   case bayerGRBG
   case bayerRGGB
 }
-extension CVTime {
-}
 public struct CVTimeStamp: @unchecked Sendable {
   public var flags: UInt64 = 0
   public var hostTime: UInt64 = 0
@@ -494,8 +492,6 @@ public struct CVSMPTETimeFlags: OptionSet, @unchecked Sendable {
   public init(rawValue: UInt32) { self.rawValue = rawValue }
   public static let running = CVSMPTETimeFlags(rawValue: 1 << 0)
   public static let valid = CVSMPTETimeFlags(rawValue: 1 << 1)
-}
-extension CVTimeFlags {
 }
 public struct CVTimeStampFlags: OptionSet, @unchecked Sendable {
   public let rawValue: UInt64

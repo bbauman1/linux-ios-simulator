@@ -11,18 +11,8 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension AudioBuffer {
-}
-extension AudioBufferList {
-}
-extension AudioChannelDescription {
-}
-extension AudioChannelFlags {
-}
 extension AudioChannelLayout {
   public static func allocate(maximumDescriptions: Int) -> AudioChannelLayout.UnsafeMutablePointer { _idle(); return AudioChannelLayout.UnsafeMutablePointer() }
-}
-extension AudioChannelBitmap {
 }
 extension AudioChannelLayout { public struct UnsafeMutablePointer: @unchecked Sendable {
   public var count: Int = 0
@@ -32,28 +22,6 @@ extension AudioChannelLayout { public struct UnsafePointer: @unchecked Sendable 
   public var count: Int = 0
   init() {}
 } }
-extension AudioClassDescription {
-}
-extension AudioTimeStamp {
-}
-extension AudioTimeStampFlags {
-}
-extension SMPTETime {
-}
-extension SMPTETimeFlags {
-}
-extension AudioValueRange {
-}
-extension AudioValueTranslation {
-}
-extension AudioStreamBasicDescription {
-}
-extension AudioStreamPacketDescription {
-}
-extension AudioFormatListItem {
-}
-extension AudioStreamPacketDependencyDescription {
-}
 // let kAudioChannelLabel_Ambisonic_W: AudioChannelLabel
 // let kAudioChannelLabel_Ambisonic_X: AudioChannelLabel
 // let kAudioChannelLabel_Ambisonic_Y: AudioChannelLabel

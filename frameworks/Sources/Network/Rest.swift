@@ -12,19 +12,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension NWEndpoint.Port {
-}
-extension IPAddress {
-  public var rawValue: Data { Data() }
-  public var interface: NWInterface? { nil }
-  public var isLinkLocal: Bool { false }
-  public var isLoopback: Bool { false }
-  public var isMulticast: Bool { false }
-}
-extension IPv4Address {
-}
-extension IPv6Address {
-}
 extension IPv6Address { public enum Scope: Sendable {
   case nodeLocal
   case linkLocal
@@ -51,17 +38,11 @@ extension NWParameters.PrivacyContext { public enum ResolverConfiguration: Senda
   case https(URL, serverAddresses: [NWEndpoint])
   case tls(NWEndpoint, serverAddresses: [NWEndpoint])
 } }
-extension ProxyConfiguration {
-}
-extension ProxyConfiguration.RelayHop {
-}
 extension NWParameters { public enum Attribution: Sendable {
   case developer
   case user
 } }
 extension NWConnection {
-  public func send<Content>(content: Content? = nil, contentContext: NWConnection.ContentContext, isComplete: Bool, completion: NWConnection.SendCompletion) { _idle() }
-  public func receiveMessage(completion: @escaping (Data?, NWConnection.ContentContext?, Bool, NWError?) -> Void) { _idle(); return completion(nil, nil, false, nil) }
   public func requestEstablishmentReport(queue: DispatchQueue, completion: @escaping (NWConnection.EstablishmentReport?) -> Void) { _idle(); return completion(nil) }
   public func startDataTransferReport() -> NWConnection.PendingDataTransferReport { _idle(); return NWConnection.PendingDataTransferReport() }
   public func receiveDiscontiguous(minimumIncompleteLength: Int, maximumLength: Int, completion: @escaping (DispatchData?, NWConnection.ContentContext?, Bool, NWError?) -> Void) { _idle(); return completion(nil, nil, false, nil) }
@@ -132,11 +113,6 @@ extension NWConnection.DataTransferReport { public struct PathReport: @unchecked
   public var radioType: NWInterface.RadioType? = nil
   init() {}
 } }
-extension NWListener {
-}
-extension NWListener.Service {
-  public init(name: String? = nil, type: String, domain: String? = nil, txtRecord: NWTXTRecord) { self.name = name; self.type = type; self.domain = domain }
-}
 extension NWListener { public enum ServiceRegistrationChange: Sendable {
   case add(NWEndpoint)
   case remove(NWEndpoint)
@@ -282,15 +258,11 @@ extension NWEthernetChannel { public struct EthernetAddress: @unchecked Sendable
   public init?(_ a: String) {  }
   init() {}
 } }
-extension NWProtocolTCP {
-}
 extension NWProtocolTCP { open class Metadata: NSObject, @unchecked Sendable {
   open var availableSendBuffer: UInt32 = 0
   open var availableReceiveBuffer: UInt32 = 0
   open func setMaximumPacingRateBytesPerSecond(_ a: UInt64?) { _idle() }
 } }
-extension NWProtocolTLS {
-}
 open class NWProtocolQUIC: NSObject, @unchecked Sendable {
 }
 extension NWProtocolQUIC { open class Options: NSObject, @unchecked Sendable {
@@ -336,12 +308,8 @@ extension NWProtocolQUIC.Metadata { public enum KeepAliveBehavior: Sendable {
   case off
   case seconds(Int)
 } }
-extension NWProtocolUDP {
-}
 extension NWProtocolUDP { open class Metadata: NSObject, @unchecked Sendable {
 } }
-extension NWProtocolIP {
-}
 extension NWProtocolIP { open class Metadata: NSObject, @unchecked Sendable {
   open var ecn: NWProtocolIP.ECN = .nonECT
   open var serviceClass: NWParameters.ServiceClass = .bestEffort
@@ -483,16 +451,12 @@ public enum nw_parameters_attribution_t: UInt8, Sendable {
   case developer
   case user
 }
-extension NWPath {
-}
 extension NWPath { public enum LinkQuality: Sendable {
   case good
   case minimal
   case moderate
   case unknown
 } }
-extension NWPathMonitor {
-}
 extension NWPathMonitor { public struct Iterator: @unchecked Sendable {
   init() {}
 } }

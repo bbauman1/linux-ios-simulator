@@ -21,16 +21,8 @@ extension NSManagedObjectModel {
   public convenience init?(contentsOfURL: URL) { self.init() }
   public static func mergedModel(from: [Bundle]? = nil, forStoreMetadata: [String : Any]) -> NSManagedObjectModel? { _idle(); return nil }
 }
-extension NSFetchIndexDescription {
-}
-extension NSFetchIndexElementDescription {
-}
-extension NSEntityDescription {
-}
 extension NSPropertyDescription {
   public func setValidationPredicates(_ a: [NSPredicate]?, withValidationWarnings: [String]? = nil) { _idle() }
-}
-extension NSAttributeDescription.AttributeType {
 }
 extension NSManagedObjectContext {
   public func shouldHandleInaccessibleFault(_ a: NSManagedObject, for b: NSManagedObjectID, triggeredByProperty: NSPropertyDescription? = nil) -> Bool { _idle(); return false }
@@ -41,8 +33,6 @@ extension NSManagedObjectContext {
   public func lock() { _idle() }
   public func tryLock() -> Bool { _idle(); return false }
   public func unlock() { _idle() }
-}
-extension NSManagedObjectContext.ConcurrencyType {
 }
 extension NSManagedObjectContext { public struct DidMergeChangesAsyncMessage: @unchecked Sendable {
   public var deletedIDs: Set<NSManagedObjectID> = []
@@ -109,10 +99,6 @@ extension NSManagedObject {
   public func observationInfo() -> UnsafeMutableRawPointer? { _idle(); return nil }
   public func setObservationInfo(_ a: UnsafeMutableRawPointer?) { _idle() }
 }
-extension NSSnapshotEventType {
-}
-extension NSManagedObjectID {
-}
 extension NSPersistentStoreCoordinator {
   public static var registeredStoreTypes: [String : NSValue] { [:] }
   public static func registerStoreClass(_ a: AnyClass?, type: NSPersistentStore.StoreType) { _idle() }
@@ -123,8 +109,6 @@ extension NSPersistentStoreCoordinator {
   public static func setMetadata(_ a: [String : Any]?, forPersistentStoreOfType: String, at: URL, options: [AnyHashable : Any]? = nil) throws { throw _unavailable() }
   public func finishDeferredLightweightMigrationTask() throws { throw _unavailable() }
   public func finishDeferredLightweightMigration() throws { throw _unavailable() }
-  @discardableResult public func perform<T>(_ a: @escaping () throws -> T) async rethrows -> T { _missing("perform") }
-  public func performAndWait(_ a: @escaping () -> Void) { _idle(); return a() }
   public func execute(_ a: NSPersistentStoreRequest, with: NSManagedObjectContext) throws -> Any { throw _unavailable() }
   public func currentPersistentHistoryToken(fromStores: [Any]? = nil) -> NSPersistentHistoryToken? { _idle(); return nil }
   public static func elementsDerived(fromExternalRecordAt: URL) -> [AnyHashable : Any] { _idle(); return [:] }
@@ -190,8 +174,6 @@ extension NSPersistentStore {
   public func willRemove(from: NSPersistentStoreCoordinator? = nil) { _idle() }
   public static func migrationManagerClass() -> AnyClass { _missing("migrationManagerClass") }
 }
-extension NSPersistentStore.StoreType {
-}
 extension NSPersistentStoreDescription {
   public convenience init(URL: URL) { self.init() }
 }
@@ -244,23 +226,11 @@ open class NSIncrementalStoreNode: NSObject, @unchecked Sendable {
 open class NSCompositeAttributeDescription: NSObject, @unchecked Sendable {
   open var elements: [NSAttributeDescription] = []
 }
-extension NSFetchRequest {
-}
-extension NSFetchRequestResultType {
-}
 open class NSFetchRequestExpression: NSObject, @unchecked Sendable {
   open var isCountOnlyRequest: Bool = false
 }
 extension NSFetchedResultsController {
   public func sectionIndexTitle(forSectionName: String) -> String? { _idle(); return nil }
-}
-extension NSFetchedResultsControllerDelegate {
-}
-extension NSFetchedResultsSectionInfo {
-  public var numberOfObjects: Int { 0 }
-  public var objects: [Any]? { nil }
-  public var name: String { "" }
-  public var indexTitle: String? { nil }
 }
 extension NSPersistentCloudKitContainer {
   public static var eventChangedNotification: NSNotification.Name { Notification.Name("eventChangedNotification") }
@@ -268,7 +238,6 @@ extension NSPersistentCloudKitContainer {
   public func canUpdateRecord(forManagedObjectWith: NSManagedObjectID) -> Bool { _idle(); return false }
   public func canDeleteRecord(forManagedObjectWith: NSManagedObjectID) -> Bool { _idle(); return false }
   public func canModifyManagedObjects(in a: NSPersistentStore) -> Bool { _idle(); return false }
-  public func initializeCloudKitSchema(options: NSPersistentCloudKitContainerSchemaInitializationOptions = []) throws { throw _unavailable() }
 }
 public struct NSPersistentCloudKitContainerSchemaInitializationOptions: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
@@ -307,8 +276,6 @@ extension NSPersistentCloudKitContainer { public struct EventChangedMessage: @un
   private var _event: NSPersistentCloudKitContainer.Event?; public var event: NSPersistentCloudKitContainer.Event { get { _event ?? NSPersistentCloudKitContainer.Event() } set { _event = newValue } }
   init() {}
 } }
-extension NSPersistentCloudKitContainerOptions {
-}
 open class NSPersistentHistoryToken: NSObject, @unchecked Sendable {
 }
 open class NSPersistentHistoryChangeRequest: NSObject, @unchecked Sendable {
@@ -361,10 +328,6 @@ public enum NSPersistentHistoryChangeType: Int, Sendable {
   case insert
   case update
 }
-extension NSConstraintConflict {
-}
-extension NSMergeConflict {
-}
 extension NSMergePolicy {
   public func resolve(mergeConflicts: [Any]) throws { throw _unavailable() }
   public func resolve(constraintConflicts: [NSConstraintConflict]) throws { throw _unavailable() }
@@ -372,12 +335,6 @@ extension NSMergePolicy {
 }
 open class NSQueryGenerationToken: NSObject, @unchecked Sendable {
   public static let current: NSQueryGenerationToken = NSQueryGenerationToken()
-}
-extension NSBatchInsertRequest {
-}
-extension NSBatchUpdateRequest {
-}
-extension NSBatchDeleteRequest {
 }
 open class NSStagedMigrationManager: NSObject, @unchecked Sendable {
   open var container: NSPersistentContainer? = nil

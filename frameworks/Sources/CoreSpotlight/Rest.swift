@@ -13,7 +13,6 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension CSSearchableItem {
-  public convenience init(uniqueIdentifier: String? = nil, domainIdentifier: String? = nil, attributeSet: CSSearchableItemAttributeSet) { self.init(); self.domainIdentifier = domainIdentifier; self.attributeSet = attributeSet }
   public convenience init(appEntity: some IndexedEntity) async { self.init() }
   public convenience init<Entity>(appEntity: Entity, priority: Int) { self.init() }
   public func compare(byRank: CSSearchableItem) -> ComparisonResult { _missing("compare") }
@@ -27,51 +26,23 @@ extension CSSearchableItem { public struct UpdateListenerOptions: OptionSet, @un
   public static let priority = UpdateListenerOptions(rawValue: 1 << 1)
 } }
 extension CSSearchableItemAttributeSet {
-  public convenience init(contentType: UTType) { self.init() }
-  public convenience init(itemContentType: String) { self.init() }
-  public func setValue(_ a: (any NSSecureCoding)?, forCustomKey: CSCustomAttributeKey) { _idle() }
-  public func value(forCustomKey: CSCustomAttributeKey) -> (any NSSecureCoding)? { _idle(); return nil }
   public func associateAppEntity<Entity>(_ a: Entity, priority: Int) { _idle() }
-}
-extension CSCustomAttributeKey {
-  public convenience init?(keyName: String) { self.init(); self.keyName = keyName }
-  public convenience init?(keyName: String, searchable: Bool, searchableByDefault: Bool, unique: Bool, multiValued: Bool) { self.init(); self.keyName = keyName }
 }
 open class CSLocalizedString: NSObject, @unchecked Sendable {
   public convenience init(localizedStrings: [AnyHashable : Any]) { self.init() }
   open func localizedString() -> String { _idle(); return "" }
 }
-extension CSPerson {
-  public convenience init(displayName: String? = nil, handles: [String], handleIdentifier: String) { self.init(); self.displayName = displayName; self.handles = handles; self.handleIdentifier = handleIdentifier }
-}
 extension CSSearchableIndex {
-  public convenience init(name: String) { self.init() }
-  public convenience init(name: String, protectionClass: FileProtectionType? = nil) { self.init() }
-  public static func `default`() -> Self { _missing("`default`") }
-  public static func isIndexingAvailable() -> Bool { _idle(); return false }
-  public func indexSearchableItems(_ a: [CSSearchableItem], completionHandler: (((any Error)?) -> Void)? = nil) { _idle(); return completionHandler?(_unavailable()) }
-  public func deleteAllSearchableItems(completionHandler: (((any Error)?) -> Void)? = nil) { _idle(); return completionHandler?(_unavailable()) }
-  public func deleteSearchableItems(withDomainIdentifiers: [String], completionHandler: (((any Error)?) -> Void)? = nil) { _idle(); return completionHandler?(_unavailable()) }
-  public func deleteSearchableItems(withIdentifiers: [String], completionHandler: (((any Error)?) -> Void)? = nil) { _idle(); return completionHandler?(_unavailable()) }
   public func indexAppEntities(_ a: [some IndexedEntity], priority: Int) async throws { throw _unavailable() }
   public func deleteAppEntities<Entity>(ofType: Entity.Type) async throws { throw _unavailable() }
-  public func beginBatch() { _idle() }
-  public func endBatch(withClientState: Data, completionHandler: (((any Error)?) -> Void)? = nil) { _idle(); return completionHandler?(_unavailable()) }
   public func endIndexBatch(expectedClientState: Data? = nil, newClientState: Data, completionHandler: (((any Error)?) -> Void)? = nil) { _idle(); return completionHandler?(_unavailable()) }
-  public func fetchLastClientState(completionHandler: @escaping (Data?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public func fetchData(forBundleIdentifier: String, itemIdentifier: String, contentType: UTType, completionHandler: @escaping (Data?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func indexSearchableItems(_ a: [CSSearchableItem]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in indexSearchableItems(a, completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
-  public func deleteAllSearchableItems() async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in deleteAllSearchableItems(completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
-  public func deleteSearchableItems(withDomainIdentifiers: [String]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in deleteSearchableItems(withDomainIdentifiers: withDomainIdentifiers, completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
-  public func deleteSearchableItems(withIdentifiers: [String]) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in deleteSearchableItems(withIdentifiers: withIdentifiers, completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
   public func endBatch(withClientState: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endBatch(withClientState: withClientState, completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
   public func endIndexBatch(expectedClientState: Data? = nil, newClientState: Data) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in endIndexBatch(expectedClientState: expectedClientState, newClientState: newClientState, completionHandler: { error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: ()) } }) } }
   public func fetchLastClientState() async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in fetchLastClientState(completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   public func fetchData(forBundleIdentifier: String, itemIdentifier: String, contentType: UTType) async throws -> Data { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Data, any Error>) in fetchData(forBundleIdentifier: forBundleIdentifier, itemIdentifier: itemIdentifier, contentType: contentType, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
 }
 extension CSSearchableIndexDelegate {
-  public func searchableIndex(_ a: CSSearchableIndex, reindexAllSearchableItemsWithAcknowledgementHandler: @escaping () -> Void) { reindexAllSearchableItemsWithAcknowledgementHandler() }
-  public func searchableIndex(_ a: CSSearchableIndex, reindexSearchableItemsWithIdentifiers: [String], acknowledgementHandler: @escaping () -> Void) { acknowledgementHandler() }
   public func searchableItemsDidUpdate(_ a: [CSSearchableItem]) {  }
   public func searchableItems(forIdentifiers: [String], searchableItemsHandler: @escaping ([CSSearchableItem]) -> Void) { searchableItemsHandler([]) }
   public func searchableItems(forIdentifiers: [String], protectionClass: FileProtectionType, searchableItemsHandler: @escaping ([CSSearchableItem]) -> Void) { searchableItemsHandler([]) }
@@ -611,10 +582,7 @@ open class CSUserQueryContext: NSObject, @unchecked Sendable {
   public convenience init(currentSuggestion: CSSuggestion? = nil) { self.init() }
 }
 extension CSSearchQuery {
-  public convenience init(queryString: String, attributes: [String]? = nil) { self.init() }
   public convenience init(queryString: String, queryContext: CSSearchQueryContext? = nil) { self.init() }
-  public func start() { _idle() }
-  public func cancel() { _idle() }
 }
 extension CSSearchQuery { public struct Results: @unchecked Sendable {
   init() {}
@@ -650,8 +618,6 @@ extension CSSuggestion { public enum SuggestionKind: Int, Sendable {
 } }
 extension CSIndexError {
   public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
-  public static var errorDomain: String { "CSIndexErrorDomain" }
-  public var errorCode: Int { Int(code.rawValue) }
   public var errorUserInfo: [String: Any] { userInfo }
   public static var indexUnavailableError: CSIndexError.Code { .indexUnavailableError }
   public static var indexingUnsupported: CSIndexError.Code { .indexingUnsupported }
@@ -683,10 +649,6 @@ public struct SearchableItem: @unchecked Sendable {
   private var _item: CSSearchableItem?; public var item: CSSearchableItem { get { _item ?? CSSearchableItem() } set { _item = newValue } }
   init() {}
 }
-public let CSSearchableItemActionType: String = "CSSearchableItemActionType"
-public let CSSearchableItemActivityIdentifier: String = "CSSearchableItemActivityIdentifier"
-public let CSQueryContinuationActionType: String = "CSQueryContinuationActionType"
-public let CSSearchQueryString: String = "CSSearchQueryString"
 public let CSMailboxInbox: String = "CSMailboxInbox"
 public let CSMailboxDrafts: String = "CSMailboxDrafts"
 public let CSMailboxSent: String = "CSMailboxSent"
@@ -694,6 +656,5 @@ public let CSMailboxJunk: String = "CSMailboxJunk"
 public let CSMailboxTrash: String = "CSMailboxTrash"
 public let CSMailboxArchive: String = "CSMailboxArchive"
 public let CSActionIdentifier: String = "CSActionIdentifier"
-public let CSIndexErrorDomain: String = "CSIndexErrorDomain"
 public let CSSearchQueryErrorDomain: String = "CSSearchQueryErrorDomain"
 public let CoreSpotlightAPIVersion: Int32 = 0

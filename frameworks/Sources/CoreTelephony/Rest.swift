@@ -11,8 +11,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension CTTelephonyNetworkInfoDelegate {
-}
 extension CTTelephonyNetworkInfo { public struct RadioAccessTechnologyDidChangeMessage: @unchecked Sendable {
   public var serviceIdentifier: String = ""
   init() {}

@@ -12,8 +12,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension SecAccessControlCreateFlags {
-}
 public enum SecExternalFormat: UInt32, Sendable {
   case formatUnknown
   case formatOpenSSL
@@ -128,8 +126,6 @@ public struct SecCodeStatus: RawRepresentable, Hashable, @unchecked Sendable {
   public static let platform = SecCodeStatus(rawValue: 4)
 }
 open class SecTask: NSObject, @unchecked Sendable {
-}
-extension SecKeyAlgorithm {
 }
 public struct SecKeyKeyExchangeParameter: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: CFString
@@ -394,8 +390,6 @@ public struct SecCEPolicyConstraints: @unchecked Sendable {
   public init() {  }
   public init(present: Bool, critical: Bool, requireExplicitPolicyPresent: Bool, requireExplicitPolicy: UInt32, inhibitPolicyMappingPresent: Bool, inhibitPolicyMapping: UInt32) { self.present = present; self.critical = critical; self.requireExplicitPolicyPresent = requireExplicitPolicyPresent; self.requireExplicitPolicy = requireExplicitPolicy; self.inhibitPolicyMappingPresent = inhibitPolicyMappingPresent; self.inhibitPolicyMapping = inhibitPolicyMapping }
 }
-public func SecAddSharedWebCredential(_ a: CFString, _ b: CFString, _ c: CFString?, _ d: @escaping (CFError?) -> Void) { _idle(); return d(nil) }
-public func SecRequestSharedWebCredential(_ a: CFString?, _ b: CFString?, _ c: @escaping (CFArray?, CFError?) -> Void) { _idle(); return c(nil, nil) }
 // let callerSecuritySession: SecuritySessionId
 // let noSecuritySession: SecuritySessionId
 nonisolated(unsafe) public let kSecAttrAccess: CFString = "kSecAttrAccess"

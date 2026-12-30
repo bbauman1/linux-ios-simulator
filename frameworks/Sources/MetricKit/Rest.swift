@@ -437,12 +437,6 @@ public struct MXLaunchTaskID: RawRepresentable, Hashable, @unchecked Sendable {
   public init(rawValue: String) { self.rawValue = rawValue }
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
-extension MXMetricPayload {
-}
-extension MXDiagnosticPayload {
-}
-extension MXMetricManagerSubscriber {
-}
 open class MXCellularConditionMetric: NSObject, @unchecked Sendable {
 }
 open class MXUnitSignalBars: NSObject, @unchecked Sendable {
@@ -511,8 +505,6 @@ open class MXSignpostIntervalData: NSObject, @unchecked Sendable {
   open var cumulativeLogicalWrites: Measurement<UnitInformationStorage>? = nil
   open var cumulativeHitchTimeRatio: Measurement<Unit>? = nil
 }
-extension MXCallStackTree {
-}
 extension MXMetaData {
   public func dictionaryRepresentation() -> [AnyHashable : Any] { _idle(); return [:] }
 }
@@ -526,8 +518,6 @@ open class MXHistogram: NSObject, @unchecked Sendable {
 }
 open class MXHistogramBucket: NSObject, @unchecked Sendable {
   open var bucketCount: Int = 0
-}
-extension MXDiagnostic {
 }
 extension MXMetric {
   public func dictionaryRepresentation() -> [AnyHashable : Any] { _idle(); return [:] }

@@ -333,12 +333,6 @@ public struct VTCompressionSessionOptionFlags: OptionSet, @unchecked Sendable {
   public init(rawValue: UInt32) { self.rawValue = rawValue }
   public static let beginFinalPass = VTCompressionSessionOptionFlags(rawValue: 1 << 0)
 }
-extension VTEncodeInfoFlags {
-}
-extension VTDecodeFrameFlags {
-}
-extension VTDecodeInfoFlags {
-}
 extension VTDecompressionOutputCallbackRecord {
   public init() {  }
 }

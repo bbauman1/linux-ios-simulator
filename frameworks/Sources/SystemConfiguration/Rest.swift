@@ -67,10 +67,6 @@ public enum SCNetworkConnectionPPPStatus: Int32, Sendable {
   case suspended
   case waitingForRedial
 }
-extension SCNetworkReachabilityContext {
-}
-extension SCNetworkReachabilityFlags {
-}
 open class SCPreferences: NSObject, @unchecked Sendable {
 }
 public struct SCPreferencesContext: @unchecked Sendable {
@@ -242,8 +238,6 @@ public let kSCNetworkConnectionSelectionOptionOnDemandHostName: String = "kSCNet
 public let kSCNetworkConnectionSelectionOptionOnDemandRetry: String = "kSCNetworkConnectionSelectionOptionOnDemandRetry"
 public func SCNetworkReachabilityCreateWithAddressPair(_ a: CFAllocator?, _ b: UnsafePointer<sockaddr>?, _ c: UnsafePointer<sockaddr>?) -> SCNetworkReachability? { _idle(); return nil }
 public func SCNetworkReachabilityGetTypeID() -> CFTypeID { _missing("SCNetworkReachabilityGetTypeID") }
-public func SCNetworkReachabilityScheduleWithRunLoop(_ a: SCNetworkReachability, _ b: CFRunLoop, _ c: CFString) -> Bool { _idle(); return false }
-public func SCNetworkReachabilityUnscheduleFromRunLoop(_ a: SCNetworkReachability, _ b: CFRunLoop, _ c: CFString) -> Bool { _idle(); return false }
 public func SCPreferencesCreate(_ a: CFAllocator?, _ b: CFString, _ c: CFString?) -> SCPreferences? { _idle(); return nil }
 public func SCPreferencesGetTypeID() -> CFTypeID { _missing("SCPreferencesGetTypeID") }
 public func SCPreferencesCopyKeyList(_ a: SCPreferences) -> CFArray? { _idle(); return nil }

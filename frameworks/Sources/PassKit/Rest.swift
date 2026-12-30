@@ -28,11 +28,8 @@ extension PKPaymentAuthorizationControllerDelegate {
   public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didSelectShippingMethod: PKShippingMethod, completion: @escaping (PKPaymentAuthorizationStatus, [PKPaymentSummaryItem]) -> Void) { completion(.success, []) }
   public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didRequestMerchantSessionUpdate: @escaping (PKPaymentRequestMerchantSessionUpdate) -> Void) {  }
   public func paymentAuthorizationController(_ a: PKPaymentAuthorizationController, didAuthorizePayment: PKPayment, completion: @escaping (PKPaymentAuthorizationStatus) -> Void) { completion(.success) }
-  public func paymentAuthorizationControllerDidFinish(_ a: PKPaymentAuthorizationController) {  }
 }
 public protocol PKPaymentAuthorizationViewControllerDelegate: NSObjectProtocol {
-}
-extension PKPaymentAuthorizationViewControllerDelegate {
 }
 public enum PKPaymentButtonType: Int, Sendable {
   case plain
@@ -102,15 +99,9 @@ extension PKPaymentRequest {
   public static func paymentCouponCodeInvalidError(localizedDescription: String? = nil) -> any Error { _missing("paymentCouponCodeInvalidError") }
   public static func paymentCouponCodeExpiredError(localizedDescription: String? = nil) -> any Error { _missing("paymentCouponCodeExpiredError") }
 }
-extension PKPaymentNetwork {
-}
 extension PKPaymentRequest { public struct MerchantCategoryCode: @unchecked Sendable {
   init() {}
 } }
-extension PKMerchantCapability {
-}
-extension PKPaymentSummaryItem {
-}
 open class PKRecurringPaymentRequest: NSObject, @unchecked Sendable {
   open var paymentDescription: String = ""
   open var billingAgreement: String? = nil
@@ -148,8 +139,6 @@ open class PKPaymentTokenContext: NSObject, @unchecked Sendable {
   open var externalIdentifier: String = ""
   private var _amount: NSDecimalNumber?; open var amount: NSDecimalNumber { get { _amount ?? _missing() } set { _amount = newValue } }
   public convenience init(merchantIdentifier: String, externalIdentifier: String, merchantName: String, merchantDomain: String? = nil, amount: NSDecimalNumber) { self.init(); self.merchantIdentifier = merchantIdentifier; self.externalIdentifier = externalIdentifier; self.merchantName = merchantName; self.merchantDomain = merchantDomain; self.amount = amount }
-}
-extension PKContactField {
 }
 open class PKDateComponentsRange: NSObject, @unchecked Sendable {
   open var startDateComponents: DateComponents = DateComponents()
@@ -199,8 +188,6 @@ open class PKDisbursementRequest: NSObject, @unchecked Sendable {
 open class PKDisbursementSummaryItem: NSObject, @unchecked Sendable {
 }
 open class PKInstantFundsOutFeeSummaryItem: NSObject, @unchecked Sendable {
-}
-extension PKPaymentAuthorizationResult {
 }
 open class PKPaymentOrderDetails: NSObject, @unchecked Sendable {
   open var authenticationToken: String = ""
@@ -466,8 +453,6 @@ open class PKAddSecureElementPassConfiguration: NSObject, @unchecked Sendable {
 }
 public protocol PKAddSecureElementPassViewControllerDelegate: NSObjectProtocol {
 }
-extension PKAddSecureElementPassViewControllerDelegate {
-}
 extension PKPass {
   public func localizedValue(forFieldKey: String) -> Any? { _idle(); return nil }
 }
@@ -476,8 +461,6 @@ open class PKPassRelevantDate: NSObject, @unchecked Sendable {
   open var interval: DateInterval? = nil
 }
 public protocol PKAddPassesViewControllerDelegate: NSObjectProtocol {
-}
-extension PKAddPassesViewControllerDelegate {
 }
 public struct AsyncShareablePassConfiguration: @unchecked Sendable {
   init() {}
@@ -488,8 +471,6 @@ extension AsyncShareablePassConfiguration { public enum Result: Sendable {
   case success(PKAddShareablePassConfiguration)
 } }
 public protocol PKShareSecureElementPassViewControllerDelegate: NSObjectProtocol {
-}
-extension PKShareSecureElementPassViewControllerDelegate {
 }
 extension PKShareablePassMetadata { open class Preview: NSObject, @unchecked Sendable {
   open var ownerDisplayName: String? = nil
@@ -685,8 +666,6 @@ public enum PKPaymentPassActivationState: UInt, Sendable {
   case deactivated
 }
 public protocol PKAddPaymentPassViewControllerDelegate: NSObjectProtocol {
-}
-extension PKAddPaymentPassViewControllerDelegate {
 }
 open class PKAddPaymentPassRequest: NSObject, @unchecked Sendable {
   open var activationData: Data? = nil
@@ -954,8 +933,6 @@ public struct PayLaterViewDisplayStyle: @unchecked Sendable {
   init() {}
 }
 public protocol PKPayLaterViewDelegate: NSObjectProtocol {
-}
-extension PKPayLaterViewDelegate {
 }
 public enum PKPayLaterAction: Int, Sendable {
   case calculator

@@ -28,7 +28,6 @@ extension CMSampleBuffer {
   public func setDataBuffer(fromAudioBufferList: UnsafePointer<AudioBufferList>, blockBufferMemoryAllocator: CFAllocator? = nil, flags: CMSampleBuffer.Flags) throws { throw _unavailable() }
   public func audioStreamPacketDescriptions() throws -> [AudioStreamPacketDescription] { throw _unavailable() }
   @discardableResult public func withUnsafeAudioStreamPacketDescriptions<R>(_ a: @escaping (UnsafeBufferPointer<AudioStreamPacketDescription>) throws -> R) throws -> R { throw _unavailable() }
-  public func singleSampleBuffers() throws -> CMSampleBuffer.SingleSampleBuffers { throw _unavailable() }
 }
 extension CMSampleBuffer { public enum DataReadiness: Sendable {
   case notReady
@@ -195,8 +194,6 @@ extension CMSampleBuffer { public enum TimingPerSample: Sendable {
   case sequential(startingAt: CMSampleTimingInfo)
   public static func sequential(presentationTimeOfFirstSample: CMTime, uniformDuration: CMTime, decodeTimeOfFirstSample: CMTime) -> CMSampleBuffer.TimingPerSample { _missing("sequential") }
 } }
-extension CMSampleTimingInfo {
-}
 extension CMBlockBufferCustomBlockSource {
   public init(version: UInt32, AllocateBlock: ((UnsafeMutableRawPointer?, Int) -> UnsafeMutableRawPointer?)? = nil, FreeBlock: ((UnsafeMutableRawPointer?, UnsafeMutableRawPointer, Int) -> Void)? = nil, refCon: UnsafeMutableRawPointer? = nil) { self.version = version; self.AllocateBlock = AllocateBlock; self.FreeBlock = FreeBlock; self.refCon = refCon }
 }
@@ -205,7 +202,6 @@ extension CMBlockBuffer {
   public convenience init(referencing: CMBlockBuffer) { self.init() }
   public func append(length: Int, allocator: CFAllocator? = nil, range: Range<Int>? = nil, flags: CMBlockBuffer.Flags) throws { throw _unavailable() }
   public func append(buffer: UnsafeMutableRawBufferPointer, allocator: CFAllocator? = nil, flags: CMBlockBuffer.Flags) throws { throw _unavailable() }
-  public func append<T>(bufferReference: T, flags: CMBlockBuffer.Flags) throws { throw _unavailable() }
   public func assureBlockMemory() throws { throw _unavailable() }
 }
 extension CMBlockBuffer { public struct Error: Swift.Error, @unchecked Sendable {
@@ -220,8 +216,6 @@ extension CMBlockBuffer { public struct Error: Swift.Error, @unchecked Sendable 
   public static var unallocatedBlock: NSError { _missing() }
   init() {}
 } }
-extension CMBlockBuffer.Flags {
-}
 extension CMBlockBuffer { public struct Slice: @unchecked Sendable {
   init() {}
 } }
@@ -300,10 +294,6 @@ extension CMFormatDescription { public struct Error: Swift.Error, @unchecked Sen
   public static var valueNotAvailable: NSError { _missing() }
   init() {}
 } }
-extension CMFormatDescription.MediaType {
-}
-extension CMFormatDescription.MediaSubType {
-}
 extension CMFormatDescription { public struct TimeCode: @unchecked Sendable {
   init() {}
 } }
@@ -588,8 +578,6 @@ extension CMFormatDescription.Extensions.Value.CameraCalibrationDataLensCollecti
 extension CMFormatDescription { public struct ParameterSetCollection: @unchecked Sendable {
   init() {}
 } }
-extension CMVideoDimensions {
-}
 public protocol CMAttachmentBearerProtocol {
   var attachments: CMAttachmentBearerAttachments { get }
   func propagateAttachments<T>(to: T)
@@ -741,14 +729,6 @@ public struct CMTaggedDynamicBuffer: @unchecked Sendable {
 }
 extension CMTaggedDynamicBuffer { public enum Content: Sendable {
 } }
-extension CMTime {
-}
-extension CMTimeFlags {
-}
-extension CMTimeRange {
-}
-extension CMTimeMapping {
-}
 open class CMClock: NSObject, @unchecked Sendable {
   open var time: CMTime = .invalid
   public static var typeID: CFTypeID { _missing() }

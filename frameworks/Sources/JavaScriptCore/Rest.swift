@@ -12,10 +12,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension JSVirtualMachine {
-}
-extension JSContext {
-}
 extension JSValue {
   public func compare(_ a: Double) -> JSRelationCondition { _idle(); return .equal }
   public func compare(_ a: JSValue) -> JSRelationCondition { _idle(); return .equal }
@@ -23,8 +19,6 @@ extension JSValue {
   public func compare(_ a: Int64) -> JSRelationCondition { _idle(); return .equal }
   public func toInt64() -> Int64 { _idle(); return 0 }
   public func toUInt64() -> UInt64 { _idle(); return 0 }
-}
-extension JSManagedValue {
 }
 public struct JSType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt32

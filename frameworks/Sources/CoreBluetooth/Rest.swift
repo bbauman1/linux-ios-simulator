@@ -42,13 +42,11 @@ public enum CBCentralManagerState: Int, Sendable {
 }
 extension CBCentralManagerDelegate {
   public func centralManager(_ a: CBCentralManager, connectionEventDidOccur: CBConnectionEvent, for c: CBPeripheral) {  }
-  public func centralManagerDidUpdateState(_ a: CBCentralManager) {  }
   public func centralManager(_ a: CBCentralManager, didUpdateANCSAuthorizationFor: CBPeripheral) {  }
   public func centralManager(_ a: CBCentralManager, didDisconnectPeripheral: CBPeripheral, timestamp: CFAbsoluteTime, isReconnecting: Bool, error: (any Error)?) {  }
 }
 extension CBPeripheral {
   public func discoverIncludedServices(_ a: [CBUUID]?, for b: CBService) { _idle() }
-  public func readValue(for a: CBDescriptor) { _idle() }
   public func writeValue(_ a: Data, for b: CBDescriptor) { _idle() }
   public func cancelChannelSoundingSession() { _idle() }
   public func startChannelSoundingSession(_ a: CBChannelSoundingSessionConfiguration) { _idle() }
@@ -60,8 +58,6 @@ open class CBL2CAPChannel: NSObject, @unchecked Sendable {
 }
 extension CBPeripheralDelegate {
   public func peripheral(_ a: CBPeripheral, didDiscoverIncludedServicesFor: CBService, error: (any Error)?) {  }
-  public func peripheral(_ a: CBPeripheral, didUpdateValueFor: CBDescriptor, error: (any Error)?) {  }
-  public func peripheral(_ a: CBPeripheral, didWriteValueFor: CBDescriptor, error: (any Error)?) {  }
   public func peripheralDidUpdateRSSI(_ a: CBPeripheral, error: (any Error)?) {  }
   public func peripheral(_ a: CBPeripheral, didOpen: CBL2CAPChannel?, error: (any Error)?) {  }
   public func peripheral(_ a: CBPeripheral, didCompleteChannelSoundingSession: (any Error)?) {  }
@@ -92,10 +88,7 @@ public enum CBPeripheralManagerConnectionLatency: Int, Sendable {
   case high
 }
 extension CBPeripheralManagerDelegate {
-  public func peripheralManagerDidUpdateState(_ a: CBPeripheralManager) {  }
   public func peripheralManager(_ a: CBPeripheralManager, didOpen: CBL2CAPChannel?, error: (any Error)?) {  }
-}
-extension CBAttributePermissions {
 }
 open class CBChannelSoundingProcedureResults: NSObject, @unchecked Sendable {
   open var distance: Double = 0
@@ -107,18 +100,6 @@ open class CBChannelSoundingSessionConfiguration: NSObject, @unchecked Sendable 
 extension CBChannelSoundingSessionConfiguration { public enum Role: Int, Sendable {
   case initiator
 } }
-extension CBMutableService {
-}
-extension CBCharacteristicProperties {
-}
-extension CBMutableCharacteristic {
-}
-extension CBMutableDescriptor {
-}
-extension CBManager {
-}
-extension CBUUID {
-}
 extension CBError {
   public static var unknown: CBError.Code { .unknown }
   public static var invalidParameters: CBError.Code { .invalidParameters }

@@ -12,12 +12,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension CKRecordZone {
-}
-extension CKRecordZone.ID {
-}
-extension CKRecordZone.Capabilities {
-}
 extension CKRecordZone { public enum EncryptionScope: Int, Sendable {
   case perRecord
   case perZone
@@ -29,23 +23,9 @@ extension CKRecord {
 public struct CKRecordKeyValueIterator: @unchecked Sendable {
   init() {}
 }
-extension CKRecordKeyValueSetting {
-  public func allKeys() -> [String] { [] }
-  public func changedKeys() -> [String] { [] }
-}
-extension CKRecord.ID {
-}
-extension CKRecord.Reference {
-}
-extension CKAsset {
-}
 extension CKAsset { public struct ExportedAssetID: @unchecked Sendable {
   init() {}
 } }
-extension CKModifyRecordZonesOperation {
-}
-extension CKModifyRecordsOperation {
-}
 open class CKFetchRecordZonesOperation: NSObject, @unchecked Sendable {
   open var recordZoneIDs: [CKRecordZone.ID]? = nil
   open var fetchRecordZonesCompletionBlock: (([CKRecordZone.ID : CKRecordZone]?, (any Error)?) -> Void)? = nil
@@ -57,18 +37,10 @@ open class CKFetchRecordZonesOperation: NSObject, @unchecked Sendable {
 extension CKFetchRecordsOperation {
   public static func fetchCurrentUserRecordOperation() -> Self { _missing("fetchCurrentUserRecordOperation") }
 }
-extension CKQueryOperation {
-}
 open class CKLocationSortDescriptor: NSObject, @unchecked Sendable {
   private var _relativeLocation: CLLocation?; open var relativeLocation: CLLocation { get { if let it = _relativeLocation { return it }; let it: CLLocation = CLLocation(latitude: 0, longitude: 0); _relativeLocation = it; return it } set { _relativeLocation = newValue } }
   public convenience init(key: String, relativeLocation: CLLocation) { self.init(); self.relativeLocation = relativeLocation }
   public convenience init(key: String? = nil, ascending: Bool, comparator: Comparator) { self.init() }
-}
-extension CKFetchDatabaseChangesOperation {
-}
-extension CKRecordZoneSubscription {
-}
-extension CKFetchRecordZoneChangesOperation {
 }
 extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, @unchecked Sendable {
   open var desiredKeys: [String]? = nil
@@ -78,10 +50,6 @@ extension CKFetchRecordZoneChangesOperation { open class ZoneOptions: NSObject, 
 open class CKFetchSubscriptionsOperation: NSObject, @unchecked Sendable {
   open var fetchSubscriptionsResultBlock: ((Result<Void, any Error>) -> Void)? = nil
   public static func fetchAllSubscriptionsOperation() -> Self { _missing("fetchAllSubscriptionsOperation") }
-}
-extension CKQuerySubscription.Options {
-}
-extension CKNotification {
 }
 extension CKNotification { open class ID: NSObject, @unchecked Sendable {
 } }
@@ -445,8 +413,6 @@ extension CKUserIdentity { open class LookupInfo: NSObject, @unchecked Sendable 
   public static func lookupInfos(with: [CKRecord.ID]) -> [CKUserIdentity.LookupInfo] { _idle(); return [] }
 } }
 extension CKContainer {
-  public func accountStatus(completionHandler: @escaping (CKAccountStatus, (any Error)?) -> Void) { _idle(); return completionHandler(.available, _unavailable()) }
-  public func requestApplicationPermission(_ a: CKContainer.ApplicationPermissions, completionHandler: @escaping (CKContainer.ApplicationPermissionStatus, (any Error)?) -> Void) { _idle(); return completionHandler(.initialState, _unavailable()) }
   public func status(forApplicationPermission: CKContainer.ApplicationPermissions, completionHandler: @escaping (CKContainer.ApplicationPermissionStatus, (any Error)?) -> Void) { _idle(); return completionHandler(.initialState, _unavailable()) }
   public func discoverAllIdentities(completionHandler: @escaping ([CKUserIdentity]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public func discoverUserIdentity(withEmailAddress: String, completionHandler: @escaping (CKUserIdentity?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
@@ -498,21 +464,15 @@ extension CKContainer {
 }
 extension CKContainer { public enum Application: Sendable {
 } }
-extension CKContainer.ApplicationPermissions {
-}
 extension CKDatabase {
   @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: @escaping (CKDatabase) async throws -> R) async rethrows -> R { _missing("configuredWith") }
   @discardableResult public func configuredWith<R>(configuration: CKOperation.Configuration? = nil, group: CKOperationGroup? = nil, body: @escaping (CKDatabase) throws -> R) rethrows -> R { _missing("configuredWith") }
-  public func perform(_ a: CKQuery, inZoneWith: CKRecordZone.ID? = nil, completionHandler: @escaping ([CKRecord]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public func records(matching: CKQuery, inZoneWith: CKRecordZone.ID? = nil) async throws -> [CKRecord] { throw _unavailable() }
   public func modifyRecords(saving: [CKRecord], deleting: [CKRecord.ID], savePolicy: CKModifyRecordsOperation.RecordSavePolicy, atomically: Bool, completionHandler: @escaping (Result<(saveResults: [CKRecord.ID : Result<CKRecord, any Error>], deleteResults: [CKRecord.ID : Result<Void, any Error>]), any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func save(_ a: CKRecord, completionHandler: @escaping (CKRecord?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public func recordZones(for a: [CKRecordZone.ID]) async throws -> [CKRecordZone.ID : Result<CKRecordZone, any Error>] { throw _unavailable() }
   public func fetch(withRecordZoneIDs: [CKRecordZone.ID], completionHandler: @escaping (Result<[CKRecordZone.ID : Result<CKRecordZone, any Error>], any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func modifyRecordZones(saving: [CKRecordZone], deleting: [CKRecordZone.ID]) async throws -> (saveResults: [CKRecordZone.ID : Result<CKRecordZone, any Error>], deleteResults: [CKRecordZone.ID : Result<Void, any Error>]) { throw _unavailable() }
   public func modifyRecordZones(saving: [CKRecordZone], deleting: [CKRecordZone.ID], completionHandler: @escaping (Result<(saveResults: [CKRecordZone.ID : Result<CKRecordZone, any Error>], deleteResults: [CKRecordZone.ID : Result<Void, any Error>]), any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
-  public func save(_ a: CKRecordZone, completionHandler: @escaping (CKRecordZone?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
-  public func save(_ a: CKSubscription, completionHandler: @escaping (CKSubscription?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public func fetchDatabaseChanges(since: CKServerChangeToken? = nil, resultsLimit: Int? = nil, completionHandler: @escaping (Result<(modifications: [CKDatabase.DatabaseChange.Modification], deletions: [CKDatabase.DatabaseChange.Deletion], changeToken: CKServerChangeToken, moreComing: Bool), any Error>) -> Void) { _idle(); return completionHandler(.failure(_unavailable())) }
   public func perform(_ a: CKQuery, inZoneWith: CKRecordZone.ID? = nil) async throws -> [CKRecord] { throw _unavailable() }
 }
@@ -534,7 +494,6 @@ open class CKFetchWebAuthTokenOperation: NSObject, @unchecked Sendable {
   public convenience init(APIToken: String) { self.init() }
 }
 extension CKError {
-  public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
   public static var resultsTruncated: CKError.Code { .resultsTruncated }
 }
 open class CKDiscoverAllUserIdentitiesOperation: NSObject, @unchecked Sendable {

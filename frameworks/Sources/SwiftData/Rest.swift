@@ -20,7 +20,6 @@ extension PersistentModel {
   public func setValue<Value>(forKey: KeyPath<Self, Value?>, to: Value?) {  }
   public func setValue<Value>(forKey: KeyPath<Self, Value>, to: Value) {  }
   public func setTransformableValue<Value>(forKey: KeyPath<Self, Value>, to: Value) {  }
-  public static var schemaMetadata: [Schema.PropertyMetadata] { [] }
 }
 extension PersistentIdentifier {
   public static func identifier<T>(for a: String, entityName: String, primaryKey: T) throws -> PersistentIdentifier { throw _unavailable() }
@@ -47,33 +46,14 @@ extension BackingData {
 extension ModelConfiguration {
   public static func == (a: Self, b: Self) -> Bool { String(describing: a) == String(describing: b) }; public func hash(into h: inout Hasher) { _idle(); return h.combine(String(describing: self)) }
 }
-extension ModelConfiguration.CloudKitDatabase {
-}
-extension ModelConfiguration.GroupContainer {
-}
 extension Schema {
   public func save(to: URL) throws { throw _unavailable() }
   public static func load(from: URL) throws -> Schema { throw _unavailable() }
-  public func entity<T>(for a: T.Type) -> Schema.Entity? { _idle(); return nil }
-  public static func entityName<T>(for a: T.Type) -> String { _idle(); return "" }
-}
-extension VersionedSchema {
-  public static var models: [any PersistentModel.Type] { [] }
-}
-extension Schema.Entity {
-}
-extension Schema.Attribute {
-}
-extension Schema.Attribute.Option {
 }
 extension Schema { open class CompositeAttribute: NSObject, @unchecked Sendable {
   open var properties: [Schema.Attribute] = []
   public convenience init(name: String, originalName: String? = nil, options: [Schema.Attribute.Option], valueType: any Any.Type, defaultValue: Any? = nil, hashModifier: String? = nil) { self.init() }
 } }
-extension Schema.Relationship {
-}
-extension Schema.Relationship.Option {
-}
 public protocol SchemaProperty {
   var isAttribute: Bool { get }
   var isOptional: Bool { get }
@@ -108,28 +88,11 @@ extension Schema { open class Unique: NSObject, @unchecked Sendable {
 extension Schema.Unique { public enum CodingKeys: Sendable {
   case constraints
 } }
-extension Schema.PropertyMetadata {
-}
-extension Schema.Version {
-}
-extension SchemaMigrationPlan {
-  public static var schemas: [any VersionedSchema.Type] { [] }
-  public static var stages: [MigrationStage] { [] }
-}
-extension ModelContext {
-  public func registeredModel<T>(for a: PersistentIdentifier) -> T? { _idle(); return nil }
-  public func insert<T>(_ a: T) { _idle() }
-  public func delete<T>(_ a: T) { _idle() }
-  public func delete<T>(model: T.Type, where b: Predicate<T>? = nil, includeSubclasses: Bool) throws { throw _unavailable() }
-}
 public struct HistoryDescriptor: @unchecked Sendable {
   public var fetchLimit: UInt64 = 0
   init() {}
 }
-extension DefaultSerialModelExecutor {
-}
 public struct Query: @unchecked Sendable {
-  public var fetchError: (any Error)? = nil
   init() {}
 }
 open class DefaultStore: NSObject, @unchecked Sendable {
@@ -193,8 +156,6 @@ public struct EditingState: @unchecked Sendable {
 }
 public protocol DataStoreBatching {
 }
-extension DataStoreBatching {
-}
 public struct DataStoreBatchDeleteRequest: @unchecked Sendable {
   private var _editingState: EditingState?; public var editingState: EditingState { get { _editingState ?? EditingState() } set { _editingState = newValue } }
   public var includeSubclasses: Bool = false
@@ -203,8 +164,6 @@ public struct DataStoreBatchDeleteRequest: @unchecked Sendable {
 public protocol HistoryProviding {
   associatedtype HistoryType
   static var historyType: Self.HistoryType.Type { get }
-}
-extension HistoryProviding {
 }
 public struct ModelDocument: @unchecked Sendable {
   init() {}

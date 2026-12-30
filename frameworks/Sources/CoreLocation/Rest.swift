@@ -12,7 +12,6 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension CLLocationManager {
-  public func requestTemporaryFullAccuracyAuthorization(withPurposeKey: String) { _idle() }
   public func stopMonitoringLocationPushes() { _idle() }
   public static func regionMonitoringAvailable() -> Bool { _idle(); return false }
   public static func regionMonitoringEnabled() -> Bool { _idle(); return false }
@@ -30,29 +29,15 @@ extension CLLocationManagerDelegate {
 }
 public protocol CLBodyIdentifiable {
 }
-extension CLBackgroundActivitySession {
-}
-extension CLLocationUpdate {
-}
 extension CLLocationUpdate.Updates { public struct Iterator: @unchecked Sendable {
   init() {}
 } }
-extension CLLocationCoordinate2D {
-}
-extension CLLocationSourceInformation {
-}
-extension CLServiceSession {
-}
-extension CLRegion {
-}
 extension CLGeocoder {
   public func geocodeAddressDictionary(_ a: [AnyHashable : Any], completionHandler: @escaping ([CLPlacemark]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }
   public func reverseGeocodeLocation(_ a: CLLocation) async throws -> [CLPlacemark] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLPlacemark], any Error>) in reverseGeocodeLocation(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   public func geocodeAddressString(_ a: String) async throws -> [CLPlacemark] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLPlacemark], any Error>) in geocodeAddressString(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   public func geocodeAddressString(_ a: String, in b: CLRegion? = nil) async throws -> [CLPlacemark] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLPlacemark], any Error>) in geocodeAddressString(a, in: b, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
   public func geocodeAddressDictionary(_ a: [AnyHashable : Any]) async throws -> [CLPlacemark] { try await withCheckedThrowingContinuation { (done: CheckedContinuation<[CLPlacemark], any Error>) in geocodeAddressDictionary(a, completionHandler: { x, error in if let error { done.resume(throwing: error) } else { _idle(); return done.resume(returning: x!) } }) } }
-}
-extension CLPlacemark {
 }
 public protocol CLLocationPushServiceExtension {
   func didReceiveLocationPushPayload(_ a: [String : Any], completion: @escaping () -> Void)
@@ -96,8 +81,6 @@ extension CLError {
 }
 extension CLBeaconRegion {
   public func peripheralData(withMeasuredPower: NSNumber? = nil) -> NSMutableDictionary { _missing("peripheralData") }
-}
-extension CLCircularRegion {
 }
 // let CLLocationDistanceMax: CLLocationDistance
 // let kCLDistanceFilterNone: CLLocationDistance

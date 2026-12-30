@@ -160,12 +160,6 @@ open class AUParameterTree: NSObject, @unchecked Sendable {
   public static func createGroupTemplate(_ a: [AUParameterNode]) -> AUParameterGroup { _idle(); return AUParameterGroup() }
   public static func createTree(withChildren: [AUParameterNode]) -> AUParameterTree { _idle(); return AUParameterTree() }
 }
-extension AudioComponentInstantiationOptions {
-}
-extension AudioComponentDescription {
-}
-extension AudioComponentFlags {
-}
 public struct AudioComponentPlugInInterface: @unchecked Sendable {
   private var _Close: ((UnsafeMutableRawPointer) -> OSStatus)?; public var Close: (UnsafeMutableRawPointer) -> OSStatus { get { _Close ?? _missing() } set { _Close = newValue } }
   public var reserved: UnsafeMutableRawPointer? = nil
@@ -178,8 +172,6 @@ public enum AudioComponentValidationResult: UInt32, Sendable {
   case unauthorizedError_Init
   case unauthorizedError_Open
   case unknown
-}
-extension AudioUnitRenderActionFlags {
 }
 public struct AudioUnitCocoaViewInfo: @unchecked Sendable {
   private var _mCocoaAUViewBundleLocation: Unmanaged<CFURL>?; public var mCocoaAUViewBundleLocation: Unmanaged<CFURL> { get { _mCocoaAUViewBundleLocation ?? _missing() } set { _mCocoaAUViewBundleLocation = newValue } }
@@ -423,14 +415,6 @@ public struct AudioQueueProcessingTapFlags: OptionSet, @unchecked Sendable {
   public static let siphon = AudioQueueProcessingTapFlags(rawValue: 1 << 3)
   public static let startOfStream = AudioQueueProcessingTapFlags(rawValue: 1 << 4)
 }
-extension AudioQueueBuffer {
-}
-extension AudioQueueLevelMeterState {
-}
-extension AudioQueueParameterEvent {
-}
-extension AudioUnitConnection {
-}
 public struct AudioUnitEvent: @unchecked Sendable {
   public var mEventType: AudioUnitEventType = .beginParameterChangeGesture
   public init() {  }
@@ -530,8 +514,6 @@ public struct AudioUnitProperty: @unchecked Sendable {
   private var _mAudioUnit: AudioUnit?; public var mAudioUnit: AudioUnit { get { _mAudioUnit ?? _missing() } set { _mAudioUnit = newValue } }
   init() {}
 }
-extension AUChannelInfo {
-}
 public struct AUDependentParameter: @unchecked Sendable {
   public init() {  }
 }
@@ -610,8 +592,6 @@ public struct AUPresetEvent: @unchecked Sendable {
 public struct AURecordedParameterEvent: @unchecked Sendable {
   public var hostTime: UInt64 = 0
   public init() {  }
-}
-extension AURenderCallbackStruct {
 }
 public struct AURenderEvent: @unchecked Sendable {
   private var _MIDI: AUMIDIEvent?; public var MIDI: AUMIDIEvent { get { _MIDI ?? AUMIDIEvent() } set { _MIDI = newValue } }
@@ -783,10 +763,6 @@ public enum AudioPanningMode: UInt32, Sendable {
   case panningMode_SoundField
   case panningMode_VectorBasedPanning
 }
-extension AudioBytePacketTranslationFlags {
-}
-extension AudioFileFlags {
-}
 public struct AudioFileRegionFlags: OptionSet, @unchecked Sendable {
   public let rawValue: UInt32
   public init(rawValue: UInt32) { self.rawValue = rawValue }
@@ -852,12 +828,6 @@ public struct AudioFileRegionList: @unchecked Sendable {
   public var mSMPTE_TimeType: UInt32 = 0
   public init() {  }
   public init(mSMPTE_TimeType: UInt32, mNumberRegions: UInt32, mRegions: AudioFileRegion) { self.mSMPTE_TimeType = mSMPTE_TimeType; self.mNumberRegions = mNumberRegions; self.mRegions = mRegions }
-}
-extension AudioFramePacketTranslation {
-}
-extension AudioBytePacketTranslation {
-}
-extension AudioFilePacketTableInfo {
 }
 public struct AudioFileTypeAndFormatID: @unchecked Sendable {
   public var mFormatID: UInt32 = 0
@@ -1054,8 +1024,6 @@ public struct CAF_UUID_ChunkHeader: @unchecked Sendable {
   public init() {  }
   public init(mHeader: CAFChunkHeader, mUUID: (UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8, UInt8)) { self.mHeader = mHeader; self.mUUID = mUUID }
 }
-extension AudioConverterPrimeInfo {
-}
 public struct AudioCodecMagicCookieInfo: @unchecked Sendable {
   public var mMagicCookie: UnsafeRawPointer? = nil
   public var mMagicCookieSize: UInt32 = 0
@@ -1164,8 +1132,6 @@ public struct AUMIDIEventList: @unchecked Sendable {
   public var next: UnsafeMutablePointer<AURenderEvent>? = nil
   public var reserved: UInt8 = 0
   public init() {  }
-}
-extension AudioConverterOptions {
 }
 public enum AUSpatialMixerPersonalizedHRTFMode: UInt32, Sendable {
   case auto

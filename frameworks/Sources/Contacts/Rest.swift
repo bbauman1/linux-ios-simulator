@@ -11,12 +11,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension CNContactStore {
-}
-extension CNContact {
-}
-extension CNPostalAddress {
-}
 extension CNInstantMessageAddress {
   public static func localizedString(forKey: String) -> String { _idle(); return "" }
   public static func localizedString(forService: String) -> String { _idle(); return "" }
@@ -41,10 +35,6 @@ extension CNSocialProfile {
   public static func localizedString(forKey: String) -> String { _idle(); return "" }
   public static func localizedString(forService: String) -> String { _idle(); return "" }
 }
-extension CNContactRelation {
-}
-extension CNLabeledValue {
-}
 open class CNContactProperty: NSObject, @unchecked Sendable {
   private var _contact: CNContact?; open var contact: CNContact { get { if let it = _contact { return it }; let it: CNContact = CNContact(); _contact = it; return it } set { _contact = newValue } }
   open var key: String = ""
@@ -52,15 +42,10 @@ open class CNContactProperty: NSObject, @unchecked Sendable {
   open var label: String? = nil
   open var identifier: String? = nil
 }
-extension CNContactFetchRequest {
-}
 open class CNFetchResult: NSObject, @unchecked Sendable {
   open var currentHistoryToken: Data = Data()
 }
 extension CNSaveRequest {
-  public func add(_ a: CNMutableGroup, toContainerWithIdentifier: String? = nil) { _idle() }
-  public func update(_ a: CNMutableGroup) { _idle() }
-  public func delete(_ a: CNMutableGroup) { _idle() }
   public func addMember(_ a: CNContact, to: CNGroup) { _idle() }
   public func removeMember(_ a: CNContact, from: CNGroup) { _idle() }
   public func addSubgroup(_ a: CNGroup, to: CNGroup) { _idle() }
@@ -141,17 +126,9 @@ extension CNChangeHistoryEventVisitor {
   public func visitRemoveMember(_ a: CNChangeHistoryRemoveMemberFromGroupEvent) {  }
   public func visit(_ a: CNChangeHistoryDropEverythingEvent) {  }
 }
-extension CNContactFormatter {
-  public func attributedString(from: CNContact, defaultAttributes: [AnyHashable : Any]? = nil) -> NSAttributedString? { _idle(); return nil }
-  public static func attributedString(from: CNContact, style: CNContactFormatterStyle, defaultAttributes: [AnyHashable : Any]? = nil) -> NSAttributedString? { _idle(); return nil }
-}
 extension CNPostalAddressFormatter {
   public func attributedString(from: CNPostalAddress, withDefaultAttributes: [AnyHashable : Any]) -> NSAttributedString { _idle(); return NSAttributedString(string: "") }
   public static func attributedString(from: CNPostalAddress, style: CNPostalAddressFormatterStyle, withDefaultAttributes: [AnyHashable : Any]) -> NSAttributedString { _idle(); return NSAttributedString(string: "") }
-}
-extension CNContactVCardSerialization {
-}
-extension CNContactsUserDefaults {
 }
 extension CNError {
   public static var changeHistoryExpired: CNError.Code { .changeHistoryExpired }

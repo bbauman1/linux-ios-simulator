@@ -12,8 +12,6 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 public struct ProductView: @unchecked Sendable {
-  public init(_ a: Product, prefersPromotionalIcon: Bool) {  }
-  public init(_ a: ProductViewStyleConfiguration) {  }
   init() {}
 }
 public enum ProductIconPhase: Sendable {
@@ -26,16 +24,9 @@ public struct AutomaticProductPlaceholderIcon: @unchecked Sendable {
   init() {}
 }
 public struct StoreView: @unchecked Sendable {
-  public init(ids: some Collection<String>, prefersPromotionalIcon: Bool) {  }
-  public init(products: some Collection<Product>, prefersPromotionalIcon: Bool) {  }
   init() {}
 }
 public struct SubscriptionStoreView: @unchecked Sendable {
-  public init(groupID: String, visibleRelationships: Product.SubscriptionRelationship) {  }
-  public init(productIDs: some Collection<String>) {  }
-  public init(subscriptions: some Collection<Product>) {  }
-  public init<C>(groupID: String, visibleRelationships: Product.SubscriptionRelationship, content: @escaping () -> C) {  }
-  public init<C>(productIDs: some Collection<String>, content: @escaping () -> C) {  }
   public init<C>(subscriptions: some Collection<Product>, content: @escaping () -> C) {  }
   init() {}
 }
@@ -60,24 +51,16 @@ public protocol ProductViewStyle {
   associatedtype Body
 }
 public struct AutomaticProductViewStyle: @unchecked Sendable {
-  public init() {  }
 }
 public struct CompactProductViewStyle: @unchecked Sendable {
-  public init() {  }
 }
 public struct RegularProductViewStyle: @unchecked Sendable {
-  public init() {  }
 }
 public struct LargeProductViewStyle: @unchecked Sendable {
-  public init() {  }
 }
 public struct ProductViewStyleConfiguration: @unchecked Sendable {
-  public var product: Product? = nil
-  public var state: Product.TaskState = .unavailable
-  public var hasCurrentEntitlement: Bool = false
   private var _icon: ProductViewStyleConfiguration.Icon?; public var icon: ProductViewStyleConfiguration.Icon { get { _icon ?? ProductViewStyleConfiguration.Icon() } set { _icon = newValue } }
   init() {}
-  public func purchase() { _idle() }
 }
 extension ProductViewStyleConfiguration { public struct Icon: @unchecked Sendable {
   init() {}
@@ -224,12 +207,6 @@ public protocol SubscriptionOfferViewStyle {
 }
 public struct SubscriptionStoreButtonLabel: @unchecked Sendable {
   private var _which = ""
-  public static var action: SubscriptionStoreButtonLabel { var it = SubscriptionStoreButtonLabel(); it._which = "action"; return it }
-  public static var automatic: SubscriptionStoreButtonLabel { var it = SubscriptionStoreButtonLabel(); it._which = "automatic"; return it }
-  public static var displayName: SubscriptionStoreButtonLabel { var it = SubscriptionStoreButtonLabel(); it._which = "displayName"; return it }
-  public static var multiline: SubscriptionStoreButtonLabel { var it = SubscriptionStoreButtonLabel(); it._which = "multiline"; return it }
-  public static var price: SubscriptionStoreButtonLabel { var it = SubscriptionStoreButtonLabel(); it._which = "price"; return it }
-  public static var singleLine: SubscriptionStoreButtonLabel { var it = SubscriptionStoreButtonLabel(); it._which = "singleLine"; return it }
   init() {}
 }
 public struct SubscriptionStoreButton: @unchecked Sendable {
@@ -310,11 +287,6 @@ public struct SubscriptionStoreControlBackground: @unchecked Sendable {
 }
 public struct StoreButtonKind: @unchecked Sendable {
   private var _which = ""
-  public static var cancellation: StoreButtonKind { var it = StoreButtonKind(); it._which = "cancellation"; return it }
-  public static var restorePurchases: StoreButtonKind { var it = StoreButtonKind(); it._which = "restorePurchases"; return it }
-  public static var signIn: StoreButtonKind { var it = StoreButtonKind(); it._which = "signIn"; return it }
-  public static var redeemCode: StoreButtonKind { var it = StoreButtonKind(); it._which = "redeemCode"; return it }
-  public static var policies: StoreButtonKind { var it = StoreButtonKind(); it._which = "policies"; return it }
   init() {}
 }
 public struct SubscriptionOfferViewButtonKind: @unchecked Sendable {
@@ -324,8 +296,6 @@ public struct SubscriptionOfferViewButtonKind: @unchecked Sendable {
 }
 public struct SubscriptionStorePolicyKind: @unchecked Sendable {
   private var _which = ""
-  public static var privacyPolicy: SubscriptionStorePolicyKind { var it = SubscriptionStorePolicyKind(); it._which = "privacyPolicy"; return it }
-  public static var termsOfService: SubscriptionStorePolicyKind { var it = SubscriptionStorePolicyKind(); it._which = "termsOfService"; return it }
   init() {}
 }
 public struct MultiSeatInvitationBehavior: @unchecked Sendable {
@@ -337,23 +307,16 @@ public struct MultiSeatInvitationBehavior: @unchecked Sendable {
 extension Product { public enum CollectionTaskState: Sendable {
   case loading
   case failure(any Error)
-  public var products: [Product]? { nil }
 } }
 extension Product { public enum TaskState: Sendable {
   case loading
   case success(Product)
   case unavailable
   case failure(any Error)
-  public var product: Product? { nil }
 } }
 public enum EntitlementTaskState: Sendable {
   case loading
   case failure(any Error)
-}
-extension Product {
-  public static func products<Identifiers>(for a: Identifiers) async throws -> [Product] { throw _unavailable() }
-}
-extension Product.PurchaseOption {
 }
 extension Product.PurchaseOption { public enum SubscriptionRenewalBehavior: Sendable {
   case cancelImmediately
@@ -362,17 +325,9 @@ extension Product.PurchaseOption { public enum SubscriptionRenewalBehavior: Send
 extension Product.SubscriptionInfo {
   public static func multiSeatDataSharingConsentEligibility(originalTransactionID: UInt64) async throws -> Product.SubscriptionInfo.MultiSeatDataSharingConsentEligibility { throw _unavailable() }
 }
-extension Product.SubscriptionInfo.Status {
-}
 extension Product.SubscriptionInfo.Status { public struct Statuses: @unchecked Sendable {
   init() {}
 } }
-extension Product.SubscriptionInfo.RenewalInfo.ExpirationReason {
-}
-extension Transaction.OfferType {
-}
-extension Transaction.Offer.PaymentMode {
-}
 extension Product.SubscriptionInfo.RenewalInfo { public struct MultiSeatInfo: @unchecked Sendable {
   public var renewalPriceTiers: [Transaction.MultiSeatInfo.PriceTier] = []
   init() {}
@@ -410,12 +365,8 @@ extension Product.SubscriptionInfo.RenewalInfo { public struct CommitmentInfo: @
   public var willAutoRenew: Bool = false
   init() {}
 } }
-extension Product.SubscriptionInfo.RenewalState {
-}
 extension Product.SubscriptionPeriod {
   public func dateRange(referenceDate: Date) -> Range<Date> { _missing("dateRange") }
-}
-extension Product.SubscriptionPeriod.Unit.FormatStyle {
 }
 extension Product.SubscriptionInfo { public struct BundledSubscription: @unchecked Sendable {
   public var id: UUID = UUID()
@@ -448,8 +399,6 @@ extension Product.SubscriptionInfo.PricingTerms.SeatBasedPricing { public struct
   private var _billingInfo: Product.SubscriptionInfo.BillingInfo?; public var billingInfo: Product.SubscriptionInfo.BillingInfo { get { _billingInfo ?? Product.SubscriptionInfo.BillingInfo() } set { _billingInfo = newValue } }
   init() {}
 } }
-extension Product.SubscriptionInfo.BillingPlanType {
-}
 extension Product.SubscriptionInfo { public struct BillingInfo: @unchecked Sendable {
   public var price: Decimal = 0
   public var displayPrice: String = ""
@@ -460,10 +409,6 @@ extension Product.SubscriptionInfo { public struct CommitmentInfo: @unchecked Se
   public var price: Decimal = 0
   init() {}
 } }
-extension Product.SubscriptionOffer.OfferType {
-}
-extension Product.SubscriptionOffer.PaymentMode {
-}
 extension Product.SubscriptionOffer { public struct Signature: @unchecked Sendable {
   public var keyID: String = ""
   public var nonce: UUID = UUID()
@@ -483,8 +428,6 @@ extension Product.SubscriptionInfo.MultiSeatDataSharingConsentEligibility { publ
   public static let noOwnedActiveSubscription = IneligibilityReason(rawValue: "noOwnedActiveSubscription")
   public static let notAppleManaged = IneligibilityReason(rawValue: "notAppleManaged")
 } }
-extension Product.ProductType {
-}
 extension Product { public struct PromotionInfo: @unchecked Sendable {
   public static var currentOrder: [Product.PromotionInfo] { [] }
   public var visibility: Product.PromotionInfo.Visibility = .appStoreConnectDefault
@@ -500,21 +443,11 @@ extension Product.PromotionInfo { public enum Visibility: Sendable {
 } }
 extension Product { public struct SubscriptionRelationship: @unchecked Sendable {
   private var _which = ""
-  public static var all: Product.SubscriptionRelationship { var it = SubscriptionRelationship(); it._which = "all"; return it }
-  public static var crossgrade: Product.SubscriptionRelationship { var it = SubscriptionRelationship(); it._which = "crossgrade"; return it }
-  public static var current: Product.SubscriptionRelationship { var it = SubscriptionRelationship(); it._which = "current"; return it }
-  public static var downgrade: Product.SubscriptionRelationship { var it = SubscriptionRelationship(); it._which = "downgrade"; return it }
-  public static var upgrade: Product.SubscriptionRelationship { var it = SubscriptionRelationship(); it._which = "upgrade"; return it }
   init() {}
 } }
 public typealias SubscriptionInfo = Product.SubscriptionInfo
 public struct PurchaseAction: @unchecked Sendable {
   init() {}
-  public func callAsFunction(_ a: Product, options: Set<Product.PurchaseOption> = []) async throws -> Product.PurchaseResult { throw _unavailable() }
-}
-extension Transaction {
-}
-extension Transaction.OwnershipType {
 }
 extension Transaction { public struct MultiSeatInfo: @unchecked Sendable {
   public var invitationManagement: Transaction.MultiSeatInfo.InvitationManagement? = nil
@@ -538,10 +471,6 @@ extension Transaction { public struct AdditionalTransactionReason: @unchecked Se
   public static var seatAddition: Transaction.AdditionalTransactionReason { var it = AdditionalTransactionReason(); it._which = "seatAddition"; return it }
   init() {}
 } }
-extension Transaction.Reason {
-}
-extension Transaction.RevocationReason {
-}
 extension Transaction { public struct RevocationType: @unchecked Sendable {
   private var _which = ""
   public static var fullRefund: Transaction.RevocationType { var it = RevocationType(); it._which = "fullRefund"; return it }
@@ -635,13 +564,9 @@ extension Transaction { public struct CommitmentInfo: @unchecked Sendable {
   init() {}
 } }
 public typealias SubscriptionPeriod = Product.SubscriptionPeriod
-extension PurchaseIntent {
-}
 extension PurchaseIntent { public struct PurchaseIntents: @unchecked Sendable {
   init() {}
 } }
-extension AppStore.Environment {
-}
 extension AppStore { public struct Platform: @unchecked Sendable {
   private var _which = ""
   public static var iOS: AppStore.Platform { var it = Platform(); it._which = "iOS"; return it }
@@ -653,7 +578,6 @@ extension AppStore { public struct Platform: @unchecked Sendable {
 } }
 public struct RequestReviewAction: @unchecked Sendable {
   init() {}
-  public func callAsFunction() { _idle() }
 }
 public struct AppStoreMerchandisingKind: @unchecked Sendable {
   init() {}
@@ -676,8 +600,6 @@ extension AppTransaction { public struct StoreType: @unchecked Sendable {
 extension AppTransaction { public struct AppTransactions: @unchecked Sendable {
   init() {}
 } }
-extension Storefront {
-}
 extension Storefront { public struct Storefronts: @unchecked Sendable {
   init() {}
 } }
@@ -696,7 +618,6 @@ public struct InvalidRequestError: Swift.Error, @unchecked Sendable {
   init() {}
 }
 extension SKPaymentQueue {
-  public static func `default`() -> Self { _missing("`default`") }
   public func restoreCompletedTransactions(withApplicationUsername: String? = nil) { _idle() }
   public func start(_ a: [SKDownload]) { _idle() }
   public func cancel(_ a: [SKDownload]) { _idle() }
@@ -704,25 +625,7 @@ extension SKPaymentQueue {
   public func resume(_ a: [SKDownload]) { _idle() }
 }
 extension SKPaymentTransactionObserver {
-  public func paymentQueue(_ a: SKPaymentQueue, updatedTransactions: [SKPaymentTransaction]) {  }
   public func paymentQueue(_ a: SKPaymentQueue, updatedDownloads: [SKDownload]) {  }
-}
-extension SKPaymentQueueDelegate {
-}
-extension SKRequest {
-}
-extension SKRequestDelegate {
-}
-extension SKProductsRequest {
-}
-extension SKProductsRequestDelegate {
-  public func productsRequest(_ a: SKProductsRequest, didReceive: SKProductsResponse) {  }
-}
-extension SKPayment {
-}
-extension SKPaymentDiscount {
-}
-extension SKReceiptRefreshRequest {
 }
 open class SKDownload: NSObject, @unchecked Sendable {
   open var expectedContentLength: Int64 = 0
@@ -755,25 +658,15 @@ public enum SKProductStorePromotionVisibility: Int, Sendable {
   case show
 }
 extension SKError {
-  public init(_ code: Code, userInfo: [String: String] = [:]) { self.code = code; self.userInfo = userInfo }
   public static var paymentMethodBindingConfigurationRequired: SKError.Code { .paymentMethodBindingConfigurationRequired }
-}
-extension Message {
 }
 extension Message { public struct Messages: @unchecked Sendable {
   init() {}
 } }
-extension Message.Reason {
-}
 public struct DisplayMessageAction: @unchecked Sendable {
   init() {}
-  public func callAsFunction(_ a: Message) throws { throw _unavailable() }
-}
-extension SKStoreReviewController {
 }
 public protocol SKStoreProductViewControllerDelegate: NSObjectProtocol {
-}
-extension SKStoreProductViewControllerDelegate {
 }
 open class SKOverlay: NSObject, @unchecked Sendable {
   private var _configuration: SKOverlay.Configuration?; open var configuration: SKOverlay.Configuration { get { if let it = _configuration { return it }; let it: SKOverlay.Configuration = SKOverlay.Configuration(); _configuration = it; return it } set { _configuration = newValue } }
@@ -842,8 +735,6 @@ extension PaymentMethodBinding { public enum PaymentMethodBindingError: Swift.Er
   case invalidPinningID
   case notEligible
 } }
-extension SKAdNetwork {
-}
 open class SKAdImpression: NSObject, @unchecked Sendable {
   open var signature: String = ""
   open var version: String = ""
@@ -858,8 +749,6 @@ open class SKAdImpression: NSObject, @unchecked Sendable {
   open var adDescription: String? = nil
   open var adPurchaserName: String? = nil
   public convenience init(sourceAppStoreItemIdentifier: NSNumber, advertisedAppStoreItemIdentifier: NSNumber, adNetworkIdentifier: String, adCampaignIdentifier: NSNumber, adImpressionIdentifier: String, timestamp: NSNumber, signature: String, version: String) { self.init(); self.sourceAppStoreItemIdentifier = sourceAppStoreItemIdentifier; self.advertisedAppStoreItemIdentifier = advertisedAppStoreItemIdentifier; self.adNetworkIdentifier = adNetworkIdentifier; self.adCampaignIdentifier = adCampaignIdentifier; self.adImpressionIdentifier = adImpressionIdentifier; self.timestamp = timestamp; self.signature = signature; self.version = version }
-}
-extension SKAdNetwork.CoarseConversionValue {
 }
 public struct SKANError: CustomNSError, Hashable, Sendable {
   public let code: Code; public var userInfo: [String: String] = [:]
@@ -915,8 +804,6 @@ public enum ExternalLinkAccount: Sendable {
   public static func open() async throws { throw _unavailable() }
 }
 public protocol SKCloudServiceSetupViewControllerDelegate: NSObjectProtocol {
-}
-extension SKCloudServiceSetupViewControllerDelegate {
 }
 public struct SKCloudServiceSetupOptionsKey: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String

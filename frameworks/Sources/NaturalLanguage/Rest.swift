@@ -11,14 +11,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension NLTokenizer {
-}
-extension NLTokenizer.Attributes {
-}
-extension NLLanguageRecognizer {
-}
-extension NLLanguage {
-}
 extension NLTagger {
   public static func requestAssets(for a: NLLanguage, tagScheme: NLTagScheme, completionHandler: @escaping (NLTagger.AssetsResult, (any Error)?) -> Void) { _idle(); return completionHandler(.available, _unavailable()) }
   public func setOrthography(_ a: NSOrthography, range: Range<String.Index>) { _idle() }
@@ -35,12 +27,6 @@ extension NLTagger { public enum AssetsResult: Int, Sendable {
   case notAvailable
   case error
 } }
-extension NLTagScheme {
-}
-extension NLTagger.Options {
-}
-extension NLTag {
-}
 open class NLGazetteer: NSObject, @unchecked Sendable {
   open var data: Data = Data()
   open var language: NLLanguage? = nil

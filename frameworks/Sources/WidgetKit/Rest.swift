@@ -52,19 +52,13 @@ public struct WidgetLocation: @unchecked Sendable {
 public protocol TimelineProvider {
   associatedtype Entry
 }
-extension TimelineProvider {
-}
 public protocol AppIntentTimelineProvider {
   associatedtype Entry
   associatedtype Intent
 }
-extension AppIntentTimelineProvider {
-}
 public protocol IntentTimelineProvider {
   associatedtype Entry
   associatedtype Intent
-}
-extension IntentTimelineProvider {
 }
 public struct TimelineProviderContext: @unchecked Sendable {
   public var isPreview: Bool = false
@@ -76,13 +70,7 @@ public struct TimelineProviderContext: @unchecked Sendable {
 extension TimelineProviderContext { public struct EnvironmentVariants: @unchecked Sendable {
   init() {}
 } }
-extension TimelineEntry {
-  public var date: Date { Date(timeIntervalSince1970: 0) }
-}
-extension TimelineReloadPolicy {
-}
 extension WidgetCenter {
-  public func getCurrentConfigurations(_ a: @escaping (Result<[WidgetInfo], any Error>) -> Void) { _idle(); return a(.failure(_unavailable())) }
   public func invalidateRelevance(ofKind: String) { _idle() }
 }
 extension WidgetCenter { public struct UserInfoKey: @unchecked Sendable {
@@ -146,16 +134,12 @@ public struct AccessoryWidgetGroupStyle: @unchecked Sendable {
   public static var roundedSquare: AccessoryWidgetGroupStyle { var it = AccessoryWidgetGroupStyle(); it._which = "roundedSquare"; return it }
   init() {}
 }
-extension TimelineEntryRelevance {
-}
 public struct RelevanceConfiguration: @unchecked Sendable {
   init() {}
 }
 public protocol RelevanceEntriesProvider {
   associatedtype Configuration
   associatedtype Entry
-}
-extension RelevanceEntriesProvider {
 }
 public struct RelevanceEntriesProviderContext: @unchecked Sendable {
   public var displaySize: CGSize = .zero

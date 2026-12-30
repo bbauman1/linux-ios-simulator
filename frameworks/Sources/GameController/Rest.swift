@@ -12,11 +12,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension GCDevice {
-  public var vendorName: String? { nil }
-  public var productCategory: String { "" }
-  public var handlerQueue: DispatchQueue { .main }
-}
 extension GCController {
   public func capture() -> GCController { _idle(); return GCController() }
 }
@@ -32,10 +27,6 @@ extension GCPhysicalInputProfile {
   public func setStateFromPhysicalInput(_ a: GCPhysicalInputProfile) { _idle() }
   public func mappedElementAlias(forPhysicalInputName: String) -> String { _idle(); return "" }
   public func mappedPhysicalInputNames(forElementAlias: String) -> Set<String> { _idle(); return [] }
-}
-extension GCKeyboardInput {
-}
-extension GCKeyCode {
 }
 open class GCMouseInput: NSObject, @unchecked Sendable {
   private var _leftButton: GCControllerButtonInput?; open var leftButton: GCControllerButtonInput { get { if let it = _leftButton { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _leftButton = it; return it } set { _leftButton = newValue } }
@@ -78,10 +69,6 @@ extension GCControllerElement { public enum SystemGestureState: Int, Sendable {
   case alwaysReceive
   case disabled
 } }
-extension GCControllerAxisInput {
-}
-extension GCControllerButtonInput {
-}
 open class GCControllerTouchpad: NSObject, @unchecked Sendable {
   private var _touchSurface: GCControllerDirectionPad?; open var touchSurface: GCControllerDirectionPad { get { if let it = _touchSurface { return it }; let it: GCControllerDirectionPad = GCControllerDirectionPad(); _touchSurface = it; return it } set { _touchSurface = newValue } }
   private var _button: GCControllerButtonInput?; open var button: GCControllerButtonInput { get { if let it = _button { return it }; let it: GCControllerButtonInput = GCControllerButtonInput(); _button = it; return it } set { _button = newValue } }
@@ -94,8 +81,6 @@ extension GCControllerTouchpad { public enum TouchState: Int, Sendable {
   case down
   case moving
 } }
-extension GCControllerDirectionPad {
-}
 open class GCDeviceCursor: NSObject, @unchecked Sendable {
 }
 open class GCDualSenseAdaptiveTrigger: NSObject, @unchecked Sendable {
@@ -142,8 +127,6 @@ extension GCDualSenseAdaptiveTrigger { public enum Status: Int, Sendable {
   case slopeFeedbackFinished
 } }
 public protocol GCGameControllerSceneDelegate: NSObjectProtocol {
-}
-extension GCGameControllerSceneDelegate {
 }
 open class GCEventInteraction: NSObject, @unchecked Sendable {
   open var receivesEventsInView: Bool = false
@@ -201,8 +184,6 @@ extension GCRacingWheel { public struct DidDisconnectMessage: @unchecked Sendabl
   public init(racingWheel: GCRacingWheel) { self.racingWheel = racingWheel }
   init() {}
 } }
-extension GCKeyboard {
-}
 extension GCKeyboard { public struct DidConnectMessage: @unchecked Sendable {
   private var _keyboard: GCKeyboard?; public var keyboard: GCKeyboard { get { _keyboard ?? GCKeyboard() } set { _keyboard = newValue } }
   public init(keyboard: GCKeyboard) { self.keyboard = keyboard }
@@ -213,8 +194,6 @@ extension GCKeyboard { public struct DidDisconnectMessage: @unchecked Sendable {
   public init(keyboard: GCKeyboard) { self.keyboard = keyboard }
   init() {}
 } }
-extension GCMouse {
-}
 extension GCMouse { public struct DidBecomeCurrentMessage: @unchecked Sendable {
   private var _mouse: GCMouse?; public var mouse: GCMouse { get { _mouse ?? GCMouse() } set { _mouse = newValue } }
   public init(mouse: GCMouse) { self.mouse = mouse }

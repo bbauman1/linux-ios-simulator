@@ -14,74 +14,27 @@ func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension PDFView {
   public func takePasswordFrom(_ a: Any) { _idle() }
-  public func usePageViewController(_ a: Bool, withViewOptions: [AnyHashable : Any]? = nil) { _idle() }
   public func takeBackgroundColorFrom(_ a: Any) { _idle() }
   public func rowSize(for a: PDFPage) -> CGSize { _idle(); return .zero }
-  public func zoomIn(_ a: Any?) { _idle() }
-  public func zoomOut(_ a: Any?) { _idle() }
   public func draw(_ a: PDFPage) { _idle() }
   public func drawPagePost(_ a: PDFPage) { _idle() }
-  public func layoutDocumentView() { _idle() }
   public func draw(_ a: PDFPage, to: CGContext) { _idle() }
   public func drawPagePost(_ a: PDFPage, to: CGContext) { _idle() }
-  public func setCurrentSelection(_ a: PDFSelection?, animate: Bool) { _idle() }
-  public func clearSelection() { _idle() }
-  public func scrollSelectionToVisible(_ a: Any?) { _idle() }
-  public func annotationsChanged(on: PDFPage) { _idle() }
-  public func page(for a: CGPoint, nearest: Bool) -> PDFPage? { _idle(); return nil }
-  public func convert(_ a: CGPoint, to: PDFPage) -> CGPoint { _idle(); return .zero }
-  public func convert(_ a: CGRect, to: PDFPage) -> CGRect { _idle(); return .zero }
-  public func convert(_ a: CGPoint, from: PDFPage) -> CGPoint { _idle(); return .zero }
-  public func convert(_ a: CGRect, from: PDFPage) -> CGRect { _idle(); return .zero }
   public func areaOfInterest(forMouse: UIEvent) -> PDFAreaOfInterest { _idle(); return [] }
-  public func areaOfInterest(for a: CGPoint) -> PDFAreaOfInterest { _idle(); return [] }
   public func setCursorFor(_ a: PDFAreaOfInterest) { _idle() }
   public func perform(_ a: PDFAction) { _idle() }
   public func goBack(_ a: Any?) { _idle() }
   public func goForward(_ a: Any?) { _idle() }
-  public func goToFirstPage(_ a: Any?) { _idle() }
-  public func goToLastPage(_ a: Any?) { _idle() }
-  public func goToNextPage(_ a: Any?) { _idle() }
-  public func goToPreviousPage(_ a: Any?) { _idle() }
-  public func go(to: PDFPage) { _idle() }
-  public func go(to: PDFDestination) { _idle() }
-  public func go(to: PDFSelection) { _idle() }
-  public func go(to: CGRect, on: PDFPage) { _idle() }
-}
-extension PDFAreaOfInterest {
-  public init(rawValue: Int) { self.rawValue = rawValue }
 }
 extension PDFViewDelegate {
   public func pdfViewPerformFind(_ a: PDFView) {  }
   public func pdfViewPerformGo(toPage: PDFView) {  }
   public func pdfViewPerformPrint(_ a: PDFView) {  }
   public func pdfViewOpenPDF(_ a: PDFView, forRemoteGoToAction: PDFActionRemoteGoTo) {  }
-  public func pdfViewWillChangeScaleFactor(_ a: PDFView, toScale: CGFloat) -> CGFloat { 0 }
-  public func pdfViewWillClick(onLink: PDFView, with: URL) {  }
   public func pdfViewPrintJobTitle(_ a: PDFView) -> String { "" }
 }
 extension PDFDocument {
-  public convenience init?(url: URL) { self.init() }
-  public convenience init?(data: Data) { self.init() }
   public convenience init?(URL: URL) { self.init() }
-  public func outlineItem(for a: PDFSelection) -> PDFOutline? { _idle(); return nil }
-  public func unlock(withPassword: String) -> Bool { _idle(); return false }
-  public func findString(_ a: String, withOptions: NSString.CompareOptions) -> [PDFSelection] { _idle(); return [] }
-  public func beginFindString(_ a: String, withOptions: NSString.CompareOptions) { _idle() }
-  public func beginFindStrings(_ a: [String], withOptions: NSString.CompareOptions) { _idle() }
-  public func findString(_ a: String, fromSelection: PDFSelection? = nil, withOptions: NSString.CompareOptions) -> PDFSelection? { _idle(); return nil }
-  public func cancelFindString() { _idle() }
-  public func page(at: Int) -> PDFPage? { _idle(); return nil }
-  public func index(for a: PDFPage) -> Int { _idle(); return 0 }
-  public func insert(_ a: PDFPage, at: Int) { _idle() }
-  public func removePage(at: Int) { _idle() }
-  public func exchangePage(at: Int, withPageAt: Int) { _idle() }
-  public func write(toFile: String) -> Bool { _idle(); return false }
-  public func write(toFile: String, withOptions: [PDFDocumentWriteOption : Any]? = nil) -> Bool { _idle(); return false }
-  public func write(to: URL) -> Bool { _idle(); return false }
-  public func write(to: URL, withOptions: [PDFDocumentWriteOption : Any]? = nil) -> Bool { _idle(); return false }
-  public func dataRepresentation() -> Data? { _idle(); return nil }
-  public func dataRepresentation(options: [AnyHashable : Any] = [:]) -> Data? { _idle(); return nil }
 }
 public enum PDFPrintScalingMode: Int, Sendable {
   case pageScaleDownToFit
@@ -89,87 +42,23 @@ public enum PDFPrintScalingMode: Int, Sendable {
   case pageScaleToFit
 }
 extension PDFDocumentDelegate {
-  public func documentDidUnlock(_ a: Notification) {  }
-  public func didMatchString(_ a: PDFSelection) {  }
-  public func documentDidBeginDocumentFind(_ a: Notification) {  }
   public func documentDidBeginPageFind(_ a: Notification) {  }
-  public func documentDidEndDocumentFind(_ a: Notification) {  }
   public func documentDidEndPageFind(_ a: Notification) {  }
-  public func documentDidFindMatch(_ a: Notification) {  }
-}
-extension PDFDocumentAttribute {
-  public init(rawValue: String) { self.rawValue = rawValue }
-}
-extension PDFDocumentWriteOption {
-  public init(rawValue: String) { self.rawValue = rawValue }
 }
 extension PDFPage {
-  public convenience init?(image: UIImage) { self.init() }
-  public convenience init?(image: UIImage, options: [PDFPage.ImageInitializationOption : Any] = [:]) { self.init() }
-  public func bounds(for a: PDFDisplayBox) -> CGRect { _idle(); return .zero }
-  public func setBounds(_ a: CGRect, for b: PDFDisplayBox) { _idle() }
-  public func addAnnotation(_ a: PDFAnnotation) { _idle() }
-  public func removeAnnotation(_ a: PDFAnnotation) { _idle() }
-  public func annotation(at: CGPoint) -> PDFAnnotation? { _idle(); return nil }
   public func draw(with: PDFDisplayBox) { _idle() }
   public func transformContext(for a: PDFDisplayBox) { _idle() }
-  public func characterBounds(at: Int) -> CGRect { _idle(); return .zero }
-  public func characterIndex(at: CGPoint) -> Int { _idle(); return 0 }
-  public func selection(for a: CGRect) -> PDFSelection? { _idle(); return nil }
-  public func selectionForWord(at: CGPoint) -> PDFSelection? { _idle(); return nil }
-  public func selectionForLine(at: CGPoint) -> PDFSelection? { _idle(); return nil }
-  public func selection(from: CGPoint, to: CGPoint) -> PDFSelection? { _idle(); return nil }
-  public func selection(for a: NSRange) -> PDFSelection? { _idle(); return nil }
-  public func draw(with: PDFDisplayBox, to: CGContext) { _idle() }
-  public func thumbnail(of: CGSize, for b: PDFDisplayBox) -> UIImage { _idle(); return UIImage() }
-  public func transform(_ a: CGContext, for b: PDFDisplayBox) { _idle() }
-  public func transform(for a: PDFDisplayBox) -> CGAffineTransform { _idle(); return .identity }
-}
-extension PDFPage.ImageInitializationOption {
-  public init(rawValue: String) { self.rawValue = rawValue }
-}
-extension PDFOutline {
-  public func child(at: Int) -> PDFOutline? { _idle(); return nil }
-  public func insertChild(_ a: PDFOutline, at: Int) { _idle() }
-  public func removeFromParent() { _idle() }
-}
-extension PDFSelection {
-  public convenience init(document: PDFDocument) { self.init() }
-  public func bounds(for a: PDFPage) -> CGRect { _idle(); return .zero }
-  public func selectionsByLine() -> [PDFSelection] { _idle(); return [] }
-  public func add(_ a: PDFSelection) { _idle() }
-  public func add(_ a: [PDFSelection]) { _idle() }
-  public func extend(atEnd: Int) { _idle() }
-  public func extend(atStart: Int) { _idle() }
-  public func draw(for a: PDFPage, active: Bool) { _idle() }
-  public func draw(for a: PDFPage, with: PDFDisplayBox, active: Bool) { _idle() }
-  public func extendForLineBoundaries() { _idle() }
-  public func numberOfTextRanges(on: PDFPage) -> Int { _idle(); return 0 }
-  public func range(at: Int, on: PDFPage) -> NSRange { _idle(); return NSRange() }
 }
 extension PDFAnnotation {
-  public convenience init(bounds: CGRect, forType: PDFAnnotationSubtype, withProperties: [AnyHashable : Any]? = nil) { self.init(); self.bounds = bounds }
   public convenience init(bounds: NSRect) { self.init() }
   public convenience init(dictionary: [AnyHashable : Any], forPage: PDFPage? = nil) { self.init() }
   public convenience init(dictionary: [AnyHashable : Any], for b: PDFPage? = nil) { self.init() }
-  public func draw(with: PDFDisplayBox, in b: CGContext) { _idle() }
-  public func value(forAnnotationKey: PDFAnnotationKey) -> Any? { _idle(); return nil }
-  public func setValue(_ a: Any, forAnnotationKey: PDFAnnotationKey) -> Bool { _idle(); return false }
   public func setBoolean(_ a: Bool, forAnnotationKey: PDFAnnotationKey) -> Bool { _idle(); return false }
   public func setRect(_ a: CGRect, forAnnotationKey: PDFAnnotationKey) -> Bool { _idle(); return false }
-  public func removeValue(forAnnotationKey: PDFAnnotationKey) { _idle() }
   public static func lineStyle(fromName: String) -> PDFLineStyle { _idle(); return .none }
   public static func name(for a: PDFLineStyle) -> String { _idle(); return "" }
-  public func add(_ a: UIBezierPath) { _idle() }
-  public func remove(_ a: UIBezierPath) { _idle() }
   public func removeAllAppearanceStreams() { _idle() }
   public func draw(with: PDFDisplayBox) { _idle() }
-}
-extension PDFAnnotationSubtype {
-  public init(rawValue: String) { self.rawValue = rawValue }
-}
-extension PDFActionGoTo {
-  public convenience init(destination: PDFDestination) { self.init(); self.destination = destination }
 }
 open class PDFActionNamed: NSObject, @unchecked Sendable {
   open var name: PDFActionNamedName = .none
@@ -187,7 +76,6 @@ open class PDFActionResetForm: NSObject, @unchecked Sendable {
   open var fieldsIncludedAreCleared: Bool = false
 }
 extension PDFActionURL {
-  public convenience init(url: URL) { self.init(); self.url = url }
   public convenience init(URL: URL) { self.init() }
 }
 public enum PDFActionNamedName: Int, Sendable {
@@ -205,12 +93,7 @@ public enum PDFActionNamedName: Int, Sendable {
   case zoomOut
 }
 extension PDFDestination {
-  public convenience init(page: PDFPage, at: CGPoint) { self.init(); self.page = page }
   public convenience init(page: PDFPage, atPoint: CGPoint) { self.init(); self.page = page }
-  public func compare(_ a: PDFDestination) -> ComparisonResult { _missing("compare") }
-}
-extension PDFAnnotationKey {
-  public init(rawValue: String) { self.rawValue = rawValue }
 }
 public struct PDFAnnotationHighlightingMode: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -409,6 +292,3 @@ public enum PDFSelectionGranularity: UInt, Sendable {
   case line
   case word
 }
-public let kPDFDestinationUnspecifiedValue: CGFloat = 0
-public let PDFDocumentFoundSelectionKey: String = "PDFDocumentFoundSelectionKey"
-public let PDFDocumentPageIndexKey: String = "PDFDocumentPageIndexKey"

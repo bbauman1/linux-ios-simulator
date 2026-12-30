@@ -13,22 +13,11 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension EKEventStore {
-  public func requestWriteOnlyAccessToEvents(completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
-  public func requestFullAccessToEvents(completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
-  public func requestFullAccessToReminders(completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
   public func calendarItems(withExternalIdentifier: String) -> [EKCalendarItem] { _idle(); return [] }
-  @discardableResult public func fetchReminders(matching: NSPredicate, completion: @escaping ([EKReminder]?) -> Void) -> Any { _idle(); return completion(nil); return () }
-  public func requestAccess(to: EKEntityType, completion: @escaping (Bool, (any Error)?) -> Void) { _idle(); return completion(false, _unavailable()) }
 }
 extension EKEventStore { public struct EventStoreChanged: @unchecked Sendable {
   public init() {  }
 } }
-extension EKEvent {
-}
-extension EKReminder {
-}
-extension EKCalendar {
-}
 public struct EKCalendarEventAvailabilityMask: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
@@ -72,29 +61,11 @@ public enum EKParticipantScheduleStatus: Int, Sendable {
   case cannotDeliver
   case recipientNotAllowed
 }
-extension EKRecurrenceDayOfWeek {
-}
-extension EKRecurrenceEnd {
-}
-extension EKRecurrenceRule {
-}
-extension EKAlarm {
-}
 public enum EKAlarmType: Int, Sendable {
   case display
   case audio
   case procedure
   case email
-}
-extension EKStructuredLocation {
-}
-extension EKCalendarItem {
-}
-extension EKObject {
-}
-extension EKSource {
-}
-extension EKEntityMask {
 }
 open class EKVirtualConferenceProvider: NSObject, @unchecked Sendable {
   open func fetchAvailableRoomTypes(completionHandler: @escaping ([EKVirtualConferenceRoomTypeDescriptor]?, (any Error)?) -> Void) { _idle(); return completionHandler(nil, _unavailable()) }

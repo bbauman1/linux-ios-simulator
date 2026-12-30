@@ -11,18 +11,6 @@ func _idle(_ what: String = #function) {
 }
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
-extension SystemLanguageModel {
-  public convenience init(useCase: SystemLanguageModel.UseCase, guardrails: SystemLanguageModel.Guardrails) { self.init() }
-  public func supportsLocale(_ a: Locale) -> Bool { _idle(); return false }
-}
-extension SystemLanguageModel.UseCase {
-  public static var general: SystemLanguageModel.UseCase { var it = UseCase(); it._which = "general"; return it }
-  public static var contentTagging: SystemLanguageModel.UseCase { var it = UseCase(); it._which = "contentTagging"; return it }
-}
-extension SystemLanguageModel.Guardrails {
-  public static var `default`: SystemLanguageModel.Guardrails { var it = Guardrails(); it._which = "default"; return it }
-  public static var permissiveContentTransformations: SystemLanguageModel.Guardrails { var it = Guardrails(); it._which = "permissiveContentTransformations"; return it }
-}
 extension SystemLanguageModel { public struct Variant: @unchecked Sendable {
   private var _which = ""
   public static var core3: SystemLanguageModel.Variant { var it = Variant(); it._which = "core3"; return it }
@@ -109,7 +97,6 @@ extension PrivateCloudComputeLanguageModel.Executor { public struct Configuratio
 extension LanguageModelSession {
   public convenience init(profile: some LanguageModelSession.DynamicProfile, history: some Collection<Transcript.Entry>) { self.init() }
   public convenience init(model: some LanguageModel, dynamicInstructions: some DynamicInstructions, history: some Collection<Transcript.Entry>) { self.init() }
-  public func prewarm(promptPrefix: Prompt? = nil) { _idle() }
   public func logFeedbackAttachment(sentiment: LanguageModelFeedback.Sentiment? = nil, issues: [LanguageModelFeedback.Issue], desiredOutput: Transcript.Entry? = nil) -> Data { _idle(); return Data() }
   public func logFeedbackAttachment(sentiment: LanguageModelFeedback.Sentiment? = nil, issues: [LanguageModelFeedback.Issue], desiredResponseContent: (any ConvertibleToGeneratedContent)? = nil) -> Data { _idle(); return Data() }
   public func logFeedbackAttachment(sentiment: LanguageModelFeedback.Sentiment? = nil, issues: [LanguageModelFeedback.Issue], desiredResponseText: String? = nil) -> Data { _idle(); return Data() }
@@ -118,8 +105,6 @@ extension LanguageModelSession { public protocol DynamicProfile {
   var body: Self.Body { get }
   associatedtype Body
 } }
-extension LanguageModelSession.DynamicProfile {
-}
 extension LanguageModelSession { public struct DynamicProfileBuilder: @unchecked Sendable {
   init() {}
   public static func buildBlock<T>(_ a: T) -> T { _missing("buildBlock") }
@@ -228,12 +213,6 @@ extension LanguageModelSession { public enum Error: Swift.Error, Sendable {
   case concurrentRequests
   case transcriptMutationWhileResponding
 } }
-extension LanguageModelSession.GenerationError.Context {
-  public init(debugDescription: String) { self.debugDescription = debugDescription }
-}
-extension LanguageModelSession.GenerationError.Refusal {
-  public init(transcriptEntries: [Transcript.Entry]) {  }
-}
 extension LanguageModelSession { public struct AnyDynamicProfile: @unchecked Sendable {
   public init(_ a: any LanguageModelSession.DynamicProfile) {  }
   public init(erasing: some LanguageModelSession.DynamicProfile) {  }
@@ -253,22 +232,11 @@ extension LanguageModelSession { public struct Profile: @unchecked Sendable {
   init() {}
 } }
 extension InstructionsBuilder {
-  public static func buildArray(_ a: [some InstructionsRepresentable]) -> Instructions { _idle(); return Instructions() }
-  public static func buildBlock<each I>(_ a: repeat each I) -> Instructions { _idle(); return Instructions() }
-  public static func buildEither(first: some InstructionsRepresentable) -> Instructions { _idle(); return Instructions() }
-  public static func buildEither(second: some InstructionsRepresentable) -> Instructions { _idle(); return Instructions() }
   public static func buildLimitedAvailability(_ a: some InstructionsRepresentable) -> Instructions { _idle(); return Instructions() }
-  public static func buildOptional(_ a: Instructions?) -> Instructions { _idle(); return Instructions() }
 }
 extension GenerationOptions {
   public init(samplingMode: GenerationOptions.SamplingMode? = nil, temperature: Double? = nil, maximumResponseTokens: Int? = nil) { self.samplingMode = samplingMode; self.temperature = temperature; self.maximumResponseTokens = maximumResponseTokens }
   public init(samplingMode: GenerationOptions.SamplingMode? = nil, temperature: Double? = nil, maximumResponseTokens: Int? = nil, toolCallingMode: GenerationOptions.ToolCallingMode? = nil) { self.samplingMode = samplingMode; self.temperature = temperature; self.maximumResponseTokens = maximumResponseTokens; self.toolCallingMode = toolCallingMode }
-  public init(sampling: GenerationOptions.SamplingMode? = nil, temperature: Double? = nil, maximumResponseTokens: Int? = nil) { self.sampling = sampling; self.temperature = temperature; self.maximumResponseTokens = maximumResponseTokens }
-}
-extension GenerationOptions.SamplingMode {
-  public static var greedy: GenerationOptions.SamplingMode { var it = SamplingMode(); it._which = "greedy"; return it }
-  public static func random(probabilityThreshold: Double, seed: UInt64? = nil) -> GenerationOptions.SamplingMode { _idle(); return GenerationOptions.SamplingMode() }
-  public static func random(top: Int, seed: UInt64? = nil) -> GenerationOptions.SamplingMode { _idle(); return GenerationOptions.SamplingMode() }
 }
 extension GenerationOptions.SamplingMode { public enum Kind: Sendable {
   case greedy
@@ -301,12 +269,7 @@ extension ContextOptions { public enum ReasoningLevel: Sendable {
   case custom(String)
 } }
 extension PromptBuilder {
-  public static func buildArray(_ a: [some PromptRepresentable]) -> Prompt { _idle(); return Prompt() }
-  public static func buildBlock<each P>(_ a: repeat each P) -> Prompt { _idle(); return Prompt() }
-  public static func buildEither(first: some PromptRepresentable) -> Prompt { _idle(); return Prompt() }
-  public static func buildEither(second: some PromptRepresentable) -> Prompt { _idle(); return Prompt() }
   public static func buildLimitedAvailability(_ a: some PromptRepresentable) -> Prompt { _idle(); return Prompt() }
-  public static func buildOptional(_ a: Prompt?) -> Prompt { _idle(); return Prompt() }
 }
 public struct GenerationSchema: @unchecked Sendable {
   public var name: String = ""
@@ -367,9 +330,6 @@ extension GeneratedContent { public enum Kind: Sendable {
   case string(String)
   case structure(properties: [String : GeneratedContent], orderedKeys: [String])
 } }
-extension GenerationID {
-  public init() {  }
-}
 public protocol ConvertibleToGeneratedContent {
   var generatedContent: GeneratedContent { get }
 }
@@ -396,14 +356,6 @@ public struct ImageReference: @unchecked Sendable {
 extension ImageReference { public struct PartiallyGenerated: @unchecked Sendable {
   init() {}
 } }
-extension Tool {
-  public func call(arguments: Self.Arguments) async throws -> Self.Output { throw _unavailable() }
-  public var name: String { "" }
-  public var includesSchemaInInstructions: Bool { false }
-}
-extension Transcript {
-  public init(entries: some Sequence<Transcript.Entry>) {  }
-}
 extension Transcript { public struct HistoryView: @unchecked Sendable {
   init() {}
   public func append(_ a: Transcript.Entry) { _idle() }

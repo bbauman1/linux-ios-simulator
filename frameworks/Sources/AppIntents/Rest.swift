@@ -13,8 +13,6 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension AppIntent {
-  public func perform() async throws -> Self.PerformResult { throw _unavailable() }
-  public func perform() async throws -> Never { throw _unavailable() }
   public func continueInForeground(_ a: IntentDialog?, alwaysConfirm: Bool) async throws { throw _unavailable() }
   public func requestChoice(between: [IntentChoiceOption], dialog: IntentDialog?) async throws -> IntentChoiceOption { throw _unavailable() }
   @discardableResult public func requestChoice<Content>(between: [IntentChoiceOption], dialog: IntentDialog?, content: @escaping () -> Content) async throws -> IntentChoiceOption { throw _unavailable() }
@@ -22,10 +20,6 @@ extension AppIntent {
   public func requestConfirmation(conditions: ConfirmationConditions, actionName: ConfirmationActionName, dialog: IntentDialog) async throws { throw _unavailable() }
   public func requestConfirmation<Content>(conditions: ConfirmationConditions, actionName: ConfirmationActionName, dialog: IntentDialog?, showDialogAsPrompt: Bool, content: @escaping () -> Content) async throws { throw _unavailable() }
   public func requestConfirmation<Snippet>(conditions: ConfirmationConditions, actionName: ConfirmationActionName, dialog: IntentDialog?, showDialogAsPrompt: Bool, snippetIntent: Snippet) async throws { throw _unavailable() }
-  public func donate() -> IntentDonationIdentifier { IntentDonationIdentifier() }
-  public func donate(result: some IntentResult) async throws -> IntentDonationIdentifier { throw _unavailable() }
-  public func donate(result: some IntentResult) -> IntentDonationIdentifier { IntentDonationIdentifier() }
-  public func callAsFunction(donate: Bool) async throws { throw _unavailable() }
   public func requestConfirmation<Result>(result: Result, confirmationActionName: ConfirmationActionName, showPrompt: Bool) async throws { throw _unavailable() }
   public func requestConfirmation<Result>(output: Result, confirmationActionName: ConfirmationActionName, showPrompt: Bool) async throws { throw _unavailable() }
 }
@@ -65,19 +59,11 @@ public struct OpenURLIntent: @unchecked Sendable {
   public init(urlRepresentable: some URLRepresentableEntity) async throws {  }
   init() {}
 }
-extension DeleteIntent {
-  public var entities: [Self.Entity] { [] }
-}
 public protocol DeprecatedAppIntent {
   associatedtype ReplacementIntent
 }
-extension ShowInAppSearchResultsIntent {
-  public static var searchScopes: [StringSearchScope] { [] }
-}
 public protocol SearchCriteria {
   associatedtype SearchScopes
-}
-extension StringSearchCriteria {
 }
 public struct EntityCollectionSearchCriteria: @unchecked Sendable {
   init() {}
@@ -97,8 +83,6 @@ public protocol CustomURLRepresentationParameterConvertible {
 }
 extension CustomURLRepresentationParameterConvertible {
   public var urlRepresentationParameter: String? { nil }
-}
-extension CameraCaptureIntent {
 }
 public protocol PlayVideoIntent {
   var term: String { get }
@@ -208,7 +192,6 @@ extension IntentParameter {
   public convenience init<Spec>(description: LocalizedStringResource? = nil, requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior, resolvers: @escaping () -> Spec) { self.init() }
   public convenience init<Spec, OptionsProvider>(description: LocalizedStringResource? = nil, requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior, resolvers: @escaping () -> Spec, optionsProvider: OptionsProvider) { self.init() }
   public convenience init(title: LocalizedStringResource, description: LocalizedStringResource? = nil, requestValueDialog: IntentDialog? = nil, inputConnectionBehavior: InputConnectionBehavior) { self.init() }
-  public func requestValue(_ a: IntentDialog?) -> any Error { _missing("requestValue") }
 }
 extension IntentParameter { public enum IntControlStyle: Sendable {
   case field
@@ -501,10 +484,6 @@ public struct IntentParameterContext: @unchecked Sendable {
   init() {}
   public func needsValueError(_ a: IntentDialog?) -> AppIntentError { _missing("needsValueError") }
 }
-extension DynamicOptionsProvider {
-  public func results() async throws -> Self.Result { throw _unavailable() }
-  public func defaultResult() async -> Self.DefaultValue? { nil }
-}
 public struct IntFromDoubleResolver: @unchecked Sendable {
   private var _roundingRule: FloatingPointRoundingRule?; public var roundingRule: FloatingPointRoundingRule { get { _roundingRule ?? _missing() } set { _roundingRule = newValue } }
   public init(roundingRule: FloatingPointRoundingRule) { self.roundingRule = roundingRule }
@@ -546,8 +525,6 @@ public protocol Resolver {
   associatedtype Input
   associatedtype Output
 }
-extension Resolver {
-}
 public protocol ResolverSpecification {
   associatedtype Output
 }
@@ -564,8 +541,6 @@ extension ResolverSpecificationBuilder { public struct Specification: @unchecked
   init() {}
 } }
 public protocol RangeCheckingResolver {
-}
-extension RangeCheckingResolver {
 }
 public protocol RangeComparableProperty {
 }
@@ -589,11 +564,6 @@ public struct ConfirmationConditions: @unchecked Sendable {
   public static var lowConfidenceSource: ConfirmationConditions { var it = ConfirmationConditions(); it._which = "lowConfidenceSource"; return it }
   init() {}
 }
-extension IntentResult {
-  public var value: Self.Value? { nil }
-}
-extension IntentDialog {
-}
 public protocol ResultsCollection {
   associatedtype Result
   var promptLabel: LocalizedStringResource? { get }
@@ -604,19 +574,8 @@ extension ResultsCollection {
   public var promptLabel: LocalizedStringResource? { nil }
   public var usesIndexedCollation: Bool { false }
 }
-extension AppDependencyManager {
-  public func add<Dependency>(key: AnyHashable? = nil, dependency: @escaping @autoclosure () -> () throws -> Dependency) { _idle() }
-  public func add<Dependency>(key: AnyHashable? = nil, dependency: @escaping @autoclosure () -> Dependency) { _idle() }
-  public func add<Dependency>(key: AnyHashable? = nil, dependency: @escaping () async throws -> Dependency) { _idle() }
-}
 extension AppDependencyManager { public enum Error: Swift.Error, Sendable {
 } }
-extension AppDependency {
-}
-extension IntentParameterSummary {
-}
-extension ParameterSummaryString {
-}
 public enum EquatableComparisonOperator: Sendable {
   case equalTo
   case notEqualTo
@@ -652,8 +611,6 @@ public struct IntentSystemContext: @unchecked Sendable {
   public var locale: Locale = .current
   public var preciseTimestamp: Date? = nil
   init() {}
-}
-extension IntentDescription {
 }
 public struct IntentDeprecation: @unchecked Sendable {
   private var _message: LocalizedStringResource?; public var message: LocalizedStringResource { get { _message ?? "" } set { _message = newValue } }
@@ -729,8 +686,6 @@ public protocol OwnershipProvidingEntity {
 public protocol AppUnionValue {
   associatedtype Cases
 }
-extension AppUnionValue {
-}
 public protocol AppUnionValueCasesProviding {
   associatedtype UnionValue
 }
@@ -749,10 +704,6 @@ public struct EntityIdentifier: Hashable, @unchecked Sendable {
   public init<Entity>(for a: Entity) {  }
   public init?(activityIdentifier: String) {  }
   init() {}
-}
-extension EntityIdentifierConvertible {
-  public static func entityIdentifier(for a: String) -> Self? { nil }
-  public var entityIdentifierString: String { "" }
 }
 public struct FileEntityIdentifier: @unchecked Sendable {
   public var draftIdentifier: String? = nil
@@ -790,17 +741,10 @@ public protocol AppEntityAnnotatable {
 extension AppEntityAnnotatable {
   public var appEntityIdentifier: EntityIdentifier? { nil }
 }
-extension EntityQuery {
-  public func suggestedEntities() async throws -> Self.Result { throw _unavailable() }
-}
 public protocol IndexedEntityQuery {
-}
-extension IndexedEntityQuery {
 }
 extension EnumerableEntityQuery {
   public static var findIntentDescription: IntentDescription? { nil }
-}
-extension EntityStringQuery {
 }
 public protocol EntityPropertyQuery {
   associatedtype ComparatorMappingType
@@ -882,7 +826,6 @@ public struct UniqueAppEntityProvider: @unchecked Sendable {
 }
 extension EntityProperty {
   public convenience init(identifier: String) { self.init() }
-  public convenience init(identifier: String, title: LocalizedStringResource) { self.init() }
   public convenience init(identifier: String, title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil) { self.init() }
   public convenience init(title: LocalizedStringResource? = nil, description: LocalizedStringResource? = nil, authenticationPolicy: IntentAuthenticationPolicy? = nil, visibility: IntentVisibility? = nil) { self.init() }
 }
@@ -895,18 +838,10 @@ public struct EntityPropertyModifiers: @unchecked Sendable {
 extension DisplayRepresentation {
   public init(title: LocalizedStringResource, subtitle: LocalizedStringResource? = nil, synonyms: [LocalizedStringResource], image: @escaping () async throws -> DisplayRepresentation.Image?) { self.title = title; self.subtitle = subtitle; self.synonyms = synonyms }
 }
-extension DisplayRepresentation.Image {
-}
-extension DisplayRepresentation.Image.DisplayStyle {
-}
-extension TypeDisplayRepresentation {
-}
 public protocol StaticDisplayRepresentable {
 }
 public protocol CaseDisplayRepresentable {
   var localizedStringResource: LocalizedStringResource { get }
-}
-extension CaseDisplayRepresentable {
 }
 public struct IntentValueRepresentation: @unchecked Sendable {
   init() {}
@@ -1033,14 +968,10 @@ public struct IntentItemSection: @unchecked Sendable {
 }
 extension IntentItemSection { public enum Builder: Sendable {
 } }
-extension IntentCollectionSize {
-}
 public struct IntentResponseStream: @unchecked Sendable {
   init() {}
 }
 public protocol AppIntentsExtension {
-}
-extension AppIntentsPackage {
 }
 extension AppSchema { public protocol AudioIntent {
 } }
@@ -1369,8 +1300,6 @@ extension UISceneAppIntent {
 }
 public protocol AppIntentSceneDelegate: NSObjectProtocol {
 }
-extension AppIntentSceneDelegate {
-}
 public struct EmptySnippetIntent: @unchecked Sendable {
   init() {}
 }
@@ -1449,24 +1378,11 @@ public struct AppEntityTraits: @unchecked Sendable {
 }
 public protocol UITableViewAppIntentsDataSource {
 }
-extension UITableViewAppIntentsDataSource {
-}
 public protocol NSTableViewAppIntentsDataSource {
-}
-extension NSTableViewAppIntentsDataSource {
 }
 public protocol UICollectionViewAppIntentsDataSource {
 }
-extension UICollectionViewAppIntentsDataSource {
-}
 public protocol NSCollectionViewAppIntentsDataSource {
-}
-extension NSCollectionViewAppIntentsDataSource {
-}
-extension AppShortcutsProvider {
-  public static var appShortcuts: [AppShortcut] { [] }
-}
-extension AppShortcutPhrase {
 }
 public struct NegativeAppShortcutPhrase: @unchecked Sendable {
   public init(_ a: String) {  }
@@ -1521,7 +1437,6 @@ public struct AppShortcutParameterPresentationTitleString: @unchecked Sendable {
   init() {}
 }
 public struct ShortcutsLink: @unchecked Sendable {
-  public init(action: @escaping () -> Void) {  }
   init() {}
 }
 public struct ShortcutsLinkStyle: @unchecked Sendable {
@@ -1536,9 +1451,6 @@ public struct ShortcutsLinkStyle: @unchecked Sendable {
 }
 public struct SiriTipViewStyle: @unchecked Sendable {
   private var _which = ""
-  public static var automatic: SiriTipViewStyle { var it = SiriTipViewStyle(); it._which = "automatic"; return it }
-  public static var dark: SiriTipViewStyle { var it = SiriTipViewStyle(); it._which = "dark"; return it }
-  public static var light: SiriTipViewStyle { var it = SiriTipViewStyle(); it._which = "light"; return it }
   init() {}
 }
 public struct SiriTipView: @unchecked Sendable {
@@ -1621,8 +1533,6 @@ public struct FocusFilterSuggestionContext: @unchecked Sendable {
 public enum SetFocusFilterIntentError: Swift.Error, Sendable {
   case missingParameterValue
   case notFound
-}
-extension AppIntentError {
 }
 public protocol CustomAppIntentErrorConvertible {
   var appIntentError: AppIntentError { get }

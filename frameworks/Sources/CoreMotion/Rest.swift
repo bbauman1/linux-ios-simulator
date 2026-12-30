@@ -16,19 +16,11 @@ extension CMMotionManager {
 }
 public protocol CMBodyIdentifiable {
 }
-extension CMError {
-}
 extension CMCalibratedMagneticField {
   public init(field: CMMagneticField, accuracy: CMMagneticFieldCalibrationAccuracy) { self.field = field; self.accuracy = accuracy }
 }
-extension CMAttitude {
-}
 extension CMRotationMatrix {
   public init(m11: Double, m12: Double, m13: Double, m21: Double, m22: Double, m23: Double, m31: Double, m32: Double, m33: Double) { self.m11 = m11; self.m12 = m12; self.m13 = m13; self.m21 = m21; self.m22 = m22; self.m23 = m23; self.m31 = m31; self.m32 = m32; self.m33 = m33 }
-}
-extension CMQuaternion {
-}
-extension CMAttitudeReferenceFrame {
 }
 open class CMHeadphoneMotionManager: NSObject, @unchecked Sendable {
   open var isDeviceMotionAvailable: Bool = false
@@ -50,8 +42,6 @@ extension CMHeadphoneMotionManagerDelegate {
   public func headphoneMotionManagerDidConnect(_ a: CMHeadphoneMotionManager) {  }
   public func headphoneMotionManagerDidDisconnect(_ a: CMHeadphoneMotionManager) {  }
 }
-extension CMAcceleration {
-}
 open class CMRecordedAccelerometerData: NSObject, @unchecked Sendable {
   open var startDate: Date = Date(timeIntervalSince1970: 0)
   open var identifier: UInt64 = 0
@@ -65,15 +55,11 @@ open class CMSensorRecorder: NSObject, @unchecked Sendable {
 }
 open class CMSensorDataList: NSObject, @unchecked Sendable {
 }
-extension CMRotationRate {
-}
 open class CMRotationRateData: NSObject, @unchecked Sendable {
   private var _rotationRate: CMRotationRate?; open var rotationRate: CMRotationRate { get { if let it = _rotationRate { return it }; let it: CMRotationRate = CMRotationRate(); _rotationRate = it; return it } set { _rotationRate = newValue } }
 }
 open class CMRecordedRotationRateData: NSObject, @unchecked Sendable {
   open var startDate: Date = Date(timeIntervalSince1970: 0)
-}
-extension CMMagneticField {
 }
 extension CMAltimeter {
   public func stopAbsoluteAltitudeUpdates() { _idle() }
@@ -138,8 +124,6 @@ open class CMWaterTemperature: NSObject, @unchecked Sendable {
   open var date: Date = Date(timeIntervalSince1970: 0)
   private var _temperature: Measurement<UnitTemperature>?; open var temperature: Measurement<UnitTemperature> { get { if let it = _temperature { return it }; let it: Measurement<UnitTemperature> = Measurement(value: 0, unit: .baseUnit()); _temperature = it; return it } set { _temperature = newValue } }
   private var _temperatureUncertainty: Measurement<UnitTemperature>?; open var temperatureUncertainty: Measurement<UnitTemperature> { get { if let it = _temperatureUncertainty { return it }; let it: Measurement<UnitTemperature> = Measurement(value: 0, unit: .baseUnit()); _temperatureUncertainty = it; return it } set { _temperatureUncertainty = newValue } }
-}
-extension CMMotionActivityManager {
 }
 open class CMHeadphoneActivityManager: NSObject, @unchecked Sendable {
   open var isActivityAvailable: Bool = false

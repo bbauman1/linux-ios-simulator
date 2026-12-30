@@ -58,10 +58,6 @@ extension CIContext {
   public func createCGImage(_ a: CIImage, from: CGRect, format: CIFormat, colorSpace: CGColorSpace? = nil, deferred: Bool, calculateHDRStats: Bool) -> CGImage? { _idle(); return nil }
   public func estimateRender(_ a: CIImage, from: CGRect, to: CIRenderDestination, at: CGPoint) throws -> CIRenderTask { throw _unavailable() }
 }
-extension CIImageRepresentationOption {
-}
-extension CIContextOption {
-}
 extension CIImage {
   public func matchedToWorkingSpace(from: CGColorSpace) -> CIImage? { _idle(); return nil }
   public func matchedFromWorkingSpace(to: CGColorSpace) -> CIImage? { _idle(); return nil }
@@ -69,8 +65,6 @@ extension CIImage {
   public func autoAdjustmentFilters() -> [CIFilter] { _idle(); return [] }
   public func autoAdjustmentFilters(options: [CIImageAutoAdjustmentOption : Any]? = nil) -> [CIFilter] { _idle(); return [] }
   public func regionOfInterest(for a: CIImage, in b: CGRect) -> CGRect { _idle(); return .zero }
-}
-extension CIImageOption {
 }
 public struct CIImageAutoAdjustmentOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
@@ -272,7 +266,6 @@ extension CIFilter {
   public static func systemToneMap() -> any CIFilter & CISystemToneMap { _missing("systemToneMap") }
 }
 extension CIFilterProtocol {
-  public var outputImage: CIImage? { nil }
   public static func customAttributes() -> [String : Any]? { nil }
 }
 public protocol CIBokehBlur {
@@ -289,19 +282,11 @@ extension CIBokehBlur {
   public var ringSize: Float { 0 }
   public var softness: Float { 0 }
 }
-extension CIBoxBlur {
-  public var inputImage: CIImage? { nil }
-  public var radius: Float { 0 }
-}
 public protocol CIDiscBlur {
   var inputImage: CIImage? { get }
   var radius: Float { get }
 }
 extension CIDiscBlur {
-  public var inputImage: CIImage? { nil }
-  public var radius: Float { 0 }
-}
-extension CIGaussianBlur {
   public var inputImage: CIImage? { nil }
   public var radius: Float { 0 }
 }
@@ -326,14 +311,6 @@ public protocol CIMorphologyGradient {
   var radius: Float { get }
 }
 extension CIMorphologyGradient {
-  public var inputImage: CIImage? { nil }
-  public var radius: Float { 0 }
-}
-extension CIMorphologyMaximum {
-  public var inputImage: CIImage? { nil }
-  public var radius: Float { 0 }
-}
-extension CIMorphologyMinimum {
   public var inputImage: CIImage? { nil }
   public var radius: Float { 0 }
 }
@@ -395,18 +372,6 @@ extension CIColorAbsoluteDifference {
   public var inputImage: CIImage? { nil }
   public var inputImage2: CIImage? { nil }
 }
-extension CIColorClamp {
-  public var inputImage: CIImage? { nil }
-}
-extension CIColorControls {
-  public var brightness: Float { 0 }
-  public var contrast: Float { 0 }
-  public var inputImage: CIImage? { nil }
-  public var saturation: Float { 0 }
-}
-extension CIColorMatrix {
-  public var inputImage: CIImage? { nil }
-}
 public protocol CIColorPolynomial {
   var alphaCoefficients: CIVector { get }
   var blueCoefficients: CIVector { get }
@@ -416,10 +381,6 @@ public protocol CIColorPolynomial {
 }
 extension CIColorPolynomial {
   public var inputImage: CIImage? { nil }
-}
-extension CIColorThreshold {
-  public var inputImage: CIImage? { nil }
-  public var threshold: Float { 0 }
 }
 public protocol CIColorThresholdOtsu {
   var inputImage: CIImage? { get }
@@ -437,24 +398,6 @@ public protocol CIDisparityToDepth {
   var inputImage: CIImage? { get }
 }
 extension CIDisparityToDepth {
-  public var inputImage: CIImage? { nil }
-}
-extension CIExposureAdjust {
-  public var ev: Float { 0 }
-  public var inputImage: CIImage? { nil }
-}
-extension CIGammaAdjust {
-  public var inputImage: CIImage? { nil }
-  public var power: Float { 0 }
-}
-extension CIHueAdjust {
-  public var angle: Float { 0 }
-  public var inputImage: CIImage? { nil }
-}
-extension CILinearToSRGBToneCurve {
-  public var inputImage: CIImage? { nil }
-}
-extension CISRGBToneCurveToLinear {
   public var inputImage: CIImage? { nil }
 }
 public protocol CISystemToneMap {
@@ -492,10 +435,6 @@ extension CIToneCurve {
   public var point3: CGPoint { .zero }
   public var point4: CGPoint { .zero }
   public var extrapolate: Bool { false }
-}
-extension CIVibrance {
-  public var amount: Float { 0 }
-  public var inputImage: CIImage? { nil }
 }
 public protocol CIWhitePointAdjust {
   var color: CIColor { get }
@@ -568,9 +507,6 @@ extension CIColorCurves {
   public var curvesData: Data { Data() }
   public var inputImage: CIImage? { nil }
 }
-extension CIColorInvert {
-  public var inputImage: CIImage? { nil }
-}
 public protocol CIColorMap {
   var gradientImage: CIImage? { get }
   var inputImage: CIImage? { get }
@@ -578,10 +514,6 @@ public protocol CIColorMap {
 extension CIColorMap {
   public var gradientImage: CIImage? { nil }
   public var inputImage: CIImage? { nil }
-}
-extension CIColorMonochrome {
-  public var inputImage: CIImage? { nil }
-  public var intensity: Float { 0 }
 }
 public protocol CIConvertLab {
   var inputImage: CIImage? { get }
@@ -599,10 +531,6 @@ extension CIDither {
   public var inputImage: CIImage? { nil }
   public var intensity: Float { 0 }
 }
-extension CIColorPosterize {
-  public var inputImage: CIImage? { nil }
-  public var levels: Float { 0 }
-}
 public protocol CIDocumentEnhancer {
   var amount: Float { get }
   var inputImage: CIImage? { get }
@@ -611,24 +539,12 @@ extension CIDocumentEnhancer {
   public var amount: Float { 0 }
   public var inputImage: CIImage? { nil }
 }
-extension CIFalseColor {
-  public var inputImage: CIImage? { nil }
-}
 public protocol CILabDeltaE {
   var image2: CIImage? { get }
   var inputImage: CIImage? { get }
 }
 extension CILabDeltaE {
   public var image2: CIImage? { nil }
-  public var inputImage: CIImage? { nil }
-}
-extension CIMaskToAlpha {
-  public var inputImage: CIImage? { nil }
-}
-extension CIMaximumComponent {
-  public var inputImage: CIImage? { nil }
-}
-extension CIMinimumComponent {
   public var inputImage: CIImage? { nil }
 }
 public protocol CIPaletteCentroid {
@@ -652,23 +568,13 @@ extension CIPalettize {
   public var perceptual: Bool { false }
 }
 extension CIPhotoEffect {
-  public var inputImage: CIImage? { nil }
   public var extrapolate: Bool { false }
-}
-extension CISepiaTone {
-  public var inputImage: CIImage? { nil }
-  public var intensity: Float { 0 }
 }
 public protocol CIThermal {
   var inputImage: CIImage? { get }
 }
 extension CIThermal {
   public var inputImage: CIImage? { nil }
-}
-extension CIVignette {
-  public var inputImage: CIImage? { nil }
-  public var intensity: Float { 0 }
-  public var radius: Float { 0 }
 }
 public protocol CIVignetteEffect {
   var center: CGPoint { get }
@@ -688,10 +594,6 @@ public protocol CIXRay {
   var inputImage: CIImage? { get }
 }
 extension CIXRay {
-  public var inputImage: CIImage? { nil }
-}
-extension CICompositeOperation {
-  public var backgroundImage: CIImage? { nil }
   public var inputImage: CIImage? { nil }
 }
 public protocol CIConvolution {
@@ -972,11 +874,6 @@ extension CIRoundedRectangleStrokeGenerator {
   public var width: Float { 0 }
   public var smoothness: Float { 0 }
 }
-extension CICheckerboardGenerator {
-  public var center: CGPoint { .zero }
-  public var sharpness: Float { 0 }
-  public var width: Float { 0 }
-}
 public protocol CILenticularHaloGenerator {
   var center: CGPoint { get }
   var color: CIColor { get }
@@ -1032,10 +929,6 @@ extension CIPDF417BarcodeGenerator {
   public var minWidth: Float { 0 }
   public var preferredAspectRatio: Float { 0 }
   public var rows: Float { 0 }
-}
-extension CIQRCodeGenerator {
-  public var correctionLevel: String { "" }
-  public var message: Data { Data() }
 }
 public protocol CIRandomGenerator {
 }
@@ -1170,11 +1063,6 @@ public protocol CIKeystoneCorrectionVertical {
 extension CIKeystoneCorrectionVertical {
   public var focalLength: Float { 0 }
 }
-extension CILanczosScaleTransform {
-  public var aspectRatio: Float { 0 }
-  public var inputImage: CIImage? { nil }
-  public var scale: Float { 0 }
-}
 public protocol CIPerspectiveCorrection {
   var crop: Bool { get }
 }
@@ -1234,15 +1122,6 @@ extension CIHueSaturationValueGradient {
   public var radius: Float { 0 }
   public var softness: Float { 0 }
   public var value: Float { 0 }
-}
-extension CILinearGradient {
-  public var point0: CGPoint { .zero }
-  public var point1: CGPoint { .zero }
-}
-extension CIRadialGradient {
-  public var center: CGPoint { .zero }
-  public var radius0: Float { 0 }
-  public var radius1: Float { 0 }
 }
 public protocol CISmoothLinearGradient {
   var color0: CIColor { get }
@@ -1396,21 +1275,6 @@ extension CIKMeans {
 }
 public protocol CIRowAverage {
 }
-extension CISharpenLuminance {
-  public var inputImage: CIImage? { nil }
-  public var radius: Float { 0 }
-  public var sharpness: Float { 0 }
-}
-extension CIUnsharpMask {
-  public var inputImage: CIImage? { nil }
-  public var intensity: Float { 0 }
-  public var radius: Float { 0 }
-}
-extension CIBlendWithMask {
-  public var backgroundImage: CIImage? { nil }
-  public var inputImage: CIImage? { nil }
-  public var maskImage: CIImage? { nil }
-}
 public protocol CIBloom {
   var inputImage: CIImage? { get }
   var intensity: Float { get }
@@ -1453,11 +1317,6 @@ extension CICoreMLModel {
   public var inputImage: CIImage? { nil }
   public var softmaxNormalization: Bool { false }
 }
-extension CICrystallize {
-  public var center: CGPoint { .zero }
-  public var inputImage: CIImage? { nil }
-  public var radius: Float { 0 }
-}
 public protocol CIDepthOfField {
   var inputImage: CIImage? { get }
   var point0: CGPoint { get }
@@ -1483,10 +1342,6 @@ public protocol CIEdgeWork {
 extension CIEdgeWork {
   public var inputImage: CIImage? { nil }
   public var radius: Float { 0 }
-}
-extension CIEdges {
-  public var inputImage: CIImage? { nil }
-  public var intensity: Float { 0 }
 }
 public protocol CIGaborGradients {
   var inputImage: CIImage? { get }
@@ -1568,11 +1423,6 @@ extension CIPersonSegmentation {
   public var inputImage: CIImage? { nil }
   public var qualityLevel: Int { 0 }
 }
-extension CIPixellate {
-  public var center: CGPoint { .zero }
-  public var inputImage: CIImage? { nil }
-  public var scale: Float { 0 }
-}
 public protocol CIPointillize {
   var center: CGPoint { get }
   var inputImage: CIImage? { get }
@@ -1641,10 +1491,6 @@ extension CISpotLight {
   public var brightness: Float { 0 }
   public var concentration: Float { 0 }
   public var inputImage: CIImage? { nil }
-}
-extension CIAffineClamp {
-  public var inputImage: CIImage? { nil }
-  public var transform: CGAffineTransform { .identity }
 }
 public protocol CIAffineTile {
   var inputImage: CIImage? { get }
@@ -2086,10 +1932,6 @@ public struct CIRAWDecoderVersion: RawRepresentable, Hashable, @unchecked Sendab
   public static let version9 = CIRAWDecoderVersion(rawValue: "version9")
   public static let version9DNG = CIRAWDecoderVersion(rawValue: "version9DNG")
 }
-extension CIColor {
-}
-extension CIVector {
-}
 open class CIKernel: NSObject, @unchecked Sendable {
   open var name: String = ""
   public convenience init(functionName: String, fromMetalLibraryData: Data) throws { self.init() }
@@ -2169,8 +2011,6 @@ open class CIFilterShape: NSObject, @unchecked Sendable {
   open func union(with: CIFilterShape) -> CIFilterShape { _idle(); return CIFilterShape() }
   open func union(with: CGRect) -> CIFilterShape { _idle(); return CIFilterShape() }
 }
-extension CIFormat {
-}
 extension CIImageProcessorKernel {
   public static func roiTileArray(forInput: Int32, arguments: [String : Any]? = nil, outputRect: CGRect) -> [CIVector] { _idle(); return [] }
   public static func apply(tiledExtent: [CIVector], inputs: [CIImage]? = nil, arguments: [String : Any]? = nil) throws -> CIImage { throw _unavailable() }
@@ -2178,20 +2018,13 @@ extension CIImageProcessorKernel {
   public static func process(with: [any CIImageProcessorInput]? = nil, arguments: [String : Any]? = nil, outputs: [any CIImageProcessorOutput]) throws { throw _unavailable() }
 }
 extension CIImageProcessorInput {
-  public var metalTexture: (any MTLTexture)? { nil }
   public var pixelBuffer: CVPixelBuffer? { nil }
-  public var region: CGRect { .zero }
-  public var bytesPerRow: Int { 0 }
   public var digest: UInt64 { 0 }
   public var roiTileCount: Int { 0 }
   public var roiTileIndex: Int { 0 }
 }
 extension CIImageProcessorOutput {
-  public var metalTexture: (any MTLTexture)? { nil }
   public var pixelBuffer: CVPixelBuffer? { nil }
-  public var region: CGRect { .zero }
-  public var metalCommandBuffer: (any MTLCommandBuffer)? { nil }
-  public var bytesPerRow: Int { 0 }
   public var digest: UInt64 { 0 }
   public func temporaryPixelBuffer(identifier: String, format: OSType, width: Int, height: Int, attributes: [AnyHashable : Any]?) -> CVPixelBuffer? { nil }
 }
@@ -2282,8 +2115,6 @@ extension CIDataMatrixCodeDescriptor { public enum ECCVersion: Int, Sendable {
   case v140
   case v200
 } }
-extension CIDetector {
-}
 open class CIPlugIn: NSObject, @unchecked Sendable {
   public static func loadNonExecutablePlugIns() { _idle() }
   public static func loadNonExecutablePlugIn(_ a: URL!) { _idle() }
