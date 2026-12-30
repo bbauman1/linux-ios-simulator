@@ -198,6 +198,10 @@ extension Text {
             entries[item.id] = Entry(text: item.text, frame: frame, layout: Text.Layout(storage: .init(item.engine.placement(item.text, size: frame.size)))); changed = true
         }
         hasNews = hasNews || changed
+        collect(host)
+    }
+    /// Runs with every layout of the view, also when it has no text any more.
+    func collect(_ host: ViewHost) {
         if isWaiting { return }
         isWaiting = true
         host.scheduleAfterLayout { [self] in

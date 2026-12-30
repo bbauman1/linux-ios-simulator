@@ -64,6 +64,20 @@ private struct Framed: LabeledContentStyle { func makeBody(configuration: Config
         for t in 0..<4 { _ = h.render(); h.advance(to: Double(t)) }
         #expect(seen.count == 2 && seen.last?.0.minY == 20 && seen.last?.0.minX == 0)
     }
+    @Test func placesOfWordsThatLeave() {
+        struct Page: View {
+            @State private var isShown = true
+            let seen: (Int) -> Void
+            var body: some View {
+                VStack { if isShown { Text("one") }; Color.red.frame(width: 20, height: 20).onAppear { DispatchQueue.main.async { isShown = false } } }
+                    .overlayPreferenceValue(Text.LayoutKey.self) { layouts in let _ = seen(layouts.count); Color.clear }
+            }
+        }
+        var seen: [Int] = []
+        let h = host(300, 200, Page { seen.append($0) })
+        for t in 0..<6 { _ = h.render(); h.advance(to: Double(t)); RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
+        #expect(seen.contains(1) && seen.last == 0)
+    }
     @Test func secondaryActionsShareAMenu() {
         let page = NavigationStack { Text("page").toolbar { ToolbarItem(placement: .secondaryAction) { Button("First") {} }; ToolbarItem(placement: .secondaryAction) { Button("Second") {} } } }
         let labels = phone(page).labels

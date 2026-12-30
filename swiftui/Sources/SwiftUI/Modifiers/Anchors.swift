@@ -75,7 +75,7 @@ private struct PreferenceDecoration<Content: View, K: PreferenceKey, V: View>: V
         if K.self == Text.LayoutKey.self {
             let _ = revision
             let _ = layouts.onChange = { revision += 1 }
-            DecorationView(content: content.transformEnvironment(\.textLayouts) { [layouts] in $0.append(layouts) }, decoration: make(layouts.value as! K.Value), alignment: alignment, isBehind: isBehind)
+            DecorationView(content: content.transformEnvironment(\.textLayouts) { [layouts] in $0.append(layouts) }, decoration: make(layouts.value as! K.Value), alignment: alignment, isBehind: isBehind, layouts: layouts)
         } else { DecorationView(content: content.observePreference(K.self) { value = $0 }, decoration: make(value), alignment: alignment, isBehind: isBehind) }
     }
 }
