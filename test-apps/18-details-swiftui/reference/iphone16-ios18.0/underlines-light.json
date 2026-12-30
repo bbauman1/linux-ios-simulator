@@ -1,0 +1,240 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "Solid gypsum",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              45.5,
+              315.167,
+              103,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Solid red",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              168.5,
+              315.167,
+              67.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Dot gypsum",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              45.5,
+              349.5,
+              92.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Dot red",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              158.167,
+              349.5,
+              57,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Dash gypsum",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              45.5,
+              383.833,
+              104.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Dash red",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              169.833,
+              383.833,
+              68.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "DashDot gypsum",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              45.5,
+              418.167,
+              131.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "DashDot red",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              197.167,
+              418.167,
+              95.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "DashDotDot gypsum",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              45.5,
+              452.5,
+              159,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "DashDotDot red",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.5,
+              452.5,
+              123,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Large gypsum",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              45.5,
+              486.833,
+              207.333,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "Both of them",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              45.5,
+              541.5,
+              98.667,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

@@ -413,7 +413,7 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
   CGRect r = [self placeOf:control], a = self.area;
   _UIContextMenuView *v = [self make:_menu submenu:NO];
   CGFloat below = CGRectGetMaxY(a) - CGRectGetMinY(r), above = CGRectGetMaxY(r) - CGRectGetMinY(a);
-  BOOL down = v.wanted <= below || below >= above;
+  BOOL down = below >= above;  // even where there is room below: measured on iOS 27.2
   if (!down && reversible) { _reversed = YES; v = [self make:_menu submenu:NO]; }
   CGFloat h = MIN(v.wanted, down ? below : above), x = CGRectGetMidX(r) > CGRectGetMidX(a) ? CGRectGetMaxX(r) - kWidth : CGRectGetMinX(r);
   x = MAX(CGRectGetMinX(a), MIN(x, CGRectGetMaxX(a) - kWidth));

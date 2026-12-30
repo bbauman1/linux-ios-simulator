@@ -3,9 +3,9 @@ import Metal
 
 // The loss of a YOLO network (Redmon and Farhadi, "YOLO9000: Better, Faster, Stronger"). Every pixel of its result is a cell
 // that guesses a few boxes. A box is x, y, width, height, confidence and one number for each class, all as channels.
-// x, y and the confidence go through a sigmoid; width and height are the logarithm of how much larger the box is than its
-// anchor. Labels look the same, but with x and y between 0 and 1 and a confidence of 1 where something is. The documentation
-// gives none of this, so the form of the labels and the numbers to start with are guesses.
+// x and y go through a sigmoid; width and height are the logarithm of how much larger the box is than its
+// anchor. Labels look the same, but with x and y between 0 and 1, sizes as fractions of the picture, and a confidence of 1
+// where something is. What the documentation leaves open follows numbers from Apple's simulator (test-apps/metal-probe).
 
 open class MPSCNNYOLOLossDescriptor: NSObject, NSCopying {
   open var xyLossDescriptor: MPSCNNLossDescriptor, whLossDescriptor: MPSCNNLossDescriptor, confidenceLossDescriptor: MPSCNNLossDescriptor, classesLossDescriptor: MPSCNNLossDescriptor
@@ -43,28 +43,28 @@ struct Boxes: @unchecked Sendable {
   func all(_ y: Tensor, _ t: Tensor) -> Loss.Found {
     let boxes = max(1, d.numberOfAnchorBoxes), each = y.channels / boxes, cells = y.width * y.height; var out = Loss.Found(loss: .like(y), prediction: .like(y), label: .like(y)); guard each >= 5, t.data.count == y.data.count else { return out }
     func sigmoid(_ v: Float) -> Float { 1 / (1 + exp(-v)) }
-    func at(_ cell: Int, _ box: Int, _ c: Int) -> Int { cell * y.channels + box * each + c }
-    func box(_ v: Tensor, _ cell: Int, _ b: Int, guess: Bool) -> Box {
-      let x = v.data[at(cell, b, 0)], z = v.data[at(cell, b, 1)], w = b * 2 + 1 < anchors.count ? anchors[b * 2] : 1, h = b * 2 + 1 < anchors.count ? anchors[b * 2 + 1] : 1
-      return Box(x: (Float(cell % y.width) + (guess ? sigmoid(x) : x)) / Float(y.width), y: (Float(cell / y.width) + (guess ? sigmoid(z) : z)) / Float(y.height), width: guess ? w * exp(v.data[at(cell, b, 2)]) : v.data[at(cell, b, 2)], height: guess ? h * exp(v.data[at(cell, b, 3)]) : v.data[at(cell, b, 3)])
-    }
-    let count = cells * boxes; var real: [Box] = [], there = [Bool](repeating: false, count: count)
-    for i in 0..<count where t.data[at(i / boxes, i % boxes, 4)] > 0 { there[i] = true; real.append(box(t, i / boxes, i % boxes, guess: false)) }
+    func at(_ i: Int, _ c: Int) -> Int { i / boxes * y.channels + i % boxes * each + c }
+    func anchor(_ i: Int, _ c: Int) -> Float { let k = i % boxes * 2 + c; return k < anchors.count ? anchors[k] : 1 }
+    let count = cells * boxes, there = (0..<count).map { t.data[at($0, 4)] > 0 }, one = 1 / Float(max(1, there.reduce(0) { $0 + ($1 ? 1 : 0) }))
     /// One kind of numbers, every box a pixel of its own
     func part(_ l: Loss, _ from: Int, _ n: Int, _ label: (Int, Int) -> Float, _ much: (Int) -> Float) {
-      guard n > 0 else { return }; var a = Tensor(count, 1, n), b = a, w = Tensor(count, 1, 1)
-      for i in 0..<count { w.data[i] = much(i); for c in 0..<n { a.data[i * n + c] = y.data[at(i / boxes, i % boxes, from + c)]; b.data[i * n + c] = label(i, c) } }
+      guard n > 0 else { return }; var a = Tensor(count, 1, n), b = a, w = Tensor(count, 1, 1); let place = from == 0
+      // The average is one over all cells, twice as many for all but the classes. Whether the two are the boxes that are there isn't known: both pictures measured had two.
+      let mean: Float = d.reductionType == .mean ? 1 / Float(cells * (l.type == .softMaxCrossEntropy ? 1 : 2)) : 1
+      for i in 0..<count { w.data[i] = much(i) * mean; for c in 0..<n { let v = y.data[at(i, from + c)]; a.data[i * n + c] = place ? sigmoid(v) : v; b.data[i * n + c] = there[i] || from == 4 ? label(i, c) : 0 } }
       let f = l.all(a, b, w, l.weight); out.used += f.used
-      for i in 0..<count { for c in 0..<n { let to = at(i / boxes, i % boxes, from + c), k = i * n + c; out.loss.data[to] = f.loss.data[k]; out.prediction.data[to] = f.prediction.data[k]; out.label.data[to] = f.label.data[k] } }
+      for i in 0..<count { for c in 0..<n { let to = at(i, from + c), k = i * n + c, s = a.data[k]; out.loss.data[to] = f.loss.data[k]; out.prediction.data[to] = f.prediction.data[k] * (place ? s * (1 - s) : 1); out.label.data[to] = f.label.data[k] } }
     }
-    func label(_ from: Int) -> (Int, Int) -> Float { { t.data[at($0 / boxes, $0 % boxes, from + $1)] } }
-    part(xy, 0, 2, label(0)) { there[$0] ? d.scaleXY : 0 }
-    part(wh, 2, 2, label(2)) { there[$0] ? d.scaleWH : 0 }
-    // How well each guess fits what is there. A guess that fits nothing should say so; one in between isn't judged.
-    var fits = [Float](repeating: 0, count: count)
-    for i in 0..<count { let g = box(y, i / boxes, i % boxes, guess: true); if there[i] { fits[i] = g.shared(box(t, i / boxes, i % boxes, guess: false)) } else { for r in real { fits[i] = max(fits[i], g.shared(r)) } } }
-    part(confidence, 4, 1, { i, _ in there[i] ? (d.rescore ? fits[i] : 1) * t.data[at(i / boxes, i % boxes, 4)] : fits[i] >= d.minIOUForObjectPresence ? 1 : 0 }) { there[$0] || fits[$0] >= d.minIOUForObjectPresence ? d.scaleObject : fits[$0] <= d.maxIOUForObjectAbsence ? d.scaleNoObject : 0 }
-    part(classes, 5, each - 5, label(5)) { there[$0] ? d.scaleClass : 0 }
+    part(xy, 0, 2, { t.data[at($0, $1)] }) { there[$0] ? d.scaleXY * one : 0 }
+    // Sizes follow scaleXY too: scaleWH changes nothing on Apple's side.
+    part(wh, 2, 2, { log(t.data[at($0, 2 + $1)] / anchor($0, $1)) }) { there[$0] ? d.scaleXY * one / 2 : 0 }
+    /// How well the guess fits what is in the same cell. Guesses where nothing is should always say so, however well they fit a neighbour: the two limits change nothing.
+    func fit(_ i: Int) -> Float {
+      func box(_ v: Tensor, _ guess: Bool) -> Box { let p = (0..<4).map { v.data[at(i, $0)] }; return guess ? Box(x: sigmoid(p[0]), y: sigmoid(p[1]), width: anchor(i, 0) * exp(p[2]), height: anchor(i, 1) * exp(p[3])) : Box(x: p[0], y: p[1], width: p[2], height: p[3]) }
+      return box(y, true).shared(box(t, false))
+    }
+    part(confidence, 4, 1, { i, _ in there[i] ? (d.rescore ? fit(i) : 1) * t.data[at(i, 4)] : 0 }) { (there[$0] ? d.scaleObject : d.scaleNoObject) / Float(cells) }
+    part(classes, 5, each - 5, { t.data[at($0, 5 + $1)] }) { there[$0] ? d.scaleClass * one : 0 }
     return out
   }
 }
@@ -95,7 +95,7 @@ open class MPSCNNYOLOLoss: MPSCNNKernel {
   open func encode(commandBuffer b: any MTLCommandBuffer, sourceImages s: [MPSImage], labels: [MPSCNNLossLabels], destinationImages d: [MPSImage]) {
     nonisolated(unsafe) let s = s, l = labels, d = d; let boxes = boxes
     _simRun(b) {
-      let found = s.indices.map { boxes.all(Tensor(s[$0], 0), Tensor(l[$0].labelsImage(), 0)) }; var rule = boxes.xy; rule.reduction = boxes.d.reductionType; rule.wholeBatch = boxes.d.reduceAcrossBatch
+      let found = s.indices.map { boxes.all(Tensor(s[$0], 0), Tensor(l[$0].labelsImage(), 0)) }; var rule = boxes.xy; rule.reduction = [.none, .count].contains(boxes.d.reductionType) ? boxes.d.reductionType : .sum; rule.wholeBatch = boxes.d.reduceAcrossBatch
       rule.reduce(found) { i, all, slope, _ in slope.write(d[i], 0, 0, 0, 0); let to = l[i].lossImage(); (all.data.count > 1 && to.width * to.height * to.featureChannels == 1 ? Tensor(1, 1, 1, data: [all.data.reduce(0, +)]) : all).write(to, 0, 0, 0, 0) }
     }
   }

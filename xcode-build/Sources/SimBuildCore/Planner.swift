@@ -32,6 +32,8 @@ public final class Planner {
         var clangFlags: [String] = []
         var objects: [String] = []
         var linkFlags: [String] = []
+        /// Files that `linkFlags` name and the build makes.
+        var linkInputs: [String] = []
         /// Set when the code lives in its own shared library.
         var library: String?
         var frameworkName: String?
@@ -153,7 +155,7 @@ public final class Planner {
                 let nextKey = Key(id: dependency.id, host: key.host)
                 guard target.kind != .macro, seen.insert(nextKey).inserted else { continue }
                 if target.kind.isDynamicCode { libraries.append(nextKey) }
-                else if target.kind.linksStatically || target.kind == .systemLibrary {
+                else if target.kind.linksStatically || target.kind == .systemLibrary || target.kind == .binary {
                     statics.append(nextKey)
                     visit(nextKey)
                 }
@@ -227,7 +229,7 @@ public final class Planner {
         let layout = layout(target, host: key.host)
         var output = Output()
 
-        if target.kind == .binary { return output }
+        if target.kind == .binary { return try planBinary(target, layout, host: key.host) }
         if target.kind == .systemLibrary {
             let map = (target.package?.directory ?? "").appending(path: "module.modulemap")
             output.clangFlags = ["-fmodule-map-file=" + map]
@@ -848,11 +850,12 @@ public final class Planner {
         }
         var allObjects = objects
         var flags: [String] = linkFlags(target)
-        var needsCxx = usesCxx
+        var needsCxx = usesCxx, made: [String] = []
         for dependency in links.statics {
             guard let product = outputs[dependency] else { continue }
             allObjects += product.objects
             flags += product.linkFlags
+            made += product.linkInputs
             needsCxx = needsCxx || product.usesCxx
         }
         for library in target.prebuiltLibraries {
@@ -866,7 +869,7 @@ public final class Planner {
             // The app has a main function as well. The first one is used, and the tests' objects come first.
             arguments += ["-lXCTest", "-lTesting", "-Xlinker", "--allow-multiple-definition"]
         } else if target.kind.isTest { arguments += ["-Xlinker", "--unresolved-symbols=ignore-all"] }
-        var inputs = allObjects
+        var inputs = allObjects + made
         var searched: Set<String> = []
         var allLibraries = links.libraries
         // A library's own libraries have to be found at run time too.
@@ -899,6 +902,32 @@ public final class Planner {
         add("Link \(target.name)" + (key.host ? " (macro)" : ""),
             [key.host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + objectList],
             inputs: inputs + [objectList, argumentFile], outputs: [layout.binary])
+    }
+
+    /// A library that a package only offers compiled. Linux can use it after conversion, if it is a static one for Intel simulators.
+    private func planBinary(_ target: BuildTarget, _ layout: Layout, host: Bool) throws -> Output {
+        var output = Output()
+        let path = target.prebuiltLibraries.first ?? target.name
+        do {
+            guard !host, let path = target.prebuiltLibraries.first else { throw SimBuildError("it has not been downloaded") }
+            #if !arch(x86_64)
+            throw SimBuildError("compiled libraries only work on Intel and AMD processors")
+            #endif
+            guard !toolchain.compiledLibrarySupport.isEmpty else { throw SimBuildError("the toolchain file names no \"compiledLibrarySupport\"") }
+            let library = try BinaryLibrary.find(in: path)
+            try library.check()
+            let archive = layout.intermediates.appending(path: "lib\(target.name).a")
+            add("Convert \(target.name)", tool("convert-library", [library.archive, archive, toolchain.compiledLibrarySupport, toolchain.clang, toolchain.archiver]),
+                inputs: [library.archive, toolchain.compiledLibrarySupport], outputs: [archive])
+            output.clangFlags = library.clangFlags
+            output.interface = library.moduleMap.map { [$0] } ?? []
+            output.linkFlags = [archive, "-ldispatch"]
+            output.linkInputs = [archive]
+            output.completion = [archive]
+        } catch let error as SimBuildError {
+            diagnostics.warn("package target '\(target.name)' is only available compiled and needs a stand-in: \(error)", path: path)
+        }
+        return output
     }
 
     // MARK: Resources, copying and scripts
