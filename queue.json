@@ -27,6 +27,13 @@
    "sha": "466102f2e796869d87d5ccc8d1c2cb1a5555d5da",
    "title": "Text behind glass, soft title bars and list details of iOS 27",
    "since": 1798619452.1891928
+  },
+  {
+   "pr": 316,
+   "branch": "metal/swift",
+   "sha": "2ea57942b7a7cdba89ca116a756d248add639fe8",
+   "title": "Metal, MetalKit and Metal Performance Shaders for Swift apps",
+   "since": 1798619540.2638621
   }
  ],
  "refused": {},
