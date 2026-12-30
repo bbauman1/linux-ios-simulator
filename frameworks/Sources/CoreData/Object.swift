@@ -40,6 +40,8 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   var isLoaded = false, isFetched = false, version: Int64 = 0, serial = 0
   var values: [String: Any] = [:], committed: [String: Any] = [:], changedKeys: Set<String> = [], eventKeys: Set<String> = []
   public var _observers: [ObjectIdentifier: () -> Void] = [:]
+  /// Combine's publisher, which _CoreData_Combine puts here
+  public var _publisher: AnyObject?
 
   public required init(entity: NSEntityDescription, insertInto context: NSManagedObjectContext?) {
     self.entity = entity; objectID = NSManagedObjectID(entity); super.init()

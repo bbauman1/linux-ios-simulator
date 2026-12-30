@@ -58,6 +58,8 @@ import Foundation
     }
     // Input in progress. See Touches.swift.
     var touch: TouchTracker?
+    /// What the finger carries. See Dragging.swift.
+    var dragSession: DragSession?
     var coasting: Coasting?
     var releasing: (interaction: Interaction, end: Double)?
     var lastTap: (node: Int, time: Double, count: Int)?
@@ -94,6 +96,7 @@ import Foundation
     public func updateEnvironment(_ change: (inout EnvironmentValues) -> Void) {
         let old = environment.id
         change(&environment)
+        environment.editing = editing  // also when the environment comes from another host
         guard environment.id != old else { return }
         root.updateEnvironment(environment)
         needsLayout = true
@@ -210,7 +213,7 @@ import Foundation
         guard let item = root.singleItem() else { return }
         let proposal = ProposedViewSize(safe.size), content = item.size(proposal)
         let rect = CGRect(x: safe.midX - content.width / 2, y: safe.midY - content.height / 2, width: content.width, height: content.height)
-        tree.children = item.render(in: rect, proposal, RenderContext(host: self, container: window, safeArea: safe))
+        tree.children = item.render(in: rect, proposal, RenderContext(host: self, container: window, safeArea: safe)) + drawDrag()
     }
     private func runAfterLayout() {
         let actions = afterLayout

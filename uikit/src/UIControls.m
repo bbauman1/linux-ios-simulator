@@ -117,7 +117,7 @@ static NSString *FirstText(UIView *v) {
 
 #pragma mark Slider
 
-@implementation UISlider { UIView *_low, *_high; _UILensHandle *_thumb; CGFloat _grab; }
+@implementation UISlider { UIView *_low, *_high; _UILensHandle *_thumb; CGFloat _grab; NSMutableDictionary<NSNumber *, UIImage *> *_images; UIImageView *_picture, *_lowPicture, *_highPicture, *_least, *_most; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _maximumValue = 1;
@@ -148,16 +148,72 @@ static NSString *FirstText(UIView *v) {
 }
 - (void)setMinimumValue:(float)v { _minimumValue = v; _maximumValue = MAX(v, _maximumValue); self.value = _value; }
 - (void)setMaximumValue:(float)v { _maximumValue = v; _minimumValue = MIN(v, _minimumValue); self.value = _value; }
-- (CGSize)simThumb { return Now() ? CGSizeMake(37, 24) : CGSizeMake(27, 27); }
-- (CGFloat)simFraction { return _maximumValue > _minimumValue ? (_value - _minimumValue) / (_maximumValue - _minimumValue) : 0; }
+// 1000, 2000 and 3000 plus the state for the thumb and the two tracks. Other states fall back to the normal one.
+- (UIImage *)simImage:(NSInteger)kind for:(UIControlState)s { return _images[@(kind + (NSInteger)s)]; }
+- (UIImage *)simCurrent:(NSInteger)kind {
+  UIControlState s = !self.enabled ? UIControlStateDisabled : self.tracking || self.highlighted ? UIControlStateHighlighted : UIControlStateNormal;
+  return [self simImage:kind for:s] ?: [self simImage:kind for:UIControlStateNormal];
+}
+- (void)simSet:(UIImage *)i kind:(NSInteger)kind for:(UIControlState)s {
+  if (!_images) _images = [NSMutableDictionary new];
+  _images[@(kind + (NSInteger)s)] = i;
+  [self simShowImages];
+}
+- (UIImageView *)simShow:(UIImage *)i in:(UIImageView *)v above:(UIView *)plain {
+  if (i && !v) { v = [UIImageView new]; [self insertSubview:v aboveSubview:plain]; }
+  v.image = i;
+  v.hidden = !i;
+  return v;
+}
+- (void)simShowImages {
+  _picture = [self simShow:self.currentThumbImage in:_picture above:_thumb];
+  _lowPicture = [self simShow:self.currentMinimumTrackImage in:_lowPicture above:_low];
+  _highPicture = [self simShow:self.currentMaximumTrackImage in:_highPicture above:_high];
+  _thumb.hidden = self.currentThumbImage != nil;
+  _low.hidden = self.currentMinimumTrackImage != nil;
+  _high.hidden = self.currentMaximumTrackImage != nil;
+  [self setNeedsLayout];
+}
+- (void)setEnabled:(BOOL)e { [super setEnabled:e]; if (_images) [self simShowImages]; }
+- (void)setThumbImage:(UIImage *)i forState:(UIControlState)s { [self simSet:i kind:1000 for:s]; }
+- (void)setMinimumTrackImage:(UIImage *)i forState:(UIControlState)s { [self simSet:i kind:2000 for:s]; }
+- (void)setMaximumTrackImage:(UIImage *)i forState:(UIControlState)s { [self simSet:i kind:3000 for:s]; }
+- (UIImage *)thumbImageForState:(UIControlState)s { return [self simImage:1000 for:s]; }
+- (UIImage *)minimumTrackImageForState:(UIControlState)s { return [self simImage:2000 for:s]; }
+- (UIImage *)maximumTrackImageForState:(UIControlState)s { return [self simImage:3000 for:s]; }
+- (UIImage *)currentThumbImage { return [self simCurrent:1000]; }
+- (UIImage *)currentMinimumTrackImage { return [self simCurrent:2000]; }
+- (UIImage *)currentMaximumTrackImage { return [self simCurrent:3000]; }
+- (void)setMinimumValueImage:(UIImage *)i { _minimumValueImage = i; _least = [self simShow:i in:_least above:_high]; [self setNeedsLayout]; }
+- (void)setMaximumValueImage:(UIImage *)i { _maximumValueImage = i; _most = [self simShow:i in:_most above:_high]; [self setNeedsLayout]; }
+- (CGRect)minimumValueImageRectForBounds:(CGRect)b { CGSize s = _minimumValueImage.size; return CGRectMake(b.origin.x, CGRectGetMidY(b) - s.height / 2, s.width, s.height); }
+- (CGRect)maximumValueImageRectForBounds:(CGRect)b { CGSize s = _maximumValueImage.size; return CGRectMake(CGRectGetMaxX(b) - s.width, CGRectGetMidY(b) - s.height / 2, s.width, s.height); }
+// The gap beside the images is from memory.
+- (CGRect)trackRectForBounds:(CGRect)b {
+  CGFloat t = Now() ? 6 : 4, in = Now() ? 0 : 1, l = in, r = in;
+  if (_minimumValueImage) l += CGRectGetMaxX([self minimumValueImageRectForBounds:b]) - b.origin.x + 14;
+  if (_maximumValueImage) r += CGRectGetMaxX(b) - [self maximumValueImageRectForBounds:b].origin.x + 14;
+  return CGRectMake(b.origin.x + l, CGRectGetMidY(b) + in - t / 2, MAX(0, b.size.width - l - r), t);
+}
+- (CGRect)thumbRectForBounds:(CGRect)b trackRect:(CGRect)t value:(float)v {
+  CGSize k = [self simThumb];
+  CGFloat in = Now() ? 0 : 1, f = _maximumValue > _minimumValue ? (v - _minimumValue) / (_maximumValue - _minimumValue) : 0;
+  return CGRectMake(t.origin.x - in + (t.size.width + 2 * in - k.width) * f, CGRectGetMidY(b) - k.height / 2, k.width, k.height);
+}
+- (CGSize)simThumb { if (self.currentThumbImage) return self.currentThumbImage.size; return Now() ? CGSizeMake(37, 24) : CGSizeMake(27, 27); }
 - (void)layoutSubviews {
   [super layoutSubviews];
-  CGFloat w = self.bounds.size.width, h = self.bounds.size.height, t = Now() ? 6 : 4, in = Now() ? 0 : 1, mid = h / 2 + (Now() ? 0 : 1);
-  CGSize k = [self simThumb];
-  CGFloat x = (w - k.width) * [self simFraction];
-  _thumb.frame = CGRectMake(x, (h - k.height) / 2, k.width, k.height);
-  _high.frame = CGRectMake(in, mid - t / 2, MAX(0, w - 2 * in), t);
-  _low.frame = CGRectMake(in, mid - t / 2, MAX(0, x + k.width / 2 - in), t);
+  CGRect b = self.bounds, t = [self trackRectForBounds:b], k = [self thumbRectForBounds:b trackRect:t value:_value];
+  _thumb.frame = _picture.frame = k;
+  _high.frame = t;
+  _low.frame = CGRectMake(t.origin.x, t.origin.y, MAX(0, CGRectGetMidX(k) - t.origin.x), t.size.height);
+  _low.layer.cornerRadius = _high.layer.cornerRadius = t.size.height / 2;
+  // Track images keep their own height.
+  CGFloat mid = CGRectGetMidY(t), l = _lowPicture.image.size.height, r = _highPicture.image.size.height;
+  _lowPicture.frame = CGRectMake(t.origin.x, mid - l / 2, _low.frame.size.width, l);
+  _highPicture.frame = CGRectMake(t.origin.x, mid - r / 2, t.size.width, r);
+  _least.frame = [self minimumValueImageRectForBounds:b];
+  _most.frame = [self maximumValueImageRectForBounds:b];
 }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, Now() ? 34 : 33); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, Now() ? 34 : 33); }
@@ -169,8 +225,9 @@ static NSString *FirstText(UIView *v) {
   return YES;
 }
 - (BOOL)continueTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e {
-  CGFloat k = [self simThumb].width, room = self.bounds.size.width - k;
-  CGFloat f = room > 0 ? ([t locationInView:self].x - _grab - k / 2) / room : 0;
+  CGRect track = [self trackRectForBounds:self.bounds];
+  CGFloat from = CGRectGetMidX([self thumbRectForBounds:self.bounds trackRect:track value:_minimumValue]), to = CGRectGetMidX([self thumbRectForBounds:self.bounds trackRect:track value:_maximumValue]);
+  CGFloat f = to > from ? ([t locationInView:self].x - _grab - from) / (to - from) : 0;
   float was = _value;
   self.value = _minimumValue + (float)MAX(0, MIN(1, f)) * (_maximumValue - _minimumValue);
   if (_continuous && was != _value) [self sendActionsForControlEvents:UIControlEventValueChanged];
@@ -270,6 +327,8 @@ static NSString *FirstText(UIView *v) {
 #pragma mark Segments
 
 @interface UISegment : UIView
+@property(nonatomic) CGFloat width;  // 0 shares what is left
+@property(nonatomic, weak) UISegmentedControl *owner;
 @property(nonatomic) UILabel *label;
 @property(nonatomic) UIImageView *image;
 @property(nonatomic) BOOL on, off;  // off: disabled
@@ -286,6 +345,10 @@ static NSString *FirstText(UIView *v) {
 - (void)simUpdate {
   _label.font = [UIFont systemFontOfSize:13 weight:_on && !Now() ? UIFontWeightSemibold : UIFontWeightMedium];
   _label.textColor = _image.tintColor = _off ? UIColor.tertiaryLabelColor : UIColor.labelColor;
+  NSMutableDictionary *a = [NSMutableDictionary dictionaryWithDictionary:[_owner titleTextAttributesForState:UIControlStateNormal] ?: @{}];
+  if (_on || _off) [a addEntriesFromDictionary:[_owner titleTextAttributesForState:_off ? UIControlStateDisabled : UIControlStateSelected] ?: @{}];
+  if (a[NSFontAttributeName]) _label.font = a[NSFontAttributeName];
+  if (a[NSForegroundColorAttributeName]) _label.textColor = _image.tintColor = a[NSForegroundColorAttributeName];
   [self setNeedsLayout];
 }
 - (NSString *)simAccessibilityRole { return @"radioButton"; }
@@ -294,7 +357,7 @@ static NSString *FirstText(UIView *v) {
 - (NSString *)accessibilityValue { return _on ? @"1" : @"0"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 @end
-@implementation UISegmentedControl { NSMutableArray<UISegment *> *_segments; NSMutableArray<UIView *> *_lines; _UILensHandle *_pill; NSInteger _pressed; CGFloat _dragFrom, _dragged, _grabbed; BOOL _dragging; }
+@implementation UISegmentedControl { NSMutableArray<UISegment *> *_segments; NSMutableArray<UIView *> *_lines; _UILensHandle *_pill; NSInteger _pressed; CGFloat _dragFrom, _dragged, _grabbed; BOOL _dragging; NSMutableDictionary *_attributes, *_backs; UIImageView *_back, *_front; BOOL _noLines; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _segments = [NSMutableArray new]; _lines = [NSMutableArray new];
@@ -332,6 +395,7 @@ static NSString *FirstText(UIView *v) {
 - (NSUInteger)numberOfSegments { return _segments.count; }
 - (void)simInsertSegment:(UISegment *)s at:(NSUInteger)i {
   s.userInteractionEnabled = NO;
+  s.owner = self;
   [_segments insertObject:s atIndex:MIN(i, _segments.count)];
   [self addSubview:s];
   if (_selectedSegmentIndex >= (NSInteger)i) _selectedSegmentIndex++;
@@ -366,7 +430,58 @@ static NSString *FirstText(UIView *v) {
   [self setNeedsLayout];
 }
 - (void)removeAllSegments { while (_segments.count) [self removeSegmentAtIndex:0 animated:NO]; }
-- (void)setTitle:(NSString *)t forSegmentAtIndex:(NSUInteger)i { _segments[i].label.text = t; [_segments[i] setNeedsLayout]; [self invalidateIntrinsicContentSize]; }
+- (void)setTitle:(NSString *)t forSegmentAtIndex:(NSUInteger)i {
+  if (!_segments[i].label) { UISegment *s = _segments[i]; [s.image removeFromSuperview]; s.image = nil; s.label = [UILabel new]; [s addSubview:s.label]; [s simUpdate]; }
+  _segments[i].label.text = t; [_segments[i] setNeedsLayout]; [self invalidateIntrinsicContentSize]; }
+- (void)setImage:(UIImage *)m forSegmentAtIndex:(NSUInteger)i {
+  UISegment *s = _segments[i];
+  [s.label removeFromSuperview]; s.label = nil;
+  if (!s.image) { s.image = [UIImageView new]; s.image.contentMode = UIViewContentModeCenter; [s addSubview:s.image]; }
+  s.image.image = m;
+  s.accessibilityLabel = m.accessibilityLabel;
+  [s simUpdate];
+  [self invalidateIntrinsicContentSize];
+}
+- (UIImage *)imageForSegmentAtIndex:(NSUInteger)i { return _segments[i].image.image; }
+- (void)setWidth:(CGFloat)w forSegmentAtIndex:(NSUInteger)i { _segments[i].width = w; [self invalidateIntrinsicContentSize]; [self setNeedsLayout]; }
+- (CGFloat)widthForSegmentAtIndex:(NSUInteger)i { return _segments[i].width; }
+- (void)setApportionsSegmentWidthsByContent:(BOOL)a { _apportionsSegmentWidthsByContent = a; [self setNeedsLayout]; }
+- (void)insertSegmentWithAction:(UIAction *)a atIndex:(NSUInteger)i animated:(BOOL)animated {
+  if (a.image) [self insertSegmentWithImage:a.image atIndex:i animated:animated]; else [self insertSegmentWithTitle:a.title atIndex:i animated:animated];
+  _segments[MIN(i, _segments.count - 1)].action = a;
+}
+- (void)setAction:(UIAction *)a forSegmentAtIndex:(NSUInteger)i {
+  if (a.image) [self setImage:a.image forSegmentAtIndex:i]; else [self setTitle:a.title forSegmentAtIndex:i];
+  _segments[i].action = a;
+}
+- (UIAction *)actionForSegmentAtIndex:(NSUInteger)i { return _segments[i].action; }
+- (NSInteger)segmentIndexForActionIdentifier:(NSString *)n {
+  for (NSUInteger i = 0; i < _segments.count; i++) if ([_segments[i].action.identifier isEqual:n]) return (NSInteger)i;
+  return UISegmentedControlNoSegment;
+}
+- (void)setTitleTextAttributes:(NSDictionary *)a forState:(UIControlState)s {
+  if (!_attributes) _attributes = [NSMutableDictionary new];
+  _attributes[@(s)] = [a copy];
+  for (UISegment *g in _segments) [g simUpdate];
+  [self invalidateIntrinsicContentSize];
+}
+- (NSDictionary *)titleTextAttributesForState:(UIControlState)s { return _attributes[@(s)]; }
+- (void)setBackgroundImage:(UIImage *)m forState:(UIControlState)s barMetrics:(UIBarMetrics)metrics {
+  if (metrics != UIBarMetricsDefault) return;
+  if (!_backs) _backs = [NSMutableDictionary new];
+  _backs[@(s)] = m;
+  if (s == UIControlStateNormal) {
+    if (m && !_back) { _back = [UIImageView new]; [self insertSubview:_back atIndex:0]; }
+    _back.image = m;
+    self.backgroundColor = m ? nil : UIColor.tertiarySystemFillColor;
+  } else if (s == UIControlStateSelected) {
+    if (m && !_front) { _front = [UIImageView new]; [self insertSubview:_front aboveSubview:_pill]; }
+    _front.image = m;
+  }
+  [self setNeedsLayout];
+}
+- (UIImage *)backgroundImageForState:(UIControlState)s barMetrics:(UIBarMetrics)m { return _backs[@(s)]; }
+- (void)setDividerImage:(UIImage *)m forLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r barMetrics:(UIBarMetrics)metrics { _noLines = m && m.size.width * m.size.height <= 1; [self setNeedsLayout]; }
 - (NSString *)titleForSegmentAtIndex:(NSUInteger)i { return _segments[i].label.text; }
 - (void)setEnabled:(BOOL)e forSegmentAtIndex:(NSUInteger)i { _segments[i].off = !e; [_segments[i] simUpdate]; }
 - (BOOL)isEnabledForSegmentAtIndex:(NSUInteger)i { return !_segments[i].off; }
@@ -376,8 +491,21 @@ static NSString *FirstText(UIView *v) {
   [self setNeedsLayout];
 }
 // Whole points per segment, with a 1 point line between them on iOS 18.
+- (CGFloat)simContent:(UISegment *)s { return ceil(s.label ? s.label.intrinsicContentSize.width : s.image.intrinsicContentSize.width) + 20; }
 - (CGRect)simRect:(NSInteger)i {
   NSInteger n = (NSInteger)_segments.count;
+  BOOL set = _apportionsSegmentWidthsByContent;
+  for (UISegment *s in _segments) set |= s.width > 0;
+  if (set) {
+    CGFloat gap = Now() ? 0 : 1, left = self.bounds.size.width - gap * (n - 1), wants = 0, x = 0;
+    for (UISegment *s in _segments) if (s.width > 0) left -= s.width; else wants += _apportionsSegmentWidthsByContent ? [self simContent:s] : 1;
+    for (NSInteger k = 0;; k++) {
+      UISegment *s = _segments[k];
+      CGFloat w = s.width > 0 ? s.width : MAX(0, left) * (_apportionsSegmentWidthsByContent ? [self simContent:s] : 1) / wants;
+      if (k == i) return CGRectMake(round(x), 0, round(x + w) - round(x), self.bounds.size.height);
+      x += w + gap;
+    }
+  }
   CGFloat w = self.bounds.size.width, h = self.bounds.size.height, gap = Now() ? 0 : 1, each = (w - gap * (n - 1)) / n;
   CGFloat a = Now() ? each * i : floor(each * i) + gap * i, b = i == n - 1 ? w : Now() ? each * (i + 1) : floor(each * (i + 1)) + gap * i;
   return CGRectMake(a, 0, b - a, h);
@@ -394,7 +522,7 @@ static NSString *FirstText(UIView *v) {
     if (i == 0) continue;
     UIView *l = _lines[i - 1];
     l.frame = CGRectMake(r.origin.x - 1, (r.size.height - 18) / 2, 1, 18);
-    l.alpha = Now() || i == _selectedSegmentIndex || i - 1 == _selectedSegmentIndex ? 0 : 1;
+    l.alpha = Now() || _noLines || i == _selectedSegmentIndex || i - 1 == _selectedSegmentIndex ? 0 : 1;
   }
   NSInteger at = _pressed >= 0 ? _pressed : _selectedSegmentIndex;
   BOOL show = at >= 0;
@@ -404,9 +532,15 @@ static NSString *FirstText(UIView *v) {
     if (_pill.hidden) [UIView performWithoutAnimation:^{ self->_pill.frame = to; }]; else _pill.frame = to;
   }
   _pill.hidden = !show;
+  _back.frame = self.bounds;
+  _front.hidden = !show;
+  if (_front.image) { _pill.hidden = YES; if (show) _front.frame = [self simRect:at]; }
 }
 - (CGSize)intrinsicContentSize {
-  CGFloat widest = 0;
+  CGFloat widest = 0, set = 0;
+  NSUInteger equal = 0;
+  for (UISegment *s in _segments) if (s.width > 0) set += s.width; else if (_apportionsSegmentWidthsByContent) set += [self simContent:s]; else equal++;
+  if (set > 0) { for (UISegment *s in _segments) if (!(s.width > 0)) widest = MAX(widest, [self simContent:s]); return CGSizeMake(set + widest * equal, Now() ? 32 : 31); }
   for (UISegment *s in _segments) widest = MAX(widest, s.label ? s.label.intrinsicContentSize.width : s.image.intrinsicContentSize.width);
   return CGSizeMake((ceil(widest) + 20) * _segments.count, Now() ? 32 : 31);
 }
@@ -501,7 +635,20 @@ static NSString *FirstText(UIView *v) {
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: [NSString stringWithFormat:@"%d%%", (int)roundf(_progress * 100)]; }
 @end
 
-@implementation UIActivityIndicatorView
+void SIMDrawSpokes(CGContextRef c, CGFloat R, UIColor *color, int turn, int count, BOOL turning) {
+  CGContextSetLineWidth(c, R * 0.22);
+  CGContextSetLineCap(c, kCGLineCapRound);
+  for (int i = 0; i < count; i++) {
+    double a = i * M_PI / 4;
+    [[color colorWithAlphaComponent:turning ? 0.25 + 0.75 * ((i - turn + 15) % 8) / 7.0 : 1] setStroke];
+    CGContextMoveToPoint(c, sin(a) * R * 0.5, -cos(a) * R * 0.5);
+    CGContextAddLineToPoint(c, sin(a) * R * 0.88, -cos(a) * R * 0.88);
+    CGContextStrokePath(c);
+  }
+}
+@interface UIActivityIndicatorView () <SIMFrameClient>
+@end
+@implementation UIActivityIndicatorView { int _turn; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) { _activityIndicatorViewStyle = UIActivityIndicatorViewStyleMedium; _hidesWhenStopped = YES; self.opaque = NO; self.hidden = YES; }
   return self;
@@ -512,23 +659,24 @@ static NSString *FirstText(UIView *v) {
 }
 - (UIColor *)color { return _color ?: UIColor.systemGrayColor; }
 - (void)setHidesWhenStopped:(BOOL)h { _hidesWhenStopped = h; self.hidden = h && !_animating; }
-- (void)startAnimating { _animating = YES; self.hidden = NO; }
+- (void)startAnimating { _animating = YES; self.hidden = NO; SIMAddFrameClient(self); }
+- (void)didMoveToWindow { [super didMoveToWindow]; if (_animating && self.window) SIMAddFrameClient(self); }
+- (BOOL)simNeverSettles { return YES; }
+- (BOOL)simFrameAtTime:(NSTimeInterval)now {
+  if (!_animating || !self.window) return NO;
+  int t = (int)(now * 8) & 7;
+  if (t != _turn) { _turn = t; [self setNeedsDisplay]; }
+  return YES;
+}
 - (void)stopAnimating { _animating = NO; if (_hidesWhenStopped) self.hidden = YES; }
-- (CGSize)intrinsicContentSize { CGFloat d = _activityIndicatorViewStyle == UIActivityIndicatorViewStyleLarge ? 37 : 20; return CGSizeMake(d, d); }
+- (BOOL)simLarge { return _activityIndicatorViewStyle == UIActivityIndicatorViewStyleLarge || _activityIndicatorViewStyle == UIActivityIndicatorViewStyleWhiteLarge; }
+- (CGSize)intrinsicContentSize { CGFloat d = self.simLarge ? 37 : 20; return CGSizeMake(d, d); }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
 - (void)drawRect:(CGRect)r {
   CGContextRef c = UIGraphicsGetCurrentContext();
   CGFloat R = MIN(self.bounds.size.width, self.bounds.size.height) / 2;
   CGContextTranslateCTM(c, CGRectGetMidX(self.bounds), CGRectGetMidY(self.bounds));
-  CGContextSetLineWidth(c, R * 0.22);
-  CGContextSetLineCap(c, kCGLineCapRound);
-  for (int i = 0; i < 8; i++) {
-    double a = i * M_PI / 4;
-    [[self.color colorWithAlphaComponent:0.25 + 0.75 * i / 7.0] setStroke];
-    CGContextMoveToPoint(c, sin(a) * R * 0.5, -cos(a) * R * 0.5);
-    CGContextAddLineToPoint(c, sin(a) * R * 0.88, -cos(a) * R * 0.88);
-    CGContextStrokePath(c);
-  }
+  SIMDrawSpokes(c, R, self.color, _animating ? _turn : 7, 8, YES);
 }
 @end
 

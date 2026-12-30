@@ -44,6 +44,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 - (void)setSelectedImage:(UIImage *)i { _selectedImage = i; [self simChanged]; }
 - (void)setBadgeValue:(NSString *)v { _badgeValue = [v copy]; [self simChanged]; }
 - (void)simAppearanceChanged { if ([_simBar respondsToSelector:@selector(simAppearanceChanged)]) [(id<SIMAppearanceOwner>)_simBar simAppearanceChanged]; }
+- (void)setImageInsets:(UIEdgeInsets)i { _imageInsets = i; [self simChanged]; }
 - (void)setBadgeColor:(UIColor *)c { _badgeColor = c; [self simChanged]; }
 - (void)setAccessibilityIdentifier:(NSString *)i { [super setAccessibilityIdentifier:i]; [self simChanged]; }
 - (void)setAccessibilityLabel:(NSString *)l { [super setAccessibilityLabel:l]; [self simChanged]; }
@@ -60,6 +61,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
     _label = [UILabel new];
     _label.text = item.title;
     _label.font = [UIFont systemFontOfSize:10 weight:UIFontWeightMedium];
+    _icon.contentMode = UIViewContentModeScaleAspectFit;  // imageInsets can make the frame another shape
     [self addSubview:_icon];
     [self addSubview:_label];
     if (item.badgeValue) {
@@ -108,7 +110,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
   _label.alpha = _dot.alpha = _folded ? 0 : 1;
   CGFloat x = round((mid - i.width / 2) * k) / k;
   if (!_item.image) i = CGSizeZero;
-  _icon.frame = CGRectMake(x, round((y - i.height / 2) * k) / k, i.width, i.height);
+  _icon.frame = UIEdgeInsetsInsetRect(CGRectMake(x, round((y - i.height / 2) * k) / k, i.width, i.height), _item.imageInsets);
   t.width = MIN(t.width, self.bounds.size.width);
   _label.frame = CGRectMake(round((mid - t.width / 2) * k) / k, round(((Glass() ? 41 : 40.5) - t.height / 2) * k) / k, t.width, t.height);
   CGSize b = _badge.intrinsicContentSize;
@@ -512,6 +514,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (CGFloat)simBarHeight { return _tabBarHidden ? 0 : 49 + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
 - (CGFloat)simLargeHeight { return 0; }
+- (CGFloat)simSearchFold { return 0; }
 - (UINavigationController *)simNav { UIViewController *c = self.selectedViewController; return [c isKindOfClass:[UINavigationController class]] ? (UINavigationController *)c : nil; }
 - (BOOL)simBarAway { return _tabBar.hidden; }
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 @main
 struct GlassApp: App {
-    /// The page comes from the launch argument `-page controls|merge|bars`.
+    /// The page comes from the launch argument `-page controls|merge|bars|search|find`.
     private let page = UserDefaults.standard.string(forKey: "page") ?? "controls"
 
     var body: some Scene {
@@ -10,6 +10,8 @@ struct GlassApp: App {
             switch page {
             case "merge": MergePage()
             case "bars": BarsPage()
+            case "search": SearchPage()
+            case "find": FindPage()
             default: ControlsPage()
             }
         }
@@ -20,10 +22,12 @@ struct GlassApp: App {
 struct Stripes: View {
     private static let colors: [Color] = [.red, .yellow, .green, .blue, .purple, .white, .black]
     let count: Int
+    /// Shows only the stripes whose number contains this.
+    var containing = ""
 
     var body: some View {
         VStack(spacing: 0) {
-            ForEach(0..<count, id: \.self) { index in
+            ForEach((0..<count).filter { containing.isEmpty || "\($0)".contains(containing) }, id: \.self) { index in
                 Text("  Stripe \(index)")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundStyle(index % 7 == 5 ? .black : .white)

@@ -45,4 +45,6 @@ doesn't. Nothing in `setup` builds this folder yet.
 
 The result is a shared library for this machine's processor, which `newDefaultLibrary` loads. `newLibraryWithSource:` runs `metalc` while the app runs; `TAPSIM_METALC` says where it is if the source folder has moved. Apple's own `.metallib` files can't be loaded. Without compiled shaders the app still runs, and what they would draw stays blank.
 
+SwiftUI's `colorEffect`, `distortionEffect`, `layerEffect` and shaders used as fills run too. Their `[[ stitchable ]]` functions go in the same library, and the renderer (`rendering/src/shader.cpp`) calls them.
+
 How it works: Metal's language is close to C++, so `metalc` rewrites the rest and adds a wrapper for each shader. `src/MetalDraw.cpp` works out which pixels each triangle covers and calls the wrappers, on all cores. `half` is kept as a 32-bit `float`, so colours can differ from a device in the last digit.

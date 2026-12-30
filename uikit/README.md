@@ -52,7 +52,7 @@ Each of these has a test in `tests/main.m`:
 - `UITextField` with delegate, caret, selection, clear button and secure entry, typed into from the viewer
 - `UISwitch`, `UISlider`, `UIStepper`, `UISegmentedControl`, `UIProgressView`, `UIDatePicker` (compact with
   its pop-ups, calendar in place, wheels, count-down), `UIPickerView`, `UICalendarView` with selections and decorations,
-  `UIActivityIndicatorView` (does not turn, no test)
+  `UIActivityIndicatorView`
 - Table editing (delete, insert and reorder controls, picking several rows, swipe actions on both sides) and navigation controller
   toolbars. Their look is from memory of iOS, not measured against Apple's simulator
 - `UITextInput` with tokenizer, selection rectangles and directions, and `NSParagraphStyle.hyphenationFactor`. Smart quotes, dashes and
@@ -62,14 +62,20 @@ Each of these has a test in `tests/main.m`:
   with an arrow, `UIAlertController` as alert and action sheet, and the delegate calls when someone drags a sheet away. Apps can bring
   their own `UIPresentationController` and `UIViewControllerAnimatedTransitioning`, and `transitionCoordinator` works for these and
   for pushes. How long sheets and alerts take is an estimate, since the recordings drop frames. Interactive transitions and custom push
-  animations work too. Sheets rise with the keyboard. iOS 27's inset sheets and popover action sheets are not done
+  animations work too. Sheets rise with the keyboard.
 - Menus, measured against test app 09 on iOS 18.0: `UIMenu` on buttons and bar buttons with sections, inline groups, states,
   destructive and disabled rows, submenus that open over their parent, deferred elements and pop-up buttons that keep the choice;
   `UIContextMenuInteraction` with previews on any view, and the table and collection view delegate methods for it.
-  Palettes show as plain rows, subtitles and the order of a menu above its button are guesses, and iOS 27 glass menus are not done.
+  Palettes show as plain rows, subtitles and the order of a menu above its button are guesses.
 - `UICollectionView`: flow and compositional layouts (scrolling either way), lists with swipe actions, accessories and self-sizing cells, batch
   updates and moves; `UICollectionViewDiffableDataSource` its snapshots and section snapshots with outline disclosure. Grouped lists and
   `UITableViewDiffableDataSource` are written but have no test yet
+- Tables: the letters down the side, prefetching, header and footer display calls, older row actions, moving whole sections,
+  filling a row again in place. The index bar's look is from memory of iOS, not measured.
+- Collection views: prefetching, dragging an item to another place, invalidation contexts and update items for custom layouts, editing.
+  Lists can be edited: delete, insert, select, info and drag handle accessories, and `reorderingHandlers`. Not yet: index titles
+- Images: palette and hierarchical symbol colours, `UIImageAsset` with a light and a dark picture, flipping, thumbnails. Display P3 colours
+  become the nearest sRGB ones, and font widths are ignored. `traitOverrides` changes only the light or dark style
 - Storyboards and XIBs in the format of `contracts/compiled-nibs.md`: outlets, actions, segues (show, present, embed,
   relationship, unwind), prototype and static cells, and launching from `UISceneStoryboardFile` or `UIMainStoryboardFile`.
   `tests/Board.app` is written by hand; embed segues and `UIMainStoryboardFile` have no test here
@@ -83,8 +89,11 @@ Each of these has a test in `tests/main.m`:
   - Glass tab bar with the lens that lifts under a finger, `UITab`, `UISearchTab`, `bottomAccessory` and `tabBarMinimizeBehavior`
   - Bar buttons that share a piece of glass, alerts, and the search field
   - Glass button configurations; switches, sliders and segmented controls whose handles turn into a lens
+  - Menus that grow out of their button, submenus, context menus, sheets that float until they reach full height, action sheets
+    that open as a popover from their button, popovers and alert text fields, measured against test apps 09 and 11. Menus open a
+    little faster than Apple's, and large glass does not pick up colour from as far around it
   - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
-  - Missing: glass sheets, action sheets and menus, a floating search field above a tab bar, and the search field that a search tab opens
+  - Missing: a floating search field above a tab bar, and the search field that a search tab opens
 - `UILabel` and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every
@@ -130,6 +139,10 @@ Text sizes (Dynamic Type): fonts for text styles, `UIFontMetrics`, `adjustsFontF
 setting, before launch (`-UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL`) or while running
 (`SIMHostSetContentSizeCategory`). Lists stack side-by-side text at the accessibility sizes. Only the second accessibility size is
 compared with Apple; spacing at the other four is scaled from it, and iOS 27 is unmeasured.
+
+Also covered: search results pages, scope buttons and a search field that folds away, pull to refresh, `UIPageViewController` (its page curl slides), "nothing here" pages (`UIContentUnavailableConfiguration`),
+bar appearances, `viewIsAppearing`, appearance flags and forwarding, and `registerForTraitChanges`. The sizes of the search, refresh,
+page control and "nothing here" parts are from memory of iOS, not measured.
 
 ## Not yet
 

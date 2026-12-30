@@ -51,6 +51,7 @@ swift_module UniformTypeIdentifiers Sources/UniformTypeIdentifiers -swift-versio
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -c Sources/CNetwork/network.c -o "$objects/network.o"
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c Sources/CLocalized/localized.c -o "$objects/localized.o"
 (swift_module FoundationAdditions Sources/FoundationAdditions -swift-version 6 -Xcc -fmodule-map-file=Sources/CLocalized/module.modulemap "$objects/localized.o" -l_FoundationICU
+ swift_module CoreTransferable Sources/CoreTransferable -swift-version 5
  # Like Darwin, ObjectiveC is what packages ask for to tell Apple's systems from Linux, so it has a folder of its own too.
  mkdir -p "$out/objectivec/include"
  swift_module NaturalLanguage Sources/NaturalLanguage -swift-version 5
@@ -83,9 +84,10 @@ if [ "${SIMRENDER_DIR:-}" ]; then
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
-     -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender) &
+     -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
+   swift_module CoreImage Sources/CoreImage -swift-version 5 -import-underlying-module) &
 else
-  echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText and ImageIO" >&2
+  echo "SIMRENDER_DIR is not set: leaving out CoreGraphics, CoreText, ImageIO and CoreImage" >&2
 fi
 (swift_module Network Sources/Network -swift-version 6 -Xcc -fmodule-map-file=Sources/CNetwork/module.modulemap "$objects/network.o"; swift_module SystemConfiguration Sources/SystemConfiguration -swift-version 6) &
 clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$crypto/include" -c Sources/CSecurity/security.c -o "$objects/security.o"

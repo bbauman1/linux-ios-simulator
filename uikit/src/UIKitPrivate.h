@@ -41,6 +41,8 @@ extern SrTextLayout *SIMCreateTextLayout(NSAttributedString *text, CGSize limit,
 extern UIUserInterfaceStyle SIMSystemStyle(void);
 /// The iOS version being imitated: what SIM_IOS says, or else 18 on the iPhone 16 and 27 on others.
 extern int SIMSystemVersion(void);
+/// Whether a popover knows what it belongs to.
+extern BOOL SIMHasSource(UIPopoverPresentationController *p);
 /// index.json of the bundle's asset catalog plus "root", its folder. Empty when there is none.
 extern NSDictionary *SIMAssets(NSBundle *bundle);
 extern NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection *traits, CGFloat scale);
@@ -58,6 +60,10 @@ extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 @property(nonatomic, strong) UIColor *glassTint;
 /// Below zero, the default, for a capsule.
 @property(nonatomic) CGFloat radius;
+/// Of the two bottom corners; below zero, the default, for the same as the others.
+@property(nonatomic) CGFloat bottomRadius;
+/// An arrow outside the bounds, with its tip at `along` on that side.
+- (void)pointTo:(UIPopoverArrowDirection)side along:(CGFloat)along height:(CGFloat)height;
 @end
 
 @interface UIImage ()
@@ -65,6 +71,7 @@ extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 /// The filled version of a symbol that has one, or the image itself.
 @property(nonatomic, readonly) UIImage *simFilled;
 @property(nonatomic, readonly) UIColor *simTint;
+@property(nonatomic, readonly) SrImage *simUpright;  // what gets drawn
 @property(nonatomic, readonly) BOOL simResizable;
 @end
 
@@ -140,6 +147,8 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @interface UIView ()
 /// The contents of a sheet.
 @property(nonatomic) BOOL simElevated;
+/// How much of the background colour is left out, 0 to 1: a sheet that is not at full height shows its glass instead.
+@property(nonatomic) CGFloat simSheer;
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
@@ -177,11 +186,26 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 - (void)simEndDisappear;
 /// A container is animating this controller and sends the End calls itself.
 @property(nonatomic) BOOL simInTransition;
+/// Each is cleared when the appearance change it describes ends.
+@property(nonatomic, getter=isBeingPresented) BOOL beingPresented;
+@property(nonatomic, getter=isBeingDismissed) BOOL beingDismissed;
+@property(nonatomic, getter=isMovingToParentViewController) BOOL movingToParentViewController;
+@property(nonatomic, getter=isMovingFromParentViewController) BOOL movingFromParentViewController;
+/// Just before the view of this controller lays out.
+- (void)simWillLayout;
 @end
+@interface UIViewController (SIMUnavailable)
+/// The "nothing here" page follows the size of the view.
+- (void)simPlaceUnavailable;
+@end
+/// Runs what was registered for the traits that differ.
+void SIMTraitsChanged(id<UITraitEnvironment> who, UITraitCollection *old, UITraitCollection *now);
 /// A navigation or tab bar controller whose bars follow a scroll view.
 @protocol SIMBarOwner <NSObject>
 - (void)simContentScrolled:(UIScrollView *)s;
 @property(nonatomic, readonly) CGFloat simLargeHeight;
+/// The search field above the content that folds away before the large title does.
+@property(nonatomic, readonly) CGFloat simSearchFold;
 @end
 /// The scroll view that fills a controller's view, if any.
 UIScrollView *SIMScrollOf(UIViewController *c);
@@ -194,7 +218,21 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic) CGFloat simTopSlack;
 /// What the keyboard covers, in a table controller's table.
 @property(nonatomic) CGFloat simKeyboardInset;
+@property(nonatomic, strong) UIRefreshControl *simRefresh;
+/// Changes the insets without the content jumping under the finger.
+- (void)simKeepPlace:(void (^)(void))change;
+- (void)simRefreshRoomChanged:(BOOL)back;
 @end
+@interface UIRefreshControl ()
+@property(nonatomic, readonly) CGFloat simRoom;
+- (void)simFollow;
+- (void)simDragged;
+@end
+@interface UIView (SIMTint)
+@property(nonatomic, readonly) UIColor *simSetTint;  // nil when it comes from above
+@end
+/// `count` of 8 spokes in a circle; turning ones fade away behind the one at `turn`.
+void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int count, BOOL turning);
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
 - (BOOL)simHidesTabs:(UIViewController *)c;
@@ -229,12 +267,15 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @property(nonatomic, copy) NSArray<NSDictionary *> *simStaticSections;
 - (void)simCell:(UITableViewCell *)cell touch:(UITouchPhase)phase;
 - (void)simAccessoryTapped:(UITableViewCell *)cell;
+@property(nonatomic, readonly) NSValue *simSeparatorInset;  // nil: not set
 - (void)simEditTapped:(UITableViewCell *)cell;
 - (void)simDrag:(UITableViewCell *)cell by:(UITouch *)touch;
 - (void)simPerform:(UIContextualAction *)action from:(UIView *)source;
 @end
 @interface UITableViewCell ()
 @property(nonatomic, copy) NSString *simReuse;
+/// Room for the index bar.
+@property(nonatomic) CGFloat simEndRoom;
 /// Has fire:, for a segue from the cell.
 @property(nonatomic, strong) id simSelectTrigger;
 @property(nonatomic) CGFloat simTextMargin;
@@ -247,13 +288,18 @@ _UIContextMenuContainerView *SIMShowMenu(UIMenu *menu, UIControl *from, CGRect t
 @property(nonatomic, weak) UITableView *simTable;
 - (CGFloat)simHeightForWidth:(CGFloat)w;
 @end
+@interface UITableViewRowAction ()
+- (void)simRunAt:(NSIndexPath *)path;
+@end
 @interface UITableViewHeaderFooterView ()
+@property(nonatomic, copy) NSString *simReuse;
 @property(nonatomic) BOOL simGrouped;
 @property(nonatomic) CGFloat simTextMargin;
 - (CGFloat)simHeightForWidth:(CGFloat)w;
 @end
 /// Fills `into` with whatever the configuration makes, reusing `old` when it can.
 UIView<UIContentView> *SIMInstallContent(UIView<UIContentView> *old, id<UIContentConfiguration> configuration, UIView *into);
+UIColor *SIMKeyboardColor(void);
 CGFloat SIMFitHeight(UIView *content, CGFloat width);
 @interface UIListContentView ()
 @property(nonatomic, readonly) CGFloat simTextLeading;
@@ -293,6 +339,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item);
 @end
 @interface UIAlertController ()
 - (void)simTappedOutside;
+/// Shown as a popover beside its source (action sheets on iOS 26 and later).
+@property(nonatomic, readonly) BOOL simInPopover;
 @property(nonatomic, readonly) NSArray<UIView *> *simParts;
 @end
 /// What the host's keyboard sends.
@@ -346,6 +394,10 @@ extern UIWindow *SIMKeyboardWindow(void);
 @interface UISearchBar ()
 /// Looks like a piece of glass at the bottom of the screen, as on iOS 26 and later.
 @property(nonatomic) BOOL simFloats;
+/// Fading in with its page.
+@property(nonatomic) BOOL simComing;
+/// Room for the scope buttons, 0 without.
+@property(nonatomic, readonly) CGFloat simScopeHeight;
 @end
 @interface UITextPosition () { @public NSInteger _at; }
 @end
@@ -385,6 +437,8 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 @end
 @interface UINavigationController (SIMSearch)
 - (void)simSearchChanged:(UISearchController *)search;
+/// Shows, hides or dims for the text there is now.
+- (void)simUpdateResults:(UISearchController *)search;
 @end
 
 /// The system's side margin: 16 points, or 20 on the wider phones.

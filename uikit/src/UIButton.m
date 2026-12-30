@@ -84,6 +84,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   SIMGlassView *_glass;
   UIActivityIndicatorView *_spinner;
   BOOL _updating;
+  CGRect _titleAt, _iconAt;  // where the last layout would put them by itself
 }
 + (instancetype)buttonWithType:(UIButtonType)t {
   UIButton *b = [[self alloc] initWithFrame:CGRectZero];
@@ -257,6 +258,8 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 - (void)setTitleEdgeInsets:(UIEdgeInsets)i { _titleEdgeInsets = i; [self setNeedsLayout]; }
 - (void)setImageEdgeInsets:(UIEdgeInsets)i { _imageEdgeInsets = i; [self setNeedsLayout]; }
 - (void)tintColorDidChange { [super tintColorDidChange]; [self simUpdate]; }
+- (void)setRole:(UIButtonRole)r { _role = r; [self simUpdate]; }
+- (UIColor *)simAccent { return _role == UIButtonRoleDestructive ? UIColor.systemRedColor : self.tintColor; }
 - (void)simStateChanged {
   [super simStateChanged];
   if (_automaticallyUpdatesConfiguration && (_configuration || _configurationUpdateHandler)) [self setNeedsUpdateConfiguration]; else [self simUpdate];
@@ -269,16 +272,16 @@ static const CGFloat kMarkRoom = 49.0 / 3;
   if (c.baseForegroundColor) return c.baseForegroundColor;
   if (c.simLook == GlassLook || c.simLook == GlassClear) return UIColor.labelColor;
   if (c.simLook > GlassLook) return UIColor.whiteColor;
-  return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : self.tintColor;
+  return c.simLook == Filled || (self.selected && c.automaticallyUpdateForSelection && c.simLook != Plain) ? UIColor.whiteColor : c.simLook == Gray && SIMSystemVersion() >= 26 ? UIColor.labelColor : self.simAccent;
 }
 - (UIColor *)simFill {
   UIButtonConfiguration *c = _configuration;
   if (c.background.backgroundColor) return c.background.backgroundColor;
   if (c.simLook >= GlassLook) return UIColor.clearColor;
   BOOL on = self.selected && c.automaticallyUpdateForSelection;
-  if (c.simLook == Plain) return on ? [(c.baseBackgroundColor ?: self.tintColor) colorWithAlphaComponent:0.18] : UIColor.clearColor;
+  if (c.simLook == Plain) return on ? [(c.baseBackgroundColor ?: self.simAccent) colorWithAlphaComponent:0.18] : UIColor.clearColor;
   if (self.simFaint) return UIColor.tertiarySystemFillColor;
-  UIColor *base = c.baseBackgroundColor ?: self.tintColor;
+  UIColor *base = c.baseBackgroundColor ?: self.simAccent;
   if (c.simLook == Filled || on) return base;
   if (c.simLook == Tinted) return [base colorWithAlphaComponent:0.18];
   return c.baseBackgroundColor ?: UIColor.secondarySystemFillColor;
@@ -309,7 +312,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
     if (_glass.kind != kind) { [_glass removeFromSuperview]; _glass = nil; }
     if (!_glass) { _glass = [[SIMGlassView alloc] initWithKind:kind]; [self insertSubview:_glass atIndex:0]; }
     BOOL prominent = c.simLook == GlassProminent || c.simLook == GlassClearProminent;
-    _glass.glassTint = !self.enabled ? nil : c.baseBackgroundColor ?: prominent ? self.tintColor : nil;
+    _glass.glassTint = !self.enabled ? nil : c.baseBackgroundColor ?: prominent ? self.simAccent : nil;
   }
   UIBackgroundConfiguration *b = c.background;
   UIView *custom = b.customView;
@@ -461,7 +464,7 @@ static const CGFloat kMarkRoom = 49.0 / 3;
 - (void)layoutSubviews {
   [super layoutSubviews];
   CGRect b = self.bounds;
-  _backImage.frame = b;
+  _backImage.frame = [self backgroundRectForBounds:b];
   if (_configuration) {
     NSDirectionalEdgeInsets i = _configuration.background.backgroundInsets, e = _configuration.contentInsets;
     _plate.frame = UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(i.top, i.leading, i.bottom, i.trailing));
@@ -474,8 +477,19 @@ static const CGFloat kMarkRoom = 49.0 / 3;
       e.trailing += kMarkRoom;
     }
     [self simArrange:UIEdgeInsetsInsetRect(b, UIEdgeInsetsMake(e.top, e.leading, e.bottom, e.trailing)) apply:YES];
-  } else [self simArrange:UIEdgeInsetsInsetRect(b, _contentEdgeInsets) apply:YES];
+  } else {
+    CGRect in = [self contentRectForBounds:b];
+    [self simArrange:in apply:YES];
+    _titleAt = _label.frame; _iconAt = _icon.frame;
+    CGRect t = [self titleRectForContentRect:in], i = [self imageRectForContentRect:in];
+    if (_label && !CGRectEqualToRect(t, _titleAt)) _label.frame = t;
+    if (_icon && !CGRectEqualToRect(i, _iconAt)) _icon.frame = i;
+  }
 }
+- (CGRect)backgroundRectForBounds:(CGRect)b { return b; }
+- (CGRect)contentRectForBounds:(CGRect)b { return UIEdgeInsetsInsetRect(b, _contentEdgeInsets); }
+- (CGRect)titleRectForContentRect:(CGRect)r { return _titleAt; }
+- (CGRect)imageRectForContentRect:(CGRect)r { return _iconAt; }
 - (BOOL)simPrimaryOnTap { return YES; }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (BOOL)isAccessibilityElement { return YES; }

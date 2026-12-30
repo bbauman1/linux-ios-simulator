@@ -210,11 +210,34 @@ static NSArray<NSDictionary *> *SceneEntries(UISceneSessionRole role) {
 @property(nonatomic, weak) UISceneSession *simSession;
 @property(nonatomic) UISceneActivationState activationState;
 @end
+#define SCENE(n) NSNotificationName const UIScene##n##Notification = @"UIScene" #n "Notification";
+SCENE(WillConnect) SCENE(DidDisconnect) SCENE(DidActivate) SCENE(WillDeactivate) SCENE(WillEnterForeground) SCENE(DidEnterBackground)
+NSErrorDomain const UISceneErrorDomain = @"UISceneErrorDomain";
+static void Tell(NSNotificationName n, UIScene *s) { [NSNotificationCenter.defaultCenter postNotificationName:n object:s]; }
+@implementation UIWindowSceneGeometryPreferences
+@end
+@implementation UIWindowSceneGeometryPreferencesIOS
+- (instancetype)init { return [self initWithInterfaceOrientations:UIInterfaceOrientationMaskAllButUpsideDown]; }
+- (instancetype)initWithInterfaceOrientations:(UIInterfaceOrientationMask)o { if ((self = [super init])) _interfaceOrientations = o; return self; }
+@end
+@implementation UIWindowSceneGeometry
+- (UIInterfaceOrientation)interfaceOrientation { return UIInterfaceOrientationPortrait; }
+- (id)copyWithZone:(NSZone *)z { return self; }
+@end
 @implementation UIScene
+- (NSString *)title { return _title ?: @""; }
+- (NSString *)subtitle { return _subtitle ?: @""; }
 - (UISceneSession *)session { return self.simSession; }
 - (UIResponder *)nextResponder { return UIApplication.sharedApplication; }
 @end
 @implementation UIWindowScene
+- (UIInterfaceOrientation)interfaceOrientation { return UIInterfaceOrientationPortrait; }
+- (UIWindowSceneGeometry *)effectiveGeometry { return [UIWindowSceneGeometry new]; }
+- (UITraitCollection *)traitCollection { return self.screen.traitCollection; }
+- (void)requestGeometryUpdateWithPreferences:(UIWindowSceneGeometryPreferences *)p errorHandler:(void (^)(NSError *))failed {
+  if (!failed || ![p isKindOfClass:[UIWindowSceneGeometryPreferencesIOS class]] || ((UIWindowSceneGeometryPreferencesIOS *)p).interfaceOrientations & UIInterfaceOrientationMaskPortrait) return;
+  dispatch_async(dispatch_get_main_queue(), ^{ failed([NSError errorWithDomain:UISceneErrorDomain code:UISceneErrorCodeGeometryRequestDenied userInfo:@{NSLocalizedDescriptionKey : @"The screen only stands upright here."}]); });
+}
 - (UIScreen *)screen { return UIScreen.mainScreen; }
 - (NSArray *)windows {
   return [UIApplication.sharedApplication.windows filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"windowScene == %@", self]];
@@ -266,6 +289,16 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   if (SIMKeyboardWindow()) [a removeObjectIdenticalTo:SIMKeyboardWindow()];
   return a;
 }
+- (BOOL)supportsAlternateIcons { return YES; }
+- (void)setAlternateIconName:(NSString *)n completionHandler:(void (^)(NSError *))h { _alternateIconName = [n copy]; if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(nil); }); }
+static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorDomain" code:0 userInfo:@{NSLocalizedDescriptionKey : @"This app has one scene"}]; }
+- (void)requestSceneSessionActivation:(UISceneSession *)s userActivity:(id)a options:(UISceneActivationRequestOptions *)o errorHandler:(void (^)(NSError *))h {
+  if (s && [self.openSessions containsObject:s]) return;  // already in front
+  if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(OneScene()); });
+}
+- (void)requestSceneSessionDestruction:(UISceneSession *)s options:(UISceneDestructionRequestOptions *)o errorHandler:(void (^)(NSError *))h { if (h) dispatch_async(dispatch_get_main_queue(), ^{ h(OneScene()); }); }
+- (void)requestSceneSessionRefresh:(UISceneSession *)s {}
+- (NSSet *)openSessions { NSMutableSet *a = [NSMutableSet new]; for (UIScene *s in self.connectedScenes) if (s.session) [a addObject:s.session]; return a; }
 - (UIUserInterfaceLayoutDirection)userInterfaceLayoutDirection {
   NSString *l = [NSBundle.mainBundle.preferredLocalizations.firstObject componentsSeparatedByString:@"-"].firstObject;
   return [@[ @"ar", @"he", @"fa", @"ur", @"ps", @"yi", @"dv", @"ug", @"ckb" ] containsObject:l ?: @""] ? UIUserInterfaceLayoutDirectionRightToLeft : UIUserInterfaceLayoutDirectionLeftToRight;
@@ -306,8 +339,8 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
 }
 - (BOOL)sendAction:(SEL)a to:(id)t from:(id)s forEvent:(UIEvent *)e {
   if (!t) {
-    UIResponder *start = self.simFirstResponder ?: ([s isKindOfClass:[UIResponder class]] ? s : self);
-    t = [start targetForAction:a withSender:s];
+    t = [self.simFirstResponder targetForAction:a withSender:s];
+    if (!t) t = [[s isKindOfClass:[UIResponder class]] ? s : self targetForAction:a withSender:s];
   }
   if (![t respondsToSelector:a]) {
     if (t) [t doesNotRecognizeSelector:a];
@@ -336,6 +369,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
     UIScene *s = _session.scene;
     s.activationState = UISceneActivationStateForegroundActive;
     if ([s.delegate respondsToSelector:@selector(sceneDidBecomeActive:)]) [s.delegate sceneDidBecomeActive:s];
+    Tell(UISceneDidActivateNotification, s);
   } else if ([d respondsToSelector:@selector(applicationDidBecomeActive:)]) {
     [d applicationDidBecomeActive:self];
   }
@@ -364,8 +398,10 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
   UIStoryboard *board = session.configuration.storyboard;
   UIWindow *w = board ? [self simOpen:board scene:(UIWindowScene *)scene for:scene.delegate] : nil;
   if ([scene.delegate respondsToSelector:@selector(scene:willConnectToSession:options:)]) [scene.delegate scene:scene willConnectToSession:session options:o];
+  Tell(UISceneWillConnectNotification, scene);
   if (w && w.hidden) [w makeKeyAndVisible];
   if ([scene.delegate respondsToSelector:@selector(sceneWillEnterForeground:)]) [scene.delegate sceneWillEnterForeground:scene];
+  Tell(UISceneWillEnterForegroundNotification, scene);
 }
 @end
 

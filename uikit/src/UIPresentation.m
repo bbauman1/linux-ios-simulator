@@ -3,6 +3,8 @@
 #import "SIMTransition.h"
 
 static UIColor *Pair(UIColor *l, UIColor *d) { return [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return t.userInterfaceStyle == UIUserInterfaceStyleDark ? d : l; }]; }
+static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
+BOOL SIMHasSource(UIPopoverPresentationController *p) { return p.sourceItem || p.barButtonItem || p.sourceView; }
 static BOOL Is(UIViewController *vc, Class c) { return [vc isKindOfClass:c]; }
 
 UITransitionContextViewControllerKey const UITransitionContextFromViewControllerKey = @"UITransitionContextFromViewController", UITransitionContextToViewControllerKey = @"UITransitionContextToViewController";
@@ -70,9 +72,11 @@ static SIMTransitionCoordinator *gCoordinator;
 @implementation _UIGrabber
 - (instancetype)init {
   if ((self = [super initWithFrame:CGRectMake(0, 0, 76, 25)])) {
-    UIView *bar = [[UIView alloc] initWithFrame:CGRectMake(20, 9.67, 36, 5)];
+    // On iOS 27.2, 60 by 4.5 points, its middle 8 below the edge.
+    UIView *bar = [[UIView alloc] initWithFrame:Glass() ? CGRectMake(8, 10.75, 60, 4.5) : CGRectMake(20, 9.67, 36, 5)];
     bar.backgroundColor = Pair([UIColor colorWithRed:199 / 255.0 green:199 / 255.0 blue:200 / 255.0 alpha:1], [UIColor colorWithRed:98 / 255.0 green:98 / 255.0 blue:103 / 255.0 alpha:1]);
-    bar.layer.cornerRadius = 2.5;
+    if (Glass()) bar.backgroundColor = Pair([UIColor colorWithRed:196 / 255.0 green:196 / 255.0 blue:199 / 255.0 alpha:1], [UIColor colorWithRed:235 / 255.0 green:235 / 255.0 blue:245 / 255.0 alpha:0.43]);
+    bar.layer.cornerRadius = bar.frame.size.height / 2;
     bar.userInteractionEnabled = NO;
     [self addSubview:bar];
   }
@@ -85,14 +89,15 @@ static SIMTransitionCoordinator *gCoordinator;
 @end
 
 // The bubble. Measured on iOS 18.0: corners of 13 points and an arrow 13 points high.
-static const CGFloat kArrow = 13, kBubble = 13;
+static const CGFloat kArrow = 13;
+static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
 @interface _UIPopoverView : UIView
 @property(nonatomic) UIPopoverArrowDirection arrow;
 @property(nonatomic) CGFloat tip;  // where the arrow points, along its edge
 @property(nonatomic) UIColor *fill;
 @property(nonatomic) UIView *content;
 @end
-@implementation _UIPopoverView { UIView *_shadow, *_plate, *_nook, *_tip45; CAShapeLayer *_hole, *_clip; }
+@implementation _UIPopoverView { SIMGlassView *_glass; UIView *_shadow, *_plate, *_nook, *_tip45; CAShapeLayer *_hole, *_clip; }
 - (instancetype)init {
   if ((self = [super initWithFrame:CGRectZero])) {
     _shadow = [UIView new];
@@ -102,7 +107,7 @@ static const CGFloat kArrow = 13, kBubble = 13;
     _shadow.layer.mask = _hole;
     _plate = [UIView new];
     _plate.userInteractionEnabled = NO;
-    _plate.layer.cornerRadius = kBubble; _plate.layer.cornerCurve = kCACornerCurveContinuous;
+    _plate.layer.cornerRadius = Bubble(); _plate.layer.cornerCurve = kCACornerCurveContinuous;
     _plate.clipsToBounds = YES;
     // A masked layer sees no backdrop, so the arrow is a turned square that sticks out of the edge.
     _nook = [UIView new];
@@ -112,19 +117,22 @@ static const CGFloat kArrow = 13, kBubble = 13;
     _tip45.layer.cornerRadius = 3; _tip45.clipsToBounds = YES;
     [_nook addSubview:_tip45];
     _clip = [CAShapeLayer new];
+    if (Glass()) { [self addSubview:_glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_FROSTED]]; _glass.radius = Bubble(); }
     [self addSubview:_shadow]; [self addSubview:_plate]; [self addSubview:_nook];
   }
   return self;
 }
 - (void)setContent:(UIView *)c { _content = c; c.layer.mask = _clip; [self addSubview:c]; }
-- (void)simMaterial { for (UIView *v in @[ _plate, _tip45 ]) { v.backgroundColor = _fill; SIMSetMaterial(v.layer, SR_MATERIAL_REGULAR, self.traitCollection, !_fill); } }
+// A bubble with a colour of its own hides its glass.
+- (void)setShownPart:(CGFloat)a { if (_glass) { _glass.alpha = _content.alpha = a; _plate.alpha = _nook.alpha = a; } else self.alpha = a; }
+- (void)simMaterial { if (_glass) { _glass.hidden = _fill != nil; _shadow.hidden = _plate.hidden = !_fill; } for (UIView *v in @[ _plate, _tip45 ]) { v.backgroundColor = _fill; if (!_glass) SIMSetMaterial(v.layer, SR_MATERIAL_REGULAR, self.traitCollection, !_fill); } }
 - (void)didMoveToWindow { [super didMoveToWindow]; [self simMaterial]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simMaterial]; }
 - (void)setFill:(UIColor *)f { _fill = f; [self simMaterial]; }
 - (UIEdgeInsets)room { return UIEdgeInsetsMake(_arrow == UIPopoverArrowDirectionUp ? kArrow : 0, _arrow == UIPopoverArrowDirectionLeft ? kArrow : 0, _arrow == UIPopoverArrowDirectionDown ? kArrow : 0, _arrow == UIPopoverArrowDirectionRight ? kArrow : 0); }
 - (UIBezierPath *)outline:(CGFloat)overlap {
   CGRect b = UIEdgeInsetsInsetRect(self.bounds, self.room);
-  UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:kBubble];
+  UIBezierPath *p = [UIBezierPath bezierPathWithRoundedRect:b cornerRadius:MIN(Bubble(), MIN(b.size.width, b.size.height) / 2)];
   if (_arrow == UIPopoverArrowDirectionUnknown) return p;
   // Drawn pointing down from the origin, then turned and moved into place.
   UIBezierPath *a = [UIBezierPath bezierPath];
@@ -148,8 +156,11 @@ static const CGFloat kArrow = 13, kBubble = 13;
   [super layoutSubviews];
   CGRect all = self.bounds, b = UIEdgeInsetsInsetRect(all, self.room);
   _shadow.frame = _content.frame = all;
+  if (_glass) _content.frame = b;  // on iOS 27 the arrow is no room for contents
   _plate.frame = b;
-  _nook.hidden = _arrow == UIPopoverArrowDirectionUnknown;
+  _nook.hidden = _arrow == UIPopoverArrowDirectionUnknown || (_glass && !_fill);
+  _glass.frame = b;
+  [_glass pointTo:_arrow along:_tip - (_arrow == UIPopoverArrowDirectionUp || _arrow == UIPopoverArrowDirectionDown ? b.origin.x : b.origin.y) height:kArrow];
   if (_arrow == UIPopoverArrowDirectionDown || _arrow == UIPopoverArrowDirectionUp) {
     BOOL down = _arrow == UIPopoverArrowDirectionDown;
     _nook.frame = CGRectMake(_tip - 14, down ? CGRectGetMaxY(b) : 0, 28, kArrow);
@@ -160,7 +171,7 @@ static const CGFloat kArrow = 13, kBubble = 13;
     _tip45.center = CGPointMake(right ? 0 : kArrow, 14);
   }
   UIBezierPath *shape = [self outline:0], *hole = [UIBezierPath bezierPathWithRect:CGRectInset(self.bounds, -400, -400)];
-  _clip.path = [self outline:0.5].CGPath;
+  _clip.path = (_glass ? [UIBezierPath bezierPathWithRoundedRect:(CGRect){CGPointZero, b.size} cornerRadius:MIN(Bubble(), MIN(b.size.width, b.size.height) / 2)] : [self outline:0.5]).CGPath;
   _shadow.layer.shadowPath = shape.CGPath;
   [hole appendPath:shape];
   _hole.path = hole.CGPath;
@@ -200,6 +211,8 @@ static const CGFloat kArrow = 13, kBubble = 13;
 @property(nonatomic) BOOL busy, leaving;
 @property(nonatomic, getter=isAnimated) BOOL animated;
 @property(nonatomic) CGFloat height;  // of a sheet
+@property(nonatomic) SIMGlassView *plate;     // the glass of a sheet on iOS 26 and later, and
+@property(nonatomic) UIView *upper, *lower;    // what cuts its contents to the upper and the lower corners
 @property(nonatomic) _UIGrabber *grabber;
 @property(nonatomic) dispatch_block_t finish;
 @property(nonatomic) CGRect firstFrame, lastFrame;
@@ -240,14 +253,14 @@ static const CGFloat kArrow = 13, kBubble = 13;
   return [_controller isKindOfClass:[UIPopoverPresentationController class]] ? ((UIPopoverPresentationController *)_controller).adaptiveSheetPresentationController
       : [_controller isKindOfClass:[UISheetPresentationController class]] ? (UISheetPresentationController *)_controller : nil;
 }
-- (BOOL)alert { return Is(_shown, [UIAlertController class]); }
+- (BOOL)alert { return Is(_shown, [UIAlertController class]) && !self.popover; }
 - (BOOL)popover { return _style == UIModalPresentationPopover; }
 - (BOOL)covers { return _style == UIModalPresentationFullScreen || (_style == UIModalPresentationCustom && _controller.shouldRemovePresentersView); }
 - (UIView *)behind { UIView *v = _below.view; return v.superview ?: v; }
 - (UIView *)front { return _style == UIModalPresentationCustom ? _controller.presentedView ?: _shown.view : _card; }
 // Measured on iOS 18.0: the sheet starts 10 points below the safe area, and the
 // screen behind shrinks to the safe area's top with 16 points free at each side.
-- (CGFloat)top { return _stage.window.safeAreaInsets.top + 10; }
+- (CGFloat)top { return _stage.window.safeAreaInsets.top + (Glass() ? 0 : 10); }
 - (CGFloat)full { return _stage.bounds.size.height - self.top; }
 
 #pragma mark Heights of a sheet
@@ -277,9 +290,10 @@ static const CGFloat kArrow = 13, kBubble = 13;
   h -= _lift;  // what the keyboard adds changes nothing behind
   NSArray *stops = self.stops;
   CGFloat low = [stops[0][0] doubleValue], full = self.full, W = _stage.bounds.size.width, H = _stage.bounds.size.height;
-  _card.frame = CGRectMake(0, H - whole, W, MAX(whole, low));
+  if (!_plate) _card.frame = CGRectMake(0, H - whole, W, MAX(whole, low));
   CGFloat r = self.sheet ? self.sheet.preferredCornerRadius : UISheetPresentationControllerAutomaticDimension;
-  _card.layer.cornerRadius = r == UISheetPresentationControllerAutomaticDimension ? 10 : r;
+  if (_plate) [self float:h low:low stops:stops radius:r == UISheetPresentationControllerAutomaticDimension ? 38 : r];
+  else _card.layer.cornerRadius = r == UISheetPresentationControllerAutomaticDimension ? 10 : r;
   // Dimmed above the largest height that keeps the screen behind usable.
   CGFloat clear = [self heightOf:self.sheet.largestUndimmedDetentIdentifier in:stops], next = low, from = 0;
   if (clear >= 0) { next = clear; for (NSArray *s in stops) if ([s[0] doubleValue] > clear) { next = [s[0] doubleValue]; break; } from = clear; }
@@ -290,6 +304,30 @@ static const CGFloat kArrow = 13, kBubble = 13;
   for (NSArray *s in stops) { CGFloat v = [s[0] doubleValue]; if (v >= full - 0.5) reaches = YES; else before = v; }
   [self shrink:reaches ? MAX(0, MIN(1, (h - before) / (full - before))) : 0];
 }
+// iOS 27.2 draws a sheet that is not at full height smaller, 8 points from the edges, its lower corners following the screen's.
+- (void)float:(CGFloat)h low:(CGFloat)low stops:(NSArray *)stops radius:(CGFloat)r {
+  CGFloat full = self.full, W = _stage.bounds.size.width, H = _stage.bounds.size.height, before = -1;
+  for (NSArray *s in stops) if ([s[0] doubleValue] < full - 0.5) before = [s[0] doubleValue];
+  BOOL reaches = [[stops lastObject][0] doubleValue] >= full - 0.5;
+  CGFloat p = before < 0 ? 1 : !reaches ? 0 : MAX(0, MIN(1, (h - before) / (full - before))), k = 1 - 16 * (1 - p) / W, tall = MAX(h + _lift, low);
+  _card.bounds = CGRectMake(0, 0, W, tall);
+  _card.transform = CGAffineTransformMakeScale(k, k);
+  _card.center = CGPointMake(W / 2, H - 8 * (1 - p) - k * (h + _lift) + k * tall / 2);
+  CGFloat bottom = p >= 1 ? 0 : 54 / k * MIN(1, (1 - p) * 4);
+  _plate.radius = r; _plate.bottomRadius = bottom;
+  _upper.layer.cornerRadius = r; _lower.layer.cornerRadius = bottom;
+  [_plate layoutIfNeeded];
+  if (p < 1) _plate.hidden = NO;
+  [self sheer:p < 1 ? 1 - p : 0 in:_shown];
+}
+// The system background gives way to the glass. Other colours stay.
+- (void)sheer:(CGFloat)s in:(UIViewController *)vc {
+  UIView *v = vc.viewIfLoaded;
+  if (s == 0 || [v.backgroundColor isEqual:UIColor.systemBackgroundColor]) v.simSheer = s;
+  for (UIViewController *c in vc.childViewControllers) [self sheer:s in:c];
+}
+// At full height nothing of the glass shows, so it need not be drawn.
+- (void)rested { if (_plate && !_busy) _plate.hidden = CGAffineTransformIsIdentity(_card.transform); }
 - (void)updateGrabber {
   BOOL on = self.sheet.prefersGrabberVisible;
   if (on && !_grabber) {
@@ -315,7 +353,7 @@ static const CGFloat kArrow = 13, kBubble = 13;
   [self spring:^{ [self settle]; }];
   if (changed && [c.delegate respondsToSelector:@selector(sheetPresentationControllerDidChangeSelectedDetentIdentifier:)]) [c.delegate sheetPresentationControllerDidChangeSelectedDetentIdentifier:c];
 }
-- (void)spring:(dispatch_block_t)b { [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:b completion:nil]; }
+- (void)spring:(dispatch_block_t)b { [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionBeginFromCurrentState animations:b completion:^(BOOL f) { [self rested]; }]; }
 // Moves to the chosen height and gives the screen behind its look for it.
 - (void)settle {
   // A sheet that is less than full height goes up by the keyboard's, as far as there is room.
@@ -329,7 +367,7 @@ static const CGFloat kArrow = 13, kBubble = 13;
 - (void)lookBehind:(BOOL)open {
   UIView *v = self.behind;
   BOOL large = open && self.sheet && _height - _lift >= self.full - 0.5;
-  if (_style == UIModalPresentationPageSheet && ![self stacked]) v.simElevated = large;
+  if (_style == UIModalPresentationPageSheet && ![self stacked] && !Glass()) v.simElevated = large;
   BOOL dims = open && (self.alert || _dim) && ![self bright];
   v.tintAdjustmentMode = dims ? UIViewTintAdjustmentModeDimmed : UIViewTintAdjustmentModeAutomatic;
 }
@@ -338,15 +376,25 @@ static const CGFloat kArrow = 13, kBubble = 13;
 - (void)place:(BOOL)open {
   CGRect b = _stage.bounds;
   if (self.alert) {
-    BOOL bottom = ((UIAlertController *)_shown).preferredStyle == UIAlertControllerStyleActionSheet;
+    BOOL bottom = ((UIAlertController *)_shown).preferredStyle == UIAlertControllerStyleActionSheet && !Glass();
     _card.frame = b;
     _card.alpha = open || bottom ? 1 : 0;
     _shown.view.transform = open ? CGAffineTransformIdentity : bottom ? CGAffineTransformMakeTranslation(0, b.size.height / 2) : CGAffineTransformMakeScale(1.15, 1.15);
   } else if (self.popover) {
     if (open) [self placeBubble];
-    _card.alpha = open ? 1 : 0;
+    [(_UIPopoverView *)_card setShownPart:open ? 1 : 0];
+    if (Glass()) {  // it grows out of its arrow
+      _UIPopoverView *v = (id)_card;
+      CGSize z = v.bounds.size;
+      CGFloat x = v.tip - z.width / 2, y = z.height / 2;
+      if (v.arrow == UIPopoverArrowDirectionUp) y = -y;
+      else if (v.arrow == UIPopoverArrowDirectionLeft) { x = -z.width / 2; y = v.tip - z.height / 2; }
+      else if (v.arrow == UIPopoverArrowDirectionRight) { x = z.width / 2; y = v.tip - z.height / 2; }
+      v.transform = open ? CGAffineTransformIdentity : CGAffineTransformMake(0.1, 0, 0, 0.1, x * 0.9, y * 0.9);
+    }
   } else if (_style == UIModalPresentationPageSheet) {
     if (open) self.height = self.rest;
+    else if (_plate) { _card.center = CGPointMake(b.size.width / 2, b.size.height + 30 + _card.bounds.size.height / 2); _height = 0; }
     else { _card.frame = CGRectOffset(CGRectMake(0, 0, _card.bounds.size.width, _card.bounds.size.height), 0, b.size.height); _height = 0; [self shrink:0]; }
   } else {
     UIView *f = self.front;
@@ -361,7 +409,7 @@ static const CGFloat kArrow = 13, kBubble = 13;
 - (void)shrink:(CGFloat)f {
   UIView *v = self.behind;
   CGFloat w = _stage.bounds.size.width, h = _stage.bounds.size.height, k = 1 - f * 32 / w;
-  if ([self stacked]) return;
+  if ([self stacked] || Glass()) return;
   v.transform = f <= 0 ? CGAffineTransformIdentity : CGAffineTransformConcat(CGAffineTransformMakeScale(k, k), CGAffineTransformMakeTranslation(0, f * _stage.window.safeAreaInsets.top - h * (1 - k) / 2));
   v.layer.cornerRadius = f > 0 ? 10 : 0;
   v.clipsToBounds = f > 0;
@@ -393,11 +441,12 @@ static const CGFloat kArrow = 13, kBubble = 13;
   if (tall) r = CGRectMake(floor(MAX(CGRectGetMinX(room), MIN(mid.x - z.width / 2, CGRectGetMaxX(room) - z.width))), side == 0 ? CGRectGetMaxY(from) : CGRectGetMinY(from) - z.height - kArrow, z.width, z.height + kArrow);
   else r = CGRectMake(side == 2 ? CGRectGetMaxX(from) : CGRectGetMinX(from) - z.width - kArrow, floor(MAX(CGRectGetMinY(room), MIN(mid.y - z.height / 2, CGRectGetMaxY(room) - z.height))), z.width + kArrow, z.height);
   v.arrow = c.arrowDirection = 1 << side;
-  CGFloat edge = kBubble + 15.5, along = tall ? z.width : z.height;
+  CGFloat edge = Bubble() + 15.5, along = tall ? z.width : z.height;
   v.tip = MAX(MIN(edge, along / 2), MIN(ceil(tall ? mid.x - r.origin.x : mid.y - r.origin.y), MAX(along - edge, along / 2)));
   v.fill = c.backgroundColor;
+  v.transform = CGAffineTransformIdentity;
   v.frame = r;
-  _shown.view.simBarInsets = v.room;
+  if (!Glass()) _shown.view.simBarInsets = v.room;
   [v setNeedsLayout];
   [v layoutIfNeeded];
 }
@@ -567,7 +616,7 @@ static const CGFloat kArrow = 13, kBubble = 13;
 @end
 
 static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationController *c, UITraitCollection *t) {
-  if (Is(vc, [UIAlertController class])) return UIModalPresentationOverFullScreen;
+  if (Is(vc, [UIAlertController class])) return ((UIAlertController *)vc).simInPopover ? UIModalPresentationPopover : UIModalPresentationOverFullScreen;
   UIModalPresentationStyle s = vc.modalPresentationStyle, a = UIModalPresentationNone;
   id<UIAdaptivePresentationControllerDelegate> d = c.delegate;
   if (s == UIModalPresentationPopover) a = UIModalPresentationPageSheet;
@@ -608,7 +657,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   SIMPresentation *p = [SIMPresentation new];
   p.below = root; p.controller = c;
   p.style = Resolve(vc, c, w.traitCollection);
-  BOOL alert = Is(vc, [UIAlertController class]);
+  BOOL alert = Is(vc, [UIAlertController class]) && p.style != UIModalPresentationPopover;
   if (!alert && vc.modalPresentationStyle != UIModalPresentationCustom && p.style != UIModalPresentationPopover && [c.delegate respondsToSelector:@selector(presentationController:viewControllerForAdaptivePresentationStyle:)])
     vc = [c.delegate presentationController:c viewControllerForAdaptivePresentationStyle:p.style] ?: vc;
   p.shown = vc;
@@ -626,11 +675,11 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   if (alert || sheet || p.popover) {
     p.dim = [UIDimmingView new];
     p.dim.autoresizingMask = fill;
-    if (!p.popover) p.dim.backgroundColor = Pair([UIColor colorWithWhite:0 alpha:alert ? 0.2 : 0.12], [UIColor colorWithWhite:0 alpha:alert ? 0.48 : 0.28]);
+    if (!p.popover) p.dim.backgroundColor = Pair([UIColor colorWithWhite:0 alpha:alert || Glass() ? 0.2 : 0.12], [UIColor colorWithWhite:0 alpha:alert || Glass() ? 0.48 : 0.28]);
     if (!alert) { p.dim.accessibilityIdentifier = @"PopoverDismissRegion"; p.dim.accessibilityLabel = @"dismiss popup"; }
     [p.stage addSubview:p.dim];
     __weak UIViewController *shown = vc;
-    p.dim.tapped = alert ? ^{ [(UIAlertController *)shown simTappedOutside]; } : ^{ [weak leave]; };
+    p.dim.tapped = Is(vc, [UIAlertController class]) ? ^{ [(UIAlertController *)shown simTappedOutside]; } : ^{ [weak leave]; };
     p.stage.passes = ^BOOL(CGPoint at, UIView *hit) {
       if (hit && hit != weak.dim && hit != weak.stage) return NO;
       if (weak.bright) return YES;
@@ -647,7 +696,18 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
     SIMFollowKeyboard(p);
     p.card.layer.cornerCurve = kCACornerCurveContinuous;
     p.card.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
-    p.card.clipsToBounds = YES;
+    p.card.clipsToBounds = !Glass();
+    if (Glass()) {
+      p.plate = [[SIMGlassView alloc] initWithKind:SR_GLASS_FROSTED];
+      p.upper = [UIView new]; p.lower = [UIView new];
+      for (UIView *v in @[ p.plate, p.upper, p.lower ]) { v.frame = p.card.bounds; v.autoresizingMask = fill; }
+      for (UIView *v in @[ p.upper, p.lower ]) { v.clipsToBounds = YES; v.layer.cornerCurve = kCACornerCurveContinuous; }
+      p.upper.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner;
+      p.lower.layer.maskedCorners = kCALayerMinXMaxYCorner | kCALayerMaxXMaxYCorner;
+      // Lighter than plain glass, in light mode so much that nothing behind it shows.
+      p.lower.backgroundColor = Pair(UIColor.whiteColor, [UIColor colorWithWhite:1 alpha:0.135]);
+      [p.card addSubview:p.plate]; [p.card addSubview:p.upper]; [p.upper addSubview:p.lower];
+    }
     p.pan = [[UIPanGestureRecognizer alloc] initWithTarget:p action:@selector(drag:)];
     p.pan.delegate = p;
     [p.card addGestureRecognizer:p.pan];
@@ -673,9 +733,10 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
     v.frame = custom ? c.frameOfPresentedViewInContainerView : p.card.bounds;
     if (!alert && !custom) v.autoresizingMask = fill;
     if (covers) [root simBeginDisappear:a];
+    vc.beingPresented = YES;
     [vc simBeginAppear:a];
     [c presentationTransitionWillBegin];
-    if (!custom) { if (!p.popover) [p.card insertSubview:v atIndex:0]; }
+    if (!custom) { if (!p.popover) [p.lower ?: p.card insertSubview:v atIndex:0]; }
     else if (!animator) [p.stage addSubview:p.front];
     if (custom) p.front.frame = c.frameOfPresentedViewInContainerView;
     [p.stage layoutIfNeeded];
@@ -702,6 +763,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
       if (done) done();
       return;
     }
+    [p rested];
     vc.simInTransition = root.simInTransition = NO;
     if (covers) { [root simEndDisappear]; p.behind.hidden = YES; }
     [vc simEndAppear];
@@ -747,6 +809,7 @@ static UIModalPresentationStyle Resolve(UIViewController *vc, UIPresentationCont
   NSTimeInterval time = animator ? [animator transitionDuration:p] : alert || p.popover ? 0.2 : 0.35;
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:p.stage from:vc to:root animated:a duration:time];
   k.presentationStyle = p.style;
+  vc.beingDismissed = YES;
   [vc simBeginDisappear:a];
   if (covers) [root simBeginAppear:a];
   [c dismissalTransitionWillBegin];

@@ -8,6 +8,19 @@ import pathlib, sys
 
 # Types that live inside another type in Swift. The rest are found by prefix: see nested().
 TYPES = """
+UIContextMenuConfigurationElementOrder UIContextMenuConfiguration.ElementOrder
+UISearchBarIcon UISearchBar.Icon
+UISearchBarStyle UISearchBar.Style
+UINavigationItemBackButtonDisplayMode UINavigationItem.BackButtonDisplayMode
+UINavigationItemStyle UINavigationItem.ItemStyle
+UIWindowSceneGeometryPreferences UIWindowScene.GeometryPreferences
+UIWindowSceneGeometryPreferencesIOS UIWindowScene.GeometryPreferences.iOS
+UIWindowSceneGeometry UIWindowScene.Geometry
+UIScrollEdgeEffectStyle UIScrollEdgeEffect.Style
+UIEventButtonMask UIEvent.ButtonMask
+UIContentUnavailableAlignment UIContentUnavailableConfiguration.Alignment
+UIContentUnavailableButtonProperties UIContentUnavailableConfiguration.ButtonProperties
+UIButtonRole UIButton.Role
 UIActivityType UIActivity.ActivityType
 UIActivityCategory UIActivity.Category
 UIActivityViewControllerCompletionWithItemsHandler UIActivityViewController.CompletionWithItemsHandler
@@ -45,6 +58,14 @@ UIActivityIndicatorViewStyle UIActivityIndicatorView.Style
 UICollectionElementCategory UICollectionView.ElementCategory
 UICollectionViewScrollPosition UICollectionView.ScrollPosition
 UICollectionViewScrollDirection UICollectionView.ScrollDirection
+UICollectionViewSelfSizingInvalidation UICollectionView.SelfSizingInvalidation
+UICollectionUpdateAction UICollectionViewUpdateItem.Action
+UITableViewSelfSizingInvalidation UITableView.SelfSizingInvalidation
+UITableViewSeparatorInsetReference UITableView.SeparatorInsetReference
+UITableViewRowActionStyle UITableViewRowAction.Style
+UIInputViewStyle UIInputView.Style
+UISystemAnimation UIView.SystemAnimation
+UIFontWidth UIFont.Width
 UITextContentType UITextContentType
 UIGraphicsImageRendererContext UIGraphicsImageRendererContext
 UINibOptionsKey UINib.OptionsKey
@@ -83,7 +104,7 @@ UITextRange UITextRange
 UITextPosition UITextPosition
 """
 # Classes that have types inside them.
-OUTER = """UITableViewHeaderFooterView UITableViewCell UITableViewController UITableView UICollectionViewLayout UICollectionViewCell UICollectionView UIScrollView
+OUTER = """UITableViewRowAction UICollectionViewUpdateItem UITableViewHeaderFooterView UITableViewCell UITableViewController UITableView UICollectionViewLayout UICollectionViewCell UICollectionView UIScrollView
 UINavigationItem UINavigationController UINavigationBar UITabBarItem UITabBarController UITabBar UIProgressView UIImage UIFontDescriptor UIFont UITouch UIEvent
 UIGestureRecognizer UISwipeGestureRecognizer UIAlertController UIAlertAction UIContextualAction UIApplication UIScene UIStackView UIMenuElement UIMenu UIAction UIView UILabel
 UIButton UIControl UITextField UITextView UISearchBar UISearchController UISegmentedControl UIWindow UIPageControl UIPageViewController UISplitViewController UIDocumentPickerViewController UITabBarItemAppearance
@@ -92,6 +113,20 @@ STAY = {"UITouchType": "UITouch.TouchType", "UIEventType": "UIEvent.EventType", 
         "UITableViewCellEditingStyle": "UITableViewCell.EditingStyle"}
 
 METHODS = """
+UISegmentedControl insertSegmentWithAction:atIndex:animated: insertSegment(action:at:animated:)
+UISegmentedControl actionForSegmentAtIndex: actionForSegment(at:)
+UISegmentedControl segmentIndexForActionIdentifier: segmentIndex(identifiedBy:)
+UIView simRegisterForTraitKeys:handler: simRegister(forTraitKeys:handler:)
+UIView simRegisterForTraitKeys:target:action: simRegister(forTraitKeys:target:action:)
+UIView simUnregisterTraits: simUnregisterTraits(_:)
+UIViewController simRegisterForTraitKeys:handler: simRegister(forTraitKeys:handler:)
+UIViewController simRegisterForTraitKeys:target:action: simRegister(forTraitKeys:target:action:)
+UIViewController simUnregisterTraits: simUnregisterTraits(_:)
+UIWindowScene requestGeometryUpdateWithPreferences:errorHandler: requestGeometryUpdate(_:errorHandler:)
+UIContentUnavailableConfiguration +emptyConfiguration empty()
+UIContentUnavailableConfiguration +loadingConfiguration loading()
+UIContentUnavailableConfiguration +searchConfiguration search()
+UIViewController transitionFromViewController:toViewController:duration:options:animations:completion: transition(from:to:duration:options:animations:completion:)
 UIApplication canOpenURL: canOpenURL(_:)
 UISplitViewControllerDelegate splitViewController:collapseSecondaryViewController:ontoPrimaryViewController: splitViewController(_:collapseSecondary:onto:)
 UISplitViewControllerDelegate splitViewController:showDetailViewController:sender: splitViewController(_:showDetail:sender:)
@@ -219,9 +254,18 @@ for relation, name in [("EqualTo", "equalTo"), ("GreaterThanOrEqualTo", "greater
 METHODS += anchors
 
 PROPERTIES = """
+UIScrollEdgeEffectStyle automaticStyle automatic class
+UIScrollEdgeEffectStyle softStyle soft class
+UIScrollEdgeEffectStyle hardStyle hard class
 UIView layoutMarginsGuide layoutMarginsGuide
 UIColor tintColor tintColor instance=no
 UIViewController childViewControllers children
+UIViewController childViewControllerForStatusBarStyle childForStatusBarStyle
+UIViewController childViewControllerForStatusBarHidden childForStatusBarHidden
+UIViewController childViewControllerForHomeIndicatorAutoHidden childForHomeIndicatorAutoHidden
+UIViewController childViewControllerForScreenEdgesDeferringSystemGestures childForScreenEdgesDeferringSystemGestures
+UIViewController movingToParentViewController isMovingToParent
+UIViewController movingFromParentViewController isMovingFromParent
 UIViewController parentViewController parent
 UIViewController presentedViewController presentedViewController
 UIViewController presentingViewController presentingViewController
@@ -248,6 +292,7 @@ UIApplicationOpenURLOptionsAnnotationKey UIApplication.OpenURLOptionsKey.annotat
 UIApplicationOpenURLOptionsOpenInPlaceKey UIApplication.OpenURLOptionsKey.openInPlace
 UIApplicationOpenSettingsURLString UIApplication.openSettingsURLString
 UITableViewAutomaticDimension UITableView.automaticDimension
+UITableViewIndexSearch UITableView.indexSearch
 UIViewNoIntrinsicMetric UIView.noIntrinsicMetric
 UILayoutFittingCompressedSize UIView.layoutFittingCompressedSize
 UILayoutFittingExpandedSize UIView.layoutFittingExpandedSize

@@ -54,6 +54,25 @@ extension Image {
     nonisolated public func antialiased(_ isAntialiased: Bool) -> Image { self }
 }
 
+extension Image {
+    /// The image as part of a text. Symbols sit on its baseline, others stand on it.
+    func inline(_ font: ResolvedFont, _ paint: Paint, _ env: EnvironmentValues) -> ResolvedText.InlineImage? {
+        guard let host = env.editing?.host else { return nil }
+        let tint = renderingMode == .template ? paint : nil
+        switch source {
+        case .system(let name):
+            let request = SymbolRequest(name: name, font: font, scale: env.imageScale == .small ? 1 : env.imageScale == .large ? 3 : 2), side = (font.size * 1.2).rounded()
+            let metrics = host.symbolMetrics(request) ?? SymbolMetrics(size: CGSize(width: side, height: side), baseline: side / 5)
+            return .init(source: .system(request), drawing: ImageDrawing(tint: renderingMode == .original ? nil : paint), size: metrics.size, baseline: metrics.baseline)
+        case .named(let name):
+            guard let size = host.imageSize(name) else { return nil }
+            return .init(source: .named(name), drawing: ImageDrawing(tint: tint), size: size, baseline: 0)
+        case .pixels(let pixels, let scale, let label):
+            guard let pixels else { return nil }
+            return .init(source: .pixels(pixels, label: label?.resolve(in: env).string), drawing: ImageDrawing(tint: tint), size: CGSize(width: CGFloat(pixels.width) / scale, height: CGFloat(pixels.height) / scale), baseline: 0)
+        }
+    }
+}
 extension Image: PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node {
         LeafNode(context) { node, view in
@@ -115,6 +134,9 @@ public struct Label<Title: View, Icon: View>: View {
                 icon.font(.system(size: 18, weight: .medium)).imageScale(.large).frame(height: usesGlass ? 48 : 38).accessibilityHidden(true)
                 title.padding(.top, usesGlass ? 39 + 1 / 3 : 36)
             }
+        case .both where isInMenu && usesGlass:
+            // The menu leaves room before the titles of all its rows.
+            title.background(alignment: .leading) { icon.accessibilityHidden(true).frame(width: 40).offset(x: -44) }.trait { $0.menu.hasIcon = true }
         case .both where isInMenu: HStack { title; Spacer(minLength: 0); icon.accessibilityHidden(true) }
         case .both:
             HStack(spacing: isInList ? 16 : 8) {

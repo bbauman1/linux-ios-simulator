@@ -181,6 +181,11 @@ extension CGContext {
   public func clip(to rect: CGRect, mask: CGImage) { CGContextClipToMask(self, rect, mask) }
   public func resetClip() { CGContextResetClip(self) }
   public func replacePathWithStrokedPath() { CGContextReplacePathWithStrokedPath(self) }
+  public var textPosition: CGPoint { get { CGContextGetTextPosition(self) } set { CGContextSetTextPosition(self, newValue.x, newValue.y) } }
+  public var textMatrix: CGAffineTransform { get { CGContextGetTextMatrix(self) } set { CGContextSetTextMatrix(self, newValue) } }
+  /// Text is always drawn with gray edges, as on an iPhone, so font smoothing with colored ones does nothing.
+  public func setShouldSmoothFonts(_ on: Bool) {}
+  public func setAllowsFontSmoothing(_ on: Bool) {}
   public func setTextDrawingMode(_ mode: CGTextDrawingMode) { CGContextSetTextDrawingMode(self, mode) }
   public var path: CGPath? { CGContextCopyPath(self) }
   public var isPathEmpty: Bool { CGContextIsPathEmpty(self) }
@@ -235,3 +240,6 @@ extension CGColor { public static var typeID: UInt { CGColorGetTypeID() } }
 extension CGPath { public static var typeID: UInt { CGPathGetTypeID() } }
 extension CGColorSpace { public static var typeID: UInt { CGColorSpaceGetTypeID() } }
 extension CGContext { public static var typeID: UInt { CGContextGetTypeID() } }
+extension CGColorRenderingIntent { public static var defaultIntent: Self { Self(rawValue: 0)! } }
+extension CGColorSpace { public var supportsOutput: Bool { model != .pattern && model != .indexed } }
+extension CGColorSpaceModel { public static let rgb = CGColorSpaceModel.RGB, cmyk = CGColorSpaceModel.CMYK, xyz = CGColorSpaceModel.XYZ }

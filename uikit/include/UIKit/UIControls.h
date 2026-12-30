@@ -15,6 +15,18 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, getter=isContinuous) BOOL continuous;
 @property(nullable, nonatomic, strong) UIColor *minimumTrackTintColor, *maximumTrackTintColor, *thumbTintColor;
 @property(nullable, nonatomic, strong) UIImage *minimumValueImage, *maximumValueImage;
+- (void)setThumbImage:(nullable UIImage *)image forState:(UIControlState)state;
+- (void)setMinimumTrackImage:(nullable UIImage *)image forState:(UIControlState)state;
+- (void)setMaximumTrackImage:(nullable UIImage *)image forState:(UIControlState)state;
+- (nullable UIImage *)thumbImageForState:(UIControlState)state;
+- (nullable UIImage *)minimumTrackImageForState:(UIControlState)state;
+- (nullable UIImage *)maximumTrackImageForState:(UIControlState)state;
+@property(nullable, nonatomic, readonly) UIImage *currentThumbImage, *currentMinimumTrackImage, *currentMaximumTrackImage;
+/// For subclasses to override.
+- (CGRect)minimumValueImageRectForBounds:(CGRect)bounds;
+- (CGRect)maximumValueImageRectForBounds:(CGRect)bounds;
+- (CGRect)trackRectForBounds:(CGRect)bounds;
+- (CGRect)thumbRectForBounds:(CGRect)bounds trackRect:(CGRect)rect value:(float)value;
 @end
 @interface UIStepper : UIControl
 @property(nonatomic) double value, minimumValue, maximumValue, stepValue;
@@ -38,6 +50,23 @@ enum { UISegmentedControlNoSegment = -1 };
 - (nullable NSString *)titleForSegmentAtIndex:(NSUInteger)segment;
 - (void)setEnabled:(BOOL)enabled forSegmentAtIndex:(NSUInteger)segment;
 - (BOOL)isEnabledForSegmentAtIndex:(NSUInteger)segment;
+- (void)setImage:(nullable UIImage *)image forSegmentAtIndex:(NSUInteger)segment;
+- (nullable UIImage *)imageForSegmentAtIndex:(NSUInteger)segment;
+/// 0, as at first, shares the room that is left.
+- (void)setWidth:(CGFloat)width forSegmentAtIndex:(NSUInteger)segment;
+- (CGFloat)widthForSegmentAtIndex:(NSUInteger)segment;
+- (void)insertSegmentWithAction:(UIAction *)action atIndex:(NSUInteger)segment animated:(BOOL)animated;
+- (void)setAction:(UIAction *)action forSegmentAtIndex:(NSUInteger)segment;
+- (nullable UIAction *)actionForSegmentAtIndex:(NSUInteger)segment;
+- (NSInteger)segmentIndexForActionIdentifier:(NSString *)actionIdentifier;
+/// The font and the foreground colour are used.
+- (void)setTitleTextAttributes:(nullable NSDictionary<NSAttributedStringKey, id> *)attributes forState:(UIControlState)state;
+- (nullable NSDictionary<NSAttributedStringKey, id> *)titleTextAttributesForState:(UIControlState)state;
+/// Behind the whole control for the normal state, and behind the chosen segment for the selected one.
+- (void)setBackgroundImage:(nullable UIImage *)image forState:(UIControlState)state barMetrics:(UIBarMetrics)metrics;
+- (nullable UIImage *)backgroundImageForState:(UIControlState)state barMetrics:(UIBarMetrics)metrics;
+/// Kept, but the lines between segments stay as they are, unless the image is empty.
+- (void)setDividerImage:(nullable UIImage *)image forLeftSegmentState:(UIControlState)left rightSegmentState:(UIControlState)right barMetrics:(UIBarMetrics)metrics;
 @end
 typedef NS_ENUM(NSInteger, UIProgressViewStyle) { UIProgressViewStyleDefault, UIProgressViewStyleBar };
 @interface UIProgressView : UIView
@@ -47,8 +76,8 @@ typedef NS_ENUM(NSInteger, UIProgressViewStyle) { UIProgressViewStyleDefault, UI
 @property(nonatomic) UIProgressViewStyle progressViewStyle;
 @property(nullable, nonatomic, strong) UIColor *progressTintColor, *trackTintColor;
 @end
-typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorViewStyleMedium = 100, UIActivityIndicatorViewStyleLarge = 101 };
-/// Draws the spokes; they do not turn yet.
+typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorViewStyleMedium = 100, UIActivityIndicatorViewStyleLarge = 101,
+  UIActivityIndicatorViewStyleWhiteLarge = 0, UIActivityIndicatorViewStyleWhite, UIActivityIndicatorViewStyleGray };  // the older ones
 @interface UIActivityIndicatorView : UIView
 - (instancetype)initWithActivityIndicatorStyle:(UIActivityIndicatorViewStyle)style;
 @property(nonatomic) UIActivityIndicatorViewStyle activityIndicatorViewStyle;

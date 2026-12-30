@@ -32,3 +32,13 @@ extension NSArray: @retroactive ExpressibleByArrayLiteral {
 extension NSString: @retroactive ExpressibleByStringLiteral {
   public required convenience init(stringLiteral value: String) { self.init(string: value) }
 }
+extension NSDictionary {
+  @objc open subscript(key: Any) -> Any? { @objc(_swift_objectForKeyedSubscript:) get { object(forKey: key) } }
+}
+extension NSMutableDictionary {
+  /// A key from Swift is copied by the dictionary, as Objective-C does with any key.
+  @objc open override subscript(key: Any) -> Any? {
+    @objc(_swift_objectForKeyedSubscript:) get { object(forKey: key) }
+    @objc(_swift_setObject:forKeyedSubscript:) set { if let newValue { setObject(newValue, forKey: key as AnyObject as! NSCopying) } else { removeObject(forKey: key) } }
+  }
+}

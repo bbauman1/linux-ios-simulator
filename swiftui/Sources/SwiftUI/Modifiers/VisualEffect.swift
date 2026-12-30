@@ -2,11 +2,12 @@ import Foundation
 
 /// Changes to how a view is drawn that leave its layout alone.
 public protocol VisualEffect: Sendable, Animatable { var _changes: _VisualChanges { get } }
-public struct _VisualChanges: Sendable { var list: [@Sendable (inout RenderNode) -> Void] = [] }
+public struct _VisualChanges: Sendable { var list: [@Sendable (inout RenderNode, EnvironmentValues) -> Void] = [] }
 public struct EmptyVisualEffect: VisualEffect { public init() {}; public var _changes: _VisualChanges { .init() } }
 public struct _ChangedVisualEffect: VisualEffect { public let _changes: _VisualChanges }
 extension VisualEffect {
-    private func adding(_ change: @escaping @Sendable (inout RenderNode) -> Void) -> _ChangedVisualEffect { .init(_changes: .init(list: _changes.list + [change])) }
+    private func adding(_ change: @escaping @Sendable (inout RenderNode) -> Void) -> _ChangedVisualEffect { addingInEnvironment { node, _ in change(&node) } }
+    func addingInEnvironment(_ change: @escaping @Sendable (inout RenderNode, EnvironmentValues) -> Void) -> _ChangedVisualEffect { .init(_changes: .init(list: _changes.list + [change])) }
     public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some VisualEffect { adding { $0.transforms.append(.matrix([1, 0, 0, 0, 1, 0, Double(x), Double(y), 1])) } }
     public func offset(_ offset: CGSize) -> some VisualEffect { self.offset(x: offset.width, y: offset.height) }
     public func opacity(_ opacity: Double) -> some VisualEffect { adding { $0.opacity *= opacity } }
@@ -26,12 +27,12 @@ extension VisualEffect {
     public func hueRotation(_ angle: Angle) -> some VisualEffect { adding { $0.addColors(.hueRotation(angle.radians)) } }
 }
 private final class VisualEffectItem: UnaryItem {
-    let effect: (GeometryProxy) -> _VisualChanges
-    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, effect: @escaping (GeometryProxy) -> _VisualChanges) { self.effect = effect; super.init(base, id: id, env: env) }
+    let effect: (GeometryProxy) -> _VisualChanges, env: EnvironmentValues
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, effect: @escaping (GeometryProxy) -> _VisualChanges) { (self.effect, self.env) = (effect, env); super.init(base, id: id, env: env) }
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
-        for change in effect(context.proxy(for: rect)).list { change(&node) }
+        for change in effect(context.proxy(for: rect)).list { change(&node, env) }
         return [node]
     }
 }

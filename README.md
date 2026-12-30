@@ -44,9 +44,10 @@ The install downloads about 230 MB and usually takes about a minute. Run the sam
 
 ### Will my app run?
 
-A small app that uses common parts of SwiftUI or UIKit has the best chance. Many real apps will not build yet, because they use
-something that is still missing. The build then lists what is missing, and you can leave that code out for tapsim only. Apps that mix Swift with Objective-C, or that use
-WebKit, maps, the camera, widgets or prebuilt binary frameworks, don't work. [What works](#what-works) has more.
+Some do. We tried nine open source apps without changing them, and five build and open. A small app that uses common parts of
+SwiftUI or UIKit has the best chance. If something is missing, the build lists it, and you can leave that code out for tapsim only.
+Apps that mix Swift with Objective-C, or that use WebKit, maps, the camera or prebuilt binary frameworks, don't work.
+Widgets and other extensions are skipped. [What works](#what-works) has more.
 
 ## Use
 
@@ -67,17 +68,17 @@ Apps look like iOS 18. Add `--ios 27` to `tapsim run` for Liquid Glass. Coding a
 
 | | Status |
 | --- | --- |
-| SwiftUI apps | ✅ 10 of our 14 test apps run and closely match iOS 18: lists, forms, navigation, tabs, menus, alerts, date pickers, animations, saved data |
-| UIKit apps | ✅ 9 of our 14 test apps run from their Swift source and closely match iOS 18: tables, collection views, tabs, Auto Layout, navigation, controls, alerts, calendars |
+| SwiftUI apps | ✅ 13 of our 14 test apps build and open: lists, forms, navigation, tabs, menus, sheets, popovers, grids, date pickers, animations, saved data |
+| UIKit apps | ✅ 12 of our 14 test apps build and open: tables, collection views, tabs, Auto Layout, navigation, controls, menus, sheets, popovers, calendars |
 | SwiftUI and UIKit in one app | ✅ Works in both directions |
 | Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
 | System frameworks | 🟡 SwiftData, Core Data, StoreKit, UserNotifications, CryptoKit, Security, CoreGraphics and others, [in part](frameworks) |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
-| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, buttons, controls, alerts and shapes that merge, in SwiftUI and UIKit. Not in sheets or menus yet |
-| Third-party apps | ❌ Not with the ready-made package yet. Two small open source games we tried did not build |
+| Liquid Glass (iOS 26 and later) | 🟡 Tab bars, buttons, controls, alerts, menus, sheets and shapes that merge, in SwiftUI and UIKit. Not in every search field yet |
+| Third-party apps | 🟡 Five of the nine open source apps we tried build and open, such as [swift-2048](https://github.com/austinzheng/swift-2048) and [SwiftUI-2048](https://github.com/unixzii/SwiftUI-2048) |
 
-[STATUS.md](STATUS.md) has the result for each test app. Text uses the open font Inter in place of Apple's San Francisco.
+[STATUS.md](STATUS.md) shows how closely each test app matches Apple's simulator, from a slightly older run. Text uses the open font Inter in place of Apple's San Francisco.
 Widths are within 0.3% of Apple's on average.
 
 ## Pictures
@@ -100,12 +101,12 @@ Widths are within 0.3% of Apple's on average.
 
 ## To do
 
-- [ ] Sheet sizes, popovers and UIKit context menus
-- [ ] Liquid Glass sheets and menus
-- [ ] SwiftUI: pinch and rotate, `matchedGeometryEffect`, string catalogs, swipe buttons
-- [ ] UIKit: table editing, right-to-left layout, pinch and rotate
-- [ ] On-screen keyboard
-- [ ] A real open source app, start to finish
+- [ ] Text editing options, and outline lists in UIKit
+- [ ] Liquid Glass: search tabs, and search fields in SwiftUI
+- [ ] SwiftUI: pinch and rotate, `matchedGeometryEffect`, swipe buttons
+- [ ] UIKit: right-to-left layout
+- [ ] More open source apps, and larger ones
+- [ ] Apps that mix Swift with Objective-C
 - [ ] React Native
 
 ## Build from source and contribute

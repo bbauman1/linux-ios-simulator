@@ -28,6 +28,8 @@ fi
 # CoreGraphics and the other system modules
 cp -ru "${FRAMEWORKS:-/mnt/project-files/frameworks/lib}"/* "$lib/"
 swiftui=${SWIFTUI:-/mnt/project-files/swiftui/lib}
+# ImageResource and ColorResource. The folder may have no SwiftUI yet.
+for f in DeveloperToolsSupport.swiftmodule libDeveloperToolsSupport.so; do [ ! -f "$swiftui/$f" ] || cmp -s "$swiftui/$f" "$lib/$f" || cp "$swiftui/$f" "$lib/"; done
 
 export PATH=$swift/bin:$PATH
 cmake -S "$here" -B "$build/objc" -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/usr/bin/clang -DCMAKE_CXX_COMPILER=/usr/bin/clang++ \
@@ -51,6 +53,8 @@ swiftc ${UIKIT_OPT:--O} -wmo -num-threads 4 -emit-library -emit-module -module-n
 
 # With a SwiftUI build at hand, also the module that joins the two. build-hosting.sh can also run by itself later.
 [ ! -f "$swiftui/libSwiftUI.so" ] || SWIFTUI=$swiftui "$here/scripts/build-hosting.sh" "$build"
+# The modules of frameworks/ that need UIKit, such as AuthenticationServices
+GNUSTEP=$gnustep "$root/frameworks/scripts/build-on-uikit.sh" "$build"
 
 # For simbuild (xcode-build/). Paths are relative to this file, except in flags.
 cat > "$build/toolchain.json" <<JSON

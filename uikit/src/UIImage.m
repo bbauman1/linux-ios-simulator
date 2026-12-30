@@ -56,7 +56,7 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
 @implementation UIImageConfiguration
 - (id)copyWithZone:(NSZone *)z { return self; }
 @end
-@implementation UIImageSymbolConfiguration { @package CGFloat _size; UIImageSymbolWeight _weight; UIImageSymbolScale _scale; }
+@implementation UIImageSymbolConfiguration { @package CGFloat _size; UIImageSymbolWeight _weight; UIImageSymbolScale _scale; NSArray<UIColor *> *_colors; }  // colours: front layer first
 + (instancetype)configurationWithPointSize:(CGFloat)p { return [self configurationWithPointSize:p weight:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w { return [self configurationWithPointSize:p weight:w scale:0]; }
 + (instancetype)configurationWithPointSize:(CGFloat)p weight:(UIImageSymbolWeight)w scale:(UIImageSymbolScale)s {
@@ -73,16 +73,48 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   double w = sr_font_weight(f.srFont);
   return [self configurationWithPointSize:f.pointSize weight:MAX(1, MIN(9, (int)round(w / 100))) scale:s];
 }
++ (instancetype)configurationWithHierarchicalColor:(UIColor *)c { return [self configurationWithPaletteColors:@[ c, [c colorWithAlphaComponent:0.5] ]]; }
++ (instancetype)configurationWithPaletteColors:(NSArray<UIColor *> *)a { UIImageSymbolConfiguration *c = [self new]; c->_colors = [a copy]; return c; }
++ (instancetype)configurationPreferringMulticolor { return [self new]; }
++ (instancetype)configurationPreferringMonochrome { UIImageSymbolConfiguration *c = [self new]; c->_colors = @[]; return c; }
 - (instancetype)configurationByApplyingConfiguration:(UIImageConfiguration *)other {
   if (![other isKindOfClass:[UIImageSymbolConfiguration class]]) return self;
   UIImageSymbolConfiguration *o = (id)other;
-  return [UIImageSymbolConfiguration configurationWithPointSize:o->_size ?: _size weight:o->_weight ?: _weight scale:o->_scale ?: _scale];
+  UIImageSymbolConfiguration *c = [UIImageSymbolConfiguration configurationWithPointSize:o->_size ?: _size weight:o->_weight ?: _weight scale:o->_scale ?: _scale];
+  c->_colors = o->_colors ?: _colors;
+  return c;
 }
 @end
 
 #pragma mark UIImage
 
-@implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; }
+@interface UIImageAsset () { @public UIImage *_named; NSMutableDictionary<NSNumber *, UIImage *> *_images; }
+- (UIImage *)simPick:(UITraitCollection *)t;
+@end
+@interface UIImage ()
+- (void)simSetAsset:(UIImageAsset *)asset;
+@end
+@implementation UIImageAsset
+- (UIImage *)simPick:(UITraitCollection *)t {
+  UIImage *i = _images[@(t.userInterfaceStyle)] ?: _images[@(UIUserInterfaceStyleUnspecified)] ?: _images[@(UIUserInterfaceStyleLight)] ?: _images.allValues.firstObject;
+  return i ?: [_named simImageForTraits:t];
+}
+- (UIImage *)imageWithTraitCollection:(UITraitCollection *)t { return [self simPick:t] ?: [UIImage new]; }
+- (void)registerImage:(UIImage *)i withTraitCollection:(UITraitCollection *)t {
+  if (!_images) _images = [NSMutableDictionary new];
+  if (_named && !_images.count) _images[@(UIUserInterfaceStyleUnspecified)] = _named;
+  _images[@(t.userInterfaceStyle)] = i;
+  [i simSetAsset:self];
+  if (_named) [_named simSetAsset:self];
+}
+- (void)unregisterImageWithTraitCollection:(UITraitCollection *)t { [_images removeObjectForKey:@(t.userInterfaceStyle)]; }
+@end
+static NSString *SymbolLook(UITraitCollection *t) { return [NSString stringWithFormat:@"%d %d", (int)(t.userInterfaceStyle == UIUserInterfaceStyleDark), (int)t.userInterfaceLevel]; }
+
+@implementation UIImage { SrImage *_i; CGImageRef _cg; UIColor *_tint; NSBundle *_bundle; NSString *_name, *_symbol; UIImageSymbolConfiguration *_config; NSString *_drawnFor; UIImageAsset *_asset; }
+static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOrientation
+// _i is upright and what gets drawn; CGImage has the pixels as they were stored.
+- (void)simKeep:(CGImageRef)i as:(UIImageOrientation)o { CGImageRetain(i); CGImageRelease(_cg); _cg = i; _imageOrientation = o; }
 // Takes over the caller's reference.
 - (instancetype)initTaking:(SrImage *)i {
   if (!i) return nil;
@@ -93,10 +125,12 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (UIImage *)simVariant {
   UIImage *v = [[UIImage alloc] initTaking:sr_retain(_i)];
+  [v simKeep:_cg as:_imageOrientation];
   v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode;
   v->_simResizable = _simResizable; v->_tint = _tint; v->_bundle = _bundle; v->_name = _name;
   v->_images = _images; v->_duration = _duration;
-  v->_symbol = _symbol; v->_config = _config; v->_baselineOffsetFromBottom = _baselineOffsetFromBottom;
+  v->_symbol = _symbol; v->_config = _config; v->_baselineOffsetFromBottom = _baselineOffsetFromBottom; v->_hasBaseline = _hasBaseline;
+  v->_flipsForRightToLeftLayoutDirection = _flipsForRightToLeftLayoutDirection; v->_alignmentRectInsets = _alignmentRectInsets; v->_asset = _asset; v->_drawnFor = _drawnFor;
   return v;
 }
 + (UIImage *)animatedImageWithImages:(NSArray<UIImage *> *)a duration:(NSTimeInterval)d {
@@ -174,10 +208,14 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   int32_t w = MAX(1, (int32_t)round(s.width * scale)), h = MAX(1, (int32_t)round(s.height * scale));
   SrContext *ctx = sr_context_create_bitmap(w, h, scale);
   SrColor black = sr_rgba(0, 0, 0, 1);
-  sim_symbol_draw(ctx, &s, &black, 1);
+  int n_ = k ? (int)MIN(3, k->_colors.count) : 0;
+  SrColor paints[3];
+  for (int x = 0; x < n_; x++) paints[x] = SIMColor(k->_colors[x].CGColor);
+  sim_symbol_draw(ctx, &s, n_ ? paints : &black, n_ ? n_ : 1);
   UIImage *i = [[self alloc] initTaking:sr_context_copy_image(ctx)];
   sr_release(ctx);
-  i->_symbol = [n copy]; i->_config = k;
+  i->_symbol = [n copy]; i->_config = k; i->_hasBaseline = YES;
+  if (n_) { i->_renderingMode = UIImageRenderingModeAlwaysOriginal; i->_drawnFor = SymbolLook(UITraitCollection.currentTraitCollection); }
   i->_baselineOffsetFromBottom = round(s.baseline * scale) / scale;
   return i;
 #else
@@ -209,6 +247,17 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
 }
 // The same named image as it should look with other traits.
 - (UIImage *)simImageForTraits:(UITraitCollection *)t {
+  if (_asset) {
+    UIImage *i = [_asset simPick:t];
+    if (i && i->_i != _i) { UIImage *v = [i simVariant]; v->_renderingMode = _renderingMode; v->_tint = _tint; v->_asset = _asset; return v; }
+    return self;
+  }
+  if (_drawnFor && ![_drawnFor isEqual:SymbolLook(t)]) {  // its colours may differ in the dark
+    __block UIImage *i;
+    [t performAsCurrentTraitCollection:^{ i = [UIImage systemImageNamed:self->_symbol withConfiguration:self->_config]; }];
+    i->_renderingMode = _renderingMode; i->_tint = _tint;
+    return i;
+  }
   if (!_name) return self;
   UIImage *i = [UIImage imageNamed:_name inBundle:_bundle compatibleWithTraitCollection:t];
   if (!i || i->_i == _i) return self;
@@ -216,6 +265,44 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   v->_renderingMode = _renderingMode; v->_capInsets = _capInsets; v->_resizingMode = _resizingMode; v->_simResizable = _simResizable; v->_tint = _tint;
   return v;
 }
+- (UIImageAsset *)imageAsset {
+  if (_asset) return _asset;
+  UIImageAsset *a = [UIImageAsset new];
+  a->_named = self;
+  return a;
+}
+- (void)simSetAsset:(UIImageAsset *)a { _asset = a; }
+- (UIImage *)simRedraw:(CGSize)s with:(void (^)(void))draw {
+  UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new];
+  f.scale = self.scale;
+  return [[[UIGraphicsImageRenderer alloc] initWithSize:s format:f] imageWithActions:^(UIGraphicsImageRendererContext *c) { draw(); }];
+}
+- (UIImage *)imageWithHorizontallyFlippedOrientation {
+  CGSize s = self.size;
+  UIImage *plain = [[UIImage alloc] initTaking:sr_retain(_i)];
+  UIImage *i = [self simRedraw:s with:^{ CGContextRef c = UIGraphicsGetCurrentContext(); CGContextTranslateCTM(c, s.width, 0); CGContextScaleCTM(c, -1, 1); [plain drawInRect:CGRectMake(0, 0, s.width, s.height)]; }];
+  i->_renderingMode = _symbol && _renderingMode == UIImageRenderingModeAutomatic ? UIImageRenderingModeAlwaysTemplate : _renderingMode;
+  i->_tint = _tint; i->_baselineOffsetFromBottom = _baselineOffsetFromBottom; i->_hasBaseline = _hasBaseline;
+  i->_capInsets = UIEdgeInsetsMake(_capInsets.top, _capInsets.right, _capInsets.bottom, _capInsets.left); i->_resizingMode = _resizingMode; i->_simResizable = _simResizable;
+  return i;
+}
+- (UIImage *)imageFlippedForRightToLeftLayoutDirection { UIImage *v = [self simVariant]; v->_flipsForRightToLeftLayoutDirection = YES; return v; }
+- (UIImage *)imageWithBaselineOffsetFromBottom:(CGFloat)o { UIImage *v = [self simVariant]; v->_baselineOffsetFromBottom = o; v->_hasBaseline = YES; return v; }
+- (UIImage *)imageWithoutBaseline { UIImage *v = [self simVariant]; v->_baselineOffsetFromBottom = 0; v->_hasBaseline = NO; return v; }
+- (UIImage *)imageWithAlignmentRectInsets:(UIEdgeInsets)i { UIImage *v = [self simVariant]; v->_alignmentRectInsets = i; return v; }
+- (UIImage *)imageByPreparingForDisplay { return self; }
+- (void)prepareForDisplayWithCompletionHandler:(void (^)(UIImage *))h { dispatch_async(dispatch_get_global_queue(0, 0), ^{ h(self); }); }
+// Fits inside the size, as Apple's does.
+- (UIImage *)imageByPreparingThumbnailOfSize:(CGSize)z {
+  CGSize s = self.size;
+  if (s.width <= 0 || s.height <= 0 || z.width <= 0 || z.height <= 0) return nil;
+  CGFloat k = MIN(z.width / s.width, z.height / s.height);
+  CGSize to = CGSizeMake(MAX(1, round(s.width * k)), MAX(1, round(s.height * k)));
+  UIImage *i = [self simRedraw:to with:^{ [self drawInRect:CGRectMake(0, 0, to.width, to.height)]; }];
+  i->_renderingMode = _renderingMode;
+  return i;
+}
+- (void)prepareThumbnailOfSize:(CGSize)z completionHandler:(void (^)(UIImage *))h { dispatch_async(dispatch_get_global_queue(0, 0), ^{ h([self imageByPreparingThumbnailOfSize:z]); }); }
 + (UIImage *)imageWithContentsOfFile:(NSString *)p { return [[self alloc] initWithContentsOfFile:p]; }
 + (UIImage *)imageWithData:(NSData *)d { return [[self alloc] initWithData:d]; }
 + (UIImage *)imageWithData:(NSData *)d scale:(CGFloat)s { return [[self alloc] initWithData:d scale:s]; }
@@ -226,37 +313,41 @@ NSDictionary *SIMPickAsset(NSArray<NSDictionary *> *variants, UITraitCollection 
   return d ? [self initWithData:d scale:[base hasSuffix:@"@3x"] ? 3 : [base hasSuffix:@"@2x"] ? 2 : 1] : nil;
 }
 - (instancetype)initWithData:(NSData *)d { return [self initWithData:d scale:1]; }
-- (instancetype)initWithData:(NSData *)d scale:(CGFloat)s { return [self initTaking:sr_image_create_encoded(d.bytes, d.length, s)]; }
+- (instancetype)initWithData:(NSData *)d scale:(CGFloat)s {
+  SrImageFile *f = d.length ? sr_image_file_open(d.bytes, d.length) : NULL;
+  int32_t turn = f ? sr_image_file_orientation(f) : 1;
+  BOOL opaque = f && !sr_image_file_has_alpha(f);
+  SrImage *i = sr_image_create_encoded(d.bytes, d.length, s);
+  if (!i && f) {  // GIFs, and files that are cut off
+    SrImage *first = sr_image_file_copy_frame(f, 0, 0);
+    if (first) { i = sr_image_copy_with_scale(first, s); sr_release(first); }
+  }
+  if (f) sr_release(f);
+  if (!i) return nil;
+  CGImageRef cg = (CGImageRef)(__bridge_retained void *)[[SIMCGImage alloc] initTaking:i];
+  ((__bridge SIMCGImage *)(void *)cg)->_opaque = opaque;
+  UIImageOrientation o = UIImageOrientationUp;
+  for (int k = 0; k < 8; k++) if (kExif[k] == turn) o = k;
+  self = [self initWithCGImage:cg scale:s orientation:o];
+  CGImageRelease(cg);
+  return self;
+}
 + (UIImage *)imageWithCGImage:(CGImageRef)i scale:(CGFloat)s orientation:(UIImageOrientation)o { return [[self alloc] initWithCGImage:i scale:s orientation:o]; }
 - (instancetype)initWithCGImage:(CGImageRef)i scale:(CGFloat)s orientation:(UIImageOrientation)o {
   if (!i) return nil;
-  if (o == UIImageOrientationUp) return [self initTaking:sr_image_copy_with_scale(SIMImage(i), s)];
-  double w = CGImageGetWidth(i), h = CGImageGetHeight(i);
-  BOOL side = o == UIImageOrientationLeft || o == UIImageOrientationRight || o == UIImageOrientationLeftMirrored || o == UIImageOrientationRightMirrored;
-  SrContext *c = sr_context_create_bitmap(side ? h : w, side ? w : h, 1);
-  switch (o) {  // from stored pixels to upright ones
-    case UIImageOrientationDown: sr_context_concat(c, (SrAffine){-1, 0, 0, -1, w, h}); break;
-    case UIImageOrientationLeft: sr_context_concat(c, (SrAffine){0, -1, 1, 0, 0, w}); break;
-    case UIImageOrientationRight: sr_context_concat(c, (SrAffine){0, 1, -1, 0, h, 0}); break;
-    case UIImageOrientationUpMirrored: sr_context_concat(c, (SrAffine){-1, 0, 0, 1, w, 0}); break;
-    case UIImageOrientationDownMirrored: sr_context_concat(c, (SrAffine){1, 0, 0, -1, 0, h}); break;
-    case UIImageOrientationLeftMirrored: sr_context_concat(c, (SrAffine){0, 1, 1, 0, 0, 0}); break;
-    default: sr_context_concat(c, (SrAffine){0, -1, -1, 0, h, w});
-  }
-  sr_context_set_image_filter(c, SR_FILTER_NONE);
-  sr_context_draw_image(c, SIMImage(i), sr_rect(0, 0, w, h));
-  SrImage *turned = sr_context_copy_image(c);
-  SrImage *scaled = sr_image_copy_with_scale(turned, s);
-  sr_release(turned); sr_release(c);
-  return [self initTaking:scaled];
+  if (o == UIImageOrientationUp) { if ((self = [self initTaking:sr_image_copy_with_scale(SIMImage(i), s)])) [self simKeep:i as:o]; return self; }
+  SrImage *upright = sr_image_copy_upright(SIMImage(i), kExif[o]), *scaled = sr_image_copy_with_scale(upright, s);
+  sr_release(upright);
+  if ((self = [self initTaking:scaled])) [self simKeep:i as:o];
+  return self;
 }
-- (UIImageOrientation)imageOrientation { return UIImageOrientationUp; }
-- (instancetype)initWithCGImage:(CGImageRef)i { return [self initTaking:sr_retain(SIMImage(i))]; }
+- (instancetype)initWithCGImage:(CGImageRef)i { return [self initWithCGImage:i scale:1 orientation:UIImageOrientationUp]; }
 - (CGSize)size { SrSize s = sr_image_size(_i); return CGSizeMake(s.width, s.height); }
 - (CGFloat)scale { return sr_image_scale(_i); }
 // Lives until the autorelease pool drains, as apps often let go of the UIImage and keep using this.
 extern id objc_retainAutorelease(id);
 - (CGImageRef)CGImage { return (__bridge CGImageRef)objc_retainAutorelease((__bridge id)_cg); }
+- (SrImage *)simUpright { return _i; }
 - (UIColor *)simTint { return _tint; }
 - (UIImage *)imageWithRenderingMode:(UIImageRenderingMode)m { UIImage *v = [self simVariant]; v->_renderingMode = m; return v; }
 - (UIImage *)stretchableImageWithLeftCapWidth:(NSInteger)l topCapHeight:(NSInteger)t {
@@ -294,7 +385,7 @@ extern id objc_retainAutorelease(id);
 static void Append(void *user, const void *bytes, size_t n) { [(__bridge NSMutableData *)user appendBytes:bytes length:n]; }
 static NSData *Encode(UIImage *i, double q) {
   NSMutableData *d = [NSMutableData new];
-  return i && sr_image_encode(SIMImage(i.CGImage), q, Append, (__bridge void *)d) ? d : nil;
+  return i && sr_image_encode(i.simUpright, q, Append, (__bridge void *)d) ? d : nil;
 }
 void UIImageWriteToSavedPhotosAlbum(UIImage *i, id target, SEL done, void *context) {
   NSString *dir = [NSHomeDirectory() stringByAppendingPathComponent:@"Photos"];
@@ -412,7 +503,7 @@ void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (
   UIImage *i = [[self simConfigured:_running && _frame ? _frame : _highlighted && _highlightedImage ? _highlightedImage : _image] simImageForTraits:t];
   CALayer *l = self.layer;
   SrLayer *s = l.srLayer;
-  l.contents = (__bridge id)i.CGImage;
+  l.contents = i.imageOrientation == UIImageOrientationUp ? (__bridge id)i.CGImage : (id)[[SIMCGImage alloc] initTaking:sr_retain(i.simUpright)];
   UIViewContentMode m = self.contentMode;  // SrGravity is the same list without Redraw
   sr_layer_set_number(s, SR_CONTENTS_GRAVITY, m < UIViewContentModeRedraw ? (int)m : m == UIViewContentModeRedraw ? 0 : (int)m - 1);
   BOOL template = i.renderingMode == UIImageRenderingModeAlwaysTemplate || (i.symbolImage && i.renderingMode == UIImageRenderingModeAutomatic);
