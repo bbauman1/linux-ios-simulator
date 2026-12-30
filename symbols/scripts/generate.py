@@ -488,6 +488,10 @@ PICKED = {name: spec for spec, names in (line.split(": ") for line in """
 2 3 4 5 6: calendar.day.timeline.left calendar.day.timeline.right
 3 4 5: checklist list.bullet list.bullet.indent list.dash list.triangle
 4 5 6 7: text.viewfinder
+1: thermometer thermometer.low thermometer.medium thermometer.high
+2;1: thermometer.snowflake
+1;2 3 4 5 6: thermometer.sun
+1;2 3 4 5 6 7 8 9 10: thermometer.sun.fill
 0;1 5 6 7 8 9 10: cloud.sun.rain cloud.sun.rain.fill
 mark: appletv.fill bolt.shield.fill building.2.crop.circle.fill die.face.5.fill die.face.6.fill face.smiling.fill face.smiling.inverse
 mark: smiley.fill lock.shield.fill lock.square.stack.fill person.2.crop.square.stack.fill person.crop.circle.fill
@@ -511,8 +515,17 @@ def picked(path, spec, model):
     layer_of = lambda i: next((n for n, group in enumerate(groups) if i in group), len(groups))
     places = [shape[0].bounds for shape in separate(model)]
     layers, screen = [own.Path() for _ in range(len(groups) + 1)], own.Path()
-    for shape in separate(path):
-        i = min(range(len(places)), key=lambda i: sum(abs(a - b) for a, b in zip(shape[0].bounds, places[i])))
+    shapes = separate(path)
+    pairs = sorted((sum(abs(a - b) for a, b in zip(shape[0].bounds, place)), n, i)
+                   for n, shape in enumerate(shapes) for i, place in enumerate(places))
+    found = {}  # each shape has a place of its own, as far as there are enough
+    for _, n, i in pairs:
+        if n not in found and i not in found.values():
+            found[n] = i
+    for _, n, i in pairs:
+        found.setdefault(n, i)
+    for n, shape in enumerate(shapes):
+        i = found[n]
         for contour in shape:
             layers[layer_of(i)].addPath(contour)
         if str(i) in screens.split():
