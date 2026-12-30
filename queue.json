@@ -122,8 +122,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798670743.1110494,
-  "beat": 1798670743.1110497
+  "since": 1798670746.229068,
+  "beat": 1798670746.2290683
  },
  "limit": 8,
  "runs": [
@@ -192,22 +192,33 @@
    ],
    "since": 1798670691.1843586,
    "beat": 1798670691.1843586
-  }
- ],
- "failed": [
+  },
   {
+   "by": "fac3c0cc",
+   "kind": "train",
    "prs": [
     1000045,
-    1000020
+    475,
+    1000046,
+    1000036,
+    1000043,
+    1000044,
+    1000047
    ],
    "shas": [
     "e4d6f89527b0e37cda2d95eee3f27865bb5e2720",
-    "1d7bc432a9caf5c7b1fddaaeeec3b44440a5a99b"
+    "f2838de80515edf6d92663bb8a72991d1eea6031",
+    "d9a24d599599d3ee45613939fa0e7a773f86c9b5",
+    "cd2fd060e0524f12321478d3bfaa53db45909e0d",
+    "1037b9cb5f320e9e11a2a81693e9788ef973f9f3",
+    "66fe5b933a654311be7bc346125dcb161a5b220a",
+    "afa5af8c94a1186a675f17a08af7b80bb1b81bb4"
    ],
-   "onto": "1a9ccec216b02d53d3a75c3d59d5799911d40857",
-   "error": "Foundation no longer builds with the compiler for Objective-C, which apps with Objective-C code need."
+   "since": 1798670746.2290654,
+   "beat": 1798670746.2290657
   }
  ],
+ "failed": [],
  "landed": [
   468,
   431,
