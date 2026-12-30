@@ -1,3 +1,4 @@
+@_exported import CoreLocation
 import Foundation
 import FoundationAdditions
 

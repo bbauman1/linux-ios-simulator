@@ -29,7 +29,7 @@ open class NSMetadataItem: NSObject, @unchecked Sendable {
   let all: [String: Any]
   public init?(url: URL) {
     guard let facts = try? FileManager.default.attributesOfItem(atPath: url.path) else { return nil }
-    var all: [String: Any] = [NSMetadataItemURLKey: url as NSURL, NSMetadataItemPathKey: url.path, NSMetadataItemFSNameKey: url.lastPathComponent, NSMetadataItemDisplayNameKey: url.lastPathComponent, NSMetadataItemIsUbiquitousKey: false]
+    var all: [String: Any] = [NSMetadataItemURLKey: url as NSURL, NSMetadataItemPathKey: url.path, NSMetadataItemFSNameKey: url.lastPathComponent, NSMetadataItemDisplayNameKey: url.deletingPathExtension().lastPathComponent, NSMetadataItemIsUbiquitousKey: false]
     all[NSMetadataItemFSSizeKey] = facts[.size]
     all[NSMetadataItemFSCreationDateKey] = facts[.creationDate] ?? facts[.modificationDate]
     all[NSMetadataItemFSContentChangeDateKey] = facts[.modificationDate]
@@ -59,7 +59,7 @@ open class NSMetadataQuery: NSObject, @unchecked Sendable {
   public override init() { super.init() }
 
   @discardableResult open func start() -> Bool {
-    guard !isStarted else { return false }
+    guard !isStarted, predicate != nil else { return false }
     (isStarted, isGathering, isStopped, results) = (true, true, false, [])
     turn += 1
     let mine = turn

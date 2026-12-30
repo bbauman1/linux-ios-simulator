@@ -154,6 +154,14 @@ extension UIColor {
     public var ciColor: CIColor { CIColor(color: self) }
 }
 
+extension UIDocumentPickerViewController {
+    public convenience init(forOpeningContentTypes types: [UTType], asCopy: Bool = false) { self.init(documentTypes: types.map(\.identifier), in: asCopy ? .import : .open) }
+}
+extension UIScene.ConnectionOptions {
+    /// Nothing hands work over here.
+    public var userActivities: Set<NSUserActivity> { [] }
+}
+
 extension Bundle {
     /// The objects at the top of a nib. Nil when the bundle has no such nib.
     public func loadNibNamed(_ name: String, owner: Any?, options: [UINib.OptionsKey: Any]? = nil) -> [Any]? {
@@ -225,5 +233,13 @@ extension NSObjectProtocol where Self: NSObject {
     public var accessibilityTraits: UIAccessibilityTraits {
         get { if let o = _own(self) { return MainActor.assumeIsolated { _Unchecked(value: o.value.accessibilityTraits) }.value }; return _Descriptions.all.get(self, #function) as? UIAccessibilityTraits ?? .none }
         set { if let o = _own(self) { let v = _Unchecked(value: newValue); MainActor.assumeIsolated { o.value.accessibilityTraits = v.value } } else { _Descriptions.all.set(self, #function, newValue) } }
+    }
+}
+extension UIApplication {
+    @discardableResult public func open(_ url: URL, options: [OpenExternalURLOptionsKey: Any] = [:]) async -> Bool {
+        await withCheckedContinuation { c in open(url, options: options) { c.resume(returning: $0) } }
+    }
+    public func setAlternateIconName(_ name: String?) async throws {
+        try await withCheckedThrowingContinuation { (c: CheckedContinuation<Void, any Error>) in setAlternateIconName(name) { if let e = $0 { c.resume(throwing: e) } else { c.resume() } } }
     }
 }
