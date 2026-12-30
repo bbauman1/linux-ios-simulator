@@ -1,62 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 435,
-   "branch": "metal/measured",
-   "sha": "fd310d73974c7d9d5d4c32ff884291855afc8bc0",
-   "title": "Metal: run Memola and ImmersiveMap, texture sets, faster shaders with derivatives",
-   "since": 1798643309.063613
-  },
-  {
-   "pr": 436,
-   "branch": "rendering/engine",
-   "sha": "8faeb20ceb795639290f2957d301222e11a417b4",
-   "title": "Faster soft circles, gradient titles, mesh gradients and small shadows",
-   "since": 1798643410.7725222
-  },
-  {
-   "pr": 437,
-   "branch": "swiftui/merge",
-   "sha": "056d3d6dda12952d239b70f4b7b90c4d7b023bf4",
-   "title": "Show scroll bars, join glass, limit text formatting, and more names",
-   "since": 1798643614.7498574
-  },
-  {
-   "pr": 438,
-   "branch": "glass/speed",
-   "sha": "074b918e9a32e7037ffadc6d3ffffb93f0b39e49",
-   "title": "Glass in shadows and across bar edges, faster blur behind bars, and filters that recolor what is behind",
-   "since": 1798643675.8443644
-  },
-  {
-   "pr": 439,
-   "branch": "telegram/sound",
-   "sha": "567d87db54c555e12e6a2e5cf5f6a079f1f60969",
-   "title": "Play the sound of AVSampleBufferAudioRenderer",
-   "since": 1798643741.9536834
-  },
-  {
-   "pr": 432,
-   "branch": "compiler/interop",
-   "sha": "76163f04234f2cd56256e5ab01879f7170415153",
-   "title": "Full-size Swift objects, Core Foundation run loops and sockets, and web page fixes",
-   "since": 1798644018.0230896
-  },
-  {
-   "pr": 440,
-   "branch": "xcode-build/libraries",
-   "sha": "cc88ea705eebdaa14907710a426a99611bc036f3",
-   "title": "Animate layers as Lottie does, and add names that open source apps use",
-   "since": 1798644482.8376343
-  },
-  {
-   "pr": 442,
-   "branch": "telegram/bubbles",
-   "sha": "7fa3d2b6cfcad00ece3263d9c76f0300f52bc75c",
-   "title": "Draw message bubbles faster",
-   "since": 1798644677.90318
-  },
-  {
    "pr": 444,
    "branch": "sound/players",
    "sha": "544b453b2b498321a57757e89199924fbbe178a2",
@@ -121,22 +65,9 @@
   }
  ],
  "refused": {
-  "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed."
+  "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed.",
+  "435": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
- "test": {
-  "by": "65408bed",
-  "prs": [
-   435,
-   436,
-   437,
-   438,
-   439,
-   432,
-   440,
-   442
-  ],
-  "since": 1798645951.8729558,
-  "beat": 1798647437.0945036
- },
+ "test": null,
  "limit": null
 }
