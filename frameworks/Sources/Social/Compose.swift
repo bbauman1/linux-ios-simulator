@@ -57,7 +57,7 @@ open class SLComposeServiceViewController: UIViewController, UITextViewDelegate 
     items = (configurationItems() ?? []).compactMap { $0 as? SLComposeSheetConfigurationItem }
     rows.arrangedSubviews.forEach { $0.removeFromSuperview() }
     for item in items {
-      let row = SheetRow(item); row.heightAnchor.constraint(equalToConstant: 44).isActive = true; rows.addArrangedSubview(row)
+      let row = SheetRow(item); let height = row.heightAnchor.constraint(equalToConstant: 44); height.priority = UILayoutPriority(999); height.isActive = true; rows.addArrangedSubview(row)
       item.changed = { [weak row] in row?.show() }
     }
     view.setNeedsLayout()
