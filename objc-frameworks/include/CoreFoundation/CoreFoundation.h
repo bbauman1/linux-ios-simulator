@@ -250,6 +250,11 @@ static inline __attribute__((overloadable)) CF_RETURNS_RETAINED CGGradientRef CG
   return CGGradientCreateWithColors(space, (__bridge NSArray *)colors, locations);
 }
 #pragma clang arc_cf_code_audited begin
+/// Takes the names below, or any ICU transform.
+CF_EXPORT Boolean CFStringTransform(CFMutableStringRef s, CFRange *range, CFStringRef transform, Boolean reverse);
+CF_EXPORT const CFStringRef kCFStringTransformStripCombiningMarks, kCFStringTransformStripDiacritics, kCFStringTransformToLatin, kCFStringTransformFullwidthHalfwidth, kCFStringTransformLatinKatakana, kCFStringTransformLatinHiragana,
+    kCFStringTransformHiraganaKatakana, kCFStringTransformMandarinLatin, kCFStringTransformLatinHangul, kCFStringTransformLatinArabic, kCFStringTransformLatinHebrew, kCFStringTransformLatinThai, kCFStringTransformLatinCyrillic,
+    kCFStringTransformLatinGreek, kCFStringTransformToXMLHex, kCFStringTransformToUnicodeName;
 CF_EXPORT CFStringRef CFURLCreateStringByAddingPercentEscapes(CFAllocatorRef a, CFStringRef s, CFStringRef leave, CFStringRef escape, CFStringEncoding encoding) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapes(CFAllocatorRef a, CFStringRef s, CFStringRef leave) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CFAllocatorRef a, CFStringRef s, CFStringRef leave, CFStringEncoding encoding) CF_RETURNS_RETAINED;

@@ -1,0 +1,46 @@
+import Foundation
+
+/// What a screen shows when it has nothing else. Sizes and colors are estimates.
+public struct ContentUnavailableView<Label: View, Description: View, Actions: View>: View {
+    let label: Label, description: Description, actions: Actions
+    nonisolated public init(@ViewBuilder label: () -> Label, @ViewBuilder description: () -> Description = { EmptyView() }, @ViewBuilder actions: () -> Actions = { EmptyView() }) {
+        (self.label, self.description, self.actions) = (label(), description(), actions())
+    }
+    public var body: some View {
+        VStack(spacing: 20) {
+            VStack(spacing: 6) {
+                label.labelStyle(UnavailableLabelStyle())
+                description.font(.subheadline).foregroundStyle(.secondary)
+            }
+            actions.font(.subheadline)
+        }
+        .multilineTextAlignment(.center).padding(.horizontal, 32).frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+private struct UnavailableLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        VStack(spacing: 14) {
+            configuration.icon.font(.system(size: 48)).foregroundStyle(.secondary)
+            configuration.title.font(.title2.bold())
+        }
+    }
+}
+extension ContentUnavailableView where Label == SwiftUI.Label<Text, Image>, Description == Text?, Actions == EmptyView {
+    nonisolated init(_ title: Text, _ icon: Image, _ description: Text?) { self.init { SwiftUI.Label(title: { title }, icon: { icon }) } description: { description } actions: { EmptyView() } }
+    nonisolated public init(_ title: LocalizedStringKey, systemImage name: String, description: Text? = nil) { self.init(Text(title), Image(systemName: name), description) }
+    nonisolated public init(_ title: LocalizedStringKey, image name: String, description: Text? = nil) { self.init(Text(title), Image(name), description) }
+    nonisolated public init(_ title: LocalizedStringKey, image resource: ImageResource, description: Text? = nil) { self.init(Text(title), Image(resource), description) }
+    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, systemImage name: String, description: Text? = nil) { self.init(Text(title), Image(systemName: name), description) }
+    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, image name: String, description: Text? = nil) { self.init(Text(title), Image(name), description) }
+    @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, image resource: ImageResource, description: Text? = nil) { self.init(Text(title), Image(resource), description) }
+}
+public struct SearchUnavailableContent {
+    public struct Label: View { public var body: some View { SwiftUI.Label { Text(verbatim: "No Results") } icon: { Image(systemName: "magnifyingglass") } } }
+    public struct Description: View { public var body: some View { Text(verbatim: "Check the spelling or try a new search.") } }
+    public struct Actions: View { public var body: some View { EmptyView() } }
+}
+extension ContentUnavailableView where Label == SearchUnavailableContent.Label, Description == SearchUnavailableContent.Description, Actions == SearchUnavailableContent.Actions {
+    /// Leaves out the text that was searched for.
+    public static var search: Self { Self { SearchUnavailableContent.Label() } description: { SearchUnavailableContent.Description() } actions: { SearchUnavailableContent.Actions() } }
+    public static func search(text: String) -> Self { search }
+}

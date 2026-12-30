@@ -1,6 +1,7 @@
-// Frameworks that come down to a few names: Vision, Core Motion, AVKit, QuickLook, MediaPlayer, VideoToolbox.
+// Frameworks that come down to a few names: Vision, Core Motion, Core Telephony, AVKit, QuickLook, MediaPlayer, VideoToolbox.
 #import <AVKit/AVKit.h>
 #import <CoreMotion/CoreMotion.h>
+#import <CoreTelephony/CoreTelephony.h>
 #import <MediaPlayer/MediaPlayer.h>
 #import <QuickLook/QuickLook.h>
 #import <VideoToolbox/VideoToolbox.h>
@@ -88,3 +89,14 @@ VNBarcodeSymbology const VNBarcodeSymbologyPDF417 = @"VNBarcodeSymbologyPDF417",
 const CFStringRef kVTProfileLevel_HEVC_Main_AutoLevel = (__bridge CFStringRef) @"HEVC_Main_AutoLevel", kVTProfileLevel_H264_High_AutoLevel = (__bridge CFStringRef) @"H264_High_AutoLevel",
                   kVTProfileLevel_H264_Main_AutoLevel = (__bridge CFStringRef) @"H264_Main_AutoLevel";
 
+
+@implementation CTCarrier
+@end
+@implementation CTTelephonyNetworkInfo
+@end
+@implementation CTCellularData
+- (CTCellularDataRestrictedState)restrictedState { return kCTCellularDataNotRestricted; }
+@end
+#define K(name) NSString *const name = @ #name;
+K(CTServiceRadioAccessTechnologyDidChangeNotification) K(CTRadioAccessTechnologyGPRS) K(CTRadioAccessTechnologyEdge) K(CTRadioAccessTechnologyWCDMA) K(CTRadioAccessTechnologyHSDPA)
+K(CTRadioAccessTechnologyHSUPA) K(CTRadioAccessTechnologyLTE) K(CTRadioAccessTechnologyNRNSA) K(CTRadioAccessTechnologyNR)

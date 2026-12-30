@@ -66,7 +66,7 @@ KEY(MediaType); KEY(OriginalImage); KEY(EditedImage); KEY(CropRect); KEY(MediaUR
 + (BOOL)isCameraDeviceAvailable:(UIImagePickerControllerCameraDevice)d { return NO; }
 + (BOOL)isFlashAvailableForCameraDevice:(UIImagePickerControllerCameraDevice)d { return NO; }
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
-  if ((self = [super initWithNibName:n bundle:b])) { _mediaTypes = @[ @"public.image" ]; _videoMaximumDuration = 600; _showsCameraControls = YES; _videoQuality = UIImagePickerControllerQualityTypeMedium; }
+  if ((self = [super initWithNibName:n bundle:b])) { _mediaTypes = @[ @"public.image" ]; _videoMaximumDuration = 600; _showsCameraControls = YES; _cameraViewTransform = CGAffineTransformIdentity; _videoQuality = UIImagePickerControllerQualityTypeMedium; }
   return self;
 }
 - (void)setSourceType:(UIImagePickerControllerSourceType)s {
