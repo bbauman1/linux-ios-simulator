@@ -4368,6 +4368,24 @@ static void TestBarMembers(NSString *dir) {
   CHECK(!n.navigationBarHidden);
   FreshRoot();
 }
+// The glass edit menu. The places are Apple's, from test app 12.
+static void TestNewEditMenu(NSString *dir) {
+  UIView *root = FreshRoot();
+  Bubble *b = [[Bubble alloc] initWithFrame:CGRectMake(50, 300, 200, 40)];
+  [root addSubview:b];
+  [b becomeFirstResponder];
+  UIEditMenuInteraction *i = [[UIEditMenuInteraction alloc] initWithDelegate:b];
+  [b addInteraction:i];
+  [i presentEditMenuWithConfiguration:[UIEditMenuConfiguration configurationWithIdentifier:nil sourcePoint:CGPointMake(100, 0)]]; SIMHostAdvance(0.5);
+  NSArray *copy = SIMHostFindElement(@"Copy")[@"frame"], *next = SIMHostFindElement(@"Next Page")[@"frame"];
+  CHECK(copy && [copy[3] doubleValue] == 44 && [next[2] doubleValue] == 36 && [next[3] doubleValue] == 36 && [next[1] doubleValue] == [copy[1] doubleValue] + 4, "%@ %@", copy, next);
+  WriteOutput(dir, @"edit-menu-glass");
+  for (int n = 0; n < 6 && !SIMHostFindElement(@"Action 5"); n++) { SIMHostTap(Center(@"Next Page")); SIMHostAdvance(0.2); }
+  CHECK(SIMHostFindElement(@"Action 5") && SIMHostFindElement(@"Previous Page") && !SIMHostFindElement(@"Next Page"));
+  SIMHostTap(Center(@"Action 5")); SIMHostAdvance(0.5);
+  CHECK(!SIMHostFindElement(@"Previous Page"));
+  FreshRoot();
+}
 // The iOS 27 look of search, in a tab and without tabs. The places are Apple's, from test app 14.
 static void TestNewSearch(NSString *dir) {
   UISearchController *(^search)(UIViewController *) = ^(UIViewController *c) {
@@ -4526,7 +4544,7 @@ int main(int argc, char **argv) {
     TestButtons();
     TestEffects();
     TestGlass(dir);
-    TestNewSearch(dir);
+    TestNewSearch(dir); TestNewEditMenu(dir);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }
   return gFailures != 0;
