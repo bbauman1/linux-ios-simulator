@@ -62,6 +62,33 @@ public class CGPath: Hashable, @unchecked Sendable {
     public func intersection(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_INTERSECT) }
     public func subtracting(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_SUBTRACT) }
     public func symmetricDifference(_ other: CGPath, using rule: CGPathFillRule = .winding) -> CGPath { combined(other, SR_OP_XOR) }
+    public func normalized(using rule: CGPathFillRule = .winding) -> CGPath { union(CGMutablePath(), using: rule) }
+    /// Lines in place of the curves, never further from them than the threshold.
+    public func flattened(threshold: CGFloat) -> CGPath {
+        let flat = CGMutablePath(), near = max(threshold, 1e-4)
+        var from = CGPoint.zero, start = CGPoint.zero
+        func curve(_ points: [CGPoint]) {
+            // How far a curve is from its chord goes with the second differences of its points, and falls with the square of the steps.
+            let bends = (0..<points.count - 2).map { i in hypot(points[i].x - 2 * points[i + 1].x + points[i + 2].x, points[i].y - 2 * points[i + 1].y + points[i + 2].y) }
+            let degree = CGFloat(points.count - 1), steps = max(1, Int(min(4096, (degree * (degree - 1) / 8 * bends.max()! / near).squareRoot().rounded(.up))))
+            for step in 1...steps {
+                let t = CGFloat(step) / CGFloat(steps); var p = points
+                while p.count > 1 { p = zip(p, p.dropFirst()).map { CGPoint(x: $0.x + ($1.x - $0.x) * t, y: $0.y + ($1.y - $0.y) * t) } }
+                flat.addLine(to: p[0])
+            }
+        }
+        applyWithBlock { e in
+            let p = e.pointee.points
+            switch e.pointee.type {
+            case .moveToPoint: flat.move(to: p[0]); (from, start) = (p[0], p[0])
+            case .addLineToPoint: flat.addLine(to: p[0]); from = p[0]
+            case .addQuadCurveToPoint: curve([from, p[0], p[1]]); from = p[1]
+            case .addCurveToPoint: curve([from, p[0], p[1], p[2]]); from = p[2]
+            default: flat.closeSubpath(); from = start
+            }
+        }
+        return flat
+    }
 
     public var isEmpty: Bool { sr_path_is_empty(ref) }
     public var boundingBox: CGRect { isEmpty ? .null : cg(sr_path_control_bounds(ref)) }

@@ -12,6 +12,7 @@ import Testing
     @Test func assetNamesThatClashAreLeftOut() {
         let names = AssetSymbols.names(["AccentColor", "Accent", "Icons/star", "BrandColor"], dropping: "Color")
         #expect(names.map { $0.path.joined(separator: ".") } == ["brand", "Icons.star"])
+        #expect(AssetSymbols.names(["HWS"], dropping: "").map { $0.path.joined() } == ["hws", "HWS"])
     }
 
     /// The generated names have to compile against frameworks shaped like Apple's.
@@ -202,6 +203,7 @@ import Testing
         #expect(requires("#if !os(watchOS) && canImport(UIKit) // phones\nimport Darwin\n#endif"))
         #expect(!requires("#if !os(watchOS) && DEBUG\nimport Darwin\n#endif"))
         #expect(!requires("#if (os(iOS) && DEBUG) || TEST\nimport Darwin\n#endif"))
+        #expect(requires("import Foundation\nvar info = mach_task_basic_info()"))  // Apple's Foundation has these names
         #expect(!requires("// import Darwin\nlet Darwin = 1"))
     }
 }

@@ -48,6 +48,7 @@ UIDatePickerMode UIDatePicker.Mode
 UIBarButtonSystemItem UIBarButtonItem.SystemItem
 UITextBorderStyle UITextField.BorderStyle
 UITableViewCellStyle UITableViewCell.CellStyle
+UIGraphicsImageRendererFormatRange UIGraphicsImageRendererFormat.Range
 UITextFieldDidEndEditingReason UITextField.DidEndEditingReason
 UISceneConnectionOptions UIScene.ConnectionOptions
 UISceneSessionRole UISceneSession.Role
