@@ -46,7 +46,8 @@
    "body": "What swift-paperless, an open source client for Paperless, still needed:\n\n- `UIHingeInteraction`, `UIHinge` and SwiftUI's `onHingeChange`, from iOS 27.1. The devices here don't fold, so they say that there is no hinge.\n- `Image(size:label:renderer:)` works on any thread and draws on the main one.\n- `BGTaskScheduler.Error.Code.immediateRunIneligible`.\n\nAlso `XCTestCase.description`, written as Xcode does.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
    "since": 1798663507.1355639,
    "ok": "f52336e6bd1edc7e4dae6d49aa340aa03d421a3d",
-   "on": "0a6d0a4827d6b183cee00f94725f288e3b90c8c4"
+   "on": "0a6d0a4827d6b183cee00f94725f288e3b90c8c4",
+   "pull": 516
   },
   {
    "pr": 1000011,
@@ -438,7 +439,8 @@
   "1000004": 512,
   "1000005": 513,
   "1000007": 514,
-  "1000010": 515
+  "1000010": 515,
+  "1000008": 516
  },
  "clashed": []
 }
