@@ -177,6 +177,25 @@ test("the device turns while the app runs, also during a recording", async () =>
   }
 });
 
+test("an app on an iPad gets a narrower window and the whole screen again", async () => {
+  const { startFake } = await import("./helpers.ts");
+  const pad = await startFake("ipad-pro-11");
+  try {
+    await perform(pad, "resize_window", { width: 504 });
+    assert.deepEqual([pad.state.device.width, pad.state.device.height, pad.state.device.screen], [504, 1210, { width: 834, height: 1210 }]);
+    assert.deepEqual([pad.framebuffer.width, pad.framebuffer.height], [1008, 2420]);
+    assert.match(await screen(pad, "tree"), /\[0, 0, 504, 1210\]/);
+    await perform(pad, "resize_window", {});
+    assert.deepEqual([pad.framebuffer.width, pad.state.device.screen], [1668, undefined]);
+    await perform(pad, "resize_window", { width: 504 });
+    await perform(pad, "rotate", { orientation: "landscape" });
+    assert.deepEqual([pad.state.device.width, pad.state.device.screen], [1210, undefined]);
+  } finally {
+    await pad.close();
+  }
+  await assert.rejects(perform(sim, "resize_window", { width: 320 }), /Only an iPad/);
+});
+
 test("an app can ask to be turned before it has shown anything", async () => {
   const { startFake } = await import("./helpers.ts");
   const asking = await startFake("iphone-17", { FAKE_ASKS_TO_TURN: "1" });

@@ -153,7 +153,7 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
   if (self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft) _list.frame = CGRectOffset(_list.frame, w - _list.bounds.size.width, 0);
 }
 - (void)simPlaceBanner {
-  CGFloat screen = UIScreen.mainScreen.bounds.size.width, width = MIN(screen - kSide * 2, 382 + kSide * 2), high = [self heightFor:width];
+  CGFloat screen = SIMWindowBounds().size.width, width = MIN(screen - kSide * 2, 382 + kSide * 2), high = [self heightFor:width];
   self.bounds = CGRectMake(0, 0, width, high);
   self.center = CGPointMake(screen / 2, MAX(SIMScreenSafeArea().top - 3, 8) + high / 2);
   if (_picture) {
@@ -289,7 +289,7 @@ static UILabel *Line(NSString *text, UIFont *font, UIColor *color, NSInteger lin
 
 void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, NSDictionary *details, void (^answer)(NSString *, NSString *, NSString *)) {
   if (!gBanners) {
-    gBanners = [[_UIBannerWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    gBanners = [[_UIBannerWindow alloc] initWithFrame:SIMWindowBounds()];
   }
   gBanners.windowScene = UIApplication.sharedApplication.keyWindow.windowScene;
   gBanners.windowLevel = kLevel;
@@ -330,7 +330,7 @@ void SIMShowQuestion(NSString *title, NSString *message, NSString *refuse, NSStr
     return;
   }
   if (!gQuestions) {
-    gQuestions = [[_UIQuestionWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+    gQuestions = [[_UIQuestionWindow alloc] initWithFrame:SIMWindowBounds()];
     gQuestions.windowLevel = 19000;
     gQuestions.rootViewController = [UIViewController new];
   }
