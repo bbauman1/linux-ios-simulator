@@ -94,7 +94,7 @@ typedef NS_ENUM(NSInteger, UIBackgroundRefreshStatus) { UIBackgroundRefreshStatu
 - (void)requestSceneSessionDestruction:(UISceneSession *)session options:(nullable UISceneDestructionRequestOptions *)options errorHandler:(void (^_Nullable)(NSError *error))handler;
 - (void)requestSceneSessionRefresh:(UISceneSession *)session;
 @property(nonatomic, readonly) NSSet<UISceneSession *> *openSessions;
-- (void)sendEvent:(UIEvent *)event;
+- (void)sendEvent:(UIEvent *)event NS_SWIFT_NAME(sendEvent(_:));
 - (BOOL)sendAction:(SEL)action to:(nullable id)target from:(nullable id)sender forEvent:(nullable UIEvent *)event;
 @end
 @interface UIApplication (UIRemoteNotifications)

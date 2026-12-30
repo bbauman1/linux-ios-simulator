@@ -57,12 +57,12 @@ typedef NS_ENUM(NSInteger, UISceneActivationState) {
 - (void)sceneDidEnterBackground:(UIScene *)scene;
 - (void)scene:(UIScene *)scene openURLContexts:(NSSet<UIOpenURLContext *> *)URLContexts;
 /// Never called so far: nothing hands work over here, and the app starts afresh each time.
-- (nullable NSUserActivity *)stateRestorationActivityForScene:(UIScene *)scene;
+- (nullable NSUserActivity *)stateRestorationActivityForScene:(UIScene *)scene NS_SWIFT_NAME(stateRestorationActivity(for:));
 - (void)scene:(UIScene *)scene restoreInteractionStateWithUserActivity:(NSUserActivity *)stateRestorationActivity NS_SWIFT_NAME(scene(_:restoreInteractionStateWith:));
 - (void)scene:(UIScene *)scene willContinueUserActivityWithType:(NSString *)userActivityType;
-- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity;
+- (void)scene:(UIScene *)scene continueUserActivity:(NSUserActivity *)userActivity NS_SWIFT_NAME(scene(_:continue:));
 - (void)scene:(UIScene *)scene didFailToContinueUserActivityWithType:(NSString *)userActivityType error:(NSError *)error;
-- (void)scene:(UIScene *)scene didUpdateUserActivity:(NSUserActivity *)userActivity;
+- (void)scene:(UIScene *)scene didUpdateUserActivity:(NSUserActivity *)userActivity NS_SWIFT_NAME(scene(_:didUpdate:));
 @end
 /// Posted at launch, in the order connect, enter foreground, activate. The others never happen here.
 UIKIT_EXTERN NSNotificationName const UISceneWillConnectNotification, UISceneDidDisconnectNotification, UISceneDidActivateNotification,

@@ -20,7 +20,7 @@ typedef NS_OPTIONS(NSUInteger, UIFocusHeading) {
 @end
 @interface UIFocusSystem : NSObject
 /// nil, as on an iPhone without a keyboard.
-+ (nullable UIFocusSystem *)focusSystemForEnvironment:(id<UIFocusEnvironment>)environment;
++ (nullable UIFocusSystem *)focusSystemForEnvironment:(id<UIFocusEnvironment>)environment NS_SWIFT_NAME(focusSystem(for:));
 - (void)requestFocusUpdateToEnvironment:(id<UIFocusEnvironment>)environment;
 - (void)updateFocusIfNeeded;
 @end

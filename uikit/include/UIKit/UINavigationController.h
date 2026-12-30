@@ -76,8 +76,8 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 /// Buttons that belong together.
 @interface UIBarButtonItemGroup : NSObject
 - (instancetype)initWithBarButtonItems:(NSArray<UIBarButtonItem *> *)barButtonItems representativeItem:(nullable UIBarButtonItem *)representativeItem;
-+ (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
-+ (UIBarButtonItemGroup *)movableGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
++ (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items NS_SWIFT_NAME(fixedGroup(representativeItem:items:));
++ (UIBarButtonItemGroup *)movableGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items NS_SWIFT_NAME(movableGroup(customizationIdentifier:representativeItem:items:));
 + (UIBarButtonItemGroup *)optionalGroupWithCustomizationIdentifier:(NSString *)customizationIdentifier inDefaultCustomization:(BOOL)inDefaultCustomization representativeItem:(nullable UIBarButtonItem *)representativeItem items:(NSArray<UIBarButtonItem *> *)items;
 @property(nonatomic, copy) NSArray<UIBarButtonItem *> *barButtonItems;
 @property(nullable, nonatomic, strong) UIBarButtonItem *representativeItem;
@@ -96,7 +96,7 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 - (void)navigationItem:(UINavigationItem *)navigationItem didEndRenamingWithTitle:(NSString *)title NS_SWIFT_NAME(navigationItem(_:didEndRenamingWith:));
 @optional
 - (BOOL)navigationItemShouldBeginRenaming:(UINavigationItem *)navigationItem;
-- (NSString *)navigationItem:(UINavigationItem *)navigationItem willBeginRenamingWithSuggestedTitle:(NSString *)title selectedRange:(inout NSRange *)selectedRange;
+- (NSString *)navigationItem:(UINavigationItem *)navigationItem willBeginRenamingWithSuggestedTitle:(NSString *)title selectedRange:(inout NSRange *)selectedRange NS_SWIFT_NAME(navigationItem(_:willBeginRenamingWith:selectedRange:));
 - (BOOL)navigationItem:(UINavigationItem *)navigationItem shouldEndRenamingWithTitle:(NSString *)title NS_SWIFT_NAME(navigationItem(_:shouldEndRenamingWith:));
 @end
 @interface UIDocumentProperties : NSObject
@@ -143,7 +143,7 @@ typedef NS_ENUM(NSInteger, UIBarPosition) { UIBarPositionAny, UIBarPositionBotto
 @end
 @protocol UIBarPositioningDelegate <NSObject>
 @optional
-- (UIBarPosition)positionForBar:(id<UIBarPositioning>)bar;
+- (UIBarPosition)positionForBar:(id<UIBarPositioning>)bar NS_SWIFT_NAME(position(for:));
 @end
 @class UINavigationBar;
 /// Asked only by a bar that belongs to no navigation controller.
@@ -156,8 +156,8 @@ typedef NS_ENUM(NSInteger, UIBarPosition) { UIBarPositionAny, UIBarPositionBotto
 @end
 @interface UINavigationBar : UIView <UIBarPositioning>
 @property(nullable, nonatomic, weak) id<UINavigationBarDelegate> delegate;
-- (void)pushNavigationItem:(UINavigationItem *)item animated:(BOOL)animated;
-- (nullable UINavigationItem *)popNavigationItemAnimated:(BOOL)animated;
+- (void)pushNavigationItem:(UINavigationItem *)item animated:(BOOL)animated NS_SWIFT_NAME(pushItem(_:animated:));
+- (nullable UINavigationItem *)popNavigationItemAnimated:(BOOL)animated NS_SWIFT_NAME(popItem(animated:));
 - (void)setItems:(nullable NSArray<UINavigationItem *> *)items animated:(BOOL)animated;
 @property(nonatomic) BOOL prefersLargeTitles;
 @property(nullable, nonatomic, readonly) UINavigationItem *topItem, *backItem;

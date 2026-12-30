@@ -128,9 +128,9 @@ typedef NS_OPTIONS(NSInteger, NSControlCharacterAction) {
 /// The empty line after a final newline, or in empty text.
 @property(nonatomic, readonly) CGRect extraLineFragmentRect, extraLineFragmentUsedRect;
 @property(nullable, nonatomic, readonly) NSTextContainer *extraLineFragmentTextContainer;
-- (CGSize)attachmentSizeForGlyphAtIndex:(NSUInteger)glyphIndex;
+- (CGSize)attachmentSizeForGlyphAtIndex:(NSUInteger)glyphIndex NS_SWIFT_NAME(attachmentSize(forGlyphAt:));
 /// What the ellipsis of the line hides, or NSNotFound.
-- (NSRange)truncatedGlyphRangeInLineFragmentForGlyphAtIndex:(NSUInteger)glyphIndex;
+- (NSRange)truncatedGlyphRangeInLineFragmentForGlyphAtIndex:(NSUInteger)glyphIndex NS_SWIFT_NAME(truncatedGlyphRange(inLineFragmentForGlyphAt:));
 - (NSRange)glyphRangeForBoundingRect:(CGRect)bounds inTextContainer:(NSTextContainer *)container;
 - (NSRange)glyphRangeForBoundingRectWithoutAdditionalLayout:(CGRect)bounds inTextContainer:(NSTextContainer *)container;
 - (CGFloat)fractionOfDistanceThroughGlyphForPoint:(CGPoint)point inTextContainer:(NSTextContainer *)container;

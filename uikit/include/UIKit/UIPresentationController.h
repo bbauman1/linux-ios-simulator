@@ -159,7 +159,7 @@ typedef NS_OPTIONS(NSUInteger, UIPopoverArrowDirection) {
 @class UIPopoverPresentationController;
 @protocol UIPopoverPresentationControllerDelegate <UIAdaptivePresentationControllerDelegate>
 @optional
-- (void)prepareForPopoverPresentation:(UIPopoverPresentationController *)popoverPresentationController;
+- (void)prepareForPopoverPresentation:(UIPopoverPresentationController *)popoverPresentationController NS_SWIFT_NAME(prepareForPopoverPresentation(_:));
 @end
 @protocol UIPopoverBackgroundViewMethods
 + (CGFloat)arrowBase;
