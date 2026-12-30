@@ -47,10 +47,11 @@ extern NSString *SIMHostStatusBar(void);
 extern BOOL SIMRender(void);
 extern SrSurface *SIMScreenSurface(void);
 extern int SIMSystemVersion(void);
-@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides, hidesHome; @property(nonatomic) int asked; @end
+@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides, hidesHome; @property(nonatomic) UIStatusBarAnimation way; @property(nonatomic) int asked; @end
 @implementation BarPage
 - (UIStatusBarStyle)preferredStatusBarStyle { self.asked++; return self.style; }
 - (BOOL)prefersStatusBarHidden { return self.hides; }
+- (UIStatusBarAnimation)preferredStatusBarUpdateAnimation { return self.way ?: UIStatusBarAnimationFade; }
 - (BOOL)prefersHomeIndicatorAutoHidden { return self.hidesHome; }
 @end
 static NSString *BarNow(void) { SIMHostAdvance(0.05); SIMRender(); return SIMHostStatusBar(); }
@@ -141,6 +142,25 @@ static void TestStatusBar(NSString *dir) {
   inner.hides = YES;
   [inner setNeedsStatusBarAppearanceUpdate];
   CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  // Coming back inside an animation, it fades or slides, as the page wants.
+  extern CGPoint SIMHostStatusBarMove(void);
+  inner.hides = NO;
+  [UIView animateWithDuration:0.4 animations:^{ [inner setNeedsStatusBarAppearanceUpdate]; }];
+  SIMHostAdvance(0.02); SIMRender(); SIMHostAdvance(0.2);
+  CGPoint half = SIMHostStatusBarMove();
+  CHECK(half.x > 0.2 && half.x < 0.8 && half.y == 0, "%f %f", half.x, half.y);
+  SIMHostAdvance(0.5);
+  CHECK(SIMHostStatusBarMove().x == 1);
+  inner.hides = YES;
+  inner.way = UIStatusBarAnimationSlide;
+  [UIView animateWithDuration:0.4 animations:^{ [inner setNeedsStatusBarAppearanceUpdate]; }];
+  SIMHostAdvance(0.02); SIMRender(); SIMHostAdvance(0.2);
+  half = SIMHostStatusBarMove();
+  CHECK(half.x == 1 && half.y < -5 && half.y > -50, "%f %f", half.x, half.y);
+  SIMHostAdvance(0.5);
+  CHECK(SIMHostStatusBarMove().x == 0);
+  SIMRender();
+  CHECK(!SIMRender());
   // A window without a page
   gWindow.rootViewController = nil;
   SIMHostAdvance(0.05);
