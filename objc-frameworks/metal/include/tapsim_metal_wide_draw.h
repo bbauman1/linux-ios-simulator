@@ -29,6 +29,12 @@ template <class T, class P> TM_IN void between(T &o, const P &a, const P &b, con
 }
 template <class T, class P, size_t N> TM_IN void between(T (&o)[N], const P (&a)[N], const P (&b)[N], const P (&c)[N], const f8 *w) { for (size_t i = 0; i < N; i++) between(o[i], a[i], b[i], c[i], w); }
 
+// A thread's place, with as many parts as the function asks for
+template <class T> TM_IN T tm_threads(const U &x, const U &y, const U &z) {
+  if constexpr (of<T>::N == 1) return x;
+  else { T o; o.v[0] = x, o.v[1] = y; if constexpr (of<T>::N == 3) o.v[2] = z; return o; }
+}
+
 // Pixels that discard_fragment() took out
 static thread_local i8 tm_gone;
 TM_IN void tm_discard(const B &m) { tm_gone |= m.v; }

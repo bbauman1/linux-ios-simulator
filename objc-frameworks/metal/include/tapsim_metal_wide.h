@@ -13,7 +13,13 @@ typedef double d8 __attribute__((ext_vector_type(8)));
 typedef int i8 __attribute__((ext_vector_type(8)));
 typedef unsigned u8 __attribute__((ext_vector_type(8)));
 
+#ifdef TM_TOGETHER
+// A function that must not start over: where eight threads could part, it doesn't compile.
+__attribute__((error("threads would part"))) void tm_part();
+[[noreturn]] TM_IN void tm_apart() { tm_part(); __builtin_unreachable(); }
+#else
 [[noreturn]] TM_IN void tm_apart() { tm_leave(); }
+#endif
 
 template <class T> struct plain { static constexpr int is = 0; };
 template <> struct plain<float> { static constexpr int is = 1, rank = 3; };
@@ -433,6 +439,44 @@ __attribute__((noinline)) static bool sample8(const TMTexture *t, const TMSample
 #undef TM_FORMAT
   return false;
 }
+__attribute__((noinline)) static bool read8(const TMTexture *t, u8 x, u8 y, F4 *out) {
+  if (!t || !t->levels || t->swizzled || t->volume || any_of((i8)(x >= t->width[0]) | (i8)(y >= t->height[0]))) return false;
+  const i8 i[2] = {(i8)x, 0}, j[2] = {(i8)y, 0};
+#define TM_FORMAT(N, BYTES) case N: look_up<N, BYTES, false>(t, i, j, nullptr, out); return true;
+  switch (t->format) {
+    TM_FORMAT(70, 4) TM_FORMAT(71, 4) TM_FORMAT(80, 4) TM_FORMAT(81, 4) TM_FORMAT(10, 1) TM_FORMAT(25, 2) TM_FORMAT(65, 4) TM_FORMAT(115, 8) TM_FORMAT(55, 4) TM_FORMAT(105, 8) TM_FORMAT(125, 16)
+  }
+#undef TM_FORMAT
+  return false;
+}
+template <class T> TM_IN void store(float *out, const T &c);
+// Colors to the places where the mask is set. Eight neighbors in a row, the usual case, go at once.
+__attribute__((noinline)) static void write8(const TMTexture *t, const i8 &m, const u8 &x, const u8 &y, const F4 &c) {
+  if (!t || !t->levels) return;
+  const u8 next = {0, 1, 2, 3, 4, 5, 6, 7};
+  if ((t->format == 70 || t->format == 80 || t->format == 125 || t->format == 115) && !t->volume && !any_of((i8)(x != x[0] + next) | (i8)(y != y[0]) | ~m) && x[0] + 8 <= t->width[0] && y[0] < t->height[0]) {
+    uint8_t *to = t->bytes[0] + (size_t)y[0] * t->stride[0];
+    if (t->format == 125) { store((float *)to + (size_t)x[0] * 4, c); return; }
+#ifdef __F16C__
+    if (t->format == 115) {
+      alignas(32) float all[L * 4];
+      store(all, c);
+      for (int i = 0; i < 4; i++) { f8 v; memcpy(&v, all + i * 8, 32); const auto h = __builtin_ia32_vcvtps2ph256((__attribute__((vector_size(32))) float)v, 0); memcpy(to + (size_t)x[0] * 8 + i * 16, &h, 16); }
+      return;
+    }
+#endif
+    if (t->format != 115) {
+      auto part = [&](int k) { return __builtin_convertvector(vmin(vmax(c.v[k].v, 0), 1) * 255 + 0.5f, i8); };
+      const i8 v = t->format == 80 ? part(2) | part(1) << 8 | part(0) << 16 | part(3) << 24 : part(0) | part(1) << 8 | part(2) << 16 | part(3) << 24;
+      memcpy(to + (size_t)x[0] * 4, &v, 32);
+      return;
+    }
+  }
+  const metal::texture2d<float, access::write> all{t};
+  for (int i = 0; i < L; i++) if (m[i]) all.write(float4{c.v[0].v[i], c.v[1].v[i], c.v[2].v[i], c.v[3].v[i]}, uint2{x[i], y[i]});
+}
+struct level { F v; TM_IN explicit level(const F &l) : v(l) {} TM_IN explicit level(float l) : v(l) {} };
+struct bias { F v; TM_IN explicit bias(const F &b) : v(b) {} TM_IN explicit bias(float b) : v(b) {} };
 template <class T, access A = access::sample> struct texture2d;
 template <access A> struct texture2d<F, A> {
   const TMTexture *t;
@@ -443,8 +487,21 @@ template <access A> struct texture2d<F, A> {
     const metal::texture2d<float> m{t};
     return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}); });
   }
+  TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const level &l) const {
+    F4 o;
+    if (__builtin_expect(!any_of((i8)(l.v.v > 0)) && sample8(t, s.v, p.x.v, p.y.v, &o), 1)) return o;
+    const metal::texture2d<float> m{t};
+    return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}, metal::level(l.v.v[i])); });
+  }
+  TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const bias &b) const { const metal::texture2d<float> m{t}; return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}, metal::bias(b.v.v[i])); }); }
   template <class... O> TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const O &...o) const { const metal::texture2d<float> m{t}; return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}, o...); }); }
-  TM_IN F4 read(const V<U, 2> &p) const { const metal::texture2d<float> m{t}; return each_pixel([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}); }); }
+  TM_IN F4 read(const V<U, 2> &p) const {
+    F4 o;
+    if (__builtin_expect(read8(t, p.x.v, p.y.v, &o), 1)) return o;
+    const metal::texture2d<float> m{t};
+    return each_pixel([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}); });
+  }
+  template <class C> TM_IN void write(const i8 &m, const C &c, const V<U, 2> &p) const { F4 all; for (int k = 0; k < 4; k++) all.v[k] = at<F>(c, of<C>::N == 1 ? 0 : k); write8(t, m, p.x.v, p.y.v, all); }
   TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
   TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }
 };
@@ -456,11 +513,18 @@ struct Layer {
 template <class T> struct Array {
   typedef typename of<T>::E E;
   static constexpr int N = of<T>::N, step = N == 3 ? 4 : N;
-  const int *p;  // floats or ints
-  TM_IN T operator[](const I &i) const { T o; for (int k = 0; k < N; k++) { i8 t; for (int j = 0; j < L; j++) t[j] = p[(long)i.v[j] * step + k]; put(o, k, E((decltype(E::v))t)); } return o; }
-  TM_IN T operator[](int i) const { T o; for (int k = 0; k < N; k++) put(o, k, E((decltype(E::v))(i8)p[(long)i * step + k])); return o; }
-  TM_IN T operator[](const U &i) const { return (*this)[I(i)]; }
-  TM_IN T operator[](unsigned i) const { return (*this)[(int)i]; }
+  int *p;  // floats or ints
+  TM_IN Array(const int *p) : p((int *)p) {}
+  // Values to the places where the mask is set
+  template <class J, class A> TM_IN void put(const i8 &m, const J &i, const A &a) const {
+    const I at_(i);
+    T v; for (int k = 0; k < N; k++) wide::put(v, k, at<E>(a, k));
+    for (int j = 0; j < L; j++) if (m[j]) for (int k = 0; k < N; k++) { const auto one = at<E>(v, k).v[j]; memcpy(p + (long)at_.v[j] * step + k, &one, 4); }
+  }
+  TM_IN const T operator[](const I &i) const { T o; for (int k = 0; k < N; k++) { i8 t; for (int j = 0; j < L; j++) t[j] = p[(long)i.v[j] * step + k]; wide::put(o, k, E((decltype(E::v))t)); } return o; }
+  TM_IN const T operator[](int i) const { T o; for (int k = 0; k < N; k++) wide::put(o, k, E((decltype(E::v))(i8)p[(long)i * step + k])); return o; }
+  TM_IN const T operator[](const U &i) const { return (*this)[I(i)]; }
+  TM_IN const T operator[](unsigned i) const { return (*this)[(int)i]; }
 };
 template <class A, class C, TM_WHEN(of<A>::any && of<C>::any)> TM_IN auto divide(const A &a, const C &b) { return a / b; }
 namespace fast { using namespace wide; }

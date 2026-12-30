@@ -71,6 +71,7 @@ fragment float4 eight(O in [[stage_in]], constant U &u [[buffer(0)]], texture2d<
 fragment float4 single(O in [[stage_in]], constant U &u [[buffer(0)]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return work(in, u, t, s) + 0 * dfdx(in.uv.x); }\n";
 
 // Pixels that go different ways, in every kind of statement. `eightN` and `singleN` do the same.
+// The middle of the picture is a little off zero: there, the last digit of a coordinate would decide which way a pixel goes.
 static NSString *const Ways = @"\
 #include <metal_stdlib>\n\
 using namespace metal;\n\
@@ -78,7 +79,7 @@ struct O { float4 position [[position]]; float2 uv; };\n\
 struct Hit { float3 at; float far; int steps; };\n\
 constant int MOST = 6;\n\
 constant float table[4] = { 0.1, 0.4, 0.9, 0.3 };\n\
-vertex O corner(uint id [[vertex_id]]) { O o; float2 p = float2(id & 1, id >> 1) * 2 - 1; o.position = float4(p, 0.5, 1); o.uv = p * 2; return o; }\n\
+vertex O corner(uint id [[vertex_id]]) { O o; float2 p = float2(id & 1, id >> 1) * 2 - 1; o.position = float4(p, 0.5, 1); o.uv = p * 2 + float2(0.013, 0.007); return o; }\n\
 static float3 early(float2 p, float k) { if (p.x < -1) return float3(0.25, p); if (p.y > 1) { float a = p.x * k; if (a > 0.5) { return float3(a); } p.y -= a; } else if (p.y > 0.5) p *= 2; return float3(p, k); }\n\
 static float loops(float2 p) { float s = 0; int n = 0; while (n < 40) { p = float2(p.x * p.x - p.y * p.y, 2 * p.x * p.y) + float2(-0.4, 0.6); if (dot(p, p) > 4) break; n++; if (n % 3 == 0) continue; s += p.x * 0.01; } return s + n * 0.02; }\n\
 static Hit march(float2 p) { Hit h = {float3(p, -3), 0, 0}; for (int i = 0; i < MOST; i++) { float d = length(h.at) - 1.2; if (d < 0.01) { h.far = -h.far; break; } h.at.z += d; h.far += d; h.steps += 1; if (h.far > 6) { Hit far = {float3(9, 8, 7), 1, 2}; h = far; return h; } } return h; }\n\
@@ -87,6 +88,15 @@ static float mixed(float2 p) { int cell = int(floor((p.x + 2) * 1.99)); float v 
 static float4 way(float2 p, int which) { if (which == 0) return float4(early(p, 0.7), 1); if (which == 1) return float4(loops(p), 0, 0, 1); if (which == 2) { Hit h = march(p); return float4(h.at.z, h.far, h.steps * 0.1, h.at.x); } if (which == 3) return float4(inner(p), 0, 1, 1); return float4(mixed(p), 1, 0, 1); }\n\
 fragment float4 eight(O in [[stage_in]], constant int &w [[buffer(0)]]) { return way(in.uv, w); }\n\
 fragment float4 single(O in [[stage_in]], constant int &w [[buffer(0)]]) { return way(in.uv, w) + 0 * dfdx(in.uv.x); }\n";
+
+static NSString *const Threads = @"\
+#include <metal_stdlib>\n\
+using namespace metal;\n\
+struct Set { float2 size; float k; int most; };\n\
+kernel void reads(texture2d<float> a [[texture(0)]], texture2d<float, access::write> to [[texture(1)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]]) { float4 c = a.read(at); float4 l = a.read(uint2(max(int(at.x) - 1, 0), at.y)), r = a.read(at + uint2(1, 0)); to.write(c * 0.5 + (l - r) * s.k + 0.25, at); }\n\
+kernel void ways(texture2d<float, access::sample> a [[texture(0)]], texture2d<float, access::write> to [[texture(1)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]]) { constexpr sampler m(filter::linear, address::repeat); if (at.x % 5 == 3) return; float2 p = (float2(at) + 0.37) / s.size; if (at.y > 9) { to.write(float4(p, 0.1, 1), at); return; } float v = 0; for (int i = 0; i < s.most; i++) { v += a.sample(m, p * float(i + 1), level(0)).x; if (v > 1.51) break; } if (p.x > 0.5) to.write(float4(v * 0.25), uint2(at.x, at.y)); else to.write(float4(1 - v * 0.25, p.x, p.y, 0.5), at); }\n\
+kernel void numbers(device float *f [[buffer(0)]], constant Set &s [[buffer(1)]], uint2 at [[thread_position_in_grid]], uint2 all [[threads_per_grid]]) { uint i = at.y * all.x + at.x; if (i % 3 == 1) f[i] = sin(float(i) * 0.1) * s.k; else if (i % 7 == 2) return; f[i] += float(i); if (at.x > 40) f[i] *= 2; }\n\
+kernel void pairs_(device float2 *f [[buffer(0)]], uint2 at [[thread_position_in_grid]]) { f[at.y * 97 + at.x] = float2(at) * 0.5 + f[at.y * 97 + at.x].yx; }\n";
 
 typedef struct { float p[2], z, w; } In;
 static id<MTLDevice> device;
@@ -335,6 +345,49 @@ int main(void) {
       int bad = 0, different = 0;
       for (int i = 0; i < W * H * 4; i++) bad += fabsf(px[0][i] - px[1][i]) > 1e-3f, different += px[1][i] != px[1][i % 4];
       if (bad > 8 || different < W * H / 4) printf("way %d: %d wrong, %d drawn\n", which, bad, different), wrong++;
+    }
+    CHECK(wrong == 0);
+  }
+  @autoreleasepool {
+    // Threads in groups seven wide run one at a time, wider groups eight at once.
+    NSError *error = nil;
+    id<MTLLibrary> threads = [device newLibraryWithSource:Threads options:nil error:&error];
+    if (!threads) printf("%s\n", error.localizedDescription.UTF8String);
+    enum { W = 97, H = 13 };
+    struct { float size[2], k; int most; } set = {{W, H}, .3f, 4};
+    int wrong = 0;
+    const MTLPixelFormat formats[] = {MTLPixelFormatRGBA32Float, MTLPixelFormatRGBA8Unorm, MTLPixelFormatBGRA8Unorm, MTLPixelFormatRGBA16Float, MTLPixelFormatR32Float, MTLPixelFormatRGBA8Unorm_sRGB};
+    for (NSString *name in @[@"reads", @"ways", @"numbers", @"pairs_"]) for (int f = 0; f < 6; f++) {
+      static uint8_t px[2][W * H * 16];
+      static float of[2][W * H * 2];
+      id<MTLTexture> from = Target(formats[f], W, H, 1);
+      const int bytes = f == 0 ? 16 : f == 3 ? 8 : 4;
+      static uint8_t start[W * H * 16];
+      for (int i = 0; i < W * H * 4; i++) {
+        const float v = (i * 37 % 101) / 101.f;
+        if (f == 0 || f == 4) ((float *)start)[i] = v; else if (f == 3) ((uint16_t *)start)[i] = 0x3000 + i * 37 % 2048; else start[i] = v * 255;
+      }
+      [from replaceRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0 withBytes:start bytesPerRow:W * bytes];
+      for (int wide = 0; wide < 2; wide++) {
+        id<MTLTexture> to = Target(formats[f], W, H, 1);
+        [to replaceRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0 withBytes:start bytesPerRow:W * bytes];
+        id<MTLBuffer> buffer = [device newBufferWithLength:sizeof of[0] options:0];
+        for (int i = 0; i < W * H * 2; i++) ((float *)buffer.contents)[i] = i * .25f;
+        id<MTLCommandBuffer> b = [queue commandBuffer];
+        id<MTLComputeCommandEncoder> e = [b computeCommandEncoder];
+        [e setComputePipelineState:[device newComputePipelineStateWithFunction:[threads newFunctionWithName:name] error:NULL]];
+        [e setTexture:from atIndex:0]; [e setTexture:to atIndex:1]; [e setBuffer:buffer offset:0 atIndex:0]; [e setBytes:&set length:sizeof set atIndex:1];
+        [e dispatchThreads:MTLSizeMake(W, H, 1) threadsPerThreadgroup:MTLSizeMake(wide ? 20 : 7, 4, 1)]; [e endEncoding]; [b commit]; [b waitUntilCompleted];
+        [to getBytes:px[wide] bytesPerRow:W * bytes fromRegion:MTLRegionMake2D(0, 0, W, H) mipmapLevel:0];
+        memcpy(of[wide], buffer.contents, sizeof of[0]);
+      }
+      int bad = 0, changed = 0;
+      for (int i = 0; i < W * H * 2; i++) bad += fabsf(of[0][i] - of[1][i]) > 1e-3f, changed += of[1][i] != i * .25f;
+      for (int i = 0; i < W * H * bytes; i++) changed += px[1][i] != start[i];
+      if (f == 0 || f == 4) for (int i = 0; i < W * H * bytes / 4; i++) bad += fabsf(((float *)px[0])[i] - ((float *)px[1])[i]) > 1e-5f;
+      else if (f == 3) for (int i = 0; i < W * H * 4; i++) bad += abs(((uint16_t *)px[0])[i] - ((uint16_t *)px[1])[i]) > 1;
+      else for (int i = 0; i < W * H * 4; i++) bad += abs(px[0][i] - px[1][i]) > 1;
+      if (bad || changed < W * H / 2) printf("%s, format %d: %d wrong, %d changed\n", name.UTF8String, f, bad, changed), wrong++;
     }
     CHECK(wrong == 0);
   }

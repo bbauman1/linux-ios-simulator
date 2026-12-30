@@ -397,10 +397,9 @@ class Branches:
         if base in self.arrays:
             if words[1:2] != ["["] or closing(words, 1) != len(words) - 1:
                 raise Problem("a part of a value in memory")
-            if op:
-                raise Problem("memory that is read and written")
             self.new()
-            return f"{base}.put(tm_on, {self.expression(words[2:-1])}, {value})"
+            at = self.expression(words[2:-1])
+            return f"{base}.put(tm_on, {at}, {f'{base}[tm_place(tm_on, {at})] {op} ({value})' if op else value})"
         if self.where(base) == self.region:
             return f"{place} {op}= {value}"
         if value.lstrip().startswith("{"):
@@ -537,7 +536,7 @@ def one_of_two(text):
 class Library:
     def __init__(self, plain=False):
         self.structs, self.functions, self.constants, self.effects = {}, [], [], {}
-        self.shaders, self.stays = {}, {}
+        self.shaders, self.kernels, self.stays = {}, {}, {}
         self.plain, self.stored, self.templates, self.computed, self.notes = plain, set(), {}, [], {}
 
     def survey(self, ts):
@@ -1134,6 +1133,7 @@ class Library:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
             args.append(arg)
         waits = self.call.split("<")[0] in self.uses(("threadgroup_barrier", "simdgroup_barrier", "quadgroup_barrier"))
+        eight = not waits and not locals_ and "<" not in self.call and not (self.constants or self.computed)
         text = (f"static void tm_k_{name}(const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads) {{\n{self.prepare()}{locals_}"
                 "  auto run = [&](uint32_t i) __attribute__((always_inline)) {\n"
                 "    uint32_t p[3] = {i % size[0], i / size[0] % size[1], i / size[0] / size[1]}, at[3];\n"
@@ -1141,6 +1141,16 @@ class Library:
                 f"    {self.call}({', '.join(args)});\n  }};\n  uint32_t count = size[0] * size[1] * size[2];\n")
         if waits:
             text += ("  metal::tm_running = a;\n  a->fibers([](void *c, uint32_t i) { (*(decltype(run) *)c)(i); }, &run, count);\n  metal::tm_running = nullptr;\n}\n")
+        elif eight:
+            self.kernels[name] = (result, parameters)
+            text = (f'extern "C" __attribute__((weak)) void TM_FILE(tm_eight_{name})(const TMArguments *, const uint32_t *, const uint32_t *, const uint32_t *, const uint32_t *, const uint32_t *, const uint32_t *, uint32_t, volatile int *);\n' + text
+                    + f"  if (TM_FILE(tm_eight_{name}) && size[0] >= 8) {{\n"
+                    "    for (uint32_t z = 0; z < size[2]; z++) for (uint32_t y = 0; y < size[1]; y++) {\n"
+                    "      const uint32_t p[3] = {0, y, z}, at[3] = {group[0] * size[0], group[1] * size[1] + y, group[2] * size[2] + z}, first = size[0] * (y + size[1] * z);\n"
+                    "      if (at[0] >= threads[0] || at[1] >= threads[1] || at[2] >= threads[2]) continue;\n"
+                    "      const uint32_t wide = threads[0] - at[0] < size[0] ? threads[0] - at[0] : size[0];\n"
+                    f"      uint32_t i = tm_threads8(TM_FILE(tm_eight_{name}), [](void *c, uint32_t i) {{ (*(decltype(run) *)c)(i); }}, &run, a, group, size, groups, threads, p, at, first, wide);\n"
+                    "      for (; i < wide; i++) run(first + i);\n    }\n    return;\n  }\n  for (uint32_t i = 0; i < count; i++) run(i);\n}\n")
         else:
             text += "  for (uint32_t i = 0; i < count; i++) run(i);\n}\n"
         return text, f'{{"{name}", TMKernel, 0, -1, -1, nullptr, 0, 0, nullptr, tm_k_{name}, .more = &tm_more_{name}}}'
@@ -1416,26 +1426,11 @@ class Library:
                 call.append("B((bool)s.front)")
             elif "point_coord" in found:
                 call.append("V<F, 2>((x - s.pointX) / s.pointSize, F((s.y + .5f - s.pointY) / s.pointSize))")
-            elif "buffer" in found and "*" not in rest and "[" not in rest and len(kind) == 1:
-                where = f"(a->buffers[{number(found['buffer'])}] ? a->buffers[{number(found['buffer'])}] : (void *)tm_nothing)"
-                if kind[0] in self.structs:
-                    structs.append(kind[0])
-                    plain = f"tm_plain::{kind[0]}"
-                elif re.fullmatch(r"(float|int|uint|bool)[234]?|float[234]x[234]|half[234]?|half[234]x[234]", kind[0]):
-                    plain = "::" + HALVES.get(kind[0], kind[0]) if self.halves else "::" + kind[0]
-                    plain = plain[2:]
-                else:
-                    raise Problem(f"the parameter '{join(rest)}' is not supported")
-                before += f"  {kind[0] if kind[0] in self.structs else eight(kind[0])} a{k};\n  spread(a{k}, *(const {plain} *){where});\n"
-                call.append(f"a{k}")
+            elif self.uniform(found, rest, kind, k, call, structs) is not None:
+                before += self.uniform_text
             elif "buffer" in found and "constant" in rest and re.fullmatch(r"(float|int|uint)[24]?", kind[0]) and "*" in rest and len(kind) == 2:
                 before += f"  const int *a{k} = (const int *)a->buffers[{number(found['buffer'])}];\n"
                 call.append(f"{{a{k}}}")
-            elif "texture" in found and kind[0] == "texture2d" and "array" not in rest and "[" not in rest:
-                call.append(f"a->textures[{number(found['texture'])}]")
-            elif "sampler" in found and "array" not in rest and "[" not in rest:
-                before += f"  const sampler a{k}(a->samplers[{number(found['sampler'])}] ? *a->samplers[{number(found['sampler'])}] : TMSampler{{}});\n"
-                call.append(f"a{k}")
             else:
                 raise Problem(f"the parameter '{join(rest)}' is not supported")
         outputs = [("0", "r")]
@@ -1465,6 +1460,67 @@ class Library:
                 + "".join(f"    color(colors + i * targets * 4, targets, {n}, {v});\n" for n, v in outputs)
                 + ("    for (int k = 0; k < 8; k++) if (tm_gone[k]) live[i + k] = 0;\n" if gone else "")
                 + "    *done = i + 8;\n  }\n}\n}\n")
+
+    def wide_kernel(self, text, name):
+        """The same for a compute function that has no threadgroup memory: eight threads that are neighbors in x.
+        Where it writes to a buffer, starting over one at a time could add something twice, so it has to stay together."""
+        result, parameters = self.kernels[name]
+        self.stays.pop(name, None)
+        body, words = self.needed(text, name, True)
+        if name in self.stays:
+            raise Problem(self.stays[name])
+        if words & ({n for _, _, n in self.constants} | {n for _, n, _ in self.computed}):
+            raise Problem("it depends on function constants")
+        writes = any("device" in rest and "const" not in rest for _, rest in parameters)
+        if words & {"alignas", "__attribute__", "union", "threadgroup", "atomic", "read_write", "threadgroup_barrier"} or any(w.startswith("atomic_") for w in words):
+            raise Problem("it uses threadgroup memory, atomic numbers or textures that are read and written")
+        structs, call, before = [], [], ""
+        places = {"thread_position_in_grid": "x, F0(at[1]), F0(at[2])", "thread_position_in_threadgroup": "x - group[0] * size[0], F0(p[1]), F0(p[2])", "threadgroup_position_in_grid": "F0(group[0]), F0(group[1]), F0(group[2])",
+                  "threads_per_threadgroup": "F0(size[0]), F0(size[1]), F0(size[2])", "threadgroups_per_grid": "F0(groups[0]), F0(groups[1]), F0(groups[2])", "threads_per_grid": "F0(threads[0]), F0(threads[1]), F0(threads[2])",
+                  "thread_index_in_threadgroup": "x - group[0] * size[0] + size[0] * (p[1] + size[1] * p[2]), F0(0), F0(0)"}
+        written = False
+        for found, rest in parameters:
+            kind = [t for t in rest[:-1] if t not in ("const", "&", "constant", "device")]
+            k = len(call)
+            key = next((key for key in places if key in found), None)
+            if key and len(kind) == 1 and kind[0] in ("uint", "uint2", "uint3"):
+                call.append(f"tm_threads<{eight(kind[0])}>({places[key].replace('F0(', 'U(')})")
+            elif self.uniform(found, rest, kind, k, call, structs) is not None:
+                before += self.uniform_text
+            elif "buffer" in found and re.fullmatch(r"(float|int|uint)[24]?", kind[0]) and "*" in rest and len(kind) == 2:
+                before += f"  int *a{k} = (int *)a->buffers[{number(found['buffer'])}];\n"
+                call.append(f"{{a{k}}}")
+            else:
+                raise Problem(f"the parameter '{join(rest)}' is not supported")
+        return (("#define TM_TOGETHER 1\n" if writes else "") + '#include "tapsim_metal_wide_draw.h"\n#pragma clang diagnostic push\n#pragma clang diagnostic ignored "-Weverything"\n'
+                "namespace tm_file {\nnamespace {\nusing namespace wide;\n#pragma clang attribute push(__attribute__((always_inline)), apply_to = function)\n" + body
+                + "\n#pragma clang attribute pop\n#pragma clang diagnostic pop\n" + self.mirror(structs)
+                + f'}}\nextern "C" void TM_FILE(tm_eight_{name})(const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *done) {{\n{before}'
+                "  for (int i = *done; i + 8 <= count; i += 8) {\n    *done = i;\n    const U x((u8){0, 1, 2, 3, 4, 5, 6, 7} + (at[0] + i));\n"
+                f"    {name}({', '.join(call)});\n    *done = i + 8;\n  }}\n}}\n}}\n")
+
+    def uniform(self, found, rest, kind, k, call, structs):
+        """A parameter that is alike for all pixels: what sets it is in uniform_text. None for any other."""
+        self.uniform_text = ""
+        if "buffer" in found and "constant" in rest and "*" not in rest and "[" not in rest and len(kind) == 1:
+            where = f"(a->buffers[{number(found['buffer'])}] ? a->buffers[{number(found['buffer'])}] : (void *)tm_nothing)"
+            if kind[0] in self.structs:
+                structs.append(kind[0])
+                plain = f"tm_plain::{kind[0]}"
+            elif re.fullmatch(r"(float|int|uint|bool)[234]?|float[234]x[234]|half[234]?|half[234]x[234]", kind[0]):
+                plain = HALVES.get(kind[0], kind[0]) if self.halves else kind[0]
+            else:
+                raise Problem(f"the parameter '{join(rest)}' is not supported")
+            self.uniform_text = f"  {kind[0] if kind[0] in self.structs else eight(kind[0])} a{k};\n  spread(a{k}, *(const {plain} *){where});\n"
+            call.append(f"a{k}")
+        elif "texture" in found and kind[0] == "texture2d" and "array" not in rest and "[" not in rest:
+            call.append(f"a->textures[{number(found['texture'])}]")
+        elif "sampler" in found and "array" not in rest and "[" not in rest:
+            self.uniform_text = f"  const sampler a{k}(a->samplers[{number(found['sampler'])}] ? *a->samplers[{number(found['sampler'])}] : TMSampler{{}});\n"
+            call.append(f"a{k}")
+        else:
+            return None
+        return True
 
     def find_bodies(self, text):
         """Every function with a body, by name."""
@@ -1568,9 +1624,9 @@ def compile_file(path, args, folder, index):
             eights[name] = [library.wide(whole, name, b) for b in (True, False)]
         except (Problem, ValueError, IndexError):
             pass
-    for name in library.shaders:
+    for name in [*library.shaders, *library.kernels]:
         try:
-            eights[name] = [library.wide_fragment(whole, name, b) for b in (True, False)]
+            eights[name] = [library.wide_fragment(whole, name, b) for b in (True, False)] if name in library.shaders else [library.wide_kernel(whole, name)] * 2
         except (Problem, ValueError, IndexError, KeyError) as problem:
             if args.verbose:
                 sys.stderr.write(f"{name} will run one pixel at a time: {problem}\n")

@@ -60,3 +60,20 @@ extern "C" void tm_fragments(TMEightFragments f, TMOrdinaryFragments one, const 
   if (s->count >= 8 && missed < 4) { done = s->count - 8; if (together(f, a, s, &done, colors, live)) return; }
   ordinary(rest, s->count - rest);
 }
+
+typedef void (*TMEightThreads)(const TMArguments *, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *);
+__attribute__((noinline)) static bool together(TMEightThreads f, const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t count, volatile int *done) {
+  if (__builtin_setjmp(tm_back)) return false;
+  f(a, group, size, groups, threads, p, at, count, done);
+  return true;
+}
+// One row of a threadgroup, whose first thread is number `first`. Returns how many threads have run: the rest, less than eight, is left.
+extern "C" uint32_t tm_threads8(TMEightThreads f, void (*one)(void *, uint32_t), void *context, const TMArguments *a, const uint32_t *group, const uint32_t *size, const uint32_t *groups, const uint32_t *threads, const uint32_t *p, const uint32_t *at, uint32_t first, uint32_t count) {
+  volatile int done = 0;
+  while (done + 8 <= (int)count && !together(f, a, group, size, groups, threads, p, at, count, &done)) {
+    const int i = done;
+    for (int k = 0; k < 8; k++) one(context, first + i + k);
+    done = i + 8;
+  }
+  return done;
+}
