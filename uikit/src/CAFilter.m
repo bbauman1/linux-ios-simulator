@@ -99,6 +99,8 @@ id SIMFilter(NSString *type) {
 void SIMApplyFilters(CALayer *layer, NSArray *filters) {
   static const double kIdentity[20] = {1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 1, 0};
   BOOL backdrop = [layer isKindOfClass:[CABackdropLayer class]];
+  // Shows what is behind through its matrix, by the layer's own alpha. Known only from how apps use it.
+  BOOL behind = NO;
   double blur = 0, saturation = 1, matrix[20];
   memcpy(matrix, kIdentity, sizeof matrix);
   NSMutableSet *sources = nil;
@@ -123,7 +125,8 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters) {
     }
     else if ([f.type isEqualToString:@"luminanceToAlpha"]) Then(matrix, (double[20]){[15] = kRed, [16] = kGreen, [17] = kBlue});  // for masks: white shows, black hides
     else if ([f.type isEqualToString:@"colorInvert"]) Then(matrix, (double[20]){[0] = -1, [4] = 1, [6] = -1, [9] = 1, [12] = -1, [14] = 1, [18] = 1});
-    else if ([f.type isEqualToString:@"colorMatrix"]) {
+    else if ([f.type isEqualToString:@"colorMatrix"] || [f.type isEqualToString:@"vibrantColorMatrix"]) {
+      if (!backdrop && [f.type isEqualToString:@"vibrantColorMatrix"]) behind = YES;
       NSValue *v = [f valueForKey:@"inputColorMatrix"]; NSUInteger size = 0;
       if ([v isKindOfClass:[NSValue class]]) NSGetSizeAndAlignment(v.objCType, &size, NULL);
       if (size == 20 * sizeof(float)) { float m[20]; double d[20]; [v getValue:m]; for (int i = 0; i < 20; i++) d[i] = m[i]; Then(matrix, d); }
@@ -135,6 +138,7 @@ void SIMApplyFilters(CALayer *layer, NSArray *filters) {
   layer.simFilterSources = sources ? [[SIMFilterSources alloc] initWithNames:sources] : nil;
   [layer.simFilterSources hideIn:layer];
   if (backdrop) sr_layer_set_number(layer.srLayer, SR_BACKDROP_SATURATION, saturation);
+  sr_layer_set_number(layer.srLayer, SR_COLOR_MATRIX_BEHIND, behind);
   sr_layer_set(layer.srLayer, backdrop ? SR_BACKDROP_COLOR_MATRIX : SR_COLOR_MATRIX, matrix, 20);
 }
 

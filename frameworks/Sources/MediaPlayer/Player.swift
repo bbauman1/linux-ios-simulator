@@ -1,3 +1,4 @@
+@_spi(Simulator) import AudioToolbox
 import Foundation
 import UIKit
 
@@ -45,16 +46,35 @@ open class MPMusicPlayerPlayParametersQueueDescriptor: MPMusicPlayerQueueDescrip
   public init(playParametersQueue: [MPMusicPlayerPlayParameters]) { self.playParametersQueue = playParametersQueue }
 }
 
-/// Keeps a queue and a state, and makes no sound. Without access it can't be prepared and stays stopped.
+/// Plays songs from the library. Those from the store only count as played, and only with SIM_MUSIC=authorized. Without access nothing can be prepared, and it stays stopped.
 open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendable {
   private static let system = MPMusicPlayerController(), queuePlayer = MPMusicPlayerApplicationController()
   open class var systemMusicPlayer: MPMusicPlayerController & MPSystemMusicPlayerController { system }
   open class var applicationMusicPlayer: MPMusicPlayerController { queuePlayer }
   open class var applicationQueuePlayer: MPMusicPlayerApplicationController { queuePlayer }
-  private var items: [MPMediaItem] = [], starts: [String: TimeInterval] = [:], index = 0, played: TimeInterval = 0, since: Date?, announces = 0
+  private var items: [MPMediaItem] = [], starts: [String: TimeInterval] = [:], index = 0, played: TimeInterval = 0, since: Date?, announces = 0, speed: Float = 1
+  /// While shuffled: the place of each item before that. The same song can be in the queue twice.
+  private var places: [Int]?
+  private let deck = SimulatorDeck()
+  override init() { super.init(); deck.isOver = { [weak self] in self?.ended() } }
+  private func ended() {
+    if repeatMode == .one { go(index) } else if index + 1 < items.count { go(index + 1) } else if repeatMode == .all { go(0) } else { stop(); go(0) }
+  }
+  /// Makes what is heard fit the state.
+  private func sound() { if since != nil, let file = nowPlayingItem?.assetURL { deck.play(file, at: played, rate: Double(speed)) } else { deck.pause() } }
 
   open private(set) var playbackState = MPMusicPlaybackState.stopped { didSet { if playbackState != oldValue { post(.MPMusicPlayerControllerPlaybackStateDidChange) } } }
-  open var repeatMode = MPMusicRepeatMode.default, shuffleMode = MPMusicShuffleMode.default
+  open var repeatMode = MPMusicRepeatMode.default
+  open var shuffleMode = MPMusicShuffleMode.default { didSet { if shuffleMode != oldValue { shuffle() } } }
+  /// What plays stays, and the others come in any order after it.
+  private func shuffle() {
+    if shuffleMode == .songs || shuffleMode == .albums {
+      guard items.count > 1 else { return }
+      let old = places ?? Array(items.indices), order = [index] + items.indices.filter { $0 != index }.shuffled()
+      items = order.map { items[$0] }; places = order.map { old[$0] }; index = 0
+    } else if let old = places { places = nil; items = old.indices.sorted { old[$0] < old[$1] }.map { items[$0] }; index = old.indices.contains(index) ? old[index] : 0 }
+    post(.MPMusicPlayerControllerQueueDidChange)
+  }
   open var nowPlayingItem: MPMediaItem? {
     get { items.indices.contains(index) ? items[index] : nil }
     set { if let newValue, let at = items.firstIndex(where: { $0 === newValue }) { go(at) } }
@@ -63,33 +83,38 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
   open func beginGeneratingPlaybackNotifications() { announces += 1 }
   open func endGeneratingPlaybackNotifications() { announces = max(announces - 1, 0) }
   private func post(_ name: NSNotification.Name) { if announces > 0 { DispatchQueue.main.async { NotificationCenter.default.post(name: name, object: self) } } }
-  private func go(_ to: Int) { index = to; played = nowPlayingItem.flatMap { starts[$0.playbackStoreID] } ?? 0; if since != nil { since = Date() }; post(.MPMusicPlayerControllerNowPlayingItemDidChange) }
+  private func go(_ to: Int) { index = to; played = nowPlayingItem.flatMap { starts[$0.playbackStoreID] } ?? 0; if since != nil { since = Date() }; if since != nil, !canPlay { stop() } else { sound() }; post(.MPMusicPlayerControllerNowPlayingItemDidChange) }
 
   open func setQueue(with storeIDs: [String]) { setQueue(with: MPMusicPlayerStoreQueueDescriptor(storeIDs: storeIDs)) }
   open func setQueue(with query: MPMediaQuery) { setQueue(with: MPMusicPlayerMediaItemQueueDescriptor(query: query)) }
   open func setQueue(with itemCollection: MPMediaItemCollection) { setQueue(with: MPMusicPlayerMediaItemQueueDescriptor(itemCollection: itemCollection)) }
   open func setQueue(with descriptor: MPMusicPlayerQueueDescriptor) {
-    stop(); items = Self.items(descriptor); starts = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.starts ?? [:]
+    stop(); places = nil; items = Self.items(descriptor); starts = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.starts ?? [:]
     let first = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.startItemID ?? (descriptor as? MPMusicPlayerPlayParametersQueueDescriptor)?.startItemPlayParameters?.dictionary["id"] as? String
     let item = (descriptor as? MPMusicPlayerMediaItemQueueDescriptor)?.startItem
     post(.MPMusicPlayerControllerQueueDidChange); go(items.firstIndex { $0 === item || $0.playbackStoreID == first } ?? 0)
   }
   private static func items(_ descriptor: MPMusicPlayerQueueDescriptor) -> [MPMediaItem] {
     let ids = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.storeIDs ?? (descriptor as? MPMusicPlayerPlayParametersQueueDescriptor)?.playParametersQueue.compactMap { $0.dictionary["id"] as? String }
-    return ids?.map { MPMediaItem(values: [MPMediaItemPropertyPlaybackStoreID: $0]) } ?? (descriptor as? MPMusicPlayerMediaItemQueueDescriptor)?.itemCollection.items ?? []
+    return ids?.map { id in MPMediaItem.library.first { String($0.persistentID) == id } ?? MPMediaItem(values: [MPMediaItemPropertyPlaybackStoreID: id]) } ?? (descriptor as? MPMusicPlayerMediaItemQueueDescriptor)?.itemCollection.items ?? []
   }
-  open func append(_ descriptor: MPMusicPlayerQueueDescriptor) { items += Self.items(descriptor); post(.MPMusicPlayerControllerQueueDidChange) }
-  open func prepend(_ descriptor: MPMusicPlayerQueueDescriptor) { items.insert(contentsOf: Self.items(descriptor), at: min(index + 1, items.count)); post(.MPMusicPlayerControllerQueueDidChange) }
+  open func append(_ descriptor: MPMusicPlayerQueueDescriptor) { let new = Self.items(descriptor); places? += items.count..<items.count + new.count; items += new; post(.MPMusicPlayerControllerQueueDidChange) }
+  open func prepend(_ descriptor: MPMusicPlayerQueueDescriptor) {
+    let new = Self.items(descriptor), at = min(index + 1, items.count); items.insert(contentsOf: new, at: at)
+    if let old = places { let place = old[index] + 1; places = old.map { $0 < place ? $0 : $0 + new.count }; places!.insert(contentsOf: place..<place + new.count, at: at) }
+    post(.MPMusicPlayerControllerQueueDidChange)
+  }
 
   open private(set) var isPreparedToPlay = false
-  open func prepareToPlay() { isPreparedToPlay = isAllowed && !items.isEmpty }
+  private var canPlay: Bool { nowPlayingItem?.assetURL != nil || nowPlayingItem != nil && SimulatorMusic.hasSubscription }
+  open func prepareToPlay() { isPreparedToPlay = isAllowed && canPlay }
   open func prepareToPlay(completionHandler: @escaping @Sendable ((any Error)?) -> Void) { prepareToPlay(); let error = isPreparedToPlay ? nil : MPError(isAllowed ? .notFound : .permissionDenied); DispatchQueue.main.async { completionHandler(error) } }
   open func prepareToPlay() async throws { prepareToPlay(completionHandler: { _ in }); if !isPreparedToPlay { throw MPError(isAllowed ? .notFound : .permissionDenied) } }
-  open func play() { prepareToPlay(); guard isPreparedToPlay else { return }; if since == nil { since = Date() }; playbackState = .playing }
-  open func pause() { guard since != nil else { return }; played = currentPlaybackTime; since = nil; playbackState = .paused }
-  open func stop() { played = 0; since = nil; playbackState = .stopped }
-  open var currentPlaybackTime: TimeInterval { get { played + (since.map { Date().timeIntervalSince($0) } ?? 0) } set { played = newValue; if since != nil { since = Date() } } }
-  open var currentPlaybackRate: Float { get { since == nil ? 0 : 1 } set { if newValue == 0 { pause() } else { play() } } }
+  open func play() { prepareToPlay(); guard isPreparedToPlay else { return }; if since == nil { since = Date(); sound() }; playbackState = .playing }
+  open func pause() { guard since != nil else { return }; played = currentPlaybackTime; since = nil; sound(); playbackState = .paused }
+  open func stop() { played = 0; since = nil; sound(); playbackState = .stopped }
+  open var currentPlaybackTime: TimeInterval { get { played + (since.map { Date().timeIntervalSince($0) * Double(speed) } ?? 0) } set { played = max(0, newValue); if since != nil { since = Date(); sound() } } }
+  open var currentPlaybackRate: Float { get { since == nil ? 0 : speed } set { if newValue <= 0 { return pause() }; if since != nil { played = currentPlaybackTime; since = Date() }; speed = newValue; if since == nil { play() } else { sound() } } }
   open func beginSeekingForward() { if since != nil { playbackState = .seekingForward } }
   open func beginSeekingBackward() { if since != nil { playbackState = .seekingBackward } }
   open func endSeeking() { if since != nil { playbackState = .playing } }

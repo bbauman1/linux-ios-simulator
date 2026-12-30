@@ -89,7 +89,7 @@ extern void SIMBlendOnGlass(UIView *view, BOOL on, BOOL fill);
 /// A CAFilter, which has its type as its name.
 extern id SIMFilter(NSString *type);
 /// Grows and lights up a view with interactive glass while a finger is on it.
-extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, BOOL tinted);
+extern void SIMReactToTouch(UIView *view, BOOL down, CGFloat radius, CGFloat tint);
 /// A piece of glass for UIKit's own bars and buttons: a capsule, except for the frosted kind.
 @interface SIMGlassView : UIView
 - (instancetype)initWithKind:(SrGlass)kind;

@@ -7,3 +7,4 @@ swiftui-kit https://github.com/jordansinger/SwiftUI-Kit 1211aa6b1aee07a3860e4f45
 petnote https://github.com/XunMengWinter/PetNote-oss ed28632f49470b05c40a291edd8323b495946b66 . "Note"
 movieswiftui https://github.com/Dimillian/MovieSwiftUI 72eb4ae7117fbf893be533c9a277c47a7287d87e MovieSwift "Now Playing"
 icecubes https://github.com/Dimillian/IceCubesApp 98098b9c4b5928f89f338203193c2bf40ab7f38c . "Trending"
+metronome https://github.com/floZx/metronome 28486cab7d37c7dbc88245362671d71055c675e1 . "Tempo"

@@ -246,6 +246,12 @@ static OSStatus Timebase(id source, CMTimebaseRef *out) { SIMTimebase *t = [SIMT
 OSStatus CMTimebaseCreateWithSourceClock(CFAllocatorRef a, CMClockRef c, CMTimebaseRef *out) { return Timebase((__bridge id)c, out); }
 OSStatus CMTimebaseCreateWithSourceTimebase(CFAllocatorRef a, CMTimebaseRef c, CMTimebaseRef *out) { return Timebase((__bridge id)c, out); }
 CMTime CMTimebaseGetTime(CMTimebaseRef t) { return CMSyncGetTime(t); }
+// The mixer hands out sound by the host's clock, so that is the clock of the sound output too
+OSStatus CMAudioClockCreate(CFAllocatorRef a, CMClockRef *out) { *out = (CMClockRef)CFRetain(CMClockGetHostTimeClock()); return noErr; }
+CFTypeRef CMTimebaseCopySource(CMTimebaseRef t) { return (__bridge_retained CFTypeRef)((__bridge SIMTimebase *)t)->source; }
+CMClockRef CMTimebaseCopySourceClock(CMTimebaseRef t) { id s = ((__bridge SIMTimebase *)t)->source; return [s isKindOfClass:SIMClock.class] ? (__bridge_retained CMClockRef)s : NULL; }
+CMTimebaseRef CMTimebaseCopySourceTimebase(CMTimebaseRef t) { id s = ((__bridge SIMTimebase *)t)->source; return [s isKindOfClass:SIMTimebase.class] ? (__bridge_retained CMTimebaseRef)s : NULL; }
+CMClockRef CMTimebaseCopyUltimateSourceClock(CMTimebaseRef t) { id s = (__bridge id)t; while ([s isKindOfClass:SIMTimebase.class]) s = ((SIMTimebase *)s)->source; return (__bridge_retained CMClockRef)s; }
 double CMTimebaseGetRate(CMTimebaseRef t) { return ((__bridge SIMTimebase *)t)->rate; }
 double CMTimebaseGetEffectiveRate(CMTimebaseRef t) { id s = ((__bridge SIMTimebase *)t)->source; return CMTimebaseGetRate(t) * ([s isKindOfClass:SIMTimebase.class] ? CMTimebaseGetEffectiveRate((__bridge CMTimebaseRef)s) : 1); }
 OSStatus CMTimebaseSetRateAndAnchorTime(CMTimebaseRef b, double rate, CMTime time, CMTime at) {
