@@ -7,7 +7,7 @@ public protocol MPSHandle: NSObjectProtocol { func label() -> String? }
 extension MPSHandle { public func label() -> String? { nil } }
 open class MPSNNImageNode: NSObject {
   /// The settings belong to the filter, so that `filter.resultImage.stopGradient = true` lasts although nobody holds the image.
-  final class Look { var handle: (any MPSHandle)?, format = MPSImageFeatureChannelFormat.float16, allocator: any MPSImageAllocator = MPSTemporaryImage.defaultAllocator(), export = false, synchronize = false, stop = false }
+  final class Look { var handle: (any MPSHandle)?, format = MPSImageFeatureChannelFormat.none, allocator: any MPSImageAllocator = MPSTemporaryImage.defaultAllocator(), export = false, synchronize = false, stop = false }
   var look = Look()
   open var handle: (any MPSHandle)? { get { look.handle } set { look.handle = newValue } }
   open var format: MPSImageFeatureChannelFormat { get { look.format } set { look.format = newValue } }
@@ -61,9 +61,17 @@ typealias Step = (Run, [[MPSImage]], any MPSImageAllocator) -> [MPSImage]
 func each(_ f: @escaping (any MTLCommandBuffer, [MPSImage], any MPSImageAllocator, MPSImageFeatureChannelFormat) -> MPSImage) -> Step { { r, s, a in s[0].indices.map { i in f(r.buffer, s.map { $0[i] }, a, r.format) } } }
 /// The kernels of a network, which the way back shares with the way there
 final class Kit { var kernels: [ObjectIdentifier: MPSKernel] = [:], wanted: Set<ObjectIdentifier> = [] }
+/// Makes the pictures of a network in the format that it wants, whatever its sources have
+final class Formatted: NSObject, MPSImageAllocator {
+  let from: any MPSImageAllocator, format: MPSImageFeatureChannelFormat
+  init(_ a: any MPSImageAllocator, _ f: MPSImageFeatureChannelFormat) { from = a; format = f }
+  private func turned(_ d: MPSImageDescriptor) -> MPSImageDescriptor { guard format != .none, d.channelFormat != format else { return d }; let d = d.copy() as! MPSImageDescriptor; d.channelFormat = format; return d }
+  func image(for b: any MTLCommandBuffer, imageDescriptor d: MPSImageDescriptor, kernel: MPSKernel) -> MPSImage { from.image(for: b, imageDescriptor: turned(d), kernel: kernel) }
+  func imageBatch(for b: any MTLCommandBuffer, imageDescriptor d: MPSImageDescriptor, kernel: MPSKernel, count: Int) -> [MPSImage] { from.imageBatch(for: b, imageDescriptor: turned(d), kernel: kernel, count: count) }
+}
 /// One run of a network, with the states that its parts leave for each other
 final class Run {
-  let buffer: any MTLCommandBuffer, format: MPSImageFeatureChannelFormat, kit: Kit; var states: [ObjectIdentifier: [MPSState]] = [:]
+  let buffer: any MTLCommandBuffer, kit: Kit; var format: MPSImageFeatureChannelFormat, states: [ObjectIdentifier: [MPSState]] = [:]
   init(_ b: any MTLCommandBuffer, _ f: MPSImageFeatureChannelFormat, _ k: Kit) { buffer = b; format = f; kit = k }
 }
 
@@ -283,7 +291,9 @@ open class MPSNNGraph: MPSKernel {
     let run = Run(b, format, kit), last = results[0]; for (n, batch) in zip(stateInputs, t ?? []) { run.states[ObjectIdentifier(n)] = batch }
     var have = Dictionary(uniqueKeysWithValues: zip(inputs.map { ObjectIdentifier($0) }, s)), known = Set((exported + results).map { ObjectIdentifier($0) }); known.remove(ObjectIdentifier(last))
     for p in parts {
-      let id = ObjectIdentifier(p.result), made = p.step(run, p.uses.map { have[$0]! }, p.result === last ? destinationImageAllocator : known.contains(id) ? p.result.imageAllocator : MPSTemporaryImage.defaultAllocator()); have[id] = made
+      run.format = p.result.format == .none ? format : p.result.format
+      let id = ObjectIdentifier(p.result), from = p.result === last ? destinationImageAllocator : known.contains(id) ? p.result.imageAllocator : MPSTemporaryImage.defaultAllocator()
+      let made = p.step(run, p.uses.map { have[$0]! }, Formatted(from, run.format)); have[id] = made
       if p.result.exportFromGraph { middle?(made) }
     }
     for t in stateResults { out?(run.states[ObjectIdentifier(t)] ?? []) }

@@ -76,6 +76,7 @@ open class AVAssetReader: _AVObject, @unchecked Sendable {
   open func cancelReading() { if status == .reading { finish(.cancelled) } }
   func finish(_ s: Status, _ e: (any Error)? = nil) { lock.withLock { state = s; problem = e }; if s != .completed { outputs.forEach { $0.stop() } }; changed() }
   func ended() { if status == .reading, outputs.allSatisfy(\.isDone) { finish(.completed) } }
+  func broke() { if status == .reading { finish(.failed, AVError(.decodeFailed)) } }
   deinit { outputs.forEach { $0.stop() } }
 }
 open class AVAssetReaderOutput: NSObject, @unchecked Sendable {
@@ -133,7 +134,9 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
       a += ["-ac", String(sound.mChannelsPerFrame), "-ar", String(Int(sound.mSampleRate)), "-f", float ? "f32le" : "s\(sound.mBitsPerChannel)le", "pipe:1"]
     }
     guard let (p, o) = Media.start("ffmpeg", a) else { return false }
-    from = start; process = p; out = o; return true
+    // The first sound of a track may come later than the film begins.
+    let begins = mixing.map { all in all.compactMap { m in track.asset?.info?.tracks.first { Int($0.id) == m.index + 1 }?.start }.min() ?? 0 } ?? track.track.start
+    from = video ? start : max(start, begins); process = p; out = o; return true
   }
   override func stop() { process?.terminate() }
   override open func copyNextSampleBuffer() -> CMSampleBuffer? {
@@ -141,8 +144,9 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     guard !isDone, let out, let reader, reader.status == .reading else { lock.unlock(); return nil }
     let sample = mediaType == .video ? frame(out) : samples(out)
     if sample == nil { isDone = true; process?.waitUntilExit() }
+    let broken = sample == nil && process.map { $0.terminationReason == .exit && $0.terminationStatus != 0 } ?? false
     lock.unlock()
-    if sample == nil { reader.ended() }
+    if broken { reader.broke() } else if sample == nil { reader.ended() }
     return sample
   }
   private func frame(_ out: FileHandle) -> CMSampleBuffer? {
