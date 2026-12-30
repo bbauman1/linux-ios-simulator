@@ -27,6 +27,11 @@ let saved = try? NSKeyedArchiver.archivedData(withRootObject: name as NSPersonNa
 let again = saved.flatMap { try? NSKeyedUnarchiver.unarchivedObject(ofClass: NSPersonNameComponents.self, from: $0) }
 check(again?.nickname == "A" && again == name as NSPersonNameComponents, "a saved name")
 
+let long = NSAttributedString(string: "ab", attributes: [.init("x"): 1]), pieces = NSMutableAttributedString(string: "a", attributes: [.init("x"): 1])
+pieces.append(NSAttributedString(string: "b", attributes: [.init("x"): 1]))
+check(Set([long, pieces]).count == 1, "equal texts are one member of a set")
+check(!NSCalendar(identifier: .gregorian)!.isEqual("a"), "a calendar isn't a text")
+
 let functions: [(String, String)] = [("uppercase:('a')", "A"), ("CAST(5, 'NSString')", "5"), ("FUNCTION('b', 'stringByAppendingString:', 'c')", "bc")]
 for (format, result) in functions { check(NSExpression(format: format).expressionValue(with: nil, context: nil) as? String == result, format) }
 print(failed == 0 ? "all good" : "\(failed) failed"); exit(failed == 0 ? 0 : 1)

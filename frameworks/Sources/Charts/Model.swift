@@ -15,6 +15,8 @@ struct ChartModel {
     var isLast = true
   }
   var marks: [Placed] = [], x: Scale, y: Scale, hasPlane: Bool
+  /// Whether any mark has a value along the axis.
+  let hasX: Bool, hasY: Bool
   let styleNames: [_ChartValue], symbolNames: [_ChartValue], strokeNames: [_ChartValue], placeNames: [_ChartValue], options: ChartOptions
   private let styleRange: ClosedRange<Double>?, sizeRange: ClosedRange<Double>?
 
@@ -80,8 +82,15 @@ struct ChartModel {
       flat.compactMap { placed in ends(placed).map { _ChartDatum(value: $0.0, end: $0.1 == $0.0 ? nil : $0.1, unit: own(placed.mark)?.unit) } }
     }
     func bands(_ key: (_ChartMark) -> _ChartDatum?) -> Bool { source.contains { ($0.kind == .bar || $0.kind == .rectangle) && key($0)?.unit != nil } }
-    x = Scale(data(\.x, \.x), options.x, isVertical: false, startsAtZero: true, hasBands: bands(\.x))
-    y = Scale(data(\.y, \.y), options.y, isVertical: true, startsAtZero: true, hasBands: bands(\.y))
+    // A chart whose marks only show through a mask has the scales of the mask.
+    let inner = source.flatMap { $0.masks.flatMap { $0 } }, hidden = inner.isEmpty ? nil : ChartModel(inner, options)
+    let xData = data(\.x, \.x), yData = data(\.y, \.y)
+    hasX = !xData.isEmpty || hidden?.hasX == true
+    hasY = !yData.isEmpty || hidden?.hasY == true
+    x = Scale(xData, options.x, axis: options.xAxis, isVertical: false, startsAtZero: true, hasBands: bands(\.x))
+    y = Scale(yData, options.y, axis: options.yAxis, isVertical: true, startsAtZero: true, hasBands: bands(\.y))
+    if xData.isEmpty, let hidden { x = hidden.x }
+    if yData.isEmpty, let hidden { y = hidden.y }
     // Names beside lying bars stand above them, inside the plot, unless the app wants them elsewhere.
     if y.isNames {
       switch options.yAxis {
@@ -111,6 +120,12 @@ struct ChartModel {
       return AnyShapeStyle(colors[index].mix(with: colors[index + 1], by: at - Double(index)))
     }
     let index = styleNames.firstIndex(of: value) ?? 0
+    // Names get evenly spaced colors of a gradient.
+    if let colors = options.style.gradient, options.style.range.isEmpty, let first = colors.first {
+      guard colors.count > 1, styleNames.count > 1 else { return AnyShapeStyle(first) }
+      let at = Double(index) / Double(styleNames.count - 1) * Double(colors.count - 1), start = min(Int(at), colors.count - 2)
+      return AnyShapeStyle(colors[start].mix(with: colors[start + 1], by: at - Double(start)))
+    }
     if !options.style.range.isEmpty { return options.style.range[index % options.style.range.count] }
     return AnyShapeStyle(Self.palette[index % Self.palette.count])
   }
@@ -119,7 +134,7 @@ struct ChartModel {
     let index = symbolNames.firstIndex(of: value) ?? 0, range = options.symbols.range
     return options.symbols.shapes[value] ?? (range.isEmpty ? AnyShape(BasicChartSymbolShape.all[index % 8]) : range[index % range.count])
   }
-  func symbol(of mark: _ChartMark) -> ChartSymbol? { mark.symbol ?? mark.symbolBy.map { .shape(symbol(for: $0.value)) } }
+  func symbol(of mark: _ChartMark) -> ChartSymbol? { mark.symbol ?? mark.symbolBy.map { .shape(symbol(for: $0.value), inside: symbol(for: $0.value)) } }
   func symbolArea(of mark: _ChartMark) -> CGFloat {
     if let n = mark.sizeBy?.value.number, let range = sizeRange { return options.sizeRange.lowerBound + (options.sizeRange.upperBound - options.sizeRange.lowerBound) * (range.upperBound > range.lowerBound ? (n - range.lowerBound) / (range.upperBound - range.lowerBound) : 1) }
     return mark.symbolSize ?? 50

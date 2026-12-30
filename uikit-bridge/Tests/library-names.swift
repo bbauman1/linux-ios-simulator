@@ -82,13 +82,13 @@ typealias Face = UIFont
     check(UITapGestureRecognizer().modifierFlags.isEmpty && UIPointerRegionRequest().modifiers.isEmpty, "modifiers"); _ = UIPointerStyle(shape: .verticalBeam(length: 10))
     #if !_runtime(_ObjC)
     check(width(UIFont.systemFont(ofSize: 9)) == 9 && width(wide) == 17, "either font as a CTFont")
-    #endif
     let base = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular), line = CTLineCreateWithAttributedString(NSAttributedString(string: "漢", attributes: [.font: base, .underlineStyle: 1]))
     for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
       let own = CTRunGetAttributes(run) as NSDictionary, all = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]
       let used = own.object(forKey: NSAttributedString.Key.font.rawValue as NSString) as? Face
       check(used != nil && used?.fontName != base.fontName && all[.underlineStyle] as? Int == 1 && all[.font] as? UIFont == used, "the font of a run")
     }
+    #endif
     let seen = NSHashTable<any Watching>.weakObjects(), one = Watcher(); seen.add(one); check(seen.allObjects.count == 1, "tables of protocols")
     UIPasteboard.general.string = "a"; check(!UIPasteboard.general.types.isEmpty, "pasteboard types")
     v.accessibilityTextualContext = .console; check(v.accessibilityTextualContext == .console, "textual context")
