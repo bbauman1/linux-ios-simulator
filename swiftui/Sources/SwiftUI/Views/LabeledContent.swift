@@ -44,7 +44,7 @@ extension EnvironmentValues { var labeledContentStyle: AnyLabeledContentStyle { 
 extension View {
     nonisolated public func labeledContentStyle<S: LabeledContentStyle>(_ style: S) -> some View {
         nonisolated(unsafe) let style = style
-        return transformEnvironment(\.labeledContentStyle) { value in
+        return changeEnvironment(\.labeledContentStyle, by: style) { value in
             let outer = value
             value = AnyLabeledContentStyle { AnyView(LabeledContentStyleBody(box: StyleBox(style: style), configuration: $0, outer: outer)) }
         }

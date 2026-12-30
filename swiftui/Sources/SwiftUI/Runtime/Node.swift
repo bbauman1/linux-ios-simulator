@@ -3,7 +3,15 @@ import Foundation
 @MainActor
 struct NodeContext {
     unowned let host: ViewHost
-    weak var parent: Node?
+    let parent: Node?
+}
+
+/// Finds a node as long as it exists. Any `weak` reference to an object makes every later retain and release of it slow, and
+/// each node is needed this way, by its children and by the state that it reads. So nodes have one of these instead. Only for
+/// the main actor, where nodes live and go.
+final class NodeLink: @unchecked Sendable {
+    fileprivate(set) unowned(unsafe) var node: Node?
+    fileprivate init() {}
 }
 
 /// One position in the view tree. A node outlives the view values that describe it, so it is
@@ -11,7 +19,9 @@ struct NodeContext {
 @MainActor
 class Node {
     unowned let host: ViewHost
-    weak var parent: Node?
+    private let parentLink: NodeLink?
+    nonisolated let link = NodeLink()
+    final var parent: Node? { parentLink?.node }
     let depth: Int
     let id: Int
     private(set) var view: (any View)?
@@ -21,10 +31,12 @@ class Node {
 
     init(_ context: NodeContext) {
         host = context.host
-        parent = context.parent
+        parentLink = context.parent?.link
         depth = (context.parent?.depth ?? 0) + 1
         id = context.host.nextNodeID()
+        link.node = self
     }
+    deinit { link.node = nil }
 
     /// The animation of the current changes in this part of the tree.
     var scopedAnimation: AnimationScope { .inherited }
@@ -204,7 +216,11 @@ class EvaluatingNode: Node {
     }
 }
 
-struct WeakNode: @unchecked Sendable { weak var node: EvaluatingNode? }
+struct WeakNode: Sendable {
+    private let link: NodeLink
+    @MainActor init(node: EvaluatingNode) { link = node.link }
+    @MainActor var node: EvaluatingNode? { link.node.map { unsafeDowncast($0, to: EvaluatingNode.self) } }
+}
 
 /// Whether the caller runs on the main actor. On Linux the main queue leaves the original main
 /// thread once an async `main` starts it, so `Thread.isMainThread` alone is not enough.

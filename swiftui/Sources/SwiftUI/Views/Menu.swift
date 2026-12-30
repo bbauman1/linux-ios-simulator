@@ -620,6 +620,6 @@ extension View {
     /// A phone's menus show no indicator either way.
     nonisolated public func menuIndicator(_ visibility: Visibility) -> some View { environment(\.menuIndicatorVisibility, visibility) }
     nonisolated public func menuStyle<S: MenuStyle>(_ style: S) -> some View {
-        environment(\.menuStyle, style is DefaultMenuStyle || style is ButtonMenuStyle ? nil : MenuStyleBox { AnyView(style.makeBody(configuration: $0)) })
+        changeEnvironment(\.menuStyle, by: style) { $0 = style is DefaultMenuStyle || style is ButtonMenuStyle ? nil : MenuStyleBox { AnyView(style.makeBody(configuration: $0)) } }
     }
 }
