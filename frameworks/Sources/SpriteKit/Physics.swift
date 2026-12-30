@@ -27,8 +27,27 @@ open class SKPhysicsContact: NSObject {
   enum Shape { case circle(CGPoint, CGFloat), polygon([CGPoint]), edge(CGPoint, CGPoint)
     var area: CGFloat { switch self { case .circle(_, let r): .pi * r * r; case .polygon(let p): SpriteKit.area(p); case .edge: 0 } }
   }
-  let shapes: [Shape]
-  weak var owner: SKNode?
+  private let original: [Shape]
+  private(set) var shapes: [Shape]
+  /// A body grows, shrinks and flips with its node, starting from the node's scale when it got the body.
+  private var start = CGPoint(x: 1, y: 1), factor = CGPoint(x: 1, y: 1)
+  weak var owner: SKNode? { didSet { if let owner { start = CGPoint(x: owner.xScale, y: owner.yScale) } } }
+  private func fit(_ node: SKNode) {
+    let now = CGPoint(x: start.x == 0 ? 1 : node.xScale / start.x, y: start.y == 0 ? 1 : node.yScale / start.y)
+    guard now != factor, now.x != 0, now.y != 0 else { return }
+    factor = now
+    func scaled(_ p: CGPoint) -> CGPoint { CGPoint(x: p.x * now.x, y: p.y * now.y) }
+    shapes = original.map { shape in
+      switch shape {
+      case .circle(let c, let r): .circle(scaled(c), r * max(abs(now.x), abs(now.y)))
+      case .edge(let a, let b): .edge(scaled(a), scaled(b))
+      case .polygon(let p): .polygon(now.x * now.y < 0 ? p.reversed().map(scaled) : p.map(scaled))
+      }
+    }
+    if live { for shape in made { b2DestroyShape(shape, true) }; fill() }
+  }
+  /// The turn of a node, without the half turn that a mirrored x looks like.
+  private func turn(_ t: CGAffineTransform) -> CGFloat { let side: CGFloat = (owner?.xScale ?? 1) < 0 ? -1 : 1; return atan2(t.b * side, t.a * side) }
   /// Set when the node has left the tree. Contacts that are still to be told then have a body without a node, as in SpriteKit.
   var detached = false
   open var node: SKNode? { detached ? nil : owner }
@@ -39,7 +58,7 @@ open class SKPhysicsContact: NSObject {
   fileprivate var live: Bool { world != nil && b2Body_IsValid(body) }
   fileprivate var joined: [SKPhysicsJoint] = []
 
-  init(_ shapes: [Shape]) { self.shapes = shapes; isDynamic = shapes.contains { $0.area > 0 } }
+  init(_ shapes: [Shape]) { original = shapes; self.shapes = shapes; isDynamic = shapes.contains { $0.area > 0 } }
   public convenience init(circleOfRadius r: CGFloat) { self.init([.circle(.zero, r)]) }
   public convenience init(circleOfRadius r: CGFloat, center: CGPoint) { self.init([.circle(center, r)]) }
   public convenience init(rectangleOf size: CGSize) { self.init(rectangleOf: size, center: .zero) }
@@ -143,12 +162,16 @@ open class SKPhysicsContact: NSObject {
 
   fileprivate func enter(_ world: SKPhysicsWorld, _ id: b2WorldId, at t: CGAffineTransform) {
     self.world = world
+    if let owner { fit(owner) }
     var def = b2DefaultBodyDef()
-    def.type = kind; def.position = vec(CGPoint(x: t.tx, y: t.ty)); def.rotation = b2MakeRot(Float(atan2(t.b, t.a)))
+    def.type = kind; def.position = vec(CGPoint(x: t.tx, y: t.ty)); def.rotation = b2MakeRot(Float(turn(t)))
     def.linearVelocity = vec(speedNow); def.angularVelocity = Float(turnNow)
     def.linearDamping = Float(linearDamping); def.angularDamping = Float(angularDamping); def.gravityScale = affectedByGravity ? 1 : 0
     def.fixedRotation = !allowsRotation; def.isBullet = usesPreciseCollisionDetection
     body = b2CreateBody(id, &def)
+    fill()
+  }
+  private func fill() {
     var shape = b2DefaultShapeDef()
     shape.density = Float(density); shape.material.friction = Float(friction); shape.material.restitution = Float(restitution)
     shape.enableContactEvents = true; shape.userData = Unmanaged.passUnretained(self).toOpaque()
@@ -178,11 +201,14 @@ open class SKPhysicsContact: NSObject {
     if b2Body_IsValid(body) { b2DestroyBody(body) }
     body = b2_nullBodyId; made = []; self.world = nil
   }
-  fileprivate func place(_ t: CGAffineTransform) { b2Body_SetTransform(body, vec(CGPoint(x: t.tx, y: t.ty)), b2MakeRot(Float(atan2(t.b, t.a)))) }
+  fileprivate func place(_ t: CGAffineTransform) {
+    if let owner { fit(owner) }
+    b2Body_SetTransform(body, vec(CGPoint(x: t.tx, y: t.ty)), b2MakeRot(Float(turn(t))))
+  }
   /// Gives the node its new place after a step.
   fileprivate func follow() {
     guard let node = owner else { return }
-    if pinned { b2Body_SetLinearVelocity(body, b2Vec2(x: 0, y: 0)); place(CGAffineTransform(translationX: 0, y: 0).concatenating(node.worldTransform.withRotation(angle))); speedNow = .zero; turnNow = CGFloat(b2Body_GetAngularVelocity(body)) }
+    if pinned { b2Body_SetLinearVelocity(body, b2Vec2(x: 0, y: 0)); let t = node.worldTransform; b2Body_SetTransform(body, vec(CGPoint(x: t.tx, y: t.ty)), b2Body_GetRotation(body)); speedNow = .zero; turnNow = CGFloat(b2Body_GetAngularVelocity(body)) }
     else { pull() }
     isResting = hypot(speedNow.dx, speedNow.dy) < 1 && abs(turnNow) < 0.01
     let outer = node.parent?.worldTransform ?? .identity

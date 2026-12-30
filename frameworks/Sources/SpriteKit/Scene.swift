@@ -114,12 +114,21 @@ open class SKScene: SKEffectNode {
       context.saveGState(); context.concatenate(item.transform); item.node.draw(context, alpha: item.alpha); context.restoreGState()
     }
   }
+  private static func seen(_ node: SKNode) -> Bool { !node.isHidden && node.alpha > 0.002 && (type(of: node) != SKNode.self || node.children.contains(where: seen)) }
   private static func group(_ item: Item, _ context: CGContext) {
+    let mask = (item.node as? SKCropNode)?.maskNode
+    guard item.node.children.contains(where: seen) else { return }
     context.saveGState()
+    // A layer as small as possible: whole-screen ones cost milliseconds each.
+    if let mask {
+      let area = mask.calculateAccumulatedFrame().applying(item.transform).integral.intersection(context.boundingBoxOfClipPath)
+      guard !area.isEmpty else { return context.restoreGState() }
+      context.clip(to: area)
+    }
     context.setAlpha(item.alpha); context.setBlendMode((item.node as? SKEffectNode)?.blendMode.cg ?? .normal)
     context.beginTransparencyLayer(auxiliaryInfo: nil)
     paint(item.node, context, item.transform, itself: false)
-    if let mask = (item.node as? SKCropNode)?.maskNode {
+    if let mask {
       context.setAlpha(1); context.setBlendMode(.destinationIn)
       context.beginTransparencyLayer(auxiliaryInfo: nil)
       paint(mask, context, item.transform)
@@ -327,11 +336,13 @@ open class SKView: UIView {
     }
     for (node, touches) in groups { body(node, touches) }
   }
+  /// A node that doesn't handle a touch passes it on to the view, which must not give it back.
+  private var delivering = false
+  private func once(_ body: () -> Void, else pass: () -> Void) { if delivering { pass() } else { delivering = true; body(); delivering = false } }
   open override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent?) {
-    for touch in touches { holders[ObjectIdentifier(touch)] = holder(touch) }
-    deliver(touches) { $0.touchesBegan($1, with: event) }
+    once { for touch in touches { holders[ObjectIdentifier(touch)] = holder(touch) }; deliver(touches) { $0.touchesBegan($1, with: event) } } else: { super.touchesBegan(touches, with: event) }
   }
-  open override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { deliver(touches) { $0.touchesMoved($1, with: event) } }
-  open override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { deliver(touches, ends: true) { $0.touchesEnded($1, with: event) } }
-  open override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { deliver(touches, ends: true) { $0.touchesCancelled($1, with: event) } }
+  open override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { once { deliver(touches) { $0.touchesMoved($1, with: event) } } else: { super.touchesMoved(touches, with: event) } }
+  open override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { once { deliver(touches, ends: true) { $0.touchesEnded($1, with: event) } } else: { super.touchesEnded(touches, with: event) } }
+  open override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { once { deliver(touches, ends: true) { $0.touchesCancelled($1, with: event) } } else: { super.touchesCancelled(touches, with: event) } }
 }

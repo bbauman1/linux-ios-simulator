@@ -51,8 +51,14 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     check(scene.atPoint(CGPoint(x: 5, y: 195)) === corner && scene.nodes(at: CGPoint(x: 50, y: 150)).isEmpty, "at a point")
     let picture = view.texture(from: corner); same(picture?.size(), CGSize(width: 10, height: 10), "picture of a node")
 
+    view.touchesMoved([], with: nil); scene.touchesMoved([], with: nil)  // goes up to the window, not round in circles
+
     // Impulses: a body of 150 points square weighs density × 1 m²
     let box = SKPhysicsBody(rectangleOf: CGSize(width: 150, height: 150)); near(box.mass, 1, 0.01, "mass")
+
+    // A body follows its node's scale: a ball twice as large rests higher
+    let big = SKNode(); big.position = CGPoint(x: 20, y: 60); big.physicsBody = SKPhysicsBody(circleOfRadius: 5); big.setScale(2); scene.addChild(big); wait(1)
+    near(big.position.y, 30, 1, "a scaled body")
 
     // A scene file
     guard let loaded = SKScene(fileNamed: "Small"), let ship = loaded.childNode(withName: "ship") as? SKSpriteNode else { check(false, "no scene file"); finish("SpriteKit") }
