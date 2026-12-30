@@ -16,6 +16,7 @@
   return self;
 }
 - (instancetype)initWithName:(NSString *)name { return [self initWithType:name]; }
+- (NSString *)description { return _name; }  // apps tell filters apart by it
 - (void)setDefaults { [_inputs removeAllObjects]; }
 - (id)valueForUndefinedKey:(NSString *)k { return _inputs[k]; }
 - (void)setValue:(id)v forUndefinedKey:(NSString *)k { [_inputs setValue:v forKey:k]; }
@@ -32,12 +33,20 @@
 @end
 
 /// Its filters change what is behind it, not itself.
-@interface CABackdropLayer : CALayer
-@property(nonatomic) CGFloat scale;
-@property(nonatomic, copy) NSString *groupName;
-@end
 @implementation CABackdropLayer { NSSet *_sources; }
 - (instancetype)init { if ((self = [super init])) _scale = 1; return self; }
+- (void)simOfferFilters {
+  CAFilter *blur = [CAFilter filterWithType:@"gaussianBlur"], *saturate = [CAFilter filterWithType:@"colorSaturate"];
+  [blur setValue:@30 forKey:@"inputRadius"]; [saturate setValue:@1.8 forKey:@"inputAmount"];
+  _simOwnFilters = NO;
+  [self simKeepFilters:@[ saturate, blur ]];
+}
+- (void)setFilters:(NSArray *)f {
+  static const SrMaterial none;
+  if (!_simOwnFilters) sr_layer_set(self.srLayer, SR_MATERIAL, (const double *)&none, sizeof none / sizeof(double));
+  _simOwnFilters = YES;
+  [super setFilters:f];
+}
 /// A sublayer that a filter takes as its input is never drawn itself.
 - (void)simHideSources {
   for (CALayer *l in self.sublayers) if (l.name && [_sources containsObject:l.name]) sr_layer_set_number(l.srLayer, SR_HIDDEN, 1);

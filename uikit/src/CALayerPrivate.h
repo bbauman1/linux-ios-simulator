@@ -5,6 +5,15 @@
 
 /// Goes up whenever a layer becomes dirty, to notice layout that causes more.
 extern NSUInteger SIMLayoutStamp;
+@interface CALayer (SIMFilters)
+- (void)simKeepFilters:(NSArray *)f;  // stores them without drawing them
+@end
+@interface CABackdropLayer : CALayer
+@property(nonatomic) CGFloat scale;
+@property(nonatomic, copy) NSString *groupName;
+@property(nonatomic, readonly) BOOL simOwnFilters;  // set by the app, which ends the system's material
+- (void)simOfferFilters;                            // those of a blur effect, for apps that pick some of them
+@end
 /// Running animations that will end by themselves.
 extern NSInteger SIMFiniteAnimations;
 
@@ -60,6 +69,3 @@ typedef NS_ENUM(int, SIMTransitionKind) {
 /// Goes from a picture of the layer before `changes` to one after it.
 extern void SIMTransitionLayer(CALayer *_Nonnull layer, SIMTransitionKind kind, SIMAnimationState *_Nonnull state, void (^_Nonnull changes)(void));
 extern void SIMRunTransition(CALayer *_Nonnull layer, CATransition *_Nonnull t);
-@interface CALayer (SIMFilterPath)
-- (nullable id)simFilterAt:(NSString *_Nonnull)path input:(NSString *_Nullable __autoreleasing *_Nullable)input;
-@end

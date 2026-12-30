@@ -610,6 +610,7 @@ extern UIEdgeInsets SIMScreenSafeArea(void);
 extern BOOL SIMHeldSideways(void);
 extern void SIMTurnIfNeeded(void);
 extern BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m);
+extern CGFloat SIMStatusBarHeight(void);  // as apps are told; a little less than the safe area under a Dynamic Island
 extern BOOL SIMIsPad(void);
 extern UIInterfaceOrientation SIMOrientation(void);
 extern UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical);
