@@ -175,13 +175,18 @@ private func area(_ word: String) -> Kind? {
 
 /// https://openmaptiles.org/schema
 private enum OpenMapTiles: Schema {
+  /// Their parks are everything that is protected, with the words of whoever protects it. Historic districts and the like are protected, but full of streets.
+  private static func isGreen(_ type: String) -> Bool {
+    let type = type.lowercased()
+    return !type.contains("marine") && !type.contains("historic") && ["park", "nature", "natural", "reserve", "forest", "wild", "conservation", "watershed", "recreation", "game", "preserve", "garden", "monument", "open_space"].contains { type.contains($0) }
+  }
   static func feature(_ layer: String, _ f: VectorLayer.Item, zoom: Int) -> Feature? {
     let type = f["class"] ?? "", name = f["name:en"] ?? f["name:latin"] ?? f["name"]
     switch layer {
     case "water": return f.isArea && f["brunnel"] != "tunnel" ? make(.water) : nil
     case "waterway": return f.isLine && f["brunnel"] != "tunnel" ? make(.river, rank: type == "river" ? 0 : type == "canal" ? 1 : 2, name: name) : nil
     case "landcover", "landuse": return f.isArea ? make(area(f["subclass"] ?? "") ?? area(type)) : nil
-    case "park": return f.isArea ? make(.park) : nil
+    case "park": return f.isArea && isGreen(type) ? make(.park) : nil
     case "building": return f.isArea ? make(.building, height: f.number("render_height")) : nil
     case "aeroway": return f.isArea ? make(["aerodrome", "apron", "heliport"].contains(type) ? .airport : nil) : make(type == "runway" ? .runway : type == "taxiway" ? .taxiway : nil)
     case "boundary":
@@ -211,7 +216,10 @@ private enum OpenMapTiles: Schema {
       case "hamlet", "suburb", "quarter", "neighbourhood", "island": return make(.suburb, rank: rank, name: name)
       default: return nil
       }
-    case "poi": return make(.place, rank: f.number("rank"), name: name, extra: Category.name(f["subclass"] ?? "") ?? Category.name(type) ?? "")
+    case "poi":
+      let kind = f["subclass"] ?? ""
+      // Statues and murals look like galleries, and stops of buses are everywhere. The drawing keeps those for the closest look.
+      return kind == "artwork" ? nil : make(.place, rank: kind == "bus_stop" ? 240 : f.number("rank"), name: name, extra: Category.name(f["subclass"] ?? "") ?? Category.name(type) ?? "")
     default: return nil
     }
   }

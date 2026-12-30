@@ -4,24 +4,28 @@ import UIKit
 /// Moves the map from one place to another, or lets it run out after a finger let go.
 @MainActor final class Flight: NSObject {
   let end: Projection
-  private let start: Projection, move: (Projection, Bool) -> Void, seconds: Double, rise: Double, began = CACurrentMediaTime()
+  private let start: Projection, move: (Projection, Bool) -> Void, seconds: Double, rise: Double, coasts: Bool, began = CACurrentMediaTime()
   private var timer: Timer?
-  init(from start: Projection, to end: Projection, seconds: Double? = nil, _ move: @escaping (Projection, Bool) -> Void) {
+  init(from start: Projection, to end: Projection, coasting speed: Double? = nil, _ move: @escaping (Projection, Bool) -> Void) {
     self.start = start; self.end = end; self.move = move
     // Over long ways the map goes up and comes down again.
     let way = hypot(end.center.x - start.center.x, end.center.y - start.center.y) / max(start.scale, end.scale) / max(Double(end.size.width), 1)
-    rise = way > 2 ? log2(way) * 0.8 : 0
-    self.seconds = seconds ?? min(0.35 + 0.12 * log2(1 + way) + 0.05 * abs(log2(start.scale / end.scale)), 1.6)
+    // It slows down evenly, until it hardly moves.
+    coasts = speed != nil
+    rise = way > 2 && !coasts ? log2(way) * 0.8 : 0
+    self.seconds = speed.map { max(log($0 / 8) / Self.drag, 0.1) } ?? min(0.35 + 0.12 * log2(1 + way) + 0.05 * abs(log2(start.scale / end.scale)), 1.6)
     super.init()
     let timer = Timer(timeInterval: 1 / 60, repeats: true) { [weak self] _ in MainActor.assumeIsolated { self?.step() } }
     RunLoop.main.add(timer, forMode: .common)
     self.timer = timer
   }
+  /// How fast a coasting map slows down, for each second, as measured in Apple's simulator. It goes 1 / drag of its speed.
+  nonisolated static let drag = 5.0
   func stop() { timer?.invalidate(); timer = nil }
   private func step() {
     let t = min((CACurrentMediaTime() - began) / seconds, 1)
     guard t < 1 else { stop(); return move(end, true) }
-    let e = t * t * (3 - 2 * t)
+    let e = coasts ? (1 - exp(-t * seconds * Self.drag)) / (1 - exp(-seconds * Self.drag)) : t * t * (3 - 2 * t)
     var p = end
     // While the scale changes, the middle moves with it, so that it goes at an even speed over the screen.
     let k = start.scale / end.scale, share = rise > 0 || abs(log2(k)) < 0.01 ? e : (1 - pow(1 / k, e)) / (1 - 1 / k)
@@ -92,9 +96,9 @@ import UIKit
       map.keepMoving(to: map.projection.dragged(from: last, to: p)); last = p
     } ended: {
       let v = pan.velocity(in: map), speed = hypot(v.x, v.y)
-      guard speed > 120, pan.state == .ended else { return map.endMoving() }
-      let way = min(speed, 3000) * 0.22 / speed, middle = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
-      map.glide(to: map.projection.dragged(from: middle, to: CGPoint(x: middle.x + v.x * way, y: middle.y + v.y * way)))
+      guard speed > 40, pan.state == .ended else { return map.endMoving() }
+      let way = min(speed, 6000) / Flight.drag / speed, middle = CGPoint(x: map.bounds.midX, y: map.bounds.midY)
+      map.glide(to: map.projection.dragged(from: middle, to: CGPoint(x: middle.x + v.x * way, y: middle.y + v.y * way)), coasting: min(speed, 6000))
     }
   }
   private var center = CGPoint.zero

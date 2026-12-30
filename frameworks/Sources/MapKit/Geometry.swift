@@ -2,6 +2,18 @@
 import CoreGraphics
 @_exported import Foundation
 
+/// The earth is a little flat (WGS 84), so a degree or a map point is a different way to the north than to the east.
+enum Earth {
+  static let radius = 6_378_137.0, flatness = 0.00669437999014
+  private static func bend(_ latitude: Double) -> Double { let s = sin(latitude * .pi / 180); return 1 - flatness * s * s }
+  /// Of the circle of latitude.
+  static func acrossRadius(_ latitude: Double) -> Double { radius / bend(latitude).squareRoot() * cos(latitude * .pi / 180) }
+  /// Of the bend from north to south.
+  static func alongRadius(_ latitude: Double) -> Double { radius * (1 - flatness) / pow(bend(latitude), 1.5) }
+  /// Meters for a map point from north to south, by which cameras measure how far away they are.
+  static func metersAlong(_ latitude: Double) -> Double { 2 * .pi * alongRadius(latitude) * cos(latitude * .pi / 180) / MKMapSize.world.width }
+}
+
 // Places on a map. Map points are the Mercator projection that Apple documents: the world is 2^28 points wide.
 
 public struct MKCoordinateSpan: Sendable {
@@ -16,9 +28,9 @@ public struct MKCoordinateRegion: Sendable {
   public init() { center = .init(); span = .init() }
   public init(center: CLLocationCoordinate2D, span: MKCoordinateSpan) { self.center = center; self.span = span }
   public init(center: CLLocationCoordinate2D, latitudinalMeters: CLLocationDistance, longitudinalMeters: CLLocationDistance) {
-    let degree = 111_194.9266  // meters
-    self.init(center: center, span: .init(latitudeDelta: latitudinalMeters / degree,
-                                          longitudeDelta: longitudinalMeters / (degree * max(0.01, cos(center.latitude * .pi / 180)))))
+    let turn = 180 / Double.pi
+    self.init(center: center, span: .init(latitudeDelta: latitudinalMeters / Earth.alongRadius(center.latitude) * turn,
+                                          longitudeDelta: longitudinalMeters / max(Earth.acrossRadius(center.latitude), 60_000) * turn))
   }
   public init(_ rect: MKMapRect) {
     let top = MKMapPoint(x: rect.minX, y: rect.minY).coordinate, bottom = MKMapPoint(x: rect.maxX, y: rect.maxY).coordinate
@@ -58,7 +70,7 @@ public struct MKMapPoint: Hashable, Sendable {
   }
 }
 public func MKMapPointForCoordinate(_ coordinate: CLLocationCoordinate2D) -> MKMapPoint { .init(coordinate) }
-public func MKMetersPerMapPointAtLatitude(_ latitude: CLLocationDegrees) -> CLLocationDistance { 40_075_016.68 * cos(latitude * .pi / 180) / MKMapSize.world.width }
+public func MKMetersPerMapPointAtLatitude(_ latitude: CLLocationDegrees) -> CLLocationDistance { 2 * .pi * Earth.acrossRadius(latitude) / MKMapSize.world.width }
 public func MKMapPointsPerMeterAtLatitude(_ latitude: CLLocationDegrees) -> Double { 1 / MKMetersPerMapPointAtLatitude(latitude) }
 
 public struct MKMapSize: Hashable, Sendable {
@@ -102,12 +114,12 @@ public struct MKMapRect: Hashable, Sendable {
   public func contains(_ rect: MKMapRect) -> Bool { !rect.isNull && union(rect) == self }
 
   /// Around these places, with some room, and never closer than a few streets.
-  @_spi(SwiftUI) public static func around(_ places: [CLLocationCoordinate2D]) -> MKMapRect {
+  @_spi(SwiftUI) public static func around(_ places: [CLLocationCoordinate2D], room share: Double = 0.25) -> MKMapRect {
     let points = places.map(MKMapPoint.init)
     guard let first = points.first else { return .null }
     let rect = points.reduce(MKMapRect(origin: first, size: .init())) { $0.union(.init(origin: $1, size: .init())) }
     let extent = max(rect.width, rect.height), least = (places.count > 1 ? 600 : 2000) * MKMapPointsPerMeterAtLatitude(first.coordinate.latitude)
-    let room = max(extent * 0.25, (least - extent) / 2)
+    let room = max(extent * share, (least - extent) / 2)
     return rect.insetBy(dx: -room, dy: -room)
   }
 }
@@ -123,14 +135,16 @@ public struct MKMapRect: Hashable, Sendable {
   public var eye: Double
   private var turn = SIMD2(1.0, 0.0), lean = SIMD2(1.0, 0.0)  // cosine and sine
   /// The distance of a camera, for a height of 1. Apple's camera sees 30 degrees from top to bottom.
-  public static let distance = 1.866
+  public static let distance = 0.5 / tan(.pi / 12)
+  /// The map goes no smaller than a world that just fits between the camera and the ground, but always fills the view from side to side.
+  static func most(_ size: CGSize) -> Double { MKMapSize.world.width / max(size.height * distance, size.width, 1) }
 
   /// Shows all of `wanted`, in the middle.
   public init(_ wanted: MKMapRect, in size: CGSize, heading: Double = 0, pitch: Double = 0) {
     var scale = 1.0
     if size.width > 0, size.height > 0, !wanted.isNull {
       scale = max(max(wanted.width, 1) / size.width, max(wanted.height, 1) / size.height)
-      scale = min(scale, MKMapSize.world.width / max(size.width, size.height) * 1.5)
+      scale = min(scale, Self.most(size))
     }
     self.init(center: wanted.isNull ? MKMapPoint(x: MKMapSize.world.width / 2, y: MKMapSize.world.height / 2) : .init(x: wanted.midX, y: wanted.midY), scale: scale, size: size, heading: heading, pitch: pitch)
   }
@@ -141,14 +155,14 @@ public struct MKMapRect: Hashable, Sendable {
   }
   /// Seen from a camera, `meters` away.
   public init(lookingAt place: CLLocationCoordinate2D, from meters: Double, in size: CGSize, heading: Double = 0, pitch: Double = 0) {
-    self.init(center: .init(place), scale: meters / Self.distance / max(size.height, 1) / MKMetersPerMapPointAtLatitude(min(max(place.latitude, -85), 85)), size: size, heading: heading, pitch: pitch)
+    self.init(center: .init(place), scale: meters / Self.distance / max(size.height, 1) / Earth.metersAlong(min(max(place.latitude, -85), 85)), size: size, heading: heading, pitch: pitch)
   }
   public mutating func set(heading: Double, pitch: Double) {
     self.heading = heading - (heading / 360).rounded(.down) * 360; self.pitch = min(max(pitch, 0), 70)
     turn = SIMD2(cos(self.heading * .pi / 180), sin(self.heading * .pi / 180)); lean = SIMD2(cos(self.pitch * .pi / 180), sin(self.pitch * .pi / 180))
     if self.heading == 0 { turn = SIMD2(1, 0) }
   }
-  public var meters: Double { scale * size.height * Self.distance * MKMetersPerMapPointAtLatitude(center.coordinate.latitude) }
+  public var meters: Double { scale * size.height * Self.distance * Earth.metersAlong(center.coordinate.latitude) }
   /// As the levels of map servers count, whose world at level 0 is 512 points wide.
   public var zoom: Double { log2(MKMapSize.world.width / scale / 512) }
   /// What shows, around the middle of the view.
@@ -229,7 +243,7 @@ public struct MKMapRect: Hashable, Sendable {
   public func zoomed(by factor: Double, turnedBy degrees: Double = 0, at p: CGPoint) -> Projection {
     let fixed = mapPoint(p)
     var new = self
-    new.scale = min(max(scale / factor, 0.15), MKMapSize.world.width / max(size.width, size.height, 1) * 1.5)
+    new.scale = min(max(scale / factor, 0.15), Self.most(size))
     if degrees != 0 { new.set(heading: heading + degrees, pitch: pitch) }
     return new.holding(fixed, at: p)
   }
