@@ -34,4 +34,25 @@ import Testing
         try module("Kit", "public struct Kit { public var a = 1, b = 2 }\n")
         #expect(try app() == "16")
     }
+
+    /// UIKit brings Metal along on Apple, so an app that uses it doesn't have to import it.
+    @Test func bringsMetalAlong() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent("metal-\(UUID().uuidString)").path
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.createDirectory(atPath: folder + "/sdk", withIntermediateDirectories: true)
+        for (name, source) in [("Metal", "public func MTLAnswer() -> Int { 42 }\n"), ("_Metal_UIKit", "public struct CAMetalLayer { public init() {} }\n")] {
+            try Files.writeIfChanged(source, to: "\(folder)/\(name).swift")
+            let result = try runProcess(["swiftc", "-parse-as-library", "-emit-library", "-emit-module", "-module-name", name, "-module-link-name", name, "\(folder)/\(name).swift",
+                                         "-emit-module-path", "\(folder)/sdk/\(name).swiftmodule", "-o", "\(folder)/sdk/lib\(name).so"])
+            #expect(result.status == 0, "\(result.errors)")
+        }
+        try Files.writeIfChanged(#"{ "moduleSearchPaths": ["sdk"], "librarySearchPaths": ["sdk"] }"#, to: folder + "/toolchain.json")
+        try Files.writeIfChanged("// swift-tools-version: 5.9\nimport PackageDescription\nlet package = Package(name: \"App\", targets: [.executableTarget(name: \"App\")])\n",
+                                 to: folder + "/App/Package.swift")
+        try Files.writeIfChanged("print(MTLAnswer(), CAMetalLayer())\n", to: folder + "/App/Sources/App/main.swift")
+        let built = try runProcess([Bundle.main.bundlePath + "/simbuild", "build", folder + "/App", "-o", folder + "/out", "--toolchain", folder + "/toolchain.json"])
+        #expect(built.status == 0, "\(built.output)\(built.errors)")
+        let result = try runProcess(["env", "LD_LIBRARY_PATH=\(folder)/sdk", folder + "/out/Products/Debug-iphonesimulator/App"])
+        #expect(result.output.hasPrefix("42 "))
+    }
 }
