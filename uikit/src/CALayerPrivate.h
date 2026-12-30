@@ -60,6 +60,7 @@ extern void SIMWhenFreshAnimationsStart(void (^clock)(double later));
 - (void)simSet:(SrLayerProperty)p color:(CGColorRef _Nullable)c;
 - (double)simNumber:(SrLayerProperty)p;
 - (void)simLayoutTree;
+@property(nonatomic, readonly) BOOL simIsLayingOut;  // in its own `layoutSublayers`
 - (void)simDisplayTree;
 @end
 

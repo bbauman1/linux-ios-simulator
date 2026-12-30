@@ -2844,6 +2844,48 @@ static void TestTimedPaths(void) {
   CHECK(fabs(m.m41 - 100) < 0.01 && fabs(m.m42 - 25) < 0.1, "values %g %g", m.m41, m.m42);
   w.hidden = YES;
 }
+static UILabel *LabelIn(UIView *v) { if ([v isKindOfClass:[UILabel class]]) return (UILabel *)v; for (UIView *s in v.subviews) { UILabel *l = LabelIn(s); if (l) return l; } return nil; }
+static void TestBackTitles(void) {
+  if (SIMSystemVersion() >= 27) return;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  NSString *names[4][3] = { { @"Shop", @"Cart", @"Shop" }, { @"Charts Demonstration", @"Line Chart 1", @"Back" }, { @"Shop", @"A title that takes all of the room there is in the bar", @"" }, { @"Everything here", @"A title with some more words in it", @"Back" } };
+  for (int i = 0; i < 4; i++) {
+    UIViewController *a = [UIViewController new], *b = [UIViewController new];
+    a.title = names[i][0]; b.title = names[i][1];
+    UINavigationController *n = [UINavigationController new];
+    n.viewControllers = @[ a, b ];
+    w.rootViewController = n; w.hidden = NO; [w layoutIfNeeded];
+    NSString *shown = nil;
+    NSMutableArray<UIView *> *all = [NSMutableArray arrayWithObject:n.navigationBar];
+    for (NSUInteger k = 0; k < all.count; k++) { [all addObjectsFromArray:all[k].subviews]; if ([all[k].accessibilityLabel isEqual:names[i][0]]) shown = LabelIn(all[k]).text; }
+    CHECK([shown isEqual:names[i][2]], "before %s the back button reads %s", names[i][1].UTF8String, shown.UTF8String);
+  }
+  w.hidden = YES;
+}
+@interface RefillingView : UIView
+@property(nonatomic) int passes, asks;
+@end
+@implementation RefillingView
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  _passes++;
+  for (UIView *v in self.subviews) [v removeFromSuperview];
+  [self addSubview:[[UIView alloc] initWithFrame:self.bounds]];
+  if (_asks > 0) { _asks--; [self setNeedsLayout]; }
+}
+@end
+static void TestRefilling(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  w.hidden = NO;
+  RefillingView *v = [[RefillingView alloc] initWithFrame:w.bounds];
+  [w addSubview:v]; [w layoutIfNeeded]; [w layoutIfNeeded];
+  CHECK(v.passes == 1 && v.subviews.count == 1, "new subviews in a layout don't start the next one: %d", v.passes);
+  [v addSubview:[UIView new]]; [w layoutIfNeeded];
+  CHECK(v.passes == 2, "outside of it they do: %d", v.passes);
+  v.asks = 2; [v setNeedsLayout]; [w layoutIfNeeded];
+  CHECK(v.passes == 5, "and so does asking for it: %d", v.passes);
+  w.hidden = YES;
+}
 static void TestLongSubtitles(void) {
   UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
   c.textLabel.text = @"Title";
@@ -2860,6 +2902,8 @@ static void TestLongSubtitles(void) {
 }
 static void TestLinks(void) {
   TestLongSubtitles();
+    TestRefilling();
+    TestBackTitles();
   TestTimedPaths();
   UIScene *s = UIApplication.sharedApplication.connectedScenes.anyObject;
   id was = s.delegate;

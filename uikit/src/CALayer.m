@@ -649,6 +649,7 @@ static SEL GraphicsAccessor(Class c, NSString *k, BOOL sets) {
 NSUInteger SIMLayoutStamp;
 - (void)setNeedsLayout { if (!_needsLayout) SIMLayoutStamp++; _needsLayout = YES; }
 - (BOOL)needsLayout { return _needsLayout; }
+- (BOOL)simIsLayingOut { return _isLayingOut; }
 - (void)layoutSublayers {
   id<CALayerDelegate> d = self.delegate;
   if ([d respondsToSelector:@selector(layoutSublayersOfLayer:)]) [d layoutSublayersOfLayer:self];
