@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 451,
-   "branch": "symbols/effects",
-   "sha": "8a8ea3832c9cd062640eed07c8a8f594a2e22f09",
-   "title": "Symbol effects move the parts of an icon, timed like iOS",
-   "since": 1798647457.324744
-  },
-  {
    "pr": 435,
    "branch": "metal/measured",
    "sha": "cbbaf6e7ca3864475444071e8aecdf9400091a53",
@@ -15,46 +8,11 @@
    "since": 1798647590.9887338
   },
   {
-   "pr": 452,
-   "branch": "glass/speed",
-   "sha": "f28d8ce757485cbc814622a52c2379c581fc361d",
-   "title": "Glass closer to Apple's, search bars and iPad sidebars in the iOS 27 look, and a fast blur for more masks",
-   "since": 1798647713.4065673
-  },
-  {
    "pr": 453,
    "branch": "rendering/engine",
    "sha": "601d92bc72267066c18f19766732412193e1c3a5",
    "title": "Go on drawing animations while an app is busy",
    "since": 1798647780.580345
-  },
-  {
-   "pr": 454,
-   "branch": "telegram/appearance",
-   "sha": "954c86f1d0275a60f1e0b0fe6cf7b664840c269c",
-   "title": "Say once that a page appears, keep animations of moved layers, and place snapshots by content mode",
-   "since": 1798647915.970366
-  },
-  {
-   "pr": 456,
-   "branch": "compiler/interop",
-   "sha": "6b23e996706864c7e6844e64eb8c30374acfef24",
-   "title": "Build main with our own compiler again: number casts, exception names and color spaces",
-   "since": 1798648207.5506907
-  },
-  {
-   "pr": 457,
-   "branch": "swiftui/merge",
-   "sha": "d2a75fc4a9198c358ec062dd1afe1bf23f653c8f",
-   "title": "Bars, list rows and masks that open source apps showed wrong",
-   "since": 1798648908.3978531
-  },
-  {
-   "pr": 458,
-   "branch": "uikit-bridge/compiler-release",
-   "sha": "3e05b9394066237e8e14a551100e50951af6d6aa",
-   "title": "Publish the Objective-C compiler, and say plainly whether that worked",
-   "since": 1798649116.3263962
   },
   {
    "pr": 459,
@@ -137,20 +95,6 @@
  "refused": {
   "434": "setup or the test apps fail on your branch together with main at 07a7e7e. If main alone fails too, tell the thread that owns the part. The end of the output:\nBuilt frameworks in 111 s\nBuilt simbuild in 116 s\nBuilt swiftui in 63 s\nCould not build uikit. The end of /home/claude/verify/.sim/merge/.sim/logs/uikit.log:\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:1: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      | ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:172:39: error: duplicate declaration of method 'lightTextColor'\n  172 | COLOR(darkTextColor, 0, 0, 0, 1)      COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                       ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:169:42: note: previous declaration is here\n  169 | COLOR(darkTextColor, 0, 0, 0, 1)         COLOR(lightTextColor, 255, 255, 255, 0.6)\n      |                                          ^\n/home/claude/verify/.sim/merge/uikit/src/UIColor.m:166:33: note: expanded from macro 'COLOR'\n  166 | #define COLOR(name, r, g, b, a) + (UIColor *)name { \\\n      |                                 ^\n2 errors generated.\n[134/136] Building C object uikit/CMakeFiles/UIKit.dir/home/claude/verify/.sim/merge/viewer/link/simlink.c.o\nninja: build stopped: subcommand failed."
  },
- "test": {
-  "by": "b7a1c5fd",
-  "prs": [
-   451,
-   435,
-   452,
-   453,
-   454,
-   456,
-   457,
-   458
-  ],
-  "since": 1798650198.9309094,
-  "beat": 1798651038.2465878
- },
+ "test": null,
  "limit": null
 }
