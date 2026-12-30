@@ -64,7 +64,9 @@
    "branch": "sound/small-stacks",
    "sha": "e042fd843810bd51d7638fd099a451758f848e9c",
    "title": "Threads with small stacks start again, and web pages in apps are heard",
-   "since": 1798658304.8134394
+   "since": 1798658304.8134394,
+   "ok": "e042fd843810bd51d7638fd099a451758f848e9c",
+   "on": "df01bd883753fd230b960462754c38df71db5fbf"
   }
  ],
  "refused": {
@@ -79,11 +81,10 @@
    491,
    492,
    493,
-   494,
-   495
+   494
   ],
   "since": 1798658254.1313264,
-  "beat": 1798658757.992382
+  "beat": 1798658775.9761577
  },
  "limit": 8,
  "runs": [
@@ -110,18 +111,6 @@
    ],
    "since": 1798658273.9096882,
    "beat": 1798658731.4229693
-  },
-  {
-   "by": "eb70207b",
-   "kind": "check",
-   "prs": [
-    495
-   ],
-   "shas": [
-    "e042fd843810bd51d7638fd099a451758f848e9c"
-   ],
-   "since": 1798658309.707754,
-   "beat": 1798658751.5152605
   },
   {
    "by": "47bd7bd3",
