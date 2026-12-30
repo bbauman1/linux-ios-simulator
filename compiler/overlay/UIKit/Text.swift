@@ -14,3 +14,10 @@ extension UIContentSizeCategory: Comparable {
     public static func < (a: Self, b: Self) -> Bool { (order.firstIndex(of: a) ?? -1) < (order.firstIndex(of: b) ?? -1) }
     public var isAccessibilityCategory: Bool { self >= .accessibilityMedium }
 }
+
+// Attributed strings from HTML, RTF and plain text, and back
+extension NSAttributedString {
+    public typealias DocumentType = NSAttributedStringDocumentType
+    public typealias DocumentAttributeKey = NSAttributedStringDocumentAttributeKey
+    public typealias DocumentReadingOptionKey = NSAttributedStringDocumentReadingOptionKey
+}

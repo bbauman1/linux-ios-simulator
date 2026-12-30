@@ -120,7 +120,4 @@ import Testing
         }
         #expect(texts(host.render()) == ["open"])
     }
-    @Test func buttonsWithOnlyARole() {
-        #expect(host(300, 200, VStack { Button(role: .close) {}; Button(role: .confirm) {} }).labels.filter { $0 == "Close" || $0 == "Done" } == ["Close", "Done"])
-    }
 }

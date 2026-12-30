@@ -101,6 +101,12 @@ text, k = re.subn(r"^@interface NSAttributedString \(SIMEnumeration\)$.*?^@end$"
 assert k == 1
 path.write_text(text)
 
+# Our compiler doesn't find a type that one C module puts inside a class of another. UIKit/Text.swift gives these their places.
+path = inc / "UIKit/NSAttributedStringDocuments.h"
+text, k = re.subn(r" NS_SWIFT_NAME\(NSAttributedString\.\w+\)", "", path.read_text())
+assert k == 3
+path.write_text(text)
+
 values = dict(line.split() for line in VALUES.strip().splitlines())
 hidden = set(values) | set(HIDDEN)
 left = set(hidden)

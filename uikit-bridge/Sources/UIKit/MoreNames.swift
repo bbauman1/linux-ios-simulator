@@ -160,7 +160,10 @@ extension UIStoryboard {
         return instantiateViewController(withIdentifier: identifier) { creator($0) } as! Page
     }
 }
+// Apple's module lets apps count with these, as in `.required - 1`
 extension UILayoutPriority {
-    public static func + (a: UILayoutPriority, b: Float) -> UILayoutPriority { UILayoutPriority(rawValue: a.rawValue + b) }
-    public static func - (a: UILayoutPriority, b: Float) -> UILayoutPriority { UILayoutPriority(rawValue: a.rawValue - b) }
+  nonisolated public static func + (a: Self, b: Float) -> Self { Self(rawValue: a.rawValue + b) }
+  nonisolated public static func - (a: Self, b: Float) -> Self { Self(rawValue: a.rawValue - b) }
+  nonisolated public static func += (a: inout Self, b: Float) { a = a + b }
+  nonisolated public static func -= (a: inout Self, b: Float) { a = a - b }
 }

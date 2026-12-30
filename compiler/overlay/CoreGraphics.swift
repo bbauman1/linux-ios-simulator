@@ -38,6 +38,13 @@ private func with<T>(_ t: CGAffineTransform, _ body: (UnsafePointer<CGAffineTran
   return withUnsafePointer(to: t) { body($0) }
 }
 
+public enum CGImageByteOrderInfo: UInt32, Sendable {
+  case orderMask = 0x7000, orderDefault = 0, order16Little = 0x1000, order32Little = 0x2000, order16Big = 0x3000, order32Big = 0x4000
+}
+extension CGBitmapInfo {
+  public init(alpha: CGImageAlphaInfo, byteOrder: CGImageByteOrderInfo = .orderDefault) { self.init(rawValue: alpha.rawValue | byteOrder.rawValue) }
+}
+
 // MARK: Colours
 
 extension CGColor: _CGColorMaking {}
@@ -64,6 +71,7 @@ extension CGColorSpace {
   public static var sRGB: String { kCGColorSpaceSRGB }
   public static var extendedSRGB: String { kCGColorSpaceExtendedSRGB }
   public static var extendedLinearSRGB: String { kCGColorSpaceExtendedLinearSRGB }
+  public static var linearSRGB: String { kCGColorSpaceLinearSRGB }
   public static var displayP3: String { kCGColorSpaceDisplayP3 }
   public static var genericGrayGamma2_2: String { kCGColorSpaceGenericGrayGamma2_2 }
   public var numberOfComponents: Int { CGColorSpaceGetNumberOfComponents(self) }

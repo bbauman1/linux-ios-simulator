@@ -36,6 +36,7 @@ CG_EXTERN NSString *const kCGColorSpaceSRGB;
 CG_EXTERN NSString *const kCGColorSpaceExtendedSRGB;
 CG_EXTERN NSString *const kCGColorSpaceDisplayP3;
 CG_EXTERN NSString *const kCGColorSpaceExtendedLinearSRGB;
+CG_EXTERN NSString *const kCGColorSpaceLinearSRGB;
 /// The same space: nothing here is brighter than white.
 CG_EXTERN CGColorSpaceRef _Nullable CGColorSpaceCreateExtended(CGColorSpaceRef _Nullable s);
 CG_EXTERN bool CGColorSpaceUsesITUR_2100TF(CGColorSpaceRef _Nullable s);
