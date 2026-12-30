@@ -455,7 +455,8 @@ private:
                             outer_.paint.isSrcOver() && outer_.paint.isSrcOver() && !outer_.flags;
         // And for a blur that changes from place to place.
         const bool varies = is_variable_blur(outer_.paint.getImageFilter()) && flat.isScaleTranslate() && flat.getScaleX() > 0 && flat.getScaleY() > 0 && outer_.paint.isSrcOver() && !outer_.flags;
-        const bool known = (alone_ || soft || shader || varies) && contents_area(matrix, *contents_.all, &area, &needed, &most);
+        // Not for a layer that begins with the pixels behind it.
+        const bool known = !(outer_.flags & SkCanvas::kInitWithPrevious_SaveLayerFlag) && (alone_ || soft || shader || varies) && contents_area(matrix, *contents_.all, &area, &needed, &most);
         if (known) {
             if (area.isEmpty() && !shader) return;
             const SkPoint from = {flat.getTranslateX(), flat.getTranslateY()};

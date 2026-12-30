@@ -2,6 +2,8 @@
 #include "layer.h"
 #include "frame.h"
 
+#include "include/effects/SkBlenders.h"
+#include "include/core/SkBlender.h"
 #include "include/core/SkBlurTypes.h"
 #include "include/core/SkMaskFilter.h"
 #include "include/effects/SkImageFilters.h"
@@ -432,6 +434,17 @@ struct Renderer {
         }
         return false;
     }
+    static bool has_backdrop(const Presentation &p) {
+        return p.get(SR_MATERIAL) != defaults()[SR_MATERIAL].value || p.num(SR_BACKDROP_BLUR_RADIUS) > 0 || p.num(SR_BACKDROP_SATURATION) != 1 ||
+               p.get(SR_BACKDROP_COLOR_MATRIX) != defaults()[SR_BACKDROP_COLOR_MATRIX].value;
+    }
+    bool holds_backdrop(const SrLayer *l) const {
+        for (auto &c : l->children) {
+            Presentation q(c.get(), time);
+            if (!q.num(SR_HIDDEN) && q.num(SR_OPACITY) > 0 && (has_backdrop(q) || holds_backdrop(c.get()))) return true;
+        }
+        return false;
+    }
     void draw_glass_groups(const SrLayer *l, const std::vector<Glass> &groups) {
         for (size_t i = 0; i < groups.size(); i++) {
             // The shapes count in the pixels of the frame. `canvas` can hold just a part of it, and its matrix says which.
@@ -581,6 +594,9 @@ struct Renderer {
         bool early = group && !l->mask && blur <= 0 && !matrix && blend == SR_BLEND_NORMAL;
         // With glass further inside, everything fades by itself.
         if (early && holds_glass(l)) group = early = false;
+        // With a backdrop further inside, the group begins as a copy of what is behind it. Then the two are mixed.
+        const bool see = early && holds_backdrop(l);
+        if (see) early = false;
         const float around = fade;
         fade = group ? 1 : opacity;
         if (early) draw_backdrop(l, p, opacity);
@@ -588,6 +604,7 @@ struct Renderer {
             SkPaint paint;
             paint.setAlphaf(opacity);
             set_blend(paint, blend);
+            if (see) paint.setAlphaf(1), paint.setBlender(SkBlenders::Arithmetic(0, opacity, 1 - opacity, 0, false));
             sk_sp<SkImageFilter> f;
             if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
             if (blur > 0) f = l->blur_mask ? variable_blur((float)blur, l->blur_mask->image, p.bounds(), false, f) : soft_blur((float)blur, turns(), f);
@@ -595,7 +612,7 @@ struct Renderer {
             SkRect b = extent(l, p);
             // Skia takes a blender of its own kind to change everything it can reach.
             if (!paint.asBlendMode()) canvas->clipRect(b);
-            canvas->saveLayer(&b, &paint);
+            canvas->saveLayer(SkCanvas::SaveLayerRec(&b, &paint, see ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
             opacity = 1;
         }
         if (!early) draw_backdrop(l, p, opacity);

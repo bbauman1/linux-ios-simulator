@@ -2817,10 +2817,35 @@ static void own_memory() {
     sr_release(plain);
     sr_release(root);
 }
+// What is blurred or recolored behind a layer, inside something that fades: half of it, mixed with what is there.
+static void backdrop_in_a_fade() {
+    const double grey[20] = {0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 0, .5, 0, 0, 0, 1, 0};
+    for (const bool blurs : {false, true}) for (const double opacity : {.25, .5, 1.}) for (const bool direct : {false, true}) {
+        SrLayer *root = box({{0, 0}, {300, 400}}, {1, 0, 0, 1}), *group = box({{20, 20}, {260, 360}}, none, root), *l = box({{30, 30}, {200, 300}}, none, group);
+        box({{0, 0}, {20, 20}}, {0, 0, 1, 1}, group);
+        sr_layer_set_number(group, SR_OPACITY, opacity);
+        sr_layer_set(l, SR_BACKDROP_COLOR_MATRIX, grey, 20);
+        if (blurs) sr_layer_set_number(l, SR_BACKDROP_BLUR_RADIUS, 10);
+        std::vector<uint8_t> pixels(600 * 800 * 4);
+        SrContext *c = direct ? sr_context_create_bitmap_on(pixels.data(), 600, 800, 2400, SR_PIXELS_RGBA, 2) : sr_context_create_bitmap(600, 800, 2);
+        sr_layer_render(root, c, 0);
+        SrImage *i = sr_context_copy_image(c);
+        const Pixels p = read(i);
+        auto near = [&](int x, int y, double r, double g, double b) {
+            const uint8_t *q = &p.v[(y * 600 + x) * 4];
+            CHECK(std::abs(q[0] - r) < 3 && std::abs(q[1] - g) < 3 && std::abs(q[2] - b) < 3 && q[3] == 255);
+        };
+        near(300, 400, 255 - 127.5 * opacity, 127.5 * opacity, 127.5 * opacity);  // in the middle of the backdrop
+        near(60, 60, 255 * (1 - opacity), 0, 255 * opacity);                       // the group's own square
+        near(80, 700, 255, 0, 0);                                                  // the group, where it is empty
+        near(10, 10, 255, 0, 0);
+        sr_release(i); sr_release(c); sr_release(root);
+    }
+}
 int main() {
     display_p3();
     paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
-    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered();
+    plus_darker(); smaller_pictures(); faint_groups(); direct_shadows(); kept_layers(); steady_shadows(); blur_masks(); faded_blur(); shadow_around_solid(); soft_edges(); outlined_text(); far_corners(); anchors_in_front(); own_memory(); covered(); backdrop_in_a_fade();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
