@@ -52,8 +52,9 @@ extension Scene {
 }
 @MainActor private enum SceneContainers { static var all: [String: Holder] = [:] }
 
+/// The Result.Element lets Swift work out Element for a bare `@Query var items: [Item]`.
 @MainActor @propertyWrapper @preconcurrency
-public struct Query<Element: PersistentModel, Result>: DynamicProperty {
+public struct Query<Element: PersistentModel, Result: Collection>: DynamicProperty where Result.Element == Element {
   @MainActor private final class Results { var items: [Element] = [], error: (any Error)?, seen: (context: ObjectIdentifier, change: Int, descriptor: String)? }
   @Environment(\.modelContext) public var modelContext
   @State private var results = Results()
@@ -76,6 +77,7 @@ public struct Query<Element: PersistentModel, Result>: DynamicProperty {
   }
 }
 extension Query where Result == [Element] {
+  public init() { self.init(FetchDescriptor<Element>()) }
   public init(_ descriptor: FetchDescriptor<Element>, animation: Animation? = nil) { self.init(descriptor) }
   public init(_ descriptor: FetchDescriptor<Element>, transaction: Transaction) { self.init(descriptor) }
   public init(filter: Predicate<Element>? = nil, sort descriptors: [SortDescriptor<Element>] = [], animation: Animation? = nil) { self.init(FetchDescriptor(predicate: filter, sortBy: descriptors)) }

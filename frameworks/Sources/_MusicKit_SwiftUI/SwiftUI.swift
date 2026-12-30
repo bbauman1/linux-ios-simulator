@@ -1,0 +1,48 @@
+import FoundationNetworking
+import ImageIO
+@_exported import MusicKit
+@_exported import SwiftUI
+
+/// An artwork, loaded at the size it is shown in, over its own background color.
+public struct ArtworkImage: View {
+  private let artwork: Artwork, width: CGFloat?, height: CGFloat?
+  @Environment(\.displayScale) private var scale
+  @State private var image: CGImage?
+  public init(_ artwork: Artwork, width: CGFloat) { self.artwork = artwork; self.width = width; height = nil }
+  public init(_ artwork: Artwork, height: CGFloat) { self.artwork = artwork; width = nil; self.height = height }
+  public init(_ artwork: Artwork, width: CGFloat, height: CGFloat) { self.artwork = artwork; self.width = width; self.height = height }
+  public var body: some View {
+    let ratio = artwork.maximumHeight > 0 && artwork.maximumWidth > 0 ? CGFloat(artwork.maximumWidth) / CGFloat(artwork.maximumHeight) : 1
+    let w = width ?? height! * ratio, h = height ?? width! / ratio
+    let url = artwork.url(width: Int(w * scale), height: Int(h * scale))
+    ZStack {
+      if let color = artwork.backgroundColor { Color(cgColor: color) }
+      if let image { Image(decorative: image, scale: scale).resizable().scaledToFill() }
+    }
+    .task(id: url) {
+      image = nil
+      guard let url, let data = try? await URLSession.shared.data(from: url).0, let source = CGImageSourceCreateWithData(data as NSData, nil) else { return }
+      image = CGImageSourceCreateImageAtIndex(source, 0, nil)
+    }
+    .frame(width: w, height: h).clipped()
+  }
+}
+
+public enum MusicSubscriptionOffer {
+  public enum MessageIdentifier: Hashable, Sendable { case join, connect, addMusic, playMusic }
+  public struct Options: Hashable, Sendable {
+    public var affiliateToken: String?, campaignToken: String?, itemID: MusicItemID?, messageIdentifier: MessageIdentifier
+    public init(messageIdentifier: MessageIdentifier = .join, itemID: MusicItemID? = nil, affiliateToken: String? = nil, campaignToken: String? = nil) {
+      self.messageIdentifier = messageIdentifier; self.itemID = itemID; self.affiliateToken = affiliateToken; self.campaignToken = campaignToken
+    }
+  }
+}
+extension View {
+  /// There is nothing to subscribe to, so the offer reports an error and closes.
+  public func musicSubscriptionOffer(isPresented: Binding<Bool>, options: MusicSubscriptionOffer.Options = .init(), onLoadCompletion: @escaping ((any Error)?) -> Void = { _ in }) -> some View {
+    onChange(of: isPresented.wrappedValue, initial: true) { _, shown in
+      guard shown else { return }
+      isPresented.wrappedValue = false; onLoadCompletion(MusicSubscription.Error.unknown)
+    }
+  }
+}

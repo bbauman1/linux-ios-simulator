@@ -1,6 +1,7 @@
 import Dispatch
 import Foundation
 import FoundationAdditions
+import FoundationNetworking
 import UniformTypeIdentifiers
 
 final class Thing: NSObject { static nonisolated(unsafe) var gone = 0; deinit { Thing.gone += 1 } }
@@ -177,6 +178,7 @@ final class Presenter: NSObject, NSFilePresenter, @unchecked Sendable {
     observation?.invalidate(); observation = nil
     progress.completedUnitCount = 10; try await Task.sleep(nanoseconds: 300_000_000)
     same(seen.all, [0, 0.5], "invalidated")
+    let settings = URLSessionConfiguration.default; settings.waitsForConnectivity = true; same(settings.waitsForConnectivity, false, "waitsForConnectivity can be set")
     finish("FoundationAdditions")
   }
 }

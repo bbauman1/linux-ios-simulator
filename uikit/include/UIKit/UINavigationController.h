@@ -66,9 +66,12 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @property(nullable, nonatomic, strong) UIColor *barTintColor;
 @end
 
-@class UINavigationController;
+@class UINavigationController, UIToolbar;
+typedef NS_ENUM(NSInteger, UINavigationControllerOperation) { UINavigationControllerOperationNone, UINavigationControllerOperationPush, UINavigationControllerOperationPop };
 @protocol UINavigationControllerDelegate <NSObject>
 @optional
+- (nullable id<UIViewControllerAnimatedTransitioning>)navigationController:(UINavigationController *)nav animationControllerForOperation:(UINavigationControllerOperation)operation fromViewController:(UIViewController *)from toViewController:(UIViewController *)to NS_SWIFT_NAME(navigationController(_:animationControllerFor:from:to:));
+- (nullable id<UIViewControllerInteractiveTransitioning>)navigationController:(UINavigationController *)nav interactionControllerForAnimationController:(id<UIViewControllerAnimatedTransitioning>)animator NS_SWIFT_NAME(navigationController(_:interactionControllerFor:));
 - (void)navigationController:(UINavigationController *)nav willShowViewController:(UIViewController *)vc animated:(BOOL)animated;
 - (void)navigationController:(UINavigationController *)nav didShowViewController:(UIViewController *)vc animated:(BOOL)animated;
 @end
@@ -84,11 +87,17 @@ typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
 @property(nonatomic, readonly) UINavigationBar *navigationBar;
 @property(nonatomic, getter=isNavigationBarHidden) BOOL navigationBarHidden;
 - (void)setNavigationBarHidden:(BOOL)hidden animated:(BOOL)animated;
+/// The bar at the bottom, with the shown controller's `toolbarItems`. Hidden until asked for.
+@property(nonatomic, readonly) UIToolbar *toolbar;
+@property(nonatomic, getter=isToolbarHidden) BOOL toolbarHidden;
+- (void)setToolbarHidden:(BOOL)hidden animated:(BOOL)animated;
 @property(nullable, nonatomic, readonly) UIGestureRecognizer *interactivePopGestureRecognizer;
 @property(nullable, nonatomic, weak) id<UINavigationControllerDelegate> delegate;
 @end
 @interface UIViewController (UINavigationControllerItem)
 @property(nonatomic, readonly, strong) UINavigationItem *navigationItem;
 @property(nullable, nonatomic, readonly, strong) UINavigationController *navigationController;
+@property(nullable, nonatomic, copy) NSArray<UIBarButtonItem *> *toolbarItems;
+- (void)setToolbarItems:(nullable NSArray<UIBarButtonItem *> *)items animated:(BOOL)animated;
 @end
 NS_ASSUME_NONNULL_END

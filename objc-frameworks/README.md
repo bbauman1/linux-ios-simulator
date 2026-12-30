@@ -8,6 +8,7 @@ UIKit for Objective-C is in `uikit/`. This folder has what larger Objective-C ap
 | OpenGL ES 2 and 3, EAGL, GLKit's `GLKView` | Work, drawn on the CPU by Mesa |
 | Core Text | Fonts, descriptors, lines, runs, run delegates, typesetters, truncated and justified lines, frames and paragraph styles. A `CTFont` is a `UIFont`. Frames fill the bounding box of their path; vertical text and fonts made from a `CGFont` are missing |
 | ImageIO | Reads PNG, JPEG, WebP and GIF, also while they load, with thumbnails, orientation and animation delays. Writes PNG, JPEG and GIF. HEIC, TIFF and animated PNG are missing |
+| Metal, MetalKit, MetalPerformanceShaders, IOSurface | A stand-in on the CPU, so that apps which need a Metal device start: textures, buffers, copies, clearing, `CAMetalLayer`, `MTKView`, `MTKTextureLoader`. Shaders don't run, so what they draw stays blank, and the log says so once. Filters copy the picture unchanged, histograms stay empty, and mipmaps aren't generated |
 | Core Media | Times, time ranges, and samples that hold a picture. Samples with sound or encoded data are missing |
 | CFNetwork, sockets on run loops | Host names and `CFSocket`'s read callback work. `CFStream` pairs can't be made, so TLS through `CFStream` or Secure Transport fails with an error |
 | CommonCrypto | The code of `frameworks/`, on the system's OpenSSL |
@@ -27,7 +28,7 @@ Build and test, after `./tapsim setup` and `apt-get install libssl-dev libicu-de
 
     cmake -G Ninja -B build -S objc-frameworks -DCMAKE_C_COMPILER=clang -DCMAKE_OBJC_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ \
       -DGNUSTEP_PREFIX=$PWD/.sim/gnustep -DSIMRENDER_LIBRARY=$PWD/.sim/render/lib/libsimrender.so
-    ninja -C build && build/objc_frameworks_tests && build/xctest_tests && build/coretext_tests && build/imageio_tests && build/media_tests
+    ninja -C build && build/objc_frameworks_tests && build/xctest_tests && build/coretext_tests && build/imageio_tests && build/media_tests && build/metal_tests
 
 The rows from Core Media and Core Video down to VideoToolbox, except ImageIO, are in one library, `MediaFrameworks`.
 
