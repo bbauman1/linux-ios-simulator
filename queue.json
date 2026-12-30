@@ -28,15 +28,6 @@
    "on": "a2e5bb4d3eaa785f08d244e61672c12dc84e9d8c"
   },
   {
-   "pr": 484,
-   "branch": "glass/speed",
-   "sha": "ce7649dd2e8386187d85ae9bd9fe4377eaaade62",
-   "title": "System colors change with the glass below them, and a faster blur behind bars",
-   "since": 1798657613.9534633,
-   "ok": "ce7649dd2e8386187d85ae9bd9fe4377eaaade62",
-   "on": "a2e5bb4d3eaa785f08d244e61672c12dc84e9d8c"
-  },
-  {
    "pr": 426,
    "branch": "frameworks/system-modules",
    "sha": "3092f8ec6af535ba78048df11530f0026a2d671e",
@@ -279,6 +270,10 @@
   489,
   480,
   489,
-  493
+  493,
+  480,
+  489,
+  493,
+  484
  ]
 }
