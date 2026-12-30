@@ -30,6 +30,13 @@ public struct CTFontTableOptions: OptionSet, Sendable {
 /// For fonts of other modules: a UIFont, say, can stand in an attributed string where Core Text looks for a CTFont.
 public protocol _CTFontConvertible: Sendable { var _ctFont: CTFont { get } }
 
+/// What the rewriter puts in place of `as? CTFont` and `as? [NSAttributedString.Key: Any]`.
+public func _readCTFont(_ value: Any?) -> CTFont? { (value as? any _CTFontConvertible)?._ctFont }
+public func _readAttributes(_ value: Any?) -> [NSAttributedString.Key: Any]? {
+    if let all = value as? [NSAttributedString.Key: Any] { return all }
+    return (value as? [String: Any]).map { Dictionary(uniqueKeysWithValues: $0.map { (NSAttributedString.Key($0.key), $0.value) }) }
+}
+
 public final class CTFont: NSObject, _CFTyped, _CTFontConvertible, @unchecked Sendable {
     public static var _cfTypeID: CFTypeID { 1001 }
     let ref: OpaquePointer

@@ -615,6 +615,15 @@ final class Rewriter: SyntaxVisitor {
                     edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, property)); continue
                 }
             }
+            // The attributes of a laid out piece of text hold a CTFont, and their keys are strings
+            if imports.contains("CoreText"), let mark = e[i].as(UnresolvedAsExprSyntax.self)?.questionOrExclamationMark {
+                let to = e[i + 1].trimmedDescription, names = [to] + (aliases[to] ?? [])
+                if let read = names.contains("UIFont") || names.contains("UIKit.UIFont") ? "_readFont" : names.contains("CTFont") ? "_readCTFont" : names.contains("[NSAttributedString.Key: Any]") ? "_readAttributes" : nil {
+                    let from = range(e[i - 1])
+                    edits.append((from.lowerBound..<from.lowerBound, read + "("))
+                    edits.append((from.upperBound..<range(e[i + 1]).upperBound, ")" + (mark.text == "!" ? "!" : ""))); continue
+                }
+            }
             guard let cast = e[i].as(UnresolvedAsExprSyntax.self), cast.questionOrExclamationMark == nil, ["NSCopying", "any NSCopying"].contains(e[i + 1].trimmedDescription) else { continue }
             edits.append((range(e[i - 1]).upperBound..<range(e[i + 1]).upperBound, "._asNSCopying"))
         }

@@ -598,7 +598,7 @@ void SIMReloadKeyboard(void) {
 static void Follow(void) {
   for (id v in gFollowers.allObjects) {
     if ([v respondsToSelector:@selector(simKeyboardChanged)]) [v simKeyboardChanged];
-    else { [v setNeedsLayout]; UIView *top = [v window] ?: v; [top layoutIfNeeded]; }
+    else { [v simMarkLayoutDirty]; [v setNeedsLayout]; UIView *top = [v window] ?: v; [top layoutIfNeeded]; }
   }
 }
 // Called every frame: the first responder may have changed, or its text.

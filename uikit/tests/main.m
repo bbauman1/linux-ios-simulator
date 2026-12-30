@@ -2476,6 +2476,47 @@ static void TestBackground(void) {
   for (id k in keys) [NSNotificationCenter.defaultCenter removeObserver:k];
   if (before != UIApplicationStateActive) [app simSetActive:NO];
 }
+
+// A terminal: it takes keys, and follows its own scrolling.
+@interface TerminalLike : UIScrollView <UIKeyInput>
+@property(nonatomic) int moves; @property(nonatomic) CGFloat floorAt;
+@end
+@implementation TerminalLike
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (BOOL)hasText { return YES; }
+- (void)insertText:(NSString *)t {}
+- (void)deleteBackward {}
+- (void)setContentOffset:(CGPoint)o { [super setContentOffset:o]; _moves++; if (_floorAt > 0 && self.contentOffset.y > _floorAt) [super setContentOffset:CGPointMake(0, _floorAt)]; }
+@end
+static void TestTerminal(void) {
+  SIMHostSetHardwareKeyboard(NO);
+  UIViewController *page = [UIViewController new];
+  gWindow.rootViewController = page;
+  TerminalLike *t = [TerminalLike new];
+  t.translatesAutoresizingMaskIntoConstraints = NO; [page.view addSubview:t];
+  [NSLayoutConstraint activateConstraints:@[ [t.topAnchor constraintEqualToAnchor:page.view.topAnchor], [t.leadingAnchor constraintEqualToAnchor:page.view.leadingAnchor],
+    [t.trailingAnchor constraintEqualToAnchor:page.view.trailingAnchor], [t.bottomAnchor constraintEqualToAnchor:page.view.keyboardLayoutGuide.topAnchor] ]];
+  t.contentSize = CGSizeMake(300, 5000); SIMHostAdvance(0.5);
+  CGFloat h = UIScreen.mainScreen.bounds.size.height, was = t.frame.size.height;
+  CHECK(was == h - 34, "%f", was);
+  // Nothing in the page changes but the keyboard
+  [t becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(t.frame.size.height < h - 250, "%f", t.frame.size.height);
+  [t resignFirstResponder]; SIMHostAdvance(1);
+  CHECK(t.frame.size.height == was, "%f", t.frame.size.height);
+  t.moves = 0;
+  SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 300), 0.1);
+  int dragged = t.moves; SIMHostAdvance(0.3);
+  CHECK(dragged > 1 && t.moves > dragged + 5, "%d %d", dragged, t.moves);
+  SIMHostAdvance(3);
+  t.moves = 0; [t setContentOffset:CGPointMake(0, 2000) animated:YES]; SIMHostAdvance(1);
+  CHECK(t.moves > 5 && t.contentOffset.y == 2000, "%d %f", t.moves, t.contentOffset.y);
+  // An app that sets the offset in its setter stops the motion there
+  t.floorAt = 2100;
+  SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 300), 0.1); SIMHostAdvance(3);
+  CHECK(t.contentOffset.y == 2100 && !t.decelerating, "%f", t.contentOffset.y);
+  CHECK(!t.hasAmbiguousLayout);
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -2856,7 +2897,7 @@ static void TestZoom(void) {
   CGPoint finger = CGPointMake(200, 250), was = [in convertPoint:finger fromView:nil];
   Pinch(finger, 40, 90);
   CGPoint is = [in convertPoint:finger fromView:nil];
-  CHECK(spy->_began == 1 && spy->_ended == 2 && v.zoomScale > 1.6 && v.zoomScale < 2.3, "%d %d %g", spy->_began, spy->_ended, v.zoomScale);
+  CHECK(spy->_began == 2 && spy->_ended == 2 && v.zoomScale > 1.6 && v.zoomScale < 2.3, "%d %d %g", spy->_began, spy->_ended, v.zoomScale);
   NEAR(is.x, was.x, 1); NEAR(is.y, was.y, 1);
   SIMHostAdvance(1);
   // Past the limit it gives a little, and goes back.
@@ -9151,7 +9192,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -9242,7 +9283,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground();
+    TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

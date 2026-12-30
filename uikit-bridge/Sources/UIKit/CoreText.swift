@@ -9,6 +9,8 @@ extension UIFont: _CTFontConvertible {
     public var _uiFont: UIFont { self }
 }
 extension CTFont { public var _uiFont: UIFont { UIFont._sim(_simRef) } }
+/// What the rewriter puts in place of `as? UIFont`.
+public func _readFont(_ value: Any?) -> UIFont? { value as? UIFont ?? (value as? CTFont)?._uiFont }
 extension UIColor: _CGColorConvertible { public var _cgColor: CGColor { cgColor } }
 extension NSParagraphStyle: _CTParagraphStyleConvertible {
     public var _ctParagraphStyle: CTParagraphStyle {

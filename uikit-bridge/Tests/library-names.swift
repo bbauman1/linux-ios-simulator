@@ -28,6 +28,11 @@ final class Batches: UITableView {
   override func performBatchUpdates(_ updates: (() -> Void)?, completion: ((Bool) -> Void)? = nil) { asked += 1; super.performBatchUpdates(updates, completion: completion) }
 }
 final class Owner: NSObject { @objc func stopped() {} }
+protocol Watching: AnyObject {}
+final class Watcher: Watching {}
+final class Log: UIScrollView { var moves = 0; override var contentOffset: CGPoint { didSet { moves += 1 } } }
+func width(_ font: CTFont) -> CGFloat { CTFontGetSize(font) }
+struct Line: Hashable { let text: NSAttributedString }
 typealias Face = UIFont
 @main @MainActor struct Main {
   static var failed = 0
@@ -62,6 +67,19 @@ typealias Face = UIFont
     check(face.pointSize == 20 && face.fontDescriptor.symbolicTraits.contains(.traitBold) && [wide].map { $0 as UIFont }.first?.pointSize == 17, "fonts of both kinds")
     check(UIKeyboardHIDUsage.keyboardLockingCapsLock.rawValue == 0x82 && UIKeyboardHIDUsage.keyboardLANG9.rawValue == 0x98 && UIButton(type: .roundedRect).buttonType == .system, "keys and buttons")
     check(UITapGestureRecognizer().modifierFlags.isEmpty && UIPointerRegionRequest().modifiers.isEmpty, "modifiers"); _ = UIPointerStyle(shape: .verticalBeam(length: 10))
+    check(width(UIFont.systemFont(ofSize: 9)) == 9 && width(wide) == 17, "either font as a CTFont")
+    let base = UIFont.monospacedSystemFont(ofSize: 12, weight: .regular), line = CTLineCreateWithAttributedString(NSAttributedString(string: "漢", attributes: [.font: base, .underlineStyle: 1]))
+    for run in CTLineGetGlyphRuns(line) as? [CTRun] ?? [] {
+      let own = CTRunGetAttributes(run) as NSDictionary, all = CTRunGetAttributes(run) as? [NSAttributedString.Key: Any] ?? [:]
+      let used = own.object(forKey: NSAttributedString.Key.font.rawValue as NSString) as? Face
+      check(used != nil && used?.fontName != base.fontName && all[.underlineStyle] as? Int == 1 && all[.font] as? UIFont == used, "the font of a run")
+    }
+    let seen = NSHashTable<any Watching>.weakObjects(), one = Watcher(); seen.add(one); check(seen.allObjects.count == 1, "tables of protocols")
+    UIPasteboard.general.string = "a"; check(!UIPasteboard.general.types.isEmpty, "pasteboard types")
+    v.accessibilityTextualContext = .console; check(v.accessibilityTextualContext == .console, "textual context")
+    let log = Log(); log.contentOffset = CGPoint(x: 0, y: 5); check(log.moves == 1 && !v.hasAmbiguousLayout, "offset")
+    let red = NSMutableAttributedString(string: "a", attributes: [.foregroundColor: UIColor.red]); red.append(NSAttributedString(string: "b", attributes: [.foregroundColor: UIColor.red]))
+    check(Set([Line(text: red), Line(text: NSAttributedString(string: "ab", attributes: [.foregroundColor: UIColor.red]))]).count == 1, "equal texts")
     print(failed == 0 ? "library names: passed" : "library names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

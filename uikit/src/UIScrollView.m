@@ -48,6 +48,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   CGPoint _pinchAt;  // the spot of the zoomed view under the fingers
   BOOL _rebase;      // the pan starts again from where the pinch left off
   BOOL _fits;        // setContentInset: places the content itself
+  BOOL _own;         // the next setContentOffset: comes from a finger, momentum or an animation
   UIEdgeInsets _appliedInset;  // the inset the offset was last fitted to
 }
 - (UIScrollEdgeEffect *)topEdgeEffect { return [self simEdge:0]; }
@@ -84,7 +85,18 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
 
 #pragma mark Geometry
 - (CGPoint)contentOffset { return self.bounds.origin; }
-- (void)setContentOffset:(CGPoint)o { [self simStop]; [self simMoveTo:o]; }
+- (void)setContentOffset:(CGPoint)o {
+  if (_own) { _own = NO; [self simApply:o]; return; }
+  [self simStop];
+  [self simApply:o];
+}
+// Moves by fingers, momentum and animations go through the setter too, as at Apple, where apps override it to follow them. Only an app's own call stops the motion.
+- (void)simMoveTo:(CGPoint)o {
+  if (CGPointEqualToPoint(self.bounds.origin, o)) return;
+  _own = YES;
+  self.contentOffset = o;
+  _own = NO;
+}
 // Fingers, their momentum and animations move the content by whole pixels, so what was drawn for it stays sharp. Where they end is exact.
 - (void)simGlideTo:(CGPoint)o {
   CGPoint was = self.contentOffset, lo = self.simMin, hi = self.simMax;
@@ -94,7 +106,7 @@ static const double kSpring = 10.4;  // 1/s; settles in roughly half a second
   };
   [self simMoveTo:CGPointMake(whole(o.x, was.x, lo.x, hi.x, _axis[0].target), whole(o.y, was.y, lo.y, hi.y, _axis[1].target))];
 }
-- (void)simMoveTo:(CGPoint)o {
+- (void)simApply:(CGPoint)o {
   CGRect b = self.bounds;
   if (CGPointEqualToPoint(b.origin, o)) return;
   CGFloat by = o.y - b.origin.y;
