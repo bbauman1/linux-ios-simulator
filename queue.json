@@ -66,6 +66,13 @@
    "sha": "6d596a955cba54157396938e1a5f2da912388c81",
    "title": "Name each library once to the linker, so that apps with thousands of files link",
    "since": 1798654675.6584592
+  },
+  {
+   "pr": 482,
+   "branch": "uikit/core",
+   "sha": "f91bbabb95be5143e8174ac6eefce6ed8641aec7",
+   "title": "Settings that survive, apps that leave and come back, picking many rows, and names for SwiftTerm",
+   "since": 1798654712.2952042
   }
  ],
  "refused": {
