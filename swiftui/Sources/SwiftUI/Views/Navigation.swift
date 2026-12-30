@@ -387,7 +387,7 @@ private struct NavigationBarHost: View {
         let fold = title.foldsSearch.get() && !isSearching ? min(max(offset, 0), TitleCollapse.searchHeight) : 0, floats = content.search.map(floats) ?? false
         if !content.isHidden, !(floats && isSearching) {
             let isOverContent = content.backgroundVisibility == .visible || content.backgroundVisibility == .automatic && offset > (isSearching ? 0 : max((title.stops.last ?? 0) - 1, 0))
-            NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), TitleCollapse.height) : 0, fold: fold, floats: floats, backTitle: previous?.get().title, back: back)
+            NavigationBar(bar: content, search: title, isSearching: isSearching, isRoot: previous == nil, isLarge: isLarge, collapsed: isLarge ? min(max(offset - fold, 0), TitleCollapse.height) : 0, fold: fold, floats: floats, backTitle: previous?.get().title.flatMap { $0.isBlank ? nil : $0 }, back: back)
                 .background(isOverContent ? content.background ?? (usesGlass ? content.hasPinnedHeaders ? AnyShapeStyle(Color.clear) : AnyShapeStyle(Material.scrollEdge) : AnyShapeStyle(Material.bar)) : AnyShapeStyle(Color.clear))
                 .overlay(alignment: .bottom) { if isOverContent { if usesGlass { if !content.hasPinnedHeaders { Color.primary.opacity(0.1).frame(height: 1 / 3).ignoresSafeArea(edges: .horizontal) } } else { Divider().ignoresSafeArea(edges: .horizontal) } } }
                 .barScheme(isOverContent ? content.scheme : nil)
@@ -1226,4 +1226,9 @@ extension ToolbarContent {
             return ToolbarEntry(placement: entry.placement, content: AnyView(entry.content.matchedTransitionSource(id: id, in: namespace)))
         }))
     }
+}
+
+private extension Text {
+    /// A screen with an empty title has a plain "Back" button after it.
+    var isBlank: Bool { resolve(in: EnvironmentValues()).string.allSatisfy(\.isWhitespace) }
 }

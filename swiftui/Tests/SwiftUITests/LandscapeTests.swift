@@ -22,6 +22,13 @@ import Testing
         // Lines between rows go on to the edge of the screen.
         #expect(all(h.render()).contains { $0.1.height < 0.6 && abs($0.1.maxX - 852) < 1 && $0.1.minX > 59 })
     }
+    @Test func theButtonAfterAnUntitledScreenSaysBack() {
+        for ios in [18, 27] {
+            let h = phone(NavigationStack { NavigationLink("Go") { Text("Two") }.navigationTitle("") }, ios: ios)
+            _ = h.element(label: "Go").map { h.tap($0) }
+            #expect(h.labels.contains("Back"))
+        }
+    }
     @Test func aStackInAStackKeepsItsTitle() {
         let h = phone(NavigationView { NavigationStack { Text("in").navigationBarTitle("Inner", displayMode: .inline) } })
         #expect(h.labels.filter { $0 == "Inner" }.count == 1)
