@@ -145,6 +145,8 @@ int main(int argc, char **argv) {
     CHECK(outline(&s, 0).b - outline(&s, 0).t < outline(&s, 1).b - outline(&s, 1).t);
     look("star.circle.fill", &s);
     CHECK(sim_symbol_layer_level(&s, 1) == 2);
+    look("person.3.sequence", &s);  // three layers keep their own colours
+    CHECK(s.layer_count == 3 && sim_symbol_layer_level(&s, 1) == 1 && sim_symbol_layer_level(&s, 2) == 2);
     look("star.circle", &s);
     CHECK(sim_symbol_layer_level(&s, 1) == 1);
     // A variable value turns parts on one by one. The body of the speaker stays, all of the Wi-Fi sign goes.

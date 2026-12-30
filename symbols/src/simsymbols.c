@@ -317,7 +317,7 @@ void sim_symbol_set_value(SimSymbol *symbol, double value) {
 }
 
 int32_t sim_symbol_layer_level(const SimSymbol *symbol, int32_t layer) {
-    return layer == 1 && symbol->impl.third ? 2 : layer < 0 ? 0 : layer;
+    return layer == 1 && symbol->layer_count == 2 && symbol->impl.third ? 2 : layer < 0 ? 0 : layer;
 }
 
 // The first and last verb of the widest contour among verbs[start..<end]: the outside of a badge.
