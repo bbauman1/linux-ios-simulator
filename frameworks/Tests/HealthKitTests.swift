@@ -13,6 +13,7 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
     // Units
     near(HKQuantity(unit: .pound(), doubleValue: 150).doubleValue(for: .gramUnit(with: .kilo)), 68.0388555, "pounds")
     near(HKQuantity(unit: .degreeFahrenheit(), doubleValue: 98.6).doubleValue(for: .degreeCelsius()), 37, "degrees")
+    near(HKQuantity(unit: HKUnit(from: "1/s"), doubleValue: 1).doubleValue(for: HKUnit(from: "1/min")), 60, "one over a time"); check(HKUnit(from: "1").isNull(), "no unit")
     let perMinute = HKUnit(from: "count/min"); same(perMinute, HKUnit.count().unitDivided(by: .minute()), "per minute")
     near(HKQuantity(unit: perMinute, doubleValue: 90).doubleValue(for: HKUnit(from: "count/s")), 1.5, "heart beats"); near(HKQuantity(unit: .hertz(), doubleValue: 1).doubleValue(for: perMinute), 60, "hertz")
     near(HKQuantity(unit: HKUnit(from: "mL/(kg*min)"), doubleValue: 42).doubleValue(for: HKUnit(from: "L/(kg*min)")), 0.042, "oxygen")
@@ -83,6 +84,10 @@ final class Seen: @unchecked Sendable { let lock = NSLock(); var counts: [Int] =
     try await Task.sleep(for: .milliseconds(50)); same(seen.lock.withLock { seen.calls }, calls, "stopped")
     var updates = HKAnchoredObjectQueryDescriptor(predicates: [.quantitySample(type: steps)], anchor: next.newAnchor).results(for: store).makeAsyncIterator(); same(try await updates.next()?.addedSamples.count, 0, "nothing new")
     try await store.save(walk(7, 1, 2)); same(try await updates.next()?.addedSamples.count, 1, "an update")
+    // Two questions, one of them asked twice, in steps of one sample
+    let both: [HKSamplePredicate<HKSample>] = [.sample(type: steps), .sample(type: sleep), .sample(type: steps)], whole = try await HKAnchoredObjectQueryDescriptor(predicates: both, anchor: nil).result(for: store).addedSamples.map(\.uuid)
+    var place: HKQueryAnchor?, single: [UUID] = []; for _ in 0..<50 { let part = try await HKAnchoredObjectQueryDescriptor(predicates: both, anchor: place, limit: 1).result(for: store); check(part.addedSamples.count <= 1, "one at a time"); single += part.addedSamples.map(\.uuid); place = part.newAnchor }
+    check(whole.count > 3 && Set(whole).count == whole.count, "each once"); same(single, whole, "nothing left out, nothing twice")
 
     // Workouts
     let plan = HKWorkoutConfiguration(); plan.activityType = .running

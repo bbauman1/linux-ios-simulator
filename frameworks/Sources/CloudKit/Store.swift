@@ -85,7 +85,7 @@ final class Store: @unchecked Sendable {
                     if let server, server.recordType != record.recordType { throw CKError(.invalidArguments, "The type of a record can't change") }
                     next.change += 1
                     let new = server ?? CKRecord(recordType: record.recordType, recordID: id)
-                    for key in policy == .allKeys ? record.allKeys() : record.changedKeys() { new.fields[key] = try record.fields[key].map { try keep($0) } }
+                    for key in policy == .allKeys ? Array(Set(record.allKeys() + record.changedKeys())) : record.changedKeys() { new.fields[key] = try record.fields[key].map { try keep($0) } }
                     if record.changed.contains("___parent") || policy == .allKeys { new.parent = record.parent }
                     new.changed = []; new.recordChangeTag = String(next.change, radix: 36)
                     new.creationDate = new.creationDate ?? now; new.modificationDate = now

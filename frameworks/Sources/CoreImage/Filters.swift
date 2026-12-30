@@ -93,7 +93,7 @@ func blendWithMask(_ share: @escaping (SIMD4<Float>) -> Float) -> Recipe {
 }
 /// Black at the edges of a photo, tones and so on, as a matrix on the light and a curve on what the eye sees
 private func photo(saturation: Float, contrast: Float, lift: Float, tint: SIMD3<Float>) -> Recipe {
-  onColor { _ in { v in
+  onColor(["inputExtrapolate": false]) { _ in { v in
     let grey = brightness(v)
     var out = v
     for c in 0..<3 {
@@ -165,7 +165,7 @@ let recipes: [String: Recipe] = {
       return .init((r * p).sum(), (g * p).sum(), (b * p).sum(), v.w)
     }
   }
-  all["CIColorInvert"] = onColor { _ in { v in rgb(v) { linear(1 - encoded(min(max($0, 0), 1))) } } }
+  all["CIColorInvert"] = onColor { _ in { v in rgb(v) { v.w - $0 } } }
   all["CIColorMatrix"] = onColor(["inputRVector": CIVector(x: 1, y: 0, z: 0, w: 0), "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0), "inputBVector": CIVector(x: 0, y: 0, z: 1, w: 0), "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1), "inputBiasVector": CIVector(x: 0, y: 0, z: 0, w: 0)]) { f in
     func row(_ key: String) -> SIMD4<Float> { let v = f.vector(key); return .init(Float(v.x), Float(v.y), Float(v.z), Float(v.w)) }
     let r = row("inputRVector"), g = row("inputGVector"), b = row("inputBVector"), a = row("inputAVector"), bias = row("inputBiasVector")
@@ -178,7 +178,11 @@ let recipes: [String: Recipe] = {
   }
   all["CIColorMonochrome"] = onColor([kCIInputColorKey: CIColor(red: 0.6, green: 0.45, blue: 0.3), kCIInputIntensityKey: 1]) { f in
     let tint = f.color(kCIInputColorKey).light, amount = f.number(kCIInputIntensityKey)
-    return { v in keepAlpha(mix(v, tint * brightness(v), amount), v.w) }
+    // The tint laid over the brightness: dark places get more of it, bright ones go to white
+    return { v in
+      let y = v.w > 0 ? brightness(v) / v.w : 0, toned = y < 0.5 ? tint * (2 * y) : SIMD4(repeating: 1) - (SIMD4(repeating: 1) - tint) * (2 - 2 * y)
+      return keepAlpha(mix(v, toned * v.w, amount), v.w)
+    }
   }
   all["CIFalseColor"] = onColor(["inputColor0": CIColor(red: 0.3, green: 0, blue: 0), "inputColor1": CIColor(red: 1, green: 0.9, blue: 0.8)]) { f in
     let dark = f.color("inputColor0").light, bright = f.color("inputColor1").light
@@ -192,16 +196,21 @@ let recipes: [String: Recipe] = {
       return mix(v, brown, amount)
     }
   }
-  all["CIColorPosterize"] = onColor(["inputLevels": 6]) { f in let n = max(f.number("inputLevels"), 2) - 1; return { v in rgb(v) { linear((encoded(min(max($0, 0), 1)) * n).rounded() / n) } } }
+  all["CIColorPosterize"] = onColor(["inputLevels": 6]) { f in let n = max(f.number("inputLevels"), 2) - 1; return { v in rgb(v) { (min(max($0, 0), 1) * n).rounded() / n } } }
   all["CIColorThreshold"] = onColor(["inputThreshold": 0.5]) { f in let t = f.number("inputThreshold"); return { v in rgb(v) { $0 >= t ? 1 : 0 } } }
-  all["CIMaskToAlpha"] = onColor { _ in { v in .init(1, 1, 1, brightness(v) * v.w) } }
+  all["CIMaskToAlpha"] = onColor { _ in { v in .init(1, 1, 1, min(max(v.y, 0), 1)) } }
   all["CIMaximumComponent"] = onColor { _ in { v in let m = max(v.x, v.y, v.z); return rgb(v) { _ in m } } }
   all["CIMinimumComponent"] = onColor { _ in { v in let m = min(v.x, v.y, v.z); return rgb(v) { _ in m } } }
   all["CILinearToSRGBToneCurve"] = onColor { _ in { v in rgb(v) { encoded(max($0, 0)) } } }
   all["CISRGBToneCurveToLinear"] = onColor { _ in { v in rgb(v) { linear(max($0, 0)) } } }
   // Apple's recipes for these aren't public, so they only go the same way.
   all["CIPhotoEffectMono"] = photo(saturation: 0, contrast: 1, lift: 0, tint: .one)
-  all["CIPhotoEffectTonal"] = photo(saturation: 0, contrast: 0.9, lift: 0.02, tint: .one)
+  // Grey as old television counts it, through a soft curve measured at 17 points
+  let soft: [Float] = [0.094, 0.148, 0.213, 0.277, 0.346, 0.409, 0.479, 0.545, 0.61, 0.667, 0.72, 0.768, 0.808, 0.848, 0.878, 0.906, 0.922]
+  all["CIPhotoEffectTonal"] = onColor(["inputExtrapolate": false]) { _ in { v in
+    let g = 0.299 * encoded(max(v.x, 0)) + 0.587 * encoded(max(v.y, 0)) + 0.114 * encoded(max(v.z, 0)), p = min(g, 1) * 16, i = min(Int(p), 15), l = linear(soft[i] + (soft[i + 1] - soft[i]) * (p - Float(i)))
+    return .init(l, l, l, v.w)
+  } }
   all["CIPhotoEffectNoir"] = photo(saturation: 0, contrast: 1.35, lift: -0.02, tint: .one)
   all["CIPhotoEffectFade"] = photo(saturation: 0.7, contrast: 0.8, lift: 0.06, tint: .one)
   all["CIPhotoEffectChrome"] = photo(saturation: 1.3, contrast: 1.1, lift: 0, tint: .one)
@@ -223,7 +232,7 @@ let recipes: [String: Recipe] = {
   all["CISourceInCompositing"] = composite { $0 * $1.w }
   all["CISourceOutCompositing"] = composite { $0 * (1 - $1.w) }
   all["CISourceAtopCompositing"] = composite { $0 * $1.w + $1 * (1 - $0.w) }
-  all["CIAdditionCompositing"] = composite { pointwiseMin($0 + $1, .one) }
+  all["CIAdditionCompositing"] = composite { let sum = $0 + $1; return sum.w > 1 ? sum / sum.w : sum }  // alpha is added too, and more than all is no more
   all["CIMultiplyCompositing"] = composite { $0 * $1 }
   all["CIMaximumCompositing"] = composite { pointwiseMax($0, $1) }
   all["CIMinimumCompositing"] = composite { pointwiseMin($0, $1) }

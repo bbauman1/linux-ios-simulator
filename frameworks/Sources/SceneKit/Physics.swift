@@ -171,10 +171,12 @@ open class SCNPhysicsBody: NSObject, NSCopying {
   fileprivate func ready(_ node: SCNNode, _ m: simd_float4x4, in new: SCNPhysicsWorld) {
     if world !== new { free(); world = new }
     if handle == nil {
-      let concave = type != .dynamic, fallback = physicsShape == nil ? node.geometry.map { SCNPhysicsShape(geometry: $0) } ?? SCNPhysicsShape(node: node) : physicsShape!
+      // A shape made here is as large as the node looks. One from the app keeps its own size.
+      let size = m.parts.scale, options: [SCNPhysicsShape.Option: Any] = [.scale: SCNVector3(size)]
+      let concave = type != .dynamic, fallback = physicsShape ?? node.geometry.map { SCNPhysicsShape(geometry: $0, options: options) } ?? SCNPhysicsShape(node: node, options: options)
       guard let shape = fallback.made(concave) else { return }
       // The geometry lies away from the node's own place when the node has a pivot.
-      let turned = bulletCompound(), aside = physicsShape == nil || fallback.sourceObject is SCNGeometry ? stiff(node.simdPivot.inverse) : .same; bulletCompoundAdd(turned, shape, floats(aside)); bulletShapeFree(shape)
+      let turned = bulletCompound(), aside: simd_float4x4 = if fallback.sourceObject is SCNGeometry { { p in simd_float4x4(position: p.position * size, p.turn, scale: .one) }(node.simdPivot.inverse.parts) } else { .same }; bulletCompoundAdd(turned, shape, floats(aside)); bulletShapeFree(shape)
       let made = bulletBody(turned, floats(stiff(m))); bulletShapeFree(turned)
       handle = made; placed = m; stale = true; moved = true; new.keep(self, made)
     }

@@ -29,6 +29,10 @@ open class PDFAnnotation: NSObject {
   open internal(set) weak var page: PDFPage?
   /// Which one it is in the file, and whether that one is out of date
   var place: Int32?, needsWriting = false
+  /// The place in the document that a link of the file leads to. PDFium can read it but not write it.
+  private var target: PDFDestination?
+  /// Changed where it is in the file, because a new one would lose its target
+  var staysInFile: Bool { place != nil && target != nil && destination === target && url == nil }
   private func changed() { needsWriting = page != nil; page?.changed() }
 
   open var type: String? { didSet { changed() } }
@@ -138,7 +142,16 @@ open class PDFAnnotation: NSObject {
       if count > 0, count < address.count { url = URL(string: String(cString: address)) }
       if target >= 0, let to = page.document?.page(at: Int(target)) { destination = PDFDestination(page: to, at: CGPoint(x: kPDFDestinationUnspecifiedValue, y: kPDFDestinationUnspecifiedValue)) }
     }
-    self.page = page; place = index; needsWriting = false
+    if kind == 15 {
+      paths = (0..<sim_pdf_annot_strokes(handle)).compactMap { i in
+        let count = sim_pdf_annot_stroke(handle, i, nil, 0); guard count > 0 else { return nil }
+        var xy = [Double](repeating: 0, count: Int(count) * 2); _ = sim_pdf_annot_stroke(handle, i, &xy, count)
+        let path = UIBezierPath(), points = (0..<Int(count)).map { CGPoint(x: xy[2 * $0] - bounds.minX, y: xy[2 * $0 + 1] - bounds.minY) }
+        path.move(to: points[0]); for p in points.dropFirst() { path.addLine(to: p) }
+        return path
+      }
+    }
+    self.page = page; place = index; target = destination; needsWriting = false
   }
   /// What PDFium can make: the rest stays as it is in the file.
   var kind: Int32? { let made: Set = [1, 2, 3, 5, 6, 9, 10, 11, 12, 13, 15]; return Self.kinds.first { $0.value == type && made.contains($0.key) }.map { Int32($0.key) } }

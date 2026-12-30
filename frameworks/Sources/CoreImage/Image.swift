@@ -53,7 +53,8 @@ public struct CIImageOption: RawRepresentable, Hashable, Sendable { public let r
   public static let cacheImmediately = Self(rawValue: "kCIImageCacheImmediately"), toneMapHDRtoSDR = Self(rawValue: "kCIImageToneMapHDRtoSDR"), expandToHDR = Self(rawValue: "kCIImageExpandToHDR") }
 public struct CIFormat: RawRepresentable, Hashable, Sendable { public let rawValue: Int32; public init(rawValue: Int32) { self.rawValue = rawValue }
   public static let ARGB8 = Self(rawValue: 265), BGRA8 = Self(rawValue: 266), RGBA8 = Self(rawValue: 264), RGBAh = Self(rawValue: 2056), RGBAf = Self(rawValue: 2312), ABGR8 = Self(rawValue: 267), R8 = Self(rawValue: 261), Rh = Self(rawValue: 2053), Rf = Self(rawValue: 2309)
-  public static let RG8 = Self(rawValue: 262), RGh = Self(rawValue: 2054), RGf = Self(rawValue: 2310), A8 = Self(rawValue: 257), L8 = Self(rawValue: 259), R16 = Self(rawValue: 1797), RGBA16 = Self(rawValue: 1800) }
+  public static let RG8 = Self(rawValue: 262), RGh = Self(rawValue: 2054), RGf = Self(rawValue: 2310), A8 = Self(rawValue: 257), L8 = Self(rawValue: 259), R16 = Self(rawValue: 1797), RGBA16 = Self(rawValue: 1800)
+  public static let A16 = Self(rawValue: 1793), Ah = Self(rawValue: 2049), Af = Self(rawValue: 2305), L16 = Self(rawValue: 1795), Lh = Self(rawValue: 2051), Lf = Self(rawValue: 2307), LA8 = Self(rawValue: 260), LA16 = Self(rawValue: 1796), LAh = Self(rawValue: 2052), LAf = Self(rawValue: 2308), RG16 = Self(rawValue: 1798) }
 
 public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   public let extent: CGRect
@@ -126,8 +127,18 @@ public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
     return CIImage(extent.isInfinite ? extent : extent.applying(matrix)) { area in
       let source = CGRect(x: area.x, y: area.y, width: area.width, height: area.height).applying(back).insetBy(dx: -1, dy: -1)
       let all = render(Area(extent.isInfinite ? source : source.intersection(extent.insetBy(dx: -1, dy: -1))))
+      // Upright pictures go on with their last pixels up to the edge.
+      let flat = !extent.isInfinite && matrix.b == 0 && matrix.c == 0, x0 = Float(extent.minX) + 0.5, x1 = max(Float(extent.maxX) - 0.5, x0), y0 = Float(extent.minY) + 0.5, y1 = max(Float(extent.maxY) - 0.5, y0)
+      let inside = Area(extent.isInfinite ? .infinite : extent.applying(matrix))
       return Pixels(area) { x, y in
         var sum = SIMD4<Float>.zero
+        if flat { if x < inside.x || y < inside.y || x >= inside.x + inside.width || y >= inside.y + inside.height { return sum }
+          for i in 0..<steps { for j in 0..<steps {
+            let u = a * (Float(x) + (Float(i) + 0.5) / Float(steps)) + tx, v = d * (Float(y) + (Float(j) + 0.5) / Float(steps)) + ty
+            sum += all.near(min(max(u, x0), x1), min(max(v, y0), y1))
+          } }
+          return sum / Float(steps * steps)
+        }
         for i in 0..<steps { for j in 0..<steps {
           let u = Float(x) + (Float(i) + 0.5) / Float(steps), v = Float(y) + (Float(j) + 0.5) / Float(steps)
           sum += all.near(a * u + c * v + tx, b * u + d * v + ty)
@@ -281,7 +292,7 @@ public final class CIVector: NSObject, @unchecked Sendable {
 
 public struct CIContextOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
   public static let useSoftwareRenderer = Self(rawValue: "software_renderer"), priorityRequestLow = Self(rawValue: "priority_request_low"), workingColorSpace = Self(rawValue: "working_color_space"), outputColorSpace = Self(rawValue: "output_color_space")
-  public static let workingFormat = Self(rawValue: "working_format"), cacheIntermediates = Self(rawValue: "kCIContextCacheIntermediates"), highQualityDownsample = Self(rawValue: "high_quality_downsample"), allowLowPower = Self(rawValue: "kCIContextAllowLowPower"), name = Self(rawValue: "kCIContextName") }
+  public static let workingFormat = Self(rawValue: "working_format"), cacheIntermediates = Self(rawValue: "kCIContextCacheIntermediates"), highQualityDownsample = Self(rawValue: "high_quality_downsample"), allowLowPower = Self(rawValue: "kCIContextAllowLowPower"), name = Self(rawValue: "kCIContextName"), outputPremultiplied = Self(rawValue: "output_premultiplied"), memoryLimit = Self(rawValue: "kCIContextMemoryLimit") }
 public struct CIImageRepresentationOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue } }
 /// Draws on the processor.
 public final class CIContext: NSObject, @unchecked Sendable {

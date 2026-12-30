@@ -13,6 +13,12 @@ func hue(_ h: Float, _ s: Float, _ v: Float) -> SIMD3<Float> {
   switch Int(k) { case 0: return .init(v, t, p); case 1: return .init(q, v, p); case 2: return .init(p, v, t); case 3: return .init(p, q, v); case 4: return .init(t, p, v); default: return .init(v, p, q) }
 }
 /// A table of colors with `n` steps for each of red, green and blue, red first. The colors are premultiplied floats.
+/// The smallest table, which changes nothing
+let sameColors: Data = {
+  var corners: [SIMD4<Float>] = []
+  for blue in 0...1 { for green in 0...1 { for red in 0...1 { corners.append(SIMD4<Float>(Float(red), Float(green), Float(blue), 1)) } } }
+  return corners.withUnsafeBytes { Data($0) }
+}()
 struct Cube {
   let n: Int, data: [SIMD4<Float>]
   init?(_ f: CIFilter, _ key: String) {
@@ -58,8 +64,8 @@ func addColors(_ all: inout [String: Recipe]) {
     func at(_ v: Float, _ c: Int) -> Float { let t = min(max((v - domain.x) / max(domain.y - domain.x, 1e-6), 0), 1) * Float(n - 1), i = min(Int(t), n - 2), s = t - Float(i); return all[i * 3 + c] * (1 - s) + all[i * 3 + 3 + c] * s }
     return { v in let s = seen(v); return unseen(.init(at(s.x, 0), at(s.y, 1), at(s.z, 2), 1), v.w) }
   }
-  for name in ["CIColorCube", "CIColorCubeWithColorSpace"] { all[name] = onColor(["inputCubeDimension": 2, "inputExtrapolate": false]) { f in guard let cube = Cube(f, "inputCubeData") else { return { $0 } }; return { cube.color($0) } } }
-  all["CIColorCubesMixedWithMask"] = Recipe(["inputCubeDimension": 2, "inputExtrapolate": false], images: [kCIInputImageKey, kCIInputMaskImageKey]) { f in
+  for name in ["CIColorCube", "CIColorCubeWithColorSpace"] { all[name] = onColor(["inputCubeDimension": 2, "inputExtrapolate": false, "inputCubeData": sameColors]) { f in guard let cube = Cube(f, "inputCubeData") else { return { $0 } }; return { cube.color($0) } } }
+  all["CIColorCubesMixedWithMask"] = Recipe(["inputCubeDimension": 2, "inputExtrapolate": false, "inputCube0Data": sameColors, "inputCube1Data": sameColors], images: [kCIInputImageKey, kCIInputMaskImageKey]) { f in
     guard let image = f.image(), let a = Cube(f, "inputCube0Data"), let b = Cube(f, "inputCube1Data"), let mask = f.image(kCIInputMaskImageKey) else { return f.image() }
     return image.blended(with: mask) { mix(a.color($0), b.color($0), min(max(brightness($1), 0), 1)) }.cropped(to: image.extent)
   }
@@ -99,8 +105,13 @@ func addColors(_ all: inout [String: Recipe]) {
     }
   }
   // Heat and X-ray pictures: Apple's exact colors aren't public.
-  all["CIThermal"] = onColor { _ in { v in let t = encoded(min(max(brightness(plain(v)), 0), 1)), c = hue(0.72 * (1 - t), 1 - max(t - 0.85, 0) * 4, min(0.35 + t * 1.4, 1)); return unseen(.init(c.x, c.y, c.z, 1), v.w) } }
-  all["CIXRay"] = onColor { _ in { v in let t = 1 - encoded(min(max(brightness(plain(v)), 0), 1)); return unseen(.init(t * 0.86, t * 0.95, t, 1), v.w) } }
+  // Each is a curve of the brightness as old television counts it, met at 17 points that were measured.
+  func by(_ red: [Float], _ green: [Float], _ blue: [Float]) -> Recipe {
+    func at(_ points: [Float], _ t: Float) -> Float { let p = t * Float(points.count - 1), i = min(Int(p), points.count - 2); return points[i] + (points[i + 1] - points[i]) * (p - Float(i)) }
+    return onColor { _ in { v in let t = encoded(min(max(0.299 * v.x + 0.587 * v.y + 0.114 * v.z, 0), 1)); return .init(linear(at(red, t)), linear(at(green, t)), linear(at(blue, t)), v.w) } }
+  }
+  all["CIThermal"] = by([0.409, 0.411, 0.435, 0.537, 0.695, 0.846, 0.977, 1, 0.993, 1, 0.891, 0.646, 0.29, 0.351, 0.41, 0.348, 0.344], [0, 0, 0, 0, 0, 0.003, 0, 0.614, 0.813, 0.981, 1, 0.998, 1, 0.992, 1, 0.65, 0], [0.351, 0.355, 0.364, 0.435, 0.525, 0.583, 0.537, 0.471, 0.529, 0.583, 0.567, 0.536, 0.531, 0.801, 1, 0.979, 0.986])
+  all["CIXRay"] = by([0.977, 0.975, 0.971, 0.965, 0.953, 0.937, 0.912, 0.881, 0.837, 0.782, 0.708, 0.613, 0.505, 0.286, 0, 0.012, 0], [0.986, 0.982, 0.979, 0.971, 0.959, 0.943, 0.918, 0.887, 0.844, 0.789, 0.717, 0.622, 0.518, 0.295, 0, 0.013, 0], [0.91, 0.907, 0.904, 0.895, 0.882, 0.866, 0.837, 0.802, 0.753, 0.688, 0.598, 0.488, 0.289, 0.067, 0, 0.001, 0])
   all["CIDocumentEnhancer"] = Recipe(["inputAmount": 1]) { f in
     // Paper turns white: each place is measured against the light around it.
     guard let image = f.image(), !image.extent.isInfinite else { return f.image() }
@@ -205,7 +216,7 @@ func addMeasures(_ all: inout [String: Recipe]) {
       let area = Area(r), n = rows ? area.height : area.width, made = Cache { () -> [SIMD4<Float>] in
         let all = image.render(area); var out = [SIMD4<Float>](repeating: .zero, count: n); for y in 0..<area.height { for x in 0..<area.width { out[rows ? y : x] += all.data[y * area.width + x] } }; return out.map { $0 / Float(rows ? area.width : area.height) }
       }
-      return CIImage(CGRect(x: 0, y: 0, width: rows ? 1 : n, height: rows ? n : 1)) { let line = made.value; return Pixels($0) { x, y in let i = rows ? y : x; return (rows ? x : y) == 0 && line.indices.contains(i) ? line[i] : .zero } }
+      return CIImage(CGRect(x: 0, y: 0, width: n, height: 1)) { let line = made.value; return Pixels($0) { x, y in y == 0 && line.indices.contains(x) ? line[x] : .zero } }  // the means of rows lie in a row too
     }
   }
   all["CIRowAverage"] = means(true); all["CIColumnAverage"] = means(false)
@@ -226,7 +237,7 @@ func addMeasures(_ all: inout [String: Recipe]) {
       for i in 0..<256 { dark += bins[i]; darkSum += Double(i) * bins[i]; if dark == 0 || dark == n { continue }; let d = darkSum / dark - (sum - darkSum) / (n - dark), v = dark * (n - dark) * d * d; if v > best { (best, at) = (v, i) } }
       return (Float(at) + 0.999) / 255
     }
-    return image.mapped { v in let one: Float = brightness(v) > level.value ? 1 : 0; return .init(one, one, one, 1) }
+    return image.mapped { v in rgb(v) { $0 > level.value ? 1 : 0 } }
   }
   all["CIKMeans"] = Recipe(part.merging(["inputCount": 8, "inputPasses": 5, "inputPerceptual": false]) { a, _ in a }, images: [kCIInputImageKey, "inputMeans"]) { f in
     guard f.image() != nil else { return nil }; let start = f.image("inputMeans"), n = min(max(start.map { Int($0.extent.width) } ?? Int(f.number("inputCount")), 1), 128), passes = min(max(Int(f.number("inputPasses")), 0), 20)

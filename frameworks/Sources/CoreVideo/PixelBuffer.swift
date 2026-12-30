@@ -279,10 +279,11 @@ extension CVBuffer {
   /// Writes such a picture into this one, in its own format.
   @discardableResult public func _simFill(rgba: UnsafePointer<UInt8>, rowBytes: Int) -> Bool {
     let p = planes, w = width, f = format; guard _simReadable else { return false }
+    let old = (attached(kCVImageBufferYCbCrMatrixKey as String)?.value as? NSString) == kCVImageBufferYCbCrMatrix_ITU_R_601_4, (kr, kb): (Float, Float) = old && Layout.of(f)?.count ?? 0 > 1 ? (0.299, 0.114) : (0.2126, 0.0722)
     for y in 0..<height {
       let from = rgba + y * rowBytes, row = p[0].start + y * p[0].rowBytes, b = row.assumingMemoryBound(to: UInt8.self)
       func order(_ r: Int, _ g: Int, _ bl: Int, _ a: Int?, _ step: Int) { for x in 0..<w { let i = x * step, o = x * 4; b[i + r] = from[o]; b[i + g] = from[o + 1]; b[i + bl] = from[o + 2]; if let a { b[i + a] = from[o + 3] } } }
-      func gray(_ x: Int) -> Float { (0.2126 * Float(from[x * 4]) + 0.7152 * Float(from[x * 4 + 1]) + 0.0722 * Float(from[x * 4 + 2])) / 255 }
+      func gray(_ x: Int) -> Float { (kr * Float(from[x * 4]) + (1 - kr - kb) * Float(from[x * 4 + 1]) + kb * Float(from[x * 4 + 2])) / 255 }
       switch f {
       case kCVPixelFormatType_32BGRA: order(2, 1, 0, 3, 4)
       case kCVPixelFormatType_32RGBA: order(0, 1, 2, 3, 4)
@@ -301,7 +302,7 @@ extension CVBuffer {
         guard y % l.down == 0 else { continue }
         let one = (p[1].start + (y / l.down) * p[1].rowBytes).assumingMemoryBound(to: UInt8.self), two = p.count > 2 ? (p[2].start + (y / l.down) * p[2].rowBytes).assumingMemoryBound(to: UInt8.self) : one + 1, step = p.count > 2 ? 1 : 2, reach: Float = full ? 255 : 224
         for i in 0..<p[1].width {
-          let x = min(w - 1, i * l.across), g = gray(x), cb = (Float(from[x * 4 + 2]) / 255 - g) / (2 * (1 - 0.0722)), cr = (Float(from[x * 4]) / 255 - g) / (2 * (1 - 0.2126))
+          let x = min(w - 1, i * l.across), g = gray(x), cb = (Float(from[x * 4 + 2]) / 255 - g) / (2 * (1 - kb)), cr = (Float(from[x * 4]) / 255 - g) / (2 * (1 - kr))
           one[i * step] = UInt8(max(0, min(255, cb * reach + 128.5))); two[i * step] = UInt8(max(0, min(255, cr * reach + 128.5)))
         }
       }

@@ -58,10 +58,11 @@ func addEffects(_ all: inout [String: Recipe]) {
     Recipe([kCIInputWidthKey: 5, "inputHeight": 5]) { f in
       let w = min(max(Int(f.number(kCIInputWidthKey)) / 2, 0), 100), h = min(max(Int(f.number("inputHeight")) / 2, 0), 100), pick: (SIMD4<Float>, SIMD4<Float>) -> SIMD4<Float> = least ? { pointwiseMin($0, $1) } : { pointwiseMax($0, $1) }
       return f.image()?.around(w, grow: true) { all, x, y in var v = all.at(x, y); for i in -w...w { v = pick(v, all.at(x + i, y)) }; return v }.around(h, grow: true) { all, x, y in var v = all.at(x, y); for i in -h...h { v = pick(v, all.at(x, y + i)) }; return v }
+        .cropped(to: f.image()!.extent.insetBy(dx: CGFloat(least ? w : -w), dy: CGFloat(least ? h : -h)))
     }
   }
   all["CIMorphologyRectangleMaximum"] = box(false); all["CIMorphologyRectangleMinimum"] = box(true)
-  all["CIMorphologyGradient"] = Recipe([kCIInputRadiusKey: 5]) { f in let r = Int(f.number(kCIInputRadiusKey)); guard let big = neighbours(f, r, { pointwiseMax($0, $1) }), let small = neighbours(f, r, { pointwiseMin($0, $1) }) else { return nil }; return big.blended(with: small) { keepAlpha($0 - $1, $0.w) } }
+  all["CIMorphologyGradient"] = Recipe([kCIInputRadiusKey: 5]) { f in let r = Int(f.number(kCIInputRadiusKey)); guard let big = neighbours(f, r, { pointwiseMax($0, $1) }), let small = neighbours(f, r, { pointwiseMin($0, $1) }) else { return nil }; return big.blended(with: small) { keepAlpha($0 - $1, $0.w) }.cropped(to: f.image()!.extent) }
   // Weights that the app gives, first the bottom left one
   func weights(_ name: String, _ w: Int, _ h: Int) {
     for colors in [false, true] {
@@ -210,8 +211,8 @@ func addGenerators(_ all: inout [String: Recipe]) {
     let c = Spot(Float(r.midX), Float(r.midY)), k = min(max(radius, 0), Float(min(r.width, r.height)) / 2), h = Spot(Float(r.width) / 2 - k, Float(r.height) / 2 - k)
     return { p in let d = p - c, q = Spot(abs(d.x), abs(d.y)) - h; return pointwiseMax(q, .zero).length + min(max(q.x, q.y), 0) - k }
   }
-  all["CIRoundedRectangleGenerator"] = made(box.merging([kCIInputRadiusKey: 10, kCIInputColorKey: CIColor.white]) { a, _ in a }, { $0.rect(kCIInputExtentKey) }) { f in let far = outside(f.rect(kCIInputExtentKey), f.number(kCIInputRadiusKey)), c = f.color(kCIInputColorKey).premultiplied; return { c * min(max(0.5 - far($0), 0), 1) } }
-  all["CIRoundedRectangleStrokeGenerator"] = made(box.merging([kCIInputRadiusKey: 10, kCIInputWidthKey: 10, kCIInputColorKey: CIColor.white]) { a, _ in a }, { $0.rect(kCIInputExtentKey).insetBy(dx: -CGFloat($0.number(kCIInputWidthKey) / 2), dy: -CGFloat($0.number(kCIInputWidthKey) / 2)) }) { f in
+  all["CIRoundedRectangleGenerator"] = made(box.merging([kCIInputRadiusKey: 10, "inputSmoothness": 0, kCIInputColorKey: CIColor.white]) { a, _ in a }, { $0.rect(kCIInputExtentKey) }) { f in let far = outside(f.rect(kCIInputExtentKey), f.number(kCIInputRadiusKey)), c = f.color(kCIInputColorKey).premultiplied; return { c * min(max(0.5 - far($0), 0), 1) } }
+  all["CIRoundedRectangleStrokeGenerator"] = made(box.merging([kCIInputRadiusKey: 10, "inputSmoothness": 0, kCIInputWidthKey: 10, kCIInputColorKey: CIColor.white]) { a, _ in a }, { $0.rect(kCIInputExtentKey).insetBy(dx: -CGFloat($0.number(kCIInputWidthKey) / 2), dy: -CGFloat($0.number(kCIInputWidthKey) / 2)) }) { f in
     let far = outside(f.rect(kCIInputExtentKey), f.number(kCIInputRadiusKey)), c = f.color(kCIInputColorKey).premultiplied, w = f.number(kCIInputWidthKey) / 2; return { c * min(max(w + 0.5 - abs(far($0)), 0), 1) }
   }
   for name in ["CIBlurredRectangleGenerator", "CIBlurredRoundedRectangleGenerator"] {

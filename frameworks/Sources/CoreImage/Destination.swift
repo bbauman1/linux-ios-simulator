@@ -83,29 +83,45 @@ extension CIContext {
 }
 
 extension CIImage {
-  /// The first row of the memory is the top of the picture. Colors are premultiplied. Formats with 8 bits or floats per color work; others give an empty picture.
+  /// The first row of the memory is the top of the picture. Colors are premultiplied. Without a color space the values are taken as they are.
+  /// Formats with 8 or 16 bits or floats per color work; others give an empty picture.
   public convenience init(bitmapData data: Data, bytesPerRow row: Int, size: CGSize, format: CIFormat, colorSpace: CGColorSpace?) {
-    let w = Int(size.width), h = Int(size.height), unit: Int = switch format { case .RGBA8, .BGRA8, .ARGB8, .ABGR8, .Rf: 4; case .RGBAf: 16; case .RG8, .Rh: 2; default: 1 }
-    self.init(width: w, height: h) {
-      var out = [UInt8](repeating: 0, count: w * h * 4); guard data.count >= row * (h - 1) + w * unit, row >= w * unit else { return out }
-      let order: [Int] = switch format { case .RGBA8: [0, 1, 2, 3]; case .BGRA8: [2, 1, 0, 3]; case .ARGB8: [1, 2, 3, 0]; case .ABGR8: [3, 2, 1, 0]; default: [] }
-      func byte(_ v: Float) -> UInt8 { UInt8(min(max(v.isNaN ? 0 : v, 0), 1) * 255 + 0.5) }
-      data.withUnsafeBytes { from in
-        for y in 0..<h { for x in 0..<w {
-          let p = y * row + x * unit, q = (y * w + x) * 4
-          switch format {
-          case .RGBA8, .BGRA8, .ARGB8, .ABGR8: for i in 0..<4 { out[q + i] = from[p + order[i]] }
-          case .RGBAf: for i in 0..<4 { out[q + i] = byte(from.loadUnaligned(fromByteOffset: p + i * 4, as: Float.self)) }
-          case .Rf: out[q] = byte(from.loadUnaligned(fromByteOffset: p, as: Float.self)); out[q + 3] = 255
-          case .RG8: out[q] = from[p]; out[q + 1] = from[p + 1]; out[q + 3] = 255
-          case .R8: out[q] = from[p]; out[q + 3] = 255
-          case .L8: out[q] = from[p]; out[q + 1] = from[p]; out[q + 2] = from[p]; out[q + 3] = 255
-          case .A8: out[q + 3] = from[p]
-          default: break
+    // Which colors come in which order (0 to 3, or 4 for grey), and how each is written
+    enum Kind: Int { case byte = 1, short = 2, half = 3, float = 4; var size: Int { self == .half ? 2 : rawValue } }
+    let layout: ([Int], Kind)? = switch format {
+    case .RGBA8: ([0, 1, 2, 3], .byte); case .BGRA8: ([2, 1, 0, 3], .byte); case .ARGB8: ([3, 0, 1, 2], .byte); case .ABGR8: ([3, 2, 1, 0], .byte)
+    case .RGBA16: ([0, 1, 2, 3], .short); case .RGBAh: ([0, 1, 2, 3], .half); case .RGBAf: ([0, 1, 2, 3], .float)
+    case .R8: ([0], .byte); case .R16: ([0], .short); case .Rh: ([0], .half); case .Rf: ([0], .float)
+    case .RG8: ([0, 1], .byte); case .RG16: ([0, 1], .short); case .RGh: ([0, 1], .half); case .RGf: ([0, 1], .float)
+    case .L8: ([4], .byte); case .L16: ([4], .short); case .Lh: ([4], .half); case .Lf: ([4], .float)
+    case .LA8: ([4, 3], .byte); case .LA16: ([4, 3], .short); case .LAh: ([4, 3], .half); case .LAf: ([4, 3], .float)
+    case .A8: ([3], .byte); case .A16: ([3], .short); case .Ah: ([3], .half); case .Af: ([3], .float)
+    default: nil
+    }
+    let w = Int(size.width), h = Int(size.height), name = (colorSpace?.name as String?)?.lowercased() ?? ""
+    self.init(CGRect(x: 0, y: 0, width: w, height: h)) { area in
+      guard let (order, kind) = layout, data.count >= row * (h - 1) + w * order.count * kind.size, row >= w * order.count * kind.size else { return Pixels(area) }
+      let asIs = unmanaged || colorSpace == nil || name.contains("linear"), solid = !order.contains(3)
+      return data.withUnsafeBytes { from in
+        Pixels(area) { x, y in
+          guard x >= 0, y >= 0, x < w, y < h else { return .zero }
+          var one = SIMD4<Float>(0, 0, 0, solid ? 1 : 0), at = (h - 1 - y) * row + x * order.count * kind.size
+          for to in order {
+            let v: Float = switch kind {
+            case .byte: Float(from[at]) / 255
+            case .short: Float(from.loadUnaligned(fromByteOffset: at, as: UInt16.self)) / 65535
+            case .half: Float(Float16(bitPattern: from.loadUnaligned(fromByteOffset: at, as: UInt16.self)))
+            case .float: from.loadUnaligned(fromByteOffset: at, as: Float.self)
+            }
+            if to == 4 { one = .init(v, v, v, one.w) } else { one[to] = v }
+            at += kind.size
           }
-        } }
+          if asIs { return one }
+          let a = one.w; if a == 0 { return .zero }
+          func light(_ v: Float) -> Float { let u = v / a; return (u < 0 ? -linear(-u) : linear(u)) * a }
+          return .init(light(one.x), light(one.y), light(one.z), a)
+        }
       }
-      return out
     }
   }
 }
