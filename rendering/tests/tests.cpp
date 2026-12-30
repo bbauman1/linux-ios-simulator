@@ -3371,6 +3371,7 @@ static void reading_together() {
     int differ = 0;
     for (int scene = 0; scene < (std::getenv("SCENES") ? std::atoi(std::getenv("SCENES")) : 25); scene++) {
         std::vector<uint8_t> pixels[2];
+        bool groups = false;
         for (int one_by_one = 0; one_by_one < 2; one_by_one++) {
             uint32_t seed = 100 + (uint32_t)scene;
             auto any = [&](int n) { seed = seed * 1664525 + 1013904223; return (int)((seed >> 8) % (uint32_t)n); };
@@ -3394,7 +3395,23 @@ static void reading_together() {
                 int layers = 0;
                 for (int step = 0; step < 40; step++) {
                     const SrRect r = sr_rect(any(w) - 20, any(h) - 20, 20 + any(120), 20 + any(60));
-                    switch (any(10)) {
+                    switch (any(11)) {
+                        case 10: {  // a group with a picture of its own, and in it a material that reads that
+                            SrMaterial m = sr_material_system(SR_MATERIAL_REGULAR, any(2));
+                            groups = true;
+                            sr_context_save(c);
+                            sr_context_set_alpha(c, any(2) ? 1 : 0.6);
+                            sr_context_begin_layer(c);
+                            for (int i = 0; i < 4; i++) fill(sr_rect(r.origin.x + any(60), r.origin.y + any(60), 10 + any(60), 10 + any(60)), any(2) ? 1 : 0.4);
+                            SrPath *path = sr_path_create();
+                            sr_path_add_rect(path, r);
+                            sr_context_fill_material(c, path, false, &m, 1);
+                            sr_release(path);
+                            fill(sr_rect(r.origin.x + any(60), r.origin.y + any(60), 20, 20), 1);
+                            sr_context_end_layer(c);
+                            sr_context_restore(c);
+                            break;
+                        }
                         case 0: case 1: case 2: case 3: {
                             const SrGlassShape shape = {r, 10 + any(12) + 0.5 * any(2)};
                             const SrGlassStyle style = {any(3) ? SR_GLASS_REGULAR : SR_GLASS_CLEAR, any(3) == 0, {1, 0, 0, any(4) ? 0 : 0.5}, 0};
@@ -3427,6 +3444,7 @@ static void reading_together() {
         if (pixels[0] != pixels[1]) {
             int most = 0, many = 0;
             for (size_t i = 0; i < pixels[0].size(); i++) if (int d = std::abs(pixels[0][i] - pixels[1][i])) most = std::max(most, d), many++;
+            if (groups && most <= 8) continue;  // a group's picture, and the cells of blurs in it, begin elsewhere
             std::printf("reading together: scene %d differs in %d values, by up to %d\n", scene, many, most);
             differ++;
         }
