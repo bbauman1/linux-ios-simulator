@@ -7,6 +7,7 @@
 #import <QuartzCore/QuartzCore.h>
 #import <CoreMedia/CoreMedia.h>
 #import <CoreVideo/CoreVideo.h>
+#import <AVFoundation/AVFAudio.h>
 #import <dispatch/dispatch.h>
 NS_ASSUME_NONNULL_BEGIN
 @class CIImage, AVAssetTrack, AVMetadataItem, AVVideoComposition, AVAudioMix, AVCaptureConnection, AVCaptureOutput, AVCaptureInputPort;
@@ -227,7 +228,7 @@ typedef NS_ENUM(NSInteger, AVAssetReaderStatus) { AVAssetReaderStatusUnknown, AV
 @property(nonatomic) CMTimeRange timeRange;
 @property(nonatomic, readonly) NSArray<AVAssetReaderOutput *> *outputs;
 - (BOOL)canAddOutput:(AVAssetReaderOutput *)output;
-- (void)addOutput:(AVAssetReaderOutput *)output;
+- (void)addOutput:(AVAssetReaderOutput *)output NS_SWIFT_NAME(add(_:));
 - (BOOL)startReading;
 - (void)cancelReading;
 @end
@@ -267,7 +268,7 @@ typedef NS_ENUM(NSInteger, AVAssetWriterStatus) { AVAssetWriterStatusUnknown, AV
 @property(nonatomic, readonly) NSArray<AVAssetWriterInput *> *inputs;
 - (BOOL)canApplyOutputSettings:(nullable NSDictionary<NSString *, id> *)outputSettings forMediaType:(AVMediaType)mediaType;
 - (BOOL)canAddInput:(AVAssetWriterInput *)input;
-- (void)addInput:(AVAssetWriterInput *)input;
+- (void)addInput:(AVAssetWriterInput *)input NS_SWIFT_NAME(add(_:));
 - (BOOL)startWriting;
 - (void)startSessionAtSourceTime:(CMTime)startTime;
 - (void)endSessionAtSourceTime:(CMTime)endTime;
@@ -383,16 +384,54 @@ typedef NS_ENUM(NSInteger, AVPlayerTimeControlStatus) { AVPlayerTimeControlStatu
 @property(nonatomic, readonly) CGRect videoRect;
 @end
 typedef NS_ENUM(NSInteger, AVQueuedSampleBufferRenderingStatus) { AVQueuedSampleBufferRenderingStatusUnknown, AVQueuedSampleBufferRenderingStatusRendering, AVQueuedSampleBufferRenderingStatusFailed };
-@interface AVSampleBufferDisplayLayer : CALayer
-@property(copy) AVLayerVideoGravity videoGravity;
-@property(nonatomic, readonly) AVQueuedSampleBufferRenderingStatus status;
-@property(nonatomic, readonly, nullable) NSError *error;
-@property(readonly, getter=isReadyForMoreMediaData) BOOL readyForMoreMediaData;
-- (void)enqueueSampleBuffer:(CMSampleBufferRef)sampleBuffer;
+/// Something that takes samples and shows or plays each at its time.
+@protocol AVQueuedSampleBufferRendering <NSObject>
+@property(nonatomic, readonly) CMTimebaseRef timebase;
+@property(nonatomic, readonly, getter=isReadyForMoreMediaData) BOOL readyForMoreMediaData;
+- (void)enqueueSampleBuffer:(CMSampleBufferRef)sampleBuffer NS_SWIFT_NAME(enqueue(_:));
 - (void)flush;
-- (void)flushAndRemoveImage;
 - (void)requestMediaDataWhenReadyOnQueue:(dispatch_queue_t)queue usingBlock:(void (^)(void))block;
 - (void)stopRequestingMediaData;
+@end
+/// Shows pixel buffers. Without a control timebase or a synchronizer, or marked to display immediately, a picture shows at once.
+@interface AVSampleBufferVideoRenderer : NSObject <AVQueuedSampleBufferRendering>
+@property(nonatomic, readonly) AVQueuedSampleBufferRenderingStatus status;
+@property(nonatomic, readonly, nullable) NSError *error;
+@property(nonatomic, readonly) BOOL requiresFlushToResumeDecoding;
+- (void)flushWithRemovalOfDisplayedImage:(BOOL)removeDisplayedImage completionHandler:(nullable void (^)(void))handler;
+@end
+@interface AVSampleBufferDisplayLayer : CALayer <AVQueuedSampleBufferRendering>
+@property(copy) AVLayerVideoGravity videoGravity;
+@property(nonatomic, retain, nullable) __attribute__((NSObject)) CMTimebaseRef controlTimebase;
+@property(nonatomic, readonly) AVSampleBufferVideoRenderer *sampleBufferRenderer;
+@property(nonatomic, readonly) AVQueuedSampleBufferRenderingStatus status;
+@property(nonatomic, readonly, nullable) NSError *error;
+@property(nonatomic, readonly) BOOL requiresFlushToResumeDecoding;
+@property(nonatomic) BOOL preventsDisplaySleepDuringVideoPlayback, preventsCapture;
+- (void)flushAndRemoveImage;
+@end
+FOUNDATION_EXPORT NSNotificationName const AVSampleBufferDisplayLayerReadyForDisplayDidChangeNotification, AVSampleBufferDisplayLayerFailedToDecodeNotification,
+    AVSampleBufferDisplayLayerRequiresFlushToResumeDecodingDidChangeNotification, AVSampleBufferAudioRendererWasFlushedAutomaticallyNotification;
+/// Takes sound at the pace it would play, without playing it.
+@interface AVSampleBufferAudioRenderer : NSObject <AVQueuedSampleBufferRendering>
+@property(nonatomic, readonly) AVQueuedSampleBufferRenderingStatus status;
+@property(nonatomic, readonly, nullable) NSError *error;
+@property(nonatomic) float volume;
+@property(nonatomic, getter=isMuted) BOOL muted;
+@property(nonatomic, copy) AVAudioTimePitchAlgorithm audioTimePitchAlgorithm;
+@end
+/// Keeps several renderers on one clock.
+@interface AVSampleBufferRenderSynchronizer : NSObject
+@property(nonatomic, readonly) CMTimebaseRef timebase;
+@property(nonatomic) float rate;
+@property(nonatomic) BOOL delaysRateChangeUntilHasSufficientMediaData;
+@property(nonatomic, readonly) NSArray<id<AVQueuedSampleBufferRendering>> *renderers;
+- (CMTime)currentTime;
+- (void)setRate:(float)rate time:(CMTime)time;
+- (void)addRenderer:(id<AVQueuedSampleBufferRendering>)renderer;
+- (void)removeRenderer:(id<AVQueuedSampleBufferRendering>)renderer atTime:(CMTime)time completionHandler:(nullable void (^)(BOOL didRemoveRenderer))handler;
+- (id)addPeriodicTimeObserverForInterval:(CMTime)interval queue:(nullable dispatch_queue_t)queue usingBlock:(void (^)(CMTime time))block;
+- (void)removeTimeObserver:(id)observer;
 @end
 
 // MARK: Sound

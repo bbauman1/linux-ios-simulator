@@ -20,7 +20,7 @@ CF_EXPORT vImage_Error vImageMatrixMultiply_ARGB8888(const vImage_Buffer *src, c
 CF_EXPORT vImage_Error vImagePermuteChannels_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, const uint8_t map[4], vImage_Flags flags);
 /// 8 bits per component and 32 per pixel only.
 CF_EXPORT vImage_Error vImageBuffer_InitWithCGImage(vImage_Buffer *buffer, vImage_CGImageFormat *format, const CGFloat *background, CGImageRef image, vImage_Flags flags);
-CF_EXPORT CGImageRef vImageCreateCGImageFromBuffer(const vImage_Buffer *buffer, const vImage_CGImageFormat *format, void (*callback)(void *info, void *data), void *info, vImage_Flags flags, vImage_Error *error) CF_RETURNS_RETAINED;
+CF_EXPORT CGImageRef vImageCreateCGImageFromBuffer(const vImage_Buffer *buffer, const vImage_CGImageFormat *format, void (*callback)(void *info, void *data), void *info, vImage_Flags flags, vImage_Error *error);
 
 // Alpha comes first, as in the functions' names. Other orders go through vImagePermuteChannels_ARGB8888.
 CF_EXPORT vImage_Error vImagePremultiplyData_ARGB8888(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
