@@ -22,11 +22,11 @@ enum Media {
     guard ["http", "https"].contains(url.scheme?.lowercased()) else { return ["-i", "/dev/null"] }
     return ["-protocol_whitelist", "http,https,tcp,tls,crypto,httpproxy"] + (url.scheme?.lowercased() == "https" ? ["-tls_verify", "1", "-ca_file", certificates] : []) + ["-i", url.absoluteString]
   }
-  static func start(_ name: String, _ arguments: [String], errors: Pipe? = nil, folder: URL? = nil) -> (Process, FileHandle)? {
+  static func start(_ name: String, _ arguments: [String], errors: Pipe? = nil, folder: URL? = nil, input: FileHandle = .nullDevice) -> (Process, FileHandle)? {
     guard let path = tool(name) else { return nil }
     let p = Process(), out = Pipe()
     p.executableURL = URL(fileURLWithPath: path); p.arguments = arguments; if let folder { p.currentDirectoryURL = folder }
-    p.standardInput = FileHandle.nullDevice; p.standardError = errors ?? FileHandle.nullDevice; p.standardOutput = out
+    p.standardInput = input; p.standardError = errors ?? FileHandle.nullDevice; p.standardOutput = out
     do { try p.run() } catch { return nil }
     return (p, out.fileHandleForReading)
   }
@@ -72,6 +72,12 @@ enum Media {
     return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
       bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
   }
+  /// One frame's bytes
+  static func pixels(_ url: URL, at seconds: Double, _ w: Int, _ h: Int, _ kind: PixelKind, turned: Bool) -> Data? {
+    guard let (p, out) = start("ffmpeg", ["-v", "error"] + (turned ? [] : ["-noautorotate"]) + ["-ss", String(max(0, seconds))] + source(url) + ["-frames:v", "1", "-an", "-vf", "scale=\(w):\(h):out_range=\(kind.full ? "full" : "limited")", "-pix_fmt", kind.name, "-f", "rawvideo", "pipe:1"]) else { return nil }
+    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    return data.count == kind.bytes(w, h) ? data : nil
+  }
   static func frame(_ url: URL, at seconds: Double, _ w: Int, _ h: Int) -> CGImage? {
     guard let (p, out) = start("ffmpeg", ["-v", "error", "-ss", String(max(0, seconds))] + source(url) + ["-frames:v", "1", "-an", "-vf", "scale=\(w):\(h)", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { return nil }
     let data = out.readDataToEndOfFile(); p.waitUntilExit()
@@ -81,20 +87,24 @@ enum Media {
 extension Array { fileprivate func appending(_ more: [Element]) -> [Element] { self + more } }
 
 /// Decodes a video from some time on, a few frames ahead of what is shown. ffmpeg waits while nobody takes frames.
-final class Frames: @unchecked Sendable {
-  static let rate = 30.0
-  private let lock = NSCondition(), start: Double, w: Int, h: Int
-  private var process: Process?, ready: [(Double, CGImage)] = [], stopped = false
+/// `make` turns the bytes of a frame into the picture, on the decoding thread. A frame without a picture is left out.
+final class Frames<Picture>: @unchecked Sendable {
+  private let lock = NSCondition()
+  private var process: Process?, ready: [(at: Double, picture: Picture)] = [], stopped = false
   private(set) var ended = false, shown = false
-  init(_ url: URL, from start: Double, _ w: Int, _ h: Int) {
-    self.start = start; self.w = w; self.h = h
+  /// The frame that was taken last
+  private(set) var last: (at: Double, picture: Picture)?
+  /// `turned` applies the camera's turn. `kind` says how pixels lie in memory.
+  init(_ url: URL, from start: Double, _ w: Int, _ h: Int, rate: Double, _ kind: PixelKind, turned: Bool, _ make: @escaping (Data, Double) -> Picture?) {
+    let make = _Sent(make)
     Thread.detachNewThread { [weak self] in
-      guard let (p, out) = Media.start("ffmpeg", ["-v", "error", "-ss", String(max(0, start))] + Media.source(url) + ["-an", "-vf", "fps=\(Int(Frames.rate)),scale=\(w):\(h)", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { self?.end(); return }
+      guard let (p, out) = Media.start("ffmpeg", ["-v", "error"] + (turned ? [] : ["-noautorotate"]) + ["-ss", String(max(0, start))] + Media.source(url) + ["-an", "-vf", "fps=\(rate),scale=\(w):\(h):out_range=\(kind.full ? "full" : "limited")", "-pix_fmt", kind.name, "-f", "rawvideo", "pipe:1"]) else { self?.end(); return }
       guard self?.began(p) == true else { p.terminate(); return }
       var n = 0
-      while true {
-        guard let data = Media.read(out, w * h * 4), let image = Media.image(data, w, h), self?.add(start + Double(n) / Frames.rate, image) == true else { break }
+      while let data = Media.read(out, kind.bytes(w, h)) {
+        let t = start + Double(n) / rate
         n += 1
+        if let picture = make.value(data, t) { guard self?.add(t, picture) == true else { break } } else if self == nil { break }
       }
       p.terminate(); self?.end()
     }
@@ -102,19 +112,22 @@ final class Frames: @unchecked Sendable {
   deinit { stop() }
   private func began(_ p: Process) -> Bool { lock.lock(); defer { lock.unlock() }; process = p; return !stopped }
   private func end() { lock.lock(); ended = true; lock.unlock() }
-  private func add(_ t: Double, _ image: CGImage) -> Bool {
+  private func add(_ t: Double, _ picture: Picture) -> Bool {
     lock.lock(); defer { lock.unlock() }
     while ready.count >= 8, !stopped { lock.wait() }
-    ready.append((t, image))
+    ready.append((t, picture))
     return !stopped
   }
   func stop() { lock.lock(); stopped = true; process?.terminate(); lock.broadcast(); lock.unlock() }
   /// The newest frame due at a time, or nil if the last one still stands.
-  func take(_ t: Double) -> CGImage? {
+  func take(_ t: Double) -> Picture? {
     lock.lock(); defer { lock.unlock() }
-    var image: CGImage?
-    while let f = ready.first, f.0 <= t + 0.001 { image = f.1; ready.removeFirst() }
-    if image != nil { shown = true; lock.signal() }
-    return image
+    var new = false
+    while let f = ready.first, f.at <= t + 0.001 { last = f; new = true; ready.removeFirst() }
+    if new { shown = true; lock.signal() }
+    return new ? last!.picture : nil
   }
+  /// A frame that nobody took is due at a time.
+  func hasNew(_ t: Double) -> Bool { lock.lock(); defer { lock.unlock() }; return ready.first.map { $0.at <= t + 0.001 } ?? false }
+  var hasAny: Bool { lock.lock(); defer { lock.unlock() }; return !ready.isEmpty || ended }
 }

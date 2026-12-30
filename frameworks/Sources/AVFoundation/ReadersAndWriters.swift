@@ -18,17 +18,24 @@ public let AVVideoCleanApertureKey = "AVVideoCleanApertureKey", AVVideoCleanAper
 public let AVVideoColorPropertiesKey = "AVVideoColorPropertiesKey", AVVideoColorPrimariesKey = "ColorPrimaries", AVVideoTransferFunctionKey = "TransferFunction", AVVideoYCbCrMatrixKey = "YCbCrMatrix", AVVideoAllowWideColorKey = "AVVideoAllowWideColor"
 public let AVVideoColorPrimaries_ITU_R_709_2 = "ITU_R_709_2", AVVideoColorPrimaries_P3_D65 = "P3_D65", AVVideoColorPrimaries_ITU_R_2020 = "ITU_R_2020", AVVideoTransferFunction_ITU_R_709_2 = "ITU_R_709_2", AVVideoYCbCrMatrix_ITU_R_709_2 = "ITU_R_709_2", AVVideoYCbCrMatrix_ITU_R_601_4 = "ITU_R_601_4", AVVideoYCbCrMatrix_ITU_R_2020 = "ITU_R_2020"
 
-private func number(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue ?? (v as? Int).map(Double.init) ?? (v as? UInt32).map(Double.init) ?? (v as? Double) ?? (v as? CGFloat).map { Double($0) } ?? (v as? Float).map(Double.init) }
+func number(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue ?? (v as? Int).map(Double.init) ?? (v as? UInt32).map(Double.init) ?? (v as? Double) ?? (v as? CGFloat).map { Double($0) } ?? (v as? Float).map(Double.init) }
 
 /// The kinds of pixels that go in and out, by ffmpeg's names
-private struct Kind {
+struct PixelKind: Sendable {
   let type: OSType, name: String, tag: String, full: Bool
-  static let all = [Kind(type: kCVPixelFormatType_32BGRA, name: "bgra", tag: "BGRA", full: true), Kind(type: kCVPixelFormatType_32RGBA, name: "rgba", tag: "RGBA", full: true), Kind(type: kCVPixelFormatType_32ARGB, name: "argb", tag: "ARGB", full: true),
-                    Kind(type: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, name: "nv12", tag: "NV12", full: false), Kind(type: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, name: "nv12", tag: "NV12", full: true)]
-  static func of(_ t: OSType) -> Kind? { all.first { $0.type == t } }
+  static let all = [PixelKind(type: kCVPixelFormatType_32BGRA, name: "bgra", tag: "BGRA", full: true), PixelKind(type: kCVPixelFormatType_32RGBA, name: "rgba", tag: "RGBA", full: true), PixelKind(type: kCVPixelFormatType_32ARGB, name: "argb", tag: "ARGB", full: true),
+                    PixelKind(type: kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange, name: "nv12", tag: "NV12", full: false), PixelKind(type: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, name: "nv12", tag: "NV12", full: true)]
+  static func of(_ t: OSType) -> PixelKind? { all.first { $0.type == t } }
   /// Bytes in a row and rows of each plane, without any room between them
   func planes(_ w: Int, _ h: Int) -> [(Int, Int)] { name == "nv12" ? [(w, h), ((w + 1) / 2 * 2, (h + 1) / 2)] : [(w * 4, h)] }
   func bytes(_ w: Int, _ h: Int) -> Int { planes(w, h).reduce(0) { $0 + $1.0 * $1.1 } }
+  func buffer(_ data: Data, _ w: Int, _ h: Int) -> CVPixelBuffer? {
+    var made: CVPixelBuffer?, data = data
+    let more = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](), kCVPixelBufferMetalCompatibilityKey as String: true] as [String: Any]
+    guard data.count == bytes(w, h), CVPixelBufferCreate(nil, w, h, type, more as CFDictionary, &made) == kCVReturnSuccess, let made else { return nil }
+    data.withUnsafeMutableBytes { copy(made, $0.baseAddress!, into: true) }
+    return made
+  }
   /// Between a pixel buffer and packed bytes
   func copy(_ b: CVPixelBuffer, _ packed: UnsafeMutableRawPointer, into: Bool) {
     CVPixelBufferLockBaseAddress(b, []); defer { CVPixelBufferUnlockBaseAddress(b, []) }
@@ -67,30 +74,32 @@ open class AVAssetReader: _AVObject, @unchecked Sendable {
     changed(); return true
   }
   open func cancelReading() { if status == .reading { finish(.cancelled) } }
-  fileprivate func finish(_ s: Status, _ e: (any Error)? = nil) { lock.withLock { state = s; problem = e }; if s != .completed { outputs.forEach { $0.stop() } }; changed() }
-  fileprivate func ended() { if status == .reading, outputs.allSatisfy(\.isDone) { finish(.completed) } }
+  func finish(_ s: Status, _ e: (any Error)? = nil) { lock.withLock { state = s; problem = e }; if s != .completed { outputs.forEach { $0.stop() } }; changed() }
+  func ended() { if status == .reading, outputs.allSatisfy(\.isDone) { finish(.completed) } }
   deinit { outputs.forEach { $0.stop() } }
 }
 open class AVAssetReaderOutput: NSObject, @unchecked Sendable {
   open var mediaType: AVMediaType { .video }
   open var alwaysCopiesSampleData = true, supportsRandomAccess = false
-  fileprivate weak var reader: AVAssetReader?
-  fileprivate var isDone = false
-  fileprivate func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool { false }
-  fileprivate func stop() {}
+  weak var reader: AVAssetReader?
+  var isDone = false
+  func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool { false }
+  func stop() {}
   open func copyNextSampleBuffer() -> CMSampleBuffer? { nil }
 }
 /// Without settings it gives decoded samples too, because compressed ones aren't handed out here.
 open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
   public let track: AVAssetTrack, outputSettings: [String: Any]?
   open var audioTimePitchAlgorithm = AVAudioTimePitchAlgorithm.spectral
-  private let kind: Kind, size: (Int, Int), sound: AudioStreamBasicDescription
+  private let kind: PixelKind, size: (Int, Int), sound: AudioStreamBasicDescription
   private var process: Process?, out: FileHandle?, times: [Double] = [], next = 0, from = 0.0
   private let lock = NSLock()
+  /// For a mix of tracks: their places in the file and what ffmpeg works out as their volume
+  var mixing: [(index: Int, volume: String)]?
   override open var mediaType: AVMediaType { track.mediaType }
   public init(track: AVAssetTrack, outputSettings s: [String: Any]?) {
     self.track = track; outputSettings = s
-    kind = Kind.of(OSType(number(s?[kCVPixelBufferPixelFormatTypeKey as String]) ?? 0)) ?? Kind.of(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)!
+    kind = PixelKind.of(OSType(number(s?[kCVPixelBufferPixelFormatTypeKey as String]) ?? 0)) ?? PixelKind.of(kCVPixelFormatType_420YpCbCr8BiPlanarVideoRange)!
     size = (Int(number(s?[kCVPixelBufferWidthKey as String]) ?? track.naturalSize.width), Int(number(s?[kCVPixelBufferHeightKey as String]) ?? track.naturalSize.height))
     let source = track.track, channels = UInt32(number(s?[AVNumberOfChannelsKey]) ?? Double(source.channels > 0 ? source.channels : 2)), float = (s?[AVLinearPCMIsFloatKey] as? Bool) ?? (number(s?[AVLinearPCMIsFloatKey]) ?? 0 != 0)
     let bits = float ? 32 : [16, 24, 32].contains(number(s?[AVLinearPCMBitDepthKey]) ?? 16) ? UInt32(number(s?[AVLinearPCMBitDepthKey]) ?? 16) : 16
@@ -103,7 +112,7 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     let text = String(decoding: out.readDataToEndOfFile(), as: UTF8.self); p.waitUntilExit()
     return text.split(separator: "\n").compactMap { line in let parts = line.split(separator: ","); return parts.count > 1 && parts[1].contains("D") ? nil : parts.first.flatMap { Double($0) } }.sorted()
   }
-  override fileprivate func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool {
+  override func begin(_ url: URL, _ start: Double, _ end: Double) -> Bool {
     let index = Int(track.trackID) - 1, video = mediaType == .video
     var a = ["-v", "error", "-copyts", "-noautorotate"] + Media.source(url) + ["-map", "0:\(index)"]
     let range = (start > 0 ? ["start=\(start)"] : []) + (end < .infinity ? ["end=\(end)"] : [])
@@ -113,14 +122,20 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
       a += ["-vf", ((range.isEmpty ? [] : ["trim=" + range.joined(separator: ":")]) + [scale]).joined(separator: ","), "-fps_mode", "passthrough", "-pix_fmt", kind.name] + ["-f", "rawvideo", "pipe:1"]
     } else {
       guard mediaType == .audio else { return false }
-      if !range.isEmpty { a += ["-af", "atrim=" + range.joined(separator: ":")] }
+      let trim = range.isEmpty ? "" : ",atrim=" + range.joined(separator: ":")
+      if let mixing {
+        // Every track with its volume, then their sum
+        let parts = mixing.enumerated().map { i, m in "[0:\(m.index)]asetnsamples=n=64:p=0,volume='\(m.volume)':eval=frame[a\(i)]" }
+        a.removeLast(2)
+        a += ["-filter_complex", parts.joined(separator: ";") + ";" + mixing.indices.map { "[a\($0)]" }.joined() + "amix=inputs=\(mixing.count):normalize=0\(trim)[out]", "-map", "[out]"]
+      } else if !trim.isEmpty { a += ["-af", String(trim.dropFirst())] }
       let float = sound.mFormatFlags & kAudioFormatFlagIsFloat != 0
       a += ["-ac", String(sound.mChannelsPerFrame), "-ar", String(Int(sound.mSampleRate)), "-f", float ? "f32le" : "s\(sound.mBitsPerChannel)le", "pipe:1"]
     }
     guard let (p, o) = Media.start("ffmpeg", a) else { return false }
     from = start; process = p; out = o; return true
   }
-  override fileprivate func stop() { process?.terminate() }
+  override func stop() { process?.terminate() }
   override open func copyNextSampleBuffer() -> CMSampleBuffer? {
     lock.lock()
     guard !isDone, let out, let reader, reader.status == .reading else { lock.unlock(); return nil }
@@ -288,7 +303,7 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
   }
   fileprivate func append(_ b: CVPixelBuffer, _ at: CMTime) -> Bool {
     let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b), type = CVPixelBufferGetPixelFormatType(b)
-    guard let kind = Kind.of(type) else { NSLog("tapsim: a movie can't be written from pixels of the format %u", type); writer?.fail(AVError(.exportFailed)); return false }
+    guard let kind = PixelKind.of(type) else { NSLog("tapsim: a movie can't be written from pixels of the format %u", type); writer?.fail(AVError(.exportFailed)); return false }
     if let shape { guard shape == (w, h, type) else { writer?.fail(AVError(.exportFailed)); return false } } else { shape = (w, h, type) }
     var data = Data(count: kind.bytes(w, h)); data.withUnsafeMutableBytes { kind.copy(b, $0.baseAddress!, into: false) }
     return push(at, data)
@@ -312,7 +327,7 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
     guard let writer else { return false }
     let to = writer.folder.appendingPathComponent(UUID().uuidString + ".mkv"), s = outputSettings
     var a = ["-v", "error", "-n", "-copyts", "-f", "matroska", "-i", "pipe:0"], head: [UInt8]
-    if let (w, h, type) = shape, let kind = Kind.of(type) {
+    if let (w, h, type) = shape, let kind = PixelKind.of(type) {
       head = Matroska.header(codec: "V_UNCOMPRESSED", video: (w, h, kind.tag), sound: nil)
       let W = max(2, Int(number(s?[AVVideoWidthKey]) ?? Double(w))) / 2 * 2, H = max(2, Int(number(s?[AVVideoHeightKey]) ?? Double(h))) / 2 * 2, range = "in_range=" + (kind.full ? "full" : "limited") + ":out_range=limited:out_color_matrix=bt709"
       switch s?[AVVideoScalingModeKey] as? String {

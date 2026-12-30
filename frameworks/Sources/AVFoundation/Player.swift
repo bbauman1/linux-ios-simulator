@@ -3,8 +3,6 @@ internal import SimSound
 
 // A player with a clock of its own. It shows frames in its layers and plays the sound that belongs to them.
 
-/// Volumes per track. Nothing sets them here.
-open class AVAudioMix: NSObject, @unchecked Sendable {}
 open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   public enum Status: Int, Sendable { case unknown, readyToPlay, failed }
   public static let didPlayToEndTimeNotification = Notification.Name("AVPlayerItemDidPlayToEndTimeNotification")
@@ -31,6 +29,19 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   var jumps = 0
   /// The end was announced already
   var ended = false
+  /// The player's clock: when `at` was right, and how fast it goes on from there
+  var clock: (host: Double, rate: Double)?
+  open var videoComposition: AVVideoComposition? { didSet { composer = nil; jumps += 1; let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.shows() } } }
+  open var audioMix: AVAudioMix? { didSet { let p = _Sent(owner); DispatchQueue.main.async { (p.value as? AVPlayer)?.mix() } } }
+  open var customVideoCompositor: (any AVVideoCompositing)? { compose()?.custom }
+  private var composer: Composer?
+  private let making = NSLock()
+  func compose() -> Composer? {
+    making.withLock { if composer == nil, let c = videoComposition { composer = Composer(c, asset) }; return composer }
+  }
+  open private(set) var outputs: [AVPlayerItemOutput] = []
+  open func add(_ o: AVPlayerItemOutput) { guard o.item == nil else { return }; o.item = self; outputs.append(o) }
+  open func remove(_ o: AVPlayerItemOutput) { guard let i = outputs.firstIndex(where: { $0 === o }) else { return }; outputs.remove(at: i); o.item = nil; o.left() }
   private var asked = false
   public init(asset: AVAsset, automaticallyLoadedAssetKeys keys: [String]? = nil) { self.asset = asset }
   public convenience init(url: URL) { self.init(asset: AVURLAsset(url: url)) }
@@ -46,7 +57,7 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   }
   private var isReady: Bool { status == .readyToPlay }
   open var duration: CMTime { isReady ? asset.duration : .indefinite }
-  open var presentationSize: CGSize { isReady ? asset.info!.shown : .zero }
+  open var presentationSize: CGSize { isReady ? videoComposition?.renderSize ?? asset.info!.shown : .zero }
   open var tracks: [AVPlayerItemTrack] { isReady ? asset.tracks.map(AVPlayerItemTrack.init) : [] }
   open var loadedTimeRanges: [NSValue] { [] }
   open var seekableTimeRanges: [NSValue] { [] }
@@ -70,7 +81,7 @@ open class AVPlayerItem: _AVObject, NSCopying, @unchecked Sendable {
   @discardableResult open func seek(to t: CMTime, toleranceBefore b: CMTime, toleranceAfter a: CMTime) async -> Bool { await withCheckedContinuation { c in seek(to: t, toleranceBefore: b, toleranceAfter: a) { c.resume(returning: $0) } } }
   open func cancelPendingSeeks() {}
   open func step(byCount n: Int) { at = max(0, at + Double(n) / max(asset.info?.video?.rate ?? 30, 1)); jumps += 1; (owner as? AVPlayer)?.jumped() }
-  open func copy(with zone: NSZone? = nil) -> Any { let i = AVPlayerItem(asset: asset); i.forwardPlaybackEndTime = forwardPlaybackEndTime; return i }
+  open func copy(with zone: NSZone? = nil) -> Any { let i = AVPlayerItem(asset: asset); i.forwardPlaybackEndTime = forwardPlaybackEndTime; i.videoComposition = videoComposition; i.audioMix = audioMix; return i }
 }
 struct _Sent<T>: @unchecked Sendable { let value: T; init(_ v: T) { value = v } }
 extension Notification.Name {
@@ -98,7 +109,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   private var clock: _Clock?, last: Double?, wasReady = false
   private struct Watch { let id: Int, period: Double?, times: [Double], queue: DispatchQueue?, call: (CMTime) -> Void; var mark: Double }
   private var watches: [Watch] = [], ids = 0
-  private var frames: Frames?, framesFor: (AVPlayerItem, Int)?
+  private var frames: Frames<CGImage>?, framesFor: (AVPlayerItem, Int)?
   private var layers: [_Weak] = []
   fileprivate struct _Weak { weak var layer: AVPlayerLayer? }
   /// The picture shown now, for layers that join later
@@ -152,7 +163,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   // MARK: Playing
 
   private func attach(_ old: AVPlayerItem?) {
-    if old !== currentItem { old?.owner = nil }
+    if old !== currentItem { old?.owner = nil; old?.clock = nil }
     currentItem?.owner = self
     currentItem?.prepare()
     last = nil; frames?.stop(); frames = nil; framesFor = nil
@@ -170,6 +181,7 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
       guard let self else { return }
       changed()
       let runs = timeControlStatus == .playing
+      if !runs { currentItem?.clock = nil }
       if runs { if clock == nil { clock = _Clock(self) } } else { clock?.stop(); clock = nil; last = nil }
       if runs { sing() } else { simsound_player_pause(sound); soundFor = nil; draw() }
     }
@@ -182,7 +194,8 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
     last = now
     item.at = max(0, item.at + step * Double(wanted))
     let ended = item.end.map { item.at >= $0 } ?? false
-    if ended { item.at = item.end!; simsound_player_pause(sound) } else { sing() }
+    item.clock = ended ? nil : (now, Double(wanted))
+    if ended { item.at = item.end!; simsound_player_pause(sound) } else { sing(); if item.audioMix != nil { mix() } }
     draw(); tell()
     guard ended, wanted > 0, !item.ended else { if !ended { item.ended = false }; return }
     item.ended = true
@@ -207,7 +220,13 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   // MARK: Sound
 
   private var sound: OpaquePointer?, soundFor: (jumps: Int, rate: Float)?
-  private func mix() { if sound != nil { simsound_player_set_volume(sound, isMuted ? 0 : volume, 0, 0) } }
+  func mix() {
+    guard sound != nil else { return }
+    let own = currentItem.flatMap { i in i.audioMix.flatMap { m in i.asset.info?.tracks.first { $0.kind == .audio }.map { m.volume(of: $0.id, at: i.at) } } } ?? 1
+    simsound_player_set_volume(sound, isMuted ? 0 : volume * own, 0, 0)
+  }
+  /// Another composition: the picture is made again.
+  func shows() { draw(); changed() }
   /// Starts the sound at the picture's place, or keeps it there. Backwards there is none.
   private func sing() {
     guard let item = currentItem, item.status == .readyToPlay, item.asset.info?.tracks.contains(where: { $0.kind == .audio }) == true else { return }
@@ -225,11 +244,15 @@ open class AVPlayer: _AVObject, @unchecked Sendable {
   fileprivate func join(_ l: AVPlayerLayer) { layers.append(_Weak(layer: l)); l.show(picture); update() }
   fileprivate func leave(_ l: AVPlayerLayer) { layers.removeAll { $0.layer == nil || $0.layer === l }; if layers.isEmpty { frames?.stop(); frames = nil; framesFor = nil } }
   private func draw() {
-    guard layers.contains(where: { $0.layer != nil }), let item = currentItem, item.status == .readyToPlay, let info = item.asset.info, info.video != nil, let url = item.asset.source.location() else { return }
+    guard layers.contains(where: { $0.layer != nil }), let item = currentItem, item.status == .readyToPlay, let info = item.asset.info, info.video != nil, let url = item.asset.source.location(), !item.outputs.contains(where: \.suppressesPlayerRendering) else { return }
     if framesFor?.0 !== item || framesFor?.1 != item.jumps {
       frames?.stop()
       let (w, h) = Media.fit(info.shown, CGSize(width: 1280, height: 1280))
-      frames = Frames(url, from: item.at, w, h); framesFor = (item, item.jumps)
+      if item.videoComposition != nil {
+        guard let c = item.compose() else { return }
+        frames = Frames(url, from: item.at, c.size.0, c.size.1, rate: c.rate, c.kind, turned: c.upright) { (try? c.frame($0, at: $1))?._picture() }
+      } else { frames = Frames(url, from: item.at, w, h, rate: 30, PixelKind.of(kCVPixelFormatType_32RGBA)!, turned: true) { data, _ in Media.image(data, w, h) } }
+      framesFor = (item, item.jumps)
     }
     if let new = frames?.take(item.at) { picture = new; for l in layers { l.layer?.show(new) } }
     // Paused: the first frame still comes, a moment later

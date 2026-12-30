@@ -59,6 +59,10 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   open var torchMode = TorchMode.off, focusMode = FocusMode.locked, exposureMode = ExposureMode.locked, whiteBalanceMode = WhiteBalanceMode.locked, focusPointOfInterest = CGPoint.zero, exposurePointOfInterest = CGPoint.zero, videoZoomFactor: CGFloat = 1, isSubjectAreaChangeMonitoringEnabled = false
   open var isFocusPointOfInterestSupported: Bool { false }
   open var isExposurePointOfInterestSupported: Bool { false }
+  open var minExposureTargetBias: Float { 0 }
+  open var maxExposureTargetBias: Float { 0 }
+  open var exposureTargetBias: Float { 0 }
+  open var exposureTargetOffset: Float { 0 }
   open var minAvailableVideoZoomFactor: CGFloat { 1 }
   /// In millimeters; -1 when unknown
   open var minimumFocusDistance: Int { -1 }

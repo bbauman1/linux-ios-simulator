@@ -1,5 +1,6 @@
 @_exported import CoreMedia
 import Foundation
+import Glibc
 import FoundationAdditions
 @_exported import FoundationNetworking
 @_exported import UIKit
@@ -28,7 +29,7 @@ public struct AVError: Error, CustomNSError, LocalizedError, Hashable, Sendable 
   public enum Code: Int, Sendable {
     case unknown = -11800, outOfMemory = -11801, sessionNotRunning = -11803, deviceAlreadyUsedByAnotherSession = -11804, noDataCaptured = -11805, sessionConfigurationChanged = -11806, diskFull = -11807, deviceWasDisconnected = -11808
     case mediaServicesWereReset = -11819, exportFailed = -11820, decodeFailed = -11821, invalidSourceMedia = -11822, fileAlreadyExists = -11823, contentIsProtected = -11831, noImageAtTime = -11832, decoderNotFound = -11833, encoderNotFound = -11834
-    case contentIsNotAuthorized = -11835, applicationIsNotAuthorized = -11836, operationNotSupportedForAsset = -11838, serverIncorrectlyConfigured = -11850, applicationIsNotAuthorizedToUseDevice = -11852, fileFormatNotRecognized = -11828, operationCancelled = -11878
+    case contentIsNotAuthorized = -11835, applicationIsNotAuthorized = -11836, operationNotSupportedForAsset = -11838, serverIncorrectlyConfigured = -11850, applicationIsNotAuthorizedToUseDevice = -11852, fileFormatNotRecognized = -11828, operationCancelled = -11878, invalidVideoComposition = -11841
   }
   public let code: Code
   public init(_ code: Code) { self.code = code }
@@ -292,12 +293,22 @@ open class AVAssetImageGenerator: NSObject, @unchecked Sendable {
   public let asset: AVAsset
   open var appliesPreferredTrackTransform = false, maximumSize = CGSize.zero, apertureMode: ApertureMode?
   open var requestedTimeToleranceBefore = CMTime.positiveInfinity, requestedTimeToleranceAfter = CMTime.positiveInfinity
+  open var videoComposition: AVVideoComposition? { didSet { composer = videoComposition.flatMap { Composer($0, asset) } } }
+  private var composer: Composer?
+  open var customVideoCompositor: (any AVVideoCompositing)? { composer?.custom }
   private var run = 0
   public init(asset: AVAsset) { self.asset = asset }
   open func copyCGImage(at t: CMTime, actualTime: UnsafeMutablePointer<CMTime>?) throws -> CGImage {
     guard let info = asset.info, let video = info.video, let url = asset.source.location() else { throw AVError(asset.info == nil ? .fileFormatNotRecognized : .noImageAtTime) }
     // The last frame begins before the end. ffmpeg turns the picture itself, unless the app wants it as stored.
     let last = max(0, info.duration - 1 / max(video.rate, 1) - 0.01), at = min(max(0, t.isNumeric ? t.seconds : 0), info.duration > 0 ? last : .infinity)
+    if videoComposition != nil {
+      guard let c = composer else { throw AVError(.invalidVideoComposition) }
+      let at = (at * c.rate + 1e-6).rounded(.down) / c.rate
+      guard let data = Media.pixels(url, at: at, c.size.0, c.size.1, c.kind, turned: c.upright), let image = try c.frame(data, at: at)?._picture(maximumSize) else { throw AVError(.noImageAtTime) }
+      actualTime?.pointee = CMTime(seconds: at, preferredTimescale: 600)
+      return image
+    }
     let (w, h) = Media.fit(info.shown, maximumSize)
     guard let image = Media.frame(url, at: at, w, h) else { throw AVError(.noImageAtTime) }
     actualTime?.pointee = CMTime(seconds: at, preferredTimescale: 600)
@@ -355,6 +366,8 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
   open private(set) var status = Status.unknown { didSet { changed() } }
   open private(set) var progress: Float = 0
   open private(set) var error: (any Error)?
+  open var videoComposition: AVVideoComposition?, audioMix: AVAudioMix?, audioTimePitchAlgorithm = AVAudioTimePitchAlgorithm.spectral
+  open private(set) var customVideoCompositor: (any AVVideoCompositing)?
   private var process: Process?
   open var supportedFileTypes: [AVFileType] { presetName == AVAssetExportPresetAppleM4A ? [.m4a] : [.mp4, .mov, .m4v] }
   private static let sizes: [(String, CGFloat, CGFloat)] = [(AVAssetExportPreset640x480, 640, 480), (AVAssetExportPreset960x540, 960, 540), (AVAssetExportPreset1280x720, 1280, 720), (AVAssetExportPreset1920x1080, 1920, 1080), (AVAssetExportPresetHEVC1920x1080, 1920, 1080), (AVAssetExportPreset3840x2160, 3840, 2160), (AVAssetExportPresetLowQuality, 224, 126), (AVAssetExportPresetMediumQuality, 568, 320), (AVAssetExportPresetHighestQuality, 1920, 1080), (AVAssetExportPresetHEVCHighestQuality, 1920, 1080)]
@@ -380,10 +393,16 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
       if presetName == AVAssetExportPresetPassthrough { a += ["-c", "copy"] }
       else if presetName == AVAssetExportPresetAppleM4A { a += ["-vn", "-c:a", "aac", "-aac_coder", "fast"] }
       else {
+        if let c = videoComposition, info.video != nil {
+          guard let made = Composer(c, asset, tool: true) else { throw AVError(.invalidVideoComposition) }
+          customVideoCompositor = made.custom
+          return try compose(made, url: from, to: to, type: type, start: start, info)
+        }
         if info.video != nil, let s = Self.sizes.first(where: { $0.0 == presetName }) {
           let tall = info.shown.height > info.shown.width, (w, h) = Media.fit(info.shown, CGSize(width: tall ? s.2 : s.1, height: tall ? s.1 : s.2))
           a += ["-vf", "scale=\(w):\(h)", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
         }
+        if let audioMix { a += audioMix.filters(info, from: start) }
         a += ["-c:a", "aac", "-aac_coder", "fast"]
       }
       if shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
@@ -394,6 +413,63 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
       guard p.terminationStatus == 0 else { try? FileManager.default.removeItem(at: to); throw AVError(.exportFailed) }
       progress = 1; status = .completed
     } catch { self.error = error; if status != .cancelled { status = .failed }; throw error }
+  }
+  /// Makes every frame with the composition and gives them to the encoder, which takes the sound from the source.
+  private func compose(_ c: Composer, url: URL, to: URL, type: AVFileType, start: Double, _ info: Probe) throws {
+    let length = min(timeRange.duration.isNumeric ? timeRange.duration.seconds : .infinity, max(0, info.duration - start))
+    guard let (reader, frames) = Media.start("ffmpeg", ["-v", "error"] + (c.upright ? [] : ["-noautorotate"]) + ["-ss", String(start)] + (length.isFinite ? ["-t", String(length)] : []) + Media.source(url)
+      + ["-an", "-vf", "fps=\(c.rate),scale=\(c.size.0):\(c.size.1):out_range=\(c.kind.full ? "full" : "limited")", "-pix_fmt", c.kind.name, "-f", "rawvideo", "pipe:1"]) else { throw AVError(.decoderNotFound) }
+    process = reader
+    var encoder: (Process, FileHandle)?, pipe: Int32 = -1, n = 0, ok = true
+    defer { reader.terminate(); c.stop(); if pipe >= 0 { close(pipe) } }
+    do {
+      while status != .cancelled, let data = Media.read(frames, c.kind.bytes(c.size.0, c.size.1)) {
+        guard let b = try c.frame(data, at: start + Double(n) / c.rate) else { throw AVError(.exportFailed) }
+        guard let k = PixelKind.of(CVPixelBufferGetPixelFormatType(b)) else { throw AVError(.exportFailed) }
+        let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b)
+        if encoder == nil {
+          var ends: [Int32] = [0, 0]
+          guard socketpair(AF_UNIX, Int32(SOCK_STREAM.rawValue | SOCK_CLOEXEC.rawValue), 0, &ends) == 0 else { throw AVError(.exportFailed) }
+          pipe = ends[0]
+          var size = CGSize(width: w, height: h)
+          if let s = Self.sizes.first(where: { $0.0 == presetName }) { let tall = h > w; size = CGSize(width: tall ? s.2 : s.1, height: tall ? s.1 : s.2) }
+          let (W, H) = Media.fit(CGSize(width: w, height: h), size)
+          let sound = info.tracks.contains { $0.kind == .audio }
+          var a = ["-v", "error", "-n", "-f", "rawvideo", "-pix_fmt", k.name, "-s", "\(w)x\(h)", "-r", String(c.rate), "-i", "pipe:0"]
+          if sound { a += ["-ss", String(start)] + (length.isFinite ? ["-t", String(length)] : []) + Media.source(url) }
+          a += ["-map", "0:v"]
+          if sound {
+            let mix = audioMix?.filters(info, from: start, input: 1) ?? []
+            a += (mix.isEmpty ? ["-map", "1:a:0"] : mix) + ["-c:a", "aac", "-aac_coder", "fast"]
+          }
+          a += ["-vf", "scale=\(W):\(H):in_range=\(k.full ? "full" : "limited"):out_range=limited", "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
+          if shouldOptimizeForNetworkUse { a += ["-movflags", "+faststart"] }
+          a += ["-f", type == .mov ? "mov" : "mp4", "file:" + to.path]
+          let other = FileHandle(fileDescriptor: ends[1], closeOnDealloc: true)
+          encoder = Media.start("ffmpeg", a, input: other); try? other.close()
+          guard encoder != nil else { throw AVError(.encoderNotFound) }
+        }
+        var bytes = Data(count: k.bytes(w, h)); bytes.withUnsafeMutableBytes { k.copy(b, $0.baseAddress!, into: false) }
+        ok = bytes.withUnsafeBytes { p in
+          var at = 0
+          while at < p.count { let sent = send(pipe, p.baseAddress! + at, p.count - at, Int32(MSG_NOSIGNAL)); if sent > 0 { at += sent } else if sent == 0 || errno != EINTR { return false } }
+          return true
+        }
+        guard ok else { break }
+        n += 1
+        if length.isFinite, length > 0 { progress = Float(min(0.99, Double(n) / c.rate / length)) }
+      }
+      if pipe >= 0 { shutdown(pipe, Int32(SHUT_WR)) }
+      if let (p, out) = encoder { _ = out.readDataToEndOfFile(); p.waitUntilExit(); ok = ok && p.terminationStatus == 0 } else { ok = false }
+      if status == .cancelled { throw AVError(.operationCancelled) }
+      guard ok else { throw AVError(.exportFailed) }
+      progress = 1; status = .completed
+    } catch {
+      if pipe >= 0 { close(pipe); pipe = -1 }
+      encoder?.0.terminate(); encoder?.0.waitUntilExit()
+      if encoder != nil { try? FileManager.default.removeItem(at: to) }  // begun here: it didn't exist before
+      throw error
+    }
   }
   open func exportAsynchronously(completionHandler h: @escaping @Sendable () -> Void) { DispatchQueue.global().async { try? self.run(); h() } }
   /// Ends without an error either way: the app looks at status.
