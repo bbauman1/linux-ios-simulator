@@ -6,6 +6,13 @@
    "sha": "65c57117aba85a562b0fb15a3bc7dbd3ec7d6ecc",
    "title": "Load the data of every tab, not only the first",
    "since": 1798618204.1653404
+  },
+  {
+   "pr": 310,
+   "branch": "telegram/layer-effects",
+   "sha": "bc28678f86cd9fb409f767d3a13161efa3b1443a",
+   "title": "Draw layers' compositing filters and recolouring backdrops",
+   "since": 1798618305.066516
   }
  ],
  "refused": {},
