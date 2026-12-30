@@ -18,7 +18,7 @@
     {"args": ["-page", "sheets"], "steps": [
       {"drag": [831, 1207, 663, 1207], "window": 504},
       {"wait": 2},
-      {"tap": "page"},
+      { "tapAt": [220, 217] },
       {"wait": 1.2},
       {"shot": "window-page"},
       {"drag": [663, 1207, 833, 1207], "window": 834},
@@ -27,7 +27,7 @@
     {"args": ["-page", "sheets"], "steps": [
       {"drag": [831, 1207, 663, 1207], "window": 504},
       {"wait": 2},
-      {"tap": "form"},
+      { "tapAt": [222, 250] },
       {"wait": 1.2},
       {"shot": "window-form-sheet"},
       {"drag": [663, 1207, 833, 1207], "window": 834},
@@ -36,7 +36,7 @@
     {"args": ["-page", "sheets"], "steps": [
       {"drag": [831, 1207, 663, 1207], "window": 504},
       {"wait": 2},
-      {"tap": "popover"},
+      { "tapAt": [234, 379] },
       {"wait": 1.2},
       {"shot": "window-popover"},
       {"drag": [663, 1207, 833, 1207], "window": 834},

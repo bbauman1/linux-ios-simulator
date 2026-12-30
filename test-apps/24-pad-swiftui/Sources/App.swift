@@ -190,15 +190,18 @@ struct TabSections: View {
                 Tab("Dinner", systemImage: "fork.knife", value: "dinner") { TabPage(title: "Dinner") }
             }
             .sectionActions { Button("New Playlist", systemImage: "plus") {} }
-            TabSection("Closed") {
-                Tab("Hidden Row", systemImage: "eye.slash", value: "closed") { TabPage(title: "Hidden Row") }
-            }
-            .defaultSectionExpansion(.collapsed)
+            // Before iOS 27 a section can't start closed.
+            if #available(iOS 27.0, *) { closed.defaultSectionExpansion(.collapsed) } else { closed }
         }
         .tabViewStyle(.sidebarAdaptable)
         .tabViewSidebarHeader { Text("Header of the sidebar") }
         .tabViewSidebarFooter { Text("Footer of the sidebar") }
         .tabViewSidebarBottomBar { Label("Bottom bar", systemImage: "person.crop.circle") }
+    }
+    private var closed: some TabContent<String> {
+        TabSection("Closed") {
+            Tab("Hidden Row", systemImage: "eye.slash", value: "closed") { TabPage(title: "Hidden Row") }
+        }
     }
 }
 /// As apps do that want nothing in the bar at the top.
