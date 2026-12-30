@@ -97,6 +97,13 @@
    "sha": "3e05b9394066237e8e14a551100e50951af6d6aa",
    "title": "Publish the Objective-C compiler, and say plainly whether that worked",
    "since": 1798649116.3263962
+  },
+  {
+   "pr": 459,
+   "branch": "simd/functions",
+   "sha": "5bafe900d003355019edddbbe4bb1151c43cbbba",
+   "title": "simd: C's math functions for vectors, and quaternions changed in place",
+   "since": 1798649358.235261
   }
  ],
  "refused": {
