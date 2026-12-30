@@ -32,6 +32,8 @@ typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
 @property(nonatomic) UIControlContentHorizontalAlignment contentHorizontalAlignment;
 /// Only buttons follow this so far.
 @property(nonatomic) UIControlContentVerticalAlignment contentVerticalAlignment;
+/// Left or right, center or fill: what leading and trailing come to in the direction of reading.
+@property(nonatomic, readonly) UIControlContentHorizontalAlignment effectiveContentHorizontalAlignment;
 @property(nonatomic, readonly) UIControlState state;
 @property(nonatomic, readonly, getter=isTracking) BOOL tracking;
 @property(nonatomic, readonly, getter=isTouchInside) BOOL touchInside;
@@ -53,7 +55,7 @@ typedef NS_ENUM(NSInteger, UIControlContentVerticalAlignment) {
 /// By identity or by the action's identifier.
 - (void)removeAction:(UIAction *)action forControlEvents:(UIControlEvents)events;
 - (void)removeActionForIdentifier:(UIActionIdentifier)identifier forControlEvents:(UIControlEvents)events;
-- (void)sendAction:(UIAction *)action;
+- (void)sendAction:(UIAction *)action NS_SWIFT_NAME(sendAction(_:));
 - (void)enumerateEventHandlers:(void (NS_NOESCAPE ^)(UIAction *_Nullable action, id _Nullable target, SEL _Nullable selector, UIControlEvents events, BOOL *stop))iterator;
 @property(nonatomic, readonly) UIControlEvents allControlEvents;
 - (void)performPrimaryAction;

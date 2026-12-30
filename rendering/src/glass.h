@@ -25,6 +25,7 @@ struct GlassStyle {
     SkColor4f tint{0, 0, 0, 0};
     float scale = 1;   // device pixels per point
     float merge = 0;   // points; shapes closer than about half of this flow together
+    int light = 0;     // SR_GLASS_*_LIGHT
     bool operator==(const GlassStyle &) const = default;
 };
 
