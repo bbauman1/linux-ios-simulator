@@ -136,17 +136,46 @@ open class AVCaptureVideoDataOutput: AVCaptureOutput, @unchecked Sendable {
 }
 open class AVCapturePhotoSettings: NSObject, @unchecked Sendable {
   open var flashMode = AVCaptureDevice.FlashMode.off, isHighResolutionPhotoEnabled = false
+  private static let last = NSLock()
+  nonisolated(unsafe) private static var number: Int64 = 0
+  public let uniqueID: Int64 = last.withLock { number += 1; return number }
   public override init() { super.init() }
   public convenience init(format: [String: Any]?) { self.init() }
 }
 open class AVCapturePhoto: NSObject, @unchecked Sendable { override init() { super.init() }; open func fileDataRepresentation() -> Data? { nil }; open func cgImageRepresentation() -> CGImage? { nil } }
-public protocol AVCapturePhotoCaptureDelegate: NSObjectProtocol { func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?) }
-extension AVCapturePhotoCaptureDelegate { public func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?) {} }
+/// The settings that a picture was taken with. No picture is ever taken, so apps only name this type.
+open class AVCaptureResolvedPhotoSettings: NSObject, @unchecked Sendable {
+  public let uniqueID: Int64
+  open var photoDimensions: CMVideoDimensions { CMVideoDimensions() }
+  open var isFlashEnabled: Bool { false }
+  open var expectedPhotoCount: Int { 1 }
+  init(uniqueID: Int64) { self.uniqueID = uniqueID }
+}
+public protocol AVCapturePhotoCaptureDelegate: NSObjectProtocol {
+  func photoOutput(_ output: AVCapturePhotoOutput, willBeginCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings)
+  func photoOutput(_ output: AVCapturePhotoOutput, willCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings)
+  func photoOutput(_ output: AVCapturePhotoOutput, didCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings)
+  func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?)
+  func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: (any Error)?)
+}
+extension AVCapturePhotoCaptureDelegate {
+  public func photoOutput(_ output: AVCapturePhotoOutput, willBeginCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings) {}
+  public func photoOutput(_ output: AVCapturePhotoOutput, willCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings) {}
+  public func photoOutput(_ output: AVCapturePhotoOutput, didCapturePhotoFor resolvedSettings: AVCaptureResolvedPhotoSettings) {}
+  public func photoOutput(_ output: AVCapturePhotoOutput, didFinishProcessingPhoto photo: AVCapturePhoto, error: (any Error)?) {}
+  public func photoOutput(_ output: AVCapturePhotoOutput, didFinishCaptureFor resolvedSettings: AVCaptureResolvedPhotoSettings, error: (any Error)?) {}
+}
 open class AVCapturePhotoOutput: AVCaptureOutput, @unchecked Sendable {
   open var isHighResolutionCaptureEnabled = false
   open var supportedFlashModes: [AVCaptureDevice.FlashMode] { [] }
   open var availablePhotoCodecTypes: [AVVideoCodecType] { [] }
-  open func capturePhoto(with s: AVCapturePhotoSettings, delegate d: any AVCapturePhotoCaptureDelegate) { DispatchQueue.main.async { d.photoOutput(self, didFinishProcessingPhoto: AVCapturePhoto(), error: AVError(.sessionNotRunning)) } }
+  open func capturePhoto(with s: AVCapturePhotoSettings, delegate d: any AVCapturePhotoCaptureDelegate) { 
+    let settings = AVCaptureResolvedPhotoSettings(uniqueID: s.uniqueID), error = AVError(.sessionNotRunning)
+    DispatchQueue.main.async {
+      d.photoOutput(self, didFinishProcessingPhoto: AVCapturePhoto(), error: error)
+      d.photoOutput(self, didFinishCaptureFor: settings, error: error)
+    }
+  }
 }
 public struct AVVideoCodecType: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
   public static let h264 = Self(rawValue: "avc1"), hevc = Self(rawValue: "hvc1"), jpeg = Self(rawValue: "jpeg"), hevcWithAlpha = Self(rawValue: "muxa") }
