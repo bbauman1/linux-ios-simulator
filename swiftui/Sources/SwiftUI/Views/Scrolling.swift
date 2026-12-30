@@ -400,7 +400,7 @@ extension EnvironmentValues { var scrollMargins: EdgeInsets { get { self[ScrollM
 
 // MARK: - List
 
-struct ListTraits { var insets: EdgeInsets?; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
+struct ListTraits { var insets: EdgeInsets?; var insetEdges: [Edge: CGFloat] = [:]; var sectionMargins: [Edge: CGFloat] = [:]; var background: AnyView?; var hidesSeparator = false, separatorTint: Color?; /** The lines around a whole section. */ var hidesSectionTop = false, hidesSectionBottom = false, sectionTint: Color?, hidesTopSeparator = false, topTint: Color?, sectionTopTint: Color?, isNotSelectable = false; var badge: RowBadgeLabel?, showsBadge = false; /** How far the row is moved in, inside open groups. */ var indent: CGFloat = 0 }
 public enum _ListStyleKind: Sendable { case automatic, plain, grouped, insetGrouped, sidebar }
 private struct ListStyleKey: EnvironmentKey { static var defaultValue: _ListStyleKind { .automatic } }
 private struct ListRowSpacingKey: EnvironmentKey { static var defaultValue: CGFloat? { nil } }
@@ -412,7 +412,11 @@ extension EnvironmentValues {
 }
 public enum Visibility: Hashable, CaseIterable, Sendable { case automatic, visible, hidden }
 extension View {
-    nonisolated public func listRowInsets(_ insets: EdgeInsets?) -> some View { trait { $0.list.insets = insets } }
+    nonisolated public func listRowInsets(_ insets: EdgeInsets?) -> some View { trait { $0.list.insets = insets; $0.list.insetEdges = [:] } }
+    /// Changes some edges and leaves the others as they are. `nil` is the list's own inset.
+    nonisolated public func listRowInsets(_ edges: Edge.Set = .all, _ length: CGFloat?) -> some View {
+        trait { traits in for edge in Edge.allCases where edges.contains(Edge.Set(edge)) { traits.list.insetEdges[edge] = length } }
+    }
     nonisolated public func listRowBackground<V: View>(_ view: V?) -> some View { trait { $0.list.background = view.map { AnyView($0) } } }
     nonisolated public func listRowSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { trait {
         if edges.contains(.bottom) { $0.list.hidesSeparator = visibility == .hidden }
@@ -631,6 +635,17 @@ extension EdgeInsets {
     /// Text keeps 16 points from the edge of the screen.
     fileprivate func reachingEdges(_ reaches: Bool) -> EdgeInsets { reaches ? EdgeInsets(top: top, leading: 16, bottom: bottom, trailing: 16) : self }
 }
+/// Up to iOS 18, content that takes all it is offered, such as a bar of color beside the text, leaves only 4 points of the row's height
+/// free above and below, though the row gets its height from the wider insets.
+private final class RowRoomItem: UnaryItem {
+    let reach: CGFloat
+    init(_ base: LayoutItem, id: Int, env: EnvironmentValues, reach: CGFloat) { self.reach = reach; super.init(base, id: id, env: env) }
+    override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
+        guard p.height == nil else { return super.render(in: rect, p, context) }
+        let room = ProposedViewSize(width: p.width, height: rect.height + reach), size = base.size(room)
+        return base.render(in: CGRect(x: rect.minX, y: rect.midY - size.height / 2, width: rect.width, height: size.height), room, context)
+    }
+}
 private struct ListRow: View {
     let row: ChildView, hasSeparator: Bool, endsSection: Bool, cardRadius: CGFloat?, startsList: Bool, reachesEdges: Bool, isInset: Bool, isPlain: Bool, selection: ListSelection?, isEditing: Bool, look: RowLook
     @State private var asksToDelete = false
@@ -668,12 +683,16 @@ private struct ListRow: View {
     var body: some View {
         let traits = row.traits
         var insets = traits.list.insets ?? (usesGlass ? EdgeInsets(top: look.isMiddle ? 11 : 15, leading: isPlain && !isRegular || look.isBare || look.isMiddle ? 16 : 20, bottom: look.isMiddle ? 11 : 15, trailing: look.isMiddle || look.isBare ? 16 : isPlain && !isRegular ? 16 : 20) : EdgeInsets(top: 11, leading: look.margin, bottom: 11, trailing: look.margin)).reachingEdges(reachesEdges && traits.list.insets == nil)
+        let _ = traits.list.insetEdges.forEach { edge, length in
+            switch edge { case .top: insets.top = length; case .bottom: insets.bottom = length; case .leading: insets.leading = length; case .trailing: insets.trailing = length }
+        }
         let _ = insets.leading += traits.list.indent
         let picks = isEditing && selection?.isMultiple == true && !traits.list.isNotSelectable, deletes = isEditing && !picks && traits.delete != nil
         let isChosen = selection.flatMap { chosen in traits.tag.map { chosen.chosen.contains($0) } } ?? false
         content(picks: picks, deletes: deletes, isChosen: isChosen)
             .padding(insets)
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
+            .modifyItems { [fills = !usesGlass && traits.list.insets == nil && traits.list.insetEdges.isEmpty && !look.isBare] in fills ? RowRoomItem($0, id: $1, env: $2, reach: insets.top + insets.bottom - 8) : $0 }
             .background { traits.list.background ?? AnyView(look.isBare ? Color.clear : isPlain ? Color.systemBackground : isOnPanel ? Color.primary.opacity(0.065) : Color.groupedCell) }
             .background { if isChosen { if look.isBare { chosenBox } else { Color.selectedRow } } }
             .movedAside(aside)

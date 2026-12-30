@@ -20,6 +20,11 @@ func _action(_ type: AnyClass, _ name: String) -> ((AnyObject, [Any?]) -> Any?)?
     }
     return nil
 }
+/// For the empty version of an optional delegate method, see `late` in scripts/generate.py.
+func _added(_ o: Any, _ selector: Int) -> ((Any, [Any?]) -> Any?)? {
+    guard type(of: o) is AnyClass, let f = _action(o as AnyObject, String(cString: so_sel_name(_S[selector]!))) else { return nil }
+    return { f($0 as AnyObject, $1) }
+}
 func _run(_ o: AnyObject, _ name: String, _ arguments: [Any?]) -> Any? { _action(o, name)?(o, arguments) }
 
 /// `o.perform(selector, with: arguments…)` for any object, the app's or the framework's.
@@ -96,7 +101,7 @@ public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
 
 extension NSObjectProtocol {
     /// For objects that are known only by a protocol.
-    @_disfavoredOverload public func responds(to s: Selector!) -> Bool { (self as? NSObject)?.responds(to: s) ?? false }
+    @_disfavoredOverload public func responds(to s: Selector!) -> Bool { (self as? any _SIMAnswering)?._simResponds(s) ?? _simOwn(s) }
 }
 extension NSObjectProtocol where Self: NSObject {
     @discardableResult public func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { _result(_perform(self, s, [])) }
@@ -118,8 +123,26 @@ extension NSObjectProtocol where Self: NSObject {
         nonisolated(unsafe) let me = self, a = a
         if wait, Thread.isMainThread { _ = _perform(me, s, [a]) } else if wait { DispatchQueue.main.sync { _ = _perform(me, s, [a]) } } else { DispatchQueue.main.async { _ = _perform(me, s, [a]) } }
     }
-    public func responds(to s: Selector!) -> Bool { _action(self, s.description) != nil || so_responds(_object(self), s.p) || s.description.hasPrefix("setIs") && so_responds(_object(self), Selector("set" + s.description.dropFirst(5)).p) }
+    public func responds(to s: Selector!) -> Bool { _simOwn(s) }
+    public func forwardingTarget(for s: Selector!) -> Any? { nil }
 }
+/// A class of the app that overrides `responds(to:)` or `forwardingTarget(for:)`, such as a delegate that passes calls on.
+public protocol _SIMAnswering: AnyObject {
+    func _simResponds(_ s: Selector) -> Bool
+    func _simTarget(_ s: Selector) -> Any?
+}
+extension NSObjectProtocol {
+    public func _simOwn(_ s: Selector) -> Bool {
+        _action(self, s.description) != nil || so_responds(_object(self), s.p) || s.description.hasPrefix("setIs") && so_responds(_object(self), Selector("set" + s.description.dropFirst(5)).p)
+    }
+}
+let _answersImp: _P = unsafeBitCast({ p, _, s in
+    guard let o = _live(p) as? any _SIMAnswering else { return so_responds(p, s) }
+    return o._simResponds(Selector(p: s))
+} as @convention(c) (_P, _P, _P) -> Bool, to: _P.self)
+let _targetImp: _P = unsafeBitCast({ p, _, s in
+    (_live(p) as? any _SIMAnswering)?._simTarget(Selector(p: s)).flatMap { _any($0) }
+} as @convention(c) (_P, _P, _P) -> _P?, to: _P.self)
 extension _SIMObject {
     /// The class's own methods without arguments that return an object, such as `sharedApplication`.
     @discardableResult public class func perform(_ s: Selector!) -> Unmanaged<AnyObject>! {

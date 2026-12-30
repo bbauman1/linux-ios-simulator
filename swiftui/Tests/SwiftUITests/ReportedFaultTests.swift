@@ -26,6 +26,46 @@ import Testing
         #expect(tree(HStack { Text("Named") }.accessibilityHidden(true).accessibilityLabel("x")).isEmpty)
         #expect(tree(Button { } label: { HStack { Image(systemName: "star").accessibilityHidden(true); Text("Star") } }).map(\.label) == ["Star"])
     }
+    @Test func aTapBetweenIconAndTextReachesTheButton() {
+        var taps: [String] = []
+        func parts() -> some View { HStack(spacing: 100) { Text("a"); Text("b") } }
+        let host = ViewHost(size: CGSize(width: 390, height: 844), rootView: VStack(spacing: 40) {
+            Button { taps.append("default") } label: { parts() }
+            Button { taps.append("plain") } label: { parts() }.buttonStyle(.plain)
+            Button { taps.append("shaped") } label: { parts().contentShape(Rectangle().size(width: 10, height: 10)) }
+            Button { taps.append("decorated") } label: { parts().contentShape(Rectangle().size(width: 10, height: 10)).background { Color.red.allowsHitTesting(false) } }
+        })
+        host.update()
+        for element in host.accessibilityTree().children { host.tap(at: CGPoint(x: element.frame[0] + element.frame[2] / 2, y: element.frame[1] + element.frame[3] / 2)) }
+        #expect(taps == ["default"])
+    }
+    @Test func aButtonsColorIsNotForItsSheet() {
+        func colors(_ view: some View) -> [String: Paint] {
+            var found: [String: Paint] = [:]
+            func visit(_ node: RenderNode) { if case .text(let text) = node.content { for run in text.runs { found[run.string] = run.paint } }; node.children.forEach(visit) }
+            visit(phone(view).render())
+            return found
+        }
+        let sheet = Text("Open").sheet(isPresented: .constant(true)) { Text("Inside") }
+        let plain = colors(sheet), inside = colors(Button {} label: { sheet }), own = colors(Button {} label: { sheet }.foregroundStyle(.red))
+        #expect(inside["Inside"] == plain["Inside"] && inside["Inside"] != nil && inside["Open"] != plain["Open"])
+        #expect(own["Inside"] == own["Open"])
+    }
+    @Test func anEndlessWidthIsNoWidth() {
+        #expect(tree(Text("Wide").frame(width: .infinity, height: 40).accessibilityElement()).first?.frame == tree(Text("Wide").frame(height: 40).accessibilityElement()).first?.frame)
+    }
+    @Test func rowInsetsCanChangeOneEdge() throws {
+        func sizes(_ row: some View) -> [CGSize] {
+            var seen: [CGSize] = []
+            _ = tree(List { row.onGeometryChange(for: CGSize.self, of: \.size) { seen.append($0) } }.listStyle(.plain))
+            return seen
+        }
+        let row = Color.red.frame(height: 80)
+        #expect(sizes(row).last?.width == 350 && sizes(row.listRowInsets(.leading, 50)).last?.width == 320)
+        func height(_ row: some View) -> Double? { tree(List { row }.listStyle(.plain)).flatMap { [$0] + $0.children }.first { $0.label == "Row" }?.frame[3] }
+        let text = Text("Row").frame(height: 80)
+        #expect(height(text) == 102 && height(text.listRowInsets(.vertical, 0)) == 80)
+    }
     @Test func lettersAfterASpaceKeepTheirPlace() throws {
         let host = ViewHost(size: CGSize(width: 390, height: 844), rootView: Text(verbatim: "12 songs").contentTransition(.numericText()))
         host.update()
@@ -154,5 +194,63 @@ import Testing
     @Test func controlsStackedInARowDoNotOverlap() {
         let host = phone(List { VStack(spacing: 0) { Toggle("First", isOn: .constant(true)); Toggle("Second", isOn: .constant(true)) } })
         #expect(host.control(label: "Second")!.frame[1] >= host.control(label: "First")!.frame[1] + 31)
+    }
+    /// Cards in a scroll view put a shape behind their content, and equal buttons use fixedSize.
+    @Test func whatFillsAStackFillsItWithoutAnOffer() {
+        func fill(_ name: String) -> some View { Color.red.accessibilityElement().accessibilityLabel(name) }
+        let host = phone(ScrollView {
+            VStack {
+                ZStack { fill("card"); Color.blue.frame(width: 60, height: 40) }
+                ZStack { fill("tall"); Color.blue.frame(width: 60, height: 90) }
+                HStack { fill("side").frame(width: 5); Color.blue.frame(width: 60, height: 40) }
+                VStack { fill("line").frame(height: 5); Color.blue.frame(width: 70, height: 40) }.fixedSize()
+                ZStack { fill("whole"); Color.blue.frame(width: 60, height: 40) }.fixedSize()
+            }
+        })
+        let sizes = ["card", "tall", "side", "line", "whole"].map { Array(host.frame(label: $0)![2...]) }
+        #expect(sizes == [[402, 40], [402, 90], [5, 40], [70, 5], [60, 40]])
+    }
+    @Test func aMenuRowTakesATitleAnIconAndATextBelow() {
+        let host = phone(Text("Hold").contextMenu {
+            Button {} label: { Text("Keep"); Image(systemName: "bookmark") }
+            Button {} label: { Text("Send"); Text("To a friend") }
+            Button("Last") {}
+        }, ios: 18)
+        let hold = host.frame(label: "Hold")!
+        _ = host.longPress(at: CGPoint(x: hold[0] + 5, y: hold[1] + 5))
+        #expect(host.labels == ["Keep", "Send, To a friend", "Last"])
+        let keep = host.frame(label: "Keep")!, send = host.frame(label: "Send, To a friend")!
+        #expect(send[1] - keep[1] < 50 && send[3] > keep[3])
+    }
+    /// A model that a row's closure makes for the page behind it would otherwise start over whenever a sheet opens.
+    @Test func aNewEnvironmentDoesNotMakeTheRowsAgain() {
+        final class Count { var rows = 0 }
+        struct Row: View { @Environment(\.colorScheme) var scheme; let name: String; var body: some View { Text(name + (scheme == .dark ? " dark" : " light")) } }
+        struct Opener: View { @State var isOpen = false; var body: some View { Button("Page") { isOpen = true }.sheet(isPresented: $isOpen) { VStack { Text("Inside"); Button("Close") { isOpen = false } } } } }
+        for isList in [true, false] {
+            let count = Count()
+            struct Page: View {
+                let count: Count, isList: Bool
+                @State var more = false
+                var rows: some View { ForEach(more ? 0..<3 : 0..<2) { i in let _ = count.rows += 1; Row(name: "Row \(i)") } }
+                var body: some View { VStack { Opener(); Button("More") { more = true }; if isList { List { rows } } else { rows } } }
+            }
+            let host = phone(Page(count: count, isList: isList))
+            _ = host.labels
+            let before = count.rows
+            host.updateEnvironment { $0.colorScheme = .dark }
+            #expect(host.labels.contains("Row 0 dark") && host.labels.contains("Row 1 dark") && count.rows == before)
+            host.tap(host.control(label: "Page"))
+            #expect(host.labels.contains("Inside") && count.rows == before)
+            host.tap(host.control(label: "Close"))
+            host.tap(host.control(label: "More"))
+            #expect(host.labels.contains("Row 2 dark") && count.rows > before)
+        }
+    }
+    @Test func textsTakeAFormatter() {
+        let days = DateFormatter(); days.dateFormat = "yyyy-MM-dd"; days.timeZone = TimeZone(identifier: "UTC")
+        let percent = NumberFormatter(); percent.numberStyle = .percent; percent.locale = Locale(identifier: "en_US")
+        let host = phone(VStack { Text(Date(timeIntervalSince1970: 0), formatter: days); Text(NSNumber(value: 0.5), formatter: percent) })
+        #expect(host.frame(label: "1970-01-01") != nil && host.frame(label: "50%") != nil)
     }
 }
