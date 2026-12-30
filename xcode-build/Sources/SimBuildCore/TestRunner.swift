@@ -194,7 +194,9 @@ public struct TestScan {
 
     /// A main program with two modes: `--simbuild-xctest` runs XCTest, anything else runs Swift Testing.
     /// Both exit with 69 if there is nothing to run, as Swift Testing itself does.
-    public static func runner(_ cases: [Case], usesSwiftTesting: Bool) -> String {
+    ///
+    /// UI tests get another XCTestCase and are run by XCTestAdditions.
+    public static func runner(_ cases: [Case], usesSwiftTesting: Bool, ui: Bool = false) -> String {
         var text = """
         // Written by simbuild.
         import Foundation
@@ -202,7 +204,7 @@ public struct TestScan {
         import XCTest
 
         // As in Apple's XCTest.
-        extension XCTestCase: @retroactive @unchecked Sendable {}
+        \(ui ? "typealias XCTestCase = XCUITestCase" : "extension XCTestCase: @retroactive @unchecked Sendable {}")
         extension XCTestCase {
             func fulfillment(of expectations: [XCTestExpectation], enforceOrder: Bool = false) async {
                 await fulfillment(of: expectations, timeout: 1e9, enforceOrder: enforceOrder)
@@ -238,7 +240,7 @@ public struct TestScan {
                 if CommandLine.arguments.contains("--simbuild-xctest") {
                     let tests = simbuildTests(ProcessInfo.processInfo.environment["SIMBUILD_TEST_FILTER"] ?? "")
                     if tests.isEmpty { exit(69) }
-                    XCTMain(tests, arguments: [CommandLine.arguments[0]])
+                    \(ui ? "exit(XCUITestRunner.run(tests))" : "XCTMain(tests, arguments: [CommandLine.arguments[0]])")
                 } else {
                     \(usesSwiftTesting ? """
                     // An asynchronous main would give the main actor to another thread on Linux. Code under test may check.
@@ -250,6 +252,35 @@ public struct TestScan {
         }
 
         """
+    }
+}
+
+extension BuildGraph {
+    /// The app that a target of UI tests starts: the one it names, or else the one it depends on.
+    public func testedApp(of target: BuildTarget) -> BuildTarget? {
+        let name = target.settings.string("TEST_TARGET_NAME"), apps = allTargets.filter { $0.kind == .application }
+        if !name.isEmpty, let app = apps.first(where: { $0.name == name && $0.container == target.container }) ?? apps.first(where: { $0.name == name }) { return app }
+        return target.dependencies.lazy.compactMap { self.targets[$0.id] }.first { $0.kind == .application }
+    }
+}
+
+/// What a program of UI tests is told about the apps it can start. XCTestAdditions reads it.
+public struct TestedApps: Encodable {
+    public struct App: Encodable { public var name: String, bundleIdentifier: String, command: [String], environment: [String: String] }
+    public var target: String?
+    public var apps: [App] = []
+
+    /// Each app gets a home of its own, empty at first.
+    public init(_ products: [BuiltProduct], target: String?, data: String, toolchain: Toolchain) throws {
+        let inherited = ProcessInfo.processInfo.environment.filter { !$0.key.hasPrefix("SIMVIEW_") && !$0.key.hasPrefix("SIMBUILD_") }
+        for product in products where product.kind == .application && product.executable != nil {
+            let name = product.bundleIdentifier.isEmpty ? product.moduleName : product.bundleIdentifier
+            let app = try AppLauncher(product: product, dataFolder: data.appending(path: name), toolchain: toolchain)
+            try app.prepareContainer(reset: true)
+            apps.append(App(name: product.moduleName, bundleIdentifier: name, command: [app.executable], environment: app.environment(inherited)))
+            if product.path == target { self.target = name }
+        }
+        if self.target == nil, apps.count == 1 { self.target = apps[0].bundleIdentifier }
     }
 }
 

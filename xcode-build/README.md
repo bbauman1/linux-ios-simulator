@@ -48,8 +48,13 @@ takes part of a name, such as `CartTests/testTotal`. It fails if a test fails or
 
 The app's code and the tests go into one program, so `@testable import` works, but the app itself is not started: there is no
 running `UIApplication`. `Bundle.main` shows the app's files, plus the tests' own. Each run starts with an empty home folder.
-XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. UI tests, and tests written in
-Objective-C, are not run.
+XCTest methods are found by reading the source, because Linux has no Objective-C runtime to ask. Tests written in Objective-C are
+not run.
+
+UI tests (XCUITest) start the app, so they need a simulator. `./tapsim test <project>` gives them one and runs unit tests too. It is
+short for `simview uitest -- simbuild test <project> ...`. The app is the one that `TEST_TARGET_NAME` names. Its home folder is empty
+at the start and is kept from one test to the next, as on a device. After a failure, a screenshot and the elements of the screen are
+in the folder that the last line names, beside the attachments that the tests add themselves.
 
 ## Packages
 
