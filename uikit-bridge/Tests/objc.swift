@@ -1,0 +1,101 @@
+import SwiftUI
+import UIKit
+
+// What Objective-C allows and Swift on Linux doesn't: optional methods, overrides in extensions, methods found by name
+@objc(TaskWatcher) public protocol Watcher {
+    @objc optional func started(_ t: Work)
+    @objc(work:finishedWith:)
+    optional func work(_ t: Work, finishedWith result: Int) -> Bool
+    @objc optional func name(of t: Work) -> String
+    @objc optional func other(_ t: Work) -> Work
+    @objc optional var limit: Int { get }
+    func needed()
+    @available(*, unavailable, message: "old")
+    @objc optional func gone()
+}
+public class Work: NSObject {
+    weak var delegate: Watcher?
+    var log: [String] = []
+    var onDone: (() -> Void)?
+    func run() {
+        delegate?.started?(self)
+        log.append("\(delegate?.work?(self, finishedWith: 3) as Bool?)")
+        if let n = delegate?.name?(of: self).uppercased() { log.append(n) } else { log.append("no name") }
+        log.append(delegate?.other?(self) == nil ? "no other" : "other")
+        log.append("\(delegate?.limit ?? -1)")
+        onDone?()
+    }
+}
+final class Full: NSObject, Watcher {
+    func started(_ t: Work) { t.log.append("started") }
+    func work(_ t: Work, finishedWith result: Int) -> Bool { result == 4 }
+    func name(of t: Work) -> String { "full" }
+    func other(_ t: Work) -> Work { t }
+    var limit: Int { 7 }
+    func needed() {}
+}
+final class Empty: NSObject, Watcher { func needed() {} }
+
+class Card: UIView { let id = 4 }
+extension Card {
+    override var description: String { "card \(id) " + (super.description.isEmpty ? "" : "ok") }
+    override func isEqual(_ object: Any?) -> Bool { (object as? Card)?.id == id }
+    override func hitTest(_ point: CGPoint, with event: UIEvent?) -> UIView? { point.x > 5 ? nil : super.hitTest(point, with: event) }
+    override var intrinsicContentSize: CGSize { CGSize(width: 9, height: 9) }
+    override class var layerClass: AnyClass { CAGradientLayer.self }
+}
+public class Info: NSObject {}
+public extension Info { override var debugDescription: String { "info!" } }
+
+extension NSError.UserInfoKey { static let reason: NSError.UserInfoKey = "reason" }
+#if NEVER_SET
+class Gone: NSObject { @objc func a() {} }
+#endif
+class Partly: NSObject {
+#if NEVER_SET
+    @objc func a() {}
+#else
+    @objc func b() {}
+#endif
+}
+class Fake: NSObject { @objc static func level() -> Int { 5 }; @objc func ping() { pings += 1 }; var pings = 0 }
+final class Sheet: NSObject, UIAdaptivePresentationControllerDelegate {}
+final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func presentationControllerShouldDismiss(_ p: UIPresentationController) -> Bool { false } }
+
+@main struct Test {
+    @MainActor static func main() {
+        func check(_ a: some Equatable, _ b: some Equatable, line: Int = #line) { if "\(a)" != "\(b)" { print("line \(line): \(a), not \(b)"); exit(1) } }
+        let w = Work(), full = Full(), empty = Empty()
+        w.delegate = full; w.run()
+        check(w.log, ["started", "Optional(false)", "FULL", "other", "7"])
+        w.log = []; w.delegate = empty; w.run()
+        check(w.log, ["nil", "no name", "no other", "-1"])
+
+        let c = Card(frame: CGRect(x: 0, y: 0, width: 20, height: 20))
+        check(c.description, "card 4 ok"); check(c as NSObject == Card() as NSObject, true)
+        let box = UIView(frame: c.frame); box.addSubview(c)
+        check(box.hitTest(CGPoint(x: 2, y: 2), with: nil) === c, true); check(box.hitTest(CGPoint(x: 12, y: 2), with: nil) === box, true)
+        check(c.sizeThatFits(.zero).width >= 0, true); check(c.layer is CAGradientLayer, true); check(Info().debugDescription, "info!")
+
+        let sheet = UIPresentationController(presentedViewController: UIViewController(), presenting: nil)
+        var d: (any UIAdaptivePresentationControllerDelegate)? = Sheet()
+        check(d?.presentationControllerShouldDismiss?(sheet) == nil, true)
+        d = Firm(); check(d?.presentationControllerShouldDismiss?(sheet) == false, true)
+
+        let kind: AnyClass = Fake.self
+        check(kind.level(), 5)
+        let number = ["a": 2.5 as Any]["a"] as? AnyObject
+        check(number?.doubleValue ?? 0, 2.5)
+        let f = Fake(), s = NSSelectorFromString("ping")
+        typealias Call = @convention(c) (AnyObject, Selector) -> Void
+        let imp: IMP! = f.method(for: s); unsafeBitCast(imp, to: Call.self)(f, s); check(f.pings, 1)
+        // Keys of errors, with Apple's casts from NSString
+        let info: [NSError.UserInfoKey: Any] = [.reason: "why"]
+        check((info as [String: Any])[NSError.UserInfoKey.reason as String] as? String ?? "", "why")
+        func make<R: NSError>() -> R { return .init(domain: "d", code: 3, userInfo: nil) }
+        check((make() as NSError).code, 3)
+        check(ProcessInfo().processName.isEmpty, false)
+        if let started = w.delegate?.started { started(w) } else { check(1, 2) }
+        print("objc: passed")
+    }
+}
