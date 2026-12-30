@@ -701,6 +701,8 @@ struct Renderer {
         // With a backdrop further inside, the group begins as a copy of what is behind it. Then the two are mixed.
         const bool see = early && holds_backdrop(l);
         if (see) early = false;
+        // The same for a mask. As the layer is then as solid as the page, the mask alone mixes the two.
+        const bool under = masked && blend == SR_BLEND_NORMAL && !matrix && blur <= 0 && (has_backdrop(p) || holds_backdrop(l)) && !holds_glass(l);
         const float around = fade;
         fade = group ? 1 : opacity;
         if (early) draw_backdrop(l, p, opacity);
@@ -718,7 +720,7 @@ struct Renderer {
             SkRect b = extent(l, p);
             // Skia takes a blender of its own kind to change everything it can reach.
             if (!paint.asBlendMode()) canvas->clipRect(b);
-            canvas->saveLayer(SkCanvas::SaveLayerRec(&b, &paint, see ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
+            canvas->saveLayer(SkCanvas::SaveLayerRec(&b, &paint, see || under ? (SkCanvas::SaveLayerFlags)SkCanvas::kInitWithPrevious_SaveLayerFlag : 0));
             opacity = 1;
         }
         if (!early) draw_backdrop(l, p, opacity);

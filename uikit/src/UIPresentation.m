@@ -318,7 +318,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
     if (z.width > 0 && z.height > 0) return CGSizeMake(MIN(z.width, all.width - 40), MIN(z.height, all.height - 40));
     CGFloat top = _stage.window.safeAreaInsets.top;
     if (self.page) return CGSizeMake(MIN(kGlassPage, all.width), all.height - top - (self.stands ? _stage.window.safeAreaInsets.bottom : top));
-    return CGSizeMake(MIN(580, all.width - 40), MIN(660, all.height - 40));
+    return CGSizeMake(MIN(580, all.width - 40), self.stands ? all.height - top - _stage.window.safeAreaInsets.bottom : MIN(660, all.height - 40));
   }
   if (z.width <= 0 || z.height <= 0) z = self.page ? CGSizeMake(704, 995.5) : CGSizeMake(580, 640);
   return CGSizeMake(MIN(z.width, most.width), MIN(z.height, most.height));

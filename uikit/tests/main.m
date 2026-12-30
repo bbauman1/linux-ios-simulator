@@ -9134,6 +9134,7 @@ static void TestPadWindows(void) {
   CHECK(s.collapsed && s.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassCompact && s.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassRegular);
   CHECK([list.navigationController.viewControllers isEqual:(@[ list, detail, more ])]);
   Window(700);  // wide enough for columns
+  if (SIMSystemVersion() >= 26) CHECK([list.view convertRect:list.view.bounds toView:nil].origin.x < 0);  // but the list waits for its button
   CHECK(!s.collapsed && detail.navigationController == own && [own.viewControllers isEqual:(@[ detail, more ])] && [list.navigationController.viewControllers isEqual:@[ list ]]);
   Window(834);
   CHECK(w.bounds.size.width == 834 && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
@@ -9193,7 +9194,27 @@ static void TestPadWindows(void) {
     [store popViewControllerAnimated:NO];
     SIMHostAdvance(0.1);
     CHECK(store.navigationBar.bounds.size.height == 64);
+  } else {
+    // iOS 27.2 keeps a large title.
+    CHECK(store.navigationBar.bounds.size.height == 106);
+    [store pushViewController:mug animated:NO];
+    SIMHostAdvance(0.1);
+    CHECK(store.navigationBar.bounds.size.height == 108);
+    mug.title = @"Shop";
+    SIMHostAdvance(0.1);
+    CHECK(store.navigationBar.bounds.size.height == 54);
+    [store popViewControllerAnimated:NO];
+    SIMHostAdvance(0.1);
   }
+  // The search tab is last at the bottom too, wherever the app has it. A page's margins are a wide window's.
+  UISearchTab *look = [[UISearchTab alloc] initWithViewControllerProvider:^UIViewController *(UITab *_) { return [WindowPage new]; }];
+  UITab *first = [[UITab alloc] initWithTitle:@"First" image:nil identifier:@"first" viewControllerProvider:^UIViewController *(UITab *_) { return [WindowPage new]; }];
+  UITabBarController *found = [UITabBarController new];
+  found.tabs = @[ look, first ];
+  w.rootViewController = found;
+  Window(504);
+  CHECK(found.viewControllers.count == 2 && found.viewControllers.lastObject == look.viewController && found.selectedViewController.view.layoutMargins.left == 20);
+  Window(834);
 
   // Grids are laid out again for the new width.
   NSCollectionLayoutItem *half = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:0.5] heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]]];

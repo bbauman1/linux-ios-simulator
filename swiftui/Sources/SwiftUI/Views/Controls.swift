@@ -10,14 +10,15 @@ struct LabeledRow<Title: View, Control: View>: View {
     let control: Control
     /// On iOS 27, and in the accessibility text sizes, whether the row makes room for the control.
     var isRoomy = false
-    /// On iOS 27, whether the value goes below its title in the accessibility text sizes.
+    /// On iOS 27, whether the value goes below its title in the accessibility text sizes. A wide window has room for both.
     var stacksLargeText = false
+    @Environment(\.isWideWindow) private var isWideWindow
     @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.dynamicTypeSize) private var typeSize
     var body: some View {
         if labelsAreHidden || hidesTitle { control.compactInList(isRoomy: isRoomy) }
-        else if stacksLargeText && usesGlass && typeSize.isAccessibilitySize {
+        else if stacksLargeText && usesGlass && !isWideWindow && typeSize.isAccessibilitySize {
             VStack(alignment: .leading, spacing: 4) { title; control }.frame(maxWidth: .infinity, alignment: .leading)
         } else { HStack { title; Spacer(); control.compactInList(isRoomy: isRoomy) } }
     }

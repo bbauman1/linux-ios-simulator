@@ -63,7 +63,7 @@ static const CGFloat kSmall = 48, kSmallMargin = 28, kSmallGap = 14, kAccessoryU
 @end
 // Measured on iOS 18.0 with the store on a phone on its side: a bar of 32 points, with each title beside its symbol.
 static BOOL Low(void) { return !Glass() && SIMSizeClass(YES) == UIUserInterfaceSizeClassCompact; }
-static CGFloat TabHeight(void) { return Low() ? 32 : 49; }
+static CGFloat TabHeight(void) { return Low() ? 32 : Glass() && SIMOnPad() ? 57 : 49; }  // in a narrow window of an iPad, whose safe area is lower than a phone's
 // Symbols and titles blur as they come and go on glass.
 static void Appear(UIView *v, BOOL on) {
   if ((v.alpha > 0) == on) return;
@@ -484,7 +484,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     BOOL tiny = self.simTiny;
     n = in.count;
     w -= _simParts ? kGlassHeight + 14 : 0;  // how close the capsule may come to the search button is a guess
-    CGFloat step = _simWide && n ? (w - 42 - 18) / n : kGlassStep;
+    CGFloat step = _simWide && n ? (w - 42 - 18) / n : SIMOnPad() ? 78 : kGlassStep;
     _tab = _simWide ? step + 10 : kGlassTab;
     CGFloat wide = 8 + _tab + step * (n ? n - 1 : 0);
     if (wide > w - 42 && n) { step = (w - 42 - 8 - _tab) / MAX(1, n - 1); wide = w - 42; }
@@ -830,7 +830,10 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (NSArray<UITab *> *)simBarTabs {
   NSMutableArray *a = [NSMutableArray new];
   if (_compactTabIdentifiers && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassRegular) for (NSString *n in _compactTabIdentifiers) { UITab *t = [self tabForIdentifier:n]; if (t && !t.hidden) [a addObject:t]; }
-  else for (UITab *t in _tabs) if (!t.hidden) [a addObject:t];
+  else {
+    for (UITab *t in _tabs) if (!t.hidden && ![t isKindOfClass:[UISearchTab class]]) [a addObject:t];
+    for (UITab *t in _tabs) if (!t.hidden && [t isKindOfClass:[UISearchTab class]]) [a addObject:t];  // always last
+  }
   return a;
 }
 - (void)setCompactTabIdentifiers:(NSArray *)n { _compactTabIdentifiers = [n copy]; if (_tabs.count) [self simTabsChanged]; }
