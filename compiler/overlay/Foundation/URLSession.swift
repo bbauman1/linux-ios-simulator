@@ -70,4 +70,3 @@ extension URLSessionTaskMetrics {
     return DateInterval(start: start, end: max(start, ends.max() ?? start))
   }
 }
-extension UserDefaults { public func register(defaults: [String: Any]) { register(defaults) } }
