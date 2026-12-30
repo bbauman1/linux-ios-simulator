@@ -47,12 +47,13 @@ clang -fPIC -c "$here/Foundation/forwarding.S" -o "$out/forwarding.o"
 # SimDarwin, which Foundation brings along: "import Foundation" is enough for the C library on Apple's systems.
 D=$here/../../frameworks inc=$out/include/SimDarwin
 mkdir -p "$inc" "$out/darwin/include" "$out/tmp"; cp -r "$D"/modules/darwin/include/{Darwin.h,libkern,mach,sys} "$inc/"
-sed -i '/XATTR_CREATE\|XATTR_REPLACE/d' "$inc/Darwin.h" # As macros they would break glibc's own header, so Darwin/Files.swift has them.
+sed -i '/XATTR_CREATE\|XATTR_REPLACE/d' "$inc/Darwin.h" # As macros they would break glibc's own header, so include/sys/xattr.h has them.
 printf 'module SimDarwin [system] {\n  header "Darwin.h"\n  header "statfs.h"\n}\n' > "$inc/module.modulemap"
 cp "$here/Darwin/statfs.h" "$inc/"
 clang -O2 -fPIC -I "$D/modules" -c "$D/Sources/Darwin/darwin.c" -o "$out/tmp/darwin.o"
 clang -O2 -fPIC -c "$here/Darwin/stat.c" -o "$out/tmp/stat.o"
-sed 's/@_exported import Darwin/@_exported import SimDarwin/' "$D/Sources/Darwin/Darwin.swift" > "$out/tmp/SimDarwin.swift"
+# sys/xattr.h gives code in C and Swift Apple's XATTR_CREATE and XATTR_REPLACE.
+sed '/^public var XATTR_\(CREATE\|REPLACE\)/d; s/@_exported import Darwin/@_exported import SimDarwin/' "$D/Sources/Darwin/Darwin.swift" > "$out/tmp/SimDarwin.swift"
 build SimDarwin -import-underlying-module "$out/tmp/SimDarwin.swift" "$here"/Darwin/*.swift "$out"/tmp/{darwin,stat}.o
 sed -e 's/header "Darwin.h"/header "empty.h"/' -e '/link "Darwin"/d' "$D/modules/darwin/include/module.modulemap" > "$out/darwin/include/module.modulemap"
 : > "$out/darwin/include/empty.h"; printf '@_exported import %s\n' Darwin SimDarwin > "$out/tmp/Darwin.swift"
@@ -87,9 +88,11 @@ else
     sed -n '/^\/\/ MARK: Notifications/,/^public func CFNotificationCenterGetTypeID/p' "$A/CoreFoundation/Sources.swift"
   } > "$out/tmp/types/CFOnlyTypes.swift"
 fi
-clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/AppleNames.m" -o "$out/names.o"
+for f in AppleNames AppleFiles UserActivity; do
+  clang -w -O2 -fPIC -fobjc-arc -fobjc-exceptions -include dispatch/dispatch.h -fconstant-string-class=NSConstantString "${C[@]}" -I "$out/include" -I "$out/essentials" -c "$here/Foundation/$f.m" -o "$out/$f.o"
+done
 build Foundation -D SIM_OBJC_RUNTIME -enable-bare-slash-regex "${own[@]}" "$out"/tmp/types/*.swift \
-  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/names.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o"
+  "$here/../../frameworks/Sources/FoundationAdditions"/{Localization,Markdown,ICU,Inflection}.swift -Xcc "-fmodule-map-file=$L/module.modulemap" -l_FoundationICU "$out/AppleNames.o" "$out/AppleFiles.o" "$out/UserActivity.o" "$out/localized.o" "$out/lock.o" "$out/main-loop.o" "$out/forwarding.o" "$out/transform.o" "$out/breaks.o"
 touch "$out/include/Foundation.swiftmodule"  # also when only its headers changed, so that simbuild builds apps again
 cp -r "$here/../../frameworks/modules/UniformTypeIdentifiers" "$out/include/"
 printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import CoreFoundation' 'import Foundation' \
@@ -97,4 +100,4 @@ printf '%s\n' '@_exported import UniformTypeIdentifiers' '@_exported import Core
 build UniformTypeIdentifiers -import-underlying-module "$out/tmp/UniformTypes.swift"
 printf '#!/bin/bash\nmapfile -t F < %q\nexec %q "${F[@]}" "$@"\n' "$out/flags" "$SWIFTC" > "$out/swiftc-os"; chmod +x "$out/swiftc-os"
 SWIFTC=$(realpath "$out/swiftc-os") "$os/build.sh" "$out/include"
-mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o,main-loop.o,forwarding.o,names.o,transform.o,breaks.o}
+mv "$out"/include/lib*.so "$out/lib/"; rm "$out"/{swiftc-os,lock.o,localized.o,main-loop.o,forwarding.o,AppleNames.o,AppleFiles.o,UserActivity.o,transform.o,breaks.o}

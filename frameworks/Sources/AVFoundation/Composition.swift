@@ -62,7 +62,7 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
   /// The first piece of media says what the track is like.
   fileprivate var first: AVAssetTrack? { parts.lazy.compactMap(\.track).first }
   /// Where the track is in the file that is made
-  override var stream: Int { asset?._tracks.firstIndex { $0 === self } ?? 0 }
+  override var stream: Int { asset?._tracks.filter { ($0 as? AVCompositionTrack)?.parts.isEmpty == false }.firstIndex { $0 === self } ?? 0 }  // tracks without parts aren't in it
   open override var trackID: CMPersistentTrackID { id }
   open override var mediaType: AVMediaType { kind }
   open override var naturalSize: CGSize { first?.naturalSize ?? .zero }
@@ -106,7 +106,7 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
     let k = d.seconds / r.duration.seconds, last = parts.lastIndex { $0.target.start >= r.start && $0.target.end <= r.end }
     var used = CMTime.zero
     for (i, p) in parts.enumerated() where p.target.start >= r.start && p.target.end <= r.end {
-      let long = i == last ? d - used : CMTimeMultiplyByFloat64(p.target.duration, multiplier: k)
+      let long = i == last && p.target.end == r.end ? d - used : CMTimeMultiplyByFloat64(p.target.duration, multiplier: k)
       used = used + long; parts[i] = p.moved(to: CMTimeRange(start: p.target.start, duration: long))
     }
     close()
@@ -158,7 +158,7 @@ open class AVCompositionTrack: AVAssetTrack, @unchecked Sendable {
     }
     guard let (p, out) = Media.start("ffmpeg", a + ["file:" + to.path]) else { return nil }
     let file = Made(to)
-    _ = out.readDataToEndOfFile(); p.waitUntilExit()
+    _ = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0 else { return nil }
     made = (key, file); return file
   }
@@ -229,7 +229,7 @@ open class AVComposition: AVAsset, NSCopying, NSMutableCopying, @unchecked Senda
     for k in used.indices { a += ["-map", "\(k):0"] }
     guard let (p, out) = Media.start("ffmpeg", a + ["-c", "copy", "-video_track_timescale", "90000", "file:" + to.path]) else { return nil }
     let file = Made(to)
-    _ = out.readDataToEndOfFile(); p.waitUntilExit()
+    _ = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0 else { return nil }
     made = (key, file); return to
   }
@@ -242,7 +242,7 @@ open class AVComposition: AVAsset, NSCopying, NSMutableCopying, @unchecked Senda
     let to = FileManager.default.temporaryDirectory.appendingPathComponent("mix-" + UUID().uuidString + ".wav")
     guard let (p, out) = Media.start("ffmpeg", ["-v", "error", "-y"] + Media.source(url) + AVAudioMix.filters(mix, self, info, from: 0) + ["-c:a", "pcm_s16le", "file:" + to.path]) else { return nil }
     let file = Made(to)
-    _ = out.readDataToEndOfFile(); p.waitUntilExit()
+    _ = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0 else { return nil }
     mixed = (key, file); return to
   }

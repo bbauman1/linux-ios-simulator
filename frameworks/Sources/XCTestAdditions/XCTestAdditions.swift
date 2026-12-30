@@ -132,3 +132,11 @@ extension XCTestCase {
     measureMetrics(Self.defaultPerformanceMetrics, automaticallyStartMeasuring: !options.invocationOptions.contains(.manuallyStart), for: block)
   }
 }
+
+extension XCTestCase: @retroactive CustomStringConvertible {
+  /// As Xcode writes it: -[MyTests testThis]. The XCTest of Swift on Linux calls the same test MyTests.testThis.
+  public var description: String {
+    guard let dot = name.lastIndex(of: ".") else { return name }
+    return "-[\(name[..<dot]) \(name[name.index(after: dot)...])]"
+  }
+}

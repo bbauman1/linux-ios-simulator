@@ -418,8 +418,11 @@ private final class Layering: NSObject, AVVideoCompositing, @unchecked Sendable 
         guard opacity > 0 else { continue }
         ctx.saveGState()
         ctx.concatenate(l.held.transform(at: t))
+        // Pixels that land on pixels, turned or not, need no smoothing.
+        let m = ctx.ctm, near = { (x: CGFloat) in abs(x - x.rounded()) < 1e-6 }
+        let exact = [m.a, m.b, m.c, m.d, m.tx, m.ty].allSatisfy(near) && abs(m.a) + abs(m.b) == 1 && abs(m.c) + abs(m.d) == 1
         if let crop = l.held.crop(at: t) { ctx.clip(to: crop.intersection(whole)) }
-        ctx.setAlpha(opacity); ctx.interpolationQuality = .high
+        ctx.setAlpha(opacity); ctx.interpolationQuality = exact ? .none : .high
         ctx.translateBy(x: 0, y: whole.height); ctx.scaleBy(x: 1, y: -1)
         ctx.draw(picture, in: whole)
         ctx.restoreGState()
@@ -449,10 +452,7 @@ extension CVPixelBuffer {
     if CVPixelBufferGetPixelFormatType(self) == kCVPixelFormatType_32BGRA {
       CVPixelBufferLockBaseAddress(self, .readOnly); defer { CVPixelBufferUnlockBaseAddress(self, .readOnly) }
       guard let base = CVPixelBufferGetBaseAddress(self) else { return nil }
-      let row = CVPixelBufferGetBytesPerRow(self)
-      guard let provider = CGDataProvider(data: NSData(bytes: base, length: row * h)) else { return nil }
-      return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: row, space: CGColorSpaceCreateDeviceRGB(),
-        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue), provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+      return CGImage._sim(bgrx: base, width: w, height: h, bytesPerRow: CVPixelBufferGetBytesPerRow(self))
     }
     return _simRGBA().flatMap { Media.image(Data($0), w, h) }
   }
@@ -513,7 +513,7 @@ final class Composer: @unchecked Sendable {
   /// One frame's bytes
   func data(_ url: URL, at seconds: Double) -> Data? {
     guard let (p, out) = Media.start("ffmpeg", arguments(url, from: seconds, frames: 1)) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    let data = out.readDataToEndOfFile(); p.finish()
     return data.count == bytes ? data : nil
   }
   private func sources(_ data: Data, _ t: Double) -> [CMPersistentTrackID: CVPixelBuffer] {

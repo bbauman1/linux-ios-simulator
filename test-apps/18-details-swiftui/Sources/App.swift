@@ -48,6 +48,7 @@ import SwiftUI
             case "ignoring": IgnoringPage()
             case "ignoring-tabs": TabView { IgnoringPage().tabItem { Label("One", systemImage: "star") } }.ignoresSafeArea()
             case "underlines": UnderlinesPage()
+            case "badges": BadgesPage()
             case "tilted": TiltedPage()
             case "phases": PhasesPage()
             case "spaces": SpacesPage()
@@ -915,6 +916,34 @@ struct TallPage: View {
     }
 }
 /// Lines under and through text, in each pattern and in a color.
+/// Badges of rows in all prominences, and how high texts are that end in a line break.
+struct BadgesPage: View {
+    private let sizes: [CGFloat] = [11, 14, 17, 22, 34]
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Badges") {
+                    Text("Decreased").badge(3).badgeProminence(.decreased)
+                    Text("Standard").badge(3)
+                    Text("Increased").badge(3).badgeProminence(.increased)
+                    Text("Many").badge(1234).badgeProminence(.increased)
+                    Text("Words").badge("New").badgeProminence(.increased)
+                    NavigationLink("Link") { Text("There") }.badge(8).badgeProminence(.increased)
+                }
+                Section("Line breaks") {
+                    HStack(alignment: .top, spacing: 12) {
+                        ForEach(sizes, id: \.self) { size in
+                            Text("a\n").font(.system(size: size)).border(.red).accessibilityIdentifier("break \(Int(size))")
+                        }
+                        ForEach(sizes, id: \.self) { size in
+                            Text("a").font(.system(size: size)).border(.blue).accessibilityIdentifier("one \(Int(size))")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
 struct UnderlinesPage: View {
     private let patterns: [(String, Text.LineStyle.Pattern)] = [("Solid", .solid), ("Dot", .dot), ("Dash", .dash), ("DashDot", .dashDot), ("DashDotDot", .dashDotDot)]
     var body: some View {

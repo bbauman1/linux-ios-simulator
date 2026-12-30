@@ -4,7 +4,7 @@ import Glibc
 // Reads media files with ffmpeg, which the setup installs. Without it, assets fail to load as unreadable files do.
 
 struct Probe: Sendable {
-  struct Track: Sendable { let id: Int32, kind: AVMediaType, codec: String, size: CGSize, turned: Int, rate: Double, bits: Double, duration: Double, language: String?, channels: Int, sampleRate: Double }
+  struct Track: Sendable { let id: Int32, kind: AVMediaType, codec: String, size: CGSize, turned: Int, rate: Double, bits: Double, duration: Double, language: String?, channels: Int, sampleRate: Double; var start = 0.0 }
   var duration = 0.0, tracks: [Track] = [], isLive = false, tags: [String: String] = [:]
   var video: Track? { tracks.first { $0.kind == .video } }
   /// The size as shown, with the camera's turn applied
@@ -32,7 +32,7 @@ enum Media {
   }
   static func probe(_ url: URL) -> Probe? {
     guard let (p, out) = start("ffprobe", ["-v", "error", "-of", "json", "-show_format", "-show_streams"] + source(url)) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    let data = out.readDataToEndOfFile(); p.finish()
     guard p.terminationStatus == 0, let all = try? JSONSerialization.jsonObject(with: data) as? [String: Any], let streams = all["streams"] as? [[String: Any]] else { return nil }
     func number(_ v: Any?) -> Double { (v as? String).flatMap(Double.init) ?? (v as? NSNumber)?.doubleValue ?? 0 }
     var r = Probe()
@@ -47,7 +47,7 @@ enum Media {
       let rate = (s["avg_frame_rate"] as? String)?.split(separator: "/").compactMap { Double($0) } ?? []
       return Probe.Track(id: Int32(number(s["index"])) + 1, kind: kind, codec: s["codec_name"] as? String ?? "", size: CGSize(width: number(s["width"]), height: number(s["height"])),
         turned: ((-turn % 360) + 360) % 360, rate: rate.count == 2 && rate[1] > 0 ? rate[0] / rate[1] : 0, bits: number(s["bit_rate"]),
-        duration: number(s["duration"]) > 0 ? number(s["duration"]) : r.duration, language: (s["tags"] as? [String: String])?["language"], channels: Int(number(s["channels"])), sampleRate: number(s["sample_rate"]))
+        duration: number(s["duration"]) > 0 ? number(s["duration"]) : r.duration, language: (s["tags"] as? [String: String])?["language"], channels: Int(number(s["channels"])), sampleRate: number(s["sample_rate"]), start: number(s["start_time"]))
     }
     return r.tracks.isEmpty ? nil : r
   }
@@ -59,13 +59,10 @@ enum Media {
     return (max(2, Int((size.width * k / 2).rounded()) * 2), max(2, Int((size.height * k / 2).rounded()) * 2))
   }
   static func read(_ file: FileHandle, _ count: Int) -> Data? {
-    var data = Data(count: count)
-    let full = data.withUnsafeMutableBytes { b in
-      var at = 0
-      while at < count { let n = Glibc.read(file.fileDescriptor, b.baseAddress! + at, count - at); if n > 0 { at += n } else if n == 0 || errno != EINTR { return false } }
-      return true
-    }
-    return full ? data : nil
+    guard count > 0, let b = malloc(count) else { return nil }
+    var at = 0
+    while at < count { let n = Glibc.read(file.fileDescriptor, b + at, count - at); if n > 0 { at += n } else if n == 0 || errno != EINTR { free(b); return nil } }
+    return Data(bytesNoCopy: b, count: count, deallocator: .free)
   }
   static func image(_ data: Data, _ w: Int, _ h: Int) -> CGImage? {
     guard data.count == w * h * 4, let provider = CGDataProvider(data: data as NSData) else { return nil }
@@ -74,7 +71,7 @@ enum Media {
   }
   static func frame(_ url: URL, at seconds: Double, _ w: Int, _ h: Int) -> CGImage? {
     guard let (p, out) = start("ffmpeg", ["-v", "error", "-ss", String(max(0, seconds))] + source(url) + ["-frames:v", "1", "-an", "-vf", "scale=\(w):\(h)", "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1"]) else { return nil }
-    let data = out.readDataToEndOfFile(); p.waitUntilExit()
+    let data = out.readDataToEndOfFile(); p.finish()
     return image(data, w, h)
   }
 }
@@ -128,4 +125,28 @@ final class Frames<Picture>: @unchecked Sendable {
   /// A frame that nobody took is due at a time.
   func hasNew(_ t: Double) -> Bool { lock.lock(); defer { lock.unlock() }; return ready.first.map { $0.at <= t + 0.001 } ?? false }
   var hasAny: Bool { lock.lock(); defer { lock.unlock() }; return !ready.isEmpty || ended }
+}
+
+/// Hands things from one thread to another, in order, and holds up the first one while `most` of them wait.
+final class Belt<T>: @unchecked Sendable {
+  private let lock = NSCondition(), most: Int
+  private var waiting: [T] = [], over = false, off = false
+  init(_ most: Int) { self.most = most }
+  var stopped: Bool { lock.withLock { off } }
+  /// False once nobody takes anything any more
+  func put(_ x: T) -> Bool {
+    lock.lock(); defer { lock.unlock() }
+    while waiting.count >= most, !off { lock.wait() }
+    guard !off else { return false }
+    waiting.append(x); lock.broadcast(); return true
+  }
+  /// Waits for the next one; nil after the last
+  func take() -> T? {
+    lock.lock(); defer { lock.unlock() }
+    while waiting.isEmpty, !over, !off { lock.wait() }
+    guard !off, !waiting.isEmpty else { return nil }
+    let x = waiting.removeFirst(); lock.broadcast(); return x
+  }
+  func end() { lock.withLock { over = true; lock.broadcast() } }
+  func stop() { lock.withLock { off = true; waiting = []; lock.broadcast() } }
 }

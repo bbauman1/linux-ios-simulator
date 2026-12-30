@@ -149,10 +149,41 @@ static sk_sp<SkImage> in_srgb(sk_sp<SkImage> i) {
 }
 SrImage *sr_image_copy_from_display_p3(const SrImage *i) { return i ? wrap_image(in_srgb(i->image->reinterpretColorSpace(display_p3())), i->scale) : nullptr; }
 SrImage *sr_image_copy_with_scale(const SrImage *i, double scale) { return i ? wrap_image(i->image, scale) : nullptr; }
+// Many PNG files say sRGB in an old way: a gamma of 1 / 2.2 (gAMA) and the primaries of sRGB (cHRM). iOS draws those as they
+// are. Skia takes the gamma at its word and makes dark parts darker. Returns where the first chunk after the header begins
+// in such a file, or 0.
+static size_t old_srgb(const uint8_t *p, size_t length) {
+    if (length < 33 || std::memcmp(p, "\x89PNG\r\n\x1a\n", 8)) return 0;
+    const auto number = [&](size_t at) { return (uint32_t)p[at] << 24 | (uint32_t)p[at + 1] << 16 | (uint32_t)p[at + 2] << 8 | p[at + 3]; };
+    bool gamma = false;
+    for (size_t at = 33; at + 12 <= length;) {
+        const size_t size = number(at);
+        const auto is = [&](const char *name) { return !std::memcmp(p + at + 4, name, 4); };
+        if (size > length - at - 12 || is("IDAT")) break;
+        if (is("iCCP") || is("sRGB") || is("cICP")) return 0;
+        if (is("gAMA") && size == 4) {
+            if (std::abs((double)number(at + 8) - 45455) > 100) return 0;
+            gamma = true;
+        }
+        if (is("cHRM") && size == 32) {
+            static const int primaries[8] = {31270, 32900, 64000, 33000, 30000, 60000, 15000, 6000};
+            for (int i = 0; i < 8; i++) if (std::abs((double)number(at + 8 + 4 * i) - primaries[i]) > 100) return 0;
+        }
+        at += size + 12;
+    }
+    return gamma ? 33 : 0;
+}
 std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     if (!data || !length) return nullptr;
     static const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(), SkJpegDecoder::Decoder(), SkWebpDecoder::Decoder()};
-    return SkCodec::MakeFromData(SkData::MakeWithCopy(data, length), decoders);
+    sk_sp<SkData> bytes;
+    if (const size_t at = old_srgb((const uint8_t *)data, length)) {
+        static const uint8_t srgb[13] = {0, 0, 0, 1, 's', 'R', 'G', 'B', 0, 0xAE, 0xCE, 0x1C, 0xE9};
+        bytes = SkData::MakeUninitialized(length + sizeof srgb);
+        auto *to = (uint8_t *)bytes->writable_data();
+        std::memcpy(to, data, at), std::memcpy(to + at, srgb, sizeof srgb), std::memcpy(to + at + sizeof srgb, (const uint8_t *)data + at, length - at);
+    } else bytes = SkData::MakeWithCopy(data, length);
+    return SkCodec::MakeFromData(std::move(bytes), decoders);
 }
 SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) {
     if (HeifFile::is_heif(data, length)) {
@@ -363,28 +394,31 @@ public:
         {
             std::lock_guard<std::mutex> hold(lock);
             const uint64_t now = frames_begun();
-            auto seen = [&](const Key &k) {
+            uint64_t last = 0;  // the frame that `seen` found the image in, or 0
+            auto seen = [&](const Key &k) -> Entry & {
                 auto e = std::find_if(entries.begin(), entries.end(), [&](const Entry &e) { return e.key == k; });
-                const bool found = e != entries.end();
-                if (found) entries.splice(entries.begin(), entries, e); else entries.push_front({k, nullptr, 0});
-                return found;
+                last = e != entries.end() ? e->frame : 0;
+                if (last) entries.splice(entries.begin(), entries, e); else entries.push_front({k, nullptr, now, 0});
+                Entry &at = entries.front();
+                if (at.frame != now) at.before = at.frame, at.frame = now;
+                return at;
             };
-            const bool known = seen(key);
-            Entry &exact = entries.front();
-            const bool still = g_exact_pictures || (known && exact.frame + 3 >= now);  // some screens draw a few pictures of their own per frame
-            exact.frame = now;
+            Entry &exact = seen(key);
+            // Some screens draw a few pictures of their own per frame. For a large image only earlier frames count: a page that slides
+            // can show its wallpaper in several places, and scaling that takes long. All strips of a frame have to do the same.
+            const bool large = key.w * key.h > 5e5f;
+            if (large) last = exact.before;
+            const bool still = g_exact_pictures || (last && last + 3 >= now);
             if (exact.scaled) return exact.scaled;
             if (!still) {
                 auto quarter = [](float v) { return std::min(std::round(v * 4) / 4, 0.75f); };
                 const Key exactly = key;
-                if (key.w * key.h > 5e5f) corner.offset(std::round(key.x), std::round(key.y)), key.x = key.y = 0;
+                if (large) corner.offset(std::round(key.x), std::round(key.y)), key.x = key.y = 0;
                 else key.x = quarter(key.x), key.y = quarter(key.y);
                 const bool shifted = !(key == exactly);
-                const bool before = seen(key);
-                Entry &near = entries.front();
-                near.frame = now;
+                Entry &near = seen(key);
                 if (near.scaled) { g_moved_pictures += shifted; return near.scaled; }
-                if (!before) { trim(); return nullptr; }
+                if (large ? !near.before : !last) { trim(); return nullptr; }
                 g_moved_pictures += shifted;
             }
         }
@@ -399,7 +433,7 @@ public:
     }
 
 private:
-    struct Entry { Key key; sk_sp<SkImage> scaled; uint64_t frame; };  // the last one it was in
+    struct Entry { Key key; sk_sp<SkImage> scaled; uint64_t frame, before; };  // the last one it was in, and the last before that
     static size_t size(const Entry &e) { return e.scaled ? (size_t)4 * e.scaled->width() * e.scaled->height() : 0; }
     void trim() {
         while (entries.size() > 500 || (bytes > ((size_t)64 << 20) && entries.size() > 1)) {
@@ -435,9 +469,10 @@ public:
         float x = at.fLeft - corner.fX, y = at.fTop - corner.fY;
         const SkRect exact = at;
         look(x, y);
-        const bool still = entries.front().place == SkPoint{at.fLeft, at.fTop} && entries.front().frame + 3 >= now;
-        entries.front().place = {at.fLeft, at.fTop};
-        entries.front().frame = now;
+        Entry &last = entries.front();
+        if (last.place != SkPoint{at.fLeft, at.fTop}) last.place = {at.fLeft, at.fTop}, last.before = 0, last.frame = now;
+        else if (last.frame != now) last.before = last.frame, last.frame = now;
+        const bool still = last.before && last.before + 3 >= now;  // earlier frames only, as above
         if (!still && at.width() >= (float)full->width() && at.height() >= (float)full->height()) {
             at = SkRect::MakeXYWH(std::round(at.fLeft), std::round(at.fTop), at.width(), at.height());
             look(x = 0, y = 0);
@@ -465,7 +500,7 @@ public:
     }
 
 private:
-    struct Entry { uint32_t id; float x, y, w, h; SkPoint place = {NAN, NAN}; uint64_t frame = 0, moved = 0, made = 0; Part part = {}; };
+    struct Entry { uint32_t id; float x, y, w, h; SkPoint place = {NAN, NAN}; uint64_t frame = 0, before = 0, moved = 0, made = 0; Part part = {}; };
     std::mutex lock;
     std::list<Entry> entries;
 };

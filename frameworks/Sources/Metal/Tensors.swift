@@ -92,7 +92,7 @@ final class TensorPlane: NSObject, MTLTensorAuxiliaryPlane, @unchecked Sendable 
   var bufferOffset: Int { outside ? start : 0 }
 
   /// Numbers from one step to the next, without gaps; rows of small numbers fill whole bytes.
-  static func packed(_ sizes: [Int], _ t: MTLTensorDataType) -> [Int] { var n = 1; return sizes.enumerated().map { i, s in defer { n *= i == 0 && t.bits < 8 ? (s * t.bits + 7) / 8 * 8 / t.bits : s }; return n } }
+  static func packed(_ sizes: [Int], _ t: MTLTensorDataType) -> [Int] { var n = 1; return sizes.enumerated().map { i, s in defer { n *= i == 0 && (1..<8).contains(t.bits) ? (s * t.bits + 7) / 8 * 8 / t.bits : s }; return n } }
   static func bytes(_ sizes: [Int], _ steps: [Int], _ t: MTLTensorDataType) -> Int { (zip(sizes, steps).reduce(1) { $0 + ($1.0 - 1) * $1.1 } * t.bits + 7) / 8 }
 
   init(_ p: MTLTensorPlaneType, _ t: MTLTensorDataType, _ sizes: [Int], _ strides: [Int]?, blocks: MTLTensorExtents = MTLTensorExtents(), _ from: (any MTLBuffer, Int)?, _ options: MTLResourceOptions) throws {

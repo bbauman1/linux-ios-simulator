@@ -54,6 +54,9 @@ typedef NS_ENUM(NSInteger, UIImageSymbolScale) {
 - (UIImage *)imageWithConfiguration:(UIImageConfiguration *)configuration;
 @property(nonatomic, readonly, getter=isSymbolImage) BOOL symbolImage;
 /// NO: pictures are drawn in the standard range here.
+/// Pictures that the system has ready
+@property(class, nonatomic, readonly) UIImage *addImage NS_SWIFT_NAME(add), *removeImage NS_SWIFT_NAME(remove), *actionsImage NS_SWIFT_NAME(actions),
+    *checkmarkImage NS_SWIFT_NAME(checkmark), *strokedCheckmarkImage NS_SWIFT_NAME(strokedCheckmark);
 @property(nonatomic, readonly) BOOL isHighDynamicRange;
 @property(nullable, nonatomic, readonly) __kindof UIImageConfiguration *configuration;
 /// Symbols only; 0 otherwise.
