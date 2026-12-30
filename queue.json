@@ -120,7 +120,8 @@
    "branch": "viewer/queue-steps",
    "sha": "b60605e610c1fbe45b3d13bf75ae1efc71a2ba13",
    "title": "Run the Objective-C compiler's check beside the test apps in the merge queue",
-   "since": 1798652976.5789833
+   "since": 1798652976.5789833,
+   "ok": "b60605e610c1fbe45b3d13bf75ae1efc71a2ba13"
   },
   {
    "pr": 453,
@@ -265,18 +266,6 @@
    ],
    "since": 1798652899.1931486,
    "beat": 1798653007.5908153
-  },
-  {
-   "by": "ce25bdff",
-   "kind": "check",
-   "prs": [
-    473
-   ],
-   "shas": [
-    "b60605e610c1fbe45b3d13bf75ae1efc71a2ba13"
-   ],
-   "since": 1798652979.8657715,
-   "beat": 1798652979.8657715
   },
   {
    "by": "0f8ac13c",
