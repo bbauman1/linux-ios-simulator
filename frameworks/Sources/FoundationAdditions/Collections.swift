@@ -126,3 +126,15 @@ public func objc_getAssociatedObject(_ object: Any, _ key: UnsafeRawPointer) -> 
   return if let box = value as? WeakBox { box.value } else { value }
 }
 public func objc_removeAssociatedObjects(_ object: Any) { Associations.shared.removeAll(object as AnyObject) }
+
+#if !SIM_OBJC_RUNTIME
+// Foundation for Linux takes hashable keys and Swift's dictionaries only.
+extension NSDictionary {
+  @_disfavoredOverload public convenience init(objects: [Any], forKeys keys: [any NSCopying]) { self.init(objects: objects, forKeys: keys.map { $0 as! NSObject }) }
+  @_disfavoredOverload public convenience init(dictionary other: NSDictionary) { self.init(objects: other.allValues, forKeys: other.allKeys.map { asObject($0) }) }
+}
+extension NSMutableDictionary {
+  @_disfavoredOverload public func setObject(_ object: Any, forKey key: any NSCopying) { setObject(object, forKey: AnyHashable(key as! NSObject)) }
+}
+private func asObject(_ key: Any) -> NSObject { key as? NSObject ?? (key as! AnyHashable as NSObject) }
+#endif
