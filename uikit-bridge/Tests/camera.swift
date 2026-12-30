@@ -115,8 +115,11 @@ import UIKit
         RunLoop.main.run(until: Date() + 1.5); movies.stopRecording(); check(eyes.started, "told about the start")
         wait { eyes.movie != nil }
         let asset = AVURLAsset(url: file)
+        if let track = asset.tracks(withMediaType: .video).first {
+            check(track.naturalSize.width > track.naturalSize.height && track.preferredTransform.b == 1 && track.preferredTransform.a == 0, "the movie's frames lie, and its track turns them: \(track.naturalSize) \(track.preferredTransform)")
+        }
         check(eyes.movie != nil && eyes.movie?.1 == nil && abs(asset.duration.seconds - 1.5) < 0.3 && asset.tracks(withMediaType: .audio).count == 1, "movie: \(asset.duration.seconds)")
-        check(asset.tracks(withMediaType: .video).first?.naturalSize == CGSize(width: 720, height: 1280), "its size")
+        check(asset.tracks(withMediaType: .video).first?.naturalSize == CGSize(width: 1280, height: 720), "its size")
 
         // What newer apps set
         try! back.lockForConfiguration()

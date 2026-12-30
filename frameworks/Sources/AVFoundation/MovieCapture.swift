@@ -47,11 +47,18 @@ open class AVCaptureFileOutput: AVCaptureOutput, @unchecked Sendable {
     DispatchQueue.global(qos: .userInitiated).async {
       let (tape, connections) = sent.value
       let ear = ProcessInfo.processInfo.environment["SIM_MICROPHONE"].flatMap { FileManager.default.fileExists(atPath: $0) ? URL(fileURLWithPath: $0) : nil }
+      // As on a phone, the frames stay the way the sensor lies, and the track says how to turn them.
+      let turn = tape.view.angle, raw = turn == 0 ? tape.file : FileManager.default.temporaryDirectory.appendingPathComponent("lying-\(UUID().uuidString).mov")
+      var lying = tape.view; lying.angle = 0; lying.mirrored = false
       var a = ["-v", "error", "-nostdin", "-y"] + (film.isStill ? ["-loop", "1", "-framerate", "30"] : ["-stream_loop", "-1", "-ss", String(Film.place(tape.began))]) + Media.source(film.url)
       if tape.listens { a += ear.map { ["-stream_loop", "-1"] + Media.source($0) } ?? ["-f", "lavfi", "-i", "anullsrc=r=44100:cl=mono"] }
-      a += ["-map", "0:v:0"] + (tape.listens ? ["-map", "1:a:0", "-c:a", "aac"] : []) + ["-t", String(length), "-vf", "fps=30," + tape.view.filter, "-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-f", tape.file.pathExtension.lowercased() == "mp4" ? "mp4" : "mov", "file:" + tape.file.path]
+      a += ["-map", "0:v:0"] + (tape.listens ? ["-map", "1:a:0", "-c:a", "aac"] : []) + ["-t", String(length), "-vf", "fps=30," + lying.filter + (tape.view.mirrored ? turn % 180 == 0 ? ",hflip" : ",vflip" : ""), "-c:v", "libx264", "-preset", "ultrafast", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-f", tape.file.pathExtension.lowercased() == "mp4" ? "mp4" : "mov", "file:" + raw.path]
       var done = false
       if let (p, out) = Media.start("ffmpeg", a) { _ = out.readDataToEndOfFile(); p.waitUntilExit(); done = p.terminationStatus == 0 }
+      if turn != 0 {
+        if done, let (p, out) = Media.start("ffmpeg", ["-v", "error", "-nostdin", "-y", "-display_rotation:v:0", String(-turn), "-i", "file:" + raw.path, "-map", "0", "-c", "copy", "-movflags", "+faststart", "-f", tape.file.pathExtension.lowercased() == "mp4" ? "mp4" : "mov", "file:" + tape.file.path]) { _ = out.readDataToEndOfFile(); p.waitUntilExit(); done = p.terminationStatus == 0 }
+        try? FileManager.default.removeItem(at: raw)
+      }
       let error: AVError? = done ? why : AVError(.unknown)
       DispatchQueue.main.async { tape.delegate.fileOutput(self, didFinishRecordingTo: tape.file, from: connections, error: error) }
     }

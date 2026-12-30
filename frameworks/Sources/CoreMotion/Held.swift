@@ -76,7 +76,8 @@ final class Beat: @unchecked Sendable {
         guard let self, self.pass(mine, from: false) else { return }
         queue.addOperation { if self.pass(mine, from: true) { body() } }
       }
-      t.schedule(deadline: .now() + step, repeating: step, leeway: .milliseconds(1))
+      t.schedule(deadline: .now() + min(step, 0.02),  // the first one comes at once, however long the interval
+                  repeating: step, leeway: .milliseconds(1))
     }
     t.resume()
   }
