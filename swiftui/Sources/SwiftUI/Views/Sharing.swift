@@ -1,21 +1,72 @@
 import Foundation
 
-// Buttons for system panels that this simulator does not have yet. They show, and tapping them does nothing.
+// The share sheet. There are no other apps to share with, so it shows what is shared and can copy it.
 
-public struct SharePreview<PreviewImage, Icon> { let title: String }
+/// What a share sheet says about one item.
+struct SharedItem: Identifiable {
+    let id: Int, title: String, detail: String, text: String?, image: Image?
+    init(_ item: Any, id: Int, title: String?, image: Image?) {
+        self.id = id
+        self.image = image
+        switch item {
+        case let url as URL where url.isFileURL: (self.title, detail, text) = (title ?? url.lastPathComponent, "Document", url.path)
+        case let url as URL: (self.title, detail, text) = (title ?? url.host ?? url.absoluteString, url.host ?? "Link", url.absoluteString)
+        case let string as String: (self.title, detail, text) = (title ?? string, "Plain Text", string)
+        case let string as AttributedString: (self.title, detail, text) = (title ?? String(string.characters), "Plain Text", String(string.characters))
+        default: (self.title, detail, text) = (title ?? "\(type(of: item))", "\(type(of: item))", nil)
+        }
+    }
+}
+private struct ShareSheet: View {
+    let items: [SharedItem]
+    @Environment(\.dismiss) private var dismiss
+    var body: some View {
+        let texts = items.compactMap(\.text)
+        VStack(spacing: 20) {
+            HStack(spacing: 12) {
+                Group {
+                    if let image = items.first?.image { image.resizable().scaledToFill() } else { Image(systemName: "square.and.arrow.up").foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(white: 0.5, opacity: 0.2)) }
+                }
+                .frame(width: 44, height: 44).clipShape(RoundedRectangle(cornerRadius: 8))
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(verbatim: items.count > 1 ? "\(items.count) Items" : items.first?.title ?? "").font(.subheadline).fontWeight(.semibold).lineLimit(1)
+                    Text(verbatim: items.first?.detail ?? "").font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                }
+                Spacer()
+                Button { dismiss() } label: { Image(systemName: "xmark.circle.fill").font(.system(size: 28)).foregroundStyle(.tertiary) }.accessibilityLabel("Close")
+            }
+            Button {
+                TextEditing.clipboard.write(texts.joined(separator: "\n"))
+                dismiss()
+            } label: {
+                HStack { Text("Copy"); Spacer(); Image(systemName: "doc.on.doc").accessibilityHidden(true) }.padding(.horizontal, 16).frame(height: 50).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).disabled(texts.isEmpty)
+            .background(Color(white: 0.5, opacity: 0.12), in: RoundedRectangle(cornerRadius: 12))
+            Spacer()
+        }
+        .padding(16).padding(.top, 6)
+        .presentationDetents([.medium, .large])
+        .onAppear { FileHandle.standardError.write(Data("[SwiftUI] The app shares \(items.map { $0.text ?? $0.title }.joined(separator: ", "))\n".utf8)) }
+    }
+}
+/// Pictures that a preview may hold.
+private func picture(_ image: Any?) -> Image? { image as? Image }
+
+public struct SharePreview<PreviewImage, Icon> { var title: String, image: PreviewImage? = nil, text: Text? = nil }
 extension SharePreview {
-    public init(_ title: Text, image: PreviewImage, icon: Icon) { self.init(title: "") }
-    public init(_ title: LocalizedStringKey, image: PreviewImage, icon: Icon) { self.init(title: "") }
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: PreviewImage, icon: Icon) { self.init(title: String(title)) }
+    public init(_ title: Text, image: PreviewImage, icon: Icon) { self.init(title: "", image: image, text: title) }
+    public init(_ title: LocalizedStringKey, image: PreviewImage, icon: Icon) { self.init(title: "", image: image, text: Text(title)) }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: PreviewImage, icon: Icon) { self.init(title: String(title), image: image) }
 }
 extension SharePreview where Icon == Never {
-    public init(_ title: Text, image: PreviewImage) { self.init(title: "") }
-    public init(_ title: LocalizedStringKey, image: PreviewImage) { self.init(title: "") }
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: PreviewImage) { self.init(title: String(title)) }
+    public init(_ title: Text, image: PreviewImage) { self.init(title: "", image: image, text: title) }
+    public init(_ title: LocalizedStringKey, image: PreviewImage) { self.init(title: "", image: image, text: Text(title)) }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, image: PreviewImage) { self.init(title: String(title), image: image) }
 }
 extension SharePreview where PreviewImage == Never, Icon == Never {
-    public init(_ title: Text) { self.init(title: "") }
-    public init(_ title: LocalizedStringKey) { self.init(title: "") }
+    public init(_ title: Text) { self.init(title: "", text: title) }
+    public init(_ title: LocalizedStringKey) { self.init(title: "", text: Text(title)) }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S) { self.init(title: String(title)) }
 }
 public struct DefaultShareLinkLabel: View {
@@ -24,47 +75,43 @@ public struct DefaultShareLinkLabel: View {
 }
 public struct ShareLink<Data, PreviewImage, PreviewIcon, Label: View>: View {
     let label: Label
-    private init(_ label: Label) { self.label = label }
-    public var body: some View { Button {} label: { label } }
-}
-extension ShareLink where PreviewImage == Never, PreviewIcon == Never {
-    public init<I>(item: I, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) where Data == CollectionOfOne<I> { self.init(label()) }
-    public init(items: Data, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) where Data: RandomAccessCollection { self.init(label()) }
-}
-extension ShareLink {
-    public init<I>(item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) where Data == CollectionOfOne<I> { self.init(label()) }
-    public init(items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) where Data: RandomAccessCollection { self.init(label()) }
-}
-extension ShareLink where Label == DefaultShareLinkLabel {
-    public init<I>(item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel()) }
-    public init<I>(_ title: LocalizedStringKey, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title))) }
-    public init<I>(_ title: Text, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: title)) }
-    @_disfavoredOverload public init<S: StringProtocol, I>(_ title: S, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title))) }
-}
-extension ShareLink where PreviewImage == Never, PreviewIcon == Never, Label == DefaultShareLinkLabel {
-    public init<I>(item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel()) }
-    public init(items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel()) }
-    public init<I>(_ title: LocalizedStringKey, item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title))) }
-    public init<I>(_ title: Text, item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: title)) }
-    @_disfavoredOverload public init<S: StringProtocol, I>(_ title: S, item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title))) }
-}
-
-public struct ColorPicker<Label: View>: View {
-    let label: Label, selection: Binding<Color>
-    @Environment(\.labelsAreHidden) private var isBare
-    public init(selection: Binding<Color>, supportsOpacity: Bool = true, @ViewBuilder label: () -> Label) { (self.label, self.selection) = (label(), selection) }
+    /// Each item with its title and picture.
+    let items: () -> [(item: Any, title: String?, text: Text?, image: Any?)]
+    @State private var isShown = false
+    @Environment(\.self) private var environment
+    private init(_ label: Label, _ items: @escaping () -> [(item: Any, title: String?, text: Text?, image: Any?)]) { (self.label, self.items) = (label, items) }
+    fileprivate init(_ label: Label, item: Any, _ preview: SharePreview<PreviewImage, PreviewIcon>? = nil) {
+        self.init(label) { [(item, preview.flatMap { $0.title.isEmpty ? nil : $0.title }, preview?.text, preview?.image)] }
+    }
+    fileprivate init(_ label: Label, all items: Data, _ preview: ((Data.Element) -> SharePreview<PreviewImage, PreviewIcon>)? = nil) where Data: Sequence {
+        self.init(label) { items.map { item in let preview = preview?(item); return (item, preview.flatMap { $0.title.isEmpty ? nil : $0.title }, preview?.text, preview?.image) } }
+    }
     public var body: some View {
-        HStack {
-            if !isBare { label; Spacer() }
-            ZStack {
-                Circle().strokeBorder(AngularGradient(colors: [.red, .purple, .blue, .cyan, .green, .yellow, .orange, .red], center: .center), lineWidth: 3)
-                Circle().fill(selection.wrappedValue).padding(5)
-            }
-            .frame(width: 28, height: 28)
+        Button { isShown = true } label: { label }.sheet(isPresented: $isShown) {
+            ShareSheet(items: items().enumerated().map { index, entry in
+                SharedItem(entry.item, id: index, title: entry.title ?? entry.text?.resolve(in: environment).string, image: picture(entry.image))
+            })
         }
     }
 }
-extension ColorPicker where Label == Text {
-    public init(_ title: LocalizedStringKey, selection: Binding<Color>, supportsOpacity: Bool = true) { self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(title) } }
-    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, selection: Binding<Color>, supportsOpacity: Bool = true) { self.init(selection: selection, supportsOpacity: supportsOpacity) { Text(title) } }
+extension ShareLink where PreviewImage == Never, PreviewIcon == Never {
+    public init<I>(item: I, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) where Data == CollectionOfOne<I> { self.init(label(), item: item) }
+    public init(items: Data, subject: Text? = nil, message: Text? = nil, @ViewBuilder label: () -> Label) where Data: RandomAccessCollection { self.init(label(), all: items) }
+}
+extension ShareLink {
+    public init<I>(item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) where Data == CollectionOfOne<I> { self.init(label(), item: item, preview) }
+    public init(items: Data, subject: Text? = nil, message: Text? = nil, preview: @escaping (Data.Element) -> SharePreview<PreviewImage, PreviewIcon>, @ViewBuilder label: () -> Label) where Data: RandomAccessCollection { self.init(label(), all: items, preview) }
+}
+extension ShareLink where Label == DefaultShareLinkLabel {
+    public init<I>(item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(), item: item, preview) }
+    public init<I>(_ title: LocalizedStringKey, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title)), item: item, preview) }
+    public init<I>(_ title: Text, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: title), item: item, preview) }
+    @_disfavoredOverload public init<S: StringProtocol, I>(_ title: S, item: I, subject: Text? = nil, message: Text? = nil, preview: SharePreview<PreviewImage, PreviewIcon>) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title)), item: item, preview) }
+}
+extension ShareLink where PreviewImage == Never, PreviewIcon == Never, Label == DefaultShareLinkLabel {
+    public init<I>(item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(), item: item) }
+    public init(items: Data, subject: Text? = nil, message: Text? = nil) where Data: RandomAccessCollection { self.init(DefaultShareLinkLabel(), all: items) }
+    public init<I>(_ title: LocalizedStringKey, item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title)), item: item) }
+    public init<I>(_ title: Text, item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: title), item: item) }
+    @_disfavoredOverload public init<S: StringProtocol, I>(_ title: S, item: I, subject: Text? = nil, message: Text? = nil) where Data == CollectionOfOne<I> { self.init(DefaultShareLinkLabel(title: Text(title)), item: item) }
 }

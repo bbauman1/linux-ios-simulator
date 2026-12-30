@@ -18,7 +18,7 @@ public func installHost() {
 private struct Flow: Decodable {
     struct Scenario: Decodable { var args: [String]?, keyboard: Bool?; var steps: [Step] }
     struct Step: Decodable {
-        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
+        var shot: String?, tap: String?, tapLabel: String?, tapAt: [Double]?, longPress: String?, swipe: [Double]?, drag: [Double]?, hold: [Double]?, pinch: [Double]?, lift: Bool?, swipeLeft: String?, type: String?, keys: String?, wait: Double?, relaunch: Bool?, copyFile: String?
     }
     var scenarios: [Scenario]
 }
@@ -51,7 +51,16 @@ func appLook(isDark: Bool) -> Bool {
         let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]
         if let index = names.firstIndex(of: String(category.dropFirst("UICTContentSizeCategory".count))) { values.dynamicTypeSize = DynamicTypeSize.allCases[index] }
     }
+    if isRightToLeft() { values.layoutDirection = .rightToLeft }
     return values
+}
+/// Whether the app runs mirrored: in a right-to-left language that it is translated to, or because a scheme asks for it.
+private func isRightToLeft() -> Bool {
+    let defaults = UserDefaults.standard
+    if defaults.bool(forKey: "AppleTextDirection"), defaults.bool(forKey: "NSForceRightToLeftWritingDirection") { return true }
+    guard let wanted = defaults.stringArray(forKey: "AppleLanguages") ?? defaults.string(forKey: "AppleLanguages").map({ [$0.trimmingCharacters(in: CharacterSet(charactersIn: "() \""))] }),
+          let language = Bundle.preferredLocalizations(from: Bundle.main.localizations, forPreferences: wanted).first else { return false }
+    return ["ar", "he", "fa", "ur", "ug", "yi", "ps", "sd", "ckb", "dv"].contains(language.split(separator: "-").first.map(String.init) ?? language)
 }
 
 @MainActor private final class FlowRunner {
@@ -142,7 +151,15 @@ func appLook(isDark: Bool) -> Bool {
         if !done { print("FAILED \(what)"); failures += 1 }
     }
     private var touchTime: Double { isRecording ? clock : ProcessInfo.processInfo.systemUptime }
+    /// The step on the other side of the screen, for `SIM_MIRROR`: scripts are written for left-to-right layouts.
+    private func mirrored(_ step: Flow.Step) -> Flow.Step {
+        func turn(_ p: [Double]?) -> [Double]? { p.map { $0.enumerated().map { $0.offset % 2 == 0 ? size.width - $0.element : $0.element } } }
+        var step = step
+        (step.tapAt, step.swipe, step.drag, step.hold) = (turn(step.tapAt), turn(step.swipe), turn(step.drag), turn(step.hold))
+        return step
+    }
     private func perform(_ step: Flow.Step) {
+        let step = environment["SIM_MIRROR"] == nil ? step : mirrored(step)
         lastStep = step.tap ?? step.tapLabel ?? step.longPress ?? step.shot ?? "gesture"
         if let name = step.shot { save(name) }
         if let id = step.tap { check(host.tap(host.element(identifier: id)), "tap \(id)") }
@@ -159,6 +176,13 @@ func appLook(isDark: Bool) -> Bool {
             host.touchEnded(at: b, time: now + 0.8)
             host.advance(to: now + 0.8)
         }
+        // Two fingers around a point: x, y, how far they spread, and how many degrees they turn.
+        if let p = step.pinch, p.count >= 3 {
+            let now = touchTime
+            host.pinchBegan(at: CGPoint(x: p[0], y: p[1]), time: now)
+            for i in 1...10 { let f = Double(i) / 10; host.pinchChanged(scale: 1 + (p[2] - 1) * f, rotation: .degrees((p.count > 3 ? p[3] : 0) * f), time: now + f / 2) }
+            host.pinchEnded(time: now + 0.5)
+        }
         // A finger that comes down or moves to a point and stays there, until `lift`.
         if let p = step.hold {
             let point = CGPoint(x: p[0], y: p[1]), now = touchTime
@@ -168,6 +192,7 @@ func appLook(isDark: Bool) -> Bool {
         if step.lift == true, let point = held { host.touchEnded(at: point, time: touchTime); held = nil }
         if let id = step.swipeLeft {
             let frame = host.element(identifier: id)?.frame
+            if environment["SIM_MIRROR"] != nil, let frame { return perform(Flow.Step(drag: [frame[0] + frame[2] - 30, frame[1] + frame[3] / 2, frame[0] + 10, frame[1] + frame[3] / 2], wait: step.wait)) }
             check(frame.map { host.swipeToDelete(at: CGPoint(x: $0[0] + $0[2] / 2, y: $0[1] + $0[3] / 2)) } ?? false, "swipeLeft \(id)")
         }
         if let string = step.type { host.showsKeyboard = false; check(host.type(string), "type \(string)") }

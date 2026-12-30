@@ -3,8 +3,20 @@ import Foundation
 import FoundationAdditions
 
 extension UIDragItem {
-    public convenience init(itemProvider: NSItemProvider) { self.init(simProvider: itemProvider) }
-    public var itemProvider: NSItemProvider { simProvider as? NSItemProvider ?? NSItemProvider() }
+    public convenience init(itemProvider: NSItemProvider) {
+        self.init(simProvider: itemProvider)
+        // Text views, which are written in Objective-C, ask for the text only when it is dropped on them.
+        guard itemProvider.canLoadObject(ofClass: String.self) else { return }
+        simTextAsker = { item in
+            nonisolated(unsafe) let item = item
+            _ = itemProvider.loadObject(ofClass: String.self) { text, _ in DispatchQueue.main.async { item.simText = text; item.simTextArrived() } }
+        }
+    }
+    /// Text that comes from a text view gets its provider here.
+    public var itemProvider: NSItemProvider {
+        if let known = simProvider as? NSItemProvider { return known }
+        return simText.map { NSItemProvider(object: $0) } ?? NSItemProvider()
+    }
 }
 extension UIDragDropSession {
     public func hasItemsConforming(toTypeIdentifiers types: [String]) -> Bool { items.contains { item in types.contains { item.itemProvider.hasItemConformingToTypeIdentifier($0) } } }
@@ -58,4 +70,15 @@ extension NSString: NSItemProviderReading, NSItemProviderWriting {
     public func loadData(withTypeIdentifier type: String, forItemProviderCompletionHandler handler: @escaping @Sendable (Data?, Error?) -> Void) -> Progress? {
         String(describing: self).loadData(withTypeIdentifier: type, forItemProviderCompletionHandler: handler)
     }
+}
+
+extension UIActivityItemsConfiguration {
+    public convenience init(itemProviders: [NSItemProvider]) { self.init(simItems: itemProviders) }
+    public convenience init(objects: [any NSItemProviderWriting]) { self.init(simItems: objects) }
+}
+extension UIEventAttribution {
+    public convenience init(sourceIdentifier: UInt8, destinationURL: URL, sourceDescription: String, purchaser: String) {
+        self.init(simSource: Int(sourceIdentifier), destinationURL: destinationURL, sourceDescription: sourceDescription, purchaser: purchaser)
+    }
+    public var sourceIdentifier: UInt8 { UInt8(truncatingIfNeeded: simSource) }
 }

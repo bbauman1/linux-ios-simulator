@@ -1,0 +1,300 @@
+{
+ "role": "application",
+ "label": "ControlsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "tabGroup",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              75,
+              361,
+              31
+             ],
+             "children": [
+              {
+               "role": "radioButton",
+               "label": "Bold",
+               "identifier": "bold",
+               "value": 0,
+               "frame": [
+                16,
+                75,
+                119,
+                32
+               ],
+               "children": [
+                {
+                 "role": "image",
+                 "label": "bold",
+                 "identifier": "bold",
+                 "value": null,
+                 "frame": [
+                  68.667,
+                  84,
+                  14,
+                  14
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "radioButton",
+               "label": "Italic",
+               "identifier": "italic",
+               "value": 0,
+               "frame": [
+                136,
+                75,
+                120,
+                32
+               ],
+               "children": [
+                {
+                 "role": "image",
+                 "label": "italic",
+                 "identifier": "italic",
+                 "value": null,
+                 "frame": [
+                  189.667,
+                  84,
+                  12.667,
+                  14
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "radioButton",
+               "label": "Underline",
+               "identifier": "underline",
+               "value": 0,
+               "frame": [
+                257,
+                75,
+                120,
+                32
+               ],
+               "children": [
+                {
+                 "role": "image",
+                 "label": "underline",
+                 "identifier": "underline",
+                 "value": null,
+                 "frame": [
+                  310,
+                  82.667,
+                  14,
+                  17
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "tabGroup",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              130,
+              361,
+              31
+             ],
+             "children": [
+              {
+               "role": "radioButton",
+               "label": "Cut",
+               "identifier": null,
+               "value": 0,
+               "frame": [
+                16,
+                130,
+                180,
+                32
+               ],
+               "children": []
+              },
+              {
+               "role": "radioButton",
+               "label": "Copy",
+               "identifier": null,
+               "value": 0,
+               "frame": [
+                197,
+                130,
+                180,
+                32
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "staticText",
+             "label": "Color",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              188.833,
+              41,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "Color",
+             "identifier": null,
+             "value": "orange",
+             "frame": [
+              16,
+              185,
+              361,
+              28
+             ],
+             "children": []
+            },
+            {
+             "role": "popUpButton",
+             "label": "Edit",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              182,
+              237,
+              29.333,
+              20.333
+             ],
+             "children": [
+              {
+               "role": "button",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                182,
+                237,
+                29.333,
+                20.333
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  182,
+                  237,
+                  29.333,
+                  20.333
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": "Edit",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    182,
+                    237,
+                    29.333,
+                    20.333
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

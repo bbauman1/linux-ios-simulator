@@ -124,12 +124,24 @@ import Foundation
     /// Where the finger is while `onTap` runs, in the window and in the view. Nil when something else than a finger set it off.
     var tapPlace: (window: CGPoint, view: CGPoint)?
     public var tapCount = 1
+    /// Where the named coordinate spaces around the view start, in the window.
+    var spaces: [AnyHashable: CGPoint] = [:]
+    /// The start of a space in the window, when the view itself starts at `origin`.
+    func start(of space: CoordinateSpace, _ origin: CGPoint) -> CGPoint {
+        switch space {
+        case .global: .zero
+        case .local: origin
+        case .named(let name): spaces[name] ?? origin
+        }
+    }
     public var onPress: ((Bool) -> Void)?
     public var onLongPress: (() -> Void)?
     public var longPressDuration = 0.5
     /// Set where a drag may only follow the long press. Runs when the finger lifts without one.
     var endOfPress: (() -> Void)?
     var drag: DragHandler?
+    /// Gestures with two fingers.
+    var pinches: [PinchHandler] = []
     /// Pulls a sheet down, once the content under the finger has nothing left to scroll that way.
     var pull: DragHandler?
     /// The sheet can grow too, so `pull` also takes movements up.
