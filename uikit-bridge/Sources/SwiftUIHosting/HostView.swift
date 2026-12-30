@@ -127,12 +127,35 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         host.updateEnvironment { $0 = environment; $0._uiHost = reference; fill(&$0) }
     }
 
+    // MARK: Pages that UIKit presents or pushes
+
+    /// The page around this view that can be taken away, and whether it was pushed.
+    private var pageToLeave: (page: UIViewController, isPushed: Bool)? {
+        var responder: UIResponder? = self
+        while let r = responder, !(r is UIViewController) { responder = r.next }
+        var page = responder as? UIViewController
+        while let c = page {
+            if let bar = c.parent as? UINavigationController, let i = bar.viewControllers.firstIndex(of: c), i > 0 { return (c, true) }
+            if c.parent == nil { return c.presentingViewController == nil ? nil : (c, false) }
+            page = c.parent
+        }
+        return nil
+    }
+    private func leave() {
+        guard let (page, isPushed) = pageToLeave else { return }
+        if !isPushed { page.presentingViewController?.dismiss(animated: true) }
+        else if let bar = page.navigationController, let i = bar.viewControllers.firstIndex(of: page) { bar.popToViewController(bar.viewControllers[i - 1], animated: true) }
+    }
+
     // MARK: What the platform provides
 
     private func fill(_ values: inout EnvironmentValues) {
         values.colorScheme = isDark ? .dark : .light
         // UIKit's sheets, whose backgrounds are lighter in dark mode and whose navigation bars are lower
-        if surrounding == nil, environmentAround() == nil { values.isInSheet = traitCollection.userInterfaceLevel == .elevated }
+        if surrounding == nil, environmentAround() == nil {
+            values.isInSheet = traitCollection.userInterfaceLevel == .elevated
+            values._useDismiss(isPresented: pageToLeave != nil) { [weak self] in self?.leave() }
+        }
         // SwiftUI and UIKit imitate the same version of iOS.
         if let version = Int(UIDevice.current.systemVersion.prefix { $0 != "." }) { values.systemVersion = version }
         let names = ["XS", "S", "M", "L", "XL", "XXL", "XXXL", "AccessibilityM", "AccessibilityL", "AccessibilityXL", "AccessibilityXXL", "AccessibilityXXXL"]

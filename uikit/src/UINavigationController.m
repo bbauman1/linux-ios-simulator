@@ -184,6 +184,12 @@ SETTER(UIColor *, setTintColor, _tintColor, v)
 @end
 
 const CGFloat UINavigationControllerHideShowBarDuration = 0.2;
+/// Stands in a toolbar for the search field, which lies over it.
+@interface SIMSearchPlace : UIView
+@property(nonatomic, copy) void (^placed)(void);
+@end
+@implementation SIMSearchPlace
+@end
 @implementation UIBarButtonItemGroup
 - (instancetype)initWithBarButtonItems:(NSArray *)b representativeItem:(UIBarButtonItem *)r { if ((self = [super init])) { _barButtonItems = [b copy]; _representativeItem = r; } return self; }
 + (UIBarButtonItemGroup *)fixedGroupWithRepresentativeItem:(UIBarButtonItem *)r items:(NSArray *)b { return [[self alloc] initWithBarButtonItems:b representativeItem:r]; }
@@ -199,7 +205,7 @@ static NSArray<UIBarButtonItem *> *Flat(NSArray<UIBarButtonItemGroup *> *groups)
   for (UIBarButtonItemGroup *g in groups) if (!g.hidden) [all addObjectsFromArray:g.barButtonItems];
   return all;
 }
-@implementation UINavigationItem
+@implementation UINavigationItem { UIBarButtonItem *_searchPlace; }
 @synthesize leadingItemGroups = _leadingItemGroups, trailingItemGroups = _trailingItemGroups, centerItemGroups = _centerItemGroups;
 - (void)setHidesBackButton:(BOOL)h animated:(BOOL)a { self.hidesBackButton = h; }
 - (NSArray *)simGroupsOf:(NSArray *)items { return items.count ? @[ [[UIBarButtonItemGroup alloc] initWithBarButtonItems:items representativeItem:nil] ] : @[]; }
@@ -230,6 +236,17 @@ SETTER(UIView *, setLargeSubtitleView, _largeSubtitleView, v)
 SETTER(NSAttributedString *, setAttributedTitle, _attributedTitle, [v copy])
 SETTER(NSAttributedString *, setAttributedSubtitle, _attributedSubtitle, [v copy])
 SETTER(NSAttributedString *, setLargeAttributedSubtitle, _largeAttributedSubtitle, [v copy])
+- (SIMSearchPlace *)simSearchPlace { return (SIMSearchPlace *)_searchPlace.customView; }
+- (UIBarButtonItem *)searchBarPlacementBarButtonItem {
+  if (!_searchPlace) {
+    SIMSearchPlace *p = [[SIMSearchPlace alloc] initWithFrame:CGRectMake(0, 0, 48, 48)];
+    p.userInteractionEnabled = NO;
+    __weak UINavigationItem *me = self;
+    p.placed = ^{ [(id)me.simBar simKeyboardChanged]; };
+    _searchPlace = [[UIBarButtonItem alloc] initWithCustomView:p];
+  }
+  return _searchPlace;
+}
 SETTER(id<UINavigationItemRenameDelegate>, setRenameDelegate, _renameDelegate, v)
 SETTER(UIDocumentProperties *, setDocumentProperties, _documentProperties, v)
 - (void)setTitleMenuProvider:(UIMenu *(^)(NSArray<UIMenuElement *> *))p { _titleMenuProvider = [p copy]; [self simChanged]; }
@@ -659,6 +676,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   CGFloat left = tabs && keys == 0 ? m + 60 : m;  // next to the round button of the last tab
   _search.simTight = tabs && keys > 0;
   CGFloat x = home.simRTL ? m : left;
+  UIView *place = self.topItem.simSearchPlace;
+  if (place.window && place.window == home.window && keys == 0 && !self.simSearch.active) { _search.frame = [place convertRect:place.bounds toView:home]; return; }
   _search.frame = CGRectMake(e.left + x, home.bounds.size.height - keys - m - 48, home.bounds.size.width - e.left - e.right - left - m, 48);
 }
 - (UINavigationItem *)topItem { return _items.lastObject; }
@@ -1543,7 +1562,7 @@ static const CGFloat kToolbar = 44;
   }
   for (SIMGlassView *g in _customGlass.objectEnumerator) [g removeFromSuperview];
   _customGlass = [NSMapTable strongToStrongObjectsMapTable];
-  if (Glass()) for (UIBarButtonItem *b in _items) if (b.customView && !b.hidden && !b.simSpace) {
+  if (Glass()) for (UIBarButtonItem *b in _items) if (b.customView && !b.hidden && !b.simSpace && ![b.customView isKindOfClass:[SIMSearchPlace class]]) {
     SIMGlassView *g = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
     [self insertSubview:g aboveSubview:_back];
     [_customGlass setObject:g forKey:b.customView];
@@ -1564,20 +1583,23 @@ static const CGFloat kToolbar = 44;
   UIEdgeInsets e = self.safeAreaInsets;
   w -= e.left + e.right;
   int loose = 0;
+  NSInteger field = -1;
   CGSize sizes[_views.count + 1];
   for (NSUInteger i = 0; i < _views.count; i++) {
     UIView *v = _views[i];
     BOOL flexible = v.tag == -4711 && !v.superview;
     sizes[i] = flexible ? CGSizeZero : [v isKindOfClass:[_UIButtonBarButton class]] ? [v sizeThatFits:CGSizeZero] : v.bounds.size;
     if (Glass() && [v isKindOfClass:[_UIButtonBarButton class]]) sizes[i] = CGSizeMake(over || ((_UIButtonBarButton *)v).grouped ? sizes[i].width : MAX(48, sizes[i].width - (sizes[i].width > 44)), 48);
+    else if ([v isKindOfClass:[SIMSearchPlace class]]) { field = i; sizes[i] = CGSizeMake(0, 48); }
     else if (v.superview) sizes[i].width += 2 * own;
     loose += flexible;
     used += sizes[i].width + (i + 1 < _views.count ? [self simGapAfter:i in:gap] : 0);
   }
+  if (field >= 0) { sizes[field].width = MAX(0, w - 2 * m - used); used = w - 2 * m; }
   CGFloat each = loose ? MAX(0, w - 2 * m - used) / loose : 0, x = e.left + m;
   // On glass, what is between two flexible spaces is in the middle of the bar when there is room for that.
   CGFloat spaces[2] = {each, each};
-  if (Glass() && loose == 2) {
+  if (Glass() && loose == 2 && field < 0) {
     CGFloat before = m, middle = 0;
     int seen = 0;
     for (NSUInteger i = 0; i < _views.count; i++) {
@@ -1602,6 +1624,7 @@ static const CGFloat kToolbar = 44;
     if (v.superview) v.frame = CGRectMake(x + in, (h - sizes[i].height) / 2, sizes[i].width - 2 * in, sizes[i].height);
     x += sizes[i].width + [self simGapAfter:i in:gap];
   }
+  if (field >= 0) ((SIMSearchPlace *)_views[field]).placed();
   for (NSUInteger i = 0; i < _groups.count; i++) _groupGlass[i].frame = CGRectUnion(_groups[i].firstObject.frame, _groups[i].lastObject.frame);
 }
 // None between buttons on one piece of glass, and only one around a space.

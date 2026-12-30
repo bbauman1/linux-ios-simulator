@@ -48,7 +48,13 @@ UITraitDefinition UICGFloatTraitDefinition UINSIntegerTraitDefinition UIObjectTr
 """.split() + ["UITrait" + t for t in """UserInterfaceStyle UserInterfaceLevel PreferredContentSizeCategory HorizontalSizeClass VerticalSizeClass LayoutDirection DisplayScale
 LegibilityWeight UserInterfaceIdiom DisplayGamut AccessibilityContrast ForceTouchCapability ActiveAppearance SceneCaptureState VerticalBarEdge""".split()]
 # A class that lists its own designated initializers doesn't inherit NSObject's init(), so subclasses can declare one.
+# The others that it inherits have to be listed too: Swift gives a subclass without initializers only the designated ones, and a
+# page from a storyboard would start with its stored properties empty.
 DESIGNATED = {"UIViewController": "initWithNibName:bundle:", "UITableViewController": "initWithStyle:"}
+CODER = "- (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;\n"
+NIB = "- (instancetype)initWithNibName:(nullable NSString *)nib bundle:(nullable NSBundle *)bundle NS_DESIGNATED_INITIALIZER;\n"
+ALSO = {"UIViewController": CODER, "UITableViewController": NIB + CODER, "UITableView": CODER, "UITableViewCell": CODER, "UICollectionView": CODER, "UIButton": CODER}
+also = set()
 # Classes at the top of a family that belongs to the main actor (subclasses inherit that), and the protocols that don't.
 MAIN = set("""UIResponder UIGestureRecognizer UIBarItem UIMenuElement UIEvent UITouch UINavigationItem UIScreen UILayoutGuide NSLayoutConstraint
 NSLayoutAnchor UISceneSession UISceneConfiguration UIAlertAction UIContextualAction UISwipeActionsConfiguration UICollectionViewLayout
@@ -64,6 +70,7 @@ NAMED = {
   "beginTrackingWithTouch:": "beginTracking(_:with:)", "continueTrackingWithTouch:": "continueTracking(_:with:)", "endTrackingWithTouch:": "endTracking(_:with:)",
   "cancelTrackingWithEvent:": "cancelTracking(with:)", "touchesShouldBegin:": "touchesShouldBegin(_:with:in:)", "touchesShouldCancelInContentView:": "touchesShouldCancel(in:)",
   "sendEvent:": "sendEvent(_:)", "scrollViewShouldScrollToTop:": "scrollViewShouldScrollToTop(_:)", "scrollViewDidScrollToTop:": "scrollViewDidScrollToTop(_:)",
+  "sizeWithAttributes:": "size(withAttributes:)",
   "styleWithEffect:": "init(__effect:shape:)", "styleWithShape:": "init(__shape:constrainedAxes:)",
 }
 inc = pathlib.Path(sys.argv[1])
@@ -121,11 +128,16 @@ for path in (inc / "UIKit").glob("*.h"):
     for cls, start in DESIGNATED.items():
         first = start.split(":")[0]
         text = re.sub(r"(^@interface " + cls + r"\b(?:(?!^@end).)*?^- \([^)]*\)" + first + r":[^;]*?)(\s*NS_DESIGNATED_INITIALIZER)?;", r"\1 NS_DESIGNATED_INITIALIZER;", text, flags=re.M | re.S)
+    for cls, lines in ALSO.items():
+        if cls == "UIViewController": text = text.replace("- (nullable instancetype)initWithCoder:(NSCoder *)coder;\n", "") if "@interface UIViewController : " in text else text
+        text, k = re.subn(r"^(@interface " + cls + r" : (?:(?!^@end).)*)(?=^@end)", lambda m: m[1] + lines, text, count=1, flags=re.M | re.S)
+        also.update([cls] * k)
     for start, swift in NAMED.items():
         text, k = re.subn(r"(^[-+] \([^()]*\)" + start + r"[^;]*);", rf'\1 __attribute__((swift_name("{swift}")));', text, flags=re.M)
         named.update([start] * k)
     text = re.sub(r"^- \((\w+)\)((?:CG|UI|directional)\w+Value);", r"@property(nonatomic, readonly) \1 \2;", text, flags=re.M)
     text = text.replace("@interface UIScrollView : UIView <UIGestureRecognizerDelegate>", "@interface UIScrollView : UIView")
+    text = re.sub(r"^(typedef Class<UITraitDefinition> UITrait);", r'\1 __attribute__((swift_name("_UITrait")));', text, flags=re.M)
     path.write_text(text)
     text = TRAITS.sub(r"\1 __attribute__((swift_private));", text)
     # Defaults.swift declares these again with default arguments.
@@ -136,6 +148,7 @@ for path in (inc / "UIKit").glob("*.h"):
 assert not left, left
 assert refined == set(REFINED), refined
 assert named == set(NAMED), named
+assert also == set(ALSO), also
 text = notes.read_text()
 text = re.sub(r"^- Name: (\w+)\n  SwiftName: [^\n]*\n", lambda m: f"- Name: {m[1]}\n" if m[1] in hidden else m[0], text, flags=re.M)
 text, k = re.subn(r"'animate\(springDuration:bounce:initial", "'__animate(springDuration:bounce:initial", text)

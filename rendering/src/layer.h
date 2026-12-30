@@ -4,7 +4,9 @@
 #include "glass.h"
 
 #include <array>
+#include <bitset>
 #include <map>
+#include <mutex>
 
 using Values = std::vector<double>;
 
@@ -27,6 +29,17 @@ struct SrAnimation : SrObject {
     double begin = 0;
     bool done = false;
 
+    // What drawing needs of it.
+    Ref<SrAnimation> copy() const {
+        auto c = Ref<SrAnimation>::adopt(new SrAnimation);
+        c->property = property, c->duration = duration, c->keys = keys, c->timing = timing;
+        c->spring = spring, c->mass = mass, c->stiffness = stiffness, c->damping = damping, c->velocity = velocity;
+        c->mode = mode, c->repeat = repeat, c->speed = speed, c->offset = offset;
+        c->autoreverses = autoreverses, c->additive = additive, c->removed = removed, c->fill = fill;
+        c->key = key, c->begin = begin, c->done = done;
+        return c;
+    }
+
     double local(double time) const { return (time - begin) * speed + offset; }
     double cycle() const { return duration * (autoreverses ? 2 : 1); }
     double active() const { return cycle() * repeat; }
@@ -48,6 +61,7 @@ struct SrLayer : SrObject {
     SrLayer *portal = nullptr;  // a layer drawn again inside this one; not kept alive
     int portal_flags = 0;
     std::vector<SrLayer *> shown_in;  // the layers this one is the portal of
+    bool only_there = false;          // one of them hides it at its own place
     std::vector<Ref<SrLayer>> children;
     SrLayer *parent = nullptr;
     SrLayer *masked = nullptr;  // the layer this one is the mask of
@@ -55,6 +69,14 @@ struct SrLayer : SrObject {
     void *user = nullptr;
     std::string name;
     mutable std::map<int, std::shared_ptr<GlassCache>> glass;  // by index of the style within a container
+
+    // See committed.cpp. What changed since `copy` was brought up to date:
+    Ref<SrLayer> copy;
+    std::bitset<SR_LAYER_PROPERTY_COUNT> new_props;
+    enum { CONTENTS = 1, PATHS = 2, CHILDREN = 4, LINKS = 8, ANIMATIONS = 16 };
+    int new_parts = 0;
+    bool is_copy = false;
+    bool stale = true;  // this layer or one below it changed. Then all above it are stale too
 
     SrLayer();
     ~SrLayer() override;
@@ -78,5 +100,16 @@ struct Presentation {
 
 // Bumped by every change to any layer, so a surface can skip idle frames.
 extern std::atomic<uint64_t> g_tree_version;
-bool tree_animating(const SrLayer *, bool moving_only = false);  // moving: leaves out stopped clocks
+const SrLayer *top_of(const SrLayer *);
+const SrLayer *seen_through(const SrLayer *portal);  // all of the tree that can change what it shows
+// Every change to a layer goes through one of these.
+void changed(SrLayer *, int parts);
+void changed_property(SrLayer *, int property);
+// The copy of a tree that only drawing uses, brought up to date. Hold the lock while using it.
+std::recursive_mutex &committed_lock();
+SrLayer *commit(SrLayer *root);
+void note_portal(SrLayer *, bool is_one);
+bool moves(const SrLayer *, double time, int portals = 0);  // whether an animation runs at that time, by the clock alone
+// moving: leaves out stopped clocks. The source of a portal can be in another tree. portals: how many we came through.
+bool tree_animating(const SrLayer *, bool moving_only = false, int portals = 0);
 int property_count(int p);  // 0: any number of values
