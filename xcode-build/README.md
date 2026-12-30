@@ -74,12 +74,13 @@ packages only give out the plugin's program compiled, in an `.artifactbundle`. I
 GitHub, simbuild compiles the same version from its source, once, into `~/.cache/tapsim/build-tools`. Style checkers such as SwiftLint
 are left out with a warning.
 
-Some packages come with a library that is already compiled (`.binaryTarget`, an `.xcframework`). simbuild converts the part for
+Some packages, pods and projects come with a library that is already compiled (an `.xcframework`). simbuild converts the part for
 Intel simulators to Linux's format during the build, on your machine, if it is a static library written in C or Rust. The machine
 code stays the same. Functions of Apple's system that take other values than Linux's go through
 `runtime/compiled-libraries/support.c`; `same-on-linux.txt` lists those that are called directly. If the library calls a system
 function that is in neither, the app stops and says which. Still missing, with a warning that says why: dynamic libraries,
-libraries with Objective-C or Swift in them, C++ that needs Apple's standard library, networking, and ARM processors.
+libraries with Objective-C or Swift in them, C++ that needs Apple's standard library, networking, and ARM processors. If such a
+library brings a Swift interface, simbuild writes a stand-in with the same names that does nothing, so that the app builds without it.
 
 ## CocoaPods
 
@@ -93,7 +94,7 @@ simbuild run App.xcworkspace
 
 Pods can be static libraries or frameworks (`use_frameworks!`). CocoaPods copies frameworks and resources into the app with
 scripts that need a Mac, so simbuild does that itself from the lists that belong to those scripts. Pods that come as
-`.xcframework` files are not converted yet. Two parts of Firebase come that way: Firestore, for which simbuild asks Firebase's manifest for
+`.xcframework` files are converted as described above, or left out with a warning. Two parts of Firebase come that way: Firestore, for which simbuild asks Firebase's manifest for
 the source instead (it sets `FIREBASE_SOURCE_FIRESTORE`), and Analytics, for which the compiler for Objective-C has a stand-in that sends
 nothing. Pods written in Objective-C need a toolchain with UIKit and Foundation headers.
 Masonry works once our UIKit has the few names that it lacks.

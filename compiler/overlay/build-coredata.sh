@@ -7,7 +7,22 @@ here=$(cd "$(dirname "$0")" && pwd); out=$1; S=$here/../../frameworks; tmp=$(mkt
 mapfile -t F < "$out/flags"
 rm -rf "$out/include/SQLite3"; cp -r "$S/modules/SQLite3" "$out/include/"
 for f in "$S"/Sources/{CoreData,SQLiteFile}/*.swift; do
-  [ "$(basename "$f")" = Macros.swift ] || sed -E -e 's#/\*override\*/#override#' -e 's/^  open func (awakeFrom|prepareForDel|will|did|validateFor)/  @objc dynamic open func \1/' "$f" > "$tmp/$(basename "$f")"
+  n=$(basename "$f"); [ "$n" != Macros.swift ] || continue
+  sed -E -e 's#/\*override\*/#override#' -e 's/^(open class NS\w+<ResultType)>/\1: NSFetchRequestResult>/' -e 's/(func (fetch|start)<T)>/\1: NSFetchRequestResult>/' "$f" > "$tmp/$n"
+  case $f in */CoreData/*) python3 -I "$here/coredata-names.py" "$tmp/$n" "$tmp/$n";; esac
 done
-"$SWIFTC" "${F[@]}" -O -wmo -swift-version 5 -parse-as-library -emit-library -emit-module -module-name CoreData -module-link-name swiftCoreData \
-  -emit-module-path "$out/include/CoreData.swiftmodule" -o "$out/lib/libswiftCoreData.so" "$tmp"/*.swift "$here/CoreData.swift" -lsqlite3
+inc=$out/include/CoreData; rm -rf "$inc"; mkdir -p "$inc"
+cp "$here/CoreDataRequests.h" "$inc/"
+printf 'module CoreData [system] {\n  header "CoreDataRequests.h"\n  export *\n}\n' > "$inc/module.modulemap" # until the other header is written
+clang -O2 -fPIC -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-exceptions -fobjc-arc -w -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -D_NATIVE_OBJC_EXCEPTIONS \
+  -isystem "${GNUSTEP_PREFIX:-/opt/openswift/gnustep}/include" -c "$here/CoreDataRequests.m" -o "$tmp/requests.o"
+clang -O2 -fPIC -c "$here/objc/allocate.c" -o "$tmp/allocate.o"
+# Clang looks for a parent class under this name, which our compiler doesn't give to classes written in Swift.
+parent=(-Xlinker '--defsym=._OBJC_CLASS_NSManagedObject=OBJC_CLASS_$_NSManagedObject' -Xlinker --wrap=objc_allocWithZone -Xlinker "$tmp/allocate.o")
+"$SWIFTC" "${F[@]}" "${parent[@]}" -D SIM_OBJC_RUNTIME -O -wmo -swift-version 5 -parse-as-library -emit-library -emit-module -module-name CoreData -import-underlying-module -Xlinker "$tmp/requests.o" -module-link-name swiftCoreData \
+  -emit-module-path "$out/include/CoreData.swiftmodule" -o "$out/lib/libswiftCoreData.so" "$tmp"/*.swift "$here/CoreData.swift" -lsqlite3 \
+  -emit-objc-header-path "$inc/CoreData-Swift.h"
+python3 -I "$here/coredata-names.py" --header "$inc/CoreData-Swift.h"
+python3 -I "$here/coredata-names.py" --strings "$S/Sources/CoreData" > "$tmp/strings"
+sed -e "/^\/\/ STRINGS/{r $tmp/strings" -e 'd}' "$here/CoreData.h" > "$inc/CoreData.h"
+printf 'module CoreData [system] {\n  header "CoreData.h"\n  header "CoreData-Swift.h"\n  export *\n  link "swiftCoreData"\n}\n' > "$inc/module.modulemap"

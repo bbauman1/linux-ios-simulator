@@ -20,13 +20,13 @@ build() { # module sources...
 # Fonts, PDF files and image files come from frameworks/. PDFium reads the PDF files; its script fetches it.
 fw=$root/frameworks; pdfium=$("$fw/scripts/pdfium.sh"); cp "$pdfium/lib/libpdfium.so" "$out/lib/"
 clang -O2 -fPIC -shared -I "$pdfium/include" -I "$fw/Sources/CPDF" "$fw"/Sources/CPDF/*.c -o "$out/lib/libCPDF.so" -Wl,-rpath,'$ORIGIN' -ldl -lpthread -lm
-cg=("$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{Font,Encoding,PDF}.swift)
+cg=("$here/CoreGraphics.swift" "$here"/CoreGraphics/*.swift "$fw"/Sources/CoreGraphics/{Font,Encoding,GlyphNames,PDF,PDFWriting}.swift)
 if [ -n "${C_CORE_FOUNDATION:-}" ]; then # see build.sh: CFData and the like aren't names for Foundation's classes then
   rm -rf "$out/maps/cg"; mkdir -p "$out/maps/cg"
   for f in "${cg[@]}"; do sed -E 's/\bCF(Array|Data|String|URL)\b/NS\1/g' "$f" > "$out/maps/cg/$(basename "$f")"; done
   cg=("$out"/maps/cg/*.swift)
 fi
-build CoreGraphics -suppress-warnings "${cg[@]}" \
+build CoreGraphics -D SIM_OBJC_RUNTIME -suppress-warnings "${cg[@]}" \
   -Xcc -fmodule-map-file="$fw/Sources/CPDF/module.modulemap" -Xcc -fmodule-map-file="$root/rendering/include/module.modulemap" -Xfrontend -disable-autolink-library -Xfrontend simrender
 # UIKit brings Core Image, Image I/O, Core Text and notifications along, as on iOS.
 "$here/build-frameworks.py" "$out" uikit
@@ -38,10 +38,8 @@ clang -fobjc-runtime=gnustep-2.0 -fblocks -fexceptions -fobjc-arc -fPIC -O2 -DGN
 [ -e "$inc/Combine.swiftmodule" ] || build Combine -wmo -swift-version 5 -suppress-warnings $(find "$root/swiftui/Sources/Combine" -name "*.swift" | sort)
 build _CombineNames "$root/swiftui/Sources/_CombineNames/Names.swift" # what apps see without importing Combine
 sed 's/_SIMObject/NSObject/; s/_tellObserver(observer, path, object, change, context)/observer.observeValue(forKeyPath: path, of: object, change: change, context: context)/' "$root/uikit-bridge/Sources/UIKit/Observing.swift" > "$out/maps/Observing.swift"
-# UIKit brings these along, and Core Image brings Image I/O.
-[ -z "${RENDERING:-}" ] || SWIFTC="$SWIFTC" UIKIT_LIB="$UIKIT_LIB" "$here/build-frameworks.py" "$out" CoreText IOSurface Compression Metal CoreVideo ImageIO CoreImage UserNotifications
 build Symbols -wmo -swift-version 5 -suppress-warnings "$fw"/Sources/Symbols/*.swift
 sed '/^import SimObjC$/d' "$root/uikit-bridge/Sources/UIKit/Traits.swift" > "$out/maps/Traits.swift"
-build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames,SymbolEffects}.swift "$out"/maps/{Observing,Traits}.swift "$out/maps/Flow.o"
+build UIKit "$here"/UIKit/*.swift "$root"/uikit-bridge/Sources/UIKit/{DragDrop,MoreNames,SymbolEffects,TextItem}.swift "$out"/maps/{Observing,Traits}.swift "$out/maps/Flow.o"
 # The compiler leaves a module's file alone when only the C headers behind it changed. Its date tells simbuild to build apps again.
 touch "$inc/UIKit.swiftmodule"
