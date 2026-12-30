@@ -123,7 +123,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints, headings, rotors and custom content (`Modifiers/Accessibility.swift`, `AccessibilityRotors.swift`), and `writingDirection`.
 - `focusedValue` has a value only in commands and menus whose shortcut is pressed, and `focusedObject` never. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
-- `ConcentricRectangle` follows shapes that the app names with `containerShape`. The screen's own round corners, sheets and glass don't count. `listSectionMargins` was written from Apple's documentation, not measured.
+- `ConcentricRectangle` follows shapes that the app names with `containerShape` and, with the iOS 27 look, the corners of the screen. Sheets don't count.
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
   (`Views/FilePickers.swift`).
 - An app with several windows opens the first one.
@@ -139,6 +139,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   other if they hold the same kind of content, and otherwise scale and fade across. Phase animations wait on the system clock, so
   each step can start a frame late. Still missing: bar titles that move separately from their screen. How long pushes, sheets and
   menus take is an estimate, not measured on iOS.
+- Symbols without a label have the names that Apple's simulator gives them only where that was measured (`Host/SpokenSymbols.swift`). Others go by their symbol name.
 - While a menu is open, the accessibility tree has only the menu. Apple's also lists what is behind it.
 - Lists and lazy stacks and grids build only the rows near the screen when a `ForEach` has more than 20 (`Layout/LazyRows.swift`). They build all of them if a row turns out to be several views, or none. `LazyHStack` builds all when it aligns baselines, and sideways ones do from right to left.
 - How strong the blocks of `redacted` are, and the look of lists in edit mode, are guesses.

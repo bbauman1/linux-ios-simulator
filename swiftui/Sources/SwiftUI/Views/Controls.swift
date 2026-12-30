@@ -206,6 +206,8 @@ private struct StepperHalfStyle: ButtonStyle {
 }
 public struct Stepper<Label: View>: View {
     let label: Label, increment: (() -> Void)?, decrement: (() -> Void)?
+    private var value: String?
+    @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isEnabled) private var isEnabled
     public init(@ViewBuilder label: () -> Label, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?) { (self.label, increment, decrement) = (label(), onIncrement, onDecrement) }
@@ -213,6 +215,7 @@ public struct Stepper<Label: View>: View {
         let up = value.wrappedValue.advanced(by: step), down = value.wrappedValue.advanced(by: -step)
         self.init(label: label, onIncrement: bounds.map { up <= $0.upperBound } ?? true ? { value.wrappedValue = up } : nil,
                   onDecrement: bounds.map { down >= $0.lowerBound } ?? true ? { value.wrappedValue = down } : nil)
+        self.value = "\(value.wrappedValue)"
     }
     public var body: some View {
         LabeledRow(title: label, control: HStack(spacing: 0) {
@@ -223,7 +226,8 @@ public struct Stepper<Label: View>: View {
         .frame(width: 94, height: 32)
         .background(usesGlass ? Color.adaptive(0x3C3C43, 0xEBEBF5, 0.08, 0.08) : Color.tertiaryFill, in: RoundedRectangle(cornerRadius: usesGlass ? 16 : 8))
             .dimmedAsOne(!isEnabled && !usesGlass))
-        .accessible { $0.element = .containChildren; $0.role = "stepper" }
+        .accessible { [value] in $0.element = .containChildren; $0.role = "stepper"; $0.value = value }
+        .accessibilityTitle(labelsAreHidden ? label as? Text : nil)
     }
     private func half(_ symbol: String, _ name: String, _ action: (() -> Void)?) -> some View {
         Button(action: action ?? {}) {
@@ -590,6 +594,7 @@ extension EnvironmentValues { var pickerStyle: _PickerStyleKind { get { self[Pic
 public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View {
     @Binding var selection: SelectionValue
     let label: Label, content: Content
+    @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.pickerStyle) private var style
     @Environment(\.colorScheme) private var scheme
     private var isDark: Bool { scheme == .dark }
@@ -675,6 +680,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                         .padding(.vertical, isInList && typeSize.isAccessibilitySize ? 14 : 0)
                     }
                     .environment(\.showsMenu, isOpen)
+                    .accessibilityTitle(isInList && !labelsAreHidden ? nil : label as? Text)
                     .menu(isPresented: $isOpen, anchor: anchor) { options })
             }
         }
