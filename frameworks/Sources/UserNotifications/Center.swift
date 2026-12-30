@@ -124,6 +124,23 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
     }
     DispatchQueue.main.async { self.delegate?.userNotificationCenter(self, willPresent: notification, withCompletionHandler: show) }
   }
+  /// A push from the viewer. Returns why it can't be shown.
+  func receive(_ payload: [String: Any]) -> String? {
+    guard let system = payload["aps"] as? [String: Any] else { return "the payload has no aps dictionary" }
+    let content = UNMutableNotificationContent(), alert = system["alert"] as? [String: Any]
+    content.userInfo = payload
+    content.title = alert?["title"] as? String ?? ""; content.subtitle = alert?["subtitle"] as? String ?? ""
+    content.body = system["alert"] as? String ?? alert?["body"] as? String ?? ""
+    content.badge = (system["badge"] as? Int).map { NSNumber(value: $0) }
+    content.sound = (system["sound"] as? String).map { $0 == "default" ? .default : UNNotificationSound(named: .init($0)) }
+    content.categoryIdentifier = system["category"] as? String ?? ""; content.threadIdentifier = system["thread-id"] as? String ?? ""
+    if content.title.isEmpty, content.body.isEmpty, content.badge == nil, content.sound == nil { return "a push without an alert, a badge or a sound is not supported yet" }
+    switch settings.authorizationStatus {
+    case .notDetermined: return "the app has not asked to show notifications"
+    case .denied: return "the app may not show notifications"
+    default: deliver(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: UNPushNotificationTrigger(repeats: false))); return nil
+    }
+  }
   private func tap(_ id: String, _ action: String, _ text: String?) {
     guard let notification = lock.withLock({ () -> UNNotification? in delivered.firstIndex { $0.request.identifier == id }.map { delivered.remove(at: $0) } }) else { return }
     if action == UNNotificationDismissActionIdentifier {
@@ -149,4 +166,10 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
     UserDefaults.standard.set(count, forKey: "simulator.badge"); queue.async { completionHandler?(count < 0 ? UNError(.badgeInputInvalid) : nil) }
   }
   open func setBadgeCount(_ count: Int) async throws { if count < 0 { throw UNError(.badgeInputInvalid) }; UserDefaults.standard.set(count, forKey: "simulator.badge") }
+}
+
+/// For the program that runs the app: the viewer's requests come through here. The answer is nil or an error for the caller to free.
+@_cdecl("tapsim_receive_push") public func receivePush(_ json: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
+  guard let payload = try? JSONSerialization.jsonObject(with: Data(String(cString: json).utf8)) as? [String: Any] else { return strdup("the payload is not a JSON object") }
+  return UNUserNotificationCenter.current().receive(payload).flatMap { strdup($0) }
 }
