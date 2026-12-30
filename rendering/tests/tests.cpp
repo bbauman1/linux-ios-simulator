@@ -783,11 +783,11 @@ static void glass_shade() {
         Pixels p = render(root, 400, 300, 2);
         const int middle = p.at(400, 280)[1], top = p.at(400, 98)[1], side = p.at(94, 280)[1], bottom = p.at(400, 460)[1];
         CHECK(top <= middle - 2 && top >= middle - 6 && side <= middle - 2 && side >= middle - 6 && std::abs(bottom - middle) <= 1);
-        // Tinted dark glass is even.
+        // Tinted glass is even.
         const SrColor tint = {0, 0.4, 1, 1};
         sr_layer_set_color(g, SR_GLASS_TINT, tint);
         Pixels q = render(root, 400, 300, 2);
-        CHECK(dark ? std::abs(q.at(400, 98)[1] - q.at(400, 280)[1]) <= 1 : q.at(400, 98)[1] < q.at(400, 280)[1]);
+        CHECK(std::abs(q.at(400, 98)[1] - q.at(400, 280)[1]) <= 1);
         sr_release(root);
     }
 }

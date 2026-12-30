@@ -1010,8 +1010,8 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     // makes the tint a little stronger. Measured with blue, green, yellow, orange and pink. Clear glass has the bare tint over white.
     const float gray = 0.2126f * tint[0] + 0.7152f * tint[1] + 0.0722f * tint[2];
     for (int i = 0; i < 3; i++) {
-        f.tint_base[i] = clear ? tint[i] * 0.808f : style.dark ? tint[i] : tint[i] * 0.787f + 0.065f * (tint[i] - gray);
-        f.tint_gain[i] = clear ? tint[i] * 0.192f : style.dark ? 0.118f - 0.142f * tint[i] : tint[i] * 0.192f;
+        f.tint_base[i] = clear ? tint[i] * 0.808f : style.dark ? tint[i] : tint[i] * 0.772f + 0.065f * (tint[i] - gray);
+        f.tint_gain[i] = clear ? tint[i] * 0.192f : style.dark ? 0.118f - 0.142f * tint[i] : tint[i] * 0.198f;
     }
     float size = 0;
     for (auto &s : d.shapes) size = std::max(size, std::min(s.rect.width(), s.rect.height()) / style.scale);
@@ -1287,7 +1287,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
             if (a < b && (!still || keep)) {
                 if (style.kind == SR_GLASS_LENS) render_lens_row(d, gy, a, b, glass_row);
                 else render_row(d, lines, f, gy, a, b, glass_row, &light, &lit);
-                if (!m.inner.empty() && !(style.dark && style.tint.fA > 0.5f)) {  // tinted dark glass has the same light all over
+                if (!m.inner.empty() && style.tint.fA <= 0.5f) {  // tinted glass has the same light all over
                     const Map::Row &n = m.inner_rows[(size_t)gy];
                     const uint8_t *by = &m.inner[(size_t)m.inner_line[(size_t)gy] * (size_t)m.box.width()];
                     if (const int to = std::min(b, n.solid_first); a < to) darken(glass_row + a, by + a, to - a);
