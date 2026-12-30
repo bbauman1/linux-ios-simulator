@@ -108,6 +108,6 @@ extension UndoManager {
     /// The method is found by name, so the app marks it @objc.
     public func registerUndo(withTarget target: Any, selector: Selector, object: Any?) {
         nonisolated(unsafe) let object = object
-        registerUndo(withTarget: target as AnyObject) { _perform($0, selector, [object].suffix(selector.description.hasSuffix(":") ? 1 : 0)) }
+        registerUndo(withTarget: target as AnyObject) { _perform($0, selector, selector.description.hasSuffix(":") ? [object] : []) }
     }
 }
