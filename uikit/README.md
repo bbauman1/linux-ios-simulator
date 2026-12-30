@@ -152,8 +152,12 @@ Each of these has a test in `tests/main.m`:
 - Turning the running device, without an animation: the orientations in Info.plist, the app delegate and the front view controller decide,
   and `requestGeometryUpdate`, `setNeedsUpdateOfSupportedInterfaceOrientations` and full-screen pages can ask for a turn
 - Physics (`UIDynamicAnimator`): gravity, collisions, rods, ropes, springs, pins, snapping, pushes and fields, for views and layout
-  attributes. Checked against the formulas, not against Apple's simulator. Snap speed and noise fields are guesses, and sliding
-  attachments are missing
+  attributes. Checked against the formulas, not against Apple's simulator. Snap speed, noise fields and the scale of
+  `frictionTorque` are guesses
+- Margins that follow the safe area and the superview, or not, and a readable width of at most 672 points (from memory of iOS) on wide views
+- Whole weeks in `UICalendarView`
+- `UIActionSheet` and `UIUserNotificationSettings` for older apps. The settings are granted without a question. Tool tips and pointer
+  accessories are kept but never shown
 - `UILabel` and `UIScrollView` (drag, momentum, bounce, paging, indicators)
 
 `01-hello-uikit` and `02-canvas-uikit` are compared with Apple's simulator on both reference devices, light and dark. Every
@@ -209,9 +213,9 @@ but not tables or pictures. Outlined text draws with `.strokeWidth` and `.stroke
 
 ## Not yet
 
-the text caret's blinking, reading PDF and SVG files while an app runs (those in asset catalogs are turned into pictures when it is built),
-`UITextFormattingViewController`, `UIManagedDocument`, `UICloudSharingController` and `UIVideoEditorController`. The custom Swift compiler runs
-only `01-hello-uikit` against it so far.
+Reading PDF and SVG files while an app runs (those in asset catalogs are turned into pictures when it is built),
+`UITextFormattingViewController`, `UIManagedDocument`, `UICloudSharingController` and `UIVideoEditorController`. The text caret
+doesn't blink, so that pictures of a page stay the same.
 
 ## Licences of what it links
 
