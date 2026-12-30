@@ -216,8 +216,7 @@ extension View {
     nonisolated public func preferredColorScheme(_ scheme: ColorScheme?) -> some View { preference(key: PreferredSchemeKey.self, value: scheme) }
 }
 /// What the window as a whole follows.
-protocol WindowPreferenceKey: PreferenceKey {}
-struct PreferredSchemeKey: WindowPreferenceKey {
+struct PreferredSchemeKey: PreferenceKey {
     static var defaultValue: ColorScheme? { nil }
     static func reduce(value: inout ColorScheme?, nextValue: () -> ColorScheme?) { value = value ?? nextValue() }
 }

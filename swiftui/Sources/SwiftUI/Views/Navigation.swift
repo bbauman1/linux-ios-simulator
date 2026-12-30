@@ -560,7 +560,7 @@ final class PreferenceReporterNode<Content: View, K: PreferenceKey>: Node {
     override func update(_ view: any View, _ env: EnvironmentValues) {
         super.update(view, env)
         child = reconcile(child, apart { (view as! PreferenceReporter<Content, K>).content as any View }, env)
-        host.observePreferences(self, isEarly: K.self is any WindowPreferenceKey.Type) { [unowned self] in
+        host.observePreferences(self, isEarly: true) { [unowned self] in
             let version = host.preferenceVersion(K.self)
             if let version, version == checkedVersion { return }
             checkedVersion = version

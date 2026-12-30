@@ -81,6 +81,30 @@ import Testing
         #expect(abs(half.opacity - 0.5) < 0.01 && abs(half.frame.width - 50) < 1)
     }
 
+    /// Bars learn their titles and buttons from their content. That comes before `onAppear`, so an endless animation started there leaves them alone.
+    @Test func barsDontJoinTheFirstAnimation() {
+        struct Page: View {
+            @State private var isOn = false
+            var body: some View {
+                VStack {
+                    NavigationStack { Color.clear.navigationTitle("Title").navigationBarTitleDisplayMode(.inline).toolbar { Button("Right") {} } }
+                    Color.red.frame(width: 50, height: 50).opacity(isOn ? 0 : 1)
+                        .onAppear { withAnimation(.linear(duration: 1).repeatForever()) { isOn = true } }
+                    TabView { Color.clear.tabItem { Label("One", systemImage: "star") }; Color.clear.tabItem { Label("Two", systemImage: "person") } }.frame(height: 80)
+                }
+            }
+        }
+        let player = Player(phone(Page()))
+        player.commit(at: 0)
+        func strength(_ text: String, _ node: RenderNode, _ above: Double = 1) -> Double? {
+            let now = above * node.opacity
+            if case .text(let layout) = node.content, layout.string == text { return now }
+            return node.children.lazy.compactMap { strength(text, $0, now) }.first
+        }
+        let half = player.animator.frame(at: 0.5)
+        for text in ["Title", "Right", "One", "Two"] { #expect(strength(text, half) == 1, "\(text)") }
+    }
+
     @Test func interruptionContinuesFromTheCurrentPlace() {
         let model = Model()
         struct Content: View { let model: Model; var body: some View { Color.red.frame(width: 10, height: 10).offset(x: model.other) } }
