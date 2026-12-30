@@ -96,6 +96,9 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     private var outgoing: [(data: Data, sent: Int, closes: Bool, completion: SendCompletion)] = []
     private var wanted: [(least: Int, most: Int, message: Bool, completion: Receiver)] = []
     private var early: [(data: Data, sent: Int, closes: Bool, completion: SendCompletion)] = [], tls: TLSClient?, isSecure = false  // with TLS, `early` waits for the handshake
+    /// For the module's own use: reach the endpoint through an HTTP proxy, which answers `request` first. Set before start.
+    var proxy: (place: NWEndpoint, request: Data)?
+    private var proxyAnswer: Data?  // while the proxy hasn't answered
     private var buffer = Data(), datagrams: [Data] = [], ended: NWError??
 
     public init(to endpoint: NWEndpoint, using parameters: NWParameters) { self.endpoint = endpoint; self.parameters = parameters }
@@ -149,7 +152,7 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
             tls = client
         }
         if fd >= 0 { return connected() }
-        do { untried = try Addresses(endpoint, parameters.isDatagram ? datagramType : streamType).list } catch { return become(.waiting(error as? NWError ?? .posix(.EIO))) }
+        do { untried = try Addresses(proxy?.place ?? endpoint, parameters.isDatagram ? datagramType : streamType).list } catch { return become(.waiting(error as? NWError ?? .posix(.EIO))) }
         let limit = (parameters.defaultProtocolStack.transportProtocol as? NWProtocolTCP.Options)?.connectionTimeout ?? 0
         if limit > 0 {
             let item = DispatchWorkItem { [weak self] in self?.untried = []; self?.next(.posix(.ETIMEDOUT)) }
@@ -179,8 +182,10 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
         getsockopt(fd, SOL_SOCKET, SO_ERROR, &code, &size)
         if code == 0 { connected() } else { next(.last(code)) }
     }
+    /// The socket is open, but the proxy or TLS isn't done.
+    private var isPreparing: Bool { proxyAnswer != nil || tls != nil && !isSecure }
     private func arm() {
-        let reads = (!wanted.isEmpty || tls != nil && !isSecure) && ended == nil
+        let reads = (!wanted.isEmpty || isPreparing) && ended == nil
         if isOpen, reads || sendIsBlocked { watch?.arm(read: reads, write: sendIsBlocked) }
     }
     private func connected() {
@@ -190,6 +195,10 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
         lock.withLock { self.path = path }
         if watch == nil { watch = Poller.shared.watch(fd, work) { self.ready() } }
         isOpen = true
+        if let proxy { proxyAnswer = Data(); outgoing.insert((proxy.request, 0, false, .idempotent), at: 0); write(); return arm() }
+        start(path)
+    }
+    private func start(_ path: NWPath) {
         if tls != nil { shakeHands(); return arm() }
         ready(path)
     }
@@ -232,7 +241,7 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     private func closeSocket() {
         if let watch { watch.close() } else if fd >= 0 { close(fd) }
         if tls != nil, !isSecure { outgoing = [] }
-        watch = nil; fd = -1; isOpen = false; sendIsBlocked = false
+        watch = nil; fd = -1; proxyAnswer = nil; isOpen = false; sendIsBlocked = false
     }
     private func fail(_ error: NWError) { become(.failed(error)); stop(error) }
     private func stop(_ error: NWError) {
@@ -298,8 +307,17 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
     private func read() {
         var chunk = [UInt8](repeating: 0, count: 65536)
         // Reading stops once there is enough for whoever asked, so that a fast sender is held back.
-        while isOpen, ended == nil, !wanted.isEmpty || tls != nil && !isSecure {
+        while isOpen, ended == nil, !wanted.isEmpty || isPreparing {
             let n = recv(fd, &chunk, chunk.count, 0)
+            if n > 0, var answer = proxyAnswer {
+                answer.append(contentsOf: chunk[..<n]); proxyAnswer = answer
+                guard let end = answer.range(of: Data("\r\n\r\n".utf8)) else { if answer.count > 65536 { return fail(.posix(.ECONNREFUSED)) }; continue }
+                let status = String(decoding: answer[..<end.lowerBound], as: UTF8.self).split(separator: " ", maxSplits: 2).dropFirst().first
+                guard status?.hasPrefix("2") == true, end.upperBound == answer.endIndex, let path = currentPath else { return fail(.posix(.ECONNREFUSED)) }
+                proxyAnswer = nil
+                start(path)
+                continue
+            }
             if n > 0, let tls {
                 chunk.withUnsafeBytes { tls.feed(UnsafeRawBufferPointer(rebasing: $0[..<n])) }
                 if !isSecure { shakeHands(); if !isSecure { continue } }
@@ -310,7 +328,7 @@ public final class NWConnection: @unchecked Sendable, CustomDebugStringConvertib
                 } catch { return fail(error as? NWError ?? .tls(-9800)) }
                 let answer = tls.drain()
                 if !answer.isEmpty { outgoing.append((answer, 0, false, .idempotent)); write() }
-            } else if n == 0, tls != nil, !isSecure { return fail(.tls(-9806)) }
+            } else if n == 0, isPreparing { return fail(.tls(-9806)) }
             else if n > 0 || n == 0 && parameters.isDatagram { if parameters.isDatagram { datagrams.append(Data(chunk[..<n])) } else { buffer.append(contentsOf: chunk[..<n]) } }
             else if n == 0 { ended = .some(nil) }
             else if errno == EINTR { continue }
