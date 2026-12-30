@@ -236,7 +236,8 @@ struct GridLayout: Layout, LineLayout {
                 result.append((position, length, alignment))
                 position += length + gap
             case .adaptive(let minimum, let maximum):
-                let share = max(remaining / CGFloat(flexible), minimum)
+                // A minimum that doesn't fit gives one column of the width there is, as Apple's Backyard Birds expects.
+                let part = remaining / CGFloat(flexible), share = part > 0 ? part : minimum
                 let count = max(1, Int((share + gap) / (minimum + gap)))
                 let length = min(maximum, (share - gap * CGFloat(count - 1)) / CGFloat(count))
                 for _ in 0..<count {

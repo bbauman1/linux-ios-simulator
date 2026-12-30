@@ -76,7 +76,23 @@ final class RenderTextEngine: TextEngine {
         }
         return moved
     }
+    /// Laying out takes far longer than drawing, and most texts look the same from one frame to the next. Those in use move from
+    /// the older half to the newer one, and the others go when that is full.
+    private final class Layouts {
+        var known: [Key: OpaquePointer] = [:]
+        deinit { for layout in known.values { sr_release(UnsafeMutableRawPointer(layout)) } }
+        struct Key: Hashable { let text: ResolvedText, width: CGFloat?, lines: Int? }
+    }
+    private var recent = Layouts(), older = Layouts()
     private func plainLayout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
+        let key = Layouts.Key(text: text, width: width, lines: lines)
+        if let known = recent.known[key] { return OpaquePointer(sr_retain(UnsafeMutableRawPointer(known))) }
+        if recent.known.count >= 400 { (older, recent) = (recent, Layouts()) }
+        let layout = older.known.removeValue(forKey: key) ?? newLayout(text, width: width, lines: lines)
+        recent.known[key] = layout
+        return OpaquePointer(sr_retain(UnsafeMutableRawPointer(layout)))
+    }
+    private func newLayout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
         let string = sr_text_create()!
         defer { sr_release(UnsafeMutableRawPointer(string)) }
         for run in text.runs.isEmpty ? [.init(string: "\u{200B}", font: text.emptyFont, paint: .color(.init(red: 0, green: 0, blue: 0)))] : text.runs {

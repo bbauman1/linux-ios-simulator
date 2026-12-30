@@ -154,6 +154,22 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
     default: deliver(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: UNPushNotificationTrigger(repeats: false))); return nil
     }
   }
+  func details(_ id: String) -> [String: Any] {
+    guard let content = lock.withLock({ banner?.request.identifier == id ? banner?.request.content : delivered.first { $0.request.identifier == id }?.request.content }) else { return [:] }
+    var details: [String: Any] = [:]
+    let pictures = ["png", "jpg", "jpeg", "gif", "heic", "webp", "public.png", "public.jpeg", "com.compuserve.gif", "public.heic"]
+    if let picture = content.attachments.first(where: { pictures.contains($0.type.lowercased()) || pictures.contains($0.url.pathExtension.lowercased()) }) { details["picture"] = picture.url.path }
+    let actions = lock.withLock { categories.first { $0.identifier == content.categoryIdentifier }?.actions ?? [] }
+    if !actions.isEmpty {
+      details["actions"] = actions.map { action -> [String: Any] in
+        var item: [String: Any] = ["id": action.identifier, "title": action.title, "destructive": action.options.contains(.destructive)]
+        if let icon = action.icon { item["icon"] = icon.name; item["systemIcon"] = icon.system }
+        if let typed = action as? UNTextInputNotificationAction { item["textButton"] = typed.textInputButtonTitle; item["placeholder"] = typed.textInputPlaceholder }
+        return item
+      }
+    }
+    return details
+  }
   func tap(_ id: String, _ action: String, _ text: String?) {
     // A banner can be tapped also when it isn't kept in the list.
     guard let notification = lock.withLock({ () -> UNNotification? in
@@ -204,4 +220,15 @@ enum Banner {
 /// `action` is nil for a plain tap.
 @_cdecl("tapsim_answer_banner") public func answerBanner(_ identifier: UnsafePointer<CChar>, _ action: UnsafePointer<CChar>?) {
   UNUserNotificationCenter.current().tap(String(cString: identifier), action.map { String(cString: $0) } ?? UNNotificationDefaultActionIdentifier, nil)
+}
+/// The same with what was typed, for an action that asks for text.
+@_cdecl("tapsim_answer_banner_text") public func answerBannerText(_ identifier: UnsafePointer<CChar>, _ action: UnsafePointer<CChar>, _ text: UnsafePointer<CChar>) {
+  UNUserNotificationCenter.current().tap(String(cString: identifier), String(cString: action), String(cString: text))
+}
+/// What a banner shows besides its text, as JSON for the caller to free: "picture" is a path, and "actions" have id, title, destructive,
+/// icon and systemIcon, and for typing textButton and placeholder. Nil if there is nothing more.
+@_cdecl("tapsim_banner_details") public func bannerDetails(_ identifier: UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>? {
+  let details = UNUserNotificationCenter.current().details(String(cString: identifier))
+  guard !details.isEmpty, let data = try? JSONSerialization.data(withJSONObject: details) else { return nil }
+  return strdup(String(decoding: data, as: UTF8.self))
 }

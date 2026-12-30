@@ -87,7 +87,7 @@ constexpr int kBand = 48;
 int bands(int rows) { return (rows + kBand - 1) / kBand; }
 template <class Work> void in_bands(int rows, int width, const Work &work) {
     auto band = [&](int i) { work(i * kBand, std::min(rows, (i + 1) * kBand)); };
-    if ((int64_t)rows * width < 100000) for (int i = 0; i < bands(rows); i++) band(i);
+    if ((int64_t)rows * width < 30000) for (int i = 0; i < bands(rows); i++) band(i);
     else in_parallel(bands(rows), band);
 }
 
@@ -1003,8 +1003,12 @@ static void render_row(const GlassCache::Data &d, Lines &l, const Shade &f, int 
     }
 }
 
-bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const GlassStyle &style, float alpha, GlassCache &cache) {
-    if (shapes.empty()) return true;
+bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const GlassStyle &style, float alpha, GlassCache &cache) {
+    if (given.empty()) return true;
+    std::vector<GlassShape> shapes = given;
+    // A keyboard slides in with the same shape. On whole pixels it keeps its map, which is the largest part of drawing it.
+    if (style.kind == SR_GLASS_KEYBOARD) for (auto &s : shapes)
+        s.rect = SkRect::MakeXYWH(std::round(s.rect.fLeft), std::round(s.rect.fTop), std::round(s.rect.width()), std::round(s.rect.height()));
     SkImageInfo info;
     size_t stride = 0;
     SkIPoint origin{};
@@ -1021,7 +1025,9 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
     auto &d = *cache.data;
 
     // Keep the map when the glass only moved by whole pixels.
-    bool same = d.style == style && d.shapes.size() == shapes.size();
+    GlassStyle plain = style;
+    plain.tint = d.style.tint;  // the map has no colours in it
+    bool same = d.style == plain && d.shapes.size() == shapes.size();
     float mx = 0, my = 0;
     if (same) {
         mx = std::round(shapes[0].rect.fLeft - d.shapes[0].rect.fLeft);
@@ -1032,11 +1038,12 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &shapes, const G
                    std::fabs(a.fRight - b.fRight) < 0.02f && std::fabs(a.fBottom - b.fBottom) < 0.02f;
         }
     }
-    bool fresh = !same || d.alpha != alpha;
+    bool fresh = !same || d.alpha != alpha || !(d.style == style);
     if (same) {
         d.map.box.offset((int)mx, (int)my);
         d.map.shadow_box.offset((int)mx, (int)my);
         for (auto &s : d.shapes) s.rect.offset(mx, my);
+        d.style = style;
     } else {
         d.shapes = shapes;
         d.style = style;
