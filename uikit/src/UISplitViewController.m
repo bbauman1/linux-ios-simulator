@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMNib.h"
 
 const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 
@@ -10,8 +11,12 @@ const CGFloat UISplitViewControllerAutomaticDimension = -CGFLOAT_MAX;
 }
 @end
 
-@implementation UISplitViewController { NSMutableDictionary<NSNumber *, UIViewController *> *_columns; UIViewController *_shown; UINavigationController *_nav; UIBarButtonItem *_modeButton; SIMSplitColumns *_wide; }
+@implementation UISplitViewController { NSMutableDictionary<NSNumber *, UIViewController *> *_columns; UIViewController *_shown; UINavigationController *_nav; UIBarButtonItem *_modeButton; SIMSplitColumns *_wide; NSMutableDictionary<NSNumber *, UINavigationController *> *_wraps; }
 - (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b { return self = [super initWithNibName:n bundle:b] ? [self simSetUp:UISplitViewControllerStyleUnspecified] : nil; }
+- (instancetype)initWithCoder:(NSCoder *)c {
+  if ((self = [super initWithCoder:c])) [self simSetUp:[SIMNibCreationValue(c, @"style") integerValue]];
+  return self;
+}
 - (instancetype)initWithStyle:(UISplitViewControllerStyle)s { return self = [super initWithNibName:nil bundle:nil] ? [self simSetUp:s] : nil; }
 - (instancetype)simSetUp:(UISplitViewControllerStyle)s {
   _style = s;
@@ -59,6 +64,20 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
   return n;
 }
 - (void)simPutAll { for (int c = 0; c < 3; c++) [_wide put:[self simColumn:_columns[@(c)]] in:c]; }
+// A plain page gets a navigation controller at once: apps set its delegate before anything shows. A narrow window shows the
+// first column's, and the other pages move into it.
+- (void)simWrap:(UISplitViewControllerColumn)c {
+  UIViewController *v = _columns[@(c)];
+  if (_style == UISplitViewControllerStyleUnspecified || c == UISplitViewControllerColumnCompact) return;
+  if (!_wraps) _wraps = [NSMutableDictionary new];
+  _wraps[@(c)] = v && ![v isKindOfClass:[UINavigationController class]] && !v.navigationController ? (id)[self simColumn:v] : nil;
+}
+// From a storyboard, which has three columns if it names a supplementary one.
+- (void)simSetFromNib:(UIViewController *)vc column:(UISplitViewControllerColumn)c {
+  if (c == UISplitViewControllerColumnSupplementary) _style = UISplitViewControllerStyleTripleColumn;
+  _columns[@(c)] = vc;
+  for (int i = 0; i < 3; i++) if (!_wraps[@(i)]) [self simWrap:i];
+}
 - (void)setViewController:(UIViewController *)vc forColumn:(UISplitViewControllerColumn)c {
   BOOL showing = [self simShowing:c];
   _columns[@(c)] = vc;
@@ -69,6 +88,7 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
   // Not on iOS 27: in Apple's pictures from an iPad a toolbar that an app shows this way right after setting its column is missing.
   if (!_wide && !self.collapsed && c != UISplitViewControllerColumnCompact && SIMSystemVersion() >= 26) return;
   if (!self.collapsed && c != UISplitViewControllerColumnCompact) { UIViewController *n = [self simColumn:vc]; if (_wide) [_wide put:n in:c]; else if (n) objc_setAssociatedObject(vc, @selector(simColumn:), n, OBJC_ASSOCIATION_RETAIN_NONATOMIC); return; }
+  if (!self.isViewLoaded) [self simWrap:c];
   if (!self.isViewLoaded) return;
   // A new secondary page replaces the one on screen, and otherwise waits until it is shown
   if (showing || c == UISplitViewControllerColumnCompact || c == UISplitViewControllerColumnPrimary) [self simShowUpTo:showing ? c : [self simFirstColumn] animated:NO];
@@ -121,13 +141,15 @@ WIDTH(maximumSupplementaryColumnWidth, MaximumSupplementaryColumnWidth)
   UIViewController *first = _columns[@0] ?: _columns[@1] ?: _columns[@2];
   if (!first) { _nav = nil; [self simPut:nil]; return; }
   if (!_nav || (_nav != first && [first isKindOfClass:[UINavigationController class]]))
-    _nav = [first isKindOfClass:[UINavigationController class]] ? (UINavigationController *)first : [[UINavigationController alloc] initWithRootViewController:first];
+    _nav = [first isKindOfClass:[UINavigationController class]] ? (UINavigationController *)first : first.navigationController ?: [[UINavigationController alloc] initWithRootViewController:first];
   NSMutableArray *pages = [NSMutableArray new];
   for (int c = 0; c <= (int)top && c < 3; c++) {
     UIViewController *v = _columns[@(c)];
     if (!v) continue;
     UIViewController *page = v == _nav ? _nav.viewControllers.firstObject : [self simPage:v];
     if (!page) continue;
+    UINavigationController *wrap = _wraps[@(c)];
+    if (wrap && wrap != _nav && page.navigationController == wrap) [wrap setViewControllers:@[]];
     if (v != _nav && [v isKindOfClass:[UINavigationController class]] && page != v && page.navigationController == v) [(UINavigationController *)v setViewControllers:@[]];
     [pages addObject:page];
   }

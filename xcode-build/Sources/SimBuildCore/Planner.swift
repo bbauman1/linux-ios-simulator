@@ -75,7 +75,18 @@ public final class Planner {
         plan = BuildPlan(configuration: configuration, productsDirectory: load.locations.products(configuration))
     }
 
+    /// The compiler stops at a cached module that was made from other headers. So the cache goes when tapsim's modules are new.
+    private func clearOldModuleCache() {
+        guard toolchain.objcInterop, let newest = simulatorModules.compactMap({ SourceNotes.lastChange($0) }).max(by: <) else { return }
+        let cache = locations.intermediates.appending(path: "ModuleCache"), stamp = cache.appending(path: "made-for"), text = "\(newest.0).\(newest.1)"
+        guard readText(stamp) != text else { return }
+        try? FileManager.default.removeItem(atPath: cache)
+        try? FileManager.default.createDirectory(atPath: cache, withIntermediateDirectories: true)
+        try? Data(text.utf8).write(to: URL(fileURLWithPath: stamp))
+    }
+
     public func plan(targets roots: [String]) throws -> BuildPlan {
+        clearOldModuleCache()
         leaveOutWhatCannotStart(roots)
         // Asked for by name, or all there is: building only its packages would look like success.
         let foreign = roots.filter { graph.targets[$0]?.kind == .unsupported }
@@ -261,7 +272,7 @@ public final class Planner {
         let resourceBundle = key.host || (target.resources.isEmpty && models.isEmpty && shaders.isEmpty) ? nil
             : target.package.map { "\($0.name)_\(target.name)" }
         if let resourceBundle, !swift.isEmpty {
-            swift.append(try write(Templates.bundleAccessor(resourceBundle, objcInterop: toolchain.objcInterop),
+            swift.append(try write(Templates.bundleAccessor(resourceBundle),
                                    layout.derived.appending(path: "resource_bundle_accessor.swift")))
         }
 
@@ -593,7 +604,6 @@ public final class Planner {
             "-output-file-map", outputMap, "-swift-version", swiftLanguageMode(settings.string("SWIFT_VERSION")),
             optimization, needsModule ? "-g" : "-gline-tables-only", "-j", "4",
         ]
-        if needsModule { arguments += ["-emit-module", "-emit-module-path", module] }
         let simulated = !host && !isLinuxPackage(target)
         // Generated files are left out: on a first build they don't exist yet, and the answer must not change on the next one.
         let rewrites = simulated && !toolchain.sourceRewriter.isEmpty && sources.contains {
@@ -694,22 +704,38 @@ public final class Planner {
             arguments.append("-import-underlying-module")
         }
         var header: String?
-        var outputs = (needsModule ? [module] : []) + objects
+        var moduleArguments = needsModule ? ["-emit-module", "-emit-module-path", module] : []
+        var moduleOutputs = needsModule ? [module] : []
         if toolchain.objcInterop, !host {
             let path = layout.derived.appending(path: settings.string("SWIFT_OBJC_INTERFACE_HEADER_NAME"))
-            arguments += ["-emit-objc-header", "-emit-objc-header-path", path]
-            outputs.append(path)
+            moduleArguments += ["-emit-objc-header", "-emit-objc-header-path", path]
+            moduleOutputs.append(path)
             header = path
         } else if hasClang, target.package == nil {
             diagnostics.warn("\(target.id) mixes Swift with other languages; Objective-C cannot see its Swift code without a compiler that has interop")
         }
         arguments += clangFlags.flatMap { ["-Xcc", $0] }
 
-        let argumentFile = try responseFile(arguments, folder.appending(path: "arguments.rsp"))
+        let everyInput = prepared + bridgingInputs + inputs + (simulated ? simulatorModules : [])
+        // The compiler with interop has the older driver, which puts the module together from one part for each batch of files. In a large
+        // app that fails when a type in one part uses `some View` of another. Written on its own, the module is also there sooner.
+        let separately = toolchain.objcInterop && !host && !wholeModule && needsModule
+        if separately {
+            let perFile: Set = ["-c", "-incremental", "-enable-batch-mode"]
+            var shared = arguments.filter { !perFile.contains($0) }
+            if let index = shared.firstIndex(of: "-output-file-map") { shared.removeSubrange(index...index + 1) }
+            let file = try responseFile(shared + moduleArguments + [
+                "-whole-module-optimization", "-Xfrontend", "-experimental-skip-non-inlinable-function-bodies-without-types",
+            ], folder.appending(path: "module-arguments.rsp"))
+            add("Write Swift module \(target.moduleName)", [toolchain.swiftc, "@" + file, "@" + list],
+                inputs: sources + [file, list] + everyInput, outputs: moduleOutputs)
+        }
+
+        let argumentFile = try responseFile(arguments + (separately ? [] : moduleArguments), folder.appending(path: "arguments.rsp"))
         let compile = [host ? toolchain.hostSwiftc : toolchain.swiftc, "@" + argumentFile, "@" + list]
         add("Compile Swift module \(target.moduleName)" + (host ? " (macro)" : ""),
             wholeModule ? compile : tool("compile-swift", ["--output-map", outputMap, "--"] + compile),
-            inputs: sources + [argumentFile, list, outputMap] + prepared + bridgingInputs + inputs + (simulated ? simulatorModules : []), outputs: outputs)
+            inputs: sources + [argumentFile, list, outputMap] + everyInput, outputs: (separately ? [] : moduleOutputs) + objects)
         return (objects, needsModule ? module : nil, header)
     }
 
