@@ -183,7 +183,11 @@ final class Collector: SyntaxVisitor {
         let around = condition(n), line = "UIKit._simExtend(\(key).self, " + line + "\n"
         types[key]!.extended.append(around.isEmpty ? line : "#if \(around)\n\(line)#endif\n")
     }
-    private func isObjC(_ a: AttributeListSyntax) -> Bool { argument(of: a, "objc") != nil || argument(of: a, "IBAction") != nil || argument(of: a, "IBSegueAction") != nil || (objcMembers.last ?? false) }
+    private func isObjC(_ a: AttributeListSyntax) -> Bool {
+        // For Objective-C only. Swift code may not even name it.
+        if a.contains(where: { $0.trimmedDescription.contains(#/swift, *obsoleted/#) }) { return false }
+        return argument(of: a, "objc") != nil || argument(of: a, "IBAction") != nil || argument(of: a, "IBSegueAction") != nil || (objcMembers.last ?? false)
+    }
     override func visit(_ n: FunctionDeclSyntax) -> SyntaxVisitorContinueKind {
         guard !path.isEmpty else { return .skipChildren }
         let key = path.joined(separator: "."), l = labels(n.signature.parameterClause), base = n.name.text.trimmingCharacters(in: ["`"])

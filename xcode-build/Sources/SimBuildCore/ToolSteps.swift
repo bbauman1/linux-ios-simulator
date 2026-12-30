@@ -189,7 +189,8 @@ public enum ToolSteps {
         DispatchQueue.concurrentPerform(iterations: keepConditions ? 0 : paths.count) { index in
             let path = paths[index]
             guard let text = readText(path) else { return }
-            let shown = showDarwin(text)
+            let streams = showNetworking(text)
+            let shown = showDarwin(streams ?? text) ?? streams
             let conditions = rewritePlatformConditions(shown ?? text) ?? shown
             let imports = rewriteSubmoduleImports(conditions ?? text) ?? conditions
             let networking = (separateNetworking ? qualifyNetworking(imports ?? text) : nil) ?? imports
@@ -201,6 +202,11 @@ public enum ToolSteps {
         }
         for result in made.withLock({ $0 }) {
             let (path, copy) = try result.get()
+            copies[path] = copy
+        }
+        if hasUIKit, let (path, text) = bringUIKit(paths.lazy.compactMap { path in readText(copies[path] ?? path).map { (path, $0) } }) {
+            let copy = folder.appending(path: "\(stableHash(Data(path.utf8)))-uikit-\(path.lastPathComponent)")
+            try Files.writeIfChanged(text, to: copy)
             copies[path] = copy
         }
         // One file of the module declares what the version checks of all of them ask.
@@ -297,11 +303,22 @@ public enum ToolSteps {
         if !text.contains("import Darwin"), ["funopen(", "st_mtimespec", "st_atimespec", "st_ctimespec", "st_birthtimespec", "mach_task_self_", "mach_task_basic_info"].contains(where: text.contains) {
             return text.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
         }
-        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") else { return nil }
+        // The same goes for the parts of swift-crypto that stand in for CryptoKit: the package only builds what they need for Linux.
+        guard text.contains("canImport(Darwin)"), text.contains("os_unfair_lock") || text.contains("CCryptoBoringSSL") else { return nil }
         // As long as before, so that errors point at the right place. The import comes with the first line that is code.
         let shown = text.replacingOccurrences(of: "canImport(Darwin)", with: "true             ")
             .replacing(#/canImport\((?:Glibc|Musl|Bionic)\)/#) { "false" + String(repeating: " ", count: $0.0.count - 5) }  // later questions in the same file
         return shown.contains("import Darwin") ? shown : shown.replacing(#/(?m)^import /#, with: "import Darwin; import ", maxReplacements: 1)
+    }
+
+    /// Apple's Foundation also brings CFNetwork, and Swift there turns Core Foundation's names of stream properties into Foundation's.
+    static func showNetworking(_ text: String) -> String? {
+        var result = text
+        if text.contains("CFHTTP"), text.contains(#/\bCFHTTP(?:Message|Authentication)/#), !text.contains("import CFNetwork") {
+            result.replace(#/(?m)^import Foundation\b/#, with: "import Foundation; import CFNetwork", maxReplacements: 1)
+        }
+        if text.contains(" as Stream.PropertyKey") { result.replace(#/\b(k\w+) as Stream\.PropertyKey\b/#) { "Stream.PropertyKey(\($0.1))" } }
+        return result == text ? nil : result
     }
 
     /// On Linux `#available(iOS 26, *)` is always true. Checks for versions after the oldest one that tapsim shows also ask which
@@ -349,6 +366,22 @@ public enum ToolSteps {
             changed = true
         }
         return changed ? lines.joined(separator: "\n") : nil
+    }
+
+    /// Apple's SwiftUI makes colors and images from those of UIKit in every module. Ours does so in a module with a file that imports
+    /// both. If a module seems to need that and has no such file, this gives the first file with SwiftUI and what to put there.
+    static func bringUIKit(_ files: some Sequence<(String, String)>) -> (String, String)? {
+        var first: (String, String)?, needed = false
+        for (path, text) in files where text.contains("import SwiftUI") {
+            if text.contains(#/\bimport UIKit\b/#) { return nil }
+            if first == nil, let range = text.firstRange(of: #/(?m)^(?:@\w+ )*import SwiftUI(?=\s|;|$)/#) {
+                var changed = text
+                changed.insert(contentsOf: "; import UIKit", at: range.upperBound)
+                first = (path, changed)
+            }
+            needed = needed || text.contains(#/\b(?:uiImage|uiColor):|\bColor\([a-z]\w*[.)]|\bColor\.init\b/#)
+        }
+        return needed ? first : nil
     }
 
     /// Turns `Foundation.URLRequest` into `FoundationNetworking.URLRequest`, which is where Linux has it.

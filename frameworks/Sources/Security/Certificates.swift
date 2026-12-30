@@ -70,7 +70,9 @@ public func SecCertificateCopyEmailAddresses(_ certificate: SecCertificate, _ em
     return errSecSuccess
 }
 
-public final class SecIdentity: Sendable {
+public final class SecIdentity: Hashable, Sendable {
+    public static func == (a: SecIdentity, b: SecIdentity) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
     let certificate: SecCertificate
     let key: SecKey
     init(certificate: SecCertificate, key: SecKey) { self.certificate = certificate; self.key = key }
@@ -117,7 +119,9 @@ func splitDER(_ data: Data) -> [SecCertificate] {
     return out
 }
 
-public final class SecPolicy: Sendable {
+public final class SecPolicy: Hashable, Sendable {
+    public static func == (a: SecPolicy, b: SecPolicy) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
     let isTLS: Bool
     let hostName: String?
     /// Nothing here can ask whether a certificate was revoked, so a policy that insists on an answer always fails.
@@ -136,7 +140,9 @@ public enum SecTrustResultType: UInt32, Sendable {
     case invalid = 0, proceed = 1, deny = 3, unspecified = 4, recoverableTrustFailure = 5, fatalTrustFailure = 6, otherError = 7
 }
 
-public final class SecTrust: @unchecked Sendable {
+public final class SecTrust: Hashable, @unchecked Sendable {
+    public static func == (a: SecTrust, b: SecTrust) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
     fileprivate let lock = NSLock()
     fileprivate let certificates: [SecCertificate]
     fileprivate var policies: [SecPolicy]
