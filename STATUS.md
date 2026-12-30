@@ -6,36 +6,38 @@ simulator in light mode.
 <!-- results: written by ./tapsim test --write -->
 | App | Result | Details |
 | --- | --- | --- |
-| `01-hello-swiftui` | works | 0.4% of pixels differ in the middle one of 3 shots, 0.4% in the worst (tapped-once-light) |
-| `01-hello-uikit` | works | 0.4% of pixels differ in the middle one of 3 shots, 0.4% in the worst (initial-light) |
-| `02-canvas-swiftui` | works | 0.0% of pixels differ in the middle one of 6 shots, 4.1% in the worst (text-light) |
-| `02-canvas-uikit` | works | 0.0% of pixels differ in the middle one of 6 shots, 3.8% in the worst (text-light) |
-| `03-contacts-swiftui` | works | 1.3% of pixels differ in the middle one of 7 shots, 3.8% in the worst (scrolled-light) |
-| `03-contacts-uikit` | works | 0.9% of pixels differ in the middle one of 7 shots, 3.8% in the worst (scrolled-light) |
-| `04-settings-swiftui` | works | 1.4% of pixels differ in the middle one of 6 shots, 2.7% in the worst (accessibility-text-size-light) |
-| `04-settings-uikit` | works | 1.3% of pixels differ in the middle one of 6 shots, 1.9% in the worst (accessibility-text-size-light) |
-| `05-tasks-swiftui` | works | 0.6% of pixels differ in the middle one of 6 shots, 0.7% in the worst (after-relaunch-light) |
+| `01-hello-swiftui` | works | 0.5% of pixels differ in the middle one of 3 shots, 0.6% in the worst (tapped-once-light) |
+| `01-hello-uikit` | works | 0.5% of pixels differ in the middle one of 3 shots, 0.5% in the worst (initial-light) |
+| `02-canvas-swiftui` | works | 0.1% of pixels differ in the middle one of 6 shots, 3.9% in the worst (text-light) |
+| `02-canvas-uikit` | works | 0.0% of pixels differ in the middle one of 6 shots, 3.5% in the worst (text-light) |
+| `03-contacts-swiftui` | works | 1.4% of pixels differ in the middle one of 7 shots, 3.7% in the worst (scrolled-light) |
+| `03-contacts-uikit` | works | 0.9% of pixels differ in the middle one of 7 shots, 3.6% in the worst (scrolled-light) |
+| `04-settings-swiftui` | works | 1.5% of pixels differ in the middle one of 6 shots, 2.7% in the worst (accessibility-text-size-light) |
+| `04-settings-uikit` | works | 1.2% of pixels differ in the middle one of 6 shots, 1.8% in the worst (accessibility-text-size-light) |
+| `05-tasks-swiftui` | works | 0.7% of pixels differ in the middle one of 6 shots, 0.8% in the worst (after-relaunch-light) |
 | `05-tasks-uikit` | works | 0.5% of pixels differ in the middle one of 6 shots, 0.6% in the worst (after-relaunch-light) |
-| `06-store-swiftui` | works | 0.9% of pixels differ in the middle one of 8 shots, 1.2% in the worst (order-placed-light) |
+| `06-store-swiftui` | works | 0.9% of pixels differ in the middle one of 8 shots, 1.1% in the worst (order-placed-light) |
 | `06-store-uikit` | works | 0.8% of pixels differ in the middle one of 8 shots, 1.1% in the worst (order-placed-light) |
 | `07-mixed-swiftui` | works | 0.4% of pixels differ in the middle one of 2 shots, 0.4% in the worst (initial-light) |
 | `07-mixed-uikit` | works | 0.4% of pixels differ in the middle one of 2 shots, 0.4% in the worst (three-taps-light) |
-| `08-motion-swiftui` | works | 0.3% of pixels differ in the middle one of 8 shots, 0.3% in the worst (transitions-start-light) |
+| `08-motion-swiftui` | works | 0.5% of pixels differ in the middle one of 8 shots, 0.5% in the worst (transitions-start-light) |
 | `08-motion-uikit` | works | 0.3% of pixels differ in the middle one of 8 shots, 0.4% in the worst (transitions-start-light) |
-| `09-menus-swiftui` | works | 0.5% of pixels differ in the middle one of 10 shots, 1.1% in the worst (submenu-light) |
-| `09-menus-uikit` | works | 0.3% of pixels differ in the middle one of 10 shots, 1.1% in the worst (submenu-light) |
-| `10-calendar-swiftui` | works | 1.3% of pixels differ in the middle one of 11 shots, 2.0% in the worst (wheels-moved-light) |
-| `10-calendar-uikit` | works | 1.2% of pixels differ in the middle one of 11 shots, 1.9% in the worst (wheels-moved-light) |
-| `11-sheets-swiftui` | works | 0.6% of pixels differ in the middle one of 14 shots, 1.1% in the worst (prompt-light) |
+| `09-menus-swiftui` | works | 0.6% of pixels differ in the middle one of 10 shots, 1.2% in the worst (submenu-light) |
+| `09-menus-uikit` | works | 0.4% of pixels differ in the middle one of 10 shots, 1.0% in the worst (submenu-light) |
+| `10-calendar-swiftui` | works | 1.4% of pixels differ in the middle one of 11 shots, 2.1% in the worst (wheels-moved-light) |
+| `10-calendar-uikit` | works | 1.1% of pixels differ in the middle one of 11 shots, 1.8% in the worst (wheels-moved-light) |
+| `11-sheets-swiftui` | works | 0.7% of pixels differ in the middle one of 14 shots, 1.3% in the worst (prompt-light) |
 | `11-sheets-uikit` | works | 0.5% of pixels differ in the middle one of 14 shots, 0.6% in the worst (choices-light) |
-| `12-text-swiftui` | stops | Scenario 1, {"tapLabel":"next"}: not on screen |
-| `12-text-uikit` | works | 1.2% of pixels differ in the middle one of 10 shots, 2.5% in the worst (selected-light) |
-| `13-grids-swiftui` | works | 0.5% of pixels differ in the middle one of 8 shots, 38.2% in the worst (sections-pinned-header-light) |
-| `13-grids-uikit` | works | 0.4% of pixels differ in the middle one of 8 shots, 7.3% in the worst (sections-pinned-header-light) |
-| `14-glass-swiftui` | works | 1.4% of pixels differ in the middle one of 24 shots, 43.2% in the worst (expand-keyboard-light) |
-| `14-glass-uikit` | works | 1.2% of pixels differ in the middle one of 25 shots, 97.9% in the worst (bars-minimized-light) |
-| `15-charts-swiftui` | works | 1.0% of pixels differ in the middle one of 5 shots, 1.6% in the worst (bars-and-lines-light) |
-| `16-controls-swiftui` | works | 0.6% of pixels differ in the middle one of 12 shots, 0.9% in the worst (bar-group-light) |
+| `12-text-swiftui` | works | 1.3% of pixels differ in the middle one of 10 shots, 1.6% in the worst (selected-light) |
+| `12-text-uikit` | works | 1.2% of pixels differ in the middle one of 10 shots, 2.4% in the worst (selected-light) |
+| `13-grids-swiftui` | works | 0.7% of pixels differ in the middle one of 8 shots, 36.9% in the worst (sections-pinned-header-light) |
+| `13-grids-uikit` | works | 0.4% of pixels differ in the middle one of 8 shots, 6.8% in the worst (sections-pinned-header-light) |
+| `14-glass-swiftui` | works | 1.2% of pixels differ in the middle one of 44 shots, 45.1% in the worst (accent-orange-light) |
+| `14-glass-uikit` | works | 1.5% of pixels differ in the middle one of 45 shots, 97.0% in the worst (bars-minimized-light) |
+| `15-charts-swiftui` | works | 1.1% of pixels differ in the middle one of 5 shots, 1.7% in the worst (bars-and-lines-light) |
+| `16-controls-swiftui` | works | 0.8% of pixels differ in the middle one of 12 shots, 1.0% in the worst (bar-group-light) |
+| `17-notices-uikit` | stops | Scenario 1, {"tapLabel":"Allow"}: not on screen |
+| `18-details-swiftui` | works | 6.2% of pixels differ in the middle one of 12 shots, 68.9% in the worst (inset-scrolled-light) |
 <!-- end of results -->
 
 ## What is missing
