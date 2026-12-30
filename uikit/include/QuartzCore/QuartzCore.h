@@ -113,6 +113,8 @@ CG_EXTERN CALayerContentsFormat const kCAContentsFormatGray8Uint NS_SWIFT_NAME(C
 @property(nonatomic) CGRect contentsRect, contentsCenter;
 /// Nearest shows hard pixels, anything else is smooth. The two can't differ: the last one set counts.
 @property(nonatomic, copy) CALayerContentsFilter magnificationFilter, minificationFilter;
+/// Kept, without effect.
+@property(nonatomic) float minificationFilterBias;
 /// Kept, but not followed: contents have 8 bits a channel.
 @property(nonatomic, copy) CALayerContentsFormat contentsFormat;
 /// Whether a layer that is turned away still shows.

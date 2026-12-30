@@ -96,8 +96,8 @@ void SIMSpringFor(double duration, double bounce, double *stiffness, double *dam
 - (id)copyWithZone:(NSZone *)z { CAAnimationGroup *a = [super copyWithZone:z]; a.animations = [[NSArray alloc] initWithArray:_animations ?: @[] copyItems:YES]; return a; }
 @end
 @implementation CATransition
-- (instancetype)init { if ((self = [super init])) _type = kCATransitionFade; return self; }
-- (id)copyWithZone:(NSZone *)z { CATransition *a = [super copyWithZone:z]; a.type = _type; a.subtype = _subtype; return a; }
+- (instancetype)init { if ((self = [super init])) { _type = kCATransitionFade; _endProgress = 1; } return self; }
+- (id)copyWithZone:(NSZone *)z { CATransition *a = [super copyWithZone:z]; a.type = _type; a.subtype = _subtype; a.startProgress = _startProgress; a.endProgress = _endProgress; return a; }
 @end
 
 #pragma mark Key paths and values

@@ -40,6 +40,8 @@ for name in ("UIFont", "UIColor"):  # Coding.swift has the values
         "public required convenience init?(coder: NSCoder) { guard let v = _decode%s(coder) else { return nil }; %s }"
         % (("Font", "self.init(descriptor: v.0, size: v.1)") if name == "UIFont" else
            ("Color", "let (l, d) = v; if l == d { self.init(red: l[0], green: l[1], blue: l[2], alpha: l[3]) } else { self.init(dynamicProvider: _dynamic(l, d)) }"))]
+# As Apple's: decoding a stack view can't fail.
+SWIFT_MEMBERS["UIStackView"] = ["public override init(frame: CGRect) { super.init(frame: frame) }", "public required init(coder: NSCoder) { super.init(coder: coder)! }"]
 HAND_ALIASES = {"UIConfigurationTextAttributesTransformer", "UIConfigurationColorTransformer"}
 BY_HAND = {"_UICollectionViewDiffableDataSource", "_UITableViewDiffableDataSource"}  # only their properties and initializers are generated
 NAMED = {"init": "_sel_init", "initWithCollectionView:cellProvider:": "_sel_initCollection", "initWithTableView:cellProvider:": "_sel_initTable",
@@ -63,7 +65,7 @@ NONISOLATED_PROTOCOLS = {"UIContentConfiguration", "NSCollectionLayoutContainer"
 # as in Apple's UIKit, so they adopt the protocol in an extension.
 ANY_THREAD = {"UIImage": {"UIAccessibilityIdentification"}}
 # Initializers inherited from the superclass that only forward to the class's own one.
-FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView"}
+FORWARD_INHERITED = {"UIView", "UIViewController", "UITableView", "UICollectionView", "UITableViewCell", "UITableViewHeaderFooterView", "UITextView"}
 CONVENIENCE = {("UIStackView", "initWithArrangedSubviews:")}
 # Methods that take a narrower type than the superclass's: for Swift another method of the same name, not an override.
 OVERLOADS = {("UITargetedDragPreview", "retargetedPreviewWithTarget:")}
@@ -877,7 +879,7 @@ class Generator:
         for name in self.w.classes:
             self.class_decls[name] = [d for d in self.decls(name) if name not in BY_HAND or d.kind != "func"]
         for name in [n for n in ACCESSIBILITY if n in self.class_decls and not set(self.ancestors(n)) & set(ACCESSIBILITY)]:
-            self.class_decls[name] += [d for d in self.decls("NSObject") if d.kind == "var" or d.kind == "func" and d.name.startswith("accessibility")]
+            self.class_decls[name] += [d for d in self.decls("NSObject") if d.kind == "var" or d.kind == "func" and d.name.startswith(("accessibility", "index(ofAccessibility"))]
         for name in self.w.protocols: self.emit_protocol(name)
         order = sorted(self.w.classes, key=lambda n: len(self.ancestors(n)))
         for name in order: self.emit_class(name)

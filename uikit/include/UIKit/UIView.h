@@ -25,6 +25,9 @@ typedef NS_OPTIONS(NSUInteger, UIViewAutoresizing) {
 typedef NS_ENUM(NSInteger, UIViewAnimationCurve) {
   UIViewAnimationCurveEaseInOut, UIViewAnimationCurveEaseIn, UIViewAnimationCurveEaseOut, UIViewAnimationCurveLinear,
 };
+typedef NS_ENUM(NSInteger, UIViewAnimationTransition) {
+  UIViewAnimationTransitionNone, UIViewAnimationTransitionFlipFromLeft, UIViewAnimationTransitionFlipFromRight, UIViewAnimationTransitionCurlUp, UIViewAnimationTransitionCurlDown,
+};
 typedef NS_OPTIONS(NSUInteger, UIViewAnimationOptions) {
   UIViewAnimationOptionLayoutSubviews = 1 << 0, UIViewAnimationOptionAllowUserInteraction = 1 << 1,
   UIViewAnimationOptionBeginFromCurrentState = 1 << 2, UIViewAnimationOptionRepeat = 1 << 3,
@@ -161,6 +164,27 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 + (void)animateWithDuration:(NSTimeInterval)duration animations:(void (^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
 + (void)animateWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay options:(UIViewAnimationOptions)options animations:(void (^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
 + (void)animateWithDuration:(NSTimeInterval)duration delay:(NSTimeInterval)delay usingSpringWithDamping:(CGFloat)dampingRatio initialSpringVelocity:(CGFloat)velocity options:(UIViewAnimationOptions)options animations:(void (^)(void))animations completion:(void (^_Nullable)(BOOL finished))completion;
+@end
+
+/// The way before blocks. What changes between begin and commit animates with the settings made since begin.
+@interface UIView (UIViewAnimation)
++ (void)beginAnimations:(nullable NSString *)animationID context:(nullable void *)context;
++ (void)commitAnimations;
+/// Kept until the animation ends.
++ (void)setAnimationDelegate:(nullable id)delegate;
+/// -animationWillStart:(NSString *)animationID context:(void *)context
++ (void)setAnimationWillStartSelector:(nullable SEL)selector;
+/// -animationDidStop:(NSString *)animationID finished:(NSNumber *)finished context:(void *)context
++ (void)setAnimationDidStopSelector:(nullable SEL)selector;
++ (void)setAnimationDuration:(NSTimeInterval)duration;
++ (void)setAnimationDelay:(NSTimeInterval)delay;
++ (void)setAnimationStartDate:(NSDate *)startDate;
++ (void)setAnimationCurve:(UIViewAnimationCurve)curve;
++ (void)setAnimationRepeatCount:(float)repeatCount;
++ (void)setAnimationRepeatAutoreverses:(BOOL)repeatAutoreverses;
++ (void)setAnimationBeginsFromCurrentState:(BOOL)fromCurrentState;
+/// Curls fade.
++ (void)setAnimationTransition:(UIViewAnimationTransition)transition forView:(UIView *)view cache:(BOOL)cache;
 @end
 
 @interface UIView (UIViewMoreAnimations)

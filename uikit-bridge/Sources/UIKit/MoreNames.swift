@@ -128,3 +128,8 @@ extension UIViewInvalidating where Self == UIView.Invalidations.Layout { public 
 extension UIViewInvalidating where Self == UIView.Invalidations.Constraints { public static var constraints: Self { .init() } }
 extension UIViewInvalidating where Self == UIView.Invalidations.IntrinsicContentSize { public static var intrinsicContentSize: Self { .init() } }
 extension UIViewInvalidating where Self == UIView.Invalidations.Configuration { public static var configuration: Self { .init() } }
+
+extension UISegmentedControl { nonisolated public static var noSegment: Int { -1 } }
+extension UIViewControllerTransitionCoordinator {
+    @discardableResult public func animate(alongsideTransition animation: ((any UIViewControllerTransitionCoordinatorContext) -> Void)?) -> Bool { animate(alongsideTransition: animation, completion: nil) }
+}

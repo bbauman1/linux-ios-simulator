@@ -97,6 +97,8 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @property(nullable, nonatomic, weak) id<UIAdaptivePresentationControllerDelegate> delegate;
 @property(nonatomic, readonly) UIModalPresentationStyle adaptivePresentationStyle;
 - (UIModalPresentationStyle)adaptivePresentationStyleForTraitCollection:(UITraitCollection *)traitCollection;
+- (void)viewWillTransitionToSize:(CGSize)size withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
+- (void)willTransitionToTraitCollection:(UITraitCollection *)newCollection withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)coordinator;
 - (void)containerViewWillLayoutSubviews;
 - (void)containerViewDidLayoutSubviews;
 @property(nullable, nonatomic, readonly) UIView *presentedView;

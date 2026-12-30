@@ -543,6 +543,7 @@ static void Turn(SIMDevice d) {
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:gApp.keyWindow from:nil to:nil animated:NO duration:0];
   for (UIViewController *vc in screens) {
     [vc willRotateToInterfaceOrientation:after duration:0];
+    if (vc.presentingViewController) [vc.presentationController viewWillTransitionToSize:size withTransitionCoordinator:k];
     [vc viewWillTransitionToSize:size withTransitionCoordinator:k];
   }
   // What rests at its top rests there afterwards too, also under a large title that was away.

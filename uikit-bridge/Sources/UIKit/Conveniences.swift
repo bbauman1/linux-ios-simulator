@@ -150,3 +150,40 @@ extension UIColor {
     public convenience init(ciColor: CIColor) { self.init(red: ciColor.red, green: ciColor.green, blue: ciColor.blue, alpha: ciColor.alpha) }
     public var ciColor: CIColor { CIColor(color: self) }
 }
+
+extension Bundle {
+    @MainActor @discardableResult public func loadNibNamed(_ name: String, owner: Any?, options: [UINib.OptionsKey: Any]? = nil) -> [Any]? {
+        guard path(forResource: name, ofType: "nib") != nil else { return nil }
+        return UINib(nibName: name, bundle: self).instantiate(withOwner: owner, options: options)
+    }
+}
+
+// What an app's own objects say about themselves. Classes that have these properties of their own, such as views, use those.
+private final class _Descriptions: @unchecked Sendable {
+    struct Entry { weak var object: AnyObject?; var values: [String: Any] = [:] }
+    var table: [ObjectIdentifier: Entry] = [:]
+    let lock = NSLock()
+    static let all = _Descriptions()
+    func get(_ o: AnyObject, _ key: String) -> Any? {
+        lock.lock(); defer { lock.unlock() }
+        guard let e = table[ObjectIdentifier(o)], e.object === o else { return nil }  // the address may belong to a newer object
+        return e.values[key]
+    }
+    func set(_ o: AnyObject, _ key: String, _ value: Any?) {
+        lock.lock(); defer { lock.unlock() }
+        let id = ObjectIdentifier(o)
+        if table[id]?.object !== o {
+            if table.count > 256 { table = table.filter { $0.value.object != nil } }
+            table[id] = Entry(object: o)
+        }
+        table[id]!.values[key] = value
+    }
+}
+extension NSObjectProtocol where Self: NSObject {
+    public var isAccessibilityElement: Bool { get { _Descriptions.all.get(self, #function) as? Bool ?? false } set { _Descriptions.all.set(self, #function, newValue) } }
+    public var accessibilityLabel: String? { get { _Descriptions.all.get(self, #function) as? String } set { _Descriptions.all.set(self, #function, newValue) } }
+    public var accessibilityValue: String? { get { _Descriptions.all.get(self, #function) as? String } set { _Descriptions.all.set(self, #function, newValue) } }
+    public var accessibilityHint: String? { get { _Descriptions.all.get(self, #function) as? String } set { _Descriptions.all.set(self, #function, newValue) } }
+    public var accessibilityIdentifier: String? { get { _Descriptions.all.get(self, #function) as? String } set { _Descriptions.all.set(self, #function, newValue) } }
+    public var accessibilityTraits: UIAccessibilityTraits { get { _Descriptions.all.get(self, #function) as? UIAccessibilityTraits ?? .none } set { _Descriptions.all.set(self, #function, newValue) } }
+}

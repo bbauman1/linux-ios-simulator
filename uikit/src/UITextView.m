@@ -44,6 +44,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 @dynamic delegate;
 + (instancetype)textViewUsingTextLayoutManager:(BOOL)u { return [self new]; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithFrame:f textContainer:nil]; }
+- (instancetype)initWithCoder:(NSCoder *)c { return [super initWithCoder:c]; }
 - (instancetype)initWithFrame:(CGRect)f textContainer:(NSTextContainer *)c {
   if ((self = [super initWithFrame:f])) {
     _quiet = YES;

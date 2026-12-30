@@ -41,6 +41,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(class, nonatomic, readonly) UIColor *systemGrayColor, *systemGray2Color, *systemGray3Color, *systemGray4Color, *systemGray5Color, *systemGray6Color;
 @property(class, nonatomic, readonly) UIColor *labelColor, *secondaryLabelColor, *tertiaryLabelColor, *quaternaryLabelColor, *placeholderTextColor, *separatorColor, *opaqueSeparatorColor, *linkColor, *tintColor;
 @property(class, nonatomic, readonly) UIColor *systemFillColor, *secondarySystemFillColor, *tertiarySystemFillColor, *quaternarySystemFillColor;
+@property(class, nonatomic, readonly) UIColor *groupTableViewBackgroundColor;  // the old name of systemGroupedBackgroundColor
 @property(class, nonatomic, readonly) UIColor *systemBackgroundColor, *secondarySystemBackgroundColor, *tertiarySystemBackgroundColor, *systemGroupedBackgroundColor, *secondarySystemGroupedBackgroundColor, *tertiarySystemGroupedBackgroundColor;
 @end
 NS_ASSUME_NONNULL_END

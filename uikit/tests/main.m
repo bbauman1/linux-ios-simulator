@@ -1854,6 +1854,62 @@ static void TestDocumentFormats(void) {
   NSError *e = nil;
   CHECK(![[NSMutableAttributedString new] readFromData:[@"no" dataUsingEncoding:NSUTF8StringEncoding] options:@{NSDocumentTypeDocumentOption : NSRTFTextDocumentType} documentAttributes:NULL error:&e] && e);
 }
+@interface OldAnimationTarget : NSObject
+@property(nonatomic) NSMutableArray *log;
+@end
+@implementation OldAnimationTarget
+- (void)start:(NSString *)n context:(void *)c { [_log addObject:[NSString stringWithFormat:@"start %@ %d", n, *(int *)c]]; }
+- (void)stop:(NSString *)n finished:(NSNumber *)f context:(void *)c { [_log addObject:[NSString stringWithFormat:@"stop %@ %@ %d", n, f, *(int *)c]]; }
+@end
+static void TestOldAnimations(void) {
+  UIWindow *was = UIApplication.sharedApplication.keyWindow, *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
+  [w.rootViewController.view addSubview:v];
+  SIMHostAdvance(0.1);
+  static int context = 7;
+  OldAnimationTarget *t = [OldAnimationTarget new];
+  t.log = [NSMutableArray new];
+  [UIView beginAnimations:@"move" context:&context];
+  [UIView setAnimationDuration:0.4];
+  [UIView setAnimationCurve:UIViewAnimationCurveLinear];
+  [UIView setAnimationDelegate:t];
+  [UIView setAnimationWillStartSelector:@selector(start:context:)];
+  [UIView setAnimationDidStopSelector:@selector(stop:finished:context:)];
+  v.center = CGPointMake(220, 20);
+  [UIView commitAnimations];
+  CHECK(!SIMAnimationState.current);
+  SIMHostAdvance(0.2);
+  CGFloat x = ((CALayer *)v.layer.presentationLayer).position.x;
+  CHECK(x > 80 && x < 160);
+  CHECK([t.log isEqual:(@[ @"start move 7" ])]);
+  SIMHostAdvance(0.5);
+  CHECK([t.log isEqual:(@[ @"start move 7", @"stop move 1 7" ])]);
+  [UIView commitAnimations];  // one too many does nothing
+  [UIView beginAnimations:nil context:nil];
+  [UIView setAnimationTransition:UIViewAnimationTransitionFlipFromLeft forView:v cache:YES];
+  v.backgroundColor = UIColor.redColor;
+  [UIView commitAnimations];
+  SIMHostAdvance(0.5);
+  CHECK(!v.layer.hidden && [v.backgroundColor isEqual:UIColor.redColor]);
+
+  UIView *a = [UIView new], *b = [UIView new];
+  a.translatesAutoresizingMaskIntoConstraints = b.translatesAutoresizingMaskIntoConstraints = NO;
+  UIView *root = w.rootViewController.view;
+  [root addSubview:a]; [root addSubview:b];
+  [NSLayoutConstraint activateConstraints:@[
+    [a.topAnchor constraintEqualToAnchor:root.topAnchor], [a.leftAnchor constraintEqualToAnchor:root.leftAnchor], [a.widthAnchor constraintEqualToConstant:50], [a.heightAnchor constraintEqualToConstant:30],
+    [b.topAnchor constraintEqualToSystemSpacingBelowAnchor:a.bottomAnchor multiplier:2], [b.leftAnchor constraintEqualToSystemSpacingAfterAnchor:a.rightAnchor multiplier:1],
+    [b.widthAnchor constraintGreaterThanOrEqualToAnchor:a.widthAnchor multiplier:2 constant:5], [b.widthAnchor constraintLessThanOrEqualToAnchor:a.widthAnchor multiplier:2 constant:5], [b.heightAnchor constraintEqualToConstant:1]
+  ]];
+  [root layoutIfNeeded];
+  CHECK(CGRectEqualToRect(b.frame, CGRectMake(58, 46, 105, 1)));
+  CATransition *c = [CATransition animation];
+  CHECK(c.startProgress == 0 && c.endProgress == 1);
+  w.hidden = YES;
+  [was makeKeyAndVisible];
+}
 static void TestLayoutManager(void) {
   NSString *words = @"The quick brown fox jumps over the lazy dog and runs along the river until evening.\nThen it sleeps under an old tree, and nothing wakes it before the sun is up again.";
   NSMutableParagraphStyle *style = [NSMutableParagraphStyle new];
@@ -7899,7 +7955,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();

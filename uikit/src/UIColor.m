@@ -37,6 +37,7 @@ UIColor *SIMAccentColor(void) {
   const CGFloat *k = CGColorGetComponents(c);
   return k ? [self initWithRed:k[0] green:k[1] blue:k[2] alpha:k[3]] : [self initWithWhite:0 alpha:0];
 }
++ (UIColor *)groupTableViewBackgroundColor { return self.systemGroupedBackgroundColor; }
 + (UIColor *)colorWithPatternImage:(UIImage *)i { return [[self alloc] initWithPatternImage:i]; }
 - (instancetype)initWithPatternImage:(UIImage *)i {
   // Drawn into one pixel, the image gives its average.

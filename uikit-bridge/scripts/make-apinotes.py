@@ -142,6 +142,11 @@ UIWindow makeKeyWindow makeKey()
 UIControl beginTrackingWithTouch:withEvent: beginTracking(_:with:)
 UIControl continueTrackingWithTouch:withEvent: continueTracking(_:with:)
 UIControl endTrackingWithTouch:withEvent: endTracking(_:with:)
+UIView +setAnimationWillStartSelector: setAnimationWillStart(_:)
+UIView +setAnimationDidStopSelector: setAnimationDidStop(_:)
+UIView +setAnimationStartDate: setAnimationStart(_:)
+UIView +setAnimationTransition:forView:cache: setAnimationTransition(_:for:cache:)
+UIView +beginAnimations:context: beginAnimations(_:context:)
 UISegmentedControl insertSegmentWithAction:atIndex:animated: insertSegment(action:at:animated:)
 UISegmentedControl actionForSegmentAtIndex: actionForSegment(at:)
 UISegmentedControl segmentIndexForActionIdentifier: segmentIndex(identifiedBy:)
@@ -358,6 +363,8 @@ UIStoryboardSegue sourceViewController source
 UIStoryboardSegue destinationViewController destination
 """
 GLOBALS = """
+UIPageViewControllerOptionSpineLocationKey UIPageViewController.OptionsKey.spineLocation
+UIPageViewControllerOptionInterPageSpacingKey UIPageViewController.OptionsKey.interPageSpacing
 UITransitionContextFromViewControllerKey UITransitionContextViewControllerKey.from
 UITransitionContextToViewControllerKey UITransitionContextViewControllerKey.to
 UITransitionContextFromViewKey UITransitionContextViewKey.from
