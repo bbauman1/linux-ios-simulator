@@ -76,7 +76,7 @@
   {
    "pr": 446,
    "branch": "uitests/apps",
-   "sha": "8aacdc8e1f5f1ef9b5dd609c6a707a3c3e0c2589",
+   "sha": "547b11def903c9de197007dcd0a4b0f8d037212f",
    "title": "Run unit tests inside their app, and fix what open source UI tests found",
    "since": 1798650338.9203274
   },
