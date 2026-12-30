@@ -242,6 +242,7 @@ def test_apps(changed_parts):
 #   runs:    what is being tested: by, kind (check or train), prs, shas, since, beat
 #   failed:  trains that failed: prs, shas, onto (what the last one was merged into), error
 #   landed:  numbers of the last ones on main
+#   clashed: branches that were refused for a conflict. They come back to the front
 #   pulls:   the pull requests that were opened for the queue's own numbers
 
 def live(queue): return [run for run in queue.get("runs", []) if time.time() - run["beat"] < DEAD]
@@ -347,6 +348,8 @@ def refuse(queue, entry, reason):
     if any(e["pr"] == entry["pr"] and e["sha"] == entry["sha"] for e in queue["waiting"]):
         queue["waiting"] = [e for e in queue["waiting"] if e["pr"] != entry["pr"]]
         queue["refused"][str(entry["pr"])] = reason
+        # Large branches would meet a new conflict each time if they had to line up at the end again.
+        if "clash" in entry: queue["clashed"] = [*queue.get("clashed", []), entry["branch"]][-50:]
 
 def conflict(entry):
     files = entry.get("clash", [])
@@ -617,6 +620,9 @@ def enter(entry):
         hold_older(queue)
         if old and old["sha"] == entry["sha"]: return False
         if old: old.update({key: entry[key] for key in ("sha", "title", "body")})
+        elif entry["branch"] in queue.get("clashed", []):
+            queue["clashed"].remove(entry["branch"])
+            queue["waiting"].insert(0, dict(entry))
         else: queue["waiting"].append(dict(entry))
     change(edit)
 

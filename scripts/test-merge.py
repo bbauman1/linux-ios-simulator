@@ -75,6 +75,17 @@ def last_suspect():
     assert (kind, [e["pr"] for e in chosen]) == ("train", [9]), (kind, chosen)
     assert not m.pointless(queue, run("a", 9)) and m.pointless(queue, run("b", 9, 10)), "the last suspect must be tested, and nothing longer with it"
 
+def front():
+    """A branch that comes back after a conflict is the first in line."""
+    spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    queue = {"waiting": [], "refused": {}}
+    m.change = lambda edit: edit(queue)
+    entry = lambda branch, sha: {"pr": m.OWN, "branch": branch, "sha": sha, "title": branch, "body": "", "since": 1}
+    for branch in "abc": m.enter(entry(branch, "1"))
+    m.refuse(queue, {**queue["waiting"][1], "clash": ["x"]}, "it conflicts"); m.refuse(queue, queue["waiting"][0], "it fails")
+    for branch in "ab": m.enter(entry(branch, "2"))
+    assert [e["branch"] for e in queue["waiting"]] == ["b", "c", "a"] and len({e["pr"] for e in queue["waiting"]}) == 3 and not queue["clashed"], queue
+
 def stopped():
     spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     for text in ("Built simbuild\nTerminated", "x.sh: line 5:  811 Killed   swift build", "./tapsim ended with status -15 and no output"): assert m.was_stopped(text), text
@@ -155,5 +166,5 @@ def main(few):
 if sys.argv[1:2] == ["machine"]: machine(pathlib.Path(sys.argv[2]), int(sys.argv[3]), len(sys.argv) > 4)
 else:
     if "--older" in sys.argv: os.environ["OLDER"] = os.path.abspath(sys.argv[sys.argv.index("--older") + 1])
-    last_suspect(); stopped(); lists()
+    last_suspect(); front(); stopped(); lists()
     for few in (False, True): main(few)
