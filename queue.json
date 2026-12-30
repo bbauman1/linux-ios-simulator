@@ -34,7 +34,9 @@
    "sha": "f52336e6bd1edc7e4dae6d49aa340aa03d421a3d",
    "title": "The folding iPhone's hinge, and pictures drawn from any thread",
    "body": "What swift-paperless, an open source client for Paperless, still needed:\n\n- `UIHingeInteraction`, `UIHinge` and SwiftUI's `onHingeChange`, from iOS 27.1. The devices here don't fold, so they say that there is no hinge.\n- `Image(size:label:renderer:)` works on any thread and draws on the main one.\n- `BGTaskScheduler.Error.Code.immediateRunIneligible`.\n\nAlso `XCTestCase.description`, written as Xcode does.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6sUM6UHC3bm5iKRdJZ",
-   "since": 1798663507.1355639
+   "since": 1798663507.1355639,
+   "ok": "f52336e6bd1edc7e4dae6d49aa340aa03d421a3d",
+   "on": "0a6d0a4827d6b183cee00f94725f288e3b90c8c4"
   },
   {
    "pr": 1000010,
@@ -86,8 +88,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798664231.336936,
-  "beat": 1798664231.3369362
+  "since": 1798664237.179848,
+  "beat": 1798664237.179848
  },
  "limit": 8,
  "runs": [
@@ -102,18 +104,6 @@
    ],
    "since": 1798663359.3466983,
    "beat": 1798664140.5689003
-  },
-  {
-   "by": "d1f80870",
-   "kind": "check",
-   "prs": [
-    1000008
-   ],
-   "shas": [
-    "f52336e6bd1edc7e4dae6d49aa340aa03d421a3d"
-   ],
-   "since": 1798663514.8587189,
-   "beat": 1798664178.0842066
   },
   {
    "by": "ea9bedda",
