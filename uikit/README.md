@@ -92,7 +92,8 @@ Each of these has a test in `tests/main.m`:
   - Menus that grow out of their button, submenus, context menus, sheets that float until they reach full height, action sheets
     that open as a popover from their button, popovers and alert text fields, measured against test apps 09 and 11. Menus open a
     little faster than Apple's, and large glass does not pick up colour from as far around it
-  - `cornerConfiguration`, on `UIVisualEffectView` only. Concentric corners use their minimum
+  - `cornerConfiguration` on every view. Concentric corners follow the nearest rounded view around it, or the display. Corners that
+    differ get the largest radius of the four or none
   - Toolbars at the bottom of a page, whose pieces of glass flow into the next ones in `setToolbarItems:animated:`. Without the blur Apple adds on the way
   - A search tab with `automaticallyActivatesSearch` gets its own round button, and the tab bar turns into the search field
 - Traits: overriding, combining and registering for all of them, an app's own traits, and the smallest and largest text size of a view

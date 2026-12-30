@@ -4935,6 +4935,30 @@ static uint32_t PixelOf(CGImageRef i, size_t x, size_t y) {
   memcpy(&v, (const char *)d.bytes + (y * CGImageGetWidth(i) + x) * 4, 4);
   return v;
 }
+static void TestCorners(void) {
+  UIView *root = gWindow.rootViewController.view;
+  UIView *card = Block(root, 100, 200, 100), *in = Block(card, 10, 10, 30);
+  card.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:24]];
+  in.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius containerConcentricRadiusWithMinimum:4]];
+  SIMHostAdvance(0.05);
+  NEAR(card.layer.cornerRadius, 24, 0.01);
+  NEAR([in effectiveRadiusForCorner:UIRectCornerTopLeft], 14, 0.01);
+  NEAR([in effectiveRadiusForCorner:UIRectCornerBottomRight], 4, 0.01);
+  CHECK(in.layer.maskedCorners == 15);
+  in.center = CGPointMake(20, 20);  // 5 from both sides
+  SIMHostAdvance(0.05);
+  NEAR(in.layer.cornerRadius, 15, 0.01);  // 24 - 5, but no more than half its size
+  in.cornerConfiguration = nil;
+  CHECK(in.layer.cornerRadius == 0 && [in.cornerConfiguration isEqual:[UICornerConfiguration configurationWithUniformRadius:[UICornerRadius fixedRadius:0]]]);
+  // Near the corner of the screen
+  UIView *low = Block(root, 8, root.bounds.size.height - 108, 100);
+  low.cornerConfiguration = [UICornerConfiguration configurationWithUniformRadius:[UICornerRadius containerConcentricRadius]];
+  SIMHostAdvance(0.05);
+  CGFloat near = [low effectiveRadiusForCorner:UIRectCornerBottomLeft];
+  CHECK(near == (UIScreen.mainScreen.bounds.size.width == 402 ? 50 : 47), "%g", near);
+  CHECK([low effectiveRadiusForCorner:UIRectCornerTopRight] == 0);
+  [card removeFromSuperview]; [low removeFromSuperview];
+}
 static void TestDrawingExtras(void) {
   CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB(), gray = CGColorSpaceCreateDeviceGray();
   uint32_t red[4] = {0xff0000ff, 0xff0000ff, 0xff0000ff, 0xff0000ff};
@@ -6573,7 +6597,7 @@ int main(int argc, char **argv) {
     TestControlMenus();
     TestLayerKinds(dir);
     TestStatusBar(dir);
-    TestTextExtras(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
+    TestTextExtras(); TestCorners(); TestDrawingExtras(); TestBanners(dir); TestQuestions(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);
     CHECK(system([NSString stringWithFormat:@"'%s' '%@' sideways", argv[0], dir].UTF8String) == 0);  // by itself, because the screen is set once

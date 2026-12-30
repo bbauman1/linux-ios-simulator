@@ -68,11 +68,11 @@ SIM_FOCUS(@[])
 
 #pragma mark Geometry
 - (CGRect)frame { return _layer.frame; }
-- (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; }
+- (void)setFrame:(CGRect)f { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.frame = f; }]; SIMMovedCorners(self); }
 - (CGRect)bounds { return _layer.bounds; }
 - (void)setBounds:(CGRect)b { if (gMirror) MirrorTouched(self); [self simResize:^{ self->_layer.bounds = b; }]; }
 - (CGPoint)center { return _layer.position; }
-- (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; }
+- (void)setCenter:(CGPoint)c { if (gMirror) MirrorTouched(self); _layer.position = c; SIMMovedCorners(self); }
 - (CGAffineTransform)transform { return _layer.affineTransform; }
 - (CATransform3D)transform3D { return _layer.transform; }
 - (void)setTransform3D:(CATransform3D)t { _layer.transform = t; }
@@ -414,6 +414,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
     [vc simWillLayout];
     [vc viewWillLayoutSubviews];
     [self simSolveIfNeeded];
+    SIMRoundCorners(self);
     [self layoutSubviews];
     [vc simPlaceUnavailable];
     [vc viewDidLayoutSubviews];

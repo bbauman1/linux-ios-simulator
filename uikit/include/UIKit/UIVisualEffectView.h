@@ -36,24 +36,22 @@ typedef NS_ENUM(NSInteger, UIGlassEffectStyle) { UIGlassEffectStyleRegular, UIGl
 
 @interface UICornerRadius : NSObject
 + (instancetype)fixedRadius:(CGFloat)radius;
-/// The radius of the shape around the view is not looked up yet: this is the minimum.
+/// The radius of the nearest rounded view around this one, or of the display, less the distance to it.
 + (instancetype)containerConcentricRadius;
 + (instancetype)containerConcentricRadiusWithMinimum:(CGFloat)minimum;
-@property(nonatomic, readonly) CGFloat simRadius;
 @end
-/// How a glass view rounds its corners. Follows the size of the view.
+/// How a view rounds its corners. Follows the size of the view.
 @interface UICornerConfiguration : NSObject <NSCopying>
 + (instancetype)capsuleConfiguration;
 + (instancetype)capsuleConfigurationWithMaximumRadius:(CGFloat)radius;
 + (instancetype)configurationWithUniformRadius:(UICornerRadius *)radius;
 /// A layer has one radius here: corners get the largest of the four or none.
 + (instancetype)configurationWithTopLeftRadius:(nullable UICornerRadius *)topLeft topRightRadius:(nullable UICornerRadius *)topRight bottomLeftRadius:(nullable UICornerRadius *)bottomLeft bottomRightRadius:(nullable UICornerRadius *)bottomRight NS_SWIFT_NAME(corners(topLeftRadius:topRightRadius:bottomLeftRadius:bottomRightRadius:));
-@property(nonatomic, readonly) CACornerMask simCorners;
-- (CGFloat)simRadiusFor:(CGSize)size;
 @end
 @interface UIView (UICornerConfiguration)
-/// Changes the look of UIVisualEffectView only, so far.
 @property(nonatomic, copy, null_resettable) UICornerConfiguration *cornerConfiguration;
+/// The smallest radius of the given corners.
+- (CGFloat)effectiveRadiusForCorner:(UIRectCorner)corner NS_SWIFT_NAME(effectiveRadius(corner:));
 @end
 
 @interface UIVisualEffectView : UIView

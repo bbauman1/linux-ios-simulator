@@ -43,7 +43,9 @@ let slider = UISlider(); let c: UISlider.TrackConfiguration? = slider.trackConfi
 let glyph = NSAdaptiveImageGlyph(imageContent: Data([1, 2])); check(glyph.contentIdentifier.count > 4, "glyph")
 let attrs: [NSAttributedString.Key: Any] = [.adaptiveImageGlyph: glyph]; check(attrs.count == 1, "key")
 let corners = UICornerConfiguration.corners(topLeftRadius: .fixed(8), topRightRadius: nil, bottomLeftRadius: nil, bottomRightRadius: nil)
-check(corners.simCorners == .layerMinXMinYCorner, "corners")
+let plate = UIView(frame: CGRect(x: 0, y: 0, width: 100, height: 100))
+plate.cornerConfiguration = corners
+check(plate.effectiveRadius(corner: .topLeft) == 8 && plate.effectiveRadius(corner: .allCorners) == 0, "corners")
 v.layer.isGeometryFlipped = true; check(v.layer.contentsAreFlipped(), "flipped"); v.layer.anchorPointZ = 2
 let png = UIGraphicsImageRenderer(size: CGSize(width: 2, height: 2)).image { $0.cgContext.fill(CGRect(x: 0, y: 0, width: 2, height: 2)) }.pngData()!
 let picture = CGImage(pngDataProviderSource: CGDataProvider(data: png as CFData)!, decode: nil, shouldInterpolate: false, intent: .defaultIntent)

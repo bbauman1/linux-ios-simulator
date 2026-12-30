@@ -658,3 +658,7 @@ extern BOOL SIMAppIsRightToLeft(void);
 /// Mirrors parts that sit inside another part, right after they were placed. Call it on the part that holds them.
 - (void)simMirrorParts:(NSArray<UIView *> *)parts;
 @end
+
+/// Sets the layer's corners from the view's `cornerConfiguration`, and has that done again after a move.
+void SIMRoundCorners(UIView *_Nonnull v);
+void SIMMovedCorners(UIView *_Nonnull v);
