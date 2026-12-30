@@ -14,6 +14,8 @@ import Foundation
         /// Nil for the same as at the top.
         public var bottomRadius: CGFloat? = nil
         public var arrow: Arrow? = nil
+        /// The round ends of a capsule ease into its long sides.
+        public var isEased = false
     }
     public var kind: Kind, isDark: Bool
     public var tint: Color.Resolved?
@@ -34,8 +36,10 @@ extension EnvironmentValues {
 
 public struct Glass: Equatable, Sendable {
     enum Kind { case regular, clear, frosted, lens, keyboard, identity }
-    var kind: Kind, tint: Color? = nil, isInteractive = false
+    var kind: Kind, tint: Color? = nil, isInteractive = false, isEased = false
     public static let regular = Self(kind: .regular), clear = Self(kind: .clear)
+    /// The system's own bars and fields. Their round ends ease into the long sides; those of `.capsule` in an app don't.
+    static let bar = Self(kind: .regular, isEased: true)
     /// No glass at all.
     public static let identity = Self(kind: .identity)
     static let frosted = Self(kind: .frosted), lens = Self(kind: .lens), keyboard = Self(kind: .keyboard)
@@ -108,7 +112,7 @@ private struct GlassButtonBody: View {
             .foregroundStyle(!isEnabled ? AnyShapeStyle(HierarchicalShapeStyle.tertiary) : isProminent ? AnyShapeStyle(Color.white) : AnyShapeStyle(Color.primary))
             .frame(minHeight: 18).padding(.horizontal, isInBar ? 16 : padding.h).padding(.vertical, isInBar ? 0 : padding.v).frame(minWidth: isInBar ? barSize : nil, minHeight: isInBar ? barSize : nil)
             .contentShape(shape)
-            .glassEffect(glass.tint(isEnabled ? tint : nil), in: shape)
+            .glassEffect((isInBar && glass == .regular ? .bar : glass).tint(isEnabled ? tint : nil), in: shape)
             .opacity(configuration.isPressed ? 0.8 : 1)
             .trait { $0.drawsOwnGlass = true }
     }
@@ -160,7 +164,7 @@ private final class GlassItem: UnaryItem {
         }
         // The glass is a node of its own below the content, so that a container can collect it.
         var pane = RenderNode(id: -id, frame: node.bounds)
-        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius)]))
+        pane.content = .glass(GlassDrawing(kind: kind, isDark: isDark, tint: tint, shapes: [.init(rect: box, cornerRadius: radius, bottomRadius: bottomRadius, isEased: glass.isEased)]))
         pane.clip = cut
         node.children.insert(pane, at: 0)
         return [node]
@@ -235,7 +239,7 @@ extension RenderNode {
             // A lens lies on top of what it magnifies.
             if case .glass(let glass) = node.content, glass.kind != .lens {
                 node.content = .group
-                let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }) }
+                let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased) }
                 var look = glass
                 (look.shapes, look.spacing) = ([], glassSpacing)
                 if let index = panes.firstIndex(where: { var other = $0; other.shapes = []; return other == look }) { panes[index].shapes += shapes } else { look.shapes = shapes; panes.append(look) }
@@ -386,7 +390,7 @@ struct GlassTabBar: View {
             .opacity(isSmall ? 0 : 1)
             .offset(x: isSmall ? Self.small / 2 - Self.inset - (pitch + overlap) / 2 - pitch * CGFloat(slot ?? 0) : 0)
             .frame(width: isSmall ? Self.small : width, height: isSmall ? Self.small : Self.height, alignment: .leading)
-            .glassEffect(.regular)
+            .glassEffect(.bar)
             .scaleEffect(isLifted ? Self.growth : 1)
             .allowsHitTesting(!isSmall).accessibilityHidden(isSmall)
             .gesture(DragGesture(minimumDistance: 3).onChanged { value in
@@ -432,7 +436,7 @@ struct GlassTabBar: View {
                     }
                     .frame(width: end - left, height: size, alignment: .leading)
                     .clipShape(Capsule())
-                    .glassEffect(.regular)
+                    .glassEffect(.bar)
                     .offset(x: left, y: top)
                     .animation(.spring(response: 0.35, dampingFraction: 0.9), value: isSearching)
                     .animation(.spring(response: 0.35, dampingFraction: 0.9), value: isUp)
@@ -440,7 +444,7 @@ struct GlassTabBar: View {
                 if let accessory {
                     let sides = 2 * Self.smallMargin + (hasSmallSearch ? 2 : 1) * Self.small + (hasSmallSearch ? 2 : 1) * 14
                     accessory.environment(\.tabViewBottomAccessoryPlacement, isSmall ? .inline : .expanded)
-                        .frame(width: isSmall ? space.size.width - sides : width, height: Self.small).glassEffect(.regular)
+                        .frame(width: isSmall ? space.size.width - sides : width, height: Self.small).glassEffect(.bar)
                         .offset(x: isSmall ? Self.smallMargin + Self.small + 14 : start, y: isSmall ? middle - Self.small / 2 : middle - Self.height / 2 - 8 - Self.small)
                 }
             }
@@ -482,7 +486,7 @@ private struct MergedGlass: ViewModifier {
 }
 private struct OptionalGlass: ViewModifier {
     let isEnabled: Bool
-    func body(content: Content) -> some View { if isEnabled { content.glassEffect(.regular) } else { content } }
+    func body(content: Content) -> some View { if isEnabled { content.glassEffect(.bar) } else { content } }
 }
 /// The selection capsule, or everything but it.
 private struct PillShape: Shape {
@@ -521,6 +525,6 @@ struct TabBadge: View {
 extension View {
     /// The glass behind one bar button, or behind a group of them.
     func barButtonGlass(tint: Color? = nil) -> some View {
-        frame(minWidth: 44, minHeight: 44).fixedSize().glassEffect(.regular.tint(tint))
+        frame(minWidth: 44, minHeight: 44).fixedSize().glassEffect(.bar.tint(tint))
     }
 }
