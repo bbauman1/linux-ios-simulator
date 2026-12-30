@@ -60,6 +60,12 @@ final class Game: SKScene, SKPhysicsContactDelegate {
     let big = SKNode(); big.position = CGPoint(x: 20, y: 60); big.physicsBody = SKPhysicsBody(circleOfRadius: 5); big.setScale(2); scene.addChild(big); wait(1)
     near(big.position.y, 30, 1, "a scaled body")
 
+    // A new scale alone reaches the body too, and pushes before the first frame are kept
+    big.setScale(3); wait(1); near(big.position.y, 35, 1.5, "a body scaled later")
+    let top = SKNode(); top.position = CGPoint(x: 50, y: 300); top.physicsBody = SKPhysicsBody(circleOfRadius: 5); top.physicsBody!.affectedByGravity = false; top.physicsBody!.collisionBitMask = 0
+    scene.addChild(top); top.physicsBody!.applyForce(CGVector(dx: 1, dy: 0)); top.physicsBody!.applyAngularImpulse(0.001); wait(0.3)
+    check(top.physicsBody!.velocity.dx > 0, "a force before the first frame"); check(top.physicsBody!.angularVelocity > 0, "a spin before the first frame"); top.removeFromParent()
+
     // A scene file
     guard let loaded = SKScene(fileNamed: "Small"), let ship = loaded.childNode(withName: "ship") as? SKSpriteNode else { check(false, "no scene file"); finish("SpriteKit") }
     same(loaded.size, CGSize(width: 320, height: 480), "size"); same(loaded.anchorPoint, CGPoint(x: 0.5, y: 0.5), "anchor"); same(loaded.scaleMode, .aspectFill, "scale mode")

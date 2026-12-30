@@ -112,7 +112,12 @@ private func perform(_ requests: [VNRequest], on image: CIImage?) {
     let kind = "\(type(of: request))", barcodes = (request as? VNDetectBarcodesRequest).map { $0.symbologies.isEmpty || $0.symbologies.contains(.qr) } ?? false
     if !barcodes, noted.withLock({ kinds.insert(kind).inserted }) { FileHandle.standardError.write(Data("Vision: \(kind) finds nothing, because recognition is not available on Linux.\n".utf8)) }
     guard !request.isCancelled else { request.completionHandler?(request, NSError(domain: VNErrorDomain, code: VNErrorCode.requestCancelled.rawValue)); continue }
-    request.found = barcodes ? image.map { image in _qrCodes(in: image).map { VNBarcodeObservation($0, in: image.extent) } } ?? [] : []
+    let region = (request as? VNImageBasedRequest)?.regionOfInterest ?? VNNormalizedIdentityRect
+    func part(_ image: CIImage) -> CIImage {
+      let all = image.extent
+      return region == VNNormalizedIdentityRect ? image : image.cropped(to: CGRect(x: all.minX + region.minX * all.width, y: all.minY + region.minY * all.height, width: region.width * all.width, height: region.height * all.height))
+    }
+    request.found = barcodes ? image.map { image in _qrCodes(in: part(image)).map { VNBarcodeObservation($0, in: image.extent) } } ?? [] : []
     request.completionHandler?(request, nil)
   }
 }

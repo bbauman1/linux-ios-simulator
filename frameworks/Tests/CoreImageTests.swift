@@ -101,6 +101,11 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
     let code = barcodes.results?.first
     check(barcodes.results?.count == 1 && code?.payloadStringValue == "https://example.com" && code?.symbology == .qr, "Vision reads it: \(code?.payloadStringValue ?? "nothing")")
     check(code.map { abs($0.boundingBox.minX - 1 / 27) < 0.01 && abs($0.boundingBox.width - 25 / 27) < 0.02 && $0.topLeft.y > 0.9 && $0.bottomRight.x > 0.9 } ?? false, "its place, from 0 to 1: \(code?.boundingBox ?? .zero)")
+    barcodes.regionOfInterest = CGRect(x: 0, y: 0, width: 0.5, height: 0.5); try? VNImageRequestHandler(ciImage: shown).perform([barcodes])
+    check(barcodes.results?.isEmpty == true, "only looks in the region of interest")
+    let wide = shown.composited(over: CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: 540, height: 270))); barcodes.regionOfInterest = CGRect(x: 0, y: 0, width: 0.5, height: 1)
+    try? VNImageRequestHandler(ciImage: wide).perform([barcodes])
+    check((barcodes.results?.first).map { abs($0.boundingBox.minX - 0.5 / 27) < 0.01 && abs($0.boundingBox.width - 12.5 / 27) < 0.02 } ?? false, "a place in the whole picture: \(barcodes.results?.first?.boundingBox ?? .zero)")
     let faces = VNDetectFaceRectanglesRequest(); try? VNImageRequestHandler(ciImage: shown).perform([faces]); check(faces.results?.isEmpty == true, "no faces")
     let pattern = picture(300, 300) { x, y in let v = UInt8(x * y & 255); return [v, v, v, 255] }
     check(CIDetector(ofType: CIDetectorTypeQRCode, context: nil)!.features(in: CIImage(cgImage: pattern)).isEmpty, "no code in a pattern")
