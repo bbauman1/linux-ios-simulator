@@ -1,5 +1,6 @@
 // Headless UIKit tests. Usage: uikit_tests [output folder for screenshots] [iphone16]
 // With iphone16 it only takes the test apps' screenshots, on iOS 18.
+#import "../src/SIMHostPrivate.h"
 #import "../src/UICollectionViewPrivate.h"
 #import <SIMHost.h>
 #import "../src/CALayerPrivate.h"
@@ -2497,6 +2498,269 @@ static void TestAdaptAndStorage(void) {
   CHECK([r.name isEqual:@"Links"], "rotor name"); r.name = @"Pictures";
   CHECK([r.attributedName.string isEqual:@"Pictures"], "rotor attributed name");
 }
+// Two fingers over a list, and one over its circles.
+@interface SIMManyPicker : UIViewController <UITableViewDataSource, UITableViewDelegate> @property(nonatomic) NSMutableArray *log; @property(nonatomic) UITableView *list; @end
+@implementation SIMManyPicker
+- (void)viewDidLoad { [super viewDidLoad]; _log = [NSMutableArray new]; _list = [[UITableView alloc] initWithFrame:self.view.bounds]; _list.rowHeight = 50; _list.dataSource = self; _list.delegate = self; _list.allowsMultipleSelectionDuringEditing = YES; [self.view addSubview:_list]; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 60; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil]; c.textLabel.text = [NSString stringWithFormat:@"%d", (int)p.row]; return c; }
+- (BOOL)tableView:(UITableView *)t shouldBeginMultipleSelectionInteractionAtIndexPath:(NSIndexPath *)p { [_log addObject:@"should"]; return YES; }
+- (void)tableView:(UITableView *)t didBeginMultipleSelectionInteractionAtIndexPath:(NSIndexPath *)p { [_log addObject:@"began"]; [t setEditing:YES animated:NO]; }
+- (void)tableViewDidEndMultipleSelectionInteraction:(UITableView *)t { [_log addObject:@"ended"]; }
+@end
+static void TestManyPicks(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  SIMManyPicker *v = [SIMManyPicker new]; w.rootViewController = v; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  UITableView *t = v.list;
+  CGFloat (^at)(int) = ^CGFloat(int row) { return CGRectGetMidY([t convertRect:[t rectForRowAtIndexPath:[NSIndexPath indexPathForRow:row inSection:0]] toView:nil]); };
+  CGFloat top = t.contentOffset.y, y = at(2) + (at(3) - at(2)) / 2 - 3;  // close to the row's end, so that the pan begins in the next one
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(150, y)); SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(200, y)); SIMHostAdvance(0.02);
+  for (int i = 1; i <= 10; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(150, y + 20 * i)); SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, y + 20 * i)); SIMHostAdvance(0.02); }
+  CHECK(t.editing && t.indexPathsForSelectedRows.count == 5, "two fingers: %d rows, %s", (int)t.indexPathsForSelectedRows.count, v.log.description.UTF8String);
+  // Going back lets go of the rows below.
+  y = at(4);
+  SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(150, y)); SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, y)); SIMHostAdvance(0.02);
+  CHECK(t.indexPathsForSelectedRows.count == 3, "back: %d rows", (int)t.indexPathsForSelectedRows.count);
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(150, y)); SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, y)); SIMHostAdvance(0.1);
+  NSArray *all = @[ @"should", @"began", @"ended" ];
+  CHECK([v.log isEqual:all], "asked once: %s", v.log.description.UTF8String);
+  CHECK(t.contentOffset.y == top, "the list stays: %g", t.contentOffset.y);
+  // One finger over the circles, from a picked row, takes rows away.
+  SIMHostSwipe(CGPointMake(20, at(3)), CGPointMake(20, at(7)), 0.3); SIMHostAdvance(0.2);
+  CHECK(t.indexPathsForSelectedRows.count == 1 && t.contentOffset.y == top, "circles: %d rows, at %g", (int)t.indexPathsForSelectedRows.count, t.contentOffset.y);
+  // Elsewhere one finger scrolls.
+  SIMHostSwipe(CGPointMake(200, at(9)), CGPointMake(200, at(4)), 0.3); SIMHostAdvance(1);
+  CHECK(t.contentOffset.y > top + 50 && t.indexPathsForSelectedRows.count == 1, "one finger scrolls: %g", t.contentOffset.y);
+  // Held at the bottom, two fingers scroll the list and pick what comes.
+  [t setContentOffset:CGPointMake(0, top) animated:NO]; SIMHostAdvance(0.1);
+  NSUInteger picked = t.indexPathsForSelectedRows.count;
+  CGFloat low = UIScreen.mainScreen.bounds.size.height - 40;
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(150, low - 120)); SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(200, low - 120)); SIMHostAdvance(0.02);
+  for (int i = 1; i <= 6; i++) { SIMHostTouch(UITouchPhaseMoved, 0, CGPointMake(150, low - 120 + 20 * i)); SIMHostTouch(UITouchPhaseMoved, 1, CGPointMake(200, low - 120 + 20 * i)); SIMHostAdvance(0.02); }
+  SIMHostAdvance(0.6);
+  CHECK(t.contentOffset.y > top + 80 && t.indexPathsForSelectedRows.count > picked + 3, "at the edge: %g, %d rows", t.contentOffset.y - top, (int)(t.indexPathsForSelectedRows.count - picked));
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(150, low)); SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(200, low));
+  CGFloat rests = t.contentOffset.y; SIMHostAdvance(0.3);
+  CHECK(t.contentOffset.y == rests, "stops with the fingers: %g", t.contentOffset.y - rests);
+  w.hidden = YES; [before makeKeyAndVisible];
+}
+// A control of the app's own with a menu.
+@interface SIMMenuKnob : UIControl @property(nonatomic) int picked, told, opened; @property(nonatomic) BOOL hangs; @end
+@implementation SIMMenuKnob
+- (UIContextMenuConfiguration *)contextMenuInteraction:(UIContextMenuInteraction *)i configurationForMenuAtLocation:(CGPoint)p {
+  __weak SIMMenuKnob *me = self;
+  UIAction *a = [UIAction actionWithTitle:@"Louder" image:nil identifier:nil handler:^(UIAction *x) { me.picked++; }], *b = [UIAction actionWithTitle:@"Quieter" image:nil identifier:nil handler:^(UIAction *x) {}];
+  return [UIContextMenuConfiguration configurationWithIdentifier:@"knob" previewProvider:nil actionProvider:^UIMenu *(NSArray *s) { return [UIMenu menuWithTitle:@"" children:@[ a, b ]]; }];
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a { if ([(id)c.identifier isEqual:@"knob"]) _opened++; }
+- (void)triggered { _told++; }
+@end
+@interface SIMHungKnob : SIMMenuKnob @end
+@implementation SIMHungKnob - (CGPoint)menuAttachmentPointForConfiguration:(UIContextMenuConfiguration *)c { return CGPointMake(10, [(id)c.identifier isEqual:@"knob"] ? 200 : 0); } @end
+static void TestKnobMenus(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  w.rootViewController = [UIViewController new]; [w makeKeyAndVisible];
+  CGFloat top[2];
+  for (int i = 0; i < 2; i++) {
+    SIMMenuKnob *k = [(i ? [SIMHungKnob class] : [SIMMenuKnob class]) new];
+    k.frame = CGRectMake(100, 200, 60, 40); k.contextMenuInteractionEnabled = YES; k.showsMenuAsPrimaryAction = YES;
+    [k addTarget:k action:@selector(triggered) forControlEvents:UIControlEventMenuActionTriggered];
+    [w.rootViewController.view addSubview:k]; SIMHostAdvance(0.1);
+    SIMHostTap(CGPointMake(130, 220)); SIMHostAdvance(0.6);
+    CGRect row = FrameOf(@"Louder");
+    top[i] = row.origin.y;
+    CHECK(k.opened == 1 && k.told == 1 && row.size.height > 20, "menu of a control: opened %d told %d", k.opened, k.told);
+    SIMHostTap(CGPointMake(CGRectGetMidX(row), CGRectGetMidY(row))); SIMHostAdvance(0.6);
+    CHECK(k.picked == 1 && !SIMHostFindElement(@"Louder"), "picked %d", k.picked);
+    [k removeFromSuperview];
+  }
+  CHECK(top[1] - top[0] > 100, "a menu where the control wants it: %g %g", top[0], top[1]);
+  w.hidden = YES; [before makeKeyAndVisible];
+}
+static void TestSmallMembers(void) {
+  UISegmentedControl *s = [[UISegmentedControl alloc] initWithItems:@[ @"A", @"B", @"C" ]];
+  s.frame = CGRectMake(0, 0, 300, 32); [s layoutIfNeeded];
+  UILabel *(^label)(int) = ^UILabel *(int n) { NSMutableArray *all = [NSMutableArray arrayWithObject:s]; for (NSUInteger i = 0; i < all.count; i++) { UIView *v = all[i]; if ([v isKindOfClass:[UILabel class]] && [((UILabel *)v).text isEqual:@[ @"A", @"B", @"C" ][n]]) return (UILabel *)v; [all addObjectsFromArray:v.subviews]; } return nil; };
+  CGFloat a = label(0).frame.origin.x, b = label(1).frame.origin.x;
+  [s setContentPositionAdjustment:UIOffsetMake(7, 0) forSegmentType:UISegmentedControlSegmentLeft barMetrics:UIBarMetricsDefault];
+  [s layoutIfNeeded]; for (UIView *v in s.subviews) [v layoutIfNeeded];
+  CHECK(label(0).frame.origin.x == a + 7 && label(1).frame.origin.x == b, "moved segments: %g %g", label(0).frame.origin.x - a, label(1).frame.origin.x - b);
+  UIImage *line = [UIImage new];
+  [s setDividerImage:line forLeftSegmentState:UIControlStateSelected rightSegmentState:UIControlStateNormal barMetrics:UIBarMetricsDefault];
+  CHECK([s dividerImageForLeftSegmentState:UIControlStateSelected rightSegmentState:UIControlStateNormal barMetrics:UIBarMetricsDefault] == line, "divider kept");
+  UISearchBar *bar = [UISearchBar new];
+  [bar setScopeBarButtonDividerImage:line forLeftSegmentState:UIControlStateNormal rightSegmentState:UIControlStateSelected];
+  bar.scopeButtonTitles = @[ @"X", @"Y" ]; bar.showsScopeBar = YES; [bar layoutIfNeeded];
+  CHECK([bar scopeBarButtonDividerImageForLeftSegmentState:UIControlStateNormal rightSegmentState:UIControlStateSelected] == line && ![bar scopeBarButtonBackgroundImageForState:UIControlStateNormal], "scope divider kept");
+  UITabBarAppearance *look = [UITabBarAppearance new]; look.stackedItemWidth = 70; look.stackedItemPositioning = UITabBarItemPositioningCentered;
+  UITabBarAppearance *copy = [look copy];
+  CHECK(copy.stackedItemWidth == 70 && copy.stackedItemPositioning == UITabBarItemPositioningCentered, "tab bar appearance copies");
+  CHECK([UISwitch new].style == UISwitchStyleSliding && [[UINavigationItem alloc] initWithTitle:@""].searchBarPlacement == UINavigationItemSearchBarPlacementStacked, "styles");
+}
+static void TestBackground(void) {
+  UIApplication *app = UIApplication.sharedApplication;
+  NSMutableArray *seen = [NSMutableArray new], *keys = [NSMutableArray new];
+  for (NSString *n in @[ UIApplicationWillResignActiveNotification, UIApplicationDidEnterBackgroundNotification, UIApplicationWillEnterForegroundNotification, UIApplicationDidBecomeActiveNotification ])
+    [keys addObject:[NSNotificationCenter.defaultCenter addObserverForName:n object:nil queue:nil usingBlock:^(NSNotification *x) { [seen addObject:[NSString stringWithFormat:@"%@ %d", [x.name substringFromIndex:13], (int)app.applicationState]]; }]];
+  UIApplicationState before = app.applicationState;
+  SIMHostSetInBackground(NO);
+  CHECK(!seen.count, "already in front: %s", [seen componentsJoinedByString:@", "].UTF8String);
+  if (before != UIApplicationStateActive) [app simSetActive:YES];
+  [seen removeAllObjects];
+  SIMHostKey(@"background");
+  CHECK(app.applicationState == UIApplicationStateBackground && app.backgroundTimeRemaining <= 30, "away");
+  [app simSetActive:YES];
+  CHECK(app.applicationState == UIApplicationStateBackground, "a closed question leaves it away");
+  UIBackgroundTaskIdentifier t = [app beginBackgroundTaskWithExpirationHandler:nil], u = [app beginBackgroundTaskWithExpirationHandler:nil];
+  [app endBackgroundTask:t]; [app endBackgroundTask:t]; CHECK(app.simHasTasks && t != u, "one task left");
+  [app endBackgroundTask:u]; [app endBackgroundTask:UIBackgroundTaskInvalid]; CHECK(!app.simHasTasks, "no task left");
+  SIMHostKey(@"foreground");
+  CHECK(app.applicationState == UIApplicationStateActive && app.backgroundTimeRemaining > 1e6, "back");
+  NSString *all = [seen componentsJoinedByString:@", "];
+  CHECK([all isEqual:@"WillResignActiveNotification 0, DidEnterBackgroundNotification 2, WillEnterForegroundNotification 2, DidBecomeActiveNotification 0"], "order: %s", all.UTF8String);
+  for (id k in keys) [NSNotificationCenter.defaultCenter removeObserver:k];
+  if (before != UIApplicationStateActive) [app simSetActive:NO];
+}
+
+// A terminal: it takes keys, and follows its own scrolling.
+@interface TerminalLike : UIScrollView <UIKeyInput>
+@property(nonatomic) int moves; @property(nonatomic) CGFloat floorAt;
+@end
+@implementation TerminalLike
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (BOOL)hasText { return YES; }
+- (void)insertText:(NSString *)t {}
+- (void)deleteBackward {}
+- (void)setContentOffset:(CGPoint)o { [super setContentOffset:o]; _moves++; if (_floorAt > 0 && self.contentOffset.y > _floorAt) [super setContentOffset:CGPointMake(0, _floorAt)]; }
+@end
+@interface GrowingBar : UIView
+@property(nonatomic) CGFloat wanted;
+@end
+@implementation GrowingBar
+- (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, _wanted); }
+@end
+@interface InputBarPage : UIViewController
+@property(nonatomic) UIView *bar;
+@end
+@implementation InputBarPage
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (UIView *)inputAccessoryView { if (!_bar) { _bar = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 100, 50)]; _bar.backgroundColor = UIColor.redColor; } return _bar; }
+@end
+static void TestAccessoryPages(void) {
+  printf("pages with a bar above the keyboard\n");
+  UIWindow *w = UIApplication.sharedApplication.windows.firstObject;
+  UIViewController *was = w.rootViewController, *first = [UIViewController new];
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:first];
+  w.rootViewController = nav;
+  SIMHostAdvance(1);
+  CHECK(!first.isFirstResponder);
+  InputBarPage *page = [InputBarPage new], *next = [InputBarPage new];
+  [nav pushViewController:page animated:YES];
+  SIMHostAdvance(1);
+  CHECK(page.isFirstResponder);
+  CHECK(page.bar.window != nil);
+  UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(10, 5, 80, 40)];
+  [page.bar addSubview:field];
+  CHECK([field becomeFirstResponder]);
+  SIMHostAdvance(1);
+  CHECK(field.isFirstResponder && page.bar.window);
+  [field resignFirstResponder];
+  SIMHostAdvance(1);
+  CHECK(page.isFirstResponder && page.bar.window);
+  [field becomeFirstResponder];
+  SIMHostAdvance(.5);
+  [nav pushViewController:next animated:YES];
+  SIMHostAdvance(1);
+  CHECK(next.isFirstResponder && !page.isFirstResponder);
+  CHECK(page.bar.window == nil);
+  [nav popViewControllerAnimated:YES];
+  SIMHostAdvance(1);
+  CHECK(page.isFirstResponder);
+  [nav popViewControllerAnimated:YES];
+  SIMHostAdvance(1);
+  CHECK(!page.isFirstResponder);
+  CHECK(page.bar.window == nil);
+  // A bar that grows with its contents
+  GrowingBar *growing = [[GrowingBar alloc] initWithFrame:CGRectMake(0, 0, 100, 50)];
+  growing.autoresizingMask = UIViewAutoresizingFlexibleHeight;
+  growing.wanted = 60;
+  InputBarPage *tall = [InputBarPage new];
+  tall.bar = growing;
+  [nav pushViewController:tall animated:NO];
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 60);
+  growing.wanted = 90;
+  [growing invalidateIntrinsicContentSize];
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 90);
+  // What the constraints inside need counts too, when the bar says less.
+  UIView *row = [UIView new];
+  row.translatesAutoresizingMaskIntoConstraints = NO;
+  [growing addSubview:row];
+  NSLayoutConstraint *high = [row.heightAnchor constraintEqualToConstant:100];
+  high.active = YES;
+  [row.topAnchor constraintEqualToAnchor:growing.topAnchor constant:10].active = YES;
+  [row.leadingAnchor constraintEqualToAnchor:growing.leadingAnchor].active = YES;
+  [row.trailingAnchor constraintEqualToAnchor:growing.trailingAnchor].active = YES;
+  [row.bottomAnchor constraintLessThanOrEqualToAnchor:growing.bottomAnchor].active = YES;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 110);
+  high.constant = 120;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 130);
+  high.constant = 20;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 90);
+  // Also through a view that only stretches along, as an effect view's content does.
+  UIVisualEffectView *shell = [[UIVisualEffectView alloc] initWithEffect:nil];
+  shell.translatesAutoresizingMaskIntoConstraints = NO;
+  [growing addSubview:shell];
+  UIView *deep = [UIView new];
+  deep.translatesAutoresizingMaskIntoConstraints = NO;
+  [shell.contentView addSubview:deep];
+  [deep.heightAnchor constraintEqualToConstant:140].active = YES;
+  [deep.topAnchor constraintEqualToAnchor:shell.contentView.topAnchor].active = YES;
+  [deep.bottomAnchor constraintEqualToAnchor:shell.contentView.bottomAnchor].active = YES;
+  [shell.topAnchor constraintEqualToAnchor:growing.topAnchor].active = YES;
+  [shell.bottomAnchor constraintEqualToAnchor:growing.bottomAnchor].active = YES;
+  [shell.leadingAnchor constraintEqualToAnchor:growing.leadingAnchor].active = YES;
+  SIMHostAdvance(1);
+  CHECK(growing.bounds.size.height == 140 && shell.contentView.bounds.size.height == 140 && deep.bounds.size.height == 140, "%g %g %g", growing.bounds.size.height, shell.contentView.bounds.size.height, deep.bounds.size.height);
+  [nav popViewControllerAnimated:NO];
+  w.rootViewController = was;
+  SIMHostAdvance(1);
+}
+static void TestTerminal(void) {
+  SIMHostSetHardwareKeyboard(NO);
+  UIViewController *page = [UIViewController new];
+  gWindow.rootViewController = page;
+  TerminalLike *t = [TerminalLike new];
+  t.translatesAutoresizingMaskIntoConstraints = NO; [page.view addSubview:t];
+  [NSLayoutConstraint activateConstraints:@[ [t.topAnchor constraintEqualToAnchor:page.view.topAnchor], [t.leadingAnchor constraintEqualToAnchor:page.view.leadingAnchor],
+    [t.trailingAnchor constraintEqualToAnchor:page.view.trailingAnchor], [t.bottomAnchor constraintEqualToAnchor:page.view.keyboardLayoutGuide.topAnchor] ]];
+  t.contentSize = CGSizeMake(300, 5000); SIMHostAdvance(0.5);
+  CGFloat h = UIScreen.mainScreen.bounds.size.height, was = t.frame.size.height;
+  CHECK(was == h - 34, "%f", was);
+  // Nothing in the page changes but the keyboard
+  [t becomeFirstResponder]; SIMHostAdvance(1);
+  CHECK(t.frame.size.height < h - 250, "%f", t.frame.size.height);
+  [t resignFirstResponder]; SIMHostAdvance(1);
+  CHECK(t.frame.size.height == was, "%f", t.frame.size.height);
+  t.moves = 0;
+  SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 300), 0.1);
+  int dragged = t.moves; SIMHostAdvance(0.3);
+  CHECK(dragged > 1 && t.moves > dragged + 5, "%d %d", dragged, t.moves);
+  SIMHostAdvance(3);
+  t.moves = 0; [t setContentOffset:CGPointMake(0, 2000) animated:YES]; SIMHostAdvance(1);
+  CHECK(t.moves > 5 && t.contentOffset.y == 2000, "%d %f", t.moves, t.contentOffset.y);
+  // An app that sets the offset in its setter stops the motion there
+  t.floorAt = 2100;
+  SIMHostSwipe(CGPointMake(200, 600), CGPointMake(200, 300), 0.1); SIMHostAdvance(3);
+  CHECK(t.contentOffset.y == 2100 && !t.decelerating, "%f", t.contentOffset.y);
+  CHECK(!t.hasAmbiguousLayout);
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -2603,7 +2867,194 @@ static void TestMemberNames(void) {
   w.hidden = YES;
   [before makeKeyAndVisible];
 }
+// Links that are opened in the running app.
+@interface LinkDelegate : NSObject <UIWindowSceneDelegate>
+@property(nonatomic) NSURL *got;
+@end
+@implementation LinkDelegate
+- (void)scene:(UIScene *)s openURLContexts:(NSSet<UIOpenURLContext *> *)c { _got = c.anyObject.options.openInPlace ? nil : c.anyObject.URL; }
+@end
+static NSURL *gTakenLink;
+static BOOL gTakesLinks;
+static BOOL TakeLink(const char *u, BOOL web) { if (gTakesLinks) gTakenLink = [NSURL URLWithString:@(u)]; return gTakesLinks; }
+static void TestTimedPaths(void) {
+  CALayer *l = [CALayer layer];
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+  [v.layer addSublayer:l];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  [w addSubview:v];
+  w.hidden = NO;
+  CGMutablePathRef p = CGPathCreateMutable();
+  CGPathMoveToPoint(p, NULL, 0, 0); CGPathAddLineToPoint(p, NULL, 100, 0); CGPathAddLineToPoint(p, NULL, 100, 50); CGPathCloseSubpath(p);
+  CAKeyframeAnimation *k = [CAKeyframeAnimation animationWithKeyPath:@"position"];
+  k.path = p;
+  CGPathRelease(p);
+  k.duration = 1; k.speed = 0; k.fillMode = kCAFillModeBoth;
+  k.keyTimes = @[ @0, @0.8, @1 ];
+  k.timingFunctions = @[ [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseIn], [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear] ];
+  k.timeOffset = 0.4;
+  [l addAnimation:k forKey:@"a"];
+  SIMHostAdvance(0.05);
+  CGPoint half = l.presentationLayer.position;
+  k.timeOffset = 0.9;
+  [l addAnimation:k forKey:@"a"];
+  SIMHostAdvance(0.05);
+  CGPoint late = l.presentationLayer.position;
+  CALayer *shown = l.presentationLayer;
+  CHECK([shown animationForKey:@"a"] && [shown.animationKeys isEqual:@[ @"a" ]] && shown.presentationLayer == shown && ![shown animationForKey:@"b"], "%s", shown.animationKeys.description.UTF8String);
+  CHECK(half.x > 28 && half.x < 34 && fabs(half.y) < 0.01 && fabs(late.x - 100) < 0.01 && fabs(late.y - 25) < 0.1, "%g %g / %g %g", half.x, half.y, late.x, late.y);
+  [l removeAllAnimations];
+  k.keyPath = @"transform.translation";
+  CAAnimationGroup *g = [CAAnimationGroup animation];
+  k.speed = 1; k.timeOffset = 0;
+  g.animations = @[ k ];
+  g.duration = 1; g.speed = 0; g.timeOffset = 0.9; g.fillMode = kCAFillModeBoth;
+  [l addAnimation:g forKey:@"a"];
+  SIMHostAdvance(0.05);
+  CATransform3D m = l.presentationLayer.transform;
+  CHECK(fabs(m.m41 - 100) < 0.01 && fabs(m.m42 - 25) < 0.1, "path %g %g", m.m41, m.m42);
+  k.path = NULL;
+  k.values = @[ [NSValue valueWithCGPoint:CGPointZero], [NSValue valueWithCGPoint:CGPointMake(100, 0)], [NSValue valueWithCGPoint:CGPointMake(100, 50)] ];
+  g.animations = @[ k ];
+  [l addAnimation:g forKey:@"a"];
+  SIMHostAdvance(0.05);
+  m = l.presentationLayer.transform;
+  CHECK(fabs(m.m41 - 100) < 0.01 && fabs(m.m42 - 25) < 0.1, "values %g %g", m.m41, m.m42);
+  w.hidden = YES;
+}
+static UILabel *LabelIn(UIView *v) { if ([v isKindOfClass:[UILabel class]]) return (UILabel *)v; for (UIView *s in v.subviews) { UILabel *l = LabelIn(s); if (l) return l; } return nil; }
+static void TestBackTitles(void) {
+  if (SIMSystemVersion() >= 27) return;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  NSString *names[4][3] = { { @"Shop", @"Cart", @"Shop" }, { @"Charts Demonstration", @"Line Chart 1", @"Back" }, { @"Shop", @"A title that takes all of the room there is in the bar", @"" }, { @"Everything here", @"A title with some more words in it", @"Back" } };
+  for (int i = 0; i < 4; i++) {
+    UIViewController *a = [UIViewController new], *b = [UIViewController new];
+    a.title = names[i][0]; b.title = names[i][1];
+    UINavigationController *n = [UINavigationController new];
+    n.viewControllers = @[ a, b ];
+    w.rootViewController = n; w.hidden = NO; [w layoutIfNeeded];
+    NSString *shown = nil;
+    NSMutableArray<UIView *> *all = [NSMutableArray arrayWithObject:n.navigationBar];
+    for (NSUInteger k = 0; k < all.count; k++) { [all addObjectsFromArray:all[k].subviews]; if ([all[k].accessibilityLabel isEqual:names[i][0]]) shown = LabelIn(all[k]).text; }
+    CHECK([shown isEqual:names[i][2]], "before %s the back button reads %s", names[i][1].UTF8String, shown.UTF8String);
+  }
+  w.hidden = YES;
+}
+@interface RefillingView : UIView
+@property(nonatomic) int passes, asks;
+@end
+@implementation RefillingView
+- (void)layoutSubviews {
+  [super layoutSubviews];
+  _passes++;
+  for (UIView *v in self.subviews) [v removeFromSuperview];
+  [self addSubview:[[UIView alloc] initWithFrame:self.bounds]];
+  if (_asks > 0) { _asks--; [self setNeedsLayout]; }
+}
+@end
+static void TestRefilling(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  w.hidden = NO;
+  RefillingView *v = [[RefillingView alloc] initWithFrame:w.bounds];
+  [w addSubview:v]; [w layoutIfNeeded]; [w layoutIfNeeded];
+  CHECK(v.passes == 1 && v.subviews.count == 1, "new subviews in a layout don't start the next one: %d", v.passes);
+  [v addSubview:[UIView new]]; [w layoutIfNeeded];
+  CHECK(v.passes == 2, "outside of it they do: %d", v.passes);
+  v.asks = 2; [v setNeedsLayout]; [w layoutIfNeeded];
+  CHECK(v.passes == 5, "and so does asking for it: %d", v.passes);
+  w.hidden = YES;
+}
+static NSData *Seen(void) { NSString *f = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSString stringWithFormat:@"seen-%d.png", getpid()]]; SIMHostWritePNG(f); NSData *d = [NSData dataWithContentsOfFile:f]; [NSFileManager.defaultManager removeItemAtPath:f error:NULL]; return d; }
+static void TestMovingMasks(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  for (int how = 0; how < 4; how++) {
+    UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 100, 300, 100)];
+    v.backgroundColor = UIColor.redColor;
+    CAGradientLayer *g = [CAGradientLayer layer];
+    g.frame = v.bounds; g.startPoint = CGPointMake(0, 0.5); g.endPoint = CGPointMake(1, 0.5);
+    g.colors = @[ (__bridge id)UIColor.blackColor.CGColor, (__bridge id)UIColor.clearColor.CGColor ];
+    if (how & 1) v.layer.mask = g; else [v.layer addSublayer:g];
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"locations"];
+    a.fromValue = @[ @0, @0.1 ]; a.toValue = @[ @0.9, @1 ]; a.duration = 1.2; a.repeatCount = INFINITY;
+    if (how & 2) { w.hidden = NO; [w addSubview:v]; }
+    [g addAnimation:a forKey:@"s"];
+    if (!(how & 2)) { [w addSubview:v]; w.hidden = NO; }
+    SIMHostAdvance(0.05);
+    NSData *one = Seen();
+    SIMHostAdvance(0.9);
+    NSData *two = Seen();
+    CHECK(![one isEqual:two], "a gradient that moves, %s, %s", how & 1 ? "a mask" : "a sublayer", how & 2 ? "added on the screen" : "added before");
+    [v removeFromSuperview];
+  }
+  w.hidden = YES;
+}
+static void TestLongSubtitles(void) {
+  UITableViewCell *c = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleSubtitle reuseIdentifier:nil];
+  c.textLabel.text = @"Title";
+  c.detailTextLabel.text = @"A second text that is so long that it needs more than one line in a row that is as wide as a phone";
+  c.detailTextLabel.numberOfLines = 0;
+  CGFloat plain = [c simHeightForWidth:393];
+  c.imageView.image = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(200, 30)] imageWithActions:^(UIGraphicsImageRendererContext *x) {}];
+  CGFloat high = [c simHeightForWidth:393];
+  c.frame = CGRectMake(0, 0, 393, high);
+  [c layoutIfNeeded];
+  CGRect f = c.detailTextLabel.frame;
+  CGFloat need = [c.detailTextLabel sizeThatFits:CGSizeMake(393 - 200 - 48, 0)].height;
+  CHECK(high > plain && need > 40 && fabs(f.size.height - need) < 0.5 && CGRectGetMaxX(f) <= 378 && CGRectGetMaxY(f) <= high, "%g %g %g %s", plain, high, need, NSStringFromCGRect(f).UTF8String);
+}
+static void TestLinks(void) {
+  TestLongSubtitles();
+    TestMovingMasks();
+    TestRefilling();
+    TestBackTitles();
+  TestTimedPaths();
+  UIScene *s = UIApplication.sharedApplication.connectedScenes.anyObject;
+  id was = s.delegate;
+  LinkDelegate *d = [LinkDelegate new];
+  s.delegate = d;
+  CHECK([SIMHostOpenLink(@"nonsense") containsString:@"scheme"]);
+  CHECK([SIMHostOpenLink(@"other://a") containsString:@"CFBundleURLTypes"]);
+  CHECK(!d.got);
+  CHECK(!SIMHostOpenLink(@"file:///tmp/a.txt") && [d.got.path isEqual:@"/tmp/a.txt"]);
+  CHECK([SIMHostOpenLink(@"https://example.com/a") containsString:@"web pages"]);
+  s.delegate = (id)[NSObject new];
+  CHECK([SIMHostOpenLink(@"file:///tmp/b.txt") containsString:@"no handler"]);
+  SIMAddLinkTaker(TakeLink);
+  gTakesLinks = YES;
+  CHECK(!SIMHostOpenLink(@"https://example.com/b") && [gTakenLink.path isEqual:@"/b"]);
+  gTakesLinks = NO;
+  s.delegate = was;
+}
+// A cell that is used again has the size of its new place when the app fills it.
+@interface PlacedCell : UICollectionViewCell
+@property(nonatomic) CGSize placed;
+@end
+@implementation PlacedCell
+- (void)applyLayoutAttributes:(UICollectionViewLayoutAttributes *)a { _placed = a.size; }
+@end
+@interface PlacedSource : NSObject <UICollectionViewDataSource, UICollectionViewDelegateFlowLayout>
+@property(nonatomic) int cells, wrong;
+@end
+@implementation PlacedSource
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 40; }
+- (CGSize)collectionView:(UICollectionView *)c layout:(UICollectionViewLayout *)l sizeForItemAtIndexPath:(NSIndexPath *)p { return CGSizeMake(100 + 5 * p.item, 40); }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
+  PlacedCell *x = [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  CGSize want = CGSizeMake(100 + 5 * p.item, 40);
+  _cells++;
+  if (!CGSizeEqualToSize(x.bounds.size, want) || !CGSizeEqualToSize(x.placed, want)) _wrong++;
+  return x;
+}
+@end
 static void TestSizesForOwnLayouts(void) {
+  UICollectionView *rows = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 320, 200) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  PlacedSource *sizes = [PlacedSource new];
+  rows.dataSource = sizes; rows.delegate = sizes;
+  [rows registerClass:[PlacedCell class] forCellWithReuseIdentifier:@"c"];
+  [FreshRoot() addSubview:rows];
+  [rows layoutIfNeeded];
+  for (int y = 0; y < 1200; y += 100) { rows.contentOffset = CGPointMake(0, y); [rows layoutIfNeeded]; }
+  CHECK(sizes.cells > 20 && sizes.wrong == 0, "sizes before cells are filled: %d of %d wrong", sizes.wrong, sizes.cells);
   UICollectionView *c = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 300, 40) collectionViewLayout:[AskingLayout new]];
   AskingSource *s = [AskingSource new];
   c.dataSource = s;
@@ -4272,7 +4723,7 @@ static void TestTableEditing(NSString *root) {
   CGFloat low = v.tableView.adjustedContentInset.bottom;
   CHECK(n.toolbarHidden && !SIMHostFindElement(@"Tool"));
   [n setToolbarHidden:NO animated:YES]; SIMHostAdvance(0.5);
-  CHECK(v.tableView.adjustedContentInset.bottom == low + 44 && SIMHostFindElement(@"Tool"));
+  CHECK(v.tableView.adjustedContentInset.bottom == low + 49 && SIMHostFindElement(@"Tool"), "%g after %g", v.tableView.adjustedContentInset.bottom, low);  // measured on iOS 18.0
   CHECK(CGRectGetMaxY(n.toolbar.frame) == w.bounds.size.height - w.safeAreaInsets.bottom);
   SIMHostTap(Center(@"Tool")); SIMHostAdvance(0.5);
   CHECK([v.rows[0][0] isEqual:@"tooled"] && SIMHostFindElement(@"tooled"));
@@ -4546,6 +4997,37 @@ static void TestBarAppearance(NSString *root) {
 @implementation Counter
 - (void)count { _n++; }
 @end
+// The primary action of a control with a value runs when that has changed, and sees the new one.
+static void TestPrimaryActions(void) {
+  gWindow.rootViewController = [UIViewController new];
+  UIView *v = gWindow.rootViewController.view;
+  __block int n = 0; __block BOOL on = NO;
+  UISwitch *s = [[UISwitch alloc] initWithFrame:CGRectMake(100, 200, 0, 0) primaryAction:[UIAction actionWithHandler:^(UIAction *a) { n++; on = ((UISwitch *)a.sender).on; }]];
+  [v addSubview:s]; SIMHostAdvance(0.1);
+  SIMHostTap(CGPointMake(120, 215));
+  CHECK(n == 1 && on && s.on, "%d %d", n, on);
+  __block float value = 0;
+  UISlider *l = [[UISlider alloc] initWithFrame:CGRectMake(50, 300, 300, 30) primaryAction:[UIAction actionWithHandler:^(UIAction *a) { value = ((UISlider *)a.sender).value; }]];
+  [v addSubview:l]; SIMHostAdvance(0.1);
+  SIMHostSwipe(CGPointMake(64, 315), CGPointMake(200, 315), 0.3);
+  CHECK(l.value > 0.3 && value == l.value, "%f %f", l.value, value);
+  [l sendActionsForControlEvents:UIControlEventValueChanged];
+}
+// A page's guides already have their size when it is about to lay out its views for the first time.
+@interface GuidePage : UIViewController { @public CGRect safe, margins; }
+@end
+@implementation GuidePage
+- (void)viewWillLayoutSubviews { [super viewWillLayoutSubviews]; if (!safe.size.width) { safe = self.view.safeAreaLayoutGuide.layoutFrame; margins = self.view.layoutMarginsGuide.layoutFrame; } }
+@end
+static void TestGuideFrames(void) {
+  GuidePage *p = [GuidePage new];
+  gWindow.rootViewController = p; SIMHostAdvance(0.1);
+  CGRect b = p.view.bounds; UIEdgeInsets i = p.view.safeAreaInsets;
+  CHECK(CGRectEqualToRect(p->safe, UIEdgeInsetsInsetRect(b, i)), "%@", NSStringFromCGRect(p->safe));
+  CHECK(p->margins.size.width < b.size.width && p->margins.size.width > b.size.width - 80, "%@", NSStringFromCGRect(p->margins));
+  UIView *none = [UIView new];
+  CHECK(CGRectEqualToRect(none.safeAreaLayoutGuide.layoutFrame, CGRectZero));
+}
 static void TestRefresh(NSString *root) {
   for (int large = 0; large < 2; large++) {
     UITableViewController *page = [UITableViewController new];
@@ -9610,12 +10092,13 @@ int main(int argc, char **argv) {
       TestTransformKeyPaths();
       TestOrderActions();
       TestFreshAnimations();
+      TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
-      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
+      TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPrimaryActions(); TestGuideFrames(); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
     TestRightToLeft(dir);
@@ -9705,6 +10188,7 @@ int main(int argc, char **argv) {
     TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestMovingAnimatedLayers(); TestStackInBar(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage();
+    TestManyPicks(); TestKnobMenus(); TestSmallMembers(); TestBackground(); TestTerminal(); TestAccessoryPages(); TestLinks();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

@@ -29,12 +29,12 @@ struct PixelKind: Sendable {
   /// Bytes in a row and rows of each plane, without any room between them
   func planes(_ w: Int, _ h: Int) -> [(Int, Int)] { name == "nv12" ? [(w, h), ((w + 1) / 2 * 2, (h + 1) / 2)] : [(w * 4, h)] }
   func bytes(_ w: Int, _ h: Int) -> Int { planes(w, h).reduce(0) { $0 + $1.0 * $1.1 } }
-  func buffer(_ data: Data, _ w: Int, _ h: Int) -> CVPixelBuffer? {
+  func buffer(_ data: Data, _ w: Int, _ h: Int, _ colors: VideoColors) -> CVPixelBuffer? {
     var made: CVPixelBuffer?
     let more = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](), kCVPixelBufferMetalCompatibilityKey as String: true] as [String: Any]
     guard data.count == bytes(w, h), CVPixelBufferCreate(nil, w, h, type, more as CFDictionary, &made) == kCVReturnSuccess, let made else { return nil }
     data.withUnsafeBytes { copy(made, UnsafeMutableRawPointer(mutating: $0.baseAddress!), into: true) }  // only read
-    return made
+    colors.attach(to: made); return made
   }
   /// Between a pixel buffer and packed bytes
   func copy(_ b: CVPixelBuffer, _ packed: UnsafeMutableRawPointer, into: Bool) {
@@ -119,7 +119,7 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     let range = (start > 0 ? ["start=\(start)"] : []) + (end < .infinity ? ["end=\(end)"] : [])
     if video {
       times = Self.frameTimes(url, index).filter { $0 >= start - 1e-6 && $0 < end - 1e-6 }
-      let scale = "scale=\(size.0):\(size.1):out_range=" + (kind.full ? "full" : "limited")
+      let scale = "scale=\(size.0):\(size.1):out_range=" + (kind.full ? "full" : "limited") + track.track.colors.scale()
       a += ["-vf", ((range.isEmpty ? [] : ["trim=" + range.joined(separator: ":")]) + [scale]).joined(separator: ","), "-fps_mode", "passthrough", "-pix_fmt", kind.name] + ["-f", "rawvideo", "pipe:1"]
     } else {
       guard mediaType == .audio else { return false }
@@ -143,17 +143,17 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     lock.lock()
     guard !isDone, let out, let reader, reader.status == .reading else { lock.unlock(); return nil }
     let sample = mediaType == .video ? frame(out) : samples(out)
-    if sample == nil { isDone = true; process?.waitUntilExit() }
+    if sample == nil { isDone = true; process?.finish() }
     let broken = sample == nil && process.map { $0.terminationReason == .exit && $0.terminationStatus != 0 } ?? false
     lock.unlock()
     if broken { reader.broke() } else if sample == nil { reader.ended() }
     return sample
   }
   private func frame(_ out: FileHandle) -> CMSampleBuffer? {
-    guard var data = Media.read(out, kind.bytes(size.0, size.1)) else { return nil }
+    guard let data = Media.read(out, kind.bytes(size.0, size.1)) else { return nil }
     var made: CVPixelBuffer?
     guard CVPixelBufferCreate(nil, size.0, size.1, kind.type, nil, &made) == kCVReturnSuccess, let b = made else { return nil }
-    data.withUnsafeMutableBytes { kind.copy(b, $0.baseAddress!, into: true) }
+    data.withUnsafeBytes { kind.copy(b, UnsafeMutableRawPointer(mutating: $0.baseAddress!), into: true) }; track.track.colors.attach(to: b)
     let step = track.nominalFrameRate > 0 ? 1 / Double(track.nominalFrameRate) : 1 / 30.0
     let at = next < times.count ? times[next] : (times.last ?? from) + Double(next - max(0, times.count - 1)) * step
     let length = next + 1 < times.count ? times[next + 1] - at : step
@@ -279,7 +279,7 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
   private let lock = NSCondition()
   private var waiting: [(at: Double, data: Data)] = [], finished = false, stopped = false, running = false, broken = false
   private var process: Process?, pipe: Int32 = -1, file: URL?, wants: (DispatchQueue, @Sendable () -> Void)?, asked = false
-  private var shape: (Int, Int, OSType)?, pcm: AudioStreamBasicDescription?
+  private var shape: (Int, Int, OSType)?, given = VideoColors(), pcm: AudioStreamBasicDescription?
   private let most = 6
 
   public init(mediaType: AVMediaType, outputSettings: [String: Any]?, sourceFormatHint: CMFormatDescription? = nil) { self.mediaType = mediaType; self.outputSettings = outputSettings; self.sourceFormatHint = sourceFormatHint }
@@ -308,7 +308,7 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
   fileprivate func append(_ b: CVPixelBuffer, _ at: CMTime) -> Bool {
     let w = CVPixelBufferGetWidth(b), h = CVPixelBufferGetHeight(b), type = CVPixelBufferGetPixelFormatType(b)
     guard let kind = PixelKind.of(type) else { NSLog("tapsim: a movie can't be written from pixels of the format %u", type); writer?.fail(AVError(.exportFailed)); return false }
-    if let shape { guard shape == (w, h, type) else { writer?.fail(AVError(.exportFailed)); return false } } else { shape = (w, h, type) }
+    if let shape { guard shape == (w, h, type) else { writer?.fail(AVError(.exportFailed)); return false } } else { shape = (w, h, type); given = VideoColors(b) }
     var data = Data(count: kind.bytes(w, h)); data.withUnsafeMutableBytes { kind.copy(b, $0.baseAddress!, into: false) }
     return push(at, data)
   }
@@ -333,7 +333,11 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
     var a = ["-v", "error", "-n", "-copyts", "-f", "matroska", "-i", "pipe:0"], head: [UInt8]
     if let (w, h, type) = shape, let kind = PixelKind.of(type) {
       head = Matroska.header(codec: "V_UNCOMPRESSED", video: (w, h, kind.tag), sound: nil)
-      let W = max(2, Int(number(s?[AVVideoWidthKey]) ?? Double(w))) / 2 * 2, H = max(2, Int(number(s?[AVVideoHeightKey]) ?? Double(h))) / 2 * 2, range = "in_range=" + (kind.full ? "full" : "limited") + ":out_range=limited:out_color_matrix=bt709"
+      // As at Apple: what a file says about its colors comes from the settings, or else from the first frame. Nothing is said without either, and red,
+      // green and blue then turn into BT.709 even if the settings name another matrix.
+      let asked = s?[AVVideoColorPropertiesKey] as? [String: Any], noted = asked.map { VideoColors(matrix: $0[AVVideoYCbCrMatrixKey] as? String, primaries: $0[AVVideoColorPrimariesKey] as? String, transfer: $0[AVVideoTransferFunctionKey] as? String) } ?? given
+      let made = given.matrix == nil ? VideoColors.hd : VideoColors(matrix: noted.matrix ?? given.matrix)
+      let W = max(2, Int(number(s?[AVVideoWidthKey]) ?? Double(w))) / 2 * 2, H = max(2, Int(number(s?[AVVideoHeightKey]) ?? Double(h))) / 2 * 2, range = "in_range=" + (kind.full ? "full" : "limited") + ":out_range=limited" + given.scale(to: made)
       switch s?[AVVideoScalingModeKey] as? String {
       case AVVideoScalingModeResizeAspect, AVVideoScalingModeFit: a += ["-vf", "scale=\(W):\(H):force_original_aspect_ratio=decrease:\(range),pad=\(W):\(H):-1:-1"]
       case AVVideoScalingModeResizeAspectFill: a += ["-vf", "scale=\(W):\(H):force_original_aspect_ratio=increase:\(range),crop=\(W):\(H)"]
@@ -346,7 +350,7 @@ open class AVAssetWriterInput: _AVObject, @unchecked Sendable {
       case let c where c.hasPrefix("ap"): a += ["-c:v", "prores_ks", "-pix_fmt", c == "ap4h" ? "yuva444p10le" : "yuv422p10le"]
       default: a += ["-c:v", "libx264", "-preset", "veryfast", "-pix_fmt", "yuv420p"]
       }
-      a += ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709", "-bf", "0", "-fps_mode", "passthrough", "-enc_time_base", "1:90000"]
+      a += noted.arguments + ["-bf", "0", "-fps_mode", "passthrough", "-enc_time_base", "1:90000"]
       if let rate = number(more?[AVVideoAverageBitRateKey]) { a += ["-b:v", String(Int(rate))] }
       if let g = number(more?[AVVideoMaxKeyFrameIntervalKey]), g > 0 { a += ["-g", String(Int(g))] }
     } else if let d = pcm {

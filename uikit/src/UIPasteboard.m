@@ -1,4 +1,5 @@
 #import "UIKitPrivate.h"
+#import "SIMHostPrivate.h"
 
 NSNotificationName const UIPasteboardChangedNotification = @"UIPasteboardChangedNotification", UIPasteboardRemovedNotification = @"UIPasteboardRemovedNotification";
 static NSString *const kText = @"public.utf8-plain-text", *const kURL = @"public.url", *const kImage = @"public.png", *const kColor = @"com.apple.uikit.color";
@@ -127,9 +128,13 @@ NSString *const UIApplicationOpenSettingsURLString = @"app-settings:";
 static NSMutableArray<NSURL *> *gOpened;
 NSArray<NSURL *> *SIMHostOpenedURLs(void) { return [gOpened copy] ?: @[]; }
 @implementation UIApplication (UIOpenURL)
-- (BOOL)canOpenURL:(NSURL *)u { return [@[ @"http", @"https", @"mailto", @"tel", @"sms", @"app-settings" ] containsObject:u.scheme.lowercaseString ?: @""]; }
+- (BOOL)canOpenURL:(NSURL *)u { return SIMAppHasScheme(u) || [@[ @"http", @"https", @"mailto", @"tel", @"sms", @"app-settings" ] containsObject:u.scheme.lowercaseString ?: @""]; }
 - (void)openURL:(NSURL *)u options:(NSDictionary *)o completionHandler:(void (^)(BOOL))done {
   BOOL ok = u && [self canOpenURL:u];
+  if (ok && SIMAppHasScheme(u) && ![o[UIApplicationOpenURLOptionUniversalLinksOnly] boolValue]) {  // a link to the app itself
+    dispatch_async(dispatch_get_main_queue(), ^{ SIMHostOpenLink(u.absoluteString); if (done) done(YES); });
+    return;
+  }
   if (ok) {
     if (!gOpened) gOpened = [NSMutableArray new];
     [gOpened addObject:u];

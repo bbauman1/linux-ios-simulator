@@ -130,30 +130,43 @@ extension Tab {
     }
 }
 extension View {
-    nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(verbatim: "\(count)")) }
+    nonisolated public func badge(_ count: Int) -> some View { badge(count == 0 ? nil : Text(count, format: .number)) }
     nonisolated public func badge(_ label: LocalizedStringKey?) -> some View { badge(label.map { Text($0) }) }
     @_disfavoredOverload nonisolated public func badge<S: StringProtocol>(_ label: S?) -> some View { badge(label.map { Text($0) }) }
     /// Shown on tabs, and at the end of list rows.
     nonisolated public func badge(_ label: Text?) -> some View { modifier(RowBadge(label: label)).transformPreference(TabItemKey.self) { items in for i in items.indices { items[i].badge = label } } }
     /// Changes nothing.
-    nonisolated public func badgeProminence(_ prominence: BadgeProminence) -> some View { self }
+    nonisolated public func badgeProminence(_ prominence: BadgeProminence) -> some View { environment(\.badgeProminence, prominence) }
 }
 public struct BadgeProminence: Hashable, Sendable { let name: String; public static let decreased = Self(name: "decreased"), standard = Self(name: "standard"), increased = Self(name: "increased") }
-private struct RowBadgeKey: EnvironmentKey { static var defaultValue: Text? { nil } }
+private struct RowBadgeKey: EnvironmentKey { static var defaultValue: RowBadgeLabel? { nil } }
+private struct BadgeProminenceKey: EnvironmentKey { static var defaultValue: BadgeProminence { .standard } }
 extension EnvironmentValues {
     /// For navigation links, which show it before their arrow.
-    var rowBadge: Text? { get { self[RowBadgeKey.self] } set { self[RowBadgeKey.self] = newValue } }
+    var rowBadge: RowBadgeLabel? { get { self[RowBadgeKey.self] } set { self[RowBadgeKey.self] = newValue } }
+    public var badgeProminence: BadgeProminence { get { self[BadgeProminenceKey.self] } set { self[BadgeProminenceKey.self] = newValue } }
 }
 private struct RowBadge: ViewModifier {
     let label: Text?
     @Environment(\.isInList) private var isInList
+    @Environment(\.badgeProminence) private var prominence
     func body(content: Content) -> some View {
-        content.transformEnvironment(\.rowBadge) { if isInList { $0 = label } }.trait { $0.list.badge = label }
+        let shown = label.map { RowBadgeLabel(label: $0, isRed: prominence == .increased) }
+        content.transformEnvironment(\.rowBadge) { if isInList { $0 = shown } }.trait { $0.list.badge = shown }
     }
 }
-struct RowBadgeLabel: View {
+struct RowBadgeLabel: View, @MainActor Equatable {
     let label: Text
-    var body: some View { label.foregroundStyle(Color.secondary).lineLimit(1).layoutPriority(1) }
+    /// For something that needs to be done, from `badgeProminence(.increased)`.
+    var isRed = false
+    @Environment(\.usesGlass) private var usesGlass
+    static func == (a: Self, b: Self) -> Bool { a.label == b.label && a.isRed == b.isRed }
+    var body: some View {
+        label.foregroundStyle(isRed ? Color.white : Color.secondary).lineLimit(1)
+            .padding(.horizontal, isRed ? 6 : 0).frame(minWidth: isRed ? 24 : nil, minHeight: isRed ? 24 : nil).background { if isRed { Capsule().fill(.red) } }
+            // On iOS 18 it doesn't make a row higher.
+            .padding(.vertical, isRed && !usesGlass ? -1 : 0).layoutPriority(1)
+    }
 }
 
 // MARK: - Bar visibility

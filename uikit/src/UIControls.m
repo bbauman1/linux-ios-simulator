@@ -62,6 +62,7 @@ NSString *SIMFirstText(UIView *v) {
 #pragma mark Switch
 
 @implementation UISwitch { UIView *_track; _UILensHandle *_knob; }
+- (UISwitchStyle)style { return UISwitchStyleSliding; }
 - (CGSize)simSize { return Now() ? CGSizeMake(63, 28) : CGSizeMake(51, 31); }
 - (instancetype)initWithFrame:(CGRect)f {
   CGSize s = [self simSize];
@@ -96,9 +97,8 @@ NSString *SIMFirstText(UIView *v) {
   [super touchesEnded:t withEvent:e];
   if (!flip) return;
   [self setOn:!_on animated:YES];
-  [self sendActionsForControlEvents:UIControlEventValueChanged];
+  [self simValueChanged];
 }
-- (BOOL)simPrimaryOnTap { return YES; }
 - (UIEdgeInsets)alignmentRectInsets { return UIEdgeInsetsMake(0, 0, 0, 2); }
 - (CGSize)intrinsicContentSize { CGSize s = [self simSize]; return CGSizeMake(s.width - 2, s.height); }
 - (CGSize)sizeThatFits:(CGSize)z { return [self simSize]; }
@@ -302,11 +302,11 @@ NSString *SIMFirstText(UIView *v) {
   CGFloat f = to > from ? ([self simAcross:[t locationInView:self].x - _grab] - from) / (to - from) : 0;
   float was = _value;
   self.value = [self simReachable:_minimumValue + (float)MAX(0, MIN(1, f)) * (_maximumValue - _minimumValue)];
-  if (_continuous && was != _value) [self sendActionsForControlEvents:UIControlEventValueChanged];
+  if (_continuous && was != _value) [self simValueChanged];
   return YES;
 }
 - (void)cancelTrackingWithEvent:(UIEvent *)e { [super cancelTrackingWithEvent:e]; _thumb.lifted = NO; }
-- (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { _thumb.lifted = NO; if (!_continuous) [self sendActionsForControlEvents:UIControlEventValueChanged]; }
+- (void)endTrackingWithTouch:(UITouch *)t withEvent:(UIEvent *)e { _thumb.lifted = NO; if (!_continuous) [self simValueChanged]; }
 // The page doesn't scroll while the thumb is held.
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g { return g.view == self || !self.tracking; }
 - (CGRect)simAccessibilityRect { CGRect b = self.bounds; return Now() ? b : CGRectMake(-2, 5.0 / 3, b.size.width + 4, 31); }
@@ -381,7 +381,7 @@ NSString *SIMFirstText(UIView *v) {
   double v = _value + d, was = _value;
   if (_wraps) { if (v > _maximumValue) v = _minimumValue; if (v < _minimumValue) v = _maximumValue; }
   self.value = v;
-  if (was != _value && _continuous) [self sendActionsForControlEvents:UIControlEventValueChanged];
+  if (was != _value && _continuous) [self simValueChanged];
 }
 - (void)simHold:(double)d {
   [self simStep:d];
@@ -392,7 +392,7 @@ NSString *SIMFirstText(UIView *v) {
 }
 - (void)simUp { [self simHold:_stepValue]; }
 - (void)simDown { [self simHold:-_stepValue]; }
-- (void)simStopRepeat { [_repeat invalidate]; _repeat = nil; if (!_continuous) [self sendActionsForControlEvents:UIControlEventValueChanged]; }
+- (void)simStopRepeat { [_repeat invalidate]; _repeat = nil; if (!_continuous) [self simValueChanged]; }
 - (void)dealloc { [_repeat invalidate]; }
 - (CGSize)intrinsicContentSize { return CGSizeMake(94, 32); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(94, 32); }
@@ -411,6 +411,7 @@ NSString *SIMFirstText(UIView *v) {
 @interface UISegment : UIView
 @property(nonatomic) CGFloat width;  // 0 shares what is left
 @property(nonatomic) CGSize shift;
+@property(nonatomic) UIOffset move;  // from the kind of segment
 @property(nonatomic, weak) UISegmentedControl *owner;
 @property(nonatomic) UILabel *label;
 @property(nonatomic) UIImageView *image;
@@ -424,6 +425,7 @@ NSString *SIMFirstText(UIView *v) {
   CGFloat k = UIScreen.mainScreen.scale, w = MIN(s.width, b.width);
   _label.frame = CGRectMake(round((b.width - w) / 2 * k) / k, round((b.height - s.height) / 2 * k) / k, w, s.height);
   _image.frame = self.bounds;
+  if (_move.horizontal || _move.vertical) { _label.frame = CGRectOffset(_label.frame, _move.horizontal, _move.vertical); _image.frame = CGRectOffset(_image.frame, _move.horizontal, _move.vertical); }
   if (_shift.width || _shift.height) { _label.frame = CGRectOffset(_label.frame, _shift.width, _shift.height); _image.frame = CGRectOffset(_image.frame, _shift.width, _shift.height); }
 }
 - (void)simUpdate {
@@ -441,7 +443,7 @@ NSString *SIMFirstText(UIView *v) {
 - (NSString *)accessibilityValue { return _on ? @"1" : @"0"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
 @end
-@implementation UISegmentedControl { NSMutableArray<UISegment *> *_segments; NSMutableArray<UIView *> *_lines; _UILensHandle *_pill; NSInteger _pressed; CGFloat _dragFrom, _dragged, _grabbed; BOOL _dragging; NSMutableDictionary *_attributes, *_backs; UIImageView *_back, *_front; BOOL _noLines; }
+@implementation UISegmentedControl { UIOffset _moves[5]; NSMutableDictionary<NSNumber *, UIImage *> *_dividers; NSMutableArray<UISegment *> *_segments; NSMutableArray<UIView *> *_lines; _UILensHandle *_pill; NSInteger _pressed; CGFloat _dragFrom, _dragged, _grabbed; BOOL _dragging; NSMutableDictionary *_attributes, *_backs; UIImageView *_back, *_front; BOOL _noLines; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _segments = [NSMutableArray new]; _lines = [NSMutableArray new];
@@ -574,7 +576,15 @@ NSString *SIMFirstText(UIView *v) {
   [self setNeedsLayout];
 }
 - (UIImage *)backgroundImageForState:(UIControlState)s barMetrics:(UIBarMetrics)m { return _backs[@(s)]; }
-- (void)setDividerImage:(UIImage *)m forLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r barMetrics:(UIBarMetrics)metrics { _noLines = m && m.size.width * m.size.height <= 1; [self setNeedsLayout]; }
+- (void)setContentPositionAdjustment:(UIOffset)o forSegmentType:(UISegmentedControlSegment)t barMetrics:(UIBarMetrics)m { if (m == UIBarMetricsDefault && t >= 0 && t < 5) { _moves[t] = o; [self setNeedsLayout]; } }
+- (UIOffset)contentPositionAdjustmentForSegmentType:(UISegmentedControlSegment)t barMetrics:(UIBarMetrics)m { return t >= 0 && t < 5 ? _moves[t] : UIOffsetZero; }
+- (UIOffset)simMoveOf:(NSUInteger)i {
+  NSUInteger n = _segments.count;
+  UIOffset o = _moves[n == 1 ? UISegmentedControlSegmentAlone : i == 0 ? UISegmentedControlSegmentLeft : i == n - 1 ? UISegmentedControlSegmentRight : UISegmentedControlSegmentCenter];
+  return o.horizontal || o.vertical ? o : _moves[UISegmentedControlSegmentAny];
+}
+- (UIImage *)dividerImageForLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r barMetrics:(UIBarMetrics)m { return _dividers[@(l << 16 | r)]; }
+- (void)setDividerImage:(UIImage *)m forLeftSegmentState:(UIControlState)l rightSegmentState:(UIControlState)r barMetrics:(UIBarMetrics)metrics { if (!_dividers) _dividers = [NSMutableDictionary new]; _dividers[@(l << 16 | r)] = m; _noLines = m && m.size.width * m.size.height <= 1; [self setNeedsLayout]; }
 - (NSString *)titleForSegmentAtIndex:(NSUInteger)i { return _segments[i].label.text; }
 - (void)setEnabled:(BOOL)e { [super setEnabled:e]; self.alpha = e ? 1 : 0.5; }
 - (void)setEnabled:(BOOL)e forSegmentAtIndex:(NSUInteger)i { _segments[i].off = !e; [_segments[i] simUpdate]; }
@@ -615,6 +625,8 @@ NSString *SIMFirstText(UIView *v) {
     UISegment *s = _segments[i];
     CGRect r = [self simRect:i];
     s.frame = r;
+    UIOffset move = [self simMoveOf:i];
+    if (!UIOffsetEqualToOffset(move, s.move)) { s.move = move; [s setNeedsLayout]; }
     BOOL on = i == _selectedSegmentIndex;
     if (on != s.on) { s.on = on; [s simUpdate]; }
     if (i == 0) continue;
@@ -692,7 +704,7 @@ NSString *SIMFirstText(UIView *v) {
   [UIView animateWithDuration:0.25 animations:^{ self.selectedSegmentIndex = i; [self layoutIfNeeded]; }];
   [self simChosen:i];
 }
-- (void)simChosen:(NSInteger)i { [_segments[i].action simPerformFrom:self]; [self sendActionsForControlEvents:UIControlEventValueChanged]; }
+- (void)simChosen:(NSInteger)i { [_segments[i].action simPerformFrom:self]; [self simValueChanged]; }
 - (NSString *)simAccessibilityRole { return @"tabGroup"; }
 - (NSArray *)simAccessibilityChildren { return [_segments copy]; }
 @end

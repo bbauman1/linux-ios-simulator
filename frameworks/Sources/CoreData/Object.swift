@@ -1,4 +1,6 @@
+import Dispatch
 import Foundation
+import FoundationAdditions
 
 /// There is one of these for each stored object in a coordinator, so two are equal only if they are the same one.
 /// It keeps its identity when the object is saved for the first time.
@@ -33,6 +35,25 @@ struct IDList: Equatable {
 /// What the store, or the parent context, has for one object. To-one relationships are IDs, to-many ones are left out.
 struct Snapshot { var version: Int64, values: [String: Any] }
 
+#if !SIM_OBJC_RUNTIME  // Every NSObject has it there.
+private final class WatchToken: Sendable {}
+extension NSObjectProtocol where Self: NSManagedObject {
+  public func observe<Value>(_ keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [], changeHandler: @escaping @Sendable (Self, NSKeyValueObservedChange<Value>) -> Void) -> NSKeyValueObservation {
+    var last = self[keyPath: keyPath]
+    if options.contains(.initial) { changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? last : nil, oldValue: nil)) }
+    let token = WatchToken(), id = ObjectIdentifier(token)
+    _watchers[id] = { [weak self] in
+      guard let self else { return }
+      let now = self[keyPath: keyPath], old = last
+      if let a = now as? AnyHashable, let b = old as? AnyHashable, a == b { return }
+      last = now
+      changeHandler(self, NSKeyValueObservedChange(_newValue: options.contains(.new) ? now : nil, oldValue: options.contains(.old) ? old : nil))
+    }
+    return NSKeyValueObservation { [weak self] in withExtendedLifetime(token) { self?._watchers[id] = nil } }
+  }
+}
+#endif
+
 open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, NSFetchRequestResult {
   public let entity: NSEntityDescription
   public internal(set) var objectID: NSManagedObjectID
@@ -42,6 +63,8 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   var isLoaded = false, isFetched = false, version: Int64 = 0, serial = 0
   var values: [String: Any] = [:], committed: [String: Any] = [:], changedKeys: Set<String> = [], eventKeys: Set<String> = []
   public var _observers: [ObjectIdentifier: () -> Void] = [:]
+  /// Called after a change. They look for themselves whether what they watch is among it.
+  public var _watchers: [ObjectIdentifier: () -> Void] = [:]
   /// Combine's publisher, which _CoreData_Combine puts here
   public var _publisher: AnyObject?
 
@@ -197,11 +220,17 @@ open class NSManagedObject: NSObject, _KeyValueReadable, _PredicateComparable, N
   func store(_ new: Any?, _ key: String, quietly: Bool = false) {
     if !quietly { announce() }
     values[key] = new
+    defer { tellWatchers() }
     guard managedObjectContext != nil, !isDeleted || quietly else { return }
     changedKeys.insert(key); eventKeys.insert(key)
     if !isInserted, !isDeleted { managedObjectContext?.update(self) } else if isInserted { managedObjectContext?.touched(self) }
   }
-  func announce() { for observer in _observers.values { observer() } }
+  func announce() {
+    for observer in _observers.values { observer() }
+    // Refreshing and rolling back change the values after this.
+    if !_watchers.isEmpty { DispatchQueue.main.async { [weak self] in self?.tellWatchers() } }
+  }
+  private func tellWatchers() { for watcher in _watchers.values { watcher() } }
   func forgetEvent() { eventKeys = [] }
   /// Back to a fault.
   func empty() {

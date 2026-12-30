@@ -253,3 +253,6 @@ import UIKit
     }
   }
 }
+#if SIM_OBJC_RUNTIME
+private func _new(_ type: AnyClass) -> AnyObject? { (type as? NSObject.Type)?.init() }
+#endif
