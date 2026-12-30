@@ -59,6 +59,13 @@ public final class MTKTextureLoader: NSObject, @unchecked Sendable {
     return t
   }
   public func newTexture(data: Data, options: [Option: Any]? = nil) throws -> any MTLTexture {
+    func number(_ o: Option) -> UInt? { let v = options?[o]; return (v as? NSNumber)?.uintValue ?? v as? UInt ?? (v as? any RawRepresentable)?.rawValue as? UInt }
+    do {
+      if let t = try _simTexture(file: data, device: device, srgb: (options?[.SRGB] as? Bool) ?? (options?[.SRGB] as? NSNumber)?.boolValue, { d in
+        if let u = number(.textureUsage) { d.usage = MTLTextureUsage(rawValue: u) }
+        if let m = number(.textureStorageMode).flatMap(MTLStorageMode.init(rawValue:)) { d.storageMode = m }
+      }) { return t }
+    } catch _SimTextureFileError.format { throw error("tapsim doesn't know the pixel format of this KTX or PVR file.") } catch { throw self.error("The texture file is damaged.") }
     guard let source = CGImageSourceCreateWithData(data as CFData, nil), let image = CGImageSourceCreateImageAtIndex(source, 0, nil) else { throw error("Image decoding failed") }
     return try newTexture(cgImage: image, options: options)
   }

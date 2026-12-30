@@ -116,6 +116,7 @@ bool is_glass_blend(int mode);
 SkSamplingOptions sampling(int filter);
 // Draws a whole image. Keeps a scaled copy of images that are drawn at the same size again. `in_pixels` says that the canvas's
 // matrix leads to real pixels even though it is recording.
+extern thread_local bool g_exact_pictures;  // pictures get their exact places right away
 extern std::atomic<uint64_t> g_moved_pictures;  // see sr_moved_picture_count
 // `screen` is the part of a recording canvas that will be seen, if the canvas itself doesn't end there.
 void draw_image(SkCanvas *, const SkImage *, const SkRect &, const SkSamplingOptions &, const SkPaint &, bool in_pixels = false, const SkIRect *screen = nullptr);
@@ -142,7 +143,13 @@ void draw_nine(SkCanvas *, const SkImage *, const SkRect &src, const double caps
 // `turns`: the filter may work on a rotated picture as it is, which needs the same scale in all directions.
 sk_sp<SkImageFilter> soft_shadow(SkVector offset, float sigma, SkColor4f color, bool turns);  // under the picture
 sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> input = nullptr);
+// As wide as the mask's alpha says, stretched over `bounds`; no mask: the same everywhere. `behind`: for a backdrop, with a mirror at its edges.
+sk_sp<SkImageFilter> variable_blur(float sigma, sk_sp<SkImage> mask, const SkRect &bounds, bool behind, sk_sp<SkImageFilter> input = nullptr);
+bool has_variable_blur(const SkImageFilter *);
 bool is_soft(const SkImageFilter *);  // one of these, with nothing before it
+SkIRect soft_beyond(const SkImageFilter *, const SkMatrix &, SkIRect clear);  // the part of a clear area that the shadow around it doesn't reach
+std::array<float, 9> soft_numbers(const SkImageFilter *);  // all there is to know about it
+bool casts_shadow(const SkImageFilter *);  // a soft_shadow, which leaves the picture itself as it is
 // The same filter for a picture at `at`, with the blur done. Draw a rect with it, without a matrix. `seen`: what may be asked for.
 bool is_shader(const SkImageFilter *);  // one of SwiftUI's shader effects, on what is drawn itself
 sk_sp<SkImage> shader_applied(const SkImageFilter *, const SkMatrix &, const SkImage *, SkIPoint at, SkIRect seen, SkIPoint *where);

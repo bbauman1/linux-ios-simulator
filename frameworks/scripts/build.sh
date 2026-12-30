@@ -99,7 +99,8 @@ swift_module MobileCoreServices Sources/CoreServices -swift-version 6 &
 [ "${SIMRENDER_DIR:-}" ] || swift_module Accelerate Sources/Accelerate -swift-version 5 -import-underlying-module &
 # Metal draws with the engine that Objective-C apps use too.
 clang++ -std=c++17 -O2 -fPIC -fblocks -ffast-math -fvisibility=hidden -I "$(dirname "$(command -v swiftc)")/../lib/swift" -c ../objc-frameworks/src/MetalDraw.cpp -o "$objects/metal.o"
-swift_module Metal Sources/Metal -swift-version 5 -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" -lstdc++ -ldl -lm
+clang++ -std=c++17 -O2 -fPIC -fsigned-char -fvisibility=hidden -Wno-unused-function -c ../objc-frameworks/src/MetalBlocks.cpp -o "$objects/blocks.o"
+swift_module Metal Sources/Metal -swift-version 5 -import-underlying-module -suppress-warnings -Xcc -fmodule-map-file=Sources/CMetal/module.modulemap "$objects/metal.o" "$objects/blocks.o" -lstdc++ -ldl -lm
 swift_module MetalPerformanceShaders Sources/MetalPerformanceShaders -swift-version 5 -suppress-warnings &
 # Drawing needs the renderer: a folder with include/ and lib/, as rendering/ makes and publishes it.
 if [ "${SIMRENDER_DIR:-}" ]; then
@@ -111,7 +112,7 @@ if [ "${SIMRENDER_DIR:-}" ]; then
    swift_module _Testing_CoreGraphics Sources/_Testing_CoreGraphics -swift-version 6
    swift_module ImageIO Sources/ImageIO -swift-version 6 -import-underlying-module -Xcc -fmodule-map-file="$SIMRENDER_DIR/include/module.modulemap" \
      -L "$SIMRENDER_DIR/lib" -Xlinker -rpath -Xlinker "$SIMRENDER_DIR/lib" -lsimrender
-   swift_module CoreVideo Sources/CoreVideo -swift-version 6
+   swift_module CoreVideo Sources/CoreVideo -swift-version 6 -import-underlying-module
    swift_module ModelIO Sources/ModelIO -swift-version 5 -suppress-warnings
    swift_module CoreMedia Sources/CoreMedia -swift-version 6
    swift_module VideoToolbox Sources/VideoToolbox -swift-version 5

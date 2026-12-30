@@ -311,6 +311,7 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
   client.on("close", () => {
     clearTimeout(still);
     video?.close();
+    sim.viewersChanged(-1);
     sim.off("frame", onFrame).off("state", onState).off("log", onLog).off("agentTouch", onAgentTouch);
     // Don't leave a finger down when the tab closes mid-drag.
     if (sim.state.status === "running") {
@@ -318,6 +319,7 @@ function connectViewer(sim: Simulator, client: WebSocket): void {
     }
   });
 
+  sim.viewersChanged(1);
   sim.on("frame", onFrame).on("state", onState).on("log", onLog).on("agentTouch", onAgentTouch);
   onState(sim.state);
   send({ type: "log", lines: sim.logs.slice(-500) });

@@ -1,0 +1,400 @@
+{
+ "role": "application",
+ "label": "ChartsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              75,
+              361,
+              200
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "Black Raspberry",
+               "identifier": null,
+               "value": "265",
+               "frame": [
+                16,
+                75,
+                67.2,
+                140
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Custard",
+               "identifier": null,
+               "value": "355",
+               "frame": [
+                83.2,
+                75,
+                67.2,
+                140
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Picnic Basket",
+               "identifier": null,
+               "value": "445",
+               "frame": [
+                150.4,
+                75,
+                67.2,
+                140
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Rainbow",
+               "identifier": null,
+               "value": "535",
+               "frame": [
+                217.6,
+                75,
+                67.2,
+                140
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Daytime",
+               "identifier": null,
+               "value": "625",
+               "frame": [
+                284.8,
+                75,
+                67.2,
+                140
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              291,
+              361,
+              130
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "Black Raspberry",
+               "identifier": null,
+               "value": "265",
+               "frame": [
+                16,
+                291,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Custard",
+               "identifier": null,
+               "value": "355",
+               "frame": [
+                83.2,
+                291,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Picnic Basket",
+               "identifier": null,
+               "value": "445",
+               "frame": [
+                150.4,
+                291,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Rainbow",
+               "identifier": null,
+               "value": "535",
+               "frame": [
+                217.6,
+                291,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Daytime",
+               "identifier": null,
+               "value": "625",
+               "frame": [
+                284.8,
+                291,
+                67.2,
+                112
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              437,
+              361,
+              130
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "Black Raspberry",
+               "identifier": null,
+               "value": "265",
+               "frame": [
+                16,
+                437,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Custard",
+               "identifier": null,
+               "value": "355",
+               "frame": [
+                83.2,
+                437,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Picnic Basket",
+               "identifier": null,
+               "value": "445",
+               "frame": [
+                150.4,
+                437,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Rainbow",
+               "identifier": null,
+               "value": "535",
+               "frame": [
+                217.6,
+                437,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Daytime",
+               "identifier": null,
+               "value": "625",
+               "frame": [
+                284.8,
+                437,
+                67.2,
+                112
+               ],
+               "children": []
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              16,
+              583,
+              361,
+              130
+             ],
+             "children": [
+              {
+               "role": "genericElement",
+               "label": "Black Raspberry",
+               "identifier": null,
+               "value": "265",
+               "frame": [
+                16,
+                583,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Custard",
+               "identifier": null,
+               "value": "355",
+               "frame": [
+                83.2,
+                583,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Picnic Basket",
+               "identifier": null,
+               "value": "445",
+               "frame": [
+                150.4,
+                583,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Rainbow",
+               "identifier": null,
+               "value": "535",
+               "frame": [
+                217.6,
+                583,
+                67.2,
+                112
+               ],
+               "children": []
+              },
+              {
+               "role": "genericElement",
+               "label": "Daytime",
+               "identifier": null,
+               "value": "625",
+               "frame": [
+                284.8,
+                583,
+                67.2,
+                112
+               ],
+               "children": []
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
