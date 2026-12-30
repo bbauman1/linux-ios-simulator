@@ -1,0 +1,6 @@
+{
+  "scenarios": [
+    { "args": ["-page", "waves", "-time", "1.5"], "steps": [{ "wait": 1 }, { "shot": "waves" }, { "tap": "warm" }, { "wait": 1 }, { "shot": "waves-warm" }] },
+    { "args": ["-page", "ring", "-time", "1.5"], "steps": [{ "wait": 1 }, { "shot": "ring" }, { "tap": "add" }, { "wait": 1 }, { "shot": "ring-half" }] }
+  ]
+}
