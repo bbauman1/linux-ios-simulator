@@ -552,6 +552,20 @@ extension Animator {
         }
         mark(node.clip == nil ? 0 : 1)
         if var clip = node.clip { code(&clip); node.clip = clip }
+        // The numbers and colors that a shader gets move too.
+        mark(node.shaders.count)
+        for i in node.shaders.indices {
+            var shader = node.shaders[i].shader
+            mark(shader.name.hashValue); mark(shader.values.count)
+            for k in shader.values.indices {
+                switch shader.values[k] {
+                case .floats(var v): mark(v.count); for j in v.indices { code(&v[j]) }; shader.values[k] = .floats(v)
+                case .colors(var c): mark(-1 - c.count); for j in c.indices { code(&c[j]) }; shader.values[k] = .colors(c)
+                case .boundingRect, .image, .data: mark(-1)
+                }
+            }
+            if !isReading { node.shaders[i].shader = shader }
+        }
         switch node.content {
         case .group: mark(0)
         case .text: mark(1)
