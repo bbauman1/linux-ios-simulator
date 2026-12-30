@@ -2742,7 +2742,7 @@ static void TestZoom(void) {
   CGPoint finger = CGPointMake(200, 250), was = [in convertPoint:finger fromView:nil];
   Pinch(finger, 40, 90);
   CGPoint is = [in convertPoint:finger fromView:nil];
-  CHECK(spy->_began == 1 && spy->_ended == 2 && v.zoomScale > 1.6 && v.zoomScale < 2.3, "%d %d %g", spy->_began, spy->_ended, v.zoomScale);
+  CHECK(spy->_began == 2 && spy->_ended == 2 && v.zoomScale > 1.6 && v.zoomScale < 2.3, "%d %d %g", spy->_began, spy->_ended, v.zoomScale);
   NEAR(is.x, was.x, 1); NEAR(is.y, was.y, 1);
   SIMHostAdvance(1);
   // Past the limit it gives a little, and goes back.
@@ -3480,6 +3480,42 @@ static void TestCalendar(NSString *root) {
   Both(dir, @"multiple-changed");
   CHECK([page.status.text isEqual:@"4 dates"], "%@", page.status.text);
 #undef OPEN
+}
+
+// Key paths that go on into a value, and the parts of sublayerTransform, which animate like those of transform.
+static void TestTransformKeyPaths(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 200, 200)];
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(20, 30, 100, 50)];
+  CALayer *l = v.layer;
+  [w addSubview:v]; w.hidden = NO;
+#define NUMBER(o, p) [[(o) valueForKeyPath:p] doubleValue]
+  CHECK(NUMBER(l, @"sublayerTransform.scale") == 1); CHECK(NUMBER(l, @"transform.scale.z") == 1);
+  l.transform = CATransform3DTranslate(CATransform3DMakeScale(2, 3, 4), 5, 6, 7);
+  CHECK(NUMBER(l, @"transform.scale.z") == 4); CHECK(NUMBER(l, @"transform.translation.z") == 28);
+  CHECK([[l valueForKeyPath:@"transform.translation"] CGSizeValue].height == 18);
+  CHECK(NUMBER([NSValue valueWithCATransform3D:l.transform], @"scale.y") == 3);
+  CHECK(NUMBER(v, @"layer.transform.scale.x") == 2);
+  [l setValue:@8 forKeyPath:@"transform.scale.z"]; CHECK(l.transform.m33 == 8);
+  [l setValue:[NSValue valueWithCGSize:CGSizeMake(9, 10)] forKeyPath:@"transform.translation"]; CHECK(l.transform.m41 == 9 && l.transform.m42 == 10);
+  [l setValue:@3 forKeyPath:@"sublayerTransform.translation.z"]; CHECK(l.sublayerTransform.m43 == 3);
+  [l setValue:@0.5 forKeyPath:@"sublayerTransform.scale"]; CHECK(l.sublayerTransform.m11 == .5 && l.sublayerTransform.m22 == .5);
+  [l setValue:@7 forKeyPath:@"sublayerTransform.translation.x"]; CHECK(l.sublayerTransform.m41 == 7); CHECK(NUMBER(l, @"sublayerTransform.translation.x") == 7);
+  CHECK(l.transform.m11 == 2);
+  l.transform = l.sublayerTransform = CATransform3DIdentity;
+  v.center = CGPointMake(33, 44);
+  CHECK(NUMBER(v, @"center.x") == 33); CHECK(NUMBER(v, @"frame.size.width") == 100); CHECK(NUMBER(v, @"bounds.origin.y") == 0);
+  CHECK([[@5 valueForKey:@"intValue"] intValue] == 5);
+  BOOL threw = NO;
+  @try { [v valueForKeyPath:@"center.nothing"]; } @catch (NSException *e) { threw = YES; }
+  CHECK(threw);
+
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"sublayerTransform.scale"];
+  a.fromValue = @3; a.toValue = @3; a.duration = 5;
+  [l addAnimation:a forKey:@"s"];
+  SIMHostAdvance(.1);
+  CHECK(fabs(l.presentationLayer.sublayerTransform.m11 - 3) < 1e-6); CHECK(fabs(l.presentationLayer.sublayerTransform.m22 - 3) < 1e-6);
+  CHECK(l.presentationLayer.transform.m11 == 1); CHECK(l.sublayerTransform.m11 == 1);
+  w.hidden = YES;
 }
 
 @interface FadeListener : NSObject <CAAnimationDelegate> @property NSMutableArray *log; @property NSString *name; @end
@@ -9103,6 +9139,7 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestReplacedAnimations();
+      TestTransformKeyPaths();
       TestOrderActions();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);

@@ -213,6 +213,9 @@ Presentation::Presentation(const SrLayer *l, double time) : layer(l), path(l->pa
             continue;
         }
         if (v.empty()) continue;
+        const bool sublayers = k >= SR_KEY_SUBLAYERS_ROTATION_X && k <= SR_KEY_SUBLAYERS_TRANSLATION_Y;
+        const int whole = sublayers ? SR_SUBLAYER_TRANSFORM : SR_TRANSFORM;
+        if (sublayers) k -= SR_KEY_SUBLAYERS_ROTATION_X - SR_KEY_ROTATION_X;
         auto part = [&](int prop, int at) {
             Values b = get(prop);
             for (size_t i = 0; i < v.size() && at + i < b.size(); i++) b[at + i] = a->additive ? b[at + i] + v[i] : v[i];
@@ -223,10 +226,10 @@ Presentation::Presentation(const SrLayer *l, double time) : layer(l), path(l->pa
             case SR_KEY_POSITION_Y: part(SR_POSITION, 1); continue;
             case SR_KEY_BOUNDS_ORIGIN: part(SR_BOUNDS, 0); continue;
             case SR_KEY_BOUNDS_SIZE: part(SR_BOUNDS, 2); continue;
-            case SR_KEY_TRANSLATION_X: part(SR_TRANSFORM, 12); continue;
-            case SR_KEY_TRANSLATION_Y: part(SR_TRANSFORM, 13); continue;
+            case SR_KEY_TRANSLATION_X: part(whole, 12); continue;
+            case SR_KEY_TRANSLATION_Y: part(whole, 13); continue;
         }
-        M16 m = m16(get(SR_TRANSFORM));
+        M16 m = m16(get(whole));
         double x = v[0];
         if (k == SR_KEY_SCALE || k == SR_KEY_SCALE_X || k == SR_KEY_SCALE_Y) {
             // Replace the scale of the axis, keeping its direction.
@@ -252,7 +255,7 @@ Presentation::Presentation(const SrLayer *l, double time) : layer(l), path(l->pa
             }
             m = mul(r, m);
         }
-        changed[SR_TRANSFORM] = Values(m.begin(), m.end());
+        changed[whole] = Values(m.begin(), m.end());
     }
 }
 

@@ -633,6 +633,10 @@ typedef enum {
     SR_KEY_ROTATION_X, SR_KEY_ROTATION_Y, SR_KEY_ROTATION_Z,   // transform.rotation.*
     SR_KEY_SCALE, SR_KEY_SCALE_X, SR_KEY_SCALE_Y,              // transform.scale.*
     SR_KEY_TRANSLATION_X, SR_KEY_TRANSLATION_Y,                // transform.translation.*
+    // The same parts of sublayerTransform, in the same order
+    SR_KEY_SUBLAYERS_ROTATION_X = 124, SR_KEY_SUBLAYERS_ROTATION_Y, SR_KEY_SUBLAYERS_ROTATION_Z,
+    SR_KEY_SUBLAYERS_SCALE, SR_KEY_SUBLAYERS_SCALE_X, SR_KEY_SUBLAYERS_SCALE_Y,
+    SR_KEY_SUBLAYERS_TRANSLATION_X, SR_KEY_SUBLAYERS_TRANSLATION_Y,
     SR_KEY_PATH = 200                                          // shape path (sr_animation_add_path)
 } SrLayerProperty;
 
