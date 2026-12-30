@@ -281,6 +281,10 @@ final class Rewriter: SyntaxVisitor {
         if n.name.text == "override", let i = n.parent?.parent?.as(InitializerDeclSyntax.self), [["entity", "insertInto"], ["request", "cachedResponse", "client"]].contains(labels(i.signature.parameterClause)) { edits.append((range(n), "required")) }
         // A class below may stop being private, and its members can use the private types next to it
         if n.name.text == "private", n.detail == nil, !path.isEmpty, let d = n.parent?.parent, d.is(TypeAliasDeclSyntax.self) || d.is(StructDeclSyntax.self) || d.is(EnumDeclSyntax.self) || d.is(ProtocolDeclSyntax.self) { edits.append((range(n), "fileprivate")) }
+        if n.name.text == "private", n.detail == nil, !path.isEmpty, let d = n.parent?.parent {
+            let c = d.as(ClassDeclSyntax.self), t = c.flatMap { module[path.joined(separator: ".")] ?? module[(path + [$0.name.text]).joined(separator: ".")] }
+            if d.is(ActorDeclSyntax.self) || c != nil && t?.inherits != true && t?.actions.isEmpty != false { edits.append((range(n), "fileprivate")) }
+        }
         // The table at the end of the file has to name the class
         if n.name.text == "private", n.detail == nil, !path.isEmpty, let c = n.parent?.parent?.as(ClassDeclSyntax.self), let t = module[path.joined(separator: ".")] ?? module[(path + [c.name.text]).joined(separator: ".")], t.inherits || !t.actions.isEmpty, path.last != c.name.text || path.count > 1, !(t.staysPrivate && isGeneric(path.joined(separator: "."), module)) { edits.append((range(n), "fileprivate")) }
         return .visitChildren

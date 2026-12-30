@@ -37,6 +37,14 @@ extension Page0 { @objc func words(_ a: String) -> String { "base " + a } }
 class Page1: Page0 { override func words(_ a: String) -> String { "1 " + super.words(a) } }
 final class Page2: Page1 { override func words(_ a: String) -> String { "2 " + super.words(a) } }
 
+/// Private names that other private names use
+final class Choices: UIViewController {
+    private enum Section { case main }
+    private typealias Source = UITableViewDiffableDataSource<Section, Item>
+    private lazy var source = Source(tableView: UITableView()) { _, _, _ in nil }
+    private class Item: Hashable { static func == (a: Item, b: Item) -> Bool { a === b }; func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) } }
+}
+
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?, observation: NSKeyValueObservation?, changes = 0
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
