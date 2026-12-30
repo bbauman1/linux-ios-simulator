@@ -53,7 +53,7 @@ extension PHPhotoLibrary {
     switch setting { case "deny": .denied; case "limited": accessLevel == .addOnly ? .authorized : .limited; case "allow" where State.shared.asked: .authorized; default: kept(accessLevel) }
   }
   public class func authorizationStatus() -> PHAuthorizationStatus { let s = authorizationStatus(for: .readWrite); return s == .limited ? .authorized : s }
-  public class func requestAuthorization(for accessLevel: PHAccessLevel, handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) {
+  @preconcurrency public class func requestAuthorization(for accessLevel: PHAccessLevel, handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) {
     let finish: @Sendable () -> Void = { State.shared.asked = true; State.shared.queue.async { handler(authorizationStatus(for: accessLevel)) } }
     guard setting.isEmpty, authorizationStatus(for: accessLevel) == .notDetermined else { return finish() }
     let isAdding = accessLevel == .addOnly
@@ -67,7 +67,7 @@ extension PHPhotoLibrary {
     return (UserDefaults.standard.object(forKey: key(level)) as? Bool).map { $0 ? .authorized : .denied } ?? .notDetermined
   }
   public class func requestAuthorization(for accessLevel: PHAccessLevel) async -> PHAuthorizationStatus { await withCheckedContinuation { c in requestAuthorization(for: accessLevel) { c.resume(returning: $0) } } }
-  public class func requestAuthorization(_ handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) { requestAuthorization(for: .readWrite) { _ in handler(authorizationStatus()) } }
+  @preconcurrency public class func requestAuthorization(_ handler: @escaping @Sendable (PHAuthorizationStatus) -> Void) { requestAuthorization(for: .readWrite) { _ in handler(authorizationStatus()) } }
 
   public var unavailabilityReason: (any Error)? { nil }
   public func register(_ observer: any PHPhotoLibraryChangeObserver) { let s = State.shared; s.lock.lock(); s.observers.removeAll { $0() == nil }; s.observers.append { [weak observer] in observer }; s.lock.unlock() }

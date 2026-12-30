@@ -207,7 +207,7 @@ scissors scissors
 paperclip paperclip
 link link b=plus
 doc soft:doc f b=plus,ellipsis,gearshape
-document soft:doc f b=plus
+document soft:doc f b=plus,clock
 doc.text soft:doc_text f
 document.text soft:doc_text f
 doc.richtext soft:page_rich f
@@ -241,7 +241,7 @@ tray.full soft:tray_full f
 tray.and.arrow.down soft:tray_arrow_down f
 tray.and.arrow.up soft:tray_arrow_up f
 archivebox soft:archive_box f
-externaldrive soft:drive f b=plus,checkmark,exclamationmark
+externaldrive soft:drive f b=plus,checkmark,exclamationmark,xmark
 internaldrive soft:drive f
 opticaldiscdrive own:disc_drive f
 trash soft:trash f s
@@ -296,6 +296,7 @@ rectangle.grid.3x2 own:cells_3x2 f
 square.grid.2x2 soft:grid_2x2 f
 square.grid.3x3 grid-nine f
 square.grid.3x2 own:cells_3x2 f
+square.grid.4x3 own:cells_4x3 f size=square.grid.3x2
 square.grid.3x1.below.line.grid.1x2 own:squares_below_lines f
 circle.grid.2x2 circles-four f
 circle.grid.3x3 dots-nine f=dots-nine
@@ -617,7 +618,7 @@ dial.medium own:dial_medium f
 tv soft:television f
 film soft:film f
 movieclapper film-slate|round=28 f
-photo soft:photo f b=plus,checkmark,exclamationmark
+photo soft:photo f b=plus,checkmark,exclamationmark,questionmark
 photo.on.rectangle soft:two_photos f
 photo.on.rectangle.angled soft:rectangle|at=116,96,184|rot=10|over=soft:photo^rot=-6@148,156,192 f
 photo.stack images-square f
@@ -638,7 +639,7 @@ pip picture-in-picture|round=34 f
 pip.enter picture-in-picture|round=34|with=arrow-down-right@84,104,56
 pip.exit picture-in-picture|round=34|with=arrow-up-left@84,104,56
 timer timer
-livephoto own:live_photo
+livephoto own:live_photo s
 wand.and.stars magic-wand
 wand.and.rays magic-wand
 wand.and.sparkles magic-wand
@@ -650,7 +651,7 @@ aspectratio frame-corners f
 circle.hexagongrid own:hexagon_grid f
 
 # --- time and calendar
-clock clock f b=checkmark,xmark,exclamationmark
+clock clock f b=checkmark,xmark,exclamationmark,questionmark
 alarm alarm f
 stopwatch timer f
 hourglass hourglass
@@ -681,6 +682,7 @@ bitcoinsign currency-btc
 chart.bar soft:chart_bars f
 chart.pie chart-pie-slice f
 chart.line.uptrend.xyaxis own:chart_axes|with=own:trend_up@140,112,128
+chart.line.flattrend.xyaxis own:chart_axes|with=own:trend_flat@140,112,128 size=chart.line.uptrend.xyaxis
 chart.line.downtrend.xyaxis own:chart_axes|with=own:trend_down@140,112,128
 chart.xyaxis.line own:chart_axes|with=own:zigzag@140,112,136
 chart.dots.scatter chart-scatter
@@ -1322,3 +1324,33 @@ align.horizontal.left align-left f size=text.alignleft
 align.horizontal.right align-right f size=text.alignleft
 align.vertical.top align-top f size=rectangle.portrait
 align.vertical.bottom align-bottom f size=rectangle.portrait
+soccerball.inverse soccer-ball! size=soccerball
+photo.badge.magnifyingglass soft:photo|front=-magnifying-glass@188,188,104 size=photo.badge.exclamationmark
+slider.horizontal.below.square.and.square.filled own:slider_below size=slider.horizontal.below.rectangle
+slider.horizontal.below.square.filled.and.square own:slider_below size=slider.horizontal.below.rectangle
+rectangle.roundedtop soft:rectangle f size=rectangle
+rectangle.roundedbottom soft:rectangle f size=rectangle
+person.2.wave.2 soft:two_people|at=128,112,190|with=own:waves3^rot=90@128,222,60 f size=person.2
+heart.text.clipboard soft:clipboard|with=heart!@128,112,72|with=own:two_lines@128,176,92 f size=list.clipboard
+arrow.up.backward.and.arrow.down.forward arrows-out-simple|flipx size=arrow.up.left.and.arrow.down.right
+arrow.down.forward.and.arrow.up.backward arrows-in-simple|flipx size=arrow.down.right.and.arrow.up.left
+arrow.trianglehead.branch arrows-split size=arrow.triangle.branch
+arrow.trianglehead.merge arrows-merge size=arrow.triangle.merge
+arrow.trianglehead.pull git-pull-request size=arrow.triangle.pull
+arrow.trianglehead.2.counterclockwise arrows-counter-clockwise size=arrow.triangle.2.circlepath
+arrow.trianglehead.2.clockwise arrows-clockwise size=arrow.triangle.2.circlepath
+arrow.trianglehead.2.counterclockwise.rotate.90 arrows-counter-clockwise size=arrow.trianglehead.2.clockwise.rotate.90
+text.justifyleft text-align-left size=text.alignleft
+text.justifyright text-align-right size=text.alignright
+sparkle.magnifyingglass magnifying-glass|with=star-four!@116,116,96 size=plus.magnifyingglass
+point.topleft.down.to.point.bottomright.curvepath path f size=point.3.connected.trianglepath.dotted
+lock.open.trianglebadge.exclamationmark soft:lock_open|front=-warning!@196,188,104 size=lock.open
+light.min sun-dim size=sun.min
+light.max sun size=sun.max
+film.stack soft:film|at=108,108,188|over=soft:film@156,160,168 f size=film
+figure.soccer person-simple-run|with=circle!@212,212,44 size=figure.run
+externaldrive.connected.to.line.below soft:drive|at=128,100,208|with=minus@128,226,200 f size=externaldrive
+exclamationmark.arrow.circlepath arrow-clockwise|with=exclamation-mark@128,128,84 size=exclamationmark.arrow.triangle.2.circlepath
+cup.and.straw pint-glass f size=takeoutbag.and.cup.and.straw
+arrow.right.arrow.left arrows-left-right size=arrow.left.arrow.right
+arrow.left.and.right.righttriangle.left.righttriangle.right flip-horizontal f size=flip.horizontal

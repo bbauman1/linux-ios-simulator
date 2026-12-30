@@ -93,7 +93,7 @@ open class SFSpeechRecognizer: NSObject, @unchecked Sendable {
   /// The user is asked once. With SIM_SPEECH the answer is yes without a question, and with SIM_SPEECH=deny no.
   private static let refusedKey = "simulator.SpeechRefused"
   open class func authorizationStatus() -> SFSpeechRecognizerAuthorizationStatus { !UserDefaults.standard.bool(forKey: key) ? .notDetermined : said.map { $0 == "deny" } ?? UserDefaults.standard.bool(forKey: refusedKey) ? .denied : .authorized }
-  open class func requestAuthorization(_ handler: @escaping @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void) { 
+  @preconcurrency open class func requestAuthorization(_ handler: @escaping @Sendable (SFSpeechRecognizerAuthorizationStatus) -> Void) { 
     let finish: @Sendable () -> Void = { UserDefaults.standard.set(true, forKey: key); DispatchQueue.global().async { handler(authorizationStatus()) } }
     if said != nil || UserDefaults.standard.bool(forKey: key) { return finish() }
     simulatorAsk(forAccessTo: "speech", purposes: ["NSSpeechRecognitionUsageDescription"], title: "“\(simulatorAppName)” Would Like to Access Speech Recognition") { UserDefaults.standard.set(!$0, forKey: refusedKey); finish() }
@@ -175,7 +175,7 @@ public actor SpeechAnalyzer {
     sound = new.map { module in kept.first { $0.0 === module }?.1 ?? Self.connect([module])[0] }
   }
   public func setContext(_ context: AnalysisContext) async throws { self.context = context }
-  public func setVolatileRangeChangedHandler(_ handler: (@Sendable (CMTimeRange, Bool, Bool) -> Void)?) {}
+  @preconcurrency public func setVolatileRangeChangedHandler(_ handler: (@Sendable (CMTimeRange, Bool, Bool) -> Void)?) {}
   /// A tick for each half second of the file
   public func analyzeSequence(from file: AVAudioFile) async throws -> CMTime? {
     let seconds = Double(file.length) / file.fileFormat.sampleRate; guard seconds > 0 else { return nil }
@@ -192,7 +192,7 @@ public actor SpeechAnalyzer {
   public func finalizeAndFinish(through: CMTime) async throws { for one in sound { one.finish() } }
   public func finish(after: CMTime) async throws { for one in sound { one.finish() } }
   public static func bestAvailableAudioFormat(compatibleWith modules: [any SpeechModule], considering: AVAudioFormat? = nil) async -> AVAudioFormat? { said == nil ? nil : AVAudioFormat(commonFormat: .pcmFormatInt16, sampleRate: 16000, channels: 1, interleaved: true) }
-  public func prepareToAnalyze(in audioFormat: AVAudioFormat? = nil, withProgressReadyHandler: (@Sendable (Progress) -> Void)? = nil) async throws {}
+  @preconcurrency public func prepareToAnalyze(in audioFormat: AVAudioFormat? = nil, withProgressReadyHandler: (@Sendable (Progress) -> Void)? = nil) async throws {}
   public func start<S: AsyncSequence & Sendable>(inputSequence: S) async throws where S.Element == AnalyzerInput {
     let sound = sound; work = Task { do { for try await _ in inputSequence { for one in sound { one.yield() } } } catch {} }
   }

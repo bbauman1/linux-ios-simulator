@@ -858,6 +858,7 @@ public struct NavigationLink<Label: View, Destination: View>: View {
 extension NavigationLink where Label == Text {
     public init(_ title: LocalizedStringKey, @ViewBuilder destination: () -> Destination) { self.init(destination: destination) { Text(title) } }
     public init(_ title: LocalizedStringKey, destination: Destination) { self.init(destination: destination) { Text(title) } }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, destination: Destination) { self.init(destination: destination) { Text(title) } }
     @_disfavoredOverload public init<S: StringProtocol>(_ title: S, @ViewBuilder destination: () -> Destination) { self.init(destination: destination) { Text(title) } }
 }
 extension NavigationLink where Destination == Never {

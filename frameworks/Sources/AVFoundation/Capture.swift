@@ -46,7 +46,7 @@ open class AVCaptureDevice: _AVObject, @unchecked Sendable {
   }
   /// Whoever starts to listen asks too, if the app hasn't. Until the answer there is silence.
   class func listens() { if authorizationStatus(for: .audio) == .notDetermined { requestAccess(for: .audio) { _ in } } }
-  open class func requestAccess(for t: AVMediaType, completionHandler h: @escaping @Sendable (Bool) -> Void) {
+  @preconcurrency open class func requestAccess(for t: AVMediaType, completionHandler h: @escaping @Sendable (Bool) -> Void) {
     if let names = names(t), authorizationStatus(for: t) == .notDetermined {
       let finish: @Sendable (Bool, Bool) -> Void = { yes, keep in
         let new: AVAuthorizationStatus = yes ? .authorized : .denied; if keep { UserDefaults.standard.set(new.rawValue, forKey: names.key) }

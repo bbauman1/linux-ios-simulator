@@ -346,10 +346,14 @@ enum AssetSymbols {
             guard let last = parts.last else { continue }
             let folders = parts.dropLast().map { identifier($0, upper: true) }
             let base = last.count > suffix.count && last.hasSuffix(suffix) ? String(last.dropLast(suffix.count)) : last
-            let path = folders + [identifier(base, upper: false)]
-            guard !path.contains("") else { continue }
-            count[path.joined(separator: "."), default: 0] += 1
-            result.append((path, asset))
+            let name = identifier(base, upper: false)
+            // Apps write a name that is all capitals both ways, "HWS" as well as "hws".
+            for name in base.count > 1 && base.allSatisfy(\.isUppercase) ? [name, base] : [name] {
+                let path = folders + [name]
+                guard !path.contains("") else { continue }
+                count[path.joined(separator: "."), default: 0] += 1
+                result.append((path, asset))
+            }
         }
         return result.filter { count[$0.path.joined(separator: ".")] == 1 }
     }

@@ -63,8 +63,8 @@ open class CMPedometer: NSObject, @unchecked Sendable {
   open class func isStepCountingAvailable() -> Bool { false }; open class func isDistanceAvailable() -> Bool { false }; open class func isFloorCountingAvailable() -> Bool { false }
   open class func isPaceAvailable() -> Bool { false }; open class func isCadenceAvailable() -> Bool { false }; open class func isPedometerEventTrackingAvailable() -> Bool { false }
   open class func authorizationStatus() -> CMAuthorizationStatus { .notDetermined }
-  open func queryPedometerData(from start: Date, to end: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
-  open func startUpdates(from start: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
+  @preconcurrency open func queryPedometerData(from start: Date, to end: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
+  @preconcurrency open func startUpdates(from start: Date, withHandler handler: @escaping @Sendable (CMPedometerData?, (any Error)?) -> Void) { DispatchQueue.global().async { handler(nil, missing()) } }
   open func stopUpdates() {}
 }
 public enum CMMotionActivityConfidence: Int, Sendable { case low, medium, high }

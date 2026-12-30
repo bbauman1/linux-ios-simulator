@@ -120,7 +120,7 @@ open class AVSampleBufferDisplayLayer: CALayer, AVQueuedSampleBufferRendering, @
   open func enqueue(_ sampleBuffer: CMSampleBuffer) { frames.add(sampleBuffer) }
   open func flush() { frames.flush(picture: false) }
   open func flushAndRemoveImage() { frames.flush(picture: true) }
-  open func requestMediaDataWhenReady(on queue: DispatchQueue, using block: @escaping @Sendable () -> Void) { frames.ask(queue, block) }
+  @preconcurrency open func requestMediaDataWhenReady(on queue: DispatchQueue, using block: @escaping @Sendable () -> Void) { frames.ask(queue, block) }
   open func stopRequestingMediaData() { frames.stopAsking() }
   open var sampleBufferRenderer: AVSampleBufferVideoRenderer { AVSampleBufferVideoRenderer(frames) }
 }
@@ -137,7 +137,7 @@ open class AVSampleBufferVideoRenderer: NSObject, AVQueuedSampleBufferRendering,
   open var hasSufficientMediaDataForReliablePlaybackStart: Bool { !frames.ready }
   open func enqueue(_ sampleBuffer: CMSampleBuffer) { frames.add(sampleBuffer) }
   open func flush() { frames.flush(picture: false) }
-  open func flush(removingDisplayedImage: Bool, completionHandler: (@Sendable () -> Void)? = nil) { frames.flush(picture: removingDisplayedImage); completionHandler?() }
-  open func requestMediaDataWhenReady(on queue: DispatchQueue, using block: @escaping @Sendable () -> Void) { frames.ask(queue, block) }
+  @preconcurrency open func flush(removingDisplayedImage: Bool, completionHandler: (@Sendable () -> Void)? = nil) { frames.flush(picture: removingDisplayedImage); completionHandler?() }
+  @preconcurrency open func requestMediaDataWhenReady(on queue: DispatchQueue, using block: @escaping @Sendable () -> Void) { frames.ask(queue, block) }
   open func stopRequestingMediaData() { frames.stopAsking() }
 }

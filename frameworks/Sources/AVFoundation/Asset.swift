@@ -202,7 +202,7 @@ open class AVAsset: NSObject, AVAsynchronousKeyValueLoading, @unchecked Sendable
   }
   open var metadata: [AVMetadataItem] { commonMetadata }
   open var creationDate: AVMetadataItem? { commonMetadata.first { $0.commonKey == .commonKeyCreationDate } }
-  open func loadValuesAsynchronously(forKeys keys: [String], completionHandler: (@Sendable () -> Void)? = nil) { DispatchQueue.global().async { _ = self.info; completionHandler?() } }
+  @preconcurrency open func loadValuesAsynchronously(forKeys keys: [String], completionHandler: (@Sendable () -> Void)? = nil) { DispatchQueue.global().async { _ = self.info; completionHandler?() } }
   open func statusOfValue(forKey key: String, error: UnsafeMutablePointer<NSError?>?) -> AVKeyValueStatus {
     guard source.isLoaded else { return .unknown }
     guard info != nil else { error?.pointee = AVError(.fileFormatNotRecognized) as NSError; return .failed }
@@ -221,7 +221,7 @@ extension _HasTracks where Self: AVAsset {
   public func loadTracks(withMediaCharacteristic c: AVMediaCharacteristic) async throws -> [AVAssetTrack] { try await _ready(); return tracks(withMediaCharacteristic: c) }
   public func loadTrack(withTrackID id: CMPersistentTrackID) async throws -> AVAssetTrack? { try await _ready(); return track(withTrackID: id) }
   public func loadTracks(withMediaType t: AVMediaType) async throws -> [AVAssetTrack] { try await _ready(); return tracks(withMediaType: t) }
-  public func loadTracks(withMediaType t: AVMediaType, completionHandler: @escaping @Sendable ([AVAssetTrack]?, (any Error)?) -> Void) {
+  @preconcurrency public func loadTracks(withMediaType t: AVMediaType, completionHandler: @escaping @Sendable ([AVAssetTrack]?, (any Error)?) -> Void) {
     DispatchQueue.global().async { self.info == nil ? completionHandler(nil, AVError(.fileFormatNotRecognized)) : completionHandler(self._tracks.filter { $0.mediaType == t }, nil) }
   }
 }
@@ -333,7 +333,7 @@ open class AVAssetImageGenerator: NSObject, @unchecked Sendable {
       }
     }
   }
-  open func generateCGImageAsynchronously(for t: CMTime, completionHandler h: @escaping @Sendable (CGImage?, CMTime, (any Error)?) -> Void) {
+  @preconcurrency open func generateCGImageAsynchronously(for t: CMTime, completionHandler h: @escaping @Sendable (CGImage?, CMTime, (any Error)?) -> Void) {
     generateCGImagesAsynchronously(forTimes: [NSValue(time: t)]) { _, i, at, _, e in h(i, at, e) }
   }
   open func generateCGImagesAsynchronously(forTimes times: [NSValue], completionHandler h: @escaping CompletionHandler) {
@@ -482,7 +482,7 @@ open class AVAssetExportSession: _AVObject, @unchecked Sendable {
       throw error
     }
   }
-  open func exportAsynchronously(completionHandler h: @escaping @Sendable () -> Void) { DispatchQueue.global().async { try? self.run(); h() } }
+  @preconcurrency open func exportAsynchronously(completionHandler h: @escaping @Sendable () -> Void) { DispatchQueue.global().async { try? self.run(); h() } }
   /// Ends without an error either way: the app looks at status.
   open func export() async { await withCheckedContinuation { c in exportAsynchronously { c.resume() } } }
   open func export(to url: URL, as type: AVFileType, isolation: isolated (any Actor)? = #isolation) async throws {

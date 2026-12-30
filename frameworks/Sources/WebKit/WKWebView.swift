@@ -566,8 +566,8 @@ import FoundationNetworking
       }
     }
   }
-  open func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) { evaluate(javaScriptString, waits: false, completionHandler) }
-  open func evaluateJavaScript(_ javaScript: String, in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
+  @preconcurrency open func evaluateJavaScript(_ javaScriptString: String, completionHandler: (@MainActor @Sendable (Any?, (any Error)?) -> Void)? = nil) { evaluate(javaScriptString, waits: false, completionHandler) }
+  @preconcurrency open func evaluateJavaScript(_ javaScript: String, in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
     evaluate(javaScript, waits: false) { v, e in completionHandler?(e.map { .failure($0) } ?? .success(v ?? NSNull())) }
   }
   @discardableResult open func evaluateJavaScript(_ javaScriptString: String) async throws -> Any? {
@@ -579,7 +579,7 @@ import FoundationNetworking
     let all = arguments.sorted { $0.key < $1.key }
     return "(async function(\(all.map(\.key).joined(separator: ", "))) {\n\(body)\n})(\(all.map { Self.json($0.value) ?? "null" }.joined(separator: ", ")))"
   }
-  open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
+  @preconcurrency open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, in contentWorld: WKContentWorld, completionHandler: (@MainActor @Sendable (Result<Any, any Error>) -> Void)? = nil) {
     evaluate(function(functionBody, arguments), waits: true) { v, e in completionHandler?(e.map { .failure($0) } ?? .success(v ?? NSNull())) }
   }
   @discardableResult open func callAsyncJavaScript(_ functionBody: String, arguments: [String: Any] = [:], in frame: WKFrameInfo? = nil, contentWorld: WKContentWorld) async throws -> Any? {
@@ -590,7 +590,7 @@ import FoundationNetworking
 
   // MARK: Pictures and finding
 
-  open func takeSnapshot(with configuration: WKSnapshotConfiguration?, completionHandler: @escaping @MainActor @Sendable (UIImage?, (any Error)?) -> Void) {
+  @preconcurrency open func takeSnapshot(with configuration: WKSnapshotConfiguration?, completionHandler: @escaping @MainActor @Sendable (UIImage?, (any Error)?) -> Void) {
     ready { [self] in
       let r = (configuration?.rect).flatMap { $0.isNull ? nil : $0 } ?? CGRect(origin: .zero, size: viewport.size), scale = (configuration?.snapshotWidth).map { $0.doubleValue / r.width } ?? 1
       let at = scroller.pageOffset
@@ -604,7 +604,7 @@ import FoundationNetworking
     let r: Result<UIImage, any Error> = await withCheckedContinuation { c in takeSnapshot(with: configuration) { i, e in nonisolated(unsafe) let r: Result<UIImage, any Error> = i.map { .success($0) } ?? .failure(e!); c.resume(returning: r) } }
     return try r.get()
   }
-  open func createPDF(configuration: WKPDFConfiguration = .init(), completionHandler: @escaping @MainActor @Sendable (Result<Data, any Error>) -> Void) {
+  @preconcurrency open func createPDF(configuration: WKPDFConfiguration = .init(), completionHandler: @escaping @MainActor @Sendable (Result<Data, any Error>) -> Void) {
     ready { [self] in
       send("Page.printToPDF", ["printBackground": true, "marginTop": 0, "marginBottom": 0, "marginLeft": 0, "marginRight": 0, "paperWidth": viewport.width / 96, "paperHeight": max(pageSize.height, viewport.height) / 96]) { r, error in
         completionHandler((r["data"] as? String).flatMap { Data(base64Encoded: $0) }.map { .success($0) } ?? .failure(WKError(.unknown, error ?? "No PDF")))
@@ -612,18 +612,18 @@ import FoundationNetworking
     }
   }
   open func pdf(configuration: WKPDFConfiguration = .init()) async throws -> Data { try await withCheckedContinuation { c in createPDF(configuration: configuration) { c.resume(returning: $0) } }.get() }
-  open func find(_ string: String, configuration: WKFindConfiguration = .init(), completionHandler: @escaping @MainActor @Sendable (WKFindResult) -> Void) {
+  @preconcurrency open func find(_ string: String, configuration: WKFindConfiguration = .init(), completionHandler: @escaping @MainActor @Sendable (WKFindResult) -> Void) {
     evaluate("window.find(\(Self.json(string) ?? "''"), \(configuration.caseSensitive), \(configuration.backwards), \(configuration.wraps))", waits: false) { v, _ in completionHandler(WKFindResult(v as? Bool ?? false)) }
   }
-  open func closeAllMediaPresentations(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { completionHandler?() }
+  @preconcurrency open func closeAllMediaPresentations(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { completionHandler?() }
   /// Pauses what plays now, or lets it go on. A page can still start something new while suspended.
-  open func setAllMediaPlaybackSuspended(_ suspended: Bool, completionHandler: (@MainActor @Sendable () -> Void)? = nil) {
+  @preconcurrency open func setAllMediaPlaybackSuspended(_ suspended: Bool, completionHandler: (@MainActor @Sendable () -> Void)? = nil) {
     evaluate(suspended ? "document.querySelectorAll('video,audio').forEach(e => { if (!e.paused) { e.pause(); e.simSuspended = true } })"
       : "document.querySelectorAll('video,audio').forEach(e => { if (e.simSuspended) { e.simSuspended = false; e.play() } })", waits: false) { _, _ in completionHandler?() }
   }
   /// Parts of the page under the app's own bars. Kept for the app to read: the page isn't told.
   open var obscuredContentInsets: UIEdgeInsets { get { obscured } set { obscured = newValue } }
-  open func pauseAllMediaPlayback(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { evaluate("document.querySelectorAll('video,audio').forEach(e => e.pause())", waits: false) { _, _ in completionHandler?() } }
+  @preconcurrency open func pauseAllMediaPlayback(completionHandler: (@MainActor @Sendable () -> Void)? = nil) { evaluate("document.querySelectorAll('video,audio').forEach(e => e.pause())", waits: false) { _, _ in completionHandler?() } }
 
   // MARK: Touches and typing
 

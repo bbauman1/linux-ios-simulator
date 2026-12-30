@@ -63,7 +63,7 @@ public final class ASAuthorizationAppleIDProvider: NSObject, ASAuthorizationProv
   public static let credentialRevokedNotification = NSNotification.Name("ASAuthorizationAppleIDCredentialRevokedNotification")
   public func createRequest() -> ASAuthorizationAppleIDRequest { ASAuthorizationAppleIDRequest(provider: self) }
   public func credentialState(forUserID userID: String) async throws -> CredentialState { userID == simulatedUser ? .authorized : .notFound }
-  public func getCredentialState(forUserID userID: String, completion: @escaping @Sendable (CredentialState, (any Error)?) -> Void) { DispatchQueue.global().async { completion(userID == simulatedUser ? .authorized : .notFound, nil) } }
+  @preconcurrency public func getCredentialState(forUserID userID: String, completion: @escaping @Sendable (CredentialState, (any Error)?) -> Void) { DispatchQueue.global().async { completion(userID == simulatedUser ? .authorized : .notFound, nil) } }
 }
 
 // MARK: Passwords, of which there are none

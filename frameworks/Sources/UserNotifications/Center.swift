@@ -77,7 +77,7 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
   }
   private var fixed: String? { ProcessInfo.processInfo.environment["SIM_NOTIFICATIONS"] }
   private var denied: Bool { fixed.map { $0 == "deny" } ?? UserDefaults.standard.bool(forKey: Self.refusedKey) }
-  open func requestAuthorization(options: UNAuthorizationOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) {
+  @preconcurrency open func requestAuthorization(options: UNAuthorizationOptions = [], completionHandler: @escaping @Sendable (Bool, (any Error)?) -> Void) {
     let finish: @Sendable () -> Void = {
       if !self.denied || self.fixed != nil { UserDefaults.standard.set(Int(options.rawValue), forKey: Self.key) }
       self.queue.async { completionHandler(!self.denied, self.fixed == "deny" ? UNError(.notificationsNotAllowed) : nil) }
@@ -95,15 +95,15 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
   open func requestAuthorization(options: UNAuthorizationOptions = []) async throws -> Bool {
     try await withCheckedThrowingContinuation { continuation in requestAuthorization(options: options) { granted, error in if let error { continuation.resume(throwing: error) } else { continuation.resume(returning: granted) } } }
   }
-  open func getNotificationSettings(completionHandler: @escaping @Sendable (UNNotificationSettings) -> Void) { queue.async { completionHandler(self.settings) } }
+  @preconcurrency open func getNotificationSettings(completionHandler: @escaping @Sendable (UNNotificationSettings) -> Void) { queue.async { completionHandler(self.settings) } }
   open func notificationSettings() async -> UNNotificationSettings { settings }
 
   open func setNotificationCategories(_ categories: Set<UNNotificationCategory>) { lock.withLock { self.categories = categories } }
-  open func getNotificationCategories(completionHandler: @escaping @Sendable (Set<UNNotificationCategory>) -> Void) { queue.async { completionHandler(self.lock.withLock { self.categories }) } }
+  @preconcurrency open func getNotificationCategories(completionHandler: @escaping @Sendable (Set<UNNotificationCategory>) -> Void) { queue.async { completionHandler(self.lock.withLock { self.categories }) } }
   open func notificationCategories() async -> Set<UNNotificationCategory> { lock.withLock { categories } }
 
   // MARK: Scheduling
-  open func add(_ request: UNNotificationRequest, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
+  @preconcurrency open func add(_ request: UNNotificationRequest, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
     let status = settings.authorizationStatus
     var problem: UNError?
     if status == .denied || status == .notDetermined { problem = UNError(.notificationsNotAllowed) }
@@ -185,17 +185,17 @@ open class UNUserNotificationCenter: NSObject, @unchecked Sendable {
   }
 
   // MARK: Lists
-  open func getPendingNotificationRequests(completionHandler: @escaping @Sendable ([UNNotificationRequest]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.pending.map(\.request) }) } }
+  @preconcurrency open func getPendingNotificationRequests(completionHandler: @escaping @Sendable ([UNNotificationRequest]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.pending.map(\.request) }) } }
   open func pendingNotificationRequests() async -> [UNNotificationRequest] { lock.withLock { pending.map(\.request) } }
   open func removePendingNotificationRequests(withIdentifiers identifiers: [String]) {
     lock.withLock { pending.removeAll { item in let gone = identifiers.contains(item.request.identifier); if gone { item.timer.cancel() }; return gone } }
   }
   open func removeAllPendingNotificationRequests() { lock.withLock { pending.forEach { $0.timer.cancel() }; pending = [] } }
-  open func getDeliveredNotifications(completionHandler: @escaping @Sendable ([UNNotification]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.delivered }) } }
+  @preconcurrency open func getDeliveredNotifications(completionHandler: @escaping @Sendable ([UNNotification]) -> Void) { queue.async { completionHandler(self.lock.withLock { self.delivered }) } }
   open func deliveredNotifications() async -> [UNNotification] { lock.withLock { delivered } }
   open func removeDeliveredNotifications(withIdentifiers identifiers: [String]) { lock.withLock { delivered.removeAll { identifiers.contains($0.request.identifier) } } }
   open func removeAllDeliveredNotifications() { lock.withLock { delivered = [] } }
-  open func setBadgeCount(_ count: Int, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
+  @preconcurrency open func setBadgeCount(_ count: Int, withCompletionHandler completionHandler: (@Sendable ((any Error)?) -> Void)? = nil) {
     UserDefaults.standard.set(count, forKey: "simulator.badge"); queue.async { completionHandler?(count < 0 ? UNError(.badgeInputInvalid) : nil) }
   }
   open func setBadgeCount(_ count: Int) async throws { if count < 0 { throw UNError(.badgeInputInvalid) }; UserDefaults.standard.set(count, forKey: "simulator.badge") }

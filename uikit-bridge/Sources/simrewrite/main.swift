@@ -626,6 +626,11 @@ final class Rewriter: SyntaxVisitor {
         if n.declName.baseName.text == "tracking", n.base?.trimmedDescription == "RunLoop.Mode" || n.parent?.as(LabeledExprSyntax.self)?.label?.text == "in" { usesUIKitNames = true }
         guard let base = n.base else { return .visitChildren }
         let name = n.declName.baseName.text, text = base.trimmedDescription
+        // Kept in a variable first: `let window = UIApplication.shared.delegate?.window`, then `window??.safeAreaInsets`
+        if name == "window", text.hasSuffix("shared.delegate?") || text.hasSuffix("shared.delegate!"), let value = n.parent?.as(InitializerClauseSyntax.self),
+           value.parent?.as(PatternBindingSyntax.self).map({ $0.typeAnnotation == nil }) ?? (value.parent?.is(OptionalBindingConditionSyntax.self) == true) {
+            let at = range(ExprSyntax(value.value)); edits.append((at.lowerBound..<at.lowerBound, "Optional.some(")); edits.append((at.upperBound..<at.upperBound, ")"))
+        }
         if text == "super", let s = supers.last, s.1 == name { edits.append((range(n.declName.baseName), s.2)) }
         if ["value", "setValue"].contains(name), let c = n.parent?.as(FunctionCallExprSyntax.self), c.arguments.contains(where: { $0.label?.text == "forKey" || $0.label?.text == "forKeyPath" }) {
             let object = text.hasSuffix("?") ? String(text.dropLast()) : text
