@@ -146,7 +146,7 @@ static void draw_list(void) {
     cairo_clip(cr);
     ax_open("scrollView", "Items", "item-list", "", origin, y0, W, H - y0);
     for (int i = 0; i < item_count; i++) {
-        double y = y0 + i * ROW - scroll_y;
+        double y = y0 + i * ROW - round(scroll_y * scale_) / scale_; /* whole pixels, like iOS */
         if (y + ROW <= y0 || y >= H) continue;
         char id[32];
         snprintf(id, sizeof id, "item-%d", i);

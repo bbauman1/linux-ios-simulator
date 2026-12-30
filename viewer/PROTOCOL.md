@@ -24,8 +24,15 @@ Positions are screen points from the top left. Frame rectangles are pixels.
 | `type` | Fields |
 | --- | --- |
 | `hello` | `protocol` (1), `name`, `bundleId`. Must come first. |
-| `frame` | `width`, `height` of the whole screen in pixels, `rect` [x, y, w, h] that changed. The payload is that rectangle as tightly packed, opaque RGBA8. The first frame, and the first after a size change, covers the whole screen. |
+| `frame` | `width`, `height` of the whole screen in pixels, and what changed since the last frame: `shift`, `moved` and `rects` (see below). `rect` [x, y, w, h] is around all of it. The payload is the pixels of `rects`, one after the other, as tightly packed, opaque RGBA8. The first frame, and the first after a size change, covers the whole screen. |
 | `reply` | `id` of the request. `error` (a string) if it failed. `tree` for a tree request. |
+
+Scrolling moves most of the screen without changing it, so a frame says so instead
+of sending those pixels again. First, every rectangle in `moved` takes the pixels
+that were `shift` rows below it (above it, if `shift` is negative) in the last
+frame. Then the new pixels go into `rects`. Without `rects`, the payload is all of
+`rect`, which is enough for a simple app. The C library works all of this out by
+itself, on its own thread. Replies sent after a frame arrive after it.
 
 ## Server to app
 

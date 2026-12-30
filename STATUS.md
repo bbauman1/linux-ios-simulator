@@ -32,8 +32,8 @@ simulator in light mode.
 | `12-text-uikit` | does not build | type 'UITextContentType?' has no member 'oneTimeCode' |
 | `13-grids-swiftui` | works | 0.5% of pixels differ in the middle one of 8 shots, 38.2% in the worst (sections-pinned-header-light) |
 | `13-grids-uikit` | works | 0.4% of pixels differ in the middle one of 8 shots, 7.3% in the worst (sections-pinned-header-light) |
-| `14-glass-swiftui` | stops | Scenario 4, {"type":"1"}: The app refused "text": no text field has focus |
-| `14-glass-uikit` | runs | No Apple screenshots to compare with |
+| `14-glass-swiftui` | stops | Scenario 7, {"type":"1"}: The app refused "text": no text field has focus |
+| `14-glass-uikit` | works | 1.2% of pixels differ in the middle one of 17 shots, 97.9% in the worst (bars-minimized-light) |
 <!-- end of results -->
 
 ## What is missing
