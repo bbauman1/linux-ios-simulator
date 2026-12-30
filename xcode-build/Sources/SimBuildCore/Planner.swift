@@ -595,6 +595,10 @@ public final class Planner {
             if target.package == nil { arguments += ["-F", layout.products] }
             if simulated, !toolchain.implicitImports.isEmpty, usesFoundation(sources) {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
+                // Apple's XCTest brings UIKit along.
+                if target.kind.isTest, simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }) {
+                    arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
+                }
             }
             if simulated, !toolchain.nativePlatformConditions || rewrites {
                 let overlay = folder.appending(path: "platform-overlay.yaml")
