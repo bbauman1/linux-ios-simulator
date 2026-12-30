@@ -637,6 +637,30 @@ static void layers() {
     sr_layer_set_mask(a, nullptr);
     sr_release(mask);
 
+    // A portal draws another layer again, also when that one is faded out: at its corner, or where the source is.
+    SrLayer *source = box(sr_rect(60, 60, 20, 20), blue, root), *portal = box(sr_rect(60, 10, 30, 30), none, root);
+    sr_layer_set_number(source, SR_OPACITY, 0);
+    sr_layer_set_portal(portal, source, 0);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 15), 0, 0, 255)); CHECK(is(p.at(85, 35), 255, 255, 255)); CHECK(is(p.at(70, 70), 255, 255, 255));
+    sr_layer_set_portal(portal, source, SR_PORTAL_MATCHES_POSITION);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 15), 255, 255, 255)); CHECK(is(p.at(70, 70), 0, 0, 255));
+    sr_layer_set_portal(portal, source, SR_PORTAL_MATCHES_OPACITY);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 15), 255, 255, 255));
+    sr_layer_set_number(source, SR_OPACITY, 1);
+    sr_layer_set_portal(portal, source, SR_PORTAL_HIDES_SOURCE);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 15), 0, 0, 255)); CHECK(is(p.at(70, 70), 255, 255, 255));
+    sr_layer_set_portal(source, portal, 0);  // each in the other: ends by itself
+    render(root, 100, 100, 1);
+    sr_layer_set_portal(source, nullptr, 0);
+    sr_layer_remove_from_parent(source);  // frees it
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 15), 255, 255, 255));
+    sr_layer_remove_from_parent(portal);
+
     // Border inside the bounds, above the sublayers.
     sr_layer_set_number(a, SR_BORDER_WIDTH, 2);
     p = render(root, 100, 100, 1);
