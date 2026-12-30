@@ -61,3 +61,12 @@ private final class RunningTask: @unchecked Sendable {
     t?.cancel()
   }
 }
+
+extension URLSessionTaskMetrics {
+  /// From the start of the first transaction to the end of the last
+  public var taskInterval: DateInterval {
+    let starts = transactionMetrics.compactMap(\.fetchStartDate), ends = transactionMetrics.compactMap(\.responseEndDate)
+    let start = starts.min() ?? Date()
+    return DateInterval(start: start, end: max(start, ends.max() ?? start))
+  }
+}

@@ -1,0 +1,209 @@
+// What Apple's Foundation declares and GNUstep's headers don't, for Objective-C code and for Swift that imports such code.
+// Written from Apple's public documentation. AppleNames.m has the implementations.
+#pragma once
+#include <strings.h>  // bzero
+#import <Foundation/NSArray.h>
+#import <Foundation/NSData.h>
+#import <Foundation/NSDate.h>
+#import <Foundation/NSError.h>
+#import <Foundation/NSKeyedArchiver.h>
+#import <Foundation/NSStream.h>
+#import <Foundation/NSURL.h>
+#import <Foundation/NSURLCredential.h>
+#import <Foundation/NSURLProtectionSpace.h>
+#import <Foundation/NSURLRequest.h>
+#import <Foundation/NSURLResponse.h>
+#import <Foundation/NSURLSession.h>
+#import <Foundation/NSBundle.h>
+#import <Foundation/NSProcessInfo.h>
+#import <Foundation/NSTimer.h>
+
+#ifndef FOUNDATION_EXTERN
+#define FOUNDATION_EXTERN FOUNDATION_EXPORT
+#endif
+#ifndef __PRAGMA_PUSH_NO_EXTRA_ARG_WARNINGS
+#define __PRAGMA_PUSH_NO_EXTRA_ARG_WARNINGS _Pragma("clang diagnostic push") _Pragma("clang diagnostic ignored \"-Wformat-extra-args\"")
+#define __PRAGMA_POP_NO_EXTRA_ARG_WARNINGS _Pragma("clang diagnostic pop")
+#endif
+
+#pragma clang assume_nonnull begin
+typedef NSString *NSErrorUserInfoKey;
+typedef NSString *NSURLResourceKey;
+
+#if defined(__swift__) && !defined(SIM_C_CORE_FOUNDATION)
+#define SIM_SWIFT_CORE_FOUNDATION 1
+// Headers of an app's Objective-C packages mention Core Foundation's types. Swift sees the Foundation classes that they are.
+typedef NSString *CFStringRef;
+typedef NSMutableString *CFMutableStringRef;
+typedef NSData *CFDataRef;
+typedef NSArray *CFArrayRef;
+typedef NSDictionary *CFDictionaryRef;
+typedef NSURL *CFURLRef;
+typedef NSError *CFErrorRef;
+typedef NSNumber *CFNumberRef, *CFBooleanRef;
+typedef NSDate *CFDateRef;
+typedef id CFTypeRef;
+typedef long CFIndex;
+typedef double CFTimeInterval, CFAbsoluteTime;
+typedef unsigned long CFTypeID, CFOptionFlags;
+typedef unsigned int CFStringEncoding;
+#ifndef CF_RETURNS_RETAINED
+#define CF_RETURNS_RETAINED __attribute__((cf_returns_retained))
+#define CF_RETURNS_NOT_RETAINED __attribute__((cf_returns_not_retained))
+#endif
+@class CIImage, CIFilter, CIColor, CIContext;
+#endif
+@interface NSArray (AppleNames)
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
+@end
+@interface NSDictionary (AppleNames)
+- (BOOL)writeToURL:(NSURL *)url error:(NSError **)error;
+@end
+@interface NSOutputStream (AppleNames)
+- (nullable instancetype)initWithURL:(NSURL *)url append:(BOOL)shouldAppend;
+@end
+@interface NSURLSessionDownloadTask (AppleNames)
+/// There is never anything to resume from.
+- (void)cancelByProducingResumeData:(void (^)(NSData *_Nullable resumeData))completionHandler __attribute__((swift_name("cancel(byProducingResumeData:)")));
+@end
+
+/// The times of one request. Nothing measures them yet: a task's metrics are empty.
+__attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
+@interface NSURLSessionTaskTransactionMetrics : NSObject
+@property(copy, readonly) NSURLRequest *request;
+@property(copy, readonly, nullable) NSURLResponse *response;
+@property(copy, readonly, nullable) NSDate *fetchStartDate, *domainLookupStartDate, *domainLookupEndDate, *connectStartDate, *secureConnectionStartDate,
+    *secureConnectionEndDate, *connectEndDate, *requestStartDate, *requestEndDate, *responseStartDate, *responseEndDate;
+@property(copy, readonly, nullable) NSString *networkProtocolName;
+@property(readonly, getter=isProxyConnection) BOOL proxyConnection;
+@property(readonly, getter=isReusedConnection) BOOL reusedConnection;
+@property(readonly, getter=isCellular) BOOL cellular;
+@property(readonly, getter=isExpensive) BOOL expensive;
+@property(readonly, getter=isConstrained) BOOL constrained;
+@end
+__attribute__((swift_name("URLSessionTaskMetrics"))) GS_EXPORT_CLASS
+@interface NSURLSessionTaskMetrics : NSObject
+@property(copy, readonly) NSArray<NSURLSessionTaskTransactionMetrics *> *transactionMetrics;
+@property(readonly) NSUInteger redirectCount;
+@end
+
+#ifndef __swift__  // Swift's Foundation has its own form of these.
+typedef NSUInteger NSDataWritingOptions;  // NSData.h has NSDataWritingAtomic
+enum { NSDataWritingWithoutOverwriting = 2, NSDataWritingFileProtectionNone = 0x10000000, NSDataWritingFileProtectionComplete = 0x20000000,
+  NSDataWritingFileProtectionCompleteUnlessOpen = 0x30000000, NSDataWritingFileProtectionCompleteUntilFirstUserAuthentication = 0x40000000,
+  NSDataWritingFileProtectionMask = 0xf0000000 };
+@interface NSKeyedUnarchiver (AppleNames)
+- (nullable instancetype)initForReadingFromData:(NSData *)data error:(NSError *_Nullable *_Nullable)error;
+@end
+@interface NSCoder (AppleNames)
+/// An archive that can't be read gives nil and an error, not an exception.
+- (nullable id)decodeTopLevelObjectForKey:(NSString *)key error:(NSError *_Nullable *_Nullable)error;
+@end
+FOUNDATION_EXPORT NSString *const NSKeyedArchiveRootObjectKey;
+typedef struct { NSInteger majorVersion, minorVersion, patchVersion; } NSOperatingSystemVersion;
+@interface NSProcessInfo (AppleNames)
+/// The iOS version that UIKit shows apps, or 18.0 without UIKit.
+@property(readonly) NSOperatingSystemVersion operatingSystemVersion;
+- (BOOL)isOperatingSystemAtLeastVersion:(NSOperatingSystemVersion)version;
+@property(readonly, getter=isiOSAppOnMac) BOOL iOSAppOnMac;
+@property(readonly, getter=isMacCatalystApp) BOOL macCatalystApp;
+@property(readonly, getter=isLowPowerModeEnabled) BOOL lowPowerModeEnabled;
+@end
+@interface NSBundle (AppleNames)
+/// Where the App Store would put a receipt. There is never one.
+@property(readonly, copy, nullable) NSURL *appStoreReceiptURL;
+@end
+@interface NSTimer (AppleNames)
+/// Kept, and otherwise ignored: timers fire on time.
+@property NSTimeInterval tolerance;
+@end
+@interface NSURLRequest (AppleNames)
+@property(readonly) BOOL allowsCellularAccess, allowsExpensiveNetworkAccess, allowsConstrainedNetworkAccess;
+@end
+FOUNDATION_EXPORT NSString *const NSURLSessionDownloadTaskResumeData;
+typedef enum __attribute__((enum_extensibility(open))) tls_protocol_version_t : uint16_t {
+  tls_protocol_version_TLSv10 = 0x0301, tls_protocol_version_TLSv11 = 0x0302, tls_protocol_version_TLSv12 = 0x0303, tls_protocol_version_TLSv13 = 0x0304
+} tls_protocol_version_t;
+@interface NSURLSessionConfiguration (AppleNames)
+/// Kept, and otherwise ignored: the system's library asks for TLS 1.2 or later.
+@property tls_protocol_version_t TLSMinimumSupportedProtocolVersion, TLSMaximumSupportedProtocolVersion;
+@end
+@interface NSMutableURLRequest (AppleNames)
+/// Kept for source compatibility: every request has a connection of its own turn.
+@property BOOL HTTPShouldUsePipelining;
+/// Kept, and otherwise ignored: the simulated device is on Wi-Fi.
+@property BOOL allowsCellularAccess, allowsExpensiveNetworkAccess, allowsConstrainedNetworkAccess;
+@end
+/// Certificates are checked by the system's library before an app is asked, so there is never one to look at.
+typedef struct __attribute__((objc_bridge(id))) __SecTrust *SecTrustRef;
+@interface NSURLProtectionSpace (AppleNames)
+@property(readonly, nullable) SecTrustRef serverTrust;
+@end
+@interface NSURLCredential (AppleNames)
++ (NSURLCredential *)credentialForTrust:(nullable SecTrustRef)trust;
+@end
+#else
+// Swift's Data.ReadingOptions and WritingOptions are types of the Swift module, which a header can't name.
+typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
+#endif
+#pragma clang assume_nonnull end
+
+// Older code spells _Nonnull this way. glibc has a macro of the same name with an argument, so its headers that use it go first.
+#include <dirent.h>
+#include <fcntl.h>
+#include <glob.h>
+#include <grp.h>
+#include <ifaddrs.h>
+#include <locale.h>
+#include <math.h>
+#include <netdb.h>
+#include <poll.h>
+#include <pthread.h>
+#include <pwd.h>
+#include <sched.h>
+#include <semaphore.h>
+#include <signal.h>
+#include <spawn.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <sys/socket.h>
+#include <sys/stat.h>
+#include <sys/statvfs.h>
+#include <sys/time.h>
+#include <sys/uio.h>
+#include <sys/wait.h>
+#include <sys/xattr.h>
+#include <syslog.h>
+#include <termios.h>
+#include <time.h>
+#include <unistd.h>
+#include <utime.h>
+#include <wchar.h>
+#include <dlfcn.h>
+#include <ftw.h>
+#include <nl_types.h>
+#include <aio.h>
+#include <mqueue.h>
+#include <execinfo.h>
+#include <sys/timex.h>
+#include <sys/statfs.h>
+#include <sys/signalfd.h>
+#include <sys/epoll.h>
+#include <sys/resource.h>
+#import <Foundation/SIMAppleMacros.h>  // after glibc, which has fields named __used
+// For Swift, get-objc-compiler.sh gives glibc's macro on the command line, so that no module but this one exports it.
+#undef __nonnull
+#define __nonnull _Nonnull
+#define __nullable _Nullable
+#define __null_unspecified _Null_unspecified
+
+#if !defined(__swift__) && defined(__x86_64__)
+#include <objc/runtime.h>
+// forwarding.S. A method with this implementation always goes to -forwardInvocation:.
+FOUNDATION_EXPORT id _objc_msgForward(id receiver, SEL selector, ...);
+FOUNDATION_EXPORT void _objc_msgForward_stret(id receiver, SEL selector, ...);
+FOUNDATION_EXPORT id objc_msgSendSuper(struct objc_super *super, SEL selector, ...);
+FOUNDATION_EXPORT void objc_msgSendSuper_stret(struct objc_super *super, SEL selector, ...);
+#endif

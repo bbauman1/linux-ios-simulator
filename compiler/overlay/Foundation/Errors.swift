@@ -31,6 +31,9 @@ extension Error {
 }
 
 extension NSError: @retroactive @unchecked Sendable {}
+extension NSRegularExpression: @retroactive @unchecked Sendable {}
+extension DateFormatter: @retroactive @unchecked Sendable {}
+extension NumberFormatter: @retroactive @unchecked Sendable {}
 extension NSError: @retroactive Error {
   public var _domain: String { domain }
   public var _code: Int { Int(code) }
@@ -58,3 +61,6 @@ public func _getErrorDefaultUserInfo<T: Error>(_ error: T) -> AnyObject? {
   if let e = error as? any RecoverableError { info[NSLocalizedRecoveryOptionsErrorKey] = info[NSLocalizedRecoveryOptionsErrorKey] ?? e.recoveryOptions }
   return info as NSDictionary
 }
+
+/// `catch CocoaError.fileNoSuchFile`
+extension CocoaError.Code { public static func ~= (code: Self, error: any Error) -> Bool { (error as? CocoaError)?.code == code } }
