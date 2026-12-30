@@ -1170,7 +1170,7 @@ struct AlertBody<Message: View, Actions: View>: View {
             ChildrenReader(actions.environment(\.isInAlert, true).environment(\.prominentTint, tintColor).fontWeight(.medium).tint(Color.primary)) { children in
                 let fields = children.filter(\.traits.isTextInput), children = children.filter { !$0.traits.isTextInput }
                 let cancel = children.filter { $0.traits.buttonRole == .cancel }, others = children.filter { $0.traits.buttonRole != .cancel }
-                let choice = { (child: AnyView, role: ButtonRole?) in child.glassBlend(isEnabled: role == .destructive && !(isDialog && scheme == .light)).frame(maxWidth: .infinity, minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()) }
+                let choice = { (child: AnyView, role: ButtonRole?) in child.glassBlend(isEnabled: role == .destructive).frame(maxWidth: .infinity, minHeight: 48).background(Color.primary.opacity(0.12), in: Capsule()) }
                 if !fields.isEmpty { VStack(spacing: 8) { ForEach(fields) { $0 } }.fontWeight(.regular).padding(EdgeInsets(top: -5, leading: 15, bottom: -1, trailing: 15)) }
                 Group {
                     if isDialog {
