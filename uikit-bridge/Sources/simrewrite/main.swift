@@ -435,7 +435,7 @@ final class Rewriter: SyntaxVisitor {
         if case .identifier("Selector") = t.tokenKind, !declared.contains("Selector"), t.parent?.is(IdentifierTypeSyntax.self) == true || t.parent?.is(DeclReferenceExprSyntax.self) == true { usesSelector = true }
         if case .identifier("NSSelectorFromString") = t.tokenKind { usesSelector = true }
         if case .identifier(let s) = t.tokenKind, !usesUIKitNames, !declared.contains(s) {
-            usesUIKitNames = uikitNames.contains(s) || ["UI", "CA"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
+            usesUIKitNames = uikitNames.contains(s) || ["UI", "CA", "CI"].contains(s.prefix(2)) && s.count > 3 && s.dropFirst(2).first!.isUppercase && s.dropFirst(3).first!.isLowercase
         }
         return .visitChildren
     }
@@ -603,7 +603,22 @@ for (f, bytes, tree, types) in parsed {
     }
     out += bytes[at...]
     let name = copyName(f)
-    let text = String(decoding: out, as: UTF8.self)
+    var text = String(decoding: out, as: UTF8.self)
+    // Foundation for Linux refuses this in async functions, where iOS allows it. The file's own version goes first.
+    if text.contains("Timer.scheduledTimer("), text.contains("withTimeInterval:"), !declared.contains("Timer") {
+        text += """
+
+        \(r.imports.contains("Foundation") ? "" : r.access + "import Foundation")
+        fileprivate extension Foundation.Timer {
+            @discardableResult static func scheduledTimer(withTimeInterval interval: Foundation.TimeInterval, repeats: Bool, block: @escaping @Sendable (Foundation.Timer) -> Void) -> Foundation.Timer {
+                let t = Foundation.Timer(timeInterval: interval, repeats: repeats, block: block)
+                Foundation.RunLoop.current.add(t, forMode: .default)
+                return t
+            }
+        }
+
+        """
+    }
     let importsIt = wantsUIKit && !r.imports.contains("UIKit") ? "\n\(r.access)import UIKit\n" : ""
     var more = usesUIKit ? table(types, all, file: name) { isFramework($0) } : ""
     if !more.isEmpty, !importsIt.isEmpty { more = more.replacingOccurrences(of: "\nimport UIKit\n", with: importsIt) }

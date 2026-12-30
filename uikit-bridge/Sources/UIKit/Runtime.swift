@@ -1,6 +1,7 @@
 @_exported import Foundation
 @_exported import CoreGraphics
 @_exported import CoreImage
+@_exported import UniformTypeIdentifiers
 @_exported import FoundationAdditions  // part of Foundation on iOS
 import SimObjC
 // How a Swift object and its Objective-C half belong together. README.md explains the design.
