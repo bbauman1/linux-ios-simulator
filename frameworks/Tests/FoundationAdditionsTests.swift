@@ -207,7 +207,12 @@ same(session.multipathServiceType, .handover, "several paths"); same((session.co
 final class Tally: @unchecked Sendable { var count = 0, spin = OS_SPINLOCK_INIT, spun = 0 }
 let tally = Tally(); DispatchQueue.concurrentPerform(iterations: 8) { _ in for _ in 0..<2000 { objc_sync_enter(tally); objc_sync_enter(tally); tally.count += 1; objc_sync_exit(tally); objc_sync_exit(tally); OSSpinLockLock(&tally.spin); tally.spun += 1; OSSpinLockUnlock(&tally.spin) } }
 same(HTTPURLResponse().statusCode, 200, "an empty answer"); check(URLResponse().mimeType == nil, "an empty response"); same(tally.count, 16000, "synchronized"); same(tally.spun, 16000, "spinning"); same(objc_sync_exit(tally), -1, "not held")
-final class Named: NSObject { let title = "T" }; same(Named().value(forKey: "title") as? String, "T", "by name"); check(Named().value(forKey: "nothing") == nil, "no such name")
+#if SIM_OBJC_RUNTIME // Apple's rules: only properties that Objective-C knows, and an exception for others
+@objcMembers final class Named: NSObject { let title = "T" }
+#else
+final class Named: NSObject { let title = "T" }; check(Named().value(forKey: "nothing") == nil, "no such name")
+#endif
+same(Named().value(forKey: "title") as? String, "T", "by name")
     // NSData to Data: as a whole, and nobody keeps it
     do {
       let bytes = (0..<3_000_000).map { UInt8(truncatingIfNeeded: $0) }, big = NSData(bytes: bytes, length: bytes.count), start = Date(), whole = [big as Data, Data(referencing: big), (big as Any) as? Data ?? Data()], took = Date().timeIntervalSince(start)

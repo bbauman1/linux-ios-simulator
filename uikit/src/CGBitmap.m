@@ -117,7 +117,9 @@ void CGDataProviderRelease(CGDataProviderRef p) { Release(p); }
 #pragma mark Pixel formats
 
 // Where the colours are in memory. `straight`: alpha is not multiplied in yet, which only images may have.
-static bool Format(size_t bitsPerComponent, size_t bitsPerPixel, CGColorSpaceRef s, uint32_t info, SrPixelFormat *format, bool *straight) {
+/// `alphaLeads`: the colors are as in `format`, but the alpha is in front of them. The renderer can't draw on such pixels.
+static bool Format(size_t bitsPerComponent, size_t bitsPerPixel, CGColorSpaceRef s, uint32_t info, SrPixelFormat *format, bool *straight, bool *alphaLeads) {
+  *alphaLeads = false;
   uint32_t alpha = info & kCGBitmapAlphaInfoMask, order = info & kCGBitmapByteOrderMask;
   *straight = alpha == kCGImageAlphaLast || alpha == kCGImageAlphaFirst;
   if (bitsPerComponent != 8 || (info & kCGBitmapFloatInfoMask)) return false;
@@ -127,10 +129,10 @@ static bool Format(size_t bitsPerComponent, size_t bitsPerPixel, CGColorSpaceRef
   bool little = order == kCGBitmapByteOrder32Little;
   if (!little && order != kCGBitmapByteOrderDefault && order != kCGBitmapByteOrder32Big) return false;
   switch (alpha) {
-    case kCGImageAlphaPremultipliedLast: case kCGImageAlphaLast: *format = SR_PIXELS_RGBA; return !little;
-    case kCGImageAlphaNoneSkipLast: *format = SR_PIXELS_RGBX; return !little;
-    case kCGImageAlphaPremultipliedFirst: case kCGImageAlphaFirst: *format = SR_PIXELS_BGRA; return little;
-    case kCGImageAlphaNoneSkipFirst: *format = SR_PIXELS_BGRX; return little;
+    case kCGImageAlphaPremultipliedLast: case kCGImageAlphaLast: *format = little ? SR_PIXELS_BGRA : SR_PIXELS_RGBA; *alphaLeads = little; return true;
+    case kCGImageAlphaNoneSkipLast: *format = little ? SR_PIXELS_BGRX : SR_PIXELS_RGBX; *alphaLeads = little; return true;
+    case kCGImageAlphaPremultipliedFirst: case kCGImageAlphaFirst: *format = little ? SR_PIXELS_BGRA : SR_PIXELS_RGBA; *alphaLeads = !little; return true;
+    case kCGImageAlphaNoneSkipFirst: *format = little ? SR_PIXELS_BGRX : SR_PIXELS_RGBX; *alphaLeads = !little; return true;
     default: return false;
   }
 }
@@ -140,13 +142,17 @@ static bool Format(size_t bitsPerComponent, size_t bitsPerPixel, CGColorSpaceRef
 static CGImageRef Image(SrImage *i) { return i ? REF(CGImageRef, [[SIMCGImage alloc] initTaking:i]) : NULL; }
 CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGColorSpaceRef s, CGBitmapInfo info, CGDataProviderRef provider,
                          const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) {
-  SrPixelFormat f; bool straight;
-  if (!provider || !w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight)) return NULL;
+  SrPixelFormat f; bool straight, alphaLeads;
+  if (!provider || !w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight, &alphaLeads)) return NULL;
   SIMCGDataProvider *p = Retain(provider);
   if (stride < w * bpp / 8 || p->_size < stride * (h - 1) + w * bpp / 8) return NULL;
-  uint8_t *rgba = malloc(w * h * 4);
+  uint8_t *rgba = malloc(w * h * 4), *turned = alphaLeads ? malloc(w * 4) : NULL;
   for (size_t y = 0; y < h; y++) {
     const uint8_t *in = (const uint8_t *)p->_bytes + y * stride;
+    if (turned) {
+      for (size_t x = 0; x < w * 4; x += 4) { turned[x] = in[x + 1]; turned[x + 1] = in[x + 2]; turned[x + 2] = in[x + 3]; turned[x + 3] = in[x]; }
+      in = turned;
+    }
     uint8_t *out = rgba + y * w * 4;
     for (size_t x = 0; x < w; x++, out += 4) switch (f) {
       case SR_PIXELS_ALPHA: out[0] = out[1] = out[2] = 0; out[3] = in[x]; break;
@@ -156,7 +162,7 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
     }
   }
   SrImage *made = sr_image_create_rgba(rgba, (int32_t)w, (int32_t)h, (int64_t)w * 4, !straight, 1);
-  free(rgba);
+  free(rgba); free(turned);
   if (IsP3(s) && f <= SR_PIXELS_BGRX) { SrImage *p3 = made; made = sr_image_copy_from_display_p3(p3); sr_release(p3); }
   CGImageRef i = Image(made);
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX || f == SR_PIXELS_GRAY;
@@ -272,9 +278,9 @@ static SIMCGBitmapContext *Bitmap(CGContextRef c) {
 }
 CGContextRef CGBitmapContextCreateWithData(void *data, size_t w, size_t h, size_t bpc, size_t stride, CGColorSpaceRef s, uint32_t info,
                                            CGBitmapContextReleaseDataCallback release, void *releaseInfo) {
-  SrPixelFormat f; bool straight;
+  SrPixelFormat f; bool straight, alphaLeads;
   size_t bpp = (info & kCGBitmapAlphaInfoMask) == kCGImageAlphaOnly || CGColorSpaceGetNumberOfComponents(s) == 1 ? 8 : 32;
-  if (!w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight) || straight) return NULL;
+  if (!w || !h || w > 32767 || h > 32767 || !Format(bpc, bpp, s, info, &f, &straight, &alphaLeads) || straight || alphaLeads) return NULL;
   if (!stride && !data) stride = (w * bpp / 8 + 63) & ~(size_t)63;
   if (stride < w * bpp / 8) return NULL;
   void *pixels = data ?: calloc(h, stride);
@@ -293,8 +299,8 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque) {
   static CGColorSpaceRef srgb; static dispatch_once_t once;
   dispatch_once(&once, ^{ srgb = CGColorSpaceCreateWithName(kCGColorSpaceSRGB); });
   uint32_t info = kCGBitmapByteOrder32Little | (opaque ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaPremultipliedFirst);
-  SrPixelFormat f; bool straight;
-  if (w > 32767 || h > 32767 || !Format(8, 32, srgb, info, &f, &straight)) return [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)w, (int32_t)h, k)];
+  SrPixelFormat f; bool straight, alphaLeads;
+  if (w > 32767 || h > 32767 || !Format(8, 32, srgb, info, &f, &straight, &alphaLeads)) return [[SIMCGContext alloc] initTaking:sr_context_create_bitmap((int32_t)w, (int32_t)h, k)];
   size_t stride = (w * 4 + 63) & ~(size_t)63;
   void *pixels = calloc(h, stride);
   SrContext *sr = pixels ? sr_context_create_bitmap_on(pixels, (int32_t)w, (int32_t)h, (int64_t)stride, f, k) : NULL;

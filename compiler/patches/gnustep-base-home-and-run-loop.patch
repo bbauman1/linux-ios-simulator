@@ -5518,6 +5518,62 @@ index cfbe95e..1edd235 100644
  static void
  setThreadForCurrentThread(NSThread *t)
  {
+diff --git a/Source/NSURLResponse.m b/Source/NSURLResponse.m
+index b0fb640..08313f3 100644
+--- a/Source/NSURLResponse.m
++++ b/Source/NSURLResponse.m
+@@ -380,8 +380,49 @@ typedef struct {
+ 
+ + (NSString *) localizedStringForStatusCode: (NSInteger)statusCode
+ {
+-// FIXME ... put real responses in here
+-  return [NSString stringWithFormat: @"%"PRIdPTR, statusCode];
++  static const struct { int code; const char *text; } known[] = {
++    {100, "continue"}, {101, "switching protocols"}, {200, "no error"},
++    {201, "created"}, {202, "accepted"}, {203, "non authoritative information"},
++    {204, "no content"}, {205, "reset content"}, {206, "partial content"},
++    {300, "multiple choices"}, {301, "moved permanently"}, {302, "found"},
++    {303, "see other"}, {304, "not modified"}, {305, "needs proxy"},
++    {307, "temporarily redirected"}, {400, "bad request"},
++    {401, "unauthorized"}, {402, "payment required"}, {403, "forbidden"},
++    {404, "not found"}, {405, "method not allowed"}, {406, "unacceptable"},
++    {407, "proxy authentication required"}, {408, "request timed out"},
++    {409, "conflict"}, {410, "no longer exists"}, {411, "length required"},
++    {412, "precondition failed"}, {413, "request too large"},
++    {414, "requested URL too long"}, {415, "unsupported media type"},
++    {416, "requested range not satisfiable"}, {417, "expectation failed"},
++    {500, "internal server error"}, {501, "unimplemented"},
++    {502, "bad gateway"}, {503, "service unavailable"},
++    {504, "gateway timed out"}, {505, "unsupported version"}
++  };
++  static const char *kinds[] = { "informational", "success", "redirected",
++    "client error", "server error" };
++  unsigned i;
++
++  for (i = 0; i < sizeof(known) / sizeof(known[0]); i++)
++    {
++      if (known[i].code == statusCode)
++        {
++          return [NSString stringWithUTF8String: known[i].text];
++        }
++    }
++  if (statusCode >= 100 && statusCode < 600)
++    {
++      return [NSString stringWithUTF8String: kinds[statusCode / 100 - 1]];
++    }
++  return @"server error";
++}
++
++- (id) init
++{
++  if ((self = [super init]) != nil)
++    {
++      this->statusCode = 200;
++    }
++  return self;
+ }
+ 
+ - (NSDictionary *) allHeaderFields
 diff --git a/Source/NSURLSession.m b/Source/NSURLSession.m
 index d649f8e..bca3d9c 100644
 --- a/Source/NSURLSession.m
@@ -6563,16 +6619,53 @@ index eb8a12d..d05fee7 100644
                                                   constant: 0.0]);
  }
 diff --git a/Source/NSUserDefaults.m b/Source/NSUserDefaults.m
-index fe1daca..d100c19 100644
+index fe1daca..5f89d03 100644
 --- a/Source/NSUserDefaults.m
 +++ b/Source/NSUserDefaults.m
-@@ -1353,6 +1353,52 @@ newLanguages(NSArray *oldNames)
+@@ -657,6 +657,37 @@ newLanguages(NSArray *oldNames)
+  *   that it is thread-safe while Apple's (as of MacOS-X 10.1) is not.
+  * </p>
+  */
++static NSMutableDictionary	*suites = nil;
++
++/* A suite and an app's own defaults keep their values in the domain of the
++ * process, each in files of its own. This finds the defaults that a domain's
++ * name stands for, and the name it has there.
++ */
++static NSUserDefaults *
++ownerOfDomain(NSUserDefaults *self, NSString **name)
++{
++  NSUserDefaults	*owner;
++
++  if ([*name isEqualToString: processName])
++    {
++      return self;
++    }
++  [classLock lock];
++  owner = AUTORELEASE(RETAIN([suites objectForKey: *name]));
++  [classLock unlock];
++  if (nil == owner
++    && [*name isEqualToString: [[NSBundle mainBundle] bundleIdentifier]])
++    {
++      owner = [NSUserDefaults standardUserDefaults];
++    }
++  if (nil == owner)
++    {
++      return self;
++    }
++  *name = processName;
++  return owner;
++}
++
+ @implementation NSUserDefaults: NSObject
+ 
+ + (void) atExit
+@@ -1353,6 +1384,51 @@ newLanguages(NSArray *oldNames)
    return [self initWithContentsOfFile: path];
  }
  
 +- (id) initWithSuiteName: (NSString*)suiteName
 +{
-+  static NSMutableDictionary	*suites = nil;
 +  NSUserDefaults		*found;
 +
 +  if (nil == suiteName)
@@ -6619,6 +6712,59 @@ index fe1daca..d100c19 100644
  - (void) dealloc
  {
    [[NSNotificationCenter defaultCenter] removeObserver: self];
+@@ -1838,7 +1914,12 @@ static BOOL isPlistObject(id o)
+ - (NSDictionary*) persistentDomainForName: (NSString*)domainName
+ {
+   NSDictionary	*copy = nil;
++  NSUserDefaults	*owner = ownerOfDomain(self, &domainName);
+ 
++  if (owner != self)
++    {
++      return [owner persistentDomainForName: domainName];
++    }
+   [_lock lock];
+   NS_DURING
+     {
+@@ -1881,16 +1962,23 @@ static BOOL isPlistObject(id o)
+ 
+ - (void) removePersistentDomainForName: (NSString*)domainName
+ {
++  NSUserDefaults	*owner = ownerOfDomain(self, &domainName);
++
++  if (owner != self)
++    {
++      [owner removePersistentDomainForName: domainName];
++      return;
++    }
+   [_lock lock];
+   NS_DURING
+     {
+       GSPersistentDomain	*pd;
+-
+       pd = [_persDomains objectForKey: domainName];
+       if (nil != pd)
+         {
+           [pd empty];
+-	  if (NO == [domainName isEqualToString: NSGlobalDomain])
++	  if (NO == [domainName isEqualToString: NSGlobalDomain]
++	    && NO == [domainName isEqualToString: processName])
+ 	    {
+ 	      /* Remove the domain entirely.
+ 	       */
+@@ -1912,7 +2000,13 @@ static BOOL isPlistObject(id o)
+ 		     forName: (NSString*)domainName
+ {
+   NSDictionary	*dict;
++  NSUserDefaults	*owner = ownerOfDomain(self, &domainName);
+ 
++  if (owner != self)
++    {
++      [owner setPersistentDomain: domain forName: domainName];
++      return;
++    }
+   [_lock lock];
+   NS_DURING
+     {
 diff --git a/Source/unix/NSStream.m b/Source/unix/NSStream.m
 index 6cd1ff5..dc6b213 100644
 --- a/Source/unix/NSStream.m

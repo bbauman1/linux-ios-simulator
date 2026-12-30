@@ -37,6 +37,8 @@ extension NSProcessInfo {
   public var isMacCatalystApp: Bool { false }
   /// Nothing sleeps here, so an activity only has to be an object.
   public func beginActivity(options: ActivityOptions = [], reason: String) -> any NSObjectProtocol { NSObject() }
+  /// An app is never suspended here, so the time never runs out.
+  public func performExpiringActivity(withReason reason: String, using block: @escaping @Sendable (Bool) -> Void) { DispatchQueue.global().async { block(false) } }
   public func performActivity(options: ActivityOptions = [], reason: String, using block: () -> Void) { block() }
 }
 
