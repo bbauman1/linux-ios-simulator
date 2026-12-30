@@ -31,6 +31,12 @@ final class TallAttributes: UICollectionViewLayoutAttributes {
     override func copy(with zone: NSZone?) -> Any { let copy = super.copy(with: zone) as! TallAttributes; copy.extra = extra; return copy }
     override func isEqual(_ object: Any?) -> Bool { (object as? TallAttributes)?.extra == extra && super.isEqual(object) }
 }
+// Subclasses override a method that an extension of their class declares
+@objcMembers class Page0: UIViewController {}
+extension Page0 { @objc func words(_ a: String) -> String { "base " + a } }
+class Page1: Page0 { override func words(_ a: String) -> String { "1 " + super.words(a) } }
+final class Page2: Page1 { override func words(_ a: String) -> String { "2 " + super.words(a) } }
+
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?, observation: NSKeyValueObservation?, changes = 0
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
@@ -54,7 +60,8 @@ final class TallAttributes: UICollectionViewLayoutAttributes {
         let line = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 5, height: 5)), longer = line.copy() as! UIBezierPath
         longer.addLine(to: CGPoint(x: 50, y: 0))
         let copies = twin !== tall && twin.extra == 7 && twin.alpha == 0.5 && twin == tall && plain.alpha == 1 && second.indexPath.item == 2 && line.bounds.width == 5 && longer.bounds.width == 50
-        let names = copies && row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
+        let pages: [Page0] = [Page0(), Page1(), Page2()], words = pages.map { $0.words("x") } == ["base x", "1 base x", "2 1 base x"]
+        let names = copies && words && row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
             && UIPointerEffect.highlight(UITargetedPreview(view: tiles)) is UIPointerHighlightEffect && RunLoop.Mode.tracking != .default
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
             image.image = UIImage(systemName: "star")
