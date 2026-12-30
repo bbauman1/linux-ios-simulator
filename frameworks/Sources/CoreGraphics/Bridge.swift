@@ -1,6 +1,11 @@
 import Foundation
 @_implementationOnly import SimRender
 // For uikit-bridge/, not for apps: hands the renderer's objects to and from the CoreGraphics objects of our Objective-C UIKit.
+/// Draws in the background of a thread that draws frames: the frames get most cores.
+public func _simYielding<T>(_ draw: () -> T) -> T {
+    sr_thread_yields(true); defer { sr_thread_yields(false) }
+    return draw()
+}
 extension CGPath {
     /// Takes over a path of the renderer.
     public static func _sim(taking ref: UnsafeMutableRawPointer) -> CGPath { CGPath(taking: OpaquePointer(ref)) }

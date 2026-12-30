@@ -5,6 +5,8 @@ import UIKit
 /// Keeps a picture of the map up to date for a view. It is a little larger than the view, so that a finger can drag it without a new one.
 @_spi(SwiftUI) @MainActor public final class PictureFeed {
   public private(set) var picture: Picture?
+  /// Whether nothing lies between the ground and the names. The next pictures then have both in one, too.
+  public var isJoined = false
   /// Called when there is a new picture.
   public var onChange: (() -> Void)?
   /// Whether nothing better than the picture is on its way.
@@ -68,10 +70,10 @@ import UIKit
   private func draw() {
     guard !isDrawing, let scene = wanted else { return }
     if fits(scene), !isStale { settle(); return }
+    let large = Self.larger(scene), old = isStale ? nil : picture, joined = isJoined
     isDrawing = true; isStale = false; isSettled = false
-    let large = Self.larger(scene)
     Self.queue.async { [weak self] in
-      let new = Painter(large).picture()
+      let new = _simYielding { Picture.draw(large, after: old, joined: joined) }
       Self.stopAtExit()
       DispatchQueue.main.async {
         MainActor.assumeIsolated {

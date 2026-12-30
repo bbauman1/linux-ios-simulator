@@ -28,7 +28,7 @@ def commoncrypto(crypto):
                     f'{out}/lib/libCommonCrypto.so', '-Wl,-Bsymbolic', '-Wl,--exclude-libs,ALL', crypto + '/libCCryptoBoringSSL.a', '-lstdc++', '-lpthread'], check=True)
 def simsound():
     modules('SimSound'); d = f'{fw}/Sources/SimSound'
-    subprocess.run([*CLANG, '-shared', '-I', f'{fw}/modules', *(f'{d}/{f}' for f in os.listdir(d)), '-o', f'{out}/lib/libSimSound.so', '-lm', '-lpthread'], check=True)
+    subprocess.run([*CLANG, '-shared', '-I', f'{fw}/modules', *(f'{d}/{f}' for f in os.listdir(d) if f.endswith('.c')), '-o', f'{out}/lib/libSimSound.so', '-lm', '-lpthread'], check=True)
 def cryptokit():
     crypto = script('crypto'); commoncrypto(crypto)
     return ['@' + crypto + '/swift-flags', *hide(), crypto + '/libCryptoSupport.a', crypto + '/libCCryptoBoringSSL.a', '-lstdc++', *swift_files(crypto + '/CryptoKit')]

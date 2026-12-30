@@ -15,6 +15,7 @@ extern NSUInteger SIMLayoutStamp;
 - (void)simOfferFilters;                            // those of a blur effect, for apps that pick some of them
 @end
 /// Running animations that will end by themselves.
+extern void SIMAfterLayout(dispatch_block_t block);
 extern NSInteger SIMFiniteAnimations;
 
 /// First in the root classes whose objects live as long as someone holds their Swift half: see so_share in uikit-bridge/.
