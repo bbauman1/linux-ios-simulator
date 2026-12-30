@@ -307,7 +307,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   if (_image && !_label && !_back) return CGSizeMake(MAX(42, w + 8), 44);  // measured on iOS 18.0
   return CGSizeMake(_back ? (_label ? 31 + _label.intrinsicContentSize.width : 31) : w + 8, 44);
 }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIButtonBarButton]; }]; }
+- (void)simPlaceUIButtonBarButton {
   [super layoutSubviews];
   CGRect b = self.bounds;
   _glass.frame = b;
@@ -318,7 +319,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
     _label.frame = CGRectMake(x, (b.size.height - t.height) / 2, MAX(0, b.size.width - x), t.height);
   } else if (_image) _image.frame = _grouped ? CGRectMake(_lead, 0, i.width, b.size.height) : b;
   // iOS 18 keeps the title against the side facing the middle of the bar.
-  else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : CGRectGetMidX(self.frame) > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
+  else _label.frame = CGRectMake(Glass() ? (b.size.width - t.width) / 2 : [self.superview simAcross:CGRectGetMidX(self.frame)] > self.superview.bounds.size.width / 2 ? 0 : b.size.width - t.width, (b.size.height - t.height) / 2, t.width, t.height);
 }
 - (NSString *)simAccessibilityRole { return @"button"; }
 - (NSArray *)simAccessibilityChildren { return @[]; }
@@ -369,7 +370,8 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   end();
 }
 - (UIView *)hitTest:(CGPoint)p withEvent:(UIEvent *)e { UIView *v = [super hitTest:p withEvent:e]; return v == self || v == _largeClip ? nil : v; }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUINavigationBarContentView]; }]; }
+- (void)simPlaceUINavigationBarContentView {
   [super layoutSubviews];
   CGFloat w = self.bounds.size.width, h = BarHeight(), m = SIMSideMargin(w), gap = Glass() ? 12 : 0, l = Glass() ? m : m - 8, r = l;
   if (!Glass() && [_lefts.firstObject isKindOfClass:[_UIButtonBarButton class]] && [(_UIButtonBarButton *)_lefts.firstObject simBack]) l = 0;
@@ -400,6 +402,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   _largeClip.frame = CGRectMake(0, h, w, MAX(0, shown));
   CGSize g = _large.intrinsicContentSize;
   _large.frame = CGRectMake(m, shown - LargeBottom() - g.height, MIN(g.width, w - 2 * m), g.height);
+  if (_large) [_largeClip simMirrorParts:@[ _large ]];
 }
 // No gap after this one: the next is in the same capsule, or it is a space.
 - (BOOL)simJoined:(UIView *)v rights:(BOOL)rights {
@@ -474,7 +477,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
   CGFloat safe = home.window ? home.safeAreaInsets.bottom : SIMScreenSafeArea().bottom, keys = SIMKeyboardOverlap(home), m = keys > 0 ? 8 : safe > 0 ? 28 : 16;
   CGFloat left = tabs && keys == 0 ? m + 60 : m;  // next to the round button of the last tab
   _search.simTight = tabs && keys > 0;
-  _search.frame = CGRectMake(left, home.bounds.size.height - keys - m - 48, home.bounds.size.width - left - m, 48);
+  CGFloat x = home.simRTL ? m : left;
+  _search.frame = CGRectMake(x, home.bounds.size.height - keys - m - 48, home.bounds.size.width - left - m, 48);
 }
 - (UINavigationItem *)topItem { return _items.lastObject; }
 - (UINavigationItem *)backItem { return _items.count > 1 ? _items[_items.count - 2] : nil; }
@@ -617,7 +621,7 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     [UIView animateWithDuration:animated ? kPushTime : 0 animations:^{ came.simComing = NO; came.alpha = self->_simSearchFolds && !Glass() ? MAX(0, MIN(1, (self->_simSearchShown - 16) / 18 - 1)) : 1; gone.alpha = 0; } completion:^(BOOL f) { if (gone != self->_search) [gone removeFromSuperview]; }];
   } else if (_search.superview == self) [self bringSubviewToFront:_search];
   if (!animated) { [old removeFromSuperview]; [self setNeedsLayout]; return; }
-  CGFloat dx = d * self.bounds.size.width / 3;
+  CGFloat dx = [self simTrailing:d * self.bounds.size.width / 3];
   [UIView performWithoutAnimation:^{
     self->_content.frame = CGRectMake(0, self->_simPad, self.bounds.size.width, BarHeight() + self->_simLarge);
     [self->_content layoutIfNeeded];
@@ -631,7 +635,8 @@ void SIMSetMaterial(CALayer *layer, SrMaterialKind kind, UITraitCollection *t, B
     old->_title.transform = old->_large.transform = CGAffineTransformMakeTranslation(-dx, 0);
   } completion:^(BOOL f) { [old removeFromSuperview]; }];
 }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUINavigationBar]; }]; }
+- (void)simPlaceUINavigationBar {
   [super layoutSubviews];
   CGFloat top = self.frame.origin.y, w = self.bounds.size.width, h = self.bounds.size.height;
   _back.frame = CGRectMake(0, -top, w, top + h);
@@ -900,7 +905,7 @@ static const CGFloat kToolbar = 44;
     [x simStart:time alongside:^{ [bar simShow:items direction:d animated:YES]; [k run]; }];
     return;
   }
-  CGFloat w = _container.bounds.size.width;
+  CGFloat w = [_container simTrailing:_container.bounds.size.width];
   CGAffineTransform right = CGAffineTransformMakeTranslation(w, 0), left = CGAffineTransformMakeTranslation(-w * 0.3, 0);
   if (!uncovered) [UIView performWithoutAnimation:^{ now.transform = d < 0 ? left : right; [now layoutIfNeeded]; }];
   [UIView animateWithDuration:kPushTime animations:^{
@@ -1073,16 +1078,16 @@ static const CGFloat kToolbar = 44;
 }
 
 #pragma mark Swipe back
-- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)t { return _stack.count > 1 && !_finish && [t locationInView:self.view].x < 24; }
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveTouch:(UITouch *)t { return _stack.count > 1 && !_finish && [self.view simAcross:[t locationInView:self.view].x] < 24; }
 - (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)g {
   CGPoint v = [_edge velocityInView:self.view];
   // An app with its own animations brings its own gesture too.
   if ([self.delegate respondsToSelector:@selector(navigationController:animationControllerForOperation:fromViewController:toViewController:)]) return NO;
   if ([SIMZoom zoomFor:self.topViewController]) return NO;
-  return v.x > fabs(v.y) && !_navigationBarHidden && !self.topViewController.navigationItem.hidesBackButton;
+  return [self.view simTrailing:v.x] > fabs(v.y) && !_navigationBarHidden && !self.topViewController.navigationItem.hidesBackButton;
 }
 - (void)simEdge:(UIPanGestureRecognizer *)g {
-  CGFloat w = _container.bounds.size.width, x = MAX(0, [g translationInView:self.view].x);
+  CGFloat w = _container.bounds.size.width, x = MAX(0, [self.view simTrailing:[g translationInView:self.view].x]);
   UIViewController *below = _stack.count > 1 ? _stack[_stack.count - 2] : nil;
   if (g.state == UIGestureRecognizerStateBegan && below && !_under) {
     below.simInTransition = YES;
@@ -1092,10 +1097,10 @@ static const CGFloat kToolbar = 44;
     if (self.tabBarController.simBarAway && ![self simHidesTabs:below]) [self.tabBarController simCarryBar:_under];
   }
   if (!_under) return;
-  if (g.state == UIGestureRecognizerStateEnded && (x > w / 2 || [g velocityInView:self.view].x > 300)) { [self popViewControllerAnimated:YES]; return; }
+  if (g.state == UIGestureRecognizerStateEnded && (x > w / 2 || [self.view simTrailing:[g velocityInView:self.view].x] > 300)) { [self popViewControllerAnimated:YES]; return; }
   if (g.state == UIGestureRecognizerStateBegan || g.state == UIGestureRecognizerStateChanged) {
-    _wrapper.transform = CGAffineTransformMakeTranslation(x, 0);
-    _under.transform = CGAffineTransformMakeTranslation(-0.3 * (w - x), 0);
+    _wrapper.transform = CGAffineTransformMakeTranslation([_container simTrailing:x], 0);
+    _under.transform = CGAffineTransformMakeTranslation([_container simTrailing:-0.3 * (w - x)], 0);
     return;
   }
   UIViewControllerWrapperView *u = _under;
@@ -1103,7 +1108,7 @@ static const CGFloat kToolbar = 44;
   [below simBeginDisappear:YES];
   [UIView animateWithDuration:0.25 animations:^{
     self->_wrapper.transform = CGAffineTransformIdentity;
-    u.transform = CGAffineTransformMakeTranslation(-0.3 * w, 0);
+    u.transform = CGAffineTransformMakeTranslation([self->_container simTrailing:-0.3 * w], 0);
   } completion:^(BOOL f) { [self.tabBarController simSettleBar]; [u removeFromSuperview]; below.simInTransition = NO; [below simEndDisappear]; }];
 }
 @end
@@ -1187,7 +1192,8 @@ static const CGFloat kToolbar = 44;
   _views = all;
   [self setNeedsLayout];
 }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUIToolbar]; }]; }
+- (void)simPlaceUIToolbar {
   [super layoutSubviews];
   CGFloat w = self.bounds.size.width, h = self.bounds.size.height, px = 1 / UIScreen.mainScreen.scale;
   BOOL over = Glass() && self.window && self.window == SIMKeyboardWindow();  // above the keyboard, with larger buttons

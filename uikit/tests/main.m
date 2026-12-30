@@ -4560,6 +4560,93 @@ static void TestTextKit2(NSString *dir) {
   [v removeFromSuperview];
 }
 
+// Right to left: the direction itself, then whole screens to look at.
+@interface Shelf : NSObject <UICollectionViewDataSource>
+@end
+@implementation Shelf
+- (NSInteger)collectionView:(UICollectionView *)v numberOfItemsInSection:(NSInteger)s { return 6; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)v cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *c = [v dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  c.backgroundColor = UIColor.systemBlueColor;
+  return c;
+}
+@end
+static void TestRightToLeft(NSString *dir) {
+  SIMHostSetRightToLeft(YES);
+  UIView *root = FreshRoot();
+  UIView *box = [[UIView alloc] initWithFrame:CGRectMake(50, 100, 200, 100)];
+  [root addSubview:box];
+  UIView *a = [UIView new], *b = [UIView new];
+  for (UIView *v in @[ a, b ]) { v.translatesAutoresizingMaskIntoConstraints = NO; [box addSubview:v]; }
+  [NSLayoutConstraint activateConstraints:@[
+    [a.leadingAnchor constraintEqualToAnchor:box.leadingAnchor constant:10], [a.widthAnchor constraintEqualToConstant:30], [a.heightAnchor constraintEqualToConstant:20], [a.topAnchor constraintEqualToAnchor:box.topAnchor],
+    [b.leadingAnchor constraintEqualToAnchor:a.trailingAnchor constant:8], [b.trailingAnchor constraintLessThanOrEqualToAnchor:box.trailingAnchor], [b.widthAnchor constraintEqualToConstant:40], [b.heightAnchor constraintEqualToConstant:20], [b.leftAnchor constraintGreaterThanOrEqualToAnchor:box.leftAnchor], [b.topAnchor constraintEqualToAnchor:box.topAnchor],
+  ]];
+  SIMHostAdvance(0.1);
+  CHECK(CGRectEqualToRect(a.frame, CGRectMake(160, 0, 30, 20)) && CGRectEqualToRect(b.frame, CGRectMake(112, 0, 40, 20)), "%@ %@", NSStringFromCGRect(a.frame), NSStringFromCGRect(b.frame));
+  box.semanticContentAttribute = UISemanticContentAttributeForceLeftToRight;
+  SIMHostAdvance(0.1);
+  CHECK(a.frame.origin.x == 10 && b.frame.origin.x == 48);
+  box.semanticContentAttribute = UISemanticContentAttributeUnspecified;
+  UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[ [UILabel new], [UILabel new] ]];
+  ((UILabel *)stack.arrangedSubviews[0]).text = @"One"; ((UILabel *)stack.arrangedSubviews[1]).text = @"Two";
+  stack.frame = CGRectMake(50, 300, 200, 30); [root addSubview:stack];
+  SIMHostAdvance(0.1);
+  CHECK(stack.arrangedSubviews[0].frame.origin.x > stack.arrangedSubviews[1].frame.origin.x);
+  box.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(1, 2, 3, 4);
+  CHECK(box.layoutMargins.right == 2 && box.layoutMargins.left == 4 && box.directionalLayoutMargins.leading == 2);
+  // Controls follow the finger from the right.
+  UISlider *slider = [[UISlider alloc] initWithFrame:CGRectMake(50, 350, 200, 34)];
+  slider.value = 0.25; [root addSubview:slider];
+  UISegmentedControl *parts = [[UISegmentedControl alloc] initWithItems:@[ @"A", @"B", @"C" ]];
+  parts.frame = CGRectMake(50, 400, 210, 32); parts.selectedSegmentIndex = 1; [root addSubview:parts];
+  UITextField *field = [[UITextField alloc] initWithFrame:CGRectMake(50, 450, 200, 30)];
+  field.placeholder = @"Name"; [root addSubview:field];
+  UICollectionViewCompositionalLayout *shelf = [[UICollectionViewCompositionalLayout alloc] initWithSectionProvider:^NSCollectionLayoutSection *(NSInteger i, id e) {
+    NSCollectionLayoutSize *all = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1] heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]];
+    NSCollectionLayoutSize *one = [NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension absoluteDimension:80] heightDimension:[NSCollectionLayoutDimension absoluteDimension:40]];
+    NSCollectionLayoutGroup *g = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:one subitems:@[ [NSCollectionLayoutItem itemWithLayoutSize:all] ]];
+    NSCollectionLayoutSection *s = [NSCollectionLayoutSection sectionWithGroup:g];
+    s.orthogonalScrollingBehavior = UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous;
+    return s;
+  }];
+  UICollectionView *grid = [[UICollectionView alloc] initWithFrame:CGRectMake(50, 500, 200, 60) collectionViewLayout:shelf];
+  Shelf *shelfItems = [Shelf new];
+  grid.dataSource = shelfItems; [grid registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"]; [root addSubview:grid];
+  SIMHostAdvance(0.2);
+  CGFloat thumb = 250 - 13.5 - 0.25 * (200 - 27);
+  SIMHostSwipe(CGPointMake(thumb, 367), CGPointMake(thumb - 60, 367), 0.4); SIMHostAdvance(0.3);
+  CHECK(slider.value > 0.5 && slider.value < 0.75, "%f", slider.value);
+  SIMHostTap(CGPointMake(80, 416)); SIMHostAdvance(0.4);
+  CHECK(parts.selectedSegmentIndex == 2, "%ld", (long)parts.selectedSegmentIndex);
+  UIView *first = [grid cellForItemAtIndexPath:[NSIndexPath indexPathForItem:0 inSection:0]];
+  NEAR([first convertRect:first.bounds toView:root].origin.x, 170, 0.5);
+  SIMHostSwipe(CGPointMake(100, 520), CGPointMake(200, 520), 0.5); SIMHostAdvance(1);
+  UIView *third = [grid cellForItemAtIndexPath:[NSIndexPath indexPathForItem:3 inSection:0]];
+  CHECK(third && [third convertRect:third.bounds toView:root].origin.x > 50, "%@", third);
+  NSString *out = [dir stringByAppendingPathComponent:@"rtl"];
+  [NSFileManager.defaultManager createDirectoryAtPath:out withIntermediateDirectories:YES attributes:nil error:NULL];
+  UIViewController *(^nav)(UIViewController *) = ^UIViewController *(UIViewController *v) { return [[UINavigationController alloc] initWithRootViewController:v]; };
+  gWindow.rootViewController = nav([ContactList new]); SIMHostAdvance(0.5);
+  WriteOutput(out, @"contacts");
+  SIMHostTap(CGPointMake(200, 300)); SIMHostAdvance(0.12); WriteOutput(out, @"contacts-push"); SIMHostAdvance(1);
+  WriteOutput(out, @"contact");
+  UINavigationController *bar = (UINavigationController *)gWindow.rootViewController;
+  CHECK(bar.viewControllers.count == 2);
+  SIMHostSwipe(CGPointMake(gWindow.bounds.size.width - 4, 500), CGPointMake(60, 500), 0.4); SIMHostAdvance(1);
+  CHECK(bar.viewControllers.count == 1, "swiped back from the right");
+  gWindow.rootViewController = nav([SettingsList new]); SIMHostAdvance(0.5);
+  WriteOutput(out, @"settings");
+  gWindow.rootViewController = nav([TextViewController new]); SIMHostAdvance(0.5);
+  WriteOutput(out, @"text");
+  NSString *file = [NSBundle.mainBundle.executablePath.stringByDeletingLastPathComponent stringByAppendingPathComponent:@"products.json"];
+  gWindow.rootViewController = [[StoreTabs alloc] initWithFile:file]; SIMHostAdvance(0.8);
+  WriteOutput(out, @"store");
+  gWindow.rootViewController = [[CalendarPage alloc] initWithPage:@"inline"]; SIMHostAdvance(0.5);
+  WriteOutput(out, @"calendar");
+  SIMHostSetRightToLeft(NO);
+  FreshRoot();
+}
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -4764,6 +4851,17 @@ static void TestNewSearch(NSString *dir) {
   CHECK(tabs.selectedIndex == 1 && fabs(Center(@"One").x - 72) < 1);
   [n popViewControllerAnimated:YES]; SIMHostAdvance(1.5);
   CHECK(CGRectEqualToRect(place(find), CGRectMake(88, 798, 286, 48)), "%@", NSStringFromCGRect(place(find)));
+  // Everything changes sides from right to left.
+  SIMHostTap(CGPointMake(52, 822)); SIMHostAdvance(1.5);
+  SIMHostSetRightToLeft(YES); [tabs.tabBar setNeedsLayout]; SIMHostAdvance(0.5);
+  CHECK(fabs(Center(@"Search").x - 52) < 1 && fabs(Center(@"One").x - 330) < 1, "%g %g", Center(@"Search").x, Center(@"One").x);
+  WriteOutput(dir, @"search-button-rtl");
+  SIMHostTap(CGPointMake(52, 822)); SIMHostAdvance(1.5);
+  CHECK(find.active && tabs.selectedIndex == 1 && fabs(Center(@"One").x - 350) < 1, "%g", Center(@"One").x);
+  WriteOutput(dir, @"search-in-tab-bar-rtl");
+  SIMHostTap(CGPointMake(350, 822)); SIMHostAdvance(1.5);
+  CHECK(!find.active && tabs.selectedIndex == 0);
+  SIMHostSetRightToLeft(NO); [tabs.tabBar setNeedsLayout]; SIMHostAdvance(0.5);
 
   find = search(alone);
   gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:alone]; SIMHostAdvance(0.5);
@@ -4808,6 +4906,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
         if (!strcmp(argv[3], "pdf")) TestPDF(dir);
+        if (!strcmp(argv[3], "rtl")) TestRightToLeft(dir);
         if (!strcmp(argv[3], "textkit2")) TestTextKit2(dir);
         if (!strcmp(argv[3], "ownname")) TestOwnAnimationName();
         if (!strcmp(argv[3], "owntext")) TestOwnText(dir);
@@ -4831,6 +4930,7 @@ int main(int argc, char **argv) {
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);
     TestNamesAgain(dir);
+    TestRightToLeft(dir);
     TestPDF(dir);
     TestTextKit2(dir);
     TestOwnAnimationName();

@@ -114,7 +114,8 @@
 }
 - (void)setSimBlends:(BOOL)b { if (b != _simBlends) { _simBlends = b; [self.simEditor setNeedsDisplay]; [self setNeedsLayout]; } }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self setNeedsLayout]; }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUISearchTextField]; }]; }
+- (void)simPlaceUISearchTextField {
   [super layoutSubviews];
   BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
   sr_layer_set_number(self.simEditor.layer.srLayer, SR_BLEND_MODE, !_simBlends || self.text.length ? SR_BLEND_NORMAL : dark ? SR_BLEND_GLASS_LABEL_DARK : SR_BLEND_GLASS_LABEL_LIGHT);
@@ -313,7 +314,8 @@
   UIView *v = [super hitTest:p withEvent:e];
   return v == self && self.simIsNew && CGRectContainsPoint(_glass.frame, p) ? _searchTextField : v;
 }
-- (void)layoutSubviews {
+- (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUISearchBar]; }]; }
+- (void)simPlaceUISearchBar {
   [super layoutSubviews];
   if (self.simIsNew) {
     // The bar is lower than its field while that folds away, and higher with a scope bar.

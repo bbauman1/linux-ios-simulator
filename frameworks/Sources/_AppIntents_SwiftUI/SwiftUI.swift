@@ -11,16 +11,16 @@ extension IntentResult {
 }
 @MainActor private func run(_ intent: some AppIntent) { Task { do { _ = try await intent.perform() } catch { FileHandle.standardError.write(Data("\(type(of: intent)) failed: \(error)\n".utf8)) } } }
 extension Button {
-  @MainActor public init(role: ButtonRole? = nil, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(role: role, action: { run(intent) }, label: label) }
+  @preconcurrency @MainActor public init(role: ButtonRole? = nil, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(role: role, action: { run(intent) }, label: label) }
 }
 extension Button where Label == Text {
-  @MainActor public init(_ titleKey: LocalizedStringKey, role: ButtonRole? = nil, intent: some AppIntent) { self.init(titleKey, role: role, action: { run(intent) }) }
-  @_disfavoredOverload @MainActor public init(_ title: some StringProtocol, role: ButtonRole? = nil, intent: some AppIntent) { self.init(title, role: role, action: { run(intent) }) }
+  @preconcurrency @MainActor public init(_ titleKey: LocalizedStringKey, role: ButtonRole? = nil, intent: some AppIntent) { self.init(titleKey, role: role, action: { run(intent) }) }
+  @_disfavoredOverload @preconcurrency @MainActor public init(_ title: some StringProtocol, role: ButtonRole? = nil, intent: some AppIntent) { self.init(title, role: role, action: { run(intent) }) }
 }
 extension Button where Label == SwiftUI.Label<Text, Image> {
-  @MainActor public init(_ titleKey: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil, intent: some AppIntent) { self.init(titleKey, systemImage: systemImage, role: role, action: { run(intent) }) }
-  @_disfavoredOverload @MainActor public init(_ title: some StringProtocol, systemImage: String, role: ButtonRole? = nil, intent: some AppIntent) { self.init(title, systemImage: systemImage, role: role, action: { run(intent) }) }
+  @preconcurrency @MainActor public init(_ titleKey: LocalizedStringKey, systemImage: String, role: ButtonRole? = nil, intent: some AppIntent) { self.init(titleKey, systemImage: systemImage, role: role, action: { run(intent) }) }
+  @_disfavoredOverload @preconcurrency @MainActor public init(_ title: some StringProtocol, systemImage: String, role: ButtonRole? = nil, intent: some AppIntent) { self.init(title, systemImage: systemImage, role: role, action: { run(intent) }) }
 }
 extension Toggle {
-  @MainActor public init(isOn: Bool, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(isOn: Binding(get: { isOn }, set: { _ in run(intent) }), label: label) }
+  @preconcurrency @MainActor public init(isOn: Bool, intent: some AppIntent, @ViewBuilder label: () -> Label) { self.init(isOn: Binding(get: { isOn }, set: { _ in run(intent) }), label: label) }
 }
