@@ -669,7 +669,8 @@ struct Renderer {
             SkPaint paint;
             paint.setAlphaf(opacity);
             set_blend(paint, blend);
-            if (see) paint.setAlphaf(1), paint.setBlender(SkBlenders::Arithmetic(0, opacity, 1 - opacity, 0, false));
+            // A layer has no color, so a frame finds the opacity there (see begin_fade).
+            if (see) paint.setColor4f({opacity, 0, 0, 1}), paint.setBlender(SkBlenders::Arithmetic(0, opacity, 1 - opacity, 0, false));
             sk_sp<SkImageFilter> f;
             if (matrix) f = SkImageFilters::ColorFilter(matrix_filter(p.get(SR_COLOR_MATRIX).data()), nullptr);
             if (blur > 0) f = l->blur_mask ? variable_blur((float)blur, l->blur_mask->image, p.bounds(), false, f) : soft_blur((float)blur, turns(), f);

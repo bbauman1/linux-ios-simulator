@@ -623,8 +623,8 @@ private:
                 }
             });
         }
-        // The same along each row, as under a bar: one blur is enough.
-        if (matrix.getScaleY() && std::all_of(range.begin(), range.end(), [](auto &p) { return p.first == p.second; })) {
+        // The same along each row, as under a bar: one blur is enough. Stretching a mask can round a few of its pixels differently.
+        if (matrix.getScaleY() && std::all_of(range.begin(), range.end(), [](auto &p) { return p.second - p.first <= 1; })) {
             auto look = [&](float y) {
                 const float at = std::clamp(y - 0.5f - r.top(), 0.f, h - 1.f);
                 const int i = (int)at, next = std::min(i + 1, h - 1);

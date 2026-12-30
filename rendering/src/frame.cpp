@@ -272,7 +272,7 @@ public:
 private:
     using Base = SkNWayCanvas;
     struct Clip { SkM44 matrix; std::function<void(SkCanvas *)> apply, invert; };  // invert: leaves what this one takes away, if there is a way
-    struct Level { SkM44 matrix; size_t clips; bool layer; };
+    struct Level { SkM44 matrix; size_t clips; bool layer, fades = false; };
 
     // ---- the state, to go on with it on another canvas
     void replay(SkCanvas *to, bool levels) const {
@@ -308,7 +308,7 @@ private:
         // As a drawable, because a picture would hold only the calls that a Prepared makes, not itself.
         sk_sp<SkDrawable> p = recorder_.finishRecordingAsDrawable();
         SkIRect area = drawn_.all->roundOut();
-        if (p && area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) waiting_.push_back({std::move(p), area, in_layers_});
+        if (p && area.intersect(SkIRect::MakeWH(surface_->width(), surface_->height()))) waiting_.push_back({std::move(p), area, in_layers_}), touched(area);
         in_layers_ = false;
     }
     // What comes next hides all pixels here, so what waits needn't be drawn there.
@@ -409,7 +409,7 @@ private:
         start();
         TRACE(own, "only that");
         untouched_ = false;
-        if (SkRect all = SkRect::MakeWH(surface_->width(), surface_->height()); all.intersect(rows)) used_.join(all.roundOut());
+        if (SkRect all = SkRect::MakeWH(surface_->width(), surface_->height()); all.intersect(rows)) used_.join(all.roundOut()), touched(all.roundOut());
         SkCanvas *c = surface_->getCanvas();
         c->save();
         const int count = c->getSaveCount();
@@ -418,6 +418,50 @@ private:
         c->restoreToCount(count);
         c->restore();
     }
+
+    // ---- a faded group with a backdrop further inside, which begins as a copy of what is behind it. It is drawn
+    // right over what is there, in strips like anything else, and then mixed with the pixels from before.
+    struct Fade {
+        SkIRect area, drawn;
+        sk_sp<SkData> before;
+        float opacity;
+        uint32_t *row(int x, int y) const { return (uint32_t *)before->writable_data() + (size_t)(y - area.top()) * area.width() + x - area.left(); }
+    };
+    bool begin_fade(const SaveLayerRec &rec) {
+        SkPixmap all;
+        const SkIRect area = this->getDeviceClipBounds();
+        if (layers_ || !(rec.fSaveLayerFlags & SkCanvas::kInitWithPrevious_SaveLayerFlag) || !rec.fPaint || rec.fPaint->asBlendMode() || rec.fPaint->getImageFilter()) return false;
+        if (!surface_->peekPixels(&all) || all.info().bytesPerPixel() != 4 || (all.colorType() != kRGBA_8888_SkColorType && all.colorType() != kBGRA_8888_SkColorType)) return false;
+        finish();
+        if (!area.isEmpty()) play(area.top(), area.bottom());
+        start();
+        untouched_ = false;
+        Fade f{area, SkIRect::MakeEmpty(), SkData::MakeUninitialized((size_t)area.width() * area.height() * 4), rec.fPaint->getColor4f().fR};
+        surface_->peekPixels(&all);
+        by_rows(area, [&](int y) { std::memcpy(f.row(area.left(), y), all.addr32(area.left(), y), (size_t)area.width() * 4); });
+        fades_.push_back(std::move(f));
+        return true;
+    }
+    void end_fade() {
+        finish();
+        const Fade f = std::move(fades_.back());
+        fades_.pop_back();
+        SkIRect r = f.drawn;
+        if (r.intersect(f.area)) {
+            play(r.top(), r.bottom());
+            TRACE(trace, "fade, %d x %d", r.width(), r.height());
+            SkPixmap all;
+            surface_->notifyContentWillChange(SkSurface::kRetain_ContentChangeMode);
+            surface_->peekPixels(&all);
+            by_rows(r, [&](int y) { mix_into(all.writable_addr32(r.left(), y), f.row(r.left(), y), r.width(), f.opacity); });
+        }
+        start();
+    }
+    static void by_rows(const SkIRect &r, const std::function<void(int)> &work) {
+        constexpr int rows = 64;
+        in_parallel((r.height() + rows - 1) / rows, [&](int i) { for (int y = r.top() + i * rows; y < std::min(r.bottom(), r.top() + (i + 1) * rows); y++) work(y); });
+    }
+    void touched(const SkIRect &r) { for (Fade &f : fades_) f.drawn.join(r); }
 
     // Whether a picture that fills this canvas can become its pixels, instead of being copied into them through the clip.
     bool can_take(const SkIRect &area) {
@@ -672,6 +716,12 @@ private:
     // ---- what comes in
     void willSave() override { push(false); Base::willSave(); }
     SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
+        if (begin_fade(rec)) {
+            Base::willSave();
+            push(false);
+            levels_.back().fades = true;
+            return kNoLayer_SaveLayerStrategy;
+        }
         const bool outermost = layers_++ == 0;
         if (outermost) begin_layer(rec); else alone_ |= needs_all(rec) || blurs(rec);
         push(true);
@@ -682,6 +732,11 @@ private:
         const Level level = levels_.back();
         levels_.pop_back();
         clips_.resize(level.clips);
+        if (level.fades) {
+            closing_ = &level;
+            end_fade();
+            closing_ = nullptr;
+        }
         if (!level.layer || --layers_ > 0) return;
         closing_ = &level;  // the matrix here changes back only after this
         end_layer(level.matrix, outer_.backdrop);
@@ -767,6 +822,7 @@ private:
     KnownBounds drawn_, contents_;  // of recorder_ and layer_
     std::vector<Clip> clips_;
     std::vector<Level> levels_;
+    std::vector<Fade> fades_;
     int layers_ = 0;
     bool fresh_;
     bool untouched_;  // the pixels are new, ours alone, and still clear
