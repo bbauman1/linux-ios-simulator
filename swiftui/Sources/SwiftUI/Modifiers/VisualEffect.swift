@@ -114,7 +114,21 @@ private final class SafeAreaPaddingItem: UnaryItem {
     }
 }
 extension View {
+    /// The room that a scene keeps free around its content. 16 points, or 20 with the regular width: from memory, not measured.
+    nonisolated public func scenePadding(_ edges: Edge.Set = .all) -> some View { modifier(ScenePaddingModifier(edges: edges)) }
+    nonisolated public func scenePadding(_ padding: ScenePadding, edges: Edge.Set = .all) -> some View { modifier(ScenePaddingModifier(edges: edges)) }
     nonisolated public func safeAreaPadding(_ insets: EdgeInsets) -> some View { modifyItems { SafeAreaPaddingItem($0, id: $1, env: $2, insets: insets) } }
     nonisolated public func safeAreaPadding(_ edges: Edge.Set = .all, _ length: CGFloat? = nil) -> some View { safeAreaPadding(EdgeInsets(edges, length ?? 16)) }
     nonisolated public func safeAreaPadding(_ length: CGFloat) -> some View { safeAreaPadding(EdgeInsets(.all, length)) }
+}
+
+/// Which room `scenePadding` adds. All kinds are the same here.
+public struct ScenePadding: Equatable, Sendable {
+    let name: String
+    public static let minimum = Self(name: "minimum"), navigationBar = Self(name: "navigationBar")
+}
+struct ScenePaddingModifier: ViewModifier {
+    let edges: Edge.Set
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    func body(content: Content) -> some View { content.padding(edges, sizeClass == .regular ? 20 : 16) }
 }

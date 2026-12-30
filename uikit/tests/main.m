@@ -1657,6 +1657,27 @@ static void TestZoom(void) {
   SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(150, 240)); SIMHostAdvance(2);
   [f becomeFirstResponder];
   CHECK([c.view endEditing:YES] && !f.isFirstResponder);
+  // Asked before they are in a window, views take the keyboard once they get there, unless they are told to let go again.
+  UIView *page = [UIView new];
+  UITextField *early = [[UITextField alloc] initWithFrame:CGRectMake(0, 80, 200, 30)];
+  UITextView *text = [[UITextView alloc] initWithFrame:CGRectMake(0, 120, 200, 30)];
+  [page addSubview:early]; [page addSubview:text];
+  CHECK(![early becomeFirstResponder] && !early.isFirstResponder);
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(early.isFirstResponder && early.isEditing);
+  [page removeFromSuperview];
+  CHECK(!early.isFirstResponder);
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(!early.isFirstResponder, "only once");
+  [page removeFromSuperview];
+  [text becomeFirstResponder]; [text resignFirstResponder];
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(!text.isFirstResponder);
+  [page removeFromSuperview];
+  [text becomeFirstResponder];
+  [c.view addSubview:page]; SIMHostAdvance(0.1);
+  CHECK(text.isFirstResponder);
+  [page removeFromSuperview];
 }
 static void TestSmallNames(void) {
   CGFloat h, s, b, a;
@@ -3734,6 +3755,12 @@ static void TestCollectionMembers(NSString *dir) {
 @implementation NamedThing
 @end
 extern void SIMReadTimeZone(void);
+static void TestLooseCoordinateSpaces(void) {
+  UIView *top = [[UIView alloc] initWithFrame:CGRectMake(5, 5, 100, 100)], *mid = [[UIView alloc] initWithFrame:CGRectMake(16, 8, 60, 60)], *low = [[UIView alloc] initWithFrame:CGRectMake(1, 2, 10, 10)];
+  [top addSubview:mid]; [mid addSubview:low];
+  CHECK(CGRectEqualToRect([low convertRect:low.bounds toCoordinateSpace:top], CGRectMake(17, 10, 10, 10)));
+  CHECK(CGPointEqualToPoint([low convertPoint:CGPointMake(17, 10) fromCoordinateSpace:top], CGPointZero));
+}
 static void TestMovedCaret(void) {
   // An empty text has its caret where the container puts its first line.
   NSTextStorage *t = [NSTextStorage new]; NSLayoutManager *l = [NSLayoutManager new]; [t addLayoutManager:l];
@@ -6824,6 +6851,7 @@ int main(int argc, char **argv) {
     TestTextItems(dir);
     TestTimeZone();
     TestMovedCaret();
+    TestLooseCoordinateSpaces();
     TestDrawingState();
     TestSeparators(dir);
     TestDocuments();

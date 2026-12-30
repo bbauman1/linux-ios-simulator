@@ -36,7 +36,9 @@ export class Recorder {
     const bt709 = ["-colorspace", "bt709", "-color_primaries", "bt709", "-color_trc", "bt709"];
     this.#ffmpeg = spawn("ffmpeg", [
       "-v", "error", "-f", "matroska", "-i", "-", "-fps_mode", "passthrough", "-enc_time_base", "1:1000",
-      "-vf", "scale=out_color_matrix=bt709:out_range=tv", "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+      "-vf", "scale=out_color_matrix=bt709:out_range=tv",
+      // Recording shares the processor with the app, so half the work is worth a larger file (about 4 Mbit/s in motion).
+      "-c:v", "libx264", "-preset", "ultrafast", "-x264-params", "cabac=1", "-crf", "20",
       "-pix_fmt", "yuv420p", ...bt709, "-movflags", "+faststart", "-y", file,
     ], { stdio: ["pipe", "ignore", "pipe"] });
     let errors = "";

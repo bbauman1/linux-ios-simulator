@@ -69,11 +69,39 @@ extension UIViewControllerRepresentable where Coordinator == Void { public func 
 
 // MARK: How it works
 
+extension UIView {
+    /// The first view in here that can take the keyboard, or the one that has it
+    var _focusable: UIView? { canBecomeFirstResponder ? self : subviews.lazy.compactMap(\._focusable).first }
+    var _firstResponder: UIView? { isFirstResponder ? self : subviews.lazy.compactMap(\._firstResponder).first }
+}
+
 @MainActor final class Made {
     let view: UIView, controller: UIViewController?, coordinator: Any, dismantle: () -> Void
     var size: (ProposedViewSize) -> CGSize? = { _ in nil }
     var environment = EnvironmentValues()  // the latest
     let id = "_SIMView-" + UUID().uuidString
+    /// What `focused` around the view last asked for, and what tells it when the person moves the keyboard
+    private var wantsFocus = false, listeners: [NSObjectProtocol] = []
+    /// Returns what to change, if anything.
+    func follow(_ focus: Binding<Bool>?) -> Bool? {
+        guard let focus else { return nil }
+        if listeners.isEmpty {
+            for (name, begins) in [(UITextField.textDidBeginEditingNotification, true), (UITextView.textDidBeginEditingNotification, true), (UITextField.textDidEndEditingNotification, false), (UITextView.textDidEndEditingNotification, false)] {
+                listeners.append(NotificationCenter.default.addObserver(forName: name, object: nil, queue: nil) { [weak self] note in
+                    MainActor.assumeIsolated {
+                        guard let self, let editor = note.object as? UIView, editor.isDescendant(of: self.view), let focus = self.environment.focusBinding, focus.wrappedValue != begins else { return }
+                        self.wantsFocus = begins
+                        focus.wrappedValue = begins
+                    }
+                })
+            }
+        }
+        let wants = focus.wrappedValue
+        guard wants != wantsFocus else { return nil }
+        wantsFocus = wants
+        return wants
+    }
+    isolated deinit { listeners.forEach(NotificationCenter.default.removeObserver) }
     init(view: UIView, controller: UIViewController?, coordinator: Any, dismantle: @escaping () -> Void) {
         self.view = view; self.controller = controller; self.coordinator = coordinator; self.dismantle = dismantle
     }
@@ -94,6 +122,8 @@ struct Maker {
         maker.update(m, env)
         HostView.current = before
         host?.environments[m.id] = env
+        let focus = m.follow(env.focusBinding)
+        if let focus { host?.focusing[m.id] = focus }
         if made != nil { HostView.pass(env, to: m.view) }
         guard made == nil else { return m }
         made = m
@@ -107,6 +137,7 @@ struct Maker {
         host = env._uiHost.view
         host?.embedded[m.id] = m.view
         host?.environments[m.id] = env
+        if let focus { host?.focusing[m.id] = focus }
         if let c = m.controller {
             var next: UIResponder? = host
             while let r = next, !(r is UIViewController) { next = r.next }
@@ -118,6 +149,7 @@ struct Maker {
         guard let m = made else { return }
         host?.embedded[m.id] = nil
         host?.environments[m.id] = nil
+        host?.focusing[m.id] = nil
         if let c = m.controller { c.willMove(toParent: nil); m.view.removeFromSuperview(); c.removeFromParent() } else { m.view.removeFromSuperview() }
         m.dismantle()
     }

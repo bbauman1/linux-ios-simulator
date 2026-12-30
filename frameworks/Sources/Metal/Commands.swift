@@ -513,7 +513,7 @@ final class BlitEncoder: Encoder, MTLBlitCommandEncoder {
     for s in 0..<sliceCount { for l in 0..<levelCount { copy(from: a, sourceSlice: sourceSlice + s, sourceLevel: sourceLevel + l, sourceOrigin: MTLOrigin(), sourceSize: t.size(sourceLevel + l), to: b, destinationSlice: destinationSlice + s, destinationLevel: destinationLevel + l, destinationOrigin: MTLOrigin()) } }
   }
   func copy(from a: any MTLTexture, sourceSlice: Int, sourceLevel: Int, sourceOrigin: MTLOrigin, sourceSize n: MTLSize, to b: any MTLTexture, destinationSlice: Int, destinationLevel: Int, destinationOrigin: MTLOrigin) {
-    guard let a = a as? Texture, let b = b as? Texture, a.pixel == b.pixel else { return NSLog("tapsim: Metal copy between formats that don't match") }
+    guard let a = a as? Texture, let b = b as? Texture, a.pixel == b.pixel, (a.blocks == nil) == (b.blocks == nil) else { return NSLog("tapsim: Metal copy between formats that don't match") }
     buffer.add {
       guard a.holds(sourceOrigin, n, level: sourceLevel, slice: sourceSlice * a.sampleCount) else { return NSLog("tapsim: Metal copy outside a texture") }
       let l = UInt32(sourceLevel), stride = cm_stride(a.shared, l)
@@ -526,11 +526,11 @@ final class BlitEncoder: Encoder, MTLBlitCommandEncoder {
     return ok
   }
   func copy(from a: any MTLBuffer, sourceOffset: Int, sourceBytesPerRow: Int, sourceBytesPerImage: Int, sourceSize n: MTLSize, to b: any MTLTexture, destinationSlice: Int, destinationLevel: Int, destinationOrigin: MTLOrigin, options: MTLBlitOption) {
-    guard let t = b as? Texture, holds(a, sourceOffset, sourceBytesPerRow, sourceBytesPerImage, n, t.pixel) else { return }
-    buffer.add { t.move(a.contents() + sourceOffset, stride: sourceBytesPerRow, image: sourceBytesPerImage, destinationOrigin, n, level: destinationLevel, slice: destinationSlice, in: true) }
+    guard let t = b as? Texture, holds(a, sourceOffset, sourceBytesPerRow, sourceBytesPerImage, t.blocks.map { MTLSize(width: $0.rowBytes(n.width), height: $0.rows(n.height), depth: n.depth) } ?? n, t.blocks == nil ? t.pixel : 1) else { return }
+    buffer.add { t.fill(a.contents() + sourceOffset, stride: sourceBytesPerRow, image: sourceBytesPerImage, destinationOrigin, n, level: destinationLevel, slice: destinationSlice) }
   }
   func copy(from a: any MTLTexture, sourceSlice: Int, sourceLevel: Int, sourceOrigin: MTLOrigin, sourceSize n: MTLSize, to b: any MTLBuffer, destinationOffset: Int, destinationBytesPerRow: Int, destinationBytesPerImage: Int, options: MTLBlitOption) {
-    guard let t = a as? Texture, holds(b, destinationOffset, destinationBytesPerRow, destinationBytesPerImage, n, t.pixel) else { return }
+    guard let t = a as? Texture, !t.packed(), holds(b, destinationOffset, destinationBytesPerRow, destinationBytesPerImage, n, t.pixel) else { return }
     buffer.add { t.move(b.contents() + destinationOffset, stride: destinationBytesPerRow, image: destinationBytesPerImage, sourceOrigin, n, level: sourceLevel, slice: sourceSlice, in: false) }
   }
   func synchronize(resource: any MTLResource) {}
