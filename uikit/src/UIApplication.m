@@ -55,6 +55,10 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
 @implementation UIDropShadowView
 @end
 
+NSNotificationName const UIWindowDidBecomeVisibleNotification = @"UIWindowDidBecomeVisibleNotification";
+NSNotificationName const UIWindowDidBecomeHiddenNotification = @"UIWindowDidBecomeHiddenNotification";
+NSNotificationName const UIWindowDidBecomeKeyNotification = @"UIWindowDidBecomeKeyNotification";
+NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignKeyNotification";
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
 - (instancetype)init { return [self initWithFrame:UIScreen.mainScreen.bounds]; }
@@ -96,6 +100,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
   [super setHidden:h];
   [UIApplication.sharedApplication simWindow:self visible:!h];
   if (!h) [self simInstallRoot];
+  [NSNotificationCenter.defaultCenter postNotificationName:h ? UIWindowDidBecomeHiddenNotification : UIWindowDidBecomeVisibleNotification object:self];
 }
 - (void)setWindowLevel:(UIWindowLevel)l { _windowLevel = l; self.layer.zPosition = l; }
 - (BOOL)isKeyWindow { return UIApplication.sharedApplication.keyWindow == self; }
@@ -122,6 +127,7 @@ const UIWindowLevel UIWindowLevelNormal = 0, UIWindowLevelStatusBar = 1000, UIWi
       for (UIGestureRecognizer *g in v.gestureRecognizers) {
         id<UIGestureRecognizerDelegate> d = g.delegate;
         if (!g.enabled || ![g.allowedTouchTypes containsObject:@(t.type)]) continue;
+        if (![g shouldReceiveEvent:e] || ([d respondsToSelector:@selector(gestureRecognizer:shouldReceiveEvent:)] && ![d gestureRecognizer:g shouldReceiveEvent:e])) continue;
         if ([d respondsToSelector:@selector(gestureRecognizer:shouldReceiveTouch:)] && ![d gestureRecognizer:g shouldReceiveTouch:t]) continue;
         [gs addObject:g];
       }
@@ -385,14 +391,17 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
   } else {
     [w.layer removeFromSuperlayer];
     [_visible removeObjectIdenticalTo:w];
-    if (_key == w) _key = nil;
+    if (_key == w) [self simMakeKey:nil];
   }
 }
 - (void)simMakeKey:(UIWindow *)w {
   if (_key == w) return;
-  [_key resignKeyWindow];
+  UIWindow *old = _key;
+  [old resignKeyWindow];
   _key = w;
+  if (old) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidResignKeyNotification object:old];
   [w becomeKeyWindow];
+  if (w) [NSNotificationCenter.defaultCenter postNotificationName:UIWindowDidBecomeKeyNotification object:w];
 }
 - (UIResponder *)nextResponder {
   id d = self.delegate;

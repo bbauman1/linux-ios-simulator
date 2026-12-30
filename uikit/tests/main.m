@@ -1974,6 +1974,126 @@ static void TestLabelsKeepTheirText(void) {
 - (void)willTransitionToState:(UITableViewCellStateMask)s { [super willTransitionToState:s]; [log addObject:@(s)]; }
 - (void)didTransitionToState:(UITableViewCellStateMask)s { [super didTransitionToState:s]; [log addObject:@(s + 10)]; }
 @end
+@interface _MissedPage : UIViewController <UITableViewDataSource, UITableViewDelegate, UIGestureRecognizerDelegate, UINavigationControllerDelegate> { @package NSMutableString *log; int margins; BOOL refuses; }
+@end
+@implementation _MissedPage
+- (void)viewLayoutMarginsDidChange { [super viewLayoutMarginsDidChange]; margins++; }
+- (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 3; }
+- (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)p { UITableViewCell *c = [UITableViewCell new]; c.textLabel.text = @"Row"; return c; }
+- (void)tableView:(UITableView *)t didSelectRowAtIndexPath:(NSIndexPath *)p { [log appendString:@"s"]; }
+- (BOOL)tableView:(UITableView *)t canPerformPrimaryActionForRowAtIndexPath:(NSIndexPath *)p { return p.row != 1; }
+- (void)tableView:(UITableView *)t performPrimaryActionForRowAtIndexPath:(NSIndexPath *)p { [log appendString:@"p"]; }
+- (UIContextMenuConfiguration *)tableView:(UITableView *)t contextMenuConfigurationForRowAtIndexPath:(NSIndexPath *)p point:(CGPoint)at {
+  return [UIContextMenuConfiguration configurationWithIdentifier:nil previewProvider:nil actionProvider:^UIMenu *(NSArray *a) { return [UIMenu menuWithTitle:@"" children:@[ [UIAction actionWithTitle:@"Copy" image:nil identifier:nil handler:^(UIAction *x) {}] ]]; }];
+}
+- (void)tableView:(UITableView *)t willDisplayContextMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a { [log appendString:@"d"]; }
+- (void)tableView:(UITableView *)t willEndContextMenuInteractionWithConfiguration:(UIContextMenuConfiguration *)c animator:(id<UIContextMenuInteractionAnimating>)a { [log appendString:@"e"]; }
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)g shouldReceiveEvent:(UIEvent *)e { return !refuses; }
+- (UIInterfaceOrientationMask)navigationControllerSupportedInterfaceOrientations:(UINavigationController *)n { return UIInterfaceOrientationMaskLandscape; }
+@end
+@interface _ShowingBox : UIViewController { @package UIViewController *shown; }
+@end
+@implementation _ShowingBox
+- (void)showViewController:(UIViewController *)c sender:(id)s { shown = c; }
+@end
+static void TestMissedMembers(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  NSMutableArray *told = [NSMutableArray new];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  NSMutableArray *tokens = [NSMutableArray new];
+  for (NSString *n in @[ UIWindowDidBecomeVisibleNotification, UIWindowDidBecomeHiddenNotification, UIWindowDidBecomeKeyNotification, UIWindowDidResignKeyNotification ])
+    [tokens addObject:[NSNotificationCenter.defaultCenter addObserverForName:n object:w queue:nil usingBlock:^(NSNotification *x) { [told addObject:x.name]; }]];
+  _MissedPage *page = [_MissedPage new];
+  page->log = [NSMutableString new];
+  w.rootViewController = page;
+  [w makeKeyAndVisible];
+  CHECK([told isEqual:(@[ UIWindowDidBecomeVisibleNotification, UIWindowDidBecomeKeyNotification ])], "windows tell: %s", told.description.UTF8String);
+  SIMHostAdvance(0.1);
+  // Margins of a page.
+  int first = page->margins;
+  page.view.layoutMargins = UIEdgeInsetsMake(5, 0, 0, 40);
+  UIEdgeInsets m = page.view.layoutMargins;
+  CHECK(m.left == 16 && m.right == 40 && m.top == 5 && page->margins == first + 1, "least margins: %g %g %d", m.left, m.right, page->margins - first);
+  page.viewRespectsSystemMinimumLayoutMargins = NO;
+  page.view.layoutMargins = UIEdgeInsetsZero;
+  CHECK(page.view.layoutMargins.left == 0, "own margins");
+  // Rows: the main action, and what is told about menus.
+  UITableView *table = [[UITableView alloc] initWithFrame:CGRectMake(0, 100, 393, 300) style:UITableViewStylePlain];
+  table.dataSource = page; table.delegate = page;
+  [page.view addSubview:table];
+  SIMHostAdvance(0.1);
+  for (int i = 0; i < 2; i++) {
+    CGPoint p = CGPointMake(100, 122 + 44 * i);
+    SIMHostTouch(UITouchPhaseBegan, 0, p); SIMHostAdvance(0.1); SIMHostTouch(UITouchPhaseEnded, 0, p); SIMHostAdvance(0.5);
+  }
+  CHECK([page->log isEqual:@"sps"], "main action of rows: %s", page->log.UTF8String);
+  [page->log setString:@""];
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(100, 122));
+  for (int i = 0; i < 12; i++) SIMHostAdvance(0.1);
+  SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(100, 122));
+  for (int i = 0; i < 5; i++) SIMHostAdvance(0.1);
+  CHECK([page->log isEqual:@"d"], "a menu opens: %s", page->log.UTF8String);
+  SIMHostTouch(UITouchPhaseBegan, 0, CGPointMake(200, 800)); SIMHostAdvance(0.05); SIMHostTouch(UITouchPhaseEnded, 0, CGPointMake(200, 800));
+  for (int i = 0; i < 8; i++) SIMHostAdvance(0.1);
+  CHECK([page->log isEqual:@"de"], "and closes: %s", page->log.UTF8String);
+  // A tap and then a finger that stays.
+  UIView *pad = [[UIView alloc] initWithFrame:CGRectMake(0, 500, 393, 200)];
+  [page.view addSubview:pad];
+  UILongPressGestureRecognizer *press = [[UILongPressGestureRecognizer alloc] initWithTarget:nil action:NULL];
+  press.numberOfTapsRequired = 1; press.delegate = page;
+  [pad addGestureRecognizer:press];
+  CGPoint at = CGPointMake(200, 600);
+  SIMHostTouch(UITouchPhaseBegan, 0, at);
+  for (int i = 0; i < 7; i++) SIMHostAdvance(0.1);
+  CHECK(press.state == UIGestureRecognizerStatePossible, "no press without the tap");
+  SIMHostTouch(UITouchPhaseEnded, 0, at); SIMHostAdvance(0.6);
+  SIMHostTouch(UITouchPhaseBegan, 0, at); SIMHostAdvance(0.05); SIMHostTouch(UITouchPhaseEnded, 0, at); SIMHostAdvance(0.1);
+  SIMHostTouch(UITouchPhaseBegan, 0, at);
+  for (int i = 0; i < 7; i++) SIMHostAdvance(0.1);
+  CHECK(press.state == UIGestureRecognizerStateBegan, "tap and press: %d", (int)press.state);
+  SIMHostTouch(UITouchPhaseEnded, 0, at); SIMHostAdvance(0.6);
+  // Two fingers.
+  press.numberOfTapsRequired = 0; press.numberOfTouchesRequired = 2;
+  SIMHostTouch(UITouchPhaseBegan, 0, at);
+  for (int i = 0; i < 7; i++) SIMHostAdvance(0.1);
+  CHECK(press.state == UIGestureRecognizerStatePossible, "one finger of two");
+  SIMHostTouch(UITouchPhaseBegan, 1, CGPointMake(260, 600));
+  for (int i = 0; i < 7; i++) SIMHostAdvance(0.1);
+  CHECK(press.state == UIGestureRecognizerStateBegan && press.numberOfTouches == 2, "two fingers: %d", (int)press.state);
+  SIMHostTouch(UITouchPhaseEnded, 0, at); SIMHostTouch(UITouchPhaseEnded, 1, CGPointMake(260, 600)); SIMHostAdvance(0.6);
+  press.numberOfTouchesRequired = 1; page->refuses = YES;
+  SIMHostTouch(UITouchPhaseBegan, 0, at);
+  for (int i = 0; i < 7; i++) SIMHostAdvance(0.1);
+  CHECK(press.numberOfTouches == 0, "refused events");
+  SIMHostTouch(UITouchPhaseEnded, 0, at); SIMHostAdvance(0.6);
+  // Turning around a corner.
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(10, 10, 100, 50)];
+  v.anchorPoint = CGPointZero;
+  CHECK(v.center.x == 60 && v.frame.origin.x == 60 && v.frame.origin.y == 35, "anchor point: %g %g", v.frame.origin.x, v.frame.origin.y);
+  // Containers that show pages in their own way.
+  _ShowingBox *box = [_ShowingBox new];
+  UIViewController *inner = [UIViewController new], *next = [UIViewController new];
+  [box addChildViewController:inner];
+  [inner showViewController:next sender:nil];
+  CHECK(box->shown == next && [inner targetViewControllerForAction:@selector(showViewController:sender:) sender:nil] == box, "own ways to show");
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:[UIViewController new]];
+  CHECK(nav.supportedInterfaceOrientations == UIInterfaceOrientationMaskAllButUpsideDown, "turning");
+  nav.delegate = page;
+  CHECK(nav.supportedInterfaceOrientations == UIInterfaceOrientationMaskLandscape, "turning by the delegate");
+  UITab *tab = [[UITab alloc] initWithTitle:@"One" image:nil identifier:@"one" viewControllerProvider:^UIViewController *(UITab *t) { return [[UINavigationController alloc] initWithRootViewController:[UIViewController new]]; }];
+  UITabBarController *tabs = [UITabBarController new];
+  tabs.tabs = @[ tab ];
+  [tabs loadViewIfNeeded];
+  CHECK(((UINavigationController *)tabs.selectedViewController).topViewController.tab == tab, "the tab of a page");
+  UIListContentConfiguration *c = [UIListContentConfiguration prominentInsetGroupedHeaderConfiguration];
+  c.text = @"Header"; c.alpha = 0.5;
+  UIView *made = [c makeContentView];
+  CHECK(made.subviews.firstObject.alpha == 0.5 && [(UIListContentConfiguration *)[c copy] alpha] == 0.5, "faint content");
+  w.hidden = YES;
+  [before makeKeyWindow];
+  CHECK([told.lastObject isEqual:UIWindowDidBecomeHiddenNotification] && [told containsObject:UIWindowDidResignKeyNotification], "windows tell at the end: %s", told.description.UTF8String);
+  for (id x in tokens) [NSNotificationCenter.defaultCenter removeObserver:x];
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -8367,7 +8487,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();

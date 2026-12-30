@@ -190,6 +190,9 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 /// The look of the list that the cell or header is in.
 + (instancetype)listCellConfiguration;
 + (instancetype)listHeaderConfiguration;
+/// A sidebar of a phone looks like a grouped list.
++ (instancetype)listSidebarCellConfiguration;
++ (instancetype)listAccompaniedSidebarCellConfiguration;
 + (instancetype)listFooterConfiguration;
 + (instancetype)listPlainHeaderFooterConfiguration;
 + (instancetype)listGroupedHeaderFooterConfiguration;
@@ -269,6 +272,9 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 /// The menu that opens when an item is held. The second is the older way, for one item.
 - (nullable UIContextMenuConfiguration *)collectionView:(UICollectionView *)collectionView contextMenuConfigurationForItemsAtIndexPaths:(NSArray<NSIndexPath *> *)indexPaths point:(CGPoint)point;
 - (nullable UIContextMenuConfiguration *)collectionView:(UICollectionView *)collectionView contextMenuConfigurationForItemAtIndexPath:(NSIndexPath *)indexPath point:(CGPoint)point;
+- (nullable UITargetedPreview *)collectionView:(UICollectionView *)collectionView contextMenuConfiguration:(UIContextMenuConfiguration *)configuration highlightPreviewForItemAtIndexPath:(NSIndexPath *)indexPath NS_SWIFT_NAME(collectionView(_:contextMenuConfiguration:highlightPreviewForItemAt:));
+- (void)collectionView:(UICollectionView *)collectionView willDisplayContextMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator NS_SWIFT_NAME(collectionView(_:willDisplayContextMenu:animator:));
+- (void)collectionView:(UICollectionView *)collectionView willEndContextMenuInteractionWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(nullable id<UIContextMenuInteractionAnimating>)animator NS_SWIFT_NAME(collectionView(_:willEndContextMenuInteraction:animator:));
 - (void)collectionView:(UICollectionView *)collectionView willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)configuration animator:(id<UIContextMenuInteractionCommitAnimating>)animator;
 - (void)collectionView:(UICollectionView *)collectionView didDeselectItemAtIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView willDisplayCell:(UICollectionViewCell *)cell forItemAtIndexPath:(NSIndexPath *)indexPath;

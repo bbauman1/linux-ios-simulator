@@ -155,12 +155,20 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 - (NSDirectionalEdgeInsets)directionalLayoutMargins { UIEdgeInsets m = _layoutMargins; if (self.simRTL) return NSDirectionalEdgeInsetsMake(m.top, m.right, m.bottom, m.left); return NSDirectionalEdgeInsetsMake(m.top, m.left, m.bottom, m.right); }
 - (void)setDirectionalLayoutMargins:(NSDirectionalEdgeInsets)m { self.layoutMargins = self.simRTL ? UIEdgeInsetsMake(m.top, m.trailing, m.bottom, m.leading) : UIEdgeInsetsMake(m.top, m.leading, m.bottom, m.trailing); }
 - (void)setLayoutMargins:(UIEdgeInsets)m {
+  UIViewController *page = self.simViewController;
+  if (page.viewRespectsSystemMinimumLayoutMargins) {
+    NSDirectionalEdgeInsets least = page.systemMinimumLayoutMargins;
+    m.left = MAX(m.left, least.leading); m.right = MAX(m.right, least.trailing);
+  }
   if (UIEdgeInsetsEqualToEdgeInsets(m, _layoutMargins)) return;
   _layoutMargins = m;
   if (_simLayoutIfLoaded) [self simMarkLayoutDirty];
   [self layoutMarginsDidChange];
+  [self.simViewController viewLayoutMarginsDidChange];
 }
 - (void)layoutMarginsDidChange {}
+- (CGPoint)anchorPoint { return self.layer.anchorPoint; }
+- (void)setAnchorPoint:(CGPoint)p { self.layer.anchorPoint = p; }
 - (NSArray<UIView *> *)simAccessibilityChildren { return nil; }
 - (CGRect)simAccessibilityRect { return self.bounds; }
 - (void)safeAreaInsetsDidChange {}

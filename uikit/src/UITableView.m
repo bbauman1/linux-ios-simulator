@@ -152,6 +152,14 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
   UIView *cell = [self cellForRowAtIndexPath:_heldRow];
   return p ?: cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
 }
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UITableViewDelegate> d = self.simAsked;
+  if ([d respondsToSelector:@selector(tableView:willDisplayContextMenuWithConfiguration:animator:)]) [d tableView:self willDisplayContextMenuWithConfiguration:c animator:a];
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willEndForConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UITableViewDelegate> d = self.simAsked;
+  if ([d respondsToSelector:@selector(tableView:willEndContextMenuInteractionWithConfiguration:animator:)]) [d tableView:self willEndContextMenuInteractionWithConfiguration:c animator:a];
+}
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
   id<UITableViewDelegate> d = self.simAsked;
   if ([d respondsToSelector:@selector(tableView:willPerformPreviewActionForMenuWithConfiguration:animator:)]) [d tableView:self willPerformPreviewActionForMenuWithConfiguration:c animator:a];
@@ -668,6 +676,8 @@ NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableVi
       UITableViewCell *picked = [self cellForRowAtIndexPath:to];
       [picked.simSelectTrigger performSelector:@selector(fire:) withObject:picked];
       if ([d respondsToSelector:@selector(tableView:didSelectRowAtIndexPath:)]) [d tableView:self didSelectRowAtIndexPath:to];
+      if (!self.editing && [d respondsToSelector:@selector(tableView:performPrimaryActionForRowAtIndexPath:)] &&
+          (![d respondsToSelector:@selector(tableView:canPerformPrimaryActionForRowAtIndexPath:)] || [d tableView:self canPerformPrimaryActionForRowAtIndexPath:to])) [d tableView:self performPrimaryActionForRowAtIndexPath:to];
       return;
     }
   }

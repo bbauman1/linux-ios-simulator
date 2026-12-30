@@ -119,6 +119,15 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     check(button.effectiveContentHorizontalAlignment == .center, "alignment of content")
     check(!Panel(frame: .zero).canBecomeKey, "windows")
     check(Scenes().stateRestorationActivity(for: UIScene()) == nil, "scene delegates")
+    let long = UILongPressGestureRecognizer(); long.numberOfTapsRequired = 1; long.numberOfTouchesRequired = 2; check(long.modifierFlags.isEmpty, "gestures")
+    x.anchorPoint = CGPoint(x: 0, y: 1); check(x.layer.anchorPoint.y == 1, "anchor points")
+    let label = UILabel(); label.lineBreakStrategy = .hangulWordPriority; label.allowsDefaultTighteningForTruncation = true; check(label.lineBreakStrategy == .hangulWordPriority, "labels")
+    page.viewRespectsSystemMinimumLayoutMargins = false; check(page.systemMinimumLayoutMargins.leading == 16 && page.tab == nil, "page margins")
+    check(page.targetViewController(forAction: #selector(UIViewController.show(_:sender:)), sender: nil) !== x, "targets")
+    var header = UIListContentConfiguration.prominentInsetGroupedHeader(); header.alpha = 0.5; check(header.alpha == 0.5, "headers")
+    _ = [UIListContentConfiguration.header(), .footer(), .plainFooter(), .extraProminentInsetGroupedHeader(), .sidebarHeader(), .sidebarCell(), .sidebarSubtitleCell(), .accompaniedSidebarCell(), .accompaniedSidebarSubtitleCell()]
+    _ = [UIBackgroundConfiguration.listSidebarCell(), .listAccompaniedSidebarCell()]
+    _ = [UIWindow.didBecomeVisibleNotification, UIWindow.didBecomeHiddenNotification, UIWindow.didBecomeKeyNotification, UIWindow.didResignKeyNotification]
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

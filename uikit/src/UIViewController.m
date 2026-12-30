@@ -3,7 +3,7 @@
 #import "SIMNib.h"
 
 typedef NS_ENUM(int, Appearance) { Gone, Appearing, Shown, Disappearing };
-@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated, _tellAppearing; UIBarButtonItem *_editItem; }
+@implementation UIViewController { UIView *_view; NSMutableArray<UIViewController *> *_children; Appearance _appearance; BOOL _animated, _tellAppearing, _ownMargins; UIBarButtonItem *_editItem; }
 SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)setEditing:(BOOL)e { [self setEditing:e animated:NO]; }
 - (void)setEditing:(BOOL)e animated:(BOOL)a {
@@ -96,18 +96,28 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 }
 - (void)encodeWithCoder:(NSCoder *)coder { [NSException raise:NSInvalidArgumentException format:@"%@ cannot be archived", [self class]]; }
 - (void)showViewController:(UIViewController *)vc sender:(id)sender {
-  for (UIViewController *p = _parentViewController; p; p = p.parentViewController)
-    if ([p respondsToSelector:@selector(showViewController:sender:)] && [p isKindOfClass:[UINavigationController class]]) { [p showViewController:vc sender:sender]; return; }
+  UIViewController *p = [_parentViewController targetViewControllerForAction:_cmd sender:sender];
+  if (p) { [p showViewController:vc sender:sender]; return; }
   [self presentViewController:vc animated:YES completion:nil];
 }
+- (UIViewController *)targetViewControllerForAction:(SEL)a sender:(id)sender {
+  IMP plain = class_getMethodImplementation([UIViewController class], a);
+  for (UIViewController *p = self; p; p = p.parentViewController)
+    if ([p respondsToSelector:a] && (![UIViewController instancesRespondToSelector:a] || class_getMethodImplementation(object_getClass(p), a) != plain) && [p canPerformAction:a withSender:sender]) return p;
+  return nil;
+}
+- (NSDirectionalEdgeInsets)systemMinimumLayoutMargins { return NSDirectionalEdgeInsetsMake(0, 16, 0, 16); }
+- (BOOL)viewRespectsSystemMinimumLayoutMargins { return !_ownMargins; }
+- (void)setViewRespectsSystemMinimumLayoutMargins:(BOOL)r { _ownMargins = !r; if (r && _view) _view.layoutMargins = _view.layoutMargins; }
+- (void)viewLayoutMarginsDidChange {}
 - (void)showDetailViewController:(UIViewController *)vc sender:(id)sender { [self showViewController:vc sender:sender]; }
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }
 - (void)setView:(UIView *)v {
   _view.simViewController = nil;
   _view = v;
+  v.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 16);  // the system minimum on iPhone; the safe area is added to it
   v.simViewController = self;
   if (_overrideUserInterfaceStyle || SIMAnyOverrides) [v simUpdateTraits];
-  v.layoutMargins = UIEdgeInsetsMake(0, 16, 0, 16);  // the system minimum on iPhone; the safe area is added to it
 }
 - (UIView *)viewIfLoaded { return _view; }
 - (BOOL)isViewLoaded { return _view != nil; }

@@ -131,6 +131,8 @@ public struct UIBackgroundConfiguration: _ObjectValue {
   public static func listPlainCell() -> Self { Self(_ObjectiveCType.listPlainCell()) }
   public static func listGroupedCell() -> Self { Self(_ObjectiveCType.listGroupedCell()) }
   public static func listCell() -> Self { Self(_ObjectiveCType.listCell()) }
+  public static func listSidebarCell() -> Self { Self(_ObjectiveCType.listSidebarCell()) }
+  public static func listAccompaniedSidebarCell() -> Self { Self(_ObjectiveCType.listAccompaniedSidebarCell()) }
   public static func listHeader() -> Self { Self(_ObjectiveCType.listHeader()) }
   public static func listFooter() -> Self { Self(_ObjectiveCType.listFooter()) }
   public static func listPlainHeaderFooter() -> Self { Self(_ObjectiveCType.listPlainHeaderFooter()) }
@@ -174,6 +176,16 @@ public struct UIListContentConfiguration: _ObjectValue, UIContentConfiguration {
   public static func plainHeader() -> Self { Self(_ObjectiveCType.plainHeader()) }
   public static func groupedHeader() -> Self { Self(_ObjectiveCType.groupedHeader()) }
   public static func groupedFooter() -> Self { Self(_ObjectiveCType.groupedFooter()) }
+  public static func header() -> Self { Self(_ObjectiveCType.header()) }
+  public static func footer() -> Self { Self(_ObjectiveCType.footer()) }
+  public static func plainFooter() -> Self { Self(_ObjectiveCType.plainFooter()) }
+  public static func prominentInsetGroupedHeader() -> Self { Self(_ObjectiveCType.prominentInsetGroupedHeader()) }
+  public static func extraProminentInsetGroupedHeader() -> Self { Self(_ObjectiveCType.extraProminentInsetGroupedHeader()) }
+  public static func sidebarHeader() -> Self { Self(_ObjectiveCType.sidebarHeader()) }
+  public static func sidebarCell() -> Self { Self(_ObjectiveCType.sidebarCell()) }
+  public static func sidebarSubtitleCell() -> Self { Self(_ObjectiveCType.sidebarSubtitleCell()) }
+  public static func accompaniedSidebarCell() -> Self { Self(_ObjectiveCType.accompaniedSidebarCell()) }
+  public static func accompaniedSidebarSubtitleCell() -> Self { Self(_ObjectiveCType.accompaniedSidebarSubtitleCell()) }
 
   /// Part of a configuration, read from its object and written back to it.
   @dynamicMemberLookup

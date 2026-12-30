@@ -63,6 +63,14 @@ typedef NS_ENUM(NSInteger, UIModalTransitionStyle) { UIModalTransitionStyleCover
 /// Calls updateConstraints of the view. Runs before the first layout, and after setNeedsUpdateConstraints of the view.
 - (void)updateViewConstraints;
 - (void)viewSafeAreaInsetsDidChange;
+- (void)viewLayoutMarginsDidChange;
+/// The view's margins at the sides are never smaller than these while the second is YES, as it is unless set.
+@property(nonatomic, readonly) NSDirectionalEdgeInsets systemMinimumLayoutMargins;
+@property(nonatomic) BOOL viewRespectsSystemMinimumLayoutMargins;
+/// This controller or the nearest one around it that has its own version of the method.
+- (nullable UIViewController *)targetViewControllerForAction:(SEL)action sender:(nullable id)sender NS_SWIFT_NAME(targetViewController(forAction:sender:));
+/// Kept: nothing has focus.
+@property(nullable, nonatomic, copy) NSString *focusGroupIdentifier;
 @property(nonatomic) UIEdgeInsets additionalSafeAreaInsets;
 /// For popovers, previews and containers.
 @property(nonatomic) CGSize preferredContentSize;

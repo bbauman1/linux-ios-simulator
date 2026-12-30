@@ -1033,6 +1033,11 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 
 @implementation UIViewController (UITabBarControllerItem)
 static char kItem;
+- (UITab *)tab {
+  UITabBarController *t = self.tabBarController;
+  for (UIViewController *c = self; c && t; c = c.parentViewController) { UITab *found = [t simTabOf:c]; if (found) return found; }
+  return nil;
+}
 - (UITabBarItem *)simTabItem { return objc_getAssociatedObject(self, &kItem); }
 - (UITabBarItem *)tabBarItem {
   UITabBarItem *i = self.simTabItem;

@@ -161,7 +161,17 @@
 }
 - (UITargetedPreview *)contextMenuInteraction:(UIContextMenuInteraction *)i configuration:(UIContextMenuConfiguration *)c highlightPreviewForItemWithIdentifier:(id)n {
   UIView *cell = _heldItem ? [self cellForItemAtIndexPath:_heldItem] : nil;
-  return cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
+  id<UICollectionViewDelegate> d = self.simAsked;
+  UITargetedPreview *p = _heldItem && [d respondsToSelector:@selector(collectionView:contextMenuConfiguration:highlightPreviewForItemAtIndexPath:)] ? [d collectionView:self contextMenuConfiguration:c highlightPreviewForItemAtIndexPath:_heldItem] : nil;
+  return p ?: cell ? [[UITargetedPreview alloc] initWithView:cell] : nil;
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willDisplayMenuForConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UICollectionViewDelegate> d = self.simAsked;
+  if ([d respondsToSelector:@selector(collectionView:willDisplayContextMenuWithConfiguration:animator:)]) [d collectionView:self willDisplayContextMenuWithConfiguration:c animator:a];
+}
+- (void)contextMenuInteraction:(UIContextMenuInteraction *)i willEndForConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
+  id<UICollectionViewDelegate> d = self.simAsked;
+  if ([d respondsToSelector:@selector(collectionView:willEndContextMenuInteractionWithConfiguration:animator:)]) [d collectionView:self willEndContextMenuInteractionWithConfiguration:c animator:a];
 }
 - (void)contextMenuInteraction:(UIContextMenuInteraction *)i willPerformPreviewActionForMenuWithConfiguration:(UIContextMenuConfiguration *)c animator:(id)a {
   id<UICollectionViewDelegate> d = self.simAsked;

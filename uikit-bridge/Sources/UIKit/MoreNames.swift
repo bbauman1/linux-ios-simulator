@@ -170,3 +170,6 @@ extension UIMenu {
         self.preferredElementSize = preferredElementSize
     }
 }
+extension UIFocusSystem {
+    public class func focusSystem(for environment: any UIFocusEnvironment) -> UIFocusSystem? { UIFocusSystem(for: environment) }
+}

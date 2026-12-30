@@ -76,6 +76,8 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 @property(nonatomic) CGPoint center;
 @property(nonatomic) CGAffineTransform transform;
 @property(nonatomic) CATransform3D transform3D;
+/// The point of the view that `center` places and transforms turn around, (0.5, 0.5) unless set.
+@property(nonatomic) CGPoint anchorPoint;
 @property(nonatomic) CGFloat contentScaleFactor;
 @property(nonatomic) BOOL autoresizesSubviews;
 @property(nonatomic) UIViewAutoresizing autoresizingMask;

@@ -90,6 +90,7 @@ typedef UIViewController *_Nonnull (^UITabViewControllerProvider)(UITab *tab);
 - (void)tabBarController:(UITabBarController *)tabBarController didSelectViewController:(UIViewController *)viewController;
 - (BOOL)tabBarController:(UITabBarController *)tabBarController shouldSelectTab:(UITab *)tab NS_SWIFT_NAME(tabBarController(_:shouldSelectTab:));
 - (void)tabBarController:(UITabBarController *)tabBarController didSelectTab:(UITab *)tab previousTab:(nullable UITab *)previousTab NS_SWIFT_NAME(tabBarController(_:didSelectTab:previousTab:));
+- (UIInterfaceOrientationMask)tabBarControllerSupportedInterfaceOrientations:(UITabBarController *)tabBarController NS_SWIFT_NAME(tabBarControllerSupportedInterfaceOrientations(_:));
 @end
 typedef NS_ENUM(NSInteger, UITabBarControllerMode) { UITabBarControllerModeAutomatic, UITabBarControllerModeTabBar, UITabBarControllerModeTabSidebar };
 /// Kept: a phone never shows it.
@@ -127,5 +128,7 @@ typedef NS_ENUM(NSInteger, UITabBarControllerMode) { UITabBarControllerModeAutom
 @interface UIViewController (UITabBarControllerItem)
 @property(null_resettable, nonatomic, strong) UITabBarItem *tabBarItem;
 @property(nullable, nonatomic, readonly, strong) UITabBarController *tabBarController;
+/// The tab that shows this controller or one around it.
+@property(nullable, nonatomic, readonly, strong) UITab *tab;
 @end
 NS_ASSUME_NONNULL_END
