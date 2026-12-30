@@ -155,7 +155,7 @@ extension ContainerValues { fileprivate var tone: String { get { self[ToneKey.se
             }
         }
         let h = phone(Search())
-        _ = h.element(label: "Find").map { h.tap($0) }
+        _ = h.element(label: "Find, Actions Menu").map { h.tap($0) }
         #expect(h.labels.contains("Rename"))
         h.tap(at: CGPoint(x: 10, y: 800))
         _ = h.element(label: "Start").map { h.tap($0) }

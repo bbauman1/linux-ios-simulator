@@ -41,7 +41,7 @@ in either look. The glass itself is drawn by SimRender, described in `rendering/
 Measured on test apps 06 and 14 against iOS 27.2 in light and dark. In a tab bar, the selection lifts
 into a lens that follows the finger, and so do the handles of sliders, switches and segmented controls. Pieces of glass in a
 `GlassEffectContainer` flow out of their neighbours and back into them (`GlassContainerItem`; `RenderNode.collectingGlass` joins
-the panes after each step of an animation). `ToolbarSpacer` splits bar buttons, also in the bar at the bottom of a page (`.bottomBar`, whose iOS 18 look is not measured), and `tabBarMinimizeBehavior`,
+the panes after each step of an animation). `ToolbarSpacer` splits bar buttons, also in the bar at the bottom of a page (`.bottomBar`), and `tabBarMinimizeBehavior`,
 `tabViewBottomAccessory` and `Tab(role: .search)` give the tab bar that shrinks. With `tabViewSearchActivation(.searchTabSelection)`, the search tab gets its own button and the tab bar turns into the field. Not done yet: the effects of `glassEffectID` beyond a view's own identity.
 
 Menus, context menus, sheets, detents, confirmation dialogs, popovers and alert text fields are measured on test apps 09 and 11:

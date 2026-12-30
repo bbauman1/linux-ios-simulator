@@ -1,6 +1,7 @@
 import Foundation
 
-/// The toolbar items at the bottom of a screen. Like Apple's, it stays behind the keyboard.
+/// The bar for `ToolbarItem(placement: .bottomBar)`, measured on iOS 18.0 with test app 16 and on iOS 27.2 with 14 and 16.
+/// Like Apple's, it stays behind the keyboard.
 struct BottomBar: View {
     let bar: StateLocation<BarContent>, title: TitleCollapse
     @Environment(\.usesGlass) private var usesGlass
@@ -13,7 +14,7 @@ struct BottomBar: View {
         if entries.contains(where: { !$0.element.isSpacer }), !content.hidesBottomBar, (editing?.coveredHeight ?? 0) == 0 {
             ChildrenReader(ForEach(entries, id: \.offset) { _, entry in
                 if !entry.isSpacer { entry.content.environment(\.font, usesGlass ? .body.weight(.medium) : nil) }
-                else if entry.isFlexible { Spacer(minLength: 0) }
+                else if usesGlass, entry.isFlexible { Spacer(minLength: 0) }
                 else { Color.clear.frame(width: 0, height: 0).trait { $0.splitsBarGlass = true } }
             }.environment(\.stackAxis, .horizontal)) { children in
                 if usesGlass { glass(children) } else { plain(children, content) }
@@ -59,17 +60,12 @@ struct BottomBar: View {
         }
     }
     private func plain(_ children: [ChildView], _ content: BarContent) -> some View {
-        // Without spaces of its own, the bar spreads its items out and centres a single one.
-        let items = children.filter { !$0.traits.splitsBarGlass }, spreads = !items.contains(where: \.traits.isSpacer)
-        return HStack(spacing: spreads ? 0 : 16) {
-            ForEach(Array(items.enumerated()), id: \.offset) { index, item in
-                if spreads, index > 0 { Spacer(minLength: 16) }
-                item
-            }
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.horizontal, 16)
-        .frame(height: 44)
-        .modifier(TabBarBackground(edge: title.bottom, style: content.bottomBackground, visibility: content.bottomVisibility))
+        // Texts keep 24 points from the edges and icons 16. Without a spacer, everything is at the leading end.
+        let items = children.filter { !$0.traits.splitsBarGlass }
+        let first = items.first?.traits.textLeading != nil, last = items.last?.traits.textLeading != nil
+        return HStack(spacing: 0) { ForEach(items, id: \.id) { child in if child.traits.isSpacer { Spacer(minLength: 0) } else { child.padding(.horizontal, 8) } } }
+            .frame(maxWidth: .infinity, alignment: .leading).frame(height: 44)
+            .padding(EdgeInsets(top: 5, leading: first ? 16 : 8, bottom: 0, trailing: last ? 16 : 8))
+            .modifier(TabBarBackground(edge: title.bottom, style: content.bottomBackground, visibility: content.bottomVisibility))
     }
 }

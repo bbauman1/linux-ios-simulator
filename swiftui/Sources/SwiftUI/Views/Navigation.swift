@@ -228,7 +228,7 @@ public struct NavigationStack<Data, Root: View>: View {
                 }
                 .modifyItems { ContentBottomItem($0, id: $1, env: $2, edge: title.bottom) }
                 // Outside of what is observed, since the list has settings for the bar of its own.
-                .overlay { SuggestionList(bar: bar, title: title) }
+                .overlay { SuggestionList(bar: bar, title: title).modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) } }
             if !fillsTabBar { FloatingSearch(bar: bar, title: title, floats: floats).zIndex(1) }
             BottomBar(bar: bar, title: title).zIndex(1)
         }
@@ -335,6 +335,8 @@ struct SearchRow: View {
     let hasFixedSearch = StateLocation(false)
     /// Whether there is more content under a bar at the bottom.
     let bottom = TabBarEdge()
+    /// The suggestion that is in the search field. The list of them stays away until the text changes.
+    let takenSuggestion = StateLocation<String?>(nil)
     /// Whether scrolling first folds the search field away, and then the large title.
     let foldsSearch = StateLocation(false)
     var collapsed: CGFloat { isSearching.current ? 0 : min(max(offset.current, 0), stops.last!) }
@@ -441,6 +443,9 @@ extension Text {
         return style.color.map { text.foregroundColor($0) } ?? text
     }
 }
+private struct TitleMenuStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View { configuration.label.foregroundStyle(Color.primary).opacity(configuration.isPressed ? 0.6 : 1) }
+}
 struct NavigationBar: View {
     @Environment(\.isInSheet) private var isInSheet
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -473,7 +478,8 @@ struct NavigationBar: View {
             if let menu = bar.titleMenu {
                 Menu { menu } label: {
                     HStack(spacing: 5) { text; Image(systemName: "chevron.down.circle.fill").font(.system(size: 17)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.secondary).accessibilityHidden(true) }
-                }.tint(Color.primary)
+                }
+                .buttonStyle(TitleMenuStyle()).environment(\.isInBar, true).accessibilityLabel(title + Text(verbatim: ", Actions Menu"))
             } else { text }
         }
     }
