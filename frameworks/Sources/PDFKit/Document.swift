@@ -14,8 +14,8 @@ public struct PDFDocumentAttribute: RawRepresentable, Hashable, Sendable {
 public struct PDFDocumentWriteOption: RawRepresentable, Hashable, Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let ownerPasswordOption = Self(rawValue: "kCGPDFContextOwnerPassword"), userPasswordOption = Self(rawValue: "kCGPDFContextUserPassword"), burnInAnnotationsOption = Self(rawValue: "PDFDocumentWriteOptionBurnInAnnotations")
-  public static let saveTextFromOCROption = Self(rawValue: "PDFDocumentWriteOptionSaveTextFromOCR"), saveImagesAsJPEGOption = Self(rawValue: "PDFDocumentWriteOptionSaveImagesAsJPEG"), optimizeImagesForScreenOption = Self(rawValue: "PDFDocumentWriteOptionOptimizeImagesForScreen")
+  public static let ownerPasswordOption = Self(rawValue: "PDFDocumentOwnerPasswordOption"), userPasswordOption = Self(rawValue: "PDFDocumentUserPasswordOption"), burnInAnnotationsOption = Self(rawValue: "PDFDocumentBurnInAnnotationsOption")
+  public static let saveTextFromOCROption = Self(rawValue: "PDFDocumentSaveTextFromOCROption"), saveImagesAsJPEGOption = Self(rawValue: "PDFDocumentSaveImagesAsJPEGOption"), optimizeImagesForScreenOption = Self(rawValue: "PDFDocumentOptimizeImagesForScreenOption")
 }
 extension Notification.Name {
   public static let PDFDocumentDidUnlock = Self("PDFDocumentDidUnlock"), PDFDocumentDidBeginFind = Self("PDFDocumentDidBeginFind"), PDFDocumentDidEndFind = Self("PDFDocumentDidEndFind"), PDFDocumentDidFindMatch = Self("PDFDocumentDidFindMatch")
@@ -188,7 +188,8 @@ open class PDFDocument: NSObject, @unchecked Sendable {
   }
   open private(set) var isFinding = false
   /// One page in each turn of the main queue, so that the app can show what was found and cancel.
-  open func beginFindString(_ string: String, withOptions options: NSString.CompareOptions = []) {
+  open func beginFindString(_ string: String, withOptions options: NSString.CompareOptions = []) { beginFindStrings([string], withOptions: options) }
+  open func beginFindStrings(_ strings: [String], withOptions options: NSString.CompareOptions = []) {
     cancelFindString()
     isFinding = true; searches += 1
     let search = searches
@@ -198,14 +199,13 @@ open class PDFDocument: NSObject, @unchecked Sendable {
         guard let self, isFinding, searches == search else { return }
         guard let page = page(at: i) else { isFinding = false; return tell(.PDFDocumentDidEndFind) { $0.documentDidEndDocumentFind($1) } }
         tell(.PDFDocumentDidBeginPageFind, [PDFDocumentPageIndexKey: i]) { _, _ in }
-        for one in matches(string, options, page) { tell(.PDFDocumentDidFindMatch, [PDFDocumentFoundSelectionKey: one]) { $0.documentDidFindMatch($1); $0.didMatchString(one) } }
+        for string in strings { for one in matches(string, options, page) { tell(.PDFDocumentDidFindMatch, [PDFDocumentFoundSelectionKey: one]) { $0.documentDidFindMatch($1); $0.didMatchString(one) } } }
         tell(.PDFDocumentDidEndPageFind, [PDFDocumentPageIndexKey: i]) { _, _ in }
         step(i + 1)
       }
     }
     step(0)
   }
-  open func beginFindStrings(_ strings: [String], withOptions options: NSString.CompareOptions = []) { if let first = strings.first { beginFindString(first, withOptions: options) } }
   open func cancelFindString() { guard isFinding else { return }; isFinding = false; tell(.PDFDocumentDidEndFind) { $0.documentDidEndDocumentFind($1) } }
   private func tell(_ name: Notification.Name, _ info: [String: Any]? = nil, _ call: (any PDFDocumentDelegate, Notification) -> Void) {
     let notification = Notification(name: name, object: self, userInfo: info)

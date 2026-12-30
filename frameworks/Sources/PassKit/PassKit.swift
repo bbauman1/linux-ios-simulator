@@ -26,8 +26,8 @@ public struct PKMerchantCapability: OptionSet, Sendable {
 public struct PKContactField: RawRepresentable, Hashable, Sendable {
     public let rawValue: String
     public init(rawValue: String) { self.rawValue = rawValue }
-    public static let emailAddress = Self(rawValue: "emailAddress"), name = Self(rawValue: "name"), phoneNumber = Self(rawValue: "phoneNumber")
-    public static let phoneticName = Self(rawValue: "phoneticName"), postalAddress = Self(rawValue: "postalAddress")
+    public static let emailAddress = Self(rawValue: "email"), name = Self(rawValue: "name"), phoneNumber = Self(rawValue: "phone")
+    public static let phoneticName = Self(rawValue: "phoneticName"), postalAddress = Self(rawValue: "post")
 }
 
 public enum PKPaymentSummaryItemType: UInt, Sendable { case final, pending }

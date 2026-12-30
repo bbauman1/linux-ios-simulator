@@ -99,6 +99,8 @@ public struct TargetDependency: Hashable, Sendable {
     public var id: String
     /// False for a target that only has to be built first.
     public var link: Bool
+    /// A program that runs on this machine during the build, for a build tool plugin.
+    public var host = false
 }
 
 public final class BuildTarget {
@@ -126,6 +128,18 @@ public final class BuildTarget {
 
     /// Set for package targets.
     public var package: PackageTargetInfo?
+    /// Build tool plugins that make files for this target.
+    var plugins: [String] = []
+    /// Plugins that an Xcode project names. They become `plugins` once the packages have been read.
+    var pluginProducts: [PackageProductReference] = []
+    /// Where a compiled library or program was downloaded from.
+    var binaryAddress: String?
+    /// Files in a package target's folder that are not part of the build. Plugins may read them.
+    var otherFiles: [String] = []
+    /// Files whose bytes become constants in the code.
+    var embedded: [String] = []
+    /// The manifest names resources, whether or not the files are there.
+    var namesResources = false
 
     init(id: String, name: String, kind: ProductKind, container: String, settings: SettingsScope) {
         self.id = id
@@ -139,7 +153,7 @@ public final class BuildTarget {
     public var productName: String { settings.string("PRODUCT_NAME") }
 
     func addDependency(_ id: String, link: Bool) {
-        if let index = dependencies.firstIndex(where: { $0.id == id }) {
+        if let index = dependencies.firstIndex(where: { $0.id == id && !$0.host }) {
             if link { dependencies[index].link = true }
         } else if id != self.id {
             dependencies.append(TargetDependency(id: id, link: link))
@@ -170,6 +184,8 @@ public final class BuildGraph {
     public internal(set) var targets: [String: BuildTarget] = [:]
     public internal(set) var order: [String] = []
     public internal(set) var schemes: [Scheme] = []
+    var plugins: [String: BuildToolPlugin] = [:]
+    var packages: [String: PackageSummary] = [:]
     public let diagnostics: Diagnostics
 
     init(diagnostics: Diagnostics) { self.diagnostics = diagnostics }

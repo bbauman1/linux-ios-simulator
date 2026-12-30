@@ -70,6 +70,7 @@ jobs:
         timeout-minutes: 40
         continue-on-error: true
         run: |
+          set -o pipefail; exec > >(tee objc.log) 2>&1
           scripts/get-objc-compiler.sh "$PWD/.sim"
           scripts/package.sh --objc dist "$(tar --zstd -xOf dist/tapsim-linux-x86_64.tar.zst tapsim/VERSION)"
       - name: Try that on the clean Ubuntu
@@ -78,6 +79,7 @@ jobs:
         timeout-minutes: 30
         continue-on-error: true
         run: |
+          set -o pipefail; exec > >(tee objc.log) 2>&1
           apps() { docker exec -e TAPSIM_OBJC_COMPILER=/repo/dist/tapsim-objc-linux-x86_64.tar.zst -e OUTSIDE_LIST=outside-apps-objc.txt clean \
             bash -ec "export PATH=/node/bin:\$PATH; /repo/scripts/try-outside-apps.sh $1"; }
           docker network connect bridge clean
@@ -88,7 +90,9 @@ jobs:
         if: steps.new.outputs.yes && steps.tried.outcome != 'success'
         run: |
           rm -f dist/tapsim-objc-*
-          echo '::warning::This release has no package for apps with Objective-C, because that failed. The steps above show where.'
+          # Cloud sessions can read this note, but not the log.
+          end=$(tail -n 40 objc.log 2> /dev/null | cut -c1-300 | tail -c 3500 | sed 's/%/%25/g' | sed ':a;N;$!ba;s/\n/%0A/g')
+          echo "::warning::This release has no package for apps with Objective-C, because that failed. The end of the output:%0A$end"
       - name: Publish
         if: steps.new.outputs.yes
         env: { GH_TOKEN: '${{ github.token }}' }

@@ -41,6 +41,10 @@ func qrCode(_ message: [UInt8], level: String) -> [[Bool]]? {
   var filler = 0xEC; while bits.count < room { put(filler, 8); filler ^= 0xEC ^ 0x11 }
   let data = stride(from: 0, to: bits.count, by: 8).map { start in (0..<8).reduce(UInt8(0)) { $0 << 1 | (bits[start + $1] ? 1 : 0) } }
 
+  return qrSquare(data, row: row, version: version)
+}
+/// The square for data that already has its end and its filling
+func qrSquare(_ data: [UInt8], row: Int, version: Int, mask: Int? = nil) -> [[Bool]] {
   // Check bytes after Reed and Solomon
   let degree = qrCheckBytes[row][version - 1], blocks = qrBlockCounts[row][version - 1], total = qrModules(version) / 8
   var divisor = [UInt8](repeating: 0, count: degree); divisor[degree - 1] = 1
@@ -113,7 +117,7 @@ func qrCode(_ message: [UInt8], level: String) -> [[Bool]]? {
     let share = dark.joined().count { $0 }
     return sum + abs(share * 20 - size * size * 10) / (size * size) * 10
   }
-  let best = (0..<8).min { a, b in func cost(_ m: Int) -> Int { masked(m); format(m); defer { masked(m) }; return penalty() }; return cost(a) < cost(b) }!
+  let best = mask ?? (0..<8).min { a, b in func cost(_ m: Int) -> Int { masked(m); format(m); defer { masked(m) }; return penalty() }; return cost(a) < cost(b) }!
   masked(best); format(best)
   return dark
 }

@@ -648,7 +648,17 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   else [in simTabsChanged];
 }
 @end
+@interface UITabBarControllerSidebar ()
+@property(nonatomic, weak) UITabBarController *simOwner;
+@property(nonatomic) BOOL simQuiet;  // hidden, without telling the owner
+@end
+@interface UITabBarController (SIMWide)
+- (void)simSidebar:(BOOL)on;
+@end
 @implementation UITabBarControllerSidebar
+- (BOOL)simQuiet { return _hidden; }
+- (void)setSimQuiet:(BOOL)h { _hidden = h; }
+- (void)setHidden:(BOOL)h { if (h == _hidden) return; _hidden = h; [_simOwner simSidebar:!h]; }
 @end
 @implementation UISearchTab
 - (void)setAutomaticallyActivatesSearch:(BOOL)a { if (a != _automaticallyActivatesSearch) { _automaticallyActivatesSearch = a; [self.tabBarController simTabsChanged]; } }
@@ -683,7 +693,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 @interface UITabBarController () <UINavigationControllerDelegate>
 @end
 @implementation UITabBarController { CGFloat _kept; __weak UIViewController *_keptBy; dispatch_block_t _endSwitch; __weak UIViewController *_inFront;  // whose view is in the container
-  UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; }
+  UINavigationController *_more; _UIMoreListController *_moreList; UITabBarItem *_moreItem; BOOL _inMore; UIViewController *_lent; NSArray<UIViewController *> *_lentStack; UITabBarControllerSidebar *_sidebar; UIView *_container; UIView *_carrier; NSUInteger _index; CGFloat _scrolled; UITabBarItem *_last; UISearchBar *_field; BOOL _starts; SIMTopTabs *_top; SIMTabSidebar *_side; UIControl *_shade; int _turn; }
 - (UIViewController *)childViewControllerForStatusBarStyle { return self.selectedViewController; }
 - (UIViewController *)childViewControllerForStatusBarHidden { return self.selectedViewController; }
 @synthesize viewControllers = _viewControllers;
@@ -707,9 +717,77 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   [v addSubview:_container];
   [v addSubview:_tabBar];
   self.view = v;
+  if (SIMIsPad() && self.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular) [self simMakeWide];
   [self simShow];
 }
-- (CGFloat)simBarHeight { return _tabBarHidden ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
+#pragma mark In a wide window
+- (void)simMakeWide {
+  __weak UITabBarController *me = self;
+  _top = [SIMTopTabs new];
+  _top.tapped = ^(UITabBarItem *i) { [me simTap:i]; };
+  [self.view addSubview:_top];
+  // Seen on iOS 18.0: automatic has the sidebar too, in an app with a group of tabs. Without one it is a guess.
+  BOOL groups = NO;
+  for (UITab *t in _tabs) groups |= [t isKindOfClass:[UITabGroup class]];
+  if (_mode == UITabBarControllerModeTabBar || (_mode != UITabBarControllerModeTabSidebar && !groups)) return;
+  (void)self.sidebar;
+  _shade = [UIControl new];
+  _shade.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) { return [UIColor colorWithWhite:0 alpha:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 0.48 : 0.2]; }];
+  _shade.accessibilityLabel = @"dismiss popup"; _shade.accessibilityIdentifier = @"PopoverDismissRegion";
+  [_shade addTarget:self action:@selector(simCloseSidebar) forControlEvents:UIControlEventTouchUpInside];
+  [self.view addSubview:_shade];
+  _side = [SIMTabSidebar new];
+  _side.tapped = ^(UITab *t) { [me simPick:t]; };
+  _side.toggle = ^{ [me simCloseSidebar]; };
+  _top.toggle = ^{ me.sidebar.hidden = NO; };
+  [self.view addSubview:_side];
+}
+- (void)simCloseSidebar { self.sidebar.hidden = YES; }
+// Upright there is no room beside the page.
+- (BOOL)simCovers { CGSize z = self.view.bounds.size; return z.width < z.height; }
+- (BOOL)simSideShows { return _side && !_sidebar.hidden && !_tabBarHidden; }
+- (BOOL)simTopShows { return _top && !_tabBarHidden && !self.simSideShows; }
+- (void)simSidebar:(BOOL)on {
+  if (!_side) return;
+  [self simInsetAll];
+  [UIView animateWithDuration:0.4 delay:0 usingSpringWithDamping:1 initialSpringVelocity:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{ [self simPlaceWide]; [self->_container layoutIfNeeded]; } completion:nil];
+}
+- (void)simPick:(UITab *)t {
+  UITab *was = self.selectedTab;
+  if ([_delegate respondsToSelector:@selector(tabBarController:shouldSelectTab:)] && ![_delegate tabBarController:self shouldSelectTab:t]) return;
+  self.selectedTab = t;
+  if ([_delegate respondsToSelector:@selector(tabBarController:didSelectTab:previousTab:)]) [_delegate tabBarController:self didSelectTab:t previousTab:was];
+  if (self.simCovers) [self simCloseSidebar];
+}
+// On its side the sidebar is open at first, upright it isn't.
+- (void)simTurned {
+  int turn = self.simCovers ? 1 : 2;
+  if (!_side || turn == _turn) return;
+  _turn = turn;
+  _sidebar.simQuiet = turn == 1;
+  [self simInsetAll];
+}
+- (void)simPlaceWide {
+  if (!_top) return;
+  [self simTurned];
+  CGRect b = self.view.bounds;
+  CGFloat w = SIMTabSidebar.width, x = self.simSideShows ? w : 0;
+  BOOL rtl = self.view.simRTL;
+  // The page goes on behind the sidebar, and keeps its content beside it.
+  CGFloat beside = self.simCovers ? 0 : x;
+  _container.frame = b;
+  _container.simBarInsets = UIEdgeInsetsMake(0, rtl ? 0 : beside, 0, rtl ? beside : 0);
+  _side.covers = self.simCovers;
+  _shade.frame = b;
+  _shade.alpha = x && self.simCovers ? 1 : 0;
+  _shade.accessibilityElementsHidden = !_shade.alpha;
+  _top.frame = CGRectMake(0, self.view.safeAreaInsets.top, b.size.width, SIMTopTabsRow);
+  _top.alpha = self.simTopShows ? 1 : 0;
+  _side.accessibilityElementsHidden = !self.simSideShows;
+  _side.frame = CGRectMake(rtl ? b.size.width - x : x - w, 0, w, b.size.height);
+  _side.accessibilityElementsHidden = !x;
+}
+- (CGFloat)simBarHeight { return _tabBarHidden || _top ? 0 : TabHeight() + (_tabBar.simAccessory && !_tabBar.simSmall ? kAccessoryUp : 0); }
 - (CGFloat)simLargeHeight { return 0; }
 - (CGFloat)simSearchFold { return 0; }
 - (UINavigationController *)simNav { UIViewController *c = self.simFront; return [c isKindOfClass:[UINavigationController class]] ? (UINavigationController *)c : nil; }
@@ -740,7 +818,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 }
 - (void)setCompactTabIdentifiers:(NSArray *)n { _compactTabIdentifiers = [n copy]; if (_tabs.count) [self simTabsChanged]; }
 - (UITab *)tabForIdentifier:(NSString *)n { for (UITab *t in _tabs) { UITab *f = [t simFind:n]; if (f) return f; } return nil; }
-- (UITabBarControllerSidebar *)sidebar { if (!_sidebar) { _sidebar = [UITabBarControllerSidebar new]; _sidebar.hidden = YES; } return _sidebar; }
+- (UITabBarControllerSidebar *)sidebar { if (!_sidebar) { _sidebar = [UITabBarControllerSidebar new]; _sidebar.hidden = YES; _sidebar.simOwner = self; } return _sidebar; }
 - (UITab *)simTabOf:(UIViewController *)c { for (UITab *t in self.simBarTabs) if (c && t.viewController == c) return t; return nil; }
 - (UITab *)selectedTab {
   UITab *t = [self simTabOf:self.selectedViewController];
@@ -939,7 +1017,9 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   if (!_inMore && [self simOverflows:_index]) { _inMore = YES; [self simPushMore:_viewControllers[_index] animated:NO]; }
   UIViewController *c = self.simFront;
   if (_more && c != _more) [_more.viewIfLoaded removeFromSuperview];
-  _tabBar.selectedItem = c.tabBarItem;
+  _tabBar.selectedItem = _top.selectedItem = c.tabBarItem;
+  if (_top) [_top showItems:_tabBar.items search:_tabBar.simSearchItem];
+  if (_side) [_side showTabs:_tabs selected:self.selectedTab];
   if (c.tabBarItem != _tabBar.simSearchItem) _last = c.tabBarItem;
   if (!self.viewIfLoaded) return;
   dispatch_block_t end = _endSwitch;
@@ -1022,8 +1102,8 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
 - (CGRect)simFrameFor:(UIViewController *)c { return UIEdgeInsetsInsetRect(_container.bounds, UIEdgeInsetsMake(0, 0, [self simKeptFrom:c], 0)); }
 // A navigation controller gives each of its pages the bar's space by itself.
 - (void)simInset:(UIViewController *)c {
-  if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(0, 0, [self simKeptFrom:c] > 0 || (!_tabBar.translucent && c.extendedLayoutIncludesOpaqueBars) ? 0 : self.simBarHeight, 0);
-  else [c.viewIfLoaded setNeedsLayout];
+  if (![c isKindOfClass:[UINavigationController class]]) c.view.simBarInsets = UIEdgeInsetsMake(self.simTopShows || self.simSideShows ? SIMTopTabsRow : 0, 0, [self simKeptFrom:c] > 0 || (!_tabBar.translucent && c.extendedLayoutIncludesOpaqueBars) ? 0 : self.simBarHeight, 0);
+  else { ((UINavigationController *)c).navigationBar.simUnderTabs = self.simTopShows || (SIMSystemVersion() >= 26 && self.simSideShows && self.simCovers); ((UINavigationController *)c).navigationBar.simTallRow = _top && !_tabBarHidden; [c.viewIfLoaded setNeedsLayout]; }
 }
 - (void)simTap:(UITabBarItem *)i {
   UITab *was = self.selectedTab;
@@ -1080,7 +1160,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
   _carrier = nil;
   if (_tabBar.superview != self.view) [self.view addSubview:_tabBar];
   UINavigationController *n = self.simNav;
-  _tabBar.hidden = _tabBarHidden || (n && [n simHidesTabs:n.simShown ?: n.topViewController]);
+  _tabBar.hidden = _tabBarHidden || _top || (n && [n simHidesTabs:n.simShown ?: n.topViewController]);
   [self simPlaceBar];
   [self simUpdateBackground];
 }
@@ -1104,6 +1184,7 @@ static void Step(Spring *s, CGFloat to, CGFloat w, CGFloat t) {  // critically d
     if ((was || kept > 0) && c.viewIfLoaded.superview == _container) { [self simInset:c]; c.view.frame = [self simFrameFor:c]; }
   }
   [self simPlaceBar];
+  [self simPlaceWide];
   [self simUpdateBackground];
 }
 - (void)setTabBarHidden:(BOOL)h { [self setTabBarHidden:h animated:NO]; }

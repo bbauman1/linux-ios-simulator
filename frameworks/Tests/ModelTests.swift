@@ -1,4 +1,5 @@
 import CoreML
+import CoreVideo
 import Vision
 
 /// Writes the fields of a model file.
@@ -8,6 +9,24 @@ private func field(_ n: Int, _ value: Int) -> [UInt8] { whole(n << 3) + whole(va
 private func field(_ n: Int, _ value: Double) -> [UInt8] { whole(n << 3 | 1) + withUnsafeBytes(of: value.bitPattern) { Array($0) } }
 private func pack(_ n: Int, _ values: [Double]) -> [UInt8] { field(n, values.flatMap { v in withUnsafeBytes(of: v.bitPattern) { Array($0) } }) }
 private func whole(_ n: Int) -> [UInt8] { n < 128 ? [UInt8(n)] : [UInt8(n & 127 | 128)] + whole(n >> 7) }
+/// What a model accepts: an array with its sizes, and a picture
+private func rules() throws {
+    func size(_ low: Int, _ high: Int) -> [UInt8] { field(1, low) + (high < 0 ? whole(2 << 3) + [255, 255, 255, 255, 255, 255, 255, 255, 255, 1] : field(2, high)) }
+    let array = field(5, field(1, 1) + field(1, 80) + field(2, 65552) + field(31, field(1, size(1, 1)) + field(1, size(80, -1)))), picture = field(4, field(1, 224) + field(2, 224) + field(3, 20) + field(21, field(1, field(1, 224) + field(2, 224)) + field(1, field(1, 320) + field(2, 240))))
+    let line = field(1, 1) + field(2, field(1, field(1, "x") + field(3, field(2, [UInt8]()))) + field(1, field(1, "sound") + field(3, array)) + field(1, field(1, "photo") + field(3, picture)) + field(10, feature("z", 2)) + field(11, "z")) + field(300, field(1, pack(1, [2])) + pack(2, [1.0]))
+    let all = try load(line).modelDescription.inputDescriptionsByName, sound = all["sound"]!.multiArrayConstraint!, photo = all["photo"]!.imageConstraint!
+    same(sound.shape, [1, 80], "its shape"); same(sound.dataType, .float16, "its numbers"); same(sound.shapeConstraint.type, .range, "a range")
+    same(sound.shapeConstraint.sizeRangeForDimension[0].rangeValue, NSRange(location: 1, length: 1), "one only"); check(sound.shapeConstraint.sizeRangeForDimension[1].rangeValue.length > 1 << 40, "without an end")
+    same(photo.pixelsWide, 224, "width"); same(photo.sizeConstraint.enumeratedImageSizes.map(\.pixelsWide), [224, 320], "two sizes"); same(photo.pixelFormatType, kCVPixelFormatType_32BGRA, "colors")
+    check(all["x"]!.multiArrayConstraint == nil && all["sound"]!.imageConstraint == nil, "others have none")
+    let long = try MLMultiArray(shape: [1, 3000], dataType: .float16), short = try MLMultiArray(shape: [1, 10], dataType: .float16)
+    check(all["sound"]!.isAllowedValue(MLFeatureValue(multiArray: long)), "fits"); check(!all["sound"]!.isAllowedValue(MLFeatureValue(multiArray: short)), "too short"); check(!all["sound"]!.isAllowedValue(MLFeatureValue(double: 1)), "not an array")
+    // A picture's memory as an array
+    var buffer: CVPixelBuffer?; CVPixelBufferCreate(nil, 5, 6, kCVPixelFormatType_OneComponent16Half, nil, &buffer)
+    let shared = MLMultiArray(pixelBuffer: buffer!, shape: [2, 3, 5]); shared[[1, 2, 4]] = 0.5; check(shared.pixelBuffer === buffer, "keeps the picture")
+    CVPixelBufferLockBaseAddress(buffer!, .readOnly); let row = CVPixelBufferGetBaseAddress(buffer!)! + 5 * CVPixelBufferGetBytesPerRow(buffer!)
+    same(row.load(fromByteOffset: 8, as: UInt16.self), 0x3800, "the last number of the last row"); CVPixelBufferUnlockBaseAddress(buffer!, .readOnly)
+}
 /// Types: 1 whole number, 2 number, 3 text, 5 array, 6 dictionary
 private func feature(_ name: String, _ type: Int) -> [UInt8] { field(1, name) + field(3, field(type, [UInt8]())) }
 private func model(in inputs: [(String, Int)], out outputs: [(String, Int)], _ more: [UInt8] = [], _ kind: Int, _ body: [UInt8]) -> [UInt8] {
@@ -84,7 +103,7 @@ private func models() throws {
         check((try? MLDictionaryFeatureProvider(dictionary: ["a": Date()])) == nil, "no feature")
         do { _ = try MLModel(contentsOf: URL(fileURLWithPath: "/nowhere.mlmodelc")); check(false, "loaded") } catch { same((error as? MLModelError)?.code, .io, "no file") }
         do { _ = try await MLModel.load(contentsOf: URL(fileURLWithPath: "/proc/self/exe")); check(false, "loaded") } catch { same((error as? MLModelError)?.code, .generic, "can't run") }
-        try models()
+        try rules(); try models()
         finish("CoreML")
     }
 }

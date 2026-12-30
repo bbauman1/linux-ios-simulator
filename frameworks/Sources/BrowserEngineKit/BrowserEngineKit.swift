@@ -323,16 +323,16 @@ extension BEResponderEditActions {
   public func transliterateChinese(_ a: Any?) {  }
 }
 public enum BEGestureType: Int, Sendable {
-  case oneFingerTap
-  case oneFingerDoubleTap
-  case oneFingerTripleTap
-  case doubleTap
-  case twoFingerSingleTap
-  case doubleTapAndHold
-  case loupe
-  case forceTouch
-  case twoFingerRangedSelectGesture
-  case imPhraseBoundaryDrag
+  case oneFingerTap = 1
+  case oneFingerDoubleTap = 8
+  case oneFingerTripleTap = 9
+  case doubleTap = 3
+  case twoFingerSingleTap = 10
+  case doubleTapAndHold = 2
+  case loupe = 0
+  case forceTouch = 15
+  case twoFingerRangedSelectGesture = 11
+  case imPhraseBoundaryDrag = 14
 }
 public protocol BETextSelectionDirectionNavigation {
   func extend(in a: UITextLayoutDirection)
@@ -349,17 +349,17 @@ extension BETextSelectionDirectionNavigation {
 public struct BESelectionFlags: OptionSet, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let phraseBoundaryChanged = BESelectionFlags(rawValue: 1 << 0)
+  public static let phraseBoundaryChanged = BESelectionFlags(rawValue: 4)
   public static let selectionFlipped = BESelectionFlags(rawValue: 1 << 1)
-  public static let wordIsNearTap = BESelectionFlags(rawValue: 1 << 2)
+  public static let wordIsNearTap = BESelectionFlags(rawValue: 1)
 }
 public enum BESelectionTouchPhase: Int, Sendable {
-  case ended
-  case endedMovingBackward
-  case endedMovingForward
-  case endedNotMoving
-  case moved
-  case started
+  case ended = 2
+  case endedMovingBackward = 4
+  case endedMovingForward = 3
+  case endedNotMoving = 5
+  case moved = 1
+  case started = 0
 }
 open class BEKeyEntry: NSObject, @unchecked Sendable {
   private var _key: UIKey?; open var key: UIKey { get { _key ?? _missing() } set { _key = newValue } }
@@ -379,9 +379,9 @@ open class BEKeyEntryContext: NSObject, @unchecked Sendable {
   public convenience init(keyEntry: BEKeyEntry) { self.init(); self.keyEntry = keyEntry }
 }
 public enum BEKeyModifierFlags: Int, Sendable {
-  case capsLock
-  case shift
-  case none
+  case capsLock = 2
+  case shift = 1
+  case none = 0
 }
 open class BEAutoFillTextSuggestion: NSObject, @unchecked Sendable {
   open var contents: [UITextContentType : String] = [:]
@@ -520,24 +520,24 @@ extension BEAccessibilityTextMarker { open class Range: NSObject, @unchecked Sen
 public struct BEAccessibilityContainerType: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
-  public static let landmark = BEAccessibilityContainerType(rawValue: 0)
-  public static let frame = BEAccessibilityContainerType(rawValue: 1)
-  public static let scrollArea = BEAccessibilityContainerType(rawValue: 2)
-  public static let semanticGroup = BEAccessibilityContainerType(rawValue: 3)
-  public static let article = BEAccessibilityContainerType(rawValue: 4)
-  public static let fieldset = BEAccessibilityContainerType(rawValue: 5)
-  public static let descriptionList = BEAccessibilityContainerType(rawValue: 6)
-  public static let list = BEAccessibilityContainerType(rawValue: 7)
-  public static let table = BEAccessibilityContainerType(rawValue: 8)
-  public static let tree = BEAccessibilityContainerType(rawValue: 9)
-  public static let alert = BEAccessibilityContainerType(rawValue: 10)
-  public static let dialog = BEAccessibilityContainerType(rawValue: 11)
+  public static let landmark = BEAccessibilityContainerType(rawValue: 1)
+  public static let frame = BEAccessibilityContainerType(rawValue: 64)
+  public static let scrollArea = BEAccessibilityContainerType(rawValue: 512)
+  public static let semanticGroup = BEAccessibilityContainerType(rawValue: 256)
+  public static let article = BEAccessibilityContainerType(rawValue: 128)
+  public static let fieldset = BEAccessibilityContainerType(rawValue: 8)
+  public static let descriptionList = BEAccessibilityContainerType(rawValue: 2048)
+  public static let list = BEAccessibilityContainerType(rawValue: 4)
+  public static let table = BEAccessibilityContainerType(rawValue: 2)
+  public static let tree = BEAccessibilityContainerType(rawValue: 32)
+  public static let alert = BEAccessibilityContainerType(rawValue: 1024)
+  public static let dialog = BEAccessibilityContainerType(rawValue: 16)
 }
 public enum BEAccessibilityPressedState: Int, Sendable {
-  case `false`
-  case `true`
-  case mixed
-  case undefined
+  case `false` = 1
+  case `true` = 2
+  case mixed = 3
+  case undefined = 0
 }
 open class BEAccessibilityRemoteElement: NSObject, @unchecked Sendable {
   public convenience init(identifier: String, hostPid: pid_t) { self.init() }
@@ -571,7 +571,7 @@ extension BEDownloadMonitor { open class Location: NSObject, @unchecked Sendable
   open var bookmarkData: Data = Data()
 } }
 public enum BEAccessibilityOrientation: Int, Sendable {
-  case horizontal
-  case unknown
-  case vertical
+  case horizontal = 2
+  case unknown = 0
+  case vertical = 1
 }
