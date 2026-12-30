@@ -8,24 +8,6 @@
    "since": 1798657307.6317804
   },
   {
-   "pr": 480,
-   "branch": "swiftui/merge",
-   "sha": "a58a0b6f4bffdf5b9d4b3f9de20a705c4d83bdd5",
-   "title": "SwiftUI animations that start on appearing, views tilted in 3D, scenePhase, and measured controls",
-   "since": 1798656979.090324,
-   "ok": "a58a0b6f4bffdf5b9d4b3f9de20a705c4d83bdd5",
-   "on": "e845014e7749a87f53c9ca5a621a2ba9bf2356ff"
-  },
-  {
-   "pr": 489,
-   "branch": "metal/video",
-   "sha": "4eda4609f12f735caf1149d58e867f1864b95f77",
-   "title": "Video for Metal apps: player frames, compositions, sound mixes, movies from clips, and UIKit in an app's own bitmaps",
-   "since": 1798657033.946984,
-   "ok": "4eda4609f12f735caf1149d58e867f1864b95f77",
-   "on": "e845014e7749a87f53c9ca5a621a2ba9bf2356ff"
-  },
-  {
    "pr": 460,
    "branch": "xcode-build/libraries",
    "sha": "7ee76d3b62817860116f5fea6f08258453f5b192",
@@ -326,6 +308,10 @@
   487,
   488,
   486,
-  490
+  490,
+  486,
+  490,
+  480,
+  489
  ]
 }
