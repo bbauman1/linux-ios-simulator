@@ -1,0 +1,1433 @@
+{
+ "role": "application",
+ "label": "PadSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  834,
+  1210
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    834,
+    1210
+   ],
+   "children": [
+    {
+     "role": "staticText",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      834,
+      1210
+     ],
+     "children": []
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      834,
+      1210
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        834,
+        1210
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          834,
+          1210
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            834,
+            1210
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              0,
+              0,
+              834,
+              1210
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": "Form",
+               "value": null,
+               "frame": [
+                0,
+                32,
+                834,
+                106
+               ],
+               "children": [
+                {
+                 "role": "heading",
+                 "label": "Form",
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  20,
+                  89.5,
+                  81,
+                  41
+                 ],
+                 "children": []
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                0,
+                0,
+                834,
+                1210
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  834,
+                  1210
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    0,
+                    0,
+                    834,
+                    1210
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      0,
+                      0,
+                      834,
+                      1210
+                     ],
+                     "children": [
+                      {
+                       "role": "scrollView",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        0,
+                        0,
+                        834,
+                        1210
+                       ],
+                       "children": [
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          -20,
+                          -2282,
+                          874,
+                          2634
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          0,
+                          834,
+                          1210
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            0,
+                            0,
+                            834,
+                            72
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          0,
+                          0,
+                          834,
+                          1210
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          20,
+                          138,
+                          794,
+                          40.5
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            138,
+                            794,
+                            40.5
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              20,
+                              138,
+                              794,
+                              40.5
+                             ],
+                             "children": [
+                              {
+                               "role": "heading",
+                               "label": "Profile",
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                20,
+                                138,
+                                794,
+                                40.5
+                               ],
+                               "children": []
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          20,
+                          178.5,
+                          794,
+                          52
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            178.5,
+                            794,
+                            52
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              20,
+                              178.5,
+                              794,
+                              52
+                             ],
+                             "children": [
+                              {
+                               "role": "textField",
+                               "label": null,
+                               "identifier": "name",
+                               "value": "Name",
+                               "frame": [
+                                40,
+                                193.5,
+                                754,
+                                22
+                               ],
+                               "children": []
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          20,
+                          230.5,
+                          794,
+                          52
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            230.5,
+                            794,
+                            52
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              20,
+                              230.5,
+                              794,
+                              52
+                             ],
+                             "children": [
+                              {
+                               "role": "checkBox",
+                               "label": "Notify me",
+                               "identifier": null,
+                               "value": "1",
+                               "frame": [
+                                20,
+                                230.5,
+                                794,
+                                52
+                               ],
+                               "children": [
+                                {
+                                 "role": "staticText",
+                                 "label": "Notify me",
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  40,
+                                  246.25,
+                                  74,
+                                  20.5
+                                 ],
+                                 "children": []
+                                },
+                                {
+                                 "role": "checkBox",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": "1",
+                                 "frame": [
+                                  733,
+                                  242.5,
+                                  63,
+                                  28
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          40,
+                          229.5,
+                          754,
+                          1
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          20,
+                          282.5,
+                          794,
+                          52
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            282.5,
+                            794,
+                            52
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              20,
+                              282.5,
+                              794,
+                              52
+                             ],
+                             "children": [
+                              {
+                               "role": "popUpButton",
+                               "label": "Size, Medium",
+                               "identifier": "size",
+                               "value": null,
+                               "frame": [
+                                40,
+                                291.5,
+                                754,
+                                34.5
+                               ],
+                               "enabled": false,
+                               "children": [
+                                {
+                                 "role": "staticText",
+                                 "label": "Medium",
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  716.5,
+                                  298.5,
+                                  61.5,
+                                  20.5
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              },
+                              {
+                               "role": "staticText",
+                               "label": "Size",
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                40,
+                                298.25,
+                                32,
+                                20.5
+                               ],
+                               "children": []
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          40,
+                          281.5,
+                          754,
+                          1
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          -20,
+                          352,
+                          874,
+                          221.5
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          20,
+                          369.5,
+                          794,
+                          64.5
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            369.5,
+                            794,
+                            64.5
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              20,
+                              369.5,
+                              794,
+                              64.5
+                             ],
+                             "children": [
+                              {
+                               "role": "staticText",
+                               "label": "Day",
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                40,
+                                391.5,
+                                29.5,
+                                20.5
+                               ],
+                               "children": []
+                              },
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": "day",
+                               "value": null,
+                               "frame": [
+                                670,
+                                384.5,
+                                124,
+                                34.5
+                               ],
+                               "children": [
+                                {
+                                 "role": "button",
+                                 "label": "Date Picker",
+                                 "identifier": null,
+                                 "value": "Mar 10, 2025",
+                                 "frame": [
+                                  670,
+                                  384.5,
+                                  124,
+                                  34.5
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          20,
+                          434,
+                          794,
+                          61
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            434,
+                            794,
+                            61
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              20,
+                              434,
+                              794,
+                              61
+                             ],
+                             "children": [
+                              {
+                               "role": "slider",
+                               "label": null,
+                               "identifier": null,
+                               "value": 0.4000000059604645,
+                               "frame": [
+                                40,
+                                449,
+                                754,
+                                31
+                               ],
+                               "children": []
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          40,
+                          433,
+                          754,
+                          1
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          20,
+                          495,
+                          794,
+                          61
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            495,
+                            794,
+                            61
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              20,
+                              495,
+                              794,
+                              61
+                             ],
+                             "children": [
+                              {
+                               "role": "tabGroup",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                40,
+                                510,
+                                754,
+                                31
+                               ],
+                               "children": [
+                                {
+                                 "role": "radioButton",
+                                 "label": "Small",
+                                 "identifier": null,
+                                 "value": 0,
+                                 "frame": [
+                                  40,
+                                  510,
+                                  251.333,
+                                  32
+                                 ],
+                                 "children": []
+                                },
+                                {
+                                 "role": "radioButton",
+                                 "label": "Medium",
+                                 "identifier": null,
+                                 "value": 1,
+                                 "frame": [
+                                  291.333,
+                                  510,
+                                  251.333,
+                                  32
+                                 ],
+                                 "children": []
+                                },
+                                {
+                                 "role": "radioButton",
+                                 "label": "Large",
+                                 "identifier": null,
+                                 "value": 0,
+                                 "frame": [
+                                  542.667,
+                                  510,
+                                  251.333,
+                                  32
+                                 ],
+                                 "children": []
+                                }
+                               ]
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          40,
+                          494,
+                          754,
+                          1
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "staticText",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          -20,
+                          573.5,
+                          874,
+                          2509.5
+                         ],
+                         "children": []
+                        },
+                        {
+                         "role": "group",
+                         "label": null,
+                         "identifier": null,
+                         "value": null,
+                         "frame": [
+                          20,
+                          591,
+                          794,
+                          52
+                         ],
+                         "children": [
+                          {
+                           "role": "group",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            20,
+                            591,
+                            794,
+                            52
+                           ],
+                           "children": [
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              20,
+                              591,
+                              794,
+                              52
+                             ],
+                             "children": [
+                              {
+                               "role": "button",
+                               "label": "Sign Out",
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                20,
+                                591,
+                                794,
+                                52
+                               ],
+                               "children": []
+                              }
+                             ]
+                            }
+                           ]
+                          }
+                         ]
+                        },
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Vertical scroll bar, 1 page",
+                         "identifier": null,
+                         "value": "0%",
+                         "frame": [
+                          801,
+                          86,
+                          30,
+                          1092
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            828,
+                            616,
+                            3,
+                            559
+                           ],
+                           "children": []
+                          }
+                         ]
+                        },
+                        {
+                         "role": "scrollIndicator",
+                         "label": "Vertical scroll bar, 1 page",
+                         "identifier": null,
+                         "value": "0%",
+                         "frame": [
+                          801,
+                          86,
+                          30,
+                          1092
+                         ],
+                         "children": [
+                          {
+                           "role": "staticText",
+                           "label": null,
+                           "identifier": null,
+                           "value": null,
+                           "frame": [
+                            828,
+                            616,
+                            3,
+                            559
+                           ],
+                           "children": []
+                          }
+                         ]
+                        }
+                       ]
+                      }
+                     ]
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              },
+              {
+               "role": "group",
+               "label": "Toolbar",
+               "identifier": "Toolbar",
+               "value": null,
+               "frame": [
+                0,
+                0,
+                834,
+                1210
+               ],
+               "children": [
+                {
+                 "role": "staticText",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  0,
+                  0,
+                  834,
+                  1210
+                 ],
+                 "children": []
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      834,
+      1210
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        834,
+        1210
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          570,
+          291.5,
+          224,
+          130
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            570,
+            291.5,
+            224,
+            130
+           ],
+           "children": [
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              570,
+              291.5,
+              224,
+              130
+             ],
+             "children": [
+              {
+               "role": "staticText",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                570,
+                291.5,
+                224,
+                130
+               ],
+               "children": []
+              },
+              {
+               "role": "scrollView",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                570,
+                291.5,
+                224,
+                1210
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  570,
+                  299.5,
+                  224,
+                  38
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Small",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    570,
+                    299.5,
+                    224,
+                    38
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  570,
+                  337.5,
+                  224,
+                  38
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Medium",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    570,
+                    337.5,
+                    224,
+                    38
+                   ],
+                   "children": [
+                    {
+                     "role": "image",
+                     "label": "selected",
+                     "identifier": "checkmark",
+                     "value": null,
+                     "frame": [
+                      586,
+                      351.5,
+                      12.5,
+                      11
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                },
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  570,
+                  375.5,
+                  224,
+                  38
+                 ],
+                 "children": [
+                  {
+                   "role": "button",
+                   "label": "Large",
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    570,
+                    375.5,
+                    224,
+                    38
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  761,
+                  315.5,
+                  30,
+                  82
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    788,
+                    318.5,
+                    3,
+                    76
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  570,
+                  364.5,
+                  224,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    573,
+                    391.5,
+                    218,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Vertical scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  761,
+                  315.5,
+                  30,
+                  82
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    788,
+                    318.5,
+                    3,
+                    76
+                   ],
+                   "children": []
+                  }
+                 ]
+                },
+                {
+                 "role": "scrollIndicator",
+                 "label": "Horizontal scroll bar, 1 page",
+                 "identifier": null,
+                 "value": "0%",
+                 "frame": [
+                  570,
+                  364.5,
+                  224,
+                  30
+                 ],
+                 "children": [
+                  {
+                   "role": "staticText",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    573,
+                    391.5,
+                    218,
+                    3
+                   ],
+                   "children": []
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            },
+            {
+             "role": "group",
+             "label": null,
+             "identifier": null,
+             "value": null,
+             "frame": [
+              570,
+              291.5,
+              224,
+              130
+             ],
+             "children": [
+              {
+               "role": "group",
+               "label": null,
+               "identifier": null,
+               "value": null,
+               "frame": [
+                570,
+                291.5,
+                224,
+                130
+               ],
+               "children": [
+                {
+                 "role": "group",
+                 "label": null,
+                 "identifier": null,
+                 "value": null,
+                 "frame": [
+                  570,
+                  291.5,
+                  224,
+                  130
+                 ],
+                 "children": [
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    570,
+                    291.5,
+                    224,
+                    130
+                   ],
+                   "children": [
+                    {
+                     "role": "group",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      570,
+                      291.5,
+                      224,
+                      130
+                     ],
+                     "children": [
+                      {
+                       "role": "staticText",
+                       "label": null,
+                       "identifier": null,
+                       "value": null,
+                       "frame": [
+                        570,
+                        291.5,
+                        224,
+                        44
+                       ],
+                       "children": []
+                      }
+                     ]
+                    }
+                   ]
+                  },
+                  {
+                   "role": "group",
+                   "label": null,
+                   "identifier": null,
+                   "value": null,
+                   "frame": [
+                    570,
+                    291.5,
+                    224,
+                    130
+                   ],
+                   "children": [
+                    {
+                     "role": "staticText",
+                     "label": null,
+                     "identifier": null,
+                     "value": null,
+                     "frame": [
+                      570,
+                      291.5,
+                      224,
+                      44
+                     ],
+                     "children": []
+                    }
+                   ]
+                  }
+                 ]
+                }
+               ]
+              }
+             ]
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    834,
+    1210
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      834,
+      1210
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        834,
+        1210
+       ],
+       "children": []
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}
