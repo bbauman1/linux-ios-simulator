@@ -35,7 +35,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, readonly, strong) UIBarButtonItemStateAppearance *normal, *highlighted, *disabled, *focused;
 @end
 @interface UINavigationBarAppearance : UIBarAppearance
-@property(nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *titleTextAttributes, *largeTitleTextAttributes;
+@property(nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *titleTextAttributes, *largeTitleTextAttributes, *subtitleTextAttributes, *largeSubtitleTextAttributes;
 @property(nonatomic) UIOffset titlePositionAdjustment;
 @property(nonatomic, copy) UIBarButtonItemAppearance *buttonAppearance, *doneButtonAppearance, *backButtonAppearance;
 @property(nonatomic, readonly, strong) UIImage *backIndicatorImage, *backIndicatorTransitionMaskImage;

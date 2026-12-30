@@ -145,6 +145,16 @@ static id<UIKeyInput> Keys(void) { id r = UIApplication.sharedApplication.simFir
   UITextPosition *p = [t positionFromPosition:t.selectedTextRange.end offset:o] ?: (o < 0 ? t.beginningOfDocument : t.endOfDocument);
   t.selectedTextRange = [t textRangeFromPosition:p toPosition:p];
 }
+- (void)setMarkedText:(NSString *)s selectedRange:(NSRange)r { [Typing() setMarkedText:s selectedRange:r]; }
+- (void)unmarkText { [Typing() unmarkText]; }
+- (UITextInputMode *)documentInputMode { return Typing().textInputMode; }
+- (NSUUID *)documentIdentifier {
+  id t = Typing();
+  if (!t) return [NSUUID new];
+  NSUUID *u = objc_getAssociatedObject(t, @selector(documentIdentifier));
+  if (!u) objc_setAssociatedObject(t, @selector(documentIdentifier), u = [NSUUID new], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  return u;
+}
 // The kind of field, as the field says it.
 - (NSMethodSignature *)methodSignatureForSelector:(SEL)s { return [super methodSignatureForSelector:s] ?: [(id)Keys() methodSignatureForSelector:s]; }
 - (BOOL)respondsToSelector:(SEL)s { return [super respondsToSelector:s] || [(id)Keys() respondsToSelector:s]; }
