@@ -13,6 +13,13 @@
    "sha": "f2eb80f08566ab178ce1d87c5c791fa9de6b0d3b",
    "title": "Open PetNote and ExpenseTracker, show app icons, run small Core ML models",
    "since": 1798613119.4986107
+  },
+  {
+   "pr": 287,
+   "branch": "uikit/core",
+   "sha": "385b9ba3a8f0f131f24880558bb067504d12f89f",
+   "title": "Home indicator, and the status bar in comparisons",
+   "since": 1798613138.5834482
   }
  ],
  "refused": {},
