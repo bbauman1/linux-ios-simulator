@@ -107,12 +107,6 @@ text, k = re.subn(r"^@interface NSAttributedString \(SIMEnumeration\)$.*?^@end$"
 assert k == 1
 path.write_text(text)
 
-# AttributedText.swift nests these in NSAttributedString. Our compiler can't do that for a class of another module.
-path = inc / "UIKit/NSAttributedStringDocuments.h"
-text, k = re.subn(r" NS_SWIFT_NAME\(NSAttributedString\.\w+\)", "", path.read_text())
-assert k == 3
-path.write_text(text)
-
 values = dict(line.split() for line in VALUES.strip().splitlines())
 hidden = set(values) | set(HIDDEN)
 left = set(hidden)

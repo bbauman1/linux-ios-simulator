@@ -79,4 +79,27 @@ final class StandInTests: XCTestCase {
         XCTAssertFalse(Files.exists(folder.appending(path: "out/include/Kit/Kit-Swift.h")))
         XCTAssertFalse(library.hasSwift)
     }
+
+    func testMetalInHeaders() {
+        let header = """
+            #import <MetalKit/MetalKit.h>
+            @interface Board : MTKView
+            @property MTLPixelFormat format;
+            - (void)drawPage:(Page)page
+                   toTexture:(id<MTLTexture>)texture
+                      onDraw:(void (^)(id<MTLCommandBuffer>))onDraw
+                     onError:(nullable void (^)(NSError*))onError;
+            - (void)close;
+            @end
+            """
+        let removed = MetalNames.removed(from: header)
+        XCTAssertTrue(removed.contains("@interface Board : UIView") && removed.contains("NSUInteger format") && removed.contains("@protocol MTLCommandBuffer, MTLTexture;\n"), removed)
+        XCTAssertFalse(removed.contains("MetalKit.h"))
+        XCTAssertEqual(MetalNames.functions(in: header), ["""
+            extension Board {
+              public func draw(_ page: Page, to texture: any Metal.MTLTexture, onDraw: @escaping (any Metal.MTLCommandBuffer) -> Swift.Void, onError: ((any Swift.Error) -> Swift.Void)?) { onError?(_StandInError()) }
+            }
+            """])
+        XCTAssertEqual(MetalNames.shortened("fromDevice", by: "id<MTLDevice>"), "from")
+    }
 }

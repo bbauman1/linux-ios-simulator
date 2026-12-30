@@ -86,7 +86,9 @@ static NSDictionary *ButtonAttributes(UIBarButtonItemAppearance *a, UIControlSta
 + (instancetype)indicatorBadge { return [self new]; }
 - (id)copyWithZone:(NSZone *)z { UIBarButtonItemBadge *b = [UIBarButtonItemBadge badgeWithString:_stringValue]; b.foregroundColor = _foregroundColor; b.backgroundColor = _backgroundColor; b.font = _font; return b; }
 @end
-@implementation UIBarButtonItem
+@implementation UIBarButtonItem { BOOL _simAlone; }
+- (BOOL)sharesBackground { return !_simAlone; }
+- (void)setSharesBackground:(BOOL)on { _simAlone = !on; }
 - (instancetype)initWithTitle:(NSString *)t style:(UIBarButtonItemStyle)s target:(id)g action:(SEL)a {
   if ((self = [self init])) { self.title = t; _style = s; _target = g; _action = a; }
   return self;
@@ -268,6 +270,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
       _glass = [[SIMGlassView alloc] initWithKind:SR_GLASS_REGULAR];
       if (done) _glass.glassTint = self.tintColor;
       [self addSubview:_glass];
+      self.hidesGlass = item.hidesSharedBackground;
     }
     if (image) {
       _image = [[UIImageView alloc] initWithImage:image];
@@ -305,7 +308,7 @@ UIView *SIMViewOfBarItem(UIView *root, UIBarButtonItem *item) {
   return self;
 }
 - (BOOL)simBack { return _back; }
-- (BOOL)simShares { return _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor; }
+- (BOOL)simShares { return _image && !_label && !_back && _item.style != UIBarButtonItemStyleDone && !_item.tintColor && !(_item && !_item.sharesBackground) && !_item.hidesSharedBackground; }
 - (void)setGrouped:(BOOL)g { _grouped = g; _glass.hidden = g || _hidesGlass; }
 - (void)setHidesGlass:(BOOL)h { _hidesGlass = h; _glass.hidden = h || _grouped; }
 // The title and the image, which fade by themselves: glass can't.

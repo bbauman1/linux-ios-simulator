@@ -196,3 +196,6 @@ extension PropertyListSerialization { public typealias ReadOptions = MutabilityO
 @_cdecl("sim_run_main_loop") public func _runMainLoop() {
   while true { autoreleasepool { if !RunLoop.main.run(mode: .default, before: .distantFuture) { usleep(1000) } } }
 }
+
+/// Shared sources call it in the defaults of optional methods, for the source rewriter of the other compiler. Nobody asks here.
+public func _simMissing(_ name: StaticString = #function) {}

@@ -7542,6 +7542,18 @@ static void TestNewToolbar(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(fabs(CGRectGetMidX(place(@"Select")) - 201) < 0.5, "%@", NSStringFromCGRect(place(@"Select")));
   FreshRoot();
+  // A button can ask for glass of its own.
+  UIBarButtonItem *one = symbol(@"heart", @"One"), *two = symbol(@"square.and.arrow.up", @"Two");
+  UIViewController *last = [UIViewController new];
+  last.navigationItem.rightBarButtonItems = @[ two, one ];
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:last]; SIMHostAdvance(0.5);
+  CGFloat shared = CGRectGetMinX(place(@"Two")) - CGRectGetMaxX(place(@"One"));
+  CHECK(one.sharesBackground && !one.hidesSharedBackground, "defaults");
+  one.sharesBackground = NO;
+  last.navigationItem.rightBarButtonItems = @[ two, one ]; SIMHostAdvance(0.5);
+  CGFloat alone = CGRectGetMinX(place(@"Two")) - CGRectGetMaxX(place(@"One"));
+  CHECK(alone > shared + 5, "%g %g", shared, alone);
+  FreshRoot();
 }
 // The glass edit menu. The places are Apple's, from test app 12.
 static void TestNewEditMenu(NSString *dir) {

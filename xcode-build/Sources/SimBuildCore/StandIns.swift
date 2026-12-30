@@ -14,6 +14,8 @@ public struct StandIn {
     public var hasSwift = false
     /// The Objective-C classes in the headers, each with the class it builds on
     private var superclasses: [String: String] = [:]
+    /// Swift for the methods in the headers that take Metal's objects
+    private var metal: [String] = []
 
     /// Nil when the framework has nothing that says what is in it.
     public init?(xcframework: String) {
@@ -45,7 +47,7 @@ public struct StandIn {
             addObjectiveC(from: folder, importing: (umbrella.map { [$0] } ?? own).map { "<\(module)/\($0)>" })
         }
         if let interface, let text = readText(interfaces.appending(path: interface)) {
-            files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses)
+            files[module + ".swift"] = SwiftInterface.sources(from: text, module: module, hasHeaders: headers != nil, superclasses: superclasses, extra: metal)
             hasSwift = true
         }
         if files.isEmpty { return nil }
@@ -64,7 +66,8 @@ public struct StandIn {
     private mutating func addObjectiveC(from folder: String, importing: [String]) {
         var classes: [String] = [], constants: [String] = []
         for file in Files.walk(folder, skip: { _ in false }) where file.hasSuffix(".h") && !file.hasSuffix("-Swift.h") {
-            let found = Self.objectiveC(in: readText(folder.appending(path: file)) ?? "")
+            let text = readText(folder.appending(path: file)) ?? "", found = Self.objectiveC(in: MetalNames.removed(from: text))
+            metal += MetalNames.functions(in: text)
             classes += found.classes; constants += found.constants
             superclasses.merge(found.superclasses) { a, _ in a }
         }
@@ -98,7 +101,7 @@ public struct StandIn {
         if let headers {
             let copy = folder.appending(path: headerPlace)
             for file in Files.walk(headers, skip: { _ in false }) where !file.hasSuffix("-Swift.h") && !file.hasSuffix(".modulemap") {
-                try Files.writeIfChanged(readText(headers.appending(path: file)) ?? "", to: copy.appending(path: file))
+                try Files.writeIfChanged(MetalNames.removed(from: readText(headers.appending(path: file)) ?? ""), to: copy.appending(path: file))
             }
         }
         for (name, text) in files { try Files.writeIfChanged(text, to: folder.appending(path: name)) }
@@ -118,7 +121,7 @@ enum SwiftInterface {
     /// Say something about the finished library that isn't so here.
     private static let dropped = ["@_hasMissingDesignatedInitializers", "@_inheritsConvenienceInitializers", "@_hasInitialValue", "@_hasStorage", "@_specialize", "@usableFromInline"]
 
-    static func sources(from text: String, module: String, hasHeaders: Bool, superclasses: [String: String] = [:]) -> String {
+    static func sources(from text: String, module: String, hasHeaders: Bool, superclasses: [String: String] = [:], extra: [String] = []) -> String {
         var lines = text.split(separator: "\n", omittingEmptySubsequences: false).map(String.init)[...]
         // Names of Apple's modules that ours don't have
         lines = lines.map { $0.replacingOccurrences(of: "SwiftUICore.", with: "SwiftUI.").replacingOccurrences(of: "CoreFoundation.CG", with: "CoreGraphics.CG")
@@ -130,8 +133,8 @@ enum SwiftInterface {
         return """
             // Written by simbuild from the interface of \(module), which only exists as a finished library for Apple's machines.
             import CoreGraphics
-            import Foundation\(text.contains("Combine.") ? "\nimport Combine" : "")
-            \(writer.output.joined(separator: "\n"))
+            import Foundation\(text.contains("Combine.") ? "\nimport Combine" : "")\(extra.isEmpty || text.contains("\nimport Metal\n") ? "" : "\nimport Metal")
+            \((writer.output + extra).joined(separator: "\n"))
             struct _StandInError: Foundation.LocalizedError {
               var errorDescription: Swift.String? { "\(module) only exists as a finished library for Apple's machines, so it does nothing here." }
             }
@@ -422,17 +425,109 @@ enum SwiftInterface {
                     // Apple's class at the end of the library's own ones
                     var name = own(parent), seen: Set<String> = []
                     while let next = superclasses[name], seen.insert(name).inserted { name = next }
-                    parent = ["NSObject": "ObjectiveC.", "MTKView": "MetalKit."][name, default: "UIKit."] + name
+                    parent = (name == "NSObject" ? "ObjectiveC." : "UIKit.") + name
                 }
                 if node.modifiers.contains("override"), !isObjectiveC || s.parameters.isEmpty {
                     lines.append("super.init(" + s.parameters.map { $0.names[0] == "_" ? $0.names.last! : "\($0.names[0]): \($0.names.last!)" }.joined(separator: ", ") + ")")
                 } else if parent == "ObjectiveC.NSObject" { lines.append("super.init()") }
                 else if ["UIKit.UIView", "UIKit.UIControl"].contains(parent), s.parameters.first?.type != "Foundation.NSCoder" { lines.append("super.init(frame: .zero)") }
-                else if parent == "MetalKit.MTKView", s.parameters.first?.type != "Foundation.NSCoder" { lines.append("super.init(frame: .zero, device: nil)") }
                 else if parent == "UIKit.UIViewController", s.parameters.first?.type != "Foundation.NSCoder" { lines.append("super.init(nibName: nil, bundle: nil)") }
                 else if isObjectiveC || parent.hasPrefix("UIKit.") || kinds[own(parent)]?.keyword == "class" { return stop }
             }
             return lines.joined(separator: "; ")
         }
+    }
+}
+
+/// Metal's types are Swift's own here, so Swift can't use them through Objective-C headers. The copies of the headers do without
+/// them, and methods that take Metal's objects are written again in Swift.
+enum MetalNames {
+    private static func replace(_ text: String, _ pattern: String, _ by: String) -> String {
+        text.replacingOccurrences(of: pattern, with: by, options: .regularExpression)
+    }
+    private static func matches(_ text: String, _ pattern: String) -> [[String]] {
+        let all = NSRange(text.startIndex..., in: text)
+        return (try? NSRegularExpression(pattern: pattern, options: [.dotMatchesLineSeparators, .anchorsMatchLines]))?.matches(in: text, range: all).map { m in
+            (0..<m.numberOfRanges).map { Range(m.range(at: $0), in: text).map { String(text[$0]) } ?? "" }
+        } ?? []
+    }
+
+    static func removed(from header: String) -> String {
+        guard header.contains("MTL") || header.contains("Metal") || header.contains("MTK") else { return header }
+        var text = replace(header, "#(import|include) *<(Metal|MetalKit|MetalPerformanceShaders)/[^>]*>", "#import <UIKit/UIKit.h>")
+        text = replace(text, "@import +Metal\\w*;", "@import UIKit;")
+        text = replace(text, ": *MTKView\\b", ": UIView")
+        text = replace(text, "\\bMTKView *\\*", "UIView *")
+        text = replace(text, "\\bMTKViewDelegate\\b", "NSObject")
+        text = replace(text, "\\bMTL\\w+ *\\*", "NSObject *")
+        text = replace(text, "\\bMTL\\w*Handler\\b", "id")
+        let protocols = Set(matches(text, "(?:id *<|@protocol +)(MTL\\w+|CAMetalDrawable)").map { $0[1] }).sorted()
+        text = replace(text, "(?<!id<)(?<!id <)(?<!@protocol )\\bMTL\\w+\\b", "NSUInteger")
+        guard !protocols.isEmpty else { return text }
+        let forward = "\n@protocol " + protocols.joined(separator: ", ") + ";\n"
+        // After the last import
+        guard let last = text.range(of: "^ *(#import|#include|@import)[^\n]*$", options: [.regularExpression, .backwards]) ?? matches(text, "^ *(?:#import|#include|@import)[^\\n]*$").last.flatMap({ text.range(of: $0[0], options: .backwards) })
+        else { return forward + text }
+        text.insert(contentsOf: forward, at: last.upperBound)
+        return text
+    }
+
+    static func functions(in header: String) -> [String] {
+        guard header.contains("id<MTL") || header.contains("id<CAMetalDrawable>") else { return [] }
+        let text = replace(replace(header, "(?s)/\\*.*?\\*/", ""), "//[^\n]*", "")
+        var output: [String] = []
+        for type in matches(text, "@(?:interface|protocol) +(\\w+)(?![\\w ,]*;)(.*?)@end") {
+            let methods = matches(type[2], "^ *[-] *\\(([^;]*?)\\) *(\\w[^;{}]*);").compactMap { swift(result: $0[1], rest: $0[2]) }
+            if !methods.isEmpty { output.append("extension \(type[1]) {\n" + methods.map { "  public " + $0 }.joined(separator: "\n") + "\n}") }
+        }
+        return output
+    }
+    private static func swift(result: String, rest: String) -> String? {
+        guard rest.contains("id<MTL") || rest.contains("id<CAMetalDrawable>"), !rest.hasPrefix("init") else { return nil }
+        // name:(type)parameter, where the type may hold parentheses of its own
+        var pieces: [(name: String, type: String, parameter: String)] = [], left = Substring(rest)
+        while let colon = left.firstIndex(of: ":") {
+            let name = left[..<colon].trimmingCharacters(in: .whitespacesAndNewlines)
+            left = left[left.index(after: colon)...].drop { $0.isWhitespace }
+            guard left.first == "(" else { return nil }
+            var depth = 0, end = left.startIndex
+            for i in left.indices { if left[i] == "(" { depth += 1 } else if left[i] == ")" { depth -= 1; if depth == 0 { end = i; break } } }
+            let type = String(left[left.index(after: left.startIndex)..<end])
+            left = left[left.index(after: end)...].drop { $0.isWhitespace }
+            let parameter = left.prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+            left = left.dropFirst(parameter.count).drop { $0.isWhitespace }
+            pieces.append((name, type, String(parameter)))
+        }
+        guard !pieces.isEmpty else { return nil }
+        var parameters: [String] = [], base = "", failure = ""
+        for (index, piece) in pieces.enumerated() {
+            let type = self.type(piece.type), short = shortened(piece.name, by: piece.type)
+            if index == 0 { base = short } 
+            parameters.append((index == 0 ? "_ " : short == piece.parameter ? "" : short + " ") + "\(piece.parameter): \(type)")
+            if type.contains("(any Swift.Error) ->") { failure = "\(piece.parameter)\(type.hasSuffix("?") ? "?" : "")(_StandInError())" }
+        }
+        let returned = self.type(result), isVoid = returned == "Swift.Void"
+        return "func \(base)(\(parameters.joined(separator: ", ")))\(isVoid ? "" : " -> " + returned) { \(isVoid ? failure : "_standIn(\"\(base)\")") }"
+    }
+    /// Swift leaves out the words at the end of a name that the type repeats.
+    static func shortened(_ name: String, by type: String) -> String {
+        let bare = replace(replace(type, "\\^|\\bid *<|[>*]|\\b(nullable|nonnull|_Nonnull|_Nullable|const)\\b", " "), "\\s+", "")
+        guard !type.contains("^") else { return name }
+        for start in name.indices.dropFirst() where name[start].isUppercase && bare.hasSuffix(name[start...]) { return String(name[..<start]) }
+        return name
+    }
+    private static func type(_ text: String) -> String {
+        let isOptional = text.contains("nullable") || text.contains("_Nullable")
+        var bare = replace(text, "\\b(nullable|nonnull|_Nonnull|_Nullable|const|__kindof)\\b", "").trimmingCharacters(in: .whitespacesAndNewlines)
+        if let block = matches(bare, "^(.*?)\\( *\\^ *\\) *\\((.*)\\)$").first {
+            let inner = block[2] == "void" ? [] : SwiftInterface.pieces(block[2], at: ",").map { type(replace($0, "(?<=[>* ])\\w+$", "")) }
+            let function = "(\(inner.joined(separator: ", "))) -> \(type(block[1]))"
+            return isOptional ? "(\(function))?" : "@escaping \(function)"
+        }
+        bare = replace(bare, "\\s*\\*$", "")
+        if let object = matches(bare, "^id *< *(\\w+) *>$").first { bare = "any " + (object[1].hasPrefix("MTL") ? "Metal." : object[1] == "CAMetalDrawable" ? "QuartzCore." : "") + object[1] }
+        else { bare = ["void": "Swift.Void", "BOOL": "Swift.Bool", "NSInteger": "Swift.Int", "NSUInteger": "Swift.Int", "double": "Swift.Double", "float": "Swift.Float", "NSString": "Swift.String",
+                       "NSError": "any Swift.Error", "id": "Any"][bare] ?? bare }
+        return isOptional ? "(\(bare))?" : bare
     }
 }

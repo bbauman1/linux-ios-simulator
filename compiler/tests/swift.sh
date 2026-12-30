@@ -29,7 +29,7 @@ quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE
 quiet "$SWIFTC" "${F[@]}" "$O/Main.o" "$O/Legacy.o" -o "$O/mixed"; "$O/mixed"
 echo "== Objective-C with modules"
 quiet clang -DGNUSTEP -DGNUSTEP_BASE_LIBRARY=1 -DGNUSTEP_RUNTIME=1 -D_NONFRAGILE_ABI=1 -D_NATIVE_OBJC_EXCEPTIONS -fobjc-runtime=gnustep-2.0 -fblocks -fobjc-arc \
-  -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -I"$ov/include" -I"$ov/essentials" modules.m -o "$O/modules-test" -L"$G/lib" -Wl,-rpath,"$G/lib" -lgnustep-base -lobjc
+  -fexceptions -fobjc-exceptions -fmodules -fmodules-cache-path="$O/modules" -I"$ov/include" -I"$ov/essentials" modules.m -o "$O/modules-test" -L"$ov/lib" -lswiftFoundation -L"$G/lib" -Wl,-rpath,"$ov/lib:$G/lib:$(dirname "$SWIFTC")/../usr/lib/swift/linux" -Wl,--allow-shlib-undefined -ldispatch -lgnustep-base -lobjc
 "$O/modules-test"
 echo "== a separately built framework, then a newer version of it"
 for v in 1 2; do

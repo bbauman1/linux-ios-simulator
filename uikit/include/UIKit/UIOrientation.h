@@ -28,6 +28,10 @@ typedef NS_ENUM(NSInteger, UIBarStyle) { UIBarStyleDefault = 0, UIBarStyleBlack 
 @property(nonatomic, readonly) UIStatusBarAnimation preferredStatusBarUpdateAnimation;
 @property(nonatomic, readonly) UIRectEdge preferredScreenEdgesDeferringSystemGestures;
 - (void)setNeedsStatusBarAppearanceUpdate;
+/// Only windows that can be resized look at it, and the simulated devices have none.
+@property(nonatomic, readonly) BOOL prefersInterfaceOrientationLocked;
+@property(nonatomic, readonly, nullable) UIViewController *childViewControllerForInterfaceOrientationLock;
+- (void)setNeedsUpdateOfPrefersInterfaceOrientationLocked;
 - (void)setNeedsUpdateOfHomeIndicatorAutoHidden;
 - (void)setNeedsUpdateOfScreenEdgesDeferringSystemGestures;
 @end

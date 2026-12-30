@@ -1,9 +1,33 @@
 // Objective-C code that imports Foundation as a module, as many apps do.
 @import Foundation;
 #import <Foundation/Foundation.h>
+#include <sys/mount.h>
 #if !TARGET_OS_IPHONE || !TARGET_OS_SIMULATOR
 #error This should look like the iOS simulator
 #endif
+typedef NSString *Kind NS_EXTENSIBLE_STRING_ENUM;
+/// What logging libraries do with files. Returns what is wrong.
+static const char *Files(void) {
+  NSString *path = [NSTemporaryDirectory() stringByAppendingPathComponent:NSUUID.UUID.UUIDString];
+  NSFileProtectionType none = NSFileProtectionNone; NSFileAttributeKey key = NSFileProtectionKey; Kind kind = @"kind";
+  if (![NSFileManager.defaultManager createFileAtPath:path contents:nil attributes:@{key: none}] || !kind) return "file not made";
+  NSFileHandle *file = [NSFileHandle fileHandleForWritingAtPath:path];
+  dispatch_queue_t queue = dispatch_queue_create("files", NULL); dispatch_semaphore_t seen = dispatch_semaphore_create(0);
+  dispatch_source_t source = dispatch_source_create(DISPATCH_SOURCE_TYPE_VNODE, (uintptr_t)file.fileDescriptor, DISPATCH_VNODE_RENAME, queue);
+  dispatch_source_set_event_handler(source, ^{ if (dispatch_source_get_data(source) == DISPATCH_VNODE_RENAME) dispatch_semaphore_signal(seen); });
+  dispatch_activate(source);
+  NSError *error; NSData *data = [@"hello" dataUsingEncoding:NSUTF8StringEncoding]; __block NSUInteger total = 0;
+  if (![file writeData:data error:&error] || ![file synchronizeAndReturnError:&error]) return "not written";
+  [data enumerateByteRangesUsingBlock:^(const void * __nonnull bytes, NSRange range, BOOL * __nonnull __unused stop) { total += range.length; }];
+  if (total != 5) return "byte ranges";
+  if (rename(path.fileSystemRepresentation, [path stringByAppendingString:@"2"].fileSystemRepresentation)) return "not renamed";
+  if (dispatch_semaphore_wait(seen, dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC))) return "renaming not seen";
+  dispatch_source_cancel(source);
+  if (![file closeAndReturnError:&error] || [file writeData:data error:&error] || !error) return "no error from a closed file";
+  struct statfs *all, one; int n = getmntinfo(&all, MNT_NOWAIT), root = 0;
+  for (int i = 0; i < n; i++) root |= !strcmp(all[i].f_mntonname, "/") && all[i].f_bsize > 0;
+  return !root || statfs("/", &one) || strcmp(one.f_mntonname, "/") ? "mounted file systems" : NULL;
+}
 int main(void) {
   @autoreleasepool {
     SInt32 four = 4;
@@ -14,6 +38,8 @@ int main(void) {
     a[0] = d[@"a"];
     BOOL ok = [a[0] intValue] == 4 && status == 0;
     puts(ok ? "ok module import, subscripts and MacTypes" : "FAIL module import");
-    return ok ? 0 : 1;
+    const char *problem = Files();
+    printf(problem ? "FAIL files: %s\n" : "ok files\n", problem);
+    return ok && !problem ? 0 : 1;
   }
 }

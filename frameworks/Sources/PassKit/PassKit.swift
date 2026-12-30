@@ -108,6 +108,32 @@ open class PKPaymentAuthorizationResult: NSObject {
     public init(status: PKPaymentAuthorizationStatus, errors: [any Error]?) { self.status = status; self.errors = errors }
 }
 
+/// What an app changes in the sheet when something was picked there
+open class PKPaymentRequestUpdate: NSObject {
+    open var status = PKPaymentAuthorizationStatus.success
+    open var paymentSummaryItems: [PKPaymentSummaryItem]
+    open var shippingMethods: [PKShippingMethod] = []
+    public init(paymentSummaryItems: [PKPaymentSummaryItem]) { self.paymentSummaryItems = paymentSummaryItems }
+}
+open class PKPaymentRequestPaymentMethodUpdate: PKPaymentRequestUpdate {
+    open var errors: [any Error]?
+    public override init(paymentSummaryItems: [PKPaymentSummaryItem]) { super.init(paymentSummaryItems: paymentSummaryItems) }
+    public init(errors: [any Error]?, paymentSummaryItems: [PKPaymentSummaryItem]) { self.errors = errors; super.init(paymentSummaryItems: paymentSummaryItems) }
+}
+open class PKPaymentRequestShippingMethodUpdate: PKPaymentRequestUpdate {}
+open class PKPaymentRequestShippingContactUpdate: PKPaymentRequestUpdate {
+    open var errors: [any Error]?
+    public init(errors: [any Error]?, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) {
+        self.errors = errors; super.init(paymentSummaryItems: paymentSummaryItems); self.shippingMethods = shippingMethods
+    }
+}
+open class PKPaymentRequestCouponCodeUpdate: PKPaymentRequestUpdate {
+    open var errors: [any Error]?
+    public init(errors: [any Error]?, paymentSummaryItems: [PKPaymentSummaryItem], shippingMethods: [PKShippingMethod]) {
+        self.errors = errors; super.init(paymentSummaryItems: paymentSummaryItems); self.shippingMethods = shippingMethods
+    }
+}
+
 public protocol PKPaymentAuthorizationControllerDelegate: AnyObject {
     func paymentAuthorizationControllerDidFinish(_ controller: PKPaymentAuthorizationController)
     func paymentAuthorizationController(_ controller: PKPaymentAuthorizationController, didAuthorizePayment payment: PKPayment, handler completion: @escaping (PKPaymentAuthorizationResult) -> Void)

@@ -356,3 +356,5 @@ extension CGAffineTransform: @retroactive Codable {
   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(a); try list.encode(b); try list.encode(c); try list.encode(d); try list.encode(tx); try list.encode(ty) }
 }
 
+/// Maps draw their pictures inside of this. The renderer gives frames most cores then, for which the other compiler's Core Graphics tells it.
+public func _simYielding<T>(_ draw: () -> T) -> T { draw() }

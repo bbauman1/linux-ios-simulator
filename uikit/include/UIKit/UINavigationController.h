@@ -55,6 +55,8 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @property(nullable, nonatomic, copy) NSSet<NSString *> *possibleTitles;
 @property(nullable, nonatomic, copy) UIBarButtonItemBadge *badge;
 @property(nonatomic) UIContextMenuConfigurationElementOrder preferredMenuElementOrder;
+/// On glass: NO gives the button a piece of its own, and hiding leaves the button without any.
+@property(nonatomic) BOOL sharesBackground, hidesSharedBackground;
 @end
 /// Buttons that belong together.
 @interface UIBarButtonItemGroup : NSObject
