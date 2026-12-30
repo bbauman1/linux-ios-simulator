@@ -2,6 +2,9 @@ import Foundation
 #if canImport(FoundationAdditions)
 import FoundationAdditions
 #endif
+#if canImport(CoreTransferable)
+import CoreTransferable
+#endif
 
 // Smaller modifiers. The ones that return the view as it is ask for something this simulator does not have, or does not follow yet.
 
@@ -17,7 +20,7 @@ extension View {
     nonisolated public func onContinuousHover(coordinateSpace: CoordinateSpace = .local, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
     nonisolated public func onContinuousHover(coordinateSpace: some CoordinateSpaceProtocol, perform action: @escaping (HoverPhase) -> Void) -> some View { self }
     nonisolated public func toolbarRole(_ role: ToolbarRole) -> some View { self }
-    /// The title of a screen does not open a menu yet.
+    /// A menu that opens from the small title of a screen.
     nonisolated public func toolbarTitleMenu<C: View>(@ViewBuilder content: () -> C) -> some View { let menu = AnyView(content()); return transformPreference(BarKey.self) { $0.titleMenu = menu } }
     nonisolated public func persistentSystemOverlays(_ visibility: Visibility) -> some View { self }
     nonisolated public func defersSystemGestures(on edges: Edge.Set) -> some View { self }
@@ -165,11 +168,44 @@ public struct RenameButton<Label: View>: View {
     public var projectedValue: Binding<Value> { base.projectedValue }
     public init(wrappedValue: Value, _ key: String) where Value: _AppStorageValue { base = AppStorage(wrappedValue: wrappedValue, key, store: Self.store) }
     public init(wrappedValue: Value, _ key: String) where Value: RawRepresentable, Value.RawValue: _AppStorageValue { base = AppStorage(wrappedValue: wrappedValue, key, store: Self.store) }
-    public init<V: _AppStorageValue>(_ key: String) where Value == V? {
-        base = AppStorage(key: key, store: Self.store, read: { store, key in store.object(forKey: key) as? V }, write: { store, key, value in store.set(value, forKey: key) })
-    }
+    public init<V: _AppStorageValue>(_ key: String) where Value == V? { base = AppStorage(key, store: Self.store) }
+    public init<R: RawRepresentable>(_ key: String) where Value == R?, R.RawValue: _AppStorageValue { base = AppStorage(key, store: Self.store) }
 }
 extension SceneStorage: StoredProperty {
     mutating func install(_ slot: PropertySlot, node: EvaluatingNode, env: EnvironmentValues) { base.install(slot, node: node, env: env) }
 }
 extension SceneStorage: ViewValueComparable { func isSameViewValue(as other: Any) -> Bool { (other as? Self).map { base.isSameViewValue(as: $0.base) } ?? false } }
+
+// MARK: - Pasting
+
+/// Gives the app what was copied, without asking.
+public struct PasteButton: View {
+    let read: @MainActor () -> Void
+    #if canImport(CoreTransferable)
+    /// Only text can be on the clipboard.
+    public init<T: Transferable>(payloadType: T.Type, onPaste: @escaping ([T]) -> Void) {
+        read = { if let text = TextEditing.clipboard.read() as? T { onPaste([text]) } }
+    }
+    #endif
+    public var body: some View { Button { read() } label: { Label("Paste", systemImage: "doc.on.clipboard") }.buttonStyle(.borderedProminent) }
+}
+
+// MARK: - Focus and dynamic range
+
+extension View {
+    /// There is no remote or keyboard that moves the focus from group to group.
+    nonisolated public func focusSection() -> some View { self }
+    nonisolated public func focusScope(_ namespace: Namespace.ID) -> some View { self }
+    nonisolated public func focusEffectDisabled(_ disabled: Bool = true) -> some View { self }
+    nonisolated public func prefersDefaultFocus(_ prefersDefaultFocus: Bool = true, in namespace: Namespace.ID) -> some View { self }
+    /// Colors brighter than white are not shown.
+    nonisolated public func allowedDynamicRange(_ range: Image.DynamicRange?) -> some View { self }
+    nonisolated public func materialActiveAppearance(_ appearance: MaterialActiveAppearance) -> some View { self }
+    /// A phone has no sidebar that would show them.
+    nonisolated public func sectionActions<C: View>(@ViewBuilder content: () -> C) -> some View { self }
+}
+extension Image {
+    public struct DynamicRange: Hashable, Sendable { let name: String; public static let standard = Self(name: "standard"), constrainedHigh = Self(name: "constrainedHigh"), high = Self(name: "high") }
+    nonisolated public func allowedDynamicRange(_ range: DynamicRange?) -> Image { self }
+}
+public struct MaterialActiveAppearance: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), active = Self(name: "active"), inactive = Self(name: "inactive"), matchWindow = Self(name: "matchWindow") }
