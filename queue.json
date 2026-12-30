@@ -72,6 +72,14 @@
    "title": "PNG files that say sRGB in the old way, and glass after a reset clip",
    "body": "- Many PNG files say sRGB in an old way: a gamma of 1 / 2.2 (gAMA) with the primaries of sRGB (cHRM), and no sRGB chunk or profile. iOS draws those as they are, compared on a page with such a background. The renderer converted the gamma, so dark parts were too dark: 23 became 16. Another gamma still counts. That files with only the gamma are treated the same is a guess.\n- When a page had reset its clip, glass and see-through materials that are copied through a shaped clip were drawn several times over. Found by the review of #503. The test for round clips now resets the clip first.",
    "since": 1798663317.8963542
+  },
+  {
+   "pr": 1000006,
+   "branch": "viewer/even-frames",
+   "sha": "4837cab47c4659ef92844873bd223ae1dcca1858",
+   "title": "Show every picture in the live view, also on a busy computer",
+   "body": "Two changes to the live view in the browser:\n\n- Pictures come 60 a second, but a little unevenly, and of two between two refreshes of the browser only one was seen. The second now waits for the next refresh, unless more wait behind it. While scrolling, 0 to 1.5% of the pictures are lost on an idle machine, before 1.6 to 11%.\n- The server sends video when a connection is slow, and judged that by the time until a picture was drawn. On a busy computer that is mostly the browser's own work, so it fell back to a few blurred pictures a second over a fast connection. The page now says how long it needed itself, and that doesn't count. With six processes keeping all cores busy: no video in 16 runs, before in 3 of 12.\n\nThe browser tests pass, including the one for slow connections.",
+   "since": 1798663347.3299148
   }
  ],
  "refused": {
@@ -80,8 +88,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798663349.6092224,
-  "beat": 1798663349.6092224
+  "since": 1798663352.5856717,
+  "beat": 1798663352.585672
  },
  "limit": 8,
  "runs": [
@@ -276,7 +284,7 @@
   426,
   502
  ],
- "last": 1000005,
+ "last": 1000006,
  "pulls": {
   "1000002": 509
  }
