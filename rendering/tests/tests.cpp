@@ -1654,6 +1654,34 @@ static void shaders() {
     sr_release(s);
 }
 
+// Of large soft effects, some rows are made from their neighbours. Narrow pieces are always worked out in full.
+static void soft_effects() {
+    for (const char *name : {"clouds", "ruled", "stars"}) for (const bool edge : {false, true}) {
+        SrShader *s = sr_shader_create(EFFECTS, name, nullptr, 0);
+        Pixels got[2];
+        for (int pieces = 0; pieces < 2; pieces++) {
+            SrContext *c = sr_context_create_bitmap(600, 700, 1);
+            for (int x = 0; x < 600; x += pieces ? 200 : 600) {
+                sr_context_save(c);
+                sr_context_clip_rect(c, {{(double)x, 0}, {pieces ? 200. : 600., 700}});
+                sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {600, 700}}, {0, 0});
+                sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1));
+                sr_context_fill_rect(c, {{0, 0}, {600, edge ? 333. : 700.}});  // what it works on may have an edge
+                sr_context_end_layer(c);
+                sr_context_restore(c);
+            }
+            SrImage *i = sr_context_copy_image(c);
+            got[pieces] = read(i);
+            sr_release(i); sr_release(c);
+        }
+        int worst = 0;
+        for (size_t i = 0; i < got[0].v.size(); i++) worst = std::max(worst, std::abs(got[0].v[i] - got[1].v[i]));
+        CHECK(worst <= 1);
+        if (worst > 1) std::printf("%s, edge %d: %d apart\n", name, edge, worst);
+        sr_release(s);
+    }
+}
+
 // What a layer's drawing clears or replaces is its own, not what is behind it.
 static void erasing() {
     for (int how = 0; how < 3; how++) {
@@ -2060,7 +2088,7 @@ static void copies_of_layers() {
     sr_release(root);
 }
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;
