@@ -76,4 +76,8 @@ UIKIT_EXTERN UIFontDescriptorTraitKey const UIFontSymbolicTrait, UIFontWeightTra
 - (CGFloat)scaledValueForValue:(CGFloat)value;
 - (CGFloat)scaledValueForValue:(CGFloat)value compatibleWithTraitCollection:(nullable UITraitCollection *)traits;
 @end
+@interface UIFontDescriptor (UIFontForObjectiveC) <NSSecureCoding>
+@end
+@interface UIFont (UIFontForObjectiveC) <NSSecureCoding>
+@end
 NS_ASSUME_NONNULL_END
