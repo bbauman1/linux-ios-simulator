@@ -14,8 +14,6 @@ mkdir -p "$gen" "$lib"
 # The headers again, with Swift's names for them
 rm -rf "$stage"; mkdir -p "$stage"
 cp -r "$root"/uikit/include/{UIKit,QuartzCore,CoreGraphics} "$here"/include/* "$stage/"
-# Apple's header has a type for these keys, and apps spell it out
-sed -i -E 's/(will|did)FinishLaunchingWithOptions:\(nullable NSDictionary \*\)/\1FinishLaunchingWithOptions:(nullable NSDictionary<UIApplicationLaunchOptionsKey, id> *)/; 0,/^NS_ASSUME_NONNULL_BEGIN/s//NS_ASSUME_NONNULL_BEGIN\ntypedef NSString *UIApplicationLaunchOptionsKey NS_TYPED_ENUM;/' "$stage/UIKit/UIApplication.h"
 sed -i 's/) id availableDateRange/) NSDateInterval *availableDateRange/' "$stage/UIKit/UICalendarView.h"
 # In Swift an override can't have a looser type than the original
 sed -i 's/(null_resettable, nonatomic, copy) NSArray<NSTextTab/(nonatomic, copy) NSArray<NSTextTab/' "$stage/UIKit/NSText.h"

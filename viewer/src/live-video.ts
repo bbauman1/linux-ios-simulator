@@ -17,7 +17,7 @@ export class LiveVideo {
   constructor(fb: Framebuffer, bitsPerSecond: number, onFrame: (data: Buffer, key: boolean) => void, failed: () => void) {
     this.image = new ReducedImage(fb);
     this.#ffmpeg = spawn("ffmpeg", [
-      "-v", "error", "-probesize", "32", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", `${this.image.width}x${this.image.height}`, "-r", "30", "-i", "-",
+      "-v", "error", "-probesize", "32", "-f", "rawvideo", "-pix_fmt", "rgb0", "-s", `${this.image.width}x${this.image.height}`, "-r", "30", "-i", "-",
       "-c:v", "libvpx", "-deadline", "realtime", "-cpu-used", "8", "-lag-in-frames", "0", "-error-resilient", "1", "-threads", "4", "-g", "100000",
       "-b:v", String(bitsPerSecond), "-maxrate", String(bitsPerSecond), "-bufsize", String(bitsPerSecond / 2), "-pix_fmt", "yuv420p",
       "-fps_mode", "passthrough", "-flush_packets", "1", "-f", "ivf", "-",

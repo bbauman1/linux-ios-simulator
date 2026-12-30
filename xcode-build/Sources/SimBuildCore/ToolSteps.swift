@@ -117,7 +117,9 @@ public enum ToolSteps {
     /// `UIDevice`, without importing it.
     static func needsRewriter(_ text: String) -> Bool {
         ["@objc", "#selector", "#keyPath", "@IB", "@NSManaged"].contains { text.contains($0) }
-            || text.contains(#/\bUI[A-Z]/#)
+            || text.contains(#/\bUI[A-Z]|\.(keyboardType|textContentType)\(/#)
+            // These bring UIKit along, and their delegates need it.
+            || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }
 
     /// Writes copies of the files that ask about the platform, lets a rewriter change them further, and writes an overlay that
