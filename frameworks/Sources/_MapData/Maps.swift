@@ -22,7 +22,8 @@ public enum MapFailure: Error { case offline, notFound }
 func fetch(_ url: URL, bytes: Range<Int>? = nil, timeout: Double = 20) throws -> Data {
   if url.isFileURL { do { return try Data(contentsOf: url) } catch { throw MapFailure.notFound } }
   var request = URLRequest(url: url, timeoutInterval: timeout)
-  request.setValue("tapsim (+https://github.com/bbauman1/tapsim)", forHTTPHeaderField: "User-Agent")
+  // Generic on purpose: a server learns nothing about who runs this, or which app.
+  request.setValue("map-client/1.0", forHTTPHeaderField: "User-Agent")
   if let bytes { request.setValue("bytes=\(bytes.lowerBound)-\(bytes.upperBound - 1)", forHTTPHeaderField: "Range") }
   final class Box: @unchecked Sendable { var result: Result<Data, any Error> = .failure(MapFailure.offline) }
   let box = Box(), done = DispatchSemaphore(value: 0)
