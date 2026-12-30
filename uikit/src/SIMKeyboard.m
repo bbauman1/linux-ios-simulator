@@ -20,7 +20,7 @@ static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
 static BOOL Low(void) { CGSize s = UIScreen.mainScreen.bounds.size; return !SIMIsPad() && s.width > s.height; }
 static const CGFloat kSquash = 0.7;
 #define kKeysFull (Glass() ? 216.0 : 233.0)
-// The keyboard of an iPad, measured on an 11-inch one with iOS 18.0, held upright and on its side. The pages of numbers and symbols are from memory of iOS.
+// The keyboard of an iPad, measured on an 11-inch one with iOS 18.0, held upright and on its side.
 typedef struct {
   CGFloat width, height;
   CGFloat edges[4][13];  // where the keys of each row begin, and where the last one ends
@@ -29,17 +29,19 @@ typedef struct {
   CGFloat letter, hint, name, mark, letterLine, hintLine, markLines[2];
   CGFloat inset, foot, iconFoot;  // from the corner of a key to its name and to its icon
   CGFloat side;                   // room at both sides of the suggestions
+  // The lowest row of other kinds: where the two signs and the last key begin for email and Twitter, and all keys for links.
+  CGFloat email[3], twitter[3], url[10];
 } PadLook;
 static const PadLook kPadLooks[4] = {
   {834, 285, {{5, 74.5, 142.5, 211.5, 279, 348, 416, 485, 553, 621.5, 689.5, 758.5, 829}, {5, 102, 170, 238, 305.5, 373.5, 441.5, 509.5, 577.5, 645, 713, 829}, {5, 127.5, 194.5, 261.5, 328, 395, 462, 529, 596, 663, 729.5, 829}, {5, 74.5, 144, 213.5, 621, 725, 829}},
-   {7, 73, 137, 201}, {62, 60, 60, 60}, 5, 4, 22, 14, 15, 20, 47, 20, {25.5, 44}, 7, 8.5, 5, 185},
+   {7, 73, 137, 201}, {62, 60, 60, 60}, 5, 4, 22, 14, 15, 20, 47, 20, {25.5, 44}, 7, 8.5, 5, 185, {586, 655.5, 725}, {586, 655.5, 725}, {5, 110, 214.5, 284.5, 354.5, 424.5, 494, 601, 724.5, 829}},
   {1210, 373, {{7, 125.5, 221.5, 317.5, 413, 509, 605, 701, 797, 892.5, 988.5, 1084.5, 1203}, {7, 159, 255, 351, 447, 542.5, 638.5, 734.5, 830.5, 926.5, 1022, 1203}, {7, 202.5, 299, 394, 490.5, 586, 682.5, 778, 874, 969.5, 1065, 1203}, {7, 105, 202.5, 300.5, 932, 1067.5, 1203}},
-   {10, 96, 182, 268}, {79, 79, 79, 79}, 7, 3.5, 27, 18, 19, 29, 59.5, 25, {35.5, 57}, 10, 13.5, 9.5, 222},
+   {10, 96, 182, 268}, {79, 79, 79, 79}, 7, 3.5, 27, 18, 19, 29, 59.5, 25, {35.5, 57}, 10, 13.5, 9.5, 222, {872, 969.5, 1067.5}, {872, 969.5, 1067.5}, {7, 159, 311, 413, 513.5, 615.5, 717.5, 869, 1051, 1203}},
   // The same on iOS 27.2, where the special keys have icons.
   {834, 285, {{4, 86.5, 152.5, 219, 285, 351, 417, 483, 549, 615, 681.5, 747.5, 830}, {4, 106.5, 172.5, 238.5, 304.5, 370.5, 437, 503, 569, 635, 701, 830}, {4, 136, 202, 268.5, 334.5, 400.5, 466.5, 532.5, 598.5, 665, 731, 830}, {4, 73.5, 143.5, 213, 632, 731, 830}},
-   {7, 71.5, 136, 201}, {64.5, 64.5, 64.5, 64.5}, 5, 8, 22, 14, 15, 20, 47, 20, {25.5, 44}, 7, 8.5, 5, 185},
+   {7, 71.5, 136, 201}, {64.5, 64.5, 64.5, 64.5}, 5, 8, 22, 14, 15, 20, 47, 20, {25.5, 44}, 7, 8.5, 5, 185, {586, 656, 725.5}, {593, 663, 732.5}, {4, 108.5, 213, 291.5, 370.5, 449, 527.5, 632, 731, 830}},
   {1210, 373, {{8, 127.5, 223, 318.5, 414, 509.5, 605, 700.5, 796, 891.5, 987, 1082.5, 1202}, {8, 156, 251.5, 347, 442.5, 538, 633.5, 729, 824.5, 920, 1015.5, 1202}, {8, 199, 294.5, 390, 485.5, 581, 676.5, 772, 867.5, 963, 1058.5, 1202}, {8, 103.5, 199, 295, 930.5, 1066, 1202}},
-   {10, 96, 181.5, 267.5}, {86, 85.5, 86, 85.5}, 7, 11, 27, 18, 19, 29, 59.5, 25, {35.5, 57}, 10, 13.5, 9.5, 222}};
+   {10, 96, 181.5, 267.5}, {86, 85.5, 86, 85.5}, 7, 11, 27, 18, 19, 29, 59.5, 25, {35.5, 57}, 10, 13.5, 9.5, 222, {867.5, 963, 1058.5}, {867.5, 963, 1058.5}, {8, 151.5, 295, 418, 541, 664, 787, 930.5, 1066, 1202}}};
 static const PadLook *Pad(void) { return &kPadLooks[(Glass() ? 2 : 0) + (UIScreen.mainScreen.bounds.size.width > 1040)]; }
 #define kKeysHeight (SIMIsPad() ? Pad()->height : Low() ? 163.0 : kKeysFull)
 #define kBelow (SIMIsPad() ? 0.0 : Low() ? 8.0 : Glass() ? 68.0 : 58.0)
@@ -77,11 +79,12 @@ typedef NS_ENUM(int, Page) { PageLetters, PageNumbers, PageSymbols, PagePhone };
   UIColor *fill = _function != _down ? other : letter;
   if (_lit) { fill = dark ? GREY(213) : UIColor.whiteColor; ink = UIColor.blackColor; }
   if (_blue && !_down) { fill = _off ? other : [UIColor colorWithRed:0 green:122 / 255.0 blue:1 alpha:1]; ink = UIColor.whiteColor; }
-  if (_pale) ink = [UIColor colorWithRed:80 / 255.0 green:85 / 255.0 blue:92 / 255.0 alpha:1];
+  if (_pale && SIMIsPad()) ink = [ink colorWithAlphaComponent:0.32];
+  else if (_pale) ink = [UIColor colorWithRed:80 / 255.0 green:85 / 255.0 blue:92 / 255.0 alpha:1];
   if (_off) ink = [ink colorWithAlphaComponent:0.35];
   if (glass) {
     // The plates under the keys are one view, see _plates. How a pressed key looks is a guess, no capture shows one.
-    ink = dark || (_blue && !_off) ? UIColor.whiteColor : UIColor.blackColor;
+    ink = [dark || (_blue && !_off) ? UIColor.whiteColor : UIColor.blackColor colorWithAlphaComponent:_pale ? 0.12 : 1];
     fill = _down ? [UIColor colorWithWhite:dark alpha:dark ? 0.2 : 0.12] : nil;
     if (_blue) fill = [UIColor colorWithRed:0 green:122 / 255.0 blue:1 alpha:_down ? 0.7 : 1];
     if (_off) { ink = [ink colorWithAlphaComponent:0.1]; fill = [UIColor colorWithWhite:dark alpha:dark ? 0.4 : 0.153]; }
@@ -111,6 +114,15 @@ typedef NS_ENUM(int, Page) { PageLetters, PageNumbers, PageSymbols, PagePhone };
     [_detail drawAtPoint:CGPointMake(CGRectGetMidX(f) - w / 2, f.origin.y + (glass ? 42 - small.ascender : 29.5)) withAttributes:a];
   }
 }
+// How large Apple draws what a key writes, against a capital of iOS 18.0. `small`: with another sign above it.
+static CGFloat PadSize(NSString *s, BOOL small) {
+  unichar c = s.length ? [s characterAtIndex:0] : 0;
+  if (s.length > 1) return 0.85;  // .com
+  if (c >= 'a' && c <= 'z') return Glass() ? 1 : 1.13;
+  if (c >= 'A' && c <= 'Z') return Glass() ? 0.96 : 1.02;
+  if (c >= '0' && c <= '9') return Glass() ? 0.98 : 1.09;
+  return small ? (Glass() ? 0.92 : 0.88) : 1.09;
+}
 - (void)simDrawPad:(CGRect)f ink:(UIColor *)ink dark:(BOOL)dark {
   const PadLook *look = Pad();
   if (self.symbol) {
@@ -130,8 +142,8 @@ typedef NS_ENUM(int, Page) { PageLetters, PageNumbers, PageSymbols, PagePhone };
   else if (self.other) { draw(self.other, look->mark, look->markLines[0], ink); draw(self.sign, look->mark, look->markLines[1], ink); }
   else if (self.hint.length) {
     draw(self.hint, look->hint, look->hintLine, dark ? [UIColor colorWithRed:160 / 255.0 green:160 / 255.0 blue:165 / 255.0 alpha:1] : [UIColor colorWithWhite:191 / 255.0 alpha:1]);
-    draw(self.title, look->letter, look->letterLine, ink);
-  } else draw(self.title, look->letter, f.size.height / 2 + look->letter * 0.35, ink);
+    draw(self.title, look->letter * PadSize(self.title, YES), look->letterLine - (Glass() ? 0.5 : look->width > 1040 ? 0 : 1.5), ink);
+  } else { CGFloat size = look->letter * PadSize(self.title, NO); draw(self.title, size, f.size.height / 2 + size * 0.35, ink); }
 }
 @end
 
@@ -348,51 +360,86 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
     return k;
   };
   NSString *(^cased)(NSString *) = ^(NSString *s) { return self->_shift ? s.uppercaseString : s; };
+  BOOL email = _type == UIKeyboardTypeEmailAddress, url = _type == UIKeyboardTypeURL, twitter = _type == UIKeyboardTypeTwitter, icons = Glass();
+  // The last two keys of the third row, with two signs of the same size.
+  void (^pair)(void) = ^{
+    for (int i = 0; i < 2; i++) {
+      NSString *sign = i ? @"." : @",", *other = i ? @"?" : @"!";
+      BOOL up = letters && self->_shift == 1 && self->_byHand;
+      _UIKBKey *k = [self simPadKey:KeyText title:up ? other : sign row:2 from:look->edges[2][8 + i] to:look->edges[2][9 + i]];
+      if (!up) { k.sign = sign; k.other = other; }
+      [all addObject:k];
+    }
+  };
   if (letters) {
     [self simPadLetters:cased(@"qwertyuiop") hints:@"1234567890" row:0 to:all];
     [self simPadLetters:cased(@"asdfghjkl") hints:@"@#$&*()'\"" row:1 to:all];
-    [self simPadLetters:cased(@"zxcvbnm") hints:@"%-+=/;:" row:2 to:all];
-    for (int i = 0; i < 2; i++) {
-      NSString *sign = i ? @"." : @",", *other = i ? @"?" : @"!";
-      _UIKBKey *k = [self simPadKey:KeyText title:_shift && _byHand ? other : sign row:2 from:look->edges[2][8 + i] to:look->edges[2][9 + i]];
-      k.sign = sign; k.other = other;
-      [all addObject:k];
-    }
+    if (email || url) [self simPadLetters:[cased(@"zxcvbnm") stringByAppendingString:email ? @"@." : @",."] hints:email ? @"%-+=/;:,?" : @"%-+=/;:!?" row:2 to:all];
+    else { [self simPadLetters:cased(@"zxcvbnm") hints:@"%-+=/;:" row:2 to:all]; pair(); }
   } else {
     [self simPadLetters:@"1234567890" hints:nil row:0 to:all];
-    [self simPadLetters:numbers ? @"@#$&*()'\"" : @"€£¥_^[]{}" hints:nil row:1 to:all];
-    [self simPadLetters:numbers ? @"%-+=/;:,." : @"§|~…\\<>!?" hints:nil row:2 to:all];
+    [self simPadLetters:numbers ? @"@#$&*()'\"" : @"€£¥_^[]{}" hints:numbers ? @"€£¥_^[]{}" : nil row:1 to:all];
+    [self simPadLetters:numbers ? @"%-+=/;:" : @"§|~…\\<>!?" hints:numbers ? @"§|~…\\<>" : nil row:2 to:all];
+    if (numbers) pair();
   }
-  BOOL icons = Glass();
   special(KeyTab, @"tab", icons ? @"arrow.right.to.line" : nil, 0, 0);
   special(KeyDelete, @"delete", icons ? @"delete.left" : nil, 0, 11).accessibilityIdentifier = @"delete";
-  special(KeyLock, @"caps lock", icons ? @"capslock" : nil, 1, 0).lit = _shift == 2;
+  if (letters) {
+    _UIKBKey *lock = special(KeyLock, @"caps lock", icons ? (_shift == 2 ? @"capslock.fill" : @"capslock") : nil, 1, 0);
+    lock.lit = _shift == 2; lock.accessibilityLabel = @"Caps Lock"; lock.accessibilityIdentifier = @"caps-lock";
+  } else {
+    // The app's own undo is not known here.
+    _UIKBKey *undo = special(KeyPlain, numbers ? @"undo" : @"redo", icons ? (numbers ? @"arrow.uturn.backward" : @"arrow.uturn.forward") : nil, 1, 0);
+    undo.pale = YES; undo.accessibilityLabel = numbers ? @"Undo" : @"Redo";
+  }
   UIReturnKeyType rt = TRAIT(_client, returnKeyType);
+  if (_type == UIKeyboardTypeWebSearch && rt == UIReturnKeyDefault) rt = UIReturnKeyGo;
   _UIKBKey *ret = special(KeyReturn, ReturnTitle(rt), icons ? ReturnSymbol(rt) : nil, 1, 10);
-  ret.blue = rt != UIReturnKeyDefault && rt != UIReturnKeyNext; ret.off = off;
-  ret.accessibilityIdentifier = rt == UIReturnKeyDefault ? @"Return" : [ReturnTitle(rt).capitalizedString stringByAppendingString:@":"];
+  ret.blue = rt != UIReturnKeyDefault && rt != UIReturnKeyNext && rt != UIReturnKeyContinue; ret.off = off;
+  ret.accessibilityIdentifier = rt == UIReturnKeyDefault ? @"Return" : ReturnTitle(rt).capitalizedString;
   for (int i = 0; i < 2; i++) {
-    _UIKBKey *k = special(letters ? KeyShift : KeyPage, letters ? @"shift" : numbers ? @"#+=" : @"123", icons && letters ? (_shift ? @"shift.fill" : @"shift") : nil, 2, i * 10);
-    if (letters) { k.lit = _shift != 0; if (!i) k.accessibilityIdentifier = @"shift"; } else k.page = numbers ? PageSymbols : PageNumbers;
+    _UIKBKey *k = special(letters ? KeyShift : KeyPage, letters ? @"shift" : numbers ? @"#+=" : @"123", icons && letters ? (_shift == 1 ? @"shift.fill" : @"shift") : nil, 2, i * 10);
+    if (letters) k.lit = _shift == 1; else { k.page = numbers ? PageSymbols : PageNumbers; k.accessibilityLabel = numbers ? @"symbols" : @"numbers"; }
+    if (i != icons) k.accessibilityIdentifier = @"shift";
   }
-  // An email address and a link have two more keys beside the space key, and need no dictation. These are guesses.
-  NSString *extra = !letters ? @"" : _type == UIKeyboardTypeEmailAddress ? @"@." : _type == UIKeyboardTypeURL ? @"/." : @"";
+  // The lowest row. Which keys it has depends on what the text is for.
+  __block CGFloat x = look->edges[3][0];
   const CGFloat *edges = look->edges[3];
-  CGFloat unit = edges[1] - edges[0], end = edges[4] - unit * extra.length;
-  int at = 1;
-  if (!secure) special(KeyPlain, @"Emoji", @"face.smiling", 3, 0);
-  for (int i = 0; i < 2; i++) {
-    _UIKBKey *k = special(KeyPage, letters ? @".?123" : @"ABC", nil, 3, i ? 4 : secure ? 0 : at++);
-    k.page = letters ? PageNumbers : PageLetters;
-    k.accessibilityLabel = letters ? @"numbers" : @"letters";
-    if (!i) k.accessibilityIdentifier = @"more";
+  _UIKBKey * (^add)(KeyKind, NSString *, NSString *, CGFloat, int) = ^(KeyKind kind, NSString *title, NSString *symbol, CGFloat to, int corner) {
+    _UIKBKey *k = [self simPadKey:kind title:title row:3 from:x to:to];
+    k.symbol = symbol; k.corner = corner; x = to;
+    [all addObject:k];
+    return k;
+  };
+  void (^more)(CGFloat, int) = ^(CGFloat to, int corner) {
+    _UIKBKey *k = add(KeyPage, letters ? @".?123" : @"ABC", nil, to, corner);
+    k.page = letters ? PageNumbers : PageLetters; k.accessibilityLabel = letters ? @"numbers" : @"letters"; k.accessibilityIdentifier = @"more";
+  };
+  void (^mic)(CGFloat, int) = ^(CGFloat to, int corner) { add(KeyPlain, @"Dictate", @"mic", to, corner).accessibilityIdentifier = @"dictation"; };
+  void (^space)(CGFloat) = ^(CGFloat to) { _UIKBKey *k = add(KeyText, @"space", nil, to, 0); k.title = @""; k.insert = @" "; };
+  void (^smile)(CGFloat) = ^(CGFloat to) { add(KeyPlain, @"Emoji", @"face.smiling", to, -1); };
+  NSString *hide = @"keyboard.chevron.compact.down";
+  CGFloat end = edges[6];
+  if (url && letters) {
+    const CGFloat *u = look->url;
+    smile(u[1]); more(u[2], -1);
+    NSArray *signs = @[ @":", @"/", @"_", @"-", @".com" ];
+    for (int i = 0; i < 5; i++) add(KeyText, signs[i], nil, u[3 + i], 0);
+    more(u[8], 1); add(KeyHide, @"Hide keyboard", hide, end, 1);
+    return;
   }
-  if (!secure && !Digits(_type) && !extra.length) special(KeyPlain, @"Dictate", @"mic", 3, at++).accessibilityIdentifier = @"dictation";
-  _UIKBKey *space = [self simPadKey:KeyText title:@"space" row:3 from:edges[at] to:end];
-  space.title = @""; space.insert = @" ";
-  [all addObject:space];
-  for (NSUInteger i = 0; i < extra.length; i++) [all addObject:[self simPadKey:KeyText title:[extra substringWithRange:NSMakeRange(i, 1)] row:3 from:end + unit * i to:end + unit * (i + 1)]];
-  special(KeyHide, @"Hide keyboard", @"keyboard.chevron.compact.down", 3, 5);
+  if (secure || Digits(_type)) { more(edges[2], -1); }
+  else if (_type == UIKeyboardTypeNumbersAndPunctuation) { more(edges[1], -1); mic(edges[icons ? 3 : 2], -1); }
+  else {
+    smile(edges[1]); more(edges[2], -1);
+    if (!url && (!email || icons)) mic(edges[3], email && !letters ? 1 : -1);
+  }
+  if ((email || twitter) && letters) {
+    const CGFloat *at = email ? look->email : look->twitter;
+    space(at[0]); add(KeyText, email ? @"_" : @"@", nil, at[1], 0); add(KeyText, email ? @"-" : @"#", nil, at[2], 0);
+  } else if (email || twitter) space(edges[5]);
+  else { space(edges[4]); more(edges[5], 1); }
+  add(KeyHide, @"Hide keyboard", hide, end, 1);
 }
 - (void)simBuild:(BOOL)off {
   BOOL glass = Glass();
@@ -638,9 +685,10 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
 
 @interface _UIKBSuggestions : UIView
 @property(nonatomic) BOOL small;  // in the bar below
-@property(nonatomic) BOOL passwords;
+@property(nonatomic) BOOL passwords, empty;
 @end
 @implementation _UIKBSuggestions
+- (void)setEmpty:(BOOL)e { if (e != _empty) { _empty = e; [self setNeedsDisplay]; } }
 - (void)setPasswords:(BOOL)p { if (p != _passwords) { _passwords = p; [self setNeedsDisplay]; } }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self setNeedsDisplay]; }
 - (NSString *)simAccessibilityRole { return @"group"; }
@@ -667,7 +715,7 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
       if (!Glass()) [[UIColor colorWithRed:188 / 255.0 green:191 / 255.0 blue:195 / 255.0 alpha:dark ? 0.2 : 1] setFill];
     } else top = (self.bounds.size.height - high) / 2;
   }
-  if (!_passwords) for (int i = 1; i < 3; i++) UIRectFill(CGRectMake(Glass() ? w * i / 3 - 1 : round(w * i / 3), top, 1, high));
+  if (_empty) {} else if (!_passwords) for (int i = 1; i < 3; i++) UIRectFill(CGRectMake(Glass() ? w * i / 3 - 1 : round(w * i / 3), top, 1, high));
   else for (int i = 0; i < 2; i++) UIRectFill(CGRectMake(i ? w - 31 : 30, top, 1, high));
   if (!_passwords) { CGContextRestoreGState(c); return; }
   UIColor *ink = Glass() ? (dark ? GREY(162) : GREY(74)) : dark ? UIColor.whiteColor : UIColor.blackColor;
@@ -821,7 +869,7 @@ void SIMUpdateKeyboard(void) {
   if (input) inputHeight = HeightOf(input, input.autoresizingMask & UIViewAutoresizingFlexibleHeight ? kKeysHeight : 0);
   const BOOL empty = input && inputHeight <= 0;
   UIKeyboardType type = keys ? TRAIT(r, keyboardType) : 0;
-  BOOL secure = (keys || typing) && Secure(r), passwords = secure || (typing ? TRAIT(r, keyboardType) : type) == UIKeyboardTypeEmailAddress;
+  BOOL secure = (keys || typing) && Secure(r), passwords = secure || (!SIMIsPad() && type == UIKeyboardTypeEmailAddress);
   // On glass the rounded corners need some room above the keys where there are no suggestions.
   CGFloat room = keys && Glass() ? (IsPad(type) ? 18 : 17) : 0;
   BOOL bar = keys && !IsPad(type) && (SIMIsPad() || passwords || TRAIT(r, autocorrectionType) != UITextAutocorrectionTypeNo);
@@ -847,6 +895,7 @@ void SIMUpdateKeyboard(void) {
     gHost->_typing.frame = CGRectMake((screen.width - 496) / 2, accessoryHeight - 4, 496, 49.5);
     gHost->_keyboard.hidden = !keys; gHost->_bar.hidden = !bar;
     gHost->_bar.passwords = passwords;
+    gHost->_bar.empty = SIMIsPad() && Digits(type) && !secure;
     gHost->_bar.backgroundColor = UIColor.clearColor;
     gHost->_bar.frame = CGRectMake(0, accessoryHeight, screen.width, kSuggestions);
     if (keys) {
