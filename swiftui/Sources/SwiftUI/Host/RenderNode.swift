@@ -58,6 +58,8 @@ import Foundation
     public var isFill: Bool, isDark: Bool
     /// Brightens what is below instead, as if lit from behind.
     public var isGlow = false
+    /// Darkens what is below in light mode and brightens it in dark mode, for a placeholder.
+    public var isLabel = false
     /// The shadow of a floating panel, which changes the colours behind it more than black does.
     public var isPanelShadow = false
 }

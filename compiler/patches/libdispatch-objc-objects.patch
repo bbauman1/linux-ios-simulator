@@ -1,0 +1,175 @@
+diff --git a/os/object.h b/os/object.h
+index 1ad1158..4398763 100644
+--- a/os/object.h
++++ b/os/object.h
+@@ -58,6 +58,8 @@
+ #ifndef OS_OBJECT_HAVE_OBJC_SUPPORT
+ #if !defined(__OBJC__) || defined(__OBJC_GC__)
+ #  define OS_OBJECT_HAVE_OBJC_SUPPORT 0
++#elif defined(__OBJC_GNUSTEP_RUNTIME_ABI__) || defined(__GNUSTEP_RUNTIME__)
++#  define OS_OBJECT_HAVE_OBJC_SUPPORT 1 // GNUstep's Foundation has the classes
+ #elif !defined(TARGET_OS_MAC) || !TARGET_OS_MAC
+ #  define OS_OBJECT_HAVE_OBJC_SUPPORT 0
+ #elif TARGET_OS_IOS && __IPHONE_OS_VERSION_MIN_REQUIRED < __IPHONE_6_0
+@@ -94,13 +96,19 @@
+ #if defined(SWIFT_SDK_OVERLAY_DISPATCH_EPOCH) && \
+ 		SWIFT_SDK_OVERLAY_DISPATCH_EPOCH >= 2
+ #define OS_OBJECT_SWIFT3 1
++#elif defined(__swift__) && OS_OBJECT_HAVE_OBJC_SUPPORT && !defined(__APPLE__)
++#define OS_OBJECT_SWIFT3 1 // The only shape that Swift gets on Linux
+ #else
+ #define OS_OBJECT_SWIFT3 0
+ #endif // SWIFT_SDK_OVERLAY_DISPATCH_EPOCH >= 2
+ #endif // OS_OBJECT_SWIFT3
+ 
+ #if OS_OBJECT_USE_OBJC
++#if defined(__OBJC_GNUSTEP_RUNTIME_ABI__) || defined(__GNUSTEP_RUNTIME__)
++#import <Foundation/NSObject.h>
++#else
+ #import <objc/NSObject.h>
++#endif
+ #if __has_attribute(objc_independent_class)
+ #define OS_OBJC_INDEPENDENT_CLASS __attribute__((objc_independent_class))
+ #endif // __has_attribute(objc_independent_class)
+diff --git a/os/object_private.h b/os/object_private.h
+index a667f79..f97513d 100644
+--- a/os/object_private.h
++++ b/os/object_private.h
+@@ -90,7 +90,12 @@
+ #else
+ #define OS_OBJECT_HAVE_OBJC1 0
+ #define OS_OBJECT_HAVE_OBJC2 0
++// Room for a class of libobjc2, which GNUstep's Foundation fills in when it
++// loads. An object starts with a pointer to its vtable, so that makes it an
++// Objective-C object too.
++#define OS_OBJECT_GNUSTEP_CLASS_WORDS 17
+ #define _OS_OBJECT_CLASS_HEADER() \
++		void *_os_obj_gnustep_class[OS_OBJECT_GNUSTEP_CLASS_WORDS]; \
+ 		void (*_os_obj_xref_dispose)(_os_object_t); \
+ 		void (*_os_obj_dispose)(_os_object_t)
+ #endif
+diff --git a/src/init.c b/src/init.c
+index b7364fe..90d17aa 100644
+--- a/src/init.c
++++ b/src/init.c
+@@ -785,6 +785,45 @@ DISPATCH_VTABLE_INSTANCE(mach,
+ );
+ #endif // HAVE_MACH
+ 
++#if !USE_OBJC
++// GNUstep's Foundation makes a class of each vtable's first words when it
++// loads. It can't be done here, because NSObject comes from there.
++struct dispatch_gnustep_class_s {
++	const char *name;
++	const char *superclass;
++	void **words;
++};
++#define DISPATCH_GNUSTEP_CLASS(name, super) \
++	{ "_OS_dispatch_" #name, "OS_dispatch_" #super, \
++			_dispatch_##name##_vtable._os_obj_gnustep_class }
++DISPATCH_EXPORT const struct dispatch_gnustep_class_s
++		_dispatch_gnustep_classes[];
++const struct dispatch_gnustep_class_s _dispatch_gnustep_classes[] = {
++	DISPATCH_GNUSTEP_CLASS(semaphore, semaphore),
++	DISPATCH_GNUSTEP_CLASS(group, group),
++	DISPATCH_GNUSTEP_CLASS(data, data),
++	DISPATCH_GNUSTEP_CLASS(queue_attr, queue_attr),
++	DISPATCH_GNUSTEP_CLASS(io, io),
++	DISPATCH_GNUSTEP_CLASS(operation, object),
++	DISPATCH_GNUSTEP_CLASS(disk, object),
++	DISPATCH_GNUSTEP_CLASS(queue, queue),
++	DISPATCH_GNUSTEP_CLASS(workloop, workloop),
++	DISPATCH_GNUSTEP_CLASS(queue_serial, queue_serial),
++	DISPATCH_GNUSTEP_CLASS(queue_concurrent, queue_concurrent),
++	DISPATCH_GNUSTEP_CLASS(queue_global, queue_global),
++#if DISPATCH_USE_PTHREAD_ROOT_QUEUES
++	DISPATCH_GNUSTEP_CLASS(queue_pthread_root, queue),
++#endif
++	DISPATCH_GNUSTEP_CLASS(queue_mgr, queue_serial),
++	DISPATCH_GNUSTEP_CLASS(queue_main, queue_main),
++#if DISPATCH_COCOA_COMPAT
++	DISPATCH_GNUSTEP_CLASS(queue_runloop, queue_serial),
++#endif
++	DISPATCH_GNUSTEP_CLASS(source, source),
++	{ NULL, NULL, NULL },
++};
++#endif // !USE_OBJC
++
+ void
+ _dispatch_vtable_init(void)
+ {
+@@ -1560,9 +1599,14 @@ _os_object_dealloc(_os_object_t obj)
+ 	return free(obj);
+ }
+ 
++// GNUstep's Foundation sets this, so that weak references become nil.
++DISPATCH_EXPORT void (*_dispatch_gnustep_will_dispose)(void *);
++void (*_dispatch_gnustep_will_dispose)(void *);
++
+ void
+ _os_object_xref_dispose(_os_object_t obj)
+ {
++	if (_dispatch_gnustep_will_dispose) _dispatch_gnustep_will_dispose(obj);
+ 	_os_object_xrefcnt_dispose_barrier(obj);
+ 	if (likely(obj->os_obj_isa->_os_obj_xref_dispose)) {
+ 		return obj->os_obj_isa->_os_obj_xref_dispose(obj);
+diff --git a/src/object.c b/src/object.c
+index 91841c0..95e963e 100644
+--- a/src/object.c
++++ b/src/object.c
+@@ -100,7 +100,7 @@ _os_object_release(_os_object_t obj)
+ 	return _os_object_xref_dispose(obj);
+ }
+ 
+-bool
++DISPATCH_EXPORT bool
+ _os_object_retain_weak(_os_object_t obj)
+ {
+ 	int xref_cnt, nxref_cnt;
+diff --git a/src/object_internal.h b/src/object_internal.h
+index 6985dec..e6c459e 100644
+--- a/src/object_internal.h
++++ b/src/object_internal.h
+@@ -53,6 +53,13 @@
+ 				__asm__(DISPATCH_CLASS_RAW_SYMBOL_NAME(name))
+ #endif
+ 
++// Without Apple's runtime, a vtable has room for a class and is written to.
++#if USE_OBJC
++#define OS_OBJECT_VTABLE_CONST const
++#else
++#define OS_OBJECT_VTABLE_CONST
++#endif
++
+ // define a new proper class
+ #define OS_OBJECT_CLASS_DECL(name, ...) \
+ 		struct name##_s; \
+@@ -64,7 +71,8 @@
+ 			struct name##_extra_vtable_s _os_obj_vtable; \
+ 		}; \
+ 		OS_OBJECT_EXTRA_VTABLE_DECL(name, name) \
+-		extern const struct name##_vtable_s OS_OBJECT_CLASS_SYMBOL(name) \
++		extern OS_OBJECT_VTABLE_CONST struct name##_vtable_s \
++				OS_OBJECT_CLASS_SYMBOL(name) \
+ 				__asm__(OS_OBJC_CLASS_RAW_SYMBOL_NAME(OS_OBJECT_CLASS(name)))
+ 
+ #if OS_OBJECT_SWIFT3
+@@ -104,7 +112,7 @@
+ #define OS_OBJECT_SUBCLASS_DECL(name, ctype) \
+ 		struct name##_s; \
+ 		OS_OBJECT_EXTRA_VTABLE_DECL(name, ctype) \
+-		extern const struct ctype##_vtable_s OS_OBJECT_CLASS_SYMBOL(name) \
++		extern OS_OBJECT_VTABLE_CONST struct ctype##_vtable_s OS_OBJECT_CLASS_SYMBOL(name) \
+ 				__asm__(OS_OBJC_CLASS_RAW_SYMBOL_NAME(OS_OBJECT_CLASS(name)))
+ 
+ #if OS_OBJECT_SWIFT3
+@@ -154,7 +162,8 @@
+ #endif // OS_OBJECT_HAVE_OBJC2
+ #else
+ #define OS_OBJECT_VTABLE_SUBCLASS_INSTANCE(name, ctype, xdispose, dispose, ...) \
+-		const struct ctype##_vtable_s OS_OBJECT_CLASS_SYMBOL(name) = { \
++		OS_OBJECT_VTABLE_CONST struct ctype##_vtable_s \
++				OS_OBJECT_CLASS_SYMBOL(name) = { \
+ 			._os_obj_xref_dispose = xdispose, \
+ 			._os_obj_dispose = dispose, \
+ 			._os_obj_vtable = { __VA_ARGS__ }, \
