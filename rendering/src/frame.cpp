@@ -1,4 +1,5 @@
 #include "frame.h"
+#include "trace.h"
 
 #include "include/core/SkBBHFactory.h"
 #include "include/core/SkDrawable.h"
@@ -8,12 +9,14 @@
 #include "include/utils/SkNWayCanvas.h"
 #include "src/core/SkBlitter.h"
 #include "src/core/SkCanvasPriv.h"
+#include "src/core/SkImageFilter_Base.h"
 #include "src/core/SkPathRaw.h"
 #include "src/core/SkScan.h"
 
 #include <algorithm>
 #include <condition_variable>
 #include <cstring>
+#include <optional>
 #include <thread>
 
 // Skia cuts a shape at the clip before it smooths the edges, which moves them a little. A shape that crosses two strips, or the
@@ -35,6 +38,7 @@ extern "C" void NAME(__wrap_, FILL_PATH)(const SkPathRaw &path, SkBlitter *blitt
 namespace {
 class Pool {
 public:
+    static thread_local bool inside;
     static Pool &shared() { static Pool &p = *new Pool; return p; }
     void run(int count, const std::function<void(int)> &work) {
         // One job at a time. Whoever comes second, or from inside a job, does its work alone.
@@ -83,7 +87,6 @@ private:
         for (int i; (i = next_.fetch_add(1)) < count;) work(i);
         inside = was;
     }
-    static thread_local bool inside;
     std::mutex busy_, lock_;
     std::condition_variable wake_, done_;
     const std::function<void(int)> *work_ = nullptr;
@@ -93,9 +96,13 @@ private:
 };
 thread_local bool Pool::inside = false;
 
+// What one thread does alone. The parts of a parallel job count as that job.
+#define TRACE(name, ...) Trace name; if (Trace::limit() >= 0 && !Pool::inside) name.begin(__VA_ARGS__)
+
 struct Reading final : SkDrawable {
     std::function<void(SkCanvas *)> draw;
-    SkRect onGetBounds() override { return SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f); }
+    SkRect area;
+    SkRect onGetBounds() override { return area; }
     void onDraw(SkCanvas *c) override { draw(c); }
 };
 // A picture that Skia neither unpacks nor cuts to the clip while recording.
@@ -115,6 +122,8 @@ bool has_shader(const SkImageFilter *f) {
     for (int i = 0; i < f->countInputs(); i++) if (has_shader(f->getInput(i))) return true;
     return false;
 }
+// A wide blur draws a lot around each strip, so it is better done once.
+bool blurs(const SkCanvas::SaveLayerRec &rec) { return rec.fPaint && is_soft(rec.fPaint->getImageFilter()); }
 bool needs_all(const SkCanvas::SaveLayerRec &rec) { return rec.fBackdrop || (rec.fPaint && has_shader(rec.fPaint->getImageFilter())); }
 
 // Finds out whether a recording holds something that can't be drawn in strips.
@@ -125,16 +134,17 @@ public:
     static bool in(const SkPicture *p) { Search s; p->playback(&s); return s.found; }
 
 private:
-    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { found |= needs_all(rec); return SkNWayCanvas::getSaveLayerStrategy(rec); }
+    SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override { found |= needs_all(rec) || blurs(rec); return SkNWayCanvas::getSaveLayerStrategy(rec); }
     void onDrawDrawable(SkDrawable *d, const SkMatrix *m) override { if (is_whole(d)) found |= in(((Whole *)d)->picture.get()); else found = true; }
     void onDrawPicture(const SkPicture *p, const SkMatrix *, const SkPaint *) override { found |= in(p); }
 };
 }  // namespace
 
 void in_parallel(int count, const std::function<void(int)> &work) { Pool::shared().run(count, work); }
-void draw_reading(SkCanvas *canvas, std::function<void(SkCanvas *)> draw) {
+void draw_reading(SkCanvas *canvas, const SkRect &area, std::function<void(SkCanvas *)> draw) {
     auto d = sk_make_sp<Reading>();
     d->draw = std::move(draw);
+    d->area = area;
     canvas->drawDrawable(d.get());
 }
 void draw_whole(SkCanvas *canvas, sk_sp<SkPicture> p) {
@@ -187,16 +197,20 @@ private:
         const int first = area.top() / kStrip, last = (area.bottom() - 1) / kStrip;
         if (first == last || !surface_->peekPixels(&all)) { surface_->getCanvas()->drawPicture(p); return; }
         const SkSurfaceProps props = surface_->props();
+        TRACE(trace, "%d calls in %d strips, %d x %d", p->approximateOpCount(true), last - first + 1, area.width(), area.height());
         in_parallel(last - first + 1, [&](int i) {
             auto strip = SkSurfaces::WrapPixels(all, &props);
             SkCanvas *c = strip->getCanvas();
             c->clipRect(SkRect::MakeLTRB((float)area.left(), (float)((first + i) * kStrip), (float)area.right(), (float)((first + i + 1) * kStrip)));
             p->playback(c);
         });
+        if (Trace::with_calls() && trace.so_far() * 4 > Trace::limit()) trace.list_calls(p.get(), surface_->width(), surface_->height());
     }
     // With all pixels in reach, and everything before it drawn.
     void read(const std::function<void(SkCanvas *)> &draw) {
+        TRACE(trace, "alone");
         flush();
+        TRACE(own, "only that");
         SkCanvas *c = surface_->getCanvas();
         c->save();
         const int count = c->getSaveCount();
@@ -208,47 +222,97 @@ private:
 
     // ---- layers: recorded apart, in case something in them has to be drawn on its own
     void begin_layer(const SaveLayerRec &rec) {
-        if (layers_++ == 0) {
-            alone_ = false;
-            SkRTreeFactory bounds;
-            SkCanvas *c = layer_.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &bounds);
-            c->setMatrix(this->getLocalToDevice());
-            removeAll();
-            addCanvas(c);
-        }
-        alone_ |= needs_all(rec);
-    }
-    void end_layer() {
-        if (--layers_ > 0) return;
+        outer_ = {rec.fBounds ? std::optional(*rec.fBounds) : std::nullopt, rec.fPaint ? *rec.fPaint : SkPaint(), rec.fSaveLayerFlags, needs_all(rec), rec.fBackdrop != nullptr, this->getDeviceClipBounds()};
+        alone_ = false;
+        SkCanvas *c = layer_.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &contents_);
+        if (rec.fBackdrop) c->saveLayer(rec); else c->save();
+        c->setMatrix(this->getLocalToDevice());
         removeAll();
-        auto d = layer_.finishRecordingAsDrawable();
+        addCanvas(c);
+    }
+    void end_layer(const SkM44 &matrix, bool backdrop) {
+        removeAll();
+        sk_sp<SkDrawable> content = layer_.finishRecordingAsDrawable();
         SkCanvas *main = recorder_.getRecordingCanvas();
         addCanvas(main);
-        if (alone_) {
-            read([&](SkCanvas *c) { c->setMatrix(SkM44()); d->draw(c); });
-        } else {
-            main->save();
-            main->setMatrix(SkM44());
-            draw_whole(main, d->makePictureSnapshot());
-            main->restore();
+        if (backdrop) { read([&](SkCanvas *c) { c->setMatrix(SkM44()); content->draw(c); }); return; }
+
+        // Where something in the layer reads pixels, the layer gets a frame of its own. Then only that is drawn alone.
+        SkIRect area;
+        sk_sp<SkImage> image;
+        // The same for a wide blur, or each strip would have to draw a lot around it as well.
+        const bool soft = is_soft(outer_.paint.getImageFilter());
+        if ((alone_ || soft) && contents_area(matrix, *contents_.all, &area)) {
+            if (area.isEmpty()) return;
+            if (auto own = surface_->makeSurface(area.width(), area.height())) {
+                TRACE(trace, "own picture, %d x %d%s%s", area.width(), area.height(), alone_ ? ", read" : "", soft ? ", soft" : "");
+                FrameCanvas inside(own);
+                inside.translate(-(float)area.left(), -(float)area.top());
+                content->draw(&inside);
+                inside.flush();
+                image = own->makeImageSnapshot();
+            }
         }
+        TRACE(trace, "layer%s", soft && image ? " with its blur" : "");
+        sk_sp<SkImageFilter> done = soft && image ? soft_prepared(outer_.paint.getImageFilter(), matrix.asM33(), image, area.topLeft(), outer_.clip) : nullptr;
+        auto draw = [&](SkCanvas *c) {
+            if (done) {
+                SkPaint paint = outer_.paint;
+                paint.setImageFilter(done);
+                c->setMatrix(SkM44());
+                c->drawRect(done->computeFastBounds({}), paint);
+                return;
+            }
+            c->setMatrix(matrix);
+            SaveLayerRec rec(outer_.bounds ? &*outer_.bounds : nullptr, &outer_.paint, outer_.flags);
+            c->saveLayer(rec);
+            c->setMatrix(SkM44());
+            if (image) c->drawImage(image.get(), (float)area.left(), (float)area.top());
+            else content->draw(c);
+            c->restore();
+        };
+        if (outer_.needs_all || (alone_ && !image)) { read(draw); return; }
+        SkPictureRecorder all;
+        SkRTreeFactory bounds;
+        draw(all.beginRecording(SkRect::MakeLTRB(-1e6f, -1e6f, 1e6f, 1e6f), &bounds));
+        main->save();
+        main->setMatrix(SkM44());
+        draw_whole(main, all.finishRecordingAsPicture());
+        main->restore();
+    }
+    // The pixels that the layer needs. False if the layer isn't drawn in the pixels of the screen.
+    bool contents_area(const SkM44 &matrix, const SkRect &content, SkIRect *area) const {
+        const SkMatrix m = matrix.asM33();
+        if (m.hasPerspective()) return false;
+        SkIRect seen = outer_.clip;
+        if (auto *f = outer_.paint.getImageFilter()) {
+            if (!m.isScaleTranslate() && as_IFB(f)->getCTMCapability() != SkImageFilter_Base::MatrixCapability::kComplex) return false;
+            seen = f->filterBounds(seen, m, SkImageFilter::kReverse_MapDirection, nullptr);
+        }
+        if (outer_.bounds && !seen.intersect(m.mapRect(*outer_.bounds).roundOut())) seen.setEmpty();
+        if (!seen.intersect(content.roundOut())) seen.setEmpty();
+        // Blurs work on cells of pixels, which keep their places on the screen in most sizes.
+        if (!seen.isEmpty()) seen.fLeft = seen.fLeft >= 0 ? seen.fLeft / 48 * 48 : -((47 - seen.fLeft) / 48 * 48), seen.fTop = seen.fTop >= 0 ? seen.fTop / 48 * 48 : -((47 - seen.fTop) / 48 * 48);
+        *area = seen;
+        return true;
     }
 
     // ---- what comes in
     void willSave() override { push(false); Base::willSave(); }
     SaveLayerStrategy getSaveLayerStrategy(const SaveLayerRec &rec) override {
-        begin_layer(rec);
+        const bool outermost = layers_++ == 0;
+        if (outermost) begin_layer(rec); else alone_ |= needs_all(rec) || blurs(rec);
         push(true);
-        return Base::getSaveLayerStrategy(rec);
+        return outermost ? kNoLayer_SaveLayerStrategy : Base::getSaveLayerStrategy(rec);
     }
     void willRestore() override {
         Base::willRestore();
         const Level level = levels_.back();
         levels_.pop_back();
         clips_.resize(level.clips);
-        if (!level.layer) return;
+        if (!level.layer || --layers_ > 0) return;
         closing_ = &level;  // the matrix here changes back only after this
-        end_layer();
+        end_layer(level.matrix, outer_.backdrop);
         closing_ = nullptr;
     }
     void add(std::function<void(SkCanvas *)> apply) { clips_.push_back({this->getLocalToDevice(), std::move(apply)}); }
@@ -284,10 +348,12 @@ private:
 
     sk_sp<SkSurface> surface_;
     SkPictureRecorder recorder_, layer_;
+    KnownBounds contents_;  // of layer_
     std::vector<Clip> clips_;
     std::vector<Level> levels_;
     int layers_ = 0;
-    bool alone_ = false;
+    bool alone_ = false;  // something in the layer reads pixels
+    struct { std::optional<SkRect> bounds; SkPaint paint; uint32_t flags = 0; bool needs_all = false, backdrop = false; SkIRect clip = SkIRect::MakeEmpty(); } outer_;  // `clip`: before it began
     const Level *closing_ = nullptr;
 };
 
@@ -295,6 +361,12 @@ private:
 Frame::Frame(sk_sp<SkSurface> s) : canvas_(std::make_unique<FrameCanvas>(std::move(s))) {}
 Frame::~Frame() = default;
 std::unique_ptr<Frame> Frame::make(sk_sp<SkSurface> s) { return s ? std::unique_ptr<Frame>(new Frame(std::move(s))) : nullptr; }
+std::shared_ptr<void> trace_frame(int width, int height) {
+    if (Trace::limit() < 0) return nullptr;
+    auto t = std::make_shared<Trace>();
+    t->begin("frame, %d x %d", width, height);
+    return t;
+}
 SkCanvas *Frame::canvas() const { return canvas_.get(); }
 void Frame::flush() { drawn_ = 0; canvas_->flush(); }
 void Frame::count() { if (++drawn_ > 50000) flush(); }

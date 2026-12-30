@@ -318,13 +318,15 @@ struct ListSectionLabel<Content: View>: View {
     let content: Content, isHeader: Bool
     @Environment(\.listStyle) private var style
     @Environment(\.usesGlass) private var usesGlass
+    @Environment(\.headerProminence) private var prominence
     var body: some View {
         if usesGlass, isHeader {
             content.font(.headline).foregroundStyle(Color.secondary)
         } else if style == .plain {
             content.font(.subheadline.weight(.semibold)).foregroundStyle(Color.secondary)
         } else {
-            content.font(.footnote).foregroundStyle(Color.secondary).textCase(isHeader ? .uppercase : nil)
+            if isHeader, prominence == .increased { content.font(.title3.weight(.semibold)).foregroundStyle(Color.primary) }
+            else { content.font(.footnote).foregroundStyle(Color.secondary).textCase(isHeader ? .uppercase : nil) }
         }
     }
 }
@@ -339,6 +341,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.usesGlass) private var usesGlass
     public init(selection: Binding<SelectionValue?>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(single: $0) }) }
     public init(selection: Binding<Set<SelectionValue>>?, @ViewBuilder content: () -> Content) { (self.content, self.selection) = (content(), selection.map { ListSelection(set: $0) }) }
+    @Environment(\.listSectionSpacing) private var spacing
     private struct Group: Identifiable { let id: Int; var headers: [ChildView] = [], rows: [ChildView] = [], footers: [ChildView] = [] }
     private static func groups(_ children: [ChildView]) -> [Group] {
         var result: [Group] = []
@@ -366,7 +369,7 @@ public struct List<SelectionValue: Hashable, Content: View>: View {
                         if !group.headers.isEmpty { Color.clear.frame(height: isFirst && usesGlass && title?.startsAtHeader == true ? 0 : 22) }
                         ForEach(group.headers) { PlainHeader(header: $0, extent: extent) }.zIndex(1)
                     } else {
-                        Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? 35 + 1 / 3 : 17 + 2 / 3)
+                        Color.clear.frame(height: isFirst ? (top > 0 && group.headers.isEmpty ? 15 : 0) : group.headers.isEmpty ? spacing ?? 35 + 1 / 3 : spacing.map { max($0 - 17, 0) } ?? 17 + 2 / 3)
                         ForEach(group.headers) { $0.padding(usesGlass ? EdgeInsets(top: 10, leading: 20, bottom: 10, trailing: 20) : EdgeInsets(top: 17, leading: 20, bottom: 6, trailing: 20)) }
                     }
                     VStack(spacing: 0) {
@@ -446,6 +449,8 @@ private struct ListRow: View {
         guard own.isEmpty, edge == .trailing, let delete = row.traits.delete else { return own }
         return [RowActions(edge: edge, allowsFullSwipe: true, buttons: AnyView(Button("Delete", role: .destructive, action: delete)), performFirst: delete)]
     }
+    /// On iOS 18 a full swipe stops at the buttons in right-to-left layouts.
+    private var takesFullSwipes: Bool { direction == .leftToRight }
     private func edge(_ side: CGFloat) -> HorizontalEdge { (side > 0) == (direction == .leftToRight) ? .leading : .trailing }
     private func close() { withAnimation(.smooth(duration: 0.3)) { swipe.shown = 0 } }
     private func moveAside(_ width: CGFloat, _ id: Int, _ host: ViewHost) -> DragHandler {
@@ -456,11 +461,11 @@ private struct ListRow: View {
             if swipe.start == 0 { swipe.edge = own.isEmpty ? swipe.edge : edge }
             guard swipe.edge == edge, !own.isEmpty else { swipe.shown = 0; return }
             // Past its buttons, a row that takes no full swipe follows more slowly.
-            let limit = swipe.natural > 0 ? swipe.natural : width, isFree = own[0].allowsFullSwipe
+            let limit = swipe.natural > 0 ? swipe.natural : width, isFree = own[0].allowsFullSwipe && takesFullSwipes
             swipe.shown = min(isFree || abs(place) <= limit ? abs(place) : limit + (abs(place) - limit) * 0.25, width)
         }, ended: { drag, _ in
             let own = actions(swipe.edge), speed = drag.velocity.width * side()
-            if let first = own.first, first.allowsFullSwipe, swipe.shown > max(width * 0.5, swipe.natural + 20) {
+            if let first = own.first, first.allowsFullSwipe, takesFullSwipes, swipe.shown > max(width * 0.5, swipe.natural + 20) {
                 host.openRow = nil
                 withAnimation { first.performFirst(); swipe.shown = 0 }
                 swipe.start = 0
@@ -501,7 +506,7 @@ private struct ListRow: View {
             .frame(minHeight: usesGlass && minimumHeight == 44 ? 52 : minimumHeight)
             .background { traits.list.background ?? AnyView(isPlain ? Color.systemBackground : Color.groupedCell) }
             .background { if isChosen { Color.selectedRow } }
-            .offset(x: swipe.shown == 0 ? 0 : edge(1) == swipe.edge ? swipe.shown : -swipe.shown)
+            .offset(x: swipe.edge == .leading ? swipe.shown : -swipe.shown)
             .overlay(alignment: swipe.edge == .leading ? .leading : .trailing) {
                 if swipe.shown > 0 {
                     RowActionStrip(actions: actions(swipe.edge), width: swipe.shown, measured: { swipe.natural = $0 }) { swipe.start = 0; close() }

@@ -56,7 +56,7 @@ final class XcodeProjectFile {
 
     func path(of id: String) -> String? {
         guard let path = paths[id], !path.isEmpty else { return nil }
-        return path
+        return Files.onDisk(path)
     }
 }
 
