@@ -55,6 +55,13 @@
    "sha": "8a02d8a4241a42d9d0bf7205be53248f562ab157",
    "title": "Scroll to items in sideways rows of right-to-left languages",
    "since": 1798623759.0134835
+  },
+  {
+   "pr": 349,
+   "branch": "telegram/blur-emitters",
+   "sha": "5c45506cf1d45068f18122ff848d411139784841",
+   "title": "Add variable blurs, emitter behaviors and iOS font names, and convert Display P3 pictures faster",
+   "since": 1798623815.4352522
   }
  ],
  "refused": {},
