@@ -21,13 +21,13 @@ public final class CIQRCodeFeature: CIFeature, @unchecked Sendable {
 }
 /// No detector makes these here, but apps name them.
 public final class CIFaceFeature: CIFeature, @unchecked Sendable {
-  public var hasLeftEyePosition: Bool { false }, hasRightEyePosition: Bool { false }, hasMouthPosition: Bool { false }, hasFaceAngle: Bool { false }, hasSmile: Bool { false }, leftEyeClosed: Bool { false }, rightEyeClosed: Bool { false }
-  public var leftEyePosition: CGPoint { .zero }, rightEyePosition: CGPoint { .zero }, mouthPosition: CGPoint { .zero }
+  public var hasLeftEyePosition: Bool { false }; public var hasRightEyePosition: Bool { false }; public var hasMouthPosition: Bool { false }; public var hasFaceAngle: Bool { false }; public var hasSmile: Bool { false }; public var leftEyeClosed: Bool { false }; public var rightEyeClosed: Bool { false }
+  public var leftEyePosition: CGPoint { .zero }; public var rightEyePosition: CGPoint { .zero }; public var mouthPosition: CGPoint { .zero }
   public var faceAngle: Float { 0 }
 }
 public final class CIRectangleFeature: CIFeature, @unchecked Sendable {
-  public var topLeft: CGPoint { CGPoint(x: bounds.minX, y: bounds.maxY) }, topRight: CGPoint { CGPoint(x: bounds.maxX, y: bounds.maxY) }
-  public var bottomLeft: CGPoint { bounds.origin }, bottomRight: CGPoint { CGPoint(x: bounds.maxX, y: bounds.minY) }
+  public var topLeft: CGPoint { CGPoint(x: bounds.minX, y: bounds.maxY) }; public var topRight: CGPoint { CGPoint(x: bounds.maxX, y: bounds.maxY) }
+  public var bottomLeft: CGPoint { bounds.origin }; public var bottomRight: CGPoint { CGPoint(x: bounds.maxX, y: bounds.minY) }
 }
 public final class CITextFeature: CIFeature, @unchecked Sendable { public var subFeatures: [Any]? { nil } }
 

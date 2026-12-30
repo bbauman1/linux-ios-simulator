@@ -21,12 +21,15 @@ public func _qrCodes(in image: CIImage) -> [_QRCode] {
   let area = Area(small.extent), pixels = small.render(area)
   guard area.width >= 21, area.height >= 21 else { return [] }
   // Upside down, so that y grows downwards as in the code's own description
-  let light = LightMap(width: area.width, height: area.height) { x, y in
+  var light = LightMap(width: area.width, height: area.height) { x, y in
     let p = pixels.data[(area.height - 1 - y) * area.width + x]
     return encoded(max(0, 0.2126 * p.x + 0.7152 * p.y + 0.0722 * p.z + (1 - p.w)))  // see-through counts as white
   }
   func out(_ p: SIMD2<Double>) -> CGPoint { CGPoint(x: (Double(area.x) + p.x) / Double(scale), y: (Double(area.y + area.height) - p.y) / Double(scale)) }
-  return light.codes().map { code in
+  // Edges are in the middle of dark and light, but which middle depends on whether the picture was scaled in linear light
+  var found: [Found] = []
+  for part: Float in [0.5, 0.73, 0.62] where found.isEmpty { light.split(part); found = light.codes() }
+  return found.map { code in
     _QRCode(bytes: code.bytes, text: code.text, topLeft: out(code.corners[0]), topRight: out(code.corners[1]), bottomLeft: out(code.corners[2]), bottomRight: out(code.corners[3]))
   }
 }
@@ -36,13 +39,15 @@ private struct Mark { var at: SIMD2<Double>, module: Double, seen = 1 }
 
 private struct LightMap {
   let width: Int, height: Int
-  var dark: [Bool]
+  private var values: [Float], dark: [Bool] = []
 
   init(width: Int, height: Int, _ value: (Int, Int) -> Float) {
     self.width = width; self.height = height
-    var values = [Float](repeating: 0, count: width * height)
+    values = [Float](repeating: 0, count: width * height)
     for y in 0..<height { for x in 0..<width { values[y * width + x] = value(x, y) } }
-    // Dark compared with what is around it, because light is rarely even
+  }
+  /// Dark compared with what is around it, because light is rarely even
+  mutating func split(_ part: Float) {
     let tile = 32, across = (width + tile - 1) / tile, down = (height + tile - 1) / tile
     var low = [Float](repeating: 1, count: across * down), high = [Float](repeating: 0, count: across * down)
     for y in 0..<height { for x in 0..<width { let t = y / tile * across + x / tile, v = values[y * width + x]; low[t] = min(low[t], v); high[t] = max(high[t], v) } }
@@ -51,7 +56,8 @@ private struct LightMap {
     for j in 0..<down { for i in 0..<across {
       var a: Float = 1, b: Float = 0
       for v in max(0, j - 2)...min(down - 1, j + 2) { for u in max(0, i - 2)...min(across - 1, i + 2) { a = min(a, low[v * across + u]); b = max(b, high[v * across + u]) } }
-      limit[j * across + i] = b - a > 0.2 ? (a + b) / 2 : (allLow + allHigh) / 2
+      if b - a <= 0.2 { a = allLow; b = allHigh }
+      limit[j * across + i] = a + (b - a) * part
     } }
     dark = .init(repeating: false, count: width * height)
     for y in 0..<height { for x in 0..<width { dark[y * width + x] = values[y * width + x] < limit[y / tile * across + x / tile] } }
@@ -70,7 +76,8 @@ private struct LightMap {
     return module
   }
   /// From the middle of a square outwards both ways: where its middle really is along this line, and the size of a module
-  private func across(_ from: SIMD2<Double>, _ step: SIMD2<Double>, limit: Double) -> (middle: Double, module: Double)? {
+  private func across(_ point: SIMD2<Double>, _ step: SIMD2<Double>, limit: Double, loose: Bool = false) -> (middle: Double, module: Double)? {
+    let from = SIMD2(point.x.rounded(.down) + 0.5, point.y.rounded(.down) + 0.5)
     guard isDark(from) else { return nil }
     var ends: [[Double]] = []
     for sign in [-1.0, 1.0] {
@@ -85,8 +92,9 @@ private struct LightMap {
       ends.append(edges)
     }
     let (a, b) = (ends[0], ends[1])
+    if loose { return (0, 0) }
     guard let module = looksRight([a[2] - a[1], a[1] - a[0], a[0] + b[0], b[1] - b[0], b[2] - b[1]]) else { return nil }
-    return ((b[0] - a[0]) / 2, module)
+    return ((b[0] - a[0]) / 2 + ((from - point) * step).sum(), module)
   }
   private func marks() -> [Mark] {
     var found: [Mark] = []
@@ -101,7 +109,7 @@ private struct LightMap {
         guard let along = across(at, SIMD2(1, 0), limit: module * 9) else { continue }
         at.x += along.middle
         // A turned square is longer when cut straight, but the same both ways
-        guard max(along.module, down.module) < 1.5 * min(along.module, down.module), across(at, SIMD2(0.7071, 0.7071), limit: module * 14) != nil || module < 2 else { continue }
+        guard max(along.module, down.module) < 1.5 * min(along.module, down.module), across(at, SIMD2(0.7071, 0.7071), limit: module * 14, loose: true) != nil else { continue }
         let one = Mark(at: at, module: (along.module + down.module) / 2)
         if let i = found.firstIndex(where: { distance($0.at, at) < 2.5 * $0.module }) {
           let n = Double(found[i].seen)
@@ -131,16 +139,16 @@ private struct LightMap {
       // Both ways round, because the code may be mirrored
       let u = marks[j].at - marks[i].at, v = marks[k].at - marks[i].at, clockwise = u.x * v.y - u.y * v.x > 0
       let (right, down) = clockwise ? (j, k) : (k, j)
-      if let code = read(marks[i].at, marks[right].at, marks[down].at) ?? read(marks[i].at, marks[down].at, marks[right].at) { result.append(code); used.formUnion([i, j, k]) }
+      let module = (marks[i].module + marks[j].module + marks[k].module) / 3
+      if let code = read(marks[i].at, marks[right].at, marks[down].at, module) ?? read(marks[i].at, marks[down].at, marks[right].at, module) { result.append(code); used.formUnion([i, j, k]) }
     }
     return result
   }
-  private func read(_ corner: SIMD2<Double>, _ right: SIMD2<Double>, _ down: SIMD2<Double>) -> Found? {
-    // The module's size along the line between two squares, which no turn can make wrong
-    let u = right - corner, v = down - corner, length = distance(u, .zero)
-    guard let one = across(corner, u / length, limit: length), let two = across(corner, v / distance(v, .zero), limit: distance(v, .zero)) else { return nil }
-    let guess = (length / one.module + distance(v, .zero) / two.module) / 2 + 7, version = Int(((guess - 17) / 4).rounded())
-    for version in [version, version - 1, version + 1] where (1...40).contains(version) {
+  private func read(_ corner: SIMD2<Double>, _ right: SIMD2<Double>, _ down: SIMD2<Double>, _ module: Double) -> Found? {
+    // The squares were measured along the picture's rows and columns, which makes turned ones look larger
+    let u = right - corner, v = down - corner, length = distance(u, .zero), module = module * max(abs(u.x), abs(u.y)) / length
+    let guess = Int((((length + distance(v, .zero)) / 2 / module - 10) / 4).rounded())
+    for version in [0, -1, 1, -2, 2, -3, 3].map({ guess + $0 }) where (1...40).contains(version) {
       let size = version * 4 + 17, span = Double(size - 7)
       var far = right + down - corner  // where a fourth square would have its middle
       if version > 1 {
@@ -258,7 +266,9 @@ private func qrText(_ data: [UInt8], _ version: Int) -> (bytes: [UInt8], text: S
   func take(_ n: Int) -> Int? {
     guard at + n <= end else { return nil }
     defer { at += n }
-    return (at..<(at + n)).reduce(0) { $0 << 1 | Int(data[$1 >> 3] >> UInt8(7 - $1 & 7) & 1) }
+    var value = 0
+    for i in at..<(at + n) { let byte = Int(data[i >> 3]); value = value << 1 | byte >> (7 - i & 7) & 1 }
+    return value
   }
   let letters = Array("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:".utf8)
   var out: [UInt8] = [], text = "", kanji = false

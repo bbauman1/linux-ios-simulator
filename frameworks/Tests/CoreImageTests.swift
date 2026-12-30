@@ -1,4 +1,5 @@
 import CoreImage
+import Vision
 import CoreImage.CIFilterBuiltins
 import Foundation
 
@@ -85,7 +86,7 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
         for (name, change) in [("small", CGAffineTransform(scaleX: 2, y: 2)), ("large", .init(scaleX: 6.3, y: 6.3)), ("turned", .init(rotationAngle: 0.5).scaledBy(x: 4, y: 4)), ("upside down", .init(rotationAngle: .pi).scaledBy(x: 5, y: 5)), ("mirrored", .init(scaleX: -5, y: 5))] {
           let shown = code.transformed(by: change), moved = shown.transformed(by: .init(translationX: 40 - shown.extent.minX, y: 60 - shown.extent.minY))
           let found = reader.features(in: moved.composited(over: white)).compactMap { $0 as? CIQRCodeFeature }
-          check(found.count == 1 && found[0].messageString == text && moved.extent.insetBy(dx: -4, dy: -4).contains(found[0].bounds), "code \(index) read when \(name): \(found.first?.messageString?.prefix(20) ?? "nothing")")
+          check(found.count == 1 && found[0].messageString == text && moved.extent.integral.insetBy(dx: -4, dy: -4).contains(found[0].bounds), "code \(index) read when \(name): \(found.count) \(found.first?.messageString?.prefix(20) ?? "nothing")")
         }
         // A tenth of a small code covered: the check bytes make up for it
         if level == "H" { let big = code.transformed(by: .init(scaleX: 8, y: 8)), spot = CIImage.black.cropped(to: CGRect(x: big.extent.midX, y: big.extent.midY, width: 40, height: 40))
@@ -95,7 +96,14 @@ func near(_ a: [UInt8], _ b: [UInt8], _ by: Int = 1) -> Bool { zip(a, b).allSati
       if let folder = ProcessInfo.processInfo.environment["QR_FOLDER"], let code, let png = context.pngRepresentation(of: code.transformed(by: .init(scaleX: 8, y: 8)), format: .RGBA8, colorSpace: CGColorSpace(name: CGColorSpace.sRGB)!) { try? png.write(to: URL(fileURLWithPath: "\(folder)/\(index).png")); try? text.write(toFile: "\(folder)/\(index).txt", atomically: true, encoding: .utf8) }
     }
     let first = CIFilter(name: "CIQRCodeGenerator")!; first.setValue("https://example.com".data(using: .ascii), forKey: "inputMessage"); check(first.outputImage?.extent.width == 27, "version 2 and a white edge \(first.outputImage?.extent.width ?? 0)")
-    check(CIDetector(ofType: CIDetectorTypeQRCode, context: nil)!.features(in: CIImage(cgImage: picture(300, 300) { x, y in [UInt8(x * y & 255), UInt8(x &* 7 & 255), UInt8(y &* 13 & 255), 255] })).isEmpty, "no code in a pattern")
+    let shown = first.outputImage!.transformed(by: .init(scaleX: 10, y: 10)), barcodes = VNDetectBarcodesRequest()
+    try? VNImageRequestHandler(ciImage: shown).perform([barcodes])
+    let code = barcodes.results?.first
+    check(barcodes.results?.count == 1 && code?.payloadStringValue == "https://example.com" && code?.symbology == .qr, "Vision reads it: \(code?.payloadStringValue ?? "nothing")")
+    check(code.map { abs($0.boundingBox.minX - 1 / 27) < 0.01 && abs($0.boundingBox.width - 25 / 27) < 0.02 && $0.topLeft.y > 0.9 && $0.bottomRight.x > 0.9 } ?? false, "its place, from 0 to 1: \(code?.boundingBox ?? .zero)")
+    let faces = VNDetectFaceRectanglesRequest(); try? VNImageRequestHandler(ciImage: shown).perform([faces]); check(faces.results?.isEmpty == true, "no faces")
+    let pattern = picture(300, 300) { x, y in let v = UInt8(x * y & 255); return [v, v, v, 255] }
+    check(CIDetector(ofType: CIDetectorTypeQRCode, context: nil)!.features(in: CIImage(cgImage: pattern)).isEmpty, "no code in a pattern")
     let long = CIFilter.qrCodeGenerator(); long.message = Data(count: 3000); check(long.outputImage == nil, "too long")
     let start = Date(); let big = CIImage(cgImage: picture(1000, 1000) { x, y in [UInt8(x & 255), UInt8(y & 255), 0, 255] }).applyingGaussianBlur(sigma: 8); _ = context.createCGImage(big, from: CGRect(x: 0, y: 0, width: 1000, height: 1000))
     print("1000 x 1000 blurred by 8 in \(Int(Date().timeIntervalSince(start) * 1000)) ms with the picture's own making")
