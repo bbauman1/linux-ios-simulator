@@ -4124,6 +4124,121 @@ static void TestMoreTabs(NSString *dir) {
   SIMHostAdvance(0.3);
 }
 
+// Finding in a text view, the paste button, the font list and the letters beside a grid.
+@interface LetterGrid : NSObject <UICollectionViewDataSource, UIFontPickerViewControllerDelegate>
+@property(nonatomic) NSInteger picks, cancels;
+@end
+@implementation LetterGrid
+- (NSInteger)numberOfSectionsInCollectionView:(UICollectionView *)c { return 26; }
+- (NSInteger)collectionView:(UICollectionView *)c numberOfItemsInSection:(NSInteger)s { return 6; }
+- (UICollectionViewCell *)collectionView:(UICollectionView *)c cellForItemAtIndexPath:(NSIndexPath *)p {
+  UICollectionViewCell *v = [c dequeueReusableCellWithReuseIdentifier:@"c" forIndexPath:p];
+  v.backgroundColor = UIColor.systemTealColor;
+  return v;
+}
+- (NSArray *)indexTitlesForCollectionView:(UICollectionView *)c { NSMutableArray *a = [NSMutableArray new]; for (int i = 0; i < 26; i++) [a addObject:[NSString stringWithFormat:@"%c", 'A' + i]]; return a; }
+- (NSIndexPath *)collectionView:(UICollectionView *)c indexPathForIndexTitle:(NSString *)t atIndex:(NSInteger)i { return [NSIndexPath indexPathForItem:0 inSection:i]; }
+- (void)fontPickerViewControllerDidPickFont:(UIFontPickerViewController *)c { _picks++; }
+- (void)fontPickerViewControllerDidCancel:(UIFontPickerViewController *)c { _cancels++; }
+@end
+static void TestFinding(NSString *dir) {
+  UIViewController *was = gWindow.rootViewController, *c = [UIViewController new];
+  c.view.backgroundColor = UIColor.systemBackgroundColor;
+  gWindow.rootViewController = c;
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(0, 60, 393, 400)];
+  t.font = [UIFont systemFontOfSize:17];
+  NSMutableString *text = [NSMutableString stringWithString:@"The cat sat on the mat. Cats concatenate.\n"];
+  for (int i = 0; i < 40; i++) [text appendString:@"Nothing to see here.\n"];
+  [text appendString:@"One last cat."];
+  t.text = text;
+  [c.view addSubview:t];
+  SIMHostAdvance(0.2);
+  CHECK(!t.findInteraction);
+  t.findInteractionEnabled = YES;
+  UIFindInteraction *f = t.findInteraction;
+  f.searchText = @"cat";
+  [f presentFindNavigatorShowingReplace:NO];
+  SIMHostAdvance(0.8);
+  CHECK(f.findNavigatorVisible && f.activeFindSession.resultCount == 4 && f.activeFindSession.highlightedResultIndex == 0);
+  CHECK(SIMHostFindElement(@"Find") && SIMHostFindElement(@"Done"));
+  WriteOutput(dir, @"find");
+  [f findPrevious];
+  SIMHostAdvance(0.3);
+  CHECK(f.activeFindSession.highlightedResultIndex == 3 && t.contentOffset.y > 300);
+  [f findNext];
+  SIMHostAdvance(0.3);
+  CHECK(f.activeFindSession.highlightedResultIndex == 0 && t.contentOffset.y < 10);
+  SIMHostType(@"s");
+  SIMHostAdvance(0.3);
+  CHECK(f.activeFindSession.resultCount == 1 && [f.searchText isEqualToString:@"cats"]);
+  f.searchText = @"cat";
+  [f presentFindNavigatorShowingReplace:YES];
+  f.replacementText = @"dog";
+  SIMHostAdvance(0.5);
+  WriteOutput(dir, @"find-replace");
+  CHECK(SIMHostFindElement(@"Replace") && SIMHostFindElement(@"All"));
+  [f.activeFindSession performSingleReplacementWithSearchQuery:@"cat" replacementString:@"dog" options:nil];
+  CHECK([t.text hasPrefix:@"The dog sat on the mat. Cats"] && f.activeFindSession.resultCount == 3);
+  [f.activeFindSession replaceAllInstancesOfSearchQuery:@"cat" withReplacementString:@"dog" options:nil];
+  CHECK([t.text hasPrefix:@"The dog sat on the mat. dogs condogenate."] && [t.text hasSuffix:@"One last dog."] && f.activeFindSession.resultCount == 0);
+  [f dismissFindNavigator];
+  SIMHostAdvance(0.8);
+  CHECK(!f.findNavigatorVisible && !f.activeFindSession && !SIMHostFindElement(@"Find"));
+  t.text = @"";
+
+  UIPasteControlConfiguration *pc = [UIPasteControlConfiguration new];
+  pc.baseBackgroundColor = UIColor.systemRedColor;
+  UIPasteControl *p = [[UIPasteControl alloc] initWithConfiguration:pc];
+  UIPasteboard.generalPasteboard.items = @[];
+  p.target = t;
+  CGSize z = p.intrinsicContentSize;
+  p.frame = CGRectMake(100, 500, z.width, z.height);
+  [c.view addSubview:p];
+  [t becomeFirstResponder];
+  SIMHostAdvance(0.6);
+  SIMHostTap(p.center);
+  SIMHostAdvance(0.2);
+  CHECK(t.text.length == 0);
+  UIPasteboard.generalPasteboard.string = @"pasted";
+  SIMHostAdvance(0.2);
+  WriteOutput(dir, @"paste-control");
+  p.frame = CGRectMake(100, 300, z.width, z.height);
+  SIMHostAdvance(0.1);
+  SIMHostTap(p.center);
+  SIMHostAdvance(0.2);
+  CHECK([t.text isEqualToString:@"pasted"]);
+  [t resignFirstResponder];
+  [p removeFromSuperview];
+  [t removeFromSuperview];
+  SIMHostAdvance(0.6);
+
+  LetterGrid *g = [LetterGrid new];
+  UICollectionViewFlowLayout *l = [UICollectionViewFlowLayout new];
+  l.itemSize = CGSizeMake(100, 100);
+  l.sectionInset = UIEdgeInsetsMake(10, 10, 10, 20);
+  UICollectionView *cv = [[UICollectionView alloc] initWithFrame:c.view.bounds collectionViewLayout:l];
+  [cv registerClass:[UICollectionViewCell class] forCellWithReuseIdentifier:@"c"];
+  cv.dataSource = g;
+  [c.view addSubview:cv];
+  SIMHostAdvance(0.3);
+  WriteOutput(dir, @"grid-index");
+  SIMHostTap(CGPointMake(386, 852 / 2.0 + 30));
+  SIMHostAdvance(0.2);
+  CHECK(cv.contentOffset.y > 1500 && cv.contentOffset.y < 4500);
+  [cv removeFromSuperview];
+
+  UIFontPickerViewController *fp = [UIFontPickerViewController new];
+  fp.delegate = g;
+  [c presentViewController:fp animated:YES completion:nil];
+  SIMHostAdvance(1);
+  WriteOutput(dir, @"font-picker");
+  SIMHostTap(CGPointMake(120, 280));
+  SIMHostAdvance(1);
+  CHECK(g.picks == 1 && fp.selectedFontDescriptor && !c.presentedViewController);
+  gWindow.rootViewController = was;
+  SIMHostAdvance(0.3);
+}
+
 static void TestSearch(NSString *dir) {
   RowsSource *rows = [RowsSource new];
   ScopeHeard *heard = [ScopeHeard new];
@@ -4275,6 +4390,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "pages")) TestPages(dir);
         if (!strcmp(argv[3], "services")) TestServices(dir);
         if (!strcmp(argv[3], "zoom")) TestZoomPages(dir);
+        if (!strcmp(argv[3], "finding")) TestFinding(dir);
         if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
@@ -4298,6 +4414,7 @@ int main(int argc, char **argv) {
     TestDynamics();
     TestDragging(dir);
     TestMoreTabs(dir);
+    TestFinding(dir);
     TestServices(dir);
     TestZoomPages(dir);
     TestTextInput(); TestMoreNames(dir);

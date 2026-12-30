@@ -25,15 +25,8 @@ const CGFloat UITableViewAutomaticDimension = -1;
 @end
 
 // The letters down the side of a plain table.
-static const CGFloat kIndexWidth = 15;
 NSString *const UITableViewIndexSearch = @"{search}";
 NSNotificationName const UITableViewSelectionDidChangeNotification = @"UITableViewSelectionDidChangeNotification";
-@interface UITableViewIndex : UIControl
-@property(nonatomic, copy) NSArray<NSString *> *titles;
-@property(nonatomic, copy) void (^picked)(NSInteger index);
-@property(nonatomic, strong) UIColor *rest, *touched;
-- (void)remake;
-@end
 @implementation UITableViewIndex { NSArray<NSNumber *> *_shown; NSInteger _last; CGSize _made; }  // which titles fit; -1 is a dot
 - (instancetype)initWithFrame:(CGRect)f { if ((self = [super initWithFrame:f])) _last = -1; return self; }
 - (CGFloat)line { return ceil([UIFont systemFontOfSize:11 weight:UIFontWeightSemibold].lineHeight); }

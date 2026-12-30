@@ -84,3 +84,6 @@
 #import <UIKit/UIDragInteraction.h>
 #import <UIKit/UISystemServices.h>
 #import <UIKit/UIZoomTransition.h>
+#import <UIKit/UIFindInteraction.h>
+#import <UIKit/UIPasteControl.h>
+#import <UIKit/UIFontPickerViewController.h>
