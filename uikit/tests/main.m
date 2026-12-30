@@ -8746,6 +8746,18 @@ static void TestNewToolbar(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(fabs(CGRectGetMidX(place(@"Select")) - 201) < 0.5, "%@", NSStringFromCGRect(place(@"Select")));
   FreshRoot();
+  // A button can ask for glass of its own.
+  UIBarButtonItem *one = symbol(@"heart", @"One"), *two = symbol(@"square.and.arrow.up", @"Two");
+  UIViewController *last = [UIViewController new];
+  last.navigationItem.rightBarButtonItems = @[ two, one ];
+  gWindow.rootViewController = [[UINavigationController alloc] initWithRootViewController:last]; SIMHostAdvance(0.5);
+  CGFloat shared = CGRectGetMinX(place(@"Two")) - CGRectGetMaxX(place(@"One"));
+  CHECK(one.sharesBackground && !one.hidesSharedBackground, "defaults");
+  one.sharesBackground = NO;
+  last.navigationItem.rightBarButtonItems = @[ two, one ]; SIMHostAdvance(0.5);
+  CGFloat alone = CGRectGetMinX(place(@"Two")) - CGRectGetMaxX(place(@"One"));
+  CHECK(alone > shared + 5, "%g %g", shared, alone);
+  FreshRoot();
 }
 // The glass edit menu. The places are Apple's, from test app 12.
 static void TestNewEditMenu(NSString *dir) {
@@ -9291,12 +9303,28 @@ static void Asked(BOOL landscape) { gAsked = landscape; }
 @interface TurningTable : UITableViewController
 @property(nonatomic) CGSize told;
 @property(nonatomic) UIInterfaceOrientationMask only;
+@property(nonatomic) NSMutableArray<NSString *> *steps;
 @end
 @implementation TurningTable
 - (NSInteger)tableView:(UITableView *)t numberOfRowsInSection:(NSInteger)s { return 30; }
 - (UITableViewCell *)tableView:(UITableView *)t cellForRowAtIndexPath:(NSIndexPath *)i { UITableViewCell *c = [UITableViewCell new]; c.textLabel.text = @"Row"; return c; }
 - (UIInterfaceOrientationMask)supportedInterfaceOrientations { return _only ?: UIInterfaceOrientationMaskAllButUpsideDown; }
-- (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c { [super viewWillTransitionToSize:s withTransitionCoordinator:c]; _told = s; }
+- (void)note:(NSString *)what {  // which way the scene, the screen, the view and the traits are: | upright, - sideways
+  UIWindowScene *scene = (UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject;
+  CGSize all = UIScreen.mainScreen.bounds.size, own = self.view.bounds.size;
+  [self.steps addObject:[NSString stringWithFormat:@"%@ %@%@%@%@", what, UIInterfaceOrientationIsLandscape(scene.interfaceOrientation) ? @"-" : @"|", all.width > all.height ? @"-" : @"|", own.width > own.height ? @"-" : @"|", self.traitCollection.verticalSizeClass == UIUserInterfaceSizeClassCompact ? @"-" : @"|"]];
+}
+- (void)willTransitionToTraitCollection:(UITraitCollection *)n withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {
+  [super willTransitionToTraitCollection:n withTransitionCoordinator:c];
+  [self note:n.verticalSizeClass == UIUserInterfaceSizeClassCompact ? @"to compact" : @"to regular"];
+}
+- (void)traitCollectionDidChange:(UITraitCollection *)old { [super traitCollectionDidChange:old]; if (old && old.verticalSizeClass != self.traitCollection.verticalSizeClass) [self note:@"traits"]; }
+- (void)viewDidLayoutSubviews { [super viewDidLayoutSubviews]; if (![self.steps.lastObject hasPrefix:@"layout"]) [self note:@"layout"]; }
+- (void)viewWillTransitionToSize:(CGSize)s withTransitionCoordinator:(id<UIViewControllerTransitionCoordinator>)c {
+  [super viewWillTransitionToSize:s withTransitionCoordinator:c]; _told = s;
+  [self note:@"size"];
+  [c animateAlongsideTransition:^(id<UIViewControllerTransitionCoordinatorContext> _) { [self note:@"beside"]; } completion:^(id<UIViewControllerTransitionCoordinatorContext> _) { [self note:@"end"]; }];
+}
 @end
 extern UIWindow *SIMKeyboardWindow(void);
 #pragma mark Windows of an iPad
@@ -9371,8 +9399,13 @@ static void TestTurning(NSString *dir) {
   CGFloat tall = n.navigationBar.bounds.size.height;
   __block int turned = 0;
   [UIDevice.currentDevice beginGeneratingDeviceOrientationNotifications];
-  id seen = [NSNotificationCenter.defaultCenter addObserverForName:UIDeviceOrientationDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *_) { turned++; }];
+  id seen = [NSNotificationCenter.defaultCenter addObserverForName:UIDeviceOrientationDidChangeNotification object:nil queue:nil usingBlock:^(NSNotification *_) { turned++; [t note:@"device"]; }];
+  t.steps = [NSMutableArray new];
   CHECK(!SIMHostTurn(side, NO));
+  // The order of iOS 18.0 and 27.2: the scene is ahead, then the screen, then the traits, and the size of the views.
+  NSString *steps = [t.steps componentsJoinedByString:@", "];
+  CHECK([steps hasPrefix:@"device -|||, to compact --||, size --||, traits ----, layout ----, beside ----"] && [steps hasSuffix:@"end ----"], "%s", steps.UTF8String);
+  t.steps = nil;
   CHECK(w.bounds.size.width == 874 && t.view.bounds.size.width == 874 && t.told.width == 874);
   CHECK(((UIWindowScene *)UIApplication.sharedApplication.connectedScenes.anyObject).interfaceOrientation == UIInterfaceOrientationLandscapeRight && UIDevice.currentDevice.orientation == UIDeviceOrientationLandscapeLeft);
   SIMHostAdvance(0.1);

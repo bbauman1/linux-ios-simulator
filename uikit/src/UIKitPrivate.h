@@ -751,6 +751,7 @@ extern CGRect SIMWindowBounds(void);
 extern void SIMAdaptPresentations(UIViewController *_Nullable below);
 extern void SIMUnshrink(UIViewController *_Nullable below);
 extern UIInterfaceOrientation SIMOrientation(void);
+extern UIInterfaceOrientation SIMSceneOrientation(void);  // ahead of the windows while the device turns
 extern UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical);
 
 @interface UIView (SIMAnimate)

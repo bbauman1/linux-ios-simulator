@@ -10,25 +10,29 @@ public struct UNError: CustomNSError, Error, Sendable {
   public static var errorDomain: String { UNErrorDomain }
   public var errorCode: Int { code.rawValue }
 }
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has these.
 public struct UNAuthorizationOptions: OptionSet, Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let badge = Self(rawValue: 1), sound = Self(rawValue: 2), alert = Self(rawValue: 4), carPlay = Self(rawValue: 8), criticalAlert = Self(rawValue: 16)
   public static let providesAppNotificationSettings = Self(rawValue: 32), provisional = Self(rawValue: 64), announcement = Self(rawValue: 128), timeSensitive = Self(rawValue: 256)
 }
+#endif
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has these.
 public struct UNNotificationPresentationOptions: OptionSet, Sendable {
   public let rawValue: UInt
   public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let badge = Self(rawValue: 1), sound = Self(rawValue: 2), alert = Self(rawValue: 4), list = Self(rawValue: 8), banner = Self(rawValue: 16)
 }
-public enum UNAuthorizationStatus: Int, Sendable { case notDetermined, denied, authorized, provisional, ephemeral }
-public enum UNNotificationSetting: Int, Sendable { case notSupported, disabled, enabled }
-public enum UNAlertStyle: Int, Sendable { case none, banner, alert }
-public enum UNShowPreviewsSetting: Int, Sendable { case always, whenAuthenticated, never }
-public enum UNNotificationInterruptionLevel: UInt, Sendable { case passive, active, timeSensitive, critical }
+#endif
+/*@objc(UNAuthorizationStatus)*/ public enum UNAuthorizationStatus: Int, Sendable { case notDetermined, denied, authorized, provisional, ephemeral }
+/*@objc(UNNotificationSetting)*/ public enum UNNotificationSetting: Int, Sendable { case notSupported, disabled, enabled }
+/*@objc(UNAlertStyle)*/ public enum UNAlertStyle: Int, Sendable { case none, banner, alert }
+/*@objc(UNShowPreviewsSetting)*/ public enum UNShowPreviewsSetting: Int, Sendable { case always, whenAuthenticated, never }
+/*@objc(UNNotificationInterruptionLevel)*/ public enum UNNotificationInterruptionLevel: UInt, Sendable { case passive, active, timeSensitive, critical }
 
 public struct UNNotificationSoundName: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }; public init(_ rawValue: String) { self.rawValue = rawValue } }
-open class UNNotificationSound: NSObject, @unchecked Sendable {
+/*@objc(UNNotificationSound)*/ /*@objcMembers*/ open class UNNotificationSound: NSObject, @unchecked Sendable {
   let name: String?
   init(_ name: String?) { self.name = name }
   public convenience init(named name: UNNotificationSoundName) { self.init(name.rawValue) }
@@ -38,7 +42,7 @@ open class UNNotificationSound: NSObject, @unchecked Sendable {
   open override func isEqual(_ object: Any?) -> Bool { (object as? UNNotificationSound)?.name == name }
   open override var hash: Int { name.hashValue }
 }
-open class UNNotificationAttachment: NSObject, @unchecked Sendable {
+/*@objc(UNNotificationAttachment)*/ /*@objcMembers*/ open class UNNotificationAttachment: NSObject, @unchecked Sendable {
   public let identifier: String, url: URL, type: String
   public init(identifier: String, url: URL, options: [AnyHashable: Any]? = nil) throws {
     guard url.isFileURL, FileManager.default.fileExists(atPath: url.path) else { throw UNError(.attachmentInvalidURL) }
@@ -47,7 +51,7 @@ open class UNNotificationAttachment: NSObject, @unchecked Sendable {
   }
 }
 
-open class UNNotificationContent: NSObject, NSCopying, NSMutableCopying, @unchecked Sendable {
+/*@objc(UNNotificationContent)*/ /*@objcMembers*/ open class UNNotificationContent: NSObject, NSCopying, NSMutableCopying, @unchecked Sendable {
   struct Values {
     var title = "", subtitle = "", body = "", badge: NSNumber?, sound: UNNotificationSound?, category = "", thread = "", userInfo: [AnyHashable: Any] = [:], attachments: [UNNotificationAttachment] = []
     var launchImage = "", target: String?, level = UNNotificationInterruptionLevel.active, relevance = 0.0, filter: String?, summary = "", summaryCount = 0
@@ -72,7 +76,7 @@ open class UNNotificationContent: NSObject, NSCopying, NSMutableCopying, @unchec
   open func copy(with zone: NSZone? = nil) -> Any { UNNotificationContent(values) }
   open func mutableCopy(with zone: NSZone? = nil) -> Any { let copy = UNMutableNotificationContent(); copy.values = values; return copy }
 }
-open class UNMutableNotificationContent: UNNotificationContent, @unchecked Sendable {
+/*@objc(UNMutableNotificationContent)*/ /*@objcMembers*/ open class UNMutableNotificationContent: UNNotificationContent, @unchecked Sendable {
   open override var title: String { get { values.title } set { values.title = newValue } }
   open override var subtitle: String { get { values.subtitle } set { values.subtitle = newValue } }
   open override var body: String { get { values.body } set { values.body = newValue } }
@@ -97,13 +101,13 @@ extension NSString {
 }
 
 // MARK: Triggers
-open class UNNotificationTrigger: NSObject, @unchecked Sendable {
+/*@objc(UNNotificationTrigger)*/ /*@objcMembers*/ open class UNNotificationTrigger: NSObject, @unchecked Sendable {
   public let repeats: Bool
   init(repeats: Bool) { self.repeats = repeats }
   func next(after date: Date) -> Date? { nil }
 }
-open class UNPushNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {}
-open class UNTimeIntervalNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {
+/*@objc(UNPushNotificationTrigger)*/ /*@objcMembers*/ open class UNPushNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {}
+/*@objc(UNTimeIntervalNotificationTrigger)*/ /*@objcMembers*/ open class UNTimeIntervalNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {
   public let timeInterval: TimeInterval
   private let made = Date()
   public init(timeInterval: TimeInterval, repeats: Bool) {
@@ -117,7 +121,7 @@ open class UNTimeIntervalNotificationTrigger: UNNotificationTrigger, @unchecked 
     return made.addingTimeInterval((floor(Date().timeIntervalSince(made) / timeInterval) + 1) * timeInterval)
   }
 }
-open class UNCalendarNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {
+/*@objc(UNCalendarNotificationTrigger)*/ /*@objcMembers*/ open class UNCalendarNotificationTrigger: UNNotificationTrigger, @unchecked Sendable {
   public let dateComponents: DateComponents
   public init(dateMatching dateComponents: DateComponents, repeats: Bool) { self.dateComponents = dateComponents; super.init(repeats: repeats) }
   override func next(after date: Date) -> Date? {
@@ -130,49 +134,53 @@ open class UNCalendarNotificationTrigger: UNNotificationTrigger, @unchecked Send
 }
 
 // MARK: Requests, notifications and answers
-open class UNNotificationRequest: NSObject, NSCopying, @unchecked Sendable {
+/*@objc(UNNotificationRequest)*/ /*@objcMembers*/ open class UNNotificationRequest: NSObject, NSCopying, @unchecked Sendable {
   public let identifier: String, content: UNNotificationContent, trigger: UNNotificationTrigger?
   public init(identifier: String, content: UNNotificationContent, trigger: UNNotificationTrigger?) {
     self.identifier = identifier; self.content = content.copy() as! UNNotificationContent; self.trigger = trigger
   }
   open func copy(with zone: NSZone? = nil) -> Any { self }
 }
-open class UNNotification: NSObject, @unchecked Sendable {
+/*@objc(UNNotification)*/ /*@objcMembers*/ open class UNNotification: NSObject, @unchecked Sendable {
   public let date: Date, request: UNNotificationRequest
   init(_ request: UNNotificationRequest, _ date: Date = Date()) { self.request = request; self.date = date }
 }
-open class UNNotificationResponse: NSObject, @unchecked Sendable {
+/*@objc(UNNotificationResponse)*/ /*@objcMembers*/ open class UNNotificationResponse: NSObject, @unchecked Sendable {
   public let notification: UNNotification, actionIdentifier: String
   init(_ notification: UNNotification, _ action: String) { self.notification = notification; actionIdentifier = action }
 }
-open class UNTextInputNotificationResponse: UNNotificationResponse, @unchecked Sendable {
+/*@objc(UNTextInputNotificationResponse)*/ /*@objcMembers*/ open class UNTextInputNotificationResponse: UNNotificationResponse, @unchecked Sendable {
   public let userText: String
   init(_ notification: UNNotification, _ action: String, _ text: String) { userText = text; super.init(notification, action) }
 }
 
 // MARK: Actions and categories
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has these.
 public struct UNNotificationActionOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let authenticationRequired = Self(rawValue: 1), destructive = Self(rawValue: 2), foreground = Self(rawValue: 4) }
-open class UNNotificationActionIcon: NSObject, @unchecked Sendable {
+#endif
+/*@objc(UNNotificationActionIcon)*/ /*@objcMembers*/ open class UNNotificationActionIcon: NSObject, @unchecked Sendable {
   let name: String, system: Bool
   init(_ name: String, _ system: Bool) { self.name = name; self.system = system }
   public convenience init(systemImageName name: String) { self.init(name, true) }
   public convenience init(templateImageName name: String) { self.init(name, false) }
 }
-open class UNNotificationAction: NSObject, @unchecked Sendable {
+/*@objc(UNNotificationAction)*/ /*@objcMembers*/ open class UNNotificationAction: NSObject, @unchecked Sendable {
   public let identifier: String, title: String, options: UNNotificationActionOptions, icon: UNNotificationActionIcon?
   public init(identifier: String, title: String, options: UNNotificationActionOptions = [], icon: UNNotificationActionIcon? = nil) { self.identifier = identifier; self.title = title; self.options = options; self.icon = icon }
 }
-open class UNTextInputNotificationAction: UNNotificationAction, @unchecked Sendable {
+/*@objc(UNTextInputNotificationAction)*/ /*@objcMembers*/ open class UNTextInputNotificationAction: UNNotificationAction, @unchecked Sendable {
   public let textInputButtonTitle: String, textInputPlaceholder: String
   public init(identifier: String, title: String, options: UNNotificationActionOptions = [], icon: UNNotificationActionIcon? = nil, textInputButtonTitle: String, textInputPlaceholder: String) {
     self.textInputButtonTitle = textInputButtonTitle; self.textInputPlaceholder = textInputPlaceholder
     super.init(identifier: identifier, title: title, options: options, icon: icon)
   }
 }
+#if !SIM_OBJC_RUNTIME  // compiler/overlay/objc has these.
 public struct UNNotificationCategoryOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }
   public static let customDismissAction = Self(rawValue: 1), allowInCarPlay = Self(rawValue: 2), hiddenPreviewsShowTitle = Self(rawValue: 4), hiddenPreviewsShowSubtitle = Self(rawValue: 8), allowAnnouncement = Self(rawValue: 16) }
-open class UNNotificationCategory: NSObject, @unchecked Sendable {
+#endif
+/*@objc(UNNotificationCategory)*/ /*@objcMembers*/ open class UNNotificationCategory: NSObject, @unchecked Sendable {
   public let identifier: String, actions: [UNNotificationAction], intentIdentifiers: [String], options: UNNotificationCategoryOptions, hiddenPreviewsBodyPlaceholder: String, categorySummaryFormat: String
   public init(identifier: String, actions: [UNNotificationAction], intentIdentifiers: [String], hiddenPreviewsBodyPlaceholder: String = "", categorySummaryFormat: String = "", options: UNNotificationCategoryOptions = []) {
     self.identifier = identifier; self.actions = actions; self.intentIdentifiers = intentIdentifiers; self.options = options
@@ -181,7 +189,7 @@ open class UNNotificationCategory: NSObject, @unchecked Sendable {
   open override func isEqual(_ object: Any?) -> Bool { (object as? UNNotificationCategory)?.identifier == identifier }
   open override var hash: Int { identifier.hashValue }
 }
-open class UNNotificationServiceExtension: NSObject {
+/*@objc(UNNotificationServiceExtension)*/ /*@objcMembers*/ open class UNNotificationServiceExtension: NSObject {
   public override init() { super.init() }
   open func didReceive(_ request: UNNotificationRequest, withContentHandler contentHandler: @escaping (UNNotificationContent) -> Void) { contentHandler(request.content) }
   open func serviceExtensionTimeWillExpire() {}
