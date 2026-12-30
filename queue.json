@@ -27,17 +27,6 @@
    "since": 1798673200.8911827
   },
   {
-   "pr": 1000044,
-   "branch": "rendering/engine",
-   "sha": "f909f35adbd46124ce6dcfff43cec7e0eb1168bc",
-   "title": "Solve cells alone in Auto Layout, and draw large shadows and long texts faster",
-   "body": "Views with a frame of their own, such as the cells of a list or a grid, are now solved alone. Before, each new cell had the constraints of the whole window solved again, twice.\n\nSlowest layout of a picture on my test pages, iPhone 17, iOS 27, four cores:\n\n| | before | now |\n| --- | --- | --- |\n| Table of cards with stack views that jumps 6,000 points | 2,488 ms | 6 ms |\n| Compositional grid with badges | 530 ms | 9 ms |\n\n- `UIAutoLayout.m`: a view that isn't placed by constraints is solved with all that is in it, up to the next such views. It isn't when a constraint from further up reaches into it, or when it grows with a superview that is placed by constraints. What was solved stays when a cell moves to another place. Solutions that depend on the safe area or on margins are checked again when views move.\n- `SIMSolver.cpp`: rows are flat arrays instead of maps, and each symbol knows the rows it is in. The answers are the same to the last digit in 3,000 random problems, in a sixth of the time.\n- Cells that place their content view in each layout no longer ask for another layout each time. Some were laid out 100 times for one picture.\n- A blur whose content view has constraints gets its size from them, as on iOS. A small badge used to have no size and didn't show.\n- A new test compares 60 random windows, with 40 changes each, with solving the whole window. I ran it with 1,500 windows too.\n- Renderer: many small blurs that change with each picture, such as rolling numbers, are worked out side by side. The slowest picture of such a page takes 28 ms, down from 67 to 119.\n\nAlso in it, drawing. Times are milliseconds a picture on the same machine, old and new in turns.\n\n| | before | now |\n| --- | --- | --- |\n| Stacks of cards with shadows | 11.4 | 6.6 |\n| Table rows with shadows that fade and grow | 10.5 | 3.8 |\n| Covers that turn, fade and blur | 19.2 | 16.7 |\n| One letter typed in a text of 8,000 words | seconds | 6 |\n\n- Large soft shadows of solid shapes are worked out once, in cells of a quarter of their softness, and then only turned (`tilted_rows.cpp`). At most 4 levels off in the new test `coarse_shadows`.\n- Blurs from 4 pixels on work on pairs of pixels.\n- Long texts are laid out paragraph by paragraph, and the ones that stay the same are used again. Drawing one no longer looks through all its lines for each word. The new test `long_texts` compares them with each paragraph alone.\n- A newline at the end of a text belongs to the line that it ends, so the caret before it stays on that line.\n- Lines with nothing to draw, next to Arabic, no longer crash.",
-   "since": 1798669291.9900732,
-   "ok": "f909f35adbd46124ce6dcfff43cec7e0eb1168bc",
-   "on": "bfd97100b26268f034cab70a151b89496b08839a",
-   "pull": 552
-  },
-  {
    "pr": 1000047,
    "branch": "ipad/look-27",
    "sha": "afa5af8c94a1186a675f17a08af7b80bb1b81bb4",
@@ -46,17 +35,6 @@
    "since": 1798669951.1461008,
    "ok": "afa5af8c94a1186a675f17a08af7b80bb1b81bb4",
    "on": "41c2026de2368be8af88c9f447f5e5147988553c"
-  },
-  {
-   "pr": 1000055,
-   "branch": "metal/harbeth",
-   "sha": "7550d08b84330ea332ebd3b979c1a8536ea5cb66",
-   "title": "What Harbeth, an open source library of Metal filters, needs",
-   "body": "<!-- claude-projects-attribution: {\"github_login\":\"bbauman1\"} -->\n_Requested by **brett** \u00b7 [project thread](https://claude.ai/code/project/chan_01BnTpPPVB2BFGhPZ3JFuWc9?thread=cmsg_01BnTpPPVB2BFGhPZ3JFuWc9MdaUDcx8RimwnLAJGnpRyD)_\n\nWhat Harbeth, an open source library of Metal filters, needed to build unchanged. Most of it helps any app that uses Metal. Its demo app now runs: the filter, lab, video and camera pages draw. The type-checking of long arithmetic, which stopped it too, has its own pull request.\n\n- **Textures in caches for any class.** Apple's `MTLTexture` is a protocol of Objective-C and counts as a class type; a Swift protocol doesn't, so `func object<T: AnyObject>(\u2026) -> T` refused it. The rewriter writes such a function once more for the Metal protocol that its neighbors ask for.\n- **Tab bars from storyboards.** Xcode writes 1000 x 1000 as the size of a tab bar controller's bar, and pages that ask for its height while they load got that. Harbeth's lists were pushed off the screen. The controller now places its bar before its pages load.\n- `CGPathElement` is a C struct, so blocks and C functions can take it, and `CGPathApplierFunction` is a C function as Apple's is.\n- Command buffers, encoders and drawables may be handed to tasks in Swift 6.\n- `MPSImageConversion` converts between color spaces when it is made with a `CGColorConversionInfo`.\n- `metalc` runs as many compilers at once as there are cores. It started one for every function, hundreds for a large library.\n- With a stand-in camera (`SIM_CAMERA`), every file that handles pixel buffers is built as for a device. Before, half of a library could be built for a phone and the other half for a simulator, and pictures came out red. A page list that leaves out its camera page in simulators keeps it.\n- `AVCaptureVideoDataOutput` answers for its formats by their Objective-C name.\n- `UIScreen.potentialEDRHeadroom` in Swift, and media functions of C whose results may be left unused.\n\nTests: `metal-caches.swift` (new), `camera.swift`, `MetalLayersTests` (new), `NibTests`, `SettingsTests`, UIKit's own tests and `MetalColorConversionTests`.\n\n\ud83e\udd16 Generated with [Claude Code](https://claude.com/claude-code)\n\nhttps://claude.ai/code/session_01ETfc6r333x2LmJ6qV8xAzj",
-   "since": 1798671608.4150534,
-   "ok": "7550d08b84330ea332ebd3b979c1a8536ea5cb66",
-   "on": "2a75947ca19fc6f4b6b934c7b3162bd755b97495",
-   "pull": 551
   },
   {
    "pr": 1000056,
@@ -233,8 +211,6 @@
  ],
  "failed": [],
  "landed": [
-  472,
-  473,
   470,
   449,
   472,
@@ -432,7 +408,9 @@
   1000052,
   1000049,
   1000054,
-  1000053
+  1000053,
+  1000055,
+  1000044
  ],
  "last": 1000064,
  "pulls": {
