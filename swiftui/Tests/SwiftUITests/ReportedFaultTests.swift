@@ -100,4 +100,44 @@ import Testing
         let h = host(200, 100, Rectangle().fill(Gradient(colors: [.red, .blue])).clipShape(.containerRelative).accessibilityElement().accessibilityLabel("bar").frame(height: 20).scenePadding(.horizontal))
         #expect(h.element(label: "bar")?.frame == [16, 40, 168, 20])
     }
+    @Test func transitionsOfEitherKindCombine() {
+        let old: AnyTransition = .scale(scale: 0.5, anchor: .top).combined(with: .opacity)
+        #expect(AnyTransition(.scale(0.5, anchor: .top).combined(with: .opacity)).value == old.value)
+        #expect(AnyTransition(AsymmetricTransition(insertion: .move(edge: .top), removal: .opacity)).value == AnyTransition.asymmetric(insertion: .move(edge: .top), removal: .opacity).value)
+        // Every form that apps write has one meaning.
+        _ = VStack {
+            Text("a").transition(.opacity); Text("b").transition(.scale(0.5).combined(with: .opacity)); Text("c").transition(.move(edge: .top).combined(with: .opacity))
+            Text("d").transition(.blurReplace); Text("e").transition(.scale); Text("f").transition(.asymmetric(insertion: .push(from: .top), removal: .slide)); Text("g").transition(.opacity.animation(.easeIn))
+            Text("h").transition(.scale(scale: 0.5).combined(with: .opacity).animation(.default)); Text("i").transition(.blurReplace(.upUp)); Text("j").transition(.identity)
+        }
+    }
+    @Test func stacksTakeNoTouchesOutsideOfThemselves() {
+        struct Page: View {
+            let isInStack: Bool
+            @State private var count = 0
+            var body: some View {
+                ZStack(alignment: .leading) {
+                    Button("Tapped \(count)") { count += 1 }.frame(width: 300, height: 60)
+                    let page = Text("Page").frame(maxWidth: .infinity, maxHeight: .infinity).background { Color.gray.frame(width: 1458, height: 1458).ignoresSafeArea() }
+                    if isInStack { NavigationStack { page }.mask { Rectangle().ignoresSafeArea() }.offset(x: 330) } else { page.offset(x: 330) }
+                }
+            }
+        }
+        for isInStack in [true, false] {
+            let h = phone(Page(isInStack: isInStack))
+            _ = h.tap(at: CGPoint(x: 150, y: 451))
+            #expect(h.labels.contains(isInStack ? "Tapped 1" : "Tapped 0"))
+        }
+    }
+    @Test func aColumnWiderThanTheScreenIsMadeToFit() {
+        func frame(_ item: GridItem) -> [Double]? { host(200, 100, LazyVGrid(columns: [item]) { Color.red.frame(height: 20).accessibilityElement().accessibilityLabel("cell") }).element(label: "cell")?.frame }
+        #expect(frame(.init(.adaptive(minimum: 400)))?[2] == 200 && frame(.init(.adaptive(minimum: 90)))?[2] == 96)
+    }
+    @Test func backgroundsTakeTheShapeOfTheContainer() {
+        func all(_ node: RenderNode) -> [RenderNode] { [node] + node.children.flatMap(all) }
+        func shapes(_ view: some View) -> [Path] { all(host(100, 100, view).render()).compactMap { if case .shape(let path, _, _) = $0.content { path } else { nil } } }
+        let box = Color.clear.frame(width: 60, height: 40)
+        #expect(shapes(box.background(.red).containerShape(.rect(cornerRadius: 10))) == shapes(box.background(.red, in: .rect(cornerRadius: 10))))
+        #expect(shapes(box.background(.red)) == shapes(box.background(.red, in: .rect)))
+    }
 }
