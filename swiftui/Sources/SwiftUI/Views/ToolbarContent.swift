@@ -26,6 +26,36 @@ extension ToolbarItemGroup: CustomizableToolbarContent {}
 extension ToolbarSpacer: CustomizableToolbarContent {}
 extension _ToolbarList: CustomizableToolbarContent {}
 
+/// A menu that opens from the small title of a screen.
+public struct ToolbarTitleMenu<Content: View>: ToolbarContent, CustomizableToolbarContent {
+    public typealias Body = Never
+    let content: Content
+    public init(@ViewBuilder content: () -> Content) { self.content = content() }
+    public init() where Content == EmptyView { content = EmptyView() }
+    public var _entries: _ToolbarEntries {
+        if Content.self == EmptyView.self { return .init(list: []) }
+        return .init(list: [ToolbarEntry(placement: .automatic, content: AnyView(Color.clear.allowsHitTesting(false).toolbarTitleMenu { content }), isCustom: true)])
+    }
+}
+/// Items that the system adds by itself. They keep their usual places here.
+public struct ToolbarDefaultItemKind: Hashable, Sendable {
+    let name: String
+    public static let search = Self(name: "search"), sidebarToggle = Self(name: "sidebarToggle"), title = Self(name: "title")
+}
+public struct DefaultToolbarItem: ToolbarContent, CustomizableToolbarContent {
+    public typealias Body = Never
+    public init(kind: ToolbarDefaultItemKind, placement: ToolbarItemPlacement = .automatic) {}
+    public var _entries: _ToolbarEntries { .init(list: []) }
+}
+public struct ToolbarItemAxisBehavior: Hashable, Sendable {
+    let name: String
+    public static let automatic = Self(name: "automatic"), horizontalOnly = Self(name: "horizontalOnly"), verticalPreferred = Self(name: "verticalPreferred")
+}
+extension ToolbarContent {
+    /// The bars of a phone are all horizontal, so every item can appear in them.
+    nonisolated public func axisBehavior(_ behavior: ToolbarItemAxisBehavior) -> some ToolbarContent { self }
+}
+
 /// Lets the properties inside `value` find their storage.
 private struct ToolbarContentBox<C: ToolbarContent>: DynamicPropertyBox { var value: C }
 private struct ToolbarContentHost<C: ToolbarContent>: View {

@@ -185,6 +185,8 @@ import Foundation
         public var focusChanged: (Bool) -> Void
         var isInAlert = false
         var traits: () -> KeyboardTraits
+        /// The key presses that the app wants to see first.
+        var keyHandlers: () -> [KeyHandler] = { [] }
         let geometry: TextGeometry
     }
 }
