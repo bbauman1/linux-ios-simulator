@@ -27,6 +27,13 @@
    "sha": "468877fe1de5233e6a25ce76d4ad899943a70238",
    "title": "Send and record pictures that change all over in less time",
    "since": 1798620158.944444
+  },
+  {
+   "pr": 322,
+   "branch": "telegram/loose-views",
+   "sha": "c9305a7f86668f52d527061c5f17c619ab8a8cd2",
+   "title": "Convert between views outside a window, and let SIM_NETWORK decide reachability",
+   "since": 1798620179.8711622
   }
  ],
  "refused": {},
