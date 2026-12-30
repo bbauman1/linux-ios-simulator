@@ -37,7 +37,7 @@ public func CFNotificationCenterPostNotification(_ center: CFNotificationCenter!
   for w in found {
     let observer = UnsafeMutableRawPointer(mutating: w.observer)
     if center.ignoresObjects {
-      nonisolated(unsafe) let observer = observer, name = name
+      nonisolated(unsafe) let w = w, observer = observer, name = name
       DispatchQueue.main.async { w.call(center, observer, name, nil, nil) }
     } else { w.call(center, observer, name, object, userInfo) }
   }
