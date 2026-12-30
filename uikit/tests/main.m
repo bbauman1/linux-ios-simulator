@@ -7380,6 +7380,19 @@ static void TestOwnSymbols(void) {
   CHECK(![UIImage imageNamed:@"flavors/other" inBundle:b withConfiguration:nil]);
   [NSFileManager.defaultManager removeItemAtPath:d error:NULL];
 }
+// The first column of a split view can start as an empty navigation controller that gets its page later.
+static void TestEmptySplitColumn(void) {
+  UISplitViewController *split = [[UISplitViewController alloc] initWithStyle:UISplitViewControllerStyleDoubleColumn];
+  UINavigationController *nav = [UINavigationController new];
+  [split setViewController:nav forColumn:UISplitViewControllerColumnPrimary];
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 402, 874)];
+  w.rootViewController = split; [w makeKeyAndVisible]; SIMHostAdvance(0.1);
+  CHECK(nav.viewControllers.count == 0 && [nav.view isDescendantOfView:split.view]);
+  UIViewController *page = [UIViewController new];
+  nav.viewControllers = @[page]; SIMHostAdvance(0.1);
+  CHECK(nav.topViewController == page && [page.view isDescendantOfView:nav.view]);
+  w.hidden = YES;
+}
 static void TestLayerContents(void) {
   UIView *root = FreshRoot(), *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)];
   [root addSubview:v];
@@ -7856,7 +7869,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents(); TestOwnSymbols();
+    TestLayerContents(); TestOwnSymbols(); TestEmptySplitColumn();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);

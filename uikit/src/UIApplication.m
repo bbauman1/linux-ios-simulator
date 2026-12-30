@@ -1,4 +1,3 @@
-#include <dlfcn.h>
 #import "UIKitPrivate.h"
 #import "SIMHostPrivate.h"
 
@@ -318,10 +317,10 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
 }
 + (UIApplication *)sharedApplication {
   if (gApp) return gApp;
-  // Tests of a package run without an app. Apple's returns nil then, and Swift code that calls it gets nothing back. Swift on Linux
-  // stops at that nil, so tests get an application that never starts.
+  // Tests of a package run without an app, and a SwiftUI app's init runs before there is one. Apple's returns nil then, and Swift
+  // code that calls it gets nothing back. Swift on Linux stops at that nil, so it gets an application that never starts.
   static UIApplication *standIn;
-  if (!standIn && (dlopen("libXCTest.so", RTLD_LAZY | RTLD_NOLOAD) || dlopen("libTesting.so", RTLD_LAZY | RTLD_NOLOAD))) standIn = [UIApplication new];
+  if (!standIn) standIn = [UIApplication new];
   return standIn;
 }
 - (instancetype)init {
