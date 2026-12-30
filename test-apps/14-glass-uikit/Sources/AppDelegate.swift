@@ -29,7 +29,7 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     }
 }
 
-/// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar`.
+/// The page comes from the launch argument `-page controls|merge|bars|search|find|expand|toolbar|flip|turned|accent`.
 @MainActor private func makePage() -> UIViewController {
     switch UserDefaults.standard.string(forKey: "page") {
     case "merge": MergeViewController()
@@ -38,6 +38,9 @@ final class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     case "find": UINavigationController(rootViewController: SearchableStripesViewController(title: "Find"))
     case "expand": SearchTabsController(activatesSearch: true)
     case "toolbar": ToolbarController()
+    case "flip": UINavigationController(rootViewController: FlipController())
+    case "turned": TurnedController()
+    case "accent": AccentController()
     default: ControlsViewController()
     }
 }

@@ -128,9 +128,8 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - `Canvas` mixes colors as sRGB in every mode. Shadows are always below the drawing, tiled images use the whole image, `backdrop` draws nothing, `alphaThreshold` has no upper limit, and a `palette` draws with its first shading.
 - The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
   eyedropper, hex field or saved colors.
-- `onScrollPhaseChange` reports only `idle` and `interacting`.
+- `onScrollPhaseChange` never reports `animating`, for scrolling that an app starts itself.
 - Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
-- `foregroundStyle` with two or three styles uses the first one.
 - Symbol effects move the whole symbol, not its layers, with timing that is an estimate. So are the sizes in `ContentUnavailableView`.
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
 - Animations play through `Animator`, which also handles transitions. Views with the same `matchedGeometryEffect` turn into each
@@ -146,7 +145,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - A text selection that an app reads or sets is one range. Selections in attributed text are missing.
-- Symbols are drawn in one color whatever their rendering mode, and a gesture mask can turn off only the gesture it comes with.
+- Symbols have at most two layers for palette and hierarchical colors, for shapes such as `.circle`. There are no multicolor ones, and a gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
 - Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. Swiping back
   from the edge pops the screen but does not follow the finger.

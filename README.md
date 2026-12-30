@@ -54,7 +54,7 @@ So do eight SpriteKit games from [Hacking with Swift](https://github.com/twostra
 If something is missing, the build lists it, and you can leave that code out for tapsim only. These don't work yet:
 
 - Apps that mix Swift with Objective-C, or that use prebuilt binary frameworks
-- Web views in many apps: the browser behind them fails to start when the app's folder has a long path. They also need Chromium on your machine
+- Taps in web pages that aren't made for phones. Other web pages work, and need Chromium on your machine
 - Map pictures. Maps open and show markers on an empty grid
 - Sound. As in Apple's simulator, there is no camera
 - Widgets and other extensions, which are skipped
@@ -72,7 +72,7 @@ The install gives you the latest release. Releases come out a few times a day, s
 | `tapsim screenshot out=screen.png` | Saves a screenshot. Add `full_resolution=true` for a sharp one |
 | `tapsim start_recording`, then `tapsim stop_recording out=demo.mp4` | Records a video. Touches show as dots |
 | `tapsim set_location latitude=40.7 longitude=-74.0` | Moves the device |
-| `tapsim send_push payload='{"aps":{"alert":"Hello"}}'` | Sends the app a push. The app receives it, but no banner shows |
+| `tapsim send_push payload='{"aps":{"alert":"Hello"}}'` | Sends the app a push |
 | `tapsim stop` | Stops the app |
 | `tapsim help` | Lists everything else: typing, swiping, dark mode, links, logs |
 
@@ -87,11 +87,11 @@ Apps run on an iPhone and look like iOS 18. Add `--device ipad-11` to `tapsim ru
 | SwiftUI and UIKit in one app | ✅ Works in both directions |
 | Xcode projects | 🟡 Projects, workspaces, Swift packages, CocoaPods, asset catalogs and storyboards are read and built. Unit tests run |
 | Browser viewer and agent control | ✅ Live screen, taps, typing, element tree, screenshots, videos, logs, through the command line, HTTP or MCP |
-| System frameworks | 🟡 Swift Charts, SwiftData, Core Data, StoreKit, PDFKit, MapKit, AVFoundation, CloudKit, HealthKit, EventKit and dozens more, [in part](frameworks). CloudKit, HealthKit and EventKit keep their data on your machine |
+| System frameworks | 🟡 Swift Charts, SwiftData, Core Data, StoreKit, PDFKit, WebKit, MapKit, AVFoundation, CloudKit, HealthKit, EventKit and dozens more, [in part](frameworks). CloudKit, HealthKit and EventKit keep their data on your machine |
 | SF Symbols | 🟡 About 1,650 names, drawn with [open icons](symbols) |
 | Liquid Glass (iOS 26 and later) | 🟡 Tab bars, toolbars, buttons, controls, alerts, menus, sheets, search, the keyboard and date pickers, in SwiftUI and UIKit |
 | Networking | 🟡 HTTPS, WebSockets, and TCP, UDP and TLS connections. No Bonjour |
-| Games | 🟡 SpriteKit with physics, particles and scene files. No sound, tile maps, lights or shaders |
+| Games | 🟡 SpriteKit with physics, particles and scene files, and SceneKit with shapes, text, lights, shadows and animations. No sound, and no `.scn` or `.dae` files or physics in SceneKit |
 | Third-party apps | 🟡 12 small open source apps and 8 games open, [listed above](#will-my-app-run). No large app runs yet |
 
 [STATUS.md](STATUS.md) shows how closely each test app matches Apple's simulator.
@@ -124,8 +124,8 @@ Widths are within 0.3% of Apple's on average.
 
 - [ ] Larger open source apps
 - [ ] Apps that mix Swift with Objective-C
-- [ ] Web views in every app, map pictures and sound
-- [ ] Banners for notifications
+- [ ] Map pictures and sound
+- [ ] SceneKit files and physics
 - [ ] Long SwiftUI lists that open quickly
 - [ ] React Native
 
