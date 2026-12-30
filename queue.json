@@ -48,6 +48,13 @@
    "sha": "a8da14e44eb201a6e55cd08016c971a438188021",
    "title": "Apps can record, and play the user's music",
    "since": 1798643204.7459714
+  },
+  {
+   "pr": 435,
+   "branch": "metal/measured",
+   "sha": "fd310d73974c7d9d5d4c32ff884291855afc8bc0",
+   "title": "Metal: run Memola and ImmersiveMap, texture sets, faster shaders with derivatives",
+   "since": 1798643309.063613
   }
  ],
  "refused": {},
