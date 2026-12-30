@@ -512,7 +512,13 @@ extension MKMapViewDelegate {
   open func removeOverlays(_ old: [any MKOverlay]) { old.forEach(removeOverlay) }
   open func overlays(in level: MKOverlayLevel) -> [any MKOverlay] { shapes.filter { $0.level == level }.map(\.overlay) }
   open func renderer(for overlay: any MKOverlay) -> MKOverlayRenderer? { renderers[ObjectIdentifier(overlay)] }
-  private func changedShapes() { redrawShapes(); setNeedsLayout(); if shapes.contains(where: { $0.overlay.canReplaceMapContent() || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }) != isReplaced { refresh() } }
+  /// Empty layers cost time too.
+  private func layOutShapes() {
+    low.isHidden = !shapes.contains { $0.level == .aboveRoads }; high.isHidden = !shapes.contains { $0.level == .aboveLabels }
+    let was = feed.isJoined; feed.isJoined = low.isHidden
+    if was, !low.isHidden, feed.picture?.whole != nil { show() }  // the names go above the shapes
+  }
+  private func changedShapes() { layOutShapes(); redrawShapes(); setNeedsLayout(); if shapes.contains(where: { $0.overlay.canReplaceMapContent() || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }) != isReplaced { refresh() } }
   private var isReplaced = false
   func redrawShapes() { low.setNeedsDisplay(); high.setNeedsDisplay() }
   private func paint(_ context: CGContext, _ level: MKOverlayLevel) {
@@ -538,6 +544,7 @@ extension MKMapViewDelegate {
     isReplaced = shapes.contains { $0.overlay.canReplaceMapContent() || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }
     scene.showsNames = !isReplaced; scene.markers = markers
     ground.isHidden = isReplaced; names.isHidden = isReplaced
+    layOutShapes()
     feed.want(scene)
     place()
   }
@@ -545,8 +552,9 @@ extension MKMapViewDelegate {
   private func show() {
     guard let picture = feed.picture else { return }
     let pixels = picture.scene.pixels
-    ground.image = UIImage(cgImage: picture.ground, scale: pixels, orientation: .up)
-    names.image = picture.names.map { UIImage(cgImage: $0, scale: pixels, orientation: .up) }
+    let whole = feed.isJoined ? picture.whole : nil
+    ground.image = UIImage(cgImage: whole ?? picture.ground, scale: pixels, orientation: .up)
+    names.image = whole != nil ? nil : picture.names.map { UIImage(cgImage: $0, scale: pixels, orientation: .up) }
     for view in [ground, names] { view.transform = .identity; view.bounds = CGRect(origin: .zero, size: picture.scene.projection.size) }
     credit.text = picture.credit
     credit.textColor = picture.scene.dark || picture.scene.look != .standard ? UIColor(white: 1, alpha: 0.6) : UIColor(white: 0, alpha: 0.45)

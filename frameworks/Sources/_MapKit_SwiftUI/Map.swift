@@ -86,7 +86,7 @@ public struct MapCameraBounds: Sendable {
   var shown: Projection?, insets = EdgeInsets()
   private(set) var turn = 0.0, isMoved = false
   let feed = PictureFeed()
-  var location: CLLocation?, ground: Image?, names: Image?, drawn: Picture?
+  var location: CLLocation?, ground: Image?, names: Image?, whole: Image?, drawn: Picture?
   private var position: MapCameraPosition?, content = MKMapRect.null, wrote: MKCoordinateRegion?, there: CLLocation?, locations: Locations?, isWaiting = false, changes = 0
   var write: ((MapCameraPosition) -> Void)?, bounds: MapCameraBounds?, tell: ((Projection, Bool) -> Void)?
 
@@ -121,6 +121,7 @@ public struct MapCameraBounds: Sendable {
     guard let picture = feed.picture, picture !== drawn else { return }
     drawn = picture
     ground = Image(decorative: picture.ground, scale: picture.scene.pixels); names = picture.names.map { Image(decorative: $0, scale: picture.scene.pixels) }
+    whole = picture.whole.map { Image(decorative: $0, scale: picture.scene.pixels) }
     changed()
   }
 
@@ -261,9 +262,12 @@ struct MapStage: View, Animatable {
     ZStack(alignment: .topLeading) {
       ZStack {
         Color(red: colorScheme == .dark ? 0.15 : 0.97, green: colorScheme == .dark ? 0.16 : 0.96, blue: colorScheme == .dark ? 0.18 : 0.93)
-        layer(model.ground, projection)
-        ForEach(shapes(.aboveRoads)) { outline($0, projection) }
-        layer(model.names, projection)
+        let low = shapes(.aboveRoads)
+        if low.isEmpty, let whole = model.whole { layer(whole, projection) } else {
+          layer(model.ground, projection)
+          ForEach(low) { outline($0, projection) }
+          layer(model.names, projection)
+        }
         ForEach(shapes(.aboveLabels)) { outline($0, projection) }
       }
       .frame(width: size.width, height: size.height)
@@ -364,6 +368,7 @@ struct MapStage: View, Animatable {
     if marks.contains(where: { if case .user = $0.kind { true } else { false } }) { model.locate() }
     var scene = MKMapView.scene(projection, pixels: pixels, dark: colorScheme == .dark, type: style.type == .standard && style.isMuted ? .mutedStandard : style.type, buildings: true, places: true, filter: style.filter)
     scene.markers = markers
+    model.feed.isJoined = !marks.contains { if case .shape = $0.kind { $0.level == .aboveRoads } else { false } }
     model.feed.want(scene)
     return projection
   }

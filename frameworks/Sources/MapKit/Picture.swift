@@ -43,14 +43,16 @@ import UIKit
   public let scene: Scene
   /// `scene.projection.size` large.
   public let ground: CGImage, names: CGImage?
+  /// Both in one, if that was asked for: a screen draws it in half the time.
+  public let whole: CGImage?
   /// Whether every tile was there.
   public let isComplete: Bool, failed: Bool, awaitsPlaces: Bool, credit: String
   /// The names that can be tapped, and where they were written.
   public let spots: [Spot]
   /// With an earlier picture, only what that one doesn't show is drawn.
-  public static func draw(_ scene: Scene, after old: Picture? = nil) -> Picture? { Painter(scene, after: old).picture() }
-  init(scene: Scene, ground: CGImage, names: CGImage?, isComplete: Bool, failed: Bool, awaitsPlaces: Bool, credit: String, spots: [Spot]) {
-    self.spots = spots; self.scene = scene; self.ground = ground; self.names = names; self.isComplete = isComplete; self.failed = failed; self.awaitsPlaces = awaitsPlaces; self.credit = credit }
+  public static func draw(_ scene: Scene, after old: Picture? = nil, joined: Bool = false) -> Picture? { Painter(scene, after: old).picture(joined: joined) }
+  init(scene: Scene, ground: CGImage, names: CGImage?, whole: CGImage?, isComplete: Bool, failed: Bool, awaitsPlaces: Bool, credit: String, spots: [Spot]) {
+    self.spots = spots; self.scene = scene; self.ground = ground; self.names = names; self.whole = whole; self.isComplete = isComplete; self.failed = failed; self.awaitsPlaces = awaitsPlaces; self.credit = credit }
 }
 
 // MARK: Colors and sizes
@@ -352,22 +354,25 @@ struct Painter {
     self.answer = answer
   }
 
-  func picture() -> Picture? {
+  func picture(joined: Bool) -> Picture? {
     guard let ground = canvas(opaque: true, { c in
       guard let before else { paintGround(c); return }
-      let old = before.picture.ground, pixels = scene.pixels
-      c.saveGState()
-      c.interpolationQuality = .none
-      // The picture stands on its head here.
-      c.translateBy(x: -CGFloat(before.dx) / pixels, y: (CGFloat(old.height) - CGFloat(before.dy)) / pixels); c.scaleBy(x: 1 / pixels, y: -1 / pixels)
-      c.draw(old, in: CGRect(x: 0, y: 0, width: old.width, height: old.height))
-      c.restoreGState()
+      copy(before.picture.ground, to: c, dx: before.dx, dy: before.dy)
       for area in before.new { c.saveGState(); c.clip(to: area); part(area).paintGround(c); c.restoreGState() }
     }) else { return nil }
     let hidden = !scene.showsNames || scene.look == .imagery
     var spots: [Spot] = []
     let names = hidden ? nil : canvas(opaque: false) { paintNames($0, &spots) }
-    return Picture(scene: scene, ground: ground, names: names, isComplete: answer.isComplete, failed: answer.failed, awaitsPlaces: answer.awaitsPlaces, credit: credits.joined(separator: ", "), spots: spots)
+    let whole = joined ? names.flatMap { names in canvas(opaque: true) { copy(ground, to: $0); copy(names, to: $0) } } : nil
+    return Picture(scene: scene, ground: ground, names: names, whole: whole, isComplete: answer.isComplete, failed: answer.failed, awaitsPlaces: answer.awaitsPlaces, credit: credits.joined(separator: ", "), spots: spots)
+  }
+  /// Moved by whole pixels
+  private func copy(_ image: CGImage, to c: CGContext, dx: Int = 0, dy: Int = 0) {
+    c.saveGState(); defer { c.restoreGState() }
+    c.interpolationQuality = .none
+    // The picture stands on its head here.
+    c.translateBy(x: -CGFloat(dx) / scene.pixels, y: CGFloat(image.height - dy) / scene.pixels); c.scaleBy(x: 1 / scene.pixels, y: -1 / scene.pixels)
+    c.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
   }
   /// The same, but only with what shows in a part of it.
   private func part(_ area: CGRect) -> Painter {

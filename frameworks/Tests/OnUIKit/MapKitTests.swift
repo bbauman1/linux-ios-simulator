@@ -131,6 +131,14 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
       }
     }
 
+    let both = MapKit.Scene(projection: Projection(center: MKMapPoint(.init(latitude: 41.9, longitude: 12.5)), scale: MKMapSize.world.width / 360 * 6 / 200, size: CGSize(width: 200, height: 240)), pixels: 2)
+    if let joined = Picture.draw(both, joined: true), let whole = joined.whole, let names = joined.names {
+      let format = UIGraphicsImageRendererFormat(); format.scale = 1
+      let wanted = UIGraphicsImageRenderer(size: CGSize(width: whole.width, height: whole.height), format: format).image { _ in for part in [joined.ground, names] { UIImage(cgImage: part).draw(at: .zero) } }
+      let a = bytes(whole), b = bytes(wanted.cgImage!), ground = bytes(joined.ground)
+      same(zip(a, b).filter { abs(Int($0) - Int($1)) > 3 }.count, 0, "the ground with its names"); check(zip(a, ground).contains { abs(Int($0) - Int($1)) > 60 }, "there are names")
+    } else { check(false, "a joined picture") }
+
     // Street pictures
     var asked = false; let around = MKLookAroundSceneRequest(coordinate: .init(latitude: 41.9, longitude: 12.5))
     around.getSceneWithCompletionHandler { scene, error in asked = scene == nil && error == nil }; check(around.isLoading, "asks"); soon("a place without street pictures is no error") { asked }; check(!around.isLoading && !around.isCancelled, "done")
