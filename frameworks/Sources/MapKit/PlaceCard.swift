@@ -148,7 +148,8 @@ extension MKMapView {
     func sheet(_ from: UIViewController) {
       let card = MKMapItemDetailViewController(mapItem: item, displaysMap: false)
       card.sheetPresentationController?.detents = [.medium(), .large()]
-      card.finished = { [weak self] in self?.deselectAnnotation(annotation, animated: true) }
+      card.finished = { [weak self] in self?.shownCard = nil; self?.deselectAnnotation(annotation, animated: true) }
+      shownCard = card
       from.present(card, animated: true)
     }
     func bubble(_ style: MKSelectionAccessory.MapItemDetailPresentationStyle.CalloutStyle) {

@@ -48,6 +48,9 @@ import _MapData
     same(a[.place].map(\.name), ["Coffee", "Elm Street"], "no statues"); same(a[.place].last?.rank, 240, "bus stops come last"); same(a[.park].count, 3, "parks, but not everything that is protected")
     same(b[.water].count, 1, "a lake"); same(b[.minor].first?.name, "Elm Street", "a street"); same(b[.minor].first?.flags, .oneWay, "one way"); same(b[.motorway].first?.flags, .tunnel, "a tunnel"); same(b[.place].first?.extra, "Museum", "a museum"); same(b[.town].first?.name, "Spring", "a town")
     check((try? Maps(setting: "file://\(folder.path)/one/{z}/{x}/{y}.pbf", folder: nil).tile(.all, .init(z: 14, x: 5, y: 8))) == nil, "a tile that isn't there")
+    // Far outside of the tiles of a region the built-in map shows through, but not in a gap between them.
+    func ground(_ x: Int) -> Set<TileID> { let maps = Maps(setting: "file://\(folder.path)/one/{z}/{x}/{y}.pbf", folder: nil), side = 1 / Double(1 << 14), a = SIMD2(Double(x) + 0.1, 7.1) * side, b = SIMD2(Double(x) + 1.9, 7.9) * side; var answer = maps.tiles(from: a, to: b, zoom: 14.2); for _ in 0..<200 where !answer.isComplete { Thread.sleep(forTimeInterval: 0.02); answer = maps.tiles(from: a, to: b, zoom: 14.2) }; return answer.ground }
+    same(ground(500).count, 0, "outside of the region"); same(ground(5).count, 2, "a gap: \(ground(5))")
 
     same(Category.search("coffee"), ["Cafe"], "what people type"); same(Category.search("Gas station"), ["GasStation"], "two words"); same(Category.search("Elm"), nil, "a name")
 
