@@ -673,6 +673,7 @@ import Foundation
         case .named(let name):
             guard let image = assets.image(name) else { return placeholder(rect, drawing.tint, context) }
             show(image)
+        case .system(let request) where !drawing.effectsNow.isEmpty: drawMoving(request, drawing, rect, context)
         case .system(let request) where CustomSymbol.variant(request) != nil:
             let (symbol, times) = CustomSymbol.variant(request)!, ink = symbol.ink
             if drawing.fillsFrame, ink.width > 0, ink.height > 0 {
@@ -699,27 +700,10 @@ import Foundation
             if let value = request.value { sim_symbol_set_value(&symbol, value) }
             func outline(_ layer: Int32, isOff: Bool = false) -> OpaquePointer {
               let path = sr_path_create()!
-              (isOff ? sim_symbol_visit_off : sim_symbol_visit)(&symbol, layer, { path, element, p in
-                let path = OpaquePointer(path)
-                switch element {
-                case 0: sr_path_move(path, p![0].x, p![0].y)
-                case 1: sr_path_line(path, p![0].x, p![0].y)
-                case 2: sr_path_quad(path, p![0].x, p![0].y, p![1].x, p![1].y)
-                case 3: sr_path_cubic(path, p![0].x, p![0].y, p![1].x, p![1].y, p![2].x, p![2].y)
-                default: sr_path_close(path)
-                }
-              }, UnsafeMutableRawPointer(path))
+              (isOff ? sim_symbol_visit_off : sim_symbol_visit)(&symbol, layer, addToPath, UnsafeMutableRawPointer(path))
               return path
             }
-            // Resizable symbols stretch to their frame.
-            let room = sim_symbol_layout(&symbol, Double(request.font.size)), width = symbol.width - room.left - room.right
-            if drawing.fillsFrame, room.ink_width > 0, room.ink_height > 0 {
-                sr_context_scale(context, Double(rect.width) / room.ink_width, Double(rect.height) / room.ink_height)
-                sr_context_translate(context, -room.ink_x, -room.ink_y)
-            } else if width > 0, symbol.height > 0 {
-                sr_context_scale(context, Double(rect.width) / width, Double(rect.height) / symbol.height)
-                sr_context_translate(context, -room.left, 0)
-            }
+            place(symbol, request, drawing, rect.size, context)
             // The layer behind comes first.
             let count = drawing.layers.isEmpty ? 1 : Int(symbol.layer_count)
             for layer in (0..<count).reversed() {
@@ -740,6 +724,119 @@ import Foundation
                 sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
                 sr_release(UnsafeMutableRawPointer(path))
             }
+        }
+    }
+    /// A symbol with effects on it, part by part, and the one that it replaces.
+    private func drawMoving(_ request: SymbolRequest, _ drawing: ImageDrawing, _ rect: CGRect, _ context: OpaquePointer) {
+        typealias Look = (request: SymbolRequest, drawing: ImageDrawing, rect: CGRect)
+        let moment = drawing.effectsNow, now: Look = (request, drawing, rect)
+        let before = moment.old.first.flatMap { old -> Look? in
+            guard case .system(let request) = old.source else { return nil }
+            return (request, old.drawing, CGRect(x: rect.midX - old.size.width / 2, y: rect.midY - old.size.height / 2, width: old.size.width, height: old.size.height))
+        }
+        // An app's own symbol moves as one piece, like a square of its size.
+        func symbol(_ look: Look) -> SimSymbol {
+            var request = look.request
+            if CustomSymbol.variant(request) != nil { request.name = "square.fill" }
+            var symbol = Symbols.lookup(request)
+            if let value = request.value { sim_symbol_set_value(&symbol, value) }
+            return symbol
+        }
+        let still = SimSymbolMotion(a: 1, b: 0, c: 0, d: 1, x: 0, y: 0, opacity: 1, drawn: 1, from_end: false, ignores_value: false), most = Int(SIM_SYMBOL_MOST_PIECES)
+        var new = symbol(now), motions = Array(repeating: still, count: most), isColored = !drawing.layers.isEmpty
+        var old = before.map(symbol), oldMotions = motions
+        if let before { isColored = isColored && !before.drawing.layers.isEmpty }
+        if let before, old != nil, let swap = drawing.swap {
+            request.name.withCString { name in
+                before.request.name.withCString { oldName in
+                    let isOwn = CustomSymbol.variant(request) != nil || CustomSymbol.variant(before.request) != nil
+                    var names: [UnsafePointer<CChar>?] = [oldName, name]
+                    names.withUnsafeMutableBufferPointer { names in
+                        _ = sim_symbol_replace_at(&old!, &new, isColored, swap.keepsCommon && !isOwn ? names.baseAddress : nil, SimSymbolReplaceStyle(swap.style), swap.speed, moment.since, &oldMotions, &motions)
+                    }
+                }
+            }
+        }
+        for play in moment.plays {
+            let p = play.play
+            var effect = SimSymbolEffect(kind: SimSymbolEffectKind(p.kind), direction: SimSymbolEffectDirection(p.way), scope: SimSymbolEffectScope(p.scope), angle: p.angle, speed: p.speed, count: p.count,
+                                         delay: p.delay, plain: p.plain, cumulative: p.cumulative, reverses: p.reverses, hides_inactive: p.hidesInactive)
+            sim_symbol_effect_at(&new, isColored, &effect, play.time, play.stopped ?? -1, &motions)
+            if old != nil { sim_symbol_effect_at(&old!, isColored, &effect, play.time, play.stopped ?? -1, &oldMotions) }
+        }
+        if let before { draw(before, &old!, oldMotions) }
+        draw(now, &new, motions)
+
+        func draw(_ look: Look, _ symbol: inout SimSymbol, _ motions: [SimSymbolMotion]) {
+            sr_context_save(context)
+            defer { sr_context_restore(context) }
+            sr_context_translate(context, Double(look.rect.minX), Double(look.rect.minY))
+            let size = look.rect.size
+            if CustomSymbol.variant(look.request) != nil {
+                let m = motions[0]
+                guard m.opacity > 0, m.drawn > 0 else { return }
+                let p = sim_symbol_piece_middle(&symbol, false, 0)
+                sr_context_translate(context, Double(size.width) / 2 + m.a * p.x + m.c * p.y + m.x - p.x, Double(size.height) / 2 + m.b * p.x + m.d * p.y + m.y - p.y)
+                sr_context_concat(context, SrAffine(a: m.a, b: m.b, c: m.c, d: m.d, tx: 0, ty: 0))
+                sr_context_translate(context, -Double(size.width) / 2, -Double(size.height) / 2)
+                var plain = look.drawing.still
+                func faded(_ paint: Paint?) -> Paint? { paint.map { $0.opacity(m.opacity) } }
+                plain.tint = faded(plain.tint)
+                plain.layers = plain.layers.map { faded($0)! }
+                self.draw(.system(look.request), plain, CGRect(origin: .zero, size: size), context)
+                return
+            }
+            place(symbol, look.request, look.drawing, size, context)
+            let colors = isColored ? look.drawing.layers : [look.drawing.tint ?? look.drawing.layers.first ?? .color(.init(red: 0, green: 0, blue: 0, opacity: 1))]
+            let count = sim_symbol_piece_count(&symbol, isColored), isJoined = !isColored && count > 1 && sim_symbol_is_cut(&symbol)
+            let whole = sr_path_create()!
+            func fill(_ path: OpaquePointer, _ paint: Paint, _ opacity: Double) {
+                var color = paint.averageColor
+                color.a *= opacity
+                sr_context_set_fill_color(context, color)
+                sr_context_draw_path(context, path, UInt32(symbol.nonzero ? SR_DRAW_FILL : SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
+            }
+            var opacity = 1.0
+            for index in 0..<count {
+                var motion = motions[Int(index)]
+                guard motion.opacity > 0, motion.drawn > 0 else { continue }
+                let level = isColored ? Int(sim_symbol_layer_level(&symbol, sim_symbol_piece(&symbol, isColored, index).layer)) : 0, paint = colors[min(level, colors.count - 1)]
+                if look.request.value != nil, symbol.variable_steps > 0 {
+                    // The parts that a variable value leaves off stay visible faintly.
+                    let off = sr_path_create()!
+                    sim_symbol_visit_moving_off(&symbol, isColored, index, &motion, addToPath, UnsafeMutableRawPointer(off))
+                    fill(off, paint, motion.opacity * SIM_SYMBOL_OFF_OPACITY)
+                    sr_release(UnsafeMutableRawPointer(off))
+                }
+                let path = isJoined ? whole : sr_path_create()!
+                sim_symbol_visit_moving(&symbol, isColored, index, &motion, addToPath, UnsafeMutableRawPointer(path))
+                if isJoined { opacity = motion.opacity; continue }
+                fill(path, paint, motion.opacity)
+                sr_release(UnsafeMutableRawPointer(path))
+            }
+            if isJoined { fill(whole, colors[0], opacity) }
+            sr_release(UnsafeMutableRawPointer(whole))
+            if look.drawing.hasWhiteSign, isColored, motions[0].opacity > 0, motions[0].drawn > 0 {
+                let m = motions[0], path = sr_path_create()!
+                sim_symbol_visit(&symbol, Int32(SIM_SYMBOL_BADGE_SIGN), addToPath, UnsafeMutableRawPointer(path))
+                sr_context_concat(context, SrAffine(a: m.a, b: m.b, c: m.c, d: m.d, tx: m.x, ty: m.y))
+                sr_context_set_fill_color(context, SrColor(r: 1, g: 1, b: 1, a: m.opacity))
+                sr_context_draw_path(context, path, UInt32(SR_DRAW_FILL | SR_DRAW_EVEN_ODD))
+                sr_release(UnsafeMutableRawPointer(path))
+            }
+        }
+    }
+    /// From here on, the points of a symbol are where they belong in a frame of this size.
+    private func place(_ symbol: SimSymbol, _ request: SymbolRequest, _ drawing: ImageDrawing, _ size: CGSize, _ context: OpaquePointer) {
+        var symbol = symbol
+        // Resizable symbols stretch to their frame.
+        let room = sim_symbol_layout(&symbol, Double(request.font.size)), width = symbol.width - room.left - room.right
+        if drawing.fillsFrame, room.ink_width > 0, room.ink_height > 0 {
+            sr_context_scale(context, Double(size.width) / room.ink_width, Double(size.height) / room.ink_height)
+            sr_context_translate(context, -room.ink_x, -room.ink_y)
+        } else if width > 0, symbol.height > 0 {
+            sr_context_scale(context, Double(size.width) / width, Double(size.height) / symbol.height)
+            sr_context_translate(context, -room.left, 0)
         }
     }
     /// Stands in for missing images.
@@ -868,6 +965,16 @@ extension SrRect {
 }
 
 /// The project's open icons, found by SF Symbols name.
+private func addToPath(_ path: UnsafeMutableRawPointer?, _ element: Int32, _ p: UnsafePointer<SimSymbolPoint>?) {
+    let path = OpaquePointer(path)
+    switch element {
+    case 0: sr_path_move(path, p![0].x, p![0].y)
+    case 1: sr_path_line(path, p![0].x, p![0].y)
+    case 2: sr_path_quad(path, p![0].x, p![0].y, p![1].x, p![1].y)
+    case 3: sr_path_cubic(path, p![0].x, p![0].y, p![1].x, p![1].y, p![2].x, p![2].y)
+    default: sr_path_close(path)
+    }
+}
 @MainActor enum Symbols {
     private static var reported: Set<String> = []
     static func lookup(_ request: SymbolRequest) -> SimSymbol {
@@ -902,7 +1009,10 @@ private extension SrMaterial {
 /// The engine's image of some pixels, which lives as long as they do.
 private final class EngineImage {
     let image: OpaquePointer?
-    private init(_ p: PixelImage) { image = p.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(p.width), Int32(p.height), Int64(p.width * 4), true, 1) } }
+    private init(_ p: PixelImage) {
+        if let ready = p.engineImage?() { image = sr_image_copy_with_scale(OpaquePointer(ready), 1); sr_release(ready); return }
+        image = p.rgba.withUnsafeBytes { sr_image_create_rgba($0.baseAddress, Int32(p.width), Int32(p.height), Int64(p.width * 4), true, 1) }
+    }
     deinit { sr_release(image.map { UnsafeMutableRawPointer($0) }) }
     static func of(_ pixels: PixelImage) -> OpaquePointer? { pixels.made.value { EngineImage(pixels) }.image }
 }

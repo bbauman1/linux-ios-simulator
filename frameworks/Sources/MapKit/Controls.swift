@@ -68,7 +68,7 @@ private final class Watcher {
   deinit { NotificationCenter.default.removeObserver(token) }
 }
 
-@MainActor open class MKUserTrackingButton: UIButton {
+@preconcurrency @MainActor open class MKUserTrackingButton: UIButton {
   open weak var mapView: MKMapView? { didSet { setUp() } }
   private var isReady = false
   public convenience init(mapView: MKMapView?) { self.init(type: .system); frame.size = CGSize(width: 44, height: 44); self.mapView = mapView; setUp() }
@@ -80,13 +80,13 @@ private final class Watcher {
   func update() { setImage(UIImage(systemName: (mapView?.userTrackingMode ?? MKUserTrackingMode.none) == MKUserTrackingMode.none ? "location" : "location.fill"), for: .normal) }
   open override var intrinsicContentSize: CGSize { CGSize(width: 44, height: 44) }
 }
-@MainActor open class MKUserTrackingBarButtonItem: UIBarButtonItem {
+@preconcurrency @MainActor open class MKUserTrackingBarButtonItem: UIBarButtonItem {
   open weak var mapView: MKMapView?
   public convenience init(mapView: MKMapView?) { self.init(customView: MKUserTrackingButton(mapView: mapView)); self.mapView = mapView }
 }
 
 /// Shows where north is once the map is turned, and turns it back.
-@MainActor open class MKCompassButton: UIView {
+@preconcurrency @MainActor open class MKCompassButton: UIView {
   open weak var mapView: MKMapView? { didSet { watcher = Watcher(mapView) { [weak self] in self?.update() }; update() } }
   open var compassVisibility = MKFeatureVisibility.adaptive { didSet { update() } }
   private var watcher: Watcher?
@@ -108,6 +108,8 @@ private final class Watcher {
   open override var intrinsicContentSize: CGSize { CGSize(width: 44, height: 44) }
   open override func draw(_ rect: CGRect) { if let context = UIGraphicsGetCurrentContext() { drawCompass(context, bounds, heading: mapView?.projection.heading ?? 0, dark: traitCollection.userInterfaceStyle == .dark) } }
 }
+/// The compass inside a map. Apps look for it by this name to move it.
+final class MKCompassView: MKCompassButton {}
 @_spi(SwiftUI) @MainActor public func drawCompass(_ context: CGContext, _ bounds: CGRect, heading: Double, dark: Bool) {
   let r = min(bounds.width, bounds.height) / 2 - 1
   UIGraphicsPushContext(context); defer { UIGraphicsPopContext() }
@@ -136,7 +138,7 @@ private final class Watcher {
   let value = longest / unit, power = pow(10, log10(max(value, 1e-6)).rounded(.down)), round = name == "mi" && value < 1 ? [0.5, 0.25].first { $0 <= value } ?? 0.125 : [5.0, 2.5, 2, 1].map { $0 * power }.first { $0 <= value } ?? power
   return (round * unit / point, round.formatted(.number.precision(.fractionLength(0...3))) + " " + name)
 }
-@MainActor open class MKScaleView: UIView {
+@preconcurrency @MainActor open class MKScaleView: UIView {
   open weak var mapView: MKMapView? { didSet { watcher = Watcher(mapView) { [weak self] in self?.update() }; update() } }
   open var scaleVisibility = MKFeatureVisibility.adaptive { didSet { isHidden = scaleVisibility == .hidden } }
   public enum Alignment: Int, Sendable { case leading, trailing }

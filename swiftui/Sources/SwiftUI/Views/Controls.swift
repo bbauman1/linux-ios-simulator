@@ -27,9 +27,13 @@ private struct CompactInList: ViewModifier {
     let isRoomy: Bool
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
-    func body(content: Content) -> some View { content.padding(.vertical, isInList && !(isRoomy && usesGlass) ? -7 : 0) }
+    @Environment(\.stacksControls) private var isStacked
+    func body(content: Content) -> some View { content.padding(.vertical, isInList && !isStacked && !(isRoomy && usesGlass) ? -7 : 0) }
 }
 extension View { func compactInList(isRoomy: Bool = false) -> some View { modifier(CompactInList(isRoomy: isRoomy)) } }
+private struct StacksControlsKey: EnvironmentKey { static var defaultValue: Bool { false } }
+/// Whether a vertical stack in a list row holds the view. Controls keep their whole height there, or they would cover each other.
+extension EnvironmentValues { var stacksControls: Bool { get { self[StacksControlsKey.self] } set { self[StacksControlsKey.self] = newValue } } }
 private struct LabelsHiddenKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var labelsAreHidden: Bool { get { self[LabelsHiddenKey.self] } set { self[LabelsHiddenKey.self] = newValue } } }
 extension View { nonisolated public func labelsHidden() -> some View { environment(\.labelsAreHidden, true) } }
@@ -60,6 +64,8 @@ struct SwitchToggle: View {
                 $0.role = "switch"
                 $0.value = isOn ? "1" : "0"
             }
+            // Its text doesn't set the distance to other views.
+            .trait { ($0.top, $0.bottom) = (nil, nil) }
     }
 }
 extension View {
@@ -70,6 +76,7 @@ private struct Switch: View {
     let isOn: Bool, isPressed: Bool
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isInList) private var isInList
+    @Environment(\.stacksControls) private var isStacked
     @Environment(\.tint) private var tint
     @Environment(\.isEnabled) private var isEnabled
     @ViewBuilder var body: some View { if usesGlass { glass } else { plain } }
@@ -78,7 +85,7 @@ private struct Switch: View {
             .overlay(alignment: isOn ? .trailing : .leading) { GlassKnob(isLifted: isPressed, reach: CGSize(width: 10.5, height: 7)).frame(width: 37, height: 24).padding(2) }
             .animation(.control, value: isOn)
             .dimmedAsOne(!isEnabled)
-            .padding(.trailing, isInList ? -2 : 0)
+            .padding(.trailing, isInList && !isStacked ? -2 : 0)
     }
     private var plain: some View {
         Capsule().fill(isOn ? tint ?? AnyShapeStyle(Color.green) : AnyShapeStyle(Color.secondaryFill))
@@ -86,7 +93,7 @@ private struct Switch: View {
             .overlay(alignment: isOn ? .trailing : .leading) { Circle().fill(.white).padding(2).shadow(radius: 2, y: 1) }
             .animation(.control, value: isOn)
             .dimmedAsOne(!isEnabled)
-            .padding(.trailing, isInList ? -2 : 0)
+            .padding(.trailing, isInList && !isStacked ? -2 : 0)
     }
 }
 extension Toggle where Label == Text {
@@ -210,12 +217,27 @@ public struct Stepper<Label: View>: View {
     @Environment(\.labelsAreHidden) private var labelsAreHidden
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.isEnabled) private var isEnabled
-    public init(@ViewBuilder label: () -> Label, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?) { (self.label, increment, decrement) = (label(), onIncrement, onDecrement) }
-    public init<V: Strideable>(value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, @ViewBuilder label: () -> Label) {
+    public init(@ViewBuilder label: () -> Label, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
+        // Apple calls it when a press begins and ends. Here a press is one step.
+        func edit(_ step: (() -> Void)?) -> (() -> Void)? { step.map { step in { onEditingChanged(true); step(); onEditingChanged(false) } } }
+        (self.label, increment, decrement) = (label(), edit(onIncrement), edit(onDecrement))
+    }
+    public init<V: Strideable>(value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) {
         let up = value.wrappedValue.advanced(by: step), down = value.wrappedValue.advanced(by: -step)
         self.init(label: label, onIncrement: bounds.map { up <= $0.upperBound } ?? true ? { value.wrappedValue = up } : nil,
-                  onDecrement: bounds.map { down >= $0.lowerBound } ?? true ? { value.wrappedValue = down } : nil)
+                  onDecrement: bounds.map { down >= $0.lowerBound } ?? true ? { value.wrappedValue = down } : nil, onEditingChanged: onEditingChanged)
         self.value = "\(value.wrappedValue)"
+    }
+    // The order of parameters that apps from before iOS 15 use.
+    @_disfavoredOverload public init<V: Strideable>(value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, onEditingChanged: @escaping (Bool) -> Void, @ViewBuilder label: () -> Label) {
+        self.init(value: value, in: bounds, step: step, label: label, onEditingChanged: onEditingChanged)
+    }
+    @_disfavoredOverload public init(onIncrement: (() -> Void)?, onDecrement: (() -> Void)?, onEditingChanged: @escaping (Bool) -> Void = { _ in }, @ViewBuilder label: () -> Label) {
+        self.init(label: label, onIncrement: onIncrement, onDecrement: onDecrement, onEditingChanged: onEditingChanged)
+    }
+    public init<F: ParseableFormatStyle>(value: Binding<F.FormatInput>, in bounds: ClosedRange<F.FormatInput>? = nil, step: F.FormatInput.Stride = 1, format: F, @ViewBuilder label: () -> Label, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where F.FormatInput: BinaryFloatingPoint, F.FormatOutput == String {
+        self.init(value: value, in: bounds, step: step, label: label, onEditingChanged: onEditingChanged)
+        self.value = format.format(value.wrappedValue)
     }
     public var body: some View {
         LabeledRow(title: label, control: HStack(spacing: 0) {
@@ -239,9 +261,12 @@ public struct Stepper<Label: View>: View {
     }
 }
 extension Stepper where Label == Text {
-    public init(_ title: LocalizedStringKey, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?) { self.init(label: { Text(title) }, onIncrement: onIncrement, onDecrement: onDecrement) }
-    public init<V: Strideable>(_ title: LocalizedStringKey, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1) { self.init(value: value, in: bounds, step: step) { Text(title) } }
-    @_disfavoredOverload public init<S: StringProtocol, V: Strideable>(_ title: S, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1) { self.init(value: value, in: bounds, step: step) { Text(title) } }
+    public init(_ title: LocalizedStringKey, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?, onEditingChanged: @escaping (Bool) -> Void = { _ in }) { self.init(label: { Text(title) }, onIncrement: onIncrement, onDecrement: onDecrement, onEditingChanged: onEditingChanged) }
+    public init<V: Strideable>(_ title: LocalizedStringKey, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, onEditingChanged: @escaping (Bool) -> Void = { _ in }) { self.init(value: value, in: bounds, step: step, label: { Text(title) }, onEditingChanged: onEditingChanged) }
+    public init<F: ParseableFormatStyle>(_ title: LocalizedStringKey, value: Binding<F.FormatInput>, in bounds: ClosedRange<F.FormatInput>? = nil, step: F.FormatInput.Stride = 1, format: F, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where F.FormatInput: BinaryFloatingPoint, F.FormatOutput == String { self.init(value: value, in: bounds, step: step, format: format, label: { Text(title) }, onEditingChanged: onEditingChanged) }
+    @_disfavoredOverload public init<S: StringProtocol>(_ title: S, onIncrement: (() -> Void)?, onDecrement: (() -> Void)?, onEditingChanged: @escaping (Bool) -> Void = { _ in }) { self.init(label: { Text(title) }, onIncrement: onIncrement, onDecrement: onDecrement, onEditingChanged: onEditingChanged) }
+    @_disfavoredOverload public init<S: StringProtocol, V: Strideable>(_ title: S, value: Binding<V>, in bounds: ClosedRange<V>? = nil, step: V.Stride = 1, onEditingChanged: @escaping (Bool) -> Void = { _ in }) { self.init(value: value, in: bounds, step: step, label: { Text(title) }, onEditingChanged: onEditingChanged) }
+    @_disfavoredOverload public init<S: StringProtocol, F: ParseableFormatStyle>(_ title: S, value: Binding<F.FormatInput>, in bounds: ClosedRange<F.FormatInput>? = nil, step: F.FormatInput.Stride = 1, format: F, onEditingChanged: @escaping (Bool) -> Void = { _ in }) where F.FormatInput: BinaryFloatingPoint, F.FormatOutput == String { self.init(value: value, in: bounds, step: step, format: format, label: { Text(title) }, onEditingChanged: onEditingChanged) }
 }
 
 public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
@@ -658,9 +683,11 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                         .accessible { $0.role = "radioButton"; $0.value = isSelected ? "1" : "0" }
                     }
                 }
-                .frame(height: 31)
+                .frame(height: 32)
                 .background(Color.tertiaryFill, in: RoundedRectangle(cornerRadius: 9))
                 .accessible { $0.element = .containChildren; $0.role = "tabGroup" }
+                // It is drawn a point higher than the room it takes, as on iOS 18.
+                .padding(.bottom, -1)
                 .compactInList()
                 }
             case .inline:
@@ -689,7 +716,7 @@ public struct Picker<Label: View, SelectionValue: Hashable, Content: View>: View
                     }
                     .environment(\.showsMenu, isOpen)
                     .accessibilityTitle(isInList && !labelsAreHidden ? nil : label as? Text)
-                    .menu(isPresented: $isOpen, anchor: anchor) { options })
+                    .menu(isPresented: $isOpen, anchor: anchor) { options.menuOrder(.fixed) })
             }
         }
     }

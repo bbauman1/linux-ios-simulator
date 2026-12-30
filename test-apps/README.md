@@ -28,6 +28,7 @@ Apple's iOS Simulator.
 | 21 | `21-metal-uikit` | Metal, one `-page` each: `cube` (an `MTKView` with textures, light and depth), `layer` (a `CAMetalLayer` of the app's own), `compute` (a kernel fills a texture), `particles` (points that add up). `-time 1.5` stops the clock |
 | 22 | `22-metal-swiftui` | Metal inside SwiftUI: `-page waves` (an `MTKView` that follows a slider and a switch, and a color effect from the same shader file) and `ring` (a see-through view that draws only when asked) |
 | 23 | `23-metal4-uikit` | A small game that draws and computes with Metal 4 only: argument tables, command allocators, `MTL4Compiler`, barriers. It plays itself until a finger moves the paddle; `-time 12` stops after that many seconds. Needs iOS 26. No reference pictures, because Apple's simulator has no Metal 4 |
+| 25 | `25-effects-uikit`, `25-effects-swiftui` | Symbol effects, twelve per `-page`: `once` (bounce, wiggle, rotate, breathe, pulse), `loop` (variable color, scale, repeats), `change` (one symbol replacing another, appearing, disappearing) and `draw` (symbols drawn like a line, iOS 26). The bar at the top turns black when the effects start |
 
 Swift code avoids syntax newer than Swift 6.3. Apps from level 3 on use SF Symbols by name; Linux needs its own stand-ins.
 

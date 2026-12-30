@@ -119,8 +119,8 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 
 ## Known gaps
 
-- These compile and change nothing: pointer and hover effects,
-  `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
+- `menuOrder` only works in the iOS 27 look, where menus open upwards from low buttons.
+- These compile and change nothing: pointer and hover effects and `fontWidth` (`Modifiers/Hints.swift`). So do
   accessibility actions, focus, hints, headings, rotors and custom content (`Modifiers/Accessibility.swift`, `AccessibilityRotors.swift`), and `writingDirection`.
 - `focusedValue` has a value only in commands and menus whose shortcut is pressed, and `focusedObject` never. Tabs in sections show in one row, and what `tabViewCustomization` allows is not offered.
 - `ConcentricRectangle` follows shapes that the app names with `containerShape` and, with the iOS 27 look, the corners of the screen. Sheets don't count.
@@ -133,7 +133,8 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
   eyedropper, hex field or saved colors.
 - Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
-- Symbol effects move the whole symbol, not its layers, with timing that is an estimate. So are the sizes in `ContentUnavailableView`.
+- Symbol effects and `.contentTransition(.symbolEffect)` move the parts of a symbol (`Host/SymbolPlay.swift`; the motion is in
+  `symbols/src/effects.c`, measured on iOS 18.0 and 27.2). `.appear` with `isActive` is a guess. So are the sizes in `ContentUnavailableView`.
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.
 - Animations play through `Animator`, which also handles transitions. Views with the same `matchedGeometryEffect` turn into each
   other if they hold the same kind of content, and otherwise scale and fade across. Phase animations wait on the system clock, so
@@ -150,7 +151,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - A `Table` shows its first column on a phone, as on iOS. The look of its columns and headers on wide screens is a guess.
 - Pinned headers and footers only stay in view when scrolling up and down, not sideways. That a pinned footer never covers its header is a guess.
 - The own preview of a `contextMenu` is a still picture, taken when the menu opens.
-- The bars of scroll views have the size, color and times of our `UIScrollView`. They show while a finger scrolls, not when the app does, and `scrollIndicatorsFlash` does nothing.
+- The bars of scroll views have the size, color and times of our `UIScrollView`. They show while a finger scrolls, not when the app does.
 - The Sign in with Apple button leaves the logo's place empty, because the logo is Apple's.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
 - The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.

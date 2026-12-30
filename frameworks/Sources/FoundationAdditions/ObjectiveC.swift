@@ -22,6 +22,15 @@ public func _simNothing<T>() -> T {
     return $0.baseAddress!.assumingMemoryBound(to: T.self).move()
   }
 }
+/// The rewriter puts this in place of NSClassFromString. Classes of Apple's frameworks have no module in their names there.
+public func _simClass(_ name: String) -> AnyClass? {
+  if let found = NSClassFromString(name) { return found }
+  guard !name.isEmpty, !name.contains(".") else { return nil }
+  for module in ["UIKit", "MapKit", "WebKit", "AVKit", "AVFoundation", "QuartzCore", "SpriteKit", "SceneKit", "MetalKit", "PhotosUI", "CoreLocation"] {
+    if let found = NSClassFromString(module + "." + name) { return found }
+  }
+  return nil
+}
 /// Numbers are objects at Apple, so AnyObject has their members there.
 public func _simNumber(_ object: Any?) -> NSNumber? { object as? NSNumber }
 

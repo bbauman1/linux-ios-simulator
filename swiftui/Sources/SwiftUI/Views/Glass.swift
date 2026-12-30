@@ -284,7 +284,9 @@ private final class GlassItem: UnaryItem {
             light.light = .left
             pane.content = .glass(light)
             light.light = .only
-            node.children.append(RenderNode(id: -id - (1 << 41), frame: node.bounds, content: .glass(light)))
+            var above = RenderNode(id: -id - (1 << 41), frame: node.bounds, content: .glass(light))
+            above.allowsHitTesting = false
+            node.children.append(above)
         }
         node.children.insert(pane, at: 0)
         return [node]
@@ -292,11 +294,12 @@ private final class GlassItem: UnaryItem {
 }
 extension GlassDrawing.Kind { fileprivate var isLitOnTop: Bool { self == .regular || self == .clear || self == .frosted } }
 extension RenderNode {
-    /// Whether a fill or picture in here lies over the light along the edge of glass. Labels don't count.
+    /// Whether a fill or picture in here lies over the light along the edge of glass. Labels and what belongs to the glass itself don't count.
     fileprivate func covers(edgeOf glass: CGRect) -> Bool {
         let place = glass.offsetBy(dx: -frame.minX, dy: -frame.minY)
-        guard opacity > 0, !children.isEmpty || bounds.intersects(place) else { return false }
+        guard opacity > 0, glassBlend == nil, !children.isEmpty || bounds.intersects(place) else { return false }
         let own: CGRect? = switch content {
+        case .shape(_, .color(let color), _) where color.opacity == 0: nil
         case .shape(let path, _, _): path.boundingRect
         case .image(.pixels, _), .image(.named, _): bounds
         default: nil
@@ -319,6 +322,15 @@ private final class GlassContainerItem: UnaryItem {
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         node.glassSpacing = spacing
+        // All glass here is one piece below the contents, so none has its light on top.
+        func rejoin(_ node: inout RenderNode) {
+            node.children.removeAll { if case .glass(let glass) = $0.content { glass.light == .only } else { false } }
+            for index in node.children.indices {
+                if case .glass(var glass) = node.children[index].content, glass.light == .left { glass.light = .included; node.children[index].content = .glass(glass) }
+                rejoin(&node.children[index])
+            }
+        }
+        rejoin(&node)
         var now = GlassMemory.Layout(origin: context.origin + rect.origin)
         func find(_ node: RenderNode, _ origin: CGPoint) {
             let origin = origin + node.frame.origin
@@ -374,10 +386,8 @@ extension RenderNode {
             // A lens lies on top of what it magnifies.
             if case .glass(let glass) = node.content, glass.kind != .lens, glass.kind != .lensBelow {
                 node.content = .group
-                if glass.light == .only { return }
                 let shapes = glass.shapes.map { GlassDrawing.Shape(rect: CGRect(x: origin.x + $0.rect.minX * scale, y: origin.y + $0.rect.minY * scale, width: $0.rect.width * scale, height: $0.rect.height * scale), cornerRadius: $0.cornerRadius * scale, bottomRadius: $0.bottomRadius.map { $0 * scale }, isEased: $0.isEased, union: $0.union) }
                 var look = glass
-                look.light = .included
                 // One that joins an earlier piece makes that larger.
                 if let new = shapes.first, new.union != nil {
                     for i in panes.indices {

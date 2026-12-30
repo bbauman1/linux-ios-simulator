@@ -58,6 +58,8 @@ typedef struct SrGlassCache SrGlassCache;  // what glass keeps between frames
 
 SR_API void *sr_retain(void *object);
 SR_API void sr_release(void *object);
+// What the calling thread draws from now on can wait: it leaves most cores to other threads, such as one that draws frames.
+SR_API void sr_thread_yields(bool yields);
 
 // ------------------------------------------------------------------ paths
 typedef enum { SR_CAP_BUTT = 0, SR_CAP_ROUND = 1, SR_CAP_SQUARE = 2 } SrLineCap;    // = CGLineCap

@@ -2735,6 +2735,42 @@ static void TestCalendar(NSString *root) {
 #undef OPEN
 }
 
+@interface FadeListener : NSObject <CAAnimationDelegate> @property NSMutableArray *log; @property NSString *name; @end
+@implementation FadeListener
+- (void)animationDidStart:(CAAnimation *)a { [_log addObject:[_name stringByAppendingString:@" start"]]; }
+- (void)animationDidStop:(CAAnimation *)a finished:(BOOL)f { [_log addObject:[_name stringByAppendingString:f ? @" end" : @" cut"]]; }
+@end
+// As measured on iOS 27.2: what is replaced says so with the next frame, and a layer that moves to another parent goes on.
+static void TestReplacedAnimations(void) {
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  w.hidden = NO;
+  CALayer *l = [CALayer layer], *other = [CALayer layer];
+  [w.layer addSublayer:l]; [w.layer addSublayer:other];
+  SIMHostAdvance(0.1);
+  NSMutableArray *log = [NSMutableArray new];
+  CABasicAnimation *(^fade)(NSString *) = ^(NSString *name) {
+    FadeListener *f = [FadeListener new]; f.log = log; f.name = name;
+    CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+    a.fromValue = @1; a.toValue = @0; a.duration = 0.3; a.delegate = f;
+    return a;
+  };
+  [l addAnimation:fade(@"first") forKey:@"k"];
+  [l addAnimation:fade(@"second") forKey:@"k"];
+  CHECK(!log.count, "%@", log);
+  SIMHostAdvance(0.1);
+  CHECK([[NSSet setWithArray:log] isEqual:([NSSet setWithArray:@[ @"first start", @"first cut", @"second start" ]])], "%@", log);
+  SIMHostAdvance(0.3);
+  CHECK([log.lastObject isEqual:@"second end"], "%@", log);
+  [log removeAllObjects];
+  [l addAnimation:fade(@"moved") forKey:@"k"];
+  [other addSublayer:l];
+  SIMHostAdvance(0.1);
+  CHECK([l.animationKeys isEqual:@[ @"k" ]] && [log isEqual:@[ @"moved start" ]], "%@", log);
+  [l removeFromSuperlayer];
+  SIMHostAdvance(0.1);
+  CHECK(!l.animationKeys.count && [log.lastObject isEqual:@"moved cut"], "%@", log);
+  w.hidden = YES;
+}
 static void TestMotion(NSString *root) {
   NSString *dir = [root stringByAppendingPathComponent:@"motion"];
   [NSFileManager.defaultManager createDirectoryAtPath:dir withIntermediateDirectories:YES attributes:nil error:NULL];
@@ -2954,6 +2990,14 @@ static void TestAnimator(void) {
   CHECK(!v.superview && w.superview == root && !done);
   SIMHostAdvance(0.6); CHECK(done == 1);
   CHECK([w snapshotViewAfterScreenUpdates:YES].bounds.size.width == 50);
+  // A snapshot made lower keeps its size with a content mode that says so: here only the red upper half is left.
+  UIView *two = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 40, 40)], *low = [[UIView alloc] initWithFrame:CGRectMake(0, 20, 40, 20)];
+  two.backgroundColor = UIColor.redColor; low.backgroundColor = UIColor.blueColor; [two addSubview:low];
+  UIView *cut = [two snapshotViewAfterScreenUpdates:YES];
+  cut.clipsToBounds = YES; cut.contentMode = UIViewContentModeTop; cut.frame = CGRectMake(0, 0, 40, 20);
+  UIImage *seen = [[[UIGraphicsImageRenderer alloc] initWithSize:CGSizeMake(40, 20)] imageWithActions:^(UIGraphicsImageRendererContext *c) { [cut drawViewHierarchyInRect:cut.bounds afterScreenUpdates:YES]; }];
+  int bottom = (int)CGImageGetHeight(seen.CGImage) - 4;
+  CHECK(PixelAt(seen, 20, 4, 0) > 0.8 && PixelAt(seen, 20, bottom, 0) > 0.8 && PixelAt(seen, 20, bottom, 2) < 0.4, "%f %f", PixelAt(seen, 20, bottom, 0), PixelAt(seen, 20, bottom, 2));
 }
 
 @interface Tag : UIView
@@ -3955,6 +3999,19 @@ static void TestAppearing(NSString *dir) {
   SIMHostAdvance(1);
   CHECK(done && !x.view.superview && y.view.superview == box.view);
   LIFE(@"x leaves -", @"y will in", @"y is in", @"x left -", @"y did in");
+  // Measured on iOS 27.2: a container without child controllers that says it itself is the only one who does. If nobody does, UIKit does.
+  LifePage *h = Life(@"h"), *k = Life(@"k"), *kid = Life(@"kid");
+  [k addChildViewController:kid]; [k.view addSubview:kid.view];
+  [h viewWillAppear:NO]; [box.view addSubview:h.view]; [h viewDidAppear:NO]; SIMHostAdvance(0.1);
+  LIFE(@"h will -", @"h did -");
+  [h.view removeFromSuperview]; SIMHostAdvance(0.1);
+  LIFE(@"h leaves -", @"h left -");
+  [k viewWillAppear:NO]; [box.view addSubview:k.view]; [k viewDidAppear:NO]; SIMHostAdvance(0.1);
+  LIFE(@"k will -", @"kid will in", @"k did -", @"kid is in", @"kid did in");
+  [k.view removeFromSuperview]; SIMHostAdvance(0.1); [gLife removeAllObjects];
+  [box.view addSubview:h.view]; SIMHostAdvance(0.1);
+  LIFE(@"h will -", @"h is -", @"h did -");
+  [h.view removeFromSuperview]; SIMHostAdvance(0.1); [gLife removeAllObjects];
   // Trait changes.
   __block int told = 0;
   id r = [box registerForTraitChanges:@[ [UITraitUserInterfaceStyle class] ] withHandler:^(LifePage *me, UITraitCollection *old) { told++; CHECK(me == box && old.userInterfaceStyle != me.traitCollection.userInterfaceStyle); }];
@@ -8061,6 +8118,103 @@ static void TestTurning(NSString *dir) {
   w.hidden = YES;
 }
 
+// How much of a view is covered, from what is on the screen: white under a black symbol.
+static double Covered(UIView *v) {
+  NSString *path = @"/tmp/uikit-symbol-effects.png";
+  SIMHostWritePNG(path);
+  UIImage *i = [UIImage imageWithContentsOfFile:path];
+  CGRect r = [v convertRect:CGRectInset(v.bounds, -30, -30) toView:nil];
+  double sum = 0;
+  size_t w = CGImageGetWidth(i.CGImage), h = CGImageGetHeight(i.CGImage);
+  NSMutableData *d = [NSMutableData dataWithLength:w * h * 4];
+  CGColorSpaceRef rgb = CGColorSpaceCreateDeviceRGB();
+  CGContextRef c = CGBitmapContextCreate(d.mutableBytes, w, h, 8, w * 4, rgb, kCGImageAlphaPremultipliedLast);
+  CGContextDrawImage(c, CGRectMake(0, 0, w, h), i.CGImage);
+  const uint8_t *p = d.bytes;
+  for (int y = CGRectGetMinY(r) * 3; y < CGRectGetMaxY(r) * 3; y++) for (int x = CGRectGetMinX(r) * 3; x < CGRectGetMaxX(r) * 3; x++) sum += 1 - p[(y * w + x) * 4 + 1] / 255.0;
+  CGContextRelease(c);
+  return sum / 9;
+}
+static void TestSymbolEffects(void) {
+  UIViewController *host = [UIViewController new];
+  host.view.backgroundColor = UIColor.whiteColor;
+  gWindow.rootViewController = host;
+  UIImage *square = [UIImage systemImageNamed:@"square.fill" withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:52]];
+  if (!square) return;
+  UIImageView *v = [[UIImageView alloc] initWithImage:square];
+  v.tintColor = UIColor.blackColor;
+  v.center = CGPointMake(200, 400);
+  [host.view addSubview:v];
+  SIMHostAdvance(0.1);
+  double rest = Covered(v);
+  CHECK(rest > 500);
+  __block int done = 0, finished = 0;
+  void (^count)(UISymbolEffectCompletionContext *) = ^(UISymbolEffectCompletionContext *c) { done++; finished += c.finished; CHECK(c.sender == v); };
+  NSSymbolEffectOptions *plain = [NSSymbolEffectOptions options];
+  // A bounce grows, ends, and leaves the view as it was.
+  [v addSymbolEffect:[NSSymbolBounceEffect effect] options:plain animated:YES completion:count];
+  SIMHostAdvance(0.2);
+  CHECK(Covered(v) > rest * 1.4, "%g %g", Covered(v), rest);
+  CHECK(!done);
+  SIMHostAdvance(0.8);
+  NEAR(Covered(v), rest, rest * 0.01);
+  CHECK(done == 1 && finished == 1 && v.layer.contents);
+  // Without animation there is nothing to see of it.
+  __block int skipped = 0;
+  [v addSymbolEffect:[NSSymbolPulseEffect effect] options:plain animated:NO completion:^(UISymbolEffectCompletionContext *c) { skipped++; }];
+  SIMHostAdvance(1);
+  NEAR(Covered(v), rest, rest * 0.01);
+  CHECK(skipped == 1);
+  // Gone until it appears.
+  [v addSymbolEffect:[NSSymbolDisappearEffect effect] options:plain animated:YES completion:count];
+  SIMHostAdvance(0.5);
+  NEAR(Covered(v), 0, 1);
+  CHECK(done == 2);
+  [v addSymbolEffect:[NSSymbolAppearEffect effect]];
+  SIMHostAdvance(0.5);
+  NEAR(Covered(v), rest, rest * 0.01);
+  [v addSymbolEffect:[NSSymbolDrawOffEffect effect] options:plain animated:NO];
+  SIMHostAdvance(0.05);
+  NEAR(Covered(v), 0, 1);
+  [v removeAllSymbolEffectsWithOptions:plain animated:NO];
+  NEAR(Covered(v), rest, rest * 0.01);
+  // Scaled until it is removed.
+  [v addSymbolEffect:[NSSymbolScaleEffect scaleUpEffect]];
+  SIMHostAdvance(3);
+  NEAR(Covered(v), rest * 1.5625, rest * 0.01);
+  [v removeSymbolEffectOfType:[NSSymbolScaleEffect effect] options:plain animated:YES completion:count];
+  SIMHostAdvance(0.5);
+  NEAR(Covered(v), rest, rest * 0.01);
+  CHECK(done == 3);
+  // Goes on until it is removed, and then ends its round.
+  [v addSymbolEffect:[NSSymbolPulseEffect effect]];
+  SIMHostAdvance(5);
+  NEAR(Covered(v), rest * 0.3, rest * 0.02);
+  [v removeAllSymbolEffects];
+  SIMHostAdvance(0.5);
+  CHECK(Covered(v) < rest * 0.8);
+  SIMHostAdvance(1);
+  NEAR(Covered(v), rest, rest * 0.01);
+  // The new image is there at once for the app, and on the screen after the old one has shrunk.
+  UIImage *circle = [UIImage systemImageNamed:@"circle.fill" withConfiguration:square.configuration];
+  [v setSymbolImage:circle withContentTransition:[NSSymbolReplaceContentTransition transition] options:plain completion:count];
+  CHECK(v.image == circle);
+  SIMHostAdvance(0.2);
+  CHECK(Covered(v) < rest * 0.5);
+  SIMHostAdvance(0.6);
+  double round = Covered(v);
+  CHECK(done == 4 && round > rest * 0.7);
+  v.image = square; v.image = circle;
+  NEAR(Covered(v), round, round * 0.01);
+  // Pictures that aren't symbols stay as they are.
+  v.image = [UIImage imageNamed:@"Pattern"];
+  [v addSymbolEffect:[NSSymbolBounceEffect effect] options:plain animated:YES completion:count];
+  CHECK(done == 5 && finished == 4);
+  // Values are compared by what they ask for.
+  CHECK([[[NSSymbolBounceEffect effect] effectWithWholeSymbol] isEqual:[[NSSymbolBounceEffect effect] effectWithWholeSymbol]]);
+  CHECK(![[NSSymbolBounceEffect effect] isEqual:[NSSymbolBounceEffect bounceDownEffect]]);
+}
+
 int main(int argc, char **argv) {
   @autoreleasepool {
     NSString *dir = argc > 1 ? @(argv[1]) : @"/tmp/uikit-out";
@@ -8133,6 +8287,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
+      TestReplacedAnimations();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
@@ -8222,7 +8377,7 @@ int main(int argc, char **argv) {
     TestFlow();
     TestButtons();
     TestEffects();
-    TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
+    TestLayerContents(); TestSymbolEffects(); TestOwnSymbols(); TestNestedAnimationGroups(); TestOwnLayerProperties(); TestGraphicsValuesByName(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
     TestPinnedHeader(); TestNewSearch(dir); TestLoneSearchBars(dir); TestNewEditMenu(dir); TestNewToolbar(dir);
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
