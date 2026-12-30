@@ -1080,7 +1080,7 @@ public struct TabView<SelectionValue: Hashable, Content: View>: View {
     @Environment(\.hasLowBars) private var isLow
     @Environment(\.tabBarMinimizeBehavior) private var minimizeBehavior
     @Environment(\.tabSearchActivation) private var searchActivation
-    public init(selection: Binding<SelectionValue>, @ViewBuilder content: () -> Content) { (self.selection, self.content) = (selection, content()) }
+    public init(selection: Binding<SelectionValue>, @TabContentBuilder<SelectionValue> content: () -> Content) { (self.selection, self.content) = (selection, content()) }
     public var body: some View {
         if let pages { paged(pages) } else { tabs }
     }
