@@ -26,9 +26,9 @@ def difference(mine, theirs):
     counts = off.histogram()
     return sum(counts[17:]) / sum(counts) * 100
 
-def test(app, scheme, sideways=False):
-    folder, out = root / "test-apps" / app, sim / "test" / (app + "-landscape" * sideways)
-    flow = folder / ("flow-landscape.json" if sideways else "flow.json")
+def test(app, scheme, sideways=False, pad=""):
+    folder, out = root / "test-apps" / app, sim / "test" / (app + "-landscape" * sideways + pad)
+    flow = folder / ("flow-landscape.json" if sideways else "flow-ipad.json" if pad else "flow.json")
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
     build = [sim / "build/simbuild/release/simbuild", "build", folder, "--toolchain", sim / "toolchain.json", "-o", sim / "apps" / f"test-{app}"]
@@ -42,6 +42,7 @@ def test(app, scheme, sideways=False):
         return "does not build", re.sub(r"^.*?error: ", "", error)[:110]
     build[1] = "run"
     names = json.loads(flow.read_text()).get("devices") or ["ios18"]
+    if pad: names = [pad]
     device, ios, reference = DEVICES["ios18" if "ios18" in names else names[0]]
     play = [root / "viewer/bin/simview", "play", flow, "--out", out, "--device", device, "--ios", ios, *(["--dark"] if scheme == "dark" else []), *(["--landscape"] if sideways else []),
             "--", *build, "--data", "{home}/data", "--"]
@@ -60,16 +61,17 @@ parser = argparse.ArgumentParser(prog="./tapsim test")
 parser.add_argument("apps", nargs="*")
 parser.add_argument("--dark", action="store_true")
 parser.add_argument("--landscape", action="store_true", help="on its side, for the apps with a flow-landscape.json")
+parser.add_argument("--ipad", choices=["18", "27"], help="on an iPad with the look of that iOS, for the apps with a flow-ipad.json")
 parser.add_argument("--write", action="store_true")
 options = parser.parse_args()
-every = sorted(p.parent.name for p in (root / "test-apps").glob("*/flow-landscape.json" if options.landscape else "*/flow.json"))
-if options.landscape and options.write: sys.exit("STATUS.md is about devices held upright")
+every = sorted(p.parent.name for p in (root / "test-apps").glob("*/flow-landscape.json" if options.landscape else "*/flow-ipad.json" if options.ipad else "*/flow.json"))
+if (options.landscape or options.ipad) and options.write: sys.exit("STATUS.md is about iPhones held upright")
 apps = [pathlib.Path(a).name for a in options.apps] or every
 if unknown := set(apps) - set(every): sys.exit(f"Not a test app: {', '.join(sorted(unknown))}. Choose from {', '.join(every)}")
 
 results = {}
 with concurrent.futures.ThreadPoolExecutor(2) as pool:
-    jobs = {pool.submit(test, app, "dark" if options.dark else "light", options.landscape): app for app in apps}
+    jobs = {pool.submit(test, app, "dark" if options.dark else "light", options.landscape, f"ipad{options.ipad}" if options.ipad else ""): app for app in apps}
     for job in concurrent.futures.as_completed(jobs):
         results[jobs[job]] = job.result()
         print(f"{jobs[job]}: {results[jobs[job]][0]}. {results[jobs[job]][1]}", flush=True)

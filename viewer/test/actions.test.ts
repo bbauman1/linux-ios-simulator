@@ -77,6 +77,17 @@ test("simulated services reach the app", async () => {
   await go("wait_for", { identifier: "push-banner", gone: true });
 });
 
+test("a screen that is drawn again without a change is still there for a screenshot", async () => {
+  const shot = async () => (await perform(sim, "screenshot", {})).image!;
+  await go("tap", { label: "Settings" });
+  await go("tap", { label: "Back" });
+  for (let i = 0; i < 6; i++) await go("set_appearance", { style: "light" });
+  const first = await shot();
+  assert.ok(first.length > 5000, `${first.length} bytes, so nothing is on it`);
+  for (let i = 0; i < 6; i++) await go("set_appearance", { style: "light" });
+  assert.ok(first.equals(await shot()));
+});
+
 test("screenshots are valid PNGs of the settled screen, one pixel per point", async () => {
   const { image, settled } = await perform(sim, "screenshot", {});
   assert.equal(settled, true);

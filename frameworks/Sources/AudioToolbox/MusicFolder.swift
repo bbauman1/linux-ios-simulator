@@ -38,7 +38,7 @@ internal import SimSound
   private static func run(_ tool: String, _ arguments: [String]) -> Data? {
     let process = Process(), out = Pipe(); process.executableURL = URL(fileURLWithPath: "/usr/bin/env"); process.arguments = [tool] + arguments
     process.standardInput = FileHandle.nullDevice; process.standardError = FileHandle.nullDevice; process.standardOutput = out; guard (try? process.run()) != nil else { return nil }
-    let data = out.fileHandleForReading.readDataToEndOfFile(); process.waitUntilExit(); return process.terminationStatus == 0 ? data : nil
+    let data = out.fileHandleForReading.readDataToEndOfFile(); process.finish(); return process.terminationStatus == 0 ? data : nil
   }
   /// The same number for the same text every time (FNV-1a). Apps keep these.
   private static func number(_ text: String) -> UInt64 { text.utf8.reduce(0xcbf2_9ce4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 } & UInt64(Int64.max) }
@@ -85,4 +85,13 @@ internal import SimSound
     simsound_player_play(player, seconds, rate, 0)
   }
   public func pause() { end.run += 1; simsound_player_pause(player) }
+}
+
+extension Process {
+  // Waits for the end without running this thread's run loop. Foundation's waitUntilExit() runs it,
+  // so on the main thread a page could be laid out again in the middle of its own layout.
+  func finish() {
+    var pause: UInt32 = 100
+    while isRunning { usleep(pause); pause = min(pause * 2, 4000) }
+  }
 }
