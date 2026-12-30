@@ -90,7 +90,7 @@ public struct PKInk: Equatable, @unchecked Sendable {
 }
 public struct PKInkingTool: PKTool, Equatable, @unchecked Sendable {
   public enum InkType: String, Codable, CaseIterable, Sendable {
-    case pen = "com.apple.ink.pen", pencil = "com.apple.ink.pencil", marker = "com.apple.ink.marker", monoline = "com.apple.ink.monoline", fountainPen = "com.apple.ink.fountainpen", watercolor = "com.apple.ink.watercolor", crayon = "com.apple.ink.crayon", reed = "com.apple.ink.reed"
+    case pen = "com.apple.ink.pen", pencil = "com.apple.ink.pencil", marker = "com.apple.ink.marker", monoline = "com.apple.ink.monoline", fountainPen = "com.apple.ink.fountainpen", watercolor = "com.apple.ink.watercolor", crayon = "com.apple.ink.crayon", reed = "com.apple.ink.reedcalligraphy"
     public var defaultWidth: CGFloat { switch self { case .pen: 3; case .pencil: 2.4; case .marker: 15; case .monoline: 2; case .fountainPen: 4; case .watercolor: 20; case .crayon: 12; case .reed: 6 } }
     public var validWidthRange: ClosedRange<CGFloat> { switch self { case .pen: 0.9...25.7; case .pencil: 2.4...16; case .marker: 5...80; case .monoline: 0.5...4; case .fountainPen: 1.5...15; case .watercolor: 10...80; case .crayon: 10...50; case .reed: 2...30 } }
     public var requiredContentVersion: PKContentVersion { switch self { case .pen, .pencil, .marker: .version1; case .reed: .version4; default: .version2 } }

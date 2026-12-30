@@ -233,4 +233,4 @@ extension MarketplaceExtension {
 }
 public protocol MarketplaceExtensionConfiguration {
 }
-public let MarketplaceKitURIScheme: String = "MarketplaceKitURIScheme"
+public let MarketplaceKitURIScheme: String = "marketplace-kit"

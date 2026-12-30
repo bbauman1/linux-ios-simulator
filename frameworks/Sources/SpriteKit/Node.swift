@@ -23,6 +23,8 @@ open class SKNode: UIResponder, NSCopying, _SKFileLoading {
   }
   open private(set) weak var parent: SKNode?
   open private(set) var children: [SKNode] = []
+  /// The entity of GameplayKit that this node belongs to. GameplayKit adds `entity`.
+  public weak var _entity: AnyObject?
   /// Set when the app or an action moves the node, so that physics takes the new place.
   var moved = true
   var running: [(key: String?, runner: ActionRunner)] = []

@@ -19,12 +19,13 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
   return _editItem;
 }
 - (void)simToggleEditing { [self setEditing:!self.editing animated:YES]; }
+BOOL SIMAppearsQuietly;  // while a page only moves from a card into a sheet or back
 - (void)simBeginAppear:(BOOL)a {
   BOOL told = _appearance == Appearing || _appearance == Shown;
   if (told && !_byHand) return;
   if (!told) {
-    _appearance = Appearing; _animated = a; _tellAppearing = YES; _byHand = NO;
-    [self viewWillAppear:a];
+    _appearance = Appearing; _animated = a; _tellAppearing = !SIMAppearsQuietly; _byHand = NO;
+    if (!SIMAppearsQuietly) [self viewWillAppear:a];
   }
   for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simBeginAppear:a];
   SIMAfterLayout(^{ [self simIsAppearing]; });  // when nothing in it needs a new layout
@@ -51,7 +52,7 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)simClearMoves { _beingPresented = _beingDismissed = _movingToParentViewController = _movingFromParentViewController = NO; }
 - (void)simEndAppear {
   if (_appearance == Appearing || (_appearance == Shown && _byHand)) {
-    if (_appearance == Appearing) { [self simIsAppearing]; _appearance = Shown; [self viewDidAppear:_animated]; [self simTakeInput]; }
+    if (_appearance == Appearing) { [self simIsAppearing]; _appearance = Shown; if (!SIMAppearsQuietly) { [self viewDidAppear:_animated]; [self simTakeInput]; } }
     _byHand = NO;
     for (UIViewController *c in [self simForwarded]) if ([c.viewIfLoaded isDescendantOfView:_view]) [c simEndAppear];
   }
@@ -60,12 +61,14 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 - (void)simBeginDisappear:(BOOL)a {
   if (_appearance == Disappearing || _appearance == Gone) return;
   _appearance = Disappearing; _animated = a;
-  [self viewWillDisappear:a];
-  if (self.isFirstResponder) [self resignFirstResponder];
-  SIMDropBarOf(self);
+  if (!SIMAppearsQuietly) {  // a page that only changes its place keeps the keyboard
+    [self viewWillDisappear:a];
+    if (self.isFirstResponder) [self resignFirstResponder];
+    SIMDropBarOf(self);
+  }
   for (UIViewController *c in [self simForwarded]) [c simBeginDisappear:a];
 }
-- (void)simEndDisappear { if (_appearance == Disappearing) { _appearance = Gone; [self viewDidDisappear:_animated]; for (UIViewController *c in [self simForwarded]) [c simEndDisappear]; } [self simClearMoves]; }
+- (void)simEndDisappear { if (_appearance == Disappearing) { _appearance = Gone; if (!SIMAppearsQuietly) [self viewDidDisappear:_animated]; for (UIViewController *c in [self simForwarded]) [c simEndDisappear]; } [self simClearMoves]; }
 - (BOOL)shouldAutomaticallyForwardAppearanceMethods { return YES; }
 - (void)beginAppearanceTransition:(BOOL)in animated:(BOOL)a { if (in) [self simBeginAppear:a]; else [self simBeginDisappear:a]; }
 - (void)endAppearanceTransition { if (_appearance == Appearing) [self simEndAppear]; else [self simEndDisappear]; }
@@ -118,11 +121,15 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
     if ([p respondsToSelector:a] && (![UIViewController instancesRespondToSelector:a] || class_getMethodImplementation(object_getClass(p), a) != plain) && [p canPerformAction:a withSender:sender]) return p;
   return nil;
 }
-- (NSDirectionalEdgeInsets)systemMinimumLayoutMargins { return NSDirectionalEdgeInsetsMake(0, 16, 0, 16); }
+- (NSDirectionalEdgeInsets)systemMinimumLayoutMargins { CGFloat side = SIMIsPad() && self.traitCollection.horizontalSizeClass != UIUserInterfaceSizeClassCompact ? 20 : 16; return NSDirectionalEdgeInsetsMake(0, side, 0, side); }
 - (BOOL)viewRespectsSystemMinimumLayoutMargins { return !_ownMargins; }
 - (void)setViewRespectsSystemMinimumLayoutMargins:(BOOL)r { _ownMargins = !r; if (r && _view) _view.layoutMargins = _view.layoutMargins; }
 - (void)viewLayoutMarginsDidChange {}
-- (void)showDetailViewController:(UIViewController *)vc sender:(id)sender { [self showViewController:vc sender:sender]; }
+- (void)showDetailViewController:(UIViewController *)vc sender:(id)sender {
+  UISplitViewController *s = self.splitViewController;
+  if (s && !s.collapsed) { [s showDetailViewController:vc sender:sender]; return; }
+  [self showViewController:vc sender:sender];
+}
 - (UIView *)view { [self loadViewIfNeeded]; return _view; }
 - (void)setView:(UIView *)v {
   _view.simViewController = nil;
@@ -133,7 +140,7 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
 }
 - (UIView *)viewIfLoaded { return _view; }
 - (BOOL)isViewLoaded { return _view != nil; }
-- (void)loadView { if (!SIMNibLoadView(self, _nibName, _nibBundle)) self.view = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds]; }
+- (void)loadView { if (!SIMNibLoadView(self, _nibName, _nibBundle)) self.view = [[UIView alloc] initWithFrame:SIMWindowBounds()]; }
 - (void)loadViewIfNeeded {
   if (_view) return;
   [self loadView];
@@ -171,6 +178,7 @@ SIM_FOCUS(self.viewIfLoaded ? @[ self.viewIfLoaded ] : @[])
   return SIMAnyOverrides ? [t simWith:SIMOverridesOf(self, NO).simValues] : t;
 }
 - (void)traitCollectionDidChange:(UITraitCollection *)old {}
+- (void)simWidthClassChanged {}
 - (void)simUpdateTraits { [_view simUpdateTraits]; }
 - (void)setOverrideUserInterfaceStyle:(UIUserInterfaceStyle)s { _overrideUserInterfaceStyle = s; [_view simUpdateTraits]; }
 - (NSArray *)childViewControllers { return [_children copy]; }

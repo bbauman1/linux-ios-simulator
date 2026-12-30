@@ -17,10 +17,15 @@ int SIMSystemVersion(void) {
 }
 UIEdgeInsets SIMScreenSafeArea(void) { return gDevice.safeArea; }
 CGFloat SIMStatusBarHeight(void) { return gDevice.safeArea.top >= 59 ? 54 : gDevice.safeArea.top; }
-BOOL SIMIsPad(void) { return MIN(gDevice.width, gDevice.height) >= 700; }
-UIInterfaceOrientation SIMOrientation(void) { return gDevice.width > gDevice.height ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait; }
+static CGSize Screen(SIMDevice d) { return d.screen.width > 0 ? d.screen : CGSizeMake(d.width, d.height); }
+static BOOL Sideways(SIMDevice d) { CGSize s = Screen(d); return s.width > s.height; }
+CGRect SIMWindowBounds(void) { return CGRectMake(0, 0, gDevice.width, gDevice.height); }
+BOOL SIMOnPad(void) { CGSize s = Screen(gDevice); return MIN(s.width, s.height) >= 700; }
+// By Apple's table of sizes in the Human Interface Guidelines, windows of up to 639 points are compact and those from 678 on regular.
+BOOL SIMIsPad(void) { return SIMOnPad() && gDevice.width >= 660; }
+UIInterfaceOrientation SIMOrientation(void) { return Sideways(gDevice) ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait; }
 UIUserInterfaceSizeClass SIMSizeClass(BOOL vertical) {
-  if (SIMIsPad()) return UIUserInterfaceSizeClassRegular;
+  if (SIMOnPad()) return vertical || SIMIsPad() ? UIUserInterfaceSizeClassRegular : UIUserInterfaceSizeClassCompact;
   if (vertical) return gDevice.width > gDevice.height ? UIUserInterfaceSizeClassCompact : UIUserInterfaceSizeClassRegular;
   return gDevice.width > 900 ? UIUserInterfaceSizeClassRegular : UIUserInterfaceSizeClassCompact;  // the largest iPhones on their side
 }
@@ -37,7 +42,7 @@ static void (^gLaunched)(void);
   dispatch_once(&once, ^{ s = [UIScreen new]; });
   return s;
 }
-- (CGRect)bounds { return CGRectMake(0, 0, gDevice.width, gDevice.height); }
+- (CGRect)bounds { return (CGRect){CGPointZero, Screen(gDevice)}; }
 - (CGFloat)scale { return gDevice.scale; }
 @end
 
@@ -63,7 +68,7 @@ NSNotificationName const UIWindowDidBecomeKeyNotification = @"UIWindowDidBecomeK
 NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignKeyNotification";
 @implementation UIWindow { UITransitionView *_container; NSUndoManager *_undo; }
 - (NSUndoManager *)undoManager { if (!_undo) _undo = [NSUndoManager new]; return _undo; }
-- (instancetype)init { return [self initWithFrame:UIScreen.mainScreen.bounds]; }
+- (instancetype)init { return [self initWithFrame:SIMWindowBounds()]; }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _screen = UIScreen.mainScreen;
@@ -73,7 +78,7 @@ NSNotificationName const UIWindowDidResignKeyNotification = @"UIWindowDidResignK
   return self;
 }
 - (instancetype)initWithWindowScene:(UIWindowScene *)s {
-  if ((self = [self initWithFrame:UIScreen.mainScreen.bounds])) self.windowScene = s;
+  if ((self = [self initWithFrame:SIMWindowBounds()])) self.windowScene = s;
   return self;
 }
 - (void)simSetWindow:(UIWindow *)w { if (w) [super simSetWindow:w]; }
@@ -352,7 +357,7 @@ NOTE(UserDidTakeScreenshotNotification) NOTE(BackgroundRefreshStatusDidChangeNot
     _simScreenLayer = [CALayer layer];
     _simScreenLayer.simFollowsViews = YES;
     _simScreenLayer.anchorPoint = CGPointZero;
-    _simScreenLayer.bounds = UIScreen.mainScreen.bounds;
+    _simScreenLayer.bounds = SIMWindowBounds();
     _simScreenLayer.simIsScreenRoot = YES;
   }
   return self;
@@ -512,7 +517,7 @@ static NSError *OneScene(void) { return [NSError errorWithDomain:@"UISceneErrorD
 }
 // A window with the storyboard's first screen, given to the delegate before it hears of the launch.
 - (UIWindow *)simOpen:(UIStoryboard *)board scene:(UIWindowScene *)scene for:(id)delegate {
-  UIWindow *w = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  UIWindow *w = scene ? [[UIWindow alloc] initWithWindowScene:scene] : [[UIWindow alloc] initWithFrame:SIMWindowBounds()];
   w.rootViewController = [board instantiateInitialViewController];
   if ([delegate respondsToSelector:@selector(setWindow:)]) [delegate setWindow:w];
   return w;
@@ -553,14 +558,14 @@ void SIMHostSetDevice(SIMDevice d) { NSCAssert(!gApp, @"Set the device before la
 
 void (*SIMAskToTurn)(BOOL landscape);
 static BOOL gHeldSideways, gHeldKnown;
-BOOL SIMHeldSideways(void) { return gHeldKnown ? gHeldSideways : gDevice.width > gDevice.height; }
+BOOL SIMHeldSideways(void) { return gHeldKnown ? gHeldSideways : Sideways(gDevice); }
 
 static void Layout(void) { for (UIWindow *w in gApp.simWindows) { [w setNeedsLayout]; [w layoutIfNeeded]; } }
 
 static UIInterfaceOrientationMask FromInfo(void) {
   NSDictionary *info = NSBundle.mainBundle.infoDictionary;
   NSString *key = @"UISupportedInterfaceOrientations";
-  NSArray *all = info[[key stringByAppendingString:SIMIsPad() ? @"~ipad" : @"~iphone"]] ?: info[key];
+  NSArray *all = info[[key stringByAppendingString:SIMOnPad() ? @"~ipad" : @"~iphone"]] ?: info[key];
   UIInterfaceOrientationMask m = 0;
   if ([all isKindOfClass:[NSArray class]]) for (NSString *o in all)
     m |= [o hasSuffix:@"LandscapeLeft"] ? UIInterfaceOrientationMaskLandscapeLeft : [o hasSuffix:@"LandscapeRight"] ? UIInterfaceOrientationMaskLandscapeRight
@@ -589,18 +594,19 @@ static void CollectResting(UIView *v, NSMutableArray<UIScrollView *> *found) {
   for (UIView *sub in v.subviews) CollectResting(sub, found);
 }
 static void Turn(SIMDevice d) {
-  if (d.width == gDevice.width && d.height == gDevice.height) return;
-  UIInterfaceOrientation before = SIMOrientation(), after = d.width > d.height ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait;
+  if (d.width == gDevice.width && d.height == gDevice.height && CGSizeEqualToSize(Screen(d), Screen(gDevice))) return;
+  UIInterfaceOrientation before = SIMOrientation(), after = Sideways(d) ? UIInterfaceOrientationLandscapeRight : UIInterfaceOrientationPortrait;
+  BOOL turns = before != after;  // or the app only gets more or less of the screen
   NSNotificationCenter *center = NSNotificationCenter.defaultCenter;
   CGSize size = CGSizeMake(d.width, d.height);
-  CGRect whole = UIScreen.mainScreen.bounds;
+  CGRect whole = SIMWindowBounds(), screen = UIScreen.mainScreen.bounds;
   UITraitCollection *traits = gApp.keyWindow.traitCollection;
-  [center postNotificationName:UIApplicationWillChangeStatusBarOrientationNotification object:gApp userInfo:@{UIApplicationStatusBarOrientationUserInfoKey : @(after)}];
+  if (turns) [center postNotificationName:UIApplicationWillChangeStatusBarOrientationNotification object:gApp userInfo:@{UIApplicationStatusBarOrientationUserInfoKey : @(after)}];
   NSMutableArray<UIViewController *> *screens = [NSMutableArray new];
   for (UIWindow *w in gApp.simWindows) for (UIViewController *vc = w.rootViewController; vc; vc = vc.presentedViewController) [screens addObject:vc];
   SIMTransitionCoordinator *k = [SIMTransitionCoordinator beginIn:gApp.keyWindow from:nil to:nil animated:NO duration:0];
   for (UIViewController *vc in screens) {
-    [vc willRotateToInterfaceOrientation:after duration:0];
+    if (turns) [vc willRotateToInterfaceOrientation:after duration:0];
     if (vc.presentingViewController) [vc.presentationController viewWillTransitionToSize:size withTransitionCoordinator:k];
     [vc viewWillTransitionToSize:size withTransitionCoordinator:k];
   }
@@ -614,19 +620,21 @@ static void Turn(SIMDevice d) {
   if (gSurface) { sr_release(gSurface); gSurface = NULL; }
   pthread_mutex_unlock(&gSurfaceLock);
   [UIView performWithoutAnimation:^{
-    gApp.simScreenLayer.bounds = UIScreen.mainScreen.bounds;
-    for (UIWindow *w in gApp.simWindows) if (CGRectEqualToRect(w.frame, whole)) w.frame = UIScreen.mainScreen.bounds;
+    for (UIWindow *w in gApp.simWindows) SIMUnshrink(w.rootViewController);
+    gApp.simScreenLayer.bounds = SIMWindowBounds();
+    for (UIWindow *w in gApp.simWindows) if (CGRectEqualToRect(w.frame, whole) || CGRectEqualToRect(w.frame, screen)) w.frame = SIMWindowBounds();
     SIMSceneTraitsChanged();
     for (UIWindow *w in gApp.simWindows) { [w simUpdateTraits]; [w simSafeAreaChanged]; }
-    for (UIViewController *vc in screens) [vc willAnimateRotationToInterfaceOrientation:after duration:0];
+    if (SIMOnPad()) for (UIWindow *w in gApp.simWindows) SIMAdaptPresentations(w.rootViewController);
+    for (UIViewController *vc in screens) if (turns) [vc willAnimateRotationToInterfaceOrientation:after duration:0];
     [k run];
     Layout();
     for (UIScrollView *s in resting) if (s.simTopSlack > 0) s.contentOffset = CGPointMake(s.contentOffset.x, -s.adjustedContentInset.top - s.simTopSlack);
     Layout();
   }];
   [k end];
-  for (UIViewController *vc in screens) [vc didRotateFromInterfaceOrientation:before];
-  [center postNotificationName:UIApplicationDidChangeStatusBarOrientationNotification object:gApp userInfo:@{UIApplicationStatusBarOrientationUserInfoKey : @(before)}];
+  for (UIViewController *vc in screens) if (turns) [vc didRotateFromInterfaceOrientation:before];
+  if (turns) [center postNotificationName:UIApplicationDidChangeStatusBarOrientationNotification object:gApp userInfo:@{UIApplicationStatusBarOrientationUserInfoKey : @(before)}];
   for (UIScene *s in gApp.connectedScenes) if ([s isKindOfClass:[UIWindowScene class]] && [s.delegate respondsToSelector:@selector(windowScene:didUpdateCoordinateSpace:interfaceOrientation:traitCollection:)])
     [(id<UIWindowSceneDelegate>)s.delegate windowScene:(UIWindowScene *)s didUpdateCoordinateSpace:[[UIView alloc] initWithFrame:whole] interfaceOrientation:before traitCollection:traits];
   UIWindowSceneGeometry *old = [UIWindowSceneGeometry new];
@@ -636,8 +644,8 @@ static void Turn(SIMDevice d) {
 }
 static BOOL Allows(UIInterfaceOrientationMask m, BOOL sideways) { return (m & (sideways ? UIInterfaceOrientationMaskLandscape : UIInterfaceOrientationMaskPortrait)) != 0; }
 NSString *SIMHostTurn(SIMDevice d, BOOL byApp) {
-  BOOL sideways = d.width > d.height;
-  if (!gHeldKnown) { gHeldSideways = gDevice.width > gDevice.height; gHeldKnown = YES; }
+  BOOL sideways = Sideways(d);
+  if (!gHeldKnown) { gHeldSideways = Sideways(gDevice); gHeldKnown = YES; }
   if (byApp) { Turn(d); return nil; }
   BOOL changed = SIMHeldSideways() != sideways;
   gHeldSideways = sideways;
@@ -658,7 +666,7 @@ BOOL SIMAskToTurnTo(UIInterfaceOrientationMask m) {
 void SIMTurnIfNeeded(void) {
   if (!SIMAskToTurn || !gApp) return;
   UIInterfaceOrientationMask m = Allowed();
-  BOOL now = gDevice.width > gDevice.height, held = SIMHeldSideways(), wanted = Allows(m, held) ? held : Allows(m, now) ? now : !now;
+  BOOL now = Sideways(gDevice), held = SIMHeldSideways(), wanted = Allows(m, held) ? held : Allows(m, now) ? now : !now;
   if (wanted != now) SIMAskToTurn(wanted);
 }
 

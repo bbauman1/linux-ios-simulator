@@ -2,7 +2,7 @@ import Foundation
 @_exported import UIKit
 
 // Signing in. There is no account here, so every request ends as if the person had closed the sheet.
-// SIM_APPLE_ID=<user identifier> lets Sign in with Apple succeed instead, with a made-up name and address.
+// SIM_PASSKEYS=1 makes and uses passkeys (Passkeys.swift). SIM_APPLE_ID=<user identifier> lets Sign in with Apple succeed instead, with a made-up name and address.
 
 public typealias ASPresentationAnchor = UIWindow
 let simulatedUser = ProcessInfo.processInfo.environment["SIM_APPLE_ID"].flatMap { $0.isEmpty ? nil : $0 }
@@ -66,7 +66,7 @@ public final class ASAuthorizationAppleIDProvider: NSObject, ASAuthorizationProv
   public func getCredentialState(forUserID userID: String, completion: @escaping @Sendable (CredentialState, (any Error)?) -> Void) { DispatchQueue.global().async { completion(userID == simulatedUser ? .authorized : .notFound, nil) } }
 }
 
-// MARK: Passwords and passkeys, of which there are none
+// MARK: Passwords, of which there are none
 
 public final class ASPasswordCredential: NSObject, ASAuthorizationCredential, @unchecked Sendable { public let user: String, password: String; public init(user: String, password: String) { self.user = user; self.password = password } }
 public final class ASAuthorizationPasswordRequest: ASAuthorizationRequest, @unchecked Sendable {}
@@ -76,26 +76,6 @@ public struct ASAuthorizationPublicKeyCredentialUserVerificationPreference: RawR
   public static let preferred = Self(rawValue: "preferred"), required = Self(rawValue: "required"), discouraged = Self(rawValue: "discouraged") }
 public struct ASAuthorizationPublicKeyCredentialAttestationKind: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
   public static let none = Self(rawValue: "none"), direct = Self(rawValue: "direct"), indirect = Self(rawValue: "indirect"), enterprise = Self(rawValue: "enterprise") }
-public protocol ASAuthorizationPublicKeyCredentialRegistration: ASAuthorizationCredential { var rawAttestationObject: Data? { get }; var rawClientDataJSON: Data { get }; var credentialID: Data { get } }
-public protocol ASAuthorizationPublicKeyCredentialAssertion: ASAuthorizationCredential { var rawAuthenticatorData: Data! { get }; var userID: Data! { get }; var signature: Data! { get }; var rawClientDataJSON: Data { get }; var credentialID: Data { get } }
-/// Nothing makes these two; they are for apps that ask what they got.
-public final class ASAuthorizationPlatformPublicKeyCredentialRegistration: NSObject, ASAuthorizationPublicKeyCredentialRegistration, @unchecked Sendable { public let rawAttestationObject: Data?, rawClientDataJSON: Data, credentialID: Data; private override init() { rawAttestationObject = nil; rawClientDataJSON = Data(); credentialID = Data() } }
-public final class ASAuthorizationPlatformPublicKeyCredentialAssertion: NSObject, ASAuthorizationPublicKeyCredentialAssertion, @unchecked Sendable { public let rawAuthenticatorData: Data!, userID: Data!, signature: Data!, rawClientDataJSON: Data, credentialID: Data; private override init() { rawAuthenticatorData = nil; userID = nil; signature = nil; rawClientDataJSON = Data(); credentialID = Data() } }
-public final class ASAuthorizationPlatformPublicKeyCredentialDescriptor: NSObject, @unchecked Sendable { public var credentialID: Data; public init(credentialID: Data) { self.credentialID = credentialID } }
-public final class ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest: ASAuthorizationRequest, @unchecked Sendable {
-  public var challenge: Data, name: String, userID: Data, displayName: String?, relyingPartyIdentifier: String, userVerificationPreference = ASAuthorizationPublicKeyCredentialUserVerificationPreference.preferred, attestationPreference = ASAuthorizationPublicKeyCredentialAttestationKind.none, excludedCredentials: [ASAuthorizationPlatformPublicKeyCredentialDescriptor]?
-  init(_ provider: ASAuthorizationPlatformPublicKeyCredentialProvider, _ challenge: Data, _ name: String, _ userID: Data) { self.challenge = challenge; self.name = name; self.userID = userID; relyingPartyIdentifier = provider.relyingPartyIdentifier; super.init(provider: provider) }
-}
-public final class ASAuthorizationPlatformPublicKeyCredentialAssertionRequest: ASAuthorizationRequest, @unchecked Sendable {
-  public var challenge: Data, relyingPartyIdentifier: String, allowedCredentials: [ASAuthorizationPlatformPublicKeyCredentialDescriptor] = [], userVerificationPreference = ASAuthorizationPublicKeyCredentialUserVerificationPreference.preferred
-  init(_ provider: ASAuthorizationPlatformPublicKeyCredentialProvider, _ challenge: Data) { self.challenge = challenge; relyingPartyIdentifier = provider.relyingPartyIdentifier; super.init(provider: provider) }
-}
-public final class ASAuthorizationPlatformPublicKeyCredentialProvider: NSObject, ASAuthorizationProvider, @unchecked Sendable {
-  public let relyingPartyIdentifier: String
-  public init(relyingPartyIdentifier: String) { self.relyingPartyIdentifier = relyingPartyIdentifier }
-  public func createCredentialRegistrationRequest(challenge: Data, name: String, userID: Data) -> ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest { .init(self, challenge, name, userID) }
-  public func createCredentialAssertionRequest(challenge: Data) -> ASAuthorizationPlatformPublicKeyCredentialAssertionRequest { .init(self, challenge) }
-}
 
 // MARK: The controller
 
@@ -135,7 +115,18 @@ extension ASAuthorizationControllerDelegate {
     }
   }
   public static func answer(_ requests: [ASAuthorizationRequest]) -> Result<ASAuthorization, any Error> {
-    guard let simulatedUser, let request = requests.lazy.compactMap({ $0 as? ASAuthorizationAppleIDRequest }).first else { return .failure(ASAuthorizationError(.canceled)) }
-    return .success(ASAuthorization(request.provider, ASAuthorizationAppleIDCredential(request, simulatedUser)))
+    var problem = ASAuthorizationError(.canceled) as any Error
+    for request in requests {
+      do {
+        switch request {
+        case let request as ASAuthorizationAppleIDRequest: if let simulatedUser { return .success(ASAuthorization(request.provider, ASAuthorizationAppleIDCredential(request, simulatedUser))) }
+        case let request as ASAuthorizationPlatformPublicKeyCredentialRegistrationRequest where PasskeyStore.isOn: return .success(ASAuthorization(request.provider, try PasskeyStore.shared.register(request)))
+        case let request as ASAuthorizationPlatformPublicKeyCredentialAssertionRequest where PasskeyStore.isOn: return .success(ASAuthorization(request.provider, try PasskeyStore.shared.sign(request)))
+        case let request as ASAuthorizationAccountCreationPlatformPublicKeyCredentialRequest where PasskeyStore.isOn: return .success(ASAuthorization(request.provider, try PasskeyStore.shared.createAccount(request)))
+        default: break
+        }
+      } catch { problem = error }
+    }
+    return .failure(problem)
   }
 }

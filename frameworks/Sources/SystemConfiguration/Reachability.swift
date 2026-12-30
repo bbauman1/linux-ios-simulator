@@ -74,7 +74,8 @@ public final class SCNetworkReachability: @unchecked Sendable {
 
 public func SCNetworkReachabilityCreateWithName(_ allocator: CFAllocator?, _ nodename: UnsafePointer<CChar>) -> SCNetworkReachability? {
     let name = String(cString: nodename)
-    return name.isEmpty ? nil : SCNetworkReachability(isLoopback: name == "localhost" || name.hasPrefix("127.") || name == "::1")
+    if name.isEmpty { fail(1002); return nil }
+    return SCNetworkReachability(isLoopback: name == "localhost" || name.hasPrefix("127.") || name == "::1")
 }
 public func SCNetworkReachabilityCreateWithAddress(_ allocator: CFAllocator?, _ address: UnsafePointer<sockaddr>) -> SCNetworkReachability? {
     let raw = UnsafeRawPointer(address)
@@ -83,7 +84,7 @@ public func SCNetworkReachabilityCreateWithAddress(_ allocator: CFAllocator?, _ 
     case AF_INET6:
         let bytes = UnsafeRawBufferPointer(start: raw + 8, count: 16)
         return SCNetworkReachability(isLoopback: bytes.dropLast().allSatisfy { $0 == 0 } && bytes[15] == 1)
-    default: return nil
+    default: fail(1002); return nil
     }
 }
 

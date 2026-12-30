@@ -487,7 +487,13 @@ void SIMVeil(UICollectionReusableView *v, BOOL pinned) {
 }
 #pragma mark Prefetching
 - (void)setPrefetchDataSource:(id<UICollectionViewDataSourcePrefetching>)p { _prefetchDataSource = p; [_ahead removeAllObjects]; [self setNeedsLayout]; }
-- (void)didMoveToWindow { [super didMoveToWindow]; if (_prefetchDataSource) [self setNeedsLayout]; }
+// In a column over the page a list has no background of its own.
+- (void)simColumnChanged {
+  UIColor *own = self.collectionViewLayout.simBackground ?: UIColor.systemBackgroundColor;
+  if (SIMInFloatingColumn(self)) { if ([self.backgroundColor isEqual:own]) { self.backgroundColor = nil; objc_setAssociatedObject(self, @selector(simColumnChanged), @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC); } }
+  else if (objc_getAssociatedObject(self, @selector(simColumnChanged))) { objc_setAssociatedObject(self, @selector(simColumnChanged), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); if (!self.backgroundColor) self.backgroundColor = own; }
+}
+- (void)didMoveToWindow { [super didMoveToWindow]; [self simColumnChanged]; if (_prefetchDataSource) [self setNeedsLayout]; }
 // Tells about the items in the next screenful, on the side the view is moving to.
 - (void)simPrefetch {
   id<UICollectionViewDataSourcePrefetching> d = _prefetchDataSource;
@@ -931,7 +937,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 - (instancetype)initWithCollectionViewLayout:(UICollectionViewLayout *)l { if ((self = [super initWithNibName:nil bundle:nil])) { _layout = l; _clearsSelectionOnViewWillAppear = _installsStandardGestureForInteractiveMovement = YES; } return self; }
 - (void)loadView {
   if (SIMNibLoadView(self, self.nibName, self.nibBundle)) return;
-  self.collectionView = [[UICollectionView alloc] initWithFrame:UIScreen.mainScreen.bounds collectionViewLayout:_layout ?: [UICollectionViewFlowLayout new]];
+  self.collectionView = [[UICollectionView alloc] initWithFrame:SIMWindowBounds() collectionViewLayout:_layout ?: [UICollectionViewFlowLayout new]];
 }
 - (UICollectionViewLayout *)collectionViewLayout { return self.isViewLoaded ? _collectionView.collectionViewLayout : _layout; }
 - (UICollectionView *)collectionView { [self loadViewIfNeeded]; return _collectionView; }
@@ -944,7 +950,7 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 // Its view holds the collection view.
 - (void)setCollectionView:(UICollectionView *)c {
   _collectionView = c;
-  if (!self.isViewLoaded) self.view = [[UIView alloc] initWithFrame:UIScreen.mainScreen.bounds];
+  if (!self.isViewLoaded) self.view = [[UIView alloc] initWithFrame:SIMWindowBounds()];
   UIView *v = self.view;
   c.frame = v.bounds;
   c.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;

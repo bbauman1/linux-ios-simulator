@@ -49,6 +49,7 @@ final class PageView: UIView {
 @preconcurrency @MainActor open class PDFView: UIView, UIScrollViewDelegate {
   private let scroll = UIScrollView(), content = UIView()
   private var frames: [CGRect] = [], shown: [Int: PageView] = [:], laidOut: CGSize?, lastPage = -1, observer: (any NSObjectProtocol)?, single = 0
+  var finder: NSObject?  // see Find.swift
 
   open weak var delegate: (any PDFViewDelegate)?
   open var document: PDFDocument? {
@@ -246,18 +247,25 @@ final class PageView: UIView {
     move(CGPoint(x: box.minX < seen.minX || box.maxX > seen.maxX ? box.midX - scroll.bounds.width / 2 : scroll.contentOffset.x, y: box.midY - scroll.bounds.height / 2))
   }
   open func go(to selection: PDFSelection) { if let page = selection.pages.first { go(to: selection.bounds(for: page), on: page) } }
-  private var step: Int { displayMode == .twoUp || displayMode == .twoUpContinuous ? 2 : 1 }
-  private func turn(_ by: Int) { if let i = pageIndex, let count = document?.pageCount, let page = document?.page(at: min(max(i + by, 0), count - 1)) { go(to: page) } }
-  open var canGoToNextPage: Bool { pageIndex.map { $0 + step < document!.pageCount || $0 + 1 < document!.pageCount && step == 1 } ?? false }
-  open var canGoToPreviousPage: Bool { pageIndex.map { $0 > 0 } ?? false }
+  /// Pages side by side count as one step. In a book the first page is alone.
+  private func neighbor(_ forward: Bool) -> Int? {
+    guard let i = pageIndex, let count = document?.pageCount else { return nil }
+    guard displayMode == .twoUp || displayMode == .twoUpContinuous else { let to = forward ? i + 1 : i - 1; return to >= 0 && to < count ? to : nil }
+    let alone = displaysAsBook ? 1 : 0, start = i < alone ? 0 : (i - alone) / 2 * 2 + alone
+    if forward { let to = start < alone ? alone : start + 2; return to < count ? to : nil }
+    return start == 0 ? nil : max(0, start - 2)
+  }
+  private func turn(to i: Int?) { if let i, let page = document?.page(at: i) { go(to: page) } }
+  open var canGoToNextPage: Bool { neighbor(true) != nil }
+  open var canGoToPreviousPage: Bool { neighbor(false) != nil }
   open var canGoToFirstPage: Bool { canGoToPreviousPage }
   open var canGoToLastPage: Bool { canGoToNextPage }
   open var canGoBack: Bool { false }
   open var canGoForward: Bool { false }
-  @objc open func goToNextPage(_ sender: Any?) { turn(step) }
-  @objc open func goToPreviousPage(_ sender: Any?) { turn(-step) }
-  @objc open func goToFirstPage(_ sender: Any?) { turn(-(document?.pageCount ?? 0)) }
-  @objc open func goToLastPage(_ sender: Any?) { turn(document?.pageCount ?? 0) }
+  @objc open func goToNextPage(_ sender: Any?) { turn(to: neighbor(true)) }
+  @objc open func goToPreviousPage(_ sender: Any?) { turn(to: neighbor(false)) }
+  @objc open func goToFirstPage(_ sender: Any?) { turn(to: 0) }
+  @objc open func goToLastPage(_ sender: Any?) { turn(to: document.map { $0.pageCount - 1 }) }
 
   // MARK: Points of the page and of this view
   /// From the page's upright picture, y up, to the page
