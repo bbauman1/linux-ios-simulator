@@ -97,6 +97,22 @@ public enum ToolSteps {
         try replaceProcess(with: command)
     }
 
+    /// Swift gives a class its long name at run time (_TtC3App4Page) unless the code names it for Objective-C, and clang refers to it by the
+    /// short one from the header when it compiles for GNUstep. This makes an object that has the short names too.
+    public static func nameClasses(in header: String, clang: String, output: String) throws {
+        let text = String(decoding: try read(header), as: UTF8.self), assembly = output.deletingPathExtension + ".s"
+        var lines = ["  .section __objc_class_refs,\"aw\",@progbits", "  .p2align 3"], long: String?
+        for line in text.split(separator: "\n") {
+            if line.hasPrefix("SWIFT_CLASS(\"") { long = String(line.dropFirst(13).prefix { $0 != "\"" }) }
+            guard let name = long, line.hasPrefix("@interface ") else { continue }
+            let short = line.dropFirst(11).prefix { $0.isLetter || $0.isNumber || $0 == "_" }
+            lines += ["  .weak \"._OBJC_REF_CLASS_\(short)\"", "\"._OBJC_REF_CLASS_\(short)\":", "  .quad \"OBJC_CLASS_$_\(name)\""]
+            long = nil
+        }
+        try Files.writeIfChanged((lines + ["  .section .note.GNU-stack,\"\",@progbits", ""]).joined(separator: "\n"), to: assembly)
+        try replaceProcess(with: [clang, "-c", assembly, "-o", output])
+    }
+
     private static func replaceProcess(with command: [String]) throws -> Never {
         var words: [UnsafeMutablePointer<CChar>?] = command.map { strdup($0) }
         words.append(nil)

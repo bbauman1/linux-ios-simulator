@@ -832,6 +832,11 @@ public final class Planner {
         add("Compile Swift module \(target.moduleName)" + (host ? " (for the build)" : ""),
             wholeModule ? compile : tool("compile-swift", ["--output-map", outputMap, "--"] + compile),
             inputs: sources + [argumentFile, list, outputMap] + everyInput, outputs: (separately ? [] : moduleOutputs) + objects)
+        if let header {
+            let names = folder.appending(path: "class-names.o")
+            add("Name \(target.moduleName)'s classes for Objective-C", tool("name-classes", [header, toolchain.clang, names]), inputs: [header], outputs: [names])
+            return (objects + [names], needsModule ? module : nil, header)
+        }
         return (objects, needsModule ? module : nil, header)
     }
 
