@@ -88,7 +88,7 @@ struct SrPicture : SrObject {
 struct SrFont : SrObject {
     int face = -1;  // index in the font registry
     sk_sp<SkTypeface> typeface;
-    std::string family;
+    std::string family, asked;  // `asked`: the name an app used for a font that has a stand-in
     double size = 0, weight = 400;
     bool italic = false;
     double draw_scale = 1;  // glyph size relative to `size`
