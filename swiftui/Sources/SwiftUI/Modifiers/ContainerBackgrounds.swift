@@ -49,7 +49,10 @@ private struct ContainerBackgroundReader<Content: View>: View {
     let content: Content, placements: Set<ContainerBackgroundPlacement>
     @State private var found: [ContainerBackgroundPlacement: LatestBackground] = [:]
     var body: some View {
-        content.observePreference(ContainerBackgroundKey.self) { found = $0 }.background {
+        content.observePreference(ContainerBackgroundKey.self) { new in
+            // The content updates with this view, and would report the same ones again without end.
+            if new.mapValues(ObjectIdentifier.init) != found.mapValues(ObjectIdentifier.init) { found = new }
+        }.background {
             ForEach(found.keys.filter { placements.contains($0) }.sorted { $0.name < $1.name }, id: \.self) { placement in
                 if let background = found[placement] { LatestBackgroundView(latest: background).clipped().ignoresSafeArea() }
             }

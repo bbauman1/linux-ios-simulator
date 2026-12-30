@@ -30,14 +30,14 @@ public final class OSLog: NSObject, Sendable {
         public static let dynamicStackTracing = Category(name: "DynamicStackTracing")
     }
 
-    let label: String
+    let label: String, subsystem: String, category: String
     let isOn: Bool
 
-    init(label: String, isOn: Bool) {
-        self.label = label
+    init(label: String, isOn: Bool, subsystem: String = "", category: String = "") {
+        (self.label, self.subsystem, self.category) = (label, subsystem, category)
         self.isOn = isOn
     }
-    public convenience init(subsystem: String, category: String) { self.init(label: "[\(subsystem):\(category)] ", isOn: true) }
+    public convenience init(subsystem: String, category: String) { self.init(label: "[\(subsystem):\(category)] ", isOn: true, subsystem: subsystem, category: category) }
     public convenience init(subsystem: String, category: Category) { self.init(subsystem: subsystem, category: category.name) }
 
     public static let `default` = OSLog(label: "", isOn: true)
@@ -58,13 +58,33 @@ public final class OSLog: NSObject, Sendable {
 
     /// One write per entry, so that entries from different threads do not mix.
     func write(_ type: OSLogType, _ message: @autoclosure () -> String) {
+        // What isn't shown can still be read by the app itself
+        guard isOn else { return }
+        let message = message()
+        _LogMemory.shared.add(_LogMemory.Entry(date: Date(), type: type, subsystem: subsystem, category: category, message: message))
         guard isEnabled(type: type) else { return }
         var now = timespec(), local = tm()
         clock_gettime(CLOCK_REALTIME, &now)
         localtime_r(&now.tv_sec, &local)
         let time = String(format: "%02d:%02d:%02d.%03d", local.tm_hour, local.tm_min, local.tm_sec, now.tv_nsec / 1_000_000)
-        FileHandle.standardError.write(Data("\(time) \(type.name) \(label)\(message())\n".utf8))
+        FileHandle.standardError.write(Data("\(time) \(type.name) \(label)\(message)\n".utf8))
     }
+}
+
+/// The last entries of this process, for OSLogStore.
+public final class _LogMemory: @unchecked Sendable {
+    public struct Entry: Sendable { public let date: Date, type: OSLogType, subsystem: String, category: String, message: String }
+    public static let shared = _LogMemory()
+    private let lock = NSLock()
+    private var kept: [Entry] = []
+    private static let most = 5000
+    func add(_ entry: Entry) {
+        lock.lock(); defer { lock.unlock() }
+        kept.append(entry)
+        // Half at a time, so that not every entry moves all the others
+        if kept.count > 2 * Self.most { kept.removeFirst(Self.most) }
+    }
+    public var entries: [Entry] { lock.lock(); defer { lock.unlock() }; return kept }
 }
 
 public struct Logger: Sendable {

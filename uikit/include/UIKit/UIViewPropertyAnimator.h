@@ -53,6 +53,7 @@ typedef NS_ENUM(NSInteger, UITimingCurveType) { UITimingCurveTypeBuiltin, UITimi
 @property(nullable, nonatomic, readonly, copy) id<UITimingCurveProvider> timingParameters;
 @property(nonatomic, readonly) NSTimeInterval duration, delay;
 @property(nonatomic, getter=isUserInteractionEnabled) BOOL userInteractionEnabled;
+@property(nonatomic, getter=isManualHitTestingEnabled) BOOL manualHitTestingEnabled;
 @property(nonatomic, getter=isInterruptible) BOOL interruptible;
 @property(nonatomic) BOOL scrubsLinearly, pausesOnCompletion;
 - (void)addAnimations:(void (^)(void))animation;

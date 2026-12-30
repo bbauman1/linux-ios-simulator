@@ -65,9 +65,42 @@ extension Ace {
 #if canImport(AppKit) && !targetEnvironment(macCatalyst)
 extension Ace { override func touchesEnded(with event: NSEvent) {} }
 #endif
+// A method in an extension that a subclass replaces, with a parameter that has no name
+class Bar: UIView {}
+extension Bar { @objc func send(_: Int, with _: String) -> String { "bar" } }
+class Loud: Bar { override func send(_ n: Int, with text: String) -> String { "\(text) \(n)" } }
+// Extensions that watch what the class above has
+class Drawn: CAShapeLayer { var seen: [String] = [] }
+extension Drawn {
+    override var lineWidth: CGFloat { didSet { seen.append("\(oldValue) to \(lineWidth)") } }
+    override var lineDashPhase: CGFloat {
+        willSet(new) { seen.append("will \(new)") }
+        didSet { seen.append("did") }
+    }
+}
+final class Batch: UIViewController {
+    var rows = 1
+    let table = UITableView()
+    func add() { table.performBatchUpdates({ rows += 1; table.reloadData() }, completion: nil) }
+}
 // Formatters that read text their own way
 class Cents: NumberFormatter {
     override func getObjectValue(_ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String, range rangep: UnsafeMutablePointer<NSRange>?) throws { obj?.pointee = NSNumber(value: (Double(string) ?? 0) / 100) }
+}
+class Comma: NumberFormatter {
+    override func getObjectValue(_ obj: AutoreleasingUnsafeMutablePointer<AnyObject?>?, for string: String, errorDescription error: AutoreleasingUnsafeMutablePointer<NSString?>?) -> Bool {
+        if string == "half" { obj?.pointee = NSNumber(value: 0.5); return true }
+        return super.getObjectValue(obj, for: string, errorDescription: error)
+    }
+}
+final class Heading: UITableViewHeaderFooterView {}
+final class ProgressLayer: CALayer { var progress = 0.5 }
+struct Dish { var price = 1, isHot = false }
+func cheapAndHot(_ cheap: Predicate<Dish>, _ hot: Predicate<Dish>) -> Predicate<Dish> {
+    #Predicate<Dish> { dish in
+        cheap.evaluate(dish)
+            && (hot.evaluate(dish) || dish.price == 0) // free ones may be cold
+    }
 }
 class Yes: Formatter {
     override func string(for obj: Any?) -> String? { obj as? Bool == true ? "yes" : "no" }
@@ -130,8 +163,26 @@ final class Firm: NSObject, UIAdaptivePresentationControllerDelegate { func pres
         check((make() as NSError).code, 3)
         check(ProcessInfo().processName.isEmpty, false)
         if let started = w.delegate?.started { started(w) } else { check(1, 2) }
+        check([Bar().send(1, with: "a"), (Loud() as Bar).send(2, with: "b")], ["bar", "b 2"])
+        let drawn = Drawn(); drawn.lineWidth = 3; drawn.lineDashPhase = 2; check(drawn.seen, ["1.0 to 3.0", "will 2.0", "did"])
+        check(UIWindow().bounds.size, UIScreen.main.bounds.size)
+        check([class_getInstanceMethod(Bar.self, #selector(Bar.send(_:with:))) != nil, class_getInstanceMethod(Bar.self, NSSelectorFromString("other")) != nil], [true, false])
+        let moved = CALayer(); moved.setValue(CGPoint(x: 1, y: 0), forKeyPath: "anchorPoint"); moved.setValue(NSValue(cgPoint: CGPoint(x: 5, y: 6)), forKey: "position")
+        check([moved.anchorPoint, moved.position], [CGPoint(x: 1, y: 0), CGPoint(x: 5, y: 6)])
+        let grow = CABasicAnimation(keyPath: "bounds"); grow.fromValue = CGRect(x: 0, y: 0, width: 3, height: 4); grow.toValue = NSValue(cgRect: .zero)
+        check([(grow.fromValue as? CGRect)!, (grow.toValue as? NSValue)!.cgRectValue], [CGRect(x: 0, y: 0, width: 3, height: 4), .zero])
+        let batch = Batch(); batch.add(); check(batch.rows, 2)
+        for url in Bundle.main.urls(forResourcesWithExtension: "none", subdirectory: "no") ?? [] { check(url.isFileURL, true) }
         check(Card().isEqual(Ace()), true); check(Ace().isEqual(Card()), false)
         check((Cents() as Formatter as? any FoundationAdditions._TextReading)?._read("250") as? Double ?? 0, 2.5)
+        let table = UITableView(frame: CGRect(x: 0, y: 0, width: 300, height: 300))
+        table.register(Heading.self, forHeaderFooterViewReuseIdentifier: "h")
+        check(table.dequeueReusableHeaderFooterView(withIdentifier: "h") is Heading, true)
+        check(class_getInstanceMethod(UIView.self, #selector(UIView.layoutSubviews)) != nil, true); check(class_getInstanceMethod(UIView.self, Selector("noSuchThing")) == nil, true)
+        check(ProgressLayer().presentation()?.progress ?? 0, 0.5)
+        check(Comma()._read("half") as? Double ?? 0, 0.5); check(Comma()._read("12") as? Int ?? 0, 12); check(Comma()._read("x") == nil, true)
+        let good = cheapAndHot(#Predicate { $0.price < 5 }, #Predicate { $0.isHot })
+        check([Dish(price: 1, isHot: true), Dish(price: 9, isHot: true), Dish(price: 1), Dish(price: 0)].map { (try? good.evaluate($0)) == true }, [true, false, false, true])
         check((Yes() as Formatter as? any FoundationAdditions._TextReading)?._read("yes") as? Bool ?? false, true); check(Yes()._read("") == nil, true)
         let card = Card(); check(Slice(accessibilityContainer: card).chart === card, true)
         let still = CALayer(); still.actions = ["position": NSNull()]; check(still.actions?["position"] is NSNull, true)

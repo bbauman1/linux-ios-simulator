@@ -70,8 +70,14 @@ private struct PreferenceDecoration<Content: View, K: PreferenceKey, V: View>: V
     let content: Content, alignment: Alignment, isBehind: Bool, make: (K.Value) -> V
     // Only the decoration follows the value. Drawing the content again could change the preference again, and never end.
     @State private var value = PreferenceValue(K.defaultValue)
-    var body: some View {
-        DecorationView(content: content.observePreference(K.self) { [value] in value.now = $0 }, decoration: PreferenceReader(value: value, make: make), alignment: alignment, isBehind: isBehind)
+    @State private var layouts = TextLayouts()
+    @State private var revision = 0
+    @ViewBuilder var body: some View {
+        if K.self == Text.LayoutKey.self {
+            let _ = revision
+            let _ = layouts.onChange = { revision += 1 }
+            DecorationView(content: content.transformEnvironment(\.textLayouts) { [layouts] in $0.append(layouts) }, decoration: make(layouts.value as! K.Value), alignment: alignment, isBehind: isBehind, layouts: layouts)
+        } else { DecorationView(content: content.observePreference(K.self) { [value] in value.now = $0 }, decoration: PreferenceReader(value: value, make: make), alignment: alignment, isBehind: isBehind) }
     }
 }
 private final class PreferenceValue<Value>: ObservableObject { @Published var now: Value; init(_ value: Value) { now = value } }
