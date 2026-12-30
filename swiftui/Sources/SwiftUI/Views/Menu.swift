@@ -469,13 +469,36 @@ private final class MenuHighlightItem: UnaryItem {
         return [light] + super.render(in: rect, p, context)
     }
 }
+/// A row is one title, a smaller text below it and one icon, also when the button's label only lists them.
+private struct MenuRowLabel<Label: View>: View {
+    let label: Label
+    private static func isText(_ part: ChildView) -> Bool {
+        var item = part.item
+        while let next = (item as? UnaryItem)?.base { item = next }
+        return item is TextItem
+    }
+    var body: some View {
+        ChildrenReader(label) { parts in
+            let texts = parts.filter(Self.isText), icon = parts.first { !Self.isText($0) }
+            if parts.count < 2 || texts.isEmpty { ForEach(parts) { $0 } } else if let icon {
+                SwiftUI.Label { title(texts) } icon: { icon }
+            } else { title(texts) }
+        }
+    }
+    private func title(_ texts: [ChildView]) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            texts[0]
+            if texts.count > 1 { texts[1].font(.footnote).foregroundStyle(Color.secondary) }
+        }
+    }
+}
 private struct MenuRowStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.usesGlass) private var usesGlass
     @Environment(\.menuIndent) private var indent
     @ViewBuilder func makeBody(configuration: Configuration) -> some View { if usesGlass { glass(configuration) } else { opaque(configuration) } }
     private func glass(_ configuration: Configuration) -> some View {
-        configuration.label.font(.body).lineLimit(2)
+        MenuRowLabel(label: configuration.label).font(.body).lineLimit(2)
             .foregroundStyle(!isEnabled ? Color.adaptive(0x000000, 0xFFFFFF, 0.31, 0.23) : configuration.role == .destructive ? .red : Color.primary.opacity(0.96))
             .padding(EdgeInsets(top: 65 / 6, leading: 0, bottom: 65 / 6, trailing: 24))
             .frame(maxWidth: .infinity, minHeight: FloatingMetrics.glassRow, alignment: .leading)
@@ -483,7 +506,7 @@ private struct MenuRowStyle: ButtonStyle {
             .modifyItems { [isPressed = configuration.isPressed] in MenuHighlightItem($0, id: $1, env: $2, indent: isPressed ? indent : nil) }
     }
     private func opaque(_ configuration: Configuration) -> some View {
-        configuration.label.font(.body).lineLimit(2)
+        MenuRowLabel(label: configuration.label).font(.body).lineLimit(2)
             .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red : .primary)
             .padding(EdgeInsets(top: 11, leading: 16, bottom: 11, trailing: 16))
             .frame(maxWidth: .infinity, minHeight: FloatingMetrics.rowHeight, alignment: .leading)

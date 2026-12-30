@@ -16,6 +16,11 @@ import Foundation
     public var safeAreaInsets: EdgeInsets { didSet { if safeAreaInsets != oldValue { needsLayout = true; requestUpdate() } } }
     /// Values the platform provides, such as the color scheme.
     public private(set) var environment: EnvironmentValues
+    /// Set while a new environment goes down to views that are the same as before. The app's closures, such as the rows of a `ForEach`,
+    /// don't run again then: a model made in one would start over.
+    var passesSameViews = false
+    /// Set during the whole of such an update, also below views of ours that were made again.
+    private(set) var changesOnlyEnvironment = false
     /// Whether the app wants to see the status bar, and how. Up to date after `render()`.
     public private(set) var statusBar = StatusBarWish()
     /// The animation of the changes since the previous `render()`, if any.
@@ -141,7 +146,9 @@ import Foundation
         change(&environment)
         environment.editing = editing  // also when the environment comes from another host
         guard environment.id != old else { return }
+        changesOnlyEnvironment = true
         root.updateEnvironment(environment)
+        changesOnlyEnvironment = false
         needsLayout = true
         requestUpdate()
     }
@@ -522,5 +529,10 @@ private final class RootNode: Node {
         child = reconcile(child, view, env)
         invalidateLayout()
     }
-    func updateEnvironment(_ env: EnvironmentValues) { if let content { show(content, env) } }
+    func updateEnvironment(_ env: EnvironmentValues) {
+        guard let content else { return }
+        host.passesSameViews = true
+        defer { host.passesSameViews = false }
+        show(content, env)
+    }
 }

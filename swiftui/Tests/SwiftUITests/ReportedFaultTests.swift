@@ -195,4 +195,52 @@ import Testing
         let host = phone(List { VStack(spacing: 0) { Toggle("First", isOn: .constant(true)); Toggle("Second", isOn: .constant(true)) } })
         #expect(host.control(label: "Second")!.frame[1] >= host.control(label: "First")!.frame[1] + 31)
     }
+    /// Cards in a scroll view put a shape behind their content, and equal buttons use fixedSize.
+    @Test func whatFillsAStackFillsItWithoutAnOffer() {
+        func fill(_ name: String) -> some View { Color.red.accessibilityElement().accessibilityLabel(name) }
+        let host = phone(ScrollView {
+            VStack {
+                ZStack { fill("card"); Color.blue.frame(width: 60, height: 40) }
+                ZStack { fill("tall"); Color.blue.frame(width: 60, height: 90) }
+                HStack { fill("side").frame(width: 5); Color.blue.frame(width: 60, height: 40) }
+                VStack { fill("line").frame(height: 5); Color.blue.frame(width: 70, height: 40) }.fixedSize()
+                ZStack { fill("whole"); Color.blue.frame(width: 60, height: 40) }.fixedSize()
+            }
+        })
+        let sizes = ["card", "tall", "side", "line", "whole"].map { Array(host.frame(label: $0)![2...]) }
+        #expect(sizes == [[402, 40], [402, 90], [5, 40], [70, 5], [60, 40]])
+    }
+    @Test func aMenuRowTakesATitleAnIconAndATextBelow() {
+        let host = phone(Text("Hold").contextMenu {
+            Button {} label: { Text("Keep"); Image(systemName: "bookmark") }
+            Button {} label: { Text("Send"); Text("To a friend") }
+            Button("Last") {}
+        }, ios: 18)
+        let hold = host.frame(label: "Hold")!
+        _ = host.longPress(at: CGPoint(x: hold[0] + 5, y: hold[1] + 5))
+        #expect(host.labels == ["Keep", "Send, To a friend", "Last"])
+        let keep = host.frame(label: "Keep")!, send = host.frame(label: "Send, To a friend")!
+        #expect(send[1] - keep[1] < 50 && send[3] > keep[3])
+    }
+    /// A model that a row's closure makes for the page behind it would otherwise start over whenever a sheet opens.
+    @Test func aNewEnvironmentDoesNotMakeTheRowsAgain() {
+        final class Count { var rows = 0 }
+        struct Row: View { @Environment(\.colorScheme) var scheme; let name: String; var body: some View { Text(name + (scheme == .dark ? " dark" : " light")) } }
+        for isList in [true, false] {
+            let count = Count()
+            struct Page: View {
+                let count: Count, isList: Bool
+                @State var more = false
+                var rows: some View { ForEach(more ? 0..<3 : 0..<2) { i in let _ = count.rows += 1; Row(name: "Row \(i)") } }
+                var body: some View { VStack { Button("More") { more = true }; if isList { List { rows } } else { rows } } }
+            }
+            let host = phone(Page(count: count, isList: isList))
+            _ = host.labels
+            let before = count.rows
+            host.updateEnvironment { $0.colorScheme = .dark }
+            #expect(host.labels.contains("Row 0 dark") && host.labels.contains("Row 1 dark") && count.rows == before)
+            host.tap(host.control(label: "More"))
+            #expect(host.labels.contains("Row 2 dark") && count.rows > before)
+        }
+    }
 }
