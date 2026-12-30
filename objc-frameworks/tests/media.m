@@ -185,6 +185,7 @@ int main(void) {
     CFStringTokenizerRef tokens = CFStringTokenizerCreate(NULL, CFSTR("say Привет"), CFRangeMake(0, 10), kCFStringTokenizerUnitWord, NULL);
     CHECK(CFStringTokenizerGoToTokenAtIndex(tokens, 6) != kCFStringTokenizerTokenNone && CFStringTokenizerGetCurrentTokenRange(tokens).location == 4 && [CFBridgingRelease(CFStringTokenizerCopyCurrentTokenAttribute(tokens, kCFStringTokenizerAttributeLatinTranscription)) isEqual:@"Privet"]);
     CFRelease(tokens);
+    CHECK(CFBundleGetMainBundle() && !CFBundleGetBundleWithIdentifier(CFSTR("com.example.none")) && !strcmp(CFStringGetCStringPtr(CFSTR("héllo"), kCFStringEncodingUTF8), "héllo") && !CFStringGetCStringPtr(CFSTR("héllo"), kCFStringEncodingASCII));
     // A ring buffer: the same memory twice in a row
     vm_address_t ring = 0, second;
     vm_size_t page = round_page(1);

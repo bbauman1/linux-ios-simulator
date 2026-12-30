@@ -248,6 +248,17 @@ CF_EXPORT CFLocaleRef CFLocaleCopyCurrent(void) CF_RETURNS_RETAINED;
 CF_EXPORT CFLocaleRef CFLocaleCreate(CFAllocatorRef a, CFStringRef identifier) CF_RETURNS_RETAINED;
 CF_EXPORT CFStringRef CFLocaleGetIdentifier(CFLocaleRef locale);
 
+typedef struct SIM_CF(NSBundle) __CFBundle *CFBundleRef;
+CF_EXPORT CFBundleRef CFBundleGetMainBundle(void);
+CF_EXPORT CFBundleRef CFBundleGetBundleWithIdentifier(CFStringRef identifier);
+CF_EXPORT CFStringRef CFBundleGetIdentifier(CFBundleRef bundle);
+CF_EXPORT CFTypeRef CFBundleGetValueForInfoDictionaryKey(CFBundleRef bundle, CFStringRef key);
+CF_EXPORT CFDictionaryRef CFBundleGetInfoDictionary(CFBundleRef bundle);
+CF_EXPORT CFURLRef CFBundleCopyResourceURL(CFBundleRef bundle, CFStringRef name, CFStringRef type, CFStringRef folder) CF_RETURNS_RETAINED;
+CF_EXPORT const CFStringRef kCFBundleVersionKey, kCFBundleNameKey, kCFBundleIdentifierKey, kCFBundleExecutableKey;
+/// NULL unless the encoding is UTF-8 or ASCII. The text lasts until the autorelease pool ends.
+CF_EXPORT const char *CFStringGetCStringPtr(CFStringRef s, CFStringEncoding encoding);
+
 // Splitting text into words, sentences, paragraphs and lines
 typedef struct SIM_CF(id) __CFStringTokenizer *CFStringTokenizerRef;
 enum {
