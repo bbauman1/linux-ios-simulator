@@ -89,6 +89,15 @@ import Testing
         #expect(ToolSteps.importUIKit("import StoreKitTest") == nil)
     }
 
+    @Test func findsFoldersInTheWrongCase() throws {
+        let folder = NSTemporaryDirectory() + "case-\(UUID().uuidString)"
+        defer { try? FileManager.default.removeItem(atPath: folder) }
+        try FileManager.default.createDirectory(atPath: folder + "/Bucketlist", withIntermediateDirectories: true)
+        try Files.writeIfChanged("", to: folder + "/Bucketlist/App.swift")
+        #expect(Files.onDisk(folder + "/BucketList/app.swift") == folder + "/Bucketlist/App.swift")
+        #expect(Files.onDisk(folder + "/Other/App.swift") == folder + "/Other/App.swift")
+    }
+
     @Test func readsManifestsForNewerTools() {
         let manifest = "// Copyright\n\n// swift-tools-version: 6.4\nimport PackageDescription"
         #expect(PackageLoader.toolsVersion(manifest) == .init(major: 6, minor: 4))

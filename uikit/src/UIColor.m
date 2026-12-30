@@ -11,6 +11,16 @@ static void P3ToSRGB(double *p) {
   p[2] = Encode(MAX(0, MIN(1, -0.0196376 * r - 0.0786361 * g + 1.0982735 * b)));
 }
 
+UIColor *SIMAccentColor(void) {
+  static UIColor *color;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{
+    NSString *name = SIMAssets(nil)[@"accentColor"];
+    color = [name isKindOfClass:NSString.class] ? [UIColor colorNamed:name] : nil;
+  });
+  return color ?: UIColor.systemBlueColor;
+}
+
 @implementation UIColor {
   CGColorRef _c;
   UIColor * (^_provider)(UITraitCollection *);
@@ -152,7 +162,7 @@ COLOR(yellowColor, 255, 255, 0, 1)       COLOR(magentaColor, 255, 0, 255, 1)
 COLOR(orangeColor, 255, 127.5, 0, 1)     COLOR(purpleColor, 127.5, 0, 127.5, 1)
 COLOR(brownColor, 153, 102, 51, 1)
 #undef COLOR
-+ (UIColor *)tintColor { return self.systemBlueColor; }
++ (UIColor *)tintColor { return SIMAccentColor(); }
 
 // iOS 18 light and dark, then iOS 26 and later light and dark, from Apple's published colour tables.
 typedef struct { double v[4][4]; } Variants;

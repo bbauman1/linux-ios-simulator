@@ -43,6 +43,8 @@ public struct Color: Hashable, Sendable {
     public init(_ name: String, bundle: Bundle? = nil) { provider = .named(name) }
     /// Finds a color of the app's asset catalog, by name and whether the appearance is dark. The host sets this.
     @_spi(Host) nonisolated(unsafe) public static var lookUp: (String, Bool) -> Resolved? = { _, _ in nil }
+    /// What to look up for the accent color of the app's asset catalog, whatever the app calls it.
+    @_spi(Host) public static let accentName = "<accent>"
     public init(_ resolved: Resolved) { provider = .fixed(resolved) }
 
     static func adaptive(_ light: UInt32, _ dark: UInt32, _ lightAlpha: Float = 1, _ darkAlpha: Float = 1) -> Color {
@@ -110,7 +112,7 @@ public struct Color: Hashable, Sendable {
         case .surface(let light, let dark, let elevated): return env.colorScheme == .dark ? (env.isInSheet ? elevated : dark) : light
         case .accent:
             if let tint = env.tint, case .color(let color) = tint.paint(in: env.withoutTint) { return color }
-            return Color.blue.resolve(in: env)
+            return Color.lookUp(Color.accentName, env.colorScheme == .dark) ?? Color.blue.resolve(in: env)
         case .hierarchical(let level): return [Color.primary, .secondary, .tertiary, .quaternary][min(level, 3)].resolve(in: env)
         case .opacity(let base, let opacity):
             var color = base.resolve(in: env)
@@ -314,6 +316,7 @@ public struct RadialGradient: PaintableStyle, View, PrimitiveView {
     let gradient: Gradient, center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat
     nonisolated public init(gradient: Gradient, center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) { (self.gradient, self.center, self.startRadius, self.endRadius) = (gradient, center, startRadius, endRadius) }
     nonisolated public init(colors: [Color], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) { self.init(gradient: Gradient(colors: colors), center: center, startRadius: startRadius, endRadius: endRadius) }
+    nonisolated public init(stops: [Gradient.Stop], center: UnitPoint, startRadius: CGFloat, endRadius: CGFloat) { self.init(gradient: Gradient(stops: stops), center: center, startRadius: startRadius, endRadius: endRadius) }
     nonisolated func paint(in env: EnvironmentValues) -> Paint { .radial(gradient.resolve(env), center: center, startRadius: startRadius, endRadius: endRadius) }
     func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! RadialGradient } }
 }
@@ -322,6 +325,10 @@ public struct AngularGradient: PaintableStyle, View, PrimitiveView {
     let gradient: Gradient, center: UnitPoint, startAngle: Angle, endAngle: Angle
     nonisolated public init(gradient: Gradient, center: UnitPoint, startAngle: Angle = .zero, endAngle: Angle = .zero) { (self.gradient, self.center, self.startAngle, self.endAngle) = (gradient, center, startAngle, endAngle) }
     nonisolated public init(colors: [Color], center: UnitPoint, angle: Angle = .zero) { self.init(gradient: Gradient(colors: colors), center: center, startAngle: angle, endAngle: Angle(degrees: angle.degrees + 360)) }
+    nonisolated public init(gradient: Gradient, center: UnitPoint, angle: Angle = .zero) { self.init(gradient: gradient, center: center, startAngle: angle, endAngle: Angle(degrees: angle.degrees + 360)) }
+    nonisolated public init(stops: [Gradient.Stop], center: UnitPoint, angle: Angle = .zero) { self.init(gradient: Gradient(stops: stops), center: center, angle: angle) }
+    nonisolated public init(stops: [Gradient.Stop], center: UnitPoint, startAngle: Angle, endAngle: Angle) { self.init(gradient: Gradient(stops: stops), center: center, startAngle: startAngle, endAngle: endAngle) }
+    nonisolated public init(colors: [Color], center: UnitPoint, startAngle: Angle, endAngle: Angle) { self.init(gradient: Gradient(colors: colors), center: center, startAngle: startAngle, endAngle: endAngle) }
     nonisolated func paint(in env: EnvironmentValues) -> Paint { .angular(gradient.resolve(env), center: center, start: startAngle.radians, end: endAngle.radians) }
     func makeNode(_ context: NodeContext) -> Node { makeFillNode(context) { $1 as! AngularGradient } }
 }
