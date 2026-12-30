@@ -792,23 +792,61 @@ static void stretch_of_line(Mover *mover, const Line *line, double from, double 
     move_polygon(mover, &out, false, 0);
 }
 
-// The part of a branched shape on one side of a cut across the way from its start to its end.
-static void sweep(Mover *mover, const Polygon *p, const Line *line, double drawn, bool from_end) {
+static double cross(Point a, Point d, Point p) { return fabs((p.x - a.x) * -d.y + (p.y - a.y) * d.x); }
+
+// Draws an arrow that runs from `a` to `b` with its head at the end of what is there. False if it isn't one.
+static bool move_arrow(Mover *mover, const Polygon *p, Point a, Point b, double half, double drawn, bool from_end) {
     static _Thread_local Polygon out;
-    Point a = line->side[0][0], b = line->side[0][HALF], d = {b.x - a.x, b.y - a.y};
-    if (from_end) d = (Point){-d.x, -d.y};
-    double low = INFINITY, high = -INFINITY;
+    const double length = hypot(b.x - a.x, b.y - a.y);
+    const Point d = {(b.x - a.x) / length, (b.y - a.y) / length};
+    double low = INFINITY, high = -INFINITY, head = INFINITY, barb = -INFINITY;
     for (int i = 0; i < p->count; i++) {
         double at = p->at[i].x * d.x + p->at[i].y * d.y;
         low = fmin(low, at); high = fmax(high, at);
+        if (cross(a, d, p->at[i]) > 2 * half) { head = fmin(head, at); barb = fmax(barb, at); }
     }
+    // It gets narrower from its barbs to its tip. The arm of a plus is as narrow as the shaft at once.
+    const double near_tip = barb + (high - barb) * 0.4;
+    double wide = 0;
+    for (int i = 0; i < p->count; i++) {
+        Point s = p->at[i], e = p->at[(i + 1) % p->count];
+        double x = s.x * d.x + s.y * d.y - near_tip, y = e.x * d.x + e.y * d.y - near_tip;
+        if ((x <= 0) != (y <= 0)) wide = fmax(wide, cross(a, d, (Point){s.x + x / (x - y) * (e.x - s.x), s.y + x / (x - y) * (e.y - s.y)}));
+    }
+    if (wide < 1.5 * half || head < low + 2 * half) return false;
+    const double shift = (1 - drawn) * (head - low);
+    out.count = 0;
+    for (int i = 0; i < p->count; i++) {
+        bool tail = p->at[i].x * d.x + p->at[i].y * d.y < low + 2 * half && cross(a, d, p->at[i]) < 2 * half;
+        double by = tail != from_end ? 0 : from_end ? shift : -shift;
+        add(&out, p->at[i].x + by * d.x, p->at[i].y + by * d.y);
+    }
+    move_polygon(mover, &out, false, 0);
+    return true;
+}
+// A branched shape on its way. Arrows keep their head; others show up to a cut across the way.
+static void sweep(Mover *mover, const Polygon *p, const Line *line, double drawn, bool from_end) {
+    static _Thread_local Polygon out;
+    Point a = {(line->side[0][1].x + line->side[1][1].x) / 2, (line->side[0][1].y + line->side[1][1].y) / 2};
+    Point b = {(line->side[0][HALF - 1].x + line->side[1][HALF - 1].x) / 2, (line->side[0][HALF - 1].y + line->side[1][HALF - 1].y) / 2};
+    // The shaft is as wide as the narrower end.
+    double wide[2];
+    for (int k = 0; k < 2; k++) {
+        const Point u = line->side[0][k ? HALF - HALF / 8 : HALF / 8], v = line->side[1][k ? HALF - HALF / 8 : HALF / 8];
+        wide[k] = hypot(u.x - v.x, u.y - v.y) / 2;
+    }
+    const double half = fmin(wide[0], wide[1]);
+    if (move_arrow(mover, p, a, b, half, drawn, from_end) || move_arrow(mover, p, b, a, half, drawn, from_end)) return;
+    const double way = from_end ? -1 : 1, dx = b.x - a.x, dy = b.y - a.y;
+    double low = INFINITY, high = -INFINITY;
+    for (int i = 0; i < p->count; i++) { double at = way * (p->at[i].x * dx + p->at[i].y * dy); low = fmin(low, at); high = fmax(high, at); }
     const double cut = low + drawn * (high - low);
     out.count = 0;
     for (int i = 0; i < p->count; i++) {
-        Point u = p->at[i], v = p->at[(i + 1) % p->count];
-        double s = u.x * d.x + u.y * d.y - cut, e = v.x * d.x + v.y * d.y - cut;
-        if (s <= 0) add(&out, u.x, u.y);
-        if ((s <= 0) != (e <= 0)) add(&out, u.x + s / (s - e) * (v.x - u.x), u.y + s / (s - e) * (v.y - u.y));
+        Point s = p->at[i], e = p->at[(i + 1) % p->count];
+        double x = way * (s.x * dx + s.y * dy) - cut, y = way * (e.x * dx + e.y * dy) - cut;
+        if (x <= 0) add(&out, s.x, s.y);
+        if ((x <= 0) != (y <= 0)) add(&out, s.x + x / (x - y) * (e.x - s.x), s.y + x / (x - y) * (e.y - s.y));
     }
     move_polygon(mover, &out, false, 0);
 }
@@ -891,4 +929,18 @@ SimSymbolPoint sim_symbol_piece_middle(const SimSymbol *symbol, bool colored, in
     Extent e = {INFINITY, -INFINITY, INFINITY, -INFINITY};
     sim_symbol_visit_piece(symbol, colored, index, extend, &e);
     return (SimSymbolPoint){(e.left + e.right) / 2, (e.top + e.bottom) / 2};
+}
+bool sim_symbol_is_stack(const SimSymbol *symbol) {
+    if (symbol->variable_steps < 2 || symbol->variable_steps == 100) return false;
+    int count = sim_symbol_piece_count(symbol, false), found = 0;
+    Extent first = {0};
+    for (int i = 0; i < count; i++) {
+        if (sim_symbol_piece(symbol, false, i).step == 0) continue;
+        Extent e = {INFINITY, -INFINITY, INFINITY, -INFINITY};
+        sim_symbol_visit_piece(symbol, false, i, extend, &e);
+        if (!found++) { first = e; continue; }
+        double room = 0.05 * (first.right - first.left);
+        if (fabs(e.left - first.left) > room || fabs(e.right - first.right) > room) return false;
+    }
+    return found > 1;
 }

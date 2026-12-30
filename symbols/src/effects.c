@@ -55,13 +55,17 @@ static SimSymbolPoint middle_of(const SimSymbol *symbol) {
     return (SimSymbolPoint){l.ink_x + l.ink_width / 2, l.ink_y + l.ink_height / 2};
 }
 
-// When a piece starts, counted in layers: in front first, and the parts of a variable value in its order.
-static int turn_of(const SimSymbol *symbol, bool colored, int32_t index, int32_t count) {
+// When a piece starts, counted in layers. They move from the front to the back. Drawing goes by the parts of a variable value, as the
+// waves of wifi, and then from the back to the front: a ring before the sign in it.
+static int turn_of(const SimSymbol *symbol, bool colored, int32_t index, int32_t count, bool drawing) {
     SimSymbolPiece mine = sim_symbol_piece(symbol, colored, index);
     int turn = 0;
+    // The sheets of a stack fill from the bottom, and the last one lies in front.
+    const bool stacked = !drawing && count > 1 && sim_symbol_is_stack(symbol);
     for (int i = 0; i < count; i++) {
         SimSymbolPiece other = sim_symbol_piece(symbol, colored, i);
-        if (other.step < mine.step || (other.step == mine.step && other.layer < mine.layer)) turn++;
+        if (drawing ? other.step < mine.step || (other.step == mine.step && other.layer > mine.layer)
+                    : other.layer < mine.layer || (other.layer == mine.layer && (stacked ? other.step > mine.step : other.step < mine.step))) turn++;
     }
     return turn;
 }
@@ -100,7 +104,7 @@ static bool draw_all(const SimSymbol *symbol, bool colored, const SimSymbolEffec
     int turns[SIM_SYMBOL_MOST_PIECES];
     for (int i = 0; i < count; i++) {
         lengths[i] = sim_symbol_line_length(symbol, colored, i);
-        turns[i] = turn_of(symbol, colored, i, count);
+        turns[i] = turn_of(symbol, colored, i, count, true);
     }
     for (int i = 0; i < count; i++) {
         start[i] = e->scope == SIM_EFFECT_BY_LAYER ? turns[i] * STAGGER : 0;
@@ -203,7 +207,7 @@ bool sim_symbol_effect_at(const SimSymbol *symbol, bool colored, const SimSymbol
     }
     for (int i = 0; i < count; i++) {
         SimSymbolMotion *m = &motions[i];
-        const double late = whole || count == 1 ? 0 : STAGGER * turn_of(symbol, colored, i, count), latest = whole ? 0 : STAGGER * (count - 1);
+        const double late = whole || count == 1 ? 0 : STAGGER * turn_of(symbol, colored, i, count, false), latest = whole ? 0 : STAGGER * (count - 1);
         double u, x;
         switch (e->kind) {
         case SIM_EFFECT_APPEAR: case SIM_EFFECT_DISAPPEAR: {

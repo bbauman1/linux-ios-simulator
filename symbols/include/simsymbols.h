@@ -151,6 +151,8 @@ SIM_SYMBOL_API SimSymbolPoint sim_symbol_piece_middle(const SimSymbol *, bool co
 SIM_SYMBOL_API double sim_symbol_line_length(const SimSymbol *, bool colored, int32_t index);
 // Whether pieces are cut out of others, as the sign in `plus.circle.fill`: in one colour they have to be in one even-odd path.
 SIM_SYMBOL_API bool sim_symbol_is_cut(const SimSymbol *);
+// Whether the parts that a value fills are sheets of the same width above each other, as in `square.stack.3d.up`.
+SIM_SYMBOL_API bool sim_symbol_is_stack(const SimSymbol *);
 
 // Every listed name, in byte order; NULL past the end. Names ending in .circle and so on also work without being listed.
 SIM_SYMBOL_API const char *sim_symbol_name_at(int32_t index);
