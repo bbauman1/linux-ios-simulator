@@ -55,6 +55,13 @@
    "sha": "71c1865c453f4186c65f5808548f28977fd680f2",
    "title": "Run Ice Cubes from its unmodified project",
    "since": 1798616853.2880297
+  },
+  {
+   "pr": 306,
+   "branch": "viewer/long-lists",
+   "sha": "73f360d166cef54d42742456e33431a5460cad6b",
+   "title": "Build only the rows of long lists that are near the screen",
+   "since": 1798617239.2778578
   }
  ],
  "refused": {},
