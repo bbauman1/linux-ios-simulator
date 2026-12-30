@@ -19,7 +19,9 @@
    "branch": "xcode-build/libraries",
    "sha": "fd96747ecf45b1c6fe6ae08d63f255aa948a6d2d",
    "title": "Build tool plugins of packages, XcodeGen and CocoaPods modules, and what more open source apps need",
-   "since": 1798661140.7171397
+   "since": 1798661140.7171397,
+   "ok": "fd96747ecf45b1c6fe6ae08d63f255aa948a6d2d",
+   "on": "d7450ede49ed2937b2ad5d2e3da740d03cb4dd81"
   },
   {
    "pr": 504,
@@ -57,7 +59,7 @@
    504
   ],
   "since": 1798661120.256082,
-  "beat": 1798661423.623543
+  "beat": 1798661444.834953
  },
  "limit": 8,
  "runs": [
@@ -75,7 +77,7 @@
   },
   {
    "by": "c8a7d4d8",
-   "kind": "check",
+   "kind": "train",
    "prs": [
     460
    ],
