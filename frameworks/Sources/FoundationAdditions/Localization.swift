@@ -247,3 +247,17 @@ public func simulatorTemplate(_ key: String, _ table: String?, _ bundle: Bundle,
 /// For FoundationShadow.swift.
 public func simulatorLocalizedString(_ key: String, _ table: String?, _ bundle: Bundle, _ value: String) -> String { Translations.plain(key, table, bundle, value) }
 public func simulatorFormat(_ format: String, _ locale: Locale?, _ arguments: [any CVarArg]) -> String { Translations.format(format, locale, arguments) }
+
+#if !SIM_OBJC_RUNTIME
+// Foundation for Linux has these, but keeps them to itself.
+extension NSLocale {
+  public func localizedString(forLocaleIdentifier identifier: String) -> String { (self as Locale).localizedString(forIdentifier: identifier) ?? identifier }
+  public func localizedString(forLanguageCode code: String) -> String? { (self as Locale).localizedString(forLanguageCode: code) }
+  public func localizedString(forCountryCode code: String) -> String? { (self as Locale).localizedString(forRegionCode: code) }
+  public func localizedString(forScriptCode code: String) -> String? { (self as Locale).localizedString(forScriptCode: code) }
+  public func localizedString(forVariantCode code: String) -> String? { (self as Locale).localizedString(forVariantCode: code) }
+  public func localizedString(forCurrencyCode code: String) -> String? { (self as Locale).localizedString(forCurrencyCode: code) }
+  public func localizedString(forCollationIdentifier identifier: String) -> String? { (self as Locale).localizedString(forCollationIdentifier: identifier) }
+  public func localizedString(forCollatorIdentifier identifier: String) -> String? { (self as Locale).localizedString(forCollatorIdentifier: identifier) }
+}
+#endif

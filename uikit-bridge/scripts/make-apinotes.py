@@ -10,6 +10,7 @@ import pathlib, sys
 TYPES = """
 UINavigationItemSearchBarPlacement UINavigationItem.SearchBarPlacement
 UINavigationItemTitleAlignment UINavigationItem.TitleAlignment
+UIInterpolatingMotionEffectType UIInterpolatingMotionEffect.EffectType
 UISwitchStyle UISwitch.Style
 UISegmentedControlSegment UISegmentedControl.Segment
 UISheetPresentationControllerPlacement UISheetPresentationController.Placement

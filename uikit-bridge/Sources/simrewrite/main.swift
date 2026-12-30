@@ -597,6 +597,15 @@ final class Rewriter: SyntaxVisitor {
                 if !defaults.contains("import UIKit\n") { defaults += "import UIKit\n" }
             }
         }
+        // The same for what an object in a storyboard does once it's there. UIKit calls it through the class's table: see wakes().
+        if n.name.text == "awakeFromNib", isOverride(n.modifiers), n.signature.parameterClause.parameters.isEmpty, n.parent?.parent?.parent?.parent?.is(ClassDeclSyntax.self) == true {
+            let here = path.joined(separator: ".")
+            if wakes(here), !ancestors(here).contains(where: { module[$0]!.replaced.contains("awakeFromNib()") }) {
+                for m in n.modifiers where m.name.text == "override" { blank(m) }
+                supers.append((n.id, "awakeFromNib", "_simAwoke"))
+                if !defaults.contains("import UIKit\n") { defaults += "import UIKit\n" }
+            }
+        }
         share(n)
         // Foundation for Linux compares numbers itself, so an app's own `<` for NSNumber (SwiftyJSON has one) is ambiguous. Foundation's stays.
         if n.name.text == "<", n.signature.parameterClause.parameters.map({ $0.type.trimmedDescription }) == ["NSNumber", "NSNumber"], n.parent?.parent?.parent?.is(SourceFileSyntax.self) == true {
@@ -1126,6 +1135,19 @@ for (name, t) in all where t.isClass && !t.overrides.isEmpty {
         if owners.contains(where: { isFramework($0) || above.contains($0) }) { moved.insert(o.name) }
     }
     all[name]!.replaced.formUnion(moved); all[name]!.overrides.removeAll { moved.contains($0.name) }
+}
+/// Whether a class derives from NSObject itself and overrides `awakeFromNib`, which Linux Foundation doesn't have.
+func wakes(_ name: String) -> Bool {
+    guard all[name]?.isClass == true, all[name]!.replaced.contains("awakeFromNib()") else { return false }
+    var at = name, seen: Set<String> = []
+    while let next = all[at]?.parent, !next.isEmpty, seen.insert(at).inserted { if isFramework(at) { return false }; at = next }
+    return at == "NSObject" || at == "Foundation.NSObject"
+}
+for i in parsed.indices {
+    for name in parsed[i].3.keys where parsed[i].3[name]!.replaced.contains("awakeFromNib()") && wakes(name) {
+        let f = Function(name: "awakeFromNib", selector: "awakeFromNib", labels: [], returnsValue: false, isStatic: false)
+        parsed[i].3[name]!.actions.append(f); all[name]!.actions.append(f)
+    }
 }
 /// Whether a class of the app comes from one of UIKit's in the end, also where only the file of its base class imports UIKit.
 func isFromUIKit(_ name: String) -> Bool {

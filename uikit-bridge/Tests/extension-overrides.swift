@@ -23,6 +23,12 @@ final class Field: UITextField {
     override weak var preferredFocusedView: UIView? { self }
 }
 final class Typing: NSObject, UITextFieldDelegate {}
+// Objects in storyboards that are no views
+class Helper: NSObject { var woken = 0; override func awakeFromNib() { super.awakeFromNib(); woken += 1 } }
+final class Second: Helper { override func awakeFromNib() { super.awakeFromNib(); woken += 10 } }
+final class Third: Typed { var woken = 0; override func awakeFromNib() { woken += 1 } }
+class Typed: NSObject {}
+final class Space: NSLayoutConstraint { var woken = 0; override func awakeFromNib() { super.awakeFromNib(); woken += 1 } }
 // These stand in an extension themselves
 extension Split {
     override var label: String { "split, " + super.label }
@@ -43,6 +49,13 @@ extension Split {
         precondition(!any.shouldPerformSegue(withIdentifier: "a", sender: nil) && other.shouldPerformSegue(withIdentifier: "a", sender: nil))
         let field = Field(), typing = Typing(); field.delegate = typing
         precondition(field.given == 1 && field.delegate === typing && field.preferredFocusedView === field)
+        let helper = Second(), third = Third(), space = Space(), wake = Selector(("awakeFromNib"))
+        for o in [helper, third, space] as [NSObject] { o.perform(wake) }
+        precondition(helper.woken == 11 && third.woken == 1 && space.woken == 1, "\(helper.woken) \(third.woken) \(space.woken)")
+        let someone: UITextFieldDelegate = typing
+        precondition(someone.isKind(of: Typing.self) && !someone.isKind(of: Helper.self))
+        precondition((Locale(identifier: "en_US") as NSLocale).localizedString(forCountryCode: "BR") == "Brazil")
+        precondition(UIInterpolatingMotionEffect(keyPath: "center.x", type: .tiltAlongVerticalAxis).type == UIInterpolatingMotionEffect.EffectType.tiltAlongVerticalAxis)
         print("extension-overrides: all passed")
     }
 }
