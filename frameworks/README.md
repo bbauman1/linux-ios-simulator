@@ -56,7 +56,7 @@ for another compiler.
 | CallKit | Providers, transactions, call observers and the audio session's turns | The system's call screen: nothing rings, the app answers from its own screen |
 | Intents, IntentsUI | Messages and calls as intents, people, images, shortcuts, the sheets that add and edit a voice shortcut | Siri: donations are forgotten |
 | ContactsUI | A contact's card, the form for a new contact, `CNContactPickerViewController` for one person | Choosing several people or one of their numbers, editing a saved contact |
-| FoundationModels | Sessions, prompts, options and errors. The model says that this device isn't eligible, and a session throws | A model, `@Generable`, `@Guide` |
+| FoundationModels | Sessions, prompts, options, errors, `@Generable` and `@Guide`. The model says that this device isn't eligible, and a session throws | A model |
 | VisionKit | Both scanners say that they are not supported, as in Apple's simulator | Live Text |
 | CoreBluetooth | Managers report `.unsupported`, as in Apple's simulator | Everything after that |
 | WatchConnectivity | A session that activates without a paired watch | Messages: they fail with `deviceNotPaired` |

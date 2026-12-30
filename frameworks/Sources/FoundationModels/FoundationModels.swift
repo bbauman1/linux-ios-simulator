@@ -61,8 +61,9 @@ extension Array: InstructionsRepresentable where Element: InstructionsRepresenta
   public static func buildEither(second: Instructions) -> Instructions { second }
 }
 
-/// What a model could write. Apple's `@Generable` macro is missing here.
+/// What a model could write.
 public protocol Generable: Sendable { associatedtype PartiallyGenerated: Sendable = Self }
+extension Optional: Generable where Wrapped: Generable { public typealias PartiallyGenerated = Wrapped.PartiallyGenerated }
 extension String: Generable {}
 extension Bool: Generable {}
 extension Int: Generable {}
@@ -70,6 +71,39 @@ extension Double: Generable {}
 extension Float: Generable {}
 extension Decimal: Generable {}
 extension Array: Generable where Element: Generable { public typealias PartiallyGenerated = [Element.PartiallyGenerated] }
+
+@attached(extension, conformances: Generable) @attached(member, names: named(PartiallyGenerated)) public macro Generable(description: String? = nil) = #externalMacro(module: "FoundationModelsMacros", type: "GenerableMacro")
+@attached(peer) public macro Guide(description: String) = #externalMacro(module: "FoundationModelsMacros", type: "GuideMacro")
+@attached(peer) public macro Guide<T: Generable>(description: String? = nil, _ guides: GenerationGuide<T>...) = #externalMacro(module: "FoundationModelsMacros", type: "GuideMacro")
+@attached(peer) public macro Guide<Output>(description: String? = nil, _ guides: Regex<Output>) = #externalMacro(module: "FoundationModelsMacros", type: "GuideMacro")
+public struct GenerationID: Hashable, Sendable { private let id = UUID(); public init() {} }
+/// A limit on what the model writes. Nothing reads it here.
+public struct GenerationGuide<Value>: Sendable { init() {} }
+extension GenerationGuide where Value == String {
+  public static func constant(_ value: String) -> Self { Self() }
+  public static func anyOf(_ values: [String]) -> Self { Self() }
+  public static func pattern<Output>(_ regex: Regex<Output>) -> Self { Self() }
+}
+extension GenerationGuide where Value: Numeric & Comparable {
+  public static func minimum(_ value: Value) -> Self { Self() }
+  public static func maximum(_ value: Value) -> Self { Self() }
+  public static func range(_ range: ClosedRange<Value>) -> Self { Self() }
+}
+extension Never: Generable {}
+/// For `@Guide`, which doesn't say what the array holds.
+extension GenerationGuide where Value == [Never] {
+  public static func minimumCount(_ count: Int) -> Self { Self() }
+  public static func maximumCount(_ count: Int) -> Self { Self() }
+  public static func count(_ count: Int) -> Self { Self() }
+  public static func count(_ range: ClosedRange<Int>) -> Self { Self() }
+}
+extension GenerationGuide {
+  public static func minimumCount<Element>(_ count: Int) -> Self where Value == [Element] { Self() }
+  public static func maximumCount<Element>(_ count: Int) -> Self where Value == [Element] { Self() }
+  public static func count<Element>(_ count: Int) -> Self where Value == [Element] { Self() }
+  public static func count<Element>(_ range: ClosedRange<Int>) -> Self where Value == [Element] { Self() }
+  public static func element<Element>(_ guide: GenerationGuide<Element>) -> Self where Value == [Element] { Self() }
+}
 
 public struct GenerationOptions: Equatable, Sendable {
   public struct SamplingMode: Equatable, Sendable {
