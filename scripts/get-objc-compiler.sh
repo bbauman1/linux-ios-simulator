@@ -1,10 +1,12 @@
 #!/bin/bash
 # Gets the Swift compiler that knows Objective-C, for apps that contain Objective-C, and writes <.sim folder>/objc/toolchain.json.
 # simbuild runs it when a build needs that compiler. Setup doesn't, because it is large. Once all is there it only checks that.
-#   scripts/get-objc-compiler.sh [.sim folder]
+#   scripts/get-objc-compiler.sh [--only-compiler] [.sim folder]
+# With --only-compiler it stops before the frameworks and writes no toolchain.json.
 # In the ready-made tapsim it comes with UIKit, SwiftUI and the other frameworks compiled for it. In the repo they are compiled here.
 # TAPSIM_OBJC_COMPILER=<sim-swift-x86_64.tar.xz, or tapsim-objc-linux-x86_64.tar.zst for the ready-made one> uses a file instead of downloading.
 set -euo pipefail
+only=; [ "${1:-}" != --only-compiler ] || { only=1; shift; }
 root=$(cd "$(dirname "$0")/.." && pwd); sim=$(realpath "${1:-$root/.sim}"); to=$sim/objc; logs=$sim/logs
 # Each tapsim uses the compiler that it was tested with, so the version is fixed here. Empty until the first one is published.
 version='' sha256=''
@@ -74,6 +76,8 @@ if ! "$S/setup.sh" > "$logs/objc-setup.log" 2>&1; then
     { tail -20 "$logs/objc-packages.log" >&2; exit 1; }
   "$S/setup.sh" > "$logs/objc-setup.log" 2>&1 || { cat "$logs/objc-setup.log" >&2; exit 1; }
 fi
+
+[ -z "$only" ] || exit 0
 
 # The folder with UIKit also holds stock Swift's libraries, some under names that are used here too. So it isn't searched itself.
 [ -d "$sim/build/uikit/lib" ] && uikit=$sim/build/uikit/lib || uikit=$sim/modules/uikit

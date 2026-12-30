@@ -50,7 +50,11 @@ open class MKLookAroundViewController: UIViewController {
   open var isNavigationEnabled = true, showsRoadLabels = true, pointOfInterestFilter: MKPointOfInterestFilter?, badgePosition = MKLookAroundBadgePosition.topLeading
   public init(scene: MKLookAroundScene) { self.scene = scene; super.init(nibName: nil, bundle: nil) }
   public override init(nibName: String?, bundle: Bundle?) { super.init(nibName: nibName, bundle: bundle) }
+  #if SIM_OBJC_RUNTIME
+  public required init?(coder: NSCoder) { super.init(nibName: nil, bundle: nil) }
+  #else
   public required init?(coder: NSCoder) { super.init(coder: coder) }
+  #endif
   open override func viewDidLoad() {
     super.viewDidLoad()
     view.backgroundColor = .secondarySystemBackground

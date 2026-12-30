@@ -356,3 +356,11 @@ extension CGAffineTransform: @retroactive Codable {
   public func encode(to encoder: any Encoder) throws { var list = encoder.unkeyedContainer(); try list.encode(a); try list.encode(b); try list.encode(c); try list.encode(d); try list.encode(tx); try list.encode(ty) }
 }
 
+// MARK: Threads
+/// For the modules of frameworks/: draws in the background of a thread that draws frames, which get most cores then.
+public func _simYielding<T>(_ draw: () -> T) -> T {
+  typealias Yield = @convention(c) (Bool) -> Void
+  let yield = dlsym(nil, "sr_thread_yields").map { unsafeBitCast($0, to: Yield.self) }
+  yield?(true); defer { yield?(false) }
+  return draw()
+}

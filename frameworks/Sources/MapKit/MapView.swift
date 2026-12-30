@@ -116,7 +116,11 @@ extension MKMapViewDelegate {
 }
 
 @preconcurrency @MainActor open class MKMapView: UIView {
+  #if SIM_OBJC_RUNTIME  // An outlet has to be a type of Objective-C there, and this protocol is only Swift's.
+  open weak var delegate: (any MKMapViewDelegate)?
+  #else
   @IBOutlet open weak var delegate: (any MKMapViewDelegate)?
+  #endif
   open var mapType = MKMapType.standard { didSet { refresh() } }
   open var preferredConfiguration: MKMapConfiguration = MKStandardMapConfiguration() {
     didSet {
