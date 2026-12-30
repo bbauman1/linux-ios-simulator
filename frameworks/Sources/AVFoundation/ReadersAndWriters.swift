@@ -16,7 +16,7 @@ public let AVVideoCodecH264 = "avc1", AVVideoCodecJPEG = "jpeg", AVVideoCodecHEV
 public let AVVideoPixelAspectRatioKey = "AVVideoPixelAspectRatioKey", AVVideoPixelAspectRatioHorizontalSpacingKey = "AVVideoPixelAspectRatioHorizontalSpacingKey", AVVideoPixelAspectRatioVerticalSpacingKey = "AVVideoPixelAspectRatioVerticalSpacingKey"
 public let AVVideoCleanApertureKey = "AVVideoCleanApertureKey", AVVideoCleanApertureWidthKey = "AVVideoCleanApertureWidthKey", AVVideoCleanApertureHeightKey = "AVVideoCleanApertureHeightKey", AVVideoCleanApertureHorizontalOffsetKey = "AVVideoCleanApertureHorizontalOffsetKey", AVVideoCleanApertureVerticalOffsetKey = "AVVideoCleanApertureVerticalOffsetKey"
 public let AVVideoColorPropertiesKey = "AVVideoColorPropertiesKey", AVVideoColorPrimariesKey = "ColorPrimaries", AVVideoTransferFunctionKey = "TransferFunction", AVVideoYCbCrMatrixKey = "YCbCrMatrix", AVVideoAllowWideColorKey = "AVVideoAllowWideColorKey"
-public let AVVideoColorPrimaries_ITU_R_709_2 = "ITU_R_709_2", AVVideoColorPrimaries_P3_D65 = "P3_D65", AVVideoColorPrimaries_ITU_R_2020 = "ITU_R_2020", AVVideoTransferFunction_ITU_R_709_2 = "ITU_R_709_2", AVVideoYCbCrMatrix_ITU_R_709_2 = "ITU_R_709_2", AVVideoYCbCrMatrix_ITU_R_601_4 = "ITU_R_601_4", AVVideoYCbCrMatrix_ITU_R_2020 = "ITU_R_2020"
+public let AVVideoColorPrimaries_ITU_R_709_2 = "ITU_R_709_2", AVVideoColorPrimaries_SMPTE_C = "SMPTE_C", AVVideoColorPrimaries_P3_D65 = "P3_D65", AVVideoColorPrimaries_ITU_R_2020 = "ITU_R_2020", AVVideoTransferFunction_ITU_R_709_2 = "ITU_R_709_2", AVVideoYCbCrMatrix_ITU_R_709_2 = "ITU_R_709_2", AVVideoYCbCrMatrix_ITU_R_601_4 = "ITU_R_601_4", AVVideoYCbCrMatrix_ITU_R_2020 = "ITU_R_2020"
 
 func number(_ v: Any?) -> Double? { (v as? NSNumber)?.doubleValue ?? (v as? Int).map(Double.init) ?? (v as? UInt32).map(Double.init) ?? (v as? Double) ?? (v as? CGFloat).map { Double($0) } ?? (v as? Float).map(Double.init) }
 
@@ -30,10 +30,10 @@ struct PixelKind: Sendable {
   func planes(_ w: Int, _ h: Int) -> [(Int, Int)] { name == "nv12" ? [(w, h), ((w + 1) / 2 * 2, (h + 1) / 2)] : [(w * 4, h)] }
   func bytes(_ w: Int, _ h: Int) -> Int { planes(w, h).reduce(0) { $0 + $1.0 * $1.1 } }
   func buffer(_ data: Data, _ w: Int, _ h: Int) -> CVPixelBuffer? {
-    var made: CVPixelBuffer?, data = data
+    var made: CVPixelBuffer?
     let more = [kCVPixelBufferIOSurfacePropertiesKey as String: [String: Any](), kCVPixelBufferMetalCompatibilityKey as String: true] as [String: Any]
     guard data.count == bytes(w, h), CVPixelBufferCreate(nil, w, h, type, more as CFDictionary, &made) == kCVReturnSuccess, let made else { return nil }
-    data.withUnsafeMutableBytes { copy(made, $0.baseAddress!, into: true) }
+    data.withUnsafeBytes { copy(made, UnsafeMutableRawPointer(mutating: $0.baseAddress!), into: true) }  // only read
     return made
   }
   /// Between a pixel buffer and packed bytes
@@ -76,6 +76,7 @@ open class AVAssetReader: _AVObject, @unchecked Sendable {
   open func cancelReading() { if status == .reading { finish(.cancelled) } }
   func finish(_ s: Status, _ e: (any Error)? = nil) { lock.withLock { state = s; problem = e }; if s != .completed { outputs.forEach { $0.stop() } }; changed() }
   func ended() { if status == .reading, outputs.allSatisfy(\.isDone) { finish(.completed) } }
+  func broke() { if status == .reading { finish(.failed, AVError(.decodeFailed)) } }
   deinit { outputs.forEach { $0.stop() } }
 }
 open class AVAssetReaderOutput: NSObject, @unchecked Sendable {
@@ -133,7 +134,9 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
       a += ["-ac", String(sound.mChannelsPerFrame), "-ar", String(Int(sound.mSampleRate)), "-f", float ? "f32le" : "s\(sound.mBitsPerChannel)le", "pipe:1"]
     }
     guard let (p, o) = Media.start("ffmpeg", a) else { return false }
-    from = start; process = p; out = o; return true
+    // The first sound of a track may come later than the film begins.
+    let begins = mixing.map { all in all.compactMap { m in track.asset?.info?.tracks.first { Int($0.id) == m.index + 1 }?.start }.min() ?? 0 } ?? track.track.start
+    from = video ? start : max(start, begins); process = p; out = o; return true
   }
   override func stop() { process?.terminate() }
   override open func copyNextSampleBuffer() -> CMSampleBuffer? {
@@ -141,8 +144,9 @@ open class AVAssetReaderTrackOutput: AVAssetReaderOutput, @unchecked Sendable {
     guard !isDone, let out, let reader, reader.status == .reading else { lock.unlock(); return nil }
     let sample = mediaType == .video ? frame(out) : samples(out)
     if sample == nil { isDone = true; process?.waitUntilExit() }
+    let broken = sample == nil && process.map { $0.terminationReason == .exit && $0.terminationStatus != 0 } ?? false
     lock.unlock()
-    if sample == nil { reader.ended() }
+    if broken { reader.broke() } else if sample == nil { reader.ended() }
     return sample
   }
   private func frame(_ out: FileHandle) -> CMSampleBuffer? {
