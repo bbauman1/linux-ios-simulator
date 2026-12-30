@@ -112,6 +112,7 @@ struct LayoutView<L: Layout, Content: View>: View, PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node { LayoutNode<L, Content>(context) }
 }
 final class LayoutNode<L: Layout, Content: View>: Node {
+    override var isContainer: Bool { true }
     private var child: Node?
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {

@@ -55,6 +55,7 @@ private struct VisibilityView<Content: View>: View, PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node { VisibilityNode<Content>(context) }
 }
 private final class VisibilityNode<Content: View>: Node {
+    override var isExchangeable: Bool { true }
     private var child: Node?, scope: VisibilityScope?, outer: EnvironmentValues?, inner = EnvironmentValues()
     override var children: [Node] { child.map { [$0] } ?? [] }
     override func update(_ view: any View, _ env: EnvironmentValues) {
