@@ -99,7 +99,8 @@ public struct RecognizeTextRequest: ImageProcessingRequest {
   public var usesLanguageCorrection = true, automaticallyDetectsLanguage = false, minimumTextHeightFraction: Float = 0
   public var supportedRecognitionLanguages: [Locale.Language] { [Locale.Language(identifier: "en-US")] }
   public init(_ revision: Revision? = nil) {}
-  public func _find(in image: CIImage?) throws -> [RecognizedTextObservation] { _noteNothing("\(Self.self)"); return [] }
+  public typealias Result = [RecognizedTextObservation]
+  public func _find(in image: CIImage?) throws -> Result { _noteNothing("\(Self.self)"); return [] }
 }
 /// Apple's simulator can't judge pictures either.
 public struct CalculateImageAestheticsScoresRequest: ImageProcessingRequest {
@@ -107,21 +108,24 @@ public struct CalculateImageAestheticsScoresRequest: ImageProcessingRequest {
   public let revision = Revision.revision1
   public var regionOfInterest = NormalizedRect.fullImage
   public init(_ revision: Revision? = nil) {}
-  public func _find(in image: CIImage?) throws -> ImageAestheticsScoresObservation { throw VisionError.unsupportedRequest("Pictures can't be judged in the simulator") }
+  public typealias Result = ImageAestheticsScoresObservation
+  public func _find(in image: CIImage?) throws -> Result { throw VisionError.unsupportedRequest("Pictures can't be judged in the simulator") }
 }
 public struct DetectFaceRectanglesRequest: ImageProcessingRequest {
   public enum Revision: Hashable, Codable, Sendable { case revision3 }
   public let revision = Revision.revision3
   public var regionOfInterest = NormalizedRect.fullImage
   public init(_ revision: Revision? = nil) {}
-  public func _find(in image: CIImage?) throws -> [FaceObservation] { _noteNothing("\(Self.self)"); return [] }
+  public typealias Result = [FaceObservation]
+  public func _find(in image: CIImage?) throws -> Result { _noteNothing("\(Self.self)"); return [] }
 }
 public struct ClassifyImageRequest: ImageProcessingRequest {
   public enum Revision: Hashable, Codable, Sendable { case revision2 }
   public let revision = Revision.revision2
   public var regionOfInterest = NormalizedRect.fullImage
   public init(_ revision: Revision? = nil) {}
-  public func _find(in image: CIImage?) throws -> [ClassificationObservation] { _noteNothing("\(Self.self)"); return [] }
+  public typealias Result = [ClassificationObservation]
+  public func _find(in image: CIImage?) throws -> Result { _noteNothing("\(Self.self)"); return [] }
 }
 public struct DetectBarcodesRequest: ImageProcessingRequest {
   public enum Revision: Hashable, Codable, Sendable { case revision4 }
@@ -129,7 +133,8 @@ public struct DetectBarcodesRequest: ImageProcessingRequest {
   public var regionOfInterest = NormalizedRect.fullImage, symbologies = BarcodeSymbology.allCases, coalescesCompositeSymbologies = false
   public var supportedSymbologies: [BarcodeSymbology] { BarcodeSymbology.allCases }
   public init(_ revision: Revision? = nil) {}
-  public func _find(in image: CIImage?) throws -> [BarcodeObservation] {
+  public typealias Result = [BarcodeObservation]
+  public func _find(in image: CIImage?) throws -> Result {
     guard let image, symbologies.isEmpty || symbologies.contains(.qr) else { return [] }
     let request = VNDetectBarcodesRequest(); request.symbologies = [.qr]; request.regionOfInterest = regionOfInterest.cgRect
     try VNImageRequestHandler(ciImage: image).perform([request])
@@ -139,7 +144,8 @@ public struct DetectBarcodesRequest: ImageProcessingRequest {
 
 /// Several requests on one picture.
 public final class ImageRequestHandler: Sendable {
-  nonisolated(unsafe) private let image: CIImage?, orientation: CGImagePropertyOrientation?
+  nonisolated(unsafe) private let image: CIImage?
+  private let orientation: CGImagePropertyOrientation?
   private init(_ image: CIImage?, _ orientation: CGImagePropertyOrientation?) { self.image = image; self.orientation = orientation }
   public convenience init(_ image: CGImage, orientation: CGImagePropertyOrientation? = nil) { self.init(CIImage(cgImage: image), orientation) }
   public convenience init(_ image: CIImage, orientation: CGImagePropertyOrientation? = nil) { self.init(Optional(image), orientation) }
