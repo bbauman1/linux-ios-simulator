@@ -134,9 +134,14 @@ def stop_running():
         with contextlib.suppress(ProcessLookupError): os.killpg(running.pid, signal.SIGKILL)
     running = None
 
-def test():
+def test(changed_parts):
     git("clean", "-fdq", cwd=TREE)
-    return run("./tapsim", "setup") or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui")
+    error = run("./tapsim", "setup")
+    if not error and changed_parts & {"swiftui", "rendering", "symbols"}:
+        # The package also builds without frameworks/, with types of its own, which setup doesn't show.
+        error = run("env", f"PATH={TREE}/.sim/swift/usr/bin:{os.environ['PATH']}", f"SIMRENDER_DIR={TREE}/.sim/render", f"SIMSYMBOLS_DIR={TREE}/.sim/symbols",
+                    "swift", "build", "--package-path", "swiftui", "--scratch-path", ".sim/build/swiftui-package")
+    return error or run("./tapsim", "test", "01-hello-uikit", "03-contacts-swiftui")
 
 
 # Merging
@@ -189,7 +194,7 @@ def lead(batch):
             error = None
             if joined and mine:
                 say(f"Testing {numbers(joined)} together with main at {base[:7]} ({', '.join(sorted(mine))}). Output: .sim/merge.log")
-                error = test()
+                error = test(mine)
             if lost.is_set(): raise Lost
             if error: break
             # Only something that goes around the queue can have changed main meanwhile. That matters if it touches the same part.
