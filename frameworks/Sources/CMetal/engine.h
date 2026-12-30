@@ -3,6 +3,7 @@
 #include "../../../objc-frameworks/src/MetalDraw.h"
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 
 static inline void cm_level(TMTexture *t, uint32_t level, uint8_t *bytes, uint32_t width, uint32_t height, size_t stride) {
   t->bytes[level] = bytes, t->width[level] = width, t->height[level] = height, t->stride[level] = stride;
@@ -105,4 +106,30 @@ static inline uint32_t *cm_indices(const void *from, size_t count, int small, in
 static inline void cm_dispatch(const TMFunction *f, TMArguments *a, uint32_t gx, uint32_t gy, uint32_t gz, uint32_t sx, uint32_t sy, uint32_t sz, uint32_t tx, uint32_t ty, uint32_t tz) {
   const uint32_t g[3] = {gx, gy, gz}, s[3] = {sx, sy, sz}, t[3] = {tx, ty, tz};
   tm_dispatch(f, a, g, s, t);
+}
+
+// A row of a drawable for the screen: 8 bits, red first
+static inline int cm_shows(uint32_t format) { return format == 70 || format == 71 || format == 80 || format == 81 || format == 90 || format == 94 || format == 115 || (format >= 552 && format <= 555); }
+static inline uint8_t cm_byte(float v) { return v <= 0 ? 0 : v >= 1 ? 255 : (uint8_t)(v * 255 + 0.5f); }  // not a number is 0
+static inline float cm_encoded(float v) { return v <= 0.0031308f ? v * 12.92f : 1.055f * powf(v, 1 / 2.4f) - 0.055f; }
+static inline void cm_show(uint32_t format, const uint8_t *from, uint8_t *to, size_t n, int opaque, int linear) {
+  uint32_t *out = (uint32_t *)to, full = opaque ? 0xff000000u : 0;
+  const uint32_t *in = (const uint32_t *)from;
+  if (format == 70 || format == 71) for (size_t i = 0; i < n; i++) out[i] = in[i] | full;
+  else if (format == 80 || format == 81) for (size_t i = 0; i < n; i++) out[i] = (in[i] & 0xff00ff00u) | (in[i] >> 16 & 0xff) | (in[i] & 0xff) << 16 | full;
+  else if (format == 90 || format == 94) {
+    unsigned r = format == 90 ? 0 : 20, b = 20 - r;
+    for (size_t i = 0; i < n; i++) out[i] = ((in[i] >> r & 1023) * 255 + 511) / 1023 | ((in[i] >> 10 & 1023) * 255 + 511) / 1023 << 8 | ((in[i] >> b & 1023) * 255 + 511) / 1023 << 16 | (in[i] >> 30) * 85u << 24 | full;
+  } else if (format == 115) {
+    const __fp16 *h = (const __fp16 *)from;
+    for (size_t i = 0; i < n; i++, to += 4, h += 4) {
+      for (int k = 0; k < 3; k++) to[k] = cm_byte(linear ? cm_encoded(h[k]) : h[k]);
+      to[3] = opaque ? 255 : cm_byte(h[3]);
+    }
+  } else for (size_t i = 0; i < n; i++, to += 4) {  // extended range: 384 is black, 894 is white
+    uint64_t v = format == 554 || format == 555 ? in[i] : ((const uint64_t *)from)[i];
+    unsigned s = format == 554 || format == 555 ? 10 : 16, d = s == 16 ? 6 : 0;
+    for (int k = 0; k < 3; k++) to[2 - k] = cm_byte(((float)(v >> (s * k + d) & 1023) - 384) / 510);
+    to[3] = 255;
+  }
 }

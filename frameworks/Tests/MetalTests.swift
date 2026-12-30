@@ -1,4 +1,6 @@
 import Foundation
+import CoreImage
+import CoreVideo
 import Metal
 
 // Each part draws or computes something whose result can be worked out by hand.
@@ -10,14 +12,15 @@ struct VOut { float4 at [[position]]; float4 color; float2 uv; uint layer [[flat
 vertex VOut plain(VIn in [[stage_in]], constant float2 &move [[buffer(1)]], uint i [[instance_id]]) {
   VOut o; o.at = float4(in.at + move * float(i), 0.5, 1); o.color = in.color; o.uv = in.at * 0.5 + 0.5; o.layer = i; return o;
 }
-fragment float4 colored(VOut in [[stage_in]]) { return in.color; }
+fragment float4 colored(const VOut in [[stage_in]]) { return in.color; }
 fragment half4 halves(VOut in [[stage_in]], constant half4 *colors [[buffer(0)]]) { return colors[1]; }
 struct Whole { float4 at [[position]]; float2 uv; };
 vertex Whole whole(uint i [[vertex_id]], constant float &z [[buffer(0)]]) { float2 p = float2((i << 1) & 2, i & 2); Whole o; o.at = float4(p * 2 - 1, z, 1); o.uv = float2(p.x, 1 - p.y); return o; }
-fragment float4 sampled(Whole in [[stage_in]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return t.sample(s, in.uv); }
+fragment float4 sampled(struct Whole const in [[stage_in]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return t.sample(s, in.uv); }
 fragment float4 leveled(Whole in [[stage_in]], texture2d<float> t [[texture(0)]], sampler s [[sampler(0)]]) { return t.sample(s, in.uv * 4); }
 fragment float4 sky(Whole in [[stage_in]], texturecube<float> t [[texture(0)]], constant float3 &d [[buffer(0)]]) { constexpr sampler s(filter::nearest); return t.sample(s, d); }
 fragment float4 stacked(Whole in [[stage_in]], texture2d_array<float> t [[texture(0)]], constant uint &n [[buffer(0)]]) { constexpr sampler s(filter::nearest); return t.sample(s, in.uv, n); }
+vertex void only_writes(uint i [[vertex_id]], device float *out [[buffer(0)]]) { out[i] = float(i) * 2; }
 fragment float4 solid(Whole in [[stage_in]], constant float4 &c [[buffer(0)]]) { return c; }
 constant int times [[function_constant(0)]];
 constant bool negative [[function_constant(1)]];
@@ -61,7 +64,7 @@ struct Corner { var x, y: Float; var color: (UInt8, UInt8, UInt8, UInt8) }
   static func main() throws {
     let start = Date(), library = try device.makeLibrary(source: source, options: nil)
     print("shaders compiled in \(Int(Date().timeIntervalSince(start) * 1000)) ms")
-    check(library.functionNames.contains("plain") && library.functionNames.count == 14, "names \(library.functionNames.count)")
+    check(library.functionNames.contains("plain") && library.functionNames.count == 15, "names \(library.functionNames.count)")
     func pipeline(_ v: String, _ f: String, _ format: MTLPixelFormat = .rgba8Unorm, _ more: (MTLRenderPipelineDescriptor) -> Void = { _ in }) throws -> any MTLRenderPipelineState {
       let d = MTLRenderPipelineDescriptor(); d.vertexFunction = library.makeFunction(name: v); d.fragmentFunction = library.makeFunction(name: f); d.colorAttachments[0].pixelFormat = format
       more(d)
@@ -213,6 +216,33 @@ struct Corner { var x, y: Float; var color: (UInt8, UInt8, UInt8, UInt8) }
     let big = target(64, 64), t0 = Date()
     draw(pass(big)) { e in e.setRenderPipelineState(plain); e.setVertexBuffer(square, offset: 0, index: 0); e.setVertexBytes(&move, length: 8, index: 1); for _ in 0..<10000 { e.setVertexBufferOffset(0, index: 0); e.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4) } }
     print("10,000 draws in \(Int(Date().timeIntervalSince(t0) * 1000)) ms")
+
+    // A vertex function that returns nothing still runs.
+    let nothing = MTLRenderPipelineDescriptor(); nothing.vertexFunction = library.makeFunction(name: "only_writes"); nothing.isRasterizationEnabled = false; nothing.colorAttachments[0].pixelFormat = .bgra8Unorm
+    let written = device.makeBuffer(length: 32)!, writes = try device.makeRenderPipelineState(descriptor: nothing)
+    draw(pass(big)) { e in e.setRenderPipelineState(writes); e.setVertexBuffer(written, offset: 0, index: 0); e.drawPrimitives(type: .point, vertexStart: 0, vertexCount: 8) }
+    same((0..<8).map { written.contents().load(fromByteOffset: $0 * 4, as: Float.self) }, (0..<8).map { Float($0) * 2 }, "a vertex function that only writes")
+
+    // Textures in the memory of a pixel buffer
+    var cache: CVMetalTextureCache?, buffer: CVPixelBuffer?, image: CVMetalTexture?
+    check(CVMetalTextureCacheCreate(nil, nil, device, nil, &cache) == kCVReturnSuccess && CVPixelBufferCreate(nil, 5, 3, kCVPixelFormatType_32BGRA, nil, &buffer) == kCVReturnSuccess, "a texture cache")
+    check(CVMetalTextureCacheCreateTextureFromImage(nil, cache!, buffer!, [kCVMetalTextureUsage: MTLTextureUsage.renderTarget.rawValue] as NSDictionary, .bgra8Unorm, 5, 3, 0, &image) == kCVReturnSuccess, "a texture from a pixel buffer")
+    if let t = image.flatMap(CVMetalTextureGetTexture) {
+      draw(pass(t, clear: MTLClearColor(red: 1, green: 0, blue: 0, alpha: 1))) { _ in }
+      let p = CVPixelBufferGetBaseAddress(buffer!)! + 2 * CVPixelBufferGetBytesPerRow(buffer!) + 16
+      same((0..<4).map { p.load(fromByteOffset: $0, as: UInt8.self) }, [0, 0, 255, 255], "drawing goes into the pixel buffer")
+    } else { check(false, "the texture") }
+    check(CVMetalTextureCacheCreateTextureFromImage(nil, cache!, buffer!, nil, .rgba32Float, 5, 3, 0, &image) != kCVReturnSuccess, "a format that doesn't fit")
+
+    // Core Image: red above blue goes in with red in row 0, and comes back upside down.
+    let two = big.device.makeTexture(descriptor: { let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 4, height: 4, mipmapped: false); d.usage = [.shaderRead, .shaderWrite]; return d }())!
+    let blue = CIImage(color: CIColor(red: 0, green: 0, blue: 1)).cropped(to: CGRect(x: 0, y: 0, width: 4, height: 2)), both = CIImage(color: CIColor(red: 1, green: 0, blue: 0)).cropped(to: CGRect(x: 0, y: 2, width: 4, height: 2)).composited(over: blue)
+    let core = CIContext(mtlDevice: device)
+    run { core.render(both, to: two, commandBuffer: $0, bounds: both.extent, colorSpace: CGColorSpaceCreateDeviceRGB()) }
+    var column = [UInt8](repeating: 0, count: 64); two.getBytes(&column, bytesPerRow: 16, from: MTLRegionMake2D(0, 0, 4, 4), mipmapLevel: 0)
+    same([Array(column[0..<4]), Array(column[48..<52])], [[0, 0, 255, 255], [255, 0, 0, 255]], "Core Image draws into a texture")
+    var back = [UInt8](repeating: 0, count: 64); core.render(CIImage(mtlTexture: two)!, toBitmap: &back, rowBytes: 16, bounds: both.extent, format: .RGBA8, colorSpace: CGColorSpaceCreateDeviceRGB())
+    same(Array(back[0..<4]), [0, 0, 255, 255], "a picture from a texture is upside down")
     finish("Metal")
   }
 }

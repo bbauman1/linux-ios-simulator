@@ -614,7 +614,7 @@ let written = try spread(parsed) { (f, bytes, tree, types) -> (String, String)? 
     // Selector is in Foundation at Apple
     let wantsUIKit = r.usesUIKitNames && !r.imports.isDisjoint(with: ["SwiftUI", "StoreKit"]) || r.usesSelector && !r.imports.isDisjoint(with: ["Foundation", "ObjectiveC", "SwiftUI", "StoreKit"])
     // These bring UIKit with them, so their delegates can be written without importing it
-    let bringUIKit: Set = ["AuthenticationServices", "AVFoundation", "AVKit", "MediaPlayer", "MessageUI", "Photos", "PhotosUI", "QuartzCore", "QuickLook", "SafariServices", "WebKit"]
+    let bringUIKit: Set = ["AuthenticationServices", "AVFoundation", "AVKit", "MediaPlayer", "MessageUI", "MetalKit", "Photos", "PhotosUI", "QuartzCore", "QuickLook", "SafariServices", "WebKit"]
     let usesUIKit = original.contains("import UIKit") || wantsUIKit || !r.imports.isDisjoint(with: bringUIKit) || types.contains { !$0.value.actions.isEmpty || !$0.value.extended.isEmpty && isFramework($0.key) }
     if usesUIKit {
         for (name, t) in types.sorted(by: { $0.key < $1.key }) where t.isClass {

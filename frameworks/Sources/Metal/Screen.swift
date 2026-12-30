@@ -1,0 +1,26 @@
+import Dispatch
+import Foundation
+@_implementationOnly import CMetal
+
+/// For _Metal_UIKit: hands over a texture's pixels the way the screen takes them, red first in 8 bits with alpha multiplied in.
+/// `linear` says that half floats hold light, not sRGB. The memory is only there during `use`.
+public func _simPixels<T>(_ texture: any MTLTexture, opaque: Bool, linear: Bool, _ use: (UnsafeRawPointer, _ bytesPerRow: Int) -> T?) -> T? {
+  guard let t = texture as? Texture else { return nil }
+  let w = t.width, h = t.height, from = cm_bytes(t.shared, 0)!, stride = cm_stride(t.shared, 0), format = UInt32(t.pixelFormat.rawValue)
+  if !opaque, t.pixelFormat == .rgba8Unorm || t.pixelFormat == .rgba8Unorm_srgb { return use(from, stride) }
+  return scratch.lock.withLock {
+    let size = w * h * 4
+    if scratch.size < size { scratch.bytes?.deallocate(); scratch.bytes = .allocate(byteCount: size, alignment: 64); scratch.size = size }
+    nonisolated(unsafe) let to = scratch.bytes!.assumingMemoryBound(to: UInt8.self), from = from
+    let bands = max(1, min(h, size >> 18)), ok = cm_shows(format) != 0
+    guard ok else { NSLog("tapsim: pictures in the pixel format %lu can't go on screen", t.pixelFormat.rawValue); return nil }
+    DispatchQueue.concurrentPerform(iterations: bands) { b in
+      for y in h * b / bands..<h * (b + 1) / bands { cm_show(format, from + y * stride, to + y * w * 4, w, opaque ? 1 : 0, linear ? 1 : 0) }
+    }
+    return use(to, w * 4)
+  }
+}
+private final class Scratch: @unchecked Sendable { let lock = NSLock(); var bytes: UnsafeMutableRawPointer?, size = 0 }
+private let scratch = Scratch()
+/// Runs work of another framework in its place among a command buffer's own.
+public func _simRun(_ buffer: any MTLCommandBuffer, _ work: @escaping @Sendable () -> Void) { if let b = buffer as? CommandBuffer { b.add(work) } else { work() } }

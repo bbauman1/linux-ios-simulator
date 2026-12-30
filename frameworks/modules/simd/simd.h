@@ -1,0 +1,168 @@
+// Vectors, matrices and quaternions for C, for headers that an app's shaders and Swift code share.
+// Swift's side is the simd module, which adds the functions. Shaders get their own header, from metalc.
+#ifndef TAPSIM_SIMD_H
+#define TAPSIM_SIMD_H
+#include <stdbool.h>
+#include <stdint.h>
+
+// Nothing is aligned to more than 16 bytes, which is Swift's limit.
+typedef float simd_float2 __attribute__((ext_vector_type(2)));
+typedef float simd_float3 __attribute__((ext_vector_type(3)));
+typedef float simd_float4 __attribute__((ext_vector_type(4)));
+typedef float simd_float8 __attribute__((ext_vector_type(8), aligned(16)));
+typedef float simd_float16 __attribute__((ext_vector_type(16), aligned(16)));
+typedef float simd_float1;
+typedef simd_float2 vector_float2; typedef simd_float3 vector_float3; typedef simd_float4 vector_float4; typedef simd_float8 vector_float8; typedef simd_float16 vector_float16;
+typedef float simd_packed_float2 __attribute__((ext_vector_type(2), aligned(4)));
+typedef float simd_packed_float4 __attribute__((ext_vector_type(4), aligned(4)));
+typedef float simd_packed_float8 __attribute__((ext_vector_type(8), aligned(4)));
+typedef float simd_packed_float16 __attribute__((ext_vector_type(16), aligned(4)));
+typedef double simd_double2 __attribute__((ext_vector_type(2)));
+typedef double simd_double3 __attribute__((ext_vector_type(3), aligned(16)));
+typedef double simd_double4 __attribute__((ext_vector_type(4), aligned(16)));
+typedef double simd_double8 __attribute__((ext_vector_type(8), aligned(16)));
+typedef double simd_double1;
+typedef simd_double2 vector_double2; typedef simd_double3 vector_double3; typedef simd_double4 vector_double4; typedef simd_double8 vector_double8;
+typedef double simd_packed_double2 __attribute__((ext_vector_type(2), aligned(8)));
+typedef double simd_packed_double4 __attribute__((ext_vector_type(4), aligned(8)));
+typedef double simd_packed_double8 __attribute__((ext_vector_type(8), aligned(8)));
+typedef int simd_int2 __attribute__((ext_vector_type(2)));
+typedef int simd_int3 __attribute__((ext_vector_type(3)));
+typedef int simd_int4 __attribute__((ext_vector_type(4)));
+typedef int simd_int8 __attribute__((ext_vector_type(8), aligned(16)));
+typedef int simd_int16 __attribute__((ext_vector_type(16), aligned(16)));
+typedef int simd_int1;
+typedef simd_int2 vector_int2; typedef simd_int3 vector_int3; typedef simd_int4 vector_int4; typedef simd_int8 vector_int8; typedef simd_int16 vector_int16;
+typedef int simd_packed_int2 __attribute__((ext_vector_type(2), aligned(4)));
+typedef int simd_packed_int4 __attribute__((ext_vector_type(4), aligned(4)));
+typedef int simd_packed_int8 __attribute__((ext_vector_type(8), aligned(4)));
+typedef int simd_packed_int16 __attribute__((ext_vector_type(16), aligned(4)));
+typedef unsigned int simd_uint2 __attribute__((ext_vector_type(2)));
+typedef unsigned int simd_uint3 __attribute__((ext_vector_type(3)));
+typedef unsigned int simd_uint4 __attribute__((ext_vector_type(4)));
+typedef unsigned int simd_uint8 __attribute__((ext_vector_type(8), aligned(16)));
+typedef unsigned int simd_uint16 __attribute__((ext_vector_type(16), aligned(16)));
+typedef unsigned int simd_uint1;
+typedef simd_uint2 vector_uint2; typedef simd_uint3 vector_uint3; typedef simd_uint4 vector_uint4; typedef simd_uint8 vector_uint8; typedef simd_uint16 vector_uint16;
+typedef unsigned int simd_packed_uint2 __attribute__((ext_vector_type(2), aligned(4)));
+typedef unsigned int simd_packed_uint4 __attribute__((ext_vector_type(4), aligned(4)));
+typedef unsigned int simd_packed_uint8 __attribute__((ext_vector_type(8), aligned(4)));
+typedef unsigned int simd_packed_uint16 __attribute__((ext_vector_type(16), aligned(4)));
+typedef short simd_short2 __attribute__((ext_vector_type(2)));
+typedef short simd_short3 __attribute__((ext_vector_type(3)));
+typedef short simd_short4 __attribute__((ext_vector_type(4)));
+typedef short simd_short8 __attribute__((ext_vector_type(8)));
+typedef short simd_short16 __attribute__((ext_vector_type(16), aligned(16)));
+typedef short simd_short1;
+typedef simd_short2 vector_short2; typedef simd_short3 vector_short3; typedef simd_short4 vector_short4; typedef simd_short8 vector_short8; typedef simd_short16 vector_short16;
+typedef short simd_packed_short2 __attribute__((ext_vector_type(2), aligned(2)));
+typedef short simd_packed_short4 __attribute__((ext_vector_type(4), aligned(2)));
+typedef short simd_packed_short8 __attribute__((ext_vector_type(8), aligned(2)));
+typedef short simd_packed_short16 __attribute__((ext_vector_type(16), aligned(2)));
+typedef unsigned short simd_ushort2 __attribute__((ext_vector_type(2)));
+typedef unsigned short simd_ushort3 __attribute__((ext_vector_type(3)));
+typedef unsigned short simd_ushort4 __attribute__((ext_vector_type(4)));
+typedef unsigned short simd_ushort8 __attribute__((ext_vector_type(8)));
+typedef unsigned short simd_ushort16 __attribute__((ext_vector_type(16), aligned(16)));
+typedef unsigned short simd_ushort1;
+typedef simd_ushort2 vector_ushort2; typedef simd_ushort3 vector_ushort3; typedef simd_ushort4 vector_ushort4; typedef simd_ushort8 vector_ushort8; typedef simd_ushort16 vector_ushort16;
+typedef unsigned short simd_packed_ushort2 __attribute__((ext_vector_type(2), aligned(2)));
+typedef unsigned short simd_packed_ushort4 __attribute__((ext_vector_type(4), aligned(2)));
+typedef unsigned short simd_packed_ushort8 __attribute__((ext_vector_type(8), aligned(2)));
+typedef unsigned short simd_packed_ushort16 __attribute__((ext_vector_type(16), aligned(2)));
+typedef signed char simd_char2 __attribute__((ext_vector_type(2)));
+typedef signed char simd_char3 __attribute__((ext_vector_type(3)));
+typedef signed char simd_char4 __attribute__((ext_vector_type(4)));
+typedef signed char simd_char8 __attribute__((ext_vector_type(8)));
+typedef signed char simd_char16 __attribute__((ext_vector_type(16)));
+typedef signed char simd_char1;
+typedef simd_char2 vector_char2; typedef simd_char3 vector_char3; typedef simd_char4 vector_char4; typedef simd_char8 vector_char8; typedef simd_char16 vector_char16;
+typedef signed char simd_packed_char2 __attribute__((ext_vector_type(2), aligned(1)));
+typedef signed char simd_packed_char4 __attribute__((ext_vector_type(4), aligned(1)));
+typedef signed char simd_packed_char8 __attribute__((ext_vector_type(8), aligned(1)));
+typedef signed char simd_packed_char16 __attribute__((ext_vector_type(16), aligned(1)));
+typedef unsigned char simd_uchar2 __attribute__((ext_vector_type(2)));
+typedef unsigned char simd_uchar3 __attribute__((ext_vector_type(3)));
+typedef unsigned char simd_uchar4 __attribute__((ext_vector_type(4)));
+typedef unsigned char simd_uchar8 __attribute__((ext_vector_type(8)));
+typedef unsigned char simd_uchar16 __attribute__((ext_vector_type(16)));
+typedef unsigned char simd_uchar1;
+typedef simd_uchar2 vector_uchar2; typedef simd_uchar3 vector_uchar3; typedef simd_uchar4 vector_uchar4; typedef simd_uchar8 vector_uchar8; typedef simd_uchar16 vector_uchar16;
+typedef unsigned char simd_packed_uchar2 __attribute__((ext_vector_type(2), aligned(1)));
+typedef unsigned char simd_packed_uchar4 __attribute__((ext_vector_type(4), aligned(1)));
+typedef unsigned char simd_packed_uchar8 __attribute__((ext_vector_type(8), aligned(1)));
+typedef unsigned char simd_packed_uchar16 __attribute__((ext_vector_type(16), aligned(1)));
+typedef long simd_long2 __attribute__((ext_vector_type(2)));
+typedef long simd_long3 __attribute__((ext_vector_type(3), aligned(16)));
+typedef long simd_long4 __attribute__((ext_vector_type(4), aligned(16)));
+typedef long simd_long8 __attribute__((ext_vector_type(8), aligned(16)));
+typedef long simd_long1;
+typedef simd_long2 vector_long2; typedef simd_long3 vector_long3; typedef simd_long4 vector_long4; typedef simd_long8 vector_long8;
+typedef long simd_packed_long2 __attribute__((ext_vector_type(2), aligned(8)));
+typedef long simd_packed_long4 __attribute__((ext_vector_type(4), aligned(8)));
+typedef long simd_packed_long8 __attribute__((ext_vector_type(8), aligned(8)));
+typedef unsigned long simd_ulong2 __attribute__((ext_vector_type(2)));
+typedef unsigned long simd_ulong3 __attribute__((ext_vector_type(3), aligned(16)));
+typedef unsigned long simd_ulong4 __attribute__((ext_vector_type(4), aligned(16)));
+typedef unsigned long simd_ulong8 __attribute__((ext_vector_type(8), aligned(16)));
+typedef unsigned long simd_ulong1;
+typedef simd_ulong2 vector_ulong2; typedef simd_ulong3 vector_ulong3; typedef simd_ulong4 vector_ulong4; typedef simd_ulong8 vector_ulong8;
+typedef unsigned long simd_packed_ulong2 __attribute__((ext_vector_type(2), aligned(8)));
+typedef unsigned long simd_packed_ulong4 __attribute__((ext_vector_type(4), aligned(8)));
+typedef unsigned long simd_packed_ulong8 __attribute__((ext_vector_type(8), aligned(8)));
+#if defined(__x86_64__) || defined(__aarch64__)
+typedef _Float16 simd_half2 __attribute__((ext_vector_type(2)));
+typedef _Float16 simd_half3 __attribute__((ext_vector_type(3)));
+typedef _Float16 simd_half4 __attribute__((ext_vector_type(4)));
+typedef _Float16 simd_half8 __attribute__((ext_vector_type(8)));
+typedef _Float16 simd_half16 __attribute__((ext_vector_type(16), aligned(16)));
+typedef _Float16 simd_half1;
+typedef simd_half2 vector_half2; typedef simd_half3 vector_half3; typedef simd_half4 vector_half4; typedef simd_half8 vector_half8; typedef simd_half16 vector_half16;
+typedef _Float16 simd_packed_half2 __attribute__((ext_vector_type(2), aligned(2)));
+typedef _Float16 simd_packed_half4 __attribute__((ext_vector_type(4), aligned(2)));
+typedef _Float16 simd_packed_half8 __attribute__((ext_vector_type(8), aligned(2)));
+typedef _Float16 simd_packed_half16 __attribute__((ext_vector_type(16), aligned(2)));
+#endif
+typedef struct { simd_float2 columns[2]; } simd_float2x2;
+typedef simd_float2x2 matrix_float2x2;
+typedef struct { simd_float3 columns[2]; } simd_float2x3;
+typedef simd_float2x3 matrix_float2x3;
+typedef struct { simd_float4 columns[2]; } simd_float2x4;
+typedef simd_float2x4 matrix_float2x4;
+typedef struct { simd_float2 columns[3]; } simd_float3x2;
+typedef simd_float3x2 matrix_float3x2;
+typedef struct { simd_float3 columns[3]; } simd_float3x3;
+typedef simd_float3x3 matrix_float3x3;
+typedef struct { simd_float4 columns[3]; } simd_float3x4;
+typedef simd_float3x4 matrix_float3x4;
+typedef struct { simd_float2 columns[4]; } simd_float4x2;
+typedef simd_float4x2 matrix_float4x2;
+typedef struct { simd_float3 columns[4]; } simd_float4x3;
+typedef simd_float4x3 matrix_float4x3;
+typedef struct { simd_float4 columns[4]; } simd_float4x4;
+typedef simd_float4x4 matrix_float4x4;
+typedef struct { simd_float4 vector; } simd_quatf;
+typedef struct { simd_double2 columns[2]; } simd_double2x2;
+typedef simd_double2x2 matrix_double2x2;
+typedef struct { simd_double3 columns[2]; } simd_double2x3;
+typedef simd_double2x3 matrix_double2x3;
+typedef struct { simd_double4 columns[2]; } simd_double2x4;
+typedef simd_double2x4 matrix_double2x4;
+typedef struct { simd_double2 columns[3]; } simd_double3x2;
+typedef simd_double3x2 matrix_double3x2;
+typedef struct { simd_double3 columns[3]; } simd_double3x3;
+typedef simd_double3x3 matrix_double3x3;
+typedef struct { simd_double4 columns[3]; } simd_double3x4;
+typedef simd_double3x4 matrix_double3x4;
+typedef struct { simd_double2 columns[4]; } simd_double4x2;
+typedef simd_double4x2 matrix_double4x2;
+typedef struct { simd_double3 columns[4]; } simd_double4x3;
+typedef simd_double4x3 matrix_double4x3;
+typedef struct { simd_double4 columns[4]; } simd_double4x4;
+typedef simd_double4x4 matrix_double4x4;
+typedef struct { simd_double4 vector; } simd_quatd;
+
+#ifndef __swift__
+#include "functions.h"
+#endif
+#endif

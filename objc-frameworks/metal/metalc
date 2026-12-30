@@ -344,6 +344,7 @@ class Library:
 
     def note(self, stage, name, call, result, parameters, notes):
         # Arguments without an index take the first free one, in order.
+        parameters = [(f, r if any(t in SPACES for t in r) else [t for t in r if t not in ("const", "struct")]) for f, r in parameters]
         taken = {k: {int(f[k]) for f, _ in parameters if f.get(k, "").isdigit()} for k in ("buffer", "texture", "sampler")}
         for found, rest in parameters:
             if not found and any("color" in at for _, _, _, at in self.structs.get(rest[0], [])):

@@ -507,7 +507,7 @@ void RunFibers(void (*body)(void *, uint32_t), void *context, uint32_t count) {
 }  // namespace
 
 void tm_draw(const TMDraw *d, const uint32_t *indices, uint32_t start, uint32_t count, uint32_t instances) {
-  if (!count || !d->vertex || d->vertex->position < 0 || !d->samples || d->samples > TMSamples) return;
+  if (!count || !d->vertex || !d->samples || d->samples > TMSamples) return;
   uint32_t first = start, n = count, size = Max(d->vertex->resultSize, 16u);
   if (indices) {
     uint32_t lo = UINT32_MAX, hi = 0;
@@ -532,6 +532,7 @@ void tm_draw(const TMDraw *d, const uint32_t *indices, uint32_t start, uint32_t 
         d->vertex->vertex(&given, first + i, d->instanceStart + instance, results + (size_t)size * i);
       }
     });
+    if (d->vertex->position < 0) continue;  // it only writes to buffers
     auto v = [&](uint32_t i) { return results + (size_t)size * (indices ? indices[i] - first : i); };
     switch (d->primitive) {
       case 0: for (uint32_t i = 0; i < count; i++) all.point(v(i), i); break;

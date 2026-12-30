@@ -1,0 +1,4 @@
+module simd [system] {
+  header "simd.h"
+  export *
+}

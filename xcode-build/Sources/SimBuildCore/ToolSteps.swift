@@ -130,7 +130,7 @@ public enum ToolSteps {
             // An override that an extension declares
             || text.contains("override ") && text.contains(#/\bextension [A-Z]/#)
             // These bring UIKit along, and their delegates need it.
-            || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
+            || text.contains(#/\bimport (AVFoundation|AVKit|AuthenticationServices|MediaPlayer|MessageUI|MetalKit|PhotosUI|QuickLook|QuartzCore|SafariServices|WebKit)\b/#)
     }
 
     /// Writes copies of the files that ask about the platform, lets a rewriter change them further, and writes an overlay that
