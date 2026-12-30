@@ -292,6 +292,8 @@ SOKind so_kind(void *p) {
 #define IS(c, k) if ([o isKindOfClass:[c class]]) return k
   IS(NSString, SO_STRING); IS(NSNumber, SO_NUMBER); IS(NSArray, SO_ARRAY); IS(NSDictionary, SO_DICTIONARY); IS(NSSet, SO_SET);
   IS(NSDate, SO_DATE); IS(NSURL, SO_URL); IS(NSData, SO_DATA); IS(NSIndexPath, SO_INDEX_PATH); IS(NSIndexSet, SO_INDEX_SET);
+  // Keeps its identity: notes and delegates name it
+  if ([o isKindOfClass:NSTextStorage.class]) return SO_OTHER;
   IS(NSAttributedString, SO_ATTRIBUTED); IS(SOBox, SO_BOX); IS(NSNull, SO_NULL); IS(NSValue, SO_VALUE); IS(NSError, SO_NSERROR); IS(NSDateComponents, SO_DATE_COMPONENTS); IS(NSDateInterval, SO_DATE_INTERVAL);
   IS(NSTimeZone, SO_TIME_ZONE); IS(NSLocale, SO_LOCALE); IS(NSCalendar, SO_CALENDAR); IS(NSBundle, SO_BUNDLE);
   static Class color; if (!color) color = objc_getClass("SIMCGColor");
