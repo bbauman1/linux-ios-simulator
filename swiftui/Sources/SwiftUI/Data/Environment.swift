@@ -17,15 +17,11 @@ public struct EnvironmentValues: CustomStringConvertible {
     /// Two environments with the same id hold the same values.
     private(set) var id = 0
 
-    /// The value that UIKit has for a key that the app bridges to its traits. The host sets this.
-    @_spi(Host) nonisolated(unsafe) public static var bridged: ((any EnvironmentKey.Type, EnvironmentValues) -> Any?)?
-    /// Makes views read their values again, after those that come from outside have changed.
-    @_spi(Host) public mutating func outsideChanged() { id = EnvironmentID.shared.next() }
     public init() {}
 
     public subscript<K: EnvironmentKey>(key: K.Type) -> K.Value {
         get {
-            guard let value = values[ObjectIdentifier(key)] else { return Self.bridged?(key, self) as? K.Value ?? K.defaultValue }
+            guard let value = values[ObjectIdentifier(key)] else { return K.defaultValue }
             return value as! K.Value
         }
         set {
