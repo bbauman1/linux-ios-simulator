@@ -50,7 +50,9 @@
    "branch": "viewer/queue-tidy",
    "sha": "6e2b2f23dc5ae3bac5fe89876ac2a47333180cae",
    "title": "Don't test the same group twice in the merge queue",
-   "since": 1798654403.4784985
+   "since": 1798654403.4784985,
+   "ok": "6e2b2f23dc5ae3bac5fe89876ac2a47333180cae",
+   "on": "1427b9cfbd5f404c299893cfd7bca75b989eed61"
   }
  ],
  "refused": {
@@ -68,11 +70,10 @@
    465,
    475,
    476,
-   478,
-   479
+   478
   ],
   "since": 1798654113.5699778,
-  "beat": 1798654450.2541137
+  "beat": 1798654454.5424905
  },
  "limit": 8,
  "runs": [
@@ -135,18 +136,6 @@
    ],
    "since": 1798654306.319407,
    "beat": 1798654416.1836884
-  },
-  {
-   "by": "c34c672c",
-   "kind": "check",
-   "prs": [
-    479
-   ],
-   "shas": [
-    "6e2b2f23dc5ae3bac5fe89876ac2a47333180cae"
-   ],
-   "since": 1798654412.0496087,
-   "beat": 1798654412.049609
   },
   {
    "by": "91a6be51",
