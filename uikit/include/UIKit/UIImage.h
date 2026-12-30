@@ -149,6 +149,9 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 @property(nonatomic, readonly) BOOL allowsImageOutput;
 @end
 @interface UIGraphicsImageRendererFormat : UIGraphicsRendererFormat
+// Again, because Swift would give the superclass otherwise.
++ (instancetype)defaultFormat;
++ (instancetype)preferredFormat;
 @property(nonatomic) CGFloat scale;
 @property(nonatomic) BOOL opaque;
 @end
@@ -162,6 +165,7 @@ UIKIT_EXTERN void UIRectFill(CGRect rect);
 - (BOOL)runDrawingActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))drawingActions completionActions:(nullable void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))completionActions error:(NSError *_Nullable *_Nullable)error;
 - (UIImage *)imageWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
 - (NSData *)PNGDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
+- (NSData *)JPEGDataWithCompressionQuality:(CGFloat)compressionQuality actions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *context))actions;
 @end
 typedef NS_ENUM(NSInteger, UIGraphicsImageRendererFormatRange) { UIGraphicsImageRendererFormatRangeUnspecified = -1, UIGraphicsImageRendererFormatRangeAutomatic, UIGraphicsImageRendererFormatRangeExtended, UIGraphicsImageRendererFormatRangeStandard };
 @interface UIGraphicsImageRendererFormat (UIImageRange)

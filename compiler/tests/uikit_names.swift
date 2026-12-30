@@ -157,5 +157,10 @@ check(region === gauge.layoutMarginsGuide && gauge.edgeInsets(for: .safeArea()).
 let help = UIButton(); help.toolTip = "Help"
 let pointer = UIPointerStyle.system(); pointer.accessories = [.arrow(.top)]
 check(help.toolTipInteraction?.defaultToolTip == "Help" && pointer.accessories[0].position == .top, "tool tips")
+let shape = UIGraphicsImageRendererFormat.default(); shape.scale = 1; shape.opaque = true
+let small = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4), format: shape)
+UIGraphicsImageRendererFormat.preferred().scale = 2
+UIGraphicsPDFRendererFormat.default().documentInfo = [:]
+check(small.image { _ in }.scale == 1 && small.jpegData(withCompressionQuality: 0.8) { _ in }.count > 100, "renderer formats")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)

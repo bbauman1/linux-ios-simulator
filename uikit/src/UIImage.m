@@ -536,6 +536,8 @@ NSData *UIImageJPEGRepresentation(UIImage *i, CGFloat q) { return Encode(i, MAX(
 - (BOOL)allowsImageOutput { return NO; }
 @end
 @implementation UIGraphicsImageRendererFormat
++ (instancetype)defaultFormat { return [super defaultFormat]; }
++ (instancetype)preferredFormat { return [super preferredFormat]; }
 - (id)copyWithZone:(NSZone *)z { UIGraphicsImageRendererFormat *f = [super copyWithZone:z]; f.scale = _scale; f.opaque = _opaque; return f; }
 - (instancetype)init { if ((self = [super init])) _scale = UIScreen.mainScreen.scale; return self; }
 @end
@@ -581,6 +583,7 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
   @try { actions(c); } @finally { UIGraphicsPopContext(); }
   return c.currentImage;
 }
+- (NSData *)JPEGDataWithCompressionQuality:(CGFloat)q actions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions { return UIImageJPEGRepresentation([self imageWithActions:actions], q); }
 - (NSData *)PNGDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions { return UIImagePNGRepresentation([self imageWithActions:actions]); }
 @end
 
