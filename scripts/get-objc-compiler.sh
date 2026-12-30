@@ -70,7 +70,7 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
       case $1 in
         foundation) "$root/compiler/overlay/build.sh" "$S/overlay";;
         # The versions of Apple's frameworks that Objective-C code calls
-        objective-c) cmake -S "$root/objc-frameworks" -B "$to/frameworks" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++ -DCMAKE_OBJC_COMPILER=clang \
+        objective-c) cmake -S "$root/objc-frameworks" -B "$to/frameworks" -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$(command -v clang)" -DCMAKE_CXX_COMPILER="$(command -v clang++)" -DCMAKE_OBJC_COMPILER="$(command -v clang)" \
             -DGNUSTEP_PREFIX="$S/gnustep" -DSIMRENDER_LIBRARY="$sim/render/lib/libsimrender.so" &&
           cmake --build "$to/frameworks" -j "$(nproc)" --target MediaFrameworks CommonCrypto CoreText MetalKit;;
         frameworks) "$root/compiler/overlay/build-frameworks.py" "$S/overlay";;

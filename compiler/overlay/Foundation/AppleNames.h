@@ -20,7 +20,7 @@ typedef NSString *NSURLResourceKey;
 
 /// The times of one request. Nothing measures them yet: a task's metrics are empty.
 __attribute__((swift_name("URLSessionTaskTransactionMetrics"))) GS_EXPORT_CLASS
-#if defined(__swift__) && !__has_include(<CoreFoundation/CFBase.h>)
+#if defined(__swift__) && !defined(SIM_C_CORE_FOUNDATION)
 // Headers of an app's Objective-C packages mention Core Foundation's types. Swift sees the Foundation classes that they are.
 typedef NSString *CFStringRef;
 typedef NSMutableString *CFMutableStringRef;

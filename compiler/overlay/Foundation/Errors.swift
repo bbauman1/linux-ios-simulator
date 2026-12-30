@@ -50,3 +50,6 @@ public func _getErrorDefaultUserInfo<T: Error>(_ error: T) -> AnyObject? {
   }
   return info as NSDictionary
 }
+
+/// `catch CocoaError.fileNoSuchFile`
+extension CocoaError.Code { public static func ~= (code: Self, error: any Error) -> Bool { (error as? CocoaError)?.code == code } }
