@@ -68,8 +68,6 @@ extension NSObject {
 extension UIApplication {
     /// Libraries that may be part of an app extension ask for the shared application by name.
     public static func value(forKey key: String) -> Any? { ["sharedApplication", "shared"].contains(key) ? shared : nil }
-    public static func responds(to s: Selector!) -> Bool { value(forKey: s.description) != nil }
-    @discardableResult public static func perform(_ s: Selector!) -> Unmanaged<AnyObject>! { value(forKey: s.description).map { .passUnretained($0 as AnyObject) } }
 }
 /// The source rewriter turns function pointer types that take an object and a selector into closures.
 public func unsafeBitCast<T>(_ method: IMP?, to type: T.Type) -> T {
