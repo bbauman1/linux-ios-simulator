@@ -35,7 +35,7 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)set;
 - (void)setFill;
 - (void)setStroke;
-@property(class, nonatomic, readonly) UIColor *blackColor, *whiteColor, *clearColor, *grayColor, *darkGrayColor, *lightGrayColor;
+@property(class, nonatomic, readonly) UIColor *blackColor, *whiteColor, *clearColor, *grayColor, *darkGrayColor, *lightGrayColor, *darkTextColor, *lightTextColor;
 @property(class, nonatomic, readonly) UIColor *redColor, *greenColor, *blueColor, *cyanColor, *yellowColor, *magentaColor, *orangeColor, *purpleColor, *brownColor;
 @property(class, nonatomic, readonly) UIColor *systemRedColor, *systemGreenColor, *systemBlueColor, *systemOrangeColor, *systemYellowColor, *systemPinkColor, *systemPurpleColor, *systemTealColor, *systemIndigoColor, *systemMintColor, *systemCyanColor, *systemBrownColor;
 @property(class, nonatomic, readonly) UIColor *systemGrayColor, *systemGray2Color, *systemGray3Color, *systemGray4Color, *systemGray5Color, *systemGray6Color;

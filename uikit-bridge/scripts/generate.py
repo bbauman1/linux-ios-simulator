@@ -636,7 +636,7 @@ class Generator:
 
     def emit_class(self, name):
         sup = self.supers.get(name)
-        base = sup if sup and sup.split("<")[0] in self.w.classes else "_SIMObject"
+        base = sup if sup and sup.split("<")[0] in self.w.classes else "_SIMObject" if self.is_main(name) else "_SIMPlain"
         chain = self.ancestors(name)
         inherited = {member_key(d) for a in chain for d in self.class_decls[a]}
         above = {p for a in chain for p in self.protocol_closure(self.conforms[a])}
