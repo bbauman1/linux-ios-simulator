@@ -78,9 +78,9 @@ CF_SWIFT_NAME(CMSampleBufferCreateCopyWithNewTiming(allocator:sampleBuffer:sampl
 CF_EXPORT OSStatus CMSampleBufferCreateCopyWithNewTiming(CFAllocatorRef a, CMSampleBufferRef b, CMItemCount n, const CMSampleTimingInfo *timing, CF_RETURNS_RETAINED CMSampleBufferRef _Nullable *_Nonnull out);
 CF_SWIFT_NAME(CMSampleBufferCreateForImageBuffer(allocator:imageBuffer:dataReady:makeDataReadyCallback:refcon:formatDescription:sampleTiming:sampleBufferOut:))
 CF_EXPORT OSStatus CMSampleBufferCreateForImageBuffer(CFAllocatorRef a, CVImageBufferRef b, bool ready, OSStatus (*_Nullable makeReady)(CMSampleBufferRef, void *_Nullable), void *_Nullable info, CMVideoFormatDescriptionRef d, const CMSampleTimingInfo *timing, CF_RETURNS_RETAINED CMSampleBufferRef _Nullable *_Nonnull out);
-CF_EXPORT CVImageBufferRef CMSampleBufferGetImageBuffer(CMSampleBufferRef b);
-CF_EXPORT CMBlockBufferRef CMSampleBufferGetDataBuffer(CMSampleBufferRef b);
-CF_EXPORT CMFormatDescriptionRef CMSampleBufferGetFormatDescription(CMSampleBufferRef b);
+CF_EXPORT CF_RETURNS_NOT_RETAINED CVImageBufferRef _Nullable CMSampleBufferGetImageBuffer(CMSampleBufferRef b);
+CF_EXPORT CF_RETURNS_NOT_RETAINED CMBlockBufferRef _Nullable CMSampleBufferGetDataBuffer(CMSampleBufferRef b);
+CF_EXPORT CF_RETURNS_NOT_RETAINED CMFormatDescriptionRef _Nullable CMSampleBufferGetFormatDescription(CMSampleBufferRef b);
 CF_EXPORT CMTime CMSampleBufferGetPresentationTimeStamp(CMSampleBufferRef b);
 CF_EXPORT CMTime CMSampleBufferGetOutputPresentationTimeStamp(CMSampleBufferRef b);
 CF_EXPORT CMTime CMSampleBufferGetDuration(CMSampleBufferRef b);
@@ -88,8 +88,8 @@ CF_EXPORT CMItemCount CMSampleBufferGetNumSamples(CMSampleBufferRef b);
 CF_EXPORT Boolean CMSampleBufferDataIsReady(CMSampleBufferRef b);
 CF_EXPORT OSStatus CMSampleBufferGetSampleTimingInfoArray(CMSampleBufferRef b, CMItemCount n, CMSampleTimingInfo *out, CMItemCount *needed);
 CF_EXPORT OSStatus CMSampleBufferGetAudioBufferListWithRetainedBlockBuffer(CMSampleBufferRef b, size_t *needed, AudioBufferList *out, size_t size, CFAllocatorRef x, CFAllocatorRef y, uint32_t flags, CMBlockBufferRef *block);
-CF_EXPORT CFTypeRef CMGetAttachment(CFTypeRef target, CFStringRef key, uint32_t *mode);
+CF_EXPORT CF_RETURNS_NOT_RETAINED CFTypeRef _Nullable CMGetAttachment(CFTypeRef target, CFStringRef key, uint32_t *_Nullable mode);
 /// One dictionary for each sample, which the caller may change.
-CF_EXPORT CFArrayRef _Nullable CMSampleBufferGetSampleAttachmentsArray(CMSampleBufferRef b, bool create) CF_SWIFT_NAME(CMSampleBufferGetSampleAttachmentsArray(_:createIfNecessary:));
+CF_EXPORT CF_RETURNS_NOT_RETAINED CFArrayRef _Nullable CMSampleBufferGetSampleAttachmentsArray(CMSampleBufferRef b, bool create) CF_SWIFT_NAME(CMSampleBufferGetSampleAttachmentsArray(_:createIfNecessary:));
 CF_EXPORT const CFStringRef kCMSampleAttachmentKey_DisplayImmediately, kCMSampleAttachmentKey_NotSync, kCMSampleAttachmentKey_DependsOnOthers, kCMSampleAttachmentKey_DoNotDisplay;
 #pragma clang diagnostic pop
