@@ -190,13 +190,14 @@ extension Stepper where Label == Text {
 
 public struct ProgressView<Label: View, CurrentValueLabel: View>: View {
     let value: Double?, label: Label, currentValueLabel: CurrentValueLabel
+    var progress: Progress?
     @Environment(\.progressViewStyle) private var style
     init(value: Double?, total: Double, label: Label, currentValueLabel: CurrentValueLabel) { (self.value, self.label, self.currentValueLabel) = (value.map { min(max($0 / total, 0), 1) }, label, currentValueLabel) }
     public init<V: BinaryFloatingPoint>(value: V?, total: V = 1, @ViewBuilder label: () -> Label, @ViewBuilder currentValueLabel: () -> CurrentValueLabel) { self.init(value: value.map { Double($0) }, total: Double(total), label: label(), currentValueLabel: currentValueLabel()) }
     public var body: some View {
         let configuration = ProgressViewStyleConfiguration(fractionCompleted: value, label: Label.self == EmptyView.self ? nil : StyleContent(view: AnyView(label)),
                                                            currentValueLabel: CurrentValueLabel.self == EmptyView.self ? nil : StyleContent(view: AnyView(currentValueLabel)))
-        if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
+        if let progress { FollowedProgress(progress: progress) } else if let style { style.make(configuration) } else { ProgressBody(configuration: configuration, isCircular: value == nil) }
     }
 }
 struct ProgressBody: View {
@@ -327,9 +328,12 @@ final class TextInputNode: EvaluatingNode {
         reevaluate()
     }
     private var field: TextInputField { view as! TextInputField }
+    /// The selection that the app and the field last agreed on.
+    var toldSelection: TextSelection?
     private var lastString = "", isFocused = false, showsHandles = false, selection: Range<Int>?
     override func reevaluate() {
         let (string, wantsFocus) = evaluate {
+            _ = env.fieldSelection?.wrappedValue
             isFocused = host.editing.focusedID.get() == id
             selection = isFocused ? host.editing.selection.get() ?? -1..<(-1) : nil
             showsHandles = isFocused && selection?.isEmpty == false
@@ -340,6 +344,9 @@ final class TextInputNode: EvaluatingNode {
         // For changes that don't come from the keyboard, such as the button that clears a search.
         if string.isEmpty != lastString.isEmpty, host.editing.focusedID.current == id { host.editing.textChanged() }
         lastString = string
+        if let binding = env.fieldSelection, isFocused {
+            host.scheduleAfterLayout { [weak self] in if let self, isMounted { syncSelection(binding, field.text.wrappedValue) } }
+        }
         var shown = field.isSecure ? String(repeating: "•", count: string.count) : string
         // An empty last line has a height too.
         if field.isMultiline, shown.last == "\n" { shown += "\u{200B}" }
@@ -393,9 +400,12 @@ final class TextInputNode: EvaluatingNode {
 public struct TextField<Label: View>: View {
     let prompt: Text, text: Binding<String>
     var isMultiline = false, value: FieldValue?, events = FieldEvents()
+    var selection: Binding<TextSelection?>?
     @Environment(\.textFieldStyle) private var style
     public var body: some View {
-        if let value {
+        if let selection {
+            TextField(prompt: prompt, text: text, isMultiline: isMultiline).environment(\.fieldSelection, selection)
+        } else if let value {
             ValueFieldBody(prompt: prompt, value: value, isMultiline: isMultiline).environment(\.fieldEvents, events)
         } else if events.editingChanged != nil || events.commit != nil {
             TextField(prompt: prompt, text: text, isMultiline: isMultiline).environment(\.fieldEvents, events)
@@ -417,10 +427,13 @@ extension TextField {
 public struct TextEditor: View {
     @Binding var text: String
     @Environment(\.hidesScrollBackground) private var isBare
+    var selection: Binding<TextSelection?>?
     public init(text: Binding<String>) { _text = text }
+    public init(text: Binding<String>, selection: Binding<TextSelection?>) { _text = text; self.selection = selection }
     public var body: some View {
         ScrollView { TextInputField(prompt: Text(verbatim: ""), text: Binding(get: { [text] in _ = text; return _text.wrappedValue }, set: { _text.wrappedValue = $0 }), isSecure: false, isMultiline: true).padding(EdgeInsets(top: 8, leading: 5, bottom: 8, trailing: 5)) }
             .background(isBare ? Color.clear : Color.systemBackground)
+            .environment(\.fieldSelection, selection)
     }
 }
 extension TextGeometry {

@@ -305,7 +305,7 @@ export class Simulator extends EventEmitter<Events> {
     if (message.type === "frame") {
       const rect = message.rect as Rect;
       // Without `rects`, the payload is all of `rect`.
-      const change: Change = { shift: (message.shift ?? 0) as number, moved: (message.moved ?? []) as Rect[], rects: (message.rects ?? [rect]) as Rect[], data: payload };
+      const change: Change = { shift: (message.shift ?? 0) as number, moved: (message.moved ?? []) as Rect[], rects: (message.rects ?? [rect]) as Rect[], packed: message.packed === true, data: payload };
       this.framebuffer.apply(message.width as number, message.height as number, change);
       if (this.state.status === "starting") this.#update({ status: "running" });
       this.emit("frame", rect, change);

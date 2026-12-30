@@ -200,11 +200,8 @@ extension Shape {
     nonisolated public func sizeThatFits(_ proposal: ProposedViewSize) -> CGSize { proposal.replacingUnspecifiedDimensions() }
     public var body: _ShapeView<Self, ForegroundStyle> { _ShapeView(shape: self, style: ForegroundStyle()) }
     public func fill<S: ShapeStyle>(_ content: S = ForegroundStyle(), style: FillStyle = FillStyle()) -> _ShapeView<Self, S> { .init(shape: self, style: content, fill: style) }
-    public func stroke<S: ShapeStyle>(_ content: S, style: StrokeStyle) -> _ShapeView<Self, S> { .init(shape: self, style: content, stroke: style) }
-    public func stroke<S: ShapeStyle>(_ content: S, lineWidth: CGFloat = 1) -> _ShapeView<Self, S> { stroke(content, style: StrokeStyle(lineWidth: lineWidth)) }
-    public func stroke(lineWidth: CGFloat = 1) -> _ShapeView<Self, ForegroundStyle> { stroke(ForegroundStyle(), lineWidth: lineWidth) }
-    public func stroke(style: StrokeStyle) -> _ShapeView<Self, ForegroundStyle> { stroke(ForegroundStyle(), style: style) }
-    public func offset(x: CGFloat = 0, y: CGFloat = 0) -> some Shape { _MappedShape(base: self) { rect, base in base.path(in: rect).offsetBy(dx: x, dy: y) } }
+    public func stroke<S: ShapeStyle>(_ content: S, style: StrokeStyle, antialiased: Bool = true) -> _ShapeView<Self, S> { .init(shape: self, style: content, stroke: style) }
+    public func stroke<S: ShapeStyle>(_ content: S, lineWidth: CGFloat = 1, antialiased: Bool = true) -> _ShapeView<Self, S> { stroke(content, style: StrokeStyle(lineWidth: lineWidth)) }
 }
 struct _MappedShape<Base: Shape>: Shape {
     var base: Base
@@ -282,44 +279,34 @@ extension Path {
 
 public struct _ShapeView<S: Shape, Style: ShapeStyle>: View, PrimitiveView {
     public typealias Body = Never
-    let shape: S, style: Style
+    public let shape: S
+    let style: Style
     var fill = FillStyle()
     var stroke: StrokeStyle?
     nonisolated init(shape: S, style: Style, fill: FillStyle = FillStyle(), stroke: StrokeStyle? = nil) { (self.shape, self.style, self.fill, self.stroke) = (shape, style, fill, stroke) }
-    func makeNode(_ context: NodeContext) -> Node {
-        LeafNode(context) { node, view in
-            let view = view as! Self
-            let paint = AnyShapeStyle(view.style).paint(in: node.env), shape = view.shape
-            let morph = AnimatableNumbers.list(shape.animatableData).map { numbers in
-                ShapeMorph(type: ObjectIdentifier(S.self), numbers: numbers) { rect, numbers in
-                    var shape = shape, rest = numbers[...]
-                    if let data = AnimatableNumbers.make(S.AnimatableData.self, &rest) { shape.animatableData = data }
-                    return shape.path(in: rect)
-                }
+    func makeNode(_ context: NodeContext) -> Node { LeafNode(context) { node, view in (view as! Self).item(node) } }
+    fileprivate func item(_ node: LeafNode) -> LayoutItem {
+        // An outline is drawn as a line, which is quicker than filling it.
+        if stroke == nil, let line = shape as? any StrokedShape { return line.item(node, style) }
+        let paint = AnyShapeStyle(style).paint(in: node.env), shape = shape, drawing = ShapeDrawing(evenOdd: fill.isEOFilled, stroke: stroke)
+        let morph = AnimatableNumbers.list(shape.animatableData).map { numbers in
+            ShapeMorph(type: ObjectIdentifier(S.self), numbers: numbers) { rect, numbers in
+                var shape = shape, rest = numbers[...]
+                if let data = AnimatableNumbers.make(S.AnimatableData.self, &rest) { shape.animatableData = data }
+                return shape.path(in: rect)
             }
-            return ContentItem(id: node.host.itemID(node.id, 0), size: { view.shape.sizeThatFits($0) },
-                               content: { .shape(view.shape.path(in: $0), paint, .init(evenOdd: view.fill.isEOFilled, stroke: view.stroke)) }, morph: morph)
         }
+        return ContentItem(id: node.host.itemID(node.id, 0), size: { shape.sizeThatFits($0) }, content: { .shape(shape.path(in: $0), paint, drawing) }, morph: morph)
     }
-    public func stroke<T: ShapeStyle>(_ content: T, lineWidth: CGFloat = 1) -> some View {
-        overlay(shape.stroke(content, lineWidth: lineWidth))
-    }
-    public func strokeBorder<T: ShapeStyle>(_ content: T, lineWidth: CGFloat = 1) -> some View where S: InsettableShape {
-        overlay(shape.strokeBorder(content, lineWidth: lineWidth))
-    }
+}
+@MainActor private protocol StrokedShape { func item<Style: ShapeStyle>(_ node: LeafNode, _ paint: Style) -> LayoutItem }
+extension _StrokedShape: StrokedShape {
+    fileprivate func item<Style: ShapeStyle>(_ node: LeafNode, _ paint: Style) -> LayoutItem { _ShapeView(shape: shape, style: paint, stroke: style).item(node) }
 }
 
 public protocol InsettableShape: Shape {
     associatedtype InsetShape: InsettableShape
     nonisolated func inset(by amount: CGFloat) -> InsetShape
-}
-extension InsettableShape {
-    public func strokeBorder<S: ShapeStyle>(_ content: S = ForegroundStyle(), lineWidth: CGFloat = 1) -> some View {
-        inset(by: lineWidth / 2).stroke(content, lineWidth: lineWidth)
-    }
-    public func strokeBorder<S: ShapeStyle>(_ content: S, style: StrokeStyle) -> some View {
-        inset(by: style.lineWidth / 2).stroke(content, style: style)
-    }
 }
 public struct _InsetShape<Base: InsettableShape>: InsettableShape {
     var base: Base, amount: CGFloat
