@@ -27,6 +27,13 @@
    "sha": "1b54530d4e17c52fd52029006c59af57310ea138",
    "title": "Turn a running device, and never miss a quick edit",
    "since": 1798613558.468329
+  },
+  {
+   "pr": 290,
+   "branch": "glass/bottom-bar",
+   "sha": "34684a6fc77c0fb41f94bc6a57f517cc26b89e41",
+   "title": "Labels of disabled glass buttons as on iOS 27.2",
+   "since": 1798613581.4208348
   }
  ],
  "refused": {},
