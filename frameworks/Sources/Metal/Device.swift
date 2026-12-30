@@ -44,6 +44,11 @@ final class Device: NSObject, MTLDevice, @unchecked Sendable {
   }
   func makeBuffer(bytesNoCopy p: UnsafeMutableRawPointer, length: Int, options: MTLResourceOptions, deallocator: ((UnsafeMutableRawPointer, Int) -> Void)?) -> (any MTLBuffer)? { length > 0 ? Buffer(p, length, options, free: deallocator) : nil }
   func makeTexture(descriptor: MTLTextureDescriptor) -> (any MTLTexture)? { Texture(descriptor) }
+  func makeTexture(descriptor d: MTLTextureDescriptor, iosurface s: IOSurfaceRef, plane: Int) -> (any MTLTexture)? {
+    let bytes = d.pixelFormat.stored.bytes
+    guard d.textureType == .type2D, d.mipmapLevelCount == 1, Blocks(d.pixelFormat) == nil, plane >= 0, plane < max(1, s.planeCount), d.width <= s.widthOfPlane(at: plane), d.height <= s.heightOfPlane(at: plane), d.width * bytes <= s.bytesPerRowOfPlane(at: plane) else { return nil }
+    return Texture(d, memory: s.baseAddressOfPlane(at: plane), stride: s.bytesPerRowOfPlane(at: plane), owner: s)
+  }
   func makeSharedTexture(descriptor: MTLTextureDescriptor) -> (any MTLTexture)? { Texture(descriptor) }
   func makeSharedTexture(handle: MTLSharedTextureHandle) -> (any MTLTexture)? { nil }
   func makeSamplerState(descriptor: MTLSamplerDescriptor) -> (any MTLSamplerState)? { Sampler(descriptor) }
