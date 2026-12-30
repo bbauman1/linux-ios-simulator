@@ -70,7 +70,8 @@ import Testing
     try Data("""
     <svg><g id="Guides"><line id="Baseline-M" x1="0" x2="900" y1="500" y2="500"/>
       <line id="left-margin-Regular-M" x1="190" x2="190" y1="0" y2="9"/><line id="right-margin-Regular-M" x1="310" x2="310" y1="0" y2="9"/></g>
-     <g id="Symbols"><g id="Regular-M" transform="matrix(1 0 0 1 190 500)">
+     <g id="Symbols"><g
+       id="Regular-M" transform="matrix(1 0 0 1 190 500)">
       <path class="hierarchical-0:secondary" d="M10-80h100v100H10Z"/><path class="hierarchical-1:primary" d="M20-70L40-70 40-50z"/></g></g></svg>
     """.utf8).write(to: assets.appendingPathComponent("box.svg"))
     let name = CustomSymbol.prefix + BundledName.join("flavors/box", Bundle(path: folder.path)), font = ResolvedFont(size: 20)
