@@ -39,7 +39,9 @@ typedef double Float64;
 
 typedef signed long CFIndex;
 typedef unsigned long CFTypeID, CFHashCode, CFOptionFlags;
-#ifdef __swift__
+#if __has_include(<MacTypes.h>)
+#include <MacTypes.h>  // the custom Swift compiler's
+#elif defined(__swift__)
 typedef bool Boolean;  // Swift sees Apple's Boolean as Bool
 #else
 typedef unsigned char Boolean;
@@ -54,10 +56,29 @@ typedef int32_t SInt32, OSStatus;
 typedef int64_t SInt64;
 typedef double CFTimeInterval, CFAbsoluteTime;
 enum { kCFNotFound = -1 };
+#ifdef SIM_SWIFT_CORE_FOUNDATION
+typedef struct { CFIndex location, length; } CFRange __attribute__((swift_private));  // Swift has its own
+#else
 typedef struct { CFIndex location, length; } CFRange;
+#endif
 CF_INLINE CFRange CFRangeMake(CFIndex l, CFIndex n) { CFRange r = {l, n}; return r; }
 typedef CF_ENUM(CFIndex, CFComparisonResult) { kCFCompareLessThan = -1L, kCFCompareEqualTo = 0, kCFCompareGreaterThan = 1 };
 
+#ifdef SIM_SWIFT_CORE_FOUNDATION
+// Swift reads an app's header. The compiler's Foundation has declared the common types as the Foundation classes that they are
+// (compiler/overlay/Foundation/AppleNames.h), and its functions and constants come from Swift. Only the other types are missing.
+typedef const struct __CFAllocator *CFAllocatorRef;
+typedef NSMutableData *CFMutableDataRef;
+typedef NSMutableArray *CFMutableArrayRef;
+typedef NSMutableDictionary *CFMutableDictionaryRef;
+typedef NSSet *CFSetRef;
+typedef NSMutableSet *CFMutableSetRef;
+typedef NSNull *CFNullRef;
+typedef NSAttributedString *CFAttributedStringRef;
+typedef NSMutableAttributedString *CFMutableAttributedStringRef;
+typedef NSUUID *CFUUIDRef;
+typedef NSLocale *CFLocaleRef;
+#else
 // Functions here follow the naming rules, so ARC converts what goes in and out without bridging casts.
 #pragma clang arc_cf_code_audited begin
 typedef const void SIM_CF(id) *CFTypeRef;
@@ -131,7 +152,9 @@ CF_EXPORT CFDataRef CFDataCreate(CFAllocatorRef a, const UInt8 *bytes, CFIndex n
 CF_EXPORT CFMutableDataRef CFDataCreateMutable(CFAllocatorRef a, CFIndex capacity) CF_RETURNS_RETAINED;
 CF_EXPORT CFIndex CFDataGetLength(CFDataRef d);
 CF_EXPORT const UInt8 *CFDataGetBytePtr(CFDataRef d);
+CF_EXPORT void CFDataGetBytes(CFDataRef d, CFRange range, UInt8 *buffer);
 CF_EXPORT UInt8 *CFDataGetMutableBytePtr(CFMutableDataRef d);
+CF_EXPORT void CFDataSetLength(CFMutableDataRef d, CFIndex length);
 CF_EXPORT void CFDataAppendBytes(CFMutableDataRef d, const UInt8 *bytes, CFIndex n);
 
 typedef const void *(*CFAllocatorRetainCallBack)(const void *);
@@ -142,6 +165,8 @@ typedef struct {
 } CFAllocatorContext;
 /// Allocators can be told apart, but memory always comes from malloc.
 CF_EXPORT CFAllocatorRef CFAllocatorCreate(CFAllocatorRef a, CFAllocatorContext *c) CF_RETURNS_RETAINED;
+CF_EXPORT CFAllocatorRef CFAllocatorGetDefault(void);
+CF_EXPORT CFIndex CFErrorGetCode(CFErrorRef e);
 CF_EXPORT void CFAllocatorGetContext(CFAllocatorRef a, CFAllocatorContext *c);
 
 /// Members must be objects. A CFArray's own `retain` callback is used when it is created. The other callbacks are ignored: collections
@@ -310,3 +335,4 @@ CF_EXPORT CFStringRef CFURLCreateStringByReplacingPercentEscapesUsingEncoding(CF
 #include <libkern/OSByteOrder.h>
 #include <CoreFoundation/CFSocket.h>
 #include <CoreFoundation/CFStream.h>
+#endif  // SIM_SWIFT_CORE_FOUNDATION

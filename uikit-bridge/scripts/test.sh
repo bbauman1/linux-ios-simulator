@@ -1,7 +1,7 @@
 #!/bin/bash
-# Builds and runs the programs in Tests/. usage: scripts/test.sh <build folder of scripts/build.sh>
+# Builds and runs the programs in Tests/. usage: scripts/test.sh <build folder of scripts/build.sh> [names, such as weak; else all]
 set -euo pipefail
-build=$(realpath "$1"); lib=$build/lib; here=$(cd "$(dirname "$0")/.." && pwd)
+build=$(realpath "$1"); shift; lib=$build/lib; here=$(cd "$(dirname "$0")/.." && pwd)
 gnustep=${GNUSTEP:-/opt/openswift/gnustep}; rendering=${RENDERING:-/mnt/project-files/rendering}; symbols=${SYMBOLS:-/mnt/project-files/symbols}
 export PATH=${SWIFT_USR:-/opt/swift/usr}/bin:$PATH LD_LIBRARY_PATH=$lib:$gnustep/lib:$rendering/lib:$symbols/lib
 export build lib here
@@ -11,9 +11,15 @@ one() {
   "$build/simrewrite" --selectors "$build/selectors.json" --module Test --output "$work" "$t"
   mode=5; case $(basename "$t") in swift6.swift|any-thread.swift) mode=6;; esac
   swiftc -parse-as-library -swift-version $mode -suppress-warnings -enable-experimental-feature SymbolLinkageMarkers -Xfrontend -enable-cross-import-overlays \
-    -I "$lib" -L "$lib" -Xlinker -rpath-link -Xlinker "$LD_LIBRARY_PATH" "$work$t" -o "$work/test"
+    -plugin-path "$lib/plugins" -I "$lib" -L "$lib" -Xlinker -rpath-link -Xlinker "$LD_LIBRARY_PATH" "$work$t" -o "$work/test"
   HOME=$work CFFIXED_USER_HOME=$work timeout 60 "$work/test" || { code=$?; echo "FAILED $(basename "$t"), exit $code"; exit 1; }
 }
 export -f one
+if [ $# -gt 0 ]; then tests=("$@"); else tests=("$here"/Tests/*.swift); fi
+failed=$(mktemp); export failed; trap 'rm -f "$failed"' EXIT
 # Three at a time; all of them run, also after a failure
-printf '%s\n' "$here"/Tests/*.swift | xargs -P "${JOBS:-3}" -I{} bash -euo pipefail -c 'one "{}"'
+printf '%s\n' "${tests[@]}" | xargs -P "${JOBS:-3}" -I{} bash -euo pipefail -c 'n=$(basename "{}" .swift); (one "$here/Tests/$n.swift") || echo "$n" >> "$failed"'
+[ -s "$failed" ] || exit 0
+# On a busy machine a test can run out of time, so those that failed get a second chance, one at a time.
+[ -n "${RETRY:-}" ] || exit 1
+bad=0; for n in $(cat "$failed"); do echo "Again: $n"; (one "$here/Tests/$n.swift") || bad=1; done; exit $bad

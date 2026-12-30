@@ -1,4 +1,6 @@
 #import "SIMHostPrivate.h"
+#include <pthread.h>
+#include <sys/prctl.h>
 #include <unistd.h>
 
 #if !SIM_HAS_VIEWER
@@ -46,11 +48,37 @@ static BOOL LandscapeOnly(NSString *device) {
 __attribute__((constructor)) static void PrepareFonts(void) { if (getenv("SIMLINK_SOCKET")) sr_fonts_prepare(); }
 
 static simlink *gLink;
-static void *Memory(int32_t width, int32_t height) { return simlink_begin_frame(gLink, width, height); }
+static _Atomic double gLastFrame;  // when the main thread last began one, or 0 while it hasn't
+static void *Memory(int32_t width, int32_t height) {
+  gLastFrame = SIMNow();
+  return simlink_begin_frame(gLink, width, height);
+}
 static double gDrawStart, gDrawTime;  // of the last frame; the main thread looks after waiting for it
 static void Drawn(void *link) {
   gDrawTime = SIMNow() - gDrawStart;
   simlink_end_frame(link);
+  SIMDrawingFrame = NO;
+}
+
+// While the main thread is busy for longer than a frame, animations go on from what it showed last, as Apple's render server does.
+// Touches, scrolling and what display links do still wait for it.
+static double gCarriedFrom;
+static void *MoreMemory(int32_t width, int32_t height) { return simlink_begin_frame(gLink, width, height); }
+static BOOL StillBusy(void) { return gLastFrame == gCarriedFrom && !SIMDrawingFrame; }  // looked at with the surface held
+static void *CarryOn(void *link) {
+  prctl(PR_SET_NAME, "animations");
+  double idle = 0;  // nothing moves in the frame of that time
+  for (;;) {
+    usleep(4000);
+    const double last = gLastFrame, now = SIMNow();
+    if (!last || last == idle || now - last < 0.025 || SIMDrawingFrame) continue;
+    gCarriedFrom = last;
+    const int r = SIMRenderCarryOn(StillBusy, MoreMemory, Drawn, link);
+    if (!r) idle = last;
+    const double left = 1 / 60.0 - (SIMNow() - now);
+    if (r > 0 && left > 0) usleep((useconds_t)(left * 1e6));
+  }
+  return NULL;
 }
 static void AskToTurn(BOOL landscape) { simlink_ask_to_turn(gLink, landscape); }
 
@@ -72,6 +100,7 @@ static BOOL Turn(void) {
   frameStart = due <= now && now < due + 1 / 60.0 ? due : now;
   simlink_event e;
   int more;
+  BOOL tapped = NO;
   while ((more = simlink_next(link, &e)) == 1) {
     quiet = calm = 0;
     if (e.request_id) sr_drawing_wait();  // an answer comes after the frames before it
@@ -89,6 +118,7 @@ static BOOL Turn(void) {
         // The smallest delay seen is the best estimate of the clocks' difference.
         if (isnan(clockOffset) || now - sent < clockOffset) clockOffset = now - sent;
         static const UITouchPhase phases[] = {UITouchPhaseBegan, UITouchPhaseMoved, UITouchPhaseEnded, UITouchPhaseCancelled};
+        tapped |= phases[e.phase] != UITouchPhaseMoved;
         SIMSendTouch(phases[e.phase], (NSInteger)e.touch_id, CGPointMake(e.x, e.y), MIN(now, sent + clockOffset));
         break;
       }
@@ -119,13 +149,16 @@ static BOOL Turn(void) {
   if (more < 0) { sr_drawing_wait(); return NO; }
   if (started) {
     double t0 = SIMNow();
-    SIMFrame();
+    // What a tap starts, such as a switch that slides, is shown before the blocks it left on the main queue, which can take long.
+    // So it is on iOS, where a touch and what it changed belong to one update.
+    if (tapped) SIMFrameWithoutMainQueue(); else SIMFrame();
     double t1 = SIMNow();
     // Straight into the memory that the viewer reads.
     sr_drawing_wait();
     double t2 = SIMNow(), drawTime = gDrawTime;
     gDrawStart = t2;
     BOOL drew = SIMRenderStart(Memory, Drawn, link);
+    if (tapped) SIMServeMainQueue();
     if (drew) FrameTimes(t1 - t0, drawTime, SIMNow() - t1);
     BOOL busy = SIMFiniteAnimations > 0 || !SIMFrameWorkIsIdle();
     quiet = drew || busy ? 0 : quiet + 1;
@@ -162,6 +195,8 @@ int SIMRunWithViewer(NSString *principal, NSString *delegate) {
   if (!link) { fprintf(stderr, "Could not connect to the viewer.\n"); return 1; }
   SIMAskToTurn = AskToTurn;
   gPrincipal = principal; gDelegate = delegate;
+  pthread_t animations;
+  if (!pthread_create(&animations, NULL, CarryOn, link)) pthread_detach(animations);
   NSString *name = NSProcessInfo.processInfo.processName;
   simlink_hello(link, name.UTF8String, (NSBundle.mainBundle.bundleIdentifier ?: name).UTF8String,
                 (LandscapeOnly(@"iphone") ? SIMLINK_LANDSCAPE_PHONE : 0) | (LandscapeOnly(@"ipad") ? SIMLINK_LANDSCAPE_PAD : 0));

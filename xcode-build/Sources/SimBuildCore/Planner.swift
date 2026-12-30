@@ -30,10 +30,14 @@ public final class Planner {
         var interface: [String] = []
         /// Flags for clang, and for Swift through `-Xcc`.
         var clangFlags: [String] = []
+        /// Flags for clang alone: how Objective-C finds the module of a package's Swift code, which Swift finds by itself.
+        var objcFlags: [String] = []
         var objects: [String] = []
         var linkFlags: [String] = []
         /// Files that `linkFlags` name and the build makes.
         var linkInputs: [String] = []
+        /// Libraries that the linker only looks into for what nothing else has.
+        var lastLibraries: [String] = []
         /// Set when the code lives in its own shared library.
         var library: String?
         var frameworkName: String?
@@ -346,7 +350,7 @@ public final class Planner {
 
         var interface: [String] = scriptStamps + headers.outputs
         var clangFlags = headers.internal
-        var macros: [(executable: String, module: String)] = []
+        var objcFlags: [String] = [], macros: [(executable: String, module: String)] = []
         for dependency in dependencyKeys {
             guard let product = outputs[dependency] else { continue }
             if let macro = product.macro, dependency.host != key.host || target.kind != .macro {
@@ -356,6 +360,7 @@ public final class Planner {
             if dependency.host != key.host { continue }
             interface += product.interface
             clangFlags += product.clangFlags
+            objcFlags += product.objcFlags
         }
         clangFlags += try commonClangFlags(target, layout, host: key.host)
 
@@ -366,9 +371,14 @@ public final class Planner {
             output.objects += result.objects
             if let module = result.module { output.interface.append(module) }
             swiftHeader = result.header
+            if let header = result.header, target.package != nil, !key.host, clang.isEmpty {
+                let map = try write("module \(target.moduleName) {\n  header \"\(header)\"\n  requires objc\n  export *\n}\n",
+                                    layout.intermediates.appending(path: "swift.modulemap"))
+                output.objcFlags = ["-fmodule-map-file=" + map]
+            }
         }
         for source in clang {
-            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags,
+            output.objects.append(planClang(source, target, layout, host: key.host, flags: clangFlags + objcFlags,
                                             inputs: interface + (swiftHeader.map { [$0] } ?? [])))
         }
         output.usesCxx = clang.contains { ["mm", "cc", "cpp", "cxx", "c++"].contains($0.path.pathExtension) }
@@ -684,7 +694,8 @@ public final class Planner {
                                             + (toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] : [])
-                                            + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter : [])),
+                                            + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
+                                                + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
                     inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool]
                         + (rewrites ? toolchain.sourceRewriter.filter { $0.hasPrefix("/") && Files.exists($0) } : []), outputs: [overlay])
                 arguments += ["-vfsoverlay", overlay]
@@ -830,13 +841,16 @@ public final class Planner {
             if settings.bool("CLANG_ENABLE_OBJC_ARC") { arguments.append("-fobjc-arc") }
             if settings.bool("CLANG_ENABLE_OBJC_WEAK") { arguments.append("-fobjc-weak") }
         }
-        if isObjC, settings.bool("CLANG_ENABLE_MODULES") {
+        // As with Apple's compiler, C++ has modules only when it is told so.
+        if isObjC, settings.bool("CLANG_ENABLE_MODULES"),
+           !isCxx || (settings.list("OTHER_CPLUSPLUSFLAGS") + settings.list("OTHER_CFLAGS")).contains("-fcxx-modules") {
             arguments += ["-fmodules", "-fmodule-name=" + target.moduleName,
                           "-fmodules-cache-path=" + locations.intermediates.appending(path: "ModuleCache")]
         }
         let prefix = settings.string("GCC_PREFIX_HEADER")
         if !prefix.isEmpty { arguments += ["-include", absolute(prefix, relativeTo: settings.string("SRCROOT"))] }
-        arguments += flags
+        // Without -fmodules a module map only gets in the way: Clang refuses headers that abseil includes inside a namespace.
+        arguments += arguments.contains("-fmodules") ? flags : flags.filter { !$0.hasPrefix("-fmodule-map-file=") }
         if !host { arguments += toolchain.clangFlags }
         arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
         if isCxx { arguments += settings.list("OTHER_CPLUSPLUSFLAGS").filter { !settings.list("OTHER_CFLAGS").contains($0) } }
@@ -916,12 +930,13 @@ public final class Planner {
         }
         var allObjects = objects
         var flags: [String] = linkFlags(target)
-        var needsCxx = usesCxx, made: [String] = []
+        var needsCxx = usesCxx, made: [String] = [], last: [String] = []
         for dependency in links.statics {
             guard let product = outputs[dependency] else { continue }
             allObjects += product.objects
             flags += product.linkFlags
-            made += product.linkInputs
+            made += product.linkInputs + product.lastLibraries
+            last += product.lastLibraries
             needsCxx = needsCxx || product.usesCxx
         }
         for library in target.prebuiltLibraries {
@@ -964,6 +979,7 @@ public final class Planner {
         var seen: Set<String> = []
         arguments += flags.filter { seen.insert($0).inserted }
         if needsCxx { arguments.append("-lstdc++") }
+        arguments += last.flatMap { ["-Xlinker", $0] }
         let objectList = try responseFile(allObjects, layout.intermediates.appending(path: "link-objects.rsp"))
         let argumentFile = try responseFile(arguments, layout.intermediates.appending(path: "link-arguments.rsp"))
         add("Link \(target.name)" + (key.host ? " (macro)" : ""),
@@ -974,6 +990,7 @@ public final class Planner {
     /// A library that a package only offers compiled. Linux can use it after conversion, if it is a static one for Intel simulators.
     private func planBinary(_ target: BuildTarget, _ layout: Layout, host: Bool) throws -> Output {
         var output = Output()
+        if toolchain.modulePathsWhenImported[target.name] != nil { return output }  // The toolchain has a stand-in.
         let path = target.prebuiltLibraries.first ?? target.name
         do {
             guard !host, let path = target.prebuiltLibraries.first else { throw SimBuildError("it has not been downloaded") }
@@ -983,14 +1000,15 @@ public final class Planner {
             guard !toolchain.compiledLibrarySupport.isEmpty else { throw SimBuildError("the toolchain file names no \"compiledLibrarySupport\"") }
             let library = try BinaryLibrary.find(in: path)
             try library.check()
-            let archive = layout.intermediates.appending(path: "lib\(target.name).a")
+            let archive = layout.intermediates.appending(path: "lib\(target.name).a"), missing = BinaryLibrary.missingLibrary(for: archive)
             add("Convert \(target.name)", tool("convert-library", [library.archive, archive, toolchain.compiledLibrarySupport, toolchain.clang, toolchain.archiver]),
-                inputs: [library.archive, toolchain.compiledLibrarySupport], outputs: [archive])
+                inputs: [library.archive, toolchain.compiledLibrarySupport], outputs: [archive, missing])
             output.clangFlags = library.clangFlags
             output.interface = library.moduleMap.map { [$0] } ?? []
             output.linkFlags = [archive, "-ldispatch"]
             output.linkInputs = [archive]
-            output.completion = [archive]
+            output.lastLibraries = [missing]
+            output.completion = [archive, missing]
         } catch let error as SimBuildError {
             diagnostics.warn("package target '\(target.name)' is only available compiled and needs a stand-in: \(error)", path: path)
         }
