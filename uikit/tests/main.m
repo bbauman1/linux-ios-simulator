@@ -3613,7 +3613,7 @@ static void TestOrderActions(void) {
 static void TestFreshAnimations(void) {
   extern void SIMSetClockOverride(double), SIMStartFreshAnimations(void);
   UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
-  [w makeKeyAndVisible];
+  w.hidden = NO;
   SIMHostAdvance(0.1);
   CALayer *l = [CALayer layer], *own = [CALayer layer];
   [w.layer addSublayer:l]; [w.layer addSublayer:own];
