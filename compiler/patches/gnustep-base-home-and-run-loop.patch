@@ -6765,6 +6765,35 @@ index fe1daca..5f89d03 100644
    [_lock lock];
    NS_DURING
      {
+diff --git a/Source/externs.m b/Source/externs.m
+index 13b5587..981d79e 100644
+--- a/Source/externs.m
++++ b/Source/externs.m
+@@ -588,15 +588,15 @@ GS_DECLARE NSString* const GSStreamRemotePortKey = @"GSStreamRemotePortKey";
+ 
+ /* NSError */
+ GS_DECLARE NSString* const NSFilePathErrorKey = @"NSFilePath";
+-GS_DECLARE NSString* const NSLocalizedDescriptionKey = @"NSLocalizedDescriptionKey";
+-GS_DECLARE NSString* const NSStringEncodingErrorKey = @"NSStringEncodingErrorKey";
+-GS_DECLARE NSString* const NSURLErrorKey = @"NSURLErrorKey";
+-GS_DECLARE NSString* const NSUnderlyingErrorKey = @"NSUnderlyingErrorKey";
+-
+-GS_DECLARE NSString* const NSLocalizedFailureReasonErrorKey = @"NSLocalizedFailureReasonErrorKey";
+-GS_DECLARE NSString* const NSLocalizedRecoveryOptionsErrorKey = @"NSLocalizedRecoveryOptionsErrorKey";
+-GS_DECLARE NSString* const NSLocalizedRecoverySuggestionErrorKey = @"NSLocalizedRecoverySuggestionErrorKey";
+-GS_DECLARE NSString* const NSRecoveryAttempterErrorKey = @"NSRecoveryAttempterErrorKey";
++GS_DECLARE NSString* const NSLocalizedDescriptionKey = @"NSLocalizedDescription";
++GS_DECLARE NSString* const NSStringEncodingErrorKey = @"NSStringEncoding";
++GS_DECLARE NSString* const NSURLErrorKey = @"NSURL";
++GS_DECLARE NSString* const NSUnderlyingErrorKey = @"NSUnderlyingError";
++
++GS_DECLARE NSString* const NSLocalizedFailureReasonErrorKey = @"NSLocalizedFailureReason";
++GS_DECLARE NSString* const NSLocalizedRecoveryOptionsErrorKey = @"NSLocalizedRecoveryOptions";
++GS_DECLARE NSString* const NSLocalizedRecoverySuggestionErrorKey = @"NSLocalizedRecoverySuggestion";
++GS_DECLARE NSString* const NSRecoveryAttempterErrorKey = @"NSRecoveryAttempter";
+ 
+ GS_DECLARE NSString* const NSURLErrorFailingURLErrorKey = @"NSErrorFailingURLKey";
+ GS_DECLARE NSString* const NSURLErrorFailingURLStringErrorKey = @"NSErrorFailingURLStringKey";
 diff --git a/Source/unix/NSStream.m b/Source/unix/NSStream.m
 index 6cd1ff5..dc6b213 100644
 --- a/Source/unix/NSStream.m
