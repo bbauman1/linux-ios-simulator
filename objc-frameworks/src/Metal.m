@@ -802,7 +802,8 @@ RESOURCE
 - (id<MTLCommandQueue>)newCommandQueue { return [SIMMTLCommandQueue new]; }
 - (id<MTLCommandQueue>)newCommandQueueWithMaxCommandBufferCount:(NSUInteger)n { return [SIMMTLCommandQueue new]; }
 - (id<MTLBuffer>)newBufferWithLength:(NSUInteger)n options:(MTLResourceOptions)o {
-  return n && n <= self.maxBufferLength ? Buffer(calloc(1, n), n, o, ^(void *p, NSUInteger s) { free(p); }) : nil;
+  // More than asked for: apps that start one thread too many write past the end, which a GPU forgives.
+  return n && n <= self.maxBufferLength ? Buffer(calloc(1, n + 1024), n, o, ^(void *p, NSUInteger s) { free(p); }) : nil;
 }
 - (id<MTLBuffer>)newBufferWithBytes:(const void *)bytes length:(NSUInteger)n options:(MTLResourceOptions)o {
   id<MTLBuffer> b = [self newBufferWithLength:n options:o];

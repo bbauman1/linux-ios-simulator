@@ -28,6 +28,9 @@ import simd
     let x = simd_float4(-1, 0.5, 3, 2), y = simd_float4(1, 2, 2, 4)
     check([simd_min(x, y), simd_max(x, y), simd_clamp(x, .zero, y), simd_abs(x), simd_mix(x, y, simd_float4(repeating: 1)), simd_sign(x), simd_reflect(x, y), simd_normalize(y), .init(repeating: simd_dot(x, y)), .init(repeating: simd_distance(x, y))] == generic(x, y), "functions for one type")
     same(simd_clamp(x, .zero, .one), simd_float4(0, 0.5, 1, 1), "clamp"); same(simd_mix(simd_double2(0, 2), simd_double2(4, 4), 0.5), simd_double2(2, 3), "mix")
+    let f: Float = 1.75, w: Int32 = -4
+    check(simd_clamp(f, 0, 1) == 1 && simd_mix(f, 2.75, 0.5) == 2.25 && simd_fract(-0.25) == 0.75 && simd_step(2, f) == 0 && simd_smoothstep(1, 2, 1.5) == 0.5 && simd_sign(-f) == -1 && simd_max(f, 3) == 3, "single numbers")
+    check(simd_abs(w) == 4 && simd_clamp(w, -2, 2) == -2 && simd_min(3, 2) == 2 && simd_rsqrt(4.0) == 0.5, "whole numbers")
     finish("simd")
   }
 }
