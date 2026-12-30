@@ -72,9 +72,15 @@
 @end
 
 // The picture of one item.
-@interface SIMDragCard : UIView { @public UIDragItem *item; UITargetedDragPreview *lifted; CGPoint home, grip; CGSize size; SIMDragAnimator *ending; UIDragPreviewTarget *landing; UIDragInteraction *from; }
+@interface SIMDragCard : UIView { @public UIDragItem *item; UITargetedDragPreview *lifted; CGPoint home, grip; CGSize size; SIMDragAnimator *ending; UIDragPreviewTarget *landing; UIDragInteraction *from; CALayer *wide; }
+- (void)simShadow:(BOOL)on;
+@property(nonatomic, readonly) CGFloat simLift;
 @end
 @implementation SIMDragCard
+// Measured on iOS 18 with a table row: it grows by 12 points. The limit is for small views, which were not measured.
+- (CGFloat)simLift { return MIN(1.1, 1 + 12 / MAX(1, MAX(size.width, size.height))); }
+// Two shadows, one narrow and one wide.
+- (void)simShadow:(BOOL)on { self.layer.shadowOpacity = on ? 0.18 : 0; wide.shadowOpacity = on ? 0.19 : 0; }
 - (void)show:(UIView *)v parameters:(UIPreviewParameters *)p {
   for (UIView *old in self.subviews) [old removeFromSuperview];
   BOOL own = !v.window;
@@ -91,7 +97,11 @@
   [self addSubview:copy];
   CGPathRef s = (p.shadowPath ?: p.visiblePath).CGPath;
   if (s) self.layer.shadowPath = s;
-  self.layer.shadowColor = UIColor.blackColor.CGColor; self.layer.shadowOffset = CGSizeMake(0, 8); self.layer.shadowRadius = 14;
+  self.layer.shadowColor = UIColor.blackColor.CGColor; self.layer.shadowOffset = CGSizeMake(0, 1); self.layer.shadowRadius = 3;
+  if (!wide) { wide = [CALayer layer]; wide.simFollowsViews = YES; wide.shadowColor = UIColor.blackColor.CGColor; wide.shadowOffset = CGSizeZero; wide.shadowRadius = 25; }
+  wide.frame = self.bounds;
+  wide.shadowPath = s ?: [UIBezierPath bezierPathWithRect:self.bounds].CGPath;
+  [self.layer insertSublayer:wide atIndex:0];
 }
 @end
 
@@ -150,8 +160,8 @@ static NSString *const kDragBadge = @"SIMDragBadge";
   [w addSubview:_carrier];
   SIMDragAnimator *a = [SIMDragAnimator new];
   if ([_delegate respondsToSelector:@selector(dragInteraction:willAnimateLiftWithAnimator:session:)]) [_delegate dragInteraction:i willAnimateLiftWithAnimator:a session:_session];
-  [UIView animateWithDuration:0.2 delay:0 options:UIViewAnimationOptionAllowUserInteraction animations:^{
-    for (SIMDragCard *c in self->_cards) { c.transform = CGAffineTransformMakeScale(1.05, 1.05); c.layer.shadowOpacity = 0.25; }
+  [UIView animateWithDuration:0.25 delay:0 options:UIViewAnimationOptionAllowUserInteraction | UIViewAnimationOptionCurveEaseOut animations:^{
+    for (SIMDragCard *c in self->_cards) { c.transform = CGAffineTransformMakeScale(c.simLift, c.simLift); [c simShadow:YES]; }
     [a animate];
   } completion:^(BOOL f) { [a finish:self->_moving || self->_done == NO ? UIViewAnimatingPositionEnd : UIViewAnimatingPositionStart]; }];
   gDragging = self;
@@ -189,7 +199,7 @@ static NSString *const kDragBadge = @"SIMDragBadge";
     if (!c) continue;
     CGFloat n = 6 * (CGFloat)_cards.count;
     c->grip = CGPointMake(_cards[0]->grip.x + n, _cards[0]->grip.y + n);
-    c.layer.shadowOpacity = 0.25;
+    [c simShadow:YES]; c.alpha = 0.8;
     [UIView animateWithDuration:0.3 animations:^{ c.center = CGPointMake(p.x + c->grip.x, p.y + c->grip.y); }];
   }
   [self look];
@@ -197,13 +207,16 @@ static NSString *const kDragBadge = @"SIMDragBadge";
 - (void)begin {
   _moving = YES;
   if ([_delegate respondsToSelector:@selector(dragInteraction:sessionWillBegin:)]) [_delegate dragInteraction:_from sessionWillBegin:_session];
-  [UIView animateWithDuration:0.2 animations:^{
+  [UIView animateWithDuration:0.05 animations:^{
     int n = 0;
     for (SIMDragCard *c in self->_cards) {
       UIDragPreview *p = c->item.previewProvider ? c->item.previewProvider() : nil;
       if (p) { [UIView performWithoutAnimation:^{ [c show:p.view parameters:p.parameters]; }]; c->grip = CGPointZero; }
       if (n++) c->grip = CGPointMake(self->_cards[0]->grip.x + 6 * n, self->_cards[0]->grip.y + 6 * n);  // the others gather behind the first
-      c.transform = CGAffineTransformIdentity;
+      // The finger stays over the same spot of the picture.
+      c.transform = CGAffineTransformMakeScale(c.simLift, c.simLift);
+      if (n == 1) c->grip = CGPointMake(c->grip.x * c.simLift, c->grip.y * c.simLift);
+      c.alpha = 0.8;  // what lies below shows through
     }
   }];
   _last = 0;
@@ -312,10 +325,10 @@ static UIDragPreviewTarget *TargetOf(UITargetedDragPreview *p) {
   [UIView animateWithDuration:_moving ? 0.3 : 0.2 delay:0 options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
     for (SIMDragCard *c in self->_cards) {
       UIDragPreviewTarget *t = c->landing;
-      if (t) { c.center = t.container == self->_carrier ? t.center : [t.container convertPoint:t.center toView:nil]; c.transform = t.transform; }
+      if (t) { c.alpha = 1; c.center = t.container == self->_carrier ? t.center : [t.container convertPoint:t.center toView:nil]; c.transform = t.transform; }
       else { c.transform = CGAffineTransformMakeScale(0.1, 0.1); c.alpha = 0; }  // nowhere to go
       if (works && t.container == self->_carrier) c.alpha = 0;
-      c.layer.shadowOpacity = 0;
+      [c simShadow:NO];
       [c->ending animate];
     }
   } completion:^(BOOL f) {
@@ -377,6 +390,7 @@ static UIDragPreviewTarget *TargetOf(UITargetedDragPreview *p) {
   _view = v;
   if (!v) return;
   _press = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(simPressed:)];
+  _press.minimumPressDuration = 0.325;  // before a held menu opens
   _press.delegate = self; _press.enabled = _enabled;
   [v addGestureRecognizer:_press];
   _tap = [[UITapGestureRecognizer alloc] initWithTarget:self action:@selector(simTapped:)];
