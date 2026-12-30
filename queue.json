@@ -1,27 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 231,
-   "branch": "glass/bottom-bar",
-   "sha": "71855455526ab8ff61d59b72862800d2185adf3f",
-   "title": "Glass keyboard, search tab, edit menu, bottom toolbar and date pickers for iOS 27",
-   "since": 1798604640.4646828
-  },
-  {
-   "pr": 247,
-   "branch": "uikit/core",
-   "sha": "a37f1efb3a972278292a34df586c48545e7ccb92",
-   "title": "Text, tiled and scroll layers, text lists and focus names",
-   "since": 1798604806.795343
-  },
-  {
-   "pr": 244,
-   "branch": "frameworks/system-modules",
-   "sha": "e06a8f5589bc4455cdbb0145145135d73bd3bcce",
-   "title": "Frameworks: CloudKit, TipKit, HealthKit, EventKit, JavaScriptCore, Speech and more, and location and pushes in running apps",
-   "since": 1798604854.5829117
-  },
-  {
    "pr": 243,
    "branch": "rendering/engine",
    "sha": "ff5e621f6bfeea8045f88be134754977fe15fc9b",
@@ -37,15 +16,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "35fb5838",
-  "prs": [
-   231,
-   247,
-   244
-  ],
-  "since": 1798605018.548589,
-  "beat": 1798605296.938404
- },
+ "test": null,
  "limit": null
 }
