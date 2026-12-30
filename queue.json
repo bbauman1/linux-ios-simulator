@@ -38,8 +38,8 @@
   {
    "pr": 438,
    "branch": "glass/speed",
-   "sha": "e0a7e2b411fcaa96c5e834f8994103b92f11250f",
-   "title": "Glass in shadows and across bar edges, touch light by tint, and filters that recolor what is behind",
+   "sha": "074b918e9a32e7037ffadc6d3ffffb93f0b39e49",
+   "title": "Glass in shadows and across bar edges, faster blur behind bars, and filters that recolor what is behind",
    "since": 1798643675.8443644
   },
   {
