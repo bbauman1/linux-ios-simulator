@@ -274,13 +274,6 @@ final class Rewriter: SyntaxVisitor {
     }
     override func visit(_ n: ClassDeclSyntax) -> SyntaxVisitorContinueKind {
         path.append(n.name.text)
-        // Where everything belongs to the main actor unless it says otherwise, SwiftData's models don't. The compiler only sees
-        // that in the declaration itself, not in what a macro adds.
-        let marks = n.attributes.compactMap { $0.as(AttributeSyntax.self)?.attributeName.trimmedDescription }
-        if marks.contains(where: { $0 == "Model" || $0 == "SwiftData.Model" }), !marks.contains(where: { $0.hasSuffix("Actor") }), !n.modifiers.contains(where: { $0.name.text == "nonisolated" }) {
-            let at = n.classKeyword.positionAfterSkippingLeadingTrivia.utf8Offset
-            edits.append((at..<at, "nonisolated "))
-        }
         if let o = module[path.joined(separator: ".")]?.overrides, !o.isEmpty {
             let brace = n.memberBlock.rightBrace, at = brace.positionAfterSkippingLeadingTrivia.utf8Offset
             let first = n.memberBlock.members.isEmpty || brace.leadingTrivia.contains { if case .newlines = $0 { true } else { false } }
