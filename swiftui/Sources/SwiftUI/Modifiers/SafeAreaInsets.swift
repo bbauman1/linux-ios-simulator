@@ -40,24 +40,32 @@ final class SafeAreaInsetItem: UnaryItem {
     override func render(in rect: CGRect, _ p: ProposedViewSize, _ context: RenderContext) -> [RenderNode] {
         let room = barSize(p.width).height + spacing, safe = context.safeArea, origin = context.origin
         var inner = context
+        let offer = ProposedViewSize(width: rect.width, height: nil), size = barSize(rect.width)
+        var barNodes: [RenderNode] = []
+        if let bar {
+            var x = ViewDimensions(width: rect.width, height: rect.height) { _ in nil }[alignment] - bar.dimensions(offer)[alignment]
+            if isRightToLeft { x = rect.width - x - size.width }
+            barNodes = bar.render(in: CGRect(x: rect.minX + x, y: edge == .top ? rect.minY : rect.maxY - size.height, width: size.width, height: size.height), offer, context)
+        }
         // Beside the bar, not at the edge of the screen, content reaches no further than the bar does.
         if edge == .bottom {
             let end = origin.y + rect.maxY
             if end < safe.maxY - 0.5 { inner.container.size.height = max(0, end - inner.container.minY) }
             inner.safeArea.size.height = max(0, min(safe.maxY, end - room) - safe.minY)
-            if fades { inner.fadeBottom = end - room }
+            if fades {
+                inner.fadeBottom = end - room
+                inner.fadePush.bottom = max(inner.fadePush.bottom, EdgeFade.push(of: barNodes, from: context.container.maxY - origin.y, towardsEnd: true))
+            }
         } else {
             let start = origin.y + rect.minY, top = max(safe.minY, start + room)
             if start > safe.minY + 0.5 { inner.container = CGRect(x: inner.container.minX, y: start, width: inner.container.width, height: max(0, inner.container.maxY - start)) }
             inner.safeArea = CGRect(x: safe.minX, y: top, width: safe.width, height: max(0, safe.maxY - top))
-            if fades { inner.fadeTop = start + room }
+            if fades {
+                inner.fadeTop = start + room
+                inner.fadePush.top = max(inner.fadePush.top, EdgeFade.push(of: barNodes, from: context.container.minY + min(safe.minY - context.container.minY, 62) - origin.y, towardsEnd: false))
+            }
         }
-        let content = super.render(in: rect, p, inner)
-        guard let bar else { return content }
-        let offer = ProposedViewSize(width: rect.width, height: nil), size = bar.size(offer)
-        var x = ViewDimensions(width: rect.width, height: rect.height) { _ in nil }[alignment] - bar.dimensions(offer)[alignment]
-        if isRightToLeft { x = rect.width - x - size.width }
-        return content + bar.render(in: CGRect(x: rect.minX + x, y: edge == .top ? rect.minY : rect.maxY - size.height, width: size.width, height: size.height), offer, context)
+        return super.render(in: rect, p, inner) + barNodes
     }
 }
 
@@ -117,30 +125,60 @@ enum EdgeFade {
         }
         return (top.map { $0 > 0.5 ? [veil(31, 0, $0)] : [] } ?? []) + (bottom.map { $0 < area.height - 0.5 ? [veil(35, $0, area.height)] : [] } ?? [])
     }
-    /// For `.soft`, at even distances along the fade: how far the blur reaches, how strong the content still is, and how much of a
-    /// very wide blur is added. After the fade, the last ones go on. Fitted to edge-soft in test app 18 on iOS 27.2.
-    static let blurs = [0, 0.35, 0.6, 0.9, 1.2, 1.55, 1.95, 2.4, 2.8], strengths = [1, 1, 0.85, 0.72, 0.59, 0.475, 0.36, 0.285, 0.24]
-    static let glows = [0, 0.04, 0.12, 0.19, 0.245, 0.285, 0.305, 0.31, 0.33], glowRadius: CGFloat = 25
-    /// Measured on iOS 27.2 under bars that take 194 and 222 points: content is untouched for 32 points and fades over the
-    /// next 98. How that shrinks with lower bars is a guess.
-    static let begins: CGFloat = 32, fades: CGFloat = 98
-    /// Draws `children` sharp between `top` and `bottom`, and blurred and fading from there to the ends of `area`.
-    /// `topFade` says how far from `top` the fade begins, negative for below it, and how long it is, where the bar's height doesn't.
-    static func apply(_ children: [RenderNode], in area: CGRect, top: CGFloat?, bottom: CGFloat?, topFade: (begins: CGFloat, length: CGFloat)? = nil, id: Int) -> [RenderNode] {
-        func scale(_ height: CGFloat) -> CGFloat { min(max(height, 0) / 194, 1) }
-        let above = scale(top ?? 0), below = scale(area.height - (bottom ?? area.height))
+    /// For `.soft`, every 15 points from where the fade begins: how far the blur reaches, how strong the content still is, and how
+    /// much of a very wide blur is added. Fitted to the pages edge-heights and edge-chips in test app 18 on iOS 27.2.
+    static let blurs = [0, 0.3, 0.55, 0.85, 1.4, 1.6, 2, 2.5, 2.5, 2.5, 2.5, 2.5], strengths = [1, 0.95, 0.81, 0.64, 0.47, 0.305, 0.205, 0.17, 0.14, 0.1, 0.07, 0.05]
+    static let glows = [0, 0.035, 0.12, 0.2, 0.265, 0.34, 0.38, 0.365, 0.365, 0.385, 0.41, 0.43], glowRadius: CGFloat = 25, step: CGFloat = 15
+    /// How far a fade reaches from the end of the scroll view, and how much it is compressed.
+    struct Reach { var length: CGFloat, scale: CGFloat = 1 }
+    /// The fade keeps its place at the edge of the screen under bars of any height. Only low bars compress it, and what is in a
+    /// bar pushes it further in.
+    static func reach(under bar: CGFloat, safeArea: CGFloat, push: CGFloat) -> Reach? {
+        guard bar > 0.5 else { return nil }
+        let full = 120 + safeArea, scale = min((bar + 40) / full, 1)
+        return Reach(length: full * scale + push, scale: scale)
+    }
+    /// How far the contents of a bar push the fade. Lines and empty space don't count. The nodes lie in the coordinates of `edge`.
+    static func push(of nodes: [RenderNode], from edge: CGFloat, towardsEnd: Bool) -> CGFloat {
+        var most: CGFloat = 0
+        func look(_ nodes: [RenderNode], _ origin: CGFloat) {
+            for node in nodes where node.opacity > 0.01 {
+                let counts: Bool = switch node.content {
+                case .group: false
+                case .shape(_, .color(let color), let drawing): drawing.stroke == nil && color.opacity > 0.01
+                case .shape(_, _, let drawing): drawing.stroke == nil
+                default: true
+                }
+                let from = origin + node.frame.minY, to = from + node.frame.height
+                if counts { most = max(most, (towardsEnd ? edge - from : to - edge) - 80.5 - node.frame.height / 4) }
+                look(node.children, from)
+            }
+        }
+        look(nodes, 0)
+        return most
+    }
+    /// Draws `children` sharp in the middle of `area`, and blurred and fading towards its ends.
+    static func apply(_ children: [RenderNode], in area: CGRect, top: Reach?, bottom: Reach?, id: Int) -> [RenderNode] {
         // Whole points, so that no pixel is in two parts
-        let start = min(max((top ?? 0) - (topFade?.begins ?? begins * above), 0), area.height).rounded(), end = max(min((bottom ?? area.height) + begins * below, area.height), start).rounded()
+        let start = min(max(top?.length ?? 0, 0), area.height).rounded(), end = max(min(area.height - (bottom?.length ?? 0), area.height), start).rounded()
         guard start > 0.5 || end < area.height - 0.5 else { return children }
         func strip(_ step: Int, _ from: CGFloat, _ to: CGFloat, towardsEnd: Bool) -> RenderNode {
             var strip = RenderNode(id: -id - (step << 41), frame: CGRect(origin: .zero, size: area.size))
             strip.allowsHitTesting = false
             strip.accessibility = AccessibilityProperties(element: .ignoreChildren)
             strip.accessibility?.isHidden = true
-            let fade = min((towardsEnd ? fades * below : topFade?.length ?? fades * above).rounded(), to - from)
+            // The fade can be longer than the room for it.
+            let scale = (towardsEnd ? bottom : top)?.scale ?? 1, spacing: CGFloat = Self.step * scale
+            let fade = min(CGFloat(blurs.count - 1) * spacing, to - from), last = Double(fade / spacing)
+            func values(_ all: [Double]) -> [Double] {
+                (0..<all.count).map {
+                    let at = last * Double($0) / Double(all.count - 1), i = min(Int(at), all.count - 2)
+                    return all[i] + (all[i + 1] - all[i]) * (at - Double(i))
+                }
+            }
             strip.clip = Path(CGRect(x: 0, y: from, width: area.width, height: to - from))
             var faded = RenderNode(id: -id - (step << 41) - 1, frame: strip.frame)
-            faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: towardsEnd, fade: fade, blurs: blurs, strengths: strengths, glows: glows, glowRadius: glowRadius)
+            faded.softEdge = SoftEdge(area: CGRect(x: 0, y: from, width: area.width, height: to - from), towardsEnd: towardsEnd, fade: fade, blurs: values(blurs), strengths: values(strengths), glows: values(glows), glowRadius: glowRadius)
             faded.children = children.compactMap { $0.echo(step + 1, from: towardsEnd ? from - 2 * glowRadius : from, to: towardsEnd ? to : to + 2 * glowRadius) }
             strip.children = [faded]
             return strip
