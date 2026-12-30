@@ -5203,6 +5203,7 @@ static void TestSymbolValues(void) {
   CHECK(p > 100 && fabs(InkOf(full) - p) < p * 0.01);
   CHECK(InkOf(none) < InkOf(half) * 0.9 && InkOf(half) < p * 0.95);
   CHECK(fabs(InkOf([UIImage systemImageNamed:@"star" variableValue:0.2 withConfiguration:big]) - InkOf([UIImage systemImageNamed:@"star" withConfiguration:big])) < 1);
+  CHECK(![UIImage imageNamed:@"no such picture" inBundle:nil variableValue:0.5 withConfiguration:nil]);
   // The value stays when the size changes, and images compare by what they show.
   UIImage *small = [UIImage systemImageNamed:@"wifi" variableValue:0.5 withConfiguration:nil];
   CHECK(fabs(InkOf([small imageByApplyingSymbolConfiguration:big]) - InkOf(half)) < 1);
