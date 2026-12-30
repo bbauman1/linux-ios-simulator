@@ -75,7 +75,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         let host = ViewHost(size: .zero, textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
                             symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
         host.playsAnimatedValues = true
-        host.showsKeyboard = ProcessInfo.processInfo.environment["SIM_KEYBOARD"] == "1"  // SwiftUI draws its own
+        host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.
         return host
     }
     private func wrapped(_ root: AnyView) -> some View { ProbeLayout(probe: probe) { root } }

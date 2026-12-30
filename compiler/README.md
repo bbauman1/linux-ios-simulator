@@ -23,7 +23,7 @@ Works, each covered by a test that passes:
 - `URLSession` and `URLRequest`, attributed strings with typed keys, regular expressions, measurements, index sets and localized strings
 - Core Data from `../frameworks`, with the compiler's own `@NSManaged` for properties and relationship functions
 - `NSMapTable`, `weak` in Objective-C and associated objects with Swift classes that aren't `NSObject`s
-- 13 of the 14 UIKit test apps, unmodified, on `uikit/`, each playing every step of its flow. 07 needs a SwiftUI built with this compiler.
+- All 14 UIKit and all 14 SwiftUI test apps, unmodified, each playing every step of its flow. SwiftUI is the source in `../swiftui`, on `uikit/`.
 
 Frameworks built separately with library evolution work, from their `.swiftinterface` alone and after an upgrade of the binary.
 

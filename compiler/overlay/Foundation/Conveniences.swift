@@ -40,3 +40,9 @@ extension Timer {
     set { objc_setAssociatedObject(self, Self.toleranceKey, NSNumber(value: newValue), .OBJC_ASSOCIATION_RETAIN_NONATOMIC) }
   }
 }
+
+extension DateFormatter {
+  public func setLocalizedDateFormatFromTemplate(_ template: String) {
+    dateFormat = DateFormatter.dateFormat(fromTemplate: template, options: 0, locale: locale) ?? template
+  }
+}

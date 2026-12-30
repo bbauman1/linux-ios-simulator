@@ -20,6 +20,9 @@ Any folder works in place of `/opt`. Run `setup.sh` again if you move it.
 - Compile Objective-C with `clang` and the flags in `compiler/tests/swift.sh`, against `$S/gnustep/include`.
 - To add UIKit, run `compiler/overlay/build-uikit.sh $S/overlay` from the repo with
   `SWIFTC=$S/bin/swiftc GNUSTEP_PREFIX=$S/gnustep UIKIT_LIB=<folder with libUIKit.so>`.
+- To add SwiftUI after that, run `compiler/overlay/build-swiftui.sh $S/overlay` the same way, with `RENDERING` and `SYMBOLS` set to folders
+  with `include/` and `lib/` of the renderer and the icons. `import SwiftUI` brings UIKit too, as on iOS, and `@Entry` and `#Preview` work.
+  `compiler/tests/apps.sh` shows how to build and run apps.
 - Load `$S/gnustep/lib/libobjc.so`, never another build of libobjc2: Swift classes need the changes in ours.
 
 - `import Foundation` brings `Data`, `Date`, `URL`, `UUID`, `IndexPath`, `Locale`, `Calendar`, `Notification`, JSON and property list
