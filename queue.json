@@ -48,6 +48,13 @@
    "sha": "15d2dda540e45d9d9f28c635950df6d5375d384d",
    "title": "symbols: fill circles, hearts and thermometers by value, and follow iOS 18",
    "since": 1798641253.5492063
+  },
+  {
+   "pr": 429,
+   "branch": "viewer/crash-report",
+   "sha": "0955d9b9bd204ba21fbbb28ce4663d4acbc1b6a8",
+   "title": "Say why an app crashed",
+   "since": 1798641299.6740704
   }
  ],
  "refused": {},
