@@ -308,11 +308,110 @@ using metal::sampler; using metal::coord; using metal::filter; using metal::min_
 using metal::t_address; using metal::border_color; using metal::access;
 typedef V<F, 4> F4;
 template <class G> TM_IN F4 each_pixel(G g) { alignas(64) float t[4][L]; for (int i = 0; i < L; i++) { const float4 c = g(i); for (int k = 0; k < 4; k++) t[k][i] = c[k]; } F4 o; for (int k = 0; k < 4; k++) memcpy(&o.v[k], t[k], sizeof t[k]); return o; }
+// Eight texels at once, for the formats that most textures have. p(i) is where one is.
+TM_IN f8 bytes8(i8 v, int shift) { return __builtin_convertvector((v >> shift) & 255, f8) * (1 / 255.f); }
+#ifdef __F16C__
+TM_IN f8 halves8(const uint16_t *h) { typedef short S __attribute__((ext_vector_type(8))); S v; memcpy(&v, h, 16); return (f8)__builtin_ia32_vcvtph2ps256((__attribute__((vector_size(16))) short)v); }
+#else
+TM_IN f8 halves8(const uint16_t *h) { f8 o; for (int i = 0; i < L; i++) o[i] = metal::tm_from_half(h[i]); return o; }
+#endif
+template <uint32_t Format, class P> TM_IN F4 texels(P p) {
+  F4 o;
+  o.v[1] = o.v[2] = F(0), o.v[3] = F(1);
+  if constexpr (Format == 70 || Format == 80 || Format == 71 || Format == 81) {
+    i8 v;
+    for (int i = 0; i < L; i++) { int t; memcpy(&t, p(i), 4); v[i] = t; }
+    constexpr int red = Format >= 80 ? 16 : 0;
+    if constexpr (Format & 1) {
+      const i8 r = (v >> red) & 255, g = (v >> 8) & 255, b = (v >> (16 - red)) & 255;
+      for (int i = 0; i < L; i++) o.v[0].v[i] = metal::tm_from_srgb[r[i]], o.v[1].v[i] = metal::tm_from_srgb[g[i]], o.v[2].v[i] = metal::tm_from_srgb[b[i]];
+    } else o.v[0] = bytes8(v, red), o.v[1] = bytes8(v, 8), o.v[2] = bytes8(v, 16 - red);
+    o.v[3] = __builtin_convertvector((u8)v >> 24, f8) * (1 / 255.f);
+  } else if constexpr (Format == 10) {
+    i8 v;
+    for (int i = 0; i < L; i++) v[i] = *p(i);
+    o.v[0] = __builtin_convertvector(v, f8) * (1 / 255.f);
+  } else if constexpr (Format == 25) {
+    uint16_t h[L];
+    for (int i = 0; i < L; i++) memcpy(h + i, p(i), 2);
+    o.v[0] = halves8(h);
+  } else if constexpr (Format == 65) {
+    alignas(32) uint32_t h[L];
+    for (int i = 0; i < L; i++) memcpy(h + i, p(i), 4);
+    typedef short S16 __attribute__((ext_vector_type(16)));
+    typedef short S8 __attribute__((ext_vector_type(8)));
+    S16 v; memcpy(&v, h, 32);
+    S8 x = __builtin_shufflevector(v, v, 0, 2, 4, 6, 8, 10, 12, 14), y = __builtin_shufflevector(v, v, 1, 3, 5, 7, 9, 11, 13, 15);
+    o.v[0] = halves8((const uint16_t *)&x), o.v[1] = halves8((const uint16_t *)&y);
+  } else if constexpr (Format == 115) {
+    uint64_t h[L];
+    for (int i = 0; i < L; i++) memcpy(h + i, p(i), 8);
+    typedef short S32 __attribute__((ext_vector_type(32)));
+    typedef short S8 __attribute__((ext_vector_type(8)));
+    S32 v; memcpy(&v, h, 64);
+#define TM_HALVES(k) { S8 x = __builtin_shufflevector(v, v, k, k + 4, k + 8, k + 12, k + 16, k + 20, k + 24, k + 28); o.v[k] = halves8((const uint16_t *)&x); }
+    TM_HALVES(0) TM_HALVES(1) TM_HALVES(2) TM_HALVES(3)
+#undef TM_HALVES
+  } else {
+    constexpr int n = Format == 55 ? 1 : Format == 105 ? 2 : 4;
+    for (int i = 0; i < L; i++) { float t[n]; memcpy(t, p(i), n * 4); for (int k = 0; k < n; k++) o.v[k].v[i] = t[k]; }
+  }
+  return o;
+}
+template <uint32_t Format, int Bytes, bool Smooth> __attribute__((noinline)) static void look_up(const TMTexture *t, const i8 *x, const i8 *y, const f8 *f, F4 *out) {
+  const uint8_t *base = t->bytes[0];
+  const size_t stride = t->stride[0];
+  auto row = [&](int a, int b) { return texels<Format>([&](int i) { return base + (size_t)y[b][i] * stride + (size_t)x[a][i] * Bytes; }); };
+  if constexpr (!Smooth) *out = row(0, 0);
+  else {
+    const F4 a = row(0, 0), b = row(1, 0), c = row(0, 1), d = row(1, 1);
+    constexpr int n = Format == 10 || Format == 25 || Format == 55 ? 1 : Format == 65 || Format == 105 ? 2 : 4;
+    F4 o = a;
+    for (int k = 0; k < n; k++) {
+      const f8 top = a.v[k].v + (b.v[k].v - a.v[k].v) * f[0], low = c.v[k].v + (d.v[k].v - c.v[k].v) * f[0];
+      o.v[k] = top + (low - top) * f[1];
+    }
+    *out = o;
+  }
+}
+// Whether each index is in the picture afterwards. Where an address mode asks for the border, it can't be.
+TM_IN bool wrapped(i8 &i, int n, int mode) {
+  if (__builtin_expect(!any_of((i8)((u8)i >= (unsigned)n)), 1)) return true;
+  if (mode == 0) { i = (i8)pick((i8)(i < 0), (f8)(i8)0, (f8)i); i = (i8)pick((i8)(i >= n), (f8)(i8)(n - 1), (f8)i); return true; }
+  for (int k = 0; k < L; k++) i[k] = metal::tm_wrap(i[k], n, mode);
+  return !any_of(i < 0);
+}
+// Level 0 of a plain picture. False where that isn't enough.
+__attribute__((noinline)) static bool sample8(const TMTexture *t, const TMSampler &s, f8 x, f8 y, F4 *out) {
+  if (!t || !t->levels || t->swizzled || t->volume) return false;
+  const int w = t->width[0], h = t->height[0];
+  if (!s.pixels) x *= (float)w, y *= (float)h;
+  x = vmin(vmax(x, -1e6f), 1e6f), y = vmin(vmax(y, -1e6f), 1e6f);
+  const bool smooth = s.mag;
+  f8 f[2] = {0, 0};
+  if (smooth) x -= 0.5f, y -= 0.5f;
+  const f8 lowX = vfloor(x), lowY = vfloor(y);
+  i8 i[2] = {__builtin_convertvector(lowX, i8), 0}, j[2] = {__builtin_convertvector(lowY, i8), 0};
+  if (smooth) f[0] = x - lowX, f[1] = y - lowY, i[1] = i[0] + 1, j[1] = j[0] + 1;
+  if (!wrapped(i[0], w, s.s) || !wrapped(j[0], h, s.t) || (smooth && (!wrapped(i[1], w, s.s) || !wrapped(j[1], h, s.t)))) return false;
+#define TM_FORMAT(N, BYTES) case N: if (smooth) look_up<N, BYTES, true>(t, i, j, f, out); else look_up<N, BYTES, false>(t, i, j, f, out); return true;
+  switch (t->format) {
+    TM_FORMAT(70, 4) TM_FORMAT(71, 4) TM_FORMAT(80, 4) TM_FORMAT(81, 4) TM_FORMAT(10, 1) TM_FORMAT(25, 2) TM_FORMAT(65, 4) TM_FORMAT(115, 8) TM_FORMAT(55, 4) TM_FORMAT(105, 8) TM_FORMAT(125, 16)
+  }
+#undef TM_FORMAT
+  return false;
+}
 template <class T, access A = access::sample> struct texture2d;
 template <access A> struct texture2d<F, A> {
   const TMTexture *t;
   TM_IN texture2d(const TMTexture *t) : t(t) {}
-  TM_IN F4 sample(const sampler &s, const V<F, 2> &p) const { return each_pixel([&](int i) { return metal::tm_sample(t, s.v, float2{p.x.v[i], p.y.v[i]}, 0); }); }
+  TM_IN F4 sample(const sampler &s, const V<F, 2> &p) const {
+    F4 o;
+    if (__builtin_expect(sample8(t, s.v, p.x.v, p.y.v, &o), 1)) return o;
+    const metal::texture2d<float> m{t};
+    return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}); });
+  }
+  template <class... O> TM_IN F4 sample(const sampler &s, const V<F, 2> &p, const O &...o) const { const metal::texture2d<float> m{t}; return each_pixel([&](int i) { return m.sample(s, float2{p.x.v[i], p.y.v[i]}, o...); }); }
   TM_IN F4 read(const V<U, 2> &p) const { const metal::texture2d<float> m{t}; return each_pixel([&](int i) { return m.read(uint2{p.x.v[i], p.y.v[i]}); }); }
   TM_IN U get_width() const { return U(t ? t->width[0] : 0u); }
   TM_IN U get_height() const { return U(t ? t->height[0] : 0u); }

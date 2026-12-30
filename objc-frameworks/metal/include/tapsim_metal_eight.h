@@ -1,4 +1,4 @@
-// Runs SwiftUI's shader effects eight pixels at a time. Once in every library that has any; metalc adds it.
+// Runs SwiftUI's shader effects and fragment functions eight pixels at a time. Once in every library that has any; metalc adds it.
 #pragma once
 #include "tapsim_shader.h"
 typedef void (*TMEight)(const TMEffectSpan *, volatile int *, float *);  // goes on from pixel *done, and counts there
@@ -28,5 +28,35 @@ extern "C" void tm_rows(TMEight f, TMOrdinary one, const TMEffectSpan *s, float 
   // The rest, together with pixels that have been drawn already
   const int rest = done;
   if (s->count >= 8 && missed < 4) { done = s->count - 8; if (together(f, s, &done, out)) return; }
+  ordinary(rest, s->count - rest);
+}
+
+typedef void (*TMEightFragments)(const TMArguments *, const TMSpan *, volatile int *, float *, uint8_t *);
+typedef void (*TMOrdinaryFragments)(const TMArguments *, const TMSpan *, float *, float *, uint8_t *);
+__attribute__((noinline)) static bool together(TMEightFragments f, const TMArguments *a, const TMSpan *s, volatile int *done, float *colors, uint8_t *live) {
+  if (__builtin_setjmp(tm_back)) return false;
+  f(a, s, done, colors, live);
+  return true;
+}
+// The same for a row of a triangle, which has at most 128 pixels
+extern "C" void tm_fragments(TMEightFragments f, TMOrdinaryFragments one, const TMArguments *a, const TMSpan *s, float *colors, float *depths, uint8_t *live) {
+  auto ordinary = [&](int i, int n) {
+    uint8_t only[128] = {};
+    __builtin_memcpy(only + i, live + i, n);
+    one(a, s, colors, depths, only);
+    __builtin_memcpy(live + i, only + i, n);
+  };
+  volatile int done = 0;
+  int last = -64, missed = 0;
+  while (done + 8 <= s->count && !together(f, a, s, &done, colors, live)) {
+    const int i = done;
+    missed = i - last < 32 ? missed + 1 : 0;
+    const int n = missed < 4 ? 8 : s->count - i;
+    ordinary(i, n);
+    last = i + n, done = i + n;
+  }
+  if (done >= s->count) return;
+  const int rest = done;
+  if (s->count >= 8 && missed < 4) { done = s->count - 8; if (together(f, a, s, &done, colors, live)) return; }
   ordinary(rest, s->count - rest);
 }

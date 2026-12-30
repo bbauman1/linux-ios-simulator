@@ -8,6 +8,9 @@
 typedef void (*TMEight)(const TMEffectSpan *, volatile int *, float *);
 typedef void (*TMOrdinary)(const TMEffectSpan *, float *);
 extern "C" void tm_rows(TMEight, TMOrdinary, const TMEffectSpan *, float *);
+typedef void (*TMEightFragments)(const TMArguments *, const TMSpan *, volatile int *, float *, uint8_t *);
+typedef void (*TMOrdinaryFragments)(const TMArguments *, const TMSpan *, float *, float *, uint8_t *);
+extern "C" void tm_fragments(TMEightFragments, TMOrdinaryFragments, const TMArguments *, const TMSpan *, float *, float *, uint8_t *);
 extern "C" __attribute__((noreturn)) void tm_leave();
 namespace metal {
 static float tm_from_half(uint16_t h) {
