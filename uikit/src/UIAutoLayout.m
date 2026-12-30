@@ -159,6 +159,13 @@ static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView
   BOOL a = Moved(_safe, ^(UIView *v) { return [self solvedSafe:v]; }), b = Moved(_margins, ^(UIView *v) { return [self solvedMargins:v]; });
   return a || b;
 }
+// Only one flexible part takes all of the change. With several, the view keeps its place until its superview is resized.
+static void Stretch(Expr *at, Expr *size, Expr whole, CGFloat now, BOOL before, BOOL inside, BOOL after) {
+  if (!!before + !!inside + !!after != 1 || after || !whole.n) return;
+  Expr *e = inside ? size : at;
+  *e = Plus(*e, whole, 1);
+  e->c -= now;
+}
 - (Box)box:(id)item {
   Box b;
   NSData *have = [_boxes objectForKey:item];
@@ -194,6 +201,14 @@ static BOOL Moved(NSMapTable<UIView *, NSValue *> *t, UIEdgeInsets (^now)(UIView
     Box p = Outset([self box:v.superview], v.superview == _root ? UIEdgeInsetsZero : v.superview.alignmentRectInsets);
     CGRect f = v.frame;
     b = (Box){Plus(p.x, Constant(f.origin.x), 1), Plus(p.y, Constant(f.origin.y), 1), Constant(f.size.width), Constant(f.size.height)};
+    // A view that stretches with its superview passes on what its own contents ask for, as the content of an effect view does.
+    // One that keeps its distance to the far edge moves along.
+    if (v.superview.autoresizesSubviews) {
+      UIViewAutoresizing m = v.autoresizingMask;
+      CGSize z = v.superview.bounds.size;
+      Stretch(&b.x, &b.w, p.w, z.width, m & UIViewAutoresizingFlexibleLeftMargin, m & UIViewAutoresizingFlexibleWidth, m & UIViewAutoresizingFlexibleRightMargin);
+      Stretch(&b.y, &b.h, p.h, z.height, m & UIViewAutoresizingFlexibleTopMargin, m & UIViewAutoresizingFlexibleHeight, m & UIViewAutoresizingFlexibleBottomMargin);
+    }
     b = Inset(b, v.alignmentRectInsets);
   } else {
     b = [self freeBox];
@@ -347,8 +362,10 @@ static CGFloat Pixel(CGFloat v) { CGFloat s = UIScreen.mainScreen.scale; return 
 - (void)simMarkLayoutDirty {
   UIView *r = RootOf(self);
   r.simLayout->_dirty = YES;
+  r.simLayout->_changes++;
   [r setNeedsLayout];
 }
+- (NSUInteger)simLayoutChanges { return RootOf(self).simLayout->_changes; }
 - (UIEdgeInsets)simEffectiveMargins {
   UIView *up = self.preservesSuperviewLayoutMargins ? self.superview : nil;
   return MarginsIn(self, self.insetsLayoutMarginsFromSafeArea ? self.safeAreaInsets : UIEdgeInsetsZero, up != nil, self.frame, up.bounds, up ? up.simEffectiveMargins : UIEdgeInsetsZero);

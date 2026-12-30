@@ -531,6 +531,7 @@ private struct MenuColumnStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.labelStyle(MenuColumnLabelStyle(usesGlass: usesGlass)).font(usesGlass ? .system(size: 12, weight: .medium) : .system(size: 13)).lineLimit(1)
             .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red.steady : .primary)
+            .glassBlend(isEnabled: usesGlass && isEnabled && configuration.role == .destructive)
             .frame(maxWidth: .infinity).frame(height: usesGlass ? 77 : 64, alignment: usesGlass ? .top : .center).background(configuration.isPressed ? Color.fill : Color.clear)
     }
 }
@@ -610,6 +611,7 @@ private struct MenuRowStyle: ButtonStyle {
     private func glass(_ configuration: Configuration) -> some View {
         MenuRowLabel(label: configuration.label).font(isWide ? .subheadline : .body).lineLimit(2)
             .foregroundStyle(!isEnabled ? Color.adaptive(0x000000, 0xFFFFFF, 0.31, 0.23) : configuration.role == .destructive ? .red.steady : Color.primary.opacity(0.96))
+            .glassBlend(isEnabled: isEnabled && configuration.role == .destructive)
             .padding(EdgeInsets(top: isWide ? 10 : 65 / 6, leading: 0, bottom: isWide ? 10 : 65 / 6, trailing: isWide ? 20 : 24))
             .frame(maxWidth: .infinity, minHeight: isWide ? FloatingMetrics.padGlassRow : FloatingMetrics.glassRow, alignment: .leading)
             // A capsule inside the panel. Not measured, because a tap doesn't show it.

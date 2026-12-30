@@ -58,6 +58,10 @@
     { "args": ["-page", "offers-lazy"], "steps": [{ "wait": 0.5 }, { "shot": "offers-lazy" }] },
     { "args": ["-page", "offers-list"], "steps": [{ "wait": 0.5 }, { "shot": "offers-list" }] },
     { "args": ["-page", "tilted"], "steps": [{ "wait": 0.5 }, { "shot": "tilted" }] },
+    { "args": ["-page", "subtitle"], "steps": [{ "wait": 0.5 }, { "shot": "subtitle" }, { "swipe": [200, 600, 200, 360] }, { "wait": 2 }, { "shot": "subtitle-scrolled" }] },
+    { "args": ["-page", "subtitle-inline"], "steps": [{ "wait": 0.5 }, { "shot": "subtitle-inline" }] },
+    { "args": ["-page", "subtitle-views"], "steps": [{ "wait": 0.5 }, { "shot": "subtitle-views" }] },
+    { "args": ["-page", "subtitle-views-inline"], "steps": [{ "wait": 0.5 }, { "shot": "subtitle-views-inline" }] },
     { "args": ["-page", "badges"], "steps": [{ "wait": 0.5 }, { "shot": "badges" }] }
   ]
 }
