@@ -176,11 +176,13 @@ typedef NS_ENUM(NSInteger, UISemanticContentAttribute) {
 - (BOOL)drawViewHierarchyInRect:(CGRect)rect afterScreenUpdates:(BOOL)afterUpdates;
 @end
 
+typedef NS_ENUM(NSInteger, UIAccessibilityExpandedStatus) { UIAccessibilityExpandedStatusUnsupported, UIAccessibilityExpandedStatusExpanded, UIAccessibilityExpandedStatusCollapsed };
 typedef uint64_t UIAccessibilityTraits NS_TYPED_ENUM;
 UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibilityTraitButton, UIAccessibilityTraitLink, UIAccessibilityTraitHeader,
     UIAccessibilityTraitSearchField, UIAccessibilityTraitImage, UIAccessibilityTraitSelected, UIAccessibilityTraitPlaysSound, UIAccessibilityTraitKeyboardKey,
     UIAccessibilityTraitStaticText, UIAccessibilityTraitSummaryElement, UIAccessibilityTraitNotEnabled, UIAccessibilityTraitUpdatesFrequently,
-    UIAccessibilityTraitStartsMediaSession, UIAccessibilityTraitAdjustable, UIAccessibilityTraitAllowsDirectInteraction, UIAccessibilityTraitCausesPageTurn, UIAccessibilityTraitTabBar;
+    UIAccessibilityTraitStartsMediaSession, UIAccessibilityTraitAdjustable, UIAccessibilityTraitAllowsDirectInteraction, UIAccessibilityTraitCausesPageTurn, UIAccessibilityTraitTabBar,
+    UIAccessibilityTraitToggleButton;
 @interface NSObject (UIAccessibility)
 @property(nonatomic) BOOL isAccessibilityElement;
 @property(nullable, nonatomic, copy) NSString *accessibilityLabel;
@@ -189,6 +191,8 @@ UIKIT_EXTERN const UIAccessibilityTraits UIAccessibilityTraitNone, UIAccessibili
 @property(nullable, nonatomic, copy) NSString *accessibilityIdentifier;
 @property(nonatomic) UIAccessibilityTraits accessibilityTraits;
 @property(nonatomic) BOOL accessibilityViewIsModal;
+/// Whether something that folds is open.
+@property(nonatomic) UIAccessibilityExpandedStatus accessibilityExpandedStatus;
 @end
 
 UIKIT_EXTERN CGContextRef _Nullable UIGraphicsGetCurrentContext(void) __attribute__((cf_returns_not_retained));

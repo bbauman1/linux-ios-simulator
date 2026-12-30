@@ -85,6 +85,8 @@
 #import <UIKit/UIDropPlaceholder.h>
 #import <UIKit/UITextItem.h>
 #import <UIKit/UIDocument.h>
+#import <UIKit/UILocalNotification.h>
+#import <UIKit/NSTextExtras.h>
 #import <UIKit/UIFocus.h>
 #import <UIKit/UIViewControllerPreviewing.h>
 #import <UIKit/UIStateRestoration.h>

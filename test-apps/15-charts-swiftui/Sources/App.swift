@@ -36,6 +36,18 @@ struct Pages: View {
         Chart(fruits) { f in BarMark(x: .value("Fruit", f.name), y: .value("Count", f.n)).opacity(picked == nil || picked == f.name ? 1 : 0.3) }.chartXSelection(value: $picked).frame(height: 200)
         Chart(sales) { AreaMark(x: .value("Day", $0.day), y: .value("Sales", $0.count)).foregroundStyle(by: .value("City", $0.city)) }.frame(height: 200)
         Chart(sales) { RectangleMark(x: .value("Day", $0.day, unit: .day), y: .value("City", $0.city)).foregroundStyle(by: .value("Sales", $0.count)) }.frame(height: 200)
+      case 5:
+        let names = ["Black Raspberry", "Custard", "Picnic Basket", "Rainbow", "Daytime"]
+        let bars = names.enumerated().map { Fruit(name: $1, n: Double(265 + $0 * 90)) }
+        // The labels wrap at their ideal width, which is wider than a bar's slot.
+        Chart(bars) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.n)) }
+          .chartXAxis { AxisMarks { value in AxisValueLabel { VStack { Circle().fill(.orange).frame(height: 24); Text(value.as(String.self) ?? "").lineLimit(2, reservesSpace: true).multilineTextAlignment(.center) }.frame(idealWidth: 80).padding(.horizontal, 4) } } }
+          .frame(height: 200)
+        Chart(bars) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.n)) }.frame(height: 130)
+        Chart(bars) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.n)) }
+          .chartXAxis { AxisMarks { AxisValueLabel(collisionResolution: .disabled) } }.frame(height: 130)
+        Chart(bars) { BarMark(x: .value("Name", $0.name), y: .value("Count", $0.n)) }
+          .chartXAxis { AxisMarks { AxisValueLabel(collisionResolution: .truncate) } }.frame(height: 130)
       default:
         Chart(fruits) { BarMark(x: .value("Count", $0.n)).foregroundStyle(by: .value("Name", $0.name)) }.frame(height: 110)
         Chart(0..<24, id: \.self) { m in LineMark(x: .value("Month", Calendar.current.date(byAdding: .month, value: m, to: start)!), y: .value("Money", 1200 + (m * 733) % 2100)) }.frame(height: 190)

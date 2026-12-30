@@ -15,9 +15,13 @@ NSString *const UIKeyboardIsLocalUserInfoKey = @"UIKeyboardIsLocalUserInfoKey";
 // Measured on iOS 18.0, in points: four rows of 54, then the globe row above the home indicator.
 static const CGFloat kRow = 54;
 static BOOL Glass(void) { return SIMSystemVersion() >= 26; }
-#define kKeysHeight (Glass() ? 216.0 : 233.0)
-#define kBelow (Glass() ? 68.0 : 58.0)
-#define kSuggestions (Glass() ? 44.0 : 45.0)
+// Sideways on a phone the rows are lower, and the keys stay clear of the notch. A guess, no capture shows it.
+static BOOL Low(void) { CGSize s = UIScreen.mainScreen.bounds.size; return !SIMIsPad() && s.width > s.height; }
+static const CGFloat kSquash = 0.7;
+#define kKeysFull (Glass() ? 216.0 : 233.0)
+#define kKeysHeight (Low() ? 163.0 : kKeysFull)
+#define kBelow (Low() ? 8.0 : Glass() ? 68.0 : 58.0)
+#define kSuggestions (Low() ? 38.0 : Glass() ? 44.0 : 45.0)
 // On glass, measured on iOS 27.2: a key is 2 points from the left of its area and 4 from the right, and the rows begin here.
 static const CGFloat kEdge = 14 / 3.0, kKeyCorner = 8;
 
@@ -206,6 +210,7 @@ static BOOL IsPad(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t =
 }
 
 #pragma mark Keys
+- (CGFloat)simSide { UIEdgeInsets e = SIMScreenSafeArea(); return Low() ? MAX(e.left, e.right) + 16 : 0; }
 - (_UIKBKey *)simKey:(KeyKind)k title:(NSString *)t frame:(CGRect)f {
   _UIKBKey *key = [[_UIKBKey alloc] initWithFrame:f];
   key.kind = k; key.title = key.insert = t; key.accessibilityLabel = t;
@@ -219,7 +224,7 @@ static BOOL IsPad(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t =
 - (NSArray<_UIKBKey *> *)simLetters:(NSString *)s row:(int)row width:(CGFloat)w x:(CGFloat)x {
   NSMutableArray *out = [NSMutableArray new];
   NSArray<NSString *> *all = [s componentsSeparatedByString:@" "];
-  CGFloat width = self.bounds.size.width;
+  CGFloat width = self.bounds.size.width - 2 * self.simSide;
   BOOL glass = Glass();
   if (x < 0 || glass) x = (glass ? kEdge + (width - 7 - w * all.count) / 2 : (width - w * all.count) / 2);
   for (NSString *c in all) {
@@ -261,9 +266,9 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
 }
 - (void)simBuild:(BOOL)off {
   BOOL glass = Glass();
-  CGFloat w = self.bounds.size.width, p = glass ? (w - 7) / 10 : w / 10, side = glass ? 51 + 1 / 3.0 : 50.33, start = glass ? kEdge : 0, high = glass ? kRow : 46, end = glass ? w - 7 / 3.0 : w;
+  CGFloat w = self.bounds.size.width - 2 * self.simSide, p = glass ? (w - 7) / 10 : w / 10, side = glass ? 51 + 1 / 3.0 : 50.33, start = glass ? kEdge : 0, high = glass ? kRow : 46, end = glass ? w - 7 / 3.0 : w;
   NSMutableArray<_UIKBKey *> *all = [NSMutableArray new];
-  _keys.frame = CGRectMake(0, 0, w, kKeysHeight);
+  _keys.frame = CGRectMake(0, 0, self.bounds.size.width, kKeysHeight);
   _plates.frame = _keys.frame;
   BOOL pad = IsPad(_type), secure = Secure(_client);
   if (pad) {
@@ -348,9 +353,18 @@ static NSString *ReturnSymbol(UIReturnKeyType t) {
     [all addObject:ret];
   }
   BOOL dark = self.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
+  if (Low()) for (_UIKBKey *k in all) {
+    CGRect f = k.frame, face = k.face;
+    k.frame = CGRectMake(f.origin.x + self.simSide, f.origin.y * kSquash, f.size.width, f.size.height * kSquash);
+    CGFloat high = CGRectIsEmpty(face) ? 42 : face.size.height;
+    k.baseline -= high * (1 - kSquash) / 2 + (CGRectIsEmpty(face) ? 0 : face.origin.y * (1 - kSquash));
+    if (k.size > 20) { k.size -= 2; k.baseline -= 1; }
+    if (!CGRectIsEmpty(face)) k.face = CGRectMake(face.origin.x, face.origin.y * kSquash, face.size.width, high * kSquash);
+  }
   _plates.keys = all;
   if (!pad && !secure) {
-    CGFloat strip = glass ? kKeysHeight + 1 : kKeysHeight - 9;
+    CGFloat strip = Low() ? kKeysHeight - 46 : glass ? kKeysHeight + 1 : kKeysHeight - 9;
+    w = self.bounds.size.width;
     _UIKBKey *emoji = [self simKey:KeyPlain title:@"Emoji" frame:CGRectMake(14.5, strip, 56, 54)];
     emoji.symbol = glass && dark ? @"face.smiling.fill" : @"face.smiling"; emoji.size = 26; emoji.pale = !dark && !glass; emoji.face = CGRectZero;
     [all addObject:emoji];
@@ -578,6 +592,12 @@ void SIMReloadKeyboard(void) {
   SIMUpdateKeyboard();
 }
 
+static void Follow(void) {
+  for (id v in gFollowers.allObjects) {
+    if ([v respondsToSelector:@selector(simKeyboardChanged)]) [v simKeyboardChanged];
+    else { [v setNeedsLayout]; UIView *top = [v window] ?: v; [top layoutIfNeeded]; }
+  }
+}
 // Called every frame: the first responder may have changed, or its text.
 void SIMUpdateKeyboard(void) {
   UIResponder *r = UIApplication.sharedApplication.simFirstResponder;
@@ -644,6 +664,26 @@ void SIMUpdateKeyboard(void) {
       [gHost->_keyboard simShow:(id<UIKeyInput>)r];
     }
   }];
+  static CGSize was;
+  BOOL turned = !CGSizeEqualToSize(screen, was);
+  was = screen;
+  if (turned && gHeight > 0 && height > 0) {
+    // After the device has turned, the keyboard is just there again.
+    CGRect from = gHost.frame, to = CGRectMake(0, screen.height - height, screen.width, height);
+    gHeight = height;
+    ++gChange;
+    Post(UIKeyboardWillChangeFrameNotification, from, to, 0);
+    Post(UIKeyboardWillShowNotification, from, to, 0);
+    [UIView performWithoutAnimation:^{
+      [gHost.layer removeAllAnimations];
+      gHost.frame = to;
+      gHost->_back.frame = CGRectMake(0, accessoryHeight, screen.width, height - accessoryHeight);
+      Follow();
+    }];
+    Post(UIKeyboardDidShowNotification, from, to, 0);
+    Post(UIKeyboardDidChangeFrameNotification, from, to, 0);
+    return;
+  }
   if (height == gHeight) return;
 
   CGFloat old = gHeight;
@@ -658,10 +698,7 @@ void SIMUpdateKeyboard(void) {
   s.spring = YES; s.stiffness = 333; s.damping = 36.5;  // Fitted to a recording of iOS 18.0
   [UIView simAnimate:s duration:0.5 delay:0 options:UIViewAnimationOptionBeginFromCurrentState | UIViewAnimationOptionAllowUserInteraction animations:^{
     gHost.frame = to;
-    for (id v in gFollowers.allObjects) {
-      if ([v respondsToSelector:@selector(simKeyboardChanged)]) [v simKeyboardChanged];
-      else { [v setNeedsLayout]; UIView *top = [v window] ?: v; [top layoutIfNeeded]; }
-    }
+    Follow();
   } completion:^(BOOL f) {
     if (change != gChange) return;
     if (height <= 0) { gWindow.hidden = YES; Swap(&gHost->_accessory, nil); Swap(&gHost->_input, nil); }

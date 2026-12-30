@@ -40,7 +40,7 @@ public struct Color: Hashable, Sendable {
         self.init(red: r + m, green: g + m, blue: b + m, opacity: opacity)
     }
     /// A color from the asset catalog. The host looks the name up.
-    public init(_ name: String, bundle: Bundle? = nil) { provider = .named(name) }
+    public init(_ name: String, bundle: Bundle? = nil) { provider = .named(BundledName.join(name, bundle)) }
     /// Finds a color of the app's asset catalog, by name and whether the appearance is dark. The host sets this.
     @_spi(Host) nonisolated(unsafe) public static var lookUp: (String, Bool) -> Resolved? = { _, _ in nil }
     /// What to look up for the accent color of the app's asset catalog, whatever the app calls it.
@@ -79,7 +79,7 @@ public struct Color: Hashable, Sendable {
     static let separator = adaptive(0x3C3C43, 0x545458, 0.29, 0.6)
     static let systemBackground = surface(0xFFFFFF, 0x000000, 0x1C1C1E)
     static let groupedBackground = surface(0xF2F2F7, 0x000000, 0x1C1C1E), groupedCell = surface(0xFFFFFF, 0x1C1C1E, 0x2C2C2E)
-    private static func surface(_ light: UInt32, _ dark: UInt32, _ elevated: UInt32) -> Color {
+    fileprivate static func surface(_ light: UInt32, _ dark: UInt32, _ elevated: UInt32) -> Color {
         guard case .adaptive(let l, let d) = adaptive(light, dark).provider, case .adaptive(_, let e) = adaptive(light, elevated).provider else { fatalError() }
         return Color(.surface(light: l, dark: d, elevated: e))
     }
@@ -92,13 +92,15 @@ public struct Color: Hashable, Sendable {
     public struct SystemColor: Sendable {
         let color: Color
         public static let label = Self(color: .primary), secondaryLabel = Self(color: .secondary), tertiaryLabel = Self(color: .tertiary), quaternaryLabel = Self(color: .quaternary)
-        public static let systemBackground = Self(color: .systemBackground), secondarySystemBackground = Self(color: adaptive(0xF2F2F7, 0x1C1C1E)), tertiarySystemBackground = Self(color: adaptive(0xFFFFFF, 0x2C2C2E))
-        public static let systemGroupedBackground = Self(color: .groupedBackground), secondarySystemGroupedBackground = Self(color: .groupedCell), tertiarySystemGroupedBackground = Self(color: adaptive(0xF2F2F7, 0x2C2C2E))
+        public static let systemBackground = Self(color: .systemBackground), secondarySystemBackground = Self(color: surface(0xF2F2F7, 0x1C1C1E, 0x2C2C2E)), tertiarySystemBackground = Self(color: surface(0xFFFFFF, 0x2C2C2E, 0x3A3A3C))
+        public static let systemGroupedBackground = Self(color: .groupedBackground), secondarySystemGroupedBackground = Self(color: .groupedCell), tertiarySystemGroupedBackground = Self(color: surface(0xF2F2F7, 0x2C2C2E, 0x3A3A3C))
         public static let separator = Self(color: .separator), systemFill = Self(color: .fill), secondarySystemFill = Self(color: .secondaryFill)
         public static let systemGray = Self(color: .gray), systemGray2 = Self(color: adaptive(0xAEAEB2, 0x636366)), systemGray3 = Self(color: adaptive(0xC7C7CC, 0x48484A))
         public static let systemGray4 = Self(color: adaptive(0xD1D1D6, 0x3A3A3C)), systemGray5 = Self(color: adaptive(0xE5E5EA, 0x2C2C2E)), systemGray6 = Self(color: adaptive(0xF2F2F7, 0x1C1C1E))
         public static let systemBlue = Self(color: .blue), systemRed = Self(color: .red), systemGreen = Self(color: .green), systemOrange = Self(color: .orange), systemYellow = Self(color: .yellow)
     }
+    /// A color with a value for light screens, one for dark ones, and one for what lies above a dark screen, such as a sheet.
+    @_spi(Host) public init(light: Resolved, dark: Resolved, elevated: Resolved) { self.init(.surface(light: light, dark: dark, elevated: elevated)) }
     // For files without UIKit. The extra parameter ranks it below UIKit's `Color(UIColor)`, which ranks below the app's own colors.
     @_disfavoredOverload public init(_ color: SystemColor, _rank: Void = ()) { self = color.color }
 
@@ -126,6 +128,9 @@ public struct Color: Hashable, Sendable {
 }
 extension EnvironmentValues {
     var withoutTint: EnvironmentValues { var copy = self; copy.tint = nil; return copy }
+    /// For the style around a view, which must not refer to itself, as in `.foregroundStyle(.primary.opacity(0.5))`.
+    var withoutForeground: EnvironmentValues { var copy = self; copy.foregroundStyle = nil; return copy }
+    var withoutBackground: EnvironmentValues { var copy = self; copy.backgroundStyle = nil; return copy }
 }
 extension Color: View, PrimitiveView {
     public typealias Body = Never
@@ -245,8 +250,13 @@ extension Never: ShapeStyle {
     public func resolve(in environment: EnvironmentValues) -> Never { fatalError() }
 }
 /// Styles the core knows how to paint directly.
-protocol PaintableStyle: ShapeStyle where Resolved == Never { func paint(in env: EnvironmentValues) -> Paint }
+protocol PaintableStyle: ShapeStyle where Resolved == Never {
+    func paint(in env: EnvironmentValues) -> Paint
+    /// The shadows and the blend mode that the style brings along.
+    func effects(in env: EnvironmentValues) -> StyleEffects
+}
 extension PaintableStyle {
+    func effects(in env: EnvironmentValues) -> StyleEffects { .init() }
     public func resolve(in environment: EnvironmentValues) -> Never { fatalError("\(Self.self) is painted directly") }
 }
 extension Color: ShapeStyle {}
@@ -256,6 +266,8 @@ public struct AnyShapeStyle: PaintableStyle {
     let style: any ShapeStyle
     /// Set by a container for its texts, such as a list header. Buttons inside keep their tint.
     var isContainers = false
+    /// A tint that comes from `accentColor`, which leaves bordered buttons gray.
+    var isAccent = false
     public init<S: ShapeStyle>(_ style: S) { self.style = (style as? AnyShapeStyle)?.style ?? style }
     func paint(in env: EnvironmentValues) -> Paint {
         func open<S: ShapeStyle>(_ style: S) -> Paint {
@@ -264,10 +276,17 @@ public struct AnyShapeStyle: PaintableStyle {
         }
         return open(style)
     }
+    func effects(in env: EnvironmentValues) -> StyleEffects {
+        func open<S: ShapeStyle>(_ style: S) -> StyleEffects {
+            if let style = style as? any PaintableStyle { return style.effects(in: env) }
+            return AnyShapeStyle(style.resolve(in: env)).effects(in: env)
+        }
+        return open(style)
+    }
 }
 extension AnyShapeStyle: ViewValueComparable {
     func isSameViewValue(as other: Any) -> Bool {
-        if (other as? AnyShapeStyle)?.isContainers != isContainers { return false }
+        guard let known = other as? AnyShapeStyle, known.isContainers == isContainers, known.isAccent == isAccent else { return false }
         func open<S: ShapeStyle>(_ mine: S) -> Bool { ((other as? AnyShapeStyle)?.style as? S).map { valuesMatch(mine, $0) } ?? false }
         return open(style)
     }
@@ -275,7 +294,8 @@ extension AnyShapeStyle: ViewValueComparable {
 
 public struct ForegroundStyle: PaintableStyle {
     public init() {}
-    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.paint(in: env) ?? .color(Color.primary.resolve(in: env)) }
+    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.paint(in: env.withoutForeground) ?? .color(Color.primary.resolve(in: env)) }
+    func effects(in env: EnvironmentValues) -> StyleEffects { env.foregroundStyle?.effects(in: env.withoutForeground) ?? .init() }
 }
 private struct TintDimmedKey: EnvironmentKey { static var defaultValue: Bool { false } }
 extension EnvironmentValues { var isTintDimmed: Bool { get { self[TintDimmedKey.self] } set { self[TintDimmedKey.self] = newValue } } }
@@ -287,7 +307,8 @@ public struct TintShapeStyle: PaintableStyle {
 public struct BackgroundStyle: PaintableStyle {
     public init() {}
     /// What `backgroundStyle` has set, otherwise the system's background.
-    func paint(in env: EnvironmentValues) -> Paint { env.backgroundStyle?.paint(in: env) ?? .color(Color.systemBackground.resolve(in: env)) }
+    func paint(in env: EnvironmentValues) -> Paint { env.backgroundStyle?.paint(in: env.withoutBackground) ?? .color(Color.systemBackground.resolve(in: env)) }
+    func effects(in env: EnvironmentValues) -> StyleEffects { env.backgroundStyle?.effects(in: env.withoutBackground) ?? .init() }
 }
 private struct BackgroundStyleKey: EnvironmentKey { static var defaultValue: AnyShapeStyle? { nil } }
 extension EnvironmentValues { public var backgroundStyle: AnyShapeStyle? { get { self[BackgroundStyleKey.self] } set { self[BackgroundStyleKey.self] = newValue } } }
@@ -300,12 +321,14 @@ public struct HierarchicalShapeStyle: PaintableStyle {
     let level: Int
     public static let primary = Self(level: 0), secondary = Self(level: 1), tertiary = Self(level: 2), quaternary = Self(level: 3)
     /// A level of the style around the view, such as half of its red. Without one, the system's label colors.
-    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.level(level)?.paint(in: env) ?? .color(Color(.hierarchical(level)).resolve(in: env)) }
+    func paint(in env: EnvironmentValues) -> Paint { env.foregroundStyle?.level(level)?.paint(in: env.withoutForeground) ?? .color(Color(.hierarchical(level)).resolve(in: env)) }
+    func effects(in env: EnvironmentValues) -> StyleEffects { env.foregroundStyle?.level(level)?.effects(in: env.withoutForeground) ?? .init() }
 }
 /// What `foregroundStyle` with two or three styles sets: a style for everything, and those for `.secondary` and `.tertiary`.
 struct LeveledStyles: PaintableStyle, ViewValueComparable {
     let styles: [AnyShapeStyle]
     func paint(in env: EnvironmentValues) -> Paint { styles[0].paint(in: env) }
+    func effects(in env: EnvironmentValues) -> StyleEffects { styles[0].effects(in: env) }
     func isSameViewValue(as other: Any) -> Bool {
         guard let other = other as? LeveledStyles, other.styles.count == styles.count else { return false }
         return zip(styles, other.styles).allSatisfy { $0.isSameViewValue(as: $1) }
@@ -365,6 +388,7 @@ public struct _LevelShapeStyle<Base: ShapeStyle>: PaintableStyle {
         if base is BackgroundStyle { return color([Color.SystemColor.secondarySystemBackground.color, Color.SystemColor.tertiarySystemBackground.color]) }
         return AnyShapeStyle(base).paint(in: env).opacity([0.5, 0.25, 0.18, 0.1][min(level, 4) - 1])
     }
+    func effects(in env: EnvironmentValues) -> StyleEffects { AnyShapeStyle(base).effects(in: env) }
 }
 extension ShapeStyle {
     public var secondary: some ShapeStyle { _LevelShapeStyle(base: self, level: 1) }
@@ -375,12 +399,16 @@ extension ShapeStyle {
 public struct _OpacityShapeStyle<S: ShapeStyle>: PaintableStyle {
     let base: S, value: Double
     func paint(in env: EnvironmentValues) -> Paint { AnyShapeStyle(base).paint(in: env).opacity(value) }
+    func effects(in env: EnvironmentValues) -> StyleEffects { AnyShapeStyle(base).effects(in: env) }
 }
 public struct Material: PaintableStyle {
     let level: Int
     public static let ultraThin = Self(level: 0), thin = Self(level: 1), regular = Self(level: 2), thick = Self(level: 3), ultraThick = Self(level: 4)
     public static let bar = Self(level: 5)
-    static let scrollEdge = Self(level: 6)
+    /// The veil over what scrolls under a bar on iOS 27. It is made of the screen's own background, which its color carries.
+    static func scrollEdge(in env: EnvironmentValues, isGrouped: Bool = false) -> Paint {
+        .material(6, (isGrouped ? Color.groupedBackground : Color.systemBackground).resolve(in: env))
+    }
     func paint(in env: EnvironmentValues) -> Paint {
         .material(level, Color(white: env.colorScheme == .dark ? 0.15 : 0.97).resolve(in: env))
     }

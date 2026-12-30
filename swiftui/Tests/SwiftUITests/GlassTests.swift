@@ -2,6 +2,11 @@
 import Testing
 
 @MainActor private func glassPhone(_ view: some View) -> ViewHost { phone(view, ios: 27) }
+@MainActor private func swipeUp(_ host: ViewHost) {
+    host.touchBegan(at: CGPoint(x: 200, y: 600), time: 1)
+    for i in 1...10 { host.touchMoved(at: CGPoint(x: 200, y: 600 - 20 * Double(i)), time: 1 + Double(i) / 10) }
+    host.touchEnded(at: CGPoint(x: 200, y: 400), time: 3); host.render(); host.render()
+}
 private func panes(_ node: RenderNode) -> [GlassDrawing] {
     let node = node.collectingGlass()
     guard node.opacity > 0 else { return [] }
@@ -339,6 +344,63 @@ private struct Resizing: View {
         #expect(places().count == 4 && places() == places().sorted() && places()[1] < 140 && places()[2] > 200, "\(places())")
         host.tap(host.element(label: "Toggle"))
         #expect(places().isEmpty && !panes(host.render()).contains { $0.kind == .regular })
+    }
+    @Test func bottomBarKeepsToItsButtons() {
+        func bar(ios: Int = 27, _ item: some ToolbarContent) -> [GlassDrawing] {
+            panes(phone(NavigationStack { Color.red.toolbar { item } }, ios: ios).render()).filter { $0.kind == .regular && $0.opacity > 0 }
+        }
+        let shown = bar(ToolbarItem(placement: .bottomBar) { Button("Done") {}.buttonStyle(.glassProminent) })
+        #expect(shown.count == 1 && shown[0].tint != nil)
+        // A hidden button takes its glass along, and a fading one fades it.
+        #expect(bar(ToolbarItem(placement: .bottomBar) { Button("Done") {}.buttonStyle(.glassProminent).hidden() }).isEmpty)
+        #expect(bar(ToolbarItem(placement: .bottomBar) { Button("Done") {}.buttonStyle(.glassProminent).opacity(0.5) }).first.map { abs($0.opacity - 0.5) < 0.01 } == true)
+        // Without the shared background there is no glass at all.
+        #expect(bar(ToolbarItem(placement: .bottomBar) { Button("Done") {} }).count == 1)
+        #expect(bar(ToolbarItem(placement: .bottomBar) { Button("Done") {} }.sharedBackgroundVisibility(.hidden)).isEmpty)
+        #expect(bar(ToolbarItem(placement: .topBarLeading) { Button("Done") {} }).count == 1)
+        #expect(bar(ToolbarItem(placement: .topBarLeading) { Button("Done") {} }.sharedBackgroundVisibility(.hidden)).isEmpty)
+        // The old look has no glass in its bars, so buttons draw their own.
+        #expect(!panes(phone(NavigationStack { Color.red.toolbar { ToolbarItem(placement: .bottomBar) { Button("Done") {}.buttonStyle(.glassProminent) } } }, ios: 18).render()).isEmpty)
+    }
+    @Test func emptyTitlesTakeNoRoom() {
+        func top(_ title: String) -> Double {
+            let host = glassPhone(NavigationStack { ScrollView { Text("First") }.navigationTitle(Text(verbatim: title)) }); host.render()
+            return host.element(label: "First")?.frame[1] ?? 0
+        }
+        #expect(abs(top("Title") - top("") - 52) < 0.5, "\(top("Title")) \(top(""))")
+    }
+    @Test func rowIconsDoNotMakeRowsTaller() {
+        struct Rows: View {
+            var body: some View {
+                List {
+                    Text("Start")
+                    Label { Text("Icon") } icon: { Color.red.frame(width: 24, height: 24) }
+                    Text("End")
+                }
+            }
+        }
+        let host = glassPhone(Rows()); host.render()
+        let y = ["Start", "Icon", "End"].compactMap { host.element(label: $0)?.frame }
+        #expect(y.count == 3 && abs(y[2][1] - y[0][1] - 104) < 0.7, "\(y)")
+    }
+    @Test func menusKeepSixteenPointsFromTheSide() {
+        let host = glassPhone(HStack { Menu("+") { Button("One") {} }.padding(.leading, 20); Spacer() })
+        host.tap(host.element(label: "+"))
+        #expect(panes(host.render()).first?.shapes.first?.rect.minX == 0 || (host.frame(label: "One")?[0] ?? 0) == 16, "\(host.frame(label: "One") ?? [])")
+    }
+    @Test func softEdgesReplaceTheBarsVeil() {
+        func veils(_ style: ScrollEdgeEffectStyle) -> (materials: Int, blurs: Int) {
+            let host = glassPhone(NavigationStack { ScrollView { Color.red.frame(height: 3000) }.scrollEdgeEffectStyle(style, for: .top).navigationTitle("Title").navigationBarTitleDisplayMode(.inline) })
+            host.render(); swipeUp(host)
+            func count(_ node: RenderNode) -> (Int, Int) {
+                var own = (0, node.blurRadius > 0 ? 1 : 0)
+                if case .shape(_, .material, _) = node.content { own.0 = 1 }
+                return node.children.reduce(own) { let next = count($1); return ($0.0 + next.0, $0.1 + next.1) }
+            }
+            return count(host.render())
+        }
+        let hard = veils(.hard), soft = veils(.soft)
+        #expect(hard.materials == 1 && hard.blurs == 0 && soft.materials == 0 && soft.blurs > 0, "\(hard) \(soft)")
     }
     @Test func bottomBarGlassFlowsWhenItemsChange() {
         struct Page: View {

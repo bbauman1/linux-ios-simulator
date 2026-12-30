@@ -54,8 +54,8 @@ extension IndexPath {
 }
 
 extension UIMenu {
-  public convenience init(title: String = "", image: UIImage? = nil, identifier: UIMenu.Identifier? = nil, options: UIMenu.Options = [], children: [UIMenuElement] = []) {
-    self.init(__title: title, image: image, identifier: identifier, options: options, children: children)
+  public convenience init(title: String = "", subtitle: String? = nil, image: UIImage? = nil, identifier: UIMenu.Identifier? = nil, options: UIMenu.Options = [], children: [UIMenuElement] = []) {
+    self.init(__title: title, subtitle: subtitle, image: image, identifier: identifier, options: options, children: children)
   }
 }
 extension UIButton {

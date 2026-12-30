@@ -637,6 +637,46 @@ static void layers() {
     sr_layer_set_mask(a, nullptr);
     sr_release(mask);
 
+    // A portal draws another layer again, also when that one is faded out: at its corner, or where the source is.
+    SrLayer *source = box(sr_rect(60, 60, 20, 20), blue, root), *portal = box(sr_rect(60, 10, 30, 30), none, root);
+    sr_layer_set_number(source, SR_OPACITY, 0);
+    sr_layer_set_portal(portal, source, 0);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 15), 0, 0, 255)); CHECK(is(p.at(85, 35), 255, 255, 255)); CHECK(is(p.at(70, 70), 255, 255, 255));
+    sr_layer_set_portal(portal, source, SR_PORTAL_MATCHES_POSITION);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 15), 255, 255, 255)); CHECK(is(p.at(70, 70), 0, 0, 255));
+    sr_layer_set_portal(portal, source, SR_PORTAL_MATCHES_OPACITY);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 15), 255, 255, 255));
+    sr_layer_set_number(source, SR_OPACITY, 1);
+    sr_layer_set_portal(portal, source, SR_PORTAL_HIDES_SOURCE);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 15), 0, 0, 255)); CHECK(is(p.at(70, 70), 255, 255, 255));
+    sr_layer_set_portal(source, portal, 0);  // each in the other: ends by itself
+    render(root, 100, 100, 1);
+    sr_layer_set_portal(source, nullptr, 0);
+    sr_layer_remove_from_parent(source);  // frees it
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 15), 255, 255, 255));
+    sr_layer_remove_from_parent(portal);
+
+    // A layer that cuts its siblings leaves what is further back, and what comes later.
+    SrLayer *holder = box(sr_rect(60, 10, 30, 30), none, root), *under = box(sr_rect(0, 0, 30, 30), blue, holder);
+    SrLayer *cut = box(sr_rect(0, 0, 15, 30), sr_rgba(0, 0, 0, 1), holder), *over = box(sr_rect(0, 0, 30, 5), blue, holder);
+    sr_layer_set_number(cut, SR_BLEND_MODE, SR_BLEND_CUT_SIBLINGS);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 25), 255, 255, 255)); CHECK(is(p.at(85, 25), 0, 0, 255)); CHECK(is(p.at(65, 12), 0, 0, 255));
+    sr_layer_remove_from_parent(cut);
+    sr_layer_remove_from_parent(over);
+    // Recolours what is behind: red and blue change places.
+    SrLayer *swap = box(sr_rect(0, 0, 15, 30), none, holder);
+    const double swapped[20] = {0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 1, 0};
+    sr_layer_set(swap, SR_BACKDROP_COLOR_MATRIX, swapped, 20);
+    p = render(root, 100, 100, 1);
+    CHECK(is(p.at(65, 25), 255, 0, 0)); CHECK(is(p.at(85, 25), 0, 0, 255));
+    sr_layer_remove_from_parent(swap); sr_layer_remove_from_parent(under); sr_layer_remove_from_parent(holder);
+
     // Border inside the bounds, above the sublayers.
     sr_layer_set_number(a, SR_BORDER_WIDTH, 2);
     p = render(root, 100, 100, 1);
@@ -677,6 +717,21 @@ static SrLayer *glass(SrRect f, double radius, int kind, SrLayer *parent) {
     sr_layer_set_number(l, SR_CORNER_RADIUS, radius);
     sr_layer_set_number(l, SR_GLASS, kind);
     return l;
+}
+// Text far from its surroundings in brightness: it keeps its side of them through regular glass, and doesn't turn inside out.
+static void glass_text() {
+    for (bool dark : {false, true}) {
+        const double paper = dark ? 0 : 1, ink = 1 - paper;
+        SrLayer *root = box(sr_rect(0, 0, 200, 200), {paper, paper, paper, 1});
+        for (int x = 60; x < 140; x += 16) box(sr_rect(x, 90, 4, 20), {ink, ink, ink, 1}, root);
+        SrLayer *g = glass(sr_rect(20, 70, 160, 60), 30, SR_GLASS_REGULAR, root);
+        sr_layer_set_number(g, SR_GLASS_DARK, dark);
+        Pixels p = render(root, 200, 200, 2);
+        const int stroke = p.at(188, 200)[1], beside = p.at(204, 200)[1], edge = p.at(184, 200)[1];
+        CHECK(dark ? stroke > beside + 10 : stroke < beside - 5);
+        CHECK(dark ? stroke >= edge : stroke <= edge);
+        sr_release(root);
+    }
 }
 static void glass_layers() {
     const SrColor white = {1, 1, 1, 1}, black = {0, 0, 0, 1};
@@ -1368,6 +1423,16 @@ static void groups() {
             sr_context_end_layer(c);
         });
         CHECK(is(p.at(20, 20), 255, 0, 0)); CHECK(is(p.at(60, 20), 0, 0, 0, 0)); CHECK(is(p.at(20, 40), 0, 0, 0, 0));
+        // Copying a clear colour takes the shape away and leaves its shadow, though the shadow is still set.
+        p = draw(recorded, [&](SrContext *c) {
+            sr_context_set_shadow(c, {20, 0}, 0, red);
+            sr_context_set_fill_color(c, blue);
+            sr_context_fill_rect(c, sr_rect(5, 5, 10, 10));
+            sr_context_set_blend_mode(c, SR_BLEND_COPY);
+            sr_context_set_fill_color(c, none);
+            sr_context_fill_rect(c, sr_rect(5, 5, 10, 10));
+        });
+        CHECK(is(p.at(20, 20), 0, 0, 0, 0)); CHECK(is(p.at(60, 20), 255, 0, 0));
         // Groups in groups, moved, with a mask in the inner one, then drawing after them.
         p = draw(recorded, [&](SrContext *c) {
             sr_context_translate(c, 10, 10);
@@ -1654,7 +1719,34 @@ static void shaders() {
     sr_release(s);
 }
 
-// What a layer's drawing clears or replaces is its own, not what is behind it.
+// Of large soft effects, some rows are made from their neighbours. Narrow pieces are always worked out in full.
+static void soft_effects() {
+    for (const char *name : {"clouds", "ruled", "stars"}) for (const bool edge : {false, true}) {
+        SrShader *s = sr_shader_create(EFFECTS, name, nullptr, 0);
+        Pixels got[2];
+        for (int pieces = 0; pieces < 2; pieces++) {
+            SrContext *c = sr_context_create_bitmap(600, 700, 1);
+            for (int x = 0; x < 600; x += pieces ? 200 : 600) {
+                sr_context_save(c);
+                sr_context_clip_rect(c, {{(double)x, 0}, {pieces ? 200. : 600., 700}});
+                sr_context_begin_shader_layer(c, s, SR_SHADER_COLOR, {{0, 0}, {600, 700}}, {0, 0});
+                sr_context_set_fill_color(c, sr_rgba(0, 0, 0, 1));
+                sr_context_fill_rect(c, {{0, 0}, {600, edge ? 333. : 700.}});  // what it works on may have an edge
+                sr_context_end_layer(c);
+                sr_context_restore(c);
+            }
+            SrImage *i = sr_context_copy_image(c);
+            got[pieces] = read(i);
+            sr_release(i); sr_release(c);
+        }
+        int worst = 0;
+        for (size_t i = 0; i < got[0].v.size(); i++) worst = std::max(worst, std::abs(got[0].v[i] - got[1].v[i]));
+        CHECK(worst <= 1);
+        if (worst > 1) std::printf("%s, edge %d: %d apart\n", name, edge, worst);
+        sr_release(s);
+    }
+}
+
 // Clips that cut nothing off where a strip is, and blurs of something small in a large layer.
 static void wide_clips() {
     constexpr int w = 200, h = 1000;
@@ -1703,6 +1795,8 @@ static void wide_clips() {
     CHECK(is(draw([](SrContext *c) { sr_context_begin_filter_layer(c, 7, nullptr); sr_context_end_layer(c); }).at(98, 472), 255, 255, 255));
     sr_release(page); sr_release(ring);
 }
+
+// What a layer's drawing clears or replaces is its own, not what is behind it.
 static void erasing() {
     for (int how = 0; how < 3; how++) {
         SrContext *c = sr_context_create_recording({20, 20});
@@ -2108,7 +2202,7 @@ static void copies_of_layers() {
     sr_release(root);
 }
 int main() {
-    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); animations(); clocks(); repeated_images(); shaders(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
+    paths(); corners(); texts(); contexts(); groups(); other_scripts(); hyphenation(); glyph_runs(); menu_shadow(); image_files(); heic_files(); rounded_rect_order(); two_lines_of_a_run(); wheels(); paragraph_formats(); apple_details(); materials(); orientation(); layers(); glass_layers(); glass_text(); animations(); clocks(); repeated_images(); shaders(); soft_effects(); strips(); wide_clips(); erasing(); backdrop_places(); moving_photos(); rounded_font(); still_gradients(); copies_of_layers(); caps_without_middle();
     sr_release(nullptr);
     std::printf("%d checks, %d failed\n", checks, failures);
     return failures ? 1 : 0;

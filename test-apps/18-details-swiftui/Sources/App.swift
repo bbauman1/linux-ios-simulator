@@ -26,6 +26,7 @@ import SwiftUI
             case "styles": StylesPage()
             case "tables": TablesPage()
             case "wrap-short": WrapShortPage()
+            case "edges": EdgesPage()
             default: WrapPage()
             }
         }
@@ -417,5 +418,39 @@ struct OrderPage: View {
             Spacer()
         }
         .padding(.horizontal)
+    }
+}
+
+// MARK: Room around scenes, shapes of containers, and titles in the accent color
+
+struct EdgesPage: View {
+    private func box(_ name: String, _ color: Color) -> some View { color.opacity(0.4).frame(height: 24).accessibilityElement().accessibilityLabel(name) }
+    var body: some View {
+        VStack(spacing: 10) {
+            box("scene", .red).scenePadding(.horizontal)
+            box("scene minimum", .orange).scenePadding(.minimum, edges: .horizontal)
+            box("scene bar", .yellow).scenePadding(.navigationBar, edges: .horizontal)
+            box("scene vertical", .green).scenePadding(.vertical).background(.gray.opacity(0.2))
+            box("padding", .blue).padding(.horizontal)
+            box("safe area", .purple).safeAreaPadding(.horizontal)
+            HStack {
+                Button("Accent") {}.buttonStyle(.borderedProminent).foregroundColor(.accentColor).tint(.white)
+                Button("Green") {}.buttonStyle(.borderedProminent).foregroundStyle(.green).tint(.black)
+                Button("Bordered") {}.buttonStyle(.bordered).foregroundStyle(.green).tint(.red)
+            }
+            .padding(8).background(.gray)
+            HStack(spacing: 12) {
+                VStack { Text("Plain").padding(20) }.frame(width: 110, height: 90).background()
+                VStack { Text("Clip").frame(width: 90, height: 70).background(.yellow).clipShape(ContainerRelativeShape()) }.frame(width: 110, height: 90).background(.white, in: ContainerRelativeShape())
+                VStack { Text("In").frame(width: 60, height: 40).background(.mint, in: .containerRelative) }.frame(width: 110, height: 90).background(.background)
+            }
+            .padding(8).background(.gray).containerShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            HStack(spacing: 20) {
+                ForEach(["person.badge.plus", "person.badge.minus", "folder.badge.plus", "wifi.exclamationmark", "bell.badge.fill", "checkmark.square.fill"], id: \.self) { Image(systemName: $0).symbolRenderingMode(.multicolor) }
+            }
+            .font(.title)
+            Rectangle().fill(Gradient(colors: [.orange, .pink])).frame(height: 30)
+            Gauge(value: 0.6) { Text("Supply") }.tint(Gradient(colors: [.cyan, .blue])).padding(.horizontal)
+        }
     }
 }
