@@ -67,16 +67,19 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   }
 
   open var simdWorldTransform: simd_float4x4 {
-    get { (parent?.world ?? .same) * pose.matrix }
-    set { simdTransform = parent.map { $0.world.inverse * newValue } ?? newValue }
+    get { above * pose.matrix }
+    set { simdTransform = above.inverse * newValue }
   }
+  /// The coordinates that the node is in. Fixed for a `presentation`, whose parent may be moving.
+  private var above: simd_float4x4 { shownIn ?? parent?.world ?? .same }
+  private var shownIn: simd_float4x4?
   /// The coordinates that the node's children are in.
-  private var world: simd_float4x4 { (parent?.world ?? .same) * local(pose) }
+  private var world: simd_float4x4 { above * local(pose) }
   open var worldTransform: SCNMatrix4 { SCNMatrix4(simdWorldTransform) }
   open func setWorldTransform(_ m: SCNMatrix4) { simdWorldTransform = simd_float4x4(m) }
-  open var simdWorldPosition: SIMD3<Float> { get { simdWorldTransform.columns.3.xyz } set { simdPosition = parent.map { $0.world.inverse.point(newValue) } ?? newValue } }
+  open var simdWorldPosition: SIMD3<Float> { get { simdWorldTransform.columns.3.xyz } set { simdPosition = above.inverse.point(newValue) } }
   open var worldPosition: SCNVector3 { get { SCNVector3(simdWorldPosition) } set { simdWorldPosition = SIMD3(newValue) } }
-  open var simdWorldOrientation: simd_quatf { get { simdWorldTransform.parts.turn } set { simdOrientation = parent.map { $0.world.parts.turn.inverse * newValue } ?? newValue } }
+  open var simdWorldOrientation: simd_quatf { get { simdWorldTransform.parts.turn } set { simdOrientation = above.parts.turn.inverse * newValue } }
   open var worldOrientation: SCNQuaternion { get { SCNVector4(simdWorldOrientation.vector) } set { simdWorldOrientation = simd_quatf(vector: SIMD4(newValue)) } }
   open class var simdLocalFront: SIMD3<Float> { SIMD3(0, 0, -1) }
   open class var simdLocalUp: SIMD3<Float> { SIMD3(0, 1, 0) }
@@ -237,6 +240,10 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open var presentation: SCNNode {
     let c = SCNNode(), p = seen(at: CACurrentMediaTime()); take(c); c.playing = []
     (c.place, c.facing, c.size, c.clear, c.given) = (p.position, p.orientation, p.scale, p.opacity, nil); c.parent = parent
+    let time = CACurrentMediaTime(), up = parent?.drawnWorld(at: time) ?? .same; c.shownIn = up
+    if constraints?.isEmpty == false {
+      let drawn = up.inverse * drawnWorld(at: time) * (pivoted ?? .same), q = drawn.parts; (c.place, c.facing, c.size, c.constraints) = (q.position, q.turn, q.scale, nil)
+    }
     return c
   }
 
@@ -280,7 +287,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
           if all { out += found } else if let first = found.min(by: { $0.0 < $1.0 }) { out.append(first) }
         }
       }
-      if deep { for c in n.children { visit(c, m * c.local(c.seen(at: time))) } }
+      if deep { for c in n.children { visit(c, c.constraints?.isEmpty ?? true ? m * c.local(c.seen(at: time)) : c.drawnWorld(at: time)) } }
     }
     visit(self, drawnWorld(at: time))
     out.sort { $0.0 < $1.0 }

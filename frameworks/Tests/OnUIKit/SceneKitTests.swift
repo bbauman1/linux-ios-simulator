@@ -102,6 +102,9 @@ final class Watcher: NSObject, SCNSceneRendererDelegate {
     let target = SCNNode(), follower = SCNNode(); target.position = SCNVector3(0, 3, 0); stage.rootNode.addChildNode(target); stage.rootNode.addChildNode(follower); follower.constraints = [SCNLookAtConstraint(target: target)]
     let nose = SCNNode(geometry: SCNSphere(radius: 0.1)); nose.position = SCNVector3(0, 0, -1); follower.addChildNode(nose); wait(0.1)
     check(stage.rootNode.hitTestWithSegment(from: SCNVector3(0, 1, 5), to: SCNVector3(0, 1, -5)).first?.node === nose, "constraint")
+    near(nose.presentation.worldPosition.y, 1, "seen through a constraint"); near(follower.presentation.simdWorldFront.y, 1, "turned"); near(nose.worldPosition.y, 0, "its own place is as set")
+    let cart = SCNNode(), rider = SCNNode(); cart.addChildNode(rider); stage.rootNode.addChildNode(cart); rider.position.y = 1
+    SCNTransaction.begin(); SCNTransaction.animationDuration = 1; cart.position.x = 4; SCNTransaction.commit(); wait(0.5); near(rider.presentation.worldPosition.x, 2, "on a moving parent", 0.4); near(rider.worldPosition.x, 4, "where it goes")
 
     if let folder = ProcessInfo.processInfo.environment["SCENE_PICTURES"] { show(folder) }
     finish("SceneKit")
