@@ -40,6 +40,7 @@ typedef NS_ENUM(int, SIMWheelKind) { SIMWheelsTime, SIMWheelsDate, SIMWheelsDate
 
 /// How high a month in the page is.
 extern CGFloat SIMMonthHeight(CGFloat width);
+extern CGRect SIMMonthFrame(CGRect bounds);  // in the middle of a wide view
 /// A month of days with its header. UICalendarView and UIDatePicker hold one.
 @interface SIMMonthView : UIView
 - (instancetype)initWithDates:(SIMDates *)dates month:(NSDate *)month;

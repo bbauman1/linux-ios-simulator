@@ -1,0 +1,23 @@
+{
+  "scenarios": [
+    {"args": ["-page", "inline"], "steps": [
+      {"shot": "inline"}
+    ]},
+    {"args": ["-page", "compact"], "steps": [
+      {"tapLabel": "Mar 18, 2025"},
+      {"wait": 1},
+      {"shot": "compact-date"}
+    ]},
+    {"args": ["-page", "compact"], "steps": [
+      {"tapLabel": "2:30 PM"},
+      {"wait": 1},
+      {"shot": "compact-time"}
+    ]},
+    {"args": ["-page", "wheels"], "steps": [
+      {"shot": "wheels"}
+    ]},
+    {"args": ["-page", "multiple"], "steps": [
+      {"shot": "multiple"}
+    ]}
+  ]
+}

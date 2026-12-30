@@ -1,0 +1,16 @@
+{
+  "scenarios": [
+    {"args": ["-page", "sections"], "steps": [
+      {"shot": "sections"},
+      {"drag": [700, 250, 500, 250]},
+      {"wait": 1.5},
+      {"shot": "sections-next-card"}
+    ]},
+    {"args": ["-page", "waterfall"], "steps": [
+      {"shot": "waterfall"}
+    ]},
+    {"args": ["-page", "outline"], "steps": [
+      {"shot": "outline"}
+    ]}
+  ]
+}

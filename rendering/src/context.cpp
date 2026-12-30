@@ -374,7 +374,7 @@ sk_sp<SkImage> scaled_part(const SkImage *full, const SkRect &at, const SkIRect 
         if (!all.extractSubset(&band, SkIRect::MakeXYWH(0, i * rows, area.width(), std::min(rows, area.height() - i * rows)))) return;
         auto s = SkSurfaces::WrapPixels(band);
         s->getCanvas()->translate((float)-area.left(), (float)(-area.top() - i * rows));
-        s->getCanvas()->drawImageRect(full, at, smp, &paint);
+        if (!draw_rows(s->getCanvas(), full, SkRect::Make(full->bounds()), at, smp, paint)) s->getCanvas()->drawImageRect(full, at, smp, &paint);
     });
     return surface->makeImageSnapshot();
 }
