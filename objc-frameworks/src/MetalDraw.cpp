@@ -218,6 +218,55 @@ struct Raster {
       }
     } else color(t, x, y, n, mask, 0);
   }
+  // Any factors but the saturated alpha: each is a sum of shares of 1, the colors and their alphas. So nothing is asked for each pixel.
+  struct Shares { float4 one, color, alpha, under, underAlpha; };
+  static Shares shares(uint8_t rgb, uint8_t a, float4 constant) {
+    Shares o = {};
+    for (int k = 0; k < 4; k++) {
+      const uint8_t how = k == 3 ? a : rgb;
+      switch (how) {
+        case 0: break;
+        case 1: o.one[k] = 1; break;
+        case 2: o.color[k] = 1; break;
+        case 3: o.one[k] = 1, o.color[k] = -1; break;
+        case 4: o.alpha[k] = 1; break;
+        case 5: o.one[k] = 1, o.alpha[k] = -1; break;
+        case 6: o.under[k] = 1; break;
+        case 7: o.one[k] = 1, o.under[k] = -1; break;
+        case 8: o.underAlpha[k] = 1; break;
+        case 9: o.one[k] = 1, o.underAlpha[k] = -1; break;
+        case 11: o.one[k] = constant[k]; break;
+        case 12: o.one[k] = 1 - constant[k]; break;
+        case 13: o.one[k] = constant.w; break;
+        default: o.one[k] = 1 - constant.w;
+      }
+    }
+    return o;
+  }
+  TM_WIDE static void blendFactors(const TMTarget &g, bool clamps, int n, const float *from, const float *under, float *out, float4 constant) {
+    Shares s = shares(g.rgbSource, g.alphaSource, constant), d = shares(g.rgbDestination, g.alphaDestination, constant);
+    const float a = g.rgbOperation == 2 ? -1 : 1, b = g.alphaOperation == 2 ? -1 : 1, e = g.rgbOperation == 1 ? -1 : 1, f = g.alphaOperation == 1 ? -1 : 1;
+    const float4 source = {a, a, a, b}, destination = {e, e, e, f};
+    for (int k = 0; k < 5; k++) ((float4 *)&s)[k] *= source, ((float4 *)&d)[k] *= destination;
+    auto two = [](float4 v) TM_WIDE { return __builtin_shufflevector(v, v, 0, 1, 2, 3, 0, 1, 2, 3); };
+    const f8 s1 = two(s.one), sc = two(s.color), sa = two(s.alpha), su = two(s.under), sw = two(s.underAlpha), d1 = two(d.one), dc = two(d.color), da = two(d.alpha), du = two(d.under), dw = two(d.underAlpha);
+    auto pair = [&](const float *from, const float *under, float *out) TM_WIDE {
+      f8 c, old;
+      __builtin_memcpy(&c, from, 32), __builtin_memcpy(&old, under, 32);
+      if (clamps) c = __builtin_elementwise_min(__builtin_elementwise_max(c, (f8)0.f), (f8)1.f);
+      const f8 cw = __builtin_shufflevector(c, c, 3, 3, 3, 3, 7, 7, 7, 7), ow = __builtin_shufflevector(old, old, 3, 3, 3, 3, 7, 7, 7, 7);
+      const f8 v = c * (s1 + sc * c + sa * cw + su * old + sw * ow) + old * (d1 + dc * c + da * cw + du * old + dw * ow);
+      __builtin_memcpy(out, &v, 32);
+    };
+    int i = 0;
+    for (; i + 2 <= n; i += 2) pair(from + i * 4, under + i * 4, out + i * 4);
+    if (i < n) {
+      float c[8] = {}, old[8] = {}, v[8];
+      __builtin_memcpy(c, from + i * 4, 16), __builtin_memcpy(old, under + i * 4, 16);
+      pair(c, old, v);
+      __builtin_memcpy(out + i * 4, v, 16);
+    }
+  }
   // One row's colors with what is under them
   void blend(const TMTarget &g, bool clamps, int n, const float *from, const float *under, float *out) const {
     const float4 constant = {d.blend[0], d.blend[1], d.blend[2], d.blend[3]};
@@ -235,6 +284,7 @@ struct Raster {
     if (over && g.rgbSource == 1) each([](float4 c, float4 old) { return c + old * (1 - c.w); });
     else if (over && g.rgbSource == 4) each([](float4 c, float4 old) { const float4 s = {c.x * c.w, c.y * c.w, c.z * c.w, c.w}; return s + old * (1 - c.w); });
     else if (adds && g.rgbSource == 1 && g.alphaSource == 1 && g.rgbDestination == 1 && g.alphaDestination == 1) each([](float4 c, float4 old) { return c + old; });
+    else if (g.rgbSource != 10 && g.alphaSource != 10 && g.rgbDestination != 10 && g.alphaDestination != 10 && g.rgbOperation < 3 && g.alphaOperation < 3) blendFactors(g, clamps, n, from, under, out, constant);
     else each([&](float4 c, float4 old) {
       const float4 rgb = Combine(g.rgbOperation, c, old, Factor(g.rgbSource, c, old, constant, false), Factor(g.rgbDestination, c, old, constant, false));
       const float4 a = Combine(g.alphaOperation, c, old, Factor(g.alphaSource, c, old, constant, true), Factor(g.alphaDestination, c, old, constant, true));
