@@ -178,3 +178,15 @@ extension ProgressUserInfoKey {
   public static let fileOperationKindKey = Self(rawValue: "NSProgressFileOperationKindKey"), fileURLKey = Self(rawValue: "NSProgressFileURLKey")
   public static let fileTotalCountKey = Self(rawValue: "NSProgressFileTotalCountKey"), fileCompletedCountKey = Self(rawValue: "NSProgressFileCompletedCountKey")
 }
+
+extension Scanner {
+  @available(*, deprecated, renamed: "scanUpToString(_:)")
+  @discardableResult
+  public func scanUpTo(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanUpToString(string) else { return false }
+    result?.pointee = text as NSString; return true
+  }
+}
+/// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
+public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }
+extension URL { @_disfavoredOverload public init?(filePath path: _FilePathText, directoryHint: DirectoryHint = .inferFromPath) { self.init(filePath: path.text, directoryHint: directoryHint) } }
