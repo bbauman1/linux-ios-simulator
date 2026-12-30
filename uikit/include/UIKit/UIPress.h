@@ -11,6 +11,7 @@ typedef NS_ENUM(NSInteger, UIPressType) { UIPressTypeUpArrow, UIPressTypeDownArr
 @property(nonatomic, readonly) UIPressType type;
 @property(nonatomic, readonly) CGFloat force;
 @end
+/// Its type is `UIEventTypePresses`.
 @interface UIPressesEvent : UIEvent
 @property(nonatomic, readonly) NSSet<UIPress *> *allPresses;
 @end

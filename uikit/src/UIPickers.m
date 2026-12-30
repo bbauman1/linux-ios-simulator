@@ -22,6 +22,8 @@
 
 @implementation UIDocumentPickerViewController
 - (instancetype)initWithDocumentTypes:(NSArray *)t inMode:(UIDocumentPickerMode)m { if ((self = [super initWithNibName:nil bundle:nil])) _documentPickerMode = m; return self; }
+- (instancetype)initForOpeningContentTypes:(NSArray *)t asCopy:(BOOL)c { return [self initWithDocumentTypes:@[] inMode:c ? UIDocumentPickerModeImport : UIDocumentPickerModeOpen]; }
+- (instancetype)initForOpeningContentTypes:(NSArray *)t { return [self initForOpeningContentTypes:t asCopy:NO]; }
 - (instancetype)initWithURL:(NSURL *)u inMode:(UIDocumentPickerMode)m { return [self initWithDocumentTypes:@[] inMode:m]; }
 - (instancetype)initWithURLs:(NSArray *)u inMode:(UIDocumentPickerMode)m { return [self initWithDocumentTypes:@[] inMode:m]; }
 - (instancetype)initForExportingURLs:(NSArray *)u asCopy:(BOOL)c { return [self initWithDocumentTypes:@[] inMode:c ? UIDocumentPickerModeExportToService : UIDocumentPickerModeMoveToService]; }
