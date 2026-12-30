@@ -72,6 +72,8 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     isolated deinit { if isMade { host.close() } }
     private func makeHost() -> ViewHost {
         isMade = true
+        _ = TextAttributes.install  // before the host, which reads its views when it is made
+        BridgedValues.install
         var values = surrounding ?? environmentAround() ?? EnvironmentValues()
         values._uiHost = reference
         fill(&values)
@@ -80,8 +82,6 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         let i = safeAreaInsets
         let host = ViewHost(size: bounds.size, safeAreaInsets: EdgeInsets(top: i.top, leading: i.left, bottom: i.bottom, trailing: i.right), textEngine: Shared.text, environment: values, imageSize: { [unowned self] in Shared.drawing(isDark: isDark).assets.size($0) },
                             symbolMetrics: { Symbols.metrics($0, scale: UIScreen.main.scale) }, hasSymbol: Symbols.exists, rootView: wrapped(root))
-        _ = TextAttributes.install
-        BridgedValues.install
         host.playsAnimatedValues = true
         host.isInWindow = window != nil  // onAppear and tasks wait for it
         host.showsKeyboard = getenv("SIM_KEYBOARD").map { String(cString: $0) } == "1"  // SwiftUI draws its own. The flow player sets it late.

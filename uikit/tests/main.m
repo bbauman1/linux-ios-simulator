@@ -3590,6 +3590,10 @@ static void TestTableMembers(NSString *dir) {
 #define AT(i, s) [NSIndexPath indexPathForItem:i inSection:s]
 static NSString *TileText(UICollectionView *c, NSIndexPath *p) { return ((UILabel *)[c cellForItemAtIndexPath:p].contentView.subviews.firstObject).text; }
 static void TestCollectionMembers(NSString *dir) {
+  UICollectionViewController *bare = [[UICollectionViewController alloc] initWithNibName:nil bundle:nil];
+  UICollectionView *own = [[UICollectionView alloc] initWithFrame:CGRectMake(0, 0, 100, 200) collectionViewLayout:[UICollectionViewFlowLayout new]];
+  bare.view = own;  // as a storyboard does it
+  CHECK(bare.collectionView == own && own.superview == bare.view && own.dataSource == bare);
   UpdatesLayout *l = [UpdatesLayout new];
   l.itemSize = CGSizeMake(90, 60); l.headerReferenceSize = CGSizeMake(0, 30); l.sectionInset = UIEdgeInsetsMake(10, 10, 10, 10);
   TilesPage *page = [[TilesPage alloc] initWithCollectionViewLayout:l];

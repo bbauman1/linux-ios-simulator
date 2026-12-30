@@ -120,6 +120,7 @@ extension NSValue {
     public var cgSizeValue: CGSize { sizeValue }
 }
 
+extension RunLoop.Mode { public static var tracking: RunLoop.Mode { UITrackingRunLoopMode } }
 public let MAXFLOAT: Float = .greatestFiniteMagnitude
 extension UIPointerStyle { public convenience init(effect: UIPointerEffect) { self.init(effect: effect, shape: nil) } }
 extension UIPointerEffect {

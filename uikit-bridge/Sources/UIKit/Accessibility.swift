@@ -2,6 +2,9 @@
 public enum UIAccessibility {
     public typealias Notification = UIAccessibilityNotifications
     public typealias AssistiveTechnologyIdentifier = UIAccessibilityAssistiveTechnologyIdentifier
+    public static var focusedElementUserInfoKey: String { "UIAccessibilityFocusedElementKey" }
+    public static var unfocusedElementUserInfoKey: String { "UIAccessibilityUnfocusedElementKey" }
+    public static var assistiveTechnologyUserInfoKey: String { "UIAccessibilityAssistiveTechnologyKey" }
     public static func post(notification: Notification, argument: Any?) { UIAccessibilityPostNotification(notification, argument) }
     public static func focusedElement(using technology: AssistiveTechnologyIdentifier?) -> Any? { UIAccessibilityFocusedElement(technology) }
     public static func convertToScreenCoordinates(_ rect: CGRect, in view: UIView) -> CGRect { UIAccessibilityConvertFrameToScreenCoordinates(rect, view) }
