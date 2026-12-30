@@ -128,3 +128,28 @@ extension Stream {
     inputStream?.pointee = input; outputStream?.pointee = output
   }
 }
+
+// MARK: streamError
+// Linux Foundation stops the program when streamError is read and there is no error. An extension cannot override it, so
+// the getter in the class's method table is replaced when this library is loaded.
+extension InputStream {
+  @_silgen_name("$s10Foundation11InputStreamC11streamErrors0E0_pSgvg") private func foundationsError() -> (any Error)?
+  @_silgen_name("tapsim_input_stream_error") public func _safeError() -> (any Error)? { streamStatus == .error ? foundationsError() : nil }
+}
+extension OutputStream {
+  @_silgen_name("$s10Foundation12OutputStreamC11streamErrors0E0_pSgvg") private func foundationsError() -> (any Error)?
+  @_silgen_name("tapsim_output_stream_error") public func _safeError() -> (any Error)? { streamStatus == .error ? foundationsError() : nil }
+}
+@_cdecl("tapsim_fix_streams") func fixStreams() {
+  for (type, name, better) in [(InputStream.self as AnyClass, "$s10Foundation11InputStreamC11streamErrors0E0_pSgvg", "tapsim_input_stream_error"), (OutputStream.self as AnyClass, "$s10Foundation12OutputStreamC11streamErrors0E0_pSgvg", "tapsim_output_stream_error")] {
+    guard let old = dlsym(nil, name), let new = dlsym(nil, better) else { continue }
+    let metadata = unsafeBitCast(type, to: UnsafeMutableRawPointer.self)
+    let size = Int(metadata.load(fromByteOffset: 32, as: UInt32.self)) - Int(metadata.load(fromByteOffset: 36, as: UInt32.self))
+    guard size > 0, size < 1 << 16 else { continue }
+    for offset in stride(from: 40, to: size, by: 8) where metadata.load(fromByteOffset: offset, as: UnsafeMutableRawPointer?.self) == old {
+      let place = metadata + offset, page = UnsafeMutableRawPointer(bitPattern: Int(bitPattern: place) & ~(Int(getpagesize()) - 1))!
+      guard mprotect(page, Int(getpagesize()), PROT_READ | PROT_WRITE) == 0 else { continue }
+      place.storeBytes(of: new, as: UnsafeMutableRawPointer.self)
+    }
+  }
+}
