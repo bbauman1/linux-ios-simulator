@@ -16,7 +16,7 @@ import Foundation
     init(size: CGSize, insets: EdgeInsets, version: Int, isDark: Bool) {
         (width, height, safeTop, safeBottom, self.version, look, isHomeLight) = (size.width, size.height, insets.top, insets.bottom, version, isDark ? 3 : 0, isDark)
         // A phone on its side has no status bar.
-        fits = safeTop > 0 && (size.height > size.width || min(size.width, size.height) >= 700)
+        fits = safeTop > 0 && (size.height > size.width || insets.top > 20)  // an iPad's is 24 or 32
     }
     func update(_ new: StatusBarWish) {
         wish = new

@@ -121,7 +121,7 @@ static CGFloat RadiusOf(UIView *v, int corner) {
       CGSize outer = around.bounds.size;
       CGFloat its = RadiusOf(around, corner);
       // The corners of the display itself, for views near the edge of the screen.
-      if (its == 0 && [around isKindOfClass:[UIWindow class]] && SIMScreenSafeArea().bottom > 0 && CGSizeEqualToSize(outer, UIScreen.mainScreen.bounds.size)) its = SIMSystemVersion() >= 27 ? 62 : 55;
+      if (its == 0 && [around isKindOfClass:[UIWindow class]] && SIMScreenSafeArea().bottom > 0 && CGSizeEqualToSize(outer, SIMWindowBounds().size)) its = SIMSystemVersion() >= 27 ? 62 : 55;
       CGRect f = [v convertRect:v.bounds toView:around];
       CGFloat x = corner & 1 ? outer.width - CGRectGetMaxX(f) : f.origin.x, y = corner & 2 ? outer.height - CGRectGetMaxY(f) : f.origin.y;
       radius = MAX(radius, its - MAX(0, MAX(x, y)));

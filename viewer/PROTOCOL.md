@@ -85,7 +85,7 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `tree` | yes | none |
 | `idle` | yes | none |
 | `appearance` | yes | `dark` |
-| `turn` | yes | `width`, `height`, `scale` and the safe areas of the turned device, and `byApp` if the app asked. The app lays itself out for that size and replies, or replies with an error if it does not turn that way. Frames after the reply have the new size. |
+| `turn` | yes | `width`, `height`, `scale` and the safe areas of the turned device, and `byApp` if the app asked. On an iPad `screenWidth` and `screenHeight` come too when the app gets only part of the screen; `width` and `height` are then the window's. The app lays itself out for that size and replies, or replies with an error if it does not turn that way. Frames after the reply have the new size. |
 | `location` | yes | `latitude`, `longitude` |
 | `push` | yes | `payload`: the APNs payload object |
 | `openURL` | yes | `url` |

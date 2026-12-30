@@ -4,7 +4,7 @@
 #import <UIKit/UITrait.h>
 #import <objc/runtime.h>
 
-@interface UITraitCollection () { NSDictionary<NSString *, id> *_set; BOOL _full; }
+@interface UITraitCollection () { NSDictionary<NSString *, id> *_set; BOOL _full; UIUserInterfaceSizeClass _across, _down; }  // of the window when it was made: it can turn or get another width
 @end
 @implementation UITraitCollection
 static UITraitCollection *Current(void) { return SIMThreadStack(SIMStackTraits).lastObject; }
@@ -12,12 +12,13 @@ static void SetCurrent(UITraitCollection *t) { [SIMThreadStack(SIMStackTraits) s
 - (instancetype)init { if ((self = [super init])) { _userInterfaceLevel = UIUserInterfaceLevelUnspecified; _preferredContentSizeCategory = UIContentSizeCategoryUnspecified; } return self; }
 + (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up { return [self simStyle:s elevated:up size:SIMSystemSizeIndex()]; }
 + (UITraitCollection *)simStyle:(UIUserInterfaceStyle)s elevated:(BOOL)up size:(NSInteger)size {
-  static UITraitCollection *all[6 * 13];
+  static UITraitCollection *all[6 * 13 * 4];
   if (s < 0 || s > 2) s = 0;
-  NSInteger i = s + (up ? 3 : 0) + 6 * (size + 1);
+  UIUserInterfaceSizeClass across = SIMSizeClass(NO), down = SIMSizeClass(YES);
+  NSInteger i = s + (up ? 3 : 0) + 6 * (size + 1) + 78 * ((across == UIUserInterfaceSizeClassRegular) + 2 * (down == UIUserInterfaceSizeClassRegular));
   if (!all[i]) {
     UITraitCollection *t = all[i] = [UITraitCollection new];
-    t->_full = YES; t->_userInterfaceStyle = s; t->_userInterfaceLevel = up ? UIUserInterfaceLevelElevated : UIUserInterfaceLevelBase; t->_preferredContentSizeCategory = SIMSizeCategoryAt(size);
+    t->_full = YES; t->_across = across; t->_down = down; t->_userInterfaceStyle = s; t->_userInterfaceLevel = up ? UIUserInterfaceLevelElevated : UIUserInterfaceLevelBase; t->_preferredContentSizeCategory = SIMSizeCategoryAt(size);
   }
   return all[i];
 }
@@ -25,7 +26,7 @@ static void SetCurrent(UITraitCollection *t) { [SIMThreadStack(SIMStackTraits) s
   if (!more.count) return self;
   UITraitCollection *t = [UITraitCollection new];
   NSMutableDictionary *all = [_set mutableCopy] ?: [NSMutableDictionary new];
-  t->_full = _full; t->_userInterfaceStyle = _userInterfaceStyle; t->_userInterfaceLevel = _userInterfaceLevel; t->_preferredContentSizeCategory = _preferredContentSizeCategory;
+  t->_full = _full; t->_across = _across; t->_down = _down; t->_userInterfaceStyle = _userInterfaceStyle; t->_userInterfaceLevel = _userInterfaceLevel; t->_preferredContentSizeCategory = _preferredContentSizeCategory;
   for (NSString *k in more) {
     if ([k isEqual:@"userInterfaceStyle"]) t->_userInterfaceStyle = [more[k] integerValue];
     else if ([k isEqual:@"userInterfaceLevel"]) t->_userInterfaceLevel = [more[k] integerValue];
@@ -52,7 +53,7 @@ static void SetCurrent(UITraitCollection *t) { [SIMThreadStack(SIMStackTraits) s
   if (![o isKindOfClass:[UITraitCollection class]]) return NO;
   UITraitCollection *t = o;
   if (t->_userInterfaceStyle != _userInterfaceStyle || t->_userInterfaceLevel != _userInterfaceLevel || ![t->_preferredContentSizeCategory isEqual:_preferredContentSizeCategory]) return NO;
-  return t->_full == _full ? t->_set == _set || [t->_set isEqual:_set] : [t.simSpecified isEqual:self.simSpecified];
+  return t->_full == _full && t->_across == _across && t->_down == _down ? t->_set == _set || [t->_set isEqual:_set] : [t.simSpecified isEqual:self.simSpecified];
 }
 - (NSUInteger)hash { return (NSUInteger)(_userInterfaceStyle * 31 + _userInterfaceLevel) ^ _preferredContentSizeCategory.hash; }
 
@@ -96,8 +97,8 @@ ONLY(traitCollectionWithLegibilityWeight, UILegibilityWeight, legibilityWeight, 
 - (id)copyWithZone:(NSZone *)z { return self; }
 #define GET(type, name, number, system, none) - (type)name { NSNumber *v = _set[@#name]; return v ? (type)v.number : _full ? system : none; }
 GET(UIUserInterfaceIdiom, userInterfaceIdiom, integerValue, UIDevice.currentDevice.userInterfaceIdiom, UIUserInterfaceIdiomUnspecified)
-GET(UIUserInterfaceSizeClass, horizontalSizeClass, integerValue, SIMSizeClass(NO), UIUserInterfaceSizeClassUnspecified)
-GET(UIUserInterfaceSizeClass, verticalSizeClass, integerValue, SIMSizeClass(YES), UIUserInterfaceSizeClassUnspecified)
+GET(UIUserInterfaceSizeClass, horizontalSizeClass, integerValue, _across, UIUserInterfaceSizeClassUnspecified)
+GET(UIUserInterfaceSizeClass, verticalSizeClass, integerValue, _down, UIUserInterfaceSizeClassUnspecified)
 GET(CGFloat, displayScale, doubleValue, UIScreen.mainScreen.scale, 0)
 GET(UITraitEnvironmentLayoutDirection, layoutDirection, integerValue, (UITraitEnvironmentLayoutDirection)UIApplication.sharedApplication.userInterfaceLayoutDirection, UITraitEnvironmentLayoutDirectionUnspecified)
 GET(UIDisplayGamut, displayGamut, integerValue, UIDisplayGamutP3, UIDisplayGamutUnspecified)
