@@ -2,7 +2,6 @@
 // Written from Apple's public documentation. AppleNames.m has the implementations.
 #pragma once
 #include <strings.h>  // bzero
-#import <Foundation/SIMAppleMacros.h>
 #import <Foundation/NSArray.h>
 #import <Foundation/NSData.h>
 #import <Foundation/NSDate.h>
@@ -187,6 +186,7 @@ typedef NSUInteger NSDataReadingOptions, NSDataWritingOptions;
 #include <sys/signalfd.h>
 #include <sys/epoll.h>
 #include <sys/resource.h>
+#import <Foundation/SIMAppleMacros.h>  // after glibc, which has fields named __used
 // For Swift, get-objc-compiler.sh gives glibc's macro on the command line, so that no module but this one exports it.
 #undef __nonnull
 #define __nonnull _Nonnull

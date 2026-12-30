@@ -785,7 +785,8 @@ public final class Planner {
         }
         let prefix = settings.string("GCC_PREFIX_HEADER")
         if !prefix.isEmpty { arguments += ["-include", absolute(prefix, relativeTo: settings.string("SRCROOT"))] }
-        arguments += flags
+        // Without -fmodules a module map only gets in the way: Clang refuses headers that abseil includes inside a namespace.
+        arguments += arguments.contains("-fmodules") ? flags : flags.filter { !$0.hasPrefix("-fmodule-map-file=") }
         if !host { arguments += toolchain.clangFlags }
         arguments += settings.list("OTHER_CFLAGS").filter { !["-ObjC", "$(inherited)"].contains($0) }
         if isCxx { arguments += settings.list("OTHER_CPLUSPLUSFLAGS").filter { !settings.list("OTHER_CFLAGS").contains($0) } }

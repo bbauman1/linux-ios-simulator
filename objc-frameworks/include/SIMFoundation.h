@@ -11,6 +11,7 @@
 #ifndef F_FULLFSYNC
 #define F_FULLFSYNC 51  // fcntl refuses it, and callers fall back to fsync
 #endif
+#include <spawn.h>  // has a field named __used
 #include <sys/stat.h>  // has fields named __unused on some systems, so it goes first
 #ifndef __unused
 #define __unused __attribute__((__unused__))

@@ -102,16 +102,17 @@ if [ -e "$root/compiler/overlay/build-uikit.sh" ]; then
             -DGNUSTEP_PREFIX="$S/gnustep" -DSIMRENDER_LIBRARY="$sim/render/lib/libsimrender.so" &&
           cmake --build "$to/frameworks" -j "$(nproc)" --target MediaFrameworks CommonCrypto CoreText MetalKit;;
         frameworks) "$root/compiler/overlay/build-frameworks.py" "$S/overlay";;
+        # For libraries that exist only as binaries for Apple's systems, such as Firebase Analytics
         *) "$root/compiler/overlay/build-$1.sh" "$S/overlay";;
       esac > "$logs/objc-$1.log" 2>&1
     }
     # frameworks/ is last and long. The Objective-C part needs nothing from the others.
     build objective-c & other=$!
-    for part in foundation uikit coredata swiftui frameworks objective-c; do
+    for part in foundation uikit coredata swiftui frameworks stand-ins objective-c; do
       start=$SECONDS
       if ! { [ $part = objective-c ] && wait $other || { [ $part != objective-c ] && build $part; }; }; then
         # Most apps can do without one of the many frameworks.
-        [ "$part" = frameworks ] && say "Some frameworks could not be compiled, see $logs/objc-frameworks.log" ||
+        [[ $part = frameworks || $part = stand-ins ]] && say "Some $part could not be compiled, see $logs/objc-$part.log" ||
           { say "Could not compile them. The end of $logs/objc-$part.log:"; tail -25 "$logs/objc-$part.log" >&2; kill $other 2> /dev/null || true; exit 1; }
       fi
       say "Built $part in $((SECONDS - start)) s"
@@ -133,15 +134,16 @@ out = {k: stock[k] for k in ('hostSwift', 'hostSwiftc', 'metalCompiler') if k in
     'swiftc': s + '/bin/swiftc', 'objcInterop': True, 'implicitImports': ['_CombineNames', 'Security'], 'nativePlatformConditions': True,
     'swiftFlags': ['-D', 'TAPSIM', '-D', 'SIM_OBJC_RUNTIME', '-Xfrontend', '-enable-objc-interop', '-Xfrontend', '-disable-ast-verifier', '-Xfrontend', '-simulate-ios',
                    '-Xfrontend', '-enable-cross-import-overlays', *(w for d in [*defines, '-Wno-nullability-completeness', '-Wno-ambiguous-macro', '-D__nonnull(x)=__attribute_nonnull__(x)'] for w in ('-Xcc', d))],
+    'clangFlags': ['-DF_FULLFSYNC=51'],  # For plain C and C++. fcntl refuses it, and callers fall back to fsync.
     'objcFlags': [*defines, '-fexceptions', '-fobjc-exceptions', '-fconstant-string-class=NSConstantString',
                   *(['-include', headers + '/SIMFoundation.h'] if extra else [])],
-    'moduleSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'], 'headerSearchPaths': [s + '/overlay/include', s + '/overlay/essentials', *([headers] if extra else [])],
+    'moduleSearchPaths': [s + '/overlay/include', s + '/overlay/essentials'], 'headerSearchPaths': [s + '/overlay/include', s + '/overlay/essentials', s + '/overlay/stand-ins/include', *([headers] if extra else [])],
     'librarySearchPaths': libraries, 'runtimeLibraryPaths': [s + '/usr/lib/swift/linux', *libraries],
     'linkFlags': ['-use-ld=lld', '-lswiftFoundationEssentials', '-lswiftFoundationInternationalization', '-lswiftDispatch', '-lUIKit',
                   # Loaded only by what calls them
-                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), '-Xlinker', '--no-as-needed'] if extra else []),
+                  *(['-Xlinker', '--as-needed', *('-l' + l for l in ('CoreFoundation', 'ImageIO', 'MediaFrameworks', 'CommonCrypto', 'CoreText', 'Metal', 'MetalKit')), *(['-lFirebaseAnalytics'] if os.path.exists(s + '/overlay/lib/libFirebaseAnalytics.so') else []), '-Xlinker', '--no-as-needed'] if extra else []),
                   '-lgnustep-base', '-lobjc'],
-    'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')},
+    'modulePathsWhenImported': {m: [s + '/overlay/darwin/include'] for m in ('Darwin', 'MachO')} | {'FirebaseAnalytics': [s + '/overlay/stand-ins/include']},
     'environment': {k: v for k, v in stock.get('environment', {}).items() if k != 'SWIFTUI_HOST'}}
 json.dump(out, sys.stdout, indent=2)
 P

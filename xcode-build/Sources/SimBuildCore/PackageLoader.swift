@@ -197,7 +197,7 @@ final class PackageLoader {
         let state = scratch.appending(path: "workspace-state.json")
         let manifest = scratch.appending(path: "simbuild-manifest.swift")
         let manifestChanged = try FileManager.default.contents(atPath: package.appending(path: "Package.swift"))
-            .map { try Files.writeIfChanged($0, to: manifest) } ?? true
+            .map { try Files.writeIfChanged($0 + Data("\n// FIREBASE_SOURCE_FIRESTORE".utf8), to: manifest) } ?? true
         let incomplete = scratch.appending(path: "simbuild-incomplete")
         if changed || manifestChanged || options.updatePackages { try? FileManager.default.removeItem(atPath: incomplete) }
         if Files.exists(incomplete) { return checkouts(in: scratch) }
@@ -245,7 +245,8 @@ final class PackageLoader {
     /// `swift package`, with manifests compiled by `ToolSteps.compileManifest`.
     private var swiftPackage: [String] {
         get throws {
-            let command = [options.toolchain.hostSwift, "package"]
+            // Firestore comes as a binary for Apple's systems, or as source when its manifest sees this.
+            let command = ["FIREBASE_SOURCE_FIRESTORE=1", options.toolchain.hostSwift, "package"]
             guard let tool = options.tool else { return command }
             let script = options.locations.packages.appending(path: "compile-manifest")
             let words = [tool, "tool", "compile-manifest", "--compiler", options.toolchain.hostSwiftc].map(shellQuote).joined(separator: " ")
@@ -277,6 +278,7 @@ final class PackageLoader {
         let manager = FileManager.default
         var key = Data(options.toolchain.hostSwift.utf8)
         if options.tool != nil { key.append(Data("macOS".utf8)) }
+        key.append(Data("FIREBASE_SOURCE_FIRESTORE".utf8))
         for name in ((try? manager.contentsOfDirectory(atPath: path)) ?? []).sorted()
         where name.hasPrefix("Package") && name.hasSuffix(".swift") {
             key.append(manager.contents(atPath: path.appending(path: name)) ?? Data())
@@ -432,7 +434,9 @@ final class PackageLoader {
                                            defaultLocalization: package["defaultLocalization"] as? String)
         if kind == .binary {
             if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
-            graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
+            if options.toolchain.modulePathsWhenImported[name] == nil {
+                graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
+            }
         } else if kind != .systemLibrary {
             addFiles(json, root: root, toolsVersion: toolsVersion, to: target)
         }
