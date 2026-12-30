@@ -118,6 +118,12 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
     let name = own.convert(CLLocationCoordinate2D(latitude: 41.8919, longitude: 12.5113), toPointTo: own); own.tapped(at: CGPoint(x: name.x + 12, y: name.y)); same(own.selectedAnnotations.count, 0, "not asked for")
     own.selectableMapFeatures = [.territories]; own.tapped(at: CGPoint(x: name.x + 12, y: name.y)); let rome2 = own.selectedAnnotations.first as? MKMapFeatureAnnotation; same(rome2?.title, "Rome", "a city"); same(rome2?.featureType, .territory, "its type"); check(ear.heard.contains("select Rome"), "told")
     check(own.annotations.isEmpty && rome2.flatMap { own.view(for: $0) }?.superview === own, "a view, but no annotation"); own.layoutIfNeeded(); own.selectableMapFeatures = []; own.tapped(at: CGPoint(x: 3, y: 3)); same(own.selectedAnnotations.count, 0, "let go"); check(rome2.flatMap { own.view(for: $0) } == nil, "and its view is gone")
+    // Names of the map leave room for an app's markers.
+    own.selectableMapFeatures = [.territories]; let spot = CGPoint(x: name.x + 12, y: name.y), pin = MKPointAnnotation(); pin.coordinate = .init(latitude: 41.8919, longitude: 12.5113); pin.title = "Office"
+    func hasRome() -> Bool { own.tapped(at: spot); defer { own.tapped(at: CGPoint(x: 3, y: 3)) }; return own.selectedAnnotations.first is MKMapFeatureAnnotation }
+    own.isUserInteractionEnabled = false; check(hasRome(), "there before"); own.addAnnotation(pin)
+    own.delegate = nil; soon("room for the marker") { own.layoutIfNeeded(); own.view(for: pin)?.isHidden = true; return !hasRome() }
+    own.removeAnnotation(pin); soon("and back again") { own.layoutIfNeeded(); return hasRome() }
     finish("MapKitTests")
   }
 }

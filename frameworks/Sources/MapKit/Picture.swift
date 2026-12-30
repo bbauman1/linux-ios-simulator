@@ -13,6 +13,17 @@ import UIKit
   public var showsBuildings = true, showsNames = true, showsPlaces = true
   /// Of MKPointOfInterestCategory. Nil shows all of them.
   public var categories: Set<String>?, excluded: Set<String> = []
+  /// Where an app's markers stand: names of the map leave them room.
+  public var markers: [Marker] = []
+  public struct Marker: Hashable, Sendable {
+    let at: MKMapPoint, box: CGRect
+    /// The box is around the place, in points.
+    public init(_ place: CLLocationCoordinate2D, _ box: CGRect) { at = MKMapPoint(place); self.box = box }
+    public static func == (a: Self, b: Self) -> Bool { a.at.x == b.at.x && a.at.y == b.at.y && a.box == b.box }
+    public func hash(into hasher: inout Hasher) { hasher.combine(at.x); hasher.combine(at.y) }
+  }
+  /// With more than these, they would leave no names, and take long.
+  public static let mostMarkers = 500
   public enum Look: Sendable { case standard, imagery, hybrid }
   public init(projection: Projection, pixels: CGFloat) { self.projection = projection; self.pixels = pixels }
 }
@@ -484,7 +495,7 @@ struct Painter {
   // MARK: Names
 
   private func paintNames(_ c: CGContext, _ spots: inout [Spot]) {
-    var writer = Writing(size: size, halo: palette.halo, context: c)
+    var writer = Writing(size: size, halo: palette.halo, context: c, taken: scene.markers.map { let p = projection.point($0.at); return $0.box.offsetBy(dx: p.x, dy: p.y) })
     let local = zoom >= 9 && !grounds.isEmpty
     struct Name { var order: Double, feature: Feature, at: CGPoint, world: SIMD2<Double> }
     func keep(_ name: Name, _ box: CGRect?, _ kind: Spot.Kind) {
@@ -668,7 +679,7 @@ private struct Writing {
   struct Line { let fill: CTLine, edge: CTLine, width: CGFloat, ascent: CGFloat, descent: CGFloat; var height: CGFloat { ascent + descent } }
   let size: CGSize, halo: UInt32, context: CGContext
   private var taken: [CGRect] = [], near: [String: [CGPoint]] = [:]
-  init(size: CGSize, halo: UInt32, context: CGContext) { self.size = size; self.halo = halo; self.context = context }
+  init(size: CGSize, halo: UInt32, context: CGContext, taken: [CGRect] = []) { self.size = size; self.halo = halo; self.context = context; self.taken = taken }
 
   private static let base = CTFontCreateUIFontForLanguage(.system, 12, nil)!, bold = CTFontCreateUIFontForLanguage(.emphasizedSystem, 12, nil) ?? base
   private static let lock = NSLock()

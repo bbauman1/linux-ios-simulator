@@ -360,8 +360,24 @@ struct MapStage: View, Animatable {
     let projection = numbers.projection(size), style = look.style
     model.shown = projection
     if marks.contains(where: { if case .user = $0.kind { true } else { false } }) { model.locate() }
-    model.feed.want(MKMapView.scene(projection, pixels: pixels, dark: colorScheme == .dark, type: style.type == .standard && style.isMuted ? .mutedStandard : style.type, buildings: true, places: true, filter: style.filter))
+    var scene = MKMapView.scene(projection, pixels: pixels, dark: colorScheme == .dark, type: style.type == .standard && style.isMuted ? .mutedStandard : style.type, buildings: true, places: true, filter: style.filter)
+    scene.markers = markers
+    model.feed.want(scene)
     return projection
+  }
+  /// Where names of the map leave room.
+  private var markers: [MapKit.Scene.Marker] {
+    guard marks.count <= MapKit.Scene.mostMarkers else { return [] }
+    return marks.compactMap { mark in
+      guard case .view(let place, let anchor, _) = mark.kind else { return nil }
+      // How large an app's own view is isn't known here, so only its middle counts.
+      var box = CGRect(x: -24 * anchor.x, y: -24 * anchor.y, width: 24, height: 24)
+      if mark.title != nil {
+        if anchor == .bottom { box = CGRect(x: -14, y: -34, width: 28, height: 34) }
+        if !mark.hidesTitle { let room = Self.room(mark.words); box = box.union(CGRect(x: -room.width / 2, y: 2, width: room.width, height: room.height)) }
+      }
+      return .init(place, box)
+    }
   }
   @ViewBuilder private func layer(_ image: Image?, _ projection: Projection) -> some View {
     if let image, let old = model.drawn?.scene.projection {

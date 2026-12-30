@@ -518,7 +518,7 @@ extension MKMapViewDelegate {
     guard started, projection.size == bounds.size else { return }
     var scene = Self.scene(projection, pixels: window?.screen.scale ?? UIScreen.main.scale, dark: traitCollection.userInterfaceStyle == .dark, type: mapType, buildings: showsBuildings, places: showsPointsOfInterest, filter: pointOfInterestFilter)
     isReplaced = shapes.contains { $0.overlay.canReplaceMapContent() || ($0.overlay as? MKTileOverlay)?.canReplaceMapContent == true }
-    scene.showsNames = !isReplaced
+    scene.showsNames = !isReplaced; scene.markers = markers
     ground.isHidden = isReplaced; names.isHidden = isReplaced
     feed.want(scene)
     place()
@@ -567,7 +567,24 @@ extension MKMapViewDelegate {
     }
     cluster()
     layOutAnnotations()
+    let old = markers; findMarkers(); if markers != old { refresh() }
     layOutControls()
+  }
+  private var markers: [Scene.Marker] = [], boxes: [ObjectIdentifier: Scene.Marker] = [:]
+  /// Where names of the map leave room. This only changes with the annotations, not while the map moves or while one of them is selected or dragged.
+  private func findMarkers() {
+    let seen = (annotations + clusters).lazy.compactMap { [views] a in views[ObjectIdentifier(a)].map { (a, $0) } }.filter { a, view in !(a is MKUserLocation) && view.cluster == nil }
+    var new: [ObjectIdentifier: Scene.Marker] = [:], list: [Scene.Marker] = []
+    for (annotation, view) in seen {
+      let id = ObjectIdentifier(annotation), marker: Scene.Marker
+      if let old = boxes[id], view.isSelected || view.dragState != .none { marker = old } else {
+        let size = view.bounds.size, corner = CGPoint(x: view.centerOffset.x - size.width / 2, y: view.centerOffset.y - size.height / 2), whole = CGRect(origin: corner, size: size)
+        marker = .init(annotation.coordinate, (view as? MKMarkerAnnotationView)?.titleFrame.map { whole.union($0.offsetBy(dx: corner.x, dy: corner.y)) } ?? whole)
+      }
+      new[id] = marker; list.append(marker)
+      if list.count > Scene.mostMarkers { list = []; break }
+    }
+    boxes = new; markers = list
   }
   private func layOutAnnotations() {
     var visible: [MKAnnotationView] = []
