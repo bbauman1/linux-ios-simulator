@@ -28,7 +28,7 @@ struct SearchField: View {
     let search: SearchContent
     var look = Look.bar
     @Environment(\.usesGlass) private var usesGlass
-    var body: some View { if usesGlass { glass } else { plain } }
+    var body: some View { Group { if usesGlass { glass } else { plain } }.transformEnvironment(\.submitLabel) { if $0 == .return { $0 = .search } } }
     /// Measured on iOS 27.2 with test apps 03 and 14.
     private var glass: some View {
         let floats = look == .floating, height: CGFloat = floats ? 48 : 44, inset = (height - 20 - 1 / 3) / 2

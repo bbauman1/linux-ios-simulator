@@ -6,7 +6,7 @@ import Foundation
 
 /// Glass over whatever is drawn before it, in the node's own coordinates.
 @_spi(Host) public struct GlassDrawing: Hashable, Sendable {
-    public enum Kind: Int, Sendable { case regular = 1, clear, frosted, lens }
+    public enum Kind: Int, Sendable { case regular = 1, clear, frosted, lens, keyboard }
     /// Of a popover. Its middle, from the left edge of the glass.
     public struct Arrow: Hashable, Sendable { public var x: CGFloat, height: CGFloat, pointsUp: Bool }
     public struct Shape: Hashable, Sendable {
@@ -33,12 +33,12 @@ extension EnvironmentValues {
 // MARK: - Public interface
 
 public struct Glass: Equatable, Sendable {
-    enum Kind { case regular, clear, frosted, lens, identity }
+    enum Kind { case regular, clear, frosted, lens, keyboard, identity }
     var kind: Kind, tint: Color? = nil, isInteractive = false
     public static let regular = Self(kind: .regular), clear = Self(kind: .clear)
     /// No glass at all.
     public static let identity = Self(kind: .identity)
-    static let frosted = Self(kind: .frosted), lens = Self(kind: .lens)
+    static let frosted = Self(kind: .frosted), lens = Self(kind: .lens), keyboard = Self(kind: .keyboard)
     public func tint(_ color: Color?) -> Glass { var copy = self; copy.tint = color; return copy }
     /// Interactive glass does not react to touches yet.
     public func interactive(_ isEnabled: Bool = true) -> Glass { var copy = self; copy.isInteractive = isEnabled; return copy }
@@ -126,6 +126,7 @@ private final class GlassItem: UnaryItem {
         case .clear: kind = .clear
         case .frosted: kind = .frosted
         case .lens: kind = .lens
+        case .keyboard: kind = .keyboard
         }
         let box = shape.path(in: node.bounds).boundingRect, half = min(box.width, box.height) / 2, radius: CGFloat
         var bottomRadius: CGFloat?

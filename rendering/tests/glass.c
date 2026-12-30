@@ -1,6 +1,6 @@
 // simrender_glass <backdrop.png> <out.png> <scale> <appearance> [shape...]
-//   appearance: regular, regular-dark, clear, tint, tint-dark, frosted, frosted-dark, lens
-//   shape: x,y,width,height,radius in points; "+" starts a container (spacing 30) for the shapes after it.
+//   appearance: regular, regular-dark, clear, tint, tint-dark, frosted, frosted-dark, keyboard, keyboard-dark, lens
+//   shape: x,y,width,height,radius[,bottom radius] in points; "+" starts a container (spacing 30) for the shapes after it.
 // simrender_glass --time: speed of a frame with an iPhone tab bar, with the content behind it moving.
 #include "simrender.h"
 #include <math.h>
@@ -29,7 +29,7 @@ static SrLayer *glass(SrLayer *parent, SrRect frame, double radius, const char *
     sr_layer_set_frame(l, frame);
     sr_layer_set_number(l, SR_CORNER_RADIUS, radius);
     sr_layer_set_number(l, SR_CORNER_CURVE, SR_CORNER_CONTINUOUS);
-    sr_layer_set_number(l, SR_GLASS, !strcmp(look, "clear") ? SR_GLASS_CLEAR : !strncmp(look, "frosted", 7) ? SR_GLASS_FROSTED : !strcmp(look, "lens") ? SR_GLASS_LENS : SR_GLASS_REGULAR);
+    sr_layer_set_number(l, SR_GLASS, !strcmp(look, "clear") ? SR_GLASS_CLEAR : !strncmp(look, "frosted", 7) ? SR_GLASS_FROSTED : !strncmp(look, "keyboard", 8) ? SR_GLASS_KEYBOARD : !strcmp(look, "lens") ? SR_GLASS_LENS : SR_GLASS_REGULAR);
     sr_layer_set_number(l, SR_GLASS_DARK, strstr(look, "dark") != NULL);
     if (!strcmp(look, "tint")) sr_layer_set_color(l, SR_GLASS_TINT, sr_rgba(0, 136 / 255.0, 1, 1));
     if (!strcmp(look, "tint-dark")) sr_layer_set_color(l, SR_GLASS_TINT, sr_rgba(0, 145 / 255.0, 1, 1));
@@ -136,15 +136,16 @@ int main(int argc, char **argv) {
     sr_layer_set_frame(root, sr_rect(0, 0, size.width, size.height));
     sr_layer_set_image(root, back);
     for (int i = 5; i < argc; i++) {
-        double v[5];
+        int n; double v[6];
         if (!strcmp(argv[i], "+")) {
             into = sr_layer_create(SR_LAYER_PLAIN);
             sr_layer_set_frame(into, sr_rect(0, 0, size.width, size.height));
             sr_layer_set_number(into, SR_GLASS_SPACING, 30);
             sr_layer_insert(root, into, -1);
             sr_release(into);
-        } else if (sscanf(argv[i], "%lf,%lf,%lf,%lf,%lf", v, v + 1, v + 2, v + 3, v + 4) == 5) {
-            glass(into, sr_rect(v[0], v[1], v[2], v[3]), v[4], argv[4]);
+        } else if ((n = sscanf(argv[i], "%lf,%lf,%lf,%lf,%lf,%lf", v, v + 1, v + 2, v + 3, v + 4, v + 5)) >= 5) {
+            SrLayer *l = glass(into, sr_rect(v[0], v[1], v[2], v[3]), v[4], argv[4]);
+            if (n == 6) sr_layer_set_number(l, SR_GLASS_BOTTOM_RADIUS, v[5]);
         }
     }
     SrSurface *s = sr_surface_create(size.width, size.height, scale);
