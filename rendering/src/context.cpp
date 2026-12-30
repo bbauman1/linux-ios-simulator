@@ -57,7 +57,14 @@ SrImage *wrap_image(sk_sp<SkImage> i, double scale) {
 
 SrImage *sr_image_create_rgba(const void *px, int32_t w, int32_t h, int64_t stride, bool premul, double scale) {
     if (!px || w <= 0 || h <= 0 || stride < (int64_t)w * 4) return nullptr;
-    return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(rgba_info(w, h, premul), px, (size_t)stride)), scale);
+    // Solid pictures are drawn faster, once it is known that they are.
+    uint32_t all = ~0u;
+    for (int y = 0; y < h && all >> 24 == 255; y++) {
+        const uint32_t *row = (const uint32_t *)((const uint8_t *)px + y * stride);
+        for (int x = 0; x < w; x++) all &= row[x];
+    }
+    const SkImageInfo info = all >> 24 == 255 ? rgba_info(w, h).makeAlphaType(kOpaque_SkAlphaType) : rgba_info(w, h, premul);
+    return wrap_image(SkImages::RasterFromPixmapCopy(SkPixmap(info, px, (size_t)stride)), scale);
 }
 static const sk_sp<SkColorSpace> &display_p3() {
     static const sk_sp<SkColorSpace> *p3 = new sk_sp<SkColorSpace>(SkColorSpace::MakeRGB(SkNamedTransferFn::kSRGB, SkNamedGamut::kDisplayP3));
@@ -481,6 +488,29 @@ bool draw_kept_gradient(SkCanvas *canvas, const SkRect &r, const SkPaint &paint,
 std::atomic<uint64_t> g_moved_pictures{0};
 thread_local bool g_exact_pictures = false;
 uint64_t sr_moved_picture_count(void) { return g_moved_pictures; }
+// Skia copies pixels much faster where no curved or smoothed edge of the clip is near, which it finds out for each image. So under
+// such a clip, the image is drawn in pieces, with its outermost columns apart.
+void draw_pixels(SkCanvas *canvas, const SkImage *image, const SkPaint *paint, bool opaque) {
+    SkPixmap all, part;
+    if (canvas->isClipRect() || !image->peekPixels(&all)) { canvas->drawImage(image, 0, 0, SkSamplingOptions(), paint); return; }
+    const SkMatrix m = canvas->getLocalToDeviceAs3x3();
+    // What a recording knows of its clip can be too small, as a blur brings in what is outside. So this only says where to cut.
+    const SkIRect bounds = canvas->getDeviceClipBounds().makeOffset(-(int)m.getTranslateX(), -(int)m.getTranslateY());
+    const bool sure = canvas->imageInfo().colorType() != kUnknown_SkColorType;
+    SkIRect seen = all.bounds();
+    if (sure && !seen.intersect(bounds)) return;
+    const SkIRect inside = opaque ? all.bounds().makeInset(1, 1) : SkIRect::MakeEmpty();
+    const int edge = seen.width() > 100 ? 4 : 0;
+    const int left = std::clamp(bounds.left() + edge, seen.left(), seen.right()), right = std::clamp(bounds.right() - edge, left, seen.right());
+    const int columns[] = {seen.left(), left, right, seen.right()};
+    for (int top = seen.top(); top < seen.bottom(); top += 32) for (int k = 0; k < 3; k++) {
+        const SkIRect r = SkIRect::MakeLTRB(columns[k], top, columns[k + 1], std::min(seen.bottom(), top + 32));
+        if (r.isEmpty() || !all.extractSubset(&part, r)) continue;
+        if (inside.contains(r)) part.reset(part.info().makeAlphaType(kOpaque_SkAlphaType), part.addr(), part.rowBytes());
+        auto piece = SkImages::RasterFromPixmap(part, [](const void *, void *owner) { ((SkImage *)owner)->unref(); }, const_cast<SkImage *>(SkRef(image)));
+        canvas->drawImage(piece, (float)r.left(), (float)r.top(), SkSamplingOptions(), paint);
+    }
+}
 void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const SkSamplingOptions &smp, const SkPaint &paint, bool in_pixels, const SkIRect *screen) {
     struct Inside { bool before = std::exchange(in_draw_image, true); ~Inside() { in_draw_image = before; } } inside;
     static ScaledImages &cache = *new ScaledImages;
@@ -531,17 +561,7 @@ void draw_image(SkCanvas *canvas, const SkImage *image, const SkRect &r, const S
                 left = corner.x(), top = corner.y();
                 canvas->save();
                 canvas->setMatrix(SkMatrix::Translate(left, top));
-                SkPixmap all, part;
-                SkIRect seen = canvas->getDeviceClipBounds().makeOffset(-(int)left, -(int)top);
-                const bool found = scaled->peekPixels(&all);
-                if (canvas->imageInfo().colorType() == kUnknown_SkColorType) seen = all.bounds();  // a recording can't be sure of its clip
-                if (canvas->isClipRect() || !found) canvas->drawImage(scaled.get(), 0, 0, SkSamplingOptions(), &paint);
-                // Skia copies pixels much faster where no curved edge of the clip is near, which it finds out for each image.
-                else if (seen.intersect(all.bounds())) for (int at = seen.top(); at < seen.bottom(); at += 32) {
-                    if (!all.extractSubset(&part, SkIRect::MakeLTRB(seen.left(), at, seen.right(), std::min(seen.bottom(), at + 32)))) break;
-                    auto strip = SkImages::RasterFromPixmap(part, [](const void *, void *owner) { ((SkImage *)owner)->unref(); }, SkRef(scaled.get()));
-                    canvas->drawImage(strip, (float)seen.left(), (float)at, SkSamplingOptions(), &paint);
-                }
+                draw_pixels(canvas, scaled.get(), &paint, image->isOpaque());
                 canvas->restore();
                 return;
             }

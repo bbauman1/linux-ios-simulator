@@ -418,7 +418,22 @@ private:
             }
         }
         TRACE(trace, "layer%s", soft && image ? " with its blur" : "");
-        sk_sp<SkImageFilter> done = soft && image ? soft_prepared(outer_.paint.getImageFilter(), matrix.asM33(), image, area.topLeft(), outer_.clip) : nullptr;
+        sk_sp<SkImageFilter> done;
+        SkIPoint corner = {0, 0};  // where `done` counts from
+        if (soft && image && kept && kept->image == image) {
+            // The whole of it, to be used again wherever the picture goes
+            std::array<float, 11> now = {flat.getScaleX(), flat.getScaleY()};
+            const auto numbers = soft_numbers(outer_.paint.getImageFilter());
+            std::copy(numbers.begin(), numbers.end(), now.begin() + 2);
+            if (!kept->soft || kept->made != now) {
+                SkMatrix scale = flat;
+                scale.setTranslateX(0), scale.setTranslateY(0);
+                kept->soft = soft_prepared(outer_.paint.getImageFilter(), scale, image, {0, 0}, SkIRect::MakeLTRB(-1000000, -1000000, 1000000, 1000000)), kept->made = now;
+            }
+            done = kept->soft, corner = area.topLeft();
+        } else if (soft && image) {
+            done = soft_prepared(outer_.paint.getImageFilter(), flat, image, area.topLeft(), outer_.clip);
+        }
         // Nothing shows through the solid middle of a picture, so it is copied without looking at the shadow under it. In the clear
         // middle of a frame, there is nothing to draw where its shadow doesn't reach.
         SkIRect middle = SkIRect::MakeEmpty();
@@ -450,8 +465,9 @@ private:
             if (done) {
                 SkPaint paint = outer_.paint;
                 paint.setImageFilter(done);
-                c->setMatrix(SkM44());
+                c->setMatrix(SkMatrix::Translate((float)corner.x(), (float)corner.y()));
                 const SkIRect all = done->computeFastBounds({}).roundOut();
+                if (!middle.isEmpty()) middle.offset(-corner);
                 auto part = [&](SkIRect r) {
                     if (!r.intersect(all)) return;
                     if (!paint.isSrcOver() || paint.getAlpha() != 255 || paint.getColorFilter()) { c->drawRect(SkRect::Make(r), paint); return; }
@@ -470,8 +486,8 @@ private:
             }
             // A finished picture needs no layer around it.
             if (image && outer_.paint.isSrcOver() && !outer_.paint.getImageFilter() && !outer_.flags) {
-                c->setMatrix(SkM44());
-                c->drawImage(image, (float)area.left(), (float)area.top(), SkSamplingOptions(), &outer_.paint);
+                c->setMatrix(SkMatrix::Translate((float)area.left(), (float)area.top()));
+                draw_pixels(c, image.get(), &outer_.paint);
                 return;
             }
             c->setMatrix(matrix);
