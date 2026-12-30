@@ -673,19 +673,10 @@ static void send_picture(simlink *l, int y0, int y1) {
     wait_for_server(l, number);
 }
 
-/* Says in shared memory which picture is in the place of `current`. */
-static void name_picture(simlink *l, uint32_t number) {
-    _Atomic uint32_t *at = place(l, l->current.at);
-    atomic_store(at + 1, (uint32_t)l->current.width);
-    atomic_store(at + 2, (uint32_t)l->current.height);
-    atomic_store(at, number);
-}
-
 /* Leaves the picture where it is, and says that rows `y0` to `y1` of it are new. */
 static void leave_picture(simlink *l, int y0, int y1, int half) {
     int w = l->current.width, h = l->current.height;
-    uint32_t number = ++l->number;
-    name_picture(l, number);
+    uint32_t number = l->number;
     if (half) l->half = number;
     l->left = 1;
     snprintf(l->frame_json, sizeof l->frame_json, "{\"type\":\"frame\",\"width\":%d,\"height\":%d,\"rect\":[0,%d,%d,%d],\"left\":true,\"number\":%u,\"half\":%zu}",
@@ -759,11 +750,7 @@ static void compare_and_send(simlink *l) {
             const uint64_t *now = l->hashes, *old = l->old_hashes;
             #define SAME_ROW(y) ({ int same = 1; for (int b = 0; b < BLOCKS && same; b++) same = now[(size_t)b * (size_t)h + (size_t)(y)] == old[(size_t)b * (size_t)h + (size_t)(y)]; same; })
             while (first < h && SAME_ROW(first)) first++;
-            if (first == h) {
-                /* The server may still have to read the last one, and that place is drawn over soon. This one is as good. */
-                if (l->left) name_picture(l, l->number);
-                return;
-            }
+            if (first == h) return;
             while (SAME_ROW(last - 1)) last--;
             #undef SAME_ROW
         }
@@ -813,6 +800,13 @@ static void *send_frames(void *link) {
         __typeof__(l->next) taken = l->next;
         l->next = l->current;
         l->current = taken;
+        if (l->current.at) {
+            /* Before the app may draw where the last one is, so there is always a picture for the server to read, also when this one turns out to look the same. */
+            _Atomic uint32_t *at = place(l, l->current.at);
+            atomic_store(at + 1, (uint32_t)l->current.width);
+            atomic_store(at + 2, (uint32_t)l->current.height);
+            atomic_store(at, ++l->number);
+        }
         l->waiting = 0;
         l->sending = 1;
         pthread_cond_broadcast(&l->moved);
