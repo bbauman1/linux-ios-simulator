@@ -1,27 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 313,
-   "branch": "telegram/compare-two",
-   "sha": "ee0af4e5e8d94037d7c571008d54ea7e578b00ee",
-   "title": "Keep cut-out shadows, place carets by the text container, and don't copy CFDictionary keys",
-   "since": 1798619361.4231548
-  },
-  {
-   "pr": 314,
-   "branch": "swiftui/merge",
-   "sha": "3d8ad0b1956ae3e2a76fb193bf9046d203e0005f",
-   "title": "Find pictures and symbols of packages, and place backgrounds as iOS does",
-   "since": 1798619376.5701897
-  },
-  {
-   "pr": 315,
-   "branch": "glass/bottom-bar",
-   "sha": "466102f2e796869d87d5ccc8d1c2cb1a5555d5da",
-   "title": "Text behind glass, soft title bars and list details of iOS 27",
-   "since": 1798619452.1891928
-  },
-  {
    "pr": 316,
    "branch": "metal/swift",
    "sha": "2ea57942b7a7cdba89ca116a756d248add639fe8",
@@ -37,16 +16,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "d77c664a",
-  "prs": [
-   313,
-   314,
-   315,
-   316
-  ],
-  "since": 1798619699.8918152,
-  "beat": 1798620071.2895088
- },
+ "test": null,
  "limit": null
 }
