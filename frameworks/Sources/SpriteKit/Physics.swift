@@ -10,7 +10,7 @@ private func vec(_ p: CGPoint) -> b2Vec2 { b2Vec2(x: Float(p.x / ppm), y: Float(
 private func vec(_ v: CGVector) -> b2Vec2 { b2Vec2(x: Float(v.dx / ppm), y: Float(v.dy / ppm)) }
 private func point(_ v: b2Vec2) -> CGPoint { CGPoint(x: CGFloat(v.x) * ppm, y: CGFloat(v.y) * ppm) }
 
-@MainActor public protocol SKPhysicsContactDelegate: AnyObject {
+@preconcurrency @MainActor public protocol SKPhysicsContactDelegate: AnyObject {
   func didBegin(_ contact: SKPhysicsContact)
   func didEnd(_ contact: SKPhysicsContact)
 }
@@ -23,7 +23,7 @@ open class SKPhysicsContact: NSObject {
   init(_ a: SKPhysicsBody, _ b: SKPhysicsBody, _ point: CGPoint, _ normal: CGVector, _ impulse: CGFloat) { (bodyA, bodyB, contactPoint, contactNormal, collisionImpulse) = (a, b, point, normal, impulse) }
 }
 
-@MainActor open class SKPhysicsBody: NSObject, NSCopying {
+@preconcurrency @MainActor open class SKPhysicsBody: NSObject, NSCopying {
   enum Shape { case circle(CGPoint, CGFloat), polygon([CGPoint]), edge(CGPoint, CGPoint)
     var area: CGFloat { switch self { case .circle(_, let r): .pi * r * r; case .polygon(let p): SpriteKit.area(p); case .edge: 0 } }
   }
@@ -317,7 +317,7 @@ private struct Pair: Hashable {
   init(_ x: SKPhysicsBody, _ y: SKPhysicsBody) { let i = ObjectIdentifier(x), j = ObjectIdentifier(y); (a, b) = i < j ? (i, j) : (j, i) }
 }
 
-@MainActor open class SKPhysicsWorld: NSObject {
+@preconcurrency @MainActor open class SKPhysicsWorld: NSObject {
   open var gravity = CGVector(dx: 0, dy: -9.8) { didSet { b2World_SetGravity(id, b2Vec2(x: Float(gravity.dx), y: Float(gravity.dy))) } }
   open var speed: CGFloat = 1
   open weak var contactDelegate: (any SKPhysicsContactDelegate)?
@@ -456,7 +456,7 @@ private struct Pair: Hashable {
   var outlinesNow: [(CGAffineTransform, SKPhysicsBody)] { bodies.values.compactMap { body in body.node.map { ($0.worldTransform.withRotation(body.angle), body) } } }
 }
 
-@MainActor open class SKPhysicsJoint: NSObject {
+@preconcurrency @MainActor open class SKPhysicsJoint: NSObject {
   open var bodyA: SKPhysicsBody, bodyB: SKPhysicsBody
   open var reactionForce: CGVector { guard exists else { return .zero }; let f = b2Joint_GetConstraintForce(joint); return CGVector(dx: CGFloat(f.x) * ppm, dy: CGFloat(f.y) * ppm) }
   open var reactionTorque: CGFloat { exists ? CGFloat(b2Joint_GetConstraintTorque(joint)) : 0 }

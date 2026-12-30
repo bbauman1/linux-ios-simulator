@@ -77,6 +77,12 @@ test("simulated services reach the app", async () => {
   await go("wait_for", { identifier: "push-banner", gone: true });
 });
 
+test("shortcuts are listed and run", async () => {
+  assert.match(await go("shortcuts"), /AddItem {2}"Add Item"\n {2}say: Add to Groceries\n {2}title: String, needed/);
+  assert.match(await go("shortcut", { name: "Add Item", values: { title: 2 } }), /^It says: Added "2"\nIt returns: 2\n.*application/);
+  await assert.rejects(go("shortcut", { name: "Add Item" }), /needs a value for "title"/);
+});
+
 test("screenshots are valid PNGs of the settled screen, one pixel per point", async () => {
   const { image, settled } = await perform(sim, "screenshot", {});
   assert.equal(settled, true);
@@ -196,6 +202,25 @@ test("an app can be left and opened again", async () => {
   } finally {
     await left.close();
   }
+});
+
+test("an app on an iPad gets a narrower window and the whole screen again", async () => {
+  const { startFake } = await import("./helpers.ts");
+  const pad = await startFake("ipad-pro-11");
+  try {
+    await perform(pad, "resize_window", { width: 504 });
+    assert.deepEqual([pad.state.device.width, pad.state.device.height, pad.state.device.screen], [504, 1210, { width: 834, height: 1210 }]);
+    assert.deepEqual([pad.framebuffer.width, pad.framebuffer.height], [1008, 2420]);
+    assert.match(await screen(pad, "tree"), /\[0, 0, 504, 1210\]/);
+    await perform(pad, "resize_window", {});
+    assert.deepEqual([pad.framebuffer.width, pad.state.device.screen], [1668, undefined]);
+    await perform(pad, "resize_window", { width: 504 });
+    await perform(pad, "rotate", { orientation: "landscape" });
+    assert.deepEqual([pad.state.device.width, pad.state.device.screen], [1210, undefined]);
+  } finally {
+    await pad.close();
+  }
+  await assert.rejects(perform(sim, "resize_window", { width: 320 }), /Only an iPad/);
 });
 
 test("an app can ask to be turned before it has shown anything", async () => {

@@ -1,4 +1,4 @@
-// MD5, SHA-1 and SHA-2 from RFC 1321 and FIPS 180-4, written so that a context is a plain copyable value.
+// MD2, MD4, MD5, SHA-1 and SHA-2 from RFC 1319, 1320 and 1321 and FIPS 180-4, written so that a context is a plain copyable value.
 #include <CommonCrypto/CommonCrypto.h>
 #include <string.h>
 
@@ -33,6 +33,20 @@ static void md5Block(uint32_t *h, const uint8_t *p) {
     d = c; c = b;
     b += rol(a + f + md5K[i] + m[g], md5S[i / 16][i & 3]);
     a = t;
+  }
+  h[0] += a; h[1] += b; h[2] += c; h[3] += d;
+}
+
+static void md4Block(uint32_t *h, const uint8_t *p) {
+  static const uint8_t shifts[3][4] = {{3, 7, 11, 19}, {3, 5, 9, 13}, {3, 9, 11, 15}};
+  static const uint8_t order[3][16] = {{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15},
+    {0, 4, 8, 12, 1, 5, 9, 13, 2, 6, 10, 14, 3, 7, 11, 15}, {0, 8, 4, 12, 2, 10, 6, 14, 1, 9, 5, 13, 3, 11, 7, 15}};
+  uint32_t m[16], a = h[0], b = h[1], c = h[2], d = h[3];
+  memcpy(m, p, 64);
+  for (int i = 0; i < 48; i++) {
+    uint32_t f = i < 16 ? (b & c) | (~b & d) : i < 32 ? ((b & c) | (b & d) | (c & d)) + 0x5a827999 : (b ^ c ^ d) + 0x6ed9eba1;
+    uint32_t t = rol(a + f + m[order[i / 16][i & 15]], shifts[i / 16][i & 3]);
+    a = d; d = c; c = b; b = t;
   }
   h[0] += a; h[1] += b; h[2] += c; h[3] += d;
 }
@@ -143,6 +157,7 @@ static void sha512Block(uint64_t *h, const uint8_t *p) {
     return 1;                                                                                      \
   }
 FAMILY(CC_MD5_CTX, uint32_t, 64, 8, md5Block, __builtin_bswap32, 1)
+FAMILY(CC_MD4_CTX, uint32_t, 64, 8, md4Block, __builtin_bswap32, 1)
 FAMILY(CC_SHA1_CTX, uint32_t, 64, 8, sha1Block, __builtin_bswap32, 0)
 FAMILY(CC_SHA256_CTX, uint32_t, 64, 8, sha256Block, __builtin_bswap32, 0)
 FAMILY(CC_SHA512_CTX, uint64_t, 128, 16, sha512Block, __builtin_bswap64, 0)
@@ -164,8 +179,57 @@ FAMILY(CC_SHA512_CTX, uint64_t, 128, 16, sha512Block, __builtin_bswap64, 0)
     return md;                                                                                     \
   }
 DIGEST(MD5, CC_MD5_CTX, 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476)
+DIGEST(MD4, CC_MD4_CTX, 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476)
 DIGEST(SHA1, CC_SHA1_CTX, 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476, 0xc3d2e1f0)
 DIGEST(SHA224, CC_SHA256_CTX, 0xc1059ed8, 0x367cd507, 0x3070dd17, 0xf70e5939, 0xffc00b31, 0x68581511, 0x64f98fa7, 0xbefa4fa4)
 DIGEST(SHA256, CC_SHA256_CTX, 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19)
 DIGEST(SHA384, CC_SHA512_CTX, 0xcbbb9d5dc1059ed8, 0x629a292a367cd507, 0x9159015a3070dd17, 0x152fecd8f70e5939, 0x67332667ffc00b31, 0x8eb44a8768581511, 0xdb0c2e0d64f98fa7, 0x47b5481dbefa4fa4)
 DIGEST(SHA512, CC_SHA512_CTX, 0x6a09e667f3bcc908, 0xbb67ae8584caa73b, 0x3c6ef372fe94f82b, 0xa54ff53a5f1d36f1, 0x510e527fade682d1, 0x9b05688c2b3e6c1f, 0x1f83d9abfb41bd6b, 0x5be0cd19137e2179)
+
+// MD2 works on bytes and ends with a checksum of its own, so it shares nothing with the others.
+static const uint8_t md2S[256] = {
+  41, 46, 67, 201, 162, 216, 124, 1, 61, 54, 84, 161, 236, 240, 6, 19, 98, 167, 5, 243, 192, 199, 115, 140, 152, 147, 43, 217, 188, 76, 130, 202,
+  30, 155, 87, 60, 253, 212, 224, 22, 103, 66, 111, 24, 138, 23, 229, 18, 190, 78, 196, 214, 218, 158, 222, 73, 160, 251, 245, 142, 187, 47, 238, 122,
+  169, 104, 121, 145, 21, 178, 7, 63, 148, 194, 16, 137, 11, 34, 95, 33, 128, 127, 93, 154, 90, 144, 50, 39, 53, 62, 204, 231, 191, 247, 151, 3,
+  255, 25, 48, 179, 72, 165, 181, 209, 215, 94, 146, 42, 172, 86, 170, 198, 79, 184, 56, 210, 150, 164, 125, 182, 118, 252, 107, 226, 156, 116, 4, 241,
+  69, 157, 112, 89, 100, 113, 135, 32, 134, 91, 207, 101, 230, 45, 168, 2, 27, 96, 37, 173, 174, 176, 185, 246, 28, 70, 97, 105, 52, 64, 126, 15,
+  85, 71, 163, 35, 221, 81, 175, 58, 195, 92, 249, 206, 186, 197, 234, 38, 44, 83, 13, 110, 133, 40, 132, 9, 211, 223, 205, 244, 65, 129, 77, 82,
+  106, 220, 55, 200, 108, 193, 171, 250, 36, 225, 123, 8, 12, 189, 177, 74, 120, 136, 149, 139, 227, 99, 232, 109, 233, 203, 213, 254, 59, 0, 29, 57,
+  242, 239, 183, 14, 102, 88, 208, 228, 166, 119, 114, 248, 235, 117, 75, 10, 49, 68, 80, 180, 143, 237, 31, 26, 219, 153, 141, 51, 159, 17, 131, 20,
+};
+static void md2Block(CC_MD2_CTX *c, const uint8_t *p) {
+  uint8_t x[48], last = c->checksum[15], t = 0;
+  for (int i = 0; i < 16; i++) {
+    x[i] = c->state[i]; x[16 + i] = p[i]; x[32 + i] = p[i] ^ c->state[i];
+    last = c->checksum[i] ^= md2S[p[i] ^ last];
+  }
+  for (int round = 0; round < 18; round++) {
+    for (int i = 0; i < 48; i++) t = x[i] ^= md2S[t];
+    t += round;
+  }
+  memcpy(c->state, x, 16);
+}
+int CC_MD2_Init(CC_MD2_CTX *c) { memset(c, 0, sizeof *c); return 1; }
+int CC_MD2_Update(CC_MD2_CTX *c, const void *data, CC_LONG len) {
+  for (const uint8_t *p = data; len > 0; len--) {
+    c->buffer[c->count++] = *p++;
+    if (c->count == 16) { md2Block(c, c->buffer); c->count = 0; }
+  }
+  return 1;
+}
+int CC_MD2_Final(unsigned char *md, CC_MD2_CTX *c) {
+  uint8_t rest[16], sum[16];
+  memset(rest, 16 - c->count, 16);
+  CC_MD2_Update(c, rest, 16 - c->count);
+  memcpy(sum, c->checksum, 16);
+  md2Block(c, sum);
+  memcpy(md, c->state, 16);
+  CC_MD2_Init(c);
+  return 1;
+}
+unsigned char *CC_MD2(const void *data, CC_LONG len, unsigned char *md) {
+  CC_MD2_CTX c;
+  if (!md) return NULL;
+  CC_MD2_Init(&c); CC_MD2_Update(&c, data, len); CC_MD2_Final(md, &c);
+  return md;
+}

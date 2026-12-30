@@ -1,7 +1,7 @@
 import Foundation
 
 /// Hears what this program plays, as the viewer does (viewer/PROTOCOL.md, "Sound").
-final class Ear: @unchecked Sendable {
+nonisolated final class Ear: @unchecked Sendable {
   private var parts: [(time: Int64, samples: [Int16])] = [], names: [String] = []
   private let lock = NSLock()
   /// Make it before anything plays.

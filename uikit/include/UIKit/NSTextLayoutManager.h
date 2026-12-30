@@ -209,7 +209,8 @@ typedef NS_OPTIONS(NSUInteger, NSTextSelectionNavigationModifier) { NSTextSelect
 
 /// Makes the view for an attachment. The class is found by the attachment's file type.
 @interface NSTextAttachmentViewProvider : NSObject
-- (instancetype)initWithTextAttachment:(NSTextAttachment *)textAttachment parentView:(nullable UIView *)parentView textLayoutManager:(nullable NSTextLayoutManager *)textLayoutManager location:(id<NSTextLocation>)location;
+- (instancetype)initWithTextAttachment:(NSTextAttachment *)textAttachment parentView:(nullable UIView *)parentView textLayoutManager:(nullable NSTextLayoutManager *)textLayoutManager location:(id<NSTextLocation>)location NS_DESIGNATED_INITIALIZER;
+- (instancetype)init NS_UNAVAILABLE;
 @property(nullable, nonatomic, readonly, weak) NSTextAttachment *textAttachment;
 @property(nullable, nonatomic, readonly, weak) NSTextLayoutManager *textLayoutManager;
 @property(nonatomic, readonly, strong) id<NSTextLocation> location;
@@ -226,6 +227,6 @@ typedef NS_OPTIONS(NSUInteger, NSTextSelectionNavigationModifier) { NSTextSelect
 - (nullable UIImage *)imageForBounds:(CGRect)bounds attributes:(NSDictionary<NSAttributedStringKey, id> *)attributes location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer NS_SWIFT_NAME(image(for:attributes:location:textContainer:));
 @property(nonatomic) BOOL allowsTextAttachmentView;
 @property(nonatomic, readonly) BOOL usesTextAttachmentView;
-- (nullable NSTextAttachmentViewProvider *)viewProviderForParentView:(nullable UIView *)parentView location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer;
+- (nullable NSTextAttachmentViewProvider *)viewProviderForParentView:(nullable UIView *)parentView location:(id<NSTextLocation>)location textContainer:(nullable NSTextContainer *)textContainer NS_SWIFT_NAME(viewProvider(for:location:textContainer:));
 @end
 NS_ASSUME_NONNULL_END

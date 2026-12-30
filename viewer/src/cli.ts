@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { z } from "zod";
 import { actions } from "./actions.ts";
 import { explain } from "./crash.ts";
-import { devices } from "./devices.ts";
+import { devices, forLook } from "./devices.ts";
 import { serveMcp } from "./mcp.ts";
 import { play } from "./play.ts";
 import { serve } from "./server.ts";
@@ -27,7 +27,8 @@ Examples:
   ${me} screenshot out=screen.png
   ${me} start_recording
   ${me} stop_recording out=demo.mp4
-  ${me} send_push payload='{"aps":{"alert":"Hello"}}'`;
+  ${me} send_push payload='{"aps":{"alert":"Hello"}}'
+  ${me} shortcut name="Add Item" values='{"title":"Milk"}'`;
 
 const usage = `Usage:
   simview run [options] -- <app> [args]   Run an app and serve its API and viewer
@@ -45,6 +46,7 @@ Options:
   --device <id>      ${Object.keys(devices).join(", ")}
   --out <folder>     Where play saves its results
   --dark             Start in dark mode
+  --landscape        With play: start with the device on its side
   --rtl              With play: run the app from right to left, with the script mirrored
   --ios <version>    Whose look to use: 18 (default), or 27 with Liquid Glass
   --port <n>         Port for the API and viewer (default: any free one)
@@ -77,6 +79,7 @@ async function main(): Promise<void> {
       device: { type: "string", default: "iphone-17" },
       dark: { type: "boolean", default: false },
       rtl: { type: "boolean", default: false },
+      landscape: { type: "boolean", default: false },
       ios: { type: "string", default: "18" },
       port: { type: "string", default: "0" },
       out: { type: "string" },
@@ -112,9 +115,9 @@ async function main(): Promise<void> {
   };
 
   const chosenDevice = () => {
-    const device = Object.hasOwn(devices, options.device) ? devices[options.device] : undefined;
+    const device = devices[Object.hasOwn(devices, options.device) ? options.device : ""];
     if (!device) throw new Error(`Unknown device ${options.device}. Choose from ${Object.keys(devices).join(", ")}`);
-    return device;
+    return forLook(device, options.ios);
   };
 
   const start = async (command = app) => {
@@ -175,7 +178,7 @@ async function main(): Promise<void> {
   if (command === "play") {
     const [flow] = rest;
     if (!flow || !options.out || !app.length) throw new Error("Usage: simview play <flow.json> --out <folder> -- <app>");
-    const failures = await play(flow, options.out, app, chosenDevice(), options.dark, look, options.rtl);
+    const failures = await play(flow, options.out, app, chosenDevice(), options.dark, look, options.rtl, options.landscape);
     for (const failure of failures) console.error(failure);
     process.exit(failures.length ? 1 : 0);
   }

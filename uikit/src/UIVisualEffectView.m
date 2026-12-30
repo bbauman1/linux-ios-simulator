@@ -53,6 +53,13 @@ void SIMBlendOnGlass(UIView *v, BOOL on, BOOL fill) {
   BOOL dark = v.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark;
   sr_layer_set_number(v.layer.srLayer, SR_BLEND_MODE, !on ? SR_BLEND_NORMAL : fill ? (dark ? SR_BLEND_GLASS_FILL_DARK : SR_BLEND_GLASS_FILL_LIGHT) : dark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT);
 }
+SrBlendMode SIMGlassBlend(UIView *view, UIColor *color) {
+  if (!color.simFollowsGlass) return SR_BLEND_NORMAL;
+  for (UIView *v = view.superview; v; v = v.superview)
+    if ([v isKindOfClass:UIVisualEffectView.class] && [((UIVisualEffectView *)v).effect isKindOfClass:UIGlassEffect.class])
+      return view.traitCollection.userInterfaceStyle == UIUserInterfaceStyleDark ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_GLASS_TINT_LIGHT;
+  return SR_BLEND_NORMAL;
+}
 
 @implementation SIMGlassView
 - (instancetype)initWithKind:(SrGlass)k {
@@ -114,7 +121,7 @@ static CGFloat RadiusOf(UIView *v, int corner) {
       CGSize outer = around.bounds.size;
       CGFloat its = RadiusOf(around, corner);
       // The corners of the display itself, for views near the edge of the screen.
-      if (its == 0 && [around isKindOfClass:[UIWindow class]] && SIMScreenSafeArea().bottom > 0 && CGSizeEqualToSize(outer, UIScreen.mainScreen.bounds.size)) its = SIMSystemVersion() >= 27 ? 62 : 55;
+      if (its == 0 && [around isKindOfClass:[UIWindow class]] && SIMScreenSafeArea().bottom > 0 && CGSizeEqualToSize(outer, SIMWindowBounds().size)) its = SIMSystemVersion() >= 27 ? 62 : 55;
       CGRect f = [v convertRect:v.bounds toView:around];
       CGFloat x = corner & 1 ? outer.width - CGRectGetMaxX(f) : f.origin.x, y = corner & 2 ? outer.height - CGRectGetMaxY(f) : f.origin.y;
       radius = MAX(radius, its - MAX(0, MAX(x, y)));
@@ -244,7 +251,7 @@ void SIMReactToTouch(UIView *v, BOOL down, CGFloat radius, CGFloat tint) {
   }
   return self;
 }
-- (void)setEffect:(UIVisualEffect *)e { _effect = [e copy]; [self simOffer]; [self simEffect]; [self setNeedsLayout]; }
+- (void)setEffect:(UIVisualEffect *)e { _effect = [e copy]; [self simOffer]; [self simEffect]; [self setNeedsLayout]; [_contentView simPaintOnGlass]; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simEffect]; }
 // A blur's parts can be read from its layer, and an app can keep just some of them.
 - (void)simOffer {

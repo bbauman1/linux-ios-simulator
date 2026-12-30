@@ -14,12 +14,12 @@ open class FPUIActionExtensionContext: NSObject, @unchecked Sendable {
   open func cancelRequest(withError: any Error) {  }
 }
 public enum FPUIExtensionErrorCode: UInt, Sendable {
-  case failed
-  case userCancelled
+  case failed = 1
+  case userCancelled = 0
 }
 public struct FPUIActionIdentifier: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
-public let FPUIErrorDomain: String = "FPUIErrorDomain"
+public let FPUIErrorDomain: String = "com.apple.FileProviderUI"

@@ -2,6 +2,7 @@
 #include "simsymbols.h"
 
 #include <math.h>
+#include <pthread.h>
 #include <stdio.h>
 #include <string.h>
 
@@ -32,6 +33,13 @@ static int count_off(const SimSymbol *s) {
     return box.elements;
 }
 static SimSymbolMatch look(const char *name, SimSymbol *s) { return sim_symbol_lookup(name, 17, 4, SIM_SYMBOL_MEDIUM, s); }
+
+static void *draws(void *result) {
+    SimSymbol s;
+    sim_symbol_lookup("arrow.right", 17, 4, SIM_SYMBOL_MEDIUM, &s);
+    *(double *)result = sim_symbol_line_length(&s, false, 0);
+    return NULL;
+}
 
 int main(int argc, char **argv) {
     SimSymbol s, t;
@@ -282,6 +290,16 @@ int main(int argc, char **argv) {
             CHECK(k ? on == 3 && off == 0 : on == 2 && off == 1);
         }
     }
+    // The library takes nothing from the stacks of an app's threads, so small ones start.
+    pthread_attr_t small;
+    pthread_t thread;
+    double length = -1;
+    pthread_attr_init(&small);
+    pthread_attr_setstacksize(&small, 1 << 17);
+    bool starts = pthread_create(&thread, &small, draws, &length) == 0;
+    CHECK(starts);
+    if (starts) pthread_join(thread, NULL);
+    CHECK(length > 0);
     printf("%d names, %d failures\n", count, failures);
     return failures != 0;
 }

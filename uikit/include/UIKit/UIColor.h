@@ -45,4 +45,6 @@ NS_ASSUME_NONNULL_BEGIN
 @property(class, nonatomic, readonly) UIColor *groupTableViewBackgroundColor;
 @property(class, nonatomic, readonly) UIColor *systemBackgroundColor, *secondarySystemBackgroundColor, *tertiarySystemBackgroundColor, *systemGroupedBackgroundColor, *secondarySystemGroupedBackgroundColor, *tertiarySystemGroupedBackgroundColor;
 @end
+@interface UIColor (UIColorForObjectiveC) <NSSecureCoding>
+@end
 NS_ASSUME_NONNULL_END

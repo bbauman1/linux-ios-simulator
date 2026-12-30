@@ -25,13 +25,13 @@ extension VSAccountManagerDelegate {
 public struct VSCheckAccessOption: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let prompt = VSCheckAccessOption(rawValue: "prompt")
+  public static let prompt = VSCheckAccessOption(rawValue: "VSCheckAccessOptionPrompt")
 }
 public enum VSAccountAccessStatus: Int, Sendable {
-  case denied
-  case granted
-  case notDetermined
-  case restricted
+  case denied = 2
+  case granted = 3
+  case notDetermined = 0
+  case restricted = 1
 }
 open class VSAccountMetadataRequest: NSObject, @unchecked Sendable {
   open var includeAccountProviderIdentifier: Bool = false
@@ -66,8 +66,8 @@ open class VSAccountProviderResponse: NSObject, @unchecked Sendable {
 public struct VSAccountProviderAuthenticationScheme: RawRepresentable, Hashable, @unchecked Sendable {
   public let rawValue: String
   public init(rawValue: String) { self.rawValue = rawValue }
-  public static let saml = VSAccountProviderAuthenticationScheme(rawValue: "saml")
-  public static let api = VSAccountProviderAuthenticationScheme(rawValue: "api")
+  public static let saml = VSAccountProviderAuthenticationScheme(rawValue: "SAML")
+  public static let api = VSAccountProviderAuthenticationScheme(rawValue: "API")
   public init(_ rawValue: String) { self.rawValue = rawValue }
 }
 public struct VSAppleSubscription: @unchecked Sendable {
@@ -170,11 +170,11 @@ open class VSSubscription: NSObject, @unchecked Sendable {
   open var tierIdentifiers: [String]! = nil
 }
 public enum VSSubscriptionAccessLevel: Int, Sendable {
-  case freeWithAccount
-  case paid
-  case unknown
+  case freeWithAccount = 1
+  case paid = 2
+  case unknown = 0
 }
-public let VSOpenTVProviderSettingsURLString: String = "VSOpenTVProviderSettingsURLString"
+public let VSOpenTVProviderSettingsURLString: String = "prefs-tvprovider:"
 public let VSErrorDomain: String = "VSErrorDomain"
 public let VSErrorInfoKeySAMLResponse: String = "VSErrorInfoKeySAMLResponse"
 public let VSErrorInfoKeySAMLResponseStatus: String = "VSErrorInfoKeySAMLResponseStatus"

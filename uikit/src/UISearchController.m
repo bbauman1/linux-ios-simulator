@@ -556,15 +556,20 @@
   }
   return _list;
 }
-- (instancetype)init { return [self initWithSearchResultsController:nil]; }
 - (BOOL)dimsBackgroundDuringPresentation { return _obscuresBackgroundDuringPresentation; }
 - (void)setDimsBackgroundDuringPresentation:(BOOL)d { _obscuresBackgroundDuringPresentation = d; }
 - (instancetype)initWithSearchResultsController:(UIViewController *)c {
-  if ((self = [super init])) {
+  if ((self = [self initWithNibName:nil bundle:nil])) {
     _searchResultsController = c;
     _obscuresBackgroundDuringPresentation = c != nil;
-    _hidesNavigationBarDuringPresentation = _automaticallyShowsCancelButton = _automaticallyShowsSearchResultsController = YES;
     if (c) { [self addChildViewController:c]; [c didMoveToParentViewController:self]; }
+  }
+  return self;
+}
+// Swift's UISearchController() comes here directly.
+- (instancetype)initWithNibName:(NSString *)n bundle:(NSBundle *)b {
+  if ((self = [super initWithNibName:n bundle:b])) {
+    _hidesNavigationBarDuringPresentation = _automaticallyShowsCancelButton = _automaticallyShowsSearchResultsController = YES;
     _searchBar = [UISearchBar new];
     _searchBar.simInBar = YES;
     __weak UISearchController *me = self;
@@ -590,7 +595,7 @@
   if (on == _active) return;
   _active = on;
   id<UISearchControllerDelegate> d = _delegate;
-  if (on) { if ([d respondsToSelector:@selector(willPresentSearchController:)]) [d willPresentSearchController:self]; [_searchBar.searchTextField becomeFirstResponder]; }
+  if (on) { if ([d respondsToSelector:@selector(willPresentSearchController:)]) [d willPresentSearchController:self]; if ([d respondsToSelector:@selector(presentSearchController:)]) [d presentSearchController:self]; [_searchBar.searchTextField becomeFirstResponder]; }
   else {
     if ([d respondsToSelector:@selector(willDismissSearchController:)]) [d willDismissSearchController:self];
     self.searchSuggestions = nil;

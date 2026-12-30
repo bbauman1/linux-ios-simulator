@@ -39,8 +39,8 @@ open class RPScreenRecorder: NSObject, @unchecked Sendable {
   open func exportClip(to: URL, duration: TimeInterval) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in exportClip(to: to, duration: duration, completionHandler: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum RPCameraPosition: Int, Sendable {
-  case back
-  case front
+  case back = 2
+  case front = 1
 }
 public protocol RPScreenRecorderDelegate: NSObjectProtocol {
   func screenRecorder(_ a: RPScreenRecorder, didStopRecordingWith: RPPreviewViewController?, error: (any Error)?)
@@ -53,9 +53,9 @@ extension RPScreenRecorderDelegate {
   public func screenRecorder(_ a: RPScreenRecorder, didStopRecordingWithError: any Error, previewViewController: RPPreviewViewController?) {  }
 }
 public enum RPSampleBufferType: Int, Sendable {
-  case audioApp
-  case audioMic
-  case video
+  case audioApp = 2
+  case audioMic = 3
+  case video = 1
 }
 open class RPPreviewViewController: UIViewController {
   open var mode: RPPreviewViewControllerMode = .preview
@@ -145,46 +145,46 @@ open class RPBroadcastConfiguration: NSObject, @unchecked Sendable {
   open var videoCompressionProperties: [String : any NSSecureCoding & NSObjectProtocol]? = nil
 }
 public enum RPRecordingErrorCode: Int, Sendable {
-  case activePhoneCall
-  case attemptToStartInRecordingState
-  case attemptToStopNonRecording
-  case broadcastInvalidSession
-  case broadcastSetupFailed
-  case carPlay
-  case codeSuccessful
-  case contentResize
-  case disabled
-  case entitlements
-  case failed
-  case failedApplicationConnectionInterrupted
-  case failedApplicationConnectionInvalid
-  case failedAssetWriterExportCanceled
-  case failedAssetWriterExportFailed
-  case failedAssetWriterFailedToSave
-  case failedAssetWriterInWrongState
-  case failedIncorrectTimeStamps
-  case failedMediaServicesFailure
-  case failedNoAssetWriter
-  case failedNoMatchingApplicationContext
-  case failedToObtainURL
-  case failedToProcessFirstSample
-  case failedToRemoveFile
-  case failedToStartCaptureStack
-  case failedToStart
-  case failedToSave
-  case filePermissions
-  case insufficientStorage
-  case interrupted
-  case invalidParameter
-  case photoFailure
-  case recordingInvalidSession
-  case systemDormancy
-  case unknown
-  case userDeclined
-  case videoMixingFailure
-  case exportClipToURLInProgress
+  case activePhoneCall = -5811
+  case attemptToStartInRecordingState = -5830
+  case attemptToStopNonRecording = -5829
+  case broadcastInvalidSession = -5808
+  case broadcastSetupFailed = -5819
+  case carPlay = -5813
+  case codeSuccessful = 0
+  case contentResize = -5807
+  case disabled = -5802
+  case entitlements = -5810
+  case failed = -5804
+  case failedApplicationConnectionInterrupted = -5815
+  case failedApplicationConnectionInvalid = -5814
+  case failedAssetWriterExportCanceled = -5828
+  case failedAssetWriterExportFailed = -5826
+  case failedAssetWriterFailedToSave = -5823
+  case failedAssetWriterInWrongState = -5825
+  case failedIncorrectTimeStamps = -5821
+  case failedMediaServicesFailure = -5817
+  case failedNoAssetWriter = -5824
+  case failedNoMatchingApplicationContext = -5816
+  case failedToObtainURL = -5820
+  case failedToProcessFirstSample = -5822
+  case failedToRemoveFile = -5827
+  case failedToStartCaptureStack = -5833
+  case failedToStart = -5803
+  case failedToSave = -5812
+  case filePermissions = -5835
+  case insufficientStorage = -5805
+  case interrupted = -5806
+  case invalidParameter = -5834
+  case photoFailure = -5831
+  case recordingInvalidSession = -5832
+  case systemDormancy = -5809
+  case unknown = -5800
+  case userDeclined = -5801
+  case videoMixingFailure = -5818
+  case exportClipToURLInProgress = -5836
 }
-public let RPApplicationInfoBundleIdentifierKey: String = "RPApplicationInfoBundleIdentifierKey"
-public let RPVideoSampleOrientationKey: String = "RPVideoSampleOrientationKey"
-public let RPRecordingErrorDomain: String = "RPRecordingErrorDomain"
-public let SCStreamErrorDomain: String = "SCStreamErrorDomain"
+public let RPApplicationInfoBundleIdentifierKey: String = "RPApplicationInfoBundleIdentifier"
+public let RPVideoSampleOrientationKey: String = "RPSampleBufferVideoOrientation"
+public let RPRecordingErrorDomain: String = "com.apple.ReplayKit.RPRecordingErrorDomain"
+public let SCStreamErrorDomain: String = "com.apple.ScreenCaptureKit.SCStreamErrorDomain"

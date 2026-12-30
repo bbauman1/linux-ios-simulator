@@ -1,26 +1,49 @@
 #!/usr/bin/env python3
-"""Tries the merge queue with many machines and a make-believe GitHub: scripts/test-merge.py
+"""Tries the merge queue with many machines and a make-believe GitHub: scripts/test-merge.py [--older <an older merge.py, which some of the machines use>] [-v]
 Each machine is a process with a clone of its own. A test of the real queue is a line in a file here: it fails if the
 checkout has a file named bad-*, or both halves of a pair that only fail together. Nothing leaves this computer. The second try has two machines that test everything for the others."""
-import importlib.util, json, os, pathlib, random, subprocess, sys, tempfile, time
+import fcntl, importlib.util, json, os, pathlib, random, subprocess, sys, tempfile, time
 
 HERE = pathlib.Path(__file__).resolve().parent
 
 def sh(*command, cwd): return subprocess.run(command, cwd=cwd, check=True, capture_output=True, text=True).stdout.strip()
 
 def machine(home, number, few):
-    spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    older = os.environ.get("OLDER") if number in (4, 8, 10) and not few else None
+    spec = importlib.util.spec_from_file_location("merge", older or HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     m.POLL, m.BEAT, m.DEAD = 0.4, 1, 8
     log = home / "tests.log"
     def github(path, method="GET", **fields):
-        pr = int(path.split("/")[1]); sha = json.loads((home / "pulls.json").read_text())[str(pr)]
-        inside = subprocess.run(["git", "merge-base", "--is-ancestor", sha, "main"], cwd=home / "github.git", capture_output=True).returncode == 0
-        return {"merged": inside, "state": "open", "head": {"sha": sha}}
+        """Pull requests are in a file. Those of branches with even numbers were open from the start."""
+        with (home / "pulls.lock").open("w") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            file = home / "pulls.json"; pulls = json.loads(file.read_text())
+            def show(n):
+                inside = subprocess.run(["git", "merge-base", "--is-ancestor", pulls[n]["sha"], "main"], cwd=home / "github.git", capture_output=True).returncode == 0
+                return {"number": int(n), "merged": inside, "state": "closed" if inside else pulls[n]["state"], "head": {"sha": pulls[n]["sha"]}}
+            if method == "POST":
+                assert not any(p["branch"] == fields["head"] and show(n)["state"] == "open" for n, p in pulls.items()), "opened twice"
+                sha = sh("git", "rev-parse", fields["head"], cwd=home / "github.git")
+                if subprocess.run(["git", "merge-base", "--is-ancestor", sha, "main"], cwd=home / "github.git").returncode == 0: raise RuntimeError("No commits between main and this branch")
+                n = str(100 + len(pulls)); pulls[n] = {"branch": fields["head"], "sha": sha, "state": "open"}
+                file.write_text(json.dumps(pulls))
+                # The first machine that opens one vanishes right after.
+                if not (home / "vanished").exists(): (home / "vanished").write_text(str(number)); os._exit(1)
+            elif "?" in path: return [show(n) for n, p in pulls.items() if path.endswith(f":{p['branch']}") and show(n)["state"] == "open"]
+            else:
+                n = path.split("/")[1]
+                if method == "PATCH": pulls[n]["state"] = fields["state"]; file.write_text(json.dumps(pulls))
+            return show(n)
     def test(parts):
         for _ in range(random.randint(8, 14)):
             time.sleep(0.25)
             if getattr(m, "stopped", False): break
         names = {f.name for f in m.TREE.iterdir()}
+        # Somebody stops the first two tests that have number 4, wherever they run. Older versions refused it then.
+        if "file4" in names and "OLDER" not in os.environ:
+            with (home / "stopped.log").open("a+") as f:
+                f.seek(0)
+                if len(f.readlines()) < 2: f.write("x\n"); f.flush(); return "Building uikit\nscripts/setup.sh: line 88: 4711 Terminated   bash build.sh"
         tree = m.git("rev-parse", "HEAD^{tree}", cwd=m.TREE)
         bad = sorted(n for n in names if n.startswith("bad-")) + (["pair"] if {"pair-a", "pair-b"} <= names else [])
         with log.open("a") as f: f.write(f"{tree} {'failed' if bad else 'passed'}\n")
@@ -28,17 +51,17 @@ def machine(home, number, few):
     m.github, m.test, m.repo = github, test, "someone/github"
     m.check_room = lambda *_: None
     if number > 3: time.sleep(random.random() * 4)
-    pulls = json.loads((home / "pulls.json").read_text())
-    def entry(n): return {"pr": n, "branch": f"b{n}", "sha": pulls[str(n)], "title": f"Change {n}", "since": 1.8e9 + n}
+    shas = json.loads((home / "shas.json").read_text())
+    def entry(n): return {"pr": m.OWN if n % 2 else n, "branch": f"b{n}", "sha": shas[str(n)], "title": f"Change {n}", "body": "Text", "since": 1.8e9 + n}
     if few:
-        # All wait already, sent by machines that don't test. An older version of the script is just testing the first.
-        def fill(queue):
-            if queue["waiting"]: return False
-            queue["waiting"] = [entry(int(n)) for n in pulls]
-            queue["test"] = {"by": "older", "prs": [1], "since": time.time(), "beat": time.time()}
-        m.change(fill); m.wait_for(); return
-    m.change(lambda queue: queue["waiting"].append(entry(number)))
-    try: m.wait_for(number); print(f"RESULT {number} merged", flush=True)
+        # All wait already, sent by machines that don't test.
+        if number == 1: [m.enter(entry(int(n))) for n in shas]
+        else: time.sleep(8)
+        m.wait_for(); return
+    mine = entry(number) if not older else None
+    if older: m.change(lambda queue: queue["waiting"].append({"pr": number, "branch": f"b{number}", "sha": shas[str(number)], "title": "Old", "since": 1.8e9 + number}))
+    else: m.enter(mine)
+    try: m.wait_for(mine["pr"] if mine else number); print(f"RESULT {number} merged", flush=True)
     except m.Refused as problem: print(f"RESULT {number} refused: {str(problem)[:60]} … {str(problem)[-40:]}", flush=True)
 
 def last_suspect():
@@ -51,6 +74,27 @@ def last_suspect():
     kind, chosen = m.choose(queue, 10)
     assert (kind, [e["pr"] for e in chosen]) == ("train", [9]), (kind, chosen)
     assert not m.pointless(queue, run("a", 9)) and m.pointless(queue, run("b", 9, 10)), "the last suspect must be tested, and nothing longer with it"
+
+def front():
+    """A branch that comes back after a conflict is the first in line."""
+    spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    queue = {"waiting": [], "refused": {}}
+    m.change = lambda edit: edit(queue)
+    entry = lambda branch, sha: {"pr": m.OWN, "branch": branch, "sha": sha, "title": branch, "body": "", "since": 1}
+    for branch in "abc": m.enter(entry(branch, "1"))
+    m.refuse(queue, {**queue["waiting"][1], "clash": ["x"]}, "it conflicts"); m.refuse(queue, queue["waiting"][0], "it fails")
+    for branch in "ab": m.enter(entry(branch, "2"))
+    assert [e["branch"] for e in queue["waiting"]] == ["b", "c", "a"] and len({e["pr"] for e in queue["waiting"]}) == 3 and not queue["clashed"], queue
+
+def stopped():
+    spec = importlib.util.spec_from_file_location("merge", HERE / "merge.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    for text in ("Built simbuild\nTerminated", "x.sh: line 5:  811 Killed   swift build", "./tapsim ended with status -15 and no output"): assert m.was_stopped(text), text
+    with tempfile.TemporaryDirectory() as folder:
+        m.ROOT = m.TREE = pathlib.Path(folder); (m.ROOT / ".sim").mkdir()
+        for end, killed in (("kill -9 $$", True), ("kill $$", True), ("exit 1", False)):
+            output = m.run("bash", "-c", f"echo Building uikit; {end}")
+            assert output.startswith("Building uikit") and m.was_stopped(output) == killed, output
+    for text in ("error: x", "The app was Terminated early", "terminated(1): swiftc", "FAILED: Killed twice"): assert not m.was_stopped(text), text
 
 def lists():
     """What merge-lists.py joins, and what it leaves as a conflict."""
@@ -82,12 +126,13 @@ def main(few):
             sh("git", "add", "-A", cwd=seed); sh("git", "-c", "user.name=A", "-c", "user.email=a@example.com", "commit", "-qm", message, cwd=seed)
         (seed / ".gitignore").write_text(".sim\n"); commit("Start", shared="0\n"); sh("git", "push", "-q", "origin", "HEAD:main", cwd=seed)
         pulls = {}
-        # 3 and 9 are broken, 5 and 11 fail only together, 6 and 12 conflict.
+        # 3 and 9 are broken, 5 and 11 fail only together, 6 and 12 conflict. 13 is on top of 1.
         special = {3: {"bad_3": ""}, 9: {"bad_9": ""}, 5: {"pair_a": ""}, 11: {"pair_b": ""}, 6: {"shared": "6\n"}, 12: {"shared": "12\n"}}
         for n in range(1, count + 1):
-            sh("git", "checkout", "-q", "-B", f"b{n}", "origin/main", cwd=seed); commit(f"Change {n}", **{f"file{n}": "x", **special.get(n, {})})
+            sh("git", "checkout", "-q", "-B", f"b{n}", "b1" if n == 13 else "origin/main", cwd=seed); commit(f"Change {n}", **{f"file{n}": "x", **special.get(n, {})})
             sh("git", "push", "-q", "origin", f"b{n}", cwd=seed); pulls[n] = sh("git", "rev-parse", "HEAD", cwd=seed)
-        (home / "pulls.json").write_text(json.dumps(pulls))
+        (home / "shas.json").write_text(json.dumps(pulls))
+        (home / "pulls.json").write_text(json.dumps({n: {"branch": f"b{n}", "sha": sha, "state": "open"} for n, sha in pulls.items() if n % 2 == 0}))
         processes = []
         for n in range(1, 3 if few else count + 1):
             clone = home / f"machine{n}"; sh("git", "clone", "-q", hub, clone, cwd=home); (clone / ".sim").mkdir()
@@ -96,8 +141,13 @@ def main(few):
         started = time.time()
         # Machines that vanish in the middle of a test. Their pull requests stay in the queue, and others go on.
         gone = set() if few else {2, 7}
-        time.sleep(6); [processes[n - 1].kill() for n in gone]
+        time.sleep(6)
+        # As people start it, which the machines here don't.
+        clone = home / "machine1"; shown = subprocess.run([sys.executable, HERE / "merge.py", "--queue"], env={**os.environ, "MERGE_ROOT": str(clone), "MERGE_HERE": "1"}, capture_output=True, text=True)
+        assert not shown.returncode and "Change " in shown.stdout, shown
+        [processes[n - 1].kill() for n in gone]
         output = "".join(p.communicate(timeout=300)[0] for p in processes)
+        gone.add(int((home / "vanished").read_text()))
         if "-v" in sys.argv: print(output)
         results = {int(l.split()[1]): l for l in output.splitlines() if l.startswith("RESULT")}
         for n in sorted(results): print(results[n])
@@ -110,11 +160,15 @@ def main(few):
         merged = {n for n in range(1, count + 1) if f"file{n}" in names}
         # Those of machines that are gone are left when nobody else waits any more.
         assert merged >= {1, 2, 4, 7, 8, 10, 13, 14} - gone and len(merged & {5, 11}) == 1 and len(merged & {6, 12}) == 1, merged
-        if few: assert set(json.loads(sh("git", "show", "merge-queue:queue.json", cwd=hub))["refused"]) == {str(n) for n in range(1, count + 1) if n not in merged}
+        queue, opened = json.loads(sh("git", "show", "merge-queue:queue.json", cwd=hub)), json.loads((home / "pulls.json").read_text())
+        for n in merged - {1}: assert [p["sha"] for p in opened.values() if p["branch"] == f"b{n}"] == [pulls[n]], f"{n} has no pull request, or more than one: {opened}"
+        for n, p in opened.items(): assert int(n) < 100 or int(p["branch"][1:]) in merged, f"{p['branch']} got a pull request but isn't on main"
+        if few: assert len(queue["refused"]) == count - len(merged), queue["refused"]
         else: assert set(results) == set(range(1, count + 1)) - gone and all((n in merged) == ("merged" in l) for n, l in results.items()), "a wrong answer"
         print("Everything as it should be")
 
 if sys.argv[1:2] == ["machine"]: machine(pathlib.Path(sys.argv[2]), int(sys.argv[3]), len(sys.argv) > 4)
 else:
-    last_suspect(); lists()
+    if "--older" in sys.argv: os.environ["OLDER"] = os.path.abspath(sys.argv[sys.argv.index("--older") + 1])
+    last_suspect(); front(); stopped(); lists()
     for few in (False, True): main(few)

@@ -23,7 +23,7 @@ public struct SKError: CustomNSError, Error, Sendable {
 final class Named: @unchecked Sendable {
   private let lock = NSLock(); private var values: [String: Any] = [:]
   func set(_ value: Any?, _ key: String) { lock.withLock { values[key] = value } }
-  func get<T>(_ key: String) -> T? { lock.withLock { values[key] } as? T }
+  func get<T>(_ key: String) -> T? { lock.withLock { values[key] }.flatMap { $0 as? T } }
   /// An enumeration can also come as its number.
   func get<T: RawRepresentable>(_ key: String) -> T? where T.RawValue == UInt {
     let value: Any? = get(key); return value as? T ?? (value as? UInt ?? (value as? Int).map(UInt.init(bitPattern:)) ?? (value as? NSNumber)?.uintValue).flatMap(T.init)
@@ -34,7 +34,11 @@ open class SKProductSubscriptionPeriod: NSObject, @unchecked Sendable {
   open var numberOfUnits: Int { named.get("numberOfUnits") ?? units }
   open var unit: SKProduct.PeriodUnit { named.get("unit") ?? kind }
   public override init() {}
+  #if SIM_OBJC_RUNTIME
+  open override func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  #else
   open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  #endif
   init(_ period: Product.SubscriptionPeriod) { units = period.value; kind = switch period.unit { case .day: .day; case .week: .week; case .month: .month; case .year: .year } }
 }
 open class SKProductDiscount: NSObject, @unchecked Sendable {
@@ -43,7 +47,11 @@ open class SKProductDiscount: NSObject, @unchecked Sendable {
   let offer: Product.SubscriptionOffer?; private let named = Named()
   public override init() { offer = nil }
   init(_ offer: Product.SubscriptionOffer) { self.offer = offer }
+  #if SIM_OBJC_RUNTIME
+  open override func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  #else
   open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  #endif
   open var identifier: String? { named.get("identifier") ?? offer?.id }
   open var type: `Type` { named.get("type") ?? (offer.map { $0.type == .introductory } ?? true ? .introductory : .subscription) }
   open var price: NSDecimalNumber { named.get("price") ?? NSDecimalNumber(decimal: offer?.price ?? 0) }
@@ -61,7 +69,11 @@ open class SKProduct: NSObject, @unchecked Sendable {
   let product: Product?; private let named = Named()
   public override init() { product = nil }
   init(_ product: Product) { self.product = product }
+  #if SIM_OBJC_RUNTIME
+  open override func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  #else
   open func setValue(_ value: Any?, forKey key: String) { named.set(value, key) }
+  #endif
   open var productIdentifier: String { named.get("productIdentifier") ?? product?.id ?? "" }
   open var localizedTitle: String { named.get("localizedTitle") ?? product?.displayName ?? "" }
   open var localizedDescription: String { named.get("localizedDescription") ?? product?.description ?? "" }

@@ -38,6 +38,7 @@ func _dictionary(_ c: AttributeContainer) -> [NSAttributedString.Key: Any] {
     d[.baselineOffset] = c[_U.BaselineOffsetAttribute.self]
     d[.paragraphStyle] = c[_U.ParagraphStyleAttribute.self]
     d[_link] = c[AttributeScopes.FoundationAttributes.LinkAttribute.self]
+    d[.languageIdentifier] = c[AttributeScopes.FoundationAttributes.LanguageIdentifierAttribute.self]
     return d
 }
 func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
@@ -53,8 +54,11 @@ func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
     c[_U.BaselineOffsetAttribute.self] = number(.baselineOffset)
     c[_U.ParagraphStyleAttribute.self] = d[.paragraphStyle] as? NSParagraphStyle
     c[AttributeScopes.FoundationAttributes.LinkAttribute.self] = d[_link] as? URL
+    c[AttributeScopes.FoundationAttributes.LanguageIdentifierAttribute.self] = d[.languageIdentifier] as? String
     return c
 }
+extension AttributeContainer { public init(_ attributes: [NSAttributedString.Key: Any]) { self = _container(attributes) } }
+extension NSAttributedString.Key { public static let languageIdentifier = Self(rawValue: "NSLanguage") }
 // Foundation's AttributedStrings.swift looks these up when an app has UIKit.
 @_cdecl("tapsim_attributes_to_objc") public func _attributesToObjC(_ from: UnsafeRawPointer, _ to: UnsafeMutableRawPointer) {
     to.assumingMemoryBound(to: [NSAttributedString.Key: Any].self).pointee = _dictionary(from.assumingMemoryBound(to: AttributeContainer.self).pointee)
@@ -64,3 +68,9 @@ func _container(_ d: [NSAttributedString.Key: Any]) -> AttributeContainer {
 }
 
 extension NSUnderlineStyle: @retroactive Hashable, @retroactive @unchecked Sendable {}
+// Our compiler doesn't find classes of Foundation as the outer type of a name in UIKit's headers, so uikit-names.py leaves these three alone.
+extension NSAttributedString {
+    public typealias DocumentType = NSAttributedStringDocumentType
+    public typealias DocumentAttributeKey = NSAttributedStringDocumentAttributeKey
+    public typealias DocumentReadingOptionKey = NSAttributedStringDocumentReadingOptionKey
+}

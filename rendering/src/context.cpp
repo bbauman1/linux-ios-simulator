@@ -149,10 +149,41 @@ static sk_sp<SkImage> in_srgb(sk_sp<SkImage> i) {
 }
 SrImage *sr_image_copy_from_display_p3(const SrImage *i) { return i ? wrap_image(in_srgb(i->image->reinterpretColorSpace(display_p3())), i->scale) : nullptr; }
 SrImage *sr_image_copy_with_scale(const SrImage *i, double scale) { return i ? wrap_image(i->image, scale) : nullptr; }
+// Many PNG files say sRGB in an old way: a gamma of 1 / 2.2 (gAMA) and the primaries of sRGB (cHRM). iOS draws those as they
+// are. Skia takes the gamma at its word and makes dark parts darker. Returns where the first chunk after the header begins
+// in such a file, or 0.
+static size_t old_srgb(const uint8_t *p, size_t length) {
+    if (length < 33 || std::memcmp(p, "\x89PNG\r\n\x1a\n", 8)) return 0;
+    const auto number = [&](size_t at) { return (uint32_t)p[at] << 24 | (uint32_t)p[at + 1] << 16 | (uint32_t)p[at + 2] << 8 | p[at + 3]; };
+    bool gamma = false;
+    for (size_t at = 33; at + 12 <= length;) {
+        const size_t size = number(at);
+        const auto is = [&](const char *name) { return !std::memcmp(p + at + 4, name, 4); };
+        if (size > length - at - 12 || is("IDAT")) break;
+        if (is("iCCP") || is("sRGB") || is("cICP")) return 0;
+        if (is("gAMA") && size == 4) {
+            if (std::abs((double)number(at + 8) - 45455) > 100) return 0;
+            gamma = true;
+        }
+        if (is("cHRM") && size == 32) {
+            static const int primaries[8] = {31270, 32900, 64000, 33000, 30000, 60000, 15000, 6000};
+            for (int i = 0; i < 8; i++) if (std::abs((double)number(at + 8 + 4 * i) - primaries[i]) > 100) return 0;
+        }
+        at += size + 12;
+    }
+    return gamma ? 33 : 0;
+}
 std::unique_ptr<SkCodec> open_codec(const void *data, size_t length) {
     if (!data || !length) return nullptr;
     static const SkCodecs::Decoder decoders[] = {SkPngDecoder::Decoder(), SkJpegDecoder::Decoder(), SkWebpDecoder::Decoder()};
-    return SkCodec::MakeFromData(SkData::MakeWithCopy(data, length), decoders);
+    sk_sp<SkData> bytes;
+    if (const size_t at = old_srgb((const uint8_t *)data, length)) {
+        static const uint8_t srgb[13] = {0, 0, 0, 1, 's', 'R', 'G', 'B', 0, 0xAE, 0xCE, 0x1C, 0xE9};
+        bytes = SkData::MakeUninitialized(length + sizeof srgb);
+        auto *to = (uint8_t *)bytes->writable_data();
+        std::memcpy(to, data, at), std::memcpy(to + at, srgb, sizeof srgb), std::memcpy(to + at + sizeof srgb, (const uint8_t *)data + at, length - at);
+    } else bytes = SkData::MakeWithCopy(data, length);
+    return SkCodec::MakeFromData(std::move(bytes), decoders);
 }
 SrImage *sr_image_create_encoded(const void *data, size_t length, double scale) {
     if (HeifFile::is_heif(data, length)) {
@@ -232,15 +263,23 @@ static sk_sp<SkBlender> glass_blender(int m) {
             "  half a = s.a + d.a * (1 - s.a);"
             "  return half4(clamp(s.rgb * color + d.rgb * (1 - scale * s.a) + (luma * dot(d.rgb, half3(0.2126, 0.7152, 0.0722)) - drop) * s.a, 0, a), a);"
             "}"));
-        // Coloured labels: in dark they gain the light behind that has their own colour, in light they lose what the light
-        // behind lacks of the opposite colour. Fitted to the selected tabs of test app 14 on iOS 27.2 (one accent, blue),
-        // within 1 level of 255 on average.
+        // Coloured labels and system colours: in dark they gain some of the light behind, mostly what has their own colour, in
+        // light they lose what the light behind lacks, mostly of the opposite colour. Strong colours change differently from
+        // grays. Fitted to pages `solid` and `accent` of test app 14 on iOS 27.2: solid colours and blue tabs within 3 levels of 255, green
+        // over red within 25.
         auto [tint, wrong] = SkRuntimeEffect::MakeForBlender(SkString(
             "uniform half dark;"
             "half4 main(half4 s, half4 d) {"
             "  half a = s.a + d.a * (1 - s.a);"
             "  half3 c = s.rgb / max(s.a, 0.001);"
-            "  half3 t = dark > 0 ? c + 0.372 * dot(d.rgb, c) : c - (0.116 + 0.133 * c) * dot(1 - d.rgb, 1 - c);"
+            "  half3 below = d.rgb / max(d.a, 0.001);"
+            "  const half3 L = half3(0.2126, 0.7152, 0.0722);"
+            "  half strong = max(c.r, max(c.g, c.b)) - min(c.r, min(c.g, c.b));"
+            "  half3 w = dark > 0 ? c : 1 - c, x = dark > 0 ? below : 1 - below;"
+            "  half own = dot(w, x) / max(w.r + w.g + w.b, 0.001), all = dot(L, x);"
+            "  half3 t = dark > 0 ? c + (0.483 + 0.113 * strong + 0.059 * c.r) * mix(own, all, 0.285 * c.r)"
+            "                     : c - (0.442 - 0.234 * strong + 0.128 * c) * own;"
+            "  t = mix(c, t, d.a);"  // over nothing, as in a layer that fades, it stays as it is
             "  return half4(clamp(clamp(t, 0, 1) * s.a + d.rgb * (1 - s.a), 0, a), a);"
             "}"));
         std::array<sk_sp<SkBlender>, 6> out;
@@ -1297,12 +1336,12 @@ struct SrContext : SrObject {
         canvas->restore();
     }
     // Drawing that reads the pixels under it waits until the group is drawn.
-    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0) {
-        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key); return true; }
+    bool draw_live(std::function<void(SkCanvas *)> draw, const SkRect &area = kAnywhere, uint64_t key = 0, const void *cache = nullptr) {
+        if (on_frame()) { draw_reading(canvas, area, std::move(draw), key, cache); return true; }
         if (groups.empty() && !recorder) return false;
         auto d = sk_make_sp<LiveDrawable>();
         d->draw = std::move(draw);
-        d->whole = area, d->key = key;
+        d->whole = area, d->key = key, d->cache = cache;
         d->area = canvas->getLocalClipBounds().makeOutset(LiveDrawable::kMore, LiveDrawable::kMore);
         if (!d->area.intersect(area)) return true;
         canvas->drawDrawable(d.get());
@@ -1614,7 +1653,7 @@ void sr_context_fill_glass(SrContext *c, const SrGlassShape *shapes, int32_t cou
         uint64_t key = live_key({(double)look.kind, (double)look.dark, look.tint.r, look.tint.g, look.tint.b, look.tint.a, look.spacing, alpha, (double)look.light});
         for (auto &g : given) key = live_key({g.rect.origin.x - area.left(), g.rect.origin.y - area.top(), g.rect.size.width, g.rect.size.height, g.corner_radius, g.bottom_radius,
                                               (double)g.arrow_side, g.arrow_at, g.arrow_height, (double)g.corner_curve}, key);
-        if (!c->draw_live(either, area.makeOutset(kGlassReach, kGlassReach), key)) either(c->canvas);
+        if (!c->draw_live(either, area.makeOutset(kGlassReach, kGlassReach), key, cache.get())) either(c->canvas);
         return;
     }
     std::vector<GlassShape> list;

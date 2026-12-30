@@ -57,6 +57,10 @@ import Testing
         int counter_error(int number) { return close(number) ? *__error() : 0; }
         int counter_clock(void) { long time[2] = {0, 0}; return clock_gettime(6, time) == 0 && time[0] + time[1] > 0; }
         int counter_unknown(void) { return socket(2, 1, 0); }
+        extern int second_library(void), nobody_has_this(void);
+        int counter_other(void) { return second_library(); }
+        int counter_nobody(void) { return nobody_has_this(); }
+        int counter_again(void) { close(-1); *__error() = 0; close(-1); return *__error(); }
         static int visit(void *context, void *data) { long *d = data; d[1] += _Unwind_GetRegionStart(context) == (unsigned long)d[0]; return 0; }
         // Keeps values in registers over the calls, so the way back needs the unwind table.
         __attribute__((noinline)) long counter_deep(long a, long b, long c, long *found) {
@@ -87,11 +91,12 @@ import Testing
         """, ["-fno-omit-frame-pointer"])])
         try write("""
         int counter_next(void); int counter_shared(void); int counter_error(int); int counter_clock(void); int counter_data(int);
+        int counter_other(void); int counter_nobody(void); int counter_again(void);
         int counter_unknown(void); long counter_frames(void); long counter_tall_frames(void);
         """, "Package/Counter.xcframework/ios-arm64_x86_64-simulator/Headers/counter/counter.h")
         try write("module Counter { header \"counter.h\" export * }", "Package/Counter.xcframework/ios-arm64_x86_64-simulator/Headers/counter/module.modulemap")
 
-        try makeLibrary("Framed", library: "Framed.framework", archive: "Framed.framework/Framed", files: [("int framed(void) { return 6; }", [])])
+        try makeLibrary("Framed", library: "Framed.framework", archive: "Framed.framework/Framed", files: [("int framed(void) { return 6; } int second_library(void) { return 8; }", [])])
         let framework = "Package/Framed.xcframework/ios-arm64_x86_64-simulator/Framed.framework"
         try write("int framed(void);", framework + "/Headers/Framed.h")
         try write("framework module Framed { umbrella header \"Framed.h\" export * }", framework + "/Modules/module.modulemap")
@@ -112,17 +117,17 @@ import Testing
         import Framed
         public func all() -> [Int] {
             [Int(counter_next()), Int(counter_next()), Int(counter_shared()), Int(counter_error(-1)), Int(counter_clock()), Int(framed()),
-             Int(counter_frames()), Int(counter_tall_frames())] + (0..<5).map { Int(counter_data($0)) }
+             Int(counter_frames()), Int(counter_tall_frames()), Int(counter_other()), Int(counter_again())] + (0..<5).map { Int(counter_data($0)) }
         }
         public func next() -> Int { Int(counter_next()) }
-        public func stop() { _ = counter_unknown() }
+        public func stop(_ way: String) { _ = way == "nobody" ? counter_nobody() : counter_unknown() }
         """, "Package/Sources/Wrapper/Wrapper.swift")
         try write("""
         import Wrapper
         import Foundation
         print(all())
         let thread = Thread { print(next()); exit(0) }
-        if CommandLine.arguments.count > 1 { stop() }
+        if CommandLine.arguments.count > 1 { stop(CommandLine.arguments[1]) }
         thread.start()
         sleep(20)
         """, "Package/Sources/Tool/main.swift")
@@ -134,9 +139,10 @@ import Testing
         let program = try #require(plan.tasks.first { $0.description == "Link Tool" }).outputs[0]
         // A new thread starts with the first value again. Error 9 is the same on both systems.
         let ran = try runProcess([program])
-        #expect(ran.output == "[42, 44, 1, 9, 1, 6, 7, 5, 100, 5, 1, 9, 11]\n42\n", "\(ran.output) \(ran.status) \(ran.errors)")
+        #expect(ran.output == "[42, 44, 1, 9, 1, 6, 7, 5, 8, 9, 100, 5, 1, 9, 11]\n42\n", "\(ran.output) \(ran.status) \(ran.errors)")
         let stopped = try runProcess([program, "stop"])
         #expect(stopped.status != 0 && stopped.errors.contains("libCounter.a called socket"))
+        #expect(try runProcess([program, "nobody"]).errors.contains("libCounter.a called nobody_has_this"))
     }
     #endif
 

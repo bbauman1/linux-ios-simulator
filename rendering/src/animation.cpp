@@ -128,7 +128,7 @@ bool is_transform(int p) { return p == SR_TRANSFORM || p == SR_SUBLAYER_TRANSFOR
 bool is_discrete(int p) {
     switch (p) {
         case SR_HIDDEN: case SR_MASKS_TO_BOUNDS: case SR_DOUBLE_SIDED: case SR_CORNER_MASK: case SR_CORNER_CURVE:
-        case SR_CONTENTS_GRAVITY: case SR_CONTENTS_FILTER: case SR_BLEND_MODE: case SR_GRADIENT_TYPE:
+        case SR_CONTENTS_GRAVITY: case SR_CONTENTS_FILTER: case SR_BLEND_MODE: case SR_BACKGROUND_BLEND_MODE: case SR_GRADIENT_TYPE:
         case SR_FILL_EVEN_ODD: case SR_LINE_CAP: case SR_LINE_JOIN: return true;
     }
     return false;
@@ -318,6 +318,7 @@ void sr_layer_add_animation(SrLayer *l, SrAnimation *a, const char *key, double 
     l->animations.push_back(keep);
     changed(l, SrLayer::ANIMATIONS);
 }
+void sr_animation_delay(SrAnimation *a, double seconds) { if (a) a->begin += seconds; }
 void sr_layer_remove_animation(SrLayer *l, const char *key) {
     if (!l || !key) return;
     for (size_t i = 0; i < l->animations.size(); i++) {

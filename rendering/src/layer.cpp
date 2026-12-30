@@ -506,7 +506,7 @@ struct Renderer {
             auto near = [](double v) { return std::round(v * 32); };
             for (auto &g : groups[i].shapes)
                 key = live_key({near(g.rect.left() - area.left()), near(g.rect.top() - area.top()), near(g.rect.width()), near(g.rect.height()), g.radius, g.low, (double)g.turned, (double)g.eased}, key);
-            if (frame) draw_reading(canvas, area, draw, key); else draw(canvas);
+            if (frame) draw_reading(canvas, area, draw, key, kept.get()); else draw(canvas);
             canvas->restore();
         }
     }
@@ -579,7 +579,15 @@ struct Renderer {
             c.a *= alpha;
             paint.setColor4f(sk(c));
             paint.setBlendMode(one_drawing);
+            const int own = (int)p.num(SR_BACKGROUND_BLEND_MODE);
+            if (own != SR_BLEND_NORMAL) {
+                // A blend of our own can take a layer as large as the clip.
+                canvas->save();
+                canvas->clipRect(p.bounds().makeOutset(1, 1));
+                set_blend(paint, own);
+            }
             fill_shape(p, paint);
+            if (own != SR_BLEND_NORMAL) canvas->restore();
         }
         bool clips = p.num(SR_MASKS_TO_BOUNDS) != 0;
         if (clips) { canvas->save(); clip_to_shape(p); }

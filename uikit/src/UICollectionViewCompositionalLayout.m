@@ -132,7 +132,7 @@ static CGPoint AnchorPoint(NSCollectionLayoutAnchor *k, CGRect r) {
 const NSDirectionalEdgeInsets UIListSeparatorAutomaticInsets = {CGFLOAT_MAX, CGFLOAT_MAX, CGFLOAT_MAX, CGFLOAT_MAX};
 @implementation UIListSeparatorConfiguration { UICollectionLayoutListAppearance _look; }
 - (instancetype)initWithListAppearance:(UICollectionLayoutListAppearance)a { if ((self = [super init])) { _look = a; _topSeparatorInsets = _bottomSeparatorInsets = UIListSeparatorAutomaticInsets; } return self; }
-- (UIColor *)color { return _color ?: UIColor.separatorColor; }
+- (UIColor *)color { return _color ?: SIMListLine(); }
 - (UIColor *)multipleSelectionColor { return _multipleSelectionColor ?: self.color; }
 - (id)copyWithZone:(NSZone *)z {
   UIListSeparatorConfiguration *c = [[UIListSeparatorConfiguration alloc] initWithListAppearance:_look];
@@ -191,6 +191,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
     CGFloat side = c.appearance == UICollectionLayoutListAppearanceInsetGrouped ? (Now() ? SIMSideMargin(e.container.contentSize.width) : 20) : 0;
     s.contentInsets = NSDirectionalEdgeInsetsMake(c.headerMode == UICollectionLayoutListHeaderModeSupplementary ? 0 : 17.5, side, c.footerMode == UICollectionLayoutListFooterModeSupplementary ? 0 : 17.5, side);
   }
+  if (c.appearance == UICollectionLayoutListAppearanceSidebar && SIMIsPad()) s.contentInsets = NSDirectionalEdgeInsetsMake(0, 16, 10, 16);
   return s;
 }
 - (id)copyWithZone:(NSZone *)z {
@@ -261,7 +262,7 @@ static BOOL Now(void) { return SIMSystemVersion() >= 26; }
 - (void)setConfiguration:(UICollectionViewCompositionalLayoutConfiguration *)c { _configuration = [c copy]; [self invalidateLayout]; }
 - (UIColor *)simBackground {
   if (!_wholeList) return nil;
-  return _wholeList.backgroundColor ?: [_wholeList grouped] ? UIColor.systemGroupedBackgroundColor : UIColor.systemBackgroundColor;
+  return _wholeList.backgroundColor ?: [_wholeList grouped] || _wholeList.appearance == UICollectionLayoutListAppearanceSidebar ? UIColor.systemGroupedBackgroundColor : UIColor.systemBackgroundColor;
 }
 - (UISwipeActionsConfiguration *)simSwipeActionsAt:(NSIndexPath *)p leading:(BOOL)leading {
   if (p.section >= (NSInteger)_sections.count) return nil;

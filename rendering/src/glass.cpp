@@ -28,6 +28,8 @@
 
 namespace {
 constexpr float kWideSigma = 15, kWideCell = 4;  // points
+// Large dark glass also takes some of its tone from far around: this much of a very wide blur. Its other blur is a little narrower.
+constexpr float kFarWeight = 0.2f, kFarSigma = 50, kFarNear = 12;
 
 // Colour response of regular glass, for shapes 44, 62 and 160 or more points across.
 // out = 1, a, b, aa, bb, ab, S, W, SS, WW, SW; a and b are the luminance of S and W.
@@ -37,7 +39,11 @@ constexpr float kResponse[2][3][11] = {
      {0.5344f, -0.1465f, -0.0193f, -0.1712f, -0.3413f, 0.4203f, 0.1209f, 0.6513f, 0.2231f, 0.1352f, -0.4148f}},
     {{0.1299f, -0.2971f, -0.0163f, 0.0864f, -0.3156f, 0.0300f, 0.6095f, 0.7015f, -0.4521f, -0.1819f, 0.4321f},
      {0.1298f, -0.2202f, -0.0791f, 0.0576f, -0.2568f, -0.0153f, 0.5779f, 0.7221f, -0.4234f, -0.1815f, 0.4150f},
-     {0.1481f, -0.1022f, -0.1310f, 0.1505f, -0.1403f, -0.3151f, 0.2922f, 0.8463f, -0.1711f, -0.1765f, 0.0787f}}};
+     {}}};  // see kDeep
+// Large dark glass: a curve of the luminance of W, and the colour of W on top, weaker where W is bright. Fitted to uniform grays,
+// the pages of glass-probe and the stripes of test-apps/14-glass-swiftui (-page glass-menus).
+// out = 1, b, bb, bbb, W - b, b (W - b), bb (W - b), a, ab, aa, S, b S
+constexpr float kDeep[12] = {0.1299f, 0.7324f, -0.1744f, -0.1939f, 1.2587f, -0.5670f, -0.1765f, 0.0518f, -0.1224f, -0.0194f, 0.0585f, 0.0041f};
 // The fit holds while S is this close to W, as it is on either side of an edge. Text differs more, and Apple's glass shows it
 // hardly stronger than that; past it the fit would turn back and make black letters white.
 constexpr float kFarthest = 0.5f;
@@ -607,11 +613,42 @@ struct Wide {
 SR_CLONES void add_row(uint16_t *sum, const uint8_t *row, int n) { for (int i = 0; i < n; i++) sum[i] = (uint16_t)(sum[i] + row[i]); }
 SR_CLONES void mix_rows(const float *__restrict a, const float *__restrict b, float t, float *__restrict out, int n) { for (int i = 0; i < n; i++) out[i] = a[i] * (1 - t) + b[i] * t; }
 SR_CLONES void add_scaled(float *d, const float *s, float k, int n) { for (int i = 0; i < n; i++) d[i] += k * s[i]; }
-void widen(const View &in, float scale, Wide &o) {
+// Adds `weight` of a blur of `sigma` cells, worked out on cells four times as large.
+void add_far(Wide &o, const std::vector<float> &cells, float sigma, float weight) {
+    const int w = (o.w + 3) / 4, h = (o.h + 3) / 4, r = (int)std::ceil(sigma / 4 * 2.6f);
+    std::vector<float> a((size_t)(w * h * 3)), b(a.size()), k((size_t)r + 1);
+    for (int y = 0; y < h; y++) for (int c = 0; c < 3; c++) for (int x = 0; x < w; x++) {
+        float sum = 0;
+        int n = 0;
+        for (int v = 4 * y; v < std::min(o.h, 4 * y + 4); v++) for (int u = 4 * x; u < std::min(o.w, 4 * x + 4); u++, n++) sum += cells[(size_t)((v * 3 + c) * o.w + u)];
+        a[(size_t)((y * 3 + c) * w + x)] = sum / (float)n;
+    }
+    float total = 0;
+    for (int i = 0; i <= r; i++) total += (k[(size_t)i] = std::exp(-(float)(i * i) * 8 / (sigma * sigma))) * (i ? 2.f : 1.f);
+    for (float &x : k) x /= total;
+    for (int y = 0; y < h; y++) for (int i = -r; i <= r; i++) add_scaled(&b[(size_t)(y * 3 * w)], &a[(size_t)(std::clamp(y + i, 0, h - 1) * 3 * w)], k[(size_t)std::abs(i)], w * 3);
+    std::fill(a.begin(), a.end(), 0.f);
+    for (int y = 0; y < h * 3; y++) for (int x = 0; x < w; x++) for (int i = -r; i <= r; i++) a[(size_t)(y * w + x)] += b[(size_t)(y * w + std::clamp(x + i, 0, w - 1))] * k[(size_t)std::abs(i)];
+    for (int y = 0; y < o.h; y++) {
+        const float v = std::clamp(((float)y + 0.5f) / 4 - 0.5f, 0.f, (float)(h - 1));
+        const int j = std::min((int)v, std::max(0, h - 2)), below = h > 1;
+        for (int c = 0; c < 3; c++) {
+            const float *p = &a[(size_t)((j * 3 + c) * w)], *q = &a[(size_t)(((j + below) * 3 + c) * w)];
+            float *to = &o.v[(size_t)((y * 3 + c) * o.w)];
+            for (int x = 0; x < o.w; x++) {
+                const float u = std::clamp(((float)x + 0.5f) / 4 - 0.5f, 0.f, (float)(w - 1));
+                const int i = std::min((int)u, std::max(0, w - 2)), next = w > 1;
+                to[x] += weight * (mix(mix(p[i], p[i + next], u - (float)i), mix(q[i], q[i + next], u - (float)i), v - (float)j) - to[x]);
+            }
+        }
+    }
+}
+// `far`: how much of kFarWeight counts.
+void widen(const View &in, float scale, float far, Wide &o) {
     o.cell = std::max(1, (int)std::lround(kWideCell * scale));
     o.w = (in.w + o.cell - 1) / o.cell;
     o.h = (in.h + o.cell - 1) / o.cell;
-    const float sigma = kWideSigma * scale / (float)o.cell;
+    const float sigma = mix(kWideSigma, kFarNear, far) * scale / (float)o.cell;
     const int r = (int)std::ceil(sigma * 2.6f), pw = o.w + 2 * r;
     const size_t line = (size_t)o.w * 3;
     o.v.assign(line * (size_t)o.h, 0);
@@ -633,7 +670,8 @@ void widen(const View &in, float scale, Wide &o) {
         }
         }
     });
-    std::vector<float> k((size_t)r + 1), pad((size_t)pw);
+    std::vector<float> k((size_t)r + 1), pad((size_t)pw), cells;
+    if (far > 0) cells = o.v;
     float total = 0;
     for (int i = 0; i <= r; i++) total += (k[(size_t)i] = std::exp(-(float)(i * i) / (2 * sigma * sigma))) * (i ? 2.f : 1.f);
     for (float &x : k) x /= total;
@@ -647,6 +685,7 @@ void widen(const View &in, float scale, Wide &o) {
         for (int x = 0; x < pw; x++) pad[(size_t)x] = from[std::clamp(x - r, 0, o.w - 1)];
         for (int i = 0; i <= 2 * r; i++) add_scaled(&o.v[(size_t)y * (size_t)o.w], &pad[(size_t)i], k[(size_t)std::abs(i - r)], o.w);
     }
+    if (far > 0) add_far(o, cells, kFarSigma * scale / (float)o.cell, kFarWeight * far);
 }
 
 // ---------------------------------------------------------------- shading
@@ -722,6 +761,7 @@ SR_CLONES void frost(const float *w, int stride, uint32_t *out) {
 // the glass below is limited to what a screen can show.
 struct Shade {
     float k[11];
+    float deep;      // how much of kDeep there is in it
     float plain[5];  // see kPlain
     float glare;     // how much more rim light there is over a bright backdrop, on clear glass
     float edge[3];   // the rim light of other glass: strength, how much of it bright glass loses, and how vivid it is
@@ -740,9 +780,19 @@ SR_CLONES void response(const Shade &f, const float *w, float *out, int n, int s
             out[(3 + c) * stride + i] = ks + ksw * v;
         }
     }
+    if (f.deep > 0) {
+        const float t = f.deep, rest = 1 - t, *k = kDeep;
+        for (int c = 0; c < 3; c++) for (int i = 0; i < n; i++) {
+            const float b = out[6 * stride + i], v = w[c * stride + i] - b;
+            const float own = k[0] + b * (k[1] + b * (k[2] + b * k[3])) + v * (k[4] + b * (k[5] + b * k[6]));
+            out[c * stride + i] = rest * out[c * stride + i] + t * own;
+            out[(3 + c) * stride + i] = rest * out[(3 + c) * stride + i] + t * (k[10] + b * k[11]);
+        }
+    }
+    const float lift = mix(ka, kDeep[7], f.deep), lift_b = mix(kab, kDeep[8], f.deep);
     for (int i = 0; i < n; i++) {
         const float b = out[6 * stride + i];
-        out[6 * stride + i] = ka + kab * b;
+        out[6 * stride + i] = lift + lift_b * b;
         out[7 * stride + i] = 0.65f * b;
     }
 }
@@ -980,6 +1030,10 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
         f.alpha = d.alpha;
         return f;
     }
+    float size = 0;
+    for (auto &s : d.shapes) size = std::max(size, std::min(s.rect.width(), s.rect.height()) / style.scale);
+    // Dark glass takes the tone of large glass much earlier than light glass: 80 points are half way in the "merge" page.
+    const float big = style.dark && style.tint.fA == 0 ? unit((size - 62) / 46) : largeness(size);
     const bool keyboard = style.kind == SR_GLASS_KEYBOARD, clear = style.kind == SR_GLASS_CLEAR || keyboard;
     if (clear) {  // a sigma of about 1.1 points, or 1.8
         halve(back, d.half);
@@ -992,7 +1046,7 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
     } else {
         // The lens only reads inwards.
         if (style.kind != SR_GLASS_FROSTED) soften(back, d.map.box.makeOffset(-d.source.fLeft, -d.source.fTop).makeOutset(2, 2), d.soft);
-        widen(back, style.scale, d.wide);
+        widen(back, style.scale, style.dark ? big : 0, d.wide);
         // Where the knots fall between the cells.
         const int w = d.map.box.width(), n = w / kKnot + 1, next = d.wide.w > 1;
         d.knots = n;
@@ -1024,14 +1078,12 @@ static Shade prepare_frame(GlassCache::Data &d, const View &back) {
         f.tint_base[i] = clear ? tint[i] * 0.808f : style.dark ? tint[i] : tint[i] * 0.772f + 0.065f * (tint[i] - gray);
         f.tint_gain[i] = clear ? tint[i] * 0.192f : style.dark ? 0.118f - 0.142f * tint[i] : tint[i] * 0.198f;
     }
-    float size = 0;
-    for (auto &s : d.shapes) size = std::max(size, std::min(s.rect.width(), s.rect.height()) / style.scale);
-    // Dark glass takes the tone of large glass much earlier than light glass: 80 points are half way in the "merge" page.
-    const float big = style.dark && tint[3] == 0 ? unit((size - 62) / 36) : largeness(size);
     auto &table = kResponse[style.dark ? 1 : 0];
+    f.deep = style.dark ? big : 0;
     for (int i = 0; i < 11; i++)
-        f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : mix(table[1][i], table[2][i], big);
-    if (f.frosted && f.dark) f.k[0] -= 0.024f * big;  // dark alerts and menus are a little darker
+        f.k[i] = size <= 62 ? mix(table[0][i], table[1][i], unit((size - 44) / 18)) : style.dark ? table[1][i] : mix(table[1][i], table[2][i], big);
+    f.k[3] = mix(f.k[3], kDeep[9], f.deep);
+    f.k[8] *= 1 - f.deep;
     return f;
 }
 
@@ -1231,7 +1283,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
         SkIRect area = m.box;
         if (!area.intersect(clip)) return true;
         SkBitmap aside;
-        const bool direct = canvas->isClipRect();
+        const bool direct = canvas->isClipRect() || clip_leaves(canvas, area);
         if (!direct) {
             aside.allocPixels(SkImageInfo::Make(area.width(), area.height(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, info.refColorSpace()));
             canvas->readPixels(aside.pixmap(), area.fLeft, area.fTop);
@@ -1252,10 +1304,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
         });
         if (!direct) {
             aside.setImmutable();
-            canvas->save();
-            canvas->resetMatrix();
-            canvas->drawImage(aside.asImage(), (float)area.fLeft, (float)area.fTop);
-            canvas->restore();
+            draw_clipped(canvas, aside.asImage().get(), area.topLeft());
         }
         return true;
     }
@@ -1292,14 +1341,14 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
     }
 
     // Write straight to the pixels when the clip is a rectangle; otherwise let Skia clip a picture of the result.
-    const bool direct = canvas->isClipRect();
     SkBitmap aside;
     SkIRect area = m.box;
     if (!m.shade.empty()) area.join(m.shadow_box);
     if (!area.intersect(clip)) return true;
+    const bool direct = canvas->isClipRect() || clip_leaves(canvas, area);
     if (!direct) {
         aside.allocPixels(SkImageInfo::Make(area.width(), area.height(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, info.refColorSpace()));
-        aside.eraseColor(0);
+        in_bands(area.height(), area.width(), [&](int first, int last) { std::memset(aside.getAddr32(0, first), 0, (size_t)(last - first) * aside.rowBytes()); });
         pixels = (uint8_t *)aside.getPixels();
         stride = aside.rowBytes();
         origin = {area.fLeft, area.fTop};
@@ -1360,10 +1409,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
     if (lit) cache.luminance = (float)(light / (double)lit);
     if (!direct) {
         aside.setImmutable();
-        canvas->save();
-        canvas->resetMatrix();
-        canvas->drawImage(aside.asImage(), (float)area.fLeft, (float)area.fTop);
-        canvas->restore();
+        draw_clipped(canvas, aside.asImage().get(), area.topLeft());
     }
     return true;
 }

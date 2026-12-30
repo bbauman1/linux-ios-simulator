@@ -23,6 +23,8 @@ public struct BuiltProduct: Codable, Sendable {
     public var moduleName: String
     /// The app whose code these unit tests use, or that these UI tests start.
     public var hostApp: String?
+    /// An extension with widgets, which can be run by itself.
+    public var isForWidgets: Bool?
 }
 
 public struct BuildPlan: Codable, Sendable {
@@ -39,12 +41,20 @@ public struct BuildPlan: Codable, Sendable {
     }
 
     public func ninjaFile() -> String {
+        /// Byte by byte, because this text is several megabytes for a large app.
+        func escaped(_ text: String, _ replacements: KeyValuePairs<Unicode.Scalar, String>) -> String {
+            let table = replacements.map { (byte: UInt8(ascii: $0.key), text: $0.value) }
+            guard text.utf8.contains(where: { byte in table.contains { $0.byte == byte } }) else { return text }
+            var result: [UInt8] = []
+            result.reserveCapacity(text.utf8.count * 9 / 8)
+            for byte in text.utf8 { if let known = table.first(where: { $0.byte == byte }) { result += known.text.utf8 } else { result.append(byte) } }
+            return String(decoding: result, as: UTF8.self)
+        }
         func path(_ text: String) -> String {
-            text.replacingOccurrences(of: "$", with: "$$").replacingOccurrences(of: " ", with: "$ ")
-                .replacingOccurrences(of: ":", with: "$:").replacingOccurrences(of: "|", with: "${bar}")
+            escaped(text, ["$": "$$", " ": "$ ", ":": "$:", "|": "${bar}"])
         }
         func value(_ text: String) -> String {
-            text.replacingOccurrences(of: "$", with: "$$").replacingOccurrences(of: "\n", with: " ")
+            escaped(text, ["$": "$$", "\n": " "])
         }
         var text = """
         # Written by simbuild. Run it again after changing the project.
