@@ -11,7 +11,7 @@ public struct _MapMark {
     /// The shape in map points, so that the map can fit it, and how to draw it on the view.
     case shape(MKMapRect, closed: Bool, (Projection) -> Path)
     /// Where the device is, once that is known.
-    case user(UnitPoint, AnyView)
+    case user(UnitPoint, (UserLocation) -> AnyView)
   }
   var id: AnyHashable, kind: Kind
   var tag: AnyHashable? = nil
@@ -225,13 +225,21 @@ struct UserDot: View {
   }
 }
 /// Shows where the simulated device is, once the app may know.
+/// Where the device is, for the content of a UserAnnotation.
+public struct UserLocation {
+  public let heading: CLHeading?, location: CLLocation?
+}
 public struct UserAnnotation: MapContent {
   public typealias MapBody = Never
   public var body: Never { return fatalError() }
   public let _marks: [_MapMark]
   public init() { self.init { UserDot() } }
   public init<Content: View>(anchor: UnitPoint = .center, @ViewBuilder content: () -> Content) {
-    _marks = [.init(id: 0, kind: .user(anchor, AnyView(content())))]
+    let view = AnyView(content())
+    _marks = [.init(id: 0, kind: .user(anchor) { _ in view })]
+  }
+  public init<Content: View>(anchor: UnitPoint = .center, @ViewBuilder content: @escaping (UserLocation) -> Content) {
+    _marks = [.init(id: 0, kind: .user(anchor) { AnyView(content($0)) })]
   }
 }
 

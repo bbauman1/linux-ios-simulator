@@ -142,7 +142,7 @@ final class Results {
 open class NSFetchedResultsController<ResultType>: NSObject, @unchecked Sendable {
   let results: Results; private let owner: NSFetchRequest<ResultType>?, cache: String?
   public init(fetchRequest: NSFetchRequest<ResultType>, managedObjectContext context: NSManagedObjectContext, sectionNameKeyPath: String?, cacheName name: String?) {
-    if fetchRequest.sortDescriptors?.isEmpty ?? true { fatalError("An instance of NSFetchedResultsController requires a fetch request with sort descriptors") }
+    if fetchRequest.sortDescriptors == nil { fatalError("An instance of NSFetchedResultsController requires a fetch request with sort descriptors") }
     results = Results(fetchRequest, context, sectionNameKeyPath); owner = fetchRequest; cache = name; super.init()
   }
   init(_ results: Results) { self.results = results; owner = nil; cache = nil; super.init() }

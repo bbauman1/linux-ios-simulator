@@ -436,12 +436,11 @@ final class PackageLoader {
         target.systemFrameworks = frameworks
         target.package = PackageTargetInfo(identity: identity, name: packageName, directory: root,
                                            defaultLocalization: package["defaultLocalization"] as? String)
-        if standIn != nil {
-            graph.diagnostics.warn("package target '\(name)' is only available as a binary: it gets a stand-in that has its names but does nothing", path: directory)
+        if let standIn {
+            graph.diagnostics.warn("package target '\(name)' is only available compiled, so it gets a stand-in with its names that does nothing: \(standIn.reason)", path: directory)
             addFiles([:], root: root, toolsVersion: toolsVersion, to: target)
         } else if kind == .binary {
-            if let path = json["path"] as? String { target.prebuiltLibraries = [absolute(path, relativeTo: directory)] }
-            graph.diagnostics.warn("package target '\(name)' is only available as a binary and needs a stand-in", path: directory)
+            target.prebuiltLibraries = compiledLibrary(name, json, directory: directory).map { [$0] } ?? []
         } else if kind != .systemLibrary {
             addFiles(json, root: root, toolsVersion: toolsVersion, to: target)
         }
@@ -455,22 +454,25 @@ final class PackageLoader {
         }
     }
 
-    /// Sources for a library that only exists as an xcframework. See `StandIn`.
-    private func standIn(for name: String, _ json: [String: Any], identity: String, directory: String) -> (library: StandIn, folder: String)? {
-        let packages = options.locations.packages
-        var places = [packages.appending(path: ".build"), packages.appending(path: "root-build")].map { $0.appending(path: "artifacts/\(identity)/\(name)") }
-        if let path = json["path"] as? String { places.insert(absolute(path, relativeTo: directory), at: 0) }
-        for place in places where Files.isDirectory(place) {
-            let found = place.hasSuffix(".xcframework") ? place
-                : ((try? FileManager.default.contentsOfDirectory(atPath: place)) ?? []).sorted().first { $0.hasSuffix(".xcframework") }.map { place.appending(path: $0) }
-            guard let found, let library = StandIn(xcframework: found) else { continue }
-            // Its classes are Objective-C's when it has headers of its own.
-            guard library.headers == nil || options.toolchain.objcInterop || !options.toolchain.objcToolchain.isEmpty else { return nil }
-            let folder = packages.appending(path: "stand-ins/\(identity)/\(name)")
-            do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }
-            return (library, folder)
-        }
-        return nil
+    /// Where a binary target's xcframework is.
+    private func compiledLibrary(_ name: String, _ json: [String: Any], directory: String) -> String? {
+        if let path = json["path"] as? String { return absolute(path, relativeTo: directory) }
+        // SwiftPM puts what it downloads beside the folder with the packages.
+        let folder = directory.deletingLastPathComponent.deletingLastPathComponent.appending(path: "artifacts/\(directory.lastPathComponent)/\(name)")
+        return ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first { $0.pathExtension == "xcframework" }.map { folder.appending(path: $0) }
+    }
+
+    /// Sources for a compiled library that can't be converted, with the reason. See `StandIn`.
+    private func standIn(for name: String, _ json: [String: Any], identity: String, directory: String) -> (library: StandIn, folder: String, reason: String)? {
+        guard let path = compiledLibrary(name, json, directory: directory), path.pathExtension == "xcframework" else { return nil }
+        let reason: String
+        do { try BinaryLibrary.find(in: path).check(); return nil } catch { reason = "\(error)" }
+        // Its classes are Objective-C's when it has headers of its own.
+        guard let library = StandIn(xcframework: path),
+              library.headers == nil || options.toolchain.objcInterop || !options.toolchain.objcToolchain.isEmpty else { return nil }
+        let folder = options.locations.packages.appending(path: "stand-ins/\(identity)/\(name)")
+        do { try library.write(to: folder) } catch { graph.diagnostics.warn("no stand-in for '\(name)': \(error)"); return nil }
+        return (library, folder, reason)
     }
 
     private func settingQuote(_ word: String) -> String {

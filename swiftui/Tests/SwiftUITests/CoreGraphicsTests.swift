@@ -29,6 +29,13 @@ import Testing
         #expect(image.map { Array($0.rgba.prefix(4)) } == [255, 0, 0, 255])
         #expect(image.map { Array($0.rgba.suffix(4)) } == [0, 0, 0, 0])
     }
+    @Test func imagesShareTheEnginesPixels() {
+        let context = CGContext(data: nil, width: 2, height: 2, bitsPerComponent: 8, bytesPerRow: 8, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+        context.setFillColor(CGColor(srgbRed: 1, green: 0, blue: 0, alpha: 1)); context.fill(CGRect(x: 0, y: 1, width: 1, height: 1))
+        let host = ViewHost(size: CGSize(width: 9, height: 9), rootView: Image(decorative: context.makeImage()!, scale: 1)), image = pixels(host.render())
+        #expect(image?.engineImage != nil)
+        #expect(image.map { Array($0.rgba) } == [255, 0, 0, 255] + [UInt8](repeating: 0, count: 12))
+    }
     @Test func imagesTakeTheirSizeFromPixels() {
         let context = CGContext(data: nil, width: 30, height: 60, bitsPerComponent: 8, bytesPerRow: 120, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
         let image = context.makeImage()!
