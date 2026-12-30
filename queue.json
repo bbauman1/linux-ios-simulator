@@ -55,6 +55,13 @@
    "sha": "e0578bc46e9756e761679e6c3d9be6889a003d24",
    "title": "Fit the newest icons to measured sizes",
    "since": 1798621982.723463
+  },
+  {
+   "pr": 338,
+   "branch": "swiftui/merge",
+   "sha": "9bb9d09312e3ecfc81b12fc03db7f4a6852ca994",
+   "title": "Keep touches inside navigation stacks, and shape backgrounds like their container",
+   "since": 1798622060.3421898
   }
  ],
  "refused": {},
