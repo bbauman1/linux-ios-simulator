@@ -28,11 +28,11 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 - (CGRect)finalFrameForViewController:(UIViewController *)controller;
 @end
 @protocol UIViewControllerAnimatedTransitioning <NSObject>
-- (NSTimeInterval)transitionDuration:(nullable id<UIViewControllerContextTransitioning>)context;
-- (void)animateTransition:(id<UIViewControllerContextTransitioning>)context;
+- (NSTimeInterval)transitionDuration:(nullable id<UIViewControllerContextTransitioning>)context NS_SWIFT_NAME(transitionDuration(using:));
+- (void)animateTransition:(id<UIViewControllerContextTransitioning>)context NS_SWIFT_NAME(animateTransition(using:));
 @optional
 - (void)animationEnded:(BOOL)completed;
-- (id<UIViewImplicitlyAnimating>)interruptibleAnimatorForTransition:(id<UIViewControllerContextTransitioning>)context;
+- (id<UIViewImplicitlyAnimating>)interruptibleAnimatorForTransition:(id<UIViewControllerContextTransitioning>)context NS_SWIFT_NAME(interruptibleAnimator(using:));
 @end
 @protocol UIViewControllerInteractiveTransitioning <NSObject>
 - (void)startInteractiveTransition:(id<UIViewControllerContextTransitioning>)context;
@@ -47,10 +47,10 @@ extern UITransitionContextViewKey const UITransitionContextToViewKey;
 @property(nonatomic) CGFloat completionSpeed;
 @property(nonatomic) UIViewAnimationCurve completionCurve;
 @property(nonatomic) BOOL wantsInteractiveStart;
-- (void)updateInteractiveTransition:(CGFloat)percentComplete;
-- (void)pauseInteractiveTransition;
-- (void)finishInteractiveTransition;
-- (void)cancelInteractiveTransition;
+- (void)updateInteractiveTransition:(CGFloat)percentComplete NS_SWIFT_NAME(update(_:));
+- (void)pauseInteractiveTransition NS_SWIFT_NAME(pause());
+- (void)finishInteractiveTransition NS_SWIFT_NAME(finish());
+- (void)cancelInteractiveTransition NS_SWIFT_NAME(cancel());
 @end
 @protocol UIViewControllerTransitionCoordinatorContext <NSObject>
 @property(nonatomic, readonly, getter=isAnimated) BOOL animated;

@@ -5,7 +5,9 @@
 // an SrPath.
 //
 //  * Units are points; y points down; (0, 0) is the top-left of the image, whose size is width x height.
-//  * Fill outlines with the even-odd rule.
+//  * Fill outlines with the even-odd rule, unless `nonzero` is set.
+//  * A name that starts with "/" is the path of a symbol file that simbuild made from an app's own symbol
+//    (contracts/compiled-assets.md). Files are read once and kept.
 //  * Safe to call from any thread. Nothing needs freeing.
 #ifndef SIMSYMBOLS_H
 #define SIMSYMBOLS_H
@@ -34,6 +36,7 @@ typedef struct {
     SimSymbolMatch match;
     int32_t layer_count;     // 2 for names ending in .circle, .square and so on (the shape is behind) and for names with a
                              // badge (the badge is in front), otherwise 1
+    bool nonzero;            // fill with the nonzero rule: an app's own symbol
     struct {                 // private
         const void *glyph;
         double glyph_scale, glyph_x, glyph_y;

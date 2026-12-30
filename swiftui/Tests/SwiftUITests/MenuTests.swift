@@ -90,6 +90,13 @@ import Testing
         #expect(found.count == 1 && found[0].size == CGSize(width: 200, height: 120) && abs(found[0].midX - 201) < 1)
         #expect(row[1] >= Double(found[0].maxY) || row[1] + row[3] <= Double(found[0].minY))
     }
+    @Test func aMenuWithoutRowsShowsItsPreview() {
+        let host = phone(Text("Hold").contextMenu { EmptyView() } preview: { Color.red.frame(width: 200, height: 120) })
+        let frame = host.frame(label: "Hold")!
+        #expect(host.longPress(at: CGPoint(x: frame[0] + 5, y: frame[1] + 5)))
+        func sizes(_ node: RenderNode) -> [CGSize] { [node.frame.size] + node.children.flatMap(sizes) }
+        #expect(sizes(host.render()).contains(CGSize(width: 200, height: 120)))
+    }
 }
 
 extension ViewHost {

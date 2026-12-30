@@ -1,0 +1,80 @@
+import SwiftUI
+import UIKit
+
+// Names and habits of older UIKit apps: transitions of their own, storyboard-style rows, ignored touches, observed properties,
+// and a view that makes its layers in layoutSubviews.
+final class Fade: NSObject, UIViewControllerAnimatedTransitioning {
+    static var ran = 0
+    func transitionDuration(using transitionContext: UIViewControllerContextTransitioning?) -> TimeInterval { 0.1 }
+    func animateTransition(using context: UIViewControllerContextTransitioning) {
+        guard let to = context.view(forKey: .to), context.viewController(forKey: .from) != nil else { return context.completeTransition(false) }
+        Fade.ran += 1
+        context.containerView.addSubview(to)
+        to.alpha = 0
+        UIView.animate(withDuration: transitionDuration(using: context), animations: { to.alpha = 1 }) { _ in context.completeTransition(true) }
+    }
+}
+final class Tiles: UIView {
+    static var made = 0
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        layer.sublayers?.forEach { $0.removeFromSuperlayer() }
+        for _ in 0..<10 { layer.addSublayer(CALayer()); Tiles.made += 1 }
+    }
+}
+final class Page: UIViewController, UIViewControllerTransitioningDelegate {
+    override func didReceiveMemoryWarning() { super.didReceiveMemoryWarning() }
+    func animationController(forPresented presented: UIViewController, presenting: UIViewController, source: UIViewController) -> UIViewControllerAnimatedTransitioning? { Fade() }
+}
+final class TallAttributes: UICollectionViewLayoutAttributes {
+    var extra: CGFloat = 0
+    override func copy(with zone: NSZone?) -> Any { let copy = super.copy(with: zone) as! TallAttributes; copy.extra = extra; return copy }
+    override func isEqual(_ object: Any?) -> Bool { (object as? TallAttributes)?.extra == extra && super.isEqual(object) }
+}
+// Subclasses override a method that an extension of their class declares
+@objcMembers class Page0: UIViewController {}
+extension Page0 { @objc func words(_ a: String) -> String { "base " + a } }
+class Page1: Page0 { override func words(_ a: String) -> String { "1 " + super.words(a) } }
+final class Page2: Page1 { override func words(_ a: String) -> String { "2 " + super.words(a) } }
+
+@main final class AppDelegate: UIResponder, UIApplicationDelegate {
+    var window: UIWindow?, observation: NSKeyValueObservation?, changes = 0
+    func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
+        let page = Page(), tiles = Tiles(frame: CGRect(x: 0, y: 0, width: 50, height: 50)), image = UIImageView()
+        window = UIWindow(frame: UIScreen.main.bounds)
+        window!.rootViewController = page
+        window!.makeKeyAndVisible()
+        page.view.addSubview(tiles)
+        page.view.addSubview(image)
+        observation = image.observe(\.image, options: [.new]) { [unowned self] _, change in if change.newValue is UIImage { changes += 1 } }
+        let row = NSIndexPath(row: 3, section: 1), item = NSIndexPath(item: 2, section: 0)
+        a.beginIgnoringInteractionEvents()
+        let ignored = a.isIgnoringInteractionEvents
+        a.endIgnoringInteractionEvents()
+        let hosting = UIHostingController(rootView: Text("A"))
+        hosting.safeAreaRegions = []
+        let tall = TallAttributes(forCellWith: IndexPath(item: 1, section: 0))
+        (tall.extra, tall.alpha) = (7, 0.5)
+        let twin = tall.copy() as! TallAttributes, plain = UICollectionViewLayoutAttributes(forCellWith: IndexPath(item: 2, section: 0)), second = plain.copy() as! UICollectionViewLayoutAttributes
+        second.alpha = 0.2
+        let line = UIBezierPath(rect: CGRect(x: 0, y: 0, width: 5, height: 5)), longer = line.copy() as! UIBezierPath
+        longer.addLine(to: CGPoint(x: 50, y: 0))
+        let copies = twin !== tall && twin.extra == 7 && twin.alpha == 0.5 && twin == tall && plain.alpha == 1 && second.indexPath.item == 2 && line.bounds.width == 5 && longer.bounds.width == 50
+        let pages: [Page0] = [Page0(), Page1(), Page2()], words = pages.map { $0.words("x") } == ["base x", "1 base x", "2 1 base x"]
+        let names = copies && words && row.row == 3 && row.section == 1 && item.item == 2 && ignored && !a.isIgnoringInteractionEvents && hosting._disableSafeArea
+            && UIPointerEffect.highlight(UITargetedPreview(view: tiles)) is UIPointerHighlightEffect && RunLoop.Mode.tracking != .default
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [self] in
+            image.image = UIImage(systemName: "star")
+            let next = UIViewController()
+            next.modalPresentationStyle = .custom
+            next.transitioningDelegate = page
+            page.present(next, animated: true)
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [self] in
+                let ok = names && Fade.ran == 1 && next.view.alpha == 1 && changes == 1 && Tiles.made <= 100
+                print(ok ? "old style: all passed" : "old style: FAILED \(names) \(Fade.ran) \(next.view.alpha) \(changes) \(Tiles.made)")
+                exit(ok ? 0 : 1)
+            }
+        }
+        return true
+    }
+}

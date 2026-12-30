@@ -70,8 +70,8 @@ public struct ShieldSettings: @unchecked Sendable {
 }
 extension ShieldSettings { public enum ActivityCategoryPolicy<Activity>: Sendable, Equatable {
   case none
-  case all(except: Set<Token<Activity>>)
-  case specific(Set<ActivityCategoryToken>, except: Set<Token<Activity>>)
+  case all(except: Set<Token<Activity>> = [])
+  case specific(Set<ActivityCategoryToken>, except: Set<Token<Activity>> = [])
 } }
 public struct SiriSettings: @unchecked Sendable {
   public var denySiri: Bool? = nil
@@ -135,8 +135,8 @@ public struct WebContentSettings: @unchecked Sendable {
   init() {}
 }
 extension WebContentSettings { public enum FilterPolicy: Sendable, Equatable {
-  case all(except: Set<WebDomain>)
-  case auto(Set<WebDomain>, except: Set<WebDomain>)
+  case all(except: Set<WebDomain> = [])
+  case auto(Set<WebDomain>, except: Set<WebDomain> = [])
   case none
   case specific(Set<WebDomain>)
 } }
@@ -182,7 +182,7 @@ public enum ShieldActionResponse: Sendable {
 public struct Token<T>: @unchecked Sendable, Hashable, Codable {
   init() {}
 }
-public struct Application: Hashable, @unchecked Sendable {
+public struct Application: Hashable, Codable, @unchecked Sendable {
   public var bundleIdentifier: String? = nil
   public var token: ApplicationToken? = nil
   public var localizedDisplayName: String? = nil
@@ -191,14 +191,14 @@ public struct Application: Hashable, @unchecked Sendable {
   init() {}
 }
 public typealias ApplicationToken = Token<Application>
-public struct ActivityCategory: @unchecked Sendable {
+public struct ActivityCategory: Hashable, Codable, @unchecked Sendable {
   public var localizedDisplayName: String? = nil
   public var token: ActivityCategoryToken? = nil
   public init(token: ActivityCategoryToken) { self.token = token }
   init() {}
 }
 public typealias ActivityCategoryToken = Token<ActivityCategory>
-public struct WebDomain: Hashable, @unchecked Sendable {
+public struct WebDomain: Hashable, Codable, @unchecked Sendable {
   public var domain: String? = nil
   public var token: WebDomainToken? = nil
   public init(domain: String) { self.domain = domain }

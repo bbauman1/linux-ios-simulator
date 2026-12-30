@@ -868,6 +868,12 @@ static NSIndexPath *Shift(NSIndexPath *p, NSIndexPath *from, NSIndexPath *to) {
 }
 - (UICollectionViewLayout *)collectionViewLayout { return self.isViewLoaded ? _collectionView.collectionViewLayout : _layout; }
 - (UICollectionView *)collectionView { [self loadViewIfNeeded]; return _collectionView; }
+// A storyboard can give the collection view itself as the view, without an outlet.
+- (void)setView:(UIView *)v {
+  if (_collectionView || ![v isKindOfClass:[UICollectionView class]]) { [super setView:v]; return; }
+  [super setView:[[UIView alloc] initWithFrame:v.frame]];
+  self.collectionView = (UICollectionView *)v;
+}
 // Its view holds the collection view.
 - (void)setCollectionView:(UICollectionView *)c {
   _collectionView = c;
