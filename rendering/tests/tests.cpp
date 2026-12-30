@@ -597,6 +597,14 @@ static void materials() {
     auto away = at(70, 20), inside = at(195, 20);
     CHECK(away[0] > m.curve[0] * 255 + 8 && away[0] < inside[0] - 30);
     NEAR(at(5, 20)[0], m.curve[0] * 255, 4);
+    // A sidebar is slightly blue, also over gray.
+    m = sr_material_system(SR_MATERIAL_SIDEBAR, true);
+    sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
+    sr_layer_set_color(red, SR_BACKGROUND_COLOR, sr_rgba(0, 0, 0, 1));
+    auto blue = at(100, 20);
+    NEAR(blue[0], (m.curve[0] + m.tint[0]) * 255, 1); NEAR(blue[1], m.curve[0] * 255, 1); NEAR(blue[2], (m.curve[0] + m.tint[2]) * 255, 1);
+    CHECK(blue[0] < blue[1] && blue[1] < blue[2]);
+    sr_layer_set_color(red, SR_BACKGROUND_COLOR, sr_rgba(1, 0, 0, 1));
     m = sr_material_system(SR_MATERIAL_BAR, true);
     sr_layer_set(bar, SR_MATERIAL, (const double *)&m, sizeof m / sizeof(double));
     // Fading shows the scene through, even though the layer has contents of its own.
@@ -2517,12 +2525,12 @@ static void steady_shadows() {
 }
 static void blur_masks() {
     // Blurs that follow a mask's alpha, of a layer and of what is behind one, on a plain canvas and in a frame.
-    auto even = [](int from, int to) {
+    auto even = [](int from, int to, bool rounded = false) {
         std::vector<uint8_t> px(4 * 256 * 4);
-        for (int y = 0; y < 256; y++) for (int x = 0; x < 4; x++) px[(y * 4 + x) * 4 + 3] = (uint8_t)(from + (to - from) * y / 255);
+        for (int y = 0; y < 256; y++) for (int x = 0; x < 4; x++) px[(y * 4 + x) * 4 + 3] = (uint8_t)(from + (to - from) * y / 255 + (rounded && x > 1 && y % 50 == 40));
         return sr_image_create_rgba(px.data(), 4, 256, 16, false, 1);
     };
-    SrImage *full = even(255, 255), *zero = even(0, 0), *half = even(128, 128), *fade = even(0, 255);
+    SrImage *full = even(255, 255), *zero = even(0, 0), *half = even(128, 128), *fade = even(0, 255), *rounded = even(0, 255, true);
     for (const bool behind : {false, true}) {
         SrLayer *root = box({{0, 0}, {200, 300}}, {1, 1, 1, 1}), *page = box({{0, 0}, {200, 300}}, none, root);
         for (int i = 0; i < 10; i++) box({{i * 20. + 4, 0}, {10, 300}}, {i / 10., 0, 1 - i / 10., 1}, page);
@@ -2551,6 +2559,7 @@ static void blur_masks() {
         const Pixels soft = shot(fade, 16, true);
         const int d[] = {worst(shot(zero, 16, true), sharp, 0, 512), worst(shot(full, 16, true), wide, 0, 512), worst(shot(half, 16, true), less, 0, 512),
                          worst(soft, shot(fade, 16, false), 0, 600), worst(soft, sharp, 0, 6), worst(soft, wide, 504, 512), worst(soft, less, 254, 258)};
+        CHECK(worst(soft, shot(rounded, 16, true), 0, 600) <= 2);  // a row that differs by a rounding
         printf("blur masks, behind %d:", behind);
         for (int x : d) printf(" %d", x);
         printf("\n");
@@ -2558,7 +2567,7 @@ static void blur_masks() {
         CHECK(d[0] == 0); CHECK(d[1] <= 4); CHECK(d[2] <= 8); CHECK(d[3] <= 3); CHECK(d[4] <= 8); CHECK(d[5] <= 6); CHECK(d[6] <= 8);
         sr_release(root);
     }
-    sr_release(full); sr_release(zero); sr_release(half); sr_release(fade);
+    sr_release(full); sr_release(zero); sr_release(half); sr_release(fade); sr_release(rounded);
 }
 // What is behind a layer, through a saturation and a matrix, held between 0 and 1 after each, with and without a blur.
 static void recolored_backdrop() {
