@@ -10,6 +10,11 @@ import Foundation
             case tiled(Image, CGPoint, CGFloat)
         }
         let kind: Kind
+        /// The color, if it is a plain one.
+        func color(in env: EnvironmentValues) -> Color.Resolved? {
+            if case .style(let style) = kind, let color = style.style as? Color { return color.resolve(in: env) }
+            return nil
+        }
         public static func color(_ color: Color) -> Shading { .init(kind: .style(AnyShapeStyle(color))) }
         public static func color(_ space: Color.RGBColorSpace = .sRGB, red: Double, green: Double, blue: Double, opacity: Double = 1) -> Shading { .color(Color(space, red: red, green: green, blue: blue, opacity: opacity)) }
         public static func color(_ space: Color.RGBColorSpace = .sRGB, white: Double, opacity: Double = 1) -> Shading { .color(Color(space, white: white, opacity: opacity)) }
@@ -116,6 +121,7 @@ import Foundation
         (self.bounds, self.recording, self.environment, self.symbols, self.place, host, clipped) = (bounds, recording, environment, symbols, place, place.host, bounds)
     }
     private func map(_ p: CGPoint) -> CGPoint { CGPoint(x: matrix.a * p.x + matrix.c * p.y + matrix.tx, y: matrix.b * p.x + matrix.d * p.y + matrix.ty) }
+    private func mapped(_ path: Path) -> Path { matrix == (1, 0, 0, 1, 0, 0) ? path : path.mapPoints(map) }
     private func unmap(_ rect: CGRect) -> CGRect {
         let m = matrix, size = m.a * m.d - m.b * m.c
         guard size != 0 else { return .zero }
@@ -135,7 +141,13 @@ import Foundation
         change(&node)
         return node
     }
-    func add(_ content: RenderContent, frame: CGRect) { add([RenderNode(id: 0, frame: frame, content: content)]) }
+    /// Whether a drawing goes to the canvas as it is.
+    private var addsPlainly: Bool { filters.isEmpty && clips.isEmpty && opacity >= 1 && blendMode == .normal }
+    func add(_ content: RenderContent, frame: CGRect) {
+        var node = RenderNode(id: 0, frame: frame, content: content)
+        node.isPlain = true
+        if addsPlainly { recording.nodes.append(node) } else { add([node]) }
+    }
     /// Adds a finished drawing, in the coordinates of the canvas.
     private func add(_ drawing: [RenderNode]) {
         var nodes = drawing
@@ -223,6 +235,7 @@ import Foundation
         }
     }
     private func draw(_ path: Path, _ shading: Shading, _ drawing: ShapeDrawing) {
+        if let color = shading.color(in: environment) { add(.shape(path, .color(color), drawing), frame: bounds); return }
         let box = path.boundingRect.insetBy(dx: -(drawing.stroke?.lineWidth ?? 0) / 2, dy: -(drawing.stroke?.lineWidth ?? 0) / 2)
         if let (paint, frame) = paint(shading, for: box) {
             if case .color = paint { add(.shape(path, paint, drawing), frame: bounds); return }
@@ -241,14 +254,14 @@ import Foundation
             add([wrap(tiles) { $0.mask = [shape] }])
         }
     }
-    public func fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) { draw(path.mapPoints(map), shading, .init(evenOdd: style.isEOFilled)) }
+    public func fill(_ path: Path, with shading: Shading, style: FillStyle = FillStyle()) { draw(mapped(path), shading, .init(evenOdd: style.isEOFilled)) }
     /// A pen is as wide in every direction, also where the scale is not.
     public func stroke(_ path: Path, with shading: Shading, style: StrokeStyle) {
         var style = style
         style.lineWidth *= scale
         style.dash = style.dash.map { $0 * scale }
         style.dashPhase *= scale
-        draw(path.mapPoints(map), shading, .init(stroke: style))
+        draw(mapped(path), shading, .init(stroke: style))
     }
     public func stroke(_ path: Path, with shading: Shading, lineWidth: CGFloat = 1) { stroke(path, with: shading, style: StrokeStyle(lineWidth: lineWidth)) }
 
@@ -290,13 +303,16 @@ import Foundation
     }
     private func frame(_ size: CGSize, _ point: CGPoint, _ anchor: UnitPoint) -> CGRect { CGRect(x: point.x - size.width * anchor.x, y: point.y - size.height * anchor.y, width: size.width, height: size.height) }
     public func draw(_ text: ResolvedText, in rect: CGRect) {
-        var string = text.text
         // Text starts at the top and ends with the last line that fits.
-        let size = text.metrics(rect.size).size, frame = CGRect(x: rect.minX, y: rect.minY, width: max(rect.width, size.width), height: size.height)
+        let size = text.metrics(rect.size).size
+        draw(text, frame: CGRect(x: rect.minX, y: rect.minY, width: max(rect.width, size.width), height: size.height))
+    }
+    private func draw(_ text: ResolvedText, frame: CGRect) {
+        var string = text.text
         if text.isShaded, let paint = paint(text.shading, within: frame) { for index in string.runs.indices { string.runs[index].paint = paint } }
         addMapped([RenderNode(id: 0, frame: frame, content: .text(string))])
     }
-    public func draw(_ text: ResolvedText, at point: CGPoint, anchor: UnitPoint = .center) { draw(text, in: frame(text.engine.measure(text.text, in: .unspecified).size, point, anchor)) }
+    public func draw(_ text: ResolvedText, at point: CGPoint, anchor: UnitPoint = .center) { draw(text, frame: frame(text.engine.measure(text.text, in: .unspecified).size, point, anchor)) }
     public func draw(_ text: Text, in rect: CGRect) { draw(resolve(text), in: rect) }
     public func draw(_ text: Text, at point: CGPoint, anchor: UnitPoint = .center) { draw(resolve(text), at: point, anchor: anchor) }
     public func draw(_ image: ResolvedImage, in rect: CGRect, style: FillStyle = FillStyle()) {
@@ -377,9 +393,11 @@ final class CanvasItem: LayoutItem {
         renderer(&graphics, rect.size)
         node.children = recording.nodes
         if isOpaque { node.children.insert(RenderNode(id: 0, frame: node.bounds, content: .shape(Path(node.bounds), .color(.init(red: 0, green: 0, blue: 0, opacity: 1)), .init())), at: 0) }
-        // Drawings change at once, and each has its own place among the others.
-        var count = 0
-        GraphicsContext.number(&node.children) { count += 1; return context.host.itemID(id, count) }
+        // Drawings change at once. Symbols can have animations of their own, for which each needs its own place among the others.
+        if symbols.isEmpty { node.isDrawing = true } else {
+            var count = 0
+            GraphicsContext.number(&node.children) { count += 1; return context.host.itemID(id, count) }
+        }
         node.animation = .use(nil)
         // Blend modes see only what the canvas has drawn itself.
         if recording.blends { node.compositing = .group }

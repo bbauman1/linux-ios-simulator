@@ -88,7 +88,7 @@ final class RenderTextEngine: TextEngine {
     private func plainLayout(_ text: ResolvedText, width: CGFloat?, lines: Int?) -> OpaquePointer {
         let key = Layouts.Key(text: text, width: width, lines: lines)
         if let known = recent.known[key] { return OpaquePointer(sr_retain(UnsafeMutableRawPointer(known))) }
-        if recent.known.count >= 400 { (older, recent) = (recent, Layouts()) }
+        if recent.known.count >= 1000 { (older, recent) = (recent, Layouts()) }
         let layout = older.known.removeValue(forKey: key) ?? newLayout(text, width: width, lines: lines)
         recent.known[key] = layout
         return OpaquePointer(sr_retain(UnsafeMutableRawPointer(layout)))

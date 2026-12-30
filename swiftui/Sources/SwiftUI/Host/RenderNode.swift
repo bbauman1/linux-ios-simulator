@@ -161,6 +161,10 @@ struct DrawingStep {
     var cameFrom: CGPoint?
     /// Draws the node's shape in states between two others.
     public var morph: ShapeMorph?
+    /// What a canvas has drawn. The nodes inside have no identity, so they change at once and nothing keeps track of them.
+    var isDrawing = false
+    /// Has only a frame and content.
+    @_spi(Host) public internal(set) var isPlain = false
     public var children: [RenderNode] = []
 }
 

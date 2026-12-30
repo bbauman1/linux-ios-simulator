@@ -52,7 +52,7 @@ import Foundation
         }
         var ids = Set<Int>()
         var removals: [Int: [TransitionPart]] = [:], glassRemovals: [Int: [TransitionPart]] = [:]
-        func collect(_ node: RenderNode) { ids.insert(node.id); if let removal = node.childRemoval { removals[node.id] = removal }; glassRemovals.merge(node.glassRemovals) { $1 }; node.children.forEach(collect); node.mask?.forEach(collect) }
+        func collect(_ node: RenderNode) { ids.insert(node.id); if let removal = node.childRemoval { removals[node.id] = removal }; glassRemovals.merge(node.glassRemovals) { $1 }; if node.isDrawing { return }; node.children.forEach(collect); node.mask?.forEach(collect) }
         collect(new)
         let known = Set(records.keys)
         let twins = Twins(old: old, new: new, ids: ids, known: known)
@@ -119,12 +119,14 @@ import Foundation
                     records[node.id] = record
                 } else { records[node.id] = record }
             }
+            if node.isDrawing { return }
             for child in node.children { visit(child, inherited: inner, isInPlace: childrenInPlace) }
             for child in node.mask ?? [] { visit(child, inherited: inner, isInPlace: false) }
         }
         // Removed nodes are found in the old tree, and drawn as they look right now.
         var leaving: [(parent: Int, ghost: Ghost, transition: NodeTransition)] = []
         func findRemoved(_ node: RenderNode) {
+            if node.isDrawing { return }
             var previous: Int?
             for child in node.children {
                 if ids.contains(child.id) { previous = child.id; findRemoved(child); continue }
@@ -208,7 +210,7 @@ import Foundation
                 }
             }
         }
-        private static func hasMatches(_ node: RenderNode) -> Bool { node.match != nil || node.children.contains(where: hasMatches) }
+        private static func hasMatches(_ node: RenderNode) -> Bool { node.match != nil || !node.isDrawing && node.children.contains(where: hasMatches) }
         private static func isAlike(_ a: RenderNode, _ b: RenderNode) -> Bool {
             a.children.count == b.children.count && NodeNumbers.read(a).1 == NodeNumbers.read(b).1 && zip(a.children, b.children).allSatisfy(isAlike)
         }
@@ -223,6 +225,7 @@ import Foundation
     private func add(_ node: RenderNode) {
         let (numbers, shape) = NodeNumbers.read(node)
         records[node.id] = Record(numbers: numbers, shape: shape, presence: Presence(target: node.covered == nil ? 0 : 1, parts: node.covered ?? []), isLeftOut: node.isLeftOut)
+        if node.isDrawing { return }
         node.children.forEach(add)
         node.mask?.forEach(add)
     }
@@ -265,9 +268,10 @@ import Foundation
         }
         return nil
     }
-    private func contains(_ node: RenderNode, anyOf ids: Set<Int>) -> Bool { node.children.contains { ids.contains($0.id) || contains($0, anyOf: ids) } }
+    private func contains(_ node: RenderNode, anyOf ids: Set<Int>) -> Bool { !node.isDrawing && node.children.contains { ids.contains($0.id) || contains($0, anyOf: ids) } }
     private func find(_ id: Int, in node: RenderNode) -> RenderNode? {
         if node.id == id { return node }
+        if node.isDrawing { return nil }
         for child in node.children { if let found = find(id, in: child) { return found } }
         return nil
     }
@@ -332,9 +336,9 @@ import Foundation
                 NodeNumbers.write(numbers, to: &result)
             }
             result.mask = node.mask?.map { present($0, time) }
-            let leaving = ghosts[node.id] ?? []
+            let leaving = node.isDrawing ? [] : ghosts[node.id] ?? []
             func gone(_ id: Int?) -> [RenderNode] { leaving.filter { $0.after == id }.map { move($0.node, $0.presence, time) } }
-            result.children = leaving.isEmpty ? node.children.map { present($0, time) } : gone(nil) + node.children.flatMap { [present($0, time)] + gone($0.id) }
+            result.children = node.isDrawing ? node.children : leaving.isEmpty ? node.children.map { present($0, time) } : gone(nil) + node.children.flatMap { [present($0, time)] + gone($0.id) }
         }
         if applyingPresence, let presence = record?.presence, !presence.motions.isEmpty { return move(result, presence, time) }
         return result
