@@ -111,6 +111,9 @@ NS_ASSUME_NONNULL_BEGIN
 @protocol UITextDocumentProxy <UIKeyInput>
 @property(nullable, nonatomic, readonly) NSString *documentContextBeforeInput, *documentContextAfterInput, *selectedText;
 - (void)adjustTextPositionByCharacterOffset:(NSInteger)offset;
+@property(nonatomic, readonly, copy) NSUUID *documentIdentifier;
+- (void)setMarkedText:(NSString *)markedText selectedRange:(NSRange)selectedRange;
+- (void)unmarkText;
 @end
 /// The user's text replacements. There are none here.
 @interface UILexiconEntry : NSObject <NSCopying>
