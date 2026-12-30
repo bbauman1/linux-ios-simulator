@@ -59,12 +59,10 @@ public final class SecCertificate: Hashable, @unchecked Sendable {
 @discardableResult public func SecCertificateCopyKey(_ certificate: SecCertificate) -> SecKey? {
     SecKey(data: certificate.info.publicKey, isRSA: certificate.info.publicKeyIsRSA, isPrivate: false)
 }
-@discardableResult
 @discardableResult public func SecCertificateCopyCommonName(_ certificate: SecCertificate, _ commonName: UnsafeMutablePointer<CFString?>) -> OSStatus {
     commonName.pointee = certificate.info.commonName.map { $0 as NSString }
     return errSecSuccess
 }
-@discardableResult
 @discardableResult public func SecCertificateCopyEmailAddresses(_ certificate: SecCertificate, _ emails: UnsafeMutablePointer<CFArray?>) -> OSStatus {
     emails.pointee = certificate.info.emails as NSArray
     return errSecSuccess
@@ -75,12 +73,10 @@ public final class SecIdentity: Sendable {
     let key: SecKey
     init(certificate: SecCertificate, key: SecKey) { self.certificate = certificate; self.key = key }
 }
-@discardableResult
 @discardableResult public func SecIdentityCopyCertificate(_ identity: SecIdentity, _ certificate: UnsafeMutablePointer<SecCertificate?>) -> OSStatus {
     certificate.pointee = identity.certificate
     return errSecSuccess
 }
-@discardableResult
 @discardableResult public func SecIdentityCopyPrivateKey(_ identity: SecIdentity, _ key: UnsafeMutablePointer<SecKey?>) -> OSStatus {
     key.pointee = identity.key
     return errSecSuccess
@@ -202,7 +198,6 @@ public final class SecTrust: @unchecked Sendable {
     }
 }
 
-@discardableResult
 @discardableResult public func SecTrustCreateWithCertificates(_ certificates: CFTypeRef, _ policies: CFTypeRef?, _ trust: UnsafeMutablePointer<SecTrust?>) -> OSStatus {
     let list = (certificates as? SecCertificate).map { [$0] } ?? (certificates as? NSArray)?.compactMap { $0 as? SecCertificate } ?? []
     guard !list.isEmpty else { return errSecParam }
@@ -213,18 +208,13 @@ private func policyList(_ value: CFTypeRef?) -> [SecPolicy] {
     let list = (value as? SecPolicy).map { [$0] } ?? (value as? NSArray)?.compactMap { $0 as? SecPolicy } ?? []
     return list.isEmpty ? [SecPolicyCreateBasicX509()] : list
 }
-@discardableResult
 @discardableResult public func SecTrustSetPolicies(_ trust: SecTrust, _ policies: CFTypeRef) -> OSStatus { trust.change { $0.policies = policyList(policies) } }
-@discardableResult
 @discardableResult public func SecTrustSetAnchorCertificates(_ trust: SecTrust, _ anchors: CFArray?) -> OSStatus {
     trust.change { $0.anchors = anchors?.compactMap { $0 as? SecCertificate }; $0.anchorsOnly = true }
 }
-@discardableResult
 @discardableResult public func SecTrustSetAnchorCertificatesOnly(_ trust: SecTrust, _ only: Bool) -> OSStatus { trust.change { $0.anchorsOnly = only } }
-@discardableResult
 @discardableResult public func SecTrustSetVerifyDate(_ trust: SecTrust, _ date: CFDate) -> OSStatus { trust.change { $0.date = date as Date } }
 /// Nothing is ever fetched here, so there is nothing to switch off.
-@discardableResult
 @discardableResult public func SecTrustSetNetworkFetchAllowed(_ trust: SecTrust, _ allowed: Bool) -> OSStatus { errSecSuccess }
 
 @discardableResult public func SecTrustEvaluateWithError(_ trust: SecTrust, _ error: UnsafeMutablePointer<CFError?>?) -> Bool {
@@ -252,7 +242,6 @@ public func SecTrustEvaluateAsyncWithError(
     }
     return errSecSuccess
 }
-@discardableResult
 @discardableResult public func SecTrustGetTrustResult(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus {
     let state = trust.lock.withLock { trust.evaluated?.status }
     result.pointee = state == nil ? .invalid : state == errSecSuccess ? .unspecified : .recoverableTrustFailure
@@ -268,7 +257,6 @@ public func SecTrustEvaluateAsyncWithError(
 @available(*, deprecated, renamed: "SecTrustCopyKey")
 @discardableResult public func SecTrustCopyPublicKey(_ trust: SecTrust) -> SecKey? { SecTrustCopyKey(trust) }
 @available(*, deprecated, renamed: "SecTrustEvaluateWithError")
-@discardableResult
 @discardableResult public func SecTrustEvaluate(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus { SecTrustGetTrustResult(trust, result) }
 
 // MARK: Passwords shared with websites. There is no iCloud Keychain, so there are none.
