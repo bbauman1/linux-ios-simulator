@@ -323,7 +323,7 @@ extension RenderNode {
 private final class GlassMemory {
     struct Piece { let view: Int, place: CGRect, match: GlassUnion? }
     struct Layout { var container = 0, origin = CGPoint.zero, pieces: [Int: Piece] = [:] }
-    var last = Layout(), before = Layout()
+    var last = Layout(), before = Layout(), changes = 0
     nonisolated init() {}
 }
 private final class GlassContainerItem: UnaryItem {
@@ -333,6 +333,7 @@ private final class GlassContainerItem: UnaryItem {
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: node.bounds, p, context.moved(by: rect.origin))
         node.glassSpacing = spacing
+        node.animation = .transform { $0 == .default ? .glass : $0 }
         // All glass here is one piece below the contents, so none has its light on top.
         func rejoin(_ node: inout RenderNode) {
             node.children.removeAll { if case .glass(let glass) = $0.content { glass.light == .only } else { false } }
@@ -351,15 +352,21 @@ private final class GlassContainerItem: UnaryItem {
             }
         }
         find(node, CGPoint(x: -rect.minX, y: -rect.minY))
-        if Set(now.pieces.keys) != Set(memory.last.pieces.keys) { memory.before = memory.last }
+        if Set(now.pieces.keys) != Set(memory.last.pieces.keys) { memory.before = memory.last; memory.changes += 1 }
         memory.last = now
         let before = memory.before, stayed = Set(now.pieces.keys).intersection(before.pieces.keys)
-        // A piece comes out of the nearest one that is already there, and goes back into it. One that is far from all
-        // others fades where it is. The container itself may move, which is taken out again.
+        // A piece comes out of the nearest one that is already there, and goes back into it, if the gaps on the way there are
+        // no larger than the spacing. Others fade where they are. The container itself may move, which is taken out again.
+        var sources: Set<Int> = []
         func parts(_ place: CGRect, in here: GlassMemory.Layout, towards there: GlassMemory.Layout) -> [TransitionPart] {
-            func gap(_ other: CGRect) -> CGFloat { hypot(max(other.minX - place.maxX, place.minX - other.maxX, 0), max(other.minY - place.maxY, place.minY - other.maxY, 0)) }
-            let nearest = stayed.map { ($0, gap(here.pieces[$0]!.place)) }.min { $0.1 < $1.1 }
-            if let nearest, nearest.1 <= 4 * spacing {
+            func gap(_ a: CGRect, _ b: CGRect) -> CGFloat { hypot(max(a.minX - b.maxX, b.minX - a.maxX, 0), max(a.minY - b.maxY, b.minY - a.maxY, 0)) }
+            var near: Set<Int> = [], ends = [place]
+            while let end = ends.popLast() {
+                for (id, piece) in here.pieces where !near.contains(id) && gap(end, piece.place) <= spacing + 0.01 { near.insert(id); ends.append(piece.place) }
+            }
+            let nearest = near.intersection(stayed).map { ($0, gap(place, here.pieces[$0]!.place)) }.min { ($0.1, $0.0) < ($1.1, $1.0) }
+            if let nearest {
+                sources.insert(here.pieces[nearest.0]!.view)
                 let source = there.pieces[nearest.0]!.place
                 return [.glass(offset: CGSize(width: source.midX - place.midX, height: source.midY - place.midY), scale: 0.35)]
             }
@@ -375,28 +382,29 @@ private final class GlassContainerItem: UnaryItem {
         var arriving: [Int: [TransitionPart]] = [:], leaving: [Int: [TransitionPart]] = [:]
         for (id, piece) in now.pieces { 
             if before.pieces[id] != nil { arriving[piece.view] = [.opacity] } else if let start = twin(piece, before, without: now) {
-                arriving[piece.view] = [.grow(from: start.offsetBy(dx: -piece.place.minX, dy: -piece.place.minY), isCentred: true)]
+                arriving[piece.view] = [.turnFrom(start.offsetBy(dx: -piece.place.minX, dy: -piece.place.minY))]
             } else { arriving[piece.view] = parts(piece.place, in: now, towards: before) }
         }
         for (id, piece) in before.pieces where now.pieces[id] == nil { 
-            leaving[piece.view] = twin(piece, now, without: before).map { [.content(offset: CGSize(width: $0.midX - piece.place.midX, height: $0.midY - piece.place.midY))] }
+            leaving[piece.view] = twin(piece, now, without: before).map { [.turnInto(offset: CGSize(width: $0.midX - piece.place.midX, height: $0.midY - piece.place.midY))] }
                 ?? parts(piece.place, in: before, towards: now)
         }
         /// Returns the glass in the node. A row with several pieces that comes or goes doesn't fade as a whole. What only lies
         /// around a piece, such as its light under a finger, moves with it.
         @discardableResult func setTransitions(_ node: inout RenderNode) -> [(size: CGSize, transition: NodeTransition?)] {
-            if let parts = arriving[node.id], node.transition == nil { node.transition = NodeTransition(insertion: parts, removal: parts) }
+            if let parts = arriving[node.id], node.transition == nil { node.transition = NodeTransition(insertion: parts, removal: parts, isFromGlass: true) }
             var glass: [(size: CGSize, transition: NodeTransition?)] = []
             for index in node.children.indices { glass += setTransitions(&node.children[index]) }
             if arriving[node.id] != nil { return [(node.frame.size, node.transition)] }
             if !glass.isEmpty, node.children.count > 1, node.transition == nil {
                 if glass.count == 1, glass[0].size == node.frame.size { node.transition = glass[0].transition } else if node.clip == nil, node.transforms.isEmpty {
-                    node.transition = NodeTransition(insertion: [.opacity], removal: [.opacity], goesInside: true)
+                    node.transition = NodeTransition(insertion: [.opacity], removal: [.opacity], goesInside: true, isFromGlass: true)
                 }
             }
             return glass
         }
         for index in node.children.indices { setTransitions(&node.children[index]) }
+        for view in sources { leaving[view] = [.swell(memory.changes)] }
         node.glassRemovals = leaving
         return [node]
     }

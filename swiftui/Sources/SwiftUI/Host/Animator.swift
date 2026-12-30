@@ -64,6 +64,8 @@ import Foundation
         /// What a covered node looked like, while it is still moving away.
         var snapshot: Snapshot?
         var isLeftOut = false, isSpoke = false
+        /// The last change in a container that made this piece of glass swell.
+        var swells = 0
         var symbol: SymbolState?, symbolMoves = false
         mutating func updateSymbol(_ node: RenderNode, at time: Double) {
             guard case .image = node.content else { if symbol != nil { (symbol, symbolMoves) = (nil, false) }; return }
@@ -109,6 +111,13 @@ import Foundation
                 let wasCovered = record.presence.target == 1
                 change(&record, numbers, shape, current, time)
                 record.updateSymbol(node, at: time)
+                if let parts = glassRemovals[node.id], case .swell(let count) = parts.first, record.swells != count {
+                    record.swells = count
+                    if let current, node.covered == nil, record.presence.motions.isEmpty {
+                        record.presence.parts = parts
+                        record.presence.move(to: 0, from: 1, current == .glass ? .linear(duration: 0.3) : current, time)
+                    }
+                }
                 if let parts = node.covered, !wasCovered {
                     if let current, let old = find(node.id, in: old) {
                         let from = record.presence.value(time)
@@ -191,7 +200,10 @@ import Foundation
                 if !glassRemovals.isEmpty, let parts = Self.glassPiece(in: child, where: { glassRemovals[$0.id] != nil }).flatMap({ glassRemovals[$0.id] }), !parts.isEmpty { transition.removal = parts }
                 if let removal = removals[node.id] { transition.removal = removal }
                 if let twin = twins.ends[child.id] { transition.removal = twin }
-                leaving.append((node.id, Ghost(node: look, after: previous, presence: presence), transition))
+                // What was on the old glass lies on the new one, not below it.
+                let isCarried = transition.removal.contains { if case .turnInto = $0 { true } else { false } }
+                let last = isCarried ? find(node.id, in: new)?.children.last?.id : nil
+                leaving.append((node.id, Ghost(node: look, after: last ?? previous, presence: presence), transition))
         }
         findRemoved(old)
         visit(new, inherited: animation, isInPlace: true)
@@ -348,7 +360,9 @@ import Foundation
     /// The view with the glass, below the modifiers around it. Stops at a transition that the app chose.
     private static func glassPiece(in node: RenderNode, where isPiece: (RenderNode) -> Bool) -> RenderNode? {
         if isPiece(node) { return node }
-        return node.transition == nil && node.children.count == 1 ? glassPiece(in: node.children[0], where: isPiece) : nil
+        guard node.transition?.isFromGlass != false, node.children.count == 1 || node.transition?.goesInside == false else { return nil }
+        for child in node.children { if let piece = glassPiece(in: child, where: isPiece) { return piece } }
+        return nil
     }
     /// Fades what lies on a piece of glass. The glass itself is the first child.
     private static func fadeContent(_ node: inout RenderNode, _ away: Double) {
@@ -357,14 +371,23 @@ import Foundation
                 node.children[i].opacity *= min(max(1 - away, 0), 1)
                 node.children[i].blurRadius += max(8 * away, 0)
             }
-        } else if node.children.count == 1 { fadeContent(&node.children[0], away) }
+        } else { for i in node.children.indices { fadeContent(&node.children[i], away) } }
     }
 
-    private static func dropGlass(_ node: inout RenderNode) {
-        for i in node.children.indices {
-            if case .glass = node.children[i].content { node.children[i].content = .group }
-            dropGlass(&node.children[i])
-        }
+    /// Finds the node whose first child is the glass, below what only lies around it.
+    @discardableResult private static func eachGlass(_ node: inout RenderNode, others: (inout RenderNode) -> Void = { _ in }, _ change: (inout RenderNode) -> Void) -> Bool {
+        if let first = node.children.first, case .glass = first.content { change(&node); return true }
+        let found = node.children.indices.filter { eachGlass(&node.children[$0], others: others, change) }
+        if !found.isEmpty { for i in node.children.indices where !found.contains(i) { others(&node.children[i]) } }
+        return !found.isEmpty
+    }
+    /// Moves, shrinks, blurs and fades what lies on glass, as measured on `-page flow` of test-apps/14-glass-swiftui.
+    private static func carry(_ node: inout RenderNode, by offset: CGSize, _ away: Double) {
+        node.frame.origin.x += offset.width * away
+        node.frame.origin.y += offset.height * away
+        node.transforms.append(.scale(x: 1 - 0.4 * away, y: 1 - 0.4 * away, anchor: .center))
+        node.opacity *= min(max(1 - away * away * away, 0), 1)
+        node.blurRadius += 6 * away * away
     }
 
     /// Makes panels of glass smaller, down to `start` in the node's own coordinates. What lies on them keeps its size, and fades.
@@ -452,10 +475,29 @@ import Foundation
                 node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
                 node.transforms.append(.scale(x: max(1 + (scale - 1) * away, 0.01), y: max(1 + (scale - 1) * away, 0.01), anchor: .center))
                 Self.fadeContent(&node, away)
-            case .content(let offset):
-                node.frame.origin.x += offset.width * away; node.frame.origin.y += offset.height * away
-                Self.fadeContent(&node, 2 * away)
-                Self.dropGlass(&node)
+            case .swell:
+                let part = min(max(4 * away * (1 - away), 0), 1), growth = 1 + min(0.2, 12 / max(size.width, size.height, 1)) * part
+                node.transforms.append(.scale(x: growth, y: growth, anchor: .center))
+                Self.eachGlass(&node) { node in
+                    for i in node.children.indices.dropFirst() { node.children[i].blurRadius += 5 * part; node.children[i].opacity *= 1 - 0.4 * part }
+                }
+            case .turnInto(let offset):
+                Self.eachGlass(&node, others: { $0.opacity *= min(max(1 - 3 * away, 0), 1) }) { node in
+                    node.children[0].content = .group
+                    for i in node.children.indices.dropFirst() { Self.carry(&node.children[i], by: offset, min(max(2 * away, 0), 1)) }
+                }
+            case .turnFrom(let start):
+                Self.eachGlass(&node) { node in
+                    guard case .glass(var glass) = node.children[0].content, !glass.shapes.isEmpty else { return }
+                    let full = glass.shapes[0].rect, half = min(full.width, full.height) / 2, isRound = glass.shapes[0].cornerRadius >= half - 0.01
+                    func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * away }
+                    let width = max(mix(full.width, start.width), 1), height = max(mix(full.height, start.height), 1)
+                    glass.shapes[0].rect = CGRect(x: mix(full.midX, start.midX) - width / 2, y: mix(full.midY, start.midY) - height / 2, width: width, height: height)
+                    glass.shapes[0].cornerRadius = isRound ? min(width, height) / 2 : min(glass.shapes[0].cornerRadius, min(width, height) / 2)
+                    node.children[0].content = .glass(glass)
+                    let offset = CGSize(width: start.midX - full.midX, height: start.midY - full.midY)
+                    for i in node.children.indices.dropFirst() { Self.carry(&node.children[i], by: offset, min(max(2 * away, -0.1), 1)) }
+                }
             case .grow(let start, let isCentred): Self.grow(&node, from: start, isCentred: isCentred, away)
             case .zoom(let start, let full, let radius): Self.zoom(&node, from: start, full: full, cornerRadius: radius, away)
             case .dim(let opacity):
