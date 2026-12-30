@@ -5,7 +5,7 @@ MENU(UIMenuApplication, "application") MENU(UIMenuFile, "file") MENU(UIMenuEdit,
 MENU(UIMenuAbout, "about") MENU(UIMenuPreferences, "preferences") MENU(UIMenuServices, "services") MENU(UIMenuHide, "hide") MENU(UIMenuQuit, "quit") MENU(UIMenuNewScene, "new-scene")
 MENU(UIMenuOpen, "open") MENU(UIMenuOpenRecent, "open-recent") MENU(UIMenuClose, "close") MENU(UIMenuPrint, "print") MENU(UIMenuDocument, "document")
 MENU(UIMenuUndoRedo, "undo-redo") MENU(UIMenuStandardEdit, "standard-edit") MENU(UIMenuFind, "find") MENU(UIMenuReplace, "replace") MENU(UIMenuShare, "share") MENU(UIMenuTextStyle, "text-style")
-MENU(UIMenuSpelling, "spelling") MENU(UIMenuSubstitutions, "substitutions") MENU(UIMenuTransformations, "transformations") MENU(UIMenuSpeech, "speech") MENU(UIMenuLookup, "lookup") MENU(UIMenuLearn, "learn")
+MENU(UIMenuAutoFill, "autofill") MENU(UIMenuSpelling, "spelling") MENU(UIMenuSubstitutions, "substitutions") MENU(UIMenuTransformations, "transformations") MENU(UIMenuSpeech, "speech") MENU(UIMenuLookup, "lookup") MENU(UIMenuLearn, "learn")
 MENU(UIMenuFont, "font") MENU(UIMenuTextSize, "text-size") MENU(UIMenuTextColor, "text-color") MENU(UIMenuAlignment, "alignment") MENU(UIMenuToolbar, "toolbar") MENU(UIMenuSidebar, "sidebar")
 MENU(UIMenuFullscreen, "fullscreen") MENU(UIMenuMinimizeAndZoom, "minimize-and-zoom") MENU(UIMenuBringAllToFront, "bring-all-to-front") MENU(UIMenuRoot, "root")
 

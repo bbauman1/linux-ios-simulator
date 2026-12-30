@@ -23,7 +23,6 @@ extension UIBarButtonItem {
 // `NSAttributedString()`, which Swift's Foundation for Linux lacks. It can't be added as a plain init().
 extension NSAttributedString { public convenience init(_empty: Void = ()) { self.init(string: "") } }
 extension NSMutableAttributedString { public convenience init(_emptyMutable: Void = ()) { self.init(string: "") } }
-public func UIGraphicsBeginImageContext(_ size: CGSize) { UIGraphicsBeginImageContextWithOptions(size, true, 1) }
 extension UIGraphicsPDFRenderer {
     public func writePDF(to url: URL, @_implicitSelfCapture withActions actions: @escaping (UIGraphicsPDFRendererContext) -> Void) throws {
         try pdfData(actions: actions).write(to: url, options: .atomic)
@@ -77,7 +76,6 @@ public let kStylisticAlternativesType = 35, kStylisticAltOneOnSelector = 2, kSty
 public let kStylisticAltFourOnSelector = 8, kStylisticAltFiveOnSelector = 10, kStylisticAltSixOnSelector = 12, kStylisticAltSevenOnSelector = 14
 
 // UITableView.appearance() and the like. UIKit answers with a stand-in that records what is set on it.
-extension UIViewController: UIAppearanceContainer {}
 extension UIAppearance where Self: _SIMObject {
     public static func appearance() -> Self { appearance(whenContainedInInstancesOf: []) }
     public static func appearance(whenContainedInInstancesOf containers: [any UIAppearanceContainer.Type]) -> Self {

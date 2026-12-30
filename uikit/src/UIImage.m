@@ -534,9 +534,9 @@ SIMCGContext *SIMImageContext(size_t w, size_t h, double k, BOOL opaque);  // CG
 - (NSData *)PNGDataWithActions:(void (NS_NOESCAPE ^)(UIGraphicsImageRendererContext *))actions { return UIImagePNGRepresentation([self imageWithActions:actions]); }
 @end
 
-static NSMutableArray<UIGraphicsImageRendererContext *> *gImageContexts;
+#define gImageContexts SIMThreadStack(SIMStackImageContexts)
+void UIGraphicsBeginImageContext(CGSize size) { UIGraphicsBeginImageContextWithOptions(size, NO, 1); }
 void UIGraphicsBeginImageContextWithOptions(CGSize size, BOOL opaque, CGFloat scale) {
-  if (!gImageContexts) gImageContexts = [NSMutableArray new];
   UIGraphicsImageRendererFormat *f = [UIGraphicsImageRendererFormat new];
   f.opaque = opaque;
   if (scale > 0) f.scale = scale;
@@ -544,7 +544,7 @@ void UIGraphicsBeginImageContextWithOptions(CGSize size, BOOL opaque, CGFloat sc
   [gImageContexts addObject:c];
   UIGraphicsPushContext(c.CGContext);
 }
-UIImage *UIGraphicsGetImageFromCurrentImageContext(void) { return gImageContexts.lastObject.currentImage; }
+UIImage *UIGraphicsGetImageFromCurrentImageContext(void) { return [(UIGraphicsImageRendererContext *)gImageContexts.lastObject currentImage]; }
 void UIGraphicsEndImageContext(void) { if (gImageContexts.count) { [gImageContexts removeLastObject]; UIGraphicsPopContext(); } }
 void UIRectFill(CGRect r) { CGContextRef c = UIGraphicsGetCurrentContext(); if (c) CGContextFillRect(c, r); }
 
