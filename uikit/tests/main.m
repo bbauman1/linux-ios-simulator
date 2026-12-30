@@ -115,6 +115,15 @@ static void TestStatusBar(NSString *dir) {
   [page dismissViewControllerAnimated:NO completion:nil];
   SIMHostAdvance(0.5);
   CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  // A page that fills the screen decides on top of a sheet too.
+  BarPage *sheet = [BarPage new];
+  sheet.modalPresentationStyle = UIModalPresentationPageSheet;
+  [page presentViewController:sheet animated:NO completion:nil];
+  [sheet presentViewController:front animated:NO completion:nil];
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  [page dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(0.5);
+  CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
   // In a navigation controller the bar's style decides, and the page whether it hides.
   BarPage *inner = [BarPage new];
   inner.style = UIStatusBarStyleLightContent;

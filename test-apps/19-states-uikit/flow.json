@@ -1,0 +1,38 @@
+{
+  "scenarios": [
+    { "args": ["-page", "editing"], "steps": [
+      { "shot": "editing-off" }, { "record": "editing" }, { "tapLabel": "Edit" }, { "wait": 1 }, { "stopRecord": true }, { "shot": "editing" },
+      { "tapAt": [27, 197] }, { "wait": 1 }, { "shot": "editing-confirm" }
+    ] },
+    { "args": ["-page", "editing"], "steps": [
+      { "tapLabel": "Edit" }, { "wait": 1 },
+      { "record": "editing-move" }, { "drag": [370, 153, 370, 262] }, { "wait": 1 }, { "stopRecord": true }, { "shot": "editing-moved" }
+    ] },
+    { "args": ["-page", "editing-grouped"], "steps": [{ "tapLabel": "Edit" }, { "wait": 1 }, { "shot": "editing-grouped" }] },
+    { "args": ["-page", "refresh-40"], "steps": [{ "wait": 1 }, { "shot": "refresh-40" }] },
+    { "args": ["-page", "refresh-80"], "steps": [{ "wait": 1 }, { "shot": "refresh-80" }] },
+    { "args": ["-page", "refresh"], "steps": [
+      { "record": "refresh" }, { "drag": [200, 200, 200, 600] }, { "wait": 4 }, { "stopRecord": true }, { "shot": "refresh-done" }
+    ] },
+    { "args": ["-page", "refresh-title"], "steps": [
+      { "record": "refresh-title" }, { "drag": [200, 200, 200, 600] }, { "wait": 4 }, { "stopRecord": true }, { "shot": "refresh-title-done" }
+    ] },
+    { "args": ["-page", "dots"], "steps": [{ "shot": "dots" }] },
+    { "args": ["-page", "search"], "steps": [
+      { "shot": "search-off" }, { "record": "search" }, { "tap": "search" }, { "wait": 1 }, { "stopRecord": true }, { "shot": "search-on" },
+      { "type": "So" }, { "wait": 1 }, { "shot": "search-typed" }
+    ] },
+    { "args": ["-page", "tokens"], "steps": [{ "wait": 1 }, { "shot": "search-tokens" }] },
+    { "args": ["-page", "select"], "steps": [{ "shot": "select" }] },
+    { "args": ["-page", "index"], "steps": [{ "shot": "index" }, { "tapAt": [385, 480] }, { "wait": 1 }, { "shot": "index-tapped" }] },
+    { "args": ["-page", "empty"], "steps": [{ "shot": "empty" }] },
+    { "args": ["-page", "empty-buttons"], "steps": [{ "shot": "empty-buttons" }] },
+    { "args": ["-page", "loading"], "steps": [{ "shot": "loading" }] },
+    { "args": ["-page", "no-results"], "steps": [{ "shot": "no-results" }] },
+    { "args": ["-page", "lists"], "steps": [{ "shot": "lists" }] },
+    { "args": ["-page", "controls"], "steps": [{ "shot": "controls" }] },
+    { "args": ["-page", "drag"], "steps": [
+      { "record": "drag" }, { "drag": [120, 169, 120, 345, 1] }, { "wait": 1 }, { "stopRecord": true }, { "shot": "dragged" }
+    ] }
+  ]
+}

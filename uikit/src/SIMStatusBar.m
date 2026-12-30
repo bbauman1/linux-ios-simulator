@@ -29,16 +29,29 @@ static const void *gSeen[24];
 // For apps from before iOS 7's way, which set the bar on the application.
 static UIStatusBarStyle gAppStyle;
 static BOOL gAppHidden;
+// The Info.plist says how they start. The app may set them before the first frame.
+static void ReadStart(void) {
+  static BOOL done;
+  if (done) return;
+  done = YES;
+  NSBundle *b = NSBundle.mainBundle;
+  gAppHidden = [[b objectForInfoDictionaryKey:@"UIStatusBarHidden"] boolValue];
+  NSString *style = [b objectForInfoDictionaryKey:@"UIStatusBarStyle"];
+  if ([style isEqual:@"UIStatusBarStyleLightContent"]) gAppStyle = UIStatusBarStyleLightContent;
+  if ([style isEqual:@"UIStatusBarStyleDarkContent"]) gAppStyle = UIStatusBarStyleDarkContent;
+}
 
 void SIMStatusBarChanged(void) { gAsk = YES; }
 static BOOL PagesDecide(void) { id v = [NSBundle.mainBundle objectForInfoDictionaryKey:@"UIViewControllerBasedStatusBarAppearance"]; return !v || [v boolValue]; }
 
 // Presented pages that don't fill the screen leave the bar to the page below, unless they ask for it.
 static UIViewController *Above(UIViewController *c) {
-  UIViewController *p = c.presentedViewController;
-  if (!p || p.isBeingDismissed) return nil;
-  UIModalPresentationStyle s = p.modalPresentationStyle;
-  return s == UIModalPresentationFullScreen || s == UIModalPresentationOverFullScreen ? p : p.modalPresentationCapturesStatusBarAppearance ? p : nil;
+  // A full-screen page can also stand on a sheet.
+  for (UIViewController *p = c.presentedViewController; p && !p.isBeingDismissed; p = p.presentedViewController) {
+    UIModalPresentationStyle s = p.modalPresentationStyle;
+    if (s == UIModalPresentationFullScreen || s == UIModalPresentationOverFullScreen || p.modalPresentationCapturesStatusBarAppearance) return p;
+  }
+  return nil;
 }
 UIViewController *SIMStatusBarPage(UIWindow *w, SEL child) {
   UIViewController *c = w.rootViewController;
@@ -76,11 +89,7 @@ void SIMUpdateStatusBar(CALayer *screen) {
     gBar.anchorPoint = CGPointZero;
     gBar.zPosition = UIWindowLevelStatusBar;
     gBar.contentsScale = UIScreen.mainScreen.scale;
-    NSBundle *b = NSBundle.mainBundle;
-    gAppHidden = [[b objectForInfoDictionaryKey:@"UIStatusBarHidden"] boolValue];
-    NSString *style = [b objectForInfoDictionaryKey:@"UIStatusBarStyle"];
-    if ([style isEqual:@"UIStatusBarStyleLightContent"]) gAppStyle = UIStatusBarStyleLightContent;
-    if ([style isEqual:@"UIStatusBarStyleDarkContent"]) gAppStyle = UIStatusBarStyleDarkContent;
+    ReadStart();
     [gBar setNeedsDisplay];
     gHome = [_UIHomeIndicatorLayer layer];
     gHome.anchorPoint = CGPointZero;
@@ -125,10 +134,10 @@ BOOL SIMStatusBarFollows(const void *pixels, int64_t row) {
   }
   return changed;
 }
-UIStatusBarStyle SIMAppStatusBarStyle(void) { return PagesDecide() ? gStyle : gAppStyle; }
-BOOL SIMAppStatusBarHidden(void) { return PagesDecide() ? gHidden : gAppHidden; }
-void SIMSetAppStatusBar(UIStatusBarStyle style, BOOL hidden) { gAppStyle = style; gAppHidden = hidden; gAsk = YES; }
-UIStatusBarStyle SIMOwnStatusBarStyle(void) { return gAppStyle; }
-BOOL SIMOwnStatusBarHidden(void) { return gAppHidden; }
+UIStatusBarStyle SIMAppStatusBarStyle(void) { ReadStart(); return PagesDecide() ? gStyle : gAppStyle; }
+BOOL SIMAppStatusBarHidden(void) { ReadStart(); return PagesDecide() ? gHidden : gAppHidden; }
+void SIMSetAppStatusBar(UIStatusBarStyle style, BOOL hidden) { ReadStart(); gAppStyle = style; gAppHidden = hidden; gAsk = YES; }
+UIStatusBarStyle SIMOwnStatusBarStyle(void) { ReadStart(); return gAppStyle; }
+BOOL SIMOwnStatusBarHidden(void) { ReadStart(); return gAppHidden; }
 /// For tests: hidden, dark or light.
 NSString *SIMHostStatusBar(void) { return !gBar || gBar.hidden ? @"hidden" : gBar->_light ? @"light" : @"dark"; }

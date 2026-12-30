@@ -180,7 +180,7 @@ limits an app to those simulators. A scenario with `"keyboard": true` needs the 
 | `keys` | Text to tap on the on-screen keyboard; `\n` taps return. The simulator must have its on-screen keyboard showing (I/O > Keyboard > Toggle Software Keyboard). `type` hides it again |
 | `wait` | Seconds |
 | `longPress` | Identifier, held for 1 second |
-| `drag` | [x0, y0, x1, y1] in points, with a short rest before moving |
+| `drag` | [x0, y0, x1, y1] in points, with a rest of 0.2 seconds before moving. A fifth number is a longer rest, to pick something up |
 | `hold`, `lift` | A finger that comes down or moves to [x, y] and stays there, until `"lift": true`. Only the SwiftUI runner on Linux has them so far |
 | `record`, `stopRecord` | Name of a clip of the steps in between, light appearance only |
 | `copyFile` | File in the app's Documents folder to save with the reference output, light appearance only |
