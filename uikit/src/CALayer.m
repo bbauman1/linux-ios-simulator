@@ -143,7 +143,7 @@ CALayerContentsFormat const kCAContentsFormatRGBA8Uint = @"RGBA8", kCAContentsFo
   NSMutableDictionary *_extra;
   CALayer *_model;  // of a presentation copy
 }
-@synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords;
+@synthesize simIsScreenRoot = _simIsScreenRoot, simFollowsViews = _simFollowsViews, simRecords = _simRecords, simRedraw = _simRedraw;
 @synthesize duration = _duration, repeatCount = _repeatCount, repeatDuration = _repeatDuration, autoreverses = _autoreverses, fillMode = _fillMode;
 + (instancetype)layer { return [self new]; }
 + (SrLayerKind)simLayerKind { return SR_LAYER_PLAIN; }
@@ -510,6 +510,7 @@ static id OwnInit(CALayer *l) {
   sr_layer_get(copy->_sr, SR_BORDER_COLOR, &c.r, 4); copy->_border = CGColorCreateSRGB(c.r, c.g, c.b, c.a);
   sr_layer_get(copy->_sr, SR_SHADOW_COLOR, &c.r, 4); copy->_shadow = CGColorCreateSRGB(c.r, c.g, c.b, c.a);
   copy->_model = self;
+  [self simPutOwnInto:copy at:now];
   return copy;
 }
 - (instancetype)modelLayer { return _model ?: self; }
@@ -578,13 +579,14 @@ NSUInteger SIMLayoutStamp;
   CGRect b = self.bounds;
   if (CGRectIsEmpty(b)) { sr_layer_set_picture(_sr, NULL); return; }
   SIMCGContext *c = [[SIMCGContext alloc] initTaking:sr_context_create_recording_rect(SIMRect(b))];
-  [self drawInContext:c.ref];
+  // As it looks now, if it draws from properties that are moving.
+  [_simRedraw && self.simOwnMoves ? self.presentationLayer : self drawInContext:c.ref];
   SrPicture *p = sr_context_finish_recording(c->_c);
   sr_layer_set_picture(_sr, p);
   sr_release(p);
 }
 - (void)drawInContext:(CGContextRef)c {
-  id<CALayerDelegate> d = self.delegate;
+  id<CALayerDelegate> d = self.delegate ?: _model.delegate;
   if ([d respondsToSelector:@selector(drawLayer:inContext:)]) [d drawLayer:self inContext:c];
 }
 - (void)renderInContext:(CGContextRef)c {
