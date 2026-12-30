@@ -27,6 +27,13 @@
    "sha": "577d5344c2354f911d9a5b05f2ef65128ffd0a71",
    "title": "Build tool plugins of packages, XcodeGen and CocoaPods modules, and what more open source apps need",
    "since": 1798660087.2449274
+  },
+  {
+   "pr": 482,
+   "branch": "uikit/core",
+   "sha": "31567728d762ba8962a3ad1fcba3574c1f8a4d50",
+   "title": "Settings that survive, apps that leave and come back, picking many rows, terminals, and what libraries' example apps needed",
+   "since": 1798660246.4898574
   }
  ],
  "refused": {
