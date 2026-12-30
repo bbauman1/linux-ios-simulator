@@ -44,7 +44,7 @@ private let linearTable = (0...255).map { linear(Float($0) / 255) }
 public struct CIImageOption: RawRepresentable, Hashable, Sendable { public let rawValue: String; public init(rawValue: String) { self.rawValue = rawValue }
   public static let applyOrientationProperty = Self(rawValue: "kCIImageApplyOrientationProperty"), colorSpace = Self(rawValue: "kCIImageColorSpace"), properties = Self(rawValue: "kCIImageProperties") }
 public struct CIFormat: RawRepresentable, Hashable, Sendable { public let rawValue: Int32; public init(rawValue: Int32) { self.rawValue = rawValue }
-  public static let ARGB8 = Self(rawValue: 1), BGRA8 = Self(rawValue: 2), RGBA8 = Self(rawValue: 3), RGBAh = Self(rawValue: 4), RGBAf = Self(rawValue: 5) }
+  public static let ARGB8 = Self(rawValue: 1), BGRA8 = Self(rawValue: 2), RGBA8 = Self(rawValue: 3), RGBAh = Self(rawValue: 4), RGBAf = Self(rawValue: 5), RGBA16 = Self(rawValue: 6) }
 
 public final class CIImage: NSObject, NSCopying, @unchecked Sendable {
   public let extent: CGRect
