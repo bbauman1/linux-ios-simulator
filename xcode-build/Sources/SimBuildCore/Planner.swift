@@ -667,6 +667,7 @@ public final class Planner {
                 arguments += toolchain.implicitImports.flatMap { ["-Xfrontend", "-import-module", "-Xfrontend", $0] }
                 // What two modules offer together, such as managedObjectContext in SwiftUI's environment, is seen in every file on Apple.
                 let imported = Set(sources.flatMap(importedModules))
+                let seesOnlyImports = settings.bool("SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY")
                 for name in ["CoreData", "SwiftData"] where simulatorModules.contains(where: { $0.contains("/_\(name)_SwiftUI.swiftmodule") }) {
                     if imported.isSuperset(of: [name, "SwiftUI"]) {
                         arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "_\(name)_SwiftUI"]
@@ -674,7 +675,8 @@ public final class Planner {
                 }
                 // A framework's own header is seen in all its Swift files, and so is what it imports. CocoaPods writes one with UIKit for every pod.
                 if sources.contains(where: { notes.isTrue("names UIKit", about: $0) { $0.contains("UI") && $0.contains(#/\bUI[A-Z]/#) } }), simulatorModules.contains(where: { $0.contains("/UIKit.swiftmodule") }),
-                   headersImport("UIKit", target) {
+                   // SwiftUI brings it along too, which a file that sees only what it imports has to be told.
+                   headersImport("UIKit", target) || seesOnlyImports && imported.contains("SwiftUI") {
                     arguments += ["-Xfrontend", "-import-module", "-Xfrontend", "UIKit"]
                 }
                 if !toolchain.objcInterop {

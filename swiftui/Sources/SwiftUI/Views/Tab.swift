@@ -228,11 +228,11 @@ struct PreferredSchemeKey: WindowPreferenceKey {
 public struct TabSection<Header: View, Content: View>: View {
     let content: Content, header: Header
     @State private var id = Int.random(in: 1...Int.max)
-    nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) { (self.content, self.header) = (content(), header()) }
-    nonisolated public init(@ViewBuilder content: () -> Content) where Header == EmptyView { (self.content, header) = (content(), EmptyView()) }
-    nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header) = (content(), Text(title)) }
+    @_disfavoredOverload nonisolated public init(@ViewBuilder content: () -> Content, @ViewBuilder header: () -> Header) { (self.content, self.header) = (content(), header()) }
+    @_disfavoredOverload nonisolated public init(@ViewBuilder content: () -> Content) where Header == EmptyView { (self.content, header) = (content(), EmptyView()) }
+    @_disfavoredOverload nonisolated public init(_ title: LocalizedStringKey, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header) = (content(), Text(title)) }
     @_disfavoredOverload nonisolated public init<S: StringProtocol>(_ title: S, @ViewBuilder content: () -> Content) where Header == Text { (self.content, header) = (content(), Text(title)) }
-    // What the builder makes of several tabs is known to hold tabs, so that the section can be hidden like one of them.
+    // What the builder makes of several tabs is known to hold tabs, so that the section can be hidden like one of them. The builder of views is for tabs it can't take.
     nonisolated public init<V: Hashable>(@TabContentBuilder<V> content: () -> Content, @ViewBuilder header: () -> Header) where Content: TabContent, Content.TabValue == V { (self.content, self.header) = (content(), header()) }
     nonisolated public init<V: Hashable>(@TabContentBuilder<V> content: () -> Content) where Header == EmptyView, Content: TabContent, Content.TabValue == V { (self.content, header) = (content(), EmptyView()) }
     nonisolated public init<V: Hashable>(_ title: LocalizedStringKey, @TabContentBuilder<V> content: () -> Content) where Header == Text, Content: TabContent, Content.TabValue == V { (self.content, header) = (content(), Text(title)) }

@@ -41,5 +41,6 @@ extension TabContent {
     nonisolated public func sectionActions<Content: View>(@ViewBuilder content: () -> Content) -> some TabContent<TabValue> { self }
     nonisolated public func swipeActions<Content: View>(edge: HorizontalEdge = .trailing, allowsFullSwipe: Bool = true, @ViewBuilder content: () -> Content) -> some TabContent<TabValue> { self }
     /// Hidden tabs leave the bar.
+    nonisolated public func hidden() -> some TabContent<TabValue> { hidden(true) }  // or View's would be taken, which keeps the space
     @TabContentBuilder<TabValue> nonisolated public func hidden(_ hidden: Bool = true) -> some TabContent<TabValue> { if !hidden { self } }
 }
