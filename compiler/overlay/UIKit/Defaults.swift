@@ -99,18 +99,6 @@ extension UIWindow.Level: @retroactive Comparable {
 extension UIFontDescriptor.FeatureKey {
   public static let type = featureIdentifier, selector = typeIdentifier
 }
-extension UIFont {
-  public struct Width: Hashable, RawRepresentable, Sendable {
-    public let rawValue: CGFloat
-    public init(rawValue: CGFloat) { self.rawValue = rawValue }
-    public init(_ rawValue: CGFloat) { self.rawValue = rawValue }
-    public static let compressed = Self(-0.3), condensed = Self(-0.2), standard = Self(0), expanded = Self(0.2)
-  }
-  public class func systemFont(ofSize size: CGFloat, weight: Weight, width: Width) -> UIFont {
-    let traits: [UIFontDescriptor.TraitKey: Any] = [.weight: weight, .width: width.rawValue]
-    return UIFont(descriptor: systemFont(ofSize: size, weight: weight).fontDescriptor.addingAttributes([.traits: traits]), size: size)
-  }
-}
 extension NSValue {
   public func getValue(_ value: UnsafeMutableRawPointer, size: Int) { getValue(value) }
 }
