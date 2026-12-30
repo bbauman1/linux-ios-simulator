@@ -129,6 +129,14 @@
    "title": "Vision, Apple Pay and Wallet, health records, 3D files and particles, and true constants",
    "body": "**New behaviour**\n- **Vision**: rectangles, documents, contours, text areas, horizon, saliency, foreground and person masks, registration, optical flow, tracking, trajectories and feature prints, in the `VN` classes and in the newer Swift API. It is classic image processing of our own. Requests that need Apple's trained models give no results and say so.\n- **PassKit**: a payment sheet with a made-up card, passes from `.pkpass` files, their view and library, and the buttons.\n- **HealthKit**: electrocardiograms, hearing tests, prescriptions, moods, questionnaires, documents, workout sessions and their live builder.\n- **SceneKit**: Collada files, particles, constraints, bones and morphing, animations of materials, lights and cameras.\n- **UserNotifications**: triggers by place.\n- **Intents**: the classes of an app's `.intentdefinition` files, which simbuild now generates.\n- **Sound**: the sequencer, audio units of an app's own, and what AudioKit needs.\n- **Natural Language**: an app's own word lists and vectors, and a simple mood score.\n- **CloudKit** zones by operation, **Photos** history since a change token, loading more properties of films, network connections with TLS as a server, reading and writing geometry with `NSCoder`.\n- True values for about 1,600 constants, and Apple's parents for about 170 classes and 180 protocols.\n\n**Fixes**\n- `scripts/get-objc-compiler.sh` had lost the line that reads `--only-compiler` in a merge, and stopped with \"unbound variable\".\n- Generated names that do nothing had hidden working ones, for example the identifiers of MusicKit's items.\n- A SceneKit constraint that looks for obstacles no longer runs into itself.\n\n**Limits**: `frameworks/README.md` lists what is missing in each module.\n\n**Tests**: 52 test programs on UIKit and the tests of the changed modules without UIKit pass, as do simbuild's 104.",
    "since": 1798667290.0943213
+  },
+  {
+   "pr": 1000033,
+   "branch": "mapkit/more-apps",
+   "sha": "6c518334d8dc012dcdcc96c3cff3e986c5d84c46",
+   "title": "Run more open source map and location apps",
+   "body": "Names and fixes that unedited open source map and location apps needed. PizzaShop, Fitness and Shuttle Tracker build from their own source with these changes and open.\n\n**A bug found on the way:** a running UIViewPropertyAnimator is kept alive now. Before, an animation stopped halfway if the app didn't hold on to its animator.\n\n**Swift and the source rewriter**\n- `override weak var`, and `override` of `responds(to:)` and `forwardingTarget(for:)`, which decide what UIKit asks a delegate\n- structs with private properties that have a value get their second memberwise init\n- `UIView.animate` with a SwiftUI animation, `Date.ComponentsFormatStyle`\n\n**Frameworks**\n- Vision's Swift requests, SceneKit scenes inside a Metal pass, scenes in ARSCNView, StoreKit product pages (a placeholder page), NSMetadataQuery, String transforms, beacon constraints, units by locale and use\n- MapKit's C-style rectangle and point functions, subclasses of MKMultiPoint, camera keyframes\n- several SwiftUI and UIKit names\n\n**Building:** `run` starts the app and not its App Clip.\n\n**Checked** on e406c71a, built from scratch: bridge tests answers, privates, weak, recognizers, services, objc, names, member-names; 120 of 120 MapKitTests; FoundationAdditions 191, CoreFoundation 127, App Intents 20; simbuild's NeedsRewriter, ObjCApp, Nib and BuildGraph tests. Then main was merged again, with small repairs in the build tool and Core Location; of that only simbuild was built by hand, and the merge queue tests the rest. The three apps were built and played on an earlier commit of this branch. The Vision requests, metadata query, beacon constraint and product page have no tests of their own yet.",
+   "since": 1798667366.759542
   }
  ],
  "refused": {
@@ -139,8 +147,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798667368.175142,
-  "beat": 1798667368.175142
+  "since": 1798667373.0888116,
+  "beat": 1798667373.0888116
  },
  "limit": 8,
  "runs": [
@@ -443,7 +451,7 @@
   1000014,
   1000019
  ],
- "last": 1000032,
+ "last": 1000033,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
