@@ -1,7 +1,7 @@
 #import "UIKitPrivate.h"
 
 
-@implementation UIResponder
+@implementation UIResponder { SIM_SWIFT_HALF }
 - (UIResponder *)nextResponder { return nil; }
 - (BOOL)canBecomeFirstResponder { return NO; }
 - (BOOL)canResignFirstResponder { return YES; }
