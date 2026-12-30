@@ -26,8 +26,6 @@ extension SCNCameraController {
   public var isInertiaRunning: Bool { get { _simKept(self, "isInertiaRunning") ?? false } set { _simKeep(self, "isInertiaRunning", newValue) } }
 }
 extension SCNNode {
-  public var morpher: SCNMorpher? { get { _simKept(self, "morpher") ?? nil } set { _simKeep(self, "morpher", newValue) } }
-  public var skinner: SCNSkinner? { get { _simKept(self, "skinner") ?? nil } set { _simKeep(self, "skinner", newValue) } }
   public var filters: [CIFilter]? { get { _simKept(self, "filters") ?? nil } set { _simKeep(self, "filters", newValue) } }
   public var rendererDelegate: (any SCNNodeRendererDelegate)? { get { _simKept(self, "rendererDelegate") ?? nil } set { _simKeep(self, "rendererDelegate", newValue) } }
   public var particleSystems: [SCNParticleSystem]? { get { _simKept(self, "particleSystems") ?? nil } set { _simKeep(self, "particleSystems", newValue) } }
@@ -79,8 +77,6 @@ extension SCNCamera {
   public var whiteBalanceTint: CGFloat { get { _simKept(self, "whiteBalanceTint") ?? 0 } set { _simKeep(self, "whiteBalanceTint", newValue) } }
 }
 extension SCNGeometry {
-  public var edgeCreasesElement: SCNGeometryElement? { get { _simKept(self, "edgeCreasesElement") ?? nil } set { _simKeep(self, "edgeCreasesElement", newValue) } }
-  public var edgeCreasesSource: SCNGeometrySource? { get { _simKept(self, "edgeCreasesSource") ?? nil } set { _simKeep(self, "edgeCreasesSource", newValue) } }
   public var geometrySourceChannels: [NSNumber]? { get { _simKept(self, "geometrySourceChannels") ?? nil } set { _simKeep(self, "geometrySourceChannels", newValue) } }
 }
 extension SCNGeometrySource.Semantic {
@@ -93,13 +89,6 @@ extension SCNGeometryElement {
 }
 extension SCNAnimation {
   public var animationEvents: [SCNAnimationEvent]? { get { _simKept(self, "animationEvents") ?? nil } set { _simKeep(self, "animationEvents", newValue) } }
-}
-extension SCNAnimationPlayer {
-  public var animation: SCNAnimation { get { _simKept(self, "animation") ?? _missing() } set { _simKeep(self, "animation", newValue) } }
-}
-extension SCNSkinner {
-  public var boneWeights: SCNGeometrySource { get { _simKept(self, "boneWeights") ?? _missing() } set { _simKeep(self, "boneWeights", newValue) } }
-  public var boneIndices: SCNGeometrySource { get { _simKept(self, "boneIndices") ?? _missing() } set { _simKeep(self, "boneIndices", newValue) } }
 }
 extension SCNAudioPlayer {
   public var audioNode: AVAudioNode? { get { _simKept(self, "audioNode") ?? nil } set { _simKeep(self, "audioNode", newValue) } }

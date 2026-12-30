@@ -20,22 +20,16 @@ func _idle(_ what: String = #function) {
 func _unavailable() -> any Error { CocoaError(.featureUnsupported) }
 
 extension SCNScene {
-  public convenience init(URL: URL, options: [SCNSceneSource.LoadingOption : Any]? = nil) throws { self.init() }
+  public convenience init(URL: URL, options: [SCNSceneSource.LoadingOption : Any]? = nil) throws { self.init(); try SceneFile(URL).fill(self) }
   public func addParticleSystem(_ a: SCNParticleSystem, transform: SCNMatrix4) { _idle() }
   public func removeParticleSystem(_ a: SCNParticleSystem) { _idle() }
   public func removeAllParticleSystems() { _idle() }
-}
-extension SCNScene.Attribute {
 }
 public protocol SCNSceneExportDelegate: NSObjectProtocol {
   func write(_ a: UIImage, withSceneDocumentURL: URL, originalImageURL: URL?) -> URL?
 }
 extension SCNSceneExportDelegate {
   public func write(_ a: UIImage, withSceneDocumentURL: URL, originalImageURL: URL?) -> URL? { nil }
-}
-extension SCNView {
-}
-extension SCNView.Option {
 }
 public protocol SCNCameraControlConfiguration {
   var allowsTranslation: Bool { get }
@@ -84,14 +78,10 @@ public protocol SCNBoundingVolume {
   var boundingBox: (min: SCNVector3, max: SCNVector3) { get }
   var boundingSphere: (center: SCNVector3, radius: Float) { get }
 }
-extension SCNHitTestOption {
-}
 public enum SCNNodeFocusBehavior: Int, Sendable {
   case none
   case occluding
   case focusable
-}
-extension SCNReferenceNode {
 }
 extension SCNSceneRenderer {
   public func present(_ a: SCNScene, with: SKTransition, incomingPointOfView: SCNNode?, completionHandler: (() -> Void)?) { completionHandler?() }
@@ -105,10 +95,6 @@ extension SCNSceneRenderer {
   public var isTemporalAntialiasingEnabled: Bool { false }
   public var usesReverseZ: Bool { false }
 }
-extension SCNDebugOptions {
-}
-extension SCNSceneRendererDelegate {
-}
 open class SCNLayer: NSObject, @unchecked Sendable {
   open var scene: SCNScene? = nil
 }
@@ -119,28 +105,14 @@ extension SCNRenderer {
   public func render(withViewport: CGRect, commandBuffer: any MTLCommandBuffer, passDescriptor: MTLRenderPassDescriptor) { _idle() }
   public func updateProbes(_ a: [SCNNode], atTime: CFTimeInterval) { _idle() }
 }
-extension SCNHitTestResult {
-}
 extension SCNLight {
   public func attribute(forKey: String) -> Any? { _idle(); return nil }
   public func setAttribute(_ a: Any?, forKey: String) { _idle() }
-}
-extension SCNLight.LightType {
-}
-extension SCNCamera {
-}
-extension SCNMaterial.LightingModel {
-}
-extension SCNColorMask {
 }
 extension SCNMaterialProperty {
   public static func precomputedLightingEnvironmentContents(with: Data) throws -> Any { throw _unavailable() }
   public static func precomputedLightingEnvironmentContents(with: URL) throws -> Any { throw _unavailable() }
   public static func precomputedLightingEnvironmentData(forContents: Any, device: (any MTLDevice)? = nil) throws -> Data { throw _unavailable() }
-}
-extension SCNGeometry {
-}
-extension SCNLevelOfDetail {
 }
 open class SCNGeometryTessellator: NSObject, @unchecked Sendable {
   open var smoothingMode: SCNTessellationSmoothingMode = .none
@@ -157,36 +129,8 @@ public enum SCNTessellationSmoothingMode: Int, Sendable {
   case phong
   case pnTriangles
 }
-extension SCNGeometrySource {
-}
 extension SCNGeometrySource.Semantic {
   public init(_ rawValue: String) { self.rawValue = rawValue }
-}
-extension SCNGeometryElement {
-}
-extension SCNText {
-}
-extension SCNShape {
-}
-extension SCNBox {
-}
-extension SCNCapsule {
-}
-extension SCNCone {
-}
-extension SCNCylinder {
-}
-extension SCNPlane {
-}
-extension SCNPyramid {
-}
-extension SCNSphere {
-}
-extension SCNTorus {
-}
-extension SCNTube {
-}
-extension SCNAction {
 }
 public protocol SCNActionable {
   func runAction(_ a: SCNAction)
@@ -210,42 +154,22 @@ extension SCNActionable {
   public func removeAction(forKey: String) {  }
   public func removeAllActions() {  }
 }
-extension SCNTransaction {
-}
 extension SCNAnimatable {
   public func animation(forKey: String) -> CAAnimation? { nil }
   public func removeAnimation(forKey: String, fadeOutDuration: CGFloat) {  }
   public func pauseAnimation(forKey: String) {  }
   public func resumeAnimation(forKey: String) {  }
   public func isAnimationPaused(forKey: String) -> Bool { false }
-  public func addAnimationPlayer(_ a: SCNAnimationPlayer, forKey: String?) {  }
-  public func animationPlayer(forKey: String) -> SCNAnimationPlayer? { nil }
   public func removeAllAnimations(withBlendOutDuration: CGFloat) {  }
   public func removeAnimation(forKey: String, blendOutDuration: CGFloat) {  }
   public func setAnimationSpeed(_ a: CGFloat, forKey: String) {  }
 }
 open class SCNAnimationEvent: NSObject, @unchecked Sendable {
 }
-extension SCNAnimation {
-}
-open class SCNAnimationPlayer: NSObject, @unchecked Sendable {
-  open var blendFactor: CGFloat = 0
-  open var paused: Bool = false
-  open var speed: CGFloat = 0
-  open func play() { _idle() }
-  open func stop() { _idle() }
-  open func stop(withBlendOutDuration: TimeInterval) { _idle() }
-}
 open class SCNTimingFunction: NSObject, @unchecked Sendable {
   public convenience init(CAMediaTimingFunction: CAMediaTimingFunction) { self.init() }
   public convenience init(caMediaTimingFunction: CAMediaTimingFunction) { self.init() }
   public convenience init(timingMode: SCNActionTimingMode) { self.init() }
-}
-extension SCNBillboardAxis {
-}
-extension SCNLookAtConstraint {
-}
-extension SCNDistanceConstraint {
 }
 open class SCNAvoidOccluderConstraint: NSObject, @unchecked Sendable {
   open var bias: CGFloat = 0
@@ -273,8 +197,6 @@ open class SCNSliderConstraint: NSObject, @unchecked Sendable {
   private var _offset: SCNVector3?; open var offset: SCNVector3 { get { if let it = _offset { return it }; let it: SCNVector3 = SCNVector3(); _offset = it; return it } set { _offset = newValue } }
   open var radius: CGFloat = 0
 }
-extension SCNReplicatorConstraint {
-}
 open class SCNIKConstraint: NSObject, @unchecked Sendable {
   private var _chainRootNode: SCNNode?; open var chainRootNode: SCNNode { get { if let it = _chainRootNode { return it }; let it: SCNNode = SCNNode(); _chainRootNode = it; return it } set { _chainRootNode = newValue } }
   private var _targetPosition: SCNVector3?; open var targetPosition: SCNVector3 { get { if let it = _targetPosition { return it }; let it: SCNVector3 = SCNVector3(); _targetPosition = it; return it } set { _targetPosition = newValue } }
@@ -282,61 +204,6 @@ open class SCNIKConstraint: NSObject, @unchecked Sendable {
   public static func inverseKinematicsConstraint(chainRootNode: SCNNode) -> Self { _missing("inverseKinematicsConstraint") }
   open func maxAllowedRotationAngle(forJoint: SCNNode) -> CGFloat { _idle(); return 0 }
   open func setMaxAllowedRotationAngle(_ a: CGFloat, forJoint: SCNNode) { _idle() }
-}
-extension SCNTransformConstraint {
-}
-open class SCNSkinner: NSObject, @unchecked Sendable {
-  open var baseGeometry: SCNGeometry? = nil
-  private var _baseGeometryBindTransform: SCNMatrix4?; open var baseGeometryBindTransform: SCNMatrix4 { get { if let it = _baseGeometryBindTransform { return it }; let it: SCNMatrix4 = SCNMatrix4(); _baseGeometryBindTransform = it; return it } set { _baseGeometryBindTransform = newValue } }
-  open var skeleton: SCNNode? = nil
-  open var bones: [SCNNode] = []
-  open var boneInverseBindTransforms: [NSValue]? = nil
-}
-open class SCNMorpher: NSObject, @unchecked Sendable {
-  open var targets: [SCNGeometry] = []
-  open var calculationMode: SCNMorpherCalculationMode = .normalized
-  open var unifiesNormals: Bool = false
-  open var weights: [NSNumber] = []
-  open func weight(forTargetAt: Int) -> CGFloat { _idle(); return 0 }
-  open func setWeight(_ a: CGFloat, forTargetAt: Int) { _idle() }
-  open func setWeight(_ a: CGFloat, forTargetNamed: String) { _idle() }
-  open func weight(forTargetNamed: String) -> CGFloat { _idle(); return 0 }
-}
-public enum SCNMorpherCalculationMode: Int, Sendable {
-  case normalized
-  case additive
-}
-extension SCNPhysicsBody {
-}
-extension SCNPhysicsCollisionCategory {
-}
-extension SCNPhysicsShape {
-}
-extension SCNPhysicsShape.Option {
-}
-extension SCNPhysicsShape.ShapeType {
-}
-extension SCNPhysicsContactDelegate {
-}
-extension SCNPhysicsWorld {
-}
-extension SCNPhysicsWorld.TestOption {
-}
-extension SCNPhysicsWorld.TestSearchMode {
-}
-extension SCNPhysicsField {
-}
-extension SCNPhysicsHingeJoint {
-}
-extension SCNPhysicsSliderJoint {
-}
-extension SCNPhysicsBallSocketJoint {
-}
-extension SCNPhysicsConeTwistJoint {
-}
-extension SCNPhysicsVehicle {
-}
-extension SCNPhysicsVehicleWheel {
 }
 open class SCNParticleSystem: NSObject, @unchecked Sendable {
   open var emissionDuration: CGFloat = 0
@@ -489,10 +356,6 @@ public enum SCNParticleInputMode: Int, Sendable {
   case overDistance
   case overOtherProperty
 }
-extension SCNAudioSource {
-}
-extension SCNAudioPlayer {
-}
 public protocol SCNShadable {
   var program: SCNProgram? { get }
   var shaderModifiers: [SCNShaderModifierEntryPoint : String]? { get }
@@ -502,8 +365,6 @@ extension SCNShadable {
   public var program: SCNProgram? { nil }
   public var shaderModifiers: [SCNShaderModifierEntryPoint : String]? { nil }
   public var minimumLanguageVersion: NSNumber? { nil }
-}
-extension SCNShaderModifierEntryPoint {
 }
 open class SCNProgram: NSObject, @unchecked Sendable {
   open var vertexShader: String? = nil
@@ -560,50 +421,6 @@ public protocol SCNNodeRendererDelegate: NSObjectProtocol {
 }
 extension SCNNodeRendererDelegate {
   public func renderNode(_ a: SCNNode, renderer: SCNRenderer, arguments: [String : Any]) {  }
-}
-open class SCNSceneSource: NSObject, @unchecked Sendable {
-  open var url: URL? = nil
-  open var data: Data? = nil
-  public convenience init?(url: URL, options: [SCNSceneSource.LoadingOption : Any]? = nil) { self.init(); self.url = url }
-  public convenience init?(data: Data, options: [SCNSceneSource.LoadingOption : Any]? = nil) { self.init(); self.data = data }
-  public convenience init?(URL: URL, options: [SCNSceneSource.LoadingOption : Any]? = nil) { self.init() }
-  open func scene(options: [SCNSceneSource.LoadingOption : Any]? = nil) throws -> SCNScene { throw _unavailable() }
-  open func identifiersOfEntries(withClass: AnyClass) -> [String] { _idle(); return [] }
-  open func entryWithIdentifier<T>(_ a: String, withClass: T.Type) -> T? { _idle(); return nil }
-  @discardableResult open func entries(passingTest: @escaping (Any, String, UnsafeMutablePointer<ObjCBool>) -> Bool) -> [Any] { _idle(); return [] }
-  open func property(forKey: String) -> Any? { _idle(); return nil }
-}
-extension SCNSceneSource { public struct LoadingOption: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: String
-  public init(rawValue: String) { self.rawValue = rawValue }
-  public static let animationImportPolicy = LoadingOption(rawValue: "animationImportPolicy")
-  public static let assetDirectoryURLs = LoadingOption(rawValue: "assetDirectoryURLs")
-  public static let checkConsistency = LoadingOption(rawValue: "checkConsistency")
-  public static let convertToYUp = LoadingOption(rawValue: "convertToYUp")
-  public static let convertUnitsToMeters = LoadingOption(rawValue: "convertUnitsToMeters")
-  public static let createNormalsIfAbsent = LoadingOption(rawValue: "createNormalsIfAbsent")
-  public static let flattenScene = LoadingOption(rawValue: "flattenScene")
-  public static let overrideAssetURLs = LoadingOption(rawValue: "overrideAssetURLs")
-  public static let preserveOriginalTopology = LoadingOption(rawValue: "preserveOriginalTopology")
-  public static let strictConformance = LoadingOption(rawValue: "strictConformance")
-  public static let useSafeMode = LoadingOption(rawValue: "useSafeMode")
-} }
-extension SCNSceneSource { public struct AnimationImportPolicy: RawRepresentable, Hashable, @unchecked Sendable {
-  public let rawValue: String
-  public init(rawValue: String) { self.rawValue = rawValue }
-  public static let doNotPlay = AnimationImportPolicy(rawValue: "doNotPlay")
-  public static let play = AnimationImportPolicy(rawValue: "play")
-  public static let playRepeatedly = AnimationImportPolicy(rawValue: "playRepeatedly")
-  public static let playUsingSceneTimeBase = AnimationImportPolicy(rawValue: "playUsingSceneTimeBase")
-} }
-public enum SCNSceneSourceStatus: Int, Sendable {
-  case error
-  case parsing
-  case validating
-  case processing
-  case complete
-}
-extension SCNVector3 {
 }
 public enum SCNLightAreaType: Int, Sendable {
   case polygon

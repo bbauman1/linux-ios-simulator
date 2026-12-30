@@ -138,7 +138,7 @@ final class Mesh {
     if colors.count < points.count { colors = [] }
     if normals.count < points.count { flatNormals() }
   }
-  private func flatNormals() {
+  func flatNormals() {
     normals = Array(repeating: .zero, count: points.count)
     for part in parts where part.type != .line && part.type != .point {
       for i in stride(from: 0, to: part.faces.count - 2, by: 3) {
@@ -183,7 +183,7 @@ open class SCNGeometry: NSObject, NSCopying {
   open func removeMaterial(at index: Int) { materials.remove(at: index) }
   open func replaceMaterial(at index: Int, with material: SCNMaterial) { materials[index] = material }
   open func material(named name: String) -> SCNMaterial? { materials.first { $0.name == name } }
-  open var subdivisionLevel = 0, wantsAdaptiveSubdivision = true, levelsOfDetail: [SCNLevelOfDetail]?, tessellator: Any?
+  open var subdivisionLevel = 0, wantsAdaptiveSubdivision = true, levelsOfDetail: [SCNLevelOfDetail]?, edgeCreasesElement: SCNGeometryElement?, edgeCreasesSource: SCNGeometrySource?, tessellator: Any?
   open var shaderModifiers: [SCNShaderModifierEntryPoint: String]?, program: Any?
   private let given: (sources: [SCNGeometrySource], elements: [SCNGeometryElement])?
   private var made: Mesh?, madeFrom = 0
@@ -202,6 +202,7 @@ open class SCNGeometry: NSObject, NSCopying {
     if let given { mesh = Mesh(given.sources, given.elements) } else { mesh = Mesh(); build(mesh) }
     made = mesh; madeFrom = changes; return mesh
   }
+  var hasNormals: Bool { given?.sources.contains { $0.semantic == .normal } ?? true }
   /// Which material a part gets: they are used over and over.
   func material(for part: Int) -> SCNMaterial? { materials.isEmpty ? nil : materials[part % materials.count] }
 

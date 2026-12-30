@@ -235,7 +235,7 @@ struct Playing {
     default: break
     }
   }
-  private static func number(_ v: Any?) -> SIMD4<Float>? {
+  static func number(_ v: Any?) -> SIMD4<Float>? {
     switch v {
     case let v as SCNVector3: SIMD4(v.x, v.y, v.z, 0)
     case let v as SCNVector4: SIMD4(v)
@@ -269,9 +269,12 @@ extension NSValue {
 /// What an animation can change in a node.
 struct Pose {
   var position: SIMD3<Float>, orientation: simd_quatf, scale: SIMD3<Float>, opacity: Float
+  /// Numbers with a path of their own, such as the weights of a morpher
+  var others: [String: Float] = [:]
   var matrix: simd_float4x4 { simd_float4x4(position: position, orientation, scale: scale) }
   private static let axes: [Substring: Int] = ["x": 0, "y": 1, "z": 2, "w": 3]
   func value(_ path: String) -> SIMD4<Float>? {
+    if let one = others[path] { return SIMD4(repeating: one) }
     let parts = path.split(separator: "."), whole: SIMD4<Float>
     switch parts.first {
     case "position": whole = SIMD4(position, 0)
@@ -285,6 +288,7 @@ struct Pose {
     return parts.count > 1 ? Pose.axes[parts[1]].map { SIMD4(repeating: whole[$0]) } : whole
   }
   mutating func set(_ path: String, _ v: SIMD4<Float>) {
+    if others[path] != nil { others[path] = v.x; return }
     let parts = path.split(separator: "."); guard var whole = parts.first.flatMap({ value(String($0)) }) else { return }
     if parts.count > 1, let i = Pose.axes[parts[1]] { whole[i] = v.x } else { whole = v }
     switch parts[0] {

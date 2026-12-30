@@ -768,11 +768,6 @@ extension CMSync { public struct Error: Swift.Error, @unchecked Sendable {
   init() {}
 } }
 extension CMSyncProtocol {
-  public var time: CMTime { .invalid }
-  public func convertTime<T>(_ a: CMTime, to: T) -> CMTime { .invalid }
-  public func rate<T>(relativeTo: T) -> Double { 0 }
-  public func rateAndAnchorTime<T>(relativeTo: T) throws -> (rate: Double, anchorTime: CMTime, referenceTime: CMTime) { throw _unavailable() }
-  public func mightDrift<T>(relativeTo: T) -> Bool { false }
 }
 open class CMTag: NSObject, @unchecked Sendable {
   private var _rawTagValue: CMTag.Value?; open var rawTagValue: CMTag.Value { get { _rawTagValue ?? _missing() } set { _rawTagValue = newValue } }

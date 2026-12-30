@@ -6,7 +6,11 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   /// Nodes keep any value under any name. The names of their own properties don't change the properties.
   /*override*/ open func setValue(_ value: Any?, forKey key: String) { kept[key] = value }
   /*override*/ open func value(forKey key: String) -> Any? { kept[key] }
+  open func setValue(_ value: Any?, forUndefinedKey key: String) { kept[key] = value }
+  open func value(forUndefinedKey key: String) -> Any? { kept[key] }
   open var geometry: SCNGeometry? { didSet { Changes.note() } }
+  open var morpher: SCNMorpher? { didSet { morpher?.owner = self; Changes.note() } }
+  open var skinner: SCNSkinner? { didSet { if geometry == nil { geometry = skinner?.baseGeometry }; Changes.note() } }
   open var light: SCNLight? { didSet { Changes.note() } }
   open var camera: SCNCamera? { didSet { Changes.note() } }
   open var isHidden = false { didSet { Changes.note() } }
@@ -167,6 +171,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   open func copy(with zone: NSZone? = nil) -> Any { let c = SCNNode(); take(c); return c }
   func take(_ c: SCNNode) {
     (c.name, c.geometry, c.light, c.camera, c.isHidden, c.castsShadow, c.renderingOrder, c.categoryBitMask, c.constraints) = (name, geometry, light, camera, isHidden, castsShadow, renderingOrder, categoryBitMask, constraints)
+    c.morpher = morpher?.copy() as? SCNMorpher; c.skinner = skinner
     c.physicsBody = physicsBody?.copy() as? SCNPhysicsBody; c.physicsField = physicsField
     (c.place, c.facing, c.size, c.clear, c.given, c.pivoted, c.actions, c.playing) = (place, facing, size, clear, given, pivoted, [], playing)
   }
@@ -204,7 +209,8 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   // MARK: Actions and animations
 
   private(set) var actions: [(key: String?, action: SCNAction, run: Running, done: (() -> Void)?)] = []
-  private var playing: [Playing] = []
+  private(set) var playing: [Playing] = []
+  private var players: [String: SCNAnimationPlayer] = [:]
   open var hasActions: Bool { !actions.isEmpty }
   open var actionKeys: [String] { actions.compactMap(\.key) }
   open func runAction(_ action: SCNAction) { runAction(action, forKey: nil, completionHandler: nil) }
@@ -236,7 +242,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
         p.animation.delegate?.animationDidStop?(p.animation, finished: true)
       }
     }
-    if tweens.active(at: time) || light?.moving == true || camera?.moving == true || geometry?.materials.contains(where: { $0.moving }) == true { moving = true }
+    if tweens.active(at: time) || morpher?.active(at: time) == true || light?.moving == true || camera?.moving == true || geometry?.materials.contains(where: { $0.moving }) == true { moving = true }
     for c in children where c.step(seconds, at: time) { moving = true }
     return moving
   }
@@ -249,7 +255,20 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
   }
   open func removeAnimation(forKey key: String) { playing.removeAll { $0.key == key }; Changes.note() }
   open func removeAnimation(forKey key: String, blendOutDuration: CGFloat) { removeAnimation(forKey: key) }
-  open func removeAllAnimations() { playing = []; Changes.note() }
+  open func removeAllAnimations() { playing = []; players = [:]; Changes.note() }
+  /// It is there, and starts with `play()` or by itself unless it is paused.
+  open func addAnimationPlayer(_ player: SCNAnimationPlayer, forKey key: String?) { let key = key ?? UUID().uuidString; (player.node, player.key) = (self, key); players[key] = player; if !player.paused { player.play() } }
+  open func animationPlayer(forKey key: String) -> SCNAnimationPlayer? { players[key] ?? playing.first { $0.key == key }.map { let p = SCNAnimationPlayer(animation: SCNAnimation(caAnimation: $0.animation)); (p.node, p.key) = (self, key); players[key] = p; return p } }
+  func removeRunning(_ key: String) { playing.removeAll { $0.key == key }; Changes.note() }
+  func run(_ player: SCNAnimationPlayer, from: Double) {
+    let a = player.animation.source.copy() as! CAAnimation, s = player.animation; a.duration = s.duration; a.repeatCount = Float(s.repeatCount); a.autoreverses = s.autoreverses; a.isRemovedOnCompletion = s.isRemovedOnCompletion; a.speed = Float(player.speed)
+    a.timeOffset += from; playing.removeAll { $0.key == player.key }; playing.append(Playing(animation: a, start: CACurrentMediaTime(), key: player.key)); Changes.note()
+  }
+  /// Stays where it is.
+  func halt(_ key: String, at reached: Double) {
+    guard let i = playing.firstIndex(where: { $0.key == key }) else { return }; let a = playing[i].animation.copy() as! CAAnimation
+    a.speed = 0; a.timeOffset = reached; playing[i] = Playing(animation: a, start: CACurrentMediaTime(), key: key); Changes.note()
+  }
   open var animationKeys: [String] { playing.map(\.key) }
   /// This node as it is seen now.
   open var presentation: SCNNode {
@@ -273,7 +292,7 @@ open class SCNNode: NSObject, NSCopying, SCNAnimatable {
     func visit(_ n: SCNNode, _ m: simd_float4x4) {
       if n.isHidden, !hidden { return }
       if let g = n.geometry, n.categoryBitMask & mask != 0, m.determinant != 0 {
-        let back = m.inverse, a = back.point(from), d = back.point(to) - a, mesh = g.mesh
+        let (mesh, m) = n.shape(g, m, at: time), back = m.inverse, a = back.point(from), d = back.point(to) - a
         var low: Float = 0, high: Float = 1
         for i in 0..<3 {
           if d[i] == 0 { if a[i] < mesh.box.min[i] - 1e-5 || a[i] > mesh.box.max[i] + 1e-5 { high = -1 } } else {

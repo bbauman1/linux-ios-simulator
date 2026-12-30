@@ -32,6 +32,10 @@ extension SceneArchive.Object {
 final class SceneFile {
   private let folder: URL, archive: SceneArchive, root: SceneArchive.Object
 
+  init(_ data: Data) throws {
+    guard let archive = SceneArchive(data), let root = archive.top["root"].flatMap({ archive.object($0) }), root.className == "SCNScene" else { throw NSError(domain: "SCNKitErrorDomain", code: 1, userInfo: [NSLocalizedDescriptionKey: "The data holds no scene."]) }
+    (folder, self.archive, self.root) = (URL(fileURLWithPath: "/"), archive, root)
+  }
   init(_ url: URL) throws {
     func bad(_ text: String) -> NSError { NSError(domain: "SCNKitErrorDomain", code: 1, userInfo: [NSLocalizedDescriptionKey: text, NSURLErrorKey: url]) }
     let data = try Data(contentsOf: url)
