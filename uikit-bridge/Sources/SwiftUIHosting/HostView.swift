@@ -52,12 +52,15 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
     var recognizerCount = 0
     var onIdealSize: ((CGSize) -> Void)?
 
+    /// Made while the app starts. Its views come up inactive and then hear that the app became active, although it already is when they are first laid out.
+    private var isLaunching: Bool
     /// The environment of the representable that is making or updating its view right now
     static var current: EnvironmentValues?
 
     init(root: AnyView) {
         self.root = root
         surrounding = Self.current
+        isLaunching = UIApplication.shared.applicationState == .inactive
         super.init(frame: .zero)
         isOpaque = false
         contentMode = .redraw
@@ -81,6 +84,10 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         var values = surrounding ?? environmentAround() ?? EnvironmentValues()
         values._uiHost = reference
         fill(&values)
+        if isLaunching, values.scenePhase == .active {
+            values.scenePhase = .inactive
+            DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { if UIApplication.shared.applicationState == .active { self?.enter(.active) } } }
+        }
         _ = Shared.drawing(isDark: isDark)
         // The real size from the start: a GeometryReader may hand its first size to something that keeps it, such as a UIKit view.
         let i = safeAreaInsets
