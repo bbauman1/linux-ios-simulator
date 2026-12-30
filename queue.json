@@ -1,21 +1,8 @@
 {
- "waiting": [
-  {
-   "pr": 276,
-   "branch": "glass/bottom-bar",
-   "sha": "f45d151734f75d099d9b6df25ffc261b0292736d",
-   "title": "Closer glass buttons: edge light, eased ends, system styles",
-   "since": 1798610112.1607049
-  }
- ],
- "refused": {},
- "test": {
-  "by": "90eedaac",
-  "prs": [
-   276
-  ],
-  "since": 1798610615.6875381,
-  "beat": 1798610615.6875384
+ "waiting": [],
+ "refused": {
+  "276": "it conflicts with main. Merge origin/main into your branch, commit, and run this again"
  },
+ "test": null,
  "limit": null
 }
