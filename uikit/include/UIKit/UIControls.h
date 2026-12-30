@@ -80,7 +80,7 @@ typedef NS_ENUM(NSInteger, UIActivityIndicatorViewStyle) { UIActivityIndicatorVi
   UIActivityIndicatorViewStyleWhiteLarge = 0, UIActivityIndicatorViewStyleWhite, UIActivityIndicatorViewStyleGray };  // the older ones
 @interface UIActivityIndicatorView : UIView
 - (instancetype)initWithActivityIndicatorStyle:(UIActivityIndicatorViewStyle)style;
-@property(nonatomic) UIActivityIndicatorViewStyle activityIndicatorViewStyle;
+@property(nonatomic) UIActivityIndicatorViewStyle activityIndicatorViewStyle NS_SWIFT_NAME(style);
 @property(nonatomic) BOOL hidesWhenStopped;
 @property(null_resettable, nonatomic, strong) UIColor *color;
 @property(nonatomic, readonly, getter=isAnimating) BOOL animating;

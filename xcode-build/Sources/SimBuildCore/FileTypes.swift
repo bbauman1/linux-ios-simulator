@@ -32,6 +32,17 @@ enum Files {
 
     static func exists(_ path: String) -> Bool { FileManager.default.fileExists(atPath: path) }
 
+    /// The path as the disk spells it. A Mac's disk ignores case, so projects get away with `Bucketlist` for `BucketList`.
+    static func onDisk(_ path: String) -> String {
+        guard path.hasPrefix("/"), !path.contains("$("), !exists(path) else { return path }
+        let parent = (path as NSString).deletingLastPathComponent, name = (path as NSString).lastPathComponent
+        guard parent != path else { return path }
+        let folder = onDisk(parent)
+        if exists(folder.appending(path: name)) { return folder.appending(path: name) }
+        let match = ((try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? []).sorted().first { $0.lowercased() == name.lowercased() }
+        return match.map { folder.appending(path: $0) } ?? path
+    }
+
     /// Relative paths of the files below `root`, in a stable order. Opaque folders are returned whole.
     static func walk(_ root: String, skip: (String) -> Bool = { _ in false }) -> [String] {
         var result: [String] = []

@@ -58,6 +58,7 @@ clang -O2 -fPIC -Wall -Wextra -Werror -fvisibility=hidden -I "$(dirname "$(comma
  # Like Darwin, ObjectiveC is what packages ask for to tell Apple's systems from Linux, so it has a folder of its own too.
  mkdir -p "$out/objectivec/include"
  swift_module NaturalLanguage Sources/NaturalLanguage -swift-version 5
+ swift_module Translation Sources/Translation -swift-version 6
  swift_module ObjectiveC Sources/ObjectiveC -swift-version 5 && [ ! -f "$out/ObjectiveC.swiftmodule" ] || mv "$out"/ObjectiveC.swift* "$out/objectivec/include/"
  # Macros run inside the compiler, which has swift-syntax loaded already. So the plugins name no folder, and Swift can be anywhere.
  host=$(dirname "$(command -v swiftc)")/../lib/swift/host; mkdir -p "$out/plugins"

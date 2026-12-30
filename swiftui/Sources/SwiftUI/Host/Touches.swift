@@ -83,6 +83,13 @@ extension ViewHost {
             return settleTree()
         }
         if !targets.contains(where: { $0.interaction.onScroll != nil }) { showPress() }
+        // A drag without a minimum distance starts as the finger comes down, unless a button inside the view takes the touch.
+        for (interaction, _) in targets where interaction.isEnabled {
+            if interaction.onTap != nil || interaction.onLongPress != nil || interaction.text != nil || interaction.onSlide != nil { break }
+            guard let drag = interaction.drag else { continue }
+            if drag.minimumDistance == 0, interaction.endOfPress == nil { touchMoved(at: point, time: time) }
+            break
+        }
     }
     public func touchMoved(at point: CGPoint, time: Double) {
         guard let touch else { return }
@@ -260,7 +267,7 @@ extension ViewHost {
                 return choose(.dragging(drag, origin: node(where: { $0.id == id })?.origin ?? .zero))
             }
             guard distance > Self.slop, touch.held == nil else { continue }
-            if let goBack = interaction.goBack, touch.start.x < 24, isHorizontal, moved.width > 0 { choose(.spent); return goBack() }
+            if let goBack = interaction.goBack, isHorizontal, environment.layoutDirection == .rightToLeft ? touch.start.x > size.width - 24 && moved.width < 0 : touch.start.x < 24 && moved.width > 0 { choose(.spent); return goBack() }
             // Pulled down at its top, the content of a sheet moves the sheet.
             if interaction.onScroll != nil, !isHorizontal, interaction.scrollPosition.y <= 0, touch.targets.contains(where: { $0.interaction.pull != nil && (moved.height > 0 || $0.interaction.pullsBothWays) }) { continue }
             if let pull = interaction.pull, !isHorizontal, moved.height > 0 || interaction.pullsBothWays { return choose(.dragging(pull, origin: .zero)) }

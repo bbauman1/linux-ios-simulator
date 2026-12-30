@@ -14,6 +14,7 @@ final class EffectItem: UnaryItem {
         var node = RenderNode(id: id, frame: rect)
         node.children = base.render(in: CGRect(origin: .zero, size: rect.size), p, inner)
         configure(&node)
+        if let interaction = node.interaction, !(inner.spaces.isEmpty && interaction.spaces.isEmpty) { interaction.spaces = inner.spaces }
         return [node]
     }
 }

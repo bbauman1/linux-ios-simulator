@@ -509,11 +509,11 @@ static void Spring(void (^changes)(void), void (^done)(void)) {
     [self sink:under to:Glass() ? 0.97 : 0.967];
   }, nil);
 }
-// Shrinks towards the top left corner, whichever point the card grew out of.
+// Shrinks towards the leading top corner, whichever point the card grew out of.
 - (void)sink:(_UIContextMenuView *)v to:(CGFloat)k {
   CGSize s = v.bounds.size;
   CGPoint a = v.layer.anchorPoint;
-  v.transform = k == 1 ? CGAffineTransformIdentity : CGAffineTransformMake(k, 0, 0, k, -a.x * s.width * (1 - k), -a.y * s.height * (1 - k));
+  v.transform = k == 1 ? CGAffineTransformIdentity : CGAffineTransformMake(k, 0, 0, k, ((self.simRTL ? 1 : 0) - a.x) * s.width * (1 - k), -a.y * s.height * (1 - k));
 }
 - (void)closeSubmenu {
   if (_open.count < 2) return;
