@@ -318,6 +318,7 @@ static void decode(simlink *l, const char *json, simlink_event *e) {
         { "appearance", SIMLINK_APPEARANCE, NULL },
         { "location", SIMLINK_LOCATION, NULL },   { "push", SIMLINK_PUSH, "payload" },
         { "openURL", SIMLINK_OPEN_URL, "url" },   { "turn", SIMLINK_TURN, NULL },
+        { "shortcuts", SIMLINK_SHORTCUTS, NULL }, { "shortcut", SIMLINK_SHORTCUT, "request" },
     };
     memset(e, 0, sizeof *e);
     e->type = SIMLINK_UNKNOWN;
@@ -874,7 +875,38 @@ int simlink_send_frame(simlink *l, const void *pixels, int w, int h, size_t stri
     return simlink_end_frame(l);
 }
 
+typedef struct { simlink *link; int64_t id; } answer_to;
+
+/* Comes from any thread, whenever the shortcut is done. Unlike the other replies it doesn't wait for frames. */
+static void shortcut_done(void *context, const char *result) {
+    answer_to to = *(answer_to *)context;
+    free(context);
+    size_t cap = strlen(result) + 80;
+    char *json = malloc(cap);
+    if (!json) return;
+    snprintf(json, cap, "{\"type\":\"reply\",\"id\":%lld,\"result\":%s}", (long long)to.id, result);
+    write_message(to.link, json, NULL, 0);
+    free(json);
+}
+
 int simlink_serve(simlink *l, const simlink_event *e) {
+    if (e->type == SIMLINK_SHORTCUTS || e->type == SIMLINK_SHORTCUT) {
+        typedef void (*done)(void *, const char *);
+        void (*list)(void *, done);
+        void (*run)(const char *, void *, done);
+        *(void **)&list = dlsym(RTLD_DEFAULT, "tapsim_shortcuts_list");
+        *(void **)&run = dlsym(RTLD_DEFAULT, "tapsim_shortcuts_run");
+        answer_to *to = malloc(sizeof *to);
+        if (!list || !run || !to) {
+            free(to);
+            simlink_reply_error(l, e->request_id, "the app does not use AppIntents, so it has no shortcuts");
+            return 1;
+        }
+        *to = (answer_to){ l, e->request_id };
+        if (e->type == SIMLINK_SHORTCUTS) list(to, shortcut_done);
+        else run(e->text, to, shortcut_done);
+        return 1;
+    }
     if (e->type == SIMLINK_LOCATION) {
         void (*set)(double, double);
         *(void **)&set = dlsym(RTLD_DEFAULT, "tapsim_set_location");

@@ -89,6 +89,8 @@ an unknown `type` that has an `id` with an error, so new requests can be added.
 | `location` | yes | `latitude`, `longitude` |
 | `push` | yes | `payload`: the APNs payload object |
 | `openURL` | yes | `url` |
+| `shortcuts` | yes | none. The reply's `result` is `{"shortcuts": [...], "intents": [...]}`: what the app offers through AppIntents. |
+| `shortcut` | yes | `request`: `{"name", "values"}`. The reply's `result` has the `dialog` and `value` of the intent, or an `error`. It comes when the intent is done, so other replies can come first. |
 
 ### Rules that keep agents reliable
 

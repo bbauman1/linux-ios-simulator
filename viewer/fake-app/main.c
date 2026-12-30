@@ -437,6 +437,18 @@ static void key(const simlink_event *e) {
     simlink_reply_ok(sim, e->request_id);
 }
 
+/* What AppIntents has in real apps. simlink_serve looks these up by name. */
+void tapsim_shortcuts_list(void *context, void (*done)(void *, const char *)) {
+    done(context, "{\"shortcuts\":[{\"intent\":\"AddItem\",\"title\":\"Add Item\",\"phrases\":[\"Add to Groceries\"]}],"
+                  "\"intents\":[{\"name\":\"AddItem\",\"title\":\"Add Item\",\"description\":null,"
+                  "\"parameters\":[{\"name\":\"title\",\"type\":\"String\",\"required\":true,\"choices\":[]}]}]}");
+}
+
+void tapsim_shortcuts_run(const char *request, void *context, void (*done)(void *, const char *)) {
+    if (strstr(request, "\"title\":\"2\"")) done(context, "{\"dialog\":\"Added \\\"2\\\"\",\"value\":\"2\"}");
+    else done(context, "{\"error\":\"AddItem needs a value for \\\"title\\\" (String)\"}");
+}
+
 int main(void) {
     static const char *names[] = {
         "Apples", "Bananas", "Bread", "Butter", "Carrots", "Cheddar", "Coffee", "Eggs",
@@ -509,6 +521,7 @@ int main(void) {
                 snprintf(last_url, sizeof last_url, "%s", e.text);
                 simlink_reply_ok(sim, e.request_id);
                 break;
+            case SIMLINK_SHORTCUTS: case SIMLINK_SHORTCUT: simlink_serve(sim, &e); break;
             default: simlink_reply_error(sim, e.request_id, "not supported by this app");
             }
         }

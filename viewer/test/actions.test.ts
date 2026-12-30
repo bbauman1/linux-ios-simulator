@@ -77,6 +77,12 @@ test("simulated services reach the app", async () => {
   await go("wait_for", { identifier: "push-banner", gone: true });
 });
 
+test("shortcuts are listed and run", async () => {
+  assert.match(await go("shortcuts"), /AddItem {2}"Add Item"\n {2}say: Add to Groceries\n {2}title: String, needed/);
+  assert.match(await go("shortcut", { name: "Add Item", values: { title: 2 } }), /^It says: Added "2"\nIt returns: 2\n.*application/);
+  await assert.rejects(go("shortcut", { name: "Add Item" }), /needs a value for "title"/);
+});
+
 test("screenshots are valid PNGs of the settled screen, one pixel per point", async () => {
   const { image, settled } = await perform(sim, "screenshot", {});
   assert.equal(settled, true);
