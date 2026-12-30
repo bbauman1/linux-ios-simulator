@@ -34,6 +34,30 @@ def parts(geometry):  # every ring or line, projected; a list for each polygon o
     return [[[project(p) for p in ring] for ring in shape if ring] for shape in c]
 
 
+def shapes(geometry): return [geometry["coordinates"]] if geometry["type"] == "Polygon" else geometry["coordinates"]
+
+
+# English names, where Natural Earth has others
+REGIONS = {"Lombardia": "Lombardy", "Piemonte": "Piedmont", "Sardegna": "Sardinia", "Toscana": "Tuscany", "Valle d'Aosta": "Aosta Valley", "Trentino-Alto Adige": "Trentino-South Tyrol",
+           "Andalucía": "Andalusia", "Canary Is.": "Canary Islands", "Castilla y León": "Castile and León", "Cataluña": "Catalonia", "Foral de Navarra": "Navarre", "Islas Baleares": "Balearic Islands",
+           "País Vasco": "Basque Country", "Valenciana": "Valencian Community", "Bretagne": "Brittany", "Normandie": "Normandy", "Corse": "Corsica", "Guyane française": "French Guiana",
+           "Provence-Alpes-Côte-d'Azur": "Provence-Alpes-Côte d'Azur", "Capital Region": "Brussels", "Flemish": "Flanders", "Walloon": "Wallonia"}
+
+
+def region_at(lon, lat, code):  # the region around a place, or the nearest one of the country, for towns on the coast
+    best, near = ("", ""), 0.5
+    for country, name, short, rings in regions.get((math.floor(lon), math.floor(lat)), []):
+        if country != code and country != "-1": continue
+        inside = False
+        for ring in rings:
+            for (ax, ay), (bx, by) in zip(ring, ring[1:]):
+                if (ay > lat) != (by > lat) and lon < (bx - ax) * (lat - ay) / (by - ay) + ax: inside = not inside
+        if inside: return name, short
+        d = min(math.hypot(x - lon, y - lat) for ring in rings for x, y in ring)
+        if d < near: best, near = (name, short), d
+    return best
+
+
 def simplify(points, tolerance):  # Douglas-Peucker
     if len(points) < 3: return points
     keep, stack = [False] * len(points), [(0, len(points) - 1)]
@@ -193,7 +217,15 @@ for p, g in load("ne_50m_admin_0_countries"):
     for level in (low, high): level.point(COUNTRY, place, min(9, int(p["MIN_LABEL"])), p["NAME_EN"] if len(p["NAME_EN"]) < 26 else p["NAME"], code)
     for shape in parts(g): countries.add(COUNTRY_AREA, shape, name=code, area=True, tolerance=2e-5)
 for p, g in load("ne_10m_admin_1_states_provinces"):
-    if p["gn_a1_code"] and p["name"]: regions[p["gn_a1_code"]] = (p["name_en"] or p["name"], p["postal"] or "")
+    # Some countries are cut into smaller parts than the ones in addresses.
+    name = (p["region"] or "").strip() if p["iso_a2"] in ("FR", "IT", "ES", "BE", "PH") else p["geonunit"] if p["iso_a2"] == "GB" else p["name_en"] or p["name"]
+    if name and p["iso_a2"] != "SG":
+        rings = [ring for shape in shapes(g) for ring in shape]
+        xs, ys = [q[0] for ring in rings for q in ring], [q[1] for ring in rings for q in ring]
+        name = {("DK", "Denmark"): "Capital Region of Denmark", ("MX", "Mexico"): "Mexico City", ("AU", "Lord Howe Island"): "New South Wales"}.get((p["iso_a2"], name), name)
+        region = (p["iso_a2"], REGIONS.get(name, name), p["postal"] or "", rings)
+        for x in range(math.floor(min(xs)) - 1, math.floor(max(xs)) + 2):
+            for y in range(math.floor(min(ys)) - 1, math.floor(max(ys)) + 2): regions.setdefault((x, y), []).append(region)
     if p["iso_a2"] in ("US", "CA", "AU", "BR", "MX", "IN", "CN", "RU") and p["name"]:
         for level in (low, high): level.point(STATE, project((p["longitude"], p["latitude"])), int(p["min_label"]), p["name_en"] or p["name"], p["postal"] or "")
 for p, g in load("ne_50m_geography_marine_polys"):
@@ -219,11 +251,21 @@ for c in sorted(cities, key=lambda c: -c["population"]):
             break
     name = "New York" if c["name"] == "New York City" else c["name"]
     place = project((lon, lat))
-    region, short = regions.get(f"{code}.{c['admin1code']}", ("", ""))
+    region, short = region_at(lon, lat, code)
     if c["timezone"] not in zone_index: zone_index[c["timezone"]] = len(zones); zones.append(c["timezone"])
     english = {"München": "Munich", "Köln": "Cologne", "Wien": "Vienna", "Praha": "Prague", "Firenze": "Florence"}.get(c["name"], "")
     lines.append("\t".join((name, english, code, region, short if code in ("US", "CA", "AU") else "", f"{lat:.4f}", f"{lon:.4f}", str(pop), str(zone_index[c["timezone"]]), str(rank), capital[:1])))
-text = "\n".join(("\t".join(zones), "\t".join(f"{k}={v}" for k, v in sorted(names.items())), *lines))
+# Famous places and airports: name, other names, kind, latitude, longitude. The file by hand is next to this one.
+famous = []
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "landmarks.txt")) as f:
+    for line in f:
+        if line.strip() and line[0] != "#": famous.append("\t".join(line.rstrip("\n").split("|")))
+for p, g in load("ne_10m_airports"):
+    name, (lon, lat) = p["name_en"] or p["name"], g["coordinates"][:2]
+    if p["type"].startswith("military") or p["type"] == "spaceport" or not p["iata_code"]: continue
+    famous.append("\t".join((name, p["iata_code"], "Airport", f"{lat:.4f}", f"{lon:.4f}")))
+
+text = "\n".join(("\t".join(zones), "\t".join(f"{k}={v}" for k, v in sorted(names.items())), *lines, *famous))
 
 entries = [e for level in (countries, low, high) for e in level.encoded()]
 offset, index, blob = 8 + 14 * len(entries), b"", b""

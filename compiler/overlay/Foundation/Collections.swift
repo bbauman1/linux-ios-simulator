@@ -42,3 +42,30 @@ extension NSMutableDictionary {
     @objc(_swift_setObject:forKeyedSubscript:) set { if let newValue { setObject(newValue, forKey: key as AnyObject as! NSCopying) } else { removeObject(forKey: key) } }
   }
 }
+
+extension NSFastEnumeration {
+  /// Everything in it, for our versions of Apple's frameworks
+  public var _items: [Any] {
+    var state = NSFastEnumerationState(), all: [Any] = []
+    let room = UnsafeMutablePointer<Unmanaged<AnyObject>?>.allocate(capacity: 16); defer { room.deallocate() }
+    while true {
+      let count = countByEnumerating(with: &state, objects: AutoreleasingUnsafeMutablePointer(UnsafeMutableRawPointer(room).assumingMemoryBound(to: AnyObject?.self)), count: 16)
+      guard count > 0, let items = state.itemsPtr else { return all }
+      for i in 0..<Int(count) { if let item = items[i] { all.append(item as Any) } }
+    }
+  }
+}
+
+extension NSDictionary: @retroactive ExpressibleByDictionaryLiteral {
+  public required convenience init(dictionaryLiteral elements: (Any, Any)...) {
+    self.init(objects: elements.map(\.1), forKeys: elements.map(\.0))
+  }
+}
+/// Through a protocol, because an initializer of the class would be required in subclasses, and these couldn't override it.
+public protocol _SetFromLiteral: ExpressibleByArrayLiteral where ArrayLiteralElement == Any {}
+extension NSSet: _SetFromLiteral {}
+extension NSOrderedSet: _SetFromLiteral {}
+extension _SetFromLiteral where Self: NSSet { public init(arrayLiteral elements: Any...) { self = unsafeDowncast(aSet(elements), to: Self.self) } }
+extension _SetFromLiteral where Self: NSOrderedSet { public init(arrayLiteral elements: Any...) { self = unsafeDowncast(anOrderedSet(elements), to: Self.self) } }
+private func aSet(_ elements: [Any]) -> NSMutableSet { NSMutableSet(array: elements) }
+private func anOrderedSet(_ elements: [Any]) -> NSMutableOrderedSet { NSMutableOrderedSet(array: elements) }

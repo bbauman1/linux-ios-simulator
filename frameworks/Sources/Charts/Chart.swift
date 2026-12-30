@@ -124,12 +124,19 @@ private struct ChartBodyView: View {
   }
   private static func part(_ alignment: Alignment?) -> CGFloat { alignment?.horizontal == .trailing ? 1 : alignment != nil && alignment?.horizontal != .leading ? 0.5 : 0 }
   private var isScrolling: Bool { visiblePart != nil }
+  /// What a label does that is wider than the room for its name. Measured with test app 15. Labels with a view of the app's keep their size.
+  private func fit(_ part: AxisPart, isOwn: Bool, isVertical: Bool) -> LabelFit {
+    guard !isVertical, part.element.anchor == nil else { return .drop }
+    if part.element.collisions == .disabled { return .keep }
+    guard case .category = part.value, part.isCentered else { return .drop }
+    return part.element.collisions == .truncate ? .shortenAtNeighbors(andEdges: systemVersion < 27) : part.element.collisions == .greedy ? .drop : isOwn ? .keep : .shorten
+  }
   @ViewBuilder private func label(_ part: AxisPart, isVertical: Bool) -> some View {
     if case .label(let make, _) = part.element.kind {
       Group { if let make { make(part.value, part.unit) } else { AxisText.text(part.value, part.unit, withYear: part.withYear) } }
         .font(part.element.font ?? .caption2).foregroundStyle(part.element.style ?? AnyShapeStyle(Color.secondary)).lineLimit(1)
         .offset(part.element.offset).accessibilityHidden(true)
-        .layoutValue(key: SlotKey.self, value: .label(value: part.center, isVertical: isVertical, isLeading: part.isLeading, anchor: part.element.anchor, spacing: part.element.spacing, startsAtLine: !part.isCentered, isInside: isVertical && model.y.inset > 0 && part.element.anchor == nil))
+        .layoutValue(key: SlotKey.self, value: .label(value: part.center, isVertical: isVertical, isLeading: part.isLeading, anchor: part.element.anchor, spacing: part.element.spacing, startsAtLine: !part.isCentered, isInside: isVertical && model.y.inset > 0 && part.element.anchor == nil, fit: fit(part, isOwn: make != nil, isVertical: isVertical)))
     }
   }
   @ViewBuilder private var legendView: some View {
@@ -204,8 +211,9 @@ private struct Layers: View {
 
 // MARK: - Layouts
 
+private enum LabelFit: Equatable { case drop, keep, shorten, shortenAtNeighbors(andEdges: Bool) }
 private enum Slot: Sendable {
-  case plot, label(value: _ChartValue, isVertical: Bool, isLeading: Bool, anchor: UnitPoint?, spacing: CGFloat?, startsAtLine: Bool, isInside: Bool)
+  case plot, label(value: _ChartValue, isVertical: Bool, isLeading: Bool, anchor: UnitPoint?, spacing: CGFloat?, startsAtLine: Bool, isInside: Bool, fit: LabelFit)
   case title(isTop: Bool, inPlot: Bool, part: CGFloat, spacing: CGFloat?)
 }
 private struct SlotKey: LayoutValueKey { static let defaultValue = Slot.plot }
@@ -219,7 +227,7 @@ private struct ChartFrame: Layout {
         let room = view.sizeThatFits(.unspecified).height.rounded(.up) + (spacing ?? 8)
         if isTop { titles.top += room } else { titles.bottom += room }
       }
-      guard case .label(_, let isVertical, let isLeading, _, let spacing, _, let isInside) = view[SlotKey.self], !isInside else { continue }
+      guard case .label(_, let isVertical, let isLeading, _, let spacing, _, let isInside, _) = view[SlotKey.self], !isInside else { continue }
       let size = view.sizeThatFits(.unspecified)
       if isVertical { let room = (size.width + (spacing ?? 4)).rounded(.up); if isLeading { edges.leading = max(edges.leading, room) } else { edges.trailing = max(edges.trailing, room) } }
       else { let room = (size.height + (spacing ?? 4)).rounded(.up); if isLeading { edges.top = max(edges.top, room) } else { edges.bottom = max(edges.bottom, room) } }
@@ -244,8 +252,8 @@ private struct ChartFrame: Layout {
       case .title(let isTop, let inPlot, let part, _):
         let size = view.sizeThatFits(.unspecified), space = inPlot ? plot : bounds
         view.place(at: CGPoint(x: space.minX + (space.width - size.width) * part, y: isTop ? bounds.minY : bounds.maxY - size.height), anchor: .topLeading, proposal: .init(size))
-      case .label(let value, let isVertical, let isLeading, let anchor, let spacing, let startsAtLine, let isInside):
-        let size = view.sizeThatFits(.unspecified)
+      case .label(let value, let isVertical, let isLeading, let anchor, let spacing, let startsAtLine, let isInside, let fit):
+        var size = view.sizeThatFits(.unspecified)
         if isInside {
           let middle = y.position(value, in: plot.height) ?? 0, top = middle - (y.band(in: plot.height) ?? 0) / 2 - y.inset
           view.place(at: CGPoint(x: plot.minX + 4, y: plot.minY + top + 4), anchor: .topLeading, proposal: .init(size))
@@ -257,6 +265,23 @@ private struct ChartFrame: Layout {
           view.place(at: CGPoint(x: isLeading ? plot.minX - (spacing ?? 4) - size.width : plot.maxX + (spacing ?? 4), y: top), anchor: .topLeading, proposal: .init(size))
         } else {
           let at = plot.minX + (x.position(value, in: plot.width) ?? 0)
+          if fit != .drop {
+            if let band = x.band(in: plot.width) {
+              var limit = CGFloat.infinity
+              if fit == .shorten { limit = band - 1.5 }
+              if case .shortenAtNeighbors(let andEdges) = fit {
+                if andEdges { limit = max(2 * min(at - plot.minX, bounds.maxX - at), 0) }
+                for case (let other, .label(let name, false, isLeading, _, _, _, _, _)) in subviews.map({ ($0, $0[SlotKey.self]) }) where name != value {
+                  let distance = abs(plot.minX + (x.position(name, in: plot.width) ?? 0) - at)
+                  if (size.width + other.sizeThatFits(.unspecified).width) / 2 > distance { limit = min(limit, band) }
+                }
+              }
+              if size.width > limit { size = CGSize(width: limit, height: view.sizeThatFits(.init(width: limit, height: nil)).height) }
+            }
+            if fit == .keep { view.place(at: CGPoint(x: at, y: isLeading ? plot.minY - (spacing ?? 4) - size.height : plot.maxY + (spacing ?? 4)), anchor: .top, proposal: .unspecified); continue }
+            view.place(at: CGPoint(x: at - size.width / 2, y: isLeading ? plot.minY - (spacing ?? 4) - size.height : plot.maxY + (spacing ?? 4)), anchor: .topLeading, proposal: .init(size))
+            continue
+          }
           let left = anchor.map { at - size.width * $0.x } ?? (startsAtLine ? at + 4 : at - size.width / 2)
           // A label without room is left out.
           let isShown = left >= (ends[isLeading] ?? -.infinity) && (anchor != nil || left + size.width <= plot.maxX + 1)

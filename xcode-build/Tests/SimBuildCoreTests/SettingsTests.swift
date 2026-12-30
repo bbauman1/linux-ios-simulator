@@ -91,6 +91,26 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(throws: SimBuildError.self) { try OpenStepPlistParser.parse(Data("{\n a = ;\n}".utf8)) }
     }
 
+    @Test func versionChecksFollowTheSimulator() throws {
+        let source = """
+        if #available(iOS 26.0, macOS 26, *), isOn { }
+        guard #available(iOS 17, *) else { return }
+        guard #available(
+            iOS 18.1, *) else { return }
+        if #unavailable(iOS 26) { }
+        if #available(macOS 26, *) { }
+        """
+        #expect(ToolSteps.rewriteVersionChecks(source) == """
+        if #available(iOS 26.0, macOS 26, *), _SimIOS.runs(26, 0), isOn { }
+        guard #available(iOS 17, *) else { return }
+        guard #available(
+            iOS 18.1, *), _SimIOS.runs(18, 1) else { return }
+        if !_SimIOS.runs(26, 0) { }
+        if #available(macOS 26, *) { }
+        """)
+        #expect(ToolSteps.rewriteVersionChecks("if #available(iOS 16, *) { }") == nil)
+    }
+
     @Test func platformConditionsKeepTheirLength() {
         let source = "#if os(iOS) || os( macOS )\nlet a = \"os(iOS)\"\n  #elseif !targetEnvironment(simulator)\n#endif"
         let result = ToolSteps.rewritePlatformConditions(source)

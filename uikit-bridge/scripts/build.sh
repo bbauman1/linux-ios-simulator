@@ -45,8 +45,13 @@ cp "$gen/selectors.json" "$build/"
 
 mkdir -p "$lib/SimObjC" && cp "$here"/Sources/SimObjC/include/* "$lib/SimObjC/"
 flags=(-parse-as-library -swift-version 5 -I "$lib" -L "$lib" -Xlinker -rpath -Xlinker '$ORIGIN' -suppress-warnings)
-swiftc ${UIKIT_OPT:-${SWIFT_OPT:--O}} -wmo -num-threads 4 -emit-library -emit-module -module-name UIKit -module-link-name UIKit -emit-module-path "$lib/UIKit.swiftmodule" \
-  -o "$lib/libUIKit.so" "${flags[@]}" -lSimObjC -Xlinker -rpath-link -Xlinker "$gnustep/lib" "$here"/Sources/UIKit/*.swift "$gen/Generated.swift"
+# Not as a whole module, which would use one core for minutes. Swift gives each core a run of files in the order of the list, so
+# order-files.py spreads the large ones. The map keeps object files apart: without it Swift 6.3.3 loses some of them.
+objects=$build/objects; rm -rf "$objects"; mkdir -p "$objects"; jobs=$(nproc)
+python3 -I "$here/scripts/order-files.py" "$jobs" "$objects" "$here"/Sources/UIKit/*.swift "$gen"/Generated*.swift > "$objects/files"
+mapfile -t sources < "$objects/files"
+swiftc ${UIKIT_OPT:-${SWIFT_OPT:--O}} -no-whole-module-optimization -enable-batch-mode -j "$jobs" -output-file-map "$objects/map.json" -emit-library -emit-module -module-name UIKit -module-link-name UIKit -emit-module-path "$lib/UIKit.swiftmodule" \
+  -o "$lib/libUIKit.so" "${flags[@]}" -lSimObjC -Xlinker -rpath-link -Xlinker "$gnustep/lib" "${sources[@]}"
 [ -z "${rewriter:-}" ] || wait $rewriter
 
 # With a SwiftUI build at hand, also the module that joins the two. build-hosting.sh can also run by itself later.

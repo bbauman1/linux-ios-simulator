@@ -187,6 +187,7 @@ UIFont *SIMPreferredFont(UIFontTextStyle style, UITraitCollection *traits), *SIM
 @property(nonatomic, strong) SIMLayoutState *simLayoutIfLoaded;
 @property(nonatomic, weak) UIViewController *simViewController;
 @property(nonatomic, readonly) NSString *simAccessibilityRole;
+@property(nonatomic, readonly) NSString *simActivation;  // where a tap works, as "{x, y}", if that is not the middle
 /// Content depends on size, so a resize must redraw.
 @property(nonatomic, readonly) BOOL simRedrawsOnResize;
 - (void)simSetWindow:(UIWindow *)window;

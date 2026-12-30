@@ -88,7 +88,7 @@ func near(_ a: Double, _ b: Double, _ tolerance: Double, _ name: String) { check
             sum += CTRunGetTypographicBounds(run, all, nil, nil, nil)
         }
         same(next, 17, "all characters"); near(sum, width(l), "width")
-        check((CTRunGetAttributes(parts[1]) as NSDictionary)[kCTForegroundColorAttributeName] as? CGColor == red, "attributes")
+        check((CTRunGetAttributes(parts[1]) as NSDictionary)[kCTForegroundColorAttributeName] as! CGColor == red, "attributes")
         near(width(l) - CTLineGetTrailingWhitespaceWidth(l), width(line("Hello red world")), "trailing spaces")
         // The way C code goes through an array.
         let array = CTLineGetGlyphRuns(l)

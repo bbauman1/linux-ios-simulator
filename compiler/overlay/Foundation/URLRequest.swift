@@ -28,7 +28,7 @@ public struct URLRequest: Equatable, Hashable, @unchecked Sendable {
   public mutating func addValue(_ value: String, forHTTPHeaderField field: String) { own().addValue(value, forHTTPHeaderField: field) }
 
   // Kept here, because GNUstep's requests don't have them.
-  public var allowsCellularAccess = true, allowsExpensiveNetworkAccess = true, allowsConstrainedNetworkAccess = true
+  public var allowsCellularAccess = true, allowsExpensiveNetworkAccess = true, allowsConstrainedNetworkAccess = true, assumesHTTP3Capable = false
   public var httpShouldUsePipelining = false
 
   public static func == (a: URLRequest, b: URLRequest) -> Bool { a.storage === b.storage || a.request.isEqual(b.request) }

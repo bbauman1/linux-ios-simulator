@@ -197,10 +197,10 @@ static void InLight(void (^block)(void)) { [[UITraitCollection traitCollectionWi
 - (CGRect)printableRect { return _printable; }
 // Both are read only, and yet every example that makes a PDF file sets them this way.
 - (void)setValue:(id)v forKey:(NSString *)k {
-  if ([k isEqual:@"paperRect"]) _paper = [v CGRectValue];
-  else if ([k isEqual:@"printableRect"]) _printable = [v CGRectValue];
+  if ([k isEqual:@"paperRect"] || [k isEqual:@"printableRect"]) [self simSetRect:[v CGRectValue] forKey:k];
   else [super setValue:v forKey:k];
 }
+- (void)simSetRect:(CGRect)r forKey:(NSString *)k { if ([k isEqual:@"paperRect"]) _paper = r; else _printable = r; }
 - (NSArray *)printFormatters { @synchronized(self) { return _formatters; } }
 - (void)setPrintFormatters:(NSArray<UIPrintFormatter *> *)a {
   @synchronized(self) {

@@ -17,4 +17,5 @@ NS_ASSUME_NONNULL_BEGIN
 @end
 // An Objective-C function that uses Swift classes through the generated header.
 int runObjCSide(void);
+NSUInteger hashOf(NSObject *o);   // clang and Swift write its types differently
 NS_ASSUME_NONNULL_END

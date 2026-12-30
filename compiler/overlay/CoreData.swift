@@ -5,10 +5,6 @@ import ObjectiveC
 
 public typealias _ComparisonPredicate = NSComparisonPredicate
 public typealias _PredicateExpression = NSExpression
-public protocol _KeyValueReadable: AnyObject { func value(forKey key: String) -> Any? }
-public protocol _PredicateComparable { var _predicateValue: AnyHashable { get } }
-extension NSPredicate { var _parsed: NSPredicate { self } }
-extension NSSortDescriptor { func _order(_ a: Any, _ b: Any) -> ComparisonResult { compare(a, to: b) } }
 
 private let lock = NSLock()
 nonisolated(unsafe) private var ready: Set<ObjectIdentifier> = []

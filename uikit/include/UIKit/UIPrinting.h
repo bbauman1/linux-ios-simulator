@@ -66,6 +66,8 @@ typedef NS_ENUM(NSInteger, UIPrintInfoDuplex) { UIPrintInfoDuplexNone, UIPrintIn
 /// Empty until something sets them, with setValue:forKey: or by overriding.
 @property(nonatomic, readonly) CGRect paperRect, printableRect;
 @property(nonatomic, readonly) NSInteger numberOfPages;
+/// What setValue:forKey: does with paperRect and printableRect, for the Swift side, whose NSObject has no such method.
+- (void)simSetRect:(CGRect)rect forKey:(NSString *)key;
 @property(nullable, atomic, copy) NSArray<UIPrintFormatter *> *printFormatters;
 - (nullable NSArray<UIPrintFormatter *> *)printFormattersForPageAtIndex:(NSInteger)pageIndex;
 - (void)addPrintFormatter:(UIPrintFormatter *)formatter startingAtPageAtIndex:(NSInteger)pageIndex;
