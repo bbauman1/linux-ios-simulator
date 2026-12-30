@@ -70,3 +70,9 @@ extension FileManager {
     }
   }
 }
+#if !SIM_OBJC_RUNTIME
+extension NSValue {
+  /// The return addresses of a call stack are numbers that apps read as pointers.
+  public var pointerValue: UnsafeMutableRawPointer? { (self as? NSNumber).flatMap { UnsafeMutableRawPointer(bitPattern: $0.uintValue) } }
+}
+#endif
