@@ -46,26 +46,24 @@ public final class SecCertificate: Hashable, @unchecked Sendable {
     public func hash(into hasher: inout Hasher) { hasher.combine(data) }
 }
 
-public func SecCertificateCreateWithData(_ allocator: CFAllocator?, _ data: CFData) -> SecCertificate? { SecCertificate(data: data as Data) }
-public func SecCertificateCopyData(_ certificate: SecCertificate) -> CFData { certificate.data as NSData }
-public func SecCertificateCopySubjectSummary(_ certificate: SecCertificate) -> CFString? { certificate.info.summary.map { $0 as NSString } }
-public func SecCertificateCopySerialNumberData(_ certificate: SecCertificate, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? {
+@discardableResult public func SecCertificateCreateWithData(_ allocator: CFAllocator?, _ data: CFData) -> SecCertificate? { SecCertificate(data: data as Data) }
+@discardableResult public func SecCertificateCopyData(_ certificate: SecCertificate) -> CFData { certificate.data as NSData }
+@discardableResult public func SecCertificateCopySubjectSummary(_ certificate: SecCertificate) -> CFString? { certificate.info.summary.map { $0 as NSString } }
+@discardableResult public func SecCertificateCopySerialNumberData(_ certificate: SecCertificate, _ error: UnsafeMutablePointer<Unmanaged<CFError>?>?) -> CFData? {
     certificate.info.serial as NSData
 }
-public func SecCertificateCopyNormalizedIssuerSequence(_ certificate: SecCertificate) -> CFData? { certificate.info.issuer as NSData }
-public func SecCertificateCopyNormalizedSubjectSequence(_ certificate: SecCertificate) -> CFData? { certificate.info.subject as NSData }
-public func SecCertificateCopyNotValidBeforeDate(_ certificate: SecCertificate) -> CFDate? { certificate.info.notBefore as NSDate }
-public func SecCertificateCopyNotValidAfterDate(_ certificate: SecCertificate) -> CFDate? { certificate.info.notAfter as NSDate }
-public func SecCertificateCopyKey(_ certificate: SecCertificate) -> SecKey? {
+@discardableResult public func SecCertificateCopyNormalizedIssuerSequence(_ certificate: SecCertificate) -> CFData? { certificate.info.issuer as NSData }
+@discardableResult public func SecCertificateCopyNormalizedSubjectSequence(_ certificate: SecCertificate) -> CFData? { certificate.info.subject as NSData }
+@discardableResult public func SecCertificateCopyNotValidBeforeDate(_ certificate: SecCertificate) -> CFDate? { certificate.info.notBefore as NSDate }
+@discardableResult public func SecCertificateCopyNotValidAfterDate(_ certificate: SecCertificate) -> CFDate? { certificate.info.notAfter as NSDate }
+@discardableResult public func SecCertificateCopyKey(_ certificate: SecCertificate) -> SecKey? {
     SecKey(data: certificate.info.publicKey, isRSA: certificate.info.publicKeyIsRSA, isPrivate: false)
 }
-@discardableResult
-public func SecCertificateCopyCommonName(_ certificate: SecCertificate, _ commonName: UnsafeMutablePointer<CFString?>) -> OSStatus {
+@discardableResult public func SecCertificateCopyCommonName(_ certificate: SecCertificate, _ commonName: UnsafeMutablePointer<CFString?>) -> OSStatus {
     commonName.pointee = certificate.info.commonName.map { $0 as NSString }
     return errSecSuccess
 }
-@discardableResult
-public func SecCertificateCopyEmailAddresses(_ certificate: SecCertificate, _ emails: UnsafeMutablePointer<CFArray?>) -> OSStatus {
+@discardableResult public func SecCertificateCopyEmailAddresses(_ certificate: SecCertificate, _ emails: UnsafeMutablePointer<CFArray?>) -> OSStatus {
     emails.pointee = certificate.info.emails as NSArray
     return errSecSuccess
 }
@@ -75,18 +73,16 @@ public final class SecIdentity: Sendable {
     let key: SecKey
     init(certificate: SecCertificate, key: SecKey) { self.certificate = certificate; self.key = key }
 }
-@discardableResult
-public func SecIdentityCopyCertificate(_ identity: SecIdentity, _ certificate: UnsafeMutablePointer<SecCertificate?>) -> OSStatus {
+@discardableResult public func SecIdentityCopyCertificate(_ identity: SecIdentity, _ certificate: UnsafeMutablePointer<SecCertificate?>) -> OSStatus {
     certificate.pointee = identity.certificate
     return errSecSuccess
 }
-@discardableResult
-public func SecIdentityCopyPrivateKey(_ identity: SecIdentity, _ key: UnsafeMutablePointer<SecKey?>) -> OSStatus {
+@discardableResult public func SecIdentityCopyPrivateKey(_ identity: SecIdentity, _ key: UnsafeMutablePointer<SecKey?>) -> OSStatus {
     key.pointee = identity.key
     return errSecSuccess
 }
 
-public func SecPKCS12Import(_ data: CFData, _ options: CFDictionary, _ items: UnsafeMutablePointer<CFArray?>) -> OSStatus {
+@discardableResult public func SecPKCS12Import(_ data: CFData, _ options: CFDictionary, _ items: UnsafeMutablePointer<CFArray?>) -> OSStatus {
     guard let password = (options as? [String: Any])?["passphrase"] as? String else { return errSecAuthFailed }
     var raw = SimIdentity()
     let ok = (data as Data).bytes { sim_pkcs12($0, $1, password, &raw) }
@@ -124,11 +120,11 @@ public final class SecPolicy: Sendable {
     let needsRevocationAnswer: Bool
     init(isTLS: Bool, hostName: String?, needsRevocationAnswer: Bool = false) { self.isTLS = isTLS; self.hostName = hostName; self.needsRevocationAnswer = needsRevocationAnswer }
 }
-public func SecPolicyCreateRevocation(_ flags: CFOptionFlags) -> SecPolicy? {
+@discardableResult public func SecPolicyCreateRevocation(_ flags: CFOptionFlags) -> SecPolicy? {
     SecPolicy(isTLS: false, hostName: nil, needsRevocationAnswer: flags & kSecRevocationRequirePositiveResponse != 0)
 }
-public func SecPolicyCreateBasicX509() -> SecPolicy { SecPolicy(isTLS: false, hostName: nil) }
-public func SecPolicyCreateSSL(_ server: Bool, _ hostname: CFString?) -> SecPolicy {
+@discardableResult public func SecPolicyCreateBasicX509() -> SecPolicy { SecPolicy(isTLS: false, hostName: nil) }
+@discardableResult public func SecPolicyCreateSSL(_ server: Bool, _ hostname: CFString?) -> SecPolicy {
     SecPolicy(isTLS: server, hostName: hostname.map { $0 as String })
 }
 
@@ -202,8 +198,7 @@ public final class SecTrust: @unchecked Sendable {
     }
 }
 
-@discardableResult
-public func SecTrustCreateWithCertificates(_ certificates: CFTypeRef, _ policies: CFTypeRef?, _ trust: UnsafeMutablePointer<SecTrust?>) -> OSStatus {
+@discardableResult public func SecTrustCreateWithCertificates(_ certificates: CFTypeRef, _ policies: CFTypeRef?, _ trust: UnsafeMutablePointer<SecTrust?>) -> OSStatus {
     let list = (certificates as? SecCertificate).map { [$0] } ?? (certificates as? NSArray)?.compactMap { $0 as? SecCertificate } ?? []
     guard !list.isEmpty else { return errSecParam }
     trust.pointee = SecTrust(certificates: list, policies: policyList(policies))
@@ -213,21 +208,16 @@ private func policyList(_ value: CFTypeRef?) -> [SecPolicy] {
     let list = (value as? SecPolicy).map { [$0] } ?? (value as? NSArray)?.compactMap { $0 as? SecPolicy } ?? []
     return list.isEmpty ? [SecPolicyCreateBasicX509()] : list
 }
-@discardableResult
-public func SecTrustSetPolicies(_ trust: SecTrust, _ policies: CFTypeRef) -> OSStatus { trust.change { $0.policies = policyList(policies) } }
-@discardableResult
-public func SecTrustSetAnchorCertificates(_ trust: SecTrust, _ anchors: CFArray?) -> OSStatus {
+@discardableResult public func SecTrustSetPolicies(_ trust: SecTrust, _ policies: CFTypeRef) -> OSStatus { trust.change { $0.policies = policyList(policies) } }
+@discardableResult public func SecTrustSetAnchorCertificates(_ trust: SecTrust, _ anchors: CFArray?) -> OSStatus {
     trust.change { $0.anchors = anchors?.compactMap { $0 as? SecCertificate }; $0.anchorsOnly = true }
 }
-@discardableResult
-public func SecTrustSetAnchorCertificatesOnly(_ trust: SecTrust, _ only: Bool) -> OSStatus { trust.change { $0.anchorsOnly = only } }
-@discardableResult
-public func SecTrustSetVerifyDate(_ trust: SecTrust, _ date: CFDate) -> OSStatus { trust.change { $0.date = date as Date } }
+@discardableResult public func SecTrustSetAnchorCertificatesOnly(_ trust: SecTrust, _ only: Bool) -> OSStatus { trust.change { $0.anchorsOnly = only } }
+@discardableResult public func SecTrustSetVerifyDate(_ trust: SecTrust, _ date: CFDate) -> OSStatus { trust.change { $0.date = date as Date } }
 /// Nothing is ever fetched here, so there is nothing to switch off.
-@discardableResult
-public func SecTrustSetNetworkFetchAllowed(_ trust: SecTrust, _ allowed: Bool) -> OSStatus { errSecSuccess }
+@discardableResult public func SecTrustSetNetworkFetchAllowed(_ trust: SecTrust, _ allowed: Bool) -> OSStatus { errSecSuccess }
 
-public func SecTrustEvaluateWithError(_ trust: SecTrust, _ error: UnsafeMutablePointer<CFError?>?) -> Bool {
+@discardableResult public func SecTrustEvaluateWithError(_ trust: SecTrust, _ error: UnsafeMutablePointer<CFError?>?) -> Bool {
     let status = trust.evaluate().status
     guard status != errSecSuccess else { return true }
     let name = trust.certificates[0].info.summary ?? "certificate"
@@ -252,33 +242,31 @@ public func SecTrustEvaluateAsyncWithError(
     }
     return errSecSuccess
 }
-@discardableResult
-public func SecTrustGetTrustResult(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus {
+@discardableResult public func SecTrustGetTrustResult(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus {
     let state = trust.lock.withLock { trust.evaluated?.status }
     result.pointee = state == nil ? .invalid : state == errSecSuccess ? .unspecified : .recoverableTrustFailure
     return errSecSuccess
 }
-public func SecTrustCopyCertificateChain(_ trust: SecTrust) -> CFArray? { trust.evaluate().chain as NSArray }
-public func SecTrustGetCertificateCount(_ trust: SecTrust) -> CFIndex { trust.evaluate().chain.count }
-public func SecTrustGetCertificateAtIndex(_ trust: SecTrust, _ index: CFIndex) -> SecCertificate? {
+@discardableResult public func SecTrustCopyCertificateChain(_ trust: SecTrust) -> CFArray? { trust.evaluate().chain as NSArray }
+@discardableResult public func SecTrustGetCertificateCount(_ trust: SecTrust) -> CFIndex { trust.evaluate().chain.count }
+@discardableResult public func SecTrustGetCertificateAtIndex(_ trust: SecTrust, _ index: CFIndex) -> SecCertificate? {
     let chain = trust.evaluate().chain
     return chain.indices.contains(index) ? chain[index] : nil
 }
-public func SecTrustCopyKey(_ trust: SecTrust) -> SecKey? { SecCertificateCopyKey(trust.certificates[0]) }
+@discardableResult public func SecTrustCopyKey(_ trust: SecTrust) -> SecKey? { SecCertificateCopyKey(trust.certificates[0]) }
 @available(*, deprecated, renamed: "SecTrustCopyKey")
-public func SecTrustCopyPublicKey(_ trust: SecTrust) -> SecKey? { SecTrustCopyKey(trust) }
+@discardableResult public func SecTrustCopyPublicKey(_ trust: SecTrust) -> SecKey? { SecTrustCopyKey(trust) }
 @available(*, deprecated, renamed: "SecTrustEvaluateWithError")
-@discardableResult
-public func SecTrustEvaluate(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus { SecTrustGetTrustResult(trust, result) }
+@discardableResult public func SecTrustEvaluate(_ trust: SecTrust, _ result: UnsafeMutablePointer<SecTrustResultType>) -> OSStatus { SecTrustGetTrustResult(trust, result) }
 
 // MARK: Passwords shared with websites. There is no iCloud Keychain, so there are none.
-public func SecAddSharedWebCredential(_ domain: CFString, _ account: CFString, _ password: CFString?, _ completion: @escaping @Sendable (CFError?) -> Void) {
+@discardableResult public func SecAddSharedWebCredential(_ domain: CFString, _ account: CFString, _ password: CFString?, _ completion: @escaping @Sendable (CFError?) -> Void) {
     DispatchQueue.global().async { completion(failure(errSecNotAvailable, "shared web credentials are not available")) }
 }
-public func SecRequestSharedWebCredential(_ domain: CFString?, _ account: CFString?, _ completion: @escaping @Sendable (CFArray?, CFError?) -> Void) {
+@discardableResult public func SecRequestSharedWebCredential(_ domain: CFString?, _ account: CFString?, _ completion: @escaping @Sendable (CFArray?, CFError?) -> Void) {
     DispatchQueue.global().async { completion(nil, failure(errSecItemNotFound, "no matching items found")) }
 }
-public func SecCreateSharedWebCredentialPassword() -> CFString? {
+@discardableResult public func SecCreateSharedWebCredentialPassword() -> CFString? {
     let letters = Array("abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789")
     return (0..<4).map { _ in String((0..<3).map { _ in letters.randomElement()! }) }.joined(separator: "-") as NSString
 }

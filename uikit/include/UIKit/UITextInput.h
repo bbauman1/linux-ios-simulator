@@ -175,6 +175,12 @@ UIKIT_EXTERN UITextContentType const
 - (void)delete:(nullable id)sender;
 - (void)select:(nullable id)sender;
 - (void)selectAll:(nullable id)sender;
+/// Looking for words.
+- (void)find:(nullable id)sender;
+- (void)findAndReplace:(nullable id)sender;
+- (void)findNext:(nullable id)sender;
+- (void)findPrevious:(nullable id)sender;
+- (void)useSelectionForFind:(nullable id)sender;
 /// Offered by the menu of a page's title where something has them.
 - (void)duplicate:(nullable id)sender;
 - (void)move:(nullable id)sender;

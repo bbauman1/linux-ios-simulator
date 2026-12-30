@@ -2,6 +2,10 @@
 @_exported import UIKit
 @_exported import Foundation
 @_exported import CoreGraphics
+@_exported import CoreImage
+@_exported import CoreText
+@_exported import UniformTypeIdentifiers
+@_exported import UserNotifications
 import Glibc
 
 extension UIApplicationDelegate {

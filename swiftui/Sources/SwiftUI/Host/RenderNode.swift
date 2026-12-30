@@ -147,6 +147,7 @@ struct DrawingStep {
         var shortcut: KeyboardShortcut?
         var keyExtras: KeyExtras?
         var accessibility: AccessibilityProperties?
+        var coveredEdges: EdgeInsets?
         var resetsAnimation = false
         var transition: NodeTransition?
         var childRemoval: [TransitionPart]?
@@ -289,6 +290,11 @@ struct DrawingStep {
     var keyExtras: KeyExtras? {
         get { rare.keyExtras }
         set { if newValue == nil && rare.keyExtras == nil { return }; rare.keyExtras = newValue }
+    }
+    /// How far bars and cutouts reach over the view. Only from `_tellingCoveredEdges`.
+    public var coveredEdges: EdgeInsets? {
+        get { rare.coveredEdges }
+        set { if newValue == nil && rare.coveredEdges == nil { return }; rare.coveredEdges = newValue }
     }
     public var accessibility: AccessibilityProperties? {
         get { rare.accessibility }

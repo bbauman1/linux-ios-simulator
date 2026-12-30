@@ -19,7 +19,9 @@ extension URLSessionTask {
 }
 /// Nobody calls these; they are here for code that passes the calls on.
 extension URLSessionTaskDelegate {
+#if !SIM_OBJC_RUNTIME // there the protocol asks for it itself
   public func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {}
+#endif
   public func urlSession(_ session: URLSession, taskIsWaitingForConnectivity task: URLSessionTask) {}
 }
 

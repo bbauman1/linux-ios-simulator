@@ -202,6 +202,8 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 @property(nonatomic) UIViewContentMode imageContentMode;
 @property(nonatomic) CGFloat cornerRadius;
 @property(nonatomic) NSDirectionalEdgeInsets backgroundInsets;
+/// Where the insets start from the view's margins rather than from its edges.
+@property(nonatomic) NSDirectionalRectEdge edgesAddingLayoutMarginsToBackgroundInsets;
 @property(nullable, nonatomic, strong) UIColor *backgroundColor;
 @property(nullable, nonatomic, strong) UIColor *strokeColor;
 @property(nonatomic) CGFloat strokeWidth;
@@ -260,6 +262,10 @@ typedef NS_ENUM(NSInteger, UICellConfigurationDropState) { UICellConfigurationDr
 @protocol UICollectionViewDelegate <UIScrollViewDelegate>
 @optional
 - (UICollectionViewTransitionLayout *)collectionView:(UICollectionView *)collectionView transitionLayoutForOldLayout:(UICollectionViewLayout *)fromLayout newLayout:(UICollectionViewLayout *)toLayout;
+/// The menu before context menus. Nothing opens it, as on newer versions of iOS.
+- (BOOL)collectionView:(UICollectionView *)collectionView shouldShowMenuForItemAtIndexPath:(NSIndexPath *)indexPath;
+- (BOOL)collectionView:(UICollectionView *)collectionView canPerformAction:(SEL)action forItemAtIndexPath:(NSIndexPath *)indexPath withSender:(nullable id)sender;
+- (void)collectionView:(UICollectionView *)collectionView performAction:(SEL)action forItemAtIndexPath:(NSIndexPath *)indexPath withSender:(nullable id)sender;
 - (BOOL)collectionView:(UICollectionView *)collectionView shouldHighlightItemAtIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView didHighlightItemAtIndexPath:(NSIndexPath *)indexPath;
 - (void)collectionView:(UICollectionView *)collectionView didUnhighlightItemAtIndexPath:(NSIndexPath *)indexPath;

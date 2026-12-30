@@ -4,6 +4,7 @@
 usage: SWIFTC=path UIKIT_LIB=dir RENDERING=dir overlay/build-frameworks.py OVERLAY_DIR [module...]
 Works out the order from the imports, builds four modules at a time (JOBS=n), and goes on past failures: a module that
 fails takes only the ones that import it along. Logs are in OVERLAY_DIR/tmp/frameworks. With module names, it builds those again.
+build-uikit.sh calls it with the word uikit, for the modules that `import UIKit` brings along; they are left out afterwards.
 MACROS=dir says where the plugins with the macros of SwiftData, TipKit and FoundationModels are, if the compiler doesn't have them.
 """
 import concurrent.futures as cf, os, re, shlex, shutil, subprocess, sys
@@ -72,6 +73,14 @@ def sameas(n):
     def f(): modules(n); return ['-import-underlying-module', *(renderer() if n == 'ImageIO' else [])]
     return f
 def coremidi(): modules('CoreMIDITypes'); return []
+# Modules that Objective-C code imports too. The compiler writes a header with their classes, whose Swift side says what
+# is in it: /*@objc(name:)*/ becomes the attribute here, which stock Swift on Linux doesn't take.
+OBJC = {'SafariServices'}
+def header(n):
+    if n not in OBJC: return []
+    d = f'{inc}/{n}'; os.makedirs(d, exist_ok=True)
+    with open(d + '/module.modulemap', 'w') as f: f.write(f'module {n} [system] {{\n  header "{n}.h"\n  export *\n  link "swift{n}"\n}}\n')
+    return ['-emit-objc-header-path', f'{d}/{n}.h']
 def linked(flags):  # The compiler would take objects and archives for Swift files.
     return [w for f in flags for w in (('-Xlinker', f) if f.endswith(('.o', '.a')) else (f,))]
 SPECIAL = {'CryptoKit': cryptokit, 'Security': security, 'Compression': compression, 'Network': network, 'JavaScriptCore': javascript, 'PDFKit': pdf, 'CoreMIDI': coremidi, 'simd': simd, 'Metal': metal,
@@ -86,6 +95,10 @@ def imports(n):
     text = '\n'.join(open(f).read() for f in swift_files(folder(n)))
     return set(re.findall(r'^\s*(?:@\S+\s+)*(?:public |internal )?import (?:class |struct |enum |func |protocol )?(\w+)', text, re.M)) & names - {n}
 needs = {n: imports(n) for n in names}
+with_uikit = {'CoreImage', 'CoreText', 'UserNotifications'}
+while more := set().union(*(needs[n] for n in with_uikit)) - with_uikit: with_uikit |= more
+if only == {'uikit'}: only = with_uikit
+elif not only: names -= with_uikit
 if not only: shutil.rmtree(tmp, ignore_errors=True)
 os.makedirs(tmp, exist_ok=True)
 if not only:   # C libraries that Swift code imports by name
@@ -101,14 +114,16 @@ def build(n):
     files = swift_files(d)
     for f in files:   # Our Foundation has all that stock Swift takes from these.
         s = open(f).read(); t = re.sub(r'^(\s*)(@_exported )?import (FoundationAdditions|FoundationNetworking)$', r'\1', s, flags=re.M)
-        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override').replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
+        t = re.sub(r'canImport\((FoundationAdditions|FoundationNetworking)\)', 'true', t).replace('/*override*/', 'override')
+        t = re.sub(r'/\*(@(?:non)?objc\w*(?:\([\w:]*\))?)\*/', r'\1', t)
+        t = t.replace('  public static func new() -> Self {', '  override public class func new() -> Self {')
         t = re.sub(r'\b(FoundationAdditions|FoundationNetworking|Glibc)\.(?=\w)', 'Foundation.', re.sub(r'^import Glibc$', 'import Foundation', t, flags=re.M))
         if t != s: open(f, 'w').write(t)
     r = subprocess.run([E['SWIFTC'], *flags, E.get('OPT', '-O'), '-wmo', '-swift-version', '5', '-enable-bare-slash-regex', '-suppress-warnings', '-D', 'SIM_OBJC_RUNTIME', '-parse-as-library', '-emit-library', '-emit-module',
         '-module-name', n, '-module-link-name', 'swift' + n, '-emit-module-path', f'{inc}/{n}.swiftmodule', '-o', f'{out}/lib/libswift{n}.so', '-L', E['UIKIT_LIB'],
         '-Xfrontend', '-disable-cross-import-overlays', '-Xfrontend', '-validate-tbd-against-ir=none',   # As in release compilers: it trips over private helpers.
         '-enable-experimental-feature', 'SymbolLinkageMarkers', *(['-plugin-path', E['MACROS']] if 'MACROS' in E else []),
-        *linked(extra), *files], stdout=log, stderr=log)
+        *header(n), *linked(extra), *files], stdout=log, stderr=log)
     cross = f'{fw}/modules/{n}.swiftcrossimport'
     if r.returncode == 0 and os.path.isdir(cross): shutil.copytree(cross, f'{inc}/{n}.swiftcrossimport', dirs_exist_ok=True)
     return r.returncode == 0

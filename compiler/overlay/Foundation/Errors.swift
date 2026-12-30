@@ -2,6 +2,16 @@
 import FoundationEssentials
 import ObjectiveC
 
+/// Errors that know what to do about them, one way for each button of a message.
+public protocol RecoverableError: Error {
+  var recoveryOptions: [String] { get }
+  func attemptRecovery(optionIndex recoveryOptionIndex: Int, resultHandler handler: @escaping (_ recovered: Bool) -> Void)
+  func attemptRecovery(optionIndex recoveryOptionIndex: Int) -> Bool
+}
+extension RecoverableError {
+  public func attemptRecovery(optionIndex recoveryOptionIndex: Int, resultHandler handler: @escaping (_ recovered: Bool) -> Void) { handler(attemptRecovery(optionIndex: recoveryOptionIndex)) }
+}
+
 /// Errors that choose their own domain, code and userInfo. (LocalizedError comes from FoundationEssentials.)
 public protocol CustomNSError: Error {
   static var errorDomain: String { get }
@@ -45,5 +55,6 @@ public func _getErrorDefaultUserInfo<T: Error>(_ error: T) -> AnyObject? {
     info[NSLocalizedFailureReasonErrorKey] = info[NSLocalizedFailureReasonErrorKey] ?? e.failureReason
     info[NSLocalizedRecoverySuggestionErrorKey] = info[NSLocalizedRecoverySuggestionErrorKey] ?? e.recoverySuggestion
   }
+  if let e = error as? any RecoverableError { info[NSLocalizedRecoveryOptionsErrorKey] = info[NSLocalizedRecoveryOptionsErrorKey] ?? e.recoveryOptions }
   return info as NSDictionary
 }

@@ -7,7 +7,7 @@ import Glibc
 public let kSecRandomDefault: SecRandomRef? = nil
 public final class SecRandomRef: Sendable {}
 
-public func SecRandomCopyBytes(_ rnd: SecRandomRef?, _ count: Int, _ bytes: UnsafeMutableRawPointer) -> Int32 {
+@discardableResult public func SecRandomCopyBytes(_ rnd: SecRandomRef?, _ count: Int, _ bytes: UnsafeMutableRawPointer) -> Int32 {
     sim_random(bytes, count) ? errSecSuccess : errSecIO
 }
 
@@ -182,7 +182,7 @@ private func result(_ item: Item, _ returns: Set<String>) -> AnyObject? {
     return out as NSDictionary
 }
 
-public func SecItemAdd(_ attributes: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus {
+@discardableResult public func SecItemAdd(_ attributes: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus {
     guard let request = Request(attributes), let kind = request.kind else { return errSecParam }
     guard let keys = primaryKeys[kind] else { return kind == "idnt" ? errSecUnimplemented : errSecNoSuchClass }
     var item = request.attributes
@@ -207,7 +207,7 @@ public func SecItemAdd(_ attributes: CFDictionary, _ result: UnsafeMutablePointe
     }
 }
 
-public func SecItemCopyMatching(_ query: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus {
+@discardableResult public func SecItemCopyMatching(_ query: CFDictionary, _ result: UnsafeMutablePointer<CFTypeRef?>?) -> OSStatus {
     guard let request = Request(query), request.kind != nil || request.persistentRef != nil else { return errSecParam }
     if request.kind == "idnt" { return errSecUnimplemented }
     return Store.withItems { items in
@@ -223,7 +223,7 @@ public func SecItemCopyMatching(_ query: CFDictionary, _ result: UnsafeMutablePo
     }
 }
 
-public func SecItemUpdate(_ query: CFDictionary, _ attributesToUpdate: CFDictionary) -> OSStatus {
+@discardableResult public func SecItemUpdate(_ query: CFDictionary, _ attributesToUpdate: CFDictionary) -> OSStatus {
     guard let request = Request(query), let changes = Request(attributesToUpdate), request.kind != nil || request.persistentRef != nil,
           changes.kind == nil, changes.returns.isEmpty else { return errSecParam }
     return Store.withItems { items in
@@ -245,7 +245,7 @@ public func SecItemUpdate(_ query: CFDictionary, _ attributesToUpdate: CFDiction
     }
 }
 
-public func SecItemDelete(_ query: CFDictionary) -> OSStatus {
+@discardableResult public func SecItemDelete(_ query: CFDictionary) -> OSStatus {
     guard let request = Request(query), request.kind != nil || request.persistentRef != nil else { return errSecParam }
     return Store.withItems { items in
         let before = items.count

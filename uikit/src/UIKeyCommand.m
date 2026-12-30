@@ -19,7 +19,7 @@ UIResponder *SIMKeyResponder(void);
   c.title = t; c.image = i; c->_action = a; c->_propertyList = p;
   return c;
 }
-- (instancetype)init { if ((self = [super init])) _title = @""; return self; }
+- (instancetype)init { if ((self = [super init])) { _title = @""; _alternates = @[]; } return self; }
 - (SEL)action { return _action; }
 - (void)performWithSender:(id)s target:(id)t {
   _sender = s;

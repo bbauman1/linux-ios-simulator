@@ -170,6 +170,17 @@ actor Shrinker {
 }
 nonisolated func pixels(_ image: UIImage) -> CGFloat { image.size.width * image.scale }
 check(pixels(small.image { _ in }) == 4, "pictures off the main actor")
+// `import UIKit` brings Image I/O, Core Text, uniform types and notifications along
+let bytes = small.pngData { _ in } as CFData, source = CGImageSourceCreateWithData(bytes, nil)!
+check(CGImageSourceGetType(source) as String? == UTType.png.identifier && CGImageSourceGetCount(source) == 1, "Image I/O without importing it")
+check(CTFontGetSize(CTFontCreateWithName("Helvetica" as CFString, 12, nil)) == 12 && UNMutableNotificationContent().title.isEmpty, "Core Text and notifications without importing them")
+// A page or view from a storyboard, whose class has no initializer of its own
+final class Stored: UIViewController { let list = [1, 2]; var name = "kept" }
+final class StoredTable: UITableViewController { let list = [1, 2] }
+final class StoredView: UITableView { let list = [1, 2] }
+let archive = NSKeyedArchiver(requiringSecureCoding: false); archive.finishEncoding()
+let reader = try! NSKeyedUnarchiver(forReadingFrom: archive.encodedData)
+check(Stored(coder: reader)?.list.count == 2 && Stored(coder: reader)?.name == "kept" && StoredTable(coder: reader)?.list.count == 2 && StoredView(coder: reader)?.list.count == 2, "stored properties of what a storyboard makes")
 let vibrant: UIVibrancyEffectStyle = .secondaryLabel
 check(UIVisualEffectView(effect: UIVibrancyEffect(blurEffect: UIBlurEffect(style: .regular), style: vibrant)).effect is UIVibrancyEffect, "vibrancy styles")
 check(!small.image { _ in }.isHighDynamicRange, "dynamic range")

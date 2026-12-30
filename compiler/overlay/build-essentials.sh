@@ -8,6 +8,8 @@ src=$(realpath "$1"); mkdir -p "$2/essentials" "$2/lib" "$2/obj"; out=$(realpath
 f=$src/swift-foundation/Sources c=$src/swift-collections/Sources
 here=$(cd "$(dirname "$0")" && pwd); cp -r "$here/include/_FoundationTypes" "$inc/"
 rm -rf "$inc/_FoundationCShims"; cp -r "$f/_FoundationCShims/include" "$inc/_FoundationCShims"
+# It sets TARGET_OS_MAC and others again, which an app that treats warnings as errors would stop at
+sed -i 's/^module _FoundationCShims {/module _FoundationCShims [system] {/' "$inc/_FoundationCShims/module.modulemap"
 S=("$SWIFTC" -Xfrontend -enable-objc-interop -O -wmo -parse-as-library -swift-version 5 -I "$inc")
 objects=()
 for s in "$f"/_FoundationCShims/*.c; do
