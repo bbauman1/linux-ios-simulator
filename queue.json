@@ -22,7 +22,9 @@
    "sha": "6ceda553703076a1e55133308ba42167e0dce374",
    "title": "Later changes let an earlier one go first if they conflict",
    "body": "A change that touches much and takes long to check found a new conflict with main each time, because smaller ones that arrived later landed while it was in its check. It had to be merged and checked again, four times in one case.\n\nNow a change doesn't join a group while an earlier one in line, which isn't in that group, conflicts with it. It waits until that one has landed, was refused or changed, and then goes on. One that conflicts with main holds nobody up, and while a fault is being searched everything goes as before.\n\nTried on the queue as it is: of eight changes, the four that conflict with the first one would wait. New cases are in `scripts/test-merge.py`.",
-   "since": 1798673200.8911827
+   "since": 1798673200.8911827,
+   "ok": "6ceda553703076a1e55133308ba42167e0dce374",
+   "on": "c85b5a00fe844a22d5289dcfd950ab379eb4822a"
   },
   {
    "pr": 1000061,
@@ -79,23 +81,11 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798674343.2193232,
-  "beat": 1798674343.2193232
+  "since": 1798674348.295989,
+  "beat": 1798674348.295989
  },
  "limit": 8,
  "runs": [
-  {
-   "by": "4dbd0678",
-   "kind": "check",
-   "prs": [
-    1000063
-   ],
-   "shas": [
-    "6ceda553703076a1e55133308ba42167e0dce374"
-   ],
-   "since": 1798673228.2948463,
-   "beat": 1798674320.8946795
-  },
   {
    "by": "4b6ea388",
    "kind": "check",
