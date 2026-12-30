@@ -16,6 +16,11 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (void)drawRect:(CGRect)r { [_owner simDrawText]; }
 @end
 
+// Keeps the place of a placeholder in the text.
+@interface SIMPlaceholderRoom : NSTextAttachment
+@end
+@implementation SIMPlaceholderRoom
+@end
 @interface UITextPlaceholder () { @package __weak UITextView *_text; NSTextAttachment *_room; }
 @end
 @interface UITextView (SIMPlaceholder)
@@ -349,8 +354,24 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   [NSNotificationCenter.defaultCenter postNotificationName:UITextViewTextDidChangeNotification object:self];
   return YES;
 }
-- (NSAttributedString *)simUndoText { return _storage; }
-- (NSRange)simUndoSelection { return _selection; }
+// Placeholders come and go without the user, so undoing must not bring one back.
+- (NSArray<NSValue *> *)simRooms {
+  NSMutableArray *all = [NSMutableArray new];
+  [_storage enumerateAttribute:NSAttachmentAttributeName inRange:NSMakeRange(0, _storage.length) options:0 usingBlock:^(id a, NSRange r, BOOL *stop) { if ([a isKindOfClass:[SIMPlaceholderRoom class]]) [all addObject:[NSValue valueWithRange:r]]; }];
+  return all;
+}
+- (NSAttributedString *)simUndoText {
+  NSArray<NSValue *> *rooms = self.simRooms;
+  if (!rooms.count) return _storage;
+  NSMutableAttributedString *s = [[NSMutableAttributedString alloc] initWithAttributedString:_storage];
+  for (NSValue *v in rooms.reverseObjectEnumerator) [s deleteCharactersInRange:v.rangeValue];
+  return s;
+}
+- (NSRange)simUndoSelection {
+  NSUInteger from = _selection.location, to = NSMaxRange(_selection), a = from, b = to;
+  for (NSValue *v in self.simRooms) { if (v.rangeValue.location < from) a--; if (v.rangeValue.location < to) b--; }
+  return NSMakeRange(a, b - a);
+}
 - (void)simSetUndoText:(NSAttributedString *)t selection:(NSRange)s {
   [_storage setAttributedString:t];
   _marked = NSMakeRange(0, 0);
@@ -464,7 +485,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (UITextPlaceholder *)insertTextPlaceholderWithSize:(CGSize)size {
   UITextPlaceholder *p = [UITextPlaceholder new];
   p->_text = self;
-  p->_room = [NSTextAttachment new];
+  p->_room = [SIMPlaceholderRoom new];
   p->_room.image = [UIImage new];
   p->_room.bounds = (CGRect){CGPointZero, size};
   NSMutableAttributedString *s = [[NSAttributedString attributedStringWithAttachment:p->_room] mutableCopy];

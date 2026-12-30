@@ -5292,6 +5292,10 @@ static void TestTextPlaceholder(void) {
   CHECK([v.text isEqual:@"before new after"] && v.selectedRange.location == 11 && p.rects.count == 0);
   [v removeTextPlaceholder:p];
   CHECK(v.text.length == 16 && UITextAlignmentCenter == NSTextAlignmentCenter);
+  [v.undoManager undo];
+  CHECK([v.text isEqual:@"before after"] && v.selectedRange.location == 7);  // without the placeholder
+  [v.undoManager redo];
+  CHECK([v.text isEqual:@"before new after"]);
 }
 // Margins take in the bars only where a view lies under them, also in the first layout.
 static void TestMarginsAfterMoving(void) {
@@ -5339,6 +5343,12 @@ static void TestLayerHits(void) {
   SIMHostAdvance(0.05);
   [UIView animateWithDuration:1 delay:0 options:UIViewAnimationOptionCurveLinear animations:^{ v.frame = CGRectMake(200, 300, 40, 40); } completion:nil];
   SIMHostAdvance(0.5);
+  CALayer *moved = [CALayer new], *inner = [CALayer new];
+  moved.frame = CGRectMake(0, 0, 100, 100); inner.frame = CGRectMake(0, 0, 10, 10);
+  moved.sublayerTransform = CATransform3DMakeTranslation(50, 0, 0);
+  [moved addSublayer:inner];
+  CHECK([moved hitTest:CGPointMake(55, 5)] == inner && [moved hitTest:CGPointMake(5, 5)] == moved);
+  CHECK([moved.presentationLayer hitTest:CGPointMake(55, 5)].modelLayer == inner && [moved.presentationLayer hitTest:CGPointMake(5, 5)].modelLayer == moved);
   CHECK([v.layer.presentationLayer hitTest:CGPointMake(120, 320)] && ![v.layer.presentationLayer hitTest:CGPointMake(220, 320)] && [v.layer hitTest:CGPointMake(220, 320)] == v.layer);
   SIMHostAdvance(1);
   CHECK(![UIImage systemImageNamed:@"star"].isHighDynamicRange);
