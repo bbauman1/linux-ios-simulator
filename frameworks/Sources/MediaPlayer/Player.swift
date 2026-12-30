@@ -52,7 +52,9 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
   open class var systemMusicPlayer: MPMusicPlayerController & MPSystemMusicPlayerController { system }
   open class var applicationMusicPlayer: MPMusicPlayerController { queuePlayer }
   open class var applicationQueuePlayer: MPMusicPlayerApplicationController { queuePlayer }
-  private var items: [MPMediaItem] = [], starts: [String: TimeInterval] = [:], index = 0, played: TimeInterval = 0, since: Date?, announces = 0, speed: Float = 1, ordered: [MPMediaItem]?
+  private var items: [MPMediaItem] = [], starts: [String: TimeInterval] = [:], index = 0, played: TimeInterval = 0, since: Date?, announces = 0, speed: Float = 1
+  /// While shuffled: the place of each item before that. The same song can be in the queue twice.
+  private var places: [Int]?
   private let deck = SimulatorDeck()
   override init() { super.init(); deck.isOver = { [weak self] in self?.ended() } }
   private func ended() {
@@ -66,11 +68,11 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
   open var shuffleMode = MPMusicShuffleMode.default { didSet { if shuffleMode != oldValue { shuffle() } } }
   /// What plays stays, and the others come in any order after it.
   private func shuffle() {
-    let now = nowPlayingItem
     if shuffleMode == .songs || shuffleMode == .albums {
       guard items.count > 1 else { return }
-      let all = ordered ?? items; ordered = all; items = (now.map { [$0] } ?? []) + all.filter { $0 !== now }.shuffled(); index = 0
-    } else if let all = ordered { ordered = nil; items = all; index = all.firstIndex { $0 === now } ?? 0 }
+      let old = places ?? Array(items.indices), order = [index] + items.indices.filter { $0 != index }.shuffled()
+      items = order.map { items[$0] }; places = order.map { old[$0] }; index = 0
+    } else if let old = places { places = nil; items = old.indices.sorted { old[$0] < old[$1] }.map { items[$0] }; index = old.indices.contains(index) ? old[index] : 0 }
     post(.MPMusicPlayerControllerQueueDidChange)
   }
   open var nowPlayingItem: MPMediaItem? {
@@ -87,7 +89,7 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
   open func setQueue(with query: MPMediaQuery) { setQueue(with: MPMusicPlayerMediaItemQueueDescriptor(query: query)) }
   open func setQueue(with itemCollection: MPMediaItemCollection) { setQueue(with: MPMusicPlayerMediaItemQueueDescriptor(itemCollection: itemCollection)) }
   open func setQueue(with descriptor: MPMusicPlayerQueueDescriptor) {
-    stop(); ordered = nil; items = Self.items(descriptor); starts = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.starts ?? [:]
+    stop(); places = nil; items = Self.items(descriptor); starts = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.starts ?? [:]
     let first = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.startItemID ?? (descriptor as? MPMusicPlayerPlayParametersQueueDescriptor)?.startItemPlayParameters?.dictionary["id"] as? String
     let item = (descriptor as? MPMusicPlayerMediaItemQueueDescriptor)?.startItem
     post(.MPMusicPlayerControllerQueueDidChange); go(items.firstIndex { $0 === item || $0.playbackStoreID == first } ?? 0)
@@ -96,11 +98,10 @@ open class MPMusicPlayerController: NSObject, MPMediaPlayback, @unchecked Sendab
     let ids = (descriptor as? MPMusicPlayerStoreQueueDescriptor)?.storeIDs ?? (descriptor as? MPMusicPlayerPlayParametersQueueDescriptor)?.playParametersQueue.compactMap { $0.dictionary["id"] as? String }
     return ids?.map { id in MPMediaItem.library.first { String($0.persistentID) == id } ?? MPMediaItem(values: [MPMediaItemPropertyPlaybackStoreID: id]) } ?? (descriptor as? MPMusicPlayerMediaItemQueueDescriptor)?.itemCollection.items ?? []
   }
-  open func append(_ descriptor: MPMusicPlayerQueueDescriptor) { let new = Self.items(descriptor); items += new; ordered? += new; post(.MPMusicPlayerControllerQueueDidChange) }
+  open func append(_ descriptor: MPMusicPlayerQueueDescriptor) { let new = Self.items(descriptor); places? += items.count..<items.count + new.count; items += new; post(.MPMusicPlayerControllerQueueDidChange) }
   open func prepend(_ descriptor: MPMusicPlayerQueueDescriptor) {
-    // Also where shuffling will go back to
-    let new = Self.items(descriptor), now = nowPlayingItem; items.insert(contentsOf: new, at: min(index + 1, items.count))
-    if let all = ordered { ordered!.insert(contentsOf: new, at: all.firstIndex { $0 === now }.map { $0 + 1 } ?? 0) }
+    let new = Self.items(descriptor), at = min(index + 1, items.count); items.insert(contentsOf: new, at: at)
+    if let old = places { let place = old[index] + 1; places = old.map { $0 < place ? $0 : $0 + new.count }; places!.insert(contentsOf: place..<place + new.count, at: at) }
     post(.MPMusicPlayerControllerQueueDidChange)
   }
 
