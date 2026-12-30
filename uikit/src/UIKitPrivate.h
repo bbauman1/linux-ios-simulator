@@ -267,6 +267,7 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @end
 @interface UIRefreshControl ()
 @property(nonatomic, readonly) CGFloat simRoom;
+@property(nonatomic, readonly) CGFloat simFreeRoom;  // while it isn't refreshing
 - (void)simFollow;
 - (void)simDragged;
 @end
@@ -274,7 +275,8 @@ UIScrollView *SIMScrollOf(UIViewController *c);
 @property(nonatomic, readonly) UIColor *simSetTint;  // nil when it comes from above
 @end
 /// `count` of 8 spokes in a circle; turning ones fade away behind the one at `turn`.
-void SIMDrawSpokes(CGContextRef c, CGFloat radius, UIColor *color, int turn, int count, BOOL turning);
+/// The eight spokes of a spinner, the first pointing up, each with its own alpha.
+void SIMDrawSpokes(CGContextRef c, CGFloat inner, CGFloat outer, CGFloat width, UIColor *color, double turned, const CGFloat alphas[_Nonnull 8]);
 @interface UINavigationController () <SIMBarOwner>
 @property(nonatomic, readonly) UIViewController *simShown;
 - (BOOL)simHidesTabs:(UIViewController *)c;
@@ -372,6 +374,21 @@ extern id SIMDropPlaceholder(UIScrollView *list, SIMPlaceholders *places, UIDrag
 - (CGFloat)simHeightForWidth:(CGFloat)w;
 @end
 /// Fills `into` with whatever the configuration makes, reusing `old` when it can.
+@interface UIGraphicsRendererFormat ()
+@property(nonatomic) CGRect bounds;
+@end
+@interface UIGraphicsRendererContext ()
+@property(nonatomic) UIGraphicsRendererFormat *format;
+@end
+@interface UIGraphicsRenderer ()
+@property(nonatomic) UIGraphicsRendererFormat *format;
+@end
+UIColor *SIMHighlightColor(NSDictionary *attributes);
+/// The content for a cell's state, for content that follows it.
+id SIMUpdatedContent(id configuration, id state);
+/// The view that draws a cell's background, nil for no configuration. Goes behind everything else in `into`.
+UIView *SIMInstallBackground(UIView *old, UIBackgroundConfiguration *configuration, UIView *into);
+void SIMPlaceBackground(UIView *plate, UIBackgroundConfiguration *configuration, CGRect bounds);
 UIView<UIContentView> *SIMInstallContent(UIView<UIContentView> *old, id<UIContentConfiguration> configuration, UIView *into);
 UIColor *SIMKeyboardColor(void);
 CGFloat SIMFitHeight(UIView *content, CGFloat width);
@@ -586,6 +603,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 @interface UISearchController ()
 /// The round close button of a field in the tab bar.
 @property(nonatomic, copy) void (^simClosed)(void);
+- (nullable UIViewController *)simSuggestions;
 @property(nonatomic, weak) UINavigationController *simNav;
 @end
 @interface UINavigationController (SIMSearch)
@@ -676,3 +694,5 @@ extern BOOL SIMAppIsRightToLeft(void);
 /// Sets the layer's corners from the view's `cornerConfiguration`, and has that done again after a move.
 void SIMRoundCorners(UIView *_Nonnull v);
 void SIMMovedCorners(UIView *_Nonnull v);
+/// The first words in a view.
+NSString *_Nullable SIMFirstText(UIView *_Nonnull v);

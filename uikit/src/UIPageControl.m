@@ -1,7 +1,9 @@
 #import "UIKitPrivate.h"
 
-// Estimates, not measured against Apple's yet.
-static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
+// Measured on iOS 18, except for the bar that shows progress. Pictures in place of dots have the same room around them.
+static const CGFloat Dot = 23.0 / 3, Bar = 26, Gap = 10, Side = 15, Above = 9;
+// With more pages, a row of eight dots moves along, and the dots at an end where it goes on are smaller.
+static const NSInteger Most = 8;
 
 @interface UIPageControl ()
 - (void)simProgressed;
@@ -66,7 +68,8 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
   NSMutableArray<UIView *> *_dots;
   UIView *_fill, *_back;
   NSMutableDictionary<NSNumber *, UIImage *> *_images, *_currentImages;
-  NSInteger _shown, _from;
+  NSInteger _shown, _from, _first;  // _first: the page of the first of eight dots
+  CGSize _dot;
   CGFloat _down;
 }
 - (instancetype)initWithFrame:(CGRect)f {
@@ -117,9 +120,11 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
   BOOL moved = p != _currentPage;
   _shown = _currentPage = p;
   [self simColour];
-  if (moved && _progress) { [_progress simStart]; [self setNeedsLayout]; }
+  if (moved && _progress) [_progress simStart];
+  if (moved && _numberOfPages > Most && self.window) [UIView animateWithDuration:0.25 animations:^{ [self setNeedsLayout]; [self layoutIfNeeded]; }];
+  else if (moved) [self setNeedsLayout];
 }
-- (void)updateCurrentPageDisplay { _shown = _currentPage; [self simColour]; }
+- (void)updateCurrentPageDisplay { _shown = _currentPage; [self simColour]; [self setNeedsLayout]; }
 - (void)setPageIndicatorTintColor:(UIColor *)c { _pageIndicatorTintColor = c; [self simColour]; }
 - (void)setCurrentPageIndicatorTintColor:(UIColor *)c { _currentPageIndicatorTintColor = c; [self simColour]; }
 - (void)setHidesForSinglePage:(BOOL)h { _hidesForSinglePage = h; [self simColour]; }
@@ -137,7 +142,9 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
   if (shows && !_back) {
     _back = [[UIView alloc] initWithFrame:self.bounds];
     _back.userInteractionEnabled = NO;
-    _back.backgroundColor = UIColor.tertiarySystemFillColor;
+    _back.backgroundColor = [UIColor colorWithDynamicProvider:^(UITraitCollection *t) {
+      return [UIColor colorWithWhite:t.userInterfaceStyle == UIUserInterfaceStyleDark ? 52 / 255.0 : 239 / 255.0 alpha:0.6];
+    }];
     [self insertSubview:_back atIndex:0];
     [self setNeedsLayout];
   }
@@ -146,9 +153,19 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
 /// A picture in place of the dot of a page.
 - (UIImage *)simImage:(NSInteger)page now:(BOOL)now {
   UIImage *i = now ? _currentImages[@(page)] ?: _preferredCurrentPageIndicatorImage : nil;
-  return i ?: _images[@(page)] ?: _preferredIndicatorImage;
+  i = i ?: _images[@(page)] ?: _preferredIndicatorImage;
+  return i.symbolImage ? [i imageWithConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:10]] : i;
 }
 - (void)simColour {
+  CGSize was = _dot;
+  _dot = CGSizeMake(Dot, Dot);
+  if (_preferredIndicatorImage || _preferredCurrentPageIndicatorImage || _images.count || _currentImages.count) {
+    CGSize most = CGSizeZero;
+    for (NSInteger i = 0; i < _numberOfPages; i++)
+      for (int now = 0; now < 2; now++) { UIImage *m = [self simImage:i now:now]; CGSize s = m ? m.size : CGSizeMake(Dot, Dot); most = CGSizeMake(MAX(most.width, s.width), MAX(most.height, s.height)); }
+    if (_numberOfPages) _dot = most;
+  }
+  if (!CGSizeEqualToSize(was, _dot)) { [self invalidateIntrinsicContentSize]; [self setNeedsLayout]; }
   [_dots enumerateObjectsUsingBlock:^(UIView *d, NSUInteger i, BOOL *stop) {
     BOOL now = (NSInteger)i == self->_shown && !self->_progress;
     UIColor *c = now ? self->_currentPageIndicatorTintColor ?: UIColor.whiteColor : self->_pageIndicatorTintColor ?: [UIColor colorWithWhite:1 alpha:0.3];
@@ -159,18 +176,22 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
       v.image = [picture imageWithRenderingMode:UIImageRenderingModeAlwaysTemplate];
       v.tintColor = c;
       CGSize s = picture.size;
-      v.frame = CGRectMake((Dot - s.width) / 2, (Dot - s.height) / 2, s.width, s.height);
+      v.bounds = CGRectMake(0, 0, s.width, s.height);
+      v.center = CGPointMake(CGRectGetMidX(d.bounds), CGRectGetMidY(d.bounds));
     } else [v removeFromSuperview];
     d.backgroundColor = picture ? UIColor.clearColor : c;
-    d.layer.cornerRadius = picture ? 0 : Dot / 2;
+    d.layer.cornerRadius = picture ? 0 : d.bounds.size.height / 2;
     d.hidden = self->_hidesForSinglePage && self->_numberOfPages == 1;
   }];
   _fill.backgroundColor = _currentPageIndicatorTintColor ?: UIColor.whiteColor;
 }
 - (BOOL)simUpright { return _direction == UIPageControlDirectionTopToBottom || _direction == UIPageControlDirectionBottomToTop; }
 - (CGSize)sizeForNumberOfPages:(NSInteger)n {
-  CGSize s = CGSizeMake(n > 0 ? (_progress ? Bar : Dot) + (n - 1) * Pitch + 2 * Side : 0, Height);
-  return self.simUpright ? CGSizeMake(s.height, s.width) : s;
+  BOOL up = self.simUpright;
+  CGFloat w = _dot.width > 0 ? (up ? _dot.height : _dot.width) : Dot, h = _dot.width > 0 ? (up ? _dot.width : _dot.height) : Dot;
+  n = MIN(n, Most);
+  CGSize s = CGSizeMake(n > 0 ? (_progress ? Bar : w) + (n - 1) * (w + Gap) + 2 * Side : 0, h + 2 * Above);
+  return up ? CGSizeMake(s.height, s.width) : s;
 }
 - (CGSize)intrinsicContentSize { return [self sizeForNumberOfPages:_numberOfPages]; }
 - (CGSize)sizeThatFits:(CGSize)s { return self.intrinsicContentSize; }
@@ -180,13 +201,27 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
   BOOL upright = self.simUpright;
   BOOL back = _direction == UIPageControlDirectionBottomToTop || _direction == UIPageControlDirectionRightToLeft
       || (_direction == UIPageControlDirectionNatural && self.effectiveUserInterfaceLayoutDirection == UIUserInterfaceLayoutDirectionRightToLeft);
-  CGFloat length = (_numberOfPages - 1) * Pitch + (_progress ? Bar : Dot), at = -length / 2;
+  CGFloat wide = upright ? _dot.height : _dot.width, high = upright ? _dot.width : _dot.height;
+  NSInteger n = MIN(_numberOfPages, Most), last = _numberOfPages - Most;
+  if (last <= 0) _first = 0;
+  else _first = MAX(0, MIN(last, _shown > _first + 5 ? _shown - 5 : _shown < _first + 2 ? _shown - 2 : _first));
+  CGFloat length = (n - 1) * (wide + Gap) + (_progress ? Bar : wide), at = -length / 2 - _first * (wide + Gap);
   CGPoint mid = CGPointMake(CGRectGetMidX(b), CGRectGetMidY(b));
   for (NSUInteger i = 0; i < _dots.count; i++) {
-    CGFloat w = _progress && (NSInteger)i == _currentPage ? Bar : Dot, m = (at + w / 2) * (back ? -1 : 1);
-    _dots[i].bounds = upright ? CGRectMake(0, 0, Dot, w) : CGRectMake(0, 0, w, Dot);
+    BOOL bar = _progress && (NSInteger)i == _currentPage;
+    CGFloat w = bar ? Bar : wide, m = (at + w / 2) * (back ? -1 : 1), scale = 1;
+    NSInteger slot = (NSInteger)i - _first;
+    if (_first > 0 && slot < 2) scale = slot == 1 ? 0.75 : 0.48;
+    if (_first < last && slot > Most - 3) scale = slot == Most - 2 ? 0.75 : 0.48;
+    if (bar) scale = 1;
+    _dots[i].alpha = slot >= 0 && slot < Most ? 1 : 0;
+    _dots[i].transform = CGAffineTransformMakeScale(scale, scale);
+    _dots[i].bounds = upright ? CGRectMake(0, 0, high, w) : CGRectMake(0, 0, w, high);
+    if (_dots[i].layer.cornerRadius) _dots[i].layer.cornerRadius = high / 2;
+    UIView *picture = [_dots[i] viewWithTag:'pict'];
+    if (picture) picture.center = CGPointMake(CGRectGetMidX(_dots[i].bounds), CGRectGetMidY(_dots[i].bounds));
     _dots[i].center = upright ? CGPointMake(mid.x, mid.y + m) : CGPointMake(mid.x + m, mid.y);
-    at += w + Pitch - Dot;
+    at += w + Gap;
   }
   CGSize s = [self sizeForNumberOfPages:_numberOfPages];
   _back.frame = CGRectMake(mid.x - s.width / 2, mid.y - s.height / 2, s.width, s.height);
@@ -196,7 +231,7 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
   now.clipsToBounds = YES;
   if (now && _fill.superview != now) [now addSubview:_fill];
   CGFloat done = Bar * _progress.currentProgress, start = back ? Bar - done : 0;
-  _fill.frame = upright ? CGRectMake(0, start, Dot, done) : CGRectMake(start, 0, done, Dot);
+  _fill.frame = upright ? CGRectMake(0, start, high, done) : CGRectMake(start, 0, done, high);
 }
 - (void)simMoveTo:(NSInteger)page how:(UIPageControlInteractionState)how {
   page = MAX(0, MIN(page, _numberOfPages - 1));
@@ -225,7 +260,7 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
   if (_allowsContinuousInteraction && _numberOfPages > 1 && (_interactionState == UIPageControlInteractionStateContinuous || fabs(moved) > 10)) {
     _interactionState = UIPageControlInteractionStateContinuous;
     [self simShowBack];
-    [self simMoveTo:_from + lround(moved / Pitch) how:UIPageControlInteractionStateContinuous];
+    [self simMoveTo:_from + lround(moved / ((self.simUpright ? _dot.height : _dot.width) + Gap)) how:UIPageControlInteractionStateContinuous];
   }
   return [super continueTrackingWithTouch:t withEvent:e];
 }
@@ -246,5 +281,8 @@ static const CGFloat Dot = 8, Bar = 26, Pitch = 18, Side = 11, Height = 26;
   [self simShowBack];
 }
 - (BOOL)isAccessibilityElement { return YES; }
+- (NSString *)simAccessibilityRole { return @"slider"; }
+- (NSArray *)simAccessibilityChildren { return @[]; }
+- (CGRect)simAccessibilityRect { CGRect b = self.bounds; b.size.height += 5; return b; }
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: [NSString stringWithFormat:@"page %ld of %ld", (long)_currentPage + 1, (long)_numberOfPages]; }
 @end

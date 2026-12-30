@@ -525,14 +525,20 @@ RESOURCE
     const double c[4] = {a.clearColor.red, a.clearColor.green, a.clearColor.blue, a.clearColor.alpha};
     for (uint32_t s = 0; s < d.samples; s++) { TMTexture t = [(SIMMTLTexture *)a.texture shared:a.slice * d.samples + s level:a.level one:YES]; tm_clear(&t, 0, c); }
   }
+  const BOOL clearsDepth = _pass.depthAttachment.loadAction == MTLLoadActionClear, clearsStencil = _pass.stencilAttachment.loadAction == MTLLoadActionClear;
+  const float deep = _pass.depthAttachment.clearDepth;
+  const uint16_t deep16 = lrint(_pass.depthAttachment.clearDepth * 65535);
+  const uint8_t stencil = _pass.stencilAttachment.clearStencil;
   for (uint32_t s = 0; s < d.samples; s++) for (uint32_t y = 0; y < d.height; y++) {
-    if (d.depth[s] && _pass.depthAttachment.loadAction == MTLLoadActionClear) {
+    if (d.depth[s] && clearsDepth) {
       uint8_t *p = d.depth[s] + y * d.depthStride;
-      for (uint32_t x = 0; x < d.width; x++, p += d.depthPixel) if (d.depthPixel == 2) *(uint16_t *)p = (uint16_t)lrint(_pass.depthAttachment.clearDepth * 65535); else *(float *)p = (float)_pass.depthAttachment.clearDepth;
+      if (d.depthPixel == 2) for (uint32_t x = 0; x < d.width; x++) ((uint16_t *)p)[x] = deep16;
+      else if (d.depthPixel == 4) for (uint32_t x = 0; x < d.width; x++) ((float *)p)[x] = deep;
+      else for (uint32_t x = 0; x < d.width; x++, p += d.depthPixel) *(float *)p = deep;
     }
-    if (d.stencil[s] && _pass.stencilAttachment.loadAction == MTLLoadActionClear) {
+    if (d.stencil[s] && clearsStencil) {
       uint8_t *p = d.stencil[s] + y * d.stencilStride + d.stencilAt;
-      for (uint32_t x = 0; x < d.width; x++, p += d.stencilPixel) *p = (uint8_t)_pass.stencilAttachment.clearStencil;
+      for (uint32_t x = 0; x < d.width; x++, p += d.stencilPixel) *p = stencil;
     }
   }
 }

@@ -1,5 +1,6 @@
 #pragma once
 #import <UIKit/UICollectionView.h>
+#import <UIKit/UIDynamicAnimator.h>
 NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, UICollectionLayoutSectionOrthogonalScrollingBehavior) {
   UICollectionLayoutSectionOrthogonalScrollingBehaviorNone, UICollectionLayoutSectionOrthogonalScrollingBehaviorContinuous,
@@ -38,6 +39,11 @@ typedef NS_ENUM(NSInteger, NSRectAlignment) {
 @property(nonatomic, readonly) CGFloat spacing;
 @property(nonatomic, readonly) BOOL isFixedSpacing, isFlexibleSpacing;
 @end
+/// Space around an item or a group. Flexible sides share what is left over.
+@interface NSCollectionLayoutEdgeSpacing : NSObject <NSCopying>
++ (instancetype)spacingForLeading:(nullable NSCollectionLayoutSpacing *)leading top:(nullable NSCollectionLayoutSpacing *)top trailing:(nullable NSCollectionLayoutSpacing *)trailing bottom:(nullable NSCollectionLayoutSpacing *)bottom;
+@property(nullable, nonatomic, readonly) NSCollectionLayoutSpacing *leading, *top, *trailing, *bottom;
+@end
 @interface NSCollectionLayoutAnchor : NSObject <NSCopying>
 + (instancetype)layoutAnchorWithEdges:(NSDirectionalRectEdge)edges;
 + (instancetype)layoutAnchorWithEdges:(NSDirectionalRectEdge)edges absoluteOffset:(CGPoint)offset;
@@ -52,6 +58,7 @@ typedef NS_ENUM(NSInteger, NSRectAlignment) {
 + (instancetype)itemWithLayoutSize:(NSCollectionLayoutSize *)size;
 + (instancetype)itemWithLayoutSize:(NSCollectionLayoutSize *)size supplementaryItems:(NSArray<NSCollectionLayoutSupplementaryItem *> *)items;
 @property(nonatomic) NSDirectionalEdgeInsets contentInsets;
+@property(nullable, nonatomic, copy) NSCollectionLayoutEdgeSpacing *edgeSpacing;
 @property(nonatomic, readonly) NSCollectionLayoutSize *layoutSize;
 @property(nonatomic, readonly) NSArray<NSCollectionLayoutSupplementaryItem *> *supplementaryItems;
 @end
@@ -61,6 +68,7 @@ typedef NS_ENUM(NSInteger, NSRectAlignment) {
 @property(nonatomic, readonly) CGRect frame;
 @property(nonatomic, readonly) NSInteger zIndex;
 @end
+typedef NSArray<NSCollectionLayoutGroupCustomItem *> *_Nonnull (^NSCollectionLayoutGroupCustomItemProvider)(id<NSCollectionLayoutEnvironment> layoutEnvironment);
 @interface NSCollectionLayoutGroup : NSCollectionLayoutItem
 + (instancetype)horizontalGroupWithLayoutSize:(NSCollectionLayoutSize *)size repeatingSubitem:(NSCollectionLayoutItem *)subitem count:(NSInteger)count;
 + (instancetype)horizontalGroupWithLayoutSize:(NSCollectionLayoutSize *)size subitem:(NSCollectionLayoutItem *)subitem count:(NSInteger)count;
@@ -69,14 +77,18 @@ typedef NS_ENUM(NSInteger, NSRectAlignment) {
 + (instancetype)verticalGroupWithLayoutSize:(NSCollectionLayoutSize *)size subitem:(NSCollectionLayoutItem *)subitem count:(NSInteger)count;
 + (instancetype)verticalGroupWithLayoutSize:(NSCollectionLayoutSize *)size subitems:(NSArray<NSCollectionLayoutItem *> *)subitems;
 + (instancetype)customGroupWithLayoutSize:(NSCollectionLayoutSize *)size itemProvider:(NSArray<NSCollectionLayoutGroupCustomItem *> * (^)(id<NSCollectionLayoutEnvironment> environment))provider;
+@property(nonatomic, copy) NSArray<NSCollectionLayoutSupplementaryItem *> *supplementaryItems;
 @property(nullable, nonatomic, copy) NSCollectionLayoutSpacing *interItemSpacing;
 @property(nonatomic, readonly) NSArray<NSCollectionLayoutItem *> *subitems;
 @end
 @interface NSCollectionLayoutSupplementaryItem : NSCollectionLayoutItem
 + (instancetype)supplementaryItemWithLayoutSize:(NSCollectionLayoutSize *)size elementKind:(NSString *)kind containerAnchor:(NSCollectionLayoutAnchor *)anchor;
+/// The two anchors lie on each other.
++ (instancetype)supplementaryItemWithLayoutSize:(NSCollectionLayoutSize *)size elementKind:(NSString *)kind containerAnchor:(NSCollectionLayoutAnchor *)anchor itemAnchor:(NSCollectionLayoutAnchor *)itemAnchor;
 @property(nonatomic) NSInteger zIndex;
 @property(nonatomic, readonly) NSString *elementKind;
 @property(nonatomic, readonly) NSCollectionLayoutAnchor *containerAnchor;
+@property(nullable, nonatomic, readonly) NSCollectionLayoutAnchor *itemAnchor;
 @end
 @interface NSCollectionLayoutBoundarySupplementaryItem : NSCollectionLayoutSupplementaryItem
 + (instancetype)boundarySupplementaryItemWithLayoutSize:(NSCollectionLayoutSize *)size elementKind:(NSString *)kind alignment:(NSRectAlignment)alignment;
@@ -125,12 +137,36 @@ typedef UISwipeActionsConfiguration *_Nullable (^UICollectionLayoutListSwipeActi
 
 /// What insets are measured from.
 typedef NS_ENUM(NSInteger, UIContentInsetsReference) { UIContentInsetsReferenceAutomatic, UIContentInsetsReferenceNone, UIContentInsetsReferenceSafeArea, UIContentInsetsReferenceLayoutMargins, UIContentInsetsReferenceReadableContent };
+/// A cell or another view of a section that is in sight. Changes last until the next time the section is asked.
+@protocol NSCollectionLayoutVisibleItem <NSObject, UIDynamicItem>
+@property(nonatomic) CGFloat alpha;
+@property(nonatomic) NSInteger zIndex;
+@property(nonatomic, getter=isHidden) BOOL hidden;
+@property(nonatomic) CGPoint center;
+@property(nonatomic) CATransform3D transform3D;
+/// The kind of a view that isn't a cell.
+@property(nonatomic, readonly) NSString *name;
+@property(nonatomic, readonly) NSIndexPath *indexPath;
+@property(nonatomic, readonly) CGRect frame, bounds;
+@property(nonatomic, readonly) UICollectionElementCategory representedElementCategory;
+@property(nullable, nonatomic, readonly) NSString *representedElementKind;
+@end
+typedef void (^NSCollectionLayoutSectionVisibleItemsInvalidationHandler)(NSArray<id<NSCollectionLayoutVisibleItem>> *visibleItems, CGPoint contentOffset, id<NSCollectionLayoutEnvironment> layoutEnvironment);
+typedef NS_ENUM(NSInteger, UICollectionLayoutSectionOrthogonalScrollingBounce) { UICollectionLayoutSectionOrthogonalScrollingBounceAutomatic, UICollectionLayoutSectionOrthogonalScrollingBounceAlways, UICollectionLayoutSectionOrthogonalScrollingBounceNever };
+@interface UICollectionLayoutSectionOrthogonalScrollingProperties : NSObject <NSCopying>
+/// Zero, the default, follows the scrolling behavior.
+@property(nonatomic) CGFloat decelerationRate;
+@property(nonatomic) UICollectionLayoutSectionOrthogonalScrollingBounce bounce;
+@end
 @interface NSCollectionLayoutSection : NSObject <NSCopying>
 + (instancetype)sectionWithGroup:(NSCollectionLayoutGroup *)group;
 + (instancetype)sectionWithListConfiguration:(UICollectionLayoutListConfiguration *)configuration layoutEnvironment:(id<NSCollectionLayoutEnvironment>)environment;
 @property(nonatomic) NSDirectionalEdgeInsets contentInsets;
 @property(nonatomic) CGFloat interGroupSpacing;
 @property(nonatomic) UICollectionLayoutSectionOrthogonalScrollingBehavior orthogonalScrollingBehavior;
+@property(nonatomic, copy) UICollectionLayoutSectionOrthogonalScrollingProperties *orthogonalScrollingProperties;
+/// Asked in every layout, so also for every step of scrolling. Frames are in the section's own content if it scrolls sideways.
+@property(nullable, nonatomic, copy) NSCollectionLayoutSectionVisibleItemsInvalidationHandler visibleItemsInvalidationHandler;
 @property(nonatomic, copy) NSArray<NSCollectionLayoutBoundarySupplementaryItem *> *boundarySupplementaryItems;
 @property(nonatomic, copy) NSArray<NSCollectionLayoutDecorationItem *> *decorationItems;
 @property(nonatomic) BOOL supplementariesFollowContentInsets;
@@ -139,6 +175,8 @@ typedef NS_ENUM(NSInteger, UIContentInsetsReference) { UIContentInsetsReferenceA
 @interface UICollectionViewCompositionalLayoutConfiguration : NSObject <NSCopying>
 @property(nonatomic) UICollectionViewScrollDirection scrollDirection;
 @property(nonatomic) CGFloat interSectionSpacing;
+/// Around the whole layout. Used when it scrolls vertically.
+@property(nonatomic, copy) NSArray<NSCollectionLayoutBoundarySupplementaryItem *> *boundarySupplementaryItems;
 @property(nonatomic) UIContentInsetsReference contentInsetsReference;
 @end
 typedef NSCollectionLayoutSection *_Nullable (^UICollectionViewCompositionalLayoutSectionProvider)(NSInteger section, id<NSCollectionLayoutEnvironment> environment);
