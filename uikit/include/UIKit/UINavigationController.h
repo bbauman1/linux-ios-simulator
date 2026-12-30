@@ -3,6 +3,7 @@
 #import <UIKit/UIControl.h>
 #import <UIKit/UIImage.h>
 #import <UIKit/UIBarItem.h>
+#import <UIKit/UIOrientation.h>
 NS_ASSUME_NONNULL_BEGIN
 typedef NS_ENUM(NSInteger, UIBarButtonItemStyle) { UIBarButtonItemStylePlain = 0, UIBarButtonItemStyleDone = 2, UIBarButtonItemStyleProminent = 2 };
 typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
@@ -85,6 +86,15 @@ typedef NS_ENUM(NSInteger, UIBarPosition) { UIBarPositionAny, UIBarPositionBotto
 @property(nullable, nonatomic, copy) NSDictionary<NSAttributedStringKey, id> *titleTextAttributes, *largeTitleTextAttributes;
 /// Colours the bar behind the status bar too.
 @property(nullable, nonatomic, strong) UIColor *barTintColor;
+/// The black styles turn the bar dark and its titles white.
+@property(nonatomic) UIBarStyle barStyle;
+/// Kept. A bar is see-through or not by its colours.
+@property(nonatomic, getter=isTranslucent) BOOL translucent;
+/// An empty image takes the background away. One image is used for all metrics.
+- (void)setBackgroundImage:(nullable UIImage *)image forBarMetrics:(UIBarMetrics)metrics;
+- (void)setBackgroundImage:(nullable UIImage *)image forBarPosition:(UIBarPosition)position barMetrics:(UIBarMetrics)metrics;
+- (nullable UIImage *)backgroundImageForBarMetrics:(UIBarMetrics)metrics;
+@property(nullable, nonatomic, strong) UIImage *shadowImage, *backIndicatorImage, *backIndicatorTransitionMaskImage;
 @end
 
 @class UINavigationController, UIToolbar;
