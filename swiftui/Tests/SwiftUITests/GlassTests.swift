@@ -204,7 +204,7 @@ private struct Resizing: View {
         }
         let host = glassPhone(Page())
         host.render()
-        host.tap(CGPoint(x: 200, y: 590))
+        host.tap(at: CGPoint(x: 200, y: 590))
         host.render()
         let small = host.control(label: "Small")?.frame[1] ?? 0, large = host.control(label: "Large")?.frame[1] ?? 0
         #expect(large - small == 42, "\(small) \(large)")
