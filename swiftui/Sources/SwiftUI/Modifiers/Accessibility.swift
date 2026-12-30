@@ -1,0 +1,52 @@
+import Foundation
+
+// What only assistive apps use. The simulator has none, so these compile and change nothing,
+// except that a label or value can be switched off.
+
+public struct AccessibilityActionKind: Equatable, Sendable {
+    let name: String
+    public static let `default` = Self(name: "default"), escape = Self(name: "escape"), magicTap = Self(name: "magicTap"), delete = Self(name: "delete"), showMenu = Self(name: "showMenu")
+    public init(named name: Text) { self.name = "custom" }
+}
+extension AccessibilityActionKind { private init(name: String) { self.name = name } }
+public enum AccessibilityAdjustmentDirection: Hashable, Sendable { case increment, decrement }
+/// Remembers its value. Nothing moves the focus of an assistive app.
+@propertyWrapper public struct AccessibilityFocusState<Value: Hashable>: DynamicProperty {
+    private var state: FocusState<Value>
+    public init() where Value == Bool { state = FocusState() }
+    public init<T: Hashable>() where Value == T? { state = FocusState<T?>() }
+    public var wrappedValue: Value { get { state.wrappedValue } nonmutating set { state.wrappedValue = newValue } }
+    public var projectedValue: Binding { Binding(base: state.projectedValue) }
+    @propertyWrapper public struct Binding {
+        let base: FocusState<Value>.Binding
+        public var wrappedValue: Value { get { base.wrappedValue } nonmutating set { base.wrappedValue = newValue } }
+        public var projectedValue: Binding { self }
+    }
+}
+extension View {
+    public func accessibilityAction(_ kind: AccessibilityActionKind = .default, _ handler: @escaping () -> Void) -> some View { self }
+    public func accessibilityAction(named name: Text, _ handler: @escaping () -> Void) -> some View { self }
+    public func accessibilityAction(named name: LocalizedStringKey, _ handler: @escaping () -> Void) -> some View { self }
+    @_disfavoredOverload public func accessibilityAction<S: StringProtocol>(named name: S, _ handler: @escaping () -> Void) -> some View { self }
+    public func accessibilityAction<L: View>(action: @escaping () -> Void, @ViewBuilder label: () -> L) -> some View { self }
+    public func accessibilityActions<C: View>(@ViewBuilder _ content: () -> C) -> some View { self }
+    public func accessibilityAdjustableAction(_ handler: @escaping (AccessibilityAdjustmentDirection) -> Void) -> some View { self }
+    public func accessibilityFocused(_ condition: AccessibilityFocusState<Bool>.Binding) -> some View { self }
+    public func accessibilityFocused<V: Hashable>(_ binding: AccessibilityFocusState<V>.Binding, equals value: V) -> some View { self }
+    public func accessibilityRepresentation<V: View>(@ViewBuilder representation: () -> V) -> some View { self }
+    public func accessibilityChildren<V: View>(@ViewBuilder children: () -> V) -> some View { self }
+    public func accessibilityShowsLargeContentViewer() -> some View { self }
+    public func accessibilityShowsLargeContentViewer<V: View>(@ViewBuilder _ content: () -> V) -> some View { self }
+    public func accessibilityHint(_ hint: Text, isEnabled: Bool) -> some View { self }
+    public func accessibilityHint(_ hint: LocalizedStringKey, isEnabled: Bool) -> some View { self }
+    @_disfavoredOverload public func accessibilityHint<S: StringProtocol>(_ hint: S, isEnabled: Bool) -> some View { self }
+    public func accessibilityIgnoresInvertColors(_ active: Bool = true) -> some View { self }
+    public func accessibilityLinkedGroup<ID: Hashable>(id: ID, in namespace: Namespace.ID) -> some View { self }
+
+    @ViewBuilder public func accessibilityLabel(_ label: Text, isEnabled: Bool) -> some View { if isEnabled { accessibilityLabel(label) } else { self } }
+    public func accessibilityLabel(_ key: LocalizedStringKey, isEnabled: Bool) -> some View { accessibilityLabel(Text(key), isEnabled: isEnabled) }
+    @_disfavoredOverload public func accessibilityLabel<S: StringProtocol>(_ label: S, isEnabled: Bool) -> some View { accessibilityLabel(Text(label), isEnabled: isEnabled) }
+    @ViewBuilder public func accessibilityValue(_ value: Text, isEnabled: Bool) -> some View { if isEnabled { accessibilityValue(value) } else { self } }
+    public func accessibilityValue(_ key: LocalizedStringKey, isEnabled: Bool) -> some View { accessibilityValue(Text(key), isEnabled: isEnabled) }
+    @_disfavoredOverload public func accessibilityValue<S: StringProtocol>(_ value: S, isEnabled: Bool) -> some View { accessibilityValue(Text(value), isEnabled: isEnabled) }
+}
