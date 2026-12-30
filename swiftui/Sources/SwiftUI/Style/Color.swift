@@ -3,7 +3,7 @@ import Foundation
 public struct Color: Hashable, Sendable {
     public enum RGBColorSpace: Hashable, Sendable { case sRGB, sRGBLinear, displayP3 }
     /// Gamma-encoded sRGB components, 0...1.
-    public struct Resolved: Hashable, Sendable {
+    public struct Resolved: Hashable, Codable, Sendable {
         public var red: Float, green: Float, blue: Float, opacity: Float
         /// Whether this is a color of the system as it is, such as `.red`. In the iOS 27 look those change with what is behind the
         /// glass they lie on. An app's own colors, tints, gradients, and colors with another opacity don't. Measured on iOS 27.2

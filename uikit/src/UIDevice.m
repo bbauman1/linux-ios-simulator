@@ -57,6 +57,8 @@ static CGFloat gBrightness = 0.5;
 - (CGRect)nativeBounds { CGSize s = self.bounds.size; return CGRectMake(0, 0, s.width * self.scale, s.height * self.scale); }
 - (CGFloat)nativeScale { return self.scale; }
 - (NSInteger)maximumFramesPerSecond { return 60; }
+- (CGFloat)currentEDRHeadroom { return 1; }
+- (CGFloat)potentialEDRHeadroom { return 1; }
 - (BOOL)isCaptured { return NO; }
 - (CGFloat)brightness { return gBrightness; }
 - (void)setBrightness:(CGFloat)b {

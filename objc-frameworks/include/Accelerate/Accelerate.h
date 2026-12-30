@@ -51,6 +51,18 @@ CF_EXPORT vImage_Error vImageConvert_ARGB8888To420Yp8_Cb8_Cr8(const vImage_Buffe
 
 // One channel at a time.
 typedef uint8_t Pixel_8;
+typedef uint8_t Pixel_88[2];
+typedef uint16_t Pixel_16U, Pixel_ARGB_16U[4];
+typedef float Pixel_F, Pixel_FFFF[4];
+// Scaling as vImageScale_ARGB8888 does it, for other kinds of pixels.
+CF_EXPORT vImage_Error vImageScale_ARGB16U(const vImage_Buffer *src, const vImage_Buffer *dst, void *_Nullable temp, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageScale_ARGBFFFF(const vImage_Buffer *src, const vImage_Buffer *dst, void *_Nullable temp, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageScale_Planar16U(const vImage_Buffer *src, const vImage_Buffer *dst, void *_Nullable temp, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageScale_PlanarF(const vImage_Buffer *src, const vImage_Buffer *dst, void *_Nullable temp, vImage_Flags flags);
+// Leaving out the first channel.
+CF_EXPORT vImage_Error vImageConvert_ARGB8888toRGB888(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_ARGB16UtoRGB16U(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
+CF_EXPORT vImage_Error vImageConvert_ARGBFFFFtoRGBFFF(const vImage_Buffer *src, const vImage_Buffer *dst, vImage_Flags flags);
 CF_EXPORT vImage_Error vImageBuffer_Init(vImage_Buffer *buffer, vImagePixelCount height, vImagePixelCount width, uint32_t pixelBits, vImage_Flags flags);
 /// Kernels must be odd. Edges are always extended.
 CF_EXPORT vImage_Error vImageBoxConvolve_Planar8(const vImage_Buffer *src, const vImage_Buffer *dst, void *temp, vImagePixelCount x, vImagePixelCount y, uint32_t kernelHeight, uint32_t kernelWidth, Pixel_8 background, vImage_Flags flags);
