@@ -45,4 +45,6 @@ The result is a shared library for this machine's processor, which `newDefaultLi
 
 SwiftUI's `colorEffect`, `distortionEffect`, `layerEffect` and shaders used as fills run too. Their `[[ stitchable ]]` functions go in the same library, and the renderer (`rendering/src/shader.cpp`) calls them.
 
+These effects run on eight pixels at once: `metalc` compiles each a second time with the types of `metal/include/tapsim_metal_wide.h`, where every number holds eight pixels. Where the eight part ways, in an `if` or a loop, the ordinary version draws them. An effect that doesn't compile that way (`dfdx`, some templates) keeps to the ordinary version; `metalc --verbose` says which and why. Metal's own vertex, fragment and kernel functions still run one pixel at a time.
+
 How it works: Metal's language is close to C++, so `metalc` rewrites the rest and adds a wrapper for each shader. `src/MetalDraw.cpp` works out which pixels each triangle covers and calls the wrappers, on all cores. `half` is kept as a 32-bit `float`, so colours can differ from a device in the last digit.

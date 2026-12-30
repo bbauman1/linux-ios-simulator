@@ -20,4 +20,13 @@ using namespace metal;
     return table.sample(s, float2(shifts[count - 1], 0.5));
 }
 [[ stitchable ]] half4 steep(float2 position, half4 color) { return half4(dfdx(position.x) == 0.5 ? 1.0 : 0.0, color.gba); }
+// Neighbouring pixels take different numbers of turns and different branches.
+[[ stitchable ]] half4 parting(float2 position, half4 color) {
+    half n = 0;
+    for (int i = 0; i < int(position.x) % 5; i++) n += 0.2;
+    if (position.x > 21 && int(position.x) != 30) { n = 1.0; }
+    half2 both = half2(n, 0);
+    both.yx = both.xy;
+    return half4(both, position.x < 7 ? 1.0 : 0.0, 1.0);
+}
 half4 helper(half4 c) { return c; }
