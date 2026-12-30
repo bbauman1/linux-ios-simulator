@@ -660,6 +660,14 @@ final class Rewriter: SyntaxVisitor {
     }
     // A stand-in until the app starts a real one, and not valid, which apps ask. Linux's Timer doesn't have this initializer, and it can't be added from outside.
     override func visit(_ n: FunctionCallExprSyntax) -> SyntaxVisitorContinueKind {
+        // In Objective-C every initializer can be called on a metatype. Nearly nobody derives from these classes, so Self is the class.
+        let called = n.calledExpression.trimmedDescription
+        if called == "Self" || called == "Self.init", let kind = path.last, path.count == 1, ["UIColor", "UIBezierPath"].contains(kind),
+           n.arguments.first?.label?.text != "named" {
+            edits.append((range(n.calledExpression), "(\(kind)"))
+            let end = n.endPositionBeforeTrailingTrivia.utf8Offset
+            edits.append((end..<end, " as! Self)"))
+        }
         if ["Timer", "Foundation.Timer"].contains(n.calledExpression.trimmedDescription), n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "{ let t = Foundation.Timer(timeInterval: 0, repeats: false) { _ in }; t.invalidate(); return t }()")) }
         // Foundation for Linux keeps this to itself
         if let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.base?.is(SuperExprSyntax.self) == true, m.declName.baseName.text == "getObjectValue" { edits.append((range(m), "_readAsSuper")) }
@@ -810,16 +818,20 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         out += when(t.condition, "extension \(name) { nonisolated \(generic ? "" : "fileprivate ")static func \(f)() { \(make)UIKit._simMembers(\(type).self, [\(t.names.sorted().map { "\"\($0)\"" }.joined(separator: ", "))], \(members)) } }")
         if !generic { calls.append(when(t.condition, "\(name).\(f)()")) } else if t.isClass, kind == .first { out += when(t.condition, "extension \(name): UIKit._SIMGeneric {}") }
     }
-    guard !calls.isEmpty else { return out.isEmpty ? "" : "\nimport UIKit\n" + out }
-    return "\nimport UIKit\n" + out + "@used @section(\".init_array\") private let _simLoad_\(id): @convention(c) () -> Void = { UIKit._simRegister {\n\(calls.joined())} }\n"
+    let uikit = internalImports && out.contains(": UIKit._SIMGeneric {}") ? "\npublic import UIKit\n" : "\nimport UIKit\n"
+    guard !calls.isEmpty else { return out.isEmpty ? "" : uikit + out }
+    return uikit + out + "@used @section(\".init_array\") private let _simLoad_\(id): @convention(c) () -> Void = { UIKit._simRegister {\n\(calls.joined())} }\n"
 }
 
 var files: [String] = [], output = ".", map = "", moduleName = "", framework: [String: [String: String]] = [:]
+/// The module is compiled with InternalImportsByDefault. A public class can only conform to a protocol of a public import then.
+var internalImports = false
 var arguments = CommandLine.arguments.dropFirst().makeIterator()
 while let a = arguments.next() {
     switch a {
     case "--output": output = arguments.next()!
     case "--module": moduleName = arguments.next()!
+    case "--internal-imports": internalImports = true
     case "--map": map = arguments.next()!
     case "--sources": files += try String(contentsOfFile: arguments.next()!, encoding: .utf8).split(separator: "\n").map(String.init)
     case "--selectors": framework = try JSONDecoder().decode([String: [String: String]].self, from: Data(contentsOf: URL(fileURLWithPath: arguments.next()!)))

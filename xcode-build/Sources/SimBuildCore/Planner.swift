@@ -664,7 +664,8 @@ public final class Planner {
                                             + (toolchain.nativePlatformConditions ? ["--keep-conditions"] : [])
                                             + (toolchain.implicitImports.contains("FoundationNetworking") ? ["--separate-networking"] : [])
                                             + (simulatorModules.contains { $0.contains("/UIKit.swiftmodule") } ? ["--has-uikit"] : [])
-                                            + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter : [])),
+                                            + (rewrites ? ["--module", target.moduleName, "--"] + toolchain.sourceRewriter
+                                                + (arguments.contains("InternalImportsByDefault") ? ["--internal-imports"] : []) : [])),
                     inputs: sources + inputs.filter { $0.hasSuffix(".stamp") } + [list, outputMap, options.tool]
                         + (rewrites ? toolchain.sourceRewriter.filter { $0.hasPrefix("/") && Files.exists($0) } : []), outputs: [overlay])
                 arguments += ["-vfsoverlay", overlay]

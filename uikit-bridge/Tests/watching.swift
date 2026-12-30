@@ -26,6 +26,13 @@ private final class Below: Plain {
         calls += 1; super.observeValue(forKeyPath: keyPath, of: object, change: change, context: context)
     }
 }
+private final class Defaults: NSObject, Sendable {
+    nonisolated(unsafe) var changes: [String] = []
+    override func observeValue(forKeyPath keyPath: String?, of object: Any?, change: [NSKeyValueChangeKey: Any]?, context: UnsafeMutableRawPointer?) {
+        changes.append(change?[.newKey].flatMap { $0 is NSNull ? nil : "\($0)" } ?? "nil")
+    }
+}
+extension UIColor { static func dim(_ alpha: CGFloat) -> Self { Self(red: 1, green: 0, blue: 0, alpha: alpha) } }
 final class Shy: UIWindow { override var canBecomeKey: Bool { false } }
 
 @main struct Test {
@@ -46,6 +53,13 @@ final class Shy: UIWindow { override var canBecomeKey: Bool { false } }
         let plain = Plain(scroll), below = Below(scroll); scroll.contentSize.height = 800; frame()
         precondition(plain.seen == [800] && below.seen == [800] && below.calls == 1, "\(plain.seen) \(below.seen)")
         NSObject().addObserver(plain, forKeyPath: "nothing", options: [], context: nil)
+
+        let defaults = UserDefaults(suiteName: "watching")!, key = "count"; defaults.removeObject(forKey: key)
+        let direct = Defaults(); defaults.addObserver(direct, forKeyPath: key, options: [.new, .initial], context: nil)
+        defaults.set(5, forKey: key); defaults.set(5, forKey: key); defaults.set("x", forKey: "other"); defaults.removeObject(forKey: key)
+        defaults.removeObserver(direct, forKeyPath: key); defaults.set(6, forKey: key)
+        precondition(direct.changes == ["nil", "5", "nil"], "\(direct.changes)")
+        precondition(UIColor.dim(0.5).cgColor.alpha == 0.5)
 
         let button = UIButton(type: .system); var states: [Bool] = []
         let kept = button.publisher(for: \.isHighlighted).sink { states.append($0) }
