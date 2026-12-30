@@ -35,10 +35,13 @@ public final class NWProtocolUDP: NWProtocol, @unchecked Sendable {
     public static let definition = NWProtocolDefinition("udp")
     public final class Options: NWProtocolOptions, @unchecked Sendable { public var preferNoChecksum = false; public override init() {} }
 }
-/// There is no TLS here yet: a connection that asks for it fails.
+/// For connections over TCP, through the system's OpenSSL 3. A listener, or UDP, that asks for it fails.
 public final class NWProtocolTLS: NWProtocol, @unchecked Sendable {
     public static let definition = NWProtocolDefinition("tls")
-    public final class Options: NWProtocolOptions, @unchecked Sendable { public override init() {} }
+    public final class Options: NWProtocolOptions, @unchecked Sendable { public let securityProtocolOptions = SecProtocolOptions(); public override init() {} }
+    public final class Metadata: NWProtocolMetadata, @unchecked Sendable {
+        public internal(set) var securityProtocolMetadata = SecProtocolMetadata(version: nil, chosen: nil)
+    }
 }
 public final class NWProtocolIP: NWProtocol, @unchecked Sendable {
     public static let definition = NWProtocolDefinition("ip")
@@ -66,6 +69,7 @@ public final class NWParameters: @unchecked Sendable, CustomDebugStringConvertib
     public var prohibitExpensivePaths = false, prohibitConstrainedPaths = false, preferNoProxies = false, includePeerToPeer = false, allowFastOpen = false
     public var serviceClass = ServiceClass.bestEffort, multipathServiceType = MultipathServiceType.disabled, expiredDNSBehavior = ExpiredDNSBehavior.systemDefault
     var usesTLS = false
+    var tlsOptions: SecProtocolOptions? { usesTLS ? (defaultProtocolStack.applicationProtocols.lazy.compactMap { $0 as? NWProtocolTLS.Options }.first ?? NWProtocolTLS.Options()).securityProtocolOptions : nil }
 
     public init() { defaultProtocolStack.transportProtocol = NWProtocolTCP.Options() }
     public init(tls: NWProtocolTLS.Options?, tcp: NWProtocolTCP.Options = NWProtocolTCP.Options()) {

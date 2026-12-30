@@ -5,6 +5,7 @@ set -euo pipefail
 sim=$(realpath "$1")
 fonts=$sim/fonts; [ -d "$fonts" ] || fonts=$sim/build/rendering/fonts
 headers=$(dirname "$sim")/xcode-build/runtime/umbrella-headers
+metal=$(dirname "$sim")/objc-frameworks/metal/metalc
 # modules/uikit has a copy of SwiftUI and the frameworks.
 cat > "$sim/toolchain.json" <<JSON
 {
@@ -26,6 +27,7 @@ cat > "$sim/toolchain.json" <<JSON
   "swiftFlags": ["-D", "TAPSIM", "-enable-experimental-feature", "SymbolLinkageMarkers", "-Xfrontend", "-enable-cross-import-overlays",
     "-plugin-path", "$sim/modules/uikit/plugins", "-plugin-path", "$sim/modules/swiftui/plugins"],
   "sourceRewriter": ["$sim/modules/uikit/simrewrite", "--selectors", "$sim/modules/uikit/selectors.json"],
+  "metalCompiler": ["env", "CLANG=$sim/swift/usr/bin/clang", "CLANGXX=$sim/swift/usr/bin/clang++", "python3", "-I", "$metal"],
   "environment": {
     "SWIFTUI_HOST": "$sim/modules/swiftui/libSimRenderHost.so",
     "SIMRENDER_FONT_PATH": "/usr/share/fonts:$fonts"
