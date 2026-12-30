@@ -3,7 +3,7 @@
   {
    "pr": 316,
    "branch": "metal/swift",
-   "sha": "2ea57942b7a7cdba89ca116a756d248add639fe8",
+   "sha": "a2a16708352280a0c931a018a5b531cb48148d93",
    "title": "Metal, MetalKit and Metal Performance Shaders for Swift apps",
    "since": 1798619540.2638621
   },
