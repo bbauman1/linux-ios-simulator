@@ -1,0 +1,812 @@
+{
+ "role": "application",
+ "label": "DetailsSwiftUI",
+ "identifier": null,
+ "value": null,
+ "frame": [
+  0,
+  0,
+  393,
+  852
+ ],
+ "children": [
+  {
+   "role": "group",
+   "label": null,
+   "identifier": null,
+   "value": null,
+   "frame": [
+    0,
+    0,
+    393,
+    852
+   ],
+   "children": [
+    {
+     "role": "group",
+     "label": null,
+     "identifier": null,
+     "value": null,
+     "frame": [
+      0,
+      0,
+      393,
+      852
+     ],
+     "children": [
+      {
+       "role": "group",
+       "label": null,
+       "identifier": null,
+       "value": null,
+       "frame": [
+        0,
+        0,
+        393,
+        852
+       ],
+       "children": [
+        {
+         "role": "group",
+         "label": null,
+         "identifier": null,
+         "value": null,
+         "frame": [
+          0,
+          0,
+          393,
+          852
+         ],
+         "children": [
+          {
+           "role": "group",
+           "label": null,
+           "identifier": null,
+           "value": null,
+           "frame": [
+            0,
+            0,
+            393,
+            852
+           ],
+           "children": [
+            {
+             "role": "staticText",
+             "label": "none",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              230,
+              28,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "none start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              232.333,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              230.167,
+              0,
+              14
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "none end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.667,
+              232.333,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "one",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              255.333,
+              21,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "one start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              257.667,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": " ",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              252.333,
+              4.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "one end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              233.333,
+              257.667,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "two",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              283.667,
+              20.667,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "two start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              286,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "  ",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              280.667,
+              9,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "two end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              237.667,
+              286,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "after",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              312,
+              26.667,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "after start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              314.333,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "a ",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              309,
+              13.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "after end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              242,
+              314.333,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "before",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              340.333,
+              36.667,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "before start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              342.667,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": " a",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              337.333,
+              13.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "before end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              242,
+              342.667,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "both",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              368.667,
+              26,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "both start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              371,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": " a ",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              365.667,
+              17.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "both end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              246.333,
+              371,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "many after",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              397.0,
+              60.667,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "many after start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              399.333,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "a    ",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              394.0,
+              26.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "many after end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              255.333,
+              399.333,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "line",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              436.333,
+              20,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "line start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              438.667,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "\n",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              422.333,
+              0,
+              42.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "line end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.667,
+              438.667,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "space, line",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              485.833,
+              60.667,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "space, line start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              488,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": " \n",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              472.667,
+              4.667,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "space, line end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              233.333,
+              488,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "line after",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              534.5,
+              50,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "line after start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              536.667,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "a\n",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              521.333,
+              9,
+              40.667
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "line after end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              237.667,
+              536.667,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "no-break",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              573.0,
+              51.667,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "no-break start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              575,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": " ",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              570.0,
+              4.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "no-break end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              233.333,
+              575,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "tab",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              601.333,
+              18.667,
+              14.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "tab start",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              224.667,
+              603.333,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "\t",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              228.5,
+              598.333,
+              28,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "genericElement",
+             "label": "tab end",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              256.667,
+              603.333,
+              4,
+              10
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "I",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              132.5,
+              626.667,
+              4.333,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "s",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              136.833,
+              626.667,
+              8.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": " ",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              145.5,
+              626.667,
+              4.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "i",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              150.167,
+              626.667,
+              4,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "t",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              154.167,
+              626.667,
+              6,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": " ",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              160.167,
+              626.667,
+              4.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "s",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              164.833,
+              626.667,
+              8.667,
+              20.333
+             ],
+             "children": []
+            },
+            {
+             "role": "staticText",
+             "label": "o",
+             "identifier": null,
+             "value": null,
+             "frame": [
+              173.5,
+              626.667,
+              9.667,
+              20.333
+             ],
+             "children": []
+            }
+           ]
+          }
+         ]
+        }
+       ]
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

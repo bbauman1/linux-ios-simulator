@@ -414,7 +414,7 @@ typedef enum {  // = NSLineBreakMode
     SR_BREAK_TRUNCATE_HEAD = 3, SR_BREAK_TRUNCATE_TAIL = 4, SR_BREAK_TRUNCATE_MIDDLE = 5
 } SrLineBreak;
 typedef enum { SR_DIRECTION_NATURAL = 0, SR_DIRECTION_LTR = 1, SR_DIRECTION_RTL = 2 } SrTextDirection;
-enum { SR_LINE_NONE = 0, SR_LINE_SINGLE = 1, SR_LINE_DOUBLE = 2, SR_LINE_DOTTED = 3, SR_LINE_DASHED = 4 };
+enum { SR_LINE_NONE = 0, SR_LINE_SINGLE = 1, SR_LINE_DOUBLE = 2, SR_LINE_DOTTED = 3, SR_LINE_DASHED = 4, SR_LINE_DASH_DOT = 5, SR_LINE_DASH_DOT_DOT = 6 };
 
 typedef struct {
     const SrFont *font;        // NULL: system 17
@@ -629,6 +629,7 @@ typedef enum {
     // With 1, SR_COLOR_MATRIX changes what is behind the layer instead: it shows through the layer and its sublayers, as much as
     // they cover, and their own colours aren't drawn. Nothing is behind the parts of a group that is faded, blurred or masked.
     SR_COLOR_MATRIX_BEHIND, // 1: 0. Not animatable
+    SR_BACKGROUND_BLEND_MODE, // 1: SR_BLEND_NORMAL. How the background colour alone mixes with what is behind it
     SR_LAYER_PROPERTY_COUNT,
 
     // Animation only: parts of the properties above (CAAnimation key paths).
@@ -746,6 +747,9 @@ SR_API void sr_animation_set_completion(SrAnimation *, SrAnimationCompletion, vo
 // the layer or one above it has its own SR_SPEED, SR_TIME_OFFSET or SR_BEGIN_TIME. An animation belongs to
 // one layer; adding with a key already in use replaces that one. NULL key: anonymous.
 SR_API void sr_layer_add_animation(SrLayer *, SrAnimation *, const char *key, double begin_time);
+// Lets an animation that was added start later than it was told to. For hosts that, like Core Animation, count from the frame that
+// shows an animation first, not from when it was added. Before that frame is drawn.
+SR_API void sr_animation_delay(SrAnimation *, double seconds);
 SR_API void sr_layer_remove_animation(SrLayer *, const char *key);
 SR_API void sr_layer_remove_all_animations(SrLayer *);
 SR_API bool sr_layer_has_animation(const SrLayer *, const char *key);

@@ -89,6 +89,14 @@ static void TestStatusBar(NSString *dir) {
   CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
   page.view.backgroundColor = [UIColor colorWithWhite:0.3 alpha:1];
   CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  // From iOS 26 on each side goes by what is under it.
+  UIView *left = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 200, 852)];
+  left.backgroundColor = UIColor.blackColor; page.view.backgroundColor = UIColor.whiteColor;
+  [page.view addSubview:left];
+  if (SIMSystemVersion() >= 26) CHECK([BarNow() isEqual:@"split"], "%@", SIMHostStatusBar());
+  [left removeFromSuperview];
+  page.view.backgroundColor = UIColor.blackColor;
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
   // It never makes a frame of its own.
   SIMRender();
   int asked = page.asked;
@@ -1295,7 +1303,30 @@ static void TestEffects(void) {
   NEAR(back.layer.cornerRadius, 8, 0);
   CHECK(Read(back, SR_GLASS) == SR_GLASS_REGULAR && Read(back, SR_GLASS_DARK) == 1 && Read(back, SR_MATERIAL) == 0);
   gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+  // The system's colours change on glass, an app's own don't.
+  UIView *fill = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)], *inner = [[UIView alloc] initWithFrame:fill.bounds];
+  UILabel *word = [UILabel new];
+  word.text = @"Red"; word.textColor = UIColor.systemRedColor;
+  fill.backgroundColor = UIColor.systemRedColor; inner.backgroundColor = UIColor.systemBlueColor;
+  [fill addSubview:inner]; [fill addSubview:word];
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL);
+  [v.contentView addSubview:fill];
+  const double on = SIMSystemVersion() >= 26 ? SR_BLEND_GLASS_TINT_LIGHT : SR_BLEND_NORMAL, onDark = SIMSystemVersion() >= 26 ? SR_BLEND_GLASS_TINT_DARK : SR_BLEND_NORMAL;
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == on && Read(inner, SR_BACKGROUND_BLEND_MODE) == on && Read(word, SR_BLEND_MODE) == on && Read(fill, SR_BLEND_MODE) == SR_BLEND_NORMAL);
+  gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleDark;
+  SIMHostAdvance(0.05);
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == onDark && Read(word, SR_BLEND_MODE) == onDark);
+  gWindow.overrideUserInterfaceStyle = UIUserInterfaceStyleUnspecified;
+  SIMHostAdvance(0.05);
+  // Also when a view moves out of the glass and back within a window
+  [v.superview addSubview:fill];
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL && Read(inner, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL && Read(word, SR_BLEND_MODE) == SR_BLEND_NORMAL);
+  [v.contentView addSubview:fill];
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == on && Read(inner, SR_BACKGROUND_BLEND_MODE) == on && Read(word, SR_BLEND_MODE) == on);
+  fill.backgroundColor = [UIColor.systemRedColor colorWithAlphaComponent:0.95]; word.textColor = UIColor.redColor;
+  CHECK(Read(fill, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL && Read(word, SR_BLEND_MODE) == SR_BLEND_NORMAL);
   v.effect = [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial];
+  CHECK(Read(inner, SR_BACKGROUND_BLEND_MODE) == SR_BLEND_NORMAL);
   CHECK(Read(back, SR_GLASS) == SR_GLASS_NONE && Read(back, SR_MATERIAL) > 0);
   v.effect = nil;
   CHECK(Read(back, SR_MATERIAL) == 0);
@@ -3653,6 +3684,46 @@ static void TestOrderActions(void) {
   [holder removeFromSuperlayer]; [l removeFromSuperlayer];
   SIMHostAdvance(0.1);
   CHECK(!l.animationKeys.count && [f.log.lastObject isEqual:@"left cut"], "%@ %@", l.animationKeys, f.log);
+  w.hidden = YES;
+}
+// An animation counts from the frame that shows it first, however long the app was busy after adding it. One with a time of its own doesn't.
+static void TestFreshAnimations(void) {
+  extern void SIMSetClockOverride(double), SIMStartFreshAnimations(void);
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 100, 100)];
+  w.hidden = NO;
+  SIMHostAdvance(0.1);
+  CALayer *l = [CALayer layer], *own = [CALayer layer];
+  [w.layer addSublayer:l]; [w.layer addSublayer:own];
+  SIMHostAdvance(0.1);
+  const double now = CACurrentMediaTime();
+  CABasicAnimation *a = [CABasicAnimation animationWithKeyPath:@"opacity"];
+  a.fromValue = @1; a.toValue = @0; a.duration = 0.4; a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionLinear];
+  [l addAnimation:a forKey:@"a"];
+  a.beginTime = now;
+  [own addAnimation:a forKey:@"a"];
+  SIMSetClockOverride(now + 0.3);  // busy
+  SIMStartFreshAnimations();
+  NEAR(l.presentationLayer.opacity, 1, 0.01);
+  NEAR(own.presentationLayer.opacity, 0.25, 0.01);
+  SIMSetClockOverride(now + 0.5);
+  SIMStartFreshAnimations();  // only once
+  NEAR(l.presentationLayer.opacity, 0.5, 0.01);
+  // An animator counts from there too, or it would jump when it is paused.
+  UIView *v = [[UIView alloc] initWithFrame:CGRectMake(0, 0, 10, 10)];
+  SIMSetClockOverride(now);
+  [w addSubview:v]; SIMHostAdvance(0.1);
+  const double then = CACurrentMediaTime();
+  UIViewPropertyAnimator *mover = [[UIViewPropertyAnimator alloc] initWithDuration:1 curve:UIViewAnimationCurveLinear animations:^{ v.alpha = 0; }];
+  [mover startAnimation];
+  SIMSetClockOverride(then + 0.3); SIMStartFreshAnimations();
+  NEAR(mover.fractionComplete, 0, 0.001);
+  SIMSetClockOverride(then + 0.7); SIMStartFreshAnimations();
+  NEAR(mover.fractionComplete, 0.4, 0.001);
+  [mover pauseAnimation];
+  NEAR(v.layer.presentationLayer.opacity, 0.6, 0.01);
+  [mover stopAnimation:YES];
+  SIMSetClockOverride(now);
+  [l removeAllAnimations]; [own removeAllAnimations];
   w.hidden = YES;
 }
 static void TestMotion(NSString *root) {
@@ -9245,6 +9316,7 @@ int main(int argc, char **argv) {
       TestReplacedAnimations();
       TestTransformKeyPaths();
       TestOrderActions();
+      TestFreshAnimations();
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestTabTransitions(); TestAdaptAndStorage(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();

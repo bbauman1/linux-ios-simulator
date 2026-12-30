@@ -31,6 +31,8 @@ class Refused(Exception): pass
 class Lost(Exception): """The test has become pointless, or this machine was silent for too long and others went on without it."""
 class Full(Exception): """This machine's disk is full, which says nothing about the pull requests. They go on waiting."""
 
+class Stopped(Exception): """Something outside the test stopped it, such as a machine that ran out of memory. The pull requests go back in line."""
+
 
 def call(command, **more):
     """Runs a short command. One that hangs, as a connection sometimes does, counts as failed."""
@@ -86,6 +88,10 @@ def change(edit):
             error = result.stderr.strip()
             time.sleep(1 + attempt % 5)
         raise RuntimeError(f"The queue can't be changed: {error[-600:]}")
+
+def was_stopped(output):
+    """Whether a step of the test was killed, and didn't fail by itself."""
+    return bool(re.search(r"^(\S+: line \d+: +\d+ )?(Terminated|Killed)\b|\bended with status -(9|15)\b|\bterminated\((9|15)\)", output, re.M))
 
 def numbers(entries): return ", ".join(f"#{e['pr']}" for e in entries)
 
@@ -160,7 +166,10 @@ def run(*command, fine=(0,), log=".sim/merge.log"):
         try: status = step.wait()
         finally: stop_running(step)
         log.seek(start)
-        return None if status in fine else log.read()[-3500:].strip() or f"{command[0]} ended with status {status} and no output"
+        if status in fine: return None
+        output, ending = log.read()[-3500:].strip(), f"{command[0]} ended with status {status}"
+        # What a step wrote before it was killed doesn't say that it was: see was_stopped().
+        return f"{output}\n{ending}" if output and status < 0 else output or f"{ending} and no output"
 
 def stop_running(*steps):
     """Stops these steps, or all."""
@@ -428,6 +437,17 @@ def do(kind, entries):
         minutes = f"{(time.time() - started) / 60:.0f} minutes"
         if error:
             check_room(1, error)
+            if was_stopped(error):
+                def again(queue):
+                    """Three times, because a change can be the reason, for example one that needs too much memory."""
+                    mine = [e for e in queue["waiting"] if any((e["pr"], e["sha"]) == (j["pr"], j["sha"]) for j in joined)]
+                    if any(e.get("stopped", 0) >= 2 for e in mine): return False
+                    for e in mine: e["stopped"] = e.get("stopped", 0) + 1
+                    queue["runs"] = [r for r in queue["runs"] if r["by"] != ME]
+                    show_older(queue); gone.append(1)
+                gone = []
+                change(again)
+                if gone: raise Stopped
             say(f"Failed after {minutes}. The end of the output:\n{error[-1500:]}")
             if len(joined) == 1: return end(lambda queue: refuse(queue, joined[0], fault(base, error)))
             return end(lambda queue: queue.setdefault("failed", []).append({"prs": [e["pr"] for e in joined], "shas": [e["sha"] for e in joined], "onto": onto, "error": error}))
@@ -439,7 +459,7 @@ def do(kind, entries):
                 run = mine_in(queue)
                 if not run: raise Lost
                 for e in queue["waiting"]:
-                    if e["pr"] == joined[0]["pr"] and e["sha"] == joined[0]["sha"]: e.update(ok=e["sha"], on=base)
+                    if e["pr"] == joined[0]["pr"] and e["sha"] == joined[0]["sha"]: e.update(ok=e["sha"], on=base); e.pop("stopped", None)
                 # It lands at once if it is in nobody's way. Otherwise it goes with the next train.
                 if older_version(queue) or any(r["kind"] == "train" for r in live(queue)): queue["runs"].remove(run)
                 else: run["kind"] = "train"; alone.append(1)
@@ -453,6 +473,7 @@ def do(kind, entries):
         land(joined, tested)
         end()
     except Lost: say("This test isn't needed any more")
+    except Stopped: say("Something stopped this test, so it is done again")
     except BaseException:
         with contextlib.suppress(BaseException): end()
         raise
