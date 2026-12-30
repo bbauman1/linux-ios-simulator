@@ -41,6 +41,9 @@ struct NoText: TextEngine { func measure(_ text: ResolvedText, in proposal: Prop
     UIView.setAnimationsEnabled(false)  // nothing draws here, so they would never end
     keeper.accessory = .mapItemDetail(.sheet(presentedFrom: root)); map.selectAnnotation(pin, animated: false); soon("a sheet") { root.presentedViewController is MKMapItemDetailViewController }
     root.dismiss(animated: false); soon("nothing is selected after it") { map.selectedAnnotations.isEmpty }
+    let second = MKMapItemAnnotation(mapItem: item)!; map.addAnnotation(second); map.selectAnnotation(pin, animated: false); let first = root.presentedViewController; check(first is MKMapItemDetailViewController, "again")
+    map.selectAnnotation(second, animated: false); soon("the other one's sheet") { root.presentedViewController is MKMapItemDetailViewController && root.presentedViewController !== first }; check(map.selectedAnnotations.first === second, "which is selected")
+    map.deselectAnnotation(second, animated: false); soon("no sheet without a selection") { root.presentedViewController == nil }; map.removeAnnotation(second)
     check(MKMapItemAnnotation(mapItem: MKMapItem(placemark: MKPlacemark(coordinate: kCLLocationCoordinate2DInvalid))) == nil, "an item that is nowhere")
     // SwiftUI
     func host(_ view: some View) -> ViewHost { let h = ViewHost(size: CGSize(width: 393, height: 852), textEngine: NoText(), rootView: view); _ = h.render(); return h }

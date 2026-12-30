@@ -44,11 +44,11 @@ import UIKit
   /// `scene.projection.size` large.
   public let ground: CGImage, names: CGImage?
   /// Whether every tile was there.
-  public let isComplete: Bool, failed: Bool, credit: String
+  public let isComplete: Bool, failed: Bool, awaitsPlaces: Bool, credit: String
   /// The names that can be tapped, and where they were written.
   public let spots: [Spot]
-  init(scene: Scene, ground: CGImage, names: CGImage?, isComplete: Bool, failed: Bool, credit: String, spots: [Spot]) {
-    self.spots = spots; self.scene = scene; self.ground = ground; self.names = names; self.isComplete = isComplete; self.failed = failed; self.credit = credit }
+  init(scene: Scene, ground: CGImage, names: CGImage?, isComplete: Bool, failed: Bool, awaitsPlaces: Bool, credit: String, spots: [Spot]) {
+    self.spots = spots; self.scene = scene; self.ground = ground; self.names = names; self.isComplete = isComplete; self.failed = failed; self.awaitsPlaces = awaitsPlaces; self.credit = credit }
 }
 
 // MARK: Colors and sizes
@@ -322,7 +322,7 @@ struct Painter {
       world += Maps.builtIn(from: a, to: b, zoom: zoom).map(layer)
       guard needsMap else { continue }
       let part = Maps.shared.tiles(from: a, to: b, zoom: zoom)
-      answer.isComplete = answer.isComplete && part.isComplete; answer.failed = answer.failed || part.failed
+      answer.isComplete = answer.isComplete && part.isComplete; answer.failed = answer.failed || part.failed; answer.awaitsPlaces = answer.awaitsPlaces || part.awaitsPlaces
       detail += part.tiles.map(layer)
       grounds += part.ground.map { layer(Tile(id: $0, features: [])) }
     }
@@ -336,7 +336,7 @@ struct Painter {
     let hidden = !scene.showsNames || scene.look == .imagery
     var spots: [Spot] = []
     let names = hidden ? nil : canvas(opaque: false) { paintNames($0, &spots) }
-    return Picture(scene: scene, ground: ground, names: names, isComplete: answer.isComplete, failed: answer.failed, credit: credits.joined(separator: ", "), spots: spots)
+    return Picture(scene: scene, ground: ground, names: names, isComplete: answer.isComplete, failed: answer.failed, awaitsPlaces: answer.awaitsPlaces, credit: credits.joined(separator: ", "), spots: spots)
   }
   private func canvas(opaque: Bool, _ paint: (CGContext) -> Void) -> CGImage? {
     let width = Int((size.width * scene.pixels).rounded(.up)), height = Int((size.height * scene.pixels).rounded(.up))

@@ -309,7 +309,7 @@ struct MapStage: View, Animatable {
       follow(fingers, from: base)
     }.onEnded { _ in
       // A map that is almost straight snaps to north.
-      if pinched?.tilts == false, let now = model.goal, case let off = remainder(now.heading, 360), off != 0, abs(off) < 6 { withAnimation(.easeOut(duration: 0.25)) { var straight = now; straight.set(heading: 0, pitch: now.pitch); model.move(to: straight) } }
+      if modes.contains(.rotate), pinched?.tilts == false, let now = model.goal, case let off = remainder(now.heading, 360), off != 0, abs(off) < 6 { withAnimation(.easeOut(duration: 0.25)) { var straight = now; straight.set(heading: 0, pitch: now.pitch); model.move(to: straight) } }
       pinched = nil
     }, isEnabled: !modes.isDisjoint(with: [.zoom, .rotate, .pitch]))
     .onAppear { model.noticed(projection) }

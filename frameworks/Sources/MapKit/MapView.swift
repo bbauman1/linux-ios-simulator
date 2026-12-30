@@ -387,6 +387,7 @@ extension MKMapViewDelegate {
     guard let annotation, let index = selectedAnnotations.firstIndex(where: { $0 === annotation }) else { return }
     selectedAnnotations.remove(at: index)
     callout.isHidden = true
+    if let card = shownCard { shownCard = nil; card.finished = nil; card.dismiss(animated: animated) }
     if let view = view(for: annotation) { view.setSelected(false, animated: animated); delegate?.mapView(self, didDeselect: view) }
     delegate?.mapView(self, didDeselect: annotation)
     if let old = chosen, old === annotation { chosen = nil; views.removeValue(forKey: ObjectIdentifier(old))?.removeFromSuperview() }
@@ -396,6 +397,8 @@ extension MKMapViewDelegate {
   func annotation(at p: CGPoint) -> MKAnnotationView? {
     subviews.reversed().lazy.compactMap { $0 as? MKAnnotationView }.first { !$0.isHidden && $0.isEnabled && $0.frame.insetBy(dx: -6, dy: -6).contains(p) }
   }
+  /// The sheet of the selected annotation, which goes away with the selection.
+  weak var shownCard: MKMapItemDetailViewController?
   /// The place of the map that is selected. It is an annotation only as long.
   private var chosen: MKMapFeatureAnnotation?
   open var selectableMapFeatures: MKMapFeatureOptions = []
