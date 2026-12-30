@@ -337,7 +337,7 @@
                               498,
                               -2396,
                               352,
-                              5027
+                              5071
                              ],
                              "children": []
                             },
@@ -580,6 +580,74 @@
                              "frame": [
                               546,
                               146.5,
+                              272,
+                              0.5
+                             ],
+                             "children": []
+                            },
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              530,
+                              191,
+                              288,
+                              44
+                             ],
+                             "children": [
+                              {
+                               "role": "group",
+                               "label": null,
+                               "identifier": null,
+                               "value": null,
+                               "frame": [
+                                530,
+                                191,
+                                288,
+                                44
+                               ],
+                               "children": [
+                                {
+                                 "role": "group",
+                                 "label": null,
+                                 "identifier": null,
+                                 "value": null,
+                                 "frame": [
+                                  530,
+                                  191,
+                                  288,
+                                  44
+                                 ],
+                                 "children": [
+                                  {
+                                   "role": "button",
+                                   "label": "Hide",
+                                   "identifier": "hide",
+                                   "value": null,
+                                   "frame": [
+                                    530,
+                                    191,
+                                    288,
+                                    44
+                                   ],
+                                   "children": []
+                                  }
+                                 ]
+                                }
+                               ]
+                              }
+                             ]
+                            },
+                            {
+                             "role": "group",
+                             "label": null,
+                             "identifier": null,
+                             "value": null,
+                             "frame": [
+                              546,
+                              190.5,
                               272,
                               0.5
                              ],
