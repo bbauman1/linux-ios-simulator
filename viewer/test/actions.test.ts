@@ -26,6 +26,7 @@ test("typing keeps accents, quotes and characters outside the basic plane", asyn
   const value = 'Crème "brûlée" \\ 🍮';
   const text = await go("type_text", { value, identifier: "new-item-field", submit: true });
   assert.ok(text.includes(`${JSON.stringify(value)} #item-0`), text);
+  assert.ok((await go("logs")).includes(`stdout: added item: ${value}`), "what an app prints appears at once");
   await go("type_text", { value: "abc", identifier: "new-item-field" });
   assert.match(await go("press_key", { key: "delete", count: 2 }), /#new-item-field value="a"/);
   await go("press_key", { key: "delete" });

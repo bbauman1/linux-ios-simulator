@@ -27,6 +27,12 @@ import UIKit
   c.draw(cg, in: CGRect(x: -x, y: y - cg.height + 1, width: cg.width, height: cg.height))
   return bytes.prefix(3).map(Int.init)
 }
+func bytes(_ image: CGImage) -> [UInt8] {
+  var bytes = [UInt8](repeating: 0, count: image.width * image.height * 4)
+  let c = CGContext(data: &bytes, width: image.width, height: image.height, bitsPerComponent: 8, bytesPerRow: image.width * 4, space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)!
+  c.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+  return bytes
+}
 func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, _ limit: Double = 1e-4) -> Bool { abs(a.latitude - latitude) < limit && abs(a.longitude - longitude) < limit }
 
 @main struct MapKitTests {
@@ -107,6 +113,36 @@ func near(_ a: CLLocationCoordinate2D, _ latitude: Double, _ longitude: Double, 
     var seen: MKMapSnapshotter.Snapshot?; MKMapSnapshotter(options: above).start { s, _ in seen = s }
     soon("a snapshot from above") { seen != nil }; let left = pixel(seen?.image, 50, 100), right = pixel(seen?.image, 150, 100)
     check(left.count == 3 && abs(left[0] - 153) < 4 && left[1] < 4 && abs(left[2] - 204) < 4, "what lies below shows where a picture is clear: \(left)"); check(right.count == 3 && right[0] > 250 && abs(right[1] - 153) < 4 && right[2] < 4, "a picture: \(right)")
+
+    // A map that is dragged keeps the part of the picture that still shows.
+    for heading in [0.0, 30] {
+      let start = Projection(center: MKMapPoint(.init(latitude: 41.0, longitude: 12.5)), scale: MKMapSize.world.width / 360 * 6 / 200, size: CGSize(width: 200, height: 240), heading: heading, pitch: 0)
+      var first = MapKit.Scene(projection: start, pixels: 2), next = first
+      for (x, y) in [(31.3, -17.8), (-40, 22.2), (0, 12), (3.1, 0)] {
+        first.projection.center = next.projection.center
+        guard let old = Picture.draw(first) else { check(false, "a picture"); break }
+        next.projection.center = start.mapPoint(CGPoint(x: 100 + x, y: 120 + y))
+        guard let moved = Picture.draw(next, after: old), let whole = Picture.draw(moved.scene) else { check(false, "a moved picture"); break }
+        check(old.isComplete, "the built-in map is whole")
+        let shift = moved.scene.projection.point(next.projection.center); check(abs(shift.x - 100) < 0.26 && abs(shift.y - 120) < 0.26, "less than a pixel away: \(shift)")
+        let a = bytes(moved.ground), b = bytes(whole.ground), wrong = zip(a, b).reduce(0) { $0 + (abs(Int($1.0) - Int($1.1)) > 3 ? 1 : 0) }
+        check(a.count == b.count && wrong < a.count / 2000, "the same as if all of it was drawn, moved by \(x), \(y): \(wrong) of \(a.count)")
+        check(zip(a, bytes(old.ground)).contains { abs(Int($0) - Int($1)) > 20 }, "it moved")
+      }
+    }
+
+    let both = MapKit.Scene(projection: Projection(center: MKMapPoint(.init(latitude: 41.9, longitude: 12.5)), scale: MKMapSize.world.width / 360 * 6 / 200, size: CGSize(width: 200, height: 240)), pixels: 2)
+    if let joined = Picture.draw(both, joined: true), let whole = joined.whole, let names = joined.names {
+      let format = UIGraphicsImageRendererFormat(); format.scale = 1
+      let wanted = UIGraphicsImageRenderer(size: CGSize(width: whole.width, height: whole.height), format: format).image { _ in for part in [joined.ground, names] { UIImage(cgImage: part).draw(at: .zero) } }
+      let a = bytes(whole), b = bytes(wanted.cgImage!), ground = bytes(joined.ground)
+      same(zip(a, b).filter { abs(Int($0) - Int($1)) > 3 }.count, 0, "the ground with its names"); check(zip(a, ground).contains { abs(Int($0) - Int($1)) > 60 }, "there are names")
+    } else { check(false, "a joined picture") }
+
+    // Street pictures
+    var asked = false; let around = MKLookAroundSceneRequest(coordinate: .init(latitude: 41.9, longitude: 12.5))
+    around.getSceneWithCompletionHandler { scene, error in asked = scene == nil && error == nil }; check(around.isLoading, "asks"); soon("a place without street pictures is no error") { asked }; check(!around.isLoading && !around.isCancelled, "done")
+    let street = MKLookAroundViewController(nibName: nil, bundle: nil); street.view.layoutIfNeeded(); check(street.scene == nil && street.view.subviews.first is UILabel, "says that there is nothing")
 
     // The device
     setenv("SIM_LOCATION", "41.9,12.5", 1); watcher.heard = []

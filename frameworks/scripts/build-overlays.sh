@@ -15,9 +15,12 @@ if [ -f "$lib/UIKit.swiftmodule" ]; then
   mapkit() {
     "$rewriter" --selectors "$selectors" --module MapKit --output "$new" Sources/MapKit/*.swift
     local files=() file; for file in Sources/MapKit/*.swift; do [ -f "$new/$file" ] && files+=("$new/$file") || files+=("$file"); done
-    swiftc ${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -suppress-warnings -emit-library -emit-module -module-name MapKit -module-link-name MapKit \
-      -emit-module-path "$lib/MapKit.swiftmodule" -o "$lib/libMapKit.so" -I "$lib" -L "$lib" -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers \
+    local flags=(${SWIFT_OPT:--O} -whole-module-optimization -parse-as-library -swift-version 5 -suppress-warnings -module-name MapKit -module-link-name MapKit -I "$lib" -L "$lib" -Xfrontend -disable-cross-import-overlays -enable-experimental-feature SymbolLinkageMarkers) seen pid
+    mapfile -t seen < <(scripts/mapkit-interface.sh "$new/seen" "${files[@]}")
+    swiftc "${flags[@]}" -emit-module -emit-module-path "$lib/MapKit.swiftmodule" "${seen[@]}" & pid=$!
+    swiftc "${flags[@]}" -emit-library -o "$lib/libMapKit.so" \
       -Xlinker -rpath -Xlinker '$ORIGIN' -Xlinker -rpath-link -Xlinker "${GNUSTEP:-/opt/openswift/gnustep}/lib" "${files[@]}"
+    wait $pid
   }
   start MapKit mapkit
   map=(_MapKit_SwiftUI)
