@@ -11,7 +11,6 @@ import Foundation
     private var host: ViewHost!, drawing: Drawing!, assets: AssetCatalog!
     private var size = CGSize.zero, scale: CGFloat = 3, isDark = false
     private let animator = Animator()
-    private var pixels: [UInt8] = []
     private var needsRender = false, waitingForIdle: [Int64] = [], quietPasses = 0
     private var needsSettling = false
     private var statusBar: StatusBar!
@@ -94,19 +93,13 @@ import Foundation
     }
     private func present(_ tree: RenderNode) {
         let gray = isDark ? 0.0 : 1.0
-        let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw)
-        defer { sr_release(UnsafeMutableRawPointer(image)) }
-        let width = Int(sr_image_pixel_width(image)), height = Int(sr_image_pixel_height(image))
-        if pixels.count != width * height * 4 { pixels = [UInt8](repeating: 0, count: width * height * 4) }
-        pixels.withUnsafeMutableBytes { buffer in
-            _ = sr_image_read_rgba(image, buffer.baseAddress, Int64(width * 4), true)
-            if statusBar.changes(with: buffer.baseAddress!, bytesPerRow: width * 4, scale: scale) {
-                let image = drawing.image(of: tree, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw)
-                _ = sr_image_read_rgba(image, buffer.baseAddress, Int64(width * 4), true)
-                sr_release(UnsafeMutableRawPointer(image))
-            }
-            _ = simlink_send_frame(link, buffer.baseAddress, Int32(width), Int32(height), width * 4, SIMLINK_RGBA8)
-        }
+        let width = Int((size.width * scale).rounded()), height = Int((size.height * scale).rounded())
+        // Straight into the memory that the viewer reads.
+        guard let pixels = simlink_begin_frame(link, Int32(width), Int32(height)) else { return }
+        func draw() { drawing.draw(tree, into: pixels, width: width, height: height, size: size, scale: scale, background: SrColor(r: gray, g: gray, b: gray, a: 1), over: statusBar.draw) }
+        draw()
+        if statusBar.changes(with: pixels, bytesPerRow: width * 4, scale: scale) { draw() }
+        _ = simlink_end_frame(link)
     }
 
     // MARK: Events

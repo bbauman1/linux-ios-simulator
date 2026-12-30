@@ -676,8 +676,12 @@ void SIMHostSwipe(CGPoint a, CGPoint b, NSTimeInterval d) {
   SIMHostTouch(UITouchPhaseEnded, 0, b);
   SIMHostAdvance(0);
 }
-BOOL SIMRender(void) {
+SrSurface *SIMScreenSurface(void) {
   if (!gSurface) gSurface = sr_surface_create(gDevice.width, gDevice.height, gDevice.scale);
+  return gSurface;
+}
+BOOL SIMRender(void) {
+  SIMScreenSurface();
   CALayer *root = gApp.simScreenLayer;
   BOOL drew = sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   int64_t row = 0;
@@ -686,7 +690,6 @@ BOOL SIMRender(void) {
   sr_surface_render(gSurface, root.srLayer, SIMNow(), sr_rgba(0, 0, 0, 1));
   return YES;
 }
-SrSurface *SIMScreenSurface(void) { return gSurface; }
 void SIMHostType(NSString *text) {
   if ([gApp.simFirstResponder conformsToProtocol:@protocol(UIKeyInput)]) SIMHostSetHardwareKeyboard(YES);
   // One character at a time, so that delegates see each change.

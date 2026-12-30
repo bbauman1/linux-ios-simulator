@@ -141,12 +141,11 @@ int main(void) {
 
         double t = now();
         animating = sr_layer_tick(root, t);
-        if (sr_surface_render(surface, root, t, dark ? sr_rgba(0, 0, 0, 1) : sr_rgba(0.95, 0.95, 0.97, 1))) {
-            int64_t stride;
-            const void *pixels = sr_surface_pixels(surface, &stride);
-            simlink_send_frame(link, pixels, sr_surface_pixel_width(surface),
-                               sr_surface_pixel_height(surface), (size_t)stride, SIMLINK_RGBA8);
-        }
+        /* Straight into the memory that the server reads. */
+        int width = sr_surface_pixel_width(surface);
+        void *pixels = simlink_begin_frame(link, width, sr_surface_pixel_height(surface));
+        sr_surface_set_pixels(surface, pixels, (int64_t)width * 4);
+        if (sr_surface_render(surface, root, t, dark ? sr_rgba(0, 0, 0, 1) : sr_rgba(0.95, 0.95, 0.97, 1))) simlink_end_frame(link);
         if (!animating) {
             for (int i = 0; i < idle_count; i++) simlink_reply_ok(link, idle[i]);
             idle_count = 0;
