@@ -632,6 +632,7 @@ static void FitCustomView(UIView *v) {
   v.bounds = b;
 }
 @implementation UINavigationBar { UIImage *_backgroundImage; UINavigationItem *_simLast; _UIBarBackground *_back; UIView *_line; _UINavigationBarContentView *_content; UILabel *_prompt; UISearchBar *_search; BOOL _searching; }
+- (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; if (self.window) [self.superview layoutIfNeeded]; } }  // pages move at once
 // For bars that an app places by itself. A navigation controller sets the frame of its own.
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44 + self.simPrompt); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44 + self.simPrompt); }
@@ -1065,14 +1066,14 @@ UIScrollView *SIMScrollOf(UIViewController *c) {
 @end
 @implementation UINavigationTransitionView
 @end
-@interface UIViewControllerWrapperView : UIView
+@interface UIViewControllerWrapperView : UIView { @package UIEdgeInsets _kept; }
 @end
 @implementation UIViewControllerWrapperView
 @end
 
 @interface UINavigationController (SIMGestures) <UIGestureRecognizerDelegate>
 @end
-static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
+static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 49; }  // measured on iOS 18.0, on phones with a home indicator
 @implementation UINavigationController { UIPanGestureRecognizer *_swipe; UITapGestureRecognizer *_hideTap; BOOL _hidTools;  UIControl *_results; UIViewController *_shownResults;  // of a search, over the page
 
   NSMutableArray<UIViewController *> *_stack;
@@ -1162,6 +1163,12 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
   return NO;
 }
 - (CGFloat)simBottomFor:(UIViewController *)c { return !c || [self simHidesTabs:c] ? 0 : self.tabBarController.simBarHeight + (_toolbarHidden ? 0 : !Glass() ? ToolbarHeight() : self.tabBarController.simBarHeight ? 56 : SIMScreenSafeArea().bottom > 0 ? 42 : 64 /* as far as the top of the buttons */); }
+// What a page's safe area leaves to the bars. Measured on iOS 18.0 and 27.2: a solid tab bar doesn't count for a page that goes on under it.
+- (CGFloat)simRoomFor:(UIViewController *)c {
+  CGFloat room = [self simBottomFor:c];
+  UITabBarController *t = self.tabBarController;
+  return room > 0 && !t.tabBar.translucent && c.extendedLayoutIncludesOpaqueBars && (c.edgesForExtendedLayout & UIRectEdgeBottom) ? room - t.simBarHeight : room;
+}
 - (UIViewController *)simShown { return _shown; }
 - (UIViewControllerWrapperView *)simWrap:(UIViewController *)c {
   UIViewControllerWrapperView *w = [[UIViewControllerWrapperView alloc] initWithFrame:_container.bounds];
@@ -1169,11 +1176,30 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
   UIView *v = c.view;
   // Back under the bar as it was, so that a scroll view keeps its place.
   NSValue *last = objc_getAssociatedObject(c, @selector(simWrap:));
-  w.simBarInsets = last ? last.UIEdgeInsetsValue : UIEdgeInsetsMake(0, 0, [self simBottomFor:c], 0);
+  w.simBarInsets = last ? last.UIEdgeInsetsValue : UIEdgeInsetsMake(0, 0, [self simRoomFor:c], 0);
   v.frame = w.bounds;
   v.autoresizingMask = w.autoresizingMask;
   [w addSubview:v];
+  [self simFit:c in:w];
   return w;
+}
+// A page starts below a bar that isn't translucent, and below any bar if it says that it doesn't extend there.
+// What its view then doesn't cover is no longer in its safe area.
+- (UIEdgeInsets)simKeptFrom:(UIViewController *)c in:(UIViewControllerWrapperView *)w {
+  UIEdgeInsets kept = UIEdgeInsetsZero, safe = self.view.window ? self.view.safeAreaInsets : SIMScreenSafeArea();
+  BOOL opaque = !c.extendedLayoutIncludesOpaqueBars; UIRectEdge edges = c.edgesForExtendedLayout;
+  if (!_navigationBarHidden && w.simBarInsets.top > 0 && (!(edges & UIRectEdgeTop) || (opaque && !_navigationBar.translucent))) kept.top = safe.top + w.simBarInsets.top;
+  BOOL tools = !_toolbarHidden, tabs = self.tabBarController.simBarHeight > 0;
+  BOOL solid = (tools && !_toolbar.translucent) || (tabs && !self.tabBarController.tabBar.translucent);
+  if ((tools || tabs) && w.simBarInsets.bottom > 0 && (!(edges & UIRectEdgeBottom) || (opaque && solid))) kept.bottom = safe.bottom + w.simBarInsets.bottom;
+  return kept;
+}
+- (void)simFit:(UIViewController *)c in:(UIViewControllerWrapperView *)w {
+  if (!w || c.viewIfLoaded.superview != w) return;
+  UIEdgeInsets kept = [self simKeptFrom:c in:w];
+  if (UIEdgeInsetsEqualToEdgeInsets(kept, w->_kept)) return;
+  w->_kept = kept;
+  c.view.frame = UIEdgeInsetsInsetRect(w.bounds, kept);
 }
 - (void)simShowTop:(int)d animated:(BOOL)a gone:(NSArray<UIViewController *> *)gone {
   UIViewController *to = _stack.lastObject, *from = _shown;
@@ -1243,7 +1269,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
       [(undo ? to : from).view removeFromSuperview];
       UIViewControllerWrapperView *stay = undo ? old : now;
       UIView *v = (undo ? from : to).view;
-      v.frame = stay.bounds;
+      v.frame = UIEdgeInsetsInsetRect(stay.bounds, stay->_kept);
       [stay addSubview:v];
       stay.frame = n->_container.bounds;
       [n->_container addSubview:stay];
@@ -1266,9 +1292,16 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
   _finish = done;
   _container.userInteractionEnabled = NO;
   if (x) {
-    from.view.simBarInsets = old.simBarInsets;
-    to.view.simBarInsets = now.simBarInsets;
-    from.view.frame = _container.bounds;
+    // While both lie in the container themselves, each has the bars' space that its view covers.
+    UIEdgeInsets a = old.simBarInsets, b = now.simBarInsets, ka = old->_kept, kb = now->_kept;
+    if (ka.top > 0) a.top = 0;
+    if (ka.bottom > 0) a.bottom = 0;
+    if (kb.top > 0) b.top = 0;
+    if (kb.bottom > 0) b.bottom = 0;
+    from.view.simBarInsets = a;
+    to.view.simBarInsets = b;
+    from.view.frame = UIEdgeInsetsInsetRect(_container.bounds, ka);
+    x.fromKept = ka; x.toKept = kb;
     [_container addSubview:from.view];
     [old removeFromSuperview];
     x.complete = ^(BOOL f) { done(); };
@@ -1325,15 +1358,18 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
   top -= lift;
   // Measured on iOS 18.0: in a sheet, 6 points of space above and below the items.
   _navigationBar.simPad = !Glass() && self.view.window && top == 0 && self.traitCollection.userInterfaceLevel == UIUserInterfaceLevelElevated ? (SIMIsPad() ? 3 : 6) : 0;
-  CGFloat fixed = _navigationBar.simFixedHeight, h = _navigationBarHidden ? 0 : fixed, title = self.simLargeHeight, large = title + self.simSearchFold, shown = title, y = s ? s.contentOffset.y : 0;
+  CGFloat fixed = _navigationBar.simFixedHeight, h = _navigationBarHidden ? 0 : fixed, title = self.simLargeHeight, large = title + self.simSearchFold, shown = title;
+  // Counted from the top of the wrapper, also when the page starts below the bar.
+  CGFloat y = s ? s.contentOffset.y - (s.contentOffset.y != 0 ? _wrapper->_kept.top : 0) : 0;
   // A scroll view that has been placed keeps its position; a new one starts at its top.
   BOOL placed = s && y != 0;
   if (placed) shown = MAX(0, -y - top - h);
   if (!large) shown = 0; else if (!title) shown = MIN(shown, large);
   CGFloat extra = MIN(shown, large);
   s.simTopSlack = large - extra;
-  _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, [self simBottomFor:_shown] + (_navigationBar.simSearchFloats && !self.tabBarController ? kFloatingSearch : 0), 0);
+  _wrapper.simBarInsets = UIEdgeInsetsMake(h + extra - lift, 0, [self simRoomFor:_shown] + (_navigationBar.simSearchFloats && !self.tabBarController ? kFloatingSearch : 0), 0);
   if (_shown) objc_setAssociatedObject(_shown, @selector(simWrap:), [NSValue valueWithUIEdgeInsets:_wrapper.simBarInsets], OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+  [self simFit:_shown in:_wrapper];
   // Out of sight below the screen when the page has none, so that it slides.
   BOOL tools = !_toolbarHidden && ![self simHidesTabs:_shown];
   CGFloat under = (self.view.window ? self.view.safeAreaInsets.bottom : SIMScreenSafeArea().bottom) + (tools ? self.tabBarController.simBarHeight : 0);
@@ -1344,7 +1380,7 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
   if (_toolbar.simFloats) under = under > 0 ? 28 : 16;
   _toolbar.frame = CGRectMake(0, self.view.bounds.size.height - (tools ? under + bar : -1), w, bar);
   if (SIMIsPad() && !Glass()) _toolbar.simClear = !s || s.contentSize.height - s.contentOffset.y <= s.bounds.size.height - s.adjustedContentInset.bottom + 0.5;
-  _navigationBar.frame = CGRectMake(0, _navigationBarHidden ? -fixed : top, w, fixed + shown);
+  _navigationBar.frame = CGRectMake(0, _navigationBarHidden ? -fixed - MAX(0, top) : top, w, fixed + shown);
   // Pulling past the top makes room for the title, not for the field.
   _navigationBar.simSearchShown = MAX(0, MIN(self.simSearchFold, shown - title));
   _navigationBar.simLarge = shown - _navigationBar.simSearchShown;
@@ -1519,10 +1555,12 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
 @implementation UIToolbar {
   BOOL _simClear;  // nothing lies under it
   BOOL _simFloats;
+  UIImage *_backImage, *_shadowImage;
   NSMapTable<UIView *, SIMGlassView *> *_customGlass;  // behind the app's own views
   _UIBarBackground *_back; UIView *_line; NSArray<UIView *> *_views; NSArray<NSArray<UIView *> *> *_groups;
   NSMutableArray<SIMGlassView *> *_groupGlass;
 }
+- (void)setTranslucent:(BOOL)t { if (t != _translucent) { _translucent = t; [self.superview setNeedsLayout]; } }
 - (instancetype)initWithFrame:(CGRect)f {
   if ((self = [super initWithFrame:f])) {
     _translucent = YES;
@@ -1542,6 +1580,10 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
 - (CGSize)intrinsicContentSize { return CGSizeMake(UIViewNoIntrinsicMetric, 44); }
 - (CGSize)sizeThatFits:(CGSize)s { return CGSizeMake(s.width, 44); }
 - (void)setBarTintColor:(UIColor *)c { _barTintColor = c; [self simBackground]; }
+- (void)setBackgroundImage:(UIImage *)i forToolbarPosition:(UIBarPosition)p barMetrics:(UIBarMetrics)m { if (m == UIBarMetricsDefault) { _backImage = i; [self simBackground]; } }
+- (UIImage *)backgroundImageForToolbarPosition:(UIBarPosition)p barMetrics:(UIBarMetrics)m { return m == UIBarMetricsDefault ? _backImage : nil; }
+- (void)setShadowImage:(UIImage *)i forToolbarPosition:(UIBarPosition)p { _shadowImage = i; [self simBackground]; }
+- (UIImage *)shadowImageForToolbarPosition:(UIBarPosition)p { return _shadowImage; }
 - (void)traitCollectionDidChange:(UITraitCollection *)o { [super traitCollectionDidChange:o]; [self simBackground]; }
 - (void)simAppearanceChanged { [self simReload]; [self simBackground]; }
 - (NSDictionary *)simButtonAttributes:(UIControlState)s done:(BOOL)done back:(BOOL)back {
@@ -1550,6 +1592,12 @@ static CGFloat ToolbarHeight(void) { return SIMIsPad() ? 50 : 44; }
 }
 - (void)simBackground {
   UIBarAppearance *look = SIMBarLook(self, nil, YES);
+  if (!look && (_backImage || _shadowImage)) {  // the older way to say the same
+    look = [UIBarAppearance new];
+    if (_backImage) { [look configureWithTransparentBackground]; look.backgroundImage = _backImage.size.width > 0 ? _backImage : nil; look.shadowColor = UIColor.separatorColor; }
+    if (_shadowImage) { look.shadowColor = nil; look.shadowImage = _shadowImage.size.width > 0 ? _shadowImage : nil; }
+    look.backgroundColor = _barTintColor;
+  }
   SIMApplyBarLook(_back, _line, look, SR_MATERIAL_BAR, self.traitCollection);
   if (look) return;
   _back.backgroundColor = _barTintColor;

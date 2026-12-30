@@ -19,6 +19,7 @@ NS_ASSUME_NONNULL_BEGIN
 @property(nonatomic, strong, nullable) SIMCapture *simCapture;
 @property(nonatomic, strong, nullable) id<UIViewControllerAnimatedTransitioning> simAnimator;
 @property(nonatomic, strong, nullable) id<UIViewControllerInteractiveTransitioning> simInteractor;
+@property(nonatomic) UIEdgeInsets fromKept, toKept;  // what the pages leave free for bars
 @property(nonatomic, weak) SIMTransitionCoordinator *simCoordinator;
 @property(nonatomic, copy, nullable) void (^complete)(BOOL finished);
 /// Runs the app's animator, by itself or under the interaction controller, with `alongside` next to it.
