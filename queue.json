@@ -27,6 +27,13 @@
    "sha": "1ff4a957fc99bdc7a5d7b359193eceb875e48668",
    "title": "UIImage on any thread again in Swift, whole weeks in calendars, sliding physics and margins",
    "since": 1798634027.5885317
+  },
+  {
+   "pr": 392,
+   "branch": "viewer/whole-messages",
+   "sha": "8ccfaf398e674c8117d6879deb952d37c7928ae7",
+   "title": "Write each message to the viewer as a whole, also while a frame is sent",
+   "since": 1798634197.1871324
   }
  ],
  "refused": {},
