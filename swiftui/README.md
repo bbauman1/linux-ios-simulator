@@ -150,6 +150,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.
 - `UIViewRepresentable` and `UIHostingController` come from `uikit-bridge/`.
 - A text selection that an app reads or sets is one range. Selections in attributed text are missing.
+- An app's own symbols (`.symbolset`) have one layer, so palette and hierarchical colors draw them in the first color.
 - Symbols have at most two layers for palette and hierarchical colors, for shapes such as `.circle`. A badge has the color of the symbol it sits on, and `.multicolor` knows only a few symbols. A gesture mask can turn off only the gesture it comes with.
 - Previews compile but never run.
 - Tap, long press and drag gestures work, also next to each other and to scrolling (`simultaneousGesture`), and a drag can follow a long press. Pinching and rotating work from scripts (a `pinch` step: x, y, scale, degrees) and through `ViewHost.pinchBegan`, but the browser viewer doesn't send two fingers yet. Swiping back
