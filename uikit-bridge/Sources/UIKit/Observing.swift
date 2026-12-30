@@ -55,7 +55,7 @@ extension NSObjectProtocol where Self: _SIMObject {
     }
     @_disfavoredOverload
     public func publisher<Value>(for keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [.initial, .new]) -> AnyPublisher<Value, Never> {
-        changes(of: self, keyPath, options) { path, handler in observe(path, options: [.new]) { o, _ in handler(o) } }
+        changes(of: self, keyPath, options) { path, handler in self.observe(path, options: [.new]) { o, _ in handler(o) } }
     }
     @_disfavoredOverload
     public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
@@ -117,7 +117,7 @@ extension _SIMWatched {
         }
     }
     public func publisher<Value>(for keyPath: KeyPath<Self, Value>, options: NSKeyValueObservingOptions = [.initial, .new]) -> AnyPublisher<Value, Never> {
-        changes(of: self, keyPath, options) { path, handler in observe(path, options: [.new]) { o, _ in handler(o) } }
+        changes(of: self, keyPath, options) { path, handler in self.observe(path, options: [.new]) { o, _ in handler(o) } }
     }
     public func addObserver(_ observer: NSObject, forKeyPath path: String, options: NSKeyValueObservingOptions = [], context: UnsafeMutableRawPointer?) {
         watch(self, path, options, observer, context, _watchers) { ($0 as? any _SIMWatched)?._watchedValue(path) }
