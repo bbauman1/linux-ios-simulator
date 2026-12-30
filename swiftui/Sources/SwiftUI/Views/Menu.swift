@@ -92,12 +92,13 @@ final class FloatingItem: UnaryItem {
         let from = isPreview ? anchor.frame.insetBy(dx: anchor.frame.width * (1 - lift) / 2, dy: anchor.frame.height * (1 - lift) / 2) : anchor.frame.insetBy(dx: -anchor.barMargin, dy: min(0, (anchor.frame.height - anchor.minHeight) / 2)), gap = isPreview ? 16 : anchor.gap
         let proposal = ProposedViewSize(width: area.width, height: area.height), size = base.size(proposal)
         var x: CGFloat
-        // On glass a menu lies over its button, with one side and the top or bottom in the same place.
+        // On glass a menu lies over its button, with the top or bottom in the same place, and in the middle or with one side aligned.
         let covers = usesGlass && anchor.style == .menu
         if isMenu, !covers {
             x = from.midX - size.width / 2
             if let end = anchor.titleEnd, from.midX > area.midX { x = end + 16 - size.width }
-        } else { x = from.midX > area.midX ? from.maxX - size.width : from.minX }
+        } else if covers, from.midX - size.width / 2 >= area.minX, from.midX + size.width / 2 <= area.maxX { x = from.midX - size.width / 2 }
+        else { x = from.midX > area.midX ? from.maxX - size.width : from.minX }
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
         let fitsBelow = from.maxY + gap + size.height <= area.maxY, fitsAbove = from.minY - gap - size.height >= area.minY
         let isBelow = covers ? from.minY + size.height <= area.maxY || area.maxY - from.minY >= from.maxY - area.minY : isPreview && fitsBelow && fitsAbove ? from.midY < area.midY : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
@@ -282,7 +283,7 @@ struct MenuRows<Content: View>: View {
             let children = all.filter { !$0.traits.menu.isDivider }, dividers = Set(all.indices.filter { $0 > 0 && all[$0 - 1].traits.menu.isDivider }.map { all[$0].id })
             let hasIcons = children.contains { $0.traits.menu.hasIcon }, hasMarks = children.contains { $0.traits.menu.isChecked == true }
             // Icons beside check marks are a guess.
-            let start: CGFloat = hasIcons ? (hasMarks ? 82 : 64) : hasMarks ? 43 : 24
+            let hasColumns = children.contains(where: \.traits.menu.isColumns), start: CGFloat = hasIcons ? (hasMarks ? 82 : 64) : hasMarks ? 43 : hasColumns ? 28 + 1 / 3 : 24
             let _ = indent.value = start
             let line = Rectangle().fill(Color.primary.opacity(0.08)).frame(height: 1).padding(.horizontal, 24)
             let arrow = { (name: String) in Image(systemName: name).font(.system(size: 12.5, weight: .semibold)).accessibilityHidden(true).frame(width: 30).padding(.trailing, 16) }
@@ -295,7 +296,7 @@ struct MenuRows<Content: View>: View {
                     line.padding(EdgeInsets(top: 10, leading: 0, bottom: 9, trailing: 0))
                 }
                 ForEach(Array(children.enumerated()), id: \.element.id) { index, child in
-                    if index > 0, dividers.contains(child.id) || Self.startsGroup(children, index) { line.padding(.vertical, 10) }
+                    if index > 0, dividers.contains(child.id) || Self.startsGroup(children, index) { line.padding(.top, children[index - 1].traits.menu.isColumns ? 0 : 10).padding(.bottom, 10) }
                     if child.traits.menu.isColumns { child } else if child.traits.section?.role == .header {
                         child.font(.system(size: 12)).foregroundStyle(Color.secondary).padding(.horizontal, 24).padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading)
                     } else {
@@ -306,7 +307,7 @@ struct MenuRows<Content: View>: View {
                     }
                 }
             }
-            .padding(.vertical, FloatingMetrics.glassEnd)
+            .padding(.top, header == nil && children.first?.traits.menu.isColumns == true ? 0 : FloatingMetrics.glassEnd).padding(.bottom, FloatingMetrics.glassEnd)
             ViewThatFits(in: .vertical) { rows; ScrollView { rows } }
         }
     }
@@ -343,26 +344,30 @@ struct MenuRows<Content: View>: View {
 struct MenuColumns<Content: View>: View {
     let content: Content
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         ChildrenReader(content.buttonStyle(MenuColumnStyle())) { children in
             HStack(spacing: 0) {
                 ForEach(children) { child in child.modifyItems { [dismiss] in MenuActionItem($0, id: $1, env: $2, dismiss: child.traits.menu.staysOpen ? nil : dismiss) } }
             }
+            .padding(.horizontal, usesGlass ? 8 : 0)
         }
         .trait { $0.menu.isColumns = true }
     }
 }
 private struct MenuColumnStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    @Environment(\.usesGlass) private var usesGlass
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.labelStyle(MenuColumnLabelStyle()).font(.system(size: 13)).lineLimit(1)
+        configuration.label.labelStyle(MenuColumnLabelStyle(usesGlass: usesGlass)).font(usesGlass ? .system(size: 12, weight: .medium) : .system(size: 13)).lineLimit(1)
             .foregroundStyle(!isEnabled ? Color.secondary : configuration.role == .destructive ? .red : .primary)
-            .frame(maxWidth: .infinity).frame(height: 64).background(configuration.isPressed ? Color.fill : Color.clear)
+            .frame(maxWidth: .infinity).frame(height: usesGlass ? 77 : 64, alignment: usesGlass ? .top : .center).background(configuration.isPressed ? Color.fill : Color.clear)
     }
 }
 private struct MenuColumnLabelStyle: LabelStyle {
+    let usesGlass: Bool
     func makeBody(configuration: Configuration) -> some View {
-        VStack(spacing: 2.87) { configuration.icon.font(.system(size: 15)).frame(height: 18); configuration.title }.padding(.top, 5)
+        VStack(spacing: usesGlass ? 6 : 2.87) { configuration.icon.font(.system(size: usesGlass ? 17 : 15)).frame(height: usesGlass ? 20 : 18); configuration.title }.padding(.top, usesGlass ? 18.67 : 5)
     }
 }
 /// Makes the whole row run its action, and closes the menu first.

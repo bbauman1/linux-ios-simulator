@@ -226,9 +226,9 @@ public struct NavigationStack<Data, Root: View>: View {
                     title.foldsSearch.set(usesGlass && content.search.map { !$0.placement.isAlwaysShown && !floats($0) } == true, transaction: .current)
                     title.isLarge.set($0.showsLargeTitle(isRoot: previous == nil), transaction: .current)
                 }
-                .modifyItems { ContentBottomItem($0, id: $1, env: $2, edge: title.bottom) }
                 // Outside of what is observed, since the list has settings for the bar of its own.
                 .overlay { SuggestionList(bar: bar, title: title).modifyItems { ContentTopItem($0, id: $1, env: $2, title: title) } }
+                .modifyItems { ContentBottomItem($0, id: $1, env: $2, edge: title.bottom) }
             if !fillsTabBar { FloatingSearch(bar: bar, title: title, floats: floats).zIndex(1) }
             BottomBar(bar: bar, title: title).zIndex(1)
         }
@@ -477,9 +477,11 @@ struct NavigationBar: View {
             let text = title.titleLook(look.title, .headline).lineLimit(1).accessibilityAddTraits(.isHeader)
             if let menu = bar.titleMenu {
                 Menu { menu } label: {
-                    HStack(spacing: 5) { text; Image(systemName: "chevron.down.circle.fill").font(.system(size: 17)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.secondary).accessibilityHidden(true) }
+                    if usesGlass {
+                        HStack(spacing: 8) { text; Image(systemName: "chevron.down").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color.secondary).frame(width: 17, height: 17).background(Color.secondaryFill, in: Circle()).accessibilityHidden(true) }
+                    } else { HStack(spacing: 5) { text; Image(systemName: "chevron.down.circle.fill").font(.system(size: 17)).symbolRenderingMode(.hierarchical).foregroundStyle(Color.secondary).accessibilityHidden(true) } }
                 }
-                .buttonStyle(TitleMenuStyle()).environment(\.isInBar, true).accessibilityLabel(title + Text(verbatim: ", Actions Menu"))
+                .buttonStyle(TitleMenuStyle()).environment(\.isInBar, !usesGlass).accessibilityLabel(title + Text(verbatim: ", Actions Menu"))
             } else { text }
         }
     }
