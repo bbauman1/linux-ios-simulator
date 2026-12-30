@@ -5213,6 +5213,23 @@ static void TestSymbolValues(void) {
   CHECK([[UIImage systemImageNamed:@"star"] isEqual:[UIImage systemImageNamed:@"star"]] && ![[UIImage systemImageNamed:@"star"] isEqual:[UIImage systemImageNamed:@"heart"]]);
   CHECK(![[half imageWithTintColor:UIColor.redColor] isEqual:half] && [[half imageWithTintColor:UIColor.redColor] isEqual:[half imageWithTintColor:UIColor.redColor]]);
 }
+static void TestTextPlaceholder(void) {
+  UITextView *v = [[UITextView alloc] initWithFrame:CGRectMake(0, 100, 300, 200)];
+  v.font = [UIFont systemFontOfSize:17];
+  [FreshRoot() addSubview:v];
+  v.text = @"before after";
+  v.selectedRange = NSMakeRange(7, 0);
+  UITextPlaceholder *p = [v insertTextPlaceholderWithSize:CGSizeMake(80, 30)];
+  SIMHostAdvance(0.05);
+  CHECK(v.text.length == 13 && v.selectedRange.location == 8 && p.rects.count == 1);
+  NEAR(p.rects.firstObject.rect.size.width, 80, 1);
+  CHECK(p.rects.firstObject.rect.size.height >= 30);
+  [v insertText:@"new "];
+  [v removeTextPlaceholder:p];
+  CHECK([v.text isEqual:@"before new after"] && v.selectedRange.location == 11 && p.rects.count == 0);
+  [v removeTextPlaceholder:p];
+  CHECK(v.text.length == 16 && UITextAlignmentCenter == NSTextAlignmentCenter);
+}
 static void TestEmptyImage(void) {
   UIImage *none = [UIImage new];
   UIImage *red = [none imageWithTintColor:UIColor.redColor];
@@ -7860,6 +7877,7 @@ int main(int argc, char **argv) {
     TestRareNames();
     TestFontNames();
     TestEmptyImage();
+    TestTextPlaceholder();
     TestSymbolValues();
     TestOlderNames();
     TestSliding();
