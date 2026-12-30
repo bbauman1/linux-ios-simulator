@@ -150,17 +150,17 @@ CGImageRef CGImageCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stri
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = f == SR_PIXELS_RGBX || f == SR_PIXELS_BGRX || f == SR_PIXELS_GRAY;
   return i;
 }
-static CGImageRef Encoded(CGDataProviderRef provider, const char *magic, size_t n) {
+static CGImageRef FromFile(CGDataProviderRef provider, const char *magic, size_t n) {
   if (!provider) return NULL;
   SIMCGDataProvider *p = Retain(provider);
   return p->_size > n && !memcmp(p->_bytes, magic, n) ? Image(sr_image_create_encoded(p->_bytes, p->_size, 1)) : NULL;
 }
 CGImageRef CGImageCreateWithJPEGDataProvider(CGDataProviderRef p, const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) {
-  CGImageRef i = Encoded(p, "\xff\xd8\xff", 3);
+  CGImageRef i = FromFile(p, "\xff\xd8\xff", 3);
   if (i) ((__bridge SIMCGImage *)(void *)i)->_opaque = YES;
   return i;
 }
-CGImageRef CGImageCreateWithPNGDataProvider(CGDataProviderRef p, const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) { return Encoded(p, "\x89PNG", 4); }
+CGImageRef CGImageCreateWithPNGDataProvider(CGDataProviderRef p, const CGFloat *decode, bool interpolate, CGColorRenderingIntent intent) { return FromFile(p, "\x89PNG", 4); }
 CGImageRef CGImageMaskCreate(size_t w, size_t h, size_t bpc, size_t bpp, size_t stride, CGDataProviderRef provider, const CGFloat *decode, bool interpolate) {
   if (!provider || !w || !h || w > 32767 || h > 32767 || bpc != bpp || (bpp != 8 && bpp != 1)) return NULL;
   SIMCGDataProvider *p = Retain(provider);
