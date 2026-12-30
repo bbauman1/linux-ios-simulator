@@ -9184,6 +9184,11 @@ static void TestPadWindows(void) {
   [detail.navigationController pushViewController:more animated:NO];
   UINavigationController *own = detail.navigationController;
   CHECK(!s.collapsed && own != list.navigationController && detail.traitCollection.horizontalSizeClass == UIUserInterfaceSizeClassRegular);
+  s.preferredDisplayMode = UISplitViewControllerDisplayModeOneBesideSecondary;  // the button hasn't been used yet
+  CHECK(s.displayMode == UISplitViewControllerDisplayModeOneBesideSecondary && [list.view convertRect:list.view.bounds toView:nil].origin.x == 0);
+  s.preferredDisplayMode = UISplitViewControllerDisplayModeSecondaryOnly;
+  CHECK([list.view convertRect:list.view.bounds toView:nil].origin.x < 0);
+  s.preferredDisplayMode = UISplitViewControllerDisplayModeAutomatic;
   Window(504);
   CHECK(w.bounds.size.width == 504 && UIScreen.mainScreen.bounds.size.width == 834 && UIDevice.currentDevice.userInterfaceIdiom == UIUserInterfaceIdiomPad);
   CHECK(more.widths == 1);  // the page on top hears of it once
@@ -9202,6 +9207,11 @@ static void TestPadWindows(void) {
   w.rootViewController = t;
   SIMHostAdvance(0.1);
   CHECK(t.tabBar.hidden);
+  home.tabBarItem.badgeValue = @"7";
+  BOOL badge = NO;
+  NSMutableArray<UIView *> *all = [NSMutableArray arrayWithObject:t.view];
+  for (NSUInteger i = 0; i < all.count; i++) { [all addObjectsFromArray:all[i].subviews]; UILabel *l = (UILabel *)all[i]; badge |= [l isKindOfClass:UILabel.class] && [l.text isEqual:@"7"] && ![l isDescendantOfView:t.tabBar]; }
+  CHECK(badge);
   note.modalPresentationStyle = UIModalPresentationPopover;
   note.preferredContentSize = CGSizeMake(200, 80);
   note.popoverPresentationController.sourceView = home.view;
@@ -9214,6 +9224,56 @@ static void TestPadWindows(void) {
   Window(834);
   CHECK(t.tabBar.hidden && note.view.bounds.size.width < 300 && note.appears == 1);
   [t dismissViewControllerAnimated:NO completion:nil];
+
+  // A wide popover's button has no room beside it: above, if it fits.
+  WindowPage *above = [WindowPage new];
+  above.modalPresentationStyle = UIModalPresentationPopover;
+  above.preferredContentSize = CGSizeMake(200, 80);
+  above.popoverPresentationController.sourceView = home.view;
+  above.popoverPresentationController.sourceRect = CGRectMake(16, 400, 802, 44);
+  [home presentViewController:above animated:NO completion:nil];
+  SIMHostAdvance(0.1);
+  CHECK(above.popoverPresentationController.arrowDirection == UIPopoverArrowDirectionDown);
+  [t dismissViewControllerAnimated:NO completion:nil];
+
+  // Under tabs at the top, a title that repeats its tab is left out. Another gets a row of its own.
+  WindowPage *shop = [WindowPage new], *mug = [WindowPage new];
+  shop.title = @"Shop"; mug.title = @"Mug";
+  mug.navigationItem.largeTitleDisplayMode = UINavigationItemLargeTitleDisplayModeNever;
+  UINavigationController *store = [[UINavigationController alloc] initWithRootViewController:shop];
+  store.navigationBar.prefersLargeTitles = YES;
+  store.tabBarItem.title = @"Shop";
+  t.viewControllers = @[ store, home ];
+  t.selectedIndex = 0;
+  SIMHostAdvance(0.1);
+  if (SIMSystemVersion() < 26) {
+    CHECK(store.navigationBar.bounds.size.height == 64);
+    [store pushViewController:mug animated:NO];
+    SIMHostAdvance(0.1);
+    CHECK(store.navigationBar.bounds.size.height == 104.5);
+    [store popViewControllerAnimated:NO];
+    SIMHostAdvance(0.1);
+    CHECK(store.navigationBar.bounds.size.height == 64);
+  }
+
+  // Grids are laid out again for the new width.
+  NSCollectionLayoutItem *half = [NSCollectionLayoutItem itemWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:0.5] heightDimension:[NSCollectionLayoutDimension fractionalHeightDimension:1]]];
+  NSCollectionLayoutGroup *row = [NSCollectionLayoutGroup horizontalGroupWithLayoutSize:[NSCollectionLayoutSize sizeWithWidthDimension:[NSCollectionLayoutDimension fractionalWidthDimension:1] heightDimension:[NSCollectionLayoutDimension absoluteDimension:50]] subitems:@[ half ]];
+  UICollectionViewLayout *grid = [[UICollectionViewCompositionalLayout alloc] initWithSection:[NSCollectionLayoutSection sectionWithGroup:row]];
+  UICollectionViewController *cells = [[UICollectionViewController alloc] initWithCollectionViewLayout:grid];
+  [cells.collectionView registerClass:UICollectionViewCell.class forCellWithReuseIdentifier:@"cell"];
+  UICollectionViewDiffableDataSource *source = [[UICollectionViewDiffableDataSource alloc] initWithCollectionView:cells.collectionView cellProvider:^(UICollectionView *v, NSIndexPath *p, id _) { return [v dequeueReusableCellWithReuseIdentifier:@"cell" forIndexPath:p]; }];
+  NSDiffableDataSourceSnapshot *some = [NSDiffableDataSourceSnapshot new];
+  [some appendSectionsWithIdentifiers:@[ @0 ]];
+  [some appendItemsWithIdentifiers:@[ @1, @2, @3 ]];
+  [source applySnapshot:some animatingDifferences:NO];
+  w.rootViewController = cells;
+  SIMHostAdvance(0.1);
+  NSIndexPath *second = [NSIndexPath indexPathForItem:1 inSection:0];
+  CHECK(CGRectEqualToRect([cells.collectionView cellForItemAtIndexPath:second].frame, CGRectMake(417, 0, 417, 50)));
+  Window(504);
+  CHECK(CGRectEqualToRect([cells.collectionView cellForItemAtIndexPath:second].frame, CGRectMake(252, 0, 252, 50)));
+  Window(834);
   w.hidden = YES;
 }
 

@@ -254,14 +254,16 @@ struct CalendarPicker: View {
 /// A calendar in the page is as high as its width asks for.
 struct CalendarHeight: Layout {
     static let usual: CGFloat = 353.33
-    /// Measured on iOS 18.0 and 27.2: 361 points wide is 353.33 high, 362 is 354 and 370 is 359.67.
-    static func height(width: CGFloat) -> CGFloat { ((usual + (width - 361) * 0.704) * 3).rounded() / 3 }
+    /// Measured on iOS 18.0 and 27.2: 361 points wide is 353.33 high, 362 is 354 and 370 is 359.67. On an iPad with iOS 18.0 it gets no wider than 391, in the middle, and is 375.5 high.
+    static let widest: CGFloat = 391
+    static func height(width: CGFloat) -> CGFloat { width >= widest ? 375.5 : ((usual + (width - 361) * 0.704) * 3).rounded() / 3 }
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
         let width = proposal.width.flatMap { $0.isFinite ? $0 : nil } ?? 361
         return CGSize(width: width, height: Self.height(width: max(width, 320)))
     }
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-        for view in subviews { view.place(at: bounds.origin, proposal: ProposedViewSize(bounds.size)) }
+        let width = min(bounds.width, Self.widest)
+        for view in subviews { view.place(at: CGPoint(x: bounds.minX + (bounds.width - width) / 2, y: bounds.minY), proposal: ProposedViewSize(width: width, height: bounds.height)) }
     }
 }
 private struct CalendarFrame: ViewModifier {

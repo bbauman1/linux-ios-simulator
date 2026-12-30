@@ -527,7 +527,7 @@ static CGFloat Bubble(void) { return Glass() ? 34 : 13; }
   int side = -1, order[4] = {space[0] > space[1] ? 0 : 1, space[0] > space[1] ? 1 : 0, space[2] >= space[3] ? 2 : 3, space[2] >= space[3] ? 3 : 2};
   if (SIMIsPad()) {
     BOOL bar = [item isKindOfClass:[UIBarButtonItem class]];
-    int beside = self->_stage.simRTL ? 3 : 2, wide[4] = {bar ? 0 : beside, bar ? 1 : 0, bar ? beside : 1, 5 - beside};
+    int beside = self->_stage.simRTL ? 3 : 2, wide[4] = {bar ? 0 : beside, 1, bar ? beside : 0, 5 - beside};
     memcpy(order, wide, sizeof order);
   }
   for (int i = 0; i < 4 && side < 0; i++) { int d = order[i]; if ((ok >> d & 1) && space[d] >= (d < 2 ? z.height : z.width) + point) side = d; }

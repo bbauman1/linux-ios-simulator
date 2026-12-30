@@ -159,15 +159,18 @@ static UIColor *Faint(CGFloat light, CGFloat dark) {
 
 #pragma mark Month
 
-// Measured on iOS 18.0 and 27.2: 361 points wide is 353.33 high, 362 is 354 and 370 is 359.67.
+// Measured on iOS 18.0 and 27.2: 361 points wide is 353.33 high, 362 is 354 and 370 is 359.67. On an iPad with iOS 18.0 it gets no wider than 391, in the middle of the view, and is 375.5 high.
+static const CGFloat kWidest = 391;
 CGFloat SIMMonthHeight(CGFloat width) {
   if (width < 320 || width > 10000) width = 361;
+  if (width >= kWidest) return 375.5;
   return round((1060.0 / 3 + (width - 361) * 0.704) * 3) / 3;
 }
 
 @interface _UICalendarPart : UIView
 @property(nonatomic, copy) NSArray * (^parts)(void);
 @end
+CGRect SIMMonthFrame(CGRect b) { CGFloat w = MIN(b.size.width, kWidest); return CGRectMake(SIMCeilToPixel(b.origin.x + (b.size.width - w) / 2), b.origin.y, w, b.size.height); }
 @implementation _UICalendarPart
 - (NSArray *)simAccessibilityChildren { return _parts ? _parts() : @[]; }
 @end
@@ -350,7 +353,7 @@ static BOOL After(NSDate *a, NSDate *b) { return a && b && [a compare:b] == NSOr
   if (!_page) [self refresh];
   CGRect b = self.bounds;
   CGFloat w = b.size.width, x = _sideInset > 0 ? 16 : 8;
-  _header.frame = CGRectMake(0, 16, w, 113.0 / 3);
+  _header.frame = CGRectInset(CGRectMake(0, 16, w, 113.0 / 3), _decorated && w >= kWidest ? -8 : 0, 0);
   _UICalendarHeaderButton *n = _header.name;
   CGSize s = [n.title sizeThatFits:CGSizeMake(1000, 100)], a = [n.arrow sizeThatFits:CGSizeMake(100, 100)];
   n.frame = CGRectMake(x, 0, s.width + 67.0 / 3, 113.0 / 3);
@@ -559,10 +562,10 @@ static NSArray<NSDateComponents *> *Selected(UICalendarSelection *s) {
   _view.first = [r valueForKey:@"startDate"]; _view.last = [r valueForKey:@"endDate"];
 }
 - (void)reloadDecorationsForDateComponents:(NSArray *)d animated:(BOOL)a { [_view refresh]; }
-- (CGSize)simSize:(CGFloat)w { return CGSizeMake(320, SIMMonthHeight(w) + (_wantsDateDecorations ? 374.0 / 3 : 0)); }
+- (CGSize)simSize:(CGFloat)w { return CGSizeMake(320, SIMMonthHeight(w) + (!_wantsDateDecorations ? 0 : w >= kWidest && w <= 10000 ? 123 : 374.0 / 3)); }
 - (CGSize)intrinsicContentSize { return [self simSize:self.bounds.size.width]; }
 - (CGSize)sizeThatFits:(CGSize)s { return [self simSize:s.width]; }
 - (void)setBounds:(CGRect)b { BOOL wider = b.size.width != self.bounds.size.width; [super setBounds:b]; if (wider) [self invalidateIntrinsicContentSize]; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUICalendarView]; }]; }
-- (void)simPlaceUICalendarView { [super layoutSubviews]; _view.frame = self.bounds; }
+- (void)simPlaceUICalendarView { [super layoutSubviews]; _view.frame = SIMMonthFrame(self.bounds); }
 @end

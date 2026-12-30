@@ -132,8 +132,8 @@ BOOL SIMInFloatingColumn(UIView *v) {
   return m;
 }
 - (void)setChosen:(NSInteger)m { [self setChosen:m animated:NO]; }
-- (void)setChosen:(NSInteger)m animated:(BOOL)a {
-  UISplitViewControllerDisplayMode was = self.mode;
+- (void)setChosen:(NSInteger)m animated:(BOOL)a { [self setChosen:m from:self.mode animated:a]; }
+- (void)setChosen:(NSInteger)m from:(UISplitViewControllerDisplayMode)was animated:(BOOL)a {
   _chosen = m;
   if (self.mode == was) return;
   id<UISplitViewControllerDelegate> d = _owner.delegate;
