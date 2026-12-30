@@ -1,13 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 250,
-   "branch": "swiftui/merge",
-   "sha": "8a987b1cfd61ad3816e3f7c6a83f572e4dc6e2a2",
-   "title": "Let apps define their own toolbar content, and export values as files",
-   "since": 1798605581.6339786
-  },
-  {
    "pr": 251,
    "branch": "viewer/slow-frames",
    "sha": "69e9d48e347933f0f63187d33408e3248349d7b3",
@@ -16,13 +9,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "a2a904f6",
-  "prs": [
-   250
-  ],
-  "since": 1798605689.6336763,
-  "beat": 1798606154.011053
- },
+ "test": null,
  "limit": null
 }
