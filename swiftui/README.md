@@ -120,8 +120,8 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 ## Known gaps
 
 - These compile and change nothing: pointer and hover effects,
-  `textSelection`, `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
-  accessibility actions, focus, hints and representations (`Modifiers/Accessibility.swift`).
+  `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
+  accessibility actions, focus and hints (`Modifiers/Accessibility.swift`).
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
   (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
 - An app with several windows opens the first one.

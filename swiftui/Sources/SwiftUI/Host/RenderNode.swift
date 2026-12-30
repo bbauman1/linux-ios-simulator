@@ -124,6 +124,8 @@ import Foundation
     /// Nothing inside takes touches outside of this.
     var touchArea: CGRect?
     public var interaction: Interaction?
+    /// Isn't drawn, and still has accessibility elements.
+    var standsForAnother = false
     /// A key that taps the first button inside.
     var shortcut: KeyboardShortcut?
     public var accessibility: AccessibilityProperties?
@@ -228,6 +230,8 @@ import Foundation
     public var role: String?
     public var label: String?, value: String?, hint: String?, identifier: String?
     public var isHidden = false
+    /// Elements with these roles become plain texts.
+    var removedRoles: Set<String> = []
     public var isDisabled = false
     /// List rows: a single button or text inside is reported with the row's frame.
     var givesFrameToContent = false
@@ -263,7 +267,7 @@ extension RenderNode {
             AccessibilityElement(role: role, label: label, identifier: nil, value: value, frame: [rect.minX, rect.minY, rect.width, rect.height].map { Double($0) })
         }
         let properties = accessibility
-        if properties?.isHidden == true || opacity <= 0 { return [] }
+        if properties?.isHidden == true || (opacity <= 0 && !standsForAnother) { return [] }
         var result = children.flatMap { $0.accessibilityElements(origin: rect.origin) }
         switch content {
         case .text(let text): result.insert(element("staticText", label: text.spoken), at: 0)
@@ -316,6 +320,7 @@ extension RenderNode {
             result = [container]
         }
         for index in result.indices {
+            if properties.removedRoles.contains(result[index].role) { result[index].role = "staticText" }
             if properties.element == .inherit, let role = properties.role { result[index].role = role }
             if let label = properties.label { result[index].label = label }
             if let value = properties.value { result[index].value = value }

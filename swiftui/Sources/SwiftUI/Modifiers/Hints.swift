@@ -34,7 +34,9 @@ extension View {
     nonisolated public func keyboardShortcut(_ key: KeyEquivalent, modifiers: EventModifiers = .command) -> some View { keyboardShortcut(KeyboardShortcut(key, modifiers: modifiers)) }
     nonisolated public func keyboardShortcut(_ shortcut: KeyboardShortcut?) -> some View { effect { $0.shortcut = shortcut } }
 
-    nonisolated public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> some View { self }
+    nonisolated public func accessibilityRemoveTraits(_ traits: AccessibilityTraits) -> some View { accessible {
+        for (trait, role) in [(AccessibilityTraits.isButton, "button"), (.isHeader, "heading"), (.isImage, "image")] where traits.contains(trait) { $0.removedRoles.insert(role) }
+    } }
     nonisolated public func accessibilitySortPriority(_ priority: Double) -> some View { self }
     nonisolated public func accessibilityInputLabels(_ labels: [LocalizedStringKey]) -> some View { self }
     nonisolated public func accessibilityInputLabels(_ labels: [Text]) -> some View { self }
@@ -50,7 +52,7 @@ extension View {
     nonisolated public func accessibility(identifier: String) -> some View { accessibilityIdentifier(identifier) }
     nonisolated public func accessibility(hidden: Bool) -> some View { accessibilityHidden(hidden) }
     nonisolated public func accessibility(addTraits traits: AccessibilityTraits) -> some View { accessibilityAddTraits(traits) }
-    nonisolated public func accessibility(removeTraits traits: AccessibilityTraits) -> some View { self }
+    nonisolated public func accessibility(removeTraits traits: AccessibilityTraits) -> some View { accessibilityRemoveTraits(traits) }
     nonisolated public func accessibility(sortPriority: Double) -> some View { self }
     nonisolated public func accessibility(inputLabels: [Text]) -> some View { self }
 }
@@ -61,7 +63,13 @@ extension AccessibilityTraits {
 
 // MARK: - Styles and transitions that look the same here
 
-public struct TextSelectability: Sendable { public static var enabled: Self { Self() }; public static var disabled: Self { Self() } }
+public protocol TextSelectability { static var allowsSelection: Bool { get } }
+public struct EnabledTextSelectability: TextSelectability, Sendable { public static let allowsSelection = true }
+public struct DisabledTextSelectability: TextSelectability, Sendable { public static let allowsSelection = false }
+extension TextSelectability where Self == EnabledTextSelectability { public static var enabled: Self { Self() } }
+extension TextSelectability where Self == DisabledTextSelectability { public static var disabled: Self { Self() } }
+private struct TextSelectabilityKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension EnvironmentValues { var isTextSelectable: Bool { get { self[TextSelectabilityKey.self] } set { self[TextSelectabilityKey.self] = newValue } } }
 public struct FormStyleKind: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), grouped = Self(name: "grouped"), columns = Self(name: "columns") }
 public struct PresentationSizingKind: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), page = Self(name: "page"), form = Self(name: "form"), fitted = Self(name: "fitted") }
 public struct ScrollEdgeEffectStyle: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), hard = Self(name: "hard"), soft = Self(name: "soft") }
@@ -77,7 +85,8 @@ public struct KeyPress: Sendable {
     public let key: KeyEquivalent, characters: String, modifiers: EventModifiers, phase: Phases
 }
 extension View {
-    nonisolated public func textSelection(_ selectability: TextSelectability) -> some View { self }
+    /// Resting a finger on a text then offers to copy all of it, as on iPhone.
+    nonisolated public func textSelection<S: TextSelectability>(_ selectability: S) -> some View { environment(\.isTextSelectable, S.allowsSelection) }
     nonisolated public func formStyle(_ style: FormStyleKind) -> some View { self }
     nonisolated public func presentationSizing(_ sizing: PresentationSizingKind) -> some View { self }
     nonisolated public func listSectionSeparator(_ visibility: Visibility, edges: VerticalEdge.Set = .all) -> some View { self }

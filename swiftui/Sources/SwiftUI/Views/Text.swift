@@ -179,7 +179,7 @@ extension EnvironmentValues { var avoidsOrphans: Bool { get { self[OrphanKey.sel
 extension Text: PrimitiveView {
     func makeNode(_ context: NodeContext) -> Node {
         let transition = ContentTransitionState()
-        var links: [Interaction] = []
+        var links: [Interaction] = [], selection: Interaction?
         return LeafNode(context) { node, view in
             let item = TextItem(id: node.host.itemID(node.id, 0), text: (view as! Text).resolve(in: node.env), engine: node.host.textEngine)
             item.placeholder = node.env.placeholder
@@ -192,6 +192,15 @@ extension Text: PrimitiveView {
                 link.onTap = { env.openURL(url) }
             }
             item.links = links
+            if env.isTextSelectable, let host = env.editing?.host {
+                let interaction = selection ?? Interaction(), string = item.text.string
+                selection = interaction
+                interaction.onLongPress = { [unowned host, unowned interaction] in
+                    guard let (node, origin) = host.place(where: { $0.interaction === interaction }) else { return }
+                    host.editing.offerCopy(string, CGRect(origin: origin, size: node.frame.size))
+                }
+                item.selection = interaction
+            }
             if let renderer = env.textRenderer {
                 item.drawn = { [unowned item] in item.drawing(renderer, env, in: $0, $1) }
                 item.sized = { [unowned item] in renderer.sizeThatFits(proposal: $0, text: TextProxy(item: item)) }
@@ -214,6 +223,8 @@ final class TextItem: LayoutItem {
     var sized: ((ProposedViewSize) -> CGSize)?
     /// Draws a block for each line instead.
     var placeholder: Paint?
+    /// Offers to copy the text.
+    var selection: Interaction?
     /// What the links in the text do, in their order.
     var links: [Interaction] = []
     private var metrics: [ProposedViewSize: TextMetrics] = [:]
@@ -269,6 +280,10 @@ final class TextItem: LayoutItem {
             node.accessibility = AccessibilityProperties(element: .ignoreChildren, role: "staticText", label: text.spoken, fieldMargins: EdgeInsets())
         }
         func extra(_ frame: CGRect, _ content: RenderContent = .group) -> RenderNode { number += 1; return RenderNode(id: -id - (number << 41), frame: frame, content: content) }
+        if let selection {
+            node.interaction = selection
+            node.contentShape = Path(CGRect(origin: .zero, size: rect.size))
+        }
         for (link, interaction) in zip(text.links, links) {
             let boxes = engine.selectionRects(text, width: rect.width, link.range)
             guard let box = boxes.dropFirst().reduce(boxes.first, { $0?.union($1) }) else { continue }

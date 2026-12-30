@@ -69,6 +69,7 @@ extension ViewHost {
     /// Puts a finger down. Times are in seconds on any clock, the same one for all touch calls and `advance`.
     public func touchBegan(at point: CGPoint, time: Double) {
         guard touch == nil else { return }
+        editing.isCopiedNew = false
         advance(to: time)
         let all = interactions(at: point).compactMap { hit in
             let interaction = hit.interaction
@@ -153,7 +154,7 @@ extension ViewHost {
         self.touch = nil
         stopTracking(touch)
         let velocity = touch.velocity(at: time), sides = touch.sides
-        defer { if !sides.isEmpty { end(sides, touch, time) } }
+        defer { if !sides.isEmpty { end(sides, touch, time) }; editing.endCopy() }
         switch touch.phase {
         case .pending:
             if let held = touch.held { held.endOfPress?(); release(touch, at: time); break }

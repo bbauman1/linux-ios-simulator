@@ -324,6 +324,8 @@ import Foundation
             interaction.onPress?(false)
             interaction.onTap?()
             if interaction.isSwipeButton { openRow = nil }
+            editing.isCopiedNew = false
+            editing.endCopy()
             update()
             return true
         }
