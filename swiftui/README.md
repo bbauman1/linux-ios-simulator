@@ -150,7 +150,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 - A `Table` shows its first column on a phone, as on iOS. The look of its columns and headers on wide screens is a guess.
 - Pinned headers and footers only stay in view when scrolling up and down, not sideways. That a pinned footer never covers its header is a guess.
 - The own preview of a `contextMenu` is a still picture, taken when the menu opens.
-- On iOS 18, symbols at body size are up to a point lower than Apple's.
+- The bars of scroll views have the size, color and times of our `UIScrollView`. They show while a finger scrolls, not when the app does, and `scrollIndicatorsFlash` does nothing.
 - The Sign in with Apple button leaves the logo's place empty, because the logo is Apple's.
 - Swipe buttons on rows work, but their widths, the distance for a full swipe and the gray without a tint are estimates.
 - The keyboard, which is glass on iOS 27, is US English, suggests only the word as typed, and has no emoji page or dictation.
@@ -163,7 +163,7 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
   back from the edge has to go is a guess. `badgeProminence` changes nothing.
 - `reorderable` and `reorderContainer` (iOS 27) move items by dragging, also between collections. The item takes the place of the one under the finger when it is let go;
   nothing makes room before that, and an empty collection takes no items yet.
-- `TextEditor` edits an `AttributedString` with an `AttributedTextSelection`. Formatting definitions, and the menu for bold and italic, are missing.
+- `TextEditor` edits an `AttributedString` with an `AttributedTextSelection`. The menu for bold and italic is missing.
 - The start screen of apps for documents (`DocumentGroup`) is a guess, shows only the app's own folder, and has no renaming or undo. `DocumentGroup` for SwiftData is missing.
 - A form with the columns style doesn't line up its titles, a cross fade between screens is drawn as the usual push, and `inlineLarge` titles as large ones. Behaviors of an app's own for the end of a scroll
   get a speed worked out from the distance. Pencils, find in text, background tasks and the order in which symbols draw their values are accepted without effect.

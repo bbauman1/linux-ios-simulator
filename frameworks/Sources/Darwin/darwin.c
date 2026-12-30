@@ -311,7 +311,7 @@ ssize_t sim_listxattr(const char *path, int file, char *names, size_t size, int 
 // Loaded images
 #include <link.h>
 #include <stdlib.h>
-static struct { char *name; intptr_t slide; } *images;
+static struct { char *name; intptr_t slide; const struct mach_header *header; } *images;
 static uint32_t image_count;
 static int add_image(struct dl_phdr_info *info, size_t size, void *context) {
   (void)size; (void)context;
@@ -322,6 +322,10 @@ static int add_image(struct dl_phdr_info *info, size_t size, void *context) {
   if (!image_count && (!name || !*name)) {   // the program itself has no name in this list
     ssize_t length = readlink("/proc/self/exe", path, sizeof path - 1); path[length > 0 ? length : 0] = 0; name = path;
   }
+  images[image_count].header = NULL;
+  for (int i = 0; i < info->dlpi_phnum; i++) if (info->dlpi_phdr[i].p_type == PT_LOAD) {   // the first part begins with the header
+    images[image_count].header = (const struct mach_header *)(info->dlpi_addr + info->dlpi_phdr[i].p_vaddr); break;
+  }
   images[image_count].name = strdup(name ? name : ""); images[image_count++].slide = (intptr_t)info->dlpi_addr;
   return 0;
 }
@@ -329,4 +333,5 @@ static void find_images(void) { dl_iterate_phdr(add_image, NULL); }
 static pthread_once_t images_once = PTHREAD_ONCE_INIT;
 uint32_t _dyld_image_count(void) { pthread_once(&images_once, find_images); return image_count; }
 const char *_dyld_get_image_name(uint32_t index) { return index < _dyld_image_count() ? images[index].name : NULL; }
+const struct mach_header *_dyld_get_image_header(uint32_t index) { return index < _dyld_image_count() ? images[index].header : NULL; }
 intptr_t _dyld_get_image_vmaddr_slide(uint32_t index) { return index < _dyld_image_count() ? images[index].slide : 0; }

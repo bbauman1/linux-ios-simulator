@@ -106,6 +106,7 @@ import MachO
     var hits: Int32 = 1; same(OSAtomicIncrement32(&hits), 2, "atomic, with both modules"); same(NSEC_PER_SEC / 1000, 1_000_000, "nanoseconds")
     let images = (0..<_dyld_image_count()).map { String(cString: _dyld_get_image_name($0)) }
     check(images.first?.hasSuffix("/test") == true && images.contains { $0.contains("Darwin.so") } && _dyld_get_image_name(100_000) == nil, "loaded images")
+    check(_dyld_get_image_header(0) != nil && _dyld_get_image_header(100_000) == nil, "where images are loaded")
     finish("Darwin")
   }
 }
