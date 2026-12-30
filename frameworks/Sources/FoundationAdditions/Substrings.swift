@@ -38,17 +38,6 @@ extension NSString {
     walk(text[range], options) { part, a, b, stop in var end = ObjCBool(false); block(part, NSRange(a, in: text), NSRange(b, in: text), &end); stop = end.boolValue }
   }
 }
-
-// How much room there is. An app may use all of it here, since nothing can be purged.
-extension URLResourceKey {
-  public static let volumeAvailableCapacityForImportantUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForImportantUsageKey"), volumeAvailableCapacityForOpportunisticUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForOpportunisticUsageKey")
-}
-private func room() -> Int64? { ((try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory()))?[.systemFreeSize] as? NSNumber)?.int64Value }
-extension URLResourceValues {
-  /// The app's files are all on one volume, so the values don't need the address.
-  public var volumeAvailableCapacityForImportantUsage: Int64? { room() }
-  public var volumeAvailableCapacityForOpportunisticUsage: Int64? { room() }
-}
 extension StringProtocol {
   /// Linux has this for String only.
   public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { NSString(string: String(self)).applyingTransform(transform, reverse: reverse) }

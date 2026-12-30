@@ -68,7 +68,9 @@ public final class SecCertificate: Hashable, @unchecked Sendable {
     return errSecSuccess
 }
 
-public final class SecIdentity: Sendable {
+public final class SecIdentity: Sendable, Hashable {
+    public static func == (a: SecIdentity, b: SecIdentity) -> Bool { a === b }
+    public func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
     let certificate: SecCertificate
     let key: SecKey
     init(certificate: SecCertificate, key: SecKey) { self.certificate = certificate; self.key = key }
@@ -273,9 +275,7 @@ public func SecTrustEvaluateAsyncWithError(
 
 // MARK: Certificates of servers. URLSession on Linux checks them by itself and never asks the app.
 extension URLProtectionSpace { public var serverTrust: SecTrust? { nil } }
-extension URLCredential { public convenience init(trust: SecTrust) { self.init(user: "", password: "", persistence: .none) } }
-
 extension URLCredential {
-    /// Linux's URLSession shows no certificate of its own to a server, so such a server refuses the connection.
+    public convenience init(trust: SecTrust) { self.init(user: "", password: "", persistence: .none) }
     public convenience init(identity: SecIdentity, certificates: [Any]?, persistence: URLCredential.Persistence) { self.init(user: "", password: "", persistence: persistence) }
 }

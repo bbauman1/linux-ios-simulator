@@ -238,10 +238,19 @@ private func dot(_ calendar: EKCalendar?) -> UIImage? {
   private let table = UITableView(frame: .zero, style: .insetGrouped), store: EKEventStore, type: EKEntityType, writable: Bool
   public convenience init(selectionStyle: EKCalendarChooserSelectionStyle, displayStyle: EKCalendarChooserDisplayStyle, eventStore: EKEventStore) { self.init(selectionStyle: selectionStyle, displayStyle: displayStyle, entityType: .event, eventStore: eventStore) }
   public init(selectionStyle: EKCalendarChooserSelectionStyle, displayStyle: EKCalendarChooserDisplayStyle, entityType: EKEntityType, eventStore: EKEventStore) {
-    self.selectionStyle = selectionStyle; store = eventStore; type = entityType; writable = displayStyle == .writableCalendarsOnly; super.init(nibName: nil, bundle: nil); title = "Calendars"; load()
+    self.selectionStyle = selectionStyle; store = eventStore; type = entityType; writable = displayStyle == .writableCalendarsOnly; super.init(nibName: nil, bundle: nil); start()
+  }
+  /// As from a storyboard: all calendars for events, one of which can be chosen
+  public override init(nibName nibNameOrNil: String?, bundle nibBundleOrNil: Bundle?) {
+    selectionStyle = .single; store = EKEventStore(); type = .event; writable = false; super.init(nibName: nibNameOrNil, bundle: nibBundleOrNil); start()
+  }
+  public required init?(coder: NSCoder) {
+    selectionStyle = .single; store = EKEventStore(); type = .event; writable = false; super.init(coder: coder); start()
+  }
+  private func start() {
+    title = "Calendars"; load()
     watching = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: nil) { [weak self] _ in DispatchQueue.main.async { self?.load(); self?.table.reloadData() } }
   }
-  public required init?(coder: NSCoder) { nil }
   deinit { if let watching { NotificationCenter.default.removeObserver(watching) } }
   private func load() { all = store.calendars(for: type).filter { !writable || $0.allowsContentModifications } }
   private func buttons() {

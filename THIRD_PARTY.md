@@ -61,6 +61,12 @@ libobjc2, GNUstep and libdispatch come from the copies kept by [OpenSwiftProject
 | [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.1 with the packages it is built from, only when an app needs it | Writing the project of apps that come with a `project.yml` | MIT, BSD and Apache 2.0, [texts](licenses/xcodegen.txt) |
 | The viewer's npm packages, listed in `viewer/package-lock.json` | Viewer and agent API | MIT, ISC, BSD and Apache 2.0 |
 
+## Downloaded when an app needs it
+
+| What | Used for | License |
+| --- | --- | --- |
+| [XcodeGen](https://github.com/yonaskolb/XcodeGen) 2.49.1 and the packages it uses | Makes the Xcode project of apps that only have a `project.yml` | MIT; its `Package.resolved` lists the packages |
+
 ## Installed from Ubuntu
 
 HarfBuzz, FreeType, ICU, libpng, libjpeg-turbo, libwebp, zlib, Expat, libxml2, SQLite, curl, FFmpeg, Poppler, librsvg, and the fonts Inter,

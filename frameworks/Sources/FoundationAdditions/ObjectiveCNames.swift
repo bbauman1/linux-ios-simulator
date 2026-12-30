@@ -29,6 +29,29 @@ extension URLError {
   public var networkUnavailableReason: NetworkUnavailableReason? { nil }
 }
 
+extension URLError.Code {
+  /// Every number makes a code on Apple's systems. Foundation for Linux knows only some, and gives nil for others.
+  public init(rawValue: Int) { self = URLError.Code(rawValue: rawValue) as URLError.Code? ?? .unknown }
+}
+
+extension Scanner {
+  /// Swift for Linux has this only for a String.
+  @available(*, deprecated, renamed: "scanUpToString(_:)")
+  @discardableResult
+  public func scanUpTo(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanUpToString(string) else { return false }
+    result?.pointee = NSString(string: text)
+    return true
+  }
+  @available(*, deprecated, renamed: "scanString(_:)")
+  @discardableResult
+  public func scanString(_ string: String, into result: UnsafeMutablePointer<NSString?>?) -> Bool {
+    guard let text = scanString(string) else { return false }
+    result?.pointee = NSString(string: text)
+    return true
+  }
+}
+
 extension CGFloat {
   // Foundation for Linux has only a static one, which hides the free function in an app's extension of CGFloat.
   public func abs(_ x: CGFloat) -> CGFloat { Swift.abs(x) }
@@ -50,3 +73,19 @@ extension Formatter {
     range?.pointee = NSRange(location: 0, length: text.utf16.count)
   }
 }
+
+/// Linux Foundation doesn't know what kind of file one is. UniformTypeIdentifiers tells it from the name, so that is read too.
+public func simulatorResourceValues(_ url: URL, _ keys: Set<URLResourceKey>) throws -> URLResourceValues {
+  var keys = keys
+  if keys.remove(URLResourceKey(rawValue: "NSURLContentTypeKey")) != nil { keys.formUnion([.nameKey, .isDirectoryKey]) }
+  return try url.resourceValues(forKeys: keys)
+}
+
+extension StringProtocol {
+  @_disfavoredOverload public func applyingTransform(_ transform: StringTransform, reverse: Bool) -> String? { String(self).applyingTransform(transform, reverse: reverse) }
+}
+extension DispatchWorkItemFlags: @retroactive @unchecked Sendable {}
+
+/// Stands for System's FilePath in `URL(filePath: "…")`, which can fail.
+public struct _FilePathText: ExpressibleByStringLiteral { let text: String; public init(stringLiteral text: String) { self.text = text } }
+extension URL { @_disfavoredOverload public init?(filePath path: _FilePathText, directoryHint: DirectoryHint = .inferFromPath) { self.init(filePath: path.text, directoryHint: directoryHint) } }

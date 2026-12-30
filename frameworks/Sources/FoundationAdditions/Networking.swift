@@ -29,6 +29,9 @@ extension URLSessionTask {
   @_disfavoredOverload public var prefersIncrementalDelivery: Bool { get { true } set {} }
 }
 /// Nobody calls these; they are here for code that passes the calls on.
+extension URLSessionDelegate {
+  public func urlSessionDidFinishEvents(forBackgroundURLSession session: URLSession) {}
+}
 extension URLSessionTaskDelegate {
 #if !SIM_OBJC_RUNTIME // there the protocol asks for it itself
   public func urlSession(_ session: URLSession, didCreateTask task: URLSessionTask) {}
@@ -173,6 +176,29 @@ extension URLRequest {
   @_disfavoredOverload public var allowsExpensiveNetworkAccess: Bool { get { true } set {} }
   @_disfavoredOverload public var assumesHTTP3Capable: Bool { get { false } set {} }
 }
+extension URLSessionConfiguration {
+  @_disfavoredOverload public var allowsConstrainedNetworkAccess: Bool { get { true } set {} }
+  @_disfavoredOverload public var allowsExpensiveNetworkAccess: Bool { get { true } set {} }
+  /// There is no system here that goes on with transfers after the app has ended, so they run as long as the app does.
+  public class func background(withIdentifier identifier: String) -> URLSessionConfiguration { .default }
+  /// These two only matter for transfers that go on without the app.
+  @_disfavoredOverload public var sessionSendsLaunchEvents: Bool { get { false } set {} }
+  @_disfavoredOverload public var isDiscretionary: Bool { get { false } set {} }
+}
+extension URLSession {
+  @_disfavoredOverload public var allTasks: [URLSessionTask] { get async { await withCheckedContinuation { done in getAllTasks { done.resume(returning: $0) } } } }
+}
+extension URLResourceKey {
+  @_disfavoredOverload public static let volumeAvailableCapacityForImportantUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForImportantUsageKey")
+  @_disfavoredOverload public static let volumeAvailableCapacityForOpportunisticUsageKey = Self(rawValue: "NSURLVolumeAvailableCapacityForOpportunisticUsageKey")
+}
+extension URLResourceValues {
+  /// The app's folders are all on one volume, and nothing on it is cleared to make room.
+  @_disfavoredOverload public var volumeAvailableCapacityForImportantUsage: Int64? {
+    (try? FileManager.default.attributesOfFileSystem(forPath: NSHomeDirectory())[.systemFreeSize] as? NSNumber)?.int64Value
+  }
+  @_disfavoredOverload public var volumeAvailableCapacityForOpportunisticUsage: Int64? { volumeAvailableCapacityForImportantUsage }
+}
 #endif
 
 extension URLCache {
@@ -181,6 +207,12 @@ extension URLCache {
   }
 }
 
+/// Secure Transport's versions, with the names that Swift gives them
+@frozen public enum SSLProtocol: Int32, Sendable {
+  case sslProtocolUnknown = 0, sslProtocol3 = 2, tlsProtocol1 = 4, tlsProtocol11 = 7, tlsProtocol12 = 8, dtlsProtocol1 = 9, tlsProtocol13 = 10, dtlsProtocol12 = 11
+  init(_ v: tls_protocol_version_t) { switch v { case .TLSv10: self = .tlsProtocol1; case .TLSv11: self = .tlsProtocol11; case .TLSv12: self = .tlsProtocol12; case .TLSv13: self = .tlsProtocol13; default: self = .sslProtocolUnknown } }
+  var version: tls_protocol_version_t { switch self { case .tlsProtocol13: .TLSv13; case .tlsProtocol12: .TLSv12; case .tlsProtocol11: .TLSv11; default: .TLSv10 } }
+}
 extension URLSessionConfiguration {
   private func version(_ key: String, _ usual: tls_protocol_version_t) -> tls_protocol_version_t { (connectionProxyDictionary?[key] as? UInt16).flatMap(tls_protocol_version_t.init) ?? usual }
   private func set(_ version: tls_protocol_version_t, _ key: String) { connectionProxyDictionary = (connectionProxyDictionary ?? [:]).merging([key: version.rawValue]) { $1 } }
@@ -189,6 +221,11 @@ extension URLSessionConfiguration {
   public var tlsMaximumSupportedProtocolVersion: tls_protocol_version_t { get { version("_tlsMaximum", .TLSv13) } set { set(newValue, "_tlsMaximum") } }
 }
 extension URLSessionConfiguration {
+  /// The older names, which use Secure Transport's versions
+  @available(*, deprecated, renamed: "tlsMinimumSupportedProtocolVersion")
+  public var tlsMinimumSupportedProtocol: SSLProtocol { get { SSLProtocol(tlsMinimumSupportedProtocolVersion) } set { tlsMinimumSupportedProtocolVersion = newValue.version } }
+  @available(*, deprecated, renamed: "tlsMaximumSupportedProtocolVersion")
+  public var tlsMaximumSupportedProtocol: SSLProtocol { get { SSLProtocol(tlsMaximumSupportedProtocolVersion) } set { tlsMaximumSupportedProtocolVersion = newValue.version } }
   /// Linux has the name but forbids its use.
   public enum _MultipathServiceType: Int, Sendable { case none, handover, interactive, aggregate }
   /// Kept only: there is one network.

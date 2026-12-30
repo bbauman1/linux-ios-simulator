@@ -108,6 +108,10 @@ private func scope(_ layers: [[(String, String)]], configuration: String = "Debu
         #expect(ToolSteps.hideDarwin("#if !canImport(Darwin)\nlet a = 1\n#endif") == "#if !false            \nlet a = 1\n#endif")
         let choice = "#if canImport(Darwin)\nlet l = os_unfair_lock()\n#endif\n#if canImport(Glibc)\nlet other = 1\n#endif"
         #expect(ToolSteps.showDarwin(choice)?.contains("#if false           \nlet other") == true)
+        #expect(ToolSteps.adaptForInterop("#if canImport(Darwin)\n#endif\n#if canImport(Glibc) || canImport(Musl)\n#endif") == "#if canImport(Darwin)\n#endif\n#if false            || false          \n#endif")
+        #expect(ToolSteps.adaptForInterop("#if canImport(Glibc)\n#endif") == nil)
+        #expect(ToolSteps.publishCombine("public import Dispatch\n  import Combine\nimport CombineX") == "public import Dispatch\n  public import Combine\nimport CombineX")
+        #expect(ToolSteps.publishCombine("import Dispatch\nimport Combine") == nil)
     }
 
     @Test func versionChecksFollowTheSimulator() throws {

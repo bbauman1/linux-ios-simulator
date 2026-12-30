@@ -4,7 +4,7 @@ import UIKit
 
 public enum PHLivePhotoViewPlaybackStyle: Int, Sendable { case undefined, full, hint }
 public struct PHLivePhotoBadgeOptions: OptionSet, Sendable { public let rawValue: UInt; public init(rawValue: UInt) { self.rawValue = rawValue }; public static let overContent = Self(rawValue: 1), liveOff = Self(rawValue: 2) }
-@MainActor public protocol PHLivePhotoViewDelegate: NSObjectProtocol {
+@preconcurrency @MainActor public protocol PHLivePhotoViewDelegate: NSObjectProtocol {
   func livePhotoView(_ livePhotoView: PHLivePhotoView, canBeginPlaybackWith playbackStyle: PHLivePhotoViewPlaybackStyle) -> Bool
   func livePhotoView(_ livePhotoView: PHLivePhotoView, willBeginPlaybackWith playbackStyle: PHLivePhotoViewPlaybackStyle)
   func livePhotoView(_ livePhotoView: PHLivePhotoView, didEndPlaybackWith playbackStyle: PHLivePhotoViewPlaybackStyle)
