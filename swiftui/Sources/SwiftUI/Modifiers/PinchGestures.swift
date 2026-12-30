@@ -12,6 +12,7 @@ private func unit(_ point: CGPoint, _ frame: CGRect) -> UnitPoint {
     UnitPoint(x: frame.width > 0 ? (point.x - frame.minX) / frame.width : 0.5, y: frame.height > 0 ? (point.y - frame.minY) / frame.height : 0.5)
 }
 public struct MagnifyGesture: Gesture {
+    public typealias Body = Never
     public struct Value: Equatable, Sendable {
         public var time: Date, magnification: CGFloat, velocity: CGFloat, startAnchor: UnitPoint, startLocation: CGPoint
     }
@@ -26,6 +27,7 @@ public struct MagnifyGesture: Gesture {
     }
 }
 public struct RotateGesture: Gesture {
+    public typealias Body = Never
     public struct Value: Equatable, Sendable {
         public var time: Date, rotation: Angle, velocity: Angle, startAnchor: UnitPoint, startLocation: CGPoint
     }
@@ -41,12 +43,14 @@ public struct RotateGesture: Gesture {
 }
 /// The older forms, whose values are only the size or the angle.
 public struct MagnificationGesture: Gesture {
+    public typealias Body = Never
     public typealias Value = CGFloat
     public var minimumScaleDelta: CGFloat
     nonisolated public init(minimumScaleDelta: CGFloat = 0.01) { self.minimumScaleDelta = minimumScaleDelta }
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<CGFloat>) { MagnifyGesture(minimumScaleDelta: minimumScaleDelta).map(\.magnification)._install(target, actions) }
 }
 public struct RotationGesture: Gesture {
+    public typealias Body = Never
     public typealias Value = Angle
     public var minimumAngleDelta: Angle
     nonisolated public init(minimumAngleDelta: Angle = .degrees(1)) { self.minimumAngleDelta = minimumAngleDelta }

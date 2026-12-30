@@ -230,7 +230,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 }
 // The layer may hold sublayers that aren't views. An index counts those too, as on iOS, and the last place is above them all.
 - (void)simInsert:(UIView *)v atLayer:(NSUInteger)i {
-  NSArray<CALayer *> *all = _layer.sublayers;
+  NSArray<CALayer *> *all = _layer.simSublayers;
   if (all.count == _subviews.count) { [self simInsert:v at:i]; return; }
   NSMutableSet *views = [NSMutableSet setWithCapacity:_subviews.count];
   for (UIView *s in _subviews) [views addObject:[NSValue valueWithNonretainedObject:s.layer]];
@@ -243,7 +243,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   }
   [self simInsert:v at:at];
   if (v->_superview != self || next == v.layer) return;
-  if (next && next.superlayer == _layer) [_layer insertSublayer:v.layer below:next]; else if (_layer.sublayers.lastObject != v.layer) [_layer addSublayer:v.layer];
+  if (next && next.superlayer == _layer) [_layer insertSublayer:v.layer below:next]; else if (_layer.simSublayers.lastObject != v.layer) [_layer addSublayer:v.layer];
 }
 - (void)addSubview:(UIView *)v { [self simInsert:v atLayer:NSUIntegerMax]; }
 - (void)insertSubview:(UIView *)v atIndex:(NSInteger)i { [self simInsert:v atLayer:(NSUInteger)MAX(0, i)]; }
@@ -262,7 +262,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
   [self simInsert:b at:lo];
   [self simInsert:a at:hi + 1];
 }
-- (void)bringSubviewToFront:(UIView *)v { if (v.superview == self && v.layer != _layer.sublayers.lastObject) [self simInsert:v atLayer:NSUIntegerMax]; }
+- (void)bringSubviewToFront:(UIView *)v { if (v.superview == self && v.layer != _layer.simSublayers.lastObject) [self simInsert:v atLayer:NSUIntegerMax]; }
 - (void)sendSubviewToBack:(UIView *)v { if (v.superview == self) [self simInsert:v atLayer:0]; }
 - (void)removeFromSuperview {
   UIView *parent = _superview;

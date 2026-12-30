@@ -8,6 +8,19 @@ struct Page: View {
     let name: String
     var body: some View { seen[name] = count.n; return Text("\(count.n)") }
 }
+/// Follows a trait, and a view can still set it.
+struct IsPhoneKey: EnvironmentKey { static var defaultValue: Bool { false } }
+extension IsPhoneKey: UITraitBridgedEnvironmentKey {
+    static func read(from traits: UITraitCollection) -> Bool { traits.userInterfaceIdiom == .phone }
+    static func write(to traits: inout UIMutableTraits, value: Bool) {}
+}
+extension EnvironmentValues { var isPhone: Bool { get { self[IsPhoneKey.self] } set { self[IsPhoneKey.self] = newValue } } }
+@MainActor var phones: [String: Bool] = [:]
+struct Phone: View {
+    @Environment(\.isPhone) var isPhone
+    let name: String
+    var body: some View { phones[name] = isPhone; return Text("phone") }
+}
 struct Early: UIViewControllerRepresentable {
     let controller: UIHostingController<Page>
     func makeUIViewController(context: Context) -> UINavigationController { UINavigationController(rootViewController: controller) }
@@ -40,7 +53,7 @@ struct Look: View { @Environment(\.look) var look; var body: some View { looks.a
     let count = Count(), early = UIHostingController(rootView: Page(name: "early"))
     func application(_ a: UIApplication, didFinishLaunchingWithOptions o: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
         window = UIWindow(frame: UIScreen.main.bounds)
-        window!.rootViewController = UIHostingController(rootView: VStack { Early(controller: early); Coordinated(); Look(); Look().environment(\.look, "own") }.environmentObject(count))
+        window!.rootViewController = UIHostingController(rootView: VStack { Early(controller: early); Coordinated(); Look(); Look().environment(\.look, "own"); Phone(name: "trait"); Phone(name: "set").environment(\.isPhone, false) }.environmentObject(count))
         window!.makeKeyAndVisible()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
             let first = seen
@@ -54,8 +67,8 @@ struct Look: View { @Environment(\.look) var look; var body: some View { looks.a
                 taps.addSubview(bar)
                 bar.button.sendActions(for: .touchUpInside)
                 let read = Set(looks) == ["light", "dark", "own"] && looks.last != "light"
-                let ok = named && read && taps.count == 1 && first == ["early": 1, "coordinator": 1] && seen == ["early": 2, "coordinator": 2]
-                print(ok ? "environment: all passed" : "environment: FAILED \(first) \(seen) \(taps.count) \(named) \(looks)")
+                let ok = named && read && taps.count == 1 && first == ["early": 1, "coordinator": 1] && seen == ["early": 2, "coordinator": 2] && phones == ["trait": true, "set": false]
+                print(ok ? "environment: all passed" : "environment: FAILED \(first) \(seen) \(taps.count) \(named) \(looks) \(phones)")
                 exit(ok ? 0 : 1)
             }
         }

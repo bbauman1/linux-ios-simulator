@@ -16,6 +16,7 @@ struct ItemTraits {
     var visibility: VisibilityScope?
     /// Set for text: its extra space between lines, which also separates stacked texts.
     var textLeading: CGFloat?
+    var top: TextEdge?, bottom: TextEdge?
     var tag: AnyHashable?
     var buttonRole: ButtonRole?
     var layoutValues: [ObjectIdentifier: Any] = [:]
