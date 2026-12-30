@@ -30,7 +30,7 @@ public class MusicPlayer: @unchecked Sendable {
       public let title: String, subtitle: String?, artwork: Artwork?
       public var isTransient: Bool { item == nil }
       /// What an entry stands for until its songs are known.
-      public let transientItem: (any PlayableMusicItem)?
+      public private(set) var transientItem: (any PlayableMusicItem)?
       let duration: TimeInterval?
       public var startTime: TimeInterval?, endTime: TimeInterval?
       public init(_ playableMusicItem: some PlayableMusicItem, startTime: TimeInterval? = nil, endTime: TimeInterval? = nil) {
@@ -46,7 +46,10 @@ public class MusicPlayer: @unchecked Sendable {
         case let station as Station: (item, title, subtitle, artwork, duration) = (nil, station.name, nil, station.artwork, nil)
         default: (item, title, subtitle, artwork, duration) = (nil, "", nil, nil, nil)
         }
+        transientItem = item == nil ? playableMusicItem : nil
       }
+      public static func == (a: Self, b: Self) -> Bool { a.id == b.id && a.item == b.item && a.startTime == b.startTime && a.endTime == b.endTime }
+      public func hash(into hasher: inout Hasher) { hasher.combine(id) }
       public var description: String { "MusicPlayer.Queue.Entry(id: \"\(id)\", title: \"\(title)\")" }
     }
     public enum EntryInsertionPosition: Hashable, Sendable { case afterCurrentEntry, tail }
