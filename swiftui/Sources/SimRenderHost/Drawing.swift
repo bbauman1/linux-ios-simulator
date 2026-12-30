@@ -98,7 +98,7 @@ import Foundation
         /// Whether the effects apply to the node as a whole. Moving things doesn't join them, but turning or scaling does.
         static func joins(_ node: RenderNode) -> Bool {
             if case .group = node.content {} else { return true }
-            return !node.transforms.isEmpty || node.clip != nil || node.mask != nil || node.opacity < 1 || node.shadow != nil || node.blurRadius > 0 || node.colors != nil || !node.shaders.isEmpty
+            return !node.transforms.isEmpty || node.clip != nil || node.mask != nil || node.opacity < 1 || node.shadow != nil || node.blurRadius > 0 || node.colors != nil || node.softEdge != nil || !node.shaders.isEmpty
                 || node.blendMode.map { $0 != .normal } == true || node.compositing != nil || node.glassBlend != nil
         }
     }
@@ -188,6 +188,10 @@ import Foundation
         }
         if node.blurRadius > 0 || node.colors != nil {
             if let colors = node.colors { colors.values.withUnsafeBufferPointer { sr_context_begin_filter_layer(context, Double(node.blurRadius), $0.baseAddress) } } else { sr_context_begin_filter_layer(context, Double(node.blurRadius), nil) }
+            layers += 1
+        }
+        if let edge = node.softEdge {
+            sr_context_begin_edge_layer(context, SrRect(edge.area), edge.towardsEnd, Double(edge.fade), edge.blurs, edge.strengths, edge.glows, Double(edge.glowRadius), Int32(edge.blurs.count))
             layers += 1
         }
         for effect in node.shaders.reversed() {
@@ -305,7 +309,7 @@ import Foundation
     private static func plainShape(_ nodes: [RenderNode]) -> (RenderNode, CGPoint)? {
         var nodes = nodes, at = CGPoint.zero
         while nodes.count == 1, let node = nodes.first {
-            guard node.opacity == 1, node.transforms.isEmpty, node.clip == nil, node.mask == nil, node.shadow == nil, node.blurRadius == 0, node.colors == nil,
+            guard node.opacity == 1, node.transforms.isEmpty, node.clip == nil, node.mask == nil, node.shadow == nil, node.blurRadius == 0, node.colors == nil, node.softEdge == nil,
                   node.shaders.isEmpty, node.glassBlend == nil, node.compositing == nil, node.blendMode == nil || node.blendMode == .normal else { return nil }
             at.x += node.frame.minX
             at.y += node.frame.minY

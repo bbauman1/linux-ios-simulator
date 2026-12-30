@@ -253,6 +253,12 @@ SR_API void sr_context_end_layer(SrContext *);
 // Like begin_layer, with a blur and an optional 4x5 row-major colour matrix
 // (offsets 0...1) applied to the group. End it with sr_context_end_layer.
 SR_API void sr_context_begin_filter_layer(SrContext *, double blur_radius, const double *color_matrix);
+// Like begin_layer, for content that gets blurrier and fainter from one side of the area to the other, as under iOS 27's soft bar
+// edges. Blur radii and strengths (0...1) are `count` values each, evenly spaced over the first `fade` points and even after that.
+// Glows say how much of a second blur, of `glow_radius`, is added; NULL is none. What lies up to twice that radius before the area
+// belongs into the layer too. Nothing shows outside the area, and a shadow in force is left out. End it with sr_context_end_layer.
+SR_API void sr_context_begin_edge_layer(SrContext *, SrRect area, bool towards_bottom, double fade, const double *blurs, const double *strengths, const double *glows,
+                                        double glow_radius, int32_t count);
 
 // SwiftUI's shader effects. The library is a default.metallib made by
 // objc-frameworks/metal/metalc. NULL if it or the function doesn't exist.

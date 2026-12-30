@@ -147,6 +147,25 @@ sk_sp<SkImageFilter> soft_blur(float sigma, bool turns, sk_sp<SkImageFilter> inp
 // As wide as the mask's alpha says, stretched over `bounds`; no mask: the same everywhere. `behind`: for a backdrop, with a mirror at its edges.
 sk_sp<SkImageFilter> variable_blur(float sigma, sk_sp<SkImage> mask, const SkRect &bounds, bool behind, sk_sp<SkImageFilter> input = nullptr);
 bool has_variable_blur(const SkImageFilter *);
+// Content that gets blurrier and fainter from one side of an area to the other. The values are evenly spaced over the first `fade`
+// points, with lines between them, and the last ones go on after that. A glow is a second, very wide blur added to it.
+struct SoftEdge {
+    SkRect area;
+    bool towards_bottom;
+    float fade, glow = 0;
+    std::vector<float> blurs, strengths, glows = {};
+    struct Look { float blur, strength, glow; };
+    Look at(float distance) const {
+        const int last = (int)blurs.size() - 1;
+        const float t = fade > 0 ? std::clamp(distance / fade, 0.f, 1.f) * last : last;
+        const int i = std::clamp((int)t, 0, std::max(0, last - 1)), next = std::min(i + 1, last);
+        auto value = [&](const std::vector<float> &v) { return v.empty() ? 0 : v[i] + (v[next] - v[i]) * (t - i); };
+        return {value(blurs), value(strengths), value(glows)};
+    }
+};
+sk_sp<SkImageFilter> soft_edge(SoftEdge);
+bool is_variable_blur(const SkImageFilter *);  // one of these, of what is drawn itself
+sk_sp<SkImage> variable_applied(const SkImageFilter *, const SkMatrix &, const SkImage *, SkIPoint at, SkIRect seen, SkIPoint *where);
 bool is_soft(const SkImageFilter *);  // one of these, with nothing before it
 SkIRect soft_beyond(const SkImageFilter *, const SkMatrix &, SkIRect clear);  // the part of a clear area that the shadow around it doesn't reach
 std::array<float, 9> soft_numbers(const SkImageFilter *);  // all there is to know about it
