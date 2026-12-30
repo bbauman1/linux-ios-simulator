@@ -20,6 +20,13 @@
    "sha": "71855455526ab8ff61d59b72862800d2185adf3f",
    "title": "Glass keyboard, search tab, edit menu, bottom toolbar and date pickers for iOS 27",
    "since": 1798604640.4646828
+  },
+  {
+   "pr": 247,
+   "branch": "uikit/core",
+   "sha": "a37f1efb3a972278292a34df586c48545e7ccb92",
+   "title": "Text, tiled and scroll layers, text lists and focus names",
+   "since": 1798604806.795343
   }
  ],
  "refused": {},
