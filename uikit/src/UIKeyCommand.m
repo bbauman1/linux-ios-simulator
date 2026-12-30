@@ -67,6 +67,13 @@ UIResponder *SIMKeyResponder(void) {
   UIApplication *app = UIApplication.sharedApplication;
   return app.simFirstResponder ?: Front(app.keyWindow.rootViewController) ?: app.keyWindow ?: app;
 }
+UICommand *SIMValidated(UICommand *c) {
+  c = [c copy];
+  id target = [SIMKeyResponder() targetForAction:c.action withSender:c];
+  if (!target) c.attributes |= UIMenuElementAttributesDisabled;
+  else if ([target isKindOfClass:[UIResponder class]]) [target validateCommand:c];
+  return c;
+}
 BOOL SIMSendCommand(UICommand *c, UIResponder *from) {
   id target = [from ?: SIMKeyResponder() targetForAction:c.action withSender:c];
   if (target) SIMPerform(target, c.action, c, nil);

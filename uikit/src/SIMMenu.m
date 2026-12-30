@@ -174,7 +174,7 @@ static UIColor *Shade(CGFloat light, CGFloat dark, BOOL whiteInDark) {
     for (UIMenuElement *each in es) {
       UIMenuElement *x = each;
       if ([x isKindOfClass:[UICommand class]]) {  // sends its action up the responder chain
-        UICommand *c = (UICommand *)x;
+        UICommand *c = SIMValidated((UICommand *)x);
         UIAction *a = [UIAction actionWithTitle:c.title image:c.image identifier:nil handler:^(UIAction *a) { SIMSendCommand(c, nil); }];
         a.subtitle = c.subtitle; a.attributes = c.attributes; a.state = c.state;
         x = a;

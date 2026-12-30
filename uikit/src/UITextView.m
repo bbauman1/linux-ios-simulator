@@ -254,8 +254,36 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
   [self placeAttachmentViews];
   [_marks update];
 }
+- (NSArray *)selectedRanges { return @[ [NSValue valueWithRange:_selection] ]; }
+- (void)setSelectedRanges:(NSArray<NSValue *> *)r { if (r.count) self.selectedRange = r[0].rangeValue; }
 - (NSRange)simWordRangeAt:(NSUInteger)i { return _storage.length ? [_layoutManager simWordAt:i] : NSMakeRange(0, 0); }
-- (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a { return [self.delegate respondsToSelector:@selector(textView:editMenuForTextInRange:suggestedActions:)] ? [self.delegate textView:self editMenuForTextInRange:r suggestedActions:a] : nil; }
+// The newer forms of these are for several ranges, of which there is only ever one here.
+- (BOOL)shouldChangeTextInRange:(UITextRange *)r replacementText:(NSString *)s {
+  id<UITextViewDelegate> d = self.delegate;
+  if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textView:shouldChangeTextInRanges:replacementText:)]) return [d textView:self shouldChangeTextInRanges:@[ [NSValue valueWithRange:r.simRange] ] replacementText:s];
+  return ![d respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementText:)] || [d textView:self shouldChangeTextInRange:r.simRange replacementText:s];
+}
+- (UIMenu *)editMenuForTextRange:(UITextRange *)r suggestedActions:(NSArray *)a { return nil; }
+- (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a {
+  id<UITextViewDelegate> d = self.delegate;
+  if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textView:editMenuForTextInRanges:suggestedActions:)]) return [d textView:self editMenuForTextInRanges:@[ [NSValue valueWithRange:r] ] suggestedActions:a];
+  if ([d respondsToSelector:@selector(textView:editMenuForTextInRange:suggestedActions:)]) return [d textView:self editMenuForTextInRange:r suggestedActions:a];
+  return [self editMenuForTextRange:SIMTextRange(r) suggestedActions:a];
+}
+- (void)willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textView:willPresentEditMenuWithAnimator:)]) [self.delegate textView:self willPresentEditMenuWithAnimator:a]; }
+- (void)willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textView:willDismissEditMenuWithAnimator:)]) [self.delegate textView:self willDismissEditMenuWithAnimator:a]; }
+- (NSAttributedString *)attributedTextInRange:(UITextRange *)r { return [_storage attributedSubstringFromRange:NSIntersectionRange(r.simRange, NSMakeRange(0, _storage.length))]; }
+- (void)replaceRange:(UITextRange *)r withAttributedText:(NSAttributedString *)t { [self simReplace:NSIntersectionRange(r.simRange, NSMakeRange(0, _storage.length)) with:t.string looks:t]; }
+- (void)insertAttributedText:(NSAttributedString *)t { [self simReplace:_selection with:t.string looks:t]; }
+- (UITextPosition *)positionWithinRange:(UITextRange *)r atCharacterOffset:(NSInteger)o { return o >= 0 && (NSUInteger)o <= r.simRange.length ? SIMPosition((NSInteger)r.simRange.location + o) : nil; }
+- (NSInteger)characterOffsetOfPosition:(UITextPosition *)p withinRange:(UITextRange *)r { return p->_at - (NSInteger)r.simRange.location; }
+- (id)interactionState { return @{ @"selection" : NSStringFromRange(_selection), @"editing" : @(self.isFirstResponder) }; }
+- (void)setInteractionState:(id)s {
+  if (![s isKindOfClass:[NSDictionary class]] || !s[@"selection"]) return;
+  if ([s[@"editing"] boolValue]) [self becomeFirstResponder];
+  NSRange r = NSRangeFromString(s[@"selection"]);
+  if (NSMaxRange(r) <= _storage.length) self.selectedTextRange = SIMTextRange(r);
+}
 - (void)simDrawText {
   CGContextTranslateCTM(UIGraphicsGetCurrentContext(), 0, 1);
   NSRange all = [_layoutManager glyphRangeForTextContainer:_container];
@@ -335,7 +363,7 @@ NSNotificationName const UITextViewTextDidEndEditingNotification = @"UITextViewT
 - (BOOL)simReplace:(NSRange)r with:(NSString *)s looks:(NSAttributedString *)looks {
   _marked = NSMakeRange(0, 0);
   id<UITextViewDelegate> d = self.delegate;
-  if ([d respondsToSelector:@selector(textView:shouldChangeTextInRange:replacementText:)] && ![d textView:self shouldChangeTextInRange:r replacementText:s]) return NO;
+  if (![self shouldChangeTextInRange:SIMTextRange(r) replacementText:s]) return NO;
   if (_editing && self.simRTL && s.length && r.length == _storage.length && !SIMKeyboardIsNumeric(_keyboardType)) {
     // Typed with the English keyboard, the new text runs from left to right.
     NSMutableParagraphStyle *p = [_typing[NSParagraphStyleAttributeName] mutableCopy] ?: [NSMutableParagraphStyle new];

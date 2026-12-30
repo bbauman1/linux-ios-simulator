@@ -37,6 +37,7 @@
   return nil;
 }
 - (NSArray<UIKeyCommand *> *)keyCommands { return nil; }
+- (void)validateCommand:(UICommand *)c {}
 - (void)buildMenuWithBuilder:(id<UIMenuBuilder>)b {}
 - (NSUndoManager *)undoManager { return self.nextResponder.undoManager; }
 - (UIEditingInteractionConfiguration)editingInteractionConfiguration { return UIEditingInteractionConfigurationDefault; }

@@ -36,6 +36,8 @@ extern BOOL SIMFrameWorkIsIdle(void);
 @end
 /// Sends a command up the responder chain, by default from the view controller in front.
 extern BOOL SIMSendCommand(UICommand *command, UIResponder *from);
+// A copy as the responder that would run it wants it shown, disabled when there is none.
+extern UICommand *SIMValidated(UICommand *command);
 /// Runs the key command for a key that no text input took. Keys are named as in simlink.h, or are one character.
 extern UIResponder *SIMKeyResponder(void);  // who gets keys first
 extern BOOL SIMPressKey(NSString *key, UIKeyModifierFlags flags);

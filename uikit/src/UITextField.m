@@ -442,8 +442,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   _marked = NSMakeRange(0, 0);
   if (_clearsOnInsertion && _editing && s.length) { _clearsOnInsertion = NO; r = NSMakeRange(0, _shown.length); }
   BOOL whole = _editing && r.length == _shown.length && s.length;
-  id<UITextFieldDelegate> d = self.delegate;
-  if ([d respondsToSelector:@selector(textField:shouldChangeCharactersInRange:replacementString:)] && ![d textField:self shouldChangeCharactersInRange:r replacementString:s]) return NO;
+  if (![self shouldChangeTextInRange:SIMTextRange(r) replacementText:s]) return NO;
   if (!_undo) _undo = [[SIMTextUndo alloc] initWithText:(id)self];
   [_undo willReplace:r with:s];
   [_shown replaceCharactersInRange:r withAttributedString:SIMStyled(s, _typing ?: _attributes, looks)];
@@ -593,7 +592,33 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   sr_release(l);
   return NSMakeRange((NSUInteger)w.location, (NSUInteger)w.length);
 }
-- (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a { return [self.delegate respondsToSelector:@selector(textField:editMenuForCharactersInRange:suggestedActions:)] ? [self.delegate textField:self editMenuForCharactersInRange:r suggestedActions:a] : nil; }
+// The newer forms of these are for several ranges, of which there is only ever one here.
+- (BOOL)shouldChangeTextInRange:(UITextRange *)r replacementText:(NSString *)s {
+  id<UITextFieldDelegate> d = self.delegate;
+  if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textField:shouldChangeCharactersInRanges:replacementString:)]) return [d textField:self shouldChangeCharactersInRanges:@[ [NSValue valueWithRange:r.simRange] ] replacementString:s];
+  return ![d respondsToSelector:@selector(textField:shouldChangeCharactersInRange:replacementString:)] || [d textField:self shouldChangeCharactersInRange:r.simRange replacementString:s];
+}
+- (UIMenu *)editMenuForTextRange:(UITextRange *)r suggestedActions:(NSArray *)a { return nil; }
+- (UIMenu *)simEditMenuFor:(NSRange)r suggested:(NSArray *)a {
+  id<UITextFieldDelegate> d = self.delegate;
+  if (SIMSystemVersion() >= 26 && [d respondsToSelector:@selector(textField:editMenuForCharactersInRanges:suggestedActions:)]) return [d textField:self editMenuForCharactersInRanges:@[ [NSValue valueWithRange:r] ] suggestedActions:a];
+  if ([d respondsToSelector:@selector(textField:editMenuForCharactersInRange:suggestedActions:)]) return [d textField:self editMenuForCharactersInRange:r suggestedActions:a];
+  return [self editMenuForTextRange:SIMTextRange(r) suggestedActions:a];
+}
+- (void)willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textField:willPresentEditMenuWithAnimator:)]) [self.delegate textField:self willPresentEditMenuWithAnimator:a]; }
+- (void)willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { if ([self.delegate respondsToSelector:@selector(textField:willDismissEditMenuWithAnimator:)]) [self.delegate textField:self willDismissEditMenuWithAnimator:a]; }
+- (NSAttributedString *)attributedTextInRange:(UITextRange *)r { return [_shown attributedSubstringFromRange:NSIntersectionRange(r.simRange, NSMakeRange(0, _shown.length))]; }
+- (void)replaceRange:(UITextRange *)r withAttributedText:(NSAttributedString *)t { [self simReplace:NSIntersectionRange(r.simRange, NSMakeRange(0, _shown.length)) with:t.string looks:t]; }
+- (void)insertAttributedText:(NSAttributedString *)t { [self simReplace:_selection with:t.string looks:t]; }
+- (UITextPosition *)positionWithinRange:(UITextRange *)r atCharacterOffset:(NSInteger)o { return o >= 0 && (NSUInteger)o <= r.simRange.length ? SIMPosition((NSInteger)r.simRange.location + o) : nil; }
+- (NSInteger)characterOffsetOfPosition:(UITextPosition *)p withinRange:(UITextRange *)r { return p->_at - (NSInteger)r.simRange.location; }
+- (id)interactionState { return @{ @"selection" : NSStringFromRange(_selection), @"editing" : @(self.isFirstResponder) }; }
+- (void)setInteractionState:(id)s {
+  if (![s isKindOfClass:[NSDictionary class]] || !s[@"selection"]) return;
+  if ([s[@"editing"] boolValue]) [self becomeFirstResponder];
+  NSRange r = NSRangeFromString(s[@"selection"]);
+  if (NSMaxRange(r) <= _shown.length) self.selectedTextRange = SIMTextRange(r);
+}
 
 - (NSString *)simAccessibilityRole { return @"textField"; }
 - (BOOL)isAccessibilityElement { return YES; }

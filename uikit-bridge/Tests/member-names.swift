@@ -1,5 +1,10 @@
 import UIKit
 // Members of common classes, as apps override and call them.
+struct ThemeTrait: UITraitDefinition { static let defaultValue = "plain" }
+final class RangesDelegate: NSObject, UITextFieldDelegate {
+    var asked: [NSRange] = []
+    func textField(_ textField: UITextField, shouldChangeCharactersInRanges ranges: [NSValue], replacementString string: String) -> Bool { asked += ranges.map { $0.rangeValue }; return true }
+}
 final class Turning: UICollectionViewFlowLayout {
   var log: [String] = []
   override func prepareForTransition(to newLayout: UICollectionViewLayout) { super.prepareForTransition(to: newLayout); log.append("to") }
@@ -141,6 +146,20 @@ final class Scenes: UIResponder, UIWindowSceneDelegate {
     let open: (UIScene) -> Void = { $0.open(URL(string: "https://example.com")!, options: nil, completionHandler: nil); _ = UIScene.OpenExternalURLOptions().universalLinksOnly }; _ = open
     let tokens = UISearchTextField(); tokens.insertToken(UISearchToken(icon: nil, text: "K"), at: 0); check(tokens.tokens(in: tokens.textualRange).count == 1, "tokens")
     check(UITableView().contextMenuInteraction == nil, "menus of lists")
+    let dark = UITraitCollection(UITraitUserInterfaceStyle.self, value: .dark), light = dark.replacing(UITraitUserInterfaceStyle.self, value: .light)
+    check(dark.userInterfaceStyle == .dark && light.userInterfaceStyle == .light && light.changedTraits(from: dark).contains { $0 == UITraitUserInterfaceStyle.self } && dark.changedTraits(from: dark).isEmpty, "changed traits")
+    let proxy: (any UITextDocumentProxy) -> Void = { $0.setMarkedText("a", selectedRange: NSRange(location: 1, length: 0)); $0.unmarkText(); _ = ($0.documentInputMode, $0.documentIdentifier) }; _ = proxy
+    let editor = UITextView(); editor.text = "abc"
+    let state = editor.interactionState; editor.interactionState = state; editor.selectedRanges = [NSRange(location: 0, length: 0)]; check(editor.selectedRanges.count == 1, "states of text")
+    check(editor.shouldChangeText(in: editor.selectedTextRange!, replacementText: "a") && editor.attributedText(in: editor.selectedTextRange!).length == 0, "text by range")
+    UIResponder().validate(UICommand(title: "C", action: #selector(UIResponderStandardEditActions.copy(_:))))
+    let themed = UITraitCollection { $0[ThemeTrait.self] = "bold" }, watched = UIView(); var heard: [String] = []
+    check(themed[ThemeTrait.self] == "bold" && UITraitCollection()[ThemeTrait.self] == "plain" && themed.changedTraits(from: UITraitCollection()).contains { $0 == ThemeTrait.self }, "a trait of the app's own")
+    watched.registerForTraitChanges([ThemeTrait.self]) { (v: UIView, old: UITraitCollection) in heard.append(old[ThemeTrait.self] + v.traitCollection[ThemeTrait.self]) }
+    watched.traitOverrides[ThemeTrait.self] = "loud"; check(watched.traitCollection[ThemeTrait.self] == "loud", "its value in a view: \(heard)")
+    let ranges = RangesDelegate(), typed = UITextField(); typed.delegate = ranges
+    typed.text = "abc"; _ = typed.shouldChangeText(in: typed.textRange(from: typed.beginningOfDocument, to: typed.endOfDocument)!, replacementText: "x")
+    check(ranges.asked.isEmpty || ranges.asked == [NSRange(location: 0, length: 3)], "ranges for delegates")
     print(failed == 0 ? "member names: passed" : "member names: \(failed) failed"); exit(failed == 0 ? 0 : 1)
   }
 }

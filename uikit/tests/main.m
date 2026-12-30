@@ -2180,6 +2180,76 @@ static void TestBarsAndCommands(void) {
   for (int i = 0; i < 5 && !answered; i++) { SIMHostAdvance(0.1); [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.02]]; }
   CHECK(!scene || answered == 2, "links from a scene: %d", answered);
 }
+@interface SIMRangesDelegate : NSObject <UITextFieldDelegate, UITextViewDelegate>
+@property(nonatomic) int many, one, shown, closed;
+@end
+@implementation SIMRangesDelegate
+- (BOOL)textField:(UITextField *)f shouldChangeCharactersInRange:(NSRange)r replacementString:(NSString *)s { _one++; return YES; }
+- (BOOL)textField:(UITextField *)f shouldChangeCharactersInRanges:(NSArray<NSValue *> *)r replacementString:(NSString *)s { _many += r.count; return ![s isEqual:@"no"]; }
+- (void)textView:(UITextView *)v willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { _shown++; }
+- (void)textView:(UITextView *)v willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)a { _closed++; }
+@end
+@interface SIMValidatingView : UIView
+@end
+@implementation SIMValidatingView
+- (BOOL)canBecomeFirstResponder { return YES; }
+- (void)validateCommand:(UICommand *)c { if (sel_isEqual(c.action, @selector(simDoIt:))) c.state = UIMenuElementStateOn; }
+- (void)simDoIt:(id)s {}
+@end
+extern UICommand *SIMValidated(UICommand *command);
+static void TestKeyboardProxy(UITextField *f) {
+  id<UITextDocumentProxy> p = [UIInputViewController new].textDocumentProxy;
+  [f becomeFirstResponder]; f.text = @"";
+  [p setMarkedText:@"ka" selectedRange:NSMakeRange(2, 0)];
+  CHECK([f.text isEqual:@"ka"] && f.markedTextRange, "marked through the proxy");
+  [p unmarkText];
+  CHECK([f.text isEqual:@"ka"] && !f.markedTextRange && p.documentIdentifier, "and unmarked");
+}
+static void TestTextMembers(void) {
+  UIWindow *before = UIApplication.sharedApplication.keyWindow;
+  UIWindow *w = [[UIWindow alloc] initWithFrame:CGRectMake(0, 0, 393, 852)];
+  w.rootViewController = [UIViewController new];
+  [w makeKeyAndVisible];
+  UIView *v = w.rootViewController.view;
+  SIMRangesDelegate *d = [SIMRangesDelegate new];
+  UITextField *f = [[UITextField alloc] initWithFrame:CGRectMake(20, 100, 300, 34)];
+  UITextView *t = [[UITextView alloc] initWithFrame:CGRectMake(20, 200, 300, 200)];
+  f.delegate = d; t.delegate = d;
+  [v addSubview:f]; [v addSubview:t];
+  [f becomeFirstResponder];
+  [f insertText:@"ab"]; [f insertText:@"no"];
+  if (SIMSystemVersion() >= 26) CHECK([f.text isEqual:@"ab"] && d.many == 2 && d.one == 0, "several ranges: %d %d", d.many, d.one);
+  else CHECK([f.text isEqual:@"abno"] && d.many == 0 && d.one == 2, "one range: %d %d", d.many, d.one);
+  t.text = @"Hello world";
+  [t becomeFirstResponder];
+  t.selectedRange = NSMakeRange(6, 5);
+  UITextRange *r = t.selectedTextRange;
+  id state = t.interactionState;
+  CHECK([[t attributedTextInRange:r].string isEqual:@"world"] && [t characterOffsetOfPosition:r.end withinRange:r] == 5 && ![t positionWithinRange:r atCharacterOffset:6], "text in a range");
+  [t select:nil]; [t copy:nil];
+  UIWindow *key = w;
+  SIMHostTouch(UITouchPhaseBegan, 1, [t convertPoint:CGPointMake(30, 18) toView:key]);
+  for (int i = 0; i < 8; i++) SIMHostAdvance(0.1);
+  SIMHostTouch(UITouchPhaseEnded, 1, [t convertPoint:CGPointMake(30, 18) toView:key]);
+  for (int i = 0; i < 4; i++) SIMHostAdvance(0.1);
+  CHECK(d.shown == 1 && d.closed == 0, "the edit menu opens: %d %d", d.shown, d.closed);
+  t.text = @"Hello world!";
+  for (int i = 0; i < 5; i++) SIMHostAdvance(0.1);
+  CHECK(d.closed == 1, "and closes: %d", d.closed);
+  [t resignFirstResponder];
+  t.interactionState = state;
+  CHECK(t.isFirstResponder && NSEqualRanges(t.selectedRange, NSMakeRange(6, 5)), "interaction state");
+  [t replaceRange:t.selectedTextRange withAttributedText:[[NSAttributedString alloc] initWithString:@"you" attributes:@{ NSForegroundColorAttributeName : UIColor.redColor }]];
+  CHECK([t.text isEqual:@"Hello you!"] && [[t.textStorage attribute:NSForegroundColorAttributeName atIndex:7 effectiveRange:NULL] isEqual:UIColor.redColor], "text with looks: %s", t.text.UTF8String);
+  TestKeyboardProxy(f);
+  SIMValidatingView *m = [SIMValidatingView new];
+  [v addSubview:m]; [m becomeFirstResponder];
+  UICommand *yes = SIMValidated([UICommand commandWithTitle:@"Y" image:nil action:@selector(simDoIt:) propertyList:nil]), *no = SIMValidated([UICommand commandWithTitle:@"N" image:nil action:@selector(simNobodyDoes:) propertyList:nil]);
+  CHECK(yes.state == UIMenuElementStateOn && !yes.attributes && no.attributes == UIMenuElementAttributesDisabled, "commands are validated");
+  [m resignFirstResponder];
+  w.hidden = YES;
+  [before makeKeyWindow];
+}
 static void TestMemberNames(void) {
   _StateCell *cell = [[_StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
   cell->log = [NSMutableArray new];
@@ -8573,7 +8643,7 @@ int main(int argc, char **argv) {
       TestTextSizes(dir);
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
-      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
+      TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLabelsKeepTheirText(); TestSizesForOwnLayouts(); TestMemberNames(); TestMissedMembers(); TestBarsAndCommands(); TestTextMembers(); TestHugeOrder(); TestSubtitles(dir); TestSmallLooks(); TestOldAnimations(); TestLayoutManager(); TestZoom(); TestMenuAboveKeyboard(); TestSmallNames();
       TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
     TestCommonNames();
     TestGeometryText();
@@ -8664,7 +8734,7 @@ int main(int argc, char **argv) {
     TestEffects();
     TestLayerContents(); TestOwnSymbols(); TestNestedAnimationGroups(); TestEmptySplitColumn(); TestStoryboardHeights();
     TestGlass(dir);
-    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands();
+    TestPinnedHeader(); TestNewSearch(dir); TestNewEditMenu(dir); TestNewToolbar(dir); TestSubtitles(dir); TestBarsAndCommands(); TestTextMembers();
     TestCalendar([dir stringByAppendingPathComponent:@"new"]);
     printf("%d checks, %d failed\n", gChecks, gFailures);
   }

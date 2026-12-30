@@ -194,3 +194,10 @@ extension UIKeyCommand {
         simSetAlternates(alternates)
     }
 }
+extension UITextView {
+    /// Always one range here; of several, the first is selected.
+    public var selectedRanges: [NSRange] {
+        get { _selectedRanges.map { $0.rangeValue } }
+        set { _selectedRanges = newValue.map { NSValue(range: $0) } }
+    }
+}

@@ -13,7 +13,7 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 };
 @class UIMenu, UIMenuElement;
 @class UITextItem, UITextItemMenuConfiguration, UIAction;
-@protocol UIContextMenuInteractionAnimating;
+@protocol UIContextMenuInteractionAnimating, UIEditMenuInteractionAnimating;
 @protocol UITextViewDelegate <NSObject, UIScrollViewDelegate>
 @optional
 - (BOOL)textViewShouldBeginEditing:(UITextView *)textView;
@@ -21,6 +21,11 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 - (void)textViewDidBeginEditing:(UITextView *)textView;
 - (void)textViewDidEndEditing:(UITextView *)textView;
 - (BOOL)textView:(UITextView *)textView shouldChangeTextInRange:(NSRange)range replacementText:(NSString *)text;
+/// On iOS 26 and later these two are asked in place of the ones for a single range. The values are ranges.
+- (BOOL)textView:(UITextView *)textView shouldChangeTextInRanges:(NSArray<NSValue *> *)ranges replacementText:(NSString *)text;
+- (nullable UIMenu *)textView:(UITextView *)textView editMenuForTextInRanges:(NSArray<NSValue *> *)ranges suggestedActions:(NSArray<UIMenuElement *> *)suggestedActions;
+- (void)textView:(UITextView *)textView willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)animator NS_SWIFT_NAME(textView(_:willPresentEditMenuWith:));
+- (void)textView:(UITextView *)textView willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)animator NS_SWIFT_NAME(textView(_:willDismissEditMenuWith:));
 - (void)textViewDidChange:(UITextView *)textView;
 - (void)textViewDidChangeSelection:(UITextView *)textView;
 - (nullable UIMenu *)textView:(UITextView *)textView editMenuForTextInRange:(NSRange)range suggestedActions:(NSArray<UIMenuElement *> *)suggestedActions;
@@ -38,6 +43,10 @@ typedef NS_OPTIONS(NSUInteger, UIDataDetectorTypes) {
 - (nullable instancetype)initWithCoder:(NSCoder *)coder NS_DESIGNATED_INITIALIZER;
 + (instancetype)textViewUsingTextLayoutManager:(BOOL)usingTextLayoutManager;
 @property(nullable, nonatomic, weak) id<UITextViewDelegate> delegate;
+/// The selection and whether the text is being edited, to be set again later. The text itself is not part of it.
+@property(nonatomic, copy) id interactionState;
+/// Always one range here; of several, the first is selected.
+@property(nonatomic, copy) NSArray<NSValue *> *selectedRanges NS_SWIFT_NAME(_selectedRanges);
 @property(null_resettable, nonatomic, copy) NSString *text;
 @property(null_resettable, nonatomic, copy) NSAttributedString *attributedText;
 @property(nullable, nonatomic, strong) UIFont *font;

@@ -8,6 +8,7 @@ typedef NS_ENUM(NSInteger, UITextBorderStyle) { UITextBorderStyleNone, UITextBor
 typedef NS_ENUM(NSInteger, UITextFieldViewMode) { UITextFieldViewModeNever, UITextFieldViewModeWhileEditing, UITextFieldViewModeUnlessEditing, UITextFieldViewModeAlways };
 typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEditingReasonCommitted };
 @class UIMenu, UIMenuElement;
+@protocol UIEditMenuInteractionAnimating;
 @protocol UITextFieldDelegate <NSObject>
 @optional
 - (BOOL)textFieldShouldBeginEditing:(UITextField *)textField;
@@ -16,6 +17,11 @@ typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEd
 - (void)textFieldDidEndEditing:(UITextField *)textField;
 - (void)textFieldDidEndEditing:(UITextField *)textField reason:(UITextFieldDidEndEditingReason)reason;
 - (BOOL)textField:(UITextField *)textField shouldChangeCharactersInRange:(NSRange)range replacementString:(NSString *)string;
+/// On iOS 26 and later these two are asked in place of the ones for a single range. The values are ranges.
+- (BOOL)textField:(UITextField *)textField shouldChangeCharactersInRanges:(NSArray<NSValue *> *)ranges replacementString:(NSString *)string;
+- (nullable UIMenu *)textField:(UITextField *)textField editMenuForCharactersInRanges:(NSArray<NSValue *> *)ranges suggestedActions:(NSArray<UIMenuElement *> *)suggestedActions;
+- (void)textField:(UITextField *)textField willPresentEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)animator NS_SWIFT_NAME(textField(_:willPresentEditMenuWith:));
+- (void)textField:(UITextField *)textField willDismissEditMenuWithAnimator:(id<UIEditMenuInteractionAnimating>)animator NS_SWIFT_NAME(textField(_:willDismissEditMenuWith:));
 - (void)textFieldDidChangeSelection:(UITextField *)textField;
 - (BOOL)textFieldShouldClear:(UITextField *)textField;
 - (BOOL)textFieldShouldReturn:(UITextField *)textField;
@@ -23,6 +29,8 @@ typedef NS_ENUM(NSInteger, UITextFieldDidEndEditingReason) { UITextFieldDidEndEd
 @end
 @interface UITextField : UIControl <UITextInput, UIContentSizeCategoryAdjusting>
 @property(nullable, nonatomic, copy) NSString *text;
+/// The selection and whether the text is being edited, to be set again later. The text itself is not part of it.
+@property(nonatomic, copy) id interactionState;
 @property(nullable, nonatomic, copy) NSAttributedString *attributedText;
 @property(nullable, nonatomic, strong) UIColor *textColor;
 @property(nullable, nonatomic, strong) UIFont *font;

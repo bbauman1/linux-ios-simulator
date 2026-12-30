@@ -103,7 +103,7 @@ VALUES = {"NSString": ("String", "_string"), "NSIndexPath": ("IndexPath", "_inde
           "NSURL": ("URL", "_url"), "NSUUID": ("UUID", "_uuid"), "NSData": ("Data", "_data"), "NSTimeZone": ("TimeZone", "_timeZone"), "NSLocale": ("Locale", "_locale"),
           "NSCalendar": ("Calendar", "_calendar"), "NSBundle": ("Bundle", "_bundle"), "NSAttributedString": ("NSAttributedString", "_attributed"),
           "NSError": ("Error", "_error"), "CGColor": ("CGColor", "_colorFrom"), "CGPath": ("CGPath", "_cgPath"), "CGImage": ("CGImage", "_cgImage"),
-          "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSDateComponents": ("DateComponents", "_components"), "NSDateInterval": ("DateInterval", "_interval"), "NSRunLoop": ("RunLoop", "_runLoop"), "NSNumber": ("NSNumber", "_number")}
+          "CGContext": ("CGContext", "_cgContext"), "NSCoder": ("NSCoder", "_coder"), "NSDateComponents": ("DateComponents", "_components"), "NSDateInterval": ("DateInterval", "_interval"), "NSRunLoop": ("RunLoop", "_runLoop"), "NSNumber": ("NSNumber", "_number"), "NSValue": ("NSValue", "_value")}
 FOUNDATION_NAMES = {"NSAttributedStringKey": "NSAttributedString.Key", "NSNotificationName": "NSNotification.Name", "NSTimeInterval": "TimeInterval", "NSRunLoopMode": "RunLoop.Mode"}
 CG_ENUMS = {"CGBlendMode", "CGLineCap", "CGLineJoin"}
 
@@ -855,7 +855,8 @@ class Generator:
         for line in "\n".join(self.out).split("\n"):
             # A declaration starts in the first column. An attribute alone on a line belongs to the one after it.
             starts = line[:1] not in ("", " ", "}", ")", "]", "#", "/")
-            if starts and not (blocks and re.fullmatch(r"@[\w@() ,\"]+", blocks[-1][-1])): blocks.append([line])
+            # So does a class inside an extension.
+            if starts and not (blocks and (re.fullmatch(r"@[\w@() ,\"]+", blocks[-1][-1]) or re.fullmatch(r"extension [\w.]+ \{", blocks[-1][-1]))): blocks.append([line])
             elif blocks: blocks[-1].append(line)
         imports = [b[0] for b in blocks if b[0].startswith("import ")]
         blocks = ["\n".join(b) for b in blocks if not b[0].startswith("import ")]

@@ -360,6 +360,7 @@ void *so_attributed_at(void *a, long i, SORange *out) {
 }
 void *so_box(void *c, void (*f)(void *)) { SOBox *b = [[SOBox new] autorelease]; b->context = c; b->free = f; return b; }
 void *so_geometry_value(int kind, const double *n) {
+  if (kind == 5) return [NSValue valueWithRange:NSMakeRange((NSUInteger)n[0], (NSUInteger)n[1])];
   if (kind == 4) return [NSValue valueWithCGRect:CGRectMake(n[0], n[1], n[2], n[3])];
   return kind == 3 ? [NSValue valueWithCGSize:CGSizeMake(n[0], n[1])] : [NSValue valueWithCGPoint:CGPointMake(n[0], n[1])];
 }
@@ -440,6 +441,7 @@ int so_application_main(int argc, char **argv, const char *principal, const char
 int so_value_geometry(void *value, double *out) {
   NSValue *v = (id)value;
   const char *t = v.objCType;
+  if (strstr(t, "Range")) { NSRange r = v.rangeValue; out[0] = r.location; out[1] = r.length; return 5; }
   if (strstr(t, "Rect")) { CGRect r; [v getValue:&r]; out[0] = r.origin.x; out[1] = r.origin.y; out[2] = r.size.width; out[3] = r.size.height; return 4; }
   if (strstr(t, "Size")) { CGSize z; [v getValue:&z]; out[0] = z.width; out[1] = z.height; return 3; }
   if (strstr(t, "Point")) { CGPoint q; [v getValue:&q]; out[0] = q.x; out[1] = q.y; return 2; }
