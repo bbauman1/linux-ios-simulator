@@ -8,6 +8,7 @@ final class ToolbarController: UINavigationController {
         super.viewDidLoad()
         setViewControllers([page], animated: false)
         page.loadViewIfNeeded()
+        page.view.backgroundColor = .systemBackground  // otherwise the black window shows behind the bar
         page.navigationItem.rightBarButtonItems = nil
         show(isSelecting: false, animated: false)
         setToolbarHidden(false, animated: false)
