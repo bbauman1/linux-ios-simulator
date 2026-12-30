@@ -501,7 +501,14 @@ func arraySums() -> Section {
 
 /// Collects results of small graphs. Each name also gets an entry with its shape.
 final class Graphs {
-    var out = Section()
+    var out = Section(), tried: [String] = []
+    let list = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("tried.txt")
+    /// With -resume, a section goes on after the entry that stopped the app.
+    init() {
+        guard UserDefaults.standard.bool(forKey: "resume") else { return }
+        tried = ((try? String(contentsOf: list, encoding: .utf8)) ?? "").split(separator: "\n").map(String.init)
+        out = (try? JSONSerialization.jsonObject(with: Data(contentsOf: file(current)))) as? Section ?? [:]
+    }
     func values(_ d: MPSGraphTensorData) -> [Double] {
         let a = d.mpsndarray(), n = d.shape.reduce(1) { $0 * $1.intValue }; guard n > 0 else { return [] }
         switch d.dataType {
@@ -515,14 +522,22 @@ final class Graphs {
     /// JSON has no infinity and no NaN
     private func clean(_ x: Float) -> Double { x.isFinite ? Double(x) : x.isNaN ? -12345 : x > 0 ? 1e30 : -1e30 }
     func add(_ name: String, _ make: (MPSGraph) -> [MPSGraphTensor?]) {
-        let g = MPSGraph(), t = make(g).compactMap { $0 }, r = g.run(feeds: [:], targetTensors: t, targetOperations: nil)
+        guard !tried.contains(name) else { return }
+        tried.append(name); try! tried.joined(separator: "\n").write(to: list, atomically: true, encoding: .utf8)
+        fed = [:]; let g = MPSGraph(), t = make(g).compactMap { $0 }, r = g.run(feeds: fed, targetTensors: t, targetOperations: nil)
         for (k, one) in t.enumerated() { let d = r[one]!, title = t.count == 1 ? name : "\(name), \(k)"; out[title] = values(d); out[title + ", shape"] = d.shape.map(\.doubleValue) }
         save(out)
     }
 }
+/// Apple's simulator can't make constants of some sizes, so some sections feed their numbers.
+nonisolated(unsafe) var feeding = false
+nonisolated(unsafe) var fed: [MPSGraphTensor: MPSGraphTensorData] = [:]
 extension MPSGraph {
-    func list(_ v: [Float], _ shape: [Int]) -> MPSGraphTensor { constant(v.withUnsafeBufferPointer { Data(buffer: $0) }, shape: shape.map { NSNumber(value: $0) }, dataType: .float32) }
-    func whole(_ v: [Int32], _ shape: [Int]) -> MPSGraphTensor { constant(v.withUnsafeBufferPointer { Data(buffer: $0) }, shape: shape.map { NSNumber(value: $0) }, dataType: .int32) }
+    func feed(_ d: Data, _ shape: [Int], _ type: MPSDataType) -> MPSGraphTensor {
+        let s = shape.map { NSNumber(value: $0) }, t = placeholder(shape: s, dataType: type, name: nil); fed[t] = MPSGraphTensorData(device: MPSGraphDevice(mtlDevice: device), data: d, shape: s, dataType: type); return t
+    }
+    func list(_ v: [Float], _ shape: [Int]) -> MPSGraphTensor { feeding ? feed(v.withUnsafeBufferPointer { Data(buffer: $0) }, shape, .float32) : constant(v.withUnsafeBufferPointer { Data(buffer: $0) }, shape: shape.map { NSNumber(value: $0) }, dataType: .float32) }
+    func whole(_ v: [Int32], _ shape: [Int]) -> MPSGraphTensor { feeding ? feed(v.withUnsafeBufferPointer { Data(buffer: $0) }, shape, .int32) : constant(v.withUnsafeBufferPointer { Data(buffer: $0) }, shape: shape.map { NSNumber(value: $0) }, dataType: .int32) }
     /// 1, 2, 3 and so on
     func counting(_ shape: [Int]) -> MPSGraphTensor { list((0..<shape.reduce(1, *)).map { Float($0 + 1) }, shape) }
     /// Numbers without an order, between -1 and 1
@@ -535,19 +550,6 @@ func graphMath() -> Section {
     for (n, t) in [("none", MPSGraphLossReductionType.none), ("sum", .sum), ("mean", .mean)] {
         c.add("cross entropy, \(n)") { [$0.softMaxCrossEntropy($0.wild([2, 3, 4]), labels: $0.list((0..<24).map { $0 % 4 == 1 ? 1 : 0 }, [2, 3, 4]), axis: 2, reuctionType: t, name: nil)] }
     }
-    let v: [Float] = [-3.5, -2.5, -1.5, -0.5, -0.0, 0.5, 1.5, 2.5, 3.5]
-    c.add("round") { let x = $0.list(v, [9]); return [$0.round(with: x, name: nil), $0.rint(with: x, name: nil), $0.sign(with: x, name: nil), $0.signbit(with: x, name: nil), $0.truncate(x, name: nil)] }
-    c.add("modulo") { let x = $0.list(v, [9]), y = $0.list([2, -2, 2, -2, 2, -2, 2, -2, 2], [9]); return [$0.modulo(x, y, name: nil), $0.floorModulo(x, y, name: nil)] }
-    c.add("whole division") { let x = $0.whole([-7, -7, 7, 7, 5], [5]), y = $0.whole([2, -2, 2, -2, 5], [5]); return [$0.division(x, y, name: nil), $0.modulo(x, y, name: nil), $0.floorModulo(x, y, name: nil)] }
-    c.add("maximum with NaN") { let x = $0.list([.nan, 1, 2], [3]), y = $0.list([3, .nan, 1], [3]); return [$0.maximum(x, y, name: nil), $0.maximumWithNaNPropagation(x, y, name: nil), $0.minimum(x, y, name: nil)] }
-    c.add("variance") { [$0.variance(of: $0.counting([2, 3]), axes: [1], name: nil), $0.mean(of: $0.counting([2, 3]), axes: [0, 1], name: nil)] }
-    c.add("softmax") { [$0.softMax(with: $0.wild([2, 4]), axis: 1, name: nil)] }
-    c.add("top two") { $0.topK($0.wild([2, 6]), k: 2, name: nil) }
-    c.add("order") { let x = $0.list([3, 1, 3, 2, 1], [5]); return [$0.argSort(x, axis: 0, name: nil), $0.argSort(x, axis: 0, descending: true, name: nil), $0.reductionArgMaximum(with: x, axis: 0, name: nil), $0.reductionArgMinimum(with: x, axis: 0, name: nil)] }
-    c.add("cumulative") { let x = $0.counting([2, 3]); return [$0.cumulativeSum(x, axis: 1, exclusive: true, reverse: false, name: nil), $0.cumulativeSum(x, axis: 1, exclusive: false, reverse: true, name: nil), $0.cumulativeMaximum($0.wild([2, 3]), axis: 1, name: nil)] }
-    c.add("where not zero") { [$0.nonZeroIndices($0.list([0, 1, 2, 0, 3, 0], [2, 3]), name: nil)] }
-    c.add("bands") { [$0.bandPart($0.counting([4, 4]), numLower: 1, numUpper: 0, name: nil), $0.bandPart($0.counting([4, 4]), numLower: -1, numUpper: 1, name: nil)] }
-    c.add("coordinates") { [$0.coordinate(alongAxis: 1, withShape: [2, 3], name: nil)] }
     return c.out
 }
 func graphWindows() -> Section {
@@ -578,6 +580,27 @@ func graphWindows() -> Section {
             d.includeZeroPadToAverage = zeros; d.ceilMode = ceil; return [g.avgPooling2D(withSourceTensor: g.counting([1, 1, 6, 6]), descriptor: d, name: nil)]
         }
     } }
+    return c.out
+}
+func graphMathFed() -> Section {
+    feeding = true; let c = Graphs()
+    let v: [Float] = [-3.5, -2.5, -1.5, -0.5, -0.0, 0.5, 1.5, 2.5, 3.5]
+    c.add("round") { let x = $0.list(v, [9]); return [$0.round(with: x, name: nil), $0.rint(with: x, name: nil), $0.sign(with: x, name: nil), $0.signbit(with: x, name: nil), $0.truncate(x, name: nil)] }
+    c.add("modulo") { let x = $0.list(v, [9]), y = $0.list([2, -2, 2, -2, 2, -2, 2, -2, 2], [9]); return [$0.modulo(x, y, name: nil), $0.floorModulo(x, y, name: nil)] }
+    c.add("whole division") { let x = $0.whole([-7, -7, 7, 7, 5], [5]), y = $0.whole([2, -2, 2, -2, 5], [5]); return [$0.division(x, y, name: nil), $0.modulo(x, y, name: nil), $0.floorModulo(x, y, name: nil)] }
+    c.add("maximum with NaN") { let x = $0.list([.nan, 1, 2], [3]), y = $0.list([3, .nan, 1], [3]); return [$0.maximum(x, y, name: nil), $0.maximumWithNaNPropagation(x, y, name: nil), $0.minimum(x, y, name: nil)] }
+    c.add("variance") { [$0.variance(of: $0.counting([2, 3]), axes: [1], name: nil), $0.mean(of: $0.counting([2, 3]), axes: [0, 1], name: nil)] }
+    c.add("softmax") { [$0.softMax(with: $0.wild([2, 4]), axis: 1, name: nil)] }
+    c.add("top two") { $0.topK($0.wild([2, 6]), k: 2, name: nil) }
+    c.add("order") { let x = $0.list([3, 1, 3, 2, 1], [5]); return [$0.argSort(x, axis: 0, name: nil), $0.argSort(x, axis: 0, descending: true, name: nil), $0.reductionArgMaximum(with: x, axis: 0, name: nil), $0.reductionArgMinimum(with: x, axis: 0, name: nil)] }
+    c.add("cumulative") { let x = $0.counting([2, 3]); return [$0.cumulativeSum(x, axis: 1, exclusive: true, reverse: false, name: nil), $0.cumulativeSum(x, axis: 1, exclusive: false, reverse: true, name: nil), $0.cumulativeMaximum($0.wild([2, 3]), axis: 1, name: nil)] }
+    c.add("where not zero") { [$0.nonZeroIndices($0.list([0, 1, 2, 0, 3, 0], [2, 3]), name: nil)] }
+    c.add("bands") { [$0.bandPart($0.counting([4, 4]), numLower: 1, numUpper: 0, name: nil), $0.bandPart($0.counting([4, 4]), numLower: -1, numUpper: 1, name: nil)] }
+    c.add("coordinates") { [$0.coordinate(alongAxis: 1, withShape: [2, 3], name: nil)] }
+    return c.out
+}
+func graphWindowsFed() -> Section {
+    feeding = true; let c = Graphs()
     for (n, s) in [("same", MPSGraphPaddingStyle.TF_SAME), ("same, more first", .ONNX_SAME_LOWER), ("valid", .TF_VALID)] {
         c.add("convolution, \(n)") { g in
             let d = MPSGraphConvolution2DOpDescriptor(strideInX: 2, strideInY: 2, dilationRateInX: 1, dilationRateInY: 1, groups: 1, paddingStyle: s, dataLayout: .NHWC, weightsLayout: .HWIO)!
@@ -630,16 +653,21 @@ func graphActivations() -> Section {
     }
     return c.out
 }
+/// The generator's state is fed: seven whole numbers.
 func graphRandom() -> Section {
-    let c = Graphs()
+    feeding = true; let c = Graphs()
+    for (n, v) in [("zeros", [0, 0, 0, 0, 0, 0, 0]), ("1 to 7", [1, 2, 3, 4, 5, 6, 7]), ("first is 1", [1, 0, 0, 0, 0, 0, 0]), ("fifth is 1", [0, 0, 0, 0, 1, 0, 0]), ("last is 1", [0, 0, 0, 0, 0, 0, 1])] as [(String, [Int32])] {
+        c.add("even, \(n)") { $0.randomUniformTensor(withShape: [11], stateTensor: $0.whole(v, [7]), name: nil) }
+    }
+    let v: [Int32] = [1, 2, 3, 4, 5, 6, 7]
+    c.add("whole numbers") { let d = MPSGraphRandomOpDescriptor(distribution: .uniform, dataType: .int32)!; d.minInteger = 0; d.maxInteger = 1000; return $0.randomTensor(withShape: [11], descriptor: d, stateTensor: $0.whole(v, [7]), name: nil) }
+    for (n, m) in [("inverse", MPSGraphRandomNormalSamplingMethod.invCDF), ("Box-Muller", .boxMuller)] {
+        c.add("normal, \(n)") { let d = MPSGraphRandomOpDescriptor(distribution: .normal, dataType: .float32)!; d.mean = 0; d.standardDeviation = 1; d.samplingMethod = m; return $0.randomTensor(withShape: [11], descriptor: d, stateTensor: $0.whole(v, [7]), name: nil) }
+        c.add("cut off normal, \(n)") { let d = MPSGraphRandomOpDescriptor(distribution: .truncatedNormal, dataType: .float32)!; d.mean = 0; d.standardDeviation = 1; d.min = -1; d.max = 1; d.samplingMethod = m; return $0.randomTensor(withShape: [11], descriptor: d, stateTensor: $0.whole(v, [7]), name: nil) }
+    }
     for seed in [0, 1, 7, 123456789] { c.add("state, seed \(seed)") { [$0.randomPhiloxStateTensor(withSeed: seed, name: nil)] } }
     c.add("state from parts") { [$0.randomPhiloxStateTensor(withCounterLow: 1, counterHigh: 2, key: 3, name: nil)] }
     for seed in [1, 7] { c.add("even, seed \(seed)") { [$0.randomUniformTensor(withShape: [11], seed: seed, name: nil)] } }
-    c.add("even from a state") { $0.randomUniformTensor(withShape: [11], stateTensor: $0.randomPhiloxStateTensor(withCounterLow: 1, counterHigh: 2, key: 3, name: nil), name: nil) }
-    c.add("whole numbers") { let d = MPSGraphRandomOpDescriptor(distribution: .uniform, dataType: .int32)!; d.minInteger = 0; d.maxInteger = 1000; return [$0.randomTensor(withShape: [11], descriptor: d, seed: 7, name: nil)] }
-    for (n, m) in [("inverse", MPSGraphRandomNormalSamplingMethod.invCDF), ("Box-Muller", .boxMuller)] {
-        c.add("normal, \(n)") { let d = MPSGraphRandomOpDescriptor(distribution: .normal, dataType: .float32)!; d.mean = 0; d.standardDeviation = 1; d.samplingMethod = m; return [$0.randomTensor(withShape: [11], descriptor: d, seed: 7, name: nil)] }
-    }
     c.add("dropout") { g in let x = g.dropout(g.list(.init(repeating: 1, count: 1000), [1000]), rate: 0.25, name: nil); return [g.reductionMaximum(with: x, axis: 0, name: nil)] }
     return c.out
 }
@@ -671,13 +699,13 @@ let sections: [(String, () -> Section)] = [("about", about), ("memory", memory),
     ("transposed-full", { transposed(.sizeFull) }), ("transposed-valid", { transposed([]) }), ("padding", padding), ("upsampling", upsampling), ("models", models), ("shapes", shapes), ("folding", folding), ("folding-part", foldingPart), ("pad-zero", { padding(.zero) }), ("pad-clamp", { padding(.clamp) }), ("pad-constant", { padding(.constant) }),
     ("pad-mirror", { padding(.mirror) }), ("pad-mirror-edge", { padding(.mirrorWithEdge) }), ("reshaping", reshaping), ("resizing", resizing), ("regions", regions), ("comparing", comparing), ("gram", gram), ("groups", groups), ("grid", grid), ("weighted", weighted),
     ("defaults", defaults), ("arrays", arrays), ("array-shapes", arrayShapes), ("array-memory", arrayMemory), ("array-buffer", arrayBuffer), ("array-math", arrayMath), ("array-sums", arraySums),
-    ("graph-math", graphMath), ("graph-windows", graphWindows), ("graph-grid", graphGrid), ("graph-recurrent", graphRecurrent), ("graph-activations", graphActivations), ("graph-random", graphRandom), ("graph-fourier", graphFourier), ("graph-sparse", graphSparse), ("graph-boxes", graphBoxes)]
+    ("graph-math", graphMath), ("graph-math-fed", graphMathFed), ("graph-windows", graphWindows), ("graph-windows-fed", graphWindowsFed), ("graph-grid", graphGrid), ("graph-recurrent", graphRecurrent), ("graph-activations", graphActivations), ("graph-random", graphRandom), ("graph-fourier", graphFourier), ("graph-sparse", graphSparse), ("graph-boxes", graphBoxes)]
 nonisolated(unsafe) var current = ""
 /// What is there so far, in case Metal stops the app
 func save(_ all: Section) {
-    let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    try! JSONSerialization.data(withJSONObject: all, options: [.sortedKeys, .prettyPrinted]).write(to: folder.appendingPathComponent("metal-probe-\(current).json"))
+    try! JSONSerialization.data(withJSONObject: all, options: [.sortedKeys, .prettyPrinted]).write(to: file(current))
 }
+func file(_ section: String) -> URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent("metal-probe-\(section).json") }
 
 @main final class AppDelegate: UIResponder, UIApplicationDelegate {
     var window: UIWindow?
