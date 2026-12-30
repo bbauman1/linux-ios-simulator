@@ -299,7 +299,7 @@ final class _Classes: @unchecked Sendable {
         guard let parent = _getSuperclass(t) else { return so_class("NSObject")! }
         let above = objc(for: parent)
         loadMembers()
-        let c = so_peer_class(String(reflecting: t), above)
+        let c = so_peer_class(_typeName(t), above)
         bySwift[ObjectIdentifier(t)] = c
         types[c] = t
         add(to: c, t)
@@ -359,7 +359,7 @@ final class _Classes: @unchecked Sendable {
         var parent = so_class("NSObject")!
         if let s = _getSuperclass(t), s != NSObject.self { parent = boxClass(s) }
         loadMembers()
-        let c = so_peer_class(String(reflecting: t), parent)
+        let c = so_peer_class(_typeName(t), parent)
         boxes[ObjectIdentifier(t)] = c
         types[c] = t
         add(to: c, t)
