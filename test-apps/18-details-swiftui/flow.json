@@ -19,6 +19,7 @@
     {"args": ["-page", "styles"], "steps": [{"wait": 0.5}, {"shot": "styles"}]},
     {"args": ["-page", "tables"], "steps": [{"wait": 0.5}, {"shot": "tables"}]},
     {"args": ["-page", "behind"], "steps": [{"wait": 0.5}, {"shot": "behind"}, {"tap": "name"}, {"wait": 1.5}, {"shot": "behind-keyboard"}]},
-    {"args": ["-page", "behind-filled"], "steps": [{"wait": 0.5}, {"shot": "behind-filled"}, {"tap": "name"}, {"wait": 1.5}, {"shot": "behind-filled-keyboard"}]}
+    {"args": ["-page", "behind-filled"], "steps": [{"wait": 0.5}, {"shot": "behind-filled"}, {"tap": "name"}, {"wait": 1.5}, {"shot": "behind-filled-keyboard"}]},
+    {"args": ["-page", "order"], "steps": [{"wait": 1}, {"tap": "change"}, {"wait": 1}, {"tap": "show"}, {"wait": 0.5}, {"shot": "order"}]}
   ]
 }
