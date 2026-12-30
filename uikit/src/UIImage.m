@@ -242,9 +242,6 @@ static const int32_t kExif[] = {1, 3, 8, 6, 2, 4, 5, 7};  // for each UIImageOri
   if (symbol) return symbol;
   UIImage *icon = AppIconPicture(assets, n, t);
   if (icon) return icon;
-  // A symbol that the app brings itself.
-  NSString *symbol = [assets[@"symbols"][n][@"renditions"] firstObject][@"outline"];
-  if (symbol) return [self systemImageNamed:[assets[@"root"] stringByAppendingPathComponent:symbol] withConfiguration:nil];
   NSString *ext = n.pathExtension.length ? n.pathExtension : @"png", *base = n.pathExtension.length ? n.stringByDeletingPathExtension : n;
   static NSCache *files;
   if (!files) files = [NSCache new];
