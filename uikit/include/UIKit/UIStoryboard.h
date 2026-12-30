@@ -16,8 +16,8 @@ typedef __kindof UIViewController *_Nullable (^UIStoryboardViewControllerCreator
 - (instancetype)initWithIdentifier:(nullable NSString *)identifier source:(UIViewController *)source destination:(UIViewController *)destination NS_DESIGNATED_INITIALIZER;
 - (instancetype)init NS_UNAVAILABLE;
 @property(nullable, nonatomic, copy, readonly) NSString *identifier;
-@property(nonatomic, readonly) __kindof UIViewController *sourceViewController;
-@property(nonatomic, readonly) __kindof UIViewController *destinationViewController;
+@property(nonatomic, readonly) __kindof UIViewController *sourceViewController NS_SWIFT_NAME(source);
+@property(nonatomic, readonly) __kindof UIViewController *destinationViewController NS_SWIFT_NAME(destination);
 - (void)perform;
 @end
 

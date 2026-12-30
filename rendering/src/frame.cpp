@@ -275,7 +275,7 @@ private:
 
     // ---- playing
     // Strips have fixed places, so that the number of cores can't change a pixel.
-    static constexpr int kStrip = 192;
+    static constexpr int kStrip = 96;
     struct Part { sk_sp<SkDrawable> calls; SkIRect area; };
     void finish() {
         removeAll();
