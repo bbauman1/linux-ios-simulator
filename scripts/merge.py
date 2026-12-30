@@ -21,6 +21,7 @@ ME = uuid.uuid4().hex[:8]
 
 class Refused(Exception): pass
 class Lost(Exception): """Another machine took over the test."""
+class Full(Exception): """This machine's disk is full, which says nothing about the pull requests. They go on waiting."""
 
 
 def call(command, **more):
@@ -134,7 +135,14 @@ def stop_running():
         with contextlib.suppress(ProcessLookupError): os.killpg(running.pid, signal.SIGKILL)
     running = None
 
+def check_room(gigabytes, output=""):
+    free = shutil.disk_usage(TREE).free / 1e9
+    if free < gigabytes or "No space left on device" in output:
+        raise Full(f"this machine's disk is full ({free:.1f} GB free, a test needs up to 9). The pull request stays in the queue. Free some space and run this again")
+
 def test(changed_parts):
+    # A first build here makes about 6 GB, later ones replace it.
+    check_room(3 if (TREE / ".sim/stamps").exists() else 9)
     git("clean", "-fdq", cwd=TREE)
     error = run("./tapsim", "setup")
     if not error and changed_parts & {"swiftui", "rendering", "symbols"}:
@@ -205,7 +213,9 @@ def lead(batch):
                 say(f"Testing {numbers(joined)} together with main at {base[:7]} ({', '.join(sorted(mine))}). Output: .sim/merge.log")
                 error = test(mine)
             if lost.is_set(): raise Lost
-            if error: break
+            if error:
+                check_room(1, error)
+                break
             # Only something that goes around the queue can have changed main meanwhile. That matters if it touches the same part.
             fetch("main")
             both = mine & parts(changed(base, "origin/main"))
@@ -314,5 +324,5 @@ def terminated(*_): raise KeyboardInterrupt
 if __name__ == "__main__":
     for name in (signal.SIGTERM, signal.SIGHUP): signal.signal(name, terminated)
     try: main()
-    except Refused as problem: sys.exit(f"Not merged: {problem}")
+    except (Refused, Full) as problem: sys.exit(f"Not merged: {problem}")
     except KeyboardInterrupt: sys.exit("Stopped. If the pull request is open, it stays in the queue. Run this again to go on waiting")
