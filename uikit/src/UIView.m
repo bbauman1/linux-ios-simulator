@@ -309,6 +309,7 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
     [self simSolveIfNeeded];
     [self layoutSubviews];
     [vc viewDidLayoutSubviews];
+    if (self->_backgroundColor.simPattern) [self simTile];
   }];
 }
 - (BOOL)simDraws { return [self methodForSelector:@selector(drawRect:)] != [UIView instanceMethodForSelector:@selector(drawRect:)]; }
@@ -332,7 +333,34 @@ static void Autoresize(CGFloat *pos, CGFloat *len, CGFloat old, CGFloat now, BOO
 + (NSTimeInterval)inheritedAnimationDuration { return SIMAnimationState.current.duration; }
 - (BOOL)clipsToBounds { return _layer.masksToBounds; }
 - (void)setClipsToBounds:(BOOL)c { _layer.masksToBounds = c; }
-- (void)setBackgroundColor:(UIColor *)c { _backgroundColor = c; _layer.backgroundColor = [c resolvedColorWithTraitCollection:self.traitCollection].CGColor; }
+// The tiles are drawn into a layer below everything else in the view.
+- (void)simTile {
+  CALayer *l = objc_getAssociatedObject(self, @selector(simTile));
+  UIImage *i = _backgroundColor.simPattern;
+  if (!i && !l) return;
+  if (!i) { [l removeFromSuperlayer]; objc_setAssociatedObject(self, @selector(simTile), nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC); return; }
+  CGSize s = self.bounds.size;
+  if (l && l.contents && CGSizeEqualToSize(l.bounds.size, s) && [l valueForKey:@"simPattern"] == i) return;
+  if (!l) { l = [CALayer new]; objc_setAssociatedObject(self, @selector(simTile), l, OBJC_ASSOCIATION_RETAIN_NONATOMIC); }
+  if (l.superlayer != _layer) [_layer insertSublayer:l atIndex:0];
+  [l setValue:i forKey:@"simPattern"];
+  [CATransaction begin];
+  [CATransaction setDisableActions:YES];
+  l.frame = (CGRect){CGPointZero, s};
+  if (s.width >= 1 && s.height >= 1 && i.size.width > 0 && i.size.height > 0) {
+    UIGraphicsBeginImageContextWithOptions(s, NO, 0);
+    for (CGFloat y = 0; y < s.height; y += i.size.height) for (CGFloat x = 0; x < s.width; x += i.size.width) [i drawAtPoint:CGPointMake(x, y)];
+    l.contents = (__bridge id)UIGraphicsGetImageFromCurrentImageContext().CGImage;
+    UIGraphicsEndImageContext();
+  }
+  [CATransaction commit];
+}
+- (void)setBackgroundColor:(UIColor *)c {
+  BOOL tiles = c.simPattern || _backgroundColor.simPattern;
+  _backgroundColor = c;
+  if (tiles) { [self simTile]; [self setNeedsLayout]; }
+  if (c.simPattern) { _layer.backgroundColor = NULL; return; }
+  _layer.backgroundColor = [c resolvedColorWithTraitCollection:self.traitCollection].CGColor; }
 - (CGFloat)alpha { return _layer.opacity; }
 - (void)setAlpha:(CGFloat)a { _layer.opacity = MAX(0, MIN(1, a)); }
 - (BOOL)isHidden { return _layer.hidden; }

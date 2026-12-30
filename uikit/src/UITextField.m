@@ -9,6 +9,83 @@ NSNotificationName const UITextFieldTextDidChangeNotification = @"UITextFieldTex
 - (NSUInteger)hash { return (NSUInteger)_at; }
 @end
 UITextPosition *SIMPosition(NSInteger i) { UITextPosition *p = [UITextPosition new]; p->_at = i; return p; }
+@implementation UITextSelectionRect
+- (CGRect)rect { return CGRectZero; }
+- (NSWritingDirection)writingDirection { return NSWritingDirectionLeftToRight; }
+- (BOOL)containsStart { return NO; }
+- (BOOL)containsEnd { return NO; }
+- (BOOL)isVertical { return NO; }
+@end
+@implementation SIMSelectionRect
+@synthesize rect = _rect, containsStart = _containsStart, containsEnd = _containsEnd;
+@end
+NSArray *SIMSelectionRects(NSArray<NSValue *> *rects) {
+  NSMutableArray *a = [NSMutableArray new];
+  for (NSValue *v in rects) {
+    SIMSelectionRect *s = [SIMSelectionRect new];
+    s.rect = v.CGRectValue; s.containsStart = !a.count; s.containsEnd = a.count + 1 == rects.count;
+    [a addObject:s];
+  }
+  return a;
+}
+@implementation UITextInputStringTokenizer { __weak UIResponder<UITextInput> *_input; }
+- (instancetype)initWithTextInput:(UIResponder<UITextInput> *)i { if ((self = [super init])) _input = i; return self; }
+static BOOL Back(UITextDirection d) { return d == UITextStorageDirectionBackward || d == UITextLayoutDirectionLeft || d == UITextLayoutDirectionUp; }
+- (NSInteger)simAt:(UITextPosition *)p { return [_input offsetFromPosition:_input.beginningOfDocument toPosition:p]; }
+- (UITextPosition *)simPosition:(NSInteger)i { return [_input positionFromPosition:_input.beginningOfDocument offset:i]; }
+- (NSString *)simText { return [_input textInRange:[_input textRangeFromPosition:_input.beginningOfDocument toPosition:_input.endOfDocument]] ?: @""; }
+// The units, in order. Words leave out the spaces and marks between them.
+- (NSArray<NSValue *> *)simUnits:(UITextGranularity)g of:(NSString *)s {
+  NSMutableArray *a = [NSMutableArray new];
+  if (g == UITextGranularityDocument) return s.length ? @[ [NSValue valueWithRange:NSMakeRange(0, s.length)] ] : a;
+  if (g == UITextGranularityWord) {
+    NSCharacterSet *in = NSCharacterSet.alphanumericCharacterSet;
+    for (NSUInteger i = 0; i < s.length;) {
+      NSUInteger from = i;
+      while (i < s.length && ([in characterIsMember:[s characterAtIndex:i]] || ([s characterAtIndex:i] & 0xF800) == 0xD800 || (i > from && i + 1 < s.length && ([s characterAtIndex:i] == '\'' || [s characterAtIndex:i] == 0x2019) && [in characterIsMember:[s characterAtIndex:i + 1]]))) i++;
+      if (i > from) [a addObject:[NSValue valueWithRange:NSMakeRange(from, i - from)]]; else i++;
+    }
+    return a;
+  }
+  for (NSUInteger i = 0, from = 0; i < s.length;) {
+    NSRange r = g == UITextGranularityCharacter ? [s rangeOfComposedCharacterSequenceAtIndex:i] : [s paragraphRangeForRange:NSMakeRange(i, 0)];
+    if (g == UITextGranularitySentence) {
+      NSUInteger j = i, end = NSMaxRange(r);
+      while (j < end && !([@".!?" rangeOfString:[s substringWithRange:NSMakeRange(j, 1)]].length && (j + 1 == end || [NSCharacterSet.whitespaceAndNewlineCharacterSet characterIsMember:[s characterAtIndex:j + 1]]))) j++;
+      if (j < end) j++;
+      while (j < end && [NSCharacterSet.whitespaceAndNewlineCharacterSet characterIsMember:[s characterAtIndex:j]]) j++;
+      r = NSMakeRange(from, j - from);
+    }
+    if (!r.length) break;
+    [a addObject:[NSValue valueWithRange:r]];
+    i = from = NSMaxRange(r);
+  }
+  return a;
+}
+- (UITextRange *)rangeEnclosingPosition:(UITextPosition *)p withGranularity:(UITextGranularity)g inDirection:(UITextDirection)d {
+  NSUInteger at = (NSUInteger)[self simAt:p];
+  for (NSValue *v in [self simUnits:g of:[self simText]]) {
+    NSRange r = v.rangeValue;
+    if (Back(d) ? at > r.location && at <= NSMaxRange(r) : at >= r.location && at < NSMaxRange(r)) return [_input textRangeFromPosition:[self simPosition:(NSInteger)r.location] toPosition:[self simPosition:(NSInteger)NSMaxRange(r)]];
+  }
+  return nil;
+}
+- (BOOL)isPosition:(UITextPosition *)p withinTextUnit:(UITextGranularity)g inDirection:(UITextDirection)d { return [self rangeEnclosingPosition:p withGranularity:g inDirection:d] != nil; }
+// Forward finds ends, backward finds starts.
+- (BOOL)isPosition:(UITextPosition *)p atBoundary:(UITextGranularity)g inDirection:(UITextDirection)d {
+  NSUInteger at = (NSUInteger)[self simAt:p];
+  for (NSValue *v in [self simUnits:g of:[self simText]]) if (at == (Back(d) ? v.rangeValue.location : NSMaxRange(v.rangeValue))) return YES;
+  return NO;
+}
+- (UITextPosition *)positionFromPosition:(UITextPosition *)p toBoundary:(UITextGranularity)g inDirection:(UITextDirection)d {
+  NSInteger at = [self simAt:p], found = -1;
+  for (NSValue *v in [self simUnits:g of:[self simText]]) {
+    NSInteger from = (NSInteger)v.rangeValue.location, to = (NSInteger)NSMaxRange(v.rangeValue);
+    if (Back(d)) { if (from < at) found = from; } else if (to > at) { found = to; break; }
+  }
+  return found < 0 ? nil : [self simPosition:found];
+}
+@end
 @implementation UITextRange
 - (id)copyWithZone:(NSZone *)z { return self; }
 - (BOOL)isEmpty { return _simRange.length == 0; }
@@ -241,7 +318,9 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   CGFloat h = round(self.font.lineHeight) + 1;
   [UIView performWithoutAnimation:^{ self->_caret.frame = CGRectMake(r.origin.x + o.x + x, r.origin.y + (r.size.height - h) / 2, 2, h); }];
 }
-- (void)simDraw:(CGRect)r {
+- (void)simDraw:(CGRect)r { if (_shown.length) [self simDrawText:r]; else [self drawPlaceholderInRect:r]; }
+- (void)drawPlaceholderInRect:(CGRect)r { [self simDrawText:r]; }
+- (void)simDrawText:(CGRect)r {
   SrTextLayout *l = [self simLayoutText];
   CGPoint o = [self simOrigin:l in:r];
   CGContextRef c = UIGraphicsGetCurrentContext();
@@ -388,6 +467,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
 - (UITextPosition *)positionFromPosition:(UITextPosition *)p offset:(NSInteger)o { NSInteger i = p->_at + o; return i < 0 || i > (NSInteger)_shown.length ? nil : SIMPosition(i); }
 - (UITextRange *)textRangeFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return SIMTextRange(NSMakeRange((NSUInteger)MIN(a->_at, b->_at), (NSUInteger)labs(a->_at - b->_at))); }
 - (NSInteger)offsetFromPosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return b->_at - a->_at; }
+#include "SIMTextPositions.inc"
 - (NSString *)textInRange:(UITextRange *)r { return NSMaxRange(r.simRange) <= _shown.length ? [_shown.string substringWithRange:r.simRange] : nil; }
 - (void)replaceRange:(UITextRange *)r withText:(NSString *)t { [self simReplace:r.simRange with:t]; }
 - (NSComparisonResult)comparePosition:(UITextPosition *)a toPosition:(UITextPosition *)b { return a->_at < b->_at ? NSOrderedAscending : a->_at > b->_at ? NSOrderedDescending : NSOrderedSame; }
@@ -403,6 +483,7 @@ NSString *SIMCapitalizeTyped(NSString *typed, NSString *before, UITextAutocapita
   CGRect a = [self caretRectForPosition:r.start], b = [self caretRectForPosition:r.end];
   return CGRectMake(a.origin.x, a.origin.y, b.origin.x - a.origin.x, a.size.height);
 }
+- (NSArray *)selectionRectsForRange:(UITextRange *)r { return r.empty ? @[] : SIMSelectionRects(@[ [NSValue valueWithCGRect:[self firstRectForRange:r]] ]); }
 - (UITextPosition *)closestPositionToPoint:(CGPoint)p {
   SrTextLayout *l = [self simLayoutText];
   CGPoint o = [self simOrigin:l in:_editor.bounds];
