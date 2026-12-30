@@ -145,6 +145,14 @@
    "title": "Draw tilted pages and cards on all cores",
    "body": "A page or a card that tilts in 3D and holds a shadow, a blur or a round clip was drawn on one core. Now it is first drawn flat into a picture of its own, on all cores, and only that picture is tilted, row by row (`tilted_rows.cpp`).\n\nWhat else made these pages slow, and helps elsewhere too:\n\n- Skia checks whether a smooth clip comes to a plain rectangle, but by mistake that only worked in the first row of a picture. So everything in the middle of a page with round corners took the slow way. The check is corrected through the linker, as with our other changes to Skia.\n- Where a clip's edges lie between pixels, the middle of a picture or shadow now takes the fast way, and only the edges the slow one.\n- Copies of pictures at a new size are made by our own row code.\n\nDrawing in ms a picture, iPhone 17, four cores, old and new in turns: a page that turns aside like a drawer 37 to 19, turning covers with blur 25 to 14, pages of cards that slide sideways 5.8 to 4.5. Other screens stay as they were.\n\nTests: a new one compares turned cards with drawing them in place. All renderer tests pass, also with 60 random scenes each.",
    "since": 1798665619.6847095
+  },
+  {
+   "pr": 1000022,
+   "branch": "mapkit/more-apps",
+   "sha": "53391b8b2ce3e261e9958dca23ddea884e3b4650",
+   "title": "Run more open source map and location apps",
+   "body": "Names and fixes that unedited open source map and location apps needed. PizzaShop, Fitness and Shuttle Tracker build from their own source with these changes and open.\n\n**A bug found on the way:** a running UIViewPropertyAnimator is kept alive now. Before, an animation stopped halfway if the app didn't hold on to its animator.\n\n**Swift and the source rewriter**\n- `override weak var`, and `override` of `responds(to:)` and `forwardingTarget(for:)`, which decide what UIKit asks a delegate\n- structs with private properties that have a value get their second memberwise init\n- `UIView.animate` with a SwiftUI animation, `Date.ComponentsFormatStyle`\n\n**Frameworks**\n- Vision's Swift requests, SceneKit scenes inside a Metal pass, scenes in ARSCNView, StoreKit product pages (a placeholder page), NSMetadataQuery, String transforms, beacon constraints, units by locale and use\n- MapKit's C-style rectangle and point functions, subclasses of MKMultiPoint, camera keyframes\n- several SwiftUI and UIKit names\n\n**Building:** `run` starts the app and not its App Clip.\n\n**Checked** on e406c71a, built from scratch: bridge tests answers, privates, weak, recognizers, services, objc, names, member-names; 120 of 120 MapKitTests; FoundationAdditions 191, CoreFoundation 127, App Intents 20; simbuild's NeedsRewriter, ObjCApp, Nib and BuildGraph tests. Newer commits of main were merged after that and are tested by the merge queue. The three apps were built and played on an earlier commit of this branch. The Vision requests, metadata query, beacon constraint and product page have no tests of their own yet.",
+   "since": 1798666043.3576055
   }
  ],
  "refused": {
@@ -154,8 +162,8 @@
  "test": {
   "by": "a newer version",
   "prs": [],
-  "since": 1798666035.964386,
-  "beat": 1798666035.964386
+  "since": 1798666045.2944565,
+  "beat": 1798666045.2944572
  },
  "limit": 8,
  "runs": [
@@ -415,7 +423,7 @@
   508,
   1000008
  ],
- "last": 1000021,
+ "last": 1000022,
  "pulls": {
   "1000002": 509,
   "1000003": 510,
