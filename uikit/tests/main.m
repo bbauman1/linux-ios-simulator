@@ -1609,6 +1609,73 @@ static CGFloat PixelAt(UIImage *i, int x, int y, int channel);
 @implementation LateItem
 - (id)item { return @"made"; }
 @end
+// Cells and headers that follow their state.
+@interface StateCell : UITableViewCell { @public int updates; BOOL last; }
+@end
+@implementation StateCell
+- (void)updateConfigurationUsingState:(UICellConfigurationState *)s { [super updateConfigurationUsingState:s]; updates++; last = s.selected; }
+@end
+@interface Follower : NSObject <UIContentConfiguration> { @public BOOL on; }
+@end
+@implementation Follower
+- (id)copyWithZone:(NSZone *)z { Follower *f = [Follower new]; f->on = on; return f; }
+- (UIView<UIContentView> *)makeContentView { return [[UIListContentView alloc] initWithConfiguration:[UIListContentConfiguration cellConfiguration]]; }
+- (instancetype)updatedConfigurationForState:(id<UIConfigurationState>)s { Follower *f = [Follower new]; f->on = [(UICellConfigurationState *)s isSelected] || [[s customStateForKey:@"on"] boolValue]; return f; }
+@end
+static void TestCellStates(NSString *dir) {
+  UIView *root = FreshRoot();
+  StateCell *c = [[StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+  c.frame = CGRectMake(0, 100, 300, 44);
+  __block int asked = 0;
+  c.configurationUpdateHandler = ^(StateCell *me, UICellConfigurationState *s) {
+    asked++;
+    UIListContentConfiguration *l = me.defaultContentConfiguration;
+    l.text = s.selected ? @"Chosen" : @"Free";
+    me.contentConfiguration = l;
+  };
+  CHECK(!c->updates && !asked);  // not before it is laid out
+  [root addSubview:c]; SIMHostAdvance(0.05);
+  CHECK(c->updates == 1 && asked == 1, "%d %d", c->updates, asked);
+  CHECK([((UIListContentConfiguration *)c.contentConfiguration).text isEqual:@"Free"]);
+  c.selected = YES; c.highlighted = YES; SIMHostAdvance(0.05);
+  CHECK(c->updates == 2 && c->last && [((UIListContentConfiguration *)c.contentConfiguration).text isEqual:@"Chosen"], "%d", c->updates);
+  c.selected = YES; SIMHostAdvance(0.05); CHECK(c->updates == 2);  // nothing changed
+  c.highlighted = NO; c.selected = NO; c.editing = YES;
+  CHECK(c.configurationState.editing && !c.configurationState.selected && !c.configurationState.disabled);
+  // Content of the app's own is asked for its look in the new state.
+  c.configurationUpdateHandler = nil; c.contentConfiguration = [Follower new];
+  // A list content view doesn't take it, so ask the function itself.
+  UICellConfigurationState *s = c.configurationState;
+  [s setCustomState:@YES forKey:@"on"];
+  CHECK(((Follower *)[[Follower new] updatedConfigurationForState:s])->on && [[[s copy] customStateForKey:@"on"] boolValue]);
+
+  // The background: gray while selected, unless the app chose the colour.
+  StateCell *d = [[StateCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:nil];
+  d.frame = CGRectMake(0, 200, 300, 44);
+  UIBackgroundConfiguration *b = [UIBackgroundConfiguration listPlainCellConfiguration];
+  b.cornerRadius = 12; b.backgroundInsets = NSDirectionalEdgeInsetsMake(2, 10, 2, 10); b.strokeColor = UIColor.redColor; b.strokeWidth = 2; b.strokeOutset = 3;
+  d.backgroundConfiguration = b;
+  [root addSubview:d]; SIMHostAdvance(0.05);
+  CHECK([d.backgroundConfiguration.backgroundColor isEqual:UIColor.systemBackgroundColor]);
+  d.selected = YES; SIMHostAdvance(0.05);
+  CHECK([d.backgroundConfiguration.backgroundColor isEqual:UIColor.systemGray4Color]);
+  WriteOutput(dir, @"cell-background");
+  b.backgroundColor = UIColor.yellowColor; d.backgroundConfiguration = b; SIMHostAdvance(0.05);
+  CHECK([d.backgroundConfiguration.backgroundColor isEqual:UIColor.yellowColor]);
+  b.backgroundColorTransformer = ^(UIColor *x) { return UIColor.greenColor; };
+  CHECK([[b resolvedBackgroundColorForTintColor:UIColor.redColor] isEqual:UIColor.greenColor]);
+  b.backgroundColorTransformer = nil; b.backgroundColor = nil;
+  CHECK([[b resolvedBackgroundColorForTintColor:UIColor.redColor] isEqual:UIColor.redColor]);
+  d.backgroundConfiguration = nil; SIMHostAdvance(0.05); CHECK(!d.backgroundConfiguration);
+
+  UITableViewHeaderFooterView *h = [[UITableViewHeaderFooterView alloc] initWithReuseIdentifier:nil];
+  h.frame = CGRectMake(0, 300, 300, 30);
+  __block int heads = 0;
+  h.configurationUpdateHandler = ^(UITableViewHeaderFooterView *me, UIViewConfigurationState *st) { heads++; };
+  UIBackgroundConfiguration *g = [UIBackgroundConfiguration clearConfiguration]; g.backgroundColor = UIColor.orangeColor; h.backgroundConfiguration = g;
+  [root addSubview:h]; SIMHostAdvance(0.05);
+  CHECK(heads == 1 && h.backgroundConfiguration, "%d", heads);
+}
 static void TestGeometryText(void) {
   CHECK(CGRectEqualToRect(CGRectFromString(NSStringFromCGRect(CGRectMake(1, 2.5, -3, 4))), CGRectMake(1, 2.5, -3, 4)));
   CHECK(CGPointEqualToPoint(CGPointFromString(@"{7,8}"), CGPointMake(7, 8)) && CGSizeEqualToSize(CGSizeFromString(@"nonsense"), CGSizeZero));
@@ -7182,6 +7249,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "finding")) TestFinding(dir);
         if (!strcmp(argv[3], "moretabs")) TestMoreTabs(dir);
         if (!strcmp(argv[3], "drag")) TestDragging(dir);
+        if (!strcmp(argv[3], "states")) TestCellStates(dir);
         if (!strcmp(argv[3], "places")) TestPlaceholders(dir);
         if (!strcmp(argv[3], "links")) TestTextItems(dir);
         if (!strcmp(argv[3], "lines")) TestSeparators(dir);
@@ -7204,7 +7272,8 @@ int main(int argc, char **argv) {
       TestTasks(dir);
       TestStore(dir); TestLiquidLens(dir);
       TestMotion(dir); TestMenus(dir); TestSheets(dir); TestGrids(dir); TestLayoutManager(); TestZoom(); TestSmallNames();
-      TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestGeometryText();
+      TestLayoutEdges(); TestDocumentFormats(); TestOutlinedText(); TestCellStates(dir);
+    TestGeometryText();
     TestScrollDistance(); TestCustomPresentation(); TestCalendar(dir); TestTextProbe(dir); TestTextView(dir);
       TestPresenting(dir); TestKeyboard(dir); TestOldNames(); TestEditMenu(); TestTableEditing(dir); TestTransitions(); TestAcross(); TestPinnedHeader(); TestBarAppearance(dir); TestRefresh(dir); TestPages(dir); TestAppearing(dir); TestSearch(dir); TestLayerContents(); TestBarMembers(dir); TestTableMembers(dir);
     TestCollectionMembers(dir);

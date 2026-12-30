@@ -31,7 +31,7 @@ private func _key(_ t: any UITraitDefinition.Type) -> String { (t as? any _Syste
 private func _keys(_ traits: [UITrait]) -> [String] { traits.map(_key) }
 
 /// Objective-C keeps a number in place of the value of an app's own trait. Equal values get the same number, so that it can tell what changed.
-private enum _TraitValues {
+enum _TraitValues {
     nonisolated(unsafe) static var values: [Any] = [], numbers: [AnyHashable: Int] = [:]
     static let lock = NSLock()
     static func number(_ v: Any) -> Int {

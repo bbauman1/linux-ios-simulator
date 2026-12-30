@@ -96,7 +96,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 }
 @end
 
-@implementation UITableViewCell { BOOL _wrapped;
+@implementation UITableViewCell { BOOL _wrapped, _stale; UIView *_plate;
   UITableViewCellStyle _style;
   UILabel *_text, *_detail; UIImageView *_image;
   UIView<UIContentView> *_content;
@@ -119,6 +119,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (instancetype)initWithStyle:(UITableViewCellStyle)s reuseIdentifier:(NSString *)i {
   if ((self = [super initWithFrame:CGRectMake(0, 0, 320, 44)])) {
     _style = s;
+    _stale = _automaticallyUpdatesContentConfiguration = _automaticallyUpdatesBackgroundConfiguration = YES;
     _reuseIdentifier = [i copy];
     _selectionStyle = UITableViewCellSelectionStyleDefault;
     _shouldIndentWhileEditing = _showsReorderControl = YES;
@@ -141,13 +142,14 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   }
   return self;
 }
-- (void)prepareForReuse { self.simSwipe = 0; self.simActions = nil; [self setHighlighted:NO animated:NO]; [self setSelected:NO animated:NO]; if (_editing) [self setEditing:NO animated:NO]; }
+- (void)prepareForReuse { self.simSwipe = 0; self.simActions = nil; [self setHighlighted:NO animated:NO]; [self setSelected:NO animated:NO]; if (_editing) [self setEditing:NO animated:NO]; _stale = YES; }
 
 #pragma mark Editing
 - (UITableViewCellEditingStyle)editingStyle { return _simEditStyle; }
 - (void)setEditing:(BOOL)e { [self setEditing:e animated:NO]; }
 // The table has the animation; what is new here fades in along with it.
 - (void)setEditing:(BOOL)e animated:(BOOL)a {
+  if (e != _editing) [self setNeedsUpdateConfiguration];
   _editing = e;
   BOOL control = e && (_simPicks || _simEditStyle != UITableViewCellEditingStyleNone), grip = e && _simMoves && _showsReorderControl;
   __weak UITableViewCell *me = self;
@@ -243,6 +245,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 }
 - (id<UIContentConfiguration>)contentConfiguration { return _content.configuration; }
 - (void)setContentConfiguration:(id<UIContentConfiguration>)c {
+  if (_automaticallyUpdatesContentConfiguration) c = SIMUpdatedContent(c, self.configurationState);
   _content = SIMInstallContent(_content, c, _contentView);
   [_text removeFromSuperview]; [_detail removeFromSuperview]; [_image removeFromSuperview];
   _text = _detail = nil; _image = nil;
@@ -305,6 +308,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   if (_detail.numberOfLines == 1) _detail.numberOfLines = 0;
 }
 - (CGFloat)simHeightForWidth:(CGFloat)w {
+  [self simUpdateConfiguration];
   [self simWrap];
   CGFloat least = Now() ? 52 : 44, cw = [self simContentWidth:w], h = 0;
   if (_content) h = SIMFitHeight(_content, cw);
@@ -323,8 +327,10 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (void)setSimSeparatorHidden:(BOOL)h { _simSeparatorHidden = h; _separator.hidden = h; }
 - (void)layoutSubviews { [self simMirrored:^{ [self simPlaceUITableViewCell]; }]; }
 - (void)simPlaceUITableViewCell {
+  [self simUpdateConfiguration];
   [super layoutSubviews];
   CGRect b = self.bounds;
+  SIMPlaceBackground(_plate, _backgroundConfiguration, CGRectOffset(b, -_simSwipe, 0));
   CGFloat w = b.size.width, h = b.size.height, dx = -_simSwipe, k = UIScreen.mainScreen.scale;
 #define PX(v) (round((v) * k) / k)
   _backgroundView.frame = CGRectOffset(b, dx, 0);
@@ -386,15 +392,51 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 #undef PX
 }
 
+#pragma mark State
+- (UICellConfigurationState *)configurationState {
+  UICellConfigurationState *s = [[UICellConfigurationState alloc] initWithTraitCollection:self.traitCollection];
+  s.selected = _selected; s.highlighted = _highlighted; s.editing = _editing; s.swiped = _simSwipe != 0; s.disabled = !self.userInteractionEnabled;
+  return s;
+}
+- (void)setConfigurationUpdateHandler:(void (^)(__kindof UITableViewCell *, UICellConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
+- (void)setNeedsUpdateConfiguration { _stale = YES; [self setNeedsLayout]; }
+- (void)simUpdateConfiguration {
+  if (!_stale) return;
+  _stale = NO;
+  [self updateConfigurationUsingState:self.configurationState];
+}
+- (void)updateConfigurationUsingState:(UICellConfigurationState *)s {
+  if (_content && _automaticallyUpdatesContentConfiguration) { id was = _content.configuration, now = SIMUpdatedContent(was, s); if (now != was) self.contentConfiguration = now; }
+  if (_backgroundConfiguration && _automaticallyUpdatesBackgroundConfiguration) self.backgroundConfiguration = _backgroundConfiguration;
+  if (_configurationUpdateHandler) _configurationUpdateHandler(self, s);
+}
+- (UIBackgroundConfiguration *)defaultBackgroundConfiguration {
+  return self.simTable.style == UITableViewStylePlain ? [UIBackgroundConfiguration listPlainCellConfiguration] : [UIBackgroundConfiguration listGroupedCellConfiguration];
+}
+- (void)setBackgroundConfiguration:(UIBackgroundConfiguration *)c {
+  if (c && !_backgroundConfiguration) { self.backgroundColor = nil; self.backgroundView = nil; self.selectedBackgroundView = nil; }
+  if (c && _automaticallyUpdatesBackgroundConfiguration) {
+    UICellConfigurationState *s = self.configurationState;
+    if (_selectionStyle == UITableViewCellSelectionStyleNone) s.selected = s.highlighted = NO;
+    c = [c updatedConfigurationForState:s];
+  }
+  _backgroundConfiguration = [c copy];
+  _plate = SIMInstallBackground(_plate, _backgroundConfiguration, self);
+  _system.hidden = _plate != nil;
+  [self simShowSelection:NO];
+  [self setNeedsLayout];
+}
+
 #pragma mark Selection
 - (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
 - (void)setSelectedBackgroundView:(UIView *)v { [_selectedBackgroundView removeFromSuperview]; _selectedBackgroundView = v; [self simShowSelection:NO]; }
 - (void)setSelected:(BOOL)s { [self setSelected:s animated:NO]; }
 - (void)setHighlighted:(BOOL)h { [self setHighlighted:h animated:NO]; }
-- (void)setSelected:(BOOL)s animated:(BOOL)a { _selected = s; if (_simPicks) [self simShowControl]; [self simShowSelection:a]; }
-- (void)setHighlighted:(BOOL)h animated:(BOOL)a { _highlighted = h; [self simShowSelection:a]; }
+- (void)setSelected:(BOOL)s animated:(BOOL)a { if (s != _selected) [self setNeedsUpdateConfiguration]; _selected = s; if (_simPicks) [self simShowControl]; [self simShowSelection:a]; }
+- (void)setHighlighted:(BOOL)h animated:(BOOL)a { if (h != _highlighted) [self setNeedsUpdateConfiguration]; _highlighted = h; [self simShowSelection:a]; }
 - (void)simShowSelection:(BOOL)animated {
-  BOOL on = (_selected || _highlighted) && _selectionStyle != UITableViewCellSelectionStyleNone;
+  // A background configuration shows by itself that the cell is selected.
+  BOOL on = (_selected || _highlighted) && _selectionStyle != UITableViewCellSelectionStyleNone && !_backgroundConfiguration;
   UIView *v = _selectedBackgroundView ?: _defaultSelected;
   if (on && !v) {
     v = _defaultSelected = [UIView new];
@@ -445,11 +487,12 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
 - (NSString *)accessibilityValue { return super.accessibilityValue ?: @""; }
 @end
 
-@implementation UITableViewHeaderFooterView { UIView<UIContentView> *_content; UILabel *_label; }
+@implementation UITableViewHeaderFooterView { UIView<UIContentView> *_content; UILabel *_label; UIView *_plate; BOOL _stale; }
 - (instancetype)initWithFrame:(CGRect)f { return [self initWithReuseIdentifier:nil]; }
 - (instancetype)initWithReuseIdentifier:(NSString *)i {
   if ((self = [super initWithFrame:CGRectMake(0, 0, 320, 28)])) {
     _reuseIdentifier = [i copy];
+    _stale = _automaticallyUpdatesContentConfiguration = _automaticallyUpdatesBackgroundConfiguration = YES;
     _contentView = [[UIView alloc] initWithFrame:self.bounds];
     _contentView.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
     _contentView.layoutMargins = UIEdgeInsetsMake(4, Margin(), 4, Margin());
@@ -457,7 +500,7 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   }
   return self;
 }
-- (void)prepareForReuse {}
+- (void)prepareForReuse { _stale = YES; }
 - (void)setSimReuse:(NSString *)i { _reuseIdentifier = [i copy]; }
 - (NSString *)simReuse { return _reuseIdentifier; }
 - (NSString *)simAccessibilityRole { return self.isAccessibilityElement ? @"heading" : @"group"; }
@@ -483,8 +526,38 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   return c;
 }
 - (id<UIContentConfiguration>)contentConfiguration { return _content.configuration; }
-- (void)setContentConfiguration:(id<UIContentConfiguration>)c { _content = SIMInstallContent(_content, c, _contentView); }
+- (void)setContentConfiguration:(id<UIContentConfiguration>)c {
+  if (_automaticallyUpdatesContentConfiguration) c = SIMUpdatedContent(c, self.configurationState);
+  _content = SIMInstallContent(_content, c, _contentView);
+}
+- (UIViewConfigurationState *)configurationState {
+  UIViewConfigurationState *s = [[UIViewConfigurationState alloc] initWithTraitCollection:self.traitCollection];
+  s.disabled = !self.userInteractionEnabled;
+  return s;
+}
+- (void)setConfigurationUpdateHandler:(void (^)(__kindof UITableViewHeaderFooterView *, UIViewConfigurationState *))h { _configurationUpdateHandler = [h copy]; [self setNeedsUpdateConfiguration]; }
+- (void)setNeedsUpdateConfiguration { _stale = YES; [self setNeedsLayout]; }
+- (void)simUpdateConfiguration {
+  if (!_stale) return;
+  _stale = NO;
+  [self updateConfigurationUsingState:self.configurationState];
+}
+- (void)updateConfigurationUsingState:(UIViewConfigurationState *)s {
+  if (_content && _automaticallyUpdatesContentConfiguration) { id was = _content.configuration, now = SIMUpdatedContent(was, s); if (now != was) self.contentConfiguration = now; }
+  if (_backgroundConfiguration && _automaticallyUpdatesBackgroundConfiguration) self.backgroundConfiguration = _backgroundConfiguration;
+  if (_configurationUpdateHandler) _configurationUpdateHandler(self, s);
+}
+- (UIBackgroundConfiguration *)defaultBackgroundConfiguration { return [UIBackgroundConfiguration listHeaderConfiguration]; }
+- (void)setBackgroundView:(UIView *)v { [_backgroundView removeFromSuperview]; _backgroundView = v; if (v) [self insertSubview:v atIndex:0]; [self setNeedsLayout]; }
+- (void)setBackgroundConfiguration:(UIBackgroundConfiguration *)c {
+  if (c && !_backgroundConfiguration) { self.backgroundColor = nil; self.backgroundView = nil; }
+  if (c && _automaticallyUpdatesBackgroundConfiguration) c = [c updatedConfigurationForState:self.configurationState];
+  _backgroundConfiguration = [c copy];
+  _plate = SIMInstallBackground(_plate, _backgroundConfiguration, self);
+  [self setNeedsLayout];
+}
 - (CGFloat)simHeightForWidth:(CGFloat)w {
+  [self simUpdateConfiguration];
   if (_content) return MAX(28, SIMFitHeight(_content, w));
   if (_label) return MAX(28, _label.intrinsicContentSize.height + 8);
   return _contentView.subviews.count ? SIMFitHeight(_contentView, w) : 28;
@@ -497,7 +570,10 @@ static UIFont *HeaderFont(void) { return [UIFont systemFontOfSize:[UIFont prefer
   _contentView.frame = CGRectMake(e.left, 0, MAX(0, b.size.width - e.left - e.right), b.size.height);
 }
 - (void)simPlaceUITableViewHeaderFooterView {
+  [self simUpdateConfiguration];
   [super layoutSubviews];
+  _backgroundView.frame = self.bounds;
+  SIMPlaceBackground(_plate, _backgroundConfiguration, self.bounds);
   CGSize s = _label.intrinsicContentSize;
   CGRect b = _contentView.bounds;
   _label.frame = CGRectMake(Margin(), (b.size.height - s.height) / 2, MAX(0, b.size.width - 32), s.height);

@@ -3,6 +3,28 @@ import UIKit
 final class Delegate: NSObject, UIApplicationDelegate {
   func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]? = nil) -> Bool { launchOptions?[.url] == nil }
 }
+// Cells that follow their state
+extension UIConfigurationStateCustomKey { static let starred = UIConfigurationStateCustomKey("starred") }
+final class StateCell: UITableViewCell {
+  var seen: [Bool] = []
+  override var configurationState: UICellConfigurationState { var s = super.configurationState; s[.starred] = "yes"; return s }
+  override func updateConfiguration(using state: UICellConfigurationState) {
+    super.updateConfiguration(using: state)
+    seen.append(state.isSelected && state[.starred] == AnyHashable("yes"))
+    var c = defaultContentConfiguration(); c.text = state.isSelected ? "on" : "off"; contentConfiguration = c
+    var b = UIBackgroundConfiguration.listPlainCell().updated(for: state); b.cornerRadius = 8; backgroundConfiguration = b
+  }
+}
+struct Following: UIContentConfiguration {
+  var on = false
+  func makeContentView() -> any UIView & UIContentView { FollowingView(self) }
+  func updated(for state: any UIConfigurationState) -> Following { Following(on: (state as? UICellConfigurationState)?.isSelected ?? false) }
+}
+final class FollowingView: UIView, UIContentView {
+  var configuration: any UIContentConfiguration
+  init(_ c: Following) { configuration = c; super.init(frame: .zero) }
+  required init?(coder: NSCoder) { nil }
+}
 @main struct Main {
   @MainActor static func main() {
     var bad = 0
@@ -58,6 +80,21 @@ final class Delegate: NSObject, UIApplicationDelegate {
     check(segue.source == from && segue.destination == to)
     let path = IndexPath(row: 3, section: 2) as NSIndexPath
     check(path.row == 3 && path.item == 3 && path.section == 2 && NSIndexPath(row: 3, section: 2) == path)
+    let row = StateCell(style: .default, reuseIdentifier: nil)
+    row.frame = CGRect(x: 0, y: 0, width: 300, height: 44)
+    row.layoutIfNeeded(); row.isSelected = true; row.layoutIfNeeded()
+    check(row.seen == [false, true])
+    check((row.contentConfiguration as? UIListContentConfiguration)?.text == "on" && row.backgroundConfiguration?.cornerRadius == 8)
+    check(row.backgroundConfiguration?.backgroundColor == .systemGray4)
+    let plain = UITableViewCell(style: .default, reuseIdentifier: nil)
+    plain.contentConfiguration = Following(); plain.isSelected = true; plain.layoutIfNeeded()
+    check((plain.contentConfiguration as? Following)?.on == true)
+    var calls = 0
+    let head = UITableViewHeaderFooterView(reuseIdentifier: nil)
+    head.configurationUpdateHandler = { view, state in calls += state.isPinned ? 0 : 1 }
+    head.layoutIfNeeded(); check(calls == 1)
+    var tinted = UIBackgroundConfiguration.clear(); tinted.backgroundColorTransformer = .init { _ in .green }
+    check(tinted.resolvedBackgroundColor(for: .red) == .green)
     print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
     exit(bad == 0 ? 0 : 1)
   }

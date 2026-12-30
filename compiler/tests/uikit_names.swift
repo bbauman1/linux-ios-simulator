@@ -18,6 +18,28 @@ class Drops: NSObject, UIDropInteractionDelegate {
   func dropInteraction(_ i: UIDropInteraction, canHandle s: UIDropSession) -> Bool { s.hasItemsConforming(toTypeIdentifiers: ["public.image"]) && s.canLoadObjects(ofClass: UIImage.self) }
   func dropInteraction(_ i: UIDropInteraction, performDrop s: UIDropSession) { _ = s.loadObjects(ofClass: UIImage.self) { images in print(images.count) } }
 }
+// Cells that follow their state
+extension UIConfigurationStateCustomKey { static let starred = UIConfigurationStateCustomKey("starred") }
+final class StateCell: UITableViewCell {
+  var seen: [Bool] = []
+  override var configurationState: UICellConfigurationState { var s = super.configurationState; s[.starred] = "yes"; return s }
+  override func updateConfiguration(using state: UICellConfigurationState) {
+    super.updateConfiguration(using: state)
+    seen.append(state.isSelected && state[.starred] == AnyHashable("yes"))
+    var c = defaultContentConfiguration(); c.text = state.isSelected ? "on" : "off"; contentConfiguration = c
+    var b = UIBackgroundConfiguration.listPlainCell().updated(for: state); b.cornerRadius = 8; backgroundConfiguration = b
+  }
+}
+struct Following: UIContentConfiguration {
+  var on = false
+  func makeContentView() -> any UIView & UIContentView { FollowingView(self) }
+  func updated(for state: any UIConfigurationState) -> Following { Following(on: (state as? UICellConfigurationState)?.isSelected ?? false) }
+}
+final class FollowingView: UIView, UIContentView {
+  var configuration: any UIContentConfiguration
+  init(_ c: Following) { configuration = c; super.init(frame: .zero) }
+  required init?(coder: NSCoder) { nil }
+}
 final class Box { var n = 0 }
 let item = UIDragItem(itemProvider: NSItemProvider(object: "hi" as NSString))
 check(item.itemProvider.canLoadObject(ofClass: NSString.self), "provider")
@@ -57,5 +79,20 @@ UIConfigurationColorTransformer.grayscale(.red).getWhite(&white, alpha: nil)
 check(abs(white - 0.2126) < 0.01, "small name 3")
 check(NSAttributedString.Key.accessibilitySpeechPitch.rawValue == "UIAccessibilitySpeechAttributePitch", "small name 4")
 check(UIApplication.openNotificationSettingsURLString == "app-settings:notifications", "small name 5")
+let row = StateCell(style: .default, reuseIdentifier: nil)
+row.frame = CGRect(x: 0, y: 0, width: 300, height: 44)
+row.layoutIfNeeded(); row.isSelected = true; row.layoutIfNeeded()
+check(row.seen == [false, true], "cell updates")
+check((row.contentConfiguration as? UIListContentConfiguration)?.text == "on" && row.backgroundConfiguration?.cornerRadius == 8, "cell content")
+check(row.backgroundConfiguration?.backgroundColor == .systemGray4, "cell background")
+let plain = UITableViewCell(style: .default, reuseIdentifier: nil)
+plain.contentConfiguration = Following(); plain.isSelected = true; plain.layoutIfNeeded()
+check((plain.contentConfiguration as? Following)?.on == true, "own content follows")
+var calls = 0
+let head = UITableViewHeaderFooterView(reuseIdentifier: nil)
+head.configurationUpdateHandler = { view, state in calls += state.isPinned ? 0 : 1 }
+head.layoutIfNeeded(); check(calls == 1, "header updates")
+var tinted = UIBackgroundConfiguration.clear(); tinted.backgroundColorTransformer = .init { _ in .green }
+check(tinted.resolvedBackgroundColor(for: .red) == .green, "background transformer")
 print(bad == 0 ? "names: all passed" : "names: \(bad) failed")
 exit(bad == 0 ? 0 : 1)
