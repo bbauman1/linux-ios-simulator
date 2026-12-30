@@ -1,20 +1,6 @@
 {
  "waiting": [
   {
-   "pr": 243,
-   "branch": "rendering/engine",
-   "sha": "ff5e621f6bfeea8045f88be134754977fe15fc9b",
-   "title": "Repeat layers, and fix backdrop blurs and moving photos",
-   "since": 1798605063.1690655
-  },
-  {
-   "pr": 249,
-   "branch": "compiler/interop",
-   "sha": "c1cd3241aeb75435e791dc3a8cc57822f9d3fdfb",
-   "title": "Add suite defaults, Core Foundation types and run loops for our compiler",
-   "since": 1798605093.6990068
-  },
-  {
    "pr": 250,
    "branch": "swiftui/merge",
    "sha": "8a987b1cfd61ad3816e3f7c6a83f572e4dc6e2a2",
@@ -23,14 +9,6 @@
   }
  ],
  "refused": {},
- "test": {
-  "by": "2c20cf7a",
-  "prs": [
-   243,
-   249
-  ],
-  "since": 1798605337.7116828,
-  "beat": 1798605616.3472576
- },
+ "test": null,
  "limit": null
 }
