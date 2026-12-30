@@ -115,7 +115,7 @@ public struct MKMapRect: Hashable, Sendable {
   /// Whether it reaches over the edge of the world, where the other side begins.
   public var spans180thMeridian: Bool { !isNull && (minX < 0 || maxX > MKMapSize.world.width) }
   /// What reaches over the edge, moved to the other side of the world.
-  public func remainder() -> MKMapRect {
+  public var remainder: MKMapRect {
     let world = MKMapSize.world.width
     if isNull { return .null }
     if minX < 0 { return .init(x: minX + world, y: minY, width: min(maxX, 0) - minX, height: height) }

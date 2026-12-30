@@ -14,7 +14,7 @@ import SwiftSyntax
 //  - gives optional members of @objc protocols a default, and calls them without the question mark
 //  - adds, after the last line of a file, the table with which UIKit finds each class's methods
 
-struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = "" }
+struct Function { var name: String; var selector: String; var labels: [String]; var returnsValue: Bool; var isStatic: Bool; var condition = "", throwing = false }
 struct TypeInfo { var isClass = false, isGeneric = false, isPrivate = false; var names: Set<String> = []; var actions: [Function] = []; var outlets: [String] = []; var inherits = false; var overrides: [String] = []; var condition = ""
     /// Overrides in an extension of one of UIKit's classes: the lines that put them in its place. And the methods that a class overrides in its own body.
     var extended: [String] = [], replaced: Set<String> = []
@@ -209,7 +209,7 @@ final class Collector: SyntaxVisitor {
             let given = argument(of: n.attributes, "objc") ?? ""
             let r = n.signature.returnClause?.type.trimmedDescription ?? "Void"
             types[key]!.actions.append(Function(name: base, selector: given.isEmpty ? objcName(base, l) : given, labels: l, returnsValue: r != "Void" && r != "()",
-                                                isStatic: n.modifiers.contains { ["static", "class"].contains($0.name.text) }, condition: condition(n)))
+                                                isStatic: n.modifiers.contains { ["static", "class"].contains($0.name.text) }, condition: condition(n), throwing: n.signature.effectSpecifiers?.throwsClause != nil))
         }
         return .skipChildren
     }
@@ -484,6 +484,9 @@ final class Rewriter: SyntaxVisitor {
             while let q = p, !q.is(FunctionDeclSyntax.self) { p = q.parent }
             if p?.as(FunctionDeclSyntax.self)?.genericParameterClause?.trimmedDescription.contains(": NSError") == true { edits.append((range(m), "_simError")) }
         }
+        // Any class of Objective-C can make its objects, in Swift only `required` allows it.
+        if moduleName != "MapKit", let m = n.calledExpression.as(MemberAccessExprSyntax.self), m.declName.baseName.text == "init", let base = m.base?.trimmedDescription, base != "super", base != "self", base.first?.isUppercase == false,
+           n.trailingClosure == nil, n.arguments.map({ $0.label?.text }) == ["annotation", "reuseIdentifier"] { edits.append((range(m).lowerBound..<range(n.arguments).lowerBound, "MapKit._simMake(\(base), ")) }
         // An error without anything, common in previews and examples. Linux's has no such initializer.
         if n.calledExpression.trimmedDescription == "NSError", n.arguments.isEmpty, n.trailingClosure == nil { edits.append((range(n), "NSError(domain: \"\", code: 0)")) }
         // The methods of URLSession's delegates are optional on Apple's platforms. On Linux they all exist.
@@ -598,7 +601,7 @@ func table(_ types: [String: TypeInfo], _ all: [String: TypeInfo], file: String,
         // One statement for each method: the compiler takes too long over a long list of closures
         var actions = t.actions.filter { !$0.isStatic }.map { a -> String in
             let args = a.labels.enumerated().map { ($1 == "_" ? "" : $1 + ": ") + "a(\($0))" }.joined(separator: ", ")
-            return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
+            return when(a.condition == t.condition ? "" : a.condition, "m[\"\(a.selector)\"] = { o, a in \(a.returnsValue ? "return " : "")\(a.throwing ? "try? " : "")o.`\(a.name)`(\(args))\(a.returnsValue ? "" : "; return nil") }")
         }
         actions += t.outlets.map { "m[\"set\(capitalized($0)):\"] = { o, a in o.\($0) = a(0); return nil }\n" }
         let members = actions.isEmpty ? "[:]" : "m", make = actions.isEmpty ? "" : "\nvar m: [String: @MainActor @Sendable (\(type), UIKit._SIMArguments) -> Any?] = [:]\n\(actions.joined())"

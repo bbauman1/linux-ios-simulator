@@ -349,7 +349,7 @@ extension MKMapViewDelegate {
   open func view(for annotation: any MKAnnotation) -> MKAnnotationView? { views[ObjectIdentifier(annotation)] }
   open func register(_ viewClass: AnyClass?, forAnnotationViewWithReuseIdentifier identifier: String) { classes[identifier] = viewClass as? MKAnnotationView.Type }
   open func dequeueReusableAnnotationView(withIdentifier identifier: String) -> MKAnnotationView? {
-    guard let view = spare[identifier]?.popLast() else { return classes[identifier].map { make($0, identifier) } }
+    guard let view = spare[identifier]?.popLast() else { return classes[identifier].map { _simMake($0, annotation: nil, reuseIdentifier: identifier) } }
     view.prepareForReuse()
     return view
   }

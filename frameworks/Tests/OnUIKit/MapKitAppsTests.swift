@@ -1,6 +1,8 @@
 import CoreLocation
+@_spi(Host) import SwiftUI
+import _MapKit_SwiftUI
+import _SwiftUI_UIKit
 import MapKit
-import SwiftUI
 import UIKit
 
 // How apps use MapKit: views of their own, delegates that pass calls on, and pictures from any thread. None of this may need words that Apple's MapKit doesn't.
@@ -32,6 +34,9 @@ class Stop: MKPointAnnotation {
 }
 extension Array where Element: MKAnnotation {
   func subtracted(_ other: [Element]) -> [Element] { filter { item in !other.contains { $0.isEqual(item) } } }
+}
+extension MKMapView {
+  func fresh<T: MKAnnotationView>(_ type: T.Type) -> T { type.init(annotation: nil, reuseIdentifier: "fresh") }
 }
 /// Hears what a map says, and passes it on to another delegate.
 final class Relay: NSObject, MKMapViewDelegate {
@@ -69,6 +74,7 @@ func picture(_ done: @escaping (UIImage?) -> Void) {
   relay.next = silent; let other = MKPointAnnotation(); other.coordinate = .init(latitude: 41, longitude: 12); map.addAnnotation(other); map.layoutIfNeeded()
   same((map.view(for: other) as? BalloonView)?.glyphText, "B", "a delegate without the method gives way")
   same(StyledView(annotation: stop, reuseIdentifier: nil, style: 3).style, 3, "an initializer of its own")
+  let fresh = map.fresh(PriceView.self); check(fresh.label.superview === fresh && fresh.reuseIdentifier == "fresh", "made from a class that was handed over")
   let all: [MKAnnotation] = [stop, other]; same(all.subtracted([stop]).count, 1, "any annotations"); same([stop].subtracted([stop]).count, 0, "one kind of them")
   let shape: MKOverlay = MKCircle(center: .init(), radius: 5); check(shape.isKind(of: MKCircle.self) && !shape.isKind(of: MKPolygon.self), "kinds")
 
@@ -78,8 +84,8 @@ func picture(_ done: @escaping (UIImage?) -> Void) {
   setenv("SIM_LOCATION", "41.9,12.5", 1); relay.told = []; map.showsUserLocation = true; map.showsUserLocation = false; same(relay.told, ["start", "stop"], "locating")
 
   let world = MKMapSize.world.width, over = MKMapRect(x: world - 100, y: 0, width: 300, height: 10)
-  check(over.spans180thMeridian && !MKMapRect.world.spans180thMeridian, "over the edge"); same(over.remainder(), MKMapRect(x: 0, y: 0, width: 200, height: 10), "what is on the other side")
-  same(MKMapRect(x: -50, y: 0, width: 80, height: 10).remainder(), MKMapRect(x: world - 50, y: 0, width: 50, height: 10), "to the west"); check(MKMapRect(x: 5, y: 5, width: 1, height: 1).remainder().isNull, "nothing")
+  check(over.spans180thMeridian && !MKMapRect.world.spans180thMeridian, "over the edge"); same(over.remainder, MKMapRect(x: 0, y: 0, width: 200, height: 10), "what is on the other side")
+  same(MKMapRect(x: -50, y: 0, width: 80, height: 10).remainder, MKMapRect(x: world - 50, y: 0, width: 50, height: 10), "to the west"); check(MKMapRect(x: 5, y: 5, width: 1, height: 1).remainder.isNull, "nothing")
   let halves = MKMapRect(x: 0, y: 0, width: 10, height: 4).divided(atDistance: 3, from: .maxXEdge); same(halves.slice, MKMapRect(x: 7, y: 0, width: 3, height: 4), "a slice"); same(halves.remainder, MKMapRect(x: 0, y: 0, width: 7, height: 4), "the rest")
 
   // SwiftUI
@@ -91,9 +97,9 @@ func picture(_ done: @escaping (UIImage?) -> Void) {
         .lookAroundViewer(isPresented: .constant(false), initialScene: nil)
     }
   }
-  struct Me: View { let seen: (CLLocation?) -> Void; var body: some View { Map { UserAnnotation(anchor: .center) { me in Circle().frame(width: 10, height: 10).onAppear { seen(me.location) } } } } }
-  setenv("SIM_LOCATION", "41.9,12.5", 1); CLLocationManager().requestWhenInUseAuthorization()
-  var me: CLLocation?; let host = UIHostingController(rootView: Me { me = $0 }); window.rootViewController = host; host.view.layoutIfNeeded(); soon("the device's place") { me != nil }; check(abs((me?.coordinate.latitude ?? 0) - 41.9) < 1e-6, "where it is")
+  struct Me: View { let seen: (CLLocation?) -> Void; var body: some View { Map { UserAnnotation(anchor: .center) { me in let _ = seen(me.location); Circle().frame(width: 10, height: 10) } } } }
+  setenv("SIM_LOCATION", "41.9,12.5", 1); let manager = CLLocationManager(); manager.requestWhenInUseAuthorization()
+  var me: CLLocation?; let host = UIHostingController(rootView: Me { me = $0 }); window.rootViewController = host; host.view.layoutIfNeeded(); soon("the device's place") { host.view.setNeedsLayout(); window.layoutIfNeeded(); return me != nil }; check(abs((me?.coordinate.latitude ?? 0) - 41.9) < 1e-6, "where it is")
   let page = UIHostingController(rootView: Page()); window.rootViewController = page; page.view.layoutIfNeeded(); check(page.view.bounds.width == 300, "a page")
   finish("MapKitAppsTests")
  }

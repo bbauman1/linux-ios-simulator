@@ -435,7 +435,8 @@ public struct MKAnnotationViewZPriority: RawRepresentable, Hashable, Sendable {
   public static let max = Self(rawValue: 1000), defaultSelected = Self(rawValue: 1000), defaultUnselected = Self(rawValue: 500), min = Self(rawValue: 0)
 }
 
-@MainActor func make(_ type: MKAnnotationView.Type, _ identifier: String) -> MKAnnotationView { type.init(annotation: nil, reuseIdentifier: identifier) }
+/// `type.init(annotation:reuseIdentifier:)` in an app. simrewrite puts this there.
+@MainActor public func _simMake<T: MKAnnotationView>(_ type: T.Type, annotation: (any MKAnnotation)?, reuseIdentifier: String?) -> T { type.init(annotation: annotation, reuseIdentifier: reuseIdentifier) }
 @preconcurrency @MainActor open class MKAnnotationView: UIView {
   public enum DragState: UInt, Sendable { case none, starting, dragging, canceling, ending }
   public enum CollisionMode: Int, Sendable { case rectangle, circle, none }
