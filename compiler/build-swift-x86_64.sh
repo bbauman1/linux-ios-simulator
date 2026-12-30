@@ -1,12 +1,14 @@
 #!/usr/bin/env bash
 # x86_64 variant of OpenSwiftProject/toolchain-docker's build-swift-toolchain.sh,
-# reduced to compiler + stdlib + libdispatch for the interop proof.
+# reduced to compiler + stdlib + libdispatch.
+# usage: build-swift-x86_64.sh [SOURCES] [BOOTSTRAP_USR] [INSTALL]. With CCACHE_DIR set, compiled C++ is kept there for the next run.
 set -euo pipefail
-S=/root/work/osp/swift-projects; B=/opt/openswift-bootstrap/usr
+S=${1:-/root/work/osp/swift-projects} B=${2:-/opt/openswift-bootstrap/usr} I=${3:-/opt/openswift/swift-6.3-gnustep}
+cache=(); [ -z "${CCACHE_DIR:-}" ] || cache=(--cmake-c-launcher "$(command -v ccache)" --cmake-cxx-launcher "$(command -v ccache)")
 export SWIFT_BUILD_ROOT=$S/build PATH="$B/bin:$PATH" SWIFTC=$B/bin/swiftc
 export LD_LIBRARY_PATH="$B/lib/swift/linux:$B/lib"
 exec $S/swift/utils/build-script --workspace $S --build-subdir gnustep-x86_64 \
-  --install-prefix /usr --install-destdir /opt/openswift/swift-6.3-gnustep \
+  --install-prefix /usr --install-destdir "$I" "${cache[@]}" \
   --host-target linux-x86_64 --stdlib-deployment-targets=linux-x86_64 \
   --llvm-targets-to-build=X86 \
   --native-clang-tools-path $B/bin --bootstrapping=hosttools \
@@ -14,7 +16,7 @@ exec $S/swift/utils/build-script --workspace $S --build-subdir gnustep-x86_64 \
   --cmake /usr/bin/cmake --ninja-bin /usr/bin/ninja \
   --release --llvm-build-type Release --swift-build-type Release --swift-stdlib-build-type Release \
   --swift-enable-assertions true --swift-stdlib-enable-assertions false \
-  --swift-stdlib-enable-strict-availability false --jobs 5 \
+  --swift-stdlib-enable-strict-availability false --jobs "${JOBS:-5}" \
   --build-swift-libexec true --build-swift-examples false \
   --swift-include-tests false --llvm-include-tests false \
   --build-swift-clang-overlays true --swift-source-dirname swift \

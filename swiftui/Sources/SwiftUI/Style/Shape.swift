@@ -110,6 +110,21 @@ public struct Path: Hashable, Sendable, LosslessStringConvertible {
             angle += step
         }
     }
+    public mutating func addRelativeArc(center: CGPoint, radius: CGFloat, startAngle: Angle, delta: Angle) {
+        addArc(center: center, radius: radius, startAngle: startAngle, endAngle: .radians(startAngle.radians + delta.radians), clockwise: delta.radians < 0)
+    }
+    /// Rounds the corner at `first` between the current point and `second`.
+    public mutating func addArc(tangent1End first: CGPoint, tangent2End second: CGPoint, radius: CGFloat) {
+        guard let start = currentPoint else { return }
+        let a = CGPoint(x: start.x - first.x, y: start.y - first.y), b = CGPoint(x: second.x - first.x, y: second.y - first.y)
+        let lengths = hypot(a.x, a.y) * hypot(b.x, b.y), cross = a.x * b.y - a.y * b.x
+        guard radius > 0, lengths > 0, abs(cross) > lengths * 1e-6 else { return addLine(to: first) }
+        let half = acos(min(max((a.x * b.x + a.y * b.y) / lengths, -1), 1)) / 2, reach = radius / tan(half)
+        func along(_ v: CGPoint) -> CGPoint { let l = hypot(v.x, v.y); return CGPoint(x: first.x + v.x / l * reach, y: first.y + v.y / l * reach) }
+        let from = along(a), to = along(b), side: CGFloat = cross > 0 ? 1 : -1, length = hypot(a.x, a.y)
+        let center = CGPoint(x: from.x - a.y / length * radius * side, y: from.y + a.x / length * radius * side)
+        addArc(center: center, radius: radius, startAngle: .radians(atan2(from.y - center.y, from.x - center.x)), endAngle: .radians(atan2(to.y - center.y, to.x - center.x)), clockwise: cross > 0)
+    }
     public func offsetBy(dx: CGFloat, dy: CGFloat) -> Path {
         mapPoints { CGPoint(x: $0.x + dx, y: $0.y + dy) }
     }
@@ -391,4 +406,44 @@ extension Shape where Self == Capsule { nonisolated public static var capsule: C
 extension Shape where Self == Ellipse { nonisolated public static var ellipse: Ellipse { .init() } }
 extension Shape where Self == RoundedRectangle {
     nonisolated public static func rect(cornerRadius: CGFloat, style: RoundedCornerStyle = .continuous) -> RoundedRectangle { .init(cornerRadius: cornerRadius, style: style) }
+}
+extension Path {
+    /// The rectangle that this goes around once, if it does. Corners too small to see count as none: the whole window is clipped
+    /// to such a shape, and as a path that took a tenth of every frame.
+    @_spi(Host) public var plainRect: CGRect? {
+        guard elements.count <= 60 else { return nil }
+        let box = boundingRect, near: CGFloat = 0.01
+        guard box.width > 1, box.height > 1 else { return nil }
+        var corners: [Int] = [], start: CGPoint?  // rounded rectangles begin in the middle of a side
+        func add(_ p: CGPoint) -> Bool {
+            let left = abs(p.x - box.minX) < near, top = abs(p.y - box.minY) < near
+            guard left || abs(p.x - box.maxX) < near, top || abs(p.y - box.maxY) < near else { return false }
+            let corner = top ? (left ? 0 : 1) : (left ? 3 : 2)
+            if corners.last != corner { corners.append(corner) }
+            return true
+        }
+        // A curve has to stay in one corner. With its ends in two, it can leave the sides.
+        func bend(_ points: CGPoint...) -> Bool {
+            let before = corners.count
+            return before > 0 && points.allSatisfy(add) && corners.count == before
+        }
+        for (index, element) in elements.enumerated() {
+            switch element {
+            case .move(let p):
+                guard index == 0 else { return nil }
+                if !add(p) {
+                    guard min(abs(p.x - box.minX), abs(p.x - box.maxX), abs(p.y - box.minY), abs(p.y - box.maxY)) < near else { return nil }
+                    start = p
+                }
+            case .line(let p): guard add(p) || p == start && index >= elements.count - 2 else { return nil }
+            case .quadCurve(let p, let c): guard bend(c, p) else { return nil }
+            case .curve(let p, let a, let b): guard bend(a, b, p) else { return nil }
+            case .closeSubpath: guard index == elements.count - 1 else { return nil }
+            }
+        }
+        if corners.count == 5, corners[0] == corners[4] { corners.removeLast() }
+        guard corners.count == 4, Set(corners).count == 4 else { return nil }
+        let step = (corners[1] - corners[0] + 4) % 4
+        return step != 2 && (1..<4).allSatisfy { (corners[$0] - corners[$0 - 1] + 4) % 4 == step } ? box : nil
+    }
 }

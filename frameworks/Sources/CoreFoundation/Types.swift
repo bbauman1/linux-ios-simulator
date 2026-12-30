@@ -14,6 +14,7 @@ public let kCFNotFound: CFIndex = -1
 public protocol _CFTyped: AnyObject { static var _cfTypeID: CFTypeID { get } }
 public func CFGetTypeID(_ value: CFTypeRef!) -> CFTypeID {
     switch value {
+    case let made as _CFObject: made.ownType
     case let own as _CFTyped: type(of: own)._cfTypeID
     case is NSString: CFStringGetTypeID()
     case let number as NSNumber: number === kCFBooleanTrue || number === kCFBooleanFalse || String(cString: number.objCType) == "c" ? CFBooleanGetTypeID() : CFNumberGetTypeID()
@@ -23,9 +24,13 @@ public func CFGetTypeID(_ value: CFTypeRef!) -> CFTypeID {
     case is NSDate: CFDateGetTypeID()
     case is NSNull: CFNullGetTypeID()
     case is NSURL: CFURLGetTypeID()
-    case is NSUUID: CFUUIDGetTypeID()
     case is NSError: CFErrorGetTypeID()
     case is NSAttributedString: CFAttributedStringGetTypeID()
+    case is NSLocale: CFLocaleGetTypeID()
+    case is NSTimeZone: CFTimeZoneGetTypeID()
+    case is NSCalendar: CFCalendarGetTypeID()
+    case is NSCharacterSet: CFCharacterSetGetTypeID()
+    case is NSSet: CFSetGetTypeID()
     #if SIM_OBJC_RUNTIME   // The objects behind CGColor, CGImage and others say it themselves.
     case let object as NSObject:
         if case let ask = NSSelectorFromString("sim_cfTypeID"), object.responds(to: ask) {
@@ -44,7 +49,6 @@ public func CFBooleanGetTypeID() -> CFTypeID { 21 }
 public func CFNumberGetTypeID() -> CFTypeID { 22 }
 public func CFErrorGetTypeID() -> CFTypeID { 27 }
 public func CFURLGetTypeID() -> CFTypeID { 29 }
-public func CFUUIDGetTypeID() -> CFTypeID { 38 }
 public func CFDateGetTypeID() -> CFTypeID { 42 }
 public func CFAttributedStringGetTypeID() -> CFTypeID { 62 }
 public func CFEqual(_ a: CFTypeRef!, _ b: CFTypeRef!) -> Bool { a === b || (a as? NSObject).map { $0.isEqual(b) } ?? false }
@@ -52,10 +56,6 @@ public func CFCopyDescription(_ value: CFTypeRef!) -> CFString! { "\(value!)" as
 
 // MARK: Collections
 public func CFArrayGetCount(_ array: CFArray!) -> CFIndex { array.count }
-/// The pointer is valid as long as the array is alive and not changed.
-public func CFArrayGetValueAtIndex(_ array: CFArray!, _ index: CFIndex) -> UnsafeRawPointer! {
-    UnsafeRawPointer(Unmanaged.passUnretained(array.object(at: index) as AnyObject).toOpaque())
-}
 public func CFDictionaryGetCount(_ dictionary: CFDictionary!) -> CFIndex { dictionary.count }
 
 // MARK: Attributed strings

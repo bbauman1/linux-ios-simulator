@@ -36,7 +36,7 @@ with Apple's iOS 18.0 screenshots (iPhone 16) in light and dark and match closel
 
 Set `SIM_IOS=27` when running an app to get glass tab bars, bar buttons, alerts, menus and sheets, and the iOS 26 system colors. Without it
 apps look like iOS 18. `glassEffect(_:in:)`, `GlassEffectContainer` and the `.glass` and `.glassProminent` button styles work
-in either look. The glass itself is drawn by SimRender, described in `rendering/README.md`.
+in either look. Glass buttons and `interactive()` glass grow and light up under a finger. The glass itself is drawn by SimRender, described in `rendering/README.md`.
 
 Measured on test apps 06 and 14 against iOS 27.2 in light and dark. In a tab bar, the selection lifts
 into a lens that follows the finger, and so do the handles of sliders, switches and segmented controls. Pieces of glass in a
@@ -119,16 +119,17 @@ Right-to-left layouts can be checked with `SIM_RTL=1 scripts/run-app.sh`, which 
 
 ## Known gaps
 
-- These compile and change nothing: pointer and hover effects, keyboard shortcuts,
-  `textSelection`, `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
-  accessibility actions, focus, hints and representations (`Modifiers/Accessibility.swift`).
+- These compile and change nothing: pointer and hover effects,
+  `menuOrder` and `fontWidth` (`Modifiers/Hints.swift`). So do
+  accessibility actions, focus and hints (`Modifiers/Accessibility.swift`).
 - `fileImporter`, `fileExporter` and `fileMover` show a folder: the one in `SIM_FILES`, otherwise the app's Documents
   (`Views/FilePickers.swift`). `fileExporter` takes documents, not transferable items yet.
 - An app with several windows opens the first one.
+- `keyboardShortcut` works for buttons on the screen, not for those in closed menus or in `commands`.
+- `TextRenderer` draws each slice as a text of its own, so letters that join, as in Arabic, come out in their separate forms when drawn one by one.
 - `Canvas` mixes colors as sRGB in every mode. Shadows are always below the drawing, tiled images use the whole image, `backdrop` draws nothing, `alphaThreshold` has no upper limit, and a `palette` draws with its first shading.
 - The share sheet shows what is shared and can only copy it, since there are no other apps. The measures of the color panel are guesses, and it has no
   eyedropper, hex field or saved colors.
-- `onScrollPhaseChange` never reports `animating`, for scrolling that an app starts itself.
 - Shaders (`Modifiers/Shaders.swift`) need a `default.metallib` made by `objc-frameworks/metal/metalc`. In one `visualEffect`, a shader runs before blur and color changes, whatever the order.
 - Symbol effects move the whole symbol, not its layers, with timing that is an estimate. So are the sizes in `ContentUnavailableView`.
 - In test runs, how far a flick carries is one factor fitted to test app 03. Live scrolling uses Apple's measured slowdown.

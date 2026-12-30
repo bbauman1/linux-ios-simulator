@@ -21,6 +21,7 @@ open class SRSensorReader: NSObject, @unchecked Sendable {
   open func stopRecording() {  }
   open func fetch(_ a: SRFetchRequest) {  }
   open func fetchDevices() {  }
+  public static func requestAuthorization(sensors: Set<SRSensor>) async throws { try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in requestAuthorization(sensors: sensors, completion: { error in if let error { done.resume(throwing: error) } else { done.resume(returning: ()) } }) } }
 }
 public enum SRAuthorizationStatus: Int, Sendable {
   case authorized

@@ -16,6 +16,8 @@ typedef NS_OPTIONS(NSInteger, UIKeyModifierFlags) {
 @property(nullable, nonatomic, readonly) id propertyList;
 @property(nonatomic) UIMenuElementAttributes attributes;
 @property(nonatomic) UIMenuElementState state;
+/// Sends the action to `target`, or up the responder chain without one.
+- (void)performWithSender:(nullable id)sender target:(nullable id)target NS_SWIFT_NAME(performWithSender(_:target:));
 @end
 /// Runs when its key is pressed. While text is edited, only keys with a modifier run commands.
 @interface UIKeyCommand : UICommand

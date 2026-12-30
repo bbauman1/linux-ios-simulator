@@ -19,9 +19,34 @@ struct DragHandler {
 }
 @MainActor @preconcurrency public protocol Gesture<Value> {
     associatedtype Value
+    associatedtype Body: Gesture
+    var body: Body { get }
     func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>)
 }
+extension Gesture where Body == Never { public var body: Never { fatalError("\(Self.self) has no body") } }
+/// An app's own gesture, made from others.
+extension Gesture where Value == Body.Value {
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) { body._install(target, actions) }
+}
+extension Never: Gesture {
+    public typealias Value = Never
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Never>) {}
+}
+extension Optional: Gesture where Wrapped: Gesture {
+    public typealias Value = Wrapped.Value
+    public typealias Body = Never
+    public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Wrapped.Value>) { self?._install(target, actions) }
+}
+/// Keeps the state that an app's own gestures have, also of those inside other gestures.
+private struct GestureBox<G: Gesture>: DynamicPropertyBox { var gesture: G }
+private struct GestureView<Content: View, G: Gesture>: View {
+    let content: Content
+    var box: GestureBox<G>
+    let isEnabled: Bool, configure: @MainActor (Interaction) -> Void
+    var body: some View { content.interactive { if isEnabled { configure($0); box.gesture._install(_GestureTarget($0), .init()) } } }
+}
 public struct _GestureStep<Base: Gesture>: Gesture {
+    public typealias Body = Never
     public typealias Value = Base.Value
     let base: Base, extend: (inout _GestureActions<Value>) -> Void
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
@@ -65,6 +90,7 @@ extension Gesture {
 extension GestureState where Value: ExpressibleByNilLiteral { public init() { self.init(wrappedValue: nil) } }
 
 public struct TapGesture: Gesture {
+    public typealias Body = Never
     public typealias Value = Void
     public var count: Int
     nonisolated public init(count: Int = 1) { self.count = count }
@@ -75,6 +101,7 @@ public struct TapGesture: Gesture {
 }
 /// A tap that says where it was.
 public struct SpatialTapGesture: Gesture {
+    public typealias Body = Never
     public struct Value: Equatable, Sendable { public var location: CGPoint }
     public var count: Int, coordinateSpace: CoordinateSpace
     nonisolated public init(count: Int = 1, coordinateSpace: CoordinateSpace = .local) { (self.count, self.coordinateSpace) = (count, coordinateSpace) }
@@ -90,6 +117,7 @@ public struct SpatialTapGesture: Gesture {
     }
 }
 public struct LongPressGesture: Gesture {
+    public typealias Body = Never
     public typealias Value = Bool
     public var minimumDuration: Double, maximumDistance: CGFloat
     nonisolated public init(minimumDuration: Double = 0.5, maximumDistance: CGFloat = 10) { (self.minimumDuration, self.maximumDistance) = (minimumDuration, maximumDistance) }
@@ -100,6 +128,7 @@ public struct LongPressGesture: Gesture {
     }
 }
 public struct DragGesture: Gesture {
+    public typealias Body = Never
     public struct Value: Equatable, Sendable {
         public var time: Date, location: CGPoint, startLocation: CGPoint, velocity: CGSize
         public var translation: CGSize { CGSize(width: location.x - startLocation.x, height: location.y - startLocation.y) }
@@ -124,6 +153,7 @@ public struct DragGesture: Gesture {
 /// Two gestures, where the second starts only after the first has succeeded. A long press can come
 /// before a drag. Other pairs run without waiting for each other.
 public struct SequenceGesture<First: Gesture, Second: Gesture>: Gesture {
+    public typealias Body = Never
     public enum Value { case first(First.Value), second(First.Value, Second.Value?) }
     public var first: First, second: Second
     nonisolated public init(_ first: First, _ second: Second) { (self.first, self.second) = (first, second) }
@@ -141,6 +171,7 @@ public struct SequenceGesture<First: Gesture, Second: Gesture>: Gesture {
 }
 extension SequenceGesture.Value: Equatable where First.Value: Equatable, Second.Value: Equatable {}
 public struct SimultaneousGesture<First: Gesture, Second: Gesture>: Gesture {
+    public typealias Body = Never
     public struct Value { public var first: First.Value?, second: Second.Value? }
     public var first: First, second: Second
     nonisolated public init(_ first: First, _ second: Second) { (self.first, self.second) = (first, second) }
@@ -161,6 +192,7 @@ public struct SimultaneousGesture<First: Gesture, Second: Gesture>: Gesture {
     }
 }
 public struct ExclusiveGesture<First: Gesture, Second: Gesture>: Gesture {
+    public typealias Body = Never
     public enum Value { case first(First.Value), second(Second.Value) }
     public var first: First, second: Second
     nonisolated public init(_ first: First, _ second: Second) { (self.first, self.second) = (first, second) }
@@ -176,6 +208,7 @@ extension Gesture {
 }
 /// A gesture that gives other values than the one it is made from.
 public struct _MapGesture<Base: Gesture, Value>: Gesture {
+    public typealias Body = Never
     let base: Base, transform: (Base.Value) -> Value
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) {
         base._install(target, .init(changed: { actions.changed(transform($0)) }, ended: { actions.ended(transform($0)) }, finished: actions.finished))
@@ -183,6 +216,7 @@ public struct _MapGesture<Base: Gesture, Value>: Gesture {
 }
 /// A gesture whose type is hidden.
 public struct AnyGesture<Value>: Gesture {
+    public typealias Body = Never
     private let install: (_GestureTarget, _GestureActions<Value>) -> Void
     public init<G: Gesture>(_ gesture: G) where G.Value == Value { install = { gesture._install($0, $1) } }
     public func _install(_ target: _GestureTarget, _ actions: _GestureActions<Value>) { install(target, actions) }
@@ -197,12 +231,11 @@ public struct GestureMask: OptionSet, Sendable {
 }
 extension View {
     /// Gestures on views inside win over those outside.
-    nonisolated public func gesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { interactive { if isEnabled { gesture._install(_GestureTarget($0), .init()) } } }
+    nonisolated public func gesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { _ in } }
     /// Turning off only the gestures of the views inside is not supported yet.
     nonisolated public func gesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { self.gesture(gesture, isEnabled: mask.contains(.gesture)) }
     nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { simultaneousGesture(gesture, isEnabled: mask.contains(.gesture)) }
     nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, including mask: GestureMask) -> some View { highPriorityGesture(gesture, isEnabled: mask.contains(.gesture)) }
-    nonisolated public func gesture<G: Gesture>(_ gesture: G?) -> some View { interactive { gesture?._install(_GestureTarget($0), .init()) } }
-    nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { interactive { if isEnabled { $0.isSimultaneous = true; gesture._install(_GestureTarget($0), .init()) } } }
-    nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { interactive { if isEnabled { $0.isHighPriority = true; gesture._install(_GestureTarget($0), .init()) } } }
+    nonisolated public func simultaneousGesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { $0.isSimultaneous = true } }
+    nonisolated public func highPriorityGesture<G: Gesture>(_ gesture: G, isEnabled: Bool = true) -> some View { GestureView(content: self, box: .init(gesture: gesture), isEnabled: isEnabled) { $0.isHighPriority = true } }
 }
