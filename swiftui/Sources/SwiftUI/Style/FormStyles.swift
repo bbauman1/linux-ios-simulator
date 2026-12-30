@@ -94,7 +94,6 @@ public struct PaletteSelectionEffect: Hashable, Sendable {
 }
 public struct DialogSeverity: Hashable, Sendable { let name: String; public static let automatic = Self(name: "automatic"), critical = Self(name: "critical"), standard = Self(name: "standard") }
 extension View {
-    nonisolated public func presentationSizing<S: PresentationSizing>(_ sizing: S) -> some View { self }
     nonisolated public func searchPresentationToolbarBehavior(_ behavior: SearchPresentationToolbarBehavior) -> some View { self }
     /// With `disabled`, the menu stays open after a choice.
     nonisolated public func menuActionDismissBehavior(_ behavior: MenuActionDismissBehavior) -> some View { trait { $0.menu.staysOpen = behavior == .disabled } }
@@ -120,7 +119,6 @@ public enum LegibilityWeight: Hashable, Sendable { case regular, bold }
 /// What an iPhone in daily use answers.
 extension EnvironmentValues {
     public var legibilityWeight: LegibilityWeight? { get { .regular } set {} }
-    public var isLuminanceReduced: Bool { get { false } set {} }
     public var isSceneCaptured: Bool { get { false } set {} }
     public var isTabBarShowingSections: Bool { false }
 }

@@ -17,10 +17,12 @@ installs it from Ubuntu, and builds it on your machine. Anyone who hands out bui
 | `CGFloat.swift` and the files in `corelibs/`, some shortened, from [swift-corelibs-foundation](https://github.com/swiftlang/swift-corelibs-foundation) | `compiler/overlay/CoreFoundation/`, `compiler/overlay/Foundation/corelibs/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
 | [OpenCombine](https://github.com/OpenCombine/OpenCombine), as one module | `swiftui/Sources/Combine/` | MIT, [text](swiftui/Sources/Combine/LICENSE-OpenCombine) |
 | Lines of [swift-foundation](https://github.com/swiftlang/swift-foundation), inside a patch that changes them | `frameworks/patches/` | Apache 2.0 with Runtime Library Exception, [text](compiler/patches/LICENSE-swift.txt) |
+| The table of PDF417 bars, and the way through Aztec and PDF417 codes, from [ZXing](https://github.com/zxing/zxing), rewritten in Swift | `frameworks/Sources/CoreImage/Barcodes.swift`, `BarcodeTable.swift` | Apache 2.0, [text](licenses/zxing.txt) |
 | Files that [CocoaPods](https://github.com/CocoaPods/CocoaPods) generates in a project, as a test fixture | `xcode-build/Tests/SimBuildCoreTests/Fixtures/Pods/` | MIT |
 | Coastlines, countries, states, lakes, rivers and main roads of [Natural Earth](https://www.naturalearthdata.com), simplified by `frameworks/scripts/make-world.py`, and its airports | `world.bin` and `places.bin` in `frameworks/Sources/_MapData` | Public domain |
 | Names, places and populations of cities from [GeoNames](https://www.geonames.org), by way of [geonamescache](https://github.com/yaph/geonamescache) | `frameworks/Sources/_MapData/places.bin` | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), data of GeoNames shortened and converted |
 | [bcdec](https://github.com/iOrange/bcdec) and [etcdec](https://github.com/iOrange/etcdec) by Sergii Kudlai, unchanged | `objc-frameworks/src/third_party/` | MIT or public domain, [text](licenses/bcdec-etcdec.txt) |
+| [LZFSE](https://github.com/lzfse/lzfse) at e634ca5, unchanged | `frameworks/Sources/Compression/lzfse/` | BSD 3-Clause, [text](licenses/lzfse.txt) |
 
 ## Downloaded while an app shows a map
 

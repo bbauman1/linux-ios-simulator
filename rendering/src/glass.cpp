@@ -1231,7 +1231,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
         SkIRect area = m.box;
         if (!area.intersect(clip)) return true;
         SkBitmap aside;
-        const bool direct = canvas->isClipRect();
+        const bool direct = canvas->isClipRect() || clip_leaves(canvas, area);
         if (!direct) {
             aside.allocPixels(SkImageInfo::Make(area.width(), area.height(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, info.refColorSpace()));
             canvas->readPixels(aside.pixmap(), area.fLeft, area.fTop);
@@ -1252,10 +1252,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
         });
         if (!direct) {
             aside.setImmutable();
-            canvas->save();
-            canvas->resetMatrix();
-            canvas->drawImage(aside.asImage(), (float)area.fLeft, (float)area.fTop);
-            canvas->restore();
+            draw_clipped(canvas, aside.asImage().get(), area.topLeft());
         }
         return true;
     }
@@ -1292,14 +1289,14 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
     }
 
     // Write straight to the pixels when the clip is a rectangle; otherwise let Skia clip a picture of the result.
-    const bool direct = canvas->isClipRect();
     SkBitmap aside;
     SkIRect area = m.box;
     if (!m.shade.empty()) area.join(m.shadow_box);
     if (!area.intersect(clip)) return true;
+    const bool direct = canvas->isClipRect() || clip_leaves(canvas, area);
     if (!direct) {
         aside.allocPixels(SkImageInfo::Make(area.width(), area.height(), kRGBA_8888_SkColorType, kPremul_SkAlphaType, info.refColorSpace()));
-        aside.eraseColor(0);
+        in_bands(area.height(), area.width(), [&](int first, int last) { std::memset(aside.getAddr32(0, first), 0, (size_t)(last - first) * aside.rowBytes()); });
         pixels = (uint8_t *)aside.getPixels();
         stride = aside.rowBytes();
         origin = {area.fLeft, area.fTop};
@@ -1360,10 +1357,7 @@ bool draw_glass(SkCanvas *canvas, const std::vector<GlassShape> &given, const Gl
     if (lit) cache.luminance = (float)(light / (double)lit);
     if (!direct) {
         aside.setImmutable();
-        canvas->save();
-        canvas->resetMatrix();
-        canvas->drawImage(aside.asImage(), (float)area.fLeft, (float)area.fTop);
-        canvas->restore();
+        draw_clipped(canvas, aside.asImage().get(), area.topLeft());
     }
     return true;
 }

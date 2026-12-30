@@ -35,7 +35,7 @@ final class Database: @unchecked Sendable {
     struct Event: Codable { var type: Int, start: Date, end: Date }
     struct Sample: Codable {
       var number: Int, id: UUID, type: String, start: Date, end: Date, metadata: Data?, source: [String]; var amount: Amount?, value: Int?
-      var activity: UInt?, duration: Double?, energy: Amount?, distance: Amount?, events: [Event]?, parts: [Sample]?, device: [String?]?
+      var activity: UInt?, duration: Double?, energy: Amount?, distance: Amount?, events: [Event]?, parts: [Sample]?, device: [String?]?, rows: [[Double]]?
     }
     struct Gone: Codable { var number: Int, type: String, id: UUID }
     var last = 0, samples: [Sample] = [], deleted: [Gone] = [], share: [String: Bool] = [:], read: Set<String> = []
@@ -60,6 +60,7 @@ final class Database: @unchecked Sendable {
       out.events = workout.workoutEvents?.map { .init(type: $0.type.rawValue, start: $0.dateInterval.start, end: $0.dateInterval.end) }
     }
     out.parts = (sample as? HKCorrelation)?.objects.map { saved(0, $0) }
+    out.rows = (sample as? HKSeriesSample)?.rows
     return out
   }
   private static func sample(_ s: Saved.Sample) -> HKSample {
@@ -74,6 +75,8 @@ final class Database: @unchecked Sendable {
     case let type as HKQuantityType: result = HKQuantitySample(type: type, quantity: quantity(s.amount)!, start: s.start, end: s.end, device: device, metadata: metadata)
     case let type as HKCategoryType: result = HKCategorySample(type: type, value: s.value ?? 0, start: s.start, end: s.end, device: device, metadata: metadata)
     case let type as HKCorrelationType: result = HKCorrelation(type: type, start: s.start, end: s.end, objects: Set((s.parts ?? []).map(sample)), metadata: metadata)
+    case let type as HKSeriesType:
+      result = type == .workoutRoute() ? HKWorkoutRoute(type, s.start, s.end, s.rows ?? [], device, metadata) : HKHeartbeatSeriesSample(type, s.start, s.end, s.rows ?? [], device, metadata)
     default:
       let events = s.events?.map { HKWorkoutEvent(type: .init(rawValue: $0.type) ?? .marker, dateInterval: DateInterval(start: $0.start, end: $0.end), metadata: nil) }
       result = HKWorkout(.init(rawValue: s.activity ?? 3000) ?? .other, s.start, s.end, duration: s.duration, energy: quantity(s.energy), distance: quantity(s.distance), events: events, device: device, metadata: metadata)
@@ -89,9 +92,19 @@ final class Database: @unchecked Sendable {
   }
   private func changed(_ types: Set<HKSampleType>) { for (_, wanted, run) in watchers.values where !wanted.isDisjoint(with: types) { queue.async(execute: run) } }
 
-  var denied: Bool { ProcessInfo.processInfo.environment["SIM_HEALTH"] == "deny" }
-  func allow(share types: Set<HKSampleType>, read others: Set<HKObjectType>) throws {
-    try lock.withLock { for type in types where share[type.identifier] == nil { share[type.identifier] = !denied }; read.formUnion(others.map(\.identifier)); try write() }
+  /// Asks once for what wasn't asked for before. The question allows or refuses all of it, where iOS has a switch for each type.
+  func ask(share types: Set<HKSampleType>, read others: Set<HKObjectType>, _ done: @escaping @Sendable ((any Error)?) -> Void) {
+    let new = lock.withLock { types.contains { share[$0.identifier] == nil } || others.contains { !read.contains($0.identifier) } }
+    let answer: @Sendable (Bool) -> Void = { allowed in self.queue.async { do { try self.allow(share: types, read: others, allowed); done(nil) } catch { done(error) } } }
+    switch ProcessInfo.processInfo.environment["SIM_HEALTH"] {
+    case "deny": answer(false)
+    case nil where new && !(types.isEmpty && others.isEmpty):
+      simulatorAsk(forAccessTo: "health", purposes: types.isEmpty ? ["NSHealthShareUsageDescription"] : ["NSHealthUpdateUsageDescription", "NSHealthShareUsageDescription"], title: "“\(simulatorAppName)” would like to access\(types.isEmpty ? "" : " and update") your Health data", answer: answer)
+    default: answer(true)
+    }
+  }
+  func allow(share types: Set<HKSampleType>, read others: Set<HKObjectType>, _ allowed: Bool) throws {
+    try lock.withLock { for type in types where share[type.identifier] == nil { share[type.identifier] = allowed }; read.formUnion(others.map(\.identifier)); try write() }
   }
   func check(_ type: HKSampleType) throws {
     if type is HKCorrelationType { return }  // only its parts need permission
@@ -147,11 +160,12 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
   private func run(_ completion: @escaping @Sendable (Bool, (any Error)?) -> Void, _ body: @escaping @Sendable () throws -> Void) {
     database.queue.async { do { try body(); completion(true, nil) } catch { completion(false, error) } }
   }
-  /// There is no sheet: everything is allowed, or with SIM_HEALTH=deny refused.
   open func requestAuthorization(toShare share: Set<HKSampleType>?, read: Set<HKObjectType>?, completion: @escaping @Sendable (Bool, (any Error)?) -> Void) {
-    run(completion) { try Database.shared.allow(share: share ?? [], read: read ?? []) }
+    database.ask(share: share ?? [], read: read ?? []) { completion($0 == nil, $0) }
   }
-  open func requestAuthorization(toShare share: Set<HKSampleType>, read: Set<HKObjectType>) async throws { try database.allow(share: share, read: read) }
+  open func requestAuthorization(toShare share: Set<HKSampleType>, read: Set<HKObjectType>) async throws {
+    try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, any Error>) in database.ask(share: share, read: read) { if let error = $0 { done.resume(throwing: error) } else { done.resume() } } }
+  }
   open func getRequestStatusForAuthorization(toShare share: Set<HKSampleType>, read: Set<HKObjectType>, completion: @escaping @Sendable (HKAuthorizationRequestStatus, (any Error)?) -> Void) {
     let known = database.lock.withLock { share.allSatisfy { database.share[$0.identifier] != nil } && read.allSatisfy { database.read.contains($0.identifier) } }
     database.queue.async { completion(known ? .unnecessary : .shouldRequest, nil) }
@@ -173,11 +187,6 @@ open class HKHealthStore: NSObject, @unchecked Sendable {
     database.queue.async { [self] in do { let found = try matching(type, predicate); if !found.isEmpty { try Database.shared.delete(found) }; completion(true, found.count, nil) } catch { completion(false, 0, error) } }
   }
   @discardableResult open func deleteObjects(of type: HKObjectType, predicate: NSPredicate) async throws -> Int { let found = try matching(type, predicate); if !found.isEmpty { try database.delete(found) }; return found.count }
-  open func biologicalSex() throws -> HKBiologicalSexObject { HKBiologicalSexObject() }
-  open func bloodType() throws -> HKBloodTypeObject { HKBloodTypeObject() }
-  open func fitzpatrickSkinType() throws -> HKFitzpatrickSkinTypeObject { HKFitzpatrickSkinTypeObject() }
-  open func wheelchairUse() throws -> HKWheelchairUseObject { HKWheelchairUseObject() }
-  open func dateOfBirthComponents() throws -> DateComponents { throw HKError(.errorNoData) }
   open func execute(_ query: HKQuery) { query.start() }
   open func stop(_ query: HKQuery) { database.lock.withLock { _ = database.watchers.removeValue(forKey: ObjectIdentifier(query)) } }
   /// Nothing wakes an app in the background.

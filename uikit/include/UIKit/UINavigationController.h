@@ -25,6 +25,7 @@ typedef NS_ENUM(NSInteger, UIBarButtonSystemItem) {
 @property(nullable, nonatomic, copy) UIColor *foregroundColor, *backgroundColor;
 @property(nullable, nonatomic, copy) UIFont *font;
 @end
+@class UIBarButtonItemGroup;
 @interface UIBarButtonItem : UIBarItem <UIPopoverPresentationControllerSourceItem>
 - (instancetype)initWithTitle:(nullable NSString *)title style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
 - (instancetype)initWithImage:(nullable UIImage *)image style:(UIBarButtonItemStyle)style target:(nullable id)target action:(nullable SEL)action;
@@ -98,7 +99,11 @@ typedef NS_ENUM(NSInteger, UINavigationItemStyle) { UINavigationItemStyleNavigat
 typedef NS_ENUM(NSInteger, UINavigationItemLargeTitleDisplayMode) {
   UINavigationItemLargeTitleDisplayModeAutomatic, UINavigationItemLargeTitleDisplayModeAlways, UINavigationItemLargeTitleDisplayModeNever,
 };
-@class UIDocumentProperties, UIActivityViewController, UINavigationItem;
+typedef NS_ENUM(NSInteger, UINavigationItemSearchBarPlacement) {
+  UINavigationItemSearchBarPlacementAutomatic, UINavigationItemSearchBarPlacementInline, UINavigationItemSearchBarPlacementStacked,
+  UINavigationItemSearchBarPlacementIntegrated, UINavigationItemSearchBarPlacementIntegratedCentered, UINavigationItemSearchBarPlacementIntegratedButton,
+};
+@class UIDocumentProperties, UIActivityViewController, UINavigationItem, UIDeferredMenuElement;
 @protocol UIDragSession;
 @protocol UINavigationItemRenameDelegate <NSObject>
 - (void)navigationItem:(UINavigationItem *)navigationItem didEndRenamingWithTitle:(NSString *)title NS_SWIFT_NAME(navigationItem(_:didEndRenamingWith:));
@@ -155,6 +160,13 @@ typedef NS_ENUM(NSInteger, UINavigationItemTitleAlignment) { UINavigationItemTit
 @property(nonatomic, copy) NSArray<UIBarButtonItemGroup *> *leadingItemGroups, *trailingItemGroups, *centerItemGroups;
 @property(nullable, nonatomic, strong) UIBarButtonItemGroup *pinnedTrailingGroup;
 @property(nonatomic) UINavigationItemStyle style;
+/// More for the menu at the end of the bar, on wide screens.
+@property(nullable, nonatomic, copy) UIDeferredMenuElement *additionalOverflowItems;
+/// Automatic is in the row of the buttons on an iPad, and below the titles or at the bottom of the screen on an iPhone.
+@property(nonatomic) UINavigationItemSearchBarPlacement preferredSearchBarPlacement;
+@property(nonatomic, readonly) UINavigationItemSearchBarPlacement searchBarPlacement;
+/// Kept: people can't rearrange the buttons.
+@property(nullable, nonatomic, copy) NSString *customizationIdentifier;
 /// A line of small text above the title, which makes the bar taller.
 @property(nullable, nonatomic, copy) NSString *prompt;
 /// Opens from the title. The suggested actions are renaming, for an item with a rename delegate, and duplicate:, move:,
