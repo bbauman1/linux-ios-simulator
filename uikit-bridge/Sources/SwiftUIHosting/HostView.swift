@@ -29,7 +29,7 @@ private func now() -> Double { UIKit.CACurrentMediaTime() }
         if let d = drawings[isDark] { return d }
         let d = Drawing(text: text, assets: AssetCatalog(folder: nil, scale: UIScreen.main.scale, isDark: isDark))
         drawings[isDark] = d
-        _ = DynamicColor.install
+        _ = NamedColors.install
         return d
     }
 }
