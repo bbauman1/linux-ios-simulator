@@ -31,17 +31,6 @@
    "on": "2d7da95180e3fd88140cfbf7707b2ad0a1f3b434"
   },
   {
-   "pr": 1000021,
-   "branch": "rendering/engine",
-   "sha": "b275f20cc6f12972ddf71d1a2d71c73cd99693e1",
-   "title": "Draw tilted pages and cards on all cores",
-   "body": "A page or a card that tilts in 3D and holds a shadow, a blur or a round clip was drawn on one core. Now it is first drawn flat into a picture of its own, on all cores, and only that picture is tilted, row by row (`tilted_rows.cpp`).\n\nWhat else made these pages slow, and helps elsewhere too:\n\n- Skia checks whether a smooth clip comes to a plain rectangle, but by mistake that only worked in the first row of a picture. So everything in the middle of a page with round corners took the slow way. The check is corrected through the linker, as with our other changes to Skia.\n- Where a clip's edges lie between pixels, the middle of a picture or shadow now takes the fast way, and only the edges the slow one.\n- Copies of pictures at a new size are made by our own row code.\n\nDrawing in ms a picture, iPhone 17, four cores, old and new in turns: a page that turns aside like a drawer 37 to 19, turning covers with blur 25 to 14, pages of cards that slide sideways 5.8 to 4.5. Other screens stay as they were.\n\nTests: a new one compares turned cards with drawing them in place. All renderer tests pass, also with 60 random scenes each.",
-   "since": 1798665619.6847095,
-   "ok": "b275f20cc6f12972ddf71d1a2d71c73cd99693e1",
-   "on": "2d7da95180e3fd88140cfbf7707b2ad0a1f3b434",
-   "pull": 528
-  },
-  {
    "pr": 1000023,
    "branch": "viewer/shortcuts",
    "sha": "b9814c27acd9c3f0ca77a4834beff5537434b769",
@@ -479,7 +468,9 @@
   1000017,
   1000019,
   1000017,
-  504
+  504,
+  504,
+  1000021
  ],
  "last": 1000035,
  "pulls": {
