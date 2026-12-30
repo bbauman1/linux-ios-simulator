@@ -227,7 +227,7 @@ final class Collector: SyntaxVisitor {
                 if let observers = observers(b) {
                     let calls = observers.map { "\($0.accessorSpecifier.text) { \(own)_\($0.accessorSpecifier.text)(\($0.accessorSpecifier.text == "didSet" ? "oldValue" : "newValue")) }" }
                     extend(key, n, "\"\(id)\") { o, _ in return o.\(id) }")
-                    types[key]!.overrides.append("\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(calls.joined(separator: " ")) }")
+                    types[key]!.overrides.append((id, "\(lead(e, n.attributes, n.modifiers)) var \(id)\(type) { \(calls.joined(separator: " ")) }"))
                     continue
                 }
                 let body = settable ? "get { \(own) } set { \(own) = newValue }" : own

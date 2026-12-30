@@ -142,9 +142,3 @@ extension UIContentSizeCategory {
     /// The new category's place in the user info of `didChangeNotification`
     public static var newValueUserInfoKey: String { "UIContentSizeCategoryNewValueKey" }
 }
-extension UILayoutPriority {
-    public static func + (a: Self, b: Float) -> Self { Self(rawValue: a.rawValue + b) }
-    public static func - (a: Self, b: Float) -> Self { Self(rawValue: a.rawValue - b) }
-    public static func += (a: inout Self, b: Float) { a = a + b }
-    public static func -= (a: inout Self, b: Float) { a = a - b }
-}
