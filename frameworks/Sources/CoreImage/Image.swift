@@ -249,6 +249,10 @@ public final class CIColor: NSObject, @unchecked Sendable {
   public static let black = CIColor(red: 0, green: 0, blue: 0), white = CIColor(red: 1, green: 1, blue: 1), clear = CIColor(red: 0, green: 0, blue: 0, alpha: 0), gray = CIColor(red: 0.5, green: 0.5, blue: 0.5)
   public static let red = CIColor(red: 1, green: 0, blue: 0), green = CIColor(red: 0, green: 1, blue: 0), blue = CIColor(red: 0, green: 0, blue: 1), yellow = CIColor(red: 1, green: 1, blue: 0), cyan = CIColor(red: 0, green: 1, blue: 1), magenta = CIColor(red: 1, green: 0, blue: 1)
   public var numberOfComponents: Int { 4 }
+  /// Red, green, blue and alpha, for as long as the color lives
+  public private(set) lazy var components: UnsafePointer<CGFloat> = { let all = UnsafeMutablePointer<CGFloat>.allocate(capacity: 4); all.initialize(from: [red, green, blue, alpha], count: 4); made = all; return UnsafePointer(all) }()
+  private var made: UnsafeMutablePointer<CGFloat>?
+  deinit { made?.deallocate() }
   public var colorSpace: CGColorSpace { CGColorSpace(name: CGColorSpace.sRGB)! }
   var light: SIMD4<Float> { .init(linear(Float(red)), linear(Float(green)), linear(Float(blue)), Float(alpha)) }
   var premultiplied: SIMD4<Float> { var v = light * Float(alpha); v.w = Float(alpha); return v }

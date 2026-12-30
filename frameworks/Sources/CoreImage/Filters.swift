@@ -336,7 +336,7 @@ let recipes: [String: Recipe] = {
     let c = f.point(kCIInputCenterKey), cx = Float(c.x), cy = Float(c.y), size = max(f.number(kCIInputWidthKey), 1)
     return gradient(f) { x, y in Float(abs(Int(((x - cx) / size).rounded(.down)) + Int(((y - cy) / size).rounded(.down))) % 2) }
   }
-  all["CIQRCodeGenerator"] = Recipe(["inputCorrectionLevel": "M"], images: []) { f in
+  all["CIQRCodeGenerator"] = Recipe(["inputCorrectionLevel": "M"], images: ["inputMessage"]) { f in
     guard let data = f.value(forKey: "inputMessage") as? Data ?? (f.value(forKey: "inputMessage") as? NSData).map({ $0 as Data }), let code = qrCode([UInt8](data), level: f.value(forKey: "inputCorrectionLevel") as? String ?? "M") else { return nil }
     // One white pixel all around, as Core Image leaves it
     let n = code.count, black = SIMD4<Float>(0, 0, 0, 1), white = SIMD4<Float>.one

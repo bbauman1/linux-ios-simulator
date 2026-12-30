@@ -230,7 +230,7 @@ func addGenerators(_ all: inout [String: Recipe]) {
     let c = f.spot(kCIInputCenterKey), r = f.number("inputHaloRadius"), w = max(f.number("inputHaloWidth"), 0.1), over = f.number("inputHaloOverlap"), k = f.number("inputStriationStrength"), hard = f.number("inputStriationContrast"), time = f.number(kCIInputTimeKey), color = f.color(kCIInputColorKey).light
     return { p in let d = p - c, l = d.length, line = 1 - k * 0.5 * (1 - streaks(atan2(d.y, d.x), time, hard)); func ring(_ at: Float) -> Float { let t = (l - r - at * w * (1 - over) * 0.5) / w * 2; return max(1 - t * t, 0) }; let v = SIMD4(ring(1), ring(0), ring(-1), 0) * color * line; return .init(v.x, v.y, v.z, min(max(v.x, v.y, v.z), 1)) }
   }
-  all["CICode128BarcodeGenerator"] = Recipe(["inputQuietSpace": 10, "inputBarcodeHeight": 32], images: []) { f in
+  all["CICode128BarcodeGenerator"] = Recipe(["inputQuietSpace": 10, "inputBarcodeHeight": 32], images: ["inputMessage"]) { f in
     guard let data = f.value(forKey: "inputMessage") as? Data ?? (f.value(forKey: "inputMessage") as? NSData).map({ $0 as Data }), let bars = code128([UInt8](data)) else { return nil }
     let quiet = min(max(Int(f.number("inputQuietSpace")), 0), 100), high = min(max(Int(f.number("inputBarcodeHeight")), 1), 500), w = bars.count + 2 * quiet, h = high + 2 * quiet
     return CIImage(CGRect(x: 0, y: 0, width: w, height: h)) { Pixels($0) { x, y in x < 0 || y < 0 || x >= w || y >= h ? .zero : opaque(y >= quiet && y < quiet + high && bars.indices.contains(x - quiet) && bars[x - quiet] ? 0 : 1) } }
