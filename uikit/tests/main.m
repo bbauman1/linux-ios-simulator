@@ -42,6 +42,78 @@ static void WriteOutput(NSString *dir, NSString *name) {
   [j writeToFile:[dir stringByAppendingPathComponent:[name stringByAppendingString:@".json"]] atomically:YES];
 }
 
+// The status bar over the app: its colour follows the page, or what the page asks for.
+extern NSString *SIMHostStatusBar(void);
+extern BOOL SIMRender(void);
+@interface BarPage : UIViewController @property(nonatomic) UIStatusBarStyle style; @property(nonatomic) BOOL hides; @property(nonatomic) int asked; @end
+@implementation BarPage
+- (UIStatusBarStyle)preferredStatusBarStyle { self.asked++; return self.style; }
+- (BOOL)prefersStatusBarHidden { return self.hides; }
+@end
+static NSString *BarNow(void) { SIMHostAdvance(0.05); SIMRender(); return SIMHostStatusBar(); }
+static void TestStatusBar(NSString *dir) {
+  BarPage *page = [BarPage new];
+  page.view.backgroundColor = UIColor.whiteColor;
+  gWindow.rootViewController = page;
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  WriteOutput(dir, @"status-dark");
+  // The page's colour decides, not dark mode.
+  SIMHostSetDarkMode(YES);
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  SIMHostSetDarkMode(NO);
+  page.view.backgroundColor = UIColor.blackColor;
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  WriteOutput(dir, @"status-light");
+  // It never makes a frame of its own.
+  SIMRender();
+  int asked = page.asked;
+  for (int i = 0; i < 5; i++) { SIMHostAdvance(0.05); CHECK(!SIMRender()); }
+  CHECK(page.asked == asked, "asked %d more times", page.asked - asked);
+  // Asking for a style, which counts from setNeedsStatusBarAppearanceUpdate on.
+  page.style = UIStatusBarStyleDarkContent;
+  CHECK([BarNow() isEqual:@"light"]);
+  [page setNeedsStatusBarAppearanceUpdate];
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  page.hides = YES;
+  [page setNeedsStatusBarAppearanceUpdate];
+  CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  CHECK(UIApplication.sharedApplication.statusBarHidden);
+  WriteOutput(dir, @"status-hidden");
+  // A page in front that fills the screen decides; a sheet doesn't.
+  BarPage *front = [BarPage new];
+  front.style = UIStatusBarStyleLightContent;
+  front.modalPresentationStyle = UIModalPresentationPageSheet;
+  [page presentViewController:front animated:NO completion:nil];
+  CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  [page dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(0.5);
+  front.modalPresentationStyle = UIModalPresentationFullScreen;
+  [page presentViewController:front animated:NO completion:nil];
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  [page dismissViewControllerAnimated:NO completion:nil];
+  SIMHostAdvance(0.5);
+  CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  // In a navigation controller the bar's style decides, and the page whether it hides.
+  BarPage *inner = [BarPage new];
+  inner.style = UIStatusBarStyleLightContent;
+  inner.view.backgroundColor = UIColor.whiteColor;
+  UINavigationController *nav = [[UINavigationController alloc] initWithRootViewController:inner];
+  UITabBarController *tabs = [UITabBarController new];
+  tabs.viewControllers = @[ nav ];
+  gWindow.rootViewController = tabs;
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+  nav.navigationBar.barStyle = UIBarStyleBlack;
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  nav.navigationBar.barStyle = UIBarStyleDefault;
+  nav.navigationBarHidden = YES;
+  CHECK([BarNow() isEqual:@"light"], "%@", SIMHostStatusBar());
+  inner.hides = YES;
+  [inner setNeedsStatusBarAppearanceUpdate];
+  CHECK([BarNow() isEqual:@"hidden"], "%@", SIMHostStatusBar());
+  FreshRoot();
+  CHECK([BarNow() isEqual:@"dark"], "%@", SIMHostStatusBar());
+}
+
 static void TestHello(NSString *dir) {
   CHECK(([gLog isEqualToArray:@[ @"willConnect", @"viewDidLoad", @"viewWillAppear", @"viewDidAppear" ]]), "%@", gLog);
   SIMHostSetDarkMode(YES);
@@ -5859,6 +5931,7 @@ int main(int argc, char **argv) {
         if (!strcmp(argv[3], "banners")) { TestBanners(dir); TestPromptAndBubble(dir); }
         if (!strcmp(argv[3], "lists")) { TestTextLists(); TestListMarkers(dir); }
         if (!strcmp(argv[3], "lists")) TestListEditing(dir);
+        if (!strcmp(argv[3], "statusbar")) TestStatusBar(dir);
         if (!strcmp(argv[3], "grids")) TestCollectionMembers(dir);
         printf("%d checks, %d failed\n", gChecks, gFailures);
         return gFailures != 0;
@@ -5892,6 +5965,7 @@ int main(int argc, char **argv) {
     TestPeeking(dir);
     TestControlMenus();
     TestLayerKinds(dir);
+    TestStatusBar(dir);
     TestBanners(dir); TestPromptAndBubble(dir);
     TestTextLists();
     TestListMarkers(dir);

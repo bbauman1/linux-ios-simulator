@@ -487,6 +487,14 @@ extern UIWindow *SIMBannerWindow(void);
 extern void SIMShowBanner(NSString *identifier, NSString *title, NSString *subtitle, NSString *body, void (^answer)(NSString *identifier));
 /// Shows the banners that UserNotifications asks for, if the app has that framework.
 extern void SIMListenForBanners(void);
+/// The status bar, see SIMStatusBar.m.
+extern void SIMStatusBarChanged(void);  // the app is asked again before the next frame
+extern void SIMUpdateStatusBar(CALayer *screen);
+extern BOOL SIMStatusBarFollows(const void *pixels, int64_t bytesPerRow);
+extern UIViewController *SIMStatusBarPage(UIWindow *window, SEL child);
+extern UIStatusBarStyle SIMAppStatusBarStyle(void), SIMOwnStatusBarStyle(void);
+extern BOOL SIMAppStatusBarHidden(void), SIMOwnStatusBarHidden(void);
+extern void SIMSetAppStatusBar(UIStatusBarStyle style, BOOL hidden);
 /// The app's icon, from its asset catalog.
 extern UIImage *SIMAppIcon(void);
 static inline BOOL SIMKeyboardIsNumeric(UIKeyboardType t) { return t == UIKeyboardTypeNumberPad || t == UIKeyboardTypePhonePad || t == UIKeyboardTypeDecimalPad || t == UIKeyboardTypeASCIICapableNumberPad; }

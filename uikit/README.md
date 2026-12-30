@@ -134,7 +134,8 @@ Each of these has a test in `tests/main.m`:
 - `registerForPreviewing` opens on a hold, since there is no pressure
 - One window: asking for another reports an error. Nothing prints, and no program reads the tables of
   `UIAccessibilityContainerDataTable`
-- Notification banners over the app, for `UserNotifications`: tap to answer, swipe up to dismiss, gone after five seconds.
+- The status bar, drawn by `contracts/simstatusbar.h`, which SwiftUI's host can share: 9:41, full signal and battery. It follows the page's colour, `preferredStatusBarStyle`, `prefersStatusBarHidden`, the child controllers and the older `UIApplication` way. Hiding and changing have no animation.
+- Notification banners over the app, for `UserNotifications`: tap to answer, swipe up to dismiss, gone after six seconds.
   Compared with Apple's iOS 18. No pictures or actions in them, and the permission question isn't asked
 - `prompt` above a page's title, compared with Apple's iOS 18, and popover bubbles that apps draw with `UIPopoverBackgroundView`
 - Bullets and numbers of `NSTextList` in text views, with indents from memory of iOS. Return doesn't start a new item by itself.

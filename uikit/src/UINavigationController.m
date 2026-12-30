@@ -948,6 +948,10 @@ static const CGFloat kToolbar = 44;
 }
 - (void)viewDidLoad { [super viewDidLoad]; [self simShowTop:0 animated:NO]; }
 - (UIGestureRecognizer *)interactivePopGestureRecognizer { return _edge; }
+// The bar decides, by its style; without one, or for hiding, it is the page.
+- (UIViewController *)childViewControllerForStatusBarStyle { return self.navigationBarHidden ? self.topViewController : nil; }
+- (UIViewController *)childViewControllerForStatusBarHidden { return self.topViewController; }
+- (UIStatusBarStyle)preferredStatusBarStyle { return self.navigationBar.barStyle == UIBarStyleBlack ? UIStatusBarStyleLightContent : UIStatusBarStyleDefault; }
 - (UIViewController *)topViewController { return _stack.lastObject; }
 - (UIViewController *)visibleViewController { return _stack.lastObject; }
 - (NSArray *)viewControllers { return [_stack copy]; }
