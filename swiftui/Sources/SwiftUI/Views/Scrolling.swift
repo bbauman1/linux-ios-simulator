@@ -282,6 +282,13 @@ extension View {
     /// Whether lists, forms and text editors have their usual background.
     nonisolated public func scrollContentBackground(_ visibility: Visibility) -> some View { environment(\.hidesScrollBackground, visibility == .hidden) }
     nonisolated public func scrollIndicators(_ visibility: ScrollIndicatorVisibility) -> some View { self }
+    // Indicators aren't drawn, so there is nothing to flash.
+    nonisolated public func scrollIndicatorsFlash(onAppear: Bool) -> some View { self }
+    nonisolated public func scrollIndicatorsFlash(trigger value: some Equatable) -> some View { self }
+    /// The index at the side of a list isn't drawn.
+    nonisolated public func sectionIndexLabel(_ label: Text?) -> some View { self }
+    @_disfavoredOverload nonisolated public func sectionIndexLabel(_ label: String?) -> some View { self }
+    nonisolated public func listSectionIndexVisibility(_ visibility: Visibility) -> some View { self }
     nonisolated public func contentMargins(_ edges: Edge.Set = .all, _ length: CGFloat?, for placement: ContentMarginPlacement = .automatic) -> some View {
         environment(\.scrollMargins, placement == .scrollIndicators ? EdgeInsets() : EdgeInsets(edges, length ?? 0))
     }

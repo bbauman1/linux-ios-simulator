@@ -140,14 +140,14 @@ extension ViewHost {
         }
     }
     /// A view on its own, at the size it chooses.
-    func draw(_ view: some View, in env: EnvironmentValues) -> [RenderNode] {
+    func draw(_ view: some View, in env: EnvironmentValues, proposal: ProposedViewSize = .unspecified) -> [RenderNode] {
         let node = makeNode(for: view, NodeContext(host: self, parent: nil))
         node.update(view, env)
         defer { node.unmount() }
         guard let item = node.singleItem() else { return [] }
-        let size = item.size(.unspecified), window = CGRect(origin: .zero, size: self.size)
+        let size = item.size(proposal), window = CGRect(origin: .zero, size: self.size)
         var drawing = RenderNode(id: item.id - (1 << 43), frame: CGRect(origin: .zero, size: size))
-        drawing.children = item.render(in: drawing.bounds, .unspecified, RenderContext(host: self, container: window, safeArea: window))
+        drawing.children = item.render(in: drawing.bounds, proposal, RenderContext(host: self, container: window, safeArea: window))
         return [drawing]
     }
     /// The carried copy and the line between rows, above everything else.

@@ -76,6 +76,24 @@ import Testing
         host.tap(host.element(label: "Rename"))
         #expect(host.labels == ["Renamed"])
     }
+    @Test func contextMenuShowsItsOwnPreview() {
+        func texts(_ node: RenderNode) -> [String] {
+            var own: [String] = []
+            if case .text(let text) = node.content { own = [text.string] }
+            return own + node.children.flatMap(texts)
+        }
+        let host = phone(VStack {
+            Text("Hold").contextMenu { Button("Rename") {} } preview: { Text("Large").frame(width: 200, height: 100) }
+            Text("Bare").contextMenu { EmptyView() } preview: { Text("Alone") }
+        })
+        for (label, shown) in [("Hold", "Large"), ("Bare", "Alone")] {
+            let frame = host.frame(label: label)!
+            #expect(!texts(host.render()).contains(shown) && host.longPress(at: CGPoint(x: frame[0] + 5, y: frame[1] + 5)))
+            #expect(texts(host.render()).contains(shown))
+            host.tap(at: CGPoint(x: 5, y: 100))
+            host.advance(to: 10)
+        }
+    }
 }
 
 extension ViewHost {

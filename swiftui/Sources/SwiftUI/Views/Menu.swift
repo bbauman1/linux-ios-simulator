@@ -14,6 +14,8 @@ final class FloatingAnchor {
     nonisolated(unsafe) var barMargin: CGFloat = 0
     /// What a held view looks like, drawn above the blurred screen while its menu is open.
     nonisolated(unsafe) var preview: [RenderNode] = [], previewShape: Path?
+    /// What the app shows in place of the held view.
+    nonisolated(unsafe) var ownPreview: RenderNode?
     /// What closing without a choice does.
     nonisolated(unsafe) var cancel: (() -> Void)?
     nonisolated init() {}
@@ -88,8 +90,8 @@ final class FloatingItem: UnaryItem {
         // A menu on glass may lie over a bar button, right below the safe area.
         if usesGlass, anchor.style == .menu { area.origin.y -= 8; area.size.height += 8 }
         // A held view grows, as far as the screen has room for it.
-        let lift = isPreview && anchor.frame.width > 0 ? max(1, min(1.13, area.width / anchor.frame.width)) : 1
-        let from = isPreview ? anchor.frame.insetBy(dx: anchor.frame.width * (1 - lift) / 2, dy: anchor.frame.height * (1 - lift) / 2) : anchor.frame.insetBy(dx: -anchor.barMargin, dy: min(0, (anchor.frame.height - anchor.minHeight) / 2)), gap = isPreview ? 16 : anchor.gap
+        let own = isPreview ? anchor.ownPreview : nil, lift = own == nil && isPreview && anchor.frame.width > 0 ? max(1, min(1.13, area.width / anchor.frame.width)) : 1
+        let from = own.map { place($0.frame.size, menu: base.size(ProposedViewSize(width: area.width, height: area.height)).height, in: area) } ?? (isPreview ? anchor.frame.insetBy(dx: anchor.frame.width * (1 - lift) / 2, dy: anchor.frame.height * (1 - lift) / 2) : anchor.frame.insetBy(dx: -anchor.barMargin, dy: min(0, (anchor.frame.height - anchor.minHeight) / 2))), gap = isPreview ? 16 : anchor.gap
         let proposal = ProposedViewSize(width: area.width, height: area.height), size = base.size(proposal)
         var x: CGFloat
         // On glass a menu lies over its button, with the top or bottom in the same place, and in the middle or with one side aligned.
@@ -101,7 +103,7 @@ final class FloatingItem: UnaryItem {
         else { x = from.midX > area.midX ? from.maxX - size.width : from.minX }
         x = min(max(x, area.minX), max(area.minX, area.maxX - size.width))
         let fitsBelow = from.maxY + gap + size.height <= area.maxY, fitsAbove = from.minY - gap - size.height >= area.minY
-        let isBelow = covers ? from.minY + size.height <= area.maxY || area.maxY - from.minY >= from.maxY - area.minY : isPreview && fitsBelow && fitsAbove ? from.midY < area.midY : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
+        let isBelow = own != nil ? true : covers ? from.minY + size.height <= area.maxY || area.maxY - from.minY >= from.maxY - area.minY : isPreview && fitsBelow && fitsAbove ? from.midY < area.midY : fitsBelow || !fitsAbove && area.maxY - from.maxY >= from.minY - area.minY
         let y = min(max(covers ? (isBelow ? from.minY : from.maxY - size.height) : isBelow ? from.maxY + gap : from.minY - gap - size.height, area.minY), max(area.minY, area.maxY - size.height))
         let frame = CGRect(origin: CGPoint(x: x, y: y) - context.origin, size: size)
         var node = RenderNode(id: id, frame: frame)
@@ -118,16 +120,22 @@ final class FloatingItem: UnaryItem {
             node.transition = NodeTransition(insertion: grow, removal: grow + [.opacity])
         }
         guard isPreview else { return [node] }
-        var held = RenderNode(id: -id - (1 << 41), frame: anchor.frame.offsetBy(dx: -context.origin.x, dy: -context.origin.y))
-        held.children = anchor.preview.map(\.copyWithOwnIDs)
-        held.clip = anchor.previewShape
+        var held = RenderNode(id: -id - (1 << 41), frame: (own == nil ? anchor.frame : from).offsetBy(dx: -context.origin.x, dy: -context.origin.y))
+        held.children = own.map { [$0] } ?? anchor.preview.map(\.copyWithOwnIDs)
+        held.clip = own == nil ? anchor.previewShape : RoundedRectangle(cornerRadius: FloatingMetrics.cornerRadius).path(in: held.bounds)
         held.transforms = [.scale(x: lift, y: lift, anchor: .center)]
         held.shadow = ShadowEffect(color: .init(red: 0, green: 0, blue: 0, opacity: usesGlass ? 0.3 : 0.36), radius: usesGlass ? 20 : 13, offset: .zero)
         held.allowsHitTesting = false
         held.accessibility = AccessibilityProperties(isHidden: true)
-        let settle = [TransitionPart.scale(x: 1 / lift, y: 1 / lift, anchor: .center)]
+        let settle = own == nil ? [TransitionPart.scale(x: 1 / lift, y: 1 / lift, anchor: .center)] : [.opacity, .scale(x: 0.5, y: 0.5, anchor: .center)]
         held.transition = NodeTransition(insertion: settle, removal: settle)
-        return [held, node]
+        // A menu without rows leaves only the preview.
+        return size.height < 1 ? [held] : [held, node]
+    }
+    /// Where the app's own preview goes: over the held view, with room for the menu below.
+    private func place(_ size: CGSize, menu: CGFloat, in area: CGRect) -> CGRect {
+        let bottom = max(area.minY, area.maxY - size.height - (menu < 1 ? 0 : menu + 16))
+        return CGRect(x: min(max(anchor.frame.midX - size.width / 2, area.minX), max(area.minX, area.maxX - size.width)), y: min(max(anchor.frame.midY - size.height / 2, area.minY), bottom), width: size.width, height: size.height)
     }
 }
 enum FloatingMetrics {
@@ -166,16 +174,19 @@ extension View {
         FloatingSource(content: self, isPresented: isPresented, width: width, gap: gap, style: .popover, given: nil, previewShape: nil, presented: { FloatingPanel(width: width, glassRadius: glassRadius, content: content()) })
     }
     /// Shows a menu next to this view, or next to an enlarged copy of it.
-    func menu<V: View>(isPresented: Binding<Bool>, anchor: FloatingAnchor? = nil, isPreview: Bool = false, previewShape: ((CGRect) -> Path)? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
-        FloatingSource(content: self, isPresented: isPresented, width: FloatingMetrics.menuWidth, gap: FloatingMetrics.menuGap, style: isPreview ? .preview : .menu, given: anchor, previewShape: previewShape, presented: { MenuPanel(content: content()).environment(\.lacksPanelShadow, isPreview) })
+    func menu<V: View>(isPresented: Binding<Bool>, anchor: FloatingAnchor? = nil, isPreview: Bool = false, previewShape: ((CGRect) -> Path)? = nil, preview: AnyView? = nil, @ViewBuilder content: @escaping () -> V) -> some View {
+        FloatingSource(content: self, isPresented: isPresented, width: FloatingMetrics.menuWidth, gap: FloatingMetrics.menuGap, style: isPreview ? .preview : .menu, given: anchor, previewShape: previewShape, preview: preview, presented: { MenuPanel(content: content()).environment(\.lacksPanelShadow, isPreview) })
     }
 }
 private struct FloatingSource<Content: View, Presented: View>: View {
     let content: Content
     @Binding var isPresented: Bool
-    let width: CGFloat?, gap: CGFloat, style: FloatingAnchor.Style, given: FloatingAnchor?, previewShape: ((CGRect) -> Path)?, presented: () -> Presented
+    let width: CGFloat?, gap: CGFloat, style: FloatingAnchor.Style, given: FloatingAnchor?, previewShape: ((CGRect) -> Path)?
+    var preview: AnyView?
+    let presented: () -> Presented
     @State private var own = FloatingAnchor()
     @Environment(\.isInBar) private var isInBar
+    @Environment(\.editing) private var editing
     @Environment(\.usesGlass) private var usesGlass
     var body: some View {
         let binding = $isPresented, anchor = given ?? own, isLifted = isPresented && (style == .preview || usesGlass && style == .menu), previewShape = previewShape
@@ -183,6 +194,11 @@ private struct FloatingSource<Content: View, Presented: View>: View {
         let _ = anchor.barMargin = usesGlass && isInBar ? 10 : 0
         PresentationSource(content: content.modifyItems { FloatingAnchorItem($0, id: $1, env: $2, anchor: anchor, isLifted: isLifted) }.trait { $0.isButton = true; if isLifted { $0.isUnderMenu = true } }, isPresented: isPresented, kind: .floating, anchor: anchor,
                            dismiss: { binding.wrappedValue = false }, presented: { [presented] in
+            anchor.ownPreview = preview.flatMap { view in
+                // On the background of the screen, as wide as it wants to be and there is room for.
+                guard let host = editing?.host else { return nil }
+                return host.draw(view.background(Color.systemBackground), in: host.environment, proposal: ProposedViewSize(width: host.size.width - 32, height: host.size.height * 0.6)).first
+            }
             anchor.previewShape = previewShape?(CGRect(origin: .zero, size: anchor.frame.size))
             return presented()
         })
@@ -473,15 +489,19 @@ struct PreviewShape: Equatable {
 }
 private struct ContextMenu<Items: View>: ViewModifier {
     let items: Items
+    /// What to show in place of the view itself.
+    var preview: AnyView?
     @State private var isOpen = false
     @State private var shape: PreviewShape?
     func body(content: Content) -> some View {
-        content.onPreferenceChange(PreviewShapeKey.self) { shape = $0 }.interactive { $0.onLongPress = { isOpen = true } }.accessible { $0.givesFrameToContent = true }.menu(isPresented: $isOpen, isPreview: true, previewShape: shape?.path) { items }
+        content.onPreferenceChange(PreviewShapeKey.self) { shape = $0 }.interactive { $0.onLongPress = { isOpen = true } }.accessible { $0.givesFrameToContent = true }.menu(isPresented: $isOpen, isPreview: true, previewShape: shape?.path, preview: preview) { items }
     }
 }
 extension View {
     /// Opens on a long press, next to an enlarged copy of the view.
     nonisolated public func contextMenu<Items: View>(@ViewBuilder menuItems: () -> Items) -> some View { modifier(ContextMenu(items: menuItems())) }
+    /// Shows `preview` above the menu instead of the view itself.
+    nonisolated public func contextMenu<Items: View, Preview: View>(@ViewBuilder menuItems: () -> Items, @ViewBuilder preview: () -> Preview) -> some View { modifier(ContextMenu(items: menuItems(), preview: AnyView(preview()))) }
 }
 public struct ContentShapeKinds: OptionSet, Sendable {
     public let rawValue: Int
