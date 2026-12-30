@@ -70,6 +70,7 @@ void so_keep_keyboard_away(void *view);
 /// The numbers in an NSValue: 16 and 6 for transforms, 4 for a rectangle, 3 for a size, 2 for a point, 0 for anything else
 int so_value_geometry(void *value, double *out);
 void *so_value(const double *numbers, int count);
+void *so_geometry_value(int kind, const double *numbers);  // 5 is a range
 /// One object from so_box that lives as long as its owner
 void so_attach(void *owner, void *_Nullable box);
 void *_Nullable so_attached(void *owner);
